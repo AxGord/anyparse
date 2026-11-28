@@ -195,6 +195,14 @@ typedef HxFormatSameLineSection = {
 	var ternaryTailGlueMaxLength: Int;
 
 	/**
+	 * How a ternary whose two branches are both multi-line blocks or object literals joins them: `none` (default) keeps
+	 * `?` and `:` each on a line of its own, `close` writes the seam as `} : {`, `full` also keeps `cond ? {` on the
+	 * condition's line while it fits and falls back to `close` when it does not.
+	 */
+	@:optional
+	var ternaryBlockBranches: HxFormatTernaryBlockBranchesPolicy;
+
+	/**
 	 * An `&&` / `||` chain whose last operand opens a multi-line construct and is too wide for its own continuation line
 	 * keeps its earlier operands on the head line (`k != null && xs.exists(x ->`), in any host; `false` (default) is off.
 	 */

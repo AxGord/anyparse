@@ -21,7 +21,8 @@ using Lambda;
  *
  * `endsInTailBlock` answers the narrower question `sameLine.ternaryTailBlockMaxThenLength` asks of
  * an else branch: does it break only inside the block or collection it ends in; `isSimpleBranch`
- * the one `sameLine.ternaryTailGlueMaxLength` asks of both: is it a single short token run.
+ * the one `sameLine.ternaryTailGlueMaxLength` asks of both: is it a single short token run; `isBlockBranch` the one
+ * `sameLine.ternaryBlockBranches` asks of both: is it a block or an object literal.
  */
 final class HxTernaryBranchBlocks {
 
@@ -33,6 +34,9 @@ final class HxTernaryBranchBlocks {
 
 	/** Constructors whose own brace group is the branch's leading group when the branch opens with it. */
 	private static final HEAD_GROUP_CTORS: Array<String> = ['BlockExpr', 'ObjectLit', 'ArrayExpr'];
+
+	/** Constructors of the branches `sameLine.ternaryBlockBranches` joins: a block and an object literal, not an array. */
+	private static final SEAM_CTORS: Array<String> = ['BlockExpr', 'ObjectLit'];
 
 	/**
 	 * True iff `branch` holds a non-empty block outside the brace or bracket group it opens with.
@@ -101,6 +105,15 @@ final class HxTernaryBranchBlocks {
 				operand != null && Reflect.isEnumValue(operand) && Type.enumConstructor(operand) == 'IdentExpr';
 			case _: false;
 		};
+	}
+
+	/**
+	 * True iff `branch` IS a non-empty block or object literal, the operands `sameLine.ternaryBlockBranches` joins
+	 * (`cond ? { … } : { … }`); whether it renders on several lines is the writer's reading.
+	 */
+	public static function isBlockBranch(branch: Null<Any>): Bool {
+		final node: Null<Any> = unwrap(branch);
+		return node != null && Reflect.isEnumValue(node) && SEAM_CTORS.contains(Type.enumConstructor(node)) && endsInTailBlock(node);
 	}
 
 	private static inline function nonEmpty(v: Null<Any>): Bool {

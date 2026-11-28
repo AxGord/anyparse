@@ -458,6 +458,14 @@
 			"find": "metaArgIsSimpleField(META_ARG_IS_PLAIN, false)",
 			"replace": "metaArgIsSimpleField(META_ARG_IS_PLAIN, true)",
 			"note": "a call-bearing metadata reads as short, so it shares a line with the short metadata after it"
+		},
+		{
+			"name": "M-TERNARY-BLOCK-BRANCH-ANY",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isBlockBranch",
+			"find": "SEAM_CTORS.contains(Type.enumConstructor(node)) && endsInTailBlock(node)",
+			"replace": "endsInTailBlock(node)",
+			"note": "any operand ending in a non-empty group counts as a block branch, so a multi-line array branch is joined as `] : [` too"
 		}
 	]
 }

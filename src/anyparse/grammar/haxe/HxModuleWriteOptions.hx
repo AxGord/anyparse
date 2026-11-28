@@ -23,6 +23,7 @@ import anyparse.format.TrailingCommaPolicy;
 import anyparse.format.UniformStatementBlanksPolicy;
 import anyparse.format.WhitespacePolicy;
 import anyparse.format.WriteOptions;
+import anyparse.format.wrap.TernaryBlockBranches;
 import anyparse.format.wrap.WrapConditionType;
 import anyparse.format.wrap.WrapMode;
 import anyparse.format.wrap.WrapRules;
@@ -816,6 +817,10 @@ final class HxModuleWriteOptions {
 	// field, in a ternary not nested in another. `0` (the default) is off. Fed by `sameLine.ternaryTailGlueMaxLength`; read
 	// through the Ternary ctor's `@:fmt(closerTailGlue)`.
 	public var ternaryTailGlueMaxLength: Int = 0;
+	// How a ternary whose two branches are both multi-line blocks or object literals (`HxTernaryBranchBlocks.isBlockBranch`)
+	// joins them (`TernaryBlockBranches`); `Off` (the default) keeps the cascade's shape. Fed by
+	// `sameLine.ternaryBlockBranches`; read through the Ternary ctor's `@:fmt(blockBranchGlue)`.
+	public var ternaryBlockBranches: TernaryBlockBranches = TernaryBlockBranches.Off;
 	// An `&&` / `||` chain whose last operand opens a multi-line construct, too wide for its own continuation line, keeps its
 	// earlier operands on the head line (`k != null && xs.exists(x ->`). `false` (the default) is off. Fed by
 	// `sameLine.chainHeadLift`; read through the And / Or ctors' `@:fmt(chainHeadLift)`.

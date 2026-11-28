@@ -13,6 +13,7 @@ import anyparse.format.RightCurlyPlacement;
 import anyparse.format.SameLinePolicy;
 import anyparse.format.TrailingCommaPolicy;
 import anyparse.format.WhitespacePolicy;
+import anyparse.format.wrap.TernaryBlockBranches;
 import anyparse.format.wrap.WrapCondition;
 import anyparse.format.wrap.WrapConditionType;
 import anyparse.format.wrap.WrapMode;
@@ -331,6 +332,11 @@ final class HaxeFormatConfigLoader {
 		if (section.ternaryTailBlockMaxThenLength != null) opt.ternaryTailBlockMaxThenLength = section.ternaryTailBlockMaxThenLength;
 		if (section.ternaryTailGlueMaxLength != null) opt.ternaryTailGlueMaxLength = section.ternaryTailGlueMaxLength;
 		if (section.chainHeadLift != null) opt.chainHeadLift = section.chainHeadLift;
+		if (section.ternaryBlockBranches != null) opt.ternaryBlockBranches = switch section.ternaryBlockBranches {
+			case HxFormatTernaryBlockBranchesPolicy.Close: TernaryBlockBranches.Close;
+			case HxFormatTernaryBlockBranchesPolicy.Full: TernaryBlockBranches.Full;
+			case _: TernaryBlockBranches.Off;
+		};
 	}
 
 	private static function applyTrailingCommas(section: HxFormatTrailingCommasSection, opt: HxModuleWriteOptions): Void {

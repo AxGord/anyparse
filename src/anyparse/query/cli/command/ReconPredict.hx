@@ -262,21 +262,19 @@ final class ReconPredict {
 	 */
 	private static function reconRegressionParse(plugin: GrammarPlugin, source: String): ReconCurrentParse {
 		try {
-			return plugin.reconParse(source)
-				? {
-					unwired: false,
-					ok: true,
-					line: 0,
-					col: 0,
-					msg: ''
-				}
-				: {
-					unwired: true,
-					ok: false,
-					line: 0,
-					col: 0,
-					msg: ''
-				};
+			return plugin.reconParse(source) ? {
+				unwired: false,
+				ok: true,
+				line: 0,
+				col: 0,
+				msg: ''
+			} : {
+				unwired: true,
+				ok: false,
+				line: 0,
+				col: 0,
+				msg: ''
+			};
 		} catch (exception: ParseError) {
 			final pos: Position = exception.span.lineCol(source);
 			return {

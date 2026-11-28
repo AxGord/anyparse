@@ -1233,6 +1233,7 @@ final class WriterPrattLowering {
 		final inlineBranchExpr: Expr = multilineBranchInlineExpr(pc, branch, argNames);
 		final tailBlockExpr: Expr = tailBlockHugExpr(pc, branch, argNames);
 		final tailGlueExpr: Expr = closerTailGlueExpr(pc, branch, argNames);
+		final blockBranchesExpr: Expr = blockBranchGlueExpr(pc, branch, argNames);
 		// ω-keep-ternary-operand-comment: the two operand-trailing slots grown by
 		// `@:fmt(captureTernaryTrail)`. Each attaches to its operand's Doc so the
 		// comment travels with the operand under EVERY shape the cascade can pick.
@@ -1314,7 +1315,7 @@ final class WriterPrattLowering {
 			final _inner: anyparse.core.Doc = anyparse.format.wrap.BinaryChainEmit.emit(
 				_items, _ops, opt, $rulesExpr, false, false, _ternaryBreaks, _forceKeep, null,
 				opt._chainModeOverride != anyparse.format.wrap.WrapMode.NoWrap && !opt._keepChainInParen, _ternaryKeepLoc,
-				$inlineBranchExpr, null, null, null, $tailBlockExpr, $tailGlueExpr
+				$inlineBranchExpr, null, null, null, $tailBlockExpr, $tailGlueExpr, false, $blockBranchesExpr
 			);
 			if ($v{tPrec} < ctxPrec)
 				_dc([_dt('('), _inner, _dt(')')])
@@ -1382,6 +1383,21 @@ final class WriterPrattLowering {
 		final optAccess: Expr = read.opt;
 		final pred: Expr = read.pred;
 		return macro $optAccess > 0 && $pred($i{argNames[2]}) ? $optAccess : 0;
+	}
+
+	/**
+	 * The ternary's `blockBranches` for `BinaryChainEmit.emit`, read off
+	 * `@:fmt(blockBranchGlue('<optField>', '<predicate>'))`: the option's value when the grammar's predicate accepts BOTH
+	 * branches, else `TernaryBlockBranches.Off`, the glue off; whether both branches render on several lines is the emit's
+	 * reading.
+	 */
+	private static function blockBranchGlueExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
+		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'blockBranchGlue', 'optField');
+		return read == null
+			? macro anyparse.format.wrap.TernaryBlockBranches.Off
+			: macro ${read.pred}($i{argNames[1]}) && ${read.pred}($i{argNames[2]})
+				? ${read.opt}
+				: anyparse.format.wrap.TernaryBlockBranches.Off;
 	}
 
 	/**

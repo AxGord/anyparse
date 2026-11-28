@@ -194,19 +194,17 @@ final class ImportBindings {
 		final owners: Array<TypeDeclInfo> = typesNamed(owner);
 		final member: Bool = ownerFields.contains(leaf)
 			|| (owners.length > 0 && owners.foreach(t -> t.members.exists(m -> m.name == leaf)));
-		return member
-			? {
-				types: [],
-				wildcardTypes: [],
-				typeValues: [],
-				fieldValues: [leaf]
-			}
-			: {
-				types: [leaf],
-				wildcardTypes: [],
-				typeValues: unseenAsNone ? [] : null,
-				fieldValues: null
-			};
+		return member ? {
+			types: [],
+			wildcardTypes: [],
+			typeValues: [],
+			fieldValues: [leaf]
+		} : {
+			types: [leaf],
+			wildcardTypes: [],
+			typeValues: unseenAsNone ? [] : null,
+			fieldValues: null
+		};
 	}
 
 	/**

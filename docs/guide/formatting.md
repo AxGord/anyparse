@@ -463,6 +463,30 @@ and the closing line must fit with what follows it. The ladder stays for a wider
 a ternary nested in another one, a condition ending past its closer (`xs.filter(…).length > 0`), a last operand that
 fits its own line, and an `if` condition, which is not a ternary. `0` (the default) is off.
 
+## Two block branches of a ternary: `sameLine.ternaryBlockBranches`
+
+A ternary whose two branches are both multi-line blocks or object literals breaks at `?` and `:` by default
+(`none`). `"ternaryBlockBranches": "close"` puts the `:` and the else branch's opener on the then branch's closing
+line, and `"full"` also keeps `cond ? {` on the condition's line, as `if (c) { … } else { … }` is written:
+
+```haxe
+final label = verbose ? {
+	trace('verbose');
+	describe(node);
+} : {
+	node.name;
+};
+```
+
+Under `full`, a condition too wide for `cond ? {` on its line, or one that is multi-line itself, takes the `close`
+shape (`cond` / `? {` / `} : {`). Both branches must be non-empty blocks or object literals that break on their own;
+a value, a call, an array or a nested ternary branch keeps the ladder.
+
+The `} : {` seam belongs to a ternary that breaks with `?` and `:` leading their lines (`wrapping.ternaryExpression`
+at `beforeLast`, the default). Under any other location, `close` and `full`'s fallback keep that location's own
+shape (`cond ?` / `{` … `} :` / `{` for `afterLast`); `full`'s `cond ? {` on the condition's line still applies. On
+these ternaries the key decides before `wrapping.ternaryCuddledBraces`; `none` leaves that knob its own output.
+
 ## A chain's head on its first line: `sameLine.chainHeadLift`
 
 An `&&` / `||` chain whose last operand opens a call or lambda too wide for its own continuation line breaks at its

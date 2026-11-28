@@ -680,6 +680,14 @@
 			"find": "opt.returnSemicolon = opt.optionalSemicolon;",
 			"replace": "",
 			"note": "a config that sets only `optionalSemicolon` no longer reaches the return slot, so its bytes move"
+		},
+		{
+			"name": "M-TERNARY-BLOCK-BRANCHES-FULL-AS-CLOSE",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyTailGlue",
+			"find": "case HxFormatTernaryBlockBranchesPolicy.Full: TernaryBlockBranches.Full;",
+			"replace": "case HxFormatTernaryBlockBranchesPolicy.Full: TernaryBlockBranches.Close;",
+			"note": "sameLine.ternaryBlockBranches: full loads as close"
 		}
 	]
 }

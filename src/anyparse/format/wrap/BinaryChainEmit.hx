@@ -127,13 +127,16 @@ final class BinaryChainEmit {
 	 *
 	 * `tailGlueMax` is the caller's verdict that a ternary's branches are short enough to ride the closing line of its
 	 * condition, as the widest `? a : b` that may (`closerTailGlue`); `0` is no glue.
+	 *
+	 * `blockBranches` is the caller's verdict that a ternary's two branches are each a block or an object literal, as the
+	 * way to join them once both render on several lines (`blockSeamShape`); `Off` leaves the cascade's shape.
 	 */
 	public static function emit(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, rules: WrapRules, nestSuppress: Bool = false,
 		condWrapForced: Bool = false, ?sourceBreakBefore: Array<Bool>, forceKeep: Bool = false, ?afterComments: Array<Null<Doc>>,
 		restAware: Bool = false, ?forceKeepLocation: Null<WrappingLocation>, inlineMultilineBranch: Bool = false,
 		?ownComments: Array<Null<Doc>>, ?aboveComments: Array<Null<Doc>>, ?list: ChainList, tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0,
-		headLift: Bool = false
+		headLift: Bool = false, blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off
 	): Doc {
 		final items: Array<Doc> = isTernaryOps(ops)
 			? items.map(item -> WrapList.namedThresholdLiteral(item, true))
@@ -141,7 +144,8 @@ final class BinaryChainEmit {
 		function laidOut(with: Array<Doc>, _: Int): Doc {
 			return layout(
 				with, ops, opt, rules, nestSuppress, condWrapForced, sourceBreakBefore, forceKeep, afterComments, restAware,
-				forceKeepLocation, inlineMultilineBranch, ownComments, aboveComments, list, tailBlockMaxThen, tailGlueMax, headLift
+				forceKeepLocation, inlineMultilineBranch, ownComments, aboveComments, list, tailBlockMaxThen, tailGlueMax, headLift,
+				blockBranches
 			);
 		}
 		return BreakCommits.offerItemBreaks(
@@ -312,7 +316,8 @@ final class BinaryChainEmit {
 		?aboveComments: Array<Null<Doc>>,
 		// The list this chain writes (`ElemChainEmit`). Null for every plain chain.
 		?list: ChainList,
-		tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0, headLift: Bool = false
+		tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0, headLift: Bool = false,
+		blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off
 	): Doc {
 		if (items.length == 0) return WrapBoundary(Empty);
 		if (items.length == 1) return WrapBoundary(items[0]);
@@ -397,6 +402,7 @@ final class BinaryChainEmit {
 		// adds. Only a `probeGated` cuddle reads it, and only that leg pays the walk.
 		final cuddleProbeWidth: Int = cuddleProbed ? ops[0].length + 1 + DocMeasure.flatTokenWidth(items[1]) : 0;
 
+
 		function shapeWith(r: { mode: WrapMode, location: WrappingLocation }, cuddleLast: Bool): Doc {
 			return shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, restAware, list);
 		}
@@ -448,6 +454,8 @@ final class BinaryChainEmit {
 				items, ops, cols, forceKeepLocation ?? evalAt(true, []).location, sourceBreakBefore, afterComments,
 				{ own: ownComments, above: aboveComments, lineWidth: opt.lineWidth }
 			));
+		final seamed: Null<Doc> = blockSeamShape(items, ops, opt, blockBranches, extraThresholds, evalAt, shapeWith);
+		if (seamed != null) return seamed;
 		final laid: Doc = if (anyHardline)
 			WrapBoundary(hardlineChainShape(
 				items, ops, opt, extraThresholds, evalAt, shapeAt, shapeNoWrapAt, inlineMultilineBranch, tailBlockMaxThen
@@ -1413,6 +1421,33 @@ final class BinaryChainEmit {
 			IfArrowContinuationFitsWithRest(cols, gluedWidth, opt.lineWidth + 1, plain, cuddled)
 		);
 		return probeGated ? IfArrowContinuationFits(cols, probeWidth, opt.lineWidth + 1, guarded, plain) : guarded;
+	}
+
+	/**
+	 * The layout `sameLine.ternaryBlockBranches` gives a ternary whose two branches both already carry a forced break, the
+	 * then branch's closing line a brace at the depth the branch started on and the else branch opening with a collection
+	 * delimiter; null for any other ternary and for `Off`. The broken shape rides `:` and the else opener on that closing
+	 * line (`} : {`): the else branch's first line is its opener whatever the column, so no width probe guards it. `Full`
+	 * keeps `cond ? {` on the condition's line while that line fits, for a condition that is one line itself; a line ending
+	 * exactly at the limit fits, as a host's own glue probe counts it, so a host that moves the value down to make that line
+	 * fit finds it fitting there.
+	 */
+	private static function blockSeamShape(
+		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, blockBranches: TernaryBlockBranches, extraThresholds: Array<Int>,
+		evalAt: (Bool, Array<Int>) -> { mode: WrapMode, location: WrappingLocation },
+		shapeWith: ({ mode: WrapMode, location: WrappingLocation }, Bool) -> Doc
+	): Null<Doc> {
+		if (blockBranches == TernaryBlockBranches.Off || !isTernaryOps(ops) || items.length != 3) return null; // noqa: magic-number
+		final thenBranch: Doc = items[1];
+		final elseBranch: Doc = items[2]; // noqa: magic-number
+		if (WrapList.flatLength(thenBranch) >= 0 || WrapList.flatLength(elseBranch) >= 0) return null;
+		if (DocMeasure.breakTailCloseNest(thenBranch) != 0 || !WrapList.startsWithCollectionDelim(elseBranch)) return null;
+		final seamed: Doc = thresholdTree(extraThresholds, [], true, evalAt, r -> shapeWith(r, honoursCuddleLast(r.mode, r.location)));
+		return WrapBoundary(
+			blockBranches == TernaryBlockBranches.Full && WrapList.flatLength(items[0]) >= 0
+				? IfFirstLineExceeds(opt.lineWidth + 1, seamed, shapeNoWrap(items, ops))
+				: seamed
+		);
 	}
 
 	/**

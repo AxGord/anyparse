@@ -337,19 +337,17 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 		if (arm == null) return null;
 		final blocker: Null<String> = blockerFor(arm, resolveReceiver(receiver, callSpan, ctx), recvSpan, callSpan, ctx);
 		final why: String = reason(arm);
-		return blocker != null
-			? {
-				span: callSpan,
-				edit: null,
-				why: why,
-				blocker: blocker
-			}
-			: {
-				span: callSpan,
-				edit: rewrite(arm, receiver, callSpan, recvSpan, ctx),
-				why: why,
-				blocker: null
-			};
+		return blocker != null ? {
+			span: callSpan,
+			edit: null,
+			why: why,
+			blocker: blocker
+		} : {
+			span: callSpan,
+			edit: rewrite(arm, receiver, callSpan, recvSpan, ctx),
+			why: why,
+			blocker: null
+		};
 	}
 
 	/**

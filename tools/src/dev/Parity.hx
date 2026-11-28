@@ -406,21 +406,19 @@ final class Parity {
 				: [];
 			for (k => i in shares[s]) {
 				final failure: String = 'apq ${BatchRun.FLAG} gave no answer: ${run.firstError()}';
-				final answer: ProcessRun = k < answers.length
-					? {
-						status: answers[k].status,
-						out: answers[k].out,
-						err: answers[k].err,
-						failure: '',
-						overflowed: false
-					}
-					: {
-						status: null,
-						out: '',
-						err: '',
-						failure: failure,
-						overflowed: false
-					};
+				final answer: ProcessRun = k < answers.length ? {
+					status: answers[k].status,
+					out: answers[k].out,
+					err: answers[k].err,
+					failure: '',
+					overflowed: false
+				} : {
+					status: null,
+					out: '',
+					err: '',
+					failure: failure,
+					overflowed: false
+				};
 				results.push(new Result('batch #$i', answer));
 			}
 		}

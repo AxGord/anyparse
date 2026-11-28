@@ -842,19 +842,17 @@ final class MoveMember {
 		for (sibling in candidates)
 			scanSibling(prep, sibling, hitsByName[sibling.member.name ?? ''] ?? [], movedTextEdits, state, plugin.lexicalRegions);
 		final problems: Array<String> = siblingProblems(prep, state, scaffold, plugin);
-		return problems.length > 0
-			? {
-				error: problems.join('; '),
-				fieldDeps: [],
-				accessMembers: [],
-				missingDestFields: []
-			}
-			: {
-				error: null,
-				fieldDeps: state.fieldDeps,
-				accessMembers: state.accessMembers,
-				missingDestFields: state.missingDestFields
-			};
+		return problems.length > 0 ? {
+			error: problems.join('; '),
+			fieldDeps: [],
+			accessMembers: [],
+			missingDestFields: []
+		} : {
+			error: null,
+			fieldDeps: state.fieldDeps,
+			accessMembers: state.accessMembers,
+			missingDestFields: state.missingDestFields
+		};
 	}
 
 	/**

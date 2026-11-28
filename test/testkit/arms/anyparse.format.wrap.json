@@ -1017,6 +1017,62 @@
 			"find": "case WrapBoundary(IfArrowContinuationFits(_, _, _, _, inner)): WrapBoundary(inner);",
 			"replace": "case WrapBoundary(IfArrowContinuationFits(_, _, _, _, _)): cond;",
 			"note": "with chainHeadLift on, a ternary condition the head lift wrapped is not seen as a chain and the short tail breaks off the closer"
+		},
+		{
+			"name": "M-TERNARY-SEAM-IGNORES-OFF",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "blockSeamShape",
+			"find": "if (blockBranches == TernaryBlockBranches.Off || !isTernaryOps(ops)",
+			"replace": "if (!isTernaryOps(ops)",
+			"note": "sameLine.ternaryBlockBranches: none joins two multi-line block branches as `} : {` like close, so the default no longer writes the pre-knob layout"
+		},
+		{
+			"name": "M-TERNARY-SEAM-UNCUDDLED",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "blockSeamShape",
+			"find": "r -> shapeWith(r, honoursCuddleLast(r.mode, r.location))",
+			"replace": "r -> shapeWith(r, false)",
+			"note": "close (and full when it falls back) keeps `:` on a line of its own instead of riding the then branch closing line"
+		},
+		{
+			"name": "M-TERNARY-SEAM-NO-HUG",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "blockSeamShape",
+			"find": "blockBranches == TernaryBlockBranches.Full && WrapList.flatLength(items[0]) >= 0",
+			"replace": "false",
+			"note": "full writes the close shape, never keeping `cond ? {` on the condition line"
+		},
+		{
+			"name": "M-TERNARY-SEAM-HUG-UNPROBED",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "blockSeamShape",
+			"find": "? IfFirstLineExceeds(opt.lineWidth + 1, seamed, shapeNoWrap(items, ops))",
+			"replace": "? shapeNoWrap(items, ops)",
+			"note": "full keeps `cond ? {` on the condition line however wide, never falling back to close"
+		},
+		{
+			"name": "M-TERNARY-SEAM-HUG-LIMIT-EXCLUSIVE",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "blockSeamShape",
+			"find": "IfFirstLineExceeds(opt.lineWidth + 1,",
+			"replace": "IfFirstLineExceeds(opt.lineWidth,",
+			"note": "a `cond ? {` line ending exactly at the limit counts as too wide, unlike the host glue probe"
+		},
+		{
+			"name": "M-TERNARY-SEAM-FORCES-BEFORE-LAST",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "blockSeamShape",
+			"find": "r -> shapeWith(r, honoursCuddleLast(r.mode, r.location))",
+			"replace": "r -> shapeWith({mode: r.mode, location: WrappingLocation.BeforeLast}, true)",
+			"note": "close writes the beforeLast `? {` / `} : {` seam under an afterLast ternaryExpression cascade instead of keeping that location's own shape"
+		},
+		{
+			"name": "M-TERNARY-SEAM-YIELDS-TO-CUDDLE",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "layout",
+			"find": "if (seamed != null) return seamed;",
+			"replace": "if (seamed != null && !opt.ternaryCuddledBraces) return seamed;",
+			"note": "with wrapping.ternaryCuddledBraces on, full gives way to the cuddle's `cond` / `? {` layout instead of keeping `cond ? {` on the condition line"
 		}
 	]
 }
