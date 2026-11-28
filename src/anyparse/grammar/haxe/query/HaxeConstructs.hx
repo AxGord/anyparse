@@ -11,6 +11,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
 import anyparse.query.Constructs;
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.GrammarPlugin;
+import anyparse.query.ListLayout;
 
 using StringTools;
 using Lambda;
@@ -276,6 +277,14 @@ final class HaxeConstructs implements Constructs {
 		return _parseBack.declared(HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl(set, node)), kinds, set.length);
 	}
 
+	public function arrayLike(source: String, array: QueryNode, items: Array<Built>): Null<Built> {
+		if (items.exists(item -> item.kind != Expression)) return null;
+		final text: Null<String> = ListLayout.relaid(
+			source, array, items.map(item -> item.text), writtenSeparator(items.length > 0 ? items[0] : null)
+		);
+		return text == null ? null : _parseBack.rooted(text, Expression, HaxeParseBack.ARRAY);
+	}
+
 	/** The method `name` taking `params` and answering `result` with `body`, a statement, or with none when `body` is null. */
 	private function methodOf(name: String, params: Array<Parameter>, result: Null<HxTypeT>, body: Null<Built>): Null<HxClassMemberT> {
 		if (body != null && body.kind != Statement) return null;
@@ -354,6 +363,12 @@ final class HaxeConstructs implements Constructs {
 		final hole: Null<Span> = _parseBack.nameSpan(written, Expression, PLACEHOLDER);
 		final spliced: Null<Built> = hole == null ? null : substituted(written, new Span(0, written.length), hole, body, Expression);
 		return spliced == null ? null : _parseBack.rooted(spliced.text, Expression, HaxeParseBack.LAMBDA);
+	}
+
+	/** The separator the grammar writes between two array elements: the one it puts between two copies of `item`; null for no item. */
+	private function writtenSeparator(item: Null<Built>): Null<String> {
+		final pair: Null<Built> = item == null ? null : arrayOf([item, item]);
+		return pair == null ? null : _parseBack.inner(pair.text, Expression);
 	}
 
 	private static inline function isStatement(part: Built): Bool {

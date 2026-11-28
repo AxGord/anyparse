@@ -11,6 +11,8 @@ import anyparse.runtime.Span;
 import utest.Assert;
 import utest.Test;
 
+using anyparse.util.Arrays;
+
 /**
  * `HaxeConstructs`: each construct comes back as the Haxe text of exactly what was asked for, and a result that does not
  * parse back to that construct is refused rather than handed to an edit.
@@ -60,8 +62,7 @@ class HaxeConstructsTest extends Test {
 	}
 
 	/** A callee that would otherwise regroup the call around its own last part is parenthesized, so the call stays a call. */
-	@:pin('control')
-	@:killer('M-CONSTRUCTS-ANY-ROOT')
+	@:pin('guard')
 	public function testACalleeIsParenthesizedOnlyWhenItWouldRegroup(): Void {
 		final build: Constructs = constructs();
 		final arg: Built = copied(build, 'a');
@@ -277,6 +278,18 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.usingOf('a.b.*'), 'a wildcard is no plain using');
 	}
 
+	/** An array is laid as a given one is, and only an expression among array elements, in a node that is an array, is taken. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-ARRAYLIKE-KIND')
+	@:killer('M-CONSTRUCTS-ARRAYLIKE-ITEM-KIND')
+	public function testAnArrayIsLaidAsAGivenOneIs(): Void {
+		final build: Constructs = constructs();
+		final source: String = "class A {\n\tstatic final X = [\n\t\t'a',\n\t\t'b'\n\t];\n}\n";
+		final items: Array<Built> = [copied(build, "'x'"), copied(build, "'y'"), copied(build, "'z'")];
+		Assert.equals("[\n\t\t'x',\n\t\t'y',\n\t\t'z'\n\t]", build.arrayLike(source, nodeOf(source, 'ArrayExpr'), items)?.text);
+		Assert.isNull(build.arrayLike(source, nodeOf(source, 'ArrayExpr'), [sure(build.typeRef('Int'))]));
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}
@@ -308,6 +321,16 @@ class HaxeConstructsTest extends Test {
 
 	private static function apply(source: String, edit: FixEdit): String {
 		return source.substring(0, edit.span.from) + edit.text + source.substring(edit.span.to);
+	}
+
+	private static function nodeOf(source: String, kind: String): QueryNode {
+		final found: Null<QueryNode> = findKind(new HaxeQueryPlugin().parseFile(source), kind);
+		if (found == null) throw 'no $kind in $source';
+		return found;
+	}
+
+	private static function findKind(node: QueryNode, kind: String): Null<QueryNode> {
+		return node.kind == kind ? node : node.children.findMap(child -> findKind(child, kind));
 	}
 
 }

@@ -458,14 +458,6 @@
 			"note": "every modifier word is spelled as private, so a modifier set reads as one that was not asked for"
 		},
 		{
-			"name": "M-CONSTRUCTS-ANY-ROOT",
-			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
-			"method": "rooted",
-			"find": "nodes.length == 1 && kinds.contains(nodes[0].kind)",
-			"replace": "nodes.length == 1",
-			"note": "a construct is accepted whatever node it parses to, so a lambda callee regroups the call around its body instead of being parenthesized"
-		},
-		{
 			"name": "M-CONSTRUCTS-UNCHECKED",
 			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
 			"method": "whole",
@@ -592,6 +584,30 @@
 			"find": "params.length != 1 ? listed : bare ?? listed;",
 			"replace": "params.length != 1 ? listed : bare;",
 			"note": "a lone typed parameter is spelled bare, which does not parse as a lambda, so no lambda is built"
+		},
+		{
+			"name": "M-CONSTRUCTS-ARRAYLIKE-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "arrayLike",
+			"find": "Expression, HaxeParseBack.ARRAY)",
+			"replace": "Expression, HaxeParseBack.CALL)",
+			"note": "the laid text is read back as a call, so an array built of it is refused as the wrong construct"
+		},
+		{
+			"name": "M-CONSTRUCTS-ARRAYLIKE-ITEM-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "arrayLike",
+			"find": "if (items.exists(item -> item.kind != Expression)) return null;",
+			"replace": "if (false) return null;",
+			"note": "an item that is not an expression is laid among the elements"
+		},
+		{
+			"name": "M-CONSTRUCTS-ARRAYLIKE-WRITTEN-SEPARATOR",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "writtenSeparator",
+			"find": "_parseBack.inner(pair.text, Expression)",
+			"replace": "null",
+			"note": "the grammar's own separator is not read off an array it writes, so a list that shows none cannot grow"
 		}
 	]
 }

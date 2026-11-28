@@ -158,6 +158,14 @@ interface Constructs {
 	/** The array holding `items` in order. */
 	public function arrayOf(items: Array<Built>): Null<Built>;
 
+	/**
+	 * The array holding `items` in order, written as `array`, an array literal node of `source`, is written: its opening, the
+	 * narrowest separator it keeps between two elements and its closing are copied from it. Null when `array` holds no element,
+	 * carries anything but layout and separators among its elements (`ListLayout`), or the result does not read back as an
+	 * array literal.
+	 */
+	public function arrayLike(source: String, array: QueryNode, items: Array<Built>): Null<Built>;
+
 	/** The boolean `value`. */
 	public function boolean(value: Bool): Null<Built>;
 

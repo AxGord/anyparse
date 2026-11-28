@@ -156,6 +156,10 @@ final class RefusingConstructs implements Constructs {
 		return _inner.member(set, kind, name, type, value);
 	}
 
+	public function arrayLike(source: String, array: QueryNode, items: Array<Built>): Null<Built> {
+		return _inner.arrayLike(source, array, items);
+	}
+
 }
 
 /**

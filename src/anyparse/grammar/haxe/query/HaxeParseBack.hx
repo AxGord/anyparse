@@ -110,10 +110,8 @@ final class HaxeParseBack {
 
 	/** The first keyword or delimiter the one node `text` parses to matched, as `text` spells it; null when there is none. */
 	public function opening(text: String, kind: ConstructKind): Null<String> {
-		final nodes: Null<Array<QueryNode>> = slot(text, kind);
-		final tokens: Array<Span> = nodes != null && nodes.length == 1 ? nodes[0].tokenSpans() : [];
-		final offset: Int = hostOf(kind).before.length;
-		return tokens.length == 0 ? null : text.substring(tokens[0].from - offset, tokens[0].to - offset);
+		final tokens: Array<String> = tokensOf(text, kind);
+		return tokens.length == 0 ? null : tokens[0];
 	}
 
 	/** Where the last identifier `name` stands in `text`, a `kind` that parses; null when `text` does not parse or holds none. */
@@ -122,6 +120,22 @@ final class HaxeParseBack {
 		final found: Null<Span> = nodes == null ? null : lastNamed(nodes, name);
 		final offset: Int = hostOf(kind).before.length;
 		return found == null ? null : new Span(found.from - offset, found.to - offset);
+	}
+
+	/**
+	 * The first token between the opening and closing one of the one node `text` parses to, as `text` spells it; null when there is
+	 * none.
+	 */
+	public function inner(text: String, kind: ConstructKind): Null<String> {
+		final tokens: Array<String> = tokensOf(text, kind);
+		return tokens.length < 3 ? null : tokens[1];
+	}
+
+	/** The tokens the one node `text` parses to carries itself, as `text` spells them; none when it is not exactly one node. */
+	private function tokensOf(text: String, kind: ConstructKind): Array<String> {
+		final nodes: Null<Array<QueryNode>> = slot(text, kind);
+		final offset: Int = hostOf(kind).before.length;
+		return nodes != null && nodes.length == 1 ? nodes[0].tokenSpans().map(t -> text.substring(t.from - offset, t.to - offset)) : [];
 	}
 
 	private static inline function startOf(node: QueryNode): Int {

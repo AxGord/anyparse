@@ -337,9 +337,9 @@
   },
   {
     "file": "src/anyparse/check/common/literals/RedundantToString.hx",
-    "line": 620,
+    "line": 618,
     "col": 24,
-    "endLine": 620,
+    "endLine": 618,
     "endCol": 33,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -481,9 +481,9 @@
   },
   {
     "file": "src/anyparse/check/common/loops/PreferIndexAccess.hx",
-    "line": 253,
+    "line": 250,
     "col": 17,
-    "endLine": 265,
+    "endLine": 262,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -817,9 +817,9 @@
   },
   {
     "file": "src/anyparse/check/common/nullsafety/PreferSafeNav.hx",
-    "line": 276,
+    "line": 277,
     "col": 31,
-    "endLine": 276,
+    "endLine": 277,
     "endCol": 35,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -1312,22 +1312,6 @@
     }
   },
   {
-    "file": "src/anyparse/query/DeclaredSortedLists.hx",
-    "line": 70,
-    "col": 38,
-    "endLine": 70,
-    "endCol": 103,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`[`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "DeclaredSortedLists.resort",
-      "subject": "[",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/query/ExtractSuperclass.hx",
     "line": 205,
     "col": 66,
@@ -1457,9 +1441,9 @@
   },
   {
     "file": "src/anyparse/query/MoveMember.hx",
-    "line": 893,
+    "line": 891,
     "col": 70,
-    "endLine": 893,
+    "endLine": 891,
     "endCol": 102,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -1473,9 +1457,9 @@
   },
   {
     "file": "src/anyparse/query/MoveMember.hx",
-    "line": 895,
+    "line": 893,
     "col": 96,
-    "endLine": 895,
+    "endLine": 893,
     "endCol": 120,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -1489,9 +1473,9 @@
   },
   {
     "file": "src/anyparse/query/MoveMember.hx",
-    "line": 1158,
+    "line": 1156,
     "col": 83,
-    "endLine": 1158,
+    "endLine": 1156,
     "endCol": 97,
     "severity": "info",
     "rule": "fix-text-syntax",

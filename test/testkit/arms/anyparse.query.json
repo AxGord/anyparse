@@ -18138,6 +18138,70 @@
 			"method": "hoistedDeclaration",
 			"force": "'final $name = ' + source.substring(span.from, span.to) + ';'",
 			"note": "the hoisted declaration spelled by the op writes an edit where the grammar builds none"
+		},
+		{
+			"name": "M-LISTLAYOUT-CLOSING-DROPPED",
+			"type": "anyparse.query.ListLayout",
+			"method": "relaid",
+			"find": "+ source.substring(last.to, span.to);",
+			"replace": "+ ']';",
+			"note": "the closing is a bare bracket: the wrapped indent and a trailing separator are lost"
+		},
+		{
+			"name": "M-LISTLAYOUT-OPENING-DROPPED",
+			"type": "anyparse.query.ListLayout",
+			"method": "relaid",
+			"find": "return source.substring(span.from, first.from) + items.join",
+			"replace": "return '[' + items.join",
+			"note": "the opening is a bare bracket: the wrapped list loses its first break and indent"
+		},
+		{
+			"name": "M-LISTLAYOUT-NARROWEST",
+			"type": "anyparse.query.ListLayout",
+			"method": "relaid",
+			"find": "text.length < separator.length",
+			"replace": "text.length > separator.length",
+			"note": "the widest separator joins the elements, so a blank line around one element spreads to all"
+		},
+		{
+			"name": "M-LISTLAYOUT-COMMENT-OK",
+			"type": "anyparse.query.ListLayout",
+			"method": "relaid",
+			"find": "if (residue(source, gap, tokens).trim() != '') return null;",
+			"replace": "if (false) return null;",
+			"note": "a comment among the elements is no refusal: it is dropped or left on the wrong element"
+		},
+		{
+			"name": "M-LISTLAYOUT-ONE-ELEMENT-SEPARATOR",
+			"type": "anyparse.query.ListLayout",
+			"method": "relaid",
+			"find": "tokens.length < 3 ? written :",
+			"replace": "tokens.length < 3 ? null :",
+			"note": "a list that shows no separator ignores the one the grammar writes, so its growth is refused"
+		},
+		{
+			"name": "M-SORTEDLISTS-NO-CONSTRUCTS",
+			"type": "anyparse.query.DeclaredSortedLists",
+			"method": "resort",
+			"find": "if (build == null) return Left('sorted list ${describe(parts)} cannot be re-sorted: the grammar builds no constructs');",
+			"replace": "if (build == null) return Right([]);",
+			"note": "a grammar that builds no constructs is told the list is fine"
+		},
+		{
+			"name": "M-SORTEDLISTS-LAYOUT-REFUSED",
+			"type": "anyparse.query.DeclaredSortedLists",
+			"method": "resort",
+			"find": "if (laid == null)",
+			"replace": "if (laid == null) continue;\n\t\tif (false)",
+			"note": "a part whose layout the grammar will not reproduce is left as it was, unsorted"
+		},
+		{
+			"name": "M-LISTLAYOUT-NO-SEPARATOR-KNOWN",
+			"type": "anyparse.query.ListLayout",
+			"method": "relaid",
+			"find": "if (shown == null) return null;",
+			"replace": "if (shown == null) return '';",
+			"note": "a list with no separator shown or written is answered with an empty text instead of refused"
 		}
 	]
 }

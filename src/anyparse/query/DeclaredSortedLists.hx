@@ -1,5 +1,7 @@
 package anyparse.query;
 
+import anyparse.query.Constructs.Built;
+import anyparse.query.Constructs.ConstructKind.Expression;
 import anyparse.query.ModulePathTokens.TextEdit;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
@@ -12,15 +14,16 @@ using Lambda;
 typedef SortedListPart = { final file: String; final select: String; }
 
 /** One string element of a part: its literal as written and its content between the quotes. */
-private typedef ListEntry = { final literal: String; final content: String; }
+private typedef ListEntry = { final literal: Built; final content: String; }
 
-/** One part read off a source: its array's span, its entries, and the separators that frame them. */
+/**
+ * One part read off a source: its array node, the span of it in that source, and its entries.
+ */
 private typedef ReadPart = {
-	final array: Span;
+	final array: QueryNode;
+	final source: String;
+	final span: Span;
 	final entries: Array<ListEntry>;
-	final lead: String;
-	final sep: String;
-	final trail: String;
 }
 
 /**
@@ -45,9 +48,11 @@ final class DeclaredSortedLists {
 		parts: Array<SortedListPart>, before: Map<String, String>, after: Map<String, String>, plugin: GrammarPlugin
 	): Either<String, Map<String, Array<TextEdit>>> {
 		if (!parts.exists(p -> before[p.file] != after[p.file])) return Right([]);
+		final build: Null<Constructs> = plugin.constructs();
+		if (build == null) return Left('sorted list ${describe(parts)} cannot be re-sorted: the grammar builds no constructs');
 		final was: Array<ReadPart> = [];
 		final now: Array<ReadPart> = [];
-		for (part in parts) switch [readIn(part, before, plugin), readIn(part, after, plugin)] {
+		for (part in parts) switch [readIn(part, before, plugin, build), readIn(part, after, plugin, build)] {
 			case [Right(a), Right(b)]:
 				was.push(a);
 				now.push(b);
@@ -65,9 +70,11 @@ final class DeclaredSortedLists {
 			final entries: Array<ListEntry> = assigned[i];
 			if (entries.length == 0) return Left('sorted list part ${parts[i].file} (${parts[i].select}) would be left empty — refusing');
 			ArraySort.sort(entries, (a, b) -> Compare.compareString(a.content, b.content));
-			if (entries.map(e -> e.literal).join('\n') == p.entries.map(e -> e.literal).join('\n')) continue;
+			if (entries.map(e -> e.literal.text).join('\n') == p.entries.map(e -> e.literal.text).join('\n')) continue;
+			final laid: Null<Built> = build.arrayLike(p.source, p.array, entries.map(e -> e.literal));
+			if (laid == null) return Left('sorted list part ${parts[i].file} (${parts[i].select}) has no layout to reproduce — refusing');
 			final edits: Array<TextEdit> = out[parts[i].file] ?? [];
-			edits.push({ span: p.array, text: '[${p.lead}${entries.map(e -> e.literal).join(p.sep)}${p.trail}]' });
+			edits.push({ span: p.span, text: laid.text });
 			out[parts[i].file] = edits;
 		}
 		return Right(out);
@@ -105,7 +112,9 @@ final class DeclaredSortedLists {
 	}
 
 	/** One part of `source`: the array `part.select` addresses, its string entries and the text between them. */
-	private static function readPart(part: SortedListPart, source: String, plugin: GrammarPlugin): Either<String, ReadPart> {
+	private static function readPart(
+		part: SortedListPart, source: String, plugin: GrammarPlugin, build: Constructs
+	): Either<String, ReadPart> {
 		final tree: QueryNode = switch ParseGate.parse(plugin, source, part.file) {
 			case Parsed(t): t;
 			case Unparsed(message): return Left(message);
@@ -116,53 +125,35 @@ final class DeclaredSortedLists {
 			case Err(message): return Left('sorted list part ${part.file}: $message');
 		};
 		final span: Null<Span> = node.span;
-		if (span == null || source.charAt(span.from) != '[' || source.charAt(span.to - 1) != ']')
-			return Left('sorted list part ${part.file}: "${part.select}" is not an array literal');
+		if (span == null) return Left('sorted list part ${part.file}: "${part.select}" has no source span');
 		final entries: Array<ListEntry> = [];
-		final gaps: Array<String> = [];
-		var at: Int = span.from + 1;
 		for (child in node.children) {
 			final cs: Null<Span> = child.span;
 			if (cs == null) return Left('sorted list part ${part.file}: an element has no source span');
-			final literal: String = source.substring(cs.from, cs.to);
-			final content: Null<String> = plainContent(literal);
-			if (content == null) return Left('sorted list part ${part.file}: element $literal is not a plain string literal');
-			gaps.push(source.substring(at, cs.from));
+			final text: String = source.substring(cs.from, cs.to);
+			final content: Null<String> = plainContent(text);
+			if (content == null) return Left('sorted list part ${part.file}: element $text is not a plain string literal');
+			final literal: Null<Built> = build.copied(source, cs, Expression);
+			if (literal == null) return Left('sorted list part ${part.file}: element $text is not an expression');
 			final plain: String = content;
-			entries.push({ literal: literal, content: plain });
-			at = cs.to;
+			final built: Built = literal;
+			entries.push({ literal: built, content: plain });
 		}
-		final trail: String = source.substring(at, span.to - 1);
-		final lead: String = gaps.length > 0 ? gaps[0] : '';
-		// Separators may differ only in layout (the writer sets a blank line around a wrapped element); the shortest one is
-		// what the re-sorted list is joined with, and the writer's fixed point puts the blank lines back.
-		var sep: String = ',$lead';
-		for (i in 1...gaps.length) {
-			if (gaps[i].charAt(0) != ',' || !isLayout(gaps[i].substr(1)))
-				return Left('sorted list part ${part.file}: something other than layout follows ${entries[i - 1].literal}');
-			if (i == 1 || gaps[i].length < sep.length) sep = gaps[i];
-		}
-		if (!isLayout(lead) || !isLayout(trail.split(',').join('')))
-			return Left('sorted list part ${part.file}: something other than layout sits around its elements');
-		final array: Span = span;
+		final at: Span = span;
 		return Right({
-			array: array,
-			entries: entries,
-			lead: lead,
-			sep: sep,
-			trail: trail
+			array: node,
+			source: source,
+			span: at,
+			entries: entries
 		});
 	}
 
-	/** Whether `text` is whitespace only. */
-	private static function isLayout(text: String): Bool {
-		return text.trim() == '';
-	}
-
 	/** `part` read off `texts`, or why it cannot be. */
-	private static function readIn(part: SortedListPart, texts: Map<String, String>, plugin: GrammarPlugin): Either<String, ReadPart> {
+	private static function readIn(
+		part: SortedListPart, texts: Map<String, String>, plugin: GrammarPlugin, build: Constructs
+	): Either<String, ReadPart> {
 		final text: Null<String> = texts[part.file];
-		return text == null ? Left('sorted list part ${part.file} is not in the analysed set') : readPart(part, text, plugin);
+		return text == null ? Left('sorted list part ${part.file} is not in the analysed set') : readPart(part, text, plugin, build);
 	}
 
 	/**
