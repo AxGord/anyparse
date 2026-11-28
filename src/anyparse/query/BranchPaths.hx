@@ -2,6 +2,8 @@ package anyparse.query;
 
 import anyparse.runtime.Span;
 
+using Lambda;
+
 /** One branch taken on the way to an occurrence: the conditional (by its span) and the index of the child entered. */
 typedef BranchStep = { final key: String; final idx: Int; }
 
@@ -28,8 +30,7 @@ final class BranchPaths {
 
 	/** Whether two branch paths diverge at a shared conditional — different branch children of one `if` / `switch`. */
 	public static function exclusive(a: Array<BranchStep>, b: Array<BranchStep>): Bool {
-		for (sa in a) for (sb in b) if (sa.key == sb.key && sa.idx != sb.idx) return true;
-		return false;
+		return a.exists(sa -> b.exists(sb -> sa.key == sb.key && sa.idx != sb.idx));
 	}
 
 	/** Whether every pair of `paths` is exclusive — so at most one of them runs per execution. */

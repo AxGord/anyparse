@@ -117,8 +117,7 @@ final class CondBranchPath {
 	 * else — the build taking that branch sees the other position too.
 	 */
 	public static function comparable(a: Array<CondFrame>, b: Array<CondFrame>): Bool {
-		for (frameA in a) for (frameB in b) if (alternatives(frameA, frameB)) return false;
-		return true;
+		return a.foreach(frameA -> b.foreach(frameB -> !(alternatives(frameA, frameB))));
 	}
 
 	/**

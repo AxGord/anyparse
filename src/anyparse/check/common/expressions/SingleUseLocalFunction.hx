@@ -292,10 +292,8 @@ final class SingleUseLocalFunction extends RuleBase {
 			for (c in n.children) gather(c);
 		}
 		gather(body);
-		for (hits in Refs.findMulti(names, f.tree, s.shape))
-			for (h in hits)
-				if (h.kind == RefKind.Decl && h.span.from >= declSpan.to && h.span.from < refFrom) return false;
-		return true;
+		return Refs.findMulti(names, f.tree, s.shape)
+			.foreach(hits -> hits.foreach(h -> !(h.kind == RefKind.Decl && h.span.from >= declSpan.to && h.span.from < refFrom)));
 	}
 
 	/**

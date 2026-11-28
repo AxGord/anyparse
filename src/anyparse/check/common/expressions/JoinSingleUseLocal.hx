@@ -539,10 +539,10 @@ final class JoinSingleUseLocal extends RuleBase {
 	 * Haxe binds a reference to the nearest PRECEDING declaration.
 	 */
 	private static function initIdentRebound(init: QueryNode, declSpan: Span, readFrom: Int, tree: QueryNode, s: Seams): Bool {
-		for (nm in initIdentNames(init, s))
-			for (h in Refs.find(nm, tree, s.shape))
-				if (h.kind == RefKind.Decl && h.span.from >= declSpan.to && h.span.from < readFrom) return true;
-		return false;
+		return initIdentNames(init, s)
+			.exists(nm ->
+				Refs.find(nm, tree, s.shape).exists(h -> h.kind == RefKind.Decl && h.span.from >= declSpan.to && h.span.from < readFrom)
+			);
 	}
 
 	/** Every identifier name the initializer reads, deduplicated. */

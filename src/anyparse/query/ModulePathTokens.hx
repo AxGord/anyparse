@@ -5,6 +5,7 @@ import anyparse.query.LexicalRegions.LexRegionKind;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
 
+using Lambda;
 using anyparse.util.Strings;
 
 /** One relocated module: its module path before and after, dotted (`pkg.sub.Mod`). */
@@ -98,8 +99,7 @@ final class ModulePathTokens {
 
 	/** Whether `offset` lies inside one of the non-code `regions` (a comment, a string or a regex literal). */
 	public static function inNonCode(offset: Int, regions: Array<LexRegion>): Bool {
-		for (r in regions) if (offset >= r.from && offset < r.to) return true;
-		return false;
+		return regions.exists(r -> offset >= r.from && offset < r.to);
 	}
 
 	/**

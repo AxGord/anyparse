@@ -217,12 +217,12 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 	private function visibleFrom(alias: Alias, hit: Occurrence, index: SymbolIndex, plugin: GrammarPlugin): Bool {
 		if (reaches(alias, hit.file, index, hit.at.from)) return true;
 		final info: Null<FileInfo> = index.fileInfo(hit.file);
-		if (info == null) return false;
-		for (type in info.types)
-			for (raw in type.supertypesRaw)
-				for (found in index.resolveTypeRefsFrom(raw, hit.file))
-					if (reaches(alias, found.file.file, index) && spells(alias.raw.name, found.file.file, plugin)) return true;
-		return false;
+		return info != null && info.types.exists(type ->
+			type.supertypesRaw.exists(raw ->
+				index.resolveTypeRefsFrom(raw, hit.file)
+					.exists(found -> reaches(alias, found.file.file, index) && spells(alias.raw.name, found.file.file, plugin))
+			)
+		);
 	}
 
 	/** Whether the module `file` writes the simple type `name` in a type position (the parallel type-reference projection). */

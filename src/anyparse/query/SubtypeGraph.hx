@@ -270,10 +270,9 @@ final class SubtypeGraph {
 	 * a subclass override may use it.
 	 */
 	public function subtypeDeclaresMember(typeName: String, member: String): Bool {
-		for (fi in _files)
-			for (t in fi.types)
-				if (t.name != typeName && t.members.exists(m -> m.name == member) && declMayBeSubtype(t, typeName, [t.name])) return true;
-		return false;
+		return _files.exists(fi ->
+			fi.types.exists(t -> t.name != typeName && t.members.exists(m -> m.name == member) && declMayBeSubtype(t, typeName, [t.name]))
+		);
 	}
 
 	/**
@@ -983,9 +982,8 @@ final class SubtypeGraph {
 	private function supertypeChainWalk(typeName: String, seen: Array<String>): Bool {
 		if (seen.contains(typeName)) return true;
 		seen.push(typeName);
-		if (!_refs.declaresName(typeName)) return false;
-		for (decl in _refs.mayDenote(typeName, null)) for (sup in decl.type.supertypes) if (!supertypeChainWalk(sup, seen)) return false;
-		return true;
+		return _refs.declaresName(typeName)
+			&& _refs.mayDenote(typeName, null).foreach(decl -> decl.type.supertypes.foreach(sup -> supertypeChainWalk(sup, seen)));
 	}
 
 	/**

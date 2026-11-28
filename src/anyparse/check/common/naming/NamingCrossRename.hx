@@ -296,10 +296,9 @@ final class NamingCrossRename {
 		inline function isValue(t: TypeDeclInfo, m: MemberInfo): Bool {
 			return t.kind != ctx.shape.enumAbstractDeclKind || (!m.isStatic && fields.contains(m.kind) && !m.hasGetter && !m.hasSetter);
 		}
-		for (fi in ctx.index.allFiles())
-			for (t in fi.types)
-				if (t != owner && kinds.contains(t.kind) && t.members.exists(m -> m.name == name && isValue(t, m))) return true;
-		return false;
+		return ctx.index.allFiles().exists(
+			fi -> fi.types.exists(t -> t != owner && kinds.contains(t.kind) && t.members.exists(m -> m.name == name && isValue(t, m)))
+		);
 	}
 
 	/**

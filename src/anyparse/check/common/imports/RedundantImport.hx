@@ -280,10 +280,9 @@ final class RedundantImport extends RuleBase implements RiskyFix {
 	private static function usingCompetitorInScope(info: FileInfo, imp: ImportInfo, contests: (ImportInfo) -> Bool): Bool {
 		for (o in info.imports) if (o.kind == ImportKind.Using && (o.span.from != imp.span.from || o.span.to != imp.span.to) && contests(o))
 			return true;
-		for (group in info.ambientImports)
-			for (o in group.imports)
-				if (o.kind == ImportKind.Using && o.raw != imp.raw && contests(o)) return true;
-		return false;
+		return info.ambientImports.exists(group ->
+			group.imports.exists(o -> o.kind == ImportKind.Using && o.raw != imp.raw && contests(o))
+		);
 	}
 
 	/** Whether a rival `using` contests `imp` in the file `sites` reads (`UsingSites.contested`); every rival, with no source. */

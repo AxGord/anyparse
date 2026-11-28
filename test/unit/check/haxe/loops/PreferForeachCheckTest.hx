@@ -407,6 +407,150 @@ class PreferForeachCheckTest extends Test {
 		Assert.equals(0, extViolations('using ExtArray;\nusing ModFn;', '', order).length, 'a module-level function proves nothing');
 	}
 
+	/** A body that is exactly the next `for`-in is one more level of the same fold, spelled as a nested call. */
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-CHAIN')
+	@:killer('M-LAMBDA-NESTED-CALL')
+	public function testNestedReturnFormFlagged(): Void {
+		final vs: Array<Violation> = violations(nestedFn('for (xs in xss) for (x in xs) if (x > 2) return false;\n\t\treturn true;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xss.foreach(xs -> xs.foreach(x -> !(x > 2)))') != -1, vs[0].message);
+	}
+
+	public function testThreeLevelNestedReturnFormFlagged(): Void {
+		final vs: Array<Violation> = violations(
+			nestedFn('for (xss in xsss) for (xs in xss) for (x in xs) if (x > 2) return false;\n\t\treturn true;')
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xsss.foreach(xss -> xss.foreach(xs -> xs.foreach(x -> !(x > 2))))') != -1, vs[0].message);
+	}
+
+	public function testNestedBracedLevelsFlagged(): Void {
+		final vs: Array<Violation> = violations(
+			nestedFn('for (xs in xss) {\n\t\t\tfor (x in xs) {\n\t\t\t\tif (x > 2) return false;\n\t\t\t}\n\t\t}\n\t\treturn true;')
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xss.foreach(xs -> xs.foreach(x -> !(x > 2)))') != -1, vs[0].message);
+	}
+
+	public function testNestedFlagFormFlagged(): Void {
+		final vs: Array<Violation> = violations(
+			nestedFn('var all:Bool = true;\n\t\tfor (xs in xss) for (x in xs) if (x > 2) all = false;\n\t\treturn all;')
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('final all = xss.foreach(xs -> xs.foreach(x -> !(x > 2)))') != -1, vs[0].message);
+	}
+
+	public function testThreeLevelNestedFlagFormFlagged(): Void {
+		final vs: Array<Violation> = violations(
+			nestedFn('var all:Bool = true;\n\t\tfor (xss in xsss) for (xs in xss) for (x in xs) if (x > 2) all = false;\n\t\treturn all;')
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(
+			vs[0].message.indexOf('final all = xsss.foreach(xss -> xss.foreach(xs -> xs.foreach(x -> !(x > 2))))') != -1, vs[0].message
+		);
+	}
+
+	public function testStatementBesideTheInnerLoopNotFlagged(): Void {
+		Assert.equals(
+			0,
+			violations(
+				nestedFn('for (xs in xss) {\n\t\t\ttrace(xs);\n\t\t\tfor (x in xs) if (x > 2) return false;\n\t\t}\n\t\treturn true;')
+			).length
+		);
+		Assert.equals(
+			0,
+			violations(nestedFn(
+				'var all:Bool = true;\n\t\tfor (xs in xss) {\n\t\t\ttrace(xs);\n\t\t\tfor (x in xs) if (x > 2) all = false;\n\t\t}\n'
+				+ '\t\treturn all;'
+			)).length
+		);
+	}
+
+	public function testNestedLevelWithAKeyValueInnerLoopNotFlagged(): Void {
+		Assert.equals(0, violations(nestedFn('for (xs in xss) for (k => v in m) if (v > 2) return false;\n\t\treturn true;')).length);
+	}
+
+	public function testNestedInnerIterableReadsTheOuterBinder(): Void {
+		// The outer binder is in scope in the nested lambda, and a loose inner iterable is parenthesized per level.
+		final vs: Array<Violation> =
+			violations(nestedFn('for (xs in xss) for (x in a ? xs : ys) if (x > 2) return false;\n\t\treturn true;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xss.foreach(xs -> (a ? xs : ys).foreach(x -> !(x > 2)))') != -1, vs[0].message);
+	}
+
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-FLAG-BINDER')
+	public function testNestedFlagFormBinderShadowingTheFlagAtAnyLevelNotFlagged(): Void {
+		Assert.equals(
+			0,
+			violations(nestedFn('var all:Bool = true;\n\t\tfor (all in xss) for (x in all) if (x > 2) all = false;\n\t\treturn all;'))
+				.length
+		);
+		Assert.equals(
+			0, violations(nestedFn('var all:Bool = true;\n\t\tfor (xs in xss) for (all in xs) if (a) all = false;\n\t\treturn all;')).length
+		);
+	}
+
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-FLAG-ITERABLE')
+	public function testNestedFlagFormInnerIterableMentioningTheFlagNotFlagged(): Void {
+		Assert.equals(
+			0,
+			violations(
+				nestedFn('var all:Bool = true;\n\t\tfor (xs in xss) for (x in all ? xs : ys) if (x > 2) all = false;\n\t\treturn all;')
+			).length
+		);
+	}
+
+	public function testNestedFixFoldsTheChainAndIsIdempotent(): Void {
+		final out: String = fixResult(file('for (xs in xss) for (x in xs) if (x > 2) return false;\n\t\treturn true;', true));
+		Assert.isTrue(out.indexOf('return xss.foreach(xs -> xs.foreach(x -> !(x > 2)));') != -1, out);
+		Assert.equals(0, violations(out).length);
+		Assert.equals(out, fixResult(out));
+	}
+
+	public function testNestedFlagFormFixFoldsDeclarationAndLoops(): Void {
+		final out: String = fixResult(
+			'package p;\n\nusing Lambda;\n\n'
+			+ nestedFn('var all:Bool = true;\n\t\tfor (xs in xss) for (x in xs) if (x > 2) all = false;\n\t\treturn all;')
+		);
+		Assert.isTrue(out.indexOf('final all:Bool = xss.foreach(xs -> xs.foreach(x -> !(x > 2)));') != -1, out);
+		Assert.equals(-1, out.indexOf('for ('));
+	}
+
+	public function testNestedCommentBetweenTheLoopsKeepsTheFixOff(): Void {
+		final src: String = file('for (xs in xss) /* keep */ for (x in xs) if (x > 2) return false;\n\t\treturn true;', true);
+		Assert.equals(1, violations(src).length);
+		Assert.equals(-1, fixResult(src).indexOf('.foreach('));
+	}
+
+	/** A CALL iterable resolving to a `Map` is one the `Lambda` call accepts; its elements are then the nested loop's iterable. */
+	@:pin('control')
+	@:killer('M-LAMBDA-MAP-CALL')
+	public function testMapCallIterableOuterLevelFlagged(): Void {
+		final vs: Array<Violation> = violations(mapFn('for (g in b.groups()) for (x in g) if (x > 2) return false;\n\t\treturn true;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('b.groups().foreach(g -> g.foreach(x -> !(x > 2)))') != -1, vs[0].message);
+	}
+
+	public function testMapCallIterableAloneFlagged(): Void {
+		final vs: Array<Violation> = violations(mapFn('for (g in b.groups()) if (g.length > 2) return false;\n\t\treturn true;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('b.groups().foreach(g -> !(g.length > 2))') != -1, vs[0].message);
+	}
+
+	/** An inner iterable runs once per outer element and the nested call stops early, so an effectful one cannot be folded. */
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-FLAG-PURITY')
+	public function testNestedFlagFormEffectfulInnerIterableNotFlagged(): Void {
+		Assert.equals(
+			0,
+			violations(nestedFn('var all:Bool = true;\n\t\tfor (x in ys) for (y in rows(x)) if (y > 3) all = false;\n\t\treturn all;'))
+				.length
+		);
+	}
+
 	/** A receiver whose OWN type declares `foreach` — the name this direction rewrites to. */
 	private function memberFn(body: String): String {
 		return 'class C {\n\tfunction f(m:M):Bool {\n\t\t$body\n\t}\n}\n\nclass M {\n\tpublic function foreach(key:Int):Bool {\n'
@@ -536,6 +680,19 @@ class PreferForeachCheckTest extends Test {
 			},
 			{ file: 'Built.hx', source: '@:build(Macro.build())\nclass Built {}' }
 		];
+	}
+
+	private function nestedFn(body: String): String {
+		return 'class C {\n'
+			+ '\tfunction f(xss:Array<Array<Int>>, xsss:Array<Array<Array<Int>>>, ys:Array<Int>, m:Map<String, Int>, a:Bool):Bool {\n\t\t'
+			+ '$body\n\t}\n\n\tvar calls:Int = 0;\n\n\tfunction rows(x:Int):Array<Int> {\n\t\tcalls++;\n\t\treturn [];\n\t}\n}';
+	}
+
+	/** A CALL iterable that resolves to a `Map` of arrays. */
+	private function mapFn(body: String): String {
+		return
+			'class C {\n\tfunction f(b:B):Bool {\n\t\t$body\n\t}\n}\n\nclass B {\n\tpublic function groups():Map<String, Array<Int>> {\n'
+				+ '\t\treturn [];\n\t}\n}';
 	}
 
 }

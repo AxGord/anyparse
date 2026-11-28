@@ -145,10 +145,11 @@ final class FactsNativeReach {
 		}
 		for (l in locals) if (names.contains(l.name) && !hand.escape(l.type)) return false;
 		final statics: Map<String, Array<{ owner: String, types: Array<String> }>> = staticsByName();
-		for (x in names) for (s in statics[x] ?? []) {
-			if ((hierarchyOf(home).contains(s.owner) || classNamed(s.owner, names)) && !s.types.foreach(hand.escape)) return false;
-		}
-		return true;
+		return names.foreach(x ->
+			(statics[x] ?? []).foreach(
+				s -> !((hierarchyOf(home).contains(s.owner) || classNamed(s.owner, names)) && !s.types.foreach(hand.escape))
+			)
+		);
 	}
 
 	/** Hand the type of every parameter of every type a build gave the method `f` to `hand`. */

@@ -26,6 +26,7 @@ import anyparse.runtime.Span;
 import anyparse.util.Compare;
 import haxe.Exception;
 
+using Lambda;
 using anyparse.util.Strings;
 
 private typedef Site = { pattern: String, asConfig: Bool, argumentOnly: Bool };
@@ -281,14 +282,13 @@ final class HxTypedOptionsRewrite {
 	 * its `HxWriteConfig.ofOptions` wrapper), so a second run leaves it.
 	 */
 	private static function isTypedConfig(node: QueryNode, kitName: String, plugin: GrammarPlugin): Bool {
-		for (shape in [
+		return ([
 			'$kitName.forkWith($$_)',
 			'$kitName.rawWith($$_)',
 			'HxWriteConfig.ofOptions($$_)',
 			'${LOADER_TYPE.allAfterLast('.')}.loadHxFormatJson($$_)',
 			'loadHxFormatJson($$_)'
-		]) for (found in Matcher.search(plugin.parsePattern(shape), node)) if (found.node == node) return true;
-		return false;
+		]).exists(shape -> Matcher.search(plugin.parsePattern(shape), node).exists(found -> found.node == node));
 	}
 
 	/**

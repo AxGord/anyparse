@@ -6702,8 +6702,8 @@
 			"name": "M-ESCAPES-FACTS-NATIVE-STATICS",
 			"type": "anyparse.query.FactsNativeReach",
 			"method": "reach",
-			"find": "for (x in names) for (s in statics[x] ?? []) {",
-			"replace": "for (x in ([] : Array<String>)) for (s in statics[x] ?? []) {",
+			"find": "return names.foreach(x ->\n\t\t\t(statics[x] ?? []).foreach(",
+			"replace": "return ([] : Array<String>).foreach(x ->\n\t\t\t(statics[x] ?? []).foreach(",
 			"note": "a static variable target code names is taken to stay in the type system"
 		},
 		{

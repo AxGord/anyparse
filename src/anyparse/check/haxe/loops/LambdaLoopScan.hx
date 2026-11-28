@@ -126,6 +126,13 @@ private typedef Head = {
 	 */
 	var spelling: CallSpelling;
 
+	/**
+	 * The loop this one's body is, when the body is exactly the next `for`-in — the bool sinks only.
+	 * `cond` and `value` of an OUTER level repeat the innermost level's, so a reader of the head
+	 * never walks the chain for them; `loopVar`, `iterable` and `spelling` stay each level's own.
+	 */
+	var nested: Null<Head>;
+
 }
 
 /** A loop body's condition (null for an unfiltered count) and its sink's literal (null for `count`). */
@@ -173,10 +180,15 @@ private typedef FlagSink = {
 
 /** The re-spliced texts of one rewrite plus the source spans they came from, in ascending order, for the comment gate. */
 private typedef Parts = {
+
 	var guard: Null<String>;
 	var iterable: String;
+
+	/** The iterable text of each level below the outermost, outermost first — empty for an un-nested site. */
+	var inners: Array<String>;
 	var predicate: Null<String>;
 	var kept: Array<Span>;
+
 }
 
 /**
@@ -303,19 +315,16 @@ final class LambdaLoopScan {
 	 *   the blanket call refusal existed for (`m.keys()`), and it is now refused BY TYPE.
 	 * - `haxe.ds.Vector` — `has no field exists`: it declares no `iterator()`, so it never
 	 *   unifies with `Iterable`, however iterable a `for` loop makes it look.
-	 * - `Map` — absent for a REASON the type alone does not state: `Lambda.foreach` accepts it,
-	 *   but `m.exists(f)` binds to `Map`'s OWN `exists(key:K)` member and the static extension
-	 *   never applies, so the `exists` direction would silently retarget. One name, two
-	 *   directions, and only a whole-name refusal keeps them from disagreeing.
-	 * - The `count` direction widens the list by `DeadBinderCounterLoop.COUNT_TYPES` — `Map` and
-	 *   the concrete `haxe.ds` maps. `m.count()` and `m.count(v -> …)` both compile for each of them
-	 *   (no map declares `count`, so the extension applies) and count the VALUES `for (v in m)`
-	 *   visits; `haxe.ds.HashMap` and `haxe.ds.Vector` still answer `has no field count`.
+	 * - `Map` and the concrete `haxe.ds` maps (`DeadBinderCounterLoop.COUNT_TYPES`) — they iterate
+	 *   the VALUES a `for (v in m)` visits. `m.exists(f)` binds to the map's OWN `exists(key:K)`
+	 *   member, so the `exists` direction takes the QUALIFIED spelling (`spellingOf`); no map
+	 *   declares `foreach` or `count`, so the extension applies. `haxe.ds.HashMap` and
+	 *   `haxe.ds.Vector` still answer `has no field` and stay out.
 	 *
 	 * Kept as an ACCEPT list, not a refuse list: an unrecognised container fails by construction,
 	 * which is the same report-only degradation an unresolved type gets.
 	 */
-	private static final ITERABLE_TYPE_NAMES: Array<String> = ['Array', 'List', 'Iterable'];
+	private static final ITERABLE_TYPE_NAMES: Array<String> = ['Array', 'List', 'Iterable'].concat(DeadBinderCounterLoop.COUNT_TYPES);
 
 	/** The extension method `kind` rewrites to — the name a second `using` must be proven not to supply. */
 	public static function method(kind: LambdaLoopKind): String {
@@ -403,7 +412,7 @@ final class LambdaLoopScan {
 			final edit: Null<{ span: Span, text: String }> = buildEdit(cand, source, regions, s, kind, build);
 			if (edit == null || CanonicalEdit.editsOverlapAny([edit], rewrites)) continue;
 			rewrites.push(edit);
-			extensionForm.push(cand.head.spelling == CallSpelling.Extension);
+			extensionForm.push(levelsOf(cand.head).exists(level -> level.spelling == CallSpelling.Extension));
 			accepted.push(v);
 		}
 		// Decided from the header BEFORE the loop and answered AFTER it, so the refusal can name the
@@ -424,11 +433,6 @@ final class LambdaLoopScan {
 			case LambdaLoopKind.Foreach: false;
 			case LambdaLoopKind.Count: null;
 		};
-	}
-
-	/** The nominals a CALL iterable must resolve to under `kind` — see `ITERABLE_TYPE_NAMES`. */
-	private static function iterableTypes(kind: LambdaLoopKind): Array<String> {
-		return kind == LambdaLoopKind.Count ? ITERABLE_TYPE_NAMES.concat(DeadBinderCounterLoop.COUNT_TYPES) : ITERABLE_TYPE_NAMES;
 	}
 
 	/**
@@ -677,13 +681,20 @@ final class LambdaLoopScan {
 		});
 		// A loop binder of the SAME name shadows the declaration, so the loop writes its own binder
 		// and never the value the fold would compute.
-		if (head == null || head.value != loopValue || head.loopVar == name) return null;
+		if (head == null || head.value != loopValue) return null;
+		final chain: Array<Head> = levelsOf(head);
+		if (chain.exists(level -> level.loopVar == name)) return null;
 		final cond: Null<QueryNode> = head.cond;
-		// The fold moves the iterable AND the condition INTO the sink's own initializer, where that
+		// The fold moves every iterable AND the condition INTO the sink's own initializer, where that
 		// name is not bound yet — `rows[n]` would silently read an outer `n`.
-		if (mentionsName(source, name, [head.iterable, cond], probe)) return null;
+		final read: Array<Null<QueryNode>> = [cond];
+		for (level in chain) read.push(level.iterable);
+		if (mentionsName(source, name, read, probe)) return null;
 		// Only the SHORT-CIRCUITING directions owe a pure condition; `Lambda.count` walks everything.
 		if (loopValue != null && (cond == null || !conditionIsPure(cond, probe))) return null;
+		// An inner level's iterable runs once per outer element, as the condition does, and the
+		// short-circuiting call stops that early: it owes the same purity.
+		if (loopValue != null && chain.slice(1).exists(level -> !conditionIsPure(level.iterable, probe))) return null;
 		if (LoopScan.countWrites(scope, name, loopSeams) != FLAG_WRITES) return null;
 		final declSpan: Null<Span> = decl.span;
 		final initSpan: Null<Span> = init.span;
@@ -785,7 +796,13 @@ final class LambdaLoopScan {
 		final iterable: QueryNode = LoopScan.forHead(operands);
 		if (iterable.kind == s.intervalKind) return null;
 		if (iterable.kind == s.callKind && !resolvesToOneOf(iterable, probe.iterableTypes, probe)) return null;
-		final shape: Null<BodyShape> = bodyShape(unwrapSole(LoopScan.forBody(operands), s), source, s, sink);
+		final body: QueryNode = unwrapSole(LoopScan.forBody(operands), s);
+		// A body that is itself a `for` is one more level of the chain, for the bool sinks: the
+		// innermost level carries the `if (cond) <sink>` and every level answers its own gates.
+		final nested: Null<Head> = body.kind == s.forStmtKind && (sink == null || !sink.counts)
+			? forIfHead(body, source, s, probe, sink)
+			: null;
+		final shape: Null<BodyShape> = nested == null ? bodyShape(body, source, s, sink) : { cond: nested.cond, value: nested.value };
 		final receiverType: Null<String> = receiverNominal(iterable, probe);
 		if (shape == null || provenIterator(receiverType, probe)) return null;
 		final spelling: Null<CallSpelling> = spellingOf(iterable, receiverType, shape.cond == null, probe, s);
@@ -794,7 +811,8 @@ final class LambdaLoopScan {
 			iterable: iterable,
 			cond: shape.cond,
 			value: shape.value,
-			spelling: spelling
+			spelling: spelling,
+			nested: nested
 		};
 	}
 
@@ -1025,7 +1043,7 @@ final class LambdaLoopScan {
 			index: index,
 			file: file,
 			method: methodName,
-			iterableTypes: iterableTypes(kind)
+			iterableTypes: ITERABLE_TYPE_NAMES
 		};
 	}
 
@@ -1060,7 +1078,7 @@ final class LambdaLoopScan {
 		if (anchorSpan == null || parts == null) return null;
 		final predicate: Null<String> = parts.predicate;
 		final core: String = callText(
-			cand.head, SourceText.excerpt(parts.iterable, EXCERPT_MAX),
+			cand.head, SourceText.excerpt(parts.iterable, EXCERPT_MAX), parts.inners.map(text -> SourceText.excerpt(text, EXCERPT_MAX)),
 			predicate == null ? null : SourceText.excerpt(predicate, EXCERPT_MAX), kind
 		);
 		final guard: Null<String> = parts.guard;
@@ -1099,7 +1117,7 @@ final class LambdaLoopScan {
 		// by other paths and must survive, so the region stops at the loop.
 		final region: Span = cand.subsumesTrailing ? new Span(anchorSpan.from, trailingSpan.to) : anchorSpan;
 		if (CheckScan.regionHoldsComment(regions, region, parts.kept)) return null;
-		final core: String = callText(cand.head, parts.iterable, parts.predicate, kind);
+		final core: String = callText(cand.head, parts.iterable, parts.inners, parts.predicate, kind);
 		final guard: Null<String> = parts.guard;
 		final flag: Null<Flag> = cand.flag;
 		// The grammar builds no conjunction: a guarded fold's value is its spelled `guard && call`, parsed back.
@@ -1124,8 +1142,12 @@ final class LambdaLoopScan {
 	 * a receiver member shadows it — the QUALIFIED `Lambda.exists(xs, v -> c)`, which routes around
 	 * that member and needs no `using Lambda;` at all.
 	 */
-	private static function callText(head: Head, iterable: String, predicate: Null<String>, kind: LambdaLoopKind): String {
-		final lambda: Null<String> = predicate == null ? null : '${head.loopVar} -> $predicate';
+	private static function callText(
+		head: Head, iterable: String, inners: Array<String>, predicate: Null<String>, kind: LambdaLoopKind
+	): String {
+		final nested: Null<Head> = head.nested;
+		final body: Null<String> = nested == null ? predicate : callText(nested, inners[0], inners.slice(1), predicate, kind);
+		final lambda: Null<String> = body == null ? null : '${head.loopVar} -> $body';
 		return switch head.spelling {
 			case CallSpelling.Length: '$iterable.${DeadBinderCounterLoop.LENGTH_MEMBER}';
 			case CallSpelling.Qualified: '$LAMBDA_MODULE.${method(kind)}($iterable${lambda == null ? '' : ', $lambda'})';
@@ -1142,6 +1164,15 @@ final class LambdaLoopScan {
 		final iterSpan: Null<Span> = cand.head.iterable.span;
 		if (iterSpan == null) return null;
 		final kept: Array<Span> = [iterSpan];
+		final inners: Array<String> = [];
+		for (level in levelsOf(cand.head).slice(1)) {
+			final span: Null<Span> = level.iterable.span;
+			if (span == null) return null;
+			kept.push(span);
+			inners.push(parenthesizeUnless(
+				source.substring(span.from, span.to), level.spelling == CallSpelling.Qualified || postfixSafe(level.iterable.kind, s)
+			));
+		}
 		// Null for an UNFILTERED count, the one head with no condition: its call takes no lambda.
 		var predicate: Null<String> = null;
 		final cond: Null<QueryNode> = cand.head.cond;
@@ -1176,6 +1207,7 @@ final class LambdaLoopScan {
 				source.substring(iterSpan.from, iterSpan.to),
 				cand.head.spelling == CallSpelling.Qualified || postfixSafe(cand.head.iterable.kind, s)
 			),
+			inners: inners,
 			predicate: predicate,
 			kept: kept
 		};
@@ -1199,6 +1231,17 @@ final class LambdaLoopScan {
 	private static function postfixSafe(kind: String, s: Seams): Bool {
 		return kind == s.identKind || kind == s.fieldAccessKind || kind == s.nullSafeAccessKind || kind == s.forceFieldAccessKind
 			|| kind == s.indexAccessKind || kind == s.parenKind || kind == s.callKind || kind == s.newExprKind;
+	}
+
+	/** The head and every level nested below it, outermost first. */
+	private static function levelsOf(head: Head): Array<Head> {
+		final levels: Array<Head> = [];
+		var level: Null<Head> = head;
+		while (level != null) {
+			levels.push(level);
+			level = level.nested;
+		}
+		return levels;
 	}
 
 }

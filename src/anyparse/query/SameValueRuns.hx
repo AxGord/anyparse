@@ -45,10 +45,10 @@ final class SameValueRuns {
 		inline function recomputed(loop: QueryNode): Bool {
 			return home != null && home != loop && TreePath.covers(loop, home.span);
 		}
-		for (w in writes)
-			for (loop in TreePath.ancestorsAt(unit, w.effect - 1))
-				if (loopKinds.contains(loop.kind) && !recomputed(loop) && run.exists(c -> TreePath.covers(loop, c.span))) return true;
-		return false;
+		return writes.exists(w ->
+			TreePath.ancestorsAt(unit, w.effect - 1)
+				.exists(loop -> loopKinds.contains(loop.kind) && !recomputed(loop) && run.exists(c -> TreePath.covers(loop, c.span)))
+		);
 	}
 
 	/** The innermost `blockKinds` node of `unit` holding every occurrence of `run` — the statement list a shared `final` goes into. */

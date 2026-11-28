@@ -1,5 +1,6 @@
 package anyparse.macro;
 
+using Lambda;
 using StringTools;
 
 /** An inclusive run of code units. */
@@ -53,8 +54,7 @@ final class CodeSet {
 	}
 
 	public function intersects(other: CodeSet): Bool {
-		for (a in ranges) for (b in other.ranges) if (a.lo <= b.hi && b.lo <= a.hi) return true;
-		return false;
+		return ranges.exists(a -> other.ranges.exists(b -> a.lo <= b.hi && b.lo <= a.hi));
 	}
 
 	/** The single code this set holds, or -1 when it holds any other number of them. */

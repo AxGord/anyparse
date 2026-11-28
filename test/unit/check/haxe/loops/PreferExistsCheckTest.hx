@@ -534,6 +534,153 @@ class PreferExistsCheckTest extends Test {
 		Assert.equals(0, CheckFixture.fixOf(new PreferExists(), src, violations(src)).length);
 	}
 
+	/** A body that is exactly the next `for`-in is one more level of the same fold, spelled as a nested call. */
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-CHAIN')
+	@:killer('M-LAMBDA-NESTED-CALL')
+	public function testNestedReturnFormFlagged(): Void {
+		final vs: Array<Violation> = violations(nestedFn('for (xs in xss) for (x in xs) if (x > 2) return true;\n\t\treturn false;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xss.exists(xs -> xs.exists(x -> x > 2))') != -1, vs[0].message);
+	}
+
+	public function testThreeLevelNestedReturnFormFlagged(): Void {
+		final vs: Array<Violation> = violations(
+			nestedFn('for (xss in xsss) for (xs in xss) for (x in xs) if (x > 2) return true;\n\t\treturn false;')
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xsss.exists(xss -> xss.exists(xs -> xs.exists(x -> x > 2)))') != -1, vs[0].message);
+	}
+
+	public function testNestedGuardedFormFlagged(): Void {
+		final vs: Array<Violation> =
+			violations(nestedFn('if (a) for (xs in xss) for (x in xs) if (x > 2) return true;\n\t\treturn false;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('a && xss.exists(xs -> xs.exists(x -> x > 2))') != -1, vs[0].message);
+	}
+
+	public function testNestedFlagFormFlagged(): Void {
+		final vs: Array<Violation> = violations(
+			nestedFn('var any:Bool = false;\n\t\tfor (xs in xss) for (x in xs) if (x > 2) any = true;\n\t\treturn any;')
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('final any = xss.exists(xs -> xs.exists(x -> x > 2))') != -1, vs[0].message);
+		final deep: Array<Violation> = violations(
+			nestedFn('var any:Bool = false;\n\t\tfor (xss in xsss) for (xs in xss) for (x in xs) if (x > 2) any = true;\n\t\treturn any;')
+		);
+		Assert.equals(1, deep.length);
+		Assert.isTrue(
+			deep[0].message.indexOf('final any = xsss.exists(xss -> xss.exists(xs -> xs.exists(x -> x > 2)))') != -1, deep[0].message
+		);
+	}
+
+	public function testStatementBesideTheInnerLoopNotFlagged(): Void {
+		Assert.equals(
+			0,
+			violations(
+				nestedFn('for (xs in xss) {\n\t\t\ttrace(xs);\n\t\t\tfor (x in xs) if (x > 2) return true;\n\t\t}\n\t\treturn false;')
+			).length
+		);
+		Assert.equals(
+			0,
+			violations(nestedFn(
+				'var any:Bool = false;\n\t\tfor (xs in xss) {\n\t\t\ttrace(xs);\n\t\t\tfor (x in xs) if (x > 2) any = true;\n\t\t}\n'
+				+ '\t\treturn any;'
+			)).length
+		);
+	}
+
+	public function testNestedLevelWithAKeyValueInnerLoopNotFlagged(): Void {
+		Assert.equals(0, violations(nestedFn('for (xs in xss) for (k => v in m) if (v > 2) return true;\n\t\treturn false;')).length);
+	}
+
+	public function testNestedInnerIterableReadsTheOuterBinder(): Void {
+		// The outer binder is in scope in the nested lambda, and a loose inner iterable is parenthesized per level.
+		final vs: Array<Violation> =
+			violations(nestedFn('for (xs in xss) for (x in a ? xs : ys) if (x > 2) return true;\n\t\treturn false;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('xss.exists(xs -> (a ? xs : ys).exists(x -> x > 2))') != -1, vs[0].message);
+	}
+
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-FLAG-BINDER')
+	public function testNestedFlagFormBinderShadowingTheFlagAtAnyLevelNotFlagged(): Void {
+		Assert.equals(
+			0,
+			violations(nestedFn('var any:Bool = false;\n\t\tfor (any in xss) for (x in any) if (x > 2) any = true;\n\t\treturn any;'))
+				.length
+		);
+		Assert.equals(
+			0, violations(nestedFn('var any:Bool = false;\n\t\tfor (xs in xss) for (any in xs) if (a) any = true;\n\t\treturn any;')).length
+		);
+	}
+
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-FLAG-ITERABLE')
+	@:killer('M-LAMBDA-NESTED-FLAG-PURITY')
+	public function testNestedFlagFormInnerIterableGatesNotFlagged(): Void {
+		// An inner iterable runs once per outer element and the nested call stops early, so an effectful one cannot be folded.
+		Assert.equals(
+			0,
+			violations(nestedFn('var any:Bool = false;\n\t\tfor (x in ys) for (y in rows(x)) if (y > 3) any = true;\n\t\treturn any;'))
+				.length
+		);
+		Assert.equals(
+			0,
+			violations(
+				nestedFn('var any:Bool = false;\n\t\tfor (xs in xss) for (x in any ? ys : xs) if (x > 2) any = true;\n\t\treturn any;')
+			).length
+		);
+	}
+
+	public function testNestedFixFoldsTheChainAndIsIdempotent(): Void {
+		final out: String = fixResult(
+			'package p;\n\nusing Lambda;\n\n' + nestedFn('for (xs in xss) for (x in xs) if (x > 2) return true;\n\t\treturn false;')
+		);
+		Assert.isTrue(out.indexOf('return xss.exists(xs -> xs.exists(x -> x > 2));') != -1, out);
+		Assert.equals(0, violations(out).length);
+		Assert.equals(out, fixResult(out));
+	}
+
+	public function testNestedFlagFormFixFoldsDeclarationAndLoops(): Void {
+		final out: String = fixResult(
+			'package p;\n\nusing Lambda;\n\n'
+			+ nestedFn('var any:Bool = false;\n\t\tfor (xs in xss) for (x in xs) if (x > 2) any = true;\n\t\treturn any;')
+		);
+		Assert.isTrue(out.indexOf('final any:Bool = xss.exists(xs -> xs.exists(x -> x > 2));') != -1, out);
+		Assert.equals(-1, out.indexOf('for ('));
+	}
+
+	public function testNestedCommentBetweenTheLoopsKeepsTheFixOff(): Void {
+		final src: String = 'package p;\n\nusing Lambda;\n\n'
+			+ nestedFn('for (xs in xss) /* keep */ for (x in xs) if (x > 2) return true;\n\t\treturn false;');
+		Assert.equals(1, violations(src).length);
+		Assert.equals(-1, fixResult(src).indexOf('.exists('));
+	}
+
+	/**
+	 * A CALL iterable resolving to a `Map` is one `Lambda` accepts. The fixture indexes no std `Map`, so its
+	 * own `exists(key)` is not seen here and the call is the extension spelling.
+	 */
+	@:pin('control')
+	@:killer('M-LAMBDA-MAP-CALL')
+	public function testMapCallIterableOuterLevelFlagged(): Void {
+		final vs: Array<Violation> = violations(mapFn('for (g in b.groups()) for (x in g) if (x > 2) return true;\n\t\treturn false;'));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('b.groups().exists(g -> g.exists(x -> x > 2))') != -1, vs[0].message);
+	}
+
+	/** The inner level is an extension call, so the fix owes its file the `using Lambda;` the qualified outer one does not. */
+	@:pin('control')
+	@:killer('M-LAMBDA-NESTED-USING')
+	public function testQualifiedOuterLevelStillInsertsUsingForTheInnerExtensionLevel(): Void {
+		final out: String = fixResult(
+			'package p;\n\n' + shadowingFn('for (g in m) for (x in g) if (x > 2) return true;\n\t\treturn false;')
+		);
+		Assert.isTrue(out.indexOf('return Lambda.exists(m, g -> g.exists(x -> x > 2));') != -1, out);
+		Assert.isTrue(out.indexOf('using Lambda;') != -1, out);
+	}
+
 	/** `ps` of `P`, whose fields share their names with the flags, and `lists` to index by one. */
 	private function itemFn(body: String): String {
 		return 'class C {\n\tfunction f(ps:Array<P>, lists:Array<Array<P>>):Bool {\n\t\t$body\n\t}\n}\n\n'
@@ -626,6 +773,25 @@ class PreferExistsCheckTest extends Test {
 				Assert.fail('canonicalize Err: $message');
 		}
 		return '';
+	}
+
+	private function nestedFn(body: String): String {
+		return 'class C {\n'
+			+ '\tfunction f(xss:Array<Array<Int>>, xsss:Array<Array<Array<Int>>>, ys:Array<Int>, m:Map<String, Int>, a:Bool):Bool {\n\t\t'
+			+ '$body\n\t}\n\n\tvar calls:Int = 0;\n\n\tfunction rows(x:Int):Array<Int> {\n\t\tcalls++;\n\t\treturn [];\n\t}\n}';
+	}
+
+	/** A CALL iterable that resolves to a `Map` of arrays. */
+	private function mapFn(body: String): String {
+		return
+			'class C {\n\tfunction f(b:B):Bool {\n\t\t$body\n\t}\n}\n\nclass B {\n\tpublic function groups():Map<String, Array<Int>> {\n'
+				+ '\t\treturn [];\n\t}\n}';
+	}
+
+	/** A receiver whose own type declares `exists` and iterates arrays — the outer level takes the qualified form. */
+	private function shadowingFn(body: String): String {
+		return 'class C {\n\tfunction f(m:M):Bool {\n\t\t$body\n\t}\n}\n\nclass M {\n\tpublic function exists(key:Int):Bool {\n'
+			+ '\t\treturn false;\n\t}\n\n\tpublic function iterator():Iterator<Array<Int>> {\n\t\treturn [].iterator();\n\t}\n}';
 	}
 
 }

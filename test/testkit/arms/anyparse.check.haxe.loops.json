@@ -405,6 +405,62 @@
 			"find": "seams, plugin, null, index)) violations.push({",
 			"replace": "seams, plugin, null, index)) if (m.edit != null) violations.push({",
 			"note": "a finding whose edit the grammar cannot build is dropped from the report"
+		},
+		{
+			"name": "M-LAMBDA-NESTED-CHAIN",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "forIfHead",
+			"find": "body.kind == s.forStmtKind && (sink == null || !sink.counts)",
+			"replace": "false",
+			"note": "a loop whose body is the next loop is not read as one more level, so the nested fold is never claimed"
+		},
+		{
+			"name": "M-LAMBDA-NESTED-CALL",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "callText",
+			"find": "nested == null ? predicate : callText(nested, inners[0], inners.slice(1), predicate, kind)",
+			"replace": "predicate",
+			"note": "the nested levels are dropped from the spelled call, so the inner loop's iterable vanishes from the fold"
+		},
+		{
+			"name": "M-LAMBDA-NESTED-FLAG-BINDER",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "flagCandidateAt",
+			"find": "chain.exists(level -> level.loopVar == name)",
+			"replace": "head.loopVar == name",
+			"note": "an outer loop's binder named like the flag is not seen, so the fold reads the binder where the flag was written"
+		},
+		{
+			"name": "M-LAMBDA-NESTED-FLAG-ITERABLE",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "flagCandidateAt",
+			"find": "for (level in chain) read.push(level.iterable);",
+			"replace": "read.push(head.iterable);",
+			"note": "an inner iterable that reads the flag is moved into the flag's own initializer, where the name is not bound yet"
+		},
+		{
+			"name": "M-LAMBDA-NESTED-USING",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "edits",
+			"find": "levelsOf(cand.head).exists(level -> level.spelling == CallSpelling.Extension)",
+			"replace": "cand.head.spelling == CallSpelling.Extension",
+			"note": "a qualified outer level with an extension inner one writes the inner call and no `using Lambda;` to bind it"
+		},
+		{
+			"name": "M-LAMBDA-MAP-CALL",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "lazyProbes",
+			"find": "iterableTypes: ITERABLE_TYPE_NAMES",
+			"replace": "iterableTypes: ['Array', 'List', 'Iterable']",
+			"note": "a call resolving to a Map is refused as an iterable again, so a loop over its values is left as written"
+		},
+		{
+			"name": "M-LAMBDA-NESTED-FLAG-PURITY",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "flagCandidateAt",
+			"find": "chain.slice(1).exists(level -> !conditionIsPure(level.iterable, probe))",
+			"replace": "false",
+			"note": "an effectful inner iterable is folded into a short-circuiting call, so it runs fewer times than the loop ran it"
 		}
 	]
 }

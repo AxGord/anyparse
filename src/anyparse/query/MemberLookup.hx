@@ -643,10 +643,8 @@ final class MemberLookup {
 	public function implementsInterfaceDeclaringMember(typeName: String, field: String): Bool {
 		// The `interfaces` entries are SIMPLE names lifted from the owner's own `implements`
 		// clause, so they resolve against the OWNER's file — not globally.
-		for (r in _refs.resolvedDeclsNamed(typeName))
-			for (iface in r.type.interfaces)
-				if (!typeProvablyLacksMember(iface, field, r.file.file)) return true;
-		return false;
+		return _refs.resolvedDeclsNamed(typeName)
+			.exists(r -> r.type.interfaces.exists(iface -> !typeProvablyLacksMember(iface, field, r.file.file)));
 	}
 
 	/**
@@ -828,10 +826,8 @@ final class MemberLookup {
 	private function supertypeDeclares(typeName: String, field: String, seen: Array<String>): Bool {
 		if (seen.contains(typeName)) return false;
 		seen.push(typeName);
-		for (decl in _refs.named(typeName))
-			for (sup in decl.type.supertypes)
-				if (typeDeclaresMember(sup, field) || supertypeDeclares(sup, field, seen)) return true;
-		return false;
+		return _refs.named(typeName)
+			.exists(decl -> decl.type.supertypes.exists(sup -> typeDeclaresMember(sup, field) || supertypeDeclares(sup, field, seen)));
 	}
 
 	/** `supertypeMemberProof`'s walk: `Declares` short-circuits, an unresolvable link is remembered and reported at the end. */
