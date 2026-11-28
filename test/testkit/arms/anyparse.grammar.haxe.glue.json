@@ -466,6 +466,38 @@
 			"find": "SEAM_CTORS.contains(Type.enumConstructor(node)) && endsInTailBlock(node)",
 			"replace": "endsInTailBlock(node)",
 			"note": "any operand ending in a non-empty group counts as a block branch, so a multi-line array branch is joined as `] : [` too"
+		},
+		{
+			"name": "M-COND-MEMBER-REGION-GLUES",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "modifiersLeadWithRegionField",
+			"find": " || (m.modifiers.length == 0 && $declarations))",
+			"replace": ")",
+			"note": "a metadata before a `#if` region of whole member declarations rides the `#if` line under Fit, as it does before a modifier region"
+		},
+		{
+			"name": "M-COND-MEMBER-CLOSED-GLUES",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "modifiersLeadWithRegionField",
+			"find": ", 'CondClosedMember'",
+			"replace": "",
+			"note": "a metadata before a region that ends in a closed block rides the `#if` line under Fit"
+		},
+		{
+			"name": "M-COND-MEMBER-SPLICE-GLUES",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "modifiersLeadWithRegionField",
+			"find": ", 'CondSpliceMember'",
+			"replace": "",
+			"note": "a metadata before a region splicing parallel signatures over a shared body rides the `#if` line under Fit"
+		},
+		{
+			"name": "M-COND-MEMBER-REGION-AFTER-MODIFIER-SPLITS",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "modifiersLeadWithRegionField",
+			"find": "(m.modifiers.length == 0 && $declarations)",
+			"replace": "$declarations",
+			"note": "a metadata followed by a modifier and then a declaration region is sent to its own line, though the modifier already separates it from the region"
 		}
 	]
 }

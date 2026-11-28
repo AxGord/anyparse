@@ -1352,7 +1352,9 @@ final class HxAstPredLowering extends AstPredLowering {
 	}
 
 	/**
-	 * `name(m)`: a member's modifiers open with a conditional region `_i` for which `test` holds. `modifiersLeadWithRegion`
+	 * `name(m)`: a member's modifiers open with a conditional region `_i` for which `test` holds, or the member itself is a
+	 * conditional region of whole declarations that follows the metadata directly (no modifier between), which starts its own
+	 * line. A modifier before the region keeps the metadata on the modifier's line. `modifiersLeadWithRegion`
 	 * (any region) keeps a short metadata that shares its line with another one off such a region's line under `Fit`.
 	 */
 	private function modifiersLeadWithRegionField(name: String, test: Expr, doc: String): Field {
@@ -1362,7 +1364,13 @@ final class HxAstPredLowering extends AstPredLowering {
 			[caseBind(HX_MEMBER_MODIFIER, CONDITIONAL_CTOR, [0 => '_i'], test)],
 			macro false
 		);
-		return predField(name, [valueArg('m', HX_MEMBER_DECL)], macro : Bool, macro m != null && m.modifiers.length > 0 && $region, doc);
+		final declarations: Expr = nullSwitch(field(ident('m'), 'member'), macro false, [
+			caseOf(HX_CLASS_MEMBER, [CONDITIONAL_CTOR, 'CondClosedMember', 'CondSpliceMember'], macro true)
+		], macro false);
+		return predField(
+			name, [valueArg('m', HX_MEMBER_DECL)],
+			macro : Bool, macro m != null && ((m.modifiers.length > 0 && $region) || (m.modifiers.length == 0 && $declarations)), doc
+		);
 	}
 
 	private function exprIsPathField(): Field {
