@@ -2774,10 +2774,11 @@
 		},
 		{
 			"name": "M-KW-VALUE-COMMENT-DROPPED",
-			"type": "anyparse.macro.TriviaPairAltCtor",
-			"method": "isCtorKwValueBranch",
-			"force": "false",
-			"note": "a single-Ref kw ctor grows no kw-trivia args, so the comment between `return` / `throw` and its value is dropped at parse"
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendKwRefLeadSteps",
+			"find": "steps.push(macro final _kwAfter: Null<String> = collectTrailingFull(ctx));\n\t\t\t\tsteps.push(macro final _kwLeading: Array<String> = collectTrivia(ctx).leadingComments);",
+			"replace": "steps.push(macro final _kwAfter: Null<String> = { collectTrailingFull(ctx); null; });\n\t\t\t\tsteps.push(macro final _kwLeading: Array<String> = { collectTrivia(ctx); []; });",
+			"note": "a single-Ref kw ctor still has its kw-trivia args but the parser reads the gap and keeps none of it, so the comment between `return` / `throw` and its value is dropped at parse"
 		},
 		{
 			"name": "M-KW-SLOT-POLICY-SEP-IGNORED",
