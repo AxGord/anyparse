@@ -9,7 +9,7 @@ import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 
 /** The `RefShape` kinds `RedundantIfBeforeWhile` reads. */
-private typedef Seams = { var ifKinds: Array<String>; var whileKind: String; var blockKind: Null<String>; }
+private typedef Seams = { final ifKinds: Array<String>; final whileKind: String; final blockKind: Null<String>; }
 
 /** The per-file scan state: the source, its comment tokens, the seams and a LAZY purity scan. */
 private typedef Ctx = {

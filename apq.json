@@ -483,6 +483,18 @@
 		"unused-loop-binder": true,
 		"unused-public-member": true,
 		"unused-type": true,
-		"while-true-condition": true
+		"while-true-condition": true,
+		"guard-pin-arm-reach": true,
+		"identity-map": true,
+		"prefer-copy-method": true,
+		"prefer-final-typedef-fields": true,
+		"prefer-private-secondary-type": true,
+		"prefer-split-part": true,
+		"refusal-assert-ignores-message": true,
+		"zero-count-unparsed-fixture": true,
+		"thread-safety": {
+			"enabled": false,
+			"closedWorld": true
+		}
 	}
 }

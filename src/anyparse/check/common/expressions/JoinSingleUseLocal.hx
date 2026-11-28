@@ -39,11 +39,11 @@ private typedef Seams = {
  * read sits past the immediately following statement.
  */
 private typedef Match = {
-	var declSpan: Span;
-	var dropSpan: Span;
-	var readSpan: Span;
-	var initSource: String;
-	var later: Bool;
+	final declSpan: Span;
+	final dropSpan: Span;
+	final readSpan: Span;
+	final initSource: String;
+	final later: Bool;
 }
 
 /**

@@ -3302,9 +3302,9 @@ final class MemberReach {
 		final compiled: ReachBuilds = builds;
 		final index: SymbolIndex = compiledIndex(project, compiled, plugin);
 		return new MemberReach(
-			plugin, [ for (f in project) f ],
-			index, scopeKnown, MAX_LIBRARY_FILES, MAX_VISITED, compiled.configurations, declaresEveryType.bind(compiled, index),
-			FactsView.over(host.compilerFacts()), compiled.reflectiveClasses, compiled.reflectiveMethodHolders
+			plugin, project.copy(), index, scopeKnown, MAX_LIBRARY_FILES, MAX_VISITED, compiled.configurations,
+			declaresEveryType.bind(compiled, index), FactsView.over(host.compilerFacts()), compiled.reflectiveClasses,
+			compiled.reflectiveMethodHolders
 		);
 	}
 

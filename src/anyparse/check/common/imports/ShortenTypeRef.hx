@@ -79,7 +79,7 @@ private typedef PathPlan = {
 private typedef FilePlan = { var printer: TypeRefPrinter; var plans: Array<PathPlan>; }
 
 /** The per-file `apq.json` options: the add-import threshold and whether value positions are rewritten at all. */
-private typedef RuleOptions = { var importMinUses: Int; var valuePositions: Bool; }
+private typedef RuleOptions = { final importMinUses: Int; final valuePositions: Bool; }
 
 /** The immutable inputs the occurrence scan reads, threaded through the recursion. */
 private typedef ScanContext = {

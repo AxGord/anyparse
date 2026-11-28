@@ -326,7 +326,7 @@ class HxCondSpliceExprSliceTest extends HxTestHelpers {
 
 	private function accessorIds(decl: HxVarSemiCondInitDecl): String {
 		final access: Null<anyparse.grammar.haxe.decl.HxAccessClause> = decl.access;
-		return access == null ? '<none>' : access.ids.map(id -> (id: String)).join(',');
+		return access == null ? '<none>' : (access.ids: Array<String>).join(',');
 	}
 
 	private function soleReturnExpr(source: String): HxExpr {

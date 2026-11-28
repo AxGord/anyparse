@@ -34,7 +34,7 @@ typedef ResolvedInputs = { var plugin: GrammarPlugin; var paths: Array<String>; 
  * reads. Named so the shared prologue collapses to one call instead of repeating the same two
  * declarations command by command — the last residue `duplicate-code` still named after the rest of the per-command scaffold was shared.
  */
-typedef PositionalScan = { var inputSpecs: Array<String>; var separator: Int; };
+typedef PositionalScan = { final inputSpecs: Array<String>; final separator: Int; };
 
 /**
  * `PositionalScan` plus the two output-shaping flags (`--flat`, `--limit`) a plain

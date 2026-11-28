@@ -72,11 +72,11 @@ typedef ScaffoldField = { var name: String; var type: String; }
  * reported TOGETHER so one run surfaces the whole dependency closure.
  */
 private typedef SiblingScanState = {
-	var fieldDeps: Array<String>;
-	var accessMembers: Array<String>;
-	var staysBehind: Array<String>;
-	var mutableDeps: Array<String>;
-	var missingDestFields: Array<String>;
+	final fieldDeps: Array<String>;
+	final accessMembers: Array<String>;
+	final staysBehind: Array<String>;
+	final mutableDeps: Array<String>;
+	final missingDestFields: Array<String>;
 }
 
 /**

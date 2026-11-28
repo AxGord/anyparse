@@ -803,7 +803,7 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 	}
 
 	public function probedOnce(memo: OracleCoverageMemo, oracles: Array<OracleConfig>): Array<CompiledSet> {
-		return [ for (coverage in OracleCoverage.probedOnce(memo, oracles)) coverage ];
+		return OracleCoverage.probedOnce(memo, oracles).copy();
 	}
 
 	public function nameProof(): NameProof {

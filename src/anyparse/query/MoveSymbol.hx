@@ -49,16 +49,16 @@ typedef MoveChange = { var file: String; var newSource: String; }
  */
 typedef CarriedEdits = {
 
-	var usingEdit: Null<{ span: Span, text: String }>;
-	var importEdit: Null<{ span: Span, text: String }>;
+	final usingEdit: Null<{ span: Span, text: String }>;
+	final importEdit: Null<{ span: Span, text: String }>;
 
 	/**
 	 * Inserts INSIDE a `#if` region the destination already holds — one per carried guarded block
 	 * whose condition the destination repeats. A block with no such region is written whole at the
 	 * import anchor instead, and is then part of `importEdit`.
 	 */
-	var guardedEdits: Array<{ span: Span, text: String }>;
-	var unseated: Array<String>;
+	final guardedEdits: Array<{ span: Span, text: String }>;
+	final unseated: Array<String>;
 
 }
 

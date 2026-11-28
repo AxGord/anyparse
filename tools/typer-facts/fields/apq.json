@@ -1,5 +1,8 @@
 {
 	"compilerOracle": "typer.hxml",
 	"compilerOracleServer": false,
-	"resolutionRoots": ["src"]
+	"resolutionRoots": ["src"],
+	"rules": {
+		"prefer-final-typedef-fields": false
+	}
 }

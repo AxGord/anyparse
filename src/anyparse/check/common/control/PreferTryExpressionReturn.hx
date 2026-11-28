@@ -9,7 +9,7 @@ import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 
 /** The kinds `PreferTryExpressionReturn` reads. */
-private typedef Seams = { var tryKinds: Array<String>; var returnKinds: Array<String>; var tryShape: TrySeams; }
+private typedef Seams = { final tryKinds: Array<String>; final returnKinds: Array<String>; final tryShape: TrySeams; }
 
 /**
  * Flags a statement-position `try` / `catch` whose body AND every catch clause is a single

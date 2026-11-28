@@ -31,10 +31,10 @@ import haxe.Exception;
  * lead its plain members.
  */
 typedef SortPlan = {
-	var groupFirst: Map<String, Int>;
-	var ranked: Map<String, Int>;
-	var rankedInline: Array<String>;
-	var documentedFirst: Bool;
+	final groupFirst: Map<String, Int>;
+	final ranked: Map<String, Int>;
+	final rankedInline: Array<String>;
+	final documentedFirst: Bool;
 }
 
 /**

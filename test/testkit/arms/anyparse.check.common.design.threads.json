@@ -2023,7 +2023,7 @@
 			"name": "M-TS-HELPER-BODY-WORK",
 			"type": "anyparse.check.common.design.threads.LockSites",
 			"method": "collectHelperHolds",
-			"find": "|| !WrapperOps.lockTrafficOnly(_graph, { shape: _shape, nested: _nestedFnKinds }, id, fn, list)",
+			"find": "|| !WrapperOps.lockTrafficOnly(_graph, kinds, id, fn, list)",
 			"replace": "|| false",
 			"note": "a function doing work beside its lock calls still counts as a helper, so the work under its locks is judged nowhere"
 		},

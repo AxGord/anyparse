@@ -13,6 +13,6 @@ typedef MermaidWriteOptions = WriteOptions & {
 	 * (or `;`), so `Next` is the only value whose output is Mermaid; the knob exists because the
 	 * writer's per-element separator is declared through a `SameLinePolicy`.
 	 */
-	var statementBreak: SameLinePolicy;
+	final statementBreak: SameLinePolicy;
 
 }

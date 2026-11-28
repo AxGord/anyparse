@@ -596,16 +596,12 @@ final class LockSites {
 	): Void {
 		final walker: Null<LockWindow> = _walker;
 		if (walker == null) return;
+		final kinds: { shape: RefShape, nested: Array<String> } = { shape: _shape, nested: _nestedFnKinds };
 		final opened: Array<{ call: CallEdge, op: LockCall }> = [];
 		final closed: Array<{ call: CallEdge, op: LockCall }> = [];
 		for (id => list in WrapperOps.opsByFunction(takes, gives)) if (list.length > 1 && mayWrap(id, pairIds, unresolved)) {
 			final fn: Null<QueryNode> = _trees.ofEdge(list[0].call.edge);
-			if (
-				fn == null
-				|| !WrapperOps.plainCallsOnly(_graph, id)
-				|| !WrapperOps.lockTrafficOnly(_graph, { shape: _shape, nested: _nestedFnKinds }, id, fn, list)
-			)
-				continue;
+			if (fn == null || !WrapperOps.plainCallsOnly(_graph, id) || !WrapperOps.lockTrafficOnly(_graph, kinds, id, fn, list)) continue;
 			final opens: Bool = list.foreach(o -> o.takes);
 			if (!list.foreach(o -> o.takes == opens && onEveryPath(walker, fn, o.call, opens))) continue;
 			helpers.push(id);

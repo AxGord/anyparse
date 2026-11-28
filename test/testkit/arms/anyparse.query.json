@@ -7379,8 +7379,8 @@
 			"name": "M-HOLDERS-REACH",
 			"type": "anyparse.query.MemberReach",
 			"method": "configuredFor",
-			"find": "compiled.reflectiveClasses, compiled.reflectiveMethodHolders",
-			"replace": "compiled.reflectiveClasses, null",
+			"find": "compiled.reflectiveClasses,\n\t\t\tcompiled.reflectiveMethodHolders",
+			"replace": "compiled.reflectiveClasses,\n\t\t\tnull",
 			"note": "the analysis under the builds drops the declared `reflectiveMethodHolders`"
 		},
 		{

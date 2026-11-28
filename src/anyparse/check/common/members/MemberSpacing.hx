@@ -55,7 +55,7 @@ private typedef GapWant = { final count: Int; final atLeast: Bool; final rule: G
  * member gap: `ifEdit` the blank before the gap's `#if`, `endEdit` the blank after its
  * `#end`; each null when that blank already exists or the gap has no such directive.
  */
-private typedef DirectiveGap = { var ifEdit: Null<{ span: Span, text: String }>; var endEdit: Null<{ span: Span, text: String }>; }
+private typedef DirectiveGap = { final ifEdit: Null<{ span: Span, text: String }>; final endEdit: Null<{ span: Span, text: String }>; }
 
 /**
  * The BLANK-LINE half of `member-order`: what has to sit in the gap BETWEEN two collected

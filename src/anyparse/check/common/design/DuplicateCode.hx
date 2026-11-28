@@ -55,10 +55,10 @@ typedef DupFile = { var file: String; var source: String; var blocks: Array<Arra
  * cross-file tail doubling as that rule's `messageIdentity` mask anchor.
  */
 typedef DupMode = {
-	var ruleId: String;
-	var normalizeBinders: Bool;
-	var sameFileTail: String;
-	var crossFileTail: String;
+	final ruleId: String;
+	final normalizeBinders: Bool;
+	final sameFileTail: String;
+	final crossFileTail: String;
 }
 
 /**

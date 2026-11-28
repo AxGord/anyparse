@@ -25,7 +25,7 @@ class RuleCategoryTest extends Test {
 			'literals',
 			'expressions',
 			'design'
-		], RuleCategory.ALL.map(c -> (c: String)));
+		], (RuleCategory.ALL: Array<String>).copy());
 		for (c in RuleCategory.ALL) Assert.equals(c, RuleCategory.fromId(c), 'fromId reads back $c');
 		Assert.isNull(RuleCategory.fromId('style'), 'an id outside the set is no category');
 	}

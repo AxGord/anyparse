@@ -63,7 +63,7 @@ private typedef Chain = {
 }
 
 /** The two operands of a strict comparison, the smaller first. */
-private typedef Order = { smallNode: QueryNode, bigNode: QueryNode }
+private typedef Order = { final smallNode: QueryNode; final bigNode: QueryNode; }
 
 /** What the type, purity and null proofs answer about an operand. */
 private typedef Typed = {
