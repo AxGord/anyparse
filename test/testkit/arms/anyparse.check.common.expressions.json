@@ -108,8 +108,8 @@
 		{
 			"name": "M-BIND-RECEIVER-WRITES-IGNORED",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "stableCallee",
-			"find": "!unchangingBinding(receiver, site, ctx)",
+			"method": "calleeParams",
+			"find": "!unchangingBinding(receiver, site, ctx, () -> false)",
 			"replace": "false",
 			"note": "a local receiver is taken as unchanging whatever writes it has, so one written after the lambda is created is bound"
 		},
@@ -125,7 +125,7 @@
 			"name": "M-BIND-FIELD-ARG",
 			"type": "anyparse.check.common.expressions.PreferBind",
 			"method": "stableArg",
-			"find": "unchangingBinding(arg, site, ctx)",
+			"find": "unchangingBinding(arg, site, ctx, acceptsNull)",
 			"replace": "true",
 			"note": "any identifier, a field included, is a stable bind argument"
 		},
@@ -133,16 +133,16 @@
 			"name": "M-BIND-NULLABLE-ARG",
 			"type": "anyparse.check.common.expressions.PreferBind",
 			"method": "unchangingBinding",
-			"find": "if (declared == null || (shape.nullableWrapperTypeNames ?? []).contains(declared)) return false;",
-			"replace": "if (declared == null) return false;",
-			"note": "a `Null<T>` binding is bound although null safety rejects it as an argument"
+			"find": "(!nullable || acceptsNull()) && (",
+			"replace": "(",
+			"note": "a nullable binding is bound into a non-nullable callee parameter, which null safety rejects"
 		},
 		{
 			"name": "M-BIND-FIELD-RECEIVER",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "stableCallee",
-			"find": "if (receiver.kind != shape.identKind || receiverName == null) return false;",
-			"replace": "if (receiver.kind != shape.identKind || receiverName == null) return false;\n\t\treturn true;",
+			"method": "calleeParams",
+			"find": "if (receiver.kind != shape.identKind || receiverName == null) return null;",
+			"replace": "if (receiver.kind != shape.identKind || receiverName == null) return null;\n\t\treturn [];",
 			"note": "any single-level receiver is read as stable"
 		},
 		{
@@ -172,13 +172,13 @@
 			"name": "M-BIND-METHOD-UNPROVEN",
 			"type": "anyparse.check.common.expressions.PreferBind",
 			"method": "plainMethod",
-			"force": "owner.type.members.exists(m -> m.name == name)",
+			"force": "owner.type.members.exists(m -> m.name == name) ? [] : null",
 			"note": "any member the owner declares under the name is taken as a closable, unchanging method"
 		},
 		{
 			"name": "M-BIND-DYNAMIC-CALLEE",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "plainMethod",
+			"method": "closesOver",
 			"find": "!m.isDynamic &&",
 			"replace": "",
 			"note": "a `dynamic` method, rebindable after the callback is created, is bound"
@@ -186,7 +186,7 @@
 		{
 			"name": "M-BIND-CLOSURELESS-CALLEE",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "plainMethod",
+			"method": "closesOver",
 			"find": "!m.isMacro && !m.isOverload",
 			"replace": "true",
 			"note": "a macro or an overloaded method, which has no closure to bind, is bound"
@@ -194,9 +194,9 @@
 		{
 			"name": "M-BIND-UNDECLARED-BARE",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "bareCalleeIsMethod",
-			"find": "&& enclosingDeclares(callee, name, arity, ctx)",
-			"replace": "",
+			"method": "bareCalleeParams",
+			"find": "enclosingParams(callee, name, arity, ctx)",
+			"replace": "[]",
 			"note": "a bare callee name the enclosing type does not declare is taken as a method"
 		},
 		{
@@ -226,7 +226,7 @@
 		{
 			"name": "M-BIND-ABSTRACT-SELF",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "enclosingDeclares",
+			"method": "enclosingParams",
 			"find": "abstractSelf ? true : null",
 			"replace": "null",
 			"note": "an abstract's instance method is bound through an implicit `this` the abstract may reassign"
@@ -506,7 +506,7 @@
 		{
 			"name": "M-BIND-ARITY",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "plainMethod",
+			"method": "closesOver",
 			"find": "&& m.signatures[0].params.length == arity",
 			"replace": "",
 			"note": "a callee with a parameter more than the call passes is bound or named bare, and the function value keeps that parameter"
@@ -514,9 +514,9 @@
 		{
 			"name": "M-BIND-ARITY-LOCAL",
 			"type": "anyparse.check.common.expressions.PreferBind",
-			"method": "bareCalleeIsMethod",
-			"find": "? takesArity(binding, arity, shape)",
-			"replace": "? true",
+			"method": "localFunctionParams",
+			"find": "if (!takesArity(fn, arity, shape)) return null;",
+			"replace": "if (false) return null;",
 			"note": "a local function with a parameter more than the call passes is bound or named bare, and the function value keeps that parameter"
 		},
 		{
@@ -623,6 +623,77 @@
 			"find": "if (mutableKinds == null || mutableKinds.length == 0) return null;",
 			"replace": "if (mutableKinds == null) return null;",
 			"note": "an empty mutable-kind list counts every declaration constant, so a joined `var` is written `final` and a later assignment no longer compiles"
+		},
+		{
+			"name": "M-BIND-PARAM-LAMBDA-NEVER",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "freeSlots",
+			"force": "null",
+			"note": "no lambda parameter fills a slot, so a parameter-bearing lambda is never a bind"
+		},
+		{
+			"name": "M-BIND-TRAILING-OPTIONAL-POP",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "bindSpelling",
+			"find": "&& !params[args.length - 1].optional",
+			"replace": "",
+			"note": "a trailing free slot over an optional parameter is dropped, so the callback's type loses that parameter"
+		},
+		{
+			"name": "M-BIND-FREE-ORDER",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "freeSlots",
+			"find": "(free.length > 0 && at < free[free.length - 1])",
+			"replace": "false",
+			"note": "a lambda parameter placed before an earlier one's slot is bound, so the callback takes its arguments in another order"
+		},
+		{
+			"name": "M-BIND-FREE-READS",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "freeSlots",
+			"find": "if (reads(call, name, shape) != 1) return null;",
+			"replace": "if (reads(call, name, shape) < 1) return null;",
+			"note": "a parameter read twice in the call is bound at its last slot, so the other read loses its value"
+		},
+		{
+			"name": "M-BIND-NULLABLE-PARAM-OFF",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "provenParams",
+			"find": "return known != null && known[i].nullable;",
+			"replace": "return false;",
+			"note": "no callee parameter takes null, so a nullable binding is refused even where the parameter is nullable"
+		},
+		{
+			"name": "M-BIND-INFERRED-REFUSED",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "unchangingBinding",
+			"find": "(!nullable || acceptsNull()) &&",
+			"replace": "(declared != null && (!nullable || acceptsNull())) &&",
+			"note": "a binding with no written type is refused, so a lambda parameter or an inferred final is never bound"
+		},
+		{
+			"name": "M-BIND-DEFAULTED-NOT-OPTIONAL",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "calleeParamOf",
+			"find": "param.form == ParamForm.Optional || param.form == ParamForm.Defaulted",
+			"replace": "param.form == ParamForm.Optional",
+			"note": "a parameter with a default is no parameter a call may leave out, so a trailing free slot over it is dropped"
+		},
+		{
+			"name": "M-BIND-LOCAL-OPTIONAL-KIND",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "localFunctionParams",
+			"find": "optional: optional || p.children.exists(",
+			"replace": "optional: p.children.exists(",
+			"note": "a local function's `?p` is not read as optional, so a trailing free slot over it is dropped"
+		},
+		{
+			"name": "M-BIND-LOCAL-DEFAULT-NOT-OPTIONAL",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "localFunctionParams",
+			"find": "optional: optional || p.children.exists(c -> !typeKinds.contains(c.kind))",
+			"replace": "optional: optional",
+			"note": "a local function's parameter with a default is not read as optional, so a trailing free slot over it is dropped"
 		}
 	]
 }

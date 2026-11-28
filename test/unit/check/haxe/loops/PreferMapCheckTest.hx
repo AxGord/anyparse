@@ -5,6 +5,8 @@ import anyparse.check.Check.RiskyFix;
 import anyparse.check.Severity;
 import anyparse.check.haxe.loops.PreferMap;
 
+using StringTools;
+
 /**
  * The `prefer-map` check: an array comprehension over an `Array` that is one mapping of each element is flagged `Info`
  * and rewritten to `xs.map(...)`. A body that is one call taking the binder as one bare argument becomes the partial
@@ -61,6 +63,16 @@ class PreferMapCheckTest extends Test {
 		Assert.equals(wrap('final ys = xs.map(x -> g(fld, x));'), fixed(wrap('final ys = [for (x in xs) g(fld, x)];')));
 		Assert.equals(wrap('final ys = xs.map(x -> g(x, x));'), fixed(wrap('final ys = [for (x in xs) g(x, x)];')));
 		Assert.equals(wrap('final ys = xs.map(x -> g(k, x) + 1);'), fixed(wrap('final ys = [for (x in xs) g(k, x) + 1];')));
+	}
+
+	/** The callee's last parameter is optional: the binder's slot keeps its `_`, so the callback still takes the element. */
+	@:pin('control')
+	@:killer('M-BIND-TRAILING-OPTIONAL-POP')
+	public function testTrailingOptionalCalleeParameterKeepsPlaceholder(): Void {
+		final withOpt: String -> String = src ->
+			src.replace('function one(', 'function opt(a: Int, ?b: Int): Int {\n\t\treturn a;\n\t}\n\n\tfunction one(');
+		Assert.equals(withOpt(wrap('final ys = xs.map(opt.bind(k, _));')), fixed(withOpt(wrap('final ys = [for (x in xs) opt(k, x)];'))));
+		Assert.equals(wrap('final ys = xs.map(g.bind(k));'), fixed(wrap('final ys = [for (x in xs) g(k, x)];')));
 	}
 
 	/** `List.map` returns a `List`: only an `Array` keeps the comprehension's type. */

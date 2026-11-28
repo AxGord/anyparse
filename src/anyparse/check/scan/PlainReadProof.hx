@@ -90,7 +90,7 @@ final class PlainReadProof {
 		final fieldOk: (String, Span) -> Bool = fieldProver(tree, source, plugin, s);
 		final binderKinds: Array<String> = BinderScan.binderKinds(shape);
 		final capture: QueryNode -> Bool = captureProver(tree, source, file, plugin, index);
-		final binder: (String, Span) -> Bool = (name, span) -> resolvedToBinder(name, span, tree, shape, binderKinds, capture);
+		final binder: (String, Span) -> Bool = resolvedToBinder.bind(_, _, tree, shape, binderKinds, capture);
 		return subject -> acceptedReceiver(subject, bindings, fieldOk, binder, plainRead, s);
 	}
 

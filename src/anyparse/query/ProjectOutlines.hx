@@ -37,8 +37,7 @@ final class ProjectOutlines {
 	): Array<FileOwners> {
 		return derive(
 			files, plugin, store ?? new ProjectParseStore(plugin.langName()), OWNERS_KIND, FileOwnersParser.parse,
-			record -> FileOwnersWriter.write(record, JsonFormat.instance.compactWriteOptions),
-			(info, source) -> ownersOf(info, source, plugin),
+			record -> FileOwnersWriter.write(record, JsonFormat.instance.compactWriteOptions), ownersOf.bind(_, _, plugin),
 			file -> {
 				file: file,
 				parsed: false,

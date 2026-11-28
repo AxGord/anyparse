@@ -160,7 +160,7 @@ final class GateLint {
 			case NotGot(why): return NotRun(GateTree.clip('no base lint to compare with: $why'));
 		};
 		final scope: Null<Array<String>> = RuleScope.ofTree(_gate.tree, _gate.base, _gate.touched);
-		return settle(scope == null ? null : () -> compareScoped(baseline, baseLint, scope), compareScoped.bind(baseline, baseLint, null));
+		return settle(scope == null ? null : compareScoped.bind(baseline, baseLint, scope), compareScoped.bind(baseline, baseLint, null));
 	}
 
 	/** The cache entry of the lint of `scope` in the tree `tree` names by this engine; null when the engine has none. */

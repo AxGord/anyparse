@@ -354,7 +354,7 @@ final class LockWindow {
 
 	/** The branches `exhaustive` says no value reaches, in the function node `fn` (graph id `fnId`). */
 	private static function deadIn(exhaustive: ExhaustiveSwitches, fn: QueryNode, fnId: String): (QueryNode, QueryNode) -> Bool {
-		return (sw, branch) -> exhaustive.dead(fn, fnId, sw, branch);
+		return exhaustive.dead.bind(fn, fnId);
 	}
 
 	/** The may-held join of two paths; null only when neither completes. */

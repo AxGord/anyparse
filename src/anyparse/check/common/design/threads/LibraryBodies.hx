@@ -69,7 +69,7 @@ final class LibraryBodies {
 			ids: ids, chains: _chains, waivers: _waivers
 		};
 		final summary: { natives: Int, sinks: Int } = PhaseTimings.measure(
-			'library summary', () -> summarise(project, graph, plugin, options, found)
+			'library summary', summarise.bind(project, graph, plugin, options, found)
 		);
 		natives = summary.natives;
 		sinks = summary.sinks;

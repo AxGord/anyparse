@@ -205,9 +205,7 @@ final class GuardContinue extends RuleBase {
 			final byIf: Map<String, Candidate> = [];
 			final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
 			indexCandidates(tree, tree, source, regions, seams, byIf, true);
-			return GuardScan.edits(
-				plugin, source, tree, violations, index, byIf, (m, types) -> editFor(m, source, regions, seams, build, types)
-			);
+			return GuardScan.edits(plugin, source, tree, violations, index, byIf, editFor.bind(_, source, regions, seams, build, _));
 		});
 	}
 

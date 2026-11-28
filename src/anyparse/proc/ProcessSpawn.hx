@@ -431,7 +431,7 @@ final class ProcessSpawn {
 	public static function runAll(
 		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?stopAfterFailure: Bool, ?bound: Int
 	): Array<ProcessRun> {
-		return PhaseTimings.measure('haxe runAll', () -> runAllTimed(jobs, maxBuffer, parallel, stopAfterFailure, bound, false));
+		return PhaseTimings.measure('haxe runAll', runAllTimed.bind(jobs, maxBuffer, parallel, stopAfterFailure, bound, false));
 	}
 
 	/**

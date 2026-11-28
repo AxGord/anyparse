@@ -188,10 +188,7 @@ final class SimplifyBooleanTernary extends RuleBase {
 		isReturnValue: Bool, onClaim: (QueryNode) -> Void
 	): Void {
 		if (claims(node, source, ternaryKind, support, shape, retType, isReturnValue)) onClaim(node);
-		eachChild(
-			node, source, shape, retType,
-			(kid, kidRet, kidIsReturnValue) -> walkClaims(kid, source, ternaryKind, support, shape, kidRet, kidIsReturnValue, onClaim)
-		);
+		eachChild(node, source, shape, retType, walkClaims.bind(_, source, ternaryKind, support, shape, _, _, onClaim));
 	}
 
 	/**
@@ -275,10 +272,7 @@ final class SimplifyBooleanTernary extends RuleBase {
 				licences['${span.from}:${span.to}'] = boolReturnLicence(node, source, shape, retType, isReturnValue);
 			}
 		}
-		eachChild(
-			node, source, shape, retType,
-			(kid, kidRet, kidIsReturnValue) -> indexTernaries(kid, source, ternaryKind, shape, kidRet, kidIsReturnValue, out, licences)
-		);
+		eachChild(node, source, shape, retType, indexTernaries.bind(_, source, ternaryKind, shape, _, _, out, licences));
 	}
 
 }

@@ -183,7 +183,7 @@ final class MovedFiles {
 			final readings: Array<MovedReading> = TempDir.with(scratch -> {
 				final units: Array<MovedUnit> = [repoUnit(tree, base, scratch.path)];
 				if (sibling != '') units.push(siblingUnit(sibling, scratch.path));
-				units.map(unit -> read((side, dir, args) -> engineAt(tree, engine, side, dir, args), unit));
+				units.map(unit -> read(engineAt.bind(tree, engine), unit));
 			});
 			settle(readings, sibling != '', declaration(logs), Path.join([logs, LIST]), summary);
 		} catch (exception: Exception) {

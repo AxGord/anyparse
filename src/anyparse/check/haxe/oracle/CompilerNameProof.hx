@@ -69,7 +69,7 @@ final class CompilerNameProof implements NameProof {
 			for (j => row in asked)
 				agreed(
 					row, config -> pairAt(answers[configs.indexOf(config)], sitesOf[configs.indexOf(config)].indexOf(j)),
-					(was, now) -> namesOnePlace(was, now, file, before, after, journal)
+					namesOnePlace.bind(_, _, file, before, after, journal)
 				)
 		];
 	}

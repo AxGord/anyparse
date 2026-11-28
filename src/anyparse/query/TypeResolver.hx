@@ -628,7 +628,7 @@ final class TypeResolver {
 		// walked the whole file
 		final scopes: Array<NullSafetyScope> = memo == null
 			? collectNullSafetyScopes(tree, metaName, disableArg)
-			: memo.nullSafetyScopes(tree, '$metaName\t$disableArg', () -> collectNullSafetyScopes(tree, metaName, disableArg));
+			: memo.nullSafetyScopes(tree, '$metaName\t$disableArg', collectNullSafetyScopes.bind(tree, metaName, disableArg));
 		var active: Bool = false;
 		for (s in scopes) if (s.from <= span.from && span.to <= s.to) {
 			if (s.disabled) return false;

@@ -2329,7 +2329,7 @@ final class MemberReach {
 				if (node.isExternal) {
 					// the declaration read for a body only ever spliced in is that body: it stays spliced in
 					final spliced: Bool = spliceOnly[id] == true;
-					final requeue: (String, ReachStep) -> Void = (to, s) -> enqueueTyped(to, s, null, spliced);
+					final requeue: (String, ReachStep) -> Void = enqueueTyped.bind(_, _, null, spliced);
 					final more: Null<ReachUnknown> = expandExternal(g, node, reach[id], requeue, (from, file, span, type, name) -> {
 						admitExtern(id, from, file, span, type, name);
 					});

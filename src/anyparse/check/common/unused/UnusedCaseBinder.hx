@@ -164,9 +164,7 @@ final class UnusedCaseBinder extends RuleBase {
 		final out: Array<Candidate> = [];
 		final scope: Null<PatternNameScope> = PatternNameScope.of(file, tree, plugin, index);
 		final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
-		CasePatternScan.eachCaseArm(
-			seams, tree, (switchNode, at) -> armCandidates(seams, tree, switchNode, at, regions, constants, index, scope, out)
-		);
+		CasePatternScan.eachCaseArm(seams, tree, armCandidates.bind(seams, tree, _, _, regions, constants, index, scope, out));
 		return out;
 	}
 

@@ -1791,7 +1791,7 @@ final class FactsView {
 	 * the table on without reading it.
 	 */
 	public static function over(table: Null<CompilerFacts>): FactsSource {
-		return (scope, configurations) -> of(table, scope, configurations);
+		return of.bind(table, _, _);
 	}
 
 	/**

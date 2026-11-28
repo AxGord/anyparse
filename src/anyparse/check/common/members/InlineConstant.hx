@@ -252,7 +252,7 @@ final class InlineConstant extends RuleBase {
 		final seams: ConstantFieldSeams = resolved;
 		final reflected: ReflectionSurface = ReflectionScan.reflectionSurface(files, plugin);
 		final macroConsumed: Array<String> = collectMacroConsumedModules(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files);
-		final proof: InitProof = (container, init) -> isInlinableInitializer(container, init, seams);
+		final proof: InitProof = isInlinableInitializer.bind(_, _, seams);
 		final facts: RunFacts = {
 			reflected: reflected,
 			macroConsumed: macroConsumed,

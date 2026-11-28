@@ -163,10 +163,7 @@ final class PreferIndexAccess extends RuleBase {
 	): Array<{ span: Span, text: String }> {
 		return RunScan.editsWith(plugin, source, config(plugin), (tree, cfg) -> {
 			final byKey: Map<String, Match> = [];
-			collect(
-				tree, null, cfg, (call, parentKind) -> structuralMatch(call, parentKind, cfg),
-				m -> byKey['${m.callSpan.from}:${m.callSpan.to}'] = m
-			);
+			collect(tree, null, cfg, structuralMatch.bind(_, _, cfg), m -> byKey['${m.callSpan.from}:${m.callSpan.to}'] = m);
 			return CanonicalEdit.dropContainedEdits(CheckScan.collectSpanEdits(violations, byKey, (m, _) -> {
 				final text: Null<String> = editText(m, source);
 				return text == null ? null : { span: m.callSpan, text: text };

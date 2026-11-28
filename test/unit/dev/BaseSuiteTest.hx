@@ -87,7 +87,7 @@ final class BaseSuiteTest extends Test {
 	@:killer('M-BASESUITE-ENGINE-LEAKS')
 	public function testTheBaseSuiteRunsTheEngineOfItsOwnCheckout(): Void {
 		final before: Null<String> = Sys.getEnv(GateTree.ENGINE_VAR);
-		CliFixture.always(() -> BaseSuite.setEngine(before), () -> {
+		CliFixture.always(BaseSuite.setEngine.bind(before), () -> {
 			BaseSuite.setEngine('/tip/bin/apq.js');
 			var seen: String = '';
 			final status: Int = BaseSuite.withEngine('/base', () -> {

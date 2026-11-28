@@ -1680,7 +1680,7 @@
 			},
 			"expect": {
 				"exit": 0,
-				"out": "b9ee79c9f5fbfc0a",
+				"out": "534f2a071a205517",
 				"err": "34e561e7866bbea1",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [

@@ -3487,7 +3487,7 @@
 			"name": "M-FACTS-SOURCE-UNLISTED",
 			"type": "anyparse.query.FactsView",
 			"method": "over",
-			"find": "(scope, configurations) -> of(table, scope, configurations)",
+			"find": "of.bind(table, _, _)",
 			"replace": "(scope, configurations) -> of(table, scope)",
 			"note": "(precision) the facts a reach analysis is handed are never the truth, whatever list of builds it runs under"
 		},
@@ -6828,7 +6828,7 @@
 			"name": "M-REACH-SPLICE-EXTERNAL",
 			"type": "anyparse.query.MemberReach",
 			"method": "walk",
-			"find": "final requeue: (String, ReachStep) -> Void = (to, s) -> enqueueTyped(to, s, null, spliced);",
+			"find": "final requeue: (String, ReachStep) -> Void = enqueueTyped.bind(_, _, null, spliced);",
 			"replace": "final requeue: (String, ReachStep) -> Void = enqueue;",
 			"note": "(precision) the library declaration read for a body only ever spliced in runs as itself, at its declared types"
 		},

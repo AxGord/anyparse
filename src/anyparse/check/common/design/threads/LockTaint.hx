@@ -550,7 +550,7 @@ final class LockTaint {
 				case Skip:
 			}
 		}
-		return ways.ends(cycleHandler, (path, end, edges) -> trailOf(path, end, held, edges));
+		return ways.ends(cycleHandler, trailOf.bind(_, _, held));
 	}
 
 	/** The calls of the hold `a`'s window that block under a hold of `held` (`blockingTrail`), each with its path, in source order. */

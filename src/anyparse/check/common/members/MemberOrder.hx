@@ -540,7 +540,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	/** `members` in canonical order - the permutation the fixer emits when the init phase constrains nothing. */
 	private static function canonicalSort(members: Array<OrderedMember>, plan: SortPlan): Array<OrderedMember> {
 		final sorted: Array<OrderedMember> = members.copy();
-		sorted.sort((a, b) -> compareOrder(a, b, plan));
+		sorted.sort(compareOrder.bind(_, _, plan));
 		return sorted;
 	}
 

@@ -2160,12 +2160,11 @@ class WrapList {
 		final list: Array<Doc> = flatLast == null ? items : items.slice(0, last).concat([flatLast]);
 		final comprBlockHug: Null<Doc> = shapeComprehensionBlockHug(
 			comprehensionBlockHug, open, close, list, openInside, closeInside, lineWidth,
-			() ->
-				shape(
-					mode, open, close, sep, items, openInside, closeInside, cols, appendTrailingComma, trailBreak, groupRestProbe,
-					sepBeforeFlags, lineWidth, flatTrailingComma, comprehensionCuddledOpen, soleItemCuddledBrackets,
-					soleObjectCuddledBrackets, false, complexItemKinds, comprehensionItems
-				)
+			shape.bind(
+				mode, open, close, sep, items, openInside, closeInside, cols, appendTrailingComma, trailBreak, groupRestProbe,
+				sepBeforeFlags, lineWidth, flatTrailingComma, comprehensionCuddledOpen, soleItemCuddledBrackets, soleObjectCuddledBrackets,
+				false, complexItemKinds, comprehensionItems
+			)
 		);
 		if (comprBlockHug != null) return comprBlockHug;
 		final comprCuddledOpen: Null<Doc> = shapeComprehensionCuddledOpen(
@@ -2800,7 +2799,7 @@ class WrapList {
 		// (whose `fitsFlat` defers the block `BodyGroup` to width 0) so the close
 		// stays glued (`})`) — the block owns its own multi-line layout.
 		if (arrowBodyIsBlock(arrowItem)) return Group(IfBreak(brkShape, flatShape));
-		final coupled: Null<Doc> = replaceArrowMarker(arrowItem, (n, brk, fl) -> coupledMarker(n, brk, fl, closeInside, close));
+		final coupled: Null<Doc> = replaceArrowMarker(arrowItem, coupledMarker.bind(_, _, _, closeInside, close));
 		return coupled != null ? Concat([DelimiterLeaf.leaf(open), openInside, coupled]) : Group(IfBreak(brkShape, flatShape));
 	}
 

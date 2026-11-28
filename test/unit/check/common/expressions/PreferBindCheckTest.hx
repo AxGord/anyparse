@@ -6,11 +6,11 @@ import anyparse.check.common.expressions.PreferBind;
 using StringTools;
 
 /**
- * The `prefer-bind` check: a zero-parameter arrow lambda wrapping a single call with
- * arguments (`() -> f(a, b)`) is flagged `Info` and rewritten to `f.bind(a, b)`. A
- * parameter-bearing lambda, a block body, and a zero-argument call are not; nor is one whose
- * receiver or argument could read differently at creation than at the call — a written local, a
- * field, a nullable binding, a field receiver.
+ * The `prefer-bind` check: an arrow lambda wrapping a single call with arguments (`() -> f(a, b)`) is
+ * flagged `Info` and rewritten to `f.bind(a, b)`; a parameter that is one whole argument of that call becomes
+ * `_` (`(m) -> f(m, a)` is `f.bind(_, a)`). A block body, a zero-argument call, and a reordered, repeated or
+ * nested parameter are not; nor is one whose receiver or argument could read differently at creation than at
+ * the call — a written local, a field, a nullable binding into a non-nullable parameter, a field receiver.
  */
 class PreferBindCheckTest extends Test {
 
@@ -29,6 +29,80 @@ class PreferBindCheckTest extends Test {
 
 	public function testParenParamLambdaNotFlagged(): Void {
 		Assert.equals(0, violations('class C {\n\tfunction f():Void {\n\t\tvar g = (x) -> h(x);\n\t}\n}').length);
+	}
+
+	/** A parameter-bearing lambda whose parameters are whole arguments becomes a `bind` with `_` in their slots. */
+	@:pin('control')
+	@:killer('M-BIND-PARAM-LAMBDA-NEVER')
+	public function testParamLambdaFixedWithFreeSlots(): Void {
+		Assert.equals("plain.bind(_, 'a', b, 'x')", fixed("(m) -> plain(m, 'a', b, 'x')"));
+		Assert.equals("plain.bind(1, _, b, 'x')", fixed("(a) -> plain(1, a, b, 'x')"));
+		Assert.equals("plain.bind(_, 'a', b)", fixed("(m, t) -> plain(m, 'a', b, t)"));
+	}
+
+	/** A trailing free slot stays over a parameter a call may leave out: `bind` would drop it from the callback's type. */
+	@:pin('control')
+	@:killer('M-BIND-TRAILING-OPTIONAL-POP')
+	public function testTrailingOptionalSlotKeepsPlaceholder(): Void {
+		Assert.equals("edit.bind(_, 'a', b, _)", fixed("(m, t) -> edit(m, 'a', b, t)"));
+		Assert.equals("plain.bind(_, 'a', b)", fixed("(m, t) -> plain(m, 'a', b, t)"));
+	}
+
+	/** A trailing free slot over a parameter with a default keeps its `_` too, for a method and for a local function. */
+	@:pin('control')
+	@:killer('M-BIND-DEFAULTED-NOT-OPTIONAL')
+	@:killer('M-BIND-LOCAL-OPTIONAL-KIND')
+	@:killer('M-BIND-LOCAL-DEFAULT-NOT-OPTIONAL')
+	public function testTrailingDefaultedSlotKeepsPlaceholder(): Void {
+		Assert.equals("dflt.bind(_, 'a', _)", fixed("(m, t) -> dflt(m, 'a', t)"));
+		final local: String = 'class C {\n\tfunction f():Void {\n\t\tfunction loc(m:Int, a:String, PARAM):String return a;\n'
+			+ '\t\tfinal g = (m, t) -> loc(m, \'a\', t);\n\t}\n}';
+		for (param in ['?t:Int', 't:Int = 3'])
+			Assert.equals("loc.bind(_, 'a', _)", CheckFixture.edits(new PreferBind(), local.replace('PARAM', param))[0].text, param);
+		Assert.equals(
+			"loc.bind(_, 'a')", CheckFixture.edits(new PreferBind(), local.replace('PARAM', 't:Int'))[0].text, 'a plain parameter'
+		);
+	}
+
+	/** Each parameter must be one whole argument, in the lambda's order. */
+	@:pin('control')
+	@:killer('M-BIND-FREE-ORDER')
+	public function testReorderedParameterNotFlagged(): Void {
+		Assert.equals(0, flagged("(m, t) -> plain(t, 'a', b, m)"));
+		Assert.equals(1, flagged("(m, t) -> plain(m, 'a', b, t)"), 'the ordered twin');
+	}
+
+	/** A parameter read a second time, nested in an argument, typed, or with nothing left bound is not a bind. */
+	@:pin('control')
+	@:killer('M-BIND-FREE-READS')
+	public function testParameterReadElsewhereNotFlagged(): Void {
+		Assert.equals(0, flagged("(m) -> plain(m, m, b, 'x')"));
+		Assert.equals(0, flagged("(m) -> plain(m + 1, 'a', b, 'x')"));
+		Assert.equals(0, flagged("(m: Int) -> plain(m, 'a', b, 'x')"));
+		Assert.equals(0, flagged('(m, a, c, t) -> plain(m, a, c, t)'));
+	}
+
+	/** A nullable binding passes into a callee parameter that takes null, and only there. */
+	@:pin('control')
+	@:killer('M-BIND-NULLABLE-PARAM-OFF')
+	public function testNullableArgumentIntoNullableParameter(): Void {
+		final cls: String = 'class C {\n\tfunction put(k:String, v:Null<String>, w:String):Void {}\n\tfunction f(?o:String):Void {\n'
+			+ "\t\tfinal d:Null<String> = Sys.getEnv('X');\n\t\tfinal g = LAMBDA;\n\t}\n}";
+		final edits: (String) -> Array<{ span: Span, text: String }> = lambda ->
+			CheckFixture.edits(new PreferBind(), cls.replace('LAMBDA', lambda));
+		Assert.equals("put.bind('K', d)", edits("(w) -> put('K', d, w)")[0].text);
+		Assert.equals("put.bind('K', o)", edits("(w) -> put('K', o, w)")[0].text);
+		Assert.equals(0, edits("(v) -> put('K', v, d)").length);
+	}
+
+	/** A binding with no written type (a `final` initialised by a literal, a lambda parameter) passes as a typed one does. */
+	@:pin('control')
+	@:killer('M-BIND-INFERRED-REFUSED')
+	public function testInferredBindingFlagged(): Void {
+		final cls: String = 'class C {\n\tfunction h(n:String):Void {}\n\tfunction f():Void {\n\t\tBODY\n\t}\n}';
+		Assert.equals(1, violations(cls.replace('BODY', "final k = 'x';\n\t\tfinal g = () -> h(k);")).length);
+		Assert.equals(1, violations(cls.replace('BODY', 'final o = (s) -> { final g = () -> h(s); };')).length);
+		Assert.equals(0, violations(cls.replace('BODY', 'final k = null;\n\t\tfinal g = () -> h(k);')).length, 'null-initialised');
 	}
 
 	public function testBlockBodyNotFlagged(): Void {
@@ -114,13 +188,13 @@ class PreferBindCheckTest extends Test {
 
 	/**
 	 * Null safety accepts a `Null<String>` capture passed on inside the lambda and rejects the same
-	 * value as a `bind` argument (`Cannot assign nullable value here`); an optional parameter and a
-	 * `null`-initialised local are nullable the same way.
+	 * value as a `bind` argument into a non-nullable parameter (`Cannot assign nullable value here`); an optional
+	 * parameter and a `null`-initialised local are nullable the same way.
 	 */
 	@:pin('control')
 	@:killer('M-BIND-NULLABLE-ARG')
 	public function testNullableArgumentNotFlagged(): Void {
-		final cls: String = 'class C {\n\tfunction put(k:String, v:Null<String>):Void {}\n\tfunction f(?o:String, s:String):Void {\n'
+		final cls: String = 'class C {\n\tfunction put(k:String, v:String):Void {}\n\tfunction f(?o:String, s:String):Void {\n'
 			+ "\t\tfinal d:Null<String> = Sys.getEnv('X');\n\t\tfinal g = () -> put('K', ARG);\n\t}\n}";
 		Assert.equals(0, violations(cls.replace('ARG', 'd')).length);
 		Assert.equals(0, violations(cls.replace('ARG', 'o')).length);
@@ -334,6 +408,22 @@ class PreferBindCheckTest extends Test {
 			'class C {\n\tfunction f():Void {\n\t\tfunction h(a:Int, ?b:Int):Int return a;\n\t\tfinal g = () -> h(1);\n\t}\n}';
 		Assert.equals(0, violations(cls).length);
 		Assert.equals(1, violations(cls.replace('h(1)', 'h(1, 2)')).length);
+	}
+
+	/** The finding count of `lambda` as the initialiser of a local in a type declaring `edit`, `plain` and the strings it reads. */
+	private function flagged(lambda: String): Int {
+		return violations(callees().replace('LAMBDA', lambda)).length;
+	}
+
+	/** The text the fix writes over `lambda` in the same type. */
+	private function fixed(lambda: String): String {
+		return CheckFixture.edits(new PreferBind(), callees().replace('LAMBDA', lambda))[0].text;
+	}
+
+	private function callees(): String {
+		return 'class C {\n\tfunction edit(m:Int, a:String, b:String, ?t:String):String return a;\n'
+			+ '\tfunction plain(m:Int, a:String, b:String, t:String):String return a;\n'
+			+ '\tfunction dflt(m:Int, a:String, t:Int = 3):String return a;\n\tfunction f(b:String):Void {\n\t\tfinal g = LAMBDA;\n\t}\n}';
 	}
 
 	private function violations(src: String): Array<Violation> {

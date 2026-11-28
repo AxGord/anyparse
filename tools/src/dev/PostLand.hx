@@ -499,7 +499,7 @@ final class PostLand {
 		// the hxcpp-only run is one phase under one lease
 		final verdict: Outcome = if (suite) {
 			CpuMeter.begin(fileOf(cache, sha, DetachedRow.METERS));
-			final whole: Outcome = inWorktree(repo, sha, DIRECTORY, (work, tree) -> judge(repo, sha, cache, work, tree));
+			final whole: Outcome = inWorktree(repo, sha, DIRECTORY, judge.bind(repo, sha, cache));
 			CpuMeter.end();
 			whole;
 		} else {

@@ -155,7 +155,7 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 				nominalOf: nominalOf
 			};
 			final seed: Null<(QueryNode) -> Bool> = makeSeed(s.cfg, tree, returnTypes, index, nominalOf);
-			NullFlow.analyze(tree, shape, entry.source, (node, facts) -> checkSwitch(violations, node, facts, ctx), seed);
+			NullFlow.analyze(tree, shape, entry.source, checkSwitch.bind(violations, _, _, ctx), seed);
 		});
 	}
 

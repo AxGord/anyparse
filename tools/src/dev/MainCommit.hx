@@ -84,7 +84,7 @@ final class MainCommit {
 		final wfRun: Null<String> = lock.wfRun ?? LandLock.locate(Sys.getEnv('WF_PLUGIN_ROOT'), Sys.getEnv('HOME'));
 		if (wfRun == null) throw new UsageError('no wf-run found to take the lock through — pass --wf-run <path>, or --unlocked');
 		return LandLock.hold(
-			wfRun, lock.wait, 'main-commit', text -> Sys.println('main-commit: $text'), () -> commitHeld(repo, plan, prelude)
+			wfRun, lock.wait, 'main-commit', text -> Sys.println('main-commit: $text'), commitHeld.bind(repo, plan, prelude)
 		);
 	}
 

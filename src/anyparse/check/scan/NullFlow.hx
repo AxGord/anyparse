@@ -630,10 +630,7 @@ final class NullFlow {
 		final locals: UnchangedLocal = new UnchangedLocal(root, shape);
 		forEachFunctionUnit(
 			root, shape,
-			(body, paramNames) ->
-				analyzeBody(
-					body, shape, source, identKind, paramNames, visit, seed, declaredNullable, predicates, argType, locals, recording
-				)
+			analyzeBody.bind(_, shape, source, identKind, _, visit, seed, declaredNullable, predicates, argType, locals, recording)
 		);
 	}
 

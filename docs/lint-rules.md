@@ -300,7 +300,7 @@ locals, statement syntax, lambdas, the shape of a call.
 | [`narrow-local-scope`](guide/lint/expressions.md#narrow-local-scope) | any | on | a bare local declaration whose every occurrence sits inside one nested block, sinkable into that block |
 | [`prefer-array-contains`](guide/lint/expressions.md#prefer-array-contains) | haxe | on | an Array.indexOf result compared against the not-found marker, replaceable with contains (fix needs language 4.0) |
 | [`prefer-arrow-callback`](guide/lint/expressions.md#prefer-arrow-callback) | any | on | a function-literal callback argument replaceable with an arrow lambda |
-| [`prefer-bind`](guide/lint/expressions.md#prefer-bind) | any | on | a () -> f(a, b) wrapper lambda replaceable with f.bind(a, b) |
+| [`prefer-bind`](guide/lint/expressions.md#prefer-bind) | any | on | a (p) -> f(a, p) wrapper lambda replaceable with f.bind(a, _) |
 | [`prefer-compare-function`](guide/lint/expressions.md#prefer-compare-function) | haxe | off | a sort callback spelling a three-way comparison by hand, or using Reflect.compare where the project names a typed function |
 | [`prefer-copy-method`](guide/lint/expressions.md#prefer-copy-method) | haxe | off | a hand copy through the constructor that the type's copy method already makes |
 | [`prefer-final`](guide/lint/expressions.md#prefer-final) | any | on | a local var never reassigned that can be final |
