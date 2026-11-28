@@ -89,8 +89,7 @@ final class SignatureEdit {
 	 */
 	public static function crossFileAdvisory(decl: QueryNode, did: String, name: String): Null<String> {
 		return decl.kind != 'LocalFnStmt'
-			? '$did; if "$name" is called from other files, update those call sites too — cross-file resolution is out of scope'
-			: null;
+			? '$did; if "$name" is called from other files, update those call sites too — cross-file resolution is out of scope' : null;
 	}
 
 	/**

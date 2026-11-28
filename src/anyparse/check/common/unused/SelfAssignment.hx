@@ -82,14 +82,12 @@ final class SelfAssignment extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final support: Null<ControlFlowSupport> = plugin.controlFlowSupport();
-		return support == null
-			? []
-			: RunScan.editsWith(plugin, source, plugin.refShape().assignKind, (tree, assignKind) -> {
-				final flagged: Array<String> = RunScan.spanKeys(violations);
-				final edits: Array<{ span: Span, text: String }> = [];
-				collectDeletions(tree, source, support.blockKinds(), assignKind, flagged, edits);
-				return edits;
-			});
+		return support == null ? [] : RunScan.editsWith(plugin, source, plugin.refShape().assignKind, (tree, assignKind) -> {
+			final flagged: Array<String> = RunScan.spanKeys(violations);
+			final edits: Array<{ span: Span, text: String }> = [];
+			collectDeletions(tree, source, support.blockKinds(), assignKind, flagged, edits);
+			return edits;
+		});
 	}
 
 	/**

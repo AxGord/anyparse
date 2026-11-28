@@ -226,8 +226,7 @@ private final class BodyText {
 					// its last part: the text before the closing quote, or the code of a `${…}` ending it
 					final last: Null<QueryNode> = n.children.length == 0 ? null : n.children[n.children.length - 1];
 					final code: Null<QueryNode> = last != null && last.kind == shape.stringInterpBlockKind && last.children.length > 0
-						? last.children[0]
-						: last;
+						? last.children[0] : last;
 					final end: Null<Span> = code?.span;
 					// a text segment ends where its text does, spaces and all; code, where its last token does
 					if (end != null) nodes.push('${at.from + 1}:${code == last ? end.to : trimmedEnd(source, end)}');

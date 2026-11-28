@@ -371,15 +371,13 @@ final class CtorFieldFold {
 		// Asked LAST, once every gate has passed: `extract` may have side effects (a name ledger, a
 		// pending member insertion), and a caller must not pay them for a fold that then refuses.
 		final elseText: String = (
-			extract == null
-				? null
-				: extract({
-					container: base.container,
-					fieldName: decl.name,
-					typeAnnotation: declaredTypeAnnotation(source, decl.node),
-					defaultNode: decl.initNode,
-					defaultText: defaultText
-				})
+			extract == null ? null : extract({
+				container: base.container,
+				fieldName: decl.name,
+				typeAnnotation: declaredTypeAnnotation(source, decl.node),
+				defaultNode: decl.initNode,
+				defaultText: defaultText
+			})
 		) ?? defaultText;
 		// The condition is a `ParenGuard` hole: it gains a pair exactly where it would bind across `?`
 		// bare (a ternary, an assignment, an arrow lambda, `in`).

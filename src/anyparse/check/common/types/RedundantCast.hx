@@ -70,14 +70,12 @@ final class RedundantCast extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final seams: Null<Seams> = resolveSeams(plugin);
-		return seams == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, seams.typedCastKinds, (node, span) -> {
-				if (node.children.length != 1) return null;
-				final operand: QueryNode = node.children[0];
-				final opSpan: Null<Span> = operand.span;
-				return opSpan == null ? null : { span: span, text: source.substring(opSpan.from, opSpan.to) };
-			});
+		return seams == null ? [] : CheckScan.applyBySpan(plugin, source, violations, seams.typedCastKinds, (node, span) -> {
+			if (node.children.length != 1) return null;
+			final operand: QueryNode = node.children[0];
+			final opSpan: Null<Span> = operand.span;
+			return opSpan == null ? null : { span: span, text: source.substring(opSpan.from, opSpan.to) };
+		});
 	}
 
 	/** The verbatim source of the identifier `operand`'s declared `:Type` annotation, or null. */

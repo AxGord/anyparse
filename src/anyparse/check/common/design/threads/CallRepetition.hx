@@ -430,8 +430,7 @@ final class CallRepetition {
 		}
 		if (found.length != 1)
 			return found.length == 0
-				? 'no repetition there to bound'
-				: '${found.length} repetitions there, name the loop (`loop`) or the call (`call`) of one';
+				? 'no repetition there to bound' : '${found.length} repetitions there, name the loop (`loop`) or the call (`call`) of one';
 		if (sources.exists(found[0])) return 'an earlier entry binds the same repetition';
 		sources[found[0]] = entry;
 		return null;

@@ -617,15 +617,13 @@ final class PostLand {
 		final noted: EReg = ~/^orphan (?:left running|held output): /m;
 		final head: String = noted.match(lint.err) ? lint.err.substr(0, noted.matchedPos().pos) : lint.err;
 		final started: Int = head.indexOf(LINT_MARK);
-		return started < 0
-			? null
-			: new Result(lint.command, {
-				status: lint.status,
-				out: lint.out,
-				err: lint.err.substr(started + LINT_MARK.length),
-				failure: lint.failure,
-				overflowed: false
-			});
+		return started < 0 ? null : new Result(lint.command, {
+			status: lint.status,
+			out: lint.out,
+			err: lint.err.substr(started + LINT_MARK.length),
+			failure: lint.failure,
+			overflowed: false
+		});
 	}
 
 	/**

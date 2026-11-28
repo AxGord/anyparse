@@ -660,11 +660,9 @@ final class LintFixVerify {
 		final declinedEdits: Int = printAssistedFileLines('DECLINED', 'decline', declines);
 		final refusedEdits: Int = printAssistedFileLines('REFUSED', 'refusal', refusals);
 		final refusedTail: String = refusals.length == 0
-			? ''
-			: ', ${refusals.length} file(s) REFUSED by the writer ($refusedEdits edit(s) left report-only)';
+			? '' : ', ${refusals.length} file(s) REFUSED by the writer ($refusedEdits edit(s) left report-only)';
 		final declinedTail: String = declines.length == 0
-			? ''
-			: ', ${declines.length} file(s) DECLINED unverifiable ($declinedEdits edit(s) the oracle does not typecheck)';
+			? '' : ', ${declines.length} file(s) DECLINED unverifiable ($declinedEdits edit(s) the oracle does not typecheck)';
 		// Verified over EVERY judging configuration, the unknown-coverage ones included: coverage
 		// decided which candidates may be judged, and a green build that may compile an annotation
 		// keeps its veto whether or not it could say so.
@@ -1070,8 +1068,7 @@ final class LintFixVerify {
 		final files: Array<String> = [];
 		for (row in rows) if (!files.contains(row.file)) files.push(row.file);
 		return files.length == 0
-			? ''
-			: ', ${files.length} file(s) not writer-canonical so risky fixes not attempted there (e.g. ${files[0]}; run fmt first)';
+			? '' : ', ${files.length} file(s) not writer-canonical so risky fixes not attempted there (e.g. ${files[0]}; run fmt first)';
 	}
 
 }

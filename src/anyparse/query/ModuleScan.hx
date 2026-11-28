@@ -103,8 +103,7 @@ final class ModuleScan {
 		return guard != null
 			&& regionDeclaresType(guard, regionKind)
 			&& singleBranchRegion(guard, source, shape, plugin.lexicalRegions(source))
-			? guard
-			: null;
+			? guard : null;
 	}
 
 	/**

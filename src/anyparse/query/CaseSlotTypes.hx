@@ -242,8 +242,7 @@ final class CaseSlotTypes {
 				final decl: Null<ResolvedType> = declarationOf(path, type.scope);
 				final aliases: Array<String> = _shape.aliasingDeclKinds ?? [];
 				decl != null && (_shape.bareConstructorTypeKinds ?? []).contains(decl.type.kind) && !aliases.contains(decl.type.kind)
-					? decl
-					: null;
+					? decl : null;
 			case _: null;
 		};
 	}

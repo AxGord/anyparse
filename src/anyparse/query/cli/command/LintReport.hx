@@ -74,17 +74,15 @@ final class LintReport {
 	public static function withinRange(
 		all: Array<Violation>, sourceOf: (String) -> Null<String>, windowOf: Null<LintWindowOf>
 	): Array<Violation> {
-		return windowOf == null
-			? all
-			: all.filter(v -> {
-				final windows: Null<LintRange> = windowOf(v.file);
-				if (windows == null) return true;
-				final span: Null<Span> = v.span;
-				final source: Null<String> = sourceOf(v.file);
-				if (span == null || source == null) return false;
-				final line: Int = span.lineCol(source).line;
-				return windows.exists(window -> line >= window.from && line <= window.to);
-			});
+		return windowOf == null ? all : all.filter(v -> {
+			final windows: Null<LintRange> = windowOf(v.file);
+			if (windows == null) return true;
+			final span: Null<Span> = v.span;
+			final source: Null<String> = sourceOf(v.file);
+			if (span == null || source == null) return false;
+			final line: Int = span.lineCol(source).line;
+			return windows.exists(window -> line >= window.from && line <= window.to);
+		});
 	}
 
 	/**

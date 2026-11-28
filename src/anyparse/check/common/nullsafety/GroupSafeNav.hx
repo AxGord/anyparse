@@ -89,13 +89,11 @@ final class GroupSafeNav extends RuleBase {
 	/** Rewrite each flagged run to `if (r != null) { … }`, the root `?.` of each statement turned into `.`. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
-		return seams == null
-			? []
-			: CheckScan.applyTextMatches(plugin, source, violations, (tree, text) -> {
-				final runs: Array<SafeNavRun> = [];
-				collectRuns(tree, text, seams, runs);
-				return runs.map(r -> { span: r.span, text: guarded(r, text) });
-			});
+		return seams == null ? [] : CheckScan.applyTextMatches(plugin, source, violations, (tree, text) -> {
+			final runs: Array<SafeNavRun> = [];
+			collectRuns(tree, text, seams, runs);
+			return runs.map(r -> { span: r.span, text: guarded(r, text) });
+		});
 	}
 
 	private static function messageOf(run: SafeNavRun): String {

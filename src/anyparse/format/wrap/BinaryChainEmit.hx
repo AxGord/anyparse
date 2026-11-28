@@ -130,13 +130,18 @@ final class BinaryChainEmit {
 	 *
 	 * `blockBranches` is the caller's verdict that a ternary's two branches are each a block or an object literal, as the
 	 * way to join them once both render on several lines (`blockSeamShape`); `Off` leaves the cascade's shape.
+	 *
+	 * `simpleShape` is the caller's verdict that a ternary's operands are plain enough to take fewer lines once it breaks:
+	 * `OneLine` joins `? a : b`, `Head` keeps the head on the line of a multi-line else branch (`TernarySimpleLayout`); `Off`
+	 * leaves the cascade's shape.
 	 */
 	public static function emit(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, rules: WrapRules, nestSuppress: Bool = false,
 		condWrapForced: Bool = false, ?sourceBreakBefore: Array<Bool>, forceKeep: Bool = false, ?afterComments: Array<Null<Doc>>,
 		restAware: Bool = false, ?forceKeepLocation: Null<WrappingLocation>, inlineMultilineBranch: Bool = false,
 		?ownComments: Array<Null<Doc>>, ?aboveComments: Array<Null<Doc>>, ?list: ChainList, tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0,
-		headLift: Bool = false, blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off
+		headLift: Bool = false, blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off,
+		simpleShape: TernarySimpleShape = TernarySimpleShape.Off
 	): Doc {
 		final items: Array<Doc> = isTernaryOps(ops)
 			? items.map(item -> WrapList.namedThresholdLiteral(item, true))
@@ -145,7 +150,7 @@ final class BinaryChainEmit {
 			return layout(
 				with, ops, opt, rules, nestSuppress, condWrapForced, sourceBreakBefore, forceKeep, afterComments, restAware,
 				forceKeepLocation, inlineMultilineBranch, ownComments, aboveComments, list, tailBlockMaxThen, tailGlueMax, headLift,
-				blockBranches
+				blockBranches, simpleShape
 			);
 		}
 		return BreakCommits.offerItemBreaks(
@@ -317,7 +322,7 @@ final class BinaryChainEmit {
 		// The list this chain writes (`ElemChainEmit`). Null for every plain chain.
 		?list: ChainList,
 		tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0, headLift: Bool = false,
-		blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off
+		blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off, simpleShape: TernarySimpleShape = TernarySimpleShape.Off
 	): Doc {
 		if (items.length == 0) return WrapBoundary(Empty);
 		if (items.length == 1) return WrapBoundary(items[0]);
@@ -411,7 +416,7 @@ final class BinaryChainEmit {
 			final plain: Doc = shapeWith(r, false);
 			return cuddleAdmitted && honoursCuddleLast(r.mode, r.location)
 				? cuddleShape(cuddleProbed, cuddleCloserWidth, items, ops, opt, cols, cuddleProbeWidth, shapeWith(r, true), plain)
-				: plain;
+				: TernarySimpleLayout.joinedBranches(simpleShape, items, ops, opt, cols, shapeWith.bind(r, true), plain);
 		}
 
 		function shapeNoWrapAt(location: WrappingLocation): Doc {
@@ -458,7 +463,8 @@ final class BinaryChainEmit {
 		if (seamed != null) return seamed;
 		final laid: Doc = if (anyHardline)
 			WrapBoundary(hardlineChainShape(
-				items, ops, opt, extraThresholds, evalAt, shapeAt, shapeNoWrapAt, inlineMultilineBranch, tailBlockMaxThen
+				items, ops, opt, extraThresholds, evalAt, shapeAt, shapeNoWrapAt, inlineMultilineBranch, tailBlockMaxThen,
+				simpleShape == TernarySimpleShape.Head, cols
 			))
 		else if (pivotHugIdx >= 0)
 			WrapBoundary(IfLineExceeds(
@@ -667,12 +673,15 @@ final class BinaryChainEmit {
 	 * A third shape, `inlineMultilineBranch`: a ternary whose branch holds a multi-line block keeps
 	 * `cond ? macro {` glued while its first line fits, the hug's pivot applied to a branch the hug
 	 * does not recognise, and breaks into the cascade's shape when it does not.
+	 *
+	 * A fourth, `simpleHead`: a ternary whose plain head renders flat keeps it on the line its multi-line else branch opens
+	 * (`TernarySimpleLayout.head`), `cols` being the indent its `:` line takes when the head alone fits.
 	 */
 	private static function hardlineChainShape(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, extraThresholds: Array<Int>,
 		evalAt: (Bool, Array<Int>) -> { mode: WrapMode, location: WrappingLocation },
 		shapeAt: ({ mode: WrapMode, location: WrappingLocation }) -> Doc, shapeNoWrapAt: (WrappingLocation) -> Doc,
-		inlineMultilineBranch: Bool, tailBlockMaxThen: Int
+		inlineMultilineBranch: Bool, tailBlockMaxThen: Int, simpleHead: Bool, cols: Int
 	): Doc {
 		if (extraThresholds.length == 0) {
 			final hugIdx: Int = ternaryHugCollectionBranchIndex(items, ops);
@@ -681,6 +690,8 @@ final class BinaryChainEmit {
 				return IfNaturalFirstLineFitsOpenDelim(opt.lineWidth, shapeAt(evalAt(true, [])), shapeNoWrapAt(evalAt(false, []).location));
 		}
 		final broken: Doc = thresholdTree(extraThresholds, [], true, evalAt, shapeAt);
+		final headed: Null<Doc> = simpleHead ? TernarySimpleLayout.head(items, ops, opt, cols, shapeNoWrap(items, ops), broken) : null;
+		if (headed != null) return headed;
 		if (inlineMultilineBranch) return IfFirstLineExceeds(opt.lineWidth, broken, shapeNoWrap(items, ops));
 		// The else branch breaks only inside the block it ends in: the head keeps `cond ? then : f(a -> {` on one line when
 		// that line fits and ends at the block's opener, so the block breaks and the ternary does not.
@@ -1649,11 +1660,8 @@ final class BinaryChainEmit {
 	 */
 	private static function closerTailGlue(laid: Doc, items: Array<Doc>, ops: Array<String>, opt: WriteOptions, maxTail: Int): Doc {
 		if (maxTail <= 0 || items.length != 3 || !isTernaryOps(ops)) return laid;
-		final thenWidth: Int = WrapList.flatLength(items[1]);
-		final elseWidth: Int = WrapList.flatLength(items[2]);
-		if (thenWidth < 0 || elseWidth < 0) return laid;
-		final tail: Int = '${ops[0]} '.length + thenWidth + ' ${ops[1]} '.length + elseWidth;
-		if (tail > maxTail) return laid;
+		final tail: Int = TernarySimpleLayout.joinedWidth(items, ops);
+		if (tail < 0 || tail > maxTail) return laid;
 		final head: Null<{ cond: Doc, lastLine: Int }> = headLiftedCondition(items[0]);
 		if (head == null) return laid;
 		final run: Int = DocMeasure.breakingCloseLineRun(head.cond);

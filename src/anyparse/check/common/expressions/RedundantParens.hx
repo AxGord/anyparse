@@ -449,12 +449,10 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
-		return shape.parenKind == null
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, violations) -> {
-				final slots: ParenSlots = slotsOf(shape, entry.file);
-				walk(violations, entry.file, entry.source, tree, slots, SlotKind.Plain, false, false);
-			});
+		return shape.parenKind == null ? [] : RunScan.collect(files, plugin, (entry, tree, violations) -> {
+			final slots: ParenSlots = slotsOf(shape, entry.file);
+			walk(violations, entry.file, entry.source, tree, slots, SlotKind.Plain, false, false);
+		});
 	}
 
 	/**

@@ -596,30 +596,26 @@ final class CuratorReport {
 					)
 						.join(', ')
 		);
-		lines.push(
-			summary.moves.length == 0
-				? 'model-table moves in the window: none'
-				: Table.render(
-					[
-						'model-table move',
-						'before n',
-						'med $$',
-						'rounds',
-						'after n',
-						'med $$',
-						'rounds'
-					],
-					summary.moves.map(move -> [
-						moveName(move),
-						'${move.before.n}',
-						fixed(move.before.median),
-						fixed(move.before.rounds),
-						'${move.after.n}',
-						fixed(move.after.median),
-						fixed(move.after.rounds)
-					])
-				)
-		);
+		lines.push(summary.moves.length == 0 ? 'model-table moves in the window: none' : Table.render(
+			[
+				'model-table move',
+				'before n',
+				'med $$',
+				'rounds',
+				'after n',
+				'med $$',
+				'rounds'
+			],
+			summary.moves.map(move -> [
+				moveName(move),
+				'${move.before.n}',
+				fixed(move.before.median),
+				fixed(move.before.rounds),
+				'${move.after.n}',
+				fixed(move.after.median),
+				fixed(move.after.rounds)
+			])
+		));
 		lines.push('coverage (landed slices of the whole ledger to the window end):');
 		for (stage in distinct(summary.coverage.map(cell -> cell.stage)))
 			lines.push(

@@ -162,23 +162,20 @@ final class NarrowLocalScope extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final build: Null<Constructs> = plugin.constructs();
-		return build == null
-			? []
-			: RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
-				final byKey: Map<String, Match> = [];
-				for (m in collectMatches(tree, source, seams, plugin.lexicalRegions(source)))
-					byKey['${m.declSpan.from}:${m.declSpan.to}'] = m;
+		return build == null ? [] : RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
+			final byKey: Map<String, Match> = [];
+			for (m in collectMatches(tree, source, seams, plugin.lexicalRegions(source))) byKey['${m.declSpan.from}:${m.declSpan.to}'] = m;
 
-				final edits: Array<{ span: Span, text: String }> = [];
-				RunScan.eachMatched(violations, byKey, (m, _) -> {
-					// The declaration moves whole, copied as the statement it is; only the line it lands on is laid out here.
-					final moved: Null<Built> = build.copied(source, m.declSpan, Statement);
-					if (moved == null) return;
-					edits.push({ span: m.removeSpan, text: '' });
-					edits.push({ span: new Span(m.insertAt, m.insertAt), text: '${m.indent}${moved.text}\n' });
-				});
-				return CanonicalEdit.dropContainedEdits(edits);
+			final edits: Array<{ span: Span, text: String }> = [];
+			RunScan.eachMatched(violations, byKey, (m, _) -> {
+				// The declaration moves whole, copied as the statement it is; only the line it lands on is laid out here.
+				final moved: Null<Built> = build.copied(source, m.declSpan, Statement);
+				if (moved == null) return;
+				edits.push({ span: m.removeSpan, text: '' });
+				edits.push({ span: new Span(m.insertAt, m.insertAt), text: '${m.indent}${moved.text}\n' });
 			});
+			return CanonicalEdit.dropContainedEdits(edits);
+		});
 	}
 
 	/** Bundle the required `RefShape` / control-flow kinds, or null when a required one is unset (the check is then a no-op). */

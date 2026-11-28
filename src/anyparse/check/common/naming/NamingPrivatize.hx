@@ -187,8 +187,7 @@ final class NamingPrivatize {
 		// member, so it joins the allowed set as its own span and the count is asked again.
 		final foreign: Array<ReachRegion> = foreignRegions(name, owner, regions, files, plugin, ctx);
 		return foreign.length > 0 && PublicReach.occursOnlyWithin(name, ctx.tokens, regions.concat(foreign), ctx.wide)
-			? keyword.span
-			: null;
+			? keyword.span : null;
 	}
 
 	/**

@@ -264,8 +264,7 @@ final class SingleUseLocalFunction extends RuleBase {
 		return from >= 0
 			&& !path.slice(from + 1, path.length - 1).exists(n -> s.barrierKinds.contains(n.kind))
 			&& isValuePosition(ref, path[path.length - 2], s)
-			? ref
-			: null;
+			? ref : null;
 	}
 
 	/** Whether `ref` is passed as a value by its parent: an argument, a returned value, an initializer, an assigned value. */
@@ -328,8 +327,7 @@ final class SingleUseLocalFunction extends RuleBase {
 		if (bodySpan == null) return null;
 		final lone: Null<QueryNode> = body.children.length == 1 ? body.children[0] : null;
 		final value: Null<QueryNode> = lone != null && s.valueReturnKinds.contains(lone.kind) && lone.children.length == 1
-			? lone.children[0]
-			: null;
+			? lone.children[0] : null;
 		final valueSpan: Null<Span> = value?.span;
 		if (valueSpan == null) return body.kind == s.shape.blockBodyKind ? bodySpan : lone?.span;
 		final commented: Bool = LexicalRegions.commentIntersects(bodySpan.from, valueSpan.from, f.regions())

@@ -427,8 +427,7 @@ final class PreferEnumAbstract extends RuleBase implements RiskyFix implements G
 		if (node.children.length == 0) return false;
 		final value: QueryNode = node.children[0];
 		final literal: QueryNode = cfg.negationKind != '' && value.kind == cfg.negationKind && value.children.length > 0
-			? value.children[0]
-			: value;
+			? value.children[0] : value;
 		return cfg.numericKinds.contains(literal.kind);
 	}
 

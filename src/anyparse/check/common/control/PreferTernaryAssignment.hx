@@ -250,8 +250,7 @@ final class PreferTernaryAssignment extends RuleBase implements ConfigAware impl
 		return BoolExprShape.refusesNullNarrowingBoolCollapse(m.thenRhs, m.elseRhs, condition, s.shape)
 			|| droppedComment(ifNode, m, comments)
 			|| PreferIfExpressionAssignment.claims(ifNode, source, comments, s.shape)
-			? null
-			: m;
+			? null : m;
 	}
 
 	/**

@@ -767,8 +767,7 @@ final class StructSeqLowering {
 		// gated `!isOptional`, so this arm is the optional+kw
 		// path's sole emitter.
 		final trailOptText: Null<String> = child.annotations[AnnotationKeys.LIT_TRAIL_OPTIONAL] == true
-			? child.annotations[AnnotationKeys.LIT_TRAIL_TEXT]
-			: null;
+			? child.annotations[AnnotationKeys.LIT_TRAIL_TEXT] : null;
 		final subCall: Expr = if (trailText != null)
 			macro {
 				final _v = $subCallRaw;

@@ -526,8 +526,7 @@ final class ArgumentValues {
 		final method: Null<String> = callee?.name;
 		return affix == null || callee == null || callee.kind != _shape.fieldAccessKind || callee.children.length != 1
 			|| (method != affix.suffix && method != affix.prefix)
-			? null
-			: callee.children[0];
+			? null : callee.children[0];
 	}
 
 	/** Whether the atom `atom` holds `null`. */

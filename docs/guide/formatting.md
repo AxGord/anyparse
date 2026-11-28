@@ -487,6 +487,43 @@ at `beforeLast`, the default). Under any other location, `close` and `full`'s fa
 shape (`cond ?` / `{` … `} :` / `{` for `afterLast`); `full`'s `cond ? {` on the condition's line still applies. On
 these ternaries the key decides before `wrapping.ternaryCuddledBraces`; `none` leaves that knob its own output.
 
+## Plain ternary branches on one line: `wrapping.ternarySimpleBranches`
+
+A ternary too wide for its line breaks with `?` and `:` each leading a line by default (`"break"`). With
+`"ternarySimpleBranches": "oneLine"` a ternary whose two branches are plain operands keeps `? a : b` on one
+continuation line when that line fits, its `;` included:
+
+```haxe
+final value: Null<QueryNode> = lone != null && s.valueReturnKinds.contains(lone.kind) && lone.children.length == 1
+	? lone.children[0] : null;
+```
+
+A plain operand is a name, a literal (an empty `[]` or `{}` included, a string whose `${…}` hold plain operands), a
+field or index chain of them (`a.b[0]`), or a negated or parenthesised one (`!flag`, `-s.x`). A branch with a call
+(inside an interpolation too), a lambda, a nested ternary or a non-empty block or literal keeps the ladder, and so
+does a `? a : b` too wide for its line.
+
+## A plain head beside a multi-line else call: `wrapping.ternarySimpleHead`
+
+A ternary whose else branch is a call or a `new` that is multi-line on its own (one ending in a lambda block, say)
+breaks at `?` and `:` by default (`"break"`). With `"ternarySimpleHead": "oneLine"`, when the condition is one flag,
+`!flag` or one comparison of plain operands (parens allowed) and the then branch is a plain operand, the head stays on
+the line the else branch opens, and the else branch breaks inside its own brackets:
+
+```haxe
+return build == null ? [] : RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
+	final matches: Array<Match> = [];
+	return collect(tree, seams, matches);
+});
+```
+
+When that line does not fit, `cond ? a` keeps the head line and `: else` opens the continuation
+(`final edits = build == null ? []` / `: RunScan.editsWith(…`). A condition with `&&` / `||` or a call, a then
+branch that is not plain, an else branch that is no call or `new` (a nested ternary, a `switch`, a parenthesised
+expression), an else call that breaks only because it is too wide, or a head too wide for even `cond ? a` keeps the
+ladder. Under a `return` whose
+`sameLine.returnBody` moves a value down when that makes its first line fit, the value may move below `return` first.
+
 ## A chain's head on its first line: `sameLine.chainHeadLift`
 
 An `&&` / `||` chain whose last operand opens a call or lambda too wide for its own continuation line breaks at its

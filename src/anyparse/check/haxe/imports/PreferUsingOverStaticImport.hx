@@ -252,8 +252,7 @@ final class PreferUsingOverStaticImport extends HaxeRule implements RiskyFix {
 				return 'a member of `${host.name}` or of its supertypes may carry the name `${target.member}`, which outranks the import';
 		}
 		return UsingScan.usingScopeAt(header, target.module, [at]) == UsingScope.InScope
-			? null
-			: 'the `using ${target.module}` does not cover this call';
+			? null : 'the `using ${target.module}` does not cover this call';
 	}
 
 	/**

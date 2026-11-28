@@ -80,6 +80,8 @@ final class WriterPrattLowering {
 	/** `<writeFn>OpenRight`'s answer for a value nothing written after it can join — see `openRightField`. */
 	public static inline final OPEN_NONE: Int = 0x3FFFFFFF;
 
+	private static final OPT_BOOL_FIELD: String = 'optBoolField';
+
 	/** The generated `<writeFn>OpenRight` helper's name for the Pratt rule written by `writeFnName`. */
 	public static inline function openRightFnName(writeFnName: String): String {
 		return '${writeFnName}OpenRight';
@@ -1234,6 +1236,7 @@ final class WriterPrattLowering {
 		final tailBlockExpr: Expr = tailBlockHugExpr(pc, branch, argNames);
 		final tailGlueExpr: Expr = closerTailGlueExpr(pc, branch, argNames);
 		final blockBranchesExpr: Expr = blockBranchGlueExpr(pc, branch, argNames);
+		final simpleShapeExpr: Expr = ternarySimpleShapeExpr(pc, branch, argNames);
 		// ω-keep-ternary-operand-comment: the two operand-trailing slots grown by
 		// `@:fmt(captureTernaryTrail)`. Each attaches to its operand's Doc so the
 		// comment travels with the operand under EVERY shape the cascade can pick.
@@ -1310,12 +1313,11 @@ final class WriterPrattLowering {
 			// break, which the comment would swallow.
 			final _ternaryBreaks: Null<Array<Bool>> = _forceKeep ? [ for (_ in _ops) true ] : null;
 			final _ternaryKeepLoc: Null<anyparse.format.wrap.WrappingLocation> = _forceKeep
-				? anyparse.format.wrap.WrappingLocation.BeforeLast
-				: null;
+				? anyparse.format.wrap.WrappingLocation.BeforeLast : null;
 			final _inner: anyparse.core.Doc = anyparse.format.wrap.BinaryChainEmit.emit(
 				_items, _ops, opt, $rulesExpr, false, false, _ternaryBreaks, _forceKeep, null,
 				opt._chainModeOverride != anyparse.format.wrap.WrapMode.NoWrap && !opt._keepChainInParen, _ternaryKeepLoc,
-				$inlineBranchExpr, null, null, null, $tailBlockExpr, $tailGlueExpr, false, $blockBranchesExpr
+				$inlineBranchExpr, null, null, null, $tailBlockExpr, $tailGlueExpr, false, $blockBranchesExpr, $simpleShapeExpr
 			);
 			if ($v{tPrec} < ctxPrec)
 				_dc([_dt('('), _inner, _dt(')')])
@@ -1348,7 +1350,7 @@ final class WriterPrattLowering {
 	 * is a constant `false` and the emit is byte-identical.
 	 */
 	private static function multilineBranchInlineExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
-		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'multilineBranchInline', 'optBoolField');
+		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'multilineBranchInline', OPT_BOOL_FIELD);
 		if (read == null) return macro false;
 		final optAccess: Expr = read.opt;
 		final pred: Expr = read.pred;
@@ -1398,6 +1400,27 @@ final class WriterPrattLowering {
 			: macro ${read.pred}($i{argNames[1]}) && ${read.pred}($i{argNames[2]})
 				? ${read.opt}
 				: anyparse.format.wrap.TernaryBlockBranches.Off;
+	}
+
+	/**
+	 * The ternary's `simpleShape` for `BinaryChainEmit.emit`, read off `@:fmt(simpleBranchesOneLine('<optField>',
+	 * '<predicate>'))`, whose predicate is asked of each branch, and `@:fmt(simpleHeadOneLine('<optField>', '<predicate>'))`,
+	 * whose predicate is asked of the three operands together: `OneLine` when the first accepts both
+	 * branches, else `Head` when the second accepts, else `Off`. Whether a branch renders on several lines is the emit's
+	 * reading.
+	 */
+	private static function ternarySimpleShapeExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
+		final branches: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleBranchesOneLine', OPT_BOOL_FIELD);
+		final head: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleHeadOneLine', OPT_BOOL_FIELD);
+		final oneLine: Expr = branches == null
+			? macro false
+			: macro ${branches.opt} && ${branches.pred}($i{argNames[1]}) && ${branches.pred}($i{argNames[2]});
+		final headed: Expr = head == null
+			? macro false
+			: macro ${head.opt} && ${head.pred}($i{argNames[0]}, $i{argNames[1]}, $i{argNames[2]});
+		return macro $oneLine
+			? anyparse.format.wrap.TernarySimpleShape.OneLine
+			: $headed ? anyparse.format.wrap.TernarySimpleShape.Head : anyparse.format.wrap.TernarySimpleShape.Off;
 	}
 
 	/**

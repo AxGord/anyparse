@@ -431,8 +431,7 @@ final class UnusedPublicMember extends RuleBase implements DefaultOff implements
 		if (candidate.isField && !inertInitializer(candidate.node, ctx.shape, site.pure))
 			return 'the initializer is not provably side-effect-free, so deleting the field would drop whatever it does';
 		return site.fenced(candidate.region)
-			? 'it sits in or directly under a `// @formatter:off` region, whose bytes the author keeps verbatim'
-			: null;
+			? 'it sits in or directly under a `// @formatter:off` region, whose bytes the author keeps verbatim' : null;
 	}
 
 	/**

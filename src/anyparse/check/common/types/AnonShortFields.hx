@@ -83,22 +83,20 @@ final class AnonShortFields extends RuleBase implements DefaultOff {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final seams: Null<Seams> = buildSeams(plugin);
-		return seams == null
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, violations) -> {
-				final lexed: () -> Lexed = lazyLexed(plugin, entry.source);
-				final accessors: () -> Map<Int, Bool> = TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), entry.source);
-				for (anon in anonBodies(tree, seams)) {
-					final span: Null<Span> = anon.span;
-					if (span != null && rewrite(anon, entry.source, lexed, accessors, seams) != null) violations.push({
-						file: entry.file,
-						span: span,
-						rule: RULE_ID,
-						severity: Severity.Info,
-						message: 'anonymous structure written in the var long form — write its fields as name:Type'
-					});
-				}
-			});
+		return seams == null ? [] : RunScan.collect(files, plugin, (entry, tree, violations) -> {
+			final lexed: () -> Lexed = lazyLexed(plugin, entry.source);
+			final accessors: () -> Map<Int, Bool> = TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), entry.source);
+			for (anon in anonBodies(tree, seams)) {
+				final span: Null<Span> = anon.span;
+				if (span != null && rewrite(anon, entry.source, lexed, accessors, seams) != null) violations.push({
+					file: entry.file,
+					span: span,
+					rule: RULE_ID,
+					severity: Severity.Info,
+					message: 'anonymous structure written in the var long form — write its fields as name:Type'
+				});
+			}
+		});
 	}
 
 	/**
@@ -107,23 +105,21 @@ final class AnonShortFields extends RuleBase implements DefaultOff {
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = buildSeams(plugin);
-		return seams == null
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final lexed: () -> Lexed = lazyLexed(plugin, source);
-				final accessors: () -> Map<Int, Bool> = TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), source);
-				final byKey: Map<String, QueryNode> = [];
-				for (anon in anonBodies(tree, seams)) {
-					final span: Null<Span> = anon.span;
-					if (span != null) byKey['${span.from}:${span.to}'] = anon;
-				}
-				final edits: Array<FixEdit> = [];
-				RunScan.eachMatched(violations, byKey, (anon, _) -> {
-					final body: Null<Array<FixEdit>> = rewrite(anon, source, lexed, accessors, seams);
-					if (body != null) for (edit in body) edits.push(edit);
-				});
-				return edits;
+		return seams == null ? [] : RunScan.edits(plugin, source, tree -> {
+			final lexed: () -> Lexed = lazyLexed(plugin, source);
+			final accessors: () -> Map<Int, Bool> = TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), source);
+			final byKey: Map<String, QueryNode> = [];
+			for (anon in anonBodies(tree, seams)) {
+				final span: Null<Span> = anon.span;
+				if (span != null) byKey['${span.from}:${span.to}'] = anon;
+			}
+			final edits: Array<FixEdit> = [];
+			RunScan.eachMatched(violations, byKey, (anon, _) -> {
+				final body: Null<Array<FixEdit>> = rewrite(anon, source, lexed, accessors, seams);
+				if (body != null) for (edit in body) edits.push(edit);
 			});
+			return edits;
+		});
 	}
 
 	/** Whether a doc block ends right before the leading run starting at `at`. */

@@ -244,8 +244,7 @@ final class UnnecessarySwitch extends RuleBase {
 	private static function soleValueSpan(seams: Seams, body: Array<QueryNode>): Null<Span> {
 		final exprStatementKind: Null<String> = seams.exprStatementKind;
 		return body.length != 1 || exprStatementKind == null || body[0].kind != exprStatementKind || body[0].children.length != 1
-			? null
-			: body[0].children[0].span;
+			? null : body[0].children[0].span;
 	}
 
 	/**

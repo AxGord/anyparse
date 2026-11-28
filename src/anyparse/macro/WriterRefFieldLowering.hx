@@ -701,8 +701,7 @@ final class WriterRefFieldLowering {
 		// `value.<name>AfterTrail`. Optional Refs with `@:lead + @:trail`
 		// also publish (mirror of the parser-side `hasAfterTrailSlot` extension).
 		final newPrevTrailFieldName: Null<String> = site.trailText != null && ctx.ctx.trivia && ctx.isTriviaBearing(site.typePath)
-			? site.fieldName
-			: null;
+			? site.fieldName : null;
 		// ω-condwrap-forstmt: end of span-mode iteration — splice the accumulated
 		// cond-span Doc parts into a single `WrapList.emitCondition`.
 		if (site.hasCondWrapEnd && spanInfo != null)
@@ -1812,8 +1811,7 @@ final class WriterRefFieldLowering {
 			final wrapCtorName: String = pair[0];
 			final wrapFlagName: String = pair[1];
 			final wrapMetaBlockGlue: Null<Array<String>> = metaBlockGlueArgs != null && metaBlockGlueArgs[0] == wrapCtorName
-				? metaBlockGlueArgs
-				: null;
+				? metaBlockGlueArgs : null;
 			final wrapOutput: Expr = WriterBodyPolicyLowering.bodyPolicyWrap(ctx.bodyPolicy, {
 				flagName: wrapFlagName,
 				writeCall: writeCall,

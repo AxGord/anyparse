@@ -135,21 +135,19 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 	public function fix(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
-		return violations.length == 0
-			? []
-			: RunScan.editsWith(plugin, source, seamsOf(plugin), (tree, seams) -> {
-				final byKey: Map<String, QueryNode> = [];
-				MemberKinds.indexNodesByKind(tree, [seams.scan.caseBranchKind], byKey);
-				final pipe: Bool = pipeStyle(LintConfig.resolveWith(_resolveConfig, violations[0].file));
-				final edits: Array<{ span: Span, text: String }> = [];
-				RunScan.eachMatched(violations, byKey, (branch, _) -> {
-					final produced: Array<{ span: Span, text: String }> = pipe
-						? pipeEdits(seams, source, branch)
-						: commaEdits(seams, source, branch);
-					for (edit in produced) edits.push(edit);
-				});
-				return edits;
+		return violations.length == 0 ? [] : RunScan.editsWith(plugin, source, seamsOf(plugin), (tree, seams) -> {
+			final byKey: Map<String, QueryNode> = [];
+			MemberKinds.indexNodesByKind(tree, [seams.scan.caseBranchKind], byKey);
+			final pipe: Bool = pipeStyle(LintConfig.resolveWith(_resolveConfig, violations[0].file));
+			final edits: Array<{ span: Span, text: String }> = [];
+			RunScan.eachMatched(violations, byKey, (branch, _) -> {
+				final produced: Array<{ span: Span, text: String }> = pipe
+					? pipeEdits(seams, source, branch)
+					: commaEdits(seams, source, branch);
+				for (edit in produced) edits.push(edit);
 			});
+			return edits;
+		});
 	}
 
 	public function acceptedOptions(): Array<String> {

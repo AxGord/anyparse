@@ -220,8 +220,7 @@ final class TypedEventConstant extends RuleBase implements ConfigAware implement
 		final simple: String = SourceText.lastSegment(spec.typeAbstract);
 		final inScope: Null<ResolvedType> = info == null ? null : resolved.refs.resolveTypeRef(simple, info);
 		final spelled: String = abstractType != null && inScope != null && ConfiguredTypes.same(resolved, inScope, abstractType)
-			? simple
-			: spec.typeAbstract;
+			? simple : spec.typeAbstract;
 		final out: Array<FixEdit> = [];
 		for (v in violations) {
 			final span: Null<Span> = v.span;

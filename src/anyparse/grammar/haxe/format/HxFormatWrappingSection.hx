@@ -30,11 +30,11 @@ package anyparse.grammar.haxe.format;
  * `matrixWrapWithAlign`, whether a source-detected matrix grid is preserved and its columns right-aligned);
  * `trailingComma` (anyparse-only, `"keep"` / `"remove"` → `TrailingCommaPolicy`; absent = `Remove` — see
  * `HxFormatWrappingTrailingCommaPolicy`); `ternaryMultilineBranch` (the fork's key and spellings, `"inline"` / `"break"` →
- * `ternaryMultilineBranchInline`, hxq default `break`); and the `Bool` layout policies defaulting to `false` (absent =
- * byte-inert), documented on their `WriteOptions` fields — `ternaryCuddledBraces`, `comprehensionCuddledOpen`
- * (a sole expression-bodied `for` comprehension keeps its head on the `[` line when it fits), `comprehensionFit`
- * (anyparse-only; a comprehension takes the fit cascade and a sole block body hugs its brackets; absent follows the
- * comprehension bracket padding),
+ * `ternaryMultilineBranchInline`, hxq default `break`); `ternarySimpleBranches` / `ternarySimpleHead` (anyparse-only,
+ * `"oneLine"` → `ternarySimple*OneLine`, default `break`); and the `Bool` layout policies defaulting to `false` (absent =
+ * byte-inert), documented on their `WriteOptions` fields — `ternaryCuddledBraces`, `comprehensionCuddledOpen` (a sole
+ * expression-bodied `for` comprehension keeps its head on the `[` line when it fits), `comprehensionFit` (anyparse-only;
+ * a comprehension takes the fit cascade and a sole block body hugs its brackets; absent follows the bracket padding),
  * `methodChainCuddledLinks` (a link after a multi-line predecessor that ends in a dedented `})` starts on that
  * closing line) and `soleItemCuddledBrackets` (a `[…]` holding exactly ONE element that owns a wrap point of
  * its own keeps both brackets cuddled to it) and `soleObjectCuddledBrackets` (the same cuddle, only for a sole
@@ -72,6 +72,12 @@ typedef HxFormatWrappingSection = {
 
 	@:optional
 	var ternaryMultilineBranch: HxFormatTernaryMultilineBranchPolicy;
+
+	@:optional
+	var ternarySimpleBranches: HxFormatTernarySimplePolicy;
+
+	@:optional
+	var ternarySimpleHead: HxFormatTernarySimplePolicy;
 
 	@:optional
 	var arrayWrap: HxFormatWrapRules;

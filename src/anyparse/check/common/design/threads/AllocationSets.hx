@@ -62,8 +62,7 @@ final class AllocationSets {
 		if (edge.dispatchType == null) return null;
 		final callee: Null<QueryNode> = _sites.calleeOf(edge);
 		final receiver: Null<QueryNode> = callee != null && _sites.isAccess(callee.kind) && callee.children.length > 0
-			? callee.children[0]
-			: null;
+			? callee.children[0] : null;
 		final field: Null<String> = edge.receiverField;
 		return receiver == null || field == null || !_sites.readsOwnMember(receiver) ? null : fieldClasses(field)?.join(SEPARATOR);
 	}

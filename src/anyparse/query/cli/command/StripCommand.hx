@@ -300,8 +300,7 @@ final class StripCommand implements CliCommand {
 			final keyEntries: Array<{ key: String, count: Int }> = [ for (k => v in walk.clusters) { key: k, count: v.count } ];
 			keyEntries.sort(ReconPredict.byCountDesc);
 			final preview: Int = keyEntries.length > ReconCommand.CLUSTER_PREVIEW_LIMIT
-				? ReconCommand.CLUSTER_PREVIEW_LIMIT
-				: keyEntries.length;
+				? ReconCommand.CLUSTER_PREVIEW_LIMIT : keyEntries.length;
 			if (preview == 0) {
 				CliIo.stderr('  (no skip-parse failures in this sweep)\n');
 			} else {

@@ -688,6 +688,14 @@
 			"find": "case HxFormatTernaryBlockBranchesPolicy.Full: TernaryBlockBranches.Full;",
 			"replace": "case HxFormatTernaryBlockBranchesPolicy.Full: TernaryBlockBranches.Close;",
 			"note": "sameLine.ternaryBlockBranches: full loads as close"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-POLICY-ANY",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrappingScalars",
+			"find": "opt.ternarySimpleBranchesOneLine = section.ternarySimpleBranches == HxFormatTernarySimplePolicy.OneLine;",
+			"replace": "opt.ternarySimpleBranchesOneLine = true;",
+			"note": "wrapping.ternarySimpleBranches: break joins plain branches like oneLine"
 		}
 	]
 }

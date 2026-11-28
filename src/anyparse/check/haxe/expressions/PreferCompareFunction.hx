@@ -690,8 +690,7 @@ final class PreferCompareFunction extends HaxeRule implements DefaultOff impleme
 		final last: Null<QueryNode> = body.children[body.children.length - 1];
 		return s.fnExprKind == null || fn.kind == s.fnExprKind || last == null || last.kind != s.exprStatementKind
 			|| last.children.length != 1
-			? null
-			: last.children[0];
+			? null : last.children[0];
 	}
 
 	/**

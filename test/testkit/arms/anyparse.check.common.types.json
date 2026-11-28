@@ -67,8 +67,8 @@
 			"name": "M-EXPLICIT-TYPE-MACRO-NO-COMPANION",
 			"type": "anyparse.check.common.types.ExplicitType",
 			"method": "returnProof",
-			"find": "\t\t? Companion\n",
-			"replace": "\t\t? Unproven\n",
+			"find": "\t\t? Companion ",
+			"replace": "\t\t? Unproven ",
 			"note": "a `return Context.error(…)` is no Dynamic companion, so getProjectVersion's catch arm blocks its Expr annotation"
 		},
 		{

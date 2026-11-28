@@ -157,8 +157,7 @@ final class ExtractVar {
 		// hoist into leaves only the addressed occurrence.
 		final anchor: Null<QueryNode> = hoist.anchor;
 		final shared: Null<QueryNode> = block != null && BLOCK_KINDS.contains(block.kind) && anchor != null && isStatement(anchor.kind)
-			? anchor
-			: null;
+			? anchor : null;
 		final run: Array<Span> = shared != null ? hoist.run : [targetSpan];
 		final enclosingStmt: Null<QueryNode> = shared ?? findEnclosingBlockStmt(tree, expr);
 		if (enclosingStmt == null) return Err('"$name": cannot extract — the enclosing statement is not inside a { } block');

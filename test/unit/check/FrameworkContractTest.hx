@@ -61,8 +61,7 @@ class FrameworkContractTest extends Test {
 	private static final twoRootResolver: (String) -> LintConfig = path ->
 		LintConfig.parse(
 			path.indexOf('b/') == 0
-				? '{"frameworks":[{"root":"Base","names":["Tick"]}]}'
-				: '{"frameworks":[{"root":"Base","names":["Start"]}]}'
+				? '{"frameworks":[{"root":"Base","names":["Tick"]}]}' : '{"frameworks":[{"root":"Base","names":["Start"]}]}'
 		);
 
 	// --- the discriminating pair ---

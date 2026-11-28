@@ -384,8 +384,7 @@ final class LockAliases {
 				final receiver: Null<QueryNode> = _sites.isAccess(node.kind) && node.children.length > 0 ? node.children[0] : null;
 				final named: Bool = receiver != null && receiver.kind == _shape.identKind && calls.contains('${receiver.name}.$name');
 				final call: Null<QueryNode> = named && parent != null && parent.kind == _shape.callKind && parent.children[0] == node
-					? parent
-					: null;
+					? parent : null;
 				final at: Null<Span> = node.span;
 				found.push({ call: call, fn: at == null ? null : _graph.functionAt(file, at.from) });
 			}
@@ -461,8 +460,7 @@ final class LockAliases {
 	private function plainField(type: String, name: String): Null<String> {
 		final owner: Null<String> = _graph.types.declaringTypeOf(type, name);
 		return owner == null || !_graph.types.fieldOnChain(type, name) || _graph.types.propertyOnChain(type, name) != null
-			? null
-			: '$owner.$name';
+			? null : '$owner.$name';
 	}
 
 	/** Every declared type some file of the graph reads as a value: a bare type name anywhere but as a member access's receiver. */

@@ -27,20 +27,18 @@ final class MixedLogicalParens extends RuleBase implements DefaultOff {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final table: Array<PrecedenceDivergence> = plugin.refShape().mixedLogicalOperands ?? [];
-		return table.length == 0
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, out) -> {
-				for (operand in CPrecedenceTrap.divergentOperands(tree, table)) {
-					final span: Null<Span> = operand.span;
-					if (span != null) out.push({
-						file: entry.file,
-						span: span,
-						rule: RULE_ID,
-						severity: Severity.Info,
-						message: 'parenthesize this group so the precedence of the mixed logical operators is visible'
-					});
-				}
-			});
+		return table.length == 0 ? [] : RunScan.collect(files, plugin, (entry, tree, out) -> {
+			for (operand in CPrecedenceTrap.divergentOperands(tree, table)) {
+				final span: Null<Span> = operand.span;
+				if (span != null) out.push({
+					file: entry.file,
+					span: span,
+					rule: RULE_ID,
+					severity: Severity.Info,
+					message: 'parenthesize this group so the precedence of the mixed logical operators is visible'
+				});
+			}
+		});
 	}
 
 	/** Wrap each flagged operand that no other flagged operand encloses in parentheses. */

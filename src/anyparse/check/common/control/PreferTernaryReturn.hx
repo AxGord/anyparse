@@ -400,8 +400,7 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 		// spliced file.
 		final head: String = '${split.hoisted}return ';
 		final text: String = split.branchTrailing == null
-			? '$head$condition ? $first : $second;'
-			: '$head$condition\n? $first ${split.branchTrailing}\n: $second;';
+			? '$head$condition ? $first : $second;' : '$head$condition\n? $first ${split.branchTrailing}\n: $second;';
 		// The condition is a `ParenGuard` hole: it gains a pair exactly where it would bind across
 		// `?` bare (a ternary, an assignment, an arrow lambda, `in`). Swapped values are holes too:
 		// each now stands in the other's slot, and the parse round-trip proves it re-reads as itself.

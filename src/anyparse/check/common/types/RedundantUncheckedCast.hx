@@ -79,13 +79,11 @@ final class RedundantUncheckedCast extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final castKind: Null<String> = plugin.refShape().uncheckedCastKind;
-		return castKind == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, [castKind], (node, span) -> {
-				if (node.children.length != 1) return null;
-				final operandSpan: Null<Span> = node.children[0].span;
-				return operandSpan == null ? null : { span: span, text: source.substring(operandSpan.from, operandSpan.to) };
-			});
+		return castKind == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [castKind], (node, span) -> {
+			if (node.children.length != 1) return null;
+			final operandSpan: Null<Span> = node.children[0].span;
+			return operandSpan == null ? null : { span: span, text: source.substring(operandSpan.from, operandSpan.to) };
+		});
 	}
 
 	/**

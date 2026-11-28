@@ -204,8 +204,7 @@ class MethodChainEmit {
 			// glued head the policy set out to fix.
 			final policyItems: Bool = rules.chainItemsAfterCloseParenOnly == true;
 			final effective: WrapMode = mode == OnePerLine && policyItems && !firstDotIsSeam && segments.length >= 2
-				? OnePerLineAfterFirst
-				: mode;
+				? OnePerLineAfterFirst : mode;
 			return hasCommentBreak
 				? shapeKeepTail(segments, cols, commentBreakMask(effective, segments.length, commentForcedBreak))
 				: shapeTail(effective, receiver, segments, cols, opt.lineWidth, opt.methodChainCuddledLinks, committed);

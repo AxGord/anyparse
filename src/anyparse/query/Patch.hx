@@ -576,12 +576,10 @@ final class Patch {
 	 */
 	private static function declsInRegion(tree: QueryNode, node: QueryNode, region: Span): Int {
 		final parent: Null<QueryNode> = TreePath.parentOf(tree, node);
-		return parent == null
-			? -1
-			: parent.children.count(c -> {
-				final span: Null<Span> = c.span;
-				return !ElementSpan.isDeclPrefixSibling(c) && span != null && span.from >= region.from && span.from < region.to;
-			});
+		return parent == null ? -1 : parent.children.count(c -> {
+			final span: Null<Span> = c.span;
+			return !ElementSpan.isDeclPrefixSibling(c) && span != null && span.from >= region.from && span.from < region.to;
+		});
 	}
 
 	/**

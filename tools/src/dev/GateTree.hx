@@ -208,8 +208,7 @@ final class GateTree {
 	/** Why the suite left no corpus snapshot in the tree, or null when it left one. */
 	public function snapshotProblem(): Null<String> {
 		return FileSystem.exists(Path.join([tree, SWEEP_SNAPSHOT]))
-			? null
-			: 'the suite left no corpus snapshot ($SWEEP_SNAPSHOT): no corpus case ran under $FORK_VAR';
+			? null : 'the suite left no corpus snapshot ($SWEEP_SNAPSHOT): no corpus case ran under $FORK_VAR';
 	}
 
 	public static inline function short(hash: String): String {

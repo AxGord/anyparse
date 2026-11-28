@@ -737,8 +737,7 @@ final class ElementSpan {
 		final parentSpan: Null<Span> = parent.span;
 		return node.kind == 'Literal' && parent.children.length == 1 && nodeSpan != null && parentSpan != null
 			&& parentSpan.from < nodeSpan.from && nodeSpan.to < parentSpan.to
-			? parent
-			: null;
+			? parent : null;
 	}
 
 	/**
@@ -796,8 +795,7 @@ final class ElementSpan {
 		final parentSpan: Null<Span> = parent.span;
 		return parentSpan != null && parentSpan.from == span.from && parentSpan.to > span.to
 			&& ownsItsLines(source, declEditSpan(source, tree, parent, parentSpan, regions), regions)
-			? parent
-			: null;
+			? parent : null;
 	}
 
 	/** Whether a whole blank line lies after the line holding `from` and before `to`. */

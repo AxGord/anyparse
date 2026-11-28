@@ -498,6 +498,38 @@
 			"find": "(m.modifiers.length == 0 && $declarations)",
 			"replace": "$declarations",
 			"note": "a metadata followed by a modifier and then a declaration region is sent to its own line, though the modifier already separates it from the region"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-OPERAND-CALL",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isPlainOperand",
+			"find": "if (PLAIN_LEAF_CTORS.contains(ctor)) return true;",
+			"replace": "if (PLAIN_LEAF_CTORS.contains(ctor) || ctor == 'Call') return true;",
+			"note": "a call counts as a plain operand, so `? f(x) : g()` joins and a call then branch glues the head"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-OPERAND-TERNARY",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isPlainOperand",
+			"find": "if (PLAIN_LEAF_CTORS.contains(ctor)) return true;",
+			"replace": "if (PLAIN_LEAF_CTORS.contains(ctor) || ctor == 'Ternary') return true;",
+			"note": "a nested ternary counts as a plain operand, so `? (a ? b : c) : null` joins"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-HEAD-ANY-CONDITION",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isPlainHead",
+			"find": "(isPlainOperand(cond) || isPlainComparison(cond))",
+			"replace": "true",
+			"note": "any condition, an `&&` chain or a call included, counts as a simple head"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-HEAD-ANY-ELSE",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isPlainHead",
+			"find": "return isCallHead(elseExpr) && ",
+			"replace": "return ",
+			"note": "any multi-line else branch, a nested ternary or a switch included, lifts the plain head onto its line"
 		}
 	]
 }

@@ -539,8 +539,7 @@ final class ComposedValues {
 			? null
 			: NominalTypes.memberLookupReceiverSource(written, c.shape.memberTransparentWrapperTypeNames ?? [], syntax);
 		return peeled == null || NominalTypes.outerNominalOf(peeled, syntax) != typed || !NominalTypes.answerableType(peeled, syntax)
-			? null
-			: peeled;
+			? null : peeled;
 	}
 
 	/**
@@ -614,8 +613,7 @@ final class ComposedValues {
 			case _: null;
 		};
 		return name != null && (c.shape.coreValueTypes?.names ?? []).contains(name) && !NominalTypes.shadowedByNonStdType(c.index, name)
-			? name
-			: null;
+			? name : null;
 	}
 
 	/** `coreTypeOf` as an end of the cast graph; null for no type and any other type. */

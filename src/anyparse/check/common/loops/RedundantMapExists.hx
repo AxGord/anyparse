@@ -556,8 +556,7 @@ final class RedundantMapExists extends RuleBase implements DefaultOff {
 		final typeName: Null<String> = f.declaredTypes[bindingFrom];
 		return typeName != null
 			&& MapNominal.isMap(typeName, f.declaredTypeSources[bindingFrom], cfg.mapTypes, cfg.nullableWrappers, cfg.typeSyntax)
-			? bindingFrom
-			: null;
+			? bindingFrom : null;
 	}
 
 	/** Resolve the per-grammar seams + type provider, or null when the grammar lacks a needed kind / type info. */

@@ -404,8 +404,7 @@ final class OrphanAccessor extends RuleBase implements DefaultOff {
 		// are asked of EVERY unreadable file in scope. A SUBTYPE is structural — it has to name the
 		// type it extends, which no haxelib can — so `prop` is the one name asked per OWNER.
 		final unreadable: Array<String> = scopeIndex.text.skippedFilesMentioning([name, wantGetter
-			? CheckScan.GET_PREFIX
-			: CheckScan.SET_PREFIX]);
+			? CheckScan.GET_PREFIX : CheckScan.SET_PREFIX]);
 		for (file in scopeIndex.text.skippedFilesMentioning([prop], ownerFile)) unreadable.pushUnique(file);
 		return unreadable.length == 0
 			? null

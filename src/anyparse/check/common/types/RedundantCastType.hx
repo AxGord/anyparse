@@ -81,13 +81,11 @@ final class RedundantCastType extends RuleBase implements DefaultOff {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final checkedCastKind: Null<String> = plugin.refShape().checkedCastKind;
-		return checkedCastKind == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, [checkedCastKind], (node, span) -> {
-				if (node.children.length != 1) return null;
-				final operandSpan: Null<Span> = node.children[0].span;
-				return operandSpan == null ? null : { span: span, text: 'cast ${source.substring(operandSpan.from, operandSpan.to)}' };
-			});
+		return checkedCastKind == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [checkedCastKind], (node, span) -> {
+			if (node.children.length != 1) return null;
+			final operandSpan: Null<Span> = node.children[0].span;
+			return operandSpan == null ? null : { span: span, text: 'cast ${source.substring(operandSpan.from, operandSpan.to)}' };
+		});
 	}
 
 	/**

@@ -538,6 +538,10 @@ final class HaxeFormatConfigLoader {
 		if (section.ternaryCuddledBraces != null) opt.ternaryCuddledBraces = section.ternaryCuddledBraces;
 		if (section.ternaryMultilineBranch != null)
 			opt.ternaryMultilineBranchInline = section.ternaryMultilineBranch == HxFormatTernaryMultilineBranchPolicy.Inline;
+		if (section.ternarySimpleBranches != null)
+			opt.ternarySimpleBranchesOneLine = section.ternarySimpleBranches == HxFormatTernarySimplePolicy.OneLine;
+		if (section.ternarySimpleHead != null)
+			opt.ternarySimpleHeadOneLine = section.ternarySimpleHead == HxFormatTernarySimplePolicy.OneLine;
 	}
 
 	private static function applyWrappingRulesA(section: HxFormatWrappingSection, opt: HxModuleWriteOptions): Void {
@@ -1166,8 +1170,7 @@ final class HaxeFormatConfigLoader {
 		if (section.conditionalCompilationBinop == true)
 			opt.condDirectiveOpSpacing = section.binopPolicy != null
 				&& HaxeFormatValues.whitespaceToRuntime(section.binopPolicy) == WhitespacePolicy.None
-				? OperatorSpacing.None
-				: OperatorSpacing.Around;
+				? OperatorSpacing.None : OperatorSpacing.Around;
 		if (section.intervalPolicy != null) opt.intervalPolicy = HaxeFormatValues.whitespaceToRuntime(section.intervalPolicy);
 		if (section.functionTypeHaxe4Policy != null)
 			opt.functionTypeHaxe4 = HaxeFormatValues.whitespaceToRuntime(section.functionTypeHaxe4Policy);

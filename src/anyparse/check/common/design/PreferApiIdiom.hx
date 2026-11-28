@@ -524,8 +524,7 @@ final class PreferApiIdiom extends RuleBase implements ConfigAware implements Fi
 		final type: Null<ResolvedType> = pathType(source, path, ctx);
 		return type != null
 			&& (ConfiguredTypes.same(ctx.index, type, idiom.type) || ConfiguredTypes.inherits(ctx.index, type, idiom.type) == true)
-			? source
-			: null;
+			? source : null;
 	}
 
 	/**

@@ -359,8 +359,7 @@ final class NegatedCondition {
 		if (not.kind != s.notKind || not.children.length != 1) return null;
 		final operand: QueryNode = not.children[0];
 		final kept: QueryNode = s.parenKind != null && operand.kind == s.parenKind && operand.children.length == 1
-			? operand.children[0]
-			: operand;
+			? operand.children[0] : operand;
 		return builtin(not, [s.notKind], site) ? kept : null;
 	}
 

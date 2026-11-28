@@ -446,8 +446,7 @@ final class PreferFind extends HaxeRule {
 	/** The name of a `var`/`final` local initialized to exactly `null` — Form B's captured-value holder — or null otherwise. */
 	private static function nullInitLocalName(decl: QueryNode, s: Seams): Null<String> {
 		return s.localDeclKinds.contains(decl.kind) && decl.children.length == 1 && decl.children[0].kind == s.nullLitKind
-			? decl.name
-			: null;
+			? decl.name : null;
 	}
 
 	/** Whether `body` is exactly `{ <declName> = <loopVar>; break; }` — the assignment then a `break`, nothing else. */

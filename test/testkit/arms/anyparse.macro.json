@@ -4136,6 +4136,14 @@
 			"find": "prevClassifyCases: prevClassifyCases",
 			"replace": "prevClassifyCases: null",
 			"note": "the before-rule's prev veto reads the leading-trivia term again, so a doc-commented single-line type vetoes the blank before the next doc-commented type and the gap stays glued"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-HEAD-IGNORES-KEY",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "macro ${head.opt} && ${head.pred}",
+			"replace": "macro ${head.pred}",
+			"note": "a plain head glues to a multi-line else branch without wrapping.ternarySimpleHead"
 		}
 	]
 }

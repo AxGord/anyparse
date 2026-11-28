@@ -400,12 +400,10 @@ final class RedundantImport extends RuleBase implements RiskyFix {
 			if (providesModule(o, module) && at < limit && at > provider) provider = at;
 		}
 		final above: Int = provider;
-		return above < 0
-			? []
-			: info.imports.filter(o -> {
-				final at: Int = o.span.from;
-				return at > above && at < limit;
-			});
+		return above < 0 ? [] : info.imports.filter(o -> {
+			final at: Int = o.span.from;
+			return at > above && at < limit;
+		});
 	}
 
 	/**

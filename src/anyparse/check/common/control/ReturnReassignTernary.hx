@@ -337,8 +337,7 @@ final class ReturnReassignTernary extends RuleBase implements DefaultOff impleme
 	private static function assignmentIn(branch: QueryNode, s: Seams): Null<QueryNode> {
 		final blockStmtKind: Null<String> = s.blockStmtKind;
 		final stmt: QueryNode = blockStmtKind != null && branch.kind == blockStmtKind && branch.children.length == 1
-			? branch.children[0]
-			: branch;
+			? branch.children[0] : branch;
 		return NodeShape.assignmentOf(stmt, s.exprStmtKind, s.assignKind);
 	}
 

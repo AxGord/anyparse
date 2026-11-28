@@ -377,8 +377,7 @@ final class ExtractConstantTo {
 		if (decl == null) return 'no unique type "$name" to receive the constant';
 		final hosts: Array<String> = MemberKinds.classLikeContainerKinds(shape);
 		return hosts.contains(decl.kind) || hosts.contains(decl.nameNode.kind)
-			? null
-			: 'type "$name" is a ${decl.kind} — a static final needs a class';
+			? null : 'type "$name" is a ${decl.kind} — a static final needs a class';
 	}
 
 	/** Why the bare `destType` would bind something else in the source file, or null. */
@@ -399,8 +398,7 @@ final class ExtractConstantTo {
 	private static function localShadow(tree: QueryNode, initSpan: Span, name: String, shape: RefShape): Null<String> {
 		final scope: QueryNode = BinderScan.enclosingFunctionSubtree(tree, initSpan.from, shape);
 		return BinderScan.boundNames(scope, shape).contains(name)
-			? '`$name` is a local name where the expression sits — `$name.NAME` would read it'
-			: null;
+			? '`$name` is a local name where the expression sits — `$name.NAME` would read it' : null;
 	}
 
 	/** The name of the innermost type declaration on `path`, or null. */

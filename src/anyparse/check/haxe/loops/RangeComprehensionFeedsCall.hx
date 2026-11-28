@@ -117,8 +117,7 @@ final class RangeComprehensionFeedsCall extends HaxeRule implements DefaultOff {
 		final statementSpan: Null<Span> = parent != null && parent.kind == s.returnKind && parent.children.length == 1
 			&& grandparent != null
 			&& s.blockKinds.contains(grandparent.kind)
-			? parent.span
-			: null;
+			? parent.span : null;
 		final text: Null<String> = statementSpan == null ? null : loopText(call, method, loop, statementSpan, source, regions, s);
 		return { span: text == null || statementSpan == null ? callSpan : statementSpan, method: method, text: text };
 	}

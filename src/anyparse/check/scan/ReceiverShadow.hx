@@ -107,8 +107,7 @@ final class ReceiverShadow {
 		);
 		// `Dynamic` is answered as itself (the caller drops it) before any nullable wrapper it may also be listed as
 		return nominal != null && nominal != shape.rawDynamicTypeName && (shape.nullableWrapperTypeNames ?? []).contains(nominal)
-			? null
-			: nominal;
+			? null : nominal;
 	}
 
 }

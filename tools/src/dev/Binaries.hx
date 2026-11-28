@@ -158,12 +158,10 @@ final class Binaries {
 	private static function runPending(
 		tree: String, builds: Array<Array<String>>, oracles: Array<Null<OracleConfig>>, pending: Array<Int>, mode: LeaseMode
 	): Array<Result> {
-		return pending.length == 0
-			? []
-			: Pool.of(width(mode, pending.length)).map(pending, i -> {
-				final words: Array<String> = oracles[i] == null ? builds[i] : ['-v'].concat(builds[i]);
-				return Lease.take(mode, cmd('haxe $words').at(tree), { min: 1, max: 1 }, 'haxe ${builds[i].join(' ')}');
-			});
+		return pending.length == 0 ? [] : Pool.of(width(mode, pending.length)).map(pending, i -> {
+			final words: Array<String> = oracles[i] == null ? builds[i] : ['-v'].concat(builds[i]);
+			return Lease.take(mode, cmd('haxe $words').at(tree), { min: 1, max: 1 }, 'haxe ${builds[i].join(' ')}');
+		});
 	}
 
 }

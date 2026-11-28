@@ -289,20 +289,18 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 	): Array<{ span: Span, text: String }> {
 		// No findings, nothing to fix — and every finding names the ONE file this call is about, so
 		// the early return is what lets `violations[0].file` below be read unconditionally.
-		return violations.length == 0
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final file: String = violations[0].file;
-				final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, file)
-					.intOption('trivial-getter', MAX_BYPASS_WRITES_KEY) ?? DEFAULT_MAX_BYPASS_WRITES;
-				final wanted: Array<String> = RunScan.spanKeys(violations);
-				final edits: Array<{ span: Span, text: String }> = [];
-				final shape: RefShape = plugin.refShape();
-				final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, source, plugin.lexicalRegions.bind(source));
-				for (cls in CheckScan.classBodies(tree))
-					collectClassFixEdits(cls, source, file, wanted, index, edits, maxBypass, branch, shape, plugin);
-				return CanonicalEdit.dropContainedEdits(edits);
-			});
+		return violations.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
+			final file: String = violations[0].file;
+			final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, file)
+				.intOption('trivial-getter', MAX_BYPASS_WRITES_KEY) ?? DEFAULT_MAX_BYPASS_WRITES;
+			final wanted: Array<String> = RunScan.spanKeys(violations);
+			final edits: Array<{ span: Span, text: String }> = [];
+			final shape: RefShape = plugin.refShape();
+			final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, source, plugin.lexicalRegions.bind(source));
+			for (cls in CheckScan.classBodies(tree))
+				collectClassFixEdits(cls, source, file, wanted, index, edits, maxBypass, branch, shape, plugin);
+			return CanonicalEdit.dropContainedEdits(edits);
+		});
 	}
 
 	/**

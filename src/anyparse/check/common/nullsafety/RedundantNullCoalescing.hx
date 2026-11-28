@@ -80,13 +80,11 @@ final class RedundantNullCoalescing extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final seams: Null<Seams> = resolveSeams(plugin);
-		return seams == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, [seams.coalKind], (node, span) -> {
-				if (node.children.length != 2) return null;
-				final leftSpan: Null<Span> = node.children[0].span;
-				return leftSpan == null ? null : { span: span, text: source.substring(leftSpan.from, leftSpan.to) };
-			});
+		return seams == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [seams.coalKind], (node, span) -> {
+			if (node.children.length != 2) return null;
+			final leftSpan: Null<Span> = node.children[0].span;
+			return leftSpan == null ? null : { span: span, text: source.substring(leftSpan.from, leftSpan.to) };
+		});
 	}
 
 	/** Resolve the null-coalescing seam kind plus opaque kinds and shape, or null when the coalesce kind is unset. */

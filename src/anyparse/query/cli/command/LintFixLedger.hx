@@ -60,8 +60,7 @@ final class LintFixLedger {
 		if (noted.length == 0) return '';
 		final partly: Int = noted.count(file -> changedFiles.contains(file));
 		return partly == 0
-			? ', ${noted.length} file(s) skipped'
-			: ', ${noted.length} file(s) skipped ($partly partly fixed first, then refused)';
+			? ', ${noted.length} file(s) skipped' : ', ${noted.length} file(s) skipped ($partly partly fixed first, then refused)';
 	}
 
 	/**
@@ -337,8 +336,7 @@ final class LintFixLedger {
 		// the loop, against a warm display server). Saying only what the safe loop observed would
 		// under-report a rule whose oracle pass did land edits.
 		return oracleAssisted
-			? '$withCross — and this rule has an oracle-assisted pass besides, counted on the summary line above'
-			: withCross;
+			? '$withCross — and this rule has an oracle-assisted pass besides, counted on the summary line above' : withCross;
 	}
 
 	/**

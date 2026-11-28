@@ -28,20 +28,18 @@ final class CPrecedenceTrap extends RuleBase {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final table: Array<PrecedenceDivergence> = plugin.refShape().cPrecedenceDivergences ?? [];
-		return table.length == 0
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, out) -> {
-				for (operand in divergentOperands(tree, table)) {
-					final span: Null<Span> = operand.span;
-					if (span != null) out.push({
-						file: entry.file,
-						span: span,
-						rule: RULE_ID,
-						severity: Severity.Warning,
-						message: 'C-family precedence groups this bare operand differently: parenthesize it'
-					});
-				}
-			});
+		return table.length == 0 ? [] : RunScan.collect(files, plugin, (entry, tree, out) -> {
+			for (operand in divergentOperands(tree, table)) {
+				final span: Null<Span> = operand.span;
+				if (span != null) out.push({
+					file: entry.file,
+					span: span,
+					rule: RULE_ID,
+					severity: Severity.Warning,
+					message: 'C-family precedence groups this bare operand differently: parenthesize it'
+				});
+			}
+		});
 	}
 
 	/** Wrap each flagged operand that no other flagged operand encloses in parentheses. */

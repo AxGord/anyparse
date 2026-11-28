@@ -159,8 +159,7 @@ final class SimplifyNegatedCompound extends RuleBase {
 	public function fix(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
-		return violations.length == 0
-			? []
+		return violations.length == 0 ? []
 			: RunScan.editsWith(plugin, source, readSeams(plugin, [{ file: violations[0].file, source: source }]), (tree, seams) -> {
 				final s: Seams = seams;
 				final types: Null<(QueryNode) -> Null<String>> = CheckScan.typeNominalResolver(
@@ -229,8 +228,7 @@ final class SimplifyNegatedCompound extends RuleBase {
 	/** Which arm accepted the site, as the finding's wording — the compound text is pinned by a test. */
 	private static function messageFor(operand: QueryNode, s: Seams): String {
 		return operand.kind == s.negation.andKind || operand.kind == s.negation.orKind
-			? 'this negated compound simplifies by De Morgan'
-			: 'this negated comparison simplifies to the flipped operator';
+			? 'this negated compound simplifies by De Morgan' : 'this negated comparison simplifies to the flipped operator';
 	}
 
 	/** Whether a `#if … #end` region sits anywhere in `node` — block, expression or mid-expression splice alike. */

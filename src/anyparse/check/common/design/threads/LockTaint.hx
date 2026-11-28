@@ -437,15 +437,13 @@ final class LockTaint {
 	 */
 	public function ownWork(): Null<LockTaint> {
 		final cost: Null<TaintCost> = _cost;
-		return cost == null
-			? null
-			: new LockTaint(_graph, _sinkIds, listsOf, _sites, [], _conditions, _threads, {
-				blocking: cost.blocking,
-				repetition: cost.repetition,
-				takes: false,
-				dominance: cost.dominance,
-				errors: cost.errors
-			}, _allocations);
+		return cost == null ? null : new LockTaint(_graph, _sinkIds, listsOf, _sites, [], _conditions, _threads, {
+			blocking: cost.blocking,
+			repetition: cost.repetition,
+			takes: false,
+			dominance: cost.dominance,
+			errors: cost.errors
+		}, _allocations);
 	}
 
 	/**

@@ -409,8 +409,7 @@ final class CompilerOracleE2ETest extends Test {
 
 	private function writeLintDir(main: String, withKey: Bool, warmServer: Bool = false): String {
 		final keyed: String = warmServer
-			? '{"compilerOracle":"check.hxml","compilerOracleServer":true}'
-			: '{"compilerOracle":"check.hxml"}';
+			? '{"compilerOracle":"check.hxml","compilerOracleServer":true}' : '{"compilerOracle":"check.hxml"}';
 		final files: Array<{ name: String, source: String }> = [
 			{ name: 'Good.hx', source: main },
 			{ name: 'check.hxml', source: HXML },

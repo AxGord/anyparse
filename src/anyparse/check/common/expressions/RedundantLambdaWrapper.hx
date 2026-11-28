@@ -362,14 +362,12 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 
 	private static function replaceWithCallee(source: String, violations: Array<Violation>, plugin: GrammarPlugin): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
-		return seams == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, seams.lambdaKinds, (node, span) -> {
-				final forward: Null<Forward> = forwarding(node, seams);
-				if (forward == null) return null;
-				final calleeSpan: Null<Span> = forward.callee.span;
-				return calleeSpan == null ? null : { span: span, text: source.substring(calleeSpan.from, calleeSpan.to) };
-			});
+		return seams == null ? [] : CheckScan.applyBySpan(plugin, source, violations, seams.lambdaKinds, (node, span) -> {
+			final forward: Null<Forward> = forwarding(node, seams);
+			if (forward == null) return null;
+			final calleeSpan: Null<Span> = forward.callee.span;
+			return calleeSpan == null ? null : { span: span, text: source.substring(calleeSpan.from, calleeSpan.to) };
+		});
 	}
 
 	private static function walk(
@@ -388,8 +386,7 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 				rule: RULE_ID,
 				severity: Severity.Info,
 				message: reduction == Reduction.Std
-					? STD_MESSAGE
-					: 'this lambda only forwards its parameters to one call — pass the function itself'
+					? STD_MESSAGE : 'this lambda only forwards its parameters to one call — pass the function itself'
 			});
 			return;
 		}

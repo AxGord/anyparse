@@ -386,8 +386,7 @@ final class LoopBoundLengthMismatch extends RuleBase implements NoAutofix implem
 		return range.kind != ctx.seams.intervalKind
 			|| !NodeShape.hasBinaryShape(range)
 			|| !LoopScan.isZeroLiteral(range.children[0], ctx.source, ctx.seams.core)
-			? null
-			: range.children[1];
+			? null : range.children[1];
 	}
 
 	/** The call of `stmt` when it is exactly one append statement `name.push(v);` (or through `this.`), else null. */
@@ -399,8 +398,7 @@ final class LoopBoundLengthMismatch extends RuleBase implements NoAutofix implem
 		final callee: QueryNode = call.children[0];
 		return callee.kind == s.core.fieldAccessKind && callee.name == s.appendMethod && callee.children.length == 1
 			&& isPlainRef(callee.children[0], name, s)
-			? call
-			: null;
+			? call : null;
 	}
 
 	/** The assignment of `stmt` when it is exactly `name = []` / `name = new Array()` (or through `this.`), else null. */
@@ -412,8 +410,7 @@ final class LoopBoundLengthMismatch extends RuleBase implements NoAutofix implem
 			&& NodeShape.hasAssignShape(assign)
 			&& isEmptyArray(assign.children[1], s)
 			&& isPlainRef(assign.children[0], name, s)
-			? assign
-			: null;
+			? assign : null;
 	}
 
 	/** Whether `node` is the bare `name` or `this.name`. */

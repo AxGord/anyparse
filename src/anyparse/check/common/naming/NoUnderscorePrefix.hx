@@ -206,83 +206,79 @@ final class NoUnderscorePrefix extends RuleBase implements DefaultOff implements
 	public function fix(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
-		return violations.length == 0
-			? []
-			: RunScan.editsWith(plugin, source, plugin.namingSupport(), (tree, support) -> {
-				final policy: NamingPolicy = support.policyFor(violations[0].file);
-				final shape: RefShape = plugin.refShape();
-				// Resolved per fix() call from the findings' own file, exactly as `run` resolves `params` /
-				// `locals`: the option governs a GATE inside the rename, so it belongs to the fix path.
-				final config: LintConfig = LintConfig.resolveWith(_resolveConfig, violations[0].file);
-				final allowInheritedShadow: Bool = config.boolOption(RULE_ID, ALLOW_INHERITED_SHADOW_KEY) ?? DEFAULT_ALLOW_INHERITED_SHADOW;
-				// The inherited-member proof walks the FULL supertype closure, so it resolves through the
-				// plugin's resolution scope (report files UNION the configured libraries) when present,
-				// exactly as the `naming` field rename does; the report-scoped index is the fallback.
-				final resolutionIndex: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin) ?? index;
-				final flaggedFroms: Array<Int> = RunScan.spanStarts(violations);
-				// The finding each flagged binding came from, so every gate below can SAY why it refused
-				// (`Violation.declineReason`): an empty edit list alone reads exactly like a rule that has
-				// no autofix at all.
-				final flaggedAt: Map<Int, Violation> = [];
-				for (v in violations) {
-					final s: Null<Span> = v.span;
-					if (s != null) flaggedAt[s.from] = v;
+		return violations.length == 0 ? [] : RunScan.editsWith(plugin, source, plugin.namingSupport(), (tree, support) -> {
+			final policy: NamingPolicy = support.policyFor(violations[0].file);
+			final shape: RefShape = plugin.refShape();
+			// Resolved per fix() call from the findings' own file, exactly as `run` resolves `params` /
+			// `locals`: the option governs a GATE inside the rename, so it belongs to the fix path.
+			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, violations[0].file);
+			final allowInheritedShadow: Bool = config.boolOption(RULE_ID, ALLOW_INHERITED_SHADOW_KEY) ?? DEFAULT_ALLOW_INHERITED_SHADOW;
+			// The inherited-member proof walks the FULL supertype closure, so it resolves through the
+			// plugin's resolution scope (report files UNION the configured libraries) when present,
+			// exactly as the `naming` field rename does; the report-scoped index is the fallback.
+			final resolutionIndex: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin) ?? index;
+			final flaggedFroms: Array<Int> = RunScan.spanStarts(violations);
+			// The finding each flagged binding came from, so every gate below can SAY why it refused
+			// (`Violation.declineReason`): an empty edit list alone reads exactly like a rule that has
+			// no autofix at all.
+			final flaggedAt: Map<Int, Violation> = [];
+			for (v in violations) {
+				final s: Null<Span> = v.span;
+				if (s != null) flaggedAt[s.from] = v;
+			}
+			// Every flagged binding's derived target, resolved BEFORE any rename is emitted: two
+			// bindings differing only in underscore count (`_a` / `__a`) strip to the same name, and
+			// neither can see the other through `collidesInScope` - that scans the PRE-fix source,
+			// where each occurrence still carries its own prefix. Renaming both would merge two
+			// bindings into one, silently and compilably (Haxe permits the shadowing).
+			final candidates: Array<Candidate> = [];
+			for (decl in support.project(tree)) {
+				final span: Null<Span> = decl.span;
+				if (span == null || !flaggedFroms.contains(span.from)) continue;
+				final target: Null<String> = strippedName(decl, policy, shape, reason -> RenameRefusal.note(flaggedAt[span.from], reason));
+				if (target == null) continue;
+				// A candidate whose occurrence set does not resolve can never be renamed, so it must not
+				// CLAIM the target either - leaving it in the set would block a provable sibling's rename
+				// over a conflict that can never materialise. NO REACHABLE INPUT IS CURRENTLY KNOWN: every
+				// kind this rule flags resolves (checked across Required / Optional / Rest /
+				// VarStmt / FinalStmt / VarMore / KeyValueBinder / ForStmt / comprehension binder /
+				// LocalFnStmt / LocalInlineFnStmt), and a binding inside a reification subtree never
+				// reaches here at all - `HaxeNamingSupport.walk` returns at `MacroExpr`, so it is never
+				// projected as a candidate. The line stays as a precondition on the claim set, deliberately
+				// untested rather than removed: it was added for the local `inline function`, whose
+				// occurrence set the resolver could not build until `LocalInlineFnStmt` became a decl host,
+				// and the next kind that lands in that state must not repeat the regression.
+				if (Rename.renameOccurrences(source, tree, span.from, shape).length == 0) {
+					RenameRefusal.note(flaggedAt[span.from], RenameRefusal.OCCURRENCE_UNRESOLVED);
+					continue;
 				}
-				// Every flagged binding's derived target, resolved BEFORE any rename is emitted: two
-				// bindings differing only in underscore count (`_a` / `__a`) strip to the same name, and
-				// neither can see the other through `collidesInScope` - that scans the PRE-fix source,
-				// where each occurrence still carries its own prefix. Renaming both would merge two
-				// bindings into one, silently and compilably (Haxe permits the shadowing).
-				final candidates: Array<Candidate> = [];
-				for (decl in support.project(tree)) {
-					final span: Null<Span> = decl.span;
-					if (span == null || !flaggedFroms.contains(span.from)) continue;
-					final target: Null<String> = strippedName(
-						decl, policy, shape, reason -> RenameRefusal.note(flaggedAt[span.from], reason)
-					);
-					if (target == null) continue;
-					// A candidate whose occurrence set does not resolve can never be renamed, so it must not
-					// CLAIM the target either - leaving it in the set would block a provable sibling's rename
-					// over a conflict that can never materialise. NO REACHABLE INPUT IS CURRENTLY KNOWN: every
-					// kind this rule flags resolves (checked across Required / Optional / Rest /
-					// VarStmt / FinalStmt / VarMore / KeyValueBinder / ForStmt / comprehension binder /
-					// LocalFnStmt / LocalInlineFnStmt), and a binding inside a reification subtree never
-					// reaches here at all - `HaxeNamingSupport.walk` returns at `MacroExpr`, so it is never
-					// projected as a candidate. The line stays as a precondition on the claim set, deliberately
-					// untested rather than removed: it was added for the local `inline function`, whose
-					// occurrence set the resolver could not build until `LocalInlineFnStmt` became a decl host,
-					// and the next kind that lands in that state must not repeat the regression.
-					if (Rename.renameOccurrences(source, tree, span.from, shape).length == 0) {
-						RenameRefusal.note(flaggedAt[span.from], RenameRefusal.OCCURRENCE_UNRESOLVED);
-						continue;
-					}
-					// Re-bind to a non-null final: strict null-safety does not narrow inside a struct literal.
-					final name: String = target;
-					candidates.push({
-						decl: decl,
-						target: name,
-						// A local `function` statement opens a scope of its own, but the scope its NAME binds
-						// into is the enclosing body - the one two sibling local functions share.
-						scope: BindingScope.enclosingScopeSpan(tree, functionScopeKinds(shape), span.from, shape)
-					});
+				// Re-bind to a non-null final: strict null-safety does not narrow inside a struct literal.
+				final name: String = target;
+				candidates.push({
+					decl: decl,
+					target: name,
+					// A local `function` statement opens a scope of its own, but the scope its NAME binds
+					// into is the enclosing body - the one two sibling local functions share.
+					scope: BindingScope.enclosingScopeSpan(tree, functionScopeKinds(shape), span.from, shape)
+				});
+			}
+			final edits: Array<{ span: Span, text: String }> = [];
+			for (i in 0...candidates.length) {
+				final c: Candidate = candidates[i];
+				final declSpan: Null<Span> = c.decl.span;
+				final at: Null<Violation> = declSpan == null ? null : flaggedAt[declSpan.from];
+				if (claimedByAnother(candidates, i)) {
+					RenameRefusal.note(at, sameTarget(c.target));
+					continue;
 				}
-				final edits: Array<{ span: Span, text: String }> = [];
-				for (i in 0...candidates.length) {
-					final c: Candidate = candidates[i];
-					final declSpan: Null<Span> = c.decl.span;
-					final at: Null<Violation> = declSpan == null ? null : flaggedAt[declSpan.from];
-					if (claimedByAnother(candidates, i)) {
-						RenameRefusal.note(at, sameTarget(c.target));
-						continue;
-					}
-					final rename: Null<Array<Span>> = renameSpansFor(
-						c.decl, c.target, source, tree, shape, plugin, resolutionIndex, allowInheritedShadow,
-						reason -> RenameRefusal.note(at, reason)
-					);
-					if (rename != null) for (occ in rename) edits.push({ span: occ, text: c.target });
-				}
-				return edits;
-			});
+				final rename: Null<Array<Span>> = renameSpansFor(
+					c.decl, c.target, source, tree, shape, plugin, resolutionIndex, allowInheritedShadow,
+					reason -> RenameRefusal.note(at, reason)
+				);
+				if (rename != null) for (occ in rename) edits.push({ span: occ, text: c.target });
+			}
+			return edits;
+		});
 	}
 
 	/** `config-noop` when the options exempt both parameters and locals: nothing is left in scope. */

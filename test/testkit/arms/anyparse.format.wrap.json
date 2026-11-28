@@ -918,8 +918,8 @@
 			"name": "M-TERNARY-TAIL-GLUE-NO-CAP",
 			"type": "anyparse.format.wrap.BinaryChainEmit",
 			"method": "closerTailGlue",
-			"find": "if (tail > maxTail) return laid;",
-			"replace": "if (false) return laid;",
+			"find": "if (tail < 0 || tail > maxTail) return laid;",
+			"replace": "if (tail < 0) return laid;",
 			"note": "the key's cap is not read, so a tail wider than it rides the closing line"
 		},
 		{
@@ -1073,6 +1073,54 @@
 			"find": "if (seamed != null) return seamed;",
 			"replace": "if (seamed != null && !opt.ternaryCuddledBraces) return seamed;",
 			"note": "with wrapping.ternaryCuddledBraces on, full gives way to the cuddle's `cond` / `? {` layout instead of keeping `cond ? {` on the condition line"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-BRANCHES-NO-JOIN",
+			"type": "anyparse.format.wrap.TernarySimpleLayout",
+			"method": "joinedBranches",
+			"find": "IfArrowContinuationFitsWithRest(cols, width, opt.lineWidth + 1, plain, joined())",
+			"replace": "plain",
+			"note": "wrapping.ternarySimpleBranches: oneLine keeps the ladder, `?` and `:` each on a line of its own"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-BRANCHES-UNPROBED",
+			"type": "anyparse.format.wrap.TernarySimpleLayout",
+			"method": "joinedBranches",
+			"find": "IfArrowContinuationFitsWithRest(cols, width, opt.lineWidth + 1, plain, joined())",
+			"replace": "joined()",
+			"note": "two plain branches join even when `? a : b` is too wide for its line"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-BRANCHES-LIMIT-EXCLUSIVE",
+			"type": "anyparse.format.wrap.TernarySimpleLayout",
+			"method": "joinedBranches",
+			"find": "opt.lineWidth + 1, plain, joined()",
+			"replace": "opt.lineWidth, plain, joined()",
+			"note": "a joined `? a : b` line ending exactly at the limit no longer counts as fitting"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-HEAD-NO-GLUE",
+			"type": "anyparse.format.wrap.TernarySimpleLayout",
+			"method": "head",
+			"find": "return IfFirstLineExceeds(opt.lineWidth, IfFirstLineExceeds(opt.lineWidth, broken, split), glued);",
+			"replace": "return IfFirstLineExceeds(opt.lineWidth, broken, split);",
+			"note": "wrapping.ternarySimpleHead: a head that fits up to the else opener still splits before `:`"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-HEAD-NO-SPLIT",
+			"type": "anyparse.format.wrap.TernarySimpleLayout",
+			"method": "head",
+			"find": "return IfFirstLineExceeds(opt.lineWidth, IfFirstLineExceeds(opt.lineWidth, broken, split), glued);",
+			"replace": "return IfFirstLineExceeds(opt.lineWidth, broken, glued);",
+			"note": "a head too wide for the else opener falls to the ladder instead of `cond ? a` / `: else`"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-HEAD-LIMIT-EXCLUSIVE",
+			"type": "anyparse.format.wrap.TernarySimpleLayout",
+			"method": "head",
+			"find": "IfFirstLineExceeds(opt.lineWidth, broken, split)",
+			"replace": "IfFirstLineExceeds(opt.lineWidth - 1, broken, split)",
+			"note": "a `cond ? a` head line ending exactly at the limit no longer splits before `:` and falls to the ladder"
 		}
 	]
 }

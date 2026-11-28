@@ -320,8 +320,7 @@ final class OperatorSelection {
 		return decls.length > 0 && decls.foreach(
 			r -> _plainKinds.contains(r.type.kind) || (_abstractKinds.contains(r.type.kind) && !r.type.hasBuild && !r.type.hasAutoBuild)
 		)
-			? Builtin
-			: Unproven;
+			? Builtin : Unproven;
 	}
 
 	/** The first scope that indexes `file` — the one its binding is resolved in — or null when none does. */

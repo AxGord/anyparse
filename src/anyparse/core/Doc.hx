@@ -403,7 +403,9 @@ enum Doc {
 	 * rendering-time only, so both share the plain ctor's probe-family row in
 	 * `docs/architecture.md`.
 	 *
-	 * The consumer is `BinaryChainEmit.cuddleShape`'s two ELSE probes. What they
+	 * The consumers are `BinaryChainEmit.cuddleShape`'s two ELSE probes and
+	 * `TernarySimpleLayout.joinedBranches`, whose flat slot is the joined `? a : b`
+	 * line, as the cuddle's glue probe pairs it. What they
 	 * measure is the ternary's LAST rendered line, and a ternary never owns the end
 	 * of the line it sits on: a statement host trails `;`, a call argument trails
 	 * `);`, one nested a call deeper trails `));`, and one whose host opened its own

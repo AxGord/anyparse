@@ -41,8 +41,7 @@ final class FieldRename {
 	): Null<Array<{ span: Span, text: String }>> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		return renameWalk(cls, source, field, skipSpans, fieldNode, propName, false, false, cls.name, propStatic, edits, shape)
-			? edits
-			: null;
+			? edits : null;
 	}
 
 	/**

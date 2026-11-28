@@ -56,31 +56,27 @@ final class PreferIntersectionType extends HaxeRule implements RiskyFix {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final seams: Null<Seams> = seamsOf(plugin);
-		return seams == null
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, violations) -> {
-				for (site in sitesOf(tree, entry.source, plugin.lexicalRegions(entry.source), seams)) violations.push({
-					file: entry.file,
-					span: site.span,
-					rule: RULE_ID,
-					severity: Severity.Info,
-					message: 'this structure only extends other types: write it as an intersection (A & B)'
-				});
+		return seams == null ? [] : RunScan.collect(files, plugin, (entry, tree, violations) -> {
+			for (site in sitesOf(tree, entry.source, plugin.lexicalRegions(entry.source), seams)) violations.push({
+				file: entry.file,
+				span: site.span,
+				rule: RULE_ID,
+				severity: Severity.Info,
+				message: 'this structure only extends other types: write it as an intersection (A & B)'
 			});
+		});
 	}
 
 	/** Re-derive each flagged structure's rewrite from the source, so an edit lands only while the shape still holds. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = seamsOf(plugin);
-		return seams == null
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final byKey: Map<String, Site> = [];
-				for (site in sitesOf(tree, source, plugin.lexicalRegions(source), seams)) byKey['${site.span.from}:${site.span.to}'] = site;
-				final edits: Array<FixEdit> = [];
-				RunScan.eachMatched(violations, byKey, (site, span) -> edits.push({ span: span, text: site.text }));
-				return edits;
-			});
+		return seams == null ? [] : RunScan.edits(plugin, source, tree -> {
+			final byKey: Map<String, Site> = [];
+			for (site in sitesOf(tree, source, plugin.lexicalRegions(source), seams)) byKey['${site.span.from}:${site.span.to}'] = site;
+			final edits: Array<FixEdit> = [];
+			RunScan.eachMatched(violations, byKey, (site, span) -> edits.push({ span: span, text: site.text }));
+			return edits;
+		});
 	}
 
 	private static function seamsOf(plugin: GrammarPlugin): Null<Seams> {

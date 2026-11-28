@@ -177,8 +177,7 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 		final span: Null<Span> = ternary.span;
 		return declaredTypes != null && span != null
 			&& TypeResolver.isInferenceFragileNullGuard(res.fallback, span, root, shape, declaredTypes)
-			? null
-			: res;
+			? null : res;
 	}
 
 	/** Whether `node`'s subtree contains any of `unsafeKinds` (a binding-write or a call). */

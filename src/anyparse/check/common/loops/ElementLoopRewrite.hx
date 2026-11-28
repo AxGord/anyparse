@@ -416,8 +416,7 @@ final class ElementLoopRewrite {
 		if (binding != null && !(shape.fieldDeclKinds ?? []).contains(binding.kind)) {
 			final scope: Null<QueryNode> = TreePath.parentOf(f.root, binding);
 			return scope != null && LoopScan.countWrites(scope, name, f.seams.core) == 0
-				? null
-				: '$SELF_CALL_DECLINE: `$name` is assigned in its scope';
+				? null : '$SELF_CALL_DECLINE: `$name` is assigned in its scope';
 		}
 		final owner: Null<String> = TypeResolver.enclosingTypeDeclAt(f.root, region.from)?.name;
 		final member: Null<MemberRef> = owner == null ? null : { owner: owner, name: name, site: at };

@@ -205,8 +205,7 @@ final class DeclaredNullity {
 		if (index == null) return Unproven;
 		final candidates: Null<Array<ResolvedType>> = bindingOf(head, fromFile, at, index);
 		return candidates != null && candidates.length > 0 && candidates.foreach(c -> ofDecl(c, hops, seen) == NonNull)
-			? NonNull
-			: Unproven;
+			? NonNull : Unproven;
 	}
 
 	/** The verdict on one resolved declaration: its kind decides, or the alias / underlying it hops to. */

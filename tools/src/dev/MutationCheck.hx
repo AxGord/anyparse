@@ -358,8 +358,7 @@ final class MutationCheck {
 		final status: Int = total.status;
 		Sys.println(
 			!job.keep && status == 0
-				? 'workroot: $workroot (removed — every track passed; --keep to keep it)'
-				: 'workroot: $workroot (logs and verdicts kept)'
+				? 'workroot: $workroot (removed — every track passed; --keep to keep it)' : 'workroot: $workroot (logs and verdicts kept)'
 		);
 		return status;
 	}

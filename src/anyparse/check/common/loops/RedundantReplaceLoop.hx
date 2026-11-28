@@ -315,12 +315,10 @@ final class RedundantReplaceLoop extends RuleBase implements DefaultOff {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final seams: Null<Seams> = readSeams(plugin);
-		return seams == null
-			? []
-			: RunScan.collectWith(files, plugin, RunScan.typeInfoOf(plugin), (entry, tree, typed, violations) -> {
-				final declaredTypes: Map<Int, String> = typed.declaredTypes(entry.source);
-				walk(tree, tree, entry.file, entry.source, declaredTypes, seams, violations);
-			});
+		return seams == null ? [] : RunScan.collectWith(files, plugin, RunScan.typeInfoOf(plugin), (entry, tree, typed, violations) -> {
+			final declaredTypes: Map<Int, String> = typed.declaredTypes(entry.source);
+			walk(tree, tree, entry.file, entry.source, declaredTypes, seams, violations);
+		});
 	}
 
 	/** Collapse each ARM-A (fixable) violation's whole `while` loop to its single body statement, verbatim. */
@@ -328,15 +326,13 @@ final class RedundantReplaceLoop extends RuleBase implements DefaultOff {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final seams: Null<Seams> = readSeams(plugin);
-		return seams == null
-			? []
-			: RunScan.editsWith(plugin, source, RunScan.typeInfoOf(plugin), (tree, typed) -> {
-				final declaredTypes: Map<Int, String> = typed.declaredTypes(source);
-				final wanted: Array<String> = RunScan.spanKeys(violations);
-				final edits: Array<{ span: Span, text: String }> = [];
-				fixWalk(tree, tree, source, declaredTypes, seams, wanted, edits);
-				return CanonicalEdit.dropContainedEdits(edits);
-			});
+		return seams == null ? [] : RunScan.editsWith(plugin, source, RunScan.typeInfoOf(plugin), (tree, typed) -> {
+			final declaredTypes: Map<Int, String> = typed.declaredTypes(source);
+			final wanted: Array<String> = RunScan.spanKeys(violations);
+			final edits: Array<{ span: Span, text: String }> = [];
+			fixWalk(tree, tree, source, declaredTypes, seams, wanted, edits);
+			return CanonicalEdit.dropContainedEdits(edits);
+		});
 	}
 
 	/** Bundle the required `RefShape` kinds + `StringFoldSupport`, or null when any is unset (the check is then a no-op). */

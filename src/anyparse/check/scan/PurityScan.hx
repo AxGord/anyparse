@@ -267,8 +267,7 @@ final class PurityScan {
 	private static function receiverTypeName(recv: QueryNode, ctx: PurityCtx): Null<String> {
 		if (recv.kind == ctx.callKind)
 			return StdlibPurity.answersString(recv, ctx.root, ctx.shape, ctx.declaredTypes, ctx.report, r -> readsStringField(r, ctx))
-				? 'String'
-				: null;
+				? 'String' : null;
 		final path: Null<Array<String>> = NominalTypes.pathOf(recv, ctx.identKind, ctx.fieldAccessKind);
 		if (path == null) return null;
 		final rootType: Null<String> = NominalTypes.pathRootTypeName(recv, ctx.root, ctx.receiverTypes, ctx.shape);

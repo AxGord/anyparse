@@ -70,8 +70,7 @@ final class PropertyStorage {
 		if (property == null || propertySpan == null) return null;
 		final clause: Null<AccessorClause> = clauses[propertySpan.from];
 		return clause != null && clause.readsFieldWritesThroughSetter() && !SourceText.mentionsIdent(source, methodSpan, name)
-			? property
-			: null;
+			? property : null;
 	}
 
 	/**

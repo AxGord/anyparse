@@ -87,13 +87,11 @@ final class RedundantAscription extends RuleBase implements DefaultOff {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final seams: Null<Seams> = resolveSeams(plugin);
-		return seams == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, [seams.checkTypeKind], (node, span) -> {
-				if (node.children.length != 1) return null;
-				final opSpan: Null<Span> = node.children[0].span;
-				return opSpan == null ? null : { span: span, text: source.substring(opSpan.from, opSpan.to) };
-			});
+		return seams == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [seams.checkTypeKind], (node, span) -> {
+			if (node.children.length != 1) return null;
+			final opSpan: Null<Span> = node.children[0].span;
+			return opSpan == null ? null : { span: span, text: source.substring(opSpan.from, opSpan.to) };
+		});
 	}
 
 	/** Append every finding in ONE file to `violations`. */

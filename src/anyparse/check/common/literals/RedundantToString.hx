@@ -235,8 +235,7 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 					rule: 'redundant-tostring',
 					severity: Severity.Info,
 					message: blocker == null
-						? 'redundant .toString() — ${found.why}'
-						: 'redundant .toString() — ${found.why}, but $blocker',
+						? 'redundant .toString() — ${found.why}' : 'redundant .toString() — ${found.why}, but $blocker',
 					// The blocker is exactly what stops `fix` emitting an edit for this site, and it is
 					// already the second half of the message — carried here so the `--fix` ledger reads
 					// the check's own sentence instead of reporting that it declared none.
@@ -373,8 +372,7 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 				return 'the receiver type is not a class, so a `+` operator overload could make this something other than concatenation';
 		}
 		return LexicalRegions.commentIntersects(recvSpan.to, callSpan.to, ctx.regions)
-			? 'a comment sits inside the text the fix would remove'
-			: null;
+			? 'a comment sits inside the text the fix would remove' : null;
 	}
 
 	/** Which stringifying context `node` sits in, or null when it sits in none. */

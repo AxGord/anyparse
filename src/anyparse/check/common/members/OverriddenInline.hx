@@ -78,25 +78,23 @@ final class OverriddenInline extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final starts: Array<Int> = RunScan.spanStarts(violations.filter(v -> v.declineReason == null && v.message.startsWith(INLINE_END)));
-		return starts.length == 0
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final shape: RefShape = plugin.refShape();
-				final memberKinds: Array<String> = shape.memberDeclKinds ?? [];
-				final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, source, plugin.lexicalRegions.bind(source));
-				final edits: Array<{ span: Span, text: String }> = [];
-				for (cls in CheckScan.classBodies(tree))
-					MemberBranchScan.eachMember(branch, cls, child -> memberKinds.contains(child.kind), (member, run, certain) -> {
-						final at: Null<Span> = member.span;
-						if (at == null || !certain) return;
-						if (!starts.contains(at.from)) return;
-						final modifier: Null<QueryNode> = run.find(n -> n.kind == shape.inlineModifierKind);
-						final span: Null<Span> = modifier?.span;
-						if (span != null)
-							edits.push({ span: new Span(span.from, SourceText.skipSpaces(source, span.to, source.length)), text: '' });
-					});
-				return edits;
-			});
+		return starts.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
+			final shape: RefShape = plugin.refShape();
+			final memberKinds: Array<String> = shape.memberDeclKinds ?? [];
+			final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, source, plugin.lexicalRegions.bind(source));
+			final edits: Array<{ span: Span, text: String }> = [];
+			for (cls in CheckScan.classBodies(tree))
+				MemberBranchScan.eachMember(branch, cls, child -> memberKinds.contains(child.kind), (member, run, certain) -> {
+					final at: Null<Span> = member.span;
+					if (at == null || !certain) return;
+					if (!starts.contains(at.from)) return;
+					final modifier: Null<QueryNode> = run.find(n -> n.kind == shape.inlineModifierKind);
+					final span: Null<Span> = modifier?.span;
+					if (span != null)
+						edits.push({ span: new Span(span.from, SourceText.skipSpaces(source, span.to, source.length)), text: '' });
+				});
+			return edits;
+		});
 	}
 
 	/** Whether `m` is an instance member carrying the override modifier. */

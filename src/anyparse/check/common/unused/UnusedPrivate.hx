@@ -610,8 +610,7 @@ final class UnusedPrivate extends RuleBase implements ConfigAware implements Fra
 		if (!(shape.fieldDeclKinds ?? []).contains(member.kind)) return null;
 		final init: Null<QueryNode> = member.children.length > 0 ? member.children[0] : null;
 		return init == null || pure(init)
-			? null
-			: 'the initializer is not provably side-effect-free, so deleting the field would drop whatever it does';
+			? null : 'the initializer is not provably side-effect-free, so deleting the field would drop whatever it does';
 	}
 
 	/**
@@ -923,8 +922,7 @@ final class UnusedPrivate extends RuleBase implements ConfigAware implements Fra
 		}
 		final name: Null<String> = node.name;
 		return name == null || !mentionedInStrings(name, reflected) || stringsUnreachable()
-			? null
-			: 'the name occurs in a STRING somewhere in the resolution scope, where it would be a `Reflect.field` target';
+			? null : 'the name occurs in a STRING somewhere in the resolution scope, where it would be a `Reflect.field` target';
 	}
 
 	/**

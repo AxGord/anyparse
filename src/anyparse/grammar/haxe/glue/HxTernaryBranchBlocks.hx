@@ -22,7 +22,9 @@ using Lambda;
  * `endsInTailBlock` answers the narrower question `sameLine.ternaryTailBlockMaxThenLength` asks of
  * an else branch: does it break only inside the block or collection it ends in; `isSimpleBranch`
  * the one `sameLine.ternaryTailGlueMaxLength` asks of both: is it a single short token run; `isBlockBranch` the one
- * `sameLine.ternaryBlockBranches` asks of both: is it a block or an object literal.
+ * `sameLine.ternaryBlockBranches` asks of both: is it a block or an object literal; `isPlainOperand` the one
+ * `wrapping.ternarySimpleBranches` asks of both: is it a name, a literal or a field or index chain of them; `isPlainHead`
+ * the one `wrapping.ternarySimpleHead` asks of the three operands together.
  */
 final class HxTernaryBranchBlocks {
 
@@ -32,11 +34,36 @@ final class HxTernaryBranchBlocks {
 	 */
 	private static inline final MAX_DEPTH: Int = 64;
 
+	private static final OBJECT_LIT: String = 'ObjectLit';
+	private static final ARRAY_EXPR: String = 'ArrayExpr';
+	private static final BLOCK_EXPR: String = 'BlockExpr';
+
 	/** Constructors whose own brace group is the branch's leading group when the branch opens with it. */
-	private static final HEAD_GROUP_CTORS: Array<String> = ['BlockExpr', 'ObjectLit', 'ArrayExpr'];
+	private static final HEAD_GROUP_CTORS: Array<String> = [BLOCK_EXPR, OBJECT_LIT, ARRAY_EXPR];
 
 	/** Constructors of the branches `sameLine.ternaryBlockBranches` joins: a block and an object literal, not an array. */
-	private static final SEAM_CTORS: Array<String> = ['BlockExpr', 'ObjectLit'];
+	private static final SEAM_CTORS: Array<String> = [BLOCK_EXPR, OBJECT_LIT];
+
+	/** Constructors of a plain operand that is a single token: a name or a literal without interpolation. */
+	private static final PLAIN_LEAF_CTORS: Array<String> = [
+		'IdentExpr',
+		'NullLit',
+		'BoolLit',
+		'IntLit',
+		'HexLit',
+		'FloatLit',
+		'DoubleStringExpr'
+	];
+
+	/** Constructors that wrap one plain operand and stay plain: a field step, a negation, a paren. */
+	private static final PLAIN_WRAP_CTORS: Array<String> =
+		['FieldAccess', 'SafeFieldAccess', 'ForceFieldAccess', 'Neg', 'Not', 'ParenExpr'];
+
+	/** The comparisons of two plain operands that a condition of `wrapping.ternarySimpleHead` may be. */
+	private static final COMPARE_CTORS: Array<String> = ['Eq', 'NotEq', 'Lt', 'Gt', 'LtEq', 'GtEq'];
+
+	/** The else branches whose head `wrapping.ternarySimpleHead` lifts: a call and a `new`, which open their own argument list. */
+	private static final CALL_HEAD_CTORS: Array<String> = ['Call', 'NewExpr'];
 
 	/**
 	 * True iff `branch` holds a non-empty block outside the brace or bracket group it opens with.
@@ -68,9 +95,9 @@ final class HxTernaryBranchBlocks {
 			if (node == null || !Reflect.isEnumValue(node)) return false;
 			final params: Array<Any> = Type.enumParameters(node);
 			switch Type.enumConstructor(node) {
-				case 'BlockExpr', 'ArrayExpr':
+				case BLOCK_EXPR, ARRAY_EXPR:
 					return nonEmpty(params[0]);
-				case 'ObjectLit':
+				case OBJECT_LIT:
 					return nonEmpty(Reflect.field(params[0], 'fields'));
 				case 'BlockBody':
 					return nonEmpty(Reflect.field(params[0], 'stmts'));
@@ -116,8 +143,77 @@ final class HxTernaryBranchBlocks {
 		return node != null && Reflect.isEnumValue(node) && SEAM_CTORS.contains(Type.enumConstructor(node)) && endsInTailBlock(node);
 	}
 
+	/**
+	 * True iff `branch` is a plain operand: a name, a literal, an empty `[]` or `{}`, a string interpolating plain operands,
+	 * a field or index chain over plain operands (`a.b[0]`), or a negated or parenthesised plain operand. A call, a lambda,
+	 * a nested ternary and a non-empty block or literal are not.
+	 */
+	public static function isPlainOperand(branch: Null<Any>): Bool {
+		var node: Null<Any> = unwrap(branch);
+		for (_ in 0...MAX_DEPTH) {
+			if (node == null || !Reflect.isEnumValue(node)) return false;
+			final ctor: String = Type.enumConstructor(node);
+			final params: Array<Any> = Type.enumParameters(node);
+			if (PLAIN_LEAF_CTORS.contains(ctor)) return true;
+			switch ctor {
+				case ARRAY_EXPR, BLOCK_EXPR:
+					return !nonEmpty(params[0]);
+				case OBJECT_LIT:
+					return !nonEmpty(Reflect.field(params[0], 'fields'));
+				case 'SingleStringExpr':
+					return interpolatesPlainly(params[0]);
+				case 'IndexAccess':
+					if (!isPlainOperand(params[1])) return false;
+					node = unwrap(params[0]);
+				case _ if (PLAIN_WRAP_CTORS.contains(ctor)):
+					node = unwrap(params[0]);
+				case _:
+					return false;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * True iff `elseExpr` is a call or a `new`, `thenExpr` is a plain operand and `cond` is one too (`ready`, `!ready`) or
+	 * one comparison of two (`build == null`), parens allowed: no call and no `&&` / `||`. Any other else branch, a nested
+	 * ternary, a `switch` or a parenthesised expression among them, keeps the ladder however it renders.
+	 */
+	public static function isPlainHead(cond: Null<Any>, thenExpr: Null<Any>, elseExpr: Null<Any>): Bool {
+		return isCallHead(elseExpr) && isPlainOperand(thenExpr) && (isPlainOperand(cond) || isPlainComparison(cond));
+	}
+
 	private static inline function nonEmpty(v: Null<Any>): Bool {
 		return Std.isOfType(v, Array) && (cast v: Array<Any>).length > 0;
+	}
+
+	private static function isCallHead(branch: Null<Any>): Bool {
+		final node: Null<Any> = unwrap(branch);
+		return node != null && Reflect.isEnumValue(node) && CALL_HEAD_CTORS.contains(Type.enumConstructor(node));
+	}
+
+	/** True iff every `${…}` of a single-quoted string holds a plain operand: `'$name'` is plain, `'${f(x)}'` is not. */
+	private static function interpolatesPlainly(lit: Null<Any>): Bool {
+		final str: Null<Any> = unwrap(lit);
+		final parts: Null<Any> = str == null || !Reflect.isObject(str) ? null : Reflect.field(str, 'parts');
+		return !Std.isOfType(parts, Array) || !(cast parts: Array<Any>).exists(part -> {
+			final segment: Null<Any> = unwrap(part);
+			segment != null
+				&& Reflect.isEnumValue(segment)
+				&& Type.enumConstructor(segment) == 'Block'
+				&& !isPlainOperand(Type.enumParameters(segment)[0]);
+		});
+	}
+
+	private static function isPlainComparison(cond: Null<Any>): Bool {
+		final node: Null<Any> = unwrap(cond);
+		if (node == null || !Reflect.isEnumValue(node)) return false;
+		final params: Array<Any> = Type.enumParameters(node);
+		return switch Type.enumConstructor(node) {
+			case 'ParenExpr': isPlainComparison(params[0]);
+			case ctor:
+				COMPARE_CTORS.contains(ctor) && isPlainOperand(params[0]) && isPlainOperand(params[1]);
+		};
 	}
 
 	/** The last of `args`, or null when there is none or an argument before it holds a block. */
@@ -134,7 +230,7 @@ final class HxTernaryBranchBlocks {
 		if (Reflect.isEnumValue(v)) {
 			final params: Array<Any> = Type.enumParameters(v);
 			return switch Type.enumConstructor(v) {
-				case 'BlockExpr', 'BlockStmt': nonEmpty(params[0]);
+				case BLOCK_EXPR, 'BlockStmt': nonEmpty(params[0]);
 				case 'BlockBody': nonEmpty(Reflect.field(params[0], 'stmts'));
 				case 'SwitchExpr', 'SwitchExprBare', 'SwitchStmt', 'SwitchStmtBare': nonEmpty(Reflect.field(params[0], 'cases'));
 				case 'MacroClassExpr': nonEmpty(Reflect.field(params[0], 'members'));

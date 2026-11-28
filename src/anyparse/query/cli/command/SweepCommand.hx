@@ -161,8 +161,7 @@ final class SweepCommand implements CliCommand {
 	 */
 	public static function sweepDiffNoBaseline(prevPath: String, exists: Bool, autoRotated: Bool): String {
 		final cause: String = exists
-			? 'carries no readable `fixtures` array — malformed JSON, an older snapshot format, or a wrong-typed entry'
-			: 'does not exist';
+			? 'carries no readable `fixtures` array — malformed JSON, an older snapshot format, or a wrong-typed entry' : 'does not exist';
 		final remedy: String = if (exists)
 			' — re-run `node bin/test.js` under $$ANYPARSE_HXFORMAT_FORK to rewrite it'
 		else if (autoRotated)

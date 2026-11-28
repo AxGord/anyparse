@@ -377,8 +377,7 @@ final class PreferTernaryExpression extends RuleBase implements ConfigAware impl
 			&& BranchChain.hasElse(body)
 			&& plainValue(BranchChain.thenOf(body), branchKinds, callKinds)
 			&& plainValue(BranchChain.elseBranch(body), branchKinds, callKinds)
-			? body
-			: null;
+			? body : null;
 	}
 
 	/**

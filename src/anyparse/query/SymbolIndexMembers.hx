@@ -283,8 +283,7 @@ final class SymbolIndexMembers {
 	private static function operatorKindOf(meta: QueryNode, seams: MemberSeams): Null<String> {
 		final metaName: Null<String> = seams.operatorMetaName;
 		return metaName == null || meta.name != metaName || !SymbolIndexBuilder.isMetaNodeKind(meta.kind) || meta.children.length != 1
-			? null
-			: meta.children[0].kind;
+			? null : meta.children[0].kind;
 	}
 
 	/**
@@ -322,8 +321,7 @@ final class SymbolIndexMembers {
 		final out: Array<CallSignature> = [own];
 		for (meta in overloads) {
 			final written: Null<QueryNode> = meta.children.length == 1 && meta.children[0].kind == seams.fnExprKind
-				? meta.children[0]
-				: null;
+				? meta.children[0] : null;
 			final signature: Null<CallSignature> = written == null ? null : signatureOf(written, maps, seams);
 			if (signature == null) return [];
 			out.push(signature);

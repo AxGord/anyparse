@@ -1145,8 +1145,7 @@ final class ReachGraph {
 						&& receiver.name != null
 						&& CallGraphNames.isTypeLike(receiver.name ?? '')
 						&& TypeResolver.bindingNodeFrom(receiver.name ?? '', rs, tree, shape) == null
-						? receiver.name
-						: null;
+						? receiver.name : null;
 					final t: Null<String> = staticOwner ?? (receiver == null ? null : sites.typeOf(file, tree, source, receiver));
 					push(name, t == null ? null : readOwners(g, t, name));
 				} else if (node.kind == shape.identKind || node.kind == shape.stringInterpIdentKind) {

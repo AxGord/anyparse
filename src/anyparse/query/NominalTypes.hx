@@ -379,8 +379,7 @@ final class NominalTypes {
 			final params: Array<String> = [ for (d in declarations) for (p in d.type.typeParamNames.concat(d.member.typeParamNames)) p ];
 			final alike: Bool = index.refs.readsAlikeFromEach(blind, declarations.map(d -> d.file), fromFile, params, index.typeSyntax);
 			return !alike || !answerableType(blind, index.typeSyntax) || CallGraphNames.mentionsTypeName(blind, params, index.typeSyntax)
-				? null
-				: blind;
+				? null : blind;
 		}
 		final firstSource: Null<String> = index.paths.resolvePathFinalMemberTypeSource(fromFile, path[0], [path[1]]);
 		if (firstSource == null) return null;

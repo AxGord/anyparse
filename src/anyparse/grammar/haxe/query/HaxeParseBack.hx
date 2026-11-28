@@ -114,8 +114,7 @@ final class HaxeParseBack {
 		return inside.length != 0
 			&& inside.foreach(child -> startOf(child) >= from && endOf(child) <= to)
 			&& (startOf(inside[0]) == from && endOf(inside[inside.length - 1]) == to)
-			? inside
-			: null;
+			? inside : null;
 	}
 
 	/** The first keyword or delimiter the one node `text` parses to matched, as `text` spells it; null when there is none. */

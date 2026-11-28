@@ -902,8 +902,7 @@ private final class UnknownCauses {
 	private function staticReceiver(recv: QueryNode): Null<String> {
 		final name: Null<String> = recv.name;
 		return recv.kind == _shape.identKind && name != null && hitOf(recv)?.bindingNode == null && _index.refs.declsNamed(name).length > 0
-			? name
-			: null;
+			? name : null;
 	}
 
 	private static inline function rooted(root: UnknownRoot, detail: String): UnknownCause {

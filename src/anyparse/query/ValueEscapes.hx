@@ -479,8 +479,7 @@ final class ValueEscapes {
 				: node.children.slice(1);
 			final callee: Null<QueryNode> = isNew || node.children.length == 0 ? null : node.children[0];
 			final head: Null<QueryNode> = callee != null && _hazards.isAccess(callee.kind) && callee.children.length > 0
-				? callee.children[0]
-				: null;
+				? callee.children[0] : null;
 			final receiver: Null<QueryNode> = head == null || isTypeName(head) || head.name == shape.superReferenceText ? null : head;
 			final at: Null<Span> = node.span;
 			final targets: Array<CallEdge> = at == null ? [] : edges['${at.from}:${at.to}'] ?? [];

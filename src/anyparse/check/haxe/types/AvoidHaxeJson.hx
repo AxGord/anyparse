@@ -44,31 +44,29 @@ final class AvoidHaxeJson extends HaxeRule implements NoAutofix implements Defau
 		final shape: RefShape = plugin.refShape();
 		final fieldAccessKind: Null<String> = shape.fieldAccessKind;
 		final index: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin);
-		return fieldAccessKind == null
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, out) -> {
-				function walk(node: QueryNode): Void {
-					final receiver: Null<QueryNode> = node.kind == fieldAccessKind && node.children.length > 0 ? node.children[0] : null;
-					final span: Null<Span> = node.span;
-					final receiverSpan: Null<Span> = receiver?.span;
-					final method: String = node.name ?? '';
-					final alternative: Null<String> = ALTERNATIVES[method];
-					if (
-						receiver != null && span != null && receiverSpan != null && alternative != null
-						&& isJson(receiver, entry.source.substring(receiverSpan.from, receiverSpan.to), entry.file, tree, shape, index())
-					) out.push({
-						file: entry.file,
-						span: span,
-						rule: RULE_ID,
-						severity: Severity.Warning,
-						message: 'haxe.Json.$method reads or writes a JSON document with no schema: declare a @:schema(JsonFormat) '
-						+ 'typedef and use its generated parser and writer, which go through the engine\'s own JSON behind '
-						+ 'JsonFormat.nativeDoor, or $alternative for a document with no fixed shape'
-					});
-					for (c in node.children) walk(c);
-				}
-				walk(tree);
-			});
+		return fieldAccessKind == null ? [] : RunScan.collect(files, plugin, (entry, tree, out) -> {
+			function walk(node: QueryNode): Void {
+				final receiver: Null<QueryNode> = node.kind == fieldAccessKind && node.children.length > 0 ? node.children[0] : null;
+				final span: Null<Span> = node.span;
+				final receiverSpan: Null<Span> = receiver?.span;
+				final method: String = node.name ?? '';
+				final alternative: Null<String> = ALTERNATIVES[method];
+				if (
+					receiver != null && span != null && receiverSpan != null && alternative != null
+					&& isJson(receiver, entry.source.substring(receiverSpan.from, receiverSpan.to), entry.file, tree, shape, index())
+				) out.push({
+					file: entry.file,
+					span: span,
+					rule: RULE_ID,
+					severity: Severity.Warning,
+					message: 'haxe.Json.$method reads or writes a JSON document with no schema: declare a @:schema(JsonFormat) '
+					+ 'typedef and use its generated parser and writer, which go through the engine\'s own JSON behind '
+					+ 'JsonFormat.nativeDoor, or $alternative for a document with no fixed shape'
+				});
+				for (c in node.children) walk(c);
+			}
+			walk(tree);
+		});
 	}
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {

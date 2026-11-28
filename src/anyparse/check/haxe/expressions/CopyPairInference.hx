@@ -151,8 +151,7 @@ final class CopyPairInference {
 		final owner: Null<QueryNode> = node.children[0];
 		return node.kind == shapes.fieldAccessKind && node.children.length == 1 && owner != null && owner.kind == shapes.identKind
 			&& owner.name == shapes.selfName
-			? node.name
-			: null;
+			? node.name : null;
 	}
 
 	private static function declAt(node: QueryNode, member: MemberInfo): Null<QueryNode> {

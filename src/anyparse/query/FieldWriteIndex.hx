@@ -598,8 +598,7 @@ final class FieldWriteIndex {
 	 */
 	private static function rhsTypeOf(write: QueryNode, c: ScanCtx): Null<String> {
 		return c.assignKind == null || write.kind != c.assignKind || write.children.length < 2
-			? null
-			: c.literalTypes[write.children[1].kind];
+			? null : c.literalTypes[write.children[1].kind];
 	}
 
 	/**

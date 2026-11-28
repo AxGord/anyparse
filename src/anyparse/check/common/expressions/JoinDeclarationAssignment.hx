@@ -107,20 +107,18 @@ final class JoinDeclarationAssignment extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final build: Null<Constructs> = plugin.constructs();
-		return build == null
-			? []
-			: RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
-				final comments: Array<{ from: Int, to: Int, isLine: Bool }> =
-					SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
-				final matches: Array<Match> = [];
-				collectMatches(tree, source, comments, seams, matches);
-				final byKey: Map<String, Match> = [ for (m in matches) '${m.declSpan.from}:${m.declSpan.to}' => m ];
+		return build == null ? [] : RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
+			final comments: Array<{ from: Int, to: Int, isLine: Bool }> =
+				SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
+			final matches: Array<Match> = [];
+			collectMatches(tree, source, comments, seams, matches);
+			final byKey: Map<String, Match> = [ for (m in matches) '${m.declSpan.from}:${m.declSpan.to}' => m ];
 
-				return CanonicalEdit.dropContainedEdits(CheckScan.collectSpanEdits(violations, byKey, (m, _) -> {
-					final joined: Null<Built> = joinedOf(build, source, m);
-					return joined == null ? null : { span: m.editSpan, text: joined.text };
-				}));
-			});
+			return CanonicalEdit.dropContainedEdits(CheckScan.collectSpanEdits(violations, byKey, (m, _) -> {
+				final joined: Null<Built> = joinedOf(build, source, m);
+				return joined == null ? null : { span: m.editSpan, text: joined.text };
+			}));
+		});
 	}
 
 	/** Bundle the required `RefShape` / control-flow kinds, or null when a required one is unset (the check is then a no-op). */

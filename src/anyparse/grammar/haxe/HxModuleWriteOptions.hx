@@ -807,6 +807,15 @@ final class HxModuleWriteOptions {
 	// `wrapping.ternaryMultilineBranch` (`"inline"` → true, `"break"` → false); read through the Ternary
 	// ctor's `@:fmt(multilineBranchInline)`.
 	public var ternaryMultilineBranchInline: Bool = false;
+	// A broken ternary whose two branches are plain operands (`HxTernaryBranchBlocks.isPlainOperand`: a name, a literal, a
+	// field or index chain) keeps `? a : b` on one continuation line when it fits. `false` (the default) is off. Fed by
+	// `wrapping.ternarySimpleBranches` (`"oneLine"` → true); read through the Ternary ctor's `@:fmt(simpleBranchesOneLine)`.
+	public var ternarySimpleBranchesOneLine: Bool = false;
+	// A ternary whose condition and then branch are plain and whose else branch is a multi-line call or `new`
+	// (`HxTernaryBranchBlocks.isPlainHead`) keeps `cond ? a : ` and the else branch's head on one line when it fits and ends
+	// at the branch's opener, else `cond ? a` with `: else` below it. `false` (the default) is off. Fed by
+	// `wrapping.ternarySimpleHead` (`"oneLine"` → true); read through the Ternary ctor's `@:fmt(simpleHeadOneLine)`.
+	public var ternarySimpleHeadOneLine: Bool = false;
 	// The widest then branch that lets a ternary keep `cond ? then : f(a -> {` on one line when its else branch ends in the
 	// block or collection that is its only multi-line part (`HxTernaryBranchBlocks.endsInTailBlock`): the block breaks, the
 	// ternary does not. `0` (the default) is off. Fed by `sameLine.ternaryTailBlockMaxThenLength`; read through the Ternary

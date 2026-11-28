@@ -148,8 +148,7 @@ final class ParamAscription {
 		final argument: QueryNode = written.children[0];
 		final argumentSpan: Null<Span> = argument.span;
 		return argument.name == dynName && argumentSpan != null && argumentSpan.from == span.from && argumentSpan.to == span.to
-			? true
-			: null;
+			? true : null;
 	}
 
 	/**
@@ -265,8 +264,7 @@ final class ParamAscription {
 		final family: Null<Array<OverrideFamilyMember>> = symbols.subtypes.overrideFamilyOf(owning.name, method);
 		return family != null && family.length == 0
 			&& symbols.typing.members.supertypeMemberProof(owning.name, method) == SupertypeProof.Absent
-			? owning
-			: null;
+			? owning : null;
 	}
 
 	/** The innermost type declaration holding the last node of the root-to-owner `chain` (`TypeResolver.enclosingTypeDeclAt`), or null. */

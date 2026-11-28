@@ -111,55 +111,51 @@ final class ModuleTypeOrder extends RuleBase implements DefaultOff implements Co
 	public function fix(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
-		return violations.length == 0
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final file: String = violations[0].file;
-				final config: LintConfig = LintConfig.resolveWith(_resolveConfig, file);
-				final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
-				final types: Array<ModuleType> = typesOf(
-					file, source, tree, plugin, kindOrderOf(config), afterKindsOf(config), regions, true
-				);
-				final sorted: Array<ModuleType> = canonicalOrder(types, mainPlacement(config));
-				var lo: Int = 0;
-				while (lo < types.length && types[lo] == sorted[lo]) lo++;
-				if (lo == types.length) return [];
-				var hi: Int = types.length - 1;
-				while (types[hi] == sorted[hi]) hi--;
-				// The two orders agree outside `lo..hi`, so `sorted` holds exactly the declarations of `moved` there.
-				final moved: Array<ModuleType> = types.slice(lo, hi + 1);
-				final slots: Array<Span> = [];
-				for (type in moved) {
-					final slot: Null<Span> = type.slot;
-					if (slot == null || type.region != moved[0].region) {
-						// Of two declarations in different regions, the one not on the top level is the one under `#if`.
-						final guarded: ModuleType = type.region == 0 ? moved[0] : type;
-						return decline(
-							violations,
-							'${guarded.word} ${guarded.name} sits inside a conditional region the reorder would have to move or cross'
-						);
-					}
-					slots.push(slot);
-				}
-				final stray: Null<Int> = strayGap(source, slots);
-				if (stray != null)
+		return violations.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
+			final file: String = violations[0].file;
+			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, file);
+			final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
+			final types: Array<ModuleType> = typesOf(file, source, tree, plugin, kindOrderOf(config), afterKindsOf(config), regions, true);
+			final sorted: Array<ModuleType> = canonicalOrder(types, mainPlacement(config));
+			var lo: Int = 0;
+			while (lo < types.length && types[lo] == sorted[lo]) lo++;
+			if (lo == types.length) return [];
+			var hi: Int = types.length - 1;
+			while (types[hi] == sorted[hi]) hi--;
+			// The two orders agree outside `lo..hi`, so `sorted` holds exactly the declarations of `moved` there.
+			final moved: Array<ModuleType> = types.slice(lo, hi + 1);
+			final slots: Array<Span> = [];
+			for (type in moved) {
+				final slot: Null<Span> = type.slot;
+				if (slot == null || type.region != moved[0].region) {
+					// Of two declarations in different regions, the one not on the top level is the one under `#if`.
+					final guarded: ModuleType = type.region == 0 ? moved[0] : type;
 					return decline(
 						violations,
-						'something other than blank lines separates ${moved[stray].name} from ${moved[stray + 1].name} (a comment no '
-						+ 'declaration owns, a module-level declaration or a conditional block), which a reorder would carry to the wrong '
-						+ 'neighbour'
+						'${guarded.word} ${guarded.name} sits inside a conditional region the reorder would have to move or cross'
 					);
-				final parts: Array<String> = [];
-				for (k in 0...moved.length) {
-					final slot: Span = slots[moved.indexOf(sorted[lo + k])];
-					parts.push(source.substring(slot.from, slot.to));
-					if (k + 1 < moved.length) parts.push(source.substring(slots[k].to, slots[k + 1].from));
 				}
-				return [{
-					span: new Span(slots[0].from, slots[slots.length - 1].to),
-					text: parts.join('')
-				}];
-			});
+				slots.push(slot);
+			}
+			final stray: Null<Int> = strayGap(source, slots);
+			if (stray != null)
+				return decline(
+					violations,
+					'something other than blank lines separates ${moved[stray].name} from ${moved[stray + 1].name} (a comment no '
+					+ 'declaration owns, a module-level declaration or a conditional block), which a reorder would carry to the wrong '
+					+ 'neighbour'
+				);
+			final parts: Array<String> = [];
+			for (k in 0...moved.length) {
+				final slot: Span = slots[moved.indexOf(sorted[lo + k])];
+				parts.push(source.substring(slot.from, slot.to));
+				if (k + 1 < moved.length) parts.push(source.substring(slots[k].to, slots[k + 1].from));
+			}
+			return [{
+				span: new Span(slots[0].from, slots[slots.length - 1].to),
+				text: parts.join('')
+			}];
+		});
 	}
 
 	public function acceptedOptions(): Array<String> {

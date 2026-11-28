@@ -498,8 +498,7 @@ final class MustHeld {
 			// a `case`'s statements run in order after its patterns, which make no call
 			if (cT != cA)
 				return _sequenceKinds.contains(common.kind) || (common.kind == _shape.caseBranchKind && common.children.indexOf(cT) > 0)
-					? cT
-					: null;
+					? cT : null;
 			common = cT;
 		}
 		return null;

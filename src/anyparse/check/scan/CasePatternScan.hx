@@ -298,8 +298,7 @@ final class CasePatternScan {
 	public static function mentionCount(seams: CaseSeams, node: QueryNode, name: String): Int {
 		var count: Int = node.name == name
 			&& (node.kind == seams.identKind || node.kind == seams.stringInterpIdentKind || seams.binderKinds.contains(node.kind))
-			? 1
-			: 0;
+			? 1 : 0;
 		for (child in node.children) count += mentionCount(seams, child, name);
 		return count;
 	}

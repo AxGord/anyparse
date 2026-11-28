@@ -147,22 +147,22 @@ final class ExtractTypedefCommand implements CliCommand implements PostWriteFix 
 				}
 				built;
 			});
-		final updated: Null<Array<{ file: String, source: String }>> = created == null
-			? null
-			: CanonicalEdit.stageCrossFileRename(
-				edited.map(s -> { file: s.file, edits: s.edits }), file -> files.find(f -> f.file == file)?.source,
-				(file, source, edits) -> {
-					final settled: EditResult = CanonicalEdit.canonicalize(
-						source, edits, false, plugin, CliArgs.discoverFormatConfig(file, ctx.ledger)
-					);
-					switch settled {
-						case Err(message):
-							failure = '$file: $message';
-						case Ok(_, _):
+		final updated: Null<Array<{ file: String, source: String }>> =
+			created == null ? null
+				: CanonicalEdit.stageCrossFileRename(
+					edited.map(s -> { file: s.file, edits: s.edits }), file -> files.find(f -> f.file == file)?.source,
+					(file, source, edits) -> {
+						final settled: EditResult = CanonicalEdit.canonicalize(
+							source, edits, false, plugin, CliArgs.discoverFormatConfig(file, ctx.ledger)
+						);
+						switch settled {
+							case Err(message):
+								failure = '$file: $message';
+							case Ok(_, _):
+						}
+						settled;
 					}
-					settled;
-				}
-			);
+				);
 		if (created == null || updated == null) {
 			CliIo.stderr('apq extract-typedef: $failure — nothing written\n');
 			return EXIT_RUNTIME;

@@ -263,8 +263,7 @@ final class UnusedEnumAbstractValue extends HaxeRule implements DefaultOff imple
 		if (m.initializerKind == null)
 			return 'it has no initializer of its own: its value is numbered or named implicitly, and removing it may change another\'s';
 		return later.exists(v -> v.initializerKind == null)
-			? 'a later value is numbered implicitly, and removing this one would renumber it'
-			: null;
+			? 'a later value is numbered implicitly, and removing this one would renumber it' : null;
 	}
 
 	/** The files whose code may read a value: the resolution scope, with the report set over it by path. */

@@ -80,13 +80,11 @@ final class RedundantThis extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final ctx: Null<Ctx> = context(plugin);
-		return ctx == null
-			? []
-			: CheckScan.applyBySpan(plugin, source, violations, [ctx.fieldAccessKind], (node, span) -> {
-				if (!isThisAccess(node, ctx)) return null;
-				final fieldName: Null<String> = node.name;
-				return fieldName == null ? null : { span: span, text: fieldName };
-			});
+		return ctx == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [ctx.fieldAccessKind], (node, span) -> {
+			if (!isThisAccess(node, ctx)) return null;
+			final fieldName: Null<String> = node.name;
+			return fieldName == null ? null : { span: span, text: fieldName };
+		});
 	}
 
 	/** Bundle the seams the check needs, or null when the grammar lacks any. */

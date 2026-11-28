@@ -107,6 +107,12 @@ ternary whose only multi-line content is a literal is not acted on, and hxq stil
 whose then-branch is a call wrapping a multi-line literal (`cond ? f({…}) : x`), where the fork
 keeps it glued under either value.
 
+`ternarySimpleBranches` and `ternarySimpleHead` are **anyparse extensions**, `"break"` (the
+default) or `"oneLine"`, read off the branch nodes' kinds (`HxTernaryBranchBlocks.isPlainOperand`
+/ `isPlainHead`): the first joins `? a : b` on one continuation line of a broken ternary whose
+branches are plain operands; the second keeps a plain `cond ? a` on the line a multi-line else
+call or `new` opens. `docs/guide/formatting.md` gives both shapes.
+
 A rules object holds `defaultWrap`, `defaultLocation`, `defaultAdditionalIndent` (Int),
 `rules` (an array of `{type, location, conditions}`) and `itemsAfterCloseParenOnly` (Bool,
 `methodChain` only — see its doc for why it is opt-in). **`defaultWrap` alone is a no-op**

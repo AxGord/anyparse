@@ -505,11 +505,15 @@ enum HxExpr {
 	// `sameLine.ternaryTailGlueMaxLength` puts a short `? a : b` on the closing line of a condition that breaks only
 	// inside the construct it ends in (`) ? v : null`). `blockBranchGlue`: `sameLine.ternaryBlockBranches` joins two
 	// multi-line block or object branches as `} : {`, and with `full` keeps `cond ? {` on the condition's line.
+	// `simpleBranchesOneLine`: `wrapping.ternarySimpleBranches` keeps a plain `? a : b` on one continuation line.
+	// `simpleHeadOneLine`: `wrapping.ternarySimpleHead` keeps a plain `cond ? a` on the line a multi-line call else branch opens.
 	@:ternary('?', ':', 1)
 	@:fmt(captureTernaryTrail, captureAfterOp, multilineBranchInline('ternaryMultilineBranchInline', 'ternaryBranchHoldsMultilineBlock'),
 		tailBlockHug('ternaryTailBlockMaxThenLength', 'ternaryBranchEndsInTailBlock'),
 		closerTailGlue('ternaryTailGlueMaxLength', 'ternaryBranchIsSimple'),
-		blockBranchGlue('ternaryBlockBranches', 'ternaryBranchIsBlock'))
+		blockBranchGlue('ternaryBlockBranches', 'ternaryBranchIsBlock'),
+		simpleBranchesOneLine('ternarySimpleBranchesOneLine', 'ternaryBranchIsPlain'),
+		simpleHeadOneLine('ternarySimpleHeadOneLine', 'ternaryHeadIsPlain'))
 	Ternary(cond: HxExpr, thenExpr: HxExpr, elseExpr: HxExpr);
 
 	// ASYMMETRIC (probed on 4.3.7): Haxe's tightest binary operator on its LEFT — `a + b in c` is

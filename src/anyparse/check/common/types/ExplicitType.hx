@@ -254,19 +254,17 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final fields: Array<String> = shape.fieldDeclKinds ?? [];
 		final params: Array<String> = shape.paramKinds ?? [];
 		final fixable: Array<String> = fields.concat(params);
-		return fixable.length == 0
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final edits: Array<{ span: Span, text: String }> = [];
-				collectInitializerEdits(tree, source, violations, shape, plugin, fixable, edits);
-				final memberKinds: Array<String> = shape.memberDeclKinds ?? [];
-				final functions: Array<String> = [ for (k in memberKinds) if (!fields.contains(k)) k ];
-				collectVoidReturnEdits(tree, source, shape, violations, functions, memberKinds, edits);
-				collectInheritedParamEdits(tree, source, violations, plugin, index, functions, params, edits);
-				collectMacroReturnEdits(tree, source, violations, plugin, index, functions, memberKinds, edits);
-				recordStructuralDeclines(violations, edits);
-				return edits;
-			});
+		return fixable.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
+			final edits: Array<{ span: Span, text: String }> = [];
+			collectInitializerEdits(tree, source, violations, shape, plugin, fixable, edits);
+			final memberKinds: Array<String> = shape.memberDeclKinds ?? [];
+			final functions: Array<String> = [ for (k in memberKinds) if (!fields.contains(k)) k ];
+			collectVoidReturnEdits(tree, source, shape, violations, functions, memberKinds, edits);
+			collectInheritedParamEdits(tree, source, violations, plugin, index, functions, params, edits);
+			collectMacroReturnEdits(tree, source, violations, plugin, index, functions, memberKinds, edits);
+			recordStructuralDeclines(violations, edits);
+			return edits;
+		});
 	}
 
 	/**
@@ -683,8 +681,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		};
 		final call: Null<{ typeName: String, returnSource: String }> = NominalTypes.tabledStaticCall(value, tree, shape);
 		return call != null && call.returnSource == 'Dynamic' && !NominalTypes.shadowedByNonStdType(index, call.typeName)
-			? Companion
-			: Unproven;
+			? Companion : Unproven;
 	}
 
 	/**

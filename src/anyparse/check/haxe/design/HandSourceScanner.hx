@@ -209,8 +209,7 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 		if (!SEARCH_METHODS.contains(callee.name ?? '') || receiver == null) return null;
 		final value: Null<String> = Lit.plainStringValue(needle, shape);
 		return value != null && SYNTAX_LITERALS.contains(value) && holdsSourceText(receiver, vocab)
-			? 'searches source text for `$value`'
-			: null;
+			? 'searches source text for `$value`' : null;
 	}
 
 	private static function holdsSourceText(receiver: QueryNode, vocab: Vocab): Bool {

@@ -521,8 +521,7 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 		final scope: Null<SymbolIndex> = project.index;
 		return owner == null
 			|| (scope != null && MemberWriteScan.referencesConfinedToFile(owner, name, project.file, source, scope, plugin))
-			? null
-			: 'a subtype or an @:access grantee in another file may read the member';
+			? null : 'a subtype or an @:access grantee in another file may read the member';
 	}
 
 }

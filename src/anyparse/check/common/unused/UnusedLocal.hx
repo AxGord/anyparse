@@ -311,8 +311,7 @@ final class UnusedLocal extends RuleBase implements VolatileMessage {
 			// `catch` binder, which no statement-list rewrite moves.
 			final redecl: Null<QueryNode> = bindsOwnValue(ctx, decl) ? sameScopeRedeclaration(ctx, enclosingScope, name, declSpan) : null;
 			final claimed: Null<QueryNode> = redecl != null && appendRedeclaredRegion(ctx, redecl, name, scopeSpan, shadowed)
-				? redecl
-				: null;
+				? redecl : null;
 			if (shadowed.length == 0) return;
 			for (region in shadowed) excluded.push(region);
 			if (OccurrenceScan.referencedInRange(ctx.source, name, scopeSpan.from, scopeSpan.to, excluded, ctx.matchMask)) return;

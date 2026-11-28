@@ -280,8 +280,7 @@ final class RedundantElse extends RuleBase implements QuotationAware {
 	/** The self-normalised name an `<x> != null` / `null != <x>` condition narrows, or null for any other shape. */
 	private static function guardSubject(cond: QueryNode, seams: Seams): Null<String> {
 		final node: QueryNode = seams.parenKind != null && cond.kind == seams.parenKind && cond.children.length > 0
-			? cond.children[0]
-			: cond;
+			? cond.children[0] : cond;
 		final operand: Null<QueryNode> = node.kind == seams.notEqKind ? NodeShape.nullComparedSide(node, seams.nullLitKind) : null;
 		return operand == null ? null : receiverName(operand, seams);
 	}
@@ -293,8 +292,7 @@ final class RedundantElse extends RuleBase implements QuotationAware {
 		return node.kind == seams.fieldAccessKind && self != null && node.children.length > 0
 			&& node.children[0].kind == seams.identKind
 			&& node.children[0].name == self
-			? node.name
-			: null;
+			? node.name : null;
 	}
 
 

@@ -461,15 +461,13 @@ class TypeNameBindingTest extends Test {
 		final fi: Null<FileInfo> = index.fileInfo(from);
 		if (fi == null) throw new Exception('the fixture must index $from');
 		final targets: Null<Array<NameTarget>> = index.refs.names.unknownCandidates(name, fi);
-		return targets == null
-			? 'open'
-			: [
-				for (t in targets)
-					switch t {
-						case InIndex(decls): [ for (d in decls) '${d.file.file}#${d.type.name}' ].join(' | ');
-						case OutOfIndex(path): path;
-					}
-			].join(' | ');
+		return targets == null ? 'open' : [
+			for (t in targets)
+				switch t {
+					case InIndex(decls): [ for (d in decls) '${d.file.file}#${d.type.name}' ].join(' | ');
+					case OutOfIndex(path): path;
+				}
+		].join(' | ');
 	}
 
 	/** `bindingsOf`'s answer as `bound|guarded|unlisted`, each target a declaration `file#Name` or an outside path. */

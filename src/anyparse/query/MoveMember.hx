@@ -929,8 +929,7 @@ final class MoveMember {
 	private static function missingAccessGrant(prep: MovePrep): Null<String> {
 		final accessPath: String = prep.srcInfo.pkg == '' ? prep.srcTypeName : '${prep.srcInfo.pkg}.${prep.srcTypeName}';
 		return RefactorSupport.accessGrantsOn(prep.trees[prep.destFile], prep.destDecl.declNode, '@:access').contains(accessPath)
-			? null
-			: accessPath;
+			? null : accessPath;
 	}
 
 	/**

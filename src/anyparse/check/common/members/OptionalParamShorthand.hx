@@ -353,26 +353,24 @@ final class OptionalParamShorthand extends RuleBase {
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
 		final seams: Seams = buildSeams(plugin);
-		return seams.params.length == 0
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final scope: HoistScope = {
-					root: tree,
-					resolveIndex: SwitchChain.lazyIndexOf([{ file: '', source: source }], plugin, index),
-					commentRegions: lazyCommentRegions(plugin, source),
-					matchMask: lazyMatchMask(plugin, source)
-				};
-				final sites: Array<ParamSite> = [];
-				collectParams(sites, tree, null, null, null, seams);
-				final byKey: Map<String, ParamSite> = [];
-				for (site in sites) {
-					final span: Null<Span> = site.node.span;
-					if (span != null) byKey['${span.from}:${span.to}'] = site;
-				}
-				final edits: Array<{ span: Span, text: String }> = [];
-				RunScan.eachMatched(violations, byKey, (site, span) -> collectEdits(edits, source, span, site, seams, scope));
-				return edits;
-			});
+		return seams.params.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
+			final scope: HoistScope = {
+				root: tree,
+				resolveIndex: SwitchChain.lazyIndexOf([{ file: '', source: source }], plugin, index),
+				commentRegions: lazyCommentRegions(plugin, source),
+				matchMask: lazyMatchMask(plugin, source)
+			};
+			final sites: Array<ParamSite> = [];
+			collectParams(sites, tree, null, null, null, seams);
+			final byKey: Map<String, ParamSite> = [];
+			for (site in sites) {
+				final span: Null<Span> = site.node.span;
+				if (span != null) byKey['${span.from}:${span.to}'] = site;
+			}
+			final edits: Array<{ span: Span, text: String }> = [];
+			RunScan.eachMatched(violations, byKey, (site, span) -> collectEdits(edits, source, span, site, seams, scope));
+			return edits;
+		});
 	}
 
 	/**

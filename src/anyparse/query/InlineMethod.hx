@@ -407,8 +407,7 @@ final class InlineMethod {
 				+ ' — the inlined body would lose that type\'s scope';
 		if (scopeFiles != null) return SafeDelete.foreignReferenceRefusal(scopeFiles, file, name, declSpan, plugin, shape, index);
 		return ElementSpan.declGroupSpan(decl, parent, declSpan).from < declSpan.from
-			? '"$name" carries modifiers and no project resolution scope proves no other file references it'
-			: null;
+			? '"$name" carries modifiers and no project resolution scope proves no other file references it' : null;
 	}
 
 	/**

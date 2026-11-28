@@ -47,17 +47,15 @@ final class NullSafetyStrict extends HaxeRule implements DefaultOff implements R
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
 		final metaName: Null<String> = shape.nullSafetyMetaName;
-		return metaName == null
-			? []
-			: RunScan.collect(files, plugin, (entry, tree, out) -> {
-				for (f in findings(tree, entry.source, metaName, shape.nullSafetyDisableArg, shape.externModifierKind)) out.push({
-					file: entry.file,
-					span: f.span,
-					rule: RULE_ID,
-					severity: Severity.Warning,
-					message: f.message
-				});
+		return metaName == null ? [] : RunScan.collect(files, plugin, (entry, tree, out) -> {
+			for (f in findings(tree, entry.source, metaName, shape.nullSafetyDisableArg, shape.externModifierKind)) out.push({
+				file: entry.file,
+				span: f.span,
+				rule: RULE_ID,
+				severity: Severity.Warning,
+				message: f.message
 			});
+		});
 	}
 
 	/** Make each flagged type strict; a below-type `Off` gets no edit. */

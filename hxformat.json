@@ -93,6 +93,8 @@
 			]
 		},
 		"ternaryMultilineBranch": "break",
+		"ternarySimpleBranches": "oneLine",
+		"ternarySimpleHead": "oneLine",
 		"opBoolChain": {
 			"defaultWrap": "noWrap",
 			"rules": [

@@ -213,58 +213,56 @@ final class ImportBlockOrder extends RuleBase implements DefaultOff implements C
 	public function fix(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<{ span: Span, text: String }> {
-		return violations.length == 0
-			? []
-			: RunScan.edits(plugin, source, tree -> {
-				final config: LintConfig = LintConfig.resolveWith(_resolveConfig, violations[0].file);
-				final requested: Int = requestedOrder(config);
-				final header: QueryNode = ImportOrder.headerRootOf(tree, source, plugin);
-				final flagged: Array<Int> = RunScan.spanStarts(violations);
-				// ONE reader for the wildcard gate and both refusals, over the RESOLUTION index when the host
-				// carries one — the lens that sees a library module's secondary types, constructors and
-				// module-level fields, and every extra file it reads can only make a refusal fire MORE.
-				final bindings: ImportBindings = new ImportBindings(IndexScope.lazySymbolIndex([], plugin, index), plugin);
-				final gate: WildcardImportGate = new WildcardImportGate(bindings);
-				final edits: Array<{ span: Span, text: String }> = [];
-				// A merged wedge REWRITES the region its runs live in, so a run it takes over must not also
-				// get the per-run reorder edit below: the two spans overlap and the caller batches both.
-				final merged: Array<Int> = [];
-				final wedges: Array<UsingWedge> = wedgesOf(source, header, config, gate);
-				for (wedge in wedges) {
-					if (!flagged.contains(wedge.usings[0].declFrom)) continue;
-					if (!mergeable(wedge, source, bindings)) continue;
-					final staying: Array<ImportLine> = stayingBelow(wedge);
-					final sorted: Array<ImportLine> = wedge.imports.filter(line -> !staying.contains(line));
-					final order: Int = fixOrder(requested, ImportOrder.pathsOf(sorted));
-					ArraySort.sort(sorted, (a, b) -> ImportOrder.compare(order, a.path, b.path));
-					final block: String = sorted.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
-					final group: String = wedge.usings.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
-					final below: String = staying.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
-					final text: String = '$block\n$group$below';
-					for (line in wedge.imports) merged.push(line.declFrom);
-					edits.push({ span: new Span(wedge.from, wedge.to), text: text });
+		return violations.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
+			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, violations[0].file);
+			final requested: Int = requestedOrder(config);
+			final header: QueryNode = ImportOrder.headerRootOf(tree, source, plugin);
+			final flagged: Array<Int> = RunScan.spanStarts(violations);
+			// ONE reader for the wildcard gate and both refusals, over the RESOLUTION index when the host
+			// carries one — the lens that sees a library module's secondary types, constructors and
+			// module-level fields, and every extra file it reads can only make a refusal fire MORE.
+			final bindings: ImportBindings = new ImportBindings(IndexScope.lazySymbolIndex([], plugin, index), plugin);
+			final gate: WildcardImportGate = new WildcardImportGate(bindings);
+			final edits: Array<{ span: Span, text: String }> = [];
+			// A merged wedge REWRITES the region its runs live in, so a run it takes over must not also
+			// get the per-run reorder edit below: the two spans overlap and the caller batches both.
+			final merged: Array<Int> = [];
+			final wedges: Array<UsingWedge> = wedgesOf(source, header, config, gate);
+			for (wedge in wedges) {
+				if (!flagged.contains(wedge.usings[0].declFrom)) continue;
+				if (!mergeable(wedge, source, bindings)) continue;
+				final staying: Array<ImportLine> = stayingBelow(wedge);
+				final sorted: Array<ImportLine> = wedge.imports.filter(line -> !staying.contains(line));
+				final order: Int = fixOrder(requested, ImportOrder.pathsOf(sorted));
+				ArraySort.sort(sorted, (a, b) -> ImportOrder.compare(order, a.path, b.path));
+				final block: String = sorted.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
+				final group: String = wedge.usings.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
+				final below: String = staying.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
+				final text: String = '$block\n$group$below';
+				for (line in wedge.imports) merged.push(line.declFrom);
+				edits.push({ span: new Span(wedge.from, wedge.to), text: text });
+			}
+			for (block in blocksOf(source, header, gate)) {
+				if (block.exists(line -> merged.contains(line.declFrom))) continue;
+				if (!block.exists(line -> flagged.contains(line.declFrom))) continue;
+				// A refusal is the ANSWER to "why did this rule not fix my file", and until it was
+				// written down here the run answered it with silence — which two readers took for
+				// "this rule has no autofix" while the guard below was doing exactly its job.
+				final refusal: Null<String> = reorderRefusal(block, source, bindings);
+				if (refusal != null) {
+					noteDecline(violations, block, refusal);
+					continue;
 				}
-				for (block in blocksOf(source, header, gate)) {
-					if (block.exists(line -> merged.contains(line.declFrom))) continue;
-					if (!block.exists(line -> flagged.contains(line.declFrom))) continue;
-					// A refusal is the ANSWER to "why did this rule not fix my file", and until it was
-					// written down here the run answered it with silence — which two readers took for
-					// "this rule has no autofix" while the guard below was doing exactly its job.
-					final refusal: Null<String> = reorderRefusal(block, source, bindings);
-					if (refusal != null) {
-						noteDecline(violations, block, refusal);
-						continue;
-					}
-					final order: Int = fixOrder(requested, ImportOrder.pathsOf(block));
-					final sorted: Array<ImportLine> = block.copy();
-					ArraySort.sort(sorted, (a, b) -> ImportOrder.compare(order, a.path, b.path));
-					final from: Int = block[0].chunkFrom;
-					final to: Int = block[block.length - 1].chunkTo;
-					final text: String = sorted.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
-					if (text != source.substring(from, to)) edits.push({ span: new Span(from, to), text: text });
-				}
-				return edits;
-			});
+				final order: Int = fixOrder(requested, ImportOrder.pathsOf(block));
+				final sorted: Array<ImportLine> = block.copy();
+				ArraySort.sort(sorted, (a, b) -> ImportOrder.compare(order, a.path, b.path));
+				final from: Int = block[0].chunkFrom;
+				final to: Int = block[block.length - 1].chunkTo;
+				final text: String = sorted.map(line -> source.substring(line.chunkFrom, line.chunkTo)).join('');
+				if (text != source.substring(from, to)) edits.push({ span: new Span(from, to), text: text });
+			}
+			return edits;
+		});
 	}
 
 	public function acceptedOptions(): Array<String> {

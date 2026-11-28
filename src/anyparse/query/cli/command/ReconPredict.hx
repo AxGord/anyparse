@@ -153,8 +153,7 @@ final class ReconPredict {
 			if (noTargetReasonsTop.length > 0) {
 				noTargetReasonsTop.sort(byCountDesc);
 				final maxKeys: Int = noTargetReasonsTop.length < ReconCommand.NO_TARGET_TOP_N
-					? noTargetReasonsTop.length
-					: ReconCommand.NO_TARGET_TOP_N;
+					? noTargetReasonsTop.length : ReconCommand.NO_TARGET_TOP_N;
 				CliIo.stderr('  available NO TARGET keys (top $maxKeys):\n');
 				for (entry in noTargetReasonsTop.slice(0, ReconCommand.NO_TARGET_TOP_N)) CliIo.stderr('    ${entry.count}× ${entry.key}\n');
 			}
@@ -237,8 +236,7 @@ final class ReconPredict {
 			if (priorParsed && !current.ok) {
 				regressed++;
 				final locus: String = current.line > 0
-					? ' :: ${current.line}:${current.col} expected="${current.msg}"'
-					: ' :: ${current.msg}';
+					? ' :: ${current.line}:${current.col} expected="${current.msg}"' : ' :: ${current.msg}';
 				CliIo.sysPrint('REGRESSED $relPath: was $priorStatus, now SKIP_PARSE$locus\n');
 			} else if (priorSkipParse && current.ok) {
 				unblocked++;

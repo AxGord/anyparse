@@ -701,16 +701,14 @@ final class WriterKwRefLowering {
 		// trailing space after the kw. kw-side knobs (control flow) feed
 		// the same slot as the paren-side `anonFuncParens`; `firstFmtFlag`
 		// partitions them so a branch carries at most one family.
-		final kwSidePolicySpace: Null<Expr> = stripKwTrailingSpace
-			? null
-			: kwTrailingSpacePolicy(branch, [
-				'ifPolicy',
-				'forPolicy',
-				'whilePolicy',
-				'switchPolicy',
-				'tryPolicy',
-				'sharpCondParensGap'
-			]);
+		final kwSidePolicySpace: Null<Expr> = stripKwTrailingSpace ? null : kwTrailingSpacePolicy(branch, [
+			'ifPolicy',
+			'forPolicy',
+			'whilePolicy',
+			'switchPolicy',
+			'tryPolicy',
+			'sharpCondParensGap'
+		]);
 		final parenSidePolicySpace: Null<Expr> = stripKwTrailingSpace ? null : kwTrailingSpacePolicyParenSide(branch, ['anonFuncParens']);
 		// ω-cast-tight-on-paren: `@:fmt(tightOnParenOperand(...))`
 		// suppresses the kw trailing space at runtime when the operand's

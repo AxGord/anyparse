@@ -2645,8 +2645,7 @@ final class MemberReach {
 		final args: Array<QueryNode> = constructs ? call.children : call.children.slice(1);
 		final callee: Null<QueryNode> = constructs ? null : call.children[0];
 		final receiver: Null<QueryNode> = callee != null && _hazards.isAccess(callee.kind) && callee.children.length > 0
-			? callee.children[0]
-			: null;
+			? callee.children[0] : null;
 		final lambdas: Array<String> = _shape.lambdaKinds ?? [];
 		// a literal is no object, whatever the syntax reads the type of what else is handed as
 		final literals: Array<String> = (_shape.inlineConstantLiteralKinds ?? []).concat(_shape.stringLiteralKinds ?? []);

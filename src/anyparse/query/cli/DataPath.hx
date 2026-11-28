@@ -172,8 +172,7 @@ final class DataPath {
 	private static function describe(node: QueryNode, shape: RefShape): String {
 		if (node.kind != shape.objectLiteralKind)
 			return node.kind == shape.arrayLiteralKind
-				? 'an array of ${node.children.length}'
-				: 'a ${node.kind}, not an object or an array';
+				? 'an array of ${node.children.length}' : 'a ${node.kind}, not an object or an array';
 		final keys: Array<String> = node.children.map(entry -> '"${entry.name ?? ''}"');
 		return keys.length == 0 ? 'an empty object' : 'an object with keys ${keys.join(', ')}';
 	}
