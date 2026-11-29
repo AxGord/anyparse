@@ -43,7 +43,8 @@ typedef HxEnumMember = {
 
 	@:trivia
 	@:tryparse
-	@:fmt(metaLineEndSimple('metadataIsSimple'), metaLineEndShort('metadataIsShort'), metaLineEndInlineMax('metadataInlineMaxLength'))
+	@:fmt(metaLineEndSimple('metadataIsSimple'), metaLineEndShort('metadataIsShort'), metaLineEndInlineMax('metadataInlineMaxLength'),
+		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight'))
 	@:fmt(metaLineEndPolicy('metadataOtherLineEnd'))
 	var meta: Array<HxMetadata>;
 

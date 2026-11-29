@@ -829,6 +829,22 @@
 			"find": "lineWidth - 1,",
 			"replace": "lineWidth,",
 			"note": "the chain gate counts a head landing exactly on the limit as fitting while the per-link glue probe does not, so the clauses break after the first only"
+		},
+		{
+			"name": "M-META-OVERWEIGHT-LONE-TAIL",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "overweight",
+			"find": "return weights[0] + tail > max;",
+			"replace": "return weights[0] > max;",
+			"note": "a lone metadata is weighed without what its declaration carries"
+		},
+		{
+			"name": "M-META-OVERWEIGHT-RUN-TAIL",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "overweight",
+			"find": "glues ? line + tail : line;",
+			"replace": "glues ? line : line;",
+			"note": "the last segment of a run is weighed without what its declaration carries"
 		}
 	]
 }

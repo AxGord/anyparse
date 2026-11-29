@@ -356,8 +356,9 @@ final class HxAstPredLowering extends AstPredLowering {
 			),
 			predField(
 				'ternaryBranchIsPlain', [valueArg('e', HX_EXPR)],
-				macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainOperand(e),
-				'True iff a ternary operand is a name, a literal or a field or index chain of them, negated or in parens.'
+				macro : Bool,
+				macro anyparse.grammar.haxe.glue.HxLayoutWeight.exprWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM,
+				'True iff a ternary operand weighs as an atom: a name, a literal or a field or index chain of them, negated or in parens.'
 			),
 			predField(
 				'ternaryHeadIsPlain',
@@ -379,6 +380,21 @@ final class HxAstPredLowering extends AstPredLowering {
 			),
 			metaArgIsSimpleField(META_ARG_IS_SIMPLE, true),
 			metaArgIsSimpleField(META_ARG_IS_PLAIN, false),
+			predField(
+				'metadataWeight', [valueArg('m', HX_METADATA)],
+				macro : Int, macro anyparse.grammar.haxe.glue.HxLayoutWeight.metaWeight(m),
+				'The layout weight of a metadata, which a `Fit` run sums over the parts of one joined line.'
+			),
+			predField(
+				'memberTailWeight', [valueArg('d', HX_MEMBER_DECL)],
+				macro : Int, macro anyparse.grammar.haxe.glue.HxLayoutWeight.memberTailWeight(d),
+				'The layout weight a member declaration carries after its signature: its expression body\'s.'
+			),
+			predField(
+				'topLevelTailWeight', [valueArg('d', HX_TOP_LEVEL_DECL)],
+				macro : Int, macro anyparse.grammar.haxe.glue.HxLayoutWeight.topLevelTailWeight(d),
+				'The layout weight a module-level declaration carries after its signature: its expression body\'s.'
+			),
 			modifiersLeadWithComplexRegionField(),
 			modifiersLeadWithRegionField(
 				'modifiersLeadWithRegion', macro true, 'True iff a member\'s modifiers open with a conditional region.'

@@ -114,6 +114,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 			triviaTryparseElemCallExpr(c.elemFn, _plan.clearExprPositionNonTail())
 		);
 		_metaInlineCap = WriterMetaLineEndLowering.fitInlineCapExpr(starNode, macro _elem);
+
 		final cascadeInfos: CascadeInfos = WriterCtorBlankLowering.readCascadeInfosFromStar(ctx.ctorBlank, starNode, c.elemRefName);
 		_priorAfterTrail = c.prevTrailFieldName == null
 			? null
@@ -576,6 +577,11 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 		final trailDocsExpr: Expr = triviaTryparseTrailDocsExpr();
 		final wrapDispatch: Expr = triviaTryparseWrapDispatchExpr();
 		final metaAfterLast: Expr = WriterMetaLineEndLowering.fitAfterLastExpr();
+		// An overweight `Fit` run is written under `None`, but its parent reads the knob and leaves the gap after it to the run.
+		final heavyAfterLast: Expr = macro if (_metaHeavy && _arr.length > 0) {
+			_lineTrailBroken = _metaHeavyBreak;
+			_docs.push(_lineTrailBroken ? _dhl() : _dt(' '));
+		};
 		return macro {
 			${triviaTryparseBlockEndedTrailEmit(blockSepText(), _plan.blockEnded(), _plan.sepFaithful())};
 			// ω-cond-indent-policy: under AlignedIncrease hold the trailing
@@ -599,7 +605,8 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 			} else if (_metaPolicy > 0 && _arr.length > 0) {
 				_lineTrailBroken = !${WriterMetaLineEndLowering.fitKeepsLineExpr()};
 				_docs.push($metaAfterLast);
-			}
+			} else
+				$heavyAfterLast;
 			// ω-trivia-tryparse-linelength: when the LAST element carries
 			// a same-line `// trail`, a `//` line comment runs until the
 			// next physical newline, so an inline ` ` separator before

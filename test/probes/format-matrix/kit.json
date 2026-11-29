@@ -32,7 +32,9 @@
 		"metarun/hxformat.json": "{\"lineEnds\":{\"metadataType\":\"fit\",\"metadataFunction\":\"fit\",\"metadataVar\":\"fit\",\"metadataOther\":\"fit\",\"metadataInlineMaxLength\":20},\"indentation\":{\"character\":\"tab\"}}",
 		"metarun/S.hx": "class S {\n\t@:build(m.B.build()) @:aaaaaaaaaaaaaaaaaa @:bbbbbbbbbbbbbbbbbb @:cccccccccccccccccc @:dddddddddddddddddd @:eeeeeeeeeeeeeeeeee @:ffffffffffffffffff @:gggggggggggggggggg @:hhhhhhhhhhhhhhhhhh @:iiiiiiiiiiiiiiiiii public function g():Void {}\n}\n",
 		"headelse/hxformat.json": "{\n\t\"indentation\": {\n\t\t\"character\": \"tab\",\n\t\t\"tabWidth\": 4,\n\t\t\"trailingWhitespace\": false,\n\t\t\"alignInlineSwitchCaseBody\": true\n\t},\n\t\"comments\": {\n\t\t\"blockCommentBodyIndent\": \"verbatim\"\n\t},\n\t\"emptyLines\": {\n\t\t\"maxAnywhereInFile\": 2,\n\t\t\"afterLeftCurly\": \"keep\",\n\t\t\"beforeRightCurly\": \"keep\",\n\t\t\"beforeDocCommentEmptyLines\": \"one\",\n\t\t\"metadataCountsAsDocComment\": true,\n\t\t\"classEmptyLines\": {\n\t\t\t\"beginType\": 1,\n\t\t\t\"endType\": 1\n\t\t},\n\t\t\"abstractEmptyLines\": {\n\t\t\t\"beginType\": 1,\n\t\t\t\"endType\": 1\n\t\t},\n\t\t\"interfaceEmptyLines\": {\n\t\t\t\"beginType\": 1,\n\t\t\t\"endType\": 1\n\t\t},\n\t\t\"externClassEmptyLines\": {\n\t\t\t\"beginType\": 1,\n\t\t\t\"endType\": 1\n\t\t},\n\t\t\"macroClassEmptyLines\": {\n\t\t\t\"beginType\": 0,\n\t\t\t\"endType\": 0\n\t\t},\n\t\t\"enumEmptyLines\": {\n\t\t\t\"metadataCountsAsDocComment\": true,\n\t\t\t\"betweenFields\": 0,\n\t\t\t\"existingBetweenFields\": \"remove\",\n\t\t\t\"beginType\": 0,\n\t\t\t\"endType\": 0,\n\t\t\t\"beginTypeIfDocComments\": 1,\n\t\t\t\"endTypeIfDocComments\": 1,\n\t\t\t\"afterFieldsWithDocComments\": \"none\"\n\t\t},\n\t\t\"typedefEmptyLines\": {\n\t\t\t\"metadataCountsAsDocComment\": true,\n\t\t\t\"betweenFields\": 0,\n\t\t\t\"existingBetweenFields\": \"remove\",\n\t\t\t\"beginType\": 0,\n\t\t\t\"endType\": 0,\n\t\t\t\"beginTypeIfDocComments\": 1,\n\t\t\t\"endTypeIfDocComments\": 1,\n\t\t\t\"afterFieldsWithDocComments\": \"none\"\n\t\t},\n\t\t\"enumAbstractEmptyLines\": {\n\t\t\t\"metadataCountsAsDocComment\": true,\n\t\t\t\"betweenVars\": 0,\n\t\t\t\"existingBetweenFields\": \"remove\",\n\t\t\t\"beginType\": 0,\n\t\t\t\"endType\": 0,\n\t\t\t\"beginTypeIfDocComments\": 1,\n\t\t\t\"endTypeIfDocComments\": 1,\n\t\t\t\"afterFieldsWithDocComments\": \"none\"\n\t\t}\n\t},\n\t\"wrapping\": {\n\t\t\"maxLineLength\": 140,\n\t\t\"functionSignature\": {\n\t\t\t\"defaultWrap\": \"fillLineWithLeadingBreak\",\n\t\t\t\"rules\": [\n\t\t\t\t{\n\t\t\t\t\t\"conditions\": [{\"cond\": \"totalItemLength <= n\", \"value\": 100}, {\"cond\": \"exceedsMaxLineLength\", \"value\": 0}],\n\t\t\t\t\t\"type\": \"noWrap\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"conditions\": [{\"cond\": \"itemCount <= n\", \"value\": 1}],\n\t\t\t\t\t\"type\": \"noWrap\"\n\t\t\t\t}\n\t\t\t]\n\t\t},\n\t\t\"methodChain\": {\n\t\t\t\"defaultWrap\": \"noWrap\",\n\t\t\t\"itemsAfterCloseParenOnly\": true,\n\t\t\t\"rules\": [\n\t\t\t\t{\"conditions\": [{\"cond\": \"lineLength >= n\", \"value\": 160}], \"type\": \"onePerLine\"},\n\t\t\t\t{\"conditions\": [{\"cond\": \"itemCount <= n\", \"value\": 3}, {\"cond\": \"exceedsMaxLineLength\", \"value\": 0}], \"type\": \"noWrap\"},\n\t\t\t\t{\"conditions\": [{\"cond\": \"totalItemLength <= n\", \"value\": 80}, {\"cond\": \"exceedsMaxLineLength\", \"value\": 0}], \"type\": \"noWrap\"},\n\t\t\t\t{\"conditions\": [{\"cond\": \"anyItemLength >= n\", \"value\": 30}, {\"cond\": \"itemCount >= n\", \"value\": 4}], \"type\": \"onePerLine\"},\n\t\t\t\t{\"conditions\": [{\"cond\": \"itemCount >= n\", \"value\": 7}], \"type\": \"onePerLine\"},\n\t\t\t\t{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}\n\t\t\t]\n\t\t},\n\t\t\"ternaryMultilineBranch\": \"break\",\n\t\t\"ternarySimpleBranches\": \"oneLine\",\n\t\t\"ternarySimpleHead\": \"oneLine\",\n\t\t\"opBoolChain\": {\n\t\t\t\"defaultWrap\": \"noWrap\",\n\t\t\t\"rules\": [\n\t\t\t\t{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 0}], \"type\": \"noWrap\"},\n\t\t\t\t{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"fillSimpleRuns\", \"location\": \"beforeLast\"}\n\t\t\t]\n\t\t},\n\t\t\"callParameter\": {\n\t\t\t\"defaultWrap\": \"fillLineWithLeadingBreak\",\n\t\t\t\"rules\": [\n\t\t\t\t{\n\t\t\t\t\t\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 0}],\n\t\t\t\t\t\"type\": \"noWrap\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"conditions\": [{\"cond\": \"itemCount <= n\", \"value\": 1}, {\"cond\": \"totalItemLength <= n\", \"value\": 100}],\n\t\t\t\t\t\"type\": \"noWrap\"\n\t\t\t\t}\n\t\t\t]\n\t\t},\n\t\t\"expressionWrapping\": {\n\t\t\t\"defaultWrap\": \"fillLineWithLeadingBreak\",\n\t\t\t\"rules\": [\n\t\t\t\t{\n\t\t\t\t\t\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 0}],\n\t\t\t\t\t\"type\": \"noWrap\"\n\t\t\t\t}\n\t\t\t]\n\t\t},\n\t\t\"conditionWrapping\": {\n\t\t\t\"defaultWrap\": \"fillLineWithLeadingBreak\",\n\t\t\t\"rules\": [\n\t\t\t\t{\n\t\t\t\t\t\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 0}],\n\t\t\t\t\t\"type\": \"noWrap\"\n\t\t\t\t}\n\t\t\t]\n\t\t},\n\t\t\"comprehensionFit\": true,\n\t\t\"soleObjectCuddledBrackets\": true\n\t},\n\t\"whitespace\": {\n\t\t\"addLineCommentSpace\": true,\n\t\t\"colonPolicy\": \"after\",\n\t\t\"typeHintColonPolicy\": \"after\",\n\t\t\"typeCheckColonPolicy\": \"after\",\n\t\t\"functionTypeHaxe3Policy\": \"around\",\n\t\t\"functionTypeHaxe4Policy\": \"around\",\n\t\t\"arrowFunctionsPolicy\": \"around\",\n\t\t\"ifPolicy\": \"around\",\n\t\t\"forPolicy\": \"around\",\n\t\t\"whilePolicy\": \"around\",\n\t\t\"switchPolicy\": \"around\",\n\t\t\"binopPolicy\": \"around\",\n\t\t\"intervalPolicy\": \"around\",\n\t\t\"bracesConfig\": {\n\t\t\t\"objectLiteralBraces\": {\n\t\t\t\t\"openingPolicy\": \"after\",\n\t\t\t\t\"closingPolicy\": \"before\",\n\t\t\t\t\"arrowBodyOpenPad\": true\n\t\t\t},\n\t\t\t\"anonTypeBraces\": {\n\t\t\t\t\"openingPolicy\": \"after\",\n\t\t\t\t\"closingPolicy\": \"before\"\n\t\t\t},\n\t\t\t\"singleStatementBraces\": \"symmetric\"\n\t\t},\n\t\t\"parenConfig\": {\n\t\t\t\"callParens\": {\n\t\t\t\t\"openingPolicy\": \"none\",\n\t\t\t\t\"closingPolicy\": \"none\"\n\t\t\t},\n\t\t\t\"funcParamParens\": {\n\t\t\t\t\"openingPolicy\": \"none\",\n\t\t\t\t\"closingPolicy\": \"none\"\n\t\t\t},\n\t\t\t\"conditionParens\": {\n\t\t\t\t\"openingPolicy\": \"before\",\n\t\t\t\t\"closingPolicy\": \"after\"\n\t\t\t},\n\t\t\t\"anonFuncParamParens\": {\n\t\t\t\t\"openingPolicy\": \"none\",\n\t\t\t\t\"closingPolicy\": \"none\"\n\t\t\t}\n\t\t},\n\t\t\"bracketConfig\": {\n\t\t\t\"comprehensionBrackets\": {\n\t\t\t\t\"openingPolicy\": \"onlyAfter\",\n\t\t\t\t\"closingPolicy\": \"onlyBefore\"\n\t\t\t}\n\t\t}\n\t},\n\t\"lineEnds\": {\n\t\t\"emptyCurly\": \"noBreak\"\n\t},\n\t\"sameLine\": {\n\t\t\"ifBody\": \"fitLine\",\n\t\t\"forBody\": \"fitLine\",\n\t\t\"whileBody\": \"fitLine\",\n\t\t\"functionBody\": \"fitLine\",\n\t\t\"returnBody\": \"fitLine\",\n\t\t\"returnBodySingleLine\": \"fitLine\",\n\t\t\"expressionIf\": \"next\",\n\t\t\"expressionIfFit\": true,\n\t\t\"expressionIfFitMaxBranches\": 3,\n\t\t\"expressionIfFitMaxValueWidth\": 8,\n\t\t\"chainHeadLift\": true,\n\t\t\"ternaryBlockBranches\": \"full\"\n\t}\n}\n",
-		"headelse/HeadElse.hx": "class HeadElse {\n\tstatic function f(ready: Bool, cond: Bool, a: Null<String>, v: Int): Void {\n\t\tfinal r = ready ? 'empty' : cond // why\n\t\t\t? 'one'\n\t\t\t: 'two';\n\t\tfinal r2 = a != null ? 1 : switch v {\n\t\t\tcase 1: 2;\n\t\t\tcase _: 3;\n\t\t};\n\t\ttrace(r + r2);\n\t}\n}\n"
+		"headelse/HeadElse.hx": "class HeadElse {\n\tstatic function f(ready: Bool, cond: Bool, a: Null<String>, v: Int): Void {\n\t\tfinal r = ready ? 'empty' : cond // why\n\t\t\t? 'one'\n\t\t\t: 'two';\n\t\tfinal r2 = a != null ? 1 : switch v {\n\t\t\tcase 1: 2;\n\t\t\tcase _: 3;\n\t\t};\n\t\ttrace(r + r2);\n\t}\n}\n",
+		"metaweight/hxformat.json": "{ \"lineEnds\": { \"metadataType\": \"fit\", \"metadataFunction\": \"fit\", \"metadataVar\": \"fit\", \"metadataOther\": \"fit\", \"metadataInlineMaxWeight\": 5 } }\n",
+		"metaweight/W.hx": "@:a(x - 1) @:b(y - 1)\nfunction top():Void g();\n\nfunction g():Void {}\n\nclass W {\n\tvar log:Array<String> = [];\n\n\t@:listen(keys - 1) @:listen(keys - 2)\n\tprivate function key():Void log.push('key');\n\n\t@:listen(keys - 1)\n\t@:listen(keys - 2) private function key2():Void log.push('key');\n\n\t@:a(f()) @:b(g())\n\tvar x:Int;\n\n\t@:listen(keys - 1)\n\t// c\n\t@:listen(keys - 2)\n\tprivate function key3():Void log.push('key');\n\n\t@:a @:b @:c @:d @:e @:f function many() {}\n\n\t@:a\n\t@:b\n\t@:c\n\t@:d\n\t@:e\n\t@:f\n\tfunction many2() {}\n\n\t@:keep\n\tpublic final function sfn():Void trace(1);\n}\n"
 	},
 	"invocations": [
 		{
@@ -826,6 +828,38 @@
 			"expect": {
 				"exit": 0,
 				"out": "dc4f7eef1c87e88a",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
+				"onePass": true,
+				"commentsKept": true
+			}
+		},
+		{
+			"name": "metaweight/W.hx",
+			"note": "hxq fmt under lineEnds.metadata* fit with metadataInlineMaxWeight 5: a pair of expression metadata before a function with an expression body (a module-level one and a member), the pair split from its function and six atoms one per line keep their source lines, a call pair breaks, six atoms on one line stay; an engine without the key joins them; the output compiles",
+			"fixpoint": "metaweight/W.hx",
+			"argv": [
+				"hxq",
+				"fmt",
+				"metaweight/W.hx"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"metaweight",
+					"--no-output",
+					"W"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "5745d585acc0e488",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [

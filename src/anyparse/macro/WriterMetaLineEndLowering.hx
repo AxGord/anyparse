@@ -15,13 +15,18 @@ typedef ChainWalk = { final decls: Array<Expr>; final pattern: Expr; }
 /**
  * The runtime tests `WriterMetaLineEndLowering.fitDecls` reads off a metadata run: whether it holds a comment (`broken`),
  * whether a lone element breaks all the same (`loneBreak`), whether the last short element of several does (`runBreak`),
- * and whether the element bound as `_t` is short (`short`).
+ * whether the element bound as `_t` is short (`short`), whether a line the run would join weighs over its cap (`heavy`),
+ * the policy an overweight run is written under (`heavyPolicy`): `None` where the source layout is known, else `After`,
+ * and whether the source breaks after such a run (`heavyBreak`), the break its parent leaves to it.
  */
 typedef FitRunTests = {
 	final broken: Expr;
 	final loneBreak: Expr;
 	final runBreak: Expr;
 	final short: Expr;
+	final heavy: Expr;
+	final heavyPolicy: Expr;
+	final heavyBreak: Expr;
 }
 /**
  * Pass 3W — the one answer to "which line-end policy governs this metadata run".
@@ -41,6 +46,9 @@ typedef FitRunTests = {
  * `@:fmt(metaLineEndBreakIf('<lone>'[, '<run>']))` names the generated predicates over the struct holding the run that
  * send a lone simple annotation, and the last short one of a run of several, to a line of their own all the same, for a
  * sibling whose head may not share its line.
+ * `@:fmt(metaLineEndWeight('<weight>', '<optField>'[, '<tail>']))` names the predicate of an annotation's layout weight,
+ * the Int knob that caps the weight of a line a `Fit` run joins (`0` is no cap) and the predicate of what the struct
+ * holding the run carries on the declaration's line; a run one of whose lines would weigh more keeps its source layout.
  */
 @:access(anyparse.macro.WriterCtorPatternLowering, anyparse.macro.WriterLoweringSupport)
 final class WriterMetaLineEndLowering {
@@ -50,6 +58,7 @@ final class WriterMetaLineEndLowering {
 	private static final SHORT_META: String = 'metaLineEndShort';
 	private static final INLINE_MAX_META: String = 'metaLineEndInlineMax';
 	private static final LONE_BREAK_META: String = 'metaLineEndBreakIf';
+	private static final WEIGHT_META: String = 'metaLineEndWeight';
 	private static final TRIVIA_META: String = ':trivia';
 
 	/**
@@ -59,7 +68,8 @@ final class WriterMetaLineEndLowering {
 	 * `tests.short`: two short neighbours share a line, their segment one group from `_metaSegAt` on, any other pair breaks,
 	 * and `_metaLastGlues` tells that a short last element keeps the declaration's line, unless `tests.runBreak` holds when
 	 * it shares its line with a short one before it, or `tests.loneBreak` when it stands alone. A run holding a comment
-	 * (`tests.broken`) is never fit, nor is a lone element when `tests.loneBreak` holds. `pred` is `simplePred`'s answer.
+	 * (`tests.broken`) is never fit, nor is a lone element when `tests.loneBreak` holds, and a run `tests.heavy` finds
+	 * overweight is written under `tests.heavyPolicy` and joins nothing (`_metaHeavy`). `pred` is `simplePred`'s answer.
 	 * `_metaFit` stays assignable for `fitInlineCapExpr`, which reads the element once it is written.
 	 */
 	public static function fitDecls(pred: Null<Expr>, raw: Expr, arr: Expr, elemNode: Expr -> Expr, tests: FitRunTests): Expr {
@@ -68,6 +78,9 @@ final class WriterMetaLineEndLowering {
 		final loneBreak: Expr = tests.loneBreak;
 		final runBreak: Expr = tests.runBreak;
 		final short: Expr = tests.short;
+		final heavy: Expr = tests.heavy;
+		final heavyPolicy: Expr = tests.heavyPolicy;
+		final heavyBreak: Expr = tests.heavyBreak;
 		final fit: Expr = if (pred == null) {
 			macro 0;
 		} else {
@@ -77,7 +90,14 @@ final class WriterMetaLineEndLowering {
 				: 0;
 		};
 		final policy: Expr = macro _metaRaw == anyparse.format.MetadataLineEndPolicy.Fit
-			? (_metaFit == 0 ? anyparse.format.MetadataLineEndPolicy.After : anyparse.format.MetadataLineEndPolicy.AfterLast)
+			? (
+				if (_metaHeavy)
+					$heavyPolicy
+				else if (_metaFit == 0)
+					anyparse.format.MetadataLineEndPolicy.After
+				else
+					anyparse.format.MetadataLineEndPolicy.AfterLast
+			)
 			: _metaRaw;
 		return {
 			expr: EVars([
@@ -88,21 +108,47 @@ final class WriterMetaLineEndLowering {
 					isFinal: true
 				},
 				{
-					name: '_metaFit',
+					name: '_metaFitRaw',
 					type: macro : Int,
 					expr: fit,
+					isFinal: true
+				},
+				{
+					name: '_metaShort',
+					type: macro : Array<Bool>,
+					expr: macro _metaFitRaw == 2 ? [ for (_t in $arr) $short ] : [],
+					isFinal: true
+				},
+				{
+					name: '_metaGlues',
+					type: macro : Bool,
+					expr: macro _metaFitRaw == 2
+					&& _metaShort[_metaShort.length - 1]
+					&& !(_metaShort[_metaShort.length - 2] ? $runBreak : $loneBreak),
+					isFinal: true
+				},
+				{
+					name: '_metaHeavy',
+					type: macro : Bool,
+					expr: macro _metaFitRaw > 0 && $heavy,
+					isFinal: true
+				},
+				{
+					name: '_metaHeavyBreak',
+					type: macro : Bool,
+					expr: macro _metaHeavy && $heavyBreak,
+					isFinal: true
+				},
+				{
+					name: '_metaFit',
+					type: macro : Int,
+					expr: macro _metaHeavy ? 0 : _metaFitRaw,
 					isFinal: false
 				},
 				{
 					name: '_metaPolicy',
 					type: macro : Int,
 					expr: policy,
-					isFinal: true
-				},
-				{
-					name: '_metaShort',
-					type: macro : Array<Bool>,
-					expr: macro _metaFit == 2 ? [ for (_t in $arr) $short ] : [],
 					isFinal: true
 				},
 				{
@@ -114,9 +160,7 @@ final class WriterMetaLineEndLowering {
 				{
 					name: '_metaLastGlues',
 					type: macro : Bool,
-					expr: macro _metaFit == 2
-					&& _metaShort[_metaShort.length - 1]
-					&& !(_metaShort[_metaShort.length - 2] ? $runBreak : $loneBreak),
+					expr: macro _metaGlues && !_metaHeavy,
 					isFinal: true
 				}
 			]),
@@ -368,6 +412,50 @@ final class WriterMetaLineEndLowering {
 	}
 
 	/**
+	 * Whether a line the `Fit` run `arr` in `field`, read by `fieldAccess`, would join weighs over the cap the field's
+	 * `@:fmt(metaLineEndWeight('<weight>', '<optField>'[, '<tail>']))` names: each element's weight read off `elemNode` of
+	 * `_t`, and the tail predicate's over the struct holding the run. `macro false` when the field names no weight.
+	 */
+	public static function heavyExpr(
+		field: ShapeNode, rootTypePath: String, trivia: Bool, fieldAccess: Expr, arr: Expr, elemNode: Expr -> Expr
+	): Expr {
+		final names: Null<Array<String>> = MetaInspect.fmtReadStringArgs(field, WEIGHT_META);
+		if (names == null || names.length < 2) return macro false;
+		final pos: Position = fieldAccess.pos;
+		final weight: Expr = {
+			expr: ECall(AstPredLowering.predFnExpr(rootTypePath, trivia, false, names[0]), [elemNode(macro _t)]),
+			pos: pos
+		};
+		final tail: Expr = if (names.length < 3) macro 0 else switch fieldAccess.expr {
+			case EField(owner, _): { expr: ECall(AstPredLowering.predFnExpr(rootTypePath, trivia, false, names[2]), [owner]), pos: pos };
+			case _: Context.fatalError('WriterLowering: @:fmt($WEIGHT_META) needs a run read as a field of its struct', pos);
+		};
+		final max: Expr = WriterLoweringSupport.optFieldAccess(names[1]);
+		return macro $max > 0 && anyparse.format.MetadataLineEndPolicy.overweight(
+			_metaFitRaw, _metaShort, _metaGlues, [ for (_t in $arr) $weight ], $tail, $max
+		);
+	}
+
+	/**
+	 * Whether the source breaks between the overweight run in `field`, read by `fieldAccess`, and what it annotates: the
+	 * break such a run owes after its last element, as the parent writes it under `None`. `null` when the field names no
+	 * weight, so a run that is never overweight emits nothing for it.
+	 */
+	public static function heavyBreakExpr(
+		ctx: WriterCtorPatternLowering.CtorPatternCtx, field: ShapeNode, typePath: String, fieldAccess: Expr
+	): Null<Expr> {
+		final rule: Null<ShapeNode> = ctx.shape.rules[typePath];
+		if (rule == null || MetaInspect.fmtReadStringArgs(field, WEIGHT_META) == null) return null;
+		return switch fieldAccess.expr {
+			case EField(owner, _):
+				nextFieldGapExpr(
+					rule, field, owner, fieldAccess.pos, e -> macro $e.newlineBefore, TriviaTypeSynth.BEFORE_NEWLINE_SUFFIX, g -> g
+				);
+			case _: null;
+		};
+	}
+
+	/**
 	 * Whether a comment stands between the run in `field` and what it annotates: the leading comments of the first
 	 * element of the next non-empty trivia run, or those the parser keeps in the gap before the next bare field
 	 * (`TriviaPairSlots.isBareNonFirstRef`). A run followed by such a comment is broken, as one holding a comment.
@@ -459,7 +547,10 @@ final class WriterMetaLineEndLowering {
 			|| Lambda.exists($arr, _fe -> _fe.leadingComments.length > 0 || _fe.trailingComment != null),
 			loneBreak: loneBreakExpr(field, root, true, fieldAccess, 0),
 			runBreak: loneBreakExpr(field, root, true, fieldAccess, 1),
-			short: shortExpr(field, root, true, macro _t.node, elemDoc)
+			short: shortExpr(field, root, true, macro _t.node, elemDoc),
+			heavy: heavyExpr(field, root, true, fieldAccess, arr, e -> macro $e.node),
+			heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.None,
+			heavyBreak: heavyBreakExpr(ctx, field, typePath, fieldAccess) ?? macro false
 		});
 	}
 

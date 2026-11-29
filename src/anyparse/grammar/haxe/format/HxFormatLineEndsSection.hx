@@ -57,6 +57,9 @@ typedef HxFormatLineEndsSection = {
 	var metadataInlineMaxLength: Int;
 
 	@:optional
+	var metadataInlineMaxWeight: Int;
+
+	@:optional
 	var lineEndCharacter: HxFormatLineEndCharacter;
 
 };

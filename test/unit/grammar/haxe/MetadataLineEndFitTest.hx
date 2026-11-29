@@ -20,6 +20,10 @@ class MetadataLineEndFitTest extends Test {
 	private static final forceBuild: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final MAX_LINE: Int = 140;
 
+	/** The two weight anchors, each metadata on a line of its own: a call metadata on a one-liner and an expression pair on one. */
+	private static final LISTENERS: String = 'class C {\n\t@:op(a())\n\tpublic inline function dispatch():Void dispatchWithFlag(false);\n\n'
+		+ '\t@:listen(keys - 1)\n\t@:listen(keys - 2)\n\tprivate function key():Void log.push(\'key\');\n}\n';
+
 	/** One simple metadata stays on the line of the declaration it annotates when that line fits. */
 	@:pin('control')
 	@:killer('M-META-FIT-ONE-BREAKS', 'M-META-FIT-TYPE-UNWIRED', 'M-META-FIT-MEMBER-UNWIRED')
@@ -349,6 +353,92 @@ class MetadataLineEndFitTest extends Test {
 		opt.metadataFunctionLineEnd = MetadataLineEndPolicy.None;
 		final src: String = 'class C {\n\t@:op(a()) public inline function d():Void {}\n}\n';
 		Assert.equals(src, HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(src), opt));
+	}
+
+	/**
+	 * Under a weight cap a lone call metadata joins a one-liner at the cap (3 + 2), while a pair of expression metadata on
+	 * a one-liner (2 + 2 + 2) keeps the lines the source gives it.
+	 */
+	@:pin('control')
+	@:killer('M-META-WEIGHT-MEMBER-UNWIRED', 'M-META-HEAVY-FIT-KEPT', 'M-META-HEAVY-SOURCE-BREAK', 'M-LAYOUT-WEIGHT-BODY-IGNORED')
+	public function testAWeightCapKeepsAnOverweightRunAsTheSourceHasIt(): Void {
+		Assert.equals(
+			'class C {\n\t@:op(a()) public inline function dispatch():Void\n\t\tdispatchWithFlag(false);\n\n\t@:listen(keys - 1)\n'
+			+ '\t@:listen(keys - 2)\n\tprivate function key():Void\n\t\tlog.push(\'key\');\n}\n',
+			capped(LISTENERS, 5)
+		);
+		// A call metadata beside a short one would break after it under fit; overweight, the run stays as written.
+		Assert.equals(
+			'class C {\n\t@:op(a()) @:listen(keys - 1) function f():Void\n\t\tg();\n}\n',
+			capped('class C {\n\t@:op(a()) @:listen(keys - 1) function f():Void g();\n}\n', 3)
+		);
+	}
+
+	/** Without the key every run joins as fit has it. */
+	@:pin('control')
+	@:killer('M-META-WEIGHT-ZERO-CAPS')
+	public function testNoWeightCapJoinsAsBefore(): Void {
+		Assert.equals(
+			'class C {\n\t@:op(a()) public inline function dispatch():Void\n\t\tdispatchWithFlag(false);\n\n'
+			+ '\t@:listen(keys - 1) @:listen(keys - 2) private function key():Void\n\t\tlog.push(\'key\');\n}\n',
+			capped(LISTENERS, 0)
+		);
+	}
+
+	/**
+	 * A type, an enum constructor and an anon field answer to the same cap;
+	 * a module-level function weighs its expression body as a member does.
+	 */
+	@:pin('control')
+	@:killer('M-META-WEIGHT-TYPE-UNWIRED', 'M-META-WEIGHT-ENUM-UNWIRED', 'M-META-WEIGHT-ANON-UNWIRED',
+		'M-META-WEIGHT-TOPLEVEL-TAIL-UNWIRED')
+	public function testTheWeightCapReachesEveryDeclarationSite(): Void {
+		final src: String = '@:a(x - 1)\n@:b(y - 1)\nclass T {}\n\nenum E {\n\t@:a(x - 1)\n\t@:b(y - 1)\n\tA;\n}\n\n'
+			+ 'typedef D = {\n\t@:a(x - 1)\n\t@:b(y - 1)\n\tvar a:Int;\n}\n';
+		Assert.equals(src, capped(src, 3));
+		Assert.equals(
+			'@:a(x - 1) @:b(y - 1) class T {}\n\nenum E {\n\t@:a(x - 1) @:b(y - 1) A;\n}\n\n'
+			+ 'typedef D = {@:a(x - 1) @:b(y - 1) var a:Int;}\n',
+			capped(src, 4)
+		);
+		final fn: String = '@:a(x - 1)\n@:b(y - 1)\nfunction top():Void g();\n';
+		Assert.equals('@:a(x - 1)\n@:b(y - 1)\nfunction top():Void\n\tg();\n', capped(fn, 5));
+		Assert.equals('@:a(x - 1) @:b(y - 1) function top():Void\n\tg();\n', capped(fn, 6));
+	}
+
+	/** The plain writer has no source layout to keep: an overweight run breaks one metadata per line. */
+	@:pin('control')
+	@:killer('M-META-HEAVY-PLAIN-AFTER')
+	public function testThePlainWriterBreaksAnOverweightRun(): Void {
+		final opt: HxModuleWriteOptions = options();
+		opt.metadataInlineMaxWeight = 3;
+		Assert.equals(
+			'@:a(x - 1)\n@:b(y - 1)\nclass C {}\n', HxModuleWriter.write(HaxeModuleParser.parse('@:a(x - 1) @:b(y - 1) class C {}\n'), opt)
+		);
+	}
+
+	/** The key reaches the writer option from a config; a config without it leaves no cap. */
+	@:pin('control')
+	@:killer('M-META-WEIGHT-UNMAPPED')
+	public function testTheWeightKeyReachesTheWriterOption(): Void {
+		Assert.equals(5, HaxeFormatConfigLoader.loadHxFormatJson('{"lineEnds": {"metadataInlineMaxWeight": 5}}').metadataInlineMaxWeight);
+		Assert.equals(0, HaxeFormatConfigLoader.loadHxFormatJson('{"lineEnds": {"metadataType": "fit"}}').metadataInlineMaxWeight);
+	}
+
+	/** A second write over a capped output changes nothing. */
+	@:pin('guard')
+	public function testASecondCappedWriteChangesNothing(): Void {
+		for (cap in [3, 5]) {
+			final once: String = capped(LISTENERS, cap);
+			Assert.equals(once, capped(once, cap));
+		}
+	}
+
+	/** The trivia writer at `Fit` under the weight cap `cap`. */
+	private static function capped(src: String, cap: Int): String {
+		final opt: HxModuleWriteOptions = options();
+		opt.metadataInlineMaxWeight = cap;
+		return HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(src), opt);
 	}
 
 	/** A run of `n` letters, the filler that puts a line at a chosen width. */

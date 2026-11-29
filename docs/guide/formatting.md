@@ -624,6 +624,27 @@ local var's row is not measured, and nothing changes for a key that is not `fit`
 function g() {}
 ```
 
+### A weight limit for the lines `fit` joins: `lineEnds.metadataInlineMaxWeight`
+
+An integer, not part of haxe-formatter's schema. Under `fit` on the four `metadata*` keys, each line a run would join
+is weighed: a metadata with no argument, or a literal, a name or a dotted path, weighs 1; one whose argument is an
+expression (`keys - 1`) 2; one whose argument holds a call (`a()`) 3; a function whose body is one expression after
+its signature, a class member or a module-level one, adds 2 to the line it is on. A run in which one such line weighs more than the limit keeps the lines the
+source gives it, so the limit never splits a line the source already has joined. Unset or `0` is no limit; a local
+`var` is not weighed, and nothing changes for a key that is not `fit`.
+
+```json
+{ "lineEnds": { "metadataFunction": "fit", "metadataInlineMaxWeight": 5 } }
+```
+
+```haxe
+@:op(a()) public inline function dispatch():Void dispatchWithFlag(false); // 3 + 2: joined
+
+@:listen(keys - 1)
+@:listen(keys - 2)
+private function key():Void log.push('key'); // 2 + 2 + 2: kept as written
+```
+
 ## Metadata as written: `lineEnds.metadata*: none`
 
 `none` adds no break after a metadata, on all four `metadata*` keys and on a local `var`. Metadata written on one line

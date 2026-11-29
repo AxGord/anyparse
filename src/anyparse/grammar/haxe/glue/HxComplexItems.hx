@@ -73,6 +73,11 @@ final class HxComplexItems {
 	 */
 	private static inline final MAX_DEPTH: Int = 64;
 
+	/** Whether a call or `new` stands anywhere in `v`'s subtree: the one answer to "does this part carry work". */
+	public static inline function holdsCall(v: Null<Any>): Bool {
+		return subtreeHasCallOrNew(v, 0);
+	}
+
 	/** One `NONE` / `CALL` / `CONTAINER` / `CONTAINER_PLAIN` / `LAMBDA` code per element, length-aligned with the writer's item Docs. */
 	public static function kinds(elements: Array<Any>): Array<Int> {
 		final out: Array<Int> = [];
@@ -125,6 +130,12 @@ final class HxComplexItems {
 		} ];
 	}
 
+	/** The enum value an element carries — the bare node, or the `node` of a trivia-synth `{node: …}` wrapper; else `null`. */
+	public static function nodeOf(element: Null<Any>): Null<Any> {
+		final node: Null<Any> = element != null && !Reflect.isEnumValue(element) ? Reflect.field(element, 'node') : element;
+		return node != null && Reflect.isEnumValue(node) ? node : null;
+	}
+
 	/** The value expression of each field of an object literal; a field that is not a plain `name: value` stays itself. */
 	private static function objectFieldValues(lit: Null<Any>): Null<Array<Any>> {
 		final fields: Null<Array<Any>> = lit == null ? null : Reflect.field(lit, 'fields');
@@ -137,12 +148,6 @@ final class HxComplexItems {
 	/** The elements of an array literal node; `null` for any other node. */
 	private static function arrayElements(node: Any): Null<Array<Any>> {
 		return Type.enumConstructor(node) == 'ArrayExpr' ? Type.enumParameters(node)[0] : null;
-	}
-
-	/** The enum value an element carries — the bare node, or the `node` of a trivia-synth `{node: …}` wrapper; else `null`. */
-	private static function nodeOf(element: Null<Any>): Null<Any> {
-		final node: Null<Any> = element != null && !Reflect.isEnumValue(element) ? Reflect.field(element, 'node') : element;
-		return node != null && Reflect.isEnumValue(node) ? node : null;
 	}
 
 	/**

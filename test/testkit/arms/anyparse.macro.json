@@ -4046,7 +4046,7 @@
 			"name": "M-META-FIT-LAST-NEVER-GLUES",
 			"type": "anyparse.macro.WriterMetaLineEndLowering",
 			"method": "fitDecls",
-			"find": "expr: macro _metaFit == 2\n\t\t\t\t\t&& _metaShort[_metaShort.length - 1]\n\t\t\t\t\t&& !(_metaShort[_metaShort.length - 2] ? $runBreak : $loneBreak),",
+			"find": "expr: macro _metaFitRaw == 2\n\t\t\t\t\t&& _metaShort[_metaShort.length - 1]\n\t\t\t\t\t&& !(_metaShort[_metaShort.length - 2] ? $runBreak : $loneBreak),",
 			"replace": "expr: macro false,",
 			"note": "the short last metadata of a fit run of several always takes a line above the declaration"
 		},
@@ -4144,6 +4144,38 @@
 			"find": "macro ${head.opt} && ${head.pred}",
 			"replace": "macro ${head.pred}",
 			"note": "a plain head glues to a multi-line else branch without wrapping.ternarySimpleHead"
+		},
+		{
+			"name": "M-META-HEAVY-FIT-KEPT",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "fitDecls",
+			"find": "expr: macro _metaHeavy ? 0 : _metaFitRaw,",
+			"replace": "expr: macro _metaFitRaw,",
+			"note": "an overweight run still joins its short neighbours"
+		},
+		{
+			"name": "M-META-WEIGHT-ZERO-CAPS",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "heavyExpr",
+			"find": "return macro $max > 0",
+			"replace": "return macro $max >= 0",
+			"note": "a weight cap of 0 caps every joined line instead of none"
+		},
+		{
+			"name": "M-META-HEAVY-SOURCE-BREAK",
+			"type": "anyparse.macro.TriviaTryparseLowering",
+			"method": "triviaTryparseAssemblyExpr",
+			"find": "_lineTrailBroken = _metaHeavyBreak;",
+			"replace": "_lineTrailBroken = false;",
+			"note": "an overweight run loses the source break before its declaration"
+		},
+		{
+			"name": "M-META-HEAVY-PLAIN-AFTER",
+			"type": "anyparse.macro.WriterStarPadLowering",
+			"method": "emitTryparseRunEmit",
+			"find": "heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.After,",
+			"replace": "heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.None,",
+			"note": "the plain writer writes an overweight run under None, which it cannot read from a source"
 		}
 	]
 }

@@ -696,6 +696,14 @@
 			"find": "opt.ternarySimpleBranchesOneLine = section.ternarySimpleBranches == HxFormatTernarySimplePolicy.OneLine;",
 			"replace": "opt.ternarySimpleBranchesOneLine = true;",
 			"note": "wrapping.ternarySimpleBranches: break joins plain branches like oneLine"
+		},
+		{
+			"name": "M-META-WEIGHT-UNMAPPED",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyLineEnds",
+			"find": "if (section.metadataInlineMaxWeight != null) opt.metadataInlineMaxWeight = section.metadataInlineMaxWeight;",
+			"replace": "",
+			"note": "lineEnds.metadataInlineMaxWeight never reaches the writer option"
 		}
 	]
 }

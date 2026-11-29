@@ -530,6 +530,30 @@
 			"find": "return isCallHead(elseExpr) && ",
 			"replace": "return ",
 			"note": "any multi-line else branch, a nested ternary or a switch included, lifts the plain head onto its line"
+		},
+		{
+			"name": "M-LAYOUT-WEIGHT-ARGS-IGNORED",
+			"type": "anyparse.grammar.haxe.glue.HxLayoutWeight",
+			"method": "metaWeight",
+			"find": "if (args != null) for (arg in args) weight = Std.int(Math.max(weight, exprWeight(arg)));",
+			"replace": "",
+			"note": "every metadata with arguments weighs as an atom"
+		},
+		{
+			"name": "M-LAYOUT-WEIGHT-CALL-AS-EXPRESSION",
+			"type": "anyparse.grammar.haxe.glue.HxLayoutWeight",
+			"method": "exprWeight",
+			"find": "HxComplexItems.holdsCall(expr)",
+			"replace": "false",
+			"note": "a call-bearing argument weighs as a plain expression"
+		},
+		{
+			"name": "M-LAYOUT-WEIGHT-BODY-IGNORED",
+			"type": "anyparse.grammar.haxe.glue.HxLayoutWeight",
+			"method": "bodyWeight",
+			"find": "? EXPRESSION_BODY : 0",
+			"replace": "? 0 : 0",
+			"note": "a one-liner body adds no weight to the line its metadata joins"
 		}
 	]
 }
