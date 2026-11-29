@@ -26,6 +26,7 @@ class MoveWithoutModifierTest extends Test {
 	@:killer('M-MOVE-MEMBER-PROMOTION-REFUSAL')
 	public function testAPromotionTheGrammarCannotBuildRefusesTheMove(): Void {
 		Assert.isTrue(moveMember(new HaxeQueryPlugin()).match(Ok(_, _)), 'the real grammar moves it');
+		Assert.isTrue(moveMember(new RefusingConstructsPlugin(_ -> null)).match(Err(_)), 'a grammar that builds nothing refuses it');
 		for (plugin in refusing()) switch moveMember(plugin) {
 			case Ok(_, _):
 				Assert.fail('expected a refusal');
@@ -39,6 +40,7 @@ class MoveWithoutModifierTest extends Test {
 	@:killer('M-MOVE-TO-HELPER-STATIC-REFUSAL')
 	public function testAStaticTheGrammarCannotBuildRefusesTheMove(): Void {
 		Assert.isTrue(moveToHelper(new HaxeQueryPlugin()).match(Ok(_, _)), 'the real grammar moves it');
+		Assert.isTrue(moveToHelper(new RefusingConstructsPlugin(_ -> null)).match(Err(_)), 'a grammar that builds nothing refuses it');
 		for (plugin in refusing()) switch moveToHelper(plugin) {
 			case Ok(_, _):
 				Assert.fail('expected a refusal');
@@ -61,10 +63,7 @@ class MoveWithoutModifierTest extends Test {
 	}
 
 	private static function refusing(): Array<GrammarPlugin> {
-		return [
-			new RefusingConstructsPlugin(_ -> null),
-			new RefusingConstructsPlugin(c -> new RefusingConstructs(c, [], [], true))
-		];
+		return [new RefusingConstructsPlugin(c -> new RefusingConstructs(c, [], [], true))];
 	}
 
 }

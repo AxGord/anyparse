@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.MoveMember.MemberGroup;
 import anyparse.query.MoveMember.MovePrep;
@@ -111,7 +112,10 @@ final class MoveToHelperRefs {
 			edits.outsideCallersOf[m.name] = MoveMember.collectQualifiedEdits(
 				prep, m, edits.editsByFile, edits.movedTextEdits, edits.callerFiles
 			);
-		MoveMember.collectWildcardBareEdits(prep, edits.editsByFile, edits.callerFiles, edits.outsideCallersOf);
+		final wildcardError: Null<String> = MoveMember.collectWildcardBareEdits(
+			prep, edits.editsByFile, edits.callerFiles, edits.outsideCallersOf, edits.plugin
+		);
+		if (wildcardError != null) return wildcardError;
 		final bare: Array<{ m: MovedMember, offset: Int, interp: Null<Span> }> = MoveMember.collectBareCallerHits(prep, edits.plugin);
 		final staticError: Null<String> = MoveMember.rewireStaticCallers(
 			prep, bare.filter(h -> h.m.isStatic), false, edits.plugin, edits.editsByFile, edits.outsideCallersOf, edits.advisory
@@ -249,10 +253,7 @@ final class MoveToHelperRefs {
 				+ 'declaration of ${prep.srcFile} the helper module cannot see bare';
 		}
 		final name: String = hit.name;
-		if (name == 'this') {
-			edits.movedTextEdits.push({ span: hit.span, text: hit.interpolated ? '$$${edits.param}' : edits.param });
-			return null;
-		}
+		if (name == 'this') return selfRewrite(edits, hit);
 		if (name == 'super')
 			return 'the moved code reaches `super` at ${where(prep.srcFile, prep.srcSource, hit.span.from)} — a static helper has '
 				+ 'no superclass to call';
@@ -267,7 +268,9 @@ final class MoveToHelperRefs {
 				return
 					'the moved code reads "$name" at ${where(prep.srcFile, prep.srcSource, hit.span.from)}, which "$ancestor" declares, '
 						+ 'and "$ancestor" may be a supertype of "${prep.srcTypeName}" but nothing proves it';
-			edits.movedTextEdits.push(qualifiedRef(hit, '${edits.param}.'));
+			final qualified: Null<{ span: Span, text: String }> = qualifiedRef(edits, hit, edits.param, false);
+			if (qualified == null) return 'the grammar builds no reference to "$name" through "${edits.param}"';
+			edits.movedTextEdits.push(qualified);
 			grantFor(edits, hit.span.from);
 			return null;
 		}
@@ -281,6 +284,16 @@ final class MoveToHelperRefs {
 		return 'cannot resolve "$name" at ${where(prep.srcFile, prep.srcSource, hit.span.from)}: $how';
 	}
 
+	/** A `this` of a moved body: the parameter the helper takes the source by, spliced into a string where `this` was. */
+	private static function selfRewrite(edits: HelperEdits, hit: RefHit): Null<String> {
+		final build: Null<Constructs> = edits.plugin.constructs();
+		final param: Null<Built> = build == null ? null : MoveScaffold.nameOf(build, edits.param);
+		final spliced: Null<Built> = !hit.interpolated || param == null ? null : build?.interpolated(param);
+		if (hit.interpolated && spliced == null) return 'the grammar splices no "${edits.param}" into a string';
+		edits.movedTextEdits.push({ span: hit.span, text: spliced?.text ?? edits.param });
+		return null;
+	}
+
 	/** A reference bound to a member of the source (`rewriteMovedRef`). */
 	private static function memberRef(
 		edits: HelperEdits, hit: RefHit, group: MemberGroup, indexes: Map<String, NodeIndex>, calls: Array<CallRewrite>
@@ -290,16 +303,29 @@ final class MoveToHelperRefs {
 		if (moved != null)
 			return moved.isStatic
 				? null
-				: callRewrite(edits, indexes, prep.srcFile, hit.span.from, moved, hit.interpolated, '', edits.param, true, calls);
+				: callRewrite(edits, indexes, prep.srcFile, hit.span.from, moved, hit.interpolated, false, edits.param, true, calls);
 		final isStatic: Bool = group.modifiers.exists(mod -> mod.kind == 'Static');
 		if (!group.modifiers.exists(mod -> mod.kind == 'Public')) grantFor(edits, hit.span.from);
-		edits.movedTextEdits.push(qualifiedRef(hit, isStatic ? '${prep.srcTypeName}.' : '${edits.param}.'));
+		final owner: String = isStatic ? prep.srcTypeName : edits.param;
+		final qualified: Null<{ span: Span, text: String }> = qualifiedRef(edits, hit, owner, isStatic);
+		if (qualified == null) return 'the grammar builds no reference to "${hit.name}" through "$owner"';
+		edits.movedTextEdits.push(qualified);
 		return null;
 	}
 
-	/** The edit qualifying a bare reference with `qualifier` — the braced form for a braceless `$name` interpolation. */
-	private static function qualifiedRef(hit: RefHit, qualifier: String): { span: Span, text: String } {
-		return MoveMember.nameQualifyEdit(hit.span.from, hit.interpolated ? hit.span : null, hit.name, qualifier);
+	/**
+	 * The edit qualifying a bare reference with `owner`, a type when `isType` else a value — the braced form for a braceless
+	 * `$name` interpolation; null when the grammar builds neither.
+	 */
+	private static function qualifiedRef(edits: HelperEdits, hit: RefHit, owner: String, isType: Bool): Null<{ span: Span, text: String }> {
+		final build: Null<Constructs> = edits.plugin.constructs();
+		final qualifier: Null<Built> = if (build == null)
+			null
+		else if (isType)
+			build.typeRef(owner)
+		else
+			MoveScaffold.nameOf(build, owner);
+		return MoveMember.nameQualifyEdit(hit.span.from, hit.interpolated ? hit.span : null, hit.name, qualifier, build);
 	}
 
 	/** Whether a module-static wildcard of the source file binds `name` (`import p.M.*;`), which the carry moves. */
@@ -312,7 +338,7 @@ final class MoveToHelperRefs {
 		edits: HelperEdits, indexes: Map<String, NodeIndex>, m: MovedMember, offset: Int, interpolated: Bool, calls: Array<CallRewrite>
 	): Null<String> {
 		edits.outsideCallersOf[m.name] = (edits.outsideCallersOf[m.name] ?? 0) + 1;
-		return callRewrite(edits, indexes, edits.prep.srcFile, offset, m, interpolated, '${edits.helperName}.', 'this', false, calls);
+		return callRewrite(edits, indexes, edits.prep.srcFile, offset, m, interpolated, true, 'this', false, calls);
 	}
 
 	/**
@@ -343,7 +369,7 @@ final class MoveToHelperRefs {
 				edits.outsideCallersOf[m.name] = (edits.outsideCallersOf[m.name] ?? 0) + 1;
 				if (file != prep.destFile && !edits.callerFiles.contains(file)) edits.callerFiles.push(file);
 				final error: Null<String> = callRewrite(
-					edits, indexes, file, hit.span.from, m, hit.interpolated, '${edits.helperName}.', 'this', false, calls
+					edits, indexes, file, hit.span.from, m, hit.interpolated, true, 'this', false, calls
 				);
 				if (error != null) return error;
 			}
@@ -371,18 +397,33 @@ final class MoveToHelperRefs {
 			edits.outsideCallersOf[h.m.name] = (edits.outsideCallersOf[h.m.name] ?? 0) + 1;
 			if (h.file != prep.srcFile && h.file != prep.destFile && !edits.callerFiles.contains(h.file)) edits.callerFiles.push(h.file);
 		}
-		final prefix: String = h.inCut ? '' : '${edits.helperName}.';
+		final frame: Null<CallFrame> = helperCall(edits, h.m.name, !h.inCut);
+		if (frame == null) return 'the grammar builds no call of "${h.m.name}" through "${edits.helperName}"';
 		final hasArgs: Bool = (placed.parent?.children.length ?? 0) > 1;
 		calls.push({
 			file: h.file,
 			inCut: h.inCut,
 			length: callLength(placed),
 			edits: [
-				{ span: new Span(recvSpan.from, recvSpan.from), text: '$prefix${h.m.name}(' },
-				{ span: new Span(recvSpan.to, open + 1), text: hasArgs ? ', ' : '' }
+				{ span: new Span(recvSpan.from, recvSpan.from), text: frame.opening },
+				{ span: new Span(recvSpan.to, open + 1), text: hasArgs ? frame.separator : '' }
 			]
 		});
 		return null;
+	}
+
+	/** The frame of a call of the moved `name`: through the helper when `viaHelper`, else bare, as inside the helper itself. */
+	private static function helperCall(edits: HelperEdits, name: String, viaHelper: Bool): Null<CallFrame> {
+		final build: Null<Constructs> = edits.plugin.constructs();
+		if (build == null) return null;
+		final helper: Null<Built> = viaHelper ? build.typeRef(edits.helperName) : null;
+		final callee: Null<Built> = if (!viaHelper)
+			MoveScaffold.nameOf(build, name)
+		else if (helper == null)
+			null
+		else
+			build.qualified(helper, name);
+		return callee == null ? null : build.callFrame(callee);
 	}
 
 	/**
@@ -390,13 +431,15 @@ final class MoveToHelperRefs {
 	 * the callee of a call — a static helper method has no bound form, so `f = m` / `m.bind(1)` / `'$m'` cannot follow it.
 	 */
 	private static function callRewrite(
-		edits: HelperEdits, indexes: Map<String, NodeIndex>, file: String, offset: Int, m: MovedMember, interpolated: Bool, prefix: String,
+		edits: HelperEdits, indexes: Map<String, NodeIndex>, file: String, offset: Int, m: MovedMember, interpolated: Bool, viaHelper: Bool,
 		first: String, inCut: Bool, calls: Array<CallRewrite>
 	): Null<String> {
 		final source: String = edits.prep.sourceOf[file] ?? '';
 		final placed: Null<Placed> = interpolated ? null : indexOf(edits, indexes, file).identsByFrom[offset];
 		final open: Int = placed == null ? -1 : openParen(edits, source, placed);
 		if (placed == null || open < 0) return valueUse(edits.prep.srcTypeName, m.name, where(file, source, offset));
+		final frame: Null<CallFrame> = helperCall(edits, m.name, viaHelper);
+		if (frame == null) return 'the grammar builds no call of "${m.name}" through "${edits.helperName}"';
 		final hasArgs: Bool = (placed.parent?.children.length ?? 0) > 1;
 		calls.push({
 			file: file,
@@ -404,7 +447,7 @@ final class MoveToHelperRefs {
 			length: callLength(placed),
 			edits: [{
 				span: new Span(offset, open + 1),
-				text: '$prefix${m.name}($first${hasArgs ? ', ' : ''}'
+				text: frame.opening + first + (hasArgs ? frame.separator : '')
 			}]
 		});
 		return null;

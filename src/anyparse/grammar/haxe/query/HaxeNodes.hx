@@ -9,6 +9,7 @@ import anyparse.grammar.haxe.decl.HxParam;
 import anyparse.grammar.haxe.decl.HxWildPath;
 import anyparse.grammar.haxe.expr.HxExpr;
 import anyparse.grammar.haxe.expr.HxObjectField;
+import anyparse.grammar.haxe.lit.HxStringSegment;
 import anyparse.grammar.haxe.lit.HxWordLit;
 import anyparse.grammar.haxe.meta.HxMemberModifier;
 import anyparse.grammar.haxe.meta.HxMetadata;
@@ -26,6 +27,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxHeritageClauseT;
 import anyparse.grammar.haxe.trivia.Pairs.HxIfStmtT;
 import anyparse.grammar.haxe.trivia.Pairs.HxLambdaParamT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
+import anyparse.grammar.haxe.trivia.Pairs.HxMetadataT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
 import anyparse.grammar.haxe.trivia.Pairs.HxThinParenLambdaT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
@@ -116,6 +118,40 @@ final class HaxeNodes {
 	/** A type member read from `text`, exactly one, with its own trivia. */
 	public static inline function memberOf(text: String): Null<HxMemberDeclT> {
 		return read(HaxeModuleTriviaParser.parseHxMemberDeclNode, text);
+	}
+
+	/** The string holding nothing but the value `name` spliced in bare. */
+	public static function splicedNameExpr(name: String): HxExprT {
+		return Converters.rawToPaired_HxExpr(HxExpr.SingleStringExpr({ parts: [HxStringSegment.Ident(name)] }));
+	}
+
+	/** The string holding nothing but `value` spliced in whole. */
+	public static function splicedExpr(value: HxExprT): HxExprT {
+		final spliced: HxExprT = Converters.rawToPaired_HxExpr(
+			HxExpr.SingleStringExpr({ parts: [HxStringSegment.Block(HxExpr.BoolLit(true))] })
+		);
+		switch spliced {
+			case SingleStringExpr(string):
+				switch string.parts[0] {
+					case Block(_, source): string.parts[0] = Block(value, source);
+					case _:
+				}
+			case _:
+		}
+		return spliced;
+	}
+
+	/**
+	 * The annotation `name` with the one argument `arg`.
+	 */
+	public static function annotation(name: String, arg: HxExprT): HxMetadataT {
+		final meta: HxMetadataT = Converters.rawToPaired_HxMetadata(HxMetadata.MetaCall({ name: name, args: [HxExpr.BoolLit(true)] }));
+		switch meta {
+			case MetaCall(call):
+				call.args[0].node = arg;
+			case _:
+		}
+		return meta;
 	}
 
 	/** `value`, or `fallback` when `value` is null. */

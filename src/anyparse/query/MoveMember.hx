@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.check.Check.FixEdit;
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.GrammarPlugin.TypeRefShape;
 import anyparse.query.LexicalRegions.LexRegion;
@@ -283,15 +284,12 @@ final class MoveMember {
 		final editsByFile: Map<String, Array<{ span: Span, text: String }>> = [];
 		final movedTextEdits: Array<{ span: Span, text: String }> = [];
 		final callerFilesNeedingImport: Array<String> = [];
-		final advisoryExtras: Array<String> = [];
-		if (prep.closureAdded.length > 0)
-			advisoryExtras.push('--closure pulled in ${prep.closureAdded.length} instance member(s): ${quoted(prep.closureAdded)}');
-		if (prep.fieldsAdded.length > 0)
-			advisoryExtras.push('moved along field(s) ${quoted(prep.fieldsAdded)}, which only the moved members read or write');
+		final advisoryExtras: Array<String> = carriedAdvisories(prep);
 		final outsideCallersOf: Map<String, Int> = [ for (m in prep.moved) m.name => 0 ];
 		for (m in prep.moved) if (m.isStatic)
 			outsideCallersOf[m.name] = collectQualifiedEdits(prep, m, editsByFile, movedTextEdits, callerFilesNeedingImport);
-		collectWildcardBareEdits(prep, editsByFile, callerFilesNeedingImport, outsideCallersOf);
+		final wildcardError: Null<String> = collectWildcardBareEdits(prep, editsByFile, callerFilesNeedingImport, outsideCallersOf, plugin);
+		if (wildcardError != null) return Err(wildcardError);
 		for (m in prep.moved) collectDocMentionEdits(prep, m.name, plugin, editsByFile, movedTextEdits);
 
 		// Sibling scan first — its missing-dest-final-fields drive both the
@@ -311,7 +309,10 @@ final class MoveMember {
 		} else {
 			[];
 		};
-		applySiblingOutcome(prep, sibling.accessMembers, sibling.fieldDeps, movedTextEdits, editsByFile, advisoryExtras);
+		final grantError: Null<String> = applySiblingOutcome(
+			prep, sibling.accessMembers, sibling.fieldDeps, movedTextEdits, editsByFile, advisoryExtras, plugin
+		);
+		if (grantError != null) return Err(grantError);
 
 		final rewireError: Null<String> = collectCallerRewires(
 			prep, viaField, scaffold, keepBare, scaffoldFields, plugin, editsByFile, movedTextEdits, outsideCallersOf, advisoryExtras
@@ -359,8 +360,20 @@ final class MoveMember {
 	 * expression position — sound here because the substituted text is always a dotted
 	 * identifier chain, never an arbitrary expression.
 	 */
-	private static inline function qualifyEdit(hit: BareHit, qualifier: String): { span: Span, text: String } {
-		return nameQualifyEdit(hit.offset, hit.interp, hit.m.name, qualifier);
+	private static inline function qualifyEdit(
+		hit: BareHit, owner: Null<Built>, build: Null<Constructs>
+	): Null<{ span: Span, text: String }> {
+		return nameQualifyEdit(hit.offset, hit.interp, hit.m.name, owner, build);
+	}
+
+	/** The advisories a move owes before any rewrite: the members the closure pulled in and the fields that moved along. */
+	private static function carriedAdvisories(prep: MovePrep): Array<String> {
+		final advisories: Array<String> = [];
+		if (prep.closureAdded.length > 0)
+			advisories.push('--closure pulled in ${prep.closureAdded.length} instance member(s): ${quoted(prep.closureAdded)}');
+		if (prep.fieldsAdded.length > 0)
+			advisories.push('moved along field(s) ${quoted(prep.fieldsAdded)}, which only the moved members read or write');
+		return advisories;
 	}
 
 	/**
@@ -742,11 +755,13 @@ final class MoveMember {
 	 */
 	private static function collectWildcardBareEdits(
 		prep: MovePrep, editsByFile: Map<String, Array<{ span: Span, text: String }>>, callerFilesNeedingImport: Array<String>,
-		outsideCallersOf: Map<String, Int>
-	): Void {
+		outsideCallersOf: Map<String, Int>, plugin: GrammarPlugin
+	): Null<String> {
 		final statics: Array<String> = [ for (m in prep.moved) if (m.isStatic) m.name ];
-		if (statics.length == 0) return;
+		if (statics.length == 0) return null;
 		final files: Array<FileInfo> = prep.index.allFiles();
+		final build: Null<Constructs> = plugin.constructs();
+		final owner: Null<Built> = build?.typeRef(prep.destTypeName);
 		for (file => tree in prep.trees) if (file != prep.srcFile) {
 			final info: Null<FileInfo> = prep.index.fileInfo(file);
 			if (info == null) continue;
@@ -758,7 +773,9 @@ final class MoveMember {
 				// Re-bound: Strict does not carry a narrowed local into an anonymous struct literal.
 				final mNN: MovedMember = m;
 				final hit: BareHit = { m: mNN, offset: ref.span.from, interp: ref.interpolated ? ref.span : null };
-				ScopeFiles.editsFor(editsByFile, file).push(qualifyEdit(hit, '${prep.destTypeName}.'));
+				final edit: Null<{ span: Span, text: String }> = qualifyEdit(hit, owner, build);
+				if (edit == null) return 'the grammar builds no reference to "${ref.name}" through "${prep.destTypeName}"';
+				ScopeFiles.editsFor(editsByFile, file).push(edit);
 				// A caller inside the destination FILE is repointed but owes nothing else: no import (it
 				// is the same file) and no promotion (the member is landing there).
 				if (isDest) continue;
@@ -766,16 +783,22 @@ final class MoveMember {
 				callerFilesNeedingImport.pushUnique(file);
 			}
 		}
+		return null;
 	}
 
 	/**
 	 * `qualifyEdit` for any bare reference of `name` at `offset` — `interp` its whole `$name` span when it is a braceless
-	 * interpolation, null otherwise. `move-to-helper` qualifies a member that is not moving (`<param>.x`, `Src.x`) with it.
+	 * interpolation, null otherwise — qualified with `owner` by the grammar's `build`; null when the grammar builds neither.
+	 * `move-to-helper` qualifies a member that is not moving (`<param>.x`, `Src.x`) with it.
 	 */
 	private static function nameQualifyEdit(
-		offset: Int, interp: Null<Span>, name: String, qualifier: String
-	): { span: Span, text: String } {
-		return interp == null ? { span: new Span(offset, offset), text: qualifier } : { span: interp, text: '$${$qualifier$name}' };
+		offset: Int, interp: Null<Span>, name: String, owner: Null<Built>, build: Null<Constructs>
+	): Null<{ span: Span, text: String }> {
+		if (build == null || owner == null) return null;
+		if (interp == null) return build.qualifying(owner, name, offset);
+		final reference: Null<Built> = build.qualified(owner, name);
+		final spliced: Null<Built> = reference == null ? null : build.interpolated(reference);
+		return spliced == null ? null : { span: interp, text: spliced.text };
 	}
 
 	/**
@@ -837,8 +860,17 @@ final class MoveMember {
 			mutableDeps: [],
 			missingDestFields: []
 		};
-		for (sibling in candidates)
-			scanSibling(prep, sibling, hitsByName[sibling.member.name ?? ''] ?? [], movedTextEdits, state, plugin.lexicalRegions);
+		for (sibling in candidates) {
+			final unbuilt: Null<String> = scanSibling(
+				prep, sibling, hitsByName[sibling.member.name ?? ''] ?? [], movedTextEdits, state, plugin
+			);
+			if (unbuilt != null) return {
+				error: unbuilt,
+				fieldDeps: [],
+				accessMembers: [],
+				missingDestFields: []
+			};
+		}
 		final problems: Array<String> = siblingProblems(prep, state, scaffold, plugin);
 		return problems.length > 0 ? {
 			error: problems.join('; '),
@@ -877,21 +909,17 @@ final class MoveMember {
 	 * comment) — the moved body references private members of the source.
 	 */
 	private static function accessEdit(
-		prep: MovePrep, m: MovedMember, movedTextEdits: Array<{ span: Span, text: String }>, advisoryExtras: Array<String>
+		prep: MovePrep, m: MovedMember, grant: Built, movedTextEdits: Array<{ span: Span, text: String }>, advisoryExtras: Array<String>
 	): Void {
-		final accessPath: Null<String> = missingAccessGrant(prep);
-		if (accessPath == null) return;
 		final lineStart: Int = prep.srcSource.lineStart(m.group.groupSpan.from);
 		final indent: String = prep.srcSource.substring(lineStart, m.group.groupSpan.from);
 		// A decl sharing its line with other code (one-line class) gets the
 		// meta inline — the "indent" would otherwise capture that code.
 		if (isAllWhitespace(indent))
-			movedTextEdits.push({ span: new Span(lineStart, lineStart), text: '$indent@:access($accessPath)\n' });
+			movedTextEdits.push({ span: new Span(lineStart, lineStart), text: '$indent${grant.text}\n' });
 		else
-			movedTextEdits.push({ span: new Span(m.group.groupSpan.from, m.group.groupSpan.from), text: '@:access($accessPath) ' });
-		advisoryExtras.push(
-			'moved body of "${m.name}" references private member(s) of "${prep.srcTypeName}" — added @:access($accessPath)'
-		);
+			movedTextEdits.push({ span: new Span(m.group.groupSpan.from, m.group.groupSpan.from), text: '${grant.text} ' });
+		advisoryExtras.push('moved body of "${m.name}" references private member(s) of "${prep.srcTypeName}" — added ${grant.text}');
 	}
 
 	/**
@@ -900,20 +928,17 @@ final class MoveMember {
 	 * Placed as `add-meta` places an entry (`AddMeta.entryEdit`): below the type's doc, above its modifiers.
 	 */
 	private static function typeAccessEdit(
-		prep: MovePrep, granted: Array<MovedMember>, editsByFile: Map<String, Array<{ span: Span, text: String }>>,
+		prep: MovePrep, granted: Array<MovedMember>, grant: Built, editsByFile: Map<String, Array<{ span: Span, text: String }>>,
 		advisoryExtras: Array<String>
 	): Void {
-		final accessPath: Null<String> = missingAccessGrant(prep);
 		final destTree: Null<QueryNode> = prep.trees[prep.destFile];
-		if (accessPath == null || destTree == null) return;
-		final edit: Null<{ span: Span, text: String }> = AddMeta.entryEdit(
-			prep.destSource, destTree, prep.destDecl.declNode, '@:access($accessPath)'
-		);
+		if (destTree == null) return;
+		final edit: Null<{ span: Span, text: String }> = AddMeta.entryEdit(prep.destSource, destTree, prep.destDecl.declNode, grant.text);
 		if (edit == null) return;
 		ScopeFiles.editsFor(editsByFile, prep.destFile).push(edit);
 		advisoryExtras.push(
 			'moved bodies of ${quoted(granted.map(m -> m.name))} reference private member(s) of "${prep.srcTypeName}" — added '
-			+ '@:access($accessPath) to "${prep.destTypeName}"'
+			+ '${grant.text} to "${prep.destTypeName}"'
 		);
 	}
 
@@ -1024,10 +1049,12 @@ final class MoveMember {
 	 */
 	private static function scanSibling(
 		prep: MovePrep, sibling: MemberGroup, hits: Array<RefHit>, movedTextEdits: Array<{ span: Span, text: String }>,
-		state: SiblingScanState, lexicalRegions: (String) -> Array<LexRegion>
-	): Void {
+		state: SiblingScanState, plugin: GrammarPlugin
+	): Null<String> {
 		final siblingSpan: Null<Span> = sibling.member.span;
-		if (siblingSpan == null) return;
+		if (siblingSpan == null) return null;
+		final build: Null<Constructs> = plugin.constructs();
+		final srcOwner: Null<Built> = build?.typeRef(prep.srcTypeName);
 		final siblingName: String = sibling.member.name ?? '';
 		final siblingStatic: Bool = sibling.modifiers.exists(m -> m.kind == 'Static');
 		final siblingPublic: Bool = sibling.modifiers.exists(m -> m.kind == 'Public');
@@ -1037,9 +1064,11 @@ final class MoveMember {
 			final host: Null<MovedMember> = prep.moved.find(m -> hit.span.from >= m.cut.from && hit.span.from < m.cut.to);
 			if (host == null) continue;
 			if (siblingStatic) {
-				movedTextEdits.push(
-					nameQualifyEdit(hit.span.from, hit.interpolated ? hit.span : null, siblingName, '${prep.srcTypeName}.')
+				final edit: Null<{ span: Span, text: String }> = nameQualifyEdit(
+					hit.span.from, hit.interpolated ? hit.span : null, siblingName, srcOwner, build
 				);
+				if (edit == null) return 'the grammar builds no reference to "$siblingName" through "${prep.srcTypeName}"';
+				movedTextEdits.push(edit);
 				if (!siblingPublic && !state.accessMembers.contains(host.name)) state.accessMembers.push(host.name);
 			} else if (MemberKinds.isDataFieldKind(sibling.member.kind)) {
 				// Sibling-fields contract: a moved body may keep reading a
@@ -1047,7 +1076,7 @@ final class MoveMember {
 				// field wired with the same value at construction.
 				if (FINAL_FIELD_KINDS.contains(sibling.member.kind)) {
 					final destField: Null<MemberGroup> = memberGroupOf(
-						prep.destDecl, siblingName, prep.destSource, prep.shape, lexicalRegions
+						prep.destDecl, siblingName, prep.destSource, prep.shape, plugin.lexicalRegions
 					);
 					if (destField == null || !FINAL_FIELD_KINDS.contains(destField.member.kind))
 						state.missingDestFields.pushUnique(siblingName);
@@ -1060,6 +1089,7 @@ final class MoveMember {
 				state.staysBehind.pushUnique(siblingName);
 			}
 		}
+		return null;
 	}
 
 	/**
@@ -1145,17 +1175,24 @@ final class MoveMember {
 		};
 		final viaError: Null<String> = viaReachError(prep, via, instanceHits, receivers.hits, plugin);
 		if (viaError != null) return viaError;
+		final build: Null<Constructs> = plugin.constructs();
+		final owner: Null<Built> = build == null ? null : MoveScaffold.nameOf(build, via.name);
+		final refusal: String = 'the grammar builds no reference to the moved member(s) through "${via.name}"';
 		for (h in instanceHits) {
-			ScopeFiles.editsFor(editsByFile, prep.srcFile).push(qualifyEdit(h, '${via.name}.'));
+			final edit: Null<{ span: Span, text: String }> = qualifyEdit(h, owner, build);
+			if (edit == null) return refusal;
+			ScopeFiles.editsFor(editsByFile, prep.srcFile).push(edit);
 			outsideCallersOf[h.m.name] = (outsideCallersOf[h.m.name] ?? 0) + 1;
 		}
 		for (h in receivers.hits) {
-			final edit: { span: Span, text: String } = { span: new Span(h.at, h.at), text: '${via.name}.' };
+			final name: String = h.m.name;
+			final edit: Null<FixEdit> = build == null || owner == null ? null : build.qualifying(owner, name, h.at);
+			if (edit == null) return refusal;
 			if (h.inCut)
 				movedTextEdits.push(edit)
 			else
 				ScopeFiles.editsFor(editsByFile, h.file).push(edit);
-			outsideCallersOf[h.m.name] = (outsideCallersOf[h.m.name] ?? 0) + 1;
+			outsideCallersOf[name] = (outsideCallersOf[name] ?? 0) + 1;
 		}
 		if (via.scaffold) {
 			final error: Null<String> = MoveScaffold.scaffoldViaField(prep, via.name, scaffoldFields, editsByFile, plugin);
@@ -1219,9 +1256,14 @@ final class MoveMember {
 				'${hits.length} bare caller(s) in "${prep.srcTypeName}" kept bare through `import $wildcard;` (--keep-bare)'
 			);
 		}
+		final build: Null<Constructs> = plugin.constructs();
+		final owner: Null<Built> = build?.typeRef(prep.destTypeName);
 		for (h in hits) {
-			if (!keepBare) ScopeFiles.editsFor(editsByFile, prep.srcFile).push(qualifyEdit(h, '${prep.destTypeName}.'));
-			outsideCallersOf[h.m.name] = (outsideCallersOf[h.m.name] ?? 0) + 1;
+			final name: String = h.m.name;
+			final edit: Null<{ span: Span, text: String }> = keepBare ? null : qualifyEdit(h, owner, build);
+			if (!keepBare && edit == null) return 'the grammar builds no reference to "$name" through "${prep.destTypeName}"';
+			if (edit != null) ScopeFiles.editsFor(editsByFile, prep.srcFile).push(edit);
+			outsideCallersOf[name] = (outsideCallersOf[name] ?? 0) + 1;
 		}
 		return null;
 	}
@@ -1478,17 +1520,23 @@ final class MoveMember {
 	 */
 	private static function applySiblingOutcome(
 		prep: MovePrep, accessMembers: Array<String>, fieldDeps: Array<String>, movedTextEdits: Array<{ span: Span, text: String }>,
-		editsByFile: Map<String, Array<{ span: Span, text: String }>>, advisoryExtras: Array<String>
-	): Void {
+		editsByFile: Map<String, Array<{ span: Span, text: String }>>, advisoryExtras: Array<String>, plugin: GrammarPlugin
+	): Null<String> {
 		final granted: Array<MovedMember> = prep.moved.filter(m -> accessMembers.contains(m.name));
-		if (granted.length > 1)
-			typeAccessEdit(prep, granted, editsByFile, advisoryExtras);
-		else
-			for (m in granted) accessEdit(prep, m, movedTextEdits, advisoryExtras);
+		final accessPath: Null<String> = granted.length == 0 ? null : missingAccessGrant(prep);
+		final build: Null<Constructs> = plugin.constructs();
+		final type: Null<Built> = accessPath == null ? null : build?.typeRef(accessPath);
+		final grant: Null<Built> = type == null ? null : build?.privateAccess(type);
+		if (accessPath != null && grant == null) return 'the grammar builds no grant of access to the private members of "$accessPath"';
+		if (grant != null && granted.length > 1)
+			typeAccessEdit(prep, granted, grant, editsByFile, advisoryExtras);
+		else if (grant != null)
+			for (m in granted) accessEdit(prep, m, grant, movedTextEdits, advisoryExtras);
 		if (fieldDeps.length > 0)
 			advisoryExtras.push(
 				'moved bodies read final field(s) ${quoted(fieldDeps)} — construct "${prep.destTypeName}" with the same values'
 			);
+		return null;
 	}
 
 	/**

@@ -647,7 +647,7 @@ final class NamingRenames {
 		if (mismatch.length == 0) return null;
 		final reachable: Bool = Rename.selfReachableBindingAt(source, tree, declFrom, shape);
 		final qualification: Null<Qualification> = Rename.qualifyCaptured(
-			rewritten, newTree, mismatch, newName, shape, reachable, resolutionIndex, file
+			rewritten, newTree, mismatch, newName, shape, reachable, resolutionIndex, file, plugin.constructs()
 		);
 		if (qualification == null) return null;
 		switch Rename.verifyQualified(qualification, renameSpans, resolved, newName, declFrom, plugin, shape) {

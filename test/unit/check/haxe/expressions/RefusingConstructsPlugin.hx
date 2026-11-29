@@ -21,7 +21,8 @@ import anyparse.query.TypeSyntax;
  * The Haxe builder refusing every type spelled as one of `types`, every member of `members`, when `modifiers` every
  * modifier or constant-keyword edit, when `statements` every statement, run and literal it would build of parts and, when
  * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter and type
- * declaration and, when `fields`, every property, instantiation and null fallback, the rest delegating.
+ * declaration and, when `fields`, every property, instantiation and null fallback and, when `references`, every qualifier,
+ * string splice, access grant, leading parameter and call frame, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -34,10 +35,11 @@ final class RefusingConstructs implements Constructs {
 	private final _runs: Bool;
 	private final _declarations: Bool;
 	private final _fields: Bool;
+	private final _references: Bool;
 
 	public function new(
 		inner: Constructs, types: Array<String>, members: Array<String>, modifiers: Bool = false, statements: Bool = false,
-		runs: Bool = false, declarations: Bool = false, fields: Bool = false
+		runs: Bool = false, declarations: Bool = false, fields: Bool = false, references: Bool = false
 	) {
 		_inner = inner;
 		_types = types;
@@ -47,6 +49,7 @@ final class RefusingConstructs implements Constructs {
 		_runs = runs;
 		_declarations = declarations;
 		_fields = fields;
+		_references = references;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
@@ -199,6 +202,26 @@ final class RefusingConstructs implements Constructs {
 
 	public function coalesced(value: Built, fallback: Built): Null<Built> {
 		return _fields ? null : _inner.coalesced(value, fallback);
+	}
+
+	public function qualifying(owner: Built, name: String, at: Int): Null<FixEdit> {
+		return _references ? null : _inner.qualifying(owner, name, at);
+	}
+
+	public function interpolated(value: Built): Null<Built> {
+		return _references ? null : _inner.interpolated(value);
+	}
+
+	public function privateAccess(type: Built): Null<Built> {
+		return _references ? null : _inner.privateAccess(type);
+	}
+
+	public function withParameter(before: Null<Int>, open: Int, name: String, type: Built): Null<FixEdit> {
+		return _references ? null : _inner.withParameter(before, open, name, type);
+	}
+
+	public function callFrame(callee: Built): Null<CallFrame> {
+		return _references ? null : _inner.callFrame(callee);
 	}
 
 }

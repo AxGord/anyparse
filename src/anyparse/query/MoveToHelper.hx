@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.check.Check.FixEdit;
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.TypeRefShape;
 import anyparse.query.MoveMember.MemberGroup;
 import anyparse.query.MoveMember.MovePrep;
@@ -99,11 +100,12 @@ final class MoveToHelper {
 		};
 		final rewriteError: Null<String> = MoveToHelperRefs.rewrite(edits);
 		if (rewriteError != null) return Err(rewriteError);
-		for (m in prep.moved) if (!m.isStatic) {
-			final signatureError: Null<String> = signatureEdits(prep, m, paramName, edits.movedTextEdits, plugin);
-			if (signatureError != null) return Err(signatureError);
-		}
-		MoveMember.applySiblingOutcome(prep, edits.accessMembers, [], edits.movedTextEdits, edits.editsByFile, edits.advisory);
+		final signatureError: Null<String> = signatureEdits(prep, paramName, edits.movedTextEdits, plugin);
+		if (signatureError != null) return Err(signatureError);
+		final grantError: Null<String> = MoveMember.applySiblingOutcome(
+			prep, edits.accessMembers, [], edits.movedTextEdits, edits.editsByFile, edits.advisory, plugin
+		);
+		if (grantError != null) return Err(grantError);
 		for (m in prep.moved) {
 			final promotionError: Null<String> = MoveMember.promotionEdit(
 				prep, m, edits.outsideCallersOf[m.name] ?? 0, edits.movedTextEdits, edits.advisory, plugin
@@ -333,24 +335,26 @@ final class MoveToHelper {
 	}
 
 	/**
-	 * Turns a moved INSTANCE method into the helper's static: `static` after its visibility (or ahead of its first
+	 * Turns every moved INSTANCE method into the helper's static: `static` after its visibility (or ahead of its first
 	 * modifier), and `<param>: <Src>` as its first parameter. Pushed BEFORE the promotion edit: two insertions at one offset
 	 * land in reverse push order, and `public static` is the order the project writes.
 	 */
 	private static function signatureEdits(
-		prep: MovePrep, m: MovedMember, paramName: String, movedTextEdits: Array<{ span: Span, text: String }>, plugin: GrammarPlugin
+		prep: MovePrep, paramName: String, movedTextEdits: Array<{ span: Span, text: String }>, plugin: GrammarPlugin
 	): Null<String> {
-		final staticEdit: Null<FixEdit> = plugin.constructs()?.withModifier({ modifiers: m.group.modifiers, start: m.span.from }, Static);
-		if (staticEdit == null) return 'the grammar builds no static modifier for "${m.name}"';
-		movedTextEdits.push(staticEdit);
-		final params: Array<QueryNode> = [ for (c in m.group.member.children) if (AddParam.PARAM_KINDS.contains(c.kind)) c ];
-		final first: Null<Int> = params.length > 0 ? params[0].span?.from : null;
-		final declared: String = '$paramName: ${prep.srcTypeName}';
-		if (first != null) {
-			movedTextEdits.push({ span: new Span(first, first), text: '$declared, ' });
-		} else {
-			final open: Int = AddParam.emptyParenInsertOffset(prep.srcSource, m.group.member, m.span);
-			if (open >= 0) movedTextEdits.push({ span: new Span(open, open), text: declared });
+		final build: Null<Constructs> = plugin.constructs();
+		final type: Null<Built> = build?.typeRef(prep.srcTypeName);
+		for (m in prep.moved) if (!m.isStatic) {
+			final staticEdit: Null<FixEdit> = build?.withModifier({ modifiers: m.group.modifiers, start: m.span.from }, Static);
+			if (staticEdit == null) return 'the grammar builds no static modifier for "${m.name}"';
+			movedTextEdits.push(staticEdit);
+			final params: Array<QueryNode> = [ for (c in m.group.member.children) if (AddParam.PARAM_KINDS.contains(c.kind)) c ];
+			final first: Null<Int> = params.length > 0 ? params[0].span?.from : null;
+			final open: Int = first != null ? -1 : AddParam.emptyParenInsertOffset(prep.srcSource, m.group.member, m.span);
+			if (first == null && open < 0) continue;
+			final declared: Null<FixEdit> = type == null ? null : build?.withParameter(first, open, paramName, type);
+			if (declared == null) return 'the grammar builds no parameter "$paramName" of "${prep.srcTypeName}" for "${m.name}"';
+			movedTextEdits.push(declared);
 		}
 		return null;
 	}

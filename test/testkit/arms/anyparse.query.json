@@ -10781,8 +10781,8 @@
 			"name": "M-ACCESS-GRANT-PER-MEMBER",
 			"type": "anyparse.query.MoveMember",
 			"method": "applySiblingOutcome",
-			"find": "if (granted.length > 1)",
-			"replace": "if (false)",
+			"find": "if (grant != null && granted.length > 1)",
+			"replace": "if (grant != null && false)",
 			"note": "two moved members needing private access each carry their own copy of the same `@:access` line"
 		},
 		{
@@ -11473,8 +11473,8 @@
 		{
 			"name": "M-HELPER-THIS-KEPT",
 			"type": "anyparse.query.MoveToHelperRefs",
-			"method": "rewriteMovedRef",
-			"find": "edits.movedTextEdits.push({ span: hit.span, text: hit.interpolated ? '$$${edits.param}' : edits.param });",
+			"method": "selfRewrite",
+			"find": "edits.movedTextEdits.push({ span: hit.span, text: spliced?.text ?? edits.param });",
 			"replace": "",
 			"note": "a bare `this` in a moved body is left standing, so the static helper reads a `this` it does not have"
 		},
@@ -11482,7 +11482,7 @@
 			"name": "M-HELPER-MEMBER-UNQUALIFIED",
 			"type": "anyparse.query.MoveToHelperRefs",
 			"method": "memberRef",
-			"find": "edits.movedTextEdits.push(qualifiedRef(hit, isStatic ? '${prep.srcTypeName}.' : '${edits.param}.'));",
+			"find": "edits.movedTextEdits.push(qualified);",
 			"replace": "",
 			"note": "a moved body's bare read of a member staying on the source is left bare instead of `<param>.x` / `Src.x`"
 		},
@@ -18274,6 +18274,62 @@
 			"find": "directives.exists(d -> d.from == last.to && d.to == next.from)",
 			"replace": "false",
 			"note": "a directive nested in a macro-only block splits the block, so a type holding it is no longer inside one range"
+		},
+		{
+			"name": "M-MOVE-STATIC-CALLER-REFUSAL",
+			"type": "anyparse.query.MoveMember",
+			"method": "rewireStaticCallers",
+			"find": "if (!keepBare && edit == null) return 'the grammar builds no reference to \"$name\" through \"${prep.destTypeName}\"';",
+			"replace": "",
+			"note": "a caller the grammar cannot qualify is left bare, so the moved static is called by a name its caller no longer sees"
+		},
+		{
+			"name": "M-MOVE-GRANT-REFUSAL",
+			"type": "anyparse.query.MoveMember",
+			"method": "applySiblingOutcome",
+			"find": "if (accessPath != null && grant == null) return 'the grammar builds no grant of access to the private members of \"$accessPath\"';",
+			"replace": "",
+			"note": "a grant the grammar cannot build is dropped, so the moved body reads private members it has no access to"
+		},
+		{
+			"name": "M-HELPER-QUALIFY-REFUSAL",
+			"type": "anyparse.query.MoveToHelperRefs",
+			"method": "memberRef",
+			"find": "if (qualified == null) return 'the grammar builds no reference to \"${hit.name}\" through \"$owner\"';",
+			"replace": "if (qualified == null) return null;",
+			"note": "a staying member the grammar cannot qualify is left bare in the static helper, which has no such member"
+		},
+		{
+			"name": "M-HELPER-CALL-FRAME-REFUSAL",
+			"type": "anyparse.query.MoveToHelperRefs",
+			"method": "callRewrite",
+			"find": "if (frame == null) return 'the grammar builds no call of \"${m.name}\" through \"${edits.helperName}\"';",
+			"replace": "if (frame == null) return null;",
+			"note": "a caller the grammar cannot frame keeps calling the moved member on the source, which no longer declares it"
+		},
+		{
+			"name": "M-RENAME-QUALIFY-BUILT",
+			"type": "anyparse.query.Rename",
+			"method": "qualifyCaptured",
+			"find": "repairable ? build.qualifying(owner, newName, capture.offset) : null",
+			"replace": "null",
+			"note": "the qualifier of a captured occurrence is never built, so a rename the qualification repairs is refused"
+		},
+		{
+			"name": "M-HELPER-PARAMETER-REFUSAL",
+			"type": "anyparse.query.MoveToHelper",
+			"method": "signatureEdits",
+			"find": "if (declared == null) return 'the grammar builds no parameter \"$paramName\" of \"${prep.srcTypeName}\" for \"${m.name}\"';",
+			"replace": "if (declared == null) continue;",
+			"note": "a moved member the grammar gives no source parameter is made static still reading the source it no longer receives"
+		},
+		{
+			"name": "M-HELPER-SPLICE-REFUSAL",
+			"type": "anyparse.query.MoveToHelperRefs",
+			"method": "selfRewrite",
+			"find": "if (hit.interpolated && spliced == null) return 'the grammar splices no \"${edits.param}\" into a string';",
+			"replace": "",
+			"note": "a `$this` the grammar cannot splice is replaced by the bare parameter name, which a string reads as text"
 		}
 	]
 }

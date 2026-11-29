@@ -1,5 +1,7 @@
 package anyparse.query;
 
+import anyparse.check.Check.FixEdit;
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
 import anyparse.query.Refs.RefHit;
@@ -124,7 +126,7 @@ final class Rename {
 		if (qualifyShadowed) {
 			final reachable: Bool = selfReachableBindingAt(source, tree, cursor, shape);
 			final qualified: Null<Qualification> = qualifyCaptured(
-				rewritten, newTree, mismatch, newName, shape, reachable, IndexScope.resolutionIndexOf(plugin), file
+				rewritten, newTree, mismatch, newName, shape, reachable, IndexScope.resolutionIndexOf(plugin), file, plugin.constructs()
 			);
 			if (qualified != null) return verifyQualified(qualified, occurrences, occurrences, newName, cursor, plugin, shape);
 		}
@@ -443,11 +445,12 @@ final class Rename {
 	 */
 	private static function qualifyCaptured(
 		rewritten: String, newTree: QueryNode, mismatch: Array<Capture>, newName: String, shape: RefShape, selfReachable: Bool,
-		index: Null<SymbolIndex>, file: Null<String>
+		index: Null<SymbolIndex>, file: Null<String>, build: Null<Constructs>
 	): Null<Qualification> {
 		final self: Null<String> = shape.selfReferenceText;
 		final fnKinds: Array<String> = shape.functionKinds ?? [];
-		if (self == null || fnKinds.length == 0) return null;
+		final owner: Null<Built> = self == null ? null : build?.copied(self, new Span(0, self.length), Expression);
+		if (build == null || owner == null || fnKinds.length == 0) return null;
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (capture in mismatch) {
 			final fn: Null<QueryNode> = innermostOfKinds(newTree, capture.offset, fnKinds);
@@ -458,13 +461,14 @@ final class Rename {
 			final repairable: Bool = capture.extra
 				? capturedMemberQualifiable(rewritten, newTree, capture.offset, newName, shape, index, file)
 				: selfReachable && declaresParam(fn, newName, shape.paramKinds ?? []);
-			if (!repairable) return null;
-			edits.push({ span: new Span(capture.offset, capture.offset), text: '$self.' });
+			final edit: Null<FixEdit> = repairable ? build.qualifying(owner, newName, capture.offset) : null;
+			if (edit == null) return null;
+			edits.push(edit);
 		}
 		if (edits.length == 0) return null;
 		final offsets: Array<Int> = edits.map(edit -> edit.span.from);
 		offsets.sort(Compare.compareInt);
-		return { source: CanonicalEdit.applyEdits(rewritten, edits), insertions: offsets, prefixLength: '$self.'.length };
+		return { source: CanonicalEdit.applyEdits(rewritten, edits), insertions: offsets, prefixLength: edits[0].text.length };
 	}
 
 	/**

@@ -742,6 +742,54 @@
 			"find": "expression(value)",
 			"replace": "HaxeNodes.valueOf(value.text)",
 			"note": "a value of any kind is taken as an expression, so a type reference that happens to read as one lands before the fallback"
+		},
+		{
+			"name": "M-CONSTRUCTS-QUALIFYING-PREFIX",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "qualifying",
+			"find": "reference.text.length - name.length",
+			"replace": "reference.text.length",
+			"note": "the qualifier carries the member's name along, so a qualified reference spells the name twice"
+		},
+		{
+			"name": "M-CONSTRUCTS-SPLICE-HELD",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "interpolated",
+			"find": "isName(value.text) ? HaxeNodes.splicedNameExpr(value.text) : HaxeNodes.splicedExpr(node)",
+			"replace": "HaxeNodes.splicedExpr(node)",
+			"note": "a bare name is spliced held in braces, so a rewrite of a bare splice changes the text it replaces"
+		},
+		{
+			"name": "M-CONSTRUCTS-SPLICE-BARE",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "interpolated",
+			"find": "isName(value.text) ? HaxeNodes.splicedNameExpr(value.text) : HaxeNodes.splicedExpr(node)",
+			"replace": "HaxeNodes.splicedNameExpr(value.text)",
+			"note": "every value is spliced bare, so a qualified access splices only its first name and the rest reads as text"
+		},
+		{
+			"name": "M-CONSTRUCTS-ACCESS-TYPE-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "privateAccess",
+			"find": "type.kind == TypeExpr ? HaxeNodes.valueOf(type.text) : null",
+			"replace": "HaxeNodes.valueOf(type.text)",
+			"note": "a part of any kind is taken as the type the grant names, so an expression that happens to read as a path is granted"
+		},
+		{
+			"name": "M-CONSTRUCTS-PARAMETER-AHEAD-SEPARATOR",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withParameter",
+			"find": "params[1].span?.from",
+			"replace": "params[0].span?.to",
+			"note": "the parameter put ahead of the first is cut without the separator, so it runs into the old first parameter"
+		},
+		{
+			"name": "M-CONSTRUCTS-CALL-FRAME-SEPARATOR",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "callFrame",
+			"find": "first.span?.to, second.span?.from",
+			"replace": "first.span?.from, second.span?.from",
+			"note": "the separator is cut from the start of the first argument, so the probe's own argument lands between two real ones"
 		}
 	]
 }

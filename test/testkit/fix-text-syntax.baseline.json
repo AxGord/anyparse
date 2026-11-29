@@ -305,9 +305,9 @@
   },
   {
     "file": "src/anyparse/check/common/expressions/RedundantParens.hx",
-    "line": 480,
+    "line": 490,
     "col": 37,
-    "endLine": 480,
+    "endLine": 490,
     "endCol": 46,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -1344,166 +1344,6 @@
     }
   },
   {
-    "file": "src/anyparse/query/MoveMember.hx",
-    "line": 778,
-    "col": 103,
-    "endLine": 778,
-    "endCol": 124,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`$${`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveMember.nameQualifyEdit",
-      "subject": "$${",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveMember.hx",
-    "line": 889,
-    "col": 70,
-    "endLine": 889,
-    "endCol": 102,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`@:access(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveMember.accessEdit",
-      "subject": "@:access(",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveMember.hx",
-    "line": 891,
-    "col": 96,
-    "endLine": 891,
-    "endCol": 120,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`@:access(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveMember.accessEdit",
-      "subject": "@:access(",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveMember.hx",
-    "line": 1153,
-    "col": 83,
-    "endLine": 1153,
-    "endCol": 97,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`.`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveMember.collectCallerRewires",
-      "subject": ".",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveToHelper.hx",
-    "line": 350,
-    "col": 62,
-    "endLine": 350,
-    "endCol": 75,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveToHelper.signatureEdits",
-      "subject": ",",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveToHelper.hx",
-    "line": 353,
-    "col": 75,
-    "endLine": 353,
-    "endCol": 83,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`:`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveToHelper.signatureEdits",
-      "subject": ":",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveToHelperRefs.hx",
-    "line": 253,
-    "col": 54,
-    "endLine": 253,
-    "endCol": 106,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`$$`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveToHelperRefs.rewriteMovedRef",
-      "subject": "$$",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveToHelperRefs.hx",
-    "line": 381,
-    "col": 59,
-    "endLine": 381,
-    "endCol": 80,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveToHelperRefs.receiverCallRewrite",
-      "subject": "(",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveToHelperRefs.hx",
-    "line": 382,
-    "col": 52,
-    "endLine": 382,
-    "endCol": 72,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveToHelperRefs.receiverCallRewrite",
-      "subject": ",",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/MoveToHelperRefs.hx",
-    "line": 407,
-    "col": 11,
-    "endLine": 407,
-    "endCol": 58,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "MoveToHelperRefs.callRewrite",
-      "subject": "(",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/query/ParenGuard.hx",
     "line": 229,
     "col": 30,
@@ -1516,22 +1356,6 @@
       "family": "literal",
       "function": "ParenGuard.ternaryEdit",
       "subject": "?",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/Rename.hx",
-    "line": 462,
-    "col": 71,
-    "endLine": 462,
-    "endCol": 79,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`.`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "Rename.qualifyCaptured",
-      "subject": ".",
       "chain": []
     }
   }

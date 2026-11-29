@@ -39,6 +39,11 @@ using Lambda;
 @:nullSafety(Strict)
 final class MoveScaffold {
 
+	/** The value named `name`, as the grammar reads it. */
+	public static inline function nameOf(build: Constructs, name: String): Null<Built> {
+		return build.copied(name, new Span(0, name.length), Expression);
+	}
+
 	/**
 	 * Resolves the source-type instance field of type `destTypeName` that
 	 * remaining bare instance callers are rewired through: an explicit
@@ -161,11 +166,6 @@ final class MoveScaffold {
 		return null;
 	}
 
-	/** The value named `name`, as the grammar reads it. */
-	private static inline function nameOf(build: Constructs, name: String): Null<Built> {
-		return build.copied(name, new Span(0, name.length), Expression);
-	}
-
 	private static inline function deriveViaName(destTypeName: String): String {
 		return destTypeName == '' ? '_via' : '_${destTypeName.charAt(0).toLowerCase()}${destTypeName.substr(1)}';
 	}
@@ -173,7 +173,6 @@ final class MoveScaffold {
 	private static inline function paramNameOf(fieldName: String): String {
 		return fieldName.startsWith('_') ? fieldName.substr(1) : fieldName;
 	}
-
 
 	/**
 	 * The via field `viaName` of the type `destTypeName` and the statement that gives it a new one made of `fields`, built by the

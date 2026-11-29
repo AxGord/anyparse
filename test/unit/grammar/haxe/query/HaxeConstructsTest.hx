@@ -445,6 +445,75 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.coalesced(sure(build.typeRef('Int')), copied(build, 'd')), 'a type reference is no expression');
 	}
 
+	/** A qualifier goes ahead of a bare reference as an insertion; an owner that is no value or type, or a name that is none, fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-QUALIFYING-PREFIX')
+	public function testAQualifierIsPutAheadOfABareReference(): Void {
+		final build: Constructs = constructs();
+		final self: Null<FixEdit> = build.qualifying(copied(build, 'g'), 'label', 5);
+		Assert.equals('g.', self?.text);
+		Assert.equals(5, self?.span.from);
+		Assert.equals(5, self?.span.to);
+		Assert.equals('a.Src.', build.qualifying(sure(build.typeRef('a.Src')), 'helperOf', 0)?.text);
+		Assert.isNull(build.qualifying(sure(build.typeRef('Map<String, Int>')), 'x', 0), 'a generic type owns no static');
+		Assert.isNull(build.qualifying(copied(build, 'g'), 'a b', 0), 'a name that is no identifier');
+	}
+
+	/** A value spliced into a string stays bare where it is a name and is held whole otherwise; a part that is no expression fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-SPLICE-HELD')
+	@:killer('M-CONSTRUCTS-SPLICE-BARE')
+	public function testAValueIsSplicedIntoAStringBareOrWhole(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('$$g', build.interpolated(copied(build, 'g'))?.text);
+		Assert.equals('$${g.label}', build.interpolated(copied(build, 'g.label'))?.text);
+		Assert.equals('$${a + b}', build.interpolated(copied(build, 'a + b'))?.text);
+		Assert.equals(Interpolation, build.interpolated(copied(build, 'g'))?.kind);
+		Assert.isNull(build.interpolated(sure(build.typeRef('Int'))), 'a type reference is no expression');
+	}
+
+	/** A grant of private access names its type; a part that is no type reference, or no path, fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-ACCESS-TYPE-KIND')
+	public function testAPrivateAccessGrantNamesItsType(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('@:access(a.Src)', build.privateAccess(sure(build.typeRef('a.Src')))?.text);
+		Assert.equals('@:access(Src)', build.privateAccess(sure(build.typeRef('Src')))?.text);
+		Assert.equals(Annotation, build.privateAccess(sure(build.typeRef('Src')))?.kind);
+		Assert.isNull(build.privateAccess(copied(build, 'a.Src')), 'an expression is no type reference');
+		Assert.isNull(build.privateAccess(sure(build.typeRef('Map<String, Int>'))), 'a generic type is no path');
+	}
+
+	/** A first parameter goes ahead of the old first with the separator, or alone into an empty list; a part of the wrong kind fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-PARAMETER-AHEAD-SEPARATOR')
+	public function testAFirstParameterGoesAheadOfTheOthersOrAlone(): Void {
+		final build: Constructs = constructs();
+		final ahead: Null<FixEdit> = build.withParameter(3, -1, 'g', sure(build.typeRef('Src')));
+		Assert.equals('g: Src, ', ahead?.text);
+		Assert.equals(3, ahead?.span.from);
+		Assert.equals(3, ahead?.span.to);
+		final alone: Null<FixEdit> = build.withParameter(null, 7, 'g', sure(build.typeRef('Src')));
+		Assert.equals('g: Src', alone?.text);
+		Assert.equals(7, alone?.span.from);
+		Assert.isNull(build.withParameter(null, -1, 'g', sure(build.typeRef('Src'))), 'no list to put it in');
+		Assert.isNull(build.withParameter(3, -1, 'g', copied(build, 'Src')), 'an expression is no type reference');
+		Assert.isNull(build.withParameter(3, -1, 'a, b', sure(build.typeRef('Src'))), 'a name that is no identifier');
+	}
+
+	/** A call frame opens on its callee and separates two arguments; a callee that is no expression fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-CALL-FRAME-SEPARATOR')
+	public function testACallFrameOpensOnItsCalleeAndSeparatesItsArguments(): Void {
+		final build: Constructs = constructs();
+		final helper: Null<CallFrame> = build.callFrame(copied(build, 'H.m'));
+		Assert.equals('H.m(', helper?.opening);
+		Assert.equals(', ', helper?.separator);
+		Assert.equals('m(', build.callFrame(copied(build, 'm'))?.opening);
+		Assert.equals('(a + b)(', build.callFrame(copied(build, 'a + b'))?.opening);
+		Assert.isNull(build.callFrame(sure(build.typeRef('Int'))), 'a type reference is no callee');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

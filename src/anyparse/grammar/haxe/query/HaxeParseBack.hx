@@ -188,7 +188,8 @@ final class HaxeParseBack {
 			case Members: { before: 'class _C {\n', after: '\n}' };
 			// A header clause's node reaches up to the body, so the body follows it at once.
 			case HeritageClause: { before: 'class _C ', after: '{}' };
-			case ModifierSet: { before: 'class _C { ', after: ' var _v; }' };
+			case ModifierSet, Annotation: { before: 'class _C { ', after: ' var _v; }' };
+			case Interpolation: { before: "class _C { static final _v = '", after: "'; }" };
 			case ParameterDeclaration: { before: 'class _C { function _f(', after: ') {} }' };
 			case Import, TypeExpr, TypeDeclaration: { before: '', after: '' };
 		};

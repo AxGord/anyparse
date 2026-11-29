@@ -52,6 +52,15 @@ final class HaxeConstructs implements Constructs {
 	/** The name a setter takes its new value by when the property itself is named `SETTER_VALUE`, which would shadow it. */
 	private static final SETTER_FRESH_VALUE: String = 'newValue';
 
+	/** The metadata that lets a declaration reach the private members of the type it names. */
+	private static final ACCESS_META: String = '@:access';
+
+	/** The node an annotation with arguments projects as. */
+	private static final ANNOTATED: Array<String> = ['MetaCall'];
+
+	/** The nodes a value spliced into a string projects as: held whole, or a bare name. */
+	private static final SPLICES: Array<String> = ['Block', 'Ident'];
+
 	private final _plugin: GrammarPlugin;
 	private final _parseBack: HaxeParseBack;
 
@@ -399,6 +408,71 @@ final class HaxeConstructs implements Constructs {
 		return created == null ? null : expressed(created, HaxeParseBack.INSTANTIATION);
 	}
 
+	public function qualifying(owner: Built, name: String, at: Int): Null<FixEdit> {
+		final reference: Null<Built> = qualified(owner, name);
+		// The member's name closes the access it is reached by, so what stands before it is the qualifier.
+		return reference == null || !reference.text.endsWith(name)
+			? null
+			: { span: new Span(at, at), text: reference.text.substring(0, reference.text.length - name.length) };
+	}
+
+	public function interpolated(value: Built): Null<Built> {
+		final node: Null<HxExprT> = expression(value);
+		if (node == null) return null;
+		final written: String = HaxeModuleTriviaWriter.writeHxExprNode(
+			isName(value.text) ? HaxeNodes.splicedNameExpr(value.text) : HaxeNodes.splicedExpr(node)
+		);
+		final string: Null<Array<QueryNode>> = _parseBack.slot(written, Expression);
+		final splice: Null<QueryNode> = string == null || string.length != 1 || string[0].children.length != 1
+			? null : string[0].children[0];
+		final part: Null<String> = string == null || splice == null ? null : piece(written, string[0], splice.span?.from, splice.span?.to);
+		return part == null ? null : _parseBack.rooted(part, Interpolation, SPLICES);
+	}
+
+	public function privateAccess(type: Built): Null<Built> {
+		final path: Null<HxExprT> = type.kind == TypeExpr ? HaxeNodes.valueOf(type.text) : null;
+		return path == null
+			? null
+			: _parseBack.rooted(HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(ACCESS_META, path)), Annotation, ANNOTATED);
+	}
+
+	public function withParameter(before: Null<Int>, open: Int, name: String, type: Built): Null<FixEdit> {
+		final declared: Null<Built> = parameter(name, type);
+		final typeNode: Null<HxTypeT> = HaxeNodes.typeOf(type.text);
+		if (declared == null || typeNode == null) return null;
+		if (before == null && open < 0) return null;
+		// A probe declaring the parameter twice, its type set off as a parameter list is written in source: what stands from
+		// the first to the second is the parameter with the separator.
+		final param: { name: String, type: HxTypeT } = { name: name, type: typeNode };
+		final written: String = HaxeModuleTriviaWriter.writeHxMemberDeclNode(
+			HaxeNodes.memberDecl([], HaxeNodes.method(PROBE_NAME, [param, param], null, HaxeNodes.noBody())), HaxeNodes.spacedHints()
+		);
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(written, Member);
+		final params: Array<QueryNode> = nodes == null || nodes.length != 1
+			? []
+			: nodes[0].children.filter(child -> HaxeParseBack.PARAMETER.contains(child.kind));
+		final text: Null<String> = nodes == null || params.length != 2
+			? null
+			: piece(written, nodes[0], params[0].span?.from, before == null ? params[0].span?.to : params[1].span?.from);
+		final at: Int = before ?? open;
+		return text == null ? null : { span: new Span(at, at), text: text };
+	}
+
+	public function callFrame(callee: Built): Null<CallFrame> {
+		final hole: Null<Built> = _parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME);
+		final probe: Null<Built> = hole == null ? null : call(callee, [hole, hole]);
+		if (probe == null) return null;
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(probe.text, Expression);
+		if (nodes == null || nodes.length != 1) return null;
+		final whole: QueryNode = nodes[0];
+		if (whole.children.length != 3) return null;
+		final first: QueryNode = whole.children[1];
+		final second: QueryNode = whole.children[2];
+		final opening: Null<String> = piece(probe.text, whole, whole.span?.from, first.span?.from);
+		final separator: Null<String> = piece(probe.text, whole, first.span?.to, second.span?.from);
+		return opening == null || separator == null ? null : { opening: opening, separator: separator };
+	}
+
 	public function coalesced(value: Built, fallback: Built): Null<Built> {
 		final left: Null<HxExprT> = expression(value);
 		final right: Null<HxExprT> = expression(fallback);
@@ -506,6 +580,14 @@ final class HaxeConstructs implements Constructs {
 
 	private static inline function isStatement(part: Built): Bool {
 		return part.kind == Statement || part.kind == Statements;
+	}
+
+	/** The text of `written` from `from` to `to`, offsets of its parse, whose node `first` starts at its first character. */
+	private static function piece(written: String, first: QueryNode, from: Null<Int>, to: Null<Int>): Null<String> {
+		final base: Int = first.span?.from ?? -1;
+		final start: Int = from ?? -1;
+		final end: Int = to ?? -1;
+		return base < 0 || start < base || end < start ? null : written.substring(start - base, end - base);
 	}
 
 	/** The expression `part` holds as a typed node; null when it is no expression. */

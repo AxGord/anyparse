@@ -53,6 +53,12 @@ enum ConstructKind {
 	/** One parameter of a function: its name with its type, as the parameter list states it. */
 	ParameterDeclaration;
 
+	/** A value spliced into the text of a string, as the string holds it. */
+	Interpolation;
+
+	/** An annotation a declaration carries ahead of it. */
+	Annotation;
+
 }
 
 /** A declaration modifier, by meaning; the grammar owns its spelling. */
@@ -114,6 +120,9 @@ typedef Parameter = { final name: String; final type: Built; }
 
 /** A field of a structure value: its name and the expression it holds. */
 typedef FieldValue = { final name: String; final value: Built; }
+
+/** A call's text around its arguments: what opens it up to the first argument, and what stands between two. */
+typedef CallFrame = { final opening: String; final separator: String; }
 
 /** The modifier nodes a declaration carries, in source order, and the offset where the declaration itself starts. */
 typedef DeclarationHead = { final modifiers: Array<QueryNode>; final start: Int; }
@@ -276,5 +285,30 @@ interface Constructs {
 
 	/** The value `value`, or `fallback` when `value` is null, both expressions. */
 	public function coalesced(value: Built, fallback: Built): Null<Built>;
+
+	/** The edit making the bare reference `name` that starts at `at` the member `name` of `owner`: a qualifier put ahead of it. */
+	public function qualifying(owner: Built, name: String, at: Int): Null<FixEdit>;
+
+	/**
+	 * `value`, an expression, spliced into the text of a string in place of one splice: a bare name as it stands, anything
+	 * else held whole. The bare form reads the same only where the text after it does not go on with the name, as after the
+	 * bare splice it replaces.
+	 */
+	public function interpolated(value: Built): Null<Built>;
+
+	/** The annotation that lets the declaration carrying it reach the private members of `type`, a type reference. */
+	public function privateAccess(type: Built): Null<Built>;
+
+	/**
+	 * The edit declaring `name` of `type` as the first parameter of a method: ahead of the parameter starting at `before`, or
+	 * the only one at `open` inside its empty parameter list when `before` is null.
+	 */
+	public function withParameter(before: Null<Int>, open: Int, name: String, type: Built): Null<FixEdit>;
+
+	/**
+	 * A call of `callee`, an expression, as the text before its first argument and the text between two: the frame a call is
+	 * built in around arguments left where they stand.
+	 */
+	public function callFrame(callee: Built): Null<CallFrame>;
 
 }
