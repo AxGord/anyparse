@@ -50,6 +50,8 @@ final class HaxeParseBack {
 	public static final PARAMETER: Array<String> = ['Required'];
 	public static final TYPEDEF: Array<String> = ['TypedefDecl'];
 	public static final STRUCTURE_LITERAL: Array<String> = ['ObjectLit'];
+	public static final INSTANTIATION: Array<String> = ['NewExpr'];
+	public static final NULL_COALESCE: Array<String> = ['NullCoal'];
 
 	private final _plugin: GrammarPlugin;
 

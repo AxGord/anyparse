@@ -112,7 +112,7 @@ final class MoveToHelper {
 		}
 		MoveToHelperTypes.relocate(prep, types, edits.editsByFile, edits.advisory);
 		final destError: Null<String> = MoveMember.assembleDestination(
-			prep, [], edits.movedTextEdits, edits.editsByFile, edits.advisory, plugin.lexicalRegions
+			prep, [], edits.movedTextEdits, edits.editsByFile, edits.advisory, plugin
 		);
 		if (destError != null) return Err(destError);
 		final carryError: Null<String> = MoveMember.pushImportEdits(

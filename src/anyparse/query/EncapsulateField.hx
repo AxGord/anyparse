@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.query.CanonicalEdit.EditResult;
+import anyparse.query.Constructs.Built;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
@@ -29,8 +30,10 @@ using Lambda;
  * Requires a plain, non-`final`, non-`static` instance `var` with an
  * EXPLICIT type (the accessors need a return type). Refuses a field that
  * is already a property (an accessor clause after its name), or one whose
- * `get_<field>` / `set_<field>` accessor already exists. Writer-emitted
- * and canonical-gated (like the other structural-insert ops).
+ * `get_<field>` / `set_<field>` accessor already exists. The property and
+ * its accessors are built by the grammar (`Constructs.property`), so a
+ * grammar that builds none gets a refusal; the result is canonical-gated
+ * like the other structural-insert ops.
  *
  * The emitted pair is a SEAM, and until logic lands in it both accessors
  * are trivial — which is precisely what the `trivial-getter` check's
@@ -90,22 +93,15 @@ final class EncapsulateField {
 		final nameEnd: Int = nameOffset + fieldName.length;
 		if (alreadyProperty(source, nameEnd, f.group.to)) return Err('"$fieldName" is already a property (it has an accessor clause)');
 
-		final typeSrc: Null<String> = declaredTypeSource(plugin, source, fieldSpanNN.from);
-		if (typeSrc == null) return Err('"$fieldName" needs an explicit type to encapsulate (the accessors need a return type)');
-		final typeSrcNN: String = typeSrc;
+		if (declaredTypeSource(plugin, source, fieldSpanNN.from) == null)
+			return Err('"$fieldName" needs an explicit type to encapsulate (the accessors need a return type)');
 
-		final groupText: String = source.substring(f.group.from, f.group.to);
-		final relNameEnd: Int = nameEnd - f.group.from;
-		final newField: String = '@:isVar ${groupText.substr(0, relNameEnd)}(get, set)${groupText.substr(relNameEnd)}';
-		// The setter parameter must not shadow the field itself (with @:isVar
-		// the bare field name is the physical storage), else the assignment is
-		// a self-assign.
-		final param: String = fieldName == 'value' ? 'newValue' : 'value';
-		final getter: String = 'function get_$fieldName():$typeSrcNN {\n\treturn $fieldName;\n}';
-		final setter: String = 'function set_$fieldName($param:$typeSrcNN):$typeSrcNN {\n\treturn $fieldName = $param;\n}';
-		final replacement: String = '$newField\n\n$getter\n\n$setter';
-
-		return CanonicalEdit.canonicalize(source, [{ span: f.group, text: replacement }], reformat, plugin, optsJson);
+		final build: Null<Constructs> = plugin.constructs();
+		final stored: Null<Built> = build?.copied(source, f.group, Members);
+		final encapsulated: Null<Built> = build == null || stored == null ? null : build.property(stored);
+		return encapsulated == null
+			? Err('the grammar builds no property of "$fieldName" — refusing (nothing written)')
+			: CanonicalEdit.canonicalize(source, [{ span: f.group, text: encapsulated.text }], reformat, plugin, optsJson);
 	}
 
 	/**

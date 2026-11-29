@@ -33,15 +33,10 @@ private typedef FoldableDecl = {
 
 /**
  * The constructor side of a null-guarded constructor-default fold: the whole
- * `if (p != null) x = p;` statement to replace, the assignment target and the guarded
- * parameter to rebuild it from, and the bytes the assignment ended with.
+ * `if (p != null) x = p;` statement to replace, and the assignment target and the guarded
+ * parameter to rebuild it from.
  */
-private typedef GuardedCtorInit = {
-	final stmt: Span;
-	final target: Span;
-	final param: String;
-	final terminator: String;
-};
+private typedef GuardedCtorInit = { final stmt: Span; final target: Span; final param: String; };
 
 /**
  * The constructor side of a CONDITIONAL field-default fold: the whole `if (C) { x = E; … }`
@@ -215,14 +210,14 @@ final class CtorFieldFold {
 		source: String, declSpan: Span, plugin: GrammarPlugin
 	): Null<Array<{ span: Span, text: String }>> {
 		final shape: RefShape = plugin.refShape();
-		final coalesce: Null<String> = shape.nullCoalesceOperatorText;
+		final build: Null<Constructs> = plugin.constructs();
 		final base: Null<{
 			container: QueryNode,
 			field: QueryNode,
 			decl: FoldableDecl,
 			ctor: QueryNode
 		}> = foldableCtorDefault(source, declSpan, plugin, shape);
-		if (coalesce == null || base == null) return null;
+		if (build == null || base == null) return null;
 		final edits: Array<{ span: Span, text: String }> = varKeywordToFinalEdits(source, [declSpan], plugin);
 		final decl: FoldableDecl = base.decl;
 		final ctor: QueryNode = base.ctor;
@@ -239,9 +234,14 @@ final class CtorFieldFold {
 		final dropped: Null<Span> = decl.dropped;
 		if (dropped != null) edits.push({ span: dropped, text: '' });
 		edits.push({ span: decl.initDrop, text: '' });
-		final targetText: String = source.substring(guarded.target.from, guarded.target.to);
-		final defaultText: String = source.substring(decl.initSpan.from, decl.initSpan.to);
-		edits.push({ span: guarded.stmt, text: '$targetText = ${guarded.param} $coalesce $defaultText${guarded.terminator}' });
+		final target: Null<Built> = build.copied(source, guarded.target, Expression);
+		final param: Null<Built> = build.copied(guarded.param, new Span(0, guarded.param.length), Expression);
+		final fallback: Null<Built> = build.copied(source, decl.initSpan, Expression);
+		if (target == null || param == null || fallback == null) return null;
+		final folded: Null<Built> = build.coalesced(param, fallback);
+		final assigned: Null<Built> = folded == null ? null : build.assignment(target, folded);
+		if (assigned == null) return null;
+		edits.push({ span: guarded.stmt, text: assigned.text });
 		return edits;
 	}
 
@@ -601,12 +601,7 @@ final class CtorFieldFold {
 		else if (!statementCommentFree(regions, stmtSpan, targetSpan))
 			null
 		else if (CtorFieldWrite.ctorTargetIsField(parts.target, fieldFrom, fieldName, container, shape))
-			{
-				stmt: stmtSpan,
-				target: targetSpan,
-				param: param,
-				terminator: source.substring(parts.assignSpan.to, parts.stmtSpan.to)
-			}
+			{ stmt: stmtSpan, target: targetSpan, param: param }
 		else
 			null;
 	}

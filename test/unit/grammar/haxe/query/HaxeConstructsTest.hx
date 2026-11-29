@@ -387,6 +387,64 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.structureLiteral([{ name: 'x: 1, y', value: copied(build, '1') }]), 'a field name that is no identifier');
 	}
 
+	/**
+	 * A variable becomes a property keeping its own storage, followed by the accessors that read and write it; one that is
+	 * no typed variable, or already states its accessors, is refused.
+	 */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-PROPERTY-SETTER-VALUE')
+	@:killer('M-NODES-PROPERTY-ACCESSED')
+	public function testAPropertyKeepsItsStorageBehindItsAccessors(): Void {
+		final build: Constructs = constructs();
+		Assert.equals(
+			'@:isVar\npublic var count(get, set):Int = 0;\n\nfunction get_count():Int {\n\treturn count;\n}\n\n'
+			+ 'function set_count(value:Int):Int {\n\treturn count = value;\n}',
+			build.property(members(build, 'public var count:Int = 0;'))?.text
+		);
+		Assert.equals(Members, build.property(members(build, 'var count:Int;'))?.kind);
+		Assert.equals(
+			'@:isVar\nvar value(get, set):Int;\n\nfunction get_value():Int {\n\treturn value;\n}\n\n'
+			+ 'function set_value(newValue:Int):Int {\n\treturn value = newValue;\n}',
+			build.property(members(build, 'var value:Int;'))?.text, 'the new value is not named as the property it would shadow'
+		);
+		Assert.isNull(build.property(members(build, 'var x(default, null):Int;')), 'a property already states its accessors');
+		Assert.isNull(build.property(members(build, 'var x = 0;')), 'an untyped variable');
+		Assert.isNull(build.property(members(build, 'final x:Int = 0;')), 'a constant');
+		Assert.isNull(build.property(copied(build, 'x')), 'an expression is no member');
+	}
+
+	/** An instance is made of a named type and its arguments in order; a part of the wrong kind is refused. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-INSTANTIATION-TYPE-KIND')
+	public function testAnInstanceIsMadeOfItsTypeAndArguments(): Void {
+		final build: Constructs = constructs();
+		Assert.equals(
+			'new Point(1, a + b)', build.instantiation(sure(build.typeRef('Point')), [copied(build, '1'), copied(build, 'a + b')])?.text
+		);
+		Assert.equals('new pkg.Point()', build.instantiation(sure(build.typeRef('pkg.Point')), [])?.text);
+		Assert.equals(Expression, build.instantiation(sure(build.typeRef('Point')), [])?.kind);
+		Assert.isNull(build.instantiation(copied(build, 'Point'), []), 'an expression is no type reference');
+		Assert.isNull(
+			build.instantiation(sure(build.typeRef('Map<String, Int>')), []),
+			'a generic type is refused, never built without its type arguments'
+		);
+		Assert.isNull(build.instantiation(sure(build.typeRef('Point')), [sure(build.typeRef('Int'))]), 'a type reference is no argument');
+	}
+
+	/** A null fallback groups an operand only where it would regroup bare, and a part that is no expression is refused. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-COALESCE-VALUE-KIND')
+	public function testANullFallbackGroupsAnOperandOnlyWhereItWouldRegroup(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('p ?? d', build.coalesced(copied(build, 'p'), copied(build, 'd'))?.text);
+		Assert.equals('p ?? a | b', build.coalesced(copied(build, 'p'), copied(build, 'a | b'))?.text);
+		Assert.equals('p ?? (a ? b : c)', build.coalesced(copied(build, 'p'), copied(build, 'a ? b : c'))?.text);
+		Assert.equals('a + b ?? (x ? y : z)', build.coalesced(copied(build, 'a + b'), copied(build, 'x ? y : z'))?.text);
+		Assert.equals('(a || b) ?? d', build.coalesced(copied(build, 'a || b'), copied(build, 'd'))?.text);
+		Assert.equals(Expression, build.coalesced(copied(build, 'p'), copied(build, 'd'))?.kind);
+		Assert.isNull(build.coalesced(sure(build.typeRef('Int')), copied(build, 'd')), 'a type reference is no expression');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

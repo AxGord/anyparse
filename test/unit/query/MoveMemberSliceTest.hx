@@ -499,6 +499,8 @@ class MoveMemberSliceTest extends Test {
 		);
 	}
 
+	@:pin('control')
+	@:killer('M-SCAFFOLD-SHADOWED-FIELD-THROUGH-SELF')
 	public function testScaffoldGeneratesDestFieldsCtorAndVia(): Void {
 		final a: String = 'package pkg;\n\nclass A {\n\tprivate final _k:Int;\n\tpublic function new(k:Int) {\n\t\t_k = k;\n\t}\n'
 			+ '\tfunction run():Int return m();\n\tfunction m():Int return _k + 1;\n}';
@@ -509,15 +511,27 @@ class MoveMemberSliceTest extends Test {
 		final newA: String = changeFor(changes, 'pkg/A.hx').newSource;
 		final newB: String = changeFor(changes, 'pkg/B.hx').newSource;
 		// Dest: mirrored final field + constructor replacing the trivial new().
-		Assert.isTrue(newB.contains('private final _k: Int;'), 'dest should get the mirrored final field');
-		Assert.isTrue(newB.contains('public function new(k: Int) {'), 'dest should get a constructor over the field');
+		Assert.isTrue(newB.contains('private final _k:Int;'), 'dest should get the mirrored final field');
+		Assert.isTrue(newB.contains('public function new(k:Int) {'), 'dest should get a constructor over the field');
 		Assert.isTrue(newB.contains('_k = k;'), 'dest constructor should assign the field');
 		Assert.isFalse(newB.contains('function new() {}'), 'the trivial ctor should be gone');
 		Assert.isTrue(newB.contains('return _k + 1'), 'moved body reads the mirrored field bare');
 		// Src: via field + wiring in the constructor.
-		Assert.isTrue(newA.contains('private final _b: B;'), 'src should get the via field');
+		Assert.isTrue(newA.contains('private final _b:B;'), 'src should get the via field');
 		Assert.isTrue(newA.contains('_b = new B(_k);'), 'src ctor should wire the via field');
 		Assert.isTrue(newA.contains('return _b.m()'), 'bare instance caller rewired through the via field');
+		// A field with no `_` prefix names its own parameter, so the constructor reaches the field through the instance.
+		final shadowedA: String = 'package pkg;\n\nclass A {\n\tprivate final n:Int;\n\tpublic function new(n:Int) {\n\t\tthis.n = n;\n'
+			+ '\t}\n\tfunction run():Int return m();\n\tfunction m():Int return n + 1;\n}';
+		final shadowedB: String = changeFor(
+			okChanges(
+				'pkg/A.hx', 'A', 'm', 'B', [{ file: 'pkg/A.hx', source: shadowedA }, { file: 'pkg/B.hx', source: b }], null, null, true
+			),
+			'pkg/B.hx'
+		).newSource;
+		Assert.isTrue(shadowedB.contains('public function new(n:Int) {'), 'the parameter takes the field name');
+		Assert.isTrue(shadowedB.contains('this.n = n;'), 'the shadowed field is assigned through the instance');
+		Assert.isFalse(shadowedB.contains('\t\tn = n;'), 'a bare assignment would write the parameter to itself');
 	}
 
 	public function testScaffoldExplicitViaName(): Void {
@@ -528,7 +542,7 @@ class MoveMemberSliceTest extends Test {
 			'pkg/A.hx', 'A', 'm', 'B', [{ file: 'pkg/A.hx', source: a }, { file: 'pkg/B.hx', source: b }], '_helper', null, true
 		);
 		final newA: String = changeFor(changes, 'pkg/A.hx').newSource;
-		Assert.isTrue(newA.contains('private final _helper: B;'), '--via name should be honored');
+		Assert.isTrue(newA.contains('private final _helper:B;'), '--via name should be honored');
 		Assert.isTrue(newA.contains('_helper = new B(_k);'), 'wiring uses the --via name');
 		Assert.isTrue(newA.contains('return _helper.m()'), 'callers rewired through --via name');
 	}
@@ -542,8 +556,8 @@ class MoveMemberSliceTest extends Test {
 			'pkg/A.hx', 'A', 'm', 'B', [{ file: 'pkg/A.hx', source: a }, { file: 'pkg/B.hx', source: b }], null, null, true
 		);
 		final newB: String = changeFor(changes, 'pkg/B.hx').newSource;
-		Assert.isTrue(newB.contains('private final _k: Int;'), 'dest with no ctor still gets the field');
-		Assert.isTrue(newB.contains('public function new(k: Int) {'), 'dest with no ctor gets a constructor');
+		Assert.isTrue(newB.contains('private final _k:Int;'), 'dest with no ctor still gets the field');
+		Assert.isTrue(newB.contains('public function new(k:Int) {'), 'dest with no ctor gets a constructor');
 	}
 
 	public function testScaffoldRefusesNonTrivialDestCtor(): Void {
@@ -1093,7 +1107,7 @@ class MoveMemberSliceTest extends Test {
 			'pkg/A.hx', 'A', 'm', 'Dest', [{ file: 'pkg/A.hx', source: a }, { file: 'pkg/Box.hx', source: box }], null, null, true
 		);
 		final newA: String = changeFor(changes, 'pkg/A.hx').newSource;
-		Assert.isTrue(newA.contains('private final _dest: Dest;'), 'the scaffolded via field is typed by the destination:\n$newA');
+		Assert.isTrue(newA.contains('private final _dest:Dest;'), 'the scaffolded via field is typed by the destination:\n$newA');
 		Assert.isTrue(
 			newA.contains('import pkg.Box.Dest;'), 'the via field names a sub-module type bare, so the source file owes its import:\n$newA'
 		);

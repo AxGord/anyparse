@@ -326,9 +326,7 @@ final class MoveMember {
 
 		// Destination scaffold (fields + constructor) — either prepended to
 		// the moved-member insert (no dest ctor) or replacing a trivial one.
-		final destError: Null<String> = assembleDestination(
-			prep, scaffoldFields, movedTextEdits, editsByFile, advisoryExtras, plugin.lexicalRegions
-		);
+		final destError: Null<String> = assembleDestination(prep, scaffoldFields, movedTextEdits, editsByFile, advisoryExtras, plugin);
 		if (destError != null) return Err(destError);
 		final carryError: Null<String> = pushImportEdits(prep, typeRefShape, callerFilesNeedingImport, plugin, editsByFile);
 		if (carryError != null) return Err(carryError);
@@ -1160,7 +1158,7 @@ final class MoveMember {
 			outsideCallersOf[h.m.name] = (outsideCallersOf[h.m.name] ?? 0) + 1;
 		}
 		if (via.scaffold) {
-			final error: Null<String> = MoveScaffold.scaffoldViaField(prep, via.name, scaffoldFields, editsByFile, plugin.lexicalRegions);
+			final error: Null<String> = MoveScaffold.scaffoldViaField(prep, via.name, scaffoldFields, editsByFile, plugin);
 			if (error != null) return error;
 			advisoryExtras.push(
 				'--scaffold added via field "${via.name}" wired `new ${prep.destTypeName}(...)` in the "${prep.srcTypeName}" constructor'
@@ -1501,13 +1499,12 @@ final class MoveMember {
 	 */
 	private static function assembleDestination(
 		prep: MovePrep, scaffoldFields: Array<ScaffoldField>, movedTextEdits: Array<{ span: Span, text: String }>,
-		editsByFile: Map<String, Array<{ span: Span, text: String }>>, advisoryExtras: Array<String>,
-		lexicalRegions: (String) -> Array<LexRegion>
+		editsByFile: Map<String, Array<{ span: Span, text: String }>>, advisoryExtras: Array<String>, plugin: GrammarPlugin
 	): Null<String> {
 		var destPrepend: String = '';
 		if (scaffoldFields.length > 0) {
 			final scaf: { error: Null<String>, prependBlock: String } = MoveScaffold.applyDestScaffold(
-				prep, scaffoldFields, editsByFile, lexicalRegions
+				prep, scaffoldFields, editsByFile, plugin
 			);
 			if (scaf.error != null) return scaf.error;
 			destPrepend = scaf.prependBlock;

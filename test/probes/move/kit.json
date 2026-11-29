@@ -3008,6 +3008,37 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "SC1",
+			"note": "--scaffold on a source not in canonical form, with un-prefixed fields, a function-type and an anonymous-structure field: the destination assigns them through this, the via field takes the writer spelling",
+			"argv": [
+				"hxq",
+				"move-member",
+				"src/pkg/A.hx",
+				"m",
+				"--to",
+				"B",
+				"--scope",
+				"src",
+				"--scaffold",
+				"--write"
+			],
+			"files": {
+				"src/pkg/A.hx": "package pkg;\n\nclass A {\n\tprivate final _m:Map<String, Array<Int>>;\n\tprivate final cb:(Int) -> Void;\n\tprivate final value:{ x:Int };\n\n\tpublic function new(m:Map<String, Array<Int>>, cb:(Int) -> Void, value:{ x:Int }) {\n\t\t_m = m;\n\t\tthis.cb = cb;\n\t\tthis.value = value;\n\t}\n\n\tfunction run():Int\n\t\treturn m();\n\n\tfunction m():Int {\n\t\tcb(value.x);\n\t\treturn _m.get('a').length;\n\t}\n}\n",
+				"src/pkg/B.hx": "package pkg;\n\nclass B {\n\tpublic function toString():String\n\t\treturn 'B';\n}\n",
+				"main/Main.hx": "class Main { static function main() { new pkg.A(new Map(), _ -> {}, { x: 1 }); } }\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "edd491835df2c86b",
+				"files": "9c0424fbab2dfb73",
+				"compiles": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

@@ -261,4 +261,20 @@ interface Constructs {
 	/** The structure value holding `fields` in order, each an expression. Null when a value is no expression or a name is no identifier. */
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built>;
 
+	/**
+	 * The variable member `member` as a property that keeps its own storage and is read and written through accessor methods,
+	 * followed by those methods: a run of members. Null when `member` is no one variable with a declared type, or it already
+	 * states how it is read and written.
+	 */
+	public function property(member: Built): Null<Built>;
+
+	/**
+	 * A new instance of `type`, a type reference, made with `args`, each an expression. Null when `type` is generic: an
+	 * instance never comes without the type arguments its type states.
+	 */
+	public function instantiation(type: Built, args: Array<Built>): Null<Built>;
+
+	/** The value `value`, or `fallback` when `value` is null, both expressions. */
+	public function coalesced(value: Built, fallback: Built): Null<Built>;
+
 }

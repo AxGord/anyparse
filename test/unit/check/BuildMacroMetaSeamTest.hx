@@ -110,7 +110,6 @@ class BuildMacroMetaSeamTest extends Test {
 	 */
 	private static final ACCOUNTED_TAGS: Map<String, Array<String>> = [
 		'src/anyparse/query/MoveMember.hx' => ['@:access'],
-		'src/anyparse/query/EncapsulateField.hx' => ['@:isVar'],
 		'src/anyparse/query/NewFile.hx' => ['@:nullSafety'],
 		'src/anyparse/query/MutationSchema.hx' => [
 			'@:op',

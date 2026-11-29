@@ -18226,6 +18226,46 @@
 			"find": "final build: Null<Constructs> = plugin.constructs();",
 			"replace": "final build: Null<Constructs> = new anyparse.grammar.haxe.query.HaxeQueryPlugin().constructs();",
 			"note": "the object parameter, its type and the call-site literals are built by a grammar other than the one the op runs under, so a grammar that builds none still gets them"
+		},
+		{
+			"name": "M-ENCAPSULATE-PROPERTY-REFUSAL",
+			"type": "anyparse.query.EncapsulateField",
+			"method": "encapsulate",
+			"find": "build.property(stored)",
+			"replace": "(build.property(stored) ?? stored)",
+			"note": "a grammar that builds no property gets the field written back unchanged and a success instead of a refusal"
+		},
+		{
+			"name": "M-SCAFFOLD-VIA-REFUSAL",
+			"type": "anyparse.query.MoveScaffold",
+			"method": "scaffoldViaField",
+			"find": "if (parts == null) return 'the grammar builds no via field \"$viaName\" and its wiring — refusing (nothing written)';",
+			"replace": "if (parts == null) return null;",
+			"note": "a grammar that builds no via field lets the move rewire callers through a field nothing declares"
+		},
+		{
+			"name": "M-SCAFFOLD-DEST-REFUSAL",
+			"type": "anyparse.query.MoveScaffold",
+			"method": "applyDestScaffold",
+			"find": "scaffoldDestBlock(fields, prep.shape, plugin.constructs());",
+			"replace": "scaffoldDestBlock(fields, prep.shape, plugin.constructs()) ?? '';",
+			"note": "a grammar that builds no scaffold lets the move go on with a destination missing the fields and constructor its moved members read"
+		},
+		{
+			"name": "M-CTOR-FIELD-FOLD-COALESCE-REFUSAL",
+			"type": "anyparse.query.CtorFieldFold",
+			"method": "ctorConditionalDefaultFinalEdits",
+			"find": "build.coalesced(param, fallback)",
+			"replace": "(build.coalesced(param, fallback) ?? fallback)",
+			"note": "a grammar that builds no null fallback gets the guarded parameter dropped and the field assigned its default unconditionally"
+		},
+		{
+			"name": "M-SCAFFOLD-SHADOWED-FIELD-THROUGH-SELF",
+			"type": "anyparse.query.MoveScaffold",
+			"method": "scaffoldDestBlock",
+			"find": "final target: Null<Built> = p != f.name ? nameOf(build, f.name) : shadowed;",
+			"replace": "final target: Null<Built> = nameOf(build, f.name);",
+			"note": "a field whose parameter takes its own name is assigned bare, so the destination constructor writes the parameter to itself and leaves the field unset"
 		}
 	]
 }

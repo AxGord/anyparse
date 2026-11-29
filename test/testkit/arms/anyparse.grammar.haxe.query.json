@@ -710,6 +710,38 @@
 			"find": " && isName(field.name)",
 			"replace": "",
 			"note": "a field name is taken as written, so a name that spells several fields builds them all"
+		},
+		{
+			"name": "M-CONSTRUCTS-PROPERTY-SETTER-VALUE",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "property",
+			"find": "name == SETTER_VALUE ? SETTER_FRESH_VALUE : SETTER_VALUE",
+			"replace": "SETTER_VALUE",
+			"note": "the setter takes its new value by the name of a property named so, which shadows the storage and makes the assignment a self-assignment"
+		},
+		{
+			"name": "M-NODES-PROPERTY-ACCESSED",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "asProperty",
+			"find": "decl.access != null || type == null",
+			"replace": "type == null",
+			"note": "a variable that already states its accessors has them replaced, so a property's own read and write rules are lost"
+		},
+		{
+			"name": "M-CONSTRUCTS-INSTANTIATION-TYPE-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "instantiation",
+			"find": "type.kind == TypeExpr && nodes != null",
+			"replace": "nodes != null",
+			"note": "a part of any kind is taken as the type to instantiate, so an expression that happens to read as a type name lands after new"
+		},
+		{
+			"name": "M-CONSTRUCTS-COALESCE-VALUE-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "coalesced",
+			"find": "expression(value)",
+			"replace": "HaxeNodes.valueOf(value.text)",
+			"note": "a value of any kind is taken as an expression, so a type reference that happens to read as one lands before the fallback"
 		}
 	]
 }

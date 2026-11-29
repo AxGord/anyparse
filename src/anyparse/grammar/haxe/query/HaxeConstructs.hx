@@ -40,6 +40,18 @@ final class HaxeConstructs implements Constructs {
 	/** What sets a class's members apart from each other and from its braces. */
 	private static final BLANK_LINE: String = '\n\n';
 
+	/** The metadata that keeps a property's own storage while accessors read and write it. */
+	private static final STORAGE_MARKER: String = '@:isVar';
+
+	/** The accessor words of a property read and written through methods. */
+	private static final ACCESSORS: Array<String> = ['get', 'set'];
+
+	/** The name a setter takes its new value by. */
+	private static final SETTER_VALUE: String = 'value';
+
+	/** The name a setter takes its new value by when the property itself is named `SETTER_VALUE`, which would shadow it. */
+	private static final SETTER_FRESH_VALUE: String = 'newValue';
+
 	private final _plugin: GrammarPlugin;
 	private final _parseBack: HaxeParseBack;
 
@@ -356,6 +368,54 @@ final class HaxeConstructs implements Constructs {
 			valued.push({ name: field.name, value: value });
 		}
 		return expressed(HaxeNodes.structureLiteral(valued), HaxeParseBack.STRUCTURE_LITERAL);
+	}
+
+	public function property(member: Built): Null<Built> {
+		final prefixes: Array<String> = _plugin.refShape().accessorMethodPrefixes ?? [];
+		final node: Null<HxMemberDeclT> = member.kind == Member || member.kind == Members ? HaxeNodes.memberOf(member.text) : null;
+		final stored: Null<{ property: HxMemberDeclT, name: String, type: HxTypeT }> = node == null || prefixes.length != ACCESSORS.length
+			? null
+			: HaxeNodes.asProperty(node, STORAGE_MARKER, ACCESSORS);
+		if (stored == null) return null;
+		final name: String = stored.name;
+		final param: String = name == SETTER_VALUE ? SETTER_FRESH_VALUE : SETTER_VALUE;
+		final target: Null<HxExprT> = HaxeNodes.valueOf(name);
+		final given: Null<HxExprT> = HaxeNodes.valueOf(param);
+		final getter: Null<String> = accessorOf(prefixes[0] + name, [], stored.type, HaxeNodes.valueOf(name), HaxeParseBack.NAME);
+		final setter: Null<String> = target == null || given == null
+			? null
+			: accessorOf(
+				prefixes[1] + name, [{ name: param, type: stored.type }],
+				stored.type, HaxeNodes.assignExpr(target, null, given), HaxeParseBack.ASSIGN
+			);
+		return getter == null || setter == null
+			? null
+			: _parseBack.whole([HaxeModuleTriviaWriter.writeHxMemberDeclNode(stored.property), getter, setter].join(BLANK_LINE), Members);
+	}
+
+	public function instantiation(type: Built, args: Array<Built>): Null<Built> {
+		final nodes: Null<Array<HxExprT>> = expressions(args);
+		final created: Null<HxExprT> = type.kind == TypeExpr && nodes != null ? HaxeNodes.newExpr(type.text, nodes) : null;
+		return created == null ? null : expressed(created, HaxeParseBack.INSTANTIATION);
+	}
+
+	public function coalesced(value: Built, fallback: Built): Null<Built> {
+		final left: Null<HxExprT> = expression(value);
+		final right: Null<HxExprT> = expression(fallback);
+		return left == null || right == null ? null : expressed(HaxeNodes.nullCoalesceExpr(left, right), HaxeParseBack.NULL_COALESCE);
+	}
+
+	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
+	private function accessorOf(
+		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>
+	): Null<String> {
+		final value: Null<Built> = result == null ? null : expressed(result, kinds);
+		final exit: Null<Built> = value == null ? null : returning(value);
+		final body: Null<Built> = exit == null ? null : block([exit]);
+		final bodyNode: Null<HxFnBodyT> = body == null ? null : HaxeNodes.bodyOf(body.text);
+		return bodyNode == null
+			? null
+			: HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl([], HaxeNodes.method(name, params, type, bodyNode)));
 	}
 
 	/** The method `name` taking `params` and answering `result` with `body`, a statement, or with none when `body` is null. */

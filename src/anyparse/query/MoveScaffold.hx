@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.MoveMember.MemberGroup;
@@ -117,11 +118,15 @@ final class MoveScaffold {
 	 * it in place; a real constructor is refused.
 	 */
 	public static function applyDestScaffold(
-		prep: MovePrep, fields: Array<ScaffoldField>, editsByFile: Map<String, Array<{ span: Span, text: String }>>,
-		lexicalRegions: (String) -> Array<LexRegion>
+		prep: MovePrep, fields: Array<ScaffoldField>, editsByFile: Map<String, Array<{ span: Span, text: String }>>, plugin: GrammarPlugin
 	): { error: Null<String>, prependBlock: String } {
-		final block: String = scaffoldDestBlock(fields);
-		final ctor: Null<MemberGroup> = MoveMember.constructorGroupOf(prep.destDecl, prep.destSource, prep.shape, lexicalRegions);
+		final block: Null<String> = scaffoldDestBlock(fields, prep.shape, plugin.constructs());
+		if (block == null)
+			return {
+				error: 'the grammar builds no fields and constructor to scaffold onto "${prep.destTypeName}" — refusing (nothing written)',
+				prependBlock: ''
+			};
+		final ctor: Null<MemberGroup> = MoveMember.constructorGroupOf(prep.destDecl, prep.destSource, prep.shape, plugin.lexicalRegions);
 		if (ctor == null) return { error: null, prependBlock: block };
 		if (!isTrivialCtor(prep.destSource, ctor))
 			return {
@@ -141,19 +146,24 @@ final class MoveScaffold {
 	 */
 	public static function scaffoldViaField(
 		prep: MovePrep, viaName: String, fields: Array<ScaffoldField>, editsByFile: Map<String, Array<{ span: Span, text: String }>>,
-		lexicalRegions: (String) -> Array<LexRegion>
+		plugin: GrammarPlugin
 	): Null<String> {
-		final ctor: Null<MemberGroup> = MoveMember.constructorGroupOf(prep.srcDecl, prep.srcSource, prep.shape, lexicalRegions);
+		final ctor: Null<MemberGroup> = MoveMember.constructorGroupOf(prep.srcDecl, prep.srcSource, prep.shape, plugin.lexicalRegions);
 		if (ctor == null) return 'cannot --scaffold via field "$viaName": "${prep.srcTypeName}" has no constructor to wire it in';
+		final build: Null<Constructs> = plugin.constructs();
+		final parts: Null<{ field: Built, wiring: Built }> = build == null ? null : viaParts(build, viaName, prep.destTypeName, fields);
+		if (parts == null) return 'the grammar builds no via field "$viaName" and its wiring — refusing (nothing written)';
 		final fieldFrom: Int = prep.srcSource.lineStart(ctor.groupSpan.from);
-		ScopeFiles.editsFor(editsByFile, prep.srcFile)
-			.push({ span: new Span(fieldFrom, fieldFrom), text: '\tprivate final $viaName: ${prep.destTypeName};\n\n' });
+		ScopeFiles.editsFor(editsByFile, prep.srcFile).push({ span: new Span(fieldFrom, fieldFrom), text: '\t${parts.field.text}\n\n' });
 		final at: Null<Int> = viaWiringOffset(prep, ctor.member, fields);
 		if (at == null) return 'cannot --scaffold via field "$viaName": could not locate the "${prep.srcTypeName}" constructor body';
-		final args: String = fields.map(f -> f.name).join(', ');
-		ScopeFiles.editsFor(editsByFile, prep.srcFile)
-			.push({ span: new Span(at, at), text: '\n\t\t$viaName = new ${prep.destTypeName}($args);' });
+		ScopeFiles.editsFor(editsByFile, prep.srcFile).push({ span: new Span(at, at), text: '\n\t\t${parts.wiring.text}' });
 		return null;
+	}
+
+	/** The value named `name`, as the grammar reads it. */
+	private static inline function nameOf(build: Constructs, name: String): Null<Built> {
+		return build.copied(name, new Span(0, name.length), Expression);
 	}
 
 	private static inline function deriveViaName(destTypeName: String): String {
@@ -162,6 +172,29 @@ final class MoveScaffold {
 
 	private static inline function paramNameOf(fieldName: String): String {
 		return fieldName.startsWith('_') ? fieldName.substr(1) : fieldName;
+	}
+
+
+	/**
+	 * The via field `viaName` of the type `destTypeName` and the statement that gives it a new one made of `fields`, built by the
+	 * grammar; null when it builds either not.
+	 */
+	private static function viaParts(
+		build: Constructs, viaName: String, destTypeName: String, fields: Array<ScaffoldField>
+	): Null<{ field: Built, wiring: Built }> {
+		final destType: Null<Built> = build.typeRef(destTypeName);
+		final via: Null<Built> = nameOf(build, viaName);
+		final args: Array<Built> = [];
+		for (f in fields) {
+			final arg: Null<Built> = nameOf(build, f.name);
+			if (arg == null) return null;
+			args.push(arg);
+		}
+		if (destType == null || via == null) return null;
+		final field: Null<Built> = build.member([Private], Constant, viaName, destType, null);
+		final created: Null<Built> = build.instantiation(destType, args);
+		final wiring: Null<Built> = created == null ? null : build.assignment(via, created);
+		return field == null || wiring == null ? null : { field: field, wiring: wiring };
 	}
 
 	/**
@@ -182,17 +215,35 @@ final class MoveScaffold {
 	}
 
 	/**
-	 * The `private final <name>: <type>;` declarations plus a constructor
-	 * assigning each, ready to splice into an empty destination.
+	 * The private constant field of each of `fields` plus a constructor assigning each from a parameter of its own, built by the
+	 * grammar and ready to splice into an empty destination; null when the grammar builds any part not.
 	 */
-	private static function scaffoldDestBlock(fields: Array<ScaffoldField>): String {
-		final fieldLines: String = fields.map(f -> '\tprivate final ${f.name}: ${f.type};').join('\n');
-		final params: String = fields.map(f -> '${paramNameOf(f.name)}: ${f.type}').join(', ');
-		final assigns: String = [ for (f in fields) {
+	private static function scaffoldDestBlock(fields: Array<ScaffoldField>, shape: RefShape, build: Null<Constructs>): Null<String> {
+		final ctorName: Null<String> = shape.constructorName;
+		final self: Null<String> = shape.selfReferenceText;
+		if (build == null || ctorName == null) return null;
+		final declared: Array<String> = [];
+		final params: Array<Parameter> = [];
+		final assigns: Array<Built> = [];
+		for (f in fields) {
+			final type: Null<Built> = build.typeRef(f.type);
+			if (type == null) return null;
+			final field: Null<Built> = build.member([Private], Constant, f.name, type, null);
 			final p: String = paramNameOf(f.name);
-			'\t\t${p == f.name ? 'this.${f.name} = $p;' : '${f.name} = $p;'}';
-		} ].join('\n');
-		return '$fieldLines\n\n\tpublic function new($params) {\n$assigns\n\t}';
+			// A parameter spelled as its field shadows it, so the field is reached through the instance itself.
+			final owner: Null<Built> = p != f.name || self == null ? null : nameOf(build, self);
+			final shadowed: Null<Built> = owner == null ? null : build.qualified(owner, f.name);
+			final target: Null<Built> = p != f.name ? nameOf(build, f.name) : shadowed;
+			final value: Null<Built> = nameOf(build, p);
+			final assigned: Null<Built> = target == null || value == null ? null : build.assignment(target, value);
+			if (field == null || assigned == null) return null;
+			declared.push('\t${field.text}');
+			params.push({ name: p, type: (type: Built) });
+			assigns.push(assigned);
+		}
+		final body: Null<Built> = build.block(assigns);
+		final ctor: Null<Built> = body == null ? null : build.member([Public], Method(params), ctorName, null, body);
+		return ctor == null ? null : '${declared.join('\n')}\n\n\t${ctor.text.replace('\n', '\n\t')}';
 	}
 
 	/**

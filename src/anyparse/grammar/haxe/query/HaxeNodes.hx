@@ -9,7 +9,9 @@ import anyparse.grammar.haxe.decl.HxParam;
 import anyparse.grammar.haxe.decl.HxWildPath;
 import anyparse.grammar.haxe.expr.HxExpr;
 import anyparse.grammar.haxe.expr.HxObjectField;
+import anyparse.grammar.haxe.lit.HxWordLit;
 import anyparse.grammar.haxe.meta.HxMemberModifier;
+import anyparse.grammar.haxe.meta.HxMetadata;
 import anyparse.grammar.haxe.stmt.HxStatement;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
 import anyparse.grammar.haxe.trivia.Pairs.HxArrowFnTypeT;
@@ -47,6 +49,9 @@ import haxe.Exception;
  */
 @:nullSafety(Strict)
 final class HaxeNodes {
+
+	/** The name a probe declaration carries while one of its parts is lifted into a node of the source. */
+	private static final PROBE_NAME: String = '_v';
 
 	/** The body of a method that has none: a declaration only. */
 	public static inline function noBody(): HxFnBodyT {
@@ -111,6 +116,16 @@ final class HaxeNodes {
 	/** A type member read from `text`, exactly one, with its own trivia. */
 	public static inline function memberOf(text: String): Null<HxMemberDeclT> {
 		return read(HaxeModuleTriviaParser.parseHxMemberDeclNode, text);
+	}
+
+	/** `value`, or `fallback` when `value` is null. */
+	public static function nullCoalesceExpr(value: HxExprT, fallback: HxExprT): HxExprT {
+		final fold: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.NullCoal(HxExpr.BoolLit(true), HxExpr.BoolLit(true)));
+		return switch fold {
+			case NullCoal(_, _, chainNewline, chainLeadComment, opAfterComment, opOwnComments):
+				NullCoal(value, fallback, chainNewline, chainLeadComment, opAfterComment, opOwnComments);
+			case _: fold;
+		};
 	}
 
 	/**
@@ -393,6 +408,57 @@ final class HaxeNodes {
 			case _:
 		}
 		return literal;
+	}
+
+	/**
+	 * The construction of a new instance of the type named `type` with `args`; null when `type` is no plain, possibly dotted,
+	 * type name.
+	 */
+	public static function newExpr(type: String, args: Array<HxExprT>): Null<HxExprT> {
+		final name: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, type);
+		if (name == null) return null;
+		final created: HxExprT = Converters.rawToPaired_HxExpr(
+			HxExpr.NewExpr({ type: (name: String), params: null, args: [ for (_ in args) HxExpr.BoolLit(true) ] })
+		);
+		switch created {
+			case NewExpr(expr):
+				for (i => arg in args) expr.args[i].node = arg;
+			case _:
+		}
+		return created;
+	}
+
+	/**
+	 * The variable `member` as a property marked `marker` and read and written through `accessors`, with its name and its
+	 * declared type; null when `member` is no variable, has no declared type or already states its accessors.
+	 */
+	public static function asProperty(
+		member: HxMemberDeclT, marker: String, accessors: Array<String>
+	): Null<{ property: HxMemberDeclT, name: String, type: HxTypeT }> {
+		final shaped: HxMemberDeclT = Converters.rawToPaired_HxMemberDecl({
+			meta: [HxMetadata.Meta(marker)],
+			modifiers: [],
+			member: HxClassMember.VarMember({
+				meta: [],
+				name: PROBE_NAME,
+				access: { ids: (accessors: Array<HxWordLit>).copy() },
+				type: null,
+				condInit: null,
+				init: null,
+				more: []
+			})
+		});
+		final parts: Null<{ name: String, type: HxTypeT }> = switch [member.member, shaped.member] {
+			case [VarMember(decl, _), VarMember(probe, _)]:
+				final type: Null<HxTypeT> = decl.type;
+				if (decl.access != null || type == null) return null;
+				decl.access = probe.access;
+				{ name: decl.name, type: type };
+			case _: null;
+		};
+		if (parts == null) return null;
+		member.meta.unshift(shaped.meta[0]);
+		return { property: member, name: parts.name, type: parts.type };
 	}
 
 	/** The using declaration of the plain name `path`; null when `path` is not one. */

@@ -21,7 +21,7 @@ import anyparse.query.TypeSyntax;
  * The Haxe builder refusing every type spelled as one of `types`, every member of `members`, when `modifiers` every
  * modifier or constant-keyword edit, when `statements` every statement, run and literal it would build of parts and, when
  * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter and type
- * declaration, the rest delegating.
+ * declaration and, when `fields`, every property, instantiation and null fallback, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -33,10 +33,11 @@ final class RefusingConstructs implements Constructs {
 	private final _statements: Bool;
 	private final _runs: Bool;
 	private final _declarations: Bool;
+	private final _fields: Bool;
 
 	public function new(
 		inner: Constructs, types: Array<String>, members: Array<String>, modifiers: Bool = false, statements: Bool = false,
-		runs: Bool = false, declarations: Bool = false
+		runs: Bool = false, declarations: Bool = false, fields: Bool = false
 	) {
 		_inner = inner;
 		_types = types;
@@ -45,6 +46,7 @@ final class RefusingConstructs implements Constructs {
 		_statements = statements;
 		_runs = runs;
 		_declarations = declarations;
+		_fields = fields;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
@@ -185,6 +187,18 @@ final class RefusingConstructs implements Constructs {
 
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built> {
 		return _statements ? null : _inner.structureLiteral(fields);
+	}
+
+	public function property(member: Built): Null<Built> {
+		return _fields ? null : _inner.property(member);
+	}
+
+	public function instantiation(type: Built, args: Array<Built>): Null<Built> {
+		return _fields ? null : _inner.instantiation(type, args);
+	}
+
+	public function coalesced(value: Built, fallback: Built): Null<Built> {
+		return _fields ? null : _inner.coalesced(value, fallback);
 	}
 
 }
