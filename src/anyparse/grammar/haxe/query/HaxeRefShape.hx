@@ -1559,12 +1559,12 @@ final class HaxeRefShape {
 		];
 		// Integer `%` by zero raises on the JVM and in C++; `/` is always a Float division and never does.
 		table.faultingOperatorKinds = ['Mod'];
-		// Haxe's postfix / allocation primaries: nothing outranks a call, a field read, an
-		// index or a `new`, so none of them needs wrapping when substituted. `SafeFieldAccess`
-		// and `ForceFieldAccess` are deliberately absent — they bind just as tightly, but
-		// `(a?.b).c` and `a?.b.c` cover different spans with the null short-circuit, so the
-		// parens there are meaning and not precedence.
-		table.maximalPrecedenceRootKinds = ['Call', 'FieldAccess', 'IndexAccess', 'NewExpr'];
+		// Haxe's postfix / allocation primaries and the bracket-delimited array literal: nothing
+		// outranks a call, a field read, an index, a `new` or a `[…]`, so none of them needs wrapping
+		// when substituted. `SafeFieldAccess` and `ForceFieldAccess` are deliberately absent — they
+		// bind just as tightly, but `(a?.b).c` and `a?.b.c` cover different spans with the null
+		// short-circuit, so the parens there are meaning and not precedence.
+		table.maximalPrecedenceRootKinds = ['Call', 'FieldAccess', 'IndexAccess', 'NewExpr', 'ArrayExpr'];
 		// One tier each, left-associative, so `(a * b) / c` and `a * b / c` parse
 		// alike. `Mod` is deliberately in NO family: Haxe binds `%` TIGHTER
 		// than `*` and `/` (`2 * 7 % 4` is 6), and the grammar models that as its own

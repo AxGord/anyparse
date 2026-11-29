@@ -5,6 +5,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.BranchChain;
 import anyparse.query.BoolExprShape;
+import anyparse.query.MemberKinds;
 import anyparse.query.SymbolIndex;
 
 using anyparse.util.Strings;
@@ -57,6 +58,10 @@ private typedef ParenSlots = {
 	var prefixAnnotation: Array<String>;
 	var requiredHost: Array<String>;
 	var opaqueSubtree: Array<String>;
+	var receiverHost: Array<String>;
+	var receiverContent: Array<String>;
+	var receiverLinks: Array<String>;
+	var receiverShortCircuit: Array<String>;
 }
 
 /**
@@ -87,6 +92,10 @@ private typedef ParenSite = { var node: QueryNode; var dropsParens: Bool; }
  * `RefShape.additiveOperandUnwrapKinds` under the identical sibling rule — the opt-in
  * `additiveOperands` arm.
  *
+ * `Receiver` — the receiver child of a member access (`FieldAccess` and its null-safe / force spellings): a
+ * pair around content the grammar says nothing outranks (`MemberKinds.parenFreeRootKinds`, numeric literals
+ * aside) drops, and one around anything looser or short-circuiting (`(a?.b.c).d`) keeps it; default-on, no operand arm.
+ *
  * `TernaryElse` — a ternary's else-arm child, the RIGHTMOST operand of a right-associative
  * `?:`, where a nested ternary re-parses to the tree it already had; a fail-closed whitelist
  * of one kind, gated only on the SEPARATOR-greedy tail.
@@ -108,10 +117,11 @@ private enum abstract SlotKind(Int) {
 	final ComparisonOperand = 6;
 	final AdditiveOperand = 7;
 	final TernaryElse = 8;
+	final Receiver = 9;
 }
 
 /**
- * Flags redundant parentheses in four shapes. A parenthesized expression wrapped
+ * Flags redundant parentheses in five shapes. A parenthesized expression wrapped
  * directly in another (`((e))`) — the outer pair adds nothing wherever it sits. And a
  * LONE `(e)` sitting in a DELIMITED position: one where the surrounding construct
  * supplies its own boundaries on both sides, so no operator can bind across the
@@ -507,11 +517,11 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 	 * operand-arm opt-ins. `shape.parenKind` must be non-null — the caller bails on a
 	 * grammar that declares none, once per run rather than once per file.
 	 *
-	 * EVERY vocabulary the operand arms read is emptied when no arm is on, the
-	 * suppression lists (`requiredHost` / `opaqueSubtree`) included: those two answer
-	 * only for the operand arms, and leaving them populated would let a future grammar
-	 * that lists a host BOTH as required and as delimited change the shipped arms'
-	 * answer with nothing opted in.
+	 * EVERY vocabulary the operand arms read is emptied when no arm is on, and so is
+	 * `requiredHost`: it answers only for the operand arms, and leaving it populated would
+	 * let a future grammar that lists a host BOTH as required and as delimited change the
+	 * shipped arms' answer with nothing opted in. `opaqueSubtree` is NOT: the default-on
+	 * receiver arm must stay out of a macro quotation, where a pair reifies as a node.
 	 */
 	private function slotsOf(shape: RefShape, file: String): ParenSlots {
 		final config: LintConfig = LintConfig.resolveWith(_resolveConfig, file);
@@ -542,7 +552,17 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 			unaryMinus: shape.unaryMinusKinds ?? [],
 			prefixAnnotation: shape.prefixAnnotationKinds ?? [],
 			requiredHost: armVocabulary(shape.parenRequiredHostKinds, operandArm),
-			opaqueSubtree: armVocabulary(shape.parenOpaqueSubtreeKinds, operandArm)
+			opaqueSubtree: shape.parenOpaqueSubtreeKinds ?? [],
+			receiverHost: declared([shape.fieldAccessKind, shape.nullSafeAccessKind, shape.forceFieldAccessKind]),
+			receiverContent: receiverContent(shape),
+			receiverLinks: declared([
+				shape.fieldAccessKind,
+				shape.nullSafeAccessKind,
+				shape.forceFieldAccessKind,
+				shape.callKind,
+				shape.indexAccessKind
+			]),
+			receiverShortCircuit: declared([shape.nullSafeAccessKind, shape.forceFieldAccessKind])
 		};
 	}
 
@@ -703,6 +723,10 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 			// right-greedy gate is not asked: the pair IS the whole arm, so the bare content ends
 			// exactly where the arm does. A SEPARATOR-greedy tail is a different question and does
 			// gate — a declaration continuation reaches past the `,` that ends the enclosing slot.
+			// A receiver is the head of a postfix `.`: content the grammar says nothing outranks (a call, a
+			// field, an index, an array literal, an identifier) re-parses to the tree it already had.
+			case SlotKind.Receiver:
+				atom || (!opaque && receiverDrops(bare, slots));
 			case SlotKind.TernaryElse:
 				atom || (bare.kind == slots.ternaryKind && !spineEndsWith(bare, slots.greedy));
 			case SlotKind.Delimited:
@@ -809,6 +833,8 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 			SlotKind.TernaryCondition
 		else if (parent.kind == slots.ternaryKind && i == BranchChain.ELSE_BRANCH_INDEX)
 			SlotKind.TernaryElse
+		else if (i == 0 && slots.receiverHost.contains(parent.kind))
+			SlotKind.Receiver
 		else if (i == 0 && sameFamilyLeftOperand(parent, slots))
 			SlotKind.SameFamilyLeft
 		else if (tighterTierOperand(parent, i, slots.comparisonHost, slots.comparisonUnwrap, slots))
@@ -906,6 +932,40 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 		final host: Bool = slots.prefixAnnotation.contains(node.kind);
 		for (i => c in node.children)
 			indexParens(c, slots, slotOf(node, i, slots), inner, host || (prefixed && startsTogether(node, c)), out);
+	}
+
+	/**
+	 * The content kinds a parenthesised member-access receiver may shed its pair for: the grammar's paren-free roots
+	 * minus the grouping node (the chain is unwrapped first) and the numeric literals, whose bare form
+	 * lexes the \`.\` into the number (\`1.x\`).
+	 */
+	private static function receiverContent(shape: RefShape): Array<String> {
+		final numeric: Array<String> = shape.numericLiteralKinds ?? [];
+		return MemberKinds.parenFreeRootKinds(shape).filter(kind -> kind != shape.parenKind && !numeric.contains(kind));
+	}
+
+	/**
+	 * Whether the receiver spine of `bare` — child 0 through field accesses, calls and indexes — passes a null-safe or
+	 * force access. That access ends the whole chain when its receiver is null, so a pair after it is meaning, not grouping:
+	 * `a?.b.c.d` is null where `(a?.b.c).d` reads `d` of null.
+	 */
+	private static function shortCircuits(bare: QueryNode, slots: ParenSlots): Bool {
+		var n: QueryNode = bare;
+		while (!slots.receiverShortCircuit.contains(n.kind)) {
+			if (!slots.receiverLinks.contains(n.kind) || n.children.length == 0) return false;
+			n = n.children[0];
+		}
+		return true;
+	}
+
+	/** Whether a receiver of this content sheds its pair: content nothing outranks, whose chain no null-safe access cuts short. */
+	private static function receiverDrops(bare: QueryNode, slots: ParenSlots): Bool {
+		return slots.receiverContent.contains(bare.kind) && !shortCircuits(bare, slots);
+	}
+
+	/** The kinds of `kinds` the grammar declares. */
+	private static function declared(kinds: Array<Null<String>>): Array<String> {
+		return [ for (kind in kinds) if (kind != null) kind ];
 	}
 
 }

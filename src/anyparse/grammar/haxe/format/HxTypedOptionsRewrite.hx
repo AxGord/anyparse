@@ -282,13 +282,13 @@ final class HxTypedOptionsRewrite {
 	 * its `HxWriteConfig.ofOptions` wrapper), so a second run leaves it.
 	 */
 	private static function isTypedConfig(node: QueryNode, kitName: String, plugin: GrammarPlugin): Bool {
-		return ([
+		return [
 			'$kitName.forkWith($$_)',
 			'$kitName.rawWith($$_)',
 			'HxWriteConfig.ofOptions($$_)',
 			'${LOADER_TYPE.allAfterLast('.')}.loadHxFormatJson($$_)',
 			'loadHxFormatJson($$_)'
-		]).exists(shape -> Matcher.search(plugin.parsePattern(shape), node).exists(found -> found.node == node));
+		].exists(shape -> Matcher.search(plugin.parsePattern(shape), node).exists(found -> found.node == node));
 	}
 
 	/**

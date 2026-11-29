@@ -461,6 +461,22 @@
 			"find": "chain.slice(1).exists(level -> !conditionIsPure(level.iterable, probe))",
 			"replace": "false",
 			"note": "an effectful inner iterable is folded into a short-circuiting call, so it runs fewer times than the loop ran it"
+		},
+		{
+			"name": "M-LAMBDA-POSTFIX-ALWAYS-WRAPPED",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "postfixSafe",
+			"find": "return s.postfixSafeKinds.contains(kind);",
+			"replace": "return false;",
+			"note": "every iterable receiver is parenthesised, so an array literal folds to `([1, 2]).exists(…)`"
+		},
+		{
+			"name": "M-LAMBDA-POSTFIX-NEVER-WRAPPED",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "postfixSafe",
+			"find": "return s.postfixSafeKinds.contains(kind);",
+			"replace": "return true;",
+			"note": "no iterable receiver is parenthesised, so `n ?? xs` folds to `n ?? xs.exists(…)`"
 		}
 	]
 }

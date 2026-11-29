@@ -760,7 +760,7 @@ final class ReconCommand implements CliCommand {
 		CliIo.sysPrint('      --- src window (L±$radius) ---\n');
 		// Compute the gutter width from `end` so all rows line up; e.g.
 		// a 3-digit end-line gives a 3-char gutter.
-		final gutter: Int = ('$end').length;
+		final gutter: Int = '$end'.length;
 		for (ln in start ... end + 1) {
 			final marker: String = ln == failLine ? '>>' : '  ';
 			final num: String = padLeft('$ln', gutter);

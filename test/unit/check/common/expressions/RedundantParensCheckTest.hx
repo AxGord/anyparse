@@ -538,6 +538,41 @@ class RedundantParensCheckTest extends Test {
 		Assert.equals(0, violations('class Bad { function f() { ').length);
 	}
 
+	/** The receiver of a member access is a slot of its own: a pair around content nothing outranks drops. */
+	@:pin('control')
+	@:killer('M-PARENS-RECEIVER-ROOT-KEPT')
+	public function testPrimaryReceiverIsUnwrapped(): Void {
+		for (receiver in ['[1, 2]', 'a', 'f()', 'a.b', 'a[0]', 'new T()', "'s'"]) {
+			Assert.equals(1, violations(inFn('return ($receiver).length > 0;')).length, receiver);
+			Assert.equals(inFn('return $receiver.length > 0;'), fixed(inFn('return ($receiver).length > 0;')), receiver);
+		}
+		Assert.equals(inFn('return a?.b.c;'), fixed(inFn('return (a)?.b.c;')));
+	}
+
+	/** A receiver binding looser than `.`, a numeric literal and a null-safe chain keep their pair. */
+	@:pin('control')
+	@:killer('M-PARENS-RECEIVER-LOOSE-DROPPED')
+	public function testLooseReceiverKeepsItsParens(): Void {
+		for (receiver in ['a ?? b', 'cast x', 'a + b', 'a ? b : c', 'a?.b', '1', 'x : T'])
+			Assert.equals(0, violations(inFn('return ($receiver).y;')).length, receiver);
+	}
+
+	/** A pair inside a macro quotation reifies as a node, so the receiver arm leaves it. */
+	@:pin('control')
+	@:killer('M-PARENS-RECEIVER-QUOTED-DROPPED')
+	public function testReceiverInsideAQuotationKeepsItsParens(): Void {
+		Assert.equals(0, violations(inFn('return macro ([1, 2]).length;')).length);
+	}
+
+	/** A null-safe or force access on the receiver spine ends the whole chain on null, so the pair after it is meaning. */
+	@:pin('control')
+	@:killer('M-PARENS-RECEIVER-SHORT-CIRCUIT-DROPPED')
+	public function testReceiverChainWithANullSafeAccessKeepsItsParens(): Void {
+		for (receiver in ['a?.b.c', 'a?.b()', 'a?.b[0]', 'a!.b.c', 'a?.b(1).c'])
+			Assert.equals(0, violations(inFn('return ($receiver).d;')).length, receiver);
+		Assert.equals(inFn('return a.b.c.d;'), fixed(inFn('return (a.b.c).d;')));
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new RedundantParens(), src);
 	}

@@ -20,6 +20,7 @@ import anyparse.check.common.loops.DeadBinderCounterLoop;
 import anyparse.query.NominalTypes;
 import anyparse.check.common.control.BranchChain;
 import anyparse.query.Constructs;
+import anyparse.query.MemberKinds;
 
 /**
  * Which of the three loop directions a scan claims — disjoint by the sink: the
@@ -85,12 +86,9 @@ private typedef Seams = {
 	var notKind: Null<String>;
 	var intervalKind: Null<String>;
 	var callKind: Null<String>;
-	var newExprKind: Null<String>;
-	var fieldAccessKind: Null<String>;
-	var nullSafeAccessKind: Null<String>;
-	var forceFieldAccessKind: Null<String>;
-	var indexAccessKind: Null<String>;
-	var parenKind: Null<String>;
+
+	/** The expression kinds a postfix `.` binds directly onto — a receiver of one is spliced bare, any other is parenthesised. */
+	var postfixSafeKinds: Array<String>;
 
 	/**
 	 * The COUNT sink's spellings of a counter's step: the unary increments (`n++` / `++n`) and the
@@ -423,6 +421,11 @@ final class LambdaLoopScan {
 		return [];
 	}
 
+	/** Whether `kind` is a postfix / primary expression that `.exists(…)` binds directly onto; a looser iterable is wrapped. */
+	private static inline function postfixSafe(kind: String, s: Seams): Bool {
+		return s.postfixSafeKinds.contains(kind);
+	}
+
 	/**
 	 * The boolean literal `kind`'s loop returns or writes — `true` for `exists`, `false` for
 	 * `foreach` — or null for `count`, whose loop steps a counter and carries no literal at all.
@@ -513,12 +516,7 @@ final class LambdaLoopScan {
 			notKind: shape.notKind,
 			intervalKind: shape.intervalKind,
 			callKind: shape.callKind,
-			newExprKind: shape.newExprKind,
-			fieldAccessKind: shape.fieldAccessKind,
-			nullSafeAccessKind: shape.nullSafeAccessKind,
-			forceFieldAccessKind: shape.forceFieldAccessKind,
-			indexAccessKind: shape.indexAccessKind,
-			parenKind: shape.parenKind,
+			postfixSafeKinds: postfixSafeKinds(shape),
 			// The COUNT sink's step spellings; with none set that direction matches nothing.
 			incrementKinds: [ for (k in [(shape.postIncrKind: Null<String>), shape.preIncrKind]) if (k != null) k ],
 			addAssignKind: shape.addAssignKind,
@@ -1227,10 +1225,14 @@ final class LambdaLoopScan {
 		return safe ? src : '($src)';
 	}
 
-	/** Whether `kind` is a postfix / primary expression that `.exists(…)` binds directly onto; a looser iterable is wrapped. */
-	private static function postfixSafe(kind: String, s: Seams): Bool {
-		return kind == s.identKind || kind == s.fieldAccessKind || kind == s.nullSafeAccessKind || kind == s.forceFieldAccessKind
-			|| kind == s.indexAccessKind || kind == s.parenKind || kind == s.callKind || kind == s.newExprKind;
+	/**
+	 * The kinds a postfix `.` binds directly onto: the grammar's paren-free roots plus the null-safe and force
+	 * accesses, which a receiver keeps bare as the loop's iterable already read.
+	 */
+	private static function postfixSafeKinds(shape: RefShape): Array<String> {
+		final kinds: Array<String> = MemberKinds.parenFreeRootKinds(shape);
+		for (kind in [shape.nullSafeAccessKind, shape.forceFieldAccessKind]) if (kind != null && !kinds.contains(kind)) kinds.push(kind);
+		return kinds;
 	}
 
 	/** The head and every level nested below it, outermost first. */

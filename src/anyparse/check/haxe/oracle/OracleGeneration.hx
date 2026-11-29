@@ -377,7 +377,7 @@ final class OracleGeneration {
 
 	/** Why `run` of `group`'s command is not a usable generation, or null when it is. */
 	private static function failureOf(group: GenerationGroup, run: ProcessRun): Null<String> {
-		final output: String = quoted(('${run.out}\n${run.err}').trim());
+		final output: String = quoted('${run.out}\n${run.err}'.trim());
 		if (run.failure != '') return '${run.failure}$output';
 		if (run.status != 0) return '`${group.generate.command}` exited ${run.status}$output';
 		#if (sys || nodejs)
