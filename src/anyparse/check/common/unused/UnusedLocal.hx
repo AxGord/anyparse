@@ -187,9 +187,7 @@ final class UnusedLocal extends RuleBase implements VolatileMessage {
 	 * removed (`lineExtendedSpan`) so the batched `canonicalize` leaves no blank residue; a side-effecting initializer, and a binding
 	 * sharing its line with another, is skipped (no edit) with its `Violation.declineReason`, which `--fix` names in its ledger.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		if (tree == null) return edits;

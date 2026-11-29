@@ -320,9 +320,7 @@ final class PreferIfExpressionChain extends RuleBase implements QuotationAware {
 		} ];
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null) return [];
 		final file: String = violations.length == 0 ? '' : violations[0].file;

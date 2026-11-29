@@ -162,9 +162,7 @@ final class MisplacedTypeDoc extends RuleBase implements DefaultOff {
 	 * type's doc anchor. Re-derives the finding from `source` rather than reading the
 	 * reported spans: the edit needs the doc ANCHOR, which a `Violation` has no slot for.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null) return [];

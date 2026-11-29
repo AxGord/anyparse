@@ -1,7 +1,6 @@
 package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.ConfigAware;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.LintConfig.ConfigNote;
 import anyparse.check.common.design.threads.FieldWrites;

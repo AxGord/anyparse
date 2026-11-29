@@ -496,7 +496,7 @@ class InvertNegatedIfElseCheckTest extends Test {
 		return CheckFixture.violations(new InvertNegatedIfElse(), src);
 	}
 
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		final check: InvertNegatedIfElse = new InvertNegatedIfElse();
 		return CheckFixture.edits(check, src);
 	}

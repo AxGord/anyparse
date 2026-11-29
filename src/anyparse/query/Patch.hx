@@ -5,6 +5,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.LexicalRegions.LexRegionKind;
 import anyparse.query.ReplaceNode.ReplaceTarget;
+import anyparse.query.SourceComments.CommentTok;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
@@ -205,7 +206,7 @@ final class Patch {
 	 * comment sharing its line with preceding code trails THAT declaration, and a plain banner
 	 * comment is not documentation — the attribution `RefactorSupport.docExtendedSpan` applies.
 	 */
-	private static inline function isDocBlock(source: String, tok: { from: Int, to: Int, isLine: Bool }): Bool {
+	private static inline function isDocBlock(source: String, tok: CommentTok): Bool {
 		return !tok.isLine && SourceText.startsItsLine(source, tok.from) && source.fastCodeAt(tok.from + 2) == '*'.code;
 	}
 

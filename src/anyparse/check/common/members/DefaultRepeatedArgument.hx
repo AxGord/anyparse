@@ -199,9 +199,7 @@ final class DefaultRepeatedArgument extends RuleBase implements DefaultOff imple
 	}
 
 	/** Every edit lands through `crossFileFix` — the argument sites are in other files. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 
@@ -269,7 +267,7 @@ final class DefaultRepeatedArgument extends RuleBase implements DefaultOff imple
 	/** One plan's edits, grouped by the file each falls in. */
 	private static function slices(plan: Plan): Array<CrossFileEdits> {
 		final byFile: Map<String, Array<{ span: Span, text: String }>> = [];
-		inline function add(file: String, edit: { span: Span, text: String }): Void {
+		inline function add(file: String, edit: FixEdit): Void {
 			byFile.push(file, edit);
 		}
 		add(plan.declFile, { span: new Span(plan.paramEnd, plan.paramEnd), text: ' = ${plan.constant}' });

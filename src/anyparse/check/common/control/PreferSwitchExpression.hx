@@ -96,9 +96,7 @@ final class PreferSwitchExpression extends RuleBase {
 			: SwitchChain.violationsOf(files, plugin, config.seams, hostAccepts.bind(config.hosts), id(), messageFor);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final config: Null<Config> = configOf(plugin);
 		return config == null ? [] : SwitchChain.editsOf(source, violations, plugin, config.seams, hostAccepts.bind(config.hosts), index);
 	}

@@ -73,9 +73,7 @@ final class RedundantIsCheck extends RuleBase {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final isExprKind: Null<String> = plugin.refShape().isExprKind;
 		return isExprKind == null ? [] : CheckScan.simplifyConditionFixes(plugin, source, violations, [isExprKind], _ -> true);
 	}

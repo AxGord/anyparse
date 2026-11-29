@@ -1,6 +1,5 @@
 package anyparse.check.common.members;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.scan.CheckScan;
 import anyparse.check.scan.PropertyStorage;

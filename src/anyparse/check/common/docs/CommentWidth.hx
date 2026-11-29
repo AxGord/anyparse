@@ -140,9 +140,7 @@ final class CommentWidth extends RuleBase implements DefaultOff implements Volat
 	 * `wrapCommentBody`'s own contract and what keeps a whole-body edit justified by the findings
 	 * that asked for it rather than by the block it lands in.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = violations[0].file;
 		final metrics: Null<LayoutMetrics> = plugin.layoutMetrics(FormatConfigDiscovery.discover(file, _configNotes));

@@ -60,8 +60,8 @@ final class OracleAssistedRefusalTest extends Test {
 		final bad: Int = SOURCE.indexOf('"bbb"');
 		final goodFinding: Violation = finding(good);
 		final badFinding: Violation = finding(bad);
-		final goodEdit: { span: Span, text: String } = { span: new Span(good, good + 5), text: '"AAA"' };
-		final badEdit: { span: Span, text: String } = { span: new Span(bad, bad + 5), text: '"BBB' };
+		final goodEdit: FixEdit = { span: new Span(good, good + 5), text: '"AAA"' };
+		final badEdit: FixEdit = { span: new Span(bad, bad + 5), text: '"BBB' };
 		final whole: RuleEdits = group([goodFinding, badFinding], [goodEdit, badEdit]);
 		final parts: Array<RuleEdits> = [group([goodFinding], [goodEdit]), group([badFinding], [badEdit])];
 		final blamed: Array<String> = [];

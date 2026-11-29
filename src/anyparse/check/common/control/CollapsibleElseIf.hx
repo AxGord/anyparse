@@ -114,9 +114,7 @@ final class CollapsibleElseIf extends RuleBase implements QuotationAware {
 	 * set is re-derived from the tree, so a reported span that no longer names a
 	 * collapsible else block (a stale or foreign violation) produces no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, resolveSeams(plugin), (tree, seams) -> {
 			final byKey: Map<String, Span> = [];
 			for (span in collectElseBlockSpans(tree, source, seams)) byKey['${span.from}:${span.to}'] = span;

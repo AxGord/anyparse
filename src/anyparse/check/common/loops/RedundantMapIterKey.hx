@@ -75,9 +75,7 @@ final class RedundantMapIterKey extends RuleBase {
 	 * with a `declineReason`: a map's two iterators diverge once the body removes an entry or replaces a
 	 * value, and a type of unknown shape may have no `iterator()` at all.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = RunScan.oneFile(violations, RULE_ID);
 		return RunScan.editsWith(plugin, source, readSeams(plugin.refShape()), (tree, s) -> {

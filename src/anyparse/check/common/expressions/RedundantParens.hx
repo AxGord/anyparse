@@ -469,9 +469,7 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 	 * Unwrap each flagged paren chain: to nothing in a delimited position, to a
 	 * single pair anywhere else.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final shape: RefShape = plugin.refShape();
 		if (shape.parenKind == null) return [];

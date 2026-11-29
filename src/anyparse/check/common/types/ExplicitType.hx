@@ -1,6 +1,5 @@
 package anyparse.check.common.types;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.OracleAssisted;
 import anyparse.check.Check.OracleType;
 import anyparse.check.Check.TypeOracle;
@@ -171,9 +170,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * type the normalizer refuses. A parameter or field the compiler types `Dynamic`/`Any` is refused
 	 * as a local is (`LiteralInfer.admissibleLocal`).
 	 */
-	public function fixWithOracle(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, oracle: TypeOracle
-	): Array<{ span: Span, text: String }> {
+	public function fixWithOracle(source: String, violations: Array<Violation>, plugin: GrammarPlugin, oracle: TypeOracle): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final fields: Array<String> = shape.fieldDeclKinds ?? [];
 		final members: Array<String> = shape.memberDeclKinds ?? [];
@@ -247,9 +244,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * uncertain the fix skips. A missing non-Void return type is report-only HERE too, and is
 	 * picked up by `fixWithOracle` when the project configures a compiler oracle.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final fields: Array<String> = shape.fieldDeclKinds ?? [];
 		final params: Array<String> = shape.paramKinds ?? [];
@@ -331,7 +326,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * The annotation edit for ONE flagged function, or null when any gate fails. Split out of
 	 * `fixWithOracle` for the complexity budget; every `null` here leaves the finding report-only.
 	 */
-	private static function returnEdit(s: ReturnSeams, fn: QueryNode): Null<{ span: Span, text: String }> {
+	private static function returnEdit(s: ReturnSeams, fn: QueryNode): Null<FixEdit> {
 		final span: Null<Span> = fn.span;
 		final name: Null<String> = fn.name;
 		final v: Null<Violation> = span == null ? null : s.flagged['${span.from}:${span.to}'];
@@ -348,7 +343,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	}
 
 	/** The oracle-assisted edits for the flagged return type and parameters of the function `fn`. */
-	private static function functionOracleEdits(s: ReturnSeams, fn: QueryNode): Array<{ span: Span, text: String }> {
+	private static function functionOracleEdits(s: ReturnSeams, fn: QueryNode): Array<FixEdit> {
 		final out: Array<{ span: Span, text: String }> = [];
 		pushEdit(out, returnEdit(s, fn));
 		final own: Array<QueryNode> = [ for (c in fn.children) if (s.params.contains(c.kind)) c ];
@@ -360,9 +355,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * The annotation edit for the flagged parameter `param`, the `index`-th of `fn`, or null when any gate fails (the
 	 * finding's `declineReason` says which).
 	 */
-	private static function paramOracleEdit(
-		s: ReturnSeams, fn: QueryNode, param: QueryNode, index: Int
-	): Null<{ span: Span, text: String }> {
+	private static function paramOracleEdit(s: ReturnSeams, fn: QueryNode, param: QueryNode, index: Int): Null<FixEdit> {
 		final span: Null<Span> = param.span;
 		final fnSpan: Null<Span> = fn.span;
 		final v: Null<Violation> = span == null ? null : s.flagged['${span.from}:${span.to}'];
@@ -378,7 +371,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	}
 
 	/** The annotation edit for the flagged field `field`, or null when any gate fails (the finding's `declineReason` says which). */
-	private static function fieldOracleEdit(s: ReturnSeams, field: QueryNode): Null<{ span: Span, text: String }> {
+	private static function fieldOracleEdit(s: ReturnSeams, field: QueryNode): Null<FixEdit> {
 		final span: Null<Span> = field.span;
 		final v: Null<Violation> = span == null ? null : s.flagged['${span.from}:${span.to}'];
 		final name: Null<String> = field.name;
@@ -400,7 +393,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 */
 	private static function annotation(
 		s: ReturnSeams, v: Violation, answer: OracleType, at: Int, methodName: Null<String>, admissible: Bool
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		final raw: String = switch answer {
 			case Typed(type): type;
 			case Declined(reason): return decline(v, reason);
@@ -441,7 +434,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	}
 
 	/** Record `reason` on `v` and answer no edit. */
-	private static function decline(v: Violation, reason: String): Null<{ span: Span, text: String }> {
+	private static function decline(v: Violation, reason: String): Null<FixEdit> {
 		v.declineReason = reason;
 		return null;
 	}

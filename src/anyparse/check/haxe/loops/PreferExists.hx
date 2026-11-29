@@ -72,9 +72,7 @@ final class PreferExists extends HaxeRule implements DefaultOff implements Risky
 		return LambdaLoopScan.findings(files, plugin, LambdaLoopKind.Exists, RULE_ID);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixGrouped(source, violations, plugin, index).map(e -> { span: e.span, text: e.text });
 	}
 

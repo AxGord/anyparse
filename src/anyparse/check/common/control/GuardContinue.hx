@@ -197,9 +197,7 @@ final class GuardContinue extends RuleBase {
 	}
 
 	/** De-nest each flagged trailing `if` into an `if (!cond) continue;` guard, replacing the `if` statement. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final build: Null<Constructs> = plugin.constructs();
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final byIf: Map<String, Candidate> = [];
@@ -632,7 +630,7 @@ final class GuardContinue extends RuleBase {
 	private static function editFor(
 		m: Candidate, source: String, regions: () -> Array<LexRegion>, s: Seams, build: Null<Constructs>,
 		?types: (QueryNode) -> Null<String>
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		final cut: Null<GuardSplice> = GuardScan.splice(m, source, regions, s.negation, s.support, types);
 		if (cut == null || build == null) return null;
 		var to: Int = cut.ifSpan.to;

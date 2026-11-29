@@ -21,56 +21,56 @@ class SpanTest extends Test {
 
 	private function testLineColAtStart(): Void {
 		final s: Span = new Span(0, 0);
-		final p: { line: Int, col: Int } = s.lineCol('hello\nworld');
+		final p: Position = s.lineCol('hello\nworld');
 		Assert.equals(1, p.line);
 		Assert.equals(1, p.col);
 	}
 
 	private function testLineColMidFirstLine(): Void {
 		final s: Span = new Span(3, 3);
-		final p: { line: Int, col: Int } = s.lineCol('hello\nworld');
+		final p: Position = s.lineCol('hello\nworld');
 		Assert.equals(1, p.line);
 		Assert.equals(4, p.col);
 	}
 
 	private function testLineColAtNewline(): Void {
 		final s: Span = new Span(5, 5);
-		final p: { line: Int, col: Int } = s.lineCol('hello\nworld');
+		final p: Position = s.lineCol('hello\nworld');
 		Assert.equals(1, p.line);
 		Assert.equals(6, p.col);
 	}
 
 	private function testLineColAfterNewline(): Void {
 		final s: Span = new Span(6, 6);
-		final p: { line: Int, col: Int } = s.lineCol('hello\nworld');
+		final p: Position = s.lineCol('hello\nworld');
 		Assert.equals(2, p.line);
 		Assert.equals(1, p.col);
 	}
 
 	private function testLineColMidSecondLine(): Void {
 		final s: Span = new Span(8, 8);
-		final p: { line: Int, col: Int } = s.lineCol('hello\nworld');
+		final p: Position = s.lineCol('hello\nworld');
 		Assert.equals(2, p.line);
 		Assert.equals(3, p.col);
 	}
 
 	private function testLineColMultipleNewlines(): Void {
 		final s: Span = new Span(4, 4);
-		final p: { line: Int, col: Int } = s.lineCol('a\nb\nc\nd');
+		final p: Position = s.lineCol('a\nb\nc\nd');
 		Assert.equals(3, p.line);
 		Assert.equals(1, p.col);
 	}
 
 	private function testLineColPastEnd(): Void {
 		final s: Span = new Span(100, 100);
-		final p: { line: Int, col: Int } = s.lineCol('hello\nworld');
+		final p: Position = s.lineCol('hello\nworld');
 		Assert.equals(2, p.line);
 		Assert.equals(6, p.col);
 	}
 
 	private function testLineColEmptySource(): Void {
 		final s: Span = new Span(0, 0);
-		final p: { line: Int, col: Int } = s.lineCol('');
+		final p: Position = s.lineCol('');
 		Assert.equals(1, p.line);
 		Assert.equals(1, p.col);
 	}
@@ -160,7 +160,7 @@ class SpanTest extends Test {
 		// offsetOf is the inverse of lineCol for in-range offsets.
 		final source: String = 'abc\nde\nfghi';
 		for (off in [0, 1, 3, 4, 6, 7, 10]) {
-			final p: { line: Int, col: Int } = new Span(off, off).lineCol(source);
+			final p: Position = new Span(off, off).lineCol(source);
 			Assert.equals(off, Span.offsetOf(source, p.line, p.col), 'round-trip failed at offset $off');
 		}
 	}

@@ -96,9 +96,7 @@ final class UnnecessaryBlock extends RuleBase {
 	 * bytes between the braces, for the caller to canonicalize. Comments anywhere inside the braces sit in that
 	 * slice and survive verbatim.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, resolveSeams(plugin), (tree, seams) -> {
 			final approved: Map<String, Bool> = [];
 			for (block in unwrappable(tree, seams, true)) {

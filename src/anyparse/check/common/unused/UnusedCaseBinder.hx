@@ -137,9 +137,7 @@ final class UnusedCaseBinder extends RuleBase {
 	 * because only a candidate whose span a violation reports is ever applied, and every
 	 * reported span came from the stricter set.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<CaseSeams> = CasePatternScan.seamsOf(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final resolved: CaseSeams = seams;

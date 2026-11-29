@@ -1,6 +1,5 @@
 package anyparse.check.common.nullsafety;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TailValueScan;

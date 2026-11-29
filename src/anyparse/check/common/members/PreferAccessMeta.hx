@@ -1,7 +1,6 @@
 package anyparse.check.common.members;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.scan.OperandBinder;
 import anyparse.query.AddMeta;

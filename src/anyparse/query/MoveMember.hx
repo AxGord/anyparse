@@ -360,9 +360,7 @@ final class MoveMember {
 	 * expression position — sound here because the substituted text is always a dotted
 	 * identifier chain, never an arbitrary expression.
 	 */
-	private static inline function qualifyEdit(
-		hit: BareHit, owner: Null<Built>, build: Null<Constructs>
-	): Null<{ span: Span, text: String }> {
+	private static inline function qualifyEdit(hit: BareHit, owner: Null<Built>, build: Null<Constructs>): Null<FixEdit> {
 		return nameQualifyEdit(hit.offset, hit.interp, hit.m.name, owner, build);
 	}
 
@@ -646,7 +644,7 @@ final class MoveMember {
 				final at: Span = hit.span;
 				final inCut: Bool = file == prep.srcFile && insideAnyCut(prep, at.from);
 				final inDest: Bool = file == prep.destFile && at.from >= prep.destDecl.fullSpan.from && at.to <= prep.destDecl.fullSpan.to;
-				final edit: { span: Span, text: String } = (inCut || inDest) && landsBare(prep, source, tree, at, m.name)
+				final edit: FixEdit = (inCut || inDest) && landsBare(prep, source, tree, at, m.name)
 					? { span: new Span(at.from, at.to + 1), text: '' }
 					: { span: at, text: hit.text };
 				if (inCut) {
@@ -680,7 +678,7 @@ final class MoveMember {
 			if (info == null || prep.index.typing.bareBinding(info, prep.srcTypeName, canonical) != Same) continue;
 			final comments: Array<Span> = SourceComments.collectCommentRegions(plugin.lexicalRegions(source));
 			for (at in DocMemberRefs.typeSpans(source, comments, prep.srcTypeName, memberName)) {
-				final edit: { span: Span, text: String } = { span: at, text: prep.destTypeName };
+				final edit: FixEdit = { span: at, text: prep.destTypeName };
 				if (file == prep.srcFile && insideAnyCut(prep, at.from))
 					movedTextEdits.push(edit);
 				else
@@ -793,7 +791,7 @@ final class MoveMember {
 	 */
 	private static function nameQualifyEdit(
 		offset: Int, interp: Null<Span>, name: String, owner: Null<Built>, build: Null<Constructs>
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		if (build == null || owner == null) return null;
 		if (interp == null) return build.qualifying(owner, name, offset);
 		final reference: Null<Built> = build.qualified(owner, name);

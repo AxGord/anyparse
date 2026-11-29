@@ -1,7 +1,6 @@
 package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.scan.PlainReadProof;

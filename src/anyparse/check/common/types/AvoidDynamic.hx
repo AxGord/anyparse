@@ -1,7 +1,6 @@
 package anyparse.check.common.types;
 
 import anyparse.check.Check.ConfigAware;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.GroupedEdit;
 import anyparse.check.Check.GroupedFix;
 import anyparse.check.Check.OptionKeyed;

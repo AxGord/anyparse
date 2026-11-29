@@ -1,6 +1,5 @@
 package anyparse.check.common.types;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberLookup.SupertypeProof;
 import anyparse.query.NodeShape;

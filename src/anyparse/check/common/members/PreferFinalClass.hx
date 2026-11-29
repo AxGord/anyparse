@@ -114,9 +114,7 @@ final class PreferFinalClass extends RuleBase implements ConfigAware implements 
 	 * keyed to the still-present meta span (a guard against any stale span) and its decl
 	 * position is re-derived from the same source.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		for (v in violations) if (handedOff(v)) v.declineReason = RISKY_ARM;
 		return RunScan.editsWith(plugin, source, resolveSeams(plugin), (tree, seams) -> {
 			final byKey: Map<String, Candidate> = [];
@@ -132,9 +130,7 @@ final class PreferFinalClass extends RuleBase implements ConfigAware implements 
 		return violations.filter(handedOff);
 	}
 
-	public function riskyFix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function riskyFix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (v in violations) {
 			final at: Null<Span> = v.span;
@@ -224,7 +220,7 @@ final class PreferFinalClass extends RuleBase implements ConfigAware implements 
 	 * zero-width insert adjacent to the deletion would be dropped by the edit-dedup), else as
 	 * two disjoint edits so a doc comment or another meta sitting between is preserved.
 	 */
-	private static function editsFor(c: Candidate, source: String): Array<{ span: Span, text: String }> {
+	private static function editsFor(c: Candidate, source: String): Array<FixEdit> {
 		final metaFrom: Int = c.metaSpan.from;
 		final cutTo: Int = firstNonWs(source, c.metaSpan.to);
 		return if (c.redundant)

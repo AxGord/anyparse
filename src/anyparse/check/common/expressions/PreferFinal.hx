@@ -1,6 +1,5 @@
 package anyparse.check.common.expressions;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.query.Constructs;
 import anyparse.query.CtorFieldWrite;
 import anyparse.query.IndexScope;
@@ -110,9 +109,7 @@ final class PreferFinal extends RuleBase {
 	 * (a guard against any unexpected span — `substring` clamps, so a span near
 	 * EOF simply fails the equality).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final constructs: Null<Constructs> = plugin.constructs();
 		return constructs == null ? [] : [ for (v in violations) {
 			final span: Null<Span> = v.span;

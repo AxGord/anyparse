@@ -322,9 +322,7 @@ final class RedundantReplaceLoop extends RuleBase implements DefaultOff {
 	}
 
 	/** Collapse each ARM-A (fixable) violation's whole `while` loop to its single body statement, verbatim. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		return seams == null ? [] : RunScan.editsWith(plugin, source, RunScan.typeInfoOf(plugin), (tree, typed) -> {
 			final declaredTypes: Map<Int, String> = typed.declaredTypes(source);

@@ -107,9 +107,7 @@ final class ListenerSymmetry extends RuleBase {
 	 * `Violation.declineReason` is for a fix that exists and withheld itself. Until one of the two moves,
 	 * the honest state is an empty `fix` and this paragraph.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

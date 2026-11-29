@@ -77,9 +77,7 @@ final class PreferSwitch extends RuleBase {
 		return seams == null ? [] : SwitchChain.violationsOf(files, plugin, seams, anyHost, id(), messageFor);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<ChainSeams> = seamsOf(plugin);
 		return seams == null ? [] : SwitchChain.editsOf(source, violations, plugin, seams, anyHost, index);
 	}

@@ -188,9 +188,7 @@ final class PreferLocalFunction extends RuleBase {
 	}
 
 	/** Emit each flagged site's edit batch — the declaration removal, the hoist, and the collapsed assignment. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, s) -> {
 			final wanted: Set<String> = new Set<String>();
 			for (v in violations) {

@@ -1,7 +1,6 @@
 package anyparse.check.common.expressions;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyArm;
 import anyparse.check.Check.RiskyCrossFileEdit;
 import anyparse.check.scan.CheckScan;
@@ -324,9 +323,7 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 	}
 
 	/** Replace each flagged lambda with the callee expression it forwards to. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		for (v in violations) if (isStd(v)) decline(v);
 		return replaceWithCallee(source, violations.filter(v -> !isStd(v)), plugin);
 	}
@@ -336,9 +333,7 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 	}
 
 	/** The std callees' reductions — the same rewrite as `fix`, applied only where the compiler oracle confirms it compiles. */
-	public function riskyFix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function riskyFix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return replaceWithCallee(source, violations, plugin);
 	}
 

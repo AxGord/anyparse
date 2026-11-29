@@ -60,9 +60,7 @@ private class TableFake implements Check implements RiskyFix {
 		} ];
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [ for (entry in _table) {
 			final at: Int = source.indexOf(entry.find);
 			if (at < 0) throw new Exception('the fixture no longer contains ${entry.find}');

@@ -1499,7 +1499,7 @@
 			"name": "M-PET-AMBIGUOUS",
 			"type": "anyparse.check.common.design.PreferExistingTypedef",
 			"method": "judge",
-			"find": "equal.length > 1",
+			"find": "named.length > 1",
 			"replace": "false",
 			"note": "a shape two typedefs spell is rewritten to the first one"
 		},
@@ -1946,6 +1946,38 @@
 			"find": "shape.foreach(name -> own.contains(name))",
 			"replace": "true",
 			"note": "a type with as many mutable fields as the typedef counts as the typedef spelled inline whatever their names, so an unrelated structure type withholds it"
+		},
+		{
+			"name": "M-PET-NAMEABLE",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "nameableFrom",
+			"find": "!a.moduleOnly || a.raw.file == file",
+			"replace": "true",
+			"note": "a typedef private to another module makes a public twin ambiguous"
+		},
+		{
+			"name": "M-PET-OWN",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "nameableFrom",
+			"find": "if (own.length == 1) return own;",
+			"replace": "",
+			"note": "the file's own typedef is ambiguous with a public twin"
+		},
+		{
+			"name": "M-PET-SUPER-DEPTH",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "visibleFrom",
+			"find": "raws: found.type.supertypesRaw",
+			"replace": "raws: []",
+			"note": "only a direct supertype that spells the typedef makes it visible"
+		},
+		{
+			"name": "M-PET-ALL-PRIVATE",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "nameableFrom",
+			"find": "[equal[0]]",
+			"replace": "equal",
+			"note": "two typedefs private to other modules are reported ambiguous instead of private"
 		}
 	]
 }

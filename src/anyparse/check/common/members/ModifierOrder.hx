@@ -73,9 +73,7 @@ final class ModifierOrder extends RuleBase {
 	 * move. Re-parses `source`, and emits edits only for a run whose start offset
 	 * matches a passed violation (so a config-filtered finding is not silently fixed).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final order: Array<String> = shape.modifierOrderKinds ?? [];
 		final members: Array<String> = shape.memberDeclKinds ?? [];

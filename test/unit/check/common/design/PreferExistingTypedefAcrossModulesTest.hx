@@ -54,6 +54,23 @@ class PreferExistingTypedefAcrossModulesTest extends Test {
 		Assert.equals(0, fixGroups(check, [export(), other, implementation()], found).length);
 	}
 
+	/** The interface a supertype extends spells the typedef: the file accepted that coupling at any depth of its chain. */
+	@:pin('control')
+	@:killer('M-PET-SUPER-DEPTH')
+	public function testASupertypesOwnSupertypeMakesTheTypedefVisible(): Void {
+		final spelling: SourceEntry = {
+			file: 'src/c/api/Sizing.hx',
+			source: 'package c.api;\n\nimport a.media.Export.OutputSize;\n\ninterface Sizing {\n\tfunction size(): OutputSize;\n}\n'
+		};
+		final sub: SourceEntry = { file: 'src/c/api/Sub.hx', source: 'package c.api;\n\ninterface Sub extends Sizing {}\n' };
+		final impl: SourceEntry = {
+			file: 'src/b/scene/Impl.hx',
+			source: 'package b.scene;\n\nimport c.api.Sub;\n\nclass Impl implements Sub {\n\tpublic function size(): $SIZE return null;\n'
+				+ '}\n'
+		};
+		Assert.isTrue(fixed([export(), spelling, sub, impl], 'src/b/scene/Impl.hx').contains('size(): OutputSize'));
+	}
+
 	@:pin('control')
 	@:killer('M-PET-ACROSS-OPTION')
 	public function testAcrossModulesRestoresTheRewriteOfAnUnrelatedTypedef(): Void {

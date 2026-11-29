@@ -1,6 +1,5 @@
 package anyparse.check.common.members;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.query.SymbolIndex;
 
 /**

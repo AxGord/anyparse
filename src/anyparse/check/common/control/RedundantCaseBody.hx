@@ -131,9 +131,7 @@ final class RedundantCaseBody extends RuleBase {
 	 * and a subsume claiming one middle arm) are reduced to the document-earliest, the loser
 	 * firing on the next fixed-point pass.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<CaseSeams> = CasePatternScan.seamsOf(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final resolved: CaseSeams = seams;

@@ -1,7 +1,6 @@
 package anyparse.check.common.design;
 
 import anyparse.check.Check.ConfigAware;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.VolatileMessage;
 import anyparse.check.scan.PurityScan;

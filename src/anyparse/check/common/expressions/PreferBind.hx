@@ -103,9 +103,7 @@ final class PreferBind extends RuleBase {
 	}
 
 	/** Rewrite each flagged `() -> callee(args)` to `callee.bind(args)`. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null) return [];
 		final file: String = violations.length == 0 ? '' : violations[0].file;
@@ -161,7 +159,7 @@ final class PreferBind extends RuleBase {
 	/** Every bindable lambda under `tree` with its rewrite — the outermost one of a nest only. */
 	private static function matches(
 		tree: QueryNode, file: String, source: String, seams: Seams, plugin: GrammarPlugin, index: String -> Null<SymbolIndex>
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		final out: Array<{ span: Span, text: String }> = [];
 		walk(tree, source, contextOf(tree, file, source, seams, plugin, index), out);
 		return out;

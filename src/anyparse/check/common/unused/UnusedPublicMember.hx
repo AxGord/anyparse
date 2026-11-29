@@ -331,9 +331,7 @@ final class UnusedPublicMember extends RuleBase implements DefaultOff implements
 	 * yields no edit. As a `RiskyFix` these edits reach the tree only through the compiler
 	 * oracle's typecheck-and-revert pipeline.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return CheckScan.deleteMembersFix(plugin, source, violations, _deletable);
 	}
 

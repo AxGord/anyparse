@@ -242,14 +242,17 @@ the same type. A nested structure written with its fields in another order is no
 never an occurrence.
 
 The rewrite is offered only for a typedef the file already sees: the typedef's own package, an import of its module or
-of the type, or a typedef that an interface (or superclass) of the file's types spells in its own source. A typedef of an
+of the type, or a typedef that a supertype of the file's types spells in its own source, at any depth of the chain (the
+interface a superclass implements, an interface an interface extends). A typedef of an
 unrelated module that agrees on shape by chance stays a finding without a fix, saying `matches <path> by shape; name it
 if it means the same thing` — naming it couples the two types, a decision for the author. `"acrossModules": true` (per
 file; default `false`) restores the rewrite to any typedef of the run.
 
-Reported but not rewritten, the message naming why: two or more typedefs have the structure (ambiguous), the typedef
-carries metadata (`@:structInit` included), is declared under `#if`, has type parameters, or is `private` to another
-module. The rule sees only the typedefs among the files of the run, so lint the whole project: one file alone finds no
+Only a typedef the file may name is a candidate: one `private` to another module makes no public twin ambiguous, and
+the file's own typedef of the structure is the name over any twin declared elsewhere. Reported but not rewritten, the
+message naming why: two or more nameable typedefs have the structure (ambiguous), the typedef carries metadata
+(`@:structInit` included), is declared under `#if`, has type parameters, or is `private` to another module — also when
+every typedef of the structure is, which the message reports as `private`, not ambiguous. The rule sees only the typedefs among the files of the run, so lint the whole project: one file alone finds no
 typedef declared elsewhere. `anon-type-dup` counts the repeats of a structure no typedef names yet.
 
 ## `prefer-final-typedef-fields`

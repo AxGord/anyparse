@@ -323,9 +323,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 	 * middle one — are de-overlapped by `dropContainedEdits`, so one pass deepens one
 	 * level and the next pass deepens the one below it.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final resolved: Seams = seams;

@@ -102,9 +102,7 @@ final class DocLength extends RuleBase implements ConfigAware implements Default
 	}
 
 	/** No edit: which sentences are the contract and which are the essay is the whole of the work. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

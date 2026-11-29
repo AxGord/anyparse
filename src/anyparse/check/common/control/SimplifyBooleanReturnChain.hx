@@ -78,9 +78,7 @@ final class SimplifyBooleanReturnChain extends RuleBase {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final ctx: Null<Ctx> = context(plugin);
 		final build: Null<Constructs> = plugin.constructs();
 		return ctx == null || build == null || violations.length == 0

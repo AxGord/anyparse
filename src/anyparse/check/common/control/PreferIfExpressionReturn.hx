@@ -243,9 +243,7 @@ final class PreferIfExpressionReturn extends RuleBase implements QuotationAware 
 		}, CheckScan.parseBranchAwareOrNull);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin.refShape());
 		if (seams == null) return [];
 		// ONE branch-aware parse for both arms, the projection `run` reports from: the cascade arm needs
@@ -667,7 +665,7 @@ final class PreferIfExpressionReturn extends RuleBase implements QuotationAware 
 	}
 
 	/** Build the `return if (c1) a else if (c2) b … else n;` edit replacing the whole head-`if` span. */
-	private static function buildEdit(m: Match, source: String, span: Span, s: Seams, emit: Emit): { span: Span, text: String } {
+	private static function buildEdit(m: Match, source: String, span: Span, s: Seams, emit: Emit): FixEdit {
 		final merge: Null<Merge> = m.merge;
 		if (merge != null) return mergedEdit(m, merge, source, s, emit);
 		final built: Array<{ cond: String, value: String }> = m.pairs.map(p -> {
@@ -686,7 +684,7 @@ final class PreferIfExpressionReturn extends RuleBase implements QuotationAware 
 	 * that sat in an `if (…)` or `?:` slot may bind looser than the operator it now meets, and gains a
 	 * pair exactly there.
 	 */
-	private static function mergedEdit(m: Match, merge: Merge, source: String, s: Seams, emit: Emit): { span: Span, text: String } {
+	private static function mergedEdit(m: Match, merge: Merge, source: String, s: Seams, emit: Emit): FixEdit {
 		final rung: Int = merge.from;
 		final first: String = switch merge.shape {
 			case Leading: text(source, m.pairs[rung].cond);

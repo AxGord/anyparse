@@ -203,9 +203,7 @@ final class MissingVisibility extends RuleBase {
 	 * extern half outright, so that arm only matters for a caller passing a hand-built
 	 * violation list. No default keyword set → report-only.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final resolved: Null<Seams> = resolveSeams(plugin);
 		if (resolved == null) return [];
 		// Re-bound to non-null locals: strict null-safety narrowing does not reach into an

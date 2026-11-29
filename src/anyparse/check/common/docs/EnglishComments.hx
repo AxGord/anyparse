@@ -66,9 +66,7 @@ final class EnglishComments extends RuleBase implements NoAutofix {
 	}
 
 	/** Report-only — translating a comment into English is a human task, not a mechanical rewrite. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

@@ -136,9 +136,7 @@ final class InvertNegatedIfElse extends RuleBase implements ConfigAware implemen
 	 * else branch source. The flagged node is recovered by span; a re-validation guards the
 	 * independent `fix` parse. Unset seams make `fix` a no-op.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = violations[0].file;
 		final resolved: Null<Seams> = resolveSeams(plugin, [{ file: file, source: source }], _resolveConfig, index);

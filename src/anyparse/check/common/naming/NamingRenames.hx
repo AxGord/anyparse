@@ -381,7 +381,7 @@ class RenameRefusal {
 	 * answers, so a whole-scope refusal that returns it silently is indistinguishable from a rule
 	 * that cannot fix at all — which is exactly the reading this rule's 231-finding zero drew.
 	 */
-	public static function all(violations: Array<Violation>, reason: String): Array<{ span: Span, text: String }> {
+	public static function all(violations: Array<Violation>, reason: String): Array<FixEdit> {
 		for (v in violations) v.declineReason = reason;
 		return [];
 	}
@@ -635,7 +635,7 @@ final class NamingRenames {
 	private static function qualifyCapturedEdits(
 		source: String, tree: QueryNode, declFrom: Int, renameSpans: Array<Span>, newName: String, shape: RefShape, plugin: GrammarPlugin,
 		edits: Array<{ span: Span, text: String }>, resolutionIndex: Null<SymbolIndex>, file: String
-	): Null<Array<{ span: Span, text: String }>> {
+	): Null<Array<FixEdit>> {
 		final self: Null<String> = shape.selfReferenceText;
 		if (self == null) return null;
 		// The resolver-only subset: `renameSpans` may additionally carry a comment-along mention.

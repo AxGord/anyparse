@@ -137,9 +137,7 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 	}
 
 	/** No edit: which sentence survives the numbers is a judgement, not a rewrite. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

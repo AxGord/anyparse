@@ -76,9 +76,7 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 	}
 
 	/** Rewrite each flagged null-guard ternary to `<guarded> ?? <fallback>`. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final typed: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		return RunScan.editsWith(plugin, source, seamsOf(shape), (rootNode, seams) -> {

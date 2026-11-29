@@ -397,9 +397,7 @@ final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
 	 * right-hand side that stays put, which is exactly the reordering the chain exists
 	 * to prevent.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixNoted(source, violations, plugin, index).edits;
 	}
 

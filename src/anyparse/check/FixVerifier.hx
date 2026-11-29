@@ -1,6 +1,7 @@
 package anyparse.check;
 
 import anyparse.check.Check.ConfigAware;
+import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.GroupedEdit;
 import anyparse.check.Check.GroupedFix;
 import anyparse.check.Check.NameOracleAware;
@@ -1094,9 +1095,7 @@ final class FixVerifier {
 	 * `span.from`, so two edits sharing a `from` (two zero-width insertions at one anchor)
 	 * still resolve by input order.
 	 */
-	private static function editsOfUnits(
-		edits: Array<GroupedEdit>, units: Array<Array<Int>>, unitIndices: Array<Int>
-	): Array<{ span: Span, text: String }> {
+	private static function editsOfUnits(edits: Array<GroupedEdit>, units: Array<Array<Int>>, unitIndices: Array<Int>): Array<FixEdit> {
 		final flat: Array<Int> = [ for (u in unitIndices) for (i in units[u]) i ];
 		flat.sort(Compare.compareInt);
 		return flat.map(i -> { span: edits[i].span, text: edits[i].text });
@@ -1105,7 +1104,7 @@ final class FixVerifier {
 	/** The flat edits `check` proposes for `own` in `source`: a `RiskyArm`'s risky arm, every other check's `fix`. */
 	private static function flatFix(
 		check: Check, source: String, own: Array<Violation>, plugin: GrammarPlugin, index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		return check is RiskyArm ? (cast check: RiskyArm).riskyFix(source, own, plugin, index) : check.fix(source, own, plugin, index);
 	}
 

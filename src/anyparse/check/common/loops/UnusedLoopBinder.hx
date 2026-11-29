@@ -1,7 +1,6 @@
 package anyparse.check.common.loops;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.common.loops.ValueIterationProof.ValueIteration;
 import anyparse.check.scan.NativeCodeScan;
 import anyparse.query.CanonicalEdit;

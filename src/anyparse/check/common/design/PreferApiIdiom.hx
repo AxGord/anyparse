@@ -2,7 +2,6 @@ package anyparse.check.common.design;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.FileGated;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.design.ConfiguredTypes.OwnedMember;
 import anyparse.check.common.design.RuleDeclaration.IdiomSpec;
@@ -198,9 +197,7 @@ final class PreferApiIdiom extends RuleBase implements ConfigAware implements Fi
 	 * Re-derive every site against the plugin's resolution index — the scope `run` proved the gates on — and rewrite the
 	 * ones a violation names. The narrower report index `index` is the fallback for a plugin carrying no resolution scope.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = RunScan.oneFile(violations, RULE_ID);
 		final seams: Null<Seams> = readSeams(plugin);

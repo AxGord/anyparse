@@ -115,9 +115,7 @@ final class SingleUseLocalFunction extends RuleBase {
 	 * Each flagged function's two edits: the declaration deleted, the reference replaced by the lambda. A function declared
 	 * inside another flagged one rides in the outer lambda as written, its own edits dropped as contained, and waits a pass.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.matchedEdits(
 			plugin, source, readSeams(plugin), violations, index,
 			(tree, s, symbols, file) -> collect(scanOf(file, source, tree, plugin, symbols), s),

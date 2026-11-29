@@ -100,9 +100,7 @@ final class SwallowedException extends RuleBase implements NoAutofix {
 	}
 
 	/** Report-only — resolving a swallowed exception (handle it, or rethrow) is a human decision. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

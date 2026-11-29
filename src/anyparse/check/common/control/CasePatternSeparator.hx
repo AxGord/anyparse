@@ -132,9 +132,7 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 	 * edit span stays one character all the same — widening it to swallow the preceding whitespace
 	 * would rejoin lines inside exactly the regions whose layout a user pinned on purpose.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return violations.length == 0 ? [] : RunScan.editsWith(plugin, source, seamsOf(plugin), (tree, seams) -> {
 			final byKey: Map<String, QueryNode> = [];
 			MemberKinds.indexNodesByKind(tree, [seams.scan.caseBranchKind], byKey);
@@ -273,7 +271,7 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 	 * the chain flattened so a left-nested `A | B | C` yields both. Empty when ANY seam cannot be
 	 * pinned: the branch then stays report-only rather than half-rewritten.
 	 */
-	private static function commaEdits(seams: SeparatorSeams, source: String, branch: QueryNode): Array<{ span: Span, text: String }> {
+	private static function commaEdits(seams: SeparatorSeams, source: String, branch: QueryNode): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (pattern in CasePatternScan.patternRun(seams.scan, branch)) {
 			final root: Null<QueryNode> = orRootOf(seams, pattern);
@@ -291,7 +289,7 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 	 * The `,` to `|` edits for `branch` — one per gap between consecutive top-level patterns.
 	 * Empty when any gap cannot be pinned, on the same all-or-nothing terms as `commaEdits`.
 	 */
-	private static function pipeEdits(seams: SeparatorSeams, source: String, branch: QueryNode): Array<{ span: Span, text: String }> {
+	private static function pipeEdits(seams: SeparatorSeams, source: String, branch: QueryNode): Array<FixEdit> {
 		return seamEdits(source, CasePatternScan.patternRun(seams.scan, branch), COMMA, '|') ?? [];
 	}
 
@@ -301,9 +299,7 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 	 * a caller must be able to tell "nothing to do here" from "this label refused a rewrite" — a
 	 * half-respelled label is worse than an unfixed one.
 	 */
-	private static function seamEdits(
-		source: String, nodes: Array<QueryNode>, separator: Int, text: String
-	): Null<Array<{ span: Span, text: String }>> {
+	private static function seamEdits(source: String, nodes: Array<QueryNode>, separator: Int, text: String): Null<Array<FixEdit>> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (i in 1...nodes.length) {
 			final at: Null<Int> = seamOf(source, nodes[i - 1], nodes[i], separator);

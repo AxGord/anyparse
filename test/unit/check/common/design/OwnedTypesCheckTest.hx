@@ -299,7 +299,7 @@ class OwnedTypesCheckTest extends Test {
 	}
 
 	/** The fixture project — the owned type, a subtype of it, a same-named type elsewhere — plus `extra`. */
-	private static function project(extra: Array<{ file: String, source: String }>): Array<{ file: String, source: String }> {
+	private static function project(extra: Array<{ file: String, source: String }>): Array<FixtureFile> {
 		return [
 			{ file: 'a/Owned.hx', source: OWNED },
 			{ file: 'a/Sub.hx', source: SUB },

@@ -49,9 +49,7 @@ private class LiteralRewriteCheck implements Check implements RiskyFix {
 		return out;
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (violation in violations) {
 			final span: Null<Span> = violation.span;

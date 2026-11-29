@@ -1,7 +1,6 @@
 package anyparse.check.common.control;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.BranchChain.ChainSeams;
 import anyparse.check.scan.IfExpressionChain;

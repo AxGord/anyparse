@@ -210,9 +210,7 @@ final class DeadStore extends RuleBase {
 	 * assignment / `++` / `--`) is left as a finding. `fix` never re-derives liveness — it acts on
 	 * `run`'s spans, filtered by deletion-safety.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final assignKind: Null<String> = shape.assignKind;
 		final mutableDeclKinds: Array<String> = shape.mutableLocalDeclKinds ?? [];

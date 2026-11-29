@@ -76,9 +76,7 @@ final class RedundantThis extends RuleBase {
 	}
 
 	/** Drop the `this.` qualifier of each flagged access, leaving the bare field name. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final ctx: Null<Ctx> = context(plugin);
 		return ctx == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [ctx.fieldAccessKind], (node, span) -> {
 			if (!isThisAccess(node, ctx)) return null;

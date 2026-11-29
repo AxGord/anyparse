@@ -156,9 +156,7 @@ final class SimplifyNegatedCompound extends RuleBase {
 	 * recomputed from `source` under the same gates `run` applied, so a finding whose site no
 	 * longer qualifies (an earlier check's edit in the same batch changed it) yields no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return violations.length == 0 ? []
 			: RunScan.editsWith(plugin, source, readSeams(plugin, [{ file: violations[0].file, source: source }]), (tree, seams) -> {
 				final s: Seams = seams;

@@ -75,9 +75,7 @@ final class AlwaysNullComparison extends RuleBase {
 	 * `RiskyFix` and this one is not, so the same edits would land unverified on a run with no compiler
 	 * oracle.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

@@ -2,7 +2,6 @@ package anyparse.check.common.types;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.NoAutofix;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.types.DynamicShape.DynCtx;

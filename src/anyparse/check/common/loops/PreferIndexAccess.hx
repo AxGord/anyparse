@@ -158,9 +158,7 @@ final class PreferIndexAccess extends RuleBase {
 	}
 
 	/** Rewrite each flagged `get` to `m[k]` and each statement-position `set` to `m[k] = v`, trusting `run`'s validated spans. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, config(plugin), (tree, cfg) -> {
 			final byKey: Map<String, Match> = [];
 			collect(tree, null, cfg, structuralMatch.bind(_, _, cfg), m -> byKey['${m.callSpan.from}:${m.callSpan.to}'] = m);

@@ -1,6 +1,5 @@
 package anyparse.check.common.expressions;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.query.SymbolIndex;
 
 using StringTools;

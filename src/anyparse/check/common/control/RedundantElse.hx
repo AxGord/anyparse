@@ -149,9 +149,7 @@ final class RedundantElse extends RuleBase implements QuotationAware {
 	 * `dropContainedEdits` keeps a single non-overlapping edit when a flagged `if`
 	 * sits inside another's de-nested run. Needs `ControlFlowSupport`.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, resolveSeams(plugin), (tree, seams) -> {
 			final flagged: Array<String> = RunScan.spanKeys(violations);
 			final edits: Array<{ span: Span, text: String }> = [];

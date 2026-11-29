@@ -121,9 +121,7 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 * logging-only catch's variable to the project's catch-variable name and rewrites its logging uses. A body that reads or
 	 * propagates the raw value stays a finding.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams = readKinds(plugin);
 		if (seams == null) return [];
 		final kind: String = seams.kind;
@@ -314,7 +312,7 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 */
 	private static function swapEdit(
 		catchNode: QueryNode, source: String, catchAll: Array<String>, exText: String, flagged: Map<String, Bool>
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		final p = catchParamRegion(catchNode, source);
 		if (p == null || !catchAll.contains(p.typeName)) return null;
 		final unfixable: Bool = !flagged.exists('${p.from}:${p.to}') || p.varName.length == 0 || mentionsName(p.body, p.varName);
@@ -327,9 +325,7 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 * zero-behaviour-change clarification (Haxe 4.1 already binds a bare `catch (e)` as
 	 * `haxe.Exception`), so it fires unconditionally, keeping the original variable name.
 	 */
-	private static function bareSwapEdit(
-		catchNode: QueryNode, source: String, exText: String, flagged: Map<String, Bool>
-	): Null<{ span: Span, text: String }> {
+	private static function bareSwapEdit(catchNode: QueryNode, source: String, exText: String, flagged: Map<String, Bool>): Null<FixEdit> {
 		final b: Null<{ varName: String, to: Int, from: Int }> = catchBareRegion(catchNode, source);
 		return b == null || !flagged.exists('${b.from}:${b.to}') ? null : { span: new Span(b.from, b.to), text: '(${b.varName}:$exText)' };
 	}
@@ -384,7 +380,7 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	private static function loggingSwapEdits(
 		catchNode: QueryNode, source: String, catchAll: Array<String>, exText: String, flagged: Map<String, Bool>, name: String,
 		logging: LoggingKinds
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		final p = catchParamRegion(catchNode, source);
 		if (p == null || !catchAll.contains(p.typeName) || !flagged.exists('${p.from}:${p.to}') || p.varName.length == 0) return [];
 		if (!mentionsName(p.body, p.varName)) return [];
@@ -443,7 +439,7 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	private static function catchRewriteEdits(
 		node: QueryNode, source: String, catchAll: Array<String>, exText: String, flagged: Map<String, Bool>, loggingName: Null<String>,
 		logging: LoggingKinds
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		final bareEdit: Null<{ span: Span, text: String }> = bareSwapEdit(node, source, exText, flagged);
 		if (bareEdit != null) return [bareEdit];
 		final unusedEdit: Null<{ span: Span, text: String }> = swapEdit(node, source, catchAll, exText, flagged);

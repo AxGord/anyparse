@@ -41,9 +41,7 @@ final class AssignmentInCondition extends RuleBase implements NoAutofix {
 	}
 
 	/** Report-only: `=` vs `==` is the author's intent, not ours to rewrite. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

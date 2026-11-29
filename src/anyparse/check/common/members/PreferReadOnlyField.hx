@@ -114,9 +114,7 @@ final class PreferReadOnlyField extends RuleBase {
 	 * Insert `(default, null)` just after each flagged field's name. The candidate is by
 	 * construction never written externally (proven by the gates above), so restricting external write access is safe.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [ for (v in violations) {
 			final span: Null<Span> = v.span;
 			if (span != null) {

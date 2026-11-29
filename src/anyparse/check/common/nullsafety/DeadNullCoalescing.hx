@@ -76,9 +76,7 @@ final class DeadNullCoalescing extends RuleBase implements ConfigAware {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final nullCoalesceKind: Null<String> = shape.nullCoalesceKind;
 		if (nullCoalesceKind == null) return [];

@@ -78,9 +78,7 @@ final class SelfAssignment extends RuleBase {
 	 * dangling `if`) is left untouched. Needs `ControlFlowSupport`; unset makes
 	 * the check report-only.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final support: Null<ControlFlowSupport> = plugin.controlFlowSupport();
 		return support == null ? [] : RunScan.editsWith(plugin, source, plugin.refShape().assignKind, (tree, assignKind) -> {
 			final flagged: Array<String> = RunScan.spanKeys(violations);

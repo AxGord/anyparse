@@ -21,9 +21,7 @@ final class PreferArrayLiteral extends RuleBase {
 		return NewLiteral.run(files, plugin, TYPE_NAME, id(), 'this new Array() can be the array literal []');
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return NewLiteral.fix(source, violations, plugin, TYPE_NAME, index);
 	}
 

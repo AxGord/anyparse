@@ -194,9 +194,7 @@ final class PreferSafeNavComparison extends RuleBase implements VersionGated {
 	}
 
 	/** Replace each flagged run with the last conjunct's text, its junction dots turned into `?.`. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin.refShape()), (tree, s) -> {
 			final wanted: Array<String> = [];
 			for (v in violations) {
@@ -486,7 +484,7 @@ final class PreferSafeNavComparison extends RuleBase implements VersionGated {
 	 * located inside the last conjunct (whitespace drift between the conjuncts) — the run
 	 * is then reported but not fixed.
 	 */
-	private static function rewrite(r: NullRun, source: String, regions: Array<LexRegion>): Null<{ span: Span, text: String }> {
+	private static function rewrite(r: NullRun, source: String, regions: Array<LexRegion>): Null<FixEdit> {
 		final chain: Array<QueryNode> = descentChain(r.operands[r.operands.length - 1]);
 		final dots: Array<Int> = [];
 		for (j in 0...r.operands.length - 1) {

@@ -1,6 +1,5 @@
 package anyparse.check.haxe.loops;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.common.expressions.PreferBind;
 import anyparse.check.haxe.loops.MappedComprehension.ComprehensionSeams;
 import anyparse.check.haxe.loops.MappedComprehension.Mapping;

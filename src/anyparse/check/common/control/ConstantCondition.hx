@@ -87,9 +87,7 @@ final class ConstantCondition extends RuleBase {
 	 * eliminated (not-taken) branch is non-trivial — see the class doc — collects
 	 * no edit at all; only the empty/trivial case is auto-rewritten.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 
 		// The reported span is the CONDITION (children[0]); match a
 		// suppression-filtered violation back to its branch by that span.
@@ -152,7 +150,7 @@ final class ConstantCondition extends RuleBase {
 	 */
 	private static function branchEdit(
 		node: QueryNode, parent: Null<QueryNode>, source: String, cspan: Span, seams: Seams, build: Null<Constructs>
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		final blockKinds: Array<String> = seams.blockKinds;
 		final emptyStmtKind: Null<String> = seams.emptyStmtKind;
 		final nspan: Null<Span> = node.span;

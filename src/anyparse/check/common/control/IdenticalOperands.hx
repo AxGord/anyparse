@@ -43,9 +43,7 @@ final class IdenticalOperands extends RuleBase implements NoAutofix {
 	 * what it would produce is a program that no longer reports the bug — which is the one outcome a
 	 * finding of this kind must not have.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

@@ -149,7 +149,7 @@ class HoistBranchStringAffixCheckTest extends Test {
 		return CheckFixture.violations(new HoistBranchStringAffix(), src);
 	}
 
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		final check: HoistBranchStringAffix = new HoistBranchStringAffix();
 		return CheckFixture.edits(check, src);
 	}

@@ -177,9 +177,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	 * spacing-only edits - the blank-line normalisation still lands, the order
 	 * finding stays report-only (see the class doc).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		return applicable(shape)
 			? RunScan.edits(plugin, source, tree -> {

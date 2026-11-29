@@ -251,9 +251,7 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 	 * span names — the same collector `run` reports from, so the two can never disagree about
 	 * which sites are fixable. A report-only finding contributes no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null) return [];
 		final scope: SymbolIndex = index ?? IndexScope.over([{ file: '', source: source }], plugin);
@@ -577,8 +575,8 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 	 * The edit for an approved candidate: drop the `.toString()` text, or — in an interpolation
 	 * block holding nothing else — collapse the whole `${ … }` to the `$name` shorthand.
 	 */
-	private static function rewrite(arm: Arm, receiver: QueryNode, callSpan: Span, recvSpan: Span, ctx: Ctx): { span: Span, text: String } {
-		final drop: { span: Span, text: String } = { span: new Span(recvSpan.to, callSpan.to), text: '' };
+	private static function rewrite(arm: Arm, receiver: QueryNode, callSpan: Span, recvSpan: Span, ctx: Ctx): FixEdit {
+		final drop: FixEdit = { span: new Span(recvSpan.to, callSpan.to), text: '' };
 		return switch arm {
 			case Interpolation(block, literal): collapse(block, literal, receiver, callSpan, ctx) ?? drop;
 			case _: drop;
@@ -597,9 +595,7 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 	 * collapsed `'$x\x61'` is a read of `xa` — an `Unknown identifier` when none exists, and a
 	 * SILENTLY different value when one does.
 	 */
-	private static function collapse(
-		block: QueryNode, literal: QueryNode, receiver: QueryNode, callSpan: Span, ctx: Ctx
-	): Null<{ span: Span, text: String }> {
+	private static function collapse(block: QueryNode, literal: QueryNode, receiver: QueryNode, callSpan: Span, ctx: Ctx): Null<FixEdit> {
 		final source: String = ctx.source;
 		final name: Null<String> = receiver.name;
 		final blockSpan: Null<Span> = block.span;

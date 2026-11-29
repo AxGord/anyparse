@@ -188,9 +188,7 @@ final class ReturnReassignTernary extends RuleBase implements DefaultOff impleme
 		} ];
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final file: String = violations.length == 0 ? '' : violations[0].file;
 		final seams: Null<Seams> = readSeams(plugin, [{ file: file, source: source }], _resolveConfig, index);
 		if (seams == null) return [];

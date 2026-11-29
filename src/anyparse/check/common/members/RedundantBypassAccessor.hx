@@ -77,9 +77,7 @@ final class RedundantBypassAccessor extends RuleBase {
 	 * node plus the whitespace up to the wrapped expression, so a stacked
 	 * `@:other @:bypassAccessor ...` keeps its other metadata.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, context(plugin), (tree, ctx) -> {
 			final flagged: Array<String> = [ for (v in violations) if (v.span != null) '${v.span.from}:${v.span.to}' ];
 			final edits: Array<{ span: Span, text: String }> = [];

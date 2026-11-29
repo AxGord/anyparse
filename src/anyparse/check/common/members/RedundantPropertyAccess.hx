@@ -90,9 +90,7 @@ final class RedundantPropertyAccess extends RuleBase implements DefaultOff {
 	 * sound direction under the `Check.fix` contract (the caller passes this check's OWN
 	 * violations, already guarded), and the region this deletes is whitespace and the clause.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final byEnd: Map<Int, AccessorClause> = [ for (clause in RunScan.accessorClausesOf(plugin, source)) clause.span.to => clause ];
 		return [ for (v in violations) {
 			final span: Null<Span> = v.span;

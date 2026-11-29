@@ -202,7 +202,7 @@ class PreferLpadCheckTest extends Test {
 	}
 
 	/** The check's own edits for its own findings — empty is the report-only verdict. */
-	private function fixEdits(src: String): Array<{ span: Span, text: String }> {
+	private function fixEdits(src: String): Array<FixEdit> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: PreferLpad = new PreferLpad();
 		return CheckFixture.edits(check, src, plugin);

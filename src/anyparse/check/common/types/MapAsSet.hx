@@ -118,9 +118,7 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 	 * Rewrites a GROWING set to the project's set type (the `set` option). A non-growing one is advice only: whether a
 	 * linear scan of an array may replace the hash lookup is the project's call.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final first: Null<Violation> = violations[0];
 		final root: Null<QueryNode> = first == null ? null : ParseGate.parseOrNull(plugin, source);
 		final seams: Null<ValueSeams> = MapValueScan.seamsOf(plugin.refShape());

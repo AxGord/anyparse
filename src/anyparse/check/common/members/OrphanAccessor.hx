@@ -260,9 +260,7 @@ final class OrphanAccessor extends RuleBase implements DefaultOff {
 	 * whose text spells the accessor, its property or an accessor prefix) yields no edit; the last of
 	 * those writes its reason on the finding.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return CheckScan.deleteMembersFix(plugin, source, violations, _deletable);
 	}
 

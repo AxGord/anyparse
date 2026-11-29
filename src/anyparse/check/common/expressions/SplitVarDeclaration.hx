@@ -156,9 +156,7 @@ final class SplitVarDeclaration extends RuleBase {
 		}, CheckScan.parseBranchAwareOrNull);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final matches: Array<Match> = [];
 			collectMatches(tree, source, blockedRegions(source, seams, plugin.lexicalRegions(source)), seams, matches);

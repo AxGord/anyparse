@@ -81,9 +81,7 @@ final class ImpossibleIsCheck extends RuleBase {
 	 * always-FALSE direction is `_ -> false` over the same kind, and the helper handles it as a
 	 * first-class case rather than as a fallthrough.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

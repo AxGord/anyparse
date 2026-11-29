@@ -11,7 +11,6 @@ import anyparse.query.ReachLiveness.ReachBuilds;
 import anyparse.query.RunLedger;
 import anyparse.query.StdResolver;
 import anyparse.query.cli.command.LintFixDriver;
-import anyparse.runtime.Span;
 import haxe.io.Path;
 import unit.cli.CliFixture;
 
@@ -959,7 +958,7 @@ class HoistCommonImportTest extends Test {
 		if (created != null) return created;
 		final name: String = relative(slice.file, root);
 		final existing: String = tree.find(entry -> entry.name == name)?.source ?? '';
-		final edit: { span: Span, text: String } = slice.edits[0];
+		final edit: FixEdit = slice.edits[0];
 		return existing.substring(0, edit.span.from) + edit.text + existing.substr(edit.span.to);
 	}
 

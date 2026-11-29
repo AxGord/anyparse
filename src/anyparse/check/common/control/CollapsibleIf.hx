@@ -39,9 +39,7 @@ final class CollapsibleIf extends RuleBase implements QuotationAware {
 	}
 
 	/** Merge each flagged outer `if` with its nested `if` via `&&`. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final ifKinds: Array<String> = shape.ifStatementKinds ?? [];
 		final andOp: Null<String> = shape.andOperatorText;

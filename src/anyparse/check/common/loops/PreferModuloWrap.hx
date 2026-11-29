@@ -1,6 +1,5 @@
 package anyparse.check.common.loops;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.common.control.CollapsibleIf;
 import anyparse.check.scan.NumericLiteral;

@@ -163,9 +163,7 @@ final class PreferRangeLoop extends RuleBase {
 	 * rewrite, leaving that finding report-only.
 	 *
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin.refShape()), (tree, s) -> {
 			final typed: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 			final dt: Null<Map<Int, String>> = typed?.declaredTypes(source);
@@ -439,9 +437,7 @@ final class PreferRangeLoop extends RuleBase {
 	 * verbatim, so comments there survive.
 	 *
 	 */
-	private static function buildRangeEdit(
-		m: RangeMatch, source: String, regions: Array<LexRegion>, s: Seams
-	): Null<{ span: Span, text: String }> {
+	private static function buildRangeEdit(m: RangeMatch, source: String, regions: Array<LexRegion>, s: Seams): Null<FixEdit> {
 		final incr: QueryNode = m.body.children[m.body.children.length - 1];
 		final bodySpan: Null<Span> = m.body.span;
 		final incrSpan: Null<Span> = incr.span;
@@ -596,9 +592,7 @@ final class PreferRangeLoop extends RuleBase {
 	 * the `while (` header up to the condition's end replaced by the `for (` header (the `)`
 	 * and the body stay verbatim). Null when a comment sits in a dropped region.
 	 */
-	private static function buildStepEdits(
-		m: RangeMatch, source: String, regions: Array<LexRegion>, s: Seams
-	): Null<Array<{ span: Span, text: String }>> {
+	private static function buildStepEdits(m: RangeMatch, source: String, regions: Array<LexRegion>, s: Seams): Null<Array<FixEdit>> {
 		final whileSpan: Null<Span> = m.whileNode.span;
 		final condSpan: Null<Span> = LoopScan.whileCondition(m.whileNode).span;
 		if (whileSpan == null || condSpan == null) return null;

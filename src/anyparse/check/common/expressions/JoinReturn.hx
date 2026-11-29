@@ -183,9 +183,7 @@ final class JoinReturn extends RuleBase {
 		}, CheckScan.parseBranchAwareOrNull);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final file: String = violations.length == 0 ? '' : violations[0].file;
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final comments: Array<{ from: Int, to: Int, isLine: Bool }> =

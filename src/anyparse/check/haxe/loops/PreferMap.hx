@@ -1,6 +1,5 @@
 package anyparse.check.haxe.loops;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.VolatileMessage;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.common.expressions.PreferBind;

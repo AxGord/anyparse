@@ -168,9 +168,7 @@ final class EmptyCaseArm extends RuleBase {
 	 * `index` (`Cli.computeFileLintEdits` does), a direct call without one falling back to an index
 	 * over this file alone.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = RunScan.oneFile(violations, RULE_ID);
 		final scan: Null<Scan> = scanOf(plugin);

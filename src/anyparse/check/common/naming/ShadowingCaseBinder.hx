@@ -87,9 +87,7 @@ final class ShadowingCaseBinder extends RuleBase implements NoAutofix {
 	}
 
 	/** Report-only: which of an `==` test, a case guard or a free binder name was meant is the author's call. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

@@ -162,9 +162,7 @@ final class Naming extends RuleBase implements CrossFileFix implements RiskyArm 
 	 * `Rename.renameOccurrences`, emitted as edits the caller batches and
 	 * re-parse-validates.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final support: Null<NamingSupport> = supportOf(plugin);
 		if (support == null) return RenameRefusal.all(violations, RenameRefusal.NO_SUPPORT);
@@ -344,9 +342,7 @@ final class Naming extends RuleBase implements CrossFileFix implements RiskyArm 
 	}
 
 	/** The privatize arm: each finding `run` proved confined gets its `public` keyword rewritten to `private`. */
-	public function riskyFix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function riskyFix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (v in violations) {
 			final arm: Null<Privatized> = privatizedOf(v);

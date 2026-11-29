@@ -455,6 +455,7 @@
 		"prefer-count": true,
 		"prefer-doc-comment": true,
 		"prefer-exists": true,
+		"prefer-existing-typedef": true,
 		"prefer-for-in": true,
 		"prefer-foreach": true,
 		"prefer-helper": {

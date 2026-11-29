@@ -1417,7 +1417,7 @@ final class TyperConformance {
 	}
 
 	/** The standard library as the `--interp` target sees it: the top level, `haxe`, `sys` and `eval`. */
-	private static function evalStd(): Array<{ file: String, source: String }> {
+	private static function evalStd(): Array<SourceFile> {
 		final dir: Null<String> = StdResolver.stdDir();
 		final out: Array<{ file: String, source: String }> = [];
 		if (dir == null) return out;

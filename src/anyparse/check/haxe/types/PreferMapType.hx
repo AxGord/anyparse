@@ -272,9 +272,7 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 	 * split an edit set. Grouping is the ONLY thing dropped here, which is the obligation
 	 * `GroupedFix` states: the two views can never disagree about WHICH edits a fix produces.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixGrouped(source, violations, plugin, index).map(edit -> { span: edit.span, text: edit.text });
 	}
 
@@ -311,7 +309,7 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 	}
 
 	/** The edit replacing the concrete map's name token at `at` with the unified name. */
-	private static inline function nameEdit(at: Int, name: String): { span: Span, text: String } {
+	private static inline function nameEdit(at: Int, name: String): FixEdit {
 		return { span: new Span(at, at + name.length), text: MapScopeScan.UNIFIED_MAP };
 	}
 
@@ -643,7 +641,7 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 	 * what keeps a map of maps composable — a zero-length insert would start at the same byte as
 	 * the nested head's own name edit, which no offset-ordered applier can sequence.
 	 */
-	private static function rewriteEdits(site: Site, nameAt: Int, open: Int): Array<{ span: Span, text: String }> {
+	private static function rewriteEdits(site: Site, nameAt: Int, open: Int): Array<FixEdit> {
 		final base: Int = site.span.from;
 		final edits: Array<{ span: Span, text: String }> = [nameEdit(base + nameAt, site.name)];
 		final key: Null<String> = CONCRETE_MAP_KEY_TYPES[site.concrete];

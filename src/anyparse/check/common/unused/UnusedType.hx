@@ -60,9 +60,7 @@ final class UnusedType extends RuleBase implements DefaultOff implements ConfigA
 	}
 
 	/** No edit: the removal is a whole-scope operation that can delete a file, which a per-file fix cannot express. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

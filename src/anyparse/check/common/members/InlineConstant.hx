@@ -1,6 +1,5 @@
 package anyparse.check.common.members;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.scan.ConstantDemandScan;
 import anyparse.check.scan.ConstantFieldScan;
 import anyparse.check.scan.ReflectionScan;
@@ -287,9 +286,7 @@ final class InlineConstant extends RuleBase {
 		 * `var` (a `static inline var`) is swapped to `final`, and `inline` (a String constant)
 		 * is deleted through to the next word.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final constructs: Null<Constructs> = plugin.constructs();
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		final edits: Array<{ span: Span, text: String }> = [];

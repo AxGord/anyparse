@@ -163,9 +163,7 @@ final class PreferArrowCallback extends RuleBase {
 	}
 
 	/** Rewrite each fixable flagged literal to its arrow form (report-only findings yield no edit). */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final fnKind: Null<String> = shape.fnExprKind;
 		final callKind: Null<String> = shape.callKind;

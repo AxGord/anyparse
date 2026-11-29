@@ -1,6 +1,5 @@
 package anyparse.check.common.expressions;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.common.control.BranchChain;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.ElementSpan;
@@ -102,9 +101,7 @@ final class EmptyBlock extends RuleBase {
 	 * an empty `catch {}` cannot be removed (a `try` needs its catch) — and each
 	 * such finding carries the gate that kept it as its `declineReason`.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 
 		// Statement-list kinds: a no-else `if (cond) {}` is safe to DELETE only
 		// when it sits in one of these; as a single-statement branch body its

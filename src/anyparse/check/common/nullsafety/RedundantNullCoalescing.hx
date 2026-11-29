@@ -76,9 +76,7 @@ final class RedundantNullCoalescing extends RuleBase {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		return seams == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [seams.coalKind], (node, span) -> {
 			if (node.children.length != 2) return null;

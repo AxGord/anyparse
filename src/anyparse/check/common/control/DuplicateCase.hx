@@ -44,9 +44,7 @@ final class DuplicateCase extends RuleBase {
 	}
 
 	/** `fix` deletes the later (dead) duplicate arm; the writer round-trip re-canonicalises the switch. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final caseBranchKind: Null<String> = plugin.refShape().caseBranchKind;
 		return caseBranchKind == null
 			? []

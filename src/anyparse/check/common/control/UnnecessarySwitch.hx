@@ -13,7 +13,7 @@ import anyparse.query.SymbolIndex;
 using StringTools;
 
 /** One degenerate switch: the span reported (and keyed on), and the edit that unwraps it. */
-private typedef Candidate = { final span: Span; final edit: { span: Span, text: String }; };
+private typedef Candidate = { final span: Span; final edit: FixEdit; };
 
 /** The seams `UnnecessarySwitch` reads in both `run` and `fix`. */
 private typedef Seams = {
@@ -149,9 +149,7 @@ final class UnnecessarySwitch extends RuleBase {
 	 * the caller's report-scoped index when it supplied one, else one built over this file alone —
 	 * so a reported span that no longer names a degenerate switch produces no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final resolved: Seams = seams;

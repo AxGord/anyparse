@@ -1,7 +1,6 @@
 package anyparse.check.common.expressions;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.query.SymbolIndex;
 
 /**

@@ -53,9 +53,7 @@ final class DeadCode extends RuleBase {
 	 * always safe. One whole-line deletion per run; needs `ControlFlowSupport`
 	 * (unset makes the check report-only).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 
 		return RunScan.editsWith(plugin, source, plugin.controlFlowSupport(), (tree, support) -> {
 			final flagged: Array<String> = RunScan.spanKeys(violations);

@@ -166,9 +166,7 @@ final class PreferIfExpressionAssignment extends RuleBase implements QuotationAw
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin.refShape());
 		if (seams == null) return [];
 		final comments: Array<{ from: Int, to: Int, isLine: Bool }> = SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
@@ -274,7 +272,7 @@ final class PreferIfExpressionAssignment extends RuleBase implements QuotationAw
 
 
 	/** Build the `lhs op if (c1) rhs1 else if (c2) rhs2 … else rhsN;` edit replacing the whole head-`if` span. */
-	private static function buildEdit(m: Match, source: String, span: Span): Null<{ span: Span, text: String }> {
+	private static function buildEdit(m: Match, source: String, span: Span): Null<FixEdit> {
 		final lvalueSrc: Null<String> = AssignmentTreeHoist.slice(source, m.lvalue);
 		return lvalueSrc == null ? null : { span: span, text: '$lvalueSrc = ${m.value};' };
 	}
@@ -288,7 +286,7 @@ final class PreferIfExpressionAssignment extends RuleBase implements QuotationAw
 	 */
 	private static function declEdits(
 		tree: QueryNode, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>, d: DeclSeams, build: Null<Constructs>
-	): Array<{ key: Span, edit: { span: Span, text: String } }> {
+	): Array<{ key: Span, edit: FixEdit }> {
 		final out: Array<{ key: Span, edit: { span: Span, text: String } }> = [];
 		if (build == null) return out;
 		for (m in DeclFallbackChain.collect(tree, source, comments, d)) if (!DeclFallbackChain.ownedByTernary(m, d)) {

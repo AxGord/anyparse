@@ -351,7 +351,7 @@ class RedundantToStringCheckTest extends Test {
 	}
 
 	/** The check's edits for `src`, driven with the whole-scope index `Cli` always supplies. */
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		return CheckFixture.fixRun(new RedundantToString(), CheckFixture.withStd(src)).edits;
 	}
 

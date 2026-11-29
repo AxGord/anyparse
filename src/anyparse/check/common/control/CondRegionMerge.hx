@@ -151,9 +151,7 @@ final class CondRegionMerge extends RuleBase {
 	}
 
 	/** Splice each flagged boundary: the two directive lines are replaced by what the merged region needs there, at most an `#else`. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final flagged: Array<String> = RunScan.spanKeys(violations);
 		final edits: Array<{ span: Span, text: String }> = [];

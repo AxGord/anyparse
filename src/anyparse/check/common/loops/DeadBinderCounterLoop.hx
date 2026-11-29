@@ -41,7 +41,7 @@ private typedef Bound = { var expr: String; var lambda: Bool; }
  * `wanted` never matched, or whose edit the containment filter dropped, got no edit for its own
  * reason, and the `using` gate did not decide it.
  */
-private typedef CountEdit = { var edit: { span: Span, text: String }; var lambda: Bool; var key: String; }
+private typedef CountEdit = { var edit: FixEdit; var lambda: Bool; var key: String; }
 
 /** One matched pair: the spans the rewrite splices, the counter it re-binds, and the bound that replaces the iteration. */
 private typedef Match = {
@@ -188,9 +188,7 @@ final class DeadBinderCounterLoop extends RuleBase implements DefaultOff {
 	 * rewrite, leaving the finding report-only; so does a rival `using` that could also supply
 	 * `count` (the inserted one would lose to it, silently retargeting the call).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, s) -> {
 			final typed: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 			final types: Null<Map<Int, String>> = typed?.declaredTypeSources(source);
@@ -362,7 +360,7 @@ final class DeadBinderCounterLoop extends RuleBase implements DefaultOff {
 			final e: Null<{ span: Span, text: String }> = buildEdit(m, source, regions());
 			if (e == null) continue;
 			// Re-bound because strict null-safety narrowing does not reach INTO a struct literal.
-			final edit: { span: Span, text: String } = e;
+			final edit: FixEdit = e;
 			out.push({ edit: edit, lambda: m.needsLambda, key: key });
 		}
 		for (c in kids) fixWalk(c, root, source, regions, types, s, wanted, lambdaBlocked, index, file, out);
@@ -487,7 +485,7 @@ final class DeadBinderCounterLoop extends RuleBase implements DefaultOff {
 	 * or the stretch between the increment and the body's `}`. The interior `[body {, increment)`
 	 * is carried verbatim, so comments there survive.
 	 */
-	private static function buildEdit(m: Match, source: String, regions: Array<LexRegion>): Null<{ span: Span, text: String }> {
+	private static function buildEdit(m: Match, source: String, regions: Array<LexRegion>): Null<FixEdit> {
 		if (LexicalRegions.commentIntersects(m.declSpan.from, m.bodySpan.from, regions)) return null;
 		if (LexicalRegions.commentIntersects(m.incrSpan.to, m.bodySpan.to - 1, regions)) return null;
 		final interior: String = source.substring(m.bodySpan.from + 1, m.incrSpan.from);

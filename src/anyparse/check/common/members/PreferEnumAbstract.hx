@@ -265,9 +265,7 @@ final class PreferEnumAbstract extends RuleBase implements RiskyFix implements G
 	 * SUBTYPE of the converted type (`class Sub extends Name`, which an abstract cannot host), and
 	 * `@:rtti` on its own declaration. Both read the declaration in this file, never a namesake's.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixGrouped(source, violations, plugin, index).map(e -> { span: e.span, text: e.text });
 	}
 
@@ -616,7 +614,7 @@ final class PreferEnumAbstract extends RuleBase implements RiskyFix implements G
 	 */
 	private static function headEdit(
 		container: QueryNode, source: String, name: String, span: Span, typeName: String, syntax: EnumAbstractSyntax
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		final limit: Int = headLimit(container, span);
 		final nameStart: Int = wordIndex(source, name, span.from, limit);
 		if (nameStart <= span.from) return null;

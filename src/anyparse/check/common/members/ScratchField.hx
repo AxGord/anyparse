@@ -316,9 +316,7 @@ final class ScratchField extends RuleBase implements RiskyFix implements OracleR
 	 * whole program can answer (`wholeProgramDecline`). A finding that fails one keeps its report and
 	 * names the gate.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final resolved: Null<Seams> = seamsOf(plugin);
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		if (resolved == null || tree == null) return [];
@@ -389,9 +387,7 @@ final class ScratchField extends RuleBase implements RiskyFix implements OracleR
 	 * The edits of one plan: the field deleted with its modifiers and line, the first write's statement
 	 * replaced by the declaration, every other occurrence renamed to the local's name.
 	 */
-	private static function editsFor(
-		c: Candidate, plan: Plan, typeSource: String, source: String, plugin: GrammarPlugin
-	): Array<{ span: Span, text: String }> {
+	private static function editsFor(c: Candidate, plan: Plan, typeSource: String, source: String, plugin: GrammarPlugin): Array<FixEdit> {
 		final out: Array<{ span: Span, text: String }> = [];
 		final fieldSpan: Null<Span> = c.field.span;
 		final stmtSpan: Null<Span> = plan.declStmt.span;

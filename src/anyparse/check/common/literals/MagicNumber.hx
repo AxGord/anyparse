@@ -146,9 +146,7 @@ final class MagicNumber extends RuleBase implements ConfigAware implements NoAut
 	}
 
 	/** No mechanical autofix — a literal cannot be auto-named. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

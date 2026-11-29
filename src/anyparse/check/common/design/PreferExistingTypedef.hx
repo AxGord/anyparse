@@ -10,6 +10,7 @@ import anyparse.check.LintConfig;
 import anyparse.check.common.design.AnonTypeDup.AnonCtx;
 import anyparse.check.common.design.AnonTypeDup.Occurrence;
 import anyparse.check.common.design.AnonTypeDup.RewriteSite;
+import anyparse.ds.Set;
 import anyparse.query.IndexScope;
 import anyparse.query.ModuleScan;
 import anyparse.query.ParseGate;
@@ -67,7 +68,8 @@ private typedef Seams = {
  *
  * ## Refused (reported, not fixed)
  *
- * Two or more typedefs equal to the structure (ambiguous); a typedef with metadata, under `#if`, with type parameters, or
+ * Two or more typedefs equal to the structure that the file may name (ambiguous: a typedef private to another module is
+ * none of them, and the file's own typedef is the name over any twin); a typedef with metadata, under `#if`, with type parameters, or
  * private to another module, and one the file does not already see (its package, an import, a type its supertypes spell):
  * that match is by shape alone, and `acrossModules` restores the rewrite. The body of a typedef is never an occurrence. The
  * rule only sees the typedefs of the files of the run: lint the whole project.
@@ -139,9 +141,7 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 	}
 
 	/** The per-file seam has nothing to say: the typedef usually sits in another file than the structure it names. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 
@@ -183,9 +183,10 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 		final denotes: String = denotesOf(hit.typeNames, hit.file, index);
 		final equal: Array<Alias> = aliases.filter(a -> a.raw.fields == fields && a.denotes == denotes);
 		if (equal.length == 0 || bindsAParameter(hit, plugin, scopes)) return;
-		final only: Alias = equal[0];
-		final refusal: Null<String> = if (equal.length > 1)
-			'ambiguous: ${equal.map(a -> a.path).join(', ')} have this structure'
+		final named: Array<Alias> = nameableFrom(hit.file, equal);
+		final only: Alias = named[0];
+		final refusal: Null<String> = if (named.length > 1)
+			'ambiguous: ${named.map(a -> a.path).join(', ')} have this structure'
 		else if (only.moduleOnly && only.raw.file != hit.file)
 			'its typedef is private to ${only.raw.file}'
 		else
@@ -212,17 +213,29 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 
 	/**
 	 * Whether the typedef is one the hit's file already sees — its own package, an import, or the member type of a supertype
-	 * (an implemented interface) that spells it — so naming it adds no coupling the file has not accepted.
+	 * at any depth (an implemented interface, the interface a base class implements) that spells it — so naming it adds no
+	 * coupling the file has not accepted.
 	 */
 	private function visibleFrom(alias: Alias, hit: Occurrence, index: SymbolIndex, plugin: GrammarPlugin): Bool {
 		if (reaches(alias, hit.file, index, hit.at.from)) return true;
 		final info: Null<FileInfo> = index.fileInfo(hit.file);
-		return info != null && info.types.exists(type ->
-			type.supertypesRaw.exists(raw ->
-				index.resolveTypeRefsFrom(raw, hit.file)
-					.exists(found -> reaches(alias, found.file.file, index) && spells(alias.raw.name, found.file.file, plugin))
-			)
-		);
+		if (info == null) return false;
+		final pending: Array<{ file: String, raws: Array<String> }> = [
+			for (type in info.types) { file: hit.file, raws: type.supertypesRaw }
+		];
+		final seen: Set<String> = new Set<String>();
+		while (pending.length > 0) {
+			final next: Null<{ file: String, raws: Array<String> }> = pending.pop();
+			if (next == null) break;
+			for (raw in next.raws) for (found in index.resolveTypeRefsFrom(raw, next.file)) {
+				final key: String = '${found.file.file}:${found.type.name}';
+				if (seen.has(key)) continue;
+				seen.add(key);
+				if (reaches(alias, found.file.file, index) && spells(alias.raw.name, found.file.file, plugin)) return true;
+				pending.push({ file: found.file.file, raws: found.type.supertypesRaw });
+			}
+		}
+		return false;
 	}
 
 	/** Whether the module `file` writes the simple type `name` in a type position (the parallel type-reference projection). */
@@ -394,6 +407,18 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 		final scopes: Map<String, Array<Span>> = tree == null ? [] : TypeRefPrinter.typeParamScopesOf(hit.source, tree, plugin);
 		memo[hit.file] = scopes;
 		return scopes;
+	}
+
+	/**
+	 * The typedefs among `equal` the file `file` may name: a typedef private to another module cannot be written here, so it
+	 * makes no choice ambiguous; the file's own typedef, when it declares exactly one, is the name its module chose. When every
+	 * candidate is private elsewhere the first stands for them, so the finding says why none is written.
+	 */
+	private static function nameableFrom(file: String, equal: Array<Alias>): Array<Alias> {
+		final own: Array<Alias> = equal.filter(a -> a.raw.file == file);
+		if (own.length == 1) return own;
+		final nameable: Array<Alias> = equal.filter(a -> !a.moduleOnly || a.raw.file == file);
+		return nameable.length == 0 ? [equal[0]] : nameable;
 	}
 
 }

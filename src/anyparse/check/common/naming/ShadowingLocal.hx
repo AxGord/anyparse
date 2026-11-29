@@ -1,6 +1,5 @@
 package anyparse.check.common.naming;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.LexicalRegions.LexRegionKind;
 import anyparse.query.MemberKinds;
@@ -188,9 +187,7 @@ final class ShadowingLocal extends RuleBase {
 	 * (`assignmentEdit`); any other declaration is renamed to its written type's lower-camel name (`renameEdits`). Each
 	 * edit is verified by the shared binder, and every site it does not take carries the gate that kept it.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixWith(source, violations, plugin, false, RULE_ID);
 	}
 

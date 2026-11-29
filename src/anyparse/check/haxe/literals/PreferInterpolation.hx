@@ -196,9 +196,7 @@ final class PreferInterpolation extends HaxeRule {
 	 * passed whatever gate `run` applied); the scan only recovers each site's rewrite
 	 * mode (peel vs nested) and text.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final matches: Null<Array<ScanMatch>> = scanSource('', source, plugin, true, true, () -> null, null);
 		if (matches == null) return [];
 		final byKey: Map<String, ScanMatch> = [ for (m in matches) '${m.span.from}:${m.span.to}' => m ];

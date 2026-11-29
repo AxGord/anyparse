@@ -421,9 +421,7 @@ final class PreferLambdaExpressionBody extends RuleBase {
 		];
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		// The layout config comes from the violation's own path — the precondition renders the
@@ -832,7 +830,7 @@ final class PreferLambdaExpressionBody extends RuleBase {
 	 */
 	private static function trailingComment(
 		bodySpan: Span, kept: Span, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		var found: Null<{ span: Span, text: String }> = null;
 		for (tok in comments) {
 			if (tok.from < kept.to || tok.to > bodySpan.to) continue;

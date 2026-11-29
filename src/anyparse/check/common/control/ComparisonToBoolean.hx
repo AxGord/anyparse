@@ -188,9 +188,7 @@ final class ComparisonToBoolean extends RuleBase {
 	 * literal operands are provably non-null. Like the single-literal path, the fold needs
 	 * `eqKind`, so it stays report-only when `eqKind` is unset.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final maybeEqKind: Null<String> = seams.eqKind;
@@ -558,7 +556,7 @@ final class ComparisonToBoolean extends RuleBase {
 	 */
 	private static function comparisonEdit(
 		node: QueryNode, span: Span, source: String, seams: Seams, proof: TypeProof, eqKind: String, build: Null<Constructs>
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		if (node.children.length != 2) return null;
 		final boolLitKind: String = seams.boolLitKind;
 		final leftIsBool: Bool = node.children[0].kind == boolLitKind;

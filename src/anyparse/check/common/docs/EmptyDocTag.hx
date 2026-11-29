@@ -83,9 +83,7 @@ final class EmptyDocTag extends RuleBase {
 	 * sections are recomputed and matched against the flagged spans.
 	 */
 	@:access(anyparse.check.common.docs.EmptyComment)
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final flagged: Array<Int> = RunScan.spanStarts(violations);
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (tok in SourceComments.collectCommentTokens(plugin.lexicalRegions(source))) if (isDoc(source, tok)) {

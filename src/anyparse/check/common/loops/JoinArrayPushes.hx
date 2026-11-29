@@ -307,9 +307,7 @@ final class JoinArrayPushes extends RuleBase {
 	 * index is the narrower one, which can only ADMIT more candidates than `run` saw, never fewer:
 	 * the extra ones match no violation and yield nothing.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final files: Array<{ file: String, source: String }> = [{ file: violations[0].file, source: source }];
@@ -791,7 +789,7 @@ final class JoinArrayPushes extends RuleBase {
 	 * The deletions cannot overlap each other or the literal — each extends backward only to the
 	 * end of the previous line, and the literal lies before the first push.
 	 */
-	private static function foldEdits(literal: Span, run: Array<Push>, ctx: Ctx): Array<{ span: Span, text: String }> {
+	private static function foldEdits(literal: Span, run: Array<Push>, ctx: Ctx): Array<FixEdit> {
 		final elements: Array<String> = run.map(push -> ctx.source.substring(push.argSpan.from, push.argSpan.to));
 		final edits: Array<{ span: Span, text: String }> = [{ span: literal, text: '[${elements.join(', ')}]' }];
 		for (push in run) edits.push({ span: CheckScan.lineDeletionSpan(ctx.source, push.stmt), text: '' });

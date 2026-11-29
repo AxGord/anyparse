@@ -156,9 +156,7 @@ final class FieldInitInConstructor extends RuleBase implements DefaultOff {
 	 * producer is the same predicate `run` reported on, so a finding either fixes exactly as it
 	 * was reported or (its source having changed under it) yields nothing.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		// One insertion PER OFFSET, not per constant: two zero-width edits sharing an offset are
 		// contained in one another, so `dropContainedEdits` would keep exactly one of them.

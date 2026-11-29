@@ -185,9 +185,7 @@ final class UnusedParameter extends RuleBase implements ConfigAware implements O
 	 * all for the `Info` bucket. The two edit sets are disjoint (a function's flagged
 	 * parameters share its removability).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		// A finding's severity IS the fix dispatch: `Warning` = a provably-removable
 		// parameter (an eligible local / confined-private method with a complete in-file

@@ -93,9 +93,7 @@ final class PreferLineComment extends RuleBase implements DefaultOff {
 	}
 
 	/** Rewrite each flagged block comment to line comments. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final kinds: LineCommentKinds = decisionKinds(plugin.refShape());
 		if (kinds.blocks.length == 0) return [];
 		final flagged: Array<Int> = RunScan.spanStarts(violations);

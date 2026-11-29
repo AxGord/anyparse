@@ -1,7 +1,6 @@
 package anyparse.check.common.members;
 
 import anyparse.check.Check.ConfigAware;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.FrameworkAware;
 import anyparse.check.Check.OracleRelaxable;
 import anyparse.check.Check.RiskyFix;
@@ -317,9 +316,7 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 	 * violated method by span and emits the single insertion, skipping a method somehow already
 	 * `inline`.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.edits(plugin, source, tree -> {
 			final wanted: Array<String> = RunScan.spanKeys(violations);
 			final edits: Array<{ span: Span, text: String }> = [];

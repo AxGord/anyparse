@@ -1,6 +1,5 @@
 package anyparse.check.common.control;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.scan.NegationScan;
 import anyparse.query.BooleanLogic.BooleanLogicSupport;
 import anyparse.query.CanonicalEdit;

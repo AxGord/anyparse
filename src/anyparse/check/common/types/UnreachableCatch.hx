@@ -65,9 +65,7 @@ final class UnreachableCatch extends RuleBase {
 	 * nests another dead clause (a `try` in its handler), only the outer (earliest) edit survives —
 	 * deleting it already removes the inner.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final catchClauseKind: Null<String> = plugin.refShape().catchClauseKind;
 		if (catchClauseKind == null) return [];
 		final edits: Array<{ span: Span, text: String }> = CheckScan.applyBySpan(

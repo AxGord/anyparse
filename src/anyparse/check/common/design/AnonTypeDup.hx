@@ -218,9 +218,7 @@ final class AnonTypeDup extends RuleBase implements CrossFileFix implements Conf
 	}
 
 	/** The per-file seam has nothing to say: a structure's occurrences sit in many files and the typedef is a new one. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

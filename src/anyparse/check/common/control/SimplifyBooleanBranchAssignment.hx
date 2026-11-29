@@ -118,9 +118,7 @@ final class SimplifyBooleanBranchAssignment extends RuleBase {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final regions: Array<LexRegion> = plugin.lexicalRegions(source);
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null) return [];
@@ -282,9 +280,7 @@ final class SimplifyBooleanBranchAssignment extends RuleBase {
 	}
 
 	/** Build the one-statement-per-target edit replacing the whole `if`/`else` span. */
-	private static function buildEdit(
-		m: Match, source: String, regions: Array<LexRegion>, span: Span, s: Seams
-	): Null<{ span: Span, text: String }> {
+	private static function buildEdit(m: Match, source: String, regions: Array<LexRegion>, span: Span, s: Seams): Null<FixEdit> {
 		final condSpan: Null<Span> = m.condition.span;
 		if (condSpan == null) return null;
 		final positive: String = source.substring(condSpan.from, condSpan.to);

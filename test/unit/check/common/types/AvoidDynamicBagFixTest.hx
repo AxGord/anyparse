@@ -1,5 +1,6 @@
 package unit.check.common.types;
 
+import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.TypeOracle;
 import anyparse.check.common.types.AvoidDynamic;
 import anyparse.check.haxe.oracle.PositionTypeOracle;
@@ -164,7 +165,7 @@ class AvoidDynamicBagFixTest extends Test {
 		return 'using Reflect;\nclass C {\n\tfunction f():Dynamic {\n\t\tfinal bag:Dynamic = {};\n\t\t$body\n\t\treturn bag;\n\t}\n}';
 	}
 
-	private function edits(src: String, oracle: TypeOracle): Array<{ span: Span, text: String }> {
+	private function edits(src: String, oracle: TypeOracle): Array<FixEdit> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: AvoidDynamic = new AvoidDynamic();
 		final vs: Array<Violation> = CheckFixture.violations(check, src, plugin);

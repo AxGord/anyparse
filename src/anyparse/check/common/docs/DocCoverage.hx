@@ -119,9 +119,7 @@ final class DocCoverage extends RuleBase implements ConfigAware implements NoAut
 	}
 
 	/** Documenting a public declaration is an authoring decision, not a mechanical autofix — report-only. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

@@ -366,7 +366,7 @@ class CrossRenameStructureFieldTest extends Test {
 	}
 
 	private function run(source: String, scope: Array<{ file: String, source: String }>, cursorFile: String = 'A.hx'): CrossRenameResult {
-		final position: { line: Int, col: Int } = new Span(source.indexOf(CURSOR), source.indexOf(CURSOR)).lineCol(source);
+		final position: Position = new Span(source.indexOf(CURSOR), source.indexOf(CURSOR)).lineCol(source);
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		return CrossRenameMember.crossRenameMember(
 			cursorFile, source, position.line, position.col, 'enabled', scope, plugin, plugin.refShape()

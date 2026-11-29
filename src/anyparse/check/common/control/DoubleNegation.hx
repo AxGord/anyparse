@@ -74,9 +74,7 @@ final class DoubleNegation extends RuleBase {
 	 * reaches no `nullableOperandKinds`), since `!!null` is `false` where `null` is not.
 	 * Unset `notKind` makes `fix` a no-op.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final seams: Null<Seams> = resolveSeams(plugin, [{ file: violations[0].file, source: source }]);
 		return seams == null
@@ -168,7 +166,7 @@ final class DoubleNegation extends RuleBase {
 	 * rewritten: the indexed node isn't a not-wrapping-not, or the fully-stripped
 	 * operand isn't provably non-null (see `fix`'s doc for the `!!null` caveat).
 	 */
-	private static function negationEdit(node: QueryNode, span: Span, seams: Seams, source: String): Null<{ span: Span, text: String }> {
+	private static function negationEdit(node: QueryNode, span: Span, seams: Seams, source: String): Null<FixEdit> {
 		final inner: Null<QueryNode> = innerNotOf(node, seams);
 		if (inner == null || inner.children.length != 1) return null;
 		final operand: QueryNode = inner.children[0];

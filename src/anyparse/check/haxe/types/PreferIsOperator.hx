@@ -78,9 +78,7 @@ final class PreferIsOperator extends HaxeRule implements VersionGated {
 	 * Rewrite each flagged call to `<value> <operator> <type>`, the value operand
 	 * and the whole result parenthesised where the parser would read them otherwise.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, seamsOf(plugin), (_, seams) -> {
 			final guarded: Array<GuardedEdit> = [];
 			final regions: Array<LexRegion> = plugin.lexicalRegions(source);

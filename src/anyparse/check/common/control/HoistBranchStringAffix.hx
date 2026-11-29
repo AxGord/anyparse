@@ -239,9 +239,7 @@ final class HoistBranchStringAffix extends RuleBase implements DefaultOff {
 		);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final ctx: Ctx = contextOf(source, seams, plugin.lexicalRegions(source));

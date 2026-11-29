@@ -1,7 +1,6 @@
 package anyparse.check.haxe.types;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.NoAutofix;
 import anyparse.query.IndexScope;
 import anyparse.query.SymbolIndex;

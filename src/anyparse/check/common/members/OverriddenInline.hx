@@ -74,9 +74,7 @@ final class OverriddenInline extends RuleBase {
 	 * Removing the modifier keeps what every call computes and loses only the inlining. A modifier only some builds see
 	 * (`MemberBranchScan.joinRuns`) is left alone.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final starts: Array<Int> = RunScan.spanStarts(violations.filter(v -> v.declineReason == null && v.message.startsWith(INLINE_END)));
 		return starts.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
 			final shape: RefShape = plugin.refShape();

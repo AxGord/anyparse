@@ -161,9 +161,7 @@ final class PreferFinalField extends RuleBase implements RiskyFix implements Ora
 	 * shapes are safe; each fires only when the declaration's bytes still match what the
 	 * check saw, and a fold's edits are emitted together or not at all.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return CtorFieldFold.finalizeFieldEdits(source, [ for (v in violations) if (v.declineReason == null) v.span ], plugin);
 	}
 

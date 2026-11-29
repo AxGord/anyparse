@@ -1,6 +1,5 @@
 package anyparse.check.common.control;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.scan.HeadScan;
 import anyparse.check.scan.TailScan;
 import anyparse.query.CondDirectives;

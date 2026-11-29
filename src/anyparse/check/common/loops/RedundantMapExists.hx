@@ -237,9 +237,7 @@ final class RedundantMapExists extends RuleBase implements DefaultOff {
 	 * its own violations, and the census reads the whole resolution scope, so the answer
 	 * cannot travel in a `Violation`. An unproven site simply yields no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final cfg: Null<Cfg> = config(plugin);
 		if (cfg == null) return [];
 		final c: Cfg = cfg;
@@ -528,7 +526,7 @@ final class RedundantMapExists extends RuleBase implements DefaultOff {
 	 */
 	private static function statementEdits(
 		violations: Array<Violation>, f: FileScan, cfg: Cfg, proofOf: (String, Int) -> Bool
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		final reported: Map<String, Bool> = [ for (v in violations) '${v.span?.from}:${v.span?.to}' => true ];
 		final out: Array<{ span: Span, text: String }> = [];
 		collect(f.root, null, f.root, f, cfg, _ -> {}, s -> {

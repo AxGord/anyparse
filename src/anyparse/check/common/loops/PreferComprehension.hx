@@ -393,9 +393,7 @@ final class PreferComprehension extends RuleBase {
 	 * because `CheckScan` already stands at the 50-member `oversized-type` budget, so adding it there
 	 * today trades a report-only info for a warning.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final file: String = violations.length > 0 ? violations[0].file : '';
 			final typeOf: (QueryNode) -> Null<String> = LoopScan.lazyPathTypes(source, plugin, tree, file, () -> index);
@@ -406,7 +404,7 @@ final class PreferComprehension extends RuleBase {
 			final out: Array<{ span: Span, text: String }> = [];
 			final guarded: Array<GuardedEdit> = [];
 			RunScan.eachMatched(violations, byKey, (m, _) -> {
-				final tail: { span: Span, text: String } = m.edits[m.edits.length - 1];
+				final tail: FixEdit = m.edits[m.edits.length - 1];
 				for (e in m.edits) if (e != tail || m.holes.length == 0) out.push(e);
 				if (m.holes.length > 0) guarded.push({ span: tail.span, text: tail.text, holes: m.holes });
 			});
@@ -421,7 +419,7 @@ final class PreferComprehension extends RuleBase {
 	}
 
 	/** The one answer to "which comment tokens lie fully inside this span". */
-	public static function commentsIn(span: Span, ctx: ComprehensionCtx): Array<{ from: Int, to: Int, isLine: Bool }> {
+	public static function commentsIn(span: Span, ctx: ComprehensionCtx): Array<CommentTok> {
 		return [ for (tok in ctx.comments) if (tok.from >= span.from && tok.to <= span.to) tok ];
 	}
 
@@ -678,9 +676,7 @@ final class PreferComprehension extends RuleBase {
 	 * which is the refusal); the loop's, because the replacement text starts at the declaration
 	 * keyword and would otherwise be spliced after whatever shares that line.
 	 */
-	private static function gappedEdits(
-		source: String, declSpan: Span, forSpan: Span, text: String
-	): Null<Array<{ span: Span, text: String }>> {
+	private static function gappedEdits(source: String, declSpan: Span, forSpan: Span, text: String): Null<Array<FixEdit>> {
 		final line: Span = ElementSpan.lineExtendedSpan(source, declSpan);
 		final declOwnsLine: Bool = line.from != declSpan.from || line.to != declSpan.to;
 		final loopOwnsLine: Bool = source.substring(source.lineStart(forSpan.from), forSpan.from).trim() == '';

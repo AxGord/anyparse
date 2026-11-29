@@ -3,7 +3,6 @@ package anyparse.check.common.members;
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.CrossFileEdits;
 import anyparse.check.Check.CrossFileFix;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.LintConfig;
 import anyparse.check.scan.CheckScan;
@@ -284,9 +283,7 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 	 * the getter or its backing field and no implemented interface requires it.
 	 *
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		// No findings, nothing to fix — and every finding names the ONE file this call is about, so
 		// the early return is what lets `violations[0].file` below be read unconditionally.
 		return violations.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
@@ -576,7 +573,7 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 			metaSpan: Null<Span>
 		},
 		shape: RefShape, plugin: GrammarPlugin
-	): Null<Array<{ span: Span, text: String }>> {
+	): Null<Array<FixEdit>> {
 		final inlineGetter: Null<QueryNode> = c.inlineGetter;
 		if (inlineGetter != null) {
 			// The inline arm keeps the property and backing field untouched — a single `inline `
@@ -636,7 +633,7 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 	 */
 	private static function buildSelfBackedFix(
 		cls: QueryNode, source: String, clauseSpan: Span, clauseText: String, deletedAccessors: Array<QueryNode>, metaSpan: Null<Span>
-	): Null<Array<{ span: Span, text: String }>> {
+	): Null<Array<FixEdit>> {
 		final edits: Array<{ span: Span, text: String }> = [{ span: clauseSpan, text: clauseText }];
 		if (metaSpan != null) edits.push({ span: ElementSpan.metaRemovalSpan(source, metaSpan), text: '' });
 		for (acc in deletedAccessors) {

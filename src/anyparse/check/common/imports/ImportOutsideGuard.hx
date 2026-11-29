@@ -104,9 +104,7 @@ final class ImportOutsideGuard extends RuleBase {
 	 * anchors, none of which a `Violation` has a slot for. The file carries at most one finding,
 	 * so the violation list is only ever a request to run.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return violations.length == 0
 			? []
 			: relocationEdits(source, plugin, new ImportBindings(IndexScope.lazySymbolIndex([], plugin, index), plugin));
@@ -138,9 +136,7 @@ final class ImportOutsideGuard extends RuleBase {
 	}
 
 	/** The delete + insert pairs that move the stranded header inside the guard, or none when any refusal applies. */
-	private static function relocationEdits(
-		source: String, plugin: GrammarPlugin, bindings: ImportBindings
-	): Array<{ span: Span, text: String }> {
+	private static function relocationEdits(source: String, plugin: GrammarPlugin, bindings: ImportBindings): Array<FixEdit> {
 		final guarded: Null<{ tree: QueryNode, guard: QueryNode }> = guardedModule(source, plugin);
 		if (guarded == null) return [];
 		final guardSpan: Null<Span> = guarded.guard.span;

@@ -114,9 +114,7 @@ final class PreferArrayContains extends HaxeRule implements VersionGated {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = seamsOf(plugin);
 		final tree: Null<QueryNode> = seams == null || violations.length == 0 ? null : ParseGate.parseOrNull(plugin, source);
 		if (seams == null || tree == null) return [];

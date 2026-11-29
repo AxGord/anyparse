@@ -181,9 +181,7 @@ interface RiskyArm {
 	public function riskyArmFindings(violations: Array<Violation>): Array<Violation>;
 
 	/** The risky arm's edits for `violations` (its own findings, all in `source`). */
-	public function riskyFix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }>;
+	public function riskyFix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit>;
 
 	/**
 	 * The subset of `violations` whose fix is the risky CROSS-FILE arm — disjoint from
@@ -399,9 +397,7 @@ interface OracleAssisted {
 	 * consult `oracle` for a type it cannot pin structurally. A finding the oracle
 	 * cannot soundly type yields no edit.
 	 */
-	public function fixWithOracle(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, oracle: TypeOracle
-	): Array<{ span: Span, text: String }>;
+	public function fixWithOracle(source: String, violations: Array<Violation>, plugin: GrammarPlugin, oracle: TypeOracle): Array<FixEdit>;
 
 }
 
@@ -893,8 +889,6 @@ interface Check {
 	 * then reports only what it observed, that the fix was called for these
 	 * findings and answered nothing.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }>;
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit>;
 
 }

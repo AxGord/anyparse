@@ -349,9 +349,7 @@ final class OptionalParamShorthand extends RuleBase {
 	 * whole parse is redone here rather than reached through `CheckScan.applyBySpan` (one violation,
 	 * several edits).
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Seams = buildSeams(plugin);
 		return seams.params.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
 			final scope: HoistScope = {

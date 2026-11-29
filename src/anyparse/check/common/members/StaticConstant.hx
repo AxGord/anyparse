@@ -1,7 +1,6 @@
 package anyparse.check.common.members;
 
 import anyparse.check.Check.DefaultOff;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.scan.ConstantFieldScan;
 import anyparse.check.scan.ReflectionScan;
 import anyparse.query.ElementSpan;
@@ -182,9 +181,7 @@ final class StaticConstant extends RuleBase implements DefaultOff {
 	 * fires only when the bytes at the span start are literally `final`, so an unexpected span
 	 * simply produces no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.edits(
 			plugin, source, tree -> [ for (v in violations) {
 				final span: Null<Span> = v.span;

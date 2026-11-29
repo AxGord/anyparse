@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.check.scan.ReflectionMemo;
 import anyparse.query.CachingGrammarPlugin.LibrarySources;
+import anyparse.query.ElementSpan.ElementHit;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.Refs.RefHit;
@@ -695,7 +696,7 @@ final class RefactorSupport {
 	 * (`add-element`, `remove-element`); `nodeAtFrom` stays exact for the internal callers
 	 * that pass an already-resolved binding span.
 	 */
-	public static function elementAtFrom(tree: QueryNode, source: String, cursor: Int): Null<{ node: QueryNode, parent: Null<QueryNode> }> {
+	public static function elementAtFrom(tree: QueryNode, source: String, cursor: Int): Null<ElementHit> {
 		var result: Null<{ node: QueryNode, parent: Null<QueryNode> }> = null;
 		function walk(node: QueryNode, parent: Null<QueryNode>): Void {
 			if (result != null) return;

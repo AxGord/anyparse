@@ -246,9 +246,7 @@ final class CondAssignMerge extends RuleBase implements DefaultOff {
 	 * foreign violation) produces no edit; a region the comment gate left report-only carries
 	 * no merged text and is skipped here too.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final byKey: Map<String, Match> = [];
 			for (m in collectMatches(tree, source, seams, plugin.lexicalRegions(source))) byKey['${m.span.from}:${m.span.to}'] = m;

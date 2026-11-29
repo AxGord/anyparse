@@ -157,9 +157,7 @@ final class HoistEmbeddedAssignment extends RuleBase implements DefaultOff imple
 	 * A statement whose candidates are not ALL present in `violations` is skipped: hoisting a
 	 * subset would reorder the remaining write against the hoisted ones.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, spineOf(plugin), (tree, spine) -> {
 			final flagged: Array<String> = RunScan.spanKeys(violations);
 			final edits: Array<{ span: Span, text: String }> = [];

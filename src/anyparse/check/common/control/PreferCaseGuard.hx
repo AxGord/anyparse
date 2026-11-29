@@ -231,9 +231,7 @@ final class PreferCaseGuard extends RuleBase implements RiskyFix {
 	 * WIDENS the candidate set relative to `run` and so can never fabricate an edit for
 	 * a branch `run` did not report.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final resolved: Seams = seams;

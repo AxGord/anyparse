@@ -873,7 +873,7 @@ final class LintFixDriver {
 	}
 
 	/** The disjoint edit set `groups` currently contribute, in check order — recomputed, so a refusal recorded later shrinks it. */
-	public static function contributedEdits(groups: Array<RuleEdits>): Array<{ span: Span, text: String }> {
+	public static function contributedEdits(groups: Array<RuleEdits>): Array<FixEdit> {
 		return CanonicalEdit.dropContainedEdits([ for (group in groups) if (contributes(group)) for (e in group.edits) e ]);
 	}
 

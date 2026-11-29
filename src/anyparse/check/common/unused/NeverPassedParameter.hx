@@ -49,9 +49,7 @@ final class NeverPassedParameter extends RuleBase implements NoAutofix {
 	}
 
 	/** No edit: dropping the parameter folds its default into the body, which the author decides. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

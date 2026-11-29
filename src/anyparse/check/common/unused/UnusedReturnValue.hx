@@ -152,9 +152,7 @@ final class UnusedReturnValue extends RuleBase implements ConfigAware implements
 	}
 
 	/** No safe single edit — using or ignoring the result is an author decision. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

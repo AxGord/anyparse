@@ -485,7 +485,7 @@ class CollapseNestedSwitchCheckTest extends Test {
 		return CheckFixture.violations(new CollapseNestedSwitch(), src);
 	}
 
-	private function fixEdits(src: String): Array<{ span: Span, text: String }> {
+	private function fixEdits(src: String): Array<FixEdit> {
 		final check: CollapseNestedSwitch = new CollapseNestedSwitch();
 		return CheckFixture.edits(check, src);
 	}

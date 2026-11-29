@@ -140,9 +140,7 @@ final class RedundantImport extends RuleBase implements RiskyFix {
 	 * Delete each flagged import statement (its span IS the whole `import …;`). The caller batches
 	 * the edits into one whole-file `RefactorSupport.canonicalize`, which drops the now-blank line.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (v in violations) if (v.severity == Severity.Warning) {
 			final span: Null<Span> = v.span;

@@ -216,9 +216,7 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements 
 	}
 
 	/** No mechanical autofix — the constant's name is intent a human supplies (like `magic-number`). */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

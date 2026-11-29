@@ -75,9 +75,7 @@ final class RedundantUncheckedCast extends RuleBase {
 		return violations;
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final castKind: Null<String> = plugin.refShape().uncheckedCastKind;
 		return castKind == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [castKind], (node, span) -> {
 			if (node.children.length != 1) return null;

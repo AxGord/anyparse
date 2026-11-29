@@ -83,9 +83,7 @@ final class RedundantTrailingComma extends RuleBase implements DefaultOff {
 	}
 
 	/** Delete each flagged comma. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.spanEdits(violations, (_, span) -> ({ span: ElementSpan.lineExtendedSpan(source, span), text: '' }));
 	}
 

@@ -328,9 +328,7 @@ final class ShortenTypeRef extends RuleBase implements ConfigAware implements Ri
 	 * split an edit set. Grouping is the ONLY thing dropped here, which is the obligation
 	 * `GroupedFix` states: the two views can never disagree about WHICH edits a fix produces.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixGrouped(source, violations, plugin, index).map(edit -> { span: edit.span, text: edit.text });
 	}
 

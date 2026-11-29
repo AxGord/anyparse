@@ -163,9 +163,7 @@ final class MapKeysLookup extends RuleBase {
 	 * REPORT is unchanged — the suggestion is right, only the automatic application is not
 	 * something this check can prove safe.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final cfg: Null<Cfg> = readCfg(plugin);
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		if (cfg == null || tree == null) return [];
@@ -528,7 +526,7 @@ final class MapKeysLookup extends RuleBase {
 	 * own local, that local's name becomes the value binding and its declaration is dropped,
 	 * instead of leaving a `final v = value;` alias behind.
 	 */
-	private static function buildMapEdits(loop: QueryNode, source: String, cfg: Cfg): Null<Array<{ span: Span, text: String }>> {
+	private static function buildMapEdits(loop: QueryNode, source: String, cfg: Cfg): Null<Array<FixEdit>> {
 		final p = loopParts(loop, cfg);
 		if (p == null) return null;
 		final iterSpan: Null<Span> = p.iterable.span;

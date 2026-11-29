@@ -62,6 +62,47 @@ class PreferExistingTypedefCheckTest extends Test {
 		Assert.equals(0, fixGroups(files).length);
 	}
 
+	/** A typedef private to another module cannot be written here, so it leaves the one public typedef of the shape the name. */
+	@:pin('control')
+	@:killer('M-PET-NAMEABLE')
+	public function testAnotherModulesPrivateTwinMakesNoChoiceAmbiguous(): Void {
+		final twin: SourceEntry = { file: 'src/other/Twin.hx', source: 'package other;\n\nprivate typedef Twin = { b:String, a:Int };\n' };
+		final files: Array<SourceEntry> = [
+			pair('typedef Pair = { a:Int, b:String };'),
+			twin,
+			user('app', STRUCTURE, 'import pkg.Pair;')
+		];
+		final found: Array<Violation> = violations(files);
+		Assert.equals(1, found.length);
+		Assert.isNull(found[0].declineReason, found[0].message);
+		Assert.isTrue(found[0].message.contains('typedef pkg.Pair'), found[0].message);
+		Assert.equals(1, fixGroups(files).length);
+	}
+
+	/** When every typedef of the shape is private to another module, the finding says so rather than calling it ambiguous. */
+	@:pin('control')
+	@:killer('M-PET-ALL-PRIVATE')
+	public function testTypedefsAllPrivateElsewhereAreReportedPrivate(): Void {
+		final twin: SourceEntry = { file: 'src/other/Twin.hx', source: 'package other;\n\nprivate typedef Twin = { b:String, a:Int };\n' };
+		assertRefused([pair('private typedef Pair = { a:Int, b:String };'), twin, user('app')], 'private');
+	}
+
+	/** The file's own typedef of the shape is the name its module chose, over a public twin it also sees. */
+	@:pin('control')
+	@:killer('M-PET-OWN')
+	public function testTheFilesOwnTypedefWinsOverAPublicTwin(): Void {
+		final own: SourceEntry = {
+			file: 'src/app/User.hx',
+			source: 'package app;\n\nimport pkg.Pair;\n\nprivate typedef Own = { a:Int, b:String };\n\nclass User {\n'
+				+ '\tpublic function f(): $STRUCTURE return null;\n}\n'
+		};
+		final files: Array<SourceEntry> = [pair('typedef Pair = { a:Int, b:String };'), own];
+		final found: Array<Violation> = violations(files);
+		Assert.equals(1, found.length);
+		Assert.isNull(found[0].declineReason, found[0].message);
+		Assert.isTrue(found[0].message.contains('Own'), found[0].message);
+	}
+
 	@:pin('control')
 	@:killer('M-PET-DENOTES')
 	public function testTheSameNameOverAnotherDeclarationIsNotTheSameType(): Void {

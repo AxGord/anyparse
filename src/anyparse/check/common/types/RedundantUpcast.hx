@@ -77,9 +77,7 @@ final class RedundantUpcast extends RuleBase {
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final checkedCastKind: Null<String> = plugin.refShape().checkedCastKind;
 		return checkedCastKind == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [checkedCastKind], (node, span) -> {
 			if (node.children.length != 1) return null;

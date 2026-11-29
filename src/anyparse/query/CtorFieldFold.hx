@@ -145,9 +145,7 @@ final class CtorFieldFold {
 	 * and `prefer-final-public-field` autofixes. Each edit fires only when the bytes at
 	 * the span start are literally `var`, so an unexpected span is silently skipped.
 	 */
-	public static function varKeywordToFinalEdits(
-		source: String, spans: Array<Null<Span>>, plugin: GrammarPlugin
-	): Array<{ span: Span, text: String }> {
+	public static function varKeywordToFinalEdits(source: String, spans: Array<Null<Span>>, plugin: GrammarPlugin): Array<FixEdit> {
 		final constructs: Null<Constructs> = plugin.constructs();
 		return constructs == null ? [] : [
 			for (span in spans) if (span != null) {
@@ -206,9 +204,7 @@ final class CtorFieldFold {
 	 * still differ between declaration and constructor position; the in-file leg of that
 	 * check lives in `moveSafeDefault`.
 	 */
-	public static function ctorConditionalDefaultFinalEdits(
-		source: String, declSpan: Span, plugin: GrammarPlugin
-	): Null<Array<{ span: Span, text: String }>> {
+	public static function ctorConditionalDefaultFinalEdits(source: String, declSpan: Span, plugin: GrammarPlugin): Null<Array<FixEdit>> {
 		final shape: RefShape = plugin.refShape();
 		final build: Null<Constructs> = plugin.constructs();
 		final base: Null<{
@@ -253,9 +249,7 @@ final class CtorFieldFold {
 	 * same shape for the same candidate, and each fold's edits travel as one unit through
 	 * the caller's single per-file canonicalize (all of them apply, or the file reverts).
 	 */
-	public static function finalizeFieldEdits(
-		source: String, spans: Array<Null<Span>>, plugin: GrammarPlugin
-	): Array<{ span: Span, text: String }> {
+	public static function finalizeFieldEdits(source: String, spans: Array<Null<Span>>, plugin: GrammarPlugin): Array<FixEdit> {
 		final edits: Array<{ span: Span, text: String }> = [];
 		final plain: Array<Null<Span>> = [];
 		for (span in spans) if (span != null) {
@@ -336,7 +330,7 @@ final class CtorFieldFold {
 	 */
 	public static function ctorConditionalDefaultTernaryEdits(
 		source: String, declSpan: Span, plugin: GrammarPlugin, ?extract: (CtorDefaultSite) -> Null<String>
-	): Null<Array<{ span: Span, text: String }>> {
+	): Null<Array<FixEdit>> {
 		final shape: RefShape = plugin.refShape();
 		final base: Null<{
 			container: QueryNode,

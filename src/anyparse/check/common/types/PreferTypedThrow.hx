@@ -176,9 +176,7 @@ final class PreferTypedThrow extends RuleBase implements DefaultOff {
 	 * all carry `MSG_DEGRADED` and are skipped, which is what makes the whole-scope verdict
 	 * survive the per-file `fix` seam without re-scanning.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final wanted: Set<String> = new Set<String>();
 			var anyFixable: Bool = false;

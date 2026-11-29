@@ -203,9 +203,7 @@ final class NoUnderscorePrefix extends RuleBase implements DefaultOff implements
 	 * occurrence set. A finding whose rename cannot be proven complete and collision-free
 	 * yields no edit and stays report-only — see `renameFor` for the gate list.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return violations.length == 0 ? [] : RunScan.editsWith(plugin, source, plugin.namingSupport(), (tree, support) -> {
 			final policy: NamingPolicy = support.policyFor(violations[0].file);
 			final shape: RefShape = plugin.refShape();

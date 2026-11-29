@@ -2,7 +2,6 @@ package anyparse.check.common.design;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.FileGated;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.common.design.ConfiguredTypes.OwnedMember;
@@ -205,9 +204,7 @@ final class TypedEventConstant extends RuleBase implements ConfigAware implement
 	 * The retype of every constant a fixable finding names: the finding's span IS the written string type, and the event
 	 * class is the type declaration enclosing it. A mismatch finding (at a use, not at a type) gets no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = RunScan.oneFile(violations, RULE_ID);
 		final seams: Null<Seams> = readSeams(plugin);

@@ -220,9 +220,7 @@ final class ExtractRepeatedExpression extends RuleBase implements VolatileMessag
 	}
 
 	/** No mechanical edit — extraction (and where the `final` belongs) is an author decision. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

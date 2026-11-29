@@ -143,7 +143,7 @@ class ImportOutsideGuardCheckTest extends Test {
 	}
 
 	/** The check's autofix edits for `src`'s own findings. */
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: ImportOutsideGuard = new ImportOutsideGuard();
 		return CheckFixture.edits(check, src, plugin);
@@ -166,7 +166,7 @@ class ImportOutsideGuardCheckTest extends Test {
 	}
 
 	/** The check's autofix edits for `src`'s own findings, resolved against an index over `src` and `libs`. */
-	private function editsWith(src: String, libs: Array<{ file: String, source: String }>): Array<{ span: Span, text: String }> {
+	private function editsWith(src: String, libs: Array<{ file: String, source: String }>): Array<FixEdit> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: ImportOutsideGuard = new ImportOutsideGuard();
 		final files: Array<{ file: String, source: String }> = libs.concat([{ file: 'C.hx', source: src }]);

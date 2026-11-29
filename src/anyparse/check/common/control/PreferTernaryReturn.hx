@@ -3,7 +3,6 @@ package anyparse.check.common.control;
 import anyparse.check.Check.CarryingEdit;
 import anyparse.check.Check.CarryingFix;
 import anyparse.check.Check.ConfigAware;
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.NegatedCondition.InversionSeams;
 import anyparse.check.common.control.NegatedCondition.InversionSite;
@@ -154,9 +153,7 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 		);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return fixCarrying(source, violations, plugin, index).map(edit -> { span: edit.span, text: edit.text });
 	}
 

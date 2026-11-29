@@ -85,9 +85,7 @@ final class RedundantCondCompParens extends RuleBase {
 	}
 
 	/** Replace each flagged condition with its bare flag, re-separated from its neighbours when the parentheses were the separator. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final flagged: Array<String> = RunScan.spanKeys(violations);
 		return [ for (site in sites(source, plugin)) if (flagged.contains('${site.condition.from}:${site.condition.to}')) {

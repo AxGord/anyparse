@@ -364,7 +364,7 @@ class PreferCaseGuardCheckTest extends Test {
 		return CheckFixture.violationsIn(new PreferCaseGuard(), [{ file: 'Other.hx', source: other }, { file: 'C.hx', source: src }]);
 	}
 
-	private function fixEdits(src: String): Array<{ span: Span, text: String }> {
+	private function fixEdits(src: String): Array<FixEdit> {
 		final check: PreferCaseGuard = new PreferCaseGuard();
 		return CheckFixture.edits(check, src);
 	}

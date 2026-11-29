@@ -2,7 +2,6 @@ package anyparse.check.common.imports;
 
 import anyparse.check.Check.CrossFileEdits;
 import anyparse.check.Check.CrossFileFix;
-import anyparse.check.Check.FixEdit;
 import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 

@@ -1,6 +1,5 @@
 package anyparse.check.haxe.types;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.query.LexicalRegions;
 import anyparse.query.SourceText;

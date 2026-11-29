@@ -79,7 +79,7 @@ class RedundantImportBesideUsingTest extends Test {
 		return CheckFixture.violationsIn(new RedundantImport(), fileSet(src));
 	}
 
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		final files: Array<{ file: String, source: String }> = fileSet(src);
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: RedundantImport = new RedundantImport();

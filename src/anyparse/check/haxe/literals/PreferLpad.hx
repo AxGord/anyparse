@@ -185,9 +185,7 @@ final class PreferLpad extends HaxeRule implements DefaultOff {
 	 * file lacks one. A finding whose range is not proved yields no edit -- that is the report-only
 	 * half, and it is the reason a `--fix` run can report more findings than it fixes.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
 			final wanted: Map<String, Violation> = [];
 			for (v in violations) {

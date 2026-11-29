@@ -262,7 +262,7 @@ class RedundantImportCheckTest extends Test {
 	}
 
 	/** The check's autofix edits for `src`. */
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		final files: Array<{ file: String, source: String }> = fileSet(src);
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: RedundantImport = new RedundantImport();

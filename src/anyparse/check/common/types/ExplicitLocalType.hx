@@ -276,9 +276,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	 * re-stating the compiler's own inference (a sound, dispatch-neutral rewrite).
 	 * A local whose type the initializer does not pin yields no edit.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final locals: Array<String> = shape.localDeclKinds ?? [];
 		final tree: Null<QueryNode> = locals.length == 0 ? null : ParseGate.parseOrNull(plugin, source);
@@ -351,9 +349,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	 * token's last char, a position the display protocol resolves; the char AFTER the
 	 * name is not a completion point); the SAME `insertPoint` is the edit anchor.
 	 */
-	public function fixWithOracle(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, oracle: TypeOracle
-	): Array<{ span: Span, text: String }> {
+	public function fixWithOracle(source: String, violations: Array<Violation>, plugin: GrammarPlugin, oracle: TypeOracle): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final locals: Array<String> = shape.localDeclKinds ?? [];
 		final tree: Null<QueryNode> = locals.length == 0 ? null : ParseGate.parseOrNull(plugin, source);
@@ -432,7 +428,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	 * at all uses — so a refusal that returns it silently is indistinguishable from a rule that cannot
 	 * fix. Two lines, at the site that refuses, is the entire difference.
 	 */
-	private static function decline(violations: Array<Violation>, reason: String): Array<{ span: Span, text: String }> {
+	private static function decline(violations: Array<Violation>, reason: String): Array<FixEdit> {
 		for (v in violations) v.declineReason = reason;
 		return [];
 	}

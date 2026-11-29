@@ -167,9 +167,7 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 	 * belongs to the inverted premise (flagging a wildcard-carrying switch); this rule excludes
 	 * that shape by construction, so no such plan is waiting to be done.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

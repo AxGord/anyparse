@@ -82,9 +82,7 @@ final class DeadNullGuard extends RuleBase implements RiskyFix implements Config
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return CheckScan.simplifyNullComparisonFixes(plugin, source, violations.filter(v -> v.declineReason == null));
 	}
 

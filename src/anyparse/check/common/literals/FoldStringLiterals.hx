@@ -1060,9 +1060,7 @@ final class FoldStringLiterals extends RuleBase implements ConfigAware implement
 	 * cannot drift. The layout config comes from the violation's own file path —
 	 * `fix` is handed one file's violations, and every one of them carries it.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final file: String = RunScan.oneFile(violations, RULE_ID);

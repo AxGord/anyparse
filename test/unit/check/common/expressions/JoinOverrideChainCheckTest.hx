@@ -244,7 +244,7 @@ class JoinOverrideChainCheckTest extends Test {
 		return Linter.run([{ file: 'C.hx', source: src }], new HaxeQueryPlugin(), [new JoinOverrideChain()]);
 	}
 
-	private function edits(src: String): Array<{ span: Span, text: String }> {
+	private function edits(src: String): Array<FixEdit> {
 		final check: JoinOverrideChain = new JoinOverrideChain();
 		return CheckFixture.edits(check, src);
 	}

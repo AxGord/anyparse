@@ -1106,7 +1106,7 @@ final class LambdaLoopScan {
 	/** The one edit replacing `cand`'s loop (and its trailing return) with the call, or null when a gate refuses it. */
 	private static function buildEdit(
 		cand: Cand, source: String, regions: () -> Array<LexRegion>, s: Seams, kind: LambdaLoopKind, build: Constructs
-	): Null<{ span: Span, text: String }> {
+	): Null<FixEdit> {
 		final anchorSpan: Null<Span> = cand.anchor.span;
 		final trailingSpan: Null<Span> = cand.trailing.span;
 		final parts: Null<Parts> = callParts(cand, source, s, kind);

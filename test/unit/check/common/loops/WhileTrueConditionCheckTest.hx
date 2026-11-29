@@ -4,7 +4,6 @@ import anyparse.check.Check;
 import anyparse.check.Linter;
 import anyparse.check.Severity;
 import anyparse.check.common.loops.WhileTrueCondition;
-import anyparse.runtime.Span;
 
 /**
  * The `while-true-condition` check: a `while (true)` whose ONLY exit is a `break` dominating the
@@ -209,7 +208,7 @@ class WhileTrueConditionCheckTest extends Test {
 		return CheckFixture.violations(new WhileTrueCondition(), source);
 	}
 
-	private function edits(source: String): Array<{ span: Span, text: String }> {
+	private function edits(source: String): Array<FixEdit> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: WhileTrueCondition = new WhileTrueCondition();
 		return CheckFixture.edits(check, source, plugin);

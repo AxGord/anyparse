@@ -89,7 +89,7 @@ final class DynamicBag {
 	 */
 	public static function bagEdits(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?oracle: TypeOracle
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final dynName: Null<String> = shape.rawDynamicTypeName;
 		final tree: Null<QueryNode> = dynName == null ? null : ParseGate.parseOrNull(plugin, source);
@@ -442,7 +442,7 @@ final class DynamicBag {
 	}
 
 	/** The `import haxe.DynamicAccess;` insertion edit, or null when already imported. Mirrors `AddImport`'s site selection. */
-	private static function importEdit(tree: QueryNode, stmt: String): Null<{ span: Span, text: String }> {
+	private static function importEdit(tree: QueryNode, stmt: String): Null<FixEdit> {
 		var lastImportTo: Int = -1;
 		var packageTo: Int = -1;
 		for (c in tree.children) switch c.kind {

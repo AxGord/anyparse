@@ -1,6 +1,7 @@
 package unit.check;
 
 import anyparse.check.Check.FileGated;
+import anyparse.check.Check.FixEdit;
 import anyparse.check.LintConfig;
 import anyparse.check.Linter;
 import anyparse.check.RuleBase;
@@ -8,7 +9,6 @@ import anyparse.check.RuleCategory;
 import anyparse.check.Severity;
 import anyparse.query.GrammarPlugin;
 import anyparse.query.SymbolIndex;
-import anyparse.runtime.Span;
 
 /** A rule that reports one finding per file it is handed, and refuses the files under `skipped/`. */
 private final class ScanProbeRule extends RuleBase implements FileGated {
@@ -27,9 +27,7 @@ private final class ScanProbeRule extends RuleBase implements FileGated {
 		}: Violation));
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

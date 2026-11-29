@@ -1,6 +1,5 @@
 package anyparse.check.haxe.literals;
 
-import anyparse.check.Check.FixEdit;
 import anyparse.check.common.literals.ConstantReadSlots.ChildSlot;
 import anyparse.check.common.literals.ConstantReadSlots.ConstantReadSlots;
 import anyparse.check.scan.NativeCodeScan;

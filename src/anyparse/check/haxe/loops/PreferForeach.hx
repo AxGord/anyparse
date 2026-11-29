@@ -52,9 +52,7 @@ final class PreferForeach extends HaxeRule implements DefaultOff {
 		return LambdaLoopScan.findings(files, plugin, LambdaLoopKind.Foreach, RULE_ID);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return LambdaLoopScan.edits(source, violations, plugin, index, LambdaLoopKind.Foreach).map(e -> { span: e.span, text: e.text });
 	}
 

@@ -104,9 +104,7 @@ final class DocCommentContinuation extends RuleBase {
 		);
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final flagged: Array<Int> = RunScan.spanStarts(violations);
 		// ONE lexical pass for the whole file, not one per finding: `fix` is handed every violation
 		// of this rule in the file at once, and a block comment with many findings would pay one full

@@ -108,9 +108,7 @@ final class ModuleTypeOrder extends RuleBase implements DefaultOff implements Co
 		});
 	}
 
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return violations.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
 			final file: String = violations[0].file;
 			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, file);
@@ -298,7 +296,7 @@ final class ModuleTypeOrder extends RuleBase implements DefaultOff implements Co
 	}
 
 	/** Withhold the fix: every finding of the file carries `reason`, and no edit is written. */
-	private static function decline(violations: Array<Violation>, reason: String): Array<{ span: Span, text: String }> {
+	private static function decline(violations: Array<Violation>, reason: String): Array<FixEdit> {
 		for (v in violations) v.declineReason = reason;
 		return [];
 	}

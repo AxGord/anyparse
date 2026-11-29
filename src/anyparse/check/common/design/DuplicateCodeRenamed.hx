@@ -72,9 +72,7 @@ final class DuplicateCodeRenamed extends RuleBase implements NoAutofix implement
 	}
 
 	/** Extraction is a refactoring (`hxq extract-method`), not a mechanical span edit — report-only. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
 

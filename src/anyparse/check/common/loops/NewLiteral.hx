@@ -45,7 +45,7 @@ final class NewLiteral {
 	/** Rewrite each flagged `new <typeName>()` to the `[]` literal — but only where the target type is pinned by an annotation. */
 	public static function fix(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, typeName: String, ?symbolIndex: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final empty: Null<Built> = plugin.constructs()?.arrayOf([]);
 		return empty == null ? [] : RunScan.editsWith(plugin, source, shape.newExprKind, (tree, newExprKind) -> {

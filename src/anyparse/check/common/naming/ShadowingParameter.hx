@@ -64,9 +64,7 @@ final class ShadowingParameter extends RuleBase implements DefaultOff {
 	 * `(storeItemData:StoreItemData) -> …` — through `Rename.rename`, refusing whatever it refuses; a
 	 * parameter no written nominal type names (an untyped arrow parameter, `Null<Array<T>>`, `String`) stays reported.
 	 */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return ShadowingLocal.fixWith(source, violations, plugin, true, RULE_ID);
 	}
 

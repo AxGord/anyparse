@@ -151,9 +151,7 @@ final class WhileTrueCondition extends RuleBase implements DefaultOff {
 	}
 
 	/** Replace each flagged loop with the header-condition form plus, where the exiting branch had one, its lifted run. */
-	public function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
-	): Array<{ span: Span, text: String }> {
+	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null) return [];
 		final s: Seams = seams;

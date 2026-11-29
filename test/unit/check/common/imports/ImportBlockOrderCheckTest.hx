@@ -1036,9 +1036,7 @@ class ImportBlockOrderCheckTest extends Test {
 	}
 
 	/** The check's autofix edits for `src`, resolved against the stub-library index plus `libs`. */
-	private function edits(
-		src: String, ?config: String, ?libs: Array<{ file: String, source: String }>
-	): Array<{ span: Span, text: String }> {
+	private function edits(src: String, ?config: String, ?libs: Array<{ file: String, source: String }>): Array<FixEdit> {
 		final files: Array<{ file: String, source: String }> = scope(src, libs);
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final check: ImportBlockOrder = configured(config);
