@@ -26,23 +26,21 @@ using StringTools;
 using Lambda;
 
 /** What a `check()` over a scratch tree left: the rows each branch process was handed, and the leases asked of the pool. */
-private typedef GateRan = { // noqa: prefer-final-typedef-fields
+private typedef GateRan = {
 
-	// Unified with a mutable structure at a use site: the compiler rejects final fields there.
-
-	var branches: String;
-	var leases: String;
-	var status: Int;
+	final branches: String;
+	final leases: String;
+	final status: Int;
 
 	/** Each branch's log, by the first row it ran: what its process printed and why it was cut. */
-	var rowLogs: Map<String, String>;
+	final rowLogs: Map<String, String>;
 
 	/** The names the gate's logs directory holds afterwards, and the text of its `baseline.json` (empty when it has none). */
-	var logsHad: Array<String>;
-	var baselineText: String;
+	final logsHad: Array<String>;
+	final baselineText: String;
 
 	/** The table the gate printed, for the message of a failed assertion. */
-	var table: String;
+	final table: String;
 
 }
 

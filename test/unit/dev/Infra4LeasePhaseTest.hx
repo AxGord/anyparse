@@ -38,10 +38,10 @@ final class Infra4LeasePhaseTest extends Test {
 		TempDir.with(cache -> {
 			final was: Null<String> = Sys.getEnv(SliceGateTest.CACHE_VAR);
 			var ran: {
-				leases: String,
-				branches: String,
-				status: Int,
-				table: String
+				final leases: String;
+				final branches: String;
+				final status: Int;
+				final table: String;
 			} = {
 				leases: '',
 				branches: '',

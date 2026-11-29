@@ -12,28 +12,26 @@ import sys.io.File;
 
 using StringTools;
 
-/** Unified with a mutable structure at a use site: the compiler rejects final fields there. */
-private typedef Change = { var path: String; var content: String; } // noqa: prefer-final-typedef-fields
+/** One file of a scratch repository: its path and the text written there. */
+private typedef Change = { var path: String; var content: String; }
 
 /** What a `Land.land` run of a sweep line over a scratch repository left behind. */
-typedef Swept = { // noqa: prefer-final-typedef-fields
+typedef Swept = {
 
-	// Unified with a mutable structure at a use site: the compiler rejects final fields there.
-
-	var status: Int;
-	var output: String;
+	final status: Int;
+	final output: String;
 
 	/** Whether main's HEAD is another commit than before the landing. */
-	var moved: Bool;
+	final moved: Bool;
 
 	/** The message of main's HEAD after the landing. */
-	var message: String;
+	final message: String;
 
 	/** How many times the landing built its candidate. */
-	var builds: Int;
+	final builds: Int;
 
 	/** What main's tree holds at each path of the repository's `src` and at `rule.txt`. */
-	var files: Map<String, String>;
+	final files: Map<String, String>;
 
 }
 
@@ -339,7 +337,7 @@ final class LandSweepTest extends Test {
 				print: line -> printed.push(line)
 			});
 			final names: Array<String> = FileSystem.readDirectory('$repo/src').map(name -> 'src/$name').concat(['rule.txt']);
-			{
+			final swept: Swept = {
 				status: status,
 				output: printed.join('\n'),
 				moved: cmd('git -C $repo rev-parse HEAD').run().out.trim() != before,
@@ -347,6 +345,7 @@ final class LandSweepTest extends Test {
 				builds: builds,
 				files: [ for (name in names) name => File.getContent('$repo/$name') ]
 			};
+			swept;
 		});
 	}
 

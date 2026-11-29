@@ -1922,6 +1922,30 @@
 			"find": "CheckScan.typeDeclName(node, seams.containerKinds)",
 			"replace": "node.name",
 			"note": "a type declaration is named by its own name only, so the identity of a finding in a final class (whose name sits on the inner class form) loses its type"
+		},
+		{
+			"name": "M-PFTF-SHAPES-NOT-COLLECTED",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "collectShapes",
+			"find": "if (names.length > 0) shapes.push(names);",
+			"replace": "{}",
+			"note": "an inline structure type is taken to constrain nothing, so a typedef passed where a mutable structure type is written is flagged"
+		},
+		{
+			"name": "M-PFTF-SHAPE-SUBSET",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "heldBy",
+			"find": "shape.length == own.length && ",
+			"replace": "",
+			"note": "a type naming only some of the typedef fields counts as the typedef spelled inline, so a typedef a narrower mutable structure type merely overlaps is withheld"
+		},
+		{
+			"name": "M-PFTF-SHAPE-NAMES-UNCHECKED",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "heldBy",
+			"find": "shape.foreach(name -> own.contains(name))",
+			"replace": "true",
+			"note": "a type with as many mutable fields as the typedef counts as the typedef spelled inline whatever their names, so an unrelated structure type withholds it"
 		}
 	]
 }

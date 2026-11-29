@@ -45,6 +45,7 @@ private typedef FileCtx = {
 	final accessors: () -> Map<Int, Bool>;
 	final perField: Bool;
 	final unverified: Map<String, Bool>;
+	final shapes: Array<Array<String>>;
 }
 
 /** The edits of one flagged typedef and the text they were made for: they apply only while the typedef still reads so. */
@@ -91,7 +92,7 @@ private typedef Body = { final fields: Array<QueryNode>; final short: Bool; }
  * `deleteField` with that literal key. A write the pre-filter cannot see (a computed reflective key, a write in a file
  * outside the run) is the oracle's to reject when it is compile-visible and nobody's when it is not. A `this.<name>`
  * write inside a CLASS writes that class's own field and is no write of a typedef's. Every branch of an `#if` is read, so
- * a write no oracle configuration compiles still keeps the field a `var`.
+ * a write no oracle configuration compiles still keeps the field a `var`. So does a use-site structure type naming it (`heldBy`).
  *
  * ## Code no configuration compiles
  *
@@ -160,6 +161,8 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 		final unverified: Map<String, Bool> = [];
 		final live: () -> Null<ReachLiveness> = ReachLiveness.ofRun(plugin);
 		for (item in parsed) ReachLiveness.collectUnverified(item.tree, item.entry, false, seams.conditionalKinds, live, unverified);
+		final shapes: Array<Array<String>> = [];
+		for (item in parsed) collectShapes(item.tree, seams, shapes);
 		final out: Array<Violation> = [];
 		for (item in parsed) {
 			final ctx: FileCtx = {
@@ -168,7 +171,8 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 				regions: LexicalRegions.lazyOf(item.entry.source, plugin),
 				accessors: TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), item.entry.source),
 				perField: perFieldOf(item.entry.file),
-				unverified: unverified
+				unverified: unverified,
+				shapes: shapes
 			};
 			for (i => kid in item.tree.children) if (kid.kind == seams.aliasKind) judge(item.tree.children, i, ctx, seams, written, out);
 		}
@@ -294,6 +298,45 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 		if (literal != null) written[literal.content] = true;
 	}
 
+	/**
+	 * Record the names of the mutable fields of every structure TYPE under `node` that is not the body of a typedef: a function
+	 * parameter, a variable or a type argument written `{ x:Int }` is the use site at which the compiler unifies a typedef with a
+	 * structure whose fields are `var`.
+	 */
+	private static function collectShapes(node: QueryNode, seams: Seams, shapes: Array<Array<String>>): Void {
+		final type: Null<QueryNode> = node.type;
+		final kids: Array<QueryNode> = type == null ? node.children : node.children.concat([type]);
+		for (child in kids) {
+			if (child.kind == seams.anonKind && node.kind != seams.aliasKind) {
+				final names: Array<String> = [];
+				for (member in child.children) {
+					final name: Null<String> = member.name;
+					if (name != null && (seams.shortKinds.contains(member.kind) || member.kind == seams.varKind)) names.push(name);
+				}
+				if (names.length > 0) shapes.push(names);
+			}
+			collectShapes(child, seams, shapes);
+		}
+	}
+
+	/**
+	 * The field names of `body` that a use-site structure type holds as `var`: a type whose mutable field names are exactly the
+	 * typedef's, the typedef spelled inline. `final` and `var` fields unify with nothing of the other kind, so the fields stay as
+	 * written. A type that only overlaps the typedef is no sign of a use of it and is the oracle's to reject.
+	 */
+	private static function heldBy(body: Body, shapes: Array<Array<String>>): Map<String, Bool> {
+		final own: Array<String> = [];
+		for (f in body.fields) {
+			final name: Null<String> = f.name;
+			if (name != null && !own.contains(name)) own.push(name);
+		}
+		return [
+			for (shape in shapes)
+				if (shape.length == own.length && shape.foreach(name -> own.contains(name)))
+					for (name in shape) name => true
+		];
+	}
+
 	private static function isSelf(node: Null<QueryNode>, seams: Seams): Bool {
 		return node != null && node.kind == seams.identKind && seams.selfText != null && node.name == seams.selfText;
 	}
@@ -317,7 +360,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	private static function rewrite(anon: QueryNode, ctx: FileCtx, seams: Seams, written: Map<String, Bool>): Null<Rewrite> {
 		final body: Null<Body> = bodyOf(anon, seams);
 		if (body == null) return null;
-		final open: Null<Array<Field>> = openFields(body, ctx, seams, written);
+		final open: Null<Array<Field>> = openFields(body, ctx, seams, written, heldBy(body, ctx.shapes));
 		if (open == null) return null;
 		final ready: Array<Field> = open.filter(f -> f.ready);
 		if (ready.length == 0 || (!ctx.perField && ready.length != open.length)) return null;
@@ -356,7 +399,9 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	}
 
 	/** The fields of `body` that are not final yet, each judged against `written`; null when one has no name. */
-	private static function openFields(body: Body, ctx: FileCtx, seams: Seams, written: Map<String, Bool>): Null<Array<Field>> {
+	private static function openFields(
+		body: Body, ctx: FileCtx, seams: Seams, written: Map<String, Bool>, held: Map<String, Bool>
+	): Null<Array<Field>> {
 		final open: Array<Field> = [];
 		for (node in body.fields) {
 			final named: Null<String> = node.name;
@@ -367,7 +412,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			final field: Field = {
 				node: node,
 				name: name,
-				ready: !written.exists(name) && (body.short || edit != null),
+				ready: !written.exists(name) && !held.exists(name) && (body.short || edit != null),
 				edit: edit
 			};
 			open.push(field);

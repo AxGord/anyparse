@@ -22,7 +22,7 @@ class PreferFinalTypedefFieldsCheckTest extends Test {
 	private static inline final PT_FILE: String = 'src/pkg/Pt.hx';
 	private static final PT: String = 'package pkg;\n\ntypedef Pt = { x:Int, y:Int }\n';
 	private static final PER_FIELD: String = '{"rules": {"prefer-final-typedef-fields": {"mode": "perField"}}}';
-	private static final takes: String = '\tstatic function take(w:{x:Int, y:Int}):Void {}';
+	private static final takes: String = '\tstatic function take(w:Dynamic):Void {}';
 
 	@:pin('control')
 	@:killer('M-PFTF-NO-FIX')
