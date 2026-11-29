@@ -290,6 +290,57 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.arrayLike(source, nodeOf(source, 'ArrayExpr'), [sure(build.typeRef('Int'))]));
 	}
 
+	/** A header clause relates the type it names as asked, and what is no type reference is refused. */
+	@:pin('control')
+	@:killer('M-NODES-HERITAGE-EXTENDS')
+	@:killer('M-CONSTRUCTS-HERITAGE-PART-KIND')
+	public function testAHeaderClauseRelatesATypeAsAsked(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('extends Base', build.heritage(Extends, sure(build.typeRef('Base')))?.text);
+		Assert.equals('implements pkg.IThing<Int>', build.heritage(Implements, sure(build.typeRef('pkg.IThing<Int>')))?.text);
+		Assert.equals(HeritageClause, build.heritage(Extends, sure(build.typeRef('Base')))?.kind);
+		Assert.isNull(build.heritage(Extends, copied(build, 'Base')), 'an expression is no type reference');
+	}
+
+	/** A method's signature is the method without its body, whatever body it had, and what is no method is refused. */
+	@:pin('control')
+	@:killer('M-NODES-BODILESS-KEEPS-BODY')
+	@:killer('M-CONSTRUCTS-SIGNATURE-PART-KIND')
+	public function testASignatureIsTheMethodWithoutItsBody(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('function f(a:Int /* n */):Int;', build.signatureOf(member(build, 'function f(a:Int /* n */):Int return a;'))?.text);
+		Assert.equals('function g():Void;', build.signatureOf(member(build, 'function g():Void untyped {\n\ttrace(1);\n}'))?.text);
+		Assert.equals(Member, build.signatureOf(member(build, 'function g():Void {}'))?.kind);
+		Assert.isNull(build.signatureOf(member(build, 'var x:Int;')), 'a variable has no signature');
+		Assert.isNull(build.signatureOf(statement(build, 'function h() {}')), 'a statement is no member');
+	}
+
+	/** A type holds its members as their sources wrote them, a class's set apart by a blank line, and what is no member is refused. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-TYPEDECL-CLASS-LAYOUT')
+	@:killer('M-CONSTRUCTS-TYPEDECL-PART-KIND')
+	@:killer('M-PARSEBACK-MEMBERS-FILL')
+	public function testATypeHoldsItsMembersAsWritten(): Void {
+		final build: Constructs = constructs();
+		final field: Built = members(build, '\tpublic var id:Int = 0;');
+		final documented: Built = members(build, '\t/** The count. */\n\t@:keep public var count:Int = 0;');
+		Assert.equals(
+			'class Base {\n\t\n\tpublic var id:Int = 0;\n\n\t/** The count. */\n\t@:keep public var count:Int = 0;\n\n}',
+			build.typeDeclaration(ClassType, 'Base', [field, documented])?.text
+		);
+		final signature: Built = sure(build.signatureOf(member(build, 'function a():Void {}')));
+		Assert.equals(
+			'interface IBase {\n\tfunction a():Void;\nfunction a():Void;\n}',
+			build.typeDeclaration(InterfaceType, 'IBase', [signature, signature])?.text
+		);
+		Assert.equals(TypeDeclaration, build.typeDeclaration(ClassType, 'Base', [field])?.kind);
+		Assert.isNull(build.typeDeclaration(ClassType, 'Base', []), 'a type of no members');
+		Assert.isNull(build.typeDeclaration(ClassType, 'Base', [statement(build, 'var x;')]), 'a statement is no member');
+		final closing: String = '\tvar a;\n}\nclass X {\n\tvar b;';
+		Assert.isNull(build.copied(closing, new Span(0, closing.length), Members), 'a run that closes its type');
+		Assert.isNull(build.copied('', new Span(0, 0), Members), 'an empty run');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}
@@ -304,6 +355,14 @@ class HaxeConstructsTest extends Test {
 
 	private static function run(build: Constructs, source: String): Built {
 		return sure(build.copied(source, new Span(0, source.length), Statements));
+	}
+
+	private static function member(build: Constructs, source: String): Built {
+		return sure(build.copied(source, new Span(0, source.length), Member));
+	}
+
+	private static function members(build: Constructs, source: String): Built {
+		return sure(build.copied(source, new Span(0, source.length), Members));
 	}
 
 	private static function sure<T>(value: Null<T>): T {

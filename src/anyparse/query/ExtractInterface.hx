@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.MoveSymbol.MoveChange;
@@ -14,9 +15,14 @@ using Lambda;
 
 /**
  * One selected public method: its name, sliced signature (no body / no
- * modifiers), and the group span for member-ordering.
+ * modifiers), the group span for member-ordering and the span of the method itself.
  */
-private typedef IfaceMethod = { var name: String; var signature: String; var from: Int; }
+private typedef IfaceMethod = {
+	var name: String;
+	var signature: String;
+	var from: Int;
+	var span: Span;
+}
 
 /**
  * `extract-interface` — generate an interface from a class's public
@@ -112,12 +118,25 @@ final class ExtractInterface {
 		};
 		if (selected.length == 0) return Err('class "$srcTypeName" has no public instance method to extract');
 
+		final build: Null<Constructs> = plugin.constructs();
+		final ifaceType: Null<Built> = build?.typeRef(ifaceName);
+		final clause: Null<Built> = ifaceType == null ? null : build?.heritage(Implements, ifaceType);
+		final signatures: Array<Built> = [];
+		for (m in selected) {
+			final method: Null<Built> = build?.copied(srcSource, m.span, Member);
+			final signature: Null<Built> = method == null ? null : build?.signatureOf(method);
+			if (signature != null) signatures.push(signature);
+		}
+		final declaration: Null<Built> = signatures.length == selected.length
+			? build?.typeDeclaration(InterfaceType, ifaceName, signatures)
+			: null;
+		if (clause == null || declaration == null)
+			return Err('the grammar builds no interface "$ifaceName" of these methods — refusing (nothing written)');
+
 		final pkg: String = ModuleScan.packageOf(src.tree);
 		final imports: Array<String> = TypeExtraction.carriedImports(src.tree, selected.map(m -> m.signature).join('\n'));
 		var ifaceRewrites: Null<Int> = null;
-		final ifaceSource: String = switch TypeExtraction.assembleTypeFile(
-			pkg, imports, interfaceSource(ifaceName, selected), 'interface', plugin, optsJson
-		) {
+		final ifaceSource: String = switch TypeExtraction.assembleTypeFile(pkg, imports, declaration.text, 'interface', plugin, optsJson) {
 			case Err(message): return Err(message);
 			case Ok(source, rewrites):
 				ifaceRewrites = rewrites;
@@ -125,7 +144,7 @@ final class ExtractInterface {
 		};
 
 		final srcEdit: Null<{ span: Span, text: String }> = TypeExtraction.headerInsertEdit(
-			srcSource, declNN, srcTypeName, ' implements $ifaceName', plugin.lexicalRegions(srcSource)
+			srcSource, declNN, srcTypeName, clause, plugin.lexicalRegions(srcSource)
 		);
 		if (srcEdit == null)
 			return Err('could not verify the body brace of class "$srcTypeName" — refusing to add implements (nothing written)');
@@ -219,7 +238,12 @@ final class ExtractInterface {
 			final sig: Null<String> = MemberHeader.of(child, source, shape, spanNN.from);
 			if (sig != null) {
 				final sigNN: String = sig;
-				out.push({ name: nameNN, signature: sigNN, from: spanNN.from });
+				out.push({
+					name: nameNN,
+					signature: sigNN,
+					from: spanNN.from,
+					span: spanNN
+				});
 			}
 		}, regions);
 		return out;
@@ -238,24 +262,6 @@ final class ExtractInterface {
 			out.push(m);
 		}
 		return Right(out);
-	}
-
-	/**
-	 * The interface declaration itself: each selected signature becomes a body-less method requirement.
-	 * `TypeExtraction.assembleTypeFile` puts the package and the carried imports above it.
-	 */
-	private static function interfaceSource(ifaceName: String, methods: Array<IfaceMethod>): String {
-		final sb: StringBuf = new StringBuf();
-		sb.add('interface ');
-		sb.add(ifaceName);
-		sb.add(' {\n');
-		for (m in methods) {
-			sb.add('\t');
-			sb.add(m.signature);
-			sb.add(';\n');
-		}
-		sb.add('}\n');
-		return sb.toString();
 	}
 
 }

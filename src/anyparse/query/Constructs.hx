@@ -35,8 +35,20 @@ enum ConstructKind {
 	 */
 	Statements;
 	Member;
+
+	/**
+	 * A run of type members as it stands inside a type body, with the comments, metadata and modifiers among them: a copied
+	 * run keeps its own layout, so the type it is put into carries it as the source wrote it.
+	 */
+	Members;
 	Import;
 	ModifierSet;
+
+	/** A clause of a type's header naming a type it extends or implements. */
+	HeritageClause;
+
+	/** A whole type declaration. */
+	TypeDeclaration;
 
 }
 
@@ -69,6 +81,28 @@ enum MemberKind {
 
 	/** Code taking `params`. */
 	Method(params: Array<Parameter>);
+
+}
+
+/** How a type's header relates it to a type it names. */
+enum Heritage {
+
+	/** The named type is the one it inherits from. */
+	Extends;
+
+	/** The named type is a contract it fulfils. */
+	Implements;
+
+}
+
+/** What a declared type is. */
+enum TypeKind {
+
+	/** A type that carries its members whole. */
+	ClassType;
+
+	/** A contract that states its members' declarations alone. */
+	InterfaceType;
 
 }
 
@@ -196,5 +230,17 @@ interface Constructs {
 	 * (an expression), or a method's body (a statement, null for a member with no body).
 	 */
 	public function member(set: Array<Modifier>, kind: MemberKind, name: String, type: Null<Built>, value: Null<Built>): Null<Built>;
+
+	/** The header clause relating a type to `type` (a type reference) as `relation` says. */
+	public function heritage(relation: Heritage, type: Built): Null<Built>;
+
+	/** The method `member` declared without its body, the way an interface states it. Null when `member` is not one method. */
+	public function signatureOf(member: Built): Null<Built>;
+
+	/**
+	 * A type `name` of `kind` holding `members` in order, each a member or a run of them as its source wrote it: a class's
+	 * are set apart by a blank line, an interface's stand one per line. Null when there is none, or one is no member.
+	 */
+	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built>;
 
 }

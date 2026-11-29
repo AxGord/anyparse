@@ -608,6 +608,60 @@
 			"find": "_parseBack.inner(pair.text, Expression)",
 			"replace": "null",
 			"note": "the grammar's own separator is not read off an array it writes, so a list that shows none cannot grow"
+		},
+		{
+			"name": "M-NODES-HERITAGE-EXTENDS",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "heritage",
+			"find": "case Implements: ImplementsClause(type);",
+			"replace": "case Implements: ExtendsClause(type);",
+			"note": "every header clause is built as an extends clause, so an implements clause asked for reads back as the wrong relation"
+		},
+		{
+			"name": "M-CONSTRUCTS-HERITAGE-PART-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "heritage",
+			"find": "type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null",
+			"replace": "HaxeNodes.typeOf(type.text)",
+			"note": "a part of any kind is read as the type a header clause names, so an expression whose text happens to parse as a type is taken"
+		},
+		{
+			"name": "M-NODES-BODILESS-KEEPS-BODY",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "bodiless",
+			"force": "member",
+			"note": "the method keeps its body, so the signature an interface states carries the implementation"
+		},
+		{
+			"name": "M-CONSTRUCTS-SIGNATURE-PART-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "signatureOf",
+			"find": "member.kind == Member ? HaxeNodes.memberOf(member.text) : null",
+			"replace": "HaxeNodes.memberOf(member.text)",
+			"note": "a part of any kind is read as a member, so a local function statement gets a signature"
+		},
+		{
+			"name": "M-CONSTRUCTS-TYPEDECL-CLASS-LAYOUT",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "typeDeclaration",
+			"find": "kind == ClassType ? LINE_BREAK + texts.join(BLANK_LINE) + LINE_BREAK : texts.join(LINE_BREAK)",
+			"replace": "texts.join(LINE_BREAK)",
+			"note": "a class lays its members one per line like an interface, so the superclass loses the blank lines its members stood apart by"
+		},
+		{
+			"name": "M-CONSTRUCTS-TYPEDECL-PART-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "typeDeclaration",
+			"find": "members.exists(part -> part.kind != Member && part.kind != Members)",
+			"replace": "false",
+			"note": "a part of any kind is taken as a member, so a statement whose text happens to read as a field lands in the type"
+		},
+		{
+			"name": "M-PARSEBACK-MEMBERS-FILL",
+			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
+			"method": "fills",
+			"force": "true",
+			"note": "every text is taken as a run of members, so one that closes the type and opens another is copied into it"
 		}
 	]
 }

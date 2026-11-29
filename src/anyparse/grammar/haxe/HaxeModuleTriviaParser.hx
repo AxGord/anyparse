@@ -19,9 +19,9 @@ package anyparse.grammar.haxe;
  * empty on purpose — edits would just be clobbered by the next
  * compile.
  *
- * `entries` adds one `parse<Type>Node` per listed type (a type, an expression, a function body, a lambda parameter and
- * the four import paths) and `parseHxStatementBlockStmtInterior` for a block's statement run: a part copied from a
- * source is read as exactly one node of the slot it fills, with its own trivia, and anything else is refused.
+ * `entries` adds one `parse<Type>Node` per listed type (a type, an expression, a function body, a lambda parameter, the
+ * four import paths and a type member) and `parseHxStatementBlockStmtInterior` for a block's statement run: a part copied
+ * from a source is read as exactly one node of the slot it fills, with its own trivia, and anything else is refused.
  */
 @:keep
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.HxModule, {
@@ -35,6 +35,7 @@ package anyparse.grammar.haxe;
 		anyparse.grammar.haxe.decl.HxImportAlias,
 		anyparse.grammar.haxe.decl.HxImportAliasIn,
 		anyparse.grammar.haxe.types.HxTypeName,
+		anyparse.grammar.haxe.decl.HxMemberDecl,
 		anyparse.grammar.haxe.stmt.HxStatement.BlockStmt
 	]
 }))

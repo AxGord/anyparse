@@ -1312,22 +1312,6 @@
     }
   },
   {
-    "file": "src/anyparse/query/ExtractSuperclass.hx",
-    "line": 205,
-    "col": 66,
-    "endLine": 205,
-    "endCol": 87,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`extends`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "ExtractSuperclass.extendsEdit",
-      "subject": "extends",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/query/FieldRename.hx",
     "line": 55,
     "col": 24,

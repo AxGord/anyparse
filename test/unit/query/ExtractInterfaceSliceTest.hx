@@ -1,8 +1,10 @@
 package unit.query;
 
+import anyparse.query.Constructs;
 import anyparse.query.ExtractInterface;
 import anyparse.query.MoveSymbol.MoveChange;
 import anyparse.query.MoveSymbol.MoveResult;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 using StringTools;
 
@@ -318,6 +320,46 @@ class ExtractInterfaceSliceTest extends Test {
 		final src: String = 'package pkg;\n\n#if js\nclass S {\n#else\nclass S extends Other {\n#end\n\tpublic function new() {}\n\n'
 			+ '\tpublic function a():Void {}\n}\n\nclass Other {}\n';
 		assertErr('split `#if` header', ExtractInterface.extract('pkg/S.hx', 'S', 'IS', 'pkg/IS.hx', null, src, plugin()));
+	}
+
+	/**
+	 * The interface states each method as the source declared it, comments in its header kept, without its body, its
+	 * modifiers or its doc, and the source implements it.
+	 */
+	@:pin('control')
+	@:killer('M-NODES-BODILESS-KEEPS-BODY')
+	public function testTheInterfaceStatesTheMethodsAsDeclared(): Void {
+		final src: String = 'package pkg;\n\nimport haxe.ds.Option;\nimport haxe.ds.StringMap;\n\nclass Service extends Base {\n'
+			+ '\tvar count:Int = 0;\n\n\tpublic function new() {\n\t\tsuper();\n\t}\n\n\t/** Fetch one. */\n\tpublic function '
+			+ 'fetch(id:Int /* the id */, ?opt:Option<Int>):String return "x";\n\n\tpublic inline function reset():Void {}\n\n'
+			+ '\tpublic function f():Int untyped {\n\t\treturn 1;\n\t}\n\n\tpublic function gen<T>(x:T):T {\n\t\treturn x;\n'
+			+ '\t}\n\n\tfunction helper():Int return count;\n\n\tpublic static function make():Service return null;\n}\n';
+		final changes: Array<MoveChange> = okChanges('pkg/Service.hx', 'Service', 'IService', 'pkg/IService.hx', null, src);
+		Assert.equals(
+			'package pkg;\n\nimport haxe.ds.Option;\n\ninterface IService {\n\tfunction fetch(id:Int /* the id */, '
+			+ '?opt:Option<Int>):String;\n\tfunction reset():Void;\n\tfunction f():Int;\n\tfunction gen<T>(x:T):T;\n}\n',
+			changeFor(changes, 'pkg/IService.hx').newSource
+		);
+		Assert.isTrue(
+			changeFor(changes, 'pkg/Service.hx').newSource.contains('class Service extends Base implements IService {\n\tvar count'),
+			'the source implements it'
+		);
+	}
+
+	/** A grammar that builds no type declaration, signature or header clause has the op refuse, writing nothing. */
+	@:pin('control')
+	@:killer('M-EXTRACTIFACE-OTHER-GRAMMAR')
+	public function testRefusedWhereTheGrammarBuildsNoInterface(): Void {
+		final src: String = 'package pkg;\n\nclass S {\n\tpublic function new() {}\n\n\tpublic function a():Void {}\n}\n';
+		Assert.isTrue(ExtractInterface.extract('pkg/S.hx', 'S', 'IS', 'pkg/IS.hx', null, src, plugin()).match(Ok(_, _)));
+		for (wrap in [
+			(_: Constructs) -> null,
+			(real: Constructs) -> new RefusingConstructs(real, [], [], false, false, false, true)
+		])
+			assertErr(
+				'builds no interface',
+				ExtractInterface.extract('pkg/S.hx', 'S', 'IS', 'pkg/IS.hx', null, src, new RefusingConstructsPlugin(wrap))
+			);
 	}
 
 	private function okChanges(

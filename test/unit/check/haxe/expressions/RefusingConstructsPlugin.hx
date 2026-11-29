@@ -20,7 +20,8 @@ import anyparse.query.TypeSyntax;
 /**
  * The Haxe builder refusing every type spelled as one of `types`, every member of `members`, when `modifiers` every
  * modifier or constant-keyword edit, when `statements` every statement, run and literal it would build of parts and, when
- * `runs`, every run of statements it would copy, the rest delegating.
+ * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature and type
+ * declaration, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -31,10 +32,11 @@ final class RefusingConstructs implements Constructs {
 	private final _modifiers: Bool;
 	private final _statements: Bool;
 	private final _runs: Bool;
+	private final _declarations: Bool;
 
 	public function new(
 		inner: Constructs, types: Array<String>, members: Array<String>, modifiers: Bool = false, statements: Bool = false,
-		runs: Bool = false
+		runs: Bool = false, declarations: Bool = false
 	) {
 		_inner = inner;
 		_types = types;
@@ -42,6 +44,7 @@ final class RefusingConstructs implements Constructs {
 		_modifiers = modifiers;
 		_statements = statements;
 		_runs = runs;
+		_declarations = declarations;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
@@ -158,6 +161,18 @@ final class RefusingConstructs implements Constructs {
 
 	public function arrayLike(source: String, array: QueryNode, items: Array<Built>): Null<Built> {
 		return _inner.arrayLike(source, array, items);
+	}
+
+	public function heritage(relation: Heritage, type: Built): Null<Built> {
+		return _declarations ? null : _inner.heritage(relation, type);
+	}
+
+	public function signatureOf(member: Built): Null<Built> {
+		return _declarations ? null : _inner.signatureOf(member);
+	}
+
+	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built> {
+		return _declarations ? null : _inner.typeDeclaration(kind, name, members);
 	}
 
 }

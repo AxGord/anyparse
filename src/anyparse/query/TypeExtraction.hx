@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.ds.Set;
 import anyparse.query.CanonicalEdit.EditResult;
+import anyparse.query.Constructs.Built;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
@@ -21,6 +22,9 @@ typedef SourceClass = { final tree: QueryNode; final decl: TypeDeclMatch; }
 final class TypeExtraction {
 
 	private static final CLASS_KINDS: Array<String> = ['ClassDecl'];
+
+	/** What stands between a spliced header clause and its neighbour; the writer re-lays it where the source was canonical. */
+	private static final GAP: String = ' ';
 
 	/** The sole CLASS declaration named `typeName` in `tree` (final-aware), or null on none / several. */
 	public static inline function uniqueClass(tree: QueryNode, typeName: String): Null<TypeDeclMatch> {
@@ -46,17 +50,22 @@ final class TypeExtraction {
 	}
 
 	/**
-	 * The zero-width edit that inserts `text` (` implements I`, ` extends S`) into `decl`'s header,
+	 * The zero-width edit that inserts the header clause `clause` (`implements I`, `extends S`) into `decl`'s header,
 	 * just past its last header token and before the body `{` — so the existing spacing and every
 	 * clause already there are kept. Anchored on the AST (`RefactorSupport.typeHeaderInsertOffset`),
 	 * never on a text scan for the brace. Null when the body brace cannot be verified, which must
 	 * abort the extraction before anything is written.
 	 */
 	public static function headerInsertEdit(
-		source: String, decl: TypeDeclMatch, typeName: String, text: String, regions: Array<LexRegion>
+		source: String, decl: TypeDeclMatch, typeName: String, clause: Built, regions: Array<LexRegion>
 	): Null<{ span: Span, text: String }> {
 		final at: Null<Int> = RefactorSupport.typeHeaderInsertOffset(source, decl, typeName, regions);
-		return at == null ? null : { span: new Span(at, at), text: text };
+		return at == null ? null : { span: new Span(at, at), text: GAP + clause.text };
+	}
+
+	/** The edit that puts the header clause `clause` right before the header clause standing at `next`. */
+	public static function clauseBeforeEdit(next: Span, clause: Built): { span: Span, text: String } {
+		return { span: new Span(next.from, next.from), text: clause.text + GAP };
 	}
 
 	/** The written name of a class's direct superclass (`extends X`), or null. */

@@ -1,8 +1,10 @@
 package unit.query;
 
+import anyparse.query.Constructs;
 import anyparse.query.ExtractSuperclass;
 import anyparse.query.MoveSymbol.MoveChange;
 import anyparse.query.MoveSymbol.MoveResult;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 using StringTools;
 
@@ -298,6 +300,45 @@ class ExtractSuperclassSliceTest extends Test {
 		final src: String = 'package pkg;\n\n#if js\nclass S {\n#else\nclass S extends Other {\n#end\n\tpublic function new() {}\n\n'
 			+ '\tpublic function a():Void {}\n}\n\nclass Other {}\n';
 		assertErr('split `#if` header', ExtractSuperclass.extract('pkg/S.hx', 'S', 'B', 'pkg/B.hx', ['a'], src, plugin()));
+	}
+
+	/** The superclass holds the pulled members as the source wrote them, doc and metadata included, and the source extends it. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-TYPEDECL-CLASS-LAYOUT')
+	public function testTheSuperclassHoldsItsMembersAsWritten(): Void {
+		final src: String = 'package pkg;\n\nimport haxe.ds.Option;\n\nclass Widget {\n\tpublic var id:Int = 0;\n\n\t/** The count. */\n'
+			+ '\t@:keep public var count:Int = 0;\n\n\tpublic function new() {}\n\n\t// bump it\n\tpublic function bump():Void {\n\t\tid = '
+			+ 'id + 1;\n\t}\n\n\tpublic function pick():Option<Int> return None;\n\n\tpublic function render():String return "w";\n}\n';
+		final changes: Array<MoveChange> = okChanges(
+			'pkg/Widget.hx', 'Widget', 'BaseWidget', 'pkg/BaseWidget.hx', ['id', 'count', 'bump', 'pick'], src
+		);
+		Assert.equals(
+			'package pkg;\n\nimport haxe.ds.Option;\n\nclass BaseWidget {\n\n\tpublic var id:Int = 0;\n\n\t/** The count. */\n\t@:keep\n'
+			+ '\tpublic var count:Int = 0;\n\n\tpublic function bump():Void {\n\t\tid = id + 1;\n\t}\n\n'
+			+ '\tpublic function pick():Option<Int>\n\t\treturn None;\n\n}\n',
+			changeFor(changes, 'pkg/BaseWidget.hx').newSource
+		);
+		Assert.equals(
+			'package pkg;\n\nimport haxe.ds.Option;\n\nclass Widget extends BaseWidget {\n\tpublic function new() {}\n\n\t// bump it\n\n'
+			+ '\tpublic function render():String return "w";\n}\n',
+			changeFor(changes, 'pkg/Widget.hx').newSource
+		);
+	}
+
+	/** A grammar that builds no type declaration or header clause has the op refuse, writing nothing, rather than spell either. */
+	@:pin('control')
+	@:killer('M-EXTRACTSUPER-OTHER-GRAMMAR')
+	public function testRefusedWhereTheGrammarBuildsNoSuperclass(): Void {
+		final src: String = 'package pkg;\n\nclass S {\n\tpublic function new() {}\n\n\tpublic function a():Void {}\n}\n';
+		Assert.isTrue(ExtractSuperclass.extract('pkg/S.hx', 'S', 'B', 'pkg/B.hx', ['a'], src, plugin()).match(Ok(_, _)));
+		for (wrap in [
+			(_: Constructs) -> null,
+			(real: Constructs) -> new RefusingConstructs(real, [], [], false, false, false, true)
+		])
+			assertErr(
+				'builds no superclass',
+				ExtractSuperclass.extract('pkg/S.hx', 'S', 'B', 'pkg/B.hx', ['a'], src, new RefusingConstructsPlugin(wrap))
+			);
 	}
 
 	private function okChanges(

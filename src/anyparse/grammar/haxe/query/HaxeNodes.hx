@@ -17,6 +17,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import anyparse.grammar.haxe.trivia.Pairs.HxFnBodyT;
 import anyparse.grammar.haxe.trivia.Pairs.HxFnDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxForStmtT;
+import anyparse.grammar.haxe.trivia.Pairs.HxHeritageClauseT;
 import anyparse.grammar.haxe.trivia.Pairs.HxIfStmtT;
 import anyparse.grammar.haxe.trivia.Pairs.HxLambdaParamT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
@@ -27,7 +28,9 @@ import anyparse.grammar.haxe.trivia.Pairs.HxVarDeclT;
 import anyparse.grammar.haxe.types.HxType;
 import anyparse.grammar.haxe.types.HxTypeName;
 import anyparse.query.Constructs.Arithmetic;
+import anyparse.query.Constructs.Heritage;
 import anyparse.query.Constructs.Modifier;
+import anyparse.query.Constructs.TypeKind;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Trivial;
 import haxe.Exception;
@@ -100,6 +103,11 @@ final class HaxeNodes {
 	/** The one method body `text` spells; null when it is not exactly one. */
 	public static inline function bodyOf(text: String): Null<HxFnBodyT> {
 		return read(HaxeModuleTriviaParser.parseHxFnBodyNode, text);
+	}
+
+	/** A type member read from `text`, exactly one, with its own trivia. */
+	public static inline function memberOf(text: String): Null<HxMemberDeclT> {
+		return read(HaxeModuleTriviaParser.parseHxMemberDeclNode, text);
 	}
 
 	/**
@@ -296,6 +304,51 @@ final class HaxeNodes {
 		}
 		lambda.body = body;
 		return ThinParenLambdaExpr(lambda);
+	}
+
+	/** The header clause relating a type to `type` as `relation` says. */
+	public static function heritage(relation: Heritage, type: HxTypeT): HxHeritageClauseT {
+		return switch relation {
+			case Extends: ExtendsClause(type);
+			case Implements: ImplementsClause(type);
+		};
+	}
+
+	/** `member` with its body taken off, when it is a method; null for any other member. */
+	public static function bodiless(member: HxMemberDeclT): Null<HxMemberDeclT> {
+		switch member.member {
+			case FnMember(decl):
+				decl.body = noBody();
+			case _:
+				return null;
+		}
+		return member;
+	}
+
+	/** A type `name` of `kind` declaring `member` alone. */
+	public static function typeDecl(kind: TypeKind, name: String, member: HxClassMemberT): HxDeclT {
+		final decl: HxDeclT = switch kind {
+			case ClassType: ClassDecl(Converters.rawToPaired_HxClassDecl({
+				name: name,
+				typeParams: null,
+				heritage: [],
+				members: [{ meta: [], modifiers: [], member: null }]
+			}));
+			case InterfaceType: InterfaceDecl(Converters.rawToPaired_HxInterfaceDecl({
+				name: name,
+				typeParams: null,
+				heritage: [],
+				members: [{ meta: [], modifiers: [], member: null }]
+			}));
+		};
+		switch decl {
+			case ClassDecl(type):
+				type.members[0].node.member = member;
+			case InterfaceDecl(type):
+				type.members[0].node.member = member;
+			case _:
+		}
+		return decl;
 	}
 
 	/** The using declaration of the plain name `path`; null when `path` is not one. */

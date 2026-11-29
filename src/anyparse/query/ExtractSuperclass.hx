@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.MoveSymbol.MoveChange;
@@ -97,12 +98,21 @@ final class ExtractSuperclass {
 			return Err('pulled-up member(s) reference member(s) staying behind: ${stranded.join(', ')} — add them to the set or refactor');
 
 		final blocks: Array<String> = moved.map(m -> SourceText.trimNewlineEdges(srcSource.substring(m.cut.from, m.cut.to)));
+		final build: Null<Constructs> = plugin.constructs();
+		final superType: Null<Built> = build?.typeRef(superName);
+		final clause: Null<Built> = superType == null ? null : build?.heritage(Extends, superType);
+		final members: Array<Built> = [];
+		for (block in blocks) {
+			final run: Null<Built> = build?.copied(block, new Span(0, block.length), Members);
+			if (run != null) members.push(run);
+		}
+		final declaration: Null<Built> = members.length == blocks.length ? build?.typeDeclaration(ClassType, superName, members) : null;
+		if (clause == null || declaration == null)
+			return Err('the grammar builds no superclass "$superName" of these members — refusing (nothing written)');
 		final pkg: String = ModuleScan.packageOf(src.tree);
 		final imports: Array<String> = TypeExtraction.carriedImports(src.tree, blocks.join('\n'));
 		var superRewrites: Null<Int> = null;
-		final superSource: String = switch TypeExtraction.assembleTypeFile(
-			pkg, imports, 'class $superName {\n\n${blocks.join('\n\n')}\n\n}\n', 'superclass', plugin, optsJson
-		) {
+		final superSource: String = switch TypeExtraction.assembleTypeFile(pkg, imports, declaration.text, 'superclass', plugin, optsJson) {
 			case Err(message): return Err(message);
 			case Ok(source, rewrites):
 				superRewrites = rewrites;
@@ -110,7 +120,7 @@ final class ExtractSuperclass {
 		};
 
 		final headerEdit: Null<{ span: Span, text: String }> = extendsEdit(
-			srcSource, declNN, srcTypeName, superName, plugin.lexicalRegions(srcSource)
+			srcSource, declNN, srcTypeName, clause, plugin.lexicalRegions(srcSource)
 		);
 		if (headerEdit == null)
 			return Err('could not verify the body brace of class "$srcTypeName" — refusing to add extends (nothing written)');
@@ -198,13 +208,13 @@ final class ExtractSuperclass {
 	 * before any member is cut.
 	 */
 	private static function extendsEdit(
-		source: String, decl: TypeDeclMatch, typeName: String, superName: String, regions: Array<LexRegion>
+		source: String, decl: TypeDeclMatch, typeName: String, clause: Built, regions: Array<LexRegion>
 	): Null<{ span: Span, text: String }> {
 		for (child in decl.nameNode.children) if (child.kind == 'ImplementsClause') {
 			final s: Null<Span> = child.span;
-			if (s != null) return { span: new Span(s.from, s.from), text: 'extends $superName ' };
+			if (s != null) return TypeExtraction.clauseBeforeEdit(s, clause);
 		}
-		return TypeExtraction.headerInsertEdit(source, decl, typeName, ' extends $superName', regions);
+		return TypeExtraction.headerInsertEdit(source, decl, typeName, clause, regions);
 	}
 
 }

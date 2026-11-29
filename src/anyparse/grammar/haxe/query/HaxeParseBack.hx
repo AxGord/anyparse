@@ -43,11 +43,20 @@ final class HaxeParseBack {
 	public static final INTERVAL: Array<String> = ['Interval'];
 	public static final ARRAY: Array<String> = ['ArrayExpr'];
 	public static final BOOLEAN: Array<String> = ['BoolLit'];
+	public static final EXTENDS: Array<String> = ['ExtendsClause'];
+	public static final IMPLEMENTS: Array<String> = ['ImplementsClause'];
+	public static final CLASS: Array<String> = ['ClassDecl'];
+	public static final INTERFACE: Array<String> = ['InterfaceDecl'];
 
 	private final _plugin: GrammarPlugin;
 
 	public function new(plugin: GrammarPlugin) {
 		_plugin = plugin;
+	}
+
+	/** Where the last identifier `name` stands in `text`, a `kind` that parses; null when `text` does not parse or holds none. */
+	public inline function nameSpan(text: String, kind: ConstructKind, name: String): Null<Span> {
+		return namedSpan(text, kind, name, NAME);
 	}
 
 	/** `text` as a construct of `kind` when it parses to exactly one: a type the grammar reads whole, else one node covering it. */
@@ -57,6 +66,7 @@ final class HaxeParseBack {
 			final run: String = text.rtrim();
 			return run.trim() != '' && HaxeNodes.countOf(run) != null ? new Built(run, kind) : null;
 		}
+		if (kind == Members) return fills(text, kind) ? new Built(text, kind) : null;
 		final nodes: Null<Array<QueryNode>> = slot(text, kind);
 		return nodes != null && nodes.length == 1 ? new Built(text, kind) : null;
 	}
@@ -114,10 +124,10 @@ final class HaxeParseBack {
 		return tokens.length == 0 ? null : tokens[0];
 	}
 
-	/** Where the last identifier `name` stands in `text`, a `kind` that parses; null when `text` does not parse or holds none. */
-	public function nameSpan(text: String, kind: ConstructKind, name: String): Null<Span> {
+	/** Where the last node of `kinds` named `name` stands in `text`, a `kind` that parses; null when it does not parse or holds none. */
+	public function namedSpan(text: String, kind: ConstructKind, name: String, kinds: Array<String>): Null<Span> {
 		final nodes: Null<Array<QueryNode>> = slot(text, kind);
-		final found: Null<Span> = nodes == null ? null : lastNamed(nodes, name);
+		final found: Null<Span> = nodes == null ? null : lastNamed(nodes, name, kinds);
 		final offset: Int = hostOf(kind).before.length;
 		return found == null ? null : new Span(found.from - offset, found.to - offset);
 	}
@@ -129,6 +139,25 @@ final class HaxeParseBack {
 	public function inner(text: String, kind: ConstructKind): Null<String> {
 		final tokens: Array<String> = tokensOf(text, kind);
 		return tokens.length < 3 ? null : tokens[1];
+	}
+
+	/**
+	 * Whether `text` parses inside the host for `kind` to whole nodes of the one declaration holding it, with whatever trivia
+	 * stands at its edges: nothing of it closes that declaration or reaches past it.
+	 */
+	private function fills(text: String, kind: ConstructKind): Bool {
+		final host: Host = hostOf(kind);
+		final tree: QueryNode = try
+			_plugin.parseFile(host.before + text + host.after)
+		catch (exception: ParseError)
+			return false
+		catch (exception: Exception)
+			return false;
+		final from: Int = host.before.length;
+		final to: Int = from + text.length;
+		final holder: Null<QueryNode> = tree.children.length == 1 ? tree.children[0] : null;
+		final inside: Array<QueryNode> = holder == null ? [] : holder.children.filter(child -> endOf(child) > from && startOf(child) < to);
+		return inside.length != 0 && inside.foreach(child -> startOf(child) >= from && endOf(child) <= to);
 	}
 
 	/** The tokens the one node `text` parses to carries itself, as `text` spells them; none when it is not exactly one node. */
@@ -152,8 +181,11 @@ final class HaxeParseBack {
 			case Expression: { before: 'class _C { static final _v = ', after: '; }' };
 			case Statement, Statements: { before: 'class _C { static function _f() { ', after: ' } }' };
 			case Member: { before: 'class _C { ', after: ' }' };
+			case Members: { before: 'class _C {\n', after: '\n}' };
+			// A header clause's node reaches up to the body, so the body follows it at once.
+			case HeritageClause: { before: 'class _C ', after: '{}' };
 			case ModifierSet: { before: 'class _C { ', after: ' var _v; }' };
-			case Import, TypeExpr: { before: '', after: '' };
+			case Import, TypeExpr, TypeDeclaration: { before: '', after: '' };
 		};
 	}
 
@@ -161,14 +193,14 @@ final class HaxeParseBack {
 		return startOf(node) == from && endOf(node) == to;
 	}
 
-	/** The span of the last node of `nodes`, or beneath them, that is the identifier `name`, in document order. */
-	private static function lastNamed(nodes: Array<QueryNode>, name: String): Null<Span> {
+	/** The span of the last node of `nodes`, or beneath them, of `kinds` and named `name`, in document order. */
+	private static function lastNamed(nodes: Array<QueryNode>, name: String, kinds: Array<String>): Null<Span> {
 		var found: Null<Span> = null;
 		for (node in nodes) {
-			final inner: Null<Span> = lastNamed(node.children, name);
+			final inner: Null<Span> = lastNamed(node.children, name, kinds);
 			if (inner != null)
 				found = inner;
-			else if (NAME.contains(node.kind) && node.name == name)
+			else if (kinds.contains(node.kind) && node.name == name)
 				found = node.span;
 		}
 		return found;

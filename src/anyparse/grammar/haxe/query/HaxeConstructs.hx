@@ -6,6 +6,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxClassMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import anyparse.grammar.haxe.trivia.Pairs.HxFnBodyT;
+import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
 import anyparse.query.Constructs;
@@ -35,6 +36,9 @@ final class HaxeConstructs implements Constructs {
 
 	/** What stands between two modifier words. */
 	private static final GAP: String = ' ';
+
+	/** What sets a class's members apart from each other and from its braces. */
+	private static final BLANK_LINE: String = '\n\n';
 
 	private final _plugin: GrammarPlugin;
 	private final _parseBack: HaxeParseBack;
@@ -283,6 +287,40 @@ final class HaxeConstructs implements Constructs {
 			source, array, items.map(item -> item.text), writtenSeparator(items.length > 0 ? items[0] : null)
 		);
 		return text == null ? null : _parseBack.rooted(text, Expression, HaxeParseBack.ARRAY);
+	}
+
+	public function heritage(relation: Heritage, type: Built): Null<Built> {
+		final typeNode: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
+		if (typeNode == null) return null;
+		final kinds: Array<String> = relation == Extends ? HaxeParseBack.EXTENDS : HaxeParseBack.IMPLEMENTS;
+		return _parseBack.rooted(
+			HaxeModuleTriviaWriter.writeHxHeritageClauseNode(HaxeNodes.heritage(relation, typeNode)), HeritageClause, kinds
+		);
+	}
+
+	public function signatureOf(member: Built): Null<Built> {
+		final node: Null<HxMemberDeclT> = member.kind == Member ? HaxeNodes.memberOf(member.text) : null;
+		final bare: Null<HxMemberDeclT> = node == null ? null : HaxeNodes.bodiless(node);
+		return bare == null
+			? null
+			: _parseBack.declared(HaxeModuleTriviaWriter.writeHxMemberDeclNode(bare), HaxeParseBack.METHOD, bare.modifiers.length);
+	}
+
+	/**
+	 * The type is written by the grammar around a probe member, which the members then stand in for as their sources wrote
+	 * them; a class opens and closes on a blank line, as its members stand apart.
+	 */
+	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built> {
+		if (members.length == 0 || members.exists(part -> part.kind != Member && part.kind != Members)) return null;
+		final written: String = HaxeModuleTriviaWriter.writeHxDeclNode(
+			HaxeNodes.typeDecl(kind, name, HaxeNodes.variable(PROBE_NAME, null, null))
+		);
+		final hole: Null<Span> = _parseBack.namedSpan(written, TypeDeclaration, PROBE_NAME, HaxeParseBack.VARIABLE);
+		if (hole == null) return null;
+		final texts: Array<String> = members.map(part -> part.text);
+		final run: String = kind == ClassType ? LINE_BREAK + texts.join(BLANK_LINE) + LINE_BREAK : texts.join(LINE_BREAK);
+		final kinds: Array<String> = kind == ClassType ? HaxeParseBack.CLASS : HaxeParseBack.INTERFACE;
+		return _parseBack.rooted(written.substring(0, hole.from) + run + written.substring(hole.to), TypeDeclaration, kinds);
 	}
 
 	/** The method `name` taking `params` and answering `result` with `body`, a statement, or with none when `body` is null. */
