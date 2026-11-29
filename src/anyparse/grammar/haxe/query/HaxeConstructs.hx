@@ -109,21 +109,13 @@ final class HaxeConstructs implements Constructs {
 
 	public function qualified(owner: Built, name: String): Null<Built> {
 		final node: Null<HxExprT> = owner.kind == TypeExpr || owner.kind == Expression ? HaxeNodes.valueOf(owner.text) : null;
-		if (node == null) return null;
-		final direct: Null<Built> = expressed(HaxeNodes.fieldExpr(node, name), HaxeParseBack.FIELD_ACCESS);
-		return direct != null || owner.kind == TypeExpr
-			? direct
-			: expressed(HaxeNodes.fieldExpr(HaxeNodes.parenExpr(node), name), HaxeParseBack.FIELD_ACCESS);
+		return node == null ? null : expressed(HaxeNodes.fieldExpr(node, name), HaxeParseBack.FIELD_ACCESS);
 	}
 
 	public function call(callee: Built, args: Array<Built>): Null<Built> {
 		final operand: Null<HxExprT> = expression(callee);
 		final nodes: Null<Array<HxExprT>> = expressions(args);
-		return operand == null || nodes == null
-			? null
-			: expressed(HaxeNodes.callExpr(operand, nodes), HaxeParseBack.CALL) ?? expressed(
-				HaxeNodes.callExpr(HaxeNodes.parenExpr(operand), nodes), HaxeParseBack.CALL
-			);
+		return operand == null || nodes == null ? null : expressed(HaxeNodes.callExpr(operand, nodes), HaxeParseBack.CALL);
 	}
 
 	public function lambda(params: Array<String>, body: Built): Null<Built> {
