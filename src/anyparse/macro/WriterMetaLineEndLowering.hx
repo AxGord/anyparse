@@ -15,19 +15,21 @@ typedef ChainWalk = { final decls: Array<Expr>; final pattern: Expr; }
 /**
  * The runtime tests `WriterMetaLineEndLowering.fitDecls` reads off a metadata run: whether it holds a comment (`broken`),
  * whether a lone element breaks all the same (`loneBreak`), whether the last short element of several does (`runBreak`),
- * whether the element bound as `_t` is short (`short`), whether a line the run would join weighs over its cap (`heavy`),
- * the policy an overweight run is written under (`heavyPolicy`): `None` where the source layout is known, else `After`,
- * and whether the source breaks after such a run (`heavyBreak`), the break its parent leaves to it.
+ * whether the element bound as `_t` is short (`short`), and what the run weighs under its cap (`weigh`), `null` for a
+ * site that names no weight.
  */
 typedef FitRunTests = {
 	final broken: Expr;
 	final loneBreak: Expr;
 	final runBreak: Expr;
 	final short: Expr;
-	final heavy: Expr;
-	final heavyPolicy: Expr;
-	final heavyBreak: Expr;
+	final weigh: Null<FitWeigh>;
 }
+/**
+ * What a `Fit` metadata run weighs (`WriterMetaLineEndLowering.weighExpr`): the weight of the element bound as `_t`,
+ * what the declaration carries on its line after its signature, and the cap a line it joins weighs no more than.
+ */
+typedef FitWeigh = { final weight: Expr; final tail: Expr; final max: Expr; }
 /**
  * Pass 3W — the one answer to "which line-end policy governs this metadata run".
  *
@@ -48,7 +50,8 @@ typedef FitRunTests = {
  * sibling whose head may not share its line.
  * `@:fmt(metaLineEndWeight('<weight>', '<optField>'[, '<tail>']))` names the predicate of an annotation's layout weight,
  * the Int knob that caps the weight of a line a `Fit` run joins (`0` is no cap) and the predicate of what the struct
- * holding the run carries on the declaration's line; a run one of whose lines would weigh more keeps its source layout.
+ * holding the run carries on the declaration's line: a segment of short annotations that weighs more breaks one per
+ * line, and a lone one or a last row keeps the declaration's line only while it weighs no more with what that carries.
  */
 @:access(anyparse.macro.WriterCtorPatternLowering, anyparse.macro.WriterLoweringSupport)
 final class WriterMetaLineEndLowering {
@@ -68,9 +71,11 @@ final class WriterMetaLineEndLowering {
 	 * `tests.short`: two short neighbours share a line, their segment one group from `_metaSegAt` on, any other pair breaks,
 	 * and `_metaLastGlues` tells that a short last element keeps the declaration's line, unless `tests.runBreak` holds when
 	 * it shares its line with a short one before it, or `tests.loneBreak` when it stands alone. A run holding a comment
-	 * (`tests.broken`) is never fit, nor is a lone element when `tests.loneBreak` holds, and a run `tests.heavy` finds
-	 * overweight is written under `tests.heavyPolicy` and joins nothing (`_metaHeavy`). `pred` is `simplePred`'s answer.
-	 * `_metaFit` stays assignable for `fitInlineCapExpr`, which reads the element once it is written.
+	 * (`tests.broken`) is never fit, nor is a lone element when `tests.loneBreak` holds. Under the cap `tests.weigh` names,
+	 * a segment that weighs over it is not short, and a lone element or a last row that would weigh over it with the
+	 * declaration's tail leaves the declaration's line, so the layout is read off the weights and never off the source.
+	 * `pred` is `simplePred`'s answer. `_metaFit` stays assignable for `fitInlineCapExpr`, which reads the element once it is
+	 * written.
 	 */
 	public static function fitDecls(pred: Null<Expr>, raw: Expr, arr: Expr, elemNode: Expr -> Expr, tests: FitRunTests): Expr {
 		final pos: Position = Context.currentPos();
@@ -78,9 +83,6 @@ final class WriterMetaLineEndLowering {
 		final loneBreak: Expr = tests.loneBreak;
 		final runBreak: Expr = tests.runBreak;
 		final short: Expr = tests.short;
-		final heavy: Expr = tests.heavy;
-		final heavyPolicy: Expr = tests.heavyPolicy;
-		final heavyBreak: Expr = tests.heavyBreak;
 		final fit: Expr = if (pred == null) {
 			macro 0;
 		} else {
@@ -90,82 +92,66 @@ final class WriterMetaLineEndLowering {
 				: 0;
 		};
 		final policy: Expr = macro _metaRaw == anyparse.format.MetadataLineEndPolicy.Fit
-			? (
-				if (_metaHeavy)
-					$heavyPolicy
-				else if (_metaFit == 0)
-					anyparse.format.MetadataLineEndPolicy.After
-				else
-					anyparse.format.MetadataLineEndPolicy.AfterLast
-			)
+			? (_metaFit == 0 ? anyparse.format.MetadataLineEndPolicy.After : anyparse.format.MetadataLineEndPolicy.AfterLast)
 			: _metaRaw;
-		return {
-			expr: EVars([
-				{
-					name: '_metaRaw',
-					type: macro : Int,
-					expr: raw,
-					isFinal: true
-				},
-				{
-					name: '_metaFitRaw',
-					type: macro : Int,
-					expr: fit,
-					isFinal: true
-				},
-				{
-					name: '_metaShort',
-					type: macro : Array<Bool>,
-					expr: macro _metaFitRaw == 2 ? [ for (_t in $arr) $short ] : [],
-					isFinal: true
-				},
-				{
-					name: '_metaGlues',
-					type: macro : Bool,
-					expr: macro _metaFitRaw == 2
+		final head: Array<Var> = [
+			{
+				name: '_metaRaw',
+				type: macro : Int,
+				expr: raw,
+				isFinal: true
+			},
+			{
+				name: '_metaFitRaw',
+				type: macro : Int,
+				expr: fit,
+				isFinal: true
+			}
+		];
+		final run: Array<Var> = [
+			{
+				name: '_metaShort',
+				type: macro : Array<Bool>,
+				expr: macro _metaFitRaw == 2
+					? anyparse.format.MetadataLineEndPolicy.weighShort([ for (_t in $arr) $short ], _metaWeights, _metaMax)
+					: [],
+				isFinal: true
+			},
+			{
+				name: '_metaGlues',
+				type: macro : Bool,
+				expr: macro _metaFitRaw == 2
 					&& _metaShort[_metaShort.length - 1]
 					&& !(_metaShort[_metaShort.length - 2] ? $runBreak : $loneBreak),
-					isFinal: true
-				},
-				{
-					name: '_metaHeavy',
-					type: macro : Bool,
-					expr: macro _metaFitRaw > 0 && $heavy,
-					isFinal: true
-				},
-				{
-					name: '_metaHeavyBreak',
-					type: macro : Bool,
-					expr: macro _metaHeavy && $heavyBreak,
-					isFinal: true
-				},
-				{
-					name: '_metaFit',
-					type: macro : Int,
-					expr: macro _metaHeavy ? 0 : _metaFitRaw,
-					isFinal: false
-				},
-				{
-					name: '_metaPolicy',
-					type: macro : Int,
-					expr: policy,
-					isFinal: true
-				},
-				{
-					name: '_metaSegAt',
-					type: macro : Int,
-					expr: macro 0,
-					isFinal: false
-				},
-				{
-					name: '_metaLastGlues',
-					type: macro : Bool,
-					expr: macro _metaGlues && !_metaHeavy,
-					isFinal: true
-				}
-			]),
-			pos: pos
-		};
+				isFinal: true
+			},
+			{
+				name: '_metaFit',
+				type: macro : Int,
+				expr: macro _metaFitRaw == 1 && !anyparse.format.MetadataLineEndPolicy.rowCarries([true], _metaWeights, _metaTail, _metaMax)
+					? 0 : _metaFitRaw,
+				isFinal: false
+			},
+			{
+				name: '_metaPolicy',
+				type: macro : Int,
+				expr: policy,
+				isFinal: true
+			},
+			{
+				name: '_metaSegAt',
+				type: macro : Int,
+				expr: macro 0,
+				isFinal: false
+			},
+			{
+				name: '_metaLastGlues',
+				type: macro : Bool,
+				expr: macro _metaGlues && anyparse.format.MetadataLineEndPolicy.rowCarries(_metaShort, _metaWeights, _metaTail, _metaMax),
+				isFinal: true
+			}
+		];
+		return { expr: EVars(head.concat(weighVars(tests.weigh, arr)).concat(run)), pos: pos };
 	}
 
 	/**
@@ -412,15 +398,15 @@ final class WriterMetaLineEndLowering {
 	}
 
 	/**
-	 * Whether a line the `Fit` run `arr` in `field`, read by `fieldAccess`, would join weighs over the cap the field's
+	 * What a `Fit` run in `field`, read by `fieldAccess`, weighs under the cap its
 	 * `@:fmt(metaLineEndWeight('<weight>', '<optField>'[, '<tail>']))` names: each element's weight read off `elemNode` of
-	 * `_t`, and the tail predicate's over the struct holding the run. `macro false` when the field names no weight.
+	 * `_t`, the tail predicate's over the struct holding the run, and the knob. `null` when the field names no weight.
 	 */
-	public static function heavyExpr(
-		field: ShapeNode, rootTypePath: String, trivia: Bool, fieldAccess: Expr, arr: Expr, elemNode: Expr -> Expr
-	): Expr {
+	public static function weighExpr(
+		field: ShapeNode, rootTypePath: String, trivia: Bool, fieldAccess: Expr, elemNode: Expr -> Expr
+	): Null<FitWeigh> {
 		final names: Null<Array<String>> = MetaInspect.fmtReadStringArgs(field, WEIGHT_META);
-		if (names == null || names.length < 2) return macro false;
+		if (names == null || names.length < 2) return null;
 		final pos: Position = fieldAccess.pos;
 		final weight: Expr = {
 			expr: ECall(AstPredLowering.predFnExpr(rootTypePath, trivia, false, names[0]), [elemNode(macro _t)]),
@@ -430,29 +416,7 @@ final class WriterMetaLineEndLowering {
 			case EField(owner, _): { expr: ECall(AstPredLowering.predFnExpr(rootTypePath, trivia, false, names[2]), [owner]), pos: pos };
 			case _: Context.fatalError('WriterLowering: @:fmt($WEIGHT_META) needs a run read as a field of its struct', pos);
 		};
-		final max: Expr = WriterLoweringSupport.optFieldAccess(names[1]);
-		return macro $max > 0 && anyparse.format.MetadataLineEndPolicy.overweight(
-			_metaFitRaw, _metaShort, _metaGlues, [ for (_t in $arr) $weight ], $tail, $max
-		);
-	}
-
-	/**
-	 * Whether the source breaks between the overweight run in `field`, read by `fieldAccess`, and what it annotates: the
-	 * break such a run owes after its last element, as the parent writes it under `None`. `null` when the field names no
-	 * weight, so a run that is never overweight emits nothing for it.
-	 */
-	public static function heavyBreakExpr(
-		ctx: WriterCtorPatternLowering.CtorPatternCtx, field: ShapeNode, typePath: String, fieldAccess: Expr
-	): Null<Expr> {
-		final rule: Null<ShapeNode> = ctx.shape.rules[typePath];
-		if (rule == null || MetaInspect.fmtReadStringArgs(field, WEIGHT_META) == null) return null;
-		return switch fieldAccess.expr {
-			case EField(owner, _):
-				nextFieldGapExpr(
-					rule, field, owner, fieldAccess.pos, e -> macro $e.newlineBefore, TriviaTypeSynth.BEFORE_NEWLINE_SUFFIX, g -> g
-				);
-			case _: null;
-		};
+		return { weight: weight, tail: tail, max: WriterLoweringSupport.optFieldAccess(names[1]) };
 	}
 
 	/**
@@ -548,10 +512,38 @@ final class WriterMetaLineEndLowering {
 			loneBreak: loneBreakExpr(field, root, true, fieldAccess, 0),
 			runBreak: loneBreakExpr(field, root, true, fieldAccess, 1),
 			short: shortExpr(field, root, true, macro _t.node, elemDoc),
-			heavy: heavyExpr(field, root, true, fieldAccess, arr, e -> macro $e.node),
-			heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.None,
-			heavyBreak: heavyBreakExpr(ctx, field, typePath, fieldAccess) ?? macro false
+			weigh: weighExpr(field, root, true, fieldAccess, e -> macro $e.node)
 		});
+	}
+
+	/**
+	 * The locals `fitDecls` weighs a run `arr` by under `weigh`: the cap `_metaMax`, each element's weight `_metaWeights`
+	 * (empty while the run is not fit or has no cap) and `_metaTail`, what the declaration carries on its line; no cap and no
+	 * weights for a site that names no weight.
+	 */
+	private static function weighVars(weigh: Null<FitWeigh>, arr: Expr): Array<Var> {
+		final weight: Null<Expr> = weigh?.weight;
+		final tailWeight: Null<Expr> = weigh?.tail;
+		return [
+			{
+				name: '_metaMax',
+				type: macro : Int,
+				expr: weigh?.max ?? macro 0,
+				isFinal: true
+			},
+			{
+				name: '_metaWeights',
+				type: macro : Array<Int>,
+				expr: weight == null ? macro [] : macro _metaFitRaw > 0 && _metaMax > 0 ? [ for (_t in $arr) $weight ] : [],
+				isFinal: true
+			},
+			{
+				name: '_metaTail',
+				type: macro : Int,
+				expr: tailWeight == null ? macro 0 : macro _metaWeights.length > 0 ? $tailWeight : 0,
+				isFinal: true
+			}
+		];
 	}
 
 	/** Whether the written `doc` of one annotation is wider than the cap `field` names, or `null` when it names none. */

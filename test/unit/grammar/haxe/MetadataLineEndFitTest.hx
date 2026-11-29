@@ -356,27 +356,30 @@ class MetadataLineEndFitTest extends Test {
 	}
 
 	/**
-	 * Under a weight cap a lone call metadata joins a one-liner at the cap (3 + 2), while a pair of expression metadata on
-	 * a one-liner (2 + 2 + 2) keeps the lines the source gives it.
+	 * Under a weight cap a lone call metadata joins a one-liner at the cap (3 + 2), while a pair of expression metadata (2 + 2)
+	 * joins its own row and leaves the one-liner (2 + 2 + 2) its own line; a lone metadata over the cap takes its own line.
 	 */
 	@:pin('control')
-	@:killer('M-META-WEIGHT-MEMBER-UNWIRED', 'M-META-HEAVY-FIT-KEPT', 'M-META-HEAVY-SOURCE-BREAK', 'M-LAYOUT-WEIGHT-BODY-IGNORED')
-	public function testAWeightCapKeepsAnOverweightRunAsTheSourceHasIt(): Void {
+	@:killer('M-META-WEIGHT-MEMBER-UNWIRED', 'M-META-HEAVY-FIT-KEPT', 'M-META-LAST-ROW-UNWEIGHED', 'M-LAYOUT-WEIGHT-BODY-IGNORED')
+	public function testAWeightCapPlacesARunByItsWeights(): Void {
 		Assert.equals(
-			'class C {\n\t@:op(a()) public inline function dispatch():Void\n\t\tdispatchWithFlag(false);\n\n\t@:listen(keys - 1)\n'
-			+ '\t@:listen(keys - 2)\n\tprivate function key():Void\n\t\tlog.push(\'key\');\n}\n',
+			'class C {\n\t@:op(a()) public inline function dispatch():Void\n\t\tdispatchWithFlag(false);\n\n'
+			+ '\t@:listen(keys - 1) @:listen(keys - 2)\n\tprivate function key():Void\n\t\tlog.push(\'key\');\n}\n',
 			capped(LISTENERS, 5)
 		);
-		// A call metadata beside a short one would break after it under fit; overweight, the run stays as written.
+		// A call metadata beside a short one breaks after it; the short last one would weigh 2 + 2 with the one-liner.
 		Assert.equals(
-			'class C {\n\t@:op(a()) @:listen(keys - 1) function f():Void\n\t\tg();\n}\n',
+			'class C {\n\t@:op(a())\n\t@:listen(keys - 1)\n\tfunction f():Void\n\t\tg();\n}\n',
 			capped('class C {\n\t@:op(a()) @:listen(keys - 1) function f():Void g();\n}\n', 3)
+		);
+		Assert.equals(
+			'class C {\n\t@:op(a())\n\tfunction f():Void\n\t\tg();\n}\n', capped('class C {\n\t@:op(a()) function f():Void g();\n}\n', 4)
 		);
 	}
 
 	/** Without the key every run joins as fit has it. */
 	@:pin('control')
-	@:killer('M-META-WEIGHT-ZERO-CAPS')
+	@:killer('M-META-WEIGHT-ZERO-CAPS-ROW')
 	public function testNoWeightCapJoinsAsBefore(): Void {
 		Assert.equals(
 			'class C {\n\t@:op(a()) public inline function dispatch():Void\n\t\tdispatchWithFlag(false);\n\n'
@@ -386,7 +389,7 @@ class MetadataLineEndFitTest extends Test {
 	}
 
 	/**
-	 * A type, an enum constructor and an anon field answer to the same cap;
+	 * A type, an enum constructor and an anon field answer to the same cap, from a broken and from a joined source alike;
 	 * a module-level function weighs its expression body as a member does.
 	 */
 	@:pin('control')
@@ -395,20 +398,19 @@ class MetadataLineEndFitTest extends Test {
 	public function testTheWeightCapReachesEveryDeclarationSite(): Void {
 		final src: String = '@:a(x - 1)\n@:b(y - 1)\nclass T {}\n\nenum E {\n\t@:a(x - 1)\n\t@:b(y - 1)\n\tA;\n}\n\n'
 			+ 'typedef D = {\n\t@:a(x - 1)\n\t@:b(y - 1)\n\tvar a:Int;\n}\n';
+		final joined: String = '@:a(x - 1) @:b(y - 1) class T {}\n\nenum E {\n\t@:a(x - 1) @:b(y - 1) A;\n}\n\n'
+			+ 'typedef D = {@:a(x - 1) @:b(y - 1) var a:Int;}\n';
 		Assert.equals(src, capped(src, 3));
-		Assert.equals(
-			'@:a(x - 1) @:b(y - 1) class T {}\n\nenum E {\n\t@:a(x - 1) @:b(y - 1) A;\n}\n\n'
-			+ 'typedef D = {@:a(x - 1) @:b(y - 1) var a:Int;}\n',
-			capped(src, 4)
-		);
+		Assert.equals(src, capped(joined, 3));
+		Assert.equals(joined, capped(src, 4));
 		final fn: String = '@:a(x - 1)\n@:b(y - 1)\nfunction top():Void g();\n';
-		Assert.equals('@:a(x - 1)\n@:b(y - 1)\nfunction top():Void\n\tg();\n', capped(fn, 5));
+		Assert.equals('@:a(x - 1) @:b(y - 1)\nfunction top():Void\n\tg();\n', capped(fn, 5));
 		Assert.equals('@:a(x - 1) @:b(y - 1) function top():Void\n\tg();\n', capped(fn, 6));
 	}
 
-	/** The plain writer has no source layout to keep: an overweight run breaks one metadata per line. */
+	/** The plain writer weighs a run as the trivia writer does: an overweight pair breaks one metadata per line. */
 	@:pin('control')
-	@:killer('M-META-HEAVY-PLAIN-AFTER')
+	@:killer('M-META-WEIGHT-PLAIN-UNWIRED')
 	public function testThePlainWriterBreaksAnOverweightRun(): Void {
 		final opt: HxModuleWriteOptions = options();
 		opt.metadataInlineMaxWeight = 3;

@@ -26,8 +26,10 @@ package anyparse.format;
  * of short ones only is one row that breaks one per line when it does not
  * fit; anything else is one per line. A grammar may name predicates over what
  * follows the run that send the lone or the last element to its own line all the same.
- * Under a weight cap a run one of whose joined lines would weigh more keeps its
- * source layout, as under `None` (`overweight`).
+ * Under a weight cap a segment of short neighbours that weighs more breaks one
+ * per line (`weighShort`), and a lone element or a last row keeps the
+ * declaration's line only while it weighs no more with what the declaration
+ * carries (`rowCarries`).
  *
  * Consumed by `@:fmt(metaLineEndPolicy('<optField>'))` and its
  * `metaLineEndIfCtor` / `metaLineEndChain` refinements, which name a
@@ -46,27 +48,44 @@ enum abstract MetadataLineEndPolicy(Int) from Int to Int {
 	final Fit = 4;
 
 	/**
-	 * Whether a `Fit` run would join a line heavier than `max`, summing each element's `weights` over the lines it joins:
-	 * a lone simple element (`fit` `1`) with `tail`, what the declaration carries on its line; in a run of several
-	 * (`fit` `2`) each segment of `short` neighbours, the last one with `tail` when it keeps the declaration's line
-	 * (`glues`). Any other run joins no line.
+	 * The `short` answers of a `Fit` run of several under the weight cap `max`, each element weighing its `weights`: a
+	 * segment of short neighbours weighing more than `max` is no row, so its elements break one per line as a row past the
+	 * width does. `0` is no cap.
 	 */
-	public static function overweight(fit: Int, short: Array<Bool>, glues: Bool, weights: Array<Int>, tail: Int, max: Int): Bool {
-		if (fit == 1) return weights[0] + tail > max;
-		if (fit != 2) return false;
-		final last: Int = weights.length - 1;
+	public static function weighShort(short: Array<Bool>, weights: Array<Int>, max: Int): Array<Bool> {
+		if (max <= 0) return short;
+		final weighed: Array<Bool> = short.copy();
+		final last: Int = short.length - 1;
+		var from: Int = 0;
 		var line: Int = 0;
-		var count: Int = 0;
-		for (i in 0...weights.length) if (short[i]) { // noqa: prefer-keyvalue-loop
+		for (i => isShort in short) {
+			if (!isShort) {
+				from = i + 1;
+				continue;
+			}
 			line += weights[i];
-			count++;
 			if (i < last && short[i + 1]) continue;
-			final total: Int = i == last && glues ? line + tail : line;
-			if ((count > 1 || (i == last && glues)) && total > max) return true;
+			if (line > max) for (j in from ... i + 1) weighed[j] = false;
+			from = i + 1;
 			line = 0;
-			count = 0;
 		}
-		return false;
+		return weighed;
+	}
+
+	/**
+	 * Whether the row that closes a `Fit` run, the segment of `short` neighbours at its end, keeps the declaration's line
+	 * under the weight cap `max`: the row's `weights` with `tail`, what the declaration carries on that line, weigh no more.
+	 * A lone element is a run whose only element is short. `0` is no cap.
+	 */
+	public static function rowCarries(short: Array<Bool>, weights: Array<Int>, tail: Int, max: Int): Bool {
+		if (max <= 0) return true;
+		var line: Int = tail;
+		var i: Int = short.length - 1;
+		while (i >= 0 && short[i]) {
+			line += weights[i];
+			i--;
+		}
+		return line <= max;
 	}
 
 }

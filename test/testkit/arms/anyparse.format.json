@@ -831,20 +831,44 @@
 			"note": "the chain gate counts a head landing exactly on the limit as fitting while the per-link glue probe does not, so the clauses break after the first only"
 		},
 		{
-			"name": "M-META-OVERWEIGHT-LONE-TAIL",
+			"name": "M-META-ROW-CARRIES-NO-TAIL",
 			"type": "anyparse.format.MetadataLineEndPolicy",
-			"method": "overweight",
-			"find": "return weights[0] + tail > max;",
-			"replace": "return weights[0] > max;",
-			"note": "a lone metadata is weighed without what its declaration carries"
+			"method": "rowCarries",
+			"find": "var line: Int = tail;",
+			"replace": "var line: Int = 0;",
+			"note": "the closing row of a run, or a lone metadata, is weighed without what its declaration carries"
 		},
 		{
-			"name": "M-META-OVERWEIGHT-RUN-TAIL",
+			"name": "M-META-SEGMENT-WEIGHT-IGNORED",
 			"type": "anyparse.format.MetadataLineEndPolicy",
-			"method": "overweight",
-			"find": "glues ? line + tail : line;",
-			"replace": "glues ? line : line;",
-			"note": "the last segment of a run is weighed without what its declaration carries"
+			"method": "weighShort",
+			"find": "if (line > max) for",
+			"replace": "if (false) for",
+			"note": "a segment of short metadata over the weight cap still joins one row"
+		},
+		{
+			"name": "M-META-WEIGHT-ZERO-CAPS",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "weighShort",
+			"find": "if (max <= 0) return short;",
+			"replace": "if (max < 0) return short;",
+			"note": "a weight cap of 0 caps every segment instead of none"
+		},
+		{
+			"name": "M-META-WEIGHT-ZERO-CAPS-ROW",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "rowCarries",
+			"find": "if (max <= 0) return true;",
+			"replace": "if (max < 0) return true;",
+			"note": "a weight cap of 0 caps the declaration's line instead of none"
+		},
+		{
+			"name": "M-META-ROW-AT-CAP-BREAKS",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "rowCarries",
+			"find": "return line <= max;",
+			"replace": "return line < max;",
+			"note": "a line weighing exactly the cap counts as over it"
 		}
 	]
 }

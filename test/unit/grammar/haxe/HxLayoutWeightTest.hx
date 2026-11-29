@@ -14,7 +14,8 @@ import utest.Test;
 
 /**
  * `HxLayoutWeight` weighs the parts of a line: a metadata by its heaviest argument, a function by its expression body.
- * `MetadataLineEndPolicy.overweight` sums those weights over each line a `Fit` run would join.
+ * `MetadataLineEndPolicy.weighShort` and `rowCarries` hold those weights, summed over each line a `Fit` run would join,
+ * against a cap.
  */
 class HxLayoutWeightTest extends Test {
 
@@ -46,20 +47,30 @@ class HxLayoutWeightTest extends Test {
 		Assert.equals(0, AstPreds.topLevelTailWeight(topLevel('class C {}')));
 	}
 
-	/**
-	 * A lone element weighs with the declaration's tail; in a run each segment of short neighbours is one line, the last
-	 * with the tail when it keeps the declaration's line; a run that joins nothing is never overweight.
-	 */
+	/** A segment of short neighbours weighing over the cap is no row, one at the cap is; no cap weighs nothing. */
 	@:pin('control')
-	@:killer('M-META-OVERWEIGHT-LONE-TAIL', 'M-META-OVERWEIGHT-RUN-TAIL')
-	public function testARunIsOverweightOnItsHeaviestJoinedLine(): Void {
-		Assert.isFalse(MetadataLineEndPolicy.overweight(1, [], false, [3], 2, 5), 'the lone call meta of a one-liner: 5');
-		Assert.isTrue(MetadataLineEndPolicy.overweight(1, [], false, [3], 2, 4));
-		Assert.isTrue(MetadataLineEndPolicy.overweight(2, [true, true], true, [2, 2], 2, 5), 'the pair on a one-liner: 6');
-		Assert.isFalse(MetadataLineEndPolicy.overweight(2, [true, true], false, [2, 2], 2, 5), 'the pair on its own line: 4');
-		Assert.isFalse(MetadataLineEndPolicy.overweight(2, [true, false, true], true, [3, 3, 1], 2, 3), 'no segment over 3');
-		Assert.isTrue(MetadataLineEndPolicy.overweight(2, [true, false, true], true, [3, 3, 2], 2, 3), 'the glued last: 4');
-		Assert.isFalse(MetadataLineEndPolicy.overweight(0, [], false, [9], 9, 1));
+	@:killer('M-META-SEGMENT-WEIGHT-IGNORED', 'M-META-WEIGHT-ZERO-CAPS')
+	public function testAnOverweightSegmentIsNotShort(): Void {
+		Assert.same([false, false], MetadataLineEndPolicy.weighShort([true, true], [2, 2], 3), 'the pair: 4 over 3');
+		Assert.same([true, true], MetadataLineEndPolicy.weighShort([true, true], [2, 2], 4), 'the pair: 4 at 4');
+		Assert.same(
+			[false, false, false, true],
+			MetadataLineEndPolicy.weighShort([true, true, false, true], [2, 2, 3, 2], 3), 'only the heavy segment'
+		);
+		Assert.same([true, true], MetadataLineEndPolicy.weighShort([true, true], [9, 9], 0), 'no cap');
+	}
+
+	/** The closing row, or a lone element, keeps the declaration's line only while it weighs no more with the tail. */
+	@:pin('control')
+	@:killer('M-META-ROW-CARRIES-NO-TAIL', 'M-META-WEIGHT-ZERO-CAPS-ROW')
+	public function testTheLastRowCarriesTheDeclarationWithinTheCap(): Void {
+		Assert.isTrue(MetadataLineEndPolicy.rowCarries([true], [3], 2, 5), 'the lone call meta of a one-liner: 5');
+		Assert.isFalse(MetadataLineEndPolicy.rowCarries([true], [3], 2, 4));
+		Assert.isFalse(MetadataLineEndPolicy.rowCarries([true, true], [2, 2], 2, 5), 'the pair on a one-liner: 6');
+		Assert.isTrue(MetadataLineEndPolicy.rowCarries([true, true], [2, 2], 1, 5), 'the pair with a light tail: 5');
+		Assert.isTrue(MetadataLineEndPolicy.rowCarries([true, false, true], [3, 3, 1], 2, 3), 'only the closing segment: 3');
+		Assert.isFalse(MetadataLineEndPolicy.rowCarries([true, false, true], [3, 3, 2], 2, 3), 'the closing segment: 4');
+		Assert.isTrue(MetadataLineEndPolicy.rowCarries([true], [9], 9, 0), 'no cap');
 	}
 
 	/** `wrapping.ternarySimpleBranches` asks the measure: a plain ternary operand is what weighs as an atom. */

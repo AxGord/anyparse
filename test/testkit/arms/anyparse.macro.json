@@ -4149,33 +4149,25 @@
 			"name": "M-META-HEAVY-FIT-KEPT",
 			"type": "anyparse.macro.WriterMetaLineEndLowering",
 			"method": "fitDecls",
-			"find": "expr: macro _metaHeavy ? 0 : _metaFitRaw,",
-			"replace": "expr: macro _metaFitRaw,",
-			"note": "an overweight run still joins its short neighbours"
+			"find": "!anyparse.format.MetadataLineEndPolicy.rowCarries([true], _metaWeights, _metaTail, _metaMax)",
+			"replace": "false",
+			"note": "a lone metadata over the weight cap still rides its declaration's line"
 		},
 		{
-			"name": "M-META-WEIGHT-ZERO-CAPS",
+			"name": "M-META-LAST-ROW-UNWEIGHED",
 			"type": "anyparse.macro.WriterMetaLineEndLowering",
-			"method": "heavyExpr",
-			"find": "return macro $max > 0",
-			"replace": "return macro $max >= 0",
-			"note": "a weight cap of 0 caps every joined line instead of none"
+			"method": "fitDecls",
+			"find": "macro _metaGlues && anyparse.format.MetadataLineEndPolicy.rowCarries(_metaShort, _metaWeights, _metaTail, _metaMax),",
+			"replace": "macro _metaGlues,",
+			"note": "the last row of a fit run rides its declaration's line however much the two weigh together"
 		},
 		{
-			"name": "M-META-HEAVY-SOURCE-BREAK",
-			"type": "anyparse.macro.TriviaTryparseLowering",
-			"method": "triviaTryparseAssemblyExpr",
-			"find": "_lineTrailBroken = _metaHeavyBreak;",
-			"replace": "_lineTrailBroken = false;",
-			"note": "an overweight run loses the source break before its declaration"
-		},
-		{
-			"name": "M-META-HEAVY-PLAIN-AFTER",
+			"name": "M-META-WEIGHT-PLAIN-UNWIRED",
 			"type": "anyparse.macro.WriterStarPadLowering",
 			"method": "emitTryparseRunEmit",
-			"find": "heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.After,",
-			"replace": "heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.None,",
-			"note": "the plain writer writes an overweight run under None, which it cannot read from a source"
+			"find": "weigh: WriterMetaLineEndLowering.weighExpr(f.metaNode, f.rootTypePath, f.trivia, fieldAccess, e -> e)",
+			"replace": "weigh: null",
+			"note": "the plain writer weighs no metadata run, so an overweight pair joins its declaration"
 		}
 	]
 }

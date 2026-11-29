@@ -629,9 +629,12 @@ function g() {}
 An integer, not part of haxe-formatter's schema. Under `fit` on the four `metadata*` keys, each line a run would join
 is weighed: a metadata with no argument, or a literal, a name or a dotted path, weighs 1; one whose argument is an
 expression (`keys - 1`) 2; one whose argument holds a call (`a()`) 3; a function whose body is one expression after
-its signature, a class member or a module-level one, adds 2 to the line it is on. A run in which one such line weighs more than the limit keeps the lines the
-source gives it, so the limit never splits a line the source already has joined. Unset or `0` is no limit; a local
-`var` is not weighed, and nothing changes for a key that is not `fit`.
+its signature, a class member or a module-level one, adds 2 to the line it is on. The layout is computed from the
+weights, never read from the source, so a joined and a broken source format alike: a row of short metadata that weighs
+more than the limit breaks one metadata per line, and the declaration stays on the line of a lone metadata, or of the
+last row, only while the two together weigh no more than the limit. A metadata whose argument holds a call still never
+shares a row with another metadata. Unset or `0` is no limit; a local `var` is not weighed, and nothing changes for a
+key that is not `fit`.
 
 ```json
 { "lineEnds": { "metadataFunction": "fit", "metadataInlineMaxWeight": 5 } }
@@ -640,9 +643,8 @@ source gives it, so the limit never splits a line the source already has joined.
 ```haxe
 @:op(a()) public inline function dispatch():Void dispatchWithFlag(false); // 3 + 2: joined
 
-@:listen(keys - 1)
-@:listen(keys - 2)
-private function key():Void log.push('key'); // 2 + 2 + 2: kept as written
+@:listen(keys - 1) @:listen(keys - 2) // 2 + 2: one row
+private function key():Void log.push('key'); // 2 + 2 + 2 over 5: its own line
 ```
 
 ## Metadata as written: `lineEnds.metadata*: none`

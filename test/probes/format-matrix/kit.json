@@ -839,7 +839,7 @@
 		},
 		{
 			"name": "metaweight/W.hx",
-			"note": "hxq fmt under lineEnds.metadata* fit with metadataInlineMaxWeight 5: a pair of expression metadata before a function with an expression body (a module-level one and a member), the pair split from its function and six atoms one per line keep their source lines, a call pair breaks, six atoms on one line stay; an engine without the key joins them; the output compiles",
+			"note": "hxq fmt under lineEnds.metadata* fit with metadataInlineMaxWeight 5: a pair of expression metadata before a function with an expression body (a module-level one and a member) joins one row above the function from a joined and from a split source alike, a call pair breaks, six atoms break one per line from one line and from six; an engine that keeps an overweight run as the source has it differs; the output compiles",
 			"fixpoint": "metaweight/W.hx",
 			"argv": [
 				"hxq",
@@ -859,7 +859,7 @@
 			},
 			"expect": {
 				"exit": 0,
-				"out": "5745d585acc0e488",
+				"out": "bd6fd5d0aea774d8",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [

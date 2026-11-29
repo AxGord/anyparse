@@ -125,9 +125,7 @@ final class WriterStarPadLowering {
 					loneBreak: WriterMetaLineEndLowering.loneBreakExpr(f.metaNode, f.rootTypePath, f.trivia, fieldAccess, 0),
 					runBreak: WriterMetaLineEndLowering.loneBreakExpr(f.metaNode, f.rootTypePath, f.trivia, fieldAccess, 1),
 					short: WriterMetaLineEndLowering.shortExpr(f.metaNode, f.rootTypePath, f.trivia, macro _t, elemDoc),
-					heavy: WriterMetaLineEndLowering.heavyExpr(f.metaNode, f.rootTypePath, f.trivia, fieldAccess, macro _arr, e -> e),
-					heavyPolicy: macro anyparse.format.MetadataLineEndPolicy.After,
-					heavyBreak: macro false
+					weigh: WriterMetaLineEndLowering.weighExpr(f.metaNode, f.rootTypePath, f.trivia, fieldAccess, e -> e)
 				}
 			);
 		final fitSep: Expr = WriterMetaLineEndLowering.fitSepExpr(macro _si, macro _si + 1);
