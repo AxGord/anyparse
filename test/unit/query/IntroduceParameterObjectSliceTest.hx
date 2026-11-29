@@ -5,8 +5,10 @@ import sys.io.File;
 #end
 import anyparse.query.CanonicalEdit.EditResult;
 import anyparse.query.Cli;
-import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.Constructs;
+import anyparse.query.GrammarPlugin;
 import anyparse.query.IntroduceParameterObject;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 import unit.cli.CliFixture;
 
 using StringTools;
@@ -27,8 +29,8 @@ class IntroduceParameterObjectSliceTest extends Test {
 		final text: String = okFold(src, 'move', ['x', 'y'], 'Point', null);
 		Assert.isTrue(text.contains('move(point:Point, dur:Float)'), 'signature folded');
 		Assert.isTrue(text.contains('point.x + point.y'), 'body references rewritten');
-		Assert.isTrue(text.contains('move({ x: 1, y: 2 }, 0.5)'), 'call site folded to an object literal');
-		Assert.isTrue(text.contains('typedef Point = { x:Int, y:Int }'), 'typedef generated');
+		Assert.isTrue(text.contains('move({x: 1, y: 2}, 0.5)'), 'call site folded to an object literal');
+		Assert.isTrue(text.contains('typedef Point = {x:Int, y:Int}'), 'typedef generated');
 	}
 
 	/** `--name` overrides the object parameter name. */
@@ -80,6 +82,24 @@ class IntroduceParameterObjectSliceTest extends Test {
 		assertErr('parameter "nope" is not a parameter of "f"', introduce(src, 'f', ['nope'], 'T', null));
 	}
 
+	/** A grammar that builds no parameter, type, reference or object has the op refuse, writing nothing, rather than spell any of them. */
+	@:pin('control')
+	@:killer('M-INTROPARAM-OTHER-GRAMMAR')
+	public function testRefusedWhereTheGrammarBuildsNoObjectParameter(): Void {
+		final src: String = 'package pkg;\n\nclass Mover {\n\tpublic function new() {}\n'
+			+ '\tpublic function move(x:Int, y:Int):Int return x + y;\n\tpublic function run():Int return move(1, 2);\n}';
+		Assert.isTrue(introduce(src, 'move', ['x', 'y'], 'Point', null).match(Ok(_)));
+		final refusals: Array<{ reason: String, wrap: Constructs -> Null<Constructs> }> = [
+			{ reason: 'builds no object parameter', wrap: real -> new RefusingConstructs(real, [], [], false, false, false, true) },
+			{ reason: 'builds no object parameter', wrap: real -> new RefusingConstructs(real, ['Point'], []) },
+			{ reason: 'builds no reference', wrap: real -> new RefusingConstructs(real, [], ['x']) },
+			{ reason: 'builds no object for the call', wrap: real -> new RefusingConstructs(real, [], [], false, true) },
+			{ reason: 'builds no object parameter', wrap: _ -> null }
+		];
+		for (refusal in refusals)
+			assertErr(refusal.reason, introduce(src, 'move', ['x', 'y'], 'Point', null, new RefusingConstructsPlugin(refusal.wrap)));
+	}
+
 	/**
 	 * Every `$a` occurrence the predecessor's raw-text scan matched but that is NOT a read
 	 * of the parameter: one in a comment, one in a non-interpolating double-quoted literal,
@@ -124,7 +144,7 @@ class IntroduceParameterObjectSliceTest extends Test {
 		final text: String = okFold(src, 'f', ['a', 'b'], 'Args', null);
 		Assert.isTrue(text.contains('"one\n\n\nfour"'), 'the untouched literal keeps every newline:\n$text');
 		Assert.isTrue(text.contains('f(args:Args)'), 'signature folded');
-		Assert.isTrue(text.contains('f({ a: 1, b: 2 })'), 'call site folded');
+		Assert.isTrue(text.contains('f({a: 1, b: 2})'), 'call site folded');
 	}
 
 	/**
@@ -215,11 +235,13 @@ class IntroduceParameterObjectSliceTest extends Test {
 		}
 	}
 
-	private function introduce(src: String, fnName: String, params: Array<String>, typeName: String, objName: Null<String>): EditResult {
+	private function introduce(
+		src: String, fnName: String, params: Array<String>, typeName: String, objName: Null<String>, ?withPlugin: GrammarPlugin
+	): EditResult {
 		final marker: String = 'function $fnName(';
 		final nameIdx: Int = src.indexOf(marker) + 'function '.length;
 		final p: { line: Int, col: Int } = lineColOf(src, nameIdx);
-		return IntroduceParameterObject.introduce(src, p.line, p.col, params, typeName, objName, plugin(), refShape());
+		return IntroduceParameterObject.introduce(src, p.line, p.col, params, typeName, objName, withPlugin ?? plugin(), refShape());
 	}
 
 	/** `result` is a refusal whose message contains `reason` — not any other `Err`. */

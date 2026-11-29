@@ -5979,7 +5979,7 @@
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
 				"exit": 0,
-				"out": "bd81308ec7cdf83e",
+				"out": "437088e1a06ec402",
 				"err": "68996b1a2926b6c9",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -6000,7 +6000,7 @@
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
 				"exit": 0,
-				"out": "bd81308ec7cdf83e",
+				"out": "437088e1a06ec402",
 				"err": "68996b1a2926b6c9",
 				"files": "e3b0c44298fc1c14"
 			}

@@ -1360,54 +1360,6 @@
     }
   },
   {
-    "file": "src/anyparse/query/IntroduceParameterObject.hx",
-    "line": 94,
-    "col": 54,
-    "endLine": 94,
-    "endCol": 77,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`:`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "IntroduceParameterObject.introduce",
-      "subject": ":",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/IntroduceParameterObject.hx",
-    "line": 250,
-    "col": 61,
-    "endLine": 250,
-    "endCol": 68,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`.`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "IntroduceParameterObject.bodyRefEdits",
-      "subject": ".",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/IntroduceParameterObject.hx",
-    "line": 278,
-    "col": 49,
-    "endLine": 278,
-    "endCol": 56,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`{`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "IntroduceParameterObject.callSiteEdits",
-      "subject": "{",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/query/MoveMember.hx",
     "line": 780,
     "col": 103,

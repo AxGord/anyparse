@@ -2,6 +2,9 @@ package anyparse.query;
 
 import anyparse.query.CallSites.CollectResult;
 import anyparse.query.CanonicalEdit.EditResult;
+import anyparse.query.Constructs.Built;
+import anyparse.query.Constructs.FieldValue;
+import anyparse.query.Constructs.Parameter;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.Refs.RefKind;
 import anyparse.runtime.Span;
@@ -88,19 +91,26 @@ final class IntroduceParameterObject {
 			case Ready(p): p;
 		};
 
+		final build: Null<Constructs> = plugin.constructs();
+		final objType: Null<Built> = build?.typeRef(typeName);
+		final param: Null<Built> = objType == null ? null : build?.parameter(prep.obj, objType);
+		final structure: Null<Built> = build == null ? null : structureOf(build, typeName, prep.fields);
+		if (build == null || param == null || structure == null)
+			return Err('the grammar builds no object parameter "${prep.obj}" of "$typeName" — refusing (nothing written)');
+
 		final edits: Array<{ span: Span, text: String }> = [];
 		final sigFrom: Int = firstSpan(prep.params[prep.rng.start]).from;
 		final sigTo: Int = firstSpan(prep.params[prep.rng.end]).to;
-		edits.push({ span: new Span(sigFrom, sigTo), text: '${prep.obj}:$typeName' });
+		edits.push({ span: new Span(sigFrom, sigTo), text: param.text });
 
-		bodyRefEdits(tree, source, prep.fields, prep.obj, shape, edits);
+		final bodyErr: Null<String> = bodyRefEdits(tree, source, prep.fields, prep.obj, shape, build, edits);
+		if (bodyErr != null) return Err(bodyErr);
 		final callErr: Null<String> = callSiteEdits(
-			prep, tree, source, shape, edits, SignatureEdit.receiversOf(file, source, plugin, shape, prep.declSpan.from)
+			prep, tree, source, shape, build, edits, SignatureEdit.receiversOf(file, source, plugin, shape, prep.declSpan.from)
 		);
 		if (callErr != null) return Err(callErr);
 
-		final typedefText: String = 'typedef $typeName = { ${prep.fields.map(f -> '${f.name}:${f.type}').join(', ')} }';
-		edits.push({ span: new Span(source.length, source.length), text: '\n\n$typedefText\n' });
+		edits.push({ span: new Span(source.length, source.length), text: '\n\n${structure.text}\n' });
 
 		// The WRITER gives back the separator the appended typedef doubles, and it is the only thing that
 		// can: the hand-rolled newline-run collapse that stood here read the WHOLE FILE as text, so it also
@@ -237,9 +247,13 @@ final class IntroduceParameterObject {
 
 	/** Prefix each in-body reference to a folded parameter with `obj.`. */
 	private static function bodyRefEdits(
-		tree: QueryNode, source: String, fields: Array<Field>, obj: String, shape: RefShape, edits: Array<{ span: Span, text: String }>
-	): Void {
+		tree: QueryNode, source: String, fields: Array<Field>, obj: String, shape: RefShape, build: Constructs,
+		edits: Array<{ span: Span, text: String }>
+	): Null<String> {
+		final owner: Null<Built> = build.typeRef(obj);
 		for (f in fields) {
+			final reference: Null<Built> = owner == null ? null : build.qualified(owner, f.name);
+			if (reference == null) return 'the grammar builds no reference "$obj.${f.name}" — refusing (nothing written)';
 			final fSpan: Null<Span> = f.node.span;
 			if (fSpan == null) continue;
 			final binding: Int = fSpan.from;
@@ -247,14 +261,16 @@ final class IntroduceParameterObject {
 				final b: Null<Span> = hit.bindingSpan;
 				if (b == null || b.from != binding) continue;
 				final at: Int = SourceText.identTokenOffset(source, hit.span, f.name);
-				if (at >= 0) edits.push({ span: new Span(at, at), text: '$obj.' });
+				if (at >= 0 && source.substr(at, f.name.length) == f.name)
+					edits.push({ span: new Span(at, at + f.name.length), text: reference.text });
 			}
 		}
+		return null;
 	}
 
 	/** Replace the folded-argument run at every resolvable call site with an object literal. */
 	private static function callSiteEdits(
-		prep: Prep, tree: QueryNode, source: String, shape: RefShape, edits: Array<{ span: Span, text: String }>,
+		prep: Prep, tree: QueryNode, source: String, shape: RefShape, build: Constructs, edits: Array<{ span: Span, text: String }>,
 		receivers: Null<QualifiedReceiver>
 	): Null<String> {
 		final collected: CollectResult = CallSites.collect(prep.decl, tree, source, prep.name, prep.declSpan.from, shape, receivers);
@@ -269,15 +285,31 @@ final class IntroduceParameterObject {
 					+ '— cannot fold calls with omitted optional arguments';
 			final from: Int = firstSpan(args[prep.rng.start]).from;
 			final to: Int = firstSpan(args[prep.rng.end]).to;
-			final literal: String = '{ '
-				+ [
-					for (i in prep.rng.start ... prep.rng.end + 1)
-						'${prep.fields[i - prep.rng.start].name}: ${source.substring(firstSpan(args[i]).from, firstSpan(args[i]).to)}'
-				].join(', ')
-				+ ' }';
-			edits.push({ span: new Span(from, to), text: literal });
+			final values: Array<FieldValue> = [];
+			for (i in prep.rng.start ... prep.rng.end + 1) {
+				final value: Null<Built> = build.copied(source, firstSpan(args[i]), Expression);
+				if (value == null)
+					return 'the grammar copies no argument ${i + 1} of the call at ${CallSites.posOf(source, call.span)} — refusing';
+				final present: Built = value;
+				values.push({ name: prep.fields[i - prep.rng.start].name, value: present });
+			}
+			final literal: Null<Built> = build.structureLiteral(values);
+			if (literal == null) return 'the grammar builds no object for the call at ${CallSites.posOf(source, call.span)} — refusing';
+			edits.push({ span: new Span(from, to), text: literal.text });
 		}
 		return null;
+	}
+
+	/** The declaration of the structure type `typeName` holding `fields`; null when the grammar builds none. */
+	private static function structureOf(build: Constructs, typeName: String, fields: Array<Field>): Null<Built> {
+		final typed: Array<Parameter> = [];
+		for (f in fields) {
+			final spelled: Null<Built> = build.typeRef(f.type);
+			if (spelled == null) return null;
+			final type: Built = spelled;
+			typed.push({ name: f.name, type: type });
+		}
+		return build.structureType(typeName, typed);
 	}
 
 }

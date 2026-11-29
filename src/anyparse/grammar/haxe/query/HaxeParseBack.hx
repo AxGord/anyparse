@@ -47,6 +47,9 @@ final class HaxeParseBack {
 	public static final IMPLEMENTS: Array<String> = ['ImplementsClause'];
 	public static final CLASS: Array<String> = ['ClassDecl'];
 	public static final INTERFACE: Array<String> = ['InterfaceDecl'];
+	public static final PARAMETER: Array<String> = ['Required'];
+	public static final TYPEDEF: Array<String> = ['TypedefDecl'];
+	public static final STRUCTURE_LITERAL: Array<String> = ['ObjectLit'];
 
 	private final _plugin: GrammarPlugin;
 
@@ -184,6 +187,7 @@ final class HaxeParseBack {
 			// A header clause's node reaches up to the body, so the body follows it at once.
 			case HeritageClause: { before: 'class _C ', after: '{}' };
 			case ModifierSet: { before: 'class _C { ', after: ' var _v; }' };
+			case ParameterDeclaration: { before: 'class _C { function _f(', after: ') {} }' };
 			case Import, TypeExpr, TypeDeclaration: { before: '', after: '' };
 		};
 	}

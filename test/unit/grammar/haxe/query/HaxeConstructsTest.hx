@@ -341,6 +341,52 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.copied('', new Span(0, 0), Members), 'an empty run');
 	}
 
+	/** A parameter is its name with its type as a parameter list states it, and a type that is no type reference is refused. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-PARAMETER-TYPE-KIND')
+	public function testAParameterIsANameWithItsType(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('point:Point', build.parameter('point', sure(build.typeRef('Point')))?.text);
+		Assert.equals('xs:Array<Int>', build.parameter('xs', sure(build.typeRef('Array<Int>')))?.text);
+		Assert.equals(ParameterDeclaration, build.parameter('point', sure(build.typeRef('Point')))?.kind);
+		Assert.isNull(build.parameter('point', copied(build, 'Point')), 'an expression is no type reference');
+		Assert.isNull(build.parameter('a, b', sure(build.typeRef('Point'))), 'a name that is no identifier');
+	}
+
+	/** A structure type is a typedef of its fields in order; a part that is no type reference or a name that is no identifier fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-STRUCTTYPE-PART-KIND')
+	@:killer('M-CONSTRUCTS-STRUCTTYPE-FIELD-NAME')
+	@:killer('M-CONSTRUCTS-STRUCTTYPE-NAME')
+	public function testAStructureTypeHoldsItsFieldsInOrder(): Void {
+		final build: Constructs = constructs();
+		final int: Built = sure(build.typeRef('Int'));
+		final list: Built = sure(build.typeRef('Array<String>'));
+		Assert.equals(
+			'typedef Point = {x:Int, tags:Array<String>}',
+			build.structureType('Point', [{ name: 'x', type: int }, { name: 'tags', type: list }])?.text
+		);
+		Assert.equals(TypeDeclaration, build.structureType('Point', [{ name: 'x', type: int }])?.kind);
+		Assert.isNull(build.structureType('Point', [{ name: 'x', type: copied(build, 'Int') }]), 'an expression is no type reference');
+		Assert.isNull(build.structureType('Point', [{ name: 'x:Int, y', type: int }]), 'a field name that is no identifier');
+		Assert.isNull(build.structureType('Point<T>', [{ name: 'x', type: int }]), 'a type name that is no identifier');
+	}
+
+	/** A structure literal holds its fields in order, and a part that is no expression or a name that is no identifier is refused. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-STRUCTLIT-VALUE-KIND')
+	@:killer('M-CONSTRUCTS-STRUCTLIT-FIELD-NAME')
+	public function testAStructureLiteralHoldsItsFieldsInOrder(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('{x: 1, y: a + b}', build.structureLiteral([
+			{ name: 'x', value: copied(build, '1') },
+			{ name: 'y', value: copied(build, 'a + b') }
+		])?.text);
+		Assert.equals(Expression, build.structureLiteral([{ name: 'x', value: copied(build, '1') }])?.kind);
+		Assert.isNull(build.structureLiteral([{ name: 'x', value: sure(build.typeRef('Int')) }]), 'a type reference is no expression');
+		Assert.isNull(build.structureLiteral([{ name: 'x: 1, y', value: copied(build, '1') }]), 'a field name that is no identifier');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

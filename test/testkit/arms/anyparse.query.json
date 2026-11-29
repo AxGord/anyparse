@@ -18218,6 +18218,14 @@
 			"find": "final build: Null<Constructs> = plugin.constructs();",
 			"replace": "final build: Null<Constructs> = new anyparse.grammar.haxe.query.HaxeQueryPlugin().constructs();",
 			"note": "the interface, its signatures and the implements clause are built by a grammar other than the one the op runs under, so a grammar that builds none still gets them"
+		},
+		{
+			"name": "M-INTROPARAM-OTHER-GRAMMAR",
+			"type": "anyparse.query.IntroduceParameterObject",
+			"method": "introduce",
+			"find": "final build: Null<Constructs> = plugin.constructs();",
+			"replace": "final build: Null<Constructs> = new anyparse.grammar.haxe.query.HaxeQueryPlugin().constructs();",
+			"note": "the object parameter, its type and the call-site literals are built by a grammar other than the one the op runs under, so a grammar that builds none still gets them"
 		}
 	]
 }

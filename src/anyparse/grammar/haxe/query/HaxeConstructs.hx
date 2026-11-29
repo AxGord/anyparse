@@ -323,6 +323,41 @@ final class HaxeConstructs implements Constructs {
 		return _parseBack.rooted(written.substring(0, hole.from) + run + written.substring(hole.to), TypeDeclaration, kinds);
 	}
 
+	public function parameter(name: String, type: Built): Null<Built> {
+		final typeNode: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
+		if (typeNode == null) return null;
+		final probe: HxClassMemberT = HaxeNodes.method(PROBE_NAME, [{ name: name, type: typeNode }], null, HaxeNodes.noBody());
+		final written: String = HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl([], probe));
+		final span: Null<Span> = _parseBack.namedSpan(written, Member, name, HaxeParseBack.PARAMETER);
+		return span == null
+			? null
+			: _parseBack.rooted(written.substring(span.from, span.to), ParameterDeclaration, HaxeParseBack.PARAMETER);
+	}
+
+	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
+		if (!isName(name)) return null;
+		final typed: Array<{ name: String, type: HxTypeT }> = [];
+		for (field in fields) {
+			final fieldType: Null<HxTypeT> = field.type.kind == TypeExpr && isName(field.name) ? HaxeNodes.typeOf(field.type.text) : null;
+			if (fieldType == null) return null;
+			typed.push({ name: field.name, type: fieldType });
+		}
+		return _parseBack.rooted(
+			HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBack.TYPEDEF
+		);
+	}
+
+	public function structureLiteral(fields: Array<FieldValue>): Null<Built> {
+
+		final valued: Array<{ name: String, value: HxExprT }> = [];
+		for (field in fields) {
+			final value: Null<HxExprT> = field.value.kind == Expression && isName(field.name) ? HaxeNodes.valueOf(field.value.text) : null;
+			if (value == null) return null;
+			valued.push({ name: field.name, value: value });
+		}
+		return expressed(HaxeNodes.structureLiteral(valued), HaxeParseBack.STRUCTURE_LITERAL);
+	}
+
 	/** The method `name` taking `params` and answering `result` with `body`, a statement, or with none when `body` is null. */
 	private function methodOf(name: String, params: Array<Parameter>, result: Null<HxTypeT>, body: Null<Built>): Null<HxClassMemberT> {
 		if (body != null && body.kind != Statement) return null;

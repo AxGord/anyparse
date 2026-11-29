@@ -1,11 +1,14 @@
 package anyparse.grammar.haxe.query;
 
+import anyparse.grammar.haxe.decl.HxAnonField;
 import anyparse.grammar.haxe.decl.HxClassMember;
+import anyparse.grammar.haxe.decl.HxDecl;
 import anyparse.grammar.haxe.decl.HxImportAlias;
 import anyparse.grammar.haxe.decl.HxImportAliasIn;
 import anyparse.grammar.haxe.decl.HxParam;
 import anyparse.grammar.haxe.decl.HxWildPath;
 import anyparse.grammar.haxe.expr.HxExpr;
+import anyparse.grammar.haxe.expr.HxObjectField;
 import anyparse.grammar.haxe.meta.HxMemberModifier;
 import anyparse.grammar.haxe.stmt.HxStatement;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
@@ -349,6 +352,47 @@ final class HaxeNodes {
 			case _:
 		}
 		return decl;
+	}
+
+	/** A typedef `name` of an anonymous structure holding `fields` in order. */
+	public static function structureTypedef(name: String, fields: Array<{ name: String, type: HxTypeT }>): HxDeclT {
+		final raw: HxDecl = TypedefDecl({
+			name: name,
+			typeParams: null,
+			type: HxType.Anon(fields.map(
+				field -> { meta: [], modifiers: [], field: HxAnonField.Required({ name: field.name, type: HxType.DollarType('_') }) }
+			))
+		});
+		final decl: HxDeclT = Converters.rawToPaired_HxDecl(raw);
+		switch decl {
+			case TypedefDecl(alias, _):
+				switch alias.type {
+					case Anon(members, _):
+						for (i => field in fields) switch members[i].node.field {
+							case Required(body): body.type = field.type;
+							case _:
+						}
+					case _:
+				}
+			case _:
+		}
+		return decl;
+	}
+
+	/** A structure literal holding `fields` in order. */
+	public static function structureLiteral(fields: Array<{ name: String, value: HxExprT }>): HxExprT {
+		final literal: HxExprT = Converters.rawToPaired_HxExpr(
+			HxExpr.ObjectLit({ fields: fields.map(field -> HxObjectField.Field({ name: field.name, value: HxExpr.BoolLit(true) })) })
+		);
+		switch literal {
+			case ObjectLit(lit):
+				for (i => field in fields) switch lit.fields[i].node {
+					case Field(body): body.value = field.value;
+					case _:
+				}
+			case _:
+		}
+		return literal;
 	}
 
 	/** The using declaration of the plain name `path`; null when `path` is not one. */

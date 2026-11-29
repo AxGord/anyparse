@@ -50,6 +50,9 @@ enum ConstructKind {
 	/** A whole type declaration. */
 	TypeDeclaration;
 
+	/** One parameter of a function: its name with its type, as the parameter list states it. */
+	ParameterDeclaration;
+
 }
 
 /** A declaration modifier, by meaning; the grammar owns its spelling. */
@@ -108,6 +111,9 @@ enum TypeKind {
 
 /** A method parameter: its name and its type. */
 typedef Parameter = { final name: String; final type: Built; }
+
+/** A field of a structure value: its name and the expression it holds. */
+typedef FieldValue = { final name: String; final value: Built; }
 
 /** The modifier nodes a declaration carries, in source order, and the offset where the declaration itself starts. */
 typedef DeclarationHead = { final modifiers: Array<QueryNode>; final start: Int; }
@@ -242,5 +248,17 @@ interface Constructs {
 	 * are set apart by a blank line, an interface's stand one per line. Null when there is none, or one is no member.
 	 */
 	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built>;
+
+	/** The parameter `name` of type `type` (a type reference), as a function's parameter list states it. */
+	public function parameter(name: String, type: Built): Null<Built>;
+
+	/**
+	 * The declaration of a type `name` that is an anonymous structure holding `fields` in order, each typed as its `type` says.
+	 * Null when a type is no type reference or a name is no identifier.
+	 */
+	public function structureType(name: String, fields: Array<Parameter>): Null<Built>;
+
+	/** The structure value holding `fields` in order, each an expression. Null when a value is no expression or a name is no identifier. */
+	public function structureLiteral(fields: Array<FieldValue>): Null<Built>;
 
 }

@@ -20,7 +20,7 @@ import anyparse.query.TypeSyntax;
 /**
  * The Haxe builder refusing every type spelled as one of `types`, every member of `members`, when `modifiers` every
  * modifier or constant-keyword edit, when `statements` every statement, run and literal it would build of parts and, when
- * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature and type
+ * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter and type
  * declaration, the rest delegating.
  */
 @:nullSafety(Strict)
@@ -173,6 +173,18 @@ final class RefusingConstructs implements Constructs {
 
 	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built> {
 		return _declarations ? null : _inner.typeDeclaration(kind, name, members);
+	}
+
+	public function parameter(name: String, type: Built): Null<Built> {
+		return _declarations ? null : _inner.parameter(name, type);
+	}
+
+	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
+		return _declarations ? null : _inner.structureType(name, fields);
+	}
+
+	public function structureLiteral(fields: Array<FieldValue>): Null<Built> {
+		return _statements ? null : _inner.structureLiteral(fields);
 	}
 
 }
