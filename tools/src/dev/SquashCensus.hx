@@ -39,8 +39,11 @@ typedef SquashRow = {
 /** The census: a row per tree, and the files behind the last two columns. */
 typedef SquashReport = { final rows: Array<SquashRow>; final newOnePass: Array<String>; final differs: Array<String>; }
 
-/** What the battery row says of a census: the failing line (null when it holds) and the lines beneath it, notes of progress included. */
-typedef SquashVerdict = { final failure: Null<String>; final detail: Array<String>; }
+/**
+ * What the battery row says of a census: the failing line (null when it holds), the lines beneath it, notes of progress included,
+ * and the files of the census's repo the failure is wholly about — empty when a part of it names no such file.
+ */
+typedef SquashVerdict = { final failure: Null<String>; final detail: Array<String>; final files: Array<String>; }
 
 /** What one formatter run over a tree reported: the files it settles only on a second rewrite, and the ones it could not format. */
 private typedef FmtRun = { final onePass: Array<String>; final unparsed: Array<String>; }
@@ -189,7 +192,9 @@ final class SquashCensus {
 		}
 		if (unparsed > 0) why.push('$unparsed file(s) the grammar cannot format drop out of the comparison');
 		for (file in agree) detail.push('- $file now agrees once squashed: remove it from the expected set');
-		return { failure: why.length == 0 ? null : '$label ${why.join('; ')}', detail: detail };
+		final failure: Null<String> = why.length == 0 ? null : '$label ${why.join('; ')}';
+		final files: Array<String> = failure == null || unparsed > 0 ? [] : grown.concat(report.newOnePass);
+		return { failure: failure, detail: detail, files: files };
 	}
 
 	/**
@@ -201,7 +206,12 @@ final class SquashCensus {
 		if (fork == null || fork == '' || !FileSystem.exists(Path.join([fork, 'src']))) return own;
 		final corpus: SquashVerdict = verdict(census(hxq, fork, ['src'], Path.join([scratch, 'fork'])), FORK_DIFFERS, 'squash fork');
 		final failures: Array<String> = [ for (v in [own, corpus]) if (v.failure != null) v.failure ];
-		return { failure: failures.length == 0 ? null : failures.join('; '), detail: own.detail.concat(corpus.detail) };
+		// the fork's files are not the repo's, so a red fork census leaves the row with no file it is wholly about
+		return {
+			failure: failures.length == 0 ? null : failures.join('; '),
+			detail: own.detail.concat(corpus.detail),
+			files: corpus.failure == null ? own.files : []
+		};
 	}
 
 	/** Whether `run` ended the way `fmt` ends when it ran: 0, or 1 when some file failed to format. */

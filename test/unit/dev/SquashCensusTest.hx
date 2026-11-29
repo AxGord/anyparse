@@ -153,6 +153,17 @@ final class SquashCensusTest extends Test {
 		Assert.same(['+ src/B.hx'], verdict.detail);
 	}
 
+	/** A red row names the files it is wholly about, so a land can tell whose change they are; a cut census names none. */
+	@:pin('control')
+	@:killer('M-SQUASH-VERDICT-FILES')
+	public function testARedRowNamesItsFilesUnlessAFileDroppedOut(): Void {
+		final named: SquashVerdict = SquashCensus.verdict(reportOf(['src/A.hx', 'src/B.hx'], ['src/C.hx'], 0), ['src/A.hx'], 'squash');
+		Assert.same(['src/B.hx', 'src/C.hx'], named.files);
+		final cut: SquashVerdict = SquashCensus.verdict(reportOf(['src/B.hx'], [], 1), [], 'squash');
+		Assert.same([], cut.files);
+		Assert.same([], SquashCensus.verdict(reportOf([], [], 0), [], 'squash').files);
+	}
+
 	@:pin('control')
 	@:killer('M-SQUASH-VERDICT-FILED-NOT-TOLERATED')
 	public function testTheFiledSetItselfIsTolerated(): Void {

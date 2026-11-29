@@ -11,6 +11,9 @@ import sys.io.File;
 /** A battery row that did not pass: its name and the reason its table line gives. */
 typedef RedRow = { var name: String; var why: String; }
 
+/** A row of the battery's table: its name, the outcome label it shows (`passed`, `FAILED`, `not run`, `skipped`) and its reason. */
+typedef BatteryRow = { final name: String; final label: String; final why: String; }
+
 /**
  * The one answer to "is a land whose battery is red only on the `fmt` row the branch's own doing, or the writer's drift on files
  * main changed after the branch's last sync?". Reads the battery's log (its table and the files its `fmt` section lists) and the two
@@ -22,6 +25,15 @@ final class LandFmtRace {
 
 	/** The reason the battery's `fmt` row gives when the one-pass list is not empty. */
 	public static final LISTED: String = 'fmt --list --one-pass is not empty';
+
+	/** The label of a table row that failed. */
+	public static final FAILED: String = 'FAILED';
+
+	/** The label of a table row that passed. */
+	public static final PASSED: String = 'passed';
+
+	/** The label of a table row that could not run, which fails the battery as `FAILED` does. */
+	public static final NOT_RUN: String = 'not run';
 
 	/** The capture group of a table line that holds its reason. */
 	private static inline final WHY_GROUP: Int = 3;
@@ -54,23 +66,32 @@ final class LandFmtRace {
 	 */
 	public static function read(repo: String, branch: String, log: String): Null<String> {
 		if (!FileSystem.exists(log)) return null;
+		final own: Null<Array<String>> = changedSince(repo, branch, branch);
+		final moved: Null<Array<String>> = changedSince(repo, branch, 'HEAD');
+		return own != null && moved != null ? verdict(File.getContent(log), own, moved) : null;
+	}
+
+	/** The files `tip` changed since the merge base of the checked-out commit of `repo` and `branch`; null when git cannot say. */
+	public static function changedSince(repo: String, branch: String, tip: String): Null<Array<String>> {
 		final base: Result = cmd('git -C $repo merge-base HEAD $branch').run();
 		if (!base.ok) return null;
 		final from: String = base.out.trim();
-		final own: Result = cmd('git -C $repo diff --name-only --no-renames $from $branch').run();
-		final moved: Result = cmd('git -C $repo diff --name-only --no-renames $from HEAD').run();
-		return own.ok && moved.ok ? verdict(File.getContent(log), own.lines(), moved.lines()) : null;
+		final changed: Result = cmd('git -C $repo diff --name-only --no-renames $from $tip').run();
+		return changed.ok ? changed.lines() : null;
 	}
 
 	/** The rows of the battery's table that failed or could not run, in table order. */
 	public static function red(log: String): Array<RedRow> {
-		final rows: Array<RedRow> = [];
+		return [ for (row in rows(log)) if (row.label == FAILED || row.label == NOT_RUN) { name: row.name, why: row.why } ];
+	}
+
+	/** Every row of the battery's table in `log`, in table order. */
+	public static function rows(log: String): Array<BatteryRow> {
 		final row: EReg = ~/^(.+?) {2,}(passed|FAILED|not run|skipped) +[0-9]+\.[0-9]s(.*)$/;
-		for (line in log.split('\n')) if (row.match(line)) {
-			final label: String = row.matched(2);
-			if (label == 'FAILED' || label == 'not run') rows.push({ name: row.matched(1), why: row.matched(WHY_GROUP).trim() });
-		}
-		return rows;
+		return [
+			for (line in log.split('\n'))
+				if (row.match(line)) { name: row.matched(1), label: row.matched(2), why: row.matched(WHY_GROUP).trim() }
+		];
 	}
 
 	/** The files of `GateTree.TREE_SCOPE` the `fmt` section of the log lists, each once. */
@@ -87,7 +108,8 @@ final class LandFmtRace {
 		return files;
 	}
 
-	private static function isTreeFile(line: String): Bool {
+	/** Whether a log line is a path of a `.hx` file under `GateTree.TREE_SCOPE`, as the formatter lists one. */
+	public static function isTreeFile(line: String): Bool {
 		return line.endsWith('.hx') && line.indexOf(' ') < 0 && GateTree.TREE_SCOPE.exists(root -> line.startsWith('$root/'));
 	}
 

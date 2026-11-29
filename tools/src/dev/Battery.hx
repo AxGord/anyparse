@@ -250,7 +250,11 @@ final class Battery {
 		final refused: Null<String> = keepSnapshot(
 			_plan.cache, _plan.head, _plan.work, _readings, file -> hxq(sweepRead().concat(['--save', file])).run(), _plan.base
 		);
-		if (refused == null) Sys.println('battery: snapshot written for ${_plan.head} in ${_plan.cache}');
+		// the table goes with the snapshot so a land on this commit can tell a row red here from one its branch turned red
+		if (refused == null) {
+			LandRedOwner.keepRows(_plan.cache, _plan.head, _summary.table());
+			Sys.println('battery: snapshot written for ${_plan.head} in ${_plan.cache}');
+		}
 		return refused;
 	}
 
@@ -261,6 +265,7 @@ final class Battery {
 		if (only != null) return impactSuite(only);
 		var totals: Null<Tally> = null;
 		var failing: Array<String> = [];
+		var whole: Bool = false;
 		final status: Int = Shard.run({
 			repo: _plan.repo,
 			testJs: Path.join([_plan.repo, 'bin/test.js']),
@@ -274,7 +279,8 @@ final class Battery {
 			print: Sys.println,
 			warn: Sys.println,
 			counted: sum -> totals = sum,
-			failing: names -> failing = names
+			failing: names -> failing = names,
+			wholeRed: named -> whole = named
 		});
 		final sum: Null<Tally> = totals;
 		if (sum != null) {
@@ -283,6 +289,7 @@ final class Battery {
 			_summary.detail('${sum.tests} tests / ${sum.assertions} assertions');
 		}
 		_suiteGreen = status == 0;
+		if (!_suiteGreen) Sys.print(LandRedOwner.suiteFilesLine(failing, whole));
 		return RedOnBase.after(
 			_suiteGreen ? Passed : Failed('the suite is not green (dev shard keeps its own per-shard logs on failure)'),
 			() -> RedOnBase.suite(RedOnBase.requestFor(_plan, SUITE_ROW, _mode), failing)
@@ -328,6 +335,7 @@ final class Battery {
 		final fork: ForkVerdict = ForkFmt.verify(hxq, Sys.getEnv(GateTree.FORK_VAR));
 		for (line in fork.shown) Sys.println(line);
 		for (reason in fork.why) why.push(reason);
+		if (fork.why.length == 0) Sys.print(LandRedOwner.listedFilesLine(list.out));
 		return why.length == 0 ? Passed : Failed(why.join('; '));
 	}
 
@@ -482,6 +490,7 @@ final class Battery {
 		if (only.length == 0) return Skipped('impact — no test class depends on the change');
 		var totals: Null<Tally> = null;
 		var failing: Array<String> = [];
+		var whole: Bool = false;
 		final status: Int = Shard.run({
 			repo: _plan.repo,
 			testJs: Path.join([_plan.repo, 'bin/test.js']),
@@ -496,6 +505,7 @@ final class Battery {
 			warn: Sys.println,
 			counted: sum -> totals = sum,
 			failing: names -> failing = names,
+			wholeRed: named -> whole = named,
 			only: only
 		});
 		final sum: Null<Tally> = totals;
@@ -507,6 +517,7 @@ final class Battery {
 		_readings[IMPACT_ASSERTIONS] = sum.assertions;
 		_summary.detail('impact — ${only.length} class(es), ${sum.tests} tests / ${sum.assertions} assertions');
 		_suiteGreen = status == 0;
+		if (!_suiteGreen) Sys.print(LandRedOwner.suiteFilesLine(failing, whole));
 		return RedOnBase.after(
 			_suiteGreen ? Passed : Failed('the impact suite is not green (dev shard keeps its own per-shard logs on failure)'),
 			() -> RedOnBase.suite(RedOnBase.requestFor(_plan, SUITE_ROW, _mode), failing)
@@ -521,6 +532,7 @@ final class Battery {
 		final root: String = workFile('squash');
 		final verdict: SquashVerdict = SquashCensus.standing(hxq, _plan.repo, Sys.getEnv(GateTree.FORK_VAR), root);
 		for (line in verdict.detail) Sys.println(line);
+		if (verdict.files.length > 0) Sys.println(LandRedOwner.filesLine(verdict.files));
 		final failure: Null<String> = verdict.failure;
 		return failure == null ? Passed : Failed(failure);
 	}
@@ -809,7 +821,7 @@ final class Battery {
 	 */
 	public static function carryOver(from: String, to: String, swept: Bool, whole: Bool = false): Void {
 		if (whole)
-			for (suffix in ['-anyparse.json', '-client.json'])
+			for (suffix in ['-anyparse.json', '-client.json', LandRedOwner.ROWS_SUFFIX])
 				if (FileSystem.exists('$from$suffix')) File.copy('$from$suffix', '$to$suffix');
 		if (!swept && FileSystem.exists('$from-sweep.json')) File.copy('$from-sweep.json', '$to-sweep.json');
 		if (FileSystem.exists('$from-suite.txt')) File.copy('$from-suite.txt', '$to-suite.txt');

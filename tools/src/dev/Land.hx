@@ -7,6 +7,7 @@ import dev.BaselineWarm.WarmRecipe;
 import dev.BaselineWarm.WarmStart;
 import dev.LandFormat.FormatTools;
 import dev.LandProbeFold.FoldStep;
+import dev.LandRedOwner.RedOwnership;
 import dev.LandSweep.ReapplyTools;
 import dev.MergeBrief.MergePlace;
 import dev.PostLand.PostLandStart;
@@ -197,6 +198,13 @@ final class Land {
 	private static final LAND_PHASE: String = 'land';
 
 	private final _summary: Summary = new Summary();
+
+	/**
+	 * The verdict lines a red battery leaves under the table: the race of drift main brought (`LandFmtRace`), then who owns each
+	 * red row (`LandRedOwner`).
+	 */
+	private final _verdicts: Array<String> = [];
+
 	private final _repo: String;
 	private final _branch: String;
 	private final _logs: String;
@@ -228,9 +236,6 @@ final class Land {
 
 	/** Whether the battery's suite ran only the classes the merge reaches, so the whole suite still has to run. */
 	private var _impacted: Bool = false;
-
-	/** The verdict of a battery red only on drift main brought (`LandFmtRace`), once the battery has judged. */
-	private var _race: Null<String> = null;
 
 	/** The binaries the candidate's build made, as paths under the tree. */
 	private var _outputs: Array<String> = [];
@@ -276,8 +281,9 @@ final class Land {
 		var landing: Null<Int> = null;
 		final batteryRows: String = Path.join([_logs, 'battery.ledger']);
 		final baseRows: String = Path.join([_logs, 'battery-base.ledger']);
-		// the logs outlive an attempt: an earlier land's battery rows are never this one's
-		for (file in [batteryRows, baseRows]) if (FileSystem.exists(file)) FileSystem.deleteFile(file);
+		final fixes: String = Path.join([_logs, LandRedOwner.FIXES_FILE]);
+		// the logs outlive an attempt: an earlier land's battery rows and fix list are never this one's
+		for (file in [batteryRows, baseRows, fixes]) if (FileSystem.exists(file)) FileSystem.deleteFile(file);
 		final steps: Array<{ name: String, step: () -> Outcome }> = [
 			{ name: 'post-red', step: () -> PostLand.unsettled(cache, _postLand, _repo, _summary.detail) },
 			{ name: 'clean', step: clean },
@@ -299,7 +305,7 @@ final class Land {
 		final rest: Array<{ name: String, step: () -> Outcome }> = [
 			{ name: 'fmt', step: _format.run },
 			{ name: 'commit', step: commit.bind(message, reapply) },
-			{ name: 'battery', step: () -> runBattery(battery, claimed -> landing = claimed, batteryRows) },
+			{ name: 'battery', step: () -> runBattery(battery, claimed -> landing = claimed, batteryRows, fixes) },
 			{ name: 'advance', step: () -> _candidate.advance(_summary.detail) },
 			{ name: 'binaries', step: install },
 			{ name: 'prose-refs', step: _prose.run },
@@ -332,8 +338,7 @@ final class Land {
 			ledger?.record(row);
 			_print(ExecLedger.line(row));
 		}
-		final race: Null<String> = _race;
-		if (race != null) _print(race);
+		for (line in _verdicts) _print(line);
 		if (left != null) _print('the candidate tree ${_candidate.tree} is left in place: $left');
 		final passed: Bool = _summary.passed();
 		_print('land $_branch: ${passed ? 'PASS' : 'FAIL'} — ${_candidate.standing()} — logs $_logs');
@@ -473,9 +478,9 @@ final class Land {
 	/**
 	 * `dev battery` over the candidate tree, or a skip when there is no `request` (`--no-battery`). Quick or full is
 	 * decided here, from what the commit brought in and the count of landings, and the row names why; the number this landing
-	 * claimed from that count goes to `claimed`.
+	 * claimed from that count goes to `claimed`. A red battery whose every red row the branch owns leaves its fix list in `fixes`.
 	 */
-	private function runBattery(request: Null<BatteryRequest>, claimed: Int -> Void, ledger: String): Outcome {
+	private function runBattery(request: Null<BatteryRequest>, claimed: Int -> Void, ledger: String, fixes: String): Outcome {
 		if (request == null) return Skipped(NO_BATTERY);
 		final landing: Int = Tally.next(Path.join([request.cache, TALLY_DIR]));
 		claimed(landing);
@@ -493,7 +498,15 @@ final class Land {
 		final log: String = Path.join([_logs, 'battery.log']);
 		return switch _exec(flags, _candidate.tree, log) {
 			case Failed(failure):
-				_race = LandFmtRace.read(_repo, _branch, log);
+				final race: Null<String> = LandFmtRace.read(_repo, _branch, log);
+				if (race != null) _verdicts.push(race);
+				final base: Null<String> = _base;
+				final owned: RedOwnership = LandRedOwner.read(
+					_repo, _branch, log, base == null ? null : Path.join([request.cache, base + LandRedOwner.ROWS_SUFFIX])
+				);
+				for (line in owned.lines) _verdicts.push(line);
+				final list: Null<String> = owned.fixes;
+				if (list != null) File.saveContent(fixes, '$list\n');
 				Failed('$mode — $failure');
 			case other: other;
 		};

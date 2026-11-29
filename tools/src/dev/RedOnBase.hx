@@ -51,6 +51,12 @@ typedef BaseRerun = {
 @:nullSafety(Strict)
 final class RedOnBase {
 
+	/** What a red row's reason carries when every failing item of the candidate is red on the base too. */
+	public static final NOTED_RED: String = 'red on base: yes';
+
+	/** What a red row's reason carries when only some of the candidate's failing items are red on the base. */
+	public static final NOTED_PARTLY: String = 'red on base: partly';
+
 	/** The classes a note names before it counts the rest. */
 	private static inline final NAMES_SHOWN: Int = 5;
 
@@ -89,8 +95,8 @@ final class RedOnBase {
 	/** `answer` as the row's `red on base:` text. */
 	public static function note(answer: OnBase): String {
 		return switch answer {
-			case Red(names): 'red on base: yes (${shown(names)})';
-			case Partly(red, green): 'red on base: partly (yes: ${shown(red)}; no: ${shown(green)})';
+			case Red(names): '$NOTED_RED (${shown(names)})';
+			case Partly(red, green): '$NOTED_PARTLY (yes: ${shown(red)}; no: ${shown(green)})';
 			case Green: 'red on base: no';
 			case Unknown(why): 'red on base: unknown ($why)';
 		};

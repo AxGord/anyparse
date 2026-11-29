@@ -2709,8 +2709,8 @@
 			"name": "M-LAND-FMT-RACE-READ-OWN",
 			"type": "dev.LandFmtRace",
 			"method": "read",
-			"find": "verdict(File.getContent(log), own.lines(), moved.lines())",
-			"replace": "verdict(File.getContent(log), [], moved.lines())",
+			"find": "verdict(File.getContent(log), own, moved)",
+			"replace": "verdict(File.getContent(log), [], moved)",
 			"note": "the land hands the verdict no file the branch changed, so the branch's own drifted file is called main's race"
 		},
 		{
@@ -5342,6 +5342,118 @@
 			"find": "!check",
 			"replace": "false",
 			"note": "the default mode names the stale pages but writes none, so a second run still finds them stale"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-BRANCH",
+			"type": "dev.LandRedOwner",
+			"method": "ownerOf",
+			"find": ")\n\t\t\tBranchOwns(files)\n\t\telse\n\t\t\t",
+			"replace": ")\n\t\t\tUndecided('cut')\n\t\telse\n\t\t\t",
+			"note": "a red row whose files are all the branch's and that passed on the base is never the branch's, so every mechanical red still waits for the parent"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-BASE-RED",
+			"type": "dev.LandRedOwner",
+			"method": "ownerOf",
+			"find": "NOT_RUN)) return MainOwns;",
+			"replace": "NOT_RUN)) {}",
+			"note": "a row red on the base too is not judged main's, so a red main reads as undecided or as the branch's own"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-FOREIGN-FILE",
+			"type": "dev.LandRedOwner",
+			"method": "ownerOf",
+			"find": "if (foreign.length > 0)\n\t\t\t",
+			"replace": "if (false)\n\t\t\t",
+			"note": "a red row naming a file outside the branch's diff is judged the branch's, so a fix round is sent after a file the branch never touched"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-MIXED",
+			"type": "dev.LandRedOwner",
+			"method": "judge",
+			"find": "owned && fixes.length > 0",
+			"replace": "fixes.length > 0",
+			"note": "a land red on a branch row beside a main or undecided row still leaves a fix list, so the other row skips the parent"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-FIX-LIST",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "if (list != null) File.saveContent(fixes, '$list\\n');",
+			"replace": "",
+			"note": "the land never leaves the fix list of a battery red only on rows the branch owns, so the pipeline still routes it to the parent"
+		},
+		{
+			"name": "M-BATTERY-CARRY-ROWS",
+			"type": "dev.Battery",
+			"method": "carryOver",
+			"find": ", LandRedOwner.ROWS_SUFFIX]",
+			"replace": "]",
+			"note": "a carried snapshot loses the base's battery table, so every red row of a land on it reads undecided"
+		},
+		{
+			"name": "M-SQUASH-VERDICT-FILES",
+			"type": "dev.SquashCensus",
+			"method": "verdict",
+			"find": ": grown.concat(report.newOnePass)",
+			"replace": ": []",
+			"note": "a red squash row names no file, so a land cannot tell the branch's own differ from main's"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-NO-BASE",
+			"type": "dev.LandRedOwner",
+			"method": "ownerOf",
+			"find": "else if (base == null)\n\t\t\tUndecided('the base has no kept battery table')\n\t\t",
+			"replace": "",
+			"note": "a land with no base table reads its red row as one the base lacks, so the reader is told the wrong reason it is undecided"
+		},
+		{
+			"name": "M-SHARD-WHOLE-RED-NOT-HANDED",
+			"type": "dev.Shard",
+			"method": "handFailing",
+			"find": "if (wholeRed != null) wholeRed(verdict.whole);",
+			"replace": "if (wholeRed != null) wholeRed(true);",
+			"note": "a run red beside a shard that did not finish still tells its job the failing names are the whole red, so a land reads a partial suite as the branch's"
+		},
+		{
+			"name": "M-SHARD-RED-SHARD-NOT-WHOLE",
+			"type": "dev.Shard",
+			"method": "reportShard",
+			"find": "verdict.named(why);",
+			"replace": "verdict.fail(why);",
+			"note": "a red shard's own named failing tests count as a red no name carries, so no red suite ever names its files"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-PARTIAL-SUITE",
+			"type": "dev.LandRedOwner",
+			"method": "suiteFilesLine",
+			"find": "return whole && failing.length > 0 ?",
+			"replace": "return failing.length > 0 ?",
+			"note": "a suite red beyond its failing names still prints them as its files, so a crashed shard's red reads as the branch's"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-DROPPED-FMT-LINE",
+			"type": "dev.LandRedOwner",
+			"method": "listedFilesLine",
+			"find": "lines.length > 0 && lines.foreach(LandFmtRace.isTreeFile) ? '${filesLine(lines)}\\n'",
+			"replace": "lines.exists(LandFmtRace.isTreeFile) ? '${filesLine(lines.filter(LandFmtRace.isTreeFile))}\\n'",
+			"note": "an fmt list with a line that is no tree file prints the rest as the whole drift, a partial list that reads as the branch's"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-ROW-RED-ON-BASE",
+			"type": "dev.LandRedOwner",
+			"method": "ownerOf",
+			"find": "if (row.why.contains(RedOnBase.NOTED_RED)) return MainOwns;",
+			"replace": "",
+			"note": "a suite row its own re-run found red on the base is judged by the kept table alone, so a test red on main goes to an automatic fix round"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-ROW-PARTLY",
+			"type": "dev.LandRedOwner",
+			"method": "ownerOf",
+			"find": "if (partly >= 0) return Undecided(row.why.substr(partly));",
+			"replace": "",
+			"note": "a suite row partly red on the base re-run is judged by the kept table alone, so it can read as the branch's own"
 		}
 	]
 }

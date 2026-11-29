@@ -34,10 +34,19 @@ private final class Verdict {
 	public var red: Bool = false;
 	public var partial: Bool = false;
 
+	/** Whether `failing` names the whole of the red: false once any reason no failing test carries is recorded. */
+	public var whole: Bool = true;
+
 	public function new() {}
 
-	/** Record `reason`, which makes the run red. */
+	/** Record `reason`, which makes the run red on something `failing` does not name. */
 	public function fail(reason: String): Void {
+		whole = false;
+		named(reason);
+	}
+
+	/** Record `reason`, which makes the run red on tests `failing` names. */
+	public function named(reason: String): Void {
 		red = true;
 		reasons.push(reason);
 	}
@@ -70,6 +79,12 @@ typedef ShardJob = {
 
 	/** Handed every test a red shard names as not passing (`Class.method`) once every shard has ended. */
 	var ?failing: Array<String> -> Void;
+
+	/**
+	 * Handed, once every shard has ended, whether the tests handed to `failing` are the whole of the red: false when a shard did
+	 * not finish or was not summarised, or the run is red for any other reason no failing test carries.
+	 */
+	final ?wholeRed: Bool -> Void;
 
 	/** How long a shard may be silent before it is cut; `Shard.IDLE_MS` when absent. */
 	var ?idleMs: Int;
@@ -374,10 +389,10 @@ final class Shard {
 				'fixture cache: ${FixtureCache.tally(tally) ?? ''}'
 		);
 		handTotals(job, sum);
-		handFailing(job, verdict);
 		if (verdict.partial) job.warn('dev shard: the totals above are a SUM OF WHAT RAN, not a total — at least one shard did not finish');
 		if (sum.failures != 0 || sum.errors != 0) verdict.red = true;
 		final checked: Null<String> = crossCheck(job, work, sum, verdict, split.classes);
+		handFailing(job, verdict);
 		final parity: String = checked ?? 'counts not cross-checked (class parity OK: ${split.classes} placed; ${split.producerNote})';
 		refreshTimings(job, work, verdict);
 		final stale: Null<String> = CliIo.testJsStaleness(job.testJs, job.repo);
@@ -476,6 +491,8 @@ final class Shard {
 	private static function handFailing(job: ShardJob, verdict: Verdict): Void {
 		final failing: Null<Array<String> -> Void> = job.failing;
 		if (failing != null) failing(verdict.failing);
+		final wholeRed: Null<Bool -> Void> = job.wholeRed;
+		if (wholeRed != null) wholeRed(verdict.whole);
 	}
 
 	/** Save shard `s`'s transcript, print its line (and its first failure), record what is wrong; answers its counts. */
@@ -505,7 +522,11 @@ final class Shard {
 			if (locus != null) job.print('  shard $s $locus');
 			if (summary.failing.length > 1) job.print('  shard $s ${failingLine(summary.failing)}');
 			for (name in summary.failing) verdict.failing.push(name);
-			verdict.fail('shard $s is red (${counts.failures} failures / ${counts.errors} errors)');
+			final why: String = 'shard $s is red (${counts.failures} failures / ${counts.errors} errors)';
+			if (summary.failing.length == 0)
+				verdict.fail(why)
+			else
+				verdict.named(why);
 		}
 		if (counts.tests == 0) {
 			job.warn('dev shard: shard $s reported 0 tests — its filter matched nothing, or the run aborted before the report (see $log)');
@@ -549,7 +570,13 @@ final class Shard {
 		if (exit != 0 || m.failures != 0 || m.errors != 0) {
 			final what: String = 'exit $exit, ${m.failures} failures, ${m.errors} errors';
 			job.warn('dev shard: the monolith run is RED ($what) while the shards are green — see $log');
-			verdict.fail('the monolith run is RED ($what) while the shards are green');
+			// red on tests the shards already named is the same red; any other test, or none named, is a red no name carries
+			final same: Bool = summary.failing.length > 0 && summary.failing.foreach(name -> verdict.failing.contains(name));
+			final why: String = 'the monolith run is RED ($what) while the shards are green';
+			if (same)
+				verdict.named(why)
+			else
+				verdict.fail(why);
 			return 'monolith run RED (${m.tests} tests / ${m.assertions} assertions / ${m.failures} failures / ${m.errors} errors)';
 		}
 		if (m.tests == sum.tests && m.assertions == sum.assertions)

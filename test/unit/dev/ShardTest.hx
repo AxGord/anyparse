@@ -49,9 +49,9 @@ if (mode === 'stall' && hit) {
   fs.writeFileSync(process.env.APQ_TEST_PROGRESS, 'unit.Fake.testStuck');
   return setInterval(() => {}, 1000);
 }
-if (hit && mode === 'die') { process.exitCode = 1; return process.stdout.write('  testA: OK .\\n'); }
+if (hit ? mode === 'die' : mode === 'red-die') { process.exitCode = 1; return process.stdout.write('  testA: OK .\\n'); }
 if (process.env.APQ_TEST_TIMING) fs.writeFileSync(process.env.APQ_TEST_TIMING, run.map(t => '3\\t1\\t' + t.split('#')[0] + '\\n').join(''));
-const failed = hit && mode === 'red' ? 1 : 0;
+const failed = hit && mode.startsWith('red') ? 1 : 0;
 const n = counted.length;
 process.stdout.write((failed ? classes[0] + '\\n  testBroken: FAIL\\n    line: 1, nope\\n' : '') + 'tests executed: ' + n + '\\nassertations: ' + 2 * n
   + '\\nsuccesses: ' + (2 * n - failed) + '\\nerrors: 0\\nfailures: ' + failed + '\\nwarnings: 0\\nresults: (success: ' + (failed === 0) + ')\\n');
@@ -267,10 +267,28 @@ process.exitCode = failed;
 		Assert.same([[]], handed);
 	}
 
+	/**
+	 * A red shard's failing tests are the whole red, and one beside a shard that did not finish is not: its names still reach the
+	 * job, but the job is told a reason no name carries made the run red too.
+	 */
+	@:pin('control')
+	@:killer('M-SHARD-WHOLE-RED-NOT-HANDED')
+	@:killer('M-SHARD-RED-SHARD-NOT-WHOLE')
+	public function testAFailingTestBesideAShardThatDidNotFinishIsNotTheWholeRed(): Void {
+		final handed: Array<Array<String>> = [];
+		final whole: Array<Bool> = [];
+		TempDir.with(dir -> runFake(dir, 'red', 2, false, null, null, null, null, named -> whole.push(named)));
+		Assert.same([true], whole);
+		whole.resize(0);
+		TempDir.with(dir -> runFake(dir, 'red-die', 2, false, null, null, null, names -> handed.push(names), named -> whole.push(named)));
+		Assert.same([['${TestRegistry.classNames()[0]}.testBroken']], handed);
+		Assert.same([false], whole);
+	}
+
 	/** `dev shard` over the fake runner in `dir` in `mode`; a kept work directory is removed again. */
 	private static function runFake(
 		dir: TempDir, mode: String, shards: Int, verify: Bool, ?expect: SuiteCounts, ?idleMs: Int, ?only: Array<String>,
-		?failing: Array<String> -> Void
+		?failing: Array<String> -> Void, ?wholeRed: Bool -> Void
 	): Ran {
 		File.saveContent(dir.file('fake.js'), RUNNER);
 		File.saveContent(dir.file('classes.txt'), TestRegistry.classNames().join('\n') + '\n');
@@ -292,6 +310,7 @@ process.exitCode = failed;
 			warn: warned.push,
 			idleMs: idleMs,
 			failing: failing,
+			wholeRed: wholeRed,
 			only: only
 		});
 		for (line in warned) if (line.startsWith('dev shard: work files kept in '))

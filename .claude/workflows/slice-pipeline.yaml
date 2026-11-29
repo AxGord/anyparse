@@ -786,6 +786,9 @@ states:
            Review fix round: <the reviewer's fix list verbatim>. Your NEW session is W2 (already started — do NOT
            call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.
 
+         A round that came straight from `land` (its battery red only on rows the branch owns; no review, no parent turn)
+         takes as the fix list the land's own, verbatim: {{context.red_owner_fix}}
+
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
       report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}` (the task-notification's `<subagent_tokens>`, which follows the hand-back, is that agent's context size: it
       REPLACES the value, for a fresh agent too; the engine reads W2's outcome,
@@ -800,6 +803,8 @@ states:
     # One land at a time machine-wide: the merge into main and its battery never interleave with another slice's.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      # The fix list an earlier land left goes before anything here can fail: land_red_owner reads only this land's.
+      rm -f "${TMPDIR:-/tmp}/anyparse-land/batch-hxqb-$SLICE/red-owner-fixes.txt"
       # A file nothing tracks in the main checkout is a stray write (an agent whose cd failed wrote there): the land
       # stops and names it, the parent finds whose it is; nothing is moved or deleted here.
       stray=$(git -C "$WF_PROJECT_ROOT" status --porcelain --untracked-files=normal | sed -n 's/^?? //p')
@@ -845,6 +850,32 @@ states:
     cases:
       "0": mark_landed
       "77": land_stray
+    default: land_red_owner
+
+  land_red_owner:
+    station: false
+    type: exec
+    # A battery red only on rows the branch owns (dev land's `red-owner branch` verdicts, its fix list in the land's logs) goes to a
+    # fix round with no parent turn; every other failed land reaches triage with the land's own output and exit status.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      f="${TMPDIR:-/tmp}/anyparse-land/batch-hxqb-$SLICE/red-owner-fixes.txt"
+      if [ -s "$f" ]; then cat "$f"; exit 0; fi
+      printf '%s\n' "$LAND_OUT"
+      [ -n "$LAND_ERR" ] && printf '%s\n' "$LAND_ERR" >&2
+      case "$LAND_EXIT" in ''|0|*[!0-9]*) exit 1;; *) exit "$LAND_EXIT";; esac
+    env:
+      SLICE: "{{context.slice}}"
+      LAND_OUT: "{{stdout}}"
+      LAND_ERR: "{{stderr}}"
+      LAND_EXIT: "{{exit_code}}"
+    timeout: 30000
+    max_output: 16384
+    context_set:
+      fmt_race_files: ""
+      red_owner_fix: "{{stdout}}"
+    cases:
+      "0": fixes
     default: triage
 
   land_stray:
@@ -893,7 +924,9 @@ states:
         the verdict reads `main untouched at <sha>, candidate <sha>`): the row above quotes only battery.log's FIRST shard line, green when the red row is another: `grep FAILED $TMPDIR/anyparse-land/batch-hxqb-{{context.slice}}/battery.log` names the red row; find the cause there; the
         branch's own defect → `fixes` with the failing row as the fix list (or `reject`); a red that main
         itself carries (the same row red on main, not the branch's) → tell the user and `stop` — main needs its
-        own fix first, then the slice lands again.
+        own fix first, then the slice lands again. A `red-owner <branch|main|unknown> <row>` line under the table is the land's
+        own reading of that row against the base's kept battery table and the branch's diff; a land whose every red row read
+        `branch` never reaches you (land_red_owner sent it to `fixes`).
       - a `fmt-race <files>` verdict under the table (only main's drift is red) → the parent context_sets
         `fmt_race_files` = those files space-separated and `fmt_race_patch` = the output of
         `sh {{project_root}}/.claude/workflows/lib/fmt-race-skip.sh patch {{context.wt}} "<files>"` (on the tip

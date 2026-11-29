@@ -6,6 +6,7 @@ import dev.GateReuse;
 import dev.Land;
 import dev.LandFmtRace;
 import dev.LandFormat;
+import dev.LandRedOwner;
 import dev.SuiteImpact.SuiteScope;
 import devkit.Args.UsageError;
 import devkit.Cmd.cmd;
@@ -100,6 +101,9 @@ private typedef Landing = {
 	/** The log of the `prose-refs` row, or empty. */
 	var proseLog: String;
 
+	/** The fix list the land left for a fix round of a battery red only on rows the branch owns, or empty. */
+	var redOwnerFixes: String;
+
 }
 
 /** The tree a landing's own battery ran over, its HEAD then, and the suite weights it found there. */
@@ -131,6 +135,10 @@ private typedef Battery = {
 
 	@:optional
 	var baseFails: Bool;
+
+	/** The battery table the base's snapshot keeps, when it keeps one. */
+	@:optional
+	var baseRows: String;
 
 	/** Whether the paths of the merge cannot be read. */
 	@:optional
@@ -317,14 +325,16 @@ final class LandTest extends Test {
 		Assert.isFalse(run.moved);
 	}
 
+	/** The branch's own drifted file is no race of main's: the row is the branch's, and the land leaves its fix list for a round. */
 	@:pin('control')
-	@:killer('M-LAND-FMT-RACE-READ-OWN')
-	public function testAFmtRowRedOnAFileTheBranchChangedPrintsNoRaceVerdict(): Void {
+	@:killer('M-LAND-FMT-RACE-READ-OWN', 'M-LAND-RED-OWNER-FIX-LIST')
+	public function testAFmtRowRedOnAFileTheBranchChangedIsTheBranchsNotARace(): Void {
 		final run: Landing = landing(() -> Passed, 'docs/note.md', {
 			full: false,
 			landed: 0,
 			fails: true,
-			redLog: fmtRedLog('src/X.hx')
+			redLog: fmtRedLog('src/X.hx'),
+			baseRows: 'fmt  passed      1.0s\n'
 		}, {
 			base: [{ path: 'src/X.hx', content: 'a\nb\nc\nd\ne\nf\ng\nh\n' }],
 			onSide: [{ path: 'src/X.hx', content: 'A\nb\nc\nd\ne\nf\ng\nh\n' }],
@@ -332,6 +342,9 @@ final class LandTest extends Test {
 		});
 		Assert.equals(1, run.status);
 		Assert.isFalse(run.output.contains('fmt-race'), run.output);
+		Assert.stringContains('\nred-owner branch fmt files=src/X.hx\n', run.output);
+		Assert.stringContains('- fmt: ${LandFmtRace.LISTED}', run.redOwnerFixes);
+		Assert.stringContains('battery.log', run.redOwnerFixes);
 	}
 
 	@:pin('control')
@@ -1250,7 +1263,8 @@ final class LandTest extends Test {
 				author: cmd('git -C $repo log -1 --format=%an').run().out.trim(),
 				files: [ for (path in shape.read ?? []) if (FileSystem.exists('$repo/$path')) path => File.getContent('$repo/$path') ],
 				brief: contentsOf('$logs/merge-brief.md'),
-				proseLog: contentsOf('$logs/prose-refs.txt')
+				proseLog: contentsOf('$logs/prose-refs.txt'),
+				redOwnerFixes: contentsOf('$logs/${LandRedOwner.FIXES_FILE}')
 			};
 		});
 	}
@@ -1261,8 +1275,8 @@ final class LandTest extends Test {
 
 	/** The log of a battery red on the `fmt` row alone, which lists `file`. */
 	private static function fmtRedLog(file: String): String {
-		return '=== fmt ===\n$file\n\nbuild (parallel)  passed     49.5s\nfmt               FAILED      15.8s  ${LandFmtRace.LISTED}'
-			+ ' (or exited 0)\n';
+		return '=== fmt ===\n$file\n${LandRedOwner.filesLine([file])}\n\nbuild (parallel)  passed     49.5s\n'
+			+ 'fmt               FAILED      15.8s  ${LandFmtRace.LISTED} (or exited 0)\n';
 	}
 
 	private static function write(repo: String, edits: Array<Edit>): Void {
@@ -1340,6 +1354,8 @@ final class LandTest extends Test {
 		if (battery == null || battery.noSnapshot == true) return;
 		makeDirectories(cache);
 		File.saveContent('$cache/$base-suite.txt', '1 2\n');
+		final rows: Null<String> = battery.baseRows;
+		if (rows != null) File.saveContent('$cache/$base${LandRedOwner.ROWS_SUFFIX}', rows);
 	}
 
 	/** The battery that makes the snapshot of `base` in `cache`, as the scenario has it: red, or leaving no snapshot at all. */

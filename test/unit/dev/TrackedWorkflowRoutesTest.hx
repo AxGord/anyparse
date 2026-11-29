@@ -1,8 +1,12 @@
 package unit.dev;
 
 import anyparse.ds.Set;
+import dev.LandRedOwner;
+import devkit.Command;
+import devkit.Result;
 import haxe.io.Path;
 import sys.FileSystem;
+import sys.io.File;
 import unit.dev.WorkflowRoutes.WorkflowState;
 
 using StringTools;
@@ -39,6 +43,9 @@ final class TrackedWorkflowRoutesTest extends Test {
 		'DEFECT, own queue line: sync_resume routes the resumed worker by sync_from, which a failed or conflicting step never sets';
 	private static inline final SPLITTER_DELIVERS: String =
 		'the design route passes split_design or split_retry, whose splitter delivers split_lines by its own context_set';
+	private static inline final LAND_OWNED_ROUND: String = 'land_red_owner writes a fix round\'s keys only on the route that skips the '
+		+ 'parent; on its failure route triage reaches fixes only through the parent, whose answer names the fix list and clears '
+		+ 'fmt_race_files itself, as before the route existed';
 	private static final ROOT: String = '.claude/workflows';
 	private static final PIPELINE: String = '$ROOT/slice-pipeline.yaml';
 	private static final COMMIT_MODE: String = '--commit';
@@ -87,7 +94,9 @@ final class TrackedWorkflowRoutesTest extends Test {
 		'slice-worker.yaml:sync_gate_run/sync_from/sync_failed' => CAME_FROM_TEXT,
 		'slice-worker.yaml:sync_gate_run/sync_from/sync_resume' => RESUME_ROUTES_BY_STALE_KEY,
 		'slice-pipeline.yaml:recon_split/split_lines/split_apply' => SPLITTER_DELIVERS,
-		'slice-pipeline.yaml:worker_split/split_lines/split_apply' => SPLITTER_DELIVERS
+		'slice-pipeline.yaml:worker_split/split_lines/split_apply' => SPLITTER_DELIVERS,
+		'slice-pipeline.yaml:land_red_owner/fmt_race_files/fmt_race_skip' => LAND_OWNED_ROUND,
+		'slice-pipeline.yaml:land_red_owner/red_owner_fix/fixes' => LAND_OWNED_ROUND
 	];
 
 	public function testNoFailureRouteReadsAKeyItsStateSetsOnSuccess(): Void {
@@ -173,6 +182,83 @@ final class TrackedWorkflowRoutesTest extends Test {
 					WorkflowRoutes.targetsOf(state).contains(verdictRoute), '$name must not route to $verdictRoute itself'
 				);
 		}
+	}
+
+	/**
+	 * A land whose battery is red only on rows the branch owns reaches `fixes` through one exec, with the fix list `dev land` left in
+	 * its logs; every other failed land reaches the parent's triage with the land's own output and exit status.
+	 */
+	@:pin('guard')
+	public function testALandRedOnlyOnRowsTheBranchOwnsGoesToFixesWithNoParentTurn(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
+		final land: Null<WorkflowState> = states['land'];
+		final owner: Null<WorkflowState> = states['land_red_owner'];
+		if (land == null || owner == null) {
+			utest.Assert.fail('land and land_red_owner exist');
+			return;
+		}
+		utest.Assert.equals('land_red_owner', WorkflowRoutes.nextOf(land, 1));
+		utest.Assert.equals('exec', owner.fields['type']);
+		utest.Assert.equals('fixes', WorkflowRoutes.nextOf(owner, 0));
+		utest.Assert.equals('triage', WorkflowRoutes.nextOf(owner, 1));
+		utest.Assert.equals('', owner.contextSet['fmt_race_files']);
+		utest.Assert.isTrue(WorkflowRoutes.reads(states['fixes'] ?? owner, 'red_owner_fix'), 'the fix round reads the land\'s fix list');
+		final command: String = WorkflowRoutes.blockOf(owner, 'command');
+		TempDir.with(dir -> {
+			function run(): Result return Command.of(['sh', '-c', command])
+				.env('TMPDIR', dir.path)
+				.env('SLICE', 'S1')
+				.env('LAND_OUT', 'the land table')
+				.env('LAND_ERR', '')
+				.env('LAND_EXIT', '3')
+				.run();
+			final other: Result = run();
+			utest.Assert.equals(3, other.status, 'a land with no fix list goes on to triage with its own exit status');
+			utest.Assert.stringContains('the land table', other.out);
+			final logs: String = dir.file('anyparse-land/batch-hxqb-S1');
+			FileSystem.createDirectory(logs);
+			File.saveContent(Path.join([logs, LandRedOwner.FIXES_FILE]), 'fix the branch\n');
+			final owned: Result = run();
+			utest.Assert.equals(0, owned.status, owned.err);
+			utest.Assert.equals('fix the branch\n', owned.out);
+		});
+	}
+
+	/** A land that fails before `dev land` has written anything leaves no earlier land's fix list for land_red_owner to route by. */
+	@:pin('guard')
+	public function testALandThatFailsEarlyLeavesNoEarlierFixList(): Void {
+		final land: Null<WorkflowState> = WorkflowRoutes.statesOf(PIPELINE)['land'];
+		if (land == null) {
+			utest.Assert.fail('land exists');
+			return;
+		}
+		final command: String = WorkflowRoutes.blockOf(land, 'command');
+		TempDir.with(dir -> {
+			final repo: String = dir.file('repo');
+			final shims: String = dir.file('shims');
+			final logs: String = dir.file('tmp/anyparse-land/batch-hxqb-S1');
+			FileSystem.createDirectory(logs);
+			FileSystem.createDirectory(shims);
+			utest.Assert.isTrue(Command.of(['git', 'init', '-q', repo]).run().ok);
+			final fixes: String = Path.join([logs, LandRedOwner.FIXES_FILE]);
+			File.saveContent(fixes, 'an earlier land\'s fix list\n');
+			// `dev land` itself fails at once, as it does on a missing ANYPARSE_HXFORMAT_FORK
+			final node: String = Path.join([shims, 'node']);
+			File.saveContent(node, '#!/bin/sh\nexit 9\n');
+			utest.Assert.isTrue(Command.of(['chmod', '+x', node]).run().ok);
+			final ran: Result = Command.of(['sh', '-c', command])
+				.at(repo)
+				.env('PATH', '$shims:${Sys.getEnv('PATH') ?? ''}')
+				.env('TMPDIR', dir.file('tmp'))
+				.env('WF_PROJECT_ROOT', repo)
+				.env('WT', dir.file('wt'))
+				.env('SLICE', 'S1')
+				.env('GATE_FLAGS', '')
+				.env('LAND_RESOLVE', '')
+				.run();
+			utest.Assert.equals(9, ran.status, ran.out + ran.err);
+			utest.Assert.isFalse(FileSystem.exists(fixes), 'the earlier land\'s fix list is gone before dev land runs');
+		});
 	}
 
 	public function testAFreshLineGoesToReconRoute(): Void {

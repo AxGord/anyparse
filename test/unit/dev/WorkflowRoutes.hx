@@ -174,6 +174,22 @@ final class WorkflowRoutes {
 		) ?? state.fields['default'] ?? state.fields['on_error'];
 	}
 
+	/** The text of the block scalar `<key>: |-` of `state` with the block's indentation taken off; empty when it has none. */
+	public static function blockOf(state: WorkflowState, key: String): String {
+		final indent: String = '      ';
+		final lines: Array<String> = [];
+		var inside: Bool = false;
+		for (line in state.text.split('\n')) {
+			if (!inside) {
+				inside = line == '    $key: |-';
+				continue;
+			}
+			if (line.trim() != '' && !line.startsWith(indent)) break;
+			lines.push(line.substr(indent.length));
+		}
+		return lines.join('\n').rtrim();
+	}
+
 	/** Whether the text of `state` mentions `context.<key>`. */
 	public static function reads(state: WorkflowState, key: String): Bool {
 		return new EReg('context\\.$key\\b', '').match(state.text);
