@@ -842,7 +842,7 @@ states:
       TOKENS_WORKER: "{{context.tokens_worker}}"
       TOKENS_REVIEW: "{{context.tokens_review}}"
     timeout: 5400000
-    resource: { priority: 1, locks: ["anyparse-land"] }
+    resource: { priority: 50, locks: ["anyparse-land"] }
     max_output: 16384
     context_set:
       land_table: "{{stdout}}"
