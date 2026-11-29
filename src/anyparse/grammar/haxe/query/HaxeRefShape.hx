@@ -818,6 +818,7 @@ final class HaxeRefShape {
 		table.nullableWrapperTypeNames = ['Null', 'Dynamic', 'Any'];
 		table.memberTransparentWrapperTypeNames = ['Null'];
 		table.nullSafetyDisableArg = 'Off';
+		table.macroContextFlag = 'macro';
 		table.nonNullableTypeNames = ['Int', 'Float', 'Bool', 'UInt'];
 		table.nullSafetyMetaName = '@:nullSafety';
 		table.typedCastKinds = ['TypedCastExpr', 'ECheckTypeExpr'];

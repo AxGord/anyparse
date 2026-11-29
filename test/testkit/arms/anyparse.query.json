@@ -18266,6 +18266,14 @@
 			"find": "final target: Null<Built> = p != f.name ? nameOf(build, f.name) : shadowed;",
 			"replace": "final target: Null<Built> = nameOf(build, f.name);",
 			"note": "a field whose parameter takes its own name is assigned bare, so the destination constructor writes the parameter to itself and leaves the field unset"
+		},
+		{
+			"name": "M-NSSTRICT-MACRO-NESTED-SPLIT",
+			"type": "anyparse.query.CondRegionLiveness",
+			"method": "deadWithout",
+			"find": "directives.exists(d -> d.from == last.to && d.to == next.from)",
+			"replace": "false",
+			"note": "a directive nested in a macro-only block splits the block, so a type holding it is no longer inside one range"
 		}
 	]
 }

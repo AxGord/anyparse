@@ -5,6 +5,7 @@ import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.scan.RunScan;
 import anyparse.query.AddMeta;
+import anyparse.query.CondRegionLiveness;
 import anyparse.query.MemberKinds;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
@@ -48,7 +49,7 @@ final class NullSafetyStrict extends HaxeRule implements DefaultOff implements R
 		final shape: RefShape = plugin.refShape();
 		final metaName: Null<String> = shape.nullSafetyMetaName;
 		return metaName == null ? [] : RunScan.collect(files, plugin, (entry, tree, out) -> {
-			for (f in findings(tree, entry.source, metaName, shape.nullSafetyDisableArg, shape.externModifierKind)) out.push({
+			for (f in findings(tree, entry.source, metaName, shape, macroOnly(entry.source, shape, plugin))) out.push({
 				file: entry.file,
 				span: f.span,
 				rule: RULE_ID,
@@ -63,8 +64,7 @@ final class NullSafetyStrict extends HaxeRule implements DefaultOff implements R
 		final shape: RefShape = plugin.refShape();
 		return RunScan.editsWith(plugin, source, shape.nullSafetyMetaName, (tree, metaName) -> {
 			final byKey: Map<String, StrictFinding> = [];
-			for (f in findings(tree, source, metaName, shape.nullSafetyDisableArg, shape.externModifierKind))
-				byKey['${f.span.from}:${f.span.to}'] = f;
+			for (f in findings(tree, source, metaName, shape, macroOnly(source, shape, plugin))) byKey['${f.span.from}:${f.span.to}'] = f;
 			final edits: Array<FixEdit> = [];
 			RunScan.eachMatched(violations, byKey, (f, _) -> {
 				final edit: Null<FixEdit> = f.edit;
@@ -79,13 +79,34 @@ final class NullSafetyStrict extends HaxeRule implements DefaultOff implements R
 		return MemberKinds.META_KINDS.contains(node.kind) && node.name == metaName;
 	}
 
+	/** Whether `decl` is a type the rule asks for strictness: a checked kind that lies in no `unchecked` range. */
+	private static function isAsked(decl: TypeDeclMatch, unchecked: Array<Span>): Bool {
+		return CHECKED_TYPE_KINDS.contains(decl.kind) && !within(decl.fullSpan, unchecked);
+	}
+
+	/** Whether `span` lies wholly inside one of `ranges`. */
+	private static function within(span: Span, ranges: Array<Span>): Bool {
+		return ranges.exists(r -> r.from <= span.from && span.to <= r.to);
+	}
+
 	/**
-	 * Every finding in `tree`: each checked, non-extern type whose own `metaName` entry is missing or not strict, then each
-	 * `disableArg` entry that annotates no such type.
+	 * The ranges compiled only while the macro context is set: the compiler runs no null-safety check there, so a type
+	 * inside one is not asked for strictness, which it could not show.
+	 */
+	private static function macroOnly(source: String, shape: RefShape, plugin: GrammarPlugin): Array<Span> {
+		final flag: Null<String> = shape.macroContextFlag;
+		return flag == null ? [] : CondRegionLiveness.deadWithout(source, shape, flag, plugin.lexicalRegions(source));
+	}
+
+	/**
+	 * Every finding in `tree`: each checked, non-extern type outside `macroOnly` whose own `metaName` entry is missing or
+	 * not strict, then each `disableArg` entry that annotates no such type.
 	 */
 	private static function findings(
-		tree: QueryNode, source: String, metaName: String, disableArg: Null<String>, externKind: Null<String>
+		tree: QueryNode, source: String, metaName: String, shape: RefShape, unchecked: Array<Span>
 	): Array<StrictFinding> {
+		final disableArg: Null<String> = shape.nullSafetyDisableArg;
+		final externKind: Null<String> = shape.externModifierKind;
 		final entry: String = '$metaName(${STRICT_ARGS[0]})';
 		final out: Array<StrictFinding> = [];
 		final typeEntries: Array<QueryNode> = [];
@@ -94,7 +115,7 @@ final class NullSafetyStrict extends HaxeRule implements DefaultOff implements R
 		}
 		function types(node: QueryNode): Void {
 			final decl: Null<TypeDeclMatch> = RefactorSupport.typeDeclOf(node);
-			if (decl != null && CHECKED_TYPE_KINDS.contains(decl.kind)) {
+			if (decl != null && isAsked(decl, unchecked)) {
 				final run: Array<QueryNode> = AddMeta.leadingRun(tree, decl.declNode);
 				final meta: Null<QueryNode> = run.find(n -> isEntry(n, metaName));
 				final metaSpan: Null<Span> = meta?.span;
@@ -113,7 +134,13 @@ final class NullSafetyStrict extends HaxeRule implements DefaultOff implements R
 		}
 		function offs(node: QueryNode): Void {
 			final span: Null<Span> = node.span;
-			if (span != null && isEntry(node, metaName) && !typeEntries.contains(node) && argOf(node) == disableArg)
+			if (
+				span != null
+				&& isEntry(node, metaName)
+				&& !typeEntries.contains(node)
+				&& argOf(node) == disableArg
+				&& !within(span, unchecked)
+			)
 				add(span, 'this switches null safety off: make the code it shields pass $entry instead', false);
 			for (c in node.children) offs(c);
 		}

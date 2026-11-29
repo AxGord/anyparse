@@ -58,6 +58,32 @@ class NullSafetyStrictCheckTest extends Test {
 		Assert.equals(0, CheckFixture.edits(new NullSafetyStrict(), src).length);
 	}
 
+	/** A type compiled only under `#if macro` is not asked: the compiler runs no null-safety check there. */
+	@:pin('control')
+	@:killer('M-NSSTRICT-MACRO-ONLY-ASKED')
+	public function testMacroOnlyClassNotFlagged(): Void {
+		Assert.equals(0, violations('#if macro\nclass A {}\n#end').length);
+		Assert.equals(0, violations('#if macro\n@:nullSafety(Off) class A {}\n#end').length);
+		Assert.equals(0, violations('#if !macro\n#else\nclass A {}\n#end').length);
+		Assert.equals('#if macro\nclass A {}\n#end', applyFix('#if macro\nclass A {}\n#end'));
+	}
+
+	/** A directive nested in the macro-only block does not split it: the type is still compiled in no runtime build. */
+	@:pin('control')
+	@:killer('M-NSSTRICT-MACRO-NESTED-SPLIT')
+	public function testNestedDirectiveInMacroBlockNotFlagged(): Void {
+		Assert.equals(0, violations('#if macro\nclass A {\n#if dump\nfunction f():Void {}\n#end\n}\n#end').length);
+	}
+
+	/** A type with a runtime arm is compiled where the check runs, so it stays asked. */
+	public function testTypeWithRuntimeArmFlagged(): Void {
+		Assert.equals(1, violations('#if macro\nclass A {}\n#else\nclass A {}\n#end').length);
+		Assert.equals(1, violations('#if (macro || js)\nclass A {}\n#end').length);
+		Assert.equals(1, violations('#if js\nclass A {}\n#end').length);
+		Assert.equals(1, violations('class A {}\n#if macro\nclass B {}\n#end').length);
+		Assert.equals(1, violations('#if macro\nclass A {}\n#end\nclass B {}').length);
+	}
+
 	public function testDefaultOffAndRisky(): Void {
 		final check: NullSafetyStrict = new NullSafetyStrict();
 		Assert.isTrue(Std.isOfType(check, DefaultOff));

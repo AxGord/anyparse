@@ -1640,6 +1640,13 @@ final class RefShape {
 	public var nullSafetyDisableArg: Null<String>;
 
 	/**
+	 * The conditional-compilation flag set only while the compiler runs the code of a macro (Haxe `macro`). A type
+	 * compiled under no other condition is checked by no null-safety pass, so `null-safety-strict` does not ask it for
+	 * strictness. Optional; unset disables that exemption.
+	 */
+	public var macroContextFlag: Null<String>;
+
+	/**
 	 * The node kind of an OPTIONAL parameter (Haxe `?x: T`, projected as
 	 * `Optional`), whose value is nullable despite a nominal `:Type` annotation
 	 * (which `declaredTypes` records). A parameter with a NON-null default (`x: T = d`)

@@ -10,6 +10,14 @@
 			"find": "!typeEntries.contains(node)",
 			"replace": "true",
 			"note": "a class-level @:nullSafety(Off) is reported a second time as a below-type Off"
+		},
+		{
+			"name": "M-NSSTRICT-MACRO-ONLY-ASKED",
+			"type": "anyparse.check.haxe.nullsafety.NullSafetyStrict",
+			"method": "isAsked",
+			"find": "!within(decl.fullSpan, unchecked)",
+			"replace": "true",
+			"note": "a type compiled only under the macro context is asked for strictness again"
 		}
 	]
 }

@@ -179,6 +179,28 @@ final class CondRegionLiveness {
 	}
 
 	/**
+	 * The byte ranges of `source` compiled in no build that leaves `flag` unset: the dead ranges of that one
+	 * configuration, with a range and the next joined when only a directive lies between them — a type nested in
+	 * `#if flag` stays one range across the directives of an inner `#if`. A condition that merely MENTIONS `flag`
+	 * (`flag || x`) keeps its range live, so a range listed here is compiled only where `flag` is set.
+	 */
+	public static function deadWithout(source: String, shape: RefShape, flag: String, regions: Array<LexRegion>): Array<Span> {
+		final dead: Array<Span> = deadSpans(source, shape, [{ defined: [], undefined: [flag] }], regions);
+		if (dead.length < 2) return dead;
+		final directives: Array<Span> = CondDirectives.scan(source, shape, () -> regions).map(d -> d.span);
+		final joined: Array<Span> = [dead[0]];
+		for (i in 1...dead.length) {
+			final last: Span = joined[joined.length - 1];
+			final next: Span = dead[i];
+			if (directives.exists(d -> d.from == last.to && d.to == next.from))
+				joined[joined.length - 1] = new Span(last.from, next.to);
+			else
+				joined.push(next);
+		}
+		return joined;
+	}
+
+	/**
 	 * Three-valued evaluation of one conditional-compilation condition against a
 	 * positive-only define set: true when the condition provably HOLDS, false when it
 	 * provably does not, and null for everything else — an unlisted flag, a comparison, or a
