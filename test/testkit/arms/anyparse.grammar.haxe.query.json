@@ -790,6 +790,22 @@
 			"find": "first.span?.to, second.span?.from",
 			"replace": "first.span?.from, second.span?.from",
 			"note": "the separator is cut from the start of the first argument, so the probe's own argument lands between two real ones"
+		},
+		{
+			"name": "M-CONSTRUCTS-LOGICAL-JUNCTION",
+			"type": "anyparse.grammar.haxe.query.HaxeOperatorNodes",
+			"method": "logicalExpr",
+			"find": "case Conjunction: HxExpr.And(",
+			"replace": "case Conjunction: HxExpr.Or(",
+			"note": "a conjunction is built as a disjunction, so a guard that must hold both ways holds either"
+		},
+		{
+			"name": "M-CONSTRUCTS-INTEGER-SIGN",
+			"type": "anyparse.grammar.haxe.query.HaxeOperatorNodes",
+			"method": "intExpr",
+			"find": "Neg(IntLit('${-value}'))",
+			"replace": "IntLit('${-value}')",
+			"note": "a negative value is built as the literal of its magnitude, its sign dropped"
 		}
 	]
 }

@@ -170,8 +170,116 @@ class PreferNullGuardedLoopCheckTest extends Test {
 		assertRefused('getter', host('', 'for (x in u.items ?? []) trace(x);', 'u'));
 	}
 
+	@:pin('control')
+	@:killer('M-GUARDED-CALL-FIX')
+	public function testExistsCallRewritten(): Void {
+		assertFixed('final r: Bool = a != null && a.exists(v -> v > 1);', lambdaHost('final r: Bool = (a ?? []).exists(v -> v > 1);'));
+	}
+
+	@:pin('control')
+	@:killer('M-GUARDED-CALL-JUNCTION')
+	public function testForeachCallRewritten(): Void {
+		assertFixed('final r: Bool = a == null || a.foreach(v -> v > 1);', lambdaHost('final r: Bool = (a ?? []).foreach(v -> v > 1);'));
+	}
+
+	/** A count over an empty receiver is a number, not a truth value: the null test chooses it. */
+	@:pin('control')
+	@:killer('M-GUARDED-CALL-COUNT')
+	public function testCountCallRewritten(): Void {
+		assertFixed('final r: Int = a != null ? a.count(v -> v > 1) : 0;', lambdaHost('final r: Int = (a ?? []).count(v -> v > 1);'));
+	}
+
+	@:pin('control')
+	@:killer('M-GUARDED-CALL-QUALIFIED')
+	public function testQualifiedCallRewritten(): Void {
+		assertFixed(
+			'final r: Bool = a != null && Lambda.exists(a, v -> v > 1);', lambdaHost('final r: Bool = Lambda.exists(a ?? [], v -> v > 1);')
+		);
+	}
+
+	/** The rewrite is one operand of its host: parenthesized where the host binds tighter, bare where it does not. */
+	@:pin('control')
+	@:killer('M-GUARDED-CALL-HOST-PARENS')
+	public function testCallRewrittenInsideATighterHost(): Void {
+		assertFixed('final r: Bool = !(a != null && a.exists(v -> v > 1));', lambdaHost('final r: Bool = !(a ?? []).exists(v -> v > 1);'));
+		assertFixed(
+			'final r: Int = 1 + (a != null ? a.count(v -> v > 1) : 0);', lambdaHost('final r: Int = 1 + (a ?? []).count(v -> v > 1);')
+		);
+		assertFixed(
+			'final r: Bool = c || a != null && a.exists(v -> v > 1);', lambdaHost('final r: Bool = c || (a ?? []).exists(v -> v > 1);')
+		);
+	}
+
+	/** A second lookup reads the map twice, and a null check narrows no index read: the motivating site stays, with the reason. */
+	@:pin('control')
+	@:killer('M-GUARDED-LOOP-INDEX')
+	public function testIndexReadCallReportedNotRewritten(): Void {
+		assertRefused(
+			'index read',
+			'using Lambda;\n\nclass C {\n\tvar statics: Map<String, Array<Int>> = [];\n\n\tfunction f(x: String): Void {\n'
+			+ '\t\tfinal r: Bool = (statics[x] ?? []).foreach(v -> v > 1);\n\t}\n}'
+		);
+	}
+
+	@:pin('control')
+	@:killer('M-GUARDED-LOOP-TWICE')
+	public function testCallReceiverReportedNotRewritten(): Void {
+		assertRefused(
+			'evaluate the call',
+			lambdaHost('final r: Bool = (g() ?? []).exists(v -> v > 1);', 'function g(): Null<Array<Int>> return null;')
+		);
+	}
+
+	@:pin('control')
+	@:killer('M-GUARDED-CALL-METHOD')
+	public function testAnotherMethodNotFlagged(): Void {
+		Assert.equals(0, violations(lambdaHost('final r: Array<Int> = (a ?? []).map(v -> v);')).length);
+		Assert.equals(0, violations(lambdaHost('final r: Array<Int> = Lambda.map(a ?? [], v -> v);')).length);
+	}
+
+	@:pin('control')
+	@:killer('M-GUARDED-LOOP-FALLBACK-EMPTY')
+	public function testCallOnAnotherFallbackNotFlagged(): Void {
+		Assert.equals(0, violations(lambdaHost('final r: Bool = (a ?? [1]).exists(v -> v > 1);')).length);
+	}
+
+	/** Without the module's `using` the method is not proven to be the module's: nothing is claimed. */
+	@:pin('control')
+	@:killer('M-READING-EXTENSION-NEEDS-USING')
+	public function testExtensionCallWithoutTheUsingNotFlagged(): Void {
+		Assert.equals(0, violations(host('var a: Null<Array<Int>>;', 'final r: Bool = (a ?? []).exists(v -> v > 1);')).length);
+	}
+
+	/** The three call forms are fixed points: neither this rule nor `prefer-null-coalescing` flags what the fix wrote. */
+	public function testFixedCallFormsAreStable(): Void {
+		for (stmt in [
+			'final r: Bool = (a ?? []).exists(v -> v > 1);',
+			'final r: Bool = (a ?? []).foreach(v -> v > 1);',
+			'final r: Int = (a ?? []).count(v -> v > 1);'
+		]) {
+			final fixed: String = CheckFixture.fixedSource(new PreferNullGuardedLoop(), lambdaHost(stmt));
+			Assert.isFalse(fixed.contains('??'), fixed);
+			Assert.equals(0, violations(fixed).length, fixed);
+			Assert.equals(0, CheckFixture.violations(new PreferNullCoalescing(), fixed).length, fixed);
+		}
+	}
+
+	/** Of two nested rewrites the inner one waits for the next pass; neither is lost or spliced into the other. */
+	public function testNestedCallsRewrittenOnePerPass(): Void {
+		final src: String = lambdaHost('final r: Bool = (a ?? []).exists(v -> (b ?? []).exists(w -> w > v));', 'var b: Null<Array<Int>>;');
+		final once: String = CheckFixture.fixedSource(new PreferNullGuardedLoop(), src);
+		Assert.isTrue(once.contains('a != null && a.exists(v -> (b ?? []).exists(w -> w > v))'), once);
+		final twice: String = CheckFixture.fixedSource(new PreferNullGuardedLoop(), once);
+		Assert.isTrue(twice.contains('a != null && a.exists(v -> b != null && b.exists(w -> w > v))'), twice);
+	}
+
 	private function host(members: String, stmt: String, ?param: String): String {
 		return 'class C {\n\t$members\n\n\tfunction f(${param ?? ''}): Void {\n\t\t$stmt\n\t}\n}';
+	}
+
+	/** A class under `using Lambda` holding the nullable array `a`, `members` and a method running `stmt`. */
+	private function lambdaHost(stmt: String, members: String = ''): String {
+		return 'using Lambda;\n\n' + host('var a: Null<Array<Int>>; var c: Bool = false; $members', stmt);
 	}
 
 	private function violations(src: String): Array<Violation> {

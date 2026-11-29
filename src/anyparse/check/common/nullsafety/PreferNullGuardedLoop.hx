@@ -5,7 +5,10 @@ import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.scan.PlainReadProof;
+import anyparse.check.scan.UsingScan;
+import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
+import anyparse.query.GrammarPlugin.EmptyAnswer;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberKinds;
 import anyparse.query.NominalTypes;
@@ -23,24 +26,46 @@ private typedef Seams = {
 	final safeAccessKind: Null<String>;
 	final binderKinds: Array<String>;
 	final unsafeKinds: Array<String>;
+	final callKind: Null<String>;
+	final fieldAccessKind: Null<String>;
+	final parenKind: Null<String>;
+	final identKind: String;
+	final answers: Map<String, Map<String, EmptyAnswer>>;
 };
 
-/** A loop over `value ?? []`: the loop, its `??` iterable, the guarded value, and why a guard cannot replace it (null: it can). */
+/**
+ * A null fallback `value ?? []` a guard may replace: its host (the loop iterating it, or the call handed it), its `??`
+ * node, the guarded value, the call's facts (null: a loop), the call's answer over an empty receiver (null: a loop, or
+ * a call whose binding is not proven yet), and why a guard cannot replace it (null: it can).
+ */
 private typedef Fallback = {
-	final loop: QueryNode;
+	final host: QueryNode;
 	final coalesce: QueryNode;
 	final value: QueryNode;
+	final call: Null<FallbackCall>;
+	final answer: Null<EmptyAnswer>;
 	final refusal: Null<String>;
 };
 
 /**
- * The one answer to "which loop iterates a null fallback that a null guard replaces": flags
- * `for (x in e ?? []) body` and rewrites it to `if (e != null) for (x in e) body`. `Severity.Info`, opt-in, with a
- * RISKY autofix applied only under a configured `compilerOracle`: whether the compiler narrows `e` after the null
- * check is a fact of the project's null safety, so the oracle typechecks each rewrite and reverts what breaks.
+ * A call of a listed method on a null fallback: the method, the node the guarded value takes the place of (the
+ * parenthesized receiver, or the argument), and the module the call names (`Module.method(e ?? [], …)`; null when a
+ * `using` brings the method to the receiver).
+ */
+private typedef FallbackCall = { final method: String; final slot: QueryNode; final module: Null<String>; };
+
+/**
+ * The one answer to "which loop or call takes a null fallback that a null guard replaces": flags
+ * `for (x in e ?? []) body` and rewrites it to `if (e != null) for (x in e) body`, and flags a call whose answer over
+ * an empty receiver is fixed (`ExecutionShape.emptyReceiverAnswers`: Haxe `Lambda.exists`, `foreach`, `count`), on
+ * the receiver or the module's first argument, rewriting it to a null test joined to the call on `e`:
+ * `e != null && e.exists(f)`, `e == null || e.foreach(f)`, `e != null ? e.count(f) : 0`. A call is flagged only where
+ * its method provably binds the module (`UsingScan.extensionBinds`, `UsingScan.qualifiedCallReaches`). `Severity.Info`,
+ * opt-in, with a RISKY autofix applied only under a configured `compilerOracle`: whether the compiler narrows `e` after
+ * the null check is a fact of the project's null safety, so the oracle typechecks each rewrite and reverts what breaks.
  *
- * The guard builds no empty array for a null `e` and reads as one statement. It reads `e` twice where the fallback
- * reads it once, so a loop is reported and NOT rewritten, the reason in its message, when:
+ * The guard builds no empty array for a null `e`. It reads `e` twice where the fallback reads it once, so a loop or a
+ * call is reported and NOT rewritten, the reason in its message, when:
  *
  * - `e` holds a call, a construction or an assignment (`CheckScan.mutationKinds`): two evaluations are observable;
  * - `e` holds an index read: a second lookup, and a null check narrows no index read;
@@ -50,15 +75,17 @@ private typedef Fallback = {
  * - `e` resolves to a container outside `RefShape.emptyLiteralTypes`: the fallback there is that container's empty
  *   value, not a plain skip. An unresolved type is left to the oracle;
  * - an `else` follows the loop directly: it would bind to the new guard;
- * - a comment sits inside the iterable: the rewrite would drop or duplicate it.
+ * - a comment sits inside the iterable or the call's parenthesized receiver: the rewrite would drop or duplicate it.
  *
- * A fallback other than the empty array literal (`e ?? other`) is a different loop and is not flagged. A loop in a
- * comprehension is an expression node of another kind and is not flagged either.
+ * A fallback other than the empty array literal (`e ?? other`) is a different loop and is not flagged, nor is a call of
+ * another method. A loop in a comprehension is an expression node of another kind and is not flagged either.
  *
  * ## Grammar-agnostic
  *
  * Driven by `forStmtKind`, `nullCoalesceKind`, `arrayLiteralKind` and `emptyLiteralTypes` (any unset → no-op), plus
- * the optional `ifStatementKinds`, `indexAccessKind`, `nullSafeAccessKind` and `iterationValueBinderKinds`.
+ * the optional `ifStatementKinds`, `indexAccessKind`, `nullSafeAccessKind` and `iterationValueBinderKinds`; the call
+ * arm also reads `callKind`, `fieldAccessKind`, `parenKind` and `ExecutionShape.emptyReceiverAnswers`, and the rewrite
+ * is built by the grammar's `Constructs`.
  */
 @:nullSafety(Strict)
 final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implements DefaultOff {
@@ -68,7 +95,10 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 
 	private static final FIXABLE: String =
 		'this loop over a null fallback (e ?? []) can be a null guard around the loop: if (e != null) for (x in e)';
+	private static final CALL_FIXABLE: String = 'this call on a null fallback (e ?? []) '
+		+ 'can be a null test of e joined to the call on e itself, which answers the empty result where e is null';
 	private static final REFUSED: String = 'this loop iterates a null fallback (e ?? []) that a null guard cannot replace as written: ';
+	private static final CALL_REFUSED: String = 'this call takes a null fallback (e ?? []) that a null test cannot replace as written: ';
 	private static final EVALUATED_TWICE: String = 'the guard would evaluate the call, construction or assignment in the iterable twice';
 	private static final INDEX_READ: String = 'the guard would read the indexed element twice, and a null check narrows no index read';
 	private static final SAFE_NAV_READ: String = 'a null check narrows no safe-navigation read (?.)';
@@ -82,7 +112,8 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 
 	public function new() {
 		super(
-			RULE_ID, 'a loop over a null fallback (for (x in e ?? [])) replaceable with a null guard (if (e != null) for (x in e))',
+			RULE_ID,
+			'a loop over a null fallback (for (x in e ?? [])) or a call on one ((e ?? []).exists(f)) replaceable with a null guard',
 			RuleCategory.NullSafety
 		);
 	}
@@ -98,26 +129,40 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 					span: span,
 					rule: RULE_ID,
 					severity: Severity.Info,
-					message: refusal == null ? FIXABLE : REFUSED + refusal
+					message: f.call == null
+						? (refusal == null ? FIXABLE : REFUSED + refusal)
+						: refusal == null ? CALL_FIXABLE : CALL_REFUSED + refusal
 				});
 			}
 		});
 	}
 
-	/** Rewrite each flagged loop a guard can replace to `if (<e> != null) for (<binder> in <e>) body`. */
+	/**
+	 * Rewrite each flagged loop a guard can replace to `if (<e> != null) for (<binder> in <e>) body`, and
+	 * each flagged call to a null test of `<e>` joined to the call on `<e>` itself (`callEdit`). Of two nested edits the
+	 * inner one waits for the next pass.
+	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+		final build: Null<Constructs> = plugin.constructs();
 		return RunScan.editsWith(plugin, source, seamsOf(plugin.refShape()), (tree, seams) -> {
 			final byKey: Map<String, Fallback> = [];
 			// a fix is handed the findings of the one file it edits: their file is where the proof reads its types and names
 			final file: String = violations.length == 0 ? '' : violations[0].file;
-			for (f in fallbacks(tree, source, file, plugin, () -> index ?? IndexScope.resolutionIndexOf(plugin), seams)) {
+			for (f in fallbacks(tree, source, file, plugin, () -> IndexScope.resolutionIndexOf(plugin) ?? index, seams)) {
 				final span: Null<Span> = f.coalesce.span;
 				if (span != null && f.refusal == null) byKey['${span.from}:${span.to}'] = f;
 			}
 			final guarded: Array<GuardedEdit> = [];
 			RunScan.eachMatched(violations, byKey, (f, span) -> {
-				final loopSpan: Null<Span> = f.loop.span;
+				final call: Null<FallbackCall> = f.call;
+				final answer: Null<EmptyAnswer> = f.answer;
+				final loopSpan: Null<Span> = f.host.span;
 				final valueSpan: Null<Span> = f.value.span;
+				if (call != null) {
+					final edit: Null<GuardedEdit> = answer == null || build == null ? null : callEdit(f, call, answer, source, build);
+					if (edit != null) guarded.push(edit);
+					return;
+				}
 				if (loopSpan == null || valueSpan == null) return;
 				final value: String = source.substring(valueSpan.from, valueSpan.to);
 				// The value lands left of `!=`, where an operand that binds looser needs parentheses: a hole for ParenGuard.
@@ -127,19 +172,50 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 					holes: [new Span(GUARD_HEAD.length, GUARD_HEAD.length + value.length)]
 				});
 			});
-			return ParenGuard.guard(source, guarded, plugin);
+			return ParenGuard.guard(source, RunScan.disjoint(guarded), plugin);
 		});
 	}
 
 	/**
-	 * Every loop over an empty-array null fallback in `tree`, each with its refusal. The plain-read proof and the typer
-	 * are asked only for a loop no syntactic refusal took.
+	 * The call rewritten to a null test of its value joined to the call on the value itself, by what the call answers over
+	 * an empty receiver: `e != null && call` for false, `e == null || call` for true, `e != null ? call : n` for a number.
+	 * `ParenGuard` treats the whole result as a hole: the host's precedence decides whether it needs parentheses.
+	 */
+	private static function callEdit(
+		f: Fallback, call: FallbackCall, answer: EmptyAnswer, source: String, build: Constructs
+	): Null<GuardedEdit> {
+		final hostSpan: Null<Span> = f.host.span;
+		final valueSpan: Null<Span> = f.value.span;
+		final slotSpan: Null<Span> = call.slot.span;
+		if (hostSpan == null || valueSpan == null || slotSpan == null) return null;
+		final value: Null<Built> = build.copied(source, valueSpan, Expression);
+		final direct: Null<Built> = value == null ? null : build.substituted(source, hostSpan, slotSpan, value, Expression);
+		if (value == null || direct == null) return null;
+		final rewritten: Null<Built> = switch answer {
+			case Flag(empty):
+				final test: Null<Built> = build.nullTest(value, empty);
+				test == null ? null : build.logical(empty ? Disjunction : Conjunction, test, direct);
+			case Number(empty):
+				final test: Null<Built> = build.nullTest(value, false);
+				final otherwise: Null<Built> = build.integer(empty);
+				test == null || otherwise == null ? null : build.choice(test, direct, otherwise);
+		};
+		return rewritten == null ? null : { span: hostSpan, text: rewritten.text, holes: [] };
+	}
+
+	/**
+	 * Every loop over an empty-array null fallback in `tree`, and every call of a listed method on one, each with its
+	 * refusal. The binding of a call is proven for every call; the plain-read proof and the typer are asked only for a
+	 * fallback no syntactic refusal took.
 	 */
 	private static function fallbacks(
 		tree: QueryNode, source: String, file: String, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>, s: Seams
 	): Array<Fallback> {
-		final found: Array<Fallback> = [];
-		collect(tree, ElementSpan.lazyRegions(source, plugin), s, [], found);
+		final collected: Array<Fallback> = [];
+		collect(tree, ElementSpan.lazyRegions(source, plugin), s, [], collected);
+		final found: Array<Fallback> = collected.exists(f -> f.call != null)
+			? bound(collected, tree, source, file, plugin, index, s)
+			: collected;
 		if (!found.exists(f -> f.refusal == null)) return found;
 		final plainRead: QueryNode -> Bool = PlainReadProof.prover(tree, source, file, plugin, index);
 		final resolved: Null<SymbolIndex> = index();
@@ -153,12 +229,63 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 			else
 				null;
 			return refusal == null ? f : {
-				loop: f.loop,
+				host: f.host,
 				coalesce: f.coalesce,
 				value: f.value,
+				call: f.call,
+				answer: f.answer,
 				refusal: refusal
 			};
 		});
+	}
+
+	/**
+	 * `found` with each call kept only where its method provably is a listed one of a module (`boundModule`), its answer
+	 * over an empty receiver read from `RefShape.execution`; a call bound to anything else is not this rule's.
+	 */
+	private static function bound(
+		found: Array<Fallback>, tree: QueryNode, source: String, file: String, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>,
+		s: Seams
+	): Array<Fallback> {
+		final info: Null<FileInfo> = index()?.fileInfo(file);
+		final header: UsingHeader = UsingScan.headerOf(tree, source, plugin, info);
+		final usings: Array<String> = UsingScan.reachingUsings(header, info);
+		final kept: Array<Fallback> = [];
+		for (f in found) {
+			final call: Null<FallbackCall> = f.call;
+			if (call == null) {
+				kept.push(f);
+				continue;
+			}
+			final module: Null<String> = boundModule(call, header, usings, plugin, index, file, s);
+			final answer: Null<EmptyAnswer> = module == null ? null : s.answers[module]?.get(call.method);
+			if (answer != null) kept.push({
+				host: f.host,
+				coalesce: f.coalesce,
+				value: f.value,
+				call: call,
+				answer: answer,
+				refusal: f.refusal
+			});
+		}
+		return kept;
+	}
+
+	/**
+	 * The module whose listed method `call` provably reaches: the one it names, where no declaration displaces it, else
+	 * the first whose `using` binds the method (`UsingScan.extensionBinds`); null when none does.
+	 */
+	private static function boundModule(
+		call: FallbackCall, header: UsingHeader, usings: Array<String>, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>, file: String,
+		s: Seams
+	): Null<String> {
+		final named: Null<String> = call.module;
+		if (named != null) return UsingScan.qualifiedCallReaches(header, named, call.method, index) ? named : null;
+		for (module => methods in s.answers) {
+			if (methods.exists(call.method) && UsingScan.extensionBinds(header, usings, module, call.method, plugin, index, file))
+				return module;
+		}
+		return null;
 	}
 
 	/**
@@ -170,14 +297,19 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 	}
 
 	/**
-	 * Collects the fallback loops under `node`. `elseEnds` holds the end of every enclosing then-branch that an `else`
+	 * Collects the fallback loops and calls under `node`. `elseEnds` holds the end of every enclosing then-branch that an `else`
 	 * follows: a loop ending there has that `else` right after it. A matched loop's iterable is not descended into,
 	 * so no two edits overlap.
 	 */
 	private static function collect(
 		node: QueryNode, regions: () -> Array<LexRegion>, s: Seams, elseEnds: Array<Int>, out: Array<Fallback>
 	): Void {
-		final found: Null<Fallback> = node.kind == s.forKind ? fallbackOf(node, regions, s, elseEnds) : null;
+		final found: Null<Fallback> = if (node.kind == s.forKind)
+			fallbackOf(node, regions, s, elseEnds)
+		else if (node.kind == s.callKind)
+			callFallbackOf(node, regions, s)
+		else
+			null;
 		if (found != null) out.push(found);
 		var ends: Array<Int> = elseEnds;
 		if (s.ifKinds.contains(node.kind) && BranchChain.hasElse(node)) {
@@ -189,32 +321,82 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 
 	private static function fallbackOf(loop: QueryNode, regions: () -> Array<LexRegion>, s: Seams, elseEnds: Array<Int>): Null<Fallback> {
 		final iterable: Null<QueryNode> = NominalTypes.iterationIterable(loop, s.binderKinds);
-		if (iterable == null || iterable.kind != s.coalesceKind || iterable.children.length != 2) return null;
-		final value: QueryNode = iterable.children[0];
-		final fallback: QueryNode = iterable.children[1];
-		final span: Null<Span> = iterable.span;
+		final value: Null<QueryNode> = iterable == null ? null : guardedValue(iterable, s);
+		final span: Null<Span> = iterable?.span;
 		final loopSpan: Null<Span> = loop.span;
-		if (fallback.kind != s.arrayKind || fallback.children.length != 0 || span == null || loopSpan == null) return null;
+		return iterable == null || value == null || span == null || loopSpan == null ? null : {
+			host: loop,
+			coalesce: iterable,
+			value: value,
+			call: null,
+			answer: null,
+			refusal: elseEnds.contains(loopSpan.to) ? DANGLING_ELSE : valueRefusal(value, span, regions, s)
+		};
+	}
+
+	/**
+	 * The fallback a call of a listed method takes, as its parenthesized receiver (`(value ?? []).method(…)`) or as the
+	 * first argument of a call naming the module (`Module.method(value ?? [], …)`); that the method is the module's is
+	 * proven later, by `bound`.
+	 */
+	private static function callFallbackOf(call: QueryNode, regions: () -> Array<LexRegion>, s: Seams): Null<Fallback> {
+		final callee: Null<QueryNode> = call.children.length == 0 ? null : call.children[0];
+		final method: Null<String> = callee?.name;
+		if (callee == null || method == null || callee.kind != s.fieldAccessKind || callee.children.length != 1) return null;
+		final owner: QueryNode = callee.children[0];
+		if (owner.kind == s.parenKind && owner.children.length == 1)
+			return callFallback(call, owner.children[0], method, owner, null, regions, s);
+		final module: Null<String> = owner.kind == s.identKind ? owner.name : null;
+		final argument: Null<QueryNode> = call.children.length < 2 ? null : call.children[1];
+		return module == null || argument == null || s.answers[module]?.exists(method) != true
+			? null
+			: callFallback(call, argument, method, argument, module, regions, s);
+	}
+
+	/**
+	 * The fallback `coalesce` makes of the call of `method`, handed to it as `slot`, the call naming `module` (null: a
+	 * `using` brings the method); null when `coalesce` is no `value ?? []`.
+	 */
+	private static function callFallback(
+		call: QueryNode, coalesce: QueryNode, method: String, slot: QueryNode, module: Null<String>, regions: () -> Array<LexRegion>,
+		s: Seams
+	): Null<Fallback> {
+		final value: Null<QueryNode> = guardedValue(coalesce, s);
+		final span: Null<Span> = slot.span;
+		return value == null || span == null ? null : {
+			host: call,
+			coalesce: coalesce,
+			value: value,
+			call: { method: method, slot: slot, module: module },
+			answer: null,
+			refusal: valueRefusal(value, span, regions, s)
+		};
+	}
+
+	/** The value a `value ?? []` node guards, its fallback the empty array literal; null for any other node. */
+	private static function guardedValue(node: QueryNode, s: Seams): Null<QueryNode> {
+		if (node.kind != s.coalesceKind || node.children.length != 2) return null;
+		final fallback: QueryNode = node.children[1];
+		return fallback.kind != s.arrayKind || fallback.children.length != 0 ? null : node.children[0];
+	}
+
+	/**
+	 * Why a guard reading `value` twice cannot stand in for its fallback, as far as the syntax shows (null: it can), the
+	 * same for a loop and a call; `span` is the source the rewrite drops, where a comment would be lost.
+	 */
+	private static function valueRefusal(value: QueryNode, span: Span, regions: () -> Array<LexRegion>, s: Seams): Null<String> {
 		final indexKind: Null<String> = s.indexKind;
 		final safeAccessKind: Null<String> = s.safeAccessKind;
-		final refusal: Null<String> = if (s.unsafeKinds.exists(k -> MemberKinds.subtreeContainsKind(value, k)))
+		return if (s.unsafeKinds.exists(k -> MemberKinds.subtreeContainsKind(value, k)))
 			EVALUATED_TWICE;
 		else if (indexKind != null && MemberKinds.subtreeContainsKind(value, indexKind))
 			INDEX_READ;
 		else if (safeAccessKind != null && MemberKinds.subtreeContainsKind(value, safeAccessKind))
 			SAFE_NAV_READ;
-		else if (elseEnds.contains(loopSpan.to))
-			DANGLING_ELSE;
 		else if (LexicalRegions.commentIntersects(span.from, span.to, regions()))
 			COMMENTED;
 		else
 			null;
-		return {
-			loop: loop,
-			coalesce: iterable,
-			value: value,
-			refusal: refusal
-		};
 	}
 
 	private static function seamsOf(shape: RefShape): Null<Seams> {
@@ -231,7 +413,12 @@ final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implement
 			indexKind: shape.indexAccessKind,
 			safeAccessKind: shape.nullSafeAccessKind,
 			binderKinds: shape.iterationValueBinderKinds ?? [],
-			unsafeKinds: CheckScan.mutationKinds(shape)
+			unsafeKinds: CheckScan.mutationKinds(shape),
+			callKind: shape.callKind,
+			fieldAccessKind: shape.fieldAccessKind,
+			parenKind: shape.parenKind,
+			identKind: shape.identKind,
+			answers: shape.execution?.emptyReceiverAnswers ?? []
 		};
 	}
 

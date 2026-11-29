@@ -701,7 +701,11 @@ final class NullFlow {
 		final params: Array<QueryNode> = fn.children.filter(c -> (shape.paramKinds ?? []).contains(c.kind));
 		if (params.exists(p -> p.kind == shape.restParamKind)) return null;
 		final returned: Null<QueryNode> = soleReturnedExpr(fn, shape);
-		if (returned == null || (shape.writeParentKinds ?? []).exists(k -> MemberKinds.subtreeContainsKind(returned, k))) return null;
+		if (
+			returned == null
+			|| (shape.writeParentKinds != null && shape.writeParentKinds.exists(k -> MemberKinds.subtreeContainsKind(returned, k)))
+		)
+			return null;
 		final nonNullParams: Array<Int> = nonNullConjuncts(returned, params, shape, identKind, notEqKind);
 		final paramTypes: Array<Null<String>> = [ for (p in params) {
 			final span: Null<Span> = p.span;

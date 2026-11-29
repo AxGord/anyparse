@@ -144,7 +144,7 @@ final class RedundantCaseBody extends RuleBase {
 
 			final edits: Array<{ span: Span, text: String }> = [];
 			RunScan.eachMatched(violations, byKey, (candidate, _) -> edits.push({ span: candidate.editSpan, text: candidate.editText }));
-			return disjoint(edits);
+			return RunScan.disjoint(edits);
 		});
 	}
 
@@ -283,19 +283,6 @@ final class RedundantCaseBody extends RuleBase {
 		if (a.nodes.length == 0) return true;
 		for (i in 0...a.nodes.length) if (!MemberKinds.structurallyEqual(a.nodes[i], b.nodes[i])) return false;
 		return CheckScan.normalizeSpan(source, a.from, a.to).norm == CheckScan.normalizeSpan(source, b.from, b.to).norm;
-	}
-
-	/** `edits` with every span that overlaps an earlier one dropped — the loser refires next pass. */
-	private static function disjoint(edits: Array<{ span: Span, text: String }>): Array<{ span: Span, text: String }> {
-		final sorted: Array<{ span: Span, text: String }> = edits.copy();
-		sorted.sort((a, b) -> a.span.from - b.span.from);
-		final kept: Array<{ span: Span, text: String }> = [];
-		var lastTo: Int = -1;
-		for (edit in sorted) if (edit.span.from >= lastTo) {
-			kept.push(edit);
-			lastTo = edit.span.to;
-		}
-		return kept;
 	}
 
 }

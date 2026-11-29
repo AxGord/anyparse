@@ -879,12 +879,11 @@ final class MemberTouchScan {
 		final usings: Array<String> = UsingScan.reachingUsings(header, info);
 		function symbols(): Null<SymbolIndex> return _scope.index;
 		final reads: Array<String> = owns.reads.copy();
-		for (module => names in listed) if (usings.contains(module)) for (method in names) {
+		for (module => names in listed) for (method in names) {
 			if (
 				!reads.contains(method)
 				&& !owns.changes.contains(method)
-				&& UsingScan.usingConflict(usings, module, method, _scope.plugin, symbols, file) == UsingConflict.Clear
-				&& UsingScan.qualifiedCallReaches(header, module, method, symbols)
+				&& UsingScan.extensionBinds(header, usings, module, method, _scope.plugin, symbols, file)
 			)
 				reads.push(method);
 		}

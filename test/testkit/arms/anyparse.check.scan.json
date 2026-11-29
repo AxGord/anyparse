@@ -1972,6 +1972,30 @@
 			"method": "ifShapeEdit",
 			"force": "{ span: new Span(0, 0), text: '{}' }",
 			"note": "an always-false guard that is a branch body becomes an empty block the scan spelled, so a grammar that builds none still gets it"
+		},
+		{
+			"name": "M-READING-EXTENSION-NEEDS-USING",
+			"type": "anyparse.check.scan.UsingScan",
+			"method": "extensionBinds",
+			"find": "return usings.contains(module)",
+			"replace": "return true",
+			"note": "a module no using of the file brings is trusted too, so a call the file cannot bind to it counts as bound"
+		},
+		{
+			"name": "M-READING-EXTENSION-CONFLICT",
+			"type": "anyparse.check.scan.UsingScan",
+			"method": "extensionBinds",
+			"find": "&& usingConflict(usings, module, method, plugin, symbols, file) == UsingConflict.Clear",
+			"replace": "&& true",
+			"note": "another using that supplies the same name is ignored, so a call the compiler binds to that extension counts as the module's"
+		},
+		{
+			"name": "M-READING-EXTENSION-SHADOW",
+			"type": "anyparse.check.scan.UsingScan",
+			"method": "extensionBinds",
+			"find": "&& qualifiedCallReaches(header, module, method, symbols)",
+			"replace": "&& true",
+			"note": "a project type displacing the module is ignored, so its extension counts as the std one"
 		}
 	]
 }

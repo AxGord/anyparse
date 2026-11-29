@@ -542,7 +542,7 @@ final class SymbolIndexBuilder {
 
 	/** Whether `pendingMeta` holds any of the grammar's (optional) tag list `names`. */
 	private static function carriesAnyMeta(pendingMeta: Array<String>, names: Null<Array<String>>): Bool {
-		return (names ?? []).exists(name -> pendingMeta.contains(name));
+		return names != null && names.exists(name -> pendingMeta.contains(name));
 	}
 
 	/**
@@ -555,7 +555,8 @@ final class SymbolIndexBuilder {
 	 */
 	private static function carriesOwnBuildMacro(pendingMeta: Array<String>, shape: RefShape): Bool {
 		final descendant: Array<String> = shape.descendantBuildMacroMetaNames ?? [];
-		return (shape.typeBuildMacroMetaNames ?? []).exists(name -> !descendant.contains(name) && pendingMeta.contains(name));
+		return shape.typeBuildMacroMetaNames != null
+			&& shape.typeBuildMacroMetaNames.exists(name -> !descendant.contains(name) && pendingMeta.contains(name));
 	}
 
 	/** Visit `node` and every descendant, applying `visit` to each. */

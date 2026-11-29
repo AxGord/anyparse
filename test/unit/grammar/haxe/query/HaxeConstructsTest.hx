@@ -514,6 +514,34 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.callFrame(sure(build.typeRef('Int'))), 'a type reference is no callee');
 	}
 
+	/** A null test, a short-circuit join and a choice group an operand only where it would regroup bare. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-LOGICAL-JUNCTION')
+	public function testANullTestAJoinAndAChoiceGroupAnOperandOnlyWhereItWouldRegroup(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('a != null', build.nullTest(copied(build, 'a'), false)?.text);
+		Assert.equals('a.b == null', build.nullTest(copied(build, 'a.b'), true)?.text);
+		Assert.equals('(a || b) == null', build.nullTest(copied(build, 'a || b'), true)?.text);
+		Assert.equals('p && q', build.logical(Conjunction, copied(build, 'p'), copied(build, 'q'))?.text);
+		Assert.equals('p || q', build.logical(Disjunction, copied(build, 'p'), copied(build, 'q'))?.text);
+		Assert.equals('(p || q) && r', build.logical(Conjunction, copied(build, 'p || q'), copied(build, 'r'))?.text);
+		Assert.equals('p || q && r', build.logical(Disjunction, copied(build, 'p'), copied(build, 'q && r'))?.text);
+		Assert.equals('c ? a : b', build.choice(copied(build, 'c'), copied(build, 'a'), copied(build, 'b'))?.text);
+		Assert.equals('(c ? d : e) ? a : b', build.choice(copied(build, 'c ? d : e'), copied(build, 'a'), copied(build, 'b'))?.text);
+		Assert.isNull(build.logical(Conjunction, sure(build.typeRef('Int')), copied(build, 'q')), 'a type reference is no expression');
+	}
+
+	/** An integer literal, a negative one the negation of its magnitude. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-INTEGER-SIGN')
+	public function testAnIntegerLiteralIsBuiltSigned(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('0', build.integer(0)?.text);
+		Assert.equals('42', build.integer(42)?.text);
+		Assert.equals('-3', build.integer(-3)?.text);
+		Assert.equals(Expression, build.integer(7)?.kind);
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

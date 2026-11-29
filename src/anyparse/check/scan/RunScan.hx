@@ -263,4 +263,17 @@ final class RunScan {
 		});
 	}
 
+	/** `edits` with every span that overlaps an earlier one dropped — the loser refires next pass. */
+	public static function disjoint<T: { span: Span }>(edits: Array<T>): Array<T> {
+		final sorted: Array<T> = edits.copy();
+		sorted.sort((a, b) -> a.span.from - b.span.from);
+		final kept: Array<T> = [];
+		var lastTo: Int = -1;
+		for (edit in sorted) if (edit.span.from >= lastTo) {
+			kept.push(edit);
+			lastTo = edit.span.to;
+		}
+		return kept;
+	}
+
 }

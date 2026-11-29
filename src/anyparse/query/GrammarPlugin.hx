@@ -3499,6 +3499,17 @@ typedef CoreValueTypes = {
 
 }
 
+/** What a call answers when its receiver is an empty container, whatever else it is handed. */
+enum EmptyAnswer {
+
+	/** A fixed truth value (Haxe `Lambda.exists` answers false, `Lambda.foreach` true). */
+	Flag(value: Bool);
+
+	/** A fixed number (Haxe `Lambda.count` answers 0). */
+	Number(value: Int);
+
+}
+
 /** The execution facts of `RefShape` (`RefShape.execution`): what runs code no call site names, and what reach may assume. */
 typedef ExecutionShape = {
 
@@ -3671,6 +3682,14 @@ typedef ExecutionShape = {
 	 */
 	@:optional
 	var nonRetainingExtensionMethods: Map<String, Array<String>>;
+
+	/**
+	 * The static extensions of the built-in container types whose answer over an EMPTY receiver is fixed, by the module a
+	 * `using` brings them from and then by name: a call on a null fallback to the empty literal answers that value for a
+	 * null receiver, so a null test can stand in for the fallback. Optional; unset leaves every such call unflagged.
+	 */
+	@:optional
+	final emptyReceiverAnswers: Map<String, Map<String, EmptyAnswer>>;
 
 	/**
 	 * The fully qualified paths of the grammar's FIXED-LENGTH array types (Haxe `haxe.ds.Vector`): a

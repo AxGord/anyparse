@@ -259,7 +259,7 @@ final class MemberSlots {
 
 	/** Whether `name` begins with a property-accessor prefix (`get_` / `set_`). */
 	private static function isAccessor(name: String, shape: RefShape): Bool {
-		return (shape.accessorMethodPrefixes ?? []).exists(prefix -> name.startsWith(prefix));
+		return shape.accessorMethodPrefixes != null && shape.accessorMethodPrefixes.exists(prefix -> name.startsWith(prefix));
 	}
 
 	/**

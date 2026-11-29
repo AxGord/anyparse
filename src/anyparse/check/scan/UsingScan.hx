@@ -458,6 +458,19 @@ final class UsingScan {
 			|| index.refs.mayDenote(module, null).foreach(decl -> decl.type.members.exists(m -> m.name == method && m.isStatic));
 	}
 
+	/**
+	 * Whether an extension call of `method` in a file that `usings` reach provably binds `module`'s static: the module is
+	 * among them, no other supplies the name (`usingConflict`) and nothing displaces the module (`qualifiedCallReaches`).
+	 */
+	public static function extensionBinds(
+		header: UsingHeader, usings: Array<String>, module: String, method: String, plugin: GrammarPlugin, symbols: () -> Null<SymbolIndex>,
+		?file: String
+	): Bool {
+		return usings.contains(module)
+			&& usingConflict(usings, module, method, plugin, symbols, file) == UsingConflict.Clear
+			&& qualifiedCallReaches(header, module, method, symbols);
+	}
+
 	/** The module paths of every `using` declaration the header binds — the read side of `hasUsingModule`. */
 	public static function usingModules(header: UsingHeader): Array<String> {
 		final out: Array<String> = [];

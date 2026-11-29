@@ -3189,6 +3189,43 @@
 			}
 		},
 		{
+			"name": "NGL-NARROW-PROJECT-USING",
+			"note": "prefer-null-guarded-loop over one file of a wider oracle project: a Lambda call in a file that also carries a project using outside the lint scope is fixed, as run reports it (run and fix resolve the using through the same resolution index)",
+			"argv": [
+				"hxq",
+				"lint",
+				"src/e/H9.hx",
+				"--rule",
+				"prefer-null-guarded-loop",
+				"--all",
+				"--fix",
+				"--dry-run"
+			],
+			"files": {
+				"apq.json": "{\"compilerOracle\":[{\"hxml\":\"check.hxml\",\"dir\":\".\"}],\"resolutionRoots\":[\"src\"]}\n",
+				"check.hxml": "-cp src\n--macro include(\"c\")\n--macro include(\"e\")\n--no-output\n-js out.js\n",
+				"src/e/H9.hx": "package e;\n\nusing Lambda;\nusing c.Ext;\n\nclass H9 {\n\tpublic static function f(a:Null<Array<Int>>):Int {\n\t\tfinal u:Int = (a ?? []).count(v -> v > 1);\n\t\treturn u;\n\t}\n}\n",
+				"src/c/Ext.hx": "package c;\n\nclass Ext {\n\tpublic static function string(i:Int):String\n\t\treturn '$i';\n}\n"
+			},
+			"compile": {
+				"args": [
+					"check.hxml"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "c440c52701cb2b4a",
+				"err": "e7e61e57bddc3b75",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
 			"name": "ATD-NAMED-TYPEDEF",
 			"note": "anon-type-dup with a named structure: the typedef module is created in its package, imports the field type the first occurrence reaches through its own package with no import written, and an occurrence inside the typedef package gets the short name with no import of it; the result compiles",
 			"argv": [

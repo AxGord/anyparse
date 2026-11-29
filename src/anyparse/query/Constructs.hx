@@ -79,6 +79,17 @@ enum Arithmetic {
 	Remainder;
 }
 
+/** The short-circuit operator a `logical` joins two conditions with. */
+enum Logical {
+
+	/** Both conditions hold. */
+	Conjunction;
+
+	/** Either condition holds. */
+	Disjunction;
+
+}
+
 /** What a type member holds. */
 enum MemberKind {
 
@@ -310,5 +321,17 @@ interface Constructs {
 	 * built in around arguments left where they stand.
 	 */
 	public function callFrame(callee: Built): Null<CallFrame>;
+
+	/** The test that `value`, an expression, is null (`isNull`) or is not. */
+	public function nullTest(value: Built, isNull: Bool): Null<Built>;
+
+	/** The conditions `left` and `right`, both expressions, joined by `junction`, `left` evaluated first. */
+	public function logical(junction: Logical, left: Built, right: Built): Null<Built>;
+
+	/** The value of `chosen` where `condition` holds and of `otherwise` where it does not, all three expressions. */
+	public function choice(condition: Built, chosen: Built, otherwise: Built): Null<Built>;
+
+	/** The integer literal of `value`. */
+	public function integer(value: Int): Null<Built>;
 
 }

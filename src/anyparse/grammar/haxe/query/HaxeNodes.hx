@@ -154,16 +154,6 @@ final class HaxeNodes {
 		return meta;
 	}
 
-	/** `value`, or `fallback` when `value` is null. */
-	public static function nullCoalesceExpr(value: HxExprT, fallback: HxExprT): HxExprT {
-		final fold: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.NullCoal(HxExpr.BoolLit(true), HxExpr.BoolLit(true)));
-		return switch fold {
-			case NullCoal(_, _, chainNewline, chainLeadComment, opAfterComment, opOwnComments):
-				NullCoal(value, fallback, chainNewline, chainLeadComment, opAfterComment, opOwnComments);
-			case _: fold;
-		};
-	}
-
 	/**
 	 * The import declaration of `path`, a name, a wildcard or an aliased name, tried in the order the grammar tries the
 	 * import declarations; null when `path` is none.

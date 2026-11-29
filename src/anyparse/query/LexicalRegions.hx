@@ -268,7 +268,7 @@ final class LexicalRegions {
 				case LineComment, BlockComment:
 					return true;
 				case StringLit, RegexLit:
-					if ((region.holes ?? []).exists(hole -> commentIntersects(from, to, hole.regions))) return true;
+					if (region.holes != null && region.holes.exists(hole -> commentIntersects(from, to, hole.regions))) return true;
 			}
 		}
 		return false;

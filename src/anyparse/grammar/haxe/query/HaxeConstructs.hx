@@ -13,6 +13,7 @@ import anyparse.query.Constructs;
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.GrammarPlugin;
 import anyparse.query.ListLayout;
+import anyparse.util.Compare;
 
 using StringTools;
 using Lambda;
@@ -60,6 +61,15 @@ final class HaxeConstructs implements Constructs {
 
 	/** The nodes a value spliced into a string projects as: held whole, or a bare name. */
 	private static final SPLICES: Array<String> = ['Block', 'Ident'];
+
+	/** The node kinds a null test, a short-circuit join, a choice and an integer literal parse back as. */
+	private static final EQUAL_KINDS: Array<String> = ['Eq'];
+
+	private static final UNEQUAL_KINDS: Array<String> = ['NotEq'];
+	private static final AND_KINDS: Array<String> = ['And'];
+	private static final OR_KINDS: Array<String> = ['Or'];
+	private static final CHOICE_KINDS: Array<String> = ['Ternary'];
+	private static final INTEGER_KINDS: Array<String> = ['IntLit', 'Neg'];
 
 	private final _plugin: GrammarPlugin;
 	private final _parseBack: HaxeParseBack;
@@ -476,7 +486,28 @@ final class HaxeConstructs implements Constructs {
 	public function coalesced(value: Built, fallback: Built): Null<Built> {
 		final left: Null<HxExprT> = expression(value);
 		final right: Null<HxExprT> = expression(fallback);
-		return left == null || right == null ? null : expressed(HaxeNodes.nullCoalesceExpr(left, right), HaxeParseBack.NULL_COALESCE);
+		return left == null || right == null
+			? null
+			: expressed(HaxeOperatorNodes.nullCoalesceExpr(left, right), HaxeParseBack.NULL_COALESCE);
+	}
+
+	public function nullTest(value: Built, isNull: Bool): Null<Built> {
+		return operated([value], isNull ? EQUAL_KINDS : UNEQUAL_KINDS, nodes -> HaxeOperatorNodes.nullTestExpr(nodes[0], isNull));
+	}
+
+	public function logical(junction: Logical, left: Built, right: Built): Null<Built> {
+		return operated(
+			[left, right],
+			junction == Conjunction ? AND_KINDS : OR_KINDS, nodes -> HaxeOperatorNodes.logicalExpr(junction, nodes[0], nodes[1])
+		);
+	}
+
+	public function choice(condition: Built, chosen: Built, otherwise: Built): Null<Built> {
+		return operated([condition, chosen, otherwise], CHOICE_KINDS, nodes -> HaxeOperatorNodes.ternaryExpr(nodes[0], nodes[1], nodes[2]));
+	}
+
+	public function integer(value: Int): Null<Built> {
+		return expressed(HaxeOperatorNodes.intExpr(value), INTEGER_KINDS);
 	}
 
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
@@ -562,6 +593,35 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	/**
+	 * The operator node `build` makes of `operands`, read back as one of `kinds` whose leading operands are the ones given,
+	 * in order: each bare, or parenthesized where bare it would regroup with its neighbour; the fewest parentheses win.
+	 */
+	private function operated(operands: Array<Built>, kinds: Array<String>, build: Array<HxExprT> -> HxExprT): Null<Built> {
+		final nodes: Null<Array<HxExprT>> = expressions(operands);
+		final grouping: Null<String> = _plugin.refShape().parenKind;
+		if (nodes == null || grouping == null) return null;
+		final roots: Array<Null<String>> = [ for (operand in operands) rootKind(operand.text) ];
+		final masks: Array<Int> = [ for (mask in 0...1 << nodes.length) mask ];
+		masks.sort((a, b) -> Compare.compareInt(wrappedCount(a), wrappedCount(b)));
+		for (mask in masks) {
+			final text: String = HaxeModuleTriviaWriter.writeHxExprNode(
+				build([ for (i => node in nodes) isWrapped(mask, i) ? HaxeNodes.parenExpr(node) : node ])
+			);
+			final read: Null<Array<QueryNode>> = _parseBack.slot(text, Expression);
+			final root: Null<QueryNode> = read != null && read.length == 1 ? read[0] : null;
+			if (root != null && kinds.contains(root.kind) && keepsOperands(root, roots, mask, grouping))
+				return _parseBack.rooted(text, Expression, kinds);
+		}
+		return null;
+	}
+
+	/** The kind of the one expression `text` reads as; null when it reads as none. */
+	private function rootKind(text: String): Null<String> {
+		final read: Null<Array<QueryNode>> = _parseBack.slot(text, Expression);
+		return read != null && read.length == 1 ? read[0].kind : null;
+	}
+
+	/**
 	 * `node`, a lambda whose body is the placeholder, written alone with the copied `body` in the placeholder's place: a body
 	 * is a fragment of the source and keeps the layout it was written with.
 	 */
@@ -580,6 +640,11 @@ final class HaxeConstructs implements Constructs {
 
 	private static inline function isStatement(part: Built): Bool {
 		return part.kind == Statement || part.kind == Statements;
+	}
+
+	/** Whether `mask` parenthesizes the operand at `i`. */
+	private static inline function isWrapped(mask: Int, i: Int): Bool {
+		return (mask & (1 << i)) != 0;
 	}
 
 	/** The text of `written` from `from` to `to`, offsets of its parse, whose node `first` starts at its first character. */
@@ -631,6 +696,24 @@ final class HaxeConstructs implements Constructs {
 			nodes.push(node);
 		}
 		return nodes;
+	}
+
+	/** Whether `root`'s leading operands read as `roots`, in order, the ones `mask` parenthesizes as `grouping`. */
+	private static function keepsOperands(root: QueryNode, roots: Array<Null<String>>, mask: Int, grouping: String): Bool {
+		if (root.children.length < roots.length) return false;
+		for (i => kind in roots) if (root.children[i].kind != (isWrapped(mask, i) ? grouping : kind)) return false;
+		return true;
+	}
+
+	/** How many operands `mask` parenthesizes. */
+	private static function wrappedCount(mask: Int): Int {
+		var count: Int = 0;
+		var rest: Int = mask;
+		while (rest != 0) {
+			count += rest & 1;
+			rest >>= 1;
+		}
+		return count;
 	}
 
 }

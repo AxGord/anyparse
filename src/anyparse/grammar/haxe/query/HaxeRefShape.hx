@@ -2,6 +2,7 @@ package anyparse.grammar.haxe.query;
 
 import anyparse.grammar.haxe.cond.HxCondExprReader;
 import anyparse.query.FactKinds;
+import anyparse.query.GrammarPlugin.EmptyAnswer;
 import anyparse.query.GrammarPlugin.RefShape;
 
 /**
@@ -561,6 +562,9 @@ final class HaxeRefShape {
 					'list',
 					'mapi'
 				]
+			],
+			emptyReceiverAnswers: [
+				'Lambda' => ['count' => Number(0), 'exists' => Flag(false), 'foreach' => Flag(true)]
 			],
 			fixedLengthArrayTypes: ['haxe.ds.Vector'],
 			readOnlyArrayType: 'haxe.ds.ReadOnlyArray',

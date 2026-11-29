@@ -224,6 +224,22 @@ final class RefusingConstructs implements Constructs {
 		return _references ? null : _inner.callFrame(callee);
 	}
 
+	public function nullTest(value: Built, isNull: Bool): Null<Built> {
+		return _fields ? null : _inner.nullTest(value, isNull);
+	}
+
+	public function logical(junction: Logical, left: Built, right: Built): Null<Built> {
+		return _fields ? null : _inner.logical(junction, left, right);
+	}
+
+	public function choice(condition: Built, chosen: Built, otherwise: Built): Null<Built> {
+		return _fields ? null : _inner.choice(condition, chosen, otherwise);
+	}
+
+	public function integer(value: Int): Null<Built> {
+		return _fields ? null : _inner.integer(value);
+	}
+
 }
 
 /**

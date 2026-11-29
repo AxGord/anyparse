@@ -17003,7 +17003,7 @@
 			"name": "M-SPAN-COMMENT-LITERAL-COUNTS",
 			"type": "anyparse.query.LexicalRegions",
 			"method": "commentIntersects",
-			"find": "if ((region.holes ?? []).exists(hole -> commentIntersects(from, to, hole.regions))) return true;",
+			"find": "if (region.holes != null && region.holes.exists(hole -> commentIntersects(from, to, hole.regions))) return true;",
 			"replace": "return true;",
 			"note": "a string or regex literal counts as a comment region again, so a marker spelled inside a literal reads as a comment"
 		},
@@ -17011,7 +17011,7 @@
 			"name": "M-SPAN-COMMENT-HOLE-BLIND",
 			"type": "anyparse.query.LexicalRegions",
 			"method": "commentIntersects",
-			"find": "if ((region.holes ?? []).exists(hole -> commentIntersects(from, to, hole.regions))) return true;",
+			"find": "if (region.holes != null && region.holes.exists(hole -> commentIntersects(from, to, hole.regions))) return true;",
 			"replace": "",
 			"note": "a literal is skipped wholesale and its code holes are no longer read, so a comment written inside a hole reads as comment-free"
 		},
@@ -17238,30 +17238,6 @@
 			"find": "reads.push(method);",
 			"replace": "reads.push('');",
 			"note": "a listed reading extension is no longer accepted as a read, so a file reading the member through Lambda.foreach shares it again and the loop's fix is withheld"
-		},
-		{
-			"name": "M-READING-EXTENSION-NEEDS-USING",
-			"type": "anyparse.query.MemberTouchScan",
-			"method": "withReadingExtensions",
-			"find": "if (usings.contains(module)) for",
-			"replace": "if (true) for",
-			"note": "a module no using of the file brings is trusted too, so a call the file cannot bind to it counts as a read"
-		},
-		{
-			"name": "M-READING-EXTENSION-CONFLICT",
-			"type": "anyparse.query.MemberTouchScan",
-			"method": "withReadingExtensions",
-			"find": "&& UsingScan.usingConflict(usings, module, method, _scope.plugin, symbols, file) == UsingConflict.Clear",
-			"replace": "&& true",
-			"note": "another using that supplies the same name is ignored, so a call the compiler binds to that extension counts as the listed read"
-		},
-		{
-			"name": "M-READING-EXTENSION-SHADOW",
-			"type": "anyparse.query.MemberTouchScan",
-			"method": "withReadingExtensions",
-			"find": "&& UsingScan.qualifiedCallReaches(header, module, method, symbols)",
-			"replace": "&& true",
-			"note": "a project type displacing the module is ignored, so its extension counts as the std read"
 		},
 		{
 			"name": "M-READING-EXTENSION-UNLISTED",
