@@ -248,6 +248,14 @@
 			"find": "isRunEntry: CheckScan.leadingRunEntry(plugin)",
 			"replace": "isRunEntry: node -> CheckScan.isLeadingAnnotation(node, CheckScan.modifierKinds(shape))",
 			"note": "prefer-doc-comment stops counting a #if region of metadata or modifiers as part of the leading run, so a comment above the region documents nothing"
+		},
+		{
+			"name": "M-NOQA-UNKNOWN-RULE-UNREPORTED",
+			"type": "anyparse.check.common.docs.MalformedNoqa",
+			"method": "problemOf",
+			"find": "if (!known.contains(id))",
+			"replace": "if (known.contains(id))",
+			"note": "a noqa naming a rule no check owns (a typo, a renamed rule) is reported clean, and its finding stays unsuppressed with no word on why"
 		}
 	]
 }

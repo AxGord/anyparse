@@ -86,6 +86,7 @@
 	"loop-bound-length-mismatch",
 	"loop-guard",
 	"magic-number",
+	"malformed-noqa",
 	"map-as-set",
 	"map-keys-lookup",
 	"member-order",

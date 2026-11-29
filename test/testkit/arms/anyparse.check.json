@@ -725,6 +725,30 @@
 			"find": "if (!(check is FileGated)) return files;",
 			"replace": "return files;",
 			"note": "the run ignores the FileGated answer the listing reports, so an excluded file is scanned"
+		},
+		{
+			"name": "M-NOQA-REASON-READ-AS-ID",
+			"type": "anyparse.check.Suppression",
+			"method": "readNoqa",
+			"find": "rules.push(list.substring(start, pos));",
+			"replace": "rules.push(list.substr(start).trim());",
+			"note": "the reason after a noqa rule list is read into the last rule id again, so the directive names a rule no check owns and silences nothing"
+		},
+		{
+			"name": "M-NOQA-SEPARATORLESS-TAIL-WELL-FORMED",
+			"type": "anyparse.check.Suppression",
+			"method": "readNoqa",
+			"find": "startsWithSeparator(reason)",
+			"replace": "true",
+			"note": "text glued to a noqa rule list without a separator is read as a well-formed directive, so the one that silences less than it says goes unreported"
+		},
+		{
+			"name": "M-NOQA-REASON-WITHOUT-RULE-WELL-FORMED",
+			"type": "anyparse.check.Suppression",
+			"method": "readNoqa",
+			"find": "if (rules.length == 0) return {",
+			"replace": "if (false) return {",
+			"note": "a noqa holding a reason and no rule id reads as a directive naming no problem, so it silences nothing and nothing says so"
 		}
 	]
 }

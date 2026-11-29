@@ -2,9 +2,11 @@ package anyparse.check;
 
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.SourceComments;
+import anyparse.query.SourceText;
 import anyparse.runtime.LineIndex;
 import anyparse.runtime.Span;
 
+using Lambda;
 using StringTools;
 
 /**
@@ -29,11 +31,20 @@ private typedef Entry = {
 private typedef FileDirectives = { var index: LineIndex; var entries: Array<Entry>; }
 
 /**
+ * What one `noqa` comment says: the rule ids it silences (`null` for every rule) and, when the text is not a
+ * well-formed directive, what is wrong with it.
+ */
+typedef NoqaRead = { final rules: Null<Array<String>>; final malformed: Null<String>; }
+
+/**
  * Applies inline suppression directives (`noqa` lines and `CHECKSTYLE:OFF`/`ON` regions) to a finding set: `apply` returns the violations
  * minus every one silenced by a directive in its own file. A finding whose file source is unavailable, or whose span is null, is kept.
  */
 @:nullSafety(Strict)
 final class Suppression {
+
+	/** What may open the reason that follows a `noqa` rule list. */
+	private static final REASON_SEPARATORS: Array<String> = ['—', '–', '-', ':', '('];
 
 	/**
 	 * Return `violations` minus every finding silenced by an inline directive
@@ -74,6 +85,55 @@ final class Suppression {
 			final toLine: Int = index.lineColAt(span.to).line;
 			return suppressedInRange(directives.entries, fromLine, toLine, v.rule);
 		};
+	}
+
+	/**
+	 * What a comment body says as a `noqa` directive, or null when it is not one. `noqa` -> all rules; `noqa: a, b` -> only
+	 * rules `a`/`b`, optionally followed by a REASON that starts with a separator (`—`, `–`, `-`, `:` or `(`). The keyword
+	 * is matched case-insensitively (flake8 convention); rule-ids keep their as-typed case. An empty list with no reason
+	 * (`noqa:`) degrades to all rules. Text after the list without a separator, and a reason with no list, are read as
+	 * far as they go and carry a `malformed` note, so a directive that silences less than it says is never silent.
+	 */
+	public static function readNoqa(text: String): Null<NoqaRead> {
+		final lower: String = text.toLowerCase();
+		if (lower == 'noqa') return { rules: null, malformed: null };
+		if (!lower.startsWith('noqa:')) return null;
+		final list: String = text.substr('noqa:'.length);
+		final rules: Array<String> = [];
+		var pos: Int = 0;
+		while (true) {
+			pos = SourceText.skipSpaces(list, pos, list.length);
+			final start: Int = pos;
+			if (pos < list.length && isIdStart(list.fastCodeAt(pos))) {
+				pos++;
+				while (pos < list.length && isIdChar(list.fastCodeAt(pos))) pos++;
+			}
+			if (pos == start) break;
+			rules.push(list.substring(start, pos));
+			pos = SourceText.skipSpaces(list, pos, list.length);
+			if (pos < list.length && list.fastCodeAt(pos) == ','.code)
+				pos++;
+			else
+				break;
+		}
+		final reason: String = list.substr(pos).trim();
+		if (reason.length == 0) return { rules: rules.length > 0 ? rules : null, malformed: null };
+		if (rules.length == 0) return { rules: rules, malformed: 'a reason follows `noqa:` but no rule id' };
+		return {
+			rules: rules,
+			malformed: startsWithSeparator(reason)
+				? null : 'the rule list is followed by text without a separator (use ` — `, ` - `, `: ` or `(…)`)'
+		};
+	}
+
+	/** Every `noqa` comment of `source` with what it says, in source order: the reading the `malformed-noqa` rule reports from. */
+	public static function noqaComments(source: String, regions: Array<LexRegion>): Array<{ span: Span, read: NoqaRead }> {
+		final out: Array<{ span: Span, read: NoqaRead }> = [];
+		for (tok in SourceComments.collectCommentTokens(regions)) {
+			final read: Null<NoqaRead> = readNoqa(SourceComments.commentText(source, tok));
+			if (read != null) out.push({ span: new Span(tok.from, tok.to), read: read });
+		}
+		return out;
 	}
 
 	/**
@@ -119,8 +179,7 @@ final class Suppression {
 		var openLine: Int = -1;
 		for (tok in SourceComments.collectCommentTokens(regions)) {
 			final line: Int = index.lineColAt(tok.from).line;
-			final body: Span = SourceComments.commentBody(source, tok);
-			final text: String = source.substring(body.from, body.to).trim();
+			final text: String = SourceComments.commentText(source, tok);
 
 			if (text.startsWith('CHECKSTYLE:OFF')) {
 				if (openLine < 0) openLine = line;
@@ -153,29 +212,31 @@ final class Suppression {
 
 	/**
 	 * Parse a `noqa` directive from a comment body, or null if the body is not
-	 * one. `noqa` -> all rules on `line`; `noqa: a, b` -> only rules `a`/`b`. The
-	 * keyword is matched case-insensitively (flake8 convention); rule-ids keep
-	 * their as-typed case. An empty rule list (`noqa:`) degrades to all rules.
+	 * one: the single-line `Entry` of what `readNoqa` reads. A malformed directive still silences the ids it did read.
 	 */
 	private static function parseNoqa(text: String, line: Int): Null<Entry> {
-		final lower: String = text.toLowerCase();
-		if (lower == 'noqa') return {
+		final read: Null<NoqaRead> = readNoqa(text);
+		return read == null ? null : {
 			lineFrom: line,
 			lineTo: line,
-			rules: null,
+			rules: read.rules,
 			region: false
 		};
-		if (!lower.startsWith('noqa:')) return null;
-		final rules: Array<String> = [ for (part in text.substr('noqa:'.length).split(',')) {
-			final id: String = part.trim();
-			if (id.length > 0) id;
-		} ];
-		return {
-			lineFrom: line,
-			lineTo: line,
-			rules: rules.length > 0 ? rules : null,
-			region: false
-		};
+	}
+
+	private static function isIdStart(code: Int): Bool {
+		return (code >= 'a'.code && code <= 'z'.code)
+			|| (code >= 'A'.code && code <= 'Z'.code)
+			|| (code >= '0'.code && code <= '9'.code)
+			|| code == '_'.code;
+	}
+
+	private static function isIdChar(code: Int): Bool {
+		return isIdStart(code) || code == '-'.code;
+	}
+
+	private static function startsWithSeparator(reason: String): Bool {
+		return REASON_SEPARATORS.exists(separator -> reason.startsWith(separator));
 	}
 
 }

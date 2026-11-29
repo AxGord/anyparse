@@ -763,6 +763,12 @@ final class SourceComments {
 		return result;
 	}
 
+	/** The trimmed text between a comment token's delimiters: `commentBody` read out of `source`. */
+	public static function commentText(source: String, tok: CommentTok): String {
+		final body: Span = commentBody(source, tok);
+		return source.substring(body.from, body.to).trim();
+	}
+
 	/**
 	 * The continuation prefix ONE interior line of a block comment already uses: its own
 	 * indentation, extended through the gutter star and the single space after it when the line
