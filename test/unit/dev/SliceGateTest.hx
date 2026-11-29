@@ -26,7 +26,9 @@ using StringTools;
 using Lambda;
 
 /** What a `check()` over a scratch tree left: the rows each branch process was handed, and the leases asked of the pool. */
-private typedef GateRan = {
+private typedef GateRan = { // noqa: prefer-final-typedef-fields
+
+	// Unified with a mutable structure at a use site: the compiler rejects final fields there.
 
 	var branches: String;
 	var leases: String;

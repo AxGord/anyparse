@@ -12,10 +12,13 @@ import sys.io.File;
 
 using StringTools;
 
-private typedef Change = { var path: String; var content: String; }
+/** Unified with a mutable structure at a use site: the compiler rejects final fields there. */
+private typedef Change = { var path: String; var content: String; } // noqa: prefer-final-typedef-fields
 
 /** What a `Land.land` run of a sweep line over a scratch repository left behind. */
-typedef Swept = {
+typedef Swept = { // noqa: prefer-final-typedef-fields
+
+	// Unified with a mutable structure at a use site: the compiler rejects final fields there.
 
 	var status: Int;
 	var output: String;

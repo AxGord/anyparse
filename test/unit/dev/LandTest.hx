@@ -147,7 +147,7 @@ private typedef Battery = {
 }
 
 /** One file written whole. */
-private typedef Edit = { var path: String; var content: String; }
+private typedef Edit = { final path: String; final content: String; }
 
 /** What a scratch repository holds beside the one commit of the branch. */
 private typedef Setup = {

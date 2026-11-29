@@ -5,7 +5,7 @@ import devkit.Summary;
 
 using StringTools;
 
-private typedef Row = { var name: String; var outcome: Outcome; }
+private typedef Row = { final name: String; final outcome: Outcome; }
 
 /**
  * The `fmt-race` verdict of `dev land`: a battery red only on the `fmt` row, whose listed files the branch did not change and

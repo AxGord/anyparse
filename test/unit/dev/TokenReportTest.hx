@@ -9,11 +9,11 @@ import dev.TokenTranscript;
 using Lambda;
 
 private typedef Usage = {
-	var input: Int;
-	var output: Int;
-	var cacheRead: Int;
-	var write5m: Int;
-	var write1h: Int;
+	final input: Int;
+	final output: Int;
+	final cacheRead: Int;
+	final write5m: Int;
+	final write1h: Int;
 }
 
 /**

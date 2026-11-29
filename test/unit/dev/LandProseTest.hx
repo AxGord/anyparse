@@ -16,10 +16,10 @@ private typedef Reading = { var note: String; var passed: Bool; var logged: Stri
 private typedef Odd = {
 
 	@:optional
-	var nowhere: Bool;
+	final nowhere: Bool;
 
 	@:optional
-	var many: Bool;
+	final many: Bool;
 
 }
 
