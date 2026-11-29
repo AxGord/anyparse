@@ -415,6 +415,22 @@
 			"catchVarName": "exception",
 			"handlerSuffix": "Handler"
 		},
+		"null-safety-strict": {
+			"enabled": true,
+			"excludePaths": [
+				"test",
+				"tools",
+				"src/anyparse/format/wrap/TernarySimpleLayout.hx",
+				"src/anyparse/grammar/haxe/glue/HxLayoutWeight.hx",
+				"src/anyparse/macro/BlockStarPlan.hx",
+				"src/anyparse/macro/BranchOutlining.hx",
+				"src/anyparse/macro/GeneratedRule.hx",
+				"src/anyparse/macro/OptionKnobs.hx",
+				"src/anyparse/macro/SepStarPlan.hx",
+				"src/anyparse/macro/StarPlan.hx",
+				"src/anyparse/macro/TryparseStarPlan.hx"
+			]
+		},
 		"no-underscore-prefix": true,
 		"orphan-accessor": true,
 		"oversized-type": {
