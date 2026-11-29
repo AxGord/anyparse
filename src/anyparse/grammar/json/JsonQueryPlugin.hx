@@ -78,6 +78,7 @@ final class JsonQueryPlugin implements GrammarPlugin {
 		shape.stringLiteralKinds = [JsonProjection.STRING];
 		shape.dataDocument = true;
 		shape.commaContainerKinds = [JsonProjection.ARRAY, JsonProjection.OBJECT];
+		shape.listSeparator = JsonProjection.listSeparator();
 		shape.delimitedContainerKinds = [JsonProjection.ARRAY, JsonProjection.OBJECT];
 		return shape;
 	}

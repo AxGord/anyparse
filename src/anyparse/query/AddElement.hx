@@ -95,6 +95,8 @@ final class AddElement {
 	/** The label a parse failure of the edited source is reported under. */
 	private static final SOURCE_LABEL: String = 'source';
 
+	private static final NO_SEPARATOR: String = 'the grammar spells no list separator, so it cannot append to a separated list';
+
 	/**
 	 * Insert `code` as a new sibling element on `side` of the element whose
 	 * first token is at `line:col` in `source`. `reformat` opts into a
@@ -151,6 +153,9 @@ final class AddElement {
 				+ '`apq replace-node --match \'<the call>\' --kind ExprStmt` replacing the one statement with two'
 			);
 
+		final separator: Null<String> = separatorFor(isComma, plugin);
+		if (separator == null) return Err(NO_SEPARATOR);
+
 		// A BRACE-LESS body slot holds exactly one statement, so there is no sibling
 		// position inside it to splice into — see `braceLessBodySlot`.
 		if (!isComma && braceLessBodySlot(parent, element, plugin)) {
@@ -189,8 +194,8 @@ final class AddElement {
 		// stays at the start of a line instead of trailing the element's last token: `} /** doc *\/`.
 		final afterText: String = SourceText.startsItsLine(source, after) ? '$trimmed\n$gap' : '\n$trimmed$gap';
 		final edit: Splice = switch side {
-			case After: { span: new Span(after, after), text: isComma ? ', $trimmed' : afterText };
-			case Before: { span: new Span(before, before), text: isComma ? '$trimmed, ' : '$trimmed\n$gap' };
+			case After: { span: new Span(after, after), text: isComma ? '$separator $trimmed' : afterText };
+			case Before: { span: new Span(before, before), text: isComma ? '$trimmed$separator ' : '$trimmed\n$gap' };
 		};
 
 		return CanonicalEdit.canonicalize(source, [edit], reformat, plugin, optsJson);
@@ -300,6 +305,14 @@ final class AddElement {
 		for (i => entry in entries) if (existing.exists(e -> e.key == entry.key) || (i > 0 && entries[i - 1].key == entry.key))
 			return Err('${entry.text} is already in the list');
 		return CanonicalEdit.canonicalize(source, gapEdits(source, containerSpan, existing, entries, plugin), reformat, plugin, optsJson);
+	}
+
+	/**
+	 * The one answer to "the token a comma list of this grammar separates items with": the grammar's own, `''` for a list
+	 * with no separator (`isComma` false), null when the grammar builds none — the caller then refuses its edit.
+	 */
+	public static function separatorFor(isComma: Bool, plugin: GrammarPlugin): Null<String> {
+		return isComma ? plugin.constructs()?.listSeparator() ?? plugin.refShape().listSeparator : '';
 	}
 
 	/**
@@ -494,12 +507,14 @@ final class AddElement {
 				'the element ends with ";" but the container is a comma-separated list (call arguments / array / object) — '
 				+ 'to append a STATEMENT to the enclosing block, point --append at the block, not the call'
 			);
+		final separator: Null<String> = separatorFor(isComma, plugin);
+		if (separator == null) return Err(NO_SEPARATOR);
 		final at: Int = lastContent + 1;
 		// A comma list written WITH a trailing separator (`['a', 'b',]`) already ends on its `,`: the new
 		// element follows it and takes the trailing separator over, instead of doubling it (`,, x`).
 		final trailingSeparator: Bool = isComma && !empty && lastCode == ','.code;
 		if (afterComments < 0) {
-			final edit: Splice = { span: new Span(at, at), text: appendedText(trimmed, empty, trailingSeparator, isComma) };
+			final edit: Splice = { span: new Span(at, at), text: appendedText(trimmed, empty, trailingSeparator, isComma, separator) };
 			return CanonicalEdit.canonicalize(source, [edit], reformat, plugin, optsJson);
 		}
 
@@ -507,10 +522,19 @@ final class AddElement {
 		// The separator has to stay attached to that element — a `,` written after a
 		// LINE comment would be swallowed by it — and the new element goes on its own
 		// line past the last comment, so neither splice lands in comment text.
-		final edits: Array<Splice> = [];
-		if (!empty && isComma && !trailingSeparator) edits.push({ span: new Span(at, at), text: ',' });
-		edits.push({ span: new Span(afterComments, afterComments), text: trailingSeparator ? '\n$trimmed,' : '\n$trimmed' });
+		final edits: Array<Splice> = commentedEdits(
+			at, afterComments, trimmed, separator, !empty && isComma && !trailingSeparator, trailingSeparator
+		);
 		return CanonicalEdit.canonicalize(source, edits, reformat, plugin, optsJson);
+	}
+
+	/** The splices of an append past trailing comments: `separator` at `at` when `joined`, then `trimmed` at `afterComments`. */
+	private static function commentedEdits(
+		at: Int, afterComments: Int, trimmed: String, separator: String, joined: Bool, trailingSeparator: Bool
+	): Array<Splice> {
+		final edits: Array<Splice> = joined ? [{ span: new Span(at, at), text: separator }] : [];
+		edits.push({ span: new Span(afterComments, afterComments), text: trailingSeparator ? '\n$trimmed$separator' : '\n$trimmed' });
+		return edits;
 	}
 
 	/**
@@ -518,13 +542,13 @@ final class AddElement {
 	 * into an empty container, after the existing trailing separator (and taking it over), after a new `,`,
 	 * or on a line of its own.
 	 */
-	private static function appendedText(trimmed: String, empty: Bool, trailingSeparator: Bool, isComma: Bool): String {
+	private static function appendedText(trimmed: String, empty: Bool, trailingSeparator: Bool, isComma: Bool, separator: String): String {
 		return if (empty)
 			trimmed
 		else if (trailingSeparator)
-			' $trimmed,'
+			' $trimmed$separator'
 		else if (isComma)
-			', $trimmed'
+			'$separator $trimmed'
 		else
 			'\n$trimmed';
 	}

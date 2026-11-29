@@ -167,6 +167,14 @@
 			"method": "constructs",
 			"force": "new anyparse.grammar.haxe.query.HaxeConstructs(this)",
 			"note": "the JSON grammar answers the Haxe construct builder, so a fix would spell Haxe into a JSON document"
+		},
+		{
+			"name": "M-JSON-LIST-SEPARATOR-HAND-SPELLED",
+			"type": "anyparse.grammar.json.JsonProjection",
+			"method": "listSeparator",
+			"find": "return between.length == 0 ? null : between;",
+			"replace": "return \";\";",
+			"note": "the JSON list separator is spelled by hand as a semicolon instead of read between two items the JSON writer spells and the JSON parser projects"
 		}
 	]
 }

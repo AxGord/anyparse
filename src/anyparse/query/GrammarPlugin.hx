@@ -2418,6 +2418,13 @@ final class RefShape {
 	public var commaContainerKinds: Null<Array<String>>;
 
 	/**
+	 * The token that separates two entries of a comma container, for a grammar that builds no `Constructs` (a data format):
+	 * an insert into such a list splices it. A grammar with `Constructs` answers through `Constructs.listSeparator` and leaves
+	 * this unset. Unset in both makes an insert into a comma list refuse.
+	 */
+	public var listSeparator: Null<String>;
+
+	/**
 	 * Node kinds whose span ENDS with the closing delimiter of a comma-separated list
 	 * whose elements are the node's own children, so a `,` between the LAST child and
 	 * that delimiter is a redundant trailing comma. The parser absorbs such a comma

@@ -806,6 +806,14 @@
 			"find": "Neg(IntLit('${-value}'))",
 			"replace": "IntLit('${-value}')",
 			"note": "a negative value is built as the literal of its magnitude, its sign dropped"
+		},
+		{
+			"name": "M-CONSTRUCTS-LIST-SEPARATOR",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "listSeparator",
+			"find": "return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME));",
+			"replace": "return ';';",
+			"note": "the list separator is spelled by hand as a semicolon instead of read back from a list the grammar parses"
 		}
 	]
 }

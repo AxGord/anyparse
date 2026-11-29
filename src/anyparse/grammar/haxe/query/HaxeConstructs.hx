@@ -510,6 +510,10 @@ final class HaxeConstructs implements Constructs {
 		return expressed(HaxeOperatorNodes.intExpr(value), INTEGER_KINDS);
 	}
 
+	public function listSeparator(): Null<String> {
+		return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME));
+	}
+
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
 	private function accessorOf(
 		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>

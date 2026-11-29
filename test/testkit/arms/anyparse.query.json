@@ -18306,6 +18306,46 @@
 			"find": "if (hit.interpolated && spliced == null) return 'the grammar splices no \"${edits.param}\" into a string';",
 			"replace": "",
 			"note": "a `$this` the grammar cannot splice is replaced by the bare parameter name, which a string reads as text"
+		},
+		{
+			"name": "M-LIST-SEPARATOR-ADD-ELEMENT-REFUSAL",
+			"type": "anyparse.query.AddElement",
+			"method": "addElement",
+			"find": "return Err(NO_SEPARATOR);",
+			"replace": "return Err(\"\");",
+			"note": "a grammar that builds no list separator answers an empty refusal instead of the one naming it"
+		},
+		{
+			"name": "M-LIST-SEPARATOR-APPEND-REFUSAL",
+			"type": "anyparse.query.AddElement",
+			"method": "computeAppendEdit",
+			"find": "return Err(NO_SEPARATOR);",
+			"replace": "return Err(\"\");",
+			"note": "an append to a list whose grammar builds no separator answers an empty refusal instead of the one naming it"
+		},
+		{
+			"name": "M-LIST-SEPARATOR-ADD-PARAM-REFUSAL",
+			"type": "anyparse.query.AddParam",
+			"method": "addParam",
+			"find": "the grammar spells no list separator, so it cannot add a parameter after another",
+			"replace": "",
+			"note": "a parameter added where the grammar builds no separator answers an empty refusal instead of the one naming it"
+		},
+		{
+			"name": "M-LIST-SEPARATOR-ASKED-OUTSIDE-A-LIST",
+			"type": "anyparse.query.AddElement",
+			"method": "separatorFor",
+			"find": "return isComma ? plugin.constructs()?.listSeparator() ?? plugin.refShape().listSeparator : '';",
+			"replace": "return plugin.constructs()?.listSeparator();",
+			"note": "a block and an empty parameter list ask the grammar for a separator too, so one that builds none refuses an insert that needs none"
+		},
+		{
+			"name": "M-LIST-SEPARATOR-SHAPE-UNREAD",
+			"type": "anyparse.query.AddElement",
+			"method": "separatorFor",
+			"find": " ?? plugin.refShape().listSeparator",
+			"replace": "",
+			"note": "a grammar that builds no constructs states its separator in its shape, so an insert into its list refuses once the shape is not read"
 		}
 	]
 }

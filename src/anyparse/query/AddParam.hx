@@ -125,7 +125,9 @@ final class AddParam {
 			: emptyParenInsertOffset(source, fnNode, declSpan);
 		if (insertOffset < 0) return Err('could not locate the parameter list of the function at $line:$col');
 
-		final insertText: String = params.length > 0 ? ', $trimmed' : trimmed;
+		final separator: Null<String> = AddElement.separatorFor(params.length > 0, plugin);
+		if (separator == null) return Err('the grammar spells no list separator, so it cannot add a parameter after another');
+		final insertText: String = params.length > 0 ? '$separator $trimmed' : trimmed;
 		final edit: { span: Span, text: String } = { span: new Span(insertOffset, insertOffset), text: insertText };
 
 		return switch SignatureEdit.commit(source, [edit], plugin, optsJson, 'adding "$newName" is a no-op') {

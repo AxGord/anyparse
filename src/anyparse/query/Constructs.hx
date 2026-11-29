@@ -334,4 +334,7 @@ interface Constructs {
 	/** The integer literal of `value`. */
 	public function integer(value: Int): Null<Built>;
 
+	/** The token a list of expressions or parameters separates two items with, without the spacing around it. */
+	public function listSeparator(): Null<String>;
+
 }

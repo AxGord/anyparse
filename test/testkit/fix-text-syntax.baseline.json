@@ -801,9 +801,9 @@
   },
   {
     "file": "src/anyparse/check/common/nullsafety/PreferNullGuardedLoop.hx",
-    "line": 126,
+    "line": 171,
     "col": 12,
-    "endLine": 126,
+    "endLine": 171,
     "endCol": 92,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -1185,9 +1185,9 @@
   },
   {
     "file": "src/anyparse/check/haxe/nullsafety/NullSafetyStrict.hx",
-    "line": 93,
+    "line": 114,
     "col": 81,
-    "endLine": 93,
+    "endLine": 114,
     "endCol": 86,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -1212,86 +1212,6 @@
       "family": "literal",
       "function": "PreferMapType.rewriteEdits",
       "subject": "<",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/AddElement.hx",
-    "line": 192,
-    "col": 54,
-    "endLine": 192,
-    "endCol": 89,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "AddElement.addElement",
-      "subject": ",",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/AddElement.hx",
-    "line": 193,
-    "col": 57,
-    "endLine": 193,
-    "endCol": 99,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "AddElement.addElement",
-      "subject": ",",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/AddElement.hx",
-    "line": 511,
-    "col": 91,
-    "endLine": 511,
-    "endCol": 94,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "AddElement.computeAppendEdit",
-      "subject": ",",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/AddElement.hx",
-    "line": 512,
-    "col": 68,
-    "endLine": 512,
-    "endCol": 117,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "AddElement.computeAppendEdit",
-      "subject": ",",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/query/AddParam.hx",
-    "line": 129,
-    "col": 98,
-    "endLine": 129,
-    "endCol": 108,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`,`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "AddParam.addParam",
-      "subject": ",",
       "chain": []
     }
   },

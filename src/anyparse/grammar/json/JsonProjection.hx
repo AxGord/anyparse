@@ -55,6 +55,20 @@ final class JsonProjection {
 		return JsonFormat.instance.whitespace.indexOf(String.fromCharCode(code)) >= 0;
 	}
 
+	/**
+	 * The token between two items of a list, read off a two-item array the grammar's own writer spells and its own parser
+	 * projects, so the token is the one the grammar declares; null when the projection finds no two items.
+	 */
+	public static function listSeparator(): Null<String> {
+		final probe: String = JValueWriter.write(JArray([JNull, JNull]), JsonFormat.instance.compactWriteOptions);
+		final items: Array<QueryNode> = parse(probe).children[0].children;
+		final first: Null<Span> = items.length == 2 ? items[0].span : null;
+		final second: Null<Span> = items.length == 2 ? items[1].span : null;
+		if (first == null || second == null) return null;
+		final between: String = probe.substring(first.to, second.from).trim();
+		return between.length == 0 ? null : between;
+	}
+
 	/** Parse `source` and project it. Throws the parser's `ParseError` on a document that does not parse. */
 	public static function parse(source: String): QueryNode {
 		final document: QueryNode = new QueryNode(

@@ -542,6 +542,13 @@ class HaxeConstructsTest extends Test {
 		Assert.equals(Expression, build.integer(7)?.kind);
 	}
 
+	/** The token a list separates its items with is the grammar's own, read back from a list it builds. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-LIST-SEPARATOR')
+	public function testAListSeparatesItsItemsWithTheGrammarsOwnToken(): Void {
+		Assert.equals(',', constructs().listSeparator());
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

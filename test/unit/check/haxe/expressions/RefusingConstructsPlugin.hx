@@ -22,7 +22,7 @@ import anyparse.query.TypeSyntax;
  * modifier or constant-keyword edit, when `statements` every statement, run and literal it would build of parts and, when
  * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter and type
  * declaration and, when `fields`, every property, instantiation and null fallback and, when `references`, every qualifier,
- * string splice, access grant, leading parameter and call frame, the rest delegating.
+ * string splice, access grant, leading parameter and call frame and, when `lists`, the list separator, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -36,10 +36,11 @@ final class RefusingConstructs implements Constructs {
 	private final _declarations: Bool;
 	private final _fields: Bool;
 	private final _references: Bool;
+	private final _lists: Bool;
 
 	public function new(
 		inner: Constructs, types: Array<String>, members: Array<String>, modifiers: Bool = false, statements: Bool = false,
-		runs: Bool = false, declarations: Bool = false, fields: Bool = false, references: Bool = false
+		runs: Bool = false, declarations: Bool = false, fields: Bool = false, references: Bool = false, lists: Bool = false
 	) {
 		_inner = inner;
 		_types = types;
@@ -50,6 +51,7 @@ final class RefusingConstructs implements Constructs {
 		_declarations = declarations;
 		_fields = fields;
 		_references = references;
+		_lists = lists;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
@@ -238,6 +240,10 @@ final class RefusingConstructs implements Constructs {
 
 	public function integer(value: Int): Null<Built> {
 		return _fields ? null : _inner.integer(value);
+	}
+
+	public function listSeparator(): Null<String> {
+		return _lists ? null : _inner.listSeparator();
 	}
 
 }
