@@ -27,6 +27,7 @@ import anyparse.format.ArrayMatrixWrap;
  * (fewer than two columns, ragged rows, or any multi-line cell); the
  * caller then falls through to the normal wrap cascade.
  */
+@:nullSafety(Strict)
 final class MatrixWrap {
 
 	/**
@@ -130,7 +131,8 @@ final class MatrixWrap {
 	private static function isMultiline(d: Doc): Bool {
 		final stack: Array<Doc> = [d];
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch node {
 				case Empty, Text(_), OptSpace(_), OptSpaceSkipAfterHardline:
 				case Line(flat):

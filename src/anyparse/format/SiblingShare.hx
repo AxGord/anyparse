@@ -18,6 +18,7 @@ private typedef Offer = { final width: Int; final token: BreakToken; final alias
  * enclosing list calls `decide` over its finished Doc, which collects the votes and leaves no slot behind.
  * `anyparse.macro.SiblingScope` refuses a grammar where a slot can reach the renderer outside such a list.
  */
+@:nullSafety(Strict)
 final class SiblingShare {
 
 	private static inline final MEASURED: Int = -0x10000001;
@@ -200,15 +201,17 @@ final class SiblingShare {
 		function walk(n: Doc): Doc {
 			final hit: Null<Doc> = memo.get(n);
 			if (hit != null) return hit;
+			// A captured parameter is never narrowed inside a closure: read it into a local first.
+			final off: Null<Offer> = offer;
 			final out: Doc = switch n {
-				case Doc.IfIndentWidthExceeds(v, _, _, own) if (!pads && v == MEASURED_COMMENTED): offer == null ? own : walk(own);
+				case Doc.IfIndentWidthExceeds(v, _, _, own) if (!pads && v == MEASURED_COMMENTED): off == null ? own : walk(own);
 				case Doc.IfIndentWidthExceeds(v, _, brk, own) if (isVote(v, pads)):
-					final o: Doc = offer == null ? own : walk(own);
-					final b: Doc = offer == null ? brk : walk(brk);
+					final o: Doc = off == null ? own : walk(own);
+					final b: Doc = off == null ? brk : walk(brk);
 					final plain: Doc = width < 0 ? o : Doc.IfIndentWidthExceeds(width, lineWidth, b, o);
-					offer == null ? plain : Doc.BreakCommit(Doc.IfIndentWidthExceeds(offer.width, lineWidth, b, o), plain, offer.alias);
-				case Doc.BreakMark(inner, token) if (offer != null && token == offer.token):
-					Doc.BreakMark(Doc.BreakMark(walk(inner), token), offer.alias);
+					off == null ? plain : Doc.BreakCommit(Doc.IfIndentWidthExceeds(off.width, lineWidth, b, o), plain, off.alias);
+				case Doc.BreakMark(inner, token) if (off != null && token == off.token):
+					Doc.BreakMark(Doc.BreakMark(walk(inner), token), off.alias);
 				case _: D.mapChildrenShared(n, walk);
 			};
 			memo.set(n, out);

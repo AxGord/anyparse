@@ -339,7 +339,7 @@
 			"name": "M-SIBLING-OFFER-UNALIASED",
 			"type": "anyparse.format.SiblingShare",
 			"method": "resolved",
-			"find": "Doc.BreakMark(Doc.BreakMark(walk(inner), token), offer.alias);",
+			"find": "Doc.BreakMark(Doc.BreakMark(walk(inner), token), off.alias);",
 			"replace": "Doc.BreakMark(walk(inner), token);",
 			"note": "the offer is never committed: a widest unit whose only over-wide part is a pivot literal leads the spread on this pass and not on the next, so the writer needs a second pass"
 		},

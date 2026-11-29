@@ -20,6 +20,7 @@ typedef PastSepItems = { final items: Array<Doc>; final sepBeforeFlags: Null<Arr
  * gains the separator in front of the comment, and the list's own separator at that gap is marked elided — the same
  * per-gap channel a preprocessor-absorbed separator uses, so every list shape honours it.
  */
+@:nullSafety(Strict)
 class LineCommentPastSep {
 
 	/**
@@ -33,10 +34,8 @@ class LineCommentPastSep {
 		for (i in 0...items.length - 1) if (flags == null || i + 1 >= flags.length || !flags[i + 1]) {
 			final moved: Null<Doc> = withSepBeforeLineComment(items[i], sep);
 			if (moved == null) continue;
-			if (outItems == null) {
-				outItems = items.copy();
-				outFlags = [ for (j in 0...items.length) flags != null && j < flags.length && flags[j] ];
-			}
+			if (outItems == null) outItems = items.copy();
+			if (outFlags == null) outFlags = [ for (j in 0...items.length) flags != null && j < flags.length && flags[j] ];
 			outItems[i] = moved;
 			outFlags[i + 1] = true;
 		}

@@ -10,6 +10,7 @@ import anyparse.core.Doc;
  * The chain's first operand never counts as such a predecessor: what follows a head that is a multi-line body stays
  * on its closing line.
  */
+@:nullSafety(Strict)
 final class OperandChainEmit {
 
 	/**

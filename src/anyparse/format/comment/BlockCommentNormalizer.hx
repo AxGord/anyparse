@@ -41,6 +41,7 @@ private typedef StrippedLine = { ws: String, content: String, marker: Bool };
  *    DOC block — see `canonicalizable`; every other captured comment
  *    takes the Verbatim path whatever `opt.commentStyle` says.
  */
+@:nullSafety(Strict)
 class BlockCommentNormalizer {
 
 	/** The doc-comment opener the canonical styles are scoped to. */

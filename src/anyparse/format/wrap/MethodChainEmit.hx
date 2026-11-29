@@ -42,6 +42,7 @@ import anyparse.format.IndentChar;
  * literal head leaves its first link a seam so the glued link cannot overflow the head
  * line into its own argument parens.
  */
+@:nullSafety(Strict)
 class MethodChainEmit {
 
 	/**

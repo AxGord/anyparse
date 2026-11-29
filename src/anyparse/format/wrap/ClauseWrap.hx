@@ -7,6 +7,7 @@ import anyparse.core.Doc;
  * The one answer to "how does a clause list after a declaration head wrap": `extends A implements B …` under a
  * `WrapRules` cascade, one clause breaking before itself and several breaking by the matched rule's mode.
  */
+@:nullSafety(Strict)
 final class ClauseWrap {
 
 	/** The list's Doc from its clause Docs; the macro hands them over, this rule owns everything after. */

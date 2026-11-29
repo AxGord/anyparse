@@ -291,6 +291,7 @@ private typedef ResolvedWrapListOptions = {
  * decomposition of the cascade, not a hygiene edit. `docs/decisions.md` records
  * the split that was measured and refused.
  */
+@:nullSafety(Strict)
 class WrapList {
 
 	/**
@@ -720,7 +721,8 @@ class WrapList {
 		final stack: Array<Doc> = [d];
 		var total: Int = 0;
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			if (flatPushChildren(node, stack)) continue;
 			final contribution: Int = codeOnly && isLineCommentText( switch node {
 				case Text(s): s;
@@ -2950,7 +2952,8 @@ class WrapList {
 	private static function bareArrowBodyBreaks(body: Doc): Bool {
 		final stack: Array<Doc> = [body];
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch node {
 				case IfBreak(_, _), IfWidthExceeds(_, _, _), IfFirstLineExceeds(_, _, _), IfLineExceeds(_, _, _),
 					IfResidualLineExceeds(_, _, _), IfFullLineExceeds(_, _, _), IfNaturalFirstLineExceeds(_, _, _),
@@ -3837,7 +3840,8 @@ class WrapList {
 	 */
 	private static function hasLeadingHardline(d: Doc): Bool {
 		final leaf: Null<Bool> = leadingHardlineLeaf(d);
-		return leaf ?? switch d {
+		if (leaf != null) return leaf;
+		return switch d {
 			case Nest(_, inner): hasLeadingHardline(inner);
 			case Group(inner), BodyGroup(inner), GroupWithRestProbe(inner): hasLeadingHardline(inner);
 			case Concat(items):
@@ -4380,7 +4384,8 @@ class WrapList {
 		// A sole-item cuddle breaks after `[{`: for `[` that break is still the array's own.
 		function atCh(): Bool return lastCh == ch || (ch == '['.code && lastCh == '{'.code && prevCh == '['.code);
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch (node) {
 				case Text(s, _, tag):
 					if (s.length > 0 && !isCommentTextAtom(s)) {

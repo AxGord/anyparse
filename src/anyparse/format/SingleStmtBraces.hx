@@ -20,6 +20,7 @@ using StringTools;
  * `docs/decisions.md` records why its ctor-name literals have no kind-name seam to
  * move onto.
  */
+@:nullSafety(Strict)
 class SingleStmtBraces {
 
 	/** A trivia block ctor's positional layout: its open-brace comment slot, and the arity that carries one. */
@@ -312,7 +313,7 @@ class SingleStmtBraces {
 	 */
 	public static function wrappedFrom(eff: Null<Any>, raw: Null<Any>): Bool {
 		if (eff == null || raw == null || eff == raw || !Reflect.isEnumValue(eff)) return false;
-		final stmts: Any = paramAt(cast eff, 0);
+		final stmts: Null<Any> = paramAt(cast eff, 0);
 		if (!(stmts is Array)) return false;
 		final elems: Array<Any> = cast stmts;
 		if (elems.length != 1) return false;
@@ -546,7 +547,7 @@ class SingleStmtBraces {
 		if (v == null || !Reflect.isEnumValue(v)) return true;
 		final e: EnumValue = cast v;
 		final ctor: String = Type.enumConstructor(e);
-		final head: Any = paramAt(e, 0);
+		final head: Null<Any> = paramAt(e, 0);
 		final elseBody: Null<Any> = ctor == 'IfStmt' ? elseBodyOf(head) : null;
 		// An else body's own `;` is its statement's: the slot's `@:trailOpt(';')` sees only a second one.
 		if (elseBody != null) return spineTerminated(elseBody);
@@ -994,8 +995,8 @@ class SingleStmtBraces {
 		final ctor: String = Type.enumConstructor(e);
 		return switch ctor {
 			case 'IfStmt':
-				final ifStmt: Any = paramAt(e, 0);
-				final elseBody: Any = elseBodyOf(ifStmt);
+				final ifStmt: Null<Any> = paramAt(e, 0);
+				final elseBody: Null<Any> = elseBodyOf(ifStmt);
 				elseBody != null
 					&& !chainForcesBraces(ifStmt, drop, symmetry, suppress)
 					&& staysStatementTry(elseBody, drop, symmetry, suppress);

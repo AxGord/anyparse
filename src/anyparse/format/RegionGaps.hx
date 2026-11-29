@@ -5,6 +5,7 @@ package anyparse.format;
  * decisions that type body resolved for its own members, handed to the region through the write options. The defaults
  * keep a region's source blanks and apply no doc gap, the layout of a region whose holder hands nothing down.
  */
+@:nullSafety(Strict)
 final class RegionGaps {
 
 	/** The holder's `existingBetweenFields` policy. */

@@ -615,7 +615,7 @@
 			"type": "anyparse.format.wrap.WrapList",
 			"method": "collapsesGrid",
 			"find": "if (rules == null) return false;",
-			"replace": "return false;",
+			"replace": "if (rules == null || true) return false;",
 			"note": "a source grid never goes on one line, so a few short cells that fit keep their rows"
 		},
 		{

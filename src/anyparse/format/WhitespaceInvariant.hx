@@ -26,6 +26,7 @@ private enum abstract Zone(Int) {
 }
 
 /** The `Zone` of each byte of one source. */
+@:nullSafety(Strict)
 private final class ZoneMap {
 
 	private final _zones: Array<Zone>;
