@@ -285,6 +285,7 @@ private inline function writeIndent(buf: StringBuf, indent: Int, indentChar: Ind
 	must decide how to lay out `items[fillIdx]` based on the current column.
 	`doc` is `Empty` for these frames.
 **/
+@:nullSafety(Strict)
 private class Frame {
 
 	public var indent: Int;
@@ -463,6 +464,7 @@ private class Frame {
 	warning — a real decomposition needs the state types designed for it, not a member list
 	carved to reach a number.
 **/
+@:nullSafety(Strict)
 class Renderer {
 
 	/** How deep `alternativeLineWidth` follows nested two-sided nodes before it gives up. */
@@ -540,7 +542,8 @@ class Renderer {
 		};
 
 		while (stack.length > 0) {
-			final f: Frame = stack.pop();
+			final f: Null<Frame> = stack.pop();
+			if (f == null) break;
 			// ω-cond-indent-policy FixedZero: pop sentinel. A
 			// `ConditionalMarkerZero` frame pushed this `doc=Empty` sentinel
 			// BEFORE its `inner`; by the time it surfaces, `inner` has fully
@@ -807,9 +810,9 @@ class Renderer {
 	 */
 	private static function fillItemFits(f: Frame, col: Int, width: Int, restAfter: Int, prevWrapped: Bool): Bool {
 		final items: Null<Array<Doc>> = f.fillRest;
-		if (items == null) return true;
+		final sep: Null<Doc> = f.fillSep;
+		if (items == null || sep == null) return true;
 		final idx: Int = f.fillIdx;
-		final sep: Doc = f.fillSep;
 		final last: Bool = idx == items.length - 1;
 		// A row keeps the item while the row, with what lands after the item on that line, is at most `width`. After
 		// a middle item that is the head of the next separator (`,`), which stays on this line whether or not the next
@@ -900,7 +903,8 @@ class Renderer {
 			i--;
 			final inner: Array<{ doc: Doc, mode: Mode }> = [{ doc: f.doc, mode: f.mode }];
 			while (inner.length > 0) {
-				final nd: { doc: Doc, mode: Mode } = inner.pop();
+				final nd: Null<{ doc: Doc, mode: Mode }> = inner.pop();
+				if (nd == null) break;
 				final step: Null<Bool> = trailingScanStep(nd, inner);
 				if (step != null) return step;
 			}
@@ -1116,7 +1120,8 @@ class Renderer {
 		var budget: Int = remaining;
 
 		while (local.length > 0 && budget >= 0) {
-			final f: Frame = local.pop();
+			final f: Null<Frame> = local.pop();
+			if (f == null) break;
 			final step: { spend: Int, broke: Bool } = fitsFlatStep(f, local);
 			if (step.broke) {
 				budget = -1;
@@ -1214,7 +1219,8 @@ class Renderer {
 		var total: Int = 0;
 		var aborted: Bool = false;
 		while (stack.length > 0 && !aborted) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch (node) {
 				case Line(_):
 					aborted = true;
@@ -1247,7 +1253,8 @@ class Renderer {
 		var total: Int = 0;
 		var broke: Bool = false;
 		while (stack.length > 0 && !broke) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			final step: { add: Int, aborted: Bool } = flatFirstLineStep(node, stack, bgPrefix);
 			total += step.add;
 			broke = step.aborted;
@@ -1350,12 +1357,13 @@ class Renderer {
 			forceFlat: false
 		}];
 		while (stack.length > 0 && !aborted) {
-			final node: {
+			final node: Null<{
 				doc: Doc,
 				indent: Int,
 				mode: Mode,
 				forceFlat: Bool
-			} = stack.pop();
+			}> = stack.pop();
+			if (node == null) break;
 			final step: { add: Int, aborted: Bool } = naturalWidthStep(node, stack, width, col, resolveOpenDelim, trailWidth);
 			col += step.add;
 			aborted = step.aborted;
@@ -1401,12 +1409,13 @@ class Renderer {
 			forceFlat: false
 		}];
 		while (stack.length > 0 && !aborted) {
-			final node: {
+			final node: Null<{
 				doc: Doc,
 				indent: Int,
 				mode: Mode,
 				forceFlat: Bool
-			} = stack.pop();
+			}> = stack.pop();
+			if (node == null) break;
 			final step: { add: Int, aborted: Bool, delim: Null<Bool> } = naturalGluableStep(node, stack, width, col);
 			col += step.add;
 			aborted = step.aborted;
@@ -1509,8 +1518,9 @@ class Renderer {
 			if (f.forceFlat && !rendersAsMeasured(Flatten(f.doc), groupAsker)) exact = false;
 			routes.suspendedAbove.resize(0);
 			final inner: Array<{ doc: Doc, mode: Mode }> = [{ doc: f.doc, mode: f.mode }];
-			while (inner.length > 0 && !aborted) {
-				final node: { doc: Doc, mode: Mode } = inner.pop();
+			while (!aborted) {
+				final node: Null<{ doc: Doc, mode: Mode }> = inner.pop();
+				if (node == null) break;
 				final height: Int = inner.length;
 				final predicts: Bool = predictsAt(routes, height);
 				final predicted: Null<{ add: Int, aborted: Bool }> = frameSibling == null
@@ -2203,7 +2213,8 @@ class Renderer {
 			i--;
 			final inner: Array<{ doc: Doc, mode: Mode }> = [{ doc: f.doc, mode: f.mode }];
 			while (inner.length > 0 && !aborted) {
-				final nd: { doc: Doc, mode: Mode } = inner.pop();
+				final nd: Null<{ doc: Doc, mode: Mode }> = inner.pop();
+				if (nd == null) break;
 				final step: { add: Int, aborted: Bool } = restNodeWidth(nd, inner, true);
 				total += step.add;
 				aborted = step.aborted;
@@ -3187,14 +3198,17 @@ class Renderer {
 			// BEFORE the append, so the offsets are the ones `body` is about to land on.
 			recordTextLineEnds(ctx, body);
 			ctx.buf.add(body);
-		} else if (ctx.pendingOptSpace != null) {
-			// An all-blank leaf commits nothing, so a pending optional space would
-			// be stranded AFTER the run it precedes. Fold it into the run instead
-			// and charge its width here, which is what `flushOptSpace` would have
-			// done — the two slots stay one ordered sequence and `col` is unmoved.
-			ctx.pendingTrailBlank = (ctx.pendingTrailBlank ?? '') + ctx.pendingOptSpace;
-			ctx.col += ctx.pendingOptSpace.length;
-			ctx.pendingOptSpace = null;
+		} else {
+			final pending: Null<String> = ctx.pendingOptSpace;
+			if (pending != null) {
+				// An all-blank leaf commits nothing, so a pending optional space would
+				// be stranded AFTER the run it precedes. Fold it into the run instead
+				// and charge its width here, which is what `flushOptSpace` would have
+				// done — the two slots stay one ordered sequence and `col` is unmoved.
+				ctx.pendingTrailBlank = (ctx.pendingTrailBlank ?? '') + pending;
+				ctx.col += pending.length;
+				ctx.pendingOptSpace = null;
+			}
 		}
 		if (bodyEnd < s.length) ctx.pendingTrailBlank = (ctx.pendingTrailBlank ?? '') + s.substring(bodyEnd);
 		ctx.col += s.length;
@@ -3444,8 +3458,8 @@ class Renderer {
 	 */
 	private static function resumeFill(ctx: RenderCtx, f: Frame, stack: Array<Frame>, width: Int): Void {
 		final fillRest: Null<Array<Doc>> = f.fillRest;
-		if (fillRest == null) return;
-		final fillSep: Doc = f.fillSep;
+		final fillSep: Null<Doc> = f.fillSep;
+		if (fillRest == null || fillSep == null) return;
 		final idx: Int = f.fillIdx;
 		final tailReserve: Int = f.fillTailReserve;
 		if (idx >= fillRest.length) return;
@@ -3943,7 +3957,8 @@ class Renderer {
 		var condSpliceFirstLine: Int = -1;
 		var sawCondDirective: Bool = false;
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch (node) {
 				case Text(s):
 					if (!sawCondDirective && s.ltrim().startsWith('#if')) sawCondDirective = true;
@@ -4061,7 +4076,9 @@ class Renderer {
 				var add: Int = 0;
 				var aborted: Bool = false;
 				while (region.length > 0 && !aborted) {
-					final step: { add: Int, aborted: Bool } = restNodeWidth(region.pop(), region, false);
+					final top: Null<{ doc: Doc, mode: Mode }> = region.pop();
+					if (top == null) break;
+					final step: { add: Int, aborted: Bool } = restNodeWidth(top, region, false);
 					add += step.add;
 					aborted = step.aborted;
 				}
@@ -4166,7 +4183,8 @@ class Renderer {
 			hardFlat: false
 		}];
 		while (stack.length > 0) {
-			final e: RouteEntry = stack.pop();
+			final e: Null<RouteEntry> = stack.pop();
+			if (e == null) break;
 			switch e.doc {
 				case Empty, OptSpace(_), OptSpaceSkipAfterHardline:
 				case Text(s):
@@ -4316,7 +4334,8 @@ class Renderer {
 			return { ends: at > ends ? at : ends, cont: -1 };
 		}
 		while (stack.length > 0) {
-			final e: RouteEntry = stack.pop();
+			final e: Null<RouteEntry> = stack.pop();
+			if (e == null) break;
 			switch e.doc {
 				case Empty:
 				case Text(s):
@@ -4494,7 +4513,8 @@ class Renderer {
 	 */
 	private static function literalRunFit(f: Frame, items: Array<Doc>, col: Int, width: Int, lastReserve: Int, sepHead: Int): Int {
 		final idx: Int = f.fillIdx;
-		final sep: Doc = f.fillSep;
+		final sep: Null<Doc> = f.fillSep;
+		if (sep == null) return -1;
 		if (CollectionRun.startsCollection(items[idx])) {
 			final s: Int = CollectionRun.collectionRunStart(items, idx);
 			final e: Int = CollectionRun.collectionRunEnd(items, idx);

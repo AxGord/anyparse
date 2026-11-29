@@ -6,6 +6,7 @@ package anyparse.core;
  * hashed when the engine compiles, so a record another engine wrote misses. A class of its own: a macro
  * types its class in the macro context, where the store's own dependencies cannot be built.
  */
+@:nullSafety(Strict)
 final class ReachBuildsEngine {
 
 	/** md5 of the sources a stored answer depends on, read at compile time. */

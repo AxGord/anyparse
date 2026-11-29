@@ -6,6 +6,7 @@ import haxe.ds.Vector;
  * Word arithmetic of a bit set wider than one `Int`: bit `i` lives in word `i >>> SHIFT` at position `i & LAST`.
  * No operation changes its operands.
  */
+@:nullSafety(Strict)
 final class BitWords {
 
 	/** How far a bit index shifts right to name its word. */

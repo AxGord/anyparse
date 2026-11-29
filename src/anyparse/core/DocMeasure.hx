@@ -59,6 +59,7 @@ typedef GluedTernaryTail = {
  * (`flatTokenWidthFirstLine`, `flatTokenWidthOfRestStack`) live in
  * `Renderer` because they're driven directly by frame iteration.
  */
+@:nullSafety(Strict)
 final class DocMeasure {
 
 	/** Push a fill's `items` onto a flat-walk `stack` last first with `sep` between neighbours, so the walk pops them in source order. */
@@ -140,7 +141,8 @@ final class DocMeasure {
 		final stack: Array<Doc> = [d];
 		var total: Int = 0;
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			total += flatTokenWidthStep(node, stack);
 		}
 		return total;
@@ -189,7 +191,8 @@ final class DocMeasure {
 		var total: Int = 0;
 		var lastOpen: Bool = false;
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch (node) {
 				case Text(s, _, tag):
 					total += s.length;
@@ -270,7 +273,8 @@ final class DocMeasure {
 		var total: Int = 0;
 		var delim: Bool = false;
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			final step: { add: Int, stop: Bool, delim: Null<Bool> } = breakableHeadStep(node, stack);
 			total += step.add;
 			if (step.delim != null) delim = step.delim;
@@ -463,7 +467,8 @@ final class DocMeasure {
 	public static function endsWithCloseBrace(d: Doc): Bool {
 		final stack: Array<Doc> = [d];
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch node {
 				case Empty, OptHardline, OptHardlineSkipAtOpenDelim, OptHardlineSkipBeforeHardline, OptSpaceSkipAfterHardline:
 				case Text(s, _, tag):
@@ -631,7 +636,8 @@ final class DocMeasure {
 	public static function endsWithStmtTerminator(d: Doc): Bool {
 		final stack: Array<Doc> = [d];
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch node {
 				case Empty, OptHardline, OptHardlineSkipAtOpenDelim, OptHardlineSkipBeforeHardline, OptSpaceSkipAfterHardline:
 				case Text(s, _, tag):
@@ -676,7 +682,8 @@ final class DocMeasure {
 	public static function endsWithSemi(d: Doc): Bool {
 		final stack: Array<Doc> = [d];
 		while (stack.length > 0) {
-			final node: Doc = stack.pop();
+			final node: Null<Doc> = stack.pop();
+			if (node == null) break;
 			switch node {
 				case Empty, OptHardline, OptHardlineSkipAtOpenDelim, OptHardlineSkipBeforeHardline, OptSpaceSkipAfterHardline:
 				case Text(s, _, tag):

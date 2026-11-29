@@ -10,6 +10,7 @@ using StringTools;
  * are `inline`, so at the call site they compile into direct `Doc`
  * constructor applications — no runtime cost.
  */
+@:nullSafety(Strict)
 class D {
 
 	/**
@@ -169,7 +170,8 @@ class D {
 	 */
 	public static function flatten(d: Doc): Doc {
 		final conditional: Null<Doc> = flattenConditional(d);
-		return conditional ?? switch d {
+		if (conditional != null) return conditional;
+		return switch d {
 			case Empty: Empty;
 			case Text(_): d;
 			case Line(flat): flat == '\n' ? Empty : Text(flat);
