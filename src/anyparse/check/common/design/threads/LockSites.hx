@@ -95,6 +95,7 @@ private typedef LockWrapper = {
 }
 
 /** The set operations over lock calls and wrappers that the wrapper inference of `LockSites` rounds on. */
+@:nullSafety(Strict)
 private class WrapperOps {
 
 	public static inline function sameWrapper(a: Null<LockWrapper>, b: LockWrapper): Bool {

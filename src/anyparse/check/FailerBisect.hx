@@ -3,6 +3,7 @@ package anyparse.check;
 import haxe.Exception;
 
 /** Internal control-flow signal: the bisect probe budget was exhausted. */
+@:nullSafety(Strict)
 private class BudgetExceeded extends Exception {
 
 	public function new() {

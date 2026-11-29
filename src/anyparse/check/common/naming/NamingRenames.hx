@@ -114,6 +114,7 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
  * own "distinct reason" and turn a four-line summary into a two-hundred-line one. The site is
  * already on the finding; the reason is about the GATE.
  */
+@:nullSafety(Strict)
 class RenameRefusal {
 
 	/** A declaration the grammar itself marked unrenameable. */

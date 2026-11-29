@@ -26,6 +26,7 @@ using Lambda;
  * `wrapping.ternarySimpleBranches` asks of both: is it a name, a literal or a field or index chain of them; `isPlainHead`
  * the one `wrapping.ternarySimpleHead` asks of the three operands together.
  */
+@:nullSafety(Strict)
 final class HxTernaryBranchBlocks {
 
 	/**

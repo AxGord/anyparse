@@ -15,6 +15,7 @@ using Lambda;
  * Untyped input for the same reason as `HxTypeParamItems`: the plain and the trivia-synth module types both arrive here,
  * the latter with each Star element in its `{node: …}` wrapper, so the walk goes by constructor and field names.
  */
+@:nullSafety(Strict)
 final class HxModuleOnlyTypedefs {
 
 	/** Depth ceiling of the `#if` nesting walk. */

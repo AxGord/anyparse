@@ -16,6 +16,7 @@ using Lambda;
  * Untyped input for the same reason as `HxComplexItems`: the plain and the trivia-synth node types both arrive here, the
  * latter with each Star element in its `{node: …}` wrapper, so the walk goes by constructor and field names.
  */
+@:nullSafety(Strict)
 final class HxTypeParamItems {
 
 	/** Depth ceiling of both walks; past it an item answers "no type parameters", the layout-preserving direction. */

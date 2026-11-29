@@ -12,6 +12,7 @@ typedef SortKinds = {
 	The one answer to "where does a rule find the callbacks of `xs.sort(...)`, and what is the element type of its receiver":
 	the walk over the arguments of every sort call, the test of a two-parameter callback, and the element resolver.
 **/
+@:nullSafety(Strict)
 final class SortComparatorWalk {
 
 	/** A callback of this many parameters is a comparator. */

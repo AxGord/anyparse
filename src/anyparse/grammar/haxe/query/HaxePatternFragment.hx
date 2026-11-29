@@ -11,6 +11,7 @@ using StringTools;
  * (`_ApqPattern`) per pattern category and extracts the pattern root node
  * back out of the parsed tree.
  */
+@:nullSafety(Strict)
 final class HaxePatternFragment {
 
 	/**

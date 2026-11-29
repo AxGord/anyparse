@@ -100,6 +100,7 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
  * What one `TypeNameBinding` has answered so far, so a run resolves each question once. Instance state of the run that built the index —
  * never shared across runs (docs/design-principles.md § 2).
  */
+@:nullSafety(Strict)
 private final class NameMemos {
 
 	/** File path -> its `#if` directive marks (`CondBranchPath.scan`), read on the first question about the file. */

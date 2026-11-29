@@ -33,6 +33,7 @@ private typedef Waiver = {
 };
 
 /** The grants the fix adds, member by member, in the order the waivers were met. */
+@:nullSafety(Strict)
 private final class MemberGrants {
 
 	public final members: Array<QueryNode> = [];

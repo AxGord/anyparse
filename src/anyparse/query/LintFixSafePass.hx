@@ -4,6 +4,7 @@ import anyparse.check.FailerBisect;
 import anyparse.check.LintConfig.OracleConfig;
 import anyparse.query.OracleProvider.OracleExclusion;
 import anyparse.query.OracleProvider.OracleOutcome;
+import anyparse.util.Compare;
 import haxe.Exception;
 import haxe.io.Path;
 
@@ -83,6 +84,7 @@ typedef SafeBisectSeat = {
 };
 
 /** Why an isolation stopped short — its run budget, an oracle that stopped answering, or a failure it cannot attribute. */
+@:nullSafety(Strict)
 private class IsolationStop extends Exception {}
 
 /**
@@ -90,6 +92,7 @@ private class IsolationStop extends Exception {}
  * cannot answer stops the isolation, and a candidate already judged — the same files at the same texts — is answered
  * from the verdict it got rather than compiled again.
  */
+@:nullSafety(Strict)
 private class IsolationProbes {
 
 	/** How many candidates were compiled. */
@@ -143,7 +146,7 @@ private class IsolationProbes {
 	private function keyOf(keep: Array<String>, partial: Map<String, String>): String {
 		final parts: Array<String> = [ for (file in keep) if (!partial.exists(file)) '$file\n=' ];
 		for (file => text in partial) parts.push(text == _seat.fixed(file) ? '$file\n=' : '$file\n:$text');
-		parts.sort(Reflect.compare);
+		parts.sort(Compare.compareString);
 		return parts.join('\n\n');
 	}
 
