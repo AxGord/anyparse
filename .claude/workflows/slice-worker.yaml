@@ -378,9 +378,11 @@ states:
       3. ONE `transition` `check` with `set: {repro_test: <its fully-qualified class (`unit.<pkg>.<Name>Test`, the APQ_TEST filter; one class, no comma)>}`.
       The engine answers here: it builds, runs that test on the base tree and requires it red. `REFUSED` → fix what it names, then `check` again. `NOT-REPRODUCED` (the test passes on the base) → either the test misses the symptom (fix the test, `check`) or the symptom is not there: transition `not_reproduced`, the line then closes with what you ran.
       A symptom no test can hold (an environment fault, a hang, a timing window): make repro.txt's FIRST line `untestable: <why, one line>` (then what you ran), no test, transition `check`; the reviewer judges the reason.
+      A symptom that IS an arm (a survivor, a rotted cut): no test, and the arm run by hand is refused. ONE `transition` `repro_arm` with `set: {repro_arms: "<ARM> <ARM>…"}` (the arm names, space or comma separated; `repro_arm_mode: apply` only to read rot without a suite run, else every arm runs): the engine runs those arms on the base tree under the pool and records the verdict, a row not killed (SURVIVED, MISMATCH, APPLY-FAIL, an error), as the reproduction; it writes repro.txt itself. `NOT-REPRODUCED` (every arm killed or applying on the base) → the symptom is not there: `not_reproduced`.
       Anything else that stops you (a premise of your line that does not hold) → `blocked`.
     transitions:
       check: repro_check
+      repro_arm: repro_arm_check
       not_reproduced: repro_stop
       blocked: blocked
 
@@ -417,6 +419,53 @@ states:
     env:
       REPRO_TEST: "{{context.repro_test}}"
     timeout: 1800000
+    resource: { threads: { min: 1, max: 2 } }
+    max_output: 12288
+    on_timeout: repro
+    cases:
+      "0": implement
+    default: repro
+
+  repro_arm_check:
+    type: exec
+    # The reproduce step's verdict for a symptom that is an arm's own: the named arms run on the base tree (`dev mutation-arm` snapshots HEAD,
+    # and the source-unchanged refusal keeps HEAD the base), and a row that is not killed is the reproduction. A hand-typed arm run is refused
+    # by the pool hook, so this engine-run state is the route. Exit of `dev mutation-arm`: 0 every cut killed or applied, 1 a row not, 2 no reading.
+    command: |-
+      tree=$(pwd -P); logs="$tree-logs/repro"; mkdir -p "$logs"; f="$tree-logs/repro.txt"
+      export OCAMLRUNPARAM="${OCAMLRUNPARAM:-s=16M,o=400}"
+      base=$(git merge-base HEAD main) || { echo "REFUSED: no merge base with main"; exit 2; }
+      # The arm registry is read from the working tree while the cuts render against HEAD, so an edited record is a difference from the base too.
+      changed=$( { git diff --name-only "$base" -- src tools/src test/testkit/arms; git ls-files --others --exclude-standard -- src tools/src test/testkit/arms; } | sort -u)
+      [ -z "$changed" ] || { echo "REFUSED: source or the arm registry differs from the base $(git rev-parse --short "$base"); a bug is reproduced before any source edit:"; echo "$changed" | head -20; exit 12; }
+      names=$(printf '%s' "$REPRO_ARMS" | tr ',' ' ')
+      case "$names" in ''|*[!A-Za-z0-9._' '-]*) echo "REFUSED: set repro_arms to the arm names, space or comma separated (got '$REPRO_ARMS')"; exit 13;; esac
+      # A name the registry lacks renders as an APPLY-FAIL row, which would read as a reproduction: refuse it here.
+      declared=$(node bin/test.js --list-arms 2>/dev/null | cut -d' ' -f1)
+      for n in $names; do
+        printf '%s\n' "$declared" | grep -qxF -- "$n" || { echo "REFUSED: no arm named '$n' in the registry (node bin/test.js --list-arms)"; exit 13; }
+      done
+      case "$REPRO_ARM_MODE" in
+        apply) flag=--check-apply;;
+        ''|run) flag=--fast;;
+        *) echo "REFUSED: repro_arm_mode is apply or run (got '$REPRO_ARM_MODE')"; exit 13;;
+      esac
+      [ -z "$(find tools/src -name '*.hx' -newer bin/dev.js -print -quit)" ] || haxe tools/dev.hxml > "$logs/dev-rebuild.log" 2>&1 || { echo "REFUSED: bin/dev.js is stale and its rebuild failed — $logs/dev-rebuild.log"; exit 14; }
+      unset HXQ_BIN
+      node bin/dev.js mutation-arm $names $flag --repo "$tree" > "$logs/arm.log" 2>&1; rc=$?
+      rows=$(grep -E '^[A-Z][A-Z-]+ +[A-Za-z0-9._-]+ ' "$logs/arm.log" | grep -vE '^(KILLED|APPLIES|HUNG) ' | cut -c1-200)
+      { echo "\$ node bin/dev.js mutation-arm $names $flag   (engine-run on the base $(git rev-parse --short "$base"))"; grep -E '^([A-Z][A-Z-]+ +[A-Za-z0-9._-]+ |[0-9]+ (tracks|arms):)' "$logs/arm.log" | cut -c1-200; } > "$f"
+      case "$rc" in
+        0) echo "NOT-REPRODUCED: every arm of '$names' is $( [ "$flag" = --check-apply ] && echo applying || echo killed ) on the base: $f"; exit 20;;
+        1) [ -n "$rows" ] || { echo "REFUSED: exit 1 with no row to name: $logs/arm.log"; tail -15 "$logs/arm.log"; exit 15; }
+           { echo "reproduced: arm run on the base $(git rev-parse --short "$base") ($flag): $(printf '%s\n' "$rows" | head -1)"; printf '%s\n' "$rows" | sed -n '2,6p'; echo "repro: $f"; } > "$tree-logs/repro-verdict.txt"
+           echo "REPRODUCED: not killed on the base — $(printf '%s\n' "$rows" | head -3 | tr '\n' ';'). Now fix the cause."; exit 0;;
+        *) echo "REFUSED: the arm run gives no reading (exit $rc): $logs/arm.log"; tail -15 "$logs/arm.log"; exit 15;;
+      esac
+    env:
+      REPRO_ARMS: "{{context.repro_arms}}"
+      REPRO_ARM_MODE: "{{context.repro_arm_mode}}"
+    timeout: 3000000
     resource: { threads: { min: 1, max: 2 } }
     max_output: 12288
     on_timeout: repro
