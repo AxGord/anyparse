@@ -5712,3 +5712,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
 - show/source are not an overlap to merge: a shell sandbox vetoes the word source (show 34550 vs source 7474 calls in 3 weeks); keep both names, list once, document show → HXQ-COMMAND-SURFACE-AUDIT
 - mutation-schema needs no engine spawn: dev.js already links HaxeQueryPlugin (Binaries, MutationArm, Probe, ParseProf), so it composes in-process and the hxq command goes → HXQ-COMMAND-SURFACE-AUDIT
 - recon stays in hxq: apq-read-gate.sh and apq-edit-gate.sh run recon --probe on every .hx Read/Edit and fail open, so removing it silently disables both hooks; only its corpus modes may move → HXQ-COMMAND-SURFACE-AUDIT
+- A global weight replacing every one-line measure: refuted by reading. Doc width probes, WrapRules count/length conditions, ConstructFit and BodyFit are the physical fit or fork parity; weight is a semantic cap beside width, not instead of it → FMT-GLOBAL-LAYOUT-WEIGHT-RESEARCH
