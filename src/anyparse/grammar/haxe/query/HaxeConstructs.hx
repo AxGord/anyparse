@@ -112,6 +112,11 @@ final class HaxeConstructs implements Constructs {
 		return node == null ? null : expressed(HaxeNodes.fieldExpr(node, name), HaxeParseBack.FIELD_ACCESS);
 	}
 
+	public function reference(name: String): Null<Built> {
+		final node: Null<HxExprT> = isName(name) ? HaxeNodes.valueOf(name) : null;
+		return node == null ? null : expressed(node, HaxeParseBack.NAME);
+	}
+
 	public function call(callee: Built, args: Array<Built>): Null<Built> {
 		final operand: Null<HxExprT> = expression(callee);
 		final nodes: Null<Array<HxExprT>> = expressions(args);

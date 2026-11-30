@@ -1,0 +1,677 @@
+package anyparse.check.common.design;
+
+import anyparse.check.scan.CheckScan;
+import anyparse.check.scan.PurityScan;
+import anyparse.ds.Set;
+import anyparse.query.BranchPaths;
+import anyparse.query.CallGraph;
+import anyparse.query.Constructs;
+import anyparse.query.MemberKinds;
+import anyparse.query.ShapeVocab;
+import anyparse.query.SourceText;
+import anyparse.query.SymbolIndex;
+import anyparse.query.TreePath;
+import haxe.ds.Either;
+
+using anyparse.util.Groups;
+using anyparse.util.Strings;
+
+/** The grammar kinds the rule reads and the builder its fix asks, resolved once per run. */
+typedef CallbackSeams = {
+
+	final plugin: GrammarPlugin;
+	final shape: RefShape;
+	final build: Constructs;
+	final call: Null<String>;
+	final ident: String;
+	final access: Null<String>;
+	final assign: Null<String>;
+	final writes: Array<String>;
+	final lambdas: Array<String>;
+	final nested: Array<String>;
+	final objectLiteral: Null<String>;
+	final objectField: Null<String>;
+	final expressionBodies: Array<String>;
+	final blocks: Array<String>;
+	final blockBody: Null<String>;
+	final statement: Null<String>;
+	final locals: Array<String>;
+	final mutableLocals: Array<String>;
+	final functions: Array<String>;
+	final params: Array<String>;
+	final types: Array<String>;
+	final loops: Array<String>;
+	final ifs: Array<String>;
+
+	/** The conditionals whose branches `BranchPaths` tells apart. */
+	final conditionals: Array<String>;
+
+	/** The kinds of a value that names nothing: literals and the pure operators, no identifier. */
+	final inert: Array<String>;
+	final equality: Array<String>;
+	final nullLiteral: Null<String>;
+	final returnValue: Null<String>;
+	final returnNothing: Null<String>;
+	final voidName: Null<String>;
+	final containers: Array<String>;
+	final alias: Null<String>;
+	final anon: Null<String>;
+	final fields: Array<String>;
+	final leads: Array<String>;
+	final staticKind: Null<String>;
+	final privateKind: Null<String>;
+	final upperInitial: Bool;
+
+};
+
+/** One file of the project as the call graph holds it. */
+typedef ParsedUnit = { final file: String; final source: String; final tree: QueryNode; };
+
+/**
+ * A function of the project a call names: its graph node, the type declaring it, its declaration, whether it is
+ * static, and whether its callers are knowable by name.
+ */
+typedef Callee = {
+	final id: String;
+	final unit: ParsedUnit;
+	final owner: QueryNode;
+	final ownerName: String;
+	final fn: QueryNode;
+	final name: String;
+	final shared: Bool;
+	final known: Bool;
+};
+
+/** The one call of a callback the callee makes, and the null tests of it. */
+typedef CallbackCall = { final call: QueryNode; final tests: Array<QueryNode>; };
+
+/** Every call of a callee the graph resolves, and each place a caller the census cannot see may hide. */
+typedef CallCensus = { final sites: Array<CallSite>; final unknown: Array<String>; };
+
+/** A call naming a callee, where it is written. */
+typedef CallSite = { final unit: ParsedUnit; final call: QueryNode; final callee: Callee; };
+
+/** Where a call passes a callback: the argument at `index`, or the field `slot` of the structure there when `field`. */
+typedef CallbackSlot = { final slot: String; final index: Int; final field: Bool; };
+
+/** A callback a call passes that only stores its parameter into a local the calling function reads after the call. */
+typedef StoringSetter = {
+	final slot: CallbackSlot;
+	final element: QueryNode;
+	final holder: QueryNode;
+	final local: String;
+	final decl: QueryNode;
+	final reads: Array<QueryNode>;
+	final clean: Bool;
+};
+
+/** The typedef field declaring a callback of an options structure. */
+typedef DeclaredCallback = { final unit: ParsedUnit; final anon: QueryNode; final field: QueryNode; };
+
+/** Where the callee calls one callback: the statement that calls it (with its guard) and the value it hands. */
+typedef Handoff = {
+	final slot: CallbackSlot;
+	final param: QueryNode;
+	final unit: QueryNode;
+	final value: QueryNode;
+	final declared: Null<DeclaredCallback>;
+};
+
+/** How the callee uses one callback. */
+enum CallbackUse {
+	Streaming;
+	Refused(reason: String);
+	Handed(handoff: Handoff);
+}
+
+/**
+ * The one answer to "which calls of a project function pass a callback that only stores its argument into a
+ * local the caller reads afterwards, and how does the function use that callback": over the run's `CallGraph`,
+ * the calls each passes such a setter in, the function each names and every other call of it, and the one
+ * call the function makes of each callback.
+ */
+@:nullSafety(Strict)
+final class CallbackScan {
+
+	/** How many spellings of `RECORD_LOCAL` a caller is offered before the fold gives up. */
+	private static inline final RECORD_LOCAL_TRIES: Int = 10;
+
+	/** The name the record takes in a caller, numbered when the calling function already uses it. */
+	private static final RECORD_LOCAL: String = 'r';
+
+	/**
+	 * The names the calls of `files` that pass a lambda only storing its parameter are written with: each callee's name and
+	 * each options field holding such a lambda. Every caller, value reference and options typedef of such a callee names one of
+	 * them, so the run's graph needs only the files that do.
+	 */
+	public static function setterNames(
+		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, seams: CallbackSeams
+	): Set<String> {
+		final names: Set<String> = new Set();
+		for (item in CheckScan.parseAll(plugin, files)) walk(item.tree, node -> {
+			final head: Null<QueryNode> = node.children[0];
+			final named: Null<String> = head?.name;
+			if (node.kind != seams.call || named == null || !passesSetter(node, seams)) return;
+			names.add(named);
+			for (arg in node.children) if (arg.kind == seams.objectLiteral)
+				for (field in arg.children) {
+					final key: Null<String> = field.name;
+					if (key != null && field.children.exists(v -> isSetter(v, seams))) names.add(key);
+				}
+		});
+		return names;
+	}
+
+	/** The calls in `files` that pass a storing setter, each with the project function the graph resolves it to. */
+	public static function candidatesIn(
+		graph: CallGraph, files: Array<{ file: String, source: String }>, seams: CallbackSeams
+	): Array<CallSite> {
+		final out: Array<CallSite> = [];
+		for (entry in files) {
+			final held: Null<ParsedUnit> = unitOf(graph, entry.file);
+			if (held == null) continue;
+			final unit: ParsedUnit = held;
+			walk(unit.tree, node -> {
+				if (node.kind != seams.call || !passesSetter(node, seams)) return;
+				final resolved: Null<Callee> = calleeOf(graph, unit, node, seams);
+				if (resolved == null) return;
+				final callee: Callee = resolved;
+				out.push({ unit: unit, call: node, callee: callee });
+			});
+		}
+		return out;
+	}
+
+	/**
+	 * Every call of `callee` the graph resolves, and each place the function is named without a call or a call of its
+	 * name resolves to nothing — a caller the census cannot see. A static function is named only through its type, so a
+	 * call on a receiver of unknown type is no call of it.
+	 */
+	public static function censusOf(graph: CallGraph, callee: Callee, seams: CallbackSeams): CallCensus {
+		final sites: Array<CallSite> = [];
+		final unknown: Array<String> = [];
+		for (edge in graph.inEdges(callee.id)) {
+			final held: Null<ParsedUnit> = unitOf(graph, edge.file);
+			final at: Null<Span> = edge.span;
+			final call: Null<QueryNode> = held == null || at == null ? null : callAt(held, at, seams);
+			if (held != null && call != null && (edge.kind == Call || edge.kind == Virtual)) {
+				final unit: ParsedUnit = held;
+				final site: QueryNode = call;
+				sites.push({ unit: unit, call: site, callee: callee });
+			} else if (edge.kind != Contains) {
+				unknown.push(placeOf(graph, edge.file, at));
+			}
+		}
+		for (u in graph.unresolved) {
+			final name: Null<String> = switch u.reason {
+				case UnboundName(bare): bare;
+				case UnresolvedReceiver(member), DynamicReceiver(member): callee.shared ? null : member;
+				case _: null;
+			};
+			if (name == callee.name) unknown.push(placeOf(graph, u.file, u.span));
+		}
+		return { sites: sites, unknown: unknown };
+	}
+
+	/** How `callee` uses the callback of `slot`. */
+	public static function useOf(
+		callee: Callee, slot: CallbackSlot, graph: CallGraph, symbols: () -> Null<SymbolIndex>, seams: CallbackSeams
+	): CallbackUse {
+		final param: Null<QueryNode> = paramsOf(callee.fn, seams)[slot.index];
+		final paramName: Null<String> = param?.name;
+		final body: Null<QueryNode> = bodyOf(callee.fn, seams);
+		if (param == null || paramName == null || body == null) return Refused('it has no parameter for \'${slot.slot}\' or no block body');
+		final declared: Null<DeclaredCallback> = slot.field ? fieldOf(param, slot.slot, callee, graph, seams) : null;
+		if (slot.field && declared == null)
+			return Refused('the type of its parameter \'$paramName\' declares no field \'${slot.slot}\' the run can see');
+		final tree: QueryNode = callee.unit.tree;
+		final uses: Null<Array<QueryNode>> = usesOf(body, paramName, slot, tree, seams);
+		if (uses == null) return Refused('it hands its parameter \'$paramName\' on whole, so where \'${slot.slot}\' runs is not known');
+		return switch callOf(uses, body, slot, tree, seams) {
+			case Left(use): use;
+			case Right(found):
+				final purity: () -> Null<PurityCtx> = PurityScan.lazyContextOf(
+					seams.plugin, callee.unit.source, tree, symbols, callee.unit.file
+				);
+				handoffOf(found, param, declared, slot, tree, purity, seams);
+		};
+	}
+
+	/** The setters `site` passes: the lambdas of its arguments and of their structure fields that only store their parameter. */
+	public static function settersOf(site: CallSite, seams: CallbackSeams): Array<StoringSetter> {
+		final out: Array<StoringSetter> = [];
+		final params: Array<QueryNode> = paramsOf(site.callee.fn, seams);
+		for (i => arg in site.call.children.slice(1)) {
+			if (seams.lambdas.contains(arg.kind)) {
+				final name: Null<String> = params[i]?.name;
+				if (name != null) addSetter(out, slotOf(name, i, false), arg, site.call, arg, site, seams);
+			} else if (arg.kind == seams.objectLiteral) {
+				for (field in arg.children) {
+					final name: Null<String> = field.name;
+					final value: Null<QueryNode> = field.children[0];
+					if (field.kind == seams.objectField && name != null && value != null && seams.lambdas.contains(value.kind))
+						addSetter(out, slotOf(name, i, true), field, arg, value, site, seams);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** The argument of `call` carrying `slot`: the argument itself, or the structure field of that name; null when omitted. */
+	public static function argumentOf(call: QueryNode, slot: CallbackSlot, seams: CallbackSeams): Null<QueryNode> {
+		final arg: Null<QueryNode> = call.children[slot.index + 1];
+		return arg == null || !slot.field || arg.kind != seams.objectLiteral
+			? arg
+			: arg.children.find(c -> c.kind == seams.objectField && c.name == slot.slot);
+	}
+
+	/**
+	 * The statement `site`'s call stands in as its whole value: a call statement, a local's value, a returned value, an
+	 * assignment's value.
+	 */
+	public static function statementOf(site: CallSite, seams: CallbackSeams): Null<QueryNode> {
+		final call: QueryNode = site.call;
+		final parent: Null<QueryNode> = TreePath.parentOf(site.unit.tree, call);
+		if (parent == null) return null;
+		if (parent.kind == seams.statement || parent.kind == seams.returnValue) return parent;
+		if (seams.locals.contains(parent.kind) && parent.children[parent.children.length - 1] == call) return parent;
+		final up: Null<QueryNode> = TreePath.parentOf(site.unit.tree, parent);
+		return parent.kind == seams.assign && parent.children[1] == call && up != null && up.kind == seams.statement ? up : null;
+	}
+
+	/**
+	 * A name for the record local that nothing in the function holding `site`'s call uses, or null. The name is reserved in
+	 * `reserved` (keyed by that function) so another call there, of this fold or another fold of the run, never gets it too.
+	 */
+	public static function recordLocalOf(site: CallSite, reserved: Map<String, Set<String>>, seams: CallbackSeams): Null<String> {
+		final fn: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		if (fn == null) return null;
+		final key: String = CheckScan.spanKey(site.unit.file, spanOf(fn));
+		final taken: Set<String> = reserved[key] ?? new Set();
+		reserved[key] = taken;
+		walk(fn, node -> {
+			final name: Null<String> = node.name;
+			if (name != null) taken.add(name);
+		});
+		for (i in 0...RECORD_LOCAL_TRIES) {
+			final candidate: String = i == 0 ? RECORD_LOCAL : RECORD_LOCAL + i;
+			if (taken.has(candidate)) continue;
+			taken.add(candidate);
+			return candidate;
+		}
+		return null;
+	}
+
+	/** Whether a function holding `site`'s call declares a parameter named `name`. */
+	public static function declaresParam(site: CallSite, name: Null<String>, seams: CallbackSeams): Bool {
+		final path: Array<QueryNode> = TreePath.pathTo(site.unit.tree, site.call) ?? [];
+		final kinds: Array<String> = seams.nested.concat(seams.functions);
+		return path.exists(node -> kinds.contains(node.kind) && paramsOf(node, seams).exists(p -> p.name == name));
+	}
+
+	/** `Type.function` of the function holding `site`'s call, or its file. */
+	public static function callerOf(site: CallSite, seams: CallbackSeams): String {
+		final fnName: Null<String> = enclosing(site.call, site.unit.tree, seams.functions)?.name;
+		final ownerName: Null<String> = enclosing(site.call, site.unit.tree, seams.containers)?.name;
+		return fnName == null || ownerName == null ? site.unit.file : '$ownerName.$fnName';
+	}
+
+	/** `file` as the graph holds it, or null. */
+	public static function unitOf(graph: CallGraph, file: String): Null<ParsedUnit> {
+		final source: Null<String> = graph.sourceOf(file);
+		final tree: Null<QueryNode> = graph.treeOf(file);
+		if (source == null || tree == null) return null;
+		final text: String = source;
+		final root: QueryNode = tree;
+		return { file: file, source: text, tree: root };
+	}
+
+	public static function walk(node: QueryNode, visit: QueryNode -> Void): Void {
+		visit(node);
+		for (child in node.children) walk(child, visit);
+	}
+
+	public static function paramsOf(fn: QueryNode, seams: CallbackSeams): Array<QueryNode> {
+		return fn.children.filter(c -> seams.params.contains(c.kind));
+	}
+
+	public static function bodyOf(fn: QueryNode, seams: CallbackSeams): Null<QueryNode> {
+		return fn.children.find(c -> c.kind == seams.blockBody);
+	}
+
+	public static function spanOf(node: QueryNode): Span {
+		return node.span ?? new Span(0, 0);
+	}
+
+	public static function textOf(source: String, node: QueryNode): String {
+		final at: Span = spanOf(node);
+		return source.substring(at.from, at.to);
+	}
+
+	/** The innermost node of `kinds` around `node` in `tree`, `node` itself left out. */
+	public static function enclosing(node: QueryNode, tree: QueryNode, kinds: Array<String>): Null<QueryNode> {
+		final path: Array<QueryNode> = TreePath.pathTo(tree, node) ?? [];
+		path.pop();
+		path.reverse();
+		return path.find(n -> kinds.contains(n.kind));
+	}
+
+	public static function seamsOf(plugin: GrammarPlugin): Null<CallbackSeams> {
+		final shape: RefShape = plugin.refShape();
+		final constructs: Null<Constructs> = plugin.constructs();
+		if (constructs == null) return null;
+		final build: Constructs = constructs;
+		return {
+			plugin: plugin,
+			shape: shape,
+			build: build,
+			call: shape.callKind,
+			ident: shape.identKind,
+			access: shape.fieldAccessKind,
+			assign: shape.assignKind,
+			writes: shape.writeParentKinds,
+			lambdas: kindsOf(shape.lambdaKinds),
+			nested: ShapeVocab.nestedFunctionKinds(shape),
+			objectLiteral: shape.objectLiteralKind,
+			objectField: shape.objectFieldKind,
+			expressionBodies: kindsOf(shape.expressionBodyKinds),
+			blocks: ShapeVocab.statementBlockKinds(shape),
+			blockBody: shape.blockBodyKind,
+			statement: shape.exprStatementKind,
+			locals: kindsOf(shape.localDeclKinds),
+			mutableLocals: kindsOf(shape.mutableLocalDeclKinds),
+			functions: kindsOf(shape.functionKinds),
+			params: kindsOf(shape.paramKinds),
+			types: kindsOf(shape.typeAnnotationKinds),
+			loops: ShapeVocab.loopKinds(shape),
+			ifs: ShapeVocab.ifKinds(shape),
+			conditionals: ShapeVocab.conditionalKinds(shape),
+			inert: MemberKinds.sideEffectFreeExprKinds(shape).filter(k -> k != shape.identKind),
+			equality: kindsOf(shape.equalityKinds),
+			nullLiteral: shape.nullLiteralKind,
+			returnValue: shape.returnStatementKind,
+			returnNothing: shape.voidReturnKind,
+			voidName: shape.voidTypeName,
+			containers: kindsOf(shape.visibilityContainerKinds),
+			alias: shape.typeAliasDeclKind,
+			anon: shape.anonTypeKind,
+			fields: MemberKinds.withSetKinds(
+				kindsOf(shape.plainStructureFieldKinds), [shape.structureVarFieldKind, shape.structureFinalFieldKind]
+			),
+			leads: kindsOf(shape.visibilityModifierKinds).concat(kindsOf(shape.modifierKinds)).concat(plugin.metaShape().metaKinds),
+			staticKind: shape.staticModifierKind,
+			privateKind: shape.privateModifierKind,
+			upperInitial: shape.typeNamesUpperInitial == true
+		};
+	}
+
+	/** The files of `project` whose tree names one of `names` anywhere: the only ones that can call, reference or declare them. */
+	public static function naming(project: Array<SourceEntry>, names: Set<String>, plugin: GrammarPlugin): Array<SourceEntry> {
+		return [
+			for (item in CheckScan.parseAll(plugin, project)) if (namesAny(item.tree, names)) { file: item.file, source: item.source }
+		];
+	}
+
+	/** The reads of the callback of `slot` in `body`: the parameter itself, or its field; null when the parameter is handed on whole. */
+	private static function usesOf(
+		body: QueryNode, paramName: String, slot: CallbackSlot, tree: QueryNode, seams: CallbackSeams
+	): Null<Array<QueryNode>> {
+		final uses: Array<QueryNode> = [];
+		var whole: Bool = false;
+		walk(body, node -> {
+			if (node.kind != seams.ident || node.name != paramName) return;
+			final parent: Null<QueryNode> = TreePath.parentOf(tree, node);
+			final read: Bool = parent != null && parent.kind == seams.access && parent.children[0] == node;
+			if (!slot.field)
+				uses.push(node)
+			else if (parent != null && read && parent.name == slot.slot)
+				uses.push(parent)
+			else if (!read)
+				whole = true;
+		});
+		return whole ? null : uses;
+	}
+
+	/** The one call of the callback among `uses` and the null tests of it, or how the callee uses it otherwise. */
+	private static function callOf(
+		uses: Array<QueryNode>, body: QueryNode, slot: CallbackSlot, tree: QueryNode, seams: CallbackSeams
+	): Either<CallbackUse, CallbackCall> {
+		final invocations: Array<QueryNode> = [];
+		final tests: Array<QueryNode> = [];
+		for (use in uses) {
+			if (repeats(use, body, tree, seams)) return Left(Streaming);
+			final parent: Null<QueryNode> = TreePath.parentOf(tree, use);
+			final called: Bool = parent != null && parent.kind == seams.call && parent.children[0] == use;
+			final tested: Bool = parent != null
+				&& seams.equality.contains(parent.kind)
+				&& parent.children.exists(c -> c.kind == seams.nullLiteral);
+			if (parent == null || !(called || tested)) return Left(Refused('it hands \'${slot.slot}\' on'));
+			if (tested)
+				tests.push(parent)
+			else
+				invocations.push(parent);
+		}
+		final paths: Array<Array<BranchStep>> = invocations.map(i -> BranchPaths.of(body, i, seams.conditionals));
+		return if (invocations.length == 0)
+			Left(Refused('it never calls \'${slot.slot}\''))
+		else if (BranchPaths.mostOnOnePath(paths) > 1)
+			Left(Refused('it may call \'${slot.slot}\' more than once in one run'))
+		else if (invocations.length > 1)
+			Left(Refused('it calls \'${slot.slot}\' at more than one site'))
+		else
+			Right({ call: invocations[0], tests: tests });
+	}
+
+	/** The handoff of the callback's one call `found`: the statement calling it, under its null guard when it has one. */
+	private static function handoffOf(
+		found: CallbackCall, param: QueryNode, declared: Null<DeclaredCallback>, slot: CallbackSlot, tree: QueryNode,
+		purity: () -> Null<PurityCtx>, seams: CallbackSeams
+	): CallbackUse {
+		final value: Null<QueryNode> = found.call.children[1];
+		final stmt: Null<QueryNode> = TreePath.parentOf(tree, found.call);
+		if (value == null || found.call.children.length != 2) return Refused('it calls \'${slot.slot}\' with other than one value');
+		if (stmt == null || stmt.kind != seams.statement) return Refused('it uses what \'${slot.slot}\' returns');
+		final up: Null<QueryNode> = TreePath.parentOf(tree, stmt);
+		final host: Null<QueryNode> = up != null && seams.blocks.contains(up.kind) && up.children.length == 1
+			? TreePath.parentOf(tree, up)
+			: up;
+		final guard: Null<QueryNode> = host?.children[0];
+		final guarded: Bool = host != null && guard != null
+			&& seams.ifs.contains(host.kind)
+			&& host.children.length == 2
+			&& found.tests.contains(guard);
+		if (found.tests.exists(t -> !guarded || t != guard)) return Refused('it tests \'${slot.slot}\' outside the guard of its one call');
+		final handed: QueryNode = value;
+		final ctx: Null<PurityCtx> = guarded ? purity() : null;
+		// the fold evaluates the value for a caller that omits the callback too, so under a guard it must change nothing
+		if (guarded && (ctx == null || !PurityScan.isPure(handed, ctx)))
+			return Refused('the value handed to \'${slot.slot}\' is not provably side-effect-free');
+		final at: QueryNode = host != null && guarded ? host : stmt;
+		return Handed({
+			slot: slot,
+			param: param,
+			unit: at,
+			value: handed,
+			declared: declared
+		});
+	}
+
+	/** Add the setter `lambda` passes as `slot` when it stores into a local of the calling function that is read after the call. */
+	private static function addSetter(
+		out: Array<StoringSetter>, slot: CallbackSlot, element: QueryNode, holder: QueryNode, lambda: QueryNode, site: CallSite,
+		seams: CallbackSeams
+	): Void {
+		final stored: Null<String> = storedLocal(lambda, seams);
+		final fn: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		if (stored == null || fn == null) return;
+		final local: String = stored;
+		final callSpan: Span = spanOf(site.call);
+		final decls: Array<QueryNode> = [];
+		final reads: Array<QueryNode> = [];
+		var unclean: Int = 0;
+		walk(fn, node -> {
+			if (node.name != local || TreePath.covers(lambda, node.span)) return;
+			if (seams.locals.contains(node.kind)) {
+				decls.push(node);
+				return;
+			}
+			final parent: Null<QueryNode> = node.kind == seams.ident ? TreePath.parentOf(site.unit.tree, node) : null;
+			final written: Bool = parent != null && seams.writes.contains(parent.kind) && parent.children[0] == node;
+			if (node.kind == seams.ident && !written && spanOf(node).from >= callSpan.to)
+				reads.push(node)
+			else
+				unclean++;
+		});
+		final found: Null<QueryNode> = decls.length == 1 ? decls[0] : null;
+		if (found == null) return;
+		final decl: QueryNode = found;
+		if (reads.length == 0 || spanOf(decl).to > callSpan.from || !seams.mutableLocals.contains(decl.kind)) return;
+		out.push({
+			slot: slot,
+			element: element,
+			holder: holder,
+			local: local,
+			decl: decl,
+			reads: reads,
+			clean: unclean == 0
+		});
+	}
+
+	/** Whether `node` is a lambda that only stores its parameter. */
+	private static function isSetter(node: QueryNode, seams: CallbackSeams): Bool {
+		return seams.lambdas.contains(node.kind) && storedLocal(node, seams) != null;
+	}
+
+	/** Whether `call` passes a storing setter, as an argument or as a field of a structure argument. */
+	private static function passesSetter(call: QueryNode, seams: CallbackSeams): Bool {
+		return call.children.slice(1).exists(arg ->
+			isSetter(arg, seams)
+			|| (arg.kind == seams.objectLiteral && arg.children.exists(f -> f.children.exists(v -> isSetter(v, seams))))
+		);
+	}
+
+	/** The project function the graph resolves `call` to, when it resolves to exactly one with a body. */
+	private static function calleeOf(graph: CallGraph, unit: ParsedUnit, call: QueryNode, seams: CallbackSeams): Null<Callee> {
+		final head: Null<QueryNode> = call.children[0];
+		final targets: Array<String> = head == null ? [] : graph.callTargetsAt(unit.file, spanOf(call), spanOf(head));
+		return targets.length == 1 ? calleeById(graph, targets[0], seams) : null;
+	}
+
+	/** The callee the graph node `id` stands for, when it is one declaration with a body in a type of the project. */
+	private static function calleeById(graph: CallGraph, id: String, seams: CallbackSeams): Null<Callee> {
+		final node: Null<FnNode> = graph.node(id);
+		final declarations: Array<FnDeclaration> = graph.declarationsOf(id);
+		final name: Null<String> = node?.name;
+		if (node == null || name == null || node.isExternal || node.isBodyless || declarations.length != 1) return null;
+		final unit: Null<ParsedUnit> = unitOf(graph, declarations[0].file);
+		final fn: Null<QueryNode> = unit == null ? null : TreePath.withSpan(unit.tree, declarations[0].span);
+		final owner: Null<QueryNode> = unit == null || fn == null ? null : TreePath.parentOf(unit.tree, fn);
+		final ownerName: Null<String> = owner?.name;
+		final contained: Bool = owner != null && seams.containers.contains(owner.kind);
+		if (unit == null || fn == null || owner == null || ownerName == null || !contained) return null;
+		final lead: Array<QueryNode> = MemberKinds.precedingModifiers(fn, owner, seams.leads);
+		final shared: Bool = lead.exists(m -> m.kind == seams.staticKind);
+		final held: ParsedUnit = unit;
+		final declared: QueryNode = fn;
+		final type: QueryNode = owner;
+		final typeName: String = ownerName;
+		final member: String = name;
+		return {
+			id: id,
+			unit: held,
+			owner: type,
+			ownerName: typeName,
+			fn: declared,
+			name: member,
+			shared: shared,
+			known: shared || lead.exists(m -> m.kind == seams.privateKind)
+		};
+	}
+
+	/** The call whose site the graph records as `at`: the call itself, or the call whose callee spans it. */
+	private static function callAt(unit: ParsedUnit, at: Span, seams: CallbackSeams): Null<QueryNode> {
+		final exact: Null<QueryNode> = TreePath.withSpan(unit.tree, at, seams.call);
+		if (exact != null) return exact;
+		final head: Null<QueryNode> = TreePath.withSpan(unit.tree, at);
+		final parent: Null<QueryNode> = head == null ? null : TreePath.parentOf(unit.tree, head);
+		return parent != null && parent.kind == seams.call && parent.children[0] == head ? parent : null;
+	}
+
+	/** `<file>:<line>` of `at`, for a reason. */
+	private static function placeOf(graph: CallGraph, file: String, at: Null<Span>): String {
+		final source: String = graph.sourceOf(file) ?? '';
+		return at == null ? file : '$file:${source.lineOf(at.from)}';
+	}
+
+	/** Whether `node` only wraps its one child: an expression body, a block or a statement of one. */
+	private static function wraps(node: QueryNode, seams: CallbackSeams): Bool {
+		return node.children.length == 1
+			&& (seams.expressionBodies.contains(node.kind) || seams.blocks.contains(node.kind) || node.kind == seams.statement);
+	}
+
+	private static function slotOf(slot: String, index: Int, field: Bool): CallbackSlot {
+		return { slot: slot, index: index, field: field };
+	}
+
+	/** The local `lambda` stores its one parameter into, when its whole body is that assignment; else null. */
+	private static function storedLocal(lambda: QueryNode, seams: CallbackSeams): Null<String> {
+		final params: Array<QueryNode> = paramsOf(lambda, seams);
+		final param: Null<String> = params.length == 1 ? params[0].name : null;
+		var body: Null<QueryNode> = lambda.children[lambda.children.length - 1];
+		while (true) {
+			final at: Null<QueryNode> = body;
+			if (at == null || !wraps(at, seams)) break;
+			body = at.children[0];
+		}
+		if (param == null || body == null || body.kind != seams.assign || body.children.length != 2) return null;
+		final target: QueryNode = body.children[0];
+		final value: QueryNode = body.children[1];
+		return target.kind == seams.ident && value.kind == seams.ident && value.name == param && target.name != param ? target.name : null;
+	}
+
+	/** The typedef field `field` of the structure typedef `typeName`, when the project declares exactly one typedef so named. */
+	private static function fieldOf(
+		param: QueryNode, field: String, callee: Callee, graph: CallGraph, seams: CallbackSeams
+	): Null<DeclaredCallback> {
+		final typeName: Null<String> = param.type?.name;
+		final index: Null<SymbolIndex> = graph.index;
+		if (typeName == null || index == null) return null;
+		// the graph holds only the files naming the run's callees, so the declaration the parameter's type binds is the index's answer
+		final denoted: Array<ResolvedType> = index.refs.mayDenote(typeName, index.fileInfo(callee.unit.file), spanOf(param).from);
+		// a run scope may hold one file as a project and a library file at once: one declaring file is one declaration
+		final files: Array<String> = [];
+		for (d in denoted) files.pushUnique(d.file.file);
+		final unit: Null<ParsedUnit> = files.length == 1 ? unitOf(graph, files[0]) : null;
+		if (unit == null) return null;
+		final held: ParsedUnit = unit;
+		final declared: Array<QueryNode> = held.tree.children.filter(top ->
+			top.kind == seams.alias && top.name == SourceText.lastSegment(typeName)
+		);
+		final anon: Null<QueryNode> = declared.length == 1 && declared[0].children.length == 1 ? declared[0].children[0] : null;
+		final member: Null<QueryNode> = anon != null && anon.kind == seams.anon
+			? anon.children.find(c -> seams.fields.contains(c.kind) && c.name == field)
+			: null;
+		if (anon == null || member == null) return null;
+		final structure: QueryNode = anon;
+		final declaration: QueryNode = member;
+		return { unit: held, anon: structure, field: declaration };
+	}
+
+	/** Whether `use` runs inside a loop or a nested function of `body`, an unknown number of times. */
+	private static function repeats(use: QueryNode, body: QueryNode, tree: QueryNode, seams: CallbackSeams): Bool {
+		final path: Array<QueryNode> = TreePath.pathTo(tree, use) ?? [];
+		final from: Int = path.indexOf(body);
+		return from < 0 || path.slice(from + 1).exists(n -> seams.loops.contains(n.kind) || seams.nested.contains(n.kind));
+	}
+
+	private static function kindsOf(kinds: Null<Array<String>>): Array<String> {
+		return kinds ?? [];
+	}
+
+	/** Whether `node` or a node under it carries one of `names`. */
+	private static function namesAny(node: QueryNode, names: Set<String>): Bool {
+		final name: String = node.name ?? '';
+		return names.has(name) || node.children.exists(c -> namesAny(c, names));
+	}
+
+}

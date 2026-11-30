@@ -324,6 +324,7 @@
 			}
 		},
 		"anon-type-dup": true,
+		"callback-out-param": true,
 		"asymmetric-branch-braces": true,
 		"avoid-any": {
 			"excludePaths": [

@@ -147,7 +147,13 @@ class BuiltinFixClassCensusTest extends Test {
 
 	/** The builtins with a risky arm beside a trusted fix: the arm's findings reach the tree only through the oracle. */
 	public function testTheseAreTheRiskyArmRules(): Void {
-		Assert.same(['naming', 'prefer-final-class', 'redundant-lambda-wrapper', 'unused-import'], idsImplementing(c -> c is RiskyArm));
+		Assert.same([
+			'callback-out-param',
+			'naming',
+			'prefer-final-class',
+			'redundant-lambda-wrapper',
+			'unused-import'
+		], idsImplementing(c -> c is RiskyArm));
 	}
 
 	public function testTheseRulesDeclareNoAutofixAtAll(): Void {

@@ -5,6 +5,7 @@ import anyparse.query.CallGraph;
 import anyparse.query.CallGraphTypes;
 import anyparse.query.Reach;
 import anyparse.query.SymbolIndex;
+import anyparse.runtime.Span;
 
 /**
  * The approximate call graph behind `apq callees` / `callers` / `reach` and
@@ -18,6 +19,17 @@ class CallGraphTest extends Test {
 	public function testBareCallResolvesToSameClassMethod(): Void {
 		final g: CallGraph = graphOf(['class A { function a():Void b(); function b():Void {} }']);
 		Assert.equals(1, edges(g, 'A.a', 'A.b', Call).length);
+	}
+
+	/** A call node resolves through the edge the graph records at it, the edge spanning the call or only its callee. */
+	@:pin('control')
+	@:killer('M-GRAPH-CALL-TARGETS-NONE')
+	public function testACallNodeResolvesToTheFunctionItsEdgeNames(): Void {
+		final source: String = 'class A { function a():Void b(); function b():Void {} }';
+		final g: CallGraph = graphOf([source]);
+		final at: Int = source.indexOf('b()');
+		final file: String = g.heldFiles()[0].file;
+		Assert.same(['A.b'], g.callTargetsAt(file, new Span(at, at + 3), new Span(at, at + 1)));
 	}
 
 	public function testThisCallResolves(): Void {
@@ -1260,7 +1272,7 @@ class CallGraphTest extends Test {
 		}
 		Assert.same(['Lock.wait', 'sys.thread.Lock.wait'], waits('C.field'), 'a field');
 		Assert.same(['Lock.wait', 'sys.thread.Lock.wait'], waits('C.call'), 'a return');
-		final typeSyntax: anyparse.query.TypeSyntax.TypeSyntaxReader = new anyparse.grammar.haxe.query.HaxeQueryPlugin().typeSyntax;
+		final typeSyntax: anyparse.query.TypeSyntax.TypeSyntaxReader = new HaxeQueryPlugin().typeSyntax;
 		Assert.isNull(
 			anyparse.query.CallGraphKeys.keyedInFiles(g.types.imports, typeSyntax, ['app/Hold.hx', 'cp2/app/Hold.hx'], 'Lock'),
 			'a reader needing one type has none'

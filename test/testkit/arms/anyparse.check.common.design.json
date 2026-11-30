@@ -1978,6 +1978,168 @@
 			"find": "[equal[0]]",
 			"replace": "equal",
 			"note": "two typedefs private to other modules are reported ambiguous instead of private"
+		},
+		{
+			"name": "M-COP-FOLD-NONE",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "planOf",
+			"force": "null",
+			"note": "no finding carries its fold, so a function whose every caller passes a storing setter is reported and never rewritten"
+		},
+		{
+			"name": "M-COP-STREAM-FLAGGED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "repeats",
+			"force": "false",
+			"note": "a callback called in a loop no longer counts as a stream, so a setter handed to it is flagged as an out-parameter"
+		},
+		{
+			"name": "M-COP-OPEN-KNOWN",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "calleeById",
+			"find": "known: shared || lead.exists(m -> m.kind == seams.privateKind)",
+			"replace": "known: true",
+			"note": "an instance method anyone may call counts as one whose callers are all known, so it is offered for the fold"
+		},
+		{
+			"name": "M-COP-FORWARD-ACCEPTED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "argumentReason",
+			"force": "null",
+			"note": "a caller forwarding its own callback parameter is taken for a setter, so the fold would drop the callback it forwards"
+		},
+		{
+			"name": "M-COP-STRIPPED-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "strippedCall",
+			"force": "null",
+			"note": "a caller call without its setters is never built, so no caller can hoist the record and the fold is refused"
+		},
+		{
+			"name": "M-COP-READS-KEPT",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "readEdits",
+			"force": "null",
+			"note": "the reads of the setter local stay and its declaration stays, so the caller reads a local nothing writes any more"
+		},
+		{
+			"name": "M-COP-CUTS-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "cutsOf",
+			"force": "[]",
+			"note": "no element is cut, so the callback stays in the options type and in every call"
+		},
+		{
+			"name": "M-COP-TYPING-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "localTyping",
+			"force": "null",
+			"note": "no caller local gives the record field its type, so the fold is refused"
+		},
+		{
+			"name": "M-COP-INIT-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "initOf",
+			"force": "null",
+			"note": "the callee local starts with no value, though the callers local it replaces started with one"
+		},
+		{
+			"name": "M-COP-NAME-TAKEN",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "usesName",
+			"force": "true",
+			"note": "every callback name reads as taken in the callee body, so the fold is refused"
+		},
+		{
+			"name": "M-COP-RETURNS-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "returnsOf",
+			"force": "[]",
+			"note": "no return of the function is rewritten, so it keeps returning its old result under the record type"
+		},
+		{
+			"name": "M-COP-PLACE-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "place",
+			"find": "edit.text = after ? edit.text + text : text + edit.text;",
+			"replace": "edit.text = edit.text;",
+			"note": "text placed beside an edit is dropped, so the callee loses the locals declared before its first statement"
+		},
+		{
+			"name": "M-COP-RETURN-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "returnOf",
+			"force": "null",
+			"note": "no return of the record is built, so the fold is refused"
+		},
+		{
+			"name": "M-COP-TOP-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "topOf",
+			"force": "null",
+			"note": "the record type has no declaration to stand beside, so the fold is refused"
+		},
+		{
+			"name": "M-COP-START-ZERO",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "startOf",
+			"force": "0",
+			"note": "a run of neighbouring elements is cut from the start of the file, so the options typedef and the call lose more than the callbacks"
+		},
+		{
+			"name": "M-COP-RESERVE-DROPPED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "recordLocalOf",
+			"find": "taken.add(candidate);",
+			"replace": "taken.has(candidate);",
+			"note": "a record local name is not reserved, so a second call in the same function gets the first call's name and every read binds to it"
+		},
+		{
+			"name": "M-COP-CARRIER-SILENT",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "run",
+			"find": "declineReason: verdict.reason ?? (carrier == null ? null : 'folded by the fix at $carrier')",
+			"replace": "declineReason: verdict.reason",
+			"note": "a folded function's other findings carry neither an edit nor a reason"
+		},
+		{
+			"name": "M-COP-ONCE-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "callOf",
+			"find": "if (BranchPaths.mostOnOnePath(paths) > 1)",
+			"replace": "if (false)",
+			"note": "a callback the function may call twice in one run is not told apart from one called at two exclusive sites"
+		},
+		{
+			"name": "M-COP-PURITY-SKIPPED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "handoffOf",
+			"find": "if (guarded && (ctx == null || !PurityScan.isPure(handed, ctx)))",
+			"replace": "if (false)",
+			"note": "a guarded value with effects folds to an unconditional assignment, so it runs for a caller that omitted the callback"
+		},
+		{
+			"name": "M-COP-INIT-ANY",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "namesNothing",
+			"force": "true",
+			"note": "a caller local's initial value naming something moves into the function, where the name binds to the function's scope"
+		},
+		{
+			"name": "M-COP-FIELD-NAMES-DROPPED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "setterNames",
+			"find": "names.add(key);",
+			"replace": "{}",
+			"note": "the options fields holding a setter are not among the names the graph's files are chosen by, so an options typedef in a file of its own is not held and the function is not folded"
+		},
+		{
+			"name": "M-COP-NAMESAKE-UNASKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "fieldOf",
+			"find": "index.refs.mayDenote(typeName, index.fileInfo(callee.unit.file), spanOf(param).from)",
+			"replace": "index.refs.mayDenote(typeName, null)",
+			"note": "the options type is looked up by its simple name alone, so a namesake typedef in another package makes it ambiguous and stops the fold"
 		}
 	]
 }

@@ -74,6 +74,10 @@ final class RefusingConstructs implements Constructs {
 		return _members.contains(name) ? null : _inner.qualified(owner, name);
 	}
 
+	public function reference(name: String): Null<Built> {
+		return _inner.reference(name);
+	}
+
 	public function call(callee: Built, args: Array<Built>): Null<Built> {
 		return _inner.call(callee, args);
 	}

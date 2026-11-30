@@ -164,6 +164,9 @@ interface Constructs {
 	/** The member `name` of `owner`, a type or a value. */
 	public function qualified(owner: Built, name: String): Null<Built>;
 
+	/** The value named `name`, read as an expression. Null when `name` is no identifier. */
+	public function reference(name: String): Null<Built>;
+
 	/** A call of `callee` with `args`. */
 	public function call(callee: Built, args: Array<Built>): Null<Built>;
 

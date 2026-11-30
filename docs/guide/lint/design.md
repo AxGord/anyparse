@@ -53,6 +53,41 @@ written order, whitespace aside — so a structure differing in one optional fie
 fields in another order, is left as it is. The files that change are written together or not at all. A
 module already at that path is never overwritten: the finding stays a report.
 
+## `callback-out-param`
+
+A call to a function of the project where an argument, or a field of a structure argument, is a lambda whose whole body
+stores its parameter into a local of the calling function that is read after the call: the function's results leave through
+out-parameters instead of its return value. `Info`, DEFAULT OFF, a risky cross-file fix: with a `compilerOracle` the fold is
+typechecked and reverted when the project does not build; with none the rule only reports.
+
+```haxe
+var total:Null<Int> = null;
+final status:Int = Lib.run({id: 1, counted: sum -> total = sum});
+trace(status, total);
+// -> final r = Lib.run({id: 1});
+//    final status:Int = r.result;
+//    trace(status, r.counted);
+```
+
+A callback the function calls inside a loop or inside a nested function runs an unknown number of times — a stream, such as
+a progress printer — and is never flagged.
+
+The fix folds the function when every caller is known and agrees: the function is static or private, the project's call
+graph (the one `hxq callers` reads) resolves every call of its name to it and names it nowhere as a value, the whole
+project is indexed (`resolutionRoots`) and every caller is in the lint run, every caller passes each callback as
+such a setter or omits it, the setter's local is read only after the call and in the call's block, and the function calls
+each callback at one site (bare or under an `if (cb != null)` guard), outside any loop, with one value. Under a guard the
+value must be provably side-effect-free, since after the fold it is computed for a caller that omitted the callback too;
+and the callers' local must start from a value that names nothing (a literal, `null`), since that value moves into the
+function. The function then returns a typedef `<Name>Result` beside its type, holding `result` (what it returned before,
+absent when it returned nothing) and one field per callback, typed as the callers' locals are; the callback leaves its
+parameter list or its options typedef, and each call statement turns into `final r = f(…)` with every read of the local
+becoming `r.<callback>`; a second such call in the same function gets `r1`, and so on. A caller that omits the callbacks
+reads `f(…).result`. Anything else is reported with the reason after `report-only:` — a caller that
+forwards its own callback parameter, an instance method anyone may call, a function handing the callback or its options on,
+a function that may call the callback more than once in one run or calls it at two sites. Every other call of a folded
+function names the one whose fix carries the fold (`folded by the fix at <file>:<line>`).
+
 ## `complexity`
 
 a function whose cyclomatic complexity exceeds the threshold — the built-in default (20), or a `CyclomaticComplexity` max adapted from a project's `checkstyle.json` (decision points: `if`/`while`/`for`/`catch`/`&&`/`||`/`?:`/`??`, plus a `switch` counted ONCE — cognitive-complexity style, identified by `RefShape.switchKinds` — rather than once per `case`, so a flat dispatcher / arg-parser is not a false hotspot; branches nested inside case BODIES still count) — report-only

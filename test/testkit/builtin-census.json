@@ -9,6 +9,7 @@
 	"avoid-dynamic",
 	"avoid-haxe-json",
 	"c-precedence-trap",
+	"callback-out-param",
 	"case-pattern-separator",
 	"catch-dynamic",
 	"collapse-nested-switch",

@@ -18346,6 +18346,13 @@
 			"find": " ?? plugin.refShape().listSeparator",
 			"replace": "",
 			"note": "a grammar that builds no constructs states its separator in its shape, so an insert into its list refuses once the shape is not read"
+		},
+		{
+			"name": "M-GRAPH-CALL-TARGETS-NONE",
+			"type": "anyparse.query.CallGraph",
+			"method": "callTargetsAt",
+			"force": "[]",
+			"note": "a call node resolves to no function though the graph holds its call edge"
 		}
 	]
 }

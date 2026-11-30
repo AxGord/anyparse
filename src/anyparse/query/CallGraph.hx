@@ -500,6 +500,18 @@ final class CallGraph {
 	}
 
 	/**
+	 * The functions the graph resolved the call spanning `call` in `file` to: the one answer to "which functions does this
+	 * call node run". A call edge records either the whole call or its callee (`callee`), so both spans name the call.
+	 */
+	public function callTargetsAt(file: String, call: Span, callee: Span): Array<String> {
+		final from: Null<String> = functionAt(file, call.from);
+		return from == null ? [] : [ for (edge in outEdges(from)) {
+			final site: Null<Span> = edge.span;
+			if (edge.kind == Call && site != null && site.from == call.from && (site.to == call.to || site.to == callee.to)) edge.to;
+		} ];
+	}
+
+	/**
 	 * The written bounds of type parameter `name` as `id` sees it: a function, its own or an enclosing one's (a lambda's) or —
 	 * unless `functionsOnly` — its type's; a type, its own (empty if declarations differ). Empty if unbounded, null for none.
 	 */
