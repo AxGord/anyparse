@@ -68,6 +68,17 @@ Set `APQ_READ_ONLY` to anything but empty or `0` and every write or delete the C
 
 The registry is `anyparse.query.cli.CliRegistry`; `apq --help` prints it. The tables below list every registered command with its synopsis as `--help` prints it; the contract paragraphs that follow cover what `--help` does not say. `show` is an alias of `source` for a sandbox that vetoes that word.
 
+### Where a new command goes
+
+Before a new `hxq` command, ask in this order and stop at the first yes:
+
+1. Is it an option of an existing command? A friction a slice finds becomes an option, never a new top-level subcommand.
+2. Is it a lint rule's own `fix()`? A mechanical rewrite of a finding lives in the rule.
+3. Is it this repo's own tooling (suite, battery, mutation, corpus drills)? Then it is a `bin/dev.js` subcommand on `tools/src/dev`.
+4. Only then a new `hxq` command, and its line names the question no existing command answers and who asks it (`hxq owner` first).
+
+A one-off migration is never a command. A queue line states the problem and the evidence it recurs, never the tool's name or form; the worker picks the owner.
+
 ### Read-only walkers
 
 Multi-file by construction: every scope argument is a file, a directory (walked recursively for `.hx`) or a glob resolved in-process (§ "Input path forms"). Output is grouped by file (`<file>:` then indented `<line>:<col>: <hit>`); `--flat` gives one `<file>:<line>:<col>: <hit>` per line. Every walker caps at 500 hits without `--limit N` and says so. An unparseable file is skipped, and `self-status` is the command that lists the skipped set.
