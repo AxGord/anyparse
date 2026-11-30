@@ -5710,3 +5710,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
 - merge-file stays in hxq, not bin/dev.js: git runs a merge driver as a standalone executable and it merges any project's grammar files; dev.js is this repo's tooling → HXQ-COMMAND-SURFACE-AUDIT
 - registry-follow stays a command: its library MemberRegistryRename is called by rename and every write op, the command is its standalone twin; its 26 upkeep lines come from arm fragments being text → HXQ-COMMAND-SURFACE-AUDIT
 - show/source are not an overlap to merge: a shell sandbox vetoes the word source (show 34550 vs source 7474 calls in 3 weeks); keep both names, list once, document show → HXQ-COMMAND-SURFACE-AUDIT
+- mutation-schema needs no engine spawn: dev.js already links HaxeQueryPlugin (Binaries, MutationArm, Probe, ParseProf), so it composes in-process and the hxq command goes → HXQ-COMMAND-SURFACE-AUDIT
