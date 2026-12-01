@@ -125,6 +125,26 @@ class PreferNullCoalescingCheckTest extends Test {
 		Assert.equals(0, violations(wrap('x != null ? x.ok : false')).length);
 	}
 
+	/** Under null safety the compiler rejects `??` over a switch of two or more patterns; the ternary it replaces compiles. */
+	@:pin('control')
+	@:killer('M-PNC-STRICT-SWITCH-ALLOWED')
+	public function testMultiPatternSwitchFallbackUnderNullSafetyNotFlagged(): Void {
+		Assert.equals(0, violations(switchFallback('@:nullSafety ', 'case 1: true;\n\t\t\tcase 2: false;')).length);
+	}
+
+	public function testSinglePatternSwitchFallbackUnderNullSafetyStillFlagged(): Void {
+		Assert.equals(1, violations(switchFallback('@:nullSafety ', 'case 1: true;')).length);
+	}
+
+	public function testMultiPatternSwitchFallbackWithoutNullSafetyStillFlagged(): Void {
+		Assert.equals(1, violations(switchFallback('', 'case 1: true;\n\t\t\tcase 2: false;')).length);
+	}
+
+	private function switchFallback(scope: String, cases: String): String {
+		return '${scope}class C {\n\tfunction f(a:Null<Bool>, d:Int):Bool {\n\t\treturn a != null ? a : switch d {\n\t\t\t$cases\n'
+			+ '\t\t\tcase _: false;\n\t\t};\n\t}\n}';
+	}
+
 	private function wrap(expr: String): String {
 		return 'class C {\n\tfunction f():Void {\n\t\tvar x = $expr;\n\t}\n}';
 	}

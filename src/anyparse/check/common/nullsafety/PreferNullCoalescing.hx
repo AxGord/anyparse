@@ -3,6 +3,7 @@ package anyparse.check.common.nullsafety;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.Check.VersionGated;
 import anyparse.check.common.control.BranchChain;
+import anyparse.query.BoolExprShape;
 import anyparse.query.MemberKinds;
 import anyparse.query.NodeShape;
 import anyparse.query.ParenGuard;
@@ -126,6 +127,22 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 	}
 
 	/**
+	 * Whether `cond ? thenBranch : elseBranch`, standing at `site`, is a null guard this rule rewrites to
+	 * `??` — every gate `run` applies, so the answer to "does `??` take this" is the one this rule gives.
+	 * `prefer-ternary-return` asks it of an `if (x != null) return x; return <statement-like>;` pair before
+	 * it exempts that pair from its statement-like refusal.
+	 */
+	public static function foldsGuard(
+		cond: QueryNode, thenBranch: QueryNode, elseBranch: QueryNode, source: String, root: QueryNode, site: Span, shape: RefShape,
+		declaredTypes: Null<Map<Int, String>>
+	): Bool {
+		final seams: Null<Seams> = seamsOf(shape);
+		if (seams == null) return false;
+		final res: Null<{ guarded: QueryNode, fallback: QueryNode }> = guardOf(cond, thenBranch, elseBranch, source, seams);
+		return res != null && !declines(res.fallback, site, root, shape, declaredTypes);
+	}
+
+	/**
 	 * Walk `node`; flag the outermost null-guard ternary and STOP — a nested one inside it
 	 * would yield an overlapping fix, and is caught on the next `--fix` iteration once the
 	 * outer rewrite has re-parsed.
@@ -173,9 +190,38 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 		);
 		if (res == null) return null;
 		final span: Null<Span> = ternary.span;
-		return declaredTypes != null && span != null
-			&& TypeResolver.isInferenceFragileNullGuard(res.fallback, span, root, shape, declaredTypes)
-			? null : res;
+		return span == null || !declines(res.fallback, span, root, shape, declaredTypes) ? res : null;
+	}
+
+	/** Whether `??` over `fallback` at `site` is refused: null safety would reject it, or its inferred type would flip. */
+	private static function declines(
+		fallback: QueryNode, site: Span, root: QueryNode, shape: RefShape, declaredTypes: Null<Map<Int, String>>
+	): Bool {
+		return strictRejectsCoalescing(fallback, site, root, shape)
+			|| (declaredTypes != null && TypeResolver.isInferenceFragileNullGuard(fallback, site, root, shape, declaredTypes));
+	}
+
+	/**
+	 * Whether `??` over `fallback` at `site` would be rejected by strict null safety: a `switch` with two or
+	 * more non-catch-all patterns as the operand makes the compiler read the whole `??` as nullable, while the
+	 * ternary it replaces is accepted.
+	 */
+	private static function strictRejectsCoalescing(fallback: QueryNode, site: Span, root: QueryNode, shape: RefShape): Bool {
+		final switchKinds: Null<Array<String>> = shape.switchKinds;
+		final metaName: Null<String> = shape.nullSafetyMetaName;
+		final subject: QueryNode = BoolExprShape.unwrapParens(fallback, shape.parenKind);
+		if (switchKinds == null || metaName == null || !switchKinds.contains(subject.kind)) return false;
+		var patterns: Int = 0;
+		for (arm in subject.children) if (arm.kind == shape.caseBranchKind) for (p in arm.children) {
+			if (p.kind == shape.plainCasePatternKind && !isWildcardPattern(p, shape)) patterns++;
+		}
+		return patterns >= 2 && TypeResolver.nullSafetyActiveAt(root, site, metaName, shape.nullSafetyDisableArg);
+	}
+
+	private static function isWildcardPattern(pattern: QueryNode, shape: RefShape): Bool {
+		return pattern.children.length == 1
+			&& pattern.children[0].kind == shape.identKind
+			&& pattern.children[0].name == shape.wildcardPatternName;
 	}
 
 	/** Whether `node`'s subtree contains any of `unsafeKinds` (a binding-write or a call). */

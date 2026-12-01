@@ -7,6 +7,7 @@ import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.NegatedCondition.InversionSeams;
 import anyparse.check.common.control.NegatedCondition.InversionSite;
 import anyparse.check.common.expressions.MixedLogicalParens;
+import anyparse.check.common.nullsafety.PreferNullCoalescing;
 import anyparse.query.BoolExprShape;
 import anyparse.query.BooleanLogic.BooleanLogicSupport;
 import anyparse.query.CanonicalEdit;
@@ -47,6 +48,9 @@ private typedef TernaryMatch = {
 	var nextReturn: QueryNode;
 	var retType: Null<String>;
 };
+
+/** Whether `prefer-null-coalescing` takes the null guard `cond`/`then`/`else` of an `if` standing at the span. */
+private typedef GuardFold = (cond: QueryNode, thenValue: QueryNode, elseValue: QueryNode, site: Span) -> Bool;
 
 /** What `buildEdit` needs beyond the match: the lexical regions, the grammar, the negation site and the boolean-form seams. */
 private typedef Rebuild = {
@@ -147,7 +151,7 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 			(entry, tree, seams, violations) ->
 				walk(
 					violations, entry.file, entry.source, tree, seams, null,
-					SourceComments.collectCommentTokens(plugin.lexicalRegions(entry.source))
+					SourceComments.collectCommentTokens(plugin.lexicalRegions(entry.source)), guardFold(entry.source, tree, plugin)
 				),
 			CheckScan.parseBranchAwareOrNull
 		);
@@ -189,7 +193,10 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 			site: site,
 			boolean: booleanForm(source, tree, file, plugin, _resolveConfig, seams.shape, index)
 		};
-		collectFixes(tree, source, seams, null, flagged, edits, SourceComments.collectCommentTokens(regions), rebuild);
+		collectFixes(
+			tree, source, seams, null, flagged, edits, SourceComments.collectCommentTokens(regions), rebuild,
+			guardFold(source, tree, plugin)
+		);
 		final kept: Array<{ span: Span, text: String }> = CanonicalEdit.dropContainedEdits(
 			edits.map(edit -> { span: edit.span, text: edit.text })
 		);
@@ -203,6 +210,18 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 		);
 	}
 
+	/** The `prefer-null-coalescing` question for the file `tree` was parsed from, with that rule's own gates. */
+	private static function guardFold(source: String, tree: QueryNode, plugin: GrammarPlugin): GuardFold {
+		final shape: RefShape = plugin.refShape();
+		final declaredTypes: Null<Map<Int, String>> = RunScan.typeInfoOf(plugin)?.declaredTypes(source);
+		return PreferNullCoalescing.foldsGuard.bind(_, _, _, source, tree, _, shape, declaredTypes);
+	}
+
+	private static function foldsToCoalescing(fold: GuardFold, ifNode: QueryNode, thenValue: QueryNode, elseValue: QueryNode): Bool {
+		final site: Null<Span> = ifNode.span;
+		return site != null && fold(ifNode.children[0], thenValue, elseValue, site);
+	}
+
 	/**
 	 * Walk `node`; at each block flag the direct-child `if`/`return` pairs. `retType` is the
 	 * source of the nearest enclosing function's explicit return type (null when it declares
@@ -211,13 +230,13 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 	 */
 	private static function walk(
 		out: Array<Violation>, file: String, source: String, node: QueryNode, s: Seams, retType: Null<String>,
-		comments: Array<{ from: Int, to: Int, isLine: Bool }>
+		comments: Array<{ from: Int, to: Int, isLine: Bool }>, fold: GuardFold
 	): Void {
 		final childRetType: Null<String> = childReturnType(node, source, s, retType);
 		if (s.support.blockKinds().contains(node.kind)) {
 			final kids: Array<QueryNode> = node.children;
 			for (i in 0...kids.length) {
-				final match: Null<TernaryMatch> = pairAt(kids, i, s, retType, source, comments);
+				final match: Null<TernaryMatch> = pairAt(kids, i, s, retType, source, comments, fold);
 				if (match == null) continue;
 				final span: Null<Span> = match.ifNode.span;
 				if (span != null) out.push({
@@ -229,19 +248,19 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 				});
 			}
 		}
-		for (c in node.children) walk(out, file, source, c, s, childRetType, comments);
+		for (c in node.children) walk(out, file, source, c, s, childRetType, comments, fold);
 	}
 
 	/** Mirror `walk` — including its `retType` rebinding: collect one replacement edit per flagged `if`/`return` pair. */
 	private static function collectFixes(
 		node: QueryNode, source: String, s: Seams, retType: Null<String>, flagged: Array<String>, edits: Array<CarryingEdit>,
-		comments: Array<{ from: Int, to: Int, isLine: Bool }>, rebuild: Rebuild
+		comments: Array<{ from: Int, to: Int, isLine: Bool }>, rebuild: Rebuild, fold: GuardFold
 	): Void {
 		final childRetType: Null<String> = childReturnType(node, source, s, retType);
 		if (s.support.blockKinds().contains(node.kind)) {
 			final kids: Array<QueryNode> = node.children;
 			for (i in 0...kids.length) {
-				final match: Null<TernaryMatch> = pairAt(kids, i, s, retType, source, comments);
+				final match: Null<TernaryMatch> = pairAt(kids, i, s, retType, source, comments, fold);
 				if (match == null) continue;
 				final ifSpan: Null<Span> = match.ifNode.span;
 				if (!(ifSpan != null && flagged.contains('${ifSpan.from}:${ifSpan.to}'))) continue;
@@ -249,7 +268,7 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 				if (edit != null) edits.push(edit);
 			}
 		}
-		for (c in node.children) collectFixes(c, source, s, childRetType, flagged, edits, comments, rebuild);
+		for (c in node.children) collectFixes(c, source, s, childRetType, flagged, edits, comments, rebuild, fold);
 	}
 
 	/**
@@ -258,7 +277,7 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 	 */
 	private static function pairAt(
 		kids: Array<QueryNode>, i: Int, s: Seams, retType: Null<String>, source: String,
-		comments: Array<{ from: Int, to: Int, isLine: Bool }>
+		comments: Array<{ from: Int, to: Int, isLine: Bool }>, fold: GuardFold
 	): Null<TernaryMatch> {
 		final shape: RefShape = s.shape;
 		final returnKind: String = s.returnKind;
@@ -295,7 +314,9 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 		// A STATEMENT-LIKE value (an `if` used as a value, a `switch`, a `try`, a `throw`, a block)
 		// blocks the pair for the same reason the boolean arm already refuses one: a ternary whose
 		// branch is a four-line `if` / `else if` / `else` chain is not more readable than the two
-		// statements it replaced.
+		// statements it replaced. A null guard `prefer-null-coalescing` takes is exempt: its ternary is only a stop on
+		// the way to `x ?? <value>`, which reads flat whatever the operand is. A guard that rule declines would stay
+		// the ternary, so it keeps the refusal.
 		// A bool-literal-vs-non-provably-Bool pair collapses to a "stuck" boolean ternary
 		// (`cond ? true : g()`) that simplify-boolean-ternary cannot reduce without a typer
 		// — uglier than the guard. Leave it: a fully-reducible boolean guard chain is
@@ -305,8 +326,10 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 		return BoolExprShape.refusesNullNarrowingBoolCollapse(thenValue, elseValue, ifNode.children[0], shape)
 			|| BoolExprShape.pendingBooleanTernaryTail(thenValue, shape)
 			|| BoolExprShape.pendingBooleanTernaryTail(elseValue, shape)
-			|| BoolExprShape.statementLikeValue(thenValue, shape)
-			|| BoolExprShape.statementLikeValue(elseValue, shape)
+			|| (
+				!foldsToCoalescing(fold, ifNode, thenValue, elseValue)
+				&& (BoolExprShape.statementLikeValue(thenValue, shape) || BoolExprShape.statementLikeValue(elseValue, shape))
+			)
 			|| isStuckBooleanCollapse(thenValue, elseValue, shape, retType)
 			|| strandsCascadeComment(
 				// BEFORE the cascade claim, because it answers from spans this frame already has while

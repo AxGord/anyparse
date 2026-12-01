@@ -572,6 +572,20 @@
 			"find": "if (answer != null) kept.push(",
 			"replace": "kept.push(",
 			"note": "a call whose method no module lists, or that binds no module, is flagged as a null fallback the guard replaces"
+		},
+		{
+			"name": "M-PTR-NULL-GUARD-NEVER",
+			"type": "anyparse.check.common.nullsafety.PreferNullCoalescing",
+			"method": "foldsGuard",
+			"force": "false",
+			"note": "no pair reads as a null guard, so prefer-ternary-return keeps refusing a guard before a statement-like return and the chain never reaches ??"
+		},
+		{
+			"name": "M-PNC-STRICT-SWITCH-ALLOWED",
+			"type": "anyparse.check.common.nullsafety.PreferNullCoalescing",
+			"method": "strictRejectsCoalescing",
+			"force": "false",
+			"note": "a switch fallback with several patterns under an active null-safety scope is no longer declined, so the fix writes a ?? the compiler rejects"
 		}
 	]
 }
