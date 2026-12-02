@@ -12,9 +12,11 @@ import anyparse.query.Constructs.TypeHeader;
 import anyparse.query.Constructs.TypeKind;
 import anyparse.query.FormatFixedPoint.FormatFixedPointResult;
 import anyparse.query.ImportSpelling.ImportSpelled;
+import anyparse.query.RefactorSupport.TypeDeclMatch;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Span;
 import haxe.Exception;
+import haxe.ds.Either;
 
 using anyparse.util.Arrays;
 using Lambda;
@@ -26,14 +28,15 @@ using Lambda;
  * (qualified or simple type refs) shape the declaration; `underlying` /
  * `fromList` / `toList` shape an `abstract`. `ifaceSimple` / `ifaceModule` /
  * `ifaceSource` are set together for `--implements` on a class. `fields` are
- * verbatim `--field` member texts; `bodiesRaw` is the raw `--bodies` payload
- * (method bodies + the reserved `@@ imports` / `@@ doc`).
+ * built members (`NewFile.fieldsOf` builds them from caller texts), so no
+ * caller hands the module Haxe it spelled itself; `bodiesRaw` is the raw
+ * `--bodies` payload (method bodies + the reserved `@@ imports` / `@@ doc`).
  */
 typedef NewFileSpec = {
 
 	var className: String;
 	var pkg: String;
-	var fields: Array<String>;
+	var fields: Array<Built>;
 
 	@:optional
 	var kind: String;
@@ -113,6 +116,9 @@ typedef NewFileResult = { var result: EditResult; var stubbed: Array<String>; }
 @:nullSafety(Strict)
 final class NewFile {
 
+	/** The structure alias kind: its members are structure fields, never an `@@ members` block. */
+	public static final TYPEDEF_KIND: String = 'typedef';
+
 	/** Body emitted for an interface method the caller left unfilled. */
 	private static final STUB: String = 'throw new haxe.exceptions.NotImplementedException();';
 
@@ -126,9 +132,6 @@ final class NewFile {
 	private static final CLASS_KIND: String = 'class';
 
 	private static final INTERFACE_KIND: String = 'interface';
-
-	/** The structure alias kind: its members are structure fields, never an `@@ members` block. */
-	private static final TYPEDEF_KIND: String = 'typedef';
 
 	/** Type kinds that carry a `@:nullSafety(Strict)` meta (class / interface). */
 	private static final NULL_SAFE_KINDS: Array<String> = [CLASS_KIND, INTERFACE_KIND];
@@ -160,6 +163,9 @@ final class NewFile {
 		'FinalDecl'
 	];
 
+	/** The refusal of a grammar whose plugin builds no constructs. */
+	private static final NO_CONSTRUCTS: String = 'this grammar builds no constructs, so it cannot assemble a module';
+
 	/**
 	 * Build + canonicalise a new module from `spec`. Returns the canonical
 	 * source in `result` (`Ok`) plus the method names that received the
@@ -173,7 +179,7 @@ final class NewFile {
 		final specError: Null<String> = validateSpec(spec, kind, extendsList);
 		if (specError != null) return err(specError);
 		final constructs: Null<Constructs> = plugin.constructs();
-		if (constructs == null) return err('this grammar builds no constructs, so it cannot assemble a module');
+		if (constructs == null) return err(NO_CONSTRUCTS);
 
 		final bodies: Map<String, String> = [];
 		final imports: Array<Built> = [];
@@ -191,22 +197,21 @@ final class NewFile {
 		final stubbed: Array<String> = [];
 		final ifaceError: Null<String> = implementInterface(spec, plugin, constructs, bodies, imports, members, stubbed);
 		if (ifaceError != null) return err(ifaceError);
+		for (field in spec.fields) members.push(field);
 		// An empty `@@ members` block adds nothing, as no block does.
-		final written: Array<String> = freeMembers == null || freeMembers.trim() == '' ? spec.fields : spec.fields.concat([freeMembers]);
-		final memberError: Null<String> = copyMembers(constructs, kind, written, members);
-		if (memberError != null) return err(memberError);
-
-		// A class with no superclass and no constructor cannot be `new`'d (Haxe
-		// has no implicit constructor); auto-emit one. A subclass inherits its
-		// super's constructor, so do NOT auto-emit when `extends` is present.
-		if (kind == CLASS_KIND && extendsList.length == 0 && !written.exists(m -> m.indexOf('function new(') >= 0)) {
-			final ctor: Null<Built> = constructorOf(plugin, constructs);
-			if (ctor == null) return err('the grammar builds no constructor for `${spec.className}`');
-			members.unshift(ctor);
+		if (freeMembers != null && freeMembers.trim() != '') {
+			final memberError: Null<String> = copyMembers(constructs, kind, [freeMembers], members);
+			if (memberError != null) return err(memberError);
 		}
 
-		final declared: Null<Built> = constructs.declaredType(header, members);
-		if (declared == null) return err('the grammar builds no $kind `${spec.className}` of these members');
+		// A class with no superclass cannot be `new`'d without a constructor (Haxe
+		// has no implicit one); a subclass inherits its super's.
+		final declared: Built = switch declaredOf(
+			spec, plugin, constructs, header, kind == CLASS_KIND && extendsList.length == 0, members
+		) {
+			case Left(message): return err(message);
+			case Right(built): built;
+		};
 		final module: Null<Built> = constructs.module(spec.pkg, dedup(imports), classDoc, [declared]);
 		return module == null
 			? err('the grammar builds no module declaring `${spec.className}` with these imports and doc')
@@ -254,6 +259,26 @@ final class NewFile {
 				'the writer cannot settle this content, so no file was created (${settled.failure})'
 				+ ' — write it with ordinary tools and report the construct'
 			);
+	}
+
+	/** A no-arg constructor with an empty body and the `access` modifier, named as the grammar names a constructor. */
+	public static function constructorOf(plugin: GrammarPlugin, constructs: Constructs, access: Modifier): Null<Built> {
+		final name: Null<String> = plugin.refShape().constructorName;
+		final body: Null<Built> = constructs.block([]);
+		return name == null || body == null ? null : constructs.member([access], Method([]), name, null, body);
+	}
+
+	/**
+	 * A new module's fields from caller texts, each copied whole as the construct the type `kind` holds (a typedef's
+	 * structure field, an enum's cases, a class's members): the one answer to "which built fields do these texts make
+	 * for a new module". `Left` names the text the grammar reads no field in.
+	 */
+	public static function fieldsOf(texts: Array<String>, kind: Null<String>, plugin: GrammarPlugin): Either<String, Array<Built>> {
+		final constructs: Null<Constructs> = plugin.constructs();
+		if (constructs == null) return Left(NO_CONSTRUCTS);
+		final fields: Array<Built> = [];
+		final error: Null<String> = copyMembers(constructs, kind ?? CLASS_KIND, texts, fields);
+		return error == null ? Right(fields) : Left(error);
 	}
 
 	/** Wrap an error message as a stub-free `NewFileResult`. */
@@ -368,13 +393,6 @@ final class NewFile {
 	private static function copiedWhole(constructs: Constructs, text: String, kind: ConstructKind): Null<Built> {
 		final trimmed: String = text.trim();
 		return constructs.copied(trimmed, new Span(0, trimmed.length), kind);
-	}
-
-	/** The public no-argument constructor with an empty body; null when the grammar names no constructor or refuses it. */
-	private static function constructorOf(plugin: GrammarPlugin, constructs: Constructs): Null<Built> {
-		final name: Null<String> = plugin.refShape().constructorName;
-		final body: Null<Built> = constructs.block([]);
-		return name == null || body == null ? null : constructs.member([Public], Method([]), name, null, body);
 	}
 
 	/**
@@ -517,7 +535,6 @@ final class NewFile {
 		return spelled == null || spelled.path == '' || !ImportSpelling.isModulePath(spelled.path) ? null : spelled;
 	}
 
-
 	/**
 	 * The `@@ <key>` section's content, removed from `bodies` so the remaining entries are
 	 * method bodies and nothing else — the reserved sections are read out one by one and
@@ -599,6 +616,33 @@ final class NewFile {
 		for (key in bodies.keys()) if (!methodNames.contains(key))
 			return '@@ $key names no method on $ifaceSimple (have: ${methodNames.join(', ')})';
 		return null;
+	}
+
+	/**
+	 * The declared type of `members`; when `constructible` and they declare no constructor, a public no-arg one
+	 * leads them. Whether they declare one is read off the parsed declaration, never off the members' text.
+	 */
+	private static function declaredOf(
+		spec: NewFileSpec, plugin: GrammarPlugin, constructs: Constructs, header: TypeHeader, constructible: Bool, members: Array<Built>
+	): Either<String, Built> {
+		final noMembers: String = 'the grammar builds no ${spec.kind ?? CLASS_KIND} `${spec.className}` of these members';
+		final own: Null<Built> = constructs.declaredType(header, members);
+		if (own == null) return Left(noMembers);
+		if (!constructible || declaresMember(plugin, own, spec.className, plugin.refShape().constructorName)) return Right(own);
+		final ctor: Null<Built> = constructorOf(plugin, constructs, Public);
+		if (ctor == null) return Left('the grammar builds no constructor for `${spec.className}`');
+		final led: Array<Built> = [ctor];
+		final declared: Null<Built> = constructs.declaredType(header, led.concat(members));
+		return declared == null ? Left(noMembers) : Right(declared);
+	}
+
+	/** Does the type `typeName` that `declared` builds declare a member named `name`, in any branch? */
+	private static function declaresMember(plugin: GrammarPlugin, declared: Built, typeName: String, name: Null<String>): Bool {
+		final source: String = declared.text;
+		final tree: Null<QueryNode> = name == null ? null : ParseGate.parseOrNull(plugin, source);
+		final decl: Null<TypeDeclMatch> = tree == null ? null : RefactorSupport.uniqueTypeDeclNamed(tree, typeName);
+		return name != null && decl != null
+			&& MemberBranchScan.declaresMemberNamed(decl, plugin.refShape(), source, name, plugin.lexicalRegions.bind(source));
 	}
 
 }

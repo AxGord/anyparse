@@ -170,13 +170,16 @@ final class ExtractConstant {
 		moduleExists: Bool, moduleSource: Null<String>, modulePkg: String, moduleClass: String, modulePath: String, name: String,
 		member: Built, reformat: Bool, plugin: GrammarPlugin, ?optsJson: String
 	): EditResult {
-		if (!moduleExists) return switch NewFile.create(
-			{ className: moduleClass, pkg: modulePkg, fields: [member.text, 'private function new() {}'] }, plugin, optsJson
-		)
-			.result {
-			case Ok(text): Ok(text);
-			case Err(message): Err('module: $message');
-		};
+		if (!moduleExists) {
+			// The holder of constants is never instantiated, so its constructor is private.
+			final constructs: Null<Constructs> = plugin.constructs();
+			final ctor: Null<Built> = constructs == null ? null : NewFile.constructorOf(plugin, constructs, Private);
+			if (ctor == null) return Err('module: the grammar builds no constructor for `$moduleClass`');
+			return switch NewFile.create({ className: moduleClass, pkg: modulePkg, fields: [member, ctor] }, plugin, optsJson).result {
+				case Ok(text): Ok(text);
+				case Err(message): Err('module: $message');
+			};
+		}
 
 		if (moduleSource == null) return Err('module "$modulePath" is marked existing but no source was provided');
 		final existing: String = moduleSource;

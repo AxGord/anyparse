@@ -6,10 +6,50 @@ import sys.io.File;
 #end
 import anyparse.query.Cli;
 import anyparse.query.NewFile;
+import haxe.ds.Either;
 import unit.check.haxe.expressions.RefusingConstructsPlugin;
 import unit.cli.CliFixture;
 
 using StringTools;
+
+/** A `NewFileSpec` as a test writes it: its fields as the texts a `--field` carries. */
+typedef NewFileTexts = {
+
+	final className: String;
+	final pkg: String;
+	final fields: Array<String>;
+
+	@:optional
+	final kind: String;
+
+	@:optional
+	final isFinal: Bool;
+
+	@:optional
+	final extendsList: Array<String>;
+
+	@:optional
+	final underlying: String;
+
+	@:optional
+	final fromList: Array<String>;
+
+	@:optional
+	final toList: Array<String>;
+
+	@:optional
+	final ifaceSimple: String;
+
+	@:optional
+	final ifaceModule: String;
+
+	@:optional
+	final ifaceSource: String;
+
+	@:optional
+	final bodiesRaw: String;
+
+}
 
 /**
  * Probe for `apq new` — deterministic file creation. The bulk drives
@@ -698,8 +738,8 @@ class NewFileSliceTest extends Test {
 	@:killer('M-NEWFILE-SETTLE-UNFORMATTED')
 	public function testACreatedModuleIsAFormatterFixedPoint(): Void {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
-		for (spec in [
-			({ className: 'C', pkg: 'p', fields: ['public var a :Int;', 'public function f( ):Void {}'] }: NewFileSpec),
+		final specs: Array<NewFileTexts> = [
+			{ className: 'C', pkg: 'p', fields: ['public var a :Int;', 'public function f( ):Void {}'] },
 			{
 				className: 'E',
 				pkg: 'p',
@@ -719,8 +759,9 @@ class NewFileSliceTest extends Test {
 				underlying: 'Int',
 				fields: ['public function double( ):Int return this*2;']
 			}
-		]) {
-			final text: String = okText(NewFile.create(spec, plugin));
+		];
+		for (spec in specs) {
+			final text: String = okText(create(spec));
 			Assert.equals(text, plugin.writeRoundTrip(text), spec.className);
 		}
 	}
@@ -748,8 +789,45 @@ class NewFileSliceTest extends Test {
 		);
 	}
 
-	private inline function create(spec: NewFileSpec): NewFileResult {
-		return NewFile.create(spec, new HaxeQueryPlugin());
+	/**
+	 * Whether the fields declare a constructor is read off the built declaration, not off their text: a field that only
+	 * spells `function new(` inside a string still gets the constructor, a constructor under `#if` gets no second one.
+	 */
+	@:pin('control')
+	@:killer('M-NEWFILE-CONSTRUCTOR-BY-TEXT')
+	public function testTheConstructorIsReadOffTheDeclaration(): Void {
+		final spelled: String = okText(
+			create({ className: 'Box', pkg: 'p', fields: ["public static final SIG: String = 'function new(';"] })
+		);
+		Assert.isTrue(spelled.contains('public function new() {}'), spelled);
+		final guarded: String = okText(
+			create({ className: 'Box', pkg: 'p', fields: ['#if js\npublic function new() { trace(1); }\n#end'] })
+		);
+		Assert.isTrue(guarded.contains('trace(1)'), guarded);
+		Assert.isFalse(guarded.contains('new() {}'), guarded);
+	}
+
+	/** Creates the module `texts` describe, its field texts built by `NewFile.fieldsOf` as the CLI builds them. */
+	private function create(texts: NewFileTexts): NewFileResult {
+		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+		return switch NewFile.fieldsOf(texts.fields, texts.kind, plugin) {
+			case Left(message): { result: Err(message), stubbed: [] };
+			case Right(fields): NewFile.create({
+				className: texts.className,
+				pkg: texts.pkg,
+				fields: fields,
+				kind: texts.kind,
+				isFinal: texts.isFinal,
+				extendsList: texts.extendsList,
+				underlying: texts.underlying,
+				fromList: texts.fromList,
+				toList: texts.toList,
+				ifaceSimple: texts.ifaceSimple,
+				ifaceModule: texts.ifaceModule,
+				ifaceSource: texts.ifaceSource,
+				bodiesRaw: texts.bodiesRaw
+			}, plugin);
+		};
 	}
 
 	private function okText(res: NewFileResult): String {

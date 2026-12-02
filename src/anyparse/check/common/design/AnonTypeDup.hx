@@ -9,6 +9,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.VolatileMessage;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CanonicalEdit.EditResult;
+import anyparse.query.Constructs.Built;
 import anyparse.query.IndexScope;
 import anyparse.query.ModuleMove;
 import anyparse.query.ModuleScan;
@@ -18,6 +19,7 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
 import anyparse.util.Compare;
+import haxe.ds.Either;
 import haxe.io.Path;
 
 using anyparse.util.Groups;
@@ -560,11 +562,16 @@ final class AnonTypeDup extends RuleBase implements CrossFileFix implements Conf
 	private static function createdSource(plan: Plan, index: SymbolIndex, plugin: GrammarPlugin): Null<String> {
 		final pkg: String = packageOf(plan.named.path);
 		final imports: Array<String> = importsFor(plan.hits[0], pkg, index, plugin);
+		// The spelled fields are configured or copied off an occurrence; the module takes them as the grammar builds them.
+		final fields: Array<Built> = switch NewFile.fieldsOf(plan.named.spelled, NewFile.TYPEDEF_KIND, plugin) {
+			case Left(_): return null;
+			case Right(built): built;
+		};
 		final built: NewFileResult = NewFile.create({
 			className: plan.named.path.substr(pkg == '' ? 0 : pkg.length + 1),
 			pkg: pkg,
-			kind: 'typedef',
-			fields: plan.named.spelled,
+			kind: NewFile.TYPEDEF_KIND,
+			fields: fields,
 			bodiesRaw: imports.length == 0 ? null : '@@ imports\n${imports.join('\n')}'
 		}, plugin);
 		return switch built.result {

@@ -1,6 +1,7 @@
 package anyparse.query.cli.command;
 
 import anyparse.query.CanonicalEdit.EditResult;
+import anyparse.query.Constructs.Built;
 import anyparse.query.ExitCode.*;
 import anyparse.query.NewFile.NewFileResult;
 import anyparse.query.NewFile.NewFileSpec;
@@ -445,10 +446,14 @@ final class NewCommand implements CliCommand {
 			ifaceSource = resolved.source;
 		}
 
+		final fields: Array<Built> = switch NewFile.fieldsOf(o.fields, o.kind, plugin) {
+			case Left(message): return emitNew(filePath, Err(message), [], armDocuments, o.write);
+			case Right(built): built;
+		};
 		final spec: NewFileSpec = {
 			className: className,
 			pkg: pkg,
-			fields: o.fields,
+			fields: fields,
 			kind: o.kind,
 			isFinal: !o.open,
 			extendsList: o.extendsList,

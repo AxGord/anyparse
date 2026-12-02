@@ -18393,9 +18393,9 @@
 		{
 			"name": "M-NEWFILE-CONSTRUCTOR-REFUSAL",
 			"type": "anyparse.query.NewFile",
-			"method": "create",
-			"find": "if (ctor == null) return err('the grammar builds no constructor for `${spec.className}`');",
-			"replace": "if (ctor == null) return settle('class ${spec.className} {}', stubbed, plugin, optsJson);",
+			"method": "declaredOf",
+			"find": "if (ctor == null) return Left('the grammar builds no constructor for `${spec.className}`');",
+			"replace": "if (ctor == null) return Right(own);",
 			"note": "a grammar that builds no constructor gets a class nobody can instantiate written as a success instead of a refusal"
 		},
 		{
@@ -18426,8 +18426,8 @@
 			"name": "M-NEWFILE-EMPTY-BLOCK-DROPPED",
 			"type": "anyparse.query.NewFile",
 			"method": "create",
-			"find": "freeMembers == null || freeMembers.trim() == ''",
-			"replace": "freeMembers == null",
+			"find": "freeMembers != null && freeMembers.trim() != ''",
+			"replace": "freeMembers != null",
 			"note": "an empty @@ members block is copied as a member and refused, though it adds nothing"
 		},
 		{
@@ -18437,6 +18437,14 @@
 			"find": "FormatFixedPoint.run(text -> plugin.writeRoundTrip(text, optsJson), source)",
 			"replace": "FormatFixedPoint.run(text -> text, source)",
 			"note": "a created module is written as its parts were copied, so the formatter rewrites it on its first pass"
+		},
+		{
+			"name": "M-NEWFILE-CONSTRUCTOR-BY-TEXT",
+			"type": "anyparse.query.NewFile",
+			"method": "declaredOf",
+			"find": "declaresMember(plugin, own, spec.className, plugin.refShape().constructorName)",
+			"replace": "own.text.indexOf('function new(') >= 0",
+			"note": "whether the fields declare a constructor is guessed from their text, so a string spelling `function new(` leaves the class with none"
 		}
 	]
 }
