@@ -1996,6 +1996,14 @@
 			"find": "&& qualifiedCallReaches(header, module, method, symbols)",
 			"replace": "&& true",
 			"note": "a project type displacing the module is ignored, so its extension counts as the std one"
+		},
+		{
+			"name": "M-CAPTURE-OVERLOADED-EQ",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "caseEquality",
+			"find": "return pair == null || !pair.patternBuiltin",
+			"replace": "return pair == null",
+			"note": "an equality a type overloads reads as a case match, so a pattern bypasses the type's own =="
 		}
 	]
 }

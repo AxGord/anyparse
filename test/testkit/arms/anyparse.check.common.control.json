@@ -1593,6 +1593,22 @@
 			"method": "branchEdit",
 			"force": "{ span: cspan, text: '{}' }",
 			"note": "a constant condition's eliminated branch body becomes an empty block the rule spelled, so a grammar that builds none still gets it"
+		},
+		{
+			"name": "M-CAPTURE-KEPT-NEVER",
+			"type": "anyparse.check.common.control.PreferCaseCapturePattern",
+			"method": "siteAt",
+			"find": "kept: CasePatternScan.mentionCount(seams, arm, name) > 2",
+			"replace": "kept: false",
+			"note": "a binder the arm still reads is dropped with the guard, so the body reads a name nothing binds"
+		},
+		{
+			"name": "M-CAPTURE-REAL-ADMITTED",
+			"type": "anyparse.check.common.control.PreferCaseCapturePattern",
+			"method": "comparesAsPattern",
+			"find": "if (type == null || real == null || type == real) return false;",
+			"replace": "if (type == null || real == null) return false;",
+			"note": "a real-typed slot moves its literal into the pattern, where the guard was meant to stay"
 		}
 	]
 }

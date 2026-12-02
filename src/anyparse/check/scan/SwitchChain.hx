@@ -345,8 +345,9 @@ final class SwitchChain {
 	/**
 	 * Resolve the configuration both switch checks scan and render against: the caller's `chainKinds`,
 	 * `bodyTerminator` and `selfTerminatingEndings`, and the `RefShape` seams. Null when a REQUIRED seam
-	 * is unset — an empty `chainKinds`, no `eqKind` (without `==` nothing maps to a `case`
-	 * pattern) or no `caseLiteralKinds`. The optional seams degrade individually: no
+	 * is unset — no `eqKind` (without `==` nothing maps to a `case` pattern) or no
+	 * `caseLiteralKinds`. An empty `chainKinds` heads no chain, so such seams serve
+	 * `caseEquality` alone. The optional seams degrade individually: no
 	 * `andKind` leaves only single-discriminant conditions, no `tuplePatternDelimiters`
 	 * rejects a multi-discriminant chain at scan time, no `fieldAccessKind` /
 	 * `enumAbstractDeclKind` keeps patterns literal, and no `callKind` rejects every chain
@@ -360,7 +361,7 @@ final class SwitchChain {
 		final shape: RefShape = plugin.refShape();
 		final eqKind: Null<String> = shape.eqKind;
 		final litKinds: Array<String> = shape.caseLiteralKinds ?? [];
-		return chainKinds.length == 0 || eqKind == null || litKinds.length == 0 ? null : {
+		return eqKind == null || litKinds.length == 0 ? null : {
 			shape: shape,
 			chainKinds: chainKinds,
 			bodyTerminator: bodyTerminator,
@@ -475,6 +476,22 @@ final class SwitchChain {
 		// No caller hands the head's siblings in, so an else-less chain is never claimed: the narrower answer.
 		final scanned: Null<ChainScan> = scan(source, head, false, seams, scope);
 		return scanned != null && subjectText(scanned, seams) != null;
+	}
+
+	/**
+	 * The equality `node` read as a `case` match — the one answer to "may this `==` be written as a
+	 * case pattern": its pattern-valid constant operand and the operand it tests, when exactly one
+	 * side is such a constant (gates 3 and 6) whose own declaration leaves the language's `==`
+	 * selected (gate 10's pattern half); else null. The tested operand's half is the caller's: the
+	 * switch rules ask `ChainScope.operandBuiltin`, a case binder's type is the slot it is bound in.
+	 */
+	public static function caseEquality(
+		node: QueryNode, seams: ChainSeams, scope: ChainScope, source: String
+	): Null<{ constant: QueryNode, tested: QueryNode }> {
+		final pair: Null<EqPair> = eqPair(node, seams, scope, source);
+		return pair == null || !pair.patternBuiltin
+			? null
+			: { constant: node.children[0] == pair.disc ? node.children[1] : node.children[0], tested: pair.disc };
 	}
 
 	/**

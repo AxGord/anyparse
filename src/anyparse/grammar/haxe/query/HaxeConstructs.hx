@@ -635,6 +635,12 @@ final class HaxeConstructs implements Constructs {
 		return expressed(HaxeOperatorNodes.intExpr(value), INTEGER_KINDS);
 	}
 
+	public function capture(binder: String, pattern: Built): Null<Built> {
+		final matched: Null<HxExprT> = expression(pattern);
+		final name: Null<HxExprT> = isName(binder) ? HaxeNodes.valueOf(binder) : null;
+		return matched == null || name == null ? null : expressed(HaxeNodes.assignExpr(name, null, matched), HaxeParseBack.ASSIGN);
+	}
+
 	public function listSeparator(): Null<String> {
 		return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME));
 	}

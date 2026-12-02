@@ -118,6 +118,28 @@ a two-branch conditional whose condition's top-level node is a logical NOT — a
 
 the CALL member of the same family: an `if / else if / … / else` chain whose every branch is the SAME call differing in exactly ONE argument, collapsible to a single call with an if-expression argument — `if (i < 10) items.push('a$i'); else if (i < 100) items.push('b$i'); else items.push('c$i');` → `items.push(if (i < 10) 'a$i' else if (i < 100) 'b$i' else 'c$i');`; `Info`, `--fix` rewrites it (the receiver, the method and every other argument are written once instead of N times). Disjoint from the assignment siblings by construction — a branch statement is either an assignment or a call. The 2-branch case IS claimed here (unlike the assignment family, which reserves it for the ternary rule): this rule always emits the if-expression form and `prefer-ternary-expression` downgrades a 2-branch one to `c ? a : b` on the next `--fix` pass, so one run still lands on the ternary — in VALUE position that ordering has to be enforced, since both rules match the same span and `Cli.computeFileLintEdits` keeps the check that comes first in `Linter.builtins()` (the ternary, which would write the callee twice and settle there); `prefer-ternary-expression` therefore asks `JoinBranchCall.claims` and declines, exactly as `prefer-if-expression-chain` defers to `PreferSwitchExpression.claims`. BOTH `if` POSITIONS are claimed: in STATEMENT position each branch and the terminal must be exactly one call statement (braced or unbraced), in VALUE position — an if-expression, `final e = if (a) push(x) else if (b) push(y) else push(z);` → `final e = push(if (a) x else if (b) y else z);` — each branch is a bare call EXPRESSION (a BRACED value branch is deliberately out of scope: it parses as a block expression, which `blockStmtKind` does not name, so it refuses cleanly — the kind IS nameable, `ControlFlowSupport.blockKinds()` carries `BlockExpr`, so this is an unclaimed shape rather than an unreachable one; with `ifExpressionKinds` unset only the statement position is claimed). The rebuilt text carries a `;` only in statement position, because the terminator belongs to whichever node owns it — an `if` statement owns its own, an if-expression is a child of the `final` / `return` / argument node that owns the `;` (the expression's own span is no guide: like every expression span it runs on through the trailing trivia, and can even cover a comment written past the last branch value, which `droppedComment` then refuses the site over). Every call must have the same argument count and a textually identical (whitespace-normalized) callee; ZERO varying arguments (identical branches — `tail-merge` / `duplicate-code` territory) and two or more both disqualify. The HOISTED parts — the callee and every common argument — move from AFTER the conditions to BEFORE them, so they must be provably pure (`PurityScan`: a getter read, an instance call or a `new` refuses), and so must every CONDITION, since one that can WRITE would be observed by those reads only in the original order. A non-terminal branch holding an else-less conditional is refused (its open `if` would absorb the emitted ` else `); the terminal is exempt — what follows its value is `)` or `, next)`, neither of which can continue an `if`. A comment outside the copied spans (a header keyword, the braces, another branch's repeated callee) is a safe miss
 
+## `prefer-case-capture-pattern`
+
+A `case` guard that only compares a binder of the arm's own pattern with a constant; the constant
+moves into the pattern as a capture: `case V(t) if (t == Kind.A): use(t);` becomes
+`case V(t = Kind.A): use(t);`, and `case V(Kind.A):` when nothing but the guard reads `t`. `Info`;
+`--fix` rewrites it, the capture built by the grammar's `Constructs`.
+
+A pattern matches by the language's own equality, so the guard must be exactly that comparison: one
+`==` (either operand order, no other conjunct) between the binder and a constant the switch rules
+prove a pattern (a literal, an enum-abstract value or a `static inline` field whose type overloads
+no `==`) or an enum constructor without arguments, and the binder's slot must be declared with the
+very type the constant names (the literal's type, or `T` of `T.M`). Refused: a `Float` slot, a slot
+the index cannot type, a binder bound twice or not bound by this arm, a comment in the label.
+Never meets `prefer-case-guard`, which takes only arms binding nothing and leaves a guarded one.
+
+```haxe
+switch item {
+	case VIRTUAL(type) if (type == Kind.Purchases): names[type] = 'a';
+}
+// --fix: case VIRTUAL(type = Kind.Purchases): names[type] = 'a';
+```
+
 ## `prefer-case-guard`
 
 A `case` whose whole body is one `if` without `else`; the condition moves onto the label as a

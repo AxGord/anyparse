@@ -564,6 +564,17 @@ class HaxeConstructsTest extends Test {
 		Assert.equals('if (c) if (x) y(); else z(); else f();', spaced(build.alternative(c, closed, first)?.text));
 	}
 
+	/** A capture binds the name to what its pattern matches; a name that is no binder is refused. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-CAPTURE-ASSIGN')
+	public function testACaptureBindsANameToItsPattern(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('type = Kind.Purchases', build.capture('type', copied(build, 'Kind.Purchases'))?.text);
+		Assert.equals('s = \'x\'', build.capture('s', copied(build, '\'x\''))?.text);
+		Assert.isNull(build.capture('a.b', copied(build, '1')), 'a dotted path binds nothing');
+		Assert.isNull(build.capture('t', sure(build.typeRef('Int'))), 'a type reference is no pattern');
+	}
+
 	/** An integer literal, a negative one the negation of its magnitude. */
 	@:pin('control')
 	@:killer('M-CONSTRUCTS-INTEGER-SIGN')

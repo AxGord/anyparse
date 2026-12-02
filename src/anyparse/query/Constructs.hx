@@ -410,6 +410,12 @@ interface Constructs {
 	/** The integer literal of `value`. */
 	public function integer(value: Int): Null<Built>;
 
+	/**
+	 * The case pattern matching what `pattern`, a pattern written as an expression, matches and binding the
+	 * matched value to `binder`.
+	 */
+	public function capture(binder: String, pattern: Built): Null<Built>;
+
 	/** The token a list of expressions or parameters separates two items with, without the spacing around it. */
 	public function listSeparator(): Null<String>;
 

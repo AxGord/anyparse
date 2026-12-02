@@ -115,6 +115,21 @@ final class CaseSlotTypes {
 		};
 	}
 
+	/** The path of the nominal type a value of `type` is, its nullable wrapper peeled, or null for any other type. */
+	public function nominalOf(type: SlotType): Null<String> {
+		final syntax: Null<TypeSyntax> = _typeSyntax(unwrapped(type));
+		return switch syntax?.shape {
+			case Nominal(path, _): path;
+			case _: null;
+		};
+	}
+
+	/** Whether `name` is a constructor without arguments of the enum a value of `type` is one of. */
+	public function arglessConstructor(type: SlotType, name: String): Bool {
+		final ctor: Null<MemberInfo> = enumOf(type)?.type.members.find(m -> m.name == name);
+		return ctor != null && ctor.paramTypeSources.length == 0;
+	}
+
 	/**
 	 * Whether `arms` leave no value of `type` unmatched: `type` is an enum, neither a wrapper nor an optional
 	 * parameter admits a null, and each constructor has an unguarded arm matching it whole, its every

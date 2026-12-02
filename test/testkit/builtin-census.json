@@ -115,6 +115,7 @@
 	"prefer-array-literal",
 	"prefer-arrow-callback",
 	"prefer-bind",
+	"prefer-case-capture-pattern",
 	"prefer-case-guard",
 	"prefer-case-wildcard",
 	"prefer-compare-function",

@@ -926,6 +926,14 @@
 			"find": "HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], equal)",
 			"replace": "HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], true)",
 			"note": "a test for inequality is spelled as one for equality, though its parse-back kind says otherwise"
+		},
+		{
+			"name": "M-CONSTRUCTS-CAPTURE-ASSIGN",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "capture",
+			"find": "HaxeNodes.assignExpr(name, null, matched)",
+			"replace": "matched",
+			"note": "a capture is built as its bare pattern, so the binder the arm reads is never bound"
 		}
 	]
 }

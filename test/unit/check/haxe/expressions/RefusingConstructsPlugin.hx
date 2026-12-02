@@ -23,7 +23,8 @@ import anyparse.query.TypeSyntax;
  * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter,
  * annotation, structure field, type declaration and module and, when `fields`, every property, instantiation and null fallback
  * and, when `references`, every qualifier,
- * string splice, access grant, leading parameter and call frame and, when `lists`, the list separator, the rest delegating.
+ * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator, the rest
+ * delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -270,6 +271,10 @@ final class RefusingConstructs implements Constructs {
 
 	public function integer(value: Int): Null<Built> {
 		return _fields ? null : _inner.integer(value);
+	}
+
+	public function capture(binder: String, pattern: Built): Null<Built> {
+		return _references ? null : _inner.capture(binder, pattern);
 	}
 
 	public function listSeparator(): Null<String> {

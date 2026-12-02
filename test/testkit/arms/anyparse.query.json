@@ -18376,6 +18376,20 @@
 			"find": "#if (nodejs && !macro)",
 			"replace": "#if nodejs",
 			"note": "the facts hook compiles FileIdentity in the macro context, where js.Syntax is unreachable even under a nodejs define"
+		},
+		{
+			"name": "M-CAPTURE-ARGLESS-ANY",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "arglessConstructor",
+			"force": "true",
+			"note": "any qualified name of the slot's type reads as an enum constructor without arguments, a plain static field included"
+		},
+		{
+			"name": "M-CAPTURE-SLOT-UNNAMED",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "nominalOf",
+			"force": "null",
+			"note": "no slot type is ever named, so every guard keeps its comparison and the capture rule rewrites nothing"
 		}
 	]
 }
