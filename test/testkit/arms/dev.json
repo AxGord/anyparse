@@ -5187,7 +5187,7 @@
 			"name": "M-SPLIT-REFUSED-UNAPPLIED",
 			"type": "dev.SplitApply",
 			"method": "main",
-			"find": "if (verdict.problems.length > 0) {",
+			"find": "if (refused > 0) {",
 			"replace": "if (false) {",
 			"note": "a refused list is handed to the queue CLI anyway"
 		},
@@ -5218,15 +5218,15 @@
 		{
 			"name": "M-SPLIT-OVERLAP",
 			"type": "dev.SplitApply",
-			"method": "sharedWith",
-			"find": "if (a == b || a.startsWith('$b/') || b.startsWith('$a/'))",
-			"replace": "if (false)",
+			"method": "overlapWith",
+			"find": "if (a != b && !a.startsWith('$b/') && !b.startsWith('$a/')) continue;",
+			"replace": "if (true) continue;",
 			"note": "an open line on the same touched path goes unnamed"
 		},
 		{
 			"name": "M-SPLIT-OWNER",
 			"type": "dev.SplitApply",
-			"method": "sharedWith",
+			"method": "overlapWith",
 			"find": "if (owner != '' && owner == other.owner)",
 			"replace": "if (false)",
 			"note": "an open line of the same owner goes unnamed"
@@ -5454,6 +5454,54 @@
 			"find": "if (partly >= 0) return Undecided(row.why.substr(partly));",
 			"replace": "",
 			"note": "a suite row partly red on the base re-run is judged by the kept table alone, so it can read as the branch's own"
+		},
+		{
+			"name": "M-SPLIT-BACKLOG-WARNS",
+			"type": "dev.SplitApply",
+			"method": "overlapWith",
+			"find": "other.status != 'backlog' && ",
+			"replace": "",
+			"note": "a backlog line refuses a split like a scheduled one, so a split names lines nobody works on"
+		},
+		{
+			"name": "M-SPLIT-HOT-WARNS",
+			"type": "dev.SplitApply",
+			"method": "overlapWith",
+			"find": "!hot.contains(a) && !hot.contains(b)",
+			"replace": "true",
+			"note": "a widely shared file refuses a split, so it names dozens of unrelated lines"
+		},
+		{
+			"name": "M-SPLIT-REFUSAL-CAP",
+			"type": "dev.SplitApply",
+			"method": "summarize",
+			"find": "overlaps.slice(0, LISTED)",
+			"replace": "overlaps",
+			"note": "a refusal names every overlapping line again and outgrows the prompt that carries it"
+		},
+		{
+			"name": "M-SPLIT-REFUSAL-FILE",
+			"type": "dev.SplitApply",
+			"method": "main",
+			"find": "if (refused + warned > 0)",
+			"replace": "if (false)",
+			"note": "the full overlap text is not written, so the grouped refusal points at nothing"
+		},
+		{
+			"name": "M-SPLIT-OWNER-BEFORE-STATUS",
+			"type": "dev.SplitApply",
+			"method": "overlapWith",
+			"find": "shared: 'the same owner $owner', hard: true",
+			"replace": "shared: 'the same owner $owner', hard: other.status != 'backlog'",
+			"note": "a same-owner backlog line only warns, so a split goes in beside a line the same owner will rework"
+		},
+		{
+			"name": "M-SPLIT-REFUSAL-NAME",
+			"type": "dev.SplitApply",
+			"method": "main",
+			"find": ".refusal.txt'",
+			"replace": ".txt'",
+			"note": "the refusal file takes a name the splitter prompt does not point at"
 		}
 	]
 }

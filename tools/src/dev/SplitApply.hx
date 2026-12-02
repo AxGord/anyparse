@@ -12,8 +12,20 @@ import sys.io.File;
 
 using StringTools;
 
-/** What `SplitApply.check` makes of a delivered list: the lines to add, the parent's priority filled in, or every reason it is refused. */
-typedef SplitVerdict = { final lines: Array<SplitLineJson>; final problems: Array<String>; }
+/**
+ * What `SplitApply.check` makes of a delivered list: the lines to add, the parent's priority filled in, or every reason it is refused.
+ * A refusal names an overlap with open lines in ONE problem per new line; `detail` holds every overlapping pair and `warnings` the
+ * overlaps that do not refuse.
+ */
+typedef SplitVerdict = {
+	final lines: Array<SplitLineJson>;
+	final problems: Array<String>;
+	final warnings: Array<String>;
+	final detail: Array<String>;
+}
+
+/** An open line a new line overlaps, by owner or touched path; `hard` when the new line must name it. */
+private typedef Overlap = { final other: QueueLine; final shared: String; final hard: Bool; }
 
 /**
  * `dev split-apply <ID> --lines <file>` — the one answer to "may this delivered list of queue lines replace the running line
@@ -29,6 +41,12 @@ final class SplitApply {
 
 	public static final USAGE: String =
 		'usage: dev split-apply <ID> --lines <file> [--repo <dir>] [--queue <file>] [--record <file>] [--queue-cli <script>] [--dry-run]';
+
+	/** A path touched by more than this many open lines cannot be ordered against by naming them: its overlaps only warn. */
+	private static inline final HOT_PATH: Int = 8;
+
+	/** How many overlapping lines a refusal names before it says `+N more`. */
+	private static inline final LISTED: Int = 5;
 
 	/** A user quote of a line's text: the words a split must carry into every new line. */
 	private static final QUOTE: EReg = ~/«[^»]*»/;
@@ -46,11 +64,17 @@ final class SplitApply {
 		final id: String = args.positionals(['<ID>'])[0];
 		if (lines == null) throw new UsageError('missing --lines <file>');
 		final verdict: SplitVerdict = check(id, File.getContent(lines), File.getContent(queue), repo);
-		if (verdict.problems.length > 0) {
-			Sys.println('split of $id refused, nothing written (${verdict.problems.length} problem(s)):');
+		final full: String = '${Path.withoutExtension(lines)}.refusal.txt';
+		final warned: Int = verdict.warnings.length;
+		final refused: Int = verdict.problems.length;
+		if (refused + warned > 0) File.saveContent(full, fullText(id, verdict));
+		if (refused > 0) {
+			Sys.println('split of $id refused, nothing written ($refused problem(s)):');
 			for (problem in verdict.problems) Sys.println('  $problem');
+			if (verdict.detail.length > 0) Sys.println('every overlapping pair: $full');
 			return EXIT_REFUSED;
 		}
+		if (warned > 0) Sys.stderr().writeString('split of $id: $warned warning(s), see $full\n');
 		final out: String = record ?? '${Path.withoutExtension(lines)}.applied.json';
 		File.saveContent(out, SplitLinesJsonWriter.write({ tasks: verdict.lines }, JsonFormat.instance.compactWriteOptions));
 		if (dryRun) {
@@ -89,15 +113,43 @@ final class SplitApply {
 		final open: Array<QueueLine> = QueueFile.read(queue)
 			.filter(line -> OPEN.contains(line.status) && line.id != id && !ids.contains(line.id));
 		final quotes: Array<String> = quotesOf(parent.text);
-		final problems: Array<String> = [
-			for (line in parsed.tasks) for (problem in lineProblems(line, id, quotes, open, repo)) '${line.id}: $problem'
-		];
-		return { lines: problems.length > 0 ? [] : parsed.tasks.map(line -> inherit(line, parent.priority)), problems: problems };
+		final hot: Array<String> = hotPaths(open);
+		final problems: Array<String> = [];
+		final warnings: Array<String> = [];
+		final detail: Array<String> = [];
+		for (line in parsed.tasks) {
+			for (problem in lineProblems(line, id, quotes, repo)) problems.push('${line.id}: $problem');
+			final overlaps: Array<Overlap> = overlapsOf(line, open, hot);
+			final hard: Array<Overlap> = overlaps.filter(overlap -> overlap.hard);
+			final soft: Array<Overlap> = overlaps.filter(overlap -> !overlap.hard);
+			if (hard.length > 0)
+				problems.push('${line.id}: ${summarize(hard)}: name each in `after:` when the order matters, else in the text');
+			if (soft.length > 0) warnings.push('${line.id}: ${summarize(soft)}: a backlog line or a widely shared path, not a refusal');
+			for (overlap in overlaps) {
+				final mark: String = overlap.hard ? '' : ' (warning only)';
+				detail.push('${line.id}: ${overlap.other.id} (${overlap.other.status}) is open on ${overlap.shared}$mark');
+			}
+		}
+		return {
+			lines: problems.length > 0 ? [] : parsed.tasks.map(line -> inherit(line, parent.priority)),
+			problems: problems,
+			warnings: warnings,
+			detail: detail
+		};
 	}
 
-	private static function lineProblems(
-		line: SplitLineJson, id: String, quotes: Array<String>, open: Array<QueueLine>, repo: String
-	): Array<String> {
+	/** The whole refusal for a file the splitter reads: every problem, warning and overlapping pair, none abbreviated. */
+	public static function fullText(id: String, verdict: SplitVerdict): String {
+		final out: Array<String> = [
+			'split of $id: ${verdict.problems.length} problem(s), ${verdict.warnings.length} warning(s)'
+		];
+		for (problem in verdict.problems) out.push('problem: $problem');
+		for (warning in verdict.warnings) out.push('warning: $warning');
+		for (pair in verdict.detail) out.push('  $pair');
+		return out.join('\n') + '\n';
+	}
+
+	private static function lineProblems(line: SplitLineJson, id: String, quotes: Array<String>, repo: String): Array<String> {
 		final problems: Array<String> = [];
 		if (line.id == id) problems.push('the id is the parent line\'s own');
 		if (line.difficulty == null) problems.push('no difficulty');
@@ -107,27 +159,55 @@ final class SplitApply {
 			if (problem != null) problems.push(problem);
 		}
 		for (quote in quotes) if (!line.text.contains(quote)) problems.push('the text lacks the parent\'s quote $quote');
-		final after: Array<String> = line.after ?? [];
-		for (other in open) if (!after.contains(other.id) && !line.text.contains(other.id)) {
-			final shared: Null<String> = sharedWith(line, other);
-			if (shared != null)
-				problems.push(
-					'${other.id} (${other.status}) is open on $shared: name it in `after:` when the order matters, else in the text'
-				);
-		}
 		return problems;
 	}
 
-	/** What an open line shares with a new one, the owner or a touched path (one inside the other), or null. */
-	private static function sharedWith(line: SplitLineJson, other: QueueLine): Null<String> {
+	/**
+	 * What an open line shares with a new one, the owner or a touched path
+	 * (one inside the other), or null; a hard overlap wins over a soft one.
+	 */
+	private static function overlapWith(line: SplitLineJson, other: QueueLine, hot: Array<String>): Null<Overlap> {
 		final owner: String = line.owner ?? '';
-		if (owner != '' && owner == other.owner) return 'the same owner $owner';
+		if (owner != '' && owner == other.owner) return { other: other, shared: 'the same owner $owner', hard: true };
+		var soft: Null<Overlap> = null;
 		for (mine in line.touches) for (theirs in other.touches) {
 			final a: String = LessonsFile.touched(mine);
 			final b: String = LessonsFile.touched(theirs);
-			if (a == b || a.startsWith('$b/') || b.startsWith('$a/')) return 'the touched path $a';
+			if (a != b && !a.startsWith('$b/') && !b.startsWith('$a/')) continue;
+			final hard: Bool = other.status != 'backlog' && !hot.contains(a) && !hot.contains(b);
+			final found: Overlap = { other: other, shared: 'the touched path $a', hard: hard };
+			if (hard) return found;
+			soft ??= found;
 		}
-		return null;
+		return soft;
+	}
+
+	/** The open lines a new line overlaps and does not name in its `after:` or text. */
+	private static function overlapsOf(line: SplitLineJson, open: Array<QueueLine>, hot: Array<String>): Array<Overlap> {
+		final after: Array<String> = line.after ?? [];
+		final out: Array<Overlap> = [];
+		for (other in open) if (!after.contains(other.id) && !line.text.contains(other.id)) {
+			final overlap: Null<Overlap> = overlapWith(line, other, hot);
+			if (overlap != null) out.push(overlap);
+		}
+		return out;
+	}
+
+	/** The touched paths that more than `HOT_PATH` open lines touch. */
+	private static function hotPaths(open: Array<QueueLine>): Array<String> {
+		final counts: Map<String, Int> = [];
+		for (line in open) for (entry in line.touches) {
+			final path: String = LessonsFile.touched(entry);
+			counts[path] = (counts[path] ?? 0) + 1;
+		}
+		return [ for (path => count in counts) if (count > HOT_PATH) path ];
+	}
+
+	/** One line for any number of overlaps: how many, the first `LISTED` ids and the rest as a count. */
+	private static function summarize(overlaps: Array<Overlap>): String {
+		final shown: Array<String> = overlaps.slice(0, LISTED).map(overlap -> '${overlap.other.id} (${overlap.other.status})');
+		final rest: Int = overlaps.length - LISTED;
+		return 'overlaps ${overlaps.length} open line(s): ${shown.join(', ')}${rest > 0 ? ', +$rest more' : ''}';
 	}
 
 	private static function inherit(line: SplitLineJson, priority: String): SplitLineJson {
@@ -154,7 +234,12 @@ final class SplitApply {
 	}
 
 	private static function refused(problem: String): SplitVerdict {
-		return { lines: [], problems: [problem] };
+		return {
+			lines: [],
+			problems: [problem],
+			warnings: [],
+			detail: []
+		};
 	}
 
 }

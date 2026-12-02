@@ -390,8 +390,8 @@ states:
            `text` (the scope in one sentence, its split type, what keeps it green alone at its land). Search the queue's open
            lines (status pending, backlog or running) for one with the same owner or a touched path one inside the other: name
            each in the new line's `after:` when the order matters, else in its text. Copy every user quote («…») of the line's
-           text verbatim into each new text. The engine refuses the whole list on any miss; a refusal it already gave, if any:
-           {{stdout}}
+           text verbatim into each new text. The engine refuses the whole list on any miss; a refusal it already gave, if any, is
+           in {{context.wt}}-logs/split-lines.refusal.txt (Read it whole: every problem and every overlapping open line).
            Deliver it: ToolSearch query `select:mcp__plugin_workflow_wf__context_set` (max_results 1), then ONE call
            `context_set({session_id: "{{session_id}}", key: "split_lines", value: <the JSON list>, force: true})`.
            You own no live background shell when you send it: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background.

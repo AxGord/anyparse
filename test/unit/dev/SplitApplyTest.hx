@@ -89,9 +89,10 @@ final class SplitApplyTest extends Test {
 	public function testAnOpenLineOnATouchedPathMustBeNamed(): Void {
 		TempDir.with(dir -> {
 			final repo: String = tree(dir);
-			final silent: Array<String> = SplitApply.check('PAR-1', '[${line('NEW-1', 4, 'src')}]', QUEUE, repo).problems;
-			Assert.equals(1, silent.length);
-			Assert.stringContains('OTHER-1 (pending) is open on the touched path src', silent[0]);
+			final refused: SplitVerdict = SplitApply.check('PAR-1', '[${line('NEW-1', 4, 'src')}]', QUEUE, repo);
+			Assert.equals(1, refused.problems.length);
+			Assert.stringContains('NEW-1: overlaps 1 open line(s): OTHER-1 (pending)', refused.problems[0]);
+			Assert.same(['NEW-1: OTHER-1 (pending) is open on the touched path src'], refused.detail);
 			final ordered: String = '[{"id": "NEW-1", "difficulty": 4, "touches": ["src"], "after": ["OTHER-1"], "text": "$QUOTES"}]';
 			Assert.same([], SplitApply.check('PAR-1', ordered, QUEUE, repo).problems);
 			final named: String = '[{"id": "NEW-1", "difficulty": 4, "touches": ["src"], "text": "$QUOTES, independent of OTHER-1"}]';
@@ -104,9 +105,9 @@ final class SplitApplyTest extends Test {
 	public function testAnOpenLineOfTheSameOwnerMustBeNamed(): Void {
 		TempDir.with(dir -> {
 			final list: String = '[{"id": "NEW-1", "difficulty": 4, "owner": "Own", "touches": ["src/A.hx"], "text": "$QUOTES"}]';
-			final problems: Array<String> = SplitApply.check('PAR-1', list, QUEUE, tree(dir)).problems;
-			Assert.equals(1, problems.length);
-			Assert.stringContains('OTHER-1 (pending) is open on the same owner Own', problems[0]);
+			final verdict: SplitVerdict = SplitApply.check('PAR-1', list, QUEUE, tree(dir));
+			Assert.equals(1, verdict.problems.length);
+			Assert.same(['NEW-1: OTHER-1 (pending) is open on the same owner Own'], verdict.detail);
 		});
 	}
 
