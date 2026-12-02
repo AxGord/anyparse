@@ -20,7 +20,7 @@ final class FileIdentity {
 	 */
 	public static function realPath(path: String): String {
 		#if (sys || nodejs)
-		final absolute: String = Path.removeTrailingSlashes(Path.normalize(sys.FileSystem.absolutePath(path)));
+		final absolute: String = spelled(path);
 		if (sys.FileSystem.exists(absolute)) {
 			// `fullPath` is declared non-null and on hxnodejs RETURNS null for a path it cannot resolve; the catch is for
 			// the targets where it throws instead.
@@ -32,6 +32,21 @@ final class FileIdentity {
 		#else
 		return path;
 		#end
+	}
+
+	/**
+	 * `path` absolute and normalised, its symlinks left as spelled — the name a tool that registers a file by the path it was
+	 * handed knows it under.
+	 */
+	public static function spelled(path: String): String {
+		return #if (sys || nodejs) Path.removeTrailingSlashes(Path.normalize(sys.FileSystem.absolutePath(path))) #else path #end;
+	}
+
+	/** Every name `path` may be registered under: `spelled` first, then `realPath` when the two differ. */
+	public static function spellings(path: String): Array<String> {
+		final spelling: String = spelled(path);
+		final resolved: String = realPath(path);
+		return spelling == resolved ? [spelling] : [spelling, resolved];
 	}
 
 	/** Whether `a` and `b` name one file — the same spelling, or the same `realPath`. */

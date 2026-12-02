@@ -207,10 +207,19 @@ final class CompilerServer {
 
 	/**
 	 * The `server/invalidate` display request for `file`: the server drops its cached module of that file, and its reply
-	 * proves a compilation server answered (`isServerReply`). The file is named by its realpath — see `jsonPath`.
+	 * proves a compilation server answered (`isServerReply`). The file is named by its realpath — see `invalidationOf`.
 	 */
 	public static function invalidateRequest(file: String): String {
-		return #if nodejs '{"jsonrpc":"2.0","id":1,"method":"server/invalidate","params":{"file":"${jsonPath(file)}"}}' #else '' #end;
+		return #if nodejs invalidationOf(FileIdentity.realPath(file)) #else '' #end;
+	}
+
+	/**
+	 * The `server/invalidate` requests that drop `file` under every name the server may hold its module by: its realpath, and
+	 * the path as given, which is how the compiler keeps a module reached through a `-lib` whose dev path spells a symlink.
+	 * A server answers a request for a name it holds no module under as it answers any other, so every one is sent.
+	 */
+	public static function invalidateRequests(file: String): Array<String> {
+		return #if nodejs FileIdentity.spellings(file).map(invalidationOf) #else [] #end;
 	}
 
 	/**
@@ -443,16 +452,15 @@ final class CompilerServer {
 	}
 
 	/**
-	 * `file` as the REALPATH the compiler registers a module under, with the two characters a
-	 * JSON string cannot carry raw escaped. The symlink resolution is load-bearing: the server
-	 * matches `server/invalidate` against the resolved path, answers a well-formed reply either
-	 * way, and simply does nothing when the path does not resolve to a module it holds — so an
-	 * unresolved form disables the staleness guard with no diagnostic at all. Verified: under a
-	 * symlinked root (macOS `$TMPDIR` = `/var/folders/…` → `/private/var/folders/…`) the
-	 * unresolved form left a broken build reported as clean, the resolved form rejected it.
+	 * The `server/invalidate` request for the module the server registered under `name`, with the two characters a JSON
+	 * string cannot carry raw escaped. A server answers a well-formed reply either way and does nothing when `name` is not
+	 * the one it holds the module under, so an unresolved form of a realpath-registered module disables the staleness guard
+	 * with no diagnostic at all (macOS `$TMPDIR` = `/var/folders/…` → `/private/var/folders/…`).
 	 */
-	private static function jsonPath(file: String): String {
-		return FileIdentity.realPath(file).replace('\\', '\\\\').replace('"', '\\"');
+	private static function invalidationOf(name: String): String {
+		return '{"jsonrpc":"2.0","id":1,"method":"server/invalidate","params":{"file":"'
+			+ name.replace('\\', '\\\\').replace('"', '\\"')
+			+ '"}}';
 	}
 
 	/**

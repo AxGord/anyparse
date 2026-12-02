@@ -323,8 +323,9 @@ final class OracleServerPool {
 		for (i in asked) {
 			final oracle: OracleConfig = oracles[i];
 			final server: Null<PoolServer> = _servers[keyOf(oracle)];
-			if (server != null) for (path in moved(server.seen, now).concat(dropped))
-				invalidations.push({ index: i, job: invalidation(server, oracle, path) });
+			if (server != null)
+				for (path in moved(server.seen, now).concat(dropped))
+					for (job in invalidation(server, oracle, path)) invalidations.push({ index: i, job: job });
 		}
 		final replies: Array<ProcessRun> = ProcessSpawn.runAll(invalidations.map(v -> v.job), BUFFER, ProcessSpawn.parallelism());
 		final unheard: Array<Int> = [];
@@ -373,14 +374,15 @@ final class OracleServerPool {
 		return CompilerServer.connectArgs(port, oracle.hxml, ['--no-output'], oracle.defines);
 	}
 
-	/** The `server/invalidate` request dropping `path` from `server`, the server of `oracle`. */
-	private static function invalidation(server: PoolServer, oracle: OracleConfig, path: String): SpawnJob {
-		return {
-			args: CompilerServer.connectArgs(
-				server.port, oracle.hxml, ['--display', CompilerServer.invalidateRequest(path)], oracle.defines
-			),
-			cwd: oracle.dir
-		};
+	/**
+	 * The `server/invalidate` requests dropping `path` from `server`, the server of `oracle`: one per name the server may hold
+	 * the module by, so a file reached through a `-lib` dev path that spells a symlink is dropped as well.
+	 */
+	private static function invalidation(server: PoolServer, oracle: OracleConfig, path: String): Array<SpawnJob> {
+		return [
+			for (request in CompilerServer.invalidateRequests(path))
+				{ args: CompilerServer.connectArgs(server.port, oracle.hxml, ['--display', request], oracle.defines), cwd: oracle.dir }
+		];
 	}
 
 	/**
