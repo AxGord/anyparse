@@ -533,12 +533,7 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		// widest index — the whole declared scope read and indexed. A class offering no locally-eligible
 		// method must not pay for it, which is what makes a lint of a file with no candidate cost the
 		// harness floor instead of the index build.
-		final locals: Array<{
-			name: String,
-			fn: QueryNode,
-			span: Span,
-			isStatic: Bool
-		}> = [];
+		final locals: Array<{ name: String, fn: QueryNode, span: Span, isStatic: Bool }> = [];
 		forEachMethod(cls, branch, shape, plugin.metaShape().metaKinds, (name, fn, mods, metas) -> {
 			final span: Null<Span> = fn.span;
 			if (

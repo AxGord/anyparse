@@ -1597,12 +1597,7 @@ final class StructSeqLowering {
 	 */
 	private static function emitCtorKwGapCapture(
 		sc: StructSeqCtx, parseSteps: Array<Expr>, kwLocals: { afterKw: String, kwLeading: String, bodyOnSameLine: String },
-		beforeSlots: Array<{
-			has: Bool,
-			local: String,
-			value: Expr,
-			type: ComplexType
-		}>
+		beforeSlots: Array<{ has: Bool, local: String, value: Expr, type: ComplexType }>
 	): Void {
 		parseSteps.push(commitTriviaAction(sc, true, kwLocals.afterKw, kwLocals.kwLeading, kwLocals.bodyOnSameLine));
 		for (slot in beforeSlots) if (slot.has) {

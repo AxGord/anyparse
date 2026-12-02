@@ -706,20 +706,16 @@ class MemberReachFactsTest extends Test {
 		final main: String = '$MEMBER_HEAD\tfunction run():Void Lib.wrap(this);\n}\n';
 		final lib: String =
 			'class Lib {\n\tpublic static inline function wrap(m:Main):Void {\n\t\tvar f = () -> m.items.pop();\n\t\tf();\n\t}\n}\n';
-		final edges: Array<{
-			to: String,
-			file: String,
-			kind: String,
-			placed: Bool
-		}> = withReach(['Main.hx' => main, 'Lib.hx' => lib], null, true, false, null, null, null, true, (reach, dir) -> {
-			final g: CallGraph = reach.graph();
-			[ for (e in g.outEdges('Main.run')) {
-				to: e.to,
-				file: Path.withoutDirectory(g.node(e.to)?.file ?? ''),
-				kind: e.kind.label(),
-				placed: e.span != null
-			} ];
-		});
+		final edges: Array<{ to: String, file: String, kind: String, placed: Bool }> =
+			withReach(['Main.hx' => main, 'Lib.hx' => lib], null, true, false, null, null, null, true, (reach, dir) -> {
+				final g: CallGraph = reach.graph();
+				[ for (e in g.outEdges('Main.run')) {
+					to: e.to,
+					file: Path.withoutDirectory(g.node(e.to)?.file ?? ''),
+					kind: e.kind.label(),
+					placed: e.span != null
+				} ];
+			});
 		Assert.isTrue(edges.exists(e -> e.to == 'Lib.wrap' && e.kind == 'call' && !e.placed), 'the splice has a site: $edges');
 		Assert.isTrue(edges.exists(e -> e.to != 'Lib.wrap' && e.file == 'Lib.hx' && e.kind == 'ref' && !e.placed), 'no lambda: $edges');
 	}

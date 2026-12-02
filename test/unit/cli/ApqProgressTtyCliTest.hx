@@ -37,12 +37,7 @@ class ApqProgressTtyCliTest extends Test {
 	 * terminal answers; an EMPTY `HXQ_PROGRESS` counts as unset, because
 	 * restoring a saved-null env var in a test writes exactly that.
 	 */
-	private static final EXPECTED: Array<{
-		env: Null<String>,
-		noProgress: Bool,
-		tty: Bool,
-		want: Bool
-	}> = [
+	private static final EXPECTED: Array<{ env: Null<String>, noProgress: Bool, tty: Bool, want: Bool }> = [
 		{
 			env: null,
 			noProgress: false,

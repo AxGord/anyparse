@@ -670,12 +670,7 @@ class WrapFlatSourceFixedPointTest extends Test {
 	 * case becomes `Assert.equals` on `once` and `twice`; do not delete it.
 	 */
 	public function testConvergenceTailStillNeedsTwoRewrites(): Void {
-		final cases: Array<{
-			name: String,
-			src: String,
-			config: String,
-			closed: Bool
-		}> = [
+		final cases: Array<{ name: String, src: String, config: String, closed: Bool }> = [
 			{
 				name: 'case body (Unpack.hx, Builder.hx)',
 				config: CASE_BODY_OBJECT,

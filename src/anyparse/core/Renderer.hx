@@ -1345,24 +1345,14 @@ class Renderer {
 		// `WrapBoundary` inside a `Flatten` resets forceFlat (mode preserved)
 		// so a nested wrap-cascade's Group re-evaluates `fitsFlat` and may
 		// break — exactly as the renderer does.
-		final stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}> = [{
+		final stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }> = [{
 			doc: d,
 			indent: indent,
 			mode: MBreak,
 			forceFlat: false
 		}];
 		while (stack.length > 0 && !aborted) {
-			final node: Null<{
-				doc: Doc,
-				indent: Int,
-				mode: Mode,
-				forceFlat: Bool
-			}> = stack.pop();
+			final node: Null<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }> = stack.pop();
 			if (node == null) break;
 			final step: { add: Int, aborted: Bool } = naturalWidthStep(node, stack, width, col, resolveOpenDelim, trailWidth);
 			col += step.add;
@@ -1397,24 +1387,14 @@ class Renderer {
 		var col: Int = startCol;
 		var aborted: Bool = false;
 		var lastOpenDelim: Bool = false;
-		final stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}> = [{
+		final stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }> = [{
 			doc: d,
 			indent: indent,
 			mode: MBreak,
 			forceFlat: false
 		}];
 		while (stack.length > 0 && !aborted) {
-			final node: Null<{
-				doc: Doc,
-				indent: Int,
-				mode: Mode,
-				forceFlat: Bool
-			}> = stack.pop();
+			final node: Null<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }> = stack.pop();
 			if (node == null) break;
 			final step: { add: Int, aborted: Bool, delim: Null<Bool> } = naturalGluableStep(node, stack, width, col);
 			col += step.add;
@@ -1929,18 +1909,7 @@ class Renderer {
 	 * this step) that drives the leading-break glue decision.
 	 */
 	private static function naturalGluableStep(
-		node: {
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		},
-		stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}>,
+		node: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }, stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>,
 		width: Int, col: Int
 	): { add: Int, aborted: Bool, delim: Null<Bool> } {
 		switch node.doc {
@@ -1978,18 +1947,7 @@ class Renderer {
 	 * `naturalGluableStep` and `naturalWidthStep`.
 	 */
 	private static function pushNaturalExceeds(
-		stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}>,
-		node: {
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		},
+		stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>, node: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool },
 		breakDoc: Doc, flatDoc: Doc, crosses: Bool
 	): Void {
 		stack.push(
@@ -2020,18 +1978,7 @@ class Renderer {
 	 * RHS whose own body breaks.
 	 */
 	private static function pushNaturalGroup(
-		stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}>,
-		node: {
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		},
+		stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>, node: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool },
 		inner: Doc, width: Int, col: Int, restWidth: Int
 	): Void {
 		if (node.forceFlat)
@@ -2064,18 +2011,7 @@ class Renderer {
 	 * and the leaf-content half stay below the complexity bound.
 	 */
 	private static function naturalGluableStructural(
-		node: {
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		},
-		stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}>,
+		node: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }, stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>,
 		width: Int, col: Int
 	): Void {
 		switch node.doc {
@@ -2194,22 +2130,12 @@ class Renderer {
 	 * with `bgDescend == true`, unlike render's own rest walk; the difference
 	 * is inert for this walker's consumers (see the `IfLineExceeds` arm).
 	 */
-	private static function naturalRestStackWidth(stack: Array<{
-		doc: Doc,
-		indent: Int,
-		mode: Mode,
-		forceFlat: Bool
-	}>): Int {
+	private static function naturalRestStackWidth(stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>): Int {
 		var total: Int = 0;
 		var i: Int = stack.length - 1;
 		var aborted: Bool = false;
 		while (i >= 0 && !aborted) {
-			final f: {
-				doc: Doc,
-				indent: Int,
-				mode: Mode,
-				forceFlat: Bool
-			} = stack[i];
+			final f: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool } = stack[i];
 			i--;
 			final inner: Array<{ doc: Doc, mode: Mode }> = [{ doc: f.doc, mode: f.mode }];
 			while (inner.length > 0 && !aborted) {
@@ -2230,18 +2156,7 @@ class Renderer {
 	 * structural / descend arms forward to `naturalWidthStructural`.
 	 */
 	private static function naturalWidthStep(
-		node: {
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		},
-		stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}>,
+		node: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }, stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>,
 		width: Int, col: Int, resolveOpenDelim: Bool = false, trailWidth: Int = 0
 	): { add: Int, aborted: Bool } {
 		switch node.doc {
@@ -2298,18 +2213,7 @@ class Renderer {
 	 * to their crossing test.
 	 */
 	private static function naturalWidthStructural(
-		node: {
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		},
-		stack: Array<{
-			doc: Doc,
-			indent: Int,
-			mode: Mode,
-			forceFlat: Bool
-		}>,
+		node: { doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }, stack: Array<{ doc: Doc, indent: Int, mode: Mode, forceFlat: Bool }>,
 		width: Int, col: Int, resolveOpenDelim: Bool = false, trailWidth: Int = 0
 	): Void {
 		switch node.doc {

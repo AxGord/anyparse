@@ -63,19 +63,11 @@ final class EncapsulateField {
 		if (decl == null) return Err('no unique type "$typeName" in the source');
 		final declNN: TypeDeclMatch = decl;
 
-		final field: Null<{
-			node: QueryNode,
-			group: Span,
-			isStatic: Bool,
-			isVar: Bool
-		}> = resolveField(declNN, fieldName, source, plugin.refShape(), plugin.lexicalRegions.bind(source));
+		final field: Null<{ node: QueryNode, group: Span, isStatic: Bool, isVar: Bool }> = resolveField(
+			declNN, fieldName, source, plugin.refShape(), plugin.lexicalRegions.bind(source)
+		);
 		if (field == null) return Err('type "$typeName" has no field "$fieldName"');
-		final f: {
-			node: QueryNode,
-			group: Span,
-			isStatic: Bool,
-			isVar: Bool
-		} = field;
+		final f: { node: QueryNode, group: Span, isStatic: Bool, isVar: Bool } = field;
 		if (!f.isVar) return Err('"$fieldName" is a final field — it has no setter to encapsulate');
 		if (f.isStatic) return Err('"$fieldName" is static — encapsulate covers instance fields');
 		final shape: RefShape = plugin.refShape();
@@ -111,18 +103,8 @@ final class EncapsulateField {
 	 */
 	private static function resolveField(
 		decl: TypeDeclMatch, fieldName: String, source: String, shape: RefShape, regions: () -> Array<LexRegion>
-	): Null<{
-		node: QueryNode,
-		group: Span,
-		isStatic: Bool,
-		isVar: Bool
-	}> {
-		var hit: Null<{
-			node: QueryNode,
-			group: Span,
-			isStatic: Bool,
-			isVar: Bool
-		}> = null;
+	): Null<{ node: QueryNode, group: Span, isStatic: Bool, isVar: Bool }> {
+		var hit: Null<{ node: QueryNode, group: Span, isStatic: Bool, isVar: Bool }> = null;
 		// Branch-aware: the field may be declared inside a `#if` region, where the direct-children scan
 		// never saw it and the op answered "type has no field". The rewrite stays inside that region.
 		MemberBranchScan.eachTypeMember(decl, shape, source, n -> DATA_MEMBER_KINDS.contains(n.kind), (child, run) -> {

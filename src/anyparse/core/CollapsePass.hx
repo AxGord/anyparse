@@ -665,12 +665,7 @@ final class CollapsePass {
 		// trailing shape unchanged (recursed so nested operand parens resolve).
 		final col: Null<Int> = capturedIndent(d, decisions);
 		if (col == null) return rewrite(inner, decisions, insideBroken, width);
-		final parts: Null<{
-			cols: Int,
-			items: Array<Doc>,
-			sep: Doc,
-			restAware: Bool
-		}> = afterLastFillParts(inner);
+		final parts: Null<{ cols: Int, items: Array<Doc>, sep: Doc, restAware: Bool }> = afterLastFillParts(inner);
 		if (parts == null) return rewrite(inner, decisions, insideBroken, width);
 		// Recover the bare operands + their operators from the AfterLast-enriched
 		// Fill items (item i<last = Concat([operand_i, Text(' op')]); last =
@@ -881,12 +876,7 @@ final class CollapsePass {
 	 * shape (the `CollapseBoolProbe` payload) into its Nest indent, Fill items,
 	 * and separator. Null when `d` is not that exact shape.
 	 */
-	private static function afterLastFillParts(d: Doc): Null<{
-		cols: Int,
-		items: Array<Doc>,
-		sep: Doc,
-		restAware: Bool
-	}> {
+	private static function afterLastFillParts(d: Doc): Null<{ cols: Int, items: Array<Doc>, sep: Doc, restAware: Bool }> {
 		final group: Null<{ inner: Doc, restAware: Bool }> = chainGroup(d);
 		return group == null
 			? null

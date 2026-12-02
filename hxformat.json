@@ -80,7 +80,27 @@
 				}
 			]
 		},
-		"methodChain": {
+		"anonType": {
+				"rules": [
+					{"conditions": [{"cond": "hasMultilineItems", "value": 1}], "type": "onePerLine"},
+					{"conditions": [{"cond": "itemCount <= n", "value": 3}, {"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"},
+					{"conditions": [{"cond": "anyItemLength >= n", "value": 30}], "type": "onePerLine"},
+					{"conditions": [{"cond": "totalItemLength >= n", "value": 60}], "type": "onePerLine"},
+					{"conditions": [{"cond": "itemCount >= n", "value": 5}], "type": "onePerLine"},
+					{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], "type": "noWrap"}
+				]
+			},
+			"typedefBody": {
+				"rules": [
+					{"conditions": [{"cond": "hasMultilineItems", "value": 1}], "type": "onePerLine"},
+					{"conditions": [{"cond": "itemCount <= n", "value": 3}, {"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"},
+					{"conditions": [{"cond": "anyItemLength >= n", "value": 30}], "type": "onePerLine"},
+					{"conditions": [{"cond": "totalItemLength >= n", "value": 60}], "type": "onePerLine"},
+					{"conditions": [{"cond": "itemCount >= n", "value": 4}], "type": "onePerLine"},
+					{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], "type": "noWrap"}
+				]
+			},
+			"methodChain": {
 			"defaultWrap": "noWrap",
 			"itemsAfterCloseParenOnly": true,
 			"rules": [

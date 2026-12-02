@@ -112,12 +112,7 @@ class LintCategoryConfigTest extends Test {
 	@:killer('M-CHAIN-WIDE-RULE-ENTRY')
 	public function testTheNearestDocumentNamingTheRuleOrItsCategoryDecides(): Void {
 		#if (sys || nodejs)
-		final cases: Array<{
-			root: String,
-			nested: String,
-			expected: Bool,
-			why: String
-		}> = [
+		final cases: Array<{ root: String, nested: String, expected: Bool, why: String }> = [
 			{
 				root: '{"rules": {"prefer-doc-comment": true}}',
 				nested: '{"categories": {"docs": false}}',
