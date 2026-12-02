@@ -1691,6 +1691,14 @@
 			"note": "a write through `this` inside an abstract is taken for the abstract's own, so a typedef written through an abstract over it is flagged"
 		},
 		{
+			"name": "M-PFTF-THIS-IN-FINAL-CLASS",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "collectWrites",
+			"find": " || node.kind == seams.finalClassKind",
+			"replace": "",
+			"note": "a `final class` is not taken for a class, so a `this.<f> = …` in it counts as a write of the typedef field of that name"
+		},
+		{
 			"name": "M-PFTF-WHOLE-TYPE",
 			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
 			"method": "rewrite",

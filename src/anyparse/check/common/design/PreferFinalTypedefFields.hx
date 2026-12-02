@@ -26,6 +26,7 @@ private typedef Seams = {
 	final publicKind: Null<String>;
 	final conditionalKinds: Array<String>;
 	final classKinds: Array<String>;
+	final finalClassKind: Null<String>;
 	final writeKinds: Array<String>;
 	final accessKind: String;
 	final indexKind: Null<String>;
@@ -251,6 +252,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			publicKind: shape.publicModifierKind,
 			conditionalKinds: (shape.conditionalRegionKinds ?? []).concat(member == null ? [] : [member]),
 			classKinds: shape.classDeclKinds ?? [],
+			finalClassKind: shape.finalClassDeclKind,
 			writeKinds: shape.writeParentKinds,
 			accessKind: access,
 			indexKind: shape.indexAccessKind,
@@ -265,10 +267,10 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	/**
 	 * Record every field NAME the subtree of `node` writes into `written`: the target of an assignment or an increment, an
 	 * index write with a plain literal key, a reflective write with a literal key. `inClass` says a class (not an abstract)
-	 * encloses `node`, where `this.<name> = …` writes the class's own field.
+	 * encloses `node`, where `this.<name> = …` writes the class's own field; a `final class` counts through its wrapper kind.
 	 */
 	private static function collectWrites(node: QueryNode, source: String, inClass: Bool, seams: Seams, written: Map<String, Bool>): Void {
-		final within: Bool = inClass || seams.classKinds.contains(node.kind);
+		final within: Bool = inClass || seams.classKinds.contains(node.kind) || node.kind == seams.finalClassKind;
 		if (seams.writeKinds.contains(node.kind) && node.children.length > 0) noteWrite(node.children[0], source, within, seams, written);
 		if (node.kind == seams.callKind) noteReflectiveWrite(node, source, seams, written);
 		for (child in node.children) collectWrites(child, source, within, seams, written);
