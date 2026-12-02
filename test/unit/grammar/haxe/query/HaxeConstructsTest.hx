@@ -8,6 +8,7 @@ import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
 import anyparse.query.QueryNode;
 import anyparse.runtime.Span;
+import unit.check.haxe.expressions.RefusingConstructsPlugin.RefusingConstructs;
 import utest.Assert;
 import utest.Test;
 
@@ -549,8 +550,294 @@ class HaxeConstructsTest extends Test {
 		Assert.equals(',', constructs().listSeparator());
 	}
 
+	/** An annotation is its name with its arguments in order, or its name alone; a grammar refusing declarations builds none. */
+	@:pin('control')
+	@:killer('M-NODES-ANNOTATION-BARE')
+	public function testAnAnnotationIsItsNameWithItsArguments(): Void {
+		final build: Constructs = constructs();
+		final strict: Built = sure(build.reference('Strict'));
+		Assert.equals('@:nullSafety(Strict)', build.annotation('@:nullSafety', [strict])?.text);
+		Assert.equals('@:keep', build.annotation('@:keep', [])?.text);
+		Assert.equals(Annotation, build.annotation('@:keep', [])?.kind);
+		Assert.isNull(build.annotation('@:nullSafety', [sure(build.typeRef('Strict'))]), 'a type reference is no argument');
+		Assert.isNull(build.annotation('@:a @:b', []), 'a name that spells two annotations');
+		Assert.isNull(refusing().annotation('@:keep', []), 'a grammar refusing declarations');
+	}
+
+	/** A structure field is a name with its type, marked when a value may lack it; copied text with its annotations is one. */
+	@:pin('control')
+	@:killer('M-DECLNODES-FIELD-OPTIONAL')
+	@:killer('M-PARSEBACK-ROOTS-ANNOTATED')
+	public function testAStructureFieldIsANameWithItsType(): Void {
+		final build: Constructs = constructs();
+		final int: Built = sure(build.typeRef('Int'));
+		Assert.equals('x:Int', build.structureField('x', int, false)?.text);
+		Assert.equals('?x:Int', build.structureField('x', int, true)?.text);
+		Assert.equals(StructureField, build.structureField('x', int, false)?.kind);
+		final annotated: String = '@:optional var x:Int;';
+		Assert.equals(StructureField, build.copied(annotated, new Span(0, annotated.length), StructureField)?.kind);
+		final two: String = 'x:Int, y:Int';
+		Assert.isNull(build.copied(two, new Span(0, two.length), StructureField), 'two fields');
+		Assert.isNull(build.structureField('x', copied(build, 'Int'), false), 'an expression is no type reference');
+		Assert.isNull(build.structureField('x:Int, y', int, false), 'a name that spells two fields');
+		Assert.isNull(refusing().structureField('x', int, false), 'a grammar refusing declarations');
+	}
+
+	/** A declared type carries its annotations, its seal and its heritage ahead of the members of its kind. */
+	@:pin('control')
+	@:killer('M-DECLNODES-SEALED-AS-CLASS')
+	@:killer('M-CONSTRUCTS-DECLTYPE-ANNOTATION-KIND')
+	@:killer('M-DECLNODES-WRAPPER-TO-AS-FROM')
+	public function testADeclaredTypeCarriesItsHeader(): Void {
+		final build: Constructs = constructs();
+		final strict: Built = sure(build.annotation('@:nullSafety', [sure(build.reference('Strict'))]));
+		final base: Built = sure(build.typeRef('Base'));
+		final contract: Built = sure(build.typeRef('IContract'));
+		final field: Built = members(build, '\tpublic var id:Int = 0;');
+		Assert.equals(
+			'@:nullSafety(Strict)\nfinal class A extends Base implements IContract {\n\t\n\tpublic var id:Int = 0;\n\n}',
+			build.declaredType({
+				kind: ClassType,
+				name: 'A',
+				annotations: [strict],
+				sealed: true,
+				heritage: [{ relation: Extends, type: base }, { relation: Implements, type: contract }]
+			}, [field])?.text
+		);
+		final int: Built = sure(build.typeRef('Int'));
+		final text: Built = sure(build.typeRef('String'));
+		Assert.equals(
+			'abstract Id(Int) from Int to String {\n\t\n\tpublic var id:Int = 0;\n\n}',
+			build.declaredType({
+				kind: WrapperType(int, [int], [text]),
+				name: 'Id',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [field])?.text
+		);
+		final cases: Array<Built> = ['A;', 'B(x:Int);'].map(source -> sure(build.copied(source, new Span(0, source.length), Case)));
+		Assert.equals(
+			'enum E {\n\t\nA;\n\nB(x:Int);\n\n}',
+			build.declaredType({
+				kind: EnumType,
+				name: 'E',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, cases)?.text
+		);
+		Assert.equals(
+			'interface I {\n\t\n}',
+			build.declaredType({
+				kind: InterfaceType,
+				name: 'I',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [])?.text
+		);
+		final keep: String = '@:keep';
+		final modifiers: Built = sure(build.copied(keep, new Span(0, keep.length), ModifierSet));
+		Assert.isNull(
+			build.declaredType({
+				kind: ClassType,
+				name: 'A',
+				annotations: [modifiers],
+				sealed: false,
+				heritage: []
+			}, [field]),
+			'a modifier set is no annotation'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: EnumType,
+				name: 'E',
+				annotations: [],
+				sealed: true,
+				heritage: []
+			}, cases),
+			'a sealed enumeration'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: EnumType,
+				name: 'E',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [field]),
+			'a member is no case'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: EnumType,
+				name: 'E',
+				annotations: [],
+				sealed: false,
+				heritage: [{ relation: Extends, type: base }]
+			}, cases),
+			'an enumeration with heritage'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: InterfaceType,
+				name: 'I',
+				annotations: [],
+				sealed: true,
+				heritage: []
+			}, []),
+			'a sealed interface'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: WrapperType(int, [], []),
+				name: 'Id',
+				annotations: [],
+				sealed: false,
+				heritage: [{ relation: Extends, type: base }]
+			}, [field]),
+			'a wrapper with heritage'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: WrapperType(int, [], []),
+				name: 'Id',
+				annotations: [],
+				sealed: true,
+				heritage: []
+			}, [field]),
+			'a sealed wrapper'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: ClassType,
+				name: 'A<T>',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [field]),
+			'a name that is no identifier'
+		);
+		Assert.isNull(
+			refusing().declaredType({
+				kind: ClassType,
+				name: 'A',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [field]),
+			'a grammar refusing declarations'
+		);
+	}
+
+	/** An alias extends its structures ahead of its fields, and states every field as a declaration once one is. */
+	@:pin('control')
+	@:killer('M-DECLNODES-ALIAS-EXTENSION-DROPPED')
+	@:killer('M-DECLNODES-ALIAS-SHORT-KEPT')
+	@:killer('M-CONSTRUCTS-ALIAS-SEAL-IGNORED')
+	@:killer('M-DECLNODES-ALIAS-FIELD-META-DROPPED')
+	public function testAnAliasExtendsItsStructuresAheadOfItsFields(): Void {
+		final build: Constructs = constructs();
+		final int: Built = sure(build.typeRef('Int'));
+		final short: Built = sure(build.structureField('a', int, false));
+		final optional: Built = sure(build.structureField('b', int, true));
+		final declared: String = 'var c:Int;';
+		final variable: Built = sure(build.copied(declared, new Span(0, declared.length), StructureField));
+		final extension: Array<Inherited> = [{ relation: Extends, type: sure(build.typeRef('Base')) }];
+		Assert.equals(
+			'typedef T = {> Base, a:Int, ?b:Int}',
+			build.declaredType({
+				kind: AliasType,
+				name: 'T',
+				annotations: [],
+				sealed: false,
+				heritage: extension
+			}, [short, optional])?.text
+		);
+		Assert.equals(
+			'typedef T = {\n\t@:optional\n\tvar b:Int;\n\tvar c:Int;\n}',
+			build.declaredType({
+				kind: AliasType,
+				name: 'T',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [optional, variable])?.text
+		);
+		final annotatedSource: String = '@:native("y") a:Int';
+		final annotated: Built = sure(build.copied(annotatedSource, new Span(0, annotatedSource.length), StructureField));
+		Assert.equals(
+			'typedef T = {\n\t@:native("y")\n\tvar a:Int;\n\tvar c:Int;\n}',
+			build.declaredType({
+				kind: AliasType,
+				name: 'T',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [annotated, variable])?.text
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: AliasType,
+				name: 'T',
+				annotations: [],
+				sealed: false,
+				heritage: [{ relation: Implements, type: int }]
+			}, [short]),
+			'an alias implementing a contract'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: AliasType,
+				name: 'T',
+				annotations: [],
+				sealed: true,
+				heritage: []
+			}, [optional]),
+			'a sealed alias'
+		);
+		Assert.isNull(
+			build.declaredType({
+				kind: AliasType,
+				name: 'T',
+				annotations: [],
+				sealed: false,
+				heritage: []
+			}, [members(build, 'var c:Int;')]),
+			'a member is no structure field'
+		);
+	}
+
+	/** A module states its package, its imports and its documented declarations apart, and a doc may not close itself. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-MODULE-PARTS-UNCOUNTED')
+	public function testAModuleHoldsItsPackageImportsAndDeclarations(): Void {
+		final build: Constructs = constructs();
+		final field: Built = members(build, '\tpublic var id:Int = 0;');
+		final type: Built = sure(build.typeDeclaration(ClassType, 'A', [field]));
+		final imports: Array<Built> = [sure(build.importOf('a.B')), sure(build.importOf('a.C'))];
+		final written: String = 'class A {\n\t\n\tpublic var id:Int = 0;\n\n}';
+		Assert.equals(
+			'package p.q;\n\nimport a.B;\nimport a.C;\n\n/**\n * The type.\n */\n$written\n',
+			build.module('p.q', imports, 'The type.', [type])?.text
+		);
+		Assert.equals('$written\n\n$written\n', build.module('', [], null, [type, type])?.text);
+		Assert.equals(Module, build.module('', [], null, [type])?.kind);
+		Assert.isNull(build.module('p', [], 'a */ class B {} /*', [type]), 'a doc that closes itself');
+		Assert.isNull(build.module('p', [], null, []), 'a module declaring no type');
+		Assert.isNull(build.module('p', [field], null, [type]), 'a member is no import');
+		Assert.isNull(build.module('p q', [], null, [type]), 'a package that is no dotted name');
+		Assert.isNull(refusing().module('p', [], null, [type]), 'a grammar refusing declarations');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
+	}
+
+	/** The Haxe builder refusing every declaration. */
+	private static function refusing(): Constructs {
+		return new RefusingConstructs(constructs(), [], [], false, false, false, true);
 	}
 
 	private static function copied(build: Constructs, source: String): Built {

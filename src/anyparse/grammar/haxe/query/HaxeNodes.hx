@@ -28,6 +28,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxIfStmtT;
 import anyparse.grammar.haxe.trivia.Pairs.HxLambdaParamT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMetadataT;
+import anyparse.grammar.haxe.trivia.Pairs.HxModuleT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
 import anyparse.grammar.haxe.trivia.Pairs.HxThinParenLambdaT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
@@ -37,7 +38,6 @@ import anyparse.grammar.haxe.types.HxTypeName;
 import anyparse.query.Constructs.Arithmetic;
 import anyparse.query.Constructs.Heritage;
 import anyparse.query.Constructs.Modifier;
-import anyparse.query.Constructs.TypeKind;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Trivial;
 import haxe.Exception;
@@ -105,6 +105,11 @@ final class HaxeNodes {
 		return read(HaxeModuleTriviaParser.parseHxTypeNode, text);
 	}
 
+	/** `text` read as a whole file; null when it does not parse. */
+	public static inline function moduleOf(text: String): Null<HxModuleT> {
+		return read(HaxeModuleTriviaParser.parse, text);
+	}
+
 	/** The one expression `text` spells; null when it is not exactly one. */
 	public static inline function valueOf(text: String): Null<HxExprT> {
 		return read(HaxeModuleTriviaParser.parseHxExprNode, text);
@@ -141,14 +146,15 @@ final class HaxeNodes {
 		return spliced;
 	}
 
-	/**
-	 * The annotation `name` with the one argument `arg`.
-	 */
-	public static function annotation(name: String, arg: HxExprT): HxMetadataT {
-		final meta: HxMetadataT = Converters.rawToPaired_HxMetadata(HxMetadata.MetaCall({ name: name, args: [HxExpr.BoolLit(true)] }));
+	/** The annotation `name` given `args` in order; with none it carries no argument list. */
+	public static function annotation(name: String, args: Array<HxExprT>): HxMetadataT {
+		if (args.length == 0) return Converters.rawToPaired_HxMetadata(HxMetadata.Meta(name));
+		final meta: HxMetadataT = Converters.rawToPaired_HxMetadata(
+			HxMetadata.MetaCall({ name: name, args: [ for (_ in args) HxExpr.BoolLit(true) ] })
+		);
 		switch meta {
 			case MetaCall(call):
-				call.args[0].node = arg;
+				for (i => arg in args) call.args[i].node = arg;
 			case _:
 		}
 		return meta;
@@ -369,30 +375,10 @@ final class HaxeNodes {
 		return member;
 	}
 
-	/** A type `name` of `kind` declaring `member` alone. */
-	public static function typeDecl(kind: TypeKind, name: String, member: HxClassMemberT): HxDeclT {
-		final decl: HxDeclT = switch kind {
-			case ClassType: ClassDecl(Converters.rawToPaired_HxClassDecl({
-				name: name,
-				typeParams: null,
-				heritage: [],
-				members: [{ meta: [], modifiers: [], member: null }]
-			}));
-			case InterfaceType: InterfaceDecl(Converters.rawToPaired_HxInterfaceDecl({
-				name: name,
-				typeParams: null,
-				heritage: [],
-				members: [{ meta: [], modifiers: [], member: null }]
-			}));
-		};
-		switch decl {
-			case ClassDecl(type):
-				type.members[0].node.member = member;
-			case InterfaceDecl(type):
-				type.members[0].node.member = member;
-			case _:
-		}
-		return decl;
+	/** The package clause naming `path`; null when `path` is no dotted name. */
+	public static function packageOf(path: String): Null<HxDeclT> {
+		final name: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, path);
+		return name == null ? null : PackageDecl(name);
 	}
 
 	/** A typedef `name` of an anonymous structure holding `fields` in order. */

@@ -20,8 +20,9 @@ import anyparse.query.TypeSyntax;
 /**
  * The Haxe builder refusing every type spelled as one of `types`, every member of `members`, when `modifiers` every
  * modifier or constant-keyword edit, when `statements` every statement, run and literal it would build of parts and, when
- * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter and type
- * declaration and, when `fields`, every property, instantiation and null fallback and, when `references`, every qualifier,
+ * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter,
+ * annotation, structure field, type declaration and module and, when `fields`, every property, instantiation and null fallback
+ * and, when `references`, every qualifier,
  * string splice, access grant, leading parameter and call frame and, when `lists`, the list separator, the rest delegating.
  */
 @:nullSafety(Strict)
@@ -154,6 +155,14 @@ final class RefusingConstructs implements Constructs {
 		return _inner.usingOf(path);
 	}
 
+	public function module(path: String, imports: Array<Built>, doc: Null<String>, declarations: Array<Built>): Null<Built> {
+		return _declarations ? null : _inner.module(path, imports, doc, declarations);
+	}
+
+	public function annotation(name: String, args: Array<Built>): Null<Built> {
+		return _declarations ? null : _inner.annotation(name, args);
+	}
+
 	public function modifiers(set: Array<Modifier>): Null<Built> {
 		return _inner.modifiers(set);
 	}
@@ -186,12 +195,20 @@ final class RefusingConstructs implements Constructs {
 		return _declarations ? null : _inner.typeDeclaration(kind, name, members);
 	}
 
+	public function declaredType(header: TypeHeader, members: Array<Built>): Null<Built> {
+		return _declarations ? null : _inner.declaredType(header, members);
+	}
+
 	public function parameter(name: String, type: Built): Null<Built> {
 		return _declarations ? null : _inner.parameter(name, type);
 	}
 
 	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
 		return _declarations ? null : _inner.structureType(name, fields);
+	}
+
+	public function structureField(name: String, type: Built, optional: Bool): Null<Built> {
+		return _declarations ? null : _inner.structureField(name, type, optional);
 	}
 
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built> {

@@ -643,16 +643,16 @@
 		{
 			"name": "M-CONSTRUCTS-TYPEDECL-CLASS-LAYOUT",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
-			"method": "typeDeclaration",
-			"find": "kind == ClassType ? LINE_BREAK + texts.join(BLANK_LINE) + LINE_BREAK : texts.join(LINE_BREAK)",
+			"method": "filled",
+			"find": "spaced && texts.length > 0 ? LINE_BREAK + texts.join(BLANK_LINE) + LINE_BREAK : texts.join(LINE_BREAK)",
 			"replace": "texts.join(LINE_BREAK)",
 			"note": "a class lays its members one per line like an interface, so the superclass loses the blank lines its members stood apart by"
 		},
 		{
 			"name": "M-CONSTRUCTS-TYPEDECL-PART-KIND",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
-			"method": "typeDeclaration",
-			"find": "members.exists(part -> part.kind != Member && part.kind != Members)",
+			"method": "filled",
+			"find": "members.exists(part -> !accepted.contains(part.kind))",
 			"replace": "false",
 			"note": "a part of any kind is taken as a member, so a statement whose text happens to read as a field lands in the type"
 		},
@@ -814,6 +814,94 @@
 			"find": "return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME));",
 			"replace": "return ';';",
 			"note": "the list separator is spelled by hand as a semicolon instead of read back from a list the grammar parses"
+		},
+		{
+			"name": "M-NODES-ANNOTATION-BARE",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "annotation",
+			"find": "if (args.length == 0) return Converters.rawToPaired_HxMetadata(HxMetadata.Meta(name));",
+			"replace": "",
+			"note": "an annotation given no argument is built with an empty argument list, so a marker annotation is written with parentheses it never had"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-OPTIONAL",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "structureMember",
+			"find": "optional ? HxAnonField.Optional(body) : HxAnonField.Required(body)",
+			"replace": "HxAnonField.Required(body)",
+			"note": "an optional structure field is built as a required one, so a value lacking it no longer types"
+		},
+		{
+			"name": "M-PARSEBACK-ROOTS-ANNOTATED",
+			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
+			"method": "whole",
+			"find": "found.slice(0, last).foreach(node -> MemberKinds.META_KINDS.contains(node.kind))",
+			"replace": "last == 0",
+			"note": "a copied structure field or case carrying an annotation is refused, so a field a user wrote with @:optional cannot be copied into an alias"
+		},
+		{
+			"name": "M-DECLNODES-SEALED-AS-CLASS",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "typeDecl",
+			"find": "case ClassType if (sealed):",
+			"replace": "case ClassType if (false):",
+			"note": "a sealed class is built as an open one, so a type asked to be final can be extended"
+		},
+		{
+			"name": "M-CONSTRUCTS-DECLTYPE-ANNOTATION-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "declaredType",
+			"find": " || header.annotations.exists(part -> part.kind != Annotation)",
+			"replace": "",
+			"note": "a part of any kind is put ahead of the declaration as an annotation, so a modifier set whose text happens to read as one lands there"
+		},
+		{
+			"name": "M-DECLNODES-WRAPPER-TO-AS-FROM",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "wrapperDecl",
+			"find": "HxAbstractClauseT.ToClause(target)",
+			"replace": "HxAbstractClauseT.FromClause(target)",
+			"note": "a type the wrapper converts to is declared as one it converts from, so the implicit conversion runs the other way"
+		},
+		{
+			"name": "M-DECLNODES-ALIAS-EXTENSION-DROPPED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "aliasDecl",
+			"find": "for (i => ref in named) members[i].node.field = HxAnonFieldT.ExtendsField(ref);",
+			"replace": "for (i => ref in named) {}",
+			"note": "the structures an alias extends are left as placeholder fields, so the alias no longer carries their fields"
+		},
+		{
+			"name": "M-DECLNODES-ALIAS-SHORT-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "aliasDecl",
+			"find": "declared ? asDeclaration(field) : field",
+			"replace": "field",
+			"note": "a short field stays short beside one stated as a declaration, which a structure cannot mix"
+		},
+		{
+			"name": "M-CONSTRUCTS-MODULE-PARTS-UNCOUNTED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "moduleOf",
+			"find": "== parts",
+			"replace": ">= 0",
+			"note": "a module is taken whatever its parts parse to, so a doc that closes its comment early smuggles a declaration into the file"
+		},
+		{
+			"name": "M-CONSTRUCTS-ALIAS-SEAL-IGNORED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "declaredType",
+			"find": "header.sealed || header.heritage",
+			"replace": "header.heritage",
+			"note": "a sealed alias is answered as a plain typedef, though no structure alias can be sealed"
+		},
+		{
+			"name": "M-DECLNODES-ALIAS-FIELD-META-DROPPED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "asDeclaration",
+			"find": "member.meta = field.meta.concat(member.meta);",
+			"replace": "",
+			"note": "a short field restated as a declaration loses the annotations it carried"
 		}
 	]
 }

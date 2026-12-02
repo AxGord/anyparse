@@ -2,14 +2,18 @@ package anyparse.grammar.haxe.query;
 
 import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin;
+import anyparse.query.MemberKinds;
 import anyparse.runtime.ParseError;
 import haxe.Exception;
 
 using StringTools;
 using Lambda;
 
-/** The text around a construct that makes it a whole file of the grammar. */
-private typedef Host = { final before: String; final after: String; }
+/**
+ * The text around a construct that makes it a whole file of the grammar, and for a construct that may carry annotations ahead
+ * of it the node kinds it is.
+ */
+private typedef Host = { final before: String; final after: String; final ?roots: Array<String>; }
 
 /**
  * The parse-back check of a Haxe construct a `HaxeConstructs` method built: the one answer to "does this text parse back
@@ -72,6 +76,16 @@ final class HaxeParseBack {
 			return run.trim() != '' && HaxeNodes.countOf(run) != null ? new Built(run, kind) : null;
 		}
 		if (kind == Members) return fills(text, kind) ? new Built(text, kind) : null;
+		final roots: Null<Array<String>> = hostOf(kind).roots;
+		if (roots != null) {
+			final found: Null<Array<QueryNode>> = slot(text, kind);
+			final last: Int = (found?.length ?? 0) - 1;
+			return found != null && last >= 0
+				&& roots.contains(found[last].kind)
+				&& found.slice(0, last).foreach(node -> MemberKinds.META_KINDS.contains(node.kind))
+				? new Built(text, kind)
+				: null;
+		}
 		final nodes: Null<Array<QueryNode>> = slot(text, kind);
 		return nodes != null && nodes.length == 1 ? new Built(text, kind) : null;
 	}
@@ -191,7 +205,11 @@ final class HaxeParseBack {
 			case ModifierSet, Annotation: { before: 'class _C { ', after: ' var _v; }' };
 			case Interpolation: { before: "class _C { static final _v = '", after: "'; }" };
 			case ParameterDeclaration: { before: 'class _C { function _f(', after: ') {} }' };
-			case Import, TypeExpr, TypeDeclaration: { before: '', after: '' };
+			// A short field's node reaches over the layout after it, so the structure closes at once.
+			case StructureField:
+				{ before: 'typedef _T = {', after: '}', roots: ['Required', 'Optional', 'VarField', 'FinalField', 'FnField'] };
+			case Case: { before: 'enum _E {', after: '}', roots: ['SimpleCtor', 'ParamCtor'] };
+			case Import, TypeExpr, TypeDeclaration, Module: { before: '', after: '' };
 		};
 	}
 

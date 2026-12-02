@@ -2,10 +2,12 @@ package anyparse.grammar.haxe.query;
 
 import anyparse.check.Check.FixEdit;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
+import anyparse.grammar.haxe.trivia.Pairs.HxAnonMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxClassMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import anyparse.grammar.haxe.trivia.Pairs.HxFnBodyT;
+import anyparse.grammar.haxe.trivia.Pairs.HxHeritageClauseT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
@@ -13,7 +15,11 @@ import anyparse.query.Constructs;
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.GrammarPlugin;
 import anyparse.query.ListLayout;
+import anyparse.query.MemberKinds;
+import anyparse.query.SourceComments;
+import anyparse.runtime.ParseError;
 import anyparse.util.Compare;
+import haxe.Exception;
 
 using StringTools;
 using Lambda;
@@ -70,6 +76,19 @@ final class HaxeConstructs implements Constructs {
 	private static final OR_KINDS: Array<String> = ['Or'];
 	private static final CHOICE_KINDS: Array<String> = ['Ternary'];
 	private static final INTEGER_KINDS: Array<String> = ['IntLit', 'Neg'];
+
+	/** The node kinds an annotation, its arguments given or not, parses back as. */
+	private static final ANNOTATION_KINDS: Array<String> = ['MetaCall', 'Meta'];
+
+	/** The node kinds the declarations beside a class and an interface parse back as, and the placeholder case of an enumeration. */
+	private static final SEALED_CLASS: Array<String> = ['FinalDecl'];
+
+	private static final ENUMERATION: Array<String> = ['EnumDecl'];
+	private static final WRAPPER: Array<String> = ['AbstractDecl'];
+	private static final PROBE_CASE: Array<String> = ['SimpleCtor'];
+
+	/** The node kind of a structure type, whose children are its fields. */
+	private static final STRUCTURE: Array<String> = ['Anon'];
 
 	private final _plugin: GrammarPlugin;
 	private final _parseBack: HaxeParseBack;
@@ -246,6 +265,41 @@ final class HaxeConstructs implements Constructs {
 		return decl == null ? null : declaration(decl, HaxeParseBack.USING);
 	}
 
+	/**
+	 * The package clause, the run of imports and the documented declarations stand apart by a blank line, each import on a
+	 * line of its own; the doc is spelled by `SourceComments`.
+	 */
+	public function module(path: String, imports: Array<Built>, doc: Null<String>, declarations: Array<Built>): Null<Built> {
+		if (
+			declarations.length == 0
+			|| imports.exists(part -> part.kind != Import)
+			|| declarations.exists(part -> part.kind != TypeDeclaration)
+		)
+			return null;
+		final clause: Null<HxDeclT> = path == '' ? null : HaxeNodes.packageOf(path);
+		if (path != '' && clause == null) return null;
+		final documented: String = (doc == null ? '' : SourceComments.docComment(doc) + LINE_BREAK)
+			+ declarations.map(part -> part.text).join(BLANK_LINE);
+		final sections: Array<String> = [
+			clause == null ? '' : HaxeModuleTriviaWriter.writeHxDeclNode(clause),
+			imports.map(part -> part.text).join(LINE_BREAK),
+			documented
+		];
+		return moduleOf(
+			sections.filter(section -> section != '').join(BLANK_LINE) + LINE_BREAK,
+			(clause == null ? 0 : 1) + imports.length + declarations.length
+		);
+	}
+
+	public function annotation(name: String, args: Array<Built>): Null<Built> {
+		final values: Null<Array<HxExprT>> = expressions(args);
+		return values == null
+			? null
+			: _parseBack.rooted(
+				HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(name, values)), Annotation, ANNOTATION_KINDS
+			);
+	}
+
 	public function modifiers(set: Array<Modifier>): Null<Built> {
 		final text: String = set.map(word).join(GAP);
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(text, ModifierSet);
@@ -339,16 +393,63 @@ final class HaxeConstructs implements Constructs {
 	 * them; a class opens and closes on a blank line, as its members stand apart.
 	 */
 	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built> {
-		if (members.length == 0 || members.exists(part -> part.kind != Member && part.kind != Members)) return null;
-		final written: String = HaxeModuleTriviaWriter.writeHxDeclNode(
-			HaxeNodes.typeDecl(kind, name, HaxeNodes.variable(PROBE_NAME, null, null))
-		);
-		final hole: Null<Span> = _parseBack.namedSpan(written, TypeDeclaration, PROBE_NAME, HaxeParseBack.VARIABLE);
-		if (hole == null) return null;
-		final texts: Array<String> = members.map(part -> part.text);
-		final run: String = kind == ClassType ? LINE_BREAK + texts.join(BLANK_LINE) + LINE_BREAK : texts.join(LINE_BREAK);
-		final kinds: Array<String> = kind == ClassType ? HaxeParseBack.CLASS : HaxeParseBack.INTERFACE;
-		return _parseBack.rooted(written.substring(0, hole.from) + run + written.substring(hole.to), TypeDeclaration, kinds);
+		return members.length == 0 ? null : declaredType({
+			kind: kind,
+			name: name,
+			annotations: [],
+			sealed: false,
+			heritage: []
+		}, members);
+	}
+
+	/**
+	 * A type's members are put in place of the placeholder its node is built holding: a class's, an enumeration's and a
+	 * wrapper's set apart by a blank line, an interface's one per line. An alias states its fields as nodes, so the writer
+	 * separates them.
+	 */
+	public function declaredType(header: TypeHeader, members: Array<Built>): Null<Built> {
+		if (!isName(header.name) || header.annotations.exists(part -> part.kind != Annotation)) return null;
+		final related: Null<Array<HxTypeT>> = typesOf(header.heritage.map(inherited -> inherited.type));
+		if (related == null) return null;
+		final clauses: Array<HxHeritageClauseT> = [ for (i => type in related) HaxeNodes.heritage(header.heritage[i].relation, type) ];
+		final written: Null<String> = switch header.kind {
+			case AliasType:
+				header.sealed || header.heritage.exists(inherited -> inherited.relation != Extends)
+					? null
+					: aliasOf(header.name, related, members);
+			case EnumType if (related.length == 0 && !header.sealed):
+				filled(
+					HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.enumDecl(header.name)), PROBE_CASE, [Case], members, true
+				);
+			case WrapperType(underlying, from, to) if (related.length == 0 && !header.sealed):
+				final wrapped: Null<Array<HxTypeT>> = typesOf([underlying].concat(from).concat(to));
+				wrapped == null
+					? null
+					: filled(
+						HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.wrapperDecl(
+							header.name, wrapped[0], wrapped.slice(1, 1 + from.length), wrapped.slice(1 + from.length)
+						)),
+						HaxeParseBack.VARIABLE, [Member, Members], members, true
+					);
+			case ClassType, InterfaceType:
+				final decl: Null<HxDeclT> = HaxeDeclarationNodes.typeDecl(header.kind, header.name, clauses, header.sealed);
+				decl == null
+					? null
+					: filled(
+						HaxeModuleTriviaWriter.writeHxDeclNode(decl), HaxeParseBack.VARIABLE, [Member, Members],
+						members, header.kind.match(ClassType)
+					);
+			case _: null;
+		};
+		if (written == null) return null;
+		final text: String = header.annotations.map(part -> part.text + LINE_BREAK).join('') + written;
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(text, TypeDeclaration);
+		final last: Int = header.annotations.length;
+		return nodes != null && nodes.length == last + 1
+			&& rootsOf(header).contains(nodes[last].kind)
+			&& nodes.slice(0, last).foreach(node -> MemberKinds.META_KINDS.contains(node.kind))
+			? new Built(text, TypeDeclaration)
+			: null;
 	}
 
 	public function parameter(name: String, type: Built): Null<Built> {
@@ -373,6 +474,16 @@ final class HaxeConstructs implements Constructs {
 		return _parseBack.rooted(
 			HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBack.TYPEDEF
 		);
+	}
+
+	/** The field is written as the one field of a structure, and cut out of it. */
+	public function structureField(name: String, type: Built, optional: Bool): Null<Built> {
+		final fieldType: Null<HxTypeT> = type.kind == TypeExpr && isName(name) ? HaxeNodes.typeOf(type.text) : null;
+		final decl: Null<HxDeclT> = fieldType == null
+			? null
+			: HaxeDeclarationNodes.aliasDecl(PROBE_NAME, [], [HaxeDeclarationNodes.structureMember(name, fieldType, optional)]);
+		final field: Null<String> = decl == null ? null : fieldsOf(HaxeModuleTriviaWriter.writeHxDeclNode(decl));
+		return field == null ? null : _parseBack.whole(field, StructureField);
 	}
 
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built> {
@@ -440,7 +551,9 @@ final class HaxeConstructs implements Constructs {
 		final path: Null<HxExprT> = type.kind == TypeExpr ? HaxeNodes.valueOf(type.text) : null;
 		return path == null
 			? null
-			: _parseBack.rooted(HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(ACCESS_META, path)), Annotation, ANNOTATED);
+			: _parseBack.rooted(
+				HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(ACCESS_META, [path])), Annotation, ANNOTATED
+			);
 	}
 
 	public function withParameter(before: Null<Int>, open: Int, name: String, type: Built): Null<FixEdit> {
@@ -639,6 +752,56 @@ final class HaxeConstructs implements Constructs {
 		return pair == null ? null : _parseBack.inner(pair.text, Expression);
 	}
 
+	/**
+	 * `written` with the placeholder of `probe` named `PROBE_NAME` replaced by `members`, each of one of `accepted`: set apart
+	 * by a blank line when `spaced`, one per line otherwise.
+	 */
+	private function filled(
+		written: String, probe: Array<String>, accepted: Array<ConstructKind>, members: Array<Built>, spaced: Bool
+	): Null<String> {
+		if (members.exists(part -> !accepted.contains(part.kind))) return null;
+		final hole: Null<Span> = _parseBack.namedSpan(written, TypeDeclaration, HaxeDeclarationNodes.PROBE_NAME, probe);
+		if (hole == null) return null;
+		final texts: Array<String> = members.map(part -> part.text);
+		final run: String = spaced && texts.length > 0 ? LINE_BREAK + texts.join(BLANK_LINE) + LINE_BREAK : texts.join(LINE_BREAK);
+		return written.substring(0, hole.from) + run + written.substring(hole.to);
+	}
+
+	/** The alias `name` extending each of `extensions` and holding `fields`, each a `StructureField`, written; null when one is not. */
+	private function aliasOf(name: String, extensions: Array<HxTypeT>, fields: Array<Built>): Null<String> {
+		final nodes: Array<HxAnonMemberT> = [];
+		for (field in fields) {
+			final node: Null<HxAnonMemberT> = field.kind == StructureField ? HaxeDeclarationNodes.structureFieldOf(field.text) : null;
+			if (node == null) return null;
+			nodes.push(node);
+		}
+		final decl: Null<HxDeclT> = HaxeDeclarationNodes.aliasDecl(name, extensions, nodes);
+		return decl == null ? null : HaxeModuleTriviaWriter.writeHxDeclNode(decl);
+	}
+
+	/**
+	 * `text` as a file holding `parts` package clauses, imports and type declarations beside the annotations those carry, when
+	 * it parses to exactly that many: a doc that closes its comment early adds a part.
+	 */
+	private function moduleOf(text: String, parts: Int): Null<Built> {
+		final tree: Null<QueryNode> = try _plugin.parseFile(text) catch (exception: ParseError) null catch (exception: Exception) null;
+		return tree != null && tree.children.count(child -> !MemberKinds.META_KINDS.contains(child.kind)) == parts
+			? new Built(text, Module)
+			: null;
+	}
+
+	/** The text of the fields of the one structure declaration `text` parses to, from the first to the last; null when it holds none. */
+	private function fieldsOf(text: String): Null<String> {
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(text, TypeDeclaration);
+		final structure: Null<QueryNode> = nodes != null && nodes.length == 1
+			? nodes[0].children.find(child -> STRUCTURE.contains(child.kind))
+			: null;
+		final fields: Array<QueryNode> = structure?.children ?? [];
+		final first: Null<Span> = fields.length == 0 ? null : fields[0].span;
+		final last: Null<Span> = fields.length == 0 ? null : fields[fields.length - 1].span;
+		return first == null || last == null ? null : text.substring(first.from, last.to);
+	}
+
 	private static inline function isStatement(part: Built): Bool {
 		return part.kind == Statement || part.kind == Statements;
 	}
@@ -715,6 +878,28 @@ final class HaxeConstructs implements Constructs {
 			rest >>= 1;
 		}
 		return count;
+	}
+
+	/** Each of `parts` as the type it references; null when one is no type reference. */
+	private static function typesOf(parts: Array<Built>): Null<Array<HxTypeT>> {
+		final types: Array<HxTypeT> = [];
+		for (part in parts) {
+			final type: Null<HxTypeT> = part.kind == TypeExpr ? HaxeNodes.typeOf(part.text) : null;
+			if (type == null) return null;
+			types.push(type);
+		}
+		return types;
+	}
+
+	/** The node kinds a declaration of `header` parses to. */
+	private static function rootsOf(header: TypeHeader): Array<String> {
+		return switch header.kind {
+			case ClassType: header.sealed ? SEALED_CLASS : HaxeParseBack.CLASS;
+			case InterfaceType: HaxeParseBack.INTERFACE;
+			case EnumType: ENUMERATION;
+			case AliasType: HaxeParseBack.TYPEDEF;
+			case WrapperType(_, _, _): WRAPPER;
+		};
 	}
 
 }

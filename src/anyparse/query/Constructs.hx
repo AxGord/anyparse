@@ -59,6 +59,15 @@ enum ConstructKind {
 	/** An annotation a declaration carries ahead of it. */
 	Annotation;
 
+	/** One field of a structure type, with the annotations it carries, as the structure's body states it. */
+	StructureField;
+
+	/** One case of an enumeration, with the annotations it carries, as the enumeration's body states it. */
+	Case;
+
+	/** A whole file: its package, the declarations bringing names into its scope, and the types it declares. */
+	Module;
+
 }
 
 /** A declaration modifier, by meaning; the grammar owns its spelling. */
@@ -124,6 +133,18 @@ enum TypeKind {
 	/** A contract that states its members' declarations alone. */
 	InterfaceType;
 
+	/** A closed set of named cases. */
+	EnumType;
+
+	/** A name for a structure type: its fields, after the fields of each structure it extends. */
+	AliasType;
+
+	/**
+	 * A distinct type over the representation `underlying`, both type references, which values of each of `from` convert
+	 * to and which converts to each of `to` implicitly.
+	 */
+	WrapperType(underlying: Built, from: Array<Built>, to: Array<Built>);
+
 }
 
 /** A method parameter: its name and its type. */
@@ -137,6 +158,21 @@ typedef CallFrame = { final opening: String; final separator: String; }
 
 /** The modifier nodes a declaration carries, in source order, and the offset where the declaration itself starts. */
 typedef DeclarationHead = { final modifiers: Array<QueryNode>; final start: Int; }
+
+/** A type a declaration's header relates its type to, and how. */
+typedef Inherited = { final relation: Heritage; final type: Built; }
+
+/**
+ * The header of a type declaration: what the type is and its name, the annotations ahead of it (each an `Annotation`), whether
+ * no type may extend it, and the types it relates to (each a type reference). An alias extends the structures it relates to.
+ */
+typedef TypeHeader = {
+	final kind: TypeKind;
+	final name: String;
+	final annotations: Array<Built>;
+	final sealed: Bool;
+	final heritage: Array<Inherited>;
+}
 
 /**
  * A grammar's construct builder: the one answer to "how does a fix get new code of the target language built by meaning".
@@ -238,6 +274,19 @@ interface Constructs {
 	/** The declaration that brings the static extension methods of the type at `path` into a file's scope. */
 	public function usingOf(path: String): Null<Built>;
 
+	/**
+	 * The file of package `path` (none when it is empty) bringing `imports` into its scope, each an `Import`, and declaring
+	 * `declarations` in order, each a `TypeDeclaration`, the first documented by `doc` when it is not null. Null when it
+	 * declares no type, or a part is of another kind.
+	 */
+	public function module(path: String, imports: Array<Built>, doc: Null<String>, declarations: Array<Built>): Null<Built>;
+
+	/**
+	 * The annotation `name`, spelled as the grammar names an annotation, given `args` in order, each an expression; with none
+	 * it carries no argument list. Null when a part is no expression or the text is no one annotation.
+	 */
+	public function annotation(name: String, args: Array<Built>): Null<Built>;
+
 	/** The modifier set `set`, in the order given. */
 	public function modifiers(set: Array<Modifier>): Null<Built>;
 
@@ -272,6 +321,14 @@ interface Constructs {
 	 */
 	public function typeDeclaration(kind: TypeKind, name: String, members: Array<Built>): Null<Built>;
 
+	/**
+	 * The type declared by `header` holding `members` in order, laid as `typeDeclaration` lays them: an alias's are each a
+	 * `StructureField`, an enumeration's each a `Case`, any other's each a member or a run of them. Null when a part is of
+	 * another kind, or the grammar has no such declaration (a sealed type that is no class, an enumeration or wrapper with
+	 * heritage, an alias related otherwise than by extension).
+	 */
+	public function declaredType(header: TypeHeader, members: Array<Built>): Null<Built>;
+
 	/** The parameter `name` of type `type` (a type reference), as a function's parameter list states it. */
 	public function parameter(name: String, type: Built): Null<Built>;
 
@@ -280,6 +337,12 @@ interface Constructs {
 	 * Null when a type is no type reference or a name is no identifier.
 	 */
 	public function structureType(name: String, fields: Array<Parameter>): Null<Built>;
+
+	/**
+	 * The field `name` of type `type` (a type reference) a structure declares, which a value of it may lack when `optional`.
+	 * Null when `type` is no type reference or `name` no identifier.
+	 */
+	public function structureField(name: String, type: Built, optional: Bool): Null<Built>;
 
 	/** The structure value holding `fields` in order, each an expression. Null when a value is no expression or a name is no identifier. */
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built>;
