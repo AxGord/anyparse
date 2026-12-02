@@ -5,12 +5,14 @@ import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.RiskyArm;
 import anyparse.check.Check.RiskyCrossFileEdit;
 import anyparse.check.common.design.CallbackFold.CallerPlan;
+import anyparse.check.common.design.CallbackFold.ForwardPlan;
 import anyparse.check.common.design.CallbackScan.CallCensus;
 import anyparse.check.common.design.CallbackScan.CallSite;
 import anyparse.check.common.design.CallbackScan.CallbackSeams;
 import anyparse.check.common.design.CallbackScan.CallbackSlot;
 import anyparse.check.common.design.CallbackScan.CallbackUse;
 import anyparse.check.common.design.CallbackScan.Callee;
+import anyparse.check.common.design.CallbackScan.Forwarded;
 import anyparse.check.common.design.CallbackScan.Handoff;
 import anyparse.check.common.design.CallbackScan.StoringSetter;
 import anyparse.check.scan.CheckScan;
@@ -26,8 +28,39 @@ import haxe.ds.Either;
 
 using anyparse.util.Strings;
 
-/** What the rule concluded about one callee: the callbacks it never flags, why it does not fold the rest, or the fold's edits. */
-private typedef Verdict = { final streaming: Array<String>; final reason: Null<String>; final edits: Null<Array<CrossFileEdits>>; };
+/**
+ * What the rule concluded about one callee: the callbacks it never flags, why it does not fold the rest, or the fold's edits,
+ * and the function whose fold it is part of — itself, or the one its callbacks are handed on to.
+ */
+private typedef Verdict = {
+	final streaming: Array<String>;
+	final reason: Null<String>;
+	final edits: Null<Array<CrossFileEdits>>;
+	final root: String;
+};
+
+/** What one run judges its callees with, and the verdicts it has reached. */
+private typedef Judging = {
+	final graph: CallGraph;
+	final inRun: Set<String>;
+	final indexed: Bool;
+	final symbols: () -> Null<SymbolIndex>;
+	final reserved: Map<String, Set<String>>;
+	final verdicts: Map<String, Verdict>;
+	final seams: CallbackSeams;
+};
+
+/**
+ * How a callee uses its callbacks: the slots it streams or lets escape, its one call of each other, the calls it hands them
+ * on to (those its callers set, and those its callers only hand on into it), and why it refuses one.
+ */
+private typedef Uses = {
+	final streaming: Array<String>;
+	final handoffs: Array<Handoff>;
+	final onward: Array<CallSite>;
+	final passedOn: Array<CallSite>;
+	final refused: Null<String>;
+};
 
 /**
  * The one answer to "which calls take a function's results back through callbacks that only store them": a call to a function
@@ -46,7 +79,10 @@ private typedef Verdict = { final streaming: Array<String>; final reason: Null<S
  * from a value that names nothing. Then the function returns a record of its old result and each callback's value, its
  * type built through the grammar's `Constructs` and typed as the callers' locals are; each callback leaves the parameters or
  * the options type; a caller with setters reads the record from a local hoisted before the call, and a caller without reads
- * its old result off the call. Any other case is reported with the reason and left as written.
+ * its old result off the call. A caller that only hands its own callback parameter on whole to the function is a
+ * forwarder, folded with it: it loses the parameter and returns the record, when that call is its one return, it
+ * declares the function's return type in the module declaring the record, and its own callers admit the fold by
+ * the same rules, at every level of the chain. Any other case is reported with the reason and left as written.
  */
 @:nullSafety(Strict)
 final class CallbackOutParam extends RuleBase implements RiskyArm implements DefaultOff {
@@ -76,33 +112,42 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final names: Set<String> = seams == null ? new Set() : CallbackScan.setterNames(files, plugin, seams);
 		if (seams == null || !names.iterator().hasNext()) return [];
 		final complete: Null<Array<{ file: String, source: String }>> = RefactorSupport.completeProjectSourcesOf(plugin);
-		// a graph of the files naming the run's callees, over the run's own resolution index: bounded by those files, not the project
-		final held: Array<{ file: String, source: String }> = CallbackScan.naming(overlaid(complete ?? [], files), names, plugin);
+		// a graph of the files naming the run's callees and every function handing their callbacks on, over the run's own
+		// resolution index: bounded by those files, not the project
+		final held: Array<{ file: String, source: String }> = CallbackScan.holding(overlaid(complete ?? [], files), names, plugin, seams);
 		final graph: CallGraph = CallGraph.build(held, plugin, IndexScope.resolutionIndexOf(plugin));
 		final inRun: Set<String> = new Set();
 		for (entry in files) inRun.add(entry.file);
-		final symbols: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin);
-		final reserved: Map<String, Set<String>> = [];
-		final verdicts: Map<String, Verdict> = [];
+		final shape: CallbackSeams = seams;
+		final judging: Judging = {
+			graph: graph,
+			inRun: inRun,
+			indexed: complete != null,
+			symbols: IndexScope.lazySymbolIndex(files, plugin),
+			reserved: [],
+			verdicts: [],
+			seams: shape
+		};
 		final carriers: Map<String, String> = [];
+		final reported: Set<String> = new Set();
 		final out: Array<Violation> = [];
 		for (site in CallbackScan.candidatesIn(graph, files, seams)) {
 			final found: Array<StoringSetter> = CallbackScan.settersOf(site, seams);
-			final id: String = site.callee.id;
-			final first: Bool = !verdicts.exists(id);
-			final verdict: Verdict = verdicts[id] ?? judge(site.callee, graph, inRun, complete != null, symbols, reserved, seams);
-			verdicts[id] = verdict;
+			final verdict: Verdict = verdictOf(site.callee, judging);
 			final kept: Array<StoringSetter> = found.filter(s -> !verdict.streaming.contains(s.slot.slot));
 			if (kept.length == 0) continue;
+			final root: String = verdict.root;
+			final first: Bool = !reported.has(root);
+			reported.add(root);
 			final file: String = site.unit.file;
 			final span: Span = CallbackScan.spanOf(site.call);
 			final edits: Null<Array<CrossFileEdits>> = verdict.edits;
 			if (first && edits != null) {
 				_plans[CheckScan.spanKey(file, span)] = edits;
-				carriers[id] = '${ModuleScan.classpathPath(site.unit.tree, file)}:${site.unit.source.lineOf(span.from)}';
+				carriers[root] = '${ModuleScan.classpathPath(site.unit.tree, file)}:${site.unit.source.lineOf(span.from)}';
 			}
-			// one finding carries the fold of the whole function; every other one names it rather than staying silent
-			final carrier: Null<String> = first ? null : carriers[id];
+			// one finding carries the fold of the whole function and its forwarders; every other one names it rather than staying silent
+			final carrier: Null<String> = first ? null : carriers[root];
 			out.push({
 				file: file,
 				span: span,
@@ -151,12 +196,22 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		return at == null || v.declineReason != null ? null : _plans[CheckScan.spanKey(v.file, at)];
 	}
 
-	/** What the rule concludes about `callee`, from every call of it the graph holds. */
-	private static function judge(
-		callee: Callee, graph: CallGraph, inRun: Set<String>, indexed: Bool, symbols: () -> Null<SymbolIndex>,
-		reserved: Map<String, Set<String>>, seams: CallbackSeams
-	): Verdict {
-		final census: CallCensus = CallbackScan.censusOf(graph, callee, seams);
+	/** What the rule concludes about `callee`, judged once in a run. */
+	private static function verdictOf(callee: Callee, judging: Judging): Verdict {
+		final known: Null<Verdict> = judging.verdicts[callee.id];
+		if (known != null) return known;
+		final verdict: Verdict = judge(callee, judging);
+		judging.verdicts[callee.id] = verdict;
+		return verdict;
+	}
+
+	/**
+	 * What the rule concludes about `callee`, from every call of it the graph holds. A callback a caller only hands on into it
+	 * joins the fold when it calls that callback; a function that hands its callbacks on is judged by the function they reach.
+	 */
+	private static function judge(callee: Callee, judging: Judging): Verdict {
+		final seams: CallbackSeams = judging.seams;
+		final census: CallCensus = CallbackScan.censusOf(judging.graph, callee, seams);
 		final setters: Map<QueryNode, Array<StoringSetter>> = [];
 		final slots: Array<CallbackSlot> = [];
 		for (site in census.sites) {
@@ -164,55 +219,192 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 			setters[site.call] = found;
 			for (s in found) if (!slots.exists(o -> o.slot == s.slot.slot)) slots.push(s.slot);
 		}
+		final passed: Array<CallbackSlot> = [];
+		for (site in census.sites)
+			for (slot in CallbackScan.forwardSlotsOf(site, seams))
+				if (!slots.concat(passed).exists(o -> o.slot == slot.slot)) passed.push(slot);
+		final uses: Uses = usesIn(callee, slots, passed, judging);
+		final streaming: Array<String> = uses.streaming;
+		final handoffs: Array<Handoff> = uses.handoffs;
+		final calleeReason: Null<String> = uses.refused;
+		final via: Array<CallSite> = uses.onward.length > 0 || handoffs.length > 0 ? uses.onward : uses.passedOn;
+		if (via.length > 0) return forwardedVerdict(callee, via, handoffs.length > 0, streaming, judging);
+		final folded: Array<CallbackSlot> = slots.filter(s -> !streaming.contains(s.slot));
+		for (h in handoffs) if (!folded.exists(s -> s.slot == h.slot.slot)) folded.push(h.slot);
+		final reason: Null<String> = folded.length == 0 ? null : censusReason(callee, census, judging.indexed);
+		if (folded.length == 0 || reason != null) return {
+			streaming: streaming,
+			reason: reason,
+			edits: null,
+			root: callee.id
+		};
+		final why: Null<String> = switch plansOf(callee, census.sites, setters, folded, [callee.id], judging) {
+			case Left(refused): refused;
+			case Right(plans) if (calleeReason == null):
+				switch CallbackFold.foldOf(callee, handoffs, plans, judging.graph, judging.reserved, seams) {
+					case Left(refused): refused;
+					case Right(edits): return {
+						streaming: streaming,
+						reason: null,
+						edits: edits,
+						root: callee.id
+					};
+				}
+			case Right(_): calleeReason;
+		};
+		return {
+			streaming: streaming,
+			reason: why,
+			edits: null,
+			root: callee.id
+		};
+	}
+
+	/** How `callee` uses the callbacks its callers set (`slots`) and those its callers only hand on into it (`passed`). */
+	private static function usesIn(callee: Callee, slots: Array<CallbackSlot>, passed: Array<CallbackSlot>, judging: Judging): Uses {
 		final streaming: Array<String> = [];
 		final handoffs: Array<Handoff> = [];
-		var calleeReason: Null<String> = null;
-		for (slot in slots) switch CallbackScan.useOf(callee, slot, graph, symbols, seams) {
+		final onward: Array<CallSite> = [];
+		final passedOn: Array<CallSite> = [];
+		var refused: Null<String> = null;
+		for (slot in slots) switch CallbackScan.useOf(callee, slot, judging.graph, judging.symbols, judging.seams) {
 			case Streaming, Escapes:
 				streaming.push(slot.slot);
 			case Refused(why):
-				if (calleeReason == null) calleeReason = why;
+				if (refused == null) refused = why;
 			case Handed(handoff):
 				handoffs.push(handoff);
+			case Forwards(target, _):
+				onward.push(target);
 		}
-		final folded: Array<CallbackSlot> = slots.filter(s -> !streaming.contains(s.slot));
-		final reason: Null<String> = if (folded.length == 0)
-			null
-		else if (!indexed)
+		for (slot in passed) switch CallbackScan.useOf(callee, slot, judging.graph, judging.symbols, judging.seams) {
+			case Handed(handoff):
+				handoffs.push(handoff);
+			case Forwards(target, _):
+				passedOn.push(target);
+			case _:
+		}
+		return {
+			streaming: streaming,
+			handoffs: handoffs,
+			onward: onward,
+			passedOn: passedOn,
+			refused: refused
+		};
+	}
+
+	/**
+	 * The verdict on `callee`, which hands callbacks on to the calls of `via`: the verdict on the function they reach, whose fold
+	 * rewrites `callee` too, unless it also calls a callback itself or hands them on to more than one call.
+	 */
+	private static function forwardedVerdict(
+		callee: Callee, via: Array<CallSite>, calls: Bool, streaming: Array<String>, judging: Judging
+	): Verdict {
+		final target: CallSite = via[0];
+		final reason: Null<String> = if (calls)
+			'it calls one callback and hands another on'
+		else if (via.exists(t -> t.call != target.call))
+			'it hands its callbacks on to more than one call'
+		else
+			null;
+		if (reason != null) return {
+			streaming: streaming,
+			reason: reason,
+			edits: null,
+			root: callee.id
+		};
+		final reached: Verdict = verdictOf(target.callee, judging);
+		return {
+			streaming: streaming,
+			reason: reached.reason,
+			edits: reached.edits,
+			root: reached.root
+		};
+	}
+
+	/** Why the callers of `callee` are not all known, or null. */
+	private static function censusReason(callee: Callee, census: CallCensus, indexed: Bool): Null<String> {
+		return if (!indexed)
 			NO_PROJECT
 		else if (!callee.known)
 			OPEN_MEMBER
 		else if (census.unknown.length > 0)
 			'a call of it the call graph cannot resolve may hide at ${census.unknown[0]}'
 		else
-			callersReason(callee, census.sites, setters, folded, inRun, seams) ?? calleeReason;
-		if (folded.length == 0 || reason != null) return { streaming: streaming, reason: reason, edits: null };
-		final plans: Array<CallerPlan> = [ for (site in census.sites) { site: site, setters: setters[site.call] ?? [] } ];
-		return switch CallbackFold.foldOf(callee, handoffs, plans, graph, reserved, seams) {
-			case Left(why): { streaming: streaming, reason: why, edits: null };
-			case Right(edits): { streaming: streaming, reason: null, edits: edits };
-		};
+			null;
 	}
 
-	/** Why a caller of `callee` keeps the fold from being written, or null when every one admits it. */
-	private static function callersReason(
+	/**
+	 * The plan of every caller of `callee` for the fold of `slots`, or why a caller keeps it from being written. A caller that
+	 * hands its own callback parameters on is planned in turn with its callers; `chain` holds the functions already on the way.
+	 */
+	private static function plansOf(
 		callee: Callee, sites: Array<CallSite>, setters: Map<QueryNode, Array<StoringSetter>>, slots: Array<CallbackSlot>,
-		inRun: Set<String>, seams: CallbackSeams
-	): Null<String> {
+		chain: Array<String>, judging: Judging
+	): Either<String, Array<CallerPlan>> {
+		final seams: CallbackSeams = judging.seams;
+		final plans: Array<CallerPlan> = [];
 		for (site in sites) {
 			final label: String = CallbackScan.callerOf(site, seams);
 			final file: String = site.unit.file;
-			if (file == callee.unit.file && TreePath.covers(callee.fn, site.call.span)) return 'it calls itself';
-			if (!inRun.has(file)) return 'the caller $label in ${ModuleScan.classpathPath(site.unit.tree, file)} is outside the lint run';
-			final mine: Array<StoringSetter> = setters[site.call] ?? [];
+			if (file == callee.unit.file && TreePath.covers(callee.fn, site.call.span)) return Left('it calls itself');
+			if (!judging.inRun.has(file))
+				return Left('the caller $label in ${ModuleScan.classpathPath(site.unit.tree, file)} is outside the lint run');
+			// a setter for a slot this fold leaves alone stays at the call: the function still takes that callback
+			final mine: Array<StoringSetter> = (setters[site.call] ?? []).filter(s -> slots.exists(o -> o.slot == s.slot.slot));
+			final handed: Array<Forwarded> = [];
 			for (slot in slots) {
-				final why: Null<String> = argumentReason(site, slot, mine, label, seams);
-				if (why != null) return why;
+				final on: Null<Forwarded> = CallbackScan.forwardedOf(site, slot, seams);
+				final why: Null<String> = on == null ? argumentReason(site, slot, mine, label, seams) : null;
+				if (why != null) return Left(why);
+				if (on != null) handed.push(on);
 			}
 			final hoist: Null<String> = mine.length == 0 ? null : hoistReason(site, mine, label, seams);
-			if (hoist != null) return hoist;
+			if (hoist != null) return Left(hoist);
+			if (handed.length > 0 && mine.length > 0) return Left('the caller $label hands one callback on and stores another');
+			final forward: Either<String, Null<ForwardPlan>> = handed.length == 0 ? Right(null) : forwardOf(site, handed, chain, judging);
+			switch forward {
+				case Left(why):
+					return Left(why);
+				case Right(up):
+					plans.push({ site: site, setters: mine, forward: up });
+			}
 		}
-		return null;
+		return Right(plans);
+	}
+
+	/**
+	 * The plan of the function holding `site`'s call, which hands `handed` on, with its callers; or why it is not folded with the
+	 * function it hands them to. It must hand each on under the name the function gives it, and use it for nothing else.
+	 */
+	private static function forwardOf(
+		site: CallSite, handed: Array<Forwarded>, chain: Array<String>, judging: Judging
+	): Either<String, Null<ForwardPlan>> {
+		final seams: CallbackSeams = judging.seams;
+		final label: String = CallbackScan.callerOf(site, seams);
+		final name: String = handed[0].slot.slot;
+		final found: Null<Callee> = CallbackScan.forwarderOf(judging.graph, site, seams);
+		if (found == null) return Left('the caller $label forwards \'$name\' from a function the call graph does not know');
+		final fn: Callee = found;
+		if (chain.contains(fn.id)) return Left('it calls itself');
+		for (h in handed) {
+			final slot: String = h.slot.slot;
+			if (h.own.slot != slot) return Left('the caller $label forwards \'$slot\' as its parameter \'${h.own.slot}\'');
+			final only: Bool = switch CallbackScan.useOf(fn, h.own, judging.graph, judging.symbols, seams) {
+				case Forwards(target, _): CallbackScan.spanOf(target.call).from == CallbackScan.spanOf(site.call).from;
+				case _: false;
+			};
+			// a hand-on the function it reaches does not take back as a result, or a second use: the old report-only reason
+			if (!only) return Left('the caller $label forwards \'$slot\'');
+		}
+		final census: CallCensus = CallbackScan.censusOf(judging.graph, fn, seams);
+		final why: Null<String> = censusReason(fn, census, judging.indexed);
+		if (why != null) return Left('the caller $label forwards \'$name\', and $why');
+		final setters: Map<QueryNode, Array<StoringSetter>> = [ for (s in census.sites) s.call => CallbackScan.settersOf(s, seams) ];
+		return switch plansOf(fn, census.sites, setters, handed.map(h -> h.own), chain.concat([fn.id]), judging) {
+			case Left(refused): Left(refused);
+			case Right(plans): Right({ fn: fn, handed: handed, plans: plans });
+		};
 	}
 
 	/** Why what `site` passes for `slot` keeps the fold from being written: anything but a clean setter, or the callback omitted. */

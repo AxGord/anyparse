@@ -5,6 +5,7 @@ import anyparse.check.common.design.CallbackScan.CallSite;
 import anyparse.check.common.design.CallbackScan.CallbackSeams;
 import anyparse.check.common.design.CallbackScan.Callee;
 import anyparse.check.common.design.CallbackScan.DeclaredCallback;
+import anyparse.check.common.design.CallbackScan.Forwarded;
 import anyparse.check.common.design.CallbackScan.Handoff;
 import anyparse.check.common.design.CallbackScan.ParsedUnit;
 import anyparse.check.common.design.CallbackScan.StoringSetter;
@@ -19,8 +20,11 @@ import anyparse.query.TreePath;
 import anyparse.util.Compare;
 import haxe.ds.Either;
 
-/** A caller of the folded function and the setters it passes. */
-typedef CallerPlan = { final site: CallSite; final setters: Array<StoringSetter>; };
+/** A caller of the folded function: the setters it passes, or the forwarder it is when it hands its own callbacks on. */
+typedef CallerPlan = { final site: CallSite; final setters: Array<StoringSetter>; final forward: Null<ForwardPlan>; };
+
+/** A caller that only hands its own callback parameters on to the folded function: itself, what it hands on, and its callers. */
+typedef ForwardPlan = { final fn: Callee; final handed: Array<Forwarded>; final plans: Array<CallerPlan>; };
 
 /** The type and the initial value a folded callback's record field and local take, read off the callers' locals. */
 typedef LocalTyping = { final type: Built; final init: Null<Built>; };
@@ -57,7 +61,7 @@ final class CallbackFold {
 		if (returned == null || body == null) return Left('it declares no return type or no block body');
 		final name: String = (seams.upperInitial ? capitalized(callee.name) : callee.name) + RECORD_SUFFIX;
 		if (graph.declaredPathsOf(name).length > 0) return Left('a type named \'$name\' already exists');
-		return switch recordOf(callee, returned, body, handoffs, plans, name, seams) {
+		return switch recordOf(callee, returned, body, handoffs, everyPlan(plans), name, seams) {
 			case Left(why): Left(why);
 			case Right(record): editsOf(callee, returned, body, record, handoffs, plans, reserved, seams);
 		};
@@ -123,8 +127,12 @@ final class CallbackFold {
 			);
 		if (why != null) return Left(why);
 		optionsEdits(handoffs, edits, seams);
-		for (plan in plans) {
-			final refused: Null<String> = callerEdits(plan, record.nothing, editsIn(edits, plan.site.unit.file), reserved, seams);
+		final spelled: String = CallbackScan.textOf(callee.unit.source, returned);
+		for (plan in everyPlan(plans)) {
+			final forward: Null<ForwardPlan> = plan.forward;
+			final refused: Null<String> = callerEdits(plan, record.nothing, editsIn(edits, plan.site.unit.file), reserved, seams) ?? (
+				forward == null ? null : forwarderEdits(plan.site, forward, callee, spelled, record, edits, seams)
+			);
 			if (refused != null) return Left(refused);
 		}
 		final files: Array<String> = [ for (file in edits.keys()) file ];
@@ -217,6 +225,12 @@ final class CallbackFold {
 		final build: Constructs = seams.build;
 		final label: String = CallbackScan.callerOf(site, seams);
 		final callSpan: Span = CallbackScan.spanOf(site.call);
+		if (plan.forward != null) {
+			final stripped: Null<Built> = strippedCall(plan, seams);
+			if (stripped == null) return 'the call in the caller $label cannot be written without the callbacks it hands on';
+			into.push({ span: callSpan, text: stripped.text });
+			return null;
+		}
 		if (plan.setters.length == 0) {
 			final whole: Null<Built> = nothing ? null : build.copied(site.unit.source, callSpan, Expression);
 			final read: Null<Built> = whole == null ? null : build.qualified(whole, RESULT_FIELD);
@@ -242,19 +256,55 @@ final class CallbackFold {
 		return readEdits(plan, ref, into, label, seams);
 	}
 
-	/** The call of `plan` without the setters it passes, or null when a cut leaves it or the grammar does not read it back. */
+	/**
+	 * Push the edits making the forwarder of `forward`, whose call `site` hands its callbacks on, return the record of `callee`'s
+	 * fold: the record as its return type, the parameters it handed on gone. It must only return the call's value, declare the
+	 * return type `callee` declared as `spelled`, and share the module declaring the record; null when written, else why not.
+	 */
+	private static function forwarderEdits(
+		site: CallSite, forward: ForwardPlan, callee: Callee, spelled: String, record: FoldRecord, edits: Map<String, Array<FixEdit>>,
+		seams: CallbackSeams
+	): Null<String> {
+		final fn: Callee = forward.fn;
+		final label: String = CallbackScan.callerOf(site, seams);
+		final returned: Null<QueryNode> = fn.fn.children.find(c -> seams.types.contains(c.kind));
+		final body: Null<QueryNode> = CallbackScan.bodyOf(fn.fn, seams);
+		final stmt: Null<QueryNode> = CallbackScan.statementOf(site, seams);
+		final exits: Array<QueryNode> = body == null ? [] : returnsOf(body, seams);
+		if (returned == null || stmt == null || stmt.kind != seams.returnValue || exits.length != 1 || exits[0] != stmt)
+			return 'the caller $label hands callbacks on and does more than return the call\'s value';
+		if (CallbackScan.textOf(fn.unit.source, returned) != spelled)
+			return 'the caller $label hands callbacks on and returns another type';
+		if (fn.unit.file != callee.unit.file)
+			return 'the caller $label hands callbacks on from another module than the one declaring \'${record.name}\'';
+		final typed: Null<Built> = seams.build.typeRef(record.name);
+		if (typed == null) return 'the grammar builds no record type \'${record.name}\'';
+		final into: Array<FixEdit> = editsIn(edits, fn.unit.file);
+		into.push({ span: CallbackScan.spanOf(returned), text: typed.text });
+		final params: Array<QueryNode> = CallbackScan.paramsOf(fn.fn, seams);
+		for (cut in cutsOf(fn.unit.source, fn.fn, params, forward.handed.map(h -> h.param), seams)) into.push(cut);
+		return null;
+	}
+
+	/**
+	 * The call of `plan` without the setters it passes and the callbacks it hands on, or null when a cut leaves it or the
+	 * grammar does not read it back.
+	 */
 	private static function strippedCall(plan: CallerPlan, seams: CallbackSeams): Null<Built> {
 		final site: CallSite = plan.site;
 		final source: String = site.unit.source;
 		final callSpan: Span = CallbackScan.spanOf(site.call);
 		final cuts: Array<FixEdit> = [];
+		final gone: Array<{ element: QueryNode, holder: QueryNode }> = [ for (s in plan.setters) { element: s.element, holder: s.holder } ];
+		final forward: Null<ForwardPlan> = plan.forward;
+		if (forward != null) for (h in forward.handed) gone.push({ element: h.element, holder: h.holder });
 		final holders: Array<QueryNode> = [];
-		for (s in plan.setters) if (!holders.contains(s.holder)) holders.push(s.holder);
+		for (g in gone) if (!holders.contains(g.holder)) holders.push(g.holder);
 		for (holder in holders) {
 			final elements: Array<QueryNode> = holder == site.call
 				? holder.children.slice(1)
 				: holder.children.filter(c -> c.kind == seams.objectField);
-			final removed: Array<QueryNode> = [ for (s in plan.setters) if (s.holder == holder) s.element ];
+			final removed: Array<QueryNode> = [ for (g in gone) if (g.holder == holder) g.element ];
 			for (cut in cutsOf(source, holder, elements, removed, seams)) cuts.push(cut);
 		}
 		if (cuts.exists(c -> c.span.from < callSpan.from || c.span.to > callSpan.to)) return null;
@@ -376,6 +426,17 @@ final class CallbackFold {
 			for (child in node.children) visit(child);
 		}
 		visit(body);
+		return out;
+	}
+
+	/** `plans` and the callers' plans of every forwarder among them, all the way up. */
+	private static function everyPlan(plans: Array<CallerPlan>): Array<CallerPlan> {
+		final out: Array<CallerPlan> = [];
+		for (plan in plans) {
+			out.push(plan);
+			final forward: Null<ForwardPlan> = plan.forward;
+			if (forward != null) for (up in everyPlan(forward.plans)) out.push(up);
+		}
 		return out;
 	}
 

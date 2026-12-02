@@ -14,7 +14,8 @@ using Lambda;
  * The `callback-out-param` check: a call whose callback only stores its argument into a local the caller reads afterwards is
  * flagged, and when every caller of the function is known and passes such a setter or omits it, the function is folded to
  * return a record and every caller reads the record. A callback called in a loop is a stream and is never flagged; a function
- * whose callers are not all known, or a caller that forwards the callback, is reported with the reason and not folded.
+ * whose callers are not all known is reported with the reason and not folded. A caller that only forwards its own callback to
+ * the function is folded with it.
  */
 @:nullSafety(Strict)
 final class CallbackOutParamCheckTest extends Test {
@@ -97,20 +98,111 @@ final class CallbackOutParamCheckTest extends Test {
 		Assert.equals(0, new CallbackOutParam().riskyCrossFileFindings(found).length);
 	}
 
+	/**
+	 * A caller handing its own callback on to the function is a forwarder folded with it, so a call of the forwarder the call
+	 * graph cannot resolve, in a file naming only the forwarder, keeps the whole chain report-only.
+	 */
 	@:pin('control')
-	@:killer('M-COP-FORWARD-ACCEPTED')
-	public function testACallerForwardingTheCallbackKeepsTheFunctionReportOnly(): Void {
+	@:killer('M-COP-FORWARD-ACCEPTED', 'M-COP-HOLDING-UNGROWN')
+	public function testAForwarderWithAnUnknownCallerKeepsTheChainReportOnly(): Void {
 		final relay: String = 'package pkg;\n\nclass Relay {\n\tpublic static function relay(?counted:Int->Void):Int {\n'
 			+ '\t\treturn Lib.run({id: 3, counted: counted});\n\t}\n}\n';
+		final spy: String =
+			'package pkg;\n\nclass Spy {\n\tpublic static function grab():Void {\n\t\tfinal f = Relay.relay;\n\t\ttrace(f);\n\t}\n}\n';
 		final files: Array<{ file: String, source: String }> = [
 			{ file: 'pkg/Lib.hx', source: LIB },
 			{ file: 'pkg/Relay.hx', source: relay },
+			{ file: 'pkg/Spy.hx', source: spy },
 			{ file: 'pkg/User.hx', source: USER }
 		];
 		final found: Array<Violation> = findings(files);
 		Assert.equals(1, found.length);
 		if (found.length == 0) return;
-		Assert.equals('the caller Relay.relay forwards \'counted\'', found[0].declineReason);
+		Assert.equals(
+			'the caller Relay.relay forwards \'counted\', and a call of it the call graph cannot resolve may hide at pkg/Spy.hx:5',
+			found[0].declineReason
+		);
+	}
+
+	/**
+	 * A caller that only hands its own callback parameter on is folded with the function: it loses the parameter and returns
+	 * the function's record, and its own callers read the record as the function's would.
+	 */
+	@:pin('control')
+	@:killer('M-COP-FORWARDED-NONE', 'M-COP-FORWARDER-UNEDITED', 'M-COP-UP-PLANS-DROPPED')
+	public function testAForwardingCallerIsFoldedWithTheFunction(): Void {
+		final lib: String = LIB.replace(
+			'\tpublic static function each',
+			'\tpublic static function relay(?counted:Int->Void):Int {\n\t\treturn run({id: 3, counted: counted});\n\t}\n\n'
+			+ '\tpublic static function each'
+		);
+		final user: String = USER.replace('Lib.run({id: 1, counted: sum -> total = sum})', 'Lib.relay(sum -> total = sum)')
+			.replace('Lib.run({id: 2})', 'Lib.relay()');
+		final files: Array<{ file: String, source: String }> = [{ file: 'pkg/Lib.hx', source: lib }, { file: 'pkg/User.hx', source: user }];
+		Assert.equals(1, findings(files).length);
+		final folded: Map<String, String> = foldedOf(files);
+		final folding: String = folded['pkg/Lib.hx'] ?? '';
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains('public static function run(job:Job):RunResult {', folding);
+		Assert.stringContains('public static function relay():RunResult {\n\t\treturn run({id: 3});', folding);
+		Assert.stringContains('final r = Lib.relay();\n\t\tfinal status:Int = r.result;\n\t\ttrace(status, r.counted);', reading);
+		Assert.stringContains('return Lib.relay().result;', reading);
+	}
+
+	/** A forwarder whose own caller is a forwarder too is folded with it, every level of the chain at once. */
+	@:pin('control')
+	@:killer('M-COP-FORWARDED-NONE', 'M-COP-UP-PLANS-DROPPED')
+	public function testAForwardingChainOfTwoLevelsIsFoldedAtOnce(): Void {
+		final lib: String = LIB.replace(
+			'\tpublic static function each',
+			'\tpublic static function relay(?counted:Int->Void):Int {\n\t\treturn run({id: 3, counted: counted});\n\t}\n\n'
+			+ '\tpublic static function outer(?counted:Int->Void):Int {\n\t\treturn relay(counted);\n\t}\n\n\tpublic static function each'
+		);
+		final user: String = USER.replace('Lib.run({id: 1, counted: sum -> total = sum})', 'Lib.outer(sum -> total = sum)')
+			.replace('Lib.run({id: 2})', 'Lib.outer()');
+		final files: Array<{ file: String, source: String }> = [{ file: 'pkg/Lib.hx', source: lib }, { file: 'pkg/User.hx', source: user }];
+		Assert.equals(1, findings(files).length);
+		final folded: Map<String, String> = foldedOf(files);
+		final folding: String = folded['pkg/Lib.hx'] ?? '';
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains('public static function relay():RunResult {\n\t\treturn run({id: 3});', folding);
+		Assert.stringContains('public static function outer():RunResult {\n\t\treturn relay();', folding);
+		Assert.stringContains('final r = Lib.outer();\n\t\tfinal status:Int = r.result;\n\t\ttrace(status, r.counted);', reading);
+		Assert.stringContains('return Lib.outer().result;', reading);
+	}
+
+	/**
+	 * A forwarder in another module than the one declaring the record, or one doing more than return the call's value, keeps the
+	 * chain report-only with its reason.
+	 */
+	@:pin('control')
+	@:killer('M-COP-FORWARDER-MODULE-UNCHECKED', 'M-COP-FORWARDER-SHAPE-UNCHECKED')
+	public function testAForwarderTheFoldCannotRewriteKeepsTheChainReportOnly(): Void {
+		final relay: String = 'package pkg;\n\nclass Relay {\n\tpublic static function relay(?counted:Int->Void):Int {\n'
+			+ '\t\treturn Lib.run({id: 3, counted: counted});\n\t}\n}\n';
+		final apart: Array<Violation> = findings([
+			{ file: 'pkg/Lib.hx', source: LIB },
+			{ file: 'pkg/Relay.hx', source: relay },
+			{
+				file: 'pkg/User.hx',
+				source: USER.replace('Lib.run({id: 1, counted: sum -> total = sum})', 'Relay.relay(sum -> total = sum)')
+			}
+		]);
+		Assert.same([
+			'the caller Relay.relay hands callbacks on from another module than the one declaring \'RunResult\''
+		], apart.map(v -> v.declineReason));
+		final lib: String = LIB.replace(
+			'\tpublic static function each',
+			'\tpublic static function relay(?counted:Int->Void):Int {\n\t\tfinal n:Int = run({id: 3, counted: counted});\n'
+			+ '\t\treturn n + 1;\n\t}\n\n\tpublic static function each'
+		);
+		final more: Array<Violation> = findings([
+			{ file: 'pkg/Lib.hx', source: lib },
+			{ file: 'pkg/User.hx', source: USER.replace('Lib.run({id: 1, counted: sum -> total = sum})', 'Lib.relay(sum -> total = sum)') }
+		]);
+		Assert.same([
+			'the caller Lib.relay hands callbacks on and does more than return the call\'s value'
+		], more.map(v -> v.declineReason));
 	}
 
 	public function testRegisteredAndOffByDefault(): Void {
@@ -249,6 +341,51 @@ final class CallbackOutParamCheckTest extends Test {
 			{ file: 'pkg/other/Job.hx', source: 'package pkg.other;\n\ntypedef Job = {final x:Int;}\n' }
 		];
 		Assert.equals('package pkg;\n\ntypedef Job = {final id:Int;}\n', foldedOf(files)['pkg/Job.hx']);
+	}
+
+	/**
+	 * A forwarder's caller that also passes a callback the forwarder keeps for itself keeps that setter: only the
+	 * handed-on callback leaves the call and is read from the record.
+	 */
+	@:pin('control')
+	@:killer('M-COP-UNFOLDED-SETTER-KEPT')
+	public function testAForwarderCallerKeepsTheSetterOfACallbackTheForwarderDoesNotHandOn(): Void {
+		final lib: String = 'package pkg;\n\nclass Lib {\n\tpublic static function run(id:Int, ?counted:Int->Void, ?later:Int->Void):Int {'
+			+ '\n\t\tif (counted != null) counted(id * 2);\n\t\tif (later != null) later(id + 1);\n\t\treturn id;\n\t}\n\n'
+			+ '\tpublic static function relay(?counted:Int->Void, ?later:Int->Void):Int {\n\t\tif (later != null) later(7);\n'
+			+ '\t\treturn run(3, counted);\n\t}\n}\n';
+		final user: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n\t\tvar total:Null<Int> = null;\n'
+			+ '\t\tvar w:Null<Int> = null;\n\t\tfinal status:Int = Lib.run(1, sum -> total = sum, z -> w = z);\n'
+			+ '\t\ttrace(status, total, w);\n\t\tvar a:Null<Int> = null;\n\t\tvar b:Null<Int> = null;\n'
+			+ '\t\tfinal s2:Int = Lib.relay(x -> a = x, y -> b = y);\n\t\ttrace(s2, a, b);\n\t}\n}\n';
+		final files: Array<{ file: String, source: String }> = [{ file: 'pkg/Lib.hx', source: lib }, { file: 'pkg/User.hx', source: user }];
+		final folded: Map<String, String> = foldedOf(files);
+		final folding: String = folded['pkg/Lib.hx'] ?? '';
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains(
+			'public static function relay(?later:Int->Void):RunResult {\n\t\tif (later != null) later(7);\n\t\treturn run(3);', folding
+		);
+		Assert.stringContains('final r = Lib.relay(y -> b = y);\n\t\tfinal s2:Int = r.result;\n\t\ttrace(s2, r.counted, b);', reading);
+	}
+
+	/** A caller's setter for a callback the function keeps (it stores it) stays at the call while the other one folds. */
+	@:pin('control')
+	@:killer('M-COP-UNFOLDED-SETTER-KEPT')
+	public function testASetterOfACallbackTheFunctionKeepsStaysAtTheCall(): Void {
+		final lib: String = 'package pkg;\n\nclass Lib {\n\tstatic var stash:Null<Int->Void> = null;\n\n'
+			+ '\tpublic static function run(id:Int, ?counted:Int->Void, ?later:Int->Void):Int {\n'
+			+ '\t\tif (counted != null) counted(id * 2);\n\t\tstash = later;\n\t\treturn id;\n\t}\n}\n';
+		final user: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
+			+ '\t\tvar total:Null<Int> = null;\n\t\tvar w:Null<Int> = null;\n'
+			+ '\t\tfinal status:Int = Lib.run(1, sum -> total = sum, z -> w = z);\n\t\ttrace(status, total, w);\n\t}\n}\n';
+		final files: Array<{ file: String, source: String }> = [{ file: 'pkg/Lib.hx', source: lib }, { file: 'pkg/User.hx', source: user }];
+		final folded: Map<String, String> = foldedOf(files);
+		final folding: String = folded['pkg/Lib.hx'] ?? '';
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains('public static function run(id:Int, ?later:Int->Void):RunResult {', folding);
+		Assert.stringContains(
+			'final r = Lib.run(1, z -> w = z);\n\t\tfinal status:Int = r.result;\n\t\ttrace(status, r.counted, w);', reading
+		);
 	}
 
 	/** The check's findings over `files`, every one of them the whole project. */

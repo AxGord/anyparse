@@ -2081,9 +2081,10 @@
 		{
 			"name": "M-COP-FORWARD-ACCEPTED",
 			"type": "anyparse.check.common.design.CallbackOutParam",
-			"method": "argumentReason",
-			"force": "null",
-			"note": "a caller forwarding its own callback parameter is taken for a setter, so the fold would drop the callback it forwards"
+			"method": "forwardOf",
+			"find": "if (why != null) return Left('the caller $label forwards",
+			"replace": "if (false) return Left('the caller $label forwards",
+			"note": "a forwarder whose callers the call graph cannot all see is folded with the function, so a caller it cannot see breaks"
 		},
 		{
 			"name": "M-COP-STRIPPED-NONE",
@@ -2198,7 +2199,7 @@
 		{
 			"name": "M-COP-PATH-ROOTED",
 			"type": "anyparse.check.common.design.CallbackOutParam",
-			"method": "callersReason",
+			"method": "plansOf",
 			"find": "${ModuleScan.classpathPath(site.unit.tree, file)} is outside",
 			"replace": "$file is outside",
 			"note": "a caller outside the run is named by the root it was read under, so one finding reads differently in every tree"
@@ -2257,6 +2258,60 @@
 			"find": "return Left(Escapes);",
 			"replace": "return Left(Refused('it hands on'));",
 			"note": "a callback the callee stores or hands on is refused as a hand-off instead of leaving the call unflagged, so its caller is reported as an out-parameter"
+		},
+		{
+			"name": "M-COP-HOLDING-UNGROWN",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "holding",
+			"find": "if (grew) held = naming(project, names, plugin);",
+			"replace": "if (grew) {}",
+			"note": "the files naming a forwarder are not held, so its calls the graph cannot resolve go unseen and the chain reads as foldable"
+		},
+		{
+			"name": "M-COP-FORWARDED-NONE",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "forwardedOf",
+			"force": "null",
+			"note": "no caller reads as handing its callback on, so a forwarder is never folded with the function"
+		},
+		{
+			"name": "M-COP-FORWARDER-UNEDITED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "forwarderEdits",
+			"force": "null",
+			"note": "a forwarder keeps its callback parameter and its old return type, so it hands on a callback the function no longer takes"
+		},
+		{
+			"name": "M-COP-UP-PLANS-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "everyPlan",
+			"find": "if (forward != null) for (up in everyPlan(forward.plans)) out.push(up);",
+			"replace": "if (forward != null) {}",
+			"note": "a forwarder's own callers are not rewritten, so they still pass the setter the forwarder no longer takes"
+		},
+		{
+			"name": "M-COP-FORWARDER-MODULE-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "forwarderEdits",
+			"find": "if (fn.unit.file != callee.unit.file)",
+			"replace": "if (false)",
+			"note": "a forwarder in another module gets the record type by its bare name, which does not resolve there"
+		},
+		{
+			"name": "M-COP-FORWARDER-SHAPE-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "forwarderEdits",
+			"find": "if (returned == null || stmt == null || stmt.kind != seams.returnValue || exits.length != 1 || exits[0] != stmt)",
+			"replace": "if (returned == null || stmt == null)",
+			"note": "a forwarder that does more with the call than return it is given the record type, so it returns the record where it returned its own value"
+		},
+		{
+			"name": "M-COP-UNFOLDED-SETTER-KEPT",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "plansOf",
+			"find": "(setters[site.call] ?? []).filter(s -> slots.exists(o -> o.slot == s.slot.slot))",
+			"replace": "setters[site.call] ?? []",
+			"note": "a caller's setter for a callback the fold leaves alone is cut from the call and read from the record, which never holds it"
 		}
 	]
 }

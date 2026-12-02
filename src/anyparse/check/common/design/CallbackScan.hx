@@ -118,6 +118,18 @@ typedef Handoff = {
 	final declared: Null<DeclaredCallback>;
 };
 
+/**
+ * A callback parameter of the function holding a call that the call hands on whole: the slot it fills there, the argument or
+ * structure field carrying it and its list, the parameter, and that parameter as a slot of its own function.
+ */
+typedef Forwarded = {
+	final slot: CallbackSlot;
+	final element: QueryNode;
+	final holder: QueryNode;
+	final param: QueryNode;
+	final own: CallbackSlot;
+};
+
 /** How the callee uses one callback. */
 enum CallbackUse {
 
@@ -127,6 +139,9 @@ enum CallbackUse {
 	Escapes;
 	Refused(reason: String);
 	Handed(handoff: Handoff);
+
+	/** The callee hands the callback on whole to `target`, as its `slot`, and that function calls it as a result or hands it on too. */
+	Forwards(target: CallSite, slot: CallbackSlot);
 
 }
 
@@ -223,24 +238,7 @@ final class CallbackScan {
 	public static function useOf(
 		callee: Callee, slot: CallbackSlot, graph: CallGraph, symbols: () -> Null<SymbolIndex>, seams: CallbackSeams
 	): CallbackUse {
-		final param: Null<QueryNode> = paramsOf(callee.fn, seams)[slot.index];
-		final paramName: Null<String> = param?.name;
-		final body: Null<QueryNode> = bodyOf(callee.fn, seams);
-		if (param == null || paramName == null || body == null) return Refused('it has no parameter for \'${slot.slot}\' or no block body');
-		final declared: Null<DeclaredCallback> = slot.field ? fieldOf(param, slot.slot, callee, graph, seams) : null;
-		if (slot.field && declared == null)
-			return Refused('the type of its parameter \'$paramName\' declares no field \'${slot.slot}\' the run can see');
-		final tree: QueryNode = callee.unit.tree;
-		final uses: Null<Array<QueryNode>> = usesOf(body, paramName, slot, tree, seams);
-		if (uses == null) return Refused('it hands its parameter \'$paramName\' on whole, so where \'${slot.slot}\' runs is not known');
-		return switch callOf(uses, body, slot, tree, seams) {
-			case Left(use): use;
-			case Right(found):
-				final purity: () -> Null<PurityCtx> = PurityScan.lazyContextOf(
-					seams.plugin, callee.unit.source, tree, symbols, callee.unit.file
-				);
-				handoffOf(found, param, declared, slot, tree, purity, seams);
-		};
+		return useIn(callee, slot, graph, symbols, seams, []);
 	}
 
 	/** The setters `site` passes: the lambdas of its arguments and of their structure fields that only store their parameter. */
@@ -313,6 +311,62 @@ final class CallbackScan {
 		final path: Array<QueryNode> = TreePath.pathTo(site.unit.tree, site.call) ?? [];
 		final kinds: Array<String> = seams.nested.concat(seams.functions);
 		return path.exists(node -> kinds.contains(node.kind) && paramsOf(node, seams).exists(p -> p.name == name));
+	}
+
+	/**
+	 * The callback parameter of the member function directly holding `site`'s call that the call hands on whole as `slot`: the
+	 * argument itself, or the structure field of that name; null for any other argument, or a call inside a nested function.
+	 */
+	public static function forwardedOf(site: CallSite, slot: CallbackSlot, seams: CallbackSeams): Null<Forwarded> {
+		final element: Null<QueryNode> = argumentOf(site.call, slot, seams);
+		final carried: Bool = element != null && (!slot.field || element.kind == seams.objectField);
+		final value: Null<QueryNode> = if (!carried || element == null)
+			null
+		else if (slot.field)
+			element.children[0]
+		else
+			element;
+		final fn: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		if (element == null || value == null || value.kind != seams.ident || fn == null) return null;
+		final holding: QueryNode = fn;
+		if (!seams.functions.contains(holding.kind)) return null;
+		final params: Array<QueryNode> = paramsOf(holding, seams);
+		for (i => param in params) if (param.name == value.name) {
+			final holder: QueryNode = slot.field ? site.call.children[slot.index + 1] ?? site.call : site.call;
+			return {
+				slot: slot,
+				element: element,
+				holder: holder,
+				param: param,
+				own: slotOf(param.name ?? '', i, false)
+			};
+		}
+		return null;
+	}
+
+	/** The slots of `site`'s callee its call fills with a parameter of the function holding it, handed on whole. */
+	public static function forwardSlotsOf(site: CallSite, seams: CallbackSeams): Array<CallbackSlot> {
+		final out: Array<CallbackSlot> = [];
+		final params: Array<QueryNode> = paramsOf(site.callee.fn, seams);
+		for (i => arg in site.call.children.slice(1)) {
+			final named: Null<String> = params[i]?.name;
+			final slots: Array<CallbackSlot> = if (arg.kind == seams.objectLiteral)
+				[ for (field in arg.children) if (field.kind == seams.objectField && field.name != null) slotOf(field.name ?? '', i, true) ]
+			else if (named != null)
+				[slotOf(named, i, false)]
+			else
+				[];
+			for (slot in slots) if (forwardedOf(site, slot, seams) != null) out.push(slot);
+		}
+		return out;
+	}
+
+	/** The project function directly holding `site`'s call, when the graph knows it as a callee; else null. */
+	public static function forwarderOf(graph: CallGraph, site: CallSite, seams: CallbackSeams): Null<Callee> {
+		final id: Null<String> = graph.functionAt(site.unit.file, spanOf(site.call).from);
+		final found: Null<Callee> = id == null ? null : calleeById(graph, id, seams);
+		final holding: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		return found != null && holding != null && spanOf(found.fn).from == spanOf(holding).from ? found : null;
 	}
 
 	/** `Type.function` of the function holding `site`'s call, or its file. */
@@ -417,6 +471,37 @@ final class CallbackScan {
 		return [
 			for (item in CheckScan.parseAll(plugin, project)) if (namesAny(item.tree, names)) { file: item.file, source: item.source }
 		];
+	}
+
+	/**
+	 * The files of `project` naming `names`, `names` grown by every forwarding chain through them: a function that hands one of
+	 * its parameters on whole to a call, when it or the call is named in `names`, adds both names and the fields handed on, so
+	 * the callers of a forwarder and the function it forwards to are held too.
+	 */
+	public static function holding(
+		project: Array<SourceEntry>, names: Set<String>, plugin: GrammarPlugin, seams: CallbackSeams
+	): Array<SourceEntry> {
+		var held: Array<SourceEntry> = naming(project, names, plugin);
+		var grew: Bool = true;
+		while (grew) {
+			grew = false;
+			for (item in CheckScan.parseAll(plugin, held)) walk(item.tree, node -> {
+				final fnName: String = node.name ?? '';
+				if (!seams.functions.contains(node.kind) || fnName == '') return;
+				final params: Array<String> = [ for (p in paramsOf(node, seams)) if (p.name != null) p.name ?? '' ];
+				walk(node, inner -> {
+					final head: String = (inner.kind == seams.call ? inner.children[0]?.name : null) ?? '';
+					final keys: Array<String> = head == '' ? [] : forwardedKeys(inner, params, seams);
+					if (keys.length == 0 || !(names.has(fnName) || names.has(head))) return;
+					for (name in [fnName, head].concat(keys.filter(k -> k != ''))) if (!names.has(name)) {
+						names.add(name);
+						grew = true;
+					}
+				});
+			});
+			if (grew) held = naming(project, names, plugin);
+		}
+		return held;
 	}
 
 	/** The reads of the callback of `slot` in `body`: the parameter itself, or its field; null when the parameter is handed on whole. */
@@ -680,6 +765,86 @@ final class CallbackScan {
 	private static function namesAny(node: QueryNode, names: Set<String>): Bool {
 		final name: String = node.name ?? '';
 		return names.has(name) || node.children.exists(c -> namesAny(c, names));
+	}
+
+	/** How `callee` uses the callback of `slot`, following a hand-on through the functions of `seen` no further. */
+	private static function useIn(
+		callee: Callee, slot: CallbackSlot, graph: CallGraph, symbols: () -> Null<SymbolIndex>, seams: CallbackSeams, seen: Array<String>
+	): CallbackUse {
+		final param: Null<QueryNode> = paramsOf(callee.fn, seams)[slot.index];
+		final paramName: Null<String> = param?.name;
+		final body: Null<QueryNode> = bodyOf(callee.fn, seams);
+		if (param == null || paramName == null || body == null) return Refused('it has no parameter for \'${slot.slot}\' or no block body');
+		final declared: Null<DeclaredCallback> = slot.field ? fieldOf(param, slot.slot, callee, graph, seams) : null;
+		if (slot.field && declared == null)
+			return Refused('the type of its parameter \'$paramName\' declares no field \'${slot.slot}\' the run can see');
+		final tree: QueryNode = callee.unit.tree;
+		final uses: Null<Array<QueryNode>> = usesOf(body, paramName, slot, tree, seams);
+		if (uses == null) return Refused('it hands its parameter \'$paramName\' on whole, so where \'${slot.slot}\' runs is not known');
+		final only: Null<QueryNode> = !slot.field && uses.length == 1 ? uses[0] : null;
+		final on: Null<Forwarded> = only == null || repeats(only, body, tree, seams) ? null : handedOn(only, callee, seams);
+		if (on != null) return forwardUse(callee, on, graph, symbols, seams, seen.concat([callee.id]));
+		return switch callOf(uses, body, slot, tree, seams) {
+			case Left(use): use;
+			case Right(found):
+				final purity: () -> Null<PurityCtx> = PurityScan.lazyContextOf(
+					seams.plugin, callee.unit.source, tree, symbols, callee.unit.file
+				);
+				handoffOf(found, param, declared, slot, tree, purity, seams);
+		};
+	}
+
+	/**
+	 * The hand-on of `use`, the one use of a callback parameter of `callee`, when it is an argument of a call or a field of a
+	 * structure argument of one, as `forwardedOf` reads that call; else null.
+	 */
+	private static function handedOn(use: QueryNode, callee: Callee, seams: CallbackSeams): Null<Forwarded> {
+		final tree: QueryNode = callee.unit.tree;
+		final parent: Null<QueryNode> = TreePath.parentOf(tree, use);
+		if (parent == null) return null;
+		final field: Bool = parent.kind == seams.objectField && parent.children[0] == use;
+		final literal: Null<QueryNode> = field ? TreePath.parentOf(tree, parent) : null;
+		final arg: QueryNode = literal != null && literal.kind == seams.objectLiteral ? literal : use;
+		final call: Null<QueryNode> = field && literal == null ? null : TreePath.parentOf(tree, arg);
+		final index: Int = call == null ? -1 : call.children.indexOf(arg) - 1;
+		final key: Null<String> = field ? parent.name : null;
+		if (call == null || call.kind != seams.call || index < 0 || (field && (arg == use || key == null))) return null;
+		final held: QueryNode = call;
+		final at: CallSite = { unit: callee.unit, call: held, callee: callee };
+		return forwardedOf(at, slotOf(key ?? '', index, field), seams);
+	}
+
+	/**
+	 * What handing a callback on as `on` makes of it: a hand-on when the function the call reaches calls it as a result or
+	 * hands it on again, else an escape.
+	 */
+	private static function forwardUse(
+		callee: Callee, on: Forwarded, graph: CallGraph, symbols: () -> Null<SymbolIndex>, seams: CallbackSeams, seen: Array<String>
+	): CallbackUse {
+		final call: QueryNode = on.holder.kind == seams.call ? on.holder : TreePath.parentOf(callee.unit.tree, on.holder) ?? on.holder;
+		final target: Null<Callee> = calleeOf(graph, callee.unit, call, seams);
+		if (target == null || seen.contains(target.id)) return Escapes;
+		final into: Callee = target;
+		final name: Null<String> = on.slot.field ? on.slot.slot : paramsOf(into.fn, seams)[on.slot.index]?.name;
+		if (name == null) return Escapes;
+		final slot: CallbackSlot = slotOf(name, on.slot.index, on.slot.field);
+		return switch useIn(into, slot, graph, symbols, seams, seen) {
+			case Handed(_), Forwards(_, _): Forwards({ unit: callee.unit, call: call, callee: into }, slot);
+			case _: Escapes;
+		};
+	}
+
+	/** What `call` hands on whole of `params`: an empty key for an argument, the field's name for a structure field. */
+	private static function forwardedKeys(call: QueryNode, params: Array<String>, seams: CallbackSeams): Array<String> {
+		final keys: Array<String> = [];
+		final handed: QueryNode -> Bool = v -> v.kind == seams.ident && params.contains(v.name ?? '');
+		for (arg in call.children.slice(1)) {
+			if (handed(arg)) keys.push('');
+			if (arg.kind == seams.objectLiteral)
+				for (field in arg.children)
+					if (field.kind == seams.objectField && field.children.exists(handed)) keys.push(field.name ?? '');
+		}
+		return keys;
 	}
 
 }

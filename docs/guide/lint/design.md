@@ -71,7 +71,8 @@ trace(status, total);
 
 A callback the function calls inside a loop or inside a nested function runs an unknown number of times — a stream, such as
 a progress printer — and is never flagged. A callback the function stores into a field or collection or passes on to another
-function may run after the call returns, so its result is not an out-parameter either, and the call is never flagged.
+function may run after the call returns, so its result is not an out-parameter either, and the call is never flagged —
+unless the function it is passed on to is itself one the rule folds (below).
 
 The fix folds the function when every caller is known and agrees: the function is static or private, the project's call
 graph (the one `hxq callers` reads) resolves every call of its name to it and names it nowhere as a value, the whole
@@ -84,9 +85,19 @@ function. The function then returns a typedef `<Name>Result` beside its type, ho
 absent when it returned nothing) and one field per callback, typed as the callers' locals are; the callback leaves its
 parameter list or its options typedef, and each call statement turns into `final r = f(…)` with every read of the local
 becoming `r.<callback>`; a second such call in the same function gets `r1`, and so on. A caller that omits the callbacks
-reads `f(…).result`. Anything else is reported with the reason after `report-only:` — a caller that
-forwards its own callback parameter, an instance method anyone may call, a function handing the callback or its options on,
-a function that may call the callback more than once in one run or calls it at two sites. Every other call of a folded
+reads `f(…).result`.
+
+A caller that only hands its own callback parameter on whole to the function, under the same name
+(`static function relay(?counted:Int->Void):Int { return Lib.run({id: 3, counted: counted}); }`), is a forwarder and is folded
+in the same fix: it loses the parameter and returns the function's `<Name>Result`, and its own callers are rewritten as the
+function's are, by the same conditions — all known, each passing a setter, omitting the callback or forwarding it again, at
+every level of the chain. A forwarder must have a block body with that call as its one `return`, declare the function's
+return type, and sit in the module declaring the record. A callback the fold leaves alone — one the forwarder keeps for
+itself, or one the function stores — stays a parameter, and a caller's setter for it stays at the call.
+
+Anything else is reported with the reason after `report-only:` — a forwarder that does more with the call than return it
+or sits in another module, an instance method anyone may call, a function handing the callback or its options on to a
+function that does not call it, a function that may call the callback more than once in one run or calls it at two sites. Every other call of a folded
 function names the one whose fix carries the fold (`folded by the fix at <file>:<line>`).
 
 ## `complexity`
