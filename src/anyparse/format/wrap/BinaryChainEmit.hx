@@ -477,7 +477,7 @@ final class BinaryChainEmit {
 			))
 		else
 			ternaryFitHug(
-				items, ops, opt, cols, evalAt, shapeAt, extraThresholds.length == 0,
+				items, ops, opt, cols, evalAt, shapeAt, extraThresholds.length == 0, tailBlockMaxThen,
 				emitCascadePivot(items, ops, opt, nestSuppress, condWrapForced, restAware, evalAt, shapeAt, shapeNoWrapAt, extraThresholds)
 			);
 		return headLift && isChainOps(ops) ? chainHeadLift(laid, items, opt, cols) : closerTailGlue(laid, items, ops, opt, tailGlueMax);
@@ -1576,14 +1576,20 @@ final class BinaryChainEmit {
 	 * renderer breaks by FIT (a fit-cascade comprehension) with everything else flat. Such a branch breaks the ternary
 	 * only when that lets it fit its own `? ` / `: ` line; when it breaks there too the ternary hugs it (`c ? [] : [`), as
 	 * it hugs a branch already committed to breaking. `admitted` is false where a column-aware threshold owns the shape.
+	 * An else-branch collection that breaks by width alone (`WrapMode.Ignore`'s re-decided literal) joins it when the then
+	 * branch is flat and no wider than `tailBlockMaxThen`: it hugs only where it fits flat neither after the joined head nor
+	 * on its own `: ` line, and both widths read alike on every pass, so the hugged output is a fixed point.
 	 */
 	private static function ternaryFitHug(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, cols: Int,
 		evalAt: (Bool, Array<Int>) -> { mode: WrapMode, location: WrappingLocation },
-		shapeAt: ({ mode: WrapMode, location: WrappingLocation }) -> Doc, admitted: Bool, cascade: Doc
+		shapeAt: ({ mode: WrapMode, location: WrappingLocation }) -> Doc, admitted: Bool, tailBlockMaxThen: Int, cascade: Doc
 	): Doc {
 		final idx: Int = admitted ? ternaryHugCollectionBranchIndex(items, ops, true) : -1;
-		if (idx < 0 || !D.yieldsToItsRest(items[idx])) return cascade;
+		if (idx < 0) return cascade;
+		final thenWidth: Int = WrapList.flatLength(items[1]);
+		final widthTail: Bool = tailBlockMaxThen > 0 && idx == items.length - 1 && thenWidth >= 0 && thenWidth <= tailBlockMaxThen;
+		if (!D.yieldsToItsRest(items[idx]) && !widthTail) return cascade;
 		final hug: Doc = ternaryHugShape(idx, items, ops, opt, evalAt, shapeAt, true);
 		final branchWidth: Int = ops[idx - 1].length + 1 + WrapList.flatLength(items[idx]);
 		final fits: Doc = idx == items.length - 1

@@ -10,7 +10,9 @@ using StringTools;
  * `sameLine.ternaryTailBlockMaxThenLength` — a ternary whose else branch ends in the block or collection that is its
  * only multi-line part keeps `cond ? then : f(a -> {` on one line when the then branch is no wider than the key, so
  * the block breaks and the ternary does not. Anything else keeps the `?` / `:` ladder: a wider then branch, an unset
- * key, a block in the then branch, an else prefix that breaks before the block, a head line past the limit.
+ * key, a block in the then branch, an else prefix that breaks before the block, a head line past the limit. An else
+ * literal that breaks by width alone hugs only where it fits flat neither after the joined head nor on its own `: `
+ * line.
  */
 @:nullSafety(Strict)
 final class HxTernaryTailBlockHugTest extends Test {
@@ -101,6 +103,59 @@ final class HxTernaryTailBlockHugTest extends Test {
 	/** The key set beside `wrapping.ternaryMultilineBranch: inline`. */
 	private static final INLINE_ON: String = config('"ternaryMultilineBranch": "inline", ', '"ternaryTailBlockMaxThenLength": 20');
 
+	/** An else literal too wide to sit flat after the joined head or on its own `: ` line. */
+	private static final WIDE_SRC: String = 'class T {\n\tfunction f() {\n\t\treturn p == null ? null : {fileName: p.fileName, '
+		+ 'customParams: p.customParams, methodName: p.methodName, className: p.className, lineNumber: p.lineNumber};\n\t}\n}';
+
+	/** It hugs: the head stays on one line and the literal breaks one field per line. */
+	private static final WIDE_HUG: String = 'class T {\n\tfunction f() {\n\t\treturn p == null ? null : {\n\t\t\tfileName: p.fileName,\n'
+		+ '\t\t\tcustomParams: p.customParams,\n\t\t\tmethodName: p.methodName,\n\t\t\tclassName: p.className,\n'
+		+ '\t\t\tlineNumber: p.lineNumber\n\t\t};\n\t}\n}';
+
+	/** The same ternary on the ladder. */
+	private static final WIDE_LADDER: String = 'class T {\n\tfunction f() {\n\t\treturn p == null\n\t\t\t? null\n\t\t\t: {\n'
+		+ '\t\t\t\tfileName: p.fileName,\n\t\t\t\tcustomParams: p.customParams,\n\t\t\t\tmethodName: p.methodName,\n'
+		+ '\t\t\t\tclassName: p.className,\n\t\t\t\tlineNumber: p.lineNumber\n\t\t\t};\n\t}\n}';
+
+	/** An else literal too wide for the joined head that fits flat on its own `: ` line. */
+	private static final LADDER_FIT_SRC: String = 'class T {\n\tfunction f() {\n\t\treturn p == null ? null : {fileName: p.fileName, '
+		+ 'customParams: p.customParams, methodName: p.methodName, className: p.className, line: 1};\n\t}\n}';
+
+	/** It keeps the ladder, the literal flat on the `: ` line. */
+	private static final LADDER_FIT: String = 'class T {\n\tfunction f() {\n\t\treturn p == null\n\t\t\t? null\n\t\t\t: {'
+		+ 'fileName: p.fileName, customParams: p.customParams, methodName: p.methodName, className: p.className, line: 1};\n\t}\n}';
+
+	/** The wide else literal after a then branch wider than the key. */
+	private static final WIDE_LONG_SRC: String = 'class T {\n\tfunction f() {\n\t\treturn p == null ? someMuchLongerThenBranchValue : '
+		+ '{fileName: p.fileName, customParams: p.customParams, methodName: p.methodName, className: p.className, '
+		+ 'lineNumber: p.lineNumber};\n\t}\n}';
+
+	private static final WIDE_LONG_LADDER: String = 'class T {\n\tfunction f() {\n\t\treturn p == null\n'
+		+ '\t\t\t? someMuchLongerThenBranchValue\n\t\t\t: {\n\t\t\t\tfileName: p.fileName,\n\t\t\t\tcustomParams: p.customParams,\n'
+		+ '\t\t\t\tmethodName: p.methodName,\n\t\t\t\tclassName: p.className,\n\t\t\t\tlineNumber: p.lineNumber\n\t\t\t};\n\t}\n}';
+
+	/** The key set, with object literals re-laid by width alone. */
+	private static final WIDTH_ON: String = widthConfig('"ternaryTailBlockMaxThenLength": 20');
+
+	/** The key unset, with object literals re-laid by width alone. */
+	private static final WIDTH_OFF: String = widthConfig('');
+
+	/**
+	 * A then-branch literal too wide for either line before an else that ends in a lambda's object body, so the key
+	 * reaches the ternary, and a key wide enough to admit the literal as a then branch.
+	 */
+	private static final THEN_WIDE_SRC: String = 'class T {\n\tfunction f() {\n'
+		+ '\t\treturn c ? {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName, '
+		+ 'className: p.className, lineNumber: p.lineNumber} : f(u -> {k: 1});\n\t}\n}';
+
+	/** It keeps the ladder: only an else branch hugs the head, as `c ? {` would hide the `: f(…)` below the literal. */
+	private static final THEN_WIDE_LADDER: String = 'class T {\n\tfunction f() {\n\t\treturn c\n\t\t\t? {\n\t\t\t\tfileName: p.fileName,\n'
+		+ '\t\t\t\tcustomParams: p.customParams,\n\t\t\t\tmethodName: p.methodName,\n\t\t\t\tclassName: p.className,\n'
+		+ '\t\t\t\tlineNumber: p.lineNumber\n\t\t\t}\n\t\t\t: f(u -> {k: 1});\n\t}\n}';
+
+	/** The key wide enough for any then branch, with object literals re-laid by width alone. */
+	private static final WIDTH_WIDE_KEY: String = widthConfig('"ternaryTailBlockMaxThenLength": 200');
+
 	public function new(): Void {
 		super();
 	}
@@ -176,6 +231,41 @@ final class HxTernaryTailBlockHugTest extends Test {
 		Assert.equals(INLINE_HUG, HxWriteFixture.triviaWrite(INLINE_SRC, INLINE_ON));
 	}
 
+	@:pin('control')
+	@:killer('M-TERNARY-WIDTH-TAIL-NONE')
+	public function testAWidthBrokenLiteralHugsWhereItFitsNeitherLayout(): Void {
+		Assert.equals(WIDE_HUG, HxWriteFixture.triviaWrite(WIDE_SRC, WIDTH_ON));
+		Assert.equals(WIDE_HUG, HxWriteFixture.triviaWrite(WIDE_HUG, WIDTH_ON), 'a second pass changes nothing');
+		Assert.equals(WIDE_HUG, HxWriteFixture.triviaWrite(WIDE_LADDER, WIDTH_ON), 'the source layout is not read');
+		Assert.equals(WIDE_HUG, HxWriteFixture.plainWrite(WIDE_SRC, WIDTH_ON), 'the plain writer hugs too');
+	}
+
+	@:pin('control')
+	@:killer('M-TERNARY-WIDTH-TAIL-NO-LADDER-PROBE')
+	public function testAWidthLiteralThatFitsItsLadderLineKeepsTheLadder(): Void {
+		Assert.equals(LADDER_FIT, HxWriteFixture.triviaWrite(LADDER_FIT_SRC, WIDTH_ON));
+		Assert.equals(LADDER_FIT, HxWriteFixture.triviaWrite(LADDER_FIT, WIDTH_ON), 'a second pass changes nothing');
+	}
+
+	@:pin('control')
+	@:killer('M-TERNARY-WIDTH-TAIL-NO-THEN-CAP')
+	public function testAWidthLiteralAfterALongThenKeepsTheLadder(): Void {
+		Assert.equals(WIDE_LONG_LADDER, HxWriteFixture.triviaWrite(WIDE_LONG_SRC, WIDTH_ON));
+	}
+
+	@:pin('control')
+	@:killer('M-TERNARY-WIDTH-TAIL-OPTION-IGNORED')
+	public function testAWidthLiteralWithTheKeyUnsetKeepsTheLadder(): Void {
+		Assert.equals(WIDE_LADDER, HxWriteFixture.triviaWrite(WIDE_SRC, WIDTH_OFF));
+		Assert.equals(WIDE_LADDER, HxWriteFixture.triviaWrite(WIDE_HUG, WIDTH_OFF));
+	}
+
+	@:pin('control')
+	@:killer('M-TERNARY-WIDTH-TAIL-THEN-BRANCH')
+	public function testAWidthThenLiteralKeepsTheLadder(): Void {
+		Assert.equals(THEN_WIDE_LADDER, HxWriteFixture.triviaWrite(THEN_WIDE_SRC, WIDTH_WIDE_KEY));
+	}
+
 	/** A `final w = <cond> ? [] : xs.map(u -> {…})` ternary; its head line is `cond.length + 39` columns at a four-column tab. */
 	private static function widthSource(cond: String): String {
 		return 'class T {\n\tfunction f() {\n\t\tfinal w = $cond ? [] : xs.map(u -> {id: u.id});\n\t}\n}';
@@ -185,6 +275,13 @@ final class HxTernaryTailBlockHugTest extends Test {
 	private static function config(extraWrapping: String, sameLine: String): String {
 		return '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {$extraWrapping"maxLineLength": 140, '
 			+ '"objectLiteral": {"rules": [{"conditions": [], "type": "onePerLine"}]}}, "sameLine": {$sameLine}}';
+	}
+
+	/** A config whose object literals drop their source line breaks and break one field per line only past the line limit. */
+	private static function widthConfig(sameLine: String): String {
+		return '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, "objectLiteral": '
+			+ '{"defaultWrap": "ignore", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], '
+			+ '"type": "onePerLine"}]}}, "sameLine": {$sameLine}}';
 	}
 
 }

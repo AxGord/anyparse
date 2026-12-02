@@ -501,7 +501,20 @@ callback(ready ? [] : updates.map(u -> {
 
 The block is a lambda body, an object or array literal, or the last argument of a call ending in one, and it must be
 multi-line on its own: a function or statement body, or a literal a wrap rule lays out one item per line
-(`onePerLine`, an `itemCount` rule). A literal that breaks only because it is too wide for the line keeps the ladder.
+(`onePerLine`, an `itemCount` rule). A literal that breaks only because it is too wide for the line (an
+`exceedsMaxLineLength` rule) hugs where it fits flat neither after the joined head nor on its own `: ` line, and keeps
+the ladder where it fits flat on that line:
+
+```haxe
+return p == null ? null : {
+	fileName: p.fileName,
+	customParams: p.customParams,
+	methodName: p.methodName,
+	className: p.className,
+	lineNumber: p.lineNumber
+};
+```
+
 The ladder also stays when the then branch is wider, when the head line does not fit, when the else branch breaks
 before its block (call arguments laid one per line), when an argument before the block holds a block, and when the
 block is in the then branch (`c ? {…} : x` would hide `: x`). `0` (the default) is off.

@@ -1121,6 +1121,46 @@
 			"find": "IfFirstLineExceeds(opt.lineWidth, broken, split)",
 			"replace": "IfFirstLineExceeds(opt.lineWidth - 1, broken, split)",
 			"note": "a `cond ? a` head line ending exactly at the limit no longer splits before `:` and falls to the ladder"
+		},
+		{
+			"name": "M-TERNARY-WIDTH-TAIL-NONE",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "ternaryFitHug",
+			"find": "final widthTail: Bool = tailBlockMaxThen > 0",
+			"replace": "final widthTail: Bool = false",
+			"note": "an else literal that breaks by width alone never hugs the ternary head, so it keeps the ladder though it fits flat on neither line"
+		},
+		{
+			"name": "M-TERNARY-WIDTH-TAIL-NO-LADDER-PROBE",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "ternaryFitHug",
+			"find": "? IfArrowContinuationFitsWithRest(cols, branchWidth, opt.lineWidth + 1, hug, cascade)",
+			"replace": "? hug",
+			"note": "the else branch is not measured on its own `: ` line, so a literal that fits flat there hugs and breaks instead"
+		},
+		{
+			"name": "M-TERNARY-WIDTH-TAIL-NO-THEN-CAP",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "ternaryFitHug",
+			"find": "&& thenWidth <= tailBlockMaxThen",
+			"replace": "&& true",
+			"note": "the then branch width is not capped, so a wide else literal after a long then branch hugs too"
+		},
+		{
+			"name": "M-TERNARY-WIDTH-TAIL-OPTION-IGNORED",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "ternaryFitHug",
+			"find": "tailBlockMaxThen > 0 && idx == items.length - 1 && thenWidth >= 0 && thenWidth <= tailBlockMaxThen",
+			"replace": "idx == items.length - 1 && thenWidth >= 0",
+			"note": "the key is not read, so a wide else literal hugs with sameLine.ternaryTailBlockMaxThenLength unset"
+		},
+		{
+			"name": "M-TERNARY-WIDTH-TAIL-THEN-BRANCH",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "ternaryFitHug",
+			"find": "tailBlockMaxThen > 0 && idx == items.length - 1",
+			"replace": "tailBlockMaxThen > 0",
+			"note": "the branch is not asked to be the else branch, so a wide then literal under a wide key hugs `c ? {` and hides `: x` below it"
 		}
 	]
 }
