@@ -359,7 +359,9 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 				if (why != null) return Left(why);
 				if (on != null) handed.push(on);
 			}
-			final hoist: Null<String> = mine.length == 0 ? null : hoistReason(site, mine, label, seams);
+			// a call whose value leaves through the call around its lambda is hoisted with that call
+			final carrier: Null<CallSite> = mine.length == 0 ? null : CallbackScan.carrierOf(judging.graph, site, seams);
+			final hoist: Null<String> = mine.length == 0 ? null : hoistReason(carrier ?? site, mine, label, seams);
 			if (hoist != null) return Left(hoist);
 			if (handed.length > 0 && mine.length > 0) return Left('the caller $label hands one callback on and stores another');
 			final forward: Either<String, Null<ForwardPlan>> = handed.length == 0 ? Right(null) : forwardOf(site, handed, chain, judging);
@@ -367,7 +369,12 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 				case Left(why):
 					return Left(why);
 				case Right(up):
-					plans.push({ site: site, setters: mine, forward: up });
+					plans.push({
+						site: site,
+						setters: mine,
+						forward: up,
+						carrier: carrier
+					});
 			}
 		}
 		return Right(plans);
@@ -427,10 +434,15 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final stmt: Null<QueryNode> = CallbackScan.statementOf(site, seams);
 		final block: Null<QueryNode> = stmt == null ? null : TreePath.parentOf(site.unit.tree, stmt);
 		final inBlock: Bool = block != null && seams.blocks.contains(block.kind);
-		if (block == null || !inBlock) return 'the call in the caller $label is part of a larger expression';
-		for (s in mine)
-			for (read in s.reads)
-				if (!TreePath.covers(block, read.span)) return 'the caller $label reads \'${s.local}\' outside the block of the call';
+		if (block == null || !inBlock)
+			return CallbackScan.lambdaOf(site, seams) == null
+				? 'the call in the caller $label is part of a larger expression'
+				: 'the call in the caller $label is the body of a lambda whose result no call around it returns';
+		final end: Int = CallbackScan.spanOf(site.call).to;
+		for (s in mine) for (read in s.reads) {
+			if (!TreePath.covers(block, read.span)) return 'the caller $label reads \'${s.local}\' outside the block of the call';
+			if (CallbackScan.spanOf(read).from < end) return 'the caller $label reads \'${s.local}\' inside the call around the lambda';
+		}
 		return CallbackScan.recordLocalOf(site, [], seams) == null
 			? 'the caller $label already uses every name the record could take' : null;
 	}

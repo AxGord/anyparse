@@ -5,11 +5,13 @@ import anyparse.check.scan.PurityScan;
 import anyparse.ds.Set;
 import anyparse.query.BranchPaths;
 import anyparse.query.CallGraph;
+import anyparse.query.CallGraphNames;
 import anyparse.query.Constructs;
 import anyparse.query.MemberKinds;
 import anyparse.query.ModuleScan;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SourceText;
+import anyparse.query.SpanTypeInfoProvider;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
 import haxe.ds.Either;
@@ -504,6 +506,43 @@ final class CallbackScan {
 		return held;
 	}
 
+	/** The lambda `site.call` is the whole expression body of, or null when the call sits anywhere else. */
+	public static function lambdaOf(site: CallSite, seams: CallbackSeams): Null<QueryNode> {
+		final parent: Null<QueryNode> = TreePath.parentOf(site.unit.tree, site.call);
+		return parent != null && seams.lambdas.contains(parent.kind) && parent.children[parent.children.length - 1] == site.call
+			? parent : null;
+	}
+
+	/**
+	 * The call around a lambda whose whole expression body is `site.call`, when the function that call names takes the lambda
+	 * as a function whose result is one of its own type parameters and returns that type parameter: what `site.call` returns
+	 * then leaves as the value of that call. Null for any other place, a lambda of a fixed result type included.
+	 */
+	public static function carrierOf(graph: CallGraph, site: CallSite, seams: CallbackSeams): Null<CallSite> {
+		final lambda: Null<QueryNode> = lambdaOf(site, seams);
+		final parent: Null<QueryNode> = lambda == null ? null : TreePath.parentOf(site.unit.tree, lambda);
+		final outer: Null<QueryNode> = parent != null && parent.kind == seams.call ? parent : null;
+		if (lambda == null || outer == null) return null;
+		final callee: Null<Callee> = calleeOf(graph, site.unit, outer, seams);
+		final at: Int = outer.children.indexOf(lambda) - 1;
+		final params: Array<QueryNode> = callee == null ? [] : paramsOf(callee.fn, seams);
+		final declared: Null<QueryNode> = at >= 0 && at < params.length ? params[at].type : null;
+		// the written result follows the parameters: a type parameter's bound is a type child before them
+		final last: Int = callee == null || params.length == 0 ? -1 : callee.fn.children.indexOf(params[params.length - 1]);
+		final returned: Null<QueryNode> = callee?.fn.children.slice(last + 1).find(c -> seams.types.contains(c.kind));
+		if (callee == null || declared == null || returned == null) return null;
+		final source: String = callee.unit.source;
+		final key: Int = spanOf(callee.fn).from;
+		final result: Null<String> = CallGraphNames.functionReturnSource(seams.plugin.typeSyntax(textOf(source, declared)));
+		final generic: Array<String> = RunScan.typeParamNamesOf(seams.plugin, source)[key] ?? [];
+		return result == null
+			|| !generic.contains(result)
+			|| textOf(source, returned) != result
+			|| !freeToHold(callee, params, at, result, seams)
+			? null
+			: { unit: site.unit, call: outer, callee: callee };
+	}
+
 	/** The reads of the callback of `slot` in `body`: the parameter itself, or its field; null when the parameter is handed on whole. */
 	private static function usesOf(
 		body: QueryNode, paramName: String, slot: CallbackSlot, tree: QueryNode, seams: CallbackSeams
@@ -594,7 +633,8 @@ final class CallbackScan {
 		seams: CallbackSeams
 	): Void {
 		final stored: Null<String> = storedLocal(lambda, seams);
-		final fn: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		// a call that is a lambda's whole body stores into the locals of the function around that lambda
+		final fn: Null<QueryNode> = enclosing(lambdaOf(site, seams) ?? site.call, site.unit.tree, seams.nested.concat(seams.functions));
 		if (stored == null || fn == null) return;
 		final local: String = stored;
 		final callSpan: Span = spanOf(site.call);
@@ -845,6 +885,27 @@ final class CallbackScan {
 					if (field.kind == seams.objectField && field.children.exists(handed)) keys.push(field.name ?? '');
 		}
 		return keys;
+	}
+
+	/** Whether a written type names `name` anywhere in it: its head or any of its parts. */
+	private static function namesType(type: Null<QueryNode>, name: String): Bool {
+		if (type == null) return false;
+		var found: Bool = false;
+		walk(type, node -> if (node.name == name) found = true);
+		return found;
+	}
+
+	/**
+	 * Whether the type parameter `name` of `callee` may become any type, a record included: it has no bound, and no parameter
+	 * but the one at `at` is typed by it.
+	 */
+	private static function freeToHold(callee: Callee, params: Array<QueryNode>, at: Int, name: String, seams: CallbackSeams): Bool {
+		final spanInfo: Null<SpanTypeInfoProvider> = seams.plugin is SpanTypeInfoProvider ? cast seams.plugin : null;
+		final key: Int = spanOf(callee.fn).from;
+		final bounds: Null<Map<String, Array<String>>> = spanInfo?.spanTypeInfo(callee.unit.source).typeParamConstraints[key];
+		if (spanInfo == null || (bounds != null && bounds.exists(name))) return false;
+		for (i => p in params) if (i != at && namesType(p.type, name)) return false;
+		return true;
 	}
 
 }

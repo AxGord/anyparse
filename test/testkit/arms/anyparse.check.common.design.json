@@ -2312,6 +2312,69 @@
 			"find": "(setters[site.call] ?? []).filter(s -> slots.exists(o -> o.slot == s.slot.slot))",
 			"replace": "setters[site.call] ?? []",
 			"note": "a caller's setter for a callback the fold leaves alone is cut from the call and read from the record, which never holds it"
+		},
+		{
+			"name": "M-COP-CARRIER-NONE",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "carrierOf",
+			"force": "null",
+			"note": "no call carries a lambda body's value out, so a call in a lambda body is never folded"
+		},
+		{
+			"name": "M-COP-CARRIED-UNWRAPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "carriedCall",
+			"find": "return seams.build.copied(text, new Span(0, text.length), Expression);",
+			"replace": "return stripped;",
+			"note": "the record local takes the inner call alone, dropping the call around the lambda"
+		},
+		{
+			"name": "M-COP-LAMBDA-HOST-SKIPPED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "addSetter",
+			"find": "enclosing(lambdaOf(site, seams) ?? site.call,",
+			"replace": "enclosing(site.call,",
+			"note": "a setter of a call in a lambda body looks for its local in the lambda, so the call is never flagged"
+		},
+		{
+			"name": "M-COP-GENERIC-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "carrierOf",
+			"find": "!generic.contains(result)\n\t\t\t|| ",
+			"replace": "",
+			"note": "a lambda of a fixed result type carries the record out, so the call around it is folded into a type it does not return"
+		},
+		{
+			"name": "M-COP-LAMBDA-REASON-LOST",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "hoistReason",
+			"find": "CallbackScan.lambdaOf(site, seams) == null",
+			"replace": "true",
+			"note": "a call in a lambda body is reported as part of a larger expression"
+		},
+		{
+			"name": "M-COP-READ-INSIDE-CARRIER",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "hoistReason",
+			"find": "if (CallbackScan.spanOf(read).from < end) return",
+			"replace": "if (false) return",
+			"note": "a read inside the call around the lambda is folded into a read of the record before it exists"
+		},
+		{
+			"name": "M-COP-BOUND-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "freeToHold",
+			"find": "(bounds != null && bounds.exists(name))",
+			"replace": "false",
+			"note": "a bounded type parameter becomes the record, which its bound does not admit"
+		},
+		{
+			"name": "M-COP-OTHER-PARAM-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "freeToHold",
+			"find": "for (i => p in params) if (i != at && namesType(p.type, name)) return false;",
+			"replace": "",
+			"note": "a type parameter another parameter is typed by becomes the record, so that argument no longer fits"
 		}
 	]
 }

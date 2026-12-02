@@ -388,6 +388,72 @@ final class CallbackOutParamCheckTest extends Test {
 		);
 	}
 
+	/**
+	 * A call that is the whole body of a lambda handed to a function returning the lambda's result as its type parameter is
+	 * folded: the call around the lambda is hoisted into the record local, the setter's reads read the record.
+	 */
+	@:pin('control')
+	@:killer('M-COP-CARRIER-NONE', 'M-COP-CARRIED-UNWRAPPED', 'M-COP-LAMBDA-HOST-SKIPPED')
+	public function testACallInALambdaBodyIsFoldedThroughAGenericCallAround(): Void {
+		final user: String = USER.replace(
+			'Lib.run({id: 1, counted: sum -> total = sum})', 'wrap(() -> Lib.run({id: 1, counted: sum -> total = sum}))'
+		)
+			.replace(
+				'\tstatic function quiet', '\tstatic function wrap<T>(body:() -> T):T {\n\t\treturn body();\n\t}\n\n\tstatic function quiet'
+			);
+		final files: Array<{ file: String, source: String }> = [{ file: 'pkg/Lib.hx', source: LIB }, { file: 'pkg/User.hx', source: user }];
+		Assert.equals(1, findings(files).length);
+		final folded: Map<String, String> = foldedOf(files);
+		Assert.equals(FOLDED_LIB, folded['pkg/Lib.hx']);
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains(
+			'final r = wrap(() -> Lib.run({id: 1}));\n\t\tfinal status:Int = r.result;\n\t\ttrace(status, r.counted);', reading
+		);
+		Assert.stringContains('static function wrap<T>(body:() -> T):T {\n\t\treturn body();', reading);
+	}
+
+	/**
+	 * A call that is the whole body of a lambda stays report-only when the function around it does not return the lambda's
+	 * result as a type parameter, or when the caller reads the setter's local inside the call around the lambda.
+	 */
+	@:pin('control')
+	@:killer('M-COP-GENERIC-UNCHECKED', 'M-COP-LAMBDA-REASON-LOST', 'M-COP-READ-INSIDE-CARRIER', 'M-COP-LAMBDA-HOST-SKIPPED',
+		'M-COP-BOUND-UNCHECKED', 'M-COP-OTHER-PARAM-UNCHECKED')
+	public function testACallInALambdaBodyTheCallAroundDoesNotReturnIsReportOnly(): Void {
+		final rows: Array<{ call: String, wrap: String, reason: String }> = [
+			{
+				call: 'wrap(() -> Lib.run({id: 1, counted: sum -> total = sum}))',
+				wrap: 'static function wrap(body:() -> Int):Int {\n\t\treturn body();\n\t}',
+				reason: 'the call in the caller User.main is the body of a lambda whose result no call around it returns'
+			},
+			{
+				call: 'wrap(() -> Lib.run({id: 1, counted: sum -> total = sum}), total)',
+				wrap: 'static function wrap<T>(body:() -> T, seed:Null<Int>):T {\n\t\treturn body();\n\t}',
+				reason: 'the caller User.main reads \'total\' inside the call around the lambda'
+			},
+			{
+				call: 'wrap(() -> Lib.run({id: 1, counted: sum -> total = sum}), 0)',
+				wrap: 'static function wrap<T>(body:() -> T, fallback:T):T {\n\t\treturn body();\n\t}',
+				reason: 'the call in the caller User.main is the body of a lambda whose result no call around it returns'
+			},
+			{
+				call: 'wrap(() -> Lib.run({id: 1, counted: sum -> total = sum}))',
+				wrap: 'static function wrap<T:Int>(body:() -> T):T {\n\t\treturn body();\n\t}',
+				reason: 'the call in the caller User.main is the body of a lambda whose result no call around it returns'
+			}
+		];
+		for (row in rows) {
+			final user: String = USER.replace('Lib.run({id: 1, counted: sum -> total = sum})', row.call)
+				.replace('\tstatic function quiet', '\t${row.wrap}\n\n\tstatic function quiet');
+			final files: Array<{ file: String, source: String }> =
+				[{ file: 'pkg/Lib.hx', source: LIB }, { file: 'pkg/User.hx', source: user }];
+			final reasons: Array<Null<String>> = findings(files).map(v -> v.declineReason);
+			Assert.equals(1, reasons.length);
+			Assert.isTrue(reasons.contains(row.reason), '${row.reason} not among $reasons');
+			Assert.equals(0, armSets(files).length);
+		}
+	}
+
 	/** The check's findings over `files`, every one of them the whole project. */
 	private function findings(files: Array<{ file: String, source: String }>): Array<Violation> {
 		return CheckFixture.violationsIn(new CallbackOutParam(), files, scoped(files));

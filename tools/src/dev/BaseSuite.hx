@@ -154,10 +154,10 @@ final class BaseSuite {
 	 * `body` with the engine variable naming `checkout`'s own engine, restored afterwards: the base's tests must run the base's
 	 * engine, never the one of the tree under gate.
 	 */
-	public static function withEngine(checkout: String, body: () -> Int): Int {
+	public static function withEngine<T>(checkout: String, body: () -> T): T {
 		final saved: Null<String> = Sys.getEnv(GateTree.ENGINE_VAR);
 		setEngine(Path.join([checkout, 'bin/apq.js']));
-		final status: Int = try {
+		final status: T = try {
 			body();
 		} catch (exception: Exception) {
 			setEngine(saved);

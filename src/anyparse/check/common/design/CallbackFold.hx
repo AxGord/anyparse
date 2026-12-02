@@ -20,8 +20,16 @@ import anyparse.query.TreePath;
 import anyparse.util.Compare;
 import haxe.ds.Either;
 
-/** A caller of the folded function: the setters it passes, or the forwarder it is when it hands its own callbacks on. */
-typedef CallerPlan = { final site: CallSite; final setters: Array<StoringSetter>; final forward: Null<ForwardPlan>; };
+/**
+ * A caller of the folded function: the setters it passes, or the forwarder it is when it hands its own callbacks on, and
+ * the call its value leaves through when it is the body of a lambda that call returns the result of.
+ */
+typedef CallerPlan = {
+	final site: CallSite;
+	final setters: Array<StoringSetter>;
+	final forward: Null<ForwardPlan>;
+	final carrier: Null<CallSite>;
+};
 
 /** A caller that only hands its own callback parameters on to the folded function: itself, what it hands on, and its callers. */
 typedef ForwardPlan = { final fn: Callee; final handed: Array<Forwarded>; final plans: Array<CallerPlan>; };
@@ -237,9 +245,11 @@ final class CallbackFold {
 			if (read != null) into.push({ span: callSpan, text: read.text });
 			return nothing || read != null ? null : 'the grammar builds no read of the result in the caller $label';
 		}
-		final name: Null<String> = CallbackScan.recordLocalOf(site, reserved, seams);
-		final stmt: Null<QueryNode> = CallbackScan.statementOf(site, seams);
-		final call: Null<Built> = strippedCall(plan, seams);
+		// a call carried out through a lambda is hoisted with the call around it, whose value the record now is
+		final hoisted: CallSite = plan.carrier ?? site;
+		final name: Null<String> = CallbackScan.recordLocalOf(hoisted, reserved, seams);
+		final stmt: Null<QueryNode> = CallbackScan.statementOf(hoisted, seams);
+		final call: Null<Built> = carriedCall(plan, seams);
 		final local: Null<Built> = name == null || call == null ? null : build.local(Constant, name, null, call);
 		final ref: Null<Built> = name == null ? null : build.reference(name);
 		if (stmt == null || local == null || ref == null) return 'the call in the caller $label cannot be hoisted into a record local';
@@ -249,7 +259,7 @@ final class CallbackFold {
 			into.push({ span: at, text: local.text });
 		} else if (result != null) {
 			into.push({ span: new Span(at.from, at.from), text: '${local.text}\n${SourceText.lineIndentAt(site.unit.source, at.from)}' });
-			into.push({ span: callSpan, text: result.text });
+			into.push({ span: CallbackScan.spanOf(hoisted.call), text: result.text });
 		} else {
 			return 'the caller $label uses the value of a call that returns nothing';
 		}
@@ -486,6 +496,21 @@ final class CallbackFold {
 	/** Whether `value` is absent or built only of literals and pure operators, so it means the same in any scope. */
 	private static function namesNothing(value: Null<QueryNode>, seams: CallbackSeams): Bool {
 		return value == null || (seams.inert.contains(value.kind) && value.children.foreach(c -> namesNothing(c, seams)));
+	}
+
+	/** The call a caller's record local takes: the stripped call, or the call carrying it with the stripped call as its lambda's body. */
+	private static function carriedCall(plan: CallerPlan, seams: CallbackSeams): Null<Built> {
+		final stripped: Null<Built> = strippedCall(plan, seams);
+		final carrier: Null<CallSite> = plan.carrier;
+		if (carrier == null || stripped == null) return stripped;
+		final outer: Span = CallbackScan.spanOf(carrier.call);
+		final inner: Span = CallbackScan.spanOf(plan.site.call);
+		final source: String = plan.site.unit.source;
+		final text: String = CanonicalEdit.applyEdits(source.substring(outer.from, outer.to), [{
+			span: new Span(inner.from - outer.from, inner.to - outer.from),
+			text: stripped.text
+		}]);
+		return seams.build.copied(text, new Span(0, text.length), Expression);
 	}
 
 }
