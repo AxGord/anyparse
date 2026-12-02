@@ -635,6 +635,7 @@ final class WriterRefFieldLowering {
 		if (child.fmtHasFlag('propagateNestedType')) e = macro _setNestedType($e, opt);
 		if (propagateValueIfBranch) e = macro _setValueIfBranch($e, opt);
 		e = WriterArrowValueIfLowering.arrowValueIfBlockOpt(child, e);
+		e = bracketChainOpt(ctx.ctorPat, child, refName, e);
 		e = statementIfBodyOpt(child, macro _optVal, e);
 		e = statementBodyForCtorOpt(child, macro _optVal, e) ?? e;
 		if (propagateElseIfBranch) {
@@ -1763,7 +1764,7 @@ final class WriterRefFieldLowering {
 			e = statementBodyForCtorOpt(child, fieldAccess, e) ?? e;
 			e = optFlagForCtorOpt(child, fieldAccess, e);
 			e = WriterArrowValueIfLowering.arrowValueIfBlockOpt(child, e);
-			e;
+			bracketChainOpt(ctx.ctorPat, child, typePath, e);
 		};
 		final baseRawWriteCall: Expr = { expr: ECall(macro $i{writeFn}, [fieldAccess, optArgExpr]), pos: Context.currentPos() };
 		final rawWriteCall: Expr = buildBoolFlagRawWriteCall(ctx, boolFlagArgs, baseRawWriteCall, typePath, propagateExpr);

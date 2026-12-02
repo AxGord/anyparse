@@ -3029,8 +3029,8 @@
 			"name": "M-STATEMENT-FRAME-SURVIVES-VALUE-SITE",
 			"type": "anyparse.macro.WriterOptFanout",
 			"method": "setExprPositionField",
-			"find": "if (clearsStatementFrame) clears.push(macro _c._statementFrame = false);",
-			"replace": "final _cut: Bool = clearsStatementFrame;",
+			"find": "reset: macro _c._statementFrame = false",
+			"replace": "reset: macro {}",
 			"note": "a value site under a statement-case tail keeps the statement frame, so a block that is a variable's value ladders its tail if / else"
 		},
 		{
@@ -4168,6 +4168,29 @@
 			"find": "weigh: WriterMetaLineEndLowering.weighExpr(f.metaNode, f.rootTypePath, f.trivia, fieldAccess, e -> e)",
 			"replace": "weigh: null",
 			"note": "the plain writer weighs no metadata run, so an overweight pair joins its declaration"
+		},
+		{
+			"name": "M-BRACKET-CHAIN-LINK-UNMARKED",
+			"type": "anyparse.macro.WriterCtorPatternLowering",
+			"method": "bracketChainOpt",
+			"force": "optExpr",
+			"note": "an `else if` link no longer hears that a then-branch above it is no `[`, so a laddered head leaves its `[` tail glued on one line"
+		},
+		{
+			"name": "M-BRACKET-CHAIN-EXPR-FRAME-KEPT",
+			"type": "anyparse.macro.WriterOptFanout",
+			"method": "setExprPositionField",
+			"find": "reset: macro _c._bracketChainRefused = false",
+			"replace": "reset: macro {}",
+			"note": "a fresh expression frame keeps an else-if link's bracket refusal, so an all-`[` value-if in the link's condition ladders"
+		},
+		{
+			"name": "M-BRACKET-CHAIN-THEN-KEPT",
+			"type": "anyparse.macro.WriterCtorPatternLowering",
+			"method": "bracketChainOpt",
+			"find": "return macro _setBracketChainRefused($optExpr, false, opt);",
+			"replace": "return optExpr;",
+			"note": "a then-branch write keeps the link's bracket refusal, so an all-`[` value-if that is the link's value ladders"
 		}
 	]
 }

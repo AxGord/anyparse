@@ -114,6 +114,28 @@ final class LoopBodyShape {
 	}
 
 	/**
+	 * The one answer to "is a then-branch of the `if` chain from `head` down none of `ctors`": every `thenField` of the
+	 * chain is read, an `elseField` holding another `ifCtor` is the next link, and the final `else` value is not asked.
+	 * `@:fmt(bracketBodyGlueIfFlag(...))` asks it so a value chain hugs its `[` branches only while all of them are one.
+	 */
+	public static function headHasThenOutside(
+		head: Null<Any>, ifCtor: String, thenField: String, elseField: String, ctors: Array<String>
+	): Bool {
+		if (head == null || Reflect.isEnumValue(head)) return false;
+		if (isBareBranch(Reflect.field(head, thenField), ctors)) return true;
+		final elseBranch: Null<Any> = Reflect.field(head, elseField);
+		return isChainLink(head, ifCtor, elseField)
+			&& headHasThenOutside(Type.enumParameters(cast elseBranch)[0], ifCtor, thenField, elseField, ctors);
+	}
+
+	/** Does the `if` `head`'s `elseField` hold another `ifCtor`, an `else if` link of the same chain? */
+	public static function isChainLink(head: Null<Any>, ifCtor: String, elseField: String): Bool {
+		if (head == null || Reflect.isEnumValue(head)) return false;
+		final elseBranch: Null<Any> = Reflect.field(head, elseField);
+		return Reflect.isEnumValue(elseBranch) && Type.enumConstructor(cast elseBranch) == ifCtor;
+	}
+
+	/**
 	 * The one answer to "is this `if` / `else` chain a simple value": every branch of the chain `head` (an `<ifCtor>`'s
 	 * struct) owns an `else`, and each branch is a `<wrapperCtor>` around a plain value, a node of `plainCtors` whose
 	 * enum-valued children are plain values too (a literal, a name, a field read; never a call). An `else if` link is

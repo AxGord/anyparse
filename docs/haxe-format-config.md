@@ -657,6 +657,15 @@ had — `keep` decides the LAYOUT POLICY, never whether an explicit knob applies
 `HxFormatSameLineSection.expressionIfWithBrackets` is the contract, including why the open seam
 could not live inside the layout policy.
 
+The hug is ONE verdict per value chain, taken from its head: every then-branch of the chain must be
+a `[` (a metadata-wrapped `[` is not one), the final `else` value may be anything (`] else` then that
+value on its own line). A chain that fails it hugs none of its `[` branches and keeps the plain
+`next` ladder, so an `else if (c) [] else [v]` tail never stays on one line under a laddered head.
+The head hands its verdict to each `else if` link through the write-time `_bracketChainRefused`, which
+a then-branch write and a fresh expression frame (`_setExprPosition`: a call argument, the link's
+condition) drop, so a value `if` nested anywhere in the chain is judged as its own chain;
+`unit.grammar.haxe.HxValueIfBracketChainSliceTest` pins it.
+
 The curly twin is a different question and needs no key. `sameLine.expressionIfWithBlocks` collapses
 a block body's CONTENTS and glues nothing; the `} else {` shape comes from `sameLine.expressionIf`
 itself, whose `next` resolves the pre-`else` gap to `SameOnBlock`. So a value-`if` with block

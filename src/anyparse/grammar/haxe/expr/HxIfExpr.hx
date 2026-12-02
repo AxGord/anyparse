@@ -41,7 +41,9 @@ package anyparse.grammar.haxe.expr;
  * `@:fmt(bracketBodyGlueIfFlag('expressionIfWithBrackets'))` is the `[` sibling and owns THREE seams keyed on
  * the flag alone: the branch value hugs its head, the `@:trailOpt(';')` slot is dropped when an `elseBranch`
  * follows, and the pre-`else` gap becomes a plain space — without the close seams a source that wrote `];` on
- * its own line keeps `else` on the next one. `@:fmt(indentValueIfCtor('ObjectLit', 'indentObjectLiteral',
+ * its own line keeps `else` on the next one. Its chain names make the hug ONE verdict per value chain: every
+ * then-branch of the chain is a `[` or none of its branches hugs (`LoopBodyShape.headHasThenOutside`); the final `else`
+ * value may be any value, since nothing follows it. `@:fmt(indentValueIfCtor('ObjectLit', 'indentObjectLiteral',
  * 'objectLiteralLeftCurly'))` on `thenBranch` drops the Next-layout's outer Nest for a multi-line object
  * literal under `indentObjectLiteral=false`; `elseBranch` does not carry it because its optional-kw path is
  * excluded from the gate. `@:fmt(propagateValueIfBranch)` on both branches sets `opt._literalReflow` on the
@@ -74,8 +76,9 @@ typedef HxIfExpr = {
 	// `propagateElseIfBranch` / `clearElseIfBranch` mark an `else if` link as in that chain only there, as `HxIfStmt`'s do.
 	@:trailOpt(';')
 	@:fmt(bodyPolicy('ifBody', 'expressionIfBody'), indentValueIfCtor('ObjectLit', 'indentObjectLiteral', 'objectLiteralLeftCurly'),
-		noSiblingFallback('ifBody'), inlineBlockBodyIfFlag('expressionIfWithBlocks'), bracketBodyGlueIfFlag('expressionIfWithBrackets'),
-		propagateValueIfBranch, arrowValueIfReflowSite, semicolonBeforeSibling('elseBranch', 'sameLineExpressionElse'),
+		noSiblingFallback('ifBody'), inlineBlockBodyIfFlag('expressionIfWithBlocks'),
+		bracketBodyGlueIfFlag('expressionIfWithBrackets', 'IfExpr', 'thenBranch', 'elseBranch'), propagateValueIfBranch,
+		arrowValueIfReflowSite, semicolonBeforeSibling('elseBranch', 'sameLineExpressionElse'),
 		elseSwitch('elseSwitch', 'SwitchExpr', 'SwitchExprBare'),
 		ifElseLadder('IfExpr', 'thenBranch', 'BlockExpr', 'SwitchExpr', 'SwitchExprBare'), exprIfElseLadder, clearElseIfBranch,
 		valueBraceSymmetry('elseBranch', 'BlockExpr', 'ExprStmt', 'IfExpr', 'SwitchExpr', 'SwitchExprBare', 'ObjectLit'))
@@ -85,8 +88,8 @@ typedef HxIfExpr = {
 	@:kw('else')
 	@:fmt(bodyPolicy('elseBody', 'expressionElseBody'), sameLine('sameLineExpressionElse'), shapeAware, elseIf,
 		elseSwitch('elseSwitch', 'SwitchExpr', 'SwitchExprBare'), inlineBlockBodyIfFlag('expressionIfWithBlocks'),
-		bracketBodyGlueIfFlag('expressionIfWithBrackets'), propagateValueIfBranch, arrowValueIfReflowSite, ifElseLadder, exprIfElseLadder,
-		propagateElseIfBranch,
+		bracketBodyGlueIfFlag('expressionIfWithBrackets', 'IfExpr', 'thenBranch', 'elseBranch'), propagateValueIfBranch,
+		arrowValueIfReflowSite, ifElseLadder, exprIfElseLadder, propagateElseIfBranch,
 		valueBraceSymmetry('thenBranch', 'BlockExpr', 'ExprStmt', 'IfExpr', 'SwitchExpr', 'SwitchExprBare', 'ObjectLit'))
 	var elseBranch: Null<HxExpr>;
 

@@ -57,6 +57,9 @@ typedef CtorPatternCtx = {
 @:access(anyparse.macro.WriterLowering, anyparse.macro.WriterLoweringSupport)
 final class WriterCtorPatternLowering {
 
+	/** The arity of `@:fmt(bracketBodyGlueIfFlag(...))` naming its value chain: flag, if ctor, then field, else field. */
+	private static inline final BRACKET_CHAIN_ARITY: Int = 4;
+
 	/**
 	 * Find the branch of an Alt-rule whose first source-character is `{`.
 	 * Used by the Ref-field leftCurly emission path to gate the runtime
@@ -295,14 +298,19 @@ final class WriterCtorPatternLowering {
 	 * in cannot get a different answer from another. The last two are the CLOSE
 	 * side of the hug: a `[` glued to its branch head is only half a shape while
 	 * the matching `]` is left alone on its line by a `;` the source wrote.
+	 *
+	 * With the chain names (`bracketBodyGlueIfFlag('<flag>', '<ifCtor>', '<thenField>', '<elseField>')`) the hug is one
+	 * verdict for the whole value chain: refused when a then-branch from this head down (`headHasThenOutside`) or above
+	 * it (`opt._bracketChainRefused`) is no `[`, so a chain never ladders above a glued `[` tail.
 	 */
 	private static function buildBracketBodyGlueTest(
 		ctx: CtorPatternCtx, args: Null<Array<String>>, bodyTypePath: Null<String>, bodyValueExpr: Expr
 	): Null<Expr> {
 		if (args == null || bodyTypePath == null) return null;
-		if (args.length != 1)
+		if (args.length != 1 && args.length != BRACKET_CHAIN_ARITY)
 			Context.fatalError(
-				'WriterLowering: @:fmt(${WriterLowering.BRACKET_BODY_GLUE}) requires 1 string arg (flagName), got ${args.length} args',
+				'WriterLowering: @:fmt(${WriterLowering.BRACKET_BODY_GLUE}) requires 1 string arg (flagName) or $BRACKET_CHAIN_ARITY '
+				+ '(flagName, ifCtor, thenField, elseField), got ${args.length} args',
 				Context.currentPos()
 			);
 		final patterns: Array<Expr> = collectBracketBlockCtorPatterns(ctx, bodyTypePath);
@@ -312,7 +320,39 @@ final class WriterCtorPatternLowering {
 			expr: ESwitch(bodyValueExpr, [{ values: patterns, expr: macro true, guard: null }], macro false),
 			pos: Context.currentPos()
 		};
-		return macro $flagAccess && $ctorTest;
+		final refused: Null<Expr> = bracketChainRefusedTest(ctx, args, bodyTypePath);
+		return refused == null ? macro $flagAccess && $ctorTest : macro $flagAccess && $ctorTest && !$refused;
+	}
+
+	/**
+	 * The runtime verdict that the value chain around the `if` struct `value` hugs none of its `[` branches: a then-branch
+	 * above this link (`opt._bracketChainRefused`) or from it down is no bracket ctor of `bodyTypePath`. Null without the
+	 * chain names of `@:fmt(bracketBodyGlueIfFlag(...))`.
+	 */
+	private static function bracketChainRefusedTest(ctx: CtorPatternCtx, args: Array<String>, bodyTypePath: String): Null<Expr> {
+		if (args.length != BRACKET_CHAIN_ARITY) return null;
+		final rule: Null<ShapeNode> = ctx.shape.rules[bodyTypePath];
+		final brackets: Array<String> = rule == null || rule.kind != Alt
+			? []
+			: [ for (branch in rule.children) if (isBracketBlockCtorBranch(branch)) branch.annotations[AnnotationKeys.BASE_CTOR] ];
+		return macro opt._bracketChainRefused
+			|| anyparse.format.LoopBodyShape.headHasThenOutside(value, $v{args[1]}, $v{args[2]}, $v{args[3]}, $v{brackets});
+	}
+
+	/**
+	 * The opt a branch field of `@:fmt(bracketBodyGlueIfFlag('<flag>', '<ifCtor>', '<thenField>', '<elseField>'))` is
+	 * written with: the `else` field hands an `else if` link the chain's refusal (`_setBracketChainRefused`), every other
+	 * branch clears it, so the signal reaches exactly the next link. `optExpr` unchanged on any other field.
+	 */
+	private static function bracketChainOpt(ctx: CtorPatternCtx, child: ShapeNode, bodyTypePath: Null<String>, optExpr: Expr): Expr {
+		final args: Null<Array<String>> = child.fmtReadStringArgs(WriterLowering.BRACKET_BODY_GLUE);
+		if (args == null || bodyTypePath == null) return optExpr;
+		final refused: Null<Expr> = bracketChainRefusedTest(ctx, args, bodyTypePath);
+		if (refused == null) return optExpr;
+		if (child.annotations[AnnotationKeys.BASE_FIELD_NAME] != args[3]) return macro _setBracketChainRefused($optExpr, false, opt);
+		final flagAccess: Expr = optFieldAccess(args[0]);
+		final link: Expr = macro anyparse.format.LoopBodyShape.isChainLink(value, $v{args[1]}, $v{args[3]});
+		return macro _setBracketChainRefused($optExpr, $flagAccess && $link && $refused, opt);
 	}
 
 	/**

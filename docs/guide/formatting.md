@@ -421,6 +421,20 @@ else
 	make(x, y);
 ```
 
+`sameLine.expressionIfWithBrackets: true` hugs a `[` value to its `if` or `else` under the same rule: only while every
+then-value of the chain is a `[` (the final `else` value may be anything). One other value, a call, a parenthesised or
+metadata-wrapped value, keeps the whole chain on the `next` ladder, its `[` values included:
+
+```haxe
+final c = if (h) [q] else if (v == null) [] else [v];
+final d = if (h)
+	g(v)
+else if (v == null)
+	[]
+else
+	[v];
+```
+
 ## A ternary that ends in a block: `sameLine.ternaryTailBlockMaxThenLength`
 
 A ternary whose else branch ends in a multi-line block breaks at `?` and `:` by default. With

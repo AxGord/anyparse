@@ -1259,6 +1259,10 @@ final class HxModuleWriteOptions {
 	// link's own `switch` branch ladders under the whole chain's verdict, not only its own head's. Set on the link's opt by
 	// the head that marks it (`_setLadderChainBare`) and cleared with `_inElseIfBranch`. Default false.
 	public var _ladderChainBare: Bool = false; // noqa: naming
+	// Write-time-only signal: a then-branch above this `else if` link is no `[`, so the value chain it belongs to hugs
+	// none of its `[` branches (`@:fmt(bracketBodyGlueIfFlag(...))`). Set on the link's opt by the head above it and
+	// cleared on every then-branch write, so it never reaches a branch's own value. Default false.
+	public var _bracketChainRefused: Bool = false; // noqa: naming
 	// Write-time-only signal: the code here stands as a STATEMENT whatever `_inExprPosition` says. Set on the
 	// tail of a statement-switch case (whose expression frame is force-propagated there), on a function body
 	// that is an `if` with an `else` (`statementIfBody`) and on a function's or lambda's block body

@@ -261,20 +261,27 @@ final class WriterOptFanout {
 	 */
 	private static function setExprPositionField(
 		optionsCT: ComplexType, clearsValueIfBranch: Bool, clearsArrowLambdaBody: Bool, clearsArrowValueIfBlocked: Bool,
-		clearsArrowBodyLead: Bool, clearsStatementFrame: Bool
+		clearsArrowBodyLead: Bool, clearsStatementFrame: Bool, clearsBracketChainRefused: Bool
 	): Field {
+		// Each dropped signal: whether the opt type has it, the test that it is already clear, and its reset on the copy.
+		final drops: Array<{ final on: Bool; final kept: Expr; final reset: Expr; }> = [
+			{
+				on: clearsValueIfBranch,
+				kept: macro o._literalReflow == anyparse.format.LiteralReflow.Off,
+				reset: macro _c._literalReflow = anyparse.format.LiteralReflow.Off
+			},
+			{ on: clearsArrowLambdaBody, kept: macro !o._inArrowLambdaBody, reset: macro _c._inArrowLambdaBody = false },
+			{ on: clearsArrowValueIfBlocked, kept: macro !o._arrowValueIfBlocked, reset: macro _c._arrowValueIfBlocked = false },
+			{ on: clearsArrowBodyLead, kept: macro !o._arrowBodyLead, reset: macro _c._arrowBodyLead = false },
+			{ on: clearsStatementFrame, kept: macro !o._statementFrame, reset: macro _c._statementFrame = false },
+			{ on: clearsBracketChainRefused, kept: macro !o._bracketChainRefused, reset: macro _c._bracketChainRefused = false }
+		];
 		var guard: Expr = macro o._inExprPosition;
-		if (clearsValueIfBranch) guard = macro $guard && o._literalReflow == anyparse.format.LiteralReflow.Off;
-		if (clearsArrowLambdaBody) guard = macro $guard && !o._inArrowLambdaBody;
-		if (clearsArrowValueIfBlocked) guard = macro $guard && !o._arrowValueIfBlocked;
-		if (clearsArrowBodyLead) guard = macro $guard && !o._arrowBodyLead;
-		if (clearsStatementFrame) guard = macro $guard && !o._statementFrame;
 		final clears: Array<Expr> = [];
-		if (clearsValueIfBranch) clears.push(macro _c._literalReflow = anyparse.format.LiteralReflow.Off);
-		if (clearsArrowLambdaBody) clears.push(macro _c._inArrowLambdaBody = false);
-		if (clearsArrowValueIfBlocked) clears.push(macro _c._arrowValueIfBlocked = false);
-		if (clearsArrowBodyLead) clears.push(macro _c._arrowBodyLead = false);
-		if (clearsStatementFrame) clears.push(macro _c._statementFrame = false);
+		for (drop in drops) if (drop.on) {
+			guard = macro $guard && ${drop.kept};
+			clears.push(drop.reset);
+		}
 		final body: Expr = macro {
 			if ($guard) return o;
 			final _c: $optionsCT = _b != null && o != _b ? o : _copyOpt(o);
@@ -559,12 +566,14 @@ final class WriterOptFanout {
 	}
 
 	/**
-	 * Opt-fanout setter for `_ladderChainBare`: the head that marks an `else if` link hands it the chain's verdict that a
-	 * brace-less branch stands at or above it. Idempotent: returns `o` unchanged when the flag already equals `v`.
+	 * Opt-fanout setter `name` for a chain signal: the head of an `else if` link hands it the chain's verdict
+	 * (`_ladderChainBare`: a brace-less branch stands at or above it; `_bracketChainRefused`: a then-branch above it is no
+	 * `[`). `current` reads the signal off `o`, `assign` writes `v` into the copy `_c`. Idempotent: returns `o` unchanged
+	 * when the signal already equals `v`.
 	 */
-	private static function setLadderChainBareField(optionsCT: ComplexType): Field {
+	private static function setChainVerdictField(optionsCT: ComplexType, name: String, current: Expr, assign: Expr): Field {
 		return {
-			name: '_setLadderChainBare',
+			name: name,
 			access: [APrivate, AStatic],
 			kind: FFun({
 				args: [
@@ -574,9 +583,9 @@ final class WriterOptFanout {
 				],
 				ret: optionsCT,
 				expr: macro {
-					if (o._ladderChainBare == v) return o;
+					if ($current == v) return o;
 					final _c: $optionsCT = _b != null && o != _b ? o : _copyOpt(o);
-					_c._ladderChainBare = v;
+					$assign;
 					return _c;
 				}
 			}),
@@ -1242,9 +1251,13 @@ final class WriterOptFanout {
 		final hasArrowBodyLead: Bool = optionsHasField(optionsTypePath, '_arrowBodyLead');
 		fields.push(clearArrowBodyLeadField(optionsCT, hasArrowBodyLead));
 		final hasStatementFrame: Bool = optionsHasField(optionsTypePath, '_statementFrame');
+		// A value-if chain's link verdict follows the chain's own `else` descent only: a fresh expression frame (a call
+		// argument, a link's condition) holds a new chain, so `_setExprPosition` drops it as it drops `_arrowValueIfBlocked`.
+		final hasBracketChainRefused: Bool = optionsHasField(optionsTypePath, '_bracketChainRefused');
 		if (optionsHasInExprPosition(optionsTypePath)) {
 			fields.push(setExprPositionField(
-				optionsCT, hasValueIfBranch, hasArrowLambdaBody, hasArrowValueIfBlocked, hasArrowBodyLead, hasStatementFrame
+				optionsCT, hasValueIfBranch, hasArrowLambdaBody, hasArrowValueIfBlocked, hasArrowBodyLead, hasStatementFrame,
+				hasBracketChainRefused
 			));
 			fields.push(clearExprPositionField(optionsCT, hasStatementFrame));
 		}
@@ -1259,8 +1272,15 @@ final class WriterOptFanout {
 			final chainBare: Bool = optionsHasField(optionsTypePath, '_ladderChainBare');
 			fields.push(setElseIfBranchField(optionsCT));
 			fields.push(clearElseIfBranchField(optionsCT, chainBare));
-			if (chainBare) fields.push(setLadderChainBareField(optionsCT));
+			if (chainBare)
+				fields.push(
+					setChainVerdictField(optionsCT, '_setLadderChainBare', macro o._ladderChainBare, macro _c._ladderChainBare = v)
+				);
 		}
+		if (hasBracketChainRefused)
+			fields.push(
+				setChainVerdictField(optionsCT, '_setBracketChainRefused', macro o._bracketChainRefused, macro _c._bracketChainRefused = v)
+			);
 
 		if (hasValueIfBranch) {
 			fields.push(setLiteralReflowField(optionsCT, '_setValueIfBranch', macro anyparse.format.LiteralReflow.Here));

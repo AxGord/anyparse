@@ -869,6 +869,13 @@
 			"find": "return line <= max;",
 			"replace": "return line < max;",
 			"note": "a line weighing exactly the cap counts as over it"
+		},
+		{
+			"name": "M-BRACKET-CHAIN-THEN-UNREAD",
+			"type": "anyparse.format.LoopBodyShape",
+			"method": "headHasThenOutside",
+			"force": "false",
+			"note": "no then-branch counts as a non-`[`, so every `[` of a mixed value chain hugs its head and a laddered tail follows a glued head"
 		}
 	]
 }
