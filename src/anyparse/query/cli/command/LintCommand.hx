@@ -313,6 +313,7 @@ final class LintCommand implements CliCommand {
 		final compiler: OracleProvider = OracleProviders.of(plugin);
 		final oracles: Array<OracleConfig> = LintOracleRun.oraclesOf(oracleConfig, o.noOracle, !o.fix, files, plugin, ledger);
 		final early: Null<StartedProbe<CompilerFacts>> = LintOracleRun.earlyFacts(compiler, unconfigured != null, oracles, o);
+		LintOracleRun.startServersAtOnce(compiler, early, oracles, o);
 		final ahead: AheadBuilds = { probe: null };
 		final reflective: Null<Array<String>> = LintOracleRun.declaredBound(
 			paths, resolveConfig, c -> c.reflectiveClasses(), LintOracleRun.REFLECTIVE_CLASSES, 'a computed class name may name any class'

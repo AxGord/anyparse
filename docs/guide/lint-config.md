@@ -317,8 +317,10 @@ verification asks. For the same reason every linted file modified since the last
 compile is `server/invalidate`d before the typecheck, which leaves as a residual
 only a file OUTSIDE the linted set written within that same second.
 
-A `--fix` run given every rule starts servers of its OWN instead — one `haxe
---wait` per configuration, once the compiler-facts compiles are in, each
+Every `--fix` run starts servers of its OWN instead, `--rule` or `--category`
+subsets included — one `haxe --wait` per configuration, once the
+compiler-facts compiles are in (at the start for a run that starts no facts
+compiles early, such as a `--rule` subset), each
 warming with a first compile in the background, all ended with the run (they
 are jobs of the run's process driver, so they also die with a killed `apq`,
 and each is TETHERED to that driver, so a SIGKILL of the process group `apq`

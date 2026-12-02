@@ -41,7 +41,11 @@ final class OracleRunWiringTest extends Test {
 		#if (sys || nodejs)
 		final dir: Null<String> = project();
 		if (dir == null) return;
+		// a warm server compiles the first tree again, which this case does not count
+		final servers: Null<String> = Sys.getEnv('APQ_NO_ORACLE_SERVER');
+		Sys.putEnv('APQ_NO_ORACLE_SERVER', '1');
 		Cli.run(['lint', '$dir/Good.hx', '--fix', '--rule', 'avoid-dynamic']);
+		Sys.putEnv('APQ_NO_ORACLE_SERVER', servers ?? '0');
 		Assert.isTrue(sys.io.File.getContent('$dir/Good.hx').indexOf('var x:Good') >= 0, 'the risky edit was verified and applied');
 		Assert.equals(2, CompileCounter.count(dir), 'the baseline of the first tree and the verification of the second, nothing else');
 		CliFixture.removeDir(dir);
@@ -92,6 +96,20 @@ final class OracleRunWiringTest extends Test {
 	@:killer('M-FACTS-NEVER-EARLY')
 	public function testAFixRunGivenEveryRuleStartsTheFactsEarly(): Void {
 		Assert.isTrue(LintOracleRun.startsFactsEarly(true, 1, false, false, true));
+	}
+
+	/**
+	 * A `--fix` run whose facts compiles do not start early (a `--rule` subset) starts the run's warm servers at once;
+	 * one that starts them early does so when they are in, and a report or an oracle-less run starts none.
+	 */
+	@:pin('control')
+	@:killer('M-SERVERS-NEVER-AT-ONCE')
+	public function testAFixRunWithoutEarlyFactsStartsItsServersAtOnce(): Void {
+		Assert.isTrue(LintOracleRun.startsServersAtOnce(false, 1, false, true), 'a --rule fix run');
+		Assert.isFalse(LintOracleRun.startsServersAtOnce(true, 1, false, true), 'a run that starts them behind its early facts');
+		Assert.isFalse(LintOracleRun.startsServersAtOnce(false, 1, false, false), 'a report');
+		Assert.isFalse(LintOracleRun.startsServersAtOnce(false, 1, true, true), 'a --no-oracle run');
+		Assert.isFalse(LintOracleRun.startsServersAtOnce(false, 0, false, true), 'no configuration');
 	}
 
 	/** M-FACTS-NEVER-EARLY answers false everywhere, which is what this case expects, so it stays green. */

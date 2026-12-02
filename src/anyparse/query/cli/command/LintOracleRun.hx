@@ -35,6 +35,16 @@ final class LintOracleRun {
 	}
 
 	/**
+	 * Whether a run starts its warm servers (`OracleServerPool`) before its first pass: a `--fix` run (`fix`) that could be
+	 * asked at all (`oracles` configurations, no `--no-oracle`) and whose facts compiles do not start early
+	 * (`factsEarly`) — a run narrowed by `--rule` verifies its risky edits through them just as much, and has no facts
+	 * compiles to wait for. A run that starts its facts early starts the servers once those are in (`withCompilerFacts`).
+	 */
+	public static inline function startsServersAtOnce(factsEarly: Bool, oracles: Int, noOracle: Bool, fix: Bool): Bool {
+		return fix && !factsEarly && oracles > 0 && !noOracle;
+	}
+
+	/**
 	 * Every compiler-oracle configuration `config` declares, made ready to use (`OracleGeneration.prepare`:
 	 * every stale `generate` entry regenerated, a failed one marked unavailable, each command that ran
 	 * named on stderr), or none when this run resolved no config at all (an empty scope).
@@ -143,6 +153,13 @@ final class LintOracleRun {
 		compiler: OracleProvider, scoped: Bool, oracles: Array<OracleConfig>, o: LintOpts
 	): Null<StartedProbe<CompilerFacts>> {
 		return startsFactsEarly(scoped, oracles.length, o.noOracle, o.ruleFilters.length > 0, o.fix) ? compiler.startFacts(oracles) : null;
+	}
+
+	/** The run's warm servers, when it starts them before its first pass (`startsServersAtOnce`); `early` is its facts compiles. */
+	public static function startServersAtOnce(
+		compiler: OracleProvider, early: Null<StartedProbe<CompilerFacts>>, oracles: Array<OracleConfig>, o: LintOpts
+	): Void {
+		if (startsServersAtOnce(early != null, oracles.length, o.noOracle, o.fix)) compiler.startServers(oracles);
 	}
 
 	/**

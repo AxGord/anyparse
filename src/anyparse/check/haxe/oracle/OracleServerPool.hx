@@ -26,8 +26,9 @@ typedef PositionAsk = { content: String, at: Int };
  * that differ by a file or two: the risky fix's covering compile, its bisect probes, the oracle-assisted batch. The one
  * answer to "which warm compiler server typechecks for this run".
  *
- * Started once the facts compiles are in (`LintCommand`), when the cores those took are free again: each server's first
- * compile runs in the background then, so the first typecheck through it is already warm. Each lives as the one job of
+ * Started once the facts compiles are in (`LintOracleRun`), when the cores those took are free again, or at the run's
+ * start when it starts none (`startsServersAtOnce`): each server's first compile runs in the background then, so the
+ * first typecheck through it is already warm. Each lives as the one job of
  * its own background process batch (`PendingRuns`), so its driver ends it when the run ends (`stop`), when the pool
  * gives it up (`end`) and when `apq` itself is gone — and each is TETHERED to that driver (`SpawnJob.tethered`), so a
  * kill that takes the driver down with `apq` (a SIGKILL of their whole process group: a timed-out or stopped agent's

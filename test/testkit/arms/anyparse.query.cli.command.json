@@ -1724,6 +1724,14 @@
 			"find": "final landed: Bool = tally.edits != 0;",
 			"replace": "final landed: Bool = tally.edits != 0;\n\t\tif (landed) continue;",
 			"note": "a file where the rule also landed an edit is skipped whole, so the sentences the check wrote for the findings it declined there reach no ledger row"
+		},
+		{
+			"name": "M-SERVERS-NEVER-AT-ONCE",
+			"type": "anyparse.query.cli.command.LintOracleRun",
+			"method": "startsServersAtOnce",
+			"find": "fix && !factsEarly",
+			"replace": "false",
+			"note": "a --fix run whose facts compiles do not start early starts no warm server, so its risky fixes verify through cold compiles of every configuration"
 		}
 	]
 }
