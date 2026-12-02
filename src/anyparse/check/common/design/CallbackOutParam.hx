@@ -168,7 +168,7 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final handoffs: Array<Handoff> = [];
 		var calleeReason: Null<String> = null;
 		for (slot in slots) switch CallbackScan.useOf(callee, slot, graph, symbols, seams) {
-			case Streaming:
+			case Streaming, Escapes:
 				streaming.push(slot.slot);
 			case Refused(why):
 				if (calleeReason == null) calleeReason = why;

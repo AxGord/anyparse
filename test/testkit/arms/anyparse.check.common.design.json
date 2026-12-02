@@ -2249,6 +2249,14 @@
 			"find": "index.refs.mayDenote(typeName, index.fileInfo(callee.unit.file), spanOf(param).from)",
 			"replace": "index.refs.mayDenote(typeName, null)",
 			"note": "the options type is looked up by its simple name alone, so a namesake typedef in another package makes it ambiguous and stops the fold"
+		},
+		{
+			"name": "M-COP-ESCAPE-FLAGGED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "callOf",
+			"find": "return Left(Escapes);",
+			"replace": "return Left(Refused('it hands on'));",
+			"note": "a callback the callee stores or hands on is refused as a hand-off instead of leaving the call unflagged, so its caller is reported as an out-parameter"
 		}
 	]
 }

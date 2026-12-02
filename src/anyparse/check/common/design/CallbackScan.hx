@@ -120,9 +120,14 @@ typedef Handoff = {
 
 /** How the callee uses one callback. */
 enum CallbackUse {
+
 	Streaming;
+
+	/** The callee stores the callback or hands it on, so it may run after the call returns and its result is not an out-parameter. */
+	Escapes;
 	Refused(reason: String);
 	Handed(handoff: Handoff);
+
 }
 
 /**
@@ -447,7 +452,7 @@ final class CallbackScan {
 			final tested: Bool = parent != null
 				&& seams.equality.contains(parent.kind)
 				&& parent.children.exists(c -> c.kind == seams.nullLiteral);
-			if (parent == null || !(called || tested)) return Left(Refused('it hands \'${slot.slot}\' on'));
+			if (parent == null || !(called || tested)) return Left(Escapes);
 			if (tested)
 				tests.push(parent)
 			else

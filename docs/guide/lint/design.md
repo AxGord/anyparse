@@ -70,7 +70,8 @@ trace(status, total);
 ```
 
 A callback the function calls inside a loop or inside a nested function runs an unknown number of times — a stream, such as
-a progress printer — and is never flagged.
+a progress printer — and is never flagged. A callback the function stores into a field or collection or passes on to another
+function may run after the call returns, so its result is not an out-parameter either, and the call is never flagged.
 
 The fix folds the function when every caller is known and agrees: the function is static or private, the project's call
 graph (the one `hxq callers` reads) resolves every call of its name to it and names it nowhere as a value, the whole
