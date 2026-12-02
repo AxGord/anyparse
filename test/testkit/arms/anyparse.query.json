@@ -18360,6 +18360,14 @@
 			"method": "unparseable",
 			"force": "'result does not parse: $exception'",
 			"note": "a refused result names the parser's position only, so the emitted text the position points into is never shown"
+		},
+		{
+			"name": "M-TYPEFILE-REFUSED-WITHOUT-MODULE",
+			"type": "anyparse.query.TypeExtraction",
+			"method": "assembleTypeFile",
+			"find": "if (module == null) return Err('the grammar builds no module for the assembled $what — refusing (nothing written)');",
+			"replace": "if (module == null) return Ok('', null);",
+			"note": "a grammar that builds no module for the type file is answered with an empty file instead of a refusal"
 		}
 	]
 }

@@ -4,6 +4,7 @@ import anyparse.query.Constructs;
 import anyparse.query.ExtractInterface;
 import anyparse.query.MoveSymbol.MoveChange;
 import anyparse.query.MoveSymbol.MoveResult;
+import anyparse.query.TypeExtraction;
 import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 using StringTools;
@@ -360,6 +361,36 @@ class ExtractInterfaceSliceTest extends Test {
 				'builds no interface',
 				ExtractInterface.extract('pkg/S.hx', 'S', 'IS', 'pkg/IS.hx', null, src, new RefusingConstructsPlugin(wrap))
 			);
+	}
+
+	/**
+	 * A generated type file is the grammar's module around the type text: the package clause and one import per carried
+	 * path, none for an empty package; a grammar that builds no module or no declaration refuses it, nothing written.
+	 */
+	@:pin('control')
+	@:killer('M-TYPEFILE-REFUSED-WITHOUT-MODULE')
+	public function testTheTypeFileIsTheGrammarsModule(): Void {
+		switch TypeExtraction.assembleTypeFile('pkg', ['haxe.ds.Option', 'a.B'], 'class A {}', 'class', plugin(), null) {
+			case Ok(text, _):
+				Assert.equals('package pkg;\n\nimport haxe.ds.Option;\nimport a.B;\n\nclass A {}\n', text);
+			case Err(message):
+				Assert.fail('expected Ok, got Err: $message');
+		}
+		switch TypeExtraction.assembleTypeFile('', [], 'class A {}', 'class', plugin(), null) {
+			case Ok(text, _):
+				Assert.equals('class A {}\n', text);
+			case Err(message):
+				Assert.fail('expected Ok, got Err: $message');
+		}
+		for (wrap in [
+			(_: Constructs) -> null,
+			(real: Constructs) -> new RefusingConstructs(real, [], [], false, false, false, true)
+		]) switch TypeExtraction.assembleTypeFile('pkg', [], 'class A {}', 'class', new RefusingConstructsPlugin(wrap), null) {
+			case Ok(_, _):
+				Assert.fail('expected a refusal');
+			case Err(message):
+				Assert.isTrue(message.contains('builds no module'), message);
+		}
 	}
 
 	private function okChanges(

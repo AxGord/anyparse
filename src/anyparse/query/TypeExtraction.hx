@@ -129,8 +129,9 @@ final class TypeExtraction {
 	}
 
 	/**
-	 * Assemble a generated module — `package pkg;`, one plain `import` per entry of `imports`,
-	 * then `typeSource` — through `NewFile.createRaw`, so the result is parse-validated and
+	 * Assemble a generated module — the package clause and one plain import per entry of `imports`, built
+	 * by the grammar's `Constructs.module` around `typeSource` copied as a type declaration (a grammar
+	 * that builds none answers Err) — through `NewFile.createRaw`, so the result is parse-validated and
 	 * canonical AT THE WRITER'S FIXED POINT under `optsJson`, the config governing where the file
 	 * lands — the one `fmt --list` judges it by — rather than under compiled defaults, and past the
 	 * single round trip that lands short of the fixed point (`WrapFlatSourceFixedPointTest`). `what`
@@ -139,20 +140,18 @@ final class TypeExtraction {
 	public static function assembleTypeFile(
 		pkg: String, imports: Array<String>, typeSource: String, what: String, plugin: GrammarPlugin, optsJson: Null<String>
 	): EditResult {
-		final sb: StringBuf = new StringBuf();
-		if (pkg != '') {
-			sb.add('package ');
-			sb.add(pkg);
-			sb.add(';\n\n');
-		}
+		final build: Null<Constructs> = plugin.constructs();
+		final declaration: Null<Built> = build?.copied(typeSource, new Span(0, typeSource.length), TypeDeclaration);
+		final carried: Array<Built> = [];
 		for (raw in imports) {
-			sb.add('import ');
-			sb.add(raw);
-			sb.add(';\n');
+			final carriedImport: Null<Built> = build?.importOf(raw);
+			if (carriedImport != null) carried.push(carriedImport);
 		}
-		if (imports.length > 0) sb.add('\n');
-		sb.add(typeSource);
-		return switch NewFile.createRaw(sb.toString(), plugin, optsJson) {
+		final module: Null<Built> = declaration == null || carried.length != imports.length
+			? null
+			: build?.module(pkg, carried, null, [declaration]);
+		if (module == null) return Err('the grammar builds no module for the assembled $what — refusing (nothing written)');
+		return switch NewFile.createRaw(module.text, plugin, optsJson) {
 			case Ok(text, rewrites): Ok(text, rewrites);
 			case Err(message): Err('the assembled $what: $message');
 		};
