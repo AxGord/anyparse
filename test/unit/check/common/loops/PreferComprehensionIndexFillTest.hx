@@ -123,7 +123,6 @@ class PreferComprehensionIndexFillTest extends Test {
 	@:pin('control')
 	@:killer('M-COMPR-INDEXFILL-ANY-CONTAINER')
 	public function testAnIndexFillIntoANonArrayIsRefused(): Void {
-
 		Assert.equals(0, count(fn('final out:Logged = [];\n\t\tfor (j in 0...n) out[j] = j;')));
 
 		Assert.equals(0, count(fn(NESTED.replace('final arr:Array<P> = [];', 'final arr:Logged = [];'))));

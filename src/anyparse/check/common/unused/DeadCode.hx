@@ -54,7 +54,6 @@ final class DeadCode extends RuleBase {
 	 * (unset makes the check report-only).
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		return RunScan.editsWith(plugin, source, plugin.controlFlowSupport(), (tree, support) -> {
 			final flagged: Array<String> = RunScan.spanKeys(violations);
 			final edits: Array<{ span: Span, text: String }> = [];

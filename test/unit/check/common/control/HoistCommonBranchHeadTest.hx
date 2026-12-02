@@ -149,7 +149,6 @@ class HoistCommonBranchHeadTest extends Test {
 	@:pin('control')
 	@:killer('M-HCBH-EFFECTFUL-COND')
 	public function testPropertyGetterConditionIsNotPure(): Void {
-
 		Assert.equals(
 			0, violationsIn(GETTER_OWNER, 'static function f() { if (next > 1) { o.push(n); a(); } else { o.push(n); b(); } } }').length
 		);
@@ -165,7 +164,6 @@ class HoistCommonBranchHeadTest extends Test {
 	@:pin('control')
 	@:killer('M-HCBH-INERT-CALL')
 	public function testCallInTheHeadStaysSilentWhenAConditionReadsAField(): Void {
-
 		Assert.equals(
 			0, violationsIn(FIELD_OWNER, 'function f() { if (count > 0) { reset(); o.push(1); } else { reset(); o.push(2); } } }').length
 		);

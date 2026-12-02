@@ -374,7 +374,6 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		_rootProvider = inner is ParsedRootProvider ? cast inner : null;
 
 		_shared = new SharedParseTier(inner.langName());
-
 	}
 
 	/**

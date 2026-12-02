@@ -35,7 +35,6 @@ final class DuplicateTernaryBranches extends RuleBase {
 
 	/** Collapse each flagged ternary to its (identical) branch when the condition is pure. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		return RunScan.editsWith(plugin, source, plugin.refShape().ternaryKind, (tree, ternaryKind) -> {
 			final nodeByKey: Map<String, QueryNode> = [];
 			indexTernaries(tree, ternaryKind, nodeByKey);

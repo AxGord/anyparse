@@ -313,7 +313,6 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 	 *
 	 */
 	private function triviaTryparseMainExpr(): Expr {
-
 		final priorAfterTrailRaw: Expr = _priorAfterTrail ?? macro (null: Null<String>);
 		// A first element led by a comment breaks before it on its own, so its pad has nothing to add on a broken verdict.
 		final markerGaps: Null<Array<String>> = _plan.markerGapSlots();

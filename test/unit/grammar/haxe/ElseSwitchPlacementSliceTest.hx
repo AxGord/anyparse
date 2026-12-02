@@ -94,7 +94,6 @@ class ElseSwitchPlacementSliceTest extends Test {
 			+ '\t\telse\n\t\t\tswitch s {\n\t\t\t\tcase _:\n\t\t\t\t\t1;\n\t\t\t}\n\t}\n}';
 		final out: String = HxWriteFixture.triviaWrite(src, SAME_EXPR_NEXT);
 		Assert.isTrue(out.indexOf('else switch s {') != -1, 'expected the value-if else to carry it too in: <$out>');
-
 	}
 
 	/** An `else if` chain that ENDS in an `else switch`: the chain links keep their own handler. */

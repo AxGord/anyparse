@@ -4,6 +4,7 @@ import anyparse.check.Severity;
 import anyparse.check.common.expressions.PreferArrowCallback;
 import anyparse.check.common.expressions.PreferLambdaExpressionBody;
 import anyparse.query.CanonicalEdit;
+import haxe.io.Path;
 
 /**
  * The `prefer-lambda-expression-body` check: an ARROW lambda whose `{ … }` body holds one
@@ -22,6 +23,14 @@ import anyparse.query.CanonicalEdit;
  * region on the tail — is refused outright rather than emitted without it.
  */
 class PreferLambdaExpressionBodyCheckTest extends Test {
+
+	/**
+	 * A layout that keeps the blank lines inside a block: the blank-line refusal exists only
+	 * under it, so its fixture states it instead of inheriting the repository's `hxformat.json`.
+	 */
+	private static final KEEP_CURLY_BLANKS: String = '{"emptyLines": {"afterLeftCurly": "keep", "beforeRightCurly": "keep"}}';
+
+	private final _trees: ConfigTrees = new ConfigTrees('apq-prefer-lambda-body-test');
 
 	public function testValueReturnBodyFlagged(): Void {
 		final vs: Array<Violation> = violations('class C {\n\tfunction f():Void {\n\t\tg(v -> { return v + 1; });\n\t}\n}');
@@ -435,7 +444,12 @@ class PreferLambdaExpressionBodyCheckTest extends Test {
 		final src: String = 'class C {\n\tfunction f():Void {\n\t\titemData.forEachChild(childItemData -> {\n\n'
 			+ '\t\t\tcollectedEntries.push(new EntryDescriptor(childItemData.identifier, childItemData.displayName,'
 			+ ' childItemData.sortIndex));\n\n\t\t});\n\t}\n}';
-		Assert.equals(0, violations(src).length);
+		final dir: String = _trees.withFormatConfig('keep-blanks', KEEP_CURLY_BLANKS);
+		final found: Array<Violation> = CheckFixture.violationsIn(
+			new PreferLambdaExpressionBody(),
+			[{ file: Path.join([dir, 'C.hx']), source: src }]
+		);
+		Assert.equals(0, found.length);
 	}
 
 	/**
@@ -518,6 +532,10 @@ class PreferLambdaExpressionBodyCheckTest extends Test {
 				+ '\t\t\t\ttokenError(); // handlers\n\t\t});\n\t}\n}'
 			).length
 		);
+	}
+
+	public function teardown(): Void {
+		_trees.removeAll();
 	}
 
 	private function violations(src: String): Array<Violation> {

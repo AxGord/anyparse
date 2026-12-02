@@ -93,7 +93,6 @@ class NodeTokensTest extends Test {
 	@:pin('control')
 	@:killer('M-SEP-BYTE-NOT-RECORDED')
 	public function testAStarLoopOwnsTheSeparatorsItMatchedByByte(): Void {
-
 		final source: String = 'enum E {\n\tA(x: Int, y: Int);\n}\ntypedef T = {a: Int, b: Int};\ntypedef U = {a: Int; b: Int};\n'
 			+ 'class C {\n\tfunction f() {\n\t\tfinal o = {a: 1, b: 2};\n\t\tfinal g = (a, b) -> a;\n\t\tnew C(1, 2);\n\t}\n}\n';
 		final tree: QueryNode = new HaxeQueryPlugin().parseFile(source);

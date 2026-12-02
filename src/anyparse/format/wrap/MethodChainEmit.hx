@@ -114,7 +114,6 @@ class MethodChainEmit {
 		receiver: Doc, segments: Array<Doc>, opt: WriteOptions, rules: WrapRules, nestSuppress: Bool, segCallLeadingBreak: Bool,
 		firstDotIsSeam: Bool, committed: Int
 	): Doc {
-
 		// ω-chain-comment-forced-break: a method-chain segment (or the
 		// receiver) whose rendered Doc ENDS with a line comment cannot be
 		// followed by the next `.field` on the same physical line — the

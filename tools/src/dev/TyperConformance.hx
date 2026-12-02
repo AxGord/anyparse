@@ -1086,7 +1086,6 @@ private final class Report {
 	private final _census: Bool;
 
 	public function new(list: Bool, census: Bool) {
-
 		_list = list;
 		_census = census;
 	}

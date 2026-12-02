@@ -313,7 +313,6 @@ final class MemberWriteScan {
 	 * the operator and the name is not missed.
 	 */
 	private static function precededByIncrDecr(source: String, idx: Int, lexicalRegions: () -> Array<LexRegion>): Bool {
-
 		var crossedLineBreak: Bool = false;
 		var i: Int = idx - 1;
 		while (i >= 0) {

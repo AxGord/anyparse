@@ -186,7 +186,6 @@ final class HxTrailingCommentOverflowListSliceTest extends Test {
 	/** Every moved form is a fixed point of the same config. */
 	public function testMovedFormsAreFixedPoints(): Void {
 		for (canon in [FIELD_ABOVE, ARG_ABOVE, TRAIL_ABOVE, NEW_ABOVE]) Assert.equals(fn(canon), write(fn(canon), CONFIG_ON));
-
 	}
 
 	private function write(src: String, config: String): String {

@@ -503,7 +503,6 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 	 */
 	@:access(anyparse.macro.WriterLowering)
 	private function triviaSepDispatchExpr(): Expr {
-
 		// ω-uniform-element-blanks: the `_uniformCollapse` pre-pass, shared with
 		// the block-Star statement policy. Declared BEFORE the predicate scan
 		// (which reads it) and before the force-multi loop's blank guard.
@@ -816,7 +815,6 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 		wrapRulesField: Null<String>, ignoreSourceNewlinesForWrap: Bool, reflowInExprPosition: Bool, leftCurlyKnob: Null<String>,
 		rightCurlyKnob: Null<String>, mapWrap: Null<WriterLowering.SepStarMapWrap>
 	): WriterLowering.SepStarChecks {
-
 		// ω-cascade-emits-comments: Ignore-mode runtime check. Fires when the wrap-rules JSON config sets
 		// `"defaultWrap": "ignore"` (case-2, user-driven) OR the grammar
 		// annotation `@:fmt(ignoreSourceNewlinesForWrap)` is set (case-1,

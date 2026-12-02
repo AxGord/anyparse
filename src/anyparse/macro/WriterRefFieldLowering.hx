@@ -1635,7 +1635,6 @@ final class WriterRefFieldLowering {
 		// to the pre-slice inner-branch emission.
 		final bodyPolicyForCtorPairs: Array<Array<String>> = child.fmtReadStringArgsAll('bodyPolicyForCtor');
 		if (bodyPolicyForCtorPairs.length > 0) {
-
 			// ω-fnbody-meta-block-glue: `@:fmt(metaBlockGlue('<exprBodyCtor>',
 			// '<metaCtor>', '<blockCtor>'))` names the runtime descent so
 			// `bodyPolicyWrap` can route a metadata-wrapped block body

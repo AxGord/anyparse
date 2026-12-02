@@ -873,7 +873,6 @@ final class SliceGateTest extends Test {
 				Sys.putEnv(SliceGate.SELF_VAR, dir.file('self.js'));
 				Sys.putEnv(BranchWatch.IDLE_VAR, idleMs == null ? '' : '$idleMs');
 				for (_ in 0...runs) status = SliceGate.main([tree, '--logs', '$tree-logs'].concat(extra ?? []));
-
 			});
 			final read: String -> String = file -> FileSystem.exists(file) ? File.getContent(file) : '';
 			final rowsDir: String = '$tree-logs/rows';

@@ -58,7 +58,6 @@ final class PreferSingleQuotes extends RuleBase {
 
 	/** Rewrite each flagged double-quoted literal to its single-quoted form. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		return RunScan.editsWith(plugin, source, plugin.stringFoldSupport(), (tree, support) -> {
 			final nodeBySpan: Map<String, QueryNode> = [];
 			indexLiterals(tree, source, support, nodeBySpan);

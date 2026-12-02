@@ -10,8 +10,8 @@
 	},
 	"emptyLines": {
 		"maxAnywhereInFile": 2,
-		"afterLeftCurly": "keep",
-		"beforeRightCurly": "keep",
+		"afterLeftCurly": "remove",
+		"beforeRightCurly": "remove",
 		"beforeDocCommentEmptyLines": "one",
 		"metadataCountsAsDocComment": true,
 		"classEmptyLines": {

@@ -53,7 +53,6 @@ final class ArtifactRowTest extends Test {
 	@:killer('M-GATE-ARTIFACT-BASE-SIZE-DROPPED')
 	public function testTheGatePathReadsTheBaseSizeFromGit(): Void {
 		TempDir.with(dir -> {
-
 			final big: Int = ArtifactRow.MAX_BYTES + 500000;
 			cmd('git -C ${dir.path} init -q').run();
 

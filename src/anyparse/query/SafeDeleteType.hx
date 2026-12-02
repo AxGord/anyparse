@@ -196,7 +196,6 @@ final class SafeDeleteType {
 	): Array<String> {
 		final out: Array<String> = [];
 		for (entry in parsed) {
-
 			final lines: LineIndex = new LineIndex(entry.source);
 			final comments: Array<Span> = SourceComments.collectCommentRegions(plugin.lexicalRegions(entry.source));
 			final own: Array<Span> = entry.file == src.file ? [moduleWide ? new Span(0, entry.source.length) : decl.fullSpan] : [];

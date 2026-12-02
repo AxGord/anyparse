@@ -329,7 +329,6 @@ class CondBranchSplitTest extends Test {
 	@:pin('control')
 	@:killer('M-COND-SCAN-READS-NON-CODE')
 	public function testACommentedOutElseDoesNotSplitAMemberRun(): Void {
-
 		final src: String = 'class C {\n\t#if flag\n\tpublic\n\t/*\n\t#else\n\t*/\n\tfunction a(): Void {}\n\t#end\n}\n';
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final tree: QueryNode = plugin.parseFile(src);

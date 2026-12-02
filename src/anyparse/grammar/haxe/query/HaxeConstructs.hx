@@ -487,7 +487,6 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built> {
-
 		final valued: Array<{ name: String, value: HxExprT }> = [];
 		for (field in fields) {
 			final value: Null<HxExprT> = field.value.kind == Expression && isName(field.name) ? HaxeNodes.valueOf(field.value.text) : null;

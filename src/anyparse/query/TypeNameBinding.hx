@@ -703,7 +703,6 @@ final class TypeNameBinding {
 	 * package the index does not list, a `#if`-guarded wildcard the use is not inside.
 	 */
 	private function moduleRelative(module: String, sub: String, fi: FileInfo, asValue: Bool, at: Null<Int>): Tier {
-
 		if (_skipped.exists(f -> f == '$module.hx' || f.endsWith('/$module.hx'))) return Unknown;
 		final order: StatementOrder = orderOf(fi, at);
 		final asked: Array<{ path: String, guarded: Bool, listed: Bool }> = [ for (w in order.wildcards) {

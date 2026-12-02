@@ -283,7 +283,6 @@ class IfFalseDeadCodeCheckTest extends Test {
 	@:killer('M-IFFALSE-PARENS-KEPT')
 	public function testSpacedParensAroundTheLiteralAreFlagged(): Void {
 		Assert.equals(1, violations('class C {\n\tfunction f() {\n\t\t#if ( false )\n\t\tdead();\n\t\t#end\n\t}\n}').length);
-
 	}
 
 	@:pin('control')

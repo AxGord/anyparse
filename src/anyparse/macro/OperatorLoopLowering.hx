@@ -102,7 +102,6 @@ final class OperatorLoopLowering {
 			while (true) {
 				final _lead = collectTrivia(ctx);
 				if (!($closeNotNextExpr)) {
-
 					// ω-callarg-empty-inner-comment: an empty argument list whose
 					// only content is a comment (`f(/* c */)`) — the comment
 					// captured by `collectTrivia` belongs to no argument. Route it

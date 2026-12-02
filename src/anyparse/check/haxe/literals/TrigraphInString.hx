@@ -91,7 +91,6 @@ final class TrigraphInString extends HaxeRule {
 
 	/** Rewrite each fixable literal to its concatenation cut between the question marks of every trigraph. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		return RunScan.editsWith(plugin, source, seamsOf(plugin), (tree, seams) -> {
 			final siteBySpan: Map<String, Site> = [];
 			scan(tree, source, seams, site -> {

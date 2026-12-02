@@ -102,7 +102,6 @@ final class EmptyBlock extends RuleBase {
 	 * such finding carries the gate that kept it as its `declineReason`.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		// Statement-list kinds: a no-else `if (cond) {}` is safe to DELETE only
 		// when it sits in one of these; as a single-statement branch body its
 		// removal would strand the enclosing branch. Absent seam -> never delete.

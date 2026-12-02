@@ -162,7 +162,6 @@ final class WriteVerification {
 
 	/** Print the errors of `rejected` (each distinct line once) and say `why` the run's files were put back. */
 	private static function putBack(op: String, rejected: Array<BuildAnswer>, why: String): Void {
-
 		printErrors(op, rejected);
 		CliIo.stderr('apq $op: $why — every file put back\n');
 	}

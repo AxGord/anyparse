@@ -535,7 +535,6 @@ final class DefaultRepeatedArgument extends RuleBase implements DefaultOff imple
 	}
 
 	private static function parseAll(plugin: GrammarPlugin, files: Array<{ file: String, source: String }>, seams: Seams): Array<Parsed> {
-
 		final shape: RefShape = plugin.refShape();
 		final out: Array<Parsed> = [];
 		for (entry in CheckScan.parseAll(plugin, files)) {

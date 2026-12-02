@@ -89,7 +89,6 @@ final class HoistCommonBranchTail extends RuleBase {
 	 * rewrite deletes or moves the very text the inner edits address.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		if (violations.length == 0) return [];
 		final resolvedIndex: SymbolIndex = index ?? IndexScope.over([{ file: violations[0].file, source: source }], plugin);
 		return RunScan.editsWith(plugin, source, TailScan.resolveSeams(plugin), (tree, seams) -> {
@@ -196,7 +195,6 @@ final class HoistCommonBranchTail extends RuleBase {
 		branches: Array<QueryNode>, lists: Array<Array<QueryNode>>, firsts: Array<Span>, lasts: Array<Span>, count: Int, source: String,
 		terminator: Null<String>, lexicalRegions: () -> Array<LexRegion>
 	): Array<FixEdit> {
-
 		final ends: Null<ElseEnds> = TailScan.elseEnds(branches);
 		if (ends == null) return [];
 		final after: Int = terminatorEnd(source, ends.chainEnd.to, terminator, lexicalRegions);

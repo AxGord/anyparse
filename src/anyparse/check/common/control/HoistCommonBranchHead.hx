@@ -81,7 +81,6 @@ final class HoistCommonBranchHead extends RuleBase {
 	 * pass: the outer rewrite deletes or copies the very text the inner edits address.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		if (violations.length == 0) return [];
 		final symbols: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex([{ file: violations[0].file, source: source }], plugin, index);
 		return RunScan.editsWith(plugin, source, TailScan.resolveSeams(plugin), (tree, seams) -> {
@@ -151,7 +150,6 @@ final class HoistCommonBranchHead extends RuleBase {
 		branches: Array<QueryNode>, lists: Array<Array<QueryNode>>, firsts: Array<Span>, lasts: Array<Span>, count: Int, chainSpan: Span,
 		source: String, regions: () -> Array<LexRegion>
 	): Array<FixEdit> {
-
 		final ends: Null<ElseEnds> = TailScan.elseEnds(branches);
 		if (ends == null) return [];
 		final edits: Array<FixEdit> = [];

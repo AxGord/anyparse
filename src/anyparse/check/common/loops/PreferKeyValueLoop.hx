@@ -205,7 +205,6 @@ final class PreferKeyValueLoop extends RuleBase implements DefaultOff {
 	 * and `fixWalk` (rewrite) so both see one decision.
 	 */
 	private static function analyze(forNode: QueryNode, f: LoopFileScan): Null<Match> {
-
 		final source: String = f.source;
 		final types: Null<Map<Int, String>> = f.types;
 		final s: IntervalLoopSeams = f.seams;

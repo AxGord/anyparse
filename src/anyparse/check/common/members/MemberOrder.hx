@@ -498,7 +498,6 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			)
 				return m;
 			prev = m;
-
 		}
 		return null;
 	}

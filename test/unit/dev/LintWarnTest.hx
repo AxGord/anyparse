@@ -58,9 +58,12 @@ final class LintWarnTest extends Test {
 		});
 	}
 
-	/** Runs `body` with the tree this test runs in and a snapshot cache of its own, so a first lint is a first lint. */
+	/**
+	 * Runs `body` with the tree this test runs in and a snapshot cache of its own, so a first lint is a first lint.
+	 * An unset variable is put back unset: an empty one makes every later `${XDG_CACHE_HOME}/…` path relative to the cwd.
+	 */
 	private static function inFreshCache(body: String -> Void): Void {
-		final previous: String = Sys.getEnv('XDG_CACHE_HOME') ?? '';
+		final previous: Null<String> = Sys.getEnv('XDG_CACHE_HOME');
 		TempDir.with(dir -> {
 			Sys.putEnv('XDG_CACHE_HOME', dir.path);
 			body(haxe.io.Path.removeTrailingSlashes(Sys.getCwd()));

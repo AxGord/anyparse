@@ -51,7 +51,6 @@ class NegationScanRegionsTest extends Test {
 	public function testNegationIsCleanReadsRegions(): Void {
 		final r: Run = run("'a//b' == x && y");
 		Assert.isTrue(NegationScan.negationIsClean(r.cond, r.src, r.support, null, r.regions));
-
 	}
 
 	private function run(cond: String): Run {

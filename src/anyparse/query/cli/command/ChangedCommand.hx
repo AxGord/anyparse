@@ -135,7 +135,6 @@ final class ChangedCommand implements CliCommand implements LanguageFree {
 		CliIo.sysPrint('A moved file prints `<- <old path>` — when a <path> filter names both of its paths.\n');
 		CliIo.sysPrint('Untracked files are not reported.\n');
 		CliIo.sysPrint('A <path> that names no changed file is reported on stderr, the run going on with the others.\n');
-
 	}
 
 	/** The options of one run, or null when it asked for the usage text and got it. */

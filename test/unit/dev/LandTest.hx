@@ -1063,7 +1063,6 @@ final class LandTest extends Test {
 		Assert.equals(0, run.status, run.output);
 		Assert.same([], run.warmed);
 		Assert.same([], run.folded);
-
 	}
 
 	@:pin('control')

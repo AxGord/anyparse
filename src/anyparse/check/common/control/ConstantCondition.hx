@@ -88,7 +88,6 @@ final class ConstantCondition extends RuleBase {
 	 * no edit at all; only the empty/trivial case is auto-rewritten.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-
 		// The reported span is the CONDITION (children[0]); match a
 		// suppression-filtered violation back to its branch by that span.
 		return RunScan.editsWith(plugin, source, resolveSeams(plugin), (tree, seams) -> {

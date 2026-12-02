@@ -720,7 +720,6 @@ class PreferCompareFunctionCheckTest extends Test {
 	public function testNullableFunctionMovesReflectCompareOverAMaybeNullOperand(): Void {
 		final call: String = sorted('xs.sort((a:Item, b:Item) -> Reflect.compare(b.s, a.s));');
 		Assert.equals(importing(sorted('xs.sort((a:Item, b:Item) -> Order.nullableTexts(b.s, a.s));')), namedFix(call, NULLABLE));
-
 	}
 
 	/** A function that takes the plain type leaves the same operands without a fix. */
@@ -732,7 +731,6 @@ class PreferCompareFunctionCheckTest extends Test {
 		Assert.equals(1, found.length);
 		Assert.isTrue(found[0].message.indexOf('no fix') >= 0);
 		Assert.equals(call, namedFix(call));
-
 	}
 
 	/** The nullable form needs BOTH parameters `Null<T>` of the key's type, and a return of `Int`. */
@@ -823,7 +821,6 @@ class PreferCompareFunctionCheckTest extends Test {
 			importing(sorted('xs.sort((a:Item, b:Item) -> Order.nullableFloats(a.f, b.f));')),
 			namedFix(sorted('xs.sort((a:Item, b:Item) -> a.f < b.f ? -1 : a.f > b.f ? 1 : 0);'), NULLABLE_FLOATS)
 		);
-
 	}
 
 	/** Without a `Float` key a chain over `Float`s is silent: a `NaN` makes it answer `0` where `Reflect.compare` answers a sign. */

@@ -178,7 +178,6 @@ class LiteralClassificationTest extends Test {
 				specimen.plain, MemberKinds.isSideEffectFree(node, SHAPE),
 				'${specimen.expr} (${node.kind}) must${specimen.plain ? '' : ' not'} be side-effect-free'
 			);
-
 		}
 		// The refusal side, asked of the SHAPE rather than of a name convention: the allocating
 		// literals carry their own fields, and no spelling suffix would catch a renamed one.

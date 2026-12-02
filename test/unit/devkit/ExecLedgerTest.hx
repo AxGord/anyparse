@@ -240,7 +240,6 @@ final class ExecLedgerTest extends Test {
 		Assert.same(['base-overhead', 'battery-overhead', 'suite', 'span'], out.map(row -> row.row));
 		Assert.equals(20.0, out[0].wallMs);
 		Assert.equals(5.0, out[0].cpuS);
-
 	}
 
 }
