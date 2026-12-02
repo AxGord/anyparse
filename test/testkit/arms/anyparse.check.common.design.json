@@ -1651,6 +1651,14 @@
 			"note": "the check returns no edit, so a flagged typedef is reported and never rewritten"
 		},
 		{
+			"name": "M-PFTF-END-LAST-CHILD",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "typeEnd",
+			"find": "if (span != null && span.to > end) end = span.to;",
+			"replace": "if (span != null) end = span.to;",
+			"note": "a short field ends where its last child node ends, which for a generic type is the type argument, so the `;` lands inside the angle brackets"
+		},
+		{
 			"name": "M-PFTF-IGNORE-WRITES",
 			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
 			"method": "noteWrite",

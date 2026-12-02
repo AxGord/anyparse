@@ -163,7 +163,7 @@ final class CanonicalEdit {
 		final spliced: String = try
 			plugin.layoutSplice(source, edits) ?? applyEdits(source, edits)
 		catch (exception: ParseError)
-			return Err('result does not parse: $exception')
+			return Err(unparseable(exception))
 		catch (exception: Exception)
 			return Err('result does not parse: ${exception.message}');
 
@@ -202,7 +202,7 @@ final class CanonicalEdit {
 		final fixedPoint: FormatFixedPointResult = try
 			FormatFixedPoint.run(text -> plugin.writeRoundTrip(text, optsJson), spliced)
 		catch (exception: ParseError)
-			return Err('result does not parse: $exception')
+			return Err(unparseable(exception))
 		catch (exception: CommentLossException)
 			return Err('the edit cannot be applied without losing the comment `${exception.comment}` (it may sit anywhere in the file)')
 		catch (exception: Exception)
@@ -557,6 +557,14 @@ final class CanonicalEdit {
 		// so the fixed point can only re-indent what this judged. The source's own count is the floor —
 		// the result must be at least as valid as the input, not valid.
 		return hoisted ?? OrphanContinuation.introduced(source, spliced, plugin);
+	}
+
+	/** The refusal of a result the grammar cannot parse: the parser's error and the line of the emitted text it points at. */
+	private static function unparseable(exception: ParseError): String {
+		final text: Null<String> = exception.source;
+		if (text == null) return 'result does not parse: $exception';
+		final at: Int = exception.span.from;
+		return 'result does not parse: $exception — emitted: ${text.substring(text.lineStart(at), text.lineEnd(at))}';
 	}
 
 }

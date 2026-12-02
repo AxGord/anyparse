@@ -18353,6 +18353,13 @@
 			"method": "callTargetsAt",
 			"force": "[]",
 			"note": "a call node resolves to no function though the graph holds its call edge"
+		},
+		{
+			"name": "M-CANON-UNPARSEABLE-LINE",
+			"type": "anyparse.query.CanonicalEdit",
+			"method": "unparseable",
+			"force": "'result does not parse: $exception'",
+			"note": "a refused result names the parser's position only, so the emitted text the position points into is never shown"
 		}
 	]
 }

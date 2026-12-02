@@ -429,14 +429,14 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	private static function shortEdits(fields: Array<QueryNode>, ready: Map<String, Bool>, ctx: FileCtx, edits: Array<FixEdit>): Bool {
 		for (i => node in fields) {
 			final span: Null<Span> = node.span;
-			final end: Null<Span> = node.children[node.children.length - 1]?.span;
-			if (span == null || end == null) return false;
+			final end: Int = typeEnd(node);
+			if (span == null || end < 0) return false;
 			edits.push({ span: new Span(span.from, span.from), text: ready.exists(node.name ?? '') ? FINAL_KEYWORD : VAR_KEYWORD });
-			final after: Int = LexicalRegions.skipTriviaLazy(ctx.source, end.to, ctx.regions);
+			final after: Int = LexicalRegions.skipTriviaLazy(ctx.source, end, ctx.regions);
 			if (ctx.source.substr(after, FIELD_SEPARATOR.length) == FIELD_SEPARATOR)
 				edits.push({ span: new Span(after, after + FIELD_SEPARATOR.length), text: FIELD_TERMINATOR });
 			else if (i == fields.length - 1)
-				edits.push({ span: new Span(end.to, end.to), text: FIELD_TERMINATOR });
+				edits.push({ span: new Span(end, end), text: FIELD_TERMINATOR });
 			else
 				return false;
 		}
@@ -456,6 +456,20 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 		return SourceText.withoutSpace(ctx.source.substring(span.from, declSpan.from)) == VAR_TOKEN
 			? { span: new Span(span.from, declSpan.from), text: FINAL_KEYWORD }
 			: null;
+	}
+
+	/**
+	 * Where the type of a short field ends, or -1 without one. The grammar
+	 * lists a generic or function type as sibling nodes (`Array<String>`
+	 * is the whole type and its argument), so the end is the furthest of them; the field's own span reaches past trailing trivia.
+	 */
+	private static function typeEnd(field: QueryNode): Int {
+		var end: Int = -1;
+		for (child in field.children) {
+			final span: Null<Span> = child.span;
+			if (span != null && span.to > end) end = span.to;
+		}
+		return end;
 	}
 
 }
