@@ -2879,7 +2879,7 @@
 			"name": "M-META-FIT-COMMENT-IGNORED",
 			"type": "anyparse.macro.WriterMetaLineEndLowering",
 			"method": "decisionDecls",
-			"find": "|| Lambda.exists($arr, _fe -> _fe.leadingComments.length > 0 || _fe.trailingComment != null),",
+			"find": "|| Lambda.exists($arr, _fe -> _fe.leadingComments.length > 0 || _fe.trailingComment != null || $tailHeld),",
 			"replace": "|| false,",
 			"note": "a comment inside a metadata run no longer breaks it, so fit lays a commented run out by width"
 		},
@@ -4245,6 +4245,22 @@
 			"method": "regionTrailDocsExpr",
 			"force": "macro for (_d in _trailDocs) _docs.push(_d)",
 			"note": "a branch of comments alone puts no closing slot, so the branch before it reads beforeEnd and the one after its comments reads nothing"
+		},
+		{
+			"name": "M-META-FIT-TAIL-COMMENT-IGNORED",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "decisionDecls",
+			"find": "|| $tailHeld),",
+			"replace": "),",
+			"note": "a comment a metadata's own close slot holds no longer breaks the run, so fit joins `@:pin('g') // c` to its declaration and drops the comment"
+		},
+		{
+			"name": "M-TAIL-READ-CLOSE-BLIND",
+			"type": "anyparse.macro.TriviaTailRehome",
+			"method": "starField",
+			"find": "if (read) return slotAccess;",
+			"replace": "if (read) return macro null;",
+			"note": "the tail reader no longer sees a comment after a Star's close literal, so a call metadata's same-line comment reads as absent"
 		}
 	]
 }

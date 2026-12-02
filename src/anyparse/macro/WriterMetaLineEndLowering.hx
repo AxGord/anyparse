@@ -490,7 +490,8 @@ final class WriterMetaLineEndLowering {
 	 * trailing comments and `elemDoc` the written doc of its element bound as `_t`: the one composition the run's writer and
 	 * `ownLineExpr` both read, so the blank-line verdict decides from the decision the writer makes. A run that annotates
 	 * nothing answers `-2`, keeping its source layout with no break owed after its last element; a run holding a comment, or
-	 * followed by one before what it annotates, breaks as under `After`. `owner` is `policyExpr`'s.
+	 * followed by one before what it annotates, breaks as under `After`. A comment an element's own last construct took (the
+	 * close slot of `@:pin('g') // c`) holds the run as one on the element does. `owner` is `policyExpr`'s.
 	 */
 	public static function decisionDecls(
 		ctx: WriterCtorPatternLowering.CtorPatternCtx, field: ShapeNode, typePath: String, fieldAccess: Expr, arr: Expr, trailLC: Expr,
@@ -505,10 +506,12 @@ final class WriterMetaLineEndLowering {
 		else
 			macro ($annotates ? ($own: Int) : -2);
 		final root: String = ctx.shape.root;
+		final tailFn: Null<Expr> = field.children.length == 1 ? TriviaTailRehome.fnRefFor(field.children[0], root, true) : null;
+		final tailHeld: Expr = tailFn == null ? macro false : macro $tailFn(_fe.node) != null;
 		return fitDecls(simplePred(field, root, true), raw, arr, e -> macro $e.node, {
 			broken: macro ${gapCommentExpr(ctx, field, typePath, fieldAccess)}
 			|| $trailLC.length > 0
-			|| Lambda.exists($arr, _fe -> _fe.leadingComments.length > 0 || _fe.trailingComment != null),
+			|| Lambda.exists($arr, _fe -> _fe.leadingComments.length > 0 || _fe.trailingComment != null || $tailHeld),
 			loneBreak: loneBreakExpr(field, root, true, fieldAccess, 0),
 			runBreak: loneBreakExpr(field, root, true, fieldAccess, 1),
 			short: shortExpr(field, root, true, macro _t.node, elemDoc),

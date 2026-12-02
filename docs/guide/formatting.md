@@ -586,8 +586,9 @@ haxe-formatter's schema. It is decided by width and never reads the source layou
   neighbours; the last one, when short, stays on the declaration's line as one simple metadata does. Each row of short
   neighbours, a run of short metadata only or the ones beside a long metadata, goes one per line when it does not fit;
   its last stays on the declaration's line all the same;
-- otherwise — a lone complex metadata, a comment between metadata or after the last one, a `#if` in the run — one per
-  line, as `after`.
+- otherwise — a lone complex metadata, a comment between metadata or after the last one (on its own line or on the
+  metadata's, `@:pin('g') // c` included), a `#if` in the run — one per line, as `after`, the comment where the source
+  has it.
 
 A conditional modifier region after one simple metadata shares the metadata's line, the declaration staying on the next,
 when the region is simple and the joined line fits: a condition of one test (a flag, `!flag`, one comparison, with or without

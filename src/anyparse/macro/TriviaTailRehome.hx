@@ -43,6 +43,10 @@ private enum AltTail {
  * already present, a meta this mirror does not know) answers null, so the writer keeps the comment where the source had
  * it — never a confident guess about a capture the parser may not make. A slot that already holds a comment answers null
  * as well: the parser would capture the first comment there and leave the second to the element.
+ *
+ * `tail_<T>(value)` reads the same capture points the other way, the one answer to "which comment does a value already
+ * hold at its end": a `@:pin('g') // c` metadata holds `// c` in its call's close slot, not as the list element's
+ * trailing comment.
  */
 @:access(anyparse.macro.TriviaTypeSynth)
 final class TriviaTailRehome {
@@ -69,14 +73,15 @@ final class TriviaTailRehome {
 	private static final STAR_FIELD_METAS: Array<String> = [':optional', ':lead', ':trail', ':sep', ':trivia', ':fmt', ':skimmable'];
 
 	/**
-	 * The writer-side reference to the function of a Star's element, `<pack>.trivia.Pairs.TailComments.rehome_<Simple>`;
-	 * null when the element is not a Ref to a rule that carries trivia (the synth pass generated no function for it).
+	 * The writer-side reference to the function of a Star's element, `<pack>.trivia.Pairs.TailComments.rehome_<Simple>`, or
+	 * with `read` its tail reader `tail_<Simple>`; null when the element is not a Ref to a rule that carries trivia (the
+	 * synth pass generated no function for it).
 	 */
-	public static function fnRefFor(elem: ShapeNode, root: String): Null<Expr> {
+	public static function fnRefFor(elem: ShapeNode, root: String, read: Bool = false): Null<Expr> {
 		if (elem.kind != Ref) return null;
 		final rule: String = elem.annotations[AnnotationKeys.BASE_REF];
 		return TriviaTypeSynth.refIsBearing(rule)
-			? MacroStringTools.toFieldExpr(synthPackOf(root, TRIVIA_SUBPACK).concat([SYNTH_MODULE_LEAF, CLASS_NAME, fnName(rule)]))
+			? MacroStringTools.toFieldExpr(synthPackOf(root, TRIVIA_SUBPACK).concat([SYNTH_MODULE_LEAF, CLASS_NAME, fnName(rule, read)]))
 			: null;
 	}
 
@@ -90,25 +95,29 @@ final class TriviaTailRehome {
 		for (origName in convertedNames) {
 			final node: Null<ShapeNode> = shape.rules[origName];
 			if (node == null) continue;
-			final body: Null<Expr> = switch node.kind {
-				case Seq: seqBody(node, pairedFieldNames(paired, origName));
-				case Alt: altBody(origName, node, synthPack);
-				case _: null;
-			};
-			if (body == null) continue;
 			final pairedCT: ComplexType = TPath(
 				{ pack: synthPack, name: simpleName(origName) + TriviaTypeSynth.PAIRED_SUFFIX, params: [] }
 			);
-			fns.push({
-				name: fnName(origName),
-				access: [APublic, AStatic],
-				pos: pos,
-				kind: FFun({
-					args: [{ name: 'value', type: pairedCT }, { name: COMMENT_ARG, type: macro : String }],
-					ret: TPath({ pack: [], name: 'Null', params: [TPType(pairedCT)] }),
-					expr: macro return $body
-				})
-			});
+			for (read in [false, true]) {
+				final body: Null<Expr> = switch node.kind {
+					case Seq: seqBody(node, pairedFieldNames(paired, origName), read);
+					case Alt: altBody(origName, node, synthPack, read);
+					case _: null;
+				};
+				if (body == null) continue;
+				final args: Array<FunctionArg> = [{ name: 'value', type: pairedCT }];
+				if (!read) args.push({ name: COMMENT_ARG, type: macro : String });
+				fns.push({
+					name: fnName(origName, read),
+					access: [APublic, AStatic],
+					pos: pos,
+					kind: FFun({
+						args: args,
+						ret: read ? macro : Null<String> : TPath({ pack: [], name: 'Null', params: [TPType(pairedCT)] }),
+						expr: macro return $body
+					})
+				});
+			}
 		}
 		return {
 			pos: pos,
@@ -120,8 +129,9 @@ final class TriviaTailRehome {
 		};
 	}
 
-	private static inline function fnName(rule: String): String {
-		return 'rehome_${simpleName(rule)}';
+	/** `rehome_<Simple>`, or with `read` the tail reader `tail_<Simple>`. */
+	private static inline function fnName(rule: String, read: Bool): String {
+		return read ? 'tail_${simpleName(rule)}' : 'rehome_${simpleName(rule)}';
 	}
 
 	/** Every field of `origName`'s paired struct, synth slots included — what a rebuilt copy has to carry. */
@@ -141,13 +151,16 @@ final class TriviaTailRehome {
 		return meta == null || meta.foreach(entry -> allowed.contains(entry.name));
 	}
 
-	/** `rehome_<ref>(<access>, comment)`, or null when the referenced rule carries no trivia (nothing to rehome into). */
-	private static function refCall(node: ShapeNode, access: Expr): Null<Expr> {
+	/**
+	 * `rehome_<ref>(<access>, comment)`, or with `read` `tail_<ref>(<access>)`; null when the referenced rule carries no
+	 * trivia (nothing to rehome into, nothing captured).
+	 */
+	private static function refCall(node: ShapeNode, access: Expr, read: Bool): Null<Expr> {
 		if (node.kind != Ref) return null;
 		final refName: String = node.annotations[AnnotationKeys.BASE_REF];
 		if (!TriviaTypeSynth.refIsBearing(refName)) return null;
-		final fn: Expr = macro $i{fnName(refName)};
-		return macro $fn($access, $i{COMMENT_ARG});
+		final fn: Expr = macro $i{fnName(refName, read)};
+		return read ? macro $fn($access) : macro $fn($access, $i{COMMENT_ARG});
 	}
 
 	// -------- struct --------
@@ -156,51 +169,57 @@ final class TriviaTailRehome {
 	 * A struct's answer is its last PRESENT field's: an absent optional field emits nothing, so the token before it is
 	 * the previous field's. The walk runs from the last field back and stops at the first field that is always emitted.
 	 */
-	private static function seqBody(node: ShapeNode, fieldNames: Array<String>): Expr {
+	private static function seqBody(node: ShapeNode, fieldNames: Array<String>, read: Bool): Expr {
 		if (!onlyMetas(node, [':peg', ':fmt'])) return macro null;
 		var tail: Expr = macro null;
-		for (i in 0...node.children.length) tail = seqField(node.children[i], fieldNames, tail);
+		for (i in 0...node.children.length) tail = seqField(node.children[i], fieldNames, tail, read);
 		return tail;
 	}
 
 	/** One field's answer, with `before` the answer of the fields ahead of it (taken when this one is absent). */
-	private static function seqField(child: ShapeNode, fieldNames: Array<String>, before: Expr): Expr {
+	private static function seqField(child: ShapeNode, fieldNames: Array<String>, before: Expr, read: Bool): Expr {
 		final name: String = child.annotations[AnnotationKeys.BASE_FIELD_NAME];
 		final access: Expr = { expr: EField(macro value, name), pos: Context.currentPos() };
 		final present: Expr = switch child.kind {
-			case Star: starField(child, name, fieldNames);
-			case Ref: refField(child, name, fieldNames);
+			case Star: starField(child, name, fieldNames, read);
+			case Ref: refField(child, name, fieldNames, read);
 			case _: macro null;
 		};
 		return child.annotations[AnnotationKeys.BASE_OPTIONAL] != true ? present : macro $access == null ? $before : $present;
 	}
 
 	/** A close-peek trivia Star field: the comment lands in `<field>TrailingClose` after its close literal. */
-	private static function starField(child: ShapeNode, name: String, fieldNames: Array<String>): Expr {
+	private static function starField(child: ShapeNode, name: String, fieldNames: Array<String>, read: Bool): Expr {
 		final collects: Bool = child.annotations[AnnotationKeys.TRIVIA_STAR_COLLECTS] == true;
 		if (!collects || !child.hasMeta(':trail') || !onlyMetas(child, STAR_FIELD_METAS)) return macro null;
 		final slot: String = name + TriviaTypeSynth.TRAILING_CLOSE_SUFFIX;
 		if (!fieldNames.contains(slot)) return macro null;
 		final slotAccess: Expr = { expr: EField(macro value, slot), pos: Context.currentPos() };
+		if (read) return slotAccess;
 		final copy: Expr = structCopy(fieldNames, slot, macro $i{COMMENT_ARG});
 		return macro $slotAccess == null ? $copy : null;
 	}
 
 	/** A Ref field emitted last: the answer is its value's, unless an optional `;` the source wrote follows it. */
-	private static function refField(child: ShapeNode, name: String, fieldNames: Array<String>): Expr {
+	private static function refField(child: ShapeNode, name: String, fieldNames: Array<String>, read: Bool): Expr {
 		if (!onlyMetas(child, TRANSPARENT_FIELD_METAS)) return macro null;
 		final access: Expr = { expr: EField(macro value, name), pos: Context.currentPos() };
-		final call: Null<Expr> = refCall(child, macro _f);
+		final call: Null<Expr> = refCall(child, macro _f, read);
 		if (call == null) return macro null;
-		final rebuilt: Expr = macro {
-			final _f = $access;
-			if (_f == null) {
-				null;
-			} else {
-				final _r = $call;
-				_r == null ? null : ${structCopy(fieldNames, name, macro _r)};
+		final rebuilt: Expr = read
+			? macro {
+				final _f = $access;
+				_f == null ? null : $call;
 			}
-		};
+			: macro {
+				final _f = $access;
+				if (_f == null) {
+					null;
+				} else {
+					final _r = $call;
+					_r == null ? null : ${structCopy(fieldNames, name, macro _r)};
+				}
+			};
 		if (!child.hasMeta(':trailOpt')) return rebuilt;
 		// The optional trail literal only reads as transparent when the source left it out; a present `;` is the tail.
 		final presentSlot: String = name + TriviaTypeSynth.TRAIL_PRESENT_SUFFIX;
@@ -222,17 +241,17 @@ final class TriviaTailRehome {
 
 	// -------- enum --------
 
-	private static function altBody(origName: String, node: ShapeNode, synthPack: Array<String>): Expr {
+	private static function altBody(origName: String, node: ShapeNode, synthPack: Array<String>, read: Bool): Expr {
 		final cases: Array<Case> = [];
 		for (branch in node.children) {
-			final c: Null<Case> = altCase(origName, branch, synthPack);
+			final c: Null<Case> = altCase(origName, branch, synthPack, read);
 			if (c != null) cases.push(c);
 		}
 		return { expr: ESwitch(macro value, cases, macro null), pos: Context.currentPos() };
 	}
 
 	/** One branch's case, or null when the branch never takes the comment (the switch's default answers null). */
-	private static function altCase(origName: String, branch: ShapeNode, synthPack: Array<String>): Null<Case> {
+	private static function altCase(origName: String, branch: ShapeNode, synthPack: Array<String>, read: Bool): Null<Case> {
 		final pos: Position = Context.currentPos();
 		final argNames: Array<String> = ctorArgNames(branch, synthPack);
 		if (argNames.length == 0) return null;
@@ -250,11 +269,11 @@ final class TriviaTailRehome {
 		final body: Null<Expr> = switch altTail(branch, argNames) {
 			case Slot(index):
 				final slot: Expr = macro $i{binders[index]};
-				macro $slot == null ? ${rebuild(index, macro $i{COMMENT_ARG})} : null;
+				read ? slot : macro $slot == null ? ${rebuild(index, macro $i{COMMENT_ARG})} : null;
 			case Operand(index):
-				final call: Null<Expr> = refCall(branch.children[index], macro $i{binders[index]});
-				call == null
-					? null
+				final call: Null<Expr> = refCall(branch.children[index], macro $i{binders[index]}, read);
+				call == null || read
+					? call
 					: macro {
 						final _r = $call;
 						_r == null ? null : ${rebuild(index, macro _r)};
