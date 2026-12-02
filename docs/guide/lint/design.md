@@ -444,9 +444,9 @@ final class Panel {
 }
 ```
 
-A file that already sees `ReadOnlyArray` by its short name (an `import haxe.ds.ReadOnlyArray;`) gets the short name; any other
-gets the full path, since an import every edit needs would make the file's edits stand or fall together — `shorten-type-ref`
-brings the import in afterwards.
+The fix writes the short name `ReadOnlyArray<T>` and adds `import haxe.ds.ReadOnlyArray;` in import-order position (a file
+that already imports it adds nothing); only a module whose short name is already bound to something else keeps the full path
+`haxe.ds.ReadOnlyArray<T>`. The import and the edits that need it are one atomic group for the oracle's bisect: a rejected edit reverts the whole group, so a file never keeps an unused import (the price: one rejected edit takes the file's other new-import edits with it, as for every fix that adds an import). A file where no edit applies gets none.
 
 Not a candidate (the syntactic pre-filter): a declaration whose name has a mutating array method read off it (`push`, `pop`,
 `shift`, `unshift`, `splice`, `insert`, `remove`, `sort`, `reverse`, `resize`), is the target of an index or field write
@@ -464,6 +464,16 @@ subclass outside the run may push onto the inherited field or override the metho
 a typedef that is not `private` — has users the oracle sees only when a configured build compiles them all, so it is refused unless the rule's own key `closedWorld` is `true` (`"prefer-read-only-array": {"closedWorld":
 true}`: every caller of a public member is compiled by a `compilerOracle` build; it is not the `thread-safety` key of the same
 name).
+
+A value that flows into a declared `Array<T>` slot the rule does not also retype is not flagged, since the edit would hand
+a view to an `Array<T>`: a local, parameter or field passed as an argument (`Holder.fill(a)`, `new Box(b)`) or assigned to a
+field (`h.items = c`) is kept when the callee's parameter of that position, or a field of that name, is declared `Array<T>`
+somewhere in the run and stays so (it is mutated, kept, extern, an interface member, ...). A slot that is itself flagged
+converts in the same edit set, so `size(b)` with a read-only `size(a)` flags both; the check repeats until no finding loses
+its slot. Slots are matched by callee name and argument position, the run's own declarations only: a library's `Array<T>`
+parameter is left to the oracle, and so is a value returned or stored in a local. Under `closedWorld` the return type of a
+function no call of the run names is not flagged either: nothing proves the unseen consumer (a reflective or macro-built
+runner) accepts a view.
 
 A field handed to a parameter compiles read-only only once the parameter is, and the oracle judges a file's edits in one round,
 bisecting the rejected ones: the parameters and return types are listed first, and a declaration the round leaves as written

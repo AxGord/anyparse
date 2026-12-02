@@ -1788,8 +1788,8 @@
 			"name": "M-PROA-RUN-WIDE-SCOPE",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray",
 			"method": "judgeClass",
-			"find": "ctx.facts.mutated.calls, scope, ctx",
-			"replace": "ctx.facts.mutated.calls, ctx.facts.mutated, ctx",
+			"find": "run.calls, scope, ctx",
+			"replace": "run.calls, ctx.facts.mutated, ctx",
 			"note": "a parameter is judged against every file of the run, so one another function of the same parameter name pushes onto is refused"
 		},
 		{
@@ -1826,17 +1826,17 @@
 		{
 			"name": "M-PROA-SOURCES-FIRST",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray",
-			"method": "fix",
-			"find": "return sinks.concat(sources);",
-			"replace": "return sources.concat(sinks);",
+			"method": "fixGrouped",
+			"find": "final ordered: Array<GroupedEdit> = sinks.concat(sources);",
+			"replace": "final ordered: Array<GroupedEdit> = sources.concat(sinks);",
 			"note": "the declarations handing an array on are listed before the ones receiving it"
 		},
 		{
 			"name": "M-PROA-ALWAYS-FULL-PATH",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray",
-			"method": "spelling",
-			"find": "printed.importPath == null ? printed.text : readOnly",
-			"replace": "readOnly",
+			"method": "fixGrouped",
+			"find": "final text: String = printed == null ? seams.readOnly : printed.text;",
+			"replace": "final text: String = seams.readOnly;",
 			"note": "a file that already sees the read-only type by its short name is written its full path"
 		},
 		{
@@ -1846,6 +1846,67 @@
 			"find": "refs.length == 2",
 			"replace": "refs.length >= 2",
 			"note": "a short typedef field of a function type taking an array is retyped at its first argument"
+		},
+		{
+			"name": "M-PROA-ORPHAN-IMPORT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "fixGrouped",
+			"find": "imports.groupOf(printed.importPath)",
+			"replace": "null",
+			"note": "the import is its own revertible edit, so a bisect that reverts the rewrites keeps an import nothing uses"
+		},
+		{
+			"name": "M-PROA-NO-IMPORT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "fixGrouped",
+			"find": "return imports == null || ordered.length == 0 ? ordered : ordered.concat(imports.edits);",
+			"replace": "return ordered;",
+			"note": "the short name is written with no import, so the retyped file does not compile"
+		},
+		{
+			"name": "M-PROA-CTOR-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "constructorCallee",
+			"force": "null",
+			"note": "a constructor is no callee, so a value handed to a constructor parameter that stays an array is flagged"
+		},
+		{
+			"name": "M-PROA-FLOW-FIXPOINT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "dropBlocked",
+			"find": "changed = true;",
+			"replace": "{}",
+			"note": "a finding is dropped once and no more, so a value flowing into a slot whose own finding was dropped is still flagged"
+		},
+		{
+			"name": "M-PROA-FLOW-BLOCKED",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "blocked",
+			"force": "false",
+			"note": "no slot is taken for one the rule leaves an array, so a value flowing into an unconverted slot is flagged"
+		},
+		{
+			"name": "M-PROA-RETURN-UNSEEN",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "unseen",
+			"force": "false",
+			"note": "a public return type nobody calls is flagged in a closed world, though a reflective or macro-built runner may call it"
+		},
+		{
+			"name": "M-PROA-FIELD-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "collectFlows",
+			"find": "if (field != null && name != null) into.flows.push(name, fieldSlot(field));",
+			"replace": "{}",
+			"note": "an assignment into a field is taken for no flow, so a value stored in a field that stays an array is flagged"
+		},
+		{
+			"name": "M-PROA-CALL-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "flowArguments",
+			"find": "if (name != null) into.flows.push(name, paramSlot(callee, i));",
+			"replace": "{}",
+			"note": "a value handed to a call is taken for no flow, so a local passed to a parameter the callee mutates is flagged"
 		},
 		{
 			"name": "M-PET-VISIBLE",

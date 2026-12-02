@@ -28,7 +28,7 @@ class PreferReadOnlyArrayOracleE2ETest extends Test {
 	#end
 
 	@:pin('guard')
-	public function testTheReceivingParameterFirstThenTheFieldHandedToItAndNeverTheOneAFunctionPushesOnto(): Void {
+	public function testAFieldAndTheParameterReceivingItAreRetypedTogetherAndNeverTheOneAFunctionPushesOnto(): Void {
 		#if (sys || nodejs)
 		final dir: String = CliFixture.writeTree('proa-oracle', [
 			{ name: 'Main.hx', source: MAIN },
@@ -46,10 +46,38 @@ class PreferReadOnlyArrayOracleE2ETest extends Test {
 			return File.getContent('$dir/Main.hx');
 		};
 		final first: String = fix();
-		Assert.isTrue(first.contains('list:haxe.ds.ReadOnlyArray<Int>') && first.contains('items:Array<Int>'), first);
-		final second: String = fix();
-		Assert.isTrue(second.contains('items:haxe.ds.ReadOnlyArray<Int>'), second);
-		Assert.isTrue(second.contains('kept:Array<Int>') && second.contains('a:Array<Int>'), second);
+		Assert.isTrue(first.contains('import haxe.ds.ReadOnlyArray;') && first.contains('list:ReadOnlyArray<Int>'), first);
+		Assert.isTrue(first.contains('items:ReadOnlyArray<Int>'), first);
+		Assert.isTrue(first.contains('kept:Array<Int>') && first.contains('a:Array<Int>'), first);
+		Assert.equals(first, fix());
+		Assert.equals(before, ProcessSpawn.run(['check.hxml'], dir, BUFFER).out, 'the program prints what it printed');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	@:pin('control')
+	@:killer('M-PROA-ORPHAN-IMPORT')
+	public function testARejectedRewriteNeverLeavesTheImportBehind(): Void {
+		#if (sys || nodejs)
+		final main: String = 'final class Main {\n\tstatic function main() {\n\t\tfinal c:Array<Int> = [2];\n'
+			+ '\t\tfinal b:Array<Int> = [1];\n\t\tSys.println([0].concat(b).length + c.length);\n\t}\n}\n';
+		final dir: String = CliFixture.writeTree('proa-orphan', [
+			{ name: 'Main.hx', source: main },
+			{ name: 'check.hxml', source: HXML },
+			{ name: 'apq.json', source: APQ }
+		]);
+		if (!CompilerOracle.typecheck('check.hxml', dir).match(Confirmed)) {
+			CliFixture.removeDir(dir);
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final before: String = ProcessSpawn.run(['check.hxml'], dir, BUFFER).out;
+		CliFixture.captureStderr(() -> Cli.run(['lint', '--fix', '--rule', 'prefer-read-only-array', dir]));
+		final after: String = File.getContent('$dir/Main.hx');
+		Assert.isTrue(after.contains('b:Array<Int>'), after);
+		Assert.isTrue(!after.contains('import haxe.ds.ReadOnlyArray;') || after.contains('ReadOnlyArray<'), after);
 		Assert.equals(before, ProcessSpawn.run(['check.hxml'], dir, BUFFER).out, 'the program prints what it printed');
 		CliFixture.removeDir(dir);
 		#else

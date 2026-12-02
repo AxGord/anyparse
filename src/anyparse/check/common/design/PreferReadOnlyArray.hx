@@ -2,6 +2,8 @@ package anyparse.check.common.design;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.DefaultOff;
+import anyparse.check.Check.GroupedEdit;
+import anyparse.check.Check.GroupedFix;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.LintConfig;
@@ -14,6 +16,8 @@ import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
+
+using anyparse.util.Groups;
 
 /** What the grammar names that the rule reads, resolved once per run. */
 private typedef Seams = {
@@ -47,6 +51,8 @@ private typedef Seams = {
 	final accessKind: String;
 	final indexKind: Null<String>;
 	final callKind: String;
+	final newKind: Null<String>;
+	final constructorName: Null<String>;
 	final identKind: String;
 	final parenKind: Null<String>;
 	final castKinds: Array<String>;
@@ -54,8 +60,16 @@ private typedef Seams = {
 	final fold: Null<StringFoldSupport>;
 }
 
-/** The names a scope changes an array through: a value of the name (`names`), or what a call of the name returns (`calls`). */
-private typedef Mutations = { final names: Map<String, Bool>; final calls: Map<String, Bool>; }
+/**
+ * What a scope does with a name: the names it changes an array through — a value of the name (`names`), or what a call of
+ * the name returns (`calls`) — the slots a value of the name is handed to (`flows`), and the functions it calls (`called`).
+ */
+private typedef Mutations = {
+	final names: Map<String, Bool>;
+	final calls: Map<String, Bool>;
+	final flows: Map<String, Array<String>>;
+	final called: Map<String, Bool>;
+}
 
 /** What the whole run says of a name: an array it changes, a member a sibling declaration must match, code no build compiles. */
 private typedef RunFacts = { final mutated: Mutations; final contracts: Map<String, Bool>; final unverified: Map<String, Bool>; }
@@ -106,15 +120,14 @@ private typedef Plan = { final head: Span; final sink: Bool; }
  *
  * ## Order and passes
  *
- * A declaration that hands its array on (a field, a local passed as an argument or returned) compiles read-only only once
- * the declaration receiving it (a parameter, a return type) is, and the verifier judges a file's edits in one round, its
- * bisect each half alone. The receiving declarations are listed first, so a bisect keeping one of two halves that compile
- * alone keeps them; a declaration the round left as written is taken by the next `lint --fix`, once what receives it is
- * read-only. Where the file does not already see the read-only type by its short name the edit writes its full path: an
- * import line every edit needed would tie the edits of the file into one bisect unit (`shorten-type-ref` brings it in).
+ * A declaration whose array flows into an `Array<T>` slot (an argument, an assigned field) the run does not also flag is
+ * dropped, repeating to a fixed point; under `closedWorld` a function nobody calls keeps its return type. The receiving
+ * declarations are edited first, so a bisect keeping one half keeps the pair. The edits write the short name and the fix adds
+ * its import, which shares one `GroupedFix` group with every edit needing it, so no bisect keeps an unused import.
  */
 @:nullSafety(Strict)
-final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements DefaultOff implements ConfigAware implements OptionKeyed {
+final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements GroupedFix implements DefaultOff implements ConfigAware
+		implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'prefer-read-only-array';
 
@@ -123,6 +136,12 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 
 	/** Each flagged declaration, by file and the span of its type, with the head its edit rewrites. */
 	private final _plans: Map<String, Plan> = [];
+
+	/** Every array-typed slot the run declares (a field, a parameter), by slot name, as the keys of its type span. */
+	private final _slots: Map<String, Array<String>> = [];
+
+	/** The slots each flagged declaration hands its array to, by the key of the declaration. */
+	private final _flows: Map<String, Array<String>> = [];
 
 	/** The linter's memoised per-file config resolver; null when run outside it (falls back to `LintConfig.discover`). */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
@@ -141,36 +160,60 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		_plans.clear();
+		_slots.clear();
+		_flows.clear();
 		final seams: Null<Seams> = seamsOf(plugin);
 		return seams == null ? [] : judgeRun(CheckScan.parseAll(plugin, files), plugin, seams);
 	}
 
 	/** The edits recorded for each flagged declaration while its head still reads so, the receiving declarations first. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+		return fixGrouped(source, violations, plugin, index).map(edit -> { span: edit.span, text: edit.text });
+	}
+
+	public function fixGrouped(
+		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
+	): Array<GroupedEdit> {
 		final first: Null<Violation> = violations[0];
 		final seams: Null<Seams> = seamsOf(plugin);
 		if (first == null || seams == null) return [];
-		final text: String = spelling(source, first.file, plugin, seams.readOnly, index);
-		final sinks: Array<FixEdit> = [];
-		final sources: Array<FixEdit> = [];
+		final printer: Null<TypeRefPrinter> = printerOf(source, first.file, plugin, index);
+		final printed: Null<PrintedTypeRef> = printer?.print(seams.readOnly);
+		final text: String = printed == null ? seams.readOnly : printed.text;
+		final imports: Null<ImportGroups> = printer?.importGroups();
+		// The import and every rewrite that needs it stand or fall together: a bisect keeping the import alone leaves it unused.
+		final group: Null<Int> = imports == null || printed == null ? null : imports.groupOf(printed.importPath);
+		final sinks: Array<GroupedEdit> = [];
+		final sources: Array<GroupedEdit> = [];
 		for (v in violations) {
 			final at: Null<Span> = v.span;
 			final plan: Null<Plan> = at == null || v.declineReason != null ? null : _plans[CheckScan.spanKey(v.file, at)];
 			if (plan != null && seams.arrayNames.contains(source.substring(plan.head.from, plan.head.to)))
-				(plan.sink ? sinks : sources).push({ span: plan.head, text: text });
+				(plan.sink ? sinks : sources).push({ span: plan.head, text: text, group: group });
 		}
-		return sinks.concat(sources);
+		final ordered: Array<GroupedEdit> = sinks.concat(sources);
+		return imports == null || ordered.length == 0 ? ordered : ordered.concat(imports.edits);
 	}
 
 	/** Read what the whole run mutates and shares, then judge the declarations of each file against it. */
 	private function judgeRun(
 		parsed: Array<{ file: String, source: String, tree: QueryNode }>, plugin: GrammarPlugin, seams: Seams
 	): Array<Violation> {
-		final facts: RunFacts = { mutated: { names: [], calls: [] }, contracts: [], unverified: [] };
+		final facts: RunFacts = {
+			mutated: {
+				names: [],
+				calls: [],
+				flows: [],
+				called: []
+			},
+			contracts: [],
+			unverified: []
+		};
 		final live: () -> Null<ReachLiveness> = ReachLiveness.ofRun(plugin);
 		for (item in parsed) {
 			collectMutations(item.tree, item.source, seams, facts.mutated);
 			collectContracts(item.tree, seams, facts.contracts);
+			declareSlots(item.tree, item.file, item.source, seams);
 			ReachLiveness.collectUnverified(item.tree, item, false, seams.conditionalKinds, live, facts.unverified);
 		}
 		final out: Array<Violation> = [];
@@ -183,6 +226,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			};
 			for (decl in item.tree.children) judgeType(decl, item.tree, ctx, seams, out);
 		}
+		dropBlocked(out);
 		return out;
 	}
 
@@ -205,6 +249,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	 * the class not being `sealed` (final), a subclass outside the run may reach it: Haxe `private` is visible to subclasses.
 	 */
 	private function judgeClass(cls: QueryNode, open: Bool, sealed: Bool, ctx: FileCtx, seams: Seams, out: Array<Violation>): Void {
+		final run: Mutations = ctx.facts.mutated;
 		for (member in cls.children) {
 			final name: Null<String> = member.name;
 			final field: Bool = seams.fieldKinds.contains(member.kind);
@@ -214,13 +259,18 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			final exposed: Bool = open && (!sealed || lead.exists(m -> m.kind == seams.publicKind));
 			final contract: Bool = ctx.facts.contracts.exists(name) || lead.exists(m -> m.kind == seams.overrideKind);
 			if (field) {
-				if (!contract && !refused(name, ctx.facts.mutated.names, exposed, ctx))
-					flagType(member.type, 'field', name, false, ctx, seams, out);
+				if (!contract && !refused(name, run.names, exposed, ctx))
+					flagType(member.type, 'field', name, false, run.flows, ctx, seams, out);
 				continue;
 			}
-			final scope: Mutations = { names: [], calls: [] };
+			final scope: Mutations = {
+				names: [],
+				calls: [],
+				flows: [],
+				called: []
+			};
 			collectMutations(member, ctx.source, seams, scope);
-			if (!contract) signature(member, name, exposed, ctx.facts.mutated.calls, scope, ctx, seams, out);
+			if (!contract) signature(member, name, exposed, run.calls, scope, ctx, seams, out);
 			for (child in member.children) locals(child, scope, ctx, seams, out);
 		}
 	}
@@ -234,10 +284,12 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		for (child in fn.children) {
 			final param: Null<String> = child.name;
 			if (seams.paramKinds.contains(child.kind) && param != null) {
-				if (!refused(param, scope.names, exposed, ctx)) flagType(child.type, 'parameter', param, true, ctx, seams, out);
+				if (!refused(param, scope.names, exposed, ctx))
+					flagType(child.type, 'parameter', param, true, scope.flows, ctx, seams, out);
 			} else if (!returned && seams.typeKinds.contains(child.kind)) {
 				returned = true;
-				if (!refused(name, calls, exposed, ctx)) flagType(child, 'return type', name, true, ctx, seams, out);
+				if (!refused(name, calls, exposed, ctx) && !unseen(name, exposed, ctx))
+					flagType(child, 'return type', name, true, null, ctx, seams, out);
 			}
 		}
 	}
@@ -246,7 +298,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	private function locals(node: QueryNode, scope: Mutations, ctx: FileCtx, seams: Seams, out: Array<Violation>): Void {
 		final name: Null<String> = node.name;
 		if (name != null && seams.localKinds.contains(node.kind) && !refused(name, scope.names, false, ctx))
-			flagType(node.type, 'local', name, false, ctx, seams, out);
+			flagType(node.type, 'local', name, false, scope.flows, ctx, seams, out);
 		if (name != null && seams.localFunctionKinds.contains(node.kind)) signature(node, name, false, scope.calls, scope, ctx, seams, out);
 		for (child in node.children) locals(child, scope, ctx, seams, out);
 	}
@@ -258,30 +310,30 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			final name: Null<String> = field.name;
 			final span: Null<Span> = field.span;
 			if (name == null || span == null || refused(name, ctx.facts.mutated.names, open, ctx)) continue;
-			final head: Null<Span> = if (seams.shortFieldKinds.contains(field.kind))
-				shortHead(field, ctx.source, seams)
-			else if (seams.longFieldKinds.contains(field.kind))
-				arrayHead(field.children[0]?.type, ctx.source, seams)
-			else
-				null;
-			if (head != null) report(span, head, 'typedef field', name, false, ctx, seams, out);
+			final head: Null<Span> = typedefFieldHead(field, ctx.source, seams);
+			if (head != null) report(span, head, 'typedef field', name, false, ctx.facts.mutated.flows, ctx, seams, out);
 		}
 	}
 
 	/** Flag the declaration typed `type` when that type is the array type over one element type. */
 	private function flagType(
-		type: Null<QueryNode>, what: String, name: String, sink: Bool, ctx: FileCtx, seams: Seams, out: Array<Violation>
+		type: Null<QueryNode>, what: String, name: String, sink: Bool, flows: Null<Map<String, Array<String>>>, ctx: FileCtx, seams: Seams,
+		out: Array<Violation>
 	): Void {
 		final head: Null<Span> = arrayHead(type, ctx.source, seams);
 		final span: Null<Span> = type?.span;
-		if (head != null && span != null) report(span, head, what, name, sink, ctx, seams, out);
+		if (head != null && span != null) report(span, head, what, name, sink, flows, ctx, seams, out);
 	}
 
 	private function report(
-		at: Span, head: Span, what: String, name: String, sink: Bool, ctx: FileCtx, seams: Seams, out: Array<Violation>
+		at: Span, head: Span, what: String, name: String, sink: Bool, flows: Null<Map<String, Array<String>>>, ctx: FileCtx, seams: Seams,
+		out: Array<Violation>
 	): Void {
 		final plan: Plan = { head: head, sink: sink };
-		_plans[CheckScan.spanKey(ctx.file, at)] = plan;
+		final key: String = CheckScan.spanKey(ctx.file, at);
+		_plans[key] = plan;
+		final slots: Null<Array<String>> = flows == null ? null : flows[name];
+		if (slots != null) _flows[key] = slots;
 		out.push({
 			file: ctx.file,
 			span: at,
@@ -290,6 +342,71 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			message: '\'$name\' ($what): nothing mutates the array through it — declare it ${seams.readOnly}, a read-only VIEW and not '
 			+ 'a copy: whoever holds the array may still change it, it is no snapshot between threads, and its elements stay mutable'
 		});
+	}
+
+	/** Records the array-typed slots the types of `tree` declare, whether or not the rule can retype them. */
+	private function declareSlots(tree: QueryNode, file: String, source: String, seams: Seams): Void {
+		for (decl in tree.children) {
+			final owner: Null<QueryNode> = seams.interfaceKinds.contains(decl.kind) ? decl : classOf(decl, seams);
+			final anon: Null<QueryNode> = decl.children[0];
+			if (owner != null)
+				for (member in owner.children) declareMember(member, owner.name, file, source, seams);
+			else if (anon != null && decl.kind == seams.aliasKind && decl.children.length == 1 && anon.kind == seams.anonKind)
+				for (field in anon.children) {
+					final name: Null<String> = field.name;
+					final span: Null<Span> = field.span;
+					if (name != null && span != null && typedefFieldHead(field, source, seams) != null)
+						_slots.push(fieldSlot(name), CheckScan.spanKey(file, span));
+				}
+		}
+	}
+
+	private function declareMember(member: QueryNode, owner: Null<String>, file: String, source: String, seams: Seams): Void {
+		final name: Null<String> = member.name;
+		if (name == null) return;
+		if (seams.fieldKinds.contains(member.kind)) {
+			declareTyped(fieldSlot(name), member.type, file, source, seams);
+		} else if (seams.functionKinds.contains(member.kind)) {
+			final callee: Null<String> = name == seams.constructorName ? (owner == null ? null : constructorCallee(owner, seams)) : name;
+			if (callee == null) return;
+			final params: Array<QueryNode> = member.children.filter(c -> seams.paramKinds.contains(c.kind));
+			for (i => param in params) declareTyped(paramSlot(callee, i), param.type, file, source, seams);
+		}
+	}
+
+	private function declareTyped(slot: String, type: Null<QueryNode>, file: String, source: String, seams: Seams): Void {
+		final span: Null<Span> = type?.span;
+		if (span != null && arrayHead(type, source, seams) != null) _slots.push(slot, CheckScan.spanKey(file, span));
+	}
+
+	/**
+	 * Drops each finding whose array flows into a declared array slot the run does not also flag: the edit would hand a
+	 * read-only view to an `Array<T>`. Dropping one finding can free another's slot, so it repeats until none changes; a
+	 * slot the run does not declare (a library's) is left to the compiler oracle.
+	 */
+	private function dropBlocked(out: Array<Violation>): Void {
+		var changed: Bool = true;
+		while (changed) {
+			changed = false;
+			for (v in out.copy()) {
+				final span: Null<Span> = v.span;
+				final key: Null<String> = span == null ? null : CheckScan.spanKey(v.file, span);
+				if (key == null || !flowBlocked(key)) continue;
+				out.remove(v);
+				_plans.remove(key);
+				changed = true;
+			}
+		}
+	}
+
+	private function blocked(slot: String): Bool {
+		final keys: Null<Array<String>> = _slots[slot];
+		return keys != null && keys.exists(key -> !_plans.exists(key));
+	}
+
+	private function flowBlocked(key: String): Bool {
+		final slots: Null<Array<String>> = _flows[key];
+		return slots != null && slots.exists(blocked);
 	}
 
 	/**
@@ -326,20 +443,14 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	}
 
 	/**
-	 * How the file spells the read-only type `readOnly`: its short name where that already resolves to it, else its full path —
-	 * an import line every edit needed would tie the edits of the file into one bisect unit.
+	 * The printer that spells the read-only type for this file: it decides the short name, the import that brings it in, or the
+	 * full path where the short name is bound to something else.
 	 */
-	private static function spelling(
-		source: String, file: String, plugin: GrammarPlugin, readOnly: String, index: Null<SymbolIndex>
-	): String {
+	private static function printerOf(source: String, file: String, plugin: GrammarPlugin, index: Null<SymbolIndex>): Null<TypeRefPrinter> {
 		final root: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
-		if (root == null) return readOnly;
+		if (root == null) return null;
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
-		final printer: TypeRefPrinter = TypeRefPrinter.forFile(
-			file, source, root, provider == null ? [] : provider.importMap(source, file), plugin, index
-		);
-		final printed: PrintedTypeRef = printer.print(readOnly);
-		return printed.importPath == null ? printed.text : readOnly;
+		return TypeRefPrinter.forFile(file, source, root, provider == null ? [] : provider.importMap(source, file), plugin, index);
 	}
 
 	/**
@@ -359,14 +470,14 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			} else if (node.kind == seams.callKind) {
 				markReflected(node, source, seams, into);
 			}
+			collectFlows(node, seams, into);
 		}
 		for (child in node.children) collectMutations(child, source, seams, into);
 	}
 
 	/** Record the name `node` changes an array through, its parentheses peeled: a name, a field, or a call's function. */
 	private static function mark(node: QueryNode, seams: Seams, into: Mutations): Void {
-		var target: QueryNode = node;
-		while (target.kind == seams.parenKind && target.children.length == 1) target = target.children[0];
+		final target: QueryNode = peel(node, seams);
 		final named: Null<QueryNode> = target.kind == seams.callKind ? target.children[0] : target;
 		final name: Null<String> = named?.name;
 		if (named == null || name == null || (named.kind != seams.identKind && named.kind != seams.accessKind)) return;
@@ -443,6 +554,8 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			accessKind: access,
 			indexKind: shape.indexAccessKind,
 			callKind: call,
+			newKind: shape.newExprKind,
+			constructorName: shape.constructorName,
 			identKind: shape.identKind,
 			parenKind: shape.parenKind,
 			castKinds: MemberKinds.withSetKinds([], [shape.uncheckedCastKind, shape.checkedCastKind]),
@@ -463,6 +576,82 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	private static function classOf(decl: QueryNode, seams: Seams): Null<QueryNode> {
 		if (seams.classKinds.contains(decl.kind)) return decl;
 		return decl.kind == seams.finalClassKind ? decl.children.find(c -> seams.containerKinds.contains(c.kind)) : null;
+	}
+
+	/** The head of a typedef field's array type, in its short form `name:Array<T>` or its `var` / `final` form. */
+	private static function typedefFieldHead(field: QueryNode, source: String, seams: Seams): Null<Span> {
+		return if (seams.shortFieldKinds.contains(field.kind))
+			shortHead(field, source, seams)
+		else if (seams.longFieldKinds.contains(field.kind))
+			arrayHead(field.children[0]?.type, source, seams)
+		else
+			null;
+	}
+
+	/**
+	 * Whether the return type of `name` goes unflagged because no code of the run calls it: a closed world sees every caller, so
+	 * a function nobody calls is reached by something the run does not show (a reflective or macro-built runner).
+	 */
+	private static function unseen(name: String, exposed: Bool, ctx: FileCtx): Bool {
+		return exposed && ctx.closedWorld && !ctx.facts.mutated.called.exists(name);
+	}
+
+	/** The slot a value handed to the parameter at `index` of what `callee` names is stored in. */
+	private static function paramSlot(callee: String, index: Int): String {
+		return '$callee($index)';
+	}
+
+	/** The slot a value assigned to a field `name` is stored in. */
+	private static function fieldSlot(name: String): String {
+		return '.$name';
+	}
+
+	/** The slot a value handed to the parameter `index` of the constructor of `type` is stored in, as a call of it names it. */
+	private static function constructorCallee(type: String, seams: Seams): Null<String> {
+		final ctor: Null<String> = seams.constructorName;
+		return ctor == null ? null : '$type.$ctor';
+	}
+
+	/** The node under any parentheses around it. */
+	private static function peel(node: QueryNode, seams: Seams): QueryNode {
+		var target: QueryNode = node;
+		while (target.kind == seams.parenKind && target.children.length == 1) target = target.children[0];
+		return target;
+	}
+
+	/** The name `node` writes as a plain variable or a field path's last segment, else null. */
+	private static function nameOfPath(node: QueryNode, seams: Seams): Null<String> {
+		final target: QueryNode = peel(node, seams);
+		return target.kind == seams.identKind || target.kind == seams.accessKind ? target.name : null;
+	}
+
+	/** Records the slots `node` hands a value of a plain name to: a call argument, a constructor argument, an assigned field. */
+	private static function collectFlows(node: QueryNode, seams: Seams, into: Mutations): Void {
+		final first: Null<QueryNode> = node.children[0];
+		if (first == null) return;
+		if (node.kind == seams.callKind) {
+			final callee: Null<String> = nameOfPath(first, seams);
+			if (callee == null) return;
+			into.called[callee] = true;
+			flowArguments(callee, node.children.slice(1), seams, into);
+		} else if (node.kind == seams.newKind) {
+			final type: Null<String> = node.name;
+			final callee: Null<String> = type == null ? null : constructorCallee(type, seams);
+			if (callee != null) flowArguments(callee, node.children.filter(c -> !seams.typeKinds.contains(c.kind)), seams, into);
+		} else if (seams.writeKinds.contains(node.kind) && node.children.length == 2) {
+			final field: Null<String> = nameOfPath(first, seams);
+			final value: QueryNode = peel(node.children[1], seams);
+			final name: Null<String> = value.kind == seams.identKind ? value.name : null;
+			if (field != null && name != null) into.flows.push(name, fieldSlot(field));
+		}
+	}
+
+	private static function flowArguments(callee: String, args: Array<QueryNode>, seams: Seams, into: Mutations): Void {
+		for (i => arg in args) {
+			final value: QueryNode = peel(arg, seams);
+			final name: Null<String> = value.kind == seams.identKind ? value.name : null;
+			if (name != null) into.flows.push(name, paramSlot(callee, i));
+		}
 	}
 
 }

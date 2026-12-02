@@ -18,17 +18,17 @@ class PreferReadOnlyArrayCheckTest extends Test {
 
 	private static inline final ID: String = 'prefer-read-only-array';
 	private static inline final FILE: String = 'src/app/Panel.hx';
-	private static inline final READ_ONLY: String = 'haxe.ds.ReadOnlyArray';
 	private static final CLOSED: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}}}';
 	private static final PANEL: String = 'package app;\n\nfinal class Panel {\n\tfinal items:Array<Item> = [];\n\n'
 		+ '\tfunction draw(list:Array<Item>):Void {\n\t\tfor (i in list) paint(i);\n\t}\n\n'
-		+ '\tpublic function all():Array<Item>\n\t\treturn items;\n\n\tfunction paint(i:Item):Void {}\n}\n';
+		+ '\tpublic function all():Array<Item>\n\t\treturn items;\n\n\tfunction show():Void {\n'
+		+ '\t\ttrace(all().length);\n\t}\n\n\tfunction paint(i:Item):Void {}\n}\n';
 
 	@:pin('control')
 	@:killer('M-PROA-NO-FIX')
 	public function testTheFieldTheParameterAndTheReturnTypeNothingMutatesBecomeReadOnly(): Void {
 		Assert.same(['items', 'list', 'all'], reported([at(PANEL)], CLOSED));
-		Assert.equals(PANEL.split('Array<Item>').join('$READ_ONLY<Item>'), fixed([at(PANEL)], CLOSED));
+		Assert.equals(withImport(PANEL).split('Array<Item>').join('ReadOnlyArray<Item>'), fixed([at(PANEL)], CLOSED));
 	}
 
 	@:pin('guard')
@@ -138,7 +138,10 @@ class PreferReadOnlyArrayCheckTest extends Test {
 			new PreferReadOnlyArray(), [at(PANEL)], null, null, _ -> LintConfig.parse(CLOSED)
 		)
 			.edits;
-		Assert.same([PANEL.indexOf('list:') + 5, PANEL.indexOf('all():') + 6, PANEL.indexOf('items:') + 6], edits.map(e -> e.span.from));
+		Assert.same(
+			[PANEL.indexOf('list:') + 5, PANEL.indexOf('all():') + 6, PANEL.indexOf('items:') + 6],
+			[ for (e in edits) if (e.span.from != e.span.to) e.span.from ]
+		);
 	}
 
 	@:pin('control')
@@ -153,7 +156,7 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	public function testATypedefFieldOfEitherFormButNotAFunctionType(): Void {
 		final short: String = 'package app;\n\nprivate typedef Bag = { xs:Array<Int>, f:Array<Int>->Void, ?ys:Array<String> }\n';
 		Assert.same(['xs', 'ys'], reported([at(short)]));
-		Assert.equals(short.split('s:Array<').join('s:$READ_ONLY<'), fixed([at(short)]));
+		Assert.equals(withImport(short).split('s:Array<').join('s:ReadOnlyArray<'), fixed([at(short)]));
 		Assert.same(['xs', 'ys'], reported([
 			at('package app;\n\nprivate typedef Bag = {\n\tvar xs:Array<Int>;\n\tfinal ys:Array<Int>;\n}\n')
 		]));
@@ -205,6 +208,11 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	/** A class whose array field `xs` the one method `f` uses through `body`. */
 	private static function holder(body: String): SourceEntry {
 		return at('package app;\n\nfinal class Holder {\n\tvar xs:Array<Int> = [];\n\n\tfunction f():Void {\n\t\t$body\n\t}\n}\n');
+	}
+
+	/** `source` with the import a fix brings in for the short name, as the first import of the module. */
+	private static function withImport(source: String): String {
+		return source.replace('package app;\n\n', 'package app;\n\nimport haxe.ds.ReadOnlyArray;\n\n');
 	}
 
 }
