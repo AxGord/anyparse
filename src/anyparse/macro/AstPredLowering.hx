@@ -245,7 +245,7 @@ class AstPredLowering {
 			throw 'unreachable';
 		}
 		final child: Null<ShapeNode> = node.children.find(c -> (c.annotations.get(AnnotationKeys.BASE_FIELD_NAME): String) == fieldName);
-		if (child != null) return isTriviaBearing(ownerRule) && child.annotations.get(AnnotationKeys.TRIVIA_STAR_COLLECTS) == true;
+		if (child != null) return starWrapped(ownerRule, child);
 		Context.fatalError('AstPredLowering: $ownerRule has no field $fieldName', Context.currentPos());
 		throw 'unreachable';
 	}
@@ -265,8 +265,7 @@ class AstPredLowering {
 		final star: ShapeNode = branch?.children.find(c ->
 			c.kind == Star
 		) ?? Context.fatalError('AstPredLowering: $ownerRule has no constructor $ctor with a Star argument', Context.currentPos());
-		final wrapped: Bool = isTriviaBearing(ownerRule) && star.annotations[AnnotationKeys.TRIVIA_STAR_COLLECTS] == true;
-		return wrapped ? field(elemExpr, 'node') : elemExpr;
+		return starWrapped(ownerRule, star) ? field(elemExpr, PairedShapeLowering.ENVELOPE_FIELD) : elemExpr;
 	}
 
 	private function ident(name: String): Expr {
@@ -275,6 +274,11 @@ class AstPredLowering {
 
 	private function field(target: Expr, name: String): Expr {
 		return { expr: EField(target, name), pos: Context.currentPos() };
+	}
+
+	/** Whether this family wraps the elements of the list `star`, held by `ownerRule`, in `Trivial<…>`. */
+	private function starWrapped(ownerRule: String, star: ShapeNode): Bool {
+		return isTriviaBearing(ownerRule) && star.annotations[AnnotationKeys.TRIVIA_STAR_COLLECTS] == true;
 	}
 
 	/**

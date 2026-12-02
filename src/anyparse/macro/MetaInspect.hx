@@ -154,6 +154,31 @@ final class MetaInspect {
 	}
 
 	/**
+	 * Reads the integer literal arguments of the named metadata entry, in
+	 * source order: `[]` for a bare entry (`@:weightTail`), `[2, 1]` for
+	 * `@:weight(2, 1)`. Returns null when the entry is absent or any
+	 * param is not an integer literal, so a caller tells a malformed entry
+	 * from a missing one with `hasMeta`.
+	 */
+	public static function readMetaInts(node: ShapeNode, tag: String): Null<Array<Int>> {
+		final meta: Null<Metadata> = node.annotations[AnnotationKeys.BASE_META];
+		if (meta == null) return null;
+		for (entry in meta) if (entry.name == tag) {
+			final out: Array<Int> = [];
+			for (p in entry.params) switch p.expr {
+				case EConst(CInt(v, _)):
+					final parsed: Null<Int> = Std.parseInt(v);
+					if (parsed == null) return null;
+					out.push(parsed);
+				case _:
+					return null;
+			}
+			return out;
+		}
+		return null;
+	}
+
+	/**
 	 * True when the node carries `@:fmt(...)` and any argument matches
 	 * `name` either as a bare identifier (flag form, `@:fmt(nestBody)`)
 	 * or as the callee of an `ECall` (knob form, `@:fmt(bodyPolicy('x'))`).

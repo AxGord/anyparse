@@ -70,18 +70,30 @@ import anyparse.grammar.haxe.types.HxType;
  */
 @:peg
 @:memo
+@:weight(2)
 enum HxExpr {
 
+	@:weight(1)
 	HexLit(v: HxHexLit);
+
+	@:weight(1)
 	FloatLit(v: HxFloatLit);
+
+	@:weight(1)
 	IntLit(v: HxIntLit);
 
 	@:lit('true', 'false')
+	@:weight(1)
 	BoolLit(v: Bool);
 
 	@:lit('null')
+	@:weight(1)
 	NullLit;
+
+	@:weight(1)
 	DoubleStringExpr(v: HxDoubleStringLit);
+
+	@:weight(1)
 	SingleStringExpr(v: HxInterpString);
 	RegexLit(v: HxRegexLit);
 
@@ -103,7 +115,10 @@ enum HxExpr {
 	@:fmt(trailingComma('trailingCommaArrays'), trailingCommaRemovable, wrapRules('arrayLiteralWrap'), mapWrapRules('mapLiteralWrap'),
 		matrixCollapseRules('arrayMatrixCollapse'), reflowSourceMultiline, bracketKindPad, arrayMatrixWrap, propagateExprPosition,
 		uniformStmtBlanks, groupRestProbe, complexItems)
+	@:weight(2, 1)
 	ArrayExpr(elems: Array<HxExpr>);
+
+	@:weight(2, 1)
 	ObjectLit(lit: HxObjectLit);
 
 	@:fmt(leftCurly('blockLeftCurly'), leftCurlyAnonFnOverride('anonFunctionLeftCurly'), emptyCurlyBreak('blockEmptyCurly'),
@@ -112,6 +127,7 @@ enum HxExpr {
 	@:trail('}')
 	@:trivia
 	@:sep(';', tailRelax, blockEnded('stmtNoSemi', sepStartsElement))
+	@:weight(2, 1)
 	BlockExpr(stmts: Array<HxStatement>);
 	ThinParenLambdaExpr(lambda: HxThinParenLambda);
 	ECheckTypeExpr(info: HxECheckType);
@@ -119,10 +135,12 @@ enum HxExpr {
 	@:wrap('(', ')')
 	@:fmt(captureWrapOpenNewline, propagateExprPosition, expressionParenHardFlatten, switchWrapSpace,
 		reflowFrameThroughWrap('ObjectLit', 'ParenExpr'))
+	@:weight(1)
 	ParenExpr(inner: HxExpr);
 	ParenLambdaExpr(lambda: HxParenLambda);
 
 	@:kw('new')
+	@:weight(3)
 	NewExpr(expr: HxNewExpr);
 
 	@:kw('if')
@@ -348,6 +366,8 @@ enum HxExpr {
 	 * which is why `redundant-parens` asks `RefShape.prefixAnnotationKinds` / `parenRequiredHostKinds` instead.
 	 */
 	MetaExpr(v: HxMetaExpr);
+
+	@:weight(1)
 	IdentExpr(v: HxExprIdentLit);
 
 	@:prefix('++')
@@ -357,9 +377,11 @@ enum HxExpr {
 	PreDecr(operand: HxExpr);
 
 	@:prefix('-')
+	@:weight(1)
 	Neg(operand: HxExpr);
 
 	@:prefix('!')
+	@:weight(1)
 	Not(operand: HxExpr);
 
 	@:prefix('~')
@@ -371,16 +393,20 @@ enum HxExpr {
 
 	@:postfix('.')
 	@:fmt(methodChain('methodChainWrap'), captureChainNewline)
+	@:weight(1)
 	FieldAccess(operand: HxExpr, field: HxFieldNameLit);
 
 	@:postfix('?.')
+	@:weight(1)
 	SafeFieldAccess(operand: HxExpr, field: HxFieldNameLit);
 
 	@:postfix('!.')
+	@:weight(1)
 	ForceFieldAccess(operand: HxExpr, field: HxFieldNameLit);
 
 	@:postfix('[', ']')
 	@:fmt(accessBrackets)
+	@:weight(1)
 	IndexAccess(operand: HxExpr, index: HxExpr);
 
 	@:postfix('(', ')')
@@ -388,6 +414,7 @@ enum HxExpr {
 	@:fmt(trailingComma('trailingCommaArgs'), trailingCommaRemovable, callParens, callParensInside, wrapRules('callParameterWrap'),
 		methodChain('methodChainWrap'), propagateExprPosition, callArgChainNest, groupRestProbe, arrowValueIfElemTrail, complexItems,
 		relocateTrailingComments, callArgs)
+	@:weight(3)
 	Call(operand: HxExpr, args: Array<HxExpr>);
 
 	@:postfix('++')

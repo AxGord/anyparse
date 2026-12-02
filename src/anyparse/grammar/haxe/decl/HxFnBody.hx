@@ -93,6 +93,7 @@ enum HxFnBody {
 	CondBody(inner: HxConditionalFnBody);
 
 	@:trailOpt(';')
+	@:weightTail(2)
 	ExprBody(expr: HxExpr);
 
 }

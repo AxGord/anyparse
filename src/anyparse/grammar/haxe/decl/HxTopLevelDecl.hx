@@ -60,6 +60,7 @@ typedef HxTopLevelDecl = {
 	@:optional
 	@:absentOnEof
 	@:fmt(bareRefSepWhenPresent, keepBlankAfterStarCtor('meta', 'Conditional'))
+	@:weightTail
 	var decl: Null<HxDecl>;
 
 }

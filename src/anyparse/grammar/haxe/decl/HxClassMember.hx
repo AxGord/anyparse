@@ -88,6 +88,7 @@ enum HxClassMember {
 	 * rationale (issue_5_final_lineend).
 	 */
 	@:kw('final')
+	@:weightTail
 	FinalModifiedMember(rest: HxFinalModifierMember);
 
 	@:kw('final')
@@ -112,6 +113,7 @@ enum HxClassMember {
 	CondNameFnMember(decl: HxCondNameFnDecl);
 
 	@:kw('function')
+	@:weightTail
 	FnMember(decl: HxFnDecl);
 
 	/**

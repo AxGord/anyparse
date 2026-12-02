@@ -149,6 +149,7 @@ enum HxDecl {
 	FinalDecl(decl: HxFinalDecl);
 
 	@:kw('function')
+	@:weightTail
 	FnDecl(decl: HxFnDecl);
 
 	/**

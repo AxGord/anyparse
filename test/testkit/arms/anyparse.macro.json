@@ -847,7 +847,7 @@
 			"name": "M-TAIL-ONLY-KNOWN-METAS",
 			"type": "anyparse.macro.TriviaTailRehome",
 			"method": "onlyMetas",
-			"find": "return meta == null || meta.foreach(entry -> allowed.contains(entry.name));",
+			"find": "return meta == null || meta.foreach(entry -> allowed.contains(entry.name) || WeightLowering.isWeightTag(entry.name));",
 			"replace": "return true;",
 			"note": "a shape with a token after its operand (a paren pair, a trail literal) passes the comment into the operand, ahead of that token"
 		},
@@ -4308,6 +4308,77 @@
 			"find": "$v{info?.fnKinds ?? 0}, ${src.singleLineFnCount ?? macro null}",
 			"replace": "$v{info?.fnKinds ?? 0}",
 			"note": "a type body no longer hands its single-line count to the #if regions inside it, so one-liners in a region keep the betweenFunctions blank"
+		},
+		{
+			"name": "M-WEIGHT-CHILDREN-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "fold",
+			"force": "[]",
+			"note": "no child folds into its parent's weight, so a call inside parentheses weighs as an atom"
+		},
+		{
+			"name": "M-WEIGHT-EMPTY-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "ownWeight",
+			"find": "own = macro $empty ? $v{ints[1]} : $own;",
+			"replace": "own = macro $empty ? $v{ints[0]} : $own;",
+			"note": "an empty literal weighs as a full one, 2 instead of 1"
+		},
+		{
+			"name": "M-WEIGHT-TYPE-DEFAULT-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "altSwitch",
+			"find": "weightInts(branch, WEIGHT_META) ?? typeInts",
+			"replace": "weightInts(branch, WEIGHT_META)",
+			"note": "an untagged expression constructor weighs nothing of its own, so an operator over atoms weighs 1"
+		},
+		{
+			"name": "M-WEIGHT-AT-ROOT-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "rootUpToField",
+			"find": "final own: Expr = byWeight.empty()",
+			"replace": "final own: Expr = true",
+			"note": "a raw metadata weighs nothing as a part of a line"
+		},
+		{
+			"name": "M-WEIGHT-AT-ROOT-NESTED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "altSwitch",
+			"find": "weightInts(branch, WEIGHT_META) ?? typeInts",
+			"replace": "weightInts(branch, WEIGHT_META) ?? weightInts(branch, AT_ROOT_META) ?? typeInts",
+			"note": "a raw metadata nested in an expression lends it its line-part weight 3"
+		},
+		{
+			"name": "M-WEIGHT-UPTO-UNCLAMPED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "rootUpToField",
+			"find": "_w > $i{CAP} ? $i{CAP} : _w;",
+			"replace": "_w;",
+			"note": "the bounded weight answers past its cap"
+		},
+		{
+			"name": "M-WEIGHT-TAIL-NUMBER-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "tailField",
+			"find": "macro $v{ints == null ? 0 : ints[0]}",
+			"replace": "macro 0",
+			"note": "an expression body ends its tail path with nothing, so a one-line function carries no weight"
+		},
+		{
+			"name": "M-THIN-ARROW-AFTER-OP-UNCAPTURED",
+			"type": "anyparse.macro.PrattPostfixLowering",
+			"method": "buildPrattBranchBody",
+			"find": "if (captureAfterOp) commitParts.push(macro final _opAfterComment: Null<String> = collectTrailingFull(ctx));",
+			"replace": "if (captureAfterOp) commitParts.push(branch.fmtHasFlag('captureAfterOp') ? macro final _opAfterComment: Null<String> = { collectTrailingFull(ctx); null; } : macro final _opAfterComment: Null<String> = collectTrailingFull(ctx));",
+			"note": "the bare `x -> body` arrow reads the comment after `->` and keeps none of it, so the comment is dropped; cut at the parse, not the grammar flag, whose slot hand-built nodes spell"
+		},
+		{
+			"name": "M-TERNARY-AFTER-OP-UNCAPTURED",
+			"type": "anyparse.macro.PrattPostfixLowering",
+			"method": "buildPrattBranchBody",
+			"find": "_leadSame == null ? _leadOwn : [_leadSame].concat(_leadOwn);",
+			"replace": "[];",
+			"note": "the ternary reads the comment after `?` or `:` and keeps none of it, so the comment is dropped; cut at the parse, not the grammar flag, whose slots hand-built nodes spell"
 		}
 	]
 }

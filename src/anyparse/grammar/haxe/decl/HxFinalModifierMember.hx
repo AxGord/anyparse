@@ -47,6 +47,7 @@ typedef HxFinalModifierMember = {
 	var modifiers: Array<HxMemberModifier>;
 
 	@:kw('function')
+	@:weightTail
 	var fn: HxFnDecl;
 
 }

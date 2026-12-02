@@ -145,10 +145,10 @@ final class TriviaTailRehome {
 		};
 	}
 
-	/** Whether every meta `node` carries is one of `allowed`. */
+	/** Whether every meta `node` carries is one of `allowed`; a layout-weight tag shapes no token, so it never counts. */
 	private static function onlyMetas(node: ShapeNode, allowed: Array<String>): Bool {
 		final meta: Null<Metadata> = node.annotations[AnnotationKeys.BASE_META];
-		return meta == null || meta.foreach(entry -> allowed.contains(entry.name));
+		return meta == null || meta.foreach(entry -> allowed.contains(entry.name) || WeightLowering.isWeightTag(entry.name));
 	}
 
 	/**

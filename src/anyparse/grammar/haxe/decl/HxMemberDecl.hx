@@ -64,6 +64,7 @@ typedef HxMemberDecl = {
 	@:optional
 	@:absentOn('}')
 	@:fmt(bareRefSepWhenPresent, keepBlankAfterStarCtor('meta', 'Conditional'))
+	@:weightTail
 	var member: Null<HxClassMember>;
 
 }

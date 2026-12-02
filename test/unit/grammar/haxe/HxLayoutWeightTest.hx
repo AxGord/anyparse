@@ -19,6 +19,9 @@ import utest.Test;
  */
 class HxLayoutWeightTest extends Test {
 
+	/** How many differences a failing census names. */
+	private static inline final CENSUS_SHOWN: Int = 20;
+
 	/** No argument, a literal, a name or a dotted path weighs 1; an expression 2; a call 3; the heaviest argument counts. */
 	@:pin('control')
 	@:killer('M-LAYOUT-WEIGHT-ARGS-IGNORED', 'M-LAYOUT-WEIGHT-CALL-AS-EXPRESSION')
@@ -80,6 +83,76 @@ class HxLayoutWeightTest extends Test {
 		for (heavy in ['keys - 1', 'f(x)', '\'$${f(x)}\'']) Assert.isFalse(AstPreds.ternaryBranchIsPlain(argument(heavy)), heavy);
 	}
 
+	/**
+	 * The generated weight reads the grammar's tags: a leaf or a wrap of
+	 * one weighs 1, an empty literal 1, another expression 2, a call 3.
+	 */
+	@:pin('control')
+	@:killer('M-WEIGHT-CHILDREN-IGNORED', 'M-WEIGHT-EMPTY-IGNORED', 'M-WEIGHT-TYPE-DEFAULT-IGNORED')
+	public function testTheGeneratedWeightReadsTheGrammarTags(): Void {
+		for (atom in ['a', 'a.b[0]', '!ready', '(x)', '\'$$name\'', '[]', '{}', '1.5'])
+			Assert.equals(HxLayoutWeight.ATOM, AstPreds.exprLayoutWeight(argument(atom)), atom);
+		for (expression in ['keys - 1', '[1]', '\'$${a - 1}\'', 'a[b + 1]', 'cast x'])
+			Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(argument(expression)), expression);
+		for (call in ['f(x)', 'new A()', '(f(x))', 'a[f()]', '\'$${f(x)}\'', 'x -> f(x)', '[g()]'])
+			Assert.equals(HxLayoutWeight.CALL, AstPreds.exprLayoutWeight(argument(call)), call);
+	}
+
+	/** A metadata weighs its heaviest argument, at least 1; a raw one 3 as a part of a line and nothing of its own inside an expression. */
+	@:pin('control')
+	@:killer('M-WEIGHT-AT-ROOT-IGNORED', 'M-WEIGHT-AT-ROOT-NESTED')
+	public function testARawMetadataWeighsOnlyAsALinePart(): Void {
+		Assert.equals(HxLayoutWeight.ATOM, generatedMetaWeight('@:a'));
+		Assert.equals(HxLayoutWeight.ATOM, generatedMetaWeight('@:a(pkg.Type)'));
+		Assert.equals(HxLayoutWeight.EXPRESSION, generatedMetaWeight('@:listen(keys - 1)'));
+		Assert.equals(HxLayoutWeight.CALL, generatedMetaWeight('@:op(a())'));
+		final raw: HxMetadata = PlainMeta('@:x(*)');
+		final annotated: HxExpr = MetaExpr({ meta: raw, expr: argument('a') });
+		Assert.equals(HxLayoutWeight.metaWeight(raw), AstPreds.metadataLayoutWeight(raw), 'a raw metadata as a line part');
+		Assert.equals(HxLayoutWeight.exprWeight(annotated), AstPreds.exprLayoutWeight(annotated), 'a raw metadata inside an expression');
+		Assert.equals(HxLayoutWeight.CALL, AstPreds.metadataLayoutWeight(raw));
+		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(annotated));
+	}
+
+	/**
+	 * The tail follows only its declared hops: a function member, a
+	 * `final` one and a module-level function carry their expression body.
+	 */
+	@:pin('control')
+	@:killer('M-WEIGHT-TAIL-NUMBER-IGNORED')
+	public function testTheGeneratedTailFollowsTheDeclaredHops(): Void {
+		Assert.equals(HxLayoutWeight.EXPRESSION_BODY, AstPreds.memberTailLayoutWeight(member('function f(): Void g();')));
+		Assert.equals(HxLayoutWeight.EXPRESSION_BODY, AstPreds.memberTailLayoutWeight(member('final function f(): Void g();')));
+		Assert.equals(0, AstPreds.memberTailLayoutWeight(member('function f() {}')));
+		Assert.equals(0, AstPreds.memberTailLayoutWeight(member('var x: Int;')));
+		Assert.equals(0, AstPreds.memberTailLayoutWeight(member('function #if a f #else g #end() return 1;')), 'a conditional name');
+		Assert.equals(HxLayoutWeight.EXPRESSION_BODY, AstPreds.topLevelTailLayoutWeight(topLevel('function f(): Void g();')));
+		Assert.equals(0, AstPreds.topLevelTailLayoutWeight(topLevel('function f() {}')));
+		Assert.equals(0, AstPreds.topLevelTailLayoutWeight(topLevel('class C {}')));
+	}
+
+	/** The bounded weight answers no more than its cap. */
+	@:pin('control')
+	@:killer('M-WEIGHT-UPTO-UNCLAMPED')
+	public function testTheBoundedWeightStopsAtItsCap(): Void {
+		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeightUpTo(argument('f(x)'), HxLayoutWeight.EXPRESSION));
+		Assert.equals(HxLayoutWeight.ATOM, AstPreds.exprLayoutWeightUpTo(argument('keys - 1'), HxLayoutWeight.ATOM));
+		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeightUpTo(argument('keys - 1'), HxLayoutWeight.CALL));
+	}
+
+	/**
+	 * The differential census: the reflective weights and the generated ones on every expression, metadata and declaration
+	 * of this repository, the Pony tree and the formatter fork, in the plain, trivia and spans families. The only difference
+	 * allowed is a call below the reflective walk's depth cap, which the generated walk still finds.
+	 */
+	@:pin('guard')
+	public function testTheGeneratedWeightAgreesWithTheReflectiveOne(): Void {
+		final census: HxLayoutWeightCensus = new HxLayoutWeightCensus();
+		census.run(HxLayoutWeightCensus.corpus());
+		Assert.same([], census.diffs.slice(0, CENSUS_SHOWN), '${census.diffs.length} differences');
+		Assert.isTrue(census.nodes > 0);
+	}
+
 	private static function metaWeight(meta: String): Int {
 		final decl: HxMemberDecl = member('$meta var x: Int;');
 		final first: HxMetadata = decl.meta[0];
@@ -105,6 +178,10 @@ class HxLayoutWeightTest extends Test {
 			case MetaCall(c): c.args[0];
 			case _: throw 'no argument';
 		};
+	}
+
+	private static function generatedMetaWeight(meta: String): Int {
+		return AstPreds.metadataLayoutWeight(member('$meta var x: Int;').meta[0]);
 	}
 
 }

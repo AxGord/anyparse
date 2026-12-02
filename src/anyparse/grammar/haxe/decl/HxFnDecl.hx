@@ -66,6 +66,7 @@ typedef HxFnDecl = {
 	@:fmt(leftCurly('blockLeftCurly'), bodyPolicyForCtor('UntypedBlockBody', 'untypedBody'), bodyPolicyForCtor('ExprBody', 'functionBody'),
 		metaBlockGlue('ExprBody', 'MetaExpr', 'BlockExpr'),
 		statementIfBody('IfExpr', 'thenBranch', 'elseBranch', 'ExprBody', 'BlockExpr', 'SwitchExpr', 'SwitchExprBare'))
+	@:weightTail
 	var body: HxFnBody;
 
 }

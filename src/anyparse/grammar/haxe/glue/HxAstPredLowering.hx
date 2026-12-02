@@ -10,6 +10,7 @@ import anyparse.macro.MacroNames.*;
 import anyparse.macro.MetaInspect;
 import anyparse.macro.ShapeBuilder;
 import anyparse.macro.TriviaTypeSynth;
+import anyparse.macro.WeightLowering;
 import haxe.macro.Context;
 import haxe.macro.Expr;
 
@@ -401,7 +402,16 @@ final class HxAstPredLowering extends AstPredLowering {
 			),
 			exprIsPathField(),
 			interpStringIsPlainField()
-		].concat(new HxCasePredLowering(_shape, _mode).generate());
+		].concat(new HxCasePredLowering(_shape, _mode).generate()).concat(new WeightLowering(_shape, _mode).generate(
+			[
+				{ rule: HX_EXPR, name: 'exprLayoutWeight' },
+				{ rule: HX_METADATA, name: 'metadataLayoutWeight' }
+			],
+			[
+				{ rule: HX_MEMBER_DECL, name: 'memberTailLayoutWeight' },
+				{ rule: HX_TOP_LEVEL_DECL, name: 'topLevelTailLayoutWeight' }
+			]
+		));
 	}
 
 	/**
