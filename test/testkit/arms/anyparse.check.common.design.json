@@ -2188,6 +2188,38 @@
 			"note": "a callback the function may call twice in one run is not told apart from one called at two exclusive sites"
 		},
 		{
+			"name": "M-COP-PLACE-ROOTED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "placeOf",
+			"find": "ModuleScan.classpathPath(graph.treeOf(file), file)",
+			"replace": "file",
+			"note": "an unresolved call's place is spelled by the root its file was read under, so one finding reads differently in every tree"
+		},
+		{
+			"name": "M-COP-PATH-ROOTED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "callersReason",
+			"find": "${ModuleScan.classpathPath(site.unit.tree, file)} is outside",
+			"replace": "$file is outside",
+			"note": "a caller outside the run is named by the root it was read under, so one finding reads differently in every tree"
+		},
+		{
+			"name": "M-COP-CARRIER-ROOTED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "run",
+			"find": "'${ModuleScan.classpathPath(site.unit.tree, file)}:",
+			"replace": "'$file:",
+			"note": "the finding naming the folding fix quotes its file by the root it was read under"
+		},
+		{
+			"name": "M-COP-CALLER-FILE-ROOTED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "callerOf",
+			"find": "ModuleScan.classpathPath(tree, site.unit.file)",
+			"replace": "site.unit.file",
+			"note": "a caller outside any function is labelled by the root its file was read under"
+		},
+		{
 			"name": "M-COP-PURITY-SKIPPED",
 			"type": "anyparse.check.common.design.CallbackScan",
 			"method": "handoffOf",

@@ -17,6 +17,7 @@ import anyparse.check.scan.CheckScan;
 import anyparse.ds.Set;
 import anyparse.query.CallGraph;
 import anyparse.query.IndexScope;
+import anyparse.query.ModuleScan;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
@@ -98,7 +99,7 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 			final edits: Null<Array<CrossFileEdits>> = verdict.edits;
 			if (first && edits != null) {
 				_plans[CheckScan.spanKey(file, span)] = edits;
-				carriers[id] = '$file:${site.unit.source.lineOf(span.from)}';
+				carriers[id] = '${ModuleScan.classpathPath(site.unit.tree, file)}:${site.unit.source.lineOf(span.from)}';
 			}
 			// one finding carries the fold of the whole function; every other one names it rather than staying silent
 			final carrier: Null<String> = first ? null : carriers[id];
@@ -202,7 +203,7 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 			final label: String = CallbackScan.callerOf(site, seams);
 			final file: String = site.unit.file;
 			if (file == callee.unit.file && TreePath.covers(callee.fn, site.call.span)) return 'it calls itself';
-			if (!inRun.has(file)) return 'the caller $label in $file is outside the lint run';
+			if (!inRun.has(file)) return 'the caller $label in ${ModuleScan.classpathPath(site.unit.tree, file)} is outside the lint run';
 			final mine: Array<StoringSetter> = setters[site.call] ?? [];
 			for (slot in slots) {
 				final why: Null<String> = argumentReason(site, slot, mine, label, seams);

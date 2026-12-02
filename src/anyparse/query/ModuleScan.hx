@@ -235,6 +235,18 @@ final class ModuleScan {
 		return names.length > 0 && moduleMetaNamed(tree, plugin.metaShape().metaKinds, plugin.refShape().conditionalMemberKind, names);
 	}
 
+	/**
+	 * `file` named from its class path: the package directories and the file name (`pkg/sub/Name.hx`), whatever root the
+	 * file was read under — the one spelling a finding can quote a file by that no scratch or worktree root changes.
+	 * A file whose path does not end in its own package directories is returned as spelled.
+	 */
+	public static function classpathPath(root: Null<QueryNode>, file: String): String {
+		final spelled: String = file.replace('\\', '/');
+		final pkg: String = root == null ? '' : packageOf(root);
+		final tail: String = (pkg == '' ? '' : pkg.replace('.', '/') + '/') + spelled.substr(spelled.lastIndexOf('/') + 1);
+		return spelled == tail || spelled.endsWith('/$tail') ? tail : file;
+	}
+
 	/** Whether the file carries a `package` declaration whose span the grammar did not record. */
 	private static function hasSpanlessPackage(root: QueryNode): Bool {
 		return root.children.exists(c -> PACKAGE_DECL_KINDS.contains(c.kind) && c.span == null);

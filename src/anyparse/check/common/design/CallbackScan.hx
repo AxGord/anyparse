@@ -7,6 +7,7 @@ import anyparse.query.BranchPaths;
 import anyparse.query.CallGraph;
 import anyparse.query.Constructs;
 import anyparse.query.MemberKinds;
+import anyparse.query.ModuleScan;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
@@ -311,9 +312,10 @@ final class CallbackScan {
 
 	/** `Type.function` of the function holding `site`'s call, or its file. */
 	public static function callerOf(site: CallSite, seams: CallbackSeams): String {
-		final fnName: Null<String> = enclosing(site.call, site.unit.tree, seams.functions)?.name;
-		final ownerName: Null<String> = enclosing(site.call, site.unit.tree, seams.containers)?.name;
-		return fnName == null || ownerName == null ? site.unit.file : '$ownerName.$fnName';
+		final tree: QueryNode = site.unit.tree;
+		final fnName: Null<String> = enclosing(site.call, tree, seams.functions)?.name;
+		final ownerName: Null<String> = enclosing(site.call, tree, seams.containers)?.name;
+		return fnName == null || ownerName == null ? ModuleScan.classpathPath(tree, site.unit.file) : '$ownerName.$fnName';
 	}
 
 	/** `file` as the graph holds it, or null. */
@@ -600,7 +602,8 @@ final class CallbackScan {
 	/** `<file>:<line>` of `at`, for a reason. */
 	private static function placeOf(graph: CallGraph, file: String, at: Null<Span>): String {
 		final source: String = graph.sourceOf(file) ?? '';
-		return at == null ? file : '$file:${source.lineOf(at.from)}';
+		final named: String = ModuleScan.classpathPath(graph.treeOf(file), file);
+		return at == null ? named : '$named:${source.lineOf(at.from)}';
 	}
 
 	/** Whether `node` only wraps its one child: an expression body, a block or a statement of one. */
