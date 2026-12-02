@@ -697,6 +697,8 @@ class CrossRenameMemberSliceTest extends Test {
 	 * lexically, in one file, and cannot see that declaration, so the index is asked instead. The
 	 * sibling class that inherits nothing still renames, so the input satisfies neither half.
 	 */
+	@:pin('control')
+	@:killer('M-CRM-RETURN-TYPE-NEVER-SOURCE')
 	public function testExpectedReturnLeavesAnInheritedShadowAlone(): Void {
 		final a: String = 'enum abstract Colour(Int) {\n\tvar SAME = 0;\n\tvar RED = 1;\n}';
 		final base: String = 'class Base {\n\tpublic var SAME:Colour = Colour.RED;\n\tpublic function new() {}\n}';

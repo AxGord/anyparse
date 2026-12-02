@@ -407,6 +407,13 @@ interface Constructs {
 	/** The value of `chosen` where `condition` holds and of `otherwise` where it does not, all three expressions. */
 	public function choice(condition: Built, chosen: Built, otherwise: Built): Null<Built>;
 
+	/**
+	 * The value of `matched` where `subject`, a list, holds exactly `binders.length` elements, each bound in order to the
+	 * name at its position in `binders`, and of `otherwise` where it does not; `subject` is evaluated once, all three are
+	 * expressions. Null where the grammar matches no list against a fixed-length shape.
+	 */
+	public function listMatch(subject: Built, binders: Array<String>, matched: Built, otherwise: Built): Null<Built>;
+
 	/** The integer literal of `value`. */
 	public function integer(value: Int): Null<Built>;
 

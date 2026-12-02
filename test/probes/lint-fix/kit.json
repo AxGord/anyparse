@@ -1170,7 +1170,7 @@
 			"expect": {
 				"exit": 3,
 				"out": "e3b0c44298fc1c14",
-				"err": "779796f71d92c7b5",
+				"err": "3f0b04a13f783bb0",
 				"files": "90fc96979480c2c1",
 				"compiles": [
 					true,
@@ -1712,7 +1712,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "32dd117f4f6bcf47",
+				"err": "67aa2caaf0bb79c9",
 				"files": "5ac73425cffbf6fb",
 				"compiles": [
 					false,
@@ -3534,7 +3534,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "3b6bb6ebfdd0e865",
+				"err": "044f751e3d1384de",
 				"files": "76bedd72fe22d0dd",
 				"compiles": [
 					false,
@@ -3564,7 +3564,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "816b9ccb77f9313f",
+				"err": "55ad8ad9904fd2f4",
 				"files": "a12790452d759eb9",
 				"compiles": [
 					false,
@@ -3594,7 +3594,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "ef9005dcc4c59532",
+				"err": "4ed15d33d0e0efa7",
 				"files": "12ac10f37b42d453",
 				"compiles": [
 					false,

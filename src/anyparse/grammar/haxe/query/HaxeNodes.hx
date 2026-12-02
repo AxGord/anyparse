@@ -13,7 +13,9 @@ import anyparse.grammar.haxe.lit.HxStringSegment;
 import anyparse.grammar.haxe.lit.HxWordLit;
 import anyparse.grammar.haxe.meta.HxMemberModifier;
 import anyparse.grammar.haxe.meta.HxMetadata;
+import anyparse.grammar.haxe.stmt.HxCasePatternBody;
 import anyparse.grammar.haxe.stmt.HxStatement;
+import anyparse.grammar.haxe.stmt.HxSwitchCase;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
 import anyparse.grammar.haxe.trivia.Pairs.HxArrowFnTypeT;
 import anyparse.grammar.haxe.trivia.Pairs.HxArrowParamT;
@@ -305,6 +307,33 @@ final class HaxeNodes {
 			case Divide: DivAssign(target, value);
 			case Remainder: ModAssign(target, value);
 		};
+	}
+
+	/** `switch subject { case [binders]: matched; case wildcard: otherwise; }`: a list matched against one exact length. */
+	public static function listMatchExpr(
+		subject: HxExprT, binders: Array<String>, matched: HxExprT, wildcard: String, otherwise: HxExprT
+	): HxExprT {
+		final shape: HxCasePatternBody = HxCasePatternBody.Plain(HxExpr.ArrayExpr(binders.map(binder -> HxExpr.IdentExpr(binder))));
+		final made: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.SwitchExprBare({
+			expr: HxExpr.BoolLit(true),
+			cases: [
+				HxSwitchCase.CaseBranch({ patterns: [{ expr: shape, guard: null }], body: [HxStatement.EmptyStmt] }),
+				HxSwitchCase.CaseBranch({
+					patterns: [{ expr: HxCasePatternBody.Plain(HxExpr.IdentExpr(wildcard)), guard: null }],
+					body: [HxStatement.EmptyStmt]
+				})
+			]
+		}));
+		switch made {
+			case SwitchExprBare(stmt):
+				stmt.expr = subject;
+				for (i => value in [matched, otherwise]) switch stmt.cases[i].node {
+					case CaseBranch(branch): branch.body[0].node = exprStmt(value);
+					case _:
+				}
+			case _:
+		}
+		return made;
 	}
 
 	/** The array literal holding `items` in order. */

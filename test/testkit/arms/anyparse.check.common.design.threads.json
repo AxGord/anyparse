@@ -1311,8 +1311,8 @@
 			"name": "M-TS-DEADCATCH-FIELD",
 			"type": "anyparse.check.common.design.threads.DeadCatches",
 			"method": "throwsNothing",
-			"find": "return node.children.length == 1 && node.children[0].kind == _shape.callKind",
-			"replace": "return true || node.children.length == 1 && node.children[0].kind == _shape.callKind",
+			"find": "return switch node.children {\n\t\t\tcase [only]:\n\t\t\t\tonly.kind == _shape.callKind",
+			"replace": "return true || switch node.children {\n\t\t\tcase [only]:\n\t\t\t\tonly.kind == _shape.callKind",
 			"note": "a field read off any value cannot throw"
 		},
 		{
@@ -1570,7 +1570,7 @@
 			"name": "M-TS-EXH-ISVAR-SELF",
 			"type": "anyparse.check.common.design.threads.ExhaustiveSwitches",
 			"method": "getterHolds",
-			"find": "readsOwnField(r.children[0], getter, member)",
+			"find": "readsOwnField(only, getter, member)",
 			"replace": "false",
 			"note": "a getter returning the member's own stored field holds values through the judging cycle, its writes never read"
 		},

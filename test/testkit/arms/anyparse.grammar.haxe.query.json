@@ -990,6 +990,14 @@
 			"find": "member.modifiers.length == 0 && switch",
 			"replace": "switch",
 			"note": "a field with a visibility modifier is accepted, which a structure does not take"
+		},
+		{
+			"name": "M-CONSTRUCTS-LIST-MATCH-WILDCARD-BINDER",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "listMatch",
+			"find": "|| binder == wildcard ",
+			"replace": "",
+			"note": "the wildcard is taken as a binder, so a list match binds nothing where it names an element"
 		}
 	]
 }

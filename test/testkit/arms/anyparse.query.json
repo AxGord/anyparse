@@ -18390,6 +18390,13 @@
 			"method": "nominalOf",
 			"force": "null",
 			"note": "no slot type is ever named, so every guard keeps its comparison and the capture rule rewrites nothing"
+		},
+		{
+			"name": "M-CRM-RETURN-TYPE-NEVER-SOURCE",
+			"type": "anyparse.query.CrossRenameMember",
+			"method": "returnsSourceType",
+			"force": "false",
+			"note": "no function return type is taken to resolve to the renamed member's type, so a bare value returned under it is never renamed"
 		}
 	]
 }

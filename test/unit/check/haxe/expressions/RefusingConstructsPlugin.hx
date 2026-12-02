@@ -269,6 +269,10 @@ final class RefusingConstructs implements Constructs {
 		return _fields ? null : _inner.choice(condition, chosen, otherwise);
 	}
 
+	public function listMatch(subject: Built, binders: Array<String>, matched: Built, otherwise: Built): Null<Built> {
+		return _fields ? null : _inner.listMatch(subject, binders, matched, otherwise);
+	}
+
 	public function integer(value: Int): Null<Built> {
 		return _fields ? null : _inner.integer(value);
 	}

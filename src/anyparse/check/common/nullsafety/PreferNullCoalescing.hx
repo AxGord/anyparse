@@ -219,9 +219,11 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 	}
 
 	private static function isWildcardPattern(pattern: QueryNode, shape: RefShape): Bool {
-		return pattern.children.length == 1
-			&& pattern.children[0].kind == shape.identKind
-			&& pattern.children[0].name == shape.wildcardPatternName;
+		return switch pattern.children {
+			case [only]:
+				only.kind == shape.identKind && only.name == shape.wildcardPatternName;
+			case _: false;
+		};
 	}
 
 	/** Whether `node`'s subtree contains any of `unsafeKinds` (a binding-write or a call). */

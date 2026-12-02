@@ -198,7 +198,11 @@ final class ReachBuildsCache {
 
 	/** Whether every `[file, stat]` pair of `stats` names a file whose size and modification time are as recorded. */
 	private static function statsHold(stats: Array<Array<String>>): Bool {
-		return stats.foreach(pair -> pair.length == 2 && pair[1] != '' && statOf(pair[0]) == pair[1]);
+		return stats.foreach(pair -> switch pair {
+			case [first, second]:
+				second != '' && statOf(first) == second;
+			case _: false;
+		});
 	}
 
 	/** The builds `record` holds, every library source read and checked against its hash; null for any field of no shape. */

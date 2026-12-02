@@ -688,7 +688,11 @@ final class UnusedPrivate extends RuleBase implements ConfigAware implements Fra
 
 	/** Whether a `FnMember`'s only child is an empty block body (no params, no statements). */
 	private static function isEmptyCtorBody(node: QueryNode, shape: RefShape): Bool {
-		return node.children.length == 1 && node.children[0].kind == shape.blockBodyKind && node.children[0].children.length == 0;
+		return switch node.children {
+			case [only]:
+				only.kind == shape.blockBodyKind && only.children.length == 0;
+			case _: false;
+		};
 	}
 
 	/** Whether `kind` is the plain method member — a method form other than the `final`-modified one. */

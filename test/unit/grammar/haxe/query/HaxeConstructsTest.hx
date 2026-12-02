@@ -956,6 +956,33 @@ class HaxeConstructsTest extends Test {
 		Assert.equals(Case, constructs().copied(source, new Span(0, source.length), Case)?.kind);
 	}
 
+	/**
+	 * A list match binds each element of an exact-length list to its name; a
+	 * binder that is no fresh name, or a part that is no expression, fails.
+	 */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-LIST-MATCH-WILDCARD-BINDER')
+	public function testAListMatchBindsEachElementOfAnExactLength(): Void {
+		final build: Constructs = constructs();
+		final no: Built = sure(build.boolean(false));
+		Assert.equals(
+			'switch a.b {\n\tcase [only]:\n\t\tonly.x && only.y;\n\tcase _: false;\n}',
+			build.listMatch(copied(build, 'a.b'), ['only'], copied(build, 'only.x && only.y'), no)?.text
+		);
+		Assert.equals(
+			'switch a {\n\tcase [first, second]: first < second;\n\tcase _: false;\n}',
+			build.listMatch(copied(build, 'a'), ['first', 'second'], copied(build, 'first < second'), no)?.text
+		);
+		Assert.equals(Expression, build.listMatch(copied(build, 'a'), ['only'], copied(build, 'only'), no)?.kind);
+		Assert.isNull(build.listMatch(copied(build, 'a'), ['_'], copied(build, 'p'), no), 'the wildcard binds nothing');
+		Assert.isNull(build.listMatch(copied(build, 'a'), ['x', 'x'], copied(build, 'x'), no), 'one name binds one element');
+		Assert.isNull(build.listMatch(copied(build, 'a'), [], copied(build, 'p'), no), 'an empty list has no element to bind');
+		Assert.isNull(build.listMatch(copied(build, 'a'), ['a b'], copied(build, 'p'), no), 'a binder is a name');
+		Assert.isNull(
+			build.listMatch(sure(build.typeRef('Int')), ['only'], copied(build, 'only'), no), 'a type reference is no expression'
+		);
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

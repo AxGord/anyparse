@@ -116,13 +116,12 @@ final class CopyPairInference {
 	/** Whether `info` declares `name` once, as an instance field with no accessor code and the written type `written`. */
 	private static function isPlainField(info: TypeDeclInfo, name: String, written: Null<String>, shapes: Shapes): Bool {
 		final found: Array<MemberInfo> = info.members.filter(m -> m.name == name);
-		return found.length == 1
-			&& shapes.fieldKinds.contains(found[0].kind)
-			&& !found[0].hasGetter
-			&& !found[0].hasSetter
-			&& !found[0].guarded
-			&& written != null
-			&& found[0].typeSource == written;
+		return switch found {
+			case [only]:
+				shapes.fieldKinds.contains(only.kind)
+					&& !only.hasGetter && !only.hasSetter && !only.guarded && written != null && only.typeSource == written;
+			case _: false;
+		};
 	}
 
 	/** Whether the method body is the one statement `return new T(f_1, …, f_n)` over `fields`, each read bare or off `this`. */

@@ -112,6 +112,7 @@ class BuiltinFixClassCensusTest extends Test {
 			'identity-map',
 			'null-safety-strict',
 			'prefer-access-meta',
+			'prefer-array-pattern',
 			'prefer-case-guard',
 			'prefer-count',
 			'prefer-enum-abstract',

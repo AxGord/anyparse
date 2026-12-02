@@ -1609,6 +1609,106 @@
 			"find": "if (type == null || real == null || type == real) return false;",
 			"replace": "if (type == null || real == null) return false;",
 			"note": "a real-typed slot moves its literal into the pattern, where the guard was meant to stay"
+		},
+		{
+			"name": "M-APAT-NO-REWRITE",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "rewrite",
+			"force": "null",
+			"note": "a flagged conjunction gets no switch, so the fold writes nothing"
+		},
+		{
+			"name": "M-APAT-SINGLE-READ",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "siteAt",
+			"find": "reads.length < MIN_READS || ",
+			"replace": "",
+			"note": "one element read is folded too, though a name gains nothing there"
+		},
+		{
+			"name": "M-APAT-ANY-SLOT",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "isValueSlot",
+			"force": "true",
+			"note": "a conjunction in any position is taken as a whole value, so an if condition is folded"
+		},
+		{
+			"name": "M-APAT-IMPURE-SUBJECT",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "lengthTest",
+			"find": "NominalTypes.pathOf(subject, s.identKind, s.fieldAccessKind) == null ? null : ",
+			"replace": "",
+			"note": "a list reached through a call is folded, so the switch evaluates once what the source evaluates several times"
+		},
+		{
+			"name": "M-APAT-READ-OUTSIDE",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "readOutside",
+			"force": "false",
+			"note": "an element read after the conjunction no longer holds the fold back"
+		},
+		{
+			"name": "M-APAT-OTHER-INDEX",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "readsOf",
+			"find": "at < 0 || at >= test.count ? null : node.span",
+			"replace": "node.span",
+			"note": "an index past the tested length counts as an element read"
+		},
+		{
+			"name": "M-APAT-WRITE-IN-REST",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "siteAt",
+			"find": "MemberKinds.subtreeContainsAnyKind(operand, s.writeKinds)",
+			"replace": "false",
+			"note": "a rest that writes is folded, though the element it writes is bound once"
+		},
+		{
+			"name": "M-APAT-NOT-ARRAY",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "proved",
+			"find": "s.arrayTypes.contains(nominal(site.subject) ?? '')",
+			"replace": "true",
+			"note": "a list of a type no array pattern matches is folded"
+		},
+		{
+			"name": "M-APAT-COMMENT",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "siteAt",
+			"find": "if (LexicalRegions.commentIntersects(span.from, restSpan.from, regions())) return null;",
+			"replace": "",
+			"note": "a comment in the length test is dropped by the fold"
+		},
+		{
+			"name": "M-APAT-TAKEN-NAME",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "freshBinders",
+			"find": "!MemberKinds.subtreeContainsName(root, c)",
+			"replace": "true",
+			"note": "an element name the file already carries is bound again, shadowing it"
+		},
+		{
+			"name": "M-APAT-SHADOWED-ROOT",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "rebinds",
+			"force": "false",
+			"note": "a rest that rebinds the list's root name is folded, so a lambda's own `p[0]` read becomes the outer element"
+		},
+		{
+			"name": "M-APAT-ASSIGN-SLOT",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "isValueSlot",
+			"find": "parent.kind == s.assignKind && parent.children.length == 2 && last",
+			"replace": "false",
+			"note": "an assigned value is not taken as a whole value, so it is never folded"
+		},
+		{
+			"name": "M-APAT-LAMBDA-SLOT",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "isValueSlot",
+			"find": " || s.lambdaKinds.contains(parent.kind)",
+			"replace": "",
+			"note": "a lambda's body is not taken as a whole value, so it is never folded"
 		}
 	]
 }

@@ -74,8 +74,11 @@ final class DeadCatches {
 	private function throwsNothing(file: String, node: QueryNode): Bool {
 		final kind: String = node.kind;
 		if (kind == _shape.callKind) return nonThrowingCall(file, node);
-		if (kind == _shape.fieldAccessKind)
-			return node.children.length == 1 && node.children[0].kind == _shape.callKind && nonThrowingCall(file, node.children[0]);
+		if (kind == _shape.fieldAccessKind) return switch node.children {
+			case [only]:
+				only.kind == _shape.callKind && nonThrowingCall(file, only);
+			case _: false;
+		};
 		if (kind == _shape.identKind) return node.children.length == 0 && plainRead(file, node);
 		if ((_shape.caseLiteralKinds ?? []).contains(kind) || (_shape.stringLiteralKinds ?? []).contains(kind))
 			return node.children.foreach(c -> inertSegment(c.kind));
@@ -99,7 +102,11 @@ final class DeadCatches {
 		if (name == null || scope == null) return false;
 		final named: Array<QueryNode> = [];
 		BareNames.collectNamed(scope.fn, name, _shape, named);
-		final param: Bool = named.length == 1 && (_shape.paramKinds ?? []).contains(named[0].kind) && scope.fn.children.contains(named[0]);
+		final param: Bool = switch named {
+			case [only]:
+				(_shape.paramKinds ?? []).contains(only.kind) && scope.fn.children.contains(only);
+			case _: false;
+		};
 		if (param || BareNames.localOf(scope.fn, read, _shape, _sequenceKinds) != null) return true;
 		final type: Null<String> = scope.type;
 		return type != null && _graph.types.memberOnChain(type, name) != null && _graph.types.propertyOnChain(type, name) == null;

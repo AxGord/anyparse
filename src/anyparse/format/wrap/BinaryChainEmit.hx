@@ -257,7 +257,11 @@ final class BinaryChainEmit {
 	 * count check it themselves.
 	 */
 	private static inline function isTernaryOps(ops: Array<String>): Bool {
-		return ops.length == 2 && ops[0] == '?' && ops[1] == ':'; // noqa: magic-number
+		return switch ops {
+			case [first, second]:
+				first == '?' && second == ':';
+			case _: false;
+		};
 	}
 
 	/**

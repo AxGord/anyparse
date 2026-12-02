@@ -537,6 +537,11 @@ final class MemberKinds {
 		return node.kind == kind || node.children.exists(c -> subtreeContainsKind(c, kind));
 	}
 
+	/** Whether the subtree rooted at `node` (the root included) holds a node carrying the name `name`, of any kind. */
+	public static function subtreeContainsName(node: QueryNode, name: String): Bool {
+		return node.name == name || node.children.exists(c -> subtreeContainsName(c, name));
+	}
+
 	/**
 	 * Whether the subtree rooted at `node` (the root included) contains a node whose kind is
 	 * in `kinds`; false for an empty `kinds`. The one answer to "does this subtree hold any of

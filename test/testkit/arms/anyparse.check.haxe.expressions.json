@@ -907,7 +907,7 @@
 			"name": "M-INFER-FIELD-TYPE",
 			"type": "anyparse.check.haxe.expressions.CopyPairInference",
 			"method": "isPlainField",
-			"find": "&& found[0].typeSource == written",
+			"find": "&& only.typeSource == written",
 			"replace": "",
 			"note": "a parameter stored into a field of another type, converting it, is taken for a plain copy"
 		},
@@ -915,7 +915,7 @@
 			"name": "M-INFER-FIELD-ACCESSOR",
 			"type": "anyparse.check.haxe.expressions.CopyPairInference",
 			"method": "isPlainField",
-			"find": "&& !found[0].hasSetter",
+			"find": "&& !only.hasSetter",
 			"replace": "",
 			"note": "a store through a setter, which runs code, is taken for a plain store"
 		},

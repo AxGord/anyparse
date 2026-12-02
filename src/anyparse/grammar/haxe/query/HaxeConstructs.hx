@@ -45,6 +45,7 @@ final class HaxeConstructs implements Constructs {
 	/** The name a lambda is written with in place of its body, which is spliced in as the source wrote it. */
 	private static final PLACEHOLDER: String = '_body';
 
+
 	/** What stands between two modifier words. */
 	private static final GAP: String = ' ';
 
@@ -630,6 +631,16 @@ final class HaxeConstructs implements Constructs {
 
 	public function choice(condition: Built, chosen: Built, otherwise: Built): Null<Built> {
 		return operated([condition, chosen, otherwise], CHOICE_KINDS, nodes -> HaxeOperatorNodes.ternaryExpr(nodes[0], nodes[1], nodes[2]));
+	}
+
+	public function listMatch(subject: Built, binders: Array<String>, matched: Built, otherwise: Built): Null<Built> {
+		final wildcard: Null<String> = _plugin.refShape().wildcardPatternName;
+		final nodes: Null<Array<HxExprT>> = expressions([subject, matched, otherwise]);
+		final named: Bool = binders.length > 0
+			&& !binders.exists(binder -> !isName(binder) || binder == wildcard || binders.indexOf(binder) != binders.lastIndexOf(binder));
+		return wildcard == null || nodes == null || !named
+			? null
+			: expressed(HaxeNodes.listMatchExpr(nodes[0], binders, nodes[1], wildcard, nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
 	}
 
 	public function integer(value: Int): Null<Built> {

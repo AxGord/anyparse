@@ -1163,7 +1163,11 @@ final class CrossRenameMember {
 		);
 		if (written == '') return false;
 		final matches: Array<{ file: FileInfo, type: TypeDeclInfo }> = scan.index.resolveTypeRefsFrom(written, scan.file);
-		return matches.length == 1 && matches[0].type.name == scan.target.typeName && matches[0].file.file == scan.cursorFile;
+		return switch matches {
+			case [only]:
+				only.type.name == scan.target.typeName && only.file.file == scan.cursorFile;
+			case _: false;
+		};
 	}
 
 	/**
