@@ -49,7 +49,7 @@ typedef HxConditionalStmt = {
 	@:trivia
 	@:tryparse
 	@:fmt(padLeading, padTrailing, conditionalBodyIndent, elementPerLine,
-		siblingPad('anyparse.format.SiblingShare.padSlot', 'conditionalSiblings'))
+		siblingPad('anyparse.format.SiblingShare.padSlot', 'conditionalSiblings'), markerGapSlots('conditionalMarkerGaps'))
 	@:sep(';', tailRelax, blockEnded('stmtNoSemi', sepStartsElement))
 	var body: Array<HxStatement>;
 
@@ -63,7 +63,7 @@ typedef HxConditionalStmt = {
 	@:trivia
 	@:tryparse
 	@:fmt(padLeading, padTrailing, conditionalBodyIndent, elementPerLine,
-		siblingPad('anyparse.format.SiblingShare.padSlot', 'conditionalSiblings'))
+		siblingPad('anyparse.format.SiblingShare.padSlot', 'conditionalSiblings'), markerGapSlots('conditionalMarkerGaps', 'else'))
 	@:sep(';', tailRelax, blockEnded('stmtNoSemi', sepStartsElement))
 	var elseBody: Null<Array<HxStatement>>;
 

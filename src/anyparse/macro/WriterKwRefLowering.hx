@@ -315,9 +315,18 @@ final class WriterKwRefLowering {
 			: null;
 		final wrapDoc: Null<Expr> = kwRefWrapShape(kw, c, parts, wrapOpenNewlineExpr, wrapOpenTrailingExpr);
 		final doc: Expr = wrapDoc ?? kwRefFinalDoc(kw, c, parts);
-		// `@:fmt(siblingShare(fn, knob))` on a region ctor: the slots of its branches take one decision over the whole region.
+		return regionDecisionsExpr(branch, doc);
+	}
+
+	/**
+	 * A region ctor's Doc with its branches' slots resolved over the whole region: `@:fmt(markerGaps(knob))` its marker-gap
+	 * slots first, then `@:fmt(siblingShare(fn, knob))` lets the slots of its branches take one decision.
+	 */
+	private static function regionDecisionsExpr(branch: ShapeNode, doc: Expr): Expr {
+		final gaps: Null<Array<String>> = branch.fmtReadStringArgs('markerGaps');
+		final gapped: Expr = gaps == null ? doc : macro anyparse.format.RegionMarkerGaps.decide($doc, ${optFieldAccess(gaps[0])});
 		final shared: Null<Array<String>> = branch.fmtReadStringArgs('siblingShare');
-		return shared == null ? doc : macro ${hookFn(shared[0])}($doc, ${optFieldAccess(shared[1])}, opt.lineWidth);
+		return shared == null ? gapped : macro ${hookFn(shared[0])}($gapped, ${optFieldAccess(shared[1])}, opt.lineWidth);
 	}
 
 	/**

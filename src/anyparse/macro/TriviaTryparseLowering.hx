@@ -316,10 +316,15 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 
 		final priorAfterTrailRaw: Expr = _priorAfterTrail ?? macro (null: Null<String>);
 		// A first element led by a comment breaks before it on its own, so its pad has nothing to add on a broken verdict.
+		final markerGaps: Null<Array<String>> = _plan.markerGapSlots();
 		final leadPad: Expr = regionPadSlotExpr(
-			_plan.siblingPad(), macro _padHardline, macro (_arr[0].leadingComments.length > 0 && !_padHardline ? _de() : _dhl()),
+			_plan.siblingPad(), macro _padHardline,
+			markerGapPadExpr(markerGaps, macro (_arr[0].leadingComments.length > 0 && !_padHardline ? _de() : _dhl()), true, macro false),
 			_padLeadingSpaceDoc
 		);
+		// An empty body's one break is the gap between its two markers, which the closing one decides.
+		final emptyBreak: Expr = markerGapPadExpr(markerGaps, macro _dhl(), false, macro false);
+
 		final whileExpr: Expr = triviaTryparseWhileExpr();
 		final assemblyExpr: Expr = triviaTryparseAssemblyExpr();
 		final trailEndsLineDecl: Expr = triviaTryparseTrailEndsLineDecl();
@@ -363,7 +368,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 				// with no statements) still cuddles the captured after-trail
 				// comment to the `:` token before the empty-body base Doc.
 				final _patEmpty: Null<String> = $priorAfterTrailRaw;
-				final _baseEmpty: anyparse.core.Doc = _padLeading && _padTrailing ? _dhl() : _de();
+				final _baseEmpty: anyparse.core.Doc = _padLeading && _padTrailing ? $emptyBreak : _de();
 				// Head -> body seam: an EMPTY tryparse Star contributes no
 				// break of its own (`abstract A(Int) // c` with no from/to
 				// clauses), so the next struct field's `{` would glue onto
@@ -393,6 +398,8 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 				${_cascade.headEmit};
 				${triviaTryparsePriorAfterTrailEmit(_priorAfterTrail)};
 				if (_padLeading && _arr.length > 0) _docs.push($leadPad);
+				// Where the elements begin in `_docs`, for a closing marker-gap slot to measure them.
+				final _bodyFrom: Int = _docs.length;
 				// ω-blockended-trivia-tryparse (Session 3): see comment near
 				// tryparseBlockEndedSepEmit construction. Always declared so
 				// the splice site reads it safely; when sepText is null /
@@ -568,11 +575,12 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 	private function triviaTryparseAssemblyExpr(): Expr {
 		final lastTrailTerminatorEmit: Expr = macro {};
 		// Only the body's shape votes: a line comment that ends the body breaks before the marker without moving its siblings.
+		final brokenTrail: Expr = markerGapPadExpr(_plan.markerGapSlots(), macro _dhl(), false, bodyMultilineExpr());
 		final condTrailPad: Expr = regionPadSlotExpr(
-			_plan.siblingPad(), macro _padHardline, macro _dhl(), macro (_trailEndsLine ? _dhl() : _dt(' '))
+			_plan.siblingPad(), macro _padHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : _dt(' '))
 		);
 		final trailPad: Expr = regionPadSlotExpr(
-			_plan.siblingPad(), macro _padHardline, macro _dhl(), macro (_trailEndsLine ? _dhl() : ${trailPadSpaceDoc()})
+			_plan.siblingPad(), macro _padHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : ${trailPadSpaceDoc()})
 		);
 		final trailDocsExpr: Expr = triviaTryparseTrailDocsExpr();
 		final wrapDispatch: Expr = triviaTryparseWrapDispatchExpr();
@@ -731,6 +739,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 	 * can glue a follower onto a `//` comment.
 	 */
 	private function triviaTryparseWrapDispatchExpr(): Expr {
+		final regionTrailDocs: Expr = regionTrailDocsExpr(_plan.markerGapSlots());
 		return macro {
 			// ω-force-flat-engine sister-coverage: tryparse Star is used
 			// for inner-Star bodies (case bodies, `HxConditionalDecl.body`)
@@ -750,7 +759,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 				// surrounding indent. `_trailDocs` (orphan trail comments)
 				// is empty for cond-comp bodies but appended defensively
 				// inside the nest to preserve the pre-policy ordering.
-				for (_d in _trailDocs) _docs.push(_d);
+				$regionTrailDocs;
 				// ω-line-comment-directive-break: under AlignedIncrease the close
 				// marker's pad is held OUT of `_docs` so the marker renders at the
 				// surrounding indent. The break a line comment forces must ride the
@@ -762,14 +771,18 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 				final _nested: anyparse.core.Doc = _dn(_cols, _dc(_docs));
 				_dwb(_condTrailPad != null ? _dc([_nested, _condTrailPad]) : _nested);
 			} else {
-				for (_d in _trailDocs) _docs.push(_d);
+				$regionTrailDocs;
 				// ω-cond-comp-branch-trail: the padTrailing pad (the newline before
 				// the `#end`/`#else` close marker) was deferred past the orphan
 				// trail comments so the marker lands on its own line instead of
 				// being commented out by a trailing `//` line comment.
 				if (_padTrailing && _trailLC.length > 0 && _arr.length > 0) {
 					_lineTrailBroken = _padHardline || _trailEndsLine;
-					_docs.push(_lineTrailBroken ? _dhl() : ${trailPadSpaceDoc()});
+					_docs.push(
+						_lineTrailBroken
+							? ${markerGapPadExpr(_plan.markerGapSlots(), macro _dhl(), false, macro true)}
+							: ${trailPadSpaceDoc()}
+					);
 				}
 				// ω-line-comment-directive-break: an arm that emits NO pad at all
 				// (an EMPTY body holding only comments) still owes the break. The

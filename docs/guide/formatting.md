@@ -225,6 +225,17 @@ branch opens and closes on lines of its own. `off` lets each branch decide alone
 { "sameLine": { "conditionalSiblings": "off" } }
 ```
 
+## Blank lines beside `#if` markers: `emptyLines.conditionalsEmptyLines`
+
+`afterIf`, `beforeElse`, `afterElse`, `beforeEnd`: exact blank-line counts after `#if` / `#elseif`, before `#elseif` /
+`#else`, after `#else` and before `#end`, in a region of members or statements. All `0` by default, so markers stay
+tight to the code beside them. `multilineOnly: true` (an hxq extension) applies them only to a region with a branch
+that spans several lines (several members, or a method with a block body); a region of one-line branches stays tight.
+
+```json
+{ "emptyLines": { "conditionalsEmptyLines": { "beforeElse": 1, "afterElse": 1, "multilineOnly": true } } }
+```
+
 ## Blank lines at the edges of a documented type: `emptyLines.<kind>.beginTypeIfDocComments`
 
 `beginTypeIfDocComments` / `endTypeIfDocComments` in `enumEmptyLines`, `typedefEmptyLines` and `enumAbstractEmptyLines`:

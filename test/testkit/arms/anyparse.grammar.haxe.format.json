@@ -704,6 +704,14 @@
 			"find": "if (section.metadataInlineMaxWeight != null) opt.metadataInlineMaxWeight = section.metadataInlineMaxWeight;",
 			"replace": "",
 			"note": "lineEnds.metadataInlineMaxWeight never reaches the writer option"
+		},
+		{
+			"name": "M-COND-EMPTY-LINES-AFTER-IF-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyConditionalsEmptyLines",
+			"find": "cond.afterIf ?? 0,",
+			"replace": "0,",
+			"note": "emptyLines.conditionalsEmptyLines.afterIf is never read, so #if stays tight to its body"
 		}
 	]
 }

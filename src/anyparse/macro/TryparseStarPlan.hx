@@ -47,6 +47,9 @@ final class TryparseStarPlan extends StarPlan {
 
 	public inline function siblingPad(): Null<Array<String>> return _meta.args('siblingPad');
 
+	/** `@:fmt(markerGapSlots('<knob>'[, 'else']))`: the marker gap record its pads put slots for; `else` marks the `#else` body. */
+	public inline function markerGapSlots(): Null<Array<String>> return _meta.args('markerGapSlots');
+
 	/** `@:fmt(metaLineEndInline)`: a metadata run inside a declaration, which never breaks. */
 	public inline function metaLineEndInline(): Bool return _meta.flag('metaLineEndInline');
 

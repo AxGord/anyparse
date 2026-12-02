@@ -501,6 +501,41 @@ final class WriterLoweringSupport {
 	}
 
 	/**
+	 * A region body's broken pad with the slot of its marker's blank lines (`anyparse.format.RegionMarkerGaps`), when the
+	 * body carries `@:fmt(markerGapSlots(knob[, 'else']))`: after the pad that opens the body (`lead`), before the one that
+	 * closes it, whose slot carries `multiline`. The pad alone when the record sets no count, so the Doc is then the one
+	 * without slots.
+	 */
+	private static function markerGapPadExpr(markerGapSlots: Null<Array<String>>, broken: Expr, lead: Bool, multiline: Expr): Expr {
+		if (markerGapSlots == null) return broken;
+		final gaps: Expr = optFieldAccess(markerGapSlots[0]);
+		final elseBody: Bool = markerGapSlots.length > 1 && markerGapSlots[1] == 'else';
+		return lead
+			? macro ($gaps.active ? _dc([$broken, anyparse.format.RegionMarkerGaps.leadSlot($v{elseBody})]) : $broken)
+			: macro ($gaps.active ? _dc([anyparse.format.RegionMarkerGaps.trailSlot($multiline), $broken]) : $broken);
+	}
+
+	/**
+	 * A tryparse body's orphan comments pushed into `_docs`; a region body that holds nothing else closes them with its
+	 * closing marker-gap slot, since it has no pad to carry one, so the region's last closing slot stays its own. It puts
+	 * no opening slot: a blank between a marker and a branch of comments alone does not survive the re-parse.
+	 */
+	private static function regionTrailDocsExpr(markerGapSlots: Null<Array<String>>): Expr {
+		final push: Expr = macro for (_d in _trailDocs) _docs.push(_d);
+		if (markerGapSlots == null) return push;
+		final gaps: Expr = optFieldAccess(markerGapSlots[0]);
+		return macro {
+			$push;
+			if (_arr.length == 0 && _padTrailing && $gaps.active) _docs.push(anyparse.format.RegionMarkerGaps.trailSlot(false));
+		};
+	}
+
+	/** Whether the elements a tryparse body wrote since `_bodyFrom` span several lines: more than one, or one holding a forced break. */
+	private static function bodyMultilineExpr(): Expr {
+		return macro (_arr.length > 1 || anyparse.format.wrap.WrapList.flatLength(_dc(_docs.slice(_bodyFrom))) < 0);
+	}
+
+	/**
 	 * The runtime test that a `#if` region body carrying `@:fmt(conditionalBodyIndent)` nests one level past its markers:
 	 * `opt.conditionalPolicy` is AlignedIncrease or AlignedDecrease. Both writers ask it, so a body indents alike in each.
 	 */

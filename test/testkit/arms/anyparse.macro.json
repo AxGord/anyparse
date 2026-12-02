@@ -2592,7 +2592,7 @@
 		{
 			"name": "M-COND-REGION-UNSHARED",
 			"type": "anyparse.macro.WriterKwRefLowering",
-			"method": "lowerKwRefBranch",
+			"method": "regionDecisionsExpr",
 			"find": "final shared: Null<Array<String>> = branch.fmtReadStringArgs('siblingShare');",
 			"replace": "final shared: Null<Array<String>> = null;",
 			"note": "the pad slots of a #if region's branches reach the renderer undecided, so each branch keeps the glued form and a broken branch sits beside one-line ones"
@@ -4191,6 +4191,60 @@
 			"find": "return macro _setBracketChainRefused($optExpr, false, opt);",
 			"replace": "return optExpr;",
 			"note": "a then-branch write keeps the link's bracket refusal, so an all-`[` value-if that is the link's value ladders"
+		},
+		{
+			"name": "M-MARKER-GAPS-UNDECIDED",
+			"type": "anyparse.macro.WriterKwRefLowering",
+			"method": "regionDecisionsExpr",
+			"find": "final gaps: Null<Array<String>> = branch.fmtReadStringArgs('markerGaps');",
+			"replace": "final gaps: Null<Array<String>> = null;",
+			"note": "no region resolves its marker-gap slots, so every marker stays tight whatever conditionalsEmptyLines sets"
+		},
+		{
+			"name": "M-MARKER-GAP-ELSE-LEAD",
+			"type": "anyparse.macro.WriterLoweringSupport",
+			"method": "markerGapPadExpr",
+			"find": "final elseBody: Bool = markerGapSlots.length > 1 && markerGapSlots[1] == 'else';",
+			"replace": "final elseBody: Bool = false;",
+			"note": "the #else body opens with the afterIf count instead of afterElse"
+		},
+		{
+			"name": "M-MARKER-GAP-BODY-ONE-LINE",
+			"type": "anyparse.macro.WriterLoweringSupport",
+			"method": "bodyMultilineExpr",
+			"force": "macro false",
+			"note": "every branch reads as one line, so under multilineOnly a region with a several-member or multi-line branch stays tight"
+		},
+		{
+			"name": "M-MARKER-GAP-EMPTY-BRANCH",
+			"type": "anyparse.macro.TriviaTryparseLowering",
+			"method": "triviaTryparseMainExpr",
+			"find": "final emptyBreak: Expr = markerGapPadExpr(markerGaps, macro _dhl(), false, macro false);",
+			"replace": "final emptyBreak: Expr = macro _dhl();",
+			"note": "an empty branch puts no slot, so the gap between its two markers ignores the closing marker count"
+		},
+		{
+			"name": "M-MARKER-GAP-COND-TRAIL-HELD",
+			"type": "anyparse.macro.TriviaTryparseLowering",
+			"method": "triviaTryparseAssemblyExpr",
+			"find": "_plan.siblingPad(), macro _padHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : _dt(' '))",
+			"replace": "_plan.siblingPad(), macro _padHardline, macro _dhl(), macro (_trailEndsLine ? _dhl() : _dt(' '))",
+			"note": "under a nesting conditionalPolicy the closing pad held outside the body's nest puts no slot, so a body closes tight to #else"
+		},
+		{
+			"name": "M-MARKER-GAP-COMMENT-TRAIL",
+			"type": "anyparse.macro.TriviaTryparseLowering",
+			"method": "triviaTryparseWrapDispatchExpr",
+			"find": "? ${markerGapPadExpr(_plan.markerGapSlots(), macro _dhl(), false, macro true)}",
+			"replace": "? _dhl()",
+			"note": "a body ending in an own-line comment closes with no slot, so the marker after the comment stays tight"
+		},
+		{
+			"name": "M-MARKER-GAP-COMMENT-ONLY",
+			"type": "anyparse.macro.WriterLoweringSupport",
+			"method": "regionTrailDocsExpr",
+			"force": "macro for (_d in _trailDocs) _docs.push(_d)",
+			"note": "a branch of comments alone puts no closing slot, so the branch before it reads beforeEnd and the one after its comments reads nothing"
 		}
 	]
 }

@@ -16,6 +16,7 @@ import anyparse.format.MetadataLineEndPolicy;
 import anyparse.format.OperatorSpacing;
 import anyparse.format.OptionalSemicolon;
 import anyparse.format.RegionGaps;
+import anyparse.format.RegionMarkerGaps;
 import anyparse.format.RightCurlyPlacement;
 import anyparse.format.SameLinePolicy;
 import anyparse.format.SiblingPolicy;
@@ -125,6 +126,9 @@ final class HxModuleWriteOptions {
 
 	/** The branches of one `#if` region share their bodies' placement: one branch on lines of its own puts them all there. */
 	public var conditionalSiblings: SiblingPolicy = SiblingPolicy.AnyBreak;
+
+	/** The blank lines between a `#if` region's markers and its branch bodies (`emptyLines.conditionalsEmptyLines`); none by default. */
+	public var conditionalMarkerGaps: RegionMarkerGaps = new RegionMarkerGaps(); // noqa: prefer-final-public-field
 
 	public var expressionCase: BodyPolicy = BodyPolicy.FitLine;
 	public var functionBody: BodyPolicy = BodyPolicy.Next;

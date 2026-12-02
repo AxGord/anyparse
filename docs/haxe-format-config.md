@@ -781,6 +781,33 @@ body Star's `@:fmt(beforeCommentedFields('<knob>'[, '<flag>', '<alt>']))`.
 {"emptyLines": {"enumAbstractEmptyLines": {"existingBetweenFields": "remove", "beforeCommentedFields": 1}}}
 ```
 
+## `emptyLines.conditionalsEmptyLines`
+
+The fork's `ConditionalEmptyLinesConfig`: Int counts, `0` by default, of the blank lines between a
+`#if` region's markers and its branch bodies, for a region of class / abstract / interface members
+and a region of statements. `afterIf` follows `#if <cond>` and `#elseif <cond>`, `beforeElse`
+precedes `#elseif` and `#else`, `afterElse` follows `#else`, `beforeEnd` precedes `#end`. A count is
+exact, as the fork's: `0` keeps the marker tight (a source blank there is dropped), `1` writes one
+blank whatever the source had. An empty branch has one gap between its two markers and takes the
+closing marker's count. A branch of comments alone takes its closing count after its last
+comment but no opening one (a blank between a marker and such a branch's first comment does not
+survive the re-parse today). A member branch ending in an own-line comment takes its closing count
+after the comment; in a statement region that comment belongs to the next marker, so the blank
+lands in front of the comment instead. A nested region spaces its own markers. The fork's `beforeError` /
+`afterError` are not modelled; module-level regions, enum constructors and switch cases are not
+reached yet.
+
+`multilineOnly` (a Bool, `false`) is an anyparse extension: set, the counts apply only to a region
+one of whose branches spans several lines in the output (several members or statements, or one
+written over several lines, such as a method with a block body); a region whose branches are each
+one line stays tight. Runtime: `anyparse.format.RegionMarkerGaps`, its slots put by a body Star's
+`@:fmt(markerGapSlots('<knob>'[, 'else']))` and resolved by the region ctor's
+`@:fmt(markerGaps('<knob>'))`.
+
+```json
+{"emptyLines": {"conditionalsEmptyLines": {"beforeElse": 1, "afterElse": 1, "multilineOnly": true}}}
+```
+
 ## `emptyLines.glueCommentedGroups` / `emptyLines.<kind>.glueCommentedGroups`
 
 anyparse-only, a Bool, `false` by default. At `emptyLines` level it covers class, interface and

@@ -876,6 +876,22 @@
 			"method": "headHasThenOutside",
 			"force": "false",
 			"note": "no then-branch counts as a non-`[`, so every `[` of a mixed value chain hugs its head and a laddered tail follows a glued head"
+		},
+		{
+			"name": "M-MARKER-GAP-LAST-TRAIL",
+			"type": "anyparse.format.RegionMarkerGaps",
+			"method": "decide",
+			"find": "i == lastTrail ? gaps.beforeEnd : gaps.beforeElse",
+			"replace": "gaps.beforeElse",
+			"note": "the last body of a region closes with the beforeElse count, so #end takes the blank meant for #else"
+		},
+		{
+			"name": "M-MARKER-GAP-MULTILINE-ONLY",
+			"type": "anyparse.format.RegionMarkerGaps",
+			"method": "decide",
+			"find": "final applies: Bool = multiline || !gaps.multilineOnly;",
+			"replace": "final applies: Bool = true;",
+			"note": "multilineOnly is ignored, so a region of one-line branches is set off from its markers"
 		}
 	]
 }

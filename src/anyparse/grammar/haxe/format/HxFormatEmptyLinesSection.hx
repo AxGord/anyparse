@@ -3,7 +3,7 @@ package anyparse.grammar.haxe.format;
 /**
  * `emptyLines` section of a haxe-formatter `hxformat.json` config. Only keys whose runtime knob exists on
  * `HxModuleWriteOptions` are modelled; the rest (`finalNewline`, `betweenTypes`, `lineCommentsBetweenTypes`,
- * `afterReturn`, `beforeBlocks`, `conditionalsEmptyLines`, …) are silently dropped by the ByName struct parser's
+ * `afterReturn`, `beforeBlocks`, …) are silently dropped by the ByName struct parser's
  * `UnknownPolicy.Skip` and land with their writer knob.
  * Each modelled key feeds the knob of the same name; every `Int` is an OVERRIDE of the source-captured count,
  * not a floor (`0` strips a blank the source had, `2` emits two the source lacked), except
@@ -18,7 +18,8 @@ package anyparse.grammar.haxe.format;
  * renders through the `@:sep`-Star writer path, not the class-body Star path (the fork's distinct
  * `TypedefFieldsEmptyLinesConfig`), all defaulting to the no-blank baseline. Every type-kind section's `beginType` / `endType`
  * feeds that kind's OWN knob pair (`HaxeFormatConfigLoader.applyTypeBodyEdges`); unset, the source decides. `importAndUsing` feeds
- * `beforeUsing` / `betweenImports` / `betweenImportsLevel` / `beforeType`.
+ * `beforeUsing` / `betweenImports` / `betweenImportsLevel` / `beforeType`. `conditionalsEmptyLines` feeds the one
+ * `conditionalMarkerGaps` record (`HxFormatConditionalsEmptyLinesConfig`).
  *
  * `maxAnywhereInFile` feeds the base `WriteOptions.maxConsecutiveBlanks`, the writer's final-pass cap on
  * consecutive blank lines; the loader never produces the runtime `-1` ("unbounded") sentinel, which is
@@ -68,6 +69,9 @@ typedef HxFormatEmptyLinesSection = {
 
 	@:optional
 	var typedefEmptyLines: HxFormatTypedefEmptyLinesConfig;
+
+	@:optional
+	var conditionalsEmptyLines: HxFormatConditionalsEmptyLinesConfig;
 
 	@:optional
 	var afterPackage: Int;

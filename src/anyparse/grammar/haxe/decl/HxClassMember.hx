@@ -168,7 +168,8 @@ enum HxClassMember {
 	 */
 	@:kw('#if')
 	@:trail('#end')
-	@:fmt(conditionalMarkerDedent, siblingShare('anyparse.format.SiblingShare.decidePads', 'conditionalSiblings'))
+	@:fmt(conditionalMarkerDedent, siblingShare('anyparse.format.SiblingShare.decidePads', 'conditionalSiblings'),
+		markerGaps('conditionalMarkerGaps'))
 	Conditional(inner: HxConditionalMember);
 
 	/**

@@ -9,6 +9,7 @@ import anyparse.format.EmptyCurly;
 import anyparse.format.IndentChar;
 import anyparse.format.KeepEmptyLinesPolicy;
 import anyparse.format.OperatorSpacing;
+import anyparse.format.RegionMarkerGaps;
 import anyparse.format.RightCurlyPlacement;
 import anyparse.format.SameLinePolicy;
 import anyparse.format.TrailingCommaPolicy;
@@ -444,6 +445,7 @@ final class HaxeFormatConfigLoader {
 		applyInterfaceEnumTypedefEmptyLines(section, opt);
 		applyTypeBodyEdges(section, opt);
 		applyTypeBodyAfterDoc(section, opt);
+		applyConditionalsEmptyLines(section, opt);
 		if (section.afterPackage != null) opt.afterPackage = section.afterPackage;
 		if (section.beforePackage != null) opt.beforePackage = section.beforePackage;
 		if (section.afterFileHeaderComment != null) opt.afterFileHeaderComment = section.afterFileHeaderComment;
@@ -989,6 +991,15 @@ final class HaxeFormatConfigLoader {
 		final enumAbstractAfter: Null<HxFormatCommentEmptyLinesPolicy> = section.enumAbstractEmptyLines?.afterFieldsWithDocComments;
 		if (enumAbstractAfter != null)
 			opt.enumAbstractAfterFieldsWithDocComments = HaxeFormatValues.commentEmptyLinesToRuntime(enumAbstractAfter);
+	}
+
+	/** `emptyLines.conditionalsEmptyLines` as the one marker-gap record; an absent key keeps its `0`. */
+	private static function applyConditionalsEmptyLines(section: HxFormatEmptyLinesSection, opt: HxModuleWriteOptions): Void {
+		final cond: Null<HxFormatConditionalsEmptyLinesConfig> = section.conditionalsEmptyLines;
+		if (cond == null) return;
+		opt.conditionalMarkerGaps = new RegionMarkerGaps(
+			cond.afterIf ?? 0, cond.beforeElse ?? 0, cond.afterElse ?? 0, cond.beforeEnd ?? 0, cond.multilineOnly ?? false
+		);
 	}
 
 	private static function applyImportAndUsingEmptyLines(section: HxFormatEmptyLinesSection, opt: HxModuleWriteOptions): Void {
