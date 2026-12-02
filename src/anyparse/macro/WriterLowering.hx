@@ -1337,6 +1337,12 @@ class WriterLowering {
 	private static final TYPE_PARAM_ITEM_COUNT_PRED: String = 'typeParamItemCount';
 
 	/**
+	 * The `AstPreds` name of the counter behind `WrapListOptions.longFormItemCount` — how many elements of a list are declared
+	 * in the long form (`var` / `final`) — read at the trivia sep-Star under `@:fmt(longFormItems)`.
+	 */
+	private static final LONG_FORM_ITEM_COUNT_PRED: String = 'longFormItemCount';
+
+	/**
 	 * The `AstPreds` name of the module-level fact behind `WrapListOptions.moduleOnlyTypedefs` — whether a module's top-level
 	 * elements are all typedefs — read at the EOF Star that carries `@:fmt(statesModuleOnlyTypedefs)`.
 	 */

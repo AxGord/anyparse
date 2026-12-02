@@ -187,7 +187,7 @@ enum HxType {
 		metadataCountsAsDoc('meta', '', '_inTypedefBody', 'typedefMetadataCountsAsDocComment'),
 		beforeCommentedFields('', '_inTypedefBody', 'typedefBeforeCommentedFields'),
 		afterFieldsWithDocComments('', '_inTypedefBody', 'typedefAfterFieldsWithDocComments'), forceMultiInTypedef, keepCurlyBlanks,
-		typedefBodyBlanks, groupRestProbe, trailingComma('trailingCommaAnonTypes'), typeParamItems, moduleOnlyTypedefs)
+		typedefBodyBlanks, groupRestProbe, trailingComma('trailingCommaAnonTypes'), typeParamItems, longFormItems, moduleOnlyTypedefs)
 	Anon(fields: Array<HxAnonMember>);
 
 	@:fmt(clearTypedefContext)

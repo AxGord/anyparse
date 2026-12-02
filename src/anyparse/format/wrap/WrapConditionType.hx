@@ -45,4 +45,7 @@ enum abstract WrapConditionType(Int) from Int to Int {
 	/** A module-level fact, not a measure of the list: every top-level declaration of the module is a typedef. */
 	final ModuleOnlyTypedefs = 16;
 
+	/** The number of the list's items declared in the long form (`var` / `final`), as the grammar counts them. */
+	final LongFormItemCountLargerThan = 17;
+
 }

@@ -446,6 +446,14 @@ a default value is not a type. A typedef body lays out by `anonType`, so "four f
 generic" is an `itemCount >= n` 5 rule beside an `itemCount >= n` 4 + `typeParamItemCount >= n` 1 rule, both
 `onePerLine`. Details: `docs/haxe-format-config.md`.
 
+## Long-form fields: `longFormItemCount >= n`
+
+A wrapping rule of `anonType` or `typedefBody` may count the fields declared in the long form, `var a:Int;` or `final a:Int;`
+(a `?` optional one included, field metadata changing nothing). The short form (`a:Int`, `?a:Int`), a `function` field and a
+`> Base` extension count zero. `{ "cond": "itemCount >= n", "value": 4 }` beside `{ "cond": "longFormItemCount >= n", "value": 1 }`
+in one rule puts four or more fields, one of them long-form, one per line, while three long-form fields and four short-form
+ones keep their line. Without the key nothing moves. Details: `docs/haxe-format-config.md`.
+
 ## Files that hold only typedefs: `moduleOnlyTypedefs`
 
 A wrapping rule of `typedefBody` (or `anonType`) may ask whether the module declares nothing but typedefs: `package`,

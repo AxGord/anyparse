@@ -338,6 +338,11 @@ final class HxAstPredLowering extends AstPredLowering {
 				'Which element of a delimited list is an array comprehension, for `WrapList`\'s `comprehensionItems` axis.'
 			),
 			typeParamItemCountField(),
+			predField(
+				'longFormItemCount', [{ name: 'anonItems', type: macro : Array<Any> }],
+				macro : Int, macro anyparse.grammar.haxe.glue.HxLongFormItems.count(anonItems),
+				'How many elements of a delimited list are declared in the long form, for `WrapList`\'s `longFormItemCount` axis.'
+			),
 			moduleOnlyTypedefsField(),
 			ternaryBranchHoldsMultilineBlockField(),
 			predField(

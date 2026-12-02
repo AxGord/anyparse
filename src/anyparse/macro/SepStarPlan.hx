@@ -22,6 +22,9 @@ final class SepStarPlan extends StarPlan {
 	/** `@:fmt(typeParamItems)`: the list hands its cascade the grammar's count of items whose type carries type parameters. */
 	public inline function typeParamItems(): Bool return _meta.flag('typeParamItems');
 
+	/** `@:fmt(longFormItems)`: the list hands its cascade the grammar's count of items declared in the long form (`var` / `final`). */
+	public inline function longFormItems(): Bool return _meta.flag('longFormItems');
+
 	/** `@:fmt(moduleOnlyTypedefs)`: the list hands its cascade the module-level fact that every top-level declaration is a typedef. */
 	public inline function moduleOnlyTypedefs(): Bool return _meta.flag('moduleOnlyTypedefs');
 

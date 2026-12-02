@@ -318,6 +318,9 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 		// A Star without `@:fmt(typeParamItems)` counts 0, which no `typeParamItemCount >= n` rule with `n >= 1` reads as firing.
 		final typeParamCountCall: Expr = WriterLowering.astPredCallT(WriterLowering.TYPE_PARAM_ITEM_COUNT_PRED, [macro cast _arr]);
 		final typeParamCountExpr: Expr = _plan.typeParamItems() ? typeParamCountCall : macro 0;
+		// Likewise a Star without `@:fmt(longFormItems)` counts 0, which no `longFormItemCount >= n` rule with `n >= 1` reads as firing.
+		final longFormCountCall: Expr = WriterLowering.astPredCallT(WriterLowering.LONG_FORM_ITEM_COUNT_PRED, [macro cast _arr]);
+		final longFormCountExpr: Expr = _plan.longFormItems() ? longFormCountCall : macro 0;
 		// A Star without `@:fmt(moduleOnlyTypedefs)` reads `false`, which no `moduleOnlyTypedefs` rule with value 1 takes as firing.
 		final moduleOnlyTypedefsExpr: Expr = _plan.moduleOnlyTypedefs() ? macro opt._moduleOnlyTypedefs : macro false;
 		return if (_plan.wrapRules() != null) {
@@ -473,6 +476,7 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 						containerItemKinds: _containerKinds,
 						comprehensionItems: _comprehensions,
 						typeParamItemCount: $typeParamCountExpr,
+						longFormItemCount: $longFormCountExpr,
 						moduleOnlyTypedefs: $moduleOnlyTypedefsExpr,
 						redecided: $v{_openText == '{'} && _ignoreEmit
 					}

@@ -1161,6 +1161,14 @@
 			"find": "tailBlockMaxThen > 0 && idx == items.length - 1",
 			"replace": "tailBlockMaxThen > 0",
 			"note": "the branch is not asked to be the else branch, so a wide then literal under a wide key hugs `c ? {` and hides `: x` below it"
+		},
+		{
+			"name": "M-LONG-FORM-COND-OFF",
+			"type": "anyparse.format.wrap.WrapList",
+			"method": "matchesWithLineLengthState",
+			"find": "case LongFormItemCountLargerThan: longFormItemCount >= cond.value;",
+			"replace": "case LongFormItemCountLargerThan: false;",
+			"note": "the longFormItemCount condition never holds, so a list with long-form fields stays on one line"
 		}
 	]
 }

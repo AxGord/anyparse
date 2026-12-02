@@ -172,6 +172,7 @@ read it as a POLARITY, `1` for "the signal holds" and `0` for "it does not". An 
 | `hasContainerItems` | some item is an object / array literal — see below the table |
 | `hasMultilineLambdaItems` | some MULTI-LINE item is a function literal — see below the table |
 | `typeParamItemCount >= n` | at least `n` items declare a type with type parameters — see below the table |
+| `longFormItemCount >= n` | at least `n` fields of an anonymous type are declared with `var` / `final` — see below the table |
 | `moduleOnlyTypedefs` | `value: 1` — every top-level declaration of the module is a typedef; `value: 0` — some is not — see below the table |
 
 Item width is per-construct. For a delimited list (`arrayWrap`, `mapWrap`, `objectLiteral`,
@@ -241,6 +242,17 @@ reads (inline anonymous types in parameters, fields and returns stay on `anonTyp
   { "conditions": [ { "cond": "itemCount >= n", "value": 4 }, { "cond": "typeParamItemCount >= n", "value": 1 } ],
     "type": "onePerLine" }
 ] }
+```
+
+**`longFormItemCount >= n` counts the fields declared in the long form** — `var a:Int;` and `final a:Int;`, with or
+without the `?` of an optional one and with or without field metadata. A short-form field (`a:Int`, `?a:Int`), a `function`
+field, a `> Base` extension and a `#if` group count zero. The count is supplied for the fields of an anonymous type
+(`anonType`, and `typedefBody` for a typedef's own body); everywhere else it is zero, so the condition is inert. "A
+long-form record keeps at most three fields on one line" is one rule in both knobs, ahead of the fit rules:
+
+```json
+{ "conditions": [ { "cond": "itemCount >= n", "value": 4 }, { "cond": "longFormItemCount >= n", "value": 1 } ],
+  "type": "onePerLine" }
 ```
 
 **`moduleOnlyTypedefs` is a fact about the module, not a measure of the list.** It holds when every top-level
