@@ -419,8 +419,8 @@ class AsymmetricBranchBracesCheckTest extends Test {
 
 	/**
 	 * A bare loop then branch before a bare `else` is symmetric, and is not a finding: `fmt` under `"symmetric"` leaves
-	 * it bare, and under `"remove"` (`SingleStmtBraces.bracesRequiredInThen`) braces BOTH branches, so neither writer
-	 * output is one this rule flags.
+	 * it bare, and under `"remove"` leaves it bare too, or braces BOTH branches where its tail could capture the `else`
+	 * (`SingleStmtBraces.bracesRequiredInThen`), so neither writer output is one this rule flags.
 	 */
 	@:pin('guard')
 	public function testABareLoopBeforeABareElseIsNotFlagged(): Void {

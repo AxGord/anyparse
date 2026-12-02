@@ -444,8 +444,8 @@
 			"name": "M-SSB-FRAME-BLANKET",
 			"type": "anyparse.macro.WriterBraceSymmetryLowering",
 			"method": "deBraceBodyAccess",
-			"find": "\t\t\t\t&& !anyparse.format.SingleStmtBraces.keepsBraces(\n\t\t\t\t\t$fieldAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, true, $trailSemiExpr, true\n\t\t\t\t)",
-			"replace": "\t\t\t\t&& !(false && anyparse.format.SingleStmtBraces.keepsBraces(\n\t\t\t\t\t$fieldAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, true, $trailSemiExpr, true\n\t\t\t\t))",
+			"find": "\t\t\t\t&& !anyparse.format.SingleStmtBraces.keepsBraces(\n\t\t\t\t\t$fieldAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress,\n\t\t\t\t\topt.singleStmtLoopBeforeElseBraces, true, $trailSemiExpr, true\n\t\t\t\t)",
+			"replace": "\t\t\t\t&& !(false && anyparse.format.SingleStmtBraces.keepsBraces(\n\t\t\t\t\t$fieldAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress,\n\t\t\t\t\topt.singleStmtLoopBeforeElseBraces, true, $trailSemiExpr, true\n\t\t\t\t))",
 			"note": "the suppress frame is armed without the span-precision probe, so a then-body that renders WITH its braces still gates every unwrap nested inside it"
 		},
 		{

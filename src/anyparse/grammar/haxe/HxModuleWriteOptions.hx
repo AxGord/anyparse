@@ -684,6 +684,12 @@ final class HxModuleWriteOptions {
 	// (`@:fmt(tryBraceSymmetry)`). Trivia-mode writer only. Default `false` -
 	// byte-inert. Fed by `whitespace.bracesConfig.singleStatementBraces`.
 	public var singleStmtBraceSymmetry: Bool = false;
+	// The cautious form of `dropSingleStmtBraces` gate 8: when `true`, EVERY bare `for` / `while` in then-position
+	// before an `else` gains braces (and the `else` with it), whether or not its tail could capture that `else`.
+	// Default `false` braces such a loop only where the bare form would really rebind the `else` on reparse
+	// (its tail, followed through unbraced bodies, ends on an `if` with no `else` of its own). Only read under
+	// `dropSingleStmtBraces`. Fed by `whitespace.bracesConfig.loopBeforeElseBraces`.
+	public var singleStmtLoopBeforeElseBraces: Bool = false;
 	// omega-cond-directive-binop: spacing for the `&&` / `||` inside a `#if` /
 	// `#elseif` CONDITION, which the grammar captures as one verbatim text terminal
 	// rather than as an expression tree - so `whitespace.binopPolicy`, which acts on

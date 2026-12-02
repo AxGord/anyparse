@@ -99,10 +99,12 @@ return 42;
 
 ## Braces that `remove` keeps: `whitespace.bracesConfig.singleStatementBraces`
 
-`remove` drops the braces around a single-statement body, but never where the bare form reads as a dangling-else puzzle: a bare `if` in the then-position of an `if`, and a bare `for` / `while` there when an `else` follows it. Those gain braces, and the `else` gains its own so the pair stays symmetric. There is no separate key: it is part of `remove`. `symmetric` only repairs a pair with one braced branch, so it leaves two bare branches alone, and `keep` changes nothing.
+`remove` drops the braces around a single-statement body, but never where the bare form reads as a dangling-else puzzle: a bare `if` in the then-position of an `if` gains braces, and the `else` gains its own so the pair stays symmetric. A bare `for` / `while` in the then-position before an `else` keeps or gains braces only where the bare text would really rebind that `else` on reparse: its tail, followed through unbraced bodies, ends on an `if` with no `else` of its own. `if (a) while (b) add(); else rm();` stays bare, because the `;` closes the loop before the `else`.
+
+`whitespace.bracesConfig.loopBeforeElseBraces: true` asks for the cautious form instead: every such loop gets braces, and its `else` with it. It defaults to `false` and does nothing without `"remove"`. `symmetric` only repairs a pair with one braced branch, so it leaves two bare branches alone, and `keep` changes nothing.
 
 ```haxe
-// "singleStatementBraces": "remove"
+// "singleStatementBraces": "remove", "loopBeforeElseBraces": true
 if (a) {
 	for (x in xs)
 		g(x);

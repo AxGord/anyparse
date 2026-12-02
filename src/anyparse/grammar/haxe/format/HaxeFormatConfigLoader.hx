@@ -1103,6 +1103,7 @@ final class HaxeFormatConfigLoader {
 		// omega-brace-symmetry: `"symmetric"` arms the repair direction alone. `"remove"`
 		// arms both, because the gate-7 repair has been part of it since the knob shipped -
 		// splitting the field does not split the behaviour of the value that already existed.
+		if (braces.loopBeforeElseBraces != null) opt.singleStmtLoopBeforeElseBraces = braces.loopBeforeElseBraces;
 		final singleStmt: Null<HxFormatSingleStatementBracesPolicy> = braces.singleStatementBraces;
 		if (singleStmt == null) return;
 		opt.dropSingleStmtBraces = singleStmt == HxFormatSingleStatementBracesPolicy.Remove;

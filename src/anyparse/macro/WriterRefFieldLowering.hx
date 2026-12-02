@@ -187,8 +187,8 @@ final class WriterRefFieldLowering {
 		// so the hoisted comment fires exactly when the de-brace does.
 		final elseTrailCommentExpr: Null<Expr> = dropElseBraces
 			? macro anyparse.format.SingleStmtBraces.hoistTrailingComment(
-				${site.fieldAccess}, opt.dropSingleStmtBraces, opt._ssbSuppress, false, $elseTrailSemiExpr,
-				$thenSiblingKeepsExpr || $elseChainSuppressExpr, false
+				${site.fieldAccess}, opt.dropSingleStmtBraces, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces, false,
+				$elseTrailSemiExpr, $thenSiblingKeepsExpr || $elseChainSuppressExpr, false
 			)
 			: null;
 		// ω-orphan-prefix-decl: same opt-fanout seat the mandatory-Ref path has —
@@ -259,7 +259,7 @@ final class WriterRefFieldLowering {
 		// consumer (writeCall, elseIf ctor pattern, propagateElseIfBranch switch)
 		// sees the unwrapped statement. An else-body is never followed by a
 		// further `else` at its own level, so `elseFollows` is `false`; ancestor
-		// dangling-else frames still apply via `opt._ssbSuppress`. Unwrapping
+		// dangling-else frames still apply via `opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces`. Unwrapping
 		// `else { if (c) x; }` yields the `else if` form by construction.
 		// `hasTrailingSemi` is the body's own `;` slot, as for the for / while / then-body
 		// splice: `else { x; };` keeps its braces rather than become `else x;;`.
@@ -271,8 +271,8 @@ final class WriterRefFieldLowering {
 				var _sv = ${site.fieldAccess};
 				if (_sv != null)
 					_sv = cast anyparse.format.SingleStmtBraces.unwrapStmt(
-						_sv, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, false, $elseTrailSemiExpr,
-						$thenSiblingKeepsExpr || $elseChainSuppressExpr, false
+						_sv, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces,
+						false, $elseTrailSemiExpr, $thenSiblingKeepsExpr || $elseChainSuppressExpr, false
 					);
 				$adoptKwLeading;
 				_sv;

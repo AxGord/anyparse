@@ -64,8 +64,8 @@ final class HxIfWithElseBodyGlueLadderTest extends Test {
 	private static final NESTED_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (a)\n'
 		+ '\t\t\tattachCollectedLabel(defaultPreviewSurface,\n'
 		+ '\t\t\t\t\'some long label text here\', anotherArgument, yetAnother);\n\t\telse\n'
-		+ '\t\t\tfor (i in xs)\n\t\t\t\tif (b)\n\t\t\t\t\ty();\n\t\t\t\telse\n\t\t\t\t\tz();\n\t\tif (a) {\n\t\t\tfor (i in xs)\n'
-		+ '\t\t\t\tif (b)\n\t\t\t\t\ty();\n\t\t\t\telse\n\t\t\t\t\tz();\n\t\t} else {\n\t\t\tw();\n\t\t}\n\t}\n}';
+		+ '\t\t\tfor (i in xs)\n\t\t\t\tif (b)\n\t\t\t\t\ty();\n\t\t\t\telse\n\t\t\t\t\tz();\n\t\tif (a)\n\t\t\tfor (i in xs)\n'
+		+ '\t\t\t\tif (b)\n\t\t\t\t\ty();\n\t\t\t\telse\n\t\t\t\t\tz();\n\t\telse\n\t\t\tw();\n\t}\n}';
 
 	public function new(): Void {
 		super();

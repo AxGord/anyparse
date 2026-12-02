@@ -488,6 +488,12 @@ two separate skip lists (`SingleStmtBraces.SYMMETRY_WRAP_SKIP_CTORS` and the tai
 other, which is how a value `switch` in else position was still being braced after the
 statement one was exempt.
 
+**`whitespace.bracesConfig.loopBeforeElseBraces: true`** — under `singleStatementBraces: "remove"`, a bare `for` / `while`
+in then-position before an `else` keeps or gains braces only where its tail would capture that `else` on reparse (it
+ends, through unbraced bodies, on an `if` with no `else` of its own). This key asks for the cautious form, every such
+loop braced and its `else` with it. Default `false`; inert under `keep` and `symmetric`. Runtime:
+`HxModuleWriteOptions.singleStmtLoopBeforeElseBraces`, read by `SingleStmtBraces.bracesRequiredInThen`.
+
 **`whitespace.conditionalCompilationBinop: true`** — respace the `&&` / `||` inside a `#if` /
 `#elseif` CONDITION, which the grammar carries as one verbatim text terminal rather than as an
 expression tree, so `whitespace.binopPolicy` (which acts on operator NODES) has never reached

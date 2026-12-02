@@ -106,21 +106,21 @@ class SingleStmtBraces {
 	 *     answers through this function, so it inherits gate 4 instead of copying it, and
 	 *     runs both ways: a bare branch opposite a brace-keeping sibling GAINS braces
 	 *     through `wrapInBlock`, and a loop body, having no sibling, always arrives `false`;
-	 *  8. a BARE `if` in then-position, and a BARE loop there before an `else`, gain a synthesized
-	 *     brace block (`bracesRequiredInThen`): `if (a) if (b) … else …` and `if (a) for (…) g(); else h();`
-	 *     read as dangling-else puzzles. The parse tree has already bound that `else`, so bracing
-	 *     cannot change semantics and this gate runs even under `suppress`.
+	 *  8. a BARE `if` in then-position gains a synthesized brace block (`bracesRequiredInThen`): `if (a) if (b) … else …`
+	 *     reads as a dangling-else puzzle; so does a BARE loop there before an `else` whose tail ends on an else-less `if`
+	 *     (`tailDanglingIf`), or EVERY such loop under `loopGuard`. The parse tree has already bound that `else`, so
+	 *     bracing cannot change semantics and this gate runs even under `suppress`.
 	 */
 	public static function unwrapStmt(
-		body: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, elseFollows: Bool, hasTrailingSemi: Bool, siblingKeepsBraces: Bool,
-		isIfThenBody: Bool
+		body: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool, elseFollows: Bool, hasTrailingSemi: Bool,
+		siblingKeepsBraces: Bool, isIfThenBody: Bool
 	): Dynamic {
 		if ((!drop && !symmetry) || body == null) return body;
 		if (!Reflect.isEnumValue(body)) return body;
 		final block: EnumValue = cast body;
 		// Gate 8, the repair direction: braces are REQUIRED here, so fmt self-heals a
 		// previously unwrapped source.
-		if (drop && bracesRequiredInThen(block, isIfThenBody, elseFollows)) return wrapInBlock(block, 'BlockStmt');
+		if (drop && bracesRequiredInThen(block, isIfThenBody, elseFollows, loopGuard)) return wrapInBlock(block, 'BlockStmt');
 		// Gate 7's repair direction - see `needsSymmetryWrap`. This is the ONE direction
 		// `symmetry` alone arms.
 		if (needsSymmetryWrap(block, siblingKeepsBraces, isIfThenBody)) return wrapInBlock(block, 'BlockStmt');
@@ -147,7 +147,9 @@ class SingleStmtBraces {
 		// `hoistTrailingComment` so a same-line trailing comment on the single statement
 		// travels with the bare statement (the writer folds it after the statement's own
 		// `;`); every standalone-comment / dangling-else / symmetry gate still fails closed there.
-		final elem: Null<Dynamic> = deBracedElem(body, drop, suppress, elseFollows, hasTrailingSemi, siblingKeepsBraces, isIfThenBody);
+		final elem: Null<Dynamic> = deBracedElem(
+			body, drop, suppress, loopGuard, elseFollows, hasTrailingSemi, siblingKeepsBraces, isIfThenBody
+		);
 		return elem == null ? body : elem.node;
 	}
 
@@ -170,7 +172,8 @@ class SingleStmtBraces {
 	 * unconditional and handled by the `IfStmt` arm below.
 	 */
 	public static function keepsBraces(
-		body: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, elseFollows: Bool, hasTrailingSemi: Bool, isIfThenBody: Bool
+		body: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool, elseFollows: Bool, hasTrailingSemi: Bool,
+		isIfThenBody: Bool
 	): Bool {
 		if (body == null || !Reflect.isEnumValue(body)) return false;
 		// omega-brace-symmetry: under symmetry-only nothing is ever de-braced, so the
@@ -186,11 +189,11 @@ class SingleStmtBraces {
 		// splice can never disagree about a dangling `else`.
 		return if (!drop)
 			symmetry && Type.enumConstructor(cast body) == 'BlockStmt'
-		else if (bracesRequiredInThen(cast body, isIfThenBody, elseFollows))
+		else if (bracesRequiredInThen(cast body, isIfThenBody, elseFollows, loopGuard))
 			drop
 		else
 			Type.enumConstructor(cast body) == 'BlockStmt'
-				&& unwrapStmt(body, drop, symmetry, suppress, elseFollows, hasTrailingSemi, false, isIfThenBody) == body;
+				&& unwrapStmt(body, drop, symmetry, suppress, loopGuard, elseFollows, hasTrailingSemi, false, isIfThenBody) == body;
 	}
 
 	/**
@@ -216,16 +219,17 @@ class SingleStmtBraces {
 	 * the chain gate exists to prevent. Suppress can only ever ADD braces here: it
 	 * is a keep-arm of `deBracedElem`, never a de-brace one.
 	 */
-	public static function chainForcesBraces(ifStmt: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool): Bool {
+	public static function chainForcesBraces(ifStmt: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool): Bool {
 		if (!drop && !symmetry) return false;
 		var stmt: Null<Dynamic> = ifStmt;
 		while (stmt != null) {
 			final elseBody: Dynamic = stmt.elseBody;
-			if (keepsBraces(stmt.thenBody, drop, symmetry, suppress, elseBody != null, stmt.thenBodyTrailPresent == true, true))
+			if (keepsBraces(stmt.thenBody, drop, symmetry, suppress, loopGuard, elseBody != null, stmt.thenBodyTrailPresent == true, true))
 				return true;
 			final link: Null<Any> = elseIfLink(stmt, drop, suppress);
 			if (link == null)
-				return elseBody != null && keepsBraces(elseBody, drop, symmetry, suppress, false, stmt.elseBodyTrailPresent == true, false);
+				return elseBody != null
+					&& keepsBraces(elseBody, drop, symmetry, suppress, loopGuard, false, stmt.elseBodyTrailPresent == true, false);
 			stmt = link;
 		}
 		return false;
@@ -238,20 +242,20 @@ class SingleStmtBraces {
 	 * the next link. The ladder of a glued `switch` branch asks it, so its verdict holds on the writer's first pass.
 	 */
 	public static function chainHasBareBranch(
-		ifStmt: Any, drop: Bool, symmetry: Bool, suppress: Bool, chainSuppress: Bool, bracedCtors: Array<String>
+		ifStmt: Any, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool, chainSuppress: Bool, bracedCtors: Array<String>
 	): Bool {
-		final forced: Bool = chainSuppress || chainForcesBraces(ifStmt, drop, symmetry, suppress);
+		final forced: Bool = chainSuppress || chainForcesBraces(ifStmt, drop, symmetry, suppress, loopGuard);
 		var stmt: Null<Any> = ifStmt;
 		while (stmt != null) {
 			final elseBody: Null<Any> = elseBodyOf(stmt);
 			final thenTrail: Bool = Reflect.field(stmt, 'thenBodyTrailPresent') == true;
 			final thenBody: Null<Any> = unwrapStmt(
-				Reflect.field(stmt, 'thenBody'), drop, symmetry, suppress, elseBody != null, thenTrail, forced, true
+				Reflect.field(stmt, 'thenBody'), drop, symmetry, suppress, loopGuard, elseBody != null, thenTrail, forced, true
 			);
 			if (isBareOf(thenBody, bracedCtors)) return true;
 			if (elseBody == null) return false;
 			final elseTrail: Bool = Reflect.field(stmt, 'elseBodyTrailPresent') == true;
-			final eff: Null<Any> = unwrapStmt(elseBody, drop, symmetry, suppress, false, elseTrail, forced, false);
+			final eff: Null<Any> = unwrapStmt(elseBody, drop, symmetry, suppress, loopGuard, false, elseTrail, forced, false);
 			if (!Reflect.isEnumValue(eff) || Type.enumConstructor(cast eff) != 'IfStmt') return isBareOf(eff, bracedCtors);
 			stmt = paramAt(cast eff, 0);
 		}
@@ -267,9 +271,12 @@ class SingleStmtBraces {
 	 * gate arguments as `unwrapStmt` so the two stay in lock-step.
 	 */
 	public static function hoistTrailingComment(
-		body: Dynamic, drop: Bool, suppress: Bool, elseFollows: Bool, hasTrailingSemi: Bool, siblingKeepsBraces: Bool, isIfThenBody: Bool
+		body: Dynamic, drop: Bool, suppress: Bool, loopGuard: Bool, elseFollows: Bool, hasTrailingSemi: Bool, siblingKeepsBraces: Bool,
+		isIfThenBody: Bool
 	): Null<String> {
-		final elem: Null<Dynamic> = deBracedElem(body, drop, suppress, elseFollows, hasTrailingSemi, siblingKeepsBraces, isIfThenBody);
+		final elem: Null<Dynamic> = deBracedElem(
+			body, drop, suppress, loopGuard, elseFollows, hasTrailingSemi, siblingKeepsBraces, isIfThenBody
+		);
 		if (elem == null) return null;
 		final own: Null<String> = elem.trailingComment;
 		return own ?? openTrailingOf(body);
@@ -396,7 +403,8 @@ class SingleStmtBraces {
 	 * refuses whatever it cannot strip.
 	 */
 	public static function tryBraceVerdict(
-		body: Dynamic, catches: Null<Array<Dynamic>>, drop: Bool, symmetry: Bool, suppress: Bool, blockCtor: String, deBraceable: Bool
+		body: Dynamic, catches: Null<Array<Dynamic>>, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool, blockCtor: String,
+		deBraceable: Bool
 	): Int {
 		final bodies: Array<Dynamic> = tryGroupBodies(body, catches);
 		// A bare spliced body is neither braced nor bare, so the group has no verdict to repair toward.
@@ -414,7 +422,7 @@ class SingleStmtBraces {
 			if (allDeBrace && (braced ? tryDeBraced(b, last, suppress) == null : !bareLegalAt(b, last))) allDeBrace = false;
 		}
 		// The text must read back as the statement it was written for; see `staysStatementTry`.
-		if (allDeBrace && !staysStatementTry(bodies[bodies.length - 1], drop, symmetry, suppress)) allDeBrace = false;
+		if (allDeBrace && !staysStatementTry(bodies[bodies.length - 1], drop, symmetry, suppress, loopGuard)) allDeBrace = false;
 		// Gate 6 for the group: the writer keeps a `;` written after the last catch body, and
 		// `catch (e) x;;` does not compile, so that `;` keeps the group braced.
 		if (allDeBrace && catches != null && catches.length > 0 && catchCarriesSemi(catches[catches.length - 1])) allDeBrace = false;
@@ -433,12 +441,13 @@ class SingleStmtBraces {
 	 * all but certain — `keepTrail` is true only for the degenerate catch-less parse.
 	 */
 	public static function trySymmetryBody(
-		body: Dynamic, catches: Null<Array<Dynamic>>, drop: Bool, symmetry: Bool, suppress: Bool, blockCtor: String, deBraceable: Bool,
-		?lift: (EnumValue) -> Dynamic
+		body: Dynamic, catches: Null<Array<Dynamic>>, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool, blockCtor: String,
+		deBraceable: Bool, ?lift: (EnumValue) -> Dynamic
 	): Dynamic {
 		final last: Bool = catches == null || catches.length == 0;
 		return trySubstBody(
-			body, tryBraceVerdict(body, catches, drop, symmetry, suppress, blockCtor, deBraceable), blockCtor, last, suppress, lift
+			body, tryBraceVerdict(body, catches, drop, symmetry, suppress, loopGuard, blockCtor, deBraceable), blockCtor, last, suppress,
+			lift
 		);
 	}
 
@@ -454,11 +463,11 @@ class SingleStmtBraces {
 	 * mutated under the writer.
 	 */
 	public static function trySymmetryCatches(
-		catches: Null<Array<Dynamic>>, body: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, blockCtor: String, deBraceable: Bool,
-		?lift: (EnumValue) -> Dynamic, ?sameLineSlot: String, ?ownLinesSlot: String
+		catches: Null<Array<Dynamic>>, body: Dynamic, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool, blockCtor: String,
+		deBraceable: Bool, ?lift: (EnumValue) -> Dynamic, ?sameLineSlot: String, ?ownLinesSlot: String
 	): Dynamic {
 		if (catches == null || catches.length == 0) return catches;
-		final verdict: Int = tryBraceVerdict(body, catches, drop, symmetry, suppress, blockCtor, deBraceable);
+		final verdict: Int = tryBraceVerdict(body, catches, drop, symmetry, suppress, loopGuard, blockCtor, deBraceable);
 		if (verdict == 0) return catches;
 		var changed: Bool = false;
 		final out: Array<Dynamic> = [];
@@ -530,12 +539,13 @@ class SingleStmtBraces {
 
 	/**
 	 * Whether gate 8 requires braces around the then-position statement `v`: a bare `if` always, a bare
-	 * loop when an `else` follows it - either reads as if that `else` might bind inside it.
+	 * loop when an `else` follows it and the bare form could capture that `else` on reparse (`tailDanglingIf`),
+	 * or whenever `loopGuard` asks for the cautious form.
 	 */
-	private static function bracesRequiredInThen(v: EnumValue, isIfThenBody: Bool, elseFollows: Bool): Bool {
+	private static function bracesRequiredInThen(v: EnumValue, isIfThenBody: Bool, elseFollows: Bool, loopGuard: Bool): Bool {
 		if (!isIfThenBody) return false;
 		final ctor: String = Type.enumConstructor(v);
-		return ctor == 'IfStmt' || (elseFollows && ELSE_GUARDED_LOOP_CTORS.contains(ctor));
+		return ctor == 'IfStmt' || (elseFollows && ELSE_GUARDED_LOOP_CTORS.contains(ctor) && (loopGuard || tailDanglingIf(v)));
 	}
 
 	/**
@@ -859,11 +869,12 @@ class SingleStmtBraces {
 	}
 
 	private static function deBracedElem(
-		body: Dynamic, drop: Bool, suppress: Bool, elseFollows: Bool, hasTrailingSemi: Bool, siblingKeepsBraces: Bool, isIfThenBody: Bool
+		body: Dynamic, drop: Bool, suppress: Bool, loopGuard: Bool, elseFollows: Bool, hasTrailingSemi: Bool, siblingKeepsBraces: Bool,
+		isIfThenBody: Bool
 	): Null<Dynamic> {
 		if (!drop || body == null || !Reflect.isEnumValue(body)) return null;
 		final block: EnumValue = cast body;
-		if (bracesRequiredInThen(block, isIfThenBody, elseFollows)) return null; // gate 8 wrap - no de-brace
+		if (bracesRequiredInThen(block, isIfThenBody, elseFollows, loopGuard)) return null; // gate 8 wrap - no de-brace
 		if (needsSymmetryWrap(block, siblingKeepsBraces, isIfThenBody)) return null; // gate 7 wrap - no de-brace
 		if (Type.enumConstructor(block) != 'BlockStmt') return null; // do-body / non-block - no plain de-brace
 		if (siblingKeepsBraces) return null; // gate 7 keep
@@ -878,7 +889,7 @@ class SingleStmtBraces {
 		// statement instead of to its own `if`?
 		return if (inner == null || !Reflect.isEnumValue(inner))
 			null
-		else if (bracesRequiredInThen(cast inner, isIfThenBody, elseFollows))
+		else if (bracesRequiredInThen(cast inner, isIfThenBody, elseFollows, loopGuard))
 			null // gate 8 keep
 		else if (!innerSelfTerminates(cast inner) || isSplice(inner))
 			null // gate 3 terminator
@@ -978,7 +989,9 @@ class SingleStmtBraces {
 		if (elseBody == null || !Reflect.isEnumValue(elseBody)) return null;
 		final inner: Null<Any> = Type.enumConstructor(cast elseBody) == 'IfStmt'
 			? elseBody
-			: deBracedElem(elseBody, drop, suppress, false, Reflect.field(ifStmt, 'elseBodyTrailPresent') == true, false, false)?.node;
+			: deBracedElem(
+				elseBody, drop, suppress, false, false, Reflect.field(ifStmt, 'elseBodyTrailPresent') == true, false, false
+			)?.node;
 		return inner == null || !Reflect.isEnumValue(inner) || Type.enumConstructor(cast inner) != 'IfStmt' ? null : paramAt(cast inner, 0);
 	}
 
@@ -989,7 +1002,7 @@ class SingleStmtBraces {
 	 * which is laid out by other rules, and the group keeps its braces rather than move to those on re-read.
 	 * Every kind the group can de-brace is listed; anything else answers no, which only keeps braces.
 	 */
-	private static function staysStatementTry(v: Any, drop: Bool, symmetry: Bool, suppress: Bool): Bool {
+	private static function staysStatementTry(v: Any, drop: Bool, symmetry: Bool, suppress: Bool, loopGuard: Bool): Bool {
 		if (v == null || !Reflect.isEnumValue(v)) return false;
 		final e: EnumValue = cast v;
 		final ctor: String = Type.enumConstructor(e);
@@ -998,11 +1011,11 @@ class SingleStmtBraces {
 				final ifStmt: Null<Any> = paramAt(e, 0);
 				final elseBody: Null<Any> = elseBodyOf(ifStmt);
 				elseBody != null
-					&& !chainForcesBraces(ifStmt, drop, symmetry, suppress)
-					&& staysStatementTry(elseBody, drop, symmetry, suppress);
+					&& !chainForcesBraces(ifStmt, drop, symmetry, suppress, loopGuard)
+					&& staysStatementTry(elseBody, drop, symmetry, suppress, loopGuard);
 			case 'BlockStmt':
-				final elem: Null<{ node: Any }> = deBracedElem(v, drop, suppress, false, false, false, false);
-				elem != null && staysStatementTry(elem.node, drop, symmetry, suppress);
+				final elem: Null<{ node: Any }> = deBracedElem(v, drop, suppress, false, false, false, false, false);
+				elem != null && staysStatementTry(elem.node, drop, symmetry, suppress, loopGuard);
 			case _: STATEMENT_TRY_TAIL_CTORS.contains(ctor);
 		};
 	}

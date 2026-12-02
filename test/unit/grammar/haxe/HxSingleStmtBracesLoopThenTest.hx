@@ -4,21 +4,25 @@ import anyparse.grammar.haxe.HaxeModuleTriviaParser;
 import anyparse.grammar.haxe.HaxeModuleTriviaWriter;
 import anyparse.grammar.haxe.HxModuleWriteOptions;
 import utest.Assert;
-import utest.Test;
 
 /**
  * Gate 8 of `SingleStmtBraces.unwrapStmt` for a loop: under `singleStatementBraces: "remove"` a bare `for` / `while`
- * in then-position gains braces when an `else` follows it, since `if (a) for (…) g(); else h();` reads as if the
- * `else` might bind to the loop - and the `else` gains its own by gate 7. A braced source keeps those braces, a loop
- * with no `else` after it still de-braces, and the `symmetric` policy, which never removes braces, is left alone.
+ * in then-position before an `else` keeps or gains braces only where its tail would capture that `else` on reparse -
+ * and the `else` gains its own by gate 7. `bracesConfig.loopBeforeElseBraces` asks for the cautious form: every such
+ * loop. A loop with no `else` after it still de-braces, and the `symmetric` policy, which never removes braces, is
+ * left alone.
  */
 @:nullSafety(Strict)
-final class HxSingleStmtBracesLoopThenTest extends Test {
+final class HxSingleStmtBracesLoopThenTest extends HxTestHelpers {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;
 	private static final removeConfig: String = '{ "whitespace": { "bracesConfig": { "singleStatementBraces": "remove" } } }';
-	private static final symmetricConfig: String = '{ "whitespace": { "bracesConfig": { "singleStatementBraces": "symmetric" } } }';
+	private static final guardConfig: String =
+		'{ "whitespace": { "bracesConfig": { "singleStatementBraces": "remove", "loopBeforeElseBraces": true } } }';
+	private static final guardOnlyConfig: String = '{ "whitespace": { "bracesConfig": { "loopBeforeElseBraces": true } } }';
+	private static final symmetricConfig: String =
+		'{ "whitespace": { "bracesConfig": { "singleStatementBraces": "symmetric", "loopBeforeElseBraces": true } } }';
 
 	@:pin('control')
 	@:killer('M-SSB-LOOP-THEN-OFF')
@@ -28,7 +32,7 @@ final class HxSingleStmtBracesLoopThenTest extends Test {
 			+ '\t}\n}',
 			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a) {\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n\t\t} else {\n'
 			+ '\t\t\th();\n\t\t}\n\t}\n}',
-			removeConfig
+			guardConfig
 		);
 	}
 
@@ -41,7 +45,7 @@ final class HxSingleStmtBracesLoopThenTest extends Test {
 			+ '\t\telse\n\t\t\th();\n\t}\n}',
 			'class C {\n\tfunction f(a:Bool, b:Bool) {\n\t\tif (a) {\n\t\t\tg();\n\t\t} else if (b) {\n\t\t\twhile (b)\n\t\t\t\tg();\n'
 			+ '\t\t} else {\n\t\t\th();\n\t\t}\n\t}\n}',
-			removeConfig
+			guardConfig
 		);
 	}
 
@@ -51,7 +55,7 @@ final class HxSingleStmtBracesLoopThenTest extends Test {
 	public function testBracedLoopThenBeforeElseKeepsBraces(): Void {
 		final source: String = 'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a) {\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n'
 			+ '\t\t} else {\n\t\t\th();\n\t\t}\n\t}\n}';
-		assertWrites(source, source, removeConfig);
+		assertWrites(source, source, guardConfig);
 	}
 
 	/** With no `else` after it nothing can seem to bind to the loop, so it de-braces as before. */
@@ -60,7 +64,7 @@ final class HxSingleStmtBracesLoopThenTest extends Test {
 	public function testLoopThenWithoutElseStillDeBraces(): Void {
 		assertWrites(
 			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a) {\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n\t\t}\n\t}\n}',
-			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a)\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n\t}\n}', removeConfig
+			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a)\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n\t}\n}', guardConfig
 		);
 	}
 
@@ -84,7 +88,7 @@ final class HxSingleStmtBracesLoopThenTest extends Test {
 			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a) for (x in xs) g(x) else h();\n\t}\n}',
 			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a) {\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n\t\t} else {\n'
 			+ '\t\t\th();\n\t\t}\n\t}\n}',
-			removeConfig
+			guardConfig
 		);
 		assertWrites(
 			'class C {\n\tfunction f(a:Bool, b:Bool) {\n\t\tif (a) if (b) g(1) else k() else h();\n\t}\n}',
@@ -92,6 +96,78 @@ final class HxSingleStmtBracesLoopThenTest extends Test {
 			+ '\t\t} else {\n\t\t\th();\n\t\t}\n\t}\n}',
 			removeConfig
 		);
+	}
+
+	/** The bare loop is safe: the `else` cannot bind inside `g(x);`, and the written text reparses with it on the outer `if`. */
+	@:pin('control')
+	@:killer('M-SSB-LOOP-THEN-GUARD-ALWAYS')
+	public function testBareLoopThenBeforeElseStaysBareWithoutTheKey(): Void {
+		final forThen: String = 'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a)\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n'
+			+ '\t\telse\n\t\t\th();\n\t}\n}';
+		assertWrites(forThen, forThen, removeConfig);
+		assertElseOnOuterIf(forThen, true);
+		final bothLoops: String = 'class C {\n\tfunction f(a:Bool, b:Bool) {\n\t\tif (a)\n\t\t\twhile (b)\n\t\t\t\tadd();\n'
+			+ '\t\telse\n\t\t\twhile (b)\n\t\t\t\trm();\n\t}\n}';
+		assertWrites(bothLoops, bothLoops, removeConfig);
+		assertElseOnOuterIf(bothLoops, true);
+	}
+
+	/** A braced loop whose tail seals itself de-braces with its `else`, and the bare text keeps the `else` on the outer `if`. */
+	@:pin('control')
+	@:killer('M-SSB-LOOP-THEN-GUARD-ALWAYS')
+	public function testBracedLoopThenBeforeElseDeBracesWhenSafe(): Void {
+		final bare: String = 'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a)\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n'
+			+ '\t\telse\n\t\t\th();\n\t}\n}';
+		assertWrites(
+			'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a) {\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n'
+			+ '\t\t} else {\n\t\t\th();\n\t\t}\n\t}\n}',
+			bare, removeConfig
+		);
+		assertElseOnOuterIf(bare, true);
+	}
+
+	/**
+	 * A loop whose tail ends on an `if` with no `else` of its own would capture the outer `else` once bare, so the
+	 * braces stay and the written text reparses with that `else` on the outer `if`.
+	 */
+	@:pin('guard')
+	public function testLoopThenWithADanglingTailKeepsBraces(): Void {
+		final source: String = 'class C {\n\tfunction f(a:Bool, c:Bool, xs:Array<Int>) {\n\t\tif (a) {\n\t\t\tfor (x in xs)\n'
+			+ '\t\t\t\tif (c)\n\t\t\t\t\tg(x);\n\t\t} else {\n\t\t\th();\n\t\t}\n\t}\n}';
+		assertWrites(source, source, removeConfig);
+		assertElseOnOuterIf(source, false);
+	}
+
+	/** The key only widens `remove`: with no policy of its own it removes nothing and braces nothing. */
+	@:pin('guard')
+	public function testLoopKeyAloneChangesNothing(): Void {
+		final source: String = 'class C {\n\tfunction f(a:Bool, xs:Array<Int>) {\n\t\tif (a)\n\t\t\tfor (x in xs)\n\t\t\t\tg(x);\n'
+			+ '\t\telse\n\t\t\th();\n\t}\n}';
+		assertWrites(source, source, guardOnlyConfig);
+	}
+
+	/**
+	 * Reparses `written` and asserts the first statement of `f` is an `if` that owns its `else`: its then-branch is a
+	 * loop over a plain statement (`bare`) or a block, so the `else` cannot belong to an `if` inside the loop.
+	 */
+	private function assertElseOnOuterIf(written: String, bare: Bool): Void {
+		switch fnBodyStmts(parseSingleFnDecl(written))[0] {
+			case IfStmt(outer):
+				Assert.notNull(outer.elseBody, 'the else binds to the outer if');
+				Assert.isTrue(
+					switch outer.thenBody {
+						case ForStmt(loop):
+							bare && loop.body.match(ExprStmt(_));
+						case WhileStmt(loop):
+							bare && loop.body.match(ExprStmt(_));
+						case BlockStmt(_): !bare;
+						case _: false;
+					},
+					'the then-branch has the expected shape'
+				);
+			case _:
+				Assert.fail('expected an if as the first statement');
+		}
 	}
 
 	private static function assertWrites(source: String, expected: String, configJson: String): Void {

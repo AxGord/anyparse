@@ -646,16 +646,16 @@ final class HxSingleStmtBracesSliceTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-SSB-LOOP-THEN-KEEP-OFF')
-	public inline function testBracedLoopThenKeepsBracesAndFreesItsBody(): Void {
-		// Gate 8 keeps the braces of a then-body whose single statement is a loop before an
-		// `else`. That `}` seals the subtree, so the loop's own body is off the trailing spine
-		// and de-braces into the guard-loop form although its statement is an else-less `if`.
+	@:killer('M-SSB-LOOP-THEN-GUARD-ALWAYS')
+	public inline function testBracedLoopThenLosesBracesAndItsBodyKeepsThem(): Void {
+		// A then-body whose single statement is a loop de-braces before an `else` when the loop's tail seals itself, and the
+		// bare then-body arms the suppress frame: the loop body's `{ if (b) p(); }` keeps its braces, else the `else`
+		// would rebind to that `if`.
 		assertFmt(
 			'class F {\n\tfunction f(a:Bool, b:Bool, xs:Array<Int>):Void {\n\t\tif (a) {\n\t\t\tfor (x in xs) {\n\t\t\t\tif (b) p();\n'
 			+ '\t\t\t}\n\t\t} else {\n\t\t\tq();\n\t\t}\n\t}\n}',
-			'class F {\n\tfunction f(a:Bool, b:Bool, xs:Array<Int>):Void {\n\t\tif (a) {\n\t\t\tfor (x in xs) if (b) p();\n'
-			+ '\t\t} else {\n\t\t\tq();\n\t\t}\n\t}\n}'
+			'class F {\n\tfunction f(a:Bool, b:Bool, xs:Array<Int>):Void {\n\t\tif (a)\n\t\t\tfor (x in xs) {\n\t\t\t\tif (b) p();\n'
+			+ '\t\t\t}\n\t\telse\n\t\t\tq();\n\t}\n}'
 		);
 	}
 

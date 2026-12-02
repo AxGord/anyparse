@@ -279,8 +279,8 @@ final class WriterBraceSymmetryLowering {
 		return macro {
 			var _tbs = $fieldAccess;
 			_tbs = cast anyparse.format.SingleStmtBraces.trySymmetryBody(
-				_tbs, $catchesAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, $v{blockCtor}, $v{deBrace},
-				$liftExpr
+				_tbs, $catchesAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress,
+				opt.singleStmtLoopBeforeElseBraces, $v{blockCtor}, $v{deBrace}, $liftExpr
 			);
 			_tbs;
 		};
@@ -309,8 +309,8 @@ final class WriterBraceSymmetryLowering {
 		return macro {
 			var _tcs = $fieldAccess;
 			_tcs = cast anyparse.format.SingleStmtBraces.trySymmetryCatches(
-				_tcs, $bodyAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, $v{blockCtor}, $v{deBrace},
-				$liftExpr, $v{gap.sameLine}, $v{gap.ownLines}
+				_tcs, $bodyAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress,
+				opt.singleStmtLoopBeforeElseBraces, $v{blockCtor}, $v{deBrace}, $liftExpr, $v{gap.sameLine}, $v{gap.ownLines}
 			);
 			_tcs;
 		};
@@ -354,7 +354,8 @@ final class WriterBraceSymmetryLowering {
 		// The probed sibling IS an if-then-body, so the omega-ssb-wrap arm applies
 		// (a bare `if` there renders braced) - pass `isIfThenBody=true`.
 		return macro anyparse.format.SingleStmtBraces.keepsBraces(
-			$thenAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, true, $thenTrail, true
+			$thenAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces, true,
+			$thenTrail, true
 		);
 	}
 
@@ -369,7 +370,7 @@ final class WriterBraceSymmetryLowering {
 			: macro (
 				opt._ssbChainSuppress
 				|| anyparse.format.SingleStmtBraces.chainForcesBraces(
-					value, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress
+					value, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces
 				)
 			);
 	}
@@ -472,7 +473,8 @@ final class WriterBraceSymmetryLowering {
 		if (ladderArgs == null || !bs.ctx.trivia || !child.fmtHasFlag(DROP_SINGLE_STMT_BRACES)) return null;
 		final braced: Array<String> = ladderArgs.slice(WriterBodyPolicyLowering.LADDER_BRACED_ARG);
 		return macro anyparse.format.SingleStmtBraces.chainHasBareBranch(
-			value, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt._ssbChainSuppress, $v{braced}
+			value, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces,
+			opt._ssbChainSuppress, $v{braced}
 		);
 	}
 
@@ -541,7 +543,7 @@ final class WriterBraceSymmetryLowering {
 			: macro (
 				opt._ssbChainSuppress
 				|| anyparse.format.SingleStmtBraces.chainForcesBraces(
-					value, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress
+					value, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces
 				)
 			);
 		// omega-ssb-wrap: `isIfThenBody` is a MACRO-time discriminator - of the bodies
@@ -554,8 +556,8 @@ final class WriterBraceSymmetryLowering {
 			? macro {
 				var _sv = $fieldAccess;
 				_sv = cast anyparse.format.SingleStmtBraces.unwrapStmt(
-					_sv, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, $elseFollowsExpr, $trailSemiExpr,
-					$thenChainSuppressExpr, $isThenBodyExpr
+					_sv, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces,
+					$elseFollowsExpr, $trailSemiExpr, $thenChainSuppressExpr, $isThenBodyExpr
 				);
 				$adoptExpr;
 				_sv;
@@ -583,7 +585,8 @@ final class WriterBraceSymmetryLowering {
 			: macro (
 				$elseAccess != null && opt.dropSingleStmtBraces
 				&& !anyparse.format.SingleStmtBraces.keepsBraces(
-					$fieldAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress, true, $trailSemiExpr, true
+					$fieldAccess, opt.dropSingleStmtBraces, opt.singleStmtBraceSymmetry, opt._ssbSuppress,
+					opt.singleStmtLoopBeforeElseBraces, true, $trailSemiExpr, true
 				)
 			);
 		// ω-single-stmt-braces trailing-comment hoist: when the de-brace fires AND the
@@ -592,8 +595,8 @@ final class WriterBraceSymmetryLowering {
 		// statement's own `;`. Same gate args as the `unwrapStmt` splice above.
 		final ssbTrailCommentExpr: Null<Expr> = dropBraces
 			? macro anyparse.format.SingleStmtBraces.hoistTrailingComment(
-				$fieldAccess, opt.dropSingleStmtBraces, opt._ssbSuppress, $elseFollowsExpr, $trailSemiExpr, $thenChainSuppressExpr,
-				$isThenBodyExpr
+				$fieldAccess, opt.dropSingleStmtBraces, opt._ssbSuppress, opt.singleStmtLoopBeforeElseBraces, $elseFollowsExpr,
+				$trailSemiExpr, $thenChainSuppressExpr, $isThenBodyExpr
 			)
 			: null;
 		return { effAccess: effAccess, ssbSuppressCond: ssbSuppressCond, ssbTrailCommentExpr: ssbTrailCommentExpr };

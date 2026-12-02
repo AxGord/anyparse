@@ -149,7 +149,7 @@
 			"name": "M-SSB-CHAIN-TAIL-OFF",
 			"type": "anyparse.format.SingleStmtBraces",
 			"method": "chainForcesBraces",
-			"find": "return elseBody != null && keepsBraces(elseBody, drop, symmetry, suppress, false, stmt.elseBodyTrailPresent == true, false);",
+			"find": "return elseBody != null\n\t\t\t\t\t&& keepsBraces(elseBody, drop, symmetry, suppress, loopGuard, false, stmt.elseBodyTrailPresent == true, false);",
 			"replace": "return false;",
 			"note": "the chain scan stops probing the FINAL else branch, so an asymmetry that only the tail of an else-if chain carries no longer forces the earlier branches to keep their braces"
 		},
@@ -770,15 +770,23 @@
 			"name": "M-SSB-LOOP-THEN-OFF",
 			"type": "anyparse.format.SingleStmtBraces",
 			"method": "bracesRequiredInThen",
-			"find": "(elseFollows && ELSE_GUARDED_LOOP_CTORS.contains(ctor))",
+			"find": "(elseFollows && ELSE_GUARDED_LOOP_CTORS.contains(ctor) && (loopGuard || tailDanglingIf(v)))",
 			"replace": "false",
 			"note": "a bare loop in then-position before an else stays bare under remove"
+		},
+		{
+			"name": "M-SSB-LOOP-THEN-GUARD-ALWAYS",
+			"type": "anyparse.format.SingleStmtBraces",
+			"method": "bracesRequiredInThen",
+			"find": "(loopGuard || tailDanglingIf(v))",
+			"replace": "true",
+			"note": "every bare loop before an else is braced again, as under the loopBeforeElseBraces key, whether or not its tail could capture that else"
 		},
 		{
 			"name": "M-SSB-LOOP-THEN-KEEP-OFF",
 			"type": "anyparse.format.SingleStmtBraces",
 			"method": "deBracedElem",
-			"find": "\telse if (bracesRequiredInThen(cast inner, isIfThenBody, elseFollows))",
+			"find": "\telse if (bracesRequiredInThen(cast inner, isIfThenBody, elseFollows, loopGuard))",
 			"replace": "\telse if (false)",
 			"note": "a braced loop before an else is de-braced again, so fmt undoes its own repair on the next pass"
 		},
@@ -794,8 +802,8 @@
 			"name": "M-SSB-LOOP-THEN-SYMMETRIC",
 			"type": "anyparse.format.SingleStmtBraces",
 			"method": "unwrapStmt",
-			"find": "if (drop && bracesRequiredInThen(block, isIfThenBody, elseFollows))",
-			"replace": "if (bracesRequiredInThen(block, isIfThenBody, elseFollows))",
+			"find": "if (drop && bracesRequiredInThen(block, isIfThenBody, elseFollows, loopGuard))",
+			"replace": "if (bracesRequiredInThen(block, isIfThenBody, elseFollows, loopGuard))",
 			"note": "gate 8 runs under symmetric too, bracing two symmetric bare branches"
 		},
 		{

@@ -26,4 +26,11 @@ typedef HxFormatBracesConfigSection = {
 	@:optional
 	var singleStatementBraces: HxFormatSingleStatementBracesPolicy;
 
+	/**
+	 * Under `singleStatementBraces: "remove"`, brace EVERY bare `for` / `while` in then-position before an `else` (default
+	 * `false`: only a loop whose tail would capture that `else` on reparse). Inert under any other policy.
+	 */
+	@:optional
+	var loopBeforeElseBraces: Bool;
+
 };
