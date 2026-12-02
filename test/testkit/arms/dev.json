@@ -3376,7 +3376,7 @@
 			"name": "M-POSTLAND-LINT-NEVER-STARTED-REASON",
 			"type": "dev.PostLand",
 			"method": "wholeLint",
-			"find": "never started: ${endOf(lint)}",
+			"find": "never started: ${LintHeap.endOf(lint)}",
 			"replace": "never started: ${lint.firstError()}",
 			"note": "the reason a lint never started is picked from the waiting text, so it names another lease holder instead of how the lease wrapper ended"
 		},
@@ -5502,6 +5502,70 @@
 			"find": ".refusal.txt'",
 			"replace": ".txt'",
 			"note": "the refusal file takes a name the splitter prompt does not point at"
+		},
+		{
+			"name": "M-LINT-HEAP-ROW-PLAIN",
+			"type": "dev.LintHeap",
+			"method": "endOf",
+			"find": "if (diedOnHeap(run.err)) return 'killed by the node heap limit';",
+			"replace": "if (false) return 'killed by the node heap limit';",
+			"note": "a row of a lint that died on the heap names only its exit status, so the heap limit is not named"
+		},
+		{
+			"name": "M-LINT-HEAP-SPAWN-DROPPED",
+			"type": "dev.LintHeap",
+			"method": "spawn",
+			"find": "return lint.env(NODE_FLAGS_VAR, FLAGS);",
+			"replace": "return lint;",
+			"note": "the whole-tree lint is spawned without the shim node flags, so node runs on its default old space and a lint of src and test dies on the heap"
+		},
+		{
+			"name": "M-LINT-HEAP-BASELINT-SITE",
+			"type": "dev.BaseLint",
+			"method": "command",
+			"find": "return LintHeap.spawn(",
+			"replace": "return (",
+			"note": "the base lint runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
+		},
+		{
+			"name": "M-LINT-HEAP-GATELINT-SITE",
+			"type": "dev.GateLint",
+			"method": "lintCommand",
+			"find": "return LintHeap.spawn(_gate.hxqLogged(",
+			"replace": "return (_gate.hxqLogged(",
+			"note": "the slice gate lint runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
+		},
+		{
+			"name": "M-LINT-HEAP-POSTLAND-SITE",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "LintHeap.spawn(GateTree.shim(",
+			"replace": "(GateTree.shim(",
+			"note": "the post-land whole lint runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
+		},
+		{
+			"name": "M-LINT-HEAP-BATTERY-SITE",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "[LintHeap.spawn(hxq(args))]",
+			"replace": "[hxq(args)]",
+			"note": "the battery lint row runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
+		},
+		{
+			"name": "M-LINT-HEAP-BASELINT-ROW",
+			"type": "dev.BaseLint",
+			"method": "keep",
+			"find": "if (LintHeap.diedOnHeapIn(Path.withExtension(report, 'err')))",
+			"replace": "if (false)",
+			"note": "a base lint killed on the heap reports only that it printed no report, so the heap limit is not named"
+		},
+		{
+			"name": "M-LINT-HEAP-GATELINT-ROW",
+			"type": "dev.GateLint",
+			"method": "saveLint",
+			"find": "final why: String = if (LintHeap.diedOnHeapIn(errors))",
+			"replace": "final why: String = if (false)",
+			"note": "a gate lint killed on the heap reports only that it printed no report, so the heap limit is not named"
 		}
 	]
 }

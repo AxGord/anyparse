@@ -384,9 +384,9 @@ final class Battery {
 		final baseReport: Null<String> = baseFile('anyparse.json');
 		final scope: Null<Array<String>> = baseReport == null ? null : _plan.lintScope;
 		final args: Null<Array<String>> = LintScope.lintArgs(scope);
-		final jobs: Array<Command> = args == null ? [] : [hxq(args)];
+		final jobs: Array<Command> = args == null ? [] : [LintHeap.spawn(hxq(args))];
 		final own: Int = jobs.length;
-		if (client != null) jobs.push(hxq(['lint', '--format', 'json', '--all', Path.join([client, 'src'])]));
+		if (client != null) jobs.push(LintHeap.spawn(hxq(['lint', '--format', 'json', '--all', Path.join([client, 'src'])])));
 		final runs: Array<Result> = jobs.length == 0 ? [] : Pool.of(jobs.length).run(jobs);
 		final why: Array<String> = [];
 		final report: Null<Result> = own == 0 ? null : runs[0];
@@ -402,7 +402,7 @@ final class Battery {
 		if (whole != null && isJson(whole)) _readings[LINTED] = 1;
 		if (report != null && !report.ok) {
 			Sys.print(report.err);
-			why.push('lint of src+test exited ${report.status}');
+			why.push('lint of src+test ${LintHeap.endOf(report)}');
 		}
 		final clientRun: Null<Result> = runs[own];
 		if (client != null && clientRun != null) {
@@ -410,7 +410,7 @@ final class Battery {
 			if (isJson(clientRun.out)) _readings[CLIENT_LINTED] = 1;
 			if (!clientRun.ok) {
 				Sys.print(clientRun.err);
-				why.push('lint of $client/src exited ${clientRun.status}');
+				why.push('lint of $client/src ${LintHeap.endOf(clientRun)}');
 			}
 		}
 		return why.length == 0 ? Passed : Failed(why.join('; '));

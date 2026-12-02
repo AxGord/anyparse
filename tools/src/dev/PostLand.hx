@@ -382,13 +382,14 @@ final class PostLand {
 	public static function wholeLint(repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled): Outcome {
 		final lint: Result = lintLeased(
 			mode,
-			GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS)).under(['sh', '-c', LINT_START, 'sh']),
+			LintHeap.spawn(GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS)))
+				.under(['sh', '-c', LINT_START, 'sh']),
 			'post-land-lint $sha'
 		).run();
 		final own: Null<Result> = afterStart(lint);
-		if (own == null) return NotRun('the whole lint of $sha never started: ${endOf(lint)}');
+		if (own == null) return NotRun('the whole lint of $sha never started: ${LintHeap.endOf(lint)}');
 		if (!lint.out.trim().startsWith('['))
-			return Failed('the whole lint of $sha printed no report (${endOf(lint)}): ${own.firstError()}');
+			return Failed('the whole lint of $sha printed no report (${LintHeap.endOf(lint)}): ${own.firstError()}');
 		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-anyparse.json']);
 		final truth: String = '$snapshot.truth';
 		File.saveContent(truth, lint.out);
@@ -624,15 +625,6 @@ final class PostLand {
 			failure: lint.failure,
 			overflowed: false
 		});
-	}
-
-	/**
-	 * How the command of `lint` ended, from its own status and `failure` alone: a lease wrapper that ended without granting printed
-	 * only waiting text, whose holder list names other commands and says nothing of why it ended.
-	 */
-	private static function endOf(lint: Result): String {
-		final status: String = lint.status == null ? 'ended by a signal' : 'exited ${lint.status}';
-		return lint.failure == '' ? status : '$status, ${lint.failure}';
 	}
 
 }

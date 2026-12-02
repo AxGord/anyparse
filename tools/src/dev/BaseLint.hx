@@ -89,9 +89,11 @@ final class BaseLint {
 	 * the base is linted the way its own `hxq` lints it.
 	 */
 	public static function command(dir: String, engine: String, errLog: String): Command {
-		return GateTree.logged(['sh', Path.join([dir, 'bin/hxq'])].concat(GateLint.lintArgs(GateTree.TREE_SCOPE, true)), errLog)
-			.at(dir)
-			.env(GateTree.ENGINE_VAR, engine);
+		return LintHeap.spawn(
+			GateTree.logged(['sh', Path.join([dir, 'bin/hxq'])].concat(GateLint.lintArgs(GateTree.TREE_SCOPE, true)), errLog)
+				.at(dir)
+				.env(GateTree.ENGINE_VAR, engine)
+		);
 	}
 
 	/**
@@ -100,6 +102,8 @@ final class BaseLint {
 	 */
 	public static function keep(run: Result, stamp: String, report: String, cache: String): Null<String> {
 		if (run.failure != '' || !GateLint.complete(run.out)) {
+			if (LintHeap.diedOnHeapIn(Path.withExtension(report, 'err')))
+				return GateTree.clip('the base lint was killed by the node heap limit: ${GateTree.quote(run)}');
 			final what: String = run.out.trim() == '' ? 'no report' : 'an incomplete report';
 			return GateTree.clip('the base lint printed $what: ${GateTree.quote(run)}');
 		}

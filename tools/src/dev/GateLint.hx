@@ -276,7 +276,9 @@ final class GateLint {
 		if (run.failure != '' || !complete(run.out)) {
 			final errors: String = errLogOf(out);
 			_gate.summary.excerpt(Excerpt.errors(run.out + (FileSystem.exists(errors) ? File.getContent(errors) : '')));
-			final why: String = if (run.failure.indexOf('timed out') >= 0)
+			final why: String = if (LintHeap.diedOnHeapIn(errors))
+				'lint of $tree was killed by the node heap limit'
+			else if (run.failure.indexOf('timed out') >= 0)
 				'timeout at load ${hostLoad()}: lint of $tree outlived its limit'
 			else if (run.out.trim() == '')
 				'lint of $tree printed no report'
@@ -297,7 +299,7 @@ final class GateLint {
 	private function lintCommand(
 		dir: String, scope: Array<String>, oracle: Bool, out: String, ?rules: Array<String>, pairedWithBase: Bool = false
 	): Command {
-		return _gate.hxqLogged(dir, lintArgs(scope, oracle, rules, pairedWithBase), errLogOf(out));
+		return LintHeap.spawn(_gate.hxqLogged(dir, lintArgs(scope, oracle, rules, pairedWithBase), errLogOf(out)));
 	}
 
 	/**
