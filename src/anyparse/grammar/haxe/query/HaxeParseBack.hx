@@ -11,9 +11,14 @@ using Lambda;
 
 /**
  * The text around a construct that makes it a whole file of the grammar, and for a construct that may carry annotations ahead
- * of it the node kinds it is.
+ * of it the node kinds it is; a construct that is a `run` holds any number of them.
  */
-private typedef Host = { final before: String; final after: String; final ?roots: Array<String>; }
+private typedef Host = {
+	final before: String;
+	final after: String;
+	final ?roots: Array<String>;
+	final ?run: Bool;
+}
 
 /**
  * The parse-back check of a Haxe construct a `HaxeConstructs` method built: the one answer to "does this text parse back
@@ -75,15 +80,18 @@ final class HaxeParseBack {
 			final run: String = text.rtrim();
 			return run.trim() != '' && HaxeNodes.countOf(run) != null ? new Built(run, kind) : null;
 		}
-		if (kind == Members) return fills(text, kind) ? new Built(text, kind) : null;
+		if (kind == Members) return fills(text, kind) != null ? new Built(text, kind) : null;
 		if (kind == StructureField) return HaxeDeclarationNodes.structureFieldOf(text) == null ? null : new Built(text, kind);
-		final roots: Null<Array<String>> = hostOf(kind).roots;
+		final host: Host = hostOf(kind);
+		final roots: Null<Array<String>> = host.roots;
 		if (roots != null) {
-			final found: Null<Array<QueryNode>> = slot(text, kind);
+			// The comments opening or closing the construct are trivia, so its first node need not start the text.
+			final found: Null<Array<QueryNode>> = fills(text, kind);
 			final last: Int = (found?.length ?? 0) - 1;
 			return found != null && last >= 0
 				&& roots.contains(found[last].kind)
-				&& found.slice(0, last).foreach(node -> MemberKinds.META_KINDS.contains(node.kind))
+				&& found.slice(0, last)
+					.foreach(node -> MemberKinds.META_KINDS.contains(node.kind) || (host.run == true && roots.contains(node.kind)))
 				? new Built(text, kind)
 				: null;
 		}
@@ -161,22 +169,18 @@ final class HaxeParseBack {
 	}
 
 	/**
-	 * Whether `text` parses inside the host for `kind` to whole nodes of the one declaration holding it, with whatever trivia
-	 * stands at its edges: nothing of it closes that declaration or reaches past it.
+	 * The nodes `text` holds inside the one declaration of its host, comments between them being trivia; null when it does
+	 * not parse there, holds none, or a node crosses its edge.
 	 */
-	private function fills(text: String, kind: ConstructKind): Bool {
+	private function fills(text: String, kind: ConstructKind): Null<Array<QueryNode>> {
 		final host: Host = hostOf(kind);
-		final tree: QueryNode = try
-			_plugin.parseFile(host.before + text + host.after)
-		catch (exception: ParseError)
-			return false
-		catch (exception: Exception)
-			return false;
+		// A parse error is an exception like any other here: either way the text holds no run.
+		final tree: QueryNode = try _plugin.parseFile(host.before + text + host.after) catch (exception: Exception) return null;
 		final from: Int = host.before.length;
 		final to: Int = from + text.length;
 		final holder: Null<QueryNode> = tree.children.length == 1 ? tree.children[0] : null;
 		final inside: Array<QueryNode> = holder == null ? [] : holder.children.filter(child -> endOf(child) > from && startOf(child) < to);
-		return inside.length != 0 && inside.foreach(child -> startOf(child) >= from && endOf(child) <= to);
+		return inside.length != 0 && inside.foreach(child -> startOf(child) >= from && endOf(child) <= to) ? inside : null;
 	}
 
 	/** The tokens the one node `text` parses to carries itself, as `text` spells them; none when it is not exactly one node. */
@@ -209,7 +213,13 @@ final class HaxeParseBack {
 			// A short field's node reaches over the layout after it, so the structure closes at once.
 			case StructureField:
 				{ before: 'typedef _T = {', after: '}', roots: ['Required', 'Optional', 'VarField', 'FinalField', 'FnField'] };
-			case Case: { before: 'enum _E {', after: '}', roots: ['SimpleCtor', 'ParamCtor'] };
+			// A case's line comment would swallow the closing brace on its line.
+			case Case, Cases: {
+				before: 'enum _E {\n',
+				after: '\n}',
+				roots: ['SimpleCtor', 'ParamCtor'],
+				run: kind == Cases
+			};
 			case Import, TypeExpr, TypeDeclaration, Module: { before: '', after: '' };
 		};
 	}

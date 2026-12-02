@@ -62,8 +62,16 @@ enum ConstructKind {
 	/** One field of a structure type, with the annotations it carries, as the structure's body states it. */
 	StructureField;
 
-	/** One case of an enumeration, with the annotations it carries, as the enumeration's body states it. */
+	/**
+	 * One case of an enumeration, with the annotations and the comments it carries, as the enumeration's body states it.
+	 */
 	Case;
+
+	/**
+	 * A run of cases of an enumeration as it stands inside its body, with the comments and annotations among them: a copied
+	 * run keeps its own layout, as a run of `Members` does.
+	 */
+	Cases;
 
 	/** A whole file: its package, the declarations bringing names into its scope, and the types it declares. */
 	Module;
@@ -330,7 +338,7 @@ interface Constructs {
 
 	/**
 	 * The type declared by `header` holding `members` in order, laid as `typeDeclaration` lays them: an alias's are each a
-	 * `StructureField`, an enumeration's each a `Case`, any other's each a member or a run of them. Null when a part is of
+	 * `StructureField`, an enumeration's each a `Case` or a run of them, any other's each a member or a run of them. Null when a part is of
 	 * another kind, or the grammar has no such declaration (a sealed type that is no class, an enumeration or wrapper with
 	 * heritage, an alias related otherwise than by extension).
 	 */

@@ -431,7 +431,8 @@ final class HaxeConstructs implements Constructs {
 					: aliasOf(header.name, related, members);
 			case EnumType if (related.length == 0 && !header.sealed):
 				filled(
-					HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.enumDecl(header.name)), PROBE_CASE, [Case], members, true
+					HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.enumDecl(header.name)), PROBE_CASE, [Case, Cases],
+					members, true
 				);
 			case WrapperType(underlying, from, to) if (related.length == 0 && !header.sealed):
 				final wrapped: Null<Array<HxTypeT>> = typesOf([underlying].concat(from).concat(to));
@@ -493,7 +494,7 @@ final class HaxeConstructs implements Constructs {
 		final fieldType: Null<HxTypeT> = type.kind == TypeExpr && isName(name) ? HaxeNodes.typeOf(type.text) : null;
 		final decl: Null<HxDeclT> = fieldType == null ? null : HaxeDeclarationNodes.aliasDecl(PROBE_NAME, [], [
 			HaxeDeclarationNodes.bare(HaxeDeclarationNodes.structureMember(name, fieldType, optional))
-		]);
+		], false);
 		final field: Null<String> = decl == null ? null : fieldsOf(HaxeModuleTriviaWriter.writeHxDeclNode(decl));
 		return field == null ? null : _parseBack.whole(field, StructureField);
 	}
@@ -819,7 +820,7 @@ final class HaxeConstructs implements Constructs {
 			if (node == null) return null;
 			nodes.push(node);
 		}
-		final decl: Null<HxDeclT> = HaxeDeclarationNodes.aliasDecl(name, extensions, nodes);
+		final decl: Null<HxDeclT> = HaxeDeclarationNodes.aliasDecl(name, extensions, nodes, true);
 		return decl == null ? null : HaxeModuleTriviaWriter.writeHxDeclNode(decl);
 	}
 

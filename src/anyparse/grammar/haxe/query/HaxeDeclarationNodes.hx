@@ -123,9 +123,12 @@ final class HaxeDeclarationNodes {
 	/**
 	 * The alias `name` of a structure extending each of `extensions` and holding `fields` in order. Once one field is stated
 	 * as a declaration every field is, an optional one annotated so, since a structure states all its fields one way. Null
-	 * when an extension is no named type.
+	 * when an extension is no named type. `spaced` opens the body with a blank line, as a declared class or enumeration opens
+	 * its own, which keeps the structure one member per line.
 	 */
-	public static function aliasDecl(name: String, extensions: Array<HxTypeT>, fields: Array<Trivial<HxAnonMemberT>>): Null<HxDeclT> {
+	public static function aliasDecl(
+		name: String, extensions: Array<HxTypeT>, fields: Array<Trivial<HxAnonMemberT>>, spaced: Bool
+	): Null<HxDeclT> {
 		final named: Array<HxTypeRefT> = [];
 		for (extension in extensions) switch extension {
 			case Named(ref):
@@ -150,6 +153,10 @@ final class HaxeDeclarationNodes {
 							member.leadingCommentsGlued = field.leadingCommentsGlued;
 							// A field stated as a declaration ends on its own terminator, so no list separator follows it.
 							member.sepAfter = !declared;
+						}
+						if (spaced && members.length > 0) {
+							members[0].blankBefore = true;
+							members[0].newlineBefore = true;
 						}
 					case _:
 				}

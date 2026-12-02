@@ -787,7 +787,7 @@ class HaxeConstructsTest extends Test {
 		final variable: Built = sure(build.copied(declared, new Span(0, declared.length), StructureField));
 		final extension: Array<Inherited> = [{ relation: Extends, type: sure(build.typeRef('Base')) }];
 		Assert.equals(
-			'typedef T = {> Base, a:Int, ?b:Int}',
+			'typedef T = {\n\n\t> Base,\n\ta:Int,\n\t?b:Int\n}',
 			build.declaredType({
 				kind: AliasType,
 				name: 'T',
@@ -797,7 +797,7 @@ class HaxeConstructsTest extends Test {
 			}, [short, optional])?.text
 		);
 		Assert.equals(
-			'typedef T = {\n\t@:optional\n\tvar b:Int;\n\tvar c:Int;\n}',
+			'typedef T = {\n\n\t@:optional\n\tvar b:Int;\n\tvar c:Int;\n}',
 			build.declaredType({
 				kind: AliasType,
 				name: 'T',
@@ -809,7 +809,7 @@ class HaxeConstructsTest extends Test {
 		final annotatedSource: String = '@:native("y") var a:Int;';
 		final annotated: Built = sure(build.copied(annotatedSource, new Span(0, annotatedSource.length), StructureField));
 		Assert.equals(
-			'typedef T = {\n\t@:native("y")\n\tvar a:Int;\n\tvar c:Int;\n}',
+			'typedef T = {\n\n\t@:native("y")\n\tvar a:Int;\n\tvar c:Int;\n}',
 			build.declaredType({
 				kind: AliasType,
 				name: 'T',
@@ -935,16 +935,16 @@ class HaxeConstructsTest extends Test {
 		final restated: String = '/** d */ b: Int';
 		final optional: String = '/** e */ ?b: Int';
 		final constant: String = '/** d */ final x: Int';
-		Assert.equals('typedef T = {\n\t/** d */ var b:Int;\n\tvar c:Int;\n}', alias(build, [
+		Assert.equals('typedef T = {\n\n\t/** d */ var b:Int;\n\tvar c:Int;\n}', alias(build, [
 			sure(build.copied(restated, new Span(0, restated.length), StructureField)),
 			declared
 		])?.text);
-		Assert.equals('typedef T = {\n\t/** e */ @:optional\n\tvar b:Int;\n\tvar c:Int;\n}', alias(build, [
+		Assert.equals('typedef T = {\n\n\t/** e */ @:optional\n\tvar b:Int;\n\tvar c:Int;\n}', alias(build, [
 			sure(build.copied(optional, new Span(0, optional.length), StructureField)),
 			declared
 		])?.text);
 		Assert.equals(
-			'typedef T = {\n\t/** d */ final x:Int;\n}',
+			'typedef T = {\n\n\t/** d */ final x:Int;\n}',
 			alias(build, [sure(build.copied(constant, new Span(0, constant.length), StructureField))])?.text
 		);
 	}
@@ -981,6 +981,30 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(
 			build.listMatch(sure(build.typeRef('Int')), ['only'], copied(build, 'only'), no), 'a type reference is no expression'
 		);
+	}
+
+	/**
+	 * A copied case keeps the comments that open or close it, and a run of cases holds several with the comments and
+	 * annotations among them; a case is one case, and a run ends on a case.
+	 */
+	@:pin('control')
+	@:killer('M-PARSEBACK-CASE-OPENING-COMMENT-REFUSED')
+	@:killer('M-PARSEBACK-CASE-COMMENT-REFUSED')
+	@:killer('M-PARSEBACK-CASES-ONE-ONLY')
+	public function testACopiedCaseKeepsItsCommentsAndARunHoldsSeveral(): Void {
+		final build: Constructs = constructs();
+		for (source in ['/** d */\nC;', '// c\nC;', 'A; // t', '@:m /* c */ B(x:Int);']) {
+			Assert.equals(Case, build.copied(source, new Span(0, source.length), Case)?.kind, source);
+			Assert.equals(Cases, build.copied(source, new Span(0, source.length), Cases)?.kind, source);
+		}
+		for (source in ['A; B;', 'B;\n\n/** d */\nC(x:Int);', '@:m A;\n// c\nB; // t']) {
+			Assert.isNull(build.copied(source, new Span(0, source.length), Case), source);
+			Assert.equals(source, build.copied(source, new Span(0, source.length), Cases)?.text, source);
+		}
+		for (source in ['', '/** d */', 'A; @:m', 'A', 'A; }\nclass X {', 'var x: Int;']) {
+			Assert.isNull(build.copied(source, new Span(0, source.length), Case), source);
+			Assert.isNull(build.copied(source, new Span(0, source.length), Cases), source);
+		}
 	}
 
 	private static function constructs(): Constructs {

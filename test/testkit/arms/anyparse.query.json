@@ -646,10 +646,10 @@
 		{
 			"name": "M-NEWFILE-IMPORT-ANY-LINE",
 			"type": "anyparse.query.NewFile",
-			"method": "importStatement",
-			"find": "return spelled == null || spelled.path == '' || !ImportSpelling.isModulePath(spelled.path)",
-			"replace": "return spelled == null || spelled.path == ''",
-			"note": "a line that is neither a module path nor an import statement reaches assembly instead of being refused by name"
+			"method": "spelledImport",
+			"find": "return spelled == null || spelled.path == '' || !ImportSpelling.isModulePath(spelled.path) ? null : spelled;",
+			"replace": "return spelled == null || spelled.path == '' ? null : spelled;",
+			"note": "a line that is neither a module path nor an import statement reaches the grammar instead of being refused by name"
 		},
 		{
 			"name": "M-NEWFILE-BARE-KEYWORD-WRAPPED",
@@ -15050,14 +15050,6 @@
 			"note": "a relative indexed path that is a tail of another root's same-named ambient source is taken for it, so that root's chain reads the wrong statements"
 		},
 		{
-			"name": "M-NEWFILE-STRUCT-FIELDS-UNSEPARATED",
-			"type": "anyparse.query.NewFile",
-			"method": "structBody",
-			"find": ": fields.join(',\\n');",
-			"replace": ": fields.join('\\n');",
-			"note": "bare anon-struct fields joined by a newline alone parse leniently but the compiler rejects them, so a created typedef would not build"
-		},
-		{
 			"name": "M-UNCHANGED-LOCAL-CLOSURE-BLIND",
 			"type": "anyparse.query.UnchangedLocal",
 			"method": "holds",
@@ -18397,6 +18389,54 @@
 			"method": "returnsSourceType",
 			"force": "false",
 			"note": "no function return type is taken to resolve to the renamed member's type, so a bare value returned under it is never renamed"
+		},
+		{
+			"name": "M-NEWFILE-CONSTRUCTOR-REFUSAL",
+			"type": "anyparse.query.NewFile",
+			"method": "create",
+			"find": "if (ctor == null) return err('the grammar builds no constructor for `${spec.className}`');",
+			"replace": "if (ctor == null) return settle('class ${spec.className} {}', stubbed, plugin, optsJson);",
+			"note": "a grammar that builds no constructor gets a class nobody can instantiate written as a success instead of a refusal"
+		},
+		{
+			"name": "M-NEWFILE-ENUM-CASE-ONLY",
+			"type": "anyparse.query.NewFile",
+			"method": "copyMembers",
+			"find": "else if (kind == 'enum')\n\tCases",
+			"replace": "else if (kind == 'enum')\n\tCase",
+			"note": "an enum's text is copied as one case, so its @@ members block of several cases and a --field of several are refused"
+		},
+		{
+			"name": "M-NEWFILE-EMPTY-FIELD-NAMED",
+			"type": "anyparse.query.NewFile",
+			"method": "copyMembers",
+			"find": "if (got == '') return 'an empty --field names no $kind member: drop it';",
+			"replace": "",
+			"note": "an empty --field reaches the grammar, so its refusal names no member read instead of the empty field"
+		},
+		{
+			"name": "M-NEWFILE-FIELD-PER-FIELD-HINT",
+			"type": "anyparse.query.NewFile",
+			"method": "copyMembers",
+			"find": "+ 'one --field holds one field, so pass one --field per field'",
+			"replace": "+ ''",
+			"note": "two typedef fields in one --field are refused without saying to pass one --field per field"
+		},
+		{
+			"name": "M-NEWFILE-EMPTY-BLOCK-DROPPED",
+			"type": "anyparse.query.NewFile",
+			"method": "create",
+			"find": "freeMembers == null || freeMembers.trim() == ''",
+			"replace": "freeMembers == null",
+			"note": "an empty @@ members block is copied as a member and refused, though it adds nothing"
+		},
+		{
+			"name": "M-NEWFILE-SETTLE-UNFORMATTED",
+			"type": "anyparse.query.NewFile",
+			"method": "settle",
+			"find": "FormatFixedPoint.run(text -> plugin.writeRoundTrip(text, optsJson), source)",
+			"replace": "FormatFixedPoint.run(text -> text, source)",
+			"note": "a created module is written as its parts were copied, so the formatter rewrites it on its first pass"
 		}
 	]
 }

@@ -6,6 +6,7 @@ import sys.io.File;
 #end
 import anyparse.query.Cli;
 import anyparse.query.NewFile;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 import unit.cli.CliFixture;
 
 using StringTools;
@@ -178,6 +179,18 @@ class NewFileSliceTest extends Test {
 		Assert.isTrue(text.contains('function f'));
 		Assert.isFalse(text.contains('function new'));
 		Assert.isFalse(text.contains('final class'));
+		final several: String = okText(create({
+			className: 'J',
+			pkg: 'p',
+			kind: 'interface',
+			extendsList: ['Base', 'q.Other'],
+			fields: ['public function f(): Void;', 'public function g(): Int;']
+		}));
+		Assert.isTrue(several.contains('import q.Other;'), several);
+		Assert.isTrue(
+			several.contains('interface J extends Base extends Other {\n\tpublic function f():Void;\n\tpublic function g():Int;\n}'),
+			several
+		);
 	}
 
 	/** `--kind enum` emits an enum carrying the given constructors. */
@@ -194,7 +207,9 @@ class NewFileSliceTest extends Test {
 		Assert.isFalse(text.contains('function new'));
 	}
 
-	/** `--kind typedef` emits an anon-struct typedef from the fields. */
+	/** `--kind typedef` emits an anon-struct typedef from the fields, one field per line. */
+	@:pin('control')
+	@:killer('M-ALIAS-BODY-UNSPACED')
 	public function testTypedefKind(): Void {
 		final text: String = okText(create({
 			className: 'Point',
@@ -206,7 +221,7 @@ class NewFileSliceTest extends Test {
 		Assert.isTrue(text.contains('var x:Int;\n\tvar y:Int;\n}'));
 	}
 
-	/** Bare fields (trailing `;` / `,` dropped, optional `?` kept) join with commas, so the struct is valid Haxe. */
+	/** Bare fields (a trailing `,` taken as their separator, optional `?` kept) join with commas, so the struct is valid Haxe. */
 	@:pin('control')
 	@:killer('M-NEWFILE-STRUCT-FIELDS-UNSEPARATED')
 	public function testTypedefFieldsCommaSeparated(): Void {
@@ -219,7 +234,7 @@ class NewFileSliceTest extends Test {
 		Assert.isTrue(text.contains('a:Int,\n\tb:String,\n\t?c:Int\n}'));
 	}
 
-	/** A member with no anon-struct spelling is refused, never emitted as source the compiler rejects. */
+	/** A member with no anon-struct spelling is refused, never emitted as source the compiler rejects; a bare field takes `,`, not `;`. */
 	public function testTypedefRefusesNonFields(): Void {
 		for (bad in [
 			'function f(): Void',
@@ -229,7 +244,8 @@ class NewFileSliceTest extends Test {
 			'@:optional x: Int',
 			'x: Int // c',
 			'final x: Int = 3',
-			'x: Int = 3'
+			'x: Int = 3',
+			'a: Int;'
 		]) Assert.isTrue(
 			isErr(create({
 				className: 'P',
@@ -571,6 +587,165 @@ class NewFileSliceTest extends Test {
 			case Err(message):
 				Assert.stringContains('neither a module path nor an import / using statement', message);
 		}
+	}
+
+	/**
+	 * A grammar that builds no constructs, or refuses a part of the module,
+	 * makes `create` answer an `Err` naming the part, never a crash.
+	 */
+	@:pin('control')
+	@:killer('M-NEWFILE-CONSTRUCTOR-REFUSAL')
+	public function testARefusingGrammarIsAnError(): Void {
+		final box: NewFileSpec = { className: 'Box', pkg: 'p', fields: [] };
+		for (refusal in [
+			{ plugin: new RefusingConstructsPlugin(_ -> null), says: 'builds no constructs' },
+			{
+				plugin: new RefusingConstructsPlugin(c -> new RefusingConstructs(c, [], [], false, false, false, true)),
+				says: 'builds no header'
+			},
+			{ plugin: new RefusingConstructsPlugin(c -> new RefusingConstructs(c, [], [], false, true)), says: 'builds no constructor' }
+		]) switch NewFile.create(box, refusal.plugin).result {
+			case Ok(text):
+				Assert.fail('expected a refusal naming "${refusal.says}", got Ok:\n$text');
+			case Err(message):
+				Assert.stringContains(refusal.says, message);
+		}
+	}
+
+	/**
+	 * An enum case keeps the comments that open or close it, and one --field may hold several cases,
+	 * as a class's may hold several members.
+	 */
+	@:pin('control')
+	@:killer('M-PARSEBACK-CASE-OPENING-COMMENT-REFUSED')
+	@:killer('M-PARSEBACK-CASE-COMMENT-REFUSED')
+	public function testEnumCasesKeepTheirComments(): Void {
+		final text: String = okText(create({
+			className: 'E',
+			pkg: 'p',
+			kind: 'enum',
+			fields: ['A;', '/** d */\nC;', '// c\nD;', 'F; // t', 'G; H;']
+		}));
+		for (part in ['A;', '/** d */', 'C;', '// c', 'D;', 'F; // t', 'G;', 'H;']) Assert.stringContains(part, text);
+	}
+
+	/** An enum's `@@ members` block is a run of cases with the comments among them, copied whole beside its --field cases. */
+	@:pin('control')
+	@:killer('M-NEWFILE-ENUM-CASE-ONLY')
+	@:killer('M-CONSTRUCTS-ENUM-TAKES-NO-RUN')
+	@:killer('M-PARSEBACK-CASES-ONE-ONLY')
+	public function testEnumMembersBlockIsARunOfCases(): Void {
+		final text: String = okText(create({
+			className: 'E',
+			pkg: 'p',
+			kind: 'enum',
+			fields: ['A;'],
+			bodiesRaw: '@@ members\nB;\n\n/** d */\nC(x:Int);\n'
+		}));
+		for (part in ['A;', 'B;', '/** d */', 'C(x:Int);']) Assert.stringContains(part, text);
+	}
+
+	/** An empty --field names nothing and is refused for every kind; an empty `@@ members` block adds nothing. */
+	@:pin('control')
+	@:killer('M-NEWFILE-EMPTY-FIELD-NAMED')
+	@:killer('M-NEWFILE-EMPTY-BLOCK-DROPPED')
+	public function testAnEmptyFieldIsRefusedAndAnEmptyBlockAddsNothing(): Void {
+		for (kind in ['class', 'enum', 'typedef']) switch create({
+			className: 'K',
+			pkg: 'p',
+			kind: kind,
+			fields: ['']
+		}).result {
+			case Ok(text):
+				Assert.fail('expected an empty --field of a $kind refused, got Ok:\n$text');
+			case Err(message):
+				Assert.stringContains('an empty --field names no $kind member', message);
+		}
+		for (kind in ['class', 'enum']) Assert.isFalse(
+			isErr(create({
+				className: 'K',
+				pkg: 'p',
+				kind: kind,
+				fields: [],
+				bodiesRaw: '@@ members\n\n'
+			})),
+			kind
+		);
+	}
+
+	/** A refused typedef field says that one --field holds one field, so two fields in one are given one --field each. */
+	@:pin('control')
+	@:killer('M-NEWFILE-FIELD-PER-FIELD-HINT')
+	public function testARefusedTypedefFieldSaysOneFieldPerField(): Void {
+		switch create({
+			className: 'P',
+			pkg: 'p',
+			kind: 'typedef',
+			fields: ['a:Int, b:Int']
+		}).result {
+			case Ok(text):
+				Assert.fail('expected two fields in one --field refused, got Ok:\n$text');
+			case Err(message):
+				Assert.stringContains('pass one --field per field', message);
+		}
+	}
+
+	/**
+	 * A created module goes through the writer, so a part copied with its own spacing comes out in the writer's form and
+	 * the formatter leaves it as it stands.
+	 */
+	@:pin('control')
+	@:killer('M-NEWFILE-SETTLE-UNFORMATTED')
+	public function testACreatedModuleIsAFormatterFixedPoint(): Void {
+		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+		for (spec in [
+			({ className: 'C', pkg: 'p', fields: ['public var a :Int;', 'public function f( ):Void {}'] }: NewFileSpec),
+			{
+				className: 'E',
+				pkg: 'p',
+				kind: 'enum',
+				fields: ['A;', 'Rgb(r :Int,g :Int);']
+			},
+			{
+				className: 'I',
+				pkg: 'p',
+				kind: 'interface',
+				fields: ['public function f( ):Void;', 'public function g(x :Int):Int;']
+			},
+			{
+				className: 'M',
+				pkg: 'p',
+				kind: 'abstract',
+				underlying: 'Int',
+				fields: ['public function double( ):Int return this*2;']
+			}
+		]) {
+			final text: String = okText(NewFile.create(spec, plugin));
+			Assert.equals(text, plugin.writeRoundTrip(text), spec.className);
+		}
+	}
+
+	/**
+	 * A created type is laid as the grammar's constructs lay one, as extract-superclass and extract-interface write it: a
+	 * class's members stand apart by a blank line, opening and closing ones included, an interface's one per line.
+	 */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-TYPEDECL-CLASS-LAYOUT')
+	@:killer('M-CONSTRUCTS-INTERFACE-MEMBERS-SPACED')
+	public function testACreatedTypeIsLaidAsTheConstructsLayOne(): Void {
+		Assert.stringContains(
+			'final class C {\n\n\tpublic function new() {}\n\n\tpublic var a:Int;\n\n\tpublic var b:Int;\n\n}',
+			okText(create({ className: 'C', pkg: 'p', fields: ['public var a:Int;', 'public var b:Int;'] }))
+		);
+		Assert.stringContains(
+			'interface I {\n\tpublic function f():Void;\n\tpublic function g():Int;\n}',
+			okText(create({
+				className: 'I',
+				pkg: 'p',
+				kind: 'interface',
+				fields: ['public function f():Void;', 'public function g():Int;']
+			}))
+		);
 	}
 
 	private inline function create(spec: NewFileSpec): NewFileResult {

@@ -125,7 +125,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "feb67e7beca56d81",
+				"err": "b0b63e9e86687f97",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -349,7 +349,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "72840903b4961ab9",
+				"err": "65c3e0f00de124c5",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -379,7 +379,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "db989f98890c1a47",
+				"err": "f3cf5a45bb8661b8",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -407,12 +407,12 @@
 				]
 			},
 			"expect": {
-				"exit": 0,
+				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "ac8f2402421dedfa",
-				"files": "959805f6d786e64e",
+				"err": "83d200cfd0dedb49",
+				"files": "e3b0c44298fc1c14",
 				"compiles": [
-					true
+					false
 				]
 			}
 		},
@@ -441,7 +441,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "ec95a11c4d792832",
+				"err": "aacc8f8fe73bc066",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -772,7 +772,6 @@
 		},
 		{
 			"name": "X1",
-			"knownDefect": "refuses a legal `@:meta(args) var` field that haxe compiles",
 			"argv": [
 				"hxq",
 				"new",
@@ -792,18 +791,17 @@
 				]
 			},
 			"expect": {
-				"exit": 1,
+				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "86c54664ab74baec",
-				"files": "e3b0c44298fc1c14",
+				"err": "61aee4e09ca55041",
+				"files": "d94142ba76baf4c3",
 				"compiles": [
-					false
+					true
 				]
 			}
 		},
 		{
 			"name": "X2",
-			"knownDefect": "refuses a legal `@:meta(args) final` field that haxe compiles",
 			"argv": [
 				"hxq",
 				"new",
@@ -823,18 +821,17 @@
 				]
 			},
 			"expect": {
-				"exit": 1,
+				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "8551060cfc588896",
-				"files": "e3b0c44298fc1c14",
+				"err": "ab67fdf4a2b580e0",
+				"files": "4610b1e6a2cf8bc5",
 				"compiles": [
-					false
+					true
 				]
 			}
 		},
 		{
 			"name": "X3",
-			"knownDefect": "refuses a legal class-notation anonymous field type `{var a:Int;}`",
 			"argv": [
 				"hxq",
 				"new",
@@ -856,12 +853,12 @@
 				]
 			},
 			"expect": {
-				"exit": 1,
+				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "64cb1a84bf2f2482",
-				"files": "e3b0c44298fc1c14",
+				"err": "4c17acf6dbd808ce",
+				"files": "7ccdcdda7c5b5655",
 				"compiles": [
-					false
+					true
 				]
 			}
 		},
@@ -950,7 +947,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "6a61cf9ce11f2aae",
+				"err": "8f84162d35c8d62e",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -1046,7 +1043,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "2fca5bae2a7be23d",
+				"err": "ebb19b46c282d4b2",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -1077,7 +1074,7 @@
 			"expect": {
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
-				"err": "41cf621d3bb7e283",
+				"err": "94bbc768e6e98eec",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					false
@@ -1205,6 +1202,161 @@
 				"files": "e1c441de5151e0f0",
 				"compiles": [
 					true
+				]
+			}
+		},
+		{
+			"name": "E-DOC-CASE",
+			"argv": [
+				"hxq",
+				"new",
+				"p/EC1.hx",
+				"--kind",
+				"enum",
+				"--field",
+				"A;",
+				"--field",
+				"/** d */\nC;",
+				"--write"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"p",
+					"--no-output",
+					"EC1"
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "908ef7e5ad29c11e",
+				"files": "b69325403144846a",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
+			"name": "E-LINE-COMMENT-CASE",
+			"argv": [
+				"hxq",
+				"new",
+				"p/EC2.hx",
+				"--kind",
+				"enum",
+				"--field",
+				"// c\nC;",
+				"--field",
+				"D; // t",
+				"--write"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"p",
+					"--no-output",
+					"EC2"
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "cd148d7ef7335290",
+				"files": "f4e73e0b73662e64",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
+			"name": "E-MEMBERS-BLOCK",
+			"argv": [
+				"hxq",
+				"new",
+				"p/EC3.hx",
+				"--kind",
+				"enum",
+				"--field",
+				"A;",
+				"--bodies",
+				"-",
+				"--write"
+			],
+			"stdin": "@@ members\nB;\n\n/** d */\nC(x:Int);\n",
+			"compile": {
+				"args": [
+					"-cp",
+					"p",
+					"--no-output",
+					"EC3"
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "a197a518c356090c",
+				"files": "fb8fcc24213633e3",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
+			"name": "E-CASES-IN-ONE-FIELD",
+			"argv": [
+				"hxq",
+				"new",
+				"p/EC4.hx",
+				"--kind",
+				"enum",
+				"--field",
+				"A; B;",
+				"--write"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"p",
+					"--no-output",
+					"EC4"
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "c69757f3d0a26d1f",
+				"files": "1e363a2cc8ec1f96",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
+			"name": "C-EMPTY-FIELD",
+			"argv": [
+				"hxq",
+				"new",
+				"p/CE1.hx",
+				"--field",
+				"",
+				"--write"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"p",
+					"--no-output",
+					"CE1"
+				]
+			},
+			"expect": {
+				"exit": 1,
+				"out": "e3b0c44298fc1c14",
+				"err": "2224e73a261b16d5",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					false
 				]
 			}
 		}

@@ -660,7 +660,7 @@
 			"name": "M-PARSEBACK-MEMBERS-FILL",
 			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
 			"method": "fills",
-			"force": "true",
+			"force": "[]",
 			"note": "every text is taken as a run of members, so one that closes the type and opens another is copied into it"
 		},
 		{
@@ -835,8 +835,8 @@
 			"name": "M-PARSEBACK-ROOTS-ANNOTATED",
 			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
 			"method": "whole",
-			"find": "found.slice(0, last).foreach(node -> MemberKinds.META_KINDS.contains(node.kind))",
-			"replace": "last == 0",
+			"find": ".foreach(node -> MemberKinds.META_KINDS.contains(node.kind) || (host.run == true && roots.contains(node.kind)))",
+			"replace": ".foreach(node -> false)",
 			"note": "a copied structure field or case carrying an annotation is refused, so a field a user wrote with @:optional cannot be copied into an alias"
 		},
 		{
@@ -998,6 +998,62 @@
 			"find": "|| binder == wildcard ",
 			"replace": "",
 			"note": "the wildcard is taken as a binder, so a list match binds nothing where it names an element"
+		},
+		{
+			"name": "M-NEWFILE-STRUCT-FIELDS-UNSEPARATED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "aliasDecl",
+			"find": "member.sepAfter = !declared;",
+			"replace": "member.sepAfter = false;",
+			"note": "bare anon-struct fields with no separator between them parse leniently but the compiler rejects them, so a created typedef would not build"
+		},
+		{
+			"name": "M-ALIAS-BODY-UNSPACED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "aliasDecl",
+			"find": "if (spaced && members.length > 0) {",
+			"replace": "if (false) {",
+			"note": "a declared alias opens on its first field, so the writer folds a created typedef onto one line instead of one field per line"
+		},
+		{
+			"name": "M-PARSEBACK-CASES-ONE-ONLY",
+			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
+			"method": "whole",
+			"find": " || (host.run == true && roots.contains(node.kind))",
+			"replace": "",
+			"note": "a run of enumeration cases is refused unless it holds one case, so an enum's @@ members block of several cases cannot be copied into the type"
+		},
+		{
+			"name": "M-PARSEBACK-CASE-COMMENT-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
+			"method": "hostOf",
+			"find": "case Case, Cases: {\n\tbefore: 'enum _E {\\n',\n\tafter: '\\n}',",
+			"replace": "case Case, Cases: {\n\tbefore: 'enum _E {',\n\tafter: '}',",
+			"note": "a case closed by a line comment swallows the closing brace of its host, so an enum case written as `A; // c` is refused"
+		},
+		{
+			"name": "M-PARSEBACK-CASE-OPENING-COMMENT-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeParseBack",
+			"method": "whole",
+			"find": "final found: Null<Array<QueryNode>> = fills(text, kind);",
+			"replace": "final found: Null<Array<QueryNode>> = slot(text, kind);",
+			"note": "a copied case must start at its first node, so an enum case opened by a doc or line comment is refused and hxq new drops nothing but refuses it"
+		},
+		{
+			"name": "M-CONSTRUCTS-ENUM-TAKES-NO-RUN",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "declaredType",
+			"find": "[Case, Cases]",
+			"replace": "[Case]",
+			"note": "an enumeration takes no run of cases, so an enum's @@ members block of several cases is refused"
+		},
+		{
+			"name": "M-CONSTRUCTS-INTERFACE-MEMBERS-SPACED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "declaredType",
+			"find": "members, header.kind.match(ClassType)",
+			"replace": "members, true",
+			"note": "an interface's members stand apart by blank lines like a class's, so a created interface is no longer laid as extract-interface writes one"
 		}
 	]
 }
