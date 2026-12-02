@@ -50,8 +50,9 @@ typedef HxInterfaceDecl = {
 		blankBeforeFinalDocCommentInLeading, blankBeforeOrphanLineCommentTrail,
 		interMemberBlankLines(
 			'member', 'VarMember|FinalMember', 'FnMember', 'interfaceBetweenVars', 'interfaceBetweenFunctions', 'interfaceAfterVars'
-		), betweenMultilineCommentsBlanks, gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'),
-		relocateTrailingComments, glueToPrevious('member', 'EmptySemiMember'), regionGapKnobs('_regionGaps'))
+		), betweenSingleLineFunctions('interfaceBetweenSingleLineFunctions'), betweenMultilineCommentsBlanks,
+		gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'), relocateTrailingComments,
+		glueToPrevious('member', 'EmptySemiMember'), regionGapKnobs('_regionGaps'))
 	@:lead('{')
 	@:trail('}')
 	@:trivia

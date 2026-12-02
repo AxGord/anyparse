@@ -9,6 +9,14 @@ final class BlockStarPlan extends StarPlan {
 	public static inline final BEGIN_END_TYPE_IF_DOC: String = 'beginEndTypeIfDoc';
 	public static inline final EXISTING_BETWEEN_FIELDS: String = 'existingBetweenFields';
 	public static inline final UNIFORM_BETWEEN: String = 'uniformBetween';
+	public static inline final BETWEEN_SINGLE_LINE_FUNCTIONS: String = 'betweenSingleLineFunctions';
+
+	/**
+	 * `@:fmt(betweenSingleLineFunctions('<knob>'[, '<flag>', '<alt>']))`: the `opt` `Null<Int>` that takes over the
+	 * between-functions count for two adjacent same-kind functions that each render on one line; null when the Star
+	 * carries no such flag.
+	 */
+	public inline function betweenSingleLineFunctions(): Null<Array<String>> return flagArgs(BETWEEN_SINGLE_LINE_FUNCTIONS);
 
 	public inline function gapRule(): Null<Array<String>> return _meta.args('gapRule');
 

@@ -900,6 +900,13 @@
 			"find": "final applies: Bool = multiline || !gaps.multilineOnly;",
 			"replace": "final applies: Bool = true;",
 			"note": "multilineOnly is ignored, so a region of one-line branches is set off from its markers"
+		},
+		{
+			"name": "M-MEMBER-GAP-SINGLE-LINE-UNMEASURED",
+			"type": "anyparse.format.MemberGap",
+			"method": "singleLine",
+			"force": "d != null",
+			"note": "every member counts as one line, so a function too wide for the line joins a run of one-liners"
 		}
 	]
 }

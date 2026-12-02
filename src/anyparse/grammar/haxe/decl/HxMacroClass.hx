@@ -53,6 +53,7 @@ typedef HxMacroClass = {
 		interMemberBlankLines(
 			'member', 'VarMember|FinalMember', 'FnMember', 'macroClassBetweenVars', 'macroClassBetweenFunctions', 'macroClassAfterVars'
 		), staticVarSubdivision('modifiers', 'Static', 'macroClassAfterStaticVars', 'macroClassBetweenStaticFunctions'),
+		betweenSingleLineFunctions('macroClassBetweenSingleLineFunctions'),
 		gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'), relocateTrailingComments,
 		glueToPrevious('member', 'EmptySemiMember'), regionGapKnobs('_regionGaps'))
 	@:lead('{')

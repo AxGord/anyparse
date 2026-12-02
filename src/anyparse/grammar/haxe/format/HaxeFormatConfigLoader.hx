@@ -847,6 +847,7 @@ final class HaxeFormatConfigLoader {
 			opt.existingBetweenFields = HaxeFormatValues.keepEmptyLinesToRuntime(classSection.existingBetweenFields);
 		if (classSection.betweenVars != null) opt.betweenVars = classSection.betweenVars;
 		if (classSection.betweenFunctions != null) opt.betweenFunctions = classSection.betweenFunctions;
+		if (classSection.betweenSingleLineFunctions != null) opt.betweenSingleLineFunctions = classSection.betweenSingleLineFunctions;
 		if (classSection.afterVars != null) opt.afterVars = classSection.afterVars;
 		if (classSection.afterStaticVars != null) opt.afterStaticVars = classSection.afterStaticVars;
 		if (classSection.betweenStaticFunctions != null) opt.betweenStaticFunctions = classSection.betweenStaticFunctions;
@@ -860,6 +861,7 @@ final class HaxeFormatConfigLoader {
 			opt.abstractExistingBetweenFields = HaxeFormatValues.keepEmptyLinesToRuntime(conf.existingBetweenFields);
 		if (conf.betweenVars != null) opt.abstractBetweenVars = conf.betweenVars;
 		if (conf.betweenFunctions != null) opt.abstractBetweenFunctions = conf.betweenFunctions;
+		if (conf.betweenSingleLineFunctions != null) opt.abstractBetweenSingleLineFunctions = conf.betweenSingleLineFunctions;
 		if (conf.afterVars != null) opt.abstractAfterVars = conf.afterVars;
 		if (conf.afterStaticVars != null) opt.abstractAfterStaticVars = conf.afterStaticVars;
 		if (conf.betweenStaticFunctions != null) opt.abstractBetweenStaticFunctions = conf.betweenStaticFunctions;
@@ -873,6 +875,7 @@ final class HaxeFormatConfigLoader {
 			opt.externExistingBetweenFields = HaxeFormatValues.keepEmptyLinesToRuntime(conf.existingBetweenFields);
 		if (conf.betweenVars != null) opt.externClassBetweenVars = conf.betweenVars;
 		if (conf.betweenFunctions != null) opt.externClassBetweenFunctions = conf.betweenFunctions;
+		if (conf.betweenSingleLineFunctions != null) opt.externClassBetweenSingleLineFunctions = conf.betweenSingleLineFunctions;
 		if (conf.afterVars != null) opt.externClassAfterVars = conf.afterVars;
 	}
 
@@ -887,6 +890,7 @@ final class HaxeFormatConfigLoader {
 			opt.enumAbstractExistingBetweenFields = HaxeFormatValues.keepEmptyLinesToRuntime(conf.existingBetweenFields);
 		if (conf.betweenVars != null) opt.enumAbstractBetweenVars = conf.betweenVars;
 		if (conf.betweenFunctions != null) opt.enumAbstractBetweenFunctions = conf.betweenFunctions;
+		if (conf.betweenSingleLineFunctions != null) opt.enumAbstractBetweenSingleLineFunctions = conf.betweenSingleLineFunctions;
 		if (conf.afterVars != null) opt.enumAbstractAfterVars = conf.afterVars;
 		if (conf.abstractRulesUnlessValueList != null) opt.enumAbstractRulesUnlessValueList = conf.abstractRulesUnlessValueList;
 	}
@@ -899,6 +903,7 @@ final class HaxeFormatConfigLoader {
 			opt.macroClassExistingBetweenFields = HaxeFormatValues.keepEmptyLinesToRuntime(conf.existingBetweenFields);
 		if (conf.betweenVars != null) opt.macroClassBetweenVars = conf.betweenVars;
 		if (conf.betweenFunctions != null) opt.macroClassBetweenFunctions = conf.betweenFunctions;
+		if (conf.betweenSingleLineFunctions != null) opt.macroClassBetweenSingleLineFunctions = conf.betweenSingleLineFunctions;
 		if (conf.afterVars != null) opt.macroClassAfterVars = conf.afterVars;
 		if (conf.afterStaticVars != null) opt.macroClassAfterStaticVars = conf.afterStaticVars;
 		if (conf.betweenStaticFunctions != null) opt.macroClassBetweenStaticFunctions = conf.betweenStaticFunctions;
@@ -909,6 +914,8 @@ final class HaxeFormatConfigLoader {
 		if (interfaceSection != null) {
 			if (interfaceSection.betweenVars != null) opt.interfaceBetweenVars = interfaceSection.betweenVars;
 			if (interfaceSection.betweenFunctions != null) opt.interfaceBetweenFunctions = interfaceSection.betweenFunctions;
+			if (interfaceSection.betweenSingleLineFunctions != null)
+				opt.interfaceBetweenSingleLineFunctions = interfaceSection.betweenSingleLineFunctions;
 			if (interfaceSection.afterVars != null) opt.interfaceAfterVars = interfaceSection.afterVars;
 			if (interfaceSection.existingBetweenFields != null)
 				opt.interfaceExistingBetweenFields = HaxeFormatValues.keepEmptyLinesToRuntime(interfaceSection.existingBetweenFields);

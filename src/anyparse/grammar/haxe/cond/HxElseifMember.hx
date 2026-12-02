@@ -19,7 +19,7 @@ typedef HxElseifMember = {
 		interMemberBlankLines(
 			'member', '_regionGaps.varKinds', '_regionGaps.fnKinds', '_regionGaps.betweenVars', '_regionGaps.betweenFunctions',
 			'_regionGaps.afterVars'
-		), markerGapSlots('conditionalMarkerGaps'))
+		), betweenSingleLineFunctions('_regionGaps.betweenSingleLineFunctions'), markerGapSlots('conditionalMarkerGaps'))
 	var body: Array<HxMemberDecl>;
 
 };

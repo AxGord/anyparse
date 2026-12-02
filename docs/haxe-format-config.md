@@ -787,6 +787,29 @@ body Star's `@:fmt(beforeCommentedFields('<knob>'[, '<flag>', '<alt>']))`.
 {"emptyLines": {"enumAbstractEmptyLines": {"existingBetweenFields": "remove", "beforeCommentedFields": 1}}}
 ```
 
+## `emptyLines.<kind>.betweenSingleLineFunctions`
+
+anyparse-only, an Int, unset by default, in `classEmptyLines`, `abstractEmptyLines`,
+`interfaceEmptyLines`, `externClassEmptyLines`, `enumAbstractEmptyLines` and `macroClassEmptyLines`
+(knobs `betweenSingleLineFunctions`, `abstract…`, `interface…`, `externClass…`, `enumAbstract…`,
+`macroClass…`, each `Null<Int>`). Between two adjacent functions of one kind — both instance, or
+both `static` — that each render on one line (`MemberGap.singleLine`: no forced break, flat width
+plus one indent level inside the line), it takes the place of `betweenFunctions` /
+`betweenStaticFunctions`. A static/instance pair keeps `betweenFunctions`, as a static/instance var
+pair keeps `afterStaticVars` rather than `betweenVars`. The doc-comment keys still add their blank
+line, and the count is insertion-only like the counts it replaces: a source blank follows
+`existingBetweenFields`. Unset, the pair takes the between-functions count, so output is unchanged.
+A `#if` region body reads its holder's count through `RegionGaps.betweenSingleLineFunctions`
+(a region subdivides no static kinds, so there a static and an instance one-liner are one run, as
+they share `betweenFunctions` there). Runtime: the
+`_slFnCount` compute `TriviaBlockLowering` splices for a body Star's
+`@:fmt(betweenSingleLineFunctions('<knob>'[, '<flag>', '<alt>']))`, which writes the current member
+early to measure it.
+
+```json
+{"emptyLines": {"classEmptyLines": {"betweenSingleLineFunctions": 0}}}
+```
+
 ## `emptyLines.conditionalsEmptyLines`
 
 The fork's `ConditionalEmptyLinesConfig`: Int counts, `0` by default, of the blank lines between a

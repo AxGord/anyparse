@@ -86,7 +86,8 @@ typedef HxAbstractDecl = {
 		staticVarSubdivision(
 			'modifiers', 'Static', 'abstractAfterStaticVars', 'abstractBetweenStaticFunctions', '_inEnumAbstract',
 			'enumAbstractBetweenVars', 'enumAbstractBetweenFunctions'
-		), betweenMultilineCommentsBlanks, gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'),
+		), betweenSingleLineFunctions('abstractBetweenSingleLineFunctions', '_inEnumAbstract', 'enumAbstractBetweenSingleLineFunctions'),
+		betweenMultilineCommentsBlanks, gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'),
 		relocateTrailingComments, glueToPrevious('member', 'EmptySemiMember'), regionGapKnobs('_regionGaps'))
 	@:lead('{')
 	@:trail('}')

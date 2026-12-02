@@ -35,11 +35,14 @@ final class RegionGaps {
 	/** The holder's function family, bit per classifier ctor as `varKinds`. */
 	public final fnKinds: Int;
 
+	/** The holder's blank count between two one-line functions; null when it takes `betweenFunctions`. */
+	public final betweenSingleLineFunctions: Null<Int>;
+
 	public function new(
 		existingBetweenFields: KeepEmptyLinesPolicy = KeepEmptyLinesPolicy.Keep, betweenVars: Int = 0, betweenFunctions: Int = 0,
 		afterVars: Int = 0, afterFieldsWithDocComments: CommentEmptyLinesPolicy = CommentEmptyLinesPolicy.Ignore,
 		beforeDocCommentEmptyLines: CommentEmptyLinesPolicy = CommentEmptyLinesPolicy.Ignore, metadataCountsAsDoc: Bool = false,
-		varKinds: Int = 0, fnKinds: Int = 0
+		varKinds: Int = 0, fnKinds: Int = 0, ?betweenSingleLineFunctions: Int
 	) {
 		this.existingBetweenFields = existingBetweenFields;
 		this.betweenVars = betweenVars;
@@ -50,6 +53,7 @@ final class RegionGaps {
 		this.metadataCountsAsDoc = metadataCountsAsDoc;
 		this.varKinds = varKinds;
 		this.fnKinds = fnKinds;
+		this.betweenSingleLineFunctions = betweenSingleLineFunctions;
 	}
 
 	/** Whether bit `index` of a ctor-family mask is set. */

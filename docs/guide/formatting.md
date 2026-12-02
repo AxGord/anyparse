@@ -343,6 +343,44 @@ the other keys say (haxe-formatter has no such key):
 An `enum abstract` body that `abstractRulesUnlessValueList` hands to the abstract rules reads the `emptyLines` level
 key. Typedef bodies have no such key.
 
+## One-line functions stay together: `emptyLines.<kind>.betweenSingleLineFunctions`
+
+`betweenSingleLineFunctions` (an Int) in `classEmptyLines`, `abstractEmptyLines`, `interfaceEmptyLines`,
+`externClassEmptyLines`, `enumAbstractEmptyLines` and `macroClassEmptyLines`. Two functions next to each other that
+each come out on ONE line take this count in place of `betweenFunctions` (two `static` ones: in place of
+`betweenStaticFunctions`); as with `betweenFunctions`, 0 writes no blank line and any positive count writes one.
+With `sameLine.functionBody: fitLine` and `classEmptyLines.betweenSingleLineFunctions: 0`:
+
+```haxe
+class Mouse {
+	static function leftDown(x:Float, y:Float):Void down.dispatch(x, y, LEFT);
+	static function rightDown(x:Float, y:Float):Void down.dispatch(x, y, RIGHT);
+
+	function reset():Void {
+		x = 0;
+		y = 0;
+	}
+}
+```
+
+Every other gap keeps its own key:
+
+- a one-line function next to one that spans several lines takes `betweenFunctions` (`reset` above);
+- a `static` and an instance function take `betweenFunctions` even when both are one line, as a static and an instance
+  var take `afterStaticVars`, not `betweenVars`;
+- a doc comment, or metadata on its own line under `metadataCountsAsDocComment`, keeps the blank line
+  `beforeDocCommentEmptyLines` and `afterFieldsWithDocComments` ask for.
+
+Like `betweenFunctions`, the key only decides the blank lines the formatter adds: under `existingBetweenFields: keep` a
+blank line the source has between two one-line functions stays (delete it once and it is not put back), under `remove`
+it goes. Not set (the default), it takes the `betweenFunctions` / `betweenStaticFunctions` count, so nothing changes
+(haxe-formatter has no such key). The members of a `#if` region inside the body follow the body's key;
+there a `static` and an instance function count as one kind, as they do for `betweenFunctions`.
+
+```json
+{ "emptyLines": { "classEmptyLines": { "betweenSingleLineFunctions": 0 } } }
+```
+
 ## An `enum abstract` with more than values: `emptyLines.enumAbstractEmptyLines.abstractRulesUnlessValueList`
 
 `false` by default. Set, an `enum abstract` body holding a method, a property, a `static` member or a `//` comment in

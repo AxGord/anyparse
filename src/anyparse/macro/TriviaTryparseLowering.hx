@@ -162,7 +162,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 		else
 			subsequentSepExpr;
 		_firstSepExpr = sepOverrides.firstSepOverride ?? sepExpr;
-		_regionGap = TriviaBlockLowering.regionGapExprs(ctx.triviaStar, starNode, c.elemRefName);
+		_regionGap = TriviaBlockLowering.regionGapExprs(ctx.triviaStar, starNode, c.elemRefName, _elemCall);
 	}
 
 	/** The separator text a blockEnded or sepFaithful Star re-emits, null for every other Star. */
@@ -426,6 +426,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 		final elemCondProbe: Expr = elemCondFn == null ? macro false : macro $elemCondFn(_t.node);
 		final gap: Null<TriviaBlockLowering.RegionGapExprs> = _regionGap;
 		final noGap: Expr = macro {};
+		final elemRead: Expr = gap?.elemEarly.readExpr ?? _elemCall;
 		return macro {
 			${gap?.initPrevDocExpr ?? noGap};
 			${gap?.initCurrDocExpr ?? noGap};
@@ -443,10 +444,11 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 				final _condNestLen: Int = _docs.length;
 				${_cascade.initCurr};
 				${_cascade.currCompute};
+				${gap?.elemEarly.declExpr ?? noGap};
 				$blockEndedSepEmit;
 				$sepCascade;
 				${WriterMetaLineEndLowering.fitSegOpenExpr(macro _si)};
-				final _elem: anyparse.core.Doc = $_elemCall;
+				final _elem: anyparse.core.Doc = $elemRead;
 				$_metaInlineCap;
 				final _tc: Null<String> = _t.trailingComment;
 				_docs.push(

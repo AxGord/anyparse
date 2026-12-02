@@ -16,6 +16,7 @@ using anyparse.macro.MetaInspect;
 typedef BlankGateExprs = {
 	final currHasDocComputeExpr: Expr;
 	final currKindComputeExpr: Expr;
+	final singleLineFnComputeExpr: Expr;
 	final stripByDocExpr: Expr;
 	final stripByExistingExpr: Expr;
 	final vetoByDocExpr: Expr;
@@ -26,6 +27,16 @@ typedef BlankGateExprs = {
 	final groupGluedExpr: Expr;
 	final groupTrackExpr: Expr;
 };
+/**
+ * The `@:fmt(betweenSingleLineFunctions(…))` inputs of one Star: the `Null<Int>` knob read, and the element write call
+ * the decision runs early to measure the current member.
+ */
+typedef SingleLineFns = { final count: Expr; final elemCall: Expr; }
+/**
+ * Where a Star's element is written when `@:fmt(betweenSingleLineFunctions(…))` may write it early to measure it:
+ * `declExpr` declares the slot ahead of the blank-before decision, `readExpr` takes the element from there or writes it.
+ */
+typedef ElemEarlyExprs = { final declExpr: Expr; final readExpr: Expr; }
 /** The pieces of a `#if` member-region body's blank-before decision, each spliced where the tryparse emit needs it. */
 typedef RegionGapExprs = {
 	final initPrevDocExpr: Expr;
@@ -35,6 +46,7 @@ typedef RegionGapExprs = {
 	final computeExpr: Expr;
 	final decideExpr: Expr;
 	final trackExpr: Expr;
+	final elemEarly: ElemEarlyExprs;
 }
 
 /**
@@ -47,6 +59,7 @@ typedef RegionGapSources = {
 	final afterFieldsWithDocComments: Null<Expr>;
 	final beforeDocCommentEmptyLines: Null<Expr>;
 	final docLedReads: Null<WriterTriviaStarDispatch.DocLedReads>;
+	final singleLineFnCount: Null<Expr>;
 }
 /**
  * Pass 3W helpers — the block-mode (`@:lead` + `@:trail` + `@:trivia`) Star
@@ -100,6 +113,13 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	private final _between: { final leadingSplitGateExpr: Expr; final blockLeadingBetweenExpr: Expr; final blockTrailBetweenExpr: Expr; };
 	private final _sep: { final blockSepBeforeHardlineExpr: Expr; final blockTrailSepEmitExpr: Expr; final elemSepGlueExpr: Expr; };
 	private final _blankAround: { final markExpr: Expr; final seenExpr: Expr; final applyExpr: Expr; };
+
+	/**
+	 * Under `@:fmt(betweenSingleLineFunctions(…))` the blank-before decision may write the element early to measure it:
+	 * `decl` declares the slot it lands in, `read` takes it from there or writes it now.
+	 */
+	private final _elemEarly: ElemEarlyExprs;
+
 	private final _elemCall: Expr;
 	private final _emptyDocExpr: Expr;
 	private final _beforeCloseHardlineExpr: Expr;
@@ -155,6 +175,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		final uniformBetweenOptField: Null<String> = source == null
 			? null
 			: WriterLoweringSupport.fmtSingleStringArg(BlockStarPlan.UNIFORM_BETWEEN, plan.uniformBetween());
+		final singleLineFnCount: Null<Expr> = source == null ? null : singleLineFnCountRead(plan, infos?.interMemberInfo != null);
 		final regionKnobs: Null<Array<String>> = plan.regionGapKnobs();
 		_regionOptDecl = regionKnobs == null
 			? macro {}
@@ -163,7 +184,8 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 				interMember: infos?.interMemberInfo,
 				afterFieldsWithDocComments: afterFieldsWithDocComments,
 				beforeDocCommentEmptyLines: plan.beforeDocCommentEmptyLines() ? beforeDocPolicyRead(plan) : null,
-				docLedReads: docLedReads
+				docLedReads: docLedReads,
+				singleLineFnCount: singleLineFnCount
 			});
 		_elemCall = triviaBlockElemCallExpr(elemFn, plan.leftCurlyAnonFnOverride(), plan.clearExprPositionNonTail(), regionKnobs != null);
 		_emptyDocExpr = triviaBlockEmptyDocExpr(
@@ -177,10 +199,12 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		final anyEmptyLinesFlag: Bool = afterFieldsWithDocComments != null || existingBetweenFields != null
 			|| plan.beforeDocCommentEmptyLines()
 			|| headingAdds != null || groupGlue != null || interMember || uniformBetween;
+		final singleLineFns: Null<SingleLineFns> = singleLineFnCount == null ? null : { count: singleLineFnCount, elemCall: _elemCall };
+		_elemEarly = elemEarlyExprs(singleLineFns != null, _elemCall);
 		_blankBeforeExpr = triviaBlockBlankBeforeExpr(
 			afterFieldsWithDocComments, existingBetweenFields, plan.beforeDocCommentEmptyLines(), infos?.condLeadingDocInfo, interMember,
 			interMemberInfo, staticVarSubdivInfo != null, staticVarSubdivInfo, uniformBetween, uniformBetweenOptField, anyEmptyLinesFlag,
-			plan.uniformStmtBlanks(), docLedReads, headingAdds, groupGlue, beforeDocPolicyRead(plan)
+			plan.uniformStmtBlanks(), docLedReads, headingAdds, groupGlue, singleLineFns, beforeDocPolicyRead(plan)
 		);
 		_headGroupInitExpr = groupGlue == null ? macro {} : macro var _inHeadGroup: Bool = false;
 		_beginEnd = triviaBlockBeginEndExpr(
@@ -228,6 +252,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 				_inner.push(_dhl());
 				if (_si == 0) ${_beginEnd.beginTypeExpr};
 				${_blankAround.markExpr};
+				${_elemEarly.declExpr};
 				$_blankBeforeExpr;
 				${_blankAround.seenExpr};
 				var _ci: Int = 0;
@@ -240,7 +265,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 				}
 				$balcEmitExpr;
 				${_leaf.trackDocCommentExpr};
-				final _elem: anyparse.core.Doc = $_elemCall;
+				final _elem: anyparse.core.Doc = ${_elemEarly.readExpr};
 				${_blankAround.applyExpr};
 				final _tc: Null<String> = _t.trailingComment;
 				final _elemSep: anyparse.core.Doc = ${_sep.elemSepGlueExpr};
@@ -433,7 +458,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	 */
 	private static function triviaBlockInterMemberAddExpr(
 		interMember: Bool, interMemberInfo: Null<WriterLowering.InterMemberClassifyInfo>, staticVarSubdiv: Bool,
-		staticVarSubdivInfo: Null<WriterLowering.StaticVarSubdivisionInfo>
+		staticVarSubdivInfo: Null<WriterLowering.StaticVarSubdivisionInfo>, singleLine: Bool
 	): Expr {
 		if (!interMember) return macro false;
 		final betweenVarsAccess: Expr = interMemberInfo.betweenVars;
@@ -447,9 +472,9 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		return staticVarSubdiv
 			? triviaBlockInterMemberSubdivExpr(
 				betweenVarsAccess, betweenFnAccess, afterVarsAccess, staticVarSubdivInfo.afterStaticVars,
-				staticVarSubdivInfo.betweenStaticFunctions
+				staticVarSubdivInfo.betweenStaticFunctions, singleLine
 			)
-			: triviaBlockInterMemberPlainExpr(betweenVarsAccess, betweenFnAccess, afterVarsAccess);
+			: triviaBlockInterMemberPlainExpr(betweenVarsAccess, betweenFnAccess, afterVarsAccess, singleLine);
 	}
 
 	/**
@@ -467,7 +492,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		interMemberInfo: Null<WriterLowering.InterMemberClassifyInfo>, staticVarSubdiv: Bool,
 		staticVarSubdivInfo: Null<WriterLowering.StaticVarSubdivisionInfo>, uniformBetween: Bool, uniformBetweenOptField: Null<String>,
 		anyEmptyLinesFlag: Bool, uniformStmtBlanks: Bool, docLedReads: Null<WriterTriviaStarDispatch.DocLedReads>, headingAdds: Null<Expr>,
-		groupGlue: Null<Expr>, ?beforeDocPolicy: Expr
+		groupGlue: Null<Expr>, singleLineFns: Null<SingleLineFns>, ?beforeDocPolicy: Expr
 	): Expr {
 		final blankExtras: Expr = blankBefore2ExtrasExpr(macro _inner.push(_dhl()));
 		return anyEmptyLinesFlag
@@ -475,7 +500,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 				triviaBlockBlankGates(
 					afterFieldsWithDocComments, existingBetweenFields, beforeDocCommentEmptyLines, condLeadingDocInfo, interMember,
 					interMemberInfo, staticVarSubdiv, staticVarSubdivInfo, uniformBetween, uniformBetweenOptField, docLedReads, headingAdds,
-					groupGlue, beforeDocPolicy
+					groupGlue, singleLineFns, beforeDocPolicy
 				),
 				macro _inner
 			)
@@ -492,7 +517,8 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		condLeadingDocInfo: Null<WriterLowering.CondLeadingDocLookThroughInfo>, interMember: Bool,
 		interMemberInfo: Null<WriterLowering.InterMemberClassifyInfo>, staticVarSubdiv: Bool,
 		staticVarSubdivInfo: Null<WriterLowering.StaticVarSubdivisionInfo>, uniformBetween: Bool, uniformBetweenOptField: Null<String>,
-		docLedReads: Null<WriterTriviaStarDispatch.DocLedReads>, headingAdds: Null<Expr>, groupGlue: Null<Expr>, ?beforeDocPolicy: Expr
+		docLedReads: Null<WriterTriviaStarDispatch.DocLedReads>, headingAdds: Null<Expr>, groupGlue: Null<Expr>,
+		singleLineFns: Null<SingleLineFns>, ?beforeDocPolicy: Expr
 	): BlankGateExprs {
 		// The doc-comment rule is ONE runtime policy (`anyparse.format.MemberGap`), shared with the
 		// `member-order` check: each side the Star carries no flag for reads as "not doc-led" under `Ignore`.
@@ -523,7 +549,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 			interMember, interMemberInfo, staticVarSubdiv, staticVarSubdivInfo
 		);
 		final addByInterMemberExpr: Expr = triviaBlockInterMemberAddExpr(
-			interMember, interMemberInfo, staticVarSubdiv, staticVarSubdivInfo
+			interMember, interMemberInfo, staticVarSubdiv, staticVarSubdivInfo, singleLineFns != null
 		);
 		final addByUniformBetweenExpr: Expr = triviaBlockUniformBetweenAddExpr(uniformBetween, uniformBetweenOptField);
 		final sameKindExpr: Expr = interMember ? macro _prevKind == _currKind : macro true;
@@ -531,6 +557,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		return {
 			currHasDocComputeExpr: currHasDocComputeExpr,
 			currKindComputeExpr: currKindComputeExpr,
+			singleLineFnComputeExpr: singleLineFns == null ? macro {} : triviaBlockSingleLineFnComputeExpr(singleLineFns),
 
 			stripByDocExpr: stripByDocExpr,
 			stripByExistingExpr: stripByExistingExpr,
@@ -564,13 +591,15 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	/**
 	 * Block-Star interMember subdivision fn-family add arms (kinds 2/4, the
 	 * function / static-function rows): (4,4) `betweenStaticFunctions` + every
-	 * other fn-fn pair `betweenFunctions`. Returns the OR of the two fn-family
-	 * arms.
+	 * other fn-fn pair `betweenFunctions`, each taken over by the single-line
+	 * count where it applies. Returns the OR of the two fn-family arms.
 	 */
-	private static function triviaBlockSubdivFnArmsExpr(betweenFnAccess: Expr, betweenStaticFnAccess: Expr): Expr {
-		return macro ((_prevKind == 4 && _currKind == 4 && $betweenStaticFnAccess > 0) // noqa: magic-number
+	private static function triviaBlockSubdivFnArmsExpr(betweenFnAccess: Expr, betweenStaticFnAccess: Expr, singleLine: Bool): Expr {
+		final staticFns: Expr = singleLineFnCount(betweenStaticFnAccess, singleLine);
+		final fns: Expr = singleLineFnCount(betweenFnAccess, singleLine);
+		return macro ((_prevKind == 4 && _currKind == 4 && $staticFns > 0) // noqa: magic-number
 			|| (((_prevKind == 2 && _currKind == 2) || (_prevKind == 2 && _currKind == 4) || (_prevKind == 4 && _currKind == 2)) // noqa
-				&& $betweenFnAccess > 0));
+				&& $fns > 0));
 	}
 
 	/**
@@ -589,24 +618,86 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	 * / var↔fn arms.
 	 */
 	private static function triviaBlockInterMemberSubdivExpr(
-		betweenVarsAccess: Expr, betweenFnAccess: Expr, afterVarsAccess: Expr, afterStaticVarsAccess: Expr, betweenStaticFnAccess: Expr
+		betweenVarsAccess: Expr, betweenFnAccess: Expr, afterVarsAccess: Expr, afterStaticVarsAccess: Expr, betweenStaticFnAccess: Expr,
+		singleLine: Bool
 	): Expr {
 		final varArms: Expr = triviaBlockSubdivVarArmsExpr(betweenVarsAccess, afterStaticVarsAccess);
-		final fnArms: Expr = triviaBlockSubdivFnArmsExpr(betweenFnAccess, betweenStaticFnAccess);
+		final fnArms: Expr = triviaBlockSubdivFnArmsExpr(betweenFnAccess, betweenStaticFnAccess, singleLine);
 		final varFnArm: Expr = triviaBlockSubdivVarFnArmExpr(afterVarsAccess);
 		return macro ($varArms || $fnArms || $varFnArm);
 	}
 
 	/**
 	 * Block-Star interMember subdivision-off add rule (the pre-slice three arms):
-	 * same-var `betweenVars`, same-fn `betweenFunctions`, var↔fn `afterVars`.
+	 * same-var `betweenVars`, same-fn `betweenFunctions` (or the single-line count),
+	 * var↔fn `afterVars`.
 	 */
-	private static function triviaBlockInterMemberPlainExpr(betweenVarsAccess: Expr, betweenFnAccess: Expr, afterVarsAccess: Expr): Expr {
+	private static function triviaBlockInterMemberPlainExpr(
+		betweenVarsAccess: Expr, betweenFnAccess: Expr, afterVarsAccess: Expr, singleLine: Bool
+	): Expr {
+		final sameFn: Expr = singleLineFnCount(betweenFnAccess, singleLine);
 		return macro (
 			(_prevKind == 1 && _currKind == 1 && $betweenVarsAccess > 0)
-			|| (_prevKind == 2 && _currKind == 2 && $betweenFnAccess > 0)
+			|| (_prevKind == 2 && _currKind == 2 && $sameFn > 0)
 			|| (_prevKind != 0 && _currKind != 0 && _prevKind != _currKind && $afterVarsAccess > 0)
 		);
+	}
+
+	/** A same-kind function pair's count: the single-line count `_slFnCount` when it applies to the pair, else `count`. */
+	private static function singleLineFnCount(count: Expr, singleLine: Bool): Expr {
+		return singleLine ? macro (_slFnCount ?? $count) : count;
+	}
+
+	/**
+	 * The `_slFnCount` of `@:fmt(betweenSingleLineFunctions(…))`: the knob's count when it is set and the previous and
+	 * the current member are functions of one kind that each render on one line, else null. The current member is
+	 * written here, into `_elemEarly`, only once every cheaper test passed; the loop reuses that Doc.
+	 */
+	private static function triviaBlockSingleLineFnComputeExpr(fns: SingleLineFns): Expr {
+		final count: Expr = fns.count;
+		final elemCall: Expr = fns.elemCall;
+		final compute: Expr = macro {
+			final _slCount: Null<Int> = $count;
+			_slCount != null && _prevKind == _currKind && (_currKind == 2 || _currKind == 4) // noqa: magic-number
+				&& anyparse.format.MemberGap.singleLine(_priorElemDoc, opt)
+				&& anyparse.format.MemberGap.singleLine(_elemEarly = $elemCall, opt)
+				? _slCount : null;
+		};
+		return {
+			expr: EVars([{
+				name: '_slFnCount',
+				type: macro : Null<Int>,
+				expr: compute,
+				isFinal: true
+			}]),
+			pos: Context.currentPos()
+		};
+	}
+
+	/**
+	 * The knob read of `@:fmt(betweenSingleLineFunctions(…))` on a Star of members, or null when the Star carries no such flag
+	 * or classifies no members (the rule reads the member kinds).
+	 */
+	@:access(anyparse.macro.WriterTriviaStarDispatch)
+	private static function singleLineFnCountRead(plan: BlockStarPlan, interMember: Bool): Null<Expr> {
+		return interMember
+			? WriterTriviaStarDispatch.starKnobReads(
+				BlockStarPlan.BETWEEN_SINGLE_LINE_FUNCTIONS, plan.betweenSingleLineFunctions(), 1
+			)?.pop()
+			: null;
+	}
+
+	/** The element slot of `ElemEarlyExprs`: `_elemEarly` when the Star may write early, else the plain write call. */
+	private static function elemEarlyExprs(early: Bool, elemCall: Expr): ElemEarlyExprs {
+		return early
+			? {
+				declExpr: {
+					expr: EVars([{ name: '_elemEarly', type: macro : Null<anyparse.core.Doc>, expr: macro null }]),
+					pos: Context.currentPos()
+				},
+				readExpr: macro _elemEarly ?? $elemCall
+			}
+			: { declExpr: macro {}, readExpr: elemCall };
 	}
 
 	/**
@@ -620,6 +711,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	private static function triviaBlockBlankBeforeAssemblyExpr(g: BlankGateExprs, target: Expr): Expr {
 		final currHasDocComputeExpr: Expr = g.currHasDocComputeExpr;
 		final currKindComputeExpr: Expr = g.currKindComputeExpr;
+		final singleLineFnComputeExpr: Expr = g.singleLineFnComputeExpr;
 
 		final stripByDocExpr: Expr = g.stripByDocExpr;
 		final stripByExistingExpr: Expr = g.stripByExistingExpr;
@@ -635,6 +727,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		return macro {
 			$currHasDocComputeExpr;
 			$currKindComputeExpr;
+			$singleLineFnComputeExpr;
 			final _stripBlank: Bool = $stripByDocExpr || $stripByExistingExpr;
 			// ω-beforedoc-none-precedence: fork's `markDocCommentEmptyLines` applies
 			// `beforeDocCommentEmptyLines` to the before-doc slot AFTER
@@ -1111,7 +1204,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 			${src.existingBetweenFields ?? macro anyparse.format.KeepEmptyLinesPolicy.Keep}, ${info?.betweenVars ?? macro 0},
 			${info?.betweenFunctions ?? macro 0}, ${info?.afterVars ?? macro 0}, ${src.afterFieldsWithDocComments ?? ignore},
 			${src.beforeDocCommentEmptyLines ?? ignore}, ${src.docLedReads?.on ?? macro false}, $v{info?.varKinds ?? 0},
-			$v{info?.fnKinds ?? 0}
+			$v{info?.fnKinds ?? 0}, ${src.singleLineFnCount ?? macro null}
 		);
 		return macro final _regionOpt = {
 			final _ro = _copyOpt(opt);
@@ -1135,7 +1228,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	@:access(anyparse.macro.WriterTriviaStarDispatch)
 	@:access(anyparse.macro.WriterLowering)
 	private static function regionGapExprs(
-		tc: WriterTriviaStarDispatch.TriviaStarDispatchCtx, starNode: ShapeNode, elemRefName: String
+		tc: WriterTriviaStarDispatch.TriviaStarDispatchCtx, starNode: ShapeNode, elemRefName: String, elemCall: Expr
 	): Null<RegionGapExprs> {
 		final plan: BlockStarPlan = new BlockStarPlan(StarPlan.metaOf(starNode));
 		final afterDoc: Null<Expr> = WriterTriviaStarDispatch.afterDocPolicy(starNode);
@@ -1151,14 +1244,17 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		final interMember: Bool = interMemberInfo != null;
 		if (afterDoc == null && existing == null && !beforeDoc && !interMember) return null;
 		final subdivInfo: Null<WriterLowering.StaticVarSubdivisionInfo> = infos.staticVarSubdivInfo;
+		final singleLineFnCount: Null<Expr> = singleLineFnCountRead(plan, interMember);
+		final singleLineFns: Null<SingleLineFns> = singleLineFnCount == null ? null : { count: singleLineFnCount, elemCall: elemCall };
 		final g: BlankGateExprs = triviaBlockBlankGates(
 			afterDoc, existing, beforeDoc, infos.condLeadingDocInfo, interMember, interMemberInfo, subdivInfo != null, subdivInfo, false,
-			null, docLedReads, null, null, beforeDocPolicyRead(plan)
+			null, docLedReads, null, null, singleLineFns, beforeDocPolicyRead(plan)
 		);
 		final leaf: WriterLowering.BlockLeafExprs = triviaBlockLeafExprs(afterDoc, beforeDoc, interMember, false, null, docLedReads);
 		final decide: BlankGateExprs = {
 			currHasDocComputeExpr: macro {},
 			currKindComputeExpr: macro {},
+			singleLineFnComputeExpr: g.singleLineFnComputeExpr,
 			stripByDocExpr: g.stripByDocExpr,
 			stripByExistingExpr: g.stripByExistingExpr,
 			vetoByDocExpr: g.vetoByDocExpr,
@@ -1182,7 +1278,8 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 			trackExpr: macro {
 				${leaf.trackDocCommentExpr};
 				${leaf.trackPrevKindExpr};
-			}
+			},
+			elemEarly: elemEarlyExprs(singleLineFns != null, elemCall)
 		};
 	}
 

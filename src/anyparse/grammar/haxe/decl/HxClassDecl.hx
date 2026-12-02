@@ -67,7 +67,8 @@ typedef HxClassDecl = {
 		staticVarSubdivision(
 			'modifiers', 'Static', 'afterStaticVars', 'betweenStaticFunctions', '_classExtern', 'externClassBetweenVars',
 			'externClassBetweenFunctions'
-		), betweenMultilineCommentsBlanks, gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'),
+		), betweenSingleLineFunctions('betweenSingleLineFunctions', '_classExtern', 'externClassBetweenSingleLineFunctions'),
+		betweenMultilineCommentsBlanks, gapRule('anyparse.format.MemberGap.aroundMultiline', 'aroundMultilineFields'),
 		relocateTrailingComments, glueToPrevious('member', 'EmptySemiMember'), regionGapKnobs('_regionGaps'))
 	@:lead('{')
 	@:trail('}')

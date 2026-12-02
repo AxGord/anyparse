@@ -443,6 +443,21 @@ final class HxModuleWriteOptions {
 	public var afterStaticVars: Int = 1;
 
 	public var betweenStaticFunctions: Int = 1;
+
+	/**
+	 * Blanks between two adjacent functions of one kind (both instance or both static) that each render on one line,
+	 * in place of `betweenFunctions` / `betweenStaticFunctions`; one per type kind (`abstract…`, `interface…`,
+	 * `externClass…`, `enumAbstract…`, `macroClass…`), each named by its grammar field's
+	 * `@:fmt(betweenSingleLineFunctions(...))`. `null` (the default) takes the between-functions count, so output is as
+	 * without the knob. Insertion-only like the counts it replaces: a source blank stays under `existingBetweenFields: keep`.
+	 */
+	public var betweenSingleLineFunctions: Null<Int> = null;
+
+	public var abstractBetweenSingleLineFunctions: Null<Int> = null;
+	public var interfaceBetweenSingleLineFunctions: Null<Int> = null;
+	public var externClassBetweenSingleLineFunctions: Null<Int> = null;
+	public var enumAbstractBetweenSingleLineFunctions: Null<Int> = null;
+	public var macroClassBetweenSingleLineFunctions: Null<Int> = null;
 	public var interfaceBetweenVars: Int = 0;
 	public var interfaceBetweenFunctions: Int = 0;
 	public var interfaceAfterVars: Int = 0;

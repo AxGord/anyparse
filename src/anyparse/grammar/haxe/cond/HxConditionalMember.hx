@@ -24,7 +24,7 @@ typedef HxConditionalMember = {
 		interMemberBlankLines(
 			'member', '_regionGaps.varKinds', '_regionGaps.fnKinds', '_regionGaps.betweenVars', '_regionGaps.betweenFunctions',
 			'_regionGaps.afterVars'
-		), markerGapSlots('conditionalMarkerGaps'))
+		), betweenSingleLineFunctions('_regionGaps.betweenSingleLineFunctions'), markerGapSlots('conditionalMarkerGaps'))
 	var body: Array<HxMemberDecl>;
 
 	@:trivia
@@ -44,7 +44,7 @@ typedef HxConditionalMember = {
 		interMemberBlankLines(
 			'member', '_regionGaps.varKinds', '_regionGaps.fnKinds', '_regionGaps.betweenVars', '_regionGaps.betweenFunctions',
 			'_regionGaps.afterVars'
-		), markerGapSlots('conditionalMarkerGaps', 'else'))
+		), betweenSingleLineFunctions('_regionGaps.betweenSingleLineFunctions'), markerGapSlots('conditionalMarkerGaps', 'else'))
 	var elseBody: Null<Array<HxMemberDecl>>;
 
 };

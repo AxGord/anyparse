@@ -17,6 +17,10 @@ typedef HxFormatEnumAbstractEmptyLinesConfig = {
 	@:optional
 	var betweenFunctions: Int;
 
+	/** anyparse-only: the between-functions count for two adjacent one-line functions; absent takes `betweenFunctions`. */
+	@:optional
+	var betweenSingleLineFunctions: Int;
+
 	@:optional
 	var afterVars: Int;
 

@@ -188,6 +188,14 @@ final class MemberGap {
 	}
 
 	/**
+	 * Whether the member Doc `d` renders on one line, by the `multiline` measure; false for no member. The test a gap
+	 * between two functions reads for `betweenSingleLineFunctions`.
+	 */
+	public static function singleLine(d: Null<Doc>, opt: WriteOptions): Bool {
+		return d != null && !multiline(d, opt);
+	}
+
+	/**
 	 * The blank lines the writer FORCES into a member gap, whatever the source holds there, or null when it leaves the
 	 * gap to the source and the other rules: `doc` is the doc-comment verdict (`docGap`), `multilineNeighbour` whether
 	 * either member renders over several lines (`multiline`), `aroundMultiline` the `aroundMultilineFields` knob. The

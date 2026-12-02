@@ -4261,6 +4261,53 @@
 			"find": "if (read) return slotAccess;",
 			"replace": "if (read) return macro null;",
 			"note": "the tail reader no longer sees a comment after a Star's close literal, so a call metadata's same-line comment reads as absent"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-COUNT-OFF",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "singleLineFnCount",
+			"force": "count",
+			"note": "the single-line count never takes over, so two one-line functions keep the betweenFunctions blank"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-ELEM-UNMEASURED",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockSingleLineFnComputeExpr",
+			"find": "\t\t\t&& anyparse.format.MemberGap.singleLine(_elemEarly = $elemCall, opt)\n",
+			"replace": "",
+			"note": "the current member is not measured, so a one-liner followed by a multi-line function loses its blank"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-PRIOR-UNMEASURED",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockSingleLineFnComputeExpr",
+			"find": "\t\t\t&& anyparse.format.MemberGap.singleLine(_priorElemDoc, opt)\n",
+			"replace": "",
+			"note": "the previous member is not measured, so a multi-line function followed by a one-liner loses its blank"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-ANY-KIND",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockSingleLineFnComputeExpr",
+			"find": "_prevKind == _currKind && ",
+			"replace": "",
+			"note": "a static and an instance one-liner count as one run, so the betweenFunctions blank at their boundary goes"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-DOC-ADD",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockBlankBeforeAssemblyExpr",
+			"find": "($addByDocExpr || $addByHeadingExpr ||",
+			"replace": "($addByHeadingExpr ||",
+			"note": "the doc-comment rule stops adding, so a doc-commented one-liner after a one-liner loses its blank"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-REGION-UNSHARED",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockRegionOptDecl",
+			"find": "$v{info?.fnKinds ?? 0}, ${src.singleLineFnCount ?? macro null}",
+			"replace": "$v{info?.fnKinds ?? 0}",
+			"note": "a type body no longer hands its single-line count to the #if regions inside it, so one-liners in a region keep the betweenFunctions blank"
 		}
 	]
 }
