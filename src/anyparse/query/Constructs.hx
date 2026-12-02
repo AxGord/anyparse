@@ -227,6 +227,13 @@ interface Constructs {
 	/** The statement that runs `body`, a statement, when `condition` holds and nothing otherwise. */
 	public function conditional(condition: Built, body: Built): Null<Built>;
 
+	/**
+	 * The statement that runs `body`, a statement, when `condition` holds and `otherwise`, a statement, when it does not;
+	 * an `otherwise` that is itself a conditional makes an else-if chain. Null when the else would bind to a conditional with no
+	 * other branch at the tail of `body` (a loop body, a nested branch) instead of to this one.
+	 */
+	public function alternative(condition: Built, body: Built, otherwise: Built): Null<Built>;
+
 	/** The statement giving `target` the value `value`. */
 	public function assignment(target: Built, value: Built): Null<Built>;
 
@@ -387,6 +394,9 @@ interface Constructs {
 	 * built in around arguments left where they stand.
 	 */
 	public function callFrame(callee: Built): Null<CallFrame>;
+
+	/** The test that `left` and `right`, both expressions, are equal (`equal`) or are not, `left` evaluated first. */
+	public function equality(left: Built, right: Built, equal: Bool): Null<Built>;
 
 	/** The test that `value`, an expression, is null (`isNull`) or is not. */
 	public function nullTest(value: Built, isNull: Bool): Null<Built>;

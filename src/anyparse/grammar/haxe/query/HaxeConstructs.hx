@@ -32,6 +32,9 @@ using Lambda;
 @:nullSafety(Strict)
 final class HaxeConstructs implements Constructs {
 
+	/** The children an `if` that has its else projects with: the condition, the then-branch and the else-branch. */
+	private static inline final IF_ELSE_CHILDREN: Int = 3;
+
 	/** What stands between the parts of a run that do not open on a layout of their own. */
 	private static final LINE_BREAK: String = '\n';
 
@@ -179,6 +182,13 @@ final class HaxeConstructs implements Constructs {
 	public function conditional(condition: Built, body: Built): Null<Built> {
 		final node: Null<HxStatementT> = statementOf(body);
 		return node == null ? null : conditionalOf(condition, node);
+	}
+
+	public function alternative(condition: Built, body: Built, otherwise: Built): Null<Built> {
+		final thenNode: Null<HxStatementT> = statementOf(body);
+		final elseNode: Null<HxStatementT> = statementOf(otherwise);
+		final built: Null<Built> = thenNode == null || elseNode == null ? null : conditionalOf(condition, thenNode, elseNode);
+		return built != null && keepsElse(built) ? built : null;
 	}
 
 	public function assignment(target: Built, value: Built): Null<Built> {
@@ -600,6 +610,12 @@ final class HaxeConstructs implements Constructs {
 			: expressed(HaxeOperatorNodes.nullCoalesceExpr(left, right), HaxeParseBack.NULL_COALESCE);
 	}
 
+	public function equality(left: Built, right: Built, equal: Bool): Null<Built> {
+		return operated(
+			[left, right], equal ? EQUAL_KINDS : UNEQUAL_KINDS, nodes -> HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], equal)
+		);
+	}
+
 	public function nullTest(value: Built, isNull: Bool): Null<Built> {
 		return operated([value], isNull ? EQUAL_KINDS : UNEQUAL_KINDS, nodes -> HaxeOperatorNodes.nullTestExpr(nodes[0], isNull));
 	}
@@ -649,10 +665,19 @@ final class HaxeConstructs implements Constructs {
 		return bodyNode == null ? null : HaxeNodes.method(name, typed, result, bodyNode);
 	}
 
-	/** The `if` running `body` when `condition`, an expression, holds. */
-	private function conditionalOf(condition: Built, body: HxStatementT): Null<Built> {
+	/**
+	 * Whether the else of the `if` `built` is the `if`'s own, read back from the grammar: an else that binds to an `if` at the tail
+	 * of the then-branch, however deep, leaves the outer `if` without its else child.
+	 */
+	private function keepsElse(built: Built): Bool {
+		final read: Null<Array<QueryNode>> = _parseBack.slot(built.text, Statement);
+		return read != null && read.length == 1 && read[0].children.length == IF_ELSE_CHILDREN;
+	}
+
+	/** The `if` running `body` when `condition`, an expression, holds; `otherwise`, when given, is its else branch. */
+	private function conditionalOf(condition: Built, body: HxStatementT, ?otherwise: HxStatementT): Null<Built> {
 		final cond: Null<HxExprT> = expression(condition);
-		return cond == null ? null : statement(HaxeNodes.ifStmt(cond, body), HaxeParseBack.IF);
+		return cond == null ? null : statement(HaxeNodes.ifStmt(cond, body, otherwise), HaxeParseBack.IF);
 	}
 
 	/** The statement assigning `value` to `target`, combined by `op` when given, when it parses back to an assignment of `kinds`. */

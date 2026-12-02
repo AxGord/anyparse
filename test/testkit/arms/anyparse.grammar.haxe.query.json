@@ -910,6 +910,22 @@
 			"find": " || parent.kind == 'VarField' || parent.kind == 'FinalField'",
 			"replace": "",
 			"note": "a structure member is recognized only directly under `Anon`, so the `Optional` of a class-notation typedef field (`var ?X:T;`) reads as a function parameter again and a wire-key name is flagged"
+		},
+		{
+			"name": "M-CONSTRUCTS-ALTERNATIVE-DANGLING",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "alternative",
+			"find": "built != null && keepsElse(built) ? built : null",
+			"replace": "built",
+			"note": "an else is put after a body ending in a conditional with no other branch, so it binds to that inner conditional and the outer one loses its meaning"
+		},
+		{
+			"name": "M-CONSTRUCTS-EQUALITY-SIGN",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "equality",
+			"find": "HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], equal)",
+			"replace": "HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], true)",
+			"note": "a test for inequality is spelled as one for equality, though its parse-back kind says otherwise"
 		}
 	]
 }

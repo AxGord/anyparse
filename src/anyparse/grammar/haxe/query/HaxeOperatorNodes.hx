@@ -26,12 +26,17 @@ final class HaxeOperatorNodes {
 
 	/** `value == null` when `isNull`, else `value != null`. */
 	public static function nullTestExpr(value: HxExprT, isNull: Bool): HxExprT {
+		return equalityExpr(value, Converters.rawToPaired_HxExpr(HxExpr.NullLit), isNull);
+	}
+
+	/** `left == right` when `equal`, else `left != right`. */
+	public static function equalityExpr(left: HxExprT, right: HxExprT, equal: Bool): HxExprT {
 		final test: HxExprT = Converters.rawToPaired_HxExpr(
-			isNull ? HxExpr.Eq(HxExpr.NullLit, HxExpr.NullLit) : HxExpr.NotEq(HxExpr.NullLit, HxExpr.NullLit)
+			equal ? HxExpr.Eq(HxExpr.NullLit, HxExpr.NullLit) : HxExpr.NotEq(HxExpr.NullLit, HxExpr.NullLit)
 		);
 		return switch test {
-			case Eq(_, nothing, trail): Eq(value, nothing, trail);
-			case NotEq(_, nothing, trail): NotEq(value, nothing, trail);
+			case Eq(_, _, trail): Eq(left, right, trail);
+			case NotEq(_, _, trail): NotEq(left, right, trail);
 			case _: test;
 		};
 	}

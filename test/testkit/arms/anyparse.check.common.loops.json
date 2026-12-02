@@ -1063,9 +1063,9 @@
 			"name": "M-PMW-FLOAT-FIX",
 			"type": "anyparse.check.common.loops.PreferModuloWrap",
 			"method": "refusal",
-			"find": "return typeName == INT_TYPE ? '' : TYPE_NOTE;",
+			"find": "return type == INT_TYPE || (type == FLOAT_TYPE && upperFirst && wholeAmount(amount, ctx.seams)) ? '' : TYPE_NOTE;",
 			"replace": "return '';",
-			"note": "a Float or an undeclared type is fixed too, so a negative multiple of N ends as -0 where the loops ended +0"
+			"note": "an undeclared type is fixed too, so a negative multiple of N ends as -0 where the loops ended +0"
 		},
 		{
 			"name": "M-PMW-IF-SAME",
@@ -1231,6 +1231,30 @@
 			"method": "wrapEdits",
 			"force": "[{ span: first, text: '' }]",
 			"note": "the modulo-wrap fix writes its statements without asking the grammar, so a grammar that builds none still gets an edit"
+		},
+		{
+			"name": "M-PMW-FLOAT-WHOLE",
+			"type": "anyparse.check.common.loops.PreferModuloWrap",
+			"method": "refusal",
+			"find": "&& wholeAmount(amount, ctx.seams)",
+			"replace": "",
+			"note": "a Float wrapped by a fractional or named N is fixed too, where the loops step by a value the rewrite does not reach"
+		},
+		{
+			"name": "M-PMW-FLOAT-UPPER-FIRST",
+			"type": "anyparse.check.common.loops.PreferModuloWrap",
+			"method": "refusal",
+			"find": "type == FLOAT_TYPE && upperFirst &&",
+			"replace": "type == FLOAT_TYPE &&",
+			"note": "a Float wrapped lower loop first is fixed too, so a tiny negative ends on N where the loops ended on 0"
+		},
+		{
+			"name": "M-PMW-FLOAT-ZERO",
+			"type": "anyparse.check.common.loops.PreferModuloWrap",
+			"method": "raise",
+			"find": "if (!float) return build.conditional(below, step);",
+			"replace": "return build.conditional(below, step);",
+			"note": "a Float wrap ends without the else-if, so a negative multiple of N ends on -0 where the loops ended on +0"
 		}
 	]
 }

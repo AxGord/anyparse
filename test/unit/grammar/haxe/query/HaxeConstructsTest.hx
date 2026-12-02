@@ -532,6 +532,38 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.logical(Conjunction, sure(build.typeRef('Int')), copied(build, 'q')), 'a type reference is no expression');
 	}
 
+	/** An equality test is built of its operands, either sign, and groups an operand only where it would regroup bare. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-EQUALITY-SIGN')
+	public function testAnEqualityTestIsBuiltOfItsOperands(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('v == 0', build.equality(copied(build, 'v'), sure(build.integer(0)), true)?.text);
+		Assert.equals('v != 0', build.equality(copied(build, 'v'), sure(build.integer(0)), false)?.text);
+		Assert.equals('(a || b) == c', build.equality(copied(build, 'a || b'), copied(build, 'c'), true)?.text);
+		Assert.isNull(build.equality(sure(build.typeRef('Int')), copied(build, 'c'), true), 'a type reference is no expression');
+	}
+
+	/** An if with an else takes a second branch, an else-if chain when that is an if, and refuses a body an else would not follow. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-ALTERNATIVE-DANGLING')
+	public function testAnAlternativeHoldsBothBranches(): Void {
+		final build: Constructs = constructs();
+		final c: Built = copied(build, 'c');
+		final first: Built = statement(build, 'f();');
+		final second: Built = statement(build, 'g();');
+		final chained: Null<Built> = build.conditional(copied(build, 'd'), second);
+		Assert.equals('if (c) f(); else g();', spaced(build.alternative(c, first, second)?.text));
+		Assert.equals('if (c) f(); else if (d) g();', spaced(build.alternative(c, first, sure(chained))?.text));
+		Assert.isNull(build.alternative(c, sure(chained), first), 'an else after an if with none would bind to it');
+		Assert.isNull(
+			build.alternative(c, statement(build, 'while (d) if (x) y();'), first),
+			'an else after a loop ending in such an if would bind to it'
+		);
+		Assert.isNull(build.alternative(c, statement(build, 'for (i in 0...n) if (x) y();'), first), 'a for loop ends in one too');
+		final closed: Built = statement(build, 'if (x) y(); else z();');
+		Assert.equals('if (c) if (x) y(); else z(); else f();', spaced(build.alternative(c, closed, first)?.text));
+	}
+
 	/** An integer literal, a negative one the negation of its magnitude. */
 	@:pin('control')
 	@:killer('M-CONSTRUCTS-INTEGER-SIGN')
@@ -858,6 +890,10 @@ class HaxeConstructsTest extends Test {
 
 	private static function members(build: Constructs, source: String): Built {
 		return sure(build.copied(source, new Span(0, source.length), Members));
+	}
+
+	private static function spaced(text: Null<String>): String {
+		return ~/\s+/g.replace(text ?? '', ' ');
 	}
 
 	private static function sure<T>(value: Null<T>): T {

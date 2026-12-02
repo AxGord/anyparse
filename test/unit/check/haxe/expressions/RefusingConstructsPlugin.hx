@@ -107,6 +107,11 @@ final class RefusingConstructs implements Constructs {
 		return _statements ? null : _inner.conditional(condition, body);
 	}
 
+	public function alternative(condition: Built, body: Built, otherwise: Built): Null<Built> {
+		return _statements ? null : _inner.alternative(condition, body, otherwise);
+	}
+
+
 	public function assignment(target: Built, value: Built): Null<Built> {
 		return _statements ? null : _inner.assignment(target, value);
 	}
@@ -245,6 +250,10 @@ final class RefusingConstructs implements Constructs {
 
 	public function callFrame(callee: Built): Null<CallFrame> {
 		return _references ? null : _inner.callFrame(callee);
+	}
+
+	public function equality(left: Built, right: Built, equal: Bool): Null<Built> {
+		return _fields ? null : _inner.equality(left, right, equal);
 	}
 
 	public function nullTest(value: Built, isNull: Bool): Null<Built> {

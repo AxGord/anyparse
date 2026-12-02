@@ -62,13 +62,14 @@ private typedef Match = { var span: Span; var edits: Null<Array<FixEdit>>; var n
  * between the loops.
  *
  * `fix` applies when `v` is declared `Int`: `%` follows the sign of its dividend (checked on js), so the result is the
- * same for every input a terminating loop takes. A Float is report-only. `%` is an exact `fmod`, but the loops end a negative
- * multiple of `N` on `+0` where the rewrite ends on `-0`, the second loop of the other order can round a tiny negative up to `N` before
- * the first one subtracts it, and a fractional `N` makes the repeated step round. A type no annotation names is
- * report-only too. Where the loops would never end (`N` a name that is zero, a Float beyond the step's resolution, an
+ * same for every input a terminating loop takes. A Float is fixed only when `N` is a whole-number literal, where every
+ * step of the loops is exact and `%` is the same exact `fmod`, and the upper loop comes first: the lower loop first can
+ * round a tiny negative up to `N` before the upper one subtracts it. `%` leaves `-0` for a negative multiple of `N` where
+ * the loops end on `+0`, so a Float gets `if (v < 0) v += N else if (v == 0) v = 0;`; an input of `-0` itself ends on `+0`
+ * where the loops keep `-0`. A fractional or named `N` makes the repeated step round, so those stay report-only, as does
+ * a type no annotation names. Where the loops would never end (`N` a name that is zero, a Float beyond the step's resolution, an
  * infinity) the rewrite ends. A negative `N` is no wrap at all: where Int overflows at 32 bits the loops end on a value the
- * rewrite does not give. The double-modulo `((v % N) + N) % N` is never
- * offered: its `+ N` rounds an in-range Float.
+ * rewrite does not give. The double-modulo `((v % N) + N) % N` is never offered: its `+ N` rounds an in-range Float.
  *
  * ## Grammar-agnostic
  *
@@ -81,9 +82,10 @@ final class PreferModuloWrap extends RuleBase {
 
 	private static final MESSAGE: String = 'these loops wrap a value into [0, N) one step at a time: v %= N; if (v < 0) v += N; does it';
 	private static final COMMENT_NOTE: String = ' (comment inside - merge by hand)';
-	private static final TYPE_NOTE: String =
-		' (v is not declared Int: a negative multiple of N would end as -0 and a fractional N rounds differently - merge by hand)';
+	private static final TYPE_NOTE: String = ' (v is not declared Int, or is a Float not wrapped upper loop first by a whole-number N: the '
+		+ 'rewrite would end otherwise - merge by hand)';
 	private static final INT_TYPE: String = 'Int';
+	private static final FLOAT_TYPE: String = 'Float';
 
 	public function new() {
 		super(
@@ -191,8 +193,9 @@ final class PreferModuloWrap extends RuleBase {
 		final span: Span = new Span(from.from, to.to);
 		final bound: Null<Span> = upper.amount.span;
 		if (bound == null) return null;
-		final note: String = refusal(a.target, span, ctx);
-		return { span: span, note: note, edits: note == '' ? wrapEdits(from, to, upper, lower, bound, ctx) : null };
+		final type: Null<String> = declaredType(a.target, ctx);
+		final note: String = refusal(span, type, a.upper, upper.amount, ctx);
+		return { span: span, note: note, edits: note == '' ? wrapEdits(from, to, upper, lower, bound, type == FLOAT_TYPE, ctx) : null };
 	}
 
 	/** The loop `stmt` is when it walks one edge of a wrap — `while (v >= N) v -= N;` or `while (v < 0) v += N;` — else null. */
@@ -231,11 +234,24 @@ final class PreferModuloWrap extends RuleBase {
 	}
 
 	/** Why the fix is refused, or the empty string when the rewrite is safe. */
-	private static function refusal(target: QueryNode, span: Span, ctx: Ctx): String {
+	private static function refusal(span: Span, type: Null<String>, upperFirst: Bool, amount: QueryNode, ctx: Ctx): String {
 		for (c in ctx.comments) if (c.to > span.from && c.from < span.to) return COMMENT_NOTE;
+		return type == INT_TYPE || (type == FLOAT_TYPE && upperFirst && wholeAmount(amount, ctx.seams)) ? '' : TYPE_NOTE;
+	}
+
+	/** The declared type name of the local or parameter `target` names, null when none is declared. */
+	private static function declaredType(target: QueryNode, ctx: Ctx): Null<String> {
 		final bindingFrom: Null<Int> = TypeResolver.identBindingFrom(target, ctx.tree, ctx.seams.shape);
-		final typeName: Null<String> = bindingFrom == null ? null : ctx.declared?.get(bindingFrom);
-		return typeName == INT_TYPE ? '' : TYPE_NOTE;
+		return bindingFrom == null ? null : ctx.declared?.get(bindingFrom);
+	}
+
+	/**
+	 * Whether `amount` is a numeric literal of a positive whole number: only then is every step of the loops exact on a Float,
+	 * so `%` gives the same remainder they reach.
+	 */
+	private static function wholeAmount(amount: QueryNode, s: Seams): Bool {
+		final value: Null<Float> = s.numericKinds.contains(amount.kind) ? NumericLiteral.valueOf(amount.name ?? '') : null;
+		return value != null && value > 0 && value == Math.floor(value);
 	}
 
 	/** The `while` a statement is: itself, or the one an `if` with the same condition and no `else` holds; else null. */
@@ -267,7 +283,9 @@ final class PreferModuloWrap extends RuleBase {
 	 * The two statements replacing a wrap's loops, asked of the grammar: `v %= N;` over `first` and `if (v < 0) v += N;` over
 	 * `second`, with the bound `bound` and the lower loop's own condition copied. Null when the grammar builds either one not.
 	 */
-	private static function wrapEdits(first: Span, second: Span, upper: Half, lower: Half, bound: Span, ctx: Ctx): Null<Array<FixEdit>> {
+	private static function wrapEdits(
+		first: Span, second: Span, upper: Half, lower: Half, bound: Span, float: Bool, ctx: Ctx
+	): Null<Array<FixEdit>> {
 		final build: Null<Constructs> = ctx.build;
 		final targetSpan: Null<Span> = upper.target.span;
 		final belowSpan: Null<Span> = lower.condition.span;
@@ -278,8 +296,21 @@ final class PreferModuloWrap extends RuleBase {
 		if (target == null || amount == null || below == null) return null;
 		final wrapped: Null<Built> = build.compoundAssignment(target, Remainder, amount);
 		final step: Null<Built> = build.compoundAssignment(target, Add, amount);
-		final raised: Null<Built> = step == null ? null : build.conditional(below, step);
+		final raised: Null<Built> = step == null ? null : raise(build, below, step, target, float);
 		return wrapped == null || raised == null ? null : [{ span: first, text: wrapped.text }, { span: second, text: raised.text }];
+	}
+
+	/**
+	 * The statement after `v %= N;`: `if (v < 0) v += N;`, and for a Float `else if (v == 0) v = 0;` after it, because `%`
+	 * leaves `-0` for a negative multiple of `N` where the loops end on `+0`. A `-0` that was the input itself comes out `+0`.
+	 */
+	private static function raise(build: Constructs, below: Built, step: Built, target: Built, float: Bool): Null<Built> {
+		if (!float) return build.conditional(below, step);
+		final zero: Null<Built> = build.integer(0);
+		final isZero: Null<Built> = zero == null ? null : build.equality(target, zero, true);
+		final clear: Null<Built> = zero == null ? null : build.assignment(target, zero);
+		final reset: Null<Built> = isZero == null || clear == null ? null : build.conditional(isZero, clear);
+		return reset == null ? null : build.alternative(below, step, reset);
 	}
 
 }

@@ -220,13 +220,14 @@ final class HaxeNodes {
 		return ReturnStmt(value, true, null, []);
 	}
 
-	/** The statement running `body` when `cond` holds, with no other branch. */
-	public static function ifStmt(cond: HxExprT, body: HxStatementT): HxStatementT {
+	/** The statement running `body` when `cond` holds, and `otherwise` when it does not and one is given. */
+	public static function ifStmt(cond: HxExprT, body: HxStatementT, ?otherwise: HxStatementT): HxStatementT {
 		final stmt: HxIfStmtT = Converters.rawToPaired_HxIfStmt(
 			{ cond: HxExpr.BoolLit(true), thenBody: HxStatement.EmptyStmt, elseBody: null }
 		);
 		stmt.cond = cond;
 		stmt.thenBody = body;
+		stmt.elseBody = otherwise;
 		return IfStmt(stmt);
 	}
 
