@@ -86,7 +86,7 @@ final class FileIdentity {
 	 * really carry (`realpath.native`), which `fs.realpathSync` leaves as the caller spelled it.
 	 */
 	private static function resolveExisting(path: String): Null<String> {
-		#if nodejs
+		#if (nodejs && !macro)
 		final native: Null<String> = try js.Syntax.code('require("fs").realpathSync.native({0})', path) catch (exception: Exception) null;
 		if (native != null) return native;
 		#end

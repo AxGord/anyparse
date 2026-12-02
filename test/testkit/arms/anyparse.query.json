@@ -18368,6 +18368,14 @@
 			"find": "if (module == null) return Err('the grammar builds no module for the assembled $what — refusing (nothing written)');",
 			"replace": "if (module == null) return Ok('', null);",
 			"note": "a grammar that builds no module for the type file is answered with an empty file instead of a refusal"
+		},
+		{
+			"name": "M-FILE-IDENTITY-NODE-GUARD-LOSES-MACRO",
+			"type": "anyparse.query.FileIdentity",
+			"method": "resolveExisting",
+			"find": "#if (nodejs && !macro)",
+			"replace": "#if nodejs",
+			"note": "the facts hook compiles FileIdentity in the macro context, where js.Syntax is unreachable even under a nodejs define"
 		}
 	]
 }
