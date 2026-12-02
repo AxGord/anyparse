@@ -76,6 +76,7 @@ final class HaxeParseBack {
 			return run.trim() != '' && HaxeNodes.countOf(run) != null ? new Built(run, kind) : null;
 		}
 		if (kind == Members) return fills(text, kind) ? new Built(text, kind) : null;
+		if (kind == StructureField) return HaxeDeclarationNodes.structureFieldOf(text) == null ? null : new Built(text, kind);
 		final roots: Null<Array<String>> = hostOf(kind).roots;
 		if (roots != null) {
 			final found: Null<Array<QueryNode>> = slot(text, kind);

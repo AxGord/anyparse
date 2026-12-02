@@ -875,8 +875,8 @@
 			"name": "M-DECLNODES-ALIAS-SHORT-KEPT",
 			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
 			"method": "aliasDecl",
-			"find": "declared ? asDeclaration(field) : field",
-			"replace": "field",
+			"find": "declared ? asDeclaration(field.node) : field.node",
+			"replace": "field.node",
 			"note": "a short field stays short beside one stated as a declaration, which a structure cannot mix"
 		},
 		{
@@ -894,14 +894,6 @@
 			"find": "header.sealed || header.heritage",
 			"replace": "header.heritage",
 			"note": "a sealed alias is answered as a plain typedef, though no structure alias can be sealed"
-		},
-		{
-			"name": "M-DECLNODES-ALIAS-FIELD-META-DROPPED",
-			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
-			"method": "asDeclaration",
-			"find": "member.meta = field.meta.concat(member.meta);",
-			"replace": "",
-			"note": "a short field restated as a declaration loses the annotations it carried"
 		},
 		{
 			"name": "M-STRUCTURAL-FIELD-ANON-ONLY",
@@ -934,6 +926,70 @@
 			"find": "HaxeNodes.assignExpr(name, null, matched)",
 			"replace": "matched",
 			"note": "a capture is built as its bare pattern, so the binder the arm reads is never bound"
+		},
+		{
+			"name": "M-DECLNODES-ALIAS-FIELD-COMMENTS-DROPPED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "aliasDecl",
+			"find": "member.leadingComments = field.leadingComments;",
+			"replace": "member.leadingComments = [];",
+			"note": "the comments that open a copied field are dropped, so a documented field reaches the alias bare"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-LEADING-COMMENT-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "structureFieldOf",
+			"find": "text.trim() == text &&",
+			"replace": "text.trim() == text && field.leadingComments.length == 0 &&",
+			"note": "a copied field that a comment opens is refused, as the slot check refused it"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-SEPARATOR-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "structureFieldOf",
+			"find": "accepted(field.node) ? field : null",
+			"replace": "accepted(field.node) && !field.sepAfter ? field : null",
+			"note": "a copied field closed by its list separator is refused"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-TRAILING-COMMENT-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "structureFieldOf",
+			"find": "field.trailingComment == null",
+			"replace": "true",
+			"note": "a comment that closes a copied field is taken into it, so a line comment would swallow what follows the field in the alias"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-EDGE-LAYOUT-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "structureFieldOf",
+			"find": "text.trim() == text",
+			"replace": "true",
+			"note": "layout around a copied field is accepted, so the Built text is no longer the field edge to edge"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-ANNOTATED-SHORT-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "accepted",
+			"find": "member.meta.length == 0",
+			"replace": "true",
+			"note": "an annotated short field is accepted, which the compiler rejects in a structure"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-INITIALIZED-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "accepted",
+			"find": "decl.init == null && decl.condInit == null",
+			"replace": "true",
+			"note": "a field with an initializer is accepted, which the compiler rejects in a structure"
+		},
+		{
+			"name": "M-DECLNODES-FIELD-MODIFIED-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "accepted",
+			"find": "member.modifiers.length == 0 && switch",
+			"replace": "switch",
+			"note": "a field with a visibility modifier is accepted, which a structure does not take"
 		}
 	]
 }

@@ -24,6 +24,7 @@ import anyparse.grammar.haxe.types.HxType;
 import anyparse.query.Constructs.TypeKind;
 import anyparse.runtime.Trivial;
 
+using StringTools;
 using Lambda;
 
 /**
@@ -124,7 +125,7 @@ final class HaxeDeclarationNodes {
 	 * as a declaration every field is, an optional one annotated so, since a structure states all its fields one way. Null
 	 * when an extension is no named type.
 	 */
-	public static function aliasDecl(name: String, extensions: Array<HxTypeT>, fields: Array<HxAnonMemberT>): Null<HxDeclT> {
+	public static function aliasDecl(name: String, extensions: Array<HxTypeT>, fields: Array<Trivial<HxAnonMemberT>>): Null<HxDeclT> {
 		final named: Array<HxTypeRefT> = [];
 		for (extension in extensions) switch extension {
 			case Named(ref):
@@ -132,7 +133,7 @@ final class HaxeDeclarationNodes {
 			case _:
 				return null;
 		}
-		final declared: Bool = fields.exists(field -> !isShort(field));
+		final declared: Bool = fields.exists(field -> !isShort(field.node));
 		final decl: HxDeclT = Converters.rawToPaired_HxDecl(TypedefDecl(
 			{ name: name, typeParams: null, type: HxType.Anon([ for (_ in 0...named.length + fields.length) placeholderField() ]) }
 		));
@@ -143,7 +144,10 @@ final class HaxeDeclarationNodes {
 						for (i => ref in named) members[i].node.field = HxAnonFieldT.ExtendsField(ref);
 						for (i => field in fields) {
 							final member: Trivial<HxAnonMemberT> = members[named.length + i];
-							member.node = declared ? asDeclaration(field) : field;
+							member.node = declared ? asDeclaration(field.node) : field.node;
+							member.leadingComments = field.leadingComments;
+							member.blankAfterLeadingComments = field.blankAfterLeadingComments;
+							member.leadingCommentsGlued = field.leadingCommentsGlued;
 							// A field stated as a declaration ends on its own terminator, so no list separator follows it.
 							member.sepAfter = !declared;
 						}
@@ -168,18 +172,40 @@ final class HaxeDeclarationNodes {
 		return member;
 	}
 
-	/** The one structure field `text` states, with the annotations it carries; null when it states no such one field. */
-	public static function structureFieldOf(text: String): Null<HxAnonMemberT> {
+	/**
+	 * The one structure field `text` states, with the comments that open it, the annotations it carries and the list separator
+	 * that closes it; null when it states none, or a field a structure refuses (an annotated short field, an initializer, a modifier).
+	 */
+	public static function structureFieldOf(text: String): Null<Trivial<HxAnonMemberT>> {
 		final module: Null<HxModuleT> = HaxeNodes.moduleOf(STRUCTURE_OPEN + text + STRUCTURE_CLOSE);
 		final decl: Null<HxDeclT> = module == null || module.decls.length != 1 ? null : module.decls[0].node.decl;
 		if (decl == null) return null;
-		return switch decl {
+		final field: Null<Trivial<HxAnonMemberT>> = switch decl {
 			case TypedefDecl(alias, _):
 				switch alias.type {
-					case Anon(members, _) if (members.length == 1): members[0].node;
+					case Anon(members, _):
+						final stated: Array<Trivial<HxAnonMemberT>> = members.filter(member ->
+							member.node.field != null || member.node.meta.length != 0
+						);
+						stated.length == 1 ? stated[0] : null;
 					case _: null;
 				}
 			case _: null;
+		};
+		return field != null && field.trailingComment == null && text.trim() == text && accepted(field.node) ? field : null;
+	}
+
+	/** `member` as a structure field that carries no comment, for a field built from its parts rather than copied from a source. */
+	public static function bare(member: HxAnonMemberT): Trivial<HxAnonMemberT> {
+		return {
+			blankBefore: false,
+			blankAfterLeadingComments: false,
+			newlineBefore: false,
+			leadingComments: [],
+			trailingComment: null,
+			trailingBeforeSep: false,
+			sepAfter: true,
+			node: member
 		};
 	}
 
@@ -201,7 +227,16 @@ final class HaxeDeclarationNodes {
 			case Required(found), Optional(found): found;
 			case _: null;
 		};
-		if (body == null) return field;
+		if (body == null) {
+			switch field.field {
+				case VarField(declaration, _):
+					field.field = HxAnonFieldT.VarField(declaration, true);
+				case FinalField(declaration, _):
+					field.field = HxAnonFieldT.FinalField(declaration, true);
+				case _:
+			}
+			return field;
+		}
 		final member: HxAnonMemberT = Converters.rawToPaired_HxAnonMember({
 			meta: optional ? [HxMetadata.Meta(OPTIONAL_META)] : [],
 			modifiers: [],
@@ -221,13 +256,25 @@ final class HaxeDeclarationNodes {
 				member.field = HxAnonFieldT.VarField(HxAnonVarBodyT.Plain(decl), true);
 			case _:
 		}
-		member.meta = field.meta.concat(member.meta);
-		member.modifiers = field.modifiers;
 		return member;
 	}
 
 	private static function placeholderField(): HxAnonMember {
 		return { meta: [], modifiers: [], field: HxAnonField.Required({ name: PROBE_NAME, type: HxType.DollarType(PROBE_NAME) }) };
+	}
+
+	/**
+	 * Whether a structure takes `member` as written: a short field carries
+	 * no annotation, a declaration no initializer, a field no modifier.
+	 */
+	private static function accepted(member: HxAnonMemberT): Bool {
+		return member.modifiers.length == 0 && switch member.field {
+			case Required(_), Optional(_): member.meta.length == 0;
+			case VarField(Plain(decl) | Optional(decl), _), FinalField(Plain(decl) | Optional(decl), _):
+				decl.init == null && decl.condInit == null;
+			case FnField(_): true;
+			case _: false;
+		};
 	}
 
 }

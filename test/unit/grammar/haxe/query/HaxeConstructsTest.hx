@@ -610,7 +610,6 @@ class HaxeConstructsTest extends Test {
 	/** A structure field is a name with its type, marked when a value may lack it; copied text with its annotations is one. */
 	@:pin('control')
 	@:killer('M-DECLNODES-FIELD-OPTIONAL')
-	@:killer('M-PARSEBACK-ROOTS-ANNOTATED')
 	public function testAStructureFieldIsANameWithItsType(): Void {
 		final build: Constructs = constructs();
 		final int: Built = sure(build.typeRef('Int'));
@@ -779,7 +778,6 @@ class HaxeConstructsTest extends Test {
 	@:killer('M-DECLNODES-ALIAS-EXTENSION-DROPPED')
 	@:killer('M-DECLNODES-ALIAS-SHORT-KEPT')
 	@:killer('M-CONSTRUCTS-ALIAS-SEAL-IGNORED')
-	@:killer('M-DECLNODES-ALIAS-FIELD-META-DROPPED')
 	public function testAnAliasExtendsItsStructuresAheadOfItsFields(): Void {
 		final build: Constructs = constructs();
 		final int: Built = sure(build.typeRef('Int'));
@@ -808,7 +806,7 @@ class HaxeConstructsTest extends Test {
 				heritage: []
 			}, [optional, variable])?.text
 		);
-		final annotatedSource: String = '@:native("y") a:Int';
+		final annotatedSource: String = '@:native("y") var a:Int;';
 		final annotated: Built = sure(build.copied(annotatedSource, new Span(0, annotatedSource.length), StructureField));
 		Assert.equals(
 			'typedef T = {\n\t@:native("y")\n\tvar a:Int;\n\tvar c:Int;\n}',
@@ -874,6 +872,90 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(refusing().module('p', [], null, [type]), 'a grammar refusing declarations');
 	}
 
+	@:pin('control')
+	@:killer('M-DECLNODES-FIELD-LEADING-COMMENT-REFUSED')
+	@:killer('M-DECLNODES-FIELD-SEPARATOR-REFUSED')
+	@:killer('M-DECLNODES-FIELD-TRAILING-COMMENT-KEPT')
+	@:killer('M-DECLNODES-FIELD-EDGE-LAYOUT-KEPT')
+	public function testACopiedStructureFieldTakesItsOpeningCommentsAndOneSeparator(): Void {
+		final build: Constructs = constructs();
+		for (source in [
+			'/** d */ final x: Int',
+			'/** d */ @:optional var x: Int',
+			'/** e */ ?c: Int',
+			'// d\nx: Int',
+			'?c: Int,',
+			'/** d */ var x: Int;',
+			'/** d */ ?c: Int,'
+		]) {
+			Assert.equals(StructureField, build.copied(source, new Span(0, source.length), StructureField)?.kind, source);
+			Assert.equals(source, build.copied(source, new Span(0, source.length), StructureField)?.text, source);
+		}
+		for (source in [
+			'x: Int // c',
+			'x: Int, // c',
+			' x: Int',
+			'x: Int ',
+			'a: Int; b: Int',
+			'a: Int, b: Int',
+			'',
+			'/** d */',
+			'function f(): Void',
+			'x: Int,,'
+		]) Assert.isNull(build.copied(source, new Span(0, source.length), StructureField), source);
+	}
+
+	@:pin('control')
+	@:killer('M-DECLNODES-FIELD-ANNOTATED-SHORT-KEPT')
+	@:killer('M-DECLNODES-FIELD-INITIALIZED-KEPT')
+	@:killer('M-DECLNODES-FIELD-MODIFIED-KEPT')
+	public function testAStructureRefusesAFieldTheCompilerRefusesInIt(): Void {
+		final build: Constructs = constructs();
+		for (source in [
+			'final x: Int = 3',
+			'var x: Int = 3',
+			'@:optional x: Int',
+			'@:native("y") ?x: Int',
+			'public var x: Int',
+			'x: Int = 3'
+		]) Assert.isNull(build.copied(source, new Span(0, source.length), StructureField), source);
+		for (source in [
+			'var x: Int',
+			'@:optional var x: Int',
+			'@:native("y") var x: Int;',
+			'final x: Int'
+		]) Assert.equals(StructureField, build.copied(source, new Span(0, source.length), StructureField)?.kind, source);
+	}
+
+	@:pin('control')
+	@:killer('M-DECLNODES-ALIAS-FIELD-COMMENTS-DROPPED')
+	public function testAnAliasKeepsTheCommentsThatOpenACopiedField(): Void {
+		final build: Constructs = constructs();
+		final declared: Built = sure(build.copied('var c:Int;', new Span(0, 10), StructureField));
+		final restated: String = '/** d */ b: Int';
+		final optional: String = '/** e */ ?b: Int';
+		final constant: String = '/** d */ final x: Int';
+		Assert.equals('typedef T = {\n\t/** d */ var b:Int;\n\tvar c:Int;\n}', alias(build, [
+			sure(build.copied(restated, new Span(0, restated.length), StructureField)),
+			declared
+		])?.text);
+		Assert.equals('typedef T = {\n\t/** e */ @:optional\n\tvar b:Int;\n\tvar c:Int;\n}', alias(build, [
+			sure(build.copied(optional, new Span(0, optional.length), StructureField)),
+			declared
+		])?.text);
+		Assert.equals(
+			'typedef T = {\n\t/** d */ final x:Int;\n}',
+			alias(build, [sure(build.copied(constant, new Span(0, constant.length), StructureField))])?.text
+		);
+	}
+
+	@:pin('control')
+	@:killer('M-PARSEBACK-ROOTS-ANNOTATED')
+	public function testACopiedCaseKeepsItsAnnotation(): Void {
+		final source: String = '@:native("y") A;';
+		Assert.equals(Case, constructs().copied(source, new Span(0, source.length), Case)?.kind);
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}
@@ -932,6 +1014,16 @@ class HaxeConstructsTest extends Test {
 
 	private static function findKind(node: QueryNode, kind: String): Null<QueryNode> {
 		return node.kind == kind ? node : node.children.findMap(child -> findKind(child, kind));
+	}
+
+	private static function alias(build: Constructs, fields: Array<Built>): Null<Built> {
+		return build.declaredType({
+			kind: AliasType,
+			name: 'T',
+			annotations: [],
+			sealed: false,
+			heritage: []
+		}, fields);
 	}
 
 }

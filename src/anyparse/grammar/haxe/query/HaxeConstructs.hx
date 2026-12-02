@@ -18,6 +18,7 @@ import anyparse.query.ListLayout;
 import anyparse.query.MemberKinds;
 import anyparse.query.SourceComments;
 import anyparse.runtime.ParseError;
+import anyparse.runtime.Trivial;
 import anyparse.util.Compare;
 import haxe.Exception;
 
@@ -489,9 +490,9 @@ final class HaxeConstructs implements Constructs {
 	/** The field is written as the one field of a structure, and cut out of it. */
 	public function structureField(name: String, type: Built, optional: Bool): Null<Built> {
 		final fieldType: Null<HxTypeT> = type.kind == TypeExpr && isName(name) ? HaxeNodes.typeOf(type.text) : null;
-		final decl: Null<HxDeclT> = fieldType == null
-			? null
-			: HaxeDeclarationNodes.aliasDecl(PROBE_NAME, [], [HaxeDeclarationNodes.structureMember(name, fieldType, optional)]);
+		final decl: Null<HxDeclT> = fieldType == null ? null : HaxeDeclarationNodes.aliasDecl(PROBE_NAME, [], [
+			HaxeDeclarationNodes.bare(HaxeDeclarationNodes.structureMember(name, fieldType, optional))
+		]);
 		final field: Null<String> = decl == null ? null : fieldsOf(HaxeModuleTriviaWriter.writeHxDeclNode(decl));
 		return field == null ? null : _parseBack.whole(field, StructureField);
 	}
@@ -799,9 +800,11 @@ final class HaxeConstructs implements Constructs {
 
 	/** The alias `name` extending each of `extensions` and holding `fields`, each a `StructureField`, written; null when one is not. */
 	private function aliasOf(name: String, extensions: Array<HxTypeT>, fields: Array<Built>): Null<String> {
-		final nodes: Array<HxAnonMemberT> = [];
+		final nodes: Array<Trivial<HxAnonMemberT>> = [];
 		for (field in fields) {
-			final node: Null<HxAnonMemberT> = field.kind == StructureField ? HaxeDeclarationNodes.structureFieldOf(field.text) : null;
+			final node: Null<Trivial<HxAnonMemberT>> = field.kind == StructureField
+				? HaxeDeclarationNodes.structureFieldOf(field.text)
+				: null;
 			if (node == null) return null;
 			nodes.push(node);
 		}
