@@ -449,9 +449,11 @@ final class HaxeNamingSupport implements NamingSupport {
 	 * consumers are invisible to a single-file rename. Covers named typedefs,
 	 * inline anon types in signatures / type params, and structure-extension
 	 * bodies alike - all descend through an `Anon` node.
+	 * In class notation (`var ?X:T;`) the `Optional` node sits one level lower, under a
+	 * `VarField` / `FinalField` of the `Anon`: still a structure member, never a parameter.
 	 */
 	private static inline function isStructuralField(parent: Null<QueryNode>): Bool {
-		return parent != null && parent.kind == 'Anon';
+		return parent != null && (parent.kind == 'Anon' || parent.kind == 'VarField' || parent.kind == 'FinalField');
 	}
 
 	/** Whether `kind` is a metadata sibling — a bare `@:tag` (`Meta`) or an argumented `@:tag(...)` (`MetaCall`, e.g. `@:op(A < B)`). */

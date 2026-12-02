@@ -902,6 +902,14 @@
 			"find": "member.meta = field.meta.concat(member.meta);",
 			"replace": "",
 			"note": "a short field restated as a declaration loses the annotations it carried"
+		},
+		{
+			"name": "M-STRUCTURAL-FIELD-ANON-ONLY",
+			"type": "anyparse.grammar.haxe.query.HaxeNamingSupport",
+			"method": "isStructuralField",
+			"find": " || parent.kind == 'VarField' || parent.kind == 'FinalField'",
+			"replace": "",
+			"note": "a structure member is recognized only directly under `Anon`, so the `Optional` of a class-notation typedef field (`var ?X:T;`) reads as a function parameter again and a wire-key name is flagged"
 		}
 	]
 }
