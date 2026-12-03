@@ -155,6 +155,32 @@ class HxLayoutWeightTest extends Test {
 			Assert.equals(plain, HxLayoutWeightCensus.weights(FIXTURE, family).join(' '), 'family $family');
 	}
 
+	/**
+	 * `wrapping.ternarySimpleHead` asks of `cond ? a : b`: an else call or `new`, an atom then branch, and an atom condition
+	 * or one comparison of atoms (parens allowed).
+	 */
+	@:pin('control')
+	@:killer('M-TERNARY-PLAIN-HEAD-ANY-CONDITION', 'M-TERNARY-PLAIN-HEAD-ANY-ELSE', 'M-TERNARY-PLAIN-HEAD-THEN-ANY')
+	@:killer('M-TERNARY-PLAIN-HEAD-COMPARE-OPERANDS-ANY', 'M-TERNARY-PLAIN-HEAD-COMPARE-ANY-OPERATOR')
+	public function testASimpleHeadIsAnAtomPairOverACall(): Void {
+		for (head in [
+			'ready ? [] : f()',
+			'!ready ? a.b[0] : new A()',
+			'build == null ? [] : f()',
+			'(a < b) ? \'$$x\' : f()'
+		]) Assert.isTrue(simpleHead(head), head);
+		for (other in [
+			'a + b ? x : f()',
+			'a == f() ? x : g()',
+			'a && b ? x : f()',
+			'ready() ? x : f()',
+			'ready ? f() : g()',
+			'ready ? x : y',
+			'ready ? x : (f())',
+			'ready ? x : a ? b : c'
+		]) Assert.isFalse(simpleHead(other), other);
+	}
+
 	private static function metaWeight(meta: String): Int {
 		final decl: HxMemberDecl = member('$meta var x: Int;');
 		final first: HxMetadata = decl.meta[0];
@@ -184,6 +210,14 @@ class HxLayoutWeightTest extends Test {
 
 	private static function generatedMetaWeight(meta: String): Int {
 		return AstPreds.metadataLayoutWeight(member('$meta var x: Int;').meta[0]);
+	}
+
+	/** What `ternaryHeadIsPlain` answers for the ternary `<source>`. */
+	private static function simpleHead(source: String): Bool {
+		return switch argument(source) {
+			case Ternary(cond, thenExpr, elseExpr): AstPreds.ternaryHeadIsPlain(cond, thenExpr, elseExpr);
+			case _: throw 'no ternary';
+		};
 	}
 
 }

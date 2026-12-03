@@ -833,7 +833,7 @@ final class HxModuleWriteOptions {
 	// `wrapping.ternaryMultilineBranch` (`"inline"` → true, `"break"` → false); read through the Ternary
 	// ctor's `@:fmt(multilineBranchInline)`.
 	public var ternaryMultilineBranchInline: Bool = false;
-	// A broken ternary whose two branches are plain operands (`HxTernaryBranchBlocks.isPlainOperand`: a name, a literal, a
+	// A broken ternary whose two branches are plain operands (`ternaryBranchIsPlain`: a name, a literal, a
 	// field or index chain) keeps `? a : b` on one continuation line when it fits. `false` (the default) is off. Fed by
 	// `wrapping.ternarySimpleBranches` (`"oneLine"` → true); read through the Ternary ctor's `@:fmt(simpleBranchesOneLine)`.
 	public var ternarySimpleBranchesOneLine: Bool = false;

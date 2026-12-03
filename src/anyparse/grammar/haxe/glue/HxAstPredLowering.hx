@@ -368,7 +368,7 @@ final class HxAstPredLowering extends AstPredLowering {
 			predField(
 				'ternaryHeadIsPlain',
 				[valueArg('c', HX_EXPR), valueArg('a', HX_EXPR), valueArg('b', HX_EXPR)],
-				macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b),
+				macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b, n -> exprLayoutWeight(cast n)),
 				'True iff a ternary `c ? a : b` has a call or `new` b, a plain a and a plain c or one comparison of plain operands.'
 			),
 			fnBodyEmptyField('fnBodyEmpty', HX_FN_BODY, ['NoBody']),

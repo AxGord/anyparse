@@ -509,25 +509,25 @@
 		},
 		{
 			"name": "M-TERNARY-PLAIN-OPERAND-CALL",
-			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
-			"method": "isPlainOperand",
-			"find": "if (PLAIN_LEAF_CTORS.contains(ctor)) return true;",
-			"replace": "if (PLAIN_LEAF_CTORS.contains(ctor) || ctor == 'Call') return true;",
-			"note": "a call counts as a plain operand, so `? f(x) : g()` joins and a call then branch glues the head"
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "generate",
+			"find": "exprLayoutWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM",
+			"replace": "exprLayoutWeight(e) != anyparse.grammar.haxe.glue.HxLayoutWeight.EXPRESSION",
+			"note": "a call weighs as a plain operand, so `? f(x) : g()` joins"
 		},
 		{
 			"name": "M-TERNARY-PLAIN-OPERAND-TERNARY",
-			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
-			"method": "isPlainOperand",
-			"find": "if (PLAIN_LEAF_CTORS.contains(ctor)) return true;",
-			"replace": "if (PLAIN_LEAF_CTORS.contains(ctor) || ctor == 'Ternary') return true;",
-			"note": "a nested ternary counts as a plain operand, so `? (a ? b : c) : null` joins"
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "generate",
+			"find": "exprLayoutWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM",
+			"replace": "exprLayoutWeight(e) < anyparse.grammar.haxe.glue.HxLayoutWeight.CALL",
+			"note": "an expression, a nested ternary included, weighs as a plain operand, so `? (a ? b : c) : null` joins"
 		},
 		{
 			"name": "M-TERNARY-PLAIN-HEAD-ANY-CONDITION",
 			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
 			"method": "isPlainHead",
-			"find": "(isPlainOperand(cond) || isPlainComparison(cond))",
+			"find": "(isAtom(cond, weigh) || isAtomComparison(cond, weigh))",
 			"replace": "true",
 			"note": "any condition, an `&&` chain or a call included, counts as a simple head"
 		},
@@ -570,6 +570,30 @@
 			"find": "case 'VarField', 'FinalField': true;",
 			"replace": "case 'VarField': true;",
 			"note": "a final field no longer counts as long form, so a list of only final fields counts zero and stays on one line"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-HEAD-THEN-ANY",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isPlainHead",
+			"find": "isAtom(thenExpr, weigh) && ",
+			"replace": "",
+			"note": "any then branch, a call included, counts as a simple head"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-HEAD-COMPARE-OPERANDS-ANY",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isAtomComparison",
+			"find": "COMPARE_CTORS.contains(ctor) && isAtom(params[0], weigh) && isAtom(params[1], weigh)",
+			"replace": "COMPARE_CTORS.contains(ctor)",
+			"note": "a comparison of any operands, `f(x) == g()` included, counts as a simple head condition"
+		},
+		{
+			"name": "M-TERNARY-PLAIN-HEAD-COMPARE-ANY-OPERATOR",
+			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
+			"method": "isAtomComparison",
+			"find": "COMPARE_CTORS.contains(ctor) && ",
+			"replace": "",
+			"note": "any binary operator over atoms, `a + b` included, counts as a comparison head condition"
 		}
 	]
 }

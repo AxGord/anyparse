@@ -8,7 +8,7 @@ using StringTools;
 
 /**
  * `wrapping.ternarySimpleBranches: "oneLine"` keeps `? a : b` on one continuation line of a broken ternary whose two
- * branches are plain operands (`HxTernaryBranchBlocks.isPlainOperand`), when that line fits; `wrapping.ternarySimpleHead:
+ * branches are plain operands (`ternaryBranchIsPlain`), when that line fits; `wrapping.ternarySimpleHead:
  * "oneLine"` keeps a plain `cond ? a` on the line a multi-line else branch opens (`HxTernaryBranchBlocks.isPlainHead`,
  * `TernarySimpleLayout.head`). `break`, the default of both, keeps the ladder.
  */
