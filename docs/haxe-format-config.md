@@ -108,8 +108,8 @@ whose then-branch is a call wrapping a multi-line literal (`cond ? f({…}) : x`
 keeps it glued under either value.
 
 `ternarySimpleBranches` and `ternarySimpleHead` are **anyparse extensions**, `"break"` (the
-default) or `"oneLine"`, read off the branch nodes' kinds (`HxTernaryBranchBlocks.isPlainOperand`
-/ `isPlainHead`): the first joins `? a : b` on one continuation line of a broken ternary whose
+default) or `"oneLine"`, read off the branch nodes by the generated layout weight (the grammar predicates `exprIsAtom`
+/ `ternaryHeadIsPlain`): the first joins `? a : b` on one continuation line of a broken ternary whose
 branches are plain operands; the second keeps a plain `cond ? a` on the line a multi-line else
 call or `new` opens. `ternarySimpleBranchesMaxWeight` (an anyparse extension too, `0` by default)
 replaces the first one's plain-operand test with a cap on the branches' summed layout weights
