@@ -68,18 +68,20 @@ final class ArmRecordText {
 	}
 
 	/**
-	 * `source` with `record` (the text of one record) appended to the array of its records, laid out by the JSON layout
-	 * writer in the document's own indent unit and sibling shape; Left names why the document cannot take it.
+	 * `source` with `record` (the text of one record) appended to the array `arrayKey` holds (the arm registry's by default),
+	 * laid out by the JSON layout writer in the document's own indent unit and sibling shape; Left names why the document
+	 * cannot take it.
 	 */
-	public static function append(source: String, record: String): Either<String, String> {
+	public static function append(source: String, record: String, ?arrayKey: String): Either<String, String> {
+		final key: String = arrayKey ?? ARRAY_KEY;
 		final plugin: GrammarPlugin = new JsonQueryPlugin();
 		final tree: QueryNode = switch ParseGate.parse(plugin, source, 'the registry document') {
 			case Unparsed(message): return Left('does not parse: $message');
 			case Parsed(parsed): parsed;
 		}
-		final offset: Int = switch Address.resolve(tree, source, plugin, { select: 'Member:$ARRAY_KEY > JArray' }) {
+		final offset: Int = switch Address.resolve(tree, source, plugin, { select: 'Member:$key > JArray' }) {
 			case Ok(at, _): at;
-			case Err(message): return Left('has no "$ARRAY_KEY" array ($message)');
+			case Err(message): return Left('has no "$key" array ($message)');
 		}
 		final position: Position = new Span(offset, offset).lineCol(source);
 		return switch AddElement.appendElement(source, position.line, position.col, record, false, plugin) {

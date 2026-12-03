@@ -5701,6 +5701,85 @@
 			"find": "return MutationReach.run(repo, reach, base, out, keepReach);",
 			"replace": "return 0;",
 			"note": "--reach no longer hands its commit to MutationReach.run, so an unknown commit is not refused"
+		},
+		{
+			"name": "M-MUTANT-HASH-IGNORES-KIND",
+			"type": "dev.MutantSite",
+			"method": "dump",
+			"find": [
+				"out.add('(${node.kind}');"
+			],
+			"replace": [
+				"out.add('(');"
+			],
+			"note": "a site's hash stops reading the node's kind, so `<` and `<=` over the same operands hash alike and an edit of the operator leaves an accepted survivor standing"
+		},
+		{
+			"name": "M-MUTANT-HASH-NOT-COMPARED",
+			"type": "dev.MutantLedger",
+			"method": "complaints",
+			"find": [
+				"if (MutantSite.hash(node) != record.hash)"
+			],
+			"replace": [
+				"if (false)"
+			],
+			"note": "the ledger stops comparing a site hash with the one recorded, so a survivor accepted for code that was since rewritten stays accepted"
+		},
+		{
+			"name": "M-MUTANT-REASON-UNCHECKED",
+			"type": "dev.MutantLedger",
+			"method": "reasonComplaint",
+			"force": "null",
+			"note": "any text, a one-word label included, is taken as the reason a survivor is harmless"
+		},
+		{
+			"name": "M-MUTANT-DUPLICATE-ACCEPTED",
+			"type": "dev.MutantLedger",
+			"method": "accept",
+			"find": [
+				"if (taken.record.hash == hash) return Left("
+			],
+			"replace": [
+				"if (false) return Left("
+			],
+			"note": "accepting the same operator at the same site twice appends a second record instead of refusing it"
+		},
+		{
+			"name": "M-MUTANT-STALE-NOT-REPLACED",
+			"type": "dev.MutantLedger",
+			"method": "accept",
+			"find": [
+				"removeFrom(repo, taken);"
+			],
+			"replace": [
+				""
+			],
+			"note": "accepting a survivor again after its site changed appends a second record beside the retired one instead of replacing it"
+		},
+		{
+			"name": "M-MUTANT-DROP-KEEPS-RECORD",
+			"type": "dev.MutantLedger",
+			"method": "forget",
+			"find": [
+				"removeFrom(repo, entry);"
+			],
+			"replace": [
+				""
+			],
+			"note": "dropping a record reports success and leaves it in its document, so a retired survivor can never leave the ledger through the tool"
+		},
+		{
+			"name": "M-MUTANT-MAIN-EXIT-LOST",
+			"type": "dev.MutantLedger",
+			"method": "main",
+			"find": [
+				"return done.code;"
+			],
+			"replace": [
+				"return 0;"
+			],
+			"note": "the command exits 0 whatever it answered, so a stale ledger passes a script that runs --verify"
 		}
 	]
 }

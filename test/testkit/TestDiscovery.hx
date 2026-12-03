@@ -9,6 +9,8 @@ import haxe.macro.Context;
 import haxe.macro.Expr;
 import haxe.macro.Type;
 import sys.FileSystem;
+import testkit.MutantRecords.AcceptedMutant;
+import testkit.MutantRecords.MutantTable;
 import testkit.MutationArms.ArmTable;
 import testkit.MutationArms.MutationArm;
 
@@ -138,6 +140,9 @@ class TestDiscovery {
 	 */
 	private static final ENTRY_POINT_MODULES: Array<String> = ['RunTests', '_ReconSkipParse'];
 
+	/** The mutant ledger as the build errors spell it. */
+	private static final MUTANTS_LABEL: String = 'test/testkit/mutants';
+
 	/**
 	 * Generate the registry members onto the class this is built on:
 	 * `addAll`, `classNames`, `deadTests`, `baseClasses` and `pins`.
@@ -145,7 +150,12 @@ class TestDiscovery {
 	public static macro function build(): Array<Field> {
 		final narrow: Null<String> = Context.definedValue(NarrowBuild.DEFINE);
 		// a narrow build types the classes it lists and nothing else of the tree, so it checks nothing a full build checks
-		if (narrow != null) return Context.getBuildFields().concat(generate(narrowCensus(NarrowBuild.classes(narrow)), []));
+		if (narrow != null) {
+			// a build names its own ledger directory only to put the ledger check under test: a narrow build otherwise checks nothing
+			final planted: Null<String> = Context.definedValue(MutantRecords.DIRECTORY_DEFINE);
+			if (planted != null) checkLedger(planted);
+			return Context.getBuildFields().concat(generate(narrowCensus(NarrowBuild.classes(narrow)), []));
+		}
 		final self: ClassType = Context.getLocalClass().get();
 		final here: String = Path.directory(Context.getPosInfos(self.pos).file);
 		final root: String = Path.directory(here);
@@ -179,6 +189,7 @@ class TestDiscovery {
 			case _:
 		}
 		checkArms(table.arms, census.killers, census.deferred);
+		checkLedger(Context.definedValue(MutantRecords.DIRECTORY_DEFINE) ?? Path.join([here, MutantRecords.DIRECTORY]));
 		checkTestFiles(census.registered, testFiles);
 		census.registered.sort((a, b) -> Compare.compareString(qualified(a), qualified(b)));
 		census.dead.sort(Compare.compareString);
@@ -607,6 +618,42 @@ class TestDiscovery {
 			deferred: [],
 			claims: []
 		};
+	}
+
+	/**
+	 * Cross-check the mutant ledger against the tree in the direction the build can ask: every accepted survivor must still
+	 * ADDRESS a member that exists. Whether its site still hashes as recorded needs the parser, which a macro cannot run: the
+	 * suite asks it (`unit.dev.MutantLedgerTest`). A module this build does not type (all behind `#if macro`) is left to that test.
+	 */
+	private static function checkMutants(records: Array<AcceptedMutant>): Void {
+		for (record in records) {
+			final types: Null<Array<Type>> = moduleTypes(ArmTypePath.moduleOf(record.type));
+			final dropped: String =
+				'drop it with `dev mutant-accept --drop ${record.type}#${record.member}@${record.site} --operator ${record.mutator}`';
+			if (types == null) {
+				Context.reportError(
+					'$MUTANTS_LABEL accepts a survivor of ${record.type}#${record.member}, and no module of that path is on the classpath'
+					+ ' — $dropped, then accept the survivor again where the type lives now',
+					Context.currentPos()
+				);
+			} else if (types.length > 0) {
+				final owner: Null<ClassType> = classIn(types, record.type, record.member);
+				if (owner == null || !declaresMethod(owner, record.member))
+					Context.reportError(
+						'$MUTANTS_LABEL accepts a survivor of ${record.type}#${record.member}, and ${record.type} declares no such method'
+						+ ' — a rename or a move left the record behind; $dropped'
+						+ ', then accept the survivor again at the member it belongs to now',
+						Context.currentPos()
+					);
+			}
+		}
+	}
+
+	/** Reads the ledger in `directory` and reports what is wrong with it and with each record it holds. */
+	private static function checkLedger(directory: String): Void {
+		final ledger: MutantTable = MutantRecords.parseDirectory(directory);
+		for (error in ledger.errors) Context.reportError('$MUTANTS_LABEL/$error', Context.currentPos());
+		checkMutants(ledger.records);
 	}
 
 }

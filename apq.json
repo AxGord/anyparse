@@ -253,6 +253,13 @@
 				}
 			},
 			{
+				"file": "test/testkit/mutants",
+				"keys": [
+					"mutants.type"
+				],
+				"byPackage": true
+			},
+			{
 				"file": "apq.json",
 				"keys": [
 					"ownedTypes.types",
