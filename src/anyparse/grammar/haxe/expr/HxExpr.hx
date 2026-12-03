@@ -116,13 +116,14 @@ enum HxExpr {
 	@:lead('[')
 	@:trail(']')
 	@:sep(',')
-	@:fmt(trailingComma('trailingCommaArrays'), trailingCommaRemovable, wrapRules('arrayLiteralWrap'), mapWrapRules('mapLiteralWrap'),
-		matrixCollapseRules('arrayMatrixCollapse'), reflowSourceMultiline, bracketKindPad, arrayMatrixWrap, propagateExprPosition,
-		uniformStmtBlanks, groupRestProbe, complexItems, itemWeights)
+	@:fmt(itemKind('container'), trailingComma('trailingCommaArrays'), trailingCommaRemovable, wrapRules('arrayLiteralWrap'),
+		mapWrapRules('mapLiteralWrap'), matrixCollapseRules('arrayMatrixCollapse'), reflowSourceMultiline, bracketKindPad, arrayMatrixWrap,
+		propagateExprPosition, uniformStmtBlanks, groupRestProbe, complexItems, itemWeights)
 	@:weight(2, 1)
 	ArrayExpr(elems: Array<HxExpr>);
 
 	@:weight(2, 1)
+	@:fmt(itemKind('container'))
 	ObjectLit(lit: HxObjectLit);
 
 	@:fmt(leftCurly('blockLeftCurly'), leftCurlyAnonFnOverride('anonFunctionLeftCurly'), emptyCurlyBreak('blockEmptyCurly'),
@@ -135,7 +136,9 @@ enum HxExpr {
 	@:weightAtRoot(9, 0)
 	BlockExpr(stmts: Array<HxStatement>);
 
+	@:fmt(itemKind('lambda'))
 	ThinParenLambdaExpr(lambda: HxThinParenLambda);
+
 	ECheckTypeExpr(info: HxECheckType);
 
 	@:wrap('(', ')')
@@ -145,10 +148,12 @@ enum HxExpr {
 	@:weightThrough
 	ParenExpr(inner: HxExpr);
 
+	@:fmt(itemKind('lambda'))
 	ParenLambdaExpr(lambda: HxParenLambda);
 
 	@:kw('new')
 	@:weight(3)
+	@:fmt(itemKind('call'))
 	NewExpr(expr: HxNewExpr);
 
 	@:kw('if')
@@ -305,7 +310,7 @@ enum HxExpr {
 	NamedFnExpr(decl: HxNamedFnExpr);
 
 	@:kw('function')
-	@:fmt(anonFuncParens)
+	@:fmt(anonFuncParens, itemKind('lambda'))
 	FnExpr(fn: HxFnExpr);
 
 	@:kw('#if')
@@ -419,9 +424,9 @@ enum HxExpr {
 
 	@:postfix('(', ')')
 	@:sep(',')
-	@:fmt(trailingComma('trailingCommaArgs'), trailingCommaRemovable, callParens, callParensInside, wrapRules('callParameterWrap'),
-		methodChain('methodChainWrap'), propagateExprPosition, callArgChainNest, groupRestProbe, arrowValueIfElemTrail, complexItems,
-		relocateTrailingComments, callArgs, itemWeights)
+	@:fmt(itemKind('call'), trailingComma('trailingCommaArgs'), trailingCommaRemovable, callParens, callParensInside,
+		wrapRules('callParameterWrap'), methodChain('methodChainWrap'), propagateExprPosition, callArgChainNest, groupRestProbe,
+		arrowValueIfElemTrail, complexItems, relocateTrailingComments, callArgs, itemWeights)
 	@:weight(3)
 	Call(operand: HxExpr, args: Array<HxExpr>);
 
@@ -629,7 +634,8 @@ enum HxExpr {
 	// binary operator to its left — `a ?? x -> b` is `a ?? (x -> b)`, `a + x -> b` is
 	// `a + (x -> b)` — and the body is a whole expression (`x -> a ? b : c`, `x -> a = b`).
 	@:infix('->', 13, 'Right', 0)
-	@:fmt(propagateExprPosition, propagateArrowLambdaBody, arrowBodyLineWrap, statementBodyForCtor('BlockExpr'), captureAfterOp)
+	@:fmt(itemKind('lambda'), propagateExprPosition, propagateArrowLambdaBody, arrowBodyLineWrap, statementBodyForCtor('BlockExpr'),
+		captureAfterOp)
 	ThinArrow(left: HxExpr, right: HxExpr);
 
 	@:infix('=>', 0, 'Right')

@@ -1129,7 +1129,8 @@ final class HxAstPredLowering extends AstPredLowering {
 	private function complexItemKindsField(): Field {
 		return predField(
 			'complexItemKinds', [{ name: 'elements', type: macro : Array<Any> }],
-			macro : Array<Int>, macro anyparse.grammar.haxe.glue.HxComplexItems.kinds(elements, n -> exprLayoutWeight(cast n)),
+			macro : Array<Int>,
+			macro anyparse.grammar.haxe.glue.HxComplexItems.kinds(elements, n -> exprLayoutWeight(cast n), ${itemKindCtorsExpr()}),
 			'One complexity code per element of a delimited list, for `WrapList`\'s `complexItemKinds` axis.'
 		);
 	}
@@ -1143,7 +1144,9 @@ final class HxAstPredLowering extends AstPredLowering {
 		return predField(
 			'containerItemKinds', [{ name: 'elements', type: macro : Array<Any> }],
 			macro : Array<Null<Array<Int>>>,
-			macro anyparse.grammar.haxe.glue.HxComplexItems.containerItemKinds(elements, n -> exprLayoutWeight(cast n)),
+			macro anyparse.grammar.haxe.glue.HxComplexItems.containerItemKinds(
+				elements, n -> exprLayoutWeight(cast n), ${itemKindCtorsExpr()}
+			),
 			'The own item codes of each container element of a delimited list, for `WrapList`\'s `containerItemKinds` axis.'
 		);
 	}
@@ -1447,7 +1450,9 @@ final class HxAstPredLowering extends AstPredLowering {
 			cases.push(caseBind(HX_EXPR, branch.annotations.get(AnnotationKeys.BASE_CTOR), binds, any));
 		}
 		final container: Expr = macro {
-			final _k: Int = anyparse.grammar.haxe.glue.HxComplexItems.kinds([(e: Any)], n -> exprLayoutWeight(cast n))[0];
+			final _k: Int = anyparse.grammar.haxe.glue.HxComplexItems.kinds(
+				[(e: Any)], n -> exprLayoutWeight(cast n), ${itemKindCtorsExpr()}
+			)[0];
 			(_k != anyparse.grammar.haxe.glue.HxComplexItems.NONE && _k != anyparse.grammar.haxe.glue.HxComplexItems.CALL)
 				|| anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.holdsNonEmptyBlock(e);
 		};
@@ -1456,6 +1461,32 @@ final class HxAstPredLowering extends AstPredLowering {
 			macro : Bool, nullSwitch(ident('e'), macro false, cases, container),
 			'True iff a metadata argument holds a function, a container literal, a non-empty block, a string spanning lines or an if.'
 		);
+	}
+
+	/**
+	 * The `HxComplexItems.ItemKindCtors` table as a value expression: each expression constructor under the kind its
+	 * `@:fmt(itemKind('call' | 'container' | 'lambda'))` tag names, so no constructor-name table lives in the glue. An unknown
+	 * kind is fatal.
+	 */
+	private function itemKindCtorsExpr(): Expr {
+		final exprRule: ShapeNode = _shape.rules[HX_EXPR] ?? Context.fatalError(
+			'HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos()
+		);
+		final kinds: Array<String> = ['call', 'container', 'lambda'];
+		for (branch in exprRule.children) {
+			final kind: Null<String> = MetaInspect.fmtReadString(branch, 'itemKind');
+			if (kind != null && !kinds.contains(kind))
+				Context.fatalError(
+					'HxAstPredLowering: unknown itemKind \'$kind\' on ${branch.annotations.get(AnnotationKeys.BASE_CTOR)}',
+					Context.currentPos()
+				);
+		}
+		final ctorsOf: String -> Array<String> = kind ->
+			[
+				for (branch in exprRule.children)
+					if (MetaInspect.fmtReadString(branch, 'itemKind') == kind) (branch.annotations.get(AnnotationKeys.BASE_CTOR): String)
+			];
+		return macro $v{{ call: ctorsOf('call'), container: ctorsOf('container'), lambda: ctorsOf('lambda') }};
 	}
 
 }

@@ -1,6 +1,12 @@
 package anyparse.grammar.haxe.glue;
 
 /**
+ * The expression constructors of each list-item kind, read from the grammar's `@:fmt(itemKind('call' | 'container' | 'lambda'))`
+ * tags by the lowering: the one place a constructor's kind is declared.
+ */
+typedef ItemKindCtors = { final call: Array<String>; final container: Array<String>; final lambda: Array<String>; }
+
+/**
  * Per-element complexity classification of a delimited list, as the writer's
  * `WrapListOptions.complexItemKinds` axis expects it.
  *
@@ -67,7 +73,7 @@ final class HxComplexItems {
 	 * One `NONE` / `CALL` / `CONTAINER` / `CONTAINER_PLAIN` / `LAMBDA` code per element, length-aligned with the writer's item
 	 * Docs. `weigh` is the family's generated expression weight: a container is complex when it weighs as a call.
 	 */
-	public static function kinds(elements: Array<Any>, weigh: Any -> Int): Array<Int> {
+	public static function kinds(elements: Array<Any>, weigh: Any -> Int, ctors: ItemKindCtors): Array<Int> {
 		final out: Array<Int> = [];
 		for (element in elements) {
 			final node: Null<Any> = nodeOf(element);
@@ -75,13 +81,7 @@ final class HxComplexItems {
 				out.push(NONE);
 				continue;
 			}
-			final kind: Int = switch Type.enumConstructor(node) {
-				case 'Call', 'NewExpr': CALL;
-				case 'ArrayExpr', 'ObjectLit': weigh(node) == HxLayoutWeight.CALL ? CONTAINER : CONTAINER_PLAIN;
-				case 'ThinArrow', 'ThinParenLambdaExpr', 'ParenLambdaExpr', 'FnExpr': LAMBDA;
-				case _: NONE;
-			};
-			out.push(kind);
+			out.push(kindOf(node, weigh, ctors));
 		}
 		return out;
 	}
@@ -92,7 +92,7 @@ final class HxComplexItems {
 	 * `NONE` item) — and `null` for any other element. The input of `WrapRules.containerItemWrap`, which weighs a container
 	 * element of a list by its own item count and nesting rather than by its kind alone.
 	 */
-	public static function containerItemKinds(elements: Array<Any>, weigh: Any -> Int): Array<Null<Array<Int>>> {
+	public static function containerItemKinds(elements: Array<Any>, weigh: Any -> Int, ctors: ItemKindCtors): Array<Null<Array<Int>>> {
 		return [ for (element in elements) {
 			final node: Null<Any> = nodeOf(element);
 			final own: Null<Array<Any>> = node == null
@@ -101,7 +101,7 @@ final class HxComplexItems {
 					case 'ObjectLit': objectFieldValues(Type.enumParameters(node)[0]);
 					case _: arrayElements(node);
 				};
-			own == null ? null : kinds(own, weigh);
+			own == null ? null : kinds(own, weigh, ctors);
 		} ];
 	}
 
@@ -159,6 +159,19 @@ final class HxComplexItems {
 	/** `weigh(node)`, or 0 for an absent node. */
 	private static function weighOrZero(node: Null<Any>, weigh: Any -> Int): Int {
 		return node == null ? 0 : weigh(node);
+	}
+
+	/** The code of one element node: its constructor's declared kind, a container judged by `weigh`; `NONE` for any other. */
+	private static function kindOf(node: Any, weigh: Any -> Int, ctors: ItemKindCtors): Int {
+		final ctor: String = Type.enumConstructor(node);
+		return if (ctors.call.contains(ctor))
+			CALL
+		else if (ctors.lambda.contains(ctor))
+			LAMBDA
+		else if (ctors.container.contains(ctor))
+			weigh(node) == HxLayoutWeight.CALL ? CONTAINER : CONTAINER_PLAIN
+		else
+			NONE;
 	}
 
 }

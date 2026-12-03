@@ -6,17 +6,25 @@
 		{
 			"name": "M-KINDS",
 			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
-			"method": "kinds",
-			"find": "weigh(node) == HxLayoutWeight.CALL ? CONTAINER : CONTAINER_PLAIN;",
-			"replace": "weigh(node) == HxLayoutWeight.CALL ? CONTAINER : NONE;",
+			"method": "kindOf",
+			"find": "weigh(node) == HxLayoutWeight.CALL ? CONTAINER : CONTAINER_PLAIN",
+			"replace": "weigh(node) == HxLayoutWeight.CALL ? CONTAINER : NONE",
 			"note": "CONTAINER_PLAIN collapses into NONE, so the generated forwarder and the classifier stop agreeing on the four codes"
+		},
+		{
+			"name": "M-KIND-LAMBDA-TAG-IGNORED",
+			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
+			"method": "kindOf",
+			"find": "ctors.lambda.contains(ctor)",
+			"replace": "false",
+			"note": "a constructor tagged as a lambda kind classifies as none, so the tag is not what decides the code"
 		},
 		{
 			"name": "M-CONTAINER-ITEM-KINDS-UNWEIGHED",
 			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
 			"method": "containerItemKinds",
-			"find": "kinds(own, weigh)",
-			"replace": "kinds(own, n -> 0)",
+			"find": "kinds(own, weigh, ctors)",
+			"replace": "kinds(own, n -> 0, ctors)",
 			"note": "a container's own items are weighed as nothing, so an inner call-bearing container reads as plain"
 		},
 		{

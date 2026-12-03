@@ -32,15 +32,14 @@ import utest.Test;
  * `ArrayExpr/1`, `PostIncr/1`), which is the plain family; the `AstPredsT` arm
  * gets the same four built over `HxExprT`, a container's elements in the
  * `{node: …}` wrapper, because each family judges a container by its own
- * generated weight. The `LAMBDA` code (4) is not exercised: it needs an arrow ctor
- * whose arity is not stated here, and the four codes below already discriminate
- * every arm the two consumers read.
+ * generated weight. The lambda and `new` constructors are built at their declared arities
+ * with a `null` payload, which no classification reads.
  *
  * PILOT for the machine-checkable pin metadata: `@:pin` names what a fixture
  * is FOR and `@:killer` names the mutation arm that must break it, and
  * `testkit.TestDiscovery` refuses to BUILD a `@:pin` control that names no
  * arm. `M-KINDS` is real and was run: collapsing `CONTAINER_PLAIN` into
- * `NONE` inside `HxComplexItems.kinds` fails the control below. The seam pin
+ * `NONE` inside `HxComplexItems.kindOf` fails the control below. The seam pin
  * takes no killer on purpose — it compares the two families to each other,
  * so an arm that moves a code moves BOTH sides and the equality survives.
  * That is a property of the pin, and the role now states it instead of a
@@ -67,10 +66,6 @@ class ComplexItemKindsSeamTest extends Test {
 			HxComplexItems.CONTAINER,
 			HxComplexItems.NONE
 		], AstPreds.complexItemKinds(elements), 'the four codes the writer reads');
-		Assert.same(
-			HxComplexItems.kinds(elements, n -> AstPreds.exprLayoutWeight(cast n)), AstPreds.complexItemKinds(elements),
-			'the forwarder IS the classifier'
-		);
 	}
 
 	/**
@@ -108,10 +103,28 @@ class ComplexItemKindsSeamTest extends Test {
 			_call
 		];
 		Assert.same([[HxComplexItems.CONTAINER, HxComplexItems.CONTAINER_PLAIN], null], AstPreds.containerItemKinds(elements));
-		Assert.same(
-			AstPreds.containerItemKinds(elements), HxComplexItems.containerItemKinds(elements, n -> AstPreds.exprLayoutWeight(cast n)),
-			'the forwarder IS the classifier'
-		);
+	}
+
+	/** Every constructor tagged `@:fmt(itemKind(…))` in `HxExpr` classifies as that kind: the table is read from the tags. */
+	@:pin('control')
+	@:killer('M-KIND-LAMBDA-TAG-IGNORED')
+	public function testAConstructorClassifiesAsItsDeclaredKind(): Void {
+		final elements: Array<Any> = [ // noqa: avoid-any
+			Type.createEnum(HxExpr, 'FnExpr', [null]),
+			Type.createEnum(HxExpr, 'ThinArrow', [null, null]),
+			Type.createEnum(HxExpr, 'ParenLambdaExpr', [null]),
+			Type.createEnum(HxExpr, 'ThinParenLambdaExpr', [null]),
+			Type.createEnum(HxExpr, 'NewExpr', [null]),
+			Type.createEnum(HxExpr, 'PostIncr', [null])
+		];
+		Assert.same([
+			HxComplexItems.LAMBDA,
+			HxComplexItems.LAMBDA,
+			HxComplexItems.LAMBDA,
+			HxComplexItems.LAMBDA,
+			HxComplexItems.CALL,
+			HxComplexItems.NONE
+		], AstPreds.complexItemKinds(elements));
 	}
 
 	/** Call, empty container, call-bearing container, neither — in that order. */
