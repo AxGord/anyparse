@@ -12,11 +12,11 @@ using anyparse.util.Strings;
 private typedef Reading = { final at: Int; final to: Int; final shape: String; };
 
 /**
- * Flags a comment carrying a READING of a tree rather than a contract — a number with a unit of
- * time, a share written with the percent sign, an abbreviated commit hash, a slice or backlog id, a
- * census count (a number, in digits or words, before a noun only a run over a tree counts), a
- * before-and-after pair of numbers, the verb a reading is recorded with, or a sentence pinning its
- * claim to the state of this repository. `Severity.Info`.
+ * Flags a comment carrying a READING of a tree rather than a contract — a duration, a percent
+ * share, an abbreviated commit hash, a slice or backlog id or a slice tag (`ω-<slug>`,
+ * `omega-<slug>`, `(E<n>)`), a census count (a number, in digits or words, before a noun only a run
+ * over a tree counts), a before-and-after pair of numbers, the verb a reading is recorded with, or
+ * a sentence pinning its claim to the state of this repository. `Severity.Info`.
  *
  * A reading describes one tree at one moment, and the code it sits in outlives that moment. The
  * commit message and the project ledger keep the numbers; the comment keeps the conclusion in a
@@ -84,6 +84,9 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 	/** Bytes of the opener no comment word starts before — a scan reaching past it reads code. */
 	private static inline final OPENER_LENGTH: Int = 2;
 
+	/** The Greek small letter omega, the lead of a slice tag. */
+	private static inline final OMEGA: Int = 0x3C9;
+
 	/** What every finding asks for, once the shape has been named. */
 	private static final ADVICE: String = ' — a reading is of one tree at one moment: keep the conclusion in a phrase, and leave the '
 		+ 'numbers to the commit message or the ledger';
@@ -105,6 +108,9 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 
 	/** Doc tags whose line points AT a record instead of carrying one. */
 	private static final REFERENCE_TAGS: Array<String> = ['@see', '@link'];
+
+	/** The spelled-out form of the same lead. */
+	private static final OMEGA_WORD: String = 'omega';
 
 	public function new() {
 		super(
@@ -150,6 +156,10 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 		return code == ' '.code || code == '\t'.code || code == '*'.code || code == '/'.code;
 	}
 
+	private static inline function isLowerLetter(code: Int): Bool {
+		return code >= 'a'.code && code <= 'z'.code;
+	}
+
 	/**
 	 * Every reading in `[from, to)`, in position order, with overlapping ones folded into one: a
 	 * chain of arrows records ONE progression, not a reading per arrow.
@@ -187,6 +197,8 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 			if (isCommitHash(source, at, token)) return { at: at, to: token, shape: 'a commit hash' };
 			final id: Int = workIdEnd(source, from, to, at, token);
 			if (id > at) return { at: at, to: id, shape: 'a slice or backlog id' };
+			final tag: Int = sliceTagEnd(source, from, to, at);
+			if (tag > at) return { at: at, to: tag, shape: 'a slice tag' };
 			if (isRecordingVerb(source, at, token)) {
 				if (lineHasDigit(source, from, to, at)) return { at: at, to: token, shape: 'a recording verb beside a number' };
 				if (opensClause(source, from, at)) return { at: at, to: token, shape: 'a recording verb opening a claim' };
@@ -469,6 +481,49 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 		var i: Int = at;
 		while (i > from && source.fastCodeAt(i - 1) != '\n'.code) i--;
 		return i;
+	}
+
+	/**
+	 * Where the slice tag starting at `at` ends, or -1 when none does: `(E<n>)`, or the Greek letter
+	 * or the word `omega` joined to a lower-case slug by a hyphen. The hyphen and the slug are the
+	 * whole discrimination — the bare letter is a symbol and the bare word is vocabulary — and a tag
+	 * fenced in backticks is a name quoted as code.
+	 */
+	private static function sliceTagEnd(source: String, from: Int, to: Int, at: Int): Int {
+		return if (insideCodeSpan(source, from, at))
+			-1
+		else if (source.fastCodeAt(at) == '('.code)
+			epicTagEnd(source, to, at)
+		else
+			omegaTagEnd(source, to, at);
+	}
+
+	/** Where the `(E<n>)` tag at `at` ends, or -1: the parentheses, the letter and the digits are all required. */
+	private static function epicTagEnd(source: String, to: Int, at: Int): Int {
+		final letter: Int = at + 1;
+		if (letter >= to || source.fastCodeAt(letter) != 'E'.code) return -1;
+		final digits: Int = ProseNumbers.numberEnd(source, to, letter + 1);
+		return digits > letter + 1 && digits < to && source.fastCodeAt(digits) == ')'.code ? digits + 1 : -1;
+	}
+
+	/** Where the `ω-<slug>` or `omega-<slug>` tag at `at` ends, or -1: the slug opens with a lower-case letter. */
+	private static function omegaTagEnd(source: String, to: Int, at: Int): Int {
+		final prefix: Int = if (source.fastCodeAt(at) == OMEGA)
+			at + 1
+		else if (ProseNumbers.matchesIgnoringCase(source, to, at, OMEGA_WORD))
+			at + OMEGA_WORD.length
+		else
+			-1;
+		if (prefix < 0 || prefix + 1 >= to || source.fastCodeAt(prefix) != '-'.code || !isLowerLetter(source.fastCodeAt(prefix + 1)))
+			return -1;
+		var end: Int = prefix + 2;
+		while (
+			end < to
+			&& (isLowerLetter(source.fastCodeAt(end)) || ProseNumbers.isDigit(source.fastCodeAt(end)) || source.fastCodeAt(end) == '-'.code)
+		)
+			end++;
+		while (source.fastCodeAt(end - 1) == '-'.code) end--;
+		return end;
 	}
 
 }

@@ -50,12 +50,26 @@ typedef HxIfStmt = {
 	@:fmt(condWrap('conditionWrap'), condParensInside('ifCondParensInsideOpen', 'ifCondParensInsideClose'))
 	var cond: HxExpr;
 
+	/**
+	 * With `dropSingleStmtBraces`, a body holding one safe single statement loses its braces (`if (c) { return x; }` becomes
+	 * `if (c) return x;`); the gates are dangling-else, comments, terminator and declaration scoping. `opt.singleStmtBraceSymmetry` is
+	 * the opposite repair: a bare branch opposite a brace-keeping sibling GAINS braces (`if (a) { p(); q(); } else r();` becomes fully
+	 * braced), trivia mode only.
+	 */
 	@:trailOpt(';')
 	@:fmt(bodyPolicy('ifBody', 'expressionIfBody'), ifElseLadder('IfStmt', 'thenBody', 'BlockStmt', 'SwitchStmt', 'SwitchStmtBare'),
 		nestedIfElseLadder('IfStmt'), plainValueIf('IfStmt', 'thenBody', 'elseBody', 'ExprStmt', 'exprIsAtom'), clearElseIfBranch,
 		elseSwitch('elseSwitch', 'SwitchStmt', 'SwitchStmtBare'), dropSingleStmtBraces)
 	var thenBody: HxStatement;
 
+	/**
+	 * `elseSwitch`: `Next` puts a `switch` branch on the next line, and `sameLine.elseSwitch: fitLine` reads as `Same`, a keyword
+	 * having no fit placement. `elseIfCommentReflow` re-emits the one `//` comment of an `else if` after the nested `if` head: after
+	 * the then-body `{` when braced, after the condition `)` when a bare body already goes on the next line. A block comment, a
+	 * second comment or one cuddled to the `else` is refused, and `sameLine.elseBody: "keep"` disables it (`buildBodyKeepLayout` is
+	 * not reached). Width never refuses: an over-long glued head is accepted, and the relocated comment stays visible to a
+	 * `conditionWrapping` probe, as hiding it would cost idempotence. Statement position only.
+	 */
 	@:optional
 	@:trailOpt(';')
 	@:kw('else')

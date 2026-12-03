@@ -304,6 +304,30 @@
 			"find": "return others.exists(single) && ",
 			"replace": "return others.length > 0 && ",
 			"note": "any other run in the block counts as evidence of per-member docs, so a single-member run above a section that heads several members is rewritten instead of kept as the stack's label"
+		},
+		{
+			"name": "M-DOC-CLAIM-SLICE-TAG-BLIND",
+			"type": "anyparse.check.common.docs.DocMeasurementClaim",
+			"method": "readingAt",
+			"find": "final tag: Int = sliceTagEnd(source, from, to, at);",
+			"replace": "final tag: Int = -1;",
+			"note": "no slice tag is ever read, so a comment opening with an omega slug or an epic number passes as prose"
+		},
+		{
+			"name": "M-DOC-CLAIM-SLICE-TAG-CODE-BLIND",
+			"type": "anyparse.check.common.docs.DocMeasurementClaim",
+			"method": "sliceTagEnd",
+			"find": "insideCodeSpan(source, from, at)",
+			"replace": "false",
+			"note": "a tag fenced in backticks is read as a record, so a comment quoting a tag as a name is flagged"
+		},
+		{
+			"name": "M-DOC-CLAIM-SLICE-TAG-SLUG-CASE-BLIND",
+			"type": "anyparse.check.common.docs.DocMeasurementClaim",
+			"method": "omegaTagEnd",
+			"find": " || !isLowerLetter(source.fastCodeAt(prefix + 1))",
+			"replace": "",
+			"note": "a hyphen followed by anything opens a slug, so a digit or an upper-case letter after the omega reads as a slice tag"
 		}
 	]
 }

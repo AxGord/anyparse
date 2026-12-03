@@ -26,7 +26,8 @@ package anyparse.format;
  * `opt.optionalSemicolon` instead of the recorded source presence. A
  * `@:trailOpt` ctor WITHOUT the flag keeps preserving, so the whitelist
  * is positive — a slot participates only when someone has checked that
- * both directions are legal there.
+ * both directions are legal there. The plain writer does not read the knob: it keeps its `trailOptShapeGate`
+ * AST-shape gate.
  *
  * Format-neutral: lives in `anyparse.format` so any grammar with an
  * optional statement terminator can reuse the shape.

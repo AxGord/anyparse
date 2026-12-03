@@ -25,6 +25,10 @@ import anyparse.grammar.haxe.expr.HxExpr;
  *
  * Each case body answers `caseBody` / `expressionCase` for itself: a body below its label
  * says nothing about its siblings.
+ *
+ * `@:fmt(switchSubjectParensStrip)` on `expr` drops the redundant parens of the subject under
+ * `opt.dropSwitchSubjectParens` (`switch v { … }`), in statement and expression position alike since both share this
+ * grammar; a subject led by a brace (an object literal or a block) keeps them.
  */
 @:peg
 typedef HxSwitchStmt = {

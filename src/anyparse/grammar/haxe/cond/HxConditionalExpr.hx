@@ -33,20 +33,26 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * Source-driven multi-line shape: the `elseExpr`-side `_beforeKwNewline_` slot captures the
  * `expr`→`#else` newline; the trailing boundaries opt into the terminal `<f>NewlineAfter:Bool`
  * slot via `@:fmt(captureSourceNewlineAfter)` so `padTrailingDoc` picks `_dhl()` over `_dt(' ')`.
- * `@:fmt(nestBodyOnSourceNewline)` on `expr` and `elseExpr` (ω-cond-comp-expr-body-nest)
+ * `@:fmt(nestBodyOnSourceNewline)` on `expr` and `elseExpr`
  * wraps the body's leading separator in `Nest(_cols, [hardline, body])` when the source had
  * a newline at the kw/cond → body boundary — the fork convention at expression scope; the
  * inline shape keeps `_dt(' ') + body`. Stmt/decl mirrors do not get the flag — the fork
  * keeps the body at the keyword's indent there. `@:fmt(condExprFitBreak)` on all three
- * fields (ω-cond-expr-fit) marks each flat separator as a knob-gated soft `Line(' ')` — a
+ * fields marks each flat separator as a knob-gated soft `Line(' ')` — a
  * space while the ctor's `condExprFitGroup` fits its line, a directive-seam break when it
- * does not (`sameLine.conditionalExprFit`, documented on `HxModuleWriteOptions`).
+ * does not (`sameLine.conditionalExprFit`, see `expr`).
  */
 @:peg
 typedef HxConditionalExpr = {
 
 	var cond: HxPpCondLit;
 
+	/**
+	 * Under `opt.conditionalExprFit` one `GroupWithRestProbe` wraps the whole `ConditionalExpr` emission, so every directive seam
+	 * answers TOGETHER: a fitting region keeps its spaces, an over-wide one drops each directive onto its own line at the statement
+	 * indent with each branch value one indent step deeper, as a regular `if` / `else if` / `else` chain breaks. Off (the default),
+	 * layout stays purely source-driven.
+	 */
 	@:fmt(padTrailing, captureSourceNewlineAfter, nestBodyOnSourceNewline, condExprFitBreak)
 	var expr: HxExpr;
 

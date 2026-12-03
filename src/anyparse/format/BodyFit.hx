@@ -229,6 +229,10 @@ final class BodyFit {
 	 * records its first consumer (an arrow signature), its semantic is the
 	 * general "does this flat width fit one level deeper" question this seam
 	 * asks. `n` is `lineWidth + 1` because the probe tests strict `<`.
+	 *
+	 * Gated by `opt.fitLineBodyGlue` (`sameLine.fitLineBodyGlue`, default off) and reached only through a `FitLine` placement
+	 * (`WriterBodyPolicyLowering.buildBodyFitExpr`) and the `@:fmt(arrowBodyLineWrap)` sites; a `Keep` / `Same` / `Next`
+	 * body policy never sees it.
 	 */
 	public static function continuationRescuesBody(cols: Int, body: Doc, glued: Doc, flatWidth: Int, lineWidth: Int): Doc {
 		return Doc.IfArrowContinuationFits(

@@ -74,6 +74,18 @@ typedef HxIfExpr = {
 	// marks this `if` a statement (a function body, `HxFnDecl`'s `statementIfBody`), never on an unset frame alone; the
 	// then-branch's braced ctors leave a then `switch` glued only while no branch of the chain is brace-less.
 	// `propagateElseIfBranch` / `clearElseIfBranch` mark an `else if` link as in that chain only there, as `HxIfStmt`'s do.
+	/**
+	 * Under `expressionIfArrowBodyReflow` a chain in an arrow-lambda body that fits at its column renders flat, otherwise one
+	 * arm per line with each branch value glued to its condition; off, the `expressionIfBody` / `expressionElseBody` policies stay
+	 * in charge and a fitting chain still explodes. `_inArrowLambdaBody` also reaches a `untyped` or `@:meta` prefix, idempotently.
+	 *
+	 * `expressionIfFit` decides ANY value-position chain by fit (an initializer, a `return`, a call argument) through the same
+	 * three seams: the `Group`, the soft pre-`else` gap and the branch gap. It softens the branch gap `Line(\n)` to `Line(" ")`
+	 * instead of forcing the policies to `Same`, so a broken chain keeps the policy layout and only a fitting one collapses; an
+	 * arrow body under both knobs keeps the arrow shape, that gate being checked first. `expressionIfFitMaxBranches` (the count of
+	 * value branches, which is what the reader parses) and `expressionIfFitMaxValueWidth` (the widest single value, the "simple
+	 * chain" gate; a value that cannot render flat refuses too) refuse the collapse and leave the policy layout; `0` is no cap.
+	 */
 	@:trailOpt(';')
 	@:fmt(bodyPolicy('ifBody', 'expressionIfBody'), indentValueIfCtor('ObjectLit', 'indentObjectLiteral', 'objectLiteralLeftCurly'),
 		noSiblingFallback('ifBody'), inlineBlockBodyIfFlag('expressionIfWithBlocks'),

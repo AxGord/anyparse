@@ -43,6 +43,11 @@ package anyparse.grammar.haxe.expr;
 @:peg
 typedef HxObjectLit = {
 
+	/**
+	 * Under `opt.objectLiteralArrowBodyReflow` (`objectLiteralBraces.arrowBodyReflow`, default off for fork parity) a
+	 * source-multiline literal that is an arrow-lambda body drops its source newlines and the wrap cascade re-flows it by width
+	 * (`u -> { a: 1 }` when it fits).
+	 */
 	@:fmt(objectLiteralBracesOpen, objectLiteralBracesClose, wrapRules('objectLiteralWrap'), leftCurly('objectLiteralLeftCurly'),
 		rightCurly('objectLiteralRightCurly'), trailingComma('trailingCommaObjectLits'), trailingCommaRemovable, reflowInExprPosition,
 		arrowBodyOpenPadSuppress, groupRestProbe, relocateTrailingComments, itemWeights)

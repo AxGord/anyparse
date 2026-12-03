@@ -160,7 +160,7 @@ enum HxType {
 	Intersection(left: HxType, right: HxType);
 
 	/**
-	 * `@:fmt(typedefBodyBlanks)` (slice ω-typedef-between-fields) opts this
+	 * `@:fmt(typedefBodyBlanks)` opts this
 	 * sep-Star into typedef-scoped blank-line injection. Active only when
 	 * the descendant anon body sees `opt._inTypedefBody == true` (set by
 	 * `HxTypedefDecl.type`'s `propagateTypedefContext`), so the

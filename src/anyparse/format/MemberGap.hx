@@ -41,7 +41,9 @@ typedef LeadingCommented = { var leadingComments: Array<String>; }
  * - and the before-policy is the last write to the gap, so its `None` wins over every adding rule. The multi-line
  * rule (`aroundMultilineFields`): a gap next to a member whose rendered Doc breaks over several lines gets that many
  * blank lines when nothing else put one there; it is measured on the Doc, so it runs after every source-driven rule
- * and is not vetoed by them.
+ * and is not vetoed by them. The Doc is measured because a member's multi-line-ness cannot be told from its shape
+ * (`final a = ['x'];` fits and a twenty-element one does not), unlike a type's, which `betweenSingleLineTypes` resolves
+ * structurally at macro time.
  */
 @:nullSafety(Strict)
 final class MemberGap {

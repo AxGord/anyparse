@@ -36,7 +36,8 @@ import anyparse.grammar.haxe.decl.HxTopLevelDecl;
  * discrimination; `blankLinesBeforeCtorIfPrevNot(…, '|', 'Conditional', …)` suppresses the
  * before-override after a conditional, and `blankLinesAfterCtorIfTailLeafNull('decl', 'Conditional',
  * 'tailLeafKeepsBlankAfterConditional', 'afterConditionalBlock')` forces the after-count when the
- * conditional's tail leaf is neither an import / using nor a type decl.
+ * conditional's tail leaf is neither an import / using nor a type decl. The fork re-adds a blank after a module-level conditional only
+ * through `markImports` (import / using tail) or `betweenTypes` (type tail); every other tail keeps 0, which the knob mirrors.
  * `multilineWhenLeadingTriviaSpansLines('meta', 'decl')` OR-s into the `multiline` predicate an
  * element whose leading trivia holds a comment or whose metadata sits on its own line — for the
  * element the before-rule fires on only: the previous element's veto reads the after-rule's answer.

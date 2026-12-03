@@ -33,6 +33,12 @@ import anyparse.grammar.haxe.lit.HxIdentLit;
  * The body's `@:trailOpt(';')` slot is written back from source presence: a `;` after a block
  * body is redundant and the `empty-statement` lint's to remove, while after a `#if` region whose
  * last branch ends unterminated (`#if d b() #else c() #end;`) it is the statement's terminator.
+ *
+ * `@:fmt(loopBodyIfElseNext(...))` on `body` (shared with `HxWhileStmt` and `HxDoWhileStmt`) breaks the header away from a
+ * body that is an `if` carrying an `else`, placing the whole `if` / `else` one line down and one indent in, whatever
+ * placement the config chose (`Same`, `Keep` and `FitLine` all obey it). A bare guard `if` (`for (x in xs) if (c) f(x);`)
+ * stays glued: the gate is the BODY's shape, asked at runtime (`LoopBodyShape.isIfWithElse`), which `forBody: next` cannot
+ * express. It is not the `ifElseLadder` of `HxIfStmt`, which asks about the `if` being placed and is not widened to loops.
  */
 @:peg
 typedef HxForStmt = {
