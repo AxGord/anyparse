@@ -14,6 +14,11 @@ import anyparse.query.Constructs.Logical;
 @:nullSafety(Strict)
 final class HaxeOperatorNodes {
 
+	/** The literal of the absent value. */
+	public static inline function nullExpr(): HxExprT {
+		return Converters.rawToPaired_HxExpr(HxExpr.NullLit);
+	}
+
 	/** `value`, or `fallback` when `value` is null. */
 	public static function nullCoalesceExpr(value: HxExprT, fallback: HxExprT): HxExprT {
 		final fold: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.NullCoal(HxExpr.BoolLit(true), HxExpr.BoolLit(true)));
@@ -26,7 +31,7 @@ final class HaxeOperatorNodes {
 
 	/** `value == null` when `isNull`, else `value != null`. */
 	public static function nullTestExpr(value: HxExprT, isNull: Bool): HxExprT {
-		return equalityExpr(value, Converters.rawToPaired_HxExpr(HxExpr.NullLit), isNull);
+		return equalityExpr(value, nullExpr(), isNull);
 	}
 
 	/** `left == right` when `equal`, else `left != right`. */

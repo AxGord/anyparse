@@ -454,6 +454,155 @@ final class CallbackOutParamCheckTest extends Test {
 		}
 	}
 
+	/**
+	 * A setter handing its value to a method of a caller's local, whole or element by element, is folded when the function
+	 * calls it on every run: the caller re-issues the same call on the record's field right after the hoisted call. A null
+	 * guard the fold drops leaves the call on every run too.
+	 */
+	@:pin('control')
+	@:killer('M-COP-ACCUMULATION-NONE', 'M-COP-ACCUMULATION-LOOP-UNREAD', 'M-COP-REISSUE-DROPPED', 'M-COP-ONCE-NEVER',
+		'M-COP-HANDED-TYPING-NONE', 'M-COP-REISSUE-UNPLACED')
+	public function testAnAccumulatorCalledOnEveryRunReadsTheRecordPlainly(): Void {
+		final lib: String = 'package pkg;\n\nclass Lib {\n\tpublic static function run(id:Int, named:Array<Int>->Void):Int {\n'
+			+ '\t\tnamed([id, id * 2]);\n\t\treturn id;\n\t}\n}\n';
+		final user: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
+			+ '\t\tfinal handed:Array<Array<Int>> = [];\n\t\tfinal status:Int = Lib.run(1, names -> handed.push(names));\n'
+			+ '\t\ttrace(status, handed);\n\t}\n\n\tstatic function each():Void {\n\t\tfinal failing:Array<Int> = [];\n'
+			+ '\t\tLib.run(2, names -> for (name in names) failing.push(name));\n\t\ttrace(failing);\n\t}\n}\n';
+		final files: Array<{ file: String, source: String }> = [{ file: 'pkg/Lib.hx', source: lib }, { file: 'pkg/User.hx', source: user }];
+		Assert.equals(2, findings(files).length);
+		final folded: Map<String, String> = foldedOf(files);
+		final folding: String = folded['pkg/Lib.hx'] ?? '';
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains(
+			'public static function run(id:Int):RunResult {\n\t\tvar named:Array<Int>;\n\t\tnamed = [id, id * 2];\n'
+			+ '\t\treturn {result: id, named: named};',
+			folding
+		);
+		Assert.stringContains('typedef RunResult = {result:Int, named:Array<Int>}', folding);
+		Assert.stringContains(
+			'final handed:Array<Array<Int>> = [];\n\t\tfinal r = Lib.run(1);\n\t\thanded.push(r.named);\n'
+			+ '\t\tfinal status:Int = r.result;\n\t\ttrace(status, handed);',
+			reading
+		);
+		Assert.stringContains('final r = Lib.run(2);\n\t\tfor (name in r.named) failing.push(name);\n\t\ttrace(failing);', reading);
+		final guarded: String = 'package pkg;\n\nclass Lib {\n\tpublic static function run(id:Int, ?counted:Int->Void):Int {\n'
+			+ '\t\tif (counted != null) counted(id * 2);\n\t\treturn id;\n\t}\n}\n';
+		final totals: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
+			+ '\t\tfinal sums:Array<Int> = [];\n\t\tLib.run(1, sum -> sums.push(sum));\n\t\ttrace(sums);\n\t}\n}\n';
+		final once: Map<String, String> = foldedOf([{ file: 'pkg/Lib.hx', source: guarded }, { file: 'pkg/User.hx', source: totals }]);
+		Assert.stringContains('\t\tvar counted:Int;\n\t\tcounted = id * 2;\n', once['pkg/Lib.hx'] ?? '');
+		Assert.stringContains('final r = Lib.run(1);\n\t\tsums.push(r.counted);\n\t\ttrace(sums);', once['pkg/User.hx'] ?? '');
+	}
+
+	/**
+	 * An accumulating setter of a function that may skip the call — it calls it under a branch, or returns first on some
+	 * run — reads a record field that may hold nothing, and re-issues the call only when it holds a value.
+	 */
+	@:pin('control')
+	@:killer('M-COP-ONCE-ALWAYS', 'M-COP-EXIT-IGNORED', 'M-COP-SKIPPED-UNGUARDED', 'M-COP-SKIPPED-UNRECORDED', 'M-COP-ONCE-BRANCH-IGNORED')
+	public function testAnAccumulatorTheFunctionMaySkipReadsTheRecordUnderAGuard(): Void {
+		final user: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n\t\tfinal handed:Array<Array<Int>> = '
+			+ '[];\n\t\tfinal status:Int = Lib.run(1, names -> handed.push(names));\n\t\ttrace(status, handed);\n\t}\n}\n';
+		final rows: Array<{ body: String, folded: String }> = [
+			{
+				body: '\t\tif (id > 0) named([id, id * 2]);\n\t\treturn id;\n',
+				folded: '\t\tvar named:Null<Array<Int>> = null;\n\t\tif (id > 0) named = [id, id * 2];\n'
+					+ '\t\treturn {result: id, named: named};'
+			},
+			{
+				body: '\t\tif (id < 0) return 0;\n\t\tnamed([id, id * 2]);\n\t\treturn id;\n',
+				folded: '\t\tvar named:Null<Array<Int>> = null;\n\t\tif (id < 0) return {result: 0, named: named};\n'
+					+ '\t\tnamed = [id, id * 2];\n\t\treturn {result: id, named: named};'
+			},
+			{ body: '\t\tswitch id {\n\t\t\tcase 0: named([id, id * 2]);\n\t\t\tcase _:\n\t\t}\n\t\treturn id;\n', folded: '' },
+			{ body: '\t\ttry {\n\t\t\tnamed([id, id * 2]);\n\t\t} catch (e:Dynamic) {}\n\t\treturn id;\n', folded: '' }
+		];
+		for (row in rows) {
+			final lib: String =
+				'package pkg;\n\nclass Lib {\n\tpublic static function run(id:Int, named:Array<Int>->Void):Int {\n${row.body}\t}\n}\n';
+			final files: Array<{ file: String, source: String }> =
+				[{ file: 'pkg/Lib.hx', source: lib }, { file: 'pkg/User.hx', source: user }];
+			final folded: Map<String, String> = foldedOf(files);
+			final folding: String = folded['pkg/Lib.hx'] ?? '';
+			Assert.stringContains('public static function run(id:Int):RunResult {\n${row.folded}', folding);
+			Assert.stringContains('var named:Null<Array<Int>> = null;', folding);
+			Assert.stringContains('typedef RunResult = {result:Int, named:Null<Array<Int>>}', folding);
+			Assert.stringContains(
+				'final r = Lib.run(1);\n\t\tif (r.named != null) handed.push(r.named);\n\t\tfinal status:Int = r.result;',
+				folded['pkg/User.hx'] ?? ''
+			);
+		}
+	}
+
+	/**
+	 * An accumulating setter is reported with the reason and left as written when the function may call it more than once in
+	 * one run, when the caller could observe the local during the call (a use in the statement of the call, a closure or a
+	 * value use before it), when a try around the call would keep the local after a throw that skips the re-issued call, and
+	 * when another caller stores the same callback instead.
+	 */
+	@:pin('control')
+	@:killer('M-COP-ACCUMULATION-NONE', 'M-COP-ACCUMULATOR-AROUND-UNCHECKED', 'M-COP-ESCAPE-UNCHECKED', 'M-COP-CAUGHT-UNCHECKED',
+		'M-COP-MIXED-UNCHECKED')
+	public function testAnAccumulatorTheFoldCannotKeepIsReportOnly(): Void {
+		final lib: String = 'package pkg;\n\nclass Lib {\n\tpublic static function run(id:Int, named:Array<Int>->Void):Int {\n'
+			+ '\t\tnamed([id]);\n\t\treturn id;\n\t}\n}\n';
+		final user: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n\t\tfinal handed:Array<Array<Int>> = '
+			+ '[];\n\t\tfinal status:Int = Lib.run(1, names -> handed.push(names));\n\t\ttrace(status, handed);\n\t}\n}\n';
+		final rows: Array<{ lib: String, user: String, reason: String }> = [
+			{
+				lib: lib.replace('\t\tnamed([id]);\n', '\t\tnamed([id]);\n\t\tnamed([id * 2]);\n'),
+				user: user,
+				reason: 'it may call \'named\' more than once in one run'
+			},
+			{
+				lib: lib,
+				user: user.replace('Lib.run(1, names', 'Lib.run(handed.length, names'),
+				reason: 'the caller User.main uses \'handed\' in the statement of the call, or in a closure or as a value before it'
+			},
+			{
+				lib: lib,
+				user: user.replace(
+					'\t\tfinal status:Int = Lib.run', '\t\tfinal show = () -> trace(handed.length);\n\t\tfinal status:Int = Lib.run'
+				),
+				reason: 'the caller User.main uses \'handed\' in the statement of the call, or in a closure or as a value before it'
+			},
+			{
+				lib: lib,
+				user: user.replace('\t\tfinal status:Int = Lib.run', '\t\tstash(handed);\n\t\tfinal status:Int = Lib.run')
+					.replace('\t}\n}\n', '\t}\n\n\tstatic function stash(xs:Array<Array<Int>>):Void {}\n}\n'),
+				reason: 'the caller User.main uses \'handed\' in the statement of the call, or in a closure or as a value before it'
+			},
+			{
+				lib: lib,
+				user: user.replace(
+					'\t\tfinal status:Int = Lib.run(1, names -> handed.push(names));\n\t\ttrace(status, handed);',
+					'\t\ttry {\n\t\t\tLib.run(1, names -> handed.push(names));\n\t\t} catch (e:Dynamic) {}\n\t\ttrace(handed);'
+				),
+				reason: 'the caller User.main calls it inside a try, where a throw after the callback ran would drop what it handed to '
+					+ '\'handed\''
+			},
+			{
+				lib: lib,
+				user: user.replace(
+					'\t}\n}\n',
+					'\t}\n\n\tstatic function kept():Void {\n\t\tvar got:Null<Array<Int>> = null;\n\t\tLib.run(2, names -> got = names);\n'
+					+ '\t\ttrace(got);\n\t}\n}\n'
+				),
+				reason: 'one caller stores \'named\' and another hands it to a method'
+			}
+		];
+		for (row in rows) {
+			final files: Array<{ file: String, source: String }> = [
+				{ file: 'pkg/Lib.hx', source: row.lib },
+				{ file: 'pkg/User.hx', source: row.user }
+			];
+			final reasons: Array<Null<String>> = findings(files).map(v -> v.declineReason);
+			Assert.isTrue(reasons.length > 0 && reasons.foreach(r -> r == row.reason), '${row.reason} not every one of $reasons');
+			Assert.equals(0, armSets(files).length);
+		}
+	}
+
 	/** The check's findings over `files`, every one of them the whole project. */
 	private function findings(files: Array<{ file: String, source: String }>): Array<Violation> {
 		return CheckFixture.violationsIn(new CallbackOutParam(), files, scoped(files));

@@ -82,7 +82,11 @@ private typedef Uses = {
  * its old result off the call. A caller that only hands its own callback parameter on whole to the function is a
  * forwarder, folded with it: it loses the parameter and returns the record, when that call is its one return, it
  * declares the function's return type in the module declaring the record, and its own callers admit the fold by
- * the same rules, at every level of the chain. Any other case is reported with the reason and left as written.
+ * the same rules, at every level of the chain. A callback that hands its argument (each element of it, under a loop over
+ * it) to a method of a local the caller declares before the call is an accumulator: its field takes the type the function
+ * declares for the callback's parameter, and the caller re-issues the same call on the field after the hoisted call —
+ * under a null test, with the field admitting null, when a branch or an earlier exit may skip the function's call. Any other
+ * case is reported with the reason and left as written.
  */
 @:nullSafety(Strict)
 final class CallbackOutParam extends RuleBase implements RiskyArm implements DefaultOff {
@@ -422,7 +426,7 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		if (arg == null) return null;
 		if (slot.field && arg.kind != seams.objectField) return 'the caller $label passes the options as a value';
 		final setter: Null<StoringSetter> = mine.find(s -> s.element == arg);
-		if (setter != null) return setter.clean ? null : 'the caller $label also reads or writes \'${setter.local}\' away from the call';
+		if (setter != null) return setterReason(site, setter, label, seams);
 		final value: Null<QueryNode> = slot.field ? arg.children[0] : arg;
 		return value != null && value.kind == seams.ident && CallbackScan.declaresParam(site, value.name, seams)
 			? 'the caller $label forwards \'${slot.slot}\''
@@ -465,6 +469,25 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final text: String = '\'${callee.ownerName}.${callee.name}\' hands results back through callbacks that only store them '
 			+ '($names) — let it return them';
 		return reason == null ? text : '$text; report-only: $reason';
+	}
+
+	/** Whether a try holds `site`'s call, so a throw in the callee after it ran a callback is caught where the caller goes on. */
+	private static function caught(site: CallSite, seams: CallbackSeams): Bool {
+		final path: Null<Array<QueryNode>> = TreePath.pathTo(site.unit.tree, site.call);
+		return path != null && path.exists(n -> seams.tries.contains(n.kind));
+	}
+
+	/** Why the setter `setter` of `site` keeps the fold from being written, or null. */
+	private static function setterReason(site: CallSite, setter: StoringSetter, label: String, seams: CallbackSeams): Null<String> {
+		final local: String = setter.local;
+		return if (setter.pushed != null && caught(site, seams))
+			'the caller $label calls it inside a try, where a throw after the callback ran would drop what it handed to \'$local\''
+		else if (setter.clean)
+			null
+		else if (setter.pushed != null)
+			'the caller $label uses \'$local\' in the statement of the call, or in a closure or as a value before it'
+		else
+			'the caller $label also reads or writes \'$local\' away from the call';
 	}
 
 }

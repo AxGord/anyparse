@@ -18,6 +18,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxAnonVarBodyT;
 import anyparse.grammar.haxe.trivia.Pairs.HxDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxHeritageClauseT;
 import anyparse.grammar.haxe.trivia.Pairs.HxModuleT;
+import anyparse.grammar.haxe.trivia.Pairs.HxTypeArgT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeRefT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
 import anyparse.grammar.haxe.types.HxType;
@@ -46,6 +47,9 @@ final class HaxeDeclarationNodes {
 	private static final STRUCTURE_OPEN: String = 'typedef _T = {\n';
 
 	private static final STRUCTURE_CLOSE: String = '\n}';
+
+	/** The type that admits null beside the values of the type it wraps. */
+	private static final NULLABLE: String = 'Null';
 
 	/**
 	 * The class or interface `name` of `kind` relating to the types of `heritage`, sealed when `sealed`, holding one variable
@@ -214,6 +218,18 @@ final class HaxeDeclarationNodes {
 			sepAfter: true,
 			node: member
 		};
+	}
+
+	/** The type holding every value of `type` and null. */
+	public static function nullableOf(type: HxTypeT): HxTypeT {
+		final wrapped: HxTypeT = Converters.rawToPaired_HxType(HxType.Named({ name: NULLABLE, params: [{ type: HxType.Anon([]) }] }));
+		switch wrapped {
+			case Named(ref):
+				final args: Null<Array<HxTypeArgT>> = ref.params;
+				if (args != null) for (arg in args) arg.type = type;
+			case _:
+		}
+		return wrapped;
 	}
 
 	/** Whether `field` is stated in the short form, a name with its type. */

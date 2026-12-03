@@ -45,6 +45,7 @@ typedef CallbackSeams = {
 	final types: Array<String>;
 	final loops: Array<String>;
 	final ifs: Array<String>;
+	final tries: Array<String>;
 
 	/** The conditionals whose branches `BranchPaths` tells apart. */
 	final conditionals: Array<String>;
@@ -97,7 +98,10 @@ typedef CallSite = { final unit: ParsedUnit; final call: QueryNode; final callee
 /** Where a call passes a callback: the argument at `index`, or the field `slot` of the structure there when `field`. */
 typedef CallbackSlot = { final slot: String; final index: Int; final field: Bool; };
 
-/** A callback a call passes that only stores its parameter into a local the calling function reads after the call. */
+/**
+ * A callback a call passes that only stores its parameter into a local the calling function reads after the call, or
+ * hands it (each element of it, when it loops over it) to a method of a local of the calling function (`pushed`).
+ */
 typedef StoringSetter = {
 	final slot: CallbackSlot;
 	final element: QueryNode;
@@ -106,7 +110,22 @@ typedef StoringSetter = {
 	final decl: QueryNode;
 	final reads: Array<QueryNode>;
 	final clean: Bool;
+	final pushed: Null<Accumulation>;
 };
+
+/**
+ * What a callback handing its parameter to a method of the local `local` runs: its body, the read of the parameter in it,
+ * and the call it makes per element when its body loops over the parameter (`each`).
+ */
+typedef Accumulation = {
+	final local: String;
+	final body: QueryNode;
+	final use: QueryNode;
+	final each: Null<QueryNode>;
+};
+
+/** A local's declarations in a function, its reads after a call, and how many uses it has that keep a fold from moving it. */
+private typedef LocalUses = { final decls: Array<QueryNode>; final reads: Array<QueryNode>; final unclean: Int; };
 
 /** The typedef field declaring a callback of an options structure. */
 typedef DeclaredCallback = { final unit: ParsedUnit; final anon: QueryNode; final field: QueryNode; };
@@ -149,7 +168,8 @@ enum CallbackUse {
 
 /**
  * The one answer to "which calls of a project function pass a callback that only stores its argument into a
- * local the caller reads afterwards, and how does the function use that callback": over the run's `CallGraph`,
+ * local the caller reads afterwards, or hands it to a method of a local,
+ * and how does the function use that callback": over the run's `CallGraph`,
  * the calls each passes such a setter in, the function each names and every other call of it, and the one
  * call the function makes of each callback.
  */
@@ -179,7 +199,7 @@ final class CallbackScan {
 			for (arg in node.children) if (arg.kind == seams.objectLiteral)
 				for (field in arg.children) {
 					final key: Null<String> = field.name;
-					if (key != null && field.children.exists(v -> isSetter(v, seams))) names.add(key);
+					if (key != null && field.children.exists(v -> CallbackLambda.isSetter(v, seams))) names.add(key);
 				}
 		});
 		return names;
@@ -448,6 +468,7 @@ final class CallbackScan {
 			types: kindsOf(shape.typeAnnotationKinds),
 			loops: ShapeVocab.loopKinds(shape),
 			ifs: ShapeVocab.ifKinds(shape),
+			tries: ShapeVocab.tryKinds(shape),
 			conditionals: ShapeVocab.conditionalKinds(shape),
 			inert: MemberKinds.sideEffectFreeExprKinds(shape).filter(k -> k != shape.identKind),
 			equality: kindsOf(shape.equalityKinds),
@@ -627,58 +648,44 @@ final class CallbackScan {
 		});
 	}
 
-	/** Add the setter `lambda` passes as `slot` when it stores into a local of the calling function that is read after the call. */
+	/**
+	 * Add the setter `lambda` passes as `slot` when it stores into a local of the calling function that is read after the call,
+	 * or hands its value to a method of a local the calling function declares before the call.
+	 */
 	private static function addSetter(
 		out: Array<StoringSetter>, slot: CallbackSlot, element: QueryNode, holder: QueryNode, lambda: QueryNode, site: CallSite,
 		seams: CallbackSeams
 	): Void {
-		final stored: Null<String> = storedLocal(lambda, seams);
+		final stored: Null<String> = CallbackLambda.storedLocal(lambda, seams);
+		final pushed: Null<Accumulation> = stored == null ? CallbackLambda.accumulationOf(lambda, seams) : null;
+		final named: Null<String> = stored ?? pushed?.local;
 		// a call that is a lambda's whole body stores into the locals of the function around that lambda
 		final fn: Null<QueryNode> = enclosing(lambdaOf(site, seams) ?? site.call, site.unit.tree, seams.nested.concat(seams.functions));
-		if (stored == null || fn == null) return;
-		final local: String = stored;
-		final callSpan: Span = spanOf(site.call);
-		final decls: Array<QueryNode> = [];
-		final reads: Array<QueryNode> = [];
-		var unclean: Int = 0;
-		walk(fn, node -> {
-			if (node.name != local || TreePath.covers(lambda, node.span)) return;
-			if (seams.locals.contains(node.kind)) {
-				decls.push(node);
-				return;
-			}
-			final parent: Null<QueryNode> = node.kind == seams.ident ? TreePath.parentOf(site.unit.tree, node) : null;
-			final written: Bool = parent != null && seams.writes.contains(parent.kind) && parent.children[0] == node;
-			if (node.kind == seams.ident && !written && spanOf(node).from >= callSpan.to)
-				reads.push(node)
-			else
-				unclean++;
-		});
-		final found: Null<QueryNode> = decls.length == 1 ? decls[0] : null;
-		if (found == null) return;
-		final decl: QueryNode = found;
-		if (reads.length == 0 || spanOf(decl).to > callSpan.from || !seams.mutableLocals.contains(decl.kind)) return;
+		if (named == null || fn == null) return;
+		final local: String = named;
+		final found: LocalUses = localUsesOf(fn, local, lambda, site, pushed != null, seams);
+		final only: Null<QueryNode> = found.decls.length == 1 ? found.decls[0] : null;
+		if (only == null) return;
+		final decl: QueryNode = only;
+		if (spanOf(decl).to > spanOf(site.call).from) return;
+		if (pushed == null && (found.reads.length == 0 || !seams.mutableLocals.contains(decl.kind))) return;
 		out.push({
 			slot: slot,
 			element: element,
 			holder: holder,
 			local: local,
 			decl: decl,
-			reads: reads,
-			clean: unclean == 0
+			reads: found.reads,
+			clean: found.unclean == 0,
+			pushed: pushed
 		});
-	}
-
-	/** Whether `node` is a lambda that only stores its parameter. */
-	private static function isSetter(node: QueryNode, seams: CallbackSeams): Bool {
-		return seams.lambdas.contains(node.kind) && storedLocal(node, seams) != null;
 	}
 
 	/** Whether `call` passes a storing setter, as an argument or as a field of a structure argument. */
 	private static function passesSetter(call: QueryNode, seams: CallbackSeams): Bool {
 		return call.children.slice(1).exists(arg ->
-			isSetter(arg, seams)
-			|| (arg.kind == seams.objectLiteral && arg.children.exists(f -> f.children.exists(v -> isSetter(v, seams))))
+			CallbackLambda.isSetter(arg, seams)
+			|| (arg.kind == seams.objectLiteral && arg.children.exists(f -> f.children.exists(v -> CallbackLambda.isSetter(v, seams))))
 		);
 	}
 
@@ -736,30 +743,8 @@ final class CallbackScan {
 		return at == null ? named : '$named:${source.lineOf(at.from)}';
 	}
 
-	/** Whether `node` only wraps its one child: an expression body, a block or a statement of one. */
-	private static function wraps(node: QueryNode, seams: CallbackSeams): Bool {
-		return node.children.length == 1
-			&& (seams.expressionBodies.contains(node.kind) || seams.blocks.contains(node.kind) || node.kind == seams.statement);
-	}
-
 	private static function slotOf(slot: String, index: Int, field: Bool): CallbackSlot {
 		return { slot: slot, index: index, field: field };
-	}
-
-	/** The local `lambda` stores its one parameter into, when its whole body is that assignment; else null. */
-	private static function storedLocal(lambda: QueryNode, seams: CallbackSeams): Null<String> {
-		final params: Array<QueryNode> = paramsOf(lambda, seams);
-		final param: Null<String> = params.length == 1 ? params[0].name : null;
-		var body: Null<QueryNode> = lambda.children[lambda.children.length - 1];
-		while (true) {
-			final at: Null<QueryNode> = body;
-			if (at == null || !wraps(at, seams)) break;
-			body = at.children[0];
-		}
-		if (param == null || body == null || body.kind != seams.assign || body.children.length != 2) return null;
-		final target: QueryNode = body.children[0];
-		final value: QueryNode = body.children[1];
-		return target.kind == seams.ident && value.kind == seams.ident && value.name == param && target.name != param ? target.name : null;
 	}
 
 	/** The typedef field `field` of the structure typedef `typeName`, when the project declares exactly one typedef so named. */
@@ -906,6 +891,52 @@ final class CallbackScan {
 		if (spanInfo == null || (bounds != null && bounds.exists(name))) return false;
 		for (i => p in params) if (i != at && namesType(p.type, name)) return false;
 		return true;
+	}
+
+	/**
+	 * The declarations of `local` in `fn` outside `lambda`, its reads after `site`'s call, and how many other uses it has. For
+	 * an accumulator a use counts when the call could observe it: inside the statement of the call (the fold re-issues the
+	 * call after it), or before it in a closure or as a value rather than through its own members.
+	 */
+	private static function localUsesOf(
+		fn: QueryNode, local: String, lambda: QueryNode, site: CallSite, accumulates: Bool, seams: CallbackSeams
+	): LocalUses {
+		final callSpan: Span = spanOf(site.call);
+		final around: Span = spanOf(statementAround(site, seams) ?? site.call);
+		final scopes: Array<String> = seams.nested.concat(seams.functions);
+		final decls: Array<QueryNode> = [];
+		final reads: Array<QueryNode> = [];
+		var unclean: Int = 0;
+		walk(fn, node -> {
+			if (node.name != local || TreePath.covers(lambda, node.span)) return;
+			if (seams.locals.contains(node.kind)) {
+				decls.push(node);
+				return;
+			}
+			final at: Span = spanOf(node);
+			final parent: Null<QueryNode> = node.kind == seams.ident ? TreePath.parentOf(site.unit.tree, node) : null;
+			if (accumulates) {
+				final member: Bool = parent != null && parent.kind == seams.access
+					&& parent.children[0] == node
+					&& enclosing(node, site.unit.tree, scopes) == fn;
+				if (at.from < around.to && (at.from >= around.from || !member)) unclean++;
+				return;
+			}
+			final written: Bool = parent != null && seams.writes.contains(parent.kind) && parent.children[0] == node;
+			if (node.kind != seams.ident || written || at.from < callSpan.to)
+				unclean++
+			else
+				reads.push(node);
+		});
+		return { decls: decls, reads: reads, unclean: unclean };
+	}
+
+	/** The statement of a block that holds `site`'s call, or null. */
+	private static function statementAround(site: CallSite, seams: CallbackSeams): Null<QueryNode> {
+		final path: Array<QueryNode> = TreePath.pathTo(site.unit.tree, site.call) ?? [];
+		var i: Int = path.length - 1;
+		while (i > 0 && !seams.blocks.contains(path[i - 1].kind)) i--;
+		return i > 0 ? path[i] : null;
 	}
 
 }

@@ -2375,6 +2375,120 @@
 			"find": "for (i => p in params) if (i != at && namesType(p.type, name)) return false;",
 			"replace": "",
 			"note": "a type parameter another parameter is typed by becomes the record, so that argument no longer fits"
+		},
+		{
+			"name": "M-COP-ACCUMULATION-NONE",
+			"type": "anyparse.check.common.design.CallbackLambda",
+			"method": "accumulationOf",
+			"force": "null",
+			"note": "no lambda counts as handing its value to a method of a local, so an accumulator is never flagged"
+		},
+		{
+			"name": "M-COP-ACCUMULATION-LOOP-UNREAD",
+			"type": "anyparse.check.common.design.CallbackLambda",
+			"method": "accumulationOf",
+			"find": "final loop: Bool = seams.loops.contains(body.kind) && body.children.length == 2;",
+			"replace": "final loop: Bool = false;",
+			"note": "a lambda looping over its parameter to hand each element on is not read as an accumulator"
+		},
+		{
+			"name": "M-COP-REISSUE-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reissuedOf",
+			"force": "[]",
+			"note": "the fold drops the accumulator's call instead of re-issuing it on the record"
+		},
+		{
+			"name": "M-COP-ONCE-NEVER",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reachedOnce",
+			"force": "false",
+			"note": "every accumulated field may hold nothing, so a call on every run is read under a guard"
+		},
+		{
+			"name": "M-COP-ONCE-ALWAYS",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reachedOnce",
+			"force": "true",
+			"note": "a call the function may skip is read as made on every run: a field without a value, read unguarded"
+		},
+		{
+			"name": "M-COP-EXIT-IGNORED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reachedOnce",
+			"find": "!returnsOf(body, seams).exists(",
+			"replace": "!returnsOf(body, seams).filter(_ -> false).exists(",
+			"note": "a return before the call no longer makes the call skippable"
+		},
+		{
+			"name": "M-COP-HANDED-TYPING-NONE",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "handedTyping",
+			"force": "null",
+			"note": "the type of an accumulated field is never read off the callback's declared type, so no accumulator folds"
+		},
+		{
+			"name": "M-COP-SKIPPED-UNGUARDED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reissuedOf",
+			"find": "final guarded: Bool = skipped.contains(s.slot.slot);",
+			"replace": "final guarded: Bool = false;",
+			"note": "a field that may hold nothing is handed to the caller's method without a null test"
+		},
+		{
+			"name": "M-COP-ACCUMULATOR-AROUND-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "localUsesOf",
+			"find": "if (at.from < around.to && (at.from >= around.from || !member)) unclean++;",
+			"replace": "if (at.from < around.to && !member) unclean++;",
+			"note": "a caller using the accumulator in the statement of the call is folded and its use changes sides of the re-issued call"
+		},
+		{
+			"name": "M-COP-SKIPPED-UNRECORDED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "addCallback",
+			"find": "if (pushed && !once) record.skipped.push(name);",
+			"replace": "",
+			"note": "a field the function may leave without a value is not recorded as such, so the caller re-issues its call unguarded"
+		},
+		{
+			"name": "M-COP-REISSUE-UNPLACED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "callerEdits",
+			"find": "final after: String = reissued.map(r -> '\\n$indent${r.text}').join('');",
+			"replace": "final after: String = '';",
+			"note": "the re-issued accumulator calls never reach the caller's text"
+		},
+		{
+			"name": "M-COP-ESCAPE-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "localUsesOf",
+			"find": "if (at.from < around.to && (at.from >= around.from || !member)) unclean++;",
+			"replace": "if (at.from >= around.from && at.to <= around.to) unclean++;",
+			"note": "an accumulator a closure or a value use lets the call observe before it is folded, and the call no longer sees the values it handed"
+		},
+		{
+			"name": "M-COP-CAUGHT-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "caught",
+			"force": "false",
+			"note": "an accumulating call under a try is folded, and a throw after the callback ran drops the value the caller kept"
+		},
+		{
+			"name": "M-COP-ONCE-BRANCH-IGNORED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reachedOnce",
+			"find": ".foreach(n -> seams.blocks.contains(n.kind))",
+			"replace": ".foreach(n -> true)",
+			"note": "a callback call under a case or a try reads as made on every run: a field without a value, read unguarded"
+		},
+		{
+			"name": "M-COP-MIXED-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "addCallback",
+			"find": "if (pushed && setters.exists(s -> s.pushed == null))",
+			"replace": "if (false)",
+			"note": "a slot one caller stores and another accumulates is folded with one of the two typings"
 		}
 	]
 }

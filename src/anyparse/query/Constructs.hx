@@ -205,6 +205,9 @@ interface Constructs {
 	/** The type of a function taking `params` and answering `result`. */
 	public function functionType(params: Array<Built>, result: Built): Null<Built>;
 
+	/** The type holding every value of `type` and the absent value. */
+	public function nullable(type: Built): Null<Built>;
+
 	/** The member `name` of `owner`, a type or a value. */
 	public function qualified(owner: Built, name: String): Null<Built>;
 
@@ -222,6 +225,9 @@ interface Constructs {
 
 	/** The statement that leaves the enclosing function with no value. */
 	public function returningNothing(): Null<Built>;
+
+	/** The statement that evaluates `value`, an expression, for what it does. */
+	public function evaluating(value: Built): Null<Built>;
 
 	/** The statement that goes on to the next iteration of the enclosing loop. */
 	public function continuing(): Null<Built>;
@@ -282,6 +288,9 @@ interface Constructs {
 
 	/** The boolean `value`. */
 	public function boolean(value: Bool): Null<Built>;
+
+	/** The literal of the absent value, read as an expression. */
+	public function absent(): Null<Built>;
 
 	/** The declaration that brings the type at `path` into a file's scope. */
 	public function importOf(path: String): Null<Built>;

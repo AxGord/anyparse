@@ -1,6 +1,7 @@
 package anyparse.check.common.design;
 
 import anyparse.check.Check.CrossFileEdits;
+import anyparse.check.common.design.CallbackScan.Accumulation;
 import anyparse.check.common.design.CallbackScan.CallSite;
 import anyparse.check.common.design.CallbackScan.CallbackSeams;
 import anyparse.check.common.design.CallbackScan.Callee;
@@ -17,6 +18,7 @@ import anyparse.query.ElementSpan;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.SourceText;
 import anyparse.query.TreePath;
+import anyparse.query.TypeSyntax;
 import anyparse.util.Compare;
 import haxe.ds.Either;
 
@@ -37,13 +39,17 @@ typedef ForwardPlan = { final fn: Callee; final handed: Array<Forwarded>; final 
 /** The type and the initial value a folded callback's record field and local take, read off the callers' locals. */
 typedef LocalTyping = { final type: Built; final init: Null<Built>; };
 
-/** What the record of a fold holds: its type's name and fields, the locals the function declares for them, the values it returns. */
+/**
+ * What the record of a fold holds: its type's name and fields, the locals the function declares for them, the values it
+ * returns, and the fields a run of the function may leave holding nothing.
+ */
 typedef FoldRecord = {
 	final name: String;
 	final nothing: Bool;
 	final fields: Array<Parameter>;
 	final locals: Array<Built>;
 	final values: Array<FieldValue>;
+	final skipped: Array<String>;
 };
 
 /**
@@ -86,7 +92,8 @@ final class CallbackFold {
 			nothing: nothing,
 			fields: [],
 			locals: [],
-			values: []
+			values: [],
+			skipped: []
 		};
 		if (!nothing) {
 			final type: Null<Built> = seams.build.typeRef(CallbackScan.textOf(callee.unit.source, returned));
@@ -95,7 +102,7 @@ final class CallbackFold {
 			record.fields.push({ name: RESULT_FIELD, type: typed });
 		}
 		for (h in handoffs) {
-			final why: Null<String> = addCallback(record, h, body, plans, seams);
+			final why: Null<String> = addCallback(record, callee, h, body, plans, seams);
 			if (why != null) return Left(why);
 		}
 		return Right(record);
@@ -103,16 +110,23 @@ final class CallbackFold {
 
 	/** Add the field, the local and the returned value of the callback `h` to `record`; null when added, else why not. */
 	private static function addCallback(
-		record: FoldRecord, h: Handoff, body: QueryNode, plans: Array<CallerPlan>, seams: CallbackSeams
+		record: FoldRecord, callee: Callee, h: Handoff, body: QueryNode, plans: Array<CallerPlan>, seams: CallbackSeams
 	): Null<String> {
 		final name: String = h.slot.slot;
 		if (name == RESULT_FIELD && !record.nothing) return 'a callback is named \'$RESULT_FIELD\' like the record\'s old result';
 		if (usesName(body, name, h, seams)) return 'its body already uses the name \'$name\'';
+		final setters: Array<StoringSetter> = [ for (p in plans) for (s in p.setters) if (s.slot.slot == name) s ];
+		final pushed: Bool = setters.exists(s -> s.pushed != null);
+		if (pushed && setters.exists(s -> s.pushed == null)) return 'one caller stores \'$name\' and another hands it to a method';
 		// the callers' initial value moves into the function, where any name it holds would bind to something else
-		if (plans.exists(p -> p.setters.exists(s -> s.slot.slot == name && !namesNothing(initOf(s.decl), seams))))
+		if (setters.exists(s -> !namesNothing(initOf(s.decl), seams)) && !pushed)
 			return 'a caller\'s local for \'$name\' starts from a value that names something';
-		final typing: Null<LocalTyping> = localTyping(name, plans, seams);
-		if (typing == null) return 'the callers\' locals for \'$name\' are not declared with one type and one initial value';
+		final once: Bool = reachedOnce(body, h.unit, seams);
+		final typing: Null<LocalTyping> = pushed ? handedTyping(callee, h, once, seams) : localTyping(name, plans, seams);
+		if (typing == null)
+			return pushed
+				? 'the type the function declares for \'$name\' is no function of one parameter'
+				: 'the callers\' locals for \'$name\' are not declared with one type and one initial value';
 		final local: Null<Built> = seams.build.local(Variable, name, typing.type, typing.init);
 		final ref: Null<Built> = seams.build.reference(name);
 		if (local == null || ref == null) return 'the grammar builds no local \'$name\'';
@@ -120,6 +134,7 @@ final class CallbackFold {
 		record.fields.push({ name: name, type: typing.type });
 		record.locals.push(local);
 		record.values.push({ name: name, value: named });
+		if (pushed && !once) record.skipped.push(name);
 		return null;
 	}
 
@@ -138,7 +153,7 @@ final class CallbackFold {
 		final spelled: String = CallbackScan.textOf(callee.unit.source, returned);
 		for (plan in everyPlan(plans)) {
 			final forward: Null<ForwardPlan> = plan.forward;
-			final refused: Null<String> = callerEdits(plan, record.nothing, editsIn(edits, plan.site.unit.file), reserved, seams) ?? (
+			final refused: Null<String> = callerEdits(plan, record, editsIn(edits, plan.site.unit.file), reserved, seams) ?? (
 				forward == null ? null : forwarderEdits(plan.site, forward, callee, spelled, record, edits, seams)
 			);
 			if (refused != null) return Left(refused);
@@ -227,9 +242,10 @@ final class CallbackFold {
 
 	/** Push the edits turning the call of `plan` into a read of the record; null when written, else why not. */
 	private static function callerEdits(
-		plan: CallerPlan, nothing: Bool, into: Array<FixEdit>, reserved: Map<String, Set<String>>, seams: CallbackSeams
+		plan: CallerPlan, record: FoldRecord, into: Array<FixEdit>, reserved: Map<String, Set<String>>, seams: CallbackSeams
 	): Null<String> {
 		final site: CallSite = plan.site;
+		final nothing: Bool = record.nothing;
 		final build: Constructs = seams.build;
 		final label: String = CallbackScan.callerOf(site, seams);
 		final callSpan: Span = CallbackScan.spanOf(site.call);
@@ -255,10 +271,15 @@ final class CallbackFold {
 		if (stmt == null || local == null || ref == null) return 'the call in the caller $label cannot be hoisted into a record local';
 		final at: Span = CallbackScan.spanOf(stmt);
 		final result: Null<Built> = nothing ? null : build.qualified(ref, RESULT_FIELD);
+		final reissued: Null<Array<Built>> = reissuedOf(plan, ref, record.skipped, seams);
+		if (reissued == null) return 'the grammar builds no call of the caller $label\'s methods on the record';
+		final indent: String = SourceText.lineIndentAt(site.unit.source, at.from);
+		// a value handed to a method of a local is handed right after the call, ahead of the rest of its statement
+		final after: String = reissued.map(r -> '\n$indent${r.text}').join('');
 		if (stmt.kind == seams.statement) {
-			into.push({ span: at, text: local.text });
+			into.push({ span: at, text: local.text + after });
 		} else if (result != null) {
-			into.push({ span: new Span(at.from, at.from), text: '${local.text}\n${SourceText.lineIndentAt(site.unit.source, at.from)}' });
+			into.push({ span: new Span(at.from, at.from), text: '${local.text}$after\n$indent' });
 			into.push({ span: CallbackScan.spanOf(hoisted.call), text: result.text });
 		} else {
 			return 'the caller $label uses the value of a call that returns nothing';
@@ -331,7 +352,7 @@ final class CallbackFold {
 	): Null<String> {
 		final site: CallSite = plan.site;
 		final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(site.unit.source, seams.plugin);
-		for (s in plan.setters) {
+		for (s in plan.setters) if (s.pushed == null) {
 			final read: Null<Built> = seams.build.qualified(ref, s.slot.slot);
 			if (read == null) return 'the grammar builds no read of \'${s.slot.slot}\' in the caller $label';
 			for (r in s.reads) into.push({ span: CallbackScan.spanOf(r), text: read.text });
@@ -424,21 +445,6 @@ final class CallbackFold {
 		return used;
 	}
 
-	/** Every return of `body`'s own function, nested functions left out. */
-	private static function returnsOf(body: QueryNode, seams: CallbackSeams): Array<QueryNode> {
-		final out: Array<QueryNode> = [];
-		function visit(node: QueryNode): Void {
-			if (node.kind == seams.returnValue || node.kind == seams.returnNothing) {
-				out.push(node);
-				return;
-			}
-			if (node != body && seams.nested.contains(node.kind)) return;
-			for (child in node.children) visit(child);
-		}
-		visit(body);
-		return out;
-	}
-
 	/** `plans` and the callers' plans of every forwarder among them, all the way up. */
 	private static function everyPlan(plans: Array<CallerPlan>): Array<CallerPlan> {
 		final out: Array<CallerPlan> = [];
@@ -511,6 +517,100 @@ final class CallbackFold {
 			text: stripped.text
 		}]);
 		return seams.build.copied(text, new Span(0, text.length), Expression);
+	}
+
+	/** Every return of `body`'s own function, nested functions left out. */
+	private static function returnsOf(body: QueryNode, seams: CallbackSeams): Array<QueryNode> {
+		final out: Array<QueryNode> = [];
+		function visit(node: QueryNode): Void {
+			if (node.kind == seams.returnValue || node.kind == seams.returnNothing) {
+				out.push(node);
+				return;
+			}
+			if (node != body && seams.nested.contains(node.kind)) return;
+			for (child in node.children) visit(child);
+		}
+		visit(body);
+		return out;
+	}
+
+	/**
+	 * The type and initial value of the record field and local of a callback whose callers hand its value to a method, read
+	 * off the type the function declares for it: its one parameter's type, admitting nothing and starting from it unless
+	 * every run calls it (`once`).
+	 */
+	private static function handedTyping(callee: Callee, h: Handoff, once: Bool, seams: CallbackSeams): Null<LocalTyping> {
+		final declared: Null<DeclaredCallback> = h.declared;
+		final node: Null<QueryNode> = declared == null ? h.param.type : declared.field.type;
+		final source: String = declared == null ? callee.unit.source : declared.unit.source;
+		final written: Null<TypeSyntax> = node == null ? null : seams.plugin.typeSyntax(CallbackScan.textOf(source, node));
+		final fn: Null<TypeSyntax> = written?.wrapped(seams.shape.nullableWrapperTypeNames ?? []) ?? written;
+		final param: Null<String> = switch fn?.shape {
+			case Function([only], _, _): only.type.text;
+			case _: null;
+		};
+		final type: Null<Built> = param == null ? null : seams.build.typeRef(param);
+		if (type == null || once) return type == null ? null : { type: type, init: null };
+		final wide: Null<Built> = seams.build.nullable(type);
+		final none: Null<Built> = seams.build.absent();
+		return wide == null || none == null ? null : { type: wide, init: none };
+	}
+
+	/**
+	 * Whether every run of `body` that returns reaches `unit` once the fold has dropped its null guard: only blocks hold it
+	 * (no branch, case, loop or try around it) and no exit comes before it.
+	 */
+	private static function reachedOnce(body: QueryNode, unit: QueryNode, seams: CallbackSeams): Bool {
+		final path: Array<QueryNode> = TreePath.pathTo(body, unit) ?? [];
+		return path.length > 1
+			&& path.slice(1, path.length - 1).foreach(n -> seams.blocks.contains(n.kind))
+			&& !returnsOf(body, seams).exists(exit -> CallbackScan.spanOf(exit).from < CallbackScan.spanOf(unit).from);
+	}
+
+	/**
+	 * The statements running what each setter of `plan` that hands its value to a method of a local ran, on the field of the
+	 * record `ref` instead, under a test that the field holds a value when `skipped` names it; null when the grammar builds one
+	 * not.
+	 */
+	private static function reissuedOf(plan: CallerPlan, ref: Built, skipped: Array<String>, seams: CallbackSeams): Null<Array<Built>> {
+		final build: Constructs = seams.build;
+		final source: String = plan.site.unit.source;
+		final out: Array<Built> = [];
+		for (s in plan.setters) {
+			final pushed: Null<Accumulation> = s.pushed;
+			if (pushed == null) continue;
+			final guarded: Bool = skipped.contains(s.slot.slot);
+			final read: Null<Built> = build.qualified(ref, s.slot.slot);
+			final stmt: Null<Built> = read == null ? null : reissued(pushed, read, source, build);
+			final test: Null<Built> = read == null || !guarded ? null : build.nullTest(read, false);
+			final kept: Null<Built> = if (!guarded)
+				stmt
+			else if (stmt == null || test == null)
+				null
+			else
+				build.conditional(test, stmt);
+			if (kept == null) return null;
+			out.push(kept);
+		}
+		return out;
+	}
+
+	/**
+	 * The statement running what `pushed` ran on `read` in place of the parameter: its call with `read` as the argument, or
+	 * its loop over `read` around the same call per element; null when the grammar builds it not.
+	 */
+	private static function reissued(pushed: Accumulation, read: Built, source: String, build: Constructs): Null<Built> {
+		final each: Null<QueryNode> = pushed.each;
+		final binder: Null<String> = pushed.body.name;
+		if (each == null) {
+			final run: Null<Built> = build.substituted(
+				source, CallbackScan.spanOf(pushed.body), CallbackScan.spanOf(pushed.use), read, Expression
+			);
+			return run == null ? null : build.evaluating(run);
+		}
+		final call: Null<Built> = build.copied(source, CallbackScan.spanOf(each), Expression);
+		final step: Null<Built> = call == null ? null : build.evaluating(call);
+		return step == null || binder == null ? null : build.forEach(binder, read, step);
 	}
 
 }

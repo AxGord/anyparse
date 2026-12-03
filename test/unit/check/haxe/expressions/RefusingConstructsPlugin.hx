@@ -115,7 +115,6 @@ final class RefusingConstructs implements Constructs {
 		return _statements ? null : _inner.alternative(condition, body, otherwise);
 	}
 
-
 	public function assignment(target: Built, value: Built): Null<Built> {
 		return _statements ? null : _inner.assignment(target, value);
 	}
@@ -310,6 +309,18 @@ final class RefusingConstructs implements Constructs {
 
 	public function withReturnType(at: Int, type: Built): Null<FixEdit> {
 		return _fragments ? null : _inner.withReturnType(at, type);
+	}
+
+	public function nullable(type: Built): Null<Built> {
+		return _inner.nullable(type);
+	}
+
+	public function evaluating(value: Built): Null<Built> {
+		return _statements ? null : _inner.evaluating(value);
+	}
+
+	public function absent(): Null<Built> {
+		return _statements ? null : _inner.absent();
 	}
 
 	/**

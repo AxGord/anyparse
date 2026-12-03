@@ -748,6 +748,23 @@ final class HaxeConstructs implements Constructs {
 			: HaxeAscription.edit(this, written, Member, nodes[0], nodes[0], typed, type, at);
 	}
 
+	public function nullable(type: Built): Null<Built> {
+		final inner: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
+		return inner == null
+			? null
+			: _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(HaxeDeclarationNodes.nullableOf(inner)), TypeExpr);
+	}
+
+	public function evaluating(value: Built): Null<Built> {
+		final expr: Null<HxExprT> = expression(value);
+		return expr == null ? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxStatementNode(HaxeNodes.exprStmt(expr)), Statement);
+	}
+
+	public function absent(): Null<Built> {
+		final kind: Null<String> = _plugin.refShape().nullLiteralKind;
+		return kind == null ? null : expressed(HaxeOperatorNodes.nullExpr(), [kind]);
+	}
+
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
 	private function accessorOf(
 		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>
