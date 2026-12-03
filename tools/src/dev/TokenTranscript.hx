@@ -24,6 +24,7 @@ typedef AgentReading = {
 
 	/** The slice its prompt (else its task line) names. */
 	var slice: Null<String>;
+
 	var tools: Map<String, ToolStat>;
 	var turns: Array<TurnReading>;
 
@@ -38,10 +39,12 @@ typedef AgentReading = {
 
 	/** The reads and writes the gate hook denied: attempts that never ran. */
 	var deniedReads: Array<String>;
+
 	var deniedWrites: Array<String>;
 
 	/** The characters of the write payloads (hxq write ops, `Edit`, `Write`) and the leading blanks among them. */
 	var writeChars: Int;
+
 	var indentChars: Int;
 
 }
@@ -55,6 +58,7 @@ typedef ToolStat = {
 
 	/** The calls whose output was over `OVER_SMALL` / `OVER_LARGE` tokens. */
 	var over2k: Int;
+
 	var over5k: Int;
 
 	/** The calls with the largest answers, the largest first. */
@@ -80,6 +84,7 @@ typedef TurnReading = {
 
 	/** The tokens written to the 5-minute and the 1-hour cache. */
 	var write5m: Int;
+
 	var write1h: Int;
 
 }
@@ -92,6 +97,7 @@ private typedef PendingCall = {
 
 	/** The command, path or input of the call, one line, clipped. */
 	var call: String;
+
 	var access: Access;
 
 }

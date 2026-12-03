@@ -13,6 +13,7 @@ private typedef Candidate = {
 
 	/** Whether the fold DELETES the arm (a catch-all follows) rather than merging its label into the next. */
 	final subsume: Bool;
+
 	final editSpan: Span;
 	final editText: String;
 

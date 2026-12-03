@@ -32,6 +32,7 @@ typedef SlotContext = {
 
 	/** The slot's worktree. */
 	var wt: String;
+
 	var server: Null<SlotServer>;
 	var buildOnly: Bool;
 	var killerFirst: Bool;

@@ -95,6 +95,7 @@ enum HxExpr {
 
 	@:weight(1)
 	SingleStringExpr(v: HxInterpString);
+
 	RegexLit(v: HxRegexLit);
 
 	@:lead("${")
@@ -129,6 +130,7 @@ enum HxExpr {
 	@:sep(';', tailRelax, blockEnded('stmtNoSemi', sepStartsElement))
 	@:weight(2, 1)
 	BlockExpr(stmts: Array<HxStatement>);
+
 	ThinParenLambdaExpr(lambda: HxThinParenLambda);
 	ECheckTypeExpr(info: HxECheckType);
 
@@ -137,6 +139,7 @@ enum HxExpr {
 		reflowFrameThroughWrap('ObjectLit', 'ParenExpr'))
 	@:weight(1)
 	ParenExpr(inner: HxExpr);
+
 	ParenLambdaExpr(lambda: HxParenLambda);
 
 	@:kw('new')

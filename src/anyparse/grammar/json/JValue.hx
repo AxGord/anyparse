@@ -34,6 +34,7 @@ enum JValue {
 
 	@:lit('true', 'false')
 	JBool(v: Bool);
+
 	JNumber(v: JNumberLit);
 	JString(v: JStringLit);
 

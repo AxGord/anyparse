@@ -31,6 +31,7 @@ private typedef Seams = {
 
 	/** The four seams behind `TypeResolver.childReturnTypeSource`, resolved once per run. */
 	final functionKinds: Array<String>;
+
 	final lambdaKinds: Array<String>;
 	final bodyKinds: Array<String>;
 	final paramKinds: Array<String>;

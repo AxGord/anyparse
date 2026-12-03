@@ -14,6 +14,7 @@ enum MmdStatement {
 	/** A `;` that separates two statements on one line; written on a line of its own. */
 	@:lit(';')
 	Semicolon;
+
 	Header(header: MmdHeader);
 	AnonymousSubgraph(subgraph: MmdAnonymousSubgraph);
 

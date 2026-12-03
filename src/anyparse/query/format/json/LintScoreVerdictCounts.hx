@@ -15,6 +15,7 @@ typedef LintScoreVerdictCounts = {
 
 	@:key('real-short')
 	var realShort: Int;
+
 	var rare: Int;
 
 	@:key('false')
@@ -22,6 +23,7 @@ typedef LintScoreVerdictCounts = {
 
 	@:key('dup-of')
 	var dupOf: Int;
+
 	var unknown: Int;
 
 };

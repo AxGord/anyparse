@@ -58,6 +58,7 @@ private typedef FnParts = {
 
 	/** Each parameter's optionality (a `?` or a default value) and written type, read off its node. */
 	var signature: Array<ParamSig>;
+
 	var hintSpan: Null<Span>;
 	var bodySpan: Span;
 	var block: Bool;

@@ -44,10 +44,12 @@ private typedef ImplicitCandidate = {
 
 	/** The canonical path of the declaring type (`TypeNameBinding.canonicalPath`): which type of its simple name it is. */
 	var path: String;
+
 	var family: CandidateFamily;
 
 	/** Whether the declaring type is an abstract (its members are static calls) / an extern (target code may make one). */
 	var isAbstract: Bool;
+
 	var isExtern: Bool;
 
 }

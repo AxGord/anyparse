@@ -36,6 +36,7 @@ typedef FixVerifyResult = {
 
 	/** Total EDITS that survived verification — this phase's contribution to the run summary's edit count, unlike the FILE count. */
 	var appliedEdits: Int;
+
 	var reverted: Array<FixVerifyRevert>;
 	var partials: Array<FixVerifyPartial>;
 
@@ -276,6 +277,7 @@ private enum EntryVerdict {
 	 * for these findings and returned no edit` against a check that was never asked.
 	 */
 	SourceNotCanonical;
+
 	Applied;
 
 	/**
@@ -286,6 +288,7 @@ private enum EntryVerdict {
 	 * a rule whose edits the writer would have refused anyway is `NoChange`, not a decline.
 	 */
 	Declined(reason: String);
+
 	Reverted(cause: FixRevertCause);
 	Partial(appliedEdits: Int, revertedEdits: Int, oracleInvocations: Int, cause: FixRevertCause);
 

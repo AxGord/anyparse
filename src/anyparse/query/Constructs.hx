@@ -34,6 +34,7 @@ enum ConstructKind {
 	 * stood; what closes it belongs to the place it is put.
 	 */
 	Statements;
+
 	Member;
 
 	/**
@@ -41,6 +42,7 @@ enum ConstructKind {
 	 * run keeps its own layout, so the type it is put into carries it as the source wrote it.
 	 */
 	Members;
+
 	Import;
 	ModifierSet;
 

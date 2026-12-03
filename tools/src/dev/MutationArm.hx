@@ -62,6 +62,7 @@ typedef ArmJob = {
 
 	/** The engine that renders the cuts, and the runner whose registry names the pins. */
 	var apq: String;
+
 	var test: String;
 	var jobs: Null<String>;
 	var fast: Bool;

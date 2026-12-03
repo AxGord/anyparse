@@ -19,6 +19,7 @@ typedef LintScoreBucketRecord = {
 	@:optional
 	@:writeNull
 	var precision: Null<Float>;
+
 	var recallEntries: Int;
 	var recallHit: Int;
 

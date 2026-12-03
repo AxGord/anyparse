@@ -13,6 +13,7 @@ typedef GenerationRecord = {
 
 	/** The record scheme it was written under (`FORMAT_TAG`): a record of another scheme is never current. */
 	var ?format: String;
+
 	var ?command: String;
 	var ?inputs: Array<FileHash>;
 	var ?outputs: Array<FileHash>;

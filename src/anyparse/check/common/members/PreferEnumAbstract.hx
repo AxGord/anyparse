@@ -37,6 +37,7 @@ private typedef EnumAbstractCfg = {
 
 	/** What a region above the container may lead its declaration with: metadata, a modifier, a declaration keyword. */
 	final declarationLeadKinds: Array<String>;
+
 	final syntax: Null<EnumAbstractSyntax>;
 
 };

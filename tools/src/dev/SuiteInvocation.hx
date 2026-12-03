@@ -24,6 +24,7 @@ typedef SuiteInvocation = {
 
 	@:optional
 	var outMinLines: Int;
+
 	var argv: Array<String>;
 
 	@:optional

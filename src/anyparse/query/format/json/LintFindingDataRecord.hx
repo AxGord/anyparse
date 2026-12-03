@@ -13,6 +13,7 @@ typedef LintFindingDataRecord = {
 
 	@:key('function')
 	var member: String;
+
 	var subject: String;
 	var chain: Array<String>;
 

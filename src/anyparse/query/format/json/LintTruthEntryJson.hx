@@ -16,6 +16,7 @@ typedef LintTruthEntryJson = {
 
 	@:key('function')
 	var member: String;
+
 	var subject: String;
 	var verdict: String;
 

@@ -34,6 +34,7 @@ private typedef Seams = {
 
 	/** The negation read the emitted ternary is oriented by; null when the grammar has no not kind. */
 	var negation: Null<InversionSeams>;
+
 	var shape: RefShape;
 
 }

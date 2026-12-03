@@ -8,6 +8,7 @@ typedef DoorRecord = {
 
 	@:optional
 	var first: Null<String>;
+
 	var name: String;
 	var size: Int;
 	var ratio: Float;
@@ -15,6 +16,7 @@ typedef DoorRecord = {
 
 	@:key('function')
 	var member: String;
+
 	var points: Array<Int>;
 	var rows: Array<Array<String>>;
 	var holes: Array<Null<String>>;

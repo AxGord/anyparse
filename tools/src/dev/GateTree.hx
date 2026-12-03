@@ -28,6 +28,7 @@ typedef GateOptions = {
 	/** The commit to measure against instead of the baseline's (null: the baseline's, else the merge-base with main). */
 	@:optional
 	var base: Null<String>;
+
 	var frozen: Array<String>;
 	var infra: Array<String>;
 	var arms: Array<String>;
@@ -35,6 +36,7 @@ typedef GateOptions = {
 
 	/** The arms whose row in the arms row does not fail it, the rest of the row still deciding (`--allow arms` waives it whole). */
 	var allowArms: Array<String>;
+
 	var noArms: Bool;
 
 	/** The threads a heavy row (the suite's shards, the arms' jobs) may take, or null for each tool's own default. */

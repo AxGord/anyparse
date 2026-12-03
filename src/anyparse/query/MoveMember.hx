@@ -95,6 +95,7 @@ typedef MovePrep = {
 	 * is not repointed. Derived exactly as `CrossRenameMember` derives its own.
 	 */
 	var srcModule: ModulePath;
+
 	var srcTypeName: String;
 	var destTypeName: String;
 
@@ -105,6 +106,7 @@ typedef MovePrep = {
 	 * sub-modules of one module.
 	 */
 	var destModule: ModulePath;
+
 	var index: SymbolIndex;
 	var sourceOf: Map<String, String>;
 	var trees: Map<String, QueryNode>;
@@ -116,6 +118,7 @@ typedef MovePrep = {
 
 	/** The instance fields the move set took along because only its members read or write them (`ownedFieldClosure`). */
 	var fieldsAdded: Array<String>;
+
 	var destFile: String;
 	var destDecl: TypeDeclMatch;
 	var destSource: String;

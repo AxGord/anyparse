@@ -59,6 +59,7 @@ typedef HxVarSemiCondInitDecl = {
 	@:lead(':')
 	@:queryTypeSlot
 	var type: Null<HxType>;
+
 	var region: HxVarSemiInitRegion;
 
 }

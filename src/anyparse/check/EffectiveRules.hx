@@ -23,6 +23,7 @@ typedef RuleState = {
 	 * rule's fix emits — the gate `Linter.run` drops such a rule's findings by.
 	 */
 	var reason: String;
+
 	var description: String;
 
 }

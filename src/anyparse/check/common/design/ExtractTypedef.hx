@@ -22,6 +22,7 @@ enum Extraction {
 	 * each of `skipped` is an equal-looking one left as written, with why.
 	 */
 	Done(slices: Array<CrossFileEdits>, rewritten: Int, skipped: Array<String>);
+
 	Declined(reason: String);
 
 }

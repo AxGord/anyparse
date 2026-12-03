@@ -44,6 +44,7 @@ typedef LintDocument = {
 	 * the nearest document naming a rule OR its category decides it (`LintConfig.switchFor`).
 	 */
 	var switches: Array<RuleSwitches>;
+
 	var oracleDeclarations: Array<OracleDeclared>;
 	var ?compilerOracleServer: Bool;
 	var ?reachConfigurationsComplete: Bool;
@@ -59,6 +60,7 @@ typedef LintDocument = {
 
 	/** Read off the document as PARSED, never off a merged one — a fold has already decided where the chain ends. */
 	var ?inherit: Bool;
+
 	var drops: Array<String>;
 
 }

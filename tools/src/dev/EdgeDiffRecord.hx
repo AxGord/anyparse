@@ -10,6 +10,7 @@ typedef EdgeDiffRecord = {
 
 	@:optional
 	var file: String;
+
 	var syntax: Array<String>;
 	var facts: Array<String>;
 

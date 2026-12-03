@@ -9,6 +9,7 @@ enum LineCond {
 
 	@:lead('defined')
 	Defined(arg: LineDefinedArg);
+
 	Rest(text: LineRest);
 
 }

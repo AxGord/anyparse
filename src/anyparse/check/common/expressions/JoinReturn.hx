@@ -18,6 +18,7 @@ private typedef Seams = {
 
 	/** `GrammarPlugin.typeSyntax` — how an ascription is read. */
 	var typeSyntax: TypeSyntaxReader;
+
 	var localDeclKinds: Array<String>;
 	var returnKind: String;
 	var exprStmtKind: Null<String>;

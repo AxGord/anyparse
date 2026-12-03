@@ -18,6 +18,7 @@ private typedef Seams = {
 
 	/** The kinds a declaration's preceding modifier run may hold; any other kind ENDS the run. */
 	final modifierRunKinds: Array<String>;
+
 	final keyword: Null<String>;
 	final overrideKind: Null<String>;
 	final externKind: Null<String>;

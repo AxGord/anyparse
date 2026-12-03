@@ -50,6 +50,7 @@ typedef ModuleMoveRequest = {
 	 * never rewritten.
 	 */
 	final libraryFiles: Array<{ file: String, source: String }>;
+
 	final textFiles: Array<{ file: String, source: String }>;
 	final registries: Array<TypePathRegistry>;
 	final sortedLists: Array<Array<SortedListPart>>;

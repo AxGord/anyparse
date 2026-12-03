@@ -29,6 +29,7 @@ private typedef Seams = {
 
 	/** The case-branch kind and the kind each of its patterns projects as; either unset leaves no pattern exempt. */
 	var caseBranchKind: Null<String>;
+
 	var plainPatternKind: Null<String>;
 
 };
@@ -44,6 +45,7 @@ private typedef FileCtx = {
 
 	/** Comments, regexes and non-interpolating literals — bytes that can neither bind nor read a name. */
 	var inert: Array<Span>;
+
 	var comments: Array<Span>;
 
 	/** The file's lexical regions: a comment gate over header text reads these, so a `//` in a string is no comment. */
@@ -57,6 +59,7 @@ private typedef FileCtx = {
 
 	/** Every case pattern (see `collectPatternSpans`). */
 	var patterns: Array<Span>;
+
 	var fold: Null<StringFoldSupport>;
 	var index: () -> Null<SymbolIndex>;
 	var types: () -> Map<Int, String>;

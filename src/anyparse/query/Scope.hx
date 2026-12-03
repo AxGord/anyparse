@@ -163,6 +163,7 @@ typedef ScopeBinding = {
 	 * `TypeResolver.bindsToValueDeclaration` is the one that does.
 	 */
 	final node: QueryNode;
+
 	final span: Span;
 	final visibleFrom: Int;
 

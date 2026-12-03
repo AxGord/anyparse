@@ -21,6 +21,7 @@ typedef MemberRun = {
 
 	/** The `public` keyword's node, or null when the run carries none. */
 	final publicModifier: Null<QueryNode>;
+
 	final isOverride: Bool;
 	final isStatic: Bool;
 	final annotated: Bool;

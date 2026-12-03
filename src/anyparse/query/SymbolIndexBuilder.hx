@@ -81,15 +81,18 @@ typedef MemberSeams = {
 
 	/** The annotations that keep a static out of the extension channel (`ExecutionShape.extensionExcludingMetaNames`). */
 	final extensionExcludingMetaNames: Array<String>;
+
 	final conditionalKind: Null<String>;
 	final paramKinds: Array<String>;
 
 	/** The optional and the rest parameter kinds (`RefShape.optionalParamKind`, `restParamKind`), null for a grammar naming none. */
 	final optionalParamKind: Null<String>;
+
 	final restParamKind: Null<String>;
 
 	/** The annotation that makes a structure field optional (`RefShape.optionalFieldMetaName`), null for a grammar naming none. */
 	final optionalFieldMetaName: Null<String>;
+
 	final functionKinds: Array<String>;
 
 	/** The function expression kind (`RefShape.fnExprKind`): what a signature-overload annotation's argument is. */
@@ -97,6 +100,7 @@ typedef MemberSeams = {
 
 	/** The FIELD member kinds (`RefShape.fieldDeclKinds`) — the only members an initializer is recorded for. */
 	final fieldKinds: Array<String>;
+
 	final annotationKinds: Array<String>;
 
 };

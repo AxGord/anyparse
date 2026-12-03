@@ -87,6 +87,7 @@ private typedef ReturnSeams = {
 
 	/** The parameter kinds (`RefShape.paramKinds`). */
 	final params: Array<String>;
+
 	final flagged: Map<String, Violation>;
 	final printer: TypeRefPrinter;
 	final oracle: TypeOracle;

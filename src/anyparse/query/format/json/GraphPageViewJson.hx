@@ -14,6 +14,7 @@ typedef GraphPageViewJson = {
 
 	@:optional
 	var up: Null<String>;
+
 	var mermaid: String;
 
 };

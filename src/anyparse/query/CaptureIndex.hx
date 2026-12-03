@@ -18,6 +18,7 @@ typedef PatternHit = {
 
 	/** The first capture of the name in the arm, for a capture; null for a read, which resolves as usual. */
 	final binding: Null<RefBinding>;
+
 	final undecided: Bool;
 
 	/** For an undecided capture, the binding it would shadow if it does capture — a rewrite of THAT binding refuses too. */

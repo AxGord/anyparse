@@ -47,6 +47,7 @@ typedef MemberTouches = {
 
 	/** Toucher id -> a touch it makes on an object other than its own `this` (absent when every touch is on `this`). */
 	var notOnSelf: Map<String, Occurrence>;
+
 	var escapes: Array<Occurrence>;
 	var hidden: Null<ReachUnknown>;
 	var inRegion: Null<ReachStep>;
@@ -96,6 +97,7 @@ private typedef TouchWalk = {
 
 	/** The verdict an access no reading answers for ends the walk with. */
 	final unreadable: TypedTouches;
+
 	final out: Array<FieldFact>;
 	final work: Array<FactNode>;
 	var unread: Bool;

@@ -14,6 +14,7 @@ typedef LintFindingDataJson = {
 
 	@:key('function')
 	var member: String;
+
 	var subject: String;
 
 	@:optional

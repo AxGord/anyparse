@@ -42,7 +42,7 @@
 			"endType": 0,
 			"beginTypeIfDocComments": 1,
 			"endTypeIfDocComments": 1,
-			"afterFieldsWithDocComments": "none"
+			"afterFieldsWithDocComments": "one"
 		},
 		"typedefEmptyLines": {
 			"metadataCountsAsDocComment": true,
@@ -52,7 +52,7 @@
 			"endType": 0,
 			"beginTypeIfDocComments": 1,
 			"endTypeIfDocComments": 1,
-			"afterFieldsWithDocComments": "none"
+			"afterFieldsWithDocComments": "one"
 		},
 		"enumAbstractEmptyLines": {
 			"metadataCountsAsDocComment": true,
@@ -62,7 +62,7 @@
 			"endType": 0,
 			"beginTypeIfDocComments": 1,
 			"endTypeIfDocComments": 1,
-			"afterFieldsWithDocComments": "none"
+			"afterFieldsWithDocComments": "one"
 		}
 	},
 	"wrapping": {

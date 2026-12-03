@@ -37,6 +37,7 @@ private typedef GateRan = {
 
 	/** The names the gate's logs directory holds afterwards, and the text of its `baseline.json` (empty when it has none). */
 	final logsHad: Array<String>;
+
 	final baselineText: String;
 
 	/** The table the gate printed, for the message of a failed assertion. */

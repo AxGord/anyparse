@@ -12,6 +12,7 @@ typedef JournalEntry = {
 
 	/** The file's `FileIdentity.realPath`: two spellings of one file are one entry, whose `original` is the run's first sight of it. */
 	final identity: String;
+
 	final original: Null<String>;
 	final mode: Null<Int>;
 

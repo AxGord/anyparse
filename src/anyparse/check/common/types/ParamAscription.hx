@@ -29,6 +29,7 @@ private typedef ParamSubject = {
 
 	/** The root-to-`owner` node chain — the modifier runs and the enclosing type declaration are read off it. */
 	final chain: Array<QueryNode>;
+
 	final name: String;
 
 	/** The parameter's binding offset: the `from` its resolved reads carry. */

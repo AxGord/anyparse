@@ -40,6 +40,7 @@ enum HxObjectField {
 	@:kw('#if')
 	@:trail('#end')
 	Conditional(inner: HxConditionalCommaList<HxObjectField>);
+
 	Field(body: HxObjectFieldBody);
 
 }

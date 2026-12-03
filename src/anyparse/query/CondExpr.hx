@@ -18,10 +18,12 @@ enum CondExpr {
 
 	/** The content of a version literal (Haxe `version("…")`), its escapes not decoded. */
 	Version(content: String);
+
 	Not(operand: CondExpr);
 
 	/** A comparison, `op` spelled as `CondValues.compare` takes it (`==`, `!=`, `>`, `>=`, `<`, `<=`). */
 	Compare(op: String, left: CondExpr, right: CondExpr);
+
 	And(left: CondExpr, right: CondExpr);
 	Or(left: CondExpr, right: CondExpr);
 

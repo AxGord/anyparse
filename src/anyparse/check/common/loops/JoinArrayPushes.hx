@@ -41,6 +41,7 @@ private typedef Seams = {
 
 	/** `GrammarPlugin.typeSyntax` — how a declaration's annotation is read. */
 	var typeSyntax: TypeSyntaxReader;
+
 	var selfText: Null<String>;
 	var superText: Null<String>;
 	var overrideKind: Null<String>;

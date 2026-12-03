@@ -45,6 +45,7 @@ typedef BatteryRequest = {
 
 	/** Whether the full battery was asked for. */
 	var full: Bool;
+
 	var leased: Null<Int>;
 	var cache: String;
 	var every: Int;
@@ -65,6 +66,7 @@ typedef LandOptions = {
 
 	/** The main checkout: the tree whose checked-out branch a passed landing fast-forwards. */
 	var repo: String;
+
 	var branch: String;
 	var logs: String;
 	var message: Null<String>;
@@ -87,6 +89,7 @@ typedef LandOptions = {
 
 	/** The battery to run; null runs none. */
 	var battery: Null<BatteryRequest>;
+
 	var compile: Compile;
 
 	/** The writer runs of the `fmt` step (`LandFormat.engine` for a real landing). */
@@ -119,6 +122,7 @@ typedef LandOptions = {
 	/** Folds the landed slice's probe-additions file on the installed engine (`LandProbeFold.afterwards`); absent folds none. */
 	@:optional
 	var probeFold: Null<FoldStep>;
+
 	var exec: BatteryExec;
 	var merged: MergedPaths;
 	var print: String -> Void;

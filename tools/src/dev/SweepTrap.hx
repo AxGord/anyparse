@@ -12,6 +12,7 @@ typedef SweepTrap = {
 
 	/** File name to its lines, as a JSON object: the keys are data. */
 	var files: JValue;
+
 	var probes: Array<SweepProbe>;
 
 };

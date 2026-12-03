@@ -38,6 +38,7 @@ typedef NullFacts = {
 	 * proved, what a `try` proved, and any construct `ownsVisibility` does not name.
 	 */
 	var nonNullVisible: String -> Bool;
+
 	var isNull: String -> Bool;
 	var isMaybeNull: String -> Bool;
 	var indexPresent: QueryNode -> Bool;
@@ -62,6 +63,7 @@ private typedef FlowState = {
 
 	/** The `nonNull` names some path proves only through a narrowing the compiler cannot see (see `NullFacts.nonNullVisible`). */
 	var unseen: Array<String>;
+
 	var known: Array<String>;
 	var maybe: Array<String>;
 	var predicates: Array<PredicateFact>;
@@ -160,6 +162,7 @@ private typedef FlowCtx = {
 
 	/** Every `try` (`ShapeVocab.tryKinds`): the body and each catch clause joined by the flow walk. */
 	var tryKinds: Array<String>;
+
 	var blockKinds: Array<String>;
 	var controlExitKinds: Array<String>;
 	var nonNullRhsKinds: Array<String>;
@@ -178,6 +181,7 @@ private typedef FlowCtx = {
 	 * that hole in silence.
 	 */
 	var nestedFnKinds: Array<String>;
+
 	var caseBranchKind: Null<String>;
 	var defaultBranchKind: Null<String>;
 	var plainCasePatternKind: Null<String>;
@@ -195,6 +199,7 @@ private typedef FlowCtx = {
 
 	/** The written type of the binding an argument identifier resolves to, whitespace-stripped, or null. */
 	var argType: QueryNode -> Null<String>;
+
 	var fieldAccessKind: Null<String>;
 	var nullSafeAccessKind: Null<String>;
 	var indexAccessKind: Null<String>;
@@ -209,6 +214,7 @@ private typedef FlowCtx = {
 
 	/** `BinderScan.binderKinds`: every node kind the grammar projects as a named binder. */
 	var binderKinds: Array<String>;
+
 	var ownNames: Array<String>;
 	var source: String;
 	var nullableSourceRhs: Null<QueryNode -> Bool>;
@@ -220,6 +226,7 @@ private typedef FlowCtx = {
 	 * annotation. Parameters are never asked (see `analyze`). Null for the consumers that pass none.
 	 */
 	var declaredNullable: Null<QueryNode -> Bool>;
+
 	var visit: (QueryNode, NullFacts) -> Void;
 
 	/** True while `analyze` records a walk for replay: each visit's facts are then frozen, not read off the running state. */
@@ -227,6 +234,7 @@ private typedef FlowCtx = {
 
 	/** The last state a recording walk froze, and the facts built over it — handed out again while the state is unchanged. */
 	var frozen: Null<FlowState>;
+
 	var frozenFacts: Null<NullFacts>;
 
 }

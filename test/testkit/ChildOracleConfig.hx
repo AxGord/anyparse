@@ -10,6 +10,7 @@ typedef ChildOracleConfig = {
 
 	@:optional
 	var dir: Null<String>;
+
 	var defines: Array<String>;
 
 	@:optional

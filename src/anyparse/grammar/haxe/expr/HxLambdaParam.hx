@@ -29,6 +29,7 @@ enum HxLambdaParam {
 
 	@:lead('?')
 	Optional(body: HxLambdaParamBody);
+
 	Required(body: HxLambdaParamBody);
 
 }

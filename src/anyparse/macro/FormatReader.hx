@@ -84,6 +84,7 @@ typedef FormatInfo = {
 	 * for that kind — the macro falls back to inline handling.
 	 */
 	intType: Null<String>,
+
 	floatType: Null<String>,
 	boolType: Null<String>,
 	stringType: Null<String>,

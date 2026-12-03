@@ -53,6 +53,7 @@ enum HxCondDeclPrefix {
 
 	@:kw('final')
 	FinalKw;
+
 	Meta(entry: HxMetadata);
 
 }

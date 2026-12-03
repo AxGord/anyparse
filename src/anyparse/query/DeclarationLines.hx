@@ -16,6 +16,7 @@ typedef FileVersion = {
 
 	/** The offset each line starts at. */
 	final starts: Array<Int>;
+
 	final units: Array<OwnerUnit>;
 
 	/** Per line, the index of the unit owning it, or -1. */

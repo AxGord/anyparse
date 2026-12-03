@@ -45,6 +45,7 @@ typedef AstNodeJson = {
 
 	@:optional
 	var name: String;
+
 	var children: Array<AstNodeJson>;
 
 	@:optional

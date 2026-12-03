@@ -24,6 +24,7 @@ private typedef Scan = {
 
 	/** The subject type names free of exhaustiveness checking (`RefShape.openSwitchSubjectTypes`). */
 	final openTypes: Array<String>;
+
 	final provider: TypeInfoProvider;
 
 };

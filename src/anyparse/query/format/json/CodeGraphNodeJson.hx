@@ -18,6 +18,7 @@ typedef CodeGraphNodeJson = {
 
 	@:optional
 	var parent: Null<String>;
+
 	var external: Bool;
 	var focus: Bool;
 

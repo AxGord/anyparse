@@ -20,6 +20,7 @@ private typedef Seams = {
 
 	/** `GrammarPlugin.typeSyntax` — how a target's declared type is read. */
 	var typeSyntax: TypeSyntaxReader;
+
 	var addAssignKind: String;
 	var assignKind: Null<String>;
 	var identKind: String;
@@ -54,6 +55,7 @@ private typedef Match = {
 
 	/** The target's own identifier node — what the operator gate resolves to a type (`builtinAppend`). */
 	var targetNode: QueryNode;
+
 	var termCount: Int;
 
 }

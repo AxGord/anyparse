@@ -53,6 +53,7 @@ typedef RiskyFixOutcome = {
 	 * candidate. The driver prints them, once per (configuration, cause) across every phase.
 	 */
 	var excluded: Array<OracleExclusion>;
+
 	var ledgered: Bool;
 
 	/**

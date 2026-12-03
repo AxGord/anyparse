@@ -22,6 +22,7 @@ private typedef Seams = {
 
 	/** Every loop statement; a `do … while` one (`doWhileKinds`) is skipped. */
 	final loopKinds: Array<String>;
+
 	final doWhileKinds: Array<String>;
 
 	/** The `switch` statement kinds: an `else switch` is neither braced nor bare. */

@@ -22,6 +22,7 @@ private typedef Seams = {
 
 	/** Handed to `PreferIfExpressionReturn.claimsChain`, and read by `RegionTerminator` for a region body's terminator. */
 	final shape: RefShape;
+
 	final blockKinds: Array<String>;
 	final localDeclKinds: Array<String>;
 	final functionKinds: Array<String>;
@@ -33,6 +34,7 @@ private typedef Seams = {
 
 	/** The `fix` narrowing gate's kinds: the guard shape it recognises and the receivers it compares. */
 	final identKind: String;
+
 	final fieldAccessKind: Null<String>;
 	final notEqKind: Null<String>;
 	final nullLitKind: Null<String>;

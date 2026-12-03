@@ -18,10 +18,12 @@ typedef SignatureWords = {
 
 	/** Member name -> the types declaring a member so named (the constructor and implicitly-called members aside). */
 	var owners: Map<String, Array<String>>;
+
 	var byType: Map<String, Array<String>>;
 
 	/** Where the members whose type the declaration leaves to inference are declared, by name / by type. */
 	var inferredMember: Map<String, Array<InferredRef>>;
+
 	var inferredType: Map<String, Array<InferredRef>>;
 
 }

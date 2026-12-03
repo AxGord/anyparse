@@ -79,11 +79,13 @@ private typedef Cfg = {
 
 	/** `GrammarPlugin.typeSyntax` — how a receiver's written type is read. */
 	final typeSyntax: TypeSyntaxReader;
+
 	final opaqueKinds: Array<String>;
 	final mutationKinds: Array<String>;
 
 	/** The statement form's seams; empty when the grammar lacks one, which disables only that form. */
 	final ifStatementKinds: Array<String>;
+
 	final blockKinds: Array<String>;
 	final writeParentKinds: Array<String>;
 	final reservedWords: Array<String>;

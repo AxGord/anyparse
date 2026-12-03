@@ -55,6 +55,7 @@ private typedef Seams = {
 
 	/** Tells a PLAIN string literal from an interpolated one, and yields its raw content for the duplicate key. */
 	final stringFold: StringFoldSupport;
+
 	final negationKind: Null<String>;
 	final fieldAccessKind: String;
 	final identKind: String;

@@ -15,10 +15,12 @@ typedef LockTakeSiteRecord = {
 	@:optional
 	@:writeNull
 	var col: Null<Int>;
+
 	var lock: String;
 
 	@:key('function')
 	var holder: String;
+
 	var quiet: Bool;
 
 };

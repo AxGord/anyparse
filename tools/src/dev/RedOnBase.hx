@@ -39,6 +39,7 @@ typedef BaseRerun = {
 
 	/** The transcript of the base's build. */
 	var log: String;
+
 	var shards: Int;
 	var mode: LeaseMode;
 

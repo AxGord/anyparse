@@ -26,12 +26,14 @@ typedef PatchOpts = {
 
 	/** Rewrite EVERY occurrence of each old fragment instead of demanding a unique one. */
 	var all: Bool;
+
 	var file: Null<String>;
 	var payload: Null<String>;
 	var fromFile: Null<String>;
 
 	/** `--batch <rows>`: many patches in one process (`runPatchBatch`). */
 	var batch: Null<String>;
+
 	// Non-null = parsing hit a terminal case; the caller returns it immediately.
 	var errExit: Null<Int>;
 

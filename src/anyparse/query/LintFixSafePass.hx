@@ -171,6 +171,7 @@ typedef SafePassOutcome = {
 	 */
 	@:optional
 	final partialKept: Map<String, Int>;
+
 	final tail: String;
 	final notice: String;
 

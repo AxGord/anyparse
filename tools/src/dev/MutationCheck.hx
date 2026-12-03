@@ -25,6 +25,7 @@ typedef CheckJob = {
 
 	/** The job slots asked for, unparsed; null for the default (`MutationCheck.defaultJobs`). */
 	var jobs: Null<String>;
+
 	var keep: Bool;
 	var buildOnly: Bool;
 	var killerFirst: Bool;

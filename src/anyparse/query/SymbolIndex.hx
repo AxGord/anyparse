@@ -63,6 +63,7 @@ typedef ImportInfo = {
 
 	/** The keyword an alias import writes before its alias (`GrammarPlugin.importAliasKeywords`); null for every other kind. */
 	var aliasKeyword: Null<String>;
+
 	var span: Span;
 	var guarded: Bool;
 

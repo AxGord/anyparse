@@ -8,6 +8,7 @@ typedef ChildRun = {
 
 	@:optional
 	var status: Null<Int>;
+
 	var out: String;
 	var err: String;
 	var failure: String;

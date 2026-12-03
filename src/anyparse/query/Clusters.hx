@@ -58,6 +58,7 @@ typedef ClusterReport = {
 
 	/** The aggregated intra-type edges the components were found over. */
 	var edges: Array<MemberEdge>;
+
 	var resolvedSites: Int;
 	var unresolvedSites: Int;
 

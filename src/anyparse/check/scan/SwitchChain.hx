@@ -21,6 +21,7 @@ private typedef ChainRung = {
 
 	/** The value key of each pattern, parallel to `patterns` (null = unknown). */
 	final values: Array<Null<String>>;
+
 	final body: Span;
 
 };
@@ -84,6 +85,7 @@ typedef ChainSeams = {
 	 * a shape. The individual kind fields below stay because the scanner reads them per node.
 	 */
 	final shape: RefShape;
+
 	final chainKinds: Array<String>;
 	final bodyTerminator: String;
 
@@ -93,6 +95,7 @@ typedef ChainSeams = {
 	 * values.
 	 */
 	final selfTerminatingEndings: Array<String>;
+
 	final eqKind: String;
 	final litKinds: Array<String>;
 	final fieldKinds: Array<String>;
@@ -105,6 +108,7 @@ typedef ChainSeams = {
 	 * the per-rung-to-once collapse observable. Derived once by `seamsOf`; gate 5's set.
 	 */
 	final mutationKinds: Array<String>;
+
 	final fieldAccessKind: Null<String>;
 	final identKind: String;
 	final enumAbstractDeclKind: Null<String>;

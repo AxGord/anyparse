@@ -26,6 +26,7 @@ private typedef Seams = {
 
 	/** The operand-run conditional-splice kinds (`RefShape.condOperandRunKinds`). */
 	final condOperandRunKinds: Array<String>;
+
 	final stringLiteralKinds: Array<String>;
 
 	/**
@@ -37,6 +38,7 @@ private typedef Seams = {
 
 	/** The `$name` interpolation-FRAGMENT kind — the other operand a split can lift out of a literal. */
 	final stringInterpIdentKind: Null<String>;
+
 	final opaqueKinds: Array<String>;
 	final metaKinds: Array<String>;
 	final callKind: Null<String>;
@@ -119,6 +121,7 @@ private typedef PlannedFold = {
 
 	/** The narrower span the fix replaces — see `Decomposition.editSpan`. */
 	final editSpan: Span;
+
 	final text: String;
 
 	/** How many `+` operands the plan renders as. */
@@ -134,6 +137,7 @@ private typedef PlannedFold = {
 	 * "must be a string constant".
 	 */
 	final constant: Bool;
+
 	final message: String;
 
 };
@@ -149,6 +153,7 @@ private typedef Chain = {
 
 	/** The offset the LAST operand ends at — the far end of the span the fix replaces. */
 	final to: Int;
+
 	final firstLiteral: Int;
 
 };

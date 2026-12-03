@@ -13,6 +13,7 @@ typedef DoorRawRecord = {
 
 	@:optional
 	var maybe: Null<JValue>;
+
 	var tuples: Array<Array<JValue>>;
 
 	@:optional

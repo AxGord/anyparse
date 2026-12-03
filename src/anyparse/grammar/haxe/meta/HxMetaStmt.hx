@@ -23,6 +23,7 @@ typedef HxMetaStmt = {
 	@:trivia
 	@:tryparse
 	var rest: Array<HxMetadata>;
+
 	var stmt: HxStatement;
 
 }

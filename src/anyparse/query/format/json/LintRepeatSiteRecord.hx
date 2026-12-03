@@ -8,6 +8,7 @@ typedef LintRepeatSiteRecord = {
 
 	@:key('function')
 	var member: String;
+
 	var at: String;
 
 };

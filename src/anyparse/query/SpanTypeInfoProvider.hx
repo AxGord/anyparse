@@ -15,6 +15,7 @@ typedef SpanTypeInfo = {
 
 	/** The accessor-clause identifiers, keyed like `propertyAccessors` — the `TypeInfoProvider.accessorClauses` map. */
 	final accessorClauses: Map<Int, AccessorClause>;
+
 	final declaredTypeSources: Map<Int, String>;
 	final castTargetSources: Map<Int, String>;
 	final typeParamNames: Map<Int, Array<String>>;

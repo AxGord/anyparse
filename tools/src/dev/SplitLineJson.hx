@@ -19,6 +19,7 @@ typedef SplitLineJson = {
 
 	@:optional
 	var priority: String;
+
 	var touches: Array<String>;
 
 	@:optional
@@ -26,6 +27,7 @@ typedef SplitLineJson = {
 
 	@:optional
 	var after: Array<String>;
+
 	var text: String;
 
 };

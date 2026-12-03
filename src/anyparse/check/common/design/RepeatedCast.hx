@@ -36,6 +36,7 @@ private typedef Cast = {
 
 	/** What the operand reads (`StableRead.key`): two casts with one key read one storage. */
 	final key: String;
+
 	final typeText: String;
 
 	/** The functions holding the cast, outermost first. */
@@ -59,6 +60,7 @@ private typedef Scan = {
 
 	/** The statement lists a `final` goes into: the grammar's blocks and its case arms. */
 	final blockKinds: Array<String>;
+
 	final loopKinds: Array<String>;
 
 	/**
@@ -72,6 +74,7 @@ private typedef Scan = {
 
 	/** The conditionals two of whose branches never both run (`BranchPaths`). */
 	final exclusiveKinds: Array<String>;
+
 	final castTargets: () -> Map<Int, String>;
 	final purity: () -> Null<PurityCtx>;
 	final taken: Map<String, Bool>;

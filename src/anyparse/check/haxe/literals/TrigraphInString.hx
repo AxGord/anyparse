@@ -18,6 +18,7 @@ private typedef Seams = {
 
 	/** Kinds under which a literal is reported but cannot be rewritten into a concatenation. */
 	final unfixableKinds: Array<String>;
+
 	final modifierKinds: Array<String>;
 	final inlineKind: Null<String>;
 	final metaKinds: Array<String>;

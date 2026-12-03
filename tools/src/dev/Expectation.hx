@@ -8,6 +8,7 @@ typedef Expectation = {
 
 	@:optional
 	var exit: Null<Int>;
+
 	var out: String;
 	var err: String;
 	var files: String;

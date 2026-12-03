@@ -48,12 +48,14 @@ typedef ComprehensionSeams = {
 
 	/** The `continue` statement kind, and the condition inversion a kept guard-continue needs. */
 	var continueKind: Null<String>;
+
 	var negation: NegationSeams;
 	var support: Null<BooleanLogicSupport>;
 	var elementTypeParams: Map<String, Int>;
 
 	/** `GrammarPlugin.typeSyntax` — how an annotation's element type is read. */
 	var typeSyntax: TypeSyntaxReader;
+
 	var atomKinds: Array<String>;
 	var pureKinds: Array<String>;
 	var eagerKinds: Array<String>;
@@ -84,6 +86,7 @@ typedef ComprehensionCtx = {
 
 	/** The file's tree and ref shape — the write scan that decides `var` vs `final` needs both. */
 	var tree: QueryNode;
+
 	var shape: RefShape;
 
 	/** The written type of an expression, null when the file's typing cannot say; built on first use. */

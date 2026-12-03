@@ -64,6 +64,7 @@ typedef CallFact = {
 	 * and whether it is an object of exactly the class that type names (`operandExact`); null for any other call.
 	 */
 	final operand: Null<String>;
+
 	final operandExact: Bool;
 
 }
@@ -220,10 +221,12 @@ typedef ReflectionFact = {
 	 * that names no member, and in facts that do not record it.
 	 */
 	final memberName: Null<String>;
+
 	final typeArgument: Null<String>;
 
 	/** Whether the member (or the class itself) is read as a value, not called: whatever calls it later is reflection. */
 	final isValue: Bool;
+
 	final at: FactPos;
 
 	/**
@@ -232,6 +235,7 @@ typedef ReflectionFact = {
 	 * `receiverSelf` when it is `this`.
 	 */
 	final receiver: Null<String>;
+
 	final receiverExact: Bool;
 	final receiverSelf: Bool;
 
@@ -283,6 +287,7 @@ typedef LocalReadFact = {
 
 	/** The local's name as the compiler typed it: what a read of it written in the source spells. */
 	final name: String;
+
 	final at: FactPos;
 
 }
@@ -342,6 +347,7 @@ typedef FactNode = {
 	 * `params` are the first configuration's, and a second entry is a build that typed the node differently.
 	 */
 	final variants: Array<FactSignature>;
+
 	final calls: Array<CallFact>;
 	final news: Array<NewFact>;
 	final fields: Array<FieldFact>;
@@ -358,6 +364,7 @@ typedef FactNode = {
 
 	/** The values of enum abstracts the node's code reads, each where the compiler put the constant in its place. */
 	final enumValues: Array<EnumValueFact>;
+
 	final fns: Array<String>;
 
 	/** The bodies inlined calls spliced into this node, one per method's declared range (`spliceOf`). */
@@ -400,6 +407,7 @@ typedef FieldDeclFact = {
 	 * the kind reads them all.
 	 */
 	final kinds: Array<String>;
+
 	final type: String;
 	final isStatic: Bool;
 	final meta: Array<String>;

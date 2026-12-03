@@ -25,6 +25,7 @@ typedef AstMetaDecl = {
 
 	@:optional
 	var name: String;
+
 	var span: AstSearchSpan;
 
 };

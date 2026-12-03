@@ -18,6 +18,7 @@ typedef OpaqueCondRegion = {
 
 	/** The projected ctor the grammar fell back to — one of `RefShape.opaqueCondRegionKinds`. */
 	final kind: String;
+
 	final region: Span;
 	final gaps: Array<Span>;
 

@@ -5,6 +5,7 @@ enum ScanNode {
 
 	/** One code unit out of the set. */
 	Chars(set: CodeSet);
+
 	Seq(items: Array<ScanNode>);
 	Alt(branches: Array<ScanNode>);
 

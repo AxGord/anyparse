@@ -48,6 +48,7 @@ typedef PatternIdent = {
 
 	/** The node that carries the name — a bare identifier, a binder node or an `=`-capture's left slot. */
 	final node: QueryNode;
+
 	final name: String;
 	final role: PatternRole;
 

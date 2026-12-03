@@ -37,6 +37,7 @@ typedef CompiledEngine = {
 
 	/** The binary's size and modification time when it was read. */
 	final stamp: String;
+
 	final cache: CacheUse;
 
 };

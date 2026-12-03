@@ -21,6 +21,7 @@ private enum FoldReason {
 	 * — the only work it covers another hold by, since its warning shows no other — else the shortest way to it.
 	 */
 	Site(key: String, repeated: Bool, mayRepeat: Bool, way: Array<String>, unnamed: Null<Array<String>>);
+
 	Uncovered;
 
 }

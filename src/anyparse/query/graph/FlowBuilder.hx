@@ -37,6 +37,7 @@ private typedef FlowLoop = {
 	 * test is drawn after its body: `continues` collects what reaches it.
 	 */
 	final head: Null<FlowNode>;
+
 	final exits: Array<FlowTail>;
 
 	/** The `continue` nodes of a `do … while` body, which reach its test once it is drawn. */

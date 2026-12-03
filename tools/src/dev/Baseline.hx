@@ -19,6 +19,7 @@ typedef Baseline = {
 
 	/** Each infra tree's lint by the base engine; the base tree's own is `BaseLint`'s, read when a gate compares with it. */
 	var infra: Array<InfraSnapshot>;
+
 	var frozen: Array<FrozenTree>;
 
 }

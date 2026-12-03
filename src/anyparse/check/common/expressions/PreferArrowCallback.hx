@@ -29,6 +29,7 @@ private typedef Ctx = {
 
 	/** The file's lexical regions, lexed on first ask: a comment gate reads them, so a `//` inside a string is no comment. */
 	final regions: () -> Array<LexRegion>;
+
 	final declTrees: Map<String, Null<QueryNode>>;
 
 };

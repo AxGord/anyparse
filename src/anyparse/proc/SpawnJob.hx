@@ -25,6 +25,7 @@ typedef SpawnJob = {
 	 * and none for a `tethered` job, whose standard input is its tether.
 	 */
 	var ?stdin: String;
+
 	var ?shell: String;
 	var ?timeout: Int;
 

@@ -62,6 +62,7 @@ private typedef Seams = {
 
 	/** The kinds of an expression that is never `null` (`provenNonNull`). */
 	final nonNullKinds: Array<String>;
+
 	final nullLiteralKind: Null<String>;
 	final parenKind: Null<String>;
 	final negationKind: Null<String>;

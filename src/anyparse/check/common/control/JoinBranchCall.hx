@@ -22,6 +22,7 @@ private typedef Seams = {
 
 	/** Every claimed `if` kind mapped to the position it heads -- `positionOf` is one lookup, per node. */
 	var byKind: Map<String, IfPosition>;
+
 	var exprStmtKind: String;
 	var blockStmtKind: String;
 	var callKind: String;

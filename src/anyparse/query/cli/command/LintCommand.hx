@@ -75,6 +75,7 @@ typedef LintOpts = {
 
 	/** `--dry-run` — with `--fix`, the run's edits are printed as a per-file diff and put back (`LintFixDriver.dryRun`). */
 	var dryRun: Bool;
+
 	var noOracle: Bool;
 
 	/** `--no-stored-builds` — a `--no-oracle` run reads no stored reach builds (`LintOracleRun.withReachConfigurations`). */
@@ -88,6 +89,7 @@ typedef LintOpts = {
 	 * rule's default for this run only; null = the configured or default budget.
 	 */
 	var reviewBudget: Null<Int>;
+
 	var failOn: Null<Severity>;
 	var format: String;
 	var ruleFilters: Array<String>;
@@ -97,6 +99,7 @@ typedef LintOpts = {
 	 * enables, where `--rule` force-runs what it names, so the two never combine.
 	 */
 	var categoryFilters: Array<String>;
+
 	var inputSpecs: Array<String>;
 	// The `--range` line window, or null for the whole scope. See `LintRange`.
 	var range: Null<LintRange>;
@@ -130,6 +133,7 @@ typedef LintOpts = {
 	 * (every finding), null = the `reportSummaryThreshold` decides. See `LintReport.summarises`.
 	 */
 	var summary: Null<Bool>;
+
 	// Non-null = parsing hit a terminal case (`-h` -> EXIT_OK, a bad flag/value -> EXIT_USAGE);
 	// the caller returns this immediately and ignores the rest of the struct.
 	var errExit: Null<Int>;

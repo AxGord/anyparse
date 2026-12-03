@@ -173,6 +173,7 @@ enum Doc {
 	 * right-hand seam opens first and this group breaks only for a rest that has no seam of its own.
 	 */
 	GroupWithRestProbe(inner: Doc, ?yieldsToRest: Bool);
+
 	Concat(items: Array<Doc>);
 
 	/**

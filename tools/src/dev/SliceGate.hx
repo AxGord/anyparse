@@ -43,6 +43,7 @@ typedef GateDemand = {
 
 	/** Whether the slice touched a `.hx` file, which the lint row lints at the base and now. */
 	final touchedHx: Bool;
+
 	final jvmMoved: Bool;
 
 	/** Whether the engine or a probe kit moved, so the kits row runs (`KitsRow.reached`). */

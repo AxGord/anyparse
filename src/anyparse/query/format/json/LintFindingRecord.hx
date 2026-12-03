@@ -28,6 +28,7 @@ typedef LintFindingRecord = {
 	@:optional
 	@:writeNull
 	var endCol: Null<Int>;
+
 	var severity: String;
 	var rule: String;
 	var message: String;

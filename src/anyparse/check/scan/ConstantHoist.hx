@@ -71,6 +71,7 @@ private typedef HoistContext = {
 
 	/** The statement-list hosts — a declaration must be a DIRECT child of one. */
 	final blockKinds: Array<String>;
+
 	final plugin: GrammarPlugin;
 	final shape: RefShape;
 	final support: NamingSupport;

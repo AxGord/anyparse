@@ -9,6 +9,7 @@ typedef MmdLinkStyle = {
 	@:optional
 	@:kw('interpolate')
 	var curve: Null<MmdIdLit>;
+
 	var styles: MmdStylesLit;
 
 }

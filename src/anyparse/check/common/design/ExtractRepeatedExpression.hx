@@ -43,6 +43,7 @@ private typedef Ctx = {
 
 	/** Every function unit of the file (`collectUnits`): a write's body, and a binding's declaring one, is the smallest holding it. */
 	var units: Array<QueryNode>;
+
 	var loopKinds: Array<String>;
 
 	/** `ControlFlowSupport.blockKinds`: the statement lists a shared `final` can go into. */

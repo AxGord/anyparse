@@ -47,6 +47,7 @@ typedef QualifiedDrift = {
 
 	/** Where the spelling's first name starts in the file's text after the relocation. */
 	final at: Int;
+
 	final head: String;
 	final before: String;
 	final after: String;

@@ -56,6 +56,7 @@ private typedef RankedStep = {
 
 	/** The member `holder` belongs to (`ThreadSafety.memberOf`): what a finding keys by. */
 	final member: String;
+
 	final path: Array<String>;
 
 	/** Whether `path` passes a value handed on (`Climb.handed`). */

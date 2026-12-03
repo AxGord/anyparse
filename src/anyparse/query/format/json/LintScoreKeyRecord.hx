@@ -13,6 +13,7 @@ typedef LintScoreKeyRecord = {
 
 	@:key('function')
 	var member: String;
+
 	var subject: String;
 
 	@:optional

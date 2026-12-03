@@ -24,6 +24,7 @@ typedef DynCtx = {
 
 	/** Kinds projected INSIDE a declaration's annotation text - they do not end the scanned region. */
 	final typeRefKinds: Array<String>;
+
 	final varFieldKind: String;
 	final callKind: String;
 	final fieldAccessKind: String;

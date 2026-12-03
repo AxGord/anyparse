@@ -39,6 +39,7 @@ private typedef Ctx = {
 
 	/** The builds' facts, or null when the run holds none. */
 	final facts: Null<FactsOracle>;
+
 	final values: CaseValueSeams;
 	final memberKinds: Array<String>;
 

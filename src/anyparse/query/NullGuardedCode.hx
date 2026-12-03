@@ -35,6 +35,7 @@ private typedef FactsIndex = {
 
 	/** Field name -> the accesses of a field so named off a value no class types (`FieldFact.owner` null). */
 	final byName: Map<String, Array<FieldFact>>;
+
 	final reflection: Array<ReflectionFact>;
 	final targetWords: Map<String, Bool>;
 	var computedTargetCode: Bool;

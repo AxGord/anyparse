@@ -78,6 +78,7 @@ enum HxCondModPrefix {
 	@:kw('#if')
 	@:trail('#end')
 	Conditional(inner: HxConditionalInline<HxCondModPrefix>);
+
 	Meta(entry: HxMetadata);
 
 }

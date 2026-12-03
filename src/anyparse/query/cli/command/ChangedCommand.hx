@@ -18,6 +18,7 @@ private typedef ChangedOpts = {
 
 	/** The declaration `--diff <file>#<selector>` names: shown in full, and the only one shown. */
 	final selector: Null<String>;
+
 	final ref: String;
 	final paths: Array<String>;
 

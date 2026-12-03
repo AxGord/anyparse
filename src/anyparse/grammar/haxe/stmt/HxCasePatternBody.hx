@@ -43,6 +43,7 @@ enum HxCasePatternBody {
 
 	@:kw('var')
 	Capture(name: HxVarNameLit);
+
 	Plain(expr: HxExpr);
 
 }

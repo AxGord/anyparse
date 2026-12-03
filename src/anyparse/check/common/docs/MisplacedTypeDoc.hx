@@ -31,6 +31,7 @@ private typedef Seams = {
 	 * member containers, a typedef's anonymous structure, conditional regions.
 	 */
 	final descend: Array<String>;
+
 	final packageKind: String;
 
 	/** Whether a sibling belongs to a declaration's leading run (`CheckScan.leadingRunEntry`). */

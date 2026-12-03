@@ -427,6 +427,7 @@ typedef WriteOptions = {
 	 *    indent, and single-comment slots pass a 1-element array.
 	 */
 	?blockCommentAdapter: Null<(String, WriteOptions) -> Doc>,
+
 	?lineCommentAdapter: Null<(Array<String>, Int, WriteOptions) -> String>,
 
 	/**

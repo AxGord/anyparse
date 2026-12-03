@@ -61,6 +61,7 @@ private typedef FileCtx = {
 
 	/** The file's property accessor clauses (`TypeInfoProvider.accessorClauses`), which make a field a property. */
 	var clauses: Map<Int, AccessorClause>;
+
 	var typeSyntax: TypeSyntaxReader;
 	var lazyIndex: () -> Null<SymbolIndex>;
 	var plugin: GrammarPlugin;

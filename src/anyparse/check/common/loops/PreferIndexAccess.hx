@@ -35,6 +35,7 @@ private typedef Cfg = {
 
 	/** `GrammarPlugin.typeSyntax` — how a receiver's written type is read. */
 	var typeSyntax: TypeSyntaxReader;
+
 	var opaqueKinds: Array<String>;
 	var ternaryKind: Null<String>;
 	var nullCoalKind: Null<String>;

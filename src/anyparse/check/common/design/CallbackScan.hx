@@ -52,6 +52,7 @@ typedef CallbackSeams = {
 
 	/** The kinds of a value that names nothing: literals and the pure operators, no identifier. */
 	final inert: Array<String>;
+
 	final equality: Array<String>;
 	final nullLiteral: Null<String>;
 	final returnValue: Null<String>;
@@ -158,6 +159,7 @@ enum CallbackUse {
 
 	/** The callee stores the callback or hands it on, so it may run after the call returns and its result is not an out-parameter. */
 	Escapes;
+
 	Refused(reason: String);
 	Handed(handoff: Handoff);
 

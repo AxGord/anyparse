@@ -27,6 +27,7 @@ private typedef FoldableDecl = {
 
 	/** The default expression node itself — what a caller extracting the default must classify. */
 	final initNode: QueryNode;
+
 	final initDrop: Span;
 
 };
@@ -77,6 +78,7 @@ typedef CtorDefaultSite = {
 
 	/** The class-like container declaring the field — the receiving type of any emitted member. */
 	final container: QueryNode;
+
 	final fieldName: String;
 
 	/** The field's written type annotation, or null when the head states none (`declaredTypeAnnotation`). */

@@ -76,10 +76,12 @@ typedef FileScan = {
 
 	/** `from:to:label` of every finding made, so a site two steps see is reported once. */
 	final reported: Array<String>;
+
 	final out: Array<Violation>;
 
 	/** The shared typer over the file's tree, built on the first instance-member question (`typerBuilt`). */
 	var typer: Null<(QueryNode) -> Null<String>>;
+
 	var typerBuilt: Bool;
 
 }

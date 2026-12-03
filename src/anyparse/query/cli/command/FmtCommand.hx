@@ -40,6 +40,7 @@ typedef FmtOpts = {
 	 * every writer-emit op is built on.
 	 */
 	var onePass: Bool;
+
 	var inputSpecs: Array<String>;
 	// Non-null = parsing hit a terminal case (`-h` -> EXIT_OK, a bad flag -> EXIT_USAGE);
 	// the caller returns this immediately and ignores the rest of the struct.
@@ -95,6 +96,7 @@ typedef FmtFileResult = {
 	/** `--write` only: the path with the text the write replaced and the text it wrote. */
 	@:optional
 	var written: WrittenSource;
+
 	// Non-null = a fatal per-file outcome (no writer wired for the lang);
 	// the caller returns this immediately, aborting the remaining files.
 	var fatalExit: Null<Int>;

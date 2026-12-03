@@ -37,10 +37,12 @@ typedef GraphRequest = {
 
 	/** The `--kinds` value as written, parsed when the run starts. */
 	final kinds: Null<String>;
+
 	final minWeight: Int;
 
 	/** Fold every package into its first so many segments; 0 keeps the packages as declared. */
 	final packageDepth: Int;
+
 	final focus: Array<String>;
 	final radius: Int;
 	final mutualOnly: Bool;
@@ -55,6 +57,7 @@ typedef GraphRequest = {
 
 	/** The function `--flow` draws the body of; null for the graph of a whole scope. */
 	final flow: Null<String>;
+
 	final inputSpecs: Array<String>;
 
 }

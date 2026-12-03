@@ -93,6 +93,7 @@ typedef LintDiffRuleDelta = {
 
 	/** Occurrences of this rule in the compared snapshot. */
 	var after: Int;
+
 	var added: Int;
 	var removed: Int;
 

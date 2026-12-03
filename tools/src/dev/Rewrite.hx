@@ -10,6 +10,7 @@ typedef Rewrite = {
 
 	@:optional
 	var slice: Null<String>;
+
 	var model: String;
 	var tokens: Int;
 	var context: Int;

@@ -332,6 +332,7 @@ typedef InterMemberClassifyInfo = {
 
 	/** This Star's var and function families as ctor-index bit masks (`anyparse.format.RegionGaps.varKinds`). */
 	varKinds: Int,
+
 	fnKinds: Int
 
 };
@@ -353,6 +354,7 @@ typedef InterMemberCasesCtx = {
 
 	/** A family read at write time as a ctor-index bit mask; null when `varCtors` / `fnCtors` name it. */
 	final varKinds: Null<Expr>;
+
 	final fnKinds: Null<Expr>;
 
 };
@@ -613,6 +615,7 @@ typedef EofStarCtx = {
 
 	/** Per-element write call with the comprehension binder `_e` as receiver — feeds the `_elemDocs` pre-pass. */
 	final measuredElemCall: Expr;
+
 	final trailBB: Expr;
 	final trailLC: Expr;
 	final emit: CascadeEmit;

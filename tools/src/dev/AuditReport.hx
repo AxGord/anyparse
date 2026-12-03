@@ -18,6 +18,7 @@ typedef AuditReport = {
 
 	@:optional
 	var landed: Null<LandedSummary>;
+
 	var rewrites: RewriteSummary;
 	var bypass: BypassSummary;
 	var assumptions: Array<String>;

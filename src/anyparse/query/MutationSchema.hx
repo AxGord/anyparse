@@ -58,6 +58,7 @@ private typedef SchemaMethod = {
 
 	/** The type's closing brace: where its switch fields go. */
 	closing: Int,
+
 	owner: String
 
 };

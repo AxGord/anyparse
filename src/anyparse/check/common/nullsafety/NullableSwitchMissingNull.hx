@@ -32,6 +32,7 @@ private typedef Seams = {
 
 	/** `GrammarPlugin.typeSyntax` — how a declared type's wrapper is read. */
 	var typeSyntax: TypeSyntaxReader;
+
 	var callKind: Null<String>;
 	var fieldAccessKind: Null<String>;
 	var nullAssertionCalls: Array<String>;

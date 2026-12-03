@@ -11,6 +11,7 @@ typedef ChildOracleGenerate = {
 
 	@:optional
 	var inputs: Null<Array<String>>;
+
 	var probeDir: Bool;
 
 };

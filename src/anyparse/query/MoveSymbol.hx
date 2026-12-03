@@ -58,6 +58,7 @@ typedef CarriedEdits = {
 	 * import anchor instead, and is then part of `importEdit`.
 	 */
 	final guardedEdits: Array<{ span: Span, text: String }>;
+
 	final unseated: Array<String>;
 
 }

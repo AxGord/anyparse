@@ -83,6 +83,7 @@ typedef ScanCtx = {
 
 	/** This file's type-parameter names per declaring span (`TypeInfoProvider.typeParamNames`). */
 	var headerTypeParams: Map<Int, Array<String>>;
+
 	var index: SymbolIndex;
 	var writes: Array<FieldWrite>;
 	var unresolved: Array<UnresolvedWrite>;

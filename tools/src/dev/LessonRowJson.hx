@@ -13,6 +13,7 @@ typedef LessonRowJson = {
 
 	@:optional
 	var difficulty: Int;
+
 	var kind: String;
 	var priority: String;
 	var touches: Array<String>;

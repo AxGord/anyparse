@@ -53,6 +53,7 @@ private typedef FileScope = {
 
 	/** The binding spans of the binder kinds a reduction may read through — see `bind`. */
 	final binderSpans: Map<String, Array<Span>>;
+
 	final localFns: Map<String, Signature>;
 
 };
@@ -74,6 +75,7 @@ private typedef Ctx = {
 
 	/** Whether the index spans the whole project, the precondition of reading a name as the std's. */
 	final projectComplete: Bool;
+
 	final seams: Seams;
 	final shape: RefShape;
 	final scope: FileScope;

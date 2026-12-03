@@ -20,6 +20,7 @@ private typedef Seams = {
 
 	/** The condition-less branch keyword (`#else`), or null when the grammar declares none. */
 	var bareElseKeyword: Null<String>;
+
 	var elseKeywords: Array<String>;
 	var exprStmtKind: String;
 	var assignKind: String;
@@ -30,6 +31,7 @@ private typedef Seams = {
 
 	/** The `throw` kinds, empty when the grammar leaves them unset. */
 	var throwKinds: Array<String>;
+
 	var blockKinds: Array<String>;
 
 }
@@ -61,6 +63,7 @@ private typedef Match = {
 
 	/** Whether the statement AFTER the region was consumed as the implicit else. */
 	var implicitElse: Bool;
+
 	var text: Null<String>;
 
 }

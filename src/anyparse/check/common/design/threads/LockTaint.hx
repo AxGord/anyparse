@@ -17,6 +17,7 @@ typedef ChainLists = {
 
 	/** The repetitions bounded few and cheap enough to run as once (`BoundedRepeats`), and the budget they are judged by. */
 	final bounded: Array<anyparse.check.common.design.threads.BoundedRepeats.BoundedRepeat>;
+
 	final repeatBudgetMs: Null<Float>;
 
 	/**
@@ -75,6 +76,7 @@ typedef ChainLists = {
 
 	/** The bare `nonThrowing` names, for a call the graph resolves to nothing. */
 	final nonThrowingNames: Array<String>;
+
 	final spawnIds: Array<String>;
 
 	/**
@@ -82,6 +84,7 @@ typedef ChainLists = {
 	 * the main thread later instead (`ThreadStates.runsOnMain`).
 	 */
 	final mainArguments: Map<String, Array<Int>>;
+
 	final marshalIds: Array<String>;
 	final quietIds: Array<String>;
 
@@ -102,6 +105,7 @@ typedef ChainLists = {
 
 	/** Whether every invocation of the chain's code is a call the run's files write (`closedWorld`). */
 	final closedWorld: Bool;
+
 	final lockPairs: Array<String>;
 	final pairs: Array<LockPair>;
 
@@ -124,6 +128,7 @@ private typedef WalkState = {
 
 	/** The repetitions `boundedRepeats` binds on the way to the state, counted as once while their product stays in budget. */
 	final way: BoundedWay;
+
 	final under: Null<String>;
 
 	/** The classes the state's function runs on an instance of (`AllocationSets`), when the way to it says. */

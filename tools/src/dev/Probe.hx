@@ -65,6 +65,7 @@ typedef Verdict = {
 
 	/** The rows behind `lines`, each as `#<index> <name>`: what a comparison with another run of the kit matches on. */
 	var rows: Array<String>;
+
 	var deviating: Int;
 	var knownMoved: Int;
 
@@ -80,6 +81,7 @@ typedef KitsReport = {
 
 	/** The failing rows, each as `<area> #<index> <name>`: red on another tree only where the same row is. */
 	var rows: Array<String>;
+
 	var lines: Array<String>;
 
 }

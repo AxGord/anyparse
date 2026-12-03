@@ -25,6 +25,7 @@ typedef HelperEdits = {
 
 	/** The source parameter each moved instance member gains. */
 	final param: String;
+
 	final helperName: String;
 	final editsByFile: Map<String, Array<{ span: Span, text: String }>>;
 	final movedTextEdits: Array<{ span: Span, text: String }>;
@@ -37,6 +38,7 @@ typedef HelperEdits = {
 
 	/** The moved members whose bodies read a non-public member of the source (`@:access`). */
 	final accessMembers: Array<String>;
+
 	final advisory: Array<String>;
 
 }

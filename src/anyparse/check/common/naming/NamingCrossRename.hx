@@ -22,6 +22,7 @@ private typedef Context = {
 
 	/** Every project source, the run's own files at their current text. */
 	final project: Array<{ file: String, source: String }>;
+
 	final plugin: GrammarPlugin;
 	final support: NamingSupport;
 	final shape: RefShape;

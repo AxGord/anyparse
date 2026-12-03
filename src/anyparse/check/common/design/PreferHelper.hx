@@ -36,6 +36,7 @@ private typedef Template = {
 
 	/** The helper's type path, as the call spells it through `TypeRefPrinter`. */
 	final typePath: String;
+
 	final member: String;
 
 	/** The parameter names in declaration order — the call's argument order. */
@@ -55,10 +56,12 @@ private typedef Template = {
 
 	/** The spelling around the closing return's value, when the body ends in one: the call then ends the site's function. */
 	final exit: Null<Exit>;
+
 	final pattern: Pattern;
 
 	/** Where the helper is declared: its own body is never a site. */
 	final file: String;
+
 	final span: Span;
 
 	/** False when the helper cannot be an extension: `@:noUsing`, or no parameter to be the receiver. */
@@ -87,11 +90,13 @@ private typedef BodyScan = {
 
 	/** Each value parameter's reads, a read a loop repeats placed at that loop's end. */
 	final readsAt: Map<String, Array<Int>>;
+
 	final calls: Map<String, Array<String>>;
 	final idents: Array<QueryNode>;
 
 	/** The control exits that refuse the body: a body ending in a value return keeps its value returns. */
 	final jumps: Array<String>;
+
 	final exits: Bool;
 	var problem: Null<String>;
 
@@ -151,6 +156,7 @@ private typedef Seams = {
 
 	/** The control exits a site would take from its OWN function: every exit but a throw, plus break and continue. */
 	final jumpKinds: Array<String>;
+
 	final iterationBinderKinds: Array<String>;
 	final valueBinderKinds: Array<String>;
 	final loopKinds: Array<String>;

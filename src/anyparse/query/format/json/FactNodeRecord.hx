@@ -39,6 +39,7 @@ typedef FactNodeRecord = {
 
 	/** `[min, max, type, name]`, or `[file index, min, max, type, name]` for a foreign position. */
 	final ?reads: Array<Array<JValue>>;
+
 	final ?exps: Array<FactExpRecord>;
 	final ?fns: Array<String>;
 

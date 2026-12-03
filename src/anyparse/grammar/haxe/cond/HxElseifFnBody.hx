@@ -27,6 +27,7 @@ typedef HxElseifFnBody = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;
+
 	var body: HxFnBody;
 
 };

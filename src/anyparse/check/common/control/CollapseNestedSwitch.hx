@@ -29,6 +29,7 @@ private typedef Frame = {
 
 	/** The binder's occurrence INSIDE the outer pattern — the slot each inner pattern is spliced into. */
 	final binderNode: QueryNode;
+
 	final inner: QueryNode;
 	final innerArms: Array<QueryNode>;
 
@@ -58,6 +59,7 @@ private typedef Label = {
 
 	/** The call moved into the binder's slot (placeholder where the binder stood, then the arrow); empty for a bare-binder collapse. */
 	final extractor: String;
+
 	final prefix: String;
 	final suffix: String;
 	final terminator: String;
@@ -74,6 +76,7 @@ private typedef InnerArm = {
 
 	/** The guard verbatim, its ` if ` spelling included; empty when the arm has none. */
 	final guard: String;
+
 	final body: String;
 
 	/** Whether the arm matches every subject: one wildcard pattern, no guard. */
@@ -104,10 +107,12 @@ private typedef Seams = {
 
 	/** The shape the seams were read from — what `CasePatterns` takes. */
 	final shape: RefShape;
+
 	final switchKinds: Array<String>;
 
 	/** The statement-position subset — empty leaves the outer fall-through path permanently closed. */
 	final switchStatementKinds: Array<String>;
+
 	final caseBranchKind: String;
 	final defaultBranchKind: Null<String>;
 	final plainCasePatternKind: String;
@@ -120,6 +125,7 @@ private typedef Seams = {
 
 	/** A `'$b'` read projects as this, never as `identKind` — the binder-isolation gate counts both. */
 	final stringInterpIdentKind: Null<String>;
+
 	final binderKinds: Array<String>;
 
 	/** Pattern kinds that RUN code while matching — empty models a family whose patterns evaluate nothing. */
@@ -127,6 +133,7 @@ private typedef Seams = {
 
 	/** The call kind and the extractor operator — both set opens the call-subject collapse. */
 	final callKind: Null<String>;
+
 	final extractorArrow: Null<String>;
 	final conditionalKind: Null<String>;
 	final opaqueKinds: Array<String>;

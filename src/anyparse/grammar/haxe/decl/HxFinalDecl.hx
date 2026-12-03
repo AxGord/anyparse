@@ -38,6 +38,7 @@ enum HxFinalDecl {
 
 	@:fmt(multilineCtor)
 	ClassForm(decl: HxClassDecl);
+
 	VarForm(decl: HxVarDecl);
 
 }

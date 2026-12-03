@@ -57,6 +57,7 @@ typedef HxCondSharedBodyDecl = {
 	@:tryparse
 	@:fmt(forceInlineSep)
 	var modifiers: Array<HxModifier>;
+
 	var head: HxDeclHead;
 	var alt: HxCondAltRaw;
 

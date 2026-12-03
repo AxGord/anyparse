@@ -67,6 +67,7 @@ enum HxAnonField {
 
 	@:kw('function')
 	FnField(decl: HxFnDecl);
+
 	Required(field: HxAnonFieldBody);
 
 }

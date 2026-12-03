@@ -26,6 +26,7 @@ private typedef Seams = {
 
 	/** The arrow lambdas whose body is a value slot; empty when the grammar leaves a seam this read needs unset. */
 	var arrowKinds: Array<String>;
+
 	var blockKinds: Array<String>;
 	var ifStmtKinds: Array<String>;
 	var exprStmtKind: Null<String>;
@@ -33,6 +34,7 @@ private typedef Seams = {
 
 	/** The negation read the emitted ternary is oriented by; null when the grammar has no not kind. */
 	var negation: Null<InversionSeams>;
+
 	var shape: RefShape;
 
 }
@@ -56,6 +58,7 @@ private typedef Scan = {
 
 	/** The file's negation site (`NegatedCondition`), null when the grammar has no not kind. */
 	var site: Null<InversionSite>;
+
 	var comments: Array<{ from: Int, to: Int, isLine: Bool }>;
 	var seams: Seams;
 	var plugin: GrammarPlugin;

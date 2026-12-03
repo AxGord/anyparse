@@ -23,6 +23,7 @@ typedef Landing = {
 
 	/** When the landing was committed and when the slice's first commit was authored, in seconds since the epoch. */
 	var landed: Float;
+
 	var started: Float;
 	var rounds: Null<Int>;
 	var tokens: Null<Int>;
@@ -48,6 +49,7 @@ typedef SliceRow = {
 
 	/** The `.hx` modules the slice added, and those it edited. */
 	var fresh: Int;
+
 	var edited: Int;
 	var edges: Null<EdgeShare>;
 
@@ -61,6 +63,7 @@ typedef WeekRow = {
 
 	/** The Monday the week starts on. */
 	var week: String;
+
 	var slices: Int;
 	var hours: Float;
 	var rounds: Null<Float>;

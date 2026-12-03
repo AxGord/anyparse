@@ -74,6 +74,7 @@ enum HxDecl {
 	@:kw('using')
 	@:trail(';')
 	UsingDecl(path: HxTypeName);
+
 	ClassDecl(decl: HxClassDecl);
 
 	@:trailOpt(';')
@@ -107,6 +108,7 @@ enum HxDecl {
 	@:kw('enum')
 	@:fmt(propagateEnumAbstractContext('enumAbstractRulesUnlessValueList', 'abstractBodyBeyondValues'))
 	EnumAbstractDecl(decl: HxAbstractDecl);
+
 	EnumDecl(decl: HxEnumDecl);
 	InterfaceDecl(decl: HxInterfaceDecl);
 
@@ -126,6 +128,7 @@ enum HxDecl {
 	 */
 	@:kw('abstract')
 	AbstractClassDecl(decl: HxClassDecl);
+
 	AbstractDecl(decl: HxAbstractDecl);
 
 	@:kw('var')

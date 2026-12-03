@@ -59,6 +59,7 @@ private typedef FixCandidate = {
 
 	/** The holder local's name for either break form, null for the return form. */
 	var declName: Null<String>;
+
 	var forNode: QueryNode;
 	var sibling: QueryNode;
 	var loopVar: String;

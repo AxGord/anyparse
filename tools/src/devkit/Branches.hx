@@ -18,6 +18,7 @@ typedef BranchReport = {
 
 	/** When the branch process began, in epoch milliseconds; null in a report that names none. */
 	var started: Null<Float>;
+
 	var steps: Array<Step>;
 	var readings: Map<String, Int>;
 

@@ -50,6 +50,7 @@ enum HxParam {
 
 	@:lead('...')
 	Rest(body: HxParamBody);
+
 	Required(body: HxParamBody);
 
 }

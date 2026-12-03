@@ -14,6 +14,7 @@ typedef PatternBinder = {
 
 	/** The node that carries the name — its identity is what the mention count subtracts. */
 	final node: QueryNode;
+
 	final name: String;
 
 	/** Whether the name was written as a BARE identifier (so the spelling assumption carries it) rather than a `var` / `=` capture. */
@@ -24,6 +25,7 @@ typedef PatternBinder = {
 
 	/** The span to replace, and what with, to unbind the name (`_`, or an empty string that drops an `x = ` capture head). */
 	final editSpan: Span;
+
 	final editText: String;
 
 };
@@ -33,6 +35,7 @@ typedef CaseSeams = {
 
 	/** The shape the seams were read from — what `CasePatterns` takes. */
 	final shape: RefShape;
+
 	final switchKinds: Array<String>;
 	final caseBranchKind: String;
 	final defaultBranchKind: Null<String>;
@@ -43,6 +46,7 @@ typedef CaseSeams = {
 
 	/** Inside a pattern the assignment kind is the `=`-CAPTURE form, whose left slot holds a NAME. */
 	final assignKind: String;
+
 	final callKind: String;
 	final fieldAccessKind: String;
 	final arrayLiteralKind: Null<String>;
@@ -53,6 +57,7 @@ typedef CaseSeams = {
 
 	/** A `'$b'` read projects as this, never as `identKind` — the mention count reads both. */
 	final stringInterpIdentKind: Null<String>;
+
 	final binderKinds: Array<String>;
 
 	/** Pattern kinds that RUN code while matching — an arm holding one is never deleted. */
@@ -66,6 +71,7 @@ typedef CaseSeams = {
 
 	/** The `static` modifier — a static member resolves unqualified in a pattern from inside its own type. */
 	final staticModifierKind: Null<String>;
+
 	final conditionalKind: Null<String>;
 	final opaqueKinds: Array<String>;
 

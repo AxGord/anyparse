@@ -34,6 +34,7 @@ private typedef InlineTarget = {
 
 	/** Every hit of every name the initializer reads, resolved once over the original tree. */
 	final initHits: Map<String, Array<RefHit>>;
+
 	final reads: Array<RefHit>;
 
 };

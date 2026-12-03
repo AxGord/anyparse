@@ -25,6 +25,7 @@ private typedef ScopeSeams = {
 
 	/** The rule id stamped on every finding of this run — the two spellings share the walk, not the id. */
 	final ruleId: String;
+
 	final localDeclKinds: Array<String>;
 	final declHostKinds: Array<String>;
 	final positionScopedKinds: Array<String>;
@@ -53,6 +54,7 @@ private typedef Hidden = {
 
 	/** The position-scoped frame the binding is declared in — a loop / catch frame binds itself (`node == frame`). */
 	final frame: QueryNode;
+
 	final node: QueryNode;
 
 };

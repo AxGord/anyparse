@@ -23,6 +23,7 @@ typedef ConstantFieldSeams = {
 
 	/** `RefShape.externModifierKind` — a modifier whose field may only be inline, read by `inline-constant`. */
 	final externKind: Null<String>;
+
 	final metaKinds: Array<String>;
 
 	/** `RefShape.nativeInteropDeclMetaName` — read by `inline-constant` alone; null when the grammar leaves it unset. */
@@ -48,6 +49,7 @@ typedef ConstantFieldSeams = {
 	 * it is, so it takes no such gate.
 	 */
 	final implicitConstructorMetaName: Null<String>;
+
 	final literalKinds: Array<String>;
 	final stringLiteralKinds: Array<String>;
 	final numericKinds: Array<String>;
@@ -61,6 +63,7 @@ typedef ConstantFieldSeams = {
 
 	/** `RefShape.parenKind` — a grouping `isConstantExpression` sees through; null when unset. */
 	final parenKind: Null<String>;
+
 	final stringFold: Null<StringFoldSupport>;
 
 };

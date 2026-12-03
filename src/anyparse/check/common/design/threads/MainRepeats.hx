@@ -56,6 +56,7 @@ private typedef ClimbWalk = {
 
 	/** Whether the way down from each state to the call passes a value handed on. */
 	final handed: Map<String, Bool>;
+
 	final queue: Array<{ id: String, valuation: String }>;
 	var registered: Bool;
 

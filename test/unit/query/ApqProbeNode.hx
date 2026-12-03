@@ -15,6 +15,7 @@ typedef ApqProbeNode = {
 
 	@:optional
 	var name: String;
+
 	var children: Array<ApqProbeNode>;
 
 };

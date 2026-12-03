@@ -49,6 +49,7 @@ typedef Overlap = {
 
 	/** How much of the larger sense the two share, `OwnerOverlap.similarity`. */
 	final similarity: Float;
+
 	final confidence: Confidence;
 
 }

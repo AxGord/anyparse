@@ -39,6 +39,7 @@ private typedef Seams = {
 
 	/** The try/catch kinds, statement and value alike (`BranchChain.tryBodiesOf`). */
 	final tryKinds: Array<String>;
+
 	final catchKind: Null<String>;
 
 	/** What a braced body is: the block-statement kind and `ControlFlowSupport.blockKinds` - a value `try` holds blocks too. */

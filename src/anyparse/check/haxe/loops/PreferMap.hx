@@ -35,6 +35,7 @@ private typedef Seams = {
 
 	/** The kinds a body may not contain: control flow, declarations, blocks, loops, `try`, `#if`, local functions. */
 	final leavingKinds: Array<String>;
+
 	final ifExpressionKinds: Array<String>;
 	final writeKinds: Array<String>;
 	final superText: Null<String>;

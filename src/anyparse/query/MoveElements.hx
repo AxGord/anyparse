@@ -28,6 +28,7 @@ typedef MoveElementsRequest = {
 
 	/** Insert each entry at its sorted place (`AddElement.insertSorted`) instead of appending the slice. */
 	final sorted: Bool;
+
 	final reformat: Bool;
 	final optsJson: Null<String>;
 	final destOptsJson: Null<String>;

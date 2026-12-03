@@ -9,6 +9,7 @@ enum MmdClickAction {
 
 	@:kw('call')
 	Call(call: MmdClickCall);
+
 	Link(link: MmdClickLink);
 	Callback(call: MmdClickCall);
 

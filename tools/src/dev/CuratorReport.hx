@@ -48,6 +48,7 @@ typedef LedgerSession = {
 
 	/** The row carries a spend record (the ledger kept none before it priced agents). */
 	var measured: Bool;
+
 	var usd: Float;
 	var agents: Array<AgentSpend>;
 	var conversation: Null<String>;
@@ -106,6 +107,7 @@ typedef CuratorInput = {
 
 	/** The slot count, or 0 for the most sessions the window's dispatchers ran at once. */
 	var slots: Int;
+
 	var findings: LedgerSession -> Null<Int>;
 
 }

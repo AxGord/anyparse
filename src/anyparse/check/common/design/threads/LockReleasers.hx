@@ -18,6 +18,7 @@ typedef GiveFacts = {
 
 	/** Whether a give may run more than once after one take of its function (`CallRepetition.repeatedUnder`). */
 	final repeatsAfter: (CallEdge, CallEdge) -> Bool;
+
 	final runs: (String, String) -> Array<String>;
 
 }

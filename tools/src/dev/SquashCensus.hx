@@ -26,6 +26,7 @@ typedef SquashRow = {
 
 	/** Files the writer settles only on a second rewrite, as written and squashed. */
 	final onePassOriginal: Int;
+
 	final onePassSquashed: Int;
 
 	/** Files the squash made need a second rewrite that did not before. */

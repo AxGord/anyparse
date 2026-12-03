@@ -50,6 +50,7 @@ enum MmdNode {
 
 	@:postfix(':::')
 	Classed(vertex: MmdNode, className: MmdIdLit);
+
 	Id(id: MmdIdLit);
 
 }

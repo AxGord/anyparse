@@ -14,6 +14,7 @@ private typedef Seams = {
 	 * null when the grammar has none — then only the bare `!!x` shape is seen.
 	 */
 	final parenKind: Null<String>;
+
 	final opaqueKinds: Array<String>;
 	final nullableKinds: Array<String>;
 

@@ -15,6 +15,7 @@ private typedef Seams = {
 
 	/** Every loop statement (`ShapeVocab.statementLoopKinds`); a `doWhileKinds` one carries its body FIRST, the rest last. */
 	var loopKinds: Array<String>;
+
 	var doWhileKinds: Array<String>;
 	var continueKind: String;
 	var ifKinds: Array<String>;
@@ -32,6 +33,7 @@ private typedef Seams = {
 
 	/** Every `if` a MERGE header may be (`ShapeVocab.ifKinds`): a `do … while` header is an if-expression. */
 	var headerIfKinds: Array<String>;
+
 	var negation: NegationSeams;
 	var opaqueKinds: Array<String>;
 	var support: Null<BooleanLogicSupport>;

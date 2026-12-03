@@ -38,10 +38,12 @@ typedef LeaseBranch = {
 
 	/** Thread-minutes held above what was used, and used above what was held. */
 	var idle: Float;
+
 	var over: Float;
 
 	/** Thread-minutes held and cpu-minutes used. */
 	var heldMin: Float;
+
 	var cpuMin: Float;
 
 }

@@ -30,6 +30,7 @@ enum abstract ChangeClass(String) to String {
 
 	/** The declarations differ by one consistent identifier substitution and nothing else. */
 	final Renamed = 'renamed';
+
 	final Declarations = 'declarations';
 
 	/** A data document whose key paths differ: each added, removed or changed value is named by its path (`DataDelta`). */
@@ -47,10 +48,12 @@ typedef DeclarationChange = {
 
 	/** The dotted name path (`Type.member`); several declarations may share one. */
 	final key: String;
+
 	final name: String;
 
 	/** The `--select` address in the version that holds it — the base one for a removed declaration. */
 	final selector: String;
+
 	final added: Int;
 	final removed: Int;
 
@@ -65,6 +68,7 @@ typedef DeclarationChange = {
 
 	/** The lines it owns in each version as the writer emits them — empty on the side that lacks it. */
 	final before: Array<String>;
+
 	final after: Array<String>;
 
 }
@@ -82,6 +86,7 @@ typedef ValueChange = {
 
 	/** The value as compact JSON, shortened — empty on the side that lacks it. */
 	final before: String;
+
 	final after: String;
 
 }
@@ -93,10 +98,12 @@ typedef FileDelta = {
 
 	/** Header lines (package, import) only the working version has, and only the base has. */
 	final headerAdded: Array<String>;
+
 	final headerRemoved: Array<String>;
 
 	/** The header holds the same lines in another order — which, among imports of one simple name, decides the binding. */
 	final headerReordered: Bool;
+
 	final renames: Array<Renaming>;
 	final declarations: Array<DeclarationChange>;
 
@@ -105,6 +112,7 @@ typedef FileDelta = {
 
 	/** Changed lines of the whole file, counted on the writer's output where the grammar parses it. */
 	final added: Int;
+
 	final removed: Int;
 
 }

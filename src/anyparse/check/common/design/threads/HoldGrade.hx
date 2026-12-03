@@ -39,6 +39,7 @@ typedef FoldHold = {
 
 	/** The long calls the finding names, the taint that found them, and the lock re-held there; empty for no finding. */
 	final calls: Array<CallEdge>;
+
 	final taint: Null<LockTaint>;
 	final held: Null<String>;
 
@@ -50,6 +51,7 @@ typedef FoldHold = {
 	 * hold around it (`ThreadSafety.nestHolds`, `foldEnclosed`), or a main-only hold whose work a finding (a) warns of.
 	 */
 	final madeWarning: Bool;
+
 	final elsewhere: Bool;
 
 }

@@ -14,11 +14,13 @@ typedef WriteShapeRecord = {
 
 	@:optional
 	var skip: Null<Int>;
+
 	var ratio: Float;
 
 	@:optional
 	@:writeNull
 	var whole: Null<Float>;
+
 	var items: Array<WriteShapeItem>;
 	var empty: Array<Int>;
 

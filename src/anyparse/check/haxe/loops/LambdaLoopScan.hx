@@ -69,6 +69,7 @@ private typedef Seams = {
 	 * in another and rewrite across the boundary.
 	 */
 	var blockKinds: Array<String>;
+
 	var opaqueKinds: Array<String>;
 	var valueBinderKinds: Array<String>;
 	var andLowerPrecedenceKinds: Array<String>;
@@ -79,6 +80,7 @@ private typedef Seams = {
 	 * Null / empty here turns that arm off and leaves the RETURN arm working.
 	 */
 	var mutableDeclKinds: Array<String>;
+
 	var loopSeams: Null<LoopSeams>;
 	var assignKind: Null<String>;
 	var exprStmtKind: Null<String>;
@@ -95,6 +97,7 @@ private typedef Seams = {
 	 * compound add (`n += 1`), plus the reader the counter's written annotation is proved `Int` with.
 	 */
 	var incrementKinds: Array<String>;
+
 	var addAssignKind: Null<String>;
 
 	/** The base-object identifier (`super`), which a condition moved into a lambda must not name. */
@@ -102,6 +105,7 @@ private typedef Seams = {
 
 	/** `RefactorSupport.projectIsComplete`, the `length` spelling's precondition (`isLengthContainer`). */
 	var projectComplete: Bool;
+
 	var typeSyntax: TypeSyntaxReader;
 
 }
@@ -144,6 +148,7 @@ private typedef Cand = {
 
 	/** The loop, or the guard `if` holding it — the node the finding's span covers and the fix's region starts at. */
 	var anchor: QueryNode;
+
 	var trailing: QueryNode;
 	var guard: Null<QueryNode>;
 	var head: Head;
@@ -172,6 +177,7 @@ private typedef FlagSink = {
 
 	/** Whether the sink is the COUNT one — the name's increment — rather than a bool assignment. */
 	var counts: Bool;
+
 	var loopSeams: LoopSeams;
 
 }
@@ -184,6 +190,7 @@ private typedef Parts = {
 
 	/** The iterable text of each level below the outermost, outermost first — empty for an un-nested site. */
 	var inners: Array<String>;
+
 	var predicate: Null<String>;
 	var kept: Array<Span>;
 
@@ -223,10 +230,12 @@ private typedef Probes = {
 
 	/** The WRITTEN type of a bare-identifier iterable's binding, or null for any other shape or an unannotated one. */
 	var writtenType: (QueryNode) -> Null<String>;
+
 	var index: () -> Null<SymbolIndex>;
 
 	/** The file the scan reads, which `StructuralTypes` resolves an unqualified type name from. */
 	var file: String;
+
 	var method: String;
 
 	/** The nominals a CALL iterable must resolve to for this direction's call to compile (`iterableTypes`). */

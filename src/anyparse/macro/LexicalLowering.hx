@@ -55,6 +55,7 @@ typedef LexRegionSpec = {
 
 	/** Inclusive character range accepted as trailing flags after `close`; -1 / -1 when none. */
 	flagLow: Int,
+
 	flagHigh: Int,
 
 	/** What the body holds besides plain text, in declaration order. */

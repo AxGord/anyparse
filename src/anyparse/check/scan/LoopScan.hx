@@ -38,6 +38,7 @@ typedef LoopSeams = {
 	 * of `i`. Empty for a grammar that names no string literal, which only widens such a scan.
 	 */
 	var textLiteralKinds: Array<String>;
+
 	var blockStmtKind: String;
 	var forStmtKind: String;
 	var fieldAccessKind: String;
@@ -121,6 +122,7 @@ typedef LoopFileScan = {
 
 	/** The file's lexical regions, scanned once on first ask: what a comment gate reads instead of the raw text. */
 	var regions: () -> Array<LexRegion>;
+
 	var seams: IntervalLoopSeams;
 
 	/** `GrammarPlugin.typeSyntax` — how a gate reads a declared type's arguments. */

@@ -45,6 +45,7 @@ typedef Trivial<T> = {
 	 * separator is a space reads it to upgrade that separator to a hardline.
 	 */
 	var newlineBefore: Bool;
+
 	var leadingComments: Array<String>;
 
 	/**
@@ -90,6 +91,7 @@ typedef Trivial<T> = {
 	 */
 	@:optional
 	var leadingCommentsGlued: Bool;
+
 	var node: T;
 
 }

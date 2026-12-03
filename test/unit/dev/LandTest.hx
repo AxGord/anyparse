@@ -38,6 +38,7 @@ private typedef Landing = {
 
 	/** One entry per probe-fold step call: the slice it was given and how many whole-suite starts had happened by then. */
 	var folded: Array<String>;
+
 	var impactBase: String;
 	var selected: String;
 
@@ -49,12 +50,14 @@ private typedef Landing = {
 	 * it ran over and whether that tree outlived it.
 	 */
 	var headBefore: String;
+
 	var base: String;
 	var builtFrom: String;
 	var builtTreeLeft: Bool;
 
 	/** Whether the landings were counted. */
 	var tallied: Bool;
+
 	var builds: Int;
 
 	/** The trees the binaries were built in. */
@@ -71,6 +74,7 @@ private typedef Landing = {
 
 	/** Whether the candidate tree outlived the landing. */
 	var candidateLeft: Bool;
+
 	var merging: Bool;
 	var dirty: String;
 	var merged: Bool;
@@ -86,10 +90,12 @@ private typedef Landing = {
 
 	/** The message and the author of the head commit. */
 	var message: String;
+
 	var author: String;
 
 	/** The status and the output of a second landing of the same branch right after the first. */
 	var againStatus: Int;
+
 	var againOutput: String;
 
 	/** The contents, after the run, of the paths the setup asked to read. */

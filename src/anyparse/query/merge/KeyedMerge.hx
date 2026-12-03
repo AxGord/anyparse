@@ -19,6 +19,7 @@ typedef MergeChild = {
 
 	/** The blank lines leading the child: its spacing, not its content, so a change of them alone changes nothing. */
 	final lead: String;
+
 	final text: String;
 	final tree: Null<MergeTree>;
 
@@ -45,6 +46,7 @@ typedef MergeOutcome = {
 
 	/** The merged text, a conflict left between `<<<<<<<` / `=======` / `>>>>>>>` lines. */
 	final text: String;
+
 	final conflicts: Array<MergeConflict>;
 
 	/** The seat statements of the children only theirs added, left out of `text` for the caller to place. */

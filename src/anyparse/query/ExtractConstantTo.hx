@@ -33,6 +33,7 @@ typedef ExtractToRequest = {
 
 	/** The constant's type annotation as the caller spells it, overriding the inferred one. */
 	final annotate: Null<String>;
+
 	final reformat: Bool;
 	final optsJson: Null<String>;
 

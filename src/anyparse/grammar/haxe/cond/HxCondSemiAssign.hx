@@ -12,6 +12,7 @@ typedef HxCondSemiAssign = {
 
 	@:fmt(atomOperand)
 	var target: HxExpr;
+
 	var value: HxCondSemiValue;
 
 	/**

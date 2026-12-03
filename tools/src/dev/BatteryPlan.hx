@@ -24,6 +24,7 @@ typedef BatteryPlan = {
 	/** The test classes the suite row runs instead of every class (`--only`), or null for the whole suite. */
 	@:optional
 	var only: Null<Array<String>>;
+
 	var shards: Int;
 	var quick: Bool;
 	var snapshot: Bool;

@@ -37,6 +37,7 @@ private typedef LiveCtx = {
 
 	/** The annotation kinds (`MetaShape.metaKinds`): their arguments are compile-time data, so the walk skips them. */
 	var metaKinds: Array<String>;
+
 	var nestedFnKinds: Array<String>;
 
 	/** The two-armed conditionals (`ShapeVocab.conditionalKinds`): each arm is a path of its own. */
@@ -50,6 +51,7 @@ private typedef LiveCtx = {
 
 	/** The short-circuit binaries (`ShapeVocab.shortCircuitKinds`): the right operand's kills must not leak left. */
 	var shortCircuitKinds: Array<String>;
+
 	var scopeKinds: Array<String>;
 	var loopJumpNames: Array<String>;
 	var ownNames: Array<String>;
@@ -77,6 +79,7 @@ private typedef FixCtx = {
 
 	/** The blocks a standalone dead assignment may be deleted FROM (`ShapeVocab.statementBlockKinds`). */
 	var deletableBlockKinds: Array<String>;
+
 	var declaredTypes: Map<Int, String>;
 	var index: Null<SymbolIndex>;
 	var flagged: Array<String>;

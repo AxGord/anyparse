@@ -9,6 +9,7 @@ typedef SweepCatalog = {
 	/** The compiler version the probes' expectations were recorded with; the sweep does not read it. */
 	@:optional
 	var haxe: String;
+
 	var traps: Array<SweepTrap>;
 
 };

@@ -23,6 +23,7 @@ typedef ExtractMethodOpts = {
 
 	/** `--member`: extract into a new private member of the enclosing type instead of a local closure. */
 	var member: Bool;
+
 	// Non-null = parsing hit a terminal case (`-h` -> EXIT_OK, a bad flag / malformed
 	// position -> EXIT_USAGE); the caller returns this immediately and ignores the rest.
 	var errExit: Null<Int>;

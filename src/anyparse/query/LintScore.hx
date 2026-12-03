@@ -63,6 +63,7 @@ typedef LintScoreResult = {
 
 	/** Findings of the rule the severity left out. */
 	final excluded: Int;
+
 	final families: Array<LintScoreBucket>;
 	final overall: LintScoreBucket;
 

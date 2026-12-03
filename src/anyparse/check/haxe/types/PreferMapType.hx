@@ -27,6 +27,7 @@ private typedef Seams = {
 
 	/** The lexical regions of `source`: where a comment opens, so a scan never reads its bytes as code. */
 	var regions: Array<LexRegion>;
+
 	var scope: Scope;
 	var typeRefKinds: Array<String>;
 	var newExprKind: Null<String>;

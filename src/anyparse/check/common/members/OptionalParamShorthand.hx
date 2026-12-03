@@ -23,6 +23,7 @@ private typedef Seams = {
 
 	/** The whole shape, for `TypeResolver.bareFieldOwner` — the one seam reader that needs more than a kind list. */
 	final shape: RefShape;
+
 	final params: Array<String>;
 	final functionKinds: Array<String>;
 	final supertypeClauseKinds: Array<String>;
@@ -47,6 +48,7 @@ private typedef Seams = {
 
 	/** The seams the hoist arm's compile-time-constant proof reads — see `constantDefaultText`. */
 	final fieldAccessKind: Null<String>;
+
 	final fieldDeclKinds: Array<String>;
 	final enumAbstractDeclKind: Null<String>;
 	final constLiteralKinds: Array<String>;

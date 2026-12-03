@@ -22,6 +22,7 @@ typedef PurityCtx = {
 	 * the file it was built for.
 	 */
 	final safeKinds: Array<String>;
+
 	final identKind: String;
 	final fieldAccessKind: String;
 	final callKind: String;
@@ -37,11 +38,13 @@ typedef PurityCtx = {
 	 * binder and a lambda parameter as the program does. Null when the grammar carries no type information.
 	 */
 	final boundReceiverType: Null<(QueryNode) -> Null<String>>;
+
 	final wrappers: Array<String>;
 	final index: SymbolIndex;
 
 	/** The caller's report-scoped index: a stdlib static is transparent only while no type of the REPORT shadows its name. */
 	final report: SymbolIndex;
+
 	final root: QueryNode;
 
 };

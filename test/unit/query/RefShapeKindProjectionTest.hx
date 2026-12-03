@@ -33,6 +33,7 @@ typedef TokenProbe = {
 	 * body brace opens, and nothing in a parse tells those two apart.
 	 */
 	var names: String;
+
 	var before: String;
 	var after: String;
 

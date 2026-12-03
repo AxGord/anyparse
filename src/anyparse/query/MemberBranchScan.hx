@@ -22,6 +22,7 @@ typedef MemberBranchSeams = {
 
 	/** The branch-opening directives (`#else` / `#elseif`); empty makes a region one flat run. */
 	final elseKeywords: Array<String>;
+
 	final directives: Array<CondDirective>;
 
 };

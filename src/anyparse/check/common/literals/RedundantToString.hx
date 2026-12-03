@@ -57,6 +57,7 @@ private typedef Seams = {
 
 	/** The whole shape, for the `TypeResolver` calls that take it directly. */
 	final shape: RefShape;
+
 	final callKind: String;
 	final fieldAccessKind: String;
 	final identKind: String;
@@ -98,6 +99,7 @@ private typedef Ctx = {
 
 	/** The file's lexical regions: where a comment marker is a comment and where it is string text. */
 	final regions: Array<LexRegion>;
+
 	final seams: Seams;
 	final declaredTypes: Map<Int, String>;
 

@@ -25,6 +25,7 @@ typedef LongLockReasonRecord = {
 
 	@:key('function')
 	var holder: String;
+
 	var kind: String;
 
 	@:optional

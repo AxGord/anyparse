@@ -19,6 +19,7 @@ typedef BoundedRepeat = {
 
 	/** The header of the loop it bounds (`Loops.label`, `for (id in update)`); null: whichever one repetition is there. */
 	final loop: Null<String>;
+
 	final max: Float;
 
 	/** The measured worst cost of one repetition — every short sink call it makes — in milliseconds. */

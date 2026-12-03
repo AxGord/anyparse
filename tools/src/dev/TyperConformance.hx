@@ -399,11 +399,13 @@ private enum abstract UnknownRoot(String) to String {
 
 	/** A name a pattern or another binder declares. */
 	var PatternCapture = 'pattern-capture';
+
 	var LoopElement = 'loop-element';
 	var IndexAccess = 'index-access';
 
 	/** A construction in the written-source currency. */
 	var Construction = 'construction';
+
 	var OperatorResult = 'operator-result';
 
 	/** `(e : T)`, its type written. */
@@ -411,6 +413,7 @@ private enum abstract UnknownRoot(String) to String {
 
 	/** A segment of an interpolated string. */
 	var StringSegment = 'string-segment';
+
 	var Other = 'other';
 
 }

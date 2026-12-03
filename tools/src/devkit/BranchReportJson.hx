@@ -13,6 +13,7 @@ typedef BranchReportJson = {
 	/** When the branch process began, in epoch milliseconds; absent in a report that names none. */
 	@:optional
 	var started: Float;
+
 	var steps: Array<StepRecord>;
 	var readings: Array<Reading>;
 

@@ -16,11 +16,13 @@ typedef BypassSummary = {
 
 	/** The reads and the writes the gate hook refused: attempts that never ran. */
 	var deniedReads: Int;
+
 	var deniedWrites: Int;
 	var writePayloadTok: Int;
 
 	/** The leading blanks among the write payload, in tokens. */
 	var indentTok: Int;
+
 	var readSamples: Array<String>;
 	var writeSamples: Array<String>;
 	var scriptSamples: Array<String>;

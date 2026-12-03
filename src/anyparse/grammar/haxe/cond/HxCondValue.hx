@@ -23,6 +23,7 @@ enum HxCondValue {
 
 	@:wrap('(', ')')
 	Group(inner: HxCondValue);
+
 	Quoted(text: HxPpCondQuoted);
 	Flag(name: HxPpCondFlag);
 	Number(text: HxPpCondNumber);
