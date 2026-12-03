@@ -46,7 +46,7 @@ typedef HxAnonMember = {
 	@:trivia
 	@:tryparse
 	@:fmt(metaLineEndSimple('metadataIsSimple'), metaLineEndShort('metadataIsShort'), metaLineEndInlineMax('metadataInlineMaxLength'),
-		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight'))
+		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight'), metaLineEndRunMax('metadataRunMaxWeight'))
 	@:fmt(metaLineEndPolicy('metadataOtherLineEnd'), metaLineEndIfCtor('field', 'metadataVarLineEnd', 'VarField', 'FinalField'),
 		metaLineEndIfCtor('field', 'metadataFunctionLineEnd', 'FnField'))
 	var meta: Array<HxMetadata>;

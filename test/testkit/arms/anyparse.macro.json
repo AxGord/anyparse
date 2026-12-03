@@ -4395,6 +4395,46 @@
 			"find": "if (_lead.leadingComments.length > 0) {",
 			"replace": "if (!_lead.blankBefore && _lead.leadingComments.length > 0) {",
 			"note": "an own-line comment ending an if branch body after a blank line is rewound and dropped again"
+		},
+		{
+			"name": "M-META-RUN-CAP-ROW-KEPT",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "fitDecls",
+			"find": "_metaRunFits && $short",
+			"replace": "$short",
+			"note": "a run over its own weight cap keeps its short rows on the declaration's line"
+		},
+		{
+			"name": "M-META-RUN-CAP-LONE-KEPT",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "fitDecls",
+			"find": "!_metaRunFits || ",
+			"replace": "",
+			"note": "a lone metadata over the run weight cap still rides its declaration's line"
+		},
+		{
+			"name": "M-META-RUN-CAP-UNWEIGHED",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "weighVars",
+			"find": "(_metaMax > 0 || _metaRunMax > 0)",
+			"replace": "_metaMax > 0",
+			"note": "a run cap without a line cap weighs no metadata, so the run cap never bites"
+		},
+		{
+			"name": "M-META-RUN-KNOB-UNREAD",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "weighExpr",
+			"find": "runKnob == null ? macro 0 :",
+			"replace": "true ? macro 0 :",
+			"note": "the site's metaLineEndRunMax knob is never read, so the run cap is always off"
+		},
+		{
+			"name": "M-META-RUN-CAP-NON-FIT-WEIGHED",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "fitDecls",
+			"find": "_metaRaw == anyparse.format.MetadataLineEndPolicy.Fit && $arr.length > 0",
+			"replace": "$arr.length > 0",
+			"note": "a run under a knob that is not fit is placed as fit, so the run cap breaks it one per line"
 		}
 	]
 }

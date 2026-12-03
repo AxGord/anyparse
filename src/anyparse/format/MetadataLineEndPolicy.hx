@@ -29,7 +29,8 @@ package anyparse.format;
  * Under a weight cap a segment of short neighbours that weighs more breaks one
  * per line (`weighShort`), and a lone element or a last row keeps the
  * declaration's line only while it weighs no more with what the declaration
- * carries (`rowCarries`).
+ * carries (`rowCarries`). Under a cap on the run alone a run that weighs more
+ * goes one element per line whatever follows it (`runFits`).
  *
  * Consumed by `@:fmt(metaLineEndPolicy('<optField>'))` and its
  * `metaLineEndIfCtor` / `metaLineEndChain` refinements, which name a
@@ -86,6 +87,18 @@ enum abstract MetadataLineEndPolicy(Int) from Int to Int {
 			i--;
 		}
 		return line <= max;
+	}
+
+	/**
+	 * Whether a `Fit` run whose elements weigh `weights` stays within `max`, the cap on the weight of the run alone, what
+	 * the declaration carries on its line not counted: a run that weighs more goes one element per line, a lone element
+	 * to a line of its own. `0` is no cap.
+	 */
+	public static function runFits(weights: Array<Int>, max: Int): Bool {
+		if (max <= 0) return true;
+		var run: Int = 0;
+		for (w in weights) run += w;
+		return run <= max;
 	}
 
 }

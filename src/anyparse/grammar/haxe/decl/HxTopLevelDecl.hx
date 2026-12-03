@@ -46,7 +46,7 @@ typedef HxTopLevelDecl = {
 	@:trivia
 	@:tryparse
 	@:fmt(metaLineEndSimple('metadataIsSimple'), metaLineEndShort('metadataIsShort'), metaLineEndInlineMax('metadataInlineMaxLength'),
-		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight', 'topLevelTailWeight'))
+		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight', 'topLevelTailWeight'), metaLineEndRunMax('metadataRunMaxWeight'))
 	@:fmt(metaLineEndPolicy('metadataTypeLineEnd'), metaLineEndIfCtor('decl', 'metadataVarLineEnd', 'VarDecl'),
 		metaLineEndIfCtor('decl', 'metadataFunctionLineEnd', 'FnDecl'))
 	var meta: Array<HxMetadata>;

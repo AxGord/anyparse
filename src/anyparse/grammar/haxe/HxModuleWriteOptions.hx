@@ -1023,6 +1023,15 @@ final class HxModuleWriteOptions {
 	public var metadataInlineMaxWeight: Int = 0;
 
 	/**
+	 * The heaviest a `Fit` metadata run may weigh on its own, on every `metadata*LineEnd` site
+	 * (`lineEnds.metadataRunMaxWeight`): the weights `HxLayoutWeight` gives each metadata of the run are summed, what the
+	 * declaration carries on its line not counted, and a run that weighs more goes one metadata per line, a lone one to a
+	 * line of its own, whatever the declaration is. `metadataInlineMaxWeight` still caps each line the run joins. `0`
+	 * (default) is no limit.
+	 */
+	public var metadataRunMaxWeight: Int = 0;
+
+	/**
 	 * Set when descending through an expression-position parent (`HxCaseBranch.body` /
 	 * `HxDefaultBranch.stmts`, the value-switch ctors, via `@:fmt(propagateExprPosition)`). Read by
 	 * the dual-flag `bodyPolicy('caseBody', 'expressionCase')` flat gate: a case nested inside

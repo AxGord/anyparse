@@ -417,6 +417,7 @@ final class HaxeFormatConfigLoader {
 		if (section.metadataOther != null) opt.metadataOtherLineEnd = HaxeFormatValues.metadataLineEndToRuntime(section.metadataOther);
 		if (section.metadataInlineMaxLength != null) opt.metadataInlineMaxLength = section.metadataInlineMaxLength;
 		if (section.metadataInlineMaxWeight != null) opt.metadataInlineMaxWeight = section.metadataInlineMaxWeight;
+		if (section.metadataRunMaxWeight != null) opt.metadataRunMaxWeight = section.metadataRunMaxWeight;
 		// ω-lineend-character: `lineEnds.lineEndCharacter` → `opt.lineEnd`
 		// (base WriteOptions String). `"LF"` / `"CRLF"` / `"CR"` map to
 		// `\n` / `\r\n` / `\r`; `"Auto"` falls back to `\n` because the

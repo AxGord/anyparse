@@ -712,6 +712,14 @@
 			"find": "cond.afterIf ?? 0,",
 			"replace": "0,",
 			"note": "emptyLines.conditionalsEmptyLines.afterIf is never read, so #if stays tight to its body"
+		},
+		{
+			"name": "M-META-RUN-CAP-UNMAPPED",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyLineEnds",
+			"find": "if (section.metadataRunMaxWeight != null) opt.metadataRunMaxWeight = section.metadataRunMaxWeight;",
+			"replace": "",
+			"note": "lineEnds.metadataRunMaxWeight never reaches the writer option"
 		}
 	]
 }

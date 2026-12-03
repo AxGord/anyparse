@@ -27,9 +27,15 @@ typedef FitRunTests = {
 }
 /**
  * What a `Fit` metadata run weighs (`WriterMetaLineEndLowering.weighExpr`): the weight of the element bound as `_t`,
- * what the declaration carries on its line after its signature, and the cap a line it joins weighs no more than.
+ * what the declaration carries on its line after its signature, the cap a line it joins weighs no more than, and the
+ * cap the run alone weighs no more than.
  */
-typedef FitWeigh = { final weight: Expr; final tail: Expr; final max: Expr; }
+typedef FitWeigh = {
+	final weight: Expr;
+	final tail: Expr;
+	final max: Expr;
+	final runMax: Expr;
+}
 /**
  * Pass 3W — the one answer to "which line-end policy governs this metadata run".
  *
@@ -52,6 +58,8 @@ typedef FitWeigh = { final weight: Expr; final tail: Expr; final max: Expr; }
  * the Int knob that caps the weight of a line a `Fit` run joins (`0` is no cap) and the predicate of what the struct
  * holding the run carries on the declaration's line: a segment of short annotations that weighs more breaks one per
  * line, and a lone one or a last row keeps the declaration's line only while it weighs no more with what that carries.
+ * `@:fmt(metaLineEndRunMax('<optField>'))` beside it names the Int knob that caps the weight of the run alone (`0` is no
+ * cap, and so is a site that names none): a run that weighs more goes one annotation per line, a lone one to its own.
  */
 @:access(anyparse.macro.WriterCtorPatternLowering, anyparse.macro.WriterLoweringSupport)
 final class WriterMetaLineEndLowering {
@@ -63,6 +71,7 @@ final class WriterMetaLineEndLowering {
 	private static final LONE_BREAK_META: String = 'metaLineEndBreakIf';
 	private static final WEIGHT_META: String = 'metaLineEndWeight';
 	private static final TRIVIA_META: String = ':trivia';
+	private static final RUN_MAX_META: String = 'metaLineEndRunMax';
 
 	/**
 	 * The runtime locals of a metadata run under its knob `raw`: `_metaFit` is `1` for one simple element, which keeps the
@@ -73,7 +82,8 @@ final class WriterMetaLineEndLowering {
 	 * it shares its line with a short one before it, or `tests.loneBreak` when it stands alone. A run holding a comment
 	 * (`tests.broken`) is never fit, nor is a lone element when `tests.loneBreak` holds. Under the cap `tests.weigh` names,
 	 * a segment that weighs over it is not short, and a lone element or a last row that would weigh over it with the
-	 * declaration's tail leaves the declaration's line, so the layout is read off the weights and never off the source.
+	 * declaration's tail leaves the declaration's line, so the layout is read off the weights and never off the source;
+	 * a run over the cap on its own weight has no short element and no lone element on the declaration's line.
 	 * `pred` is `simplePred`'s answer. `_metaFit` stays assignable for `fitInlineCapExpr`, which reads the element once it is
 	 * written.
 	 */
@@ -113,7 +123,7 @@ final class WriterMetaLineEndLowering {
 				name: '_metaShort',
 				type: macro : Array<Bool>,
 				expr: macro _metaFitRaw == 2
-					? anyparse.format.MetadataLineEndPolicy.weighShort([ for (_t in $arr) $short ], _metaWeights, _metaMax)
+					? anyparse.format.MetadataLineEndPolicy.weighShort([ for (_t in $arr) _metaRunFits && $short ], _metaWeights, _metaMax)
 					: [],
 				isFinal: true
 			},
@@ -128,7 +138,8 @@ final class WriterMetaLineEndLowering {
 			{
 				name: '_metaFit',
 				type: macro : Int,
-				expr: macro _metaFitRaw == 1 && !anyparse.format.MetadataLineEndPolicy.rowCarries([true], _metaWeights, _metaTail, _metaMax)
+				expr: macro _metaFitRaw == 1
+					&& (!_metaRunFits || !anyparse.format.MetadataLineEndPolicy.rowCarries([true], _metaWeights, _metaTail, _metaMax))
 					? 0 : _metaFitRaw,
 				isFinal: false
 			},
@@ -416,7 +427,14 @@ final class WriterMetaLineEndLowering {
 			case EField(owner, _): { expr: ECall(AstPredLowering.predFnExpr(rootTypePath, trivia, false, names[2]), [owner]), pos: pos };
 			case _: Context.fatalError('WriterLowering: @:fmt($WEIGHT_META) needs a run read as a field of its struct', pos);
 		};
-		return { weight: weight, tail: tail, max: WriterLoweringSupport.optFieldAccess(names[1]) };
+		final runKnob: Null<String> = MetaInspect.fmtReadString(field, RUN_MAX_META);
+		final runMax: Expr = runKnob == null ? macro 0 : WriterLoweringSupport.optFieldAccess(runKnob);
+		return {
+			weight: weight,
+			tail: tail,
+			max: WriterLoweringSupport.optFieldAccess(names[1]),
+			runMax: runMax
+		};
 	}
 
 	/**
@@ -520,9 +538,10 @@ final class WriterMetaLineEndLowering {
 	}
 
 	/**
-	 * The locals `fitDecls` weighs a run `arr` by under `weigh`: the cap `_metaMax`, each element's weight `_metaWeights`
-	 * (empty while the run is not fit or has no cap) and `_metaTail`, what the declaration carries on its line; no cap and no
-	 * weights for a site that names no weight.
+	 * The locals `fitDecls` weighs a run `arr` by under `weigh`: the cap `_metaMax`, the cap on the run alone `_metaRunMax`,
+	 * each element's weight `_metaWeights` (empty while the run is not fit or has neither cap), whether the run keeps within
+	 * its own cap `_metaRunFits` and `_metaTail`, what the declaration carries on its line; no cap and no weights for a site
+	 * that names no weight.
 	 */
 	private static function weighVars(weigh: Null<FitWeigh>, arr: Expr): Array<Var> {
 		final weight: Null<Expr> = weigh?.weight;
@@ -535,9 +554,23 @@ final class WriterMetaLineEndLowering {
 				isFinal: true
 			},
 			{
+				name: '_metaRunMax',
+				type: macro : Int,
+				expr: weigh?.runMax ?? macro 0,
+				isFinal: true
+			},
+			{
 				name: '_metaWeights',
 				type: macro : Array<Int>,
-				expr: weight == null ? macro [] : macro _metaFitRaw > 0 && _metaMax > 0 ? [ for (_t in $arr) $weight ] : [],
+				expr: weight == null
+					? macro []
+					: macro _metaFitRaw > 0 && (_metaMax > 0 || _metaRunMax > 0) ? [ for (_t in $arr) $weight ] : [],
+				isFinal: true
+			},
+			{
+				name: '_metaRunFits',
+				type: macro : Bool,
+				expr: macro anyparse.format.MetadataLineEndPolicy.runFits(_metaWeights, _metaRunMax),
 				isFinal: true
 			},
 			{

@@ -50,7 +50,7 @@ typedef HxMemberDecl = {
 	@:tryparse
 	@:fmt(metaLineEndSimple('metadataIsSimple'), metaLineEndShort('metadataIsShort'), metaLineEndInlineMax('metadataInlineMaxLength'),
 		metaLineEndBreakIf('modifiersLeadWithComplexRegion', 'modifiersLeadWithRegion'),
-		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight', 'memberTailWeight'))
+		metaLineEndWeight('metadataWeight', 'metadataInlineMaxWeight', 'memberTailWeight'), metaLineEndRunMax('metadataRunMaxWeight'))
 	@:fmt(metaLineEndPolicy('metadataOtherLineEnd'),
 		metaLineEndIfCtor('member', 'metadataVarLineEnd', 'VarMember', 'FinalMember', 'VarSemiCondInitMember'),
 		metaLineEndIfCtor('member', 'metadataFunctionLineEnd', 'FnMember', 'FinalModifiedMember', 'CondNameFnMember', 'CondSigFnMember'))

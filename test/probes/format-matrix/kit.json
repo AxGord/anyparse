@@ -35,6 +35,8 @@
 		"headelse/HeadElse.hx": "class HeadElse {\n\tstatic function f(ready: Bool, cond: Bool, a: Null<String>, v: Int): Void {\n\t\tfinal r = ready ? 'empty' : cond // why\n\t\t\t? 'one'\n\t\t\t: 'two';\n\t\tfinal r2 = a != null ? 1 : switch v {\n\t\t\tcase 1: 2;\n\t\t\tcase _: 3;\n\t\t};\n\t\ttrace(r + r2);\n\t}\n}\n",
 		"metaweight/hxformat.json": "{ \"lineEnds\": { \"metadataType\": \"fit\", \"metadataFunction\": \"fit\", \"metadataVar\": \"fit\", \"metadataOther\": \"fit\", \"metadataInlineMaxWeight\": 5 } }\n",
 		"metaweight/W.hx": "@:a(x - 1) @:b(y - 1)\nfunction top():Void g();\n\nfunction g():Void {}\n\nclass W {\n\tvar log:Array<String> = [];\n\n\t@:listen(keys - 1) @:listen(keys - 2)\n\tprivate function key():Void log.push('key');\n\n\t@:listen(keys - 1)\n\t@:listen(keys - 2) private function key2():Void log.push('key');\n\n\t@:a(f()) @:b(g())\n\tvar x:Int;\n\n\t@:listen(keys - 1)\n\t// c\n\t@:listen(keys - 2)\n\tprivate function key3():Void log.push('key');\n\n\t@:a @:b @:c @:d @:e @:f function many() {}\n\n\t@:a\n\t@:b\n\t@:c\n\t@:d\n\t@:e\n\t@:f\n\tfunction many2() {}\n\n\t@:keep\n\tpublic final function sfn():Void trace(1);\n}\n",
+		"metaruncap/hxformat.json": "{\"lineEnds\": {\"metadataType\":\"fit\",\"metadataFunction\":\"fit\",\"metadataVar\":\"fit\",\"metadataOther\":\"fit\",\"metadataRunMaxWeight\":2,\"metadataInlineMaxWeight\":5}}\n",
+		"metaruncap/R.hx": "@:a @:op(a()) class R {\n\t@:a @:b var x:Int;\n\t@:a @:b @:c var y:Int;\n\n\tfunction f():Void {\n\t\t@:a @:b @:c var z = 1;\n\t}\n\n\t@:listen(k - 1) function g():Void h();\n\n\t@:listen(k - 1) @:b function g2():Void h();\n\n\t@:a /* c */ @:b @:c function g3():Void h();\n\n\tfunction h():Void {}\n}\n",
 		"widetail/hxformat.json": "{\"indentation\": {\"character\": \"tab\", \"tabWidth\": 4}, \"wrapping\": {\"maxLineLength\": 80, \"objectLiteral\": {\"defaultWrap\": \"ignore\", \"rules\": [{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}]}, \"arrayWrap\": {\"defaultWrap\": \"ignore\", \"rules\": [{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}]}}, \"sameLine\": {\"ternaryTailBlockMaxThenLength\": 20}}\n",
 		"widetail/WideTail.hx": "class WideTail {\n\tstatic function call(x:Int, o:Dynamic):Void {}\n\n\tstatic function f(p:Dynamic):Array<Dynamic> {\n\t\tvar a = p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName};\n\t\tcall(1, p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName});\n\t\ttrace(a);\n\t\treturn p == null ? [] : [p.fileName, p.customParams, p.methodName, p.className, p.lineNumberxxxxxxx];\n\t}\n}\n"
 	},
@@ -862,6 +864,38 @@
 			"expect": {
 				"exit": 0,
 				"out": "bd6fd5d0aea774d8",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
+				"onePass": true,
+				"commentsKept": true
+			}
+		},
+		{
+			"name": "metaruncap/R.hx",
+			"note": "hxq fmt under lineEnds.metadata* fit with metadataRunMaxWeight 2 and metadataInlineMaxWeight 5: a run weighing more than 2 on its own goes one metadata per line whatever the declaration (three atoms before a var, a call metadata with an atom before a class, an expression metadata with an atom before a one-liner), a run within it stays on its line; a local var's run is not weighed and a run holding a comment is not fit; an engine without the key keeps the overweight runs joined; the output compiles",
+			"fixpoint": "metaruncap/R.hx",
+			"argv": [
+				"hxq",
+				"fmt",
+				"metaruncap/R.hx"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"metaruncap",
+					"--no-output",
+					"R"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "3706ed33ba33e962",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14",
 				"compiles": [

@@ -734,6 +734,31 @@ key that is not `fit`.
 private function key():Void log.push('key'); // 2 + 2 + 2 over 5: its own line
 ```
 
+### A weight limit for the run alone: `lineEnds.metadataRunMaxWeight`
+
+An integer, not part of haxe-formatter's schema. Under `fit` on the four `metadata*` keys, the metadata of a run are
+weighed as `metadataInlineMaxWeight` weighs them, and only they: what the declaration carries on its line is not
+counted. A run that weighs more than the limit goes one metadata per line, and a lone metadata that does takes a line
+of its own, whatever the declaration is. A run within the limit is placed as `fit` and `metadataInlineMaxWeight` place
+it, so the two keys combine: this one caps the run, that one each line the run joins. A run holding a comment is
+not `fit`, so it is not weighed either. Unset or `0` is no limit; a local `var` is not weighed, and nothing changes for
+a key that is not `fit`.
+
+```json
+{ "lineEnds": { "metadataType": "fit", "metadataFunction": "fit", "metadataRunMaxWeight": 2, "metadataInlineMaxWeight": 5 } }
+```
+
+```haxe
+@:from public static inline function fromInt(v:Int):T return '$v'; // run 1, line 1 + 2: joined
+
+@:forward(dispose) @:nullSafety abstract A(B) { // run 2: joined
+
+@:structAccess // run 3 over 2: one per line
+@:include('x')
+@:native('ns::x')
+extern class X {
+```
+
 ## Metadata as written: `lineEnds.metadata*: none`
 
 `none` adds no break after a metadata, on all four `metadata*` keys and on a local `var`. Metadata written on one line

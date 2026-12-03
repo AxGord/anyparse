@@ -907,6 +907,22 @@
 			"method": "singleLine",
 			"force": "d != null",
 			"note": "every member counts as one line, so a function too wide for the line joins a run of one-liners"
+		},
+		{
+			"name": "M-META-RUN-CAP-ZERO-CAPS",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "runFits",
+			"find": "if (max <= 0) return true;",
+			"replace": "if (max < 0) return true;",
+			"note": "a run weight cap of 0 caps every run instead of none"
+		},
+		{
+			"name": "M-META-RUN-CAP-AT-CAP-BREAKS",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "runFits",
+			"find": "return run <= max;",
+			"replace": "return run < max;",
+			"note": "a run weighing exactly its cap breaks one per line"
 		}
 	]
 }
