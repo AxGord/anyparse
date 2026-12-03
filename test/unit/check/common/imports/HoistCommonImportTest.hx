@@ -785,6 +785,27 @@ class HoistCommonImportTest extends Test {
 		#end
 	}
 
+	/** With no sink threshold set, the sink bound is half the hoist one: a share the fixed default kept now goes back. */
+	@:pin('control')
+	@:killer('M-SINK-DERIVED-FIXED')
+	public function testTheSinkBoundDefaultsToHalfTheHoistThreshold(): Void {
+		Assert.equals('src/aqq/import.hx:qqz.Rqqwwee', sunkWithTwoReaders('"threshold": 100'));
+	}
+
+	/** A sink threshold set at a site is the bound there, whatever the hoist threshold halves to. */
+	@:pin('control')
+	@:killer('M-SINK-EXPLICIT-IGNORED')
+	public function testAnExplicitSinkThresholdOverridesTheDerivedOne(): Void {
+		Assert.equals('', sunkWithTwoReaders('"threshold": 100, "sinkThreshold": 30'));
+	}
+
+	/** An odd half rounds down: 81 gives 40, and a share of 40 is not below it, so the statement stays. */
+	@:pin('control')
+	@:killer('M-SINK-DERIVED-ROUND-UP')
+	public function testTheDerivedSinkBoundRoundsDown(): Void {
+		Assert.equals('', sunkWithTwoReaders('"threshold": 81'));
+	}
+
 	/** `tree` with this rule's own fix applied — the ambient sources it writes, and the modules without what it lifted. */
 	private function applied(tree: Array<TreeFile>): Array<TreeFile> {
 		#if (sys || nodejs)
@@ -926,6 +947,21 @@ class HoistCommonImportTest extends Test {
 		final plugin: GrammarPlugin = new HaxeQueryPlugin();
 		final rule: HoistCommonImport = new HoistCommonImport();
 		return rule.crossFileFix(files, CheckFixture.violationsIn(rule, files, plugin), plugin);
+	}
+
+	/** The SINK_TREE with a second reader of the statement, under a rule config: two modules of five read it. */
+	private function sunkWithTwoReaders(options: String): String {
+		return sunk(
+			SINK_TREE.map(entry ->
+				entry.name == 'src/aqq/TwoQq.hx'
+					? { name: entry.name, source: 'package aqq;\n\nclass TwoQq {\n\n\tvar a:Rqqwwee;\n\n}\n' }
+					: entry
+			)
+				.concat([{
+					name: 'apq.json',
+					source: '{ "rules": { "hoist-common-import": { $options } } }\n'
+				}])
+		);
 	}
 
 	/** `path` without the fixture root prefix. */

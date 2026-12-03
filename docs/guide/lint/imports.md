@@ -39,7 +39,7 @@ The share is counted per directory against the modules the ambient source would 
 `import.hx` files and what they inherit from a parent counted in. A statement is a candidate when it
 stands in at least `threshold` percent of those modules (default `50`) and the directory holds at
 least `minModules` modules (default `3`); an ambient statement read by fewer than `sinkThreshold`
-percent (default `25`, always below `threshold`) goes back into its readers. A `using` is a
+percent (default: half of `threshold`, rounded down, so `25` at the default `50`; an explicit value counts only below `threshold`) goes back into its readers. A `using` is a
 candidate only when it is on `usingAllowList` (default `StringTools`, `Lambda`), because moving a
 `using` changes its rank among the module's own `using` lines.
 

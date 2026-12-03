@@ -175,11 +175,11 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	public static inline final DEFAULT_MIN_MODULES: Int = 3;
 
 	/**
-	 * The share of a directory's modules BELOW which an ambient statement goes back into the modules that read
-	 * it, as a percentage. Only a value strictly below the hoist threshold is honoured, so no share is ever on
-	 * both sides and the two directions cannot move one statement back and forth.
+	 * The divisor of the hoist threshold that gives the sink threshold when none is configured, rounded down: the
+	 * sink bound follows the hoist bound and stays strictly below it, so no share is ever on both sides and the
+	 * two directions cannot move one statement back and forth.
 	 */
-	public static inline final DEFAULT_SINK_THRESHOLD: Int = 25;
+	private static inline final SINK_DIVISOR: Int = 2;
 
 	private static inline final RULE_ID: String = 'hoist-common-import';
 
@@ -329,7 +329,7 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		final governed: Array<String> = ctx.governedAt[site] ?? [];
 		if (info == null || info.imports.length == 0) return;
 		final cfg: LintConfig = LintConfig.resolveWith(_resolveConfig, site);
-		final sink: Int = cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY) ?? DEFAULT_SINK_THRESHOLD;
+		final sink: Int = sinkThresholdAt(cfg);
 		if (governed.length < (cfg.intOption(RULE_ID, MIN_MODULES_KEY) ?? DEFAULT_MIN_MODULES)) return;
 		if (sink >= (cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD)) return;
 		final readers: Null<Array<Array<String>>> = UnusedImport.ambientReaders(info, plugin, report);
@@ -966,6 +966,14 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 				simple: simple,
 				names: names
 			};
+	}
+
+	/** The sink bound at one site: its own `sinkThreshold`, else the hoist threshold divided down, so the two stay one setting apart. */
+	private static function sinkThresholdAt(cfg: LintConfig): Int {
+		return
+			cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY) ?? Std.int(
+				(cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD) / SINK_DIVISOR
+			);
 	}
 
 }

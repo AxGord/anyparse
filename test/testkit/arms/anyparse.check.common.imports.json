@@ -499,6 +499,30 @@
 			"find": "'unused import \\'${imp.raw}\\' $MSG_ORACLE_ONLY'",
 			"replace": "'unused import \\'${imp.raw}\\''",
 			"note": "an import whose module aliases a type outside the scope is a SAFE deletion, so --no-oracle --fix removes the statement that binds a bare constructor of that type and the build breaks"
+		},
+		{
+			"name": "M-SINK-DERIVED-FIXED",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "sinkThresholdAt",
+			"find": "/ SINK_DIVISOR",
+			"replace": "/ SINK_DIVISOR * 0 + 25",
+			"note": "the unset sink bound is a fixed share whatever the hoist threshold is, so a config that moves the hoist threshold leaves the sink one where it was"
+		},
+		{
+			"name": "M-SINK-EXPLICIT-IGNORED",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "sinkThresholdAt",
+			"find": "cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY) ?? Std.int(",
+			"replace": "Std.int(",
+			"note": "a sinkThreshold set at a site is never read, so the bound is always the one derived from the hoist threshold"
+		},
+		{
+			"name": "M-SINK-DERIVED-ROUND-UP",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "sinkThresholdAt",
+			"find": "?? Std.int(",
+			"replace": "?? Math.ceil(",
+			"note": "an odd hoist threshold derives a sink bound rounded up, one share above the half, so a share equal to the half is sunk"
 		}
 	]
 }
