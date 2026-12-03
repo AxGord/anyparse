@@ -1,18 +1,23 @@
 package anyparse.grammar.haxe.query;
 
 import anyparse.grammar.haxe.expr.HxExpr;
+import anyparse.grammar.haxe.meta.HxMetadata;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
 import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import anyparse.query.Constructs.Logical;
 
 /**
  * Typed trivia-mode Haxe operator expressions made from their operands: the one answer to "how is a Haxe null test,
- * null coalescing, logical junction, ternary or integer literal built as a typed node". Each is the plain grammar node lifted
+ * null coalescing, logical junction, ternary, cast, annotated expression or
+ * integer literal built as a typed node". Each is the plain grammar node lifted
  * by the generated `Converters.rawToPaired_HxExpr`, its operands then put in place, so the operator trivia keeps its
  * no-source default and the writer lays it out by its own policy.
  */
 @:nullSafety(Strict)
 final class HaxeOperatorNodes {
+
+	/** The metadata that makes an assignment to a property write the property's storage directly, past its set-accessor. */
+	private static final BYPASS_META: String = '@:bypassAccessor';
 
 	/** The literal of the absent value. */
 	public static inline function nullExpr(): HxExprT {
@@ -85,6 +90,19 @@ final class HaxeOperatorNodes {
 			case CastExpr(_): CastExpr(operand);
 			case _: made;
 		};
+	}
+
+	/** `value`, an assignment to a property, marked to write the property's storage directly, past its set-accessor. */
+	public static function bypassingExpr(value: HxExprT): HxExprT {
+		final made: HxExprT = Converters.rawToPaired_HxExpr(
+			HxExpr.MetaExpr({ meta: HxMetadata.Meta(BYPASS_META), expr: HxExpr.BoolLit(true) })
+		);
+		switch made {
+			case MetaExpr(annotated):
+				annotated.expr = value;
+			case _:
+		}
+		return made;
 	}
 
 }

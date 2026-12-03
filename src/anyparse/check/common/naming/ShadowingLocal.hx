@@ -1,5 +1,6 @@
 package anyparse.check.common.naming;
 
+import anyparse.query.Constructs;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.LexicalRegions.LexRegionKind;
 import anyparse.query.MemberKinds;
@@ -613,8 +614,8 @@ final class ShadowingLocal extends RuleBase {
 			|| !declaratorPrefixOnly(site, span, initSpan, name, innerType)
 		)
 			return null;
-		final edit: FixEdit = { span: new Span(span.from, initSpan.from), text: '$name = ' };
-		return rebindsToHidden(site, edit, name, span, outerSpan, hits) ? edit : null;
+		final edit: Null<FixEdit> = assignmentOf(site, name, new Span(span.from, initSpan.from));
+		return edit != null && rebindsToHidden(site, edit, name, span, outerSpan, hits) ? edit : null;
 	}
 
 	/**
@@ -707,6 +708,13 @@ final class ShadowingLocal extends RuleBase {
 			if (nestedFunctionRebinds(child, name, seams)) return true;
 		}
 		return false;
+	}
+
+	/** The edit turning the declaration head at `head` into what assigns its value to `name`; null when the grammar gives none. */
+	private static function assignmentOf(site: FixFile, name: String, head: Span): Null<FixEdit> {
+		final build: Null<Constructs> = site.plugin.constructs();
+		final target: Null<Built> = build?.reference(name);
+		return target == null ? null : build?.assigningTo(target, head);
 	}
 
 }

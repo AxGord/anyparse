@@ -8,6 +8,7 @@ import anyparse.check.LintConfig;
 import anyparse.check.scan.CheckScan;
 import anyparse.query.AccessorClause;
 import anyparse.query.CanonicalEdit;
+import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
 import anyparse.query.FieldRefScan;
 import anyparse.query.FieldRename;
@@ -585,6 +586,7 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 			return edit == null ? null : [edit];
 		}
 		if (c.selfBacked) return buildSelfBackedFix(cls, source, c.clauseSpan, c.clauseText, c.deletedAccessors, c.metaSpan);
+		final build: Null<Constructs> = plugin.constructs();
 		final edits: Array<{ span: Span, text: String }> = [{ span: c.clauseSpan, text: c.clauseText }];
 		final initSpan: Null<Span> = if (c.ctorInit != null)
 			c.ctorInit.rhsSpan
@@ -593,9 +595,9 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 		else
 			null;
 		if (initSpan != null) {
-			final semi: Int = propSpan.to - 1;
-			if (semi < 0 || semi >= source.length || source.fastCodeAt(semi) != ';'.code) return null;
-			edits.push({ span: new Span(semi, semi), text: ' = ${source.substring(initSpan.from, initSpan.to)}' });
+			final initial: Null<FixEdit> = initialValueEdit(build, source, propSpan, initSpan);
+			if (initial == null) return null;
+			edits.push(initial);
 		}
 		final deleted: Array<{ node: QueryNode, span: Span }> = [];
 		for (acc in c.deletedAccessors) {
@@ -616,7 +618,7 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 		for (e in renames) edits.push(e);
 		return if (!appendRemovalEdits(edits, source, cls, deleted, c.fieldNode, c.ctorInit))
 			null
-		else if (BackingFieldRefs.applyBypassMarks(c.bypassStmts, edits))
+		else if (BackingFieldRefs.applyBypassMarks(c.bypassStmts, edits, build))
 			edits
 		else
 			null;
@@ -1311,6 +1313,17 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 			name != null
 				&& (idx.subtypes.subtypeReferencesField(owner, name) || MemberWriteScan.accessGrantMayReference(owner, name, idx, plugin));
 		});
+	}
+
+	/**
+	 * The edit giving the property declared at `propSpan` the value written at `initSpan`, copied as it stands; null when the
+	 * declaration does not close with `;` or `build` gives no initial value.
+	 */
+	private static function initialValueEdit(build: Null<Constructs>, source: String, propSpan: Span, initSpan: Span): Null<FixEdit> {
+		final semi: Int = propSpan.to - 1;
+		if (semi < 0 || semi >= source.length || source.fastCodeAt(semi) != ';'.code) return null;
+		final value: Null<Built> = build?.copied(source, initSpan, Expression);
+		return value == null ? null : build?.withInitialValue(semi, value);
 	}
 
 }

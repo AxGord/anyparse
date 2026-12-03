@@ -496,6 +496,22 @@
 			"find": "forbidMods: HANDLER_EXEMPT_MODS.copy()",
 			"replace": "forbidMods: []",
 			"note": "an override of a supertype onX listener is reported as a name the project chose"
+		},
+		{
+			"name": "M-SHADOWING-LOCAL-ASSIGNMENT-SPELLED",
+			"type": "anyparse.check.common.naming.ShadowingLocal",
+			"method": "assignmentOf",
+			"find": "build?.assigningTo(target, head)",
+			"replace": "{ span: head, text: target.text }",
+			"note": "the assignment head is written without asking the grammar, so a grammar that assigns nothing still gets an edit"
+		},
+		{
+			"name": "M-NAMING-QUALIFIER-SPELLED",
+			"type": "anyparse.check.common.naming.NamingRenames",
+			"method": "qualifyCapturedEdits",
+			"find": "build?.selfMember(newName)",
+			"replace": "build?.copied(newName, new Span(0, newName.length), Expression)",
+			"note": "the captured name is repaired without asking the grammar to reach the member through the instance, so a grammar that reaches none still gets the rename"
 		}
 	]
 }

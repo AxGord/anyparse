@@ -8,6 +8,7 @@ import anyparse.check.scan.CheckScan;
 import anyparse.check.scan.ConstantFieldScan;
 import anyparse.check.scan.NullFlow;
 import anyparse.check.scan.OperandBinder;
+import anyparse.query.Constructs;
 import anyparse.query.MemberKinds;
 import anyparse.query.SymbolIndex;
 
@@ -213,7 +214,9 @@ final class DefaultRepeatedArgument extends RuleBase implements DefaultOff imple
 			final span: Null<Span> = v.span;
 			if (span == null) continue;
 			final plan: Null<Plan> = _plans['${v.file}:${span.from}'];
-			if (plan != null) out.push(slices(plan));
+			// A grammar that gives no parameter a default value offers no fix.
+			final edits: Null<Array<CrossFileEdits>> = plan == null ? null : slices(plan, plugin.constructs());
+			if (edits != null) out.push(edits);
 		}
 		return out;
 	}
@@ -266,12 +269,15 @@ final class DefaultRepeatedArgument extends RuleBase implements DefaultOff imple
 	}
 
 	/** One plan's edits, grouped by the file each falls in. */
-	private static function slices(plan: Plan): Array<CrossFileEdits> {
+	private static function slices(plan: Plan, build: Null<Constructs>): Null<Array<CrossFileEdits>> {
+		final constant: Null<Built> = build?.copied(plan.constant, new Span(0, plan.constant.length), Expression);
+		final declared: Null<FixEdit> = constant == null ? null : build?.withDefaultValue(plan.paramEnd, constant);
+		if (declared == null) return null;
 		final byFile: Map<String, Array<{ span: Span, text: String }>> = [];
 		inline function add(file: String, edit: FixEdit): Void {
 			byFile.push(file, edit);
 		}
-		add(plan.declFile, { span: new Span(plan.paramEnd, plan.paramEnd), text: ' = ${plan.constant}' });
+		add(plan.declFile, declared);
 		for (site in plan.sites) add(site.file, { span: new Span(site.cutFrom, site.cutTo), text: '' });
 		return [ for (file => edits in byFile) { file: file, edits: edits } ];
 	}

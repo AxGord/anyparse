@@ -802,6 +802,76 @@ final class HaxeConstructs implements Constructs {
 			: _parseBack.rooted(written.substring(0, held.from) + operand.text + written.substring(held.to), Expression, [castKind]);
 	}
 
+	public function withInitialValue(at: Int, value: Built): Null<FixEdit> {
+		final type: Null<Built> = typeRef(PROBE_NAME);
+		final held: Null<Built> = reference(PROBE_NAME);
+		final declared: Null<Built> = type == null || held == null ? null : member([], Variable, PROBE_NAME, type, held);
+		if (declared == null) return null;
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(declared.text, Member);
+		return nodes == null || nodes.length != 1 ? null : HaxeAscription.valued(this, declared.text, nodes[0], nodes[0], value, at);
+	}
+
+	public function withDefaultValue(at: Int, value: Built): Null<FixEdit> {
+		final type: Null<HxTypeT> = HaxeNodes.typeOf(PROBE_NAME);
+		final held: Null<HxExprT> = HaxeNodes.valueOf(PROBE_NAME);
+		final written: Null<String> = type == null || held == null
+			? null
+			: HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl(
+				[],
+				HaxeDeclarationNodes.defaulted(
+					HaxeNodes.method(PROBE_NAME, [{ name: PROBE_NAME, type: type }], null, HaxeNodes.noBody()), held
+				)
+			));
+		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
+		final param: Null<QueryNode> = nodes == null || nodes.length != 1
+			? null
+			: nodes[0].children.find(child -> HaxeParseBack.PARAMETER.contains(child.kind));
+		return written == null || nodes == null || param == null ? null : HaxeAscription.valued(this, written, nodes[0], param, value, at);
+	}
+
+	public function bypassingAccessor(at: Int): Null<FixEdit> {
+		final target: Null<HxExprT> = HaxeNodes.valueOf(PROBE_NAME);
+		final source: Null<HxExprT> = HaxeNodes.valueOf(PROBE_NAME);
+		final written: Null<Built> = target == null || source == null
+			? null
+			: statement(
+				HaxeNodes.exprStmt(HaxeOperatorNodes.bypassingExpr(HaxeNodes.assignExpr(target, null, source))),
+				HaxeParseBack.EXPRESSION_STATEMENT
+			);
+		if (written == null) return null;
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(written.text, Statement);
+		if (nodes == null || nodes.length != 1) return null;
+		final marked: Null<QueryNode> = nodes[0].children.length == 1 ? nodes[0].children[0] : null;
+		final annotated: Array<String> = _plugin.refShape().prefixAnnotationKinds ?? [];
+		if (marked == null || !annotated.contains(marked.kind) || marked.children.length != 2) return null;
+		final mark: QueryNode = marked.children[0];
+		final assigned: QueryNode = marked.children[1];
+		// What leads the assignment in is the annotation and the gap the writer leaves after it.
+		final text: Null<String> = ANNOTATION_KINDS.contains(mark.kind) && HaxeParseBack.ASSIGN.contains(assigned.kind)
+			? piece(written.text, nodes[0], mark.span?.from, assigned.span?.from)
+			: null;
+		return text == null ? null : { span: new Span(at, at), text: text };
+	}
+
+	public function assigningTo(target: Built, head: Span): Null<FixEdit> {
+		final held: Null<Built> = reference(PROBE_NAME);
+		final assigned: Null<Built> = held == null ? null : assignment(target, held);
+		if (assigned == null) return null;
+		final nodes: Null<Array<QueryNode>> = _parseBack.slot(assigned.text, Statement);
+		if (nodes == null || nodes.length != 1) return null;
+		final written: Null<QueryNode> = nodes[0].children.length == 1 ? nodes[0].children[0] : null;
+		final value: Null<QueryNode> = written == null || written.children.length != 2 ? null : written.children[1];
+		// The statement's text ahead of the assigned value is what makes the value assigned to `target`.
+		final text: Null<String> = value == null ? null : piece(assigned.text, nodes[0], nodes[0].span?.from, value.span?.from);
+		return text == null ? null : { span: head, text: text };
+	}
+
+	public function selfMember(name: String): Null<Built> {
+		final self: Null<String> = _plugin.refShape().selfReferenceText;
+		final receiver: Null<Built> = self == null ? null : copied(self, new Span(0, self.length), Expression);
+		return receiver == null ? null : qualified(receiver, name);
+	}
+
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
 	private function accessorOf(
 		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>

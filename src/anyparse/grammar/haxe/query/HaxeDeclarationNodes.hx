@@ -15,7 +15,9 @@ import anyparse.grammar.haxe.trivia.Pairs.HxAnonFieldBodyT;
 import anyparse.grammar.haxe.trivia.Pairs.HxAnonFieldT;
 import anyparse.grammar.haxe.trivia.Pairs.HxAnonMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxAnonVarBodyT;
+import anyparse.grammar.haxe.trivia.Pairs.HxClassMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxDeclT;
+import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import anyparse.grammar.haxe.trivia.Pairs.HxHeritageClauseT;
 import anyparse.grammar.haxe.trivia.Pairs.HxModuleT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeArgT;
@@ -230,6 +232,19 @@ final class HaxeDeclarationNodes {
 			case _:
 		}
 		return wrapped;
+	}
+
+	/** `method` with its first parameter given the default value `value`; a member that is no method with a parameter stays as it is. */
+	public static function defaulted(method: HxClassMemberT, value: HxExprT): HxClassMemberT {
+		switch method {
+			case FnMember(decl) if (decl.params.length > 0):
+				switch decl.params[0].node {
+					case Required(slot): slot.defaultValue = value;
+					case _:
+				}
+			case _:
+		}
+		return method;
 	}
 
 	/** Whether `field` is stated in the short form, a name with its type. */

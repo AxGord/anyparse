@@ -124,7 +124,6 @@ class BuildMacroMetaSeamTest extends Test {
 
 		'src/anyparse/query/AllowGrants.hx' => ['@:allow'],
 		'src/anyparse/check/common/members/TrivialGetter.hx' => ['@:isVar'],
-		'src/anyparse/check/common/members/BackingFieldRefs.hx' => ['@:bypassAccessor'],
 		'src/anyparse/check/common/members/RedundantBypassAccessor.hx' => ['@:bypassAccessor'],
 		'src/anyparse/check/common/members/RedundantIsVar.hx' => ['@:isVar'],
 		'src/anyparse/check/scan/PropertyStorage.hx' => ['@:bypassAccessor'],

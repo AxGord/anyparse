@@ -223,6 +223,9 @@ interface Constructs {
 	/** The member `name` of `owner`, a type or a value. */
 	public function qualified(owner: Built, name: String): Null<Built>;
 
+	/** The member `name` of the instance the code runs in, reached through the grammar's reference to it; null where it has none. */
+	public function selfMember(name: String): Null<Built>;
+
 	/** The value named `name`, read as an expression. Null when `name` is no identifier. */
 	public function reference(name: String): Null<Built>;
 
@@ -488,5 +491,29 @@ interface Constructs {
 	 * followed by `type` and the list's separator, so the arguments already written follow; `type` stays as written.
 	 */
 	public function withTypeArgument(open: Int, type: Built): Null<FixEdit>;
+
+	/**
+	 * The edit at `at`, just past a variable's name or its type, giving the
+	 * variable the initial value `value`, an expression; `value` stays as written.
+	 */
+	public function withInitialValue(at: Int, value: Built): Null<FixEdit>;
+
+	/**
+	 * The edit at `at`, just past a parameter's name or its type, giving the parameter the default value `value`, an
+	 * expression; `value` stays as written. The role is a parameter's, not a variable's: a grammar may lead the two in differently.
+	 */
+	public function withDefaultValue(at: Int, value: Built): Null<FixEdit>;
+
+	/**
+	 * The edit at `at`, where an assignment to a property starts, making it write the property's storage directly, past the
+	 * property's set-accessor. Null where the grammar marks no such write.
+	 */
+	public function bypassingAccessor(at: Int): Null<FixEdit>;
+
+	/**
+	 * The edit turning `head`, the head of a variable declaration that ends where its initial value starts, into what makes
+	 * that value assigned to `target`, an expression; the value stays as written.
+	 */
+	public function assigningTo(target: Built, head: Span): Null<FixEdit>;
 
 }

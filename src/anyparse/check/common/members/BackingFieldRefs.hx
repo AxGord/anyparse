@@ -3,6 +3,7 @@ package anyparse.check.common.members;
 import anyparse.check.Check.CrossFileEdits;
 import anyparse.check.scan.CheckScan;
 import anyparse.query.CondRegionScan;
+import anyparse.query.Constructs;
 import anyparse.query.FieldRefScan;
 import anyparse.query.OccurrenceScan;
 import anyparse.query.ParseGate;
@@ -64,25 +65,30 @@ final class BackingFieldRefs {
 	}
 
 	/**
-	 * Prefix each statement-level bypass write in `bypassStmts` with `@:bypassAccessor ` — on the
+	 * Prefix each statement-level bypass write in `bypassStmts` with the mark `build` makes it
+	 * write the storage past the set-accessor with (`@:bypassAccessor ` in Haxe) — on the
 	 * collapsed `(default, set)` property such a write is a DIRECT physical field write, so the
 	 * marker preserves the pre-collapse semantics exactly. When a backing-field rename already
 	 * replaces the statement's first token (a bare `_x` write target, at the same offset), the
 	 * marker is FOLDED into that rename's replacement text instead of emitted as a separate
 	 * zero-width edit — a zero-width insert coinciding with the rename's start is dropped by
 	 * `dropContainedEdits`. A `this._x` write starts before its renamed name token, so its marker
-	 * is a standalone insert. Returns false only on an unspanned statement the fix cannot place.
+	 * is a standalone insert. Returns false on an unspanned statement the fix cannot place, or
+	 * when `build` gives no such mark.
 	 */
-	public static function applyBypassMarks(bypassStmts: Array<QueryNode>, edits: Array<{ span: Span, text: String }>): Bool {
+	public static function applyBypassMarks(
+		bypassStmts: Array<QueryNode>, edits: Array<{ span: Span, text: String }>, build: Null<Constructs>
+	): Bool {
 		for (stmt in bypassStmts) {
 			final span: Null<Span> = stmt.span;
-			if (span == null) return false;
+			final mark: Null<FixEdit> = span == null ? null : build?.bypassingAccessor(span.from);
+			if (span == null || mark == null) return false;
 			final at: Int = span.from;
 			final folded: Null<{ span: Span, text: String }> = edits.find(e -> e.span.from == at && e.span.to > at);
 			if (folded != null)
-				folded.text = '@:bypassAccessor ${folded.text}';
+				folded.text = mark.text + folded.text;
 			else
-				edits.push({ span: new Span(at, at), text: '@:bypassAccessor ' });
+				edits.push(mark);
 		}
 		return true;
 	}
@@ -135,6 +141,9 @@ final class BackingFieldRefs {
 	): Null<Array<CrossFileEdits>> {
 		final distinctive: Bool = isDistinctiveName(field);
 		final shape: RefShape = plugin.refShape();
+		// A bare reference a local of the property's name shadows is renamed to the property reached through the instance.
+		final shadowed: Null<Built> = plugin.constructs()?.selfMember(propName);
+		if (shadowed == null) return null;
 		final slices: Array<CrossFileEdits> = [];
 		for (file in affectedSubtypeFiles(owner, field, index)) {
 			final source: Null<String> = sourceByFile[file];
@@ -143,7 +152,7 @@ final class BackingFieldRefs {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, src);
 			if (tree == null) return null;
 			final refs: Null<{ renameEdits: Array<{ span: Span, text: String }>, excludeSpans: Array<Span> }> = collectSubtypeFieldRefs(
-				tree, field, owner, propName, index, src, file == ownerFile, shape
+				tree, field, owner, propName, shadowed.text, index, src, file == ownerFile, shape
 			);
 			if (refs == null) return null;
 			final excluded: Array<Span> = [ for (e in refs.renameEdits) e.span ];
@@ -246,16 +255,15 @@ final class BackingFieldRefs {
 	/**
 	 * Classify an owner-attributed occurrence at `off` by its enclosing class `cls`: an occurrence in
 	 * the OWNER class (only when its file is scanned) is excluded (`buildFix` rewrites it); a strict
-	 * subtype's READ is a rename edit (`_x` -> `x`, or `this.x` under a prop-name shadow when the ref
-	 * is a bare identifier), a strict subtype's WRITE returns false (block — the collapsed setter
+	 * subtype's READ is a rename edit to `renamed` (`_x` -> `x`, or `this.x` under a prop-name shadow
+	 * when the ref is a bare identifier), a strict subtype's WRITE returns false (block — the collapsed setter
 	 * would intercept it); an occurrence in a class that declares `field` itself or inherits it from a
 	 * non-owner supertype is excluded; any other (unresolvable) class leaves it uncovered so the
-	 * completeness gate blocks. `bareIdent` distinguishes a bare identifier (shadow-qualifiable) from
-	 * a `this.`/`super.` field-token rewrite (already receiver-qualified).
+	 * completeness gate blocks.
 	 */
 	private static function classifyOwnerBinding(
-		off: Int, bareIdent: Bool, owner: String, field: String, propName: String, index: SymbolIndex, ownerFileScan: Bool,
-		cls: Null<String>, writePos: Bool, shadowsProp: Bool, renameEdits: Array<{ span: Span, text: String }>, excludeSpans: Array<Span>
+		off: Int, owner: String, field: String, renamed: String, index: SymbolIndex, ownerFileScan: Bool, cls: Null<String>, writePos: Bool,
+		renameEdits: Array<{ span: Span, text: String }>, excludeSpans: Array<Span>
 	): Bool {
 		if (cls == null) return true;
 		final c: String = cls;
@@ -269,7 +277,7 @@ final class BackingFieldRefs {
 		if (verdict == null) return true;
 		if (verdict) {
 			if (writePos) return false;
-			renameEdits.push({ span: new Span(off, off + field.length), text: bareIdent && shadowsProp ? 'this.$propName' : propName });
+			renameEdits.push({ span: new Span(off, off + field.length), text: renamed });
 			return true;
 		}
 		if (redeclares || index.typing.members.supertypeDeclaresMember(c, field)) excludeSpans.push(new Span(off, off + field.length));
@@ -280,12 +288,14 @@ final class BackingFieldRefs {
 	 * Attribute ONE occurrence node whose name is `field`: a bare `IdentExpr` or a `this.`/`super.`
 	 * `FieldAccess` is bound by its enclosing `cls` (`classifyOwnerBinding`); any other shape (typed
 	 * receiver, interpolation, pattern) is left uncovered (returns true without recording, so the
-	 * completeness gate blocks). Returns false only on an owner-bound WRITE.
+	 * completeness gate blocks). A bare identifier under a prop-name shadow is renamed to `shadowed`, the
+	 * property reached through its receiver; a `this.`/`super.` field token to `propName`, being
+	 * receiver-qualified already. Returns false only on an owner-bound WRITE.
 	 */
 	private static function attributeOccurrence(
-		node: QueryNode, field: String, owner: String, propName: String, index: SymbolIndex, source: String, ownerFileScan: Bool,
-		cls: Null<String>, writePos: Bool, shadowsProp: Bool, renameEdits: Array<{ span: Span, text: String }>, excludeSpans: Array<Span>,
-		shape: RefShape
+		node: QueryNode, field: String, owner: String, propName: String, shadowed: String, index: SymbolIndex, source: String,
+		ownerFileScan: Bool, cls: Null<String>, writePos: Bool, shadowsProp: Bool, renameEdits: Array<{ span: Span, text: String }>,
+		excludeSpans: Array<Span>, shape: RefShape
 	): Bool {
 		final span: Null<Span> = node.span;
 		if (span == null) return true;
@@ -297,7 +307,8 @@ final class BackingFieldRefs {
 		else
 			-1;
 		return off < 0 || classifyOwnerBinding(
-			off, bareIdent, owner, field, propName, index, ownerFileScan, cls, writePos, shadowsProp, renameEdits, excludeSpans
+			off, owner, field, bareIdent && shadowsProp ? shadowed : propName, index, ownerFileScan, cls, writePos, renameEdits,
+			excludeSpans
 		);
 	}
 
@@ -309,9 +320,9 @@ final class BackingFieldRefs {
 	 * for the completeness gate). Returns false on the first owner-bound WRITE.
 	 */
 	private static function subtypeRefWalk(
-		node: QueryNode, field: String, owner: String, propName: String, index: SymbolIndex, source: String, ownerFileScan: Bool,
-		cls: Null<String>, writePos: Bool, shadowsProp: Bool, renameEdits: Array<{ span: Span, text: String }>, excludeSpans: Array<Span>,
-		shape: RefShape
+		node: QueryNode, field: String, owner: String, propName: String, shadowed: String, index: SymbolIndex, source: String,
+		ownerFileScan: Bool, cls: Null<String>, writePos: Bool, shadowsProp: Bool, renameEdits: Array<{ span: Span, text: String }>,
+		excludeSpans: Array<Span>, shape: RefShape
 	): Bool {
 		if (CondRegionScan.isConditionalKind(node.kind, shape)) return true;
 		final isClass: Bool = CheckScan.isClassBodyKind(node.kind);
@@ -325,7 +336,8 @@ final class BackingFieldRefs {
 		final cls2: Null<String> = isClass && node.name != null ? node.name : cls;
 		if (
 			node.name == field && !attributeOccurrence(
-				node, field, owner, propName, index, source, ownerFileScan, cls2, writePos, shadowsProp, renameEdits, excludeSpans, shape
+				node, field, owner, propName, shadowed, index, source, ownerFileScan, cls2, writePos, shadowsProp, renameEdits,
+				excludeSpans, shape
 			)
 		)
 			return false;
@@ -334,8 +346,8 @@ final class BackingFieldRefs {
 		final isWrite: Bool = FieldRefScan.isWriteNodeKind(node.kind, shape);
 		for (i in 0...node.children.length)
 			if (!subtypeRefWalk(
-				node.children[i], field, owner, propName, index, source, ownerFileScan, cls2, isWrite && i == 0, childShadows, renameEdits,
-				excludeSpans, shape
+				node.children[i], field, owner, propName, shadowed, index, source, ownerFileScan, cls2, isWrite && i == 0, childShadows,
+				renameEdits, excludeSpans, shape
 			))
 				return false;
 		return true;
@@ -349,13 +361,13 @@ final class BackingFieldRefs {
 	 * `buildFix` rewrites them.
 	 */
 	private static function collectSubtypeFieldRefs(
-		tree: QueryNode, field: String, owner: String, propName: String, index: SymbolIndex, source: String, ownerFileScan: Bool,
-		shape: RefShape
+		tree: QueryNode, field: String, owner: String, propName: String, shadowed: String, index: SymbolIndex, source: String,
+		ownerFileScan: Bool, shape: RefShape
 	): Null<{ renameEdits: Array<{ span: Span, text: String }>, excludeSpans: Array<Span> }> {
 		final renameEdits: Array<{ span: Span, text: String }> = [];
 		final excludeSpans: Array<Span> = [];
 		return subtypeRefWalk(
-			tree, field, owner, propName, index, source, ownerFileScan, null, false, false, renameEdits, excludeSpans, shape
+			tree, field, owner, propName, shadowed, index, source, ownerFileScan, null, false, false, renameEdits, excludeSpans, shape
 		)
 			? { renameEdits: renameEdits, excludeSpans: excludeSpans }
 			: null;

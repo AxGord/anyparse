@@ -1142,6 +1142,46 @@
 			"find": "type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null",
 			"replace": "HaxeNodes.typeOf(type.text)",
 			"note": "an expression that reads as a type is taken for the type a catch head names"
+		},
+		{
+			"name": "M-CONSTRUCTS-INITIAL-VALUE-GAP",
+			"type": "anyparse.grammar.haxe.query.HaxeAscription",
+			"method": "valued",
+			"find": "text.substring(gap - base, part.from)",
+			"replace": "text.substring(lead - base, part.from)",
+			"note": "the value is led in from its token alone, without the gap the writer leaves ahead of the token"
+		},
+		{
+			"name": "M-CONSTRUCTS-DEFAULT-VALUE-PARAMETER",
+			"type": "anyparse.grammar.haxe.query.HaxeDeclarationNodes",
+			"method": "defaulted",
+			"find": "slot.defaultValue = value;",
+			"replace": "slot.defaultValue = null;",
+			"note": "the probe parameter carries no default value, so no token leads one in and no edit is made"
+		},
+		{
+			"name": "M-CONSTRUCTS-BYPASS-ACCESSOR-GAP",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "bypassingAccessor",
+			"find": "piece(written.text, nodes[0], mark.span?.from, assigned.span?.from)",
+			"replace": "piece(written.text, nodes[0], mark.span?.from, mark.span?.to)",
+			"note": "the mark is put ahead of the assignment without the gap the writer leaves after it"
+		},
+		{
+			"name": "M-CONSTRUCTS-ASSIGNMENT-HEAD-VALUE",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "assigningTo",
+			"find": "nodes[0].span?.from, value.span?.from)",
+			"replace": "nodes[0].span?.from, value.span?.to)",
+			"note": "the head runs through the probe value, so the probe name is written ahead of the kept value"
+		},
+		{
+			"name": "M-CONSTRUCTS-SELF-MEMBER-NAME",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "selfMember",
+			"find": "qualified(receiver, name)",
+			"replace": "receiver",
+			"note": "the instance reference is handed back without the member it was asked to reach"
 		}
 	]
 }

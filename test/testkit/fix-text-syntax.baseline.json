@@ -1,9 +1,9 @@
 [
   {
     "file": "src/anyparse/check/common/control/AsymmetricBranchBraces.hx",
-    "line": 309,
+    "line": 310,
     "col": 10,
-    "endLine": 310,
+    "endLine": 311,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -97,9 +97,9 @@
   },
   {
     "file": "src/anyparse/check/common/control/PreferTernaryReturn.hx",
-    "line": 662,
+    "line": 663,
     "col": 17,
-    "endLine": 674,
+    "endLine": 675,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -113,9 +113,9 @@
   },
   {
     "file": "src/anyparse/check/common/control/PreferTernaryReturn.hx",
-    "line": 435,
+    "line": 436,
     "col": 34,
-    "endLine": 435,
+    "endLine": 436,
     "endCol": 38,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -161,9 +161,9 @@
   },
   {
     "file": "src/anyparse/check/common/design/RepeatedCast.hx",
-    "line": 361,
+    "line": 364,
     "col": 26,
-    "endLine": 361,
+    "endLine": 364,
     "endCol": 38,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -177,9 +177,9 @@
   },
   {
     "file": "src/anyparse/check/common/design/RepeatedCast.hx",
-    "line": 363,
+    "line": 366,
     "col": 86,
-    "endLine": 363,
+    "endLine": 366,
     "endCol": 90,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -241,9 +241,9 @@
   },
   {
     "file": "src/anyparse/check/common/expressions/PreferArrowCallback.hx",
-    "line": 292,
+    "line": 293,
     "col": 17,
-    "endLine": 317,
+    "endLine": 318,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -257,9 +257,9 @@
   },
   {
     "file": "src/anyparse/check/common/expressions/PreferLocalFunction.hx",
-    "line": 599,
+    "line": 600,
     "col": 17,
-    "endLine": 612,
+    "endLine": 613,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -305,9 +305,9 @@
   },
   {
     "file": "src/anyparse/check/common/loops/JoinArrayPushes.hx",
-    "line": 794,
+    "line": 795,
     "col": 78,
-    "endLine": 794,
+    "endLine": 795,
     "endCol": 104,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -321,9 +321,9 @@
   },
   {
     "file": "src/anyparse/check/common/loops/LoopGuard.hx",
-    "line": 209,
+    "line": 211,
     "col": 41,
-    "endLine": 209,
+    "endLine": 211,
     "endCol": 104,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -337,9 +337,9 @@
   },
   {
     "file": "src/anyparse/check/common/loops/LoopGuard.hx",
-    "line": 220,
+    "line": 222,
     "col": 40,
-    "endLine": 220,
+    "endLine": 222,
     "endCol": 49,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -417,9 +417,9 @@
   },
   {
     "file": "src/anyparse/check/common/loops/PreferIndexAccess.hx",
-    "line": 248,
+    "line": 249,
     "col": 17,
-    "endLine": 260,
+    "endLine": 261,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -496,90 +496,10 @@
     }
   },
   {
-    "file": "src/anyparse/check/common/members/BackingFieldRefs.hx",
-    "line": 85,
-    "col": 48,
-    "endLine": 85,
-    "endCol": 67,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`@:bypassAccessor`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "BackingFieldRefs.applyBypassMarks",
-      "subject": "@:bypassAccessor",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/members/BackingFieldRefs.hx",
-    "line": 272,
-    "col": 70,
-    "endLine": 272,
-    "endCol": 125,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`this.`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "BackingFieldRefs.classifyOwnerBinding",
-      "subject": "this.",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/members/DefaultRepeatedArgument.hx",
-    "line": 273,
-    "col": 76,
-    "endLine": 273,
-    "endCol": 97,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`=`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "DefaultRepeatedArgument.slices",
-      "subject": "=",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/members/FieldInitAtDeclaration.hx",
-    "line": 435,
-    "col": 62,
-    "endLine": 435,
-    "endCol": 112,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`=`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "FieldInitAtDeclaration.fixNoted",
-      "subject": "=",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/members/FieldInitAtDeclaration.hx",
-    "line": 461,
-    "col": 61,
-    "endLine": 461,
-    "endCol": 111,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`=`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "FieldInitAtDeclaration.fixNoted",
-      "subject": "=",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/check/common/members/OptionalParamShorthand.hx",
-    "line": 703,
+    "line": 705,
     "col": 34,
-    "endLine": 703,
+    "endLine": 705,
     "endCol": 57,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -593,9 +513,9 @@
   },
   {
     "file": "src/anyparse/check/common/members/OptionalParamShorthand.hx",
-    "line": 707,
+    "line": 709,
     "col": 34,
-    "endLine": 707,
+    "endLine": 709,
     "endCol": 78,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -636,70 +556,6 @@
       "family": "literal",
       "function": "ScratchField.editsFor",
       "subject": ":",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/members/TrivialGetter.hx",
-    "line": 598,
-    "col": 51,
-    "endLine": 598,
-    "endCol": 103,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`=`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "TrivialGetter.buildFix",
-      "subject": "=",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/naming/NamingRenames.hx",
-    "line": 677,
-    "col": 53,
-    "endLine": 677,
-    "endCol": 69,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`.`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "NamingRenames.qualifyCapturedEdits",
-      "subject": ".",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/naming/NamingRenames.hx",
-    "line": 679,
-    "col": 47,
-    "endLine": 679,
-    "endCol": 105,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`.`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "NamingRenames.qualifyCapturedEdits",
-      "subject": ".",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/naming/ShadowingLocal.hx",
-    "line": 614,
-    "col": 75,
-    "endLine": 614,
-    "endCol": 85,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`=`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "ShadowingLocal.assignmentEdit",
-      "subject": "=",
       "chain": []
     }
   },
@@ -801,9 +657,9 @@
   },
   {
     "file": "src/anyparse/check/haxe/literals/TrigraphInString.hx",
-    "line": 160,
+    "line": 161,
     "col": 17,
-    "endLine": 166,
+    "endLine": 167,
     "endCol": 3,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -817,9 +673,9 @@
   },
   {
     "file": "src/anyparse/check/haxe/loops/PreferFind.hx",
-    "line": 747,
+    "line": 748,
     "col": 50,
-    "endLine": 747,
+    "endLine": 748,
     "endCol": 64,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -881,9 +737,9 @@
   },
   {
     "file": "src/anyparse/query/Inline.hx",
-    "line": 314,
+    "line": 315,
     "col": 41,
-    "endLine": 314,
+    "endLine": 315,
     "endCol": 60,
     "severity": "info",
     "rule": "fix-text-syntax",
@@ -897,9 +753,9 @@
   },
   {
     "file": "src/anyparse/query/Inline.hx",
-    "line": 317,
+    "line": 318,
     "col": 76,
-    "endLine": 317,
+    "endLine": 318,
     "endCol": 88,
     "severity": "info",
     "rule": "fix-text-syntax",

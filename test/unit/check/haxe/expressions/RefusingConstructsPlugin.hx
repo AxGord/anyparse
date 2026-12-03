@@ -24,8 +24,8 @@ import anyparse.query.TypeSyntax;
  * annotation, structure field, type declaration and module and, when `fields`, every property, instantiation and null fallback
  * and, when `references`, every qualifier,
  * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator and, when
- * `fragments`, every parenthesized fragment, unchecked cast, catch head, plain access, variable type, leading type argument and
- * applied type, the rest delegating.
+ * `fragments`, every parenthesized fragment, unchecked cast, catch head, plain access, variable type, initial or default value,
+ * accessor bypass, assignment head, leading type argument and applied type, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -78,6 +78,10 @@ final class RefusingConstructs implements Constructs {
 
 	public function qualified(owner: Built, name: String): Null<Built> {
 		return _members.contains(name) ? null : _inner.qualified(owner, name);
+	}
+
+	public function selfMember(name: String): Null<Built> {
+		return _members.contains(name) ? null : _inner.selfMember(name);
 	}
 
 	public function reference(name: String): Null<Built> {
@@ -312,6 +316,22 @@ final class RefusingConstructs implements Constructs {
 		return _fragments ? null : _inner.withReturnType(at, type);
 	}
 
+	public function withInitialValue(at: Int, value: Built): Null<FixEdit> {
+		return _fragments ? null : _inner.withInitialValue(at, value);
+	}
+
+	public function withDefaultValue(at: Int, value: Built): Null<FixEdit> {
+		return _fragments ? null : _inner.withDefaultValue(at, value);
+	}
+
+	public function bypassingAccessor(at: Int): Null<FixEdit> {
+		return _fragments ? null : _inner.bypassingAccessor(at);
+	}
+
+	public function assigningTo(target: Built, head: Span): Null<FixEdit> {
+		return _fragments ? null : _inner.assigningTo(target, head);
+	}
+
 	public function nullable(type: Built): Null<Built> {
 		return _inner.nullable(type);
 	}
@@ -338,7 +358,8 @@ final class RefusingConstructs implements Constructs {
 
 	/**
 	 * `inner` refusing every fragment it would respell: a parenthesized one, a plain access, a variable, parameter or return
-	 * type, a type argument, a type applied to its arguments.
+	 * type, an initial or default value, an accessor bypass, an assignment head, a type argument, a type applied to its
+	 * arguments.
 	 */
 	public static function withoutFragments(inner: Constructs): Constructs {
 		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, true);

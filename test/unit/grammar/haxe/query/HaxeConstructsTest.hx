@@ -1140,6 +1140,68 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(refusingFragments().catchHead('e', sure(build.typeRef('Exception'))), 'a grammar that states no catch head');
 	}
 
+	/** A variable gets an initial value as written, led in with the gap the grammar leaves; a type, or a refusing grammar, gets none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-INITIAL-VALUE-GAP')
+	public function testAVariableIsGivenAnInitialValueAsWritten(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'var a:Int;';
+		final edit: Null<FixEdit> = build.withInitialValue(9, copied(build, 'f( x )'));
+		Assert.equals('var a:Int = f( x );', edit == null ? null : apply(source, edit));
+		Assert.equals(9, edit?.span.to);
+		Assert.isNull(build.withInitialValue(9, sure(build.typeRef('Int'))), 'a type is no value');
+		Assert.isNull(refusingFragments().withInitialValue(9, copied(build, '1')), 'a grammar that gives no initial value');
+	}
+
+	/** A parameter gets a default value as written, after its type; a type, or a refusing grammar, gets none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-DEFAULT-VALUE-PARAMETER')
+	public function testAParameterIsGivenADefaultValueAsWritten(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'function f(a:Int, b) {}';
+		final edit: Null<FixEdit> = build.withDefaultValue(16, copied(build, "'x'"));
+		Assert.equals("function f(a:Int = 'x', b) {}", edit == null ? null : apply(source, edit));
+		Assert.equals(16, edit?.span.to);
+		Assert.isNull(build.withDefaultValue(16, sure(build.typeRef('Int'))), 'a type is no value');
+		Assert.isNull(refusingFragments().withDefaultValue(16, copied(build, '1')), 'a grammar that gives no default value');
+	}
+
+	/** An assignment is marked to write past the set-accessor, the mark and its gap ahead of it; a refusing grammar marks none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-BYPASS-ACCESSOR-GAP')
+	public function testAnAssignmentIsMarkedToBypassTheAccessor(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'x = 1;';
+		final edit: Null<FixEdit> = build.bypassingAccessor(0);
+		Assert.equals('@:bypassAccessor x = 1;', edit == null ? null : apply(source, edit));
+		Assert.equals(0, edit?.span.to);
+		Assert.isNull(refusingFragments().bypassingAccessor(0), 'a grammar that marks no such write');
+	}
+
+	/** A declaration head becomes what assigns its value to the target, the value kept; a type, or a refusing grammar, gets none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-ASSIGNMENT-HEAD-VALUE')
+	public function testADeclarationHeadBecomesAnAssignment(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'var i:Int = n + 1;';
+		final head: Span = new Span(0, 12);
+		final edit: Null<FixEdit> = build.assigningTo(copied(build, 'i'), head);
+		Assert.equals('i = n + 1;', edit == null ? null : apply(source, edit));
+		Assert.equals('this.i = ', build.assigningTo(copied(build, 'this.i'), head)?.text);
+		Assert.isNull(build.assigningTo(sure(build.typeRef('Int')), head), 'a type is no target');
+		Assert.isNull(refusingFragments().assigningTo(copied(build, 'i'), head), 'a grammar that assigns nothing');
+	}
+
+	/** A member of the running instance is reached through the grammar's reference to it; a refusing grammar reaches none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-SELF-MEMBER-NAME')
+	public function testAMemberIsReachedThroughTheInstance(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('this.width', build.selfMember('width')?.text);
+		Assert.equals(Expression, build.selfMember('width')?.kind);
+		Assert.isNull(new RefusingConstructs(build, [], ['width']).selfMember('width'), 'a grammar that reaches no such member');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

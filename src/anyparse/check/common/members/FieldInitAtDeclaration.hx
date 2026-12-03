@@ -6,6 +6,7 @@ import anyparse.check.Check.NotedFix;
 import anyparse.check.scan.ConstantFieldScan;
 import anyparse.check.scan.ReflectionScan;
 import anyparse.query.CondRegionScan;
+import anyparse.query.Constructs;
 import anyparse.query.CtorFieldWrite;
 import anyparse.query.ElementSpan;
 import anyparse.query.FieldWriteIndex;
@@ -407,6 +408,7 @@ final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
 	 */
 	public function fixNoted(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): NotedEdits {
 		final shape: RefShape = plugin.refShape();
+		final build: Null<Constructs> = plugin.constructs();
 		final tree: Null<QueryNode> = try plugin.parseFile(source) catch (_: Exception) null;
 		if (tree == null) return { edits: [], notes: [] };
 		final notes: Array<FixNote> = [];
@@ -431,8 +433,7 @@ final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
 					notes.push(skipNote(v.file, loc.field.name));
 					continue;
 				}
-				final insertPos: Int = CtorFieldWrite.fieldDeclInitInsertPos(source, fieldSpan);
-				edits.push({ span: new Span(insertPos, insertPos), text: ' = ${source.substring(rhsSpan.from, rhsSpan.to)}' });
+				if (!addInitialValue(edits, build, source, rhsSpan, fieldSpan)) continue;
 				edits.push({ span: ElementSpan.lineExtendedSpan(source, stmtSpan), text: '' });
 				continue;
 			}
@@ -457,8 +458,7 @@ final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
 				notes.push(skipNote(v.file, emb.field.name));
 				continue;
 			}
-			final insertPos: Int = CtorFieldWrite.fieldDeclInitInsertPos(source, fieldSpan);
-			edits.push({ span: new Span(insertPos, insertPos), text: ' = ${source.substring(rhsSpan.from, rhsSpan.to)}' });
+			if (!addInitialValue(edits, build, source, rhsSpan, fieldSpan)) continue;
 			edits.push({ span: assignSpan, text: source.substring(emb.target.from, emb.target.to) });
 		}
 		return { edits: edits, notes: notes };
@@ -1243,6 +1243,19 @@ final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
 			case Bound(decls): !decls.foreach(d -> StdResolver.isStdFile(d.file.file));
 			case Unknown: true;
 		};
+	}
+
+	/**
+	 * Adds to `edits` the edit giving the field declared at `field` the value written at `rhs`, copied as it stands; false, and
+	 * nothing added, when `build` gives none.
+	 */
+	private static function addInitialValue(edits: Array<FixEdit>, build: Null<Constructs>, source: String, rhs: Span, field: Span): Bool {
+		final at: Int = CtorFieldWrite.fieldDeclInitInsertPos(source, field);
+		final value: Null<Built> = build?.copied(source, rhs, Expression);
+		final initial: Null<FixEdit> = value == null ? null : build?.withInitialValue(at, value);
+		if (initial == null) return false;
+		edits.push(initial);
+		return true;
 	}
 
 }

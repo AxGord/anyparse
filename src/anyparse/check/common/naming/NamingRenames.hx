@@ -22,6 +22,7 @@ import haxe.Exception;
 import anyparse.check.scan.CheckScan;
 import anyparse.check.scan.ReflectionScan;
 import anyparse.query.ShapeVocab;
+import anyparse.query.Constructs;
 
 using anyparse.util.Groups;
 using StringTools;
@@ -636,8 +637,9 @@ final class NamingRenames {
 		source: String, tree: QueryNode, declFrom: Int, renameSpans: Array<Span>, newName: String, shape: RefShape, plugin: GrammarPlugin,
 		edits: Array<{ span: Span, text: String }>, resolutionIndex: Null<SymbolIndex>, file: String
 	): Null<Array<FixEdit>> {
-		final self: Null<String> = shape.selfReferenceText;
-		if (self == null) return null;
+		final build: Null<Constructs> = plugin.constructs();
+		final qualified: Null<Built> = build?.selfMember(newName);
+		if (qualified == null) return null;
 		// The resolver-only subset: `renameSpans` may additionally carry a comment-along mention.
 		final resolved: Array<Span> = Rename.renameOccurrences(source, tree, declFrom, shape);
 		if (resolved.length == 0) return null;
@@ -648,7 +650,7 @@ final class NamingRenames {
 		if (mismatch.length == 0) return null;
 		final reachable: Bool = Rename.selfReachableBindingAt(source, tree, declFrom, shape);
 		final qualification: Null<Qualification> = Rename.qualifyCaptured(
-			rewritten, newTree, mismatch, newName, shape, reachable, resolutionIndex, file, plugin.constructs()
+			rewritten, newTree, mismatch, newName, shape, reachable, resolutionIndex, file, build
 		);
 		if (qualification == null) return null;
 		switch Rename.verifyQualified(qualification, renameSpans, resolved, newName, declFrom, plugin, shape) {
@@ -674,9 +676,9 @@ final class NamingRenames {
 			// clear of every rename span, else the offset arithmetic has drifted and the repair is off.
 			final end: Int = orig + newName.length;
 			if (source.substring(orig, end) != newName || sorted.exists(s -> orig < s.to && end > s.from)) return null;
-			captured.push({ span: new Span(orig, end), text: '$self.$newName' });
+			captured.push({ span: new Span(orig, end), text: qualified.text });
 		}
-		return edits.map(e -> { span: e.span, text: targets.contains(e.span.from) ? '$self.$newName' : e.text }).concat(captured);
+		return edits.map(e -> { span: e.span, text: targets.contains(e.span.from) ? qualified.text : e.text }).concat(captured);
 	}
 
 	/**

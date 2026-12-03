@@ -1674,6 +1674,46 @@
 			"find": "plugin.constructs()?.withModifier(ElementSpan.declarationHeadAt(cls, gSpan.from), Inline)",
 			"replace": "{ span: new Span(gSpan.from, gSpan.from), text: 'inline ' }",
 			"note": "the inline arm writes the inline keyword itself again, so a grammar that builds no modifier still gets text spelled by the rule"
+		},
+		{
+			"name": "M-TRIVIAL-GETTER-INIT-VALUE-SPELLED",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "initialValueEdit",
+			"find": "build?.withInitialValue(semi, value)",
+			"replace": "{ span: new Span(semi, semi), text: value.text }",
+			"note": "the initial value is written without asking the grammar, so a grammar that gives none still gets an edit"
+		},
+		{
+			"name": "M-BACKING-FIELD-BYPASS-MARK-SPELLED",
+			"type": "anyparse.check.common.members.BackingFieldRefs",
+			"method": "applyBypassMarks",
+			"find": "build?.bypassingAccessor(span.from)",
+			"replace": "{ span: new Span(span.from, span.from), text: \"\" }",
+			"note": "the write is let through unmarked without asking the grammar, so a grammar that marks no bypass still gets the collapse"
+		},
+		{
+			"name": "M-BACKING-FIELD-SHADOW-QUALIFIER-SPELLED",
+			"type": "anyparse.check.common.members.BackingFieldRefs",
+			"method": "crossFileReadRewrite",
+			"find": "plugin.constructs()?.selfMember(propName)",
+			"replace": "plugin.constructs()?.copied(propName, new Span(0, propName.length), Expression)",
+			"note": "the shadowed reference is taken without asking the grammar to reach the member through the instance, so a grammar that reaches none still gets the subtype rewrite"
+		},
+		{
+			"name": "M-FIELD-INIT-VALUE-SPELLED",
+			"type": "anyparse.check.common.members.FieldInitAtDeclaration",
+			"method": "addInitialValue",
+			"find": "build?.withInitialValue(at, value)",
+			"replace": "{ span: new Span(at, at), text: value.text }",
+			"note": "the initial value is written without asking the grammar, so a grammar that gives none still gets an edit"
+		},
+		{
+			"name": "M-DEFAULT-REPEATED-VALUE-SPELLED",
+			"type": "anyparse.check.common.members.DefaultRepeatedArgument",
+			"method": "slices",
+			"find": "build?.withDefaultValue(plan.paramEnd, constant)",
+			"replace": "{ span: new Span(plan.paramEnd, plan.paramEnd), text: constant.text }",
+			"note": "the default value is written without asking the grammar, so a grammar that gives none still gets an edit"
 		}
 	]
 }
