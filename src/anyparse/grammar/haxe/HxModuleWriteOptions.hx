@@ -663,74 +663,99 @@ final class HxModuleWriteOptions {
 	public var anonTypeBracesClose: WhitespacePolicy = WhitespacePolicy.None;
 	public var objectLiteralBracesOpen: WhitespacePolicy = WhitespacePolicy.None;
 	public var objectLiteralBracesClose: WhitespacePolicy = WhitespacePolicy.None;
-	// ω-arrow-body-objlit-pad-keep: when `true`, the open-side
-	// `objectLiteralBracesOpen` inner pad is applied EVEN when the literal
-	// is an arrow-lambda body (`u -> { email: v }`), so both braces pad
-	// alike. `false` drops only the open pad after a `->` token
-	// (`u -> {email: v }`), the fork's layout. Fed by
-	// `whitespace.bracesConfig.objectLiteralBraces.arrowBodyOpenPad`.
+
+	/**
+	 * ω-arrow-body-objlit-pad-keep: when `true`, the open-side
+	 * `objectLiteralBracesOpen` inner pad is applied EVEN when the literal
+	 * is an arrow-lambda body (`u -> { email: v }`), so both braces pad
+	 * alike. `false` drops only the open pad after a `->` token
+	 * (`u -> {email: v }`), the fork's layout. Fed by
+	 * `whitespace.bracesConfig.objectLiteralBraces.arrowBodyOpenPad`.
+	 */
 	public var objectLiteralArrowBodyOpenPad: Bool = true;
-	// ω-arrow-body-objlit-reflow: when `true`, a source-multiline object
-	// literal that is an arrow-lambda body drops its source newlines and
-	// the wrap cascade re-flows it by width (`u -> { a: 1 }` when it
-	// fits). Default `false` keeps the source-multiline force-multi
-	// shape (fork parity). Fed by `whitespace.bracesConfig.
-	// objectLiteralBraces.arrowBodyReflow`.
+
+	/**
+	 * ω-arrow-body-objlit-reflow: when `true`, a source-multiline object
+	 * literal that is an arrow-lambda body drops its source newlines and
+	 * the wrap cascade re-flows it by width (`u -> { a: 1 }` when it
+	 * fits). Default `false` keeps the source-multiline force-multi
+	 * shape (fork parity). Fed by `whitespace.bracesConfig.
+	 * objectLiteralBraces.arrowBodyReflow`.
+	 */
 	public var objectLiteralArrowBodyReflow: Bool = false;
-	// ω-single-stmt-braces: when `true`, the writer drops the curly braces
-	// around an `if` / `else` / `for` / `while` body whose block holds
-	// exactly one safe single statement (`if (c) { return x; }` →
-	// `if (c) return x;`). Safety gates (dangling-else, comments,
-	// terminator, declaration scoping) live in
-	// `anyparse.format.SingleStmtBraces.unwrapStmt` — every gate fails
-	// closed (keeps braces). Trivia-mode writer only; the plain writer
-	// ignores the knob. Default `false` (keep braces — byte-inert). Fed by
-	// `whitespace.bracesConfig.singleStatementBraces` (`"remove"` → true).
+
+	/**
+	 * ω-single-stmt-braces: when `true`, the writer drops the curly braces
+	 * around an `if` / `else` / `for` / `while` body whose block holds
+	 * exactly one safe single statement (`if (c) { return x; }` →
+	 * `if (c) return x;`). Safety gates (dangling-else, comments,
+	 * terminator, declaration scoping) live in
+	 * `anyparse.format.SingleStmtBraces.unwrapStmt` — every gate fails
+	 * closed (keeps braces). Trivia-mode writer only; the plain writer
+	 * ignores the knob. Default `false` (keep braces — byte-inert). Fed by
+	 * `whitespace.bracesConfig.singleStatementBraces` (`"remove"` → true).
+	 */
 	public var dropSingleStmtBraces: Bool = false;
-	// omega-brace-symmetry: the OTHER direction of the same policy - when `true`, a
-	// branch that arrives BARE opposite a brace-keeping sibling GAINS braces
-	// (`if (a) { p(); q(); } else r();` -> a fully braced if/else). It is what
-	// `singleStatementBraces: "remove"` has always done as gate 7's repair arm, split
-	// out so a config can ask for the repair WITHOUT the removal:
-	// `"remove"` sets both, `"symmetric"` sets only this one, `"keep"` neither.
-	// The three surfaces it arms are the three gate 7 / gate 8 repairs already
-	// written: the statement if/else pair, the value-`if` pair
-	// (`@:fmt(valueBraceSymmetry)`) and the try/catch group
-	// (`@:fmt(tryBraceSymmetry)`). Trivia-mode writer only. Default `false` -
-	// byte-inert. Fed by `whitespace.bracesConfig.singleStatementBraces`.
+
+	/**
+	 * omega-brace-symmetry: the OTHER direction of the same policy - when `true`, a
+	 * branch that arrives BARE opposite a brace-keeping sibling GAINS braces
+	 * (`if (a) { p(); q(); } else r();` -> a fully braced if/else). It is what
+	 * `singleStatementBraces: "remove"` has always done as gate 7's repair arm, split
+	 * out so a config can ask for the repair WITHOUT the removal:
+	 * `"remove"` sets both, `"symmetric"` sets only this one, `"keep"` neither.
+	 * The three surfaces it arms are the three gate 7 / gate 8 repairs already
+	 * written: the statement if/else pair, the value-`if` pair
+	 * (`@:fmt(valueBraceSymmetry)`) and the try/catch group
+	 * (`@:fmt(tryBraceSymmetry)`). Trivia-mode writer only. Default `false` -
+	 * byte-inert. Fed by `whitespace.bracesConfig.singleStatementBraces`.
+	 */
 	public var singleStmtBraceSymmetry: Bool = false;
-	// The cautious form of `dropSingleStmtBraces` gate 8: when `true`, EVERY bare `for` / `while` in then-position
-	// before an `else` gains braces (and the `else` with it), whether or not its tail could capture that `else`.
-	// Default `false` braces such a loop only where the bare form would really rebind the `else` on reparse
-	// (its tail, followed through unbraced bodies, ends on an `if` with no `else` of its own). Only read under
-	// `dropSingleStmtBraces`. Fed by `whitespace.bracesConfig.loopBeforeElseBraces`.
+
+	/**
+	 * The cautious form of `dropSingleStmtBraces` gate 8: when `true`, EVERY bare `for` / `while` in then-position
+	 * before an `else` gains braces (and the `else` with it), whether or not its tail could capture that `else`.
+	 * Default `false` braces such a loop only where the bare form would really rebind the `else` on reparse
+	 * (its tail, followed through unbraced bodies, ends on an `if` with no `else` of its own). Only read under
+	 * `dropSingleStmtBraces`. Fed by `whitespace.bracesConfig.loopBeforeElseBraces`.
+	 */
 	public var singleStmtLoopBeforeElseBraces: Bool = false;
-	// omega-cond-directive-binop: spacing for the `&&` / `||` inside a `#if` /
-	// `#elseif` CONDITION, which the grammar captures as one verbatim text terminal
-	// rather than as an expression tree - so `whitespace.binopPolicy`, which acts on
-	// operator nodes, never reaches it and the authored spelling has always survived
-	// verbatim. `Keep` (the default) is that behaviour; `None` / `Around` normalise
-	// it. Fed by `whitespace.conditionalCompilationBinop: true`, which takes the
-	// direction from the config's own `binopPolicy` so the two cannot drift.
-	// Applied in `anyparse.format.DirectiveCondition.spaceOperators` through the
-	// `@:writeNormalize('condOperatorSpacing')` terminal transform.
+
+	/**
+	 * omega-cond-directive-binop: spacing for the `&&` / `||` inside a `#if` /
+	 * `#elseif` CONDITION, which the grammar captures as one verbatim text terminal
+	 * rather than as an expression tree - so `whitespace.binopPolicy`, which acts on
+	 * operator nodes, never reaches it and the authored spelling has always survived
+	 * verbatim. `Keep` (the default) is that behaviour; `None` / `Around` normalise
+	 * it. Fed by `whitespace.conditionalCompilationBinop: true`, which takes the
+	 * direction from the config's own `binopPolicy` so the two cannot drift.
+	 * Applied in `anyparse.format.DirectiveCondition.spaceOperators` through the
+	 * `@:writeNormalize('condOperatorSpacing')` terminal transform.
+	 */
 	public var condDirectiveOpSpacing: OperatorSpacing = OperatorSpacing.Keep;
-	// ω-switch-subject-parens: `true` drops the redundant parens around a
-	// `switch (subject) { … }` subject (`switch v { … }`); the leading-brace
-	// subject carve-out (object literal / block) still keeps them. Covers both
-	// statement- and expression-position switch (shared `HxSwitchStmt`
-	// grammar). Default `false` (keep parens — byte-inert). Fed by
-	// `whitespace.parenConfig.switchSubjectParens` (`"remove"` → true).
+
+	/**
+	 * ω-switch-subject-parens: `true` drops the redundant parens around a
+	 * `switch (subject) { … }` subject (`switch v { … }`); the leading-brace
+	 * subject carve-out (object literal / block) still keeps them. Covers both
+	 * statement- and expression-position switch (shared `HxSwitchStmt`
+	 * grammar). Default `false` (keep parens — byte-inert). Fed by
+	 * `whitespace.parenConfig.switchSubjectParens` (`"remove"` → true).
+	 */
 	public var dropSwitchSubjectParens: Bool = false;
-	// ω-optional-semicolon (E11): three-way policy for the `@:trailOpt(';')`
-	// statement terminator Haxe lets a `}`-terminated statement omit.
-	// `Preserve` (default) re-emits source presence — byte-inert, fork
-	// parity. `Always` emits it on every slot carrying
-	// `@:fmt(optionalSemicolon(...))`; `Never` drops it wherever that
-	// flag's shape gate proves it optional. Trivia-mode writer only; the
-	// plain writer keeps its `trailOptShapeGate` AST-shape gate. Fed by
-	// `whitespace.optionalSemicolon`.
+
+	/**
+	 * ω-optional-semicolon (E11): three-way policy for the `@:trailOpt(';')`
+	 * statement terminator Haxe lets a `}`-terminated statement omit.
+	 * `Preserve` (default) re-emits source presence — byte-inert, fork
+	 * parity. `Always` emits it on every slot carrying
+	 * `@:fmt(optionalSemicolon(...))`; `Never` drops it wherever that
+	 * flag's shape gate proves it optional. Trivia-mode writer only; the
+	 * plain writer keeps its `trailOptShapeGate` AST-shape gate. Fed by
+	 * `whitespace.optionalSemicolon`.
+	 */
 	public var optionalSemicolon: OptionalSemicolon = OptionalSemicolon.Preserve;
+
 	// omega-semi-before-else: the SEPARATE three-way policy for the optional
 	// `;` Haxe accepts between a value-`if`'s then-branch and its `else`
 	// (`final x = if (c) a; else b;`). A distinct key from `optionalSemicolon`
@@ -744,11 +769,15 @@ final class HxModuleWriteOptions {
 	// terminator, so source presence always wins there. Fed by
 	// `whitespace.semicolonBeforeElse`.
 	public var semicolonBeforeElse: OptionalSemicolon = OptionalSemicolon.Preserve;
-	// The optional `;` after a typedef: a separate key from `optionalSemicolon`, because a config
-	// that wants `Always` for statement terminators may want `Never` here. `Never` drops it only
-	// when the written right-hand side ends with `}`; `Preserve` (default) re-emits source presence.
-	// Fed by `whitespace.typedefSemicolon`.
+
+	/**
+	 * The optional `;` after a typedef: a separate key from `optionalSemicolon`, because a config
+	 * that wants `Always` for statement terminators may want `Never` here. `Never` drops it only
+	 * when the written right-hand side ends with `}`; `Preserve` (default) re-emits source presence.
+	 * Fed by `whitespace.typedefSemicolon`.
+	 */
 	public var typedefSemicolon: OptionalSemicolon = OptionalSemicolon.Preserve;
+
 	// The optional `;` after a brace-terminated `return` value. The config loader seeds it from
 	// `optionalSemicolon` when `whitespace.returnSemicolon` is absent, so only an explicit key splits
 	// the two. `Preserve` (default) re-emits source presence. Fed by `whitespace.returnSemicolon`.
@@ -1062,43 +1091,55 @@ final class HxModuleWriteOptions {
 	// literal comprehension body too, and `ThroughWrap` on a parenthesised one, which only that
 	// paren's descent reads: the paren clears the frame, so a parenthesised value-if branch keeps its lines.
 	public var _literalReflow: LiteralReflow = LiteralReflow.Off; // noqa: naming
-	// ω-arrow-body-objlit-pad — sister to `_literalReflow`, set on the body of
-	// an arrow lambda (`HxExpr.ThinArrow` right operand / `HxThinParenLambda.body`
-	// carrying `@:fmt(propagateArrowLambdaBody)`) and cleared by
-	// `_setExprPosition` on any fresh expression-position frame (call-arg /
-	// array-element / assignment operand / paren inner). It survives the
-	// descents that pass `opt` unchanged (a ternary arm, a prefix keyword, a
-	// value-`if`), which is the reach the arrow-body reflow knobs read. The
-	// open-pad suppress reads the narrower `_arrowBodyLead`. Default `false`.
+
+	/**
+	 * ω-arrow-body-objlit-pad — sister to `_literalReflow`, set on the body of
+	 * an arrow lambda (`HxExpr.ThinArrow` right operand / `HxThinParenLambda.body`
+	 * carrying `@:fmt(propagateArrowLambdaBody)`) and cleared by
+	 * `_setExprPosition` on any fresh expression-position frame (call-arg /
+	 * array-element / assignment operand / paren inner). It survives the
+	 * descents that pass `opt` unchanged (a ternary arm, a prefix keyword, a
+	 * value-`if`), which is the reach the arrow-body reflow knobs read. The
+	 * open-pad suppress reads the narrower `_arrowBodyLead`. Default `false`.
+	 */
 	public var _inArrowLambdaBody: Bool = false; // noqa: naming
-	// Set together with `_inArrowLambdaBody` and cleared on every descent whose
-	// node is written AFTER a token of its parent (an infix right operand, a
-	// ternary arm, a prefix or keyword operand), so it reaches only the leftmost
-	// leaf of the arrow body: the node whose first token follows `->`. Read by
-	// `HxObjectLit.fields` (`@:fmt(arrowBodyOpenPadSuppress)`) to drop the open
-	// pad when `objectLiteralArrowBodyOpenPad` is off. Default `false`.
+
+	/**
+	 * Set together with `_inArrowLambdaBody` and cleared on every descent whose
+	 * node is written AFTER a token of its parent (an infix right operand, a
+	 * ternary arm, a prefix or keyword operand), so it reaches only the leftmost
+	 * leaf of the arrow body: the node whose first token follows `->`. Read by
+	 * `HxObjectLit.fields` (`@:fmt(arrowBodyOpenPadSuppress)`) to drop the open
+	 * pad when `objectLiteralArrowBodyOpenPad` is off. Default `false`.
+	 */
 	public var _arrowBodyLead: Bool = false; // noqa: naming
-	// omega-arrow-value-if-reflow - set on the branch writes of an `HxIfExpr`
-	// that REFUSED the arrow-body reflow (a comment anywhere on its
-	// `else`-spine), so every deeper member of the same chain refuses too and
-	// the chain renders in ONE shape. Its own field rather than a clear of
-	// `_inArrowLambdaBody`: that flag is shared with the object-literal arrow
-	// knobs, and borrowing it as a refusal channel silently disabled the
-	// objlit open-pad / reflow inside the refused branch. Cleared by
-	// `_setExprPosition` on any fresh expression-position frame (call arg,
-	// operand, nested arrow body), so it never leaves its own chain. Default
-	// `false`.
+
+	/**
+	 * omega-arrow-value-if-reflow - set on the branch writes of an `HxIfExpr`
+	 * that REFUSED the arrow-body reflow (a comment anywhere on its
+	 * `else`-spine), so every deeper member of the same chain refuses too and
+	 * the chain renders in ONE shape. Its own field rather than a clear of
+	 * `_inArrowLambdaBody`: that flag is shared with the object-literal arrow
+	 * knobs, and borrowing it as a refusal channel silently disabled the
+	 * objlit open-pad / reflow inside the refused branch. Cleared by
+	 * `_setExprPosition` on any fresh expression-position frame (call arg,
+	 * operand, nested arrow body), so it never leaves its own chain. Default
+	 * `false`.
+	 */
 	public var _arrowValueIfBlocked: Bool = false; // noqa: naming
-	// omega-arrow-value-if-reflow - set on the write of a list ELEMENT that
-	// carries a captured trailing comment (`@:fmt(arrowValueIfElemTrail)` on
-	// the element's Star), so an arrow-body value-`if` chain inside that
-	// element refuses the reflow. The comment sits after the chain's LAST
-	// branch value, which is the one position no field of the `HxIfExpr` owns
-	// - the slot belongs to the enclosing list element, out of reach of both
-	// the `else`-spine walk and `_arrowValueIfBlocked`. Deliberately NOT
-	// cleared by `_setExprPosition`: the signal has to cross the call-arg
-	// frame AND the arrow-lambda body frame to reach the chain, and it is set
-	// per element, so it never spans a sibling. Default `false`.
+
+	/**
+	 * omega-arrow-value-if-reflow - set on the write of a list ELEMENT that
+	 * carries a captured trailing comment (`@:fmt(arrowValueIfElemTrail)` on
+	 * the element's Star), so an arrow-body value-`if` chain inside that
+	 * element refuses the reflow. The comment sits after the chain's LAST
+	 * branch value, which is the one position no field of the `HxIfExpr` owns
+	 * - the slot belongs to the enclosing list element, out of reach of both
+	 * the `else`-spine walk and `_arrowValueIfBlocked`. Deliberately NOT
+	 * cleared by `_setExprPosition`: the signal has to cross the call-arg
+	 * frame AND the arrow-lambda body frame to reach the chain, and it is set
+	 * per element, so it never spans a sibling. Default `false`.
+	 */
 	public var _arrowValueIfElemTrailComment: Bool = false; // noqa: naming
 
 	/**
@@ -1193,16 +1234,22 @@ final class HxModuleWriteOptions {
 	 */
 	public var _parenChainInElement: Bool = false; // noqa: naming
 
-	// ω-compare-operand-linewrap: set on the ternary CONDITION's opt (via
-	// `_setInTernaryCond`) so `lowerInfixBranch` suppresses the `==`/`!=`
-	// operand-overflow break for a compare that IS a ternary condition -- the
-	// fork breaks the ternary `?`/`:`, not the compare. Default false → every
-	// non-ternary compare (assignment / chain operand / statement condition)
-	// still breaks on a genuine line overflow.
+	/**
+	 * ω-compare-operand-linewrap: set on the ternary CONDITION's opt (via
+	 * `_setInTernaryCond`) so `lowerInfixBranch` suppresses the `==`/`!=`
+	 * operand-overflow break for a compare that IS a ternary condition -- the
+	 * fork breaks the ternary `?`/`:`, not the compare. Default false → every
+	 * non-ternary compare (assignment / chain operand / statement condition)
+	 * still breaks on a genuine line overflow.
+	 */
 	public var _inTernaryCond: Bool = false; // noqa: naming
-	// Set on a ternary BRANCH's opt (via `_setInTernaryBranch`) while `ternaryTailGlueMaxLength` is on, so a ternary below it
-	// knows it is nested and keeps its own layout. Default false.
+
+	/**
+	 * Set on a ternary BRANCH's opt (via `_setInTernaryBranch`) while `ternaryTailGlueMaxLength` is on, so a ternary below it
+	 * knows it is nested and keeps its own layout. Default false.
+	 */
 	public var _inTernaryBranch: Bool = false; // noqa: naming
+
 	// omega-call-grouprestprobe-subposition: set on a `Call` subtree that is NOT
 	// in statement/expression position, so the `Call` ctor skips the
 	// `groupRestProbe` rest-of-line fit bias. Set-sites, all via
@@ -1227,29 +1274,35 @@ final class HxModuleWriteOptions {
 	// statement/expression-position call keeps the rest-probe (wraps at limit+1,
 	// counting the trailing `;`).
 	public var _suppressCallRestProbe: Bool = false; // noqa: naming
-	// ω-complex-item-count: the subtree is a case PATTERN or a switch SUBJECT,
-	// so an array literal inside it must not classify its elements for the
-	// `complexItemCount >= n` cascade condition. Both positions can hold a shape
-	// the classifier cannot tell from a value: an enum-constructor pattern
-	// (`case [Some(a), Some(b)]:`) parses as two `Call`s, and the fork never
-	// wraps a switch subject at all. Set via `_setSuppressComplexItems` from
-	// `@:fmt(suppressComplexItems)` on `HxCasePattern.expr` /
-	// `HxSwitchStmt(Bare).expr`; not cleared on descent, so a nested pattern
-	// inherits it. Default false → every value-position array classifies.
+
+	/**
+	 * ω-complex-item-count: the subtree is a case PATTERN or a switch SUBJECT,
+	 * so an array literal inside it must not classify its elements for the
+	 * `complexItemCount >= n` cascade condition. Both positions can hold a shape
+	 * the classifier cannot tell from a value: an enum-constructor pattern
+	 * (`case [Some(a), Some(b)]:`) parses as two `Call`s, and the fork never
+	 * wraps a switch subject at all. Set via `_setSuppressComplexItems` from
+	 * `@:fmt(suppressComplexItems)` on `HxCasePattern.expr` /
+	 * `HxSwitchStmt(Bare).expr`; not cleared on descent, so a nested pattern
+	 * inherits it. Default false → every value-position array classifies.
+	 */
 	public var _suppressComplexItems: Bool = false; // noqa: naming
-	// ω-pattern-rest-probe: the subtree is a case PATTERN body, so NOTHING inside
-	// it rest-probes the line. Distinct from `_suppressCallRestProbe`, which the
-	// object-literal / array-literal element arm deliberately CLEARS so a nested
-	// call in a field VALUE can still wrap, and from `_suppressComplexItems`,
-	// which a switch SUBJECT also sets — a subject is a real expression and must
-	// keep its rest probe (dropping it left a 141-column `switch f(…) {` header).
-	// A pattern is a matching shape, not a value: it never owns the overflow of
-	// the line it sits on, and charging it for the trailing `if (guard)` made a
-	// 22-column object literal break so a 122-column guard could stay flat. Set
-	// via `_setSuppressPatternRestProbe` from `@:fmt(suppressPatternRestProbe)` on
-	// `HxCasePattern.expr`; not cleared on descent, so a collection literal and
-	// the calls inside it inherit it. Default false → every value-position
-	// construct keeps its rest probe.
+
+	/**
+	 * ω-pattern-rest-probe: the subtree is a case PATTERN body, so NOTHING inside
+	 * it rest-probes the line. Distinct from `_suppressCallRestProbe`, which the
+	 * object-literal / array-literal element arm deliberately CLEARS so a nested
+	 * call in a field VALUE can still wrap, and from `_suppressComplexItems`,
+	 * which a switch SUBJECT also sets — a subject is a real expression and must
+	 * keep its rest probe (dropping it left a 141-column `switch f(…) {` header).
+	 * A pattern is a matching shape, not a value: it never owns the overflow of
+	 * the line it sits on, and charging it for the trailing `if (guard)` made a
+	 * 22-column object literal break so a 122-column guard could stay flat. Set
+	 * via `_setSuppressPatternRestProbe` from `@:fmt(suppressPatternRestProbe)` on
+	 * `HxCasePattern.expr`; not cleared on descent, so a collection literal and
+	 * the calls inside it inherit it. Default false → every value-position
+	 * construct keeps its rest probe.
+	 */
 	public var _suppressPatternRestProbe: Bool = false; // noqa: naming
 
 	/**
@@ -1260,54 +1313,73 @@ final class HxModuleWriteOptions {
 	 */
 	public var _inFieldLevelVar: Bool = false; // noqa: naming
 
-	// ω-single-stmt-braces: dangling-else suppress frame. Set (via
-	// `_setSsbSuppress`) on the opt of an `if`-statement's then-body write
-	// when the `if` carries an `else`, so every `dropSingleStmtBraces`
-	// unwrap nested anywhere inside that then-body no-ops:
-	// `if (a) while (c) { if (b) x; } else y` must keep the loop-body
-	// braces — unwrapping would rebind the outer `else` to `if (b)`.
-	// Never cleared on descent (over-suppression inside nested braced
-	// regions is safe, merely conservative). Default `false`.
+	/**
+	 * ω-single-stmt-braces: dangling-else suppress frame. Set (via
+	 * `_setSsbSuppress`) on the opt of an `if`-statement's then-body write
+	 * when the `if` carries an `else`, so every `dropSingleStmtBraces`
+	 * unwrap nested anywhere inside that then-body no-ops:
+	 * `if (a) while (c) { if (b) x; } else y` must keep the loop-body
+	 * braces — unwrapping would rebind the outer `else` to `if (b)`.
+	 * Never cleared on descent (over-suppression inside nested braced
+	 * regions is safe, merely conservative). Default `false`.
+	 */
 	public var _ssbSuppress: Bool = false; // noqa: naming
-	// ω-single-stmt-braces CHAIN symmetry: set (via `_setSsbChainSuppress`)
-	// on the opt of an else-if continuation write when the CHAIN ROOT found
-	// that some branch keeps its braces (`SingleStmtBraces.chainForcesBraces`).
-	// It forces every downstream else-if branch to keep braces too, so
-	// `if (a) { one; two; } else if (b) { three; }` stays fully braced
-	// instead of de-bracing the `else if` half. Unlike `_ssbSuppress` this is
-	// CLEARED when descending into a branch's own content (then-body /
-	// terminal-else writeCall), so an independent if-chain nested inside a
-	// branch still de-braces on its own merits. Default `false`.
+
+	/**
+	 * ω-single-stmt-braces CHAIN symmetry: set (via `_setSsbChainSuppress`)
+	 * on the opt of an else-if continuation write when the CHAIN ROOT found
+	 * that some branch keeps its braces (`SingleStmtBraces.chainForcesBraces`).
+	 * It forces every downstream else-if branch to keep braces too, so
+	 * `if (a) { one; two; } else if (b) { three; }` stays fully braced
+	 * instead of de-bracing the `else if` half. Unlike `_ssbSuppress` this is
+	 * CLEARED when descending into a branch's own content (then-body /
+	 * terminal-else writeCall), so an independent if-chain nested inside a
+	 * branch still de-braces on its own merits. Default `false`.
+	 */
 	public var _ssbChainSuppress: Bool = false; // noqa: naming
-	// Set by an enclosing `ParenExpr` (`@:fmt(expressionParenHardFlatten)`) on its inner opt: the
-	// "inside an explicit expression paren" signal. A rest-aware chain or ternary is EXCLUDED when
-	// it is set (the paren owns the wrap); the chain emit clears it for its operands.
+
+	/**
+	 * Set by an enclosing `ParenExpr` (`@:fmt(expressionParenHardFlatten)`) on its inner opt: the
+	 * "inside an explicit expression paren" signal. A rest-aware chain or ternary is EXCLUDED when
+	 * it is set (the paren owns the wrap); the chain emit clears it for its operands.
+	 */
 	public var _keepChainInParen: Bool = false; // noqa: naming
 
-	// ω-elseif-body-break: write-time-only signal flagging that the current
-	// statement is being rendered as the direct `else` branch of an enclosing
-	// `if` (i.e. an `else if`). Set by `HxIfStmt.elseBody`'s
-	// `@:fmt(propagateElseIfBranch)` ONLY when the else-branch runtime ctor is
-	// `IfStmt`, and cleared on the inner `if`'s then-body recursion
-	// (`@:fmt(clearElseIfBranch)`) so it reaches exactly that one inner `if`'s
-	// body and dies. Read by the if/else ladder (`buildIfElseLadderTest`) as
-	// chain membership: mirrors haxe-formatter's `MarkSameLine.isPartOfIfElse`
-	// "if inside else" clause, so a single-statement `else if (c) stmt;` with no
-	// `else` of its own still goes on its own line. Default false.
+	/**
+	 * ω-elseif-body-break: write-time-only signal flagging that the current
+	 * statement is being rendered as the direct `else` branch of an enclosing
+	 * `if` (i.e. an `else if`). Set by `HxIfStmt.elseBody`'s
+	 * `@:fmt(propagateElseIfBranch)` ONLY when the else-branch runtime ctor is
+	 * `IfStmt`, and cleared on the inner `if`'s then-body recursion
+	 * (`@:fmt(clearElseIfBranch)`) so it reaches exactly that one inner `if`'s
+	 * body and dies. Read by the if/else ladder (`buildIfElseLadderTest`) as
+	 * chain membership: mirrors haxe-formatter's `MarkSameLine.isPartOfIfElse`
+	 * "if inside else" clause, so a single-statement `else if (c) stmt;` with no
+	 * `else` of its own still goes on its own line. Default false.
+	 */
 	public var _inElseIfBranch: Bool = false; // noqa: naming
-	// Write-time-only signal beside `_inElseIfBranch`: a branch EARLIER in this `else if` link's chain is brace-less, so the
-	// link's own `switch` branch ladders under the whole chain's verdict, not only its own head's. Set on the link's opt by
-	// the head that marks it (`_setLadderChainBare`) and cleared with `_inElseIfBranch`. Default false.
+
+	/**
+	 * Write-time-only signal beside `_inElseIfBranch`: a branch EARLIER in this `else if` link's chain is brace-less, so the
+	 * link's own `switch` branch ladders under the whole chain's verdict, not only its own head's. Set on the link's opt by
+	 * the head that marks it (`_setLadderChainBare`) and cleared with `_inElseIfBranch`. Default false.
+	 */
 	public var _ladderChainBare: Bool = false; // noqa: naming
-	// Write-time-only signal: a then-branch above this `else if` link is no `[`, so the value chain it belongs to hugs
-	// none of its `[` branches (`@:fmt(bracketBodyGlueIfFlag(...))`). Set on the link's opt by the head above it and
-	// cleared on every then-branch write, so it never reaches a branch's own value. Default false.
+
+	/**
+	 * Write-time-only signal: a then-branch above this `else if` link is no `[`, so the value chain it belongs to hugs
+	 * none of its `[` branches (`@:fmt(bracketBodyGlueIfFlag(...))`). Set on the link's opt by the head above it and
+	 * cleared on every then-branch write, so it never reaches a branch's own value. Default false.
+	 */
 	public var _bracketChainRefused: Bool = false; // noqa: naming
-	// Write-time-only signal: the code here stands as a STATEMENT whatever `_inExprPosition` says. Set on the
-	// tail of a statement-switch case (whose expression frame is force-propagated there), on a function body
-	// that is an `if` with an `else` (`statementIfBody`) and on a function's or lambda's block body
-	// (`statementBodyForCtor`); `_setExprPosition` / `_clearExprPosition` drop it, since the frame they set
-	// replaces the one it corrects. Read by the if/else ladder (`buildIfElseLadderTest`). Default false.
+
+	/**
+	 * Write-time-only signal: the code here stands as a STATEMENT whatever `_inExprPosition` says. Set on the
+	 * tail of a statement-switch case (whose expression frame is force-propagated there), on a function body
+	 * that is an `if` with an `else` (`statementIfBody`) and on a function's or lambda's block body
+	 * (`statementBodyForCtor`); `_setExprPosition` / `_clearExprPosition` drop it, since the frame they set
+	 * replaces the one it corrects. Read by the if/else ladder (`buildIfElseLadderTest`). Default false.
+	 */
 	public var _statementFrame: Bool = false; // noqa: naming
 
 }

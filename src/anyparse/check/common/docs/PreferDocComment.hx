@@ -104,7 +104,8 @@ private typedef Seams = { final decls: Array<String>; final isRunEntry: (QueryNo
  *     label. Two readings of "run", because two layouts express it: the siblings sit on
  *     CONSECUTIVE lines (`soleInGroup`), or they are blank-line-separated and the section
  *     ends at the next label — or at a separately-documented sibling — rather than at the
- *     next blank line (`soleInSection`).
+ *     next blank line (`soleInSection`). A consecutive block of two runs or more that each
+ *     cover exactly one member labels nothing: each run is that member's doc.
  * 11. NOT THE ENCLOSING TYPE'S HEADING CONVENTION. A type that writes section headings
  *     also writes SINGLE-member ones, which no shape test can tell from a doc — so that
  *     type's own statistics decide. See `headingConventionOwners`.
@@ -223,9 +224,10 @@ final class PreferDocComment extends RuleBase implements DefaultOff {
 			for (tok in comments) if (ownsItsLine(source, tok) || SourceComments.isDocBlock(source, tok)) tok
 		];
 		final headings: Array<Int> = headingConventionOwners(source, anchors, owned, stops);
+		final documented: Map<Int, Bool> = [ for (tok in owned) tok.to + 1 => true ];
 		final out: Array<DocCommentRewrite> = [];
 		for (run in runsOf(source, owned)) {
-			final rewrite: Null<DocCommentRewrite> = rewriteOf(source, run, anchors, docEnds, stops, headings);
+			final rewrite: Null<DocCommentRewrite> = rewriteOf(source, run, anchors, docEnds, stops, headings, documented);
 			if (rewrite != null) out.push(rewrite);
 		}
 		final byDeclLine: Map<Int, Anchor> = declLineIndex(source, anchors);
@@ -360,7 +362,7 @@ final class PreferDocComment extends RuleBase implements DefaultOff {
 	 */
 	private static function rewriteOf(
 		source: String, run: Array<CommentTok>, anchors: Map<Int, Anchor>, docEnds: Map<Int, Bool>, stops: Array<CommentTok>,
-		headings: Array<Int>
+		headings: Array<Int>, documented: Map<Int, Bool>
 	): Null<DocCommentRewrite> {
 		final first: CommentTok = run[0];
 		final last: CommentTok = run[run.length - 1];
@@ -370,7 +372,7 @@ final class PreferDocComment extends RuleBase implements DefaultOff {
 		final anchor: Null<Anchor> = anchors[declLine];
 		if (anchor == null) return null;
 		if (indentOf(source, anchor.from) != indent) return null;
-		if (!soleInGroup(source, anchors, anchor, declLine)) return null;
+		if (!soleInGroup(source, anchors, stops, documented, anchor, declLine)) return null;
 		if (!soleInSection(source, anchors, stops, anchor, indent)) return null;
 		if (headings.contains(anchor.owner)) return null;
 		if (CheckScan.hasDocBefore(source, docEnds, first.from)) return null;
@@ -393,7 +395,8 @@ final class PreferDocComment extends RuleBase implements DefaultOff {
 
 	/**
 	 * GATE 10, first half — whether the anchored declaration is the ONLY one in its
-	 * blank-line-delimited group.
+	 * blank-line-delimited group, or shares it only with per-member runs (`documented`: the
+	 * line starts a whole-line run ends right above).
 	 *
 	 * A comment above a RUN of siblings is a GROUP LABEL, not the first sibling's
 	 * documentation: `// Button` over four `public static inline final` constants describes
@@ -406,16 +409,28 @@ final class PreferDocComment extends RuleBase implements DefaultOff {
 	 * either direction: the `class C {` line directly above the first member ENCLOSES it (or
 	 * no first member would ever convert), and a compact type's own members are enclosed BY
 	 * it (or `// Kinds.` above a one-line `enum abstract` would never convert).
+	 *
+	 * A block of runs that each cover exactly ONE member (`soleInSection`) is not a labelled
+	 * span: no run is shared, each ends where the next run begins, so each is that member's doc.
+	 * That takes another single-member run in the group as evidence of the pattern, and every run
+	 * ABOVE this one covering a single member;
+	 * bare siblings above the first run are plain undocumented members, whereas a lone run over
+	 * them is still a label. A run below that heads several members does not label this one.
 	 */
-	private static function soleInGroup(source: String, anchors: Map<Int, Anchor>, self: Anchor, declLine: Int): Bool {
+	private static function soleInGroup(
+		source: String, anchors: Map<Int, Anchor>, stops: Array<CommentTok>, documented: Map<Int, Bool>, self: Anchor, declLine: Int
+	): Bool {
 		final from: Int = groupStart(source, declLine);
 		final to: Int = groupEnd(source, declLine);
-		for (line => other in anchors) {
-			if (line < from || line >= to || other.from == self.from) continue;
-			if (encloses(other, self) || encloses(self, other)) continue;
-			return false;
-		}
-		return true;
+		final siblings: Array<Anchor> = [
+			for (line => other in anchors)
+				if (!(line < from) && !(line >= to) && other.from != self.from)
+					if (!encloses(other, self) && !encloses(self, other)) other
+		];
+		if (siblings.length == 0) return true;
+		final others: Array<Anchor> = siblings.filter(other -> documented.exists(source.lineStart(other.from)));
+		final single: (Anchor) -> Bool = other -> soleInSection(source, anchors, stops, other, indentOf(source, other.from));
+		return others.exists(single) && others.foreach(other -> other.from > self.from || single(other));
 	}
 
 	/**

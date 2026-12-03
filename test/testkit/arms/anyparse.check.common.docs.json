@@ -256,6 +256,54 @@
 			"find": "if (!known.contains(id))",
 			"replace": "if (known.contains(id))",
 			"note": "a noqa naming a rule no check owns (a typo, a renamed rule) is reported clean, and its finding stays unsuppressed with no word on why"
+		},
+		{
+			"name": "M-PREFER-DOC-BARE-SIBLINGS-COUNT",
+			"type": "anyparse.check.common.docs.PreferDocComment",
+			"method": "soleInGroup",
+			"find": "final others: Array<Anchor> = siblings.filter(other -> documented.exists(source.lineStart(other.from)));",
+			"replace": "final others: Array<Anchor> = siblings;",
+			"note": "a member with no run of its own is read as a labelled section too, so a block of per-member runs that follows undocumented fields is never rewritten"
+		},
+		{
+			"name": "M-PREFER-DOC-LATER-HEADING-BLOCKS",
+			"type": "anyparse.check.common.docs.PreferDocComment",
+			"method": "soleInGroup",
+			"find": "other.from > self.from || ",
+			"replace": "",
+			"note": "a run further down the block that heads several members is held against this one too, so per-member runs above a grouped section are never rewritten"
+		},
+		{
+			"name": "M-PREFER-DOC-BLOCK-ALWAYS-LABELS",
+			"type": "anyparse.check.common.docs.PreferDocComment",
+			"method": "soleInGroup",
+			"find": "return others.exists(single) && others.foreach(other -> other.from > self.from || single(other));",
+			"replace": "return false;",
+			"note": "a sibling in the group always makes the run a label, so a block in which every member carries its own run keeps all of them as line comments"
+		},
+		{
+			"name": "M-PREFER-DOC-SECTION-BLIND-GROUP",
+			"type": "anyparse.check.common.docs.PreferDocComment",
+			"method": "soleInGroup",
+			"find": "return others.exists(single) && others.foreach(other -> other.from > self.from || single(other));",
+			"replace": "return others.length > 0;",
+			"note": "a sibling run that labels a span stops making the runs labels, so a note above a member whose neighbour run heads several members is rewritten as that member's doc"
+		},
+		{
+			"name": "M-PREFER-DOC-LONE-RUN-DOCUMENTS",
+			"type": "anyparse.check.common.docs.PreferDocComment",
+			"method": "soleInGroup",
+			"find": "return others.exists(single) && others.foreach(",
+			"replace": "return others.foreach(",
+			"note": "one run over a stack of bare siblings stops being a label, so the last label of a stack is rewritten as the doc of the member under it"
+		},
+		{
+			"name": "M-PREFER-DOC-NO-PATTERN-EVIDENCE",
+			"type": "anyparse.check.common.docs.PreferDocComment",
+			"method": "soleInGroup",
+			"find": "return others.exists(single) && ",
+			"replace": "return others.length > 0 && ",
+			"note": "any other run in the block counts as evidence of per-member docs, so a single-member run above a section that heads several members is rewritten instead of kept as the stack's label"
 		}
 	]
 }
