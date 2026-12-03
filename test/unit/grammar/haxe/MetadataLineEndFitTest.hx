@@ -360,7 +360,8 @@ class MetadataLineEndFitTest extends Test {
 	 * joins its own row and leaves the one-liner (2 + 2 + 2) its own line; a lone metadata over the cap takes its own line.
 	 */
 	@:pin('control')
-	@:killer('M-META-WEIGHT-MEMBER-UNWIRED', 'M-META-HEAVY-FIT-KEPT', 'M-META-LAST-ROW-UNWEIGHED', 'M-LAYOUT-WEIGHT-BODY-IGNORED')
+	@:killer('M-META-WEIGHT-MEMBER-UNWIRED', 'M-META-HEAVY-FIT-KEPT', 'M-META-LAST-ROW-UNWEIGHED',
+		'M-LAYOUT-WEIGHT-MEMBER-TAIL-UNFORWARDED')
 	public function testAWeightCapPlacesARunByItsWeights(): Void {
 		Assert.equals(
 			'class C {\n\t@:op(a()) public inline function dispatch():Void\n\t\tdispatchWithFlag(false);\n\n'

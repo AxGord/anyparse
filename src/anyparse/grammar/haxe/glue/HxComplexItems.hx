@@ -1,7 +1,5 @@
 package anyparse.grammar.haxe.glue;
 
-using Lambda;
-
 /**
  * Per-element complexity classification of a delimited list, as the writer's
  * `WrapListOptions.complexItemKinds` axis expects it.
@@ -66,21 +64,10 @@ final class HxComplexItems {
 	public static inline final LAMBDA: Int = 4;
 
 	/**
-	 * Depth ceiling of the subtree walk. The Haxe AST is a finite tree with no
-	 * back-pointers (`Trivial<T>` carries only the node and its comment slots), so
-	 * the cap is not a cycle guard — it bounds the cost of a pathologically nested
-	 * container and answers "not complex" past it, which is the layout-preserving
-	 * direction.
+	 * One `NONE` / `CALL` / `CONTAINER` / `CONTAINER_PLAIN` / `LAMBDA` code per element, length-aligned with the writer's item
+	 * Docs. `weigh` is the family's generated expression weight: a container is complex when it weighs as a call.
 	 */
-	private static inline final MAX_DEPTH: Int = 64;
-
-	/** Whether a call or `new` stands anywhere in `v`'s subtree: the one answer to "does this part carry work". */
-	public static inline function holdsCall(v: Null<Any>): Bool {
-		return subtreeHasCallOrNew(v, 0);
-	}
-
-	/** One `NONE` / `CALL` / `CONTAINER` / `CONTAINER_PLAIN` / `LAMBDA` code per element, length-aligned with the writer's item Docs. */
-	public static function kinds(elements: Array<Any>): Array<Int> {
+	public static function kinds(elements: Array<Any>, weigh: Any -> Int): Array<Int> {
 		final out: Array<Int> = [];
 		for (element in elements) {
 			final node: Null<Any> = nodeOf(element);
@@ -90,7 +77,7 @@ final class HxComplexItems {
 			}
 			final kind: Int = switch Type.enumConstructor(node) {
 				case 'Call', 'NewExpr': CALL;
-				case 'ArrayExpr', 'ObjectLit': subtreeHasCallOrNew(node, 0) ? CONTAINER : CONTAINER_PLAIN;
+				case 'ArrayExpr', 'ObjectLit': weigh(node) == HxLayoutWeight.CALL ? CONTAINER : CONTAINER_PLAIN;
 				case 'ThinArrow', 'ThinParenLambdaExpr', 'ParenLambdaExpr', 'FnExpr': LAMBDA;
 				case _: NONE;
 			};
@@ -105,7 +92,7 @@ final class HxComplexItems {
 	 * `NONE` item) — and `null` for any other element. The input of `WrapRules.containerItemWrap`, which weighs a container
 	 * element of a list by its own item count and nesting rather than by its kind alone.
 	 */
-	public static function containerItemKinds(elements: Array<Any>): Array<Null<Array<Int>>> {
+	public static function containerItemKinds(elements: Array<Any>, weigh: Any -> Int): Array<Null<Array<Int>>> {
 		return [ for (element in elements) {
 			final node: Null<Any> = nodeOf(element);
 			final own: Null<Array<Any>> = node == null
@@ -114,7 +101,7 @@ final class HxComplexItems {
 					case 'ObjectLit': objectFieldValues(Type.enumParameters(node)[0]);
 					case _: arrayElements(node);
 				};
-			own == null ? null : kinds(own);
+			own == null ? null : kinds(own, weigh);
 		} ];
 	}
 
@@ -149,33 +136,6 @@ final class HxComplexItems {
 	/** The elements of an array literal node; `null` for any other node. */
 	private static function arrayElements(node: Any): Null<Array<Any>> {
 		return Type.enumConstructor(node) == 'ArrayExpr' ? Type.enumParameters(node)[0] : null;
-	}
-
-	/**
-	 * True iff `v`'s subtree holds an `HxExpr.Call` or `HxExpr.NewExpr`. A
-	 * structure walk rather than a per-ctor table: the question is "is there a call
-	 * ANYWHERE below", so every child of every node has to be visited, and a table
-	 * would only enumerate the same thing by hand and then go stale the next time
-	 * the grammar grows an expression constructor. Enum values recurse through their
-	 * parameters, arrays through their elements, anonymous structures (grammar
-	 * `typedef`s and the `Trivial<T>` wrapper) through their fields; leaves answer
-	 * `false`.
-	 */
-	private static function subtreeHasCallOrNew(v: Null<Any>, depth: Int): Bool {
-		if (v == null || depth > MAX_DEPTH) return false;
-		if (Reflect.isEnumValue(v)) {
-			final ctor: String = Type.enumConstructor(v);
-			return ctor == 'Call' || ctor == 'NewExpr' || Type.enumParameters(v).exists(param -> subtreeHasCallOrNew(param, depth + 1));
-		}
-		if (Std.isOfType(v, Array)) {
-			final arr: Array<Any> = cast v;
-			return arr.exists(item -> subtreeHasCallOrNew(item, depth + 1));
-		}
-		// `Reflect.isObject` answers true for String on several targets, and a
-		// string's "fields" are its methods — walking them is pure cost.
-		return !Std.isOfType(v, String)
-			&& Reflect.isObject(v)
-			&& Reflect.fields(v).exists(name -> subtreeHasCallOrNew(Reflect.field(v, name), depth + 1));
 	}
 
 }

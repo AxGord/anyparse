@@ -4,6 +4,7 @@ import anyparse.grammar.haxe.AstPreds;
 import anyparse.grammar.haxe.AstPredsT;
 import anyparse.grammar.haxe.expr.HxExpr;
 import anyparse.grammar.haxe.glue.HxComplexItems;
+import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import utest.Assert;
 import utest.Test;
 
@@ -28,11 +29,10 @@ import utest.Test;
  *
  * PROBED CONTRACT, with its limits. The samples are built with
  * `Type.createEnum` at the declared arities of `HxExpr` (`Call/2`,
- * `ArrayExpr/1`, `PostIncr/1`), which is the plain family. The `AstPredsT` arm
- * therefore feeds it PLAIN values too: legitimate, because the classifier is
- * untyped by design and both marker classes carry the same forwarder — it
- * proves the trivia family got the entry, not that a trivia-synth value
- * classifies. The `LAMBDA` code (4) is not exercised: it needs an arrow ctor
+ * `ArrayExpr/1`, `PostIncr/1`), which is the plain family; the `AstPredsT` arm
+ * gets the same four built over `HxExprT`, a container's elements in the
+ * `{node: …}` wrapper, because each family judges a container by its own
+ * generated weight. The `LAMBDA` code (4) is not exercised: it needs an arrow ctor
  * whose arity is not stated here, and the four codes below already discriminate
  * every arm the two consumers read.
  *
@@ -67,7 +67,10 @@ class ComplexItemKindsSeamTest extends Test {
 			HxComplexItems.CONTAINER,
 			HxComplexItems.NONE
 		], AstPreds.complexItemKinds(elements), 'the four codes the writer reads');
-		Assert.same(HxComplexItems.kinds(elements), AstPreds.complexItemKinds(elements), 'the forwarder IS the classifier');
+		Assert.same(
+			HxComplexItems.kinds(elements, n -> AstPreds.exprLayoutWeight(cast n)), AstPreds.complexItemKinds(elements),
+			'the forwarder IS the classifier'
+		);
 	}
 
 	/**
@@ -78,13 +81,37 @@ class ComplexItemKindsSeamTest extends Test {
 	 */
 	@:pin('seam')
 	public function testTheTriviaFamilyCarriesTheSameEntry(): Void {
-		final elements: Array<Any> = sampleElements();
-		Assert.same(AstPreds.complexItemKinds(elements), AstPredsT.complexItemKinds(elements), 'both families, one answer');
+		Assert.same(
+			AstPreds.complexItemKinds(sampleElements()), AstPredsT.complexItemKinds(triviaSampleElements()), 'both families, one answer'
+		);
 	}
 
 	/** The `Trivial<T>` wrapper the trivia writer holds elements in unwraps to the same code. */
 	public function testAWrappedElementClassifiesAsItsNode(): Void {
 		Assert.same([HxComplexItems.CALL], AstPreds.complexItemKinds([{ node: _call }]));
+	}
+
+	/**
+	 * A container element's own items are classified by the same family weight: an inner array carrying a call is a
+	 * `CONTAINER`, an empty one `CONTAINER_PLAIN`, and an element that is no container answers `null`.
+	 */
+	@:pin('control')
+	@:killer('M-CONTAINER-ITEM-KINDS-UNWEIGHED')
+	public function testAContainerElementClassifiesItsOwnItems(): Void {
+		final elements: Array<Any> = [ // noqa: avoid-any
+			Type.createEnum(HxExpr, 'ArrayExpr', [
+				[
+					Type.createEnum(HxExpr, 'ArrayExpr', [[_call]]),
+					Type.createEnum(HxExpr, 'ArrayExpr', [[]])
+				]
+			]),
+			_call
+		];
+		Assert.same([[HxComplexItems.CONTAINER, HxComplexItems.CONTAINER_PLAIN], null], AstPreds.containerItemKinds(elements));
+		Assert.same(
+			AstPreds.containerItemKinds(elements), HxComplexItems.containerItemKinds(elements, n -> AstPreds.exprLayoutWeight(cast n)),
+			'the forwarder IS the classifier'
+		);
 	}
 
 	/** Call, empty container, call-bearing container, neither — in that order. */
@@ -94,6 +121,17 @@ class ComplexItemKindsSeamTest extends Test {
 			Type.createEnum(HxExpr, 'ArrayExpr', [[]]),
 			Type.createEnum(HxExpr, 'ArrayExpr', [[_call]]),
 			Type.createEnum(HxExpr, 'PostIncr', [null])
+		];
+	}
+
+	/** The same four elements built in the trivia family: call, empty container, call-bearing container, neither. */
+	private function triviaSampleElements(): Array<Any> { // noqa: avoid-any
+		final call: HxExprT = Type.createEnum(HxExprT, 'Call', [null, [], null, null, null]);
+		return [
+			call,
+			Type.createEnum(HxExprT, 'ArrayExpr', [[], null, null, false, null, false]),
+			Type.createEnum(HxExprT, 'ArrayExpr', [[{ node: call }], null, null, false, null, false]),
+			Type.createEnum(HxExprT, 'PostIncr', [null])
 		];
 	}
 

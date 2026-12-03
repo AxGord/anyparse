@@ -7,9 +7,17 @@
 			"name": "M-KINDS",
 			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
 			"method": "kinds",
-			"find": "subtreeHasCallOrNew(node, 0) ? CONTAINER : CONTAINER_PLAIN;",
-			"replace": "subtreeHasCallOrNew(node, 0) ? CONTAINER : NONE;",
+			"find": "weigh(node) == HxLayoutWeight.CALL ? CONTAINER : CONTAINER_PLAIN;",
+			"replace": "weigh(node) == HxLayoutWeight.CALL ? CONTAINER : NONE;",
 			"note": "CONTAINER_PLAIN collapses into NONE, so the generated forwarder and the classifier stop agreeing on the four codes"
+		},
+		{
+			"name": "M-CONTAINER-ITEM-KINDS-UNWEIGHED",
+			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
+			"method": "containerItemKinds",
+			"find": "kinds(own, weigh)",
+			"replace": "kinds(own, n -> 0)",
+			"note": "a container's own items are weighed as nothing, so an inner call-bearing container reads as plain"
 		},
 		{
 			"name": "M-NAMED-FN-STMT-NO-ARM",
@@ -532,28 +540,28 @@
 			"note": "any multi-line else branch, a nested ternary or a switch included, lifts the plain head onto its line"
 		},
 		{
-			"name": "M-LAYOUT-WEIGHT-ARGS-IGNORED",
-			"type": "anyparse.grammar.haxe.glue.HxLayoutWeight",
-			"method": "metaWeight",
-			"find": "if (args != null) for (arg in args) weight = Std.int(Math.max(weight, exprWeight(arg)));",
-			"replace": "",
-			"note": "every metadata with arguments weighs as an atom"
+			"name": "M-LAYOUT-WEIGHT-META-UNFORWARDED",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "generate",
+			"find": "macro metadataLayoutWeight(m)",
+			"replace": "macro 1",
+			"note": "metadataWeight stops forwarding to the generated weight: every metadata weighs as an atom"
 		},
 		{
-			"name": "M-LAYOUT-WEIGHT-CALL-AS-EXPRESSION",
-			"type": "anyparse.grammar.haxe.glue.HxLayoutWeight",
-			"method": "exprWeight",
-			"find": "HxComplexItems.holdsCall(expr)",
-			"replace": "false",
-			"note": "a call-bearing argument weighs as a plain expression"
+			"name": "M-LAYOUT-WEIGHT-MEMBER-TAIL-UNFORWARDED",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "generate",
+			"find": "macro memberTailLayoutWeight(d)",
+			"replace": "macro 0",
+			"note": "memberTailWeight stops forwarding to the generated tail: a one-line member function carries no weight"
 		},
 		{
-			"name": "M-LAYOUT-WEIGHT-BODY-IGNORED",
-			"type": "anyparse.grammar.haxe.glue.HxLayoutWeight",
-			"method": "bodyWeight",
-			"find": "? EXPRESSION_BODY : 0",
-			"replace": "? 0 : 0",
-			"note": "a one-liner body adds no weight to the line its metadata joins"
+			"name": "M-LAYOUT-WEIGHT-TOP-LEVEL-TAIL-UNFORWARDED",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "generate",
+			"find": "macro topLevelTailLayoutWeight(d)",
+			"replace": "macro 0",
+			"note": "topLevelTailWeight stops forwarding to the generated tail: a one-line module-level function carries no weight"
 		},
 		{
 			"name": "M-LONG-FORM-FINAL-OFF",

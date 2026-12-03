@@ -19,12 +19,17 @@ import utest.Test;
  */
 class HxLayoutWeightTest extends Test {
 
-	/** How many differences a failing census names. */
-	private static inline final CENSUS_SHOWN: Int = 20;
+	/**
+	 * A fixture of every weight the grammar tags declare: a call body at module level, metadata of each weight, an
+	 * expression body, a block body, a var, and containers with and without a call.
+	 */
+	private static final FIXTURE: String = '@:a function top(): Int return f(1);\nclass C {\n'
+		+ '\t@:a @:b(pkg.T) @:listen(keys - 1) @:op(a()) @:d(x, f(y)) function m(): Void g([1], {a: b()}, '
+		+ 'new A(), c ? d : e());\n\t@:x final function n(): Void {}\n\tvar v: Int = -(1 + [x][0]);\n}\n';
 
 	/** No argument, a literal, a name or a dotted path weighs 1; an expression 2; a call 3; the heaviest argument counts. */
 	@:pin('control')
-	@:killer('M-LAYOUT-WEIGHT-ARGS-IGNORED', 'M-LAYOUT-WEIGHT-CALL-AS-EXPRESSION')
+	@:killer('M-LAYOUT-WEIGHT-META-UNFORWARDED', 'M-WEIGHT-CHILDREN-IGNORED')
 	public function testAMetadataWeighsByItsHeaviestArgument(): Void {
 		Assert.equals(HxLayoutWeight.ATOM, metaWeight('@:a'));
 		Assert.equals(HxLayoutWeight.ATOM, metaWeight('@:a(pkg.Type)'));
@@ -39,7 +44,7 @@ class HxLayoutWeightTest extends Test {
 	 * 2, a member or module-level; a block body or a var carries nothing.
 	 */
 	@:pin('control')
-	@:killer('M-LAYOUT-WEIGHT-BODY-IGNORED')
+	@:killer('M-LAYOUT-WEIGHT-MEMBER-TAIL-UNFORWARDED', 'M-LAYOUT-WEIGHT-TOP-LEVEL-TAIL-UNFORWARDED', 'M-WEIGHT-TAIL-NUMBER-IGNORED')
 	public function testAnExpressionBodyCarriesItsWeight(): Void {
 		Assert.equals(HxLayoutWeight.EXPRESSION_BODY, AstPreds.memberTailWeight(member('function f(): Void g();')));
 		Assert.equals(HxLayoutWeight.EXPRESSION_BODY, AstPreds.memberTailWeight(member('final function f(): Void g();')));
@@ -108,10 +113,8 @@ class HxLayoutWeightTest extends Test {
 		Assert.equals(HxLayoutWeight.CALL, generatedMetaWeight('@:op(a())'));
 		final raw: HxMetadata = PlainMeta('@:x(*)');
 		final annotated: HxExpr = MetaExpr({ meta: raw, expr: argument('a') });
-		Assert.equals(HxLayoutWeight.metaWeight(raw), AstPreds.metadataLayoutWeight(raw), 'a raw metadata as a line part');
-		Assert.equals(HxLayoutWeight.exprWeight(annotated), AstPreds.exprLayoutWeight(annotated), 'a raw metadata inside an expression');
-		Assert.equals(HxLayoutWeight.CALL, AstPreds.metadataLayoutWeight(raw));
-		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(annotated));
+		Assert.equals(HxLayoutWeight.CALL, AstPreds.metadataLayoutWeight(raw), 'a raw metadata as a line part');
+		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(annotated), 'a raw metadata inside an expression');
 	}
 
 	/**
@@ -141,16 +144,15 @@ class HxLayoutWeightTest extends Test {
 	}
 
 	/**
-	 * The differential census: the reflective weights and the generated ones on every expression, metadata and declaration
-	 * of this repository, the Pony tree and the formatter fork, in the plain, trivia and spans families. The only difference
-	 * allowed is a call below the reflective walk's depth cap, which the generated walk still finds.
+	 * The frozen census: every expression, metadata and declaration tail of the fixture weighs as recorded, the same in the
+	 * plain, trivia and spans families, through the `AstPreds` names the writer reads.
 	 */
 	@:pin('guard')
-	public function testTheGeneratedWeightAgreesWithTheReflectiveOne(): Void {
-		final census: HxLayoutWeightCensus = new HxLayoutWeightCensus();
-		census.run(HxLayoutWeightCensus.corpus());
-		Assert.same([], census.diffs.slice(0, CENSUS_SHOWN), '${census.diffs.length} differences');
-		Assert.isTrue(census.nodes > 0);
+	public function testEveryFamilyWeighsTheFixtureAsFrozen(): Void {
+		final plain: String = HxLayoutWeightCensus.weights(FIXTURE, 0).join(' ');
+		Assert.equals('2 1 3 3 1 1 0 2 1 1 1 1 2 2 1 1 3 3 1 3 1 3 1 1 3 1 2 1 3 3 1 3 3 1 1 3 1 0 1 0 2 2 2 1 2 2 1 1', plain);
+		for (family in 1...HxLayoutWeightCensus.FAMILIES)
+			Assert.equals(plain, HxLayoutWeightCensus.weights(FIXTURE, family).join(' '), 'family $family');
 	}
 
 	private static function metaWeight(meta: String): Int {

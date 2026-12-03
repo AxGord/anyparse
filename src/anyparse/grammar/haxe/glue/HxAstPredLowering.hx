@@ -362,8 +362,7 @@ final class HxAstPredLowering extends AstPredLowering {
 			),
 			predField(
 				'ternaryBranchIsPlain', [valueArg('e', HX_EXPR)],
-				macro : Bool,
-				macro anyparse.grammar.haxe.glue.HxLayoutWeight.exprWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM,
+				macro : Bool, macro exprLayoutWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM,
 				'True iff a ternary operand weighs as an atom: a name, a literal or a field or index chain of them, negated or in parens.'
 			),
 			predField(
@@ -388,17 +387,17 @@ final class HxAstPredLowering extends AstPredLowering {
 			metaArgIsSimpleField(META_ARG_IS_PLAIN, false),
 			predField(
 				'metadataWeight', [valueArg('m', HX_METADATA)],
-				macro : Int, macro anyparse.grammar.haxe.glue.HxLayoutWeight.metaWeight(m),
+				macro : Int, macro metadataLayoutWeight(m),
 				'The layout weight of a metadata, which a `Fit` run sums over the parts of one joined line.'
 			),
 			predField(
 				'memberTailWeight', [valueArg('d', HX_MEMBER_DECL)],
-				macro : Int, macro anyparse.grammar.haxe.glue.HxLayoutWeight.memberTailWeight(d),
+				macro : Int, macro memberTailLayoutWeight(d),
 				'The layout weight a member declaration carries after its signature: its expression body\'s.'
 			),
 			predField(
 				'topLevelTailWeight', [valueArg('d', HX_TOP_LEVEL_DECL)],
-				macro : Int, macro anyparse.grammar.haxe.glue.HxLayoutWeight.topLevelTailWeight(d),
+				macro : Int, macro topLevelTailLayoutWeight(d),
 				'The layout weight a module-level declaration carries after its signature: its expression body\'s.'
 			),
 			modifiersLeadWithComplexRegionField(),
@@ -1125,13 +1124,14 @@ final class HxAstPredLowering extends AstPredLowering {
 	 * Untyped `Array<Any>` rather than a per-mode element type: the
 	 * classifier is reflective by design (see `HxComplexItems`), takes both
 	 * the bare node and the `Trivial<T>` wrapper, and the call sites hold
-	 * the element array untyped. So the mode machinery has nothing to
-	 * contribute here and all three marker classes get the same forwarder.
+	 * the element array untyped. What differs per family is the weight it
+	 * judges a container by: each marker class hands in its own generated
+	 * `exprLayoutWeight`, and only an expression node of that family reaches it.
 	 */
 	private function complexItemKindsField(): Field {
 		return predField(
 			'complexItemKinds', [{ name: 'elements', type: macro : Array<Any> }],
-			macro : Array<Int>, macro anyparse.grammar.haxe.glue.HxComplexItems.kinds(elements),
+			macro : Array<Int>, macro anyparse.grammar.haxe.glue.HxComplexItems.kinds(elements, n -> exprLayoutWeight(cast n)),
 			'One complexity code per element of a delimited list, for `WrapList`\'s `complexItemKinds` axis.'
 		);
 	}
@@ -1144,7 +1144,8 @@ final class HxAstPredLowering extends AstPredLowering {
 	private function containerItemKindsField(): Field {
 		return predField(
 			'containerItemKinds', [{ name: 'elements', type: macro : Array<Any> }],
-			macro : Array<Null<Array<Int>>>, macro anyparse.grammar.haxe.glue.HxComplexItems.containerItemKinds(elements),
+			macro : Array<Null<Array<Int>>>,
+			macro anyparse.grammar.haxe.glue.HxComplexItems.containerItemKinds(elements, n -> exprLayoutWeight(cast n)),
 			'The own item codes of each container element of a delimited list, for `WrapList`\'s `containerItemKinds` axis.'
 		);
 	}
