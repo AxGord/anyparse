@@ -3280,36 +3280,6 @@
 			}
 		},
 		{
-			"name": "apq shard-plan --help",
-			"argv": [
-				"apq",
-				"shard-plan",
-				"--help"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "85ea24147934166a",
-				"err": "e3b0c44298fc1c14",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq shard-plan --help",
-			"argv": [
-				"hxq",
-				"shard-plan",
-				"--help"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "85ea24147934166a",
-				"err": "e3b0c44298fc1c14",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
 			"name": "apq self-status pkg",
 			"argv": [
 				"apq",
@@ -5559,36 +5529,6 @@
 			"expect": {
 				"exit": 0,
 				"out": "88d183427940100a",
-				"err": "e3b0c44298fc1c14",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq stdlib-dup --help",
-			"argv": [
-				"apq",
-				"stdlib-dup",
-				"--help"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "01113e4cd220bafd",
-				"err": "e3b0c44298fc1c14",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq stdlib-dup --help",
-			"argv": [
-				"hxq",
-				"stdlib-dup",
-				"--help"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "01113e4cd220bafd",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}

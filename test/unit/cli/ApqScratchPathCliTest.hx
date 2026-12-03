@@ -5,34 +5,23 @@ import sys.FileSystem;
 #end
 import anyparse.query.Cli;
 import haxe.Exception;
-import haxe.io.Path;
-import sys.io.File;
-
-using StringTools;
 
 /**
- * Two commands that used to answer one worker with another worker's data, because the
- * path they read or staged into was named once for the whole machine.
+ * A command that used to answer one worker with another worker's data, because the
+ * path it read was named once for the whole machine.
  *
- * This is the same defect class already closed for `apq probe`, in the two other
- * commands that carried it, and the reason it is worth its own suite is that neither
- * failure has a symptom: both processes exit 0 and both answers look right.
+ * This is the same defect class already closed for `apq probe`, and the reason it is
+ * worth its own suite is that the failure has no symptom: both processes exit 0 and
+ * both answers look right.
  *
- *  1. `apq test-summary` with no positional source read the constant `/tmp/test.out`.
- *     On the pre-fix binary, two workers each writing their own suite log there and
+ * `apq test-summary` with no positional source read the constant `/tmp/test.out`.
+ * On the pre-fix binary, two workers each writing their own suite log there and
  * each summarising it read a transcript they had not written in about half the
  * rounds, every one at exit 0 — and once BOTH read a TORN interleave that neither
  * had written.
- *     The fix is NOT a per-process path: a transcript is written by a different
- *     process, so nothing this one knows about itself can name it. `$APQ_TEST_OUT` or
- *     a usage error.
- *  2. `apq stdlib-dup` staged its generated probe as `<temp root>/apq-stdlib-dup/Probe.hx`
- *     — one directory and one fixed module name for the machine — and then spawned
- *     `haxe -cp <dir> --run Probe`. Two runs race between the write and the spawn.
- *     Two one-candidate scopes run side by side reported IDENTICAL findings every
- * round, each wrong about half the time, one of them naming `StringTools.endsWith`
- * for a begins-with function and claiming agreement on every generated input. The
- * work directory is per process now.
+ * The fix is NOT a per-process path: a transcript is written by a different
+ * process, so nothing this one knows about itself can name it. `$APQ_TEST_OUT` or
+ * a usage error.
  *
  * `$TMPDIR` is NOT what separates two workers and no fixture here may assume it is: on
  * macOS every process of one user inherits the same `/var/folders/…/T` (verified equal to
@@ -42,20 +31,8 @@ using StringTools;
 @:nullSafety(Strict)
 class ApqScratchPathCliTest extends Test {
 
-	/** What the stdlib-dup run prints before the directory it staged into. */
-	private static inline final WORK_DIR_MARKER: String = 'staging probes in ';
-
 	/** The env var `apq test-summary` reads when no positional source is given. */
 	private static final TRANSCRIPT_ENV: String = 'APQ_TEST_OUT';
-
-	/** The half of the stdlib-dup work directory's name that is a contract. */
-	private static final WORK_DIR_STEM: String = 'apq-stdlib-dup';
-
-	/** A scope with no candidate at all, so the run resolves its work directory and spawns no compiler. */
-	private static final NO_CANDIDATE_SOURCE: String = 'class NoCandidate {\n\tpublic var x: Int = 1;\n}\n';
-
-	/** What a symlinked staging target must still hold after a refused run. */
-	private static final VICTIM_CONTENT: String = 'ORIGINAL VICTIM CONTENT\n';
 
 	/**
 	 * No positional and no `$TRANSCRIPT_ENV` is a USAGE error, not a fallback.
@@ -124,64 +101,6 @@ class ApqScratchPathCliTest extends Test {
 	}
 
 	/**
-	 * The stdlib-dup work directory carries this process's own id, so a second run cannot
-	 * land its `Probe.hx` in the window between this one's write and its `haxe --run`.
-	 *
-	 * The assertion is on the STEM plus something after it, never on a whole path: the
-	 * name past the stem belongs to the resolver, and spelling it here would pin the
-	 * implementation instead of the property.
-	 */
-	@:pin('control')
-	@:killer('M-STDLIB-DUP-WORKDIR-SHARED')
-	public function testStdlibDupStagesItsProbesInAPerProcessDirectory(): Void {
-		#if (sys || nodejs)
-		final scope: String = CliFixture.writeDir('scratch_dup_scope', [{ name: 'NoCandidate.hx', source: NO_CANDIDATE_SOURCE }]);
-		final root: String = CliFixture.writeDir('scratch_dup_root', []);
-		final announced: String = stdlibDupWorkDirUnder(root, scope);
-		Assert.equals(root, Path.directory(announced), 'the work directory sits under the temp root the run was handed, got $announced');
-		final name: String = Path.withoutDirectory(announced);
-		Assert.isTrue(name.startsWith('$WORK_DIR_STEM.'), 'and its name is the stem plus this process\'s own id, got "$name"');
-		Assert.notEquals(WORK_DIR_STEM, name, 'the bare stem is the machine-global name two runs raced over');
-		CliFixture.removeDir(announced);
-		CliFixture.removeDir(root);
-		CliFixture.removeDir(scope);
-		#else
-		Assert.pass('non-sys target');
-		#end
-	}
-
-	/**
-	 * A work directory that is a SYMLINK is refused, not adopted.
-	 *
-	 * `FileSystem.exists` follows the link, so without the guard the run stages its probe
-	 * through it AND deletes every non-directory entry of whatever it points at when the run
-	 * ends. The sibling command carries the same guard
-	 * (`ProbeCommand.isStageTargetSafe`); this is the same one, and the victim file is what
-	 * makes the fixture discriminate: under `M-STDLIB-DUP-WORK-ANY-TARGET` the link is
-	 * adopted and `keepme.txt` is gone.
-	 */
-	@:pin('control')
-	@:killer('M-STDLIB-DUP-WORK-ANY-TARGET')
-	public function testStdlibDupRefusesAWorkDirectoryThatIsASymlink(): Void {
-		#if nodejs
-		final victim: String = CliFixture.writeDir('scratch_dup_victim', [{ name: 'keepme.txt', source: VICTIM_CONTENT }]);
-		final scope: String = CliFixture.writeDir('scratch_dup_link_scope', [{ name: 'NoCandidate.hx', source: NO_CANDIDATE_SOURCE }]);
-		final planted: String = '$victim.link';
-		js.node.Fs.symlinkSync(victim, planted);
-		final err: String = CliFixture.captureStderr(
-			() -> Assert.equals(1, Cli.run(['stdlib-dup', scope, '--work', planted]), 'the run refuses rather than staging')
-		);
-		Assert.isTrue(err.indexOf('is not a real directory') != -1, 'the refusal must say why, got: $err');
-		Assert.equals(VICTIM_CONTENT, File.getContent('$victim/keepme.txt'), 'staging must not reach through the link');
-		FileSystem.deleteFile(planted);
-		CliFixture.removeDir(victim);
-		CliFixture.removeDir(scope);
-		#else
-		Assert.pass('non-nodejs target');
-		#end
-	}
-
-	/**
 	 * Three `test-summary` PROCESSES under ONE shared temp root: two handed their own
 	 * transcript read their own, and one handed none refuses instead of reaching for a
 	 * machine-global file.
@@ -224,83 +143,12 @@ class ApqScratchPathCliTest extends Test {
 		#end
 	}
 
-	/**
-	 * Two `stdlib-dup` PROCESSES under ONE shared temp root stage into two directories.
-	 *
-	 * One root on purpose: that is the shape the campaign runs in, and a temp-root base
-	 * separates nothing there. `guard` for the same reason as the fixture above.
-	 */
-	@:pin('guard')
-	public function testTwoStdlibDupProcessesUnderOneTempRootGetSeparateWorkDirectories(): Void {
-		#if nodejs
-		final engine: Null<String> = CliFixture.engineOrSkip();
-		if (engine == null) return;
-		final shared: String = CliFixture.writeDir('scratch_dup_shared', []);
-		final scope: String = CliFixture.writeDir('scratch_dup_child_scope', [{ name: 'NoCandidate.hx', source: NO_CANDIDATE_SOURCE }]);
-		final first: String = announcedWorkDir(spawnStdlibDup(engine, shared, scope));
-		final second: String = announcedWorkDir(spawnStdlibDup(engine, shared, scope));
-		Assert.notEquals(first, second, 'one shared temp root must still give two runs two work directories (got "$first" twice)');
-		Assert.equals(shared, Path.directory(first), 'and both sit under the root they were handed, got $first');
-		Assert.equals(shared, Path.directory(second), 'and both sit under the root they were handed, got $second');
-		CliFixture.removeDir(shared);
-		CliFixture.removeDir(scope);
-		#else
-		Assert.pass('non-nodejs target');
-		#end
-	}
-
-	#if (sys || nodejs)
-	/** Run `stdlib-dup` in-process with `root` as the temp root and return the directory it announced. */
-	private function stdlibDupWorkDirUnder(root: String, scope: String): String {
-		final tmpStash: Null<String> = Sys.getEnv('TMPDIR');
-		final tempStash: Null<String> = Sys.getEnv('TEMP');
-		var err: String = '';
-		var raised: Null<Exception> = null;
-		try {
-			Sys.putEnv('TMPDIR', root);
-			Sys.putEnv('TEMP', root);
-			err = CliFixture.captureStderr(() -> Assert.equals(0, Cli.run(['stdlib-dup', scope]), 'stdlib-dup exits clean'));
-		} catch (exception: Exception) {
-			raised = exception;
-		}
-		Sys.putEnv('TMPDIR', tmpStash);
-		Sys.putEnv('TEMP', tempStash);
-		if (raised != null) throw raised;
-		// The scope being candidate-free is what keeps a COMPILER out of the suite:
-		// `StdlibDifferential.interpret` spawns `haxe` per candidate with a long timeout.
-		// Nothing else here would notice a scan change that starts finding one —
-		// the fixture would simply get slow, with no line saying why.
-		Assert.isTrue(
-			err.indexOf('drove 0 candidate(s)') != -1,
-			'the fixture scope must stay candidate-free so no haxe is spawned inside the suite, got: $err'
-		);
-		return afterMarker(err);
-	}
-
-	/** The rest of the first line carrying `marker`, or `''` (with the failure recorded) when there is none. */
-	private function afterMarker(transcript: String, marker: String = WORK_DIR_MARKER): String {
-		final at: Int = transcript.indexOf(marker);
-		if (at < 0) {
-			Assert.fail('the run must announce its work directory, got: $transcript');
-			return '';
-		}
-		final rest: String = transcript.substr(at + marker.length);
-		final eol: Int = rest.indexOf('\n');
-		return eol < 0 ? rest.trim() : rest.substr(0, eol).trim();
-	}
-	#end
-
 	#if nodejs
 	/** `node bin/apq.js test-summary` under `tmpRoot`, with `$TRANSCRIPT_ENV` set to `transcript` or cleared. */
 	private function spawnTestSummary(
 		engine: String, tmpRoot: String, transcript: Null<String>
 	): js.node.ChildProcess.ChildProcessSpawnSyncResult {
 		return spawn(engine, ['test-summary'], tmpRoot, TRANSCRIPT_ENV, transcript);
-	}
-
-	/** `node bin/apq.js stdlib-dup --lang haxe <scope>` under `tmpRoot`. */
-	private function spawnStdlibDup(engine: String, tmpRoot: String, scope: String): js.node.ChildProcess.ChildProcessSpawnSyncResult {
-		return spawn(engine, ['stdlib-dup', '--lang', 'haxe', scope], tmpRoot, TRANSCRIPT_ENV, null);
 	}
 
 	/**
@@ -322,14 +170,6 @@ class ApqScratchPathCliTest extends Test {
 		else
 			Reflect.deleteField(env, key);
 		return js.node.ChildProcess.spawnSync('node', [engine].concat(argv), cast { encoding: 'utf8', env: env });
-	}
-
-	/** The work directory a child announced, and a removal of it so the fixture leaves nothing behind. */
-	private function announcedWorkDir(result: js.node.ChildProcess.ChildProcessSpawnSyncResult): String {
-		Assert.equals(0, result.status, 'the stdlib-dup child exits clean');
-		final dir: String = afterMarker(text(result.stderr));
-		if (dir != '') CliFixture.removeDir(dir);
-		return dir;
 	}
 
 	/** A spawn stream field (Buffer or String under utf8) as a String. */

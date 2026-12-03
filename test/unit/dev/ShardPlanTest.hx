@@ -1,16 +1,17 @@
-package unit.query;
+package unit.dev;
 
+import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.QueryNode;
-import anyparse.query.ShardFilter;
-import anyparse.query.ShardPlan;
 import anyparse.util.Compare;
+import dev.ShardFilter;
+import dev.ShardPlan;
 import testkit.TestRegistry;
 
 using anyparse.util.Groups;
 using Lambda;
 
 /**
- * Unit cover for `apq shard-plan` — the split the shard runner once carried as awk blocks.
+ * Unit cover for `ShardPlan` — the split `dev shard` deals, once carried as awk blocks.
  *
  * The gates are the point. Every one of them exists because its absence is
  * SILENT: a registration the old text extractor could not name became a
@@ -93,17 +94,17 @@ class ShardPlanTest extends Test {
 	}
 
 	/**
-	 * The refusal must name `--classes`, because since the registry became GENERATED that IS
+	 * The refusal must name `planClasses`, because since the registry became GENERATED that IS
 	 * the shape of every real runner: `test/RunTests.hx` carries no `addCase` line at all, so
-	 * `--runner` on it is VACUOUS rather than a mistake, and "found no registrations" alone
+	 * `plan` on it is VACUOUS rather than a mistake, and "found no registrations" alone
 	 * reads as "your runner is broken" instead of "this door no longer applies". The other
-	 * door — `node bin/test.js --list-classes` into `--classes` — asks the RUN what it
+	 * door — `node bin/test.js --list-classes` into `planClasses` — asks the RUN what it
 	 * registers rather than re-deriving it from source text.
 	 */
 	public function testTheNoRegistrationsRefusalNamesTheOtherDoor(): Void {
 		final message: String = refusal('class RunTests {\n\tstatic function main(): Void {}\n}\n', 2);
 		Assert.stringContains('--list-classes', message);
-		Assert.stringContains('--classes', message);
+		Assert.stringContains('planClasses', message);
 	}
 
 	public function testEmptyShardIsRefused(): Void {
@@ -226,7 +227,7 @@ class ShardPlanTest extends Test {
 	}
 
 	/**
-	 * The pleasing recursion: this class is in the very registry the subcommand
+	 * The pleasing recursion: this class is in the very registry `dev shard`
 	 * plans, so the end-to-end fixture is the suite itself. It also makes every
 	 * gate above a live guard on the real class list — a colliding or duplicated
 	 * name now turns the suite red instead of quietly shrinking a shard.
@@ -234,7 +235,7 @@ class ShardPlanTest extends Test {
 	 * It reaches `planClasses` rather than `plan` because that is the door
 	 * `dev shard` uses since the registration layer became generated:
 	 * the script asks the runner itself (`node bin/test.js --list-classes`) and
-	 * hands the answer to `apq shard-plan --classes`. Planning the list the run
+	 * hands the answer to `planClasses`. Planning the list the run
 	 * will ACTUALLY register is the whole point of that door — parsing
 	 * `test/RunTests.hx` would now find no registrations at all, and did, which
 	 * is how this test found the coupling.
@@ -245,11 +246,11 @@ class ShardPlanTest extends Test {
 		final placed: Array<String> = distinct(names(rows));
 		Assert.equals(registered.length, placed.length);
 		Assert.isTrue(placed.length > MIN_REAL_REGISTRATIONS);
-		Assert.isTrue(placed.contains('unit.query.ShardPlanTest'));
+		Assert.isTrue(placed.contains('unit.dev.ShardPlanTest'));
 	}
 
 	/**
-	 * The `--classes` door reaches the same gates the `--runner` door does. A
+	 * The `planClasses` door reaches the same gates the `plan` door does. A
 	 * duplicate is the cheapest of them to state, and the one a name list can
 	 * carry that an `addCase` list cannot: the runner would have thrown.
 	 */
@@ -264,7 +265,7 @@ class ShardPlanTest extends Test {
 		Assert.stringContains('registers the same class twice', message);
 	}
 
-	/** A pinned class missing from the list is refused through `--classes` too. */
+	/** A pinned class missing from the list is refused through `planClasses` too. */
 	public function testAClassListMissingAPinnedClassIsRefused(): Void {
 		// Padding so the list clears the `--shards 2` floor on its own — `STICKY_CLASSES`
 		// is down to 2, and without this the run would hit the "exceeds registered

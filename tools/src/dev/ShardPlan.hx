@@ -1,7 +1,9 @@
-package anyparse.query;
+package dev;
 
+import anyparse.query.QueryNode;
 import anyparse.runtime.Span;
 
+using StringTools;
 using Lambda;
 
 /**
@@ -46,14 +48,13 @@ private typedef ShardEntry = {
 };
 
 /**
- * `apq shard-plan` — deal every class registered in `test/RunTests.hx` onto
- * N `APQ_TEST` shards, or refuse.
+ * The plan `dev shard` runs — deal every class registered in `test/RunTests.hx`
+ * onto N `APQ_TEST` shards, or refuse.
  *
- * This lives here, and not in `tools/suite-shard.sh`, for the reason
- * `apq mutation-verdict` lives here: the script's gates are the only thing
- * between a silently-shrunken run and a green report, and a shell function
- * is not testable. `ShardPlanTest` is the first cover these gates have ever
- * had.
+ * This is Haxe, and not the `tools/suite-shard.sh` it replaced, because the
+ * script's gates are the only thing between a silently-shrunken run and a
+ * green report, and a shell function is not testable. `ShardPlanTest` is
+ * the first cover these gates have ever had.
  *
  * The pipeline, in the order the refusals fire:
  *
@@ -140,7 +141,7 @@ final class ShardPlan {
 	private static final REGISTER_CALL: String = 'addCase';
 
 	/** Every message this module produces carries the subcommand's own prefix. */
-	private static final TAG: String = 'apq shard-plan: ';
+	private static final TAG: String = 'dev shard: ';
 
 	/** Why a registration was refused — the two halves of one message shape. */
 	private static final NAME_REASON: String = 'cannot derive an APQ_TEST filter from';
@@ -192,7 +193,7 @@ final class ShardPlan {
 	 * deal them onto `request.shards` shards.
 	 *
 	 * Extraction only — every gate and the split itself live in `planClasses`,
-	 * which the generated-registry producer reaches through `--classes`.
+	 * which `dev shard` reaches directly with the generated registry's list.
 	 */
 	public static function plan(request: ShardPlanRequest): ShardPlanResult {
 		if (request.shards < 1) return Refused('${TAG}--shards must be >= 1, got ${request.shards}');
@@ -214,7 +215,7 @@ final class ShardPlan {
 				'${TAG}found no $REGISTER_CALL(new X()) registrations in ${request.runner} — since the registry became GENERATED '
 				+ '(`testkit.TestDiscovery` walks the packages under `test/` at build time), a runner file no longer lists the '
 				+ 'classes it runs, so reading one is vacuous rather than empty. Ask the RUN what it registers: '
-				+ '`node bin/test.js --list-classes` into `apq shard-plan --classes <file>`'
+				+ '`node bin/test.js --list-classes`, the list `dev shard` hands to `ShardPlan.planClasses`'
 			)
 		else
 			planClasses(registered, request.shards, request.runner);
@@ -224,8 +225,8 @@ final class ShardPlan {
 	 * Deal an already-extracted class list onto `shards` shards, or refuse.
 	 *
 	 * Split out of `plan` because the list has two producers now. `plan` reads
-	 * it out of a runner's `addCase(new X())` shapes; `apq shard-plan
-	 * --classes` reads it from `node bin/test.js --list-classes`, which prints
+	 * it out of a runner's `addCase(new X())` shapes; `dev shard` reads it
+	 * from `node bin/test.js --list-classes`, which prints
 	 * the GENERATED registry — the list the run will actually register rather
 	 * than a re-derivation of it from source text. Every gate below is shared
 	 * by both, which is the point: a producer cannot skip one by arriving

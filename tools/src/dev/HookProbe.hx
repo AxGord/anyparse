@@ -100,7 +100,7 @@ final class HookProbe {
 		probe(ALLOW, 'hxq comment-rewrite \'we $g the tree\' \'we walk the tree\' $cli --write');
 		probe(ALLOW, 'hxq set-doc src/anyparse/check/scan/NullFlow$X --select \'FnMember:x\' \'reads the $h then walks\'');
 		probe(ALLOW, 'hxq patch $cli --select \'FnMember:x\' --write \'a $s b\'');
-		probe(ALLOW, 'hxq lit \'$h\' src/anyparse/query/ShardPlan$X --limit 3');
+		probe(ALLOW, 'hxq lit \'$h\' tools/src/dev/ShardPlan$X --limit 3');
 		Sys.println('-- git -C is VCS inspection --');
 		probe(ALLOW, 'git -C /tmp/w diff -- $cli');
 		probe(ALLOW, 'rtk proxy git -C /tmp/w diff -- $cli | $h -60');

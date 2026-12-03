@@ -4,12 +4,28 @@ import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.LexicalRegions.LexRegionKind;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
+import haxe.io.Path;
 
 using Lambda;
 using anyparse.util.Strings;
 
-/** One relocated module: its module path before and after, dotted (`pkg.sub.Mod`). */
-typedef ModuleRename = { final oldPath: String; final newPath: String; }
+/**
+ * One relocated module: its module path before and after, dotted (`pkg.sub.Mod`), and — when it crosses into another
+ * source root — the two roots less their common leading directories (`src`, `tools/src`), so a file path spelled under
+ * the old root follows the module to the new one.
+ */
+typedef ModuleRename = {
+
+	final oldPath: String;
+	final newPath: String;
+
+	@:optional
+	final oldRoot: Null<String>;
+
+	@:optional
+	final newRoot: Null<String>;
+
+}
 
 /** One text edit: replace `span` with `text`. */
 typedef TextEdit = { final span: Span; final text: String; }
@@ -57,8 +73,17 @@ final class ModulePathTokens {
 			for (at in occurrences(text, rename.oldPath, true))
 				out.push({ span: new Span(at, at + rename.oldPath.length), text: rename.newPath });
 			final oldSlash: String = slashPath(rename.oldPath);
+			final oldRoot: String = rename.oldRoot ?? '';
+			final newRoot: String = rename.newRoot ?? '';
 			if (oldSlash != rename.oldPath) for (at in occurrences(text, oldSlash, false))
-				out.push({ span: new Span(at, at + oldSlash.length), text: slashPath(rename.newPath) });
+				out.push(
+					oldRoot != '' && underRoot(text, at, oldRoot)
+						? {
+							span: new Span(at - oldRoot.length - 1, at + oldSlash.length),
+							text: Path.join([newRoot, slashPath(rename.newPath)])
+						}
+						: { span: new Span(at, at + oldSlash.length), text: slashPath(rename.newPath) }
+				);
 		}
 		out.sort((a, b) -> Compare.compareInt(a.span.from, b.span.from));
 		return out;
@@ -162,6 +187,20 @@ final class ModulePathTokens {
 		return out;
 	}
 
+	/** The rename of a module crossing from source root `from` to `to`, each root less the leading directories both share. */
+	public static function crossRootRename(oldPath: String, newPath: String, from: String, to: String): ModuleRename {
+		final a: Array<String> = Path.removeTrailingSlashes(from).split('/');
+		final b: Array<String> = Path.removeTrailingSlashes(to).split('/');
+		var shared: Int = 0;
+		while (shared < a.length && shared < b.length && a[shared] == b[shared]) shared++;
+		return {
+			oldPath: oldPath,
+			newPath: newPath,
+			oldRoot: a.slice(shared).join('/'),
+			newRoot: b.slice(shared).join('/')
+		};
+	}
+
 	private static function collectImportStatements(node: QueryNode, out: Array<Span>): Void {
 		final span: Null<Span> = node.span;
 		if (span != null && ModuleScan.IMPORT_DECL_KINDS.contains(node.kind)) {
@@ -176,6 +215,12 @@ final class ModulePathTokens {
 		var j: Int = at - 1;
 		while (j >= 0 && source.isSpace(j)) j--;
 		return j >= 0 && source.fastCodeAt(j) == '.'.code;
+	}
+
+	/** Whether the slash path at `at` in `text` is spelled under the directory `root`, as `<root>/<path>` with `root` a whole segment. */
+	private static function underRoot(text: String, at: Int, root: String): Bool {
+		final start: Int = at - root.length - 1;
+		return start >= 0 && text.substr(start, root.length + 1) == '$root/' && (start == 0 || !text.fastCodeAt(start - 1).isIdentChar());
 	}
 
 }

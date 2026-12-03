@@ -103,21 +103,6 @@
 			"note": "a source-less run reaches for one machine-global transcript again, so a second worker's suite log answers the first worker's counts at exit 0"
 		},
 		{
-			"name": "M-STDLIB-DUP-WORKDIR-SHARED",
-			"type": "anyparse.query.cli.command.StdlibDupCommand",
-			"method": "stdlibDupWorkDir",
-			"find": "final base: String = requested ?? TempScratch.slot(WORK_DIR_STEM);",
-			"replace": "final base: String = requested ?? haxe.io.Path.join([TempScratch.root(), WORK_DIR_STEM]);",
-			"note": "every run stages its generated probe into one machine-global directory under one fixed module name again, so two concurrent runs compile each other's program and report a fully-formed finding about the wrong function"
-		},
-		{
-			"name": "M-STDLIB-DUP-WORK-ANY-TARGET",
-			"type": "anyparse.query.cli.command.StdlibDupCommand",
-			"method": "isWorkDirSafe",
-			"force": "true",
-			"note": "the work directory is whatever the slot names, so a symlink planted there is adopted: the generated probe is written through it and every non-directory entry of the victim is deleted when the run ends"
-		},
-		{
 			"name": "M-LEDGER-CROSS-FILE-MUTE",
 			"type": "anyparse.query.cli.command.LintFixLedger",
 			"method": "unfixedVerdict",

@@ -72,7 +72,7 @@ class TestDiscoveryParityTest extends Test {
 	/**
 	 * The generated names have to be the spelling `Type.getClassName` produces:
 	 * that is what the `APQ_TEST` filter matches on and what
-	 * `apq shard-plan --classes` deals.
+	 * `dev shard` deals.
 	 */
 	public function testEveryRegisteredNameResolvesToARealClass(): Void {
 		final unresolved: Array<String> = TestRegistry.classNames().filter(name -> Type.resolveClass(name) == null);

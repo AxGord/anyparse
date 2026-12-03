@@ -64,7 +64,6 @@ final class ReadOnlyWriteRouteCensusTest extends Test {
 		'CliIo' => 'the write route itself: staging, rename, undo of a created file',
 		'BatchRun' => 'the answers file the caller named',
 		'MergeFileCommand' => 'a scratch directory for git merge-file',
-		'StdlibDupCommand' => 'its own scratch directory',
 		'ReconCommand' => 'the fork-path cache, best effort',
 		'ProbeCommand' => 'the staged probe source under the temp root',
 		'SweepCommand' => '--save, the snapshot file the caller named',

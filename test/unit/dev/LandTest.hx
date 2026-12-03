@@ -455,7 +455,7 @@ final class LandTest extends Test {
 		for (path in [
 			'test/testkit/FixtureCompileCache.hx',
 			'tools/src/dev/Shard.hx',
-			'src/anyparse/query/ShardPlan.hx',
+			'tools/src/dev/ShardPlan.hx',
 			'src/anyparse/query/SharedParseTier.hx',
 			'src/anyparse/query/FormatConfigDiscovery.hx',
 			'src/anyparse/grammar/haxe/query/HaxeQueryPlugin.hx',
@@ -468,7 +468,7 @@ final class LandTest extends Test {
 		for (path in [
 			'docs/testing.md',
 			'src/anyparse/query/Linter.hx',
-			'test/unit/query/ShardPlanTest.hx',
+			'test/unit/dev/ShardPlanTest.hx',
 			'tools/src/dev/Land.hx'
 		]) Assert.isNull(Land.fullReason([path], 1, false, Land.FULL_EVERY), path);
 	}

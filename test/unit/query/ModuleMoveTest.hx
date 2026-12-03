@@ -2,6 +2,7 @@ package unit.query;
 
 import anyparse.query.DeclaredSortedLists.SortedListPart;
 import anyparse.query.ModuleMove;
+import anyparse.query.ModulePathTokens;
 import anyparse.query.MoveDeclaration;
 import anyparse.query.MoveSymbol.MoveChange;
 import anyparse.query.TypePathRegistries.TypePathRegistry;
@@ -745,6 +746,64 @@ class ModuleMoveTest extends Test {
 		final modules: Array<String> = out.modules.copy();
 		modules.sort(Compare.compareString);
 		Assert.same(['ext.Lib', 'other.User', 'pkg.sub.A'], modules);
+	}
+
+	/**
+	 * A destination outside the source's own root takes its package from the root a module already there spells, so a
+	 * module crosses into another source root of the project; a directory no module spells a root for stays refused.
+	 */
+	@:pin('control')
+	@:killer('M-MODMOVE-CROSS-ROOT-OFF')
+	public function testAModuleCrossesIntoTheSourceRootAModuleThereSpells(): Void {
+		final a: String = 'package pkg;\n\nclass A {}\n';
+		final shard: String = 'package dev;\n\nimport pkg.A;\n\nclass Shard {\n\tvar a: A;\n}\n';
+		final files: Array<{ file: String, source: String }> = [file('src/pkg/A.hx', a), file('tools/src/dev/Shard.hx', shard)];
+		final out: ModuleMoveOutcome = moved([move('src/pkg/A.hx', 'tools/src/dev/A.hx')], files);
+		Assert.equals('package dev;\n\nclass A {}\n', textOf(out, 'tools/src/dev/A.hx'));
+		Assert.same(['src/pkg/A.hx'], out.removed);
+		Assert.isFalse(textOf(out, 'tools/src/dev/Shard.hx').contains('pkg.A'), 'the reader no longer names the old path');
+		final reasons: Array<String> = refused([move('src/pkg/A.hx', 'elsewhere/dev/A.hx')], files);
+		Assert.isTrue(reasons.exists(r -> r.contains('is not in a package under the source root')), reasons.join(' | '));
+	}
+
+	/**
+	 * A file path spelled under the old source root follows a module across roots whole, root included; a slash path with
+	 * no root before it only changes its package part.
+	 */
+	@:pin('control')
+	@:killer('M-MODMOVE-CROSS-ROOT-PATH-SHORT')
+	public function testAFilePathUnderTheOldRootFollowsTheModuleToTheNewRoot(): Void {
+		final files: Array<{ file: String, source: String }> = [
+			file('src/pkg/A.hx', 'package pkg;\n\nclass A {}\n'),
+			file('tools/src/dev/Shard.hx', 'package dev;\n\nclass Shard {}\n')
+		];
+		final note: String = 'see src/pkg/A.hx, /abs/src/pkg/A.hx and pkg/A\n';
+		final out: ModuleMoveOutcome = moved([move('src/pkg/A.hx', 'tools/src/dev/A.hx')], files, [file('docs/note.md', note)]);
+		Assert.equals('see tools/src/dev/A.hx, /abs/tools/src/dev/A.hx and dev/A\n', textOf(out, 'docs/note.md'));
+	}
+
+	/**
+	 * An ambient import source spells no package, so a directory holding only one names no source root: a destination
+	 * under it is refused rather than read as a root of its own.
+	 */
+	@:pin('control')
+	@:killer('M-MODMOVE-CROSS-ROOT-AMBIENT-ROOT')
+	public function testAnAmbientSourceAloneSpellsNoSourceRoot(): Void {
+		final files: Array<{ file: String, source: String }> = [
+			file('src/a/X.hx', 'package a;\n\nclass X {}\n'),
+			file('lib/b/import.hx', 'import haxe.ds.StringMap;\n')
+		];
+		final reasons: Array<String> = refused([move('src/a/X.hx', 'lib/b/c/X.hx')], files);
+		Assert.isTrue(reasons.exists(r -> r.contains('is not in a package under the source root')), reasons.join(' | '));
+	}
+
+	/** Two absolute roots lose the directories they share, so the rename carries the roots as a file path spells them. */
+	@:pin('control')
+	@:killer('M-MODMOVE-CROSS-ROOT-PREFIX-KEPT')
+	public function testACrossRootRenameStripsTheSharedPrefixOfAbsoluteRoots(): Void {
+		final rename: ModuleRename = ModulePathTokens.crossRootRename('pkg.A', 'dev.A', '/w/src', '/w/tools/src/');
+		Assert.equals('src', rename.oldRoot);
+		Assert.equals('tools/src', rename.newRoot);
 	}
 
 	private static inline function move(from: String, to: String): ModuleRelocation {

@@ -12,7 +12,7 @@ package testkit;
  *  - `addAll(add)` — hands every discovered case to `add`, which is the
  *    `APQ_TEST`-filtering closure in `RunTests.main`.
  *  - `classNames()` — their fully-qualified names, the spelling an
- *    `APQ_TEST` filter and `apq shard-plan` both match on.
+ *    `APQ_TEST` filter and `dev shard` both match on.
  *  - `deadTests()` — fixture-named methods utest will never run.
  *  - `baseClasses()` — `utest.Test` subclasses that carry no fixture.
  *  - `pins()` — every `@:pin`ned fixture with its role and killing arms.

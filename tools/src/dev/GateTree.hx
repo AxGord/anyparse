@@ -1,7 +1,7 @@
 package dev;
 
-import anyparse.query.ShardPlan;
 import anyparse.util.Compare;
+import dev.ShardPlan;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;

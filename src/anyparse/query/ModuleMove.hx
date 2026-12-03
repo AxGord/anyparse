@@ -251,8 +251,11 @@ final class ModuleMove {
 		if (info.pkg == '') return Left('${m.from} is in the root package, where its path is its bare name — not supported');
 		final root: Null<String> = sourceRootOf(Path.directory(m.from), info.pkg);
 		if (root == null) return Left('${m.from}: its directory does not spell its package "${info.pkg}"');
-		final rel: Null<String> = relativeTo(Path.directory(m.to), root);
-		if (rel == null || rel == '') return Left('${m.to} is not in a package under the source root $root');
+		final toDir: String = Path.directory(m.to);
+		final toRoot: Null<String> = relativeTo(toDir, root) != null ? root : spelledRootOf(toDir, infoOf, plugin);
+		final rel: Null<String> = toRoot == null ? null : relativeTo(toDir, toRoot);
+		if (toRoot == null || rel == null || rel == '')
+			return Left('${m.to} is not in a package under the source root $root, nor under one a module in or above its directory spells');
 		final pkg: String = rel.split('/').join('.');
 		if (!isPackagePath(pkg, plugin.refShape())) return Left('${m.to}: "$pkg" is not a package path');
 		if (pkg == info.pkg) return Left('${m.from} is already in package $pkg');
@@ -260,7 +263,9 @@ final class ModuleMove {
 		final module: String = Path.withoutExtension(Path.withoutDirectory(m.from));
 		return Right({
 			move: m,
-			rename: { oldPath: info.module, newPath: '$pkg.$module' },
+			rename: toRoot == root
+				? { oldPath: info.module, newPath: '$pkg.$module' }
+				: ModulePathTokens.crossRootRename(info.module, '$pkg.$module', root, toRoot),
 			oldPackage: info.pkg,
 			info: info
 		});
@@ -1100,6 +1105,26 @@ final class ModuleMove {
 		final out: Map<String, Array<Int>> = [];
 		for (d in drifts) out[d.file] = (out[d.file] ?? []).concat(d.metaWas);
 		return out;
+	}
+
+	/**
+	 * The source root that the nearest analysed module at or above `dir` spells (its directory less its package), so a
+	 * relocation may cross into another source root of the project; null when no module there spells one. An ambient
+	 * import source spells no package, so it never names a root.
+	 */
+	private static function spelledRootOf(dir: String, infoOf: Map<String, FileInfo>, plugin: GrammarPlugin): Null<String> {
+		var nearest: Null<String> = null;
+		var found: Null<String> = null;
+		for (file => info in infoOf) {
+			final home: String = Path.directory(file);
+			if (relativeTo(dir, home) == null || (nearest != null && home.length <= nearest.length)) continue;
+			if (plugin.ambientImportSites(file, info.pkg).contains(file)) continue;
+			final root: Null<String> = info.pkg == '' ? home : sourceRootOf(home, info.pkg);
+			if (root == null) continue;
+			nearest = home;
+			found = root;
+		}
+		return found;
 	}
 
 }

@@ -36,7 +36,6 @@ regenerate it instead of editing it.
 | `oracle` | Typecheck the project once and record the verdict for lint |  |
 | `mutation-verdict` | Classify one utest transcript as KILLED/SURVIVED/… for mutation-check | `--build` `--expect` |
 | `mutation-schema` | Compose mutation arms into one build behind a run-time switch, for mutation-arm |  |
-| `shard-plan` | Deal a runner's test classes onto N APQ_TEST shards | `--classes` `--format` `--runner` `--shards` `--weights` |
 | `inline` | Inline a local variable into its uses | `--write` `--match` `--nth` `--select` |
 | `inline-method` | Inline a single-return function into its call sites + delete it | `--write` `--match` `--nth` `--select` |
 | `extract-typedef` | Name an anonymous structure as a typedef module, rewriting its equal occurrences | `--write` `--scope` |
@@ -70,7 +69,6 @@ regenerate it instead of editing it.
 | `reach` | Shortest call path(s) --from A --to B over the call graph | `--format` `--from` `--kinds` `--max-paths` `--to` |
 | `clusters` | Partition a type's members by call-edge connectivity (hub bucket + components) | `--format` `--hubs` `--kinds` |
 | `graph` | Dependency graph of a scope by package, type or member (weights, focus, mutual pairs) | `--external` `--mutual` `--edges` `--flow` `--focus` `--format` `--html` `--kinds` `--level` `--min-weight` `--package-depth` `--radius` `--diff` |
-| `stdlib-dup` | Report pure functions a differential run proves equal to a stdlib call | `--census` `--limit` `--work` |
 | `gates` | List @:fmt(trailOptParseGate/trailOptShapeGate) annotations + predicate names | `--flat` `--limit` `--mechanism` |
 | `diff` | Structural AST diff between two files | `--flat` `--limit` |
 | `changed` | What each file changed against a git revision: layout, imports, a rename, or declarations by name | `--names` `--diff` |

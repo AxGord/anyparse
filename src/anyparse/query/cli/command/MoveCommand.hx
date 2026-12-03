@@ -232,7 +232,10 @@ final class MoveCommand implements CliCommand {
 		CliIo.sysPrint('Module form: apq move <file>... --to <dir> [<file>... --to <dir>]... [--scope <dir>]...\n');
 		CliIo.sysPrint('  [--write] [--verify] [--no-mirror]\n');
 		CliIo.sysPrint('Relocates WHOLE modules (every type, module-private ones included) to the\n');
-		CliIo.sysPrint('package <dir> spells under the same source root. Every spelling of a moved\n');
+		CliIo.sysPrint('package <dir> spells under the same source root — or, for a <dir> outside\n');
+		CliIo.sysPrint('it, under the root a module already in or above <dir> spells (its directory\n');
+		CliIo.sysPrint('less its package), so a module may cross into another source root of the\n');
+		CliIo.sysPrint('project; its mirrored test then stays put. Every spelling of a moved\n');
 		CliIo.sysPrint('module path is rewritten as a bounded token — imports, `using`, access\n');
 		CliIo.sysPrint('grants, qualified code, strings, comments — and so are the texts, type-path\n');
 		CliIo.sysPrint('registries and sorted lists the project declares in the "move" section of\n');

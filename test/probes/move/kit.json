@@ -3039,6 +3039,72 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "cross-root-src-to-tools",
+			"note": "a module crosses from the src root into the lib root, whose package a module already there spells: the base refuses (not under the source root src), the tip writes lib/dev/A.hx as package dev and repoints the reader",
+			"argv": [
+				"hxq",
+				"move",
+				"src/pkg/A.hx",
+				"--to",
+				"lib/dev",
+				"--scope",
+				"src",
+				"--scope",
+				"lib",
+				"--scope",
+				"main",
+				"--write",
+				"--no-verify"
+			],
+			"files": {
+				"src/pkg/A.hx": "package pkg;\n\nclass A {\n\tpublic static function f(): Int return 1;\n}\n",
+				"lib/dev/Shard.hx": "package dev;\n\nimport pkg.A;\n\nclass Shard {\n\tpublic static function g(): Int return A.f();\n}\n",
+				"main/Main.hx": "class Main {\n\tstatic function main() {\n\t\tdev.Shard.g();\n\t}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "ba9df6f2cb71912d",
+				"files": "d556d5f36819446f",
+				"compiles": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "cross-root-under-ambient-only-dir",
+			"note": "the only file in or above lib/b/c is lib/b/import.hx, an ambient import source with no package: it spells no source root, so the move is refused rather than written as package c",
+			"argv": [
+				"hxq",
+				"move",
+				"src/a/X.hx",
+				"--to",
+				"lib/b/c",
+				"--scope",
+				"src",
+				"--scope",
+				"lib",
+				"--write",
+				"--no-verify"
+			],
+			"files": {
+				"src/a/X.hx": "package a;\n\nclass X {\n\tpublic static function f(): Int return 1;\n}\n",
+				"lib/b/import.hx": "import a.X;\n",
+				"lib/b/c/.keep": ""
+			},
+			"expect": {
+				"exit": 1,
+				"out": "e3b0c44298fc1c14",
+				"err": "54d296cbc9bf0785",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					false,
+					false
+				]
+			}
 		}
 	]
 }

@@ -23,8 +23,7 @@ typedef ExpandedInputs = { var paths: Array<String>; var singleFile: Bool; var u
  * What `resolveInputPaths` hands a subcommand: the grammar plugin for `--lang`,
  * the `.hx` paths its file / dir / glob specs expanded to, and whether the call
  * named exactly ONE concrete file (the gofmt-style "print to stdout" case).
- * Named because three seats spell it out — the resolver itself, `shard-plan`
- * and `self-status`.
+ * Named because every command that resolves its inputs spells it out.
  */
 typedef ResolvedInputs = { var plugin: GrammarPlugin; var paths: Array<String>; var singleFile: Bool; };
 

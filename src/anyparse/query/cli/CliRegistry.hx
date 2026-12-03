@@ -71,10 +71,8 @@ import anyparse.query.cli.command.SelfStatusCommand;
 import anyparse.query.cli.command.SetCommentCommand;
 import anyparse.query.cli.command.SetDocCommand;
 import anyparse.query.cli.command.SetModifierCommand;
-import anyparse.query.cli.command.ShardPlanCommand;
 import anyparse.query.cli.command.ShowCommand;
 import anyparse.query.cli.command.SourceCommand;
-import anyparse.query.cli.command.StdlibDupCommand;
 import anyparse.query.cli.command.StripCommand;
 import anyparse.query.cli.command.SweepCommand;
 import anyparse.query.cli.command.SymbolsCommand;
@@ -142,7 +140,6 @@ final class CliRegistry {
 			new OracleCommand(),
 			new MutationVerdictCommand(),
 			new MutationSchemaCommand(),
-			new ShardPlanCommand(),
 			new InlineCommand(),
 			new InlineMethodCommand(),
 			new ExtractTypedefCommand(),
@@ -176,7 +173,6 @@ final class CliRegistry {
 			new ReachCommand(),
 			new ClustersCommand(),
 			new GraphCommand(),
-			new StdlibDupCommand(),
 			new GatesCommand(),
 			new DiffCommand(),
 			new ChangedCommand(),
