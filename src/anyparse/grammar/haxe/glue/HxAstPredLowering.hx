@@ -343,6 +343,11 @@ final class HxAstPredLowering extends AstPredLowering {
 				macro : Int, macro anyparse.grammar.haxe.glue.HxLongFormItems.count(anonItems),
 				'How many elements of a delimited list are declared in the long form, for `WrapList`\'s `longFormItemCount` axis.'
 			),
+			predField(
+				'itemWeights', [{ name: 'weighed', type: macro : Array<Any> }],
+				macro : Array<Int>, macro anyparse.grammar.haxe.glue.HxComplexItems.weights(weighed, n -> exprLayoutWeight(cast n)),
+				'The layout weight of each element of a delimited list, for `WrapList`\'s `itemWeights` axis.'
+			),
 			moduleOnlyTypedefsField(),
 			ternaryBranchHoldsMultilineBlockField(),
 			predField(

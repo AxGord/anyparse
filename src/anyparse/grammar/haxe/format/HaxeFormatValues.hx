@@ -127,6 +127,11 @@ final class HaxeFormatValues {
 			case 'typeParamItemCount >= n', 'TypeParamItemCountLargerThan': WrapConditionType.TypeParamItemCountLargerThan;
 			// No fork counterpart either — see `WrapConditionType.LongFormItemCountLargerThan`.
 			case 'longFormItemCount >= n', 'LongFormItemCountLargerThan': WrapConditionType.LongFormItemCountLargerThan;
+			// No fork counterpart either: the grammar's own layout weight per item — see `WrapListOptions.itemWeights`.
+			case 'anyItemWeight >= n', 'AnyItemWeightLargerThan': WrapConditionType.AnyItemWeightLargerThan;
+			case 'anyItemWeight <= n', 'AnyItemWeightLessThan': WrapConditionType.AnyItemWeightLessThan;
+			case 'totalItemWeight >= n', 'TotalItemWeightLargerThan': WrapConditionType.TotalItemWeightLargerThan;
+			case 'totalItemWeight <= n', 'TotalItemWeightLessThan': WrapConditionType.TotalItemWeightLessThan;
 			// No fork counterpart either — see `WrapConditionType.ModuleOnlyTypedefs`.
 			case 'moduleOnlyTypedefs', 'ModuleOnlyTypedefs': WrapConditionType.ModuleOnlyTypedefs;
 			case _: null;

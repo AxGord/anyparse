@@ -124,6 +124,24 @@ final class HxComplexItems {
 		return node != null && Reflect.isEnumValue(node) ? node : null;
 	}
 
+	/**
+	 * One layout weight per element, length-aligned with the writer's item Docs, for `WrapListOptions.itemWeights`: an
+	 * expression element weighs what `weigh` (the family's generated expression weight) says, an object literal's field
+	 * weighs its value, and a `#if` field group weighs `HxLayoutWeight.UNJOINABLE`, as a directive never joins a line.
+	 */
+	public static function weights(elements: Array<Any>, weigh: Any -> Int): Array<Int> {
+		return [ for (element in elements) {
+			final node: Null<Any> = nodeOf(element);
+			node == null
+				? 0
+				: switch Type.enumConstructor(node) {
+					case 'Field': weighOrZero(nodeOf(Reflect.field(Type.enumParameters(node)[0], 'value')), weigh);
+					case 'Conditional': HxLayoutWeight.UNJOINABLE;
+					case _: weigh(node);
+				};
+		} ];
+	}
+
 	/** The value expression of each field of an object literal; a field that is not a plain `name: value` stays itself. */
 	private static function objectFieldValues(lit: Null<Any>): Null<Array<Any>> {
 		final fields: Null<Array<Any>> = lit == null ? null : Reflect.field(lit, 'fields');
@@ -136,6 +154,11 @@ final class HxComplexItems {
 	/** The elements of an array literal node; `null` for any other node. */
 	private static function arrayElements(node: Any): Null<Array<Any>> {
 		return Type.enumConstructor(node) == 'ArrayExpr' ? Type.enumParameters(node)[0] : null;
+	}
+
+	/** `weigh(node)`, or 0 for an absent node. */
+	private static function weighOrZero(node: Null<Any>, weigh: Any -> Int): Int {
+		return node == null ? 0 : weigh(node);
 	}
 
 }

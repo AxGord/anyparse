@@ -4515,6 +4515,22 @@
 			"find": " && _sc != 'DollarBlockExpr'",
 			"replace": "",
 			"note": "a `${e}` switch subject loses its parens under remove"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-PATTERN-WEIGHED",
+			"type": "anyparse.macro.TriviaSepLowering",
+			"method": "triviaSepNoTriviaBranch",
+			"find": "opt._suppressComplexItems || !anyparse.format.wrap.WrapConditionType.readsItemWeights(_effRules)",
+			"replace": "!anyparse.format.wrap.WrapConditionType.readsItemWeights(_effRules)",
+			"note": "a case-pattern array is weighed, its enum-constructor items read as calls and an anyItemWeight >= 3 rule breaks the pattern"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-CALL-PATTERN-WEIGHED",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "lowerPostfixCascadeCall",
+			"find": "opt._suppressComplexItems || !anyparse.format.wrap.WrapConditionType.readsItemWeights($rulesExpr)",
+			"replace": "!anyparse.format.wrap.WrapConditionType.readsItemWeights($rulesExpr)",
+			"note": "an enum-constructor case pattern is weighed as a call, so an anyItemWeight >= 3 rule breaks `case Foo(a, Bar(b)):`"
 		}
 	]
 }

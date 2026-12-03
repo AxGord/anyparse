@@ -144,6 +144,7 @@ class HxNestingCostTest extends Test {
 	@:pin('control')
 	@:killer('M-FOR-BODY-PROBE-EAGER')
 	@:killer('M-CHAIN-WALK-EAGER')
+	@:killer('M-ITEM-WEIGHT-ALWAYS-WEIGHED')
 	public function testEachBodyIsWrittenOnce(): Void {
 		check(BODY_WRITES);
 	}

@@ -1361,6 +1361,12 @@ class WriterLowering {
 	private static final BEFORE_NEWLINE_SLOT_FIRST: String = 'beforeNewlineSlotFirst';
 
 	/**
+	 * The `AstPreds` name of the per-element layout weight behind `WrapListOptions.itemWeights`, read at the trivia sep-Star
+	 * and the postfix Star under `@:fmt(itemWeights)`.
+	 */
+	private static final ITEM_WEIGHTS_PRED: String = 'itemWeights';
+
+	/**
 	 * Build-scoped mirrors of `_shape.root` / `_formatInfo.astPreds` for
 	 * the STATIC trivia emit helpers (the tryparse/block builder web),
 	 * which have no instance in reach. Set at `generate()` entry; one

@@ -321,6 +321,14 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 		// Likewise a Star without `@:fmt(longFormItems)` counts 0, which no `longFormItemCount >= n` rule with `n >= 1` reads as firing.
 		final longFormCountCall: Expr = WriterLowering.astPredCallT(WriterLowering.LONG_FORM_ITEM_COUNT_PRED, [macro cast _arr]);
 		final longFormCountExpr: Expr = _plan.longFormItems() ? longFormCountCall : macro 0;
+		// A Star without `@:fmt(itemWeights)`, or one in a case pattern, weighs nothing (`null`): no weight condition fires on it.
+		// The items are weighed only for a cascade that reads them, since a weight walks the item's whole subtree.
+		final itemWeightsCall: Expr = WriterLowering.astPredCallT(WriterLowering.ITEM_WEIGHTS_PRED, [macro cast _arr]);
+		final itemWeightsExpr: Expr = _plan.itemWeights()
+			? macro (
+				opt._suppressComplexItems || !anyparse.format.wrap.WrapConditionType.readsItemWeights(_effRules) ? null : $itemWeightsCall
+			)
+			: macro null;
 		// A Star without `@:fmt(moduleOnlyTypedefs)` reads `false`, which no `moduleOnlyTypedefs` rule with value 1 takes as firing.
 		final moduleOnlyTypedefsExpr: Expr = _plan.moduleOnlyTypedefs() ? macro opt._moduleOnlyTypedefs : macro false;
 		return if (_plan.wrapRules() != null) {
@@ -477,6 +485,7 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 						comprehensionItems: _comprehensions,
 						typeParamItemCount: $typeParamCountExpr,
 						longFormItemCount: $longFormCountExpr,
+						itemWeights: $itemWeightsExpr,
 						moduleOnlyTypedefs: $moduleOnlyTypedefsExpr,
 						redecided: $v{_openText == '{'} && _ignoreEmit
 					}

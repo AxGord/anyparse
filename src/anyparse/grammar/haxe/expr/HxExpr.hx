@@ -115,7 +115,7 @@ enum HxExpr {
 	@:sep(',')
 	@:fmt(trailingComma('trailingCommaArrays'), trailingCommaRemovable, wrapRules('arrayLiteralWrap'), mapWrapRules('mapLiteralWrap'),
 		matrixCollapseRules('arrayMatrixCollapse'), reflowSourceMultiline, bracketKindPad, arrayMatrixWrap, propagateExprPosition,
-		uniformStmtBlanks, groupRestProbe, complexItems)
+		uniformStmtBlanks, groupRestProbe, complexItems, itemWeights)
 	@:weight(2, 1)
 	ArrayExpr(elems: Array<HxExpr>);
 
@@ -418,7 +418,7 @@ enum HxExpr {
 	@:sep(',')
 	@:fmt(trailingComma('trailingCommaArgs'), trailingCommaRemovable, callParens, callParensInside, wrapRules('callParameterWrap'),
 		methodChain('methodChainWrap'), propagateExprPosition, callArgChainNest, groupRestProbe, arrowValueIfElemTrail, complexItems,
-		relocateTrailingComments, callArgs)
+		relocateTrailingComments, callArgs, itemWeights)
 	@:weight(3)
 	Call(operand: HxExpr, args: Array<HxExpr>);
 

@@ -58,7 +58,7 @@ typedef HxNewExpr = {
 	@:trail(')')
 	@:sep(',')
 	@:fmt(trailingComma('trailingCommaArgs'), trailingCommaRemovable, wrapRules('callParameterWrap'), ignoreSourceNewlinesForWrap,
-		groupRestProbe, complexItems, relocateTrailingComments, callArgs)
+		groupRestProbe, complexItems, relocateTrailingComments, callArgs, itemWeights)
 	var args: Array<HxExpr>;
 
 };

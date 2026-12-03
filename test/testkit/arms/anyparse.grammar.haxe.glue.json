@@ -594,6 +594,14 @@
 			"find": "COMPARE_CTORS.contains(ctor) && ",
 			"replace": "",
 			"note": "any binary operator over atoms, `a + b` included, counts as a comparison head condition"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-GROUP-LIGHT",
+			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
+			"method": "weights",
+			"find": "case 'Conditional': HxLayoutWeight.UNJOINABLE;",
+			"replace": "case 'Conditional': 0;",
+			"note": "a #if field group of an object literal weighs nothing, so an anyItemWeight >= 9 rule no longer breaks the literal"
 		}
 	]
 }

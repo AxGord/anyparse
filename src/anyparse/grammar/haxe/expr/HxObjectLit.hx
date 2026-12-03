@@ -45,7 +45,7 @@ typedef HxObjectLit = {
 
 	@:fmt(objectLiteralBracesOpen, objectLiteralBracesClose, wrapRules('objectLiteralWrap'), leftCurly('objectLiteralLeftCurly'),
 		rightCurly('objectLiteralRightCurly'), trailingComma('trailingCommaObjectLits'), trailingCommaRemovable, reflowInExprPosition,
-		arrowBodyOpenPadSuppress, groupRestProbe, relocateTrailingComments)
+		arrowBodyOpenPadSuppress, groupRestProbe, relocateTrailingComments, itemWeights)
 	@:lead('{')
 	@:trail('}')
 	@:sep(',')

@@ -48,4 +48,29 @@ enum abstract WrapConditionType(Int) from Int to Int {
 	/** The number of the list's items declared in the long form (`var` / `final`), as the grammar counts them. */
 	final LongFormItemCountLargerThan = 17;
 
+	/** Some item of the list has a layout weight of at least `n`, as the grammar weighs it (`itemWeights`). */
+	final AnyItemWeightLargerThan = 18;
+
+	/** Some item of the list has a layout weight of at most `n`, as the grammar weighs it (`itemWeights`). */
+	final AnyItemWeightLessThan = 19;
+
+	/** The layout weights of the list's items sum to at least `n`, as the grammar weighs them (`itemWeights`). */
+	final TotalItemWeightLargerThan = 20;
+
+	/** The layout weights of the list's items sum to at most `n`, as the grammar weighs them (`itemWeights`). */
+	final TotalItemWeightLessThan = 21;
+
+	/**
+	 * Does a rule of `rules` read the items' layout weights — what a writer asks before it weighs a list's items, so a
+	 * cascade with no weight condition never pays for the walk.
+	 */
+	public static function readsItemWeights(rules: WrapRules): Bool {
+		for (rule in rules.rules) for (c in rule.conditions) switch c.cond {
+			case AnyItemWeightLargerThan, AnyItemWeightLessThan, TotalItemWeightLargerThan, TotalItemWeightLessThan:
+				return true;
+			case _:
+		}
+		return false;
+	}
+
 }

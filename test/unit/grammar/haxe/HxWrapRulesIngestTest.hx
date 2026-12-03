@@ -271,6 +271,25 @@ class HxWrapRulesIngestTest extends Test {
 		}
 	}
 
+	/** The four item-weight conditions ingest with their threshold, in hxq's spelling and as the enum identifier. */
+	public function testItemWeightCondsIngested(): Void {
+		final spellings: Array<{ cond: WrapConditionType, names: Array<String> }> = [
+			{ cond: WrapConditionType.AnyItemWeightLargerThan, names: ['anyItemWeight >= n', 'AnyItemWeightLargerThan'] },
+			{ cond: WrapConditionType.AnyItemWeightLessThan, names: ['anyItemWeight <= n', 'AnyItemWeightLessThan'] },
+			{ cond: WrapConditionType.TotalItemWeightLargerThan, names: ['totalItemWeight >= n', 'TotalItemWeightLargerThan'] },
+			{ cond: WrapConditionType.TotalItemWeightLessThan, names: ['totalItemWeight <= n', 'TotalItemWeightLessThan'] }
+		];
+		for (entry in spellings) for (spelling in entry.names) {
+			final opts: HxModuleWriteOptions = HxWriteOptionsKit.strictJson(
+				'{"wrapping":{"callParameter":{"rules":[{"type":"onePerLine","conditions":[{"cond":"$spelling","value":4}]}]}}}'
+			);
+			final rules: Array<WrapRule> = opts.callParameterWrap.rules;
+			Assert.equals(1, rules.length);
+			Assert.equals(entry.cond, rules[0].conditions[0].cond);
+			Assert.equals(4, rules[0].conditions[0].value);
+		}
+	}
+
 	/** `moduleOnlyTypedefs` ingests in hxq's spelling and as the enum identifier, with its polarity value. */
 	public function testModuleOnlyTypedefsCondIngested(): Void {
 		for (spelling in ['moduleOnlyTypedefs', 'ModuleOnlyTypedefs']) {

@@ -175,6 +175,8 @@ read it as a POLARITY, `1` for "the signal holds" and `0` for "it does not". An 
 | `hasMultilineLambdaItems` | some MULTI-LINE item is a function literal — see below the table |
 | `typeParamItemCount >= n` | at least `n` items declare a type with type parameters — see below the table |
 | `longFormItemCount >= n` | at least `n` fields of an anonymous type are declared with `var` / `final` — see below the table |
+| `anyItemWeight >= n` / `anyItemWeight <= n` | some item has a layout weight of at least / at most `n` — see below the table |
+| `totalItemWeight >= n` / `totalItemWeight <= n` | the items' layout weights sum to at least / at most `n` — see below the table |
 | `moduleOnlyTypedefs` | `value: 1` — every top-level declaration of the module is a typedef; `value: 0` — some is not — see below the table |
 
 Item width is per-construct. For a delimited list (`arrayWrap`, `mapWrap`, `objectLiteral`,
@@ -255,6 +257,24 @@ long-form record keeps at most three fields on one line" is one rule in both kno
 ```json
 { "conditions": [ { "cond": "itemCount >= n", "value": 4 }, { "cond": "longFormItemCount >= n", "value": 1 } ],
   "type": "onePerLine" }
+```
+
+**`anyItemWeight` and `totalItemWeight` read the layout weight of each item**, the grammar's own scale: `1` a name, a
+literal or a field or index chain of them; `2` an expression over those with no call (`b + 1`); `3` a call or `new`
+anywhere inside; `9` a part that never joins a line (a nested ternary, a non-empty block, a `#if` group of object fields).
+An item weighs the heaviest of its parts, and an object literal's field weighs its value. `anyItemWeight` asks whether
+SOME item is at least / at most `n`; `totalItemWeight` sums the items. The weights are supplied for call and `new`
+arguments (`callParameter`), array literal elements (`arrayWrap`, `mapWrap`) and object literal fields (`objectLiteral`),
+never for a `case` pattern and never for the arguments of a call that is a segment of a method chain of two or more
+calls (`obj.call(a, g(b)).next(c, d)`: the chain writes those, and like `complexItemCount` they get no item facts).
+Everywhere else the list is not weighed, and there EVERY weight condition is false — `<=`
+ones included, so an unweighed list never reads as weighing zero. "An object literal keeps its line only while its
+values are light" is one rule over a `onePerLine` default:
+
+```json
+"objectLiteral": { "defaultWrap": "onePerLine", "rules": [
+  { "conditions": [ { "cond": "totalItemWeight <= n", "value": 4 } ], "type": "noWrap" }
+] }
 ```
 
 **`moduleOnlyTypedefs` is a fact about the module, not a measure of the list.** It holds when every top-level

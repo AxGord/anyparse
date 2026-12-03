@@ -955,6 +955,15 @@ final class WriterPrattLowering {
 				}
 				: macro null;
 			final comprehensionsExpr: Expr = complexItems ? argsPredCall(WriterLowering.COMPREHENSION_ITEMS_PRED) : macro null;
+			// Without `@:fmt(itemWeights)`, in a case pattern, or under a cascade with no weight condition, the args are not weighed.
+			final itemWeightsCall: Expr = argsPredCall(WriterLowering.ITEM_WEIGHTS_PRED);
+			final itemWeightsExpr: Expr = c.branch.fmtHasFlag('itemWeights')
+				? macro (
+					opt._suppressComplexItems || !anyparse.format.wrap.WrapConditionType.readsItemWeights($rulesExpr)
+						? null
+						: $itemWeightsCall
+				)
+				: macro null;
 			final flatTcExpr: Expr = c.isTriviaStar
 				? flatKeepsTrailingCommaExpr(postfixSourceTrailExpr(), c.branch.fmtHasFlag('trailingCommaRemovable'))
 				: macro false;
@@ -967,7 +976,8 @@ final class WriterPrattLowering {
 					flatTrailingComma: $flatTcExpr,
 					complexItemKinds: $complexKindsExpr,
 					containerItemKinds: $containerKindsExpr,
-					comprehensionItems: $comprehensionsExpr
+					comprehensionItems: $comprehensionsExpr,
+					itemWeights: $itemWeightsExpr
 				}
 			);
 		}

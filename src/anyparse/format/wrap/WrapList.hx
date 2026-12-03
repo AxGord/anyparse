@@ -228,6 +228,13 @@ typedef WrapListOptions = {
 	var ?longFormItemCount: Int;
 
 	/**
+	 * Per element, length-aligned with `items`: its layout weight as the grammar weighs it — the input of the
+	 * `AnyItemWeight*` and `TotalItemWeight*` conditions, which take the extreme or the sum themselves. Omitted (`null`)
+	 * means the grammar weighs nothing here, and every weight condition then fails, `<=` ones included.
+	 */
+	var ?itemWeights: Array<Int>;
+
+	/**
 	 * The module this list sits in declares nothing but typedefs, as the grammar reads it — the value of the
 	 * `ModuleOnlyTypedefs` condition. Omitted reads as `false`, so a list whose grammar supplies no module fact never
 	 * fires the condition.
@@ -270,6 +277,7 @@ private typedef ResolvedWrapListOptions = {
 	final comprehensionItems: Null<Array<Bool>>;
 	final typeParamItemCount: Int;
 	final longFormItemCount: Int;
+	final itemWeights: Null<Array<Int>>;
 	final moduleOnlyTypedefs: Bool;
 	final trailBreakDoc: Doc;
 };
@@ -665,13 +673,13 @@ class WrapList {
 		rules: WrapRules, itemCount: Int, maxItemLen: Int, totalItemLen: Int, exceedsMaxLineLength: Bool, hasMultilineItems: Bool,
 		lineLengthFires: Int -> Bool, complexItemCount: Int = 0, minItemLen: Int = MAX_ITEM_LEN, equalItemLengths: Bool = false,
 		hasContainerItems: Bool = false, hasMultilineLambdaItems: Bool = false, typeParamItemCount: Int = 0,
-		moduleOnlyTypedefs: Bool = false, longFormItemCount: Int = 0
+		moduleOnlyTypedefs: Bool = false, longFormItemCount: Int = 0, ?itemWeights: Array<Int>
 	): WrapMode {
 		for (rule in rules.rules) {
 			if (matchesWithLineLengthState(
 				rule, itemCount, maxItemLen, totalItemLen, exceedsMaxLineLength, hasMultilineItems, lineLengthFires, complexItemCount,
 				minItemLen, equalItemLengths, hasContainerItems, hasMultilineLambdaItems, typeParamItemCount, moduleOnlyTypedefs,
-				longFormItemCount
+				longFormItemCount, itemWeights
 			))
 				return rule.mode;
 		}
@@ -699,14 +707,14 @@ class WrapList {
 		rules: WrapRules, itemCount: Int, maxItemLen: Int, totalItemLen: Int, exceedsMaxLineLength: Bool, hasMultilineItems: Bool,
 		lineLengthFires: Int -> Bool, complexItemCount: Int = 0, minItemLen: Int = MAX_ITEM_LEN, equalItemLengths: Bool = false,
 		hasContainerItems: Bool = false, hasMultilineLambdaItems: Bool = false, typeParamItemCount: Int = 0,
-		moduleOnlyTypedefs: Bool = false, longFormItemCount: Int = 0
+		moduleOnlyTypedefs: Bool = false, longFormItemCount: Int = 0, ?itemWeights: Array<Int>
 	): { mode: WrapMode, location: WrappingLocation, additionalIndent: Int } {
 		final fallback: WrappingLocation = rules.defaultLocation ?? WrappingLocation.AfterLast;
 		for (rule in rules.rules) {
 			if (matchesWithLineLengthState(
 				rule, itemCount, maxItemLen, totalItemLen, exceedsMaxLineLength, hasMultilineItems, lineLengthFires, complexItemCount,
 				minItemLen, equalItemLengths, hasContainerItems, hasMultilineLambdaItems, typeParamItemCount, moduleOnlyTypedefs,
-				longFormItemCount
+				longFormItemCount, itemWeights
 			))
 				return {
 					mode: rule.mode,
@@ -1301,14 +1309,15 @@ class WrapList {
 	public static function continuationCols(
 		rules: WrapRules, opt: WriteOptions, items: Array<Doc>, sepWidth: Int, suppressAdditionalIndent: Bool, complexItemCount: Int,
 		hasContainerItems: Bool, hasMultilineLambdaItems: Bool, typeParamItemCount: Int = 0, moduleOnlyTypedefs: Bool = false,
-		longFormItemCount: Int = 0
+		longFormItemCount: Int = 0, ?itemWeights: Array<Int>
 	): Int {
 		final baseCols: Int = opt.indentChar == IndentChar.Space ? opt.indentSize : opt.tabWidth;
 		if (suppressAdditionalIndent) return baseCols;
 		final measure: WrapItemMeasure = measureItems(items, sepWidth);
 		final probe: { mode: WrapMode, location: WrappingLocation, additionalIndent: Int } = decideRuleWithLineLengthState(
 			rules, items.length, measure.maxLen, measure.total, true, measure.anyHardline, _ -> false, complexItemCount, measure.minLen,
-			measure.equalLens, hasContainerItems, hasMultilineLambdaItems, typeParamItemCount, moduleOnlyTypedefs, longFormItemCount
+			measure.equalLens, hasContainerItems, hasMultilineLambdaItems, typeParamItemCount, moduleOnlyTypedefs, longFormItemCount,
+			itemWeights
 		);
 		return probe.mode == FillLineWithLeadingBreak ? baseCols : baseCols * (1 + probe.additionalIndent);
 	}
@@ -1817,8 +1826,9 @@ class WrapList {
 		rule: WrapRule, itemCount: Int, maxItemLen: Int, totalItemLen: Int, exceedsMaxLineLength: Bool, hasMultilineItems: Bool,
 		lineLengthFires: Int -> Bool, complexItemCount: Int = 0, minItemLen: Int = MAX_ITEM_LEN, equalItemLengths: Bool = false,
 		hasContainerItems: Bool = false, hasMultilineLambdaItems: Bool = false, typeParamItemCount: Int = 0,
-		moduleOnlyTypedefs: Bool = false, longFormItemCount: Int = 0
+		moduleOnlyTypedefs: Bool = false, longFormItemCount: Int = 0, ?itemWeights: Array<Int>
 	): Bool {
+		final totalWeight: Int = itemWeights == null ? 0 : itemWeights.fold((w, sum) -> sum + w, 0);
 		for (cond in rule.conditions) {
 			final ok: Bool = switch cond.cond {
 				case ItemCountLargerThan: itemCount >= cond.value;
@@ -1839,6 +1849,14 @@ class WrapList {
 				case TypeParamItemCountLargerThan: typeParamItemCount >= cond.value;
 				case ModuleOnlyTypedefs: cond.value == 0 ? !moduleOnlyTypedefs : moduleOnlyTypedefs;
 				case LongFormItemCountLargerThan: longFormItemCount >= cond.value;
+				case AnyItemWeightLargerThan:
+					itemWeights != null && itemWeights.exists(w -> w >= cond.value);
+				case AnyItemWeightLessThan:
+					itemWeights != null && itemWeights.exists(w -> w <= cond.value);
+				case TotalItemWeightLargerThan:
+					itemWeights != null && totalWeight >= cond.value;
+				case TotalItemWeightLessThan:
+					itemWeights != null && totalWeight <= cond.value;
 			};
 			if (!ok) return false;
 		}
@@ -4558,6 +4576,7 @@ class WrapList {
 			comprehensionItems: axes.comprehensionItems,
 			typeParamItemCount: axes.typeParamItemCount ?? 0,
 			longFormItemCount: axes.longFormItemCount ?? 0,
+			itemWeights: axes.itemWeights,
 			moduleOnlyTypedefs: axes.moduleOnlyTypedefs ?? false,
 			trailBreakDoc: axes.trailBreak ?? Line('\n')
 		};
@@ -4676,7 +4695,7 @@ class WrapList {
 		final typeParamCount: Int = axes.typeParamItemCount;
 		final cols: Int = continuationCols(
 			rules, opt, items, sepWidth, suppressAdditionalIndent, complexCount, containerItems, multilineLambda, typeParamCount,
-			axes.moduleOnlyTypedefs, axes.longFormItemCount
+			axes.moduleOnlyTypedefs, axes.longFormItemCount, axes.itemWeights
 		);
 		// The chunk policy alone reads this view; the cascade above counts the elements as the grammar classified them.
 		final chunkKinds: Null<Array<Int>> = chunkKindsByRules(rules, items, complexItemKinds, axes.containerItemKinds);
@@ -4710,7 +4729,7 @@ class WrapList {
 			return forceMode ?? decideWithLineLengthState(
 				rules, items.length, maxLen, total, exceeds, anyHardline, t -> t == opt.lineWidth ? exceeds : firing.contains(t),
 				complexCount, minLen, equalLens, containerItems, multilineLambda, typeParamCount, axes.moduleOnlyTypedefs,
-				axes.longFormItemCount
+				axes.longFormItemCount, axes.itemWeights
 			);
 		}
 

@@ -454,6 +454,17 @@ A wrapping rule of `anonType` or `typedefBody` may count the fields declared in 
 in one rule puts four or more fields, one of them long-form, one per line, while three long-form fields and four short-form
 ones keep their line. Without the key nothing moves. Details: `docs/haxe-format-config.md`.
 
+## Item weights: `anyItemWeight` and `totalItemWeight`
+
+A wrapping rule of `callParameter`, `arrayWrap`, `mapWrap` or `objectLiteral` may weigh the items: a name or a literal
+weighs 1, an expression over them 2 (`b + 1`), a call or `new` 3, and an object field weighs its value.
+`anyItemWeight >= n` / `<= n` asks whether some item weighs at least / at most `n`, `totalItemWeight >= n` / `<= n` sums
+them. `{ "cond": "anyItemWeight >= n", "value": 3 }` breaks `foo(a, g(b))` and keeps `foo(a, b + 1)`;
+`{ "cond": "totalItemWeight <= n", "value": 3 }` keeps `{a: 1, b: x + 1}` on its line and not `{a: f(), b: 1}`. A list
+that is not weighed (an anonymous type, a parameter list, a `case` pattern, the arguments of a call inside a method
+chain such as `obj.call(a, g(b)).next(c, d)`) never matches a weight condition. Without
+the keys nothing moves. Details: `docs/haxe-format-config.md`.
+
 ## Files that hold only typedefs: `moduleOnlyTypedefs`
 
 A wrapping rule of `typedefBody` (or `anonType`) may ask whether the module declares nothing but typedefs: `package`,

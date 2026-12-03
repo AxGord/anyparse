@@ -1177,6 +1177,53 @@
 			"find": "head ? OneLineElseHead : OneLine",
 			"replace": "OneLine",
 			"note": "the verdict is one exclusive shape again, so a capped join drops the head layout once the else branch breaks"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-ANY-AT-LEAST-OFF",
+			"type": "anyparse.format.wrap.WrapList",
+			"method": "matchesWithLineLengthState",
+			"find": "itemWeights != null && itemWeights.exists(w -> w >= cond.value);",
+			"replace": "false;",
+			"note": "the anyItemWeight >= n condition never holds, so a call, new, array or object literal with a call among its items stays on one line"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-ANY-AT-MOST-OFF",
+			"type": "anyparse.format.wrap.WrapList",
+			"method": "matchesWithLineLengthState",
+			"find": "itemWeights != null && itemWeights.exists(w -> w <= cond.value);",
+			"replace": "false;",
+			"note": "the anyItemWeight <= n condition never holds, so a list with an atom among its items breaks under a onePerLine default"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-TOTAL-AT-LEAST-OFF",
+			"type": "anyparse.format.wrap.WrapList",
+			"method": "matchesWithLineLengthState",
+			"find": "itemWeights != null && totalWeight >= cond.value;",
+			"replace": "false;",
+			"note": "the totalItemWeight >= n condition never holds, so a list whose item weights sum past the threshold stays on one line"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-TOTAL-AT-MOST-OFF",
+			"type": "anyparse.format.wrap.WrapList",
+			"method": "matchesWithLineLengthState",
+			"find": "itemWeights != null && totalWeight <= cond.value;",
+			"replace": "false;",
+			"note": "the totalItemWeight <= n condition never holds, so a light list breaks under a onePerLine default"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-UNWEIGHED-FIRES",
+			"type": "anyparse.format.wrap.WrapList",
+			"method": "matchesWithLineLengthState",
+			"find": "itemWeights != null && totalWeight <= cond.value;",
+			"replace": "totalWeight <= cond.value;",
+			"note": "a list the grammar does not weigh sums to zero, so a totalItemWeight <= n rule joins an anonymous type and a case pattern"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-ALWAYS-WEIGHED",
+			"type": "anyparse.format.wrap.WrapConditionType",
+			"method": "readsItemWeights",
+			"force": "true",
+			"note": "every weighed list is weighed under any cascade, so each nested array comprehension walks its whole subtree again and the body reads grow past linear"
 		}
 	]
 }

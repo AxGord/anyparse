@@ -55,4 +55,7 @@ final class SepStarPlan extends StarPlan {
 
 	public inline function bodyAwareCompactIndent(): Bool return _meta.flag('bodyAwareCompactIndent');
 
+	/** `@:fmt(itemWeights)`: the list hands its cascade the grammar's layout weight of each item. */
+	public inline function itemWeights(): Bool return _meta.flag('itemWeights');
+
 }
