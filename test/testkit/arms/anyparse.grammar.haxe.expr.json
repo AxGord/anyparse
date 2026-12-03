@@ -101,6 +101,33 @@
 			"find": "@:weightAtRoot(9, 0)",
 			"replace": "@:weightAtRoot(2, 0)",
 			"note": "a non-empty block weighs as an expression, light enough to join under a cap"
+		},
+		{
+			"name": "M-REIF-WEIGHT-UNTAGGED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "DollarReifExpr",
+			"kind": "ParamCtor",
+			"find": "@:weight(1)",
+			"replace": "@:weight(2)",
+			"note": "`$i{f.name}` weighs as an expression of its own, so a ternary holding it sums past the cap that joins plain branches"
+		},
+		{
+			"name": "M-DOLLAR-BLOCK-WEIGHT-UNTAGGED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "DollarBlockExpr",
+			"kind": "ParamCtor",
+			"find": "@:weight(1)",
+			"replace": "@:weight(2)",
+			"note": "`${f.name}` weighs as an expression of its own instead of what its inner expression weighs"
+		},
+		{
+			"name": "M-DOLLAR-IDENT-WEIGHT-UNTAGGED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "DollarIdentExpr",
+			"kind": "ParamCtor",
+			"find": "@:weight(1)",
+			"replace": "@:weight(2)",
+			"note": "`$name` weighs as an expression instead of an atom"
 		}
 	]
 }

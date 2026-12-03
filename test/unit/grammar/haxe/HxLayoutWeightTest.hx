@@ -103,6 +103,17 @@ class HxLayoutWeightTest extends Test {
 			Assert.equals(HxLayoutWeight.CALL, AstPreds.exprLayoutWeight(argument(call)), call);
 	}
 
+	/** A macro reification weighs what its inner expression weighs, at least 1: `$i{f.name}` is an atom, `$v{f(x)}` a call. */
+	@:pin('control')
+	@:killer('M-REIF-WEIGHT-UNTAGGED', 'M-DOLLAR-BLOCK-WEIGHT-UNTAGGED', 'M-DOLLAR-IDENT-WEIGHT-UNTAGGED')
+	public function testAMacroReificationWeighsItsInnerExpression(): Void {
+		for (atom in ['$$i{f.name}', '$$e{a}', '$${a}', '$${a.b}', '$$name'])
+			Assert.equals(HxLayoutWeight.ATOM, AstPreds.exprLayoutWeight(argument(atom)), atom);
+		for (expression in ['$$v{a - 1}', '$${a - 1}'])
+			Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(argument(expression)), expression);
+		for (call in ['$$v{f(x)}', '$${f(x)}']) Assert.equals(HxLayoutWeight.CALL, AstPreds.exprLayoutWeight(argument(call)), call);
+	}
+
 	/** A metadata weighs its heaviest argument, at least 1; a raw one 3 as a part of a line and nothing of its own inside an expression. */
 	@:pin('control')
 	@:killer('M-WEIGHT-AT-ROOT-IGNORED', 'M-WEIGHT-AT-ROOT-NESTED')

@@ -938,8 +938,7 @@ final class WriterBodyPolicyLowering {
 		// glued it; `BodyAllman.gluedLayout` makes that break and the Allman move one verdict.
 		final allmanExpr: Expr = macro {
 			final _bodyForAllman: Null<anyparse.core.Doc> = $optAccess && Type.enumConstructor($bodyValueExpr) == $v{ctorName}
-				? $writeCall
-				: null;
+				? $writeCall : null;
 			if (_bodyForAllman != null && anyparse.format.wrap.WrapList.flatLength(_bodyForAllman) == -1) {
 				_dn(_cols, _dc([_dhl(), _bodyForAllman]));
 			} else {

@@ -100,13 +100,16 @@ enum HxExpr {
 
 	@:lead("${")
 	@:trail('}')
+	@:weight(1)
 	DollarBlockExpr(expr: HxExpr);
 
 	@:lead("$")
 	@:trail('}')
+	@:weight(1)
 	DollarReifExpr(v: HxDollarReif);
 
 	@:lead("$")
+	@:weight(1)
 	DollarIdentExpr(name: HxWordLit);
 
 	@:trivia

@@ -960,8 +960,7 @@ final class WriterPrattLowering {
 			final itemWeightsExpr: Expr = c.branch.fmtHasFlag('itemWeights')
 				? macro (
 					opt._suppressComplexItems || !anyparse.format.wrap.WrapConditionType.readsItemWeights($rulesExpr)
-						? null
-						: $itemWeightsCall
+						? null : $itemWeightsCall
 				)
 				: macro null;
 			final flatTcExpr: Expr = c.isTriviaStar
@@ -1409,8 +1408,7 @@ final class WriterPrattLowering {
 		return read == null
 			? macro anyparse.format.wrap.TernaryBlockBranches.Off
 			: macro ${read.pred}($i{argNames[1]}) && ${read.pred}($i{argNames[2]})
-				? ${read.opt}
-				: anyparse.format.wrap.TernaryBlockBranches.Off;
+				? ${read.opt} : anyparse.format.wrap.TernaryBlockBranches.Off;
 	}
 
 	/**
@@ -1451,8 +1449,7 @@ final class WriterPrattLowering {
 				&& !opt._inTernaryCond && !opt._inTernaryBranch && !opt._keepChainInParen
 				&& ${read.pred}($i{argNames[1]})
 				&& ${read.pred}($i{argNames[2]})
-				? ${read.opt}
-				: 0;
+				? ${read.opt} : 0;
 	}
 
 	/**
