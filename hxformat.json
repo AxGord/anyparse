@@ -195,6 +195,7 @@
 				"openingPolicy": "before",
 				"closingPolicy": "after"
 			},
+			"switchSubjectParens": "remove",
 			"anonFuncParamParens": {
 				"openingPolicy": "none",
 				"closingPolicy": "none"

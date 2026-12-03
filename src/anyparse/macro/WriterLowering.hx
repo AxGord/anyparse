@@ -2602,7 +2602,7 @@ class WriterLowering {
 		// omega-cond-directive-binop: a config-driven normalisation - it reads a knob
 		// (`opt.condDirectiveOpSpacing`), so its default value is what keeps the terminal
 		// byte-identical rather than the absence of the meta.
-		return switch (normalize) {
+		return switch normalize {
 			case 'reindentBlock': reindentBlockEmit();
 			case 'condOperatorSpacing':
 				macro return _dt(anyparse.format.DirectiveCondition.spaceOperators((cast value: String), opt.condDirectiveOpSpacing));

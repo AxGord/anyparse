@@ -356,7 +356,7 @@ final class TriviaEofLowering {
 		}
 		final headClassify: Expr = classify(macro _arr[0].node.decl);
 		final condHeadClassify: Expr = classify(macro _c.body[0].node.decl);
-		return macro if (_arr.length > 0) switch (_arr[0].node.decl) {
+		return macro if (_arr.length > 0) switch _arr[0].node.decl {
 			case Conditional(_c):
 				if (_c.body.length > 0)
 					$condHeadClassify;

@@ -36,7 +36,7 @@ final class OptionsRecord {
 		final copies: Array<Expr> = [];
 		for (f in fields) {
 			final name: String = f.name;
-			switch (f.kind) {
+			switch f.kind {
 				case FVar(t, init):
 					if (init == null) Context.error('OptionsRecord: ${local.name}.$name declares no default', f.pos);
 					f.kind = FVar(t, null);
@@ -78,7 +78,7 @@ final class OptionsRecord {
 	 * A `double` or a `long` argument takes two slots, a boxed `Null<Float>` one, which the follow helpers would peel to a `Float`.
 	 */
 	private static function argSlots(t: Type): Int {
-		return switch (t) {
+		return switch t {
 			case TType(_, _), TLazy(_): argSlots(Context.follow(t, true));
 			case TAbstract(_.toString() => 'Null', _): 1;
 			case TAbstract(_.toString() => 'haxe.Int64', _): 2;

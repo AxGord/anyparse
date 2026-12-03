@@ -335,7 +335,7 @@ final class GateArms {
 
 	/** How many threads a kill run held, as the row says it: the lease the tracks' suites read as `WF_THREADS`, not the `--jobs` slots. */
 	private static function leaseNote(held: Null<Int>): String {
-		return switch (held) {
+		return switch held {
 			case null: 'no lease';
 			case 1: '1 thread';
 			case _: '$held threads';

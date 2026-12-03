@@ -458,7 +458,7 @@ final class ArgumentValues {
 		final source: Null<String> = _graph.sourceOf(file);
 		if (span == null || source == null) return UNKNOWN;
 		final text: String = source.substring(span.from, span.to);
-		return switch (text) {
+		return switch text {
 			case 'true': TRUE;
 			case 'false': FALSE;
 			case _: UNKNOWN;

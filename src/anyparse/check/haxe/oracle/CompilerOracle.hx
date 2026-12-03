@@ -435,7 +435,7 @@ final class CompilerOracle {
 	private static function outcomeOf(run: ProcessRun): OracleOutcome {
 		if (run.overflowed) return Rejected((run.err + run.out).trim());
 		if (run.failure != '') return Unavailable(run.failure);
-		return switch (run.status) {
+		return switch run.status {
 			case null: Unavailable('haxe exited without a status code');
 			case 0: Confirmed;
 			case _: Rejected((run.err + run.out).trim());

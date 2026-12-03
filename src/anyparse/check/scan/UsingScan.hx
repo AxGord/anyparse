@@ -657,7 +657,7 @@ final class UsingScan {
 	 * statements are exactly what a file writes to reach the std module the qualified call wants.
 	 */
 	private static function headerRebindsName(header: UsingHeader, name: String): Bool {
-		for (child in headerDecls(header)) switch (child.kind) {
+		for (child in headerDecls(header)) switch child.kind {
 			case 'ImportAliasDecl', 'ImportAliasInDecl':
 				if (child.name == name) return true;
 			case WILDCARD_IMPORT_KIND:

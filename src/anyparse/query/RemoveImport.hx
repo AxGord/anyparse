@@ -61,7 +61,7 @@ final class RemoveImport {
 	 * them — the by-path lookup this op has always made.
 	 */
 	private static function kindsFor(keyword: Null<String>): Array<String> {
-		return switch (keyword) {
+		return switch keyword {
 			case null: ModuleScan.IMPORT_DECL_KINDS;
 			case ImportSpelling.USING_WORD: [USING_KIND];
 			case _: ModuleScan.IMPORT_DECL_KINDS.filter(kind -> kind != USING_KIND);

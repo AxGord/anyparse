@@ -266,7 +266,7 @@ final class SimplifyBooleanBranchAssignment extends RuleBase {
 	private static function boolLiteralOf(node: QueryNode, source: String, s: Seams): Null<Bool> {
 		if (node.kind != s.boolLitKind) return null;
 		final text: Null<String> = normalizedText(node, source);
-		return switch (text) {
+		return switch text {
 			case 'true': true;
 			case 'false': false;
 			case null, _: null;

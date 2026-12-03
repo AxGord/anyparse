@@ -1874,7 +1874,7 @@ class WrapList {
 	 * to static length measurement, so descend `inner`.
 	 */
 	private static function flatPushChildren(node: Doc, stack: Array<Doc>): Bool {
-		switch (node) {
+		switch node {
 			case Nest(_, inner):
 				stack.push(inner);
 			case Concat(items):
@@ -1924,7 +1924,7 @@ class WrapList {
 	 * fall to the `0` default.
 	 */
 	private static function flatLeafLen(node: Doc): Int {
-		return switch (node) {
+		return switch node {
 			case Text(s): s.length;
 			case Line(flat): D.isHardline(flat) ? -1 : flat.length;
 			case OptSpace(s): s.length;
@@ -1936,7 +1936,7 @@ class WrapList {
 
 	/** `renderPivotBreakArm`'s spine walk, past the wrappers the writer adds. */
 	private static function pivotBreakArm(d: Doc, fitPivot: Bool): Null<Doc> {
-		switch (d) {
+		switch d {
 			case IfFirstLineExceeds(_, brk, _):
 				return flatLength(brk) < 0 ? brk : null;
 			case Group(IfBreak(brk, _)), GroupWithRestProbe(IfBreak(brk, _)) if (fitPivot):
@@ -4415,7 +4415,7 @@ class WrapList {
 		while (stack.length > 0) {
 			final node: Null<Doc> = stack.pop();
 			if (node == null) break;
-			switch (node) {
+			switch node {
 				case Text(s, _, tag):
 					if (s.length > 0 && !isCommentTextAtom(s)) {
 						prevCh = s.length > 1 ? s.fastCodeAt(s.length - 2) : lastCh;

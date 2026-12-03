@@ -299,7 +299,7 @@ final class WriterMetaLineEndLowering {
 			if ((_policy: Int) < 0 || _policy == anyparse.format.MetadataLineEndPolicy.None)
 				_dc([$sourceSep, $doc]);
 			else if (_policy == anyparse.format.MetadataLineEndPolicy.Fit)
-				switch (opt._metaChain) {
+				switch opt._metaChain {
 					case 0 if (_chainSimple && _link):
 						_dg(_dc([_dl(), $doc]));
 					case 0 if (_chainSimple && !$ownWide):

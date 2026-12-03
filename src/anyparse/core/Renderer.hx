@@ -569,7 +569,7 @@ class Renderer {
 				resumeFill(ctx, f, stack, width);
 				continue;
 			}
-			switch (f.doc) {
+			switch f.doc {
 				case Empty, Text(_), Line(_), OptSpace(_), OptSpaceSkipAfterHardline, OptHardline, OptHardlineSkipAtOpenDelim,
 					OptHardlineSkipBeforeHardline:
 					// Content-emitting leaf ctors — mutate the scalar layout
@@ -1221,7 +1221,7 @@ class Renderer {
 		while (stack.length > 0 && !aborted) {
 			final node: Null<Doc> = stack.pop();
 			if (node == null) break;
-			switch (node) {
+			switch node {
 				case Line(_):
 					aborted = true;
 				case _:
@@ -1623,7 +1623,7 @@ class Renderer {
 	 * the first line is terminated (a hardline was reached).
 	 */
 	private static function flatFirstLineStep(node: Doc, stack: Array<Doc>, bgPrefix: Bool): { add: Int, aborted: Bool } {
-		switch (node) {
+		switch node {
 			case Empty:
 				return { add: 0, aborted: false };
 			case BodyGroup(innerDoc):
@@ -1674,7 +1674,7 @@ class Renderer {
 	 * which can never flatten).
 	 */
 	private static function fitsFlatStep(f: Frame, local: Array<Frame>): { spend: Int, broke: Bool } {
-		switch (f.doc) {
+		switch f.doc {
 			case Empty:
 				// nothing
 				return { spend: 0, broke: false };
@@ -2417,7 +2417,7 @@ class Renderer {
 		f: Frame, stack: Array<Frame>, col: Int, pendingSpace: Int, width: Int,
 		decisions: Null<Array<{ node: Doc, crosses: Bool, ?indent: Int }>>
 	): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case IfBreak(_, _), IfWidthExceeds(_, _, _), IfFirstLineExceeds(_, _, _), IfLineExceeds(_, _, _), IfResidualLineExceeds(_, _, _):
 				// Flat-width family — flat-token measurer feeds a `crosses`
 				// test, no measure-only capture. Delegated to the static
@@ -2562,7 +2562,7 @@ class Renderer {
 		f: Frame, stack: Array<Frame>, col: Int, pendingSpace: Int, width: Int,
 		decisions: Null<Array<{ node: Doc, crosses: Bool, ?indent: Int }>>
 	): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case Nest(n, inner):
 				// Indent only matters when observed (i.e. on a hardline
 				// in MBreak mode). Skip the bump in MFlat — otherwise a
@@ -2792,7 +2792,7 @@ class Renderer {
 	 * accumulator (invariant #1).
 	 */
 	private static function pushFill(f: Frame, stack: Array<Frame>, lineCount: Int): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case Fill(items, sep, tailReserveOpt), FillWithRestProbe(items, sep, tailReserveOpt),
 				FillBreakAfterWrap(items, sep, tailReserveOpt):
 				// Shared arm: identical entry shape for all three ctors. The
@@ -2864,7 +2864,7 @@ class Renderer {
 	private static function pushCollapseProbe(
 		f: Frame, stack: Array<Frame>, col: Int, decisions: Null<Array<{ node: Doc, crosses: Bool, ?indent: Int }>>
 	): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case CollapseAddProbe(inner):
 				// ω-unwrap-add-ops (inverse CollapsePass): an inner opAddSub
 				// chain's BROKEN shape, reached ONLY when that chain's own
@@ -3181,7 +3181,7 @@ class Renderer {
 	 * collapsing entirely inside a force-flat region. Mutates `ctx`.
 	 */
 	private static function emitOptHardline(ctx: RenderCtx, f: Frame): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case OptHardline:
 				// Optional break-mode hardline: drop if the previous
 				// emit was already a `\n` (collision with sibling
@@ -3266,7 +3266,7 @@ class Renderer {
 	 * than writing to `ctx.buf` directly. Mutates `ctx`.
 	 */
 	private static function emitOptSpaceVariants(ctx: RenderCtx, f: Frame): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case OptSpace(s):
 				// Defer; flushed by the next Text or in-flat Line, or
 				// dropped by the next break-mode Line. Multiple
@@ -3337,7 +3337,7 @@ class Renderer {
 	 * helpers in `render` and never reach here.
 	 */
 	private static function emitLeaf(ctx: RenderCtx, f: Frame): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case Empty:
 				// nothing
 			case Text(s, verbatim, tag):
@@ -3412,7 +3412,7 @@ class Renderer {
 	 * `pushExceedsBranch` — mutates no scalar accumulator (invariant #1).
 	 */
 	private static function pushFlatWidthBranch(f: Frame, stack: Array<Frame>, col: Int, pendingSpace: Int, width: Int): Void {
-		switch (f.doc) {
+		switch f.doc {
 			case IfBreak(breakDoc, flatDoc):
 				// Force-flat (slice B): always pick `flatDoc`, propagate
 				// `forceFlat=true` so the chosen branch keeps the region
@@ -3644,7 +3644,7 @@ class Renderer {
 				flatTokenWidthOfRestStack(stack);
 			case _: 0;
 		};
-		switch (f.doc) {
+		switch f.doc {
 			case IfNaturalFirstLineExceeds(n, breakDoc, flatDoc), IfNaturalFirstLineExceedsWithRest(n, breakDoc, flatDoc):
 				// Natural-shape first-line probe: render `flatDoc`
 				// speculatively at the current pen, resolving each inner
@@ -3863,7 +3863,7 @@ class Renderer {
 		while (stack.length > 0) {
 			final node: Null<Doc> = stack.pop();
 			if (node == null) break;
-			switch (node) {
+			switch node {
 				case Text(s):
 					if (!sawCondDirective && s.ltrim().startsWith('#if')) sawCondDirective = true;
 					final nl: Int = s.indexOf('\n');

@@ -66,7 +66,7 @@ class CompilerFactsTest extends Test {
 			+ '{"k":"node","id":"A.f","f":"A.hx","p":[10,27],"kind":"method","owner":"A","t":"()->Void","vars":[{"n":"x","t":"Int",'
 			+ '"p":[0,6,7]}]}\n{"k":"end","nodes":1,"types":0}\n';
 		final facts: CompilerFacts = CompilerFacts.build([{ name: 'one', text: dump, file: path -> path }], file -> {
-			switch (file) {
+			switch file {
 				case 'A.hx': SOURCE;
 				case 'B.hx': other;
 				case _: null;
@@ -112,7 +112,7 @@ class CompilerFactsTest extends Test {
 			+ ']},{"t":"B.j","a":"inlined","rt":"Void","p":[0,$jRoot],"s":[$k],"d":[0,$jDeclared]}],"native":[{"w":"syntax","n":"x","p":[0,'
 			+ '$x]},{"w":"syntax","n":"y","p":[0,$y]},{"w":"syntax","n":"c","p":[1,$inC]}]}\n{"k":"end","nodes":1,"types":0}\n';
 		final facts: CompilerFacts = CompilerFacts.build([{ name: 'one', text: dump, file: path -> path }], file -> {
-			switch (file) {
+			switch file {
 				case 'A.hx': a;
 				case 'B.hx': b;
 				case 'C.hx': c;

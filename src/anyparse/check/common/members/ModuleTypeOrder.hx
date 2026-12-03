@@ -187,7 +187,7 @@ final class ModuleTypeOrder extends RuleBase implements DefaultOff implements Co
 	/** The `mainType` option; an unrecognised value reads as the default `last`. */
 	private static function mainPlacement(config: LintConfig): String {
 		final value: Null<String> = config.stringOption(RULE_ID, OPTION_MAIN);
-		return switch (value) {
+		return switch value {
 			case MAIN_FIRST: MAIN_FIRST;
 			case MAIN_ANY: MAIN_ANY;
 			case _: MAIN_LAST;
@@ -279,7 +279,7 @@ final class ModuleTypeOrder extends RuleBase implements DefaultOff implements Co
 		final split: Bool = splitsAroundMain(types, main);
 		ArraySort.sort(others, (a, b) -> split && a.after != b.after ? (a.after ? 1 : -1) : a.rank - b.rank);
 		if (mains.length == 0) return others;
-		final at: Int = switch (main) {
+		final at: Int = switch main {
 			case MAIN_FIRST: 0;
 			case MAIN_ANY: types.indexOf(mains[0]);
 			case _: others.filter(t -> !t.after).length;

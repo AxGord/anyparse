@@ -41,7 +41,7 @@ final class BitsBuilder {
 
 	public static function build(): ComplexType {
 		final pos: Position = Context.currentPos();
-		final element: Type = switch (Context.getLocalType()) {
+		final element: Type = switch Context.getLocalType() {
 			case TInst(_, [param]): Context.follow(param);
 			case _: Context.fatalError('Bits takes one type parameter', pos);
 		};
@@ -60,13 +60,13 @@ final class BitsBuilder {
 	/** The domain of `element`, or a compile error naming why it is not fixed. */
 	private static function domainOf(element: Type, pos: Position): Domain {
 		final shown: String = TypeTools.toString(element);
-		final isPrivate: Bool = switch (element) {
+		final isPrivate: Bool = switch element {
 			case TEnum(ref, _): ref.get().isPrivate;
 			case TAbstract(ref, _): ref.get().isPrivate;
 			case _: false;
 		};
 		if (isPrivate) Context.fatalError('Bits<$shown>: a private type cannot be named outside its module, where Bits lowers', pos);
-		final domain: Domain = switch (element) {
+		final domain: Domain = switch element {
 			case TEnum(ref, params):
 				if (params.length > 0) Context.fatalError('Bits<$shown>: an enum with type parameters is not a fixed domain', pos);
 				enumDomain(ref.get(), shown, pos);
@@ -91,7 +91,7 @@ final class BitsBuilder {
 		var last: Expr = macro null;
 		for (name in type.names) {
 			final ctor: EnumField = type.constructs[name];
-			switch (ctor.type) {
+			switch ctor.type {
 				case TFun(_, _):
 					Context.fatalError('Bits<$shown>: the constructor $name takes arguments, so the domain is not fixed', pos);
 				case _:
@@ -108,7 +108,7 @@ final class BitsBuilder {
 	 * large, never as its largest value. When the values run 0 to n - 1 the rank is the value and both conversions are casts.
 	 */
 	private static function abstractDomain(type: AbstractType, shown: String, pos: Position): Domain {
-		switch (Context.followWithAbstracts(type.type)) {
+		switch Context.followWithAbstracts(type.type) {
 			case TAbstract(_.get() => { pack: [], name: 'Int' }, _):
 			case _:
 				Context.fatalError('Bits<$shown>: an enum abstract over anything but Int is not a fixed domain', pos);
@@ -136,7 +136,7 @@ final class BitsBuilder {
 
 	/** The Int literal `expr` spells under its casts and parentheses, or -1. */
 	private static function literalOf(expr: Expr): Int {
-		return switch (expr.expr) {
+		return switch expr.expr {
 			case ECast(inner, _), EParenthesis(inner), ECheckType(inner, _): literalOf(inner);
 			case EConst(CInt(digits)): Std.parseInt(digits) ?? -1;
 			case _: -1;
@@ -145,7 +145,7 @@ final class BitsBuilder {
 
 	/** The name part that tells one domain's lowering from another's: the module and name of `element`. */
 	private static function keyOf(element: Type): String {
-		final path: Array<String> = switch (element) {
+		final path: Array<String> = switch element {
 			case TEnum(ref, _): ref.get().module.split('.').concat([ref.get().name]);
 			case TAbstract(ref, _): ref.get().module.split('.').concat([ref.get().name]);
 			case _: [];

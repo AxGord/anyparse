@@ -1061,7 +1061,7 @@ final class LambdaLoopScan {
 
 	/** A boolean literal's VALUE, read off its source text; null when the span is missing or the text is neither spelling. */
 	private static function literalValue(lit: QueryNode, source: String): Null<Bool> {
-		return switch (SourceText.nodeText(lit, source)) {
+		return switch SourceText.nodeText(lit, source) {
 			case TRUE_LITERAL: true;
 			case FALSE_LITERAL: false;
 			case _: null;

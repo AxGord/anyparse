@@ -510,7 +510,7 @@ final class LintFixVerify {
 		// project spuriously red while the cold compile was green. So a rejection always
 		// carries the cold compiler's own verdict and error text, and the server can only ever
 		// change what a verdict COSTS.
-		return switch (compiler.serverTypecheck(oracle.hxml, oracle.dir, paths, oracle.defines)) {
+		return switch compiler.serverTypecheck(oracle.hxml, oracle.dir, paths, oracle.defines) {
 			case Confirmed: Confirmed;
 			case Rejected(_): coldAfterWarmRejection(compiler, oracle);
 			case null, _: compiler.typecheck(oracle.hxml, oracle.dir, oracle.defines);

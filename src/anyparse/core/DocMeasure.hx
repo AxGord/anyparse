@@ -193,7 +193,7 @@ final class DocMeasure {
 		while (stack.length > 0) {
 			final node: Null<Doc> = stack.pop();
 			if (node == null) break;
-			switch (node) {
+			switch node {
 				case Text(s, _, tag):
 					total += s.length;
 					lastOpen = leafLeavesOpen(s, tag) ?? lastOpen;
@@ -309,7 +309,7 @@ final class DocMeasure {
 		final stack: Array<Doc> = [d];
 		while (stack.length > 0) {
 			final node: Doc = (cast stack.pop(): Doc);
-			switch (node) {
+			switch node {
 				case Line(flat) if (D.isHardline(flat)):
 					return true;
 				case Empty, Text(_), Line(_), OptSpace(_), OptSpaceSkipAfterHardline, OptHardline, OptHardlineSkipAtOpenDelim,
@@ -361,7 +361,7 @@ final class DocMeasure {
 		final stack: Array<Doc> = [d];
 		while (stack.length > 0) {
 			final node: Doc = (cast stack.pop(): Doc);
-			switch (node) {
+			switch node {
 				case OptHardline, OptHardlineSkipAtOpenDelim, OptHardlineSkipBeforeHardline:
 					return true;
 				case Empty, Text(_), Line(_), OptSpace(_), OptSpaceSkipAfterHardline:
@@ -1102,7 +1102,7 @@ final class DocMeasure {
 	 * `flatTokenWidth` to keep the walk loop under the complexity threshold.
 	 */
 	private static function flatTokenWidthStep(node: Doc, stack: Array<Doc>): Int {
-		switch (node) {
+		switch node {
 			// Zero-width: forced hardlines contribute nothing, and `BodyGroup`
 			// content is deferred (decides its own flat/break at render time and
 			// must not inflate the parent's static width — mirrors
@@ -1152,7 +1152,7 @@ final class DocMeasure {
 	 * halves under the complexity threshold, mirroring `flatTokenWidthStep`.
 	 */
 	private static function breakableHeadStep(node: Doc, stack: Array<Doc>): { add: Int, stop: Bool, delim: Null<Bool> } {
-		switch (node) {
+		switch node {
 			case Empty:
 				return { add: 0, stop: false, delim: null };
 			case Text(s, _, tag):

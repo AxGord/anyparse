@@ -162,7 +162,7 @@ final class WriterCascadeLowering {
 				final dualCases: Array<Case> = [ for (c in info.classifyCases) {
 					// The builder marks the single matched (`_v0`-binding) case
 					// with `expr: macro 1`; every non-matched case is `macro 0`.
-					final isMatchCase: Bool = switch (c.expr != null ? c.expr.expr : null) {
+					final isMatchCase: Bool = switch c.expr != null ? c.expr.expr : null {
 						case EConst(CInt('1', _)): true;
 						case _: false;
 					};

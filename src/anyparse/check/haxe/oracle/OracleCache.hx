@@ -240,7 +240,7 @@ final class OracleCache {
 		hxml: String, cwd: Null<String>, fingerprint: String, outcome: OracleOutcome, ?defines: Array<String>
 	): Void {
 		#if (sys || nodejs)
-		final record: Null<OracleVerdictRecord> = switch (outcome) {
+		final record: Null<OracleVerdictRecord> = switch outcome {
 			case Confirmed: { fingerprint: fingerprint, verdict: 'confirmed', errors: '' };
 			case Rejected(errors): { fingerprint: fingerprint, verdict: 'rejected', errors: errors };
 			case Unavailable(_): null;
@@ -489,7 +489,7 @@ final class OracleCache {
 	 * compiler instead of being believed.
 	 */
 	private static function storedOutcome(record: OracleVerdictRecord): Null<OracleOutcome> {
-		return switch (record.verdict) {
+		return switch record.verdict {
 			case 'confirmed': Confirmed;
 			case 'rejected':
 				final errors: Null<String> = record.errors;

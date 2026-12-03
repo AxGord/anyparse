@@ -482,7 +482,7 @@ final class AnonTypeDup extends RuleBase implements CrossFileFix implements Conf
 			if (name == null) return null;
 			names.push(name);
 		}
-		return switch (names.length) {
+		return switch names.length {
 			case 0: null;
 			case 1: names[0];
 			case _: '${names[0]}<${names.slice(1).join(', ')}>';

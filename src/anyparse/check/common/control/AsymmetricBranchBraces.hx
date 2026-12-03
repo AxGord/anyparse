@@ -187,9 +187,9 @@ final class AsymmetricBranchBraces extends RuleBase implements DefaultOff implem
 		final edits: Array<FixEdit> = [];
 		for (pair in collect(tree, seams)) {
 			final finding: Null<Violation> = violations.find(v -> v.span?.from == pair.span.from && v.span?.to == pair.span.to);
-			if (finding != null) switch (seams.tryKinds.contains(pair.node.kind)
+			if (finding != null) switch seams.tryKinds.contains(pair.node.kind)
 				? tryBraceFix(site, pair, edits)
-				: braceFix(site, pair, edits)) {
+				: braceFix(site, pair, edits) {
 				case Braced(own):
 					for (e in own) edits.push(e);
 				case Declined(reason):

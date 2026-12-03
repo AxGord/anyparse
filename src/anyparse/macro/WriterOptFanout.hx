@@ -105,7 +105,7 @@ final class WriterOptFanout {
 	}
 
 	private static function anonHasField(t: haxe.macro.Type, name: String): Bool {
-		switch (t) {
+		switch t {
 			case TLazy(f):
 				return anonHasField(f(), name);
 			case TType(_, _):
@@ -149,14 +149,14 @@ final class WriterOptFanout {
 	}
 
 	private static function collectAnonFields(t: haxe.macro.Type, out: Array<haxe.macro.Type.ClassField>): Void {
-		switch (t) {
+		switch t {
 			case TLazy(f):
 				collectAnonFields(f(), out);
 			case TType(_, _):
 				collectAnonFields(Context.follow(t, true), out);
 			case TAnonymous(aRef):
 				final anon: haxe.macro.Type.AnonType = aRef.get();
-				switch (anon.status) {
+				switch anon.status {
 					case AExtend(tl):
 						for (base in tl.get()) collectAnonFields(base, out);
 					case _:
