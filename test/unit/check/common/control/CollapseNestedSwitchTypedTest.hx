@@ -219,6 +219,64 @@ class CollapseNestedSwitchTypedTest extends Test {
 		#end
 	}
 
+	/** A switch on a field of a binder of a structure type folds into a structure pattern in the binder's slot. */
+	public function testFieldOfStructureBinderCollapsesIntoStructurePattern(): Void {
+		final src: String = fieldSite('S', 'typedef S = { t: QE }');
+		Assert.equals(1, found(src).length);
+		final out: String = fixed(src);
+		Assert.stringContains('case P({t: Q}, n): 1;', out);
+		Assert.stringContains('case P(_, n): 2;', out);
+		Assert.equals(0, found(out).length, 'the rewritten run is a fixed point');
+	}
+
+	/** A class whose field is a plain variable reads as the structure pattern does. */
+	public function testPlainVariableOfClassBinderCollapses(): Void {
+		final src: String = fieldSite('K', 'class K {\n\tpublic var t: QE;\n}', 'case A(u): 1;\n\t\t\t\t\tcase _: 2;');
+		Assert.stringContains('case P({t: A(u)}, n): 1;', fixed(src));
+	}
+
+	/** An or-pattern and a guarded inner arm each carry into the field frame; the guard stays on its arm. */
+	public function testOrPatternAndGuardedInnerArmFoldIntoTheFieldFrame(): Void {
+		final src: String = fieldSite(
+			'S', 'typedef S = { t: QE }', 'case Q | R: 1;\n\t\t\t\t\tcase A(u) if (u > 0): u;\n\t\t\t\t\tcase _: 2;'
+		);
+		final out: String = fixed(src);
+		Assert.stringContains('case P({t: Q | R}, n): 1;', out);
+		Assert.stringContains('case P({t: A(u)}, n) if (u > 0): u;', out);
+		Assert.stringContains('case P(_, n): 2;', out);
+	}
+
+	/** The nested form reads the binder again in an arm body: the splice would strand that read. */
+	public function testBinderReadAgainInTheArmRefused(): Void {
+		Assert.equals(0, found(fieldSite('S', 'typedef S = { t: QE }', 'case Q: b.t;\n\t\t\t\t\tcase _: 2;')).length);
+	}
+
+	/** A field behind a getter is read through the accessor by the nested form: no structure pattern states that. */
+	@:pin('control')
+	@:killer('M-COLLAPSE-FIELD-GETTER')
+	public function testFieldWithGetterRefused(): Void {
+		final decls: String = 'class G {\n\tpublic var t(get, never): QE;\n\n\tfunction get_t(): QE {\n\t\treturn Q;\n\t}\n}';
+		Assert.equals(0, found(fieldSite('G', decls)).length);
+	}
+
+	/** A binder whose type no declaration resolves has no proof its field is plain storage. */
+	@:pin('guard')
+	public function testFieldOfUnresolvedBinderTypeRefused(): Void {
+		Assert.equals(0, found(fieldSite('Unknown', '')).length);
+	}
+
+	/** A nullable binder slot: the nested form throws on null where the structure pattern would not match, so no collapse. */
+	public function testFieldOfNullableBinderSlotRefused(): Void {
+		Assert.equals(0, found(fieldSite('Null<S>', 'typedef S = { t: QE }')).length);
+	}
+
+	/** An optional constructor parameter holds null, which the nested form's field read throws on and a structure pattern skips. */
+	@:pin('control')
+	@:killer('M-COLLAPSE-FIELD-NULLABLE')
+	public function testFieldOfOptionalBinderSlotRefused(): Void {
+		Assert.equals(0, found(fieldSite('S', 'typedef S = { t: QE }').replace('P(b: S', 'P(?b: S')).length);
+	}
+
 	/** One file: `a()` over `outer`, then in its `Right` arm a switch on `b(q, binder)` of type `inner`. */
 	private function site(outer: String, inner: String, arms: String = COVERED, ?param: String, binder: String = 'x'): String {
 		final held: String = param ?? 'Array<Int>';
@@ -270,6 +328,13 @@ class CollapseNestedSwitchTypedTest extends Test {
 			case Ok(text): text;
 			case Err(message): throw message;
 		};
+	}
+
+	/** One file: a switch on the field `t` of the binder `b`, whose slot type `slot` and declarations are the caller's. */
+	private function fieldSite(slot: String, decls: String, arms: String = 'case Q: 1;\n\t\t\t\t\tcase _: 2;'): String {
+		return 'package app;\nenum PE {\n\tP(b: $slot, n: Int);\n\tZ;\n}\nenum QE {\n\tQ;\n\tR;\n\tA(u: Int);\n}\n$decls\n'
+			+ 'class C {\n\tfunction f(s: PE): Int {\n\t\treturn switch s {\n\t\t\tcase P(b, n):\n\t\t\t\tswitch b.t {\n\t\t\t\t\t$arms\n'
+			+ '\t\t\t\t}\n\t\t\tcase Z: 0;\n\t\t};\n\t}\n}\n';
 	}
 
 }

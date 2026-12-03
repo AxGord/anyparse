@@ -18429,6 +18429,22 @@
 			"find": "js.Syntax.code(\"globalThis.$REACH_HOOK?.({0})\", id);",
 			"replace": "id;",
 			"note": "the switch no longer hands its id to the reach hook, so a recording run of the composed build records no member at all"
+		},
+		{
+			"name": "M-COLLAPSE-FIELD-GETTER",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "declaresDataField",
+			"find": "!m.hasGetter && ",
+			"replace": "",
+			"note": "a field read through a getter is matched as a structure pattern, which would read it differently"
+		},
+		{
+			"name": "M-COLLAPSE-FIELD-NULLABLE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "readsFieldDirectly",
+			"find": "type.optional || ",
+			"replace": "",
+			"note": "a slot that admits null is matched by a structure pattern that no longer throws where the field read did"
 		}
 	]
 }

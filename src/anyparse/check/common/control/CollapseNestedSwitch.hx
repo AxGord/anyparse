@@ -5,6 +5,7 @@ import anyparse.check.scan.CasePatternScan;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.CasePatterns;
 import anyparse.query.CaseSlotTypes;
+import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
@@ -38,6 +39,9 @@ private typedef Frame = {
 
 	/** The call's argument that is the outer binder; null with `call`. */
 	final use: Null<QueryNode>;
+
+	/** The subject's field access when the nested switch reads a field of the binder; the slot then holds a structure pattern. */
+	final field: Null<QueryNode>;
 
 };
 
@@ -97,6 +101,9 @@ private typedef Scan = {
 	/** The typed proofs of a capture and of inner coverage; null without type info. */
 	final slots: Null<CaseSlotTypes>;
 
+	/** The grammar's construct builder; null when it offers none, which closes the structure-slot collapse. */
+	final constructs: Null<Constructs>;
+
 	/** The file's lexical regions, scanned once on the first comment gate a candidate reaches. */
 	final regions: () -> Array<LexRegion>;
 
@@ -133,6 +140,9 @@ private typedef Seams = {
 
 	/** The call kind and the extractor operator — both set opens the call-subject collapse. */
 	final callKind: Null<String>;
+
+	/** The field-access kind — set opens the collapse of a switch on a field of the binder. */
+	final fieldAccessKind: Null<String>;
 
 	final extractorArrow: Null<String>;
 	final conditionalKind: Null<String>;
@@ -265,6 +275,10 @@ private typedef Seams = {
  * the ordinary rule: the outer switch must stay exhaustive, so a hole in the inner arms needs the trailing
  * catch-all, the typed proof or a harmless fall-through. An or-pattern of wildcards is a wildcard too.
  *
+ * A nested switch on a FIELD of the binder (`switch b.f`, the binder read nowhere else) collapses into
+ * `P({f: Q_i})`, each slot built by the grammar's `Constructs.structureLiteral`; the binder's slot type must
+ * prove `f` plain storage (`CaseSlotTypes.readsFieldDirectly`), so an unresolved type closes it.
+ *
  * ## Seams, autofix, idempotence
  *
  * Detection is seam-driven: `switchKinds`, `switchStatementKinds`, `caseBranchKind`,
@@ -360,6 +374,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 			seams: seams,
 			scope: PatternNameScope.of(file, tree, plugin, index),
 			slots: provider == null ? null : new CaseSlotTypes(file, source, tree, plugin, provider, index),
+			constructs: plugin.constructs(),
 			regions: ElementSpan.lazyRegions(source, plugin)
 		};
 	}
@@ -424,12 +439,15 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 
 	/**
 	 * The nodes the nested switch's subject could read the outer binder through: the subject itself
-	 * when it is a bare identifier, or each bare-identifier ARGUMENT of a call subject when the
-	 * grammar can spell an extractor. A callee is never a use — the call's own head is not a slot.
+	 * when it is a bare identifier, the receiver of a field access when it is a bare identifier, or each
+	 * bare-identifier ARGUMENT of a call subject when the grammar can spell an extractor. A callee is never
+	 * a use — the call's own head is not a slot.
 	 */
 	private static function binderUses(seams: Seams, subject: QueryNode): Array<QueryNode> {
 		return if (subject.kind == seams.identKind)
 			[subject]
+		else if (subject.kind == seams.fieldAccessKind)
+			subject.children.length == 1 && subject.children[0].kind == seams.identKind ? [subject.children[0]] : []
 		else if (seams.callKind == null || seams.extractorArrow == null || subject.kind != seams.callKind)
 			[]
 		else
@@ -454,7 +472,9 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		final innerArms: Array<QueryNode> = site.inner.children.slice(1);
 		for (innerArm in innerArms) if (innerArm.kind != seams.caseBranchKind) return null;
 		if (bindersCollide(seams, site.pat, binderNode, innerArms)) return null;
-		final call: Null<QueryNode> = use == site.subject ? null : site.subject;
+		final field: Null<QueryNode> = site.subject.kind == seams.fieldAccessKind ? site.subject : null;
+		if (field != null && !fieldReadDirectly(scan, site, binderNode, field)) return null;
+		final call: Null<QueryNode> = use == site.subject || field != null ? null : site.subject;
 		return call != null && !extractorSound(seams, site.switchNode, site.pat, binderNode, call, use, innerArms)
 			? null
 			: emit(scan, {
@@ -467,7 +487,8 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 				inner: site.inner,
 				innerArms: innerArms,
 				call: call,
-				use: use
+				use: use,
+				field: field
 			});
 	}
 
@@ -539,7 +560,9 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 			parts.push(part);
 		}
 		final kept: Null<Array<InnerArm>> = keptArms(scan, frame, parts);
-		return kept == null ? null : { span: armSpan, text: kept.map(render.bind(label)).join('\n') };
+		final field: Null<String> = frame.field?.name;
+		final slotted: Null<Array<InnerArm>> = kept == null || field == null ? kept : structureSlots(scan.constructs, field, kept);
+		return slotted == null ? null : { span: armSpan, text: slotted.map(render.bind(label)).join('\n') };
 	}
 
 	/**
@@ -559,7 +582,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		final slots: Null<CaseSlotTypes> = scan.slots;
 		final scope: Null<PatternNameScope> = scan.scope;
 		if (slots == null || scope == null) return false;
-		final type: Null<SlotType> = frame.call == null
+		final type: Null<SlotType> = frame.call == null && frame.field == null
 			? slots.slotAt(frame.switchNode, frame.pat, frame.binderNode)
 			: slots.subjectType(frame.inner.children[0]);
 		return type != null && slots.covers(type, frame.innerArms, scope);
@@ -817,6 +840,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 				binderKinds: shape.casePatternBinderKinds ?? [],
 				extractorKinds: shape.casePatternExtractorKinds ?? [],
 				callKind: shape.callKind,
+				fieldAccessKind: shape.fieldAccessKind,
 				extractorArrow: (shape.casePatternExtractorKinds ?? []).length == 0 ? null : shape.casePatternExtractorArrow,
 				conditionalKind: shape.conditionalMemberKind,
 				opaqueKinds: shape.opaqueKinds ?? []
@@ -885,6 +909,50 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		return inner.kind == seams.shape.orPatternKind
 			? inner.children.foreach(side -> spelledWildcard(seams, side))
 			: inner.kind == seams.identKind && inner.name == seams.wildcardPatternName;
+	}
+
+	/**
+	 * Whether `field`, the field the nested switch reads off the binder `binderNode` of the outer pattern, is plain storage
+	 * of the binder's slot type, so the structure pattern that replaces the read sees what the read saw.
+	 */
+	private static function fieldReadDirectly(scan: Scan, site: Site, binderNode: QueryNode, field: QueryNode): Bool {
+		final slots: Null<CaseSlotTypes> = scan.slots;
+		final name: Null<String> = field.name;
+		if (slots == null || name == null) return false;
+		final type: Null<SlotType> = slots.slotAt(site.switchNode, site.pat, binderNode);
+		return type != null && slots.readsFieldDirectly(type, name);
+	}
+
+	/**
+	 * `parts` with each pattern held in the structure pattern `{field: pattern}` the grammar's constructs build. A catch-all
+	 * stays bare: it matches the slot whatever its fields hold. Null when the grammar builds no such pattern.
+	 */
+	private static function structureSlots(build: Null<Constructs>, field: String, parts: Array<InnerArm>): Null<Array<InnerArm>> {
+		if (build == null) return null;
+		final out: Array<InnerArm> = [];
+		for (part in parts) {
+			if (part.catchAll) {
+				out.push(part);
+				continue;
+			}
+			final wrapped: Array<String> = [];
+			for (text in part.patterns) {
+				final inner: Null<Built> = build.copied(text, new Span(0, text.length), ConstructKind.Expression);
+				if (inner == null) return null;
+				final present: Built = inner;
+				final slot: Null<Built> = build.structureLiteral([{ name: field, value: present }]);
+				if (slot == null) return null;
+				wrapped.push(slot.text);
+			}
+			out.push({
+				patterns: wrapped,
+				separators: part.separators,
+				guard: part.guard,
+				body: part.body,
+				catchAll: false
+			});
+		}
+		return out;
 	}
 
 }

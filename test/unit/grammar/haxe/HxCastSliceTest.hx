@@ -230,11 +230,10 @@ class HxCastSliceTest extends HxTestHelpers {
 		// ECheckTypeExpr atom; `is Bool` is the outer Pratt operator.
 		final decl: HxVarDecl = parseSingleVarDecl('class C { var f:Bool = cast (x:Int) is Bool; }');
 		switch decl.init {
-			case Is(CastExpr(ECheckTypeExpr(info)), _):
-				switch info.expr {
-					case IdentExpr(name): Assert.equals('x', (name: String));
-					case _: Assert.fail('expected IdentExpr(x) as ECheckType expr');
-				}
+			case Is(CastExpr(ECheckTypeExpr({ expr: IdentExpr(name) })), _):
+				Assert.equals('x', (name: String));
+			case Is(CastExpr(ECheckTypeExpr(_)), _):
+				Assert.fail('expected IdentExpr(x) as ECheckType expr');
 			case null, _:
 				Assert.fail('expected Is(CastExpr(ECheckTypeExpr(...)), Bool), got ${decl.init}');
 		}
@@ -289,11 +288,10 @@ class HxCastSliceTest extends HxTestHelpers {
 		// `cast cast(x, Int)` — bare CastExpr wrapping TypedCastExpr.
 		final decl: HxVarDecl = parseSingleVarDecl('class C { var f:Int = cast cast(x, Int); }');
 		switch decl.init {
-			case CastExpr(TypedCastExpr(info)):
-				switch info.target {
-					case IdentExpr(name): Assert.equals('x', (name: String));
-					case _: Assert.fail('expected IdentExpr target');
-				}
+			case CastExpr(TypedCastExpr({ target: IdentExpr(name) })):
+				Assert.equals('x', (name: String));
+			case CastExpr(TypedCastExpr(_)):
+				Assert.fail('expected IdentExpr target');
 			case null, _:
 				Assert.fail('expected CastExpr(TypedCastExpr)');
 		}

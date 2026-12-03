@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.query.CasePatterns.PatternIdent;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.NominalTypes.ChainTypeContext;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.MemberInfo;
@@ -151,6 +152,24 @@ final class CaseSlotTypes {
 		return ctors.foreach(m -> matched.contains(m.name));
 	}
 
+	/**
+	 * Whether a structure pattern `{name: …}` over a value of `type` reads `name` as plain storage, as `value.name` does: the
+	 * slot admits no null, and the type is an anonymous structure holding the field or a class whose every declaration of it is
+	 * an instance data field with no getter. An unresolved type reads as no proof.
+	 */
+	public function readsFieldDirectly(type: SlotType, name: String): Bool {
+		if (type.optional || unwrapped(type) != type.source) return false;
+		final syntax: Null<TypeSyntax> = _typeSyntax(type.source);
+		if (syntax == null) return false;
+		return switch syntax.shape {
+			case Structure(fields): fields.exists(field -> field.name == name);
+			case Nominal(path, _):
+				final decl: Null<ResolvedType> = declarationOf(path, type.scope);
+				decl != null && (decl.type.isAnonStruct || declaresDataField(decl, name));
+			case _: false;
+		};
+	}
+
 	private inline function wrappers(): Array<String> {
 		return _shape.nullableWrapperTypeNames ?? [];
 	}
@@ -289,6 +308,14 @@ final class CaseSlotTypes {
 		var inner: QueryNode = node;
 		while (inner.kind == _shape.parenKind && inner.children.length == 1) inner = inner.children[0];
 		return inner;
+	}
+
+	/** Whether every declaration of `name` in the closure of the class `decl` is an instance data field with no getter. */
+	private function declaresDataField(decl: ResolvedType, name: String): Bool {
+		if (!(_shape.classDeclKinds ?? []).contains(decl.type.kind)) return false;
+		final hit: Null<HostedMembers> = _index.typing.members.declaringMember(decl, name);
+		final fieldKinds: Array<String> = _shape.fieldDeclKinds ?? [];
+		return hit != null && hit.members.foreach(m -> fieldKinds.contains(m.kind) && !m.isStatic && !m.hasGetter && !m.isDynamic);
 	}
 
 }
