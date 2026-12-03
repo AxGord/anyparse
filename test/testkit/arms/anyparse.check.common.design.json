@@ -2497,6 +2497,22 @@
 			"find": "build.appliedType(spelled, [owner])",
 			"replace": "build.typeRef(spelled.text + '<' + owner.text + '>')",
 			"note": "the event type over the class is spelled by the rule instead of asked of the grammar, so a grammar that applies no type still gets the retype"
+		},
+		{
+			"name": "M-PROA-FIELD-ARG-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "flowArguments",
+			"find": "final name: Null<String> = nameOfPath(arg, seams);",
+			"replace": "final name: Null<String> = peel(arg, seams).kind == seams.identKind ? peel(arg, seams).name : null;",
+			"note": "a field path handed to a call is taken for no flow, so a field passed to a parameter the callee mutates is flagged"
+		},
+		{
+			"name": "M-PROA-FIELD-VALUE-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "collectFlows",
+			"find": "final name: Null<String> = nameOfPath(node.children[1], seams);",
+			"replace": "final name: Null<String> = peel(node.children[1], seams).kind == seams.identKind ? peel(node.children[1], seams).name : null;",
+			"note": "a field path assigned to a field is taken for no flow, so it is flagged though the target stays an array"
 		}
 	]
 }

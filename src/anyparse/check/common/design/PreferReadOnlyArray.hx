@@ -625,7 +625,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		return target.kind == seams.identKind || target.kind == seams.accessKind ? target.name : null;
 	}
 
-	/** Records the slots `node` hands a value of a plain name to: a call argument, a constructor argument, an assigned field. */
+	/** Records the slots `node` hands a value named by a variable or a field path to: a call or constructor argument, an assigned field. */
 	private static function collectFlows(node: QueryNode, seams: Seams, into: Mutations): Void {
 		final first: Null<QueryNode> = node.children[0];
 		if (first == null) return;
@@ -640,16 +640,14 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			if (callee != null) flowArguments(callee, node.children.filter(c -> !seams.typeKinds.contains(c.kind)), seams, into);
 		} else if (seams.writeKinds.contains(node.kind) && node.children.length == 2) {
 			final field: Null<String> = nameOfPath(first, seams);
-			final value: QueryNode = peel(node.children[1], seams);
-			final name: Null<String> = value.kind == seams.identKind ? value.name : null;
+			final name: Null<String> = nameOfPath(node.children[1], seams);
 			if (field != null && name != null) into.flows.push(name, fieldSlot(field));
 		}
 	}
 
 	private static function flowArguments(callee: String, args: Array<QueryNode>, seams: Seams, into: Mutations): Void {
 		for (i => arg in args) {
-			final value: QueryNode = peel(arg, seams);
-			final name: Null<String> = value.kind == seams.identKind ? value.name : null;
+			final name: Null<String> = nameOfPath(arg, seams);
 			if (name != null) into.flows.push(name, paramSlot(callee, i));
 		}
 	}
