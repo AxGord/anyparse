@@ -14,6 +14,8 @@ import anyparse.macro.WeightLowering;
 import haxe.macro.Context;
 import haxe.macro.Expr;
 
+using Lambda;
+
 /**
  * Haxe-grammar AST-predicate tables — the domain knowledge behind the
  * writer/parser shape gates, generated as TYPED per-mode functions on
@@ -76,14 +78,8 @@ final class HxAstPredLowering extends AstPredLowering {
 	private static final HX_INTERP_STRING: String = 'anyparse.grammar.haxe.lit.HxInterpString';
 	private static final HX_STRING_SEGMENT: String = 'anyparse.grammar.haxe.lit.HxStringSegment';
 
-	/** Generated helpers of `metadataIsSimple`: a metadata argument's verdict, a dotted path, a plain single-quoted string. */
-	private static final META_ARG_IS_SIMPLE: String = '_metaArgIsSimple';
-
-	/** The argument verdict of `metadataIsShort`: `_metaArgIsSimple` with no call. */
-	private static final META_ARG_IS_PLAIN: String = '_metaArgIsPlain';
-
-	private static final EXPR_IS_PATH: String = '_exprIsPath';
-	private static final INTERP_STRING_IS_PLAIN: String = '_interpStringIsPlain';
+	/** Generated helper of `metadataIsSimple` and `metadataIsShort`: an argument that spans lines whatever it weighs. */
+	private static final META_ARG_SPANS_LINES: String = '_metaArgSpansLines';
 
 	/** Generated predicate the anon-member separator gate calls on a field's declared type. */
 	private static final TYPE_ENDS_WITH_BRACE: String = '_typeEndsWithBrace';
@@ -381,15 +377,14 @@ final class HxAstPredLowering extends AstPredLowering {
 			memberBeyondValueField(),
 			abstractBodyBeyondValuesField(),
 			metadataIsSimpleField(
-				'metadataIsSimple', META_ARG_IS_SIMPLE,
-				'True iff a metadata takes no argument, or one literal, identifier, dotted path or operator over them.'
+				'metadataIsSimple', HxLayoutWeight.CALL,
+				'True iff a metadata takes no argument, or one that weighs at most as a call and does not span lines.'
 			),
 			metadataIsSimpleField(
-				'metadataIsShort', META_ARG_IS_PLAIN,
-				'True iff a metadata takes no argument, or one literal, identifier, dotted path or operator over them, with no call.'
+				'metadataIsShort', HxLayoutWeight.EXPRESSION,
+				'True iff a metadata takes no argument, or one that weighs at most as an expression, so no call, and does not span lines.'
 			),
-			metaArgIsSimpleField(META_ARG_IS_SIMPLE, true),
-			metaArgIsSimpleField(META_ARG_IS_PLAIN, false),
+			metaArgSpansLinesField(),
 			predField(
 				'metadataWeight', [valueArg('m', HX_METADATA)],
 				macro : Int, macro metadataLayoutWeight(m),
@@ -408,9 +403,7 @@ final class HxAstPredLowering extends AstPredLowering {
 			modifiersLeadWithComplexRegionField(),
 			modifiersLeadWithRegionField(
 				'modifiersLeadWithRegion', macro true, 'True iff a member\'s modifiers open with a conditional region.'
-			),
-			exprIsPathField(),
-			interpStringIsPlainField()
+			)
 		].concat(new HxCasePredLowering(_shape, _mode).generate()).concat(new WeightLowering(_shape, _mode).generate(
 			[
 				{ rule: HX_EXPR, name: 'exprLayoutWeight' },
@@ -1310,59 +1303,22 @@ final class HxAstPredLowering extends AstPredLowering {
 	}
 
 	/**
-	 * `name(m)`: no argument, or exactly one the argument predicate `argPred` accepts. `metadataIsSimple` (calls of a path
-	 * allowed) is the metadata the `Fit` line-end policy may place by width alone; `metadataIsShort` (no call) the one that
-	 * may join other metadata on a line. A raw `PlainMeta` and a `#if` region are neither.
+	 * `name(m)`: no argument, or exactly one that weighs at most `max` and does not span lines. `metadataIsSimple` (up to a
+	 * call) is the metadata the `Fit` line-end policy may place by width alone; `metadataIsShort` (up to an expression, so no
+	 * call) the one that may join other metadata on a line. A raw `PlainMeta` and a `#if` region are neither.
 	 */
-	private function metadataIsSimpleField(name: String, argPred: String, doc: String): Field {
+	private function metadataIsSimpleField(name: String, max: Int, doc: String): Field {
 		final args: Expr = field(ident('_c'), 'args');
 		final first: Expr = starElem(HX_META_CALL_ARGS, 'args', macro $args[0]);
-		final argSimple: Expr = { expr: ECall(ident(argPred), [first]), pos: Context.currentPos() };
+		final spans: Expr = { expr: ECall(ident(META_ARG_SPANS_LINES), [first]), pos: Context.currentPos() };
 		final body: Expr = nullSwitch(ident('m'), macro false, [
 			caseOf(HX_METADATA, ['Meta'], macro true),
-			caseBind(HX_METADATA, 'MetaCall', [0 => '_c'], macro $args.length == 0 || $args.length == 1 && $argSimple)
+			caseBind(
+				HX_METADATA, 'MetaCall', [0 => '_c'],
+				macro $args.length == 0 || ($args.length == 1 && metadataLayoutWeight(m) <= $v{max} && !$spans)
+			)
 		], macro false);
 		return predField(name, [valueArg('m', HX_METADATA)], macro : Bool, body, doc);
-	}
-
-	/**
-	 * A metadata argument is simple when it is a number, `true`/`false`/`null`, a one-line plain string, a dotted path, or a
-	 * prefix or binary operator over simple operands (`@:op(A + B)`, `@:op(-A)`), and, when `calls` holds, a call of a dotted
-	 * path over simple arguments (`@:op(a())`). The operator constructors are read off the grammar's own `@:prefix` /
-	 * `@:infix` annotations, so no operator table can drift from it.
-	 */
-	private function metaArgIsSimpleField(name: String, calls: Bool): Field {
-		final exprRule: ShapeNode = _shape.rules[HX_EXPR] ?? Context.fatalError(
-			'HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos()
-		);
-		final path: Expr = { expr: ECall(ident(EXPR_IS_PATH), [ident('e')]), pos: Context.currentPos() };
-		final plain: Expr = { expr: ECall(ident(INTERP_STRING_IS_PLAIN), [ident('_s')]), pos: Context.currentPos() };
-		final operandOf: Expr -> Expr = arg -> { expr: ECall(ident(name), [arg]), pos: Context.currentPos() };
-		final cases: Array<Case> = [
-			caseOf(HX_EXPR, ['IntLit', 'FloatLit', 'HexLit', 'BoolLit', 'NullLit'], macro true),
-			caseBind(HX_EXPR, 'DoubleStringExpr', [0 => '_d'], macro !StringTools.contains(_d, '\n')),
-			caseBind(HX_EXPR, 'SingleStringExpr', [0 => '_s'], plain)
-		];
-		if (calls) {
-			final callee: Expr = { expr: ECall(ident(EXPR_IS_PATH), [ident('_f')]), pos: Context.currentPos() };
-			cases.push(caseBind(
-				HX_EXPR, 'Call', [0 => '_f', 1 => '_a'],
-				macro $callee && Lambda.foreach(_a, _x -> ${operandOf(ctorStarElem(HX_EXPR, 'Call', macro _x))})
-			));
-		}
-		for (branch in exprRule.children) {
-			final ctor: String = branch.annotations.get(AnnotationKeys.BASE_CTOR);
-			if (branch.children.filter(c -> c.annotations.get(AnnotationKeys.BASE_REF) != HX_EXPR).length > 0) continue;
-			if (MetaInspect.hasMeta(branch, ':infix'))
-				cases.push(caseBind(HX_EXPR, ctor, [0 => '_l', 1 => '_r'], macro ${operandOf(ident('_l'))} && ${operandOf(ident('_r'))}));
-			else if (MetaInspect.hasMeta(branch, ':prefix'))
-				cases.push(caseBind(HX_EXPR, ctor, [0 => '_o'], operandOf(ident('_o'))));
-		}
-		final doc: String = calls
-			? 'True iff a metadata argument is a literal, a dotted path, an operator over simple operands or a call of a path over simple '
-				+ 'arguments.'
-			: 'True iff a metadata argument is a literal, a dotted path or an operator over such operands, with no call.';
-		return predField(name, [valueArg('e', HX_EXPR)], macro : Bool, nullSwitch(ident('e'), macro false, cases, path), doc);
 	}
 
 	/**
@@ -1421,31 +1377,6 @@ final class HxAstPredLowering extends AstPredLowering {
 		);
 	}
 
-	private function exprIsPathField(): Field {
-		final rec: Expr = { expr: ECall(ident(EXPR_IS_PATH), [ident('_o')]), pos: Context.currentPos() };
-		final body: Expr = nullSwitch(ident('e'), macro false, [
-			caseOf(HX_EXPR, ['IdentExpr'], macro true),
-			caseBind(HX_EXPR, 'FieldAccess', [0 => '_o'], rec)
-		], macro false);
-		return predField(
-			EXPR_IS_PATH, [valueArg('e', HX_EXPR)], macro : Bool, body, 'True iff an expression is an identifier or a dotted path.'
-		);
-	}
-
-	/** A single-quoted string interpolates through a `Block` or `Ident` segment; a line break in a literal segment spans lines. */
-	private function interpStringIsPlainField(): Field {
-		final segment: Expr = starElem(HX_INTERP_STRING, 'parts', ident('_p'));
-		final complex: Expr = sw(segment, [
-			caseBind(HX_STRING_SEGMENT, 'Literal', [0 => '_l'], macro StringTools.contains(_l, '\n')),
-			caseOf(HX_STRING_SEGMENT, ['Block', 'Ident'], macro true)
-		], macro false);
-		return predField(
-			INTERP_STRING_IS_PLAIN, [valueArg('s', HX_INTERP_STRING)],
-			macro : Bool, macro s == null || !Lambda.exists(s.parts, _p -> $complex),
-			'True iff a single-quoted string neither interpolates nor spans lines.'
-		);
-	}
-
 	/**
 	 * `typeParamItemCount(elements) → Int` — forwards to `HxTypeParamItems.count`, the number of elements of a delimited list
 	 * whose declared type carries type parameters. Untyped for the same reason as `complexItemKindsField`.
@@ -1480,6 +1411,50 @@ final class HxAstPredLowering extends AstPredLowering {
 		return predField(
 			'typedefBodyEndsWithBrace', [valueArg('d', HX_TYPEDEF_DECL)],
 			macro : Bool, macro d != null && $headType, 'True iff the written right-hand side of a typedef ends with `}`.'
+		);
+	}
+
+	/**
+	 * The corners of a metadata argument its weight does not see: a function or a container literal (`HxComplexItems`), a
+	 * non-empty block anywhere (`HxTernaryBranchBlocks`), a string spanning lines or an `if` is laid out over lines of its own,
+	 * so it keeps its metadata off a shared line whatever it weighs. The search descends a call and every constructor whose
+	 * operands are all expressions (operators, ternary, cast, parentheses), read off the grammar so no table can drift from it.
+	 */
+	private function metaArgSpansLinesField(): Field {
+		final exprRule: ShapeNode = _shape.rules[HX_EXPR] ?? Context.fatalError(
+			'HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos()
+		);
+		final spans: Expr -> Expr = arg -> { expr: ECall(ident(META_ARG_SPANS_LINES), [arg]), pos: Context.currentPos() };
+		final segment: Expr = starElem(HX_INTERP_STRING, 'parts', ident('_p'));
+		final literalBreaks: Expr = sw(segment, [
+			caseBind(HX_STRING_SEGMENT, 'Literal', [0 => '_l'], macro StringTools.contains(_l, '\n'))
+		], macro false);
+		final cases: Array<Case> = [
+			caseOf(HX_EXPR, ['IfExpr'], macro true),
+			caseBind(HX_EXPR, 'DoubleStringExpr', [0 => '_d'], macro StringTools.contains(_d, '\n')),
+			caseBind(HX_EXPR, 'SingleStringExpr', [0 => '_s'], macro _s != null && Lambda.exists(_s.parts, _p -> $literalBreaks)),
+			caseBind(
+				HX_EXPR, 'Call', [0 => '_f', 1 => '_a'],
+				macro ${spans(ident('_f'))} || Lambda.exists(_a, _x -> ${spans(ctorStarElem(HX_EXPR, 'Call', macro _x))})
+			)
+		];
+		for (branch in exprRule.children) {
+			if (branch.children.length == 0) continue;
+			if (branch.children.filter(c -> c.annotations.get(AnnotationKeys.BASE_REF) != HX_EXPR).length > 0) continue;
+			final binds: Map<Int, String> = [ for (i in 0...branch.children.length) i => '_o$i' ];
+			final operands: Array<Expr> = [ for (i in 0...branch.children.length) spans(ident('_o$i')) ];
+			final any: Expr = operands.slice(1).fold((o, acc) -> macro $acc || $o, operands[0]);
+			cases.push(caseBind(HX_EXPR, branch.annotations.get(AnnotationKeys.BASE_CTOR), binds, any));
+		}
+		final container: Expr = macro {
+			final _k: Int = anyparse.grammar.haxe.glue.HxComplexItems.kinds([(e: Any)], n -> exprLayoutWeight(cast n))[0];
+			(_k != anyparse.grammar.haxe.glue.HxComplexItems.NONE && _k != anyparse.grammar.haxe.glue.HxComplexItems.CALL)
+				|| anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.holdsNonEmptyBlock(e);
+		};
+		return predField(
+			META_ARG_SPANS_LINES, [valueArg('e', HX_EXPR)],
+			macro : Bool, nullSwitch(ident('e'), macro false, cases, container),
+			'True iff a metadata argument holds a function, a container literal, a non-empty block, a string spanning lines or an if.'
 		);
 	}
 

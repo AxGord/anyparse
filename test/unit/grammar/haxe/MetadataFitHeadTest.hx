@@ -19,7 +19,7 @@ class MetadataFitHeadTest extends Test {
 
 	/** An operator metadata stays on a head that fits; the body that does not fit takes the next line. */
 	@:pin('control')
-	@:killer('M-META-FIT-OPERATOR-COMPLEX')
+	@:killer('M-META-FIT-ARG-WEIGHT-OVER')
 	public function testAFittingHeadKeepsAnOperatorMetadata(): Void {
 		Assert.equals(
 			'class T {\n\t@:op(A + B) public static inline function add(a: Color, b: Color): Color\n'
@@ -58,20 +58,20 @@ class MetadataFitHeadTest extends Test {
 
 	/** A prefix operator over a name is a simple argument too. */
 	@:pin('control')
-	@:killer('M-META-FIT-PREFIX-COMPLEX')
+	@:killer('M-META-FIT-ARG-WEIGHT-OVER')
 	public function testAPrefixOperatorArgumentIsSimple(): Void {
 		Assert.equals(
 			'class T {\n\t@:op(-A) public function neg(): T {}\n}\n', fit('class T {\n\t@:op(-A)\n\tpublic function neg(): T {}\n}\n')
 		);
 	}
 
-	/** An operator over a call is complex: its metadata keeps a line of its own. */
+	/** An operator over a call weighs as a call: its metadata rides a head that fits. */
 	@:pin('control')
-	@:killer('M-META-FIT-OPERANDS-UNREAD')
-	public function testAnOperatorOverACallIsComplex(): Void {
+	@:killer('M-META-FIT-CALL-COMPLEX')
+	public function testAnOperatorOverACallWeighsAsACall(): Void {
 		Assert.equals(
-			'class T {\n\t@:a(f().x + 1)\n\tpublic function g(): T {}\n}\n',
-			fit('class T {\n\t@:a(f().x + 1) public function g(): T {}\n}\n')
+			'class T {\n\t@:a(f().x + 1) public function g(): T {}\n}\n',
+			fit('class T {\n\t@:a(f().x + 1)\n\tpublic function g(): T {}\n}\n')
 		);
 	}
 
@@ -110,7 +110,7 @@ class MetadataFitHeadTest extends Test {
 	}
 
 	/**
-	 * A call of a path over simple arguments is simple: it joins an expression, a block and a `return` bodied function.
+	 * A call over plain arguments is simple: it joins an expression, a block and a `return` bodied function.
 	 */
 	@:pin('control')
 	@:killer('M-META-FIT-CALL-COMPLEX')

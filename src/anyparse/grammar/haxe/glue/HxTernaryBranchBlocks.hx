@@ -24,7 +24,8 @@ using Lambda;
  * the one `sameLine.ternaryTailGlueMaxLength` asks of both: is it a single short token run; `isBlockBranch` the one
  * `sameLine.ternaryBlockBranches` asks of both: is it a block or an object literal; `isPlainHead` the one
  * `wrapping.ternarySimpleHead` asks of the three operands together, an operand being plain when it weighs as an atom
- * (`HxLayoutWeight`; `wrapping.ternarySimpleBranches` asks that of each branch through `exprIsAtom`).
+ * (`HxLayoutWeight`; `wrapping.ternarySimpleBranches` asks that of each branch through `exprIsAtom`); `holdsNonEmptyBlock`
+ * the one a metadata argument asks before it may share a line: does it hold a non-empty block anywhere.
  */
 @:nullSafety(Strict)
 final class HxTernaryBranchBlocks {
@@ -50,6 +51,11 @@ final class HxTernaryBranchBlocks {
 
 	/** The else branches whose head `wrapping.ternarySimpleHead` lifts: a call and a `new`, which open their own argument list. */
 	private static final CALL_HEAD_CTORS: Array<String> = ['Call', 'NewExpr'];
+
+	/** True iff `v`'s subtree holds a non-empty block anywhere, `v` included: a form that never renders on one line. */
+	public static inline function holdsNonEmptyBlock(v: Null<Any>): Bool {
+		return holdsBlock(v, 0);
+	}
 
 	/**
 	 * True iff `branch` holds a non-empty block outside the brace or bracket group it opens with.

@@ -40,7 +40,9 @@
 		"widetail/hxformat.json": "{\"indentation\": {\"character\": \"tab\", \"tabWidth\": 4}, \"wrapping\": {\"maxLineLength\": 80, \"objectLiteral\": {\"defaultWrap\": \"ignore\", \"rules\": [{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}]}, \"arrayWrap\": {\"defaultWrap\": \"ignore\", \"rules\": [{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}]}}, \"sameLine\": {\"ternaryTailBlockMaxThenLength\": 20}}\n",
 		"widetail/WideTail.hx": "class WideTail {\n\tstatic function call(x:Int, o:Dynamic):Void {}\n\n\tstatic function f(p:Dynamic):Array<Dynamic> {\n\t\tvar a = p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName};\n\t\tcall(1, p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName});\n\t\ttrace(a);\n\t\treturn p == null ? [] : [p.fileName, p.customParams, p.methodName, p.className, p.lineNumberxxxxxxx];\n\t}\n}\n",
 		"ternarycap/hxformat.json": "{\"indentation\": {\"character\": \"tab\", \"tabWidth\": 4}, \"wrapping\": {\"ternarySimpleBranches\": \"oneLine\", \"ternarySimpleHead\": \"oneLine\", \"ternarySimpleBranchesMaxWeight\": 5, \"maxLineLength\": 100}}\n",
-		"ternarycap/T.hx": "class T {\n\tfunction f() {\n\t\tfinal cb = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null\n\t\t\t: () -> {\n\t\t\t\ttrace(1);\n\t\t\t};\n\t\tfinal o = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null : {a: 1, b: 2};\n\t\tfinal p = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? (a ? b : c)\n\t\t\t: null;\n\t\tfinal q = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null : f(g(h(1)));\n\t}\n}\n"
+		"ternarycap/T.hx": "class T {\n\tfunction f() {\n\t\tfinal cb = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null\n\t\t\t: () -> {\n\t\t\t\ttrace(1);\n\t\t\t};\n\t\tfinal o = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null : {a: 1, b: 2};\n\t\tfinal p = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? (a ? b : c)\n\t\t\t: null;\n\t\tfinal q = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null : f(g(h(1)));\n\t}\n}\n",
+		"metablock/hxformat.json": "{ \"lineEnds\": { \"metadataType\": \"fit\", \"metadataFunction\": \"fit\", \"metadataVar\": \"fit\", \"metadataOther\": \"fit\" } }\n",
+		"metablock/B.hx": "class B {\n\t@:a({ a; b; }) function f1() {}\n\n\t@:a(x + switch x { case 1: 2; case _: 3; }) function f2() {}\n\n\t@:a(if (a) b else c) function f3() {}\n\n\t@:a(c ? macro { trace(1); trace(2); } : d) function f4() {}\n\n\t@:a(f(if (a) b)) function f5() {}\n\n\t@:a(a().b()) function f6() {}\n}\n"
 	},
 	"invocations": [
 		{
@@ -953,6 +955,38 @@
 				"out": "90a0bfc64050c520",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14",
+				"onePass": true,
+				"commentsKept": true
+			}
+		},
+		{
+			"name": "metablock/B.hx",
+			"note": "hxq fmt under lineEnds.metadata* fit: a metadata whose argument holds a non-empty block, a switch, an if or a macro block (at the top, under an operator, a ternary or a call) keeps a line of its own with the argument's inner lines indented, while a call on a non-path callee rides the declaration's line; an engine that joins such a metadata writes the inner lines at column 0; the output compiles",
+			"fixpoint": "metablock/B.hx",
+			"argv": [
+				"hxq",
+				"fmt",
+				"metablock/B.hx"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					"metablock",
+					"--no-output",
+					"B"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "1ac54c5bb72d3af9",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
 				"onePass": true,
 				"commentsKept": true
 			}

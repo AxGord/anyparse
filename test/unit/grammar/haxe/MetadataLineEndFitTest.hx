@@ -91,11 +91,11 @@ class MetadataLineEndFitTest extends Test {
 	}
 
 	/**
-	 * A call, several arguments, an object or a function in the arguments make a metadata complex: it stands on its own line,
-	 * and a short metadata after it keeps the declaration's line.
+	 * Several arguments, an object or a function make a metadata complex, and a call is never short: such a metadata stands on
+	 * its own line, and a short metadata after it keeps the declaration's line.
 	 */
 	@:pin('control')
-	@:killer('M-META-FIT-ARGS-IGNORED', 'M-META-FIT-ROW-GLUES')
+	@:killer('M-META-FIT-ARGS-IGNORED', 'M-META-FIT-ROW-GLUES', 'M-META-FIT-CONTAINER-PLAIN')
 	public function testAComplexMetadataStandsOnItsOwnLine(): Void {
 		Assert.equals(
 			'class C {\n\t@:build(a().b())\n\t@:a var t:Int;\n\n\t@:overload(function(a:Int):Void {})\n\tfunction o() {}\n\n'
@@ -153,33 +153,34 @@ class MetadataLineEndFitTest extends Test {
 		Assert.equals(src, HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(src), opt));
 	}
 
-	/** A single-quoted string that interpolates is no simple argument. */
+	/** A single-quoted string that interpolates weighs as a string: a simple argument. */
 	@:pin('control')
-	@:killer('M-META-FIT-INTERP-PLAIN')
-	public function testAnInterpolatedStringArgumentIsComplex(): Void {
+	@:killer('M-META-FIT-ARG-WEIGHT-OVER')
+	public function testAnInterpolatedStringArgumentIsSimple(): Void {
 		Assert.equals(
-			'class C {\n\t@:describe(\'$$x text\')\n\tfunction h() {}\n}\n',
-			fit('class C {\n\t@:describe(\'$$x text\') function h() {}\n}\n')
+			'class C {\n\t@:describe(\'$$x text\') function h() {}\n}\n',
+			fit('class C {\n\t@:describe(\'$$x text\')\n\tfunction h() {}\n}\n')
 		);
 	}
 
-	/** A string argument that spans lines is no simple argument. */
+	/** A string argument that spans lines, single- or double-quoted, is no simple argument. */
 	@:pin('control')
-	@:killer('M-META-FIT-MULTILINE-PLAIN')
+	@:killer('M-META-FIT-MULTILINE-PLAIN', 'M-META-FIT-MULTILINE-DOUBLE-PLAIN')
 	public function testAStringArgumentSpanningLinesIsComplex(): Void {
 		Assert.equals('@:cppFileCode(\'a\nb\')\nclass Q {}\n', fit('@:cppFileCode(\'a\nb\') class Q {}\n'));
+		Assert.equals('@:cppFileCode("a\nb")\nclass Q {}\n', fit('@:cppFileCode("a\nb") class Q {}\n'));
 	}
 
 	/** A dotted path is a simple argument. */
 	@:pin('control')
-	@:killer('M-META-FIT-PATH-OFF')
+	@:killer('M-META-FIT-ARG-WEIGHT-OVER')
 	public function testADottedPathArgumentIsSimple(): Void {
 		Assert.equals('@:access(pkg.sub.Type) class C {}\n', fit('@:access(pkg.sub.Type) class C {}\n'));
 	}
 
 	/** A number or a bool is a simple argument. */
 	@:pin('control')
-	@:killer('M-META-FIT-LITERAL-OFF')
+	@:killer('M-META-FIT-ARG-WEIGHT-OVER')
 	public function testALiteralArgumentIsSimple(): Void {
 		Assert.equals(
 			'class C {\n\t@:priority(1) function f() {}\n\n\t@:keep(true) var b:Bool;\n}\n',
@@ -202,8 +203,8 @@ class MetadataLineEndFitTest extends Test {
 	@:killer('M-META-FIT-CHAIN-BREAKS', 'M-META-FIT-CHAIN-UNWIRED')
 	public function testALocalVarKeepsOneSimpleMetadataOnItsLine(): Void {
 		Assert.equals(
-			'class C {\n\tfunction f() {\n\t\t@:nullSafety(Off) var x = 1;\n\t\t@:build(x().y)\n\t\tvar y = 1;\n\t}\n}\n',
-			fit('class C {\n\tfunction f() {\n\t\t@:nullSafety(Off) var x = 1;\n\t\t@:build(x().y) var y = 1;\n\t}\n}\n')
+			'class C {\n\tfunction f() {\n\t\t@:nullSafety(Off) var x = 1;\n\t\t@:build(x, y)\n\t\tvar y = 1;\n\t}\n}\n',
+			fit('class C {\n\tfunction f() {\n\t\t@:nullSafety(Off) var x = 1;\n\t\t@:build(x, y) var y = 1;\n\t}\n}\n')
 		);
 	}
 
@@ -236,10 +237,10 @@ class MetadataLineEndFitTest extends Test {
 	public function testALocalRowPastTheMaximumIsOneMetadataPerLine(): Void {
 		Assert.equals(
 			'class C {\n\tfunction f() {\n\t\t@:a(\'${run(121)}\') @:b\n\t\tvar x = 1;\n\t\t@:a(\'${run(122)}\')\n\t\t@:b\n\t\tvar y = 2;\n'
-			+ '\t\t@:a(f().g)\n\t\t@:b\n\t\tvar w = 4;\n\t}\n}\n',
+			+ '\t\t@:a(f, g)\n\t\t@:b\n\t\tvar w = 4;\n\t}\n}\n',
 			fit(
 				'class C {\n\tfunction f() {\n\t\t@:a(\'${run(121)}\') @:b var x = 1;\n\t\t@:a(\'${run(122)}\') @:b var y = 2;\n'
-				+ '\t\t@:a(f().g) @:b var w = 4;\n\t}\n}\n'
+				+ '\t\t@:a(f, g) @:b var w = 4;\n\t}\n}\n'
 			)
 		);
 	}
@@ -249,11 +250,11 @@ class MetadataLineEndFitTest extends Test {
 	@:killer('M-META-FIT-CHAIN-TAIL-INHERITS')
 	public function testALocalInsideAChainedVarDecidesItsOwnMetadata(): Void {
 		Assert.equals(
-			'class C {\n\tfunction f() {\n\t\t@:a @:b\n\t\tvar t = () -> {\n\t\t\t@:c var s = 1;\n\t\t};\n\t\t@:a(f().g)\n\t\t@:b\n'
+			'class C {\n\tfunction f() {\n\t\t@:a @:b\n\t\tvar t = () -> {\n\t\t\t@:c var s = 1;\n\t\t};\n\t\t@:a(f, g)\n\t\t@:b\n'
 			+ '\t\tvar u = () -> {\n\t\t\t@:c var s = 1;\n\t\t};\n\t}\n}\n',
 			fit(
 				'class C {\n\tfunction f() {\n\t\t@:a @:b var t = () -> {\n\t\t\t@:c var s = 1;\n\t\t};\n'
-				+ '\t\t@:a(f().g) @:b var u = () -> {\n\t\t\t@:c var s = 1;\n\t\t};\n\t}\n}\n'
+				+ '\t\t@:a(f, g) @:b var u = () -> {\n\t\t\t@:c var s = 1;\n\t\t};\n\t}\n}\n'
 			)
 		);
 	}
@@ -325,15 +326,19 @@ class MetadataLineEndFitTest extends Test {
 	}
 
 	/**
-	 * A call whose callee is no path, or whose argument is complex, keeps the metadata complex.
+	 * A call holding a container literal keeps the metadata complex; a call on any callee over plain arguments weighs as a
+	 * call and rides the declaration's line.
 	 */
 	@:pin('control')
-	@:killer('M-META-FIT-CALL-CALLEE-UNCHECKED', 'M-META-FIT-CALL-ARGS-UNCHECKED')
-	public function testACallWithAComplexPartStaysComplex(): Void {
+	@:killer('M-META-FIT-CALL-ARGS-UNCHECKED', 'M-META-FIT-CALL-COMPLEX')
+	public function testACallHoldingAContainerStaysComplex(): Void {
 		Assert.equals(
-			'class C {\n\t@:op(a().b())\n\tfunction f() {}\n\n\t@:op(a({x: 1}))\n\tfunction g() {}\n\n\t@:op(a(b, [1]))\n'
+			'class C {\n\t@:op(a().b()) function f() {}\n\n\t@:op(a({x: 1}))\n\tfunction g() {}\n\n\t@:op(a(b, [1]))\n'
 			+ '\tfunction h() {}\n}\n',
-			fit('class C {\n\t@:op(a().b()) function f() {}\n\n\t@:op(a({x: 1})) function g() {}\n\n\t@:op(a(b, [1])) function h() {}\n}\n')
+			fit(
+				'class C {\n\t@:op(a().b())\n\tfunction f() {}\n\n\t@:op(a({x: 1})) function g() {}\n\n'
+				+ '\t@:op(a(b, [1])) function h() {}\n}\n'
+			)
 		);
 	}
 
@@ -435,6 +440,33 @@ class MetadataLineEndFitTest extends Test {
 			final once: String = capped(LISTENERS, cap);
 			Assert.equals(once, capped(once, cap));
 		}
+	}
+
+	/** A parenthesized or postfix argument weighs as its operand: a simple argument that rides the declaration's line. */
+	@:pin('control')
+	@:killer('M-META-FIT-ARG-WEIGHT-OVER')
+	public function testAParenOrPostfixArgumentIsSimple(): Void {
+		Assert.equals(
+			'class C {\n\t@:op((A)) function f() {}\n\n\t@:op(A++) function g() {}\n}\n',
+			fit('class C {\n\t@:op((A))\n\tfunction f() {}\n\n\t@:op(A++)\n\tfunction g() {}\n}\n')
+		);
+	}
+
+	/**
+	 * A block, a `switch` or an `if` argument, at the top or under an operator, spans lines whatever it weighs: its metadata
+	 * keeps a line of its own, and the argument's inner lines keep their indent.
+	 */
+	@:pin('control')
+	@:killer('M-META-FIT-BLOCK-UNSEEN', 'M-META-FIT-IF-UNSEEN', 'M-META-FIT-OPERANDS-UNREAD')
+	public function testABlockOrIfArgumentStaysOnItsOwnLine(): Void {
+		Assert.equals(
+			'class C {\n\t@:op({\n\t\ta;\n\t\tb;\n\t})\n\tfunction f() {}\n\n\t@:op(x + switch x {\n\t\tcase 1: 2;\n\t\tcase _: 3;\n\t})\n'
+			+ '\tfunction g() {}\n\n\t@:op(if (a) b)\n\tfunction h() {}\n}\n',
+			fit(
+				'class C {\n\t@:op({ a; b; }) function f() {}\n\n\t@:op(x + switch x { case 1: 2; case _: 3; }) function g() {}\n\n'
+				+ '\t@:op(if (a) b) function h() {}\n}\n'
+			)
+		);
 	}
 
 	/** The trivia writer at `Fit` under the weight cap `cap`. */

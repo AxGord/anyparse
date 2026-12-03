@@ -207,41 +207,33 @@
 			"name": "M-META-FIT-ARGS-IGNORED",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
 			"method": "metadataIsSimpleField",
-			"find": "macro $args.length == 0 || $args.length == 1 && $argSimple",
+			"find": "macro $args.length == 0 || ($args.length == 1 && metadataLayoutWeight(m) <= $v{max} && !$spans)",
 			"replace": "macro true",
-			"note": "every metadata call reads as simple, so a call or several arguments no longer break the run"
+			"note": "every metadata call reads as simple, so several arguments or one spanning lines no longer break the run"
 		},
 		{
-			"name": "M-META-FIT-INTERP-PLAIN",
+			"name": "M-META-FIT-MULTILINE-DOUBLE-PLAIN",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "interpStringIsPlainField",
-			"find": "caseOf(HX_STRING_SEGMENT, ['Block', 'Ident'], macro true)",
-			"replace": "caseOf(HX_STRING_SEGMENT, ['Block', 'Ident'], macro false)",
-			"note": "an interpolated string argument reads as simple"
+			"method": "metaArgSpansLinesField",
+			"find": "caseBind(HX_EXPR, 'DoubleStringExpr', [0 => '_d'], macro StringTools.contains(_d, '\\n'))",
+			"replace": "caseBind(HX_EXPR, 'DoubleStringExpr', [0 => '_d'], macro false)",
+			"note": "a double-quoted string argument spanning lines reads as simple"
 		},
 		{
 			"name": "M-META-FIT-MULTILINE-PLAIN",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "interpStringIsPlainField",
+			"method": "metaArgSpansLinesField",
 			"find": "macro StringTools.contains(_l, '\\n')",
 			"replace": "macro false",
-			"note": "a string argument spanning lines reads as simple"
+			"note": "a single-quoted string argument spanning lines reads as simple"
 		},
 		{
-			"name": "M-META-FIT-PATH-OFF",
+			"name": "M-META-FIT-ARG-WEIGHT-OVER",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "exprIsPathField",
-			"find": "caseBind(HX_EXPR, 'FieldAccess', [0 => '_o'], rec)",
-			"replace": "caseBind(HX_EXPR, 'FieldAccess', [0 => '_o'], macro false)",
-			"note": "a dotted-path argument reads as complex"
-		},
-		{
-			"name": "M-META-FIT-LITERAL-OFF",
-			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "caseOf(HX_EXPR, ['IntLit', 'FloatLit', 'HexLit', 'BoolLit', 'NullLit'], macro true)",
-			"replace": "caseOf(HX_EXPR, ['IntLit', 'FloatLit', 'HexLit', 'BoolLit', 'NullLit'], macro false)",
-			"note": "a number or bool argument reads as complex"
+			"method": "metadataIsSimpleField",
+			"find": "metadataLayoutWeight(m) <= $v{max}",
+			"replace": "metadataLayoutWeight(m) <= 0",
+			"note": "every argument weighs past the cap, so a literal, path or operator argument no longer keeps its metadata on the line"
 		},
 		{
 			"name": "M-TYPE-PARAM-NAMED-OFF",
@@ -348,30 +340,6 @@
 			"note": "a block in an argument before the tail is not seen, so the ternary hugs a call whose earlier argument breaks too"
 		},
 		{
-			"name": "M-META-FIT-OPERATOR-COMPLEX",
-			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "if (MetaInspect.hasMeta(branch, ':infix'))",
-			"replace": "if (false)",
-			"note": "an operator argument is complex, so `@:op(A + B)` never stays on a declaration head that fits"
-		},
-		{
-			"name": "M-META-FIT-PREFIX-COMPLEX",
-			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "else if (MetaInspect.hasMeta(branch, ':prefix'))",
-			"replace": "else if (false)",
-			"note": "a prefix operator argument is complex, so `@:op(-A)` never stays on a declaration head that fits"
-		},
-		{
-			"name": "M-META-FIT-OPERANDS-UNREAD",
-			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "macro ${operandOf(ident('_l'))} && ${operandOf(ident('_r'))}",
-			"replace": "macro true",
-			"note": "a binary operator argument is simple whatever its operands, so an operator over a call joins the declaration's line"
-		},
-		{
 			"name": "M-TERNARY-TAIL-GLUE-ANY-BRANCH",
 			"type": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks",
 			"method": "isSimpleBranch",
@@ -390,26 +358,26 @@
 		{
 			"name": "M-META-FIT-CALL-COMPLEX",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "macro $callee && Lambda.foreach(_a, _x -> ${operandOf(ctorStarElem(HX_EXPR, 'Call', macro _x))})",
-			"replace": "macro false",
+			"method": "generate",
+			"find": "'metadataIsSimple', HxLayoutWeight.CALL",
+			"replace": "'metadataIsSimple', HxLayoutWeight.EXPRESSION",
 			"note": "a call never reads as a simple metadata argument, so it breaks the run again"
 		},
 		{
-			"name": "M-META-FIT-CALL-CALLEE-UNCHECKED",
+			"name": "M-META-FIT-CONTAINER-PLAIN",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "macro $callee && Lambda.foreach(_a, _x -> ${operandOf(ctorStarElem(HX_EXPR, 'Call', macro _x))})",
-			"replace": "macro Lambda.foreach(_a, _x -> ${operandOf(ctorStarElem(HX_EXPR, 'Call', macro _x))})",
-			"note": "a call of any callee reads as simple, so a call on a non-path no longer breaks the run"
+			"method": "metaArgSpansLinesField",
+			"find": "(_k != anyparse.grammar.haxe.glue.HxComplexItems.NONE && _k != anyparse.grammar.haxe.glue.HxComplexItems.CALL)",
+			"replace": "false",
+			"note": "a function or container literal argument reads as simple, so it no longer breaks the run"
 		},
 		{
 			"name": "M-META-FIT-CALL-ARGS-UNCHECKED",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
-			"method": "metaArgIsSimpleField",
-			"find": "macro $callee && Lambda.foreach(_a, _x -> ${operandOf(ctorStarElem(HX_EXPR, 'Call', macro _x))})",
-			"replace": "macro $callee",
-			"note": "a call reads as simple whatever its arguments, so a complex argument no longer breaks the run"
+			"method": "metaArgSpansLinesField",
+			"find": "Lambda.exists(_a, _x -> ${spans(ctorStarElem(HX_EXPR, 'Call', macro _x))})",
+			"replace": "false",
+			"note": "a call reads as simple whatever its arguments, so a container argument no longer breaks the run"
 		},
 		{
 			"name": "M-COND-MOD-GLUE-ALWAYS-COMPLEX",
@@ -463,8 +431,8 @@
 			"name": "M-META-SHORT-CALL-ALLOWED",
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
 			"method": "generate",
-			"find": "metaArgIsSimpleField(META_ARG_IS_PLAIN, false)",
-			"replace": "metaArgIsSimpleField(META_ARG_IS_PLAIN, true)",
+			"find": "'metadataIsShort', HxLayoutWeight.EXPRESSION",
+			"replace": "'metadataIsShort', HxLayoutWeight.CALL",
 			"note": "a call-bearing metadata reads as short, so it shares a line with the short metadata after it"
 		},
 		{
@@ -602,6 +570,30 @@
 			"find": "case 'Conditional': HxLayoutWeight.UNJOINABLE;",
 			"replace": "case 'Conditional': 0;",
 			"note": "a #if field group of an object literal weighs nothing, so an anyItemWeight >= 9 rule no longer breaks the literal"
+		},
+		{
+			"name": "M-META-FIT-BLOCK-UNSEEN",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "metaArgSpansLinesField",
+			"find": "anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.holdsNonEmptyBlock(e)",
+			"replace": "false",
+			"note": "a block, switch or macro block argument reads as simple, so it joins the declaration and its inner lines lose their indent"
+		},
+		{
+			"name": "M-META-FIT-IF-UNSEEN",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "metaArgSpansLinesField",
+			"find": "caseOf(HX_EXPR, ['IfExpr'], macro true)",
+			"replace": "caseOf(HX_EXPR, ['IfExpr'], macro false)",
+			"note": "a brace-less if argument reads as simple, so it joins the declaration and breaks at column 0"
+		},
+		{
+			"name": "M-META-FIT-OPERANDS-UNREAD",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "metaArgSpansLinesField",
+			"find": "cases.push(caseBind(HX_EXPR, branch.annotations.get(AnnotationKeys.BASE_CTOR), binds, any));",
+			"replace": "cases.push(caseBind(HX_EXPR, branch.annotations.get(AnnotationKeys.BASE_CTOR), binds, macro false));",
+			"note": "an operator, ternary or cast is never searched, so an if or a container under one reads as simple"
 		}
 	]
 }

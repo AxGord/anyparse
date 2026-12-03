@@ -692,11 +692,13 @@ public inline function and(s:Event):Event {}
 function f():Void {}
 ```
 
-Simple is no argument, or exactly one that is a number, `true` / `false` / `null`, an identifier, a dotted path, a
-one-line string without interpolation, a prefix or binary operator over such operands, or a call of a dotted path whose
-arguments are all such operands (`@:nullSafety(Strict)`, `@:access(pkg.Type)`, `@:xml('action')`, `@:op(A + B)`, `@:op(-A)`,
-`@:op(a())`). A call of anything but a path, several arguments, an object, array or function literal, an operator over any
-of them and an interpolated or multi-line string are complex. Short is simple with no call, and no wider than
+Simple is no argument, or exactly one that weighs no more than a call (the layout weight) and does not span lines: a
+literal, a name, a dotted path, a one-line string (interpolated or not), an operator, a parenthesized, cast or postfix
+form, or a call of any callee, over such operands (`@:nullSafety(Strict)`, `@:access(pkg.Type)`, `@:xml('action')`,
+`@:op(A + B)`, `@:op(-A)`, `@:op((A))`, `@:op(a())`, `@:op(a().b())`, `@:a(f().x + 1)`, `@:describe('$x text')`). Several
+arguments are complex, and so is an argument that spans lines whatever it weighs: an object, array or function literal, a
+non-empty block (`{…}`, `switch`, `macro {…}`), an `if`, a multi-line string, or an operator, ternary, cast or call
+holding one of them. Short is simple weighing no more than an expression, so with no call, and no wider than
 `lineEnds.metadataInlineMaxLength` when that is set: a metadata whose argument holds a call (`@:build(m.B.build())`,
 `@:op(a())`) is never short, so it never shares a line with another metadata, though alone before its declaration it
 rides the declaration's line. With `fit` on all four keys and `metadataInlineMaxLength: 20`:
