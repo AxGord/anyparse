@@ -307,6 +307,10 @@ They look interchangeable and are not. Each divergence below is justified only a
 
 The single-branch walkers (`DocMeasure`, `WrapList`, `D`, `BinaryChainEmit`, `MethodChainEmit`) are a separate axis again: each picks break-side or flat-side per its OWN contract, not per ctor. `DocMeasure.breakableHeadStep` takes the BREAK side for most of the family because it promises a LOWER bound on head width (a break branch leading with `Line` terminates the head at width 0), but the FLAT side for `IfArrowContinuationFits`, the one probe whose break branch is the WIDER shape. Its rest-aware sibling shares that arm for the family contract rather than for that reason: both of ITS layouts come from one `shape(…)` call with `cuddleLast` flipped, so neither side is wider.
 
+### Layout measures
+
+Two inputs decide one line or several. AST-shape classifiers answer what a node is. They are the layout weights the macro generates from the grammar's `@:weight` tags (`anyparse.macro.WeightLowering`: `exprLayoutWeight`, `metadataLayoutWeight`, …, on the scale glue `HxLayoutWeight` keeps), glue `HxComplexItems`, `HxTernaryBranchBlocks`, `HxCasePredLowering` and the macro-generated `metadataIsShort`. Rendered-width measures answer whether it fits: the WrapRules conditions, the `If*` probes, `ConstructFit`, `BodyFit` and `SiblingShare`. A layout weight serves only the first question. It is a cap beside width, never a replacement for it, and each decision's cap is its own option.
+
 ### The compile-time net, and its exact edge
 
 The hand-written SPINE walkers carry an explicit arm per family member, and each one's OUTER switch is exhaustive — no `case _` — so a new ctor added to the enum fails to compile in every one of them instead of silently inheriting a default:
