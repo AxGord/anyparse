@@ -84,8 +84,8 @@ class HxLayoutWeightTest extends Test {
 	/** `wrapping.ternarySimpleBranches` asks the measure: a plain ternary operand is what weighs as an atom. */
 	@:pin('guard')
 	public function testATernaryPlainOperandIsAnAtom(): Void {
-		for (atom in ['a.b[0]', '!ready', '(x)', '\'$$name\'']) Assert.isTrue(AstPreds.ternaryBranchIsPlain(argument(atom)), atom);
-		for (heavy in ['keys - 1', 'f(x)', '\'$${f(x)}\'']) Assert.isFalse(AstPreds.ternaryBranchIsPlain(argument(heavy)), heavy);
+		for (atom in ['a.b[0]', '!ready', '(x)', '\'$$name\'']) Assert.isTrue(AstPreds.exprIsAtom(argument(atom)), atom);
+		for (heavy in ['keys - 1', 'f(x)', '\'$${f(x)}\'']) Assert.isFalse(AstPreds.exprIsAtom(argument(heavy)), heavy);
 	}
 
 	/**

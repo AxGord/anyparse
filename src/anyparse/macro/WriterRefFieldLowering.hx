@@ -648,7 +648,7 @@ final class WriterRefFieldLowering {
 				// An expression `if` link is marked only where it stands as a statement: a value chain keeps its layout.
 				final mark: Expr = WriterBodyPolicyLowering.elseIfLinkMark(ctx.braceSym, node, child, e);
 				final setExpr: Expr = stmtPat != null
-					? WriterBodyPolicyLowering.plainChainLinkMark(child.fmtReadStringArgs(PLAIN_VALUE_IF), e, mark)
+					? WriterBodyPolicyLowering.plainChainLinkMark(ctx.bodyPolicy, child.fmtReadStringArgs(PLAIN_VALUE_IF), e, mark)
 					: macro (${WriterBodyPolicyLowering.ifElseLadderStatementTest(true)} ? $mark : $e);
 				final clearExpr: Expr = macro _clearElseIfBranch($e, opt);
 				e = {
@@ -1077,7 +1077,7 @@ final class WriterRefFieldLowering {
 		};
 		// Read before the wrap retargets `wrapOpts`' value access to its own local. A `switch` the ladder takes off its
 		// keyword's line closes one indent deeper, so its `}` is no glued close.
-		final switchLadderTest: Null<Expr> = WriterBodyPolicyLowering.buildSwitchBranchLadderTest(wrapOpts);
+		final switchLadderTest: Null<Expr> = WriterBodyPolicyLowering.buildSwitchBranchLadderTest(ctx.bodyPolicy, wrapOpts);
 		parts.push(WriterBodyPolicyLowering.bodyPolicyWrap(ctx.bodyPolicy, wrapOpts));
 		// omega-else-switch CLOSE side: the next field's gap gets the glue verdict
 		// from HERE, where the field's own meta and its own comment slots are in

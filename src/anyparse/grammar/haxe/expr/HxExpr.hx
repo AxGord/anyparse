@@ -539,7 +539,7 @@ enum HxExpr {
 		tailBlockHug('ternaryTailBlockMaxThenLength', 'ternaryBranchEndsInTailBlock'),
 		closerTailGlue('ternaryTailGlueMaxLength', 'ternaryBranchIsSimple'),
 		blockBranchGlue('ternaryBlockBranches', 'ternaryBranchIsBlock'),
-		simpleBranchesOneLine('ternarySimpleBranchesOneLine', 'ternaryBranchIsPlain'),
+		simpleBranchesOneLine('ternarySimpleBranchesOneLine', 'exprIsAtom'),
 		simpleHeadOneLine('ternarySimpleHeadOneLine', 'ternaryHeadIsPlain'))
 	Ternary(cond: HxExpr, thenExpr: HxExpr, elseExpr: HxExpr);
 

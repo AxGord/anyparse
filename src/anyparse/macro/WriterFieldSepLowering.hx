@@ -26,6 +26,7 @@ using anyparse.macro.MetaInspect;
  * a member that stopped being a separator.
  */
 typedef FieldSepCtx = {
+	final shape: ShapeBuilder.ShapeResult;
 	final ctx: LoweringCtx;
 	final ctorPat: WriterCtorPatternLowering.CtorPatternCtx;
 	final isTriviaBearing: (refName: String) -> Bool;
@@ -356,7 +357,9 @@ final class WriterFieldSepLowering {
 		} else {
 			final statement: Expr = WriterBodyPolicyLowering.ifElseLadderStatementTest(exprLadder);
 			// A simple value chain is no ladder (`plainValueChainProbe`): its `else` follows the knob as off a statement.
-			final plain: Null<Expr> = WriterBodyPolicyLowering.plainValueChainProbe(c.child.fmtReadStringArgs('plainValueIf'));
+			final plain: Null<Expr> = WriterBodyPolicyLowering.plainValueChainProbe(
+				ctx.shape, ctx.ctx, c.child.fmtReadStringArgs('plainValueIf')
+			);
 			final notLadder: Expr = plain == null ? macro !$statement : macro (!$statement || $plain);
 			macro $notLadder && $bpAccess == $samePat;
 		};

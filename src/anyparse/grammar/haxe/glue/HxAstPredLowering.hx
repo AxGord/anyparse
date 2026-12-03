@@ -361,9 +361,9 @@ final class HxAstPredLowering extends AstPredLowering {
 				'True iff a ternary operand is a non-empty block or object literal.'
 			),
 			predField(
-				'ternaryBranchIsPlain', [valueArg('e', HX_EXPR)],
+				'exprIsAtom', [valueArg('e', HX_EXPR)],
 				macro : Bool, macro exprLayoutWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM,
-				'True iff a ternary operand weighs as an atom: a name, a literal or a field or index chain of them, negated or in parens.'
+				'True iff an expression weighs as an atom: a name, a literal or a field or index chain of them, negated or in parens.'
 			),
 			predField(
 				'ternaryHeadIsPlain',

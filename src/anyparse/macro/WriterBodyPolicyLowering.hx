@@ -68,8 +68,8 @@ final class WriterBodyPolicyLowering {
 	/** Where the braced ctors start in `@:fmt(ifElseLadder(...))`'s names, after the if ctor and the then field. */
 	public static inline final LADDER_BRACED_ARG: Int = 2;
 
-	/** The first plain-value ctor argument of `@:fmt(plainValueIf(...))`, after its if ctor, two fields and wrapper ctor. */
-	public static inline final PLAIN_VALUE_CTOR_ARG: Int = 4;
+	/** The predicate argument of `@:fmt(plainValueIf(...))`, after its if ctor, two fields and wrapper ctor. */
+	public static inline final PLAIN_VALUE_PRED_ARG: Int = 4;
 
 	/** Where the braced ctors start in `@:fmt(statementIfBody(...))`'s names, after the wrapper ctor. */
 	private static inline final STATEMENT_IF_BRACED_ARG: Int = 4;
@@ -78,29 +78,36 @@ final class WriterBodyPolicyLowering {
 	private static final STATEMENT_IF_LOOP_TAG: String = 'loop:';
 
 	/**
-	 * `@:fmt(plainValueIf('<ifCtor>', '<thenField>', '<elseField>', '<wrapperCtor>', '<plainCtor>'…))` as a runtime test over
-	 * the `if` struct `value`: in expression position (a block's value tail) its chain is a simple value
-	 * (`LoopBodyShape.isPlainValueChain`), which the ladder and the `else` separator leave to the expression knobs. An
-	 * `else if` link the head marked (`_inElseIfBranch`) follows its laddered head instead. Null when
-	 * the field names nothing.
+	 * `@:fmt(plainValueIf('<ifCtor>', '<thenField>', '<elseField>', '<wrapperCtor>', '<predicate>'))` as a runtime test over
+	 * the `if` struct `value`: in expression position (a block's value tail) its chain is a simple value, every branch a
+	 * value the grammar's typed predicate accepts (`LoopBodyShape.isPlainValueChain`), which the ladder and the `else`
+	 * separator leave to the expression knobs. An `else if` link the head marked (`_inElseIfBranch`) follows its laddered
+	 * head instead. Null when the field names nothing.
 	 */
-	public static function plainValueChainProbe(args: Null<Array<String>>): Null<Expr> {
-		return args == null || args.length <= PLAIN_VALUE_CTOR_ARG
-			? null
-			: macro (
-				opt._inExprPosition && !opt._inElseIfBranch
-				&& anyparse.format.LoopBodyShape.isPlainValueChain(
-					value, $v{args[0]}, $v{args[1]}, $v{args[2]}, $v{args[3]}, $v{args.slice(PLAIN_VALUE_CTOR_ARG)}
-				)
+	public static function plainValueChainProbe(shape: ShapeBuilder.ShapeResult, ctx: LoweringCtx, args: Null<Array<String>>): Null<Expr> {
+		if (args == null) return null;
+		if (args.length != PLAIN_VALUE_PRED_ARG + 1)
+			Context.fatalError(
+				'@:fmt(plainValueIf) takes (\'<ifCtor>\', \'<thenField>\', \'<elseField>\', \'<wrapperCtor>\', \'<predicate>\')',
+				Context.currentPos()
 			);
+		final isPlain: Expr = AstPredLowering.predCallExpr(
+			shape.root, ctx.trivia, ctx.spans, args[PLAIN_VALUE_PRED_ARG], [macro cast _plainValue]
+		);
+		return macro (
+			opt._inExprPosition && !opt._inElseIfBranch
+			&& anyparse.format.LoopBodyShape.isPlainValueChain(
+				value, $v{args[0]}, $v{args[1]}, $v{args[2]}, $v{args[3]}, _plainValue -> $isPlain
+			)
+		);
 	}
 
 	/**
 	 * The opt an `else if` link of a statement chain is written with: marked a chain link (`mark`), except under a head that
 	 * is a simple value chain (`plainValueChainProbe`), whose links stay unmarked (`unmarked`) and so follow it inline.
 	 */
-	public static function plainChainLinkMark(plainArgs: Null<Array<String>>, unmarked: Expr, mark: Expr): Expr {
-		final plain: Null<Expr> = plainValueChainProbe(plainArgs);
+	public static function plainChainLinkMark(bp: BodyPolicyCtx, plainArgs: Null<Array<String>>, unmarked: Expr, mark: Expr): Expr {
+		final plain: Null<Expr> = plainValueChainProbe(bp.shape, bp.ctx, plainArgs);
 		return plain == null ? mark : macro ($plain ? $unmarked : $mark);
 	}
 
@@ -789,7 +796,7 @@ final class WriterBodyPolicyLowering {
 		// The if/else ladder: a branch body of a statement `if` chain that reaches this selector has no braces of its own
 		// (a block takes an outer arm, a `switch` the `elseSwitch` substitution below), so it goes on its own line
 		// whatever the placement says. Brace-delimited branches keep their glue, and an `if` without an `else` is no chain.
-		final ladderTest: Null<Expr> = buildIfElseLadderTest(opts);
+		final ladderTest: Null<Expr> = buildIfElseLadderTest(bp, opts);
 		final policyFlag: Expr = ladderTest == null ? bracketPolicy : macro ($ladderTest ? $nextPat : $bracketPolicy);
 		final policyCases: Array<Case> = [
 			{ values: [samePat], expr: sameLayoutExpr, guard: null },
@@ -809,7 +816,7 @@ final class WriterBodyPolicyLowering {
 		final tests: ElseSwitchTests = buildElseSwitchTests(bp, opts);
 		final esSame: Null<Expr> = tests.same;
 		final esNext: Null<Expr> = tests.next;
-		final switchLadderTest: Null<Expr> = buildSwitchBranchLadderTest(opts);
+		final switchLadderTest: Null<Expr> = buildSwitchBranchLadderTest(bp, opts);
 		final sameGlue: Null<Expr> = esSame == null || switchLadderTest == null ? esSame : macro ($esSame && !$switchLadderTest);
 		final elseSwitchPolicy: Expr = sameGlue == null
 			? policyFlag
@@ -1178,7 +1185,7 @@ final class WriterBodyPolicyLowering {
 	 * knob (`exprFlagName`) also asks `ifElseLadderStatementTest` whether the `if` stands as a statement here; where it
 	 * yields a value the expression knob places it. Null on any other body field.
 	 */
-	private static function buildIfElseLadderTest(opts: WriterLowering.WrapBodyOpts): Null<Expr> {
+	private static function buildIfElseLadderTest(bp: BodyPolicyCtx, opts: WriterLowering.WrapBodyOpts): Null<Expr> {
 		final elseFieldName: Null<String> = opts.ladderElseFieldName;
 		if (opts.ifElseLadder != true || elseFieldName == null) return null;
 		final elseAccess: Expr = { expr: EField(macro value, elseFieldName), pos: Context.currentPos() };
@@ -1192,7 +1199,7 @@ final class WriterBodyPolicyLowering {
 		};
 		if (opts.exprFlagName == null) return inChain;
 		final statement: Expr = ifElseLadderStatementTest(opts.exprIfElseLadder == true);
-		final plain: Null<Expr> = plainValueChainProbe(opts.plainValueIfArgs);
+		final plain: Null<Expr> = plainValueChainProbe(bp.shape, bp.ctx, opts.plainValueIfArgs);
 		return plain == null ? macro ($statement && $inChain) : macro ($statement && $inChain && !$plain);
 	}
 
@@ -1203,8 +1210,8 @@ final class WriterBodyPolicyLowering {
 	 * this `else if` link recorded (`opt._ladderChainBare`). The body selector and the then-branch close both read it, so
 	 * the `else` after a laddered `switch` never cuddles its `}`. Null on a field whose `ifElseLadder` names nothing.
 	 */
-	private static function buildSwitchBranchLadderTest(opts: WriterLowering.WrapBodyOpts): Null<Expr> {
-		final ladderTest: Null<Expr> = buildIfElseLadderTest(opts);
+	private static function buildSwitchBranchLadderTest(bp: BodyPolicyCtx, opts: WriterLowering.WrapBodyOpts): Null<Expr> {
+		final ladderTest: Null<Expr> = buildIfElseLadderTest(bp, opts);
 		final bare: Null<Expr> = ladderHeadBareTest(opts.ladderBranchArgs, opts.ladderElseFieldName, opts.ladderWrittenBareExpr);
 		return ladderTest == null || bare == null ? null : macro ($ladderTest && (opt._ladderChainBare || $bare));
 	}

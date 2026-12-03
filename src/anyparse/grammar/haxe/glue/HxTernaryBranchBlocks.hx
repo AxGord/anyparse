@@ -24,7 +24,7 @@ using Lambda;
  * the one `sameLine.ternaryTailGlueMaxLength` asks of both: is it a single short token run; `isBlockBranch` the one
  * `sameLine.ternaryBlockBranches` asks of both: is it a block or an object literal; `isPlainHead` the one
  * `wrapping.ternarySimpleHead` asks of the three operands together, an operand being plain when it weighs as an atom
- * (`HxLayoutWeight`; `wrapping.ternarySimpleBranches` asks that of each branch through `ternaryBranchIsPlain`).
+ * (`HxLayoutWeight`; `wrapping.ternarySimpleBranches` asks that of each branch through `exprIsAtom`).
  */
 @:nullSafety(Strict)
 final class HxTernaryBranchBlocks {

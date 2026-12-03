@@ -2957,7 +2957,7 @@
 			"name": "M-IF-ELSE-LADDER-OFF",
 			"type": "anyparse.macro.WriterBodyPolicyLowering",
 			"method": "buildBodyCoreWrap",
-			"find": "final ladderTest: Null<Expr> = buildIfElseLadderTest(opts);",
+			"find": "final ladderTest: Null<Expr> = buildIfElseLadderTest(bp, opts);",
 			"replace": "final ladderTest: Null<Expr> = null;",
 			"note": "no if/else chain is a ladder, so a brace-less branch body keeps whatever placement the config gave it"
 		},
@@ -4435,6 +4435,14 @@
 			"find": "_metaRaw == anyparse.format.MetadataLineEndPolicy.Fit && $arr.length > 0",
 			"replace": "$arr.length > 0",
 			"note": "a run under a knob that is not fit is placed as fit, so the run cap breaks it one per line"
+		},
+		{
+			"name": "M-PLAIN-VALUE-FIXED-CTORS",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "plainValueChainProbe",
+			"find": "_plainValue -> $isPlain",
+			"replace": "_plainValue -> anyparse.format.LoopBodyShape.isOneOfCtors(_plainValue, ['IntLit', 'IdentExpr', 'FieldAccess', 'DoubleStringExpr', 'SingleStringExpr'])",
+			"note": "a value-tail if chain asks a fixed list of literal and name ctors instead of the grammar's atom predicate: a negation ladders, a string interpolating a call stays inline"
 		}
 	]
 }

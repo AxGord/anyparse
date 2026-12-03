@@ -4,8 +4,9 @@ import utest.Assert;
 import utest.Test;
 
 /**
- * A lambda block's value tail `if` / `else` whose branches are plain values (a literal, a name, a field read) stays on one
- * line when it fits, an `else if` chain of them too; a chain with a call branch still ladders.
+ * A lambda block's value tail `if` / `else` whose branches are plain values (each weighs as an atom: a literal, a name, a
+ * field or index chain of them, negated or in parens) stays on one line when it fits, an `else if` chain of them too; a
+ * chain with a call branch, or a string interpolating one, still ladders.
  */
 @:nullSafety(Strict)
 final class HxValueTailIfInlineTest extends Test {
@@ -26,6 +27,20 @@ final class HxValueTailIfInlineTest extends Test {
 	private static final CALL_SOURCE: Array<String> = ['var v = () -> { if (c) a.b() else 2; };'];
 	private static final CALL_LADDER: Array<String> = ['var v = () -> {', '\tif (c)', '\t\ta.b()', '\telse', '\t\t2;', '};'];
 	private static final MIXED_SOURCE: Array<String> = ['var z = () -> { if (c) a() else if (d) 1 else 2; };'];
+	private static final ATOM_SOURCE: Array<String> = [
+		'var n = () -> { if (c) -1 else if (d) !a else (b); };',
+		'var m = () -> { if (c) a[0] else if (d) a?.b else []; };'
+	];
+	private static final ATOM_KEPT: Array<String> = [
+		'var n = () -> {',
+		'\tif (c) -1 else if (d) !a else (b);',
+		'};',
+		'var m = () -> {',
+		'\tif (c) a[0] else if (d) a?.b else [];',
+		'};'
+	];
+	private static final INTERP_SOURCE: Array<String> = ['var s = () -> { if (c) a else \'$${f(a)}\'; };'];
+	private static final INTERP_LADDER: Array<String> = ['var s = () -> {', '\tif (c)', '\t\ta', '\telse', '\t\t\'$${f(a)}\';', '};'];
 	private static final MIXED_LADDER: Array<String> = [
 		'var z = () -> {',
 		'\tif (c)',
@@ -54,6 +69,20 @@ final class HxValueTailIfInlineTest extends Test {
 	@:killer('M-PLAIN-VALUE-ANY-CTOR')
 	public function testCallBranchStillLadders(): Void {
 		Assert.equals(fn(CALL_LADDER), write(CALL_SOURCE));
+	}
+
+	/** An atom no literal-and-name list names (a negation, a paren, an index, a safe field, an empty array) is a plain value. */
+	@:pin('control')
+	@:killer('M-PLAIN-VALUE-FIXED-CTORS')
+	public function testAtomBranchesStayInline(): Void {
+		Assert.equals(fn(ATOM_KEPT), write(ATOM_SOURCE));
+	}
+
+	/** A string interpolating a call weighs more than an atom, so it is no plain value: the chain ladders. */
+	@:pin('control')
+	@:killer('M-PLAIN-VALUE-FIXED-CTORS')
+	public function testInterpolatedCallLadders(): Void {
+		Assert.equals(fn(INTERP_LADDER), write(INTERP_SOURCE));
 	}
 
 	/** An `else if` link of plain values follows a head that calls: the whole chain ladders. */

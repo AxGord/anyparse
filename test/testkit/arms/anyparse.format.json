@@ -705,9 +705,9 @@
 		{
 			"name": "M-PLAIN-VALUE-ANY-CTOR",
 			"type": "anyparse.format.LoopBodyShape",
-			"method": "isPlainValue",
-			"find": "return plainCtors.contains(Type.enumConstructor(value))",
-			"replace": "return true",
+			"method": "isPlainBranch",
+			"find": "Reflect.isEnumValue(inner) && isPlain(inner)",
+			"replace": "Reflect.isEnumValue(inner)",
 			"note": "a call branch counts as a plain value, so a value-tail chain with a call stays inline"
 		},
 		{
