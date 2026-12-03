@@ -1,5 +1,6 @@
 package anyparse.query.graph;
 
+import anyparse.query.CasePatterns;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.SourceComments;
@@ -259,11 +260,10 @@ final class FlowBuilder {
 	/** Whether `arm` matches whatever reaches it: a `default`, or an unguarded case whose one pattern is the wildcard. */
 	private function catchesAll(arm: QueryNode): Bool {
 		if (arm.kind == _shape.defaultBranchKind) return true;
-		final wildcard: Null<String> = _shape.wildcardPatternName;
 		final first: Null<QueryNode> = arm.children[0];
-		if (wildcard == null || first == null || first.kind != _shape.plainCasePatternKind || first.children.length != 1) return false;
+		if (first == null || first.kind != _shape.plainCasePatternKind) return false;
 		final guarded: Bool = bodyStart(arm) > 1 && arm.children[1].kind == _shape.parenKind;
-		return !guarded && first.children[0].kind == _shape.identKind && first.children[0].name == wildcard;
+		return !guarded && CasePatterns.isWildcard(first, _shape);
 	}
 
 	private function armLabel(arm: QueryNode): String {

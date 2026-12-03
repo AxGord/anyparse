@@ -151,7 +151,8 @@ final class LiteralTables {
 	/**
 	 * A table key: a scalar datum, the wildcard (`RefShape.wildcardPatternName` as a bare identifier),
 	 * or an or-pattern (`RefShape.orPatternKind`, `case 33 | 44:`) of these. Any other identifier is a
-	 * CAPTURE, whose arm is logic over the captured value.
+	 * CAPTURE, whose arm is logic over the captured value. The wildcard is read as a NAME here: the test
+	 * recurses into or-pattern sides, which `CasePatterns.isWildcard` (the whole pattern) does not answer.
 	 */
 	private static function isPatternValue(node: QueryNode, source: String, t: LiteralTableShape): Bool {
 		return node.kind == t.orPatternKind

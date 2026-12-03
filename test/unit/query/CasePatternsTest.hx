@@ -1,0 +1,74 @@
+package unit.query;
+
+import anyparse.query.CasePatterns;
+import anyparse.query.GrammarPlugin;
+import anyparse.query.ParseGate;
+import anyparse.query.QueryNode;
+
+using anyparse.util.Arrays;
+
+/**
+ * `CasePatterns.isWildcard` is the one answer to "is this case pattern the whole-pattern `_`": the
+ * plain pattern whose only child is the wildcard identifier. `_` inside a constructor argument or an
+ * or-pattern side does not make the whole pattern the wildcard, and a guard is a sibling the
+ * predicate never sees.
+ */
+class CasePatternsTest extends Test {
+
+	@:pin('control')
+	@:killer('M-WILDCARD-NEVER')
+	public function testBareWildcardIsTheWildcard(): Void {
+		Assert.isTrue(wildcardAt('case _: 0;'));
+	}
+
+	@:pin('control')
+	@:killer('M-WILDCARD-IGNORES-NAME')
+	public function testCaptureIsNotTheWildcard(): Void {
+		Assert.isFalse(wildcardAt('case x: 0;'));
+	}
+
+	@:pin('guard')
+	public function testOrPatternIsNotTheWildcard(): Void {
+		Assert.isFalse(wildcardAt('case _ | 1: 0;'));
+	}
+
+	@:pin('guard')
+	public function testWildcardInsideConstructorIsNotTheWildcard(): Void {
+		Assert.isFalse(wildcardAt('case Some(_): 0;'));
+	}
+
+	@:pin('guard')
+	public function testGuardIsASiblingTheNodeNeverSees(): Void {
+		Assert.isTrue(wildcardAt('case _ if (g): 0;'));
+	}
+
+	@:pin('control')
+	@:killer('M-WILDCARD-EMPTY-PATTERN')
+	public function testNodeWithoutAPatternChildIsNotTheWildcard(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		final branch: QueryNode = armOf('default:', shape.defaultBranchKind);
+		Assert.equals(0, branch.children.length);
+		Assert.isFalse(CasePatterns.isWildcard(branch, shape));
+	}
+
+	private static function wildcardAt(arm: String): Bool {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		final run: Array<QueryNode> = CasePatterns.patternRun(armOf(arm, shape.caseBranchKind), shape);
+		Assert.equals(1, run.length);
+		return CasePatterns.isWildcard(run[0], shape);
+	}
+
+	private static function armOf(arm: String, kind: Null<String>): QueryNode {
+		final tree: Null<QueryNode> = ParseGate.parseOrNull(
+			new HaxeQueryPlugin(), 'class C {\n\tfunction f(x: Int) {\n\t\tswitch (x) {\n\t\t\t$arm\n\t\t}\n\t}\n}\n'
+		);
+		final found: Null<QueryNode> = tree == null ? null : firstOfKind(tree, kind);
+		if (found == null) throw 'no $kind in the probe source';
+		return found;
+	}
+
+	private static function firstOfKind(node: QueryNode, kind: Null<String>): Null<QueryNode> {
+		return node.kind == kind ? node : node.children.findMap(child -> firstOfKind(child, kind));
+	}
+
+}

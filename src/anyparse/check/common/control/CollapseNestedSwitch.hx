@@ -625,9 +625,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		final rest: String = source.substring(headEnd, armSpan.to);
 		final at: Int = firstNonSpace(rest);
 		if (at == -1 || rest.substr(at, terminator.length) != terminator) return null;
-		final wildcard: Bool = spans.length == 1 && guardNode == null
-			&& nodes[0].kind == seams.identKind
-			&& nodes[0].name == seams.wildcardPatternName;
+		final wildcard: Bool = spans.length == 1 && guardNode == null && CasePatterns.isWildcard(kids[0], seams.shape);
 		return {
 			patterns: spans.map(span -> source.substring(span.from, span.to)),
 			separators: separators,
@@ -665,13 +663,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 				final kids: Array<QueryNode> = later.children;
 				final run: Int = patternRunLength(seams, kids);
 				if (run == 0 || kids.length != run) return false;
-				if (
-					run == 1
-					&& kids[0].children.length == 1
-					&& kids[0].children[0].kind == seams.identKind
-					&& kids[0].children[0].name == seams.wildcardPatternName
-				)
-					catchAll = true;
+				if (run == 1 && CasePatterns.isWildcard(kids[0], seams.shape)) catchAll = true;
 			}
 		}
 		return catchAll;
@@ -871,7 +863,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 			final trailing: Bool = at == innerArms.length - 1 && run == 1 && (run >= kids.length || kids[run].kind != seams.parenKind);
 			for (i in 0...run) {
 				final head: QueryNode = kids[i].children.length == 1 ? kids[i].children[0] : kids[i];
-				final bare: Bool = head.kind == seams.identKind && head.name == seams.wildcardPatternName;
+				final bare: Bool = CasePatterns.isWildcard(kids[i], seams.shape);
 				if (spelledWildcard(seams, head) && !(trailing && bare)) return false;
 			}
 		}

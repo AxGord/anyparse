@@ -3,6 +3,7 @@ package anyparse.check.common.nullsafety;
 import anyparse.check.Check.NoAutofix;
 import anyparse.check.common.nullsafety.NullableSource.NullableSourceCfg;
 import anyparse.query.BoolExprShape;
+import anyparse.query.CasePatterns;
 import anyparse.query.NodeShape;
 import anyparse.query.NominalTypes;
 import anyparse.query.SymbolIndex;
@@ -20,7 +21,6 @@ private typedef Seams = {
 	var plainKind: String;
 	var identKind: String;
 	var nullLitKind: String;
-	var wildcardName: String;
 	var taggedKinds: Array<String>;
 	var defaultBranchKind: Null<String>;
 	var parenKind: Null<String>;
@@ -186,8 +186,7 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 		if (plainKind == null) return null;
 		final nullLitKind: Null<String> = shape.nullLiteralKind;
 		if (nullLitKind == null) return null;
-		final wildcardName: Null<String> = shape.wildcardPatternName;
-		if (wildcardName == null) return null;
+		if (shape.wildcardPatternName == null) return null;
 		final taggedKinds: Null<Array<String>> = shape.runtimeTaggedTypeKinds;
 		return taggedKinds == null || taggedKinds.length == 0 ? null : {
 			taggedKinds: taggedKinds,
@@ -197,7 +196,6 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 			plainKind: plainKind,
 			identKind: shape.identKind,
 			nullLitKind: nullLitKind,
-			wildcardName: wildcardName,
 			defaultBranchKind: shape.defaultBranchKind,
 			parenKind: shape.parenKind,
 			nullCoalesceKind: shape.nullCoalesceKind,
@@ -249,7 +247,7 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 				final pat: QueryNode = p.children[0];
 				if (pat.kind == s.nullLitKind)
 					hasNullArm = true;
-				else if (pat.kind == s.identKind && pat.name == s.wildcardName)
+				else if (CasePatterns.isWildcard(p, s.shape))
 					hasWildcard = true;
 			}
 		}

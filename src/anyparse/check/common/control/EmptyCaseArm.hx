@@ -1,6 +1,7 @@
 package anyparse.check.common.control;
 
 import anyparse.check.scan.CasePatternScan;
+import anyparse.query.CasePatterns;
 import anyparse.query.ElementSpan;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
@@ -307,11 +308,7 @@ final class EmptyCaseArm extends RuleBase {
 		if (bound == null) return true;
 		for (binder in bound) if (binder.whole) return true;
 		final run: Array<QueryNode> = CasePatternScan.patternRun(seams, branch);
-		for (pattern in run) if (pattern.kind == seams.plainCasePatternKind && pattern.children.length == 1) {
-			final only: QueryNode = pattern.children[0];
-			if (only.kind == seams.identKind && only.name == seams.wildcardPatternName) return true;
-		}
-		return false;
+		return run.exists(pattern -> pattern.kind == seams.plainCasePatternKind && CasePatterns.isWildcard(pattern, seams.shape));
 	}
 
 	/**

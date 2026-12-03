@@ -331,9 +331,7 @@ final class CasePatternScan {
 		if (branch.kind == seams.defaultBranchKind) return true;
 		if (branch.kind != seams.caseBranchKind) return false;
 		final run: Array<QueryNode> = patternRun(seams, branch);
-		if (run.length != 1 || guardOf(seams, branch, run.length) != null) return false;
-		final node: Null<QueryNode> = sole(run[0]);
-		return node != null && node.kind == seams.identKind && node.name == seams.wildcardPatternName;
+		return run.length == 1 && guardOf(seams, branch, run.length) == null && CasePatterns.isWildcard(run[0], seams.shape);
 	}
 
 	/**
@@ -446,11 +444,6 @@ final class CasePatternScan {
 			constants: declaredConstantNames(seams, parsed.map(entry -> entry.tree)),
 			index: IndexScope.report(files, plugin)
 		};
-	}
-
-	/** `wrapper`'s ONE child, or null when it holds any other number. */
-	private static function sole(wrapper: QueryNode): Null<QueryNode> {
-		return wrapper.children.length == 1 ? wrapper.children[0] : null;
 	}
 
 	/** Whether any direct child of `nodes` whose kind is in `kinds` declares `name`. */

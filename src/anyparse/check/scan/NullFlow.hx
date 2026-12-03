@@ -2,6 +2,7 @@ package anyparse.check.scan;
 
 import anyparse.query.BinderScan;
 import anyparse.query.BoolExprShape;
+import anyparse.query.CasePatterns;
 import anyparse.query.MemberKinds;
 import anyparse.query.NodeShape;
 import anyparse.query.RefactorSupport;
@@ -180,7 +181,7 @@ private typedef FlowCtx = {
 	var caseBranchKind: Null<String>;
 	var defaultBranchKind: Null<String>;
 	var plainCasePatternKind: Null<String>;
-	var wildcardPatternName: Null<String>;
+	var shape: RefShape;
 	var exprStmtKind: Null<String>;
 	var loopJumpNames: Array<String>;
 	var catchClauseKind: Null<String>;
@@ -837,7 +838,7 @@ final class NullFlow {
 			caseBranchKind: shape.caseBranchKind,
 			defaultBranchKind: shape.defaultBranchKind,
 			plainCasePatternKind: shape.plainCasePatternKind,
-			wildcardPatternName: shape.wildcardPatternName,
+			shape: shape,
 			exprStmtKind: shape.exprStatementKind,
 			loopJumpNames: shape.loopJumpNames ?? [],
 			catchClauseKind: shape.catchClauseKind,
@@ -1328,12 +1329,10 @@ final class NullFlow {
 	 * statements — a guarded wildcard can still fail to match, so it never counts.
 	 */
 	private static function isWildcardCase(branch: QueryNode, ctx: FlowCtx): Bool {
-		if (branch.children.length == 0 || ctx.wildcardPatternName == null) return false;
+		if (branch.children.length == 0) return false;
 		if (caseGuard(branch, ctx) != null) return false;
 		final pattern: QueryNode = branch.children[0];
-		if (pattern.kind != ctx.plainCasePatternKind || pattern.children.length != 1) return false;
-		final ident: QueryNode = pattern.children[0];
-		return ident.kind == ctx.identKind && ident.name == ctx.wildcardPatternName;
+		return pattern.kind == ctx.plainCasePatternKind && CasePatterns.isWildcard(pattern, ctx.shape);
 	}
 
 	/**

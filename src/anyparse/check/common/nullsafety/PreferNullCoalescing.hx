@@ -4,6 +4,7 @@ import anyparse.check.Check.RiskyFix;
 import anyparse.check.Check.VersionGated;
 import anyparse.check.common.control.BranchChain;
 import anyparse.query.BoolExprShape;
+import anyparse.query.CasePatterns;
 import anyparse.query.MemberKinds;
 import anyparse.query.NodeShape;
 import anyparse.query.ParenGuard;
@@ -213,17 +214,9 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 		if (switchKinds == null || metaName == null || !switchKinds.contains(subject.kind)) return false;
 		var patterns: Int = 0;
 		for (arm in subject.children) if (arm.kind == shape.caseBranchKind) for (p in arm.children) {
-			if (p.kind == shape.plainCasePatternKind && !isWildcardPattern(p, shape)) patterns++;
+			if (p.kind == shape.plainCasePatternKind && !CasePatterns.isWildcard(p, shape)) patterns++;
 		}
 		return patterns >= 2 && TypeResolver.nullSafetyActiveAt(root, site, metaName, shape.nullSafetyDisableArg);
-	}
-
-	private static function isWildcardPattern(pattern: QueryNode, shape: RefShape): Bool {
-		return switch pattern.children {
-			case [only]:
-				only.kind == shape.identKind && only.name == shape.wildcardPatternName;
-			case _: false;
-		};
 	}
 
 	/** Whether `node`'s subtree contains any of `unsafeKinds` (a binding-write or a call). */

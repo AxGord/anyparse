@@ -5,6 +5,7 @@ import anyparse.check.scan.IfExpressionChain.CarryGap;
 import anyparse.check.scan.IfExpressionChain.CarrySeat;
 import anyparse.check.scan.IfExpressionChain.IfChain;
 import anyparse.check.scan.IfExpressionChain.TernaryTail;
+import anyparse.query.CasePatterns;
 import anyparse.query.NodeShape;
 import anyparse.query.ShapeVocab;
 
@@ -14,6 +15,7 @@ import anyparse.query.ShapeVocab;
  * `ifChainValue`'s else-less gate).
  */
 typedef TreeSeams = {
+	var shape: RefShape;
 	var identKind: String;
 	var ternaryKind: Null<String>;
 	var exprStmtKind: String;
@@ -22,7 +24,6 @@ typedef TreeSeams = {
 	var caseBranchKind: String;
 	var defaultBranchKind: String;
 	var plainCasePatternKind: String;
-	var wildcardPatternName: String;
 	var parenKind: String;
 	var ifKinds: Null<Array<String>>;
 	var switchKinds: Null<Array<String>>;
@@ -113,10 +114,10 @@ final class AssignmentTreeHoist {
 		if (defaultBranchKind == null) return null;
 		final plainCasePatternKind: Null<String> = shape.plainCasePatternKind;
 		if (plainCasePatternKind == null) return null;
-		final wildcardPatternName: Null<String> = shape.wildcardPatternName;
-		if (wildcardPatternName == null) return null;
+		if (shape.wildcardPatternName == null) return null;
 		final parenKind: Null<String> = shape.parenKind;
 		return parenKind == null ? null : {
+			shape: shape,
 			identKind: shape.identKind,
 			ternaryKind: shape.ternaryKind,
 			exprStmtKind: exprStmtKind,
@@ -125,7 +126,6 @@ final class AssignmentTreeHoist {
 			caseBranchKind: caseBranchKind,
 			defaultBranchKind: defaultBranchKind,
 			plainCasePatternKind: plainCasePatternKind,
-			wildcardPatternName: wildcardPatternName,
 			parenKind: parenKind,
 			ifKinds: shape.ifStatementKinds,
 			switchKinds: shape.switchKinds,
@@ -481,9 +481,7 @@ final class AssignmentTreeHoist {
 		if (branch.kind == s.defaultBranchKind) return true;
 		if (branch.kind != s.caseBranchKind || branch.children.length == 0 || caseGuard(branch, s) != null) return false;
 		final pattern: QueryNode = branch.children[0];
-		if (pattern.kind != s.plainCasePatternKind || pattern.children.length != 1) return false;
-		final ident: QueryNode = pattern.children[0];
-		return ident.kind == s.identKind && ident.name == s.wildcardPatternName;
+		return pattern.kind == s.plainCasePatternKind && CasePatterns.isWildcard(pattern, s.shape);
 	}
 
 	/** The `case <pattern> [if <guard>]` header source of an arm (`default` for a default arm), or null. */

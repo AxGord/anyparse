@@ -391,6 +391,20 @@ final class CasePatterns {
 	}
 
 	/**
+	 * Whether the case pattern node `pattern` is the whole-pattern wildcard `_`: its only child is the
+	 * wildcard identifier. The one answer to "is this case pattern the wildcard"; `_` as a name inside
+	 * a constructor argument, an or-pattern side or a capture is a name use and stays with its reader.
+	 * The guard is a sibling of the pattern, so a caller that must refuse `case _ if (g)` tests it itself.
+	 */
+	public static function isWildcard(pattern: QueryNode, shape: RefShape): Bool {
+		return switch pattern.children {
+			case [only]:
+				only.kind == shape.identKind && shape.wildcardPatternName != null && only.name == shape.wildcardPatternName;
+			case _: false;
+		};
+	}
+
+	/**
 	 * Walk one pattern node; `whole` marks the node that IS the entire pattern, `site` what its expected
 	 * type is known from (`PatternSite`).
 	 */
