@@ -8,6 +8,7 @@ import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.VolatileMessage;
 import anyparse.check.LintConfig.ConfigNote;
+import anyparse.check.common.design.ConfiguredTypes;
 import anyparse.check.scan.UsingSites;
 import anyparse.query.AddImport;
 import anyparse.query.CanonicalEdit.EditResult;
@@ -355,6 +356,7 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		final governed: Array<String> = ctx.governedAt[site] ?? [];
 		if (info == null || info.imports.length == 0) return;
 		final cfg: LintConfig = LintConfig.resolveWith(_resolveConfig, site);
+		noteSinkOff(cfg);
 		if (governed.length < (cfg.intOption(RULE_ID, MIN_MODULES_KEY) ?? DEFAULT_MIN_MODULES)) return;
 		if (!sinkEnabled(cfg, false) && !sinkEnabled(cfg, true)) return;
 		final readers: Null<Array<Array<String>>> = UnusedImport.ambientReaders(info, plugin, report);
@@ -382,6 +384,27 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 				]
 			});
 		}
+	}
+
+	/**
+	 * Says, once per distinct line, that an explicit `sinkThreshold` at or above the share it pairs with leaves sinking
+	 * off for the statements of that share: `threshold`, and `stdThreshold` where it is set.
+	 */
+	private function noteSinkOff(cfg: LintConfig): Void {
+		final sink: Null<Int> = cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY);
+		if (sink == null) return;
+		final plain: Int = thresholdAt(cfg, false);
+		if (sink >= plain)
+			ConfiguredTypes.warn(
+				_configNotes, RULE_ID,
+				'$SINK_THRESHOLD_KEY $sink is not below $THRESHOLD_KEY $plain: sinking is off for the statements it governs'
+			);
+		final std: Null<Int> = cfg.intOption(RULE_ID, STD_THRESHOLD_KEY);
+		if (std != null && sink >= std)
+			ConfiguredTypes.warn(
+				_configNotes, RULE_ID,
+				'$SINK_THRESHOLD_KEY $sink is not below $STD_THRESHOLD_KEY $std: sinking is off for the statements it governs'
+			);
 	}
 
 	/** One statement's identity: the kind and the path, which is all an ambient source carries. */

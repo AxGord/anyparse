@@ -43,7 +43,7 @@ classpath entry the language gets its implicit imports from (for Haxe, the stand
 `StringTools`), so a standard-library import can hoist at a low share while the project's own imports keep the high one;
 unset, every statement uses `threshold`. The sink bound follows the statement: half of `stdThreshold` for a standard-library
 statement (`10` gives `5`); an ambient statement read by fewer than `sinkThreshold`
-percent (default: half of `threshold`, rounded down, so `25` at the default `50`; an explicit value counts only below `threshold`) goes back into its readers. A `using` is a
+percent (default: half of `threshold`, rounded down, so `25` at the default `50`; an explicit value counts only below `threshold`, and one at or above it, or at or above `stdThreshold` where that is set, is said once as a config note: sinking is off for that share) goes back into its readers. A `using` is a
 candidate only when it is on `usingAllowList` (default `StringTools`, `Lambda`), because moving a
 `using` changes its rank among the module's own `using` lines.
 
