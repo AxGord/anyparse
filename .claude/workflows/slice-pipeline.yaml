@@ -41,9 +41,11 @@ model_table:
 
 # The slice's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call, which the
 # dispatcher copies; its rules are the plugin's driver agent (agents/driver.md).
+# Effort trial (user 2026-12-03): high, after two placeholder recon_session errors on medium the same day;
+# compare the drivers' protocol errors per land against medium; revert = medium.
 driver:
   model: haiku
-  effort: medium
+  effort: high
   prompt_ref: task-driver
 
 states:
