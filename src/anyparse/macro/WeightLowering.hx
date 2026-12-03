@@ -31,7 +31,10 @@ typedef WeightEntry = {
  *  - `@:weight(n)` on an enum — a weight rule whose untagged constructors weigh `n`;
  *  - `@:weight(n)` on a constructor — it weighs `n`; `@:weight(n, e)` — `e` while every list it holds is empty;
  *  - `@:weightAtRoot(n)` on a constructor — `n` only as the weighed node itself; nested in another weighed node it
- *    weighs nothing of its own, so a part's role on a line never leaks into the content of an enclosing one.
+ *    weighs nothing of its own, so a part's role on a line never leaks into the content of an enclosing one;
+ *    `@:weightAtRoot(n, e)` — `e` while every list it holds is empty;
+ *  - `@:weightThrough` on a one-argument constructor — as the weighed node it weighs as its argument would, so a
+ *    wrap such as parentheses does not hide what it holds; nested, it weighs as its `@:weight` declares.
  *
  * A rule without a tag weighs nothing of its own and passes its children's through; a structure takes no `@:weight`
  * (fatal), it weighs only what its fields do. The tail of a declaration is
@@ -49,6 +52,8 @@ class WeightLowering extends AstPredLowering {
 
 	/** The parameter every generated weight function takes its node by. */
 	private static final NODE: String = 'node';
+
+	private static final THROUGH_META: String = ':weightThrough';
 
 	/** The rules a weight walk visits: those that hold, or reach, a weighed constructor. */
 	private final _weighing: Set<String> = new Set<String>();
@@ -81,9 +86,10 @@ class WeightLowering extends AstPredLowering {
 			if (!isWeightRule(node)) Context.fatalError('WeightLowering: ${root.rule} carries no weight tag', Context.currentPos());
 			collectReach(root.rule, reach);
 		}
-		final max: Int = maxWeight(reach);
+		final max: Int = maxWeight(reach, [WEIGHT_META, AT_ROOT_META]);
+		final walkMax: Int = maxWeight(reach, [WEIGHT_META]);
 		for (root in roots) {
-			fields.push(rootUpToField(root));
+			fields.push(rootUpToField(root, walkMax));
 			fields.push(predField(
 				root.name, [valueArg(NODE, root.rule)],
 				macro : Int, macro $i{upToName(root.name)}($i{NODE}, $v{max}),
@@ -162,20 +168,19 @@ class WeightLowering extends AstPredLowering {
 		}
 	}
 
-	/** The largest weight any tag in `rules` declares: the cap at which a walk already knows its answer. */
-	private function maxWeight(rules: Array<String>): Int {
+	/** The heaviest weight the `tags` declare over `rules` and their constructors. */
+	private function maxWeight(rules: Array<String>, tags: Array<String>): Int {
 		var max: Int = 0;
-		function take(node: ShapeNode, tag: String): Void {
-			final ints: Null<Array<Int>> = weightInts(node, tag);
-			if (ints != null) for (n in ints) if (n > max) max = n;
+		function take(node: ShapeNode): Void {
+			for (tag in tags) {
+				final ints: Null<Array<Int>> = weightInts(node, tag);
+				if (ints != null) for (n in ints) if (n > max) max = n;
+			}
 		}
 		for (rule in rules) {
 			final node: ShapeNode = ruleNode(rule);
-			take(node, WEIGHT_META);
-			if (node.kind == Alt) for (branch in node.children) {
-				take(branch, WEIGHT_META);
-				take(branch, AT_ROOT_META);
-			}
+			take(node);
+			if (node.kind == Alt) for (branch in node.children) take(branch);
 		}
 		return max;
 	}
@@ -185,32 +190,44 @@ class WeightLowering extends AstPredLowering {
 		if (!MetaInspect.hasMeta(node, tag)) return null;
 		final ints: Null<Array<Int>> = MetaInspect.readMetaInts(node, tag);
 		final arity: Int = ints == null ? -1 : ints.length;
-		final ok: Bool = tag == WEIGHT_META ? arity == 1 || arity == 2 : arity == 1;
+		final ok: Bool = arity == 1 || arity == 2;
 		if (ints == null || !ok) Context.fatalError('WeightLowering: malformed @$tag', Context.currentPos());
 		return ints;
 	}
 
 	/**
-	 * `<name>UpTo(node, cap)`: the weight of a nullable root node, no more than `cap`; the walk stops at the first
-	 * child that reaches it. A `@:weightAtRoot` constructor adds its own weight here and nowhere below.
+	 * The bounded weight of a root: its `@:weightAtRoot` weight, or the most of it and its walk's; a `@:weightThrough`
+	 * constructor weighs as the root its one argument is. The walk is bounded by `walkMax` as well as `cap`, since no node
+	 * below the root weighs more than a `@:weight` tag declares.
 	 */
-	private function rootUpToField(root: WeightEntry): Field {
+	private function rootUpToField(root: WeightEntry, walkMax: Int): Field {
 		final node: ShapeNode = ruleNode(root.rule);
 		final byWeight: Map<Int, Array<String>> = [];
+		final cases: Array<Case> = [];
 		if (node.kind == Alt) for (branch in node.children) {
+			final ctor: String = branch.annotations[AnnotationKeys.BASE_CTOR];
+			if (MetaInspect.hasMeta(branch, THROUGH_META)) {
+				cases.push(throughCase(root, branch));
+				continue;
+			}
 			final ints: Null<Array<Int>> = weightInts(branch, AT_ROOT_META);
 			if (ints == null) continue;
+			if (ints.length == 2) {
+				final binds: Map<Int, String> = [];
+				final empty: Expr = emptyTest(root.rule, branch, binds);
+				cases.push(caseBind(root.rule, ctor, binds, macro $empty ? $v{ints[1]} : $v{ints[0]}));
+				continue;
+			}
 			final group: Array<String> = byWeight[ints[0]] ?? (byWeight[ints[0]] = []);
-			group.push(branch.annotations[AnnotationKeys.BASE_CTOR]);
+			group.push(ctor);
 		}
-		final own: Expr = byWeight.empty()
-			? macro 0
-			: sw(ident(NODE), [ for (n => ctors in byWeight) caseOf(root.rule, ctors, macro $v{n}) ], macro 0);
+		for (n => ctors in byWeight) cases.push(caseOf(root.rule, ctors, macro $v{n}));
+		final own: Expr = cases.length == 0 ? macro 0 : sw(ident(NODE), cases, macro 0);
 		final body: Expr = macro {
 			if ($i{NODE} == null) return 0;
 			var _w: Int = $own;
 			if (_w < $i{CAP}) {
-				final _c: Int = $i{walkName(root.rule)}($i{NODE}, $i{CAP});
+				final _c: Int = $i{walkName(root.rule)}($i{NODE}, $i{CAP} < $v{walkMax} ? $i{CAP} : $v{walkMax});
 				if (_c > _w) _w = _c;
 			}
 			_w > $i{CAP} ? $i{CAP} : _w;
@@ -445,9 +462,21 @@ class WeightLowering extends AstPredLowering {
 		};
 	}
 
+	/** `case Ctor(_a0): return <root>UpTo(_a0, cap)` for a `@:weightThrough` constructor, whose one argument is a root node. */
+	private function throughCase(root: WeightEntry, branch: ShapeNode): Case {
+		final ctor: String = branch.annotations[AnnotationKeys.BASE_CTOR];
+		final arg: Null<ShapeNode> = branch.children.length == 1 ? branch.children[0] : null;
+		if (arg == null || arg.kind != Ref || arg.annotations[AnnotationKeys.BASE_REF] != root.rule)
+			Context.fatalError(
+				'WeightLowering: @$THROUGH_META on ${root.rule}.$ctor needs one ${root.rule} argument', Context.currentPos()
+			);
+		final call: Expr = { expr: ECall(ident(upToName(root.name)), [macro _a0, ident(CAP)]), pos: Context.currentPos() };
+		return caseBind(root.rule, ctor, [0 => '_a0'], macro return $call);
+	}
+
 	/** Whether `tag` is a weight tag: one that shapes no token, so a pass reading a node's metadata for its syntax passes over it. */
 	public static inline function isWeightTag(tag: String): Bool {
-		return tag == WEIGHT_META || tag == AT_ROOT_META || tag == TAIL_META;
+		return tag == WEIGHT_META || tag == AT_ROOT_META || tag == THROUGH_META || tag == TAIL_META;
 	}
 
 	private static function upToName(name: String): String {

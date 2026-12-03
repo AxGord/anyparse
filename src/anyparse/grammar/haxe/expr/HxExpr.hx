@@ -129,6 +129,7 @@ enum HxExpr {
 	@:trivia
 	@:sep(';', tailRelax, blockEnded('stmtNoSemi', sepStartsElement))
 	@:weight(2, 1)
+	@:weightAtRoot(9, 0)
 	BlockExpr(stmts: Array<HxStatement>);
 
 	ThinParenLambdaExpr(lambda: HxThinParenLambda);
@@ -138,6 +139,7 @@ enum HxExpr {
 	@:fmt(captureWrapOpenNewline, propagateExprPosition, expressionParenHardFlatten, switchWrapSpace,
 		reflowFrameThroughWrap('ObjectLit', 'ParenExpr'))
 	@:weight(1)
+	@:weightThrough
 	ParenExpr(inner: HxExpr);
 
 	ParenLambdaExpr(lambda: HxParenLambda);
@@ -535,7 +537,9 @@ enum HxExpr {
 	// `sameLine.ternaryTailGlueMaxLength` puts a short `? a : b` on the closing line of a condition that breaks only
 	// inside the construct it ends in (`) ? v : null`). `blockBranchGlue`: `sameLine.ternaryBlockBranches` joins two
 	// multi-line block or object branches as `} : {`, and with `full` keeps `cond ? {` on the condition's line.
-	// `simpleBranchesOneLine`: `wrapping.ternarySimpleBranches` keeps a plain `? a : b` on one continuation line.
+	// `simpleBranchesOneLine`: `wrapping.ternarySimpleBranches` keeps a plain `? a : b` on one continuation line;
+	// `simpleBranchesMaxWeight`: `wrapping.ternarySimpleBranchesMaxWeight` above zero takes the two branches' weights summed
+	// against it in place of the plain test, and `@:weightAtRoot` makes a nested ternary or a non-empty block too heavy for it.
 	// `simpleHeadOneLine`: `wrapping.ternarySimpleHead` keeps a plain `cond ? a` on the line a multi-line call else branch opens.
 	@:ternary('?', ':', 1)
 	@:fmt(captureTernaryTrail, captureAfterOp, multilineBranchInline('ternaryMultilineBranchInline', 'ternaryBranchHoldsMultilineBlock'),
@@ -543,7 +547,9 @@ enum HxExpr {
 		closerTailGlue('ternaryTailGlueMaxLength', 'ternaryBranchIsSimple'),
 		blockBranchGlue('ternaryBlockBranches', 'ternaryBranchIsBlock'),
 		simpleBranchesOneLine('ternarySimpleBranchesOneLine', 'exprIsAtom'),
+		simpleBranchesMaxWeight('ternarySimpleBranchesMaxWeight', 'exprLayoutWeight'),
 		simpleHeadOneLine('ternarySimpleHeadOneLine', 'ternaryHeadIsPlain'))
+	@:weightAtRoot(9)
 	Ternary(cond: HxExpr, thenExpr: HxExpr, elseExpr: HxExpr);
 
 	// ASYMMETRIC (probed on 4.3.7): Haxe's tightest binary operator on its LEFT — `a + b in c` is

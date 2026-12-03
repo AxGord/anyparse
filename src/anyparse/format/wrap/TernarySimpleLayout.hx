@@ -18,14 +18,14 @@ final class TernarySimpleLayout {
 
 	/**
 	 * `plain`, a broken ternary's shape, offered with `? a : b` on one continuation line (`joined`, the shape that glues the
-	 * last gap) when the verdict is `OneLine`, both branches render flat, and the joined line fits with what follows it.
+	 * last gap) when the verdict joins the branches, both branches render flat, and the joined line fits with what follows it.
 	 * Fitting is the reason to join, so the probe's flat slot holds the joined shape. Only a shape that leads its lines
 	 * with `?` and `:` glues a gap; any other builds `joined` equal to `plain`, so it stays as it is.
 	 */
 	public static function joinedBranches(
 		shape: TernarySimpleShape, items: Array<Doc>, ops: Array<String>, opt: WriteOptions, cols: Int, joined: () -> Doc, plain: Doc
 	): Doc {
-		if (shape != TernarySimpleShape.OneLine || items.length != 3) return plain; // noqa: magic-number
+		if (!shape.joinsBranches() || items.length != 3) return plain; // noqa: magic-number
 		final width: Int = joinedWidth(items, ops);
 		return width < 0 ? plain : IfArrowContinuationFitsWithRest(cols, width, opt.lineWidth + 1, plain, joined());
 	}

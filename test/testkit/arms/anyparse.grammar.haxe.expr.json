@@ -83,6 +83,24 @@
 			"find": "statementBodyForCtor('BlockExpr'), captureAfterLead)",
 			"replace": "statementBodyForCtor('BlockExpr'))",
 			"note": "the paren lambda's body has no seat for a comment after `->`, so the writer drops it and fmt refuses the file"
+		},
+		{
+			"name": "M-TERNARY-AT-ROOT-UNTAGGED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "Ternary",
+			"kind": "ParamCtor",
+			"find": "@:weightAtRoot(9)",
+			"replace": "@:weightAtRoot(2)",
+			"note": "a nested ternary weighs as an expression and joins under a cap"
+		},
+		{
+			"name": "M-BLOCK-AT-ROOT-UNTAGGED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "BlockExpr",
+			"kind": "ParamCtor",
+			"find": "@:weightAtRoot(9, 0)",
+			"replace": "@:weightAtRoot(2, 0)",
+			"note": "a non-empty block weighs as an expression, light enough to join under a cap"
 		}
 	]
 }

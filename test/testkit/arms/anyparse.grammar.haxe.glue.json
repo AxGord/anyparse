@@ -520,8 +520,8 @@
 			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
 			"method": "generate",
 			"find": "exprLayoutWeight(e) == anyparse.grammar.haxe.glue.HxLayoutWeight.ATOM",
-			"replace": "exprLayoutWeight(e) < anyparse.grammar.haxe.glue.HxLayoutWeight.CALL",
-			"note": "an expression, a nested ternary included, weighs as a plain operand, so `? (a ? b : c) : null` joins"
+			"replace": "exprLayoutWeight(e) != anyparse.grammar.haxe.glue.HxLayoutWeight.CALL",
+			"note": "anything without a call, a nested ternary included, weighs as a plain operand, so `? (a ? b : c) : null` joins"
 		},
 		{
 			"name": "M-TERNARY-PLAIN-HEAD-ANY-CONDITION",

@@ -132,8 +132,9 @@ final class BinaryChainEmit {
 	 * way to join them once both render on several lines (`blockSeamShape`); `Off` leaves the cascade's shape.
 	 *
 	 * `simpleShape` is the caller's verdict that a ternary's operands are plain enough to take fewer lines once it breaks:
-	 * `OneLine` joins `? a : b`, `Head` keeps the head on the line of a multi-line else branch (`TernarySimpleLayout`); `Off`
-	 * leaves the cascade's shape.
+	 * `joinsBranches` joins `? a : b`, `keepsHead` keeps the head on the line of a multi-line else branch
+	 * (`TernarySimpleLayout`); a verdict holding both joins while the branches render flat and keeps the head once the else
+	 * breaks; `Off` leaves the cascade's shape.
 	 */
 	public static function emit(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, rules: WrapRules, nestSuppress: Bool = false,
@@ -468,7 +469,7 @@ final class BinaryChainEmit {
 		final laid: Doc = if (anyHardline)
 			WrapBoundary(hardlineChainShape(
 				items, ops, opt, extraThresholds, evalAt, shapeAt, shapeNoWrapAt, inlineMultilineBranch, tailBlockMaxThen,
-				simpleShape == TernarySimpleShape.Head, cols
+				simpleShape.keepsHead(), cols
 			))
 		else if (pivotHugIdx >= 0)
 			WrapBoundary(IfLineExceeds(

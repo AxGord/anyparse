@@ -150,7 +150,7 @@ class HxLayoutWeightTest extends Test {
 	@:pin('guard')
 	public function testEveryFamilyWeighsTheFixtureAsFrozen(): Void {
 		final plain: String = HxLayoutWeightCensus.weights(FIXTURE, 0).join(' ');
-		Assert.equals('2 1 3 3 1 1 0 2 1 1 1 1 2 2 1 1 3 3 1 3 1 3 1 1 3 1 2 1 3 3 1 3 3 1 1 3 1 0 1 0 2 2 2 1 2 2 1 1', plain);
+		Assert.equals('2 1 3 3 1 1 0 2 1 1 1 1 2 2 1 1 3 3 1 3 1 3 1 1 3 1 2 1 3 3 1 3 9 1 1 3 1 0 1 0 2 2 2 1 2 2 1 1', plain);
 		for (family in 1...HxLayoutWeightCensus.FAMILIES)
 			Assert.equals(plain, HxLayoutWeightCensus.weights(FIXTURE, family).join(' '), 'family $family');
 	}
@@ -179,6 +179,21 @@ class HxLayoutWeightTest extends Test {
 			'ready ? x : (f())',
 			'ready ? x : a ? b : c'
 		]) Assert.isFalse(simpleHead(other), other);
+	}
+
+	/**
+	 * A nested ternary and a non-empty block are too heavy to join a ternary's branches, as the weighed node and through
+	 * its parentheses; an empty block weighs as an atom, and nested in another node each weighs as its `@:weight` says.
+	 */
+	@:pin('control')
+	@:killer('M-WEIGHT-THROUGH-IGNORED', 'M-WEIGHT-AT-ROOT-EMPTY-IGNORED', 'M-TERNARY-AT-ROOT-UNTAGGED', 'M-BLOCK-AT-ROOT-UNTAGGED')
+	public function testANestedTernaryOrBlockIsUnjoinableAsTheWeighedNode(): Void {
+		for (heavy in ['a ? b : c', '(a ? b : c)', '{ a; }', '({ a; })'])
+			Assert.equals(HxLayoutWeight.UNJOINABLE, AstPreds.exprLayoutWeight(argument(heavy)), heavy);
+		Assert.equals(HxLayoutWeight.ATOM, AstPreds.exprLayoutWeight(BlockExpr([])), 'an empty block');
+		Assert.equals(HxLayoutWeight.CALL, AstPreds.exprLayoutWeight(argument('(f(x))')));
+		Assert.equals(HxLayoutWeight.CALL, AstPreds.exprLayoutWeight(argument('f(a ? b : c)')));
+		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(argument('-(a ? b : c)')));
 	}
 
 	private static function metaWeight(meta: String): Int {

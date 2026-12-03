@@ -10,7 +10,8 @@ using StringTools;
  * `wrapping.ternarySimpleBranches: "oneLine"` keeps `? a : b` on one continuation line of a broken ternary whose two
  * branches are plain operands (`exprIsAtom`), when that line fits; `wrapping.ternarySimpleHead:
  * "oneLine"` keeps a plain `cond ? a` on the line a multi-line else branch opens (`HxTernaryBranchBlocks.isPlainHead`,
- * `TernarySimpleLayout.head`). `break`, the default of both, keeps the ladder.
+ * `TernarySimpleLayout.head`). `break`, the default of both, keeps the ladder. `wrapping.ternarySimpleBranchesMaxWeight`
+ * above zero replaces the plain-operand test with a cap on the two branches' summed layout weights.
  */
 @:nullSafety(Strict)
 final class HxTernarySimpleBranchesOneLineTest extends Test {
@@ -235,6 +236,36 @@ final class HxTernarySimpleBranchesOneLineTest extends Test {
 		+ '\t\t\t&& s.valueReturnKinds.contains(lone.kind)\n\t\t\t&& lone.children.length == 1\n\t\t\t&& lone.parent != null\n'
 		+ '\t\t\t? {\n\t\t\t\tfirst: lone.children[0],\n\t\t\t\tsecond: lone.children[1],\n\t\t\t\tthird: lone.kind\n\t\t\t} : {};\n\t}\n}';
 
+	/** The anchor of `ternarySimpleBranchesMaxWeight`: a plain then branch over a call else branch, weights 1 and 3. */
+	private static final SRC_PROPERTY: String = 'class T {\n\tfunction f() {\n'
+		+ '\t\tfinal stored = node == null || prefixes.length != ACCESSORS.length || '
+		+ 'somethingElseLonger.isNotThere ? null : HaxeNodes.asProperty(node, prefixes, x);\n\t}\n}';
+
+	/** A cap of at least 4: `? a : b` joins on one continuation line. */
+	private static final PROPERTY_JOINED: String = 'class T {\n\tfunction f() {\n\t\tfinal stored = node == null || prefixes.length != '
+		+ 'ACCESSORS.length || somethingElseLonger.isNotThere\n'
+		+ '\t\t\t? null : HaxeNodes.asProperty(node, prefixes, x);\n\t}\n}';
+
+	/** No cap, or one under 4: the ladder. */
+	private static final PROPERTY_LADDER: String = 'class T {\n\tfunction f() {\n\t\tfinal stored = node == null || prefixes.length != '
+		+ 'ACCESSORS.length || somethingElseLonger.isNotThere\n\t\t\t? null\n'
+		+ '\t\t\t: HaxeNodes.asProperty(node, prefixes, x);\n\t}\n}';
+
+	/** Two call branches, weights 3 and 3, joined under a cap of 6. */
+	private static final CALL_JOINED: String = 'class T {\n\tfunction f() {\n'
+		+ '\t\tfinal call:Null<QueryNode> = lone != null && s.valueReturnKinds.contains(lone.kind) '
+		+ '&& lone.children.length == 1\n\t\t\t? first(lone) : none();\n\t}\n}';
+
+	/** An unparenthesised nested ternary as the else branch. */
+	private static final SRC_NESTED_ELSE: String = 'class T {\n\tfunction f() {\n'
+		+ '\t\tfinal nested:Null<QueryNode> = lone != null && s.valueReturnKinds.contains(lone.kind) '
+		+ '&& lone.children.length == 1 && more ? null : a ? b : c;\n\t}\n}';
+
+	/** A nested ternary else branch keeps the ladder under any useful cap. */
+	private static final NESTED_ELSE_ANY: String = 'class T {\n\tfunction f() {\n'
+		+ '\t\tfinal nested:Null<QueryNode> = lone != null && s.valueReturnKinds.contains(lone.kind) '
+		+ '&& lone.children.length == 1 && more\n\t\t\t? null\n\t\t\t: a ? b : c;\n\t}\n}';
+
 	public function new(): Void {
 		super();
 	}
@@ -372,6 +403,59 @@ final class HxTernarySimpleBranchesOneLineTest extends Test {
 		Assert.equals(CUDDLED, triviaWrite(SRC_CUDDLE, config(null, null, CUDDLE)));
 	}
 
+	/**
+	 * `ternarySimpleBranchesMaxWeight` joins two branches whose weights sum to no more than the cap, in place of the
+	 * plain-operand test: a plain then branch over a call else branch from 4, two call branches from 6.
+	 */
+	@:pin('control')
+	@:killer('M-TERNARY-BRANCH-WEIGHT-PLAIN', 'M-TERNARY-BRANCH-WEIGHT-EXCLUSIVE', 'M-TERNARY-BRANCH-WEIGHT-UNREAD')
+	public function testAWeightCapJoinsBranchesUpToTheirSum(): Void {
+		Assert.equals(PROPERTY_JOINED, triviaWrite(SRC_PROPERTY, capped(4)));
+		Assert.equals(PROPERTY_JOINED, triviaWrite(SRC_PROPERTY, capped(5)));
+		Assert.equals(PROPERTY_LADDER, triviaWrite(SRC_PROPERTY, capped(3)));
+		Assert.equals(CALL_JOINED, triviaWrite(SRC_CALL, capped(6)));
+		Assert.equals(CALL_ANY, triviaWrite(SRC_CALL, capped(5)));
+	}
+
+	/** `0`, the default, keeps the plain-operand test: a call branch keeps the ladder, two plain branches join. */
+	@:pin('control')
+	@:killer('M-TERNARY-BRANCH-WEIGHT-ZERO-ON')
+	public function testAZeroCapKeepsThePlainTest(): Void {
+		Assert.equals(0, HaxeFormat.instance.defaultWriteOptions.ternarySimpleBranchesMaxWeight);
+		Assert.equals(PROPERTY_LADDER, triviaWrite(SRC_PROPERTY, ON));
+		Assert.equals(PROPERTY_LADDER, triviaWrite(SRC_PROPERTY, capped(0)));
+		Assert.equals(USER_ONE_LINE, triviaWrite(SRC_USER, capped(0)));
+	}
+
+	/** The cap refines `ternarySimpleBranches: oneLine` and acts under no other value of it. */
+	@:pin('control')
+	@:killer('M-TERNARY-BRANCH-WEIGHT-UNGATED')
+	public function testTheCapActsOnlyUnderTheOneLineKey(): Void {
+		Assert.equals(PROPERTY_LADDER, triviaWrite(SRC_PROPERTY, config('break', null, '"ternarySimpleBranchesMaxWeight": 5, ')));
+		Assert.equals(PROPERTY_LADDER, triviaWrite(SRC_PROPERTY, config(null, null, '"ternarySimpleBranchesMaxWeight": 5, ')));
+	}
+
+	/** A nested ternary branch, parenthesised or not, is too heavy for any useful cap. */
+	@:pin('control')
+	@:killer('M-TERNARY-AT-ROOT-UNTAGGED', 'M-WEIGHT-THROUGH-IGNORED')
+	public function testANestedTernaryIsTooHeavyForTheCap(): Void {
+		Assert.equals(NESTED_ANY, triviaWrite(SRC_NESTED, capped(8)));
+		Assert.equals(NESTED_ELSE_ANY, triviaWrite(SRC_NESTED_ELSE, capped(8)));
+	}
+
+	/**
+	 * A plain then branch over a call else branch passes both the cap and the head test: once the else branch is
+	 * multi-line the joined line is lost and the head layout stands, glued or split.
+	 */
+	@:pin('control')
+	@:killer('M-TERNARY-SIMPLE-SHAPE-ONE-LINE-WINS')
+	public function testACappedJoinFallsBackToTheHead(): Void {
+		final both: String = capped(5);
+		Assert.equals(SRC_HEAD, triviaWrite(SRC_HEAD, both));
+		Assert.equals(SRC_HEAD, triviaWrite(HEAD_BREAK, both));
+		Assert.equals(HEAD_WIDE_SPLIT, triviaWrite(SRC_HEAD_WIDE, both));
+	}
+
 	private inline function triviaWrite(src: String, config: String): String {
 		return HxWriteFixture.triviaWrite(src, config);
 	}
@@ -384,6 +468,11 @@ final class HxTernarySimpleBranchesOneLineTest extends Test {
 		final branches: String = simpleBranches == null ? '' : '"ternarySimpleBranches": "$simpleBranches", ';
 		final head: String = simpleHead == null ? '' : '"ternarySimpleHead": "$simpleHead", ';
 		return '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {$branches$head$extra"maxLineLength": 140}}';
+	}
+
+	/** Both keys at `oneLine` and `wrapping.ternarySimpleBranchesMaxWeight` at `cap`. */
+	private static function capped(cap: Int): String {
+		return config('oneLine', 'oneLine', '"ternarySimpleBranchesMaxWeight": $cap, ');
 	}
 
 }

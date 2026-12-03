@@ -544,6 +544,7 @@ final class HaxeFormatConfigLoader {
 			opt.ternaryMultilineBranchInline = section.ternaryMultilineBranch == HxFormatTernaryMultilineBranchPolicy.Inline;
 		if (section.ternarySimpleBranches != null)
 			opt.ternarySimpleBranchesOneLine = section.ternarySimpleBranches == HxFormatTernarySimplePolicy.OneLine;
+		if (section.ternarySimpleBranchesMaxWeight != null) opt.ternarySimpleBranchesMaxWeight = section.ternarySimpleBranchesMaxWeight;
 		if (section.ternarySimpleHead != null)
 			opt.ternarySimpleHeadOneLine = section.ternarySimpleHead == HxFormatTernarySimplePolicy.OneLine;
 	}

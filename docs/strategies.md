@@ -54,8 +54,8 @@ What the lowering may do instead is ASK. Two channels exist, both declarative:
   older schema-instance channel (`<schema>.instance.<predicate>`), which is equally
   grammar-neutral at the call site.
 - **A predicate generated from tags.** The layout weight is declared on the grammar's
-  constructors and fields — `@:weight(n[, empty])`, `@:weightAtRoot(n)`, `@:weightTail[(n)]`
-  — and `anyparse.macro.WeightLowering` turns them into typed `<name>` / `<name>UpTo`
+  constructors and fields — `@:weight(n[, empty])`, `@:weightAtRoot(n[, empty])`, `@:weightThrough`,
+  `@:weightTail[(n)]` — and `anyparse.macro.WeightLowering` turns them into typed `<name>` / `<name>UpTo`
   predicates on the same marker classes; the glue names only the rules it wants answered.
 
 `unit.query.LexicalRegionsSeamTest.testTheEngineNamesNoHaxeGrammarRuleType` is the ratchet.

@@ -77,6 +77,9 @@ typedef HxFormatWrappingSection = {
 	var ternarySimpleBranches: HxFormatTernarySimplePolicy;
 
 	@:optional
+	var ternarySimpleBranchesMaxWeight: Int;
+
+	@:optional
 	var ternarySimpleHead: HxFormatTernarySimplePolicy;
 
 	@:optional

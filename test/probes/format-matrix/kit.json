@@ -38,7 +38,9 @@
 		"metaruncap/hxformat.json": "{\"lineEnds\": {\"metadataType\":\"fit\",\"metadataFunction\":\"fit\",\"metadataVar\":\"fit\",\"metadataOther\":\"fit\",\"metadataRunMaxWeight\":2,\"metadataInlineMaxWeight\":5}}\n",
 		"metaruncap/R.hx": "@:a @:op(a()) class R {\n\t@:a @:b var x:Int;\n\t@:a @:b @:c var y:Int;\n\n\tfunction f():Void {\n\t\t@:a @:b @:c var z = 1;\n\t}\n\n\t@:listen(k - 1) function g():Void h();\n\n\t@:listen(k - 1) @:b function g2():Void h();\n\n\t@:a /* c */ @:b @:c function g3():Void h();\n\n\tfunction h():Void {}\n}\n",
 		"widetail/hxformat.json": "{\"indentation\": {\"character\": \"tab\", \"tabWidth\": 4}, \"wrapping\": {\"maxLineLength\": 80, \"objectLiteral\": {\"defaultWrap\": \"ignore\", \"rules\": [{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}]}, \"arrayWrap\": {\"defaultWrap\": \"ignore\", \"rules\": [{\"conditions\": [{\"cond\": \"exceedsMaxLineLength\", \"value\": 1}], \"type\": \"onePerLine\"}]}}, \"sameLine\": {\"ternaryTailBlockMaxThenLength\": 20}}\n",
-		"widetail/WideTail.hx": "class WideTail {\n\tstatic function call(x:Int, o:Dynamic):Void {}\n\n\tstatic function f(p:Dynamic):Array<Dynamic> {\n\t\tvar a = p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName};\n\t\tcall(1, p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName});\n\t\ttrace(a);\n\t\treturn p == null ? [] : [p.fileName, p.customParams, p.methodName, p.className, p.lineNumberxxxxxxx];\n\t}\n}\n"
+		"widetail/WideTail.hx": "class WideTail {\n\tstatic function call(x:Int, o:Dynamic):Void {}\n\n\tstatic function f(p:Dynamic):Array<Dynamic> {\n\t\tvar a = p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName};\n\t\tcall(1, p == null ? null : {fileName: p.fileName, customParams: p.customParams, methodName: p.methodName});\n\t\ttrace(a);\n\t\treturn p == null ? [] : [p.fileName, p.customParams, p.methodName, p.className, p.lineNumberxxxxxxx];\n\t}\n}\n",
+		"ternarycap/hxformat.json": "{\"indentation\": {\"character\": \"tab\", \"tabWidth\": 4}, \"wrapping\": {\"ternarySimpleBranches\": \"oneLine\", \"ternarySimpleHead\": \"oneLine\", \"ternarySimpleBranchesMaxWeight\": 5, \"maxLineLength\": 100}}\n",
+		"ternarycap/T.hx": "class T {\n\tfunction f() {\n\t\tfinal cb = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null\n\t\t\t: () -> {\n\t\t\t\ttrace(1);\n\t\t\t};\n\t\tfinal o = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null : {a: 1, b: 2};\n\t\tfinal p = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? (a ? b : c)\n\t\t\t: null;\n\t\tfinal q = someLongCondition != null && anotherCondition.isThere && yetAnotherOne.length > 0\n\t\t\t? null : f(g(h(1)));\n\t}\n}\n"
 	},
 	"invocations": [
 		{
@@ -933,6 +935,24 @@
 				"compiles": [
 					true
 				],
+				"onePass": true,
+				"commentsKept": true
+			}
+		},
+		{
+			"name": "ternarycap/T.hx",
+			"note": "hxq fmt under wrapping.ternarySimpleBranchesMaxWeight 5 with ternarySimpleBranches and ternarySimpleHead oneLine: a plain then over an object-literal else (1 + 2) or a nested-call else (1 + 3) joins `? a : b`, a block-lambda else and a parenthesised nested-ternary then keep the ladder, and the output is its own fixpoint; an engine that ignores the key breaks the two joined ones",
+			"fixpoint": "ternarycap/T.hx",
+			"argv": [
+				"hxq",
+				"fmt",
+				"ternarycap/T.hx"
+			],
+			"expect": {
+				"exit": 0,
+				"out": "90a0bfc64050c520",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14",
 				"onePass": true,
 				"commentsKept": true
 			}

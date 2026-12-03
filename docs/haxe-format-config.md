@@ -111,7 +111,9 @@ keeps it glued under either value.
 default) or `"oneLine"`, read off the branch nodes' kinds (`HxTernaryBranchBlocks.isPlainOperand`
 / `isPlainHead`): the first joins `? a : b` on one continuation line of a broken ternary whose
 branches are plain operands; the second keeps a plain `cond ? a` on the line a multi-line else
-call or `new` opens. `docs/guide/formatting.md` gives both shapes.
+call or `new` opens. `ternarySimpleBranchesMaxWeight` (an anyparse extension too, `0` by default)
+replaces the first one's plain-operand test with a cap on the branches' summed layout weights
+(`HxLayoutWeight`). `docs/guide/formatting.md` gives the shapes.
 
 A rules object holds `defaultWrap`, `defaultLocation`, `defaultAdditionalIndent` (Int),
 `rules` (an array of `{type, location, conditions}`) and `itemsAfterCloseParenOnly` (Bool,

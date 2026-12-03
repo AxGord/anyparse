@@ -720,6 +720,14 @@
 			"find": "if (section.metadataRunMaxWeight != null) opt.metadataRunMaxWeight = section.metadataRunMaxWeight;",
 			"replace": "",
 			"note": "lineEnds.metadataRunMaxWeight never reaches the writer option"
+		},
+		{
+			"name": "M-TERNARY-BRANCH-WEIGHT-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrappingScalars",
+			"find": "opt.ternarySimpleBranchesMaxWeight = section.ternarySimpleBranchesMaxWeight",
+			"replace": "opt.ternarySimpleBranchesMaxWeight = 0",
+			"note": "the config key is not read, so the cap never applies"
 		}
 	]
 }

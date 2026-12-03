@@ -80,6 +80,7 @@ final class WriterPrattLowering {
 	/** `<writeFn>OpenRight`'s answer for a value nothing written after it can join — see `openRightField`. */
 	public static inline final OPEN_NONE: Int = 0x3FFFFFFF;
 
+	private static final OPT_INT_FIELD: String = 'optIntField';
 	private static final OPT_BOOL_FIELD: String = 'optBoolField';
 
 	/** The generated `<writeFn>OpenRight` helper's name for the Pratt rule written by `writeFnName`. */
@@ -1380,7 +1381,7 @@ final class WriterPrattLowering {
 	 * else operand is asked: a block ending the then branch would hide the `: else` behind it.
 	 */
 	private static function tailBlockHugExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
-		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'tailBlockHug', 'optIntField');
+		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'tailBlockHug', OPT_INT_FIELD);
 		if (read == null) return macro 0;
 		final optAccess: Expr = read.opt;
 		final pred: Expr = read.pred;
@@ -1404,23 +1405,25 @@ final class WriterPrattLowering {
 
 	/**
 	 * The ternary's `simpleShape` for `BinaryChainEmit.emit`, read off `@:fmt(simpleBranchesOneLine('<optField>',
-	 * '<predicate>'))`, whose predicate is asked of each branch, and `@:fmt(simpleHeadOneLine('<optField>', '<predicate>'))`,
-	 * whose predicate is asked of the three operands together: `OneLine` when the first accepts both
-	 * branches, else `Head` when the second accepts, else `Off`. Whether a branch renders on several lines is the emit's
-	 * reading.
+	 * '<predicate>'))`, whose predicate is asked of each branch, `@:fmt(simpleBranchesMaxWeight('<optField>', '<weight>'))`,
+	 * whose weight function replaces that predicate with a sum of the two branches' weights held against the option while
+	 * the option is above zero, and `@:fmt(simpleHeadOneLine('<optField>', '<predicate>'))`, whose predicate is asked of
+	 * the three operands together. The two verdicts are separate flags, so a ternary may hold both. Whether a branch
+	 * renders on several lines is the emit's reading.
 	 */
 	private static function ternarySimpleShapeExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
 		final branches: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleBranchesOneLine', OPT_BOOL_FIELD);
+		final weights: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleBranchesMaxWeight', OPT_INT_FIELD);
 		final head: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleHeadOneLine', OPT_BOOL_FIELD);
-		final oneLine: Expr = branches == null
-			? macro false
-			: macro ${branches.opt} && ${branches.pred}($i{argNames[1]}) && ${branches.pred}($i{argNames[2]});
-		final headed: Expr = head == null
-			? macro false
-			: macro ${head.opt} && ${head.pred}($i{argNames[0]}, $i{argNames[1]}, $i{argNames[2]});
-		return macro $oneLine
-			? anyparse.format.wrap.TernarySimpleShape.OneLine
-			: $headed ? anyparse.format.wrap.TernarySimpleShape.Head : anyparse.format.wrap.TernarySimpleShape.Off;
+		final thenArg: Expr = macro $i{argNames[1]};
+		final elseArg: Expr = macro $i{argNames[2]};
+		final plainPair: Null<Expr> = branches == null ? null : macro ${branches.pred}($thenArg) && ${branches.pred}($elseArg);
+		final pair: Null<Expr> = weights == null || plainPair == null
+			? plainPair
+			: macro ${weights.opt} > 0 ? ${weights.pred}($thenArg) + ${weights.pred}($elseArg) <= ${weights.opt} : $plainPair;
+		final oneLine: Expr = branches == null || pair == null ? macro false : macro ${branches.opt} && $pair;
+		final headed: Expr = head == null ? macro false : macro ${head.opt} && ${head.pred}($i{argNames[0]}, $thenArg, $elseArg);
+		return macro anyparse.format.wrap.TernarySimpleShape.of($oneLine, $headed);
 	}
 
 	/**
@@ -1431,7 +1434,7 @@ final class WriterPrattLowering {
 	 * `0`, the glue off.
 	 */
 	private static function closerTailGlueExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
-		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'closerTailGlue', 'optIntField');
+		final read: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'closerTailGlue', OPT_INT_FIELD);
 		return read == null
 			? macro 0
 			: macro ${read.opt} > 0

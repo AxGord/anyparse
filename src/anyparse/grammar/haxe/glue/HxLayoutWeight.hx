@@ -22,4 +22,10 @@ final class HxLayoutWeight {
 	/** What a function whose body is one expression after its signature adds to its line. */
 	public static inline final EXPRESSION_BODY: Int = 2;
 
+	/**
+	 * What a nested ternary or a non-empty block weighs as the weighed node itself (`@:weightAtRoot`): more than any branch
+	 * sum `wrapping.ternarySimpleBranchesMaxWeight` is meant to admit, so such a branch never joins `? a : b`.
+	 */
+	public static inline final UNJOINABLE: Int = 9;
+
 }

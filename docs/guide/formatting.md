@@ -589,6 +589,20 @@ field or index chain of them (`a.b[0]`), or a negated or parenthesised one (`!fl
 (inside an interpolation too), a lambda, a nested ternary or a non-empty block or literal keeps the ladder, and so
 does a `? a : b` too wide for its line.
 
+`"ternarySimpleBranchesMaxWeight"` (an integer, `0` by default) widens that test under `"oneLine"`: above zero, the two
+branches join when their layout weights sum to no more than it. A name, a literal or a field chain weighs 1, an
+expression over them (`keys - 1`) 2, anything holding a call or `new` 3; a nested ternary or a non-empty block, in
+parens or not, weighs 9, too heavy for any useful value. At `5` a plain branch over a call joins, two calls do not:
+
+```haxe
+final stored = node == null || prefixes.length != ACCESSORS.length || somethingElseLonger.isNotThere
+	? null : HaxeNodes.asProperty(node, prefixes, x);
+```
+
+A branch that renders on several lines (a lambda with a block body, say) never joins. When the else branch is a call
+that breaks on its own and `ternarySimpleHead` is `"oneLine"`, the head layout below takes over. `0` keeps the
+plain-operand test above.
+
 ## A plain head beside a multi-line else call: `wrapping.ternarySimpleHead`
 
 A ternary whose else branch is a call or a `new` that is multi-line on its own (one ending in a lambda block, say)

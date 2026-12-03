@@ -4336,7 +4336,7 @@
 			"name": "M-WEIGHT-AT-ROOT-IGNORED",
 			"type": "anyparse.macro.WeightLowering",
 			"method": "rootUpToField",
-			"find": "final own: Expr = byWeight.empty()",
+			"find": "final own: Expr = cases.length == 0",
 			"replace": "final own: Expr = true",
 			"note": "a raw metadata weighs nothing as a part of a line"
 		},
@@ -4443,6 +4443,54 @@
 			"find": "_plainValue -> $isPlain",
 			"replace": "_plainValue -> anyparse.format.LoopBodyShape.isOneOfCtors(_plainValue, ['IntLit', 'IdentExpr', 'FieldAccess', 'DoubleStringExpr', 'SingleStringExpr'])",
 			"note": "a value-tail if chain asks a fixed list of literal and name ctors instead of the grammar's atom predicate: a negation ladders, a string interpolating a call stays inline"
+		},
+		{
+			"name": "M-TERNARY-BRANCH-WEIGHT-PLAIN",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "macro ${weights.opt} > 0 ?",
+			"replace": "macro false ?",
+			"note": "the weight cap is never read, so a call branch keeps the plain-operand test's ladder under any cap"
+		},
+		{
+			"name": "M-TERNARY-BRANCH-WEIGHT-EXCLUSIVE",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "<= ${weights.opt}",
+			"replace": "< ${weights.opt}",
+			"note": "a pair of branches weighing exactly the cap keeps the ladder"
+		},
+		{
+			"name": "M-TERNARY-BRANCH-WEIGHT-ZERO-ON",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "${weights.opt} > 0 ?",
+			"replace": "${weights.opt} >= 0 ?",
+			"note": "a zero cap is a cap of nothing, so two plain branches no longer join by default"
+		},
+		{
+			"name": "M-TERNARY-BRANCH-WEIGHT-UNGATED",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "macro ${branches.opt} && $pair",
+			"replace": "macro $pair",
+			"note": "the branches join under ternarySimpleBranches break, the cap acting alone"
+		},
+		{
+			"name": "M-WEIGHT-THROUGH-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "rootUpToField",
+			"find": "if (MetaInspect.hasMeta(branch, THROUGH_META))",
+			"replace": "if (false)",
+			"note": "parentheses hide what they hold, so a parenthesised nested ternary weighs 2 and joins under a cap"
+		},
+		{
+			"name": "M-WEIGHT-AT-ROOT-EMPTY-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "rootUpToField",
+			"find": "macro $empty ? $v{ints[1]} : $v{ints[0]}",
+			"replace": "macro $v{ints[0]}",
+			"note": "an empty block weighs as a non-empty one, too heavy to join"
 		}
 	]
 }

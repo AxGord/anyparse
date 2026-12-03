@@ -1169,6 +1169,14 @@
 			"find": "case LongFormItemCountLargerThan: longFormItemCount >= cond.value;",
 			"replace": "case LongFormItemCountLargerThan: false;",
 			"note": "the longFormItemCount condition never holds, so a list with long-form fields stays on one line"
+		},
+		{
+			"name": "M-TERNARY-SIMPLE-SHAPE-ONE-LINE-WINS",
+			"type": "anyparse.format.wrap.TernarySimpleShape",
+			"method": "of",
+			"find": "head ? OneLineElseHead : OneLine",
+			"replace": "OneLine",
+			"note": "the verdict is one exclusive shape again, so a capped join drops the head layout once the else branch breaks"
 		}
 	]
 }
