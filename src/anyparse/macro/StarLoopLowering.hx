@@ -37,13 +37,13 @@ final class StarLoopLowering {
 	): Expr {
 		final hWsSkip: Expr = buildOptKwStarHWsSkipExpr();
 		// ω-cond-comp-branch-trail: on the terminating parse failure at
-		// `#end`/`#elseif`/`#else`, an orphan own-line comment (no blank-line
-		// separator) belongs to THIS branch body — capture it into the trailing
+		// `#end`/`#elseif`/`#else`, an orphan own-line comment (a blank before
+		// it is kept in the blank slot) belongs to THIS branch body — capture it into the trailing
 		// slots and advance past it (mirror of the `nestBody` catch) instead of
 		// rewind+discard. Gated on `branchTrail` (`@:fmt(padTrailing)`).
 		final triviaCatch: Expr = branchTrail
 			? macro {
-				if (!_lead.blankBefore && _lead.leadingComments.length > 0) {
+				if (_lead.leadingComments.length > 0) {
 					$i{trailBBLocal} = _lead.blankBefore;
 					$i{trailLCLocal} = _lead.leadingComments;
 					ctx.pos = _afterTriviaPos;
@@ -271,7 +271,7 @@ final class StarLoopLowering {
 		// rewind+discard. Non-branchTrail Stars keep the plain rewind+stash.
 		final nonNestCatch: Expr = branchTrail
 			? macro {
-				if (!_lead.blankBefore && _lead.leadingComments.length > 0) {
+				if (_lead.leadingComments.length > 0) {
 					$i{trailBBLocal} = _lead.blankBefore;
 					$i{trailLCLocal} = _lead.leadingComments;
 					ctx.pos = _leadStart;

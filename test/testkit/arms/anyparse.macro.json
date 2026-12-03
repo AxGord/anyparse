@@ -4379,6 +4379,22 @@
 			"find": "_leadSame == null ? _leadOwn : [_leadSame].concat(_leadOwn);",
 			"replace": "[];",
 			"note": "the ternary reads the comment after `?` or `:` and keeps none of it, so the comment is dropped; cut at the parse, not the grammar flag, whose slots hand-built nodes spell"
+		},
+		{
+			"name": "M-BRANCH-TRAIL-BLANK-GATE-ELSE",
+			"type": "anyparse.macro.StarLoopLowering",
+			"method": "buildOptKwStarLoopBody",
+			"find": "if (_lead.leadingComments.length > 0) {",
+			"replace": "if (!_lead.blankBefore && _lead.leadingComments.length > 0) {",
+			"note": "an own-line comment ending an else or elseif branch body after a blank line is rewound and dropped again"
+		},
+		{
+			"name": "M-BRANCH-TRAIL-BLANK-GATE-IF",
+			"type": "anyparse.macro.StarLoopLowering",
+			"method": "buildTriviaTryparseNoSepBody",
+			"find": "if (_lead.leadingComments.length > 0) {",
+			"replace": "if (!_lead.blankBefore && _lead.leadingComments.length > 0) {",
+			"note": "an own-line comment ending an if branch body after a blank line is rewound and dropped again"
 		}
 	]
 }
