@@ -1126,6 +1126,22 @@
 			"find": "type.kind == TypeExpr && args.length > 0",
 			"replace": "type.kind == TypeExpr",
 			"note": "a type applied to no argument is answered with the bare type instead of being refused"
+		},
+		{
+			"name": "M-CONSTRUCTS-UNCHECKED-CAST-VERBATIM",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "uncheckedCast",
+			"find": "+ operand.text +",
+			"replace": "+ PROBE_NAME +",
+			"note": "the cast keeps the probe it was written around, so the operand it should hold is lost"
+		},
+		{
+			"name": "M-CONSTRUCTS-CATCH-HEAD-TYPE-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "catchHead",
+			"find": "type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null",
+			"replace": "HaxeNodes.typeOf(type.text)",
+			"note": "an expression that reads as a type is taken for the type a catch head names"
 		}
 	]
 }

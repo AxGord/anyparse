@@ -561,6 +561,30 @@
 			"find": "v.declineReason = DECLINE_UNWRITTEN",
 			"replace": "v.declineReason = null",
 			"note": "a function whose Void result the grammar cannot annotate is told no structural rule names its type, instead of that the grammar wrote no annotation"
+		},
+		{
+			"name": "M-RCT-CAST-UNBUILT",
+			"type": "anyparse.check.common.types.RedundantCastType",
+			"method": "fix",
+			"find": "operand == null ? null : build.uncheckedCast(operand)",
+			"replace": "operand",
+			"note": "the operand is written back without the cast the grammar builds, so a grammar that builds none still gets an edit"
+		},
+		{
+			"name": "M-CD-SWAP-HEAD-UNBUILT",
+			"type": "anyparse.check.common.types.CatchDynamic",
+			"method": "swapEdit",
+			"find": "rewriting.build.catchHead(p.varName, rewriting.caught)",
+			"replace": "rewriting.build.copied(source, new Span(p.from, p.to), Expression)",
+			"note": "the clause head is copied back as it stood instead of asked of the grammar, so a grammar that builds none still gets an edit"
+		},
+		{
+			"name": "M-CD-BARE-HEAD-UNBUILT",
+			"type": "anyparse.check.common.types.CatchDynamic",
+			"method": "bareSwapEdit",
+			"find": "rewriting.build.catchHead(b.varName, rewriting.caught)",
+			"replace": "rewriting.build.copied(source, new Span(b.from, b.to), Expression)",
+			"note": "the clause head is copied back as it stood instead of asked of the grammar, so a grammar that builds none still gets an edit"
 		}
 	]
 }

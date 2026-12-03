@@ -4,6 +4,7 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.VersionGated;
 import anyparse.check.common.naming.NamingOptions;
+import anyparse.query.Constructs;
 import anyparse.query.IndexScope;
 import anyparse.query.NodeTokens;
 import anyparse.query.SymbolIndex;
@@ -28,6 +29,9 @@ private typedef LoggingKinds = {
 	final interpIdentKind: Null<String>;
 	final interpBlockKind: Null<String>;
 }
+
+/** The grammar's builder and the type of what a rewritten catch catches, as it builds a catch head and a splice. */
+private typedef Rewriting = { final build: Constructs; final caught: Built; }
 
 /**
  * Flags a `catch` clause whose declared exception type is `Dynamic` (or `Any`) — a raw
@@ -123,7 +127,9 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams = readKinds(plugin);
-		if (seams == null) return [];
+		final build: Null<Constructs> = plugin.constructs();
+		if (seams == null || build == null) return [];
+		final grammar: Constructs = build;
 		final kind: String = seams.kind;
 		final catchAll: Array<String> = seams.catchAll;
 		final condKind: Null<String> = seams.condKind;
@@ -154,9 +160,10 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 					// A conditional region gets the qualified path and no import: a top-level import
 					// would be unused in a build where the branch is compiled out.
 					final exText: String = insideConditional ? exceptionPath : printer.print(exceptionPath).text;
-					final catchEdits: Array<{ span: Span, text: String }> = catchRewriteEdits(
-						node, source, catchAll, exText, flagged, fixLogging ? loggingName : null, logging
-					);
+					final rewriting: Null<Rewriting> = rewritingOf(grammar, exText);
+					final catchEdits: Array<{ span: Span, text: String }> = rewriting == null
+						? []
+						: catchRewriteEdits(node, source, catchAll, rewriting, flagged, fixLogging ? loggingName : null, logging);
 					if (catchEdits.length > 0) {
 						for (e in catchEdits) edits.push(e);
 						if (!insideConditional) rewroteNonConditional = true;
@@ -311,12 +318,13 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 * exceptions), while a body that reads the raw value needs a manual `.unwrap` migration.
 	 */
 	private static function swapEdit(
-		catchNode: QueryNode, source: String, catchAll: Array<String>, exText: String, flagged: Map<String, Bool>
+		catchNode: QueryNode, source: String, catchAll: Array<String>, rewriting: Rewriting, flagged: Map<String, Bool>
 	): Null<FixEdit> {
 		final p = catchParamRegion(catchNode, source);
 		if (p == null || !catchAll.contains(p.typeName)) return null;
 		final unfixable: Bool = !flagged.exists('${p.from}:${p.to}') || p.varName.length == 0 || mentionsName(p.body, p.varName);
-		return unfixable ? null : { span: new Span(p.from, p.to), text: '(${p.varName}:$exText)' };
+		final head: Null<Built> = unfixable ? null : rewriting.build.catchHead(p.varName, rewriting.caught);
+		return head == null ? null : { span: new Span(p.from, p.to), text: head.text };
 	}
 
 	/**
@@ -325,9 +333,14 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 * zero-behaviour-change clarification (Haxe 4.1 already binds a bare `catch (e)` as
 	 * `haxe.Exception`), so it fires unconditionally, keeping the original variable name.
 	 */
-	private static function bareSwapEdit(catchNode: QueryNode, source: String, exText: String, flagged: Map<String, Bool>): Null<FixEdit> {
+	private static function bareSwapEdit(
+		catchNode: QueryNode, source: String, rewriting: Rewriting, flagged: Map<String, Bool>
+	): Null<FixEdit> {
 		final b: Null<{ varName: String, to: Int, from: Int }> = catchBareRegion(catchNode, source);
-		return b == null || !flagged.exists('${b.from}:${b.to}') ? null : { span: new Span(b.from, b.to), text: '(${b.varName}:$exText)' };
+		final head: Null<Built> = b == null || !flagged.exists('${b.from}:${b.to}')
+			? null
+			: rewriting.build.catchHead(b.varName, rewriting.caught);
+		return b == null || head == null ? null : { span: new Span(b.from, b.to), text: head.text };
 	}
 
 	/**
@@ -378,7 +391,7 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 * pure stringify. The caller adds the import per the shared convention.
 	 */
 	private static function loggingSwapEdits(
-		catchNode: QueryNode, source: String, catchAll: Array<String>, exText: String, flagged: Map<String, Bool>, name: String,
+		catchNode: QueryNode, source: String, catchAll: Array<String>, rewriting: Rewriting, flagged: Map<String, Bool>, name: String,
 		logging: LoggingKinds
 	): Array<FixEdit> {
 		final p = catchParamRegion(catchNode, source);
@@ -387,10 +400,15 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 		if (p.varName != name && mentionsName(p.body, name)) return [];
 		final mentions: Null<Array<QueryNode>> = loggingMentions(p.body, p.varName, logging);
 		if (mentions == null) return [];
-		final out: Array<{ span: Span, text: String }> = [{ span: new Span(p.from, p.to), text: '($name:$exText)' }];
+		final build: Constructs = rewriting.build;
+		final head: Null<Built> = build.catchHead(name, rewriting.caught);
+		final reference: Null<Built> = build.reference(name);
+		final splice: Null<Built> = reference == null ? null : build.interpolated(reference);
+		if (head == null || reference == null || splice == null) return [];
+		final out: Array<{ span: Span, text: String }> = [{ span: new Span(p.from, p.to), text: head.text }];
 		if (p.varName != name) for (m in mentions) {
 			final ms: Null<Span> = m.span;
-			if (ms != null) out.push({ span: ms, text: m.kind == logging.interpIdentKind ? '$$$name' : name });
+			if (ms != null) out.push({ span: ms, text: (m.kind == logging.interpIdentKind ? splice : reference).text });
 		}
 		return out;
 	}
@@ -437,18 +455,23 @@ final class CatchDynamic extends RuleBase implements ConfigAware implements Vers
 	 * either bare (arm (c)'s concern) or typed (arms (a)/(b)'s), never both.
 	 */
 	private static function catchRewriteEdits(
-		node: QueryNode, source: String, catchAll: Array<String>, exText: String, flagged: Map<String, Bool>, loggingName: Null<String>,
-		logging: LoggingKinds
+		node: QueryNode, source: String, catchAll: Array<String>, rewriting: Rewriting, flagged: Map<String, Bool>,
+		loggingName: Null<String>, logging: LoggingKinds
 	): Array<FixEdit> {
-		final bareEdit: Null<{ span: Span, text: String }> = bareSwapEdit(node, source, exText, flagged);
+		final bareEdit: Null<{ span: Span, text: String }> = bareSwapEdit(node, source, rewriting, flagged);
 		if (bareEdit != null) return [bareEdit];
-		final unusedEdit: Null<{ span: Span, text: String }> = swapEdit(node, source, catchAll, exText, flagged);
+		final unusedEdit: Null<{ span: Span, text: String }> = swapEdit(node, source, catchAll, rewriting, flagged);
 		return if (unusedEdit != null)
 			[unusedEdit]
 		else if (loggingName != null)
-			loggingSwapEdits(node, source, catchAll, exText, flagged, loggingName, logging)
+			loggingSwapEdits(node, source, catchAll, rewriting, flagged, loggingName, logging)
 		else
 			[];
+	}
+
+	private static function rewritingOf(build: Constructs, exText: String): Null<Rewriting> {
+		final caught: Null<Built> = build.typeRef(exText);
+		return caught == null ? null : { build: build, caught: caught };
 	}
 
 }

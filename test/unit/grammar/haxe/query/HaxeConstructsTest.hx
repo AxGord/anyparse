@@ -1115,6 +1115,31 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(build.appliedType(sure(build.typeRef('Set')), []));
 	}
 
+	/** An operand is cast without a check exactly as written; what is no expression, or is refused, gets none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-UNCHECKED-CAST-VERBATIM')
+	public function testAnOperandIsCastAsWritten(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('cast a  +b', build.uncheckedCast(copied(build, 'a  +b'))?.text);
+		Assert.equals('cast f(x)', build.uncheckedCast(copied(build, 'f(x)'))?.text);
+		Assert.equals(Expression, build.uncheckedCast(copied(build, 'a'))?.kind);
+		Assert.isNull(build.uncheckedCast(sure(build.typeRef('Int'))), 'a type reference is no expression');
+		Assert.isNull(refusingFragments().uncheckedCast(copied(build, 'a')), 'a grammar that casts nothing');
+	}
+
+	/** A catch head binds a name to the type it catches, as the clause states it; a part that is no type or a name that is none fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-CATCH-HEAD-TYPE-KIND')
+	public function testACatchHeadBindsANameToItsType(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('(e:Exception)', build.catchHead('e', sure(build.typeRef('Exception')))?.text);
+		Assert.equals('(exception:haxe.Exception)', build.catchHead('exception', sure(build.typeRef('haxe.Exception')))?.text);
+		Assert.equals(CatchHead, build.catchHead('e', sure(build.typeRef('Exception')))?.kind);
+		Assert.isNull(build.catchHead('e', copied(build, 'Exception')), 'an expression is no type reference');
+		Assert.isNull(build.catchHead('a, b', sure(build.typeRef('Exception'))), 'a name that is no identifier');
+		Assert.isNull(refusingFragments().catchHead('e', sure(build.typeRef('Exception'))), 'a grammar that states no catch head');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

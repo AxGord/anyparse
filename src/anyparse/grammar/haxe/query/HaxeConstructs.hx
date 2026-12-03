@@ -777,6 +777,31 @@ final class HaxeConstructs implements Constructs {
 		return applied == null ? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(applied), TypeExpr);
 	}
 
+	public function catchHead(name: String, type: Built): Null<Built> {
+		final typeNode: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
+		final catchKind: Null<String> = _plugin.refShape().catchClauseKind;
+		final clause: Null<HxStatementT> = typeNode == null || catchKind == null || !isName(name)
+			? null
+			: HaxeCatchNodes.catchStmt(name, typeNode);
+		if (clause == null || catchKind == null) return null;
+		final written: String = HaxeModuleTriviaWriter.writeHxStatementNode(clause);
+		final heads: HaxeCatchHead = new HaxeCatchHead(_plugin, _parseBack);
+		final head: Null<String> = heads.of(written);
+		return head == null ? null : heads.built(head);
+	}
+
+	public function uncheckedCast(operand: Built): Null<Built> {
+		final probe: Null<HxExprT> = operand.kind == Expression ? HaxeNodes.valueOf(PROBE_NAME) : null;
+		final castKind: Null<String> = _plugin.refShape().uncheckedCastKind;
+		if (probe == null || castKind == null) return null;
+		final written: String = HaxeModuleTriviaWriter.writeHxExprNode(HaxeOperatorNodes.castExpr(probe));
+		// What the cast holds is the probe name, so `operand` takes its place as written.
+		final held: Null<Span> = _parseBack.nameSpan(written, Expression, PROBE_NAME);
+		return held == null
+			? null
+			: _parseBack.rooted(written.substring(0, held.from) + operand.text + written.substring(held.to), Expression, [castKind]);
+	}
+
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
 	private function accessorOf(
 		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>

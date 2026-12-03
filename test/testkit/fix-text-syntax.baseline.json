@@ -288,22 +288,6 @@
     }
   },
   {
-    "file": "src/anyparse/check/common/literals/RedundantToString.hx",
-    "line": 612,
-    "col": 24,
-    "endLine": 612,
-    "endCol": 33,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`$$`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "RedundantToString.collapse",
-      "subject": "$$",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/check/common/loops/DeadBinderCounterLoop.hx",
     "line": 492,
     "col": 65,
@@ -768,70 +752,6 @@
     }
   },
   {
-    "file": "src/anyparse/check/common/types/CatchDynamic.hx",
-    "line": 319,
-    "col": 67,
-    "endLine": 319,
-    "endCol": 91,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "CatchDynamic.swapEdit",
-      "subject": "(",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/types/CatchDynamic.hx",
-    "line": 330,
-    "col": 107,
-    "endLine": 330,
-    "endCol": 131,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "CatchDynamic.bareSwapEdit",
-      "subject": "(",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/types/CatchDynamic.hx",
-    "line": 390,
-    "col": 91,
-    "endLine": 390,
-    "endCol": 108,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`(`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "CatchDynamic.loggingSwapEdits",
-      "subject": "(",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/types/CatchDynamic.hx",
-    "line": 393,
-    "col": 47,
-    "endLine": 393,
-    "endCol": 100,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`$$`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "CatchDynamic.loggingSwapEdits",
-      "subject": "$$",
-      "chain": []
-    }
-  },
-  {
     "file": "src/anyparse/check/common/types/DynamicBag.hx",
     "line": 115,
     "col": 37,
@@ -860,22 +780,6 @@
       "family": "literal",
       "function": "PreferTypedThrow.fix",
       "subject": "new",
-      "chain": []
-    }
-  },
-  {
-    "file": "src/anyparse/check/common/types/RedundantCastType.hx",
-    "line": 85,
-    "col": 60,
-    "endLine": 85,
-    "endCol": 120,
-    "severity": "info",
-    "rule": "fix-text-syntax",
-    "message": "the text of this edit spells syntax of the grammar it edits (`cast`) — a fix names what it needs and a grammar component spells it",
-    "data": {
-      "family": "literal",
-      "function": "RedundantCastType.fix",
-      "subject": "cast",
       "chain": []
     }
   },

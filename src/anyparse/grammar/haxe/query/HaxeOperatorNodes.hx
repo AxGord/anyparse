@@ -78,4 +78,13 @@ final class HaxeOperatorNodes {
 		return value < 0 ? Neg(IntLit('${-value}')) : IntLit('$value');
 	}
 
+	/** `cast operand`, the operand kept as built. */
+	public static function castExpr(operand: HxExprT): HxExprT {
+		final made: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.CastExpr(HxExpr.BoolLit(true)));
+		return switch made {
+			case CastExpr(_): CastExpr(operand);
+			case _: made;
+		};
+	}
+
 }

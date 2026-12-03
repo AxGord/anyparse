@@ -209,6 +209,7 @@ final class HaxeParseBack {
 			case HeritageClause: { before: 'class _C ', after: '{}' };
 			case ModifierSet, Annotation: { before: 'class _C { ', after: ' var _v; }' };
 			case Interpolation: { before: "class _C { static final _v = '", after: "'; }" };
+			case CatchHead: { before: HaxeCatchHead.BEFORE, after: HaxeCatchHead.AFTER };
 			case ParameterDeclaration: { before: 'class _C { function _f(', after: ') {} }' };
 			// A short field's node reaches over the layout after it, so the structure closes at once.
 			case StructureField:

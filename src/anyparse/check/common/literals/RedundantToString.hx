@@ -3,6 +3,7 @@ package anyparse.check.common.literals;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.FactsOracle;
 import anyparse.check.scan.OperandBinder;
+import anyparse.query.Constructs;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
@@ -88,6 +89,11 @@ private typedef Seams = {
 
 	/** Subtrees the walk does not descend into (macro reification). */
 	final opaqueKinds: Array<String>;
+
+	/**
+	 * The grammar's builder of the text a fix writes; null where it builds none.
+	 */
+	final constructs: Null<Constructs>;
 
 };
 
@@ -606,12 +612,12 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 		final span: Span = blockSpan;
 		if (span.from != callSpan.from - 2 || span.to != callSpan.to + 1) return null;
 		final literalSource: String = source.substring(literalSpan.from, literalSpan.to);
-		return if (literalSource.indexOf('\\x') != -1 || literalSource.indexOf('\\u') != -1)
-			null
-		else if (span.to < source.length && source.fastCodeAt(span.to).isIdentChar())
-			null
-		else
-			{ span: span, text: '$$$name' };
+		if (literalSource.indexOf('\\x') != -1 || literalSource.indexOf('\\u') != -1) return null;
+		if (span.to < source.length && source.fastCodeAt(span.to).isIdentChar()) return null;
+		final build: Null<Constructs> = ctx.seams.constructs;
+		final reference: Null<Built> = build?.reference(name);
+		final splice: Null<Built> = reference == null ? null : build?.interpolated(reference);
+		return splice == null ? null : { span: span, text: splice.text };
 	}
 
 	/** Resolve the seam kinds this check reads, or null when a required one is unset. */
@@ -639,7 +645,8 @@ final class RedundantToString extends RuleBase implements DefaultOff {
 			concatKind: fold?.concatKind(),
 			staticMethodReturns: shape.staticMethodReturns ?? [],
 			nullableWrapperTypeNames: shape.nullableWrapperTypeNames ?? [],
-			opaqueKinds: shape.opaqueKinds ?? []
+			opaqueKinds: shape.opaqueKinds ?? [],
+			constructs: plugin.constructs()
 		};
 	}
 

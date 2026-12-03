@@ -24,8 +24,8 @@ import anyparse.query.TypeSyntax;
  * annotation, structure field, type declaration and module and, when `fields`, every property, instantiation and null fallback
  * and, when `references`, every qualifier,
  * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator and, when
- * `fragments`, every parenthesized fragment, plain access, variable type, leading type argument and applied type, the rest
- * delegating.
+ * `fragments`, every parenthesized fragment, unchecked cast, catch head, plain access, variable type, leading type argument and
+ * applied type, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -328,12 +328,24 @@ final class RefusingConstructs implements Constructs {
 		return _fragments ? null : _inner.appliedType(type, args);
 	}
 
+	public function uncheckedCast(operand: Built): Null<Built> {
+		return _fragments ? null : _inner.uncheckedCast(operand);
+	}
+
+	public function catchHead(name: String, type: Built): Null<Built> {
+		return _fragments ? null : _inner.catchHead(name, type);
+	}
+
 	/**
 	 * `inner` refusing every fragment it would respell: a parenthesized one, a plain access, a variable, parameter or return
 	 * type, a type argument, a type applied to its arguments.
 	 */
 	public static function withoutFragments(inner: Constructs): Constructs {
 		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, true);
+	}
+
+	public static function withoutReferences(inner: Constructs): Constructs {
+		return new RefusingConstructs(inner, [], [], false, false, false, false, false, true, false, false);
 	}
 
 }

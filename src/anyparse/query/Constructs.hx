@@ -58,6 +58,9 @@ enum ConstructKind {
 	/** A value spliced into the text of a string, as the string holds it. */
 	Interpolation;
 
+	/** What follows the keyword of a catch clause: the name it binds and the type it catches, inside the clause's own delimiters. */
+	CatchHead;
+
 	/** An annotation a declaration carries ahead of it. */
 	Annotation;
 
@@ -454,6 +457,13 @@ interface Constructs {
 
 	/** `inner`, an expression, held in the grammar's grouping parentheses; `inner` stays as written. */
 	public function parenthesized(inner: Built): Null<Built>;
+
+	/** `operand`, an expression, cast to whatever its use needs without a check; `operand` stays as written. */
+	public function uncheckedCast(operand: Built): Null<Built>;
+
+	/** The head of a catch clause binding `name` to what `type`, a type reference, catches. Null when `name` is no identifier. */
+	public function catchHead(name: String, type: Built): Null<Built>;
+
 
 	/**
 	 * The edit turning the null-safe member access `access` into a plain one: its own operator becomes the one a plain access

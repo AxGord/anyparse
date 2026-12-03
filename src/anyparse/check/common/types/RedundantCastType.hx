@@ -4,6 +4,7 @@ import anyparse.check.Check.DefaultOff;
 import anyparse.check.common.types.ExpectedType.CastScan;
 import anyparse.check.common.types.ExpectedType.CastSite;
 import anyparse.check.common.types.ExpectedType.FileTypes;
+import anyparse.query.Constructs;
 import anyparse.query.LexicalRegions;
 import anyparse.query.SymbolIndex;
 
@@ -79,11 +80,16 @@ final class RedundantCastType extends RuleBase implements DefaultOff {
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final checkedCastKind: Null<String> = plugin.refShape().checkedCastKind;
-		return checkedCastKind == null ? [] : CheckScan.applyBySpan(plugin, source, violations, [checkedCastKind], (node, span) -> {
-			if (node.children.length != 1) return null;
-			final operandSpan: Null<Span> = node.children[0].span;
-			return operandSpan == null ? null : { span: span, text: 'cast ${source.substring(operandSpan.from, operandSpan.to)}' };
-		});
+		final build: Null<Constructs> = plugin.constructs();
+		return checkedCastKind == null || build == null
+			? []
+			: CheckScan.applyBySpan(plugin, source, violations, [checkedCastKind], (node, span) -> {
+				if (node.children.length != 1) return null;
+				final operandSpan: Null<Span> = node.children[0].span;
+				final operand: Null<Built> = operandSpan == null ? null : build.copied(source, operandSpan, Expression);
+				final unchecked: Null<Built> = operand == null ? null : build.uncheckedCast(operand);
+				return unchecked == null ? null : { span: span, text: unchecked.text };
+			});
 	}
 
 	/**

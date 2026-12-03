@@ -264,6 +264,14 @@
 			"find": "call.bare && listed(entries, call.name)",
 			"replace": "listed(entries, call.name)",
 			"note": "a call on an expression that is no name (`make().load(...)`) is matched by its bare member name, so a listed `cpp.Prime.load` exempts every `load` written on such a receiver"
+		},
+		{
+			"name": "M-RTS-SPLICE-UNBUILT",
+			"type": "anyparse.check.common.literals.RedundantToString",
+			"method": "collapse",
+			"find": "build?.interpolated(reference)",
+			"replace": "reference",
+			"note": "the receiver is written back without the splice the grammar builds, so a grammar that builds none still gets a splice edit"
 		}
 	]
 }
