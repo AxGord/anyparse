@@ -4491,6 +4491,30 @@
 			"find": "macro $empty ? $v{ints[1]} : $v{ints[0]}",
 			"replace": "macro $v{ints[0]}",
 			"note": "an empty block weighs as a non-empty one, too heavy to join"
+		},
+		{
+			"name": "M-SWITCH-SUBJECT-IDENT-SPLICE-STRIPPED",
+			"type": "anyparse.macro.WriterRefLeadLowering",
+			"method": "switchParensStripCond",
+			"find": " && _sc != 'DollarIdentExpr'",
+			"replace": "",
+			"note": "a `$x` switch subject loses its parens under remove, so a macro-quoted `switch ($x) {` is written `switch $x {` and reads as the reification `$x{...}`"
+		},
+		{
+			"name": "M-SWITCH-SUBJECT-REIF-SPLICE-STRIPPED",
+			"type": "anyparse.macro.WriterRefLeadLowering",
+			"method": "switchParensStripCond",
+			"find": " && _sc != 'DollarReifExpr'",
+			"replace": "",
+			"note": "a `$e{x}` switch subject loses its parens under remove"
+		},
+		{
+			"name": "M-SWITCH-SUBJECT-BLOCK-SPLICE-STRIPPED",
+			"type": "anyparse.macro.WriterRefLeadLowering",
+			"method": "switchParensStripCond",
+			"find": " && _sc != 'DollarBlockExpr'",
+			"replace": "",
+			"note": "a `${e}` switch subject loses its parens under remove"
 		}
 	]
 }

@@ -60,15 +60,17 @@ final class WriterRefLeadLowering {
 	/**
 	 * ω-switch-subject-parens: the runtime condition under which the switch
 	 * subject's parens are dropped — the `dropSwitchSubjectParens` knob is on
-	 * AND the subject is not a leading-brace expression (object literal / block,
-	 * kept so a brace-first subject never abuts the cases brace). Shared by the
+	 * AND the subject is neither a leading-brace expression (object literal /
+	 * block, kept so a brace-first subject never abuts the cases brace) nor a
+	 * reification splice (`$x`, `$e{x}`, `${e}`: a bare `switch $x {` reads as
+	 * the reification `$x{...}` inside a `macro` quote). Shared by the
 	 * `@:lead('(')` and `@:trail(')')` emit sites of `HxSwitchStmt.expr`
 	 * (`@:fmt(switchSubjectParensStrip)`).
 	 */
 	private static function switchParensStripCond(fieldAccess: Expr): Expr {
 		return macro opt.dropSwitchSubjectParens && {
 			final _sc: String = Type.enumConstructor(cast $fieldAccess);
-			_sc != 'ObjectLit' && _sc != 'BlockExpr';
+			_sc != 'ObjectLit' && _sc != 'BlockExpr' && _sc != 'DollarIdentExpr' && _sc != 'DollarReifExpr' && _sc != 'DollarBlockExpr';
 		};
 	}
 
