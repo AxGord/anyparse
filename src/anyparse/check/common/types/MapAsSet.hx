@@ -5,6 +5,7 @@ import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.LintConfig;
 import anyparse.check.common.loops.MapValueScan;
+import anyparse.query.Constructs;
 import anyparse.query.IndexScope;
 import anyparse.query.MemberWriteScan;
 import anyparse.query.ParseGate;
@@ -30,7 +31,10 @@ private typedef GrowthQuery = {
 	final constructor: Null<String>;
 };
 
-/** What `rewriteSet` respells in one file: the set's name, its key type and written type, and the project's set type. */
+/**
+ * What `rewriteSet` respells in one file: the set's name, its key type and written type, the project's set type, and the
+ * grammar's builder of each respelled construct.
+ */
 private typedef SetRewrite = {
 	final source: String;
 	final seams: ValueSeams;
@@ -39,11 +43,13 @@ private typedef SetRewrite = {
 	final key: String;
 	final written: String;
 	final setName: String;
+	final build: Null<Constructs>;
 };
 
 /**
  * What the rewrite of one file needs from the project: the file and the index its names resolve against, the configured
- * set type and bit-set type (null for a project that names none), and how a configured type is spelled in the file.
+ * set type and bit-set type (null for a project that names none), how a configured type is spelled in the file, and the
+ * grammar's builder of the rewrite, null when it builds none.
  */
 private typedef SetProject = {
 	final file: String;
@@ -51,6 +57,7 @@ private typedef SetProject = {
 	final set: Null<String>;
 	final bits: Null<String>;
 	final spell: (String) -> String;
+	final build: Null<Constructs>;
 };
 
 /**
@@ -103,6 +110,9 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 	/** The key types a native set compares as `Map` does; an enum value is structural in `Map` and by identity in a native set. */
 	private static final SET_KEY_TYPES: Array<String> = ['String', 'Int'];
 
+	/** The member a native set stores a key with. */
+	private static final ADD_METHOD: String = 'add';
+
 	/** The linter's per-file config resolver (the `set` option), or null to read each file's chain from disk. */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
 
@@ -135,7 +145,8 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 			index: index,
 			set: setType,
 			bits: bitsType,
-			spell: spelling -> printer.print(spelling).text
+			spell: spelling -> printer.print(spelling).text,
+			build: plugin.constructs()
 		};
 		final out: Array<{ span: Span, text: String }> = [];
 		final written: Map<Int, String> = provider == null ? [] : provider.declaredTypeSources(source);
@@ -196,7 +207,8 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 					index: index,
 					set: setType,
 					bits: bitsType,
-					spell: spelling -> spelling
+					spell: spelling -> spelling,
+					build: plugin.constructs()
 				};
 				// A set of enum values is a bit set, grown or not; where the bit set cannot take the rewrite the set is advised as before.
 				if (
@@ -315,7 +327,8 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 			member: shape.fieldDeclKinds?.contains(decl.kind) ?? false,
 			key: keyType,
 			written: typeText,
-			setName: targetName
+			setName: targetName,
+			build: project.build
 		};
 		// The target is spelled (and its import queued) only for a rewrite that holds, so a dry run decides first.
 		final dry: Null<String> = respell(root, null, -1, null, -1, site, []);
@@ -327,7 +340,8 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 			member: site.member,
 			key: keyType,
 			written: typeText,
-			setName: project.spell(targetName)
+			setName: project.spell(targetName),
+			build: project.build
 		};
 		return respell(root, null, -1, null, -1, spelled, edits);
 	}
@@ -367,12 +381,9 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 		final key: Null<Span> = parent.children[1].span;
 		final receiver: Null<Span> = node.span;
 		final span: Null<Span> = target?.span;
-		if (target == null || target.kind != seams.assignKind || grandSlot != 0 || key == null || receiver == null || span == null)
-			return 'an index read answers Null<Bool>, which has() does not';
-		edits.push(
-			{ span: span, text: '${site.source.substring(receiver.from, receiver.to)}.add(${site.source.substring(key.from, key.to)})' }
-		);
-		return null;
+		return target == null || target.kind != seams.assignKind || grandSlot != 0 || key == null || receiver == null || span == null
+			? 'an index read answers Null<Bool>, which has() does not'
+			: respellStore(site, span, receiver, key, edits);
 	}
 
 	/** `m.set(k, true)` becomes `m.add(k)`, `m.exists(k)` becomes `m.has(k)`; `remove` and `clear` read the same. */
@@ -391,7 +402,7 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 		final key: Null<Span> = call.children[1]?.span;
 		final value: Null<Span> = call.children[2]?.span;
 		if (method != MapValueScan.SET_METHOD || key == null || value == null) return '${method}() has no equal on the set type';
-		edits.push({ span: new Span(nameAt, accessSpan.to), text: 'add' });
+		edits.push({ span: new Span(nameAt, accessSpan.to), text: ADD_METHOD });
 		edits.push({ span: new Span(key.to, value.to), text: '' });
 		return null;
 	}
@@ -406,7 +417,9 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 		final end: Int = init?.span?.from ?? span.to;
 		final typeAt: Int = site.source.indexOf(site.written, span.from);
 		if (typeAt < 0 || typeAt + site.written.length > end) return 'the declared type is not written in the declaration';
-		edits.push({ span: new Span(typeAt, typeAt + site.written.length), text: '${site.setName}<${site.key}>' });
+		final type: Null<Built> = setTypeOf(site);
+		if (type == null) return 'the grammar writes no set type of the key type';
+		edits.push({ span: new Span(typeAt, typeAt + site.written.length), text: type.text });
 		return init == null ? null : respellInitialiser(init, site, edits);
 	}
 
@@ -419,7 +432,10 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 		final constructs: Bool = (init.kind == seams.newExprKind && SourceText.lastSegment(init.name ?? '') == MAP_TYPE)
 			|| (init.kind == seams.arrayLiteralKind && init.children.length == 0);
 		if (span == null || !constructs) return 'the map is built from something other than an empty construction';
-		edits.push({ span: span, text: 'new ${site.setName}<${site.key}>()' });
+		final type: Null<Built> = setTypeOf(site);
+		final created: Null<Built> = type == null ? null : site.build?.instantiation(type, []);
+		if (created == null) return 'the grammar makes no instance of the set type';
+		edits.push({ span: span, text: created.text });
 		return null;
 	}
 
@@ -520,6 +536,31 @@ final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAwa
 		return owner == null
 			|| (scope != null && MemberWriteScan.referencesConfinedToFile(owner, name, project.file, source, scope, plugin))
 			? null : 'a subtype or an @:access grantee in another file may read the member';
+	}
+
+	/** The project's set type of the map's keys, as the grammar writes a type applied to its arguments; null when it writes none. */
+	private static function setTypeOf(site: SetRewrite): Null<Built> {
+		final build: Null<Constructs> = site.build;
+		final set: Null<Built> = build?.typeRef(site.setName);
+		final key: Null<Built> = build?.typeRef(site.key);
+		return set == null || key == null ? null : build?.appliedType(set, [key]);
+	}
+
+	/**
+	 * The edit turning the store at `span` into the call storing the key at `key` into the set at `receiver`, both copied as
+	 * written; the reason it gets none when the grammar writes no such call.
+	 */
+	private static function respellStore(
+		site: SetRewrite, span: Span, receiver: Span, key: Span, edits: Array<{ span: Span, text: String }>
+	): Null<String> {
+		final build: Null<Constructs> = site.build;
+		final set: Null<Built> = build?.copied(site.source, receiver, Expression);
+		final stored: Null<Built> = build?.copied(site.source, key, Expression);
+		final adder: Null<Built> = set == null ? null : build?.qualified(set, ADD_METHOD);
+		final added: Null<Built> = adder == null || stored == null ? null : build?.call(adder, [stored]);
+		if (added == null) return 'the grammar writes no call storing the key';
+		edits.push({ span: span, text: added.text });
+		return null;
 	}
 
 }

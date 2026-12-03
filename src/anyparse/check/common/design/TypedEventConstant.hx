@@ -6,6 +6,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.common.design.ConfiguredTypes.OwnedMember;
 import anyparse.check.common.design.RuleDeclaration.EventSpec;
+import anyparse.query.Constructs;
 import anyparse.query.IndexScope;
 import anyparse.query.MemberKinds;
 import anyparse.query.NominalTypes;
@@ -142,6 +143,8 @@ final class TypedEventConstant extends RuleBase implements ConfigAware implement
 	/** The type parameters `typeAbstract` must declare: the event class goes in the one slot. */
 	private static inline final ABSTRACT_ARITY: Int = 1;
 
+	private static final DECLINE_UNWRITTEN: String = 'the grammar writes no event type of the enclosing type';
+
 	/** The linter's memoised per-file config resolver; null when run outside it. */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
 
@@ -211,20 +214,28 @@ final class TypedEventConstant extends RuleBase implements ConfigAware implement
 		final spec: Null<EventSpec> = specFor(file);
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		final resolved: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin) ?? index;
-		if (seams == null || spec == null || tree == null || resolved == null) return [];
+		final build: Null<Constructs> = plugin.constructs();
+		if (seams == null || spec == null || tree == null || resolved == null || build == null) return [];
 		final abstractType: Null<ResolvedType> = ConfiguredTypes.resolve(resolved, spec.typeAbstract);
 		final info: Null<FileInfo> = resolved.fileInfo(file);
 		final simple: String = SourceText.lastSegment(spec.typeAbstract);
 		final inScope: Null<ResolvedType> = info == null ? null : resolved.refs.resolveTypeRef(simple, info);
-		final spelled: String = abstractType != null && inScope != null && ConfiguredTypes.same(resolved, inScope, abstractType)
-			? simple : spec.typeAbstract;
+		final spelled: Null<Built> = build.typeRef(
+			abstractType != null && inScope != null && ConfiguredTypes.same(resolved, inScope, abstractType) ? simple : spec.typeAbstract
+		);
 		final out: Array<FixEdit> = [];
 		for (v in violations) {
 			final span: Null<Span> = v.span;
 			if (span == null || !typesAMember(tree, span, seams)) continue;
 			final typeSpan: Span = span;
-			final owner: Null<String> = TypeResolver.enclosingTypeName(tree, typeSpan);
-			if (owner != null) out.push({ span: typeSpan, text: '$spelled<$owner>' });
+			final ownerName: Null<String> = TypeResolver.enclosingTypeName(tree, typeSpan);
+			if (ownerName == null) continue;
+			final owner: Null<Built> = build.typeRef(ownerName);
+			final typed: Null<Built> = spelled == null || owner == null ? null : build.appliedType(spelled, [owner]);
+			if (typed == null)
+				v.declineReason = DECLINE_UNWRITTEN
+			else
+				out.push({ span: typeSpan, text: typed.text });
 		}
 		return out;
 	}

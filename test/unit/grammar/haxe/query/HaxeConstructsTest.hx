@@ -425,10 +425,7 @@ class HaxeConstructsTest extends Test {
 		Assert.equals('new pkg.Point()', build.instantiation(sure(build.typeRef('pkg.Point')), [])?.text);
 		Assert.equals(Expression, build.instantiation(sure(build.typeRef('Point')), [])?.kind);
 		Assert.isNull(build.instantiation(copied(build, 'Point'), []), 'an expression is no type reference');
-		Assert.isNull(
-			build.instantiation(sure(build.typeRef('Map<String, Int>')), []),
-			'a generic type is refused, never built without its type arguments'
-		);
+		Assert.isNull(build.instantiation(sure(build.typeRef('Int -> Void')), []), 'a function type makes no instance');
 		Assert.isNull(build.instantiation(sure(build.typeRef('Point')), [sure(build.typeRef('Int'))]), 'a type reference is no argument');
 	}
 
@@ -1082,6 +1079,40 @@ class HaxeConstructsTest extends Test {
 		Assert.equals(':Map<String,Int>', build.withReturnType(0, sure(build.typeRef('Map<String,Int>')))?.text);
 		Assert.isNull(build.withReturnType(13, copied(build, 'a')), 'an expression is no type');
 		Assert.isNull(refusingFragments().withReturnType(13, sure(build.typeRef('Void'))), 'a grammar that declares no result');
+	}
+
+	/** An instance of a generic type comes with the type arguments its type is written with, never without them. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-INSTANTIATION-TYPE-ARGUMENTS')
+	public function testAGenericInstanceKeepsItsTypeArguments(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('new Map<String, Int>()', build.instantiation(sure(build.typeRef('Map<String, Int>')), [])?.text);
+		final set: Built = sure(build.appliedType(sure(build.typeRef('pkg.Set')), [sure(build.typeRef('String'))]));
+		Assert.equals('new pkg.Set<String>(a)', build.instantiation(set, [copied(build, 'a')])?.text);
+	}
+
+	/** A type applied to its arguments is the type written with them in order, a type reference itself. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-APPLIED-TYPE-ARGUMENTS')
+	public function testATypeIsAppliedToItsArguments(): Void {
+		final build: Constructs = constructs();
+		final string: Built = sure(build.typeRef('String'));
+		final applied: Null<Built> = build.appliedType(sure(build.typeRef('ev.EventType')), [sure(build.typeRef('ModalEvent'))]);
+		Assert.equals('ev.EventType<ModalEvent>', applied?.text);
+		Assert.equals(TypeExpr, applied?.kind);
+		Assert.equals('Map<String, Int>', build.appliedType(sure(build.typeRef('Map')), [string, sure(build.typeRef('Int'))])?.text);
+		Assert.isNull(build.appliedType(sure(build.typeRef('Map<String, Int>')), [string]), 'a type already applied');
+		Assert.isNull(build.appliedType(copied(build, 'Set'), [string]), 'an expression is no type');
+		Assert.isNull(build.appliedType(sure(build.typeRef('Set')), [copied(build, 'a')]), 'an expression is no type argument');
+		Assert.isNull(refusingFragments().appliedType(sure(build.typeRef('Set')), [string]), 'a grammar that applies no type');
+	}
+
+	/** A type applied to no argument is no applied type: the bare type is already its own reference. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-APPLIED-TYPE-EMPTY')
+	public function testATypeIsAppliedToAtLeastOneArgument(): Void {
+		final build: Constructs = constructs();
+		Assert.isNull(build.appliedType(sure(build.typeRef('Set')), []));
 	}
 
 	private static function constructs(): Constructs {

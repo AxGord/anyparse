@@ -454,18 +454,22 @@ final class HaxeNodes {
 	}
 
 	/**
-	 * The construction of a new instance of the type named `type` with `args`; null when `type` is no plain, possibly dotted,
-	 * type name.
+	 * The construction of a new instance of the type named `type`, applied to `params` when there are any, with `args`; null
+	 * when `type` is no plain, possibly dotted, type name.
 	 */
-	public static function newExpr(type: String, args: Array<HxExprT>): Null<HxExprT> {
+	public static function newExpr(type: String, params: Array<HxTypeT>, args: Array<HxExprT>): Null<HxExprT> {
 		final name: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, type);
 		if (name == null) return null;
-		final created: HxExprT = Converters.rawToPaired_HxExpr(
-			HxExpr.NewExpr({ type: (name: String), params: null, args: [ for (_ in args) HxExpr.BoolLit(true) ] })
-		);
+		final created: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.NewExpr({
+			type: (name: String),
+			params: params.length == 0 ? null : [ for (_ in params) HxType.DollarType('_') ],
+			args: [ for (_ in args) HxExpr.BoolLit(true) ]
+		}));
 		switch created {
 			case NewExpr(expr):
 				for (i => arg in args) expr.args[i].node = arg;
+				final written: Null<Array<HxTypeT>> = expr.params;
+				if (written != null) for (i => param in params) written[i] = param;
 			case _:
 		}
 		return created;

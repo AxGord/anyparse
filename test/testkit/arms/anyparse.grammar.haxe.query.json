@@ -1102,6 +1102,30 @@
 			"find": "type.text + written.substring(first.to, args[1].span.from)",
 			"replace": "type.text",
 			"note": "the separator after the new first argument is dropped, so it runs into the argument already written"
+		},
+		{
+			"name": "M-CONSTRUCTS-INSTANTIATION-TYPE-ARGUMENTS",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "instantiation",
+			"find": "[ for (arg in ref.params ?? []) arg.type ]",
+			"replace": "[]",
+			"note": "an instance of a generic type drops the type arguments its type is written with, so new Set<String>() becomes new Set()"
+		},
+		{
+			"name": "M-CONSTRUCTS-APPLIED-TYPE-ARGUMENTS",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "appliedType",
+			"find": "HaxeNodes.namedTypeOf(type.text, params)",
+			"replace": "HaxeNodes.namedTypeOf(type.text, [])",
+			"note": "a type applied to its arguments comes back bare, so Set of String is written Set"
+		},
+		{
+			"name": "M-CONSTRUCTS-APPLIED-TYPE-EMPTY",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "appliedType",
+			"find": "type.kind == TypeExpr && args.length > 0",
+			"replace": "type.kind == TypeExpr",
+			"note": "a type applied to no argument is answered with the bare type instead of being refused"
 		}
 	]
 }

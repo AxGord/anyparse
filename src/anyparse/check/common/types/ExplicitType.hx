@@ -6,6 +6,7 @@ import anyparse.check.Check.TypeOracle;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.common.types.LiteralInfer.AnnotationSite;
 import anyparse.check.scan.EnumAbstractForms;
+import anyparse.query.Constructs;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.MemberKinds;
 import anyparse.query.NodeTokens;
@@ -38,6 +39,20 @@ private enum ReturnProof {
 
 }
 
+/** Which declared type an annotation of `ExplicitType` is: the role decides the token the grammar leads it in with. */
+private enum Ascribed {
+
+	/** A function's result. */
+	Result;
+
+	/** A parameter's type. */
+	Parameter;
+
+	/** A field's type. */
+	Variable;
+
+}
+
 /** What `ExplicitType`'s `macro`-function pass reads per file; `printer` is made on the first annotation. */
 private typedef MacroSeams = {
 	final source: String;
@@ -48,6 +63,7 @@ private typedef MacroSeams = {
 	final flagged: Map<String, Violation>;
 	final file: String;
 	var printer: Null<TypeRefPrinter>;
+	final build: Null<Constructs>;
 }
 
 /**
@@ -84,6 +100,9 @@ private typedef ReturnSeams = {
 	/** This file's type-parameter names per declaring span (`TypeInfoProvider.typeParamNames`). */
 	final typeParams: Map<Int, Array<String>>;
 
+	/** The grammar's builder of each annotation; null when it builds none. */
+	final build: Null<Constructs>;
+
 };
 
 /**
@@ -97,6 +116,7 @@ private typedef InheritedSeams = {
 	final file: String;
 	final functions: Array<String>;
 	final params: Array<String>;
+	final build: Null<Constructs>;
 };
 
 /**
@@ -151,6 +171,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	private static final MACRO_RETURN_TYPE: String = 'haxe.macro.Expr';
 
 	private static final DECLINE_NO_SLOT: String = 'no slot after the name takes the annotation';
+	private static final DECLINE_UNWRITTEN: String = 'the grammar writes no annotation of the type into the declaration';
 
 	public function new() {
 		super('explicit-type', 'a member field, parameter, or return type without an explicit type annotation', RuleCategory.Types);
@@ -189,7 +210,8 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 			printer: printer,
 			oracle: oracle,
 			regions: plugin.lexicalRegions(source),
-			typeParams: RunScan.typeParamNamesOf(plugin, source)
+			typeParams: RunScan.typeParamNamesOf(plugin, source),
+			build: plugin.constructs()
 		};
 		final macroKind: Null<String> = shape.macroModifierKind;
 		final boundary: QueryNode -> Bool = c -> members.contains(c.kind);
@@ -249,14 +271,15 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final fields: Array<String> = shape.fieldDeclKinds ?? [];
 		final params: Array<String> = shape.paramKinds ?? [];
 		final fixable: Array<String> = fields.concat(params);
+		final build: Null<Constructs> = plugin.constructs();
 		return fixable.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
 			final edits: Array<{ span: Span, text: String }> = [];
-			collectInitializerEdits(tree, source, violations, shape, plugin, fixable, edits);
+			collectInitializerEdits(tree, source, violations, shape, plugin, build, fixable, edits);
 			final memberKinds: Array<String> = shape.memberDeclKinds ?? [];
 			final functions: Array<String> = [ for (k in memberKinds) if (!fields.contains(k)) k ];
-			collectVoidReturnEdits(tree, source, shape, violations, functions, memberKinds, edits);
-			collectInheritedParamEdits(tree, source, violations, plugin, index, functions, params, edits);
-			collectMacroReturnEdits(tree, source, violations, plugin, index, functions, memberKinds, edits);
+			collectVoidReturnEdits(tree, source, shape, build, violations, functions, memberKinds, edits);
+			collectInheritedParamEdits(tree, source, violations, plugin, build, index, functions, params, edits);
+			collectMacroReturnEdits(tree, source, violations, plugin, build, index, functions, memberKinds, edits);
 			recordStructuralDeclines(violations, edits);
 			return edits;
 		});
@@ -339,7 +362,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final nameAt: Int = OccurrenceScan.activeCodeIdentTokenOffset(s.source, span, name, s.regions);
 		return nameAt < 0
 			? decline(v, DECLINE_NO_NAME)
-			: annotation(s, v, s.oracle.returnType(s.file, span, name, nameAt + name.length), at, methodProof(s, fn), false);
+			: annotation(s, v, s.oracle.returnType(s.file, span, name, nameAt + name.length), at, methodProof(s, fn), false, Result);
 	}
 
 	/** The oracle-assisted edits for the flagged return type and parameters of the function `fn`. */
@@ -367,7 +390,9 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final at: Int = param.children.length > 0 ? LiteralInfer.insertPoint(param, param.children[0], s.source) : nameAt + name.length;
 		return at < 0
 			? decline(v, DECLINE_NO_SLOT)
-			: annotation(s, v, s.oracle.paramType(s.file, fnSpan, fnName, index, name, nameAt + name.length), at, methodProof(s, fn), true);
+			: annotation(
+				s, v, s.oracle.paramType(s.file, fnSpan, fnName, index, name, nameAt + name.length), at, methodProof(s, fn), true, Parameter
+			);
 	}
 
 	/** The annotation edit for the flagged field `field`, or null when any gate fails (the finding's `declineReason` says which). */
@@ -383,7 +408,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 			: bareFieldInsertPoint(s.source, nameAt + name.length, span.to);
 		return at < 0
 			? decline(v, DECLINE_NO_SLOT)
-			: annotation(s, v, s.oracle.fieldType(s.file, span, name, nameAt + name.length), at, null, true);
+			: annotation(s, v, s.oracle.fieldType(s.file, span, name, nameAt + name.length), at, null, true, Variable);
 	}
 
 	/**
@@ -392,7 +417,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * a parameter or field is a binding exactly as a local is, while a return type may legitimately say `Void`.
 	 */
 	private static function annotation(
-		s: ReturnSeams, v: Violation, answer: OracleType, at: Int, methodName: Null<String>, admissible: Bool
+		s: ReturnSeams, v: Violation, answer: OracleType, at: Int, methodName: Null<String>, admissible: Bool, role: Ascribed
 	): Null<FixEdit> {
 		final raw: String = switch answer {
 			case Typed(type): type;
@@ -402,9 +427,10 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final mark: Int = s.printer.pendingImportMark();
 		final normalized: Null<String> = LiteralInfer.normalizeWith(raw, s.printer, MAX_ANON_LEN, site, at);
 		final norm: Null<String> = admissible ? LiteralInfer.admissibleLocal(normalized, s.printer) : normalized;
-		if (norm != null) return { span: new Span(at, at), text: ':$norm' };
+		final edit: Null<FixEdit> = norm == null ? null : ascribed(s.build, role, at, norm);
+		if (edit != null) return edit;
 		s.printer.rollbackPendingImports(mark);
-		return decline(v, LiteralInfer.unwritableReason(raw, MAX_ANON_LEN, site, admissible));
+		return decline(v, norm == null ? LiteralInfer.unwritableReason(raw, MAX_ANON_LEN, site, admissible) : DECLINE_UNWRITTEN);
 	}
 
 	/**
@@ -513,14 +539,16 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * ends at the previous member declaration.
 	 */
 	private static function collectVoidReturnEdits(
-		tree: QueryNode, source: String, shape: RefShape, violations: Array<Violation>, functions: Array<String>, members: Array<String>,
-		edits: Array<{ span: Span, text: String }>
+		tree: QueryNode, source: String, shape: RefShape, build: Null<Constructs>, violations: Array<Violation>, functions: Array<String>,
+		members: Array<String>, edits: Array<{ span: Span, text: String }>
 	): Void {
 		final valueReturns: Array<String> = shape.valueReturnKinds ?? [];
 		if (functions.length == 0 || valueReturns.length == 0) return;
 		final blockBody: Null<String> = shape.blockBodyKind;
-		if (blockBody == null) return;
+		final voidType: Null<String> = shape.voidTypeName;
+		if (blockBody == null || voidType == null) return;
 		final blockBodyKind: String = blockBody;
+		final nothing: String = voidType;
 		final stop: Array<String> = (shape.localFunctionKinds ?? []).concat(shape.lambdaKinds ?? []);
 		final throwKinds: Array<String> = shape.throwKinds ?? [];
 		final macroKind: Null<String> = shape.macroModifierKind;
@@ -529,7 +557,8 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 
 		function editVoid(fn: QueryNode): Void {
 			final span: Null<Span> = fn.span;
-			if (span == null || !flagged.exists('${span.from}:${span.to}')) return;
+			final v: Null<Violation> = span == null ? null : flagged['${span.from}:${span.to}'];
+			if (v == null) return;
 			final body: Null<QueryNode> = fn.children.find(c -> c.kind == blockBodyKind);
 			// A throw in the function's own scope makes its return type unify with any type
 			// (a caller may use the call as a value), so `: Void` would be unsound — leave it
@@ -541,7 +570,12 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 			)
 				return;
 			final at: Int = voidInsertPoint(fn, body, source);
-			if (at >= 0) edits.push({ span: new Span(at, at), text: ':Void' });
+			if (at < 0) return;
+			final edit: Null<FixEdit> = ascribed(build, Result, at, nothing);
+			if (edit == null)
+				v.declineReason = DECLINE_UNWRITTEN
+			else
+				edits.push(edit);
 		}
 
 		function walk(node: QueryNode): Void {
@@ -563,8 +597,8 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * structural types it and the oracle cannot.
 	 */
 	private static function collectMacroReturnEdits(
-		tree: QueryNode, source: String, violations: Array<Violation>, plugin: GrammarPlugin, index: Null<SymbolIndex>,
-		functions: Array<String>, members: Array<String>, edits: Array<{ span: Span, text: String }>
+		tree: QueryNode, source: String, violations: Array<Violation>, plugin: GrammarPlugin, build: Null<Constructs>,
+		index: Null<SymbolIndex>, functions: Array<String>, members: Array<String>, edits: Array<{ span: Span, text: String }>
 	): Void {
 		final shape: RefShape = plugin.refShape();
 		final macroKind: Null<String> = shape.macroModifierKind;
@@ -577,7 +611,8 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 			shape: shape,
 			flagged: RunScan.findingsBySpan(violations),
 			file: violations[0].file,
-			printer: null
+			printer: null,
+			build: build
 		};
 		final boundary: QueryNode -> Bool = c -> members.contains(c.kind);
 		final own: Array<FixEdit> = [];
@@ -622,7 +657,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final type: Null<String> = LiteralInfer.normalizeWith(MACRO_RETURN_TYPE, printer, MAX_ANON_LEN, site, at);
 		return type == null
 			? decline(v, LiteralInfer.unwritableReason(MACRO_RETURN_TYPE, MAX_ANON_LEN, site, false))
-			: { span: new Span(at, at), text: ':$type' };
+			: ascribed(s.build, Result, at, type) ?? decline(v, DECLINE_UNWRITTEN);
 	}
 
 	/**
@@ -723,8 +758,8 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 *   compute from a check's `fix`.
 	 */
 	private static function collectInheritedParamEdits(
-		tree: QueryNode, source: String, violations: Array<Violation>, plugin: GrammarPlugin, index: Null<SymbolIndex>,
-		functions: Array<String>, params: Array<String>, edits: Array<{ span: Span, text: String }>
+		tree: QueryNode, source: String, violations: Array<Violation>, plugin: GrammarPlugin, build: Null<Constructs>,
+		index: Null<SymbolIndex>, functions: Array<String>, params: Array<String>, edits: Array<{ span: Span, text: String }>
 	): Void {
 		if (index == null || functions.length == 0 || params.length == 0 || violations.length == 0) return;
 		// Re-bound to a non-null local: strict null-safety narrowing does not reach a struct literal.
@@ -733,17 +768,14 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		final fi: Null<FileInfo> = idx.fileInfo(file);
 		if (fi == null) return;
 		final owners: Array<TypeDeclInfo> = fi.types;
-		final flagged: Map<String, Bool> = [];
-		for (v in violations) {
-			final vs: Null<Span> = v.span;
-			if (vs != null) flagged['${vs.from}:${vs.to}'] = true;
-		}
+		final flagged: Map<String, Violation> = RunScan.findingsBySpan(violations);
 		final seams: InheritedSeams = {
 			idx: idx,
 			plugin: plugin,
 			file: file,
 			functions: functions,
-			params: params
+			params: params,
+			build: build
 		};
 
 		function visit(node: QueryNode): Void {
@@ -765,17 +797,23 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 */
 	private static function paramEdit(
 		s: InheritedSeams, owner: TypeDeclInfo, method: String, own: Array<QueryNode>, i: Int, source: String,
-		edits: Array<{ span: Span, text: String }>, flagged: Map<String, Bool>
+		edits: Array<{ span: Span, text: String }>, flagged: Map<String, Violation>
 	): Void {
 		final node: QueryNode = own[i];
 		final span: Null<Span> = node.span;
-		if (span == null || !flagged.exists('${span.from}:${span.to}')) return;
+		final v: Null<Violation> = span == null ? null : flagged['${span.from}:${span.to}'];
+		if (span == null || v == null) return;
 		for (e in edits) if (e.span.from >= span.from && e.span.from <= span.to) return;
 		final found: Null<InheritedParam> = inheritedParam(s, owner, method, i, node.kind);
 		if (found == null) return;
 		if (!typeUsableFrom(s, found.text, found.file)) return;
 		final at: Int = node.children.length > 0 ? LiteralInfer.insertPoint(node, node.children[0], source) : span.to;
-		if (at >= 0) edits.push({ span: new Span(at, at), text: ':${found.text}' });
+		if (at < 0) return;
+		final edit: Null<FixEdit> = ascribed(s.build, Parameter, at, found.text);
+		if (edit == null)
+			v.declineReason = DECLINE_UNWRITTEN
+		else
+			edits.push(edit);
 	}
 
 	/** The index entry of the type declaration of `tree` holding `span` (`TypeResolver.enclosingTypeDeclAt`), or null. */
@@ -905,8 +943,8 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 	 * field/param index, so they fall through to the Void pass.
 	 */
 	private static function collectInitializerEdits(
-		tree: QueryNode, source: String, violations: Array<Violation>, shape: RefShape, plugin: GrammarPlugin, fixable: Array<String>,
-		edits: Array<{ span: Span, text: String }>
+		tree: QueryNode, source: String, violations: Array<Violation>, shape: RefShape, plugin: GrammarPlugin, build: Null<Constructs>,
+		fixable: Array<String>, edits: Array<{ span: Span, text: String }>
 	): Void {
 		final byKey: Map<String, QueryNode> = [];
 		MemberKinds.indexNodesByKind(tree, fixable, byKey);
@@ -914,6 +952,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 		// so compute it lazily and cache it — a fix whose violations key nothing into `byKey`,
 		// or whose initializers are never casts, never pays for it.
 		final castTargets: () -> Map<Int, String> = TypeInfoMemo.castTargetSources(RunScan.typeInfoOf(plugin), source);
+		final params: Array<String> = shape.paramKinds ?? [];
 		for (v in violations) {
 			final span: Null<Span> = v.span;
 			if (span == null) continue;
@@ -922,8 +961,25 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 			final typeSource: Null<String> = LiteralInfer.inferType(node.children[0], source, shape, castTargets);
 			if (typeSource == null) continue;
 			final at: Int = LiteralInfer.insertPoint(node, node.children[0], source);
-			if (at >= 0) edits.push({ span: new Span(at, at), text: ':$typeSource' });
+			if (at < 0) continue;
+			final edit: Null<FixEdit> = ascribed(build, params.contains(node.kind) ? Parameter : Variable, at, typeSource);
+			if (edit == null)
+				v.declineReason = DECLINE_UNWRITTEN
+			else
+				edits.push(edit);
 		}
+	}
+
+	/** The annotation of the type `spelled` at `at` as `role` declares it, the way the grammar writes it; null when it writes none. */
+	private static function ascribed(build: Null<Constructs>, role: Ascribed, at: Int, spelled: String): Null<FixEdit> {
+		final type: Null<Built> = build?.typeRef(spelled);
+		return type == null || build == null
+			? null
+			: switch role {
+				case Result: build.withReturnType(at, type);
+				case Parameter: build.withParameterType(at, type);
+				case Variable: build.withVariableType(at, type);
+			};
 	}
 
 }

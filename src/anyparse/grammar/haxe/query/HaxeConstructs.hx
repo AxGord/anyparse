@@ -534,7 +534,13 @@ final class HaxeConstructs implements Constructs {
 
 	public function instantiation(type: Built, args: Array<Built>): Null<Built> {
 		final nodes: Null<Array<HxExprT>> = expressions(args);
-		final created: Null<HxExprT> = type.kind == TypeExpr && nodes != null ? HaxeNodes.newExpr(type.text, nodes) : null;
+		final read: Null<HxTypeT> = type.kind == TypeExpr && nodes != null ? HaxeNodes.typeOf(type.text) : null;
+		final created: Null<HxExprT> = read == null || nodes == null
+			? null
+			: switch read {
+				case Named(ref): HaxeNodes.newExpr(ref.name, [ for (arg in ref.params ?? []) arg.type ], nodes);
+				case _: null;
+			};
 		return created == null ? null : expressed(created, HaxeParseBack.INSTANTIATION);
 	}
 
@@ -763,6 +769,12 @@ final class HaxeConstructs implements Constructs {
 	public function absent(): Null<Built> {
 		final kind: Null<String> = _plugin.refShape().nullLiteralKind;
 		return kind == null ? null : expressed(HaxeOperatorNodes.nullExpr(), [kind]);
+	}
+
+	public function appliedType(type: Built, args: Array<Built>): Null<Built> {
+		final params: Null<Array<HxTypeT>> = type.kind == TypeExpr && args.length > 0 ? typesOf(args) : null;
+		final applied: Null<HxTypeT> = params == null ? null : HaxeNodes.namedTypeOf(type.text, params);
+		return applied == null ? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(applied), TypeExpr);
 	}
 
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */

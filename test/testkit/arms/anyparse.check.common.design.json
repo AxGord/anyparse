@@ -2489,6 +2489,14 @@
 			"find": "if (pushed && setters.exists(s -> s.pushed == null))",
 			"replace": "if (false)",
 			"note": "a slot one caller stores and another accumulates is folded with one of the two typings"
+		},
+		{
+			"name": "M-TEC-APPLIED-TYPE-UNBUILT",
+			"type": "anyparse.check.common.design.TypedEventConstant",
+			"method": "fix",
+			"find": "build.appliedType(spelled, [owner])",
+			"replace": "build.typeRef(spelled.text + '<' + owner.text + '>')",
+			"note": "the event type over the class is spelled by the rule instead of asked of the grammar, so a grammar that applies no type still gets the retype"
 		}
 	]
 }

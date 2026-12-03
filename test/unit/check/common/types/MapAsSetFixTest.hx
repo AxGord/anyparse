@@ -2,6 +2,7 @@ package unit.check.common.types;
 
 import anyparse.check.LintConfig;
 import anyparse.check.common.types.MapAsSet;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `map-as-set` fix under a project that names its set type: a set that GROWS is respelled to that type, a project without
@@ -106,6 +107,20 @@ class MapAsSetFixTest extends Test {
 			+ '\t\treturn seen.exists(k) && this.seen.exists(k);\n\t}\n}';
 		Assert.equals(src, CheckFixture.fixedUnder(new MapAsSet(), src, CONFIG));
 		Assert.equals(0, CheckFixture.fixRunUnder(new MapAsSet(), src, CONFIG).violations.length);
+	}
+
+	/** The set type is asked of the grammar: a grammar that applies no type to its key keeps the map, and the finding says why. */
+	@:pin('control')
+	@:killer('M-MAS-SET-TYPE-UNBUILT')
+	public function testASetTypeTheGrammarDoesNotWriteKeepsTheMap(): Void {
+		final rule: MapAsSet = new MapAsSet();
+		final source: String = wrap(growing());
+		final run: FixRun = CheckFixture.fixRunUnder(rule, source, CONFIG);
+		Assert.equals(1, run.violations.length);
+		Assert.isTrue(run.edits.length > 0, 'the real grammar writes the set');
+		final refusing: RefusingConstructsPlugin = new RefusingConstructsPlugin(RefusingConstructs.withoutFragments);
+		Assert.equals(0, CheckFixture.fixOf(rule, source, run.violations, refusing).length);
+		Assert.notNull(run.violations[0].declineReason, 'the finding says why it got no edit');
 	}
 
 	private static function growing(): String {

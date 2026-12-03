@@ -208,6 +208,13 @@ interface Constructs {
 	/** The type holding every value of `type` and the absent value. */
 	public function nullable(type: Built): Null<Built>;
 
+	/**
+	 * The type `type`, a bare named type reference, applied to `args`, each a type reference, in order; whether the named type
+	 * takes that many arguments is not checked. Null when `args` is empty, when `type` is no bare named type reference (a
+	 * function or structure type, or one already carrying type arguments), or when an argument is no type reference.
+	 */
+	public function appliedType(type: Built, args: Array<Built>): Null<Built>;
+
 	/** The member `name` of `owner`, a type or a value. */
 	public function qualified(owner: Built, name: String): Null<Built>;
 
@@ -379,8 +386,8 @@ interface Constructs {
 	public function property(member: Built): Null<Built>;
 
 	/**
-	 * A new instance of `type`, a type reference, made with `args`, each an expression. Null when `type` is generic: an
-	 * instance never comes without the type arguments its type states.
+	 * A new instance of `type`, a type reference, made with `args`, each an expression; the type arguments `type` is written
+	 * with are the instance's own. Null when `type` names no type an instance is made of.
 	 */
 	public function instantiation(type: Built, args: Array<Built>): Null<Built>;
 

@@ -513,6 +513,54 @@
 			"find": ": DECLINE_UNWRITTEN;",
 			"replace": ": null;",
 			"note": "a local the oracle typed but the grammar cannot annotate loses its reason, so the finding no longer says why it got no edit"
+		},
+		{
+			"name": "M-ET-ASCRIBED-RESULT-UNBUILT",
+			"type": "anyparse.check.common.types.ExplicitType",
+			"method": "ascribed",
+			"find": "case Result: build.withReturnType(at, type);",
+			"replace": "case Result: ({ span: new Span(at, at), text: type.text });",
+			"note": "the type of a function result is written after its name without asking the grammar, so a grammar that declares no type still gets an edit"
+		},
+		{
+			"name": "M-ET-ASCRIBED-VARIABLE-UNBUILT",
+			"type": "anyparse.check.common.types.ExplicitType",
+			"method": "ascribed",
+			"find": "case Variable: build.withVariableType(at, type);",
+			"replace": "case Variable: ({ span: new Span(at, at), text: type.text });",
+			"note": "the type of a field is written after its name without asking the grammar, so a grammar that declares no type still gets an edit"
+		},
+		{
+			"name": "M-ET-ASCRIBED-PARAMETER-UNBUILT",
+			"type": "anyparse.check.common.types.ExplicitType",
+			"method": "ascribed",
+			"find": "case Parameter: build.withParameterType(at, type);",
+			"replace": "case Parameter: ({ span: new Span(at, at), text: type.text });",
+			"note": "the type of a parameter is written after its name without asking the grammar, so a grammar that declares no type still gets an edit"
+		},
+		{
+			"name": "M-ET-UNWRITTEN-REASON",
+			"type": "anyparse.check.common.types.ExplicitType",
+			"method": "collectInitializerEdits",
+			"find": "v.declineReason = DECLINE_UNWRITTEN",
+			"replace": "v.declineReason = null",
+			"note": "a field the grammar cannot annotate is told no structural rule names its type, instead of that the grammar wrote no annotation"
+		},
+		{
+			"name": "M-MAS-SET-TYPE-UNBUILT",
+			"type": "anyparse.check.common.types.MapAsSet",
+			"method": "setTypeOf",
+			"find": "build?.appliedType(set, [key])",
+			"replace": "build?.typeRef(site.setName + '<' + site.key + '>')",
+			"note": "the set type is spelled by the rule instead of asked of the grammar, so a grammar that applies no type still gets the rewrite"
+		},
+		{
+			"name": "M-ET-VOID-UNWRITTEN-REASON",
+			"type": "anyparse.check.common.types.ExplicitType",
+			"method": "collectVoidReturnEdits",
+			"find": "v.declineReason = DECLINE_UNWRITTEN",
+			"replace": "v.declineReason = null",
+			"note": "a function whose Void result the grammar cannot annotate is told no structural rule names its type, instead of that the grammar wrote no annotation"
 		}
 	]
 }

@@ -5,7 +5,9 @@ import anyparse.check.Linter;
 import anyparse.check.Severity;
 import anyparse.check.common.design.RuleDeclaration;
 import anyparse.check.common.design.TypedEventConstant;
+import anyparse.query.GrammarPlugin;
 import anyparse.runtime.Span;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `typed-event-constant` check: a `String` constant of an event class, used as a listener's or an event's type, is
@@ -199,6 +201,15 @@ class TypedEventConstantCheckTest extends Test {
 		], notes.map(n -> n.message));
 	}
 
+	/** The retype asks the grammar for the abstract applied to the event class: a grammar that applies no type gets no edit. */
+	@:pin('control')
+	@:killer('M-TEC-APPLIED-TYPE-UNBUILT')
+	public function testARetypeTheGrammarDoesNotWriteGetsNoEdit(): Void {
+		final files: Array<{ file: String, source: String }> = project('d.addEventListener(ModalEvent.CLOSE, onEvent);');
+		final refusing: RefusingConstructsPlugin = new RefusingConstructsPlugin(RefusingConstructs.withoutFragments);
+		Assert.same([], editTexts(files, 'app/ModalEvent.hx', refusing));
+	}
+
 	/** The fixture project: the event declarations first, then the user file whose `run` body is `body`. */
 	private function project(body: String): Array<{ file: String, source: String }> {
 		final main: String = 'package app;\n\nimport ev.Dispatcher;\nimport ev.Event;\n\nclass Main {\n\tpublic function new() {}\n\n'
@@ -229,8 +240,8 @@ class TypedEventConstantCheckTest extends Test {
 	}
 
 	/** The replacement texts of the fix for `file`'s own findings. */
-	private function editTexts(files: Array<{ file: String, source: String }>, file: String): Array<String> {
-		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+	private function editTexts(files: Array<{ file: String, source: String }>, file: String, ?grammar: GrammarPlugin): Array<String> {
+		final plugin: GrammarPlugin = grammar ?? new HaxeQueryPlugin();
 		final rule: TypedEventConstant = check(CONFIG);
 		final own: Array<Violation> = CheckFixture.violationsIn(rule, files, plugin, resolver(CONFIG)).filter(v -> v.file == file);
 		if (own.length == 0) return [];
