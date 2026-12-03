@@ -12,6 +12,7 @@ import sys.FileSystem;
 import testkit.MutationArms.ArmTable;
 import testkit.MutationArms.MutationArm;
 
+using StringTools;
 using Lambda;
 
 /**

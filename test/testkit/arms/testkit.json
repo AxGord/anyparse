@@ -116,6 +116,22 @@
 			"find": "Sys.putEnv(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(dir.path));",
 			"replace": "Sys.putEnv(ProcessSpawn.ANSWER_ENV, \"\");",
 			"note": "an engaged run names no answer module, so every hit of a plain run is compiled again"
+		},
+		{
+			"name": "M-REACH-RECORDER-BETWEEN-ONE-CLASS",
+			"type": "testkit.ReachRecorder",
+			"method": "credit",
+			"find": "for (cls in [_lastClass, next])",
+			"replace": "for (cls in [next])",
+			"note": "a call between two tests is credited to the class that starts only, so a class whose teardownClass reaches a member is missing from its map"
+		},
+		{
+			"name": "M-REACH-RECORDER-EVERY-CALL",
+			"type": "testkit.ReachRecorder",
+			"method": "hit",
+			"find": "if (_seen[id] == _epoch) return;",
+			"replace": "",
+			"note": "every call of a switched member writes a row, so a hot member fills the record with one row per call instead of one per test"
 		}
 	]
 }

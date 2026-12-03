@@ -1,4 +1,5 @@
 import dev.ShardFilter;
+import testkit.ReachRecorder;
 import testkit.TestRegistry;
 import unit.cli.ScratchRoot;
 import utest.Runner;
@@ -29,6 +30,8 @@ class RunTests {
 		js.Syntax.code(
 			'for (const s of [process.stdout, process.stderr]) if (s._handle && s._handle.setBlocking) s._handle.setBlocking(true)'
 		);
+		// before the child roles: a child process of a recording run records for the test that started it
+		final reach: Null<ReachRecorder> = ReachRecorder.install();
 		// before the private temp root: a child shares its parent test's scratch, where the fixtures live
 		if (testkit.TestChild.run()) return;
 		if (listing()) return;
@@ -148,6 +151,7 @@ class RunTests {
 		final timingPath: Null<String> = Sys.getEnv('APQ_TEST_TIMING');
 		if (timingPath != null && timingPath != '') recordTimings(runner, timingPath);
 		recordProgress(runner);
+		reach?.follow(runner);
 		// Registered here for the same reason as the line above: `Report.create`'s own
 		// `onComplete` handler exits the process from inside the dispatch, so a scratch
 		// teardown added after it would never run. `removeScratchRoot` rather than `removeDir`

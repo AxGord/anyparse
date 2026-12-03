@@ -18420,6 +18420,15 @@
 			"find": "case [only]:",
 			"replace": "case [only, _]:",
 			"note": "the plain pattern holding the wildcard identifier no longer matches the single-child shape, so the bare wildcard reads as no wildcard"
+		},
+		{
+			"name": "M-SCHEMA-SWITCH-NO-REACH-HOOK",
+			"type": "anyparse.query.MutationSchema",
+			"method": "SWITCH_FIELDS",
+			"kind": "FinalMember",
+			"find": "js.Syntax.code(\"globalThis.$REACH_HOOK?.({0})\", id);",
+			"replace": "id;",
+			"note": "the switch no longer hands its id to the reach hook, so a recording run of the composed build records no member at all"
 		}
 	]
 }

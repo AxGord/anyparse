@@ -1,6 +1,9 @@
 package testkit;
 
 import anyparse.grammar.json.JValueWriter;
+
+using StringTools;
+
 #if nodejs
 import anyparse.proc.ProcessRun;
 import anyparse.proc.ProcessSpawn;

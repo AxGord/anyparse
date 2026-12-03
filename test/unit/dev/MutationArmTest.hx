@@ -262,6 +262,12 @@ final class MutationArmTest extends Test {
 		});
 	}
 
+	@:pin('control')
+	@:killer('M-ARM-REACH-DISPATCH')
+	public function testReachTakesItsCommitThroughTheCommandsOwnParser(): Void {
+		Assert.equals(2, MutationArm.main(['--reach', 'refs/no-such-commit-for-reach', '--repo', '.']));
+	}
+
 	/** A scratch repo whose one arm names a type that does not exist, so the run answers a row for it and starts no track. */
 	private static function unrenderedArmRepo(dir: TempDir): String {
 		final repo: String = dir.file('repo');

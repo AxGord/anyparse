@@ -12,6 +12,7 @@ import js.node.Fs;
 import js.node.Zlib;
 import js.node.fs.Stats;
 
+using StringTools;
 using Lambda;
 
 /** A compile `FixtureCompileCache.plan` allows: the directories it reads and writes, and its placeheld arguments. */

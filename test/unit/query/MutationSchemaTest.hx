@@ -122,6 +122,16 @@ class MutationSchemaTest extends Test {
 		Assert.isTrue(composed.text.indexOf('__mutOn(id: Int)') < composed.text.lastIndexOf('#end'));
 	}
 
+	/** At run time on js the switch hands its id to the suite's reach hook, whichever arm is active, and only there. */
+	@:pin('control')
+	@:killer('M-SCHEMA-SWITCH-NO-REACH-HOOK')
+	public function testTheSwitchHandsItsIdToTheReachHookAtRunTime(): Void {
+		final text: String = compose([arm(1, 'FnMember:f', 'return a;', 'return -a;')]).text;
+		final handed: String = '\t\t#if (js && !macro)\n\t\tjs.Syntax.code("globalThis.${MutationSchema.REACH_HOOK}?.({0})", id);\n'
+			+ '\t\t#end\n\t\treturn active == id;';
+		Assert.isTrue(text.contains(handed), text);
+	}
+
 	private static function compose(arms: Array<SchemaArm>): SchemaFile {
 		return MutationSchema.compose(SOURCE, tree(SOURCE), plugin(), arms);
 	}

@@ -31,6 +31,11 @@ typedef Placement = {
 @:nullSafety(Strict)
 final class MutationSchemaBuild {
 
+	/** The composed build's files: what `apq mutation-schema` placed, and the arms it is asked to compose. */
+	public static final PLACEMENTS: String = 'placements';
+
+	public static final PLAN: String = 'plan';
+
 	/** Builds tried, each leaving out the arms the last one's errors named, unless `APQ_MUTATION_SCHEMA_ROUNDS` says otherwise. */
 	private static inline final ROUNDS: Int = 6;
 
@@ -42,11 +47,6 @@ final class MutationSchemaBuild {
 
 	/** The state of a build that could not stand for any arm: every arm is built per arm. */
 	private static inline final FAILED: String = 'failed';
-
-	/** The composed build's files: what `apq mutation-schema` placed, and the arms it is asked to compose. */
-	private static final PLACEMENTS: String = 'placements';
-
-	private static final PLAN: String = 'plan';
 
 	/** The class paths a composed arm's file lives under, the suite build's own (`test-js-common.hxml`). */
 	private static final CLASS_PATHS: Array<String> = ['src', 'tools/src'];
@@ -124,13 +124,11 @@ final class MutationSchemaBuild {
 		return [ for (m in modules) for (arg in ['--macro', '$m.__mutOn(0)']) arg ];
 	}
 
-	/** Compose and build until a build compiles or no culprit is left to drop; answers `ready` or `failed`. */
-	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): String {
-		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $base').run();
-		if (!added.ok) {
-			File.saveContent(Path.join([dir, 'why']), added.err + added.failure);
-			return FAILED;
-		}
+	/**
+	 * Compose the plan in `dir` into the worktree `tree` and compile it, leaving out the arms each failed round names: `ready`,
+	 * with `<dir>/test.js` and `<dir>/map` written, or `failed`. The tree is left composed.
+	 */
+	public static function buildIn(repo: String, dir: String, tree: String): String {
 		final rounds: Int = Std.parseInt(Sys.getEnv('APQ_MUTATION_SCHEMA_ROUNDS') ?? '') ?? ROUNDS;
 		final macroLog: String = Path.join([dir, 'macro-log']);
 		var round: Int = 0;
@@ -160,6 +158,14 @@ final class MutationSchemaBuild {
 			writeMap(dir, macroLog);
 			return 'ready';
 		}
+		return FAILED;
+	}
+
+	/** Compose and build until a build compiles or no culprit is left to drop; answers `ready` or `failed`. */
+	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): String {
+		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $base').run();
+		if (added.ok) return buildIn(repo, dir, tree);
+		File.saveContent(Path.join([dir, 'why']), added.err + added.failure);
 		return FAILED;
 	}
 

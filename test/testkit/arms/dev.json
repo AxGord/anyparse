@@ -5645,6 +5645,62 @@
 			"find": "out[cls] = { ms: before.ms + ms, tests: before.tests + tests };",
 			"replace": "out[cls] = { ms: ms, tests: tests };",
 			"note": "a class timed as slices on several shards keeps only its last slice's row, so it reads as light and is dealt whole the next run"
+		},
+		{
+			"name": "M-REACH-MACRO-FILE-SWITCHED",
+			"type": "dev.MutationReach",
+			"method": "refusalOf",
+			"find": "MutationArm.composable(file, built)",
+			"replace": "true",
+			"note": "a method of a @:build file or of src/anyparse/macro is planned as a switch the composed build never places, so it reads as dropped instead of as macro code"
+		},
+		{
+			"name": "M-REACH-ADDRESS-WITHOUT-TYPE",
+			"type": "dev.MutationReach",
+			"method": "planFile",
+			"find": "'${method.owner.kind}:${method.owner.name ?? ''} >> FnMember:$name'",
+			"replace": "'FnMember:$name'",
+			"note": "a method is addressed by its name alone, so the same-named method of a second type of the file shares the first one's address and is never switched on its own"
+		},
+		{
+			"name": "M-REACH-DROPPED-SILENT",
+			"type": "dev.MutationReach",
+			"method": "record",
+			"find": "final why: String = placed[target.id] ?? DROPPED;",
+			"replace": "final why: String = placed[target.id] ?? '';",
+			"note": "a method the build left out after a failed compile reads as switched and unreached, never as unmapped"
+		},
+		{
+			"name": "M-REACH-UNREACHED-ABSENT",
+			"type": "dev.MutationReach",
+			"method": "record",
+			"find": "rows.push('unreached\\t${target.member}');",
+			"replace": "",
+			"note": "a switched method no test called vanishes from the record instead of being listed"
+		},
+		{
+			"name": "M-REACH-UNFINISHED-UNREACHED",
+			"type": "dev.MutationReach",
+			"method": "record",
+			"find": "if (byClass == null && !finished) {",
+			"replace": "if (byClass == null && false) {",
+			"note": "a suite cut before its report records only part of its tests, yet every switched method it never reached reads as unreached"
+		},
+		{
+			"name": "M-REACH-UNFINISHED-READ",
+			"type": "dev.MutationReach",
+			"method": "suiteFinished",
+			"find": "return TestTranscript.parseTestSummary(transcript).header != null;",
+			"replace": "return true;",
+			"note": "a transcript that never reached utest's report reads as a finished suite"
+		},
+		{
+			"name": "M-ARM-REACH-DISPATCH",
+			"type": "dev.MutationArm",
+			"method": "main",
+			"find": "return MutationReach.run(repo, reach, base, out, keepReach);",
+			"replace": "return 0;",
+			"note": "--reach no longer hands its commit to MutationReach.run, so an unknown commit is not refused"
 		}
 	]
 }

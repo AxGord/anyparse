@@ -97,10 +97,13 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 final class MutationArm {
 
 	public static inline final USAGE: String = 'usage: dev mutation-arm <ARM>... | --all | --list [--jobs N] [--fast] [--keep] [--check-apply] '
-		+ '[--apply-only] [--working-tree] [--repo <tree>]';
+		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep]';
 
 	/** The verdict word of a row for an arm whose cut did not render: it is not a track, so no tally counts it. */
 	public static inline final APPLY_FAIL: String = 'APPLY-FAIL';
+
+	/** The prefix `devkit.TmpLifecycle` claims this tool's work directory under. */
+	public static final WORK_PREFIX: String = 'anyparse-mutarm';
 
 	/** The most rows of one file a render batch takes at once, so the file most arms cut does not hold one batch for the rest. */
 	private static inline final RENDER_CHUNK: Int = 16;
@@ -123,9 +126,6 @@ final class MutationArm {
 	/** The width of an `APPLY-FAIL` row's name column, as a verdict row's. */
 	private static inline final NAME_WIDTH: Int = 20;
 
-	/** The prefix `devkit.TmpLifecycle` claims this tool's work directory under. */
-	private static final WORK_PREFIX: String = 'anyparse-mutarm';
-
 	/** The address kind of an arm that names none: a method. */
 	private static final DEFAULT_KIND: String = 'FnMember';
 
@@ -139,6 +139,14 @@ final class MutationArm {
 		if (schemaBuild != null) {
 			args.done();
 			return MutationSchemaBuild.run(repo, schemaBuild[0], schemaBuild[1]);
+		}
+		final reach: Null<String> = args.option('--reach');
+		if (reach != null) {
+			final base: Null<String> = args.option('--base');
+			final out: Null<String> = args.option('--out');
+			final keepReach: Bool = args.flag('--keep');
+			args.done();
+			return MutationReach.run(repo, reach, base, out, keepReach);
 		}
 		final list: Bool = args.flag('--list');
 		final all: Bool = args.flag('--all');

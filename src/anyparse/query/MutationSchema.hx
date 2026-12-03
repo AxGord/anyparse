@@ -104,6 +104,18 @@ final class MutationSchema {
 	/** The environment variable naming the file a switch reached at COMPILE time records its id in. */
 	public static inline final MACRO_LOG_VAR: String = 'APQ_MUTANT_MACRO_LOG';
 
+	/**
+	 * The environment variable naming the directory a recording run of the composed build writes its reach to, one file per
+	 * suite process (`dev mutation-arm --reach`).
+	 */
+	public static inline final REACH_VAR: String = 'APQ_MUTANT_REACH';
+
+	/**
+	 * The global function a switch hands its id to at run time when the suite installed one: the recorder of a recording
+	 * run, which credits the id to the test running at that moment. Absent, the switch only compares.
+	 */
+	public static inline final REACH_HOOK: String = '__apqReach';
+
 	/** The prefix of a copy's name: `__mut<id>_<name>`. */
 	private static final COPY_PREFIX: String = '__mut';
 
@@ -115,7 +127,8 @@ final class MutationSchema {
 	 * generated, which only a per-arm build answers. The switch is public so a `--macro` call can type
 	 * its type (and every copy in it) in the macro context, which is how `tools/mutation-arm.sh` checks
 	 * a module the build embeds as text. Fields of the type and not a class of their own: a module whose
-	 * types are all behind `#if macro` must still contribute no type to a build that is not one.
+	 * types are all behind `#if macro` must still contribute no type to a build that is not one. At run time on js it
+	 * hands every id it is asked about to `REACH_HOOK` when the suite installed one, whatever arm is active.
 	 */
 	private static final SWITCH_FIELDS: String = '\n\tprivate static var __mutActive: Null<Int>;\n\t#if macro\n'
 		+ '\tprivate static var __mutReached: Null<Array<Int>>;\n\t#end\n\n\tpublic static function '
@@ -126,7 +139,8 @@ final class MutationSchema {
 		+ '\t\tfinal reached: Array<Int> = __mutReached ?? [];\n\t\t__mutReached = reached;\n'
 		+ '\t\tif (log != null && !reached.contains(id)) {\n\t\t\treached.push(id);\n\t\t\tfinal out: '
 		+ 'sys.io.FileOutput = sys.io.File.append(log);\n\t\t\tout.writeString(\'$$id\\n\');\n'
-		+ '\t\t\tout.close();\n\t\t}\n\t\t#end\n\t\treturn active == id;\n\t}\n';
+		+ '\t\t\tout.close();\n\t\t}\n\t\t#end\n\t\t#if (js && !macro)\n'
+		+ '\t\tjs.Syntax.code("globalThis.$REACH_HOOK?.({0})", id);\n\t\t#end\n\t\treturn active == id;\n\t}\n';
 
 	/** The modifiers a copy keeps (`Override` is dropped: the copy overrides nothing). */
 	private static final KEPT_MODIFIERS: Array<String> = ['Public', 'Private', 'Static', 'Inline', 'Dynamic', 'Final'];
