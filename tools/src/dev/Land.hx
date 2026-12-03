@@ -185,7 +185,7 @@ final class Land {
 		'test/testkit/',
 		'tools/src/dev/Shard',
 		'src/anyparse/query/Shard',
-		'src/anyparse/query/cli/TestTranscript.hx',
+		'tools/src/dev/TestTranscript.hx',
 		'test/RunTests.hx',
 		'tools/src/dev/Battery.hx',
 		'src/anyparse/query/SharedParseTier.hx',

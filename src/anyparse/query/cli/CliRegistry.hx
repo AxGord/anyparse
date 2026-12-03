@@ -45,7 +45,6 @@ import anyparse.query.cli.command.MoveElementsCommand;
 import anyparse.query.cli.command.MoveMemberCommand;
 import anyparse.query.cli.command.MoveToHelperCommand;
 import anyparse.query.cli.command.MutationSchemaCommand;
-import anyparse.query.cli.command.MutationVerdictCommand;
 import anyparse.query.cli.command.NewCommand;
 import anyparse.query.cli.command.OracleCommand;
 import anyparse.query.cli.command.OwnerCommand;
@@ -76,7 +75,6 @@ import anyparse.query.cli.command.SourceCommand;
 import anyparse.query.cli.command.StripCommand;
 import anyparse.query.cli.command.SweepCommand;
 import anyparse.query.cli.command.SymbolsCommand;
-import anyparse.query.cli.command.TestSummaryCommand;
 import anyparse.query.cli.command.TypedOptionsCommand;
 import anyparse.query.cli.command.UsesCommand;
 import anyparse.query.cli.command.WriterEqualsCommand;
@@ -138,7 +136,6 @@ final class CliRegistry {
 			new LintDiffCommand(),
 			new LintScoreCommand(),
 			new OracleCommand(),
-			new MutationVerdictCommand(),
 			new MutationSchemaCommand(),
 			new InlineCommand(),
 			new InlineMethodCommand(),
@@ -184,7 +181,6 @@ final class CliRegistry {
 			new ReconCommand(),
 			new SweepCommand(),
 			new SetModifierCommand(),
-			new TestSummaryCommand(),
 			new RewriteCommand(),
 			new SetDocCommand(),
 			new SetCommentCommand(),
@@ -280,9 +276,7 @@ final class CliRegistry {
 		if (pad > 0) return pad + 1;
 		return switch name {
 			case 'encapsulate-field': ENCAPSULATE_FIELD_GAP;
-			case 'comment-rewrite', 'extract-interface', 'extract-superclass', 'introduce-parameter-object', 'mutation-verdict',
-				'mutation-schema':
-				2;
+			case 'comment-rewrite', 'extract-interface', 'extract-superclass', 'introduce-parameter-object', 'mutation-schema': 2;
 			case _: 1;
 		}
 	}

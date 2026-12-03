@@ -59,13 +59,6 @@
 			"note": "a file whose whole edit set the gate accepted is still counted as refused, so the run summary blames a rule nothing declined"
 		},
 		{
-			"name": "M-EXIT-STATUS-AGREES",
-			"type": "anyparse.query.cli.command.TestSummaryCommand",
-			"method": "reconcileExitStatus",
-			"force": "EXIT_OK",
-			"note": "a transcript is never reconciled against the exit status its runner returned, so a shard killed mid-run summarises green again and its partial counts enter the aggregate as if the missing tests had passed"
-		},
-		{
 			"name": "M-MOVE-CANONICALISE-ALWAYS",
 			"type": "anyparse.query.cli.command.MoveCommand",
 			"method": "canonicalMoveChange",
@@ -93,14 +86,6 @@
 			"method": "isStageTargetSafe",
 			"force": "true",
 			"note": "staging writes whatever the slot names, so a planted symlink there is a write-anywhere primitive with this process's rights"
-		},
-		{
-			"name": "M-TEST-SUMMARY-GLOBAL-DEFAULT",
-			"type": "anyparse.query.cli.command.TestSummaryCommand",
-			"method": "runTestSummary",
-			"find": "final resolved: Null<String> = sourcePath ?? Sys.getEnv(TRANSCRIPT_ENV);",
-			"replace": "final resolved: Null<String> = sourcePath ?? '/tmp/test.out';",
-			"note": "a source-less run reaches for one machine-global transcript again, so a second worker's suite log answers the first worker's counts at exit 0"
 		},
 		{
 			"name": "M-LEDGER-CROSS-FILE-MUTE",

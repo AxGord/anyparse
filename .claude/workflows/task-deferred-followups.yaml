@@ -37,7 +37,7 @@ states:
   verify:
     type: exec
     command: cd {{context.cwd}} && haxe bin/apq-js.hxml && haxe test-js.hxml && node
-      bin/test.js > bin/suite-run.out 2>&1; rc=$?; hxq test-summary
+      bin/test.js > bin/suite-run.out 2>&1; rc=$?; grep -E '^(tests executed|results):'
       bin/suite-run.out; grep 'sweep totals' bin/suite-run.out; exit $rc
     timeout: 900000
     max_output: 8192

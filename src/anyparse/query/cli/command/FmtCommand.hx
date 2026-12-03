@@ -224,8 +224,7 @@ final class FmtCommand implements CliCommand {
 		// A write the host refused rides in `failed` and therefore already exits
 		// non-zero, and it stays that way deliberately: a `--write` run that could
 		// write nothing did not leave the tree canonical, so a caller that gates on the
-		// status must not read it as success — the same call `test-summary` makes for a
-		// transcript it could not parse. Only the SUMMARY needed splitting; the status
+		// status must not read it as success. Only the SUMMARY needed splitting; the status
 		// was never the half that lied.
 		return { exit: failed > 0 || unsettled > 0 ? EXIT_RUNTIME : EXIT_OK, summary: summary };
 	}

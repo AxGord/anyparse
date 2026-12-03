@@ -1,11 +1,11 @@
-package unit.query;
+package unit.dev;
 
-import anyparse.query.BuildFailure;
+import dev.BuildFailure;
 
 using StringTools;
 
 /**
- * Unit cover for `apq mutation-verdict --build` — the reason a mutated tree did
+ * Unit cover for `dev mutation-verdict --build` — the reason a mutated tree did
  * not compile, named rather than left in a log the reader has to open.
  *
  * Every fixture here drives a VERBATIM compiler line, copied out of a real

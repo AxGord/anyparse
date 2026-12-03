@@ -389,7 +389,7 @@ states:
   repro_check:
     type: exec
     # The reproduce step's verdict: repro.txt, no source difference from the base, and the named test red on the base.
-    # The classifier is the one `dev mutation-check` uses (hxq mutation-verdict), so a typo'd filter is NO-TESTS, never a green reading.
+    # The classifier is the one `dev mutation-check` uses (dev mutation-verdict), so a typo'd filter is NO-TESTS, never a green reading.
     command: |-
       tree=$(pwd -P); logs="$tree-logs/repro"; mkdir -p "$logs"; f="$tree-logs/repro.txt"
       export OCAMLRUNPARAM="${OCAMLRUNPARAM:-s=16M,o=400}"
@@ -405,7 +405,7 @@ states:
         echo "REFUSED: the test does not compile:"; grep -m 20 -E ':[0-9]+: ' "$logs/build.log" || tail -20 "$logs/build.log"; exit 14
       fi
       APQ_TEST="$REPRO_TEST" node bin/test.js > "$logs/test.log" 2>&1
-      out=$(node "$WF_PROJECT_ROOT/bin/apq.js" mutation-verdict "$logs/test.log" --expect "$REPRO_TEST") || { echo "REFUSED: could not classify $logs/test.log: $out"; exit 15; }
+      out=$(node "$WF_PROJECT_ROOT/bin/dev.js" mutation-verdict "$logs/test.log" --expect "$REPRO_TEST") || { echo "REFUSED: could not classify $logs/test.log: $out"; exit 15; }
       v=$(printf '%s\n' "$out" | head -1); d=$(printf '%s\n' "$out" | sed -n 2p)
       case "$v" in
         KILLED)

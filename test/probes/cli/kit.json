@@ -3220,66 +3220,6 @@
 			}
 		},
 		{
-			"name": "apq test-summary nosuch.txt",
-			"argv": [
-				"apq",
-				"test-summary",
-				"nosuch.txt"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 1,
-				"out": "e3b0c44298fc1c14",
-				"err": "3d786a1a816252c1",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq test-summary nosuch.txt",
-			"argv": [
-				"hxq",
-				"test-summary",
-				"nosuch.txt"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 1,
-				"out": "e3b0c44298fc1c14",
-				"err": "3d786a1a816252c1",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq mutation-verdict nosuch.txt",
-			"argv": [
-				"apq",
-				"mutation-verdict",
-				"nosuch.txt"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 1,
-				"out": "e3b0c44298fc1c14",
-				"err": "232d987cfbd5af8c",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq mutation-verdict nosuch.txt",
-			"argv": [
-				"hxq",
-				"mutation-verdict",
-				"nosuch.txt"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 1,
-				"out": "e3b0c44298fc1c14",
-				"err": "232d987cfbd5af8c",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
 			"name": "apq self-status pkg",
 			"argv": [
 				"apq",

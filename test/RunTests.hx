@@ -134,8 +134,8 @@ class RunTests {
 		#end
 		// utest's own end-of-run block carries assertions but no test total, and
 		// the quiet reporter prints no row for a passing test — so a green
-		// transcript used to carry NO countable test count at all: `apq
-		// test-summary` read `0 tests / 0 assertions` off one and
+		// transcript used to carry NO countable test count at all: its reader
+		// counted `0 tests / 0 assertions` off one and
 		// the shard runner hard-failed on that zero. Emit the total here,
 		// counted off the runner's own completion events rather than off
 		// `runner.length`, so a run that dies mid-way prints neither this line

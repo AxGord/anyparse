@@ -2,12 +2,11 @@ package dev;
 
 import anyparse.proc.ProcessSpawn;
 import anyparse.proc.Sleep;
-import anyparse.query.BuildFailure;
-import anyparse.query.Cli.TestSummaryResult;
-import anyparse.query.MutationVerdict;
-import anyparse.query.cli.TestTranscript;
 import anyparse.util.Compare;
+import dev.BuildFailure;
 import dev.MutationCheck.TrackRow;
+import dev.MutationVerdict;
+import dev.TestTranscript;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.FixtureCache;

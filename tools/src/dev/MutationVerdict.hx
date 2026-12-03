@@ -1,9 +1,15 @@
-package anyparse.query;
+package dev;
 
 import anyparse.ds.Set;
-import anyparse.query.Cli.TestSummaryHeader;
-import anyparse.query.Cli.TestSummaryResult;
+import dev.BuildFailure.BuildFailureResult;
+import dev.TestTranscript.TestSummaryHeader;
+import dev.TestTranscript.TestSummaryResult;
+import devkit.Args;
+import haxe.Exception;
+import sys.FileSystem;
+import sys.io.File;
 
+using StringTools;
 using Lambda;
 
 /**
@@ -28,11 +34,11 @@ enum MutationVerdictKind {
 typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?full: String };
 
 /**
- * `apq mutation-verdict` — turn one parsed utest transcript into a
+ * `dev mutation-verdict` — turn one parsed utest transcript into a
  * mutation-check verdict.
  *
  * This lives here, and not in `tools/mutation-check.sh`, because the shell copy was a SECOND utest-report
- * parser: `apq test-summary` had existed for exactly this job since before the script was written, and
+ * parser: `TestTranscript` had existed for exactly this job since before the script was written, and
  * the shard runner reuses it precisely so a divergent parser cannot grow. One grew anyway,
  * and the price is on record: two separate bugs lived in the duplicate — a red run reported SURVIVED, and a
  * utest header found by position rather than by SHAPE — neither reachable by any test, because a shell
@@ -64,6 +70,9 @@ typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?fu
  */
 @:nullSafety(Strict)
 class MutationVerdict {
+
+	/** The usage `dev --help` lists. */
+	public static final USAGE: String = 'usage: dev mutation-verdict <transcript>... [--expect <csv>] | <haxe-build-log> --build';
 
 	/** Longest failure/expectation list rendered before eliding the tail. */
 	private static inline final DETAIL_ITEM_LIMIT: Int = 10;
@@ -163,6 +172,41 @@ class MutationVerdict {
 		};
 	}
 
+	/**
+	 * `dev mutation-verdict`: prints `report`'s lines. Every verdict exits 0, `RUN-FAIL` included: the status says
+	 * whether the run could be classified, so a caller's `out=$(…) || refuse` guard means what it says.
+	 */
+	public static function main(argv: Array<String>): Int {
+		for (line in report(argv)) Sys.println(line);
+		return 0;
+	}
+
+	/**
+	 * The verdict on line 1, the row detail on line 2 and, only when `cap` elided something, the uncapped detail on
+	 * line 3 — omitted rather than blank, so a caller reading two lines sees no change. Several transcripts are the
+	 * slices of one run, read as their union. With `--build` the one log is a haxe build log, and the lines name the
+	 * cause and quote the compiler line. Throws `UsageError` on a bad command line and `Exception` on a log it cannot read.
+	 */
+	public static function report(argv: Array<String>): Array<String> {
+		final args: Args = new Args(argv);
+		final build: Bool = args.flag('--build');
+		final expectCsv: String = args.option('--expect') ?? '';
+		final raws: Array<String> = args.rest(['<log>']).map(readLog);
+		if (build) {
+			if (raws.length > 1) throw new UsageError('--build reads one build log (got ${raws.length})');
+			final failure: BuildFailureResult = BuildFailure.classify(raws[0]);
+			return [BuildFailure.label(failure.cause), failure.line];
+		}
+		final expected: Array<String> = [ for (part in expectCsv.split(',')) if (part.trim().length > 0) part.trim() ];
+		final verdict: MutationVerdictResult = classify(
+			raws.length == 1 ? TestTranscript.parseTestSummary(raws[0]) : merge(raws.map(TestTranscript.parseTestSummary)), expected
+		);
+		final lines: Array<String> = [label(verdict.kind), verdict.detail];
+		final full: Null<String> = verdict.full;
+		if (full != null) lines.push(full);
+		return lines;
+	}
+
 	/** Does any of `names` carry `needle` as a substring? */
 	private static function anyContains(names: Array<String>, needle: String): Bool {
 		return names.exists(name -> name.indexOf(needle) >= 0);
@@ -195,6 +239,15 @@ class MutationVerdict {
 		if (items.length <= DETAIL_ITEM_LIMIT) return items.join(', ');
 		final head: Array<String> = items.slice(0, DETAIL_ITEM_LIMIT);
 		return '${head.join(', ')}, …+${items.length - DETAIL_ITEM_LIMIT} more';
+	}
+
+	/**
+	 * The text of the log at `path`; a path that names no file throws, so
+	 * the caller's guard refuses rather than reading a verdict off nothing.
+	 */
+	private static function readLog(path: String): String {
+		if (!FileSystem.exists(path) || FileSystem.isDirectory(path)) throw new Exception('no log at $path');
+		return File.getContent(path);
 	}
 
 }

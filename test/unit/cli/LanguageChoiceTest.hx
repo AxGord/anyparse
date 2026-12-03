@@ -18,6 +18,7 @@ import anyparse.query.cli.command.FmtCommand;
 import anyparse.query.cli.command.GetCommand;
 import anyparse.query.cli.command.ImportersCommand;
 import anyparse.query.cli.command.LintCommand;
+import anyparse.query.cli.command.LintDiffCommand;
 import anyparse.query.cli.command.LitCommand;
 import anyparse.query.cli.command.MentionsCommand;
 import anyparse.query.cli.command.MetaCommand;
@@ -26,7 +27,6 @@ import anyparse.query.cli.command.RefsCommand;
 import anyparse.query.cli.command.ResolveDefineCommand;
 import anyparse.query.cli.command.SearchCommand;
 import anyparse.query.cli.command.SweepCommand;
-import anyparse.query.cli.command.TestSummaryCommand;
 import anyparse.query.cli.command.UsesCommand;
 import sys.FileSystem;
 
@@ -103,7 +103,7 @@ class LanguageChoiceTest extends Test {
 	public function testExplicitOrLanguageFreePassesThrough(): Void {
 		Assert.same(['--lang', 'haxe', 'src'], one(choose(new LintCommand(), ['--lang', 'haxe', 'src'])));
 		Assert.same(['--help'], one(choose(new LintCommand(), ['--help'])));
-		Assert.same(['log.txt'], one(choose(new TestSummaryCommand(), ['log.txt'])));
+		Assert.same(['log.txt'], one(choose(new LintDiffCommand(), ['log.txt'])));
 	}
 
 	/** A `-` document on stdin is told by its content, and the text read is handed on so the command does not read twice. */
@@ -148,7 +148,7 @@ class LanguageChoiceTest extends Test {
 		Assert.same(['--lang', 'haxe', 'src'], one(choose(new LintCommand(), ['--lang-default', 'haxe', 'src'])));
 		Assert.same(['--lang', 'haxe', 'notes.txt'], one(choose(new LintCommand(), ['notes.txt', '--lang-default', 'haxe'])));
 		Assert.same(['--lang', 'haxe', '-', 'a'], one(choose(new GetCommand(), ['--lang-default', 'haxe', '-', 'a'])));
-		Assert.same(['--lang', 'haxe', 'log.txt'], one(choose(new TestSummaryCommand(), ['--lang-default', 'haxe', 'log.txt'])));
+		Assert.same(['--lang', 'haxe', 'log.txt'], one(choose(new LintDiffCommand(), ['--lang-default', 'haxe', 'log.txt'])));
 	}
 
 	/** An explicit `--lang` beats the preset, and a preset with no name is a usage error. */

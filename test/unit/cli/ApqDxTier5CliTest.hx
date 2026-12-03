@@ -37,7 +37,7 @@ using StringTools;
  *  5. `apq self-status --source` — mirror `recon --probe --source`,
  *     append a `:: src="<window>"` tail with the bytes around each
  *     skip-parse fail-locus. Same output shape as the recon family.
- *  6. `apq sweep` / `apq test-summary` emit a stderr WARNING when any
+ *  6. `apq sweep` emits a stderr WARNING when any
  *     `.hx` under `src/` or `test/` is newer than `bin/test.js` —
  *     closes the documented `[[feedback-rebuild-test-js-after-macro-edit]]`
  *     trap where a stale `bin/test.js` reports a 0-delta sweep that the

@@ -50,6 +50,13 @@ final class ReproArmRouteTest extends Test {
 		Assert.isTrue(command.contains('reproduced: '), 'the verdict line a reviewer reads');
 	}
 
+	/** The test route classifies its run with `dev mutation-verdict`, and a run of it that fails refuses the step (exit 15). */
+	public function testTheTestRouteClassifiesThroughTheDevCommand(): Void {
+		final command: String = WorkflowRoutes.blockOf(state('repro_check'), 'command');
+		Assert.isTrue(command.contains('/bin/dev.js" mutation-verdict '), command);
+		Assert.isTrue(command.contains('could not classify') && command.contains('exit 15;'), command);
+	}
+
 	private static function state(name: String): WorkflowState {
 		final found: Null<WorkflowState> = WorkflowRoutes.statesOf(WORKER)[name];
 		if (found == null) throw 'no state $name in $WORKER';

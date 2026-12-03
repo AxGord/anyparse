@@ -25,7 +25,7 @@ typedef ShardToken = {
  * class whatever order the runner lists the names in.
  *
  * A `test:<text>` token selects the tests whose `<fq.Class>.<method>` contains `<text>` — the substring rule
- * `apq mutation-verdict` matches an expectation against a failure name with, so a run filtered by an arm's expectations
+ * `dev mutation-verdict` matches an expectation against a failure name with, so a run filtered by an arm's expectations
  * runs exactly the tests that can answer them (`tools/mutation-check.sh --killer-first`).
  */
 @:nullSafety(Strict)

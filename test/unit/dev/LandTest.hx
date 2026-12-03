@@ -467,7 +467,7 @@ final class LandTest extends Test {
 			'src/anyparse/grammar/haxe/query/HaxeQueryPlugin.hx',
 			'src/anyparse/macro/QueryWalkerCodegen.hx',
 			'src/anyparse/runtime/Parser.hx',
-			'src/anyparse/query/cli/TestTranscript.hx',
+			'tools/src/dev/TestTranscript.hx',
 			'test/RunTests.hx',
 			'tools/src/dev/Battery.hx'
 		]) Assert.notNull(Land.fullReason(['docs/a.md', path], 1, false, Land.FULL_EVERY), path);

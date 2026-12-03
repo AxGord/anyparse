@@ -48,7 +48,7 @@ class CliFlagsTest extends Test {
 	/** The dispatcher refuses an unknown flag with a usage error, for any registered command. */
 	public function testTheDispatcherRefusesAnUnknownFlag(): Void {
 		Assert.equals(ExitCode.EXIT_USAGE, Cli.run(['refs', 'x', '--bogus', 'src']));
-		Assert.equals(ExitCode.EXIT_USAGE, Cli.run(['test-summary', '--bogus', 'log.txt']));
+		Assert.equals(ExitCode.EXIT_USAGE, Cli.run(['lint-diff', '--bogus', 'a.json', 'b.json']));
 	}
 
 	/** Every registered command declares each of its flags once, as either a switch or a valued flag. */

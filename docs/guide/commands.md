@@ -34,7 +34,6 @@ regenerate it instead of editing it.
 | `lint-diff` | Multiset diff of two lint --format json snapshots (blast radius) | `--label` `--limit` `--new` `--old` `--root` |
 | `lint-score` | Score a lint --format json report against a ground-truth file (precision, recall) | `--format` `--limit` `--severity` `--truth` |
 | `oracle` | Typecheck the project once and record the verdict for lint |  |
-| `mutation-verdict` | Classify one utest transcript as KILLED/SURVIVED/… for mutation-check | `--build` `--expect` |
 | `mutation-schema` | Compose mutation arms into one build behind a run-time switch, for mutation-arm |  |
 | `inline` | Inline a local variable into its uses | `--write` `--match` `--nth` `--select` |
 | `inline-method` | Inline a single-return function into its call sites + delete it | `--write` `--match` `--nth` `--select` |
@@ -80,7 +79,6 @@ regenerate it instead of editing it.
 | `recon` | Skip-parse drill — corpus sweep + locus-cluster histogram | `--all` `--permissive-construct` `--predict-relax` `--predict-strip` `--regex` `--regression-probe` `--source` `--writer-equals` `--writer-equals-plain` `--candidates` `--cluster` `--delete` `--expected` `--no-target-cluster` `--probe` `--replace` `--top` `--with` |
 | `sweep` | Read corpus sweep snapshot totals + Δ vs prior | `--run` `--corpus` `--file` `--prev` `--save` `--diff` |
 | `set-modifier` | Flip visibility / add-remove modifiers at a cursor (no retype) | `--reformat` `--write` `--match` `--nth` `--select` |
-| `test-summary` | Parse utest stdout transcript into tests/assertions/failures | `--exit-status` |
 | `rewrite` | Structural search-and-replace (search-pattern metavars) | `--reformat` `--write` |
 | `set-doc` | Add/replace a declaration's doc-comment at a cursor | `--reformat` `--write` `--from-file` `--match` `--nth` `--select` |
 | `set-comment` | Replace the comment at a cursor (line run or block) | `--reformat` `--write` `--from-file` |

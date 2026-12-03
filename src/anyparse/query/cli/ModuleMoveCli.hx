@@ -147,8 +147,8 @@ final class ModuleMoveCli {
 
 	/**
 	 * Every declared text file: a listed file as is, a listed directory's files of a declared extension or the grammar's
-	 * own `ext`; minus exclusions. `Left` names a declared entry or registry that does not exist — a declaration pointing
-	 * nowhere would leave the files it meant unrewritten in silence.
+	 * own `ext`; minus exclusions. `Left` names a declared entry or one-document registry that does not exist — a
+	 * declaration pointing nowhere would leave the files it meant unrewritten in silence.
 	 */
 	private static function textFilesOf(d: MoveDeclarationData, ext: String): Either<String, Array<String>> {
 		final out: Array<String> = [];
@@ -162,7 +162,8 @@ final class ModuleMoveCli {
 				if (!out.contains(abs) && !d.textExclude.exists(x -> abs == x || abs.startsWith('$x/'))) out.push(abs);
 			}
 		}
-		for (r in d.registries) if (RegistryFiles.of(r.file).length == 0)
+		// a by-package directory is created with its first record, so one not created yet holds nothing to rewrite
+		for (r in d.registries) if (r.byPackage != true && RegistryFiles.of(r.file).length == 0)
 			return Left('the "move" section declares registry "${r.file}", which does not exist');
 		for (r in registriesOf(d)) if (!out.contains(r.file)) out.push(r.file);
 		return Right(out);

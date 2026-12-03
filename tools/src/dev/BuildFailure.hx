@@ -1,5 +1,6 @@
-package anyparse.query;
+package dev;
 
+using StringTools;
 using Lambda;
 
 /**
@@ -28,7 +29,7 @@ enum BuildFailureCause {
 	InlineReturn;
 
 	/** The arm registry's own build-macro cross-checks — a `@:killer`/`@:pin` pairing. */
-	ArmRegistry;
+	ArmCrossCheck;
 
 	/** The cut left the file unparseable. */
 	Syntax;
@@ -56,7 +57,7 @@ typedef BuildFailureResult = {
 };
 
 /**
- * `apq mutation-verdict --build <log>` — name the reason a mutated tree did not compile.
+ * `dev mutation-verdict --build <log>` — name the reason a mutated tree did not compile.
  *
  * The classification is PURE over the log text, for the same reason
  * `MutationVerdict` is pure over a parsed transcript: the alternative is a
@@ -119,7 +120,7 @@ final class BuildFailure {
 			case NullSafetyStructure: 'null-safety-structure';
 			case NullSafety: 'null-safety';
 			case InlineReturn: 'inline-return';
-			case ArmRegistry: 'arm-registry';
+			case ArmCrossCheck: 'arm-registry';
 			case Syntax: 'syntax';
 			case TypeError: 'type';
 			case Other: 'other';
@@ -177,7 +178,7 @@ final class BuildFailure {
 		else if (line.indexOf('Cannot inline a not final return') >= 0)
 			InlineReturn
 		else if (line.indexOf(ARM_REGISTRY_MARKER) >= 0)
-			ArmRegistry
+			ArmCrossCheck
 		else if (SYNTAX_MARKERS.exists(marker -> line.indexOf(marker) >= 0))
 			Syntax
 		else if (TYPE_MARKERS.exists(marker -> line.indexOf(marker) >= 0))

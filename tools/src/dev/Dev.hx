@@ -26,6 +26,7 @@ final class Dev {
 		{ name: 'shard', main: Shard.main, usage: Shard.USAGE },
 		{ name: 'mutation-arm', main: MutationArm.main, usage: MutationArm.USAGE },
 		{ name: 'mutation-check', main: MutationCheck.main, usage: MutationCheck.USAGE },
+		{ name: 'mutation-verdict', main: MutationVerdict.main, usage: MutationVerdict.USAGE },
 		{ name: 'mutant-accept', main: MutantLedger.main, usage: MutantLedger.USAGE },
 		{ name: 'slice-gate', main: SliceGate.main, usage: SliceGate.USAGE },
 		{ name: 'lint-new', main: LintNew.main, usage: LintNew.USAGE },

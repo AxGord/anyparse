@@ -52,6 +52,26 @@ class MoveByPackageCliTest extends Test {
 		#end
 	}
 
+	/** A by-package registry directory no record has created yet holds nothing to rewrite, so it does not refuse the move. */
+	@:pin('control')
+	@:killer('M-MOVE-BYPACKAGE-ABSENT-REFUSED')
+	public function testAByPackageRegistryNotCreatedYetDoesNotRefuseTheMove(): Void {
+		#if (sys || nodejs)
+		final dir: String = fixture(true);
+		File.saveContent(
+			'$dir/apq.json',
+			'{"move": {"scope": ["src"], "registries": [{"file": "reg", "keys": ["arms.type"], "byPackage": true}, '
+			+ '{"file": "ledger", "keys": ["mutants.type"], "byPackage": true}]}}\n'
+		);
+		final printed: String = CliFixture.captureStderr(() -> Assert.equals(0, run(dir, '--write')));
+		Assert.isTrue(FileSystem.exists('$dir/src/b/X.hx'), printed);
+		Assert.isFalse(FileSystem.exists('$dir/ledger'), 'no directory is created for a registry with no record');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	#if (sys || nodejs)
 	/** A project with module `a.X`, its arm in `reg/a.json`, and a `move` declaration with or without `byPackage`. */
 	private static function fixture(byPackage: Bool): String {

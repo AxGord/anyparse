@@ -5780,6 +5780,20 @@
 				"return 0;"
 			],
 			"note": "the command exits 0 whatever it answered, so a stale ledger passes a script that runs --verify"
+		},
+		{
+			"name": "M-EXIT-STATUS-AGREES",
+			"type": "dev.TestTranscript",
+			"method": "exitStatusDisagreement",
+			"force": "null",
+			"note": "a transcript is never reconciled against the exit status its runner returned, so a shard killed mid-run summarises green again and its partial counts enter the aggregate as if the missing tests had passed"
+		},
+		{
+			"name": "M-VERDICT-READS-NO-LOG",
+			"type": "dev.MutationVerdict",
+			"method": "readLog",
+			"force": "''",
+			"note": "a log that is not there classifies as RUN-FAIL at exit 0, so the reproduce step's `|| exit 15` guard reads a verdict off nothing instead of refusing"
 		}
 	]
 }

@@ -1,7 +1,6 @@
 package anyparse.query;
 
 import anyparse.check.Check;
-import anyparse.check.Severity;
 import anyparse.query.CanonicalEdit.CarriedEdit;
 import anyparse.query.ExitCode.*;
 import anyparse.query.cli.BatchRun;
@@ -21,107 +20,6 @@ import anyparse.runtime.Span;
 
 #if (sys || nodejs)
 #end
-
-/**
- * Discriminator on the first-failure locus utest emitted —
- * `Fail` covers `FAIL` / `FAILURE` rows; `Error` covers `ERROR` rows
- * (an unhandled exception inside the test body). Used by callers to
- * pick the user-facing label without string comparison.
- */
-enum abstract TestSummaryFailureKind(Int) {
-	final Fail = 0;
-	final Error = 1;
-}
-
-/**
- * First-failure locus captured by `Cli.parseTestSummary` from a utest OR
- * tink_testrunner stdout transcript (format auto-detected — see
- * `parseTestSummary`). `className` is the suite/class header emitted
- * above the test group (utest: unindented CamelCase; tink: the
- * `SuiteName: [file:line]` header); empty string when the transcript
- * doesn't carry one. `testName` is the failing test/case name. `line` is
- * the 1-indexed source line — for utest, decoded from the detail row's
- * `line: N, …` prefix (`-1` when only a bare detail was emitted, since
- * utest's `Print.formatFailure` omits the prefix for plain-string
- * failures); for tink, read directly from the assertion row's own
- * `[file:line]` position (`-1` only for a case-level throw, which has no
- * assertion row at all). `message` is the diagnostic text: utest's
- * detail-row content, or tink's assertion-failure detail line /
- * case-throw message.
- */
-typedef TestSummaryFailureLocus = {
-	className: String,
-	testName: String,
-	line: Int,
-	message: String,
-	kind: TestSummaryFailureKind
-};
-
-/**
- * utest's own end-of-run header block, read by SHAPE rather than by
- * position. utest emits it LAST, so everything the tests printed to
- * stdout comes first — a real unfiltered run of this suite puts ~1700
- * lines of CLI chatter ahead of it, and taking the first `results:` line
- * in the file would read a line the TESTS control. Requiring
- * `assertations:` immediately followed by `successes:` opens the block;
- * the counts and `results:` are taken from inside it, so neither end can
- * be spoofed.
- *
- * `ok` is utest's OWN verdict (`results: … (success: true)`), keyed on
- * `ResultStats.isOk = !(hasFailures || hasErrors || hasWarnings)`. It is
- * NOT `failures == 0 && errors == 0`: `ITestHandler` auto-adds
- * `Warning('no assertions')` to any test that completes without
- * asserting, so a change that stops a test asserting produces
- * `failures: 0, warnings: N` — a red run that a failure-row scan would
- * call green. Read the verdict from here, never from the row counts.
- *
- * `assertions` is the header's own `assertations:` value, which counts
- * ignores too. `TestSummaryResult.assertions` REPORTS this number whenever
- * a header is present and falls back to the result rows' dot sum only when
- * there is none: under the quiet reporter a passing test emits no row, so
- * the dot sum is 0 on every green run.
- */
-typedef TestSummaryHeader = {
-	assertions: Int,
-	successes: Int,
-	errors: Int,
-	failures: Int,
-	warnings: Int,
-	ok: Bool
-};
-
-/**
- * Structured result of parsing a utest OR tink_testrunner stdout
- * transcript. `tests` is the runner's own `tests executed: N` line when the
- * transcript carries one; otherwise it counts PASSING test cases (utest:
- * `OK`-marked test rows; tink: case blocks with no failed/thrown assertion)
- * — the legacy contract, which matches neither framework's own "total run"
- * count and reads 0 under the quiet reporter.
- * `firstFailure` is null when the run had no failures or errors;
- * otherwise it carries the first encountered locus (subsequent failures
- * only bump counters).
- *
- * `header` is utest's own end-of-run block — null for tink, and for a transcript truncated before it. Read
- * `header.ok` for the red/green verdict, never the row counts. `noTests` flags utest's "No tests executed."
- * row, which a filter matching no class produces and which would otherwise read as a clean green run.
- * `failureNames` lists every non-OK result row as `<fq.Class>.<method>`.
- *
- * `counted` says a REPORT was found — utest's header block, a parsed result row,
- * or (for tink) the reporter shape that routed the parse there. It is NOT "some
- * count is non-zero": a suite that ran nothing and a run that died before printing
- * anything both read all-zero, and only the first is an answer.
- */
-typedef TestSummaryResult = {
-	tests: Int,
-	assertions: Int,
-	failures: Int,
-	errors: Int,
-	firstFailure: Null<TestSummaryFailureLocus>,
-	header: Null<TestSummaryHeader>,
-	noTests: Bool,
-	failureNames: Array<String>,
-	counted: Bool
-};
 
 /**
  * Recon cluster bucket: how many fixtures fall under a normalised

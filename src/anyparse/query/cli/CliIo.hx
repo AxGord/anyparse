@@ -364,7 +364,7 @@ final class CliIo {
 	/**
 	 * Emit a stderr nudge when any `.hx` file under `src/` or `test/` is
 	 * newer than `bin/test.js` — the next `node bin/test.js` will run
-	 * STALE bytes and a 0-delta sweep / clean test-summary can lie. Drives
+	 * STALE bytes and a 0-delta sweep can lie. Drives
 	 * the documented `[[feedback-rebuild-test-js-after-macro-edit]]`
 	 * trap: `bin/apq.js` auto-rebuilds (the hxq shim handles it) but
 	 * `bin/test.js` is a separate build artefact whose staleness has no

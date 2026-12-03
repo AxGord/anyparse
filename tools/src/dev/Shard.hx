@@ -2,10 +2,9 @@ package dev;
 
 import anyparse.core.PoolLease;
 import anyparse.proc.ProcessSpawn;
-import anyparse.query.Cli.TestSummaryResult;
 import anyparse.query.cli.CliIo;
-import anyparse.query.cli.TestTranscript;
 import dev.ShardPlan;
+import dev.TestTranscript;
 import devkit.Args;
 import devkit.Cmd.cmd;
 import devkit.Command;

@@ -18,8 +18,8 @@ states:
       2. Rebuild both binaries: haxe bin/apq-js.hxml && haxe test-js.hxml.
 
       3. Baseline full suite: node bin/test.js >
-      <plan-file-dir>/baseline-suite.txt 2>&1; hxq test-summary <that file>.
-      Must be 0 failures; corpus counts get recorded as the Δ0 reference.
+      <plan-file-dir>/baseline-suite.txt 2>&1; its `results:` line must read
+      `(success: true)`; corpus counts get recorded as the Δ0 reference.
 
       4. Confirm lint baseline matches the plan file (hxq lint src/ test/
       --all).

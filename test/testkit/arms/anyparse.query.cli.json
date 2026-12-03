@@ -815,6 +815,14 @@
 			"find": "store.lookup(scope.files)",
 			"replace": "null",
 			"note": "callers / callees never read the call-graph store, so every run parses and builds the graph"
+		},
+		{
+			"name": "M-MOVE-BYPACKAGE-ABSENT-REFUSED",
+			"type": "anyparse.query.cli.ModuleMoveCli",
+			"method": "textFilesOf",
+			"find": "if (r.byPackage != true && RegistryFiles.of(r.file).length == 0)",
+			"replace": "if (RegistryFiles.of(r.file).length == 0)",
+			"note": "a by-package registry directory no record has created yet refuses every module move of the project"
 		}
 	]
 }

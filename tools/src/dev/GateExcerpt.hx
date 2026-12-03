@@ -1,6 +1,6 @@
 package dev;
 
-import anyparse.query.BuildFailure;
+import dev.BuildFailure;
 import devkit.Excerpt;
 
 using StringTools;

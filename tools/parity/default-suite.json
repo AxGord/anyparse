@@ -6,7 +6,6 @@
 		"src/demo/Shape.hx": "package demo;\n\nenum Shape {\n\tCircle(r: Float);\n\tSquare(side: Float);\n}\n\nclass Area {\n\n\tpublic static function of(shape: Shape): Float {\n\t\treturn switch shape {\n\t\t\tcase Circle(r): Math.PI * r * r;\n\t\t\tcase Square(side): side * side;\n\t\t}\n\t}\n\n}\n",
 		"src/demo/Messy.hx": "class Messy{function f(){return 1;}}\n",
 		"hxformat.json": "{\"indentation\":{\"character\":\"tab\",\"tabWidth\":4,\"trailingWhitespace\":false,\"alignInlineSwitchCaseBody\":true},\"emptyLines\":{\"maxAnywhereInFile\":2,\"afterLeftCurly\":\"keep\",\"beforeRightCurly\":\"keep\",\"classEmptyLines\":{\"beginType\":1,\"endType\":1},\"abstractEmptyLines\":{\"beginType\":1,\"endType\":1},\"interfaceEmptyLines\":{\"beginType\":1,\"endType\":1},\"externClassEmptyLines\":{\"beginType\":1,\"endType\":1}},\"wrapping\":{\"maxLineLength\":140,\"functionSignature\":{\"defaultWrap\":\"fillLineWithLeadingBreak\",\"rules\":[{\"conditions\":[{\"cond\":\"totalItemLength <= n\",\"value\":100},{\"cond\":\"exceedsMaxLineLength\",\"value\":0}],\"type\":\"noWrap\"},{\"conditions\":[{\"cond\":\"itemCount <= n\",\"value\":1}],\"type\":\"noWrap\"}]},\"callParameter\":{\"defaultWrap\":\"fillLineWithLeadingBreak\",\"rules\":[{\"conditions\":[{\"cond\":\"exceedsMaxLineLength\",\"value\":0}],\"type\":\"noWrap\"},{\"conditions\":[{\"cond\":\"itemCount <= n\",\"value\":1},{\"cond\":\"totalItemLength <= n\",\"value\":100}],\"type\":\"noWrap\"}]},\"expressionWrapping\":{\"defaultWrap\":\"fillLineWithLeadingBreak\",\"rules\":[{\"conditions\":[{\"cond\":\"exceedsMaxLineLength\",\"value\":0}],\"type\":\"noWrap\"}]},\"conditionWrapping\":{\"defaultWrap\":\"fillLineWithLeadingBreak\",\"rules\":[{\"conditions\":[{\"cond\":\"exceedsMaxLineLength\",\"value\":0}],\"type\":\"noWrap\"}]}},\"whitespace\":{\"addLineCommentSpace\":true,\"typeHintColonPolicy\":\"after\",\"typeCheckColonPolicy\":\"after\",\"functionTypeHaxe3Policy\":\"around\",\"functionTypeHaxe4Policy\":\"around\",\"arrowFunctionsPolicy\":\"around\",\"ifPolicy\":\"around\",\"forPolicy\":\"around\",\"whilePolicy\":\"around\",\"switchPolicy\":\"around\",\"binopPolicy\":\"around\",\"intervalPolicy\":\"around\",\"bracesConfig\":{\"objectLiteralBraces\":{\"openingPolicy\":\"after\",\"closingPolicy\":\"before\"},\"anonTypeBraces\":{\"openingPolicy\":\"after\",\"closingPolicy\":\"before\"}},\"parenConfig\":{\"callParens\":{\"openingPolicy\":\"none\",\"closingPolicy\":\"none\"},\"funcParamParens\":{\"openingPolicy\":\"none\",\"closingPolicy\":\"none\"},\"conditionParens\":{\"openingPolicy\":\"before\",\"closingPolicy\":\"after\"},\"anonFuncParamParens\":{\"openingPolicy\":\"none\",\"closingPolicy\":\"none\"}}},\"lineEnds\":{\"emptyCurly\":\"noBreak\"},\"sameLine\":{\"ifBody\":\"fitLine\",\"forBody\":\"fitLine\",\"whileBody\":\"fitLine\",\"functionBody\":\"fitLine\",\"expressionIf\":\"next\",\"comprehensionFor\":\"keep\"}}",
-		"transcript.txt": "assertations: 10\nsuccesses: 3\nerrors: 0\nfailures: 0\nwarnings: 0\nexecution time: 0.1\n\nresults: ALL TESTS OK (success: true)\n",
 		"lint-old.json": "[{\"file\":\"a.hx\",\"line\":1,\"col\":1,\"severity\":\"warning\",\"rule\":\"r\",\"message\":\"m\"}]\n",
 		"lint-new.json": "[]\n"
 	},
@@ -415,22 +414,6 @@
 				"lint-old.json",
 				"--new",
 				"lint-new.json"
-			]
-		},
-		{
-			"name": "test-summary",
-			"argv": [
-				"hxq",
-				"test-summary",
-				"transcript.txt"
-			]
-		},
-		{
-			"name": "mutation-verdict",
-			"argv": [
-				"hxq",
-				"mutation-verdict",
-				"transcript.txt"
 			]
 		},
 		{

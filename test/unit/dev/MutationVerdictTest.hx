@@ -1,16 +1,19 @@
-package unit.query;
+package unit.dev;
 
-import anyparse.query.MutationVerdict;
-import anyparse.query.cli.TestTranscript;
+import dev.Dev;
+import dev.MutationVerdict;
+import dev.TestTranscript;
+import devkit.Args.UsageError;
+import sys.io.File;
 
 using StringTools;
 
 /**
- * Unit cover for `apq mutation-verdict` — the classifier `dev mutation-check`
+ * Unit cover for `dev mutation-verdict` — the classifier `dev mutation-check`
  * used to carry as a second, untestable awk copy.
  *
  * Every case drives a hand-written utest transcript through the REAL
- * `Cli.parseTestSummary`, not through a stubbed `TestSummaryResult`: the two
+ * `TestTranscript.parseTestSummary`, not through a stubbed `TestSummaryResult`: the two
  * halves fail together in practice, since every historical bug here was the
  * PARSER reading the wrong line rather than the classifier mis-ranking a
  * parsed result. Stubbing the parse would have let both regressions through.
@@ -207,6 +210,43 @@ class MutationVerdictTest extends Test {
 		lines.push(ok ? 'results: ALL TESTS OK (success: true)' : 'results: FAILED (success: false)');
 		for (row in rows) lines.push(row);
 		return lines.join('\n') + '\n';
+	}
+
+	/**
+	 * `dev mutation-verdict` refuses a log that is not there instead of classifying nothing: the reproduce step reads a
+	 * failed run of the command as `could not classify` (exit 15), never a `RUN-FAIL` verdict off an empty transcript.
+	 */
+	@:pin('control')
+	@:killer('M-VERDICT-READS-NO-LOG')
+	public function testALogThatIsNotThereIsRefused(): Void {
+		TempDir.with(dir -> {
+			Assert.raises(() -> MutationVerdict.report([dir.file('missing.log')]));
+			Assert.raises(() -> MutationVerdict.report([dir.path]));
+			Assert.equals(2, Dev.run(['mutation-verdict', dir.file('missing.log'), '--expect', 'unit.SampleTest']));
+		});
+	}
+
+	/** The command's lines: the verdict, then the row detail, read off the transcripts it is given and matched to `--expect`. */
+	public function testTheReportIsTheVerdictThenTheDetail(): Void {
+		final red: String = transcript(1, 0, 0, false, ['unit.SampleTest', '  testTwo: FAILURE expected 1 but was 2']);
+		TempDir.with(dir -> {
+			final log: String = dir.file('test.log');
+			File.saveContent(log, red);
+			Assert.same(
+				['KILLED', '1 tests failed / 12 assertions: unit.SampleTest.testTwo'], MutationVerdict.report([log, '--expect', 'testTwo'])
+			);
+			Assert.equals('MISMATCH', MutationVerdict.report([log, '--expect', 'testThree'])[0]);
+		});
+	}
+
+	/** With `--build` the one log is a haxe build log: the cause, then the compiler line; a second log is a usage error. */
+	public function testABuildLogNamesItsCause(): Void {
+		TempDir.with(dir -> {
+			final log: String = dir.file('build.log');
+			File.saveContent(log, 'src/a/B.hx:3: characters 1-2 : Missing ;\n');
+			Assert.same(['syntax', 'src/a/B.hx:3: characters 1-2 : Missing ;'], MutationVerdict.report([log, '--build']));
+			Assert.raises(() -> MutationVerdict.report([log, log, '--build']), UsageError);
+		});
 	}
 
 }
