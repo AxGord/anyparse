@@ -1,5 +1,6 @@
 package anyparse.check.common.expressions;
 
+import anyparse.query.Constructs;
 import anyparse.query.SymbolIndex;
 
 using StringTools;
@@ -50,7 +51,8 @@ final class CPrecedenceTrap extends RuleBase {
 	public static function wrapEdits(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, table: Null<Array<PrecedenceDivergence>>
 	): Array<FixEdit> {
-		return RunScan.editsWith(plugin, source, table, (tree, rows) -> {
+		final build: Null<Constructs> = plugin.constructs();
+		return build == null ? [] : RunScan.editsWith(plugin, source, table, (tree, rows) -> {
 			final byKey: Map<String, QueryNode> = [];
 			for (operand in divergentOperands(tree, rows)) {
 				final span: Null<Span> = operand.span;
@@ -61,8 +63,10 @@ final class CPrecedenceTrap extends RuleBase {
 			// A node's span may run over the whitespace after it; the pair closes on the operand's last token.
 			return [
 				for (span in spans) if (!spans.exists(outer -> outer != span && outer.from <= span.from && span.to <= outer.to)) {
-					final text: String = source.substring(span.from, span.to).rtrim();
-					{ span: new Span(span.from, span.from + text.length), text: '($text)' };
+					final operand: Span = new Span(span.from, span.from + source.substring(span.from, span.to).rtrim().length);
+					final copy: Null<Built> = build.copied(source, operand, Expression);
+					final held: Null<Built> = copy == null ? null : build.parenthesized(copy);
+					if (held != null) { span: operand, text: held.text };
 				}
 			];
 		});

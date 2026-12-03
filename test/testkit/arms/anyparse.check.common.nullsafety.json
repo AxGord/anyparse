@@ -586,6 +586,20 @@
 			"method": "strictRejectsCoalescing",
 			"force": "false",
 			"note": "a switch fallback with several patterns under an active null-safety scope is no longer declined, so the fix writes a ?? the compiler rejects"
+		},
+		{
+			"name": "M-USN-PLAIN-SPELLED",
+			"type": "anyparse.check.common.nullsafety.UnnecessarySafeNav",
+			"method": "plainAccessEdits",
+			"force": "[{ span: new Span(0, 0), text: '' }]",
+			"note": "a plain access spelled by the rule itself writes an edit where the grammar writes none"
+		},
+		{
+			"name": "M-DSN-PLAIN-SPELLED",
+			"type": "anyparse.check.common.nullsafety.DeadSafeNav",
+			"method": "fix",
+			"force": "[{ span: new Span(0, 0), text: '' }]",
+			"note": "a plain access spelled by the rule itself writes an edit where the grammar writes none"
 		}
 	]
 }

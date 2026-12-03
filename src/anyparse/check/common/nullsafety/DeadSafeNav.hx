@@ -74,13 +74,7 @@ final class DeadSafeNav extends RuleBase implements ConfigAware {
 	}
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-		final marker: String = '?.';
-		return RunScan.spanEdits(violations, (violation, span) -> {
-			final rel: Int = source.substring(span.from, span.to).indexOf(marker);
-			if (rel < 0) return null;
-			final at: Int = span.from + rel;
-			return { span: new Span(at, at + marker.length), text: '.' };
-		});
+		return UnnecessarySafeNav.plainAccessEdits(source, violations, plugin);
 	}
 
 }

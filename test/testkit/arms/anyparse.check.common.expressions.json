@@ -726,6 +726,22 @@
 			"find": "slots.receiverContent.contains(bare.kind) && !shortCircuits(bare, slots)",
 			"replace": "slots.receiverContent.contains(bare.kind)",
 			"note": "a null-safe or force access on the receiver spine no longer keeps the pair, so `(a?.b.c).d` unwraps to `a?.b.c.d` and null short-circuits the whole chain"
+		},
+		{
+			"name": "M-CPT-WRAP-UNBUILT",
+			"type": "anyparse.check.common.expressions.CPrecedenceTrap",
+			"method": "wrapEdits",
+			"find": "copy == null ? null : build.parenthesized(copy)",
+			"replace": "copy",
+			"note": "the operand is written back bare instead of asked of the grammar, so a grammar that holds no fragment still gets an edit"
+		},
+		{
+			"name": "M-RP-WRAP-UNBUILT",
+			"type": "anyparse.check.common.expressions.RedundantParens",
+			"method": "fix",
+			"find": "copy == null ? null : build?.parenthesized(copy)",
+			"replace": "copy",
+			"note": "the collapsed pair is written back bare instead of asked of the grammar, so a grammar that holds no fragment still gets an edit"
 		}
 	]
 }

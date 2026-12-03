@@ -1007,6 +1007,83 @@ class HaxeConstructsTest extends Test {
 		}
 	}
 
+	/** A fragment is held in the grammar's parentheses exactly as written; what is no expression, or is refused, gets none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-PARENTHESIZED-VERBATIM')
+	public function testAFragmentIsHeldInParenthesesAsWritten(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('(a  +b)', build.parenthesized(copied(build, 'a  +b'))?.text);
+		Assert.equals('(f(x) & 3)', build.parenthesized(copied(build, 'f(x) & 3'))?.text);
+		Assert.equals(Expression, build.parenthesized(copied(build, 'a'))?.kind);
+		Assert.isNull(build.parenthesized(sure(build.typeRef('Int'))), 'a type reference is no expression');
+		Assert.isNull(refusingFragments().parenthesized(copied(build, 'a')), 'a grammar that holds no fragment');
+	}
+
+	/** A null-safe access loses only its guard: the operator becomes the plain one, the receiver and the member stay as written. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-PLAIN-ACCESS-KIND')
+	public function testANullSafeAccessBecomesAPlainOne(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'class C { function f() { g( a )?.b; } }';
+		final edit: Null<FixEdit> = build.plainAccess(nodeOf(source, 'SafeFieldAccess'));
+		Assert.equals('class C { function f() { g( a ).b; } }', edit == null ? null : apply(source, edit));
+		Assert.isNull(build.plainAccess(nodeOf('class C { function f() { a.b; } }', 'FieldAccess')), 'an access that is plain already');
+		Assert.isNull(refusingFragments().plainAccess(nodeOf(source, 'SafeFieldAccess')), 'a grammar that writes no plain access');
+	}
+
+	/** A variable is declared of a type as the type was written; a part that is no type, or is refused, gets no declaration. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-VARIABLE-TYPE-HEAD')
+	public function testAVariableIsDeclaredOfATypeAsWritten(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'var m = new Map();';
+		final edit: Null<FixEdit> = build.withVariableType(5, sure(build.typeRef('Map<String,Int>')));
+		Assert.equals('var m:Map<String,Int> = new Map();', edit == null ? null : apply(source, edit));
+		Assert.equals(5, edit?.span.to);
+		Assert.equals(':Int -> Void', build.withVariableType(0, sure(build.typeRef('Int -> Void')))?.text);
+		Assert.isNull(build.withVariableType(5, copied(build, 'a')), 'an expression is no type');
+		Assert.isNull(refusingFragments().withVariableType(5, sure(build.typeRef('Int'))), 'a grammar that declares no type');
+	}
+
+	/** A type argument goes ahead of the ones already written, as written; a part that is no type, or is refused, gets none. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-TYPE-ARGUMENT-SEPARATOR')
+	public function testATypeArgumentGoesFirstInItsList(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'IntMap<Array<Int>>';
+		final edit: Null<FixEdit> = build.withTypeArgument(6, sure(build.typeRef('Map<String,Int>')));
+		Assert.equals('IntMap<Map<String,Int>, Array<Int>>', edit == null ? null : apply(source, edit));
+		Assert.equals(7, edit?.span.to);
+		Assert.isNull(build.withTypeArgument(6, copied(build, 'a')), 'an expression is no type');
+		Assert.isNull(refusingFragments().withTypeArgument(6, sure(build.typeRef('Int'))), 'a grammar that writes no argument');
+	}
+
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-PARAMETER-TYPE-SLOT')
+	public function testAParameterIsDeclaredOfATypeAsWritten(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'function f(a, b) {}';
+		final edit: Null<FixEdit> = build.withParameterType(12, sure(build.typeRef('Map<String,Int>')));
+		Assert.equals('function f(a:Map<String,Int>, b) {}', edit == null ? null : apply(source, edit));
+		Assert.equals(12, edit?.span.to);
+		Assert.equals(':Int -> Void', build.withParameterType(0, sure(build.typeRef('Int -> Void')))?.text);
+		Assert.isNull(build.withParameterType(12, copied(build, 'a')), 'an expression is no type');
+		Assert.isNull(refusingFragments().withParameterType(12, sure(build.typeRef('Int'))), 'a grammar that declares no type');
+	}
+
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-RETURN-TYPE-SLOT')
+	public function testAFunctionIsDeclaredToReturnATypeAsWritten(): Void {
+		final build: Constructs = constructs();
+		final source: String = 'function f(a) {}';
+		final edit: Null<FixEdit> = build.withReturnType(13, sure(build.typeRef('Void')));
+		Assert.equals('function f(a):Void {}', edit == null ? null : apply(source, edit));
+		Assert.equals(13, edit?.span.to);
+		Assert.equals(':Map<String,Int>', build.withReturnType(0, sure(build.typeRef('Map<String,Int>')))?.text);
+		Assert.isNull(build.withReturnType(13, copied(build, 'a')), 'an expression is no type');
+		Assert.isNull(refusingFragments().withReturnType(13, sure(build.typeRef('Void'))), 'a grammar that declares no result');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}
@@ -1075,6 +1152,11 @@ class HaxeConstructsTest extends Test {
 			sealed: false,
 			heritage: []
 		}, fields);
+	}
+
+	/** The Haxe builder refusing every fragment it would respell. */
+	private static function refusingFragments(): Constructs {
+		return RefusingConstructs.withoutFragments(constructs());
 	}
 
 }

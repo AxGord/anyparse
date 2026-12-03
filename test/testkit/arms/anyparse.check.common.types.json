@@ -497,6 +497,22 @@
 			"find": "for (at in TokenSpans.codeWordOffsets(source, 0, source.length, CATCH_KEYWORD, plugin)) {",
 			"replace": "for (at in plugin.tokenSpans(source, 0, source.length).filter(t -> TokenSpans.spellsWord(t, source, CATCH_KEYWORD)).map(t -> t.from)) {",
 			"note": "only top-level tokens are searched for a catch clause, so one written as code inside a string-interpolation hole no longer degrades the rule and its boxing fix makes that handler stop matching"
+		},
+		{
+			"name": "M-ELT-ANNOTATION-UNBUILT",
+			"type": "anyparse.check.common.types.ExplicitLocalType",
+			"method": "annotationOf",
+			"find": "build?.withVariableType(at, type)",
+			"replace": "{ span: new Span(at, at), text: type.text }",
+			"note": "the type is written after the name without asking the grammar, so a grammar that declares no type still gets an edit"
+		},
+		{
+			"name": "M-ELT-ORACLE-UNWRITTEN-REASON",
+			"type": "anyparse.check.common.types.ExplicitLocalType",
+			"method": "fixWithOracle",
+			"find": ": DECLINE_UNWRITTEN;",
+			"replace": ": null;",
+			"note": "a local the oracle typed but the grammar cannot annotate loses its reason, so the finding no longer says why it got no edit"
 		}
 	]
 }

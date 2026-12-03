@@ -1,6 +1,8 @@
 package anyparse.check.common.nullsafety;
 
+import anyparse.query.Constructs;
 import anyparse.query.DeclaredNullity;
+import anyparse.query.MemberKinds;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -61,17 +63,29 @@ final class UnnecessarySafeNav extends RuleBase {
 	}
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-		final marker: String = '?.';
-		return [ for (v in violations) {
-			final span: Null<Span> = v.span;
-			if (span != null) {
-				final rel: Int = source.substring(span.from, span.to).indexOf(marker);
-				if (rel >= 0) {
-					final at: Int = span.from + rel;
-					{ span: new Span(at, at + marker.length), text: '.' };
-				}
-			}
-		} ];
+		return plainAccessEdits(source, violations, plugin);
+	}
+
+	/**
+	 * The edit turning each null-safe access `violations` names into a plain one, as the grammar's `Constructs` writes it:
+	 * the fix of every rule proving a null-safe receiver non-null. None where the grammar builds no plain access.
+	 */
+	public static function plainAccessEdits(source: String, violations: Array<Violation>, plugin: GrammarPlugin): Array<FixEdit> {
+		final kind: Null<String> = plugin.refShape().nullSafeAccessKind;
+		final build: Null<Constructs> = plugin.constructs();
+		if (kind == null || build == null) return [];
+		final accessKinds: Array<String> = [kind];
+		final constructs: Constructs = build;
+		return RunScan.edits(plugin, source, tree -> {
+			final byKey: Map<String, QueryNode> = [];
+			MemberKinds.indexNodesByKind(tree, accessKinds, byKey);
+			final edits: Array<FixEdit> = [];
+			RunScan.eachMatched(violations, byKey, (access, _) -> {
+				final edit: Null<FixEdit> = constructs.plainAccess(access);
+				if (edit != null) edits.push(edit);
+			});
+			return edits;
+		});
 	}
 
 }

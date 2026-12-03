@@ -434,4 +434,31 @@ interface Constructs {
 	/** The token a list of expressions or parameters separates two items with, without the spacing around it. */
 	public function listSeparator(): Null<String>;
 
+	/** `inner`, an expression, held in the grammar's grouping parentheses; `inner` stays as written. */
+	public function parenthesized(inner: Built): Null<Built>;
+
+	/**
+	 * The edit turning the null-safe member access `access` into a plain one: its own operator becomes the one a plain access
+	 * is written with, the receiver and the member staying as written. Null when `access` is no null-safe access.
+	 */
+	public function plainAccess(access: QueryNode): Null<FixEdit>;
+
+	/** The edit at `at`, just past a variable's name, declaring the variable of `type`; `type` stays as written. */
+	public function withVariableType(at: Int, type: Built): Null<FixEdit>;
+
+	/** The edit at `at`, just past a parameter's name, declaring the parameter of `type`; `type` stays as written. */
+	public function withParameterType(at: Int, type: Built): Null<FixEdit>;
+
+	/**
+	 * The edit at `at`, just past a function's parameter list, declaring the function to return `type`; `type` stays as
+	 * written. The role is the function's result, not a variable's type: a grammar may lead the two in with different tokens.
+	 */
+	public function withReturnType(at: Int, type: Built): Null<FixEdit>;
+
+	/**
+	 * The edit putting `type` first in the type-argument list whose opening token stands at `open`: that token becomes itself
+	 * followed by `type` and the list's separator, so the arguments already written follow; `type` stays as written.
+	 */
+	public function withTypeArgument(open: Int, type: Built): Null<FixEdit>;
+
 }

@@ -5,6 +5,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.BranchChain;
 import anyparse.query.BoolExprShape;
+import anyparse.query.Constructs;
 import anyparse.query.MemberKinds;
 import anyparse.query.SymbolIndex;
 
@@ -474,6 +475,7 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 		final shape: RefShape = plugin.refShape();
 		if (shape.parenKind == null) return [];
 		final slots: ParenSlots = slotsOf(shape, violations[0].file);
+		final build: Null<Constructs> = plugin.constructs();
 
 		return RunScan.edits(plugin, source, tree -> {
 			final siteByKey: Map<String, ParenSite> = [];
@@ -485,7 +487,9 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 				if (inner == null) return;
 				final text: String = source.substring(inner.from, inner.to);
 				if (!site.dropsParens) {
-					edits.push({ span: span, text: '($text)' });
+					final copy: Null<Built> = build?.copied(source, inner, Expression);
+					final held: Null<Built> = copy == null ? null : build?.parenthesized(copy);
+					if (held != null) edits.push({ span: span, text: held.text });
 					return;
 				}
 				// A parenthesis can be the ONLY thing separating its content from a

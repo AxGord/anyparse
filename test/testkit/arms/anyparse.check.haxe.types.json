@@ -112,6 +112,14 @@
 			"find": "node.kind == seams.aliasKind && ",
 			"replace": "",
 			"note": "a field, parameter or return structure is rewritten into a type the grammar cannot read there"
+		},
+		{
+			"name": "M-PMT-KEY-HALF-FIX",
+			"type": "anyparse.check.haxe.types.PreferMapType",
+			"method": "rewriteEdits",
+			"find": "keyed == null ? [] : [named, keyed]",
+			"replace": "keyed == null ? [named] : [named, keyed]",
+			"note": "the name is rewritten although the grammar writes no key argument, leaving a Map that lacks its key"
 		}
 	]
 }

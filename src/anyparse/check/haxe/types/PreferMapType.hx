@@ -4,6 +4,7 @@ import anyparse.check.Check.GroupedEdit;
 import anyparse.check.Check.GroupedFix;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.haxe.types.MapScopeScan.Scope;
+import anyparse.query.Constructs;
 import anyparse.query.LexicalRegions;
 import anyparse.query.ModuleScan;
 import anyparse.query.RefactorSupport;
@@ -40,6 +41,9 @@ private typedef Seams = {
 
 	/** `GrammarPlugin.typeSyntax` — how a written key and a pinning annotation are read. */
 	var typeSyntax: TypeSyntaxReader;
+
+	/** `GrammarPlugin.constructs` — who writes an implied key into a type-argument list. */
+	var constructs: Null<Constructs>;
 
 }
 
@@ -337,7 +341,8 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 			conditionalIf: shape.conditionalIfKeyword,
 			typedCastKinds: shape.typedCastKinds ?? [],
 			typeSources: TypeResolver.memoizedDeclaredTypeSources(plugin, source),
-			typeSyntax: plugin.typeSyntax
+			typeSyntax: plugin.typeSyntax,
+			constructs: plugin.constructs()
 		}, out);
 		return out;
 	}
@@ -434,7 +439,7 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 			out.push({ span: site.span, message: MSG_KEY_UNPROVEN, edits: [] });
 			return;
 		}
-		out.push({ span: site.span, message: MSG_FIXABLE, edits: rewriteEdits(site, 0, open) });
+		out.push({ span: site.span, message: MSG_FIXABLE, edits: rewriteEdits(site, 0, open, seams.constructs) });
 	}
 
 	/**
@@ -460,7 +465,7 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 				out.push({ span: site.span, message: MSG_KEY_UNPROVEN, edits: [] });
 				return;
 			}
-			out.push({ span: site.span, message: MSG_FIXABLE, edits: rewriteEdits(site, nameAt, nameAt + open) });
+			out.push({ span: site.span, message: MSG_FIXABLE, edits: rewriteEdits(site, nameAt, nameAt + open, seams.constructs) });
 			return;
 		}
 		// A bare construction carries no type arguments of its own, so everything `new Map()` needs to
@@ -636,17 +641,20 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 	}
 
 	/**
-	 * The edits rewriting one reference: the name token becomes `Map`, and an implied key type is
-	 * spelled out by REPLACING the following `<` with `<Key, `. Replacing rather than inserting is
+	 * The edits rewriting one reference: the name token becomes `Map`, and an implied key type goes
+	 * first in the type-argument list by REPLACING its opening token (`Constructs.withTypeArgument`). Replacing rather than inserting is
 	 * what keeps a map of maps composable — a zero-length insert would start at the same byte as
 	 * the nested head's own name edit, which no offset-ordered applier can sequence.
 	 */
-	private static function rewriteEdits(site: Site, nameAt: Int, open: Int): Array<FixEdit> {
+	private static function rewriteEdits(site: Site, nameAt: Int, open: Int, build: Null<Constructs>): Array<FixEdit> {
 		final base: Int = site.span.from;
-		final edits: Array<{ span: Span, text: String }> = [nameEdit(base + nameAt, site.name)];
+		final named: FixEdit = nameEdit(base + nameAt, site.name);
 		final key: Null<String> = CONCRETE_MAP_KEY_TYPES[site.concrete];
-		if (key != null && key != '') edits.push({ span: new Span(base + open, base + open + 1), text: '<$key, ' });
-		return edits;
+		if (key == null || key == '') return [named];
+		final type: Null<Built> = build?.typeRef(key);
+		final keyed: Null<FixEdit> = type == null ? null : build?.withTypeArgument(base + open, type);
+		// Either half alone does not compile, so a key the grammar writes no argument of leaves the site unfixed.
+		return keyed == null ? [] : [named, keyed];
 	}
 
 	/**

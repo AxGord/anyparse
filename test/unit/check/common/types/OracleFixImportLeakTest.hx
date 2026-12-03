@@ -5,6 +5,7 @@ import anyparse.check.common.types.ExplicitLocalType;
 import anyparse.check.common.types.ExplicitType;
 import anyparse.check.haxe.oracle.PositionTypeOracle;
 import anyparse.runtime.Span;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 using anyparse.util.Strings;
 using StringTools;
@@ -157,6 +158,27 @@ final class OracleFixImportLeakTest extends Test {
 		Assert.isTrue(texts.contains(':Foo'), 'the admissible return type is annotated, got: $texts');
 		Assert.isTrue(texts.join('|').indexOf('import pkg.deep.Foo;') != -1, 'its import is emitted, got: $texts');
 		Assert.isTrue(texts.join('|').indexOf('pkg.deep.Bar') == -1, 'the refused return type promised nothing, got: $texts');
+	}
+
+	/**
+	 * A local the oracle types, its print promising an import, gets no annotation where the grammar writes none: no edit, so
+	 * no import either, and each finding says why.
+	 */
+	@:pin('control')
+	@:killer('M-ELT-ORACLE-UNWRITTEN-REASON')
+	@:access(anyparse.check.common.types.ExplicitLocalType)
+	public function testATypedLocalTheGrammarCannotAnnotateLeavesNoImport(): Void {
+		final byName: Map<String, String> = ['leak' => 'pkg.deep.Foo', 'kept' => 'pkg.deep.Bar'];
+		Assert.isTrue(localEditTexts(byName).join('|').indexOf('import pkg.deep.Foo;') != -1, 'the real grammar annotates and imports');
+		final rule: ExplicitLocalType = new ExplicitLocalType();
+		final violations: Array<Violation> = CheckFixture.violations(rule, LOCALS, new HaxeQueryPlugin());
+		final refusing: RefusingConstructsPlugin = new RefusingConstructsPlugin(RefusingConstructs.withoutFragments);
+		final edits: Array<{ span: Span, text: String }> = rule.fixWithOracle(
+			LOCALS, violations, refusing, new IdentTypeOracle(LOCALS, byName)
+		);
+		Assert.equals(0, edits.length, 'neither an annotation nor an import, got: ${edits.map(edit -> edit.text)}');
+		Assert.equals(2, violations.length);
+		for (v in violations) Assert.equals(ExplicitLocalType.DECLINE_UNWRITTEN, v.declineReason);
 	}
 
 	// --- helpers -------------------------------------------------------------------

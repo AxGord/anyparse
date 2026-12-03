@@ -1,6 +1,7 @@
 package unit.check.common.expressions;
 
 import anyparse.check.Check.DefaultOff;
+import anyparse.check.Check.FixEdit;
 import anyparse.check.Linter;
 import anyparse.check.Severity;
 import anyparse.check.common.expressions.MixedLogicalParens;
@@ -73,7 +74,11 @@ class MixedLogicalParensCheckTest extends Test {
 		for (expr in ['a && b // note\n\t\t\t|| c', 'a && b /* in */ || c']) {
 			final src: String = 'class C {\n\n\tfunction f(a: Bool, b: Bool, c: Bool): Void {\n\t\tvar x = $expr;\n\t}\n\n}\n';
 			Assert.equals(1, violations(src).length);
-			switch CanonicalEdit.canonicalize(src, CheckFixture.edits(new MixedLogicalParens(), src), true, new HaxeQueryPlugin(), null) {
+			final edits: Array<FixEdit> = CheckFixture.edits(new MixedLogicalParens(), src);
+			// A comment that would close the parentheses leaves the group unbuilt, so the fix writes no edit there; any other
+			// edit is refused when its result is checked.
+			if (edits.length == 0) continue;
+			switch CanonicalEdit.canonicalize(src, edits, true, new HaxeQueryPlugin(), null) {
 				case Ok(_):
 					Assert.fail('the fix must decline a group carrying a comment: $expr');
 				case Err(message):

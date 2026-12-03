@@ -17,6 +17,7 @@ import anyparse.query.GrammarPlugin;
 import anyparse.query.ListLayout;
 import anyparse.query.MemberKinds;
 import anyparse.query.SourceComments;
+import anyparse.query.TypeSyntax;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Trivial;
 import anyparse.util.Compare;
@@ -44,7 +45,6 @@ final class HaxeConstructs implements Constructs {
 
 	/** The name a lambda is written with in place of its body, which is spliced in as the source wrote it. */
 	private static final PLACEHOLDER: String = '_body';
-
 
 	/** What stands between two modifier words. */
 	private static final GAP: String = ' ';
@@ -656,6 +656,96 @@ final class HaxeConstructs implements Constructs {
 
 	public function listSeparator(): Null<String> {
 		return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME));
+	}
+
+	public function parenthesized(inner: Built): Null<Built> {
+		final probe: Null<HxExprT> = inner.kind == Expression ? HaxeNodes.valueOf(PROBE_NAME) : null;
+		final grouping: Null<String> = _plugin.refShape().parenKind;
+		if (probe == null || grouping == null) return null;
+		final written: String = HaxeModuleTriviaWriter.writeHxExprNode(HaxeNodes.parenExpr(probe));
+		// What the parentheses hold is the probe name, so `inner` takes its place as written.
+		final held: Null<Span> = _parseBack.nameSpan(written, Expression, PROBE_NAME);
+		return held == null
+			? null
+			: _parseBack.rooted(written.substring(0, held.from) + inner.text + written.substring(held.to), Expression, [grouping]);
+	}
+
+	public function plainAccess(access: QueryNode): Null<FixEdit> {
+		final own: Array<Span> = access.kind == _plugin.refShape().nullSafeAccessKind ? access.tokenSpans() : [];
+		final probe: Null<Built> = own.length == 0 ? null : reference(PROBE_NAME);
+		final plain: Null<Built> = probe == null ? null : qualified(probe, PROBE_NAME);
+		// The operator is the first token an access carries itself, the member's name standing after it.
+		final plainOperator: Null<String> = plain == null ? null : _parseBack.opening(plain.text, Expression);
+		return plainOperator == null ? null : { span: own[0], text: plainOperator };
+	}
+
+	public function withVariableType(at: Int, type: Built): Null<FixEdit> {
+		final probe: Null<Built> = type.kind == TypeExpr ? typeRef(PROBE_NAME) : null;
+		final declared: Null<Built> = probe == null ? null : local(Variable, PROBE_NAME, probe, null);
+		final nodes: Null<Array<QueryNode>> = declared == null ? null : _parseBack.slot(declared.text, Statement);
+		final typed: Null<Span> = nodes == null || nodes.length != 1 ? null : nodes[0].type?.span;
+		return declared == null || nodes == null || typed == null
+			? null
+			: HaxeAscription.edit(this, declared.text, Statement, nodes[0], nodes[0], typed, type, at);
+	}
+
+	public function withTypeArgument(open: Int, type: Built): Null<FixEdit> {
+		final probe: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(PROBE_NAME) : null;
+		final named: Null<HxTypeT> = probe == null ? null : HaxeNodes.namedTypeOf(PROBE_NAME, [probe, probe]);
+		final written: Null<String> = named == null ? null : HaxeModuleTriviaWriter.writeHxTypeNode(named);
+		final read: Null<TypeSyntax> = written == null ? null : _plugin.typeSyntax(written);
+		final args: Array<TypeSyntax> = switch read == null ? Other : read.shape {
+			case Nominal(_, args): args;
+			case _: [];
+		};
+		final opening: Int = read == null ? -1 : read.argumentsOpen();
+		if (written == null || args.length != 2 || opening < 0) return null;
+		// The first argument stands after the opening token and the second after the separator, so `type` takes the first's
+		// place as written and the opening token, the first and the separator are the edit.
+		final first: Span = args[0].span;
+		final whole: Span = new Span(0, written.length);
+		return substituted(written, whole, first, type, TypeExpr) == null
+			? null
+			: {
+				span: new Span(open, open + first.from - opening),
+				text: written.substring(opening, first.from) + type.text + written.substring(first.to, args[1].span.from)
+			};
+	}
+
+	public function withParameterType(at: Int, type: Built): Null<FixEdit> {
+		final probe: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(PROBE_NAME) : null;
+		final written: Null<String> = probe == null
+			? null
+			: HaxeModuleTriviaWriter.writeHxMemberDeclNode(
+				HaxeNodes.memberDecl([], HaxeNodes.method(PROBE_NAME, [{ name: PROBE_NAME, type: probe }], null, HaxeNodes.noBody()))
+			);
+		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
+		final param: Null<QueryNode> = nodes == null || nodes.length != 1
+			? null
+			: nodes[0].children.find(child -> HaxeParseBack.PARAMETER.contains(child.kind));
+		final typed: Null<Span> = param?.type?.span;
+		return written == null || nodes == null || param == null || typed == null
+			? null
+			: HaxeAscription.edit(this, written, Member, nodes[0], param, typed, type, at);
+	}
+
+	public function withReturnType(at: Int, type: Built): Null<FixEdit> {
+		final probe: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(PROBE_NAME) : null;
+		final written: Null<String> = probe == null
+			? null
+			: HaxeModuleTriviaWriter.writeHxMemberDeclNode(
+				HaxeNodes.memberDecl([], HaxeNodes.method(PROBE_NAME, [], probe, HaxeNodes.noBody()))
+			);
+		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
+		final annotations: Array<String> = _plugin.refShape().typeAnnotationKinds ?? [];
+		// The method's result is its one child of the grammar's type kinds: the probe declares no parameter to stand among them.
+		final result: Null<QueryNode> = nodes == null || nodes.length != 1
+			? null
+			: nodes[0].children.find(child -> annotations.contains(child.kind));
+		final typed: Null<Span> = result?.span;
+		return written == null || nodes == null || typed == null
+			? null
+			: HaxeAscription.edit(this, written, Member, nodes[0], nodes[0], typed, type, at);
 	}
 
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */

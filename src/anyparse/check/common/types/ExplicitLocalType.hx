@@ -8,6 +8,7 @@ import anyparse.check.Check.OracleType;
 import anyparse.check.Check.TypeOracle;
 import anyparse.check.LintConfig;
 import anyparse.query.BoolExprShape;
+import anyparse.query.Constructs;
 import anyparse.query.IndexScope;
 import anyparse.query.MemberKinds;
 import anyparse.query.NodeShape;
@@ -254,6 +255,9 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 		'Path'
 	];
 
+	/** Why a local whose type is known gets no annotation: the grammar writes none of that type into the declaration. */
+	private static final DECLINE_UNWRITTEN: String = 'the grammar writes no annotation of the inferred type into the declaration';
+
 	/** The per-file config resolver injected by the linter (`ConfigAware`), or null to fall back to `LintConfig.discover`. */
 	private var _configResolver: Null<(String) -> LintConfig> = null;
 
@@ -298,6 +302,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 		// The one question the REPORT index cannot answer: a constructor a configured library or the
 		// std declares is undeclared here, and "undeclared" is not "non-generic" — see `bareNewType`.
 		final resolution: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin);
+		final build: Null<Constructs> = plugin.constructs();
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (v in violations) {
 			final span: Null<Span> = v.span;
@@ -333,7 +338,12 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 				v.declineReason = DECLINE_NO_INSERT_POINT;
 				continue;
 			}
-			edits.push({ span: new Span(at, at), text: ':$typeSource' });
+			final declared: Null<FixEdit> = annotationOf(build, at, typeSource);
+			if (declared == null) {
+				v.declineReason = DECLINE_UNWRITTEN;
+				continue;
+			}
+			edits.push(declared);
 		}
 		return edits;
 	}
@@ -359,12 +369,10 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 		MemberKinds.indexNodesByKind(tree, locals, byKey);
 		final printer: TypeRefPrinter = LiteralInfer.printerFor(source, tree, plugin, first.file);
 		final maxAnon: Int = maxAnonLen(violations);
-		final fields: Array<String> = shape.fieldDeclKinds ?? [];
-		final functions: Array<String> = [
-			for (k in (shape.memberDeclKinds ?? []).concat(shape.localFunctionKinds ?? [])) if (!fields.contains(k)) k
-		];
+		final functions: Array<String> = functionKindsOf(shape);
 		final edits: Array<{ span: Span, text: String }> = [];
 		final typeParams: Map<Int, Array<String>> = RunScan.typeParamNamesOf(plugin, source);
+		final build: Null<Constructs> = plugin.constructs();
 		for (v in violations) {
 			final span: Null<Span> = v.span;
 			if (span == null) continue;
@@ -389,11 +397,14 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 			final norm: Null<String> = LiteralInfer.admissibleLocal(
 				LiteralInfer.normalizeWith(raw, printer, maxAnon, { file: v.file, methodName: owner }, at), printer
 			);
-			if (norm == null) {
+			final declared: Null<FixEdit> = annotationOf(build, at, norm);
+			if (declared == null) {
 				printer.rollbackPendingImports(mark);
-				v.declineReason = LiteralInfer.unwritableReason(raw, maxAnon, { file: v.file, methodName: owner }, true);
+				v.declineReason = norm == null
+					? LiteralInfer.unwritableReason(raw, maxAnon, { file: v.file, methodName: owner }, true)
+					: DECLINE_UNWRITTEN;
 			} else {
-				edits.push({ span: new Span(at, at), text: ':$norm' });
+				edits.push(declared);
 			}
 		}
 		if (edits.length > 0) for (importEdit in printer.pendingImportEdits()) edits.push(importEdit);
@@ -821,6 +832,18 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 			null
 		else
 			hit.returnSource;
+	}
+
+	/** The annotation of the type `spelled` for the local whose name ends at `at`, as the grammar writes it; null when it writes none. */
+	private static function annotationOf(build: Null<Constructs>, at: Int, spelled: Null<String>): Null<FixEdit> {
+		final type: Null<Built> = spelled == null ? null : build?.typeRef(spelled);
+		return type == null ? null : build?.withVariableType(at, type);
+	}
+
+	/** The kinds of a declaration that is a function, member or local, a field being none. */
+	private static function functionKindsOf(shape: RefShape): Array<String> {
+		final fields: Array<String> = shape.fieldDeclKinds ?? [];
+		return [ for (k in (shape.memberDeclKinds ?? []).concat(shape.localFunctionKinds ?? [])) if (!fields.contains(k)) k ];
 	}
 
 }

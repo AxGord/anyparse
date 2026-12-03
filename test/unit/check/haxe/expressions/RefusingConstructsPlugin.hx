@@ -23,8 +23,8 @@ import anyparse.query.TypeSyntax;
  * `runs`, every run of statements it would copy and, when `declarations`, every header clause, method signature, parameter,
  * annotation, structure field, type declaration and module and, when `fields`, every property, instantiation and null fallback
  * and, when `references`, every qualifier,
- * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator, the rest
- * delegating.
+ * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator and, when
+ * `fragments`, every parenthesized fragment, plain access, variable type and leading type argument, the rest delegating.
  */
 @:nullSafety(Strict)
 final class RefusingConstructs implements Constructs {
@@ -39,10 +39,12 @@ final class RefusingConstructs implements Constructs {
 	private final _fields: Bool;
 	private final _references: Bool;
 	private final _lists: Bool;
+	private final _fragments: Bool;
 
 	public function new(
 		inner: Constructs, types: Array<String>, members: Array<String>, modifiers: Bool = false, statements: Bool = false,
-		runs: Bool = false, declarations: Bool = false, fields: Bool = false, references: Bool = false, lists: Bool = false
+		runs: Bool = false, declarations: Bool = false, fields: Bool = false, references: Bool = false, lists: Bool = false,
+		fragments: Bool = false
 	) {
 		_inner = inner;
 		_types = types;
@@ -54,6 +56,7 @@ final class RefusingConstructs implements Constructs {
 		_fields = fields;
 		_references = references;
 		_lists = lists;
+		_fragments = fragments;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
@@ -283,6 +286,38 @@ final class RefusingConstructs implements Constructs {
 
 	public function listSeparator(): Null<String> {
 		return _lists ? null : _inner.listSeparator();
+	}
+
+	public function parenthesized(inner: Built): Null<Built> {
+		return _fragments ? null : _inner.parenthesized(inner);
+	}
+
+	public function plainAccess(access: QueryNode): Null<FixEdit> {
+		return _fragments ? null : _inner.plainAccess(access);
+	}
+
+	public function withVariableType(at: Int, type: Built): Null<FixEdit> {
+		return _fragments ? null : _inner.withVariableType(at, type);
+	}
+
+	public function withTypeArgument(open: Int, type: Built): Null<FixEdit> {
+		return _fragments ? null : _inner.withTypeArgument(open, type);
+	}
+
+	public function withParameterType(at: Int, type: Built): Null<FixEdit> {
+		return _fragments ? null : _inner.withParameterType(at, type);
+	}
+
+	public function withReturnType(at: Int, type: Built): Null<FixEdit> {
+		return _fragments ? null : _inner.withReturnType(at, type);
+	}
+
+	/**
+	 * `inner` refusing every fragment it would respell: a parenthesized one, a plain access, a variable, parameter or return
+	 * type, a type argument.
+	 */
+	public static function withoutFragments(inner: Constructs): Constructs {
+		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, true);
 	}
 
 }

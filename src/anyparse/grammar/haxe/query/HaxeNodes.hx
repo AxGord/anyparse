@@ -33,6 +33,7 @@ import anyparse.grammar.haxe.trivia.Pairs.HxMetadataT;
 import anyparse.grammar.haxe.trivia.Pairs.HxModuleT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
 import anyparse.grammar.haxe.trivia.Pairs.HxThinParenLambdaT;
+import anyparse.grammar.haxe.trivia.Pairs.HxTypeArgT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
 import anyparse.grammar.haxe.trivia.Pairs.HxVarDeclT;
 import anyparse.grammar.haxe.types.HxType;
@@ -527,6 +528,24 @@ final class HaxeNodes {
 		final options: HxModuleWriteOptions = new HxModuleWriteOptions();
 		options.typeHintColon = After;
 		return options;
+	}
+
+	/** The named type `name` taking `args` as its type arguments, in order; null when `name` is no type name. */
+	public static function namedTypeOf(name: String, args: Array<HxTypeT>): Null<HxTypeT> {
+		final parsed: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, name);
+		if (parsed == null) return null;
+		// A narrowing fact does not reach a structure literal, so the name is bound non-null first.
+		final typeName: HxTypeName = parsed;
+		final named: HxTypeT = Converters.rawToPaired_HxType(
+			HxType.Named({ name: typeName, params: [ for (_ in args) { type: HxType.DollarType('_') } ] })
+		);
+		switch named {
+			case Named(ref):
+				final params: Null<Array<HxTypeArgT>> = ref.params;
+				if (params != null) for (i => arg in args) params[i].type = arg;
+			case _:
+		}
+		return named;
 	}
 
 	/** The one lambda parameter `text` spells; null when it is not exactly one. */

@@ -1054,6 +1054,54 @@
 			"find": "members, header.kind.match(ClassType)",
 			"replace": "members, true",
 			"note": "an interface's members stand apart by blank lines like a class's, so a created interface is no longer laid as extract-interface writes one"
+		},
+		{
+			"name": "M-CONSTRUCTS-PARENTHESIZED-VERBATIM",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "parenthesized",
+			"find": "+ inner.text +",
+			"replace": "+ PROBE_NAME +",
+			"note": "the parentheses keep the probe they were written around, so the fragment they should hold is lost"
+		},
+		{
+			"name": "M-CONSTRUCTS-PLAIN-ACCESS-KIND",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "plainAccess",
+			"find": "access.kind == _plugin.refShape().nullSafeAccessKind",
+			"replace": "true",
+			"note": "any access is taken for a null-safe one, so a plain access gets an edit too"
+		},
+		{
+			"name": "M-CONSTRUCTS-VARIABLE-TYPE-HEAD",
+			"type": "anyparse.grammar.haxe.query.HaxeAscription",
+			"method": "edit",
+			"find": "text.substring(lead, part.from) + type.text",
+			"replace": "type.text",
+			"note": "the token that leads a declared type in is dropped, so the type is glued to the variable's name"
+		},
+		{
+			"name": "M-CONSTRUCTS-PARAMETER-TYPE-SLOT",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withParameterType",
+			"find": "param?.type?.span",
+			"replace": "param?.span",
+			"note": "the parameter's type is read off the whole parameter instead of its type slot, so no token leads it in and no edit is made"
+		},
+		{
+			"name": "M-CONSTRUCTS-RETURN-TYPE-SLOT",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withReturnType",
+			"find": "annotations.contains(child.kind)",
+			"replace": "!annotations.contains(child.kind)",
+			"note": "the method's result is read off a child that is no type, so the ascription leads in the wrong slot"
+		},
+		{
+			"name": "M-CONSTRUCTS-TYPE-ARGUMENT-SEPARATOR",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withTypeArgument",
+			"find": "type.text + written.substring(first.to, args[1].span.from)",
+			"replace": "type.text",
+			"note": "the separator after the new first argument is dropped, so it runs into the argument already written"
 		}
 	]
 }

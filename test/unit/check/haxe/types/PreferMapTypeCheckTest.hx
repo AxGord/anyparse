@@ -3,6 +3,7 @@ package unit.check.haxe.types;
 import anyparse.check.Severity;
 import anyparse.check.haxe.types.PreferMapType;
 import anyparse.query.CanonicalEdit;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `prefer-map-type` check: a concrete `haxe.ds` map type (`IntMap` / `StringMap` /
@@ -500,6 +501,21 @@ class PreferMapTypeCheckTest extends Test {
 
 	public function testSkipParseNoCrash(): Void {
 		Assert.equals(0, violations('class Bad { function f() { ').length);
+	}
+
+	/**
+	 * The key goes first among the type arguments as the grammar's `Constructs` writes it; a grammar that writes no type
+	 * argument leaves the site unfixed rather than renaming it to a map that lacks its key.
+	 */
+	@:pin('control')
+	@:killer('M-PMT-KEY-HALF-FIX')
+	public function testAMapGetsNoHalfFixWhereTheGrammarWritesNoKey(): Void {
+		final src: String = imp('IntMap', 'class C { var m:IntMap<String>; }');
+		final found: Array<Violation> = violations(src);
+		Assert.equals(1, found.length);
+		Assert.equals(imp('IntMap', 'class C { var m:Map<Int, String>; }'), fixed(src));
+		final refusing: RefusingConstructsPlugin = new RefusingConstructsPlugin(RefusingConstructs.withoutFragments);
+		Assert.equals(0, CheckFixture.fixOf(new PreferMapType(), src, found, refusing).length);
 	}
 
 	private function imp(type: String, body: String): String {
