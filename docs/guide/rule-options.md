@@ -10,7 +10,7 @@ regenerate it instead of editing it.
 <!-- docs-gen:begin rule-options -->
 | rule | category | options |
 |---|---|---|
-| `hoist-common-import` | `imports` | `minModules` `threshold` `sinkThreshold` `usingAllowList` |
+| `hoist-common-import` | `imports` | `minModules` `threshold` `sinkThreshold` `stdThreshold` `usingAllowList` |
 | `import-order` | `imports` | `order` `usingAfterImports` |
 | `shorten-type-ref` | `imports` | `importMinUses` `valuePositions` |
 | `doc-coverage` | `docs` | `requireTypeDoc` `requireMemberDoc` `includeConstructor` |

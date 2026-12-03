@@ -22,6 +22,9 @@ using Lambda;
  */
 private typedef TreeFile = { var name: String; var source: String; }
 
+/** One source file of a library the fixture's resolution scope holds: its absolute `file` and its `source`. */
+private typedef LibraryFile = { var file: String; var source: String; }
+
 /**
  * `hoist-common-import` — which statement earns a place in a directory's ambient source, which one
  * is refused, and what the cross-file fix writes.
@@ -137,6 +140,8 @@ class HoistCommonImportTest extends Test {
 		{ name: 'src/aqq/FourQq.hx', source: 'package aqq;\n\nclass FourQq {}\n' },
 		{ name: 'src/aqq/FiveQq.hx', source: 'package aqq;\n\nclass FiveQq {}\n' }
 	];
+
+	private static final STD_MODULES: Array<String> = ['OneQq', 'TwoQq', 'ThreeQq', 'FourQq', 'FiveQq', 'SixQq'];
 
 	/**
 	 * A statement most modules of a directory spell moves to the widest position whose share it
@@ -806,14 +811,162 @@ class HoistCommonImportTest extends Test {
 		Assert.equals('', sunkWithTwoReaders('"threshold": 81'));
 	}
 
+	/**
+	 * A statement whose module sits in the implicit tier's classpath entry hoists at `stdThreshold`, and one of any other entry still
+	 * waits for `threshold`: of five modules, one spells `using StringTools` and one `import qqz.Zqqwwee`, each a fifth.
+	 */
+	@:pin('control')
+	@:killer('M-HOIST-STD-THRESHOLD-IGNORED')
+	@:killer('M-HOIST-TIER-ALL')
+	@:killer('M-HOIST-TIER-NONE')
+	public function testAStdStatementHoistsAtTheStdThreshold(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final heads: Array<String> = ['using StringTools;\n', 'import qqz.Zqqwwee;\n', '', '', ''];
+		Assert.equals('src/aqq/OneQq.hx:StringTools@src/aqq/import.hx', planned(stdTree(heads, '"stdThreshold": 20'), libraries));
+	}
+
+	/** With `stdThreshold` unset every statement hoists by `threshold`, the std one included: the options differ only by the one key. */
+	@:pin('control')
+	@:killer('M-HOIST-STD-UNSET-DEFAULT')
+	public function testAnUnsetStdThresholdLeavesEveryStatementOnTheThreshold(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final heads: Array<String> = ['using StringTools;\n', 'import qqz.Zqqwwee;\n', '', '', ''];
+		Assert.equals('', planned(stdTree(heads, ''), libraries));
+		Assert.equals(
+			'src/aqq/OneQq.hx:StringTools@src/aqq/import.hx,src/aqq/TwoQq.hx:qqz.Zqqwwee@src/aqq/import.hx',
+			planned(stdTree(heads, '"threshold": 20'), libraries)
+		);
+	}
+
+	/**
+	 * The sink bound of a std statement is half of `stdThreshold`, and of any other half of `threshold`: an ambient statement read
+	 * by a fifth of the modules goes back into its reader when it is no std one, and stays when it is, at `stdThreshold` 10.
+	 */
+	@:pin('control')
+	@:killer('M-SINK-STD-BOUND-PLAIN')
+	public function testTheSinkBoundOfAStdStatementIsHalfItsOwnThreshold(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final tree: Array<TreeFile> = reading(
+			stdTree(['', '', '', '', ''], '')
+				.concat([{
+					name: 'src/aqq/import.hx',
+					source: 'import haxe.Excqqwwee;\nimport qqz.Rqqwwee;\n'
+				}]),
+			'OneQq', '\n\n\tvar a:Excqqwwee;\n\tvar b:Rqqwwee;\n\n'
+		);
+		Assert.equals('src/aqq/import.hx:haxe.Excqqwwee,src/aqq/import.hx:qqz.Rqqwwee', sunk(tree, libraries));
+		final tuned: Array<TreeFile> = tree.map(entry ->
+			entry.name == 'apq.json'
+				? { name: entry.name, source: '{ "rules": { "hoist-common-import": { "stdThreshold": 10 } } }\n' }
+				: entry
+		);
+		Assert.equals('src/aqq/import.hx:qqz.Rqqwwee', sunk(tuned, libraries));
+		// the same two readers sit below half of a wide std threshold yet above half of the common one
+		final wide: Array<TreeFile> = reading(tree, 'TwoQq', '\n\n\tvar a:Excqqwwee;\n\tvar b:Rqqwwee;\n\n')
+			.map(entry ->
+				entry.name == 'apq.json'
+					? { name: entry.name, source: '{ "rules": { "hoist-common-import": { "stdThreshold": 100 } } }\n' }
+					: entry
+			);
+		Assert.equals('src/aqq/import.hx:haxe.Excqqwwee', sunk(wide, libraries));
+	}
+
+	/**
+	 * A fix at `stdThreshold` lands where the next run has nothing to do: the hoisted std statement is no sink candidate,
+	 * since a sink bound at or above its own hoist share is not honoured, so the two directions never move it back and forth.
+	 */
+	@:pin('control')
+	@:killer('M-SINK-HYSTERESIS-OFF')
+	public function testAStdThresholdFixIsAFixedPoint(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final tree: Array<TreeFile> = reading(
+			stdTree(['import haxe.Excqqwwee;\n', '', '', '', ''], '"stdThreshold": 10, "sinkThreshold": 30'), 'OneQq',
+			'\n\n\tvar a:Excqqwwee;\n\n'
+		);
+		final parsing: Array<Array<String>> = parsingAll(tree, libraries);
+		Assert.equals('src/aqq/OneQq.hx:haxe.Excqqwwee@src/import.hx', planned(tree, libraries, parsing));
+		Assert.equals('', planned(applied(tree, libraries, parsing), libraries, parsing));
+	}
+
+	/** A std statement stays under the same soundness: a module of the package binding the name itself refuses the whole site. */
+	@:pin('control')
+	@:killer('M-HOIST-NEVER-SOUND')
+	@:killer('M-HOIST-RETARGET-BAND')
+	public function testAStdStatementWhoseNameAModuleBindsItselfIsRefused(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final tree: Array<TreeFile> = stdTree(['import haxe.Excqqwwee;\n', '', '', '', ''], '"stdThreshold": 10');
+		Assert.equals('src/aqq/OneQq.hx:haxe.Excqqwwee@src/import.hx', planned(tree, libraries, parsingAll(tree, libraries)));
+		final bound: Array<TreeFile> = tree.concat([{ name: 'src/aqq/Excqqwwee.hx', source: 'package aqq;\n\nclass Excqqwwee {}\n' }]);
+		Assert.equals('', planned(bound, libraries, parsingAll(bound, libraries)));
+	}
+
+	/** A std statement a module's rival `using` contests keeps that module's own copy, the others' leaving. */
+	@:pin('control')
+	@:killer('M-HOIST-USING-DEMOTION')
+	public function testARootUsingStaysInTheModuleARivalContests(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final contested: Array<TreeFile> = reading(
+			stdTree(['using StringTools;\nusing qqz.Cqqwwee;\n', 'using StringTools;\n', '', '', ''], '"stdThreshold": 20'), 'OneQq',
+			'\n\n\tfunction f(s:String):String {\n\t\treturn s.trim();\n\t}\n\n'
+		);
+		Assert.equals('src/aqq/TwoQq.hx:StringTools@src/import.hx', planned(contested, libraries));
+		final free: Array<TreeFile> = contested.map(entry ->
+			entry.name == 'src/aqq/OneQq.hx' ? { name: entry.name, source: entry.source.replace('using qqz.Cqqwwee;\n', '') } : entry
+		);
+		Assert.equals('src/aqq/OneQq.hx:StringTools@src/import.hx,src/aqq/TwoQq.hx:StringTools@src/import.hx', planned(free, libraries));
+	}
+
+	/**
+	 * A build that typed a std type of the statement's simple name out of ANOTHER module of the std entry (`js/html/Excqqwwee.hx`
+	 * beside `haxe/Excqqwwee.hx`) does not carry the statement: the hoist is held, and the build that typed the module itself vouches.
+	 */
+	@:pin('control')
+	@:killer('M-HOIST-TYPING-SIMPLE-NAME')
+	public function testABuildTypingAStdNamesakeFromAnotherModuleDoesNotVouch(): Void {
+		final libraries: Null<Array<LibraryFile>> = stdLibraries();
+		if (libraries == null) {
+			Assert.pass();
+			return;
+		}
+		final tree: Array<TreeFile> = stdTree(['import haxe.Excqqwwee;\n', '', '', '', ''], '"stdThreshold": 10');
+		final aqq: Array<String> = parsingAll(tree, libraries)[0].slice(0, -1);
+		final namesake: String = Path.join([Path.directory(Path.directory(libraries[1].file)), 'js', 'html', 'Excqqwwee.hx']);
+		Assert.equals('', planned(tree, libraries, [aqq.concat([namesake])]));
+		Assert.equals('src/aqq/OneQq.hx:haxe.Excqqwwee@src/import.hx', planned(tree, libraries, [aqq.concat([libraries[1].file])]));
+	}
+
 	/** `tree` with this rule's own fix applied — the ambient sources it writes, and the modules without what it lifted. */
-	private function applied(tree: Array<TreeFile>): Array<TreeFile> {
+	private function applied(tree: Array<TreeFile>, ?libraries: Array<LibraryFile>, ?parsing: Array<Array<String>>): Array<TreeFile> {
 		#if (sys || nodejs)
 		final root: String = CliFixture.writeTree('apq_hoist_applied', tree);
 		var out: Array<TreeFile> = tree;
 		CliFixture.always(CliFixture.removeDir.bind(root), () -> {
 			final byName: Map<String, String> = [ for (entry in tree) entry.name => entry.source ];
-			for (slice in fixOf(tree, root)) for (part in slice) {
+			for (slice in fixOf(tree, root, libraries, parsing)) for (part in slice) {
 				final name: String = relative(part.file, root);
 				final created: Null<String> = part.create;
 				if (created != null) {
@@ -860,13 +1013,13 @@ class HoistCommonImportTest extends Test {
 	}
 
 	/** Every SINK finding over `tree` as `<source>:<path>`, tree-relative and sorted — the findings that land on an ambient source. */
-	private function sunk(tree: Array<TreeFile>): String {
+	private function sunk(tree: Array<TreeFile>, ?libraries: Array<LibraryFile>): String {
 		#if (sys || nodejs)
 		final root: String = CliFixture.writeTree('apq_hoist_sink', tree);
 		var out: String = '';
 		CliFixture.always(CliFixture.removeDir.bind(root), () -> {
 			final rendered: Array<String> = [
-				for (v in reportOf(tree, root))
+				for (v in reportOf(tree, root, libraries))
 					if (v.message.indexOf(' is read by ') >= 0) '${relative(v.file, root)}:${quoted(v.message, 0)}'
 			];
 			rendered.sort((a, b) -> if (a < b) -1 else if (a > b) 1 else 0);
@@ -942,9 +1095,13 @@ class HoistCommonImportTest extends Test {
 	}
 
 	/** The rule's cross-file fix over the whole tree written under `root`, justified by its own report. */
-	private function fixOf(tree: Array<TreeFile>, root: String): Array<Array<CrossFileEdits>> {
+	private function fixOf(
+		tree: Array<TreeFile>, root: String, ?libraries: Array<LibraryFile>, ?parsing: Array<Array<String>>
+	): Array<Array<CrossFileEdits>> {
 		final files: Array<{ file: String, source: String }> = analysed(tree, root);
-		final plugin: GrammarPlugin = new HaxeQueryPlugin();
+		final plugin: GrammarPlugin = libraries == null
+			? new HaxeQueryPlugin()
+			: StdScope.plugin(files, libraries, true, buildsOf(root, parsing));
 		final rule: HoistCommonImport = new HoistCommonImport();
 		return rule.crossFileFix(files, CheckFixture.violationsIn(rule, files, plugin), plugin);
 	}
@@ -980,7 +1137,11 @@ class HoistCommonImportTest extends Test {
 				everDefined: [],
 				values: [],
 				compiled: [],
-				types: [],
+				types: [
+					for (name in names)
+						if (name.startsWith('/'))
+							{ name: Path.withoutExtension(Path.withoutDirectory(name)), file: FileIdentity.canonical(cwd, name) }
+				],
 				parsed: [ for (name in names) FileIdentity.canonical(cwd, name.startsWith('/') ? name : '$root/$name') ]
 			} ],
 			library: []
@@ -1084,6 +1245,50 @@ class HoistCommonImportTest extends Test {
 	/** `COMMON_TREE`'s `aqq` package alone: three modules spelling a library import, a fourth spelling none. */
 	private static function aqqTree(): Array<TreeFile> {
 		return COMMON_TREE.filter(entry -> entry.name.startsWith('src/aqq/'));
+	}
+
+	/** The std modules a statement of the implicit tier's own classpath entry needs: the tier's `StdTypes`, and one packaged module. */
+	private static function stdLibraries(): Null<Array<LibraryFile>> {
+		final std: Null<String> = StdResolver.stdDir();
+		return std == null ? null : [
+			{ file: Path.join([std, 'StdTypes.hx']), source: 'abstract Voidqq {}\n' },
+			{ file: Path.join([std, 'haxe', 'Excqqwwee.hx']), source: 'package haxe;\n\nclass Excqqwwee {}\n' }
+		];
+	}
+
+	/**
+	 * Modules of `aqq` carrying one `heads` entry each (`''` for none) over an empty body, the statements' own modules
+	 * under `qqz`, and an `apq.json` holding `options` for this rule.
+	 */
+	private static function stdTree(heads: Array<String>, options: String): Array<TreeFile> {
+		final tree: Array<TreeFile> = [
+			{ name: 'apq.json', source: '{ "rules": { "hoist-common-import": { $options } } }\n' },
+			{ name: 'src/qqz/Zqqwwee.hx', source: 'package qqz;\n\nclass Zqqwwee {}\n' },
+			{ name: 'src/qqz/Rqqwwee.hx', source: 'package qqz;\n\nclass Rqqwwee {}\n' },
+			{
+				name: 'src/qqz/Cqqwwee.hx',
+				source: 'package qqz;\n\nclass Cqqwwee {\n\n\tpublic static function trim(s: String): String {\n\t\treturn s;\n\t}\n\n}\n'
+			}
+		];
+		for (i => head in heads) {
+			final module: String = STD_MODULES[i];
+			tree.push({ name: 'src/aqq/$module.hx', source: 'package aqq;\n\n$head\nclass $module {}\n' });
+		}
+		return tree;
+	}
+
+	/** One build parsing every module of `aqq` in `tree` and the std module `haxe.Excqqwwee` of `libraries`. */
+	private static function parsingAll(tree: Array<TreeFile>, libraries: Array<LibraryFile>): Array<Array<String>> {
+		return [
+			[ for (entry in tree) if (entry.name.startsWith('src/aqq/')) entry.name ].concat([libraries[1].file])
+		];
+	}
+
+	/** `tree` with the body of the module `name` replaced by `body`. */
+	private static function reading(tree: Array<TreeFile>, name: String, body: String): Array<TreeFile> {
+		return tree.map(
+			entry -> entry.name == 'src/aqq/$name.hx' ? { name: entry.name, source: entry.source.replace('{}', '{$body}') } : entry
+		);
 	}
 
 	#if (sys || nodejs)

@@ -256,16 +256,15 @@
 			"name": "M-SINK-SHARE-BLIND",
 			"type": "anyparse.check.common.imports.HoistCommonImport",
 			"method": "sinkSite",
-			"find": "if (candidate == null || reading.length == 0 || reading.length * PERCENT >= sink * governed.length) continue;",
-			"replace": "if (candidate == null || reading.length == 0) continue;",
+			"find": "if (reading.length * PERCENT >= sinkThresholdAt(cfg, statement.std) * governed.length) continue;",
+			"replace": "if (false) continue;",
 			"note": "the reader share is never read, so every ambient statement any module reads is sent back into its readers however many of them there are"
 		},
 		{
 			"name": "M-SINK-HYSTERESIS-OFF",
 			"type": "anyparse.check.common.imports.HoistCommonImport",
-			"method": "sinkSite",
-			"find": "if (sink >= (cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD)) return;",
-			"replace": "if (sink < 0) return;",
+			"method": "sinkEnabled",
+			"force": "true",
 			"note": "a sink threshold at or above the hoist one is honoured, so one share sits on both sides and a fix run moves the same statement into the ambient source and back out of it pass after pass"
 		},
 		{
@@ -523,6 +522,62 @@
 			"find": "?? Std.int(",
 			"replace": "?? Math.ceil(",
 			"note": "an odd hoist threshold derives a sink bound rounded up, one share above the half, so a share equal to the half is sunk"
+		},
+		{
+			"name": "M-HOIST-STD-THRESHOLD-IGNORED",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "thresholdAt",
+			"find": "return std ? cfg.intOption(RULE_ID, STD_THRESHOLD_KEY) ?? plain : plain;",
+			"replace": "return plain;",
+			"note": "stdThreshold is never read, so a statement of the implicit tier's entry waits for the common threshold"
+		},
+		{
+			"name": "M-HOIST-TIER-ALL",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "contextOf",
+			"find": "targets.length == 1 && tierEntries.contains(classpathOf(originOf(targets[0].file)));",
+			"replace": "true;",
+			"note": "every statement counts as the implicit tier's, so a project's own import hoists at the std share"
+		},
+		{
+			"name": "M-HOIST-TIER-NONE",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "contextOf",
+			"find": "targets.length == 1 && tierEntries.contains(classpathOf(originOf(targets[0].file)));",
+			"replace": "false;",
+			"note": "no statement counts as the implicit tier's, so the std threshold never applies"
+		},
+		{
+			"name": "M-SINK-STD-BOUND-PLAIN",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "sinkThresholdAt",
+			"find": "Std.int(thresholdAt(cfg, std) / SINK_DIVISOR)",
+			"replace": "Std.int(thresholdAt(cfg, false) / SINK_DIVISOR)",
+			"note": "the derived sink bound of a std statement is half the common threshold, not half the one it hoists by, so hoist and sink disagree"
+		},
+		{
+			"name": "M-HOIST-STD-PARSE-EVIDENCE",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "reachesEveryReceiver",
+			"find": "final carrying: Null<Array<Int>> = statement.std",
+			"replace": "final carrying: Null<Array<Int>> = false",
+			"note": "a std module counts as carried by every build that parsed it, though every build's macro context parses sys.FileSystem, so a js build compiling a receiver no longer withholds it"
+		},
+		{
+			"name": "M-HOIST-STD-UNSET-DEFAULT",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "thresholdAt",
+			"find": "cfg.intOption(RULE_ID, STD_THRESHOLD_KEY) ?? plain",
+			"replace": "cfg.intOption(RULE_ID, STD_THRESHOLD_KEY) ?? DEFAULT_THRESHOLD",
+			"note": "an unset stdThreshold falls to the built-in share instead of the configured threshold, so a std statement ignores a project's own threshold"
+		},
+		{
+			"name": "M-HOIST-TYPING-SIMPLE-NAME",
+			"type": "anyparse.check.common.imports.HoistCommonImport",
+			"method": "typingBuildsOf",
+			"find": " && type.file.endsWith('/$moduleFile')",
+			"replace": "",
+			"note": "a build that typed a namesake from another module of the std entry counts as carrying the statement, so a hoist breaks the build that never had the module"
 		}
 	]
 }

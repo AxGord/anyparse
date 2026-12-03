@@ -107,12 +107,51 @@ class HoistCommonImportBuildsE2ETest extends Test {
 		#end
 	}
 
+	/**
+	 * A statement of the implicit tier's own classpath entry that is not its toplevel (`sys.FileSystem`) is no vouched one: it
+	 * hoists at `stdThreshold` only where every build compiling a governed module also parses its module, and a js build
+	 * compiling `FourQq` alone, which never reads the sys module, withholds it.
+	 */
+	@:pin('control')
+	@:killer('M-HOIST-BUILD-WITHOUT-MODULE-IGNORED')
+	@:killer('M-HOIST-STD-PARSE-EVIDENCE')
+	public function testAStdPackageStatementIsWithheldByABuildNotParsingItsModule(): Void {
+		#if nodejs
+		final sys: Array<{ name: String, source: String }> = [
+			{
+				name: 'aqq/OneQq.hx',
+				source: 'package aqq;\n\nimport sys.FileSystem;\n\nclass OneQq {\n'
+					+ '\tpublic static var a:Bool = FileSystem.exists(\'.\');\n}\n'
+			},
+			{ name: 'aqq/TwoQq.hx', source: 'package aqq;\n\nclass TwoQq {\n\tpublic static var a:Int = 0;\n}\n' },
+			{ name: 'aqq/ThreeQq.hx', source: 'package aqq;\n\nclass ThreeQq {\n\tpublic static var a:Int = 0;\n}\n' }
+		];
+		final only: Null<String> = tree('{"hxml":"check.hxml"}', sys, ',"stdThreshold":10');
+		if (only == null) return;
+		Assert.equals(
+			'aqq/OneQq.hx:sys.FileSystem', lint(only, false).hoisted, 'the one build parsing every receiver parses the sys module'
+		);
+		CliFixture.removeDir(only);
+		final withJs: Null<String> = tree('{"hxml":"check.hxml"},{"hxml":"js.hxml"}', sys.concat([
+			{ name: 'js.hxml', source: '-cp .\n-main Main2\n--js out.js\n' },
+			{ name: 'Main2.hx', source: 'class Main2 {\n\tstatic function main():Void {\n\t\ttrace(aqq.FourQq.b);\n\t}\n}\n' }
+		]), ',"stdThreshold":10');
+		if (withJs == null) return;
+		Assert.equals('', lint(withJs, false).hoisted, 'the js build compiles FourQq and never parses the sys module');
+		CliFixture.removeDir(withJs);
+		#else
+		Assert.pass('stdout capture needs the node target');
+		#end
+	}
+
 	#if (sys || nodejs)
 	/**
 	 * Four modules of `aqq`, three importing `qqz.Zqqwwee`, all compiled by `check.hxml`, under a config declaring `oracles`
 	 * complete, plus `extra`; null (after passing) without haxe.
 	 */
-	private static function tree(oracles: String = '{"hxml":"check.hxml"}', ?extra: Array<{ name: String, source: String }>): Null<String> {
+	private static function tree(
+		oracles: String = '{"hxml":"check.hxml"}', ?extra: Array<{ name: String, source: String }>, options: String = ''
+	): Null<String> {
 		final dir: String = CliFixture.writeTree('hoistbuilds', [
 			{ name: 'qqz/Zqqwwee.hx', source: 'package qqz;\n\nclass Zqqwwee {\n\tpublic function new() {}\n}\n' },
 			{
@@ -137,7 +176,7 @@ class HoistCommonImportBuildsE2ETest extends Test {
 			{
 				name: 'apq.json',
 				source: '{"compilerOracle":[$oracles],"resolutionRoots":["."],"reachConfigurationsComplete":true,'
-				+ '"rules":{"hoist-common-import":{"enabled":true}}}'
+				+ '"rules":{"hoist-common-import":{"enabled":true$options}}}'
 			}
 		].concat(extra ?? []));
 		if (CompilerOracle.typecheck('check.hxml', dir).match(Confirmed)) return dir;

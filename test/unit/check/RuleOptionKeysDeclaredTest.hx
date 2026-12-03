@@ -14,7 +14,7 @@ final class RuleOptionKeysDeclaredTest extends Test {
 	private static final WRITTEN: Map<String, Array<String>> = [
 		'hand-source-scanner' => ['allow'],
 		'avoid-any' => ['excludePaths'],
-		'hoist-common-import' => ['threshold', 'sinkThreshold', 'usingAllowList'],
+		'hoist-common-import' => ['threshold', 'sinkThreshold', 'stdThreshold', 'usingAllowList'],
 		'helper-copy' => ['homes'],
 		'map-as-set' => ['set', 'bits'],
 		'naming' => ['catchVarName', 'handlerSuffix'],

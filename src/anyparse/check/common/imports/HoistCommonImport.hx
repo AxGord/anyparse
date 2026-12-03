@@ -43,6 +43,9 @@ private typedef Hoistable = {
 	 */
 	final names: Array<String>;
 
+	/** Whether the statement's module is the implicit tier's own classpath entry: the share it hoists and sinks by is `stdThreshold`. */
+	final std: Bool;
+
 }
 
 /**
@@ -98,10 +101,24 @@ private typedef HoistContext = {
 	final parsingBuilds: () -> Null<Map<String, Array<Int>>>;
 
 	/**
+	 * The builds whose RUNTIME context typed a type named in `names` out of the module file `moduleFile` (its path relative to
+	 * the classpath entry `entry`, so `js.html.File` never vouches for `sys.io.File`), or null when the run knows no builds.
+	 * A build's parsed set also holds what its macro context loads, so for a std module a parse proves nothing about the
+	 * build's target.
+	 */
+	final typingBuilds: (names: Array<String>, entry: String, moduleFile: String) -> Null<Array<Int>>;
+
+	/**
 	 * Whether a statement `parsingBuilds` cannot answer for is held rather than vouched for by classpath evidence: the run
 	 * declared its build list complete, so that evidence vouches for nothing a build of the list reads.
 	 */
 	final holdsWithoutBuilds: () -> Bool;
+
+	/**
+	 * Whether the one module `path` names sits in the classpath entry the language's implicit tier comes from — the same
+	 * entry test `reachesEveryReceiver` vouches by, asked of the resolution scope with no list of packages.
+	 */
+	final inImplicitTier: (path: String) -> Bool;
 
 }
 
@@ -209,6 +226,8 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	/** The `using` modules allowed in an ambient source unless a project names its own list. */
 	private static final DEFAULT_USING_ALLOW: Array<String> = ['StringTools', 'Lambda'];
 
+	private static final STD_THRESHOLD_KEY: String = 'stdThreshold';
+
 	/** The linter's memoised per-file config resolver; null when run outside it. */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
 
@@ -276,7 +295,13 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	}
 
 	public function acceptedOptions(): Array<String> {
-		return [MIN_MODULES_KEY, THRESHOLD_KEY, SINK_THRESHOLD_KEY, USING_ALLOW_LIST_KEY];
+		return [
+			MIN_MODULES_KEY,
+			THRESHOLD_KEY,
+			SINK_THRESHOLD_KEY,
+			STD_THRESHOLD_KEY,
+			USING_ALLOW_LIST_KEY
+		];
 	}
 
 	/**
@@ -305,7 +330,7 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		final governed: Array<String> = ctx.governedAt[site] ?? [];
 		final cfg: LintConfig = LintConfig.resolveWith(_resolveConfig, site);
 		if (governed.length < (cfg.intOption(RULE_ID, MIN_MODULES_KEY) ?? DEFAULT_MIN_MODULES)) return;
-		final threshold: Int = cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD;
+
 		final allow: Array<String> = cfg.stringListOption(RULE_ID, USING_ALLOW_LIST_KEY) ?? DEFAULT_USING_ALLOW;
 		final above: Array<String> = providedAtOrAbove(site, ctx);
 		final census: HoistCensus = censusOf(governed, ctx, allow);
@@ -314,7 +339,8 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 			final lifted: Null<Array<Spelled>> = census.spellers[key];
 			final count: Int = census.holders[key] ?? 0;
 			if (statement == null || lifted == null || lifted.length == 0 || above.contains(key)) continue;
-			if (count * PERCENT >= threshold * governed.length) take(statement, lifted, count, site, ctx, resolve, plans);
+			if (count * PERCENT >= thresholdAt(cfg, statement.std) * governed.length)
+				take(statement, lifted, count, site, ctx, resolve, plans);
 		}
 	}
 
@@ -329,18 +355,19 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		final governed: Array<String> = ctx.governedAt[site] ?? [];
 		if (info == null || info.imports.length == 0) return;
 		final cfg: LintConfig = LintConfig.resolveWith(_resolveConfig, site);
-		final sink: Int = sinkThresholdAt(cfg);
 		if (governed.length < (cfg.intOption(RULE_ID, MIN_MODULES_KEY) ?? DEFAULT_MIN_MODULES)) return;
-		if (sink >= (cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD)) return;
+		if (!sinkEnabled(cfg, false) && !sinkEnabled(cfg, true)) return;
 		final readers: Null<Array<Array<String>>> = UnusedImport.ambientReaders(info, plugin, report);
 		if (readers == null) return;
 		final allow: Array<String> = cfg.stringListOption(RULE_ID, USING_ALLOW_LIST_KEY) ?? DEFAULT_USING_ALLOW;
 		for (i in 0...info.imports.length) {
-			final candidate: Null<Hoistable> = hoistableOf(info.imports[i], allow, ctx.publicTypes, ctx.bindings);
+			final candidate: Null<Hoistable> = hoistableOf(info.imports[i], allow, ctx.publicTypes, ctx.bindings, ctx.inImplicitTier);
 			final reading: Array<String> = readers[i];
-			if (candidate == null || reading.length == 0 || reading.length * PERCENT >= sink * governed.length) continue;
+			if (candidate == null || reading.length == 0) continue;
 			// Re-bound: strict null-safety does not carry the narrowing past the next statement into a literal.
 			final statement: Hoistable = candidate;
+			if (!sinkEnabled(cfg, statement.std)) continue;
+			if (reading.length * PERCENT >= sinkThresholdAt(cfg, statement.std) * governed.length) continue;
 			if (!sinkSound(statement, site, reading, ctx)) continue;
 			final key: String = keyOf(statement);
 			sinks.push({
@@ -392,7 +419,7 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 			if (info == null) continue;
 			final held: Array<String> = inForce(info);
 			for (imp in info.imports) {
-				final statement: Null<Hoistable> = hoistableOf(imp, allow, ctx.publicTypes, ctx.bindings);
+				final statement: Null<Hoistable> = hoistableOf(imp, allow, ctx.publicTypes, ctx.bindings, ctx.inImplicitTier);
 				if (statement == null) continue;
 				final key: String = keyOf(statement);
 				if (!census.byKey.exists(key)) {
@@ -619,6 +646,8 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 			wider != 0 ? wider : order.indexOf(b) - order.indexOf(a);
 		});
 		final widest: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? report;
+		final reached: () -> Null<ReachBuilds> = reachBuildsOf(plugin);
+		final tierEntries: Array<String> = widest.refs.names.implicitImportFiles().map(found -> classpathOf(originOf(found)));
 		return {
 			sites: sites,
 			governedAt: governedAt,
@@ -629,8 +658,13 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 			publicTypes: SymbolIndex.publicTypesByModule(widest),
 			bindings: new ImportBindings(() -> widest, plugin),
 			contested: contestOf(files, plugin, report, widest),
-			parsingBuilds: parsingBuildsOf(plugin),
-			holdsWithoutBuilds: () -> plugin is SymbolIndexHost && (cast plugin: SymbolIndexHost).holdForUnknownBuilds(RULE_ID)
+			parsingBuilds: parsingBuildsOf(reached),
+			typingBuilds: typingBuildsOf(reached),
+			holdsWithoutBuilds: () -> plugin is SymbolIndexHost && (cast plugin: SymbolIndexHost).holdForUnknownBuilds(RULE_ID),
+			inImplicitTier: path -> {
+				final targets: Array<ResolvedType> = widest.refs.resolveQualifiedRefAll(path);
+				targets.length == 1 && tierEntries.contains(classpathOf(originOf(targets[0].file)));
+			}
 		};
 	}
 
@@ -808,7 +842,8 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	 *
 	 * A module that already holds the statement does. One that does not RECEIVES it, and a build compiling a receiver without
 	 * the classpath entry the statement's module comes from stops on the ambient source, not on any code. A run that knows
-	 * every build the project has asks them (`parsedWithEveryReceiver`), and holds when it cannot. Otherwise a second
+	 * every build the project has asks them (`parsedWithEveryReceiver`; a std statement is vouched by the builds whose runtime
+	 * context typed its module's own file, `HoistContext.typingBuilds`), and holds when it cannot. Otherwise a second
 	 * `-main` beside the oracle's build is exactly such a build, which no compile this run makes would see, so a receiver is
 	 * vouched for only by positive evidence: it lives under the same classpath entry, or it already holds an unguarded
 	 * statement resolving under that entry AND top-level package — one entry can carry packages a target refuses, as a
@@ -821,7 +856,13 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		// Every module holds the implicit tier without a statement, so the entry and package it comes from vouch for any receiver.
 		if (resolve.refs.names.implicitImportFiles().exists(found -> originOf(found) == origin)) return true;
 		final parsing: Null<Map<String, Array<Int>>> = ctx.parsingBuilds();
-		if (parsing != null) return parsedWithEveryReceiver(targets[0].file.file, site, ctx, parsing);
+		if (parsing != null) {
+			final cwd: String = Sys.getCwd();
+			final carrying: Null<Array<Int>> = statement.std
+				? ctx.typingBuilds(statement.names, FileIdentity.canonical(cwd, classpathOf(origin)), moduleFileOf(targets[0].file))
+				: parsing[FileIdentity.canonical(cwd, targets[0].file.file)] ?? [];
+			return carrying != null && parsedWithEveryReceiver(carrying, site, ctx, parsing);
+		}
 		if (ctx.holdsWithoutBuilds()) return false;
 		final key: String = keyOf(statement);
 		for (file in ctx.governedAt[site] ?? []) {
@@ -840,10 +881,9 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	 * none of the builds the project declared to be all of its builds, so it loses nothing.
 	 */
 	private static function parsedWithEveryReceiver(
-		module: String, site: String, ctx: HoistContext, parsing: Map<String, Array<Int>>
+		carrying: Array<Int>, site: String, ctx: HoistContext, parsing: Map<String, Array<Int>>
 	): Bool {
 		final cwd: String = Sys.getCwd();
-		final carrying: Array<Int> = parsing[FileIdentity.canonical(cwd, module)] ?? [];
 		for (file in ctx.governedAt[site] ?? []) {
 			final readers: Array<Int> = parsing[FileIdentity.canonical(cwd, file)] ?? [];
 			if (!readers.foreach(build -> carrying.contains(build))) return false;
@@ -855,15 +895,13 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	 * `HoistContext.parsingBuilds` for the run `plugin` hosts, asked of its builds once and on first demand; a plugin that hosts
 	 * no run knows no builds.
 	 */
-	private static function parsingBuildsOf(plugin: GrammarPlugin): () -> Null<Map<String, Array<Int>>> {
-		if (!(plugin is SymbolIndexHost)) return () -> null;
-		final host: SymbolIndexHost = cast plugin;
+	private static function parsingBuildsOf(builds: () -> Null<ReachBuilds>): () -> Null<Map<String, Array<Int>>> {
 		var held: Null<Map<String, Array<Int>>> = null;
 		var asked: Bool = false;
 		return () -> {
 			if (!asked) {
 				asked = true;
-				held = buildsByParsedFile(host.reachBuilds());
+				held = buildsByParsedFile(builds());
 			}
 			held;
 		};
@@ -936,7 +974,8 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 	 * a guarded statement, an alias, a wildcard, a member import, or a `using` off the allow-list.
 	 */
 	private static function hoistableOf(
-		imp: ImportInfo, allow: Array<String>, publicTypes: Map<String, Array<String>>, bindings: ImportBindings
+		imp: ImportInfo, allow: Array<String>, publicTypes: Map<String, Array<String>>, bindings: ImportBindings,
+		inImplicitTier: (path: String) -> Bool
 	): Null<Hoistable> {
 		if (imp.guarded) return null;
 		final simple: String = SourceText.lastSegment(imp.raw);
@@ -964,16 +1003,71 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 				path: imp.raw,
 				isUsing: imp.kind == ImportKind.Using,
 				simple: simple,
-				names: names
+				names: names,
+				std: inImplicitTier(imp.raw)
 			};
 	}
 
 	/** The sink bound at one site: its own `sinkThreshold`, else the hoist threshold divided down, so the two stay one setting apart. */
-	private static function sinkThresholdAt(cfg: LintConfig): Int {
-		return
-			cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY) ?? Std.int(
-				(cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD) / SINK_DIVISOR
-			);
+	private static function sinkThresholdAt(cfg: LintConfig, std: Bool): Int {
+		return cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY) ?? Std.int(thresholdAt(cfg, std) / SINK_DIVISOR);
+	}
+
+	/** The share a statement hoists at: `stdThreshold` for one of the implicit tier's own classpath entry when set, else `threshold`. */
+	private static function thresholdAt(cfg: LintConfig, std: Bool): Int {
+		final plain: Int = cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? DEFAULT_THRESHOLD;
+		return std ? cfg.intOption(RULE_ID, STD_THRESHOLD_KEY) ?? plain : plain;
+	}
+
+	/**
+	 * Whether a statement can sink at all: a sink bound at or above the share it hoists at would send a hoisted statement straight back.
+	 */
+	private static function sinkEnabled(cfg: LintConfig, std: Bool): Bool {
+		return sinkThresholdAt(cfg, std) < thresholdAt(cfg, std);
+	}
+
+	/** The run's builds, asked of the plugin once and on first demand; a plugin that hosts no run knows none. */
+	private static function reachBuildsOf(plugin: GrammarPlugin): () -> Null<ReachBuilds> {
+		if (!(plugin is SymbolIndexHost)) return () -> null;
+		final host: SymbolIndexHost = cast plugin;
+		var held: Null<ReachBuilds> = null;
+		var asked: Bool = false;
+		return () -> {
+			if (!asked) {
+				asked = true;
+				held = host.reachBuilds();
+			}
+			held;
+		};
+	}
+
+	/**
+	 * `HoistContext.typingBuilds` over `builds`: a build parses what its macro context loads too (the probe's own macro reads
+	 * `sys.FileSystem` in every build), so what proves a std module belongs to a build's target is a type of that name its runtime
+	 * context typed out of the module's own classpath entry.
+	 */
+	private static function typingBuildsOf(builds: () -> Null<ReachBuilds>): (
+		names: Array<String>, entry: String, moduleFile: String
+	) -> Null<Array<Int>> {
+		return (names, entry, moduleFile) -> {
+			final known: Null<ReachBuilds> = builds();
+			known == null ? null : [
+				for (i => configuration in known.configurations)
+					if (configuration.types.exists(
+						type -> names.contains(type.name) && type.file.startsWith('$entry/') && type.file.endsWith('/$moduleFile')
+					))
+						i
+			];
+		};
+	}
+
+	/**
+	 * The file a module is written in, relative to its classpath entry —
+	 * what a build's typed type must come from to count as that module.
+	 */
+	private static function moduleFileOf(info: FileInfo): String {
+		final name: String = Path.withoutDirectory(info.file);
+		return info.pkg == '' ? name : '${info.pkg.split('.').join('/')}/$name';
 	}
 
 }

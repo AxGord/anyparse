@@ -38,7 +38,11 @@ convention, not a defect; opt in with `"hoist-common-import": { "enabled": true 
 The share is counted per directory against the modules the ambient source would govern, with nested
 `import.hx` files and what they inherit from a parent counted in. A statement is a candidate when it
 stands in at least `threshold` percent of those modules (default `50`) and the directory holds at
-least `minModules` modules (default `3`); an ambient statement read by fewer than `sinkThreshold`
+least `minModules` modules (default `3`). `stdThreshold` replaces `threshold` for a statement whose module lives in the
+classpath entry the language gets its implicit imports from (for Haxe, the standard library: `haxe.ds.ReadOnlyArray`,
+`StringTools`), so a standard-library import can hoist at a low share while the project's own imports keep the high one;
+unset, every statement uses `threshold`. The sink bound follows the statement: half of `stdThreshold` for a standard-library
+statement (`10` gives `5`); an ambient statement read by fewer than `sinkThreshold`
 percent (default: half of `threshold`, rounded down, so `25` at the default `50`; an explicit value counts only below `threshold`) goes back into its readers. A `using` is a
 candidate only when it is on `usingAllowList` (default `StringTools`, `Lambda`), because moving a
 `using` changes its rank among the module's own `using` lines.
