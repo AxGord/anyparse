@@ -4587,6 +4587,54 @@
 			"find": "ctx.pos = _followPos;",
 			"replace": "",
 			"note": "the peek no longer restores the position, so the head span runs on over the trivia up to the follower"
+		},
+		{
+			"name": "M-WEIGHT-SUM-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "altSwitch",
+			"find": "if (sumInts != null) {",
+			"replace": "if (false) {",
+			"note": "a @:weightSum constructor weighs as its @:weight in the additive weight too, so an operator chain or an expression index joins a capped ternary"
+		},
+		{
+			"name": "M-WEIGHT-SUM-OWN-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "sumWeight",
+			"find": "ints[0] > 0 ? [macro _w = $v{ints[0]}] : []",
+			"replace": "[]",
+			"note": "a summing constructor adds nothing of its own, so an operator weighs only its operands"
+		},
+		{
+			"name": "M-WEIGHT-SUM-FLOOR-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "sumWeight",
+			"find": "final gated: Bool = i > 0 && floor > 0;",
+			"replace": "final gated: Bool = false;",
+			"note": "a plain index adds its weight too, so an index chain of names weighs past a field chain and stops joining"
+		},
+		{
+			"name": "M-WEIGHT-SUM-STRUCT-SKIPPED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "sumInto",
+			"find": "if (target.kind == Seq && !inlined.contains(ref)) {",
+			"replace": "if (false) {",
+			"note": "a structure is walked rather than summed field by field, so an object literal weighs only its heaviest value"
+		},
+		{
+			"name": "M-WEIGHT-ADDITIVE-ROOT-IGNORED",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "rootUpToField",
+			"find": "root.additive == true",
+			"replace": "false",
+			"note": "an additive root walks as a heaviest-part one, so the ternary cap reads the layout weight"
+		},
+		{
+			"name": "M-WEIGHT-SUM-ALWAYS",
+			"type": "anyparse.macro.WeightLowering",
+			"method": "altSwitch",
+			"find": "macro if ($i{ADDITIVE})",
+			"replace": "macro if (true)",
+			"note": "every weight sums, so a metadata or a list item weighs past the scale its readers hold"
 		}
 	]
 }

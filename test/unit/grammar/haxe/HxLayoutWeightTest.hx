@@ -207,6 +207,48 @@ class HxLayoutWeightTest extends Test {
 		Assert.equals(HxLayoutWeight.EXPRESSION, AstPreds.exprLayoutWeight(argument('-(a ? b : c)')));
 	}
 
+	/**
+	 * The additive weight sums what a `@:weightSum` constructor holds: an operator 1 plus its operands, a literal 1 plus its
+	 * values, an index access its operand plus an index heavier than an atom; any other part weighs as in the layout weight.
+	 */
+	@:pin('control')
+	@:killer('M-WEIGHT-SUM-IGNORED', 'M-WEIGHT-SUM-OWN-IGNORED', 'M-WEIGHT-SUM-FLOOR-IGNORED', 'M-WEIGHT-SUM-STRUCT-SKIPPED',
+		'M-WEIGHT-ADDITIVE-ROOT-IGNORED')
+	public function testTheAdditiveWeightSumsWhatItsTaggedPartsHold(): Void {
+		final expected: Map<String, Int> = [
+			'a' => 1,
+			'a.b[0]' => 1,
+			'_rows[i].innerPoints[j]' => 1,
+			'[]' => 1,
+			'{}' => 1,
+			'f(x)[0]' => 3,
+			'keys - 1' => 3,
+			'a - b - c' => 5,
+			'x = f()' => 5,
+			'f(a - b - c)' => 5,
+			'[a, b]' => 3,
+			'{x: a, y: f()}' => 5,
+			'a[i - 1]' => 4,
+			'a[f(x)]' => 4,
+			'a[i - 1].b[j - 1]' => 7
+		];
+		for (expr => weight in expected) Assert.equals(weight, AstPreds.exprAdditiveWeight(argument(expr)), expr);
+	}
+
+	/** The layout weight every other reader takes still weighs a tagged part by its `@:weight`, the heaviest of what it holds. */
+	@:pin('control')
+	@:killer('M-WEIGHT-SUM-ALWAYS')
+	public function testTheLayoutWeightIgnoresTheSumTags(): Void {
+		final expected: Map<String, Int> = [
+			'a - b - c' => HxLayoutWeight.EXPRESSION,
+			'{x: a, y: f()}' => HxLayoutWeight.CALL,
+			'[a, b]' => HxLayoutWeight.EXPRESSION,
+			'a[i - 1].b[j - 1]' => HxLayoutWeight.EXPRESSION,
+			'_rows[i].innerPoints[j]' => HxLayoutWeight.ATOM
+		];
+		for (expr => weight in expected) Assert.equals(weight, AstPreds.exprLayoutWeight(argument(expr)), expr);
+	}
+
 	private static function metaWeight(meta: String): Int {
 		final decl: HxMemberDecl = member('$meta var x: Int;');
 		final first: HxMetadata = decl.meta[0];

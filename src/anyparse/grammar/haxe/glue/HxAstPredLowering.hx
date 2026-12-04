@@ -407,6 +407,7 @@ final class HxAstPredLowering extends AstPredLowering {
 		].concat(new HxCasePredLowering(_shape, _mode).generate()).concat(new WeightLowering(_shape, _mode).generate(
 			[
 				{ rule: HX_EXPR, name: 'exprLayoutWeight' },
+				{ rule: HX_EXPR, name: 'exprAdditiveWeight', additive: true },
 				{ rule: HX_METADATA, name: 'metadataLayoutWeight' }
 			],
 			[

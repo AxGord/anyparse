@@ -19,6 +19,10 @@ typedef WeightEntry = {
 	/** The predicate's name on the marker class. */
 	final name: String;
 
+	/** Whether the predicate sums what a `@:weightSum` constructor holds; otherwise it weighs as its `@:weight` declares. */
+	@:optional
+	final additive: Bool;
+
 }
 
 /**
@@ -34,7 +38,10 @@ typedef WeightEntry = {
  *    weighs nothing of its own, so a part's role on a line never leaks into the content of an enclosing one;
  *    `@:weightAtRoot(n, e)` — `e` while every list it holds is empty;
  *  - `@:weightThrough` on a one-argument constructor — as the weighed node it weighs as its argument would, so a
- *    wrap such as parentheses does not hide what it holds; nested, it weighs as its `@:weight` declares.
+ *    wrap such as parentheses does not hide what it holds; nested, it weighs as its `@:weight` declares;
+ *  - `@:weightSum(n[, floor])` on a constructor — in an ADDITIVE weight (a root whose entry sets `additive`) it weighs
+ *    `n` plus what its first argument weighs plus what each other argument weighs above `floor`, a list adding each
+ *    element and a structure each field; any other weight reads its `@:weight`, so one grammar answers both.
  *
  * A rule without a tag weighs nothing of its own and passes its children's through; a structure takes no `@:weight`
  * (fatal), it weighs only what its fields do. The tail of a declaration is
@@ -54,6 +61,10 @@ class WeightLowering extends AstPredLowering {
 	private static final NODE: String = 'node';
 
 	private static final THROUGH_META: String = ':weightThrough';
+	private static final SUM_META: String = ':weightSum';
+
+	/** The parameter a generated walk takes, true when it serves an additive weight. */
+	private static final ADDITIVE: String = 'additive';
 
 	/** The rules a weight walk visits: those that hold, or reach, a weighed constructor. */
 	private final _weighing: Set<String> = new Set<String>();
@@ -117,8 +128,11 @@ class WeightLowering extends AstPredLowering {
 	/** Whether a rule declares a weight of its own: on the enum or on a constructor. A weight tag on a structure is fatal. */
 	private function isWeightRule(node: ShapeNode): Bool {
 		if (node.kind == Alt)
-			return MetaInspect.hasMeta(node, WEIGHT_META)
-				|| node.children.exists(branch -> MetaInspect.hasMeta(branch, WEIGHT_META) || MetaInspect.hasMeta(branch, AT_ROOT_META));
+			return MetaInspect.hasMeta(node, WEIGHT_META) || node.children.exists(branch ->
+				MetaInspect.hasMeta(branch, WEIGHT_META)
+				|| MetaInspect.hasMeta(branch, AT_ROOT_META)
+				|| MetaInspect.hasMeta(branch, SUM_META)
+			);
 		if (MetaInspect.hasMeta(node, WEIGHT_META))
 			Context.fatalError('WeightLowering: a structure takes no @:weight, it weighs what its fields do', Context.currentPos());
 		return false;
@@ -197,8 +211,9 @@ class WeightLowering extends AstPredLowering {
 
 	/**
 	 * The bounded weight of a root: its `@:weightAtRoot` weight, or the most of it and its walk's; a `@:weightThrough`
-	 * constructor weighs as the root its one argument is. The walk is bounded by `walkMax` as well as `cap`, since no node
-	 * below the root weighs more than a `@:weight` tag declares.
+	 * constructor weighs as the root its one argument is. The walk of a weight that takes the heaviest is bounded by
+	 * `walkMax` as well as `cap`, since no node below the root weighs more than a `@:weight` tag declares; an additive
+	 * walk sums past any tag, so only `cap` bounds it.
 	 */
 	private function rootUpToField(root: WeightEntry, walkMax: Int): Field {
 		final node: ShapeNode = ruleNode(root.rule);
@@ -223,11 +238,14 @@ class WeightLowering extends AstPredLowering {
 		}
 		for (n => ctors in byWeight) cases.push(caseOf(root.rule, ctors, macro $v{n}));
 		final own: Expr = cases.length == 0 ? macro 0 : sw(ident(NODE), cases, macro 0);
+		final walk: Expr = root.additive == true
+			? macro $i{walkName(root.rule)}($i{NODE}, $i{CAP}, true)
+			: macro $i{walkName(root.rule)}($i{NODE}, $i{CAP} < $v{walkMax} ? $i{CAP} : $v{walkMax}, false);
 		final body: Expr = macro {
 			if ($i{NODE} == null) return 0;
 			var _w: Int = $own;
 			if (_w < $i{CAP}) {
-				final _c: Int = $i{walkName(root.rule)}($i{NODE}, $i{CAP} < $v{walkMax} ? $i{CAP} : $v{walkMax});
+				final _c: Int = $walk;
 				if (_c > _w) _w = _c;
 			}
 			_w > $i{CAP} ? $i{CAP} : _w;
@@ -254,14 +272,17 @@ class WeightLowering extends AstPredLowering {
 				Context.fatalError('WeightLowering: $rule is neither an enum nor a structure', Context.currentPos());
 		}
 		stmts.push(macro _w);
-		return predField(
-			walkName(rule),
-			[bareArg(NODE, rule), { name: CAP, type: macro : Int }],
-			macro : Int, macro $b{stmts}, 'The layout weight of a `${simpleName(rule)}` node, returned once it reaches `cap`.'
-		);
+		return predField(walkName(rule), [
+			bareArg(NODE, rule),
+			{ name: CAP, type: macro : Int },
+			{ name: ADDITIVE, type: macro : Bool }
+		], macro : Int, macro $b{stmts}, 'The layout weight of a `${simpleName(rule)}` node, returned once it reaches `cap`.');
 	}
 
-	/** The `switch` setting `_w` for each constructor of an enum rule: its own weight, then its children's. */
+	/**
+	 * The `switch` setting `_w` for each constructor of an enum rule: its own weight, then its children's; in an additive
+	 * walk a `@:weightSum` constructor sums instead.
+	 */
 	private function altSwitch(rule: String, node: ShapeNode): Expr {
 		final typeInts: Null<Array<Int>> = weightInts(node, WEIGHT_META);
 		final cases: Array<Case> = [];
@@ -279,9 +300,19 @@ class WeightLowering extends AstPredLowering {
 				binds[i] = '_a$i';
 				for (s in folded) stmts.push(s);
 			}
-			if (stmts.length == 0) continue;
+			final sumInts: Null<Array<Int>> = weightInts(branch, SUM_META);
+			if (stmts.length == 0 && sumInts == null) continue;
 			covered++;
-			if (binds.empty() && stmts.length == 2 && (ints == null || ints.length == 1)) {
+			if (sumInts != null) {
+				final sum: Array<Expr> = sumWeight(rule, branch, sumInts, binds);
+				cases.push(caseBind(
+					rule, ctor, binds,
+					macro if ($i{ADDITIVE})
+						$b{sum}
+					else
+						$b{stmts}
+				));
+			} else if (binds.empty() && stmts.length == 2 && (ints == null || ints.length == 1)) {
 				final group: Array<String> = plain[weight] ?? (plain[weight] = []);
 				group.push(ctor);
 			} else {
@@ -353,7 +384,7 @@ class WeightLowering extends AstPredLowering {
 				final ref: String = child.annotations[AnnotationKeys.BASE_REF];
 				if (!_weighing.has(ref)) return [];
 				final local: String = fresh('_v');
-				final call: Expr = { expr: ECall(ident(walkName(ref)), [ident(local), ident(CAP)]), pos: Context.currentPos() };
+				final call: Expr = walkCall(ref, ident(local));
 				final take: Expr = macro {
 					final _c: Int = $call;
 					if (_c > _w) {
@@ -474,9 +505,86 @@ class WeightLowering extends AstPredLowering {
 		return caseBind(root.rule, ctor, [0 => '_a0'], macro return $call);
 	}
 
+	/**
+	 * The statements setting `_w`, in an additive walk, to what a `@:weightSum(n[, floor])` constructor weighs: `n`, plus
+	 * its first argument's weight, plus each other argument's weight that is above `floor` (`0` without one), returning
+	 * once it reaches `cap`. It names the arguments it reads in `binds`.
+	 */
+	private function sumWeight(rule: String, branch: ShapeNode, ints: Array<Int>, binds: Map<Int, String>): Array<Expr> {
+		final floor: Int = ints.length == 2 ? ints[1] : 0;
+		final stmts: Array<Expr> = ints[0] > 0 ? [macro _w = $v{ints[0]}] : [];
+		for (i => arg in branch.children) {
+			final name: String = '_a$i';
+			final gated: Bool = i > 0 && floor > 0;
+			final acc: String = gated ? fresh('_s') : '_w';
+			final added: Array<Expr> = sumInto(rule, arg, ident(name), acc, !gated, []);
+			if (added.length == 0) continue;
+			binds[i] = name;
+			if (!gated) {
+				for (s in added) stmts.push(s);
+				continue;
+			}
+			stmts.push({ expr: EVars([{ name: acc, type: macro : Int, expr: macro 0 }]), pos: Context.currentPos() });
+			for (s in added) stmts.push(s);
+			stmts.push(macro if ($i{acc} > $v{floor}) {
+				_w += $i{acc};
+				if (_w >= $i{CAP}) return _w;
+			});
+		}
+		if (stmts.length == 0)
+			Context.fatalError(
+				'WeightLowering: @$SUM_META on $rule.${branch.annotations[AnnotationKeys.BASE_CTOR]} sums nothing', Context.currentPos()
+			);
+		return stmts;
+	}
+
+	/**
+	 * The statements adding to `acc` what the child `child` of `owner`, whose value is `value`, weighs in an additive walk:
+	 * a list adds each element, a structure each field and a rule its walk; with `exit`, returning once `acc` reaches `cap`.
+	 * `inlined` holds the structures already being summed field by field, so a structure that holds itself is walked.
+	 */
+	private function sumInto(owner: String, child: ShapeNode, value: Expr, acc: String, exit: Bool, inlined: Array<String>): Array<Expr> {
+		final optional: Bool = child.annotations[AnnotationKeys.BASE_OPTIONAL] == true;
+		return switch child.kind {
+			case Ref:
+				final ref: String = child.annotations[AnnotationKeys.BASE_REF];
+				if (!_weighing.has(ref)) return [];
+				final local: String = fresh('_v');
+				final target: ShapeNode = ruleNode(ref);
+				final body: Array<Expr> = [];
+				if (target.kind == Seq && !inlined.contains(ref)) {
+					for (f in target.children)
+						for (s in sumInto(
+							ref, f, field(ident(local), f.annotations[AnnotationKeys.BASE_FIELD_NAME]), acc, exit, inlined.concat([ref])
+						)) body.push(s);
+				} else {
+					body.push(macro $i{acc} += ${walkCall(ref, ident(local))});
+					if (exit) body.push(macro if ($i{acc} >= $i{CAP}) return $i{acc});
+				}
+				if (body.length == 0) return [];
+				[finalVar(local, value), optional ? macro if ($i{local} != null) $b{body} : macro $b{body}];
+			case Star:
+				final item: String = fresh('_e');
+				final inner: Array<Expr> = sumInto(
+					owner, child.children[0],
+					starWrapped(owner, child) ? field(ident(item), PairedShapeLowering.ENVELOPE_FIELD) : ident(item), acc, exit, inlined
+				);
+				if (inner.length == 0) return [];
+				final list: String = fresh('_l');
+				final loop: Expr = macro for ($i{item} in $i{list}) $b{inner};
+				[finalVar(list, value), optional ? macro if ($i{list} != null) $loop : loop];
+			case _: [];
+		};
+	}
+
+	/** The call of the walk of `rule` over `value`, passing the cap and the walk's mode on. */
+	private function walkCall(rule: String, value: Expr): Expr {
+		return { expr: ECall(ident(walkName(rule)), [value, ident(CAP), ident(ADDITIVE)]), pos: Context.currentPos() };
+	}
+
 	/** Whether `tag` is a weight tag: one that shapes no token, so a pass reading a node's metadata for its syntax passes over it. */
 	public static inline function isWeightTag(tag: String): Bool {
-		return tag == WEIGHT_META || tag == AT_ROOT_META || tag == THROUGH_META || tag == TAIL_META;
+		return tag == WEIGHT_META || tag == AT_ROOT_META || tag == THROUGH_META || tag == TAIL_META || tag == SUM_META;
 	}
 
 	private static function upToName(name: String): String {

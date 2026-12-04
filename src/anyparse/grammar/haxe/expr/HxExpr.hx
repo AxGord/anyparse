@@ -120,10 +120,12 @@ enum HxExpr {
 		mapWrapRules('mapLiteralWrap'), matrixCollapseRules('arrayMatrixCollapse'), reflowSourceMultiline, bracketKindPad, arrayMatrixWrap,
 		propagateExprPosition, uniformStmtBlanks, groupRestProbe, complexItems, itemWeights)
 	@:weight(2, 1)
+	@:weightSum(1)
 	ArrayExpr(elems: Array<HxExpr>);
 
 	@:weight(2, 1)
 	@:fmt(itemKind('container'))
+	@:weightSum(1)
 	ObjectLit(lit: HxObjectLit);
 
 	@:fmt(leftCurly('blockLeftCurly'), leftCurlyAnonFnOverride('anonFunctionLeftCurly'), emptyCurlyBreak('blockEmptyCurly'),
@@ -420,6 +422,7 @@ enum HxExpr {
 	@:postfix('[', ']')
 	@:fmt(accessBrackets)
 	@:weight(1)
+	@:weightSum(0, 1)
 	IndexAccess(operand: HxExpr, index: HxExpr);
 
 	@:postfix('(', ')')
@@ -438,10 +441,12 @@ enum HxExpr {
 
 	@:infix('*', 10)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Mul(left: HxExpr, right: HxExpr);
 
 	@:infix('/', 10)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Div(left: HxExpr, right: HxExpr);
 
 	// Prec 11, above `*` / `/` — Haxe binds `%` tighter than both
@@ -450,38 +455,47 @@ enum HxExpr {
 	// dispatch, which sorts by operator-literal length.
 	@:infix('%', 11)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Mod(left: HxExpr, right: HxExpr);
 
 	@:infix('+', 9)
 	@:fmt(captureChainNewline, relocateTrailingComments)
+	@:weightSum(1)
 	Add(left: HxExpr, right: HxExpr);
 
 	@:infix('-', 9)
 	@:fmt(captureChainNewline, relocateTrailingComments)
+	@:weightSum(1)
 	Sub(left: HxExpr, right: HxExpr);
 
 	@:infix('<<', 8)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Shl(left: HxExpr, right: HxExpr);
 
 	@:infix('>>>', 8)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	UShr(left: HxExpr, right: HxExpr);
 
 	@:infix('>>', 8)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Shr(left: HxExpr, right: HxExpr);
 
 	@:infix('|', 7)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	BitOr(left: HxExpr, right: HxExpr);
 
 	@:infix('&', 7)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	BitAnd(left: HxExpr, right: HxExpr);
 
 	@:infix('^', 7)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	BitXor(left: HxExpr, right: HxExpr);
 
 	// Prec 6, between the bitwise tier and the comparisons, left-associative — where Haxe 4.3
@@ -489,36 +503,44 @@ enum HxExpr {
 	// `a ?? (b | c)`, and `a ?? b ?? c` is `(a ?? b) ?? c`.
 	@:infix('??', 6)
 	@:fmt(captureChainNewline, relocateTrailingComments)
+	@:weightSum(1)
 	NullCoal(left: HxExpr, right: HxExpr);
 
 	@:infix('==', 5)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Eq(left: HxExpr, right: HxExpr);
 
 	@:infix('!=', 5)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	NotEq(left: HxExpr, right: HxExpr);
 
 	@:infix('<=', 5)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	LtEq(left: HxExpr, right: HxExpr);
 
 	@:infix('>=', 5)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	GtEq(left: HxExpr, right: HxExpr);
 
 	@:infix('<', 5)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Lt(left: HxExpr, right: HxExpr);
 
 	@:infix('>', 5)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Gt(left: HxExpr, right: HxExpr);
 
 	// Prec 4, one tier LOOSER than the comparisons and tighter than `&&` — Haxe 4.3's own slot
 	// (probed on 4.3.7): `a ... b == c` is `a ... (b == c)`, `a && b ... c` is `a && (b ... c)`.
 	@:infix('...', 4)
 	@:fmt(intervalPolicy)
+	@:weightSum(1)
 	Interval(left: HxExpr, right: HxExpr);
 
 	// Prec 12, above every other binary operator but the asymmetric `in` / `->` — Haxe 4.3 binds
@@ -526,16 +548,19 @@ enum HxExpr {
 	// `a ?? (b is T)`), while a prefix operator still binds first (`-a is T` is `(-a) is T`).
 	@:infix('is', 12)
 	@:fmt(captureRhsTrail)
+	@:weightSum(1)
 	Is(left: HxExpr, right: HxType);
 
 	// `chainHeadLift`: `sameLine.chainHeadLift` keeps the earlier operands on the head line of a chain whose last operand
 	// opens a multi-line construct (`k != null && xs.exists(x ->`).
 	@:infix('&&', 3)
 	@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'))
+	@:weightSum(1)
 	And(left: HxExpr, right: HxExpr);
 
 	@:infix('||', 2)
 	@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'))
+	@:weightSum(1)
 	Or(left: HxExpr, right: HxExpr);
 
 	// `multilineBranchInline`: `wrapping.ternaryMultilineBranch: "inline"` keeps a branch's
@@ -546,8 +571,9 @@ enum HxExpr {
 	// inside the construct it ends in (`) ? v : null`). `blockBranchGlue`: `sameLine.ternaryBlockBranches` joins two
 	// multi-line block or object branches as `} : {`, and with `full` keeps `cond ? {` on the condition's line.
 	// `simpleBranchesOneLine`: `wrapping.ternarySimpleBranches` keeps a plain `? a : b` on one continuation line;
-	// `simpleBranchesMaxWeight`: `wrapping.ternarySimpleBranchesMaxWeight` above zero takes the two branches' weights summed
-	// against it in place of the plain test, and `@:weightAtRoot` makes a nested ternary or a non-empty block too heavy for it.
+	// `simpleBranchesMaxWeight`: `wrapping.ternarySimpleBranchesMaxWeight` above zero takes the two branches' additive weights
+	// (`@:weightSum`: an operator sums its operands, a literal its values, an index access its non-plain index) summed against
+	// it in place of the plain test, and `@:weightAtRoot` makes a nested ternary or a non-empty block too heavy for it.
 	// `simpleHeadOneLine`: `wrapping.ternarySimpleHead` keeps a plain `cond ? a` on the line a multi-line call else branch opens.
 	@:ternary('?', ':', 1)
 	@:fmt(captureTernaryTrail, captureAfterOp, multilineBranchInline('ternaryMultilineBranchInline', 'ternaryBranchHoldsMultilineBlock'),
@@ -555,7 +581,7 @@ enum HxExpr {
 		closerTailGlue('ternaryTailGlueMaxLength', 'ternaryBranchIsSimple'),
 		blockBranchGlue('ternaryBlockBranches', 'ternaryBranchIsBlock'),
 		simpleBranchesOneLine('ternarySimpleBranchesOneLine', 'exprIsAtom'),
-		simpleBranchesMaxWeight('ternarySimpleBranchesMaxWeight', 'exprLayoutWeight'),
+		simpleBranchesMaxWeight('ternarySimpleBranchesMaxWeight', 'exprAdditiveWeight'),
 		simpleHeadOneLine('ternarySimpleHeadOneLine', 'ternaryHeadIsPlain'))
 	@:weightAtRoot(9)
 	Ternary(cond: HxExpr, thenExpr: HxExpr, elseExpr: HxExpr);
@@ -568,66 +594,82 @@ enum HxExpr {
 	// `(a in b) ? c : d`) while still letting an assignment in; this grammar reads
 	// `a in (b ? c : d)` there.
 	@:infix('in', 13, 'Right', 0)
+	@:weightSum(1)
 	In(left: HxExpr, right: HxExpr);
 
 	@:infix('=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	Assign(left: HxExpr, right: HxExpr);
 
 	@:infix('+=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	AddAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('-=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	SubAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('*=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	MulAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('/=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	DivAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('%=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	ModAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('<<=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	ShlAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('>>>=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	UShrAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('>>=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	ShrAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('|=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	BitOrAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('&=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	BitAndAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('^=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	BitXorAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('??=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	NullCoalAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('&&=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	BoolAndAssign(left: HxExpr, right: HxExpr);
 
 	@:infix('||=', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	BoolOrAssign(left: HxExpr, right: HxExpr);
 
 	// The arrow lambda `x -> body`. ASYMMETRIC like `in`: the parameter binds tighter than any
@@ -636,10 +678,12 @@ enum HxExpr {
 	@:infix('->', 13, 'Right', 0)
 	@:fmt(itemKind('lambda'), propagateExprPosition, propagateArrowLambdaBody, arrowBodyLineWrap, statementBodyForCtor('BlockExpr'),
 		captureAfterOp)
+	@:weightSum(1)
 	ThinArrow(left: HxExpr, right: HxExpr);
 
 	@:infix('=>', 0, 'Right')
 	@:fmt(propagateExprPosition)
+	@:weightSum(1)
 	Arrow(left: HxExpr, right: HxExpr);
 
 }

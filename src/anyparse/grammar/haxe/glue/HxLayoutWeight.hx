@@ -7,6 +7,10 @@ package anyparse.grammar.haxe.glue;
  * The weights are declared as `@:weight` / `@:weightTail` tags on the grammar's constructors and computed by the macro
  * (`WeightLowering`), one walk per AST family, reached through the `AstPreds` table (`exprLayoutWeight`,
  * `metadataWeight`, `memberTailWeight`, `topLevelTailWeight`). This class names the values those tags and readers share.
+ *
+ * An expression has a second, additive weight (`exprAdditiveWeight`, which `wrapping.ternarySimpleBranchesMaxWeight`
+ * reads): there a binary operator weighs 1 plus its operands, a non-empty array or object literal 1 plus its values,
+ * and an index access its operand plus an index heavier than an atom (`@:weightSum`); every other part weighs as above.
  */
 final class HxLayoutWeight {
 

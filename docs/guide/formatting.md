@@ -601,11 +601,15 @@ field or index chain of them (`a.b[0]`), or a negated or parenthesised one (`!fl
 does a `? a : b` too wide for its line.
 
 `"ternarySimpleBranchesMaxWeight"` (an integer, `0` by default) widens that test under `"oneLine"`: above zero, the two
-branches join when their layout weights sum to no more than it. A name, a literal or a field chain weighs 1, an
-expression over them (`keys - 1`, an assignment `a = b`) 2, anything holding a call or `new` 3; a macro reification
-(`$i{x}`, `${x}`, `$name`) weighs what its inner expression weighs, so `? $i{f.name} = v : $i{f.name}` sums to 3; a
-nested ternary or a non-empty block, in parens or not, weighs 9, too heavy for any useful value. At `5` a plain branch
-over a call joins, two calls do not:
+branches join when their layout weights sum to no more than it. A name, a literal, a field chain or an index chain
+with plain indices (`a.b[i]`) weighs 1; a call or `new` weighs 3, or its heaviest argument; a binary operator weighs 1
+plus its operands (`keys - 1` and an assignment `a = b` weigh 3, `a - b - c` 5, and a lambda `x -> x + 1` or a map
+entry `k => v` is one too, so `items.map(x -> x + 1)` weighs 5); a non-empty array or object literal
+weighs 1 plus its values (`{x: a, y: f()}` 5, `[]` and `{}` 1); an index that is not plain adds its weight to the
+access (`a[i - 1]` 4, `a[i - 1].b[j - 1]` 7); a macro reification (`$i{x}`, `${x}`, `$name`) weighs what its inner
+expression weighs, so `? $i{f.name} = v : $i{f.name}` sums to 4; a nested ternary or a non-empty block, in parens or
+not, weighs 9, too heavy for any useful value. At `5` a plain branch over a call joins, two calls do not, and nor do
+two operator chains or two non-empty literals:
 
 ```haxe
 final stored = node == null || prefixes.length != ACCESSORS.length || somethingElseLonger.isNotThere

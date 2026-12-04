@@ -266,22 +266,22 @@ final class HxTernarySimpleBranchesOneLineTest extends Test {
 		+ '\t\tfinal nested:Null<QueryNode> = lone != null && s.valueReturnKinds.contains(lone.kind) '
 		+ '&& lone.children.length == 1 && more\n\t\t\t? null\n\t\t\t: a ? b : c;\n\t}\n}';
 
-	/** Two reifications, one of them assigned: weights 2 and 1 under the cap. */
+	/** Two reifications, one of them assigned: weights 3 and 1 under the cap. */
 	private static final SRC_REIF: String = 'class T {\n\tfunction f() {\n\t\tfinal stored = node == null || prefixes.length != '
 		+ 'ACCESSORS.length || somethingElseLonger.isNotThere || another.isAlsoNotThere ? $$i{f.name} '
 		+ '= v : $$i{f.name};\n\t}\n}';
 
-	/** A cap of at least 3: `? $i{f.name} = v : $i{f.name}` joins on one continuation line. */
+	/** A cap of at least 4: `? $i{f.name} = v : $i{f.name}` joins on one continuation line. */
 	private static final REIF_JOINED: String = 'class T {\n\tfunction f() {\n\t\tfinal stored = node == null || prefixes.length != '
 		+ 'ACCESSORS.length || somethingElseLonger.isNotThere || another.isAlsoNotThere\n'
 		+ '\t\t\t? $$i{f.name} = v : $$i{f.name};\n\t}\n}';
 
-	/** A cap under 3: the ladder. */
+	/** A cap under 4: the ladder. */
 	private static final REIF_LADDER: String = 'class T {\n\tfunction f() {\n'
 		+ '\t\tfinal stored = node == null || prefixes.length != ACCESSORS.length || somethingElseLonger.isNotThere || '
 		+ 'another.isAlsoNotThere\n\t\t\t? $$i{f.name} = v\n\t\t\t: $$i{f.name};\n\t}\n}';
 
-	/** An assignment of a call over a plain name: weights 3 and 1. */
+	/** An assignment of a call over a plain name: weights 5 and 1. */
 	private static final SRC_ASSIGN_CALL: String = 'class T {\n\tfunction f() {\n'
 		+ '\t\tfinal stored = node == null || prefixes.length != ACCESSORS.length || '
 		+ 'somethingElseLonger.isNotThere || another.isAlsoNotThere ? x = f() : y;\n\t}\n}';
@@ -445,17 +445,17 @@ final class HxTernarySimpleBranchesOneLineTest extends Test {
 	}
 
 	/**
-	 * A macro reification weighs what its inner expression weighs and a plain assignment 2, so `? $i{f.name} = v : $i{f.name}`
-	 * sums to 3 and joins from a cap of 3; an assignment of a call sums to 4.
+	 * A macro reification weighs what its inner expression weighs and an assignment 1 plus its operands, so
+	 * `? $i{f.name} = v : $i{f.name}` sums to 4 and joins from a cap of 4; an assignment of a call sums to 6.
 	 */
 	@:pin('control')
 	@:killer('M-REIF-WEIGHT-UNTAGGED')
 	public function testAReificationAssignmentJoinsUnderTheCap(): Void {
-		Assert.equals(REIF_JOINED, triviaWrite(SRC_REIF, capped(3)));
-		Assert.equals(REIF_LADDER, triviaWrite(SRC_REIF, capped(2)));
+		Assert.equals(REIF_JOINED, triviaWrite(SRC_REIF, capped(4)));
+		Assert.equals(REIF_LADDER, triviaWrite(SRC_REIF, capped(3)));
 		Assert.equals(REIF_LADDER, triviaWrite(SRC_REIF, capped(0)));
-		Assert.equals(ASSIGN_CALL_JOINED, triviaWrite(SRC_ASSIGN_CALL, capped(4)));
-		Assert.equals(ASSIGN_CALL_LADDER, triviaWrite(SRC_ASSIGN_CALL, capped(3)));
+		Assert.equals(ASSIGN_CALL_JOINED, triviaWrite(SRC_ASSIGN_CALL, capped(6)));
+		Assert.equals(ASSIGN_CALL_LADDER, triviaWrite(SRC_ASSIGN_CALL, capped(5)));
 	}
 
 	/** `0`, the default, keeps the plain-operand test: a call branch keeps the ladder, two plain branches join. */

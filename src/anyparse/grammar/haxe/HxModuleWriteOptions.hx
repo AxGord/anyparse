@@ -657,10 +657,10 @@ final class HxModuleWriteOptions {
 	// `wrapping.ternarySimpleBranches` (`"oneLine"` → true); read through the Ternary ctor's `@:fmt(simpleBranchesOneLine)`.
 	public var ternarySimpleBranchesOneLine: Bool = false;
 	// The heaviest pair of branches `ternarySimpleBranchesOneLine` joins: above zero, a ternary's then and else weights
-	// (`HxLayoutWeight`, `exprLayoutWeight`) are summed and the branches join when the sum is no more than this, in place of
-	// the plain-operand test; a nested ternary or a non-empty block is too heavy for any useful value. `0` (the default)
-	// keeps the plain-operand test. Fed by `wrapping.ternarySimpleBranchesMaxWeight`; read through the Ternary ctor's
-	// `@:fmt(simpleBranchesMaxWeight)`.
+	// (`HxLayoutWeight`, the additive `exprAdditiveWeight`) are summed and the branches join when the sum is no more than
+	// this, in place of the plain-operand test; a nested ternary or a non-empty block is too heavy for any useful value.
+	// `0` (the default) keeps the plain-operand test. Fed by `wrapping.ternarySimpleBranchesMaxWeight`; read through the
+	// Ternary ctor's `@:fmt(simpleBranchesMaxWeight)`.
 	public var ternarySimpleBranchesMaxWeight: Int = 0;
 	// A ternary whose condition and then branch are plain and whose else branch is a multi-line call or `new`
 	// (`HxTernaryBranchBlocks.isPlainHead`) keeps `cond ? a : ` and the else branch's head on one line when it fits and ends

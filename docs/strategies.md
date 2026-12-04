@@ -55,8 +55,9 @@ What the lowering may do instead is ASK. Two channels exist, both declarative:
   grammar-neutral at the call site.
 - **A predicate generated from tags.** The layout weight is declared on the grammar's
   constructors and fields — `@:weight(n[, empty])`, `@:weightAtRoot(n[, empty])`, `@:weightThrough`,
-  `@:weightTail[(n)]` — and `anyparse.macro.WeightLowering` turns them into typed `<name>` / `<name>UpTo`
-  predicates on the same marker classes; the glue names only the rules it wants answered.
+  `@:weightSum(n[, floor])`, `@:weightTail[(n)]` — and `anyparse.macro.WeightLowering` turns them into typed
+  `<name>` / `<name>UpTo` predicates on the same marker classes; the glue names only the rules it wants answered,
+  and marks a root `additive` when its `@:weightSum` constructors sum what they hold.
 
 `unit.query.LexicalRegionsSeamTest.testTheEngineNamesNoHaxeGrammarRuleType` is the ratchet.
 It derives the name inventory from the grammar package's own module list, so a new
