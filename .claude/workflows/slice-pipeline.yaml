@@ -11,32 +11,25 @@ max_transitions: 80
 # Arm (r): a line of difficulty ≥4 gets a read-only recon before any worker while lib/recon-arm exists (recon_route).
 model_table:
   stages:
+    # Opus since 2026-12-04 with the rows below: the recon names the owner and the cure the worker follows.
     recon:
-      - { upto: 10, model: sonnet, effort: medium }
+      - { upto: 10, model: opus, effort: medium }
     # The splitter of a `design` split, stronger than the recon (user 2026-11-26).
     split:
       - { upto: 10, model: opus, effort: high }
-    # Haiku trial, plan row (user 2026-11-21 «Давай попробуем»): the worker is spawned on the PLAN row and finishes a
-    # d<=6 slice itself, so d1-2 runs on haiku only when this row says so; revert = drop the upto-2 row.
+    # Every code-writing and review row is opus/high (user 2026-12-04, after a day of design defects in landed d<=6
+    # slices: «сейчас нужно сразу модель поднять до опуса, пока мы не отладили будет на опусе значит, соннет подводит
+    # нас»). The plan row's worker finishes a d<=6 slice itself. The haiku and sonnet trials of 2026-11-20/21 are over;
+    # a cheaper row comes back only on the user's word, once the design lint rules and the review's design axis hold.
     plan:
-      - { upto: 2, model: haiku, effort: xhigh }
-      - { upto: 10, model: sonnet, effort: high }
-    # Haiku trial (user 2026-11-20): execute/fix d1-2 on haiku; revert = drop the upto-2 rows.
-    execute:
-      - { upto: 2, model: haiku, effort: xhigh }
-      - { upto: 6, model: sonnet, effort: high }
       - { upto: 10, model: opus, effort: high }
-    # Effort arm (user 2026-11-20): review d4-6 on opus/medium; revert = drop the upto-6 row.
+    execute:
+      - { upto: 10, model: opus, effort: high }
     review:
-      - { upto: 3, model: sonnet, effort: high }
-      - { upto: 6, model: opus, effort: medium }
       - { upto: 10, model: opus, effort: high }
     review_verify:
-      - { upto: 3, model: sonnet, effort: high }
       - { upto: 10, model: opus, effort: high }
     fix:
-      - { upto: 2, model: haiku, effort: xhigh }
-      - { upto: 6, model: sonnet, effort: high }
       - { upto: 10, model: opus, effort: high }
 
 # The slice's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call, which the
