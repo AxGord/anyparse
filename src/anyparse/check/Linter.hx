@@ -7,6 +7,8 @@ import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.FileGated;
 import anyparse.check.Check.GraphScoped;
 import anyparse.check.Check.LanguageBound;
+import anyparse.check.Check.OptionConstrained;
+import anyparse.check.Check.OptionConstraint;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.Supersedes;
 import anyparse.check.Check.VersionGated;
@@ -232,6 +234,16 @@ final class Linter {
 			if (ids != null && span != null) for (id in ids) claimed.push(supersessionKey(id, v.file, span));
 		}
 		return claimed.length == 0 ? found : [ for (v in found) if (!claimed.contains(supersessionKey(v.rule, v.file, v.span))) v ];
+	}
+
+	/**
+	 * Every registered check that declares `OptionConstrained` as rule id -> its constraints: the second table
+	 * `LintConfig.discover` is handed to judge the order of a rule's keys on the merged chain. Rebuilt per call, never cached.
+	 */
+	public static function optionConstraints(): Map<String, Array<OptionConstraint>> {
+		final out: Map<String, Array<OptionConstraint>> = [];
+		for (check in builtins()) if (check is OptionConstrained) out[check.id()] = (cast check: OptionConstrained).optionConstraints();
+		return out;
 	}
 
 	/** The identity `withoutSuperseded` compares findings by: rule, file and start offset (none for a finding without a span). */

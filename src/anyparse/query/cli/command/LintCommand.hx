@@ -268,12 +268,15 @@ final class LintCommand implements CliCommand {
 		// for every file, so behaviour there is unchanged.
 		final configByDir: Map<String, LintConfig> = [];
 		final acceptedOptions: Map<String, Array<String>> = Linter.acceptedOptions();
+		final optionConstraints: Map<String, Array<OptionConstraint>> = Linter.optionConstraints();
 		function resolveConfig(file: String): LintConfig {
 			final dir: String = Path.directory(file);
 			final cached: Null<LintConfig> = configByDir[dir];
 			if (cached != null) return cached;
 			final notes: Array<ConfigNote> = [];
-			final discovered: LintConfig = withReviewBudget(LintConfig.discover(file, notes, acceptedOptions), o.reviewBudget);
+			final discovered: LintConfig = withReviewBudget(
+				LintConfig.discover(file, notes, acceptedOptions, optionConstraints), o.reviewBudget
+			);
 			OracleProviders.reportDrops(discovered, plugin, notes);
 			ConfigNotes.say(ledger, notes, CliIo.stderr);
 			configByDir[dir] = discovered;

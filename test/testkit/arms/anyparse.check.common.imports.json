@@ -580,28 +580,12 @@
 			"note": "a build that typed a namesake from another module of the std entry counts as carrying the statement, so a hoist breaks the build that never had the module"
 		},
 		{
-			"name": "M-SINK-NOTE-PLAIN-LOST",
+			"name": "M-OPTCONSTRAINT-EVERY-BOUND",
 			"type": "anyparse.check.common.imports.HoistCommonImport",
-			"method": "noteSinkOff",
-			"find": "if (sink >= plain)",
-			"replace": "if (false)",
-			"note": "a sinkThreshold at or above the threshold it pairs with switches sinking off with no word, so the config reads as accepted"
-		},
-		{
-			"name": "M-SINK-NOTE-STD-LOST",
-			"type": "anyparse.check.common.imports.HoistCommonImport",
-			"method": "noteSinkOff",
-			"find": "std != null && sink >= std",
-			"replace": "false",
+			"method": "optionConstraints",
+			"find": "{ key: STD_THRESHOLD_KEY, fallback: null }",
+			"replace": "{ key: THRESHOLD_KEY, fallback: DEFAULT_THRESHOLD }",
 			"note": "a sinkThreshold at or above the stdThreshold it pairs with switches the std tier's sinking off with no word"
-		},
-		{
-			"name": "M-SINK-NOTE-SPURIOUS",
-			"type": "anyparse.check.common.imports.HoistCommonImport",
-			"method": "noteSinkOff",
-			"find": "if (sink >= plain)",
-			"replace": "if (true)",
-			"note": "a sinkThreshold below its hoist share is reported as switching sinking off"
 		}
 	]
 }

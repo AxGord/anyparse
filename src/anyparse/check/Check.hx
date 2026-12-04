@@ -347,6 +347,33 @@ interface OptionKeyed {
 }
 
 /**
+ * One bound of an `OptionConstraint`: the key the constrained option must stay below, and the value that bound takes
+ * when the config does not write it (null: an unwritten bound constrains nothing).
+ */
+typedef OptionBound = { final key: String; final fallback: Null<Int>; }
+
+/**
+ * An integer option that must stay STRICTLY BELOW each of its bounds: `key` against every bound whose value is known,
+ * `effect` the consequence a violation is said with.
+ */
+typedef OptionConstraint = { final key: String; final below: Array<OptionBound>; final effect: String; }
+
+/**
+ * A check that DECLARES the order its integer options must keep — the one answer to "which option keys must stay
+ * strictly below another". The config loader judges each constraint on the MERGED config of a chain, the keys the
+ * documents wrote together, never one document alone, and says a violated one through the option-key note channel. A
+ * key's derived default (and the tier a statement reads it at) stays the check's own reading; only an explicit key is
+ * judged. A check that does not implement it declares no constraint.
+ */
+@:nullSafety(Strict)
+interface OptionConstrained {
+
+	/** The constraints over the rule's option keys; each constrained key is also an `OptionKeyed` one. */
+	function optionConstraints(): Array<OptionConstraint>;
+
+}
+
+/**
  * The type-query seam an `OracleAssisted` check asks for a type it cannot pin structurally. It is
  * STRUCTURAL: each question names the declaration it is about — a local, a function's return or
  * parameter, a field, an expression — by its span and name, so an oracle reading the compiler's

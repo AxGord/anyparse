@@ -1619,8 +1619,8 @@
 			"name": "M-OPTKEYS-NOT-HANDED",
 			"type": "anyparse.query.cli.command.LintCommand",
 			"method": "runLint",
-			"find": "LintConfig.discover(file, notes, acceptedOptions)",
-			"replace": "LintConfig.discover(file, notes)",
+			"find": "LintConfig.discover(file, notes, acceptedOptions, optionConstraints)",
+			"replace": "LintConfig.discover(file, notes, null, optionConstraints)",
 			"note": "the lint run hands no accepted-keys table, so no key is checked"
 		},
 		{
@@ -1694,6 +1694,14 @@
 			"find": "fix && !factsEarly",
 			"replace": "false",
 			"note": "a --fix run whose facts compiles do not start early starts no warm server, so its risky fixes verify through cold compiles of every configuration"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-NOT-HANDED",
+			"type": "anyparse.query.cli.command.LintCommand",
+			"method": "runLint",
+			"find": "LintConfig.discover(file, notes, acceptedOptions, optionConstraints)",
+			"replace": "LintConfig.discover(file, notes, acceptedOptions)",
+			"note": "the lint run hands the loader no constraint table, so an option order a rule declares is never judged"
 		}
 	]
 }

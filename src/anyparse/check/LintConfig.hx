@@ -1,5 +1,6 @@
 package anyparse.check;
 
+import anyparse.check.Check.OptionConstraint;
 import anyparse.check.LintDocuments.DocumentMemo;
 import anyparse.check.LintDocuments.LintDocument;
 import anyparse.check.config.OwnedTypesDeclaration.TypeOwnership;
@@ -619,9 +620,10 @@ final class LintConfig {
 	 * the project's.
 	 */
 	public static inline function discover(
-		path: String, notes: Array<ConfigNote>, ?acceptedOptions: Map<String, Array<String>>
+		path: String, notes: Array<ConfigNote>, ?acceptedOptions: Map<String, Array<String>>,
+		?constraints: Map<String, Array<OptionConstraint>>
 	): LintConfig {
-		return discoverChain(path, null, notes, acceptedOptions).config;
+		return discoverChain(path, null, notes, acceptedOptions, constraints).config;
 	}
 
 	/**
@@ -633,10 +635,12 @@ final class LintConfig {
 	 * files by chain rather than by directory.
 	 */
 	public static function discoverChain(
-		path: String, ?documents: DocumentMemo, notes: Array<ConfigNote>, ?acceptedOptions: Map<String, Array<String>>
+		path: String, ?documents: DocumentMemo, notes: Array<ConfigNote>, ?acceptedOptions: Map<String, Array<String>>,
+		?constraints: Map<String, Array<OptionConstraint>>
 	): DiscoveredConfig {
 		final chain: ConfigChain = ConfigFinder.findUpProject(path, ConfigFinder.PROJECT_ROOT_MARKERS);
 		final folded: Array<String> = [];
+		final documentsFolded: Array<LintDocument> = [];
 		var merged: Null<LintDocument> = null;
 		// A document that EXISTS and cannot be read is the one outcome with no other
 		// symptom: the ancestor's answer applies to a question this document already
@@ -672,10 +676,17 @@ final class LintConfig {
 			for (declared in doc.oracleDeclarations) declared.document = entry.path;
 			merged = merged == null ? doc : LintDocuments.mergeDocuments(merged, doc);
 			folded.push(entry.path);
+			documentsFolded.push(doc);
 			if (doc.inherit == false) break;
 		}
 		final result: Null<LintDocument> = merged;
-		return { config: result == null ? new LintConfig([]) : LintDocuments.fromDocument(result), chain: folded };
+		final config: LintConfig = result == null ? new LintConfig([]) : LintDocuments.fromDocument(result);
+		// An order between keys is judged on the merged config, never per document: the bound and the key it bounds resolve
+		// across the chain, so a document alone would miss the pair or misjudge it. The note is said under the nearest
+		// document that writes the constrained key, with a key of its own so a reader handed no table cannot spend it.
+		if (constraints != null) for (broken in LintDocuments.brokenConstraints(config, constraints, folded, documentsFolded))
+			ConfigNotes.note(notes, '${broken.writer}#constraint:${broken.line}', 'apq: ${broken.writer}: ${broken.line}\n');
+		return { config: config, chain: folded };
 	}
 
 	/**

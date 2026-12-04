@@ -1,5 +1,6 @@
 package anyparse.check;
 
+import anyparse.check.Check.OptionConstraint;
 import anyparse.check.LintConfig.OracleDeclared;
 import anyparse.check.LintConfig.RuleConfig;
 import anyparse.check.LintConfig.RuleSwitches;
@@ -268,6 +269,38 @@ final class LintDocuments {
 	}
 
 	/**
+	 * One line per constraint of `constraints` (rule id to its declared `OptionConstraint`s) that the explicit keys of
+	 * `config` break, each with the nearest of `documents` (`paths`, nearest first) that writes the constrained key. `config`
+	 * is the MERGED chain, so a bound written in one document and the key it bounds in another are judged together; a key
+	 * the config does not write is not judged (its derived default is the check's own), and a bound it does not write is
+	 * the declared fallback, if any.
+	 */
+	public static function brokenConstraints(
+		config: LintConfig, constraints: Map<String, Array<OptionConstraint>>, paths: Array<String>, documents: Array<LintDocument>
+	): Array<{ writer: String, line: String }> {
+		final broken: Array<{ writer: String, line: String }> = [];
+		final ids: Array<String> = [ for (id in constraints.keys()) id ];
+		ids.sort(Compare.compareString);
+		for (id in ids) {
+			final declared: Null<Array<OptionConstraint>> = constraints[id];
+			if (declared == null) continue;
+			for (constraint in declared) {
+				final value: Null<Int> = config.intOption(id, constraint.key);
+				if (value == null) continue;
+				for (bound in constraint.below) {
+					final limit: Null<Int> = config.intOption(id, bound.key) ?? bound.fallback;
+					if (limit != null && value >= limit)
+						broken.push({
+							writer: writerOf(id, constraint.key, paths, documents),
+							line: 'rules "$id": ${constraint.key} $value is not below ${bound.key} $limit: ${constraint.effect}'
+						});
+				}
+			}
+		}
+		return broken;
+	}
+
+	/**
 	 * One rule entry layered over the ancestor's entry of the same id: `enabled` and
 	 * `severity` fall through when the nearer document leaves them unsaid, and the
 	 * option bags merge per key. So a nested `{"oversized-type": {"maxMembers": 100}}`
@@ -418,6 +451,12 @@ final class LintDocuments {
 			]);
 			case _: raw;
 		};
+	}
+
+	/** The nearest of `documents` (`paths`, nearest first) that writes option `key` of rule `id`; the nearest one when none does. */
+	private static function writerOf(id: String, key: String, paths: Array<String>, documents: Array<LintDocument>): String {
+		for (i => document in documents) if (document.rules[id]?.props.exists(key) == true) return paths[i];
+		return paths[0];
 	}
 
 }

@@ -749,6 +749,62 @@
 			"find": "if (rules.length == 0) return {",
 			"replace": "if (false) return {",
 			"note": "a noqa holding a reason and no rule id reads as a directive naming no problem, so it silences nothing and nothing says so"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-LOST",
+			"type": "anyparse.check.LintConfig",
+			"method": "discoverChain",
+			"find": "if (constraints != null)",
+			"replace": "if (constraints != null && false)",
+			"note": "the loader judges no declared option order, so a key at or above its bound switches a rule's behaviour off with no word"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-TABLE-IGNORED",
+			"type": "anyparse.check.LintConfig",
+			"method": "discoverChain",
+			"find": "if (constraints != null) for (broken in LintDocuments.brokenConstraints(config, constraints, folded",
+			"replace": "for (broken in LintDocuments.brokenConstraints(config, constraints ?? Linter.optionConstraints(), folded",
+			"note": "a reader handed no constraint table is judged against one anyway"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-PER-DOCUMENT",
+			"type": "anyparse.check.LintConfig",
+			"method": "discoverChain",
+			"find": "LintDocuments.brokenConstraints(config, constraints, folded, documentsFolded)",
+			"replace": "LintDocuments.brokenConstraints(LintDocuments.fromDocument(documentsFolded[0]), constraints, folded, documentsFolded)",
+			"note": "the order is judged on the nearest document alone, so a bound written in another document of the chain is missed"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-LIMIT-INCLUSIVE",
+			"type": "anyparse.check.LintDocuments",
+			"method": "brokenConstraints",
+			"find": "limit != null && value >= limit",
+			"replace": "limit != null && value > limit",
+			"note": "a key equal to its bound passes as below it"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-SPURIOUS",
+			"type": "anyparse.check.LintDocuments",
+			"method": "brokenConstraints",
+			"find": "limit != null && value >= limit",
+			"replace": "limit != null",
+			"note": "a key below its bound is said as violating it"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-FALLBACK-LOST",
+			"type": "anyparse.check.LintDocuments",
+			"method": "brokenConstraints",
+			"find": "config.intOption(id, bound.key) ?? bound.fallback",
+			"replace": "config.intOption(id, bound.key)",
+			"note": "a bound the config does not write constrains nothing, so a key above the built-in share goes unsaid"
+		},
+		{
+			"name": "M-OPTCONSTRAINT-WRITER",
+			"type": "anyparse.check.LintDocuments",
+			"method": "writerOf",
+			"find": "return paths[i];",
+			"replace": "return paths[0];",
+			"note": "the note is attributed to the nearest document, not the one that wrote the constrained key"
 		}
 	]
 }

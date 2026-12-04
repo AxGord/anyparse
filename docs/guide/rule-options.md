@@ -4,6 +4,13 @@ The keys a rule reads from its `rules` entry of an `apq.json` ([configuration](l
 `severity`, `excludePaths` and `excludeTypes`, which every rule takes. A rule not listed reads no option. A key outside
 this list is said as a config note naming the rule and the keys it accepts.
 
+A rule may also declare an ORDER between its integer keys (`OptionConstrained`): `hoist-common-import`'s `sinkThreshold` must
+stay strictly below `threshold` and, where written, `stdThreshold`. The config loader judges it on the config the whole
+chain of `apq.json` documents merges to, never on one document alone, over the keys the chain writes (an unwritten bound is
+the rule's built-in default, an unwritten key is the rule's own derived default and is not judged). A violated order is
+said as a config note under the nearest document that writes the key, through the same channel as an unknown key, once
+per run. A rule that declares no order is unchanged.
+
 The table is generated from the rule registry by `node bin/dev.js docs-gen`; a suite test fails when it is stale, so
 regenerate it instead of editing it.
 

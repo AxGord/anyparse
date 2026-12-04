@@ -959,57 +959,6 @@ class HoistCommonImportTest extends Test {
 		Assert.equals('src/aqq/OneQq.hx:haxe.Excqqwwee@src/import.hx', planned(tree, libraries, [aqq.concat([libraries[1].file])]));
 	}
 
-	/**
-	 * An explicit `sinkThreshold` at or above the `threshold` it pairs
-	 * with switches sinking off, and the config says so naming both keys.
-	 */
-	@:pin('control')
-	@:killer('M-SINK-NOTE-PLAIN-LOST')
-	public function testASinkThresholdNotBelowTheHoistOneIsNoted(): Void {
-		final tree: Array<TreeFile> = SINK_TREE.concat([{
-			name: 'apq.json',
-			source: '{ "rules": { "hoist-common-import": { "threshold": 20, "sinkThreshold": 25 } } }\n'
-		}]);
-		Assert.equals(
-			'apq lint: hoist-common-import: sinkThreshold 25 is not below threshold 20: sinking is off for the statements it governs\n',
-			configNotesOf(tree).join('|')
-		);
-	}
-
-	/** With `stdThreshold` set, a sink bound below `threshold` but not below `stdThreshold` is noted for the std share alone. */
-	@:pin('control')
-	@:killer('M-SINK-NOTE-STD-LOST')
-	public function testASinkThresholdNotBelowTheStdOneIsNoted(): Void {
-		final tree: Array<TreeFile> = SINK_TREE.concat([{
-			name: 'apq.json',
-			source: '{ "rules": { "hoist-common-import": { "threshold": 50, "stdThreshold": 20, "sinkThreshold": 25 } } }\n'
-		}]);
-		Assert.equals(
-			'apq lint: hoist-common-import: sinkThreshold 25 is not below stdThreshold 20: sinking is off for the statements it governs\n',
-			configNotesOf(tree).join('|')
-		);
-	}
-
-	/** A sink bound below its hoist share, or none at all, says nothing. */
-	@:pin('control')
-	@:killer('M-SINK-NOTE-SPURIOUS')
-	public function testASinkThresholdBelowTheHoistOneIsNotNoted(): Void {
-		Assert.equals(
-			0,
-			configNotesOf(SINK_TREE.concat([{
-				name: 'apq.json',
-				source: '{ "rules": { "hoist-common-import": { "threshold": 20, "sinkThreshold": 10 } } }\n'
-			}])).length
-		);
-		Assert.equals(
-			0,
-			configNotesOf(SINK_TREE.concat([{
-				name: 'apq.json',
-				source: '{ "rules": { "hoist-common-import": { "threshold": 20 } } }\n'
-			}])).length
-		);
-	}
-
 	/** `tree` with this rule's own fix applied — the ambient sources it writes, and the modules without what it lifted. */
 	private function applied(tree: Array<TreeFile>, ?libraries: Array<LibraryFile>, ?parsing: Array<Array<String>>): Array<TreeFile> {
 		#if (sys || nodejs)
@@ -1171,23 +1120,6 @@ class HoistCommonImportTest extends Test {
 					source: '{ "rules": { "hoist-common-import": { $options } } }\n'
 				}])
 		);
-	}
-
-	/** The config notes one lint of `tree` collects, each distinct message once. */
-	private function configNotesOf(tree: Array<TreeFile>): Array<String> {
-		#if (sys || nodejs)
-		final root: String = CliFixture.writeTree('apq_hoist_notes', tree);
-		final said: Array<String> = [];
-		CliFixture.always(CliFixture.removeDir.bind(root), () -> {
-			final notes: Array<ConfigNote> = [];
-			Assert.notNull(reportOf(tree, root, null, null, false, notes));
-			for (n in notes) if (!said.contains(n.message))
-				said.push(n.message);
-		});
-		return said;
-		#else
-		return [];
-		#end
 	}
 
 	/** `path` without the fixture root prefix. */
