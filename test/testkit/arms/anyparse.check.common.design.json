@@ -2260,6 +2260,14 @@
 			"note": "a callback the callee stores or hands on is refused as a hand-off instead of leaving the call unflagged, so its caller is reported as an out-parameter"
 		},
 		{
+			"name": "M-COP-ESCAPE-FORWARDED",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "forwardUse",
+			"find": "case _: Escapes;",
+			"replace": "case _: Refused('it hands on');",
+			"note": "a callback handed on to a project function that never settles it is refused as a hand-off instead of leaving the call unflagged, so its caller is reported as an out-parameter"
+		},
+		{
 			"name": "M-COP-HOLDING-UNGROWN",
 			"type": "anyparse.check.common.design.CallbackScan",
 			"method": "holding",

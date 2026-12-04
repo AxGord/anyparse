@@ -43,7 +43,7 @@ final class CallbackOutParamEscapeTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-COP-ESCAPE-FLAGGED')
+	@:killer('M-COP-ESCAPE-FORWARDED')
 	public function testACallbackPassedOnToAnotherFunctionIsNotFlagged(): Void {
 		final lib: String = 'package pkg;\n\nclass Waiter {\n\tpublic function new() {}\n\n'
 			+ '\tpublic function whenDone(callback:Bool->Void):Void {\n\t\tSched.later(callback);\n\t}\n}\n\n'
