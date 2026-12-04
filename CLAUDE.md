@@ -52,7 +52,7 @@ apq get <file|-> <path>                 # value at a dotted path of a JSON docum
 
 Rules behind the commands (detail and measurements: `docs/testing.md`):
 
-- Both hxml files pass `-D analyzer-optimize`; after editing macro-driven `src/`, rebuild **both** `bin/apq.js` and `bin/test.js` (and `bin/dev.js` after touching `ShardPlan`/`TestTranscript`/`MutationVerdict`/`BuildFailure`, which it compiles in) — a stale one makes probes lie.
+- Both hxml files pass `-D analyzer-optimize`; after editing macro-driven `src/`, rebuild **both** `bin/apq.js` and `bin/test.js` — a stale one makes probes lie.
 - hxq runs the engine through `bin/apq-launch.js` and a V8 code cache beside the binary (worker builds too). The cache is keyed by the engine's bytes, real path, node build and flags, and checksummed, so a stale or damaged one is never used. A typecheck (`--no-output`) of `bin/apq-js.hxml` runs no warm step and writes nothing. Detail: `docs/cli-query-tool.md` § "Launch and the code cache".
 - `--no-oracle` is for iteration only: with a `compilerOracle` configured every lint runs a project-wide build (~18s of ~24s). A gate (battery, pre-commit lint, anything whose output is a verdict) always runs with the oracle. `--fix` on a write op forces `--no-oracle` and applies only the SAFE half of the fixer.
 - `apq.json` declares `"resolutionRoots": ["src", "test"]` so a narrow lint still answers over the whole project (the reflection guards need it; without it a one-file `--fix` erased a name a sibling read reflectively). Nested configs inherit the root's keys and declare only what changes.
