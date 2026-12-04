@@ -297,8 +297,7 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 	 * identical, and the ops' `RefactorSupport.canonicalize` refuses the
 	 * edit instead of writing a file without the comment. Every whole-file
 	 * consumer inherits the guard from this one seat — including the
-	 * read-only probes (`ast --writer-output`, `writer-probe`,
-	 * `writer-equals`, `recon --writer-equals`), which report the refusal
+	 * read-only probes (`ast --writer-output`, `ast --writer-probe`, `recon --writer-equals`), which report the refusal
 	 * on stderr and emit nothing. `APQ_ALLOW_COMMENT_LOSS` (any value but
 	 * empty / `0`) declines the guard for the whole process, so writer
 	 * development can see the raw emission; the CLI warns when it is set,
@@ -337,7 +336,7 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 	 * Mirrors the unit-test entry
 	 * `HxModuleWriter.write(HaxeModuleParser.parse(source))` — flattens
 	 * source layout, drops comments. Used by `apq ast
-	 * --writer-output-plain` and `apq writer-equals` (default) so
+	 * --writer-output-plain` and `recon --writer-equals-plain` so
 	 * expected strings built off the probe match what unit tests
 	 * actually see. The two pipelines emit different bytes on the same
 	 * input (anon-struct flattens, terminators differ); always probe

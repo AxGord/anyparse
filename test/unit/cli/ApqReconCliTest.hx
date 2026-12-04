@@ -804,6 +804,7 @@ class ApqReconCliTest extends Test {
 	 * so it finds candidates.
 	 */
 	@:killer('M-RECON-DEFINITIONS-WALK-ONE-GRAMMAR')
+	@:killer('M-RECON-DEFINITIONS-WALK-LANG-FILES')
 	@:pin('control')
 	public function testPermissiveConstructReadsTheGrammarDefinitions(): Void {
 		#if (sys || nodejs)
@@ -818,6 +819,27 @@ class ApqReconCliTest extends Test {
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * `--probe <file> --writer-equals --expected <path>` reports the first
+	 * differing byte when the writer's output is not the expected bytes.
+	 */
+	public function testProbeWriterEqualsNamesTheFirstDifferingByte(): Void {
+		#if nodejs
+		final input: String = CliFixture.write('apq_recon_we', 'class C {}\n');
+		final wrong: String = CliFixture.writeAs('apq_recon_we_expected', 'txt', 'class WRONG {}\n');
+		var code: Int = -1;
+		final out: String = CliFixture.captureStdout(() ->
+			code = Cli.run(['recon', '--probe', input, '--writer-equals', '--expected', wrong])
+		);
+		Assert.equals(1, code);
+		Assert.stringContains('WRITER FAIL :: byte-diff @ 6', out);
+		FileSystem.deleteFile(input);
+		FileSystem.deleteFile(wrong);
+		#else
+		Assert.pass('non-nodejs target');
 		#end
 	}
 

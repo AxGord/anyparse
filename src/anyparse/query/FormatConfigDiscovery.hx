@@ -108,8 +108,8 @@ final class FormatConfigDiscovery {
 
 	/**
 	 * Says the settings of the config at `path` hxq will not act on, once per path per run — on a memo hit too, so a run in
-	 * a long-lived engine process reports a config an earlier run already read. `discover` calls it for the file it found,
-	 * a command for the file the user named (`writer-equals --config`); a config text with no file behind it (a `.hxtest`
+	 * a long-lived engine process reports a config an earlier run already read. `discover` calls it for the file it found;
+	 * a config text with no file behind it (a `.hxtest`
 	 * section, a test literal) never comes here, so it has no file to name and stays silent.
 	 */
 	public static function reportConfig(ledger: RunLedger, path: String, content: String): Void {

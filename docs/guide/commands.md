@@ -10,8 +10,8 @@ regenerate it instead of editing it.
 <!-- docs-gen:begin commands -->
 | command | summary | flags |
 |---|---|---|
-| `ast` | Dump parsed AST (S-expr or JSON) | `--count` `--diff` `--doc` `--json` `--source` `--spans` `--stdin` `--type-refs` `--writer-output` `--writer-output-plain` `--at` `--children-limit` `--code` `--depth` `--max-children` `--min-children` `--select` |
-| `probe` | AST/writer probe with inline source (no file IO) | `--count` `--diff` `--doc` `--json` `--source` `--spans` `--stdin` `--type-refs` `--writer-output` `--writer-output-plain` `--writer-probe` `--at` `--children-limit` `--code` `--depth` `--max-children` `--min-children` `--select` |
+| `ast` | Dump parsed AST (S-expr or JSON) | `--count` `--diff` `--doc` `--json` `--source` `--spans` `--stdin` `--type-refs` `--writer-output` `--writer-probe` `--writer-output-plain` `--at` `--children-limit` `--code` `--depth` `--max-children` `--min-children` `--select` |
+| `probe` | AST/writer probe with inline source (no file IO) | `--count` `--diff` `--doc` `--json` `--source` `--spans` `--stdin` `--type-refs` `--writer-output` `--writer-probe` `--writer-output-plain` `--at` `--children-limit` `--code` `--depth` `--max-children` `--min-children` `--select` |
 | `search` | Structural pattern search | `--explain` `--flat` `--json` `--kind` `--limit` |
 | `refs` | Symbol references (value bindings; scope-aware) | `--decls` `--doc` `--flat` `--json` `--reads` `--source` `--writes` `--limit` |
 | `rename` | Scope-correct, format-preserving symbol rename | `--qualify-shadowed` `--write` `--match` `--nth` `--scope` `--select` |
@@ -66,14 +66,11 @@ regenerate it instead of editing it.
 | `reach` | Shortest call path(s) --from A --to B over the call graph | `--format` `--from` `--kinds` `--max-paths` `--to` |
 | `clusters` | Partition a type's members by call-edge connectivity (hub bucket + components) | `--format` `--hubs` `--kinds` |
 | `graph` | Dependency graph of a scope by package, type or member (weights, focus, mutual pairs) | `--external` `--mutual` `--edges` `--flow` `--focus` `--format` `--html` `--kinds` `--level` `--min-weight` `--package-depth` `--radius` `--diff` |
-| `gates` | List @:fmt(trailOptParseGate/trailOptShapeGate) annotations + predicate names | `--flat` `--limit` `--mechanism` |
 | `diff` | Structural AST diff between two files | `--flat` `--limit` |
 | `changed` | What each file changed against a git revision: layout, imports, a rename, or declarations by name | `--names` `--diff` |
 | `registry-follow` | Re-spell registry find/replace fragments over a mechanical rewrite of the working tree against a git revision | `--write` `--lang` |
 | `merge-file` | Three-way merge of one file through its grammar — the git merge driver (merge=anyparse) | `--choices` `--path` |
 | `strip` | Sed-strip + parse-check (sole-blocker confirmation) | `--dry-run` `--per-pattern` `--regex` `--show` `--delete` `--from-cluster` `--replace` `--with` |
-| `writer-equals` | Byte-equality check on writer output (trivia + --plain) | `--plain` `--config` |
-| `writer-probe` | Emit trivia + plain writer outputs side-by-side |  |
 | `recon` | Skip-parse drill — corpus sweep + locus-cluster histogram | `--all` `--permissive-construct` `--predict-relax` `--predict-strip` `--regex` `--regression-probe` `--source` `--writer-equals` `--writer-equals-plain` `--candidates` `--cluster` `--delete` `--expected` `--no-target-cluster` `--probe` `--replace` `--top` `--with` |
 | `sweep` | Read corpus sweep snapshot totals + Δ vs prior | `--run` `--corpus` `--file` `--prev` `--save` `--diff` |
 | `set-modifier` | Flip visibility / add-remove modifiers at a cursor (no retype) | `--reformat` `--write` `--match` `--nth` `--select` |

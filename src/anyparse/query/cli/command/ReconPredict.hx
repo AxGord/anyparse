@@ -85,15 +85,13 @@ typedef PredictRelaxResult = {
 
 /**
  * One field-optionalization candidate surfaced by `apq recon
- * --permissive-construct`. The same data `gates --mechanism
- * mandatory-ref-lead-trail` reports for a single mandatory `@:lead` +
+ * --permissive-construct`: a single mandatory `@:lead` +
  * `@:trail` Ref field, plus the extracted bracket-pair tokens the
  * predictor strips from each skip-parse fixture's source to model the
  * `@:optional` relaxation in advance of the grammar edit.
  *
  *  - `file:line:col` — locator on the grammar source (where the field
- *    is declared); same shape as `apq gates` output so the user can jump
- *    straight to the declaration.
+ *    is declared), so the user can jump straight to the declaration.
  *  - `declKind` / `declName` — owning ctor / field identity (e.g.
  *    `VarField` + `cond`).
  *  - `lead` / `trail` — the bracket-pair tokens; the predictor's strip
@@ -647,8 +645,8 @@ final class ReconPredict {
 	/**
 	 * `apq recon --permissive-construct` — field-optionalization
 	 * predictor for the `@:optional + @:lead + @:trail` relaxation mechanism.
-	 * Walks every `mandatory-ref-lead-trail` candidate surfaced by
-	 * `gates --mechanism mandatory-ref-lead-trail`, simulates the
+	 * Walks every `mandatory-ref-lead-trail` candidate of the grammar
+	 * definitions, simulates the
 	 * relaxation by stripping the `<lead>...<trail>` bracket-pair from
 	 * each skip-parse fixture, and re-parses. Aggregates UNBLOCK /
 	 * STILL FAIL / NO MATCH counts per candidate field — gives the user
@@ -682,14 +680,13 @@ final class ReconPredict {
 		final candidates: Array<PermissiveCandidate> = collectPermissiveCandidates(lang);
 		if (candidates.length == 0) {
 			CliIo.stderr(
-				'apq recon: --permissive-construct: no mandatory-ref-lead-trail candidates found in src/anyparse/grammar/$lang'
-				+ '/ (cross-check with `apq gates --mechanism mandatory-ref-lead-trail`)\n'
+				'apq recon: --permissive-construct: no mandatory-ref-lead-trail candidates found in src/anyparse/grammar/$lang/\n'
 			);
 			return EXIT_RUNTIME;
 		}
 		CliIo.sysPrint(
 			'=== permissive-construct: ${candidates.length} candidate${CliIo.plural(candidates.length)}'
-			+ ' from gates --mechanism mandatory-ref-lead-trail, ${records.length} skip-parse fixture${CliIo.plural(records.length)} ===\n'
+			+ ' from the mandatory-ref-lead-trail definitions, ${records.length} skip-parse fixture${CliIo.plural(records.length)} ===\n'
 		);
 		var totalUnblocks: Int = 0;
 		var candidatesWithSignal: Int = 0;
@@ -741,8 +738,7 @@ final class ReconPredict {
 
 	/**
 	 * Enumerate `mandatory-ref-lead-trail` candidates by walking the
-	 * grammar tree (`src/anyparse/grammar/<lang>/`) the same way `apq
-	 * gates --mechanism mandatory-ref-lead-trail` does. Returns the lead
+	 * grammar tree (`src/anyparse/grammar/<lang>/`). Returns the lead
 	 * and trail tokens (not just the rendered metas string) so the
 	 * predictor's strip function can target the bracket-pair directly.
 	 *
@@ -763,7 +759,7 @@ final class ReconPredict {
 			final tree: Null<QueryNode> = CliWalk.parseWalked('recon', reader.parseFile, path, source, false, skipEntries);
 			if (tree == null) continue;
 			final raw: Array<MetaHit> = Meta.find(tree, reader.metaShape(), source);
-			final grouped: { order: Array<Int>, groups: Map<Int, Array<MetaHit>> } = GatesCommand.groupMetaHitsByDeclSpan(raw);
+			final grouped: { order: Array<Int>, groups: Map<Int, Array<MetaHit>> } = groupMetaHitsByDeclSpan(raw);
 			for (key in grouped.order) {
 				final metas: Null<Array<MetaHit>> = grouped.groups[key];
 				if (metas == null) continue;
@@ -1101,5 +1097,32 @@ final class ReconPredict {
 	}
 
 	public static function byCountDesc(a: { key: String, count: Int }, b: { key: String, count: Int }): Int return b.count - a.count;
+
+	/**
+	 * Bucket raw MetaHits by their `declSpan.from` — one bucket per
+	 * field / branch / ctor that carries annotations. Returns the
+	 * grouping map plus a parallel `order` array that preserves
+	 * first-seen source order so downstream emitters render in file
+	 * layout, not Map iteration order.
+	 *
+	 * Used by `collectPermissiveCandidates` (recon --permissive-construct).
+	 */
+	public static function groupMetaHitsByDeclSpan(raw: Array<MetaHit>): { order: Array<Int>, groups: Map<Int, Array<MetaHit>> } {
+		final order: Array<Int> = [];
+		final groups: Map<Int, Array<MetaHit>> = [];
+		for (h in raw) {
+			final span: Null<Span> = h.declSpan;
+			if (span == null) continue;
+			final key: Int = span.from;
+			var bucket: Null<Array<MetaHit>> = groups[key];
+			if (bucket == null) {
+				bucket = [];
+				groups[key] = bucket;
+				order.push(key);
+			}
+			bucket.push(h);
+		}
+		return { order: order, groups: groups };
+	}
 
 }

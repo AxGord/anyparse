@@ -614,11 +614,11 @@
 			"note": "the shared --lang help line claims Haxe as the default grammar again"
 		},
 		{
-			"name": "M-GATES-WALKS-LANG-FILES",
+			"name": "M-RECON-DEFINITIONS-WALK-LANG-FILES",
 			"type": "anyparse.query.cli.CliArgs",
 			"method": "expandAnyGrammar",
 			"force": "expandFor(JSON_LANG, specs)",
-			"note": "a definition walk reads only the files of the --lang grammar, so `gates --lang json` finds no Haxe definition and says no input files matched"
+			"note": "a definition walk reads only the files of the --lang grammar, so `recon --permissive-construct --lang haxe` finds no Haxe definition and reports no candidates"
 		},
 		{
 			"name": "M-READ-ONLY-NEVER",

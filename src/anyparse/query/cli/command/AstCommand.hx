@@ -30,6 +30,7 @@ typedef AstOpts = {
 	var writerOutput: Bool;
 	var writerOutputPlain: Bool;
 	var writerDiff: Bool;
+	var writerProbe: Bool;
 	var minChildren: Int;
 	var maxChildren: Int;
 	var childrenLimit: Int;
@@ -84,6 +85,7 @@ final class AstCommand implements CliCommand implements StdinDocument {
 				'--stdin',
 				'--type-refs',
 				'--writer-output',
+				'--writer-probe',
 				'--writer-output-plain'
 			],
 			[
@@ -206,6 +208,7 @@ final class AstCommand implements CliCommand implements StdinDocument {
 			writerOutput: false,
 			writerOutputPlain: false,
 			writerDiff: false,
+			writerProbe: false,
 			minChildren: -1,
 			maxChildren: -1,
 			childrenLimit: -1,
@@ -217,6 +220,11 @@ final class AstCommand implements CliCommand implements StdinDocument {
 			stdinFlag: false,
 			errExit: code
 		};
+	}
+
+	/** The `ast` flag that prints the trivia writer's output, or the plain writer's. */
+	private static inline function writerOutputFlag(plain: Bool): String {
+		return plain ? '--writer-output-plain' : '--writer-output';
 	}
 
 	/**
@@ -276,6 +284,12 @@ final class AstCommand implements CliCommand implements StdinDocument {
 			'  --writer-output-plain  Like --writer-output but uses the plain (non-trivia) '
 			+ 'writer, only in an engine built with -D anyparse_plain_pipeline — mirrors the unit-test entry '
 			+ 'HxModuleWriter.write(HaxeModuleParser.parse(src)); flattens source layout, drops comments\n'
+		);
+		CliIo.sysPrint(
+			'  --writer-probe      Print BOTH writer outputs, each under a fence: `=== trivia ===` then `=== plain ===` ('
+			+ 'each pipeline runs on its own; exit 0 only when both succeed). Replaces the two-command `--writer-output` / '
+			+ '`--writer-output-plain` pair when building a `writerEquals` expected literal. Not combinable with --writer-output, '
+			+ '--writer-output-plain, --diff or --type-refs\n'
 		);
 		CliIo.sysPrint('  --diff              With --writer-output: AST-diff the input against the emitted output (writer-bug loop)\n');
 		CliIo.sysPrint('  --lang <name>       Grammar plugin (default: by file extension)\n');
@@ -380,6 +394,7 @@ final class AstCommand implements CliCommand implements StdinDocument {
 		var writerOutput: Bool = false;
 		var writerOutputPlain: Bool = false;
 		var writerDiff: Bool = false;
+		var writerProbe: Bool = false;
 		var minChildren: Int = -1;
 		var maxChildren: Int = -1;
 		var childrenLimit: Int = -1;
@@ -426,6 +441,8 @@ final class AstCommand implements CliCommand implements StdinDocument {
 					writerOutputPlain = true;
 				case '--diff':
 					writerDiff = true;
+				case '--writer-probe':
+					writerProbe = true;
 				case '--min-children':
 					final parsed: Int = arg.intValue();
 					if (parsed < 0) {
@@ -509,6 +526,7 @@ final class AstCommand implements CliCommand implements StdinDocument {
 			writerOutput: writerOutput,
 			writerOutputPlain: writerOutputPlain,
 			writerDiff: writerDiff,
+			writerProbe: writerProbe,
 			minChildren: minChildren,
 			maxChildren: maxChildren,
 			childrenLimit: childrenLimit,
@@ -549,7 +567,7 @@ final class AstCommand implements CliCommand implements StdinDocument {
 			return EXIT_RUNTIME;
 		}
 		if (emitted == null) {
-			final flagName: String = writerOutputPlain ? '--writer-output-plain' : '--writer-output';
+			final flagName: String = writerOutputFlag(writerOutputPlain);
 			CliIo.stderr(
 				writerOutputPlain
 					? 'apq ast: $flagName: ${CliArgs.noPlainPipeline(lang)}\n'
@@ -752,6 +770,11 @@ final class AstCommand implements CliCommand implements StdinDocument {
 	private static function writerModeExit(
 		o: AstOpts, plugin: GrammarPlugin, source: String, file: Null<String>, fileLabel: String, ledger: RunLedger
 	): Null<Int> {
+		if (o.writerProbe) {
+			if (!o.writerOutput && !o.writerDiff && !o.typeRefs) return runAstWriterProbe(plugin, source, file, fileLabel, o.lang, ledger);
+			CliIo.stderr('apq ast: --writer-probe cannot be combined with --writer-output, --writer-output-plain, --diff or --type-refs\n');
+			return EXIT_USAGE;
+		}
 		if (o.writerOutput) {
 			if (!o.typeRefs) return runAstWriterOutput(plugin, source, file, fileLabel, o.lang, o.writerOutputPlain, o.writerDiff, ledger);
 			CliIo.stderr('apq ast: --type-refs cannot be combined with --writer-output (the type-ref projection is not writable)\n');
@@ -760,6 +783,97 @@ final class AstCommand implements CliCommand implements StdinDocument {
 		if (!o.writerDiff) return null;
 		CliIo.stderr('apq ast: --diff requires --writer-output (it diffs input vs writer-emitted output)\n');
 		return EXIT_USAGE;
+	}
+
+	private static function emitOneWriterProbe(
+		plugin: GrammarPlugin, source: String, file: String, lang: String, plain: Bool, optsJson: Null<String>
+	): Bool {
+		final label: String = plain ? 'plain' : 'trivia';
+		CliIo.sysPrint('=== $label ===\n');
+		final emitted: Null<String> = try {
+			(plain ? plugin.writeRoundTripPlain(source, optsJson) : plugin.writeRoundTrip(source, optsJson));
+		} catch (exception: ParseError) {
+			CliIo.stderr('apq ast --writer-probe: $label: $file: $exception\n');
+			return false;
+		} catch (exception: Exception) {
+			CliIo.stderr('apq ast --writer-probe: $label: $file: ${exception.message}\n');
+			return false;
+		}
+		if (emitted == null && plain) {
+			CliIo.stderr('apq ast --writer-probe: plain: skipped, ${CliArgs.noPlainPipeline(lang)}\n');
+			return true;
+		}
+		if (emitted == null) {
+			final flag: String = writerOutputFlag(plain);
+			CliIo.stderr('apq ast --writer-probe: $label: no writer wired up for lang "$lang" ($flag equivalent)\n');
+			return false;
+		}
+		CliIo.sysPrint(emitted);
+		if (!emitted.endsWith('\n')) CliIo.sysPrint('\n');
+		// DX v10: source-preservation note. The trivia pipeline is meant
+		// to round-trip source bytes verbatim (subject to the writer's
+		// fidelity); a byte-diff signals an actual writer-fidelity gap
+		// (e.g. `HxVarMore` `,` collapsing the space, or `static var`
+		// emitted as `staticvar`). Plain pipeline is allowed
+		// to canonicalise, so the check is trivia-only. The note is
+		// stderr — stdout stays the labelled output, exit code unchanged.
+		if (!plain) writerProbeSourcePreservationNote(source, emitted);
+		return true;
+	}
+
+	private static function writerProbeSourcePreservationNote(source: String, emitted: String): Void {
+		if (source == emitted) return;
+		final minLen: Int = source.length < emitted.length ? source.length : emitted.length;
+		var diffAt: Int = minLen;
+		for (i in 0...minLen) if (source.fastCodeAt(i) != emitted.fastCodeAt(i)) {
+			diffAt = i;
+			break;
+		}
+		// Show a small window around the divergence on each side so the
+		// reader can immediately see the missing/extra bytes without
+		// re-running a diff tool.
+		final wnd: Int = 8;
+		final sFrom: Int = diffAt - wnd >= 0 ? diffAt - wnd : 0;
+		final sExp: String = escapeProbeWindow(source.substring(sFrom, diffAt + wnd < source.length ? diffAt + wnd : source.length));
+		final sAct: String = escapeProbeWindow(emitted.substring(sFrom, diffAt + wnd < emitted.length ? diffAt + wnd : emitted.length));
+		CliIo.stderr('apq ast --writer-probe: NOTE trivia output differs from source at offset $diffAt (writer-fidelity gap)\n');
+		CliIo.stderr('  source : "$sExp"\n');
+		CliIo.stderr('  emitted: "$sAct"\n');
+	}
+
+	private static function escapeProbeWindow(s: String): String {
+		final buf: StringBuf = new StringBuf();
+		for (i in 0...s.length) {
+			final c: Int = s.fastCodeAt(i);
+			switch c {
+				case '\n'.code:
+					buf.add('\\n');
+				case '\t'.code:
+					buf.add('\\t');
+				case '\r'.code:
+					buf.add('\\r');
+				case '"'.code:
+					buf.add('\\"');
+				case _:
+					buf.addChar(c);
+			}
+		}
+		return buf.toString();
+	}
+
+	/**
+	 * `--writer-probe`: the trivia and the plain writer output of one source, each between a labelled fence
+	 * (`=== trivia ===` / `=== plain ===`, verbatim so a downstream split can pull either section). The two
+	 * pipelines run independently; the exit is OK only when both succeed. A `.hxtest` file's section-1 options
+	 * drive both, as they do `--writer-output`.
+	 */
+	private static function runAstWriterProbe(
+		plugin: GrammarPlugin, source: String, file: Null<String>, fileLabel: String, lang: String, ledger: RunLedger
+	): Int {
+		final optsJson: Null<String> = file != null ? CliArgs.readWriteOptionsJsonOrNull((file: String), ledger) : null;
+		final triviaOk: Bool = emitOneWriterProbe(plugin, source, fileLabel, lang, false, optsJson);
+		final plainOk: Bool = emitOneWriterProbe(plugin, source, fileLabel, lang, true, optsJson);
+		return triviaOk && plainOk ? EXIT_OK : EXIT_RUNTIME;
 	}
 
 }

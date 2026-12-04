@@ -2,7 +2,6 @@ package anyparse.query.cli.command;
 
 import anyparse.core.TempScratch;
 import anyparse.query.ExitCode.*;
-import anyparse.runtime.ParseError;
 
 /**
  * `apq probe` — aST/writer probe with inline source (no file IO).
@@ -33,10 +32,10 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 		return 'AST/writer probe with inline source (no file IO)';
 	}
 
-	/** `ast`'s flags and `--writer-probe`: every other flag is forwarded to `ast`, with its value when `ast` says it takes one. */
+	/** `ast`'s flags: every other flag is forwarded to `ast`, with its value when `ast` says it takes one. */
 	public function flags(): CliFlags {
 		// A `--` is forwarded to `ast`, which refuses it there.
-		return new AstCommand().flags().with(new CliFlags(['--writer-probe'], [], Splits));
+		return new AstCommand().flags().with(new CliFlags([], [], Splits));
 	}
 
 	public function run(args: Array<String>, ctx: CliContext): Int {
@@ -45,42 +44,6 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 
 	public function usage(): Void {
 		printProbeUsage();
-	}
-
-	public static function emitOneWriterProbe(
-		plugin: GrammarPlugin, source: String, file: String, lang: String, plain: Bool, optsJson: Null<String>
-	): Bool {
-		final label: String = plain ? 'plain' : 'trivia';
-		CliIo.sysPrint('=== $label ===\n');
-		final emitted: Null<String> = try {
-			(plain ? plugin.writeRoundTripPlain(source, optsJson) : plugin.writeRoundTrip(source, optsJson));
-		} catch (exception: ParseError) {
-			CliIo.stderr('apq writer-probe: $label: $file: $exception\n');
-			return false;
-		} catch (exception: Exception) {
-			CliIo.stderr('apq writer-probe: $label: $file: ${exception.message}\n');
-			return false;
-		}
-		if (emitted == null && plain) {
-			CliIo.stderr('apq writer-probe: plain: skipped, ${CliArgs.noPlainPipeline(lang)}\n');
-			return true;
-		}
-		if (emitted == null) {
-			final flag: String = plain ? '--writer-output-plain' : '--writer-output';
-			CliIo.stderr('apq writer-probe: $label: no writer wired up for lang "$lang" ($flag equivalent)\n');
-			return false;
-		}
-		CliIo.sysPrint(emitted);
-		if (!emitted.endsWith('\n')) CliIo.sysPrint('\n');
-		// DX v10: source-preservation note. The trivia pipeline is meant
-		// to round-trip source bytes verbatim (subject to the writer's
-		// fidelity); a byte-diff signals an actual writer-fidelity gap
-		// (e.g. `HxVarMore` `,` collapsing the space, or `static var`
-		// emitted as `staticvar`). Plain pipeline is allowed
-		// to canonicalise, so the check is trivia-only. The note is
-		// stderr — stdout stays the labelled output, exit code unchanged.
-		if (!plain) writerProbeSourcePreservationNote(source, emitted);
-		return true;
 	}
 
 	/**
@@ -113,13 +76,6 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 		// `--stdin` when literal `-`).
 		var codeArg: Null<String> = null;
 		final forwarded: Array<String> = [];
-		// `--writer-probe` is a probe-only flag that diverts the source to
-		// `runWriterProbe`'s trivia+plain side-by-side emitter instead of
-		// the default `runAst` path. Lives here (not in `runAst`'s flag
-		// set) because writer-probe is a multi-pipeline aggregator with
-		// no `--depth` / `--select` knobs to compose with. `--lang` IS
-		// forwarded because `pickPlugin` needs it.
-		var writerProbeMode: Bool = false;
 		var lang: String = 'haxe';
 		for (arg in new ProbeCommand().flags().walk(args)) {
 			final a: String = arg.token;
@@ -127,8 +83,6 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 				case '-h', '--help':
 					printProbeUsage();
 					return EXIT_OK;
-				case '--writer-probe':
-					writerProbeMode = true;
 				case null:
 					if (codeArg != null) {
 						CliIo.stderr('apq probe: only one code argument supported (got "$codeArg" and "$a")\n');
@@ -148,22 +102,13 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 		}
 		final codeFinal: String = codeArg;
 		// ω-probe-staging: persist the probe source to a per-process scratch
-		// path so a follow-up `strip` / `recon --probe` / `writer-equals` can
+		// path so a follow-up `strip` / `recon --probe` can
 		// target the same bytes without re-heredoc-ing them. The stdin path is
 		// also captured (we read once, write the file, then hand the bytes to
 		// runAst via --code instead of --stdin so the downstream loader sees the
 		// same source we staged).
 		final stagedSource: Null<String> = stageProbeSource(codeFinal, readStdin, lang);
-		if (writerProbeMode) {
-			final source: String = stagedSource ?? (codeFinal == '-' ? readStdin() : codeFinal);
-			final plugin: GrammarPlugin = CliArgs.pickPlugin(lang);
-			// `<probe>` is the synthetic file label — matches the byte
-			// shape `apq writer-probe` uses on real files and keeps any
-			// downstream error message format consistent.
-			final triviaOk: Bool = emitOneWriterProbe(plugin, source, '<probe>', lang, false, null);
-			final plainOk: Bool = emitOneWriterProbe(plugin, source, '<probe>', lang, true, null);
-			return triviaOk && plainOk ? EXIT_OK : EXIT_RUNTIME;
-		}
+
 		// When stdin was staged, prefer --code over --stdin so runAst
 		// loads the bytes we just persisted (avoids a double stdin read
 		// on a now-empty stream). Falls through to the original --stdin
@@ -225,46 +170,6 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 		#end
 	}
 
-	private static function writerProbeSourcePreservationNote(source: String, emitted: String): Void {
-		if (source == emitted) return;
-		final minLen: Int = source.length < emitted.length ? source.length : emitted.length;
-		var diffAt: Int = minLen;
-		for (i in 0...minLen) if (source.fastCodeAt(i) != emitted.fastCodeAt(i)) {
-			diffAt = i;
-			break;
-		}
-		// Show a small window around the divergence on each side so the
-		// reader can immediately see the missing/extra bytes without
-		// re-running a diff tool.
-		final wnd: Int = 8;
-		final sFrom: Int = diffAt - wnd >= 0 ? diffAt - wnd : 0;
-		final sExp: String = escapeProbeWindow(source.substring(sFrom, diffAt + wnd < source.length ? diffAt + wnd : source.length));
-		final sAct: String = escapeProbeWindow(emitted.substring(sFrom, diffAt + wnd < emitted.length ? diffAt + wnd : emitted.length));
-		CliIo.stderr('apq writer-probe: NOTE trivia output differs from source at offset $diffAt (writer-fidelity gap)\n');
-		CliIo.stderr('  source : "$sExp"\n');
-		CliIo.stderr('  emitted: "$sAct"\n');
-	}
-
-	private static function escapeProbeWindow(s: String): String {
-		final buf: StringBuf = new StringBuf();
-		for (i in 0...s.length) {
-			final c: Int = s.fastCodeAt(i);
-			switch c {
-				case '\n'.code:
-					buf.add('\\n');
-				case '\t'.code:
-					buf.add('\\t');
-				case '\r'.code:
-					buf.add('\\r');
-				case '"'.code:
-					buf.add('\\"');
-				case _:
-					buf.addChar(c);
-			}
-		}
-		return buf.toString();
-	}
-
 	private static function printProbeUsage(): Void {
 		CliIo.sysPrint('Usage: apq probe <code> [ast-options]\n');
 		CliIo.sysPrint('       apq probe - [ast-options]   (read code from stdin)\n');
@@ -274,9 +179,10 @@ final class ProbeCommand implements CliCommand implements StdinDocument {
 		CliIo.sysPrint('(--depth/--select/--at/--json/--writer-output/--writer-output-plain/\n');
 		CliIo.sysPrint('--writer-output --diff/--min-children/--max-children/--lang).\n');
 		CliIo.sysPrint('\n');
-		CliIo.sysPrint('--writer-probe diverts to the `writer-probe` aggregator: emits BOTH\n');
+		CliIo.sysPrint('--writer-probe (an `apq ast` option) emits BOTH\n');
 		CliIo.sysPrint('the trivia and plain writer outputs separated by `=== trivia ===` /\n');
-		CliIo.sysPrint('`=== plain ===` fences. Mirrors `apq writer-probe <file>` for inline\n');
+		CliIo.sysPrint('`=== plain ===` fences, as `apq ast <file> --writer-probe` does for
+\n');
 		CliIo.sysPrint('source — no scratch file needed.\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('The source is staged to a scratch slot and the path is printed on\n');

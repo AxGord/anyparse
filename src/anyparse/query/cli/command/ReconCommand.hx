@@ -100,6 +100,8 @@ final class ReconCommand implements CliCommand {
 	private static inline final RECON_HEAD_LEN: Int = 70;
 	private static inline final RECON_LOCUS_LEN: Int = 20;
 	private static inline final RECON_SOURCE_WINDOW_RADIUS: Int = 3;
+	private static inline final BYTE_DIFF_WINDOW: Int = 40;
+	private static inline final BYTE_DIFF_LEAD: Int = 4;
 
 	public function new() {}
 
@@ -253,8 +255,8 @@ final class ReconCommand implements CliCommand {
 		CliIo.sysPrint('                          --cluster.\n');
 		CliIo.sysPrint('  --permissive-construct  Field-optionalization predictor for Slice 40\'s\n');
 		CliIo.sysPrint('                          `@:optional + @:lead + @:trail` mechanism. Walks every\n');
-		CliIo.sysPrint('                          `mandatory-ref-lead-trail` candidate from `apq gates\n');
-		CliIo.sysPrint('                          --mechanism mandatory-ref-lead-trail`, strips the\n');
+		CliIo.sysPrint('                          `mandatory-ref-lead-trail` candidate (a mandatory reference with\n');
+		CliIo.sysPrint('                          `@:lead` and `@:trail`), strips the\n');
 		CliIo.sysPrint('                          `<lead>...<trail>` bracket-pair from each skip-parse\n');
 		CliIo.sysPrint('                          fixture, re-parses, and aggregates UNBLOCK / STILL FAIL\n');
 		CliIo.sysPrint('                          / NO MATCH per candidate. THE pre-edit upper-bound\n');
@@ -660,6 +662,38 @@ final class ReconCommand implements CliCommand {
 		return null;
 	}
 
+	private static function describeByteDiff(actual: String, expected: String): String {
+		final maxLen: Int = expected.length < actual.length ? expected.length : actual.length;
+		var diffAt: Int = -1;
+		for (idx in 0...maxLen) if (expected.fastCodeAt(idx) != actual.fastCodeAt(idx)) {
+			diffAt = idx;
+			break;
+		}
+		if (diffAt == -1) diffAt = maxLen;
+		final start: Int = diffAt - BYTE_DIFF_LEAD < 0 ? 0 : diffAt - BYTE_DIFF_LEAD;
+		final expWin: String = escapeWindow(expected.substr(start, BYTE_DIFF_WINDOW));
+		final actWin: String = escapeWindow(actual.substr(start, BYTE_DIFF_WINDOW));
+		return 'byte-diff @ $diffAt  exp=<$expWin>  act=<$actWin>  (exp.len=${expected.length}, act.len=${actual.length})';
+	}
+
+	private static function escapeWindow(s: String): String {
+		final buf: StringBuf = new StringBuf();
+		for (idx in 0...s.length) {
+			final c: Int = s.fastCodeAt(idx);
+			switch c {
+				case '\n'.code:
+					buf.add('\\n');
+				case '\t'.code:
+					buf.add('\\t');
+				case '\r'.code:
+					buf.add('\\r');
+				case _:
+					buf.addChar(c);
+			}
+		}
+		return buf.toString();
+	}
+
 	#if (sys || nodejs)
 	/**
 	 * Every `.hxtest` fixture under `root`, in the order the corpus walk visits
@@ -982,9 +1016,9 @@ final class ReconCommand implements CliCommand {
 		// expected bytes verbatim.
 		final hxtestMode: Bool = expectedPathOpt == null && inputPath.endsWith('.hxtest');
 		final expectedSource: String = if (expectedPathOpt != null) {
-			WriterEqualsCommand.readExpectedForCompare((expectedPathOpt: String));
+			CliIo.readHxtestSectionOrRaw((expectedPathOpt: String), 2);
 		} else if (hxtestMode) {
-			WriterEqualsCommand.readExpectedForCompare(inputPath);
+			CliIo.readHxtestSectionOrRaw(inputPath, 2);
 		} else {
 			source;
 		};
@@ -1013,7 +1047,7 @@ final class ReconCommand implements CliCommand {
 			CliIo.sysPrint('WRITER PASS\n');
 			return EXIT_OK;
 		}
-		CliIo.sysPrint('WRITER FAIL :: ${WriterEqualsCommand.describeByteDiff(emittedNormalised, expectedSource)}\n');
+		CliIo.sysPrint('WRITER FAIL :: ${describeByteDiff(emittedNormalised, expectedSource)}\n');
 		return EXIT_RUNTIME;
 	}
 

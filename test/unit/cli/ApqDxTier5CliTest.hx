@@ -23,7 +23,7 @@ using StringTools;
  *     `blast`) since `ast` is single-file by design and the user is
  *     likely hunting a decl that lives in a different module.
  *  3. `apq probe` always stages the source bytes to a scratch slot so a
- *     follow-up `strip` / `recon --probe` / `writer-equals` can target them
+ *     follow-up `strip` / `recon --probe` can target them
  *     without re-heredoc-ing, and prints the RESOLVED path. Stdin source
  *     path also stages (avoids a second stdin read). The slot is
  * `$APQ_PROBE_PATH`, else `<temp root>/anyparse-last-probe.<pid><ext>` —

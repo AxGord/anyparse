@@ -151,32 +151,6 @@ class GrammarWalkCliTest extends Test {
 		#end
 	}
 
-	/**
-	 * `gates --lang json` reads the JSON grammar's DEFINITIONS, and parses each by the grammar its extension names (a
-	 * definition is Haxe), never by the JSON plugin `--lang` names.
-	 */
-	@:killer('M-GATES-PARSED-BY-LANG')
-	@:killer('M-GATES-WALKS-LANG-FILES')
-	@:pin('control')
-	public function testGatesParsesDefinitionsByTheirOwnGrammar(): Void {
-		#if nodejs
-		final dir: String = CliFixture.writeTree('grammarwalk', [{
-			name: 'JKw.hx',
-			source: 'package anyparse.grammar.json;\n\nenum JKw {\n\t@:kw("call") Call(name: String);\n}\n'
-		}]);
-		CliFixture.always(CliFixture.removeDir.bind(dir), () -> {
-			var code: Int = -1;
-			final out: String = CliFixture.captureStdout(
-				() -> CliFixture.captureStderr(() -> code = Cli.run(['gates', '--lang', 'json', '--mechanism', 'kw-lead', '--flat', dir]))
-			);
-			Assert.equals(0, code);
-			Assert.isTrue(out.contains('JKw.hx:4:15: ParamCtor Call → @:kw("call")'), out);
-		});
-		#else
-		Assert.pass('non-nodejs target');
-		#end
-	}
-
 	/** A scratch directory holding `A.hx` and `b.json`, each with the string `zz`. */
 	private static function mixedTree(): String {
 		return CliFixture.writeTree('grammarwalk', [

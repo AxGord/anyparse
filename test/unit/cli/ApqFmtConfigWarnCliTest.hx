@@ -64,34 +64,6 @@ class ApqFmtConfigWarnCliTest extends Test {
 		#end
 	}
 
-	/**
-	 * `writer-equals --config` names its config file itself, outside the input's ancestor chain, and that file is reported like a
-	 * discovered one: once, by its path, with the unreadable indent among its clauses.
-	 */
-	@:pin('control')
-	@:killer('M-WRITER-EQUALS-CONFIG-UNREPORTED')
-	public function testWriterEqualsReportsTheConfigItIsHanded(): Void {
-		#if nodejs
-		final dir: String = CliFixture.writeDir('cfgwarn_writer_equals', [
-			{ name: 'A.hx', source: 'class A {}\n' },
-			{ name: 'exp.hx', source: 'class A {}\n' }
-		]);
-		final cfgDir: String = '$dir-cfg';
-		sys.FileSystem.createDirectory(cfgDir);
-		sys.io.File.saveContent('$cfgDir/my.json', BAD_CONFIG);
-		final stderr: String = CliFixture.captureStderr(() ->
-			Cli.run(['writer-equals', '--config', '$cfgDir/my.json', '$dir/A.hx', '$dir/exp.hx'])
-		);
-		final lines: Array<String> = reportLines(stderr, '$cfgDir/my.json');
-		Assert.equals(1, lines.length, 'expected one report line naming $cfgDir/my.json, got: $stderr');
-		Assert.stringContains('indentation.character "space"', lines.join('\n'));
-		CliFixture.removeDir(cfgDir);
-		CliFixture.removeDir(dir);
-		#else
-		Assert.pass('nodejs only: stderr is captured through fs.writeSync');
-		#end
-	}
-
 	/** A run over two files under one config prints ONE line for it on stderr, with every clause the config earns. */
 	@:pin('control')
 	@:killer('M-FMT-CONFIG-REPORT-UNPRINTED')

@@ -509,7 +509,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "9a7a19c9d1fd74d9",
-				"err": "2e870e918bbcc09c",
+				"err": "9abacc39e1a4dfaa",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -2178,72 +2178,6 @@
 			}
 		},
 		{
-			"name": "apq gates pkg",
-			"argv": [
-				"apq",
-				"gates",
-				"pkg"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "e3b0c44298fc1c14",
-				"err": "a99007c98df052f1",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq gates pkg",
-			"argv": [
-				"hxq",
-				"gates",
-				"pkg"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "e3b0c44298fc1c14",
-				"err": "a99007c98df052f1",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq gates pkg --flat --limit 1",
-			"argv": [
-				"apq",
-				"gates",
-				"pkg",
-				"--flat",
-				"--limit",
-				"1"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "e3b0c44298fc1c14",
-				"err": "a99007c98df052f1",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq gates pkg --flat --limit 1",
-			"argv": [
-				"hxq",
-				"gates",
-				"pkg",
-				"--flat",
-				"--limit",
-				"1"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "e3b0c44298fc1c14",
-				"err": "a99007c98df052f1",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
 			"name": "apq diff pkg/Foo.hx pkg/Bar.hx",
 			"argv": [
 				"apq",
@@ -2336,98 +2270,6 @@
 				"exit": 2,
 				"out": "d55255fa5ebab173",
 				"err": "38a99c348c342a5c",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq writer-equals pkg/Foo.hx",
-			"argv": [
-				"apq",
-				"writer-equals",
-				"pkg/Foo.hx"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "0da4d9c8eb615e7a",
-				"err": "00b010c91db4f5ed",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq writer-equals pkg/Foo.hx",
-			"argv": [
-				"hxq",
-				"writer-equals",
-				"pkg/Foo.hx"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "0da4d9c8eb615e7a",
-				"err": "00b010c91db4f5ed",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq writer-equals pkg/Foo.hx --plain",
-			"argv": [
-				"apq",
-				"writer-equals",
-				"pkg/Foo.hx",
-				"--plain"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "0da4d9c8eb615e7a",
-				"err": "00b010c91db4f5ed",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq writer-equals pkg/Foo.hx --plain",
-			"argv": [
-				"hxq",
-				"writer-equals",
-				"pkg/Foo.hx",
-				"--plain"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "0da4d9c8eb615e7a",
-				"err": "00b010c91db4f5ed",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq writer-probe pkg/Foo.hx",
-			"argv": [
-				"apq",
-				"writer-probe",
-				"pkg/Foo.hx"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "7bbd95a80febc89f",
-				"err": "21f6cb793cc89bd0",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq writer-probe pkg/Foo.hx",
-			"argv": [
-				"hxq",
-				"writer-probe",
-				"pkg/Foo.hx"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "7bbd95a80febc89f",
-				"err": "21f6cb793cc89bd0",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -5326,7 +5168,7 @@
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
 				"exit": 0,
-				"out": "de408dd0d99dece0",
+				"out": "c439806fd8027fd7",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -5341,7 +5183,7 @@
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
 				"exit": 0,
-				"out": "de408dd0d99dece0",
+				"out": "c439806fd8027fd7",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -5889,72 +5731,6 @@
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
 				"err": "2fb8c5797abe9ebf",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq writer-equals pkg/Foo.hx pkg/Foo.hx",
-			"argv": [
-				"apq",
-				"writer-equals",
-				"pkg/Foo.hx",
-				"pkg/Foo.hx"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 1,
-				"out": "6d69c6efc73908a4",
-				"err": "e3b0c44298fc1c14",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq writer-equals pkg/Foo.hx pkg/Foo.hx",
-			"argv": [
-				"hxq",
-				"writer-equals",
-				"pkg/Foo.hx",
-				"pkg/Foo.hx"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 1,
-				"out": "6d69c6efc73908a4",
-				"err": "e3b0c44298fc1c14",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq writer-equals pkg/Foo.hx pkg/Foo.hx --plain",
-			"argv": [
-				"apq",
-				"writer-equals",
-				"pkg/Foo.hx",
-				"pkg/Foo.hx",
-				"--plain"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "e3b0c44298fc1c14",
-				"err": "b473228d2aef2cf3",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq writer-equals pkg/Foo.hx pkg/Foo.hx --plain",
-			"argv": [
-				"hxq",
-				"writer-equals",
-				"pkg/Foo.hx",
-				"pkg/Foo.hx",
-				"--plain"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "e3b0c44298fc1c14",
-				"err": "b473228d2aef2cf3",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -7297,7 +7073,7 @@
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
 				"exit": 2,
-				"out": "bc27f4f4f6ffc0cb",
+				"out": "a56fd748c2aa11f3",
 				"err": "c9d4ea61e7a1df80",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -7976,41 +7752,6 @@
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
 				"err": "f22931c4653f967d",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq gates --lang json",
-			"argv": [
-				"apq",
-				"gates",
-				"--lang",
-				"json"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "e3b0c44298fc1c14",
-				"err": "04248032f4029d22",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "apq gates --lang json --mechanism kw-lead --flat",
-			"argv": [
-				"apq",
-				"gates",
-				"--lang",
-				"json",
-				"--mechanism",
-				"kw-lead",
-				"--flat"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 0,
-				"out": "065350b38567feb8",
-				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -9581,6 +9322,38 @@
 				"exit": 0,
 				"out": "50fb733f08e8ea92",
 				"err": "3761c8e608276362",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "apq ast pkg/Foo.hx --writer-probe",
+			"argv": [
+				"apq",
+				"ast",
+				"pkg/Foo.hx",
+				"--writer-probe"
+			],
+			"stdin": "{\"a\": [1, 2]}",
+			"expect": {
+				"exit": 0,
+				"out": "7bbd95a80febc89f",
+				"err": "15050068a9603229",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "hxq ast pkg/Foo.hx --writer-probe",
+			"argv": [
+				"hxq",
+				"ast",
+				"pkg/Foo.hx",
+				"--writer-probe"
+			],
+			"stdin": "{\"a\": [1, 2]}",
+			"expect": {
+				"exit": 0,
+				"out": "7bbd95a80febc89f",
+				"err": "15050068a9603229",
 				"files": "e3b0c44298fc1c14"
 			}
 		}

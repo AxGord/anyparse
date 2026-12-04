@@ -25,7 +25,6 @@ import anyparse.query.cli.command.ExtractSuperclassCommand;
 import anyparse.query.cli.command.ExtractTypedefCommand;
 import anyparse.query.cli.command.ExtractVarCommand;
 import anyparse.query.cli.command.FmtCommand;
-import anyparse.query.cli.command.GatesCommand;
 import anyparse.query.cli.command.GetCommand;
 import anyparse.query.cli.command.GraphCommand;
 import anyparse.query.cli.command.ImportersCommand;
@@ -75,8 +74,6 @@ import anyparse.query.cli.command.SweepCommand;
 import anyparse.query.cli.command.SymbolsCommand;
 import anyparse.query.cli.command.TypedOptionsCommand;
 import anyparse.query.cli.command.UsesCommand;
-import anyparse.query.cli.command.WriterEqualsCommand;
-import anyparse.query.cli.command.WriterProbeCommand;
 
 using Lambda;
 
@@ -166,14 +163,11 @@ final class CliRegistry {
 			new ReachCommand(),
 			new ClustersCommand(),
 			new GraphCommand(),
-			new GatesCommand(),
 			new DiffCommand(),
 			new ChangedCommand(),
 			new RegistryFollowCommand(),
 			new MergeFileCommand(),
 			new StripCommand(),
-			new WriterEqualsCommand(),
-			new WriterProbeCommand(),
 			new ReconCommand(),
 			new SweepCommand(),
 			new SetModifierCommand(),

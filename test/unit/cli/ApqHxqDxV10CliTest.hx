@@ -19,7 +19,7 @@ using StringTools;
  *    actually surface their `case Foo(_):` patterns. Pre-fix: 0 hits.
  *  - #2: `bin/hxq` stale-build warning throttle / auto-rebuild / quiet
  *    envs — shim-only, no CLI test.
- *  - #3: `apq writer-probe` emits a stderr NOTE when the trivia output
+ *  - #3: `apq ast --writer-probe` emits a stderr NOTE when the trivia output
  *    diverges from source bytes — surfaces writer-fidelity gaps
  *    (`HxVarMore` `,` collapses the space, etc.) at probe time, not
  *    test-failure time.
@@ -91,7 +91,7 @@ class ApqHxqDxV10CliTest extends Test {
 		// (single-var, no comma-list). Exit 0, no failure.
 		#if (sys || nodejs)
 		final fixture: String = CliFixture.write('apq_wp_v10', 'class M {\n\tfunction m() {\n\t\tvar a = 1;\n\t}\n}\n');
-		Assert.equals(0, Cli.run(['writer-probe', fixture]));
+		Assert.equals(0, Cli.run(['ast', fixture, '--writer-probe']));
 		FileSystem.deleteFile(fixture);
 		#else
 		Assert.pass('non-sys target');
@@ -105,7 +105,7 @@ class ApqHxqDxV10CliTest extends Test {
 		// silently produce the wrong-looking output; now the note flags it.
 		#if (sys || nodejs)
 		final fixture: String = CliFixture.write('apq_wp_v10', 'class M {\n\tfunction m() {\n\t\tvar a, b;\n\t}\n}\n');
-		Assert.equals(0, Cli.run(['writer-probe', fixture]));
+		Assert.equals(0, Cli.run(['ast', fixture, '--writer-probe']));
 		FileSystem.deleteFile(fixture);
 		#else
 		Assert.pass('non-sys target');

@@ -4298,7 +4298,7 @@ interface GrammarPlugin {
 	 * Optional: parse `source` with the plain (non-trivia) parser and
 	 * emit via the plain writer. Drops comments and source-layout
 	 * newlines — flattens to the writer's canonical form. Used by `apq
-	 * ast --writer-output-plain` and by `apq writer-equals --plain`
+	 * ast --writer-output-plain` and by `recon --probe --writer-equals-plain`
 	 * because this is what unit tests like
 	 * `HxModuleWriter.write(HaxeModuleParser.parse(src))` actually see.
 	 *
