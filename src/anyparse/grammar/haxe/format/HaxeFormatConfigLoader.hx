@@ -144,6 +144,35 @@ final class HaxeFormatConfigLoader {
 		applyWrappingScalars(section, opt);
 		applyWrappingRulesA(section, opt);
 		applyWrappingRulesB(section, opt);
+		final literalMaxWeight: Null<Int> = section.objectLiteralMaxWeight;
+		if (literalMaxWeight != null && literalMaxWeight > 0) {
+			opt.objectLiteralWrap = withLiteralWeightRule(opt.objectLiteralWrap, literalMaxWeight);
+			opt.arrayLiteralWrap = withLiteralWeightRule(opt.arrayLiteralWrap, literalMaxWeight);
+		}
+	}
+
+	/**
+	 * `base` with the rule `wrapping.objectLiteralMaxWeight` puts first: a list whose item weights (`HxLayoutWeight`) sum to
+	 * no more than `maxWeight` goes on one line when it fits. A copy, because the rules array of a default cascade is shared
+	 * by every options object; it runs after the config rules apply, so a configured cascade does not drop the rule.
+	 */
+	private static function withLiteralWeightRule(base: WrapRules, maxWeight: Int): WrapRules {
+		final weightRule: WrapRule = {
+			mode: WrapMode.NoWrap,
+			conditions: [
+				{ cond: WrapConditionType.TotalItemWeightLessThan, value: maxWeight },
+				{ cond: WrapConditionType.ExceedsMaxLineLength, value: 0 }
+			]
+		};
+		return {
+			rules: [weightRule].concat(base.rules),
+			defaultMode: base.defaultMode,
+			defaultLocation: base.defaultLocation,
+			defaultAdditionalIndent: base.defaultAdditionalIndent,
+			chainItemsAfterCloseParenOnly: base.chainItemsAfterCloseParenOnly,
+			containerItemWrap: base.containerItemWrap,
+			overflowByFirstLine: base.overflowByFirstLine
+		};
 	}
 
 	/**

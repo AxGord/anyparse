@@ -637,6 +637,30 @@ expression), an else call that breaks only because it is too wide, or a head too
 ladder. Under a `return` whose
 `sameLine.returnBody` moves a value down when that makes its first line fit, the value may move below `return` first.
 
+## Light object and array literals: `wrapping.objectLiteralMaxWeight`
+
+`"objectLiteralMaxWeight"` (an integer, anyparse-only, `0` by default) keeps a literal on one line by what it holds
+rather than by its text length. Above zero, an object or array literal whose items' layout weights sum to no more than
+it goes on one line when it fits, ahead of the built-in cascade and ahead of a cascade configured under
+`objectLiteral` or `arrayWrap`. A name or a literal weighs 1, an expression over them 2, a call 3, an object field what
+its value weighs, a `#if` group 9. At `5`:
+
+```haxe
+final a = {a: 1, b: 2, c: 3, d: 4, e: 5};
+final b = {
+	a: 1,
+	b: 2,
+	c: 3,
+	d: 4,
+	e: x + 1
+};
+```
+
+The rule asks that the literal fit its line, so a light one too wide for it keeps the cascade. It is in front of the
+rest: a source-multiline literal that is light enough collapses; a line comment between the items still keeps the
+breaks. A config rule can read the same
+weights without the key: `totalItemWeight <= n` and `anyItemWeight <= n`. `0` puts nothing in front of the cascades.
+
 ## A chain's head on its first line: `sameLine.chainHeadLift`
 
 An `&&` / `||` chain whose last operand opens a call or lambda too wide for its own continuation line breaks at its

@@ -113,7 +113,8 @@ default) or `"oneLine"`, read off the branch nodes by the generated layout weigh
 branches are plain operands; the second keeps a plain `cond ? a` on the line a multi-line else
 call or `new` opens. `ternarySimpleBranchesMaxWeight` (an anyparse extension too, `0` by default)
 replaces the first one's plain-operand test with a cap on the branches' summed layout weights
-(`HxLayoutWeight`). `docs/guide/formatting.md` gives the shapes.
+(`HxLayoutWeight`). `objectLiteralMaxWeight` (anyparse-only Int, `0` = off) puts the rule `totalItemWeight <= n` and
+fits -> `noWrap` ahead of the object and array literal cascades. `docs/guide/formatting.md` gives the shapes.
 
 A rules object holds `defaultWrap`, `defaultLocation`, `defaultAdditionalIndent` (Int),
 `rules` (an array of `{type, location, conditions}`) and `itemsAfterCloseParenOnly` (Bool,

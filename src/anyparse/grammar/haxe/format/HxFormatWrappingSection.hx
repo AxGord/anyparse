@@ -38,7 +38,7 @@ package anyparse.grammar.haxe.format;
  * `methodChainCuddledLinks` (a link after a multi-line predecessor that ends in a dedented `})` starts on that
  * closing line) and `soleItemCuddledBrackets` (a `[…]` holding exactly ONE element that owns a wrap point of
  * its own keeps both brackets cuddled to it) and `soleObjectCuddledBrackets` (the same cuddle, only for a sole
- * object-literal element: `[{` … `}]`).
+ * object-literal element: `[{` … `}]`); `objectLiteralMaxWeight` (anyparse-only Int, `0` = off; `literalWeightRule`).
  */
 @:peg
 typedef HxFormatWrappingSection = {
@@ -78,6 +78,9 @@ typedef HxFormatWrappingSection = {
 
 	@:optional
 	var ternarySimpleBranchesMaxWeight: Int;
+
+	@:optional
+	var objectLiteralMaxWeight: Int;
 
 	@:optional
 	var ternarySimpleHead: HxFormatTernarySimplePolicy;

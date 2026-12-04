@@ -728,6 +728,30 @@
 			"find": "opt.ternarySimpleBranchesMaxWeight = section.ternarySimpleBranchesMaxWeight",
 			"replace": "opt.ternarySimpleBranchesMaxWeight = 0",
 			"note": "the config key is not read, so the cap never applies"
+		},
+		{
+			"name": "M-LITERAL-WEIGHT-OBJECT-OFF",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrapping",
+			"find": "opt.objectLiteralWrap = withLiteralWeightRule(opt.objectLiteralWrap, literalMaxWeight);",
+			"replace": "{}",
+			"note": "wrapping.objectLiteralMaxWeight puts no rule on the object literal cascade, so a light literal breaks by the built-in rules again"
+		},
+		{
+			"name": "M-LITERAL-WEIGHT-ARRAY-OFF",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrapping",
+			"find": "opt.arrayLiteralWrap = withLiteralWeightRule(opt.arrayLiteralWrap, literalMaxWeight);",
+			"replace": "{}",
+			"note": "wrapping.objectLiteralMaxWeight puts no rule on the array literal cascade, so a light array breaks by the built-in rules again"
+		},
+		{
+			"name": "M-LITERAL-WEIGHT-IGNORES-FIT",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "withLiteralWeightRule",
+			"find": "{ cond: WrapConditionType.ExceedsMaxLineLength, value: 0 }",
+			"replace": "{ cond: WrapConditionType.ItemCountLessThan, value: 1000 }",
+			"note": "the weight rule drops its fits half, so a light literal past the line width is forced onto one line"
 		}
 	]
 }
