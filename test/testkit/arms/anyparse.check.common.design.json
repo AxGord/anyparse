@@ -2688,6 +2688,61 @@
 			"find": "judgeInterface(decl, open, ctx, seams, out);",
 			"replace": "{}",
 			"note": "an interface's callback parameters are never judged, so its group always lacks a member and no callback chain is converted"
+		},
+		{
+			"name": "M-PREFER-HELPER-EXPRESSION-TEMPLATE",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "returnedValue",
+			"force": "null",
+			"note": "a helper whose body is one value return is no expression template, so its value inlined in a condition is never reported"
+		},
+		{
+			"name": "M-PREFER-HELPER-BARE-HOLE",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "usageProblem",
+			"find": "if (value != null && (value.children.length == 0 || isBareHole(value, scan)))\n\t\t\treturn 'its value is one leaf or one parameter alone, which every such expression would match';",
+			"replace": "",
+			"note": "a helper returning its parameter alone becomes a template whose pattern matches every expression"
+		},
+		{
+			"name": "M-PREFER-HELPER-EXPRESSION-BARE-CALL",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "callText",
+			"find": "if (site.template.expression) return call;",
+			"replace": "",
+			"note": "an expression site is replaced by a call statement ending in a semicolon, which breaks the enclosing expression"
+		},
+		{
+			"name": "M-PREFER-HELPER-EXPRESSION-COMMENT",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "siteOf",
+			"find": "template.expression ? span.to : ctx.source.lineEnd(span.to)",
+			"replace": "ctx.source.lineEnd(span.to)",
+			"note": "a comment after an expression site on its line, which the call keeps, declines the site"
+		},
+		{
+			"name": "M-PREFER-HELPER-CONDITIONAL-READ",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "lateParams",
+			"find": "final eager: Bool = !unconditional.contains(p);",
+			"replace": "final eager: Bool = false;",
+			"note": "a parameter read only where the copy may not evaluate it binds a faulting value the call then evaluates always"
+		},
+		{
+			"name": "M-PREFER-HELPER-WRITE-TARGET",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "isValuePosition",
+			"find": "(!ctx.seams.writeParentKinds.contains(parent.kind) || parent.children[0] != node)",
+			"replace": "true",
+			"note": "an expression template matched as an assignment target or increment operand is reported, its fix a write to a call"
+		},
+		{
+			"name": "M-PREFER-HELPER-CASE-PATTERN",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "isValuePosition",
+			"find": "&& !path.exists(a -> a.kind == ctx.seams.casePatternKind)",
+			"replace": "",
+			"note": "an expression template matched inside a case pattern is reported, its fix an extractor pattern, not a value"
 		}
 	]
 }

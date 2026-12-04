@@ -365,8 +365,9 @@ or a comment between `var` and its name. Inline structure types in signatures ar
 
 ## `prefer-helper`
 
-A run of statements that repeats the body of a helper the project marks as a TEMPLATE, replaceable with a call of
-that helper — `final ys = m[k] ?? []; ys.push(v); m[k] = ys;` -> `Groups.push(m, k, v);`. `Info`, `--fix` under a
+A run of statements — or, for a helper returning one value, an expression — that repeats the body of a helper the
+project marks as a TEMPLATE, replaceable with a call of that helper — `final ys = m[k] ?? []; ys.push(v); m[k] = ys;`
+-> `Groups.push(m, k, v);`. `Info`, `--fix` under a
 compiler oracle only. One rule serves every helper: a new helper is found everywhere it applies once it carries the
 marker, with no new rule.
 
@@ -407,12 +408,35 @@ return null;
 A body that also reads its function parameter as a value, or holds a function of its own while it returns, is no
 template.
 
+A body that is ONE value return — an expression body `return <expr>;` or a block `{ return <expr>; }` — is an
+EXPRESSION template: its value is the pattern, matched at any expression position, and the fix is the bare call:
+
+```haxe
+@:preferHelper
+public static function isUpper(c: Int): Bool
+	return c >= 'A'.code && c <= 'Z'.code;
+
+if (c >= 'A'.code && c <= 'Z'.code && o) …     // ->  if (Chars.isUpper(c) && o) …
+final k = c >= 'A'.code && c <= 'Z'.code ? 1 : 0;  // ->  final k = Chars.isUpper(c) ? 1 : 0;
+```
+
+The holes bind as in a statement template (a parameter read twice binds one expression, each must be pure). The match
+is structural and nothing is normalised: commuted `&&` operands, a flipped comparison (`'Z'.code >= c`) and a copy that
+TRAILS another `&&` operand (`o && c >= … && c <= …` nests as `(o && c >= …) && c <= …`) are other shapes, not sites. A
+value that is one leaf or one parameter alone (`return c;`, `return 8080;`) would match every such expression of the
+project, so such a helper is no template. An expression site is declined where no call can stand in for it: the target
+of an assignment, a compound assignment or an increment (`xs[j + 1] = 5;` is no site of `at(a, i) return a[i + 1];`),
+and inside a `case` pattern, where a call is an extractor, not the value the copy matched.
+
 A site is the body's statements, adjacent and in order — a statement between them is no match. It is declined when the
 code after it still reads one of its locals (the call no longer declares it) or an argument does, when a value hole binds
 an impure value (the call evaluates each argument once and before the body: the copy at each read, after the body's own
 effects), when a hole the body reads after an effect, or inside a loop repeating one, binds anything but a plain value
-(`xs.push(a); xs.push(b)` with `b` = `xs.length`: the copy reads the length after the first push), when a comment sits in
-the replaced bytes or trails its last line, and inside the helper's own body. A lambda's body runs where the copy's
+(`xs.push(a); xs.push(b)` with `b` = `xs.length`: the copy reads the length after the first push), when a hole the body
+reads only where it may go unevaluated (a branch, the right of `&&` / `||` / `??`, a ternary arm, a lambda) binds
+anything but a plain value (`nonEmpty(s, len) return s != null && len > 0;` at `name != null && name.length > 0`: the
+call reads `name.length` even when `name` is null), when a comment sits in the replaced bytes or trails its last line (an
+expression site: in its own bytes only), and inside the helper's own body. A lambda's body runs where the copy's
 expression ran, so it need not be pure; it may read no local of the copy but its own parameters. That covers effects,
 not jumps: a site whose lambda body holds a `return` (the copy's leaves the site's function, the lambda's only the
 lambda), or a `break` / `continue` whose loop is outside it, is declined — `return` compiles inside a lambda, so the

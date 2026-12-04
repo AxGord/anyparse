@@ -3923,6 +3923,70 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "PH-EXPRESSION-CONDITIONAL-LEAF",
+			"note": "prefer-helper expression templates: a parameter read only in a right operand or ternary arm binds a plain value only, a leaf value is no template; only !ok -> neg(ok) is reported",
+			"argv": [
+				"hxq",
+				"lint",
+				".",
+				"--rule",
+				"prefer-helper",
+				"--all",
+				"--no-oracle"
+			],
+			"files": {
+				"app/U.hx": "package app;\n\nclass U {\n\tstatic function f(name:String, arr:Array<Int>, i:Int, ok:Bool):Void {\n\t\tif (name != null && name.length > 0) trace(1);\n\t\tfinal v = i < arr.length ? arr[i] : 0;\n\t\tfinal w = ok ? arr[i] : arr[0];\n\t\tfinal p = 8080;\n\t\ttrace(8080);\n\t\tif (!ok) trace(2);\n\t}\n}\n",
+				"apqlint.json": "{\"rules\":{\"prefer-helper\":{\"marker\":\"@:preferHelper\"}}}\n",
+				"util/H.hx": "package util;\n\nclass H {\n\t@:preferHelper\n\tpublic static function nonEmpty(s:String, len:Int):Bool\n\t\treturn s != null && len > 0;\n\n\t@:preferHelper\n\tpublic static function pick(c:Bool, a:Int, b:Int):Int\n\t\treturn c ? a : b;\n\n\t@:preferHelper\n\tpublic static function port():Int\n\t\treturn 8080;\n\n\t@:preferHelper\n\tpublic static function neg(x:Bool):Bool\n\t\treturn !x;\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "1fc1191b880b5cf0",
+				"err": "55f922b70a071658",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					false,
+					false
+				],
+				"sameRun": [
+					false,
+					false
+				]
+			}
+		},
+		{
+			"name": "PH-EXPRESSION-WRITE-CASE",
+			"note": "prefer-helper expression templates: no site in a write target (=, ++, +=) or a case pattern; the read and the interpolated sum stay sites",
+			"argv": [
+				"hxq",
+				"lint",
+				".",
+				"--rule",
+				"prefer-helper",
+				"--all",
+				"--no-oracle"
+			],
+			"files": {
+				"app/U.hx": "package app;\n\nclass U {\n\tstatic function f(xs:Array<Int>, j:Int, k:Int):Void {\n\t\txs[j + 1] = 5;\n\t\txs[j + 1]++;\n\t\txs[j + 1] += 2;\n\t\ttrace(xs[j + 1]);\n\t\tswitch (k) {\n\t\t\tcase 1 + 2 * 2: trace(0);\n\t\t\tcase _:\n\t\t}\n\t\tfinal s = 'v=${j + k * 2}';\n\t}\n}\n",
+				"apqlint.json": "{\"rules\":{\"prefer-helper\":{\"marker\":\"@:preferHelper\"}}}\n",
+				"util/H.hx": "package util;\n\nclass H {\n\t@:preferHelper\n\tpublic static function at(a:Array<Int>, i:Int):Int\n\t\treturn a[i + 1];\n\n\t@:preferHelper\n\tpublic static function sum(a:Int, b:Int):Int\n\t\treturn a + b * 2;\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "06c7bdd252dfbdf3",
+				"err": "6c26d067b9a3026d",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					false,
+					false
+				],
+				"sameRun": [
+					false,
+					false
+				]
+			}
 		}
 	]
 }

@@ -19,6 +19,7 @@ import anyparse.query.ParseGate;
 import anyparse.query.Pattern;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
+import anyparse.query.TreePath;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
 import anyparse.util.Compare;
@@ -56,6 +57,12 @@ private typedef Template = {
 
 	/** The spelling around the closing return's value, when the body ends in one: the call then ends the site's function. */
 	final exit: Null<Exit>;
+
+	/**
+	 * True when the body is one value return: the pattern is its value,
+	 * matched at any expression position, and the call replaces it bare.
+	 */
+	final expression: Bool;
 
 	final pattern: Pattern;
 
@@ -151,6 +158,15 @@ private typedef Seams = {
 	final interpIdentKind: Null<String>;
 	final paramKinds: Array<String>;
 	final blockBodyKind: String;
+	final expressionBodyKinds: Array<String>;
+
+	/** The kinds whose children after the first may go unevaluated: a branch, `&&`, `||`, `??`, a ternary. */
+	final conditionalKinds: Array<String>;
+
+	/** The kinds whose first child is written, not read: an assignment, a compound one, an increment. */
+	final writeParentKinds: Array<String>;
+
+	final casePatternKind: Null<String>;
 	final localDeclKinds: Array<String>;
 	final localContinuationKinds: Array<String>;
 
@@ -175,12 +191,12 @@ private typedef Seams = {
 }
 
 /**
- * The one answer to "which statement fragments of a tree are an inlined copy of an opted-in template helper's body, and
- * may be replaced by a call to it". A helper opts in by carrying the annotation `apq.json` names
+ * The one answer to "which statements or expressions of a tree are an inlined copy of an opted-in template helper's body,
+ * and may be replaced by a call to it". A helper opts in by carrying the annotation `apq.json` names
  * (`"prefer-helper": { "marker": "@:preferHelper" }`); every static function of the resolution scope carrying it is a
- * TEMPLATE, its body a structural pattern (`Matcher`) whose parameters and locals are holes, and a run of statements
- * matching it is reported and fixed to a call of the helper. A new helper needs no new rule. `Info`. The user contract
- * with examples: docs/guide/lint/design.md § prefer-helper.
+ * TEMPLATE, its body a structural pattern (`Matcher`) whose parameters and locals are holes, and a copy matching it is
+ * reported and fixed to a call of the helper. A new helper needs no new rule. `Info`. The user contract with examples:
+ * docs/guide/lint/design.md § prefer-helper.
  *
  * ## What a template is
  *
@@ -191,26 +207,26 @@ private typedef Seams = {
  * return, and the fix is that return spelled around the call. A FUNCTION PARAMETER is one the body only calls, once, with
  * locals of its own as the arguments: that call is the hole, and the site's expression there becomes a lambda of the names
  * the site binds those locals to (`resolve(c.name)` → `c -> resolve(c.name)`), spelled as the plugin parses one.
+ * A body that is ONE value return, an expression body or a block, is an EXPRESSION template: its value is matched at any
+ * expression position read as a value (no write target, no case pattern) and the fix is the bare call. The match is
+ * structural: a commuted or flipped operand is another shape. A value that is one leaf or one parameter alone is no template.
  *
  * ## What a site must be
  *
  * - **The statements themselves**, adjacent, in the body's order, with no comment in the replaced bytes or trailing them.
  * - **No local of the copy is read after it**, nor by an argument: the call no longer declares it.
  * - **Every value hole binds a pure expression** (`PurityScan.isPure`): the call evaluates each argument once and first.
- * - **A late hole binds a plain value** (`PurityScan.isPlainValue`): one the body reads after an effect, or in a loop
- *   repeating one, the copy reads after that effect and the call before the body (`xs.push(a); xs.push(b)`, `b` =
+ * - **A late hole binds a plain value** (`PurityScan.isPlainValue`): one the body reads only where it may go unevaluated
+ *   (a branch, a right operand), which the call evaluates always; one the body reads after an effect, or in a loop
+ *   repeating one, which the copy reads after that effect and the call before the body (`xs.push(a); xs.push(b)`, `b` =
  *   `xs.length`). A lambda runs where the copy's expression ran, so it need not be pure, and reads no copy local but its own.
  * - **A lambda holds no jump that leaves it**: the copy's `return` leaves the site's function, the lambda's only the
  *   lambda, and a `break` or `continue` needs its loop inside the binding. Running where the copy ran covers effects only.
  * - **Not the helper's own body.**
  *
- * ## The fix is risky
- *
- * Nothing proves the call typechecks (the site's values must have the helper's parameter types, a name matched literally
- * may belong to another type, a lambda loses the null narrowing its body had in the copy), so the check is a `RiskyFix`:
- * `--fix` applies it only under a compiler oracle, reverting an edit whose build breaks, else report-only.
- * `TypeRefPrinter` spells the helper's type and its import; a module `prefer-static-extension` lists gets `recv.member(rest)` + `using`.
- *
+ * The fix is risky: nothing proves the call typechecks (argument types, a name matched literally may be another type's, a
+ * lambda loses its body's null narrowing), so it is a `RiskyFix`, applied only under a compiler oracle. `TypeRefPrinter`
+ * spells the helper's type and its import; a module `prefer-static-extension` lists gets `recv.member(rest)` + `using`.
  * Grammar-agnostic: the ident, parameter, body, local, binder, loop, call, return and lambda kinds of `RefShape` over the
  * plugin's own `parsePattern`; a plugin without `paramKinds`, `blockBodyKind` or `controlExitKinds` makes it a no-op.
  */
@@ -357,11 +373,12 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		return { modules: UsingScan.extensionTypes(config) ?? [], addUsing: UsingScan.extensionAddUsing(config) };
 	}
 
-	/** The helper call replacing `site`: a statement, or the helper's own closing return spelled around it. */
+	/** The helper call replacing `site`: a bare expression, a statement, or the helper's own closing return spelled around it. */
 	private static function callText(site: Site, printer: TypeRefPrinter): String {
 		final call: String = site.spelling.extension
 			? extensionCall(site)
 			: '${printer.print(site.template.typePath).text}.${site.template.member}(${site.args.join(', ')})';
+		if (site.template.expression) return call;
 		final exit: Null<Exit> = site.template.exit;
 		return exit == null ? '$call;' : exit.head + call + exit.tail;
 	}
@@ -379,11 +396,12 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			return null;
 		}
 		final params: Array<String> = [ for (c in decl.children) if (seams.paramKinds.contains(c.kind)) c.name ?? '' ];
-		final stmts: Array<QueryNode> = decl.children.find(c -> c.kind == seams.blockBodyKind)?.children ?? [];
+		final value: Null<QueryNode> = returnedValue(decl, seams);
+		final stmts: Array<QueryNode> = value == null ? blockStatements(decl, seams) : [value];
 		final locals: Array<String> = [ for (s in stmts) if (seams.localDeclKinds.contains(s.kind)) s.name ?? '' ];
 		final exit: Null<Exit> = stmts.length == 0 ? null : exitOf(source, stmts[stmts.length - 1], seams);
 		final scan: BodyScan = scanOf(stmts, params, locals, exit != null, seams);
-		final problem: Null<String> = stmts.length == 0 ? 'it has no block body' : scan.problem ?? usageProblem(params, scan, seams);
+		final problem: Null<String> = stmts.length == 0 ? 'it has no block body' : scan.problem ?? usageProblem(params, value, scan, seams);
 		if (problem != null) {
 			problems.push(problem);
 			return null;
@@ -399,6 +417,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			calls: scan.calls,
 			late: lateParams(stmts, scan, PurityScan.contextOf(plugin, source, root, index, file), seams),
 			exit: exit,
+			expression: value != null,
 			pattern: pattern,
 			file: file,
 			span: declSpan,
@@ -428,8 +447,10 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		return scan;
 	}
 
-	/** Why the parameters `scan` saw read make the body no template, or null. */
-	private static function usageProblem(params: Array<String>, scan: BodyScan, seams: Seams): Null<String> {
+	/** Why the parameters `scan` saw read make the body, or the returned `value` of an expression template, no template, or null. */
+	private static function usageProblem(params: Array<String>, value: Null<QueryNode>, scan: BodyScan, seams: Seams): Null<String> {
+		if (value != null && (value.children.length == 0 || isBareHole(value, scan)))
+			return 'its value is one leaf or one parameter alone, which every such expression would match';
 		final unread: Null<String> = params.find(p -> !scan.reads.exists(p) && !scan.calls.exists(p));
 		if (unread != null) return 'it never reads $unread';
 		final mixed: Null<String> = params.find(p -> scan.reads.exists(p) && scan.calls.exists(p));
@@ -439,15 +460,19 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 
 	/**
 	 * The value parameters a read of which may come after a body effect: the copy reads such a hole after that effect, the
-	 * call before the body, so only a value no effect can change may bind it. With no purity context every one is late.
+	 * call before the body, so only a value no effect can change may bind it. So is one the body reads only where it may go
+	 * unevaluated (a branch, a right operand, a lambda): the call evaluates it always. With no purity context every one is late.
 	 */
 	private static function lateParams(stmts: Array<QueryNode>, scan: BodyScan, purity: Null<PurityCtx>, seams: Seams): Array<String> {
 		var effect: Null<Int> = null;
 		if (purity != null) for (s in stmts) if (effect == null) effect = firstEffect(s, purity, seams);
+		final unconditional: Array<String> = [];
+		for (s in stmts) unconditionalReads(s, false, seams, unconditional);
 		final out: Array<String> = [];
 		for (p in scan.params) if (!scan.calls.exists(p)) {
 			final reads: Array<Int> = scan.readsAt[p] ?? [];
-			if (purity == null || (effect != null && reads.exists(at -> at >= effect))) out.push(p);
+			final eager: Bool = !unconditional.contains(p);
+			if (purity == null || eager || (effect != null && reads.exists(at -> at >= effect))) out.push(p);
 		}
 		return out;
 	}
@@ -655,7 +680,9 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 	private static function siteOf(m: Match, template: Template, ctx: SiteCtx): Null<Site> {
 		final span: Span = m.span;
 		if (ctx.file == template.file && span.from >= template.span.from && span.to <= template.span.to) return null;
-		if (LexicalRegions.commentIntersects(span.from, ctx.source.lineEnd(span.to), ctx.regions())) return null;
+		final replacedTo: Int = template.expression ? span.to : ctx.source.lineEnd(span.to);
+		if (LexicalRegions.commentIntersects(span.from, replacedTo, ctx.regions())) return null;
+		if (template.expression && !isValuePosition(m.node, ctx)) return null;
 		final localNames: Array<String> = boundNames(m, template.locals);
 		final nestedNames: Array<String> = boundNames(m, template.nested);
 		if (localNames.length < template.locals.length || nestedNames.length < template.nested.length) return null;
@@ -752,6 +779,10 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			interpIdentKind: shape.stringInterpIdentKind,
 			paramKinds: paramKinds,
 			blockBodyKind: blockBodyKind,
+			expressionBodyKinds: shape.expressionBodyKinds ?? [],
+			conditionalKinds: conditionalKindsOf(shape),
+			writeParentKinds: shape.writeParentKinds,
+			casePatternKind: shape.plainCasePatternKind,
 			localDeclKinds: shape.localDeclKinds ?? [],
 			localContinuationKinds: shape.localDeclContinuationKinds ?? [],
 			jumpKinds: jumps,
@@ -856,6 +887,60 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		if (modules.length == 0) return [];
 		final insert: Null<FixEdit> = UsingScan.usingInsertsEdit(header, modules);
 		return insert == null ? null : [{ span: insert.span, text: insert.text, group: group }];
+	}
+
+	/** The value `decl` returns when its body, block or expression, is that one value return and nothing else; else null. */
+	private static function returnedValue(decl: QueryNode, seams: Seams): Null<QueryNode> {
+		final body: Null<QueryNode> = decl.children.find(c -> c.kind == seams.blockBodyKind || seams.expressionBodyKinds.contains(c.kind));
+		if (body == null || body.children.length != 1) return null;
+		final only: QueryNode = body.children[0];
+		return seams.valueReturnKinds.contains(only.kind) && only.children.length == 1 ? only.children[0] : null;
+	}
+
+	/** Whether `value` is one hole read in whole: its pattern would be a lone metavariable, matching every expression. */
+	private static function isBareHole(value: QueryNode, scan: BodyScan): Bool {
+		final at: Null<Span> = value.span;
+		return at != null && scan.idents.exists(i -> i.span?.from == at.from && i.span?.to == at.to);
+	}
+
+	/** The statements of `decl`'s block body, or none when it has no block body. */
+	private static function blockStatements(decl: QueryNode, seams: Seams): Array<QueryNode> {
+		return decl.children.find(c -> c.kind == seams.blockBodyKind)?.children ?? [];
+	}
+
+	/**
+	 * Record in `out` each name `node` reads where it is always evaluated:
+	 * never past the first child of a conditional kind or inside a function.
+	 */
+	private static function unconditionalReads(node: QueryNode, conditional: Bool, seams: Seams, out: Array<String>): Void {
+		final name: Null<String> = node.name;
+		if (!conditional && node.kind == seams.identKind && name != null && !out.contains(name)) out.push(name);
+		final deferred: Bool = seams.functionKinds.contains(node.kind) || seams.lambdaKinds.contains(node.kind);
+		final branching: Bool = seams.conditionalKinds.contains(node.kind);
+		for (i => c in node.children) unconditionalReads(c, conditional || deferred || (branching && i > 0), seams, out);
+	}
+
+	/**
+	 * Whether `node` is read as a value: not the target of a write, where
+	 * the call cannot stand, nor inside a case pattern, where it is no value.
+	 */
+	private static function isValuePosition(node: QueryNode, ctx: SiteCtx): Bool {
+		final path: Null<Array<QueryNode>> = TreePath.pathAround(ctx.root, node);
+		if (path == null || path.length < 2) return path != null;
+		final parent: QueryNode = path[path.length - 2];
+		return (!ctx.seams.writeParentKinds.contains(parent.kind) || parent.children[0] != node)
+			&& !path.exists(a -> a.kind == ctx.seams.casePatternKind);
+	}
+
+	/** The kinds whose children after the first may go unevaluated: `shape`'s branch kinds and its short-circuit and ternary operators. */
+	private static function conditionalKindsOf(shape: RefShape): Array<String> {
+		final operators: Array<Null<String>> = [
+			shape.logicalAndKind,
+			shape.logicalOrKind,
+			shape.nullCoalesceKind,
+			shape.ternaryKind
+		];
+		return (shape.branchKinds ?? []).concat([ for (k in operators) if (k != null) k ]);
 	}
 
 }
