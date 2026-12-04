@@ -350,7 +350,8 @@ final class CallbackScan {
 			element.children[0]
 		else
 			element;
-		final fn: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		// a call that is a lambda's whole body hands on the parameters of the function around that lambda
+		final fn: Null<QueryNode> = enclosing(lambdaOf(site, seams) ?? site.call, site.unit.tree, seams.nested.concat(seams.functions));
 		if (element == null || value == null || value.kind != seams.ident || fn == null) return null;
 		final holding: QueryNode = fn;
 		if (!seams.functions.contains(holding.kind)) return null;
@@ -385,11 +386,16 @@ final class CallbackScan {
 		return out;
 	}
 
-	/** The project function directly holding `site`'s call, when the graph knows it as a callee; else null. */
+	/**
+	 * The project function directly holding the call of `site`, or the call carrying
+	 * it out through a lambda, when the graph knows it as a callee; else null.
+	 */
 	public static function forwarderOf(graph: CallGraph, site: CallSite, seams: CallbackSeams): Null<Callee> {
-		final id: Null<String> = graph.functionAt(site.unit.file, spanOf(site.call).from);
+		// a call carried out through a lambda is forwarded from the function holding the call that carries it
+		final held: CallSite = carrierOf(graph, site, seams) ?? site;
+		final id: Null<String> = graph.functionAt(held.unit.file, spanOf(held.call).from);
 		final found: Null<Callee> = id == null ? null : calleeById(graph, id, seams);
-		final holding: Null<QueryNode> = enclosing(site.call, site.unit.tree, seams.nested.concat(seams.functions));
+		final holding: Null<QueryNode> = enclosing(held.call, held.unit.tree, seams.nested.concat(seams.functions));
 		return found != null && holding != null && spanOf(found.fn).from == spanOf(holding).from ? found : null;
 	}
 
@@ -777,11 +783,18 @@ final class CallbackScan {
 		return { unit: held, anon: structure, field: declaration };
 	}
 
-	/** Whether `use` runs inside a loop or a nested function of `body`, an unknown number of times. */
-	private static function repeats(use: QueryNode, body: QueryNode, tree: QueryNode, seams: CallbackSeams): Bool {
+	/**
+	 * Whether `use` may run more than once a run of `body`: under a loop, or in a nested function `once` does not answer runs
+	 * where it is written.
+	 */
+	private static function repeats(
+		use: QueryNode, body: QueryNode, tree: QueryNode, seams: CallbackSeams, ?once: QueryNode -> Bool
+	): Bool {
 		final path: Array<QueryNode> = TreePath.pathTo(tree, use) ?? [];
 		final from: Int = path.indexOf(body);
-		return from < 0 || path.slice(from + 1).exists(n -> seams.loops.contains(n.kind) || seams.nested.contains(n.kind));
+		return from < 0
+			|| path.slice(from + 1)
+				.exists(n -> seams.loops.contains(n.kind) || (seams.nested.contains(n.kind) && (once == null || !once(n))));
 	}
 
 	private static function kindsOf(kinds: Null<Array<String>>): Array<String> {
@@ -809,7 +822,9 @@ final class CallbackScan {
 		final uses: Null<Array<QueryNode>> = usesOf(body, paramName, slot, tree, seams);
 		if (uses == null) return Refused('it hands its parameter \'$paramName\' on whole, so where \'${slot.slot}\' runs is not known');
 		final only: Null<QueryNode> = !slot.field && uses.length == 1 ? uses[0] : null;
-		final on: Null<Forwarded> = only == null || repeats(only, body, tree, seams) ? null : handedOn(only, callee, seams);
+		// a hand-on in a lambda that is the whole body of a carried call runs where the call carrying it does
+		final once: QueryNode -> Bool = lambda -> carries(lambda, callee, graph, seams);
+		final on: Null<Forwarded> = only == null || repeats(only, body, tree, seams, once) ? null : handedOn(only, callee, seams);
 		if (on != null) return forwardUse(callee, on, graph, symbols, seams, seen.concat([callee.id]));
 		return switch callOf(uses, body, slot, tree, seams) {
 			case Left(use): use;
@@ -910,7 +925,8 @@ final class CallbackScan {
 		final reads: Array<QueryNode> = [];
 		var unclean: Int = 0;
 		walk(fn, node -> {
-			if (node.name != local || TreePath.covers(lambda, node.span)) return;
+			// a structure value's field is named by its key, which no local binds; its value is a node of its own
+			if (node.name != local || node.kind == seams.objectField || TreePath.covers(lambda, node.span)) return;
 			if (seams.locals.contains(node.kind)) {
 				decls.push(node);
 				return;
@@ -939,6 +955,14 @@ final class CallbackScan {
 		var i: Int = path.length - 1;
 		while (i > 0 && !seams.blocks.contains(path[i - 1].kind)) i--;
 		return i > 0 ? path[i] : null;
+	}
+
+	/** Whether `lambda`, a nested function of `callee`, is the whole body of a call carried out through the call around it. */
+	private static function carries(lambda: QueryNode, callee: Callee, graph: CallGraph, seams: CallbackSeams): Bool {
+		final last: Null<QueryNode> = lambda.children[lambda.children.length - 1];
+		if (last == null || last.kind != seams.call) return false;
+		final call: QueryNode = last;
+		return carrierOf(graph, { unit: callee.unit, call: call, callee: callee }, seams) != null;
 	}
 
 }

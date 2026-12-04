@@ -2301,16 +2301,16 @@
 			"name": "M-COP-FORWARDER-MODULE-UNCHECKED",
 			"type": "anyparse.check.common.design.CallbackFold",
 			"method": "forwarderEdits",
-			"find": "if (fn.unit.file != callee.unit.file)",
+			"find": "if (home != null && fn.unit.file != home)",
 			"replace": "if (false)",
 			"note": "a forwarder in another module gets the record type by its bare name, which does not resolve there"
 		},
 		{
 			"name": "M-COP-FORWARDER-SHAPE-UNCHECKED",
 			"type": "anyparse.check.common.design.CallbackFold",
-			"method": "forwarderEdits",
-			"find": "if (returned == null || stmt == null || stmt.kind != seams.returnValue || exits.length != 1 || exits[0] != stmt)",
-			"replace": "if (returned == null || stmt == null)",
+			"method": "returnsCall",
+			"find": "return stmt != null && stmt.kind == seams.returnValue && exits.length == 1 && exits[0] == stmt;",
+			"replace": "return stmt != null;",
 			"note": "a forwarder that does more with the call than return it is given the record type, so it returns the record where it returned its own value"
 		},
 		{
@@ -2462,7 +2462,7 @@
 		{
 			"name": "M-COP-REISSUE-UNPLACED",
 			"type": "anyparse.check.common.design.CallbackFold",
-			"method": "callerEdits",
+			"method": "hoistEdits",
 			"find": "final after: String = reissued.map(r -> '\\n$indent${r.text}').join('');",
 			"replace": "final after: String = '';",
 			"note": "the re-issued accumulator calls never reach the caller's text"
@@ -2521,6 +2521,102 @@
 			"find": "final name: Null<String> = nameOfPath(node.children[1], seams);",
 			"replace": "final name: Null<String> = peel(node.children[1], seams).kind == seams.identKind ? peel(node.children[1], seams).name : null;",
 			"note": "a field path assigned to a field is taken for no flow, so it is flagged though the target stays an array"
+		},
+		{
+			"name": "M-COP-EXTENSION-FIELDS-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "extensionOf",
+			"find": "into.push(declared);",
+			"replace": "",
+			"note": "the forwarder's record type never gains the field its returned value now holds"
+		},
+		{
+			"name": "M-COP-EXTENSION-VALUES-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "extensionOf",
+			"find": "into.push(valued);",
+			"replace": "",
+			"note": "the value the forwarder returns never carries the callback's field, so its callers read nothing"
+		},
+		{
+			"name": "M-COP-EXTENSION-WHOLE-READ",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "hoistEdits",
+			"find": "if (record.whole)",
+			"replace": "if (false)",
+			"note": "a caller of an extending forwarder reads an old-result field its own record type does not have"
+		},
+		{
+			"name": "M-COP-EXTENDED-UP-PLANS-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "plansEdits",
+			"find": "case Right(extended): plansEdits(forward.plans, extended, null, wholeOf(record, extended), edits, reserved, seams);",
+			"replace": "case Right(extended): null;",
+			"note": "the callers of an extending forwarder still pass the setter it no longer takes"
+		},
+		{
+			"name": "M-COP-EXTENSION-LITERAL-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "valuesOf",
+			"find": "if (value == null || value.kind != seams.objectLiteral) return null;",
+			"replace": "if (value == null) return null;",
+			"note": "a forwarder returning its record through a name is taken for one returning a structure value"
+		},
+		{
+			"name": "M-COP-EXTENSION-CLASH-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "extensionOf",
+			"find": "if (structure.children.concat(literals.flatMap(l -> l.children)).exists(f -> names.contains(f.name ?? '')))",
+			"replace": "if (false)",
+			"note": "a record type already holding the callback's field gets it declared a second time"
+		},
+		{
+			"name": "M-COP-EXTENSION-EARLY-EXIT-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "afterHoist",
+			"find": " && CallbackScan.spanOf(e).from >= end",
+			"replace": "",
+			"note": "a forwarder returning its record before the call is extended, so that value reads the call's record before it is declared"
+		},
+		{
+			"name": "M-COP-EXTENSION-OUTER-EXIT-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "afterHoist",
+			"find": "TreePath.covers(holder, e.span) && ",
+			"replace": "",
+			"note": "a forwarder returning its record outside the call's block is extended, so that value reads a record not in scope there"
+		},
+		{
+			"name": "M-COP-FORWARDED-LAMBDA-HOST",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "forwardedOf",
+			"find": "enclosing(lambdaOf(site, seams) ?? site.call, site.unit.tree",
+			"replace": "enclosing(site.call, site.unit.tree",
+			"note": "a call that is a lambda's whole body looks for the handed-on parameter in the lambda, so the forwarder is never seen"
+		},
+		{
+			"name": "M-COP-FORWARDER-CARRIER",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "forwarderOf",
+			"find": "carrierOf(graph, site, seams) ?? site",
+			"replace": "site",
+			"note": "the forwarder of a carried call is looked up as the lambda, which the call graph does not know"
+		},
+		{
+			"name": "M-COP-CARRIED-HAND-ON-ONCE",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "useIn",
+			"find": "repeats(only, body, tree, seams, once)",
+			"replace": "repeats(only, body, tree, seams)",
+			"note": "a hand-on inside a carried lambda is taken for one that may run many times, so the forwarder streams"
+		},
+		{
+			"name": "M-COP-FIELD-KEY-AS-USE",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "localUsesOf",
+			"find": "node.kind == seams.objectField || ",
+			"replace": "",
+			"note": "a structure value's key spelled like the stored local counts as a use of it, so a caller returning it in a literal is refused"
 		}
 	]
 }

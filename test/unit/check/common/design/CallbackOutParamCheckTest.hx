@@ -44,6 +44,20 @@ final class CallbackOutParamCheckTest extends Test {
 		+ '\t\tfinal r = Lib.run({id: 1});\n\t\tfinal status:Int = r.result;\n\t\ttrace(status, r.counted);\n\t}\n\n'
 		+ '\tstatic function quiet():Int {\n\t\treturn Lib.run({id: 2}).result;\n\t}\n}\n';
 
+	/** A function handing a count and a name through callbacks, and a forwarder storing the name and handing the count on. */
+	private static final EXTENDING_LIB: String = 'package pkg;\n\ntypedef Job = {\n\tfinal id:Int;\n\t@:optional\n\tfinal counted:Null<Int->Void>;\n'
+		+ '\t@:optional\n\tfinal named:Null<String->Void>;\n}\n\ntypedef Tally = {var status:Int; var name:Null<String>;}\n\n'
+		+ 'class Lib {\n\tpublic static function run(job:Job):Int {\n'
+		+ '\t\tif (job.counted != null) job.counted(job.id * 2);\n\t\tif (job.named != null) job.named(\'n\');\n'
+		+ '\t\treturn job.id;\n\t}\n\n\tpublic static function tally(?counted:Int->Void):Tally {\n'
+		+ '\t\tvar name:Null<String> = null;\n\t\tfinal status:Int = run({id: 3, counted: counted, named: n -> name = n});\n'
+		+ '\t\treturn {status: status, name: name};\n\t}\n}\n';
+
+	/** A caller of the forwarder storing the count, and one omitting the callback. */
+	private static final EXTENDING_USER: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
+		+ '\t\tvar total:Null<Int> = null;\n\t\tfinal t:Tally = Lib.tally(sum -> total = sum);\n\t\ttrace(t.status, total);\n\t}\n\n'
+		+ '\tstatic function quiet():Int {\n\t\treturn Lib.tally().status;\n\t}\n}\n';
+
 	@:pin('control')
 	@:killer('M-COP-FOLD-NONE', 'M-COP-STRIPPED-NONE', 'M-COP-READS-KEPT', 'M-COP-CUTS-NONE', 'M-COP-TYPING-NONE', 'M-COP-INIT-NONE',
 		'M-COP-NAME-TAKEN', 'M-COP-RETURNS-NONE', 'M-COP-PLACE-DROPPED', 'M-COP-RETURN-NONE', 'M-COP-TOP-NONE')
@@ -601,6 +615,122 @@ final class CallbackOutParamCheckTest extends Test {
 			Assert.isTrue(reasons.length > 0 && reasons.foreach(r -> r == row.reason), '${row.reason} not every one of $reasons');
 			Assert.equals(0, armSets(files).length);
 		}
+	}
+
+	/**
+	 * A forwarder returning a record type of its own as a structure value extends it: the callback it hands on becomes a field
+	 * of the type and of the value it returns, read off the fold's record hoisted into a local, beside a setter it stores from
+	 * the same call; its own callers read that field off the record they get whole.
+	 */
+	@:pin('control')
+	@:killer('M-COP-EXTENSION-FIELDS-DROPPED', 'M-COP-EXTENSION-VALUES-DROPPED', 'M-COP-EXTENSION-WHOLE-READ',
+		'M-COP-EXTENDED-UP-PLANS-DROPPED', 'M-CONSTRUCTS-STRUCTURE-FIELDS-STYLE', 'M-COP-FIELD-KEY-AS-USE')
+	public function testAForwarderReturningItsOwnRecordExtendsIt(): Void {
+		final files: Array<{ file: String, source: String }> = [
+			{ file: 'pkg/Lib.hx', source: EXTENDING_LIB },
+			{ file: 'pkg/User.hx', source: EXTENDING_USER }
+		];
+		Assert.equals(2, findings(files).length);
+		final folded: Map<String, String> = foldedOf(files);
+		final folding: String = folded['pkg/Lib.hx'] ?? '';
+		final reading: String = folded['pkg/User.hx'] ?? '';
+		Assert.stringContains('typedef Tally = {var status:Int; var name:Null<String>; var counted:Null<Int>;}', folding);
+		Assert.stringContains(
+			'public static function tally():Tally {\n\t\tfinal r = run({id: 3});\n\t\tfinal status:Int = r.result;\n'
+			+ '\t\treturn {status: status, name: r.named, counted: r.counted};',
+			folding
+		);
+		Assert.stringContains('final r = Lib.tally();\n\t\tfinal t:Tally = r;\n\t\ttrace(t.status, r.counted);', reading);
+		Assert.stringContains('return Lib.tally().status;', reading);
+	}
+
+	/**
+	 * A forwarder whose call of the function is the whole body of a lambda carried out through a generic call around it hands
+	 * its callback on from there, and extends its record with the call around the lambda hoisted into the local.
+	 */
+	@:pin('control')
+	@:killer('M-COP-FORWARDED-LAMBDA-HOST', 'M-COP-FORWARDER-CARRIER', 'M-COP-CARRIED-HAND-ON-ONCE')
+	public function testAForwarderHandingOnFromACarriedLambdaExtendsItsRecord(): Void {
+		final lib: String = EXTENDING_LIB.replace(
+			'final status:Int = run({id: 3, counted: counted, named: n -> name = n});',
+			'final status:Int = wrap(() -> run({id: 3, counted: counted, named: n -> name = n}));'
+		)
+			.replace(
+				'\tpublic static function tally',
+				'\tstatic function wrap<T>(body:() -> T):T {\n\t\treturn body();\n\t}\n\n\tpublic static function tally'
+			);
+		final files: Array<{ file: String, source: String }> = [
+			{ file: 'pkg/Lib.hx', source: lib },
+			{ file: 'pkg/User.hx', source: EXTENDING_USER }
+		];
+		Assert.equals(2, findings(files).length);
+		final folding: String = foldedOf(files)['pkg/Lib.hx'] ?? '';
+		Assert.stringContains(
+			'public static function tally():Tally {\n\t\tfinal r = wrap(() -> run({id: 3}));\n\t\tfinal status:Int = r.result;\n'
+			+ '\t\treturn {status: status, name: r.named, counted: r.counted};',
+			folding
+		);
+	}
+
+	/**
+	 * A forwarder whose record type already holds the field it would add, or that returns the record other than as a structure
+	 * value, keeps the chain report-only with its reason.
+	 */
+	@:pin('control')
+	@:killer('M-COP-EXTENSION-LITERAL-UNCHECKED', 'M-COP-EXTENSION-CLASH-UNCHECKED')
+	public function testAForwarderWhoseRecordCannotBeExtendedKeepsTheChainReportOnly(): Void {
+		final held: Array<Violation> = findings([
+			{ file: 'pkg/Lib.hx', source: EXTENDING_LIB.replace('var name:Null<String>;}', 'var name:Null<String>; var counted:Int;}') },
+			{ file: 'pkg/User.hx', source: EXTENDING_USER }
+		]);
+		final clash: String = 'the record \'Tally\' of the caller Lib.tally already holds a field of a callback it hands on';
+		Assert.same([clash, clash], held.map(v -> v.declineReason));
+		final named: Array<Violation> = findings([
+			{
+				file: 'pkg/Lib.hx',
+				source: EXTENDING_LIB.replace(
+					'return {status: status, name: name};', 'final t:Tally = {status: status, name: name};\n\t\treturn t;'
+				)
+			},
+			{ file: 'pkg/User.hx', source: EXTENDING_USER }
+		]);
+		final other: String = 'the caller Lib.tally returns its record \'Tally\' other than as a structure value';
+		Assert.same([other, other], named.map(v -> v.declineReason));
+	}
+
+	/**
+	 * A forwarder that returns its record before the call, or from outside the call's block, keeps the chain report-only with
+	 * its reason: the extended value would read the call's record before it is declared.
+	 */
+	@:pin('control')
+	@:killer('M-COP-EXTENSION-EARLY-EXIT-UNCHECKED', 'M-COP-EXTENSION-OUTER-EXIT-UNCHECKED')
+	public function testAForwarderReturningBeforeTheCallOrOutsideItsBlockKeepsTheChainReportOnly(): Void {
+		final reason: String = 'the caller Lib.tally returns its record \'Tally\' before the call or outside its block';
+		final early: Array<Violation> = findings([
+			{
+				file: 'pkg/Lib.hx',
+				source: EXTENDING_LIB.replace(
+					'\t\tvar name:Null<String> = null;\n',
+					'\t\tif (Date.now().getTime() < 0) return {status: 0, name: null};\n\t\tvar name:Null<String> = null;\n'
+				)
+			},
+			{ file: 'pkg/User.hx', source: EXTENDING_USER }
+		]);
+		Assert.same([reason, reason], early.map(v -> v.declineReason));
+		final outer: Array<Violation> = findings([
+			{
+				file: 'pkg/Lib.hx',
+				source: EXTENDING_LIB.replace(
+					'\t\tvar name:Null<String> = null;\n', '\t\tvar name:Null<String> = null;\n\t\tif (Date.now().getTime() >= 0) {\n'
+				)
+					.replace(
+						'\t\treturn {status: status, name: name};\n',
+						'\t\treturn {status: status, name: name};\n\t\t}\n\t\treturn {status: 0, name: null};\n'
+					)
+			},
+			{ file: 'pkg/User.hx', source: EXTENDING_USER }
+		]);
+		Assert.same([reason, reason], outer.map(v -> v.declineReason));
 	}
 
 	/** The check's findings over `files`, every one of them the whole project. */

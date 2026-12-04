@@ -1182,6 +1182,22 @@
 			"find": "qualified(receiver, name)",
 			"replace": "receiver",
 			"note": "the instance reference is handed back without the member it was asked to reach"
+		},
+		{
+			"name": "M-CONSTRUCTS-STRUCTURE-FIELDS-STYLE",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withStructureFields",
+			"find": "members.concat([own])",
+			"replace": "members.concat(members)",
+			"note": "the probe holds no field of the structure, so a new field goes into a structure of declarations in the short form"
+		},
+		{
+			"name": "M-CONSTRUCTS-FIELD-VALUES-COUNT",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withFieldValues",
+			"find": "base, root, fields.length)",
+			"replace": "base, root, fields.length * 2)",
+			"note": "the doubled probe is taken whole, so no element is left to show the separator and the field is refused"
 		}
 	]
 }

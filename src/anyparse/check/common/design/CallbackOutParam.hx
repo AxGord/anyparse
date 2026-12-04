@@ -364,10 +364,11 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 				if (on != null) handed.push(on);
 			}
 			// a call whose value leaves through the call around its lambda is hoisted with that call
-			final carrier: Null<CallSite> = mine.length == 0 ? null : CallbackScan.carrierOf(judging.graph, site, seams);
+			final carrier: Null<CallSite> = mine.length == 0 && handed.length == 0
+				? null
+				: CallbackScan.carrierOf(judging.graph, site, seams);
 			final hoist: Null<String> = mine.length == 0 ? null : hoistReason(carrier ?? site, mine, label, seams);
 			if (hoist != null) return Left(hoist);
-			if (handed.length > 0 && mine.length > 0) return Left('the caller $label hands one callback on and stores another');
 			final forward: Either<String, Null<ForwardPlan>> = handed.length == 0 ? Right(null) : forwardOf(site, handed, chain, judging);
 			switch forward {
 				case Left(why):

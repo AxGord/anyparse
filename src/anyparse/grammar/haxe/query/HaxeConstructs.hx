@@ -872,6 +872,45 @@ final class HaxeConstructs implements Constructs {
 		return receiver == null ? null : qualified(receiver, name);
 	}
 
+	public function withStructureFields(source: String, structure: QueryNode, fields: Array<Parameter>): Null<FixEdit> {
+		final last: Null<QueryNode> = STRUCTURE.contains(structure.kind) ? structure.children[structure.children.length - 1] : null;
+		final at: Null<Span> = last?.span;
+		// The structure's own last field closes the probe, so the new fields are stated the way it states its fields; its span
+		// may run on over the layout before the closing.
+		final own: Null<Trivial<HxAnonMemberT>> = at == null
+			? null
+			: HaxeDeclarationNodes.structureFieldOf(source.substring(at.from, at.to).rtrim());
+		if (own == null || fields.length == 0) return null;
+		final members: Array<Trivial<HxAnonMemberT>> = [];
+		for (field in fields) {
+			final type: Null<HxTypeT> = field.type.kind == TypeExpr && isName(field.name) ? HaxeNodes.typeOf(field.type.text) : null;
+			if (type == null) return null;
+			members.push(HaxeDeclarationNodes.bare(HaxeDeclarationNodes.structureMember(field.name, type, false)));
+		}
+		final decl: Null<HxDeclT> = HaxeDeclarationNodes.aliasDecl(PROBE_NAME, [], members.concat([own]), false);
+		final written: Null<String> = decl == null ? null : HaxeModuleTriviaWriter.writeHxDeclNode(decl);
+		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, TypeDeclaration);
+		final base: Null<Int> = nodes != null && nodes.length == 1 ? nodes[0].span?.from : null;
+		final probe: Null<QueryNode> = nodes != null && nodes.length == 1
+			? nodes[0].children.find(child -> STRUCTURE.contains(child.kind))
+			: null;
+		return written == null || base == null || probe == null
+			? null
+			: ListLayout.appendedFrom(source, structure, written, base, probe, fields.length);
+	}
+
+	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit> {
+		if (!HaxeParseBack.STRUCTURE_LITERAL.contains(literal.kind) || fields.length == 0) return null;
+		// The fields written twice over: the probe then shows the separator the grammar writes between two.
+		final probe: Null<Built> = structureLiteral(fields.concat(fields));
+		final nodes: Null<Array<QueryNode>> = probe == null ? null : _parseBack.slot(probe.text, Expression);
+		final root: Null<QueryNode> = nodes != null && nodes.length == 1 ? nodes[0] : null;
+		final base: Null<Int> = root?.span?.from;
+		return probe == null || root == null || base == null
+			? null
+			: ListLayout.appendedFrom(source, literal, probe.text, base, root, fields.length);
+	}
+
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
 	private function accessorOf(
 		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>

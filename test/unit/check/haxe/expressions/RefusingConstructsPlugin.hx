@@ -228,6 +228,14 @@ final class RefusingConstructs implements Constructs {
 		return _statements ? null : _inner.structureLiteral(fields);
 	}
 
+	public function withStructureFields(source: String, structure: QueryNode, fields: Array<Parameter>): Null<FixEdit> {
+		return _declarations ? null : _inner.withStructureFields(source, structure, fields);
+	}
+
+	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit> {
+		return _statements ? null : _inner.withFieldValues(source, literal, fields);
+	}
+
 	public function property(member: Built): Null<Built> {
 		return _fields ? null : _inner.property(member);
 	}

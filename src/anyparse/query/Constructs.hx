@@ -387,6 +387,20 @@ interface Constructs {
 	public function structureLiteral(fields: Array<FieldValue>): Null<Built>;
 
 	/**
+	 * The edit declaring `fields` last in `structure`, a structure type of `source` holding a field: each stated the way that
+	 * structure states its fields, laid and separated as they are, typed as its `type` (a type reference) says. Null when
+	 * `structure` is no such structure type, a type is no type reference or a name is no identifier.
+	 */
+	public function withStructureFields(source: String, structure: QueryNode, fields: Array<Parameter>): Null<FixEdit>;
+
+	/**
+	 * The edit putting `fields` last in `literal`, a structure value of `source` holding a field, each an expression, laid and
+	 * separated as its fields are. Null when `literal` is no such structure value, a value is no expression or a name is no
+	 * identifier.
+	 */
+	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit>;
+
+	/**
 	 * The variable member `member` as a property that keeps its own storage and is read and written through accessor methods,
 	 * followed by those methods: a run of members. Null when `member` is no one variable with a declared type, or it already
 	 * states how it is read and written.

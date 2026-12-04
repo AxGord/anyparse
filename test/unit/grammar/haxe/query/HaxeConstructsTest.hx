@@ -1202,6 +1202,55 @@ class HaxeConstructsTest extends Test {
 		Assert.isNull(new RefusingConstructs(build, [], ['width']).selfMember('width'), 'a grammar that reaches no such member');
 	}
 
+	/**
+	 * A field goes last in a structure type, stated the way its fields are, and in a structure value, each laid and separated
+	 * as the fields already there; what is no such structure, or no type, gets none.
+	 */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-STRUCTURE-FIELDS-STYLE', 'M-LISTLAYOUT-APPENDED-SEPARATOR', 'M-CONSTRUCTS-FIELD-VALUES-COUNT')
+	public function testAFieldGoesLastInAStructureAsItsFieldsAre(): Void {
+		final build: Constructs = constructs();
+		final int: Built = sure(build.typeRef('Int'));
+		final declared: String = 'typedef R = { var a: Int; var b: String; }\n';
+		final added: Null<FixEdit> = build.withStructureFields(declared, nodeOf(declared, 'Anon'), [{ name: 'c', type: int }]);
+		Assert.equals('typedef R = { var a: Int; var b: String; var c:Int; }\n', added == null ? null : apply(declared, added));
+		final short: String = 'typedef S = {\n\ta:Int,\n\tb:Int\n}\n';
+		final two: Null<FixEdit> = build.withStructureFields(
+			short, nodeOf(short, 'Anon'), [{ name: 'c', type: int }, { name: 'd', type: int }]
+		);
+		Assert.equals('typedef S = {\n\ta:Int,\n\tb:Int,\n\tc:Int,\n\td:Int\n}\n', two == null ? null : apply(short, two));
+		final literal: String = 'class A {\n\tstatic function f() {\n\t\treturn {a: 1, b: 2};\n\t}\n}\n';
+		final valued: Null<FixEdit> = build.withFieldValues(
+			literal, nodeOf(literal, 'ObjectLit'),
+			[{ name: 'c', value: copied(build, 'x.c') }]
+		);
+		Assert.equals(
+			'class A {\n\tstatic function f() {\n\t\treturn {a: 1, b: 2, c: x.c};\n\t}\n}\n', valued == null ? null : apply(literal, valued)
+		);
+		Assert.isNull(build.withFieldValues(literal, nodeOf(literal, 'ReturnStmt'), [{ name: 'c', value: copied(build, '3') }]));
+		Assert.isNull(build.withStructureFields(declared, nodeOf(declared, 'Anon'), [{ name: 'c', type: copied(build, 'a') }]));
+		Assert.isNull(refusing().withStructureFields(declared, nodeOf(declared, 'Anon'), [{ name: 'c', type: int }]));
+	}
+
+	/**
+	 * A field added to a structure laid one field to a line, whose last field carries its metadata on a line of its own, goes on
+	 * a line of its own after that field: the metadata's own line is no narrower a separator than a field's.
+	 */
+	@:pin('control')
+	@:killer('M-LISTLAYOUT-APPENDED-SEPARATOR')
+	public function testAFieldGoesOnItsOwnLineAfterAFieldWithMetadataOnItsOwnLine(): Void {
+		final build: Constructs = constructs();
+		final declared: String = 'typedef T = {\n\tvar status:Int;\n\t@:optional\n\tvar name:String;\n}\n';
+		final added: Null<FixEdit> = build.withStructureFields(
+			declared, nodeOf(declared, 'Anon'),
+			[{ name: 'counted', type: sure(build.typeRef('Int')) }]
+		);
+		Assert.equals(
+			'typedef T = {\n\tvar status:Int;\n\t@:optional\n\tvar name:String;\n\tvar counted:Int;\n}\n',
+			added == null ? null : apply(declared, added)
+		);
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

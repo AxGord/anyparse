@@ -17967,14 +17967,14 @@
 			"name": "M-LISTLAYOUT-OPENING-DROPPED",
 			"type": "anyparse.query.ListLayout",
 			"method": "relaid",
-			"find": "return source.substring(span.from, first.from) + items.join",
-			"replace": "return '[' + items.join",
+			"find": ": source.substring(span.from, first.from) + items.join",
+			"replace": ": '[' + items.join",
 			"note": "the opening is a bare bracket: the wrapped list loses its first break and indent"
 		},
 		{
 			"name": "M-LISTLAYOUT-NARROWEST",
 			"type": "anyparse.query.ListLayout",
-			"method": "relaid",
+			"method": "separatorOf",
 			"find": "text.length < separator.length",
 			"replace": "text.length > separator.length",
 			"note": "the widest separator joins the elements, so a blank line around one element spreads to all"
@@ -17982,7 +17982,7 @@
 		{
 			"name": "M-LISTLAYOUT-COMMENT-OK",
 			"type": "anyparse.query.ListLayout",
-			"method": "relaid",
+			"method": "separatorOf",
 			"find": "if (residue(source, gap, tokens).trim() != '') return null;",
 			"replace": "if (false) return null;",
 			"note": "a comment among the elements is no refusal: it is dropped or left on the wrong element"
@@ -17990,7 +17990,7 @@
 		{
 			"name": "M-LISTLAYOUT-ONE-ELEMENT-SEPARATOR",
 			"type": "anyparse.query.ListLayout",
-			"method": "relaid",
+			"method": "separatorOf",
 			"find": "tokens.length < 3 ? written :",
 			"replace": "tokens.length < 3 ? null :",
 			"note": "a list that shows no separator ignores the one the grammar writes, so its growth is refused"
@@ -18014,9 +18014,9 @@
 		{
 			"name": "M-LISTLAYOUT-NO-SEPARATOR-KNOWN",
 			"type": "anyparse.query.ListLayout",
-			"method": "relaid",
-			"find": "if (shown == null) return null;",
-			"replace": "if (shown == null) return '';",
+			"method": "separatorOf",
+			"find": "return shown == null ? null :",
+			"replace": "return shown == null ? '' :",
 			"note": "a list with no separator shown or written is answered with an empty text instead of refused"
 		},
 		{
@@ -18342,6 +18342,14 @@
 			"find": "type.optional || ",
 			"replace": "",
 			"note": "a slot that admits null is matched by a structure pattern that no longer throws where the field read did"
+		},
+		{
+			"name": "M-LISTLAYOUT-APPENDED-SEPARATOR",
+			"type": "anyparse.query.ListLayout",
+			"method": "appended",
+			"find": "items.map(item -> separator + item).join('')",
+			"replace": "items.join('')",
+			"note": "the appended elements are glued to the last one with no separator"
 		}
 	]
 }

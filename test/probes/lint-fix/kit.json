@@ -3851,6 +3851,46 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "COP-EXTEND-META-TYPEDEF",
+			"note": "forwarder Lib.tally returns its own multi-line Tally whose last field carries @:optional on its own line: tip extends Tally with var counted:Null<Int> on its own line and the build compiles; base leaves it report-only",
+			"argv": [
+				"hxq",
+				"lint",
+				"src",
+				"--rule",
+				"callback-out-param",
+				"--all",
+				"--fix"
+			],
+			"files": {
+				"apq.json": "{\"resolutionRoots\": [\"src\"], \"compilerOracle\": \"build.hxml\", \"rules\": {\"callback-out-param\": {\"enabled\": true}}}\n",
+				"build.hxml": "-cp src\n-main pkg.User\n--interp\n",
+				"src/pkg/Lib.hx": "package pkg;\n\ntypedef Job = {\n\tfinal id:Int;\n\t@:optional\n\tfinal counted:Null<Int->Void>;\n}\n\ntypedef Tally = {\n\tvar status:Int;\n\t@:optional\n\tvar name:String;\n}\n\nclass Lib {\n\tpublic static function run(job:Job):Int {\n\t\tif (job.counted != null) job.counted(job.id * 2);\n\t\treturn job.id;\n\t}\n\n\tpublic static function tally(?counted:Int->Void):Tally {\n\t\tfinal status:Int = run({id: 3, counted: counted});\n\t\treturn {status: status};\n\t}\n}\n",
+				"src/pkg/User.hx": "package pkg;\n\nimport pkg.Lib.Tally;\n\nclass User {\n\tpublic static function main():Void {\n\t\tvar total:Null<Int> = null;\n\t\tfinal t:Tally = Lib.tally(sum -> total = sum);\n\t\ttrace(t.status, total);\n\t}\n\n\tstatic function quiet():Int {\n\t\treturn Lib.tally().status;\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"pkg.User",
+					"--no-output"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "51741d02c43ceb97",
+				"files": "db48f93d2f3a9bb4",
+				"compiles": [
+					true
+				]
+			}
 		}
 	]
 }

@@ -95,8 +95,32 @@ every level of the chain. A forwarder must have a block body with that call as i
 return type, and sit in the module declaring the record. A callback the fold leaves alone — one the forwarder keeps for
 itself, or one the function stores — stays a parameter, and a caller's setter for it stays at the call.
 
+A forwarder that does more with the call than return it, but returns a record of its own — a typedef of a structure type
+declared in its module, returned at every exit as a structure value after the call, in the call's block — extends that
+record instead: the callback it hands on becomes a field of the typedef (stated the way its fields are) and of every value
+it returns, read off the function's record, which the call, stripped and hoisted into `final r = f(…)`, now gives. The
+forwarder may store other callbacks of the same call as any caller does, and its call may be the whole body of a lambda
+carried out through the call around it, as above. Its own callers read the new field off the value they already get:
+`final r = relay(); final t:Tally = r;`, every read of their local becoming `r.<callback>`; one omitting the callback is
+left as it was.
+
+```haxe
+typedef Tally = {var status:Int;}
+static function tally(?counted:Int->Void):Tally {
+	final status:Int = run({id: 3, counted: counted});
+	return {status: status};
+}
+// -> typedef Tally = {var status:Int; var counted:Null<Int>;}
+//    static function tally():Tally {
+//        final r = run({id: 3});
+//        final status:Int = r.result;
+//        return {status: status, counted: r.counted};
+//    }
+```
+
 Anything else is reported with the reason after `report-only:` — a forwarder that does more with the call than return it
-or sits in another module, an instance method anyone may call, a function handing the callback or its options on to a
+and has no record of its own to extend, one whose record already holds the field or that returns it other than as a
+structure value, a forwarder that sits in another module, an instance method anyone may call, a function handing the callback or its options on to a
 function that does not call it, a function that may call the callback more than once in one run or calls it at two sites. Every other call of a folded
 function names the one whose fix carries the fold (`folded by the fix at <file>:<line>`).
 
