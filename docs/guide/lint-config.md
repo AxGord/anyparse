@@ -137,15 +137,21 @@ plus one run per candidate rule, and still missed two, since both came from
 `OracleRelaxable` rules whose widened candidate set exists ONLY inside `--fix`
 and which therefore report nothing at all in any report run. A fix the compiler
 rejected is remembered across runs: while the compile input has not moved (the
-hxml chain, the defines, the compiler and library versions) and the file and
-the rewrite are the same bytes, a later `--fix` skips that exact edit as
+hxml chain, the defines, the compiler and library versions), the file and
+the rewrite are the same bytes and every other file the compiler's errors named
+holds the bytes it held then, a later `--fix` skips that exact edit as
 `REVERTED (recorded verdict)` without compiling it, and sets it aside before it
-bisects, so a loop of `lint --fix` runs stops re-proving the same rejections.
-The record lives in the OS temp dir, one file per project of the build, and is keyed on that
-one file, so a rejection caused by a caller elsewhere stays recorded after the
-caller is repaired: `apq oracle <scope>` (a cold typecheck) drops every
-recorded rejection of the projects its builds belong to. Without the key the
-compiler is never spawned. The compile
+bisects; a bisect that kept nothing is recorded whole, so not even the probes
+of it that compiled are compiled again. A loop of `lint --fix` runs stops
+re-proving the same rejections, and an edit rejected because of a caller
+elsewhere is asked again once that caller changes. The record lives in the OS
+temp dir, one file per project of the build: `apq oracle <scope>` (a cold
+typecheck) drops every recorded rejection of the projects its builds belong to.
+One rule's edits in two files that build only together (a return type and the
+local receiving it) are judged together again: a file rejected alone whose
+errors name another file of the run, one kept after it or one rejected as well,
+is written with the rejected files it names and typechecked as one set, kept
+whole when it builds. Without the key the compiler is never spawned. The compile
 directory is PROBED, because `haxe <path>` resolves an hxml's relative `-cp`
 entries against the process cwd and real projects write them against two
 different conventions: the hxml's relative classpaths are checked for existence

@@ -313,9 +313,7 @@ final class OracleCache {
 	 */
 	public static function rejectsFile(oracle: OracleConfig): String {
 		#if (sys || nodejs)
-		final cwd: String = Sys.getCwd();
-		final compileDir: String = oracle.dir ?? (Path.directory(oracle.hxml) == '' ? cwd : Path.directory(oracle.hxml));
-		final base: String = absolute(cwd, compileDir);
+		final base: String = compileDir(oracle);
 		final home: String = ConfigFinder.projectRoot(base, ConfigFinder.PROJECT_ROOT_MARKERS.concat(['apq.json'])) ?? base;
 		return Path.join([TempScratch.root(), 'apq-oracle-rejects-${ContentHash.md5(home)}.json']);
 		#else
@@ -443,6 +441,16 @@ final class OracleCache {
 		return probe.ok ? rootsOf(root, chain, probe) : null;
 		#else
 		return null;
+		#end
+	}
+
+	/** The absolute directory one build compiles in: its `dir`, else its hxml's directory, else the process's working directory. */
+	public static function compileDir(oracle: OracleConfig): String {
+		#if (sys || nodejs)
+		final cwd: String = Sys.getCwd();
+		return absolute(cwd, oracle.dir ?? (Path.directory(oracle.hxml) == '' ? cwd : Path.directory(oracle.hxml)));
+		#else
+		return '';
 		#end
 	}
 

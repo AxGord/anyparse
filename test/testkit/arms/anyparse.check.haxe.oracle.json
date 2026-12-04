@@ -1034,7 +1034,7 @@
 			"type": "anyparse.check.haxe.oracle.OracleCache",
 			"method": "rejectsFile",
 			"find": "final home: String = ConfigFinder.projectRoot(base, ConfigFinder.PROJECT_ROOT_MARKERS.concat(['apq.json'])) ?? base;",
-			"replace": "final home: String = cwd;",
+			"replace": "final home: String = Sys.getCwd();",
 			"note": "the ledger is chosen by the directory the process runs in, so apq oracle for one project drops every other project's rejections run from the same directory, and a fix run started elsewhere never meets the ledger apq oracle clears"
 		},
 		{
@@ -1044,6 +1044,14 @@
 			"find": "FileIdentity.spellings(file).map(invalidationOf)",
 			"replace": "[invalidateRequest(file)]",
 			"note": "an edit is invalidated under its realpath only, so a file the compiler reaches through a -lib dev path that spells a symlink stays at its old text in a warm server whenever the rewrite lands inside the second it was compiled"
+		},
+		{
+			"name": "M-FIXREJECT-DEPENDENCY-IGNORED",
+			"type": "anyparse.check.haxe.oracle.RejectedFixes",
+			"method": "holds",
+			"find": "if (text == null || ContentHash.md5(text) != lines[i + 1]) return false;",
+			"replace": "{}",
+			"note": "a record ignores the files its errors named, so an edit rejected because of a caller stays withheld after that caller changed"
 		}
 	]
 }

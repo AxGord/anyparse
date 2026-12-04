@@ -289,6 +289,111 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		#end
 	}
 
+	/**
+	 * Scattered failers exhaust the bisect, which keeps nothing although some of its probes compiled: the ledger cannot
+	 * answer those probes, so the second run on the same bytes is answered by the record of the whole outcome instead.
+	 */
+	@:pin('control')
+	@:killer('M-FIXREJECT-WHOLE-NOT-RECORDED')
+	public function testABisectThatKeptNothingIsNotProbedAgain(): Void {
+		#if (sys || nodejs)
+		if (!oracleWorks()) {
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final four: String = 'class A {\n\n\tpublic static var v:Int = 1;\n\n\tpublic static var w:Dynamic = 1;\n\n'
+			+ '\tpublic static var x:Int = 1;\n\n\tpublic static var y:Dynamic = 1;\n\n\tpublic static function f() {}\n\n}\n';
+		final dir: String = fixture([four]);
+		final first: FixVerifyResult = verify(dir, ['A'], new EveryLiteralRewrite());
+		Assert.isTrue(first.baseline.match(Confirmed));
+		Assert.equals('[1,1,1,1,1]', Std.string(first.rounds), 'the whole set and the four probes the budget allows');
+		Assert.equals(1, first.reverted.length);
+		final second: FixVerifyResult = verify(dir, ['A'], new EveryLiteralRewrite());
+		Assert.equals('[]', Std.string(second.rounds), 'no probe is compiled again, the one that built included');
+		Assert.isTrue(second.reverted[0].cause.match(OracleRecordedReject));
+		Assert.equals(four, File.getContent('$dir/A.hx'));
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * An edit rejected for what it breaks in ANOTHER file is answered from the ledger while that file stands, and compiled
+	 * again once it has changed: the rejection named it, so the record depends on its bytes.
+	 */
+	@:pin('control')
+	@:killer('M-FIXREJECT-DEPENDENCY-IGNORED')
+	public function testARejectionIsAskedAgainOnceTheFileItsErrorsNamedChanged(): Void {
+		#if (sys || nodejs)
+		if (!oracleWorks()) {
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final inferred: String = 'class A {\n\n\tpublic static var v = 1;\n\n\tpublic static function f() {}\n\n}\n';
+		final caller: String = 'class B {\n\n\tpublic static function f() {\n\t\tfinal n:Int = A.v;\n\t\ttrace(n);\n\t}\n\n}\n';
+		final dir: String = fixture([inferred, caller]);
+		Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first run compiles it');
+		final unchanged: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
+		Assert.equals('[]', Std.string(unchanged.rounds), 'the caller stands, so the recorded rejection answers');
+		File.saveContent('$dir/B.hx', caller.replace('final n:Int', 'final n:Dynamic'));
+		final repaired: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
+		Assert.equals('[1]', Std.string(repaired.rounds), 'the caller changed, so the compiler is asked again');
+		Assert.equals(1, repaired.applied.length);
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A bisect that kept nothing depends on every file its rejections named, the probes' included: the full set stops at the
+	 * first configuration, which never reaches the caller a probe breaks in the second, and repairing that caller brings
+	 * the probes back.
+	 */
+	@:pin('control')
+	@:killer('M-FIXREJECT-WHOLE-FULL-SET-DEPS-ONLY')
+	public function testABisectThatKeptNothingIsAskedAgainOnceAFileAProbeNamedChanged(): Void {
+		#if (sys || nodejs)
+		if (!oracleWorks()) {
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final two: String =
+			'class A {\n\n\tpublic static var v:Int = 1;\n\n\tpublic static var w = 1;\n\n\tpublic static function f() {}\n\n}\n';
+		final caller: String = 'class B {\n\n\tpublic static function f() {\n\t\tfinal n:Int = A.w;\n\t\ttrace(n);\n\t}\n\n}\n';
+		final dir: String = CliFixture.writeDir('fixverifrecorded', [
+			{ name: 'A.hx', source: two },
+			{ name: 'B.hx', source: caller },
+			{ name: 'MainA.hx', source: 'class MainA {\n\n\tstatic function main() {\n\t\tA.f();\n\t}\n\n}\n' },
+			{ name: 'MainB.hx', source: 'class MainB {\n\n\tstatic function main() {\n\t\tA.f();\n\t\tB.f();\n\t}\n\n}\n' },
+			{ name: 'a.hxml', source: '-cp .\n-main MainA\n' },
+			{ name: 'b.hxml', source: '-cp .\n-main MainB\n' },
+			{ name: 'apq.json', source: '{}' }
+		]);
+		final configs: Array<OracleConfig> = [
+			{ hxml: 'a.hxml', dir: dir, defines: [] },
+			{ hxml: 'b.hxml', dir: dir, defines: [] }
+		];
+		function run(): FixVerifyResult {
+			final files: Array<FileText> = [{ file: '$dir/A.hx', source: File.getContent('$dir/A.hx') }];
+			return FixVerifier.verify(files, [new EveryLiteralRewrite()], new HaxeQueryPlugin(), configs, File.saveContent);
+		}
+		final first: FixVerifyResult = run();
+		Assert.isTrue(first.baseline.match(Confirmed));
+		Assert.equals(1, first.reverted.length, 'both edits fail alone, so the bisect keeps nothing');
+		Assert.equals('[]', Std.string(run().rounds), 'the caller stands, so the whole record answers');
+		File.saveContent('$dir/B.hx', caller.replace('final n:Int', 'final n:Dynamic'));
+		final repaired: FixVerifyResult = run();
+		Assert.isTrue(repaired.rounds.length > 0, 'the caller a probe broke changed, so the compiler is asked again');
+		Assert.equals(1, repaired.partials.length);
+		Assert.equals(1, repaired.partials[0].appliedEdits);
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	#if (sys || nodejs)
 	private static function traced(name: String): String {
 		return 'class $name {\n\n\tpublic static function f() {\n\t\ttrace(1);\n\t}\n\n}\n';

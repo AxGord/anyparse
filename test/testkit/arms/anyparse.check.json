@@ -563,7 +563,7 @@
 			"name": "M-FIXREJECT-ALONE-IGNORES-LEDGER",
 			"type": "anyparse.check.FixVerifier",
 			"method": "judgeAlone",
-			"find": "if (oracle.recordedReject(verifying, entry.file, before, text)) return Rejected('');",
+			"find": "if (oracle.recordedReject(verifying, entry.file, before, text, false)) return Rejected('');",
 			"replace": "if (false) return Rejected('');",
 			"note": "a candidate the compiler already rejected is written and compiled again in every new process"
 		},
@@ -571,7 +571,7 @@
 			"name": "M-FIXREJECT-REJECTION-NOT-RECORDED",
 			"type": "anyparse.check.FixVerifier",
 			"method": "judgeAlone",
-			"find": "if (outcome.match(Rejected(_))) oracle.recordReject(verifying, entry.file, before, text);",
+			"find": "recordRejection(plugin, verifying, entry.file, before, text, errors, false);",
 			"replace": "{}",
 			"note": "a rejection the compiler gave is never remembered, so the next run compiles the same candidate again"
 		},
@@ -579,7 +579,7 @@
 			"name": "M-FIXREJECT-BATCH-KEEPS-RECORDED",
 			"type": "anyparse.check.FixVerifier",
 			"method": "judgeBatch",
-			"find": "c -> oracle.recordedReject(c.verifying, c.entry.file, c.entry.source, c.fullText)",
+			"find": "c -> oracle.recordedReject(c.verifying, c.entry.file, c.entry.source, c.fullText, false)",
 			"replace": "c -> false",
 			"note": "a recorded reject stays in its check's batch, so the round that holds it fails and is spent to re-learn the verdict"
 		},
@@ -805,6 +805,38 @@
 			"find": "return paths[i];",
 			"replace": "return paths[0];",
 			"note": "the note is attributed to the nearest document, not the one that wrote the constrained key"
+		},
+		{
+			"name": "M-FIXCOUPLED-NEVER-REJUDGED",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgePending",
+			"find": "judgeCoupled(candidates, judged, plugin, write, rounds);",
+			"replace": "{}",
+			"note": "candidates the compiler rejected alone, each naming the other, are never judged together, so a pair that builds only as a pair stays reverted"
+		},
+		{
+			"name": "M-FIXREJECT-WHOLE-NOT-RECORDED",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeAlone",
+			"find": "if (refusal == null) recordWhole();",
+			"replace": "{}",
+			"note": "a bisect that kept nothing is not recorded as a whole, so every later run on the same bytes compiles again the probes that built"
+		},
+		{
+			"name": "M-FIXREJECT-WHOLE-FULL-SET-DEPS-ONLY",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeAlone",
+			"find": "observed.join('\\n')",
+			"replace": "candidate.rejection",
+			"note": "a bisect that kept nothing is recorded with the full set's errors only, so repairing a file only a probe's rejection named never brings the probes back"
+		},
+		{
+			"name": "M-FIXCOUPLED-RETRIES-TRIED-NAME",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeCoupled",
+			"find": "(open.contains(j) && !tried[j])",
+			"replace": "open.contains(j)",
+			"note": "a file naming one already tried in a failed set is judged alone again against unchanged inputs, a deterministic repeat rejection and a wasted round"
 		}
 	]
 }

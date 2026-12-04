@@ -843,12 +843,14 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 		return OracleCache.storeIfUnchanged(hxml, cwd, fingerprint, outcome, defines, memo, parsed);
 	}
 
-	public function recordedReject(oracles: Array<OracleConfig>, file: String, before: String, after: String): Bool {
-		return RejectedFixes.recorded(oracles, file, before, after);
+	public function recordedReject(oracles: Array<OracleConfig>, file: String, before: String, after: String, whole: Bool): Bool {
+		return RejectedFixes.recorded(oracles, file, before, after, whole);
 	}
 
-	public function recordReject(oracles: Array<OracleConfig>, file: String, before: String, after: String): Void {
-		RejectedFixes.record(oracles, file, before, after);
+	public function recordReject(
+		oracles: Array<OracleConfig>, file: String, before: String, after: String, errors: String, whole: Bool
+	): Void {
+		RejectedFixes.record(oracles, file, before, after, errors, whole);
 	}
 
 	public function forgetRejects(oracles: Array<OracleConfig>): Void {

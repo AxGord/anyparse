@@ -269,11 +269,19 @@ interface OracleProvider {
 		parsed: Null<Array<String>>
 	): Bool;
 
-	/** Whether an earlier run recorded `oracles` rejecting the edit of `file` from `before` to `after`, under their current inputs. */
-	public function recordedReject(oracles: Array<OracleConfig>, file: String, before: String, after: String): Bool;
+	/**
+	 * Whether an earlier run recorded `oracles` rejecting the edit of `file` from `before` to `after`, under their current
+	 * inputs and with every other file the rejection named unchanged; `whole`: no part of the edit a bisect tried was kept.
+	 */
+	public function recordedReject(oracles: Array<OracleConfig>, file: String, before: String, after: String, whole: Bool): Bool;
 
-	/** Records that `oracles` rejected that edit, so a later run need not compile it again; kept only when every input can be told. */
-	public function recordReject(oracles: Array<OracleConfig>, file: String, before: String, after: String): Void;
+	/**
+	 * Records that `oracles` rejected that edit with `errors`, so a later run need not compile it again while the files those
+	 * errors name stand unchanged; kept only when every input can be told.
+	 */
+	public function recordReject(
+		oracles: Array<OracleConfig>, file: String, before: String, after: String, errors: String, whole: Bool
+	): Void;
 
 	/** Drops every recorded rejection of the projects `oracles` belong to: a cold typecheck replaces what was remembered. */
 	public function forgetRejects(oracles: Array<OracleConfig>): Void;

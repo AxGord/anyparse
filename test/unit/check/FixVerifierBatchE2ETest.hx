@@ -237,7 +237,9 @@ final class FixVerifierBatchE2ETest extends Test {
 			edits: [{ span: new Span(0, 0), text: '// x\n', group: null }],
 			opts: null,
 			fullText: '// x\n${plain(name)}',
-			verifying: [unavailable]
+			verifying: [unavailable],
+			rejection: null,
+			settled: 0
 		} ], new HaxeQueryPlugin(), (file, text) -> disk[file] = text, rounds)
 			.map(Std.string);
 		Assert.equals('[4,1,1,1,1]', Std.string(rounds), 'the batch round, then each file alone — no halves');

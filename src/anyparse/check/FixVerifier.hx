@@ -17,6 +17,7 @@ import anyparse.query.SymbolIndex;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
 
+using Lambda;
 using anyparse.util.Groups;
 
 /**
@@ -304,11 +305,19 @@ typedef FileText = { var file: String; var source: String; }
  * every edit applied, `verifying` the configurations that must all confirm it.
  */
 private typedef EntryCandidate = {
+
 	var entry: FileText;
 	var edits: Array<GroupedEdit>;
 	var opts: Null<String>;
 	var fullText: String;
 	var verifying: Array<OracleConfig>;
+
+	/** The compiler's errors on the whole candidate judged alone in this run; null when no compile of it rejected it. */
+	var rejection: Null<String>;
+
+	/** The round count when its verdict was last reached: it was judged against what had been kept by then. */
+	var settled: Int;
+
 }
 
 /** What `FixVerifier.prepareEntry` settles: a verdict reached without the candidate's own typecheck, or a candidate to judge. */
@@ -747,7 +756,9 @@ final class FixVerifier {
 				edits: edits,
 				opts: opts,
 				fullText: fullText,
-				verifying: covering.concat(usable.unknown)
+				verifying: covering.concat(usable.unknown),
+				rejection: null,
+				settled: 0
 			});
 	}
 
@@ -804,23 +815,36 @@ final class FixVerifier {
 		// acceptance changes the bytes, and an unavailable oracle says nothing about the candidate.
 		// A revert claims the compiler judged it only when some answer of THIS run came from it.
 		var compiled: Bool = false;
+		// Every rejection this call compiled: the full set's, the probes' and the complement's. A subset's errors can name a
+		// file the full set's never reached, since the compiler stops a module or a configuration at its first error.
+		final observed: Array<String> = [];
 		function rejection(): FixRevertCause {
 			return compiled ? OracleRejected : OracleRecordedReject;
 		}
 		function ask(text: String): OracleOutcome {
 			final oracle: OracleProvider = OracleProviders.of(plugin);
-			if (oracle.recordedReject(verifying, entry.file, before, text)) return Rejected('');
+			if (oracle.recordedReject(verifying, entry.file, before, text, false)) return Rejected('');
 			compiled = true;
 			write(entry.file, text);
 			final outcome: OracleOutcome = askCovering();
-			if (outcome.match(Rejected(_))) oracle.recordReject(verifying, entry.file, before, text);
+			final errors: Null<String> = rejectionErrors(outcome);
+			if (errors != null) observed.push(errors);
+			recordRejection(plugin, verifying, entry.file, before, text, errors, false);
 			return outcome;
+		}
+		// A bisect that keeps nothing is recorded as a whole, so a later run on the same inputs answers it without the
+		// probes the ledger cannot answer: the ones that compiled. It depends on every file any of those rejections named,
+		// so repairing the file a probe broke brings the probes back.
+		function recordWhole(): Void {
+			if (observed.length > 0) recordRejection(plugin, verifying, entry.file, before, candidate.fullText, observed.join('\n'), true);
 		}
 		// ALL of them, and the first REJECTION decides: an edit that compiles on one configuration
 		// and breaks another is exactly the incident this list exists to catch, so a single
 		// confirmation is not a verdict. `typecheckAll` stops at that first rejection, which is why
 		// the worst case of one compile per configuration is only ever paid for a GOOD edit.
-		switch ask(candidate.fullText) {
+		final whole: OracleOutcome = ask(candidate.fullText);
+		candidate.settled = rounds.length;
+		switch whole {
 			case Confirmed:
 				entry.source = candidate.fullText;
 				return Applied;
@@ -828,7 +852,8 @@ final class FixVerifier {
 				entry.source = before;
 				write(entry.file, before);
 				return Reverted(OracleUnavailable(reason));
-			case Rejected(_):
+			case Rejected(errors):
+				if (compiled) candidate.rejection = errors;
 		}
 		final units: Array<Array<Int>> = unitsOf(edits);
 		final n: Int = units.length;
@@ -837,6 +862,8 @@ final class FixVerifier {
 			write(entry.file, before);
 			return Reverted(rejection());
 		}
+		if (!compiled && OracleProviders.of(plugin).recordedReject(verifying, entry.file, before, candidate.fullText, true))
+			return Partial(0, edits.length, 0, rejection());
 		// Cap the bisect SEARCH at 2*ceil(log2(n)) probes: a single failing UNIT needs at most
 		// that, so the search never spuriously falls back. PROBES and not spawns, because one
 		// probe costs a compile in each covering configuration — `spent` is the budget counter
@@ -873,6 +900,7 @@ final class FixVerifier {
 		if (failers == null || failers.length >= n) {
 			entry.source = before;
 			write(entry.file, before);
+			if (refusal == null) recordWhole();
 			// The ONE seat where a refusal decides the cause, and the seat the abandoned bisect
 			// used to reach directly: no complement was ever built, so nothing here was
 			// compiler-judged and `NotCanonical` names the writer honestly. Every seat BELOW
@@ -889,11 +917,17 @@ final class FixVerifier {
 				switch ask(safeText) {
 					case Confirmed:
 						entry.source = safeText;
+						candidate.settled = rounds.length;
 						// `OracleRejected` explicitly, not by defaulting: the cause is REQUIRED so
 						// that a future `Partial` cannot silently claim the compiler refused
 						// something it never saw. Here it is the truth — the full set was
 						// compiler-rejected, which is how the bisect was reached at all.
 						Partial(safe.length, edits.length - safe.length, spawns[0], rejection());
+					case Rejected(_):
+						recordWhole();
+						entry.source = before;
+						write(entry.file, before);
+						Partial(0, edits.length, spawns[0], rejection());
 					case _:
 						entry.source = before;
 						write(entry.file, before);
@@ -929,6 +963,7 @@ final class FixVerifier {
 			case _:
 		}
 		final judged: Array<EntryVerdict> = judgeBatch(candidates, plugin, write, rounds);
+		judgeCoupled(candidates, judged, plugin, write, rounds);
 		var next: Int = 0;
 		return [ for (p in pending) {
 			final prep: Null<EntryPrep> = p.prep;
@@ -958,7 +993,7 @@ final class FixVerifier {
 		// A candidate the compiler already rejected in an earlier run is set aside before the batch is formed: it would
 		// fail the whole round and be blamed again, a compile spent to re-learn a recorded verdict.
 		final oracle: OracleProvider = OracleProviders.of(plugin);
-		final known: Array<Bool> = candidates.map(c -> oracle.recordedReject(c.verifying, c.entry.file, c.entry.source, c.fullText));
+		final known: Array<Bool> = candidates.map(c -> oracle.recordedReject(c.verifying, c.entry.file, c.entry.source, c.fullText, false));
 		if (known.contains(true)) {
 			final open: Array<EntryCandidate> = [ for (i => c in candidates) if (!known[i]) c ];
 			final settled: Array<EntryVerdict> = judgeBatch(open, plugin, write, rounds);
@@ -973,7 +1008,10 @@ final class FixVerifier {
 		rounds.push(n);
 		final outcome: OracleOutcome = OracleProviders.of(plugin).typecheckAll(configs, false);
 		if (outcome.match(Confirmed)) {
-			for (candidate in candidates) candidate.entry.source = candidate.fullText;
+			for (candidate in candidates) {
+				candidate.entry.source = candidate.fullText;
+				candidate.settled = rounds.length;
+			}
 			return [ for (_ in candidates) Applied ];
 		}
 		// every file is back at its own text before any is judged again, else a later confirm would read a tree still
@@ -1109,6 +1147,107 @@ final class FixVerifier {
 		check: Check, source: String, own: Array<Violation>, plugin: GrammarPlugin, index: SymbolIndex
 	): Array<FixEdit> {
 		return check is RiskyArm ? (cast check: RiskyArm).riskyFix(source, own, plugin, index) : check.fix(source, own, plugin, index);
+	}
+
+	/** The compiler's errors when `outcome` is a rejection; null for anything that says nothing about the candidate. */
+	private static function rejectionErrors(outcome: OracleOutcome): Null<String> {
+		return switch outcome {
+			case Rejected(errors): errors;
+			case _: null;
+		};
+	}
+
+	/** Records the edit from `before` to `after` as rejected with `errors`, when there are errors to record it by. */
+	private static function recordRejection(
+		plugin: GrammarPlugin, verifying: Array<OracleConfig>, file: String, before: String, after: String, errors: Null<String>,
+		whole: Bool
+	): Void {
+		if (errors != null) OracleProviders.of(plugin).recordReject(verifying, file, before, after, errors, whole);
+	}
+
+	/**
+	 * Candidates that compile only beside another candidate of the same check, judged again together: one the compiler
+	 * rejected alone whose errors named the file of another candidate — kept since it was judged, or rejected as well — is
+	 * written with every rejected candidate it names, transitively, and the set is kept whole when it typechecks. A set is
+	 * tried once, so a pair that fails together costs one round and stays reverted; a kept set may unblock the next.
+	 */
+	private static function judgeCoupled(
+		candidates: Array<EntryCandidate>, verdicts: Array<EntryVerdict>, plugin: GrammarPlugin, write: (String, String) -> Void,
+		rounds: Array<Int>
+	): Void {
+		final tried: Array<Bool> = [ for (_ in candidates) false ];
+		var progress: Bool = true;
+		while (progress) {
+			progress = false;
+			final open: Array<Int> = [ for (i => c in candidates) if (!tried[i] && c.rejection != null && keptNothing(verdicts[i])) i ];
+			final named: Array<Array<Int>> = [ for (i => c in candidates) open.contains(i) ? namedBy(c, candidates) : [] ];
+			for (i in open) if (
+				!tried[i] && named[i].exists(j -> (open.contains(j) && !tried[j]) || keptSince(candidates[j], verdicts[j], candidates[i]))
+			) {
+				final group: Array<Int> = closure(i, named, j -> open.contains(j) && !tried[j]);
+				for (member in group) tried[member] = true;
+				if (judgeGroup(group.map(member -> candidates[member]), plugin, write, rounds)) {
+					for (member in group) verdicts[member] = Applied;
+					progress = true;
+				}
+			}
+		}
+	}
+
+	/** The indices of the other candidates whose files the compiler's rejection of `candidate` named. */
+	private static function namedBy(candidate: EntryCandidate, candidates: Array<EntryCandidate>): Array<Int> {
+		final errors: Null<String> = candidate.rejection;
+		return errors == null
+			? []
+			: [ for (j => other in candidates) if (other != candidate && LintFixSafePass.blames(errors, other.entry.file)) j ];
+	}
+
+	/** Whether a verdict left the file as it was: nothing of its candidate was kept. */
+	private static function keptNothing(verdict: EntryVerdict): Bool {
+		return switch verdict {
+			case Reverted(_): true;
+			case Partial(applied, _, _, _): applied == 0;
+			case _: false;
+		};
+	}
+
+	/** Whether `candidate` was kept after `rejected` was judged, so the rejection saw the file before it changed. */
+	private static function keptSince(candidate: EntryCandidate, verdict: EntryVerdict, rejected: EntryCandidate): Bool {
+		return candidate.settled > rejected.settled && switch verdict {
+			case Applied: true;
+			case Partial(applied, _, _, _): applied > 0;
+			case _: false;
+		};
+	}
+
+	/** Candidates written and typechecked as one: kept together when every configuration of any of them confirms, else put back. */
+	private static function judgeGroup(
+		group: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+	): Bool {
+		final configs: Array<OracleConfig> = [];
+		for (c in group) {
+			write(c.entry.file, c.fullText);
+			configs.pushAllUnique(c.verifying);
+		}
+		rounds.push(group.length);
+		final confirmed: Bool = OracleProviders.of(plugin).typecheckAll(configs, false).match(Confirmed);
+		for (c in group) {
+			if (confirmed) {
+				c.entry.source = c.fullText;
+				c.settled = rounds.length;
+			} else {
+				write(c.entry.file, c.entry.source);
+			}
+		}
+		return confirmed;
+	}
+
+	/** `first` and every index `named` reaches from it, transitively, through indices `admits` lets in. */
+	private static function closure(first: Int, named: Array<Array<Int>>, admits: Int -> Bool): Array<Int> {
+		final group: Array<Int> = [first];
+		var next: Int = 0;
+		while (next < group.length) for (j in named[group[next++]]) if (admits(j) && !group.contains(j)) group.push(j);
+		return group;
 	}
 
 }

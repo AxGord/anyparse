@@ -137,11 +137,13 @@ private final class AbsentOracle implements OracleProvider implements NameProof 
 		return false;
 	}
 
-	public function recordedReject(oracles: Array<OracleConfig>, file: String, before: String, after: String): Bool {
+	public function recordedReject(oracles: Array<OracleConfig>, file: String, before: String, after: String, whole: Bool): Bool {
 		return false;
 	}
 
-	public function recordReject(oracles: Array<OracleConfig>, file: String, before: String, after: String): Void {}
+	public function recordReject(
+		oracles: Array<OracleConfig>, file: String, before: String, after: String, errors: String, whole: Bool
+	): Void {}
 
 	public function forgetRejects(oracles: Array<OracleConfig>): Void {}
 

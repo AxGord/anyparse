@@ -2,7 +2,15 @@ package anyparse.check.haxe.oracle;
 
 import anyparse.check.LintConfig.OracleConfig;
 import anyparse.core.ContentHash;
+import anyparse.query.FileIdentity;
+import anyparse.query.LintFixSafePass;
 import anyparse.util.Compare;
+import haxe.Exception;
+import haxe.io.Path;
+#if (sys || nodejs)
+import sys.FileSystem;
+import sys.io.File;
+#end
 
 /**
  * The one answer to "did the compiler already reject exactly this edit of this file, under these builds' current
@@ -11,9 +19,9 @@ import anyparse.util.Compare;
  * A key is the file's path, the hash of its bytes before the edit and of its bytes after it, and — per build that
  * judged it — the build's identity and `OracleCache.inputsFingerprint`. A candidate that no build rejected, a changed
  * byte, a changed hxml, define, library or compiler is a miss, so a stale record can only withhold a fix, never apply
- * one. It does NOT see another source file: an edit rejected because of a caller elsewhere stays recorded after that
- * caller is repaired, until `forget` (`apq oracle` calls it) or a changed input drops it. Every doubt answers "not
- * recorded", and an unwritable temp dir costs a compile, never a verdict.
+ * one. A record also holds the hash of every other file the compiler's errors named, and stops holding once one of
+ * them changes: an edit rejected because of a caller elsewhere is asked again after that caller is repaired. Every
+ * doubt answers "not recorded", and an unwritable temp dir costs a compile, never a verdict.
  *
  * It lives beside `OracleCache`'s verdict records in the OS temp dir, and is bounded: the oldest key goes past `MAX_RECORDED`.
  */
@@ -21,27 +29,36 @@ import anyparse.util.Compare;
 final class RejectedFixes {
 
 	private static inline final MAX_RECORDED: Int = 4096;
-	private static final FORMAT_TAG: String = 'apq-rejected-fixes v1';
+	private static final FORMAT_TAG: String = 'apq-rejected-fixes v2';
 
-	/** Whether `oracles` rejected the edit that turns `before` into `after` in an earlier run, under their current inputs. */
-	public static function recorded(oracles: Array<OracleConfig>, file: String, before: String, after: String): Bool {
+	/**
+	 * Whether `oracles` rejected the edit that turns `before` into `after` in an earlier run, under their current inputs, with
+	 * every other file its errors named unchanged since. `whole`: the record that no part of the edit a bisect tried was kept.
+	 */
+	public static function recorded(oracles: Array<OracleConfig>, file: String, before: String, after: String, whole: Bool = false): Bool {
 		#if (sys || nodejs)
-		final key: Null<String> = keyOf(oracles, file, before, after);
-		return key != null && ledgers(oracles).filter(path -> !OracleCache.rejectedKeys(path).contains(key)).length == 0;
+		final key: Null<String> = keyOf(oracles, file, before, after, whole);
+		return key != null
+			&& ledgers(oracles).filter(path -> !OracleCache.rejectedKeys(path).exists(entry -> holds(entry, key))).length == 0;
 		#else
 		return false;
 		#end
 	}
 
-	/** Remember that `oracles` rejected the edit that turns `before` into `after`; nothing is kept when a build's inputs cannot be told. */
-	public static function record(oracles: Array<OracleConfig>, file: String, before: String, after: String): Void {
+	/**
+	 * Remember that `oracles` rejected the edit that turns `before` into `after`, with `errors` the compiler's answer: the
+	 * other files they name are the record's dependencies. Nothing is kept when a build's inputs cannot be told.
+	 */
+	public static function record(
+		oracles: Array<OracleConfig>, file: String, before: String, after: String, errors: String, whole: Bool = false
+	): Void {
 		#if (sys || nodejs)
-		final key: Null<String> = keyOf(oracles, file, before, after);
+		final key: Null<String> = keyOf(oracles, file, before, after, whole);
 		if (key == null) return;
+		final entry: String = [key].concat(dependencies(oracles, file, errors)).join('\n');
 		for (path in ledgers(oracles)) {
-			final kept: Array<String> = OracleCache.rejectedKeys(path);
-			if (kept.contains(key)) continue;
-			kept.push(key);
+			final kept: Array<String> = OracleCache.rejectedKeys(path).filter(old -> old.split('\n')[0] != key);
+			kept.push(entry);
 			OracleCache.storeRejectedKeys(path, kept.length > MAX_RECORDED ? kept.slice(kept.length - MAX_RECORDED) : kept);
 		}
 		#end
@@ -55,13 +72,49 @@ final class RejectedFixes {
 	}
 
 	#if (sys || nodejs)
+	/**
+	 * Every file besides `file` that `errors` name, as its real path followed by the hash of its bytes now: what the rejection
+	 * was observed against. A named file no build's compile directory holds is no dependency of this project.
+	 */
+	private static function dependencies(oracles: Array<OracleConfig>, file: String, errors: String): Array<String> {
+		final own: String = FileIdentity.realPath(file);
+		final out: Array<String> = [];
+		for (named in LintFixSafePass.errorFiles(errors)) {
+			var found: Null<String> = null;
+			for (oracle in oracles) {
+				final candidate: String = Path.isAbsolute(named) ? named : Path.join([OracleCache.compileDir(oracle), named]);
+				if (found == null && FileSystem.exists(candidate)) found = candidate;
+			}
+			final path: Null<String> = found == null ? null : FileIdentity.realPath(found);
+			if (path == null || path == own || out.contains(path)) continue;
+			final text: Null<String> = try File.getContent(path) catch (_exception: Exception) null;
+			if (text == null) continue;
+			out.push(path);
+			out.push(ContentHash.md5(text));
+		}
+		return out;
+	}
+
+	/** Whether a ledger `entry` records `key` with every dependency it names still holding the bytes it was rejected against. */
+	private static function holds(entry: String, key: String): Bool {
+		final lines: Array<String> = entry.split('\n');
+		if (lines[0] != key) return false;
+		var i: Int = 1;
+		while (i + 1 < lines.length) {
+			final text: Null<String> = try File.getContent(lines[i]) catch (_exception: Exception) null;
+			if (text == null || ContentHash.md5(text) != lines[i + 1]) return false;
+			i += 2;
+		}
+		return true;
+	}
+
 	/** The distinct project ledgers `oracles` belong to: a candidate is recorded in, and answered from, every one of them. */
 	private static function ledgers(oracles: Array<OracleConfig>): Array<String> {
 		final paths: Array<String> = oracles.map(OracleCache.rejectsFile);
 		return [ for (i => path in paths) if (paths.indexOf(path) == i) path ];
 	}
 
-	private static function keyOf(oracles: Array<OracleConfig>, file: String, before: String, after: String): Null<String> {
+	private static function keyOf(oracles: Array<OracleConfig>, file: String, before: String, after: String, whole: Bool): Null<String> {
 		if (oracles.length == 0) return null;
 		final builds: Array<String> = [];
 		for (oracle in oracles) {
@@ -70,7 +123,8 @@ final class RejectedFixes {
 			builds.push('${OracleDeclaration.oracleKey(oracle)}\n$inputs');
 		}
 		builds.sort(Compare.compareString);
-		return ContentHash.md5([FORMAT_TAG, file, ContentHash.md5(before), ContentHash.md5(after)].concat(builds).join('\n'));
+		final scope: String = whole ? 'whole' : 'edit';
+		return ContentHash.md5([FORMAT_TAG, scope, file, ContentHash.md5(before), ContentHash.md5(after)].concat(builds).join('\n'));
 	}
 	#end
 
