@@ -1,5 +1,6 @@
 package unit.check.haxe.oracle;
 
+import anyparse.check.OracleRounds;
 import anyparse.check.haxe.facts.TypedFactsProbe;
 import anyparse.check.haxe.oracle.OracleCoverage;
 import anyparse.check.haxe.oracle.OracleRunMemo;
@@ -71,7 +72,8 @@ final class OracleRunMemoTest extends Test {
 		sys.io.File.saveContent(main, OTHER);
 		final net: SafePassOutcome = LintFixDriver.reconcileSafePass(
 			[{ file: main, source: OTHER }], [main], [main => GOOD],
-			[], pre, new HaxeQueryPlugin(), oracles, [], new LintFixSafeTrail((_, _, _) -> null, LintFixSafePass.PROBE_CAP)
+			[], pre, new HaxeQueryPlugin(), oracles, [], new LintFixSafeTrail((_, _, _) -> null, LintFixSafePass.PROBE_CAP),
+			new OracleRounds()
 		);
 		Assert.isFalse(net.reverted, 'a green write is kept');
 		Assert.isTrue(OracleCoverage.probeAll(oracles)[0].covers(main), 'the probe names what the compile read');

@@ -210,7 +210,7 @@
 			"name": "M-FIXVERIFY-BATCH-NO-SPLIT",
 			"type": "anyparse.check.FixVerifier",
 			"method": "judgeHalves",
-			"force": "[for (c in candidates) judgeAlone(c, plugin, write, rounds)]",
+			"force": "[for (c in candidates) judgeAlone(c, plugin, write, rounds, Alone)]",
 			"note": "a rejected batch is judged file by file instead of in halves, so the halves holding no failing file are no longer kept in one round"
 		},
 		{
@@ -837,6 +837,54 @@
 			"find": "(open.contains(j) && !tried[j])",
 			"replace": "open.contains(j)",
 			"note": "a file naming one already tried in a failed set is judged alone again against unchanged inputs, a deterministic repeat rejection and a wasted round"
+		},
+		{
+			"name": "M-ROUND-SOURCE-CLEARED-AS-BATCH",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeRejected",
+			"find": "write, rounds, Cleared",
+			"replace": "write, rounds, Batch",
+			"note": "the round that re-judges the files a rejected set's errors did not blame is tagged as a fresh batch, so the summary cannot tell a check's own batch from its re-asks"
+		},
+		{
+			"name": "M-ROUND-SOURCE-BISECT-AS-ALONE",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeAlone",
+			"find": "ask(text, BisectProbe)",
+			"replace": "ask(text, Alone)",
+			"note": "a bisect probe is tagged as a file judged alone, so the summary cannot split the probes from the whole-file re-asks"
+		},
+		{
+			"name": "M-ROUND-SOURCE-COMPLEMENT-AS-BISECT",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeAlone",
+			"find": "ask(safeText, Complement)",
+			"replace": "ask(safeText, BisectProbe)",
+			"note": "the confirm of the units a bisect kept is tagged as one more probe"
+		},
+		{
+			"name": "M-ROUND-SOURCE-NARROWED-AS-ALONE",
+			"type": "anyparse.check.FixVerifier",
+			"method": "verifyEntry",
+			"find": "rounds, WriterNarrowed)",
+			"replace": "rounds, Alone)",
+			"note": "the round judging the units the writer accepts is tagged as a file judged alone"
+		},
+		{
+			"name": "M-ROUND-SOURCE-COUPLED-AS-BATCH",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeGroup",
+			"find": "rounds.judge(Coupled,",
+			"replace": "rounds.judge(Batch,",
+			"note": "rejected files judged together because they name each other are tagged as a check's batch"
+		},
+		{
+			"name": "M-ROUND-SOURCE-HALVING-AS-BATCH",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeHalves",
+			"find": "slice(0, half), plugin, write, rounds, Halving",
+			"replace": "slice(0, half), plugin, write, rounds, Batch",
+			"note": "a half of a rejected set is tagged as a check's batch"
 		}
 	]
 }

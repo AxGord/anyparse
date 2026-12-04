@@ -3,6 +3,7 @@ package unit.check;
 import anyparse.check.Check.GroupedEdit;
 import anyparse.check.FailerBisect;
 import anyparse.check.FixVerifier;
+import anyparse.check.OracleRounds;
 import anyparse.check.haxe.oracle.OracleCoverage;
 import anyparse.query.CanonicalEdit;
 import anyparse.runtime.Span;
@@ -125,7 +126,7 @@ class FixVerifierBisectTest extends Test {
 			unknown: [],
 			excluded: [],
 			stop: null
-		}, [], (_, _) -> written++, []);
+		}, [], (_, _) -> written++, new OracleRounds());
 		Assert.equals(0, written, 'nothing may be written when no candidate was produced');
 		// Its OWN constructor, not `NoChange`. Both mean "no candidate", but only one of them is a
 		// statement about the CHECK, and `FixVerifier.verify` tallies for the caller's fix ledger off

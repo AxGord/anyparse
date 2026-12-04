@@ -52,6 +52,7 @@ final class LintFixSafeRevertContinuesTest extends Test {
 	@:pin('control')
 	@:killer('M-SAFE-REVERT-ABORTS', 'M-SAFE-REVERT-EDITS-COUNTED', 'M-SAFE-REVERT-FILES-COUNTED', 'M-SAFE-REVERT-EXIT-OK',
 		'M-SAFE-REVERT-UNSAID')
+	@:killer('M-ROUND-SUMMARY-SILENT')
 	public function testRiskyAndOracleAssistedFixesLandAfterAWholeWaveSafeRevert(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -87,6 +88,10 @@ final class LintFixSafeRevertContinuesTest extends Test {
 			'the risky inline and the oracle-assisted return type still land in the file the compiler never blamed: $other\n$err'
 		);
 		Assert.isTrue(err.indexOf('safe-pass REVERTED 1 file(s)') >= 0, 'the summary line carries the revert: $err');
+		Assert.stringContains(
+			', 3 oracle round(s) (candidate files per round: 1x3; by source: safe-pass 1, batch 1, assisted 1)', err,
+			'the summary counts every oracle round the run spent, by why it was spent'
+		);
 		// two risky inlines and one return type; the reverted idiom call is neither an edit nor a changed file
 		Assert.isTrue(err.indexOf('apq lint --fix: 3 edit(s) in 1 file(s) over') >= 0, 'the count leaves the reverted edit out: $err');
 		Assert.equals(1, code, 'a revert still fails the run');
@@ -103,6 +108,7 @@ final class LintFixSafeRevertContinuesTest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-SAFE-REVERT-ABORTS', 'M-SAFE-REVERT-EDITS-COUNTED', 'M-SAFE-REVERT-FILES-COUNTED', 'M-SAFE-REVERT-EXIT-OK')
+	@:killer('M-SAFE-NARROW-ROUND-WAVE-SIZE')
 	public function testANarrowedRevertKeepsTheGoodSafeEditAndTheVerifiedOnes(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -144,6 +150,10 @@ final class LintFixSafeRevertContinuesTest extends Test {
 			File.getContent('$dir/Other.hx').indexOf('private inline function thin():Int {') >= 0, 'the verified edits land: $err'
 		);
 		Assert.isTrue(err.indexOf('safe-pass REVERTED 1 file(s)') >= 0, err);
+		Assert.stringContains(
+			', 4 oracle round(s) (candidate files per round: 2x2, 1x2; by source: safe-pass 2, batch 1, assisted 1)', err,
+			'the narrowing round judges only the file it did not roll back'
+		);
 		// the kept guard chain, three risky inlines and one return type, in Third and Other
 		Assert.isTrue(err.indexOf('apq lint --fix: 5 edit(s) in 2 file(s) over') >= 0, 'the count leaves the reverted edit out: $err');
 		Assert.equals(1, code, 'a revert still fails the run');

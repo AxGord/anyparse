@@ -5,6 +5,7 @@ import sys.io.File;
 #end
 import anyparse.check.Check;
 import anyparse.check.LintConfig;
+import anyparse.check.OracleRounds;
 import anyparse.check.common.types.AvoidDynamic;
 import anyparse.check.haxe.loops.PreferSinglePass;
 import anyparse.query.Cli.RuleFixOutcome;
@@ -128,7 +129,7 @@ final class RiskyFixOracleZeroTest extends Test {
 		return LintFixVerify.verifyRiskyFixes(
 			[{ file: '$dir/$name', source: source }],
 			checks ?? [new PreferSinglePass()], new HaxeQueryPlugin(), [{ hxml: 'check.hxml', dir: dir, defines: [] }],
-			[], [], ledger ?? [], _ -> new LintConfig([]), false
+			[], [], ledger ?? [], _ -> new LintConfig([]), false, new OracleRounds()
 		);
 	}
 	#end

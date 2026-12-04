@@ -180,9 +180,15 @@ one round, down to single files judged alone); a set the oracle cannot run on at
 all is judged file by file. Judged together, edits in
 two files that typecheck only together now both land where a file-by-file pass
 reverted each — the tree that results is still confirmed by every configuration
-judging it. The summary names the rounds the risky phase
-spent and how many candidate files each judged (`N oracle round(s) (candidate
-files per round: …)`). `defines` go ahead of `--each`, so every `--next` arm
+judging it. The summary names the oracle rounds the run
+spent, how many candidate files each judged and why each was spent
+(`N oracle round(s) (candidate files per round: …; by source: …)`): `safe-pass`
+(the safe pass's net and its narrowing and isolation probes), `batch` (a risky
+check's whole set), `cleared` (the files a rejected set's errors did not blame),
+`halving`, `coupled` (rejected files that name each other), `alone`,
+`writer-narrowed`, `bisect` (a probe of one file's edits), `complement` (the
+confirm of what a bisect kept) and `assisted`; the counts add up to `N`. Under
+`APQ_TIMINGS` each source is also its own `oracle round <source>` row. `defines` go ahead of `--each`, so every `--next` arm
 of the hxml sees them. Full contract: `docs/testing.md` § "The oracle answers for
 what it COMPILED, not for what you linted".
 

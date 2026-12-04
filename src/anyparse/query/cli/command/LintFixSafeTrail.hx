@@ -2,6 +2,7 @@ package anyparse.query.cli.command;
 
 import anyparse.check.Check;
 import anyparse.check.LintConfig.OracleConfig;
+import anyparse.check.OracleRounds;
 import anyparse.query.Cli.RuleEdits;
 import anyparse.query.ConfigFinder;
 import anyparse.query.LintFixSafePass;
@@ -116,7 +117,7 @@ final class LintFixSafeTrail {
 	 */
 	public function seat(
 		changed: Array<String>, coupled: Array<Array<String>>, originalOf: Map<String, String>, fixedOf: Map<String, String>,
-		judging: Array<OracleConfig>, oracle: OracleProvider
+		judging: Array<OracleConfig>, oracle: OracleProvider, rounds: OracleRounds
 	): SafeBisectSeat {
 		return {
 			probe: (keep, partial) -> {
@@ -131,7 +132,9 @@ final class LintFixSafeTrail {
 						else
 							originalOf[file]
 					);
-					oracle.typecheckAll(judging, false);
+					// only the files the probe keeps or splits are at candidate bytes; the rest are back at the original
+					final candidates: Int = changed.count(file -> partial.exists(file) || keep.contains(file));
+					rounds.judge(SafePass, candidates, oracle.typecheckAll.bind(judging, false));
 				} catch (exception: WriteFailure) {
 					Unavailable('its candidate could not be put on disk: ${exception.message}');
 				}

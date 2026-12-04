@@ -94,10 +94,10 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		final dir: String = fixture([BAD]);
 		final first: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
 		Assert.isTrue(first.baseline.match(Confirmed), 'the oracle baseline must confirm — else the rejection is vacuous');
-		Assert.equals('[1]', Std.string(first.rounds));
+		Assert.equals('[1]', Std.string(first.rounds.map(round -> round.files)));
 		Assert.isTrue(first.reverted[0].cause.match(OracleRejected));
 		final second: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
-		Assert.equals('[]', Std.string(second.rounds), 'no typecheck was spent on the recorded rejection');
+		Assert.equals('[]', Std.string(second.rounds.map(round -> round.files)), 'no typecheck was spent on the recorded rejection');
 		Assert.equals(1, second.reverted.length);
 		Assert.isTrue(second.reverted[0].cause.match(OracleRecordedReject));
 		Assert.equals('the compiler rejected it (recorded verdict)', LintFixVerify.revertCauseText(second.reverted[0].cause));
@@ -118,9 +118,12 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 			return;
 		}
 		final dir: String = fixture([BAD]);
-		Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first rewrite is compiled');
+		Assert.equals(
+			'[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds.map(round -> round.files)),
+			'the first rewrite is compiled'
+		);
 		final other: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"y"'));
-		Assert.equals('[1]', Std.string(other.rounds));
+		Assert.equals('[1]', Std.string(other.rounds.map(round -> round.files)));
 		Assert.isTrue(other.reverted[0].cause.match(OracleRejected));
 		CliFixture.removeDir(dir);
 		#else
@@ -138,11 +141,14 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 			return;
 		}
 		final dir: String = fixture([BAD]);
-		Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first run compiles it');
+		Assert.equals(
+			'[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds.map(round -> round.files)),
+			'the first run compiles it'
+		);
 		File.saveContent('$dir/check.hxml', '$HXML-D recorded_reject_probe\n');
 		final changed: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
 		Assert.isTrue(changed.baseline.match(Confirmed));
-		Assert.equals('[1]', Std.string(changed.rounds));
+		Assert.equals('[1]', Std.string(changed.rounds.map(round -> round.files)));
 		Assert.isTrue(changed.reverted[0].cause.match(OracleRejected));
 		CliFixture.removeDir(dir);
 		#else
@@ -170,10 +176,13 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		final dir: String = fixture(sources);
 		final first: FixVerifyResult = verify(dir, ['A', 'B', 'C'], new TestRiskyLiteralRewrite('"x"'));
 		Assert.isTrue(first.baseline.match(Confirmed));
-		Assert.equals('[3,2,1]', Std.string(first.rounds));
+		Assert.equals('[3,2,1]', Std.string(first.rounds.map(round -> round.files)));
 		for (i => name in ['A', 'B', 'C']) File.saveContent('$dir/$name.hx', sources[i]);
 		final second: FixVerifyResult = verify(dir, ['A', 'B', 'C'], new TestRiskyLiteralRewrite('"x"'));
-		Assert.equals('[2]', Std.string(second.rounds), 'the two files that build, in one round; the recorded one costs none');
+		Assert.equals(
+			'[2]', Std.string(second.rounds.map(round -> round.files)),
+			'the two files that build, in one round; the recorded one costs none'
+		);
 		Assert.equals(2, second.applied.length);
 		Assert.equals(1, second.reverted.length);
 		Assert.equals('$dir/C.hx', second.reverted[0].file);
@@ -194,10 +203,13 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 			return;
 		}
 		final dir: String = fixture([BAD]);
-		Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first run compiles it');
+		Assert.equals(
+			'[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds.map(round -> round.files)),
+			'the first run compiles it'
+		);
 		OracleProviders.of(new HaxeQueryPlugin()).forgetRejects([{ hxml: 'check.hxml', dir: dir, defines: [] }]);
 		final again: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
-		Assert.equals('[1]', Std.string(again.rounds));
+		Assert.equals('[1]', Std.string(again.rounds.map(round -> round.files)));
 		Assert.isTrue(again.reverted[0].cause.match(OracleRejected));
 		CliFixture.removeDir(dir);
 		#else
@@ -216,7 +228,10 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		}
 		final dir: String = fixture([BAD]);
 		File.saveContent('$dir/apq.json', '{"compilerOracle":"check.hxml"}');
-		Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first run compiles it');
+		Assert.equals(
+			'[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds.map(round -> round.files)),
+			'the first run compiles it'
+		);
 		final config: OracleConfig = { hxml: 'check.hxml', dir: dir, defines: [] };
 		final edited: String = BAD.replace('= 1', '= "x"');
 		Assert.isTrue(RejectedFixes.recorded([config], '$dir/A.hx', BAD, edited), 'the first run recorded this very edit');
@@ -248,7 +263,7 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		Assert.isTrue(first.rounds.length > 1, 'the first run bisected: ${first.rounds}');
 		Assert.isTrue(first.reverted[0].cause.match(OracleRejected));
 		final second: FixVerifyResult = verify(dir, ['A'], new EveryLiteralRewrite());
-		Assert.equals('[]', Std.string(second.rounds), 'no typecheck was spent');
+		Assert.equals('[]', Std.string(second.rounds.map(round -> round.files)), 'no typecheck was spent');
 		Assert.equals(1, second.reverted.length);
 		Assert.isTrue(second.reverted[0].cause.match(OracleRecordedReject));
 		Assert.equals(two, File.getContent('$dir/A.hx'));
@@ -274,7 +289,10 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		final other: String = fixture([BAD]);
 		final edited: String = BAD.replace('= 1', '= "x"');
 		for (dir in [mine, other])
-			Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first run compiles it');
+			Assert.equals(
+				'[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds.map(round -> round.files)),
+				'the first run compiles it'
+			);
 		final mineConfig: OracleConfig = { hxml: 'check.hxml', dir: mine, defines: [] };
 		final otherConfig: OracleConfig = { hxml: 'check.hxml', dir: other, defines: [] };
 		Assert.notEquals(OracleCache.rejectsFile(mineConfig), OracleCache.rejectsFile(otherConfig), 'one ledger per project');
@@ -295,6 +313,7 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-FIXREJECT-WHOLE-NOT-RECORDED')
+	@:killer('M-ROUND-SOURCE-BISECT-AS-ALONE')
 	public function testABisectThatKeptNothingIsNotProbedAgain(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -306,10 +325,16 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		final dir: String = fixture([four]);
 		final first: FixVerifyResult = verify(dir, ['A'], new EveryLiteralRewrite());
 		Assert.isTrue(first.baseline.match(Confirmed));
-		Assert.equals('[1,1,1,1,1]', Std.string(first.rounds), 'the whole set and the four probes the budget allows');
+		Assert.equals(
+			'[1,1,1,1,1]', Std.string(first.rounds.map(round -> round.files)), 'the whole set and the four probes the budget allows'
+		);
+		Assert.equals(
+			'[batch,bisect,bisect,bisect,bisect]', Std.string(first.rounds.map(round -> round.source)),
+			'the whole set is the check\'s batch of one, every later round a bisect probe'
+		);
 		Assert.equals(1, first.reverted.length);
 		final second: FixVerifyResult = verify(dir, ['A'], new EveryLiteralRewrite());
-		Assert.equals('[]', Std.string(second.rounds), 'no probe is compiled again, the one that built included');
+		Assert.equals('[]', Std.string(second.rounds.map(round -> round.files)), 'no probe is compiled again, the one that built included');
 		Assert.isTrue(second.reverted[0].cause.match(OracleRecordedReject));
 		Assert.equals(four, File.getContent('$dir/A.hx'));
 		CliFixture.removeDir(dir);
@@ -333,12 +358,15 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		final inferred: String = 'class A {\n\n\tpublic static var v = 1;\n\n\tpublic static function f() {}\n\n}\n';
 		final caller: String = 'class B {\n\n\tpublic static function f() {\n\t\tfinal n:Int = A.v;\n\t\ttrace(n);\n\t}\n\n}\n';
 		final dir: String = fixture([inferred, caller]);
-		Assert.equals('[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds), 'the first run compiles it');
+		Assert.equals(
+			'[1]', Std.string(verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"')).rounds.map(round -> round.files)),
+			'the first run compiles it'
+		);
 		final unchanged: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
-		Assert.equals('[]', Std.string(unchanged.rounds), 'the caller stands, so the recorded rejection answers');
+		Assert.equals('[]', Std.string(unchanged.rounds.map(round -> round.files)), 'the caller stands, so the recorded rejection answers');
 		File.saveContent('$dir/B.hx', caller.replace('final n:Int', 'final n:Dynamic'));
 		final repaired: FixVerifyResult = verify(dir, ['A'], new TestRiskyLiteralRewrite('"x"'));
-		Assert.equals('[1]', Std.string(repaired.rounds), 'the caller changed, so the compiler is asked again');
+		Assert.equals('[1]', Std.string(repaired.rounds.map(round -> round.files)), 'the caller changed, so the compiler is asked again');
 		Assert.equals(1, repaired.applied.length);
 		CliFixture.removeDir(dir);
 		#else
@@ -382,7 +410,7 @@ final class FixVerifierRecordedRejectE2ETest extends Test {
 		final first: FixVerifyResult = run();
 		Assert.isTrue(first.baseline.match(Confirmed));
 		Assert.equals(1, first.reverted.length, 'both edits fail alone, so the bisect keeps nothing');
-		Assert.equals('[]', Std.string(run().rounds), 'the caller stands, so the whole record answers');
+		Assert.equals('[]', Std.string(run().rounds.map(round -> round.files)), 'the caller stands, so the whole record answers');
 		File.saveContent('$dir/B.hx', caller.replace('final n:Int', 'final n:Dynamic'));
 		final repaired: FixVerifyResult = run();
 		Assert.isTrue(repaired.rounds.length > 0, 'the caller a probe broke changed, so the compiler is asked again');

@@ -228,6 +228,8 @@ final class FixVerifierProbeRefusalE2ETest extends Test {
 	 * `trace("in")` — so `trace("in")` surviving while `if (flag)` is gone is reachable
 	 * only through the refusal.
 	 */
+	@:pin('control')
+	@:killer('M-ROUND-SOURCE-COMPLEMENT-AS-BISECT')
 	public function testARefusingProbeKeepsTheConfirmedComplement(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -244,6 +246,15 @@ final class FixVerifierProbeRefusalE2ETest extends Test {
 		Assert.isTrue(result.baseline.match(Confirmed), 'the oracle baseline must confirm — else these negatives are vacuous');
 		final after: String = File.getContent('$dir/Main.hx');
 		Assert.equals(2, result.appliedEdits, 'the complement the search reached is applied, not discarded');
+		Assert.equals('batch', Std.string(result.rounds[0].source), 'the whole set is the check\'s batch of one');
+		Assert.equals(
+			'complement', Std.string(result.rounds[result.rounds.length - 1].source),
+			'the last round confirms the complement the bisect kept'
+		);
+		Assert.equals(
+			result.rounds.length - 2, result.rounds.filter(round -> Std.string(round.source) == 'bisect').length,
+			'every round between is a probe'
+		);
 		Assert.equals(0, result.reverted.length, 'the file is not fully reverted');
 		Assert.equals(1, result.partials.length, 'the file was bisected, not decided by an earlier gate');
 		Assert.equals(2, result.partials[0].appliedEdits, 'the kept complement is the lead deletion and the benign rewrite');
@@ -415,6 +426,7 @@ final class FixVerifierProbeRefusalE2ETest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-WRITER-NARROW-NONE')
+	@:killer('M-ROUND-SOURCE-NARROWED-AS-ALONE')
 	public function testAWriterRefusedSetKeepsItsWritableUnits(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -435,6 +447,9 @@ final class FixVerifierProbeRefusalE2ETest extends Test {
 		Assert.equals(1, result.partials.length, 'the set was narrowed, not decided whole');
 		Assert.equals(1, result.partials[0].revertedEdits, 'the refused deletion counts as reverted');
 		Assert.equals(1, result.partials[0].oracleInvocations, 'one typecheck: the writable part alone');
+		Assert.equals(
+			'[writer-narrowed]', Std.string(result.rounds.map(round -> round.source)), 'the one round judges the units the writer accepts'
+		);
 		Assert.notEquals(-1, after.indexOf('"AAA"'), 'the rewrite lands');
 		Assert.notEquals(-1, after.indexOf('if (flag) trace("in");'), 'the refused deletion does not');
 		CliFixture.removeDir(dir);

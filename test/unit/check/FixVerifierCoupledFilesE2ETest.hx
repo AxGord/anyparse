@@ -87,6 +87,7 @@ final class FixVerifierCoupledFilesE2ETest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-FIXCOUPLED-RETRIES-TRIED-NAME')
+	@:killer('M-ROUND-SOURCE-COUPLED-AS-BATCH')
 	public function testASecondFileNamingAnAlreadyTriedFileIsNotJudgedAgain(): Void {
 		#if (sys || nodejs)
 		final dir: String = CliFixture.writeDir('fixverifcoupled', [
@@ -114,7 +115,14 @@ final class FixVerifierCoupledFilesE2ETest extends Test {
 			new HaxeQueryPlugin(), [{ hxml: 'check.hxml', dir: dir, defines: [] }], File.saveContent
 		);
 		Assert.equals(3, result.reverted.length);
-		Assert.equals('[3,2,1,1,1,2]', Std.string(result.rounds), 'the batch, its halves, each file alone, then A with B once');
+		Assert.equals(
+			'[3,2,1,1,1,2]', Std.string(result.rounds.map(round -> round.files)),
+			'the batch, its halves, each file alone, then A with B once'
+		);
+		Assert.equals(
+			'[batch,cleared,halving,halving,alone,coupled]', Std.string(result.rounds.map(round -> round.source)),
+			'each round is tagged with why it was spent, the pair judged together last'
+		);
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');

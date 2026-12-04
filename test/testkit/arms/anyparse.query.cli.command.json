@@ -390,8 +390,8 @@
 			"name": "M-SAFE-NET-PLAIN",
 			"type": "anyparse.query.cli.command.LintFixDriver",
 			"method": "reconcileSafePass",
-			"find": "oracle.typecheckAll(judging, true)",
-			"replace": "oracle.typecheckAll(judging, false)",
+			"find": "rounds.judge(SafePass, changedFiles.length, oracle.typecheckAll.bind(judging, true))",
+			"replace": "rounds.judge(SafePass, changedFiles.length, oracle.typecheckAll.bind(judging, false))",
 			"note": "the safe-write net compiles the written tree plainly, so the risky phase's coverage probe compiles every configuration of it again with -v"
 		},
 		{
@@ -1694,6 +1694,46 @@
 			"find": "!o.writerOutput && !o.writerDiff && !o.typeRefs",
 			"replace": "true",
 			"note": "`--writer-probe` next to `--writer-output` / `--diff` / `--type-refs` is no longer refused and runs the probe"
+		},
+		{
+			"name": "M-ROUND-SOURCE-COUNT-ONCE",
+			"type": "anyparse.query.cli.command.LintFixVerify",
+			"method": "roundsTail",
+			"find": "bySource[round.source] = (spent ?? 0) + 1;",
+			"replace": "bySource[round.source] = 1;",
+			"note": "each source is counted once however many rounds it spent, so the per-source counts no longer add up to the round total"
+		},
+		{
+			"name": "M-ROUND-SUMMARY-SILENT",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "applyLintFixes",
+			"find": "${followUp.tail}${LintFixVerify.roundsTail(rounds.spent)}",
+			"replace": "${followUp.tail}",
+			"note": "the fix summary no longer says how many oracle rounds the run spent or on what, so a slow run cannot be split by cause"
+		},
+		{
+			"name": "M-ASSISTED-ROUND-WAVE-SIZE",
+			"type": "anyparse.query.cli.command.LintFixVerify",
+			"method": "verifyOracleBatch",
+			"find": "candidates.length - reverted.length",
+			"replace": "candidates.length",
+			"note": "an oracle-assisted pass after a revert is counted as judging the whole batch, so the rounds histogram overstates the candidate files it judged"
+		},
+		{
+			"name": "M-SAFE-NARROW-ROUND-WAVE-SIZE",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "reconcileSafePass",
+			"find": "changedFiles.count(file -> !narrowedBack.contains(file))",
+			"replace": "changedFiles.length",
+			"note": "a safe-pass narrowing round is counted as judging the whole wave, though the files it rolled back are at their original bytes"
+		},
+		{
+			"name": "M-SAFE-SEAT-ROUND-WAVE-SIZE",
+			"type": "anyparse.query.cli.command.LintFixSafeTrail",
+			"method": "seat",
+			"find": "rounds.judge(SafePass, candidates,",
+			"replace": "rounds.judge(SafePass, changed.length,",
+			"note": "a bisect probe records the whole wave as its round's files, though only the files it keeps or splits are at candidate bytes"
 		}
 	]
 }

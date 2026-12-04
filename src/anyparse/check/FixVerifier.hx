@@ -7,6 +7,8 @@ import anyparse.check.Check.GroupedFix;
 import anyparse.check.Check.NameOracleAware;
 import anyparse.check.Check.RiskyArm;
 import anyparse.check.LintConfig.OracleConfig;
+import anyparse.check.OracleRounds.OracleRound;
+import anyparse.check.OracleRounds.OracleRoundSource;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions.LexRegion;
@@ -70,10 +72,10 @@ typedef FixVerifyResult = {
 	var excluded: Array<OracleExclusion>;
 
 	/**
-	 * How many candidate FILES each typecheck of the per-file arms judged at once, one entry per round in order: a
-	 * check's whole candidate set first, then each probe of a rejected set and each file judged alone.
+	 * Every typecheck this phase spent on a candidate, in order, each with how many candidate files it judged and why:
+	 * a check's whole candidate set first, then each probe of a rejected set and each file judged alone.
 	 */
-	var rounds: Array<Int>;
+	var rounds: Array<OracleRound>;
 
 	/**
 	 * The compiled-set probes this run PAID FOR, one per JUDGING configuration it probed, each
@@ -384,13 +386,15 @@ final class FixVerifier {
 	public static function verify(
 		files: Array<FileText>, riskyChecks: Array<Check>, plugin: GrammarPlugin, oracles: Array<OracleConfig>,
 		write: (String, String) -> Void, ?optsByFile: Map<String, Null<String>>, ?coverage: Array<ConfigCoverage>,
-		?resolveConfig: (String) -> LintConfig, applyEnablement: Bool = true, ?narrow: (Array<Violation>) -> Array<Violation>
+		?resolveConfig: (String) -> LintConfig, applyEnablement: Bool = true, ?narrow: (Array<Violation>) -> Array<Violation>,
+		?rounds: OracleRounds
 	): FixVerifyResult {
 		final names: NameProof = OracleProviders.of(plugin).nameProof();
 		final aware: Array<NameOracleAware> = [ for (check in riskyChecks) if (check is NameOracleAware) cast check ];
 		for (check in aware) check.setNameOracle(names);
 		final result: FixVerifyResult = verifyWith(
-			names, files, riskyChecks, plugin, oracles, write, optsByFile, coverage, resolveConfig, applyEnablement, narrow
+			names, files, riskyChecks, plugin, oracles, write, optsByFile, coverage, resolveConfig, applyEnablement, narrow,
+			rounds ?? new OracleRounds()
 		);
 		for (check in aware) check.setNameOracle(null);
 		return result;
@@ -399,7 +403,8 @@ final class FixVerifier {
 	private static function verifyWith(
 		names: NameProof, files: Array<FileText>, riskyChecks: Array<Check>, plugin: GrammarPlugin, oracles: Array<OracleConfig>,
 		write: (String, String) -> Void, optsByFile: Null<Map<String, Null<String>>>, coverage: Null<Array<ConfigCoverage>>,
-		resolveConfig: Null<(String) -> LintConfig>, applyEnablement: Bool, narrow: Null<(Array<Violation>) -> Array<Violation>>
+		resolveConfig: Null<(String) -> LintConfig>, applyEnablement: Bool, narrow: Null<(Array<Violation>) -> Array<Violation>>,
+		rounds: OracleRounds
 	): FixVerifyResult {
 		final applied: Array<String> = [];
 		final reverted: Array<FixVerifyRevert> = [];
@@ -411,7 +416,8 @@ final class FixVerifier {
 		final tallies: Array<FixVerifyTally> = [];
 		final notCanonical: Array<{ file: String, rule: String, findings: Int }> = [];
 		var appliedEdits: Int = 0;
-		final rounds: Array<Int> = [];
+		// the log may already hold the rounds an earlier phase of the run spent; the result reports only this phase's
+		final roundsBefore: Int = rounds.spent.length;
 		// EVERY configuration's own baseline, and a RED one is dropped rather than allowed to stop
 		// the phase: a configuration that does not typecheck before any edit was never a working
 		// gate, since a failure there afterwards is unattributable — where a green sibling still
@@ -436,7 +442,7 @@ final class FixVerifier {
 					coverageUnknown: null,
 					coverage: [],
 					excluded: excluded,
-					rounds: rounds,
+					rounds: rounds.spent.slice(roundsBefore),
 					tallies: tallies
 				};
 		}
@@ -520,7 +526,7 @@ final class FixVerifier {
 					partials: partials,
 					declined: declined,
 					coverageUnknown: unknown,
-					rounds: rounds,
+					rounds: rounds.spent.slice(roundsBefore),
 					coverage: coverageMemo.probes,
 					excluded: excluded,
 					// Emptied to keep the contract `coverageUnknown` states: every list above is
@@ -628,7 +634,7 @@ final class FixVerifier {
 				coverageUnknown: null,
 				coverage: coverageMemo.probes,
 				excluded: excluded,
-				rounds: rounds,
+				rounds: rounds.spent.slice(roundsBefore),
 				tallies: tallies,
 				notCanonical: notCanonical
 			},
@@ -681,11 +687,11 @@ final class FixVerifier {
 	 */
 	private static function verifyEntry(
 		entry: FileText, edits: Array<GroupedEdit>, plugin: GrammarPlugin, opts: Null<String>, usable: UsableCoverage,
-		excluded: Array<OracleExclusion>, write: (String, String) -> Void, rounds: Array<Int>
+		excluded: Array<OracleExclusion>, write: (String, String) -> Void, rounds: OracleRounds
 	): EntryVerdict {
 		return switch prepareEntry(entry, edits, plugin, opts, usable, excluded, write, rounds) {
 			case Settled(verdict): verdict;
-			case Ready(candidate): judgeAlone(candidate, plugin, write, rounds);
+			case Ready(candidate): judgeAlone(candidate, plugin, write, rounds, WriterNarrowed);
 		};
 	}
 
@@ -702,7 +708,7 @@ final class FixVerifier {
 	 */
 	private static function prepareEntry(
 		entry: FileText, edits: Array<GroupedEdit>, plugin: GrammarPlugin, opts: Null<String>, usable: UsableCoverage,
-		excluded: Array<OracleExclusion>, write: (String, String) -> Void, rounds: Array<Int>
+		excluded: Array<OracleExclusion>, write: (String, String) -> Void, rounds: OracleRounds
 	): EntryPrep {
 		final before: String = entry.source;
 		final full: Array<{ span: Span, text: String }> = edits.map(e -> { span: e.span, text: e.text });
@@ -790,7 +796,7 @@ final class FixVerifier {
 	 * Mutates `entry.source` and the disk (`write`) to the final decided text.
 	 */
 	private static function judgeAlone(
-		candidate: EntryCandidate, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+		candidate: EntryCandidate, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds, source: OracleRoundSource
 	): EntryVerdict {
 		final entry: FileText = candidate.entry;
 		final edits: Array<GroupedEdit> = candidate.edits;
@@ -802,11 +808,10 @@ final class FixVerifier {
 		// already keeps, and reading it around the ask is what keeps the reported number exact
 		// without every layer between here and the spawn carrying a count.
 		final spawns: Array<Int> = [0];
-		function askCovering(): OracleOutcome {
+		function askCovering(from: OracleRoundSource): OracleOutcome {
 			final oracle: OracleProvider = OracleProviders.of(plugin);
 			final spentBefore: Int = oracle.invocations();
-			rounds.push(1);
-			final outcome: OracleOutcome = oracle.typecheckAll(verifying, false);
+			final outcome: OracleOutcome = rounds.judge(from, 1, oracle.typecheckAll.bind(verifying, false));
 			spawns[0] += oracle.invocations() - spentBefore;
 			return outcome;
 		}
@@ -821,12 +826,12 @@ final class FixVerifier {
 		function rejection(): FixRevertCause {
 			return compiled ? OracleRejected : OracleRecordedReject;
 		}
-		function ask(text: String): OracleOutcome {
+		function ask(text: String, from: OracleRoundSource): OracleOutcome {
 			final oracle: OracleProvider = OracleProviders.of(plugin);
 			if (oracle.recordedReject(verifying, entry.file, before, text, false)) return Rejected('');
 			compiled = true;
 			write(entry.file, text);
-			final outcome: OracleOutcome = askCovering();
+			final outcome: OracleOutcome = askCovering(from);
 			final errors: Null<String> = rejectionErrors(outcome);
 			if (errors != null) observed.push(errors);
 			recordRejection(plugin, verifying, entry.file, before, text, errors, false);
@@ -842,8 +847,8 @@ final class FixVerifier {
 		// and breaks another is exactly the incident this list exists to catch, so a single
 		// confirmation is not a verdict. `typecheckAll` stops at that first rejection, which is why
 		// the worst case of one compile per configuration is only ever paid for a GOOD edit.
-		final whole: OracleOutcome = ask(candidate.fullText);
-		candidate.settled = rounds.length;
+		final whole: OracleOutcome = ask(candidate.fullText, source);
+		candidate.settled = rounds.spent.length;
 		switch whole {
 			case Confirmed:
 				entry.source = candidate.fullText;
@@ -886,7 +891,7 @@ final class FixVerifier {
 		final failers: Null<Array<Int>> = FailerBisect.isolateFailers(n, searchBudget, (indices: Array<Int>) -> {
 			final subset: Array<{ span: Span, text: String }> = editsOfUnits(edits, units, indices);
 			return switch CanonicalEdit.canonicalize(before, subset, false, plugin, opts) {
-				case Ok(text): ask(text).match(Confirmed);
+				case Ok(text): ask(text, BisectProbe).match(Confirmed);
 				case Err(message):
 					if (uncanonical == null) uncanonical = message;
 					false;
@@ -914,10 +919,10 @@ final class FixVerifier {
 		final safe: Array<{ span: Span, text: String }> = editsOfUnits(edits, units, keptUnits);
 		return switch CanonicalEdit.canonicalize(before, safe, false, plugin, opts) {
 			case Ok(safeText) if (safeText != before):
-				switch ask(safeText) {
+				switch ask(safeText, Complement) {
 					case Confirmed:
 						entry.source = safeText;
-						candidate.settled = rounds.length;
+						candidate.settled = rounds.spent.length;
 						// `OracleRejected` explicitly, not by defaulting: the cause is REQUIRED so
 						// that a future `Partial` cannot silently claim the compiler refused
 						// something it never saw. Here it is the truth — the full set was
@@ -954,7 +959,7 @@ final class FixVerifier {
 	 * for every `Ready` candidate, and null for a file the check answered no edit for.
 	 */
 	private static function judgePending(
-		pending: Array<PendingEntry>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+		pending: Array<PendingEntry>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
 	): Array<Null<EntryVerdict>> {
 		final candidates: Array<EntryCandidate> = [];
 		for (p in pending) switch p.prep {
@@ -962,7 +967,7 @@ final class FixVerifier {
 				candidates.push(candidate);
 			case _:
 		}
-		final judged: Array<EntryVerdict> = judgeBatch(candidates, plugin, write, rounds);
+		final judged: Array<EntryVerdict> = judgeBatch(candidates, plugin, write, rounds, Batch);
 		judgeCoupled(candidates, judged, plugin, write, rounds);
 		var next: Int = 0;
 		return [ for (p in pending) {
@@ -986,31 +991,31 @@ final class FixVerifier {
 	 * unavailable oracle leaves every file to `judgeAlone` — exactly that file-by-file pass.
 	 */
 	private static function judgeBatch(
-		candidates: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+		candidates: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds,
+		source: OracleRoundSource
 	): Array<EntryVerdict> {
 		final n: Int = candidates.length;
-		if (n < 2) return candidates.map(candidate -> judgeAlone(candidate, plugin, write, rounds));
+		if (n < 2) return candidates.map(candidate -> judgeAlone(candidate, plugin, write, rounds, source));
 		// A candidate the compiler already rejected in an earlier run is set aside before the batch is formed: it would
 		// fail the whole round and be blamed again, a compile spent to re-learn a recorded verdict.
 		final oracle: OracleProvider = OracleProviders.of(plugin);
 		final known: Array<Bool> = candidates.map(c -> oracle.recordedReject(c.verifying, c.entry.file, c.entry.source, c.fullText, false));
 		if (known.contains(true)) {
 			final open: Array<EntryCandidate> = [ for (i => c in candidates) if (!known[i]) c ];
-			final settled: Array<EntryVerdict> = judgeBatch(open, plugin, write, rounds);
+			final settled: Array<EntryVerdict> = judgeBatch(open, plugin, write, rounds, source);
 			var nextSettled: Int = 0;
-			return [ for (i => c in candidates) known[i] ? judgeAlone(c, plugin, write, rounds) : settled[nextSettled++] ];
+			return [ for (i => c in candidates) known[i] ? judgeAlone(c, plugin, write, rounds, Alone) : settled[nextSettled++] ];
 		}
 		final configs: Array<OracleConfig> = [];
 		for (candidate in candidates) {
 			write(candidate.entry.file, candidate.fullText);
 			configs.pushAllUnique(candidate.verifying);
 		}
-		rounds.push(n);
-		final outcome: OracleOutcome = OracleProviders.of(plugin).typecheckAll(configs, false);
+		final outcome: OracleOutcome = rounds.judge(source, n, OracleProviders.of(plugin).typecheckAll.bind(configs, false));
 		if (outcome.match(Confirmed)) {
 			for (candidate in candidates) {
 				candidate.entry.source = candidate.fullText;
-				candidate.settled = rounds.length;
+				candidate.settled = rounds.spent.length;
 			}
 			return [ for (_ in candidates) Applied ];
 		}
@@ -1019,7 +1024,7 @@ final class FixVerifier {
 		for (candidate in candidates) write(candidate.entry.file, candidate.entry.source);
 		return switch outcome {
 			case Rejected(errors): judgeRejected(candidates, errors, plugin, write, rounds);
-			case _: candidates.map(candidate -> judgeAlone(candidate, plugin, write, rounds));
+			case _: candidates.map(candidate -> judgeAlone(candidate, plugin, write, rounds, Alone));
 		};
 	}
 
@@ -1033,13 +1038,15 @@ final class FixVerifier {
 	 * halves. A set whose every candidate is blamed has an empty rest, so each file is judged alone.
 	 */
 	private static function judgeRejected(
-		candidates: Array<EntryCandidate>, errors: String, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+		candidates: Array<EntryCandidate>, errors: String, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
 	): Array<EntryVerdict> {
 		final blamed: Array<String> = LintFixSafePass.implicated(errors, candidates.map(candidate -> candidate.entry.file), []);
 		if (blamed.length == 0) return judgeHalves(candidates, plugin, write, rounds);
-		final clear: Array<EntryVerdict> = judgeBatch(candidates.filter(c -> !blamed.contains(c.entry.file)), plugin, write, rounds);
+		final clear: Array<EntryVerdict> = judgeBatch(
+			candidates.filter(c -> !blamed.contains(c.entry.file)), plugin, write, rounds, Cleared
+		);
 		final accused: Array<EntryVerdict> = [
-			for (candidate in candidates) if (blamed.contains(candidate.entry.file)) judgeAlone(candidate, plugin, write, rounds)
+			for (candidate in candidates) if (blamed.contains(candidate.entry.file)) judgeAlone(candidate, plugin, write, rounds, Alone)
 		];
 		var nextClear: Int = 0;
 		var nextAccused: Int = 0;
@@ -1051,11 +1058,11 @@ final class FixVerifier {
 	 * file are kept whole and only the ones holding one are split further.
 	 */
 	private static function judgeHalves(
-		candidates: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+		candidates: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
 	): Array<EntryVerdict> {
 		final half: Int = candidates.length >> 1;
-		final left: Array<EntryVerdict> = judgeBatch(candidates.slice(0, half), plugin, write, rounds);
-		return left.concat(judgeBatch(candidates.slice(half), plugin, write, rounds));
+		final left: Array<EntryVerdict> = judgeBatch(candidates.slice(0, half), plugin, write, rounds, Halving);
+		return left.concat(judgeBatch(candidates.slice(half), plugin, write, rounds, Halving));
 	}
 
 	/**
@@ -1075,7 +1082,7 @@ final class FixVerifier {
 	 */
 	private static function writerNarrowed(
 		entry: FileText, edits: Array<GroupedEdit>, message: String, plugin: GrammarPlugin, opts: Null<String>, usable: UsableCoverage,
-		excluded: Array<OracleExclusion>, write: (String, String) -> Void, rounds: Array<Int>
+		excluded: Array<OracleExclusion>, write: (String, String) -> Void, rounds: OracleRounds
 	): EntryVerdict {
 		final whole: EntryVerdict = Reverted(NotCanonical(message));
 		final units: Array<Array<Int>> = unitsOf(edits);
@@ -1173,7 +1180,7 @@ final class FixVerifier {
 	 */
 	private static function judgeCoupled(
 		candidates: Array<EntryCandidate>, verdicts: Array<EntryVerdict>, plugin: GrammarPlugin, write: (String, String) -> Void,
-		rounds: Array<Int>
+		rounds: OracleRounds
 	): Void {
 		final tried: Array<Bool> = [ for (_ in candidates) false ];
 		var progress: Bool = true;
@@ -1222,19 +1229,19 @@ final class FixVerifier {
 
 	/** Candidates written and typechecked as one: kept together when every configuration of any of them confirms, else put back. */
 	private static function judgeGroup(
-		group: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: Array<Int>
+		group: Array<EntryCandidate>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
 	): Bool {
 		final configs: Array<OracleConfig> = [];
 		for (c in group) {
 			write(c.entry.file, c.fullText);
 			configs.pushAllUnique(c.verifying);
 		}
-		rounds.push(group.length);
-		final confirmed: Bool = OracleProviders.of(plugin).typecheckAll(configs, false).match(Confirmed);
+		final confirmed: Bool = rounds.judge(Coupled, group.length, OracleProviders.of(plugin).typecheckAll.bind(configs, false))
+			.match(Confirmed);
 		for (c in group) {
 			if (confirmed) {
 				c.entry.source = c.fullText;
-				c.settled = rounds.length;
+				c.settled = rounds.spent.length;
 			} else {
 				write(c.entry.file, c.entry.source);
 			}

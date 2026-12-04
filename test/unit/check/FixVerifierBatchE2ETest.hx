@@ -3,6 +3,7 @@ package unit.check;
 import anyparse.check.Check;
 import anyparse.check.FixVerifier;
 import anyparse.check.LintConfig.OracleConfig;
+import anyparse.check.OracleRounds;
 import anyparse.check.RuleCategory;
 import anyparse.check.Severity;
 import anyparse.check.haxe.oracle.CompilerOracle;
@@ -103,7 +104,7 @@ final class FixVerifierBatchE2ETest extends Test {
 		Assert.isTrue(result.baseline.match(Confirmed), 'the oracle baseline must confirm — else the count is vacuous');
 		Assert.equals(4, result.applied.length);
 		Assert.equals(4, result.appliedEdits);
-		Assert.equals('[4]', Std.string(result.rounds), 'one round judged all four candidates');
+		Assert.equals('[4]', Std.string(result.rounds.map(round -> round.files)), 'one round judged all four candidates');
 		for (name in NAMES) Assert.notEquals(-1, File.getContent('$dir/$name.hx').indexOf('trace(2)'));
 		CliFixture.removeDir(dir);
 		#else
@@ -117,6 +118,7 @@ final class FixVerifierBatchE2ETest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-FIXVERIFY-BATCH-NO-BLAME')
+	@:killer('M-ROUND-SOURCE-CLEARED-AS-BATCH')
 	public function testARejectedSetKeepsTheFilesThatBuild(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -138,11 +140,15 @@ final class FixVerifierBatchE2ETest extends Test {
 		Assert.equals(sources[2], File.getContent('$dir/C.hx'), 'the failing file is byte-identical to its input');
 		for (name in ['A', 'B', 'D']) Assert.notEquals(-1, File.getContent('$dir/$name.hx').indexOf('trace("x")'));
 		Assert.equals(
-			'[4,3,1]', Std.string(result.rounds), 'the whole set, the three files the errors do not blame, then the blamed file alone'
+			'[4,3,1]', Std.string(result.rounds.map(round -> round.files)),
+			'the whole set, the three files the errors do not blame, then the blamed file alone'
 		);
 		Assert.equals(
-			', 3 oracle round(s) (candidate files per round: 4, 3, 1)', LintFixVerify.roundsTail(result.rounds),
-			'the summary clause the run prints for these rounds'
+			'[batch,cleared,alone]', Std.string(result.rounds.map(round -> round.source)), 'each round is tagged with why it was spent'
+		);
+		Assert.equals(
+			', 3 oracle round(s) (candidate files per round: 4, 3, 1; by source: batch 1, cleared 1, alone 1)',
+			LintFixVerify.roundsTail(result.rounds), 'the summary clause the run prints for these rounds, its counts summing to the total'
 		);
 		Assert.equals('', LintFixVerify.roundsTail([]), 'a run that spent no round prints nothing');
 		CliFixture.removeDir(dir);
@@ -172,7 +178,8 @@ final class FixVerifierBatchE2ETest extends Test {
 		Assert.equals(sources[0], File.getContent('$dir/A.hx'), 'a failing file is byte-identical to its input');
 		Assert.equals(sources[3], File.getContent('$dir/D.hx'), 'a failing file is byte-identical to its input');
 		Assert.equals(
-			'[4,2,1,1]', Std.string(result.rounds), 'the whole set, the two unblamed files as one batch, then each blamed file alone'
+			'[4,2,1,1]', Std.string(result.rounds.map(round -> round.files)),
+			'the whole set, the two unblamed files as one batch, then each blamed file alone'
 		);
 		CliFixture.removeDir(dir);
 		#else
@@ -207,7 +214,7 @@ final class FixVerifierBatchE2ETest extends Test {
 		Assert.equals('[$dir/B.hx,$dir/D.hx]', Std.string(result.reverted.map(r -> r.file)));
 		Assert.equals(sources[3], File.getContent('$dir/D.hx'), 'the second of the clashing pair is byte-identical to its input');
 		Assert.equals(
-			'[4,3,1,2,1,1,1]', Std.string(result.rounds),
+			'[4,3,1,2,1,1,1]', Std.string(result.rounds.map(round -> round.files)),
 			'the whole set, the three it does not blame (their clash is blamed on Main, so halves), then B alone'
 		);
 		CliFixture.removeDir(dir);
@@ -222,6 +229,7 @@ final class FixVerifierBatchE2ETest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-FIXVERIFY-BATCH-UNAVAILABLE-SPLITS')
+	@:killer('M-ROUND-SOURCE-COUNT-ONCE')
 	public function testAnUnavailableBatchJudgesEveryFileAlone(): Void {
 		#if (sys || nodejs)
 		final disk: Map<String, String> = [];
@@ -231,7 +239,7 @@ final class FixVerifierBatchE2ETest extends Test {
 			defines: [],
 			unavailable: 'no compiler in this test'
 		};
-		final rounds: Array<Int> = [];
+		final rounds: OracleRounds = new OracleRounds();
 		final verdicts: Array<String> = FixVerifier.judgeBatch([ for (name in NAMES) {
 			entry: { file: '$name.hx', source: plain(name) },
 			edits: [{ span: new Span(0, 0), text: '// x\n', group: null }],
@@ -240,9 +248,19 @@ final class FixVerifierBatchE2ETest extends Test {
 			verifying: [unavailable],
 			rejection: null,
 			settled: 0
-		} ], new HaxeQueryPlugin(), (file, text) -> disk[file] = text, rounds)
+		} ], new HaxeQueryPlugin(), (file, text) -> disk[file] = text, rounds, Batch)
 			.map(Std.string);
-		Assert.equals('[4,1,1,1,1]', Std.string(rounds), 'the batch round, then each file alone — no halves');
+		Assert.equals(
+			'[4,1,1,1,1]', Std.string(rounds.spent.map(round -> round.files)), 'the batch round, then each file alone — no halves'
+		);
+		Assert.equals(
+			'[batch,alone,alone,alone,alone]', Std.string(rounds.spent.map(round -> round.source)),
+			'a set the oracle could not judge sends each file alone'
+		);
+		Assert.equals(
+			', 5 oracle round(s) (candidate files per round: 4, 1x4; by source: batch 1, alone 4)', LintFixVerify.roundsTail(rounds.spent),
+			'each source counts every round it spent, so the counts add up to the total'
+		);
 		for (verdict in verdicts) Assert.equals('Reverted(OracleUnavailable(no compiler in this test))', verdict);
 		for (name in NAMES) Assert.equals(plain(name), disk['$name.hx'], 'every file is back at its input text');
 		#else
@@ -257,6 +275,7 @@ final class FixVerifierBatchE2ETest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-FIXVERIFY-BATCH-NO-SPLIT')
+	@:killer('M-ROUND-SOURCE-HALVING-AS-BATCH')
 	public function testErrorsBlamingNoCandidateJudgeTheSetInHalves(): Void {
 		#if (sys || nodejs)
 		if (!oracleWorks()) {
@@ -277,7 +296,14 @@ final class FixVerifierBatchE2ETest extends Test {
 		Assert.equals('[$dir/A.hx,$dir/B.hx,$dir/D.hx]', Std.string(result.applied));
 		Assert.equals('[$dir/C.hx]', Std.string([ for (r in result.reverted) r.file ]));
 		Assert.equals(sources[2], File.getContent('$dir/C.hx'), 'the failing file is byte-identical to its input');
-		Assert.equals('[4,2,2,1,1]', Std.string(result.rounds), 'the whole set, its two halves, then the files of the rejected half alone');
+		Assert.equals(
+			'[4,2,2,1,1]', Std.string(result.rounds.map(round -> round.files)),
+			'the whole set, its two halves, then the files of the rejected half alone'
+		);
+		Assert.equals(
+			'[batch,halving,halving,halving,halving]', Std.string(result.rounds.map(round -> round.source)),
+			'a half of one is still a halving round'
+		);
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
@@ -303,7 +329,10 @@ final class FixVerifierBatchE2ETest extends Test {
 		Assert.isTrue(result.baseline.match(Confirmed), 'the oracle baseline must confirm — else these negatives are vacuous');
 		Assert.equals(0, result.applied.length);
 		Assert.equals(3, result.reverted.length);
-		Assert.equals('[3,1,1,1]', Std.string(result.rounds), 'the whole set, then each blamed file alone — no round on the empty rest');
+		Assert.equals(
+			'[3,1,1,1]', Std.string(result.rounds.map(round -> round.files)),
+			'the whole set, then each blamed file alone — no round on the empty rest'
+		);
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');

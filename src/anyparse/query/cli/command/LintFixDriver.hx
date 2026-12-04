@@ -5,6 +5,7 @@ import anyparse.check.ConfigNotes;
 import anyparse.check.FixVerifier;
 import anyparse.check.LintConfig;
 import anyparse.check.Linter;
+import anyparse.check.OracleRounds;
 import anyparse.check.scan.DefiniteAssignmentGuard;
 import anyparse.core.PhaseTimings;
 import anyparse.query.CachingGrammarPlugin.ResolutionScope;
@@ -136,6 +137,8 @@ final class LintFixDriver {
 		// The edits each file took in the CURRENT safe round, so a round the net rolls back can take its own edits off
 		// the count — and only its own: the follow-up round clears it, since its revert restores the verified bytes.
 		final safeEditsOf: Map<String, Int> = [];
+		// Every typecheck the run spends on a candidate tree, tagged with why: the safe nets, the risky and the assisted phase.
+		final rounds: OracleRounds = new OracleRounds();
 
 		// The safe fixed-point loop, as a closure, because it runs TWICE: the risky and
 		// oracle-assisted phases below write AFTER it has finished, so without a second round
@@ -186,7 +189,7 @@ final class LintFixDriver {
 		cached.compilerFactsSettled();
 		final safePass: SafePassOutcome = PhaseTimings.measure(
 			'fix safe writes',
-			() -> commitSafeWrites(files, changedFiles, originalOf, coupled, oracle, oracles, created, trail, preWrite.baseline)
+			() -> commitSafeWrites(files, changedFiles, originalOf, coupled, oracle, oracles, created, trail, rounds, preWrite.baseline)
 		);
 		// WHICH configurations judged nothing, and why — named by every phase, and once per run:
 		// see `nameExclusions`. Printed as each phase learns them, so an aborting run names them
@@ -215,7 +218,8 @@ final class LintFixDriver {
 					split.risky, said, CliIo.stderr,
 					() ->
 						LintFixVerify.verifyRiskyFixes(
-							files, split.risky, cached, oracles, optsByFile, changedFiles, ledger, resolveConfig, applyEnablement, narrow
+							files, split.risky, cached, oracles, optsByFile, changedFiles, ledger, resolveConfig, applyEnablement, rounds,
+							narrow
 						)
 				)
 		);
@@ -237,7 +241,7 @@ final class LintFixDriver {
 					() ->
 						LintFixVerify.applyOracleAssistedFixes(
 							files, oracleAssisted, cached, oracles, optsByFile, changedFiles, resolveConfig, applyEnablement,
-							risky.coverage, ledger, narrow
+							risky.coverage, ledger, rounds, narrow
 						)
 				)
 		);
@@ -256,7 +260,7 @@ final class LintFixDriver {
 				active = list;
 				converge(maxPasses);
 				return fixedCount - before;
-			}, coupled, changedFiles, oracle, oracles, created, safeEditsOf, trail)
+			}, coupled, changedFiles, oracle, oracles, created, safeEditsOf, trail, rounds)
 		);
 		nameExclusions(named, followUp.excluded, oracle);
 		fixedCount -= settleRevert(followUp, safeEditsOf, changedFiles, files, originalOf, false);
@@ -268,7 +272,7 @@ final class LintFixDriver {
 		final capTail: String = hitCap ? ' (a round stopped at its $maxPasses-pass budget — re-run if more remain)' : '';
 		CliIo.stderr(
 			'${LintFixLedger.lintFixSummary(fixedCount, changedFiles.length, passes, reviewBudget)}$skipTail$capTail$baselineTail'
-			+ '$riskyTail$oracleTail${followUp.tail}\n'
+			+ '$riskyTail$oracleTail${followUp.tail}${LintFixVerify.roundsTail(rounds.spent)}\n'
 		);
 		// What the run did NOT fix, per rule. Its own block, not a tail on the line above, which is
 		// what every gate and doc quotes and stays one sentence. It also prints on a PRODUCTIVE
@@ -1169,7 +1173,7 @@ final class LintFixDriver {
 	private static function reconcileSafePass(
 		files: Array<{ file: String, source: String }>, changedFiles: Array<String>, originalOf: Map<String, String>,
 		coupled: Array<Array<String>>, pre: Null<OracleBaseline>, oracle: OracleProvider, oracles: Array<OracleConfig>,
-		created: Array<String>, trail: LintFixSafeTrail
+		created: Array<String>, trail: LintFixSafeTrail, rounds: OracleRounds
 	): SafePassOutcome {
 		if (pre == null || oracles.length == 0) return {
 			reverted: false,
@@ -1189,7 +1193,10 @@ final class LintFixDriver {
 		// with `-v`: the risky phase's coverage probe (`OracleCoverage.probedOnce`) asks about exactly this tree next, and a
 		// green `-v` compile answers it from the run's memo instead of compiling every configuration again
 		final decision: SafePassDecision = LintFixSafePass.classify(
-			resolved, LintFixSafePass.isConfirmed(resolved) ? oracle.typecheckAll(judging, true) : null
+			resolved,
+			LintFixSafePass.isConfirmed(resolved)
+				? rounds.judge(SafePass, changedFiles.length, oracle.typecheckAll.bind(judging, true))
+				: null
 		);
 		final errors: String = switch decision {
 			case Proceed: return {
@@ -1247,11 +1254,17 @@ final class LintFixDriver {
 		}
 		// The round's own bytes, taken before `narrow` rolls any of them back: a bisection probes subsets of THEM.
 		final fixedOf: Map<String, String> = sourceSnapshot(files);
+		// What narrowing has rolled back so far: each of its rounds judges only the files still at the round's bytes.
+		final narrowedBack: Array<String> = [];
 		final narrowing: SafePassNarrowing = LintFixSafePass.isolate(
-			LintFixSafePass.narrow(
-				errors, changedFiles, coupled, restore, oracle.typecheckAll.bind(judging, false), LintFixSafePass.NARROW_ROUNDS
-			),
-			changedFiles, coupled, trail.seat(changedFiles, coupled, originalOf, fixedOf, judging, oracle), trail.probesLeft()
+			LintFixSafePass.narrow(errors, changedFiles, coupled, (list: Array<String>) -> {
+				narrowedBack.pushAllUnique(list);
+				restore(list);
+			}, () -> {
+				final candidates: Int = changedFiles.count(file -> !narrowedBack.contains(file));
+				return rounds.judge(SafePass, candidates, oracle.typecheckAll.bind(judging, false));
+			}, LintFixSafePass.NARROW_ROUNDS),
+			changedFiles, coupled, trail.seat(changedFiles, coupled, originalOf, fixedOf, judging, oracle, rounds), trail.probesLeft()
 		);
 		// Every arm settles the same way, because an isolation probe may have left any written file at a candidate the
 		// oracle rejected: the files it blamed back whole, a split file at the text it kept, every other one at the round's
@@ -1310,7 +1323,7 @@ final class LintFixDriver {
 	private static function commitSafeWrites(
 		files: Array<{ file: String, source: String }>, changed: Array<String>, originalOf: Map<String, String>,
 		coupled: Array<Array<String>>, oracle: OracleProvider, oracles: Array<OracleConfig>, created: Array<String>,
-		trail: LintFixSafeTrail, ?pre: OracleBaseline
+		trail: LintFixSafeTrail, rounds: OracleRounds, ?pre: OracleBaseline
 	): SafePassOutcome {
 		// `pre` is the verdict a CREATING fix already forced before it wrote — reused rather than
 		// re-measured, because the tree it describes is the one before this run touched anything and
@@ -1319,7 +1332,7 @@ final class LintFixDriver {
 		// A created file is written again rather than skipped: a later pass may have EXTENDED it in
 		// memory only, and the write is idempotent where it did not.
 		CliIo.writeFiles([ for (entry in files) if (changed.contains(entry.file)) { path: entry.file, content: entry.source } ]);
-		return reconcileSafePass(files, changed, originalOf, coupled, baseline, oracle, oracles, created, trail);
+		return reconcileSafePass(files, changed, originalOf, coupled, baseline, oracle, oracles, created, trail, rounds);
 	}
 
 	/**
@@ -1341,7 +1354,8 @@ final class LintFixDriver {
 	private static function followUpRound(
 		files: Array<{ file: String, source: String }>, settledOf: Map<String, String>,
 		converge: (Array<{ file: String, source: String }>) -> Int, coupled: Array<Array<String>>, changedFiles: Array<String>,
-		oracle: OracleProvider, oracles: Array<OracleConfig>, created: Array<String>, editsOf: Map<String, Int>, trail: LintFixSafeTrail
+		oracle: OracleProvider, oracles: Array<OracleConfig>, created: Array<String>, editsOf: Map<String, Int>, trail: LintFixSafeTrail,
+		rounds: OracleRounds
 	): SafePassOutcome {
 		final quiet: SafePassOutcome = {
 			reverted: false,
@@ -1359,7 +1373,7 @@ final class LintFixDriver {
 		final rewritten: Array<String> = changedSince(files, verifiedOf).map(entry -> entry.file).concat(goneSince(files, verifiedOf));
 		if (rewritten.length == 0) return quiet;
 		changedFiles.pushAllUnique(rewritten);
-		final pass: SafePassOutcome = commitSafeWrites(files, rewritten, verifiedOf, coupled, oracle, oracles, created, trail);
+		final pass: SafePassOutcome = commitSafeWrites(files, rewritten, verifiedOf, coupled, oracle, oracles, created, trail, rounds);
 		// What the round KEPT: a file its net reverted is back at the verified bytes, so neither it nor its edits are counted —
 		// bar the edits a file the net only split kept.
 		var kept: Int = fixed + splitKept(pass);

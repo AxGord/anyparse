@@ -26,13 +26,17 @@ class OracleBatchRevertReasonTest extends Test {
 	}
 
 	/** A rejection that NAMES a candidate reverts that one and keeps the rest once the batch settles. */
+	@:pin('control')
+	@:killer('M-ASSISTED-ROUND-WAVE-SIZE')
 	public function testCompilerRejectedRevertsTheNamedFile(): Void {
 		#if (sys || nodejs)
 		final dir: String = makeDir(3);
 		final candidates: Array<{ file: String, before: String, after: String }> = batch(dir, 3);
+		final judged: Array<Int> = [];
 		final result = LintFixVerify.verifyOracleBatch(
-			candidates, oracles(dir), canned([Rejected('$dir/f1.hx:1: characters 1-2 : boom'), Confirmed])
+			candidates, oracles(dir), canned([Rejected('$dir/f1.hx:1: characters 1-2 : boom'), Confirmed], judged)
 		);
+		Assert.equals('[3,2]', Std.string(judged), 'each pass judges only the candidates not yet reverted');
 		Assert.equals('compiler rejected', result.reason);
 		Assert.same(['$dir/f1.hx'], result.reverted);
 		Assert.equals(2, result.applied.length);
@@ -122,9 +126,12 @@ class OracleBatchRevertReasonTest extends Test {
 
 	#if (sys || nodejs)
 	/** Canned verdicts, consumed one per typecheck; the last one repeats once the list runs out. */
-	private static function canned(outcomes: Array<OracleOutcome>): (Array<OracleConfig>) -> OracleOutcome {
+	private static function canned(
+		outcomes: Array<OracleOutcome>, ?judged: Array<Int>
+	): (configs: Array<OracleConfig>, candidates: Int) -> OracleOutcome {
 		var at: Int = 0;
-		return _ -> {
+		return (_, candidates) -> {
+			judged?.push(candidates);
 			final i: Int = at < outcomes.length ? at : outcomes.length - 1;
 			at++;
 			return outcomes[i];

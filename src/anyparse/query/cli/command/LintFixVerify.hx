@@ -16,6 +16,7 @@ import anyparse.runtime.Span;
 import anyparse.query.ExitCode.*;
 import anyparse.query.OracleProvider;
 import anyparse.util.Compare;
+import anyparse.check.OracleRounds;
 
 using anyparse.util.Arrays;
 using anyparse.util.Groups;
@@ -112,13 +113,13 @@ final class LintFixVerify {
 	public static function verifyRiskyFixes(
 		files: Array<{ file: String, source: String }>, riskyChecks: Array<Check>, cached: GrammarPlugin, oracles: Array<OracleConfig>,
 		optsByFile: Map<String, Null<String>>, changedFiles: Array<String>, ledger: Map<String, RuleFixOutcome>,
-		resolveConfig: (String) -> LintConfig, applyEnablement: Bool, ?narrow: (Array<Violation>) -> Array<Violation>
+		resolveConfig: (String) -> LintConfig, applyEnablement: Bool, rounds: OracleRounds, ?narrow: (Array<Violation>) -> Array<Violation>
 	): RiskyFixOutcome {
 		if (riskyChecks.length == 0) return quietRisky('');
 		if (oracles.length == 0)
 			return quietRisky(', ${riskyChecks.length} risky-fix rule(s) left report-only (no compiler oracle for this run)');
 		final verified: FixVerifyResult = FixVerifier.verify(
-			files, riskyChecks, cached, oracles, CliIo.writeFile, optsByFile, null, resolveConfig, applyEnablement, narrow
+			files, riskyChecks, cached, oracles, CliIo.writeFile, optsByFile, null, resolveConfig, applyEnablement, narrow, rounds
 		);
 		switch verified.baseline {
 			case Confirmed:
@@ -143,8 +144,7 @@ final class LintFixVerify {
 				// declined / excluded / bisect tails are each empty on an ordinary run, and spelled
 				// inline they push the segment past the line width.
 				final declinedClause: String = declinedTail(verified.declined) + notCanonicalTail(verified.notCanonical ?? []);
-				final clauses: String =
-					'$declinedClause${excludedTail(verified.excluded)}${bisectTail(verified.partials)}${roundsTail(verified.rounds)}';
+				final clauses: String = '$declinedClause${excludedTail(verified.excluded)}${bisectTail(verified.partials)}';
 				return {
 					tail: ', risky-fix verified: ${verified.applied.length} file(s) applied, ${verified.reverted.length}'
 						+ ' reverted to report-only$clauses',
@@ -286,24 +286,31 @@ final class LintFixVerify {
 	}
 
 	/**
-	 * `, N oracle round(s) (candidate files per round: 40, 20x2, 1x5)` — how many typechecks the per-file risky arms spent
-	 * and how many candidate files each judged at once, sizes descending; empty when none was spent.
+	 * `, N oracle round(s) (candidate files per round: 40, 20x2, 1x5; by source: batch 1, alone 5, halving 2)` — how many
+	 * typechecks the run spent on candidates, how many candidate files each judged at once (sizes descending) and how many
+	 * each `OracleRoundSource` spent (first-spent order, the counts summing to N); empty when none was spent.
 	 */
-	public static function roundsTail(rounds: Array<Int>): String {
+	public static function roundsTail(rounds: Array<OracleRound>): String {
 		if (rounds.length == 0) return '';
 		final sizes: Array<Int> = [];
 		final counts: Map<Int, Int> = [];
-		for (size in rounds) {
-			final seen: Null<Int> = counts[size];
-			if (seen == null) sizes.push(size);
-			counts[size] = (seen ?? 0) + 1;
+		final sources: Array<OracleRoundSource> = [];
+		final bySource: Map<String, Int> = [];
+		for (round in rounds) {
+			final seen: Null<Int> = counts[round.files];
+			if (seen == null) sizes.push(round.files);
+			counts[round.files] = (seen ?? 0) + 1;
+			final spent: Null<Int> = bySource[round.source];
+			if (spent == null) sources.push(round.source);
+			bySource[round.source] = (spent ?? 0) + 1;
 		}
 		sizes.sort((a, b) -> Compare.compareInt(b, a));
 		final parts: Array<String> = [ for (size in sizes) {
 			final times: Int = counts[size] ?? 0;
 			times == 1 ? '$size' : '${size}x$times';
 		} ];
-		return ', ${rounds.length} oracle round(s) (candidate files per round: ${parts.join(', ')})';
+		final tags: Array<String> = sources.map(source -> '$source ${bySource[source] ?? 0}');
+		return ', ${rounds.length} oracle round(s) (candidate files per round: ${parts.join(', ')}; by source: ${tags.join(', ')})';
 	}
 
 	/**
@@ -557,7 +564,8 @@ final class LintFixVerify {
 	public static function applyOracleAssistedFixes(
 		files: Array<{ file: String, source: String }>, oracleChecks: Array<Check>, plugin: GrammarPlugin, oracles: Array<OracleConfig>,
 		optsByFile: Map<String, Null<String>>, changedFiles: Array<String>, resolveConfig: (String) -> LintConfig, applyEnablement: Bool,
-		coverage: Array<ConfigCoverage>, ledger: Map<String, RuleFixOutcome>, ?narrow: (Array<Violation>) -> Array<Violation>
+		coverage: Array<ConfigCoverage>, ledger: Map<String, RuleFixOutcome>, rounds: OracleRounds,
+		?narrow: (Array<Violation>) -> Array<Violation>
 	): AssistedOutcome {
 		if (oracleChecks.length == 0) return { tail: '', appliedCount: 0, excluded: [] };
 		if (oracles.length == 0)
@@ -670,7 +678,7 @@ final class LintFixVerify {
 		// keeps its veto whether or not it could say so.
 		final applied: { tail: String, appliedCount: Int } = candidates.length == 0
 			? { tail: ', oracle-assisted: 0 applied', appliedCount: 0 }
-			: commitAssisted(compiler, candidates, measured.judging, files, changedFiles, editsPerFile);
+			: commitAssisted(compiler, candidates, measured.judging, files, changedFiles, editsPerFile, rounds);
 		return {
 			tail: applied.tail + refusedTail + declinedTail + excludedTail(excluded),
 			appliedCount: applied.appliedCount,
@@ -756,9 +764,11 @@ final class LintFixVerify {
 	 */
 	private static function commitAssisted(
 		compiler: OracleProvider, candidates: Array<{ file: String, before: String, after: String }>, oracles: Array<OracleConfig>,
-		files: Array<{ file: String, source: String }>, changedFiles: Array<String>, editsPerFile: Map<String, Int>
+		files: Array<{ file: String, source: String }>, changedFiles: Array<String>, editsPerFile: Map<String, Int>, rounds: OracleRounds
 	): { tail: String, appliedCount: Int } {
-		final result: OracleBatchResult = verifyOracleBatch(candidates, oracles, configs -> compiler.typecheckAll(configs, false));
+		final result: OracleBatchResult = verifyOracleBatch(
+			candidates, oracles, (configs, judged) -> rounds.judge(Assisted, judged, compiler.typecheckAll.bind(configs, false))
+		);
 		syncAppliedSources(files, candidates, result.applied);
 		var edits: Int = 0;
 		for (f in result.applied) {
@@ -949,7 +959,7 @@ final class LintFixVerify {
 	 */
 	public static function verifyOracleBatch(
 		candidates: Array<{ file: String, before: String, after: String }>, oracles: Array<OracleConfig>,
-		verdict: (Array<OracleConfig>) -> OracleOutcome
+		verdict: (configs: Array<OracleConfig>, candidates: Int) -> OracleOutcome
 	): OracleBatchResult {
 		// The oracle arrives as a parameter for the same reason `TypeOracle` is an interface: the
 		// three rollback CAUSES below are environment-shaped (a compiler that will not launch, an
@@ -963,7 +973,7 @@ final class LintFixVerify {
 		final maxPasses: Int = 6;
 		while (pass < maxPasses && !confirmed) {
 			pass++;
-			switch verdict(oracles) {
+			switch verdict(oracles, candidates.length - reverted.length) {
 				case Confirmed:
 					confirmed = true;
 				case Unavailable(_):
