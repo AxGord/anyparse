@@ -150,15 +150,25 @@ final class CasePatterns {
 	private static inline final PAIR_CHILD_COUNT: Int = 2;
 
 	/**
+	 * Whether `node` is a case pattern ELEMENT: one of the `case A, B:` alternatives a reader counts or
+	 * walks, as opposed to the expression a pattern wraps. The one answer to "is this node a case pattern
+	 * element" - a reader that walks or counts patterns asks here, a reader that needs the wrapped
+	 * expression keeps `RefShape.plainCasePatternKind`. A top-level `var x` capture
+	 * (`RefShape.casePatternBinderKinds`) is its own kind and not an element here.
+	 */
+	public static inline function isElement(node: QueryNode, shape: RefShape): Bool {
+		return node.kind == shape.plainCasePatternKind;
+	}
+
+	/**
 	 * The LEADING run of `branch`'s pattern children — the `case A, B:` alternatives. A top-level
 	 * `var x` capture projects as its own kind rather than through the plain wrapper, so both count.
 	 */
 	public static function patternRun(branch: QueryNode, shape: RefShape): Array<QueryNode> {
-		final plainKind: Null<String> = shape.plainCasePatternKind;
 		final binderKinds: Array<String> = shape.casePatternBinderKinds ?? [];
 		final out: Array<QueryNode> = [];
 		for (child in branch.children) {
-			if (child.kind != plainKind && !binderKinds.contains(child.kind)) break;
+			if (!isElement(child, shape) && !binderKinds.contains(child.kind)) break;
 			out.push(child);
 		}
 		return out;

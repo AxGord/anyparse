@@ -18350,6 +18350,30 @@
 			"find": "items.map(item -> separator + item).join('')",
 			"replace": "items.join('')",
 			"note": "the appended elements are glued to the last one with no separator"
+		},
+		{
+			"name": "M-ELEMENT-NEVER",
+			"type": "anyparse.query.CasePatterns",
+			"method": "isElement",
+			"find": "return node.kind == shape.plainCasePatternKind;",
+			"replace": "return false;",
+			"note": "no node is a case pattern element, so a plain pattern stops being one"
+		},
+		{
+			"name": "M-ELEMENT-ANY",
+			"type": "anyparse.query.CasePatterns",
+			"method": "isElement",
+			"find": "return node.kind == shape.plainCasePatternKind;",
+			"replace": "return true;",
+			"note": "every node is a case pattern element, so a default branch and a case branch read as one"
+		},
+		{
+			"name": "M-ELEMENT-BINDER",
+			"type": "anyparse.query.CasePatterns",
+			"method": "isElement",
+			"find": "return node.kind == shape.plainCasePatternKind;",
+			"replace": "return node.kind == shape.plainCasePatternKind || (shape.casePatternBinderKinds ?? []).contains(node.kind);",
+			"note": "a top-level var capture reads as a pattern element, so the run and the element test no longer differ"
 		}
 	]
 }

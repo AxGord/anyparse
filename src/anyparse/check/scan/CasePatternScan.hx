@@ -39,7 +39,6 @@ typedef CaseSeams = {
 	final switchKinds: Array<String>;
 	final caseBranchKind: String;
 	final defaultBranchKind: Null<String>;
-	final plainCasePatternKind: String;
 	final wildcardPatternName: String;
 	final identKind: String;
 	final parenKind: String;
@@ -222,7 +221,6 @@ final class CasePatternScan {
 			switchKinds: switchKinds,
 			caseBranchKind: caseBranchKind,
 			defaultBranchKind: shape.defaultBranchKind,
-			plainCasePatternKind: plainKind,
 			wildcardPatternName: wildcard,
 			identKind: shape.identKind,
 			parenKind: parenKind,

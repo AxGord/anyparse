@@ -1340,7 +1340,7 @@ final class NullFlow {
 		if (branch.children.length == 0) return false;
 		if (caseGuard(branch, ctx) != null) return false;
 		final pattern: QueryNode = branch.children[0];
-		return pattern.kind == ctx.plainCasePatternKind && CasePatterns.isWildcard(pattern, ctx.shape);
+		return CasePatterns.isElement(pattern, ctx.shape) && CasePatterns.isWildcard(pattern, ctx.shape);
 	}
 
 	/**
@@ -1634,7 +1634,7 @@ final class NullFlow {
 		}
 		if (node.kind == ctx.caseBranchKind && node.children.length > 0) for (i in 0...node.children.length) {
 			final c: QueryNode = node.children[i];
-			if (i == 0 || c.kind == ctx.plainCasePatternKind)
+			if (i == 0 || CasePatterns.isElement(c, ctx.shape))
 				for (n in BinderScan.casePatternNames(c, ctx.plainCasePatternKind, ctx.binderKinds)) add(n);
 		}
 		return out;

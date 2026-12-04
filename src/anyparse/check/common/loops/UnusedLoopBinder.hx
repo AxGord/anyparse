@@ -4,6 +4,7 @@ import anyparse.check.Check.DefaultOff;
 import anyparse.check.common.loops.ValueIterationProof.ValueIteration;
 import anyparse.check.scan.NativeCodeScan;
 import anyparse.query.CanonicalEdit;
+import anyparse.query.CasePatterns;
 import anyparse.query.CondRegionScan;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberReach;
@@ -19,72 +20,70 @@ import anyparse.query.TypeInfoProvider;
 /** The grammar seams the check reads. */
 private typedef Seams = {
 
-	var shape: RefShape;
-	var loopKinds: Array<String>;
-	var valueBinderKinds: Array<String>;
-	var opaqueKinds: Array<String>;
+	final shape: RefShape;
+	final loopKinds: Array<String>;
+	final valueBinderKinds: Array<String>;
+	final opaqueKinds: Array<String>;
 
 	/** The kinds whose subtree's mention of a name counts as a read however the tree resolves it. */
-	var hazardKinds: Array<String>;
+	final hazardKinds: Array<String>;
 
 	/** The case-branch kind and the kind each of its patterns projects as; either unset leaves no pattern exempt. */
-	var caseBranchKind: Null<String>;
-
-	var plainPatternKind: Null<String>;
+	final caseBranchKind: Null<String>;
 
 };
 
 /** The per-file facts every gate reads. */
 private typedef FileCtx = {
 
-	var root: QueryNode;
-	var source: String;
-	var file: String;
-	var s: Seams;
-	var plugin: GrammarPlugin;
+	final root: QueryNode;
+	final source: String;
+	final file: String;
+	final s: Seams;
+	final plugin: GrammarPlugin;
 
 	/** Comments, regexes and non-interpolating literals — bytes that can neither bind nor read a name. */
-	var inert: Array<Span>;
+	final inert: Array<Span>;
 
-	var comments: Array<Span>;
+	final comments: Array<Span>;
 
 	/** The file's lexical regions: a comment gate over header text reads these, so a `//` in a string is no comment. */
-	var regions: Array<LexRegion>;
+	final regions: Array<LexRegion>;
 
 	/** Every string literal; an occurrence inside one that is not inert sits in an interpolating literal. */
-	var strings: Array<Span>;
+	final strings: Array<Span>;
 
 	/** Structure field names (`{ i: 1 }`, `{ i:Int }`): a label reachable only through a receiver, never a read. */
-	var fieldNames: Array<Span>;
+	final fieldNames: Array<Span>;
 
 	/** Every case pattern (see `collectPatternSpans`). */
-	var patterns: Array<Span>;
+	final patterns: Array<Span>;
 
-	var fold: Null<StringFoldSupport>;
-	var index: () -> Null<SymbolIndex>;
-	var types: () -> Map<Int, String>;
-	var importMap: () -> Map<String, String>;
-	var claimer: () -> Null<(decl: QueryNode, forNode: QueryNode, scope: QueryNode) -> Bool>;
+	final fold: Null<StringFoldSupport>;
+	final index: () -> Null<SymbolIndex>;
+	final types: () -> Map<Int, String>;
+	final importMap: () -> Map<String, String>;
+	final claimer: () -> Null<(decl: QueryNode, forNode: QueryNode, scope: QueryNode) -> Bool>;
 
 };
 
 /** One unread binder: the span reported and the edit that unbinds it. */
 private typedef Candidate = {
 
-	var span: Span;
-	var message: String;
-	var edit: FixEdit;
+	final span: Span;
+	final message: String;
+	final edit: FixEdit;
 
 	/** The rename a DROP falls back to when the report pass did not prove it; null for a rename. */
-	var fallback: Null<FixEdit>;
+	final fallback: Null<FixEdit>;
 
 	/** The loop a map key's drop asks `MemberReach` about before it is made; null for any other finding. */
-	var keyed: Null<KeyedLoop>;
+	final keyed: Null<KeyedLoop>;
 
 };
 
 /** A key-value loop over a map: its iterable and the body whose reach decides whether the key may go. */
-private typedef KeyedLoop = { var iterable: QueryNode; var body: Span; };
+private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 
 /**
  * Flags a `for` loop binder that nothing in the loop body reads, and renames it to the wildcard:
@@ -205,8 +204,7 @@ final class UnusedLoopBinder extends RuleBase implements DefaultOff {
 			valueBinderKinds: shape.iterationValueBinderKinds ?? [],
 			opaqueKinds: opaqueKinds,
 			hazardKinds: hazardKinds,
-			caseBranchKind: shape.caseBranchKind,
-			plainPatternKind: shape.plainCasePatternKind
+			caseBranchKind: shape.caseBranchKind
 		};
 	}
 
@@ -260,7 +258,7 @@ final class UnusedLoopBinder extends RuleBase implements DefaultOff {
 	private static function collectPatternSpans(node: QueryNode, s: Seams, out: Array<Span>): Void {
 		if (node.kind == s.caseBranchKind) for (c in node.children) {
 			final span: Null<Span> = c.span;
-			if (c.kind == s.plainPatternKind && span != null) out.push(span);
+			if (CasePatterns.isElement(c, s.shape) && span != null) out.push(span);
 		}
 		for (c in node.children) collectPatternSpans(c, s, out);
 	}

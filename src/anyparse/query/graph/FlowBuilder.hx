@@ -250,9 +250,8 @@ final class FlowBuilder {
 	/** The index of the first statement of an arm: past its patterns and its guard, a parenthesized child right after them. */
 	private function bodyStart(arm: QueryNode): Int {
 		var from: Int = 0;
-		final pattern: Null<String> = _shape.plainCasePatternKind;
-		if (arm.kind != _shape.defaultBranchKind && pattern != null) {
-			while (from < arm.children.length && arm.children[from].kind == pattern) from++;
+		if (arm.kind != _shape.defaultBranchKind) {
+			while (from < arm.children.length && CasePatterns.isElement(arm.children[from], _shape)) from++;
 			if (from > 0 && from < arm.children.length && arm.children[from].kind == _shape.parenKind) from++;
 		}
 		return from;
@@ -262,7 +261,7 @@ final class FlowBuilder {
 	private function catchesAll(arm: QueryNode): Bool {
 		if (arm.kind == _shape.defaultBranchKind) return true;
 		final first: Null<QueryNode> = arm.children[0];
-		if (first == null || first.kind != _shape.plainCasePatternKind) return false;
+		if (first == null || !CasePatterns.isElement(first, _shape)) return false;
 		final guarded: Bool = bodyStart(arm) > 1 && arm.children[1].kind == _shape.parenKind;
 		return !guarded && CasePatterns.isWildcard(first, _shape);
 	}

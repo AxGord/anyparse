@@ -309,7 +309,7 @@ final class EmptyCaseArm extends RuleBase {
 		if (bound == null) return true;
 		for (binder in bound) if (binder.whole) return true;
 		final run: Array<QueryNode> = CasePatternScan.patternRun(seams, branch);
-		return run.exists(pattern -> pattern.kind == seams.plainCasePatternKind && CasePatterns.isWildcard(pattern, seams.shape));
+		return run.exists(pattern -> CasePatterns.isElement(pattern, seams.shape) && CasePatterns.isWildcard(pattern, seams.shape));
 	}
 
 	/**

@@ -445,6 +445,14 @@ class CollapseNestedSwitchCheckTest extends Test {
 		Assert.equals(0, violations(swExpr(nest('P(a, b)', "tap(b, '$a')", 'case Q: p();${INNER_LABEL}case _: r();'))).length);
 	}
 
+	/** An inner arm binding a name the outer pattern binds in another slot is refused: the splice would bind it twice. */
+	@:pin('control')
+	@:killer('M-COLLAPSE-BINDERS-COLLIDE')
+	public function testInnerBinderCollidingWithOuterSlotNotFlagged(): Void {
+		final arms: String = 'case Q(a): z();${INNER_LABEL}case _:';
+		Assert.equals(0, violations(sw(nest('P(a, b)', 'b', arms) + EMPTY_TAIL)).length);
+	}
+
 	/** An outer arm labelled `case <label>:` whose ONLY statement is `switch <binder> { <arms> }`. */
 	private inline function nest(label: String, binder: String, arms: String): String {
 		return nestWith(label, '\n\t\t\t\t', binder, arms);

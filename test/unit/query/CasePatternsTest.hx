@@ -11,7 +11,8 @@ using anyparse.util.Arrays;
  * `CasePatterns.isWildcard` is the one answer to "is this case pattern the whole-pattern `_`": the
  * plain pattern whose only child is the wildcard identifier. `_` inside a constructor argument or an
  * or-pattern side does not make the whole pattern the wildcard, and a guard is a sibling the
- * predicate never sees.
+ * predicate never sees. `CasePatterns.isElement` is the one answer to "is this node a case pattern
+ * element": the wrapper a `case A, B:` label counts and walks, never a `var x` capture of the run.
  */
 class CasePatternsTest extends Test {
 
@@ -49,6 +50,32 @@ class CasePatternsTest extends Test {
 		final branch: QueryNode = armOf('default:', shape.defaultBranchKind);
 		Assert.equals(0, branch.children.length);
 		Assert.isFalse(CasePatterns.isWildcard(branch, shape));
+	}
+
+	@:pin('control')
+	@:killer('M-ELEMENT-NEVER')
+	public function testPlainPatternIsAnElement(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		final run: Array<QueryNode> = CasePatterns.patternRun(armOf('case x: 0;', shape.caseBranchKind), shape);
+		Assert.equals(1, run.length);
+		Assert.isTrue(CasePatterns.isElement(run[0], shape));
+	}
+
+	@:pin('control')
+	@:killer('M-ELEMENT-ANY')
+	public function testNodeThatIsNoPatternIsNotAnElement(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		Assert.isFalse(CasePatterns.isElement(armOf('default:', shape.defaultBranchKind), shape));
+		Assert.isFalse(CasePatterns.isElement(armOf('case x: 0;', shape.caseBranchKind), shape));
+	}
+
+	@:pin('control')
+	@:killer('M-ELEMENT-BINDER')
+	public function testVarCaptureIsInTheRunButNoElement(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		final run: Array<QueryNode> = CasePatterns.patternRun(armOf('case var y: 0;', shape.caseBranchKind), shape);
+		Assert.equals(1, run.length);
+		Assert.isFalse(CasePatterns.isElement(run[0], shape));
 	}
 
 	private static function wildcardAt(arm: String): Bool {

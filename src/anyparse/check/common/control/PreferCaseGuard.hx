@@ -2,6 +2,7 @@ package anyparse.check.common.control;
 
 import anyparse.check.Check.RiskyFix;
 import anyparse.query.CanonicalEdit;
+import anyparse.query.CasePatterns;
 import anyparse.query.FormatConfigDiscovery;
 import anyparse.query.IndexScope;
 import anyparse.query.MemberKinds;
@@ -46,7 +47,7 @@ private typedef Seams = {
 
 	final switchKinds: Array<String>;
 	final caseBranchKind: String;
-	final plainCasePatternKind: String;
+	final shape: RefShape;
 	final parenKind: String;
 	final ifKinds: Array<String>;
 	final blockStmtKind: String;
@@ -320,7 +321,7 @@ final class PreferCaseGuard extends RuleBase implements RiskyFix {
 		final kids: Array<QueryNode> = branch.children;
 		final patterns: Array<QueryNode> = [];
 		var at: Int = 0;
-		while (at < kids.length && kids[at].kind == scan.seams.plainCasePatternKind) {
+		while (at < kids.length && CasePatterns.isElement(kids[at], scan.seams.shape)) {
 			patterns.push(kids[at]);
 			at++;
 		}
@@ -550,7 +551,7 @@ final class PreferCaseGuard extends RuleBase implements RiskyFix {
 			: {
 				switchKinds: switchKinds,
 				caseBranchKind: caseBranchKind,
-				plainCasePatternKind: plainKind,
+				shape: shape,
 				parenKind: parenKind,
 				ifKinds: ifKinds,
 				blockStmtKind: blockStmtKind,

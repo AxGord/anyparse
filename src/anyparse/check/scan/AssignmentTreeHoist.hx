@@ -23,7 +23,6 @@ typedef TreeSeams = {
 	var assignKind: String;
 	var caseBranchKind: String;
 	var defaultBranchKind: String;
-	var plainCasePatternKind: String;
 	var parenKind: String;
 	var ifKinds: Null<Array<String>>;
 	var switchKinds: Null<Array<String>>;
@@ -125,7 +124,6 @@ final class AssignmentTreeHoist {
 			assignKind: assignKind,
 			caseBranchKind: caseBranchKind,
 			defaultBranchKind: defaultBranchKind,
-			plainCasePatternKind: plainCasePatternKind,
 			parenKind: parenKind,
 			ifKinds: shape.ifStatementKinds,
 			switchKinds: shape.switchKinds,
@@ -455,7 +453,7 @@ final class AssignmentTreeHoist {
 	public static function armBody(branch: QueryNode, s: TreeSeams): Null<QueryNode> {
 		final guard: Null<QueryNode> = caseGuard(branch, s);
 		var body: Null<QueryNode> = null;
-		for (c in branch.children) if (c.kind != s.plainCasePatternKind && c != guard) {
+		for (c in branch.children) if (!CasePatterns.isElement(c, s.shape) && c != guard) {
 			if (body != null) return null;
 			body = c;
 		}
@@ -481,7 +479,7 @@ final class AssignmentTreeHoist {
 		if (branch.kind == s.defaultBranchKind) return true;
 		if (branch.kind != s.caseBranchKind || branch.children.length == 0 || caseGuard(branch, s) != null) return false;
 		final pattern: QueryNode = branch.children[0];
-		return pattern.kind == s.plainCasePatternKind && CasePatterns.isWildcard(pattern, s.shape);
+		return CasePatterns.isElement(pattern, s.shape) && CasePatterns.isWildcard(pattern, s.shape);
 	}
 
 	/** The `case <pattern> [if <guard>]` header source of an arm (`default` for a default arm), or null. */
@@ -632,7 +630,7 @@ final class AssignmentTreeHoist {
 	 */
 	private static function isEmptyArm(branch: QueryNode, s: TreeSeams): Bool {
 		final guard: Null<QueryNode> = caseGuard(branch, s);
-		return branch.children.foreach(c -> c.kind == s.plainCasePatternKind || c == guard);
+		return branch.children.foreach(c -> CasePatterns.isElement(c, s.shape) || c == guard);
 	}
 
 	/**
@@ -679,7 +677,7 @@ final class AssignmentTreeHoist {
 	/** The last pattern wrapper child of a case branch (the tail of a comma-alternative list). */
 	private static function lastPattern(branch: QueryNode, s: TreeSeams): Null<QueryNode> {
 		var last: Null<QueryNode> = null;
-		for (c in branch.children) if (c.kind == s.plainCasePatternKind) last = c;
+		for (c in branch.children) if (CasePatterns.isElement(c, s.shape)) last = c;
 		return last;
 	}
 

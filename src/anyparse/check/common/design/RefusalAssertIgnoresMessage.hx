@@ -6,6 +6,7 @@ import anyparse.check.Check.FileGated;
 import anyparse.check.Check.NoAutofix;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.scan.CasePatternScan;
+import anyparse.query.CasePatterns;
 import anyparse.query.NodeShape;
 import anyparse.query.SymbolIndex;
 
@@ -112,7 +113,8 @@ final class RefusalAssertIgnoresMessage extends RuleBase implements ConfigAware 
 
 	/** The refusal constructor `pattern` extracts, or null when it is no call of one. */
 	private static function refusalOf(seams: CaseSeams, pattern: QueryNode, refusals: Array<String>): Null<String> {
-		final inner: QueryNode = pattern.kind == seams.plainCasePatternKind && pattern.children.length == 1 ? pattern.children[0] : pattern;
+		final inner: QueryNode = CasePatterns.isElement(pattern, seams.shape) && pattern.children.length == 1
+			? pattern.children[0] : pattern;
 		if (inner.kind != seams.callKind || inner.children.length == 0) return null;
 		final path: Array<String> = NodeShape.calleePath(inner.children[0], seams.fieldAccessKind, seams.identKind);
 		final last: Null<String> = path.length == 0 ? null : path[path.length - 1];

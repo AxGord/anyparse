@@ -122,7 +122,6 @@ private typedef Seams = {
 
 	final caseBranchKind: String;
 	final defaultBranchKind: Null<String>;
-	final plainCasePatternKind: String;
 	final wildcardPatternName: String;
 	final identKind: String;
 	final parenKind: String;
@@ -510,7 +509,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		if (read.contains(seams.wildcardPatternName)) return false;
 		final bound: Array<String> = [];
 		boundNames(seams, pat, binderNode, bound);
-		for (innerArm in innerArms) for (kid in innerArm.children) if (kid.kind == seams.plainCasePatternKind) {
+		for (innerArm in innerArms) for (kid in innerArm.children) if (CasePatterns.isElement(kid, seams.shape)) {
 			if (MemberKinds.subtreeContainsAnyKind(kid, seams.extractorKinds)) return false;
 			boundNames(seams, kid, binderNode, bound);
 		}
@@ -772,7 +771,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		final outer: Array<String> = [];
 		boundNames(seams, pat, binderNode, outer);
 		if (outer.length == 0) return false;
-		for (innerArm in innerArms) for (kid in innerArm.children) if (kid.kind == seams.plainCasePatternKind) {
+		for (innerArm in innerArms) for (kid in innerArm.children) if (CasePatterns.isElement(kid, seams.shape)) {
 			final inner: Array<String> = [];
 			boundNames(seams, kid, binderNode, inner);
 			for (name in inner) if (outer.contains(name)) return true;
@@ -800,7 +799,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 	/** The length of `kids`' LEADING run of case-pattern wrappers. */
 	private static function patternRunLength(seams: Seams, kids: Array<QueryNode>): Int {
 		var run: Int = 0;
-		while (run < kids.length && kids[run].kind == seams.plainCasePatternKind) run++;
+		while (run < kids.length && CasePatterns.isElement(kids[run], seams.shape)) run++;
 		return run;
 	}
 
@@ -831,7 +830,6 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 				switchStatementKinds: shape.switchStatementKinds ?? [],
 				caseBranchKind: caseBranchKind,
 				defaultBranchKind: shape.defaultBranchKind,
-				plainCasePatternKind: plainKind,
 				wildcardPatternName: wildcard,
 				identKind: shape.identKind,
 				parenKind: parenKind,

@@ -4,6 +4,7 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.scan.CasePatternScan;
+import anyparse.query.CasePatterns;
 import anyparse.query.MemberKinds;
 import anyparse.query.SymbolIndex;
 
@@ -202,7 +203,7 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 
 	/** The or-pattern `pattern` wraps DIRECTLY, or null when it wraps anything else. */
 	private static function orRootOf(seams: SeparatorSeams, pattern: QueryNode): Null<QueryNode> {
-		if (pattern.kind != seams.scan.plainCasePatternKind || pattern.children.length != PATTERN_CHILD_COUNT) return null;
+		if (!CasePatterns.isElement(pattern, seams.scan.shape) || pattern.children.length != PATTERN_CHILD_COUNT) return null;
 		final root: QueryNode = pattern.children[0];
 		return root.kind == seams.orPatternKind ? root : null;
 	}
@@ -216,7 +217,7 @@ final class CasePatternSeparator extends RuleBase implements DefaultOff implemen
 		final run: Array<QueryNode> = CasePatternScan.patternRun(seams.scan, branch);
 		if (run.length < MIN_ALTERNATIVE_COUNT) return false;
 		for (pattern in run) {
-			if (pattern.kind != seams.scan.plainCasePatternKind || pattern.children.length != PATTERN_CHILD_COUNT) return false;
+			if (!CasePatterns.isElement(pattern, seams.scan.shape) || pattern.children.length != PATTERN_CHILD_COUNT) return false;
 			if (!joinable(seams, pattern.children[0], true)) return false;
 		}
 		return true;

@@ -214,7 +214,7 @@ final class PreferNullCoalescing extends RuleBase implements RiskyFix implements
 		if (switchKinds == null || metaName == null || !switchKinds.contains(subject.kind)) return false;
 		var patterns: Int = 0;
 		for (arm in subject.children) if (arm.kind == shape.caseBranchKind) for (p in arm.children) {
-			if (p.kind == shape.plainCasePatternKind && !CasePatterns.isWildcard(p, shape)) patterns++;
+			if (CasePatterns.isElement(p, shape) && !CasePatterns.isWildcard(p, shape)) patterns++;
 		}
 		return patterns >= 2 && TypeResolver.nullSafetyActiveAt(root, site, metaName, shape.nullSafetyDisableArg);
 	}

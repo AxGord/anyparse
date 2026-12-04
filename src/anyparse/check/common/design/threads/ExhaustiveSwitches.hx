@@ -3,6 +3,7 @@ package anyparse.check.common.design.threads;
 import anyparse.check.common.design.threads.FieldWrites.FieldWriteSite;
 import anyparse.check.common.design.threads.HeldTrees.HeldDecl;
 import anyparse.query.CallGraph;
+import anyparse.query.CasePatterns;
 import anyparse.query.NodeShape;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
@@ -137,9 +138,7 @@ final class ExhaustiveSwitches {
 	private function catchAll(branch: QueryNode): Bool {
 		if (branch.kind == _shape.defaultBranchKind) return true;
 		final pattern: Null<QueryNode> = branch.kind == _shape.caseBranchKind && branch.children.length > 0 ? branch.children[0] : null;
-		return pattern != null && pattern.kind == _shape.plainCasePatternKind && pattern.children.length == 1
-			&& pattern.children[0].kind == _shape.identKind
-			&& pattern.children[0].name == '_';
+		return pattern != null && CasePatterns.isElement(pattern, _shape) && CasePatterns.isWildcard(pattern, _shape);
 	}
 
 	/** The bare names the patterns of the case `branch` match, its guard-free `Plain` patterns only. */
@@ -280,7 +279,7 @@ final class ExhaustiveSwitches {
 	private function guarded(branch: QueryNode): Bool {
 		final kids: Array<QueryNode> = branch.children;
 		var at: Int = 0;
-		while (at < kids.length && kids[at].kind == _shape.plainCasePatternKind) at++;
+		while (at < kids.length && CasePatterns.isElement(kids[at], _shape)) at++;
 		return at < kids.length && kids[at].kind == _shape.parenKind;
 	}
 
