@@ -2,6 +2,7 @@ package unit.check.haxe.facts;
 
 import anyparse.check.haxe.facts.TypedFactsCache;
 import anyparse.check.haxe.oracle.OracleRunMemo;
+import anyparse.core.FileLines;
 import anyparse.query.ReachLiveness.ReachConfiguration;
 
 /** A fixture directory and its one configuration. */
@@ -103,17 +104,21 @@ final class TypedFactsCacheTest extends Test {
 			}
 		};
 		final hashed: TypedFactsKey = { key: 'a', base: fixture.dir, hashed: [file => 'h'] };
-		TypedFactsCache.store(fixture.oracle, hashed, { key: 'b', base: fixture.dir, hashed: [file => 'h'] }, 'facts', ridden);
+		final facts: String = '${fixture.dir}/facts.jsonl';
+		sys.io.File.saveContent(facts, 'facts\n');
+		TypedFactsCache.store(fixture.oracle, hashed, { key: 'b', base: fixture.dir, hashed: [file => 'h'] }, facts, ridden);
 		Assert.isFalse(sys.FileSystem.exists(TypedFactsCache.recordFile(fixture.oracle)), 'the input moved during the compile');
 		TypedFactsCache.store(
 			fixture.oracle, { key: 'a', base: fixture.dir, hashed: [] }, { key: 'a', base: fixture.dir, hashed: [] },
-			'facts', ridden
+			facts, ridden
 		);
 		Assert.isFalse(sys.FileSystem.exists(TypedFactsCache.recordFile(fixture.oracle)), 'the compile parsed a file the key did not hash');
-		TypedFactsCache.store(fixture.oracle, hashed, hashed, 'facts', ridden);
+		TypedFactsCache.store(fixture.oracle, hashed, hashed, facts, ridden);
 		final stored: Null<TypedFactsStored> = TypedFactsCache.load(fixture.oracle, hashed);
 		Assert.notNull(stored);
-		if (stored != null) Assert.equals('facts', TypedFactsCache.dump(fixture.oracle, stored));
+		final lines: Null<FileLines> = stored == null ? null : TypedFactsCache.dump(fixture.oracle, stored);
+		Assert.same(['facts'], lines == null ? null : [ for (line in lines) line ]);
+		lines?.close();
 		Assert.isNull(TypedFactsCache.load(fixture.oracle, { key: 'c', base: fixture.dir, hashed: [file => 'h'] }));
 		remove(fixture);
 		#else

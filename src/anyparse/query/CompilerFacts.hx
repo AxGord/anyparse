@@ -16,10 +16,11 @@ using anyparse.util.Groups;
 using Lambda;
 
 /**
- * One compile's facts as `TypedFactsProbe` wrote them: the configuration's `name`, the JSON Lines `text`, and `file`,
- * which maps a path as the compiler spelled it to the key the table files it under.
+ * One compile's facts as `TypedFactsProbe` wrote them: the configuration's `name`, the JSON Lines `text` (a string, or the
+ * file they were written to, read a line at a time), and `file`, which maps a path as the compiler spelled it to the key
+ * the table files it under.
  */
-typedef FactsDump = { final name: String; final text: String; final file: (String) -> String; }
+typedef FactsDump = { final name: String; final text: DumpText; final file: (String) -> String; }
 
 /** Where a fact sits: the table's key of its file, and its range in anyparse `Span` units. */
 typedef FactPos = { final file: String; final span: Span; }
@@ -844,19 +845,9 @@ final class CompilerFacts {
 
 	/** Add one configuration's facts; a dump that is not a complete facts file joins `dropped` instead. */
 	public function add(dump: FactsDump): Void {
-		final lines: Array<String> = dump.text.split('\n');
-		while (lines.length > 0 && lines[lines.length - 1] == '') lines.pop();
-		if (lines.length < 2 || !lines[0].startsWith('{"k":"facts","v":1,') || !lines[lines.length - 1].startsWith('{"k":"end"')) {
-			dropped.push({ name: dump.name, reason: 'its facts file is not complete' });
-			return;
-		}
-		// a record this reader does not know may say what a fact it reads leaves out: the file is of another version
-		final unknown: Null<String> = lines.find(l -> !RECORD_KINDS.contains(recordKind(l)));
-		if (unknown != null) {
-			dropped.push({
-				name: dump.name,
-				reason: 'its facts file holds a record of the kind `${recordKind(unknown)}`, which no reader here knows'
-			});
+		final refused: Null<String> = refusal(dump.text);
+		if (refused != null) {
+			dropped.push({ name: dump.name, reason: refused });
 			return;
 		}
 		_byOwner = null;
@@ -866,7 +857,7 @@ final class CompilerFacts {
 		configurations.push(dump.name);
 		targets.push(null);
 
-		for (raw in lines) {
+		for (raw in dump.text.lines()) {
 			final line: String = FactText.detached(raw);
 			if (line.startsWith('{"k":"node"')) {
 				addNode(line, index, dump);
@@ -1267,6 +1258,35 @@ final class CompilerFacts {
 		final head: String = '{"k":"';
 		final end: Int = line.indexOf('"', head.length);
 		return line.startsWith(head) && end > 0 ? line.substring(head.length, end) : '';
+	}
+
+	/**
+	 * Why the table must not read `text`, null when it may: a dump with no head or no end record is not complete, and one
+	 * holding a record of a kind no reader here knows is of another version. Its lines are read once, before anything is
+	 * filed, so a refused dump leaves the table as it was; empty lines after the end record are no record.
+	 */
+	private static function refusal(text: DumpText): Null<String> {
+		var first: Null<String> = null;
+		var last: String = '';
+		var records: Int = 0;
+		var blanks: Int = 0;
+		var unknown: Null<String> = null;
+		for (line in text.lines()) {
+			first ??= line;
+			if (line == '') {
+				blanks++;
+				continue;
+			}
+			if (unknown == null && blanks > 0) unknown = '';
+			records += blanks + 1;
+			blanks = 0;
+			last = line;
+			// a record this reader does not know may say what a fact it reads leaves out: the file is of another version
+			if (unknown == null && !RECORD_KINDS.contains(recordKind(line))) unknown = recordKind(line);
+		}
+		if (records < 2 || first == null || !first.startsWith('{"k":"facts","v":1,') || !last.startsWith('{"k":"end"'))
+			return 'its facts file is not complete';
+		return unknown == null ? null : 'its facts file holds a record of the kind `$unknown`, which no reader here knows';
 	}
 
 }

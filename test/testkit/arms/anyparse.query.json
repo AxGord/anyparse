@@ -4329,8 +4329,8 @@
 		{
 			"name": "M-FACTS-INCOMPLETE",
 			"type": "anyparse.query.CompilerFacts",
-			"method": "add",
-			"find": " || !lines[lines.length - 1].startsWith('{\"k\":\"end\"')",
+			"method": "refusal",
+			"find": " || !last.startsWith('{\"k\":\"end\"')",
 			"replace": "",
 			"note": "a facts file cut short before its closing record is read as complete"
 		},
@@ -8149,9 +8149,9 @@
 		{
 			"name": "M-FACTS-RECORD-KIND",
 			"type": "anyparse.query.CompilerFacts",
-			"method": "add",
-			"find": "lines.find(l -> !RECORD_KINDS.contains(recordKind(l)))",
-			"replace": "null",
+			"method": "refusal",
+			"find": "if (unknown == null && !RECORD_KINDS.contains(recordKind(line))) unknown = recordKind(line);",
+			"replace": "",
 			"note": "a facts file holding a record of a kind no reader knows is read as a whole one, whatever that record says the rest leaves out"
 		},
 		{
@@ -18421,6 +18421,22 @@
 			"find": "qualifier != '' && lead.endsWith(qualifier)",
 			"replace": "qualifier != ''",
 			"note": "the qualifier is taken from the outermost member access that starts at the edit, so a member access on the edited call's result swallows the call into the qualifier"
+		},
+		{
+			"name": "M-FACTS-LINES-HELD",
+			"type": "anyparse.query.CompilerFacts",
+			"method": "add",
+			"find": "for (raw in dump.text.lines()) {",
+			"replace": "for (raw in [for (l in dump.text.lines()) l]) {",
+			"note": "every line of a facts file is held at once while it is read, so the live heap grows by the file's whole text"
+		},
+		{
+			"name": "M-FACTS-BLANK-RECORD",
+			"type": "anyparse.query.CompilerFacts",
+			"method": "refusal",
+			"find": "if (unknown == null && blanks > 0) unknown = '';",
+			"replace": "",
+			"note": "an empty line between two records is read as no record at all, so a facts file with a hole in it is taken as whole"
 		}
 	]
 }

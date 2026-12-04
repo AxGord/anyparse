@@ -7,6 +7,7 @@ import anyparse.check.haxe.oracle.OracleDeclaration;
 import anyparse.check.haxe.oracle.OracleGeneration;
 import anyparse.check.haxe.oracle.ReachBuildsCache;
 import anyparse.core.ContentHash;
+import anyparse.core.FileLines;
 import anyparse.core.PhaseTimings;
 import anyparse.core.TempScratch;
 import anyparse.proc.ProcessRun;
@@ -14,6 +15,7 @@ import anyparse.query.ReachLiveness.ReachConfiguration;
 import haxe.Exception;
 import haxe.io.Path;
 import sys.io.File;
+import sys.io.FileInput;
 
 /** The key one configuration's facts compile is stored under, the directory it compiles from, and every source its fingerprint hashed. */
 typedef TypedFactsKey = { var key: String; var base: String; var hashed: Map<String, String>; }
@@ -61,30 +63,35 @@ final class TypedFactsCache {
 		#end
 	}
 
-	/** The dump `stored` names for `oracle`, or null when the file now there hashes otherwise — another run replaced it. */
-	public static function dump(oracle: OracleConfig, stored: TypedFactsStored): Null<String> {
+	/**
+	 * The dump `stored` names for `oracle`, open a line at a time, or null when the file now there hashes otherwise — another
+	 * run replaced it. It is hashed and read through one open file, so a replacement after the hash is never what is read.
+	 */
+	public static function dump(oracle: OracleConfig, stored: TypedFactsStored): Null<FileLines> {
 		#if (sys || nodejs)
-		final text: Null<String> = try File.getContent(dumpFile(oracle)) catch (exception: Exception) null;
-		return text != null && ContentHash.md5(text) == stored.digest ? text : null;
+		final lines: Null<FileLines> = try FileLines.open(dumpFile(oracle)) catch (exception: Exception) null;
+		if (lines == null || lines.md5() == stored.digest) return lines;
+		lines.close();
+		return null;
 		#else
 		return null;
 		#end
 	}
 
 	/**
-	 * Store `text`, the facts the compile of `oracle` wrote, with what it answered besides (`ridden`), when its input had the key
+	 * Store the file `facts`, the facts the compile of `oracle` wrote, with what it answered besides (`ridden`), when its input had the key
 	 * `before` when the compile began and `after` once it ended, the two agree, and every file the compile parsed is one that key
 	 * hashed: any other can change with no key changing. A failed write stores nothing and is no error: the next run compiles again.
 	 */
 	public static function store(
-		oracle: OracleConfig, before: Null<TypedFactsKey>, after: Null<TypedFactsKey>, text: String, ridden: TypedFactsRidden
+		oracle: OracleConfig, before: Null<TypedFactsKey>, after: Null<TypedFactsKey>, facts: String, ridden: TypedFactsRidden
 	): Void {
 		#if (sys || nodejs)
 		if (before == null || after == null) return;
 		final key: TypedFactsKey = before;
 		final now: TypedFactsKey = after;
 		if (key.key == now.key && OracleCache.readsHashed(key.base, OracleCoverage.parsedPaths(ridden.verbose.out), key.hashed))
-			write(oracle, key.key, text, ridden);
+			write(oracle, key.key, facts, ridden);
 		#end
 	}
 
@@ -156,28 +163,32 @@ final class TypedFactsCache {
 	}
 
 	/**
-	 * Write `text` as `oracle`'s facts under `key`, the dump first and the record naming its md5 after, each staged under this
-	 * process's name and renamed: a reader meets each file old or new and whole, and a record beside another run's dump misses.
+	 * Write a copy of the file `facts` as `oracle`'s facts under `key`, the dump first and the record naming its md5 after, each
+	 * staged under this process's name and renamed: a reader meets each file old or new and whole, and a record beside another
+	 * run's dump misses. The file is hashed and copied a chunk at a time, never read whole.
 	 */
-	private static function write(oracle: OracleConfig, key: String, text: String, ridden: TypedFactsRidden): Void {
+	private static function write(oracle: OracleConfig, key: String, facts: String, ridden: TypedFactsRidden): Void {
 		final run: ProcessRun = ridden.verbose;
-		// in the schema's key order, with no held null: the engine's writer spells it without the generated writer's copy
-		final record: TypedFactsRecord = {
-			format: FORMAT_TAG,
-			key: key,
-			facts: ContentHash.md5(text),
-			verbose: {
-				status: run.status ?? -1,
-				out: run.out,
-				err: run.err,
-				failure: run.failure,
-				overflowed: run.overflowed
-			},
-			configuration: ReachBuildsCache.recordOf(ridden.configuration)
-		};
 		try {
 			final dump: String = TempScratch.slot(stem(oracle), '.jsonl.staged');
-			File.saveContent(dump, text);
+			File.copy(facts, dump);
+			final copy: FileInput = File.read(dump, true);
+			final digest: String = ContentHash.md5Input(copy);
+			copy.close();
+			// in the schema's key order, with no held null: the engine's writer spells it without the generated writer's copy
+			final record: TypedFactsRecord = {
+				format: FORMAT_TAG,
+				key: key,
+				facts: digest,
+				verbose: {
+					status: run.status ?? -1,
+					out: run.out,
+					err: run.err,
+					failure: run.failure,
+					overflowed: run.overflowed
+				},
+				configuration: ReachBuildsCache.recordOf(ridden.configuration)
+			};
 			sys.FileSystem.rename(dump, dumpFile(oracle));
 			final staged: String = TempScratch.slot(stem(oracle), '.staged');
 			File.saveContent(staged, haxe.Json.stringify(record)); // noqa: avoid-haxe-json

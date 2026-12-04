@@ -9,6 +9,7 @@ import anyparse.check.haxe.oracle.OracleDeclaration;
 import anyparse.check.haxe.oracle.OracleRunMemo;
 import anyparse.check.haxe.oracle.ReachDefinesProbe;
 import anyparse.core.ContentHash;
+import anyparse.core.FileLines;
 import anyparse.core.ReachBuildsEngine;
 import anyparse.core.TempScratch;
 import anyparse.grammar.json.JsonText;
@@ -349,7 +350,9 @@ final class TypedFactsProbe {
 				facts.dropped.push({ name: OracleDeclaration.describeOracle(asked[i].oracle), reason: failureOf(runs[i]) });
 			} else {
 				facts.add(dump);
-				if (ridden != null && after.length > 0) TypedFactsCache.store(asked[i].oracle, probe.keys[i], after[i], dump.text, ridden);
+				dump.text.close();
+				if (ridden != null && after.length > 0)
+					TypedFactsCache.store(asked[i].oracle, probe.keys[i], after[i], asked[i].out, ridden);
 			}
 			discardAll(asked[i]);
 		}
@@ -504,10 +507,10 @@ final class TypedFactsProbe {
 	private static function addStored(facts: CompilerFacts, s: StoredCompile): Void {
 		#if (sys || nodejs)
 		final name: String = OracleDeclaration.describeOracle(s.oracle);
-		final text: Null<String> = TypedFactsCache.dump(s.oracle, s.stored);
-		if (text != null) {
-			final dump: String = text;
-			facts.add({ name: name, text: dump, file: memoised(s.oracle.dir ?? Sys.getCwd()) });
+		final lines: Null<FileLines> = TypedFactsCache.dump(s.oracle, s.stored);
+		if (lines != null) {
+			facts.add({ name: name, text: lines, file: memoised(s.oracle.dir ?? Sys.getCwd()) });
+			lines.close();
 			return;
 		}
 		final compile: Null<FactsCompile> = prepare(s.oracle, s.index, false);
@@ -517,10 +520,12 @@ final class TypedFactsProbe {
 		}
 		final run: ProcessRun = ProcessSpawn.runAll([{ args: compile.args, cwd: s.oracle.dir }], BUFFER, 1)[0];
 		final dump: Null<FactsDump> = answer(s.oracle, run, compile.out);
-		if (dump == null)
+		if (dump == null) {
 			facts.dropped.push({ name: name, reason: failureOf(run) });
-		else
+		} else {
 			facts.add(dump);
+			dump.text.close();
+		}
 		discardAll(compile);
 		#end
 	}
@@ -567,10 +572,10 @@ final class TypedFactsProbe {
 	/** The facts the compile `run` of `oracle` wrote to `out`, or null when it failed or left no file. */
 	private static function answer(oracle: OracleConfig, run: ProcessRun, out: String): Null<FactsDump> {
 		if (run.failure != '' || run.status != 0) return null;
-		final text: Null<String> = try sys.io.File.getContent(out) catch (exception: haxe.Exception) null;
-		return text == null
+		final lines: Null<FileLines> = try FileLines.open(out) catch (exception: haxe.Exception) null;
+		return lines == null
 			? null
-			: { name: OracleDeclaration.describeOracle(oracle), text: text, file: memoised(oracle.dir ?? Sys.getCwd()) };
+			: { name: OracleDeclaration.describeOracle(oracle), text: lines, file: memoised(oracle.dir ?? Sys.getCwd()) };
 	}
 
 	/** `FileIdentity.canonical` against `root`, each path resolved once: a facts file names one path on many lines. */

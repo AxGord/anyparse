@@ -1211,6 +1211,30 @@
 			"find": "case Concat(parts): Concat(yieldsToFirstRestPart(parts));",
 			"replace": "case Concat(_): d;",
 			"note": "a hint whose Doc is a Concat (a function type: its parameter list, then `-> ret`) is never told to yield, so its parameter list opens ahead of an initializer that has a seam of its own"
+		},
+		{
+			"name": "M-FILE-LINES-LAST-UNENDED",
+			"type": "anyparse.core.FileLines",
+			"method": "readLine",
+			"find": "return decode(last, 0, last.length);",
+			"replace": "return null;",
+			"note": "a last line with no newline after it is not read, so a facts file written without a final newline loses its end record"
+		},
+		{
+			"name": "M-FILE-LINES-CARRY-DROPPED",
+			"type": "anyparse.core.FileLines",
+			"method": "readLine",
+			"find": "final into: BytesBuffer = carry ?? new BytesBuffer();",
+			"replace": "final into: BytesBuffer = new BytesBuffer();",
+			"note": "a line longer than two chunks keeps only the bytes read after the last chunk edge it crosses"
+		},
+		{
+			"name": "M-CONTENT-HASH-INPUT-CHUNK",
+			"type": "anyparse.core.ContentHash",
+			"method": "md5Input",
+			"find": "hash.update(view.subarray(0, read));",
+			"replace": "hash.update(view);",
+			"note": "a chunk is hashed whole, past the bytes the last read filled, so a file hashes otherwise than its text"
 		}
 	]
 }
