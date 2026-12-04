@@ -832,8 +832,10 @@ both `static` — that each render on one line (`MemberGap.singleLine`: no force
 plus one indent level inside the line), it takes the place of `betweenFunctions` /
 `betweenStaticFunctions`. A static/instance pair keeps `betweenFunctions`, as a static/instance var
 pair keeps `afterStaticVars` rather than `betweenVars`. The doc-comment keys still add their blank
-line, and the count is insertion-only like the counts it replaces: a source blank follows
-`existingBetweenFields`. Unset, the pair takes the between-functions count, so output is unchanged.
+line. Set, the count is authoritative between two such one-liners: a source blank there is replaced
+by the count whatever `existingBetweenFields` says (a source blank before a doc comment follows the
+doc-comment keys; one before a line comment leading the second one-liner is kept, following
+`existingBetweenFields`). Unset, the pair takes the between-functions count, so output is unchanged.
 A `#if` region body reads its holder's count through `RegionGaps.betweenSingleLineFunctions`
 (a region subdivides no static kinds, so there a static and an instance one-liner are one run, as
 they share `betweenFunctions` there). Runtime: the

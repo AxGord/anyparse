@@ -4310,6 +4310,22 @@
 			"note": "a type body no longer hands its single-line count to the #if regions inside it, so one-liners in a region keep the betweenFunctions blank"
 		},
 		{
+			"name": "M-SINGLE-LINE-FN-SOURCE-BLANK-KEPT",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockExistingStripExpr",
+			"find": "($existing || (_slFnCount != null && _t.leadingComments.length == 0))",
+			"replace": "($existing)",
+			"note": "a set single-line count no longer replaces a source blank between two one-liners, so the blank survives under existingBetweenFields keep"
+		},
+		{
+			"name": "M-SINGLE-LINE-FN-COMMENT-LED-STRIPPED",
+			"type": "anyparse.macro.TriviaBlockLowering",
+			"method": "triviaBlockExistingStripExpr",
+			"find": "(_slFnCount != null && _t.leadingComments.length == 0)",
+			"replace": "(_slFnCount != null)",
+			"note": "the single-line count also replaces the source blank before a comment-led one-liner, so the comment is glued to the previous function"
+		},
+		{
 			"name": "M-WEIGHT-CHILDREN-IGNORED",
 			"type": "anyparse.macro.WeightLowering",
 			"method": "fold",

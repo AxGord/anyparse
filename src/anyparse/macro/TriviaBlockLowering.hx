@@ -537,9 +537,10 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		final addByDocExpr: Expr = docRule
 			? macro anyparse.format.MemberGap.docAdds($prevDocExpr, $currAddsByDocExpr, $afterPolicyExpr, $beforePolicyExpr)
 			: macro false;
-		final stripByExistingExpr: Expr = existingBetweenFields != null
-			? macro ($existingBetweenFields == anyparse.format.KeepEmptyLinesPolicy.Remove)
-			: macro false;
+		final stripByExistingExpr: Expr = triviaBlockExistingStripExpr(
+			existingBetweenFields != null ? macro ($existingBetweenFields == anyparse.format.KeepEmptyLinesPolicy.Remove) : macro false,
+			singleLineFns != null
+		);
 		final vetoByDocExpr: Expr = beforeDocCommentEmptyLines
 			? macro anyparse.format.MemberGap.docVetoes(_currHasDocComment, $beforeKnobExpr)
 			: macro false;
@@ -646,6 +647,15 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 	/** A same-kind function pair's count: the single-line count `_slFnCount` when it applies to the pair, else `count`. */
 	private static function singleLineFnCount(count: Expr, singleLine: Bool): Expr {
 		return singleLine ? macro (_slFnCount ?? $count) : count;
+	}
+
+	/**
+	 * The existing-blank strip of a block Star: `existing` (the `existingBetweenFields` remove test), plus, when the Star
+	 * carries a single-line count, a source blank between two one-liners, which the count replaces. A one-liner led by a comment
+	 * keeps the blank that sets the comment apart, which follows `existing`.
+	 */
+	private static function triviaBlockExistingStripExpr(existing: Expr, singleLine: Bool): Expr {
+		return singleLine ? macro ($existing || (_slFnCount != null && _t.leadingComments.length == 0)) : existing;
 	}
 
 	/**

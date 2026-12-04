@@ -371,9 +371,9 @@ Every other gap keeps its own key:
 - a doc comment, or metadata on its own line under `metadataCountsAsDocComment`, keeps the blank line
   `beforeDocCommentEmptyLines` and `afterFieldsWithDocComments` ask for.
 
-Like `betweenFunctions`, the key only decides the blank lines the formatter adds: under `existingBetweenFields: keep` a
-blank line the source has between two one-line functions stays (delete it once and it is not put back), under `remove`
-it goes. Not set (the default), it takes the `betweenFunctions` / `betweenStaticFunctions` count, so nothing changes
+Set, the key is authoritative between two one-line functions of one kind: a blank line the source has there is replaced by
+the count whatever `existingBetweenFields` says, so `0` makes them tight even under `keep`. A blank line before a comment leading the second function is not between the
+two one-liners alone: it stays under `keep` and goes under `remove`. Not set (the default), it takes the `betweenFunctions` / `betweenStaticFunctions` count, so nothing changes
 (haxe-formatter has no such key). The members of a `#if` region inside the body follow the body's key;
 there a `static` and an instance function count as one kind, as they do for `betweenFunctions`.
 

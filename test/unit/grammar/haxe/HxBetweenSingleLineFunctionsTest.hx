@@ -85,9 +85,10 @@ final class HxBetweenSingleLineFunctionsTest extends Test {
 
 	@:pin('control')
 	@:killer('M-SINGLE-LINE-FN-COUNT-OFF')
-	public function testASourceBlankFollowsExistingBetweenFields(): Void {
+	public function testASetCountReplacesASourceBlank(): Void {
 		final spaced: String = 'class C {\n\tfunction a() return 1;\n\n\tfunction b() return 2;\n}';
-		Assert.equals(spaced, write(spaced, TIGHT));
+		Assert.equals(ONE_LINERS, write(spaced, TIGHT));
+		Assert.equals(spaced, write(spaced, UNSET));
 		final remove: String = '{"sameLine":{"functionBody":"same"},"emptyLines":{"classEmptyLines":'
 			+ '{"existingBetweenFields":"remove","betweenSingleLineFunctions":0}}}';
 		Assert.equals(ONE_LINERS, write(spaced, remove));
