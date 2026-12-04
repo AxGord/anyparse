@@ -6,6 +6,7 @@ import anyparse.check.haxe.oracle.OracleRunMemo;
 import anyparse.check.haxe.oracle.OracleServerPool;
 import anyparse.query.EditJournal;
 import anyparse.query.OracleProvider.UsableCoverage;
+import anyparse.runtime.Span;
 
 using StringTools;
 

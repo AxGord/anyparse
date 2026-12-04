@@ -115,6 +115,7 @@ class BuiltinFixClassCensusTest extends Test {
 			'prefer-array-pattern',
 			'prefer-case-guard',
 			'prefer-count',
+			'prefer-distinct',
 			'prefer-enum-abstract',
 			'prefer-exists',
 			'prefer-final-field',

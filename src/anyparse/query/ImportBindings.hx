@@ -173,8 +173,7 @@ final class ImportBindings {
 				for (t in file.types) if (!t.isPrivate) typeValues = union(typeValues, typeValuesOf(t, file, [], unseenAsNone));
 				fieldValues = union(fieldValues, moduleFieldsOf(file));
 			}
-			final types: Array<String> = [];
-			for (r in imported) if (!types.contains(r.type.name)) types.push(r.type.name);
+			final types: Array<String> = imported.map(r -> r.type.name).distinct();
 			return {
 				types: types,
 				wildcardTypes: [],
@@ -220,8 +219,7 @@ final class ImportBindings {
 		if (TypeNameBinding.splitPath(target) == null) {
 			final mains: Null<Array<ResolvedType>> = binding.wildcardTypes(target);
 			if (mains == null) return null;
-			final names: Array<String> = [];
-			for (m in mains) if (!names.contains(m.type.name)) names.push(m.type.name);
+			final names: Array<String> = mains.map(m -> m.type.name).distinct();
 			return {
 				types: [],
 				wildcardTypes: names,

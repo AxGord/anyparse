@@ -16,6 +16,7 @@ import anyparse.query.ValueNameBinding.ModuleValues;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 using Lambda;
 
@@ -490,8 +491,7 @@ final class CallGraphEdges {
 			final target: Null<String> = type == null ? null : g.memberOnChain(type, member);
 			final written: Null<String> = target == null || (g._facts.typeParams[target] ?? []).length > 0 ? null : returnSourceOf(target);
 			if (target == null || written == null) return null;
-			final files: Array<String> = [];
-			for (d in g.declarationsOf(target)) if (!files.contains(d.file)) files.push(d.file);
+			final files: Array<String> = g.declarationsOf(target).map(d -> d.file).distinct();
 			return {
 				written: throughParams(written, g.nodes[target]?.typeName, valueSource, type, currentType),
 				file: files.length == 1 ? files[0] : null

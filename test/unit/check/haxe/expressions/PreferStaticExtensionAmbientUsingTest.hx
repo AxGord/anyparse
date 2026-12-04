@@ -4,6 +4,7 @@ import anyparse.check.Check;
 import anyparse.check.haxe.expressions.PreferStaticExtension;
 import anyparse.check.haxe.loops.PreferExists;
 import anyparse.query.CanonicalEdit;
+import anyparse.runtime.Span;
 import unit.cli.CliFixture;
 
 /**

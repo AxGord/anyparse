@@ -6,6 +6,7 @@ import anyparse.check.common.expressions.JoinReturn;
 import anyparse.check.haxe.loops.PreferCount;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CanonicalEdit;
+import anyparse.runtime.Span;
 
 /**
  * The `prefer-count` check: `var n = 0;` immediately followed by a `for` loop that steps `n` once

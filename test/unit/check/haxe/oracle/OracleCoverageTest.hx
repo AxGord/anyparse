@@ -6,6 +6,7 @@ import sys.io.File;
 import anyparse.check.haxe.oracle.OracleCoverage;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.OracleProvider.OracleOutcome;
+import anyparse.runtime.Span;
 
 /**
  * `OracleCoverage` — the answer to "does the configured oracle actually compile this

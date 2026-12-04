@@ -313,9 +313,7 @@ final class ReachGraph {
 	 * family in play (`counts`).
 	 */
 	public function idsAt(g: CallGraph, at: ImplicitSite): Array<String> {
-		final out: Array<String> = [];
-		for (o in ownedIdsAt(g, at)) if (!out.contains(o.id)) out.push(o.id);
-		return out;
+		return ownedIdsAt(g, at).map(o -> o.id).distinct();
 	}
 
 	/**

@@ -15,7 +15,8 @@ final class RuleOptionKeysCensusTest extends Test {
 
 	/**
 	 * One source holding the shapes whose option reads real code does not reach: a caught `Dynamic`, a `Map` used as a set
-	 * that grows, a `split` cut of a `String`, an untyped local, and a construction copying the fields of one value.
+	 * that grows, a `split` cut of a `String`, an untyped local, a construction copying the fields of one value, and a
+	 * loop pushing only what its fresh array lacks.
 	 */
 	private static final FIXTURES: Array<{ file: String, source: String }> = [
 		{
@@ -23,7 +24,8 @@ final class RuleOptionKeysCensusTest extends Test {
 			source: 'import haxe.ds.StringMap;\nimport haxe.ds.IntMap;\nclass A {\n\tpublic function f(s: String, m: Map<String, Bool>): '
 				+ 'Void {\n\t\ttry {} catch (e: Dynamic) {}\n\t\tfinal i = s.indexOf(",");\n\t\tfinal t = s.substr(i + 1);\n'
 				+ '\t\tvar local = new StringMap<Int>();\n\t\tfinal seen: Map<String, Bool> = [];\n\t\tfor (k in [s]) seen[k] = true;\n'
-				+ '\t\tfinal head: String = s.split(",")[0];\n\t\tfinal copy = new A(s.length, s.length);\n\t}\n}\n'
+				+ '\t\tfinal head: String = s.split(",")[0];\n\t\tfinal copy = new A(s.length, s.length);\n'
+				+ '\t\tfinal once: Array<String> = [];\n\t\tfor (k in [s]) if (!once.contains(k)) once.push(k);\n\t}\n}\n'
 		},
 		{
 			file: 'fixture/B.hx',

@@ -10,6 +10,7 @@ import haxe.Exception;
 import sys.FileSystem;
 import sys.io.File;
 
+using anyparse.util.Arrays;
 using StringTools;
 using Lambda;
 
@@ -199,8 +200,7 @@ final class LintScore {
 		final keys: Array<LintScoreKey> = keysOf(scored);
 		final found: Map<String, LintScoreKey> = [ for (k in keys) keyOf(k.family, k.member, k.subject) => k ];
 		final entryOf: Map<String, LintTruthEntryJson> = [ for (e in truth.entries) keyOf(e.family, e.member, e.subject) => e ];
-		final families: Array<String> = [];
-		for (k in keys) if (!families.contains(k.family)) families.push(k.family);
+		final families: Array<String> = keys.map(k -> k.family).distinct();
 		for (e in truth.entries) if (!families.contains(e.family)) families.push(e.family);
 		families.sort(Compare.compareString);
 		final hit: (LintTruthEntryJson) -> Bool = e -> found.exists(keyOf(e.family, e.member, e.subject));

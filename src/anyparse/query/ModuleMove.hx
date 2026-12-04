@@ -26,6 +26,7 @@ import haxe.ds.ArraySort;
 import haxe.ds.Either;
 import haxe.io.Path;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 using anyparse.util.Strings;
 using Lambda;
@@ -1028,8 +1029,7 @@ final class ModuleMove {
 		var current: Array<MoveChange> = changes.copy();
 		final removed: Array<String> = [];
 		final placed: Array<TypePathRegistry> = request.registries.filter(r -> r.byPackage == true);
-		final directories: Array<String> = [];
-		for (registry in placed) if (!directories.contains(Path.directory(registry.file))) directories.push(Path.directory(registry.file));
+		final directories: Array<String> = placed.map(registry -> Path.directory(registry.file)).distinct();
 		for (directory in directories) {
 			final members: Array<TypePathRegistry> = placed.filter(r -> Path.directory(r.file) == directory);
 			final documents: Array<RegistryDocument> = [

@@ -11,7 +11,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
 typedef NamedCompare = { final typePath: String; final member: String; final nullable: Bool; }
 
 /** What a member path names: the type's path, the member's name, and every member of that name the type declares. */
-private typedef NamedMembers = { final typePath: String; final member: String; final found: Array<MemberInfo>; }
+typedef NamedMembers = { final typePath: String; final member: String; final found: Array<MemberInfo>; }
 
 /** A configuration error, and the file it is reported on; `enabled` says the rule runs on that file. */
 typedef ConfigProblem = { message: String, file: String, enabled: Bool }
@@ -150,7 +150,7 @@ final class CompareFunctions {
 	 * The members a config path `a.b.C.fn` names on the one public type the resolution index declares as `a.b.C`, or null with
 	 * a `label`-prefixed line in `problems` saying why it names none: the one answer to "what does a member path of a rule option name".
 	 */
-	private static function membersAt(
+	public static function membersAt(
 		label: String, path: String, index: () -> Null<SymbolIndex>, problems: Array<String>
 	): Null<NamedMembers> {
 		final dot: Int = path.lastIndexOf('.');
@@ -178,6 +178,18 @@ final class CompareFunctions {
 		if (found.length != 0) return { typePath: typePath, member: member, found: found };
 		problems.push('$label: the resolution index declares no "$path"');
 		return null;
+	}
+
+	/**
+	 * Anchors the configuration errors `found` on `file` (see `anchorProblem`) and answers whether the rule stops there: a
+	 * broken name stops it on the files it governs, since a fix would otherwise call another function than the project named.
+	 */
+	public static function stopsOn(
+		problems: Array<ConfigProblem>, found: Array<String>, file: String, check: Check, config: Null<(String) -> LintConfig>
+	): Bool {
+		final enabled: Bool = Linter.enabledBy(LintConfig.resolveWith(config, file), check);
+		for (problem in found) anchorProblem(problems, problem, file, enabled);
+		return found.length > 0;
 	}
 
 	/** `wrapper` set asks for both parameters as `wrapper<type>`, null for both as the bare `type`. */

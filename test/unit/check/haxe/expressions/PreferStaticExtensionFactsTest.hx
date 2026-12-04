@@ -15,6 +15,7 @@ import anyparse.query.CompilerFacts;
 import anyparse.query.EditJournal;
 import anyparse.query.OracleProvider.OracleOutcome;
 import anyparse.query.StdResolver;
+import anyparse.runtime.Span;
 import haxe.io.Path;
 import unit.cli.CliFixture;
 

@@ -147,10 +147,7 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 		var unresolved: Int = 0;
 		for (entry in files) {
 			final options: Options = optionsOf(entry.file, s, plugin, index);
-			final enabled: Bool = Linter.enabledBy(LintConfig.resolveWith(_resolveConfig, entry.file), this);
-			for (problem in options.problems) CompareFunctions.anchorProblem(problems, problem, entry.file, enabled);
-			// A broken name stops the rule on the files it governs: a fix would otherwise call another function than the project named.
-			if (options.problems.length > 0) continue;
+			if (CompareFunctions.stopsOn(problems, options.problems, entry.file, this, _resolveConfig)) continue;
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
 			if (tree != null) unresolved += collect(entry, tree, s, plugin, index, options, groups, order);
 		}

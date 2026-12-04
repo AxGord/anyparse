@@ -9,6 +9,14 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import haxe.Exception;
 
+/** What a grouped fix works over: the violations with a span, the parsed source, its one file and that file's lazy index. */
+typedef FixScope = {
+	final sites: Array<Violation>;
+	final tree: QueryNode;
+	final file: String;
+	final scope: () -> Null<SymbolIndex>;
+}
+
 /**
  * The entry loops every check's `run` and `fix` share: parse each file or skip it, gate on the seams a
  * check resolved from the grammar, and gather what the per-file body produces. Pure statics over the
@@ -274,6 +282,27 @@ final class RunScan {
 			lastTo = edit.span.to;
 		}
 		return kept;
+	}
+
+	/**
+	 * The scope a grouped fix of `violations` works over, or null when no violation has a span or `source` does not parse.
+	 * A configuration error has no site to fix, so its message becomes its decline reason: `--fix` lists no finding for it
+	 * and would never mention it otherwise.
+	 */
+	public static function fixScope(
+		plugin: GrammarPlugin, source: String, violations: Array<Violation>, ruleId: String, ?index: SymbolIndex
+	): Null<FixScope> {
+		for (v in violations) if (v.span == null) v.declineReason = v.message;
+		final sites: Array<Violation> = violations.filter(v -> v.span != null);
+		final tree: Null<QueryNode> = sites.length == 0 ? null : ParseGate.parseOrNull(plugin, source);
+		if (tree == null) return null;
+		final file: String = oneFile(sites, ruleId);
+		return {
+			sites: sites,
+			tree: tree,
+			file: file,
+			scope: IndexScope.lazySymbolIndex([{ file: file, source: source }], plugin, index)
+		};
 	}
 
 }

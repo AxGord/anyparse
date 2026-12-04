@@ -11,6 +11,7 @@ import anyparse.check.common.design.threads.MainRepeats.MainClimb;
 import anyparse.check.common.design.threads.MainRepeats.RepeatOwner;
 import anyparse.query.CallGraph;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 
 /** A repeating call's finding (a), with the short sinks below it it names and the main-thread path to it. */
@@ -517,9 +518,7 @@ final class MainSinkReport {
 	 * repeats stays in `data.repeatedBy` — a loop header written in another file must not change this finding's message.
 	 */
 	private static function repeaters(by: Array<RepeatSite>): Array<String> {
-		final members: Array<String> = [];
-		for (r in by) if (!members.contains(r.member)) members.push(r.member);
-		return members;
+		return by.map(r -> r.member).distinct();
 	}
 
 }

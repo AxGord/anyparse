@@ -3,6 +3,7 @@ package unit.check.haxe.types;
 import anyparse.check.Severity;
 import anyparse.check.haxe.types.PreferMapType;
 import anyparse.query.CanonicalEdit;
+import anyparse.runtime.Span;
 import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**

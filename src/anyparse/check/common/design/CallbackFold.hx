@@ -22,6 +22,8 @@ import anyparse.query.TypeSyntax;
 import anyparse.util.Compare;
 import haxe.ds.Either;
 
+using anyparse.util.Arrays;
+
 /**
  * A caller of the folded function: the setters it passes, or the forwarder it is when it hands its own callbacks on, and
  * the call its value leaves through when it is the body of a lambda that call returns the result of.
@@ -347,8 +349,7 @@ final class CallbackFold {
 		final gone: Array<{ element: QueryNode, holder: QueryNode }> = [ for (s in plan.setters) { element: s.element, holder: s.holder } ];
 		final forward: Null<ForwardPlan> = plan.forward;
 		if (forward != null) for (h in forward.handed) gone.push({ element: h.element, holder: h.holder });
-		final holders: Array<QueryNode> = [];
-		for (g in gone) if (!holders.contains(g.holder)) holders.push(g.holder);
+		final holders: Array<QueryNode> = gone.map(g -> g.holder).distinct();
 		for (holder in holders) {
 			final elements: Array<QueryNode> = holder == site.call
 				? holder.children.slice(1)

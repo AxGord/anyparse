@@ -2,6 +2,7 @@ package unit.check.haxe.facts;
 
 import anyparse.query.FactSites;
 import anyparse.query.FactsTypeTree;
+import anyparse.runtime.Span;
 import anyparse.util.Compare;
 import haxe.io.Path;
 import sys.io.File;

@@ -7,6 +7,7 @@ import anyparse.query.CanonicalEdit;
 import anyparse.query.IndexScope;
 import anyparse.query.StdResolver;
 import anyparse.query.SymbolIndex;
+import anyparse.runtime.Span;
 
 /**
  * The `prefer-static-extension` check: a static utility call on a configured

@@ -11,6 +11,8 @@ import anyparse.query.CanonicalEdit;
 import sys.io.File;
 import unit.cli.CliFixture;
 
+using anyparse.util.Arrays;
+
 /**
  * The `anon-type-dup` check: an anonymous structure TYPE written out three or
  * more times across the lint scope is flagged `Info` once, at its
@@ -458,9 +460,7 @@ class AnonTypeDupCheckTest extends Test {
 			project(), new HaxeQueryPlugin(), [new AnonTypeDup()], _ -> LintConfig.parse(config), false, null, notes
 		);
 		Assert.equals(1, found.length);
-		final said: Array<String> = [];
-		for (n in notes) if (!said.contains(n.message)) said.push(n.message);
-		return said;
+		return notes.map(n -> n.message).distinct();
 	}
 
 	/** A project: the type the structure spells, two files using it (three occurrences) and a bystander with a different shape. */

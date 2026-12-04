@@ -14,7 +14,6 @@ import anyparse.check.scan.PurityScan;
 import anyparse.query.BoolExprShape;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.LexicalRegions;
-import anyparse.query.ParseGate;
 import anyparse.query.SourceComments;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
@@ -196,10 +195,7 @@ final class PreferCompareFunction extends HaxeRule implements DefaultOff impleme
 		final problems: Array<ConfigProblem> = [];
 		final found: Array<Violation> = RunScan.collectWith(files, plugin, readSeams(plugin), (entry, tree, seams, out) -> {
 			final named: CompareFunctions = compareFunctionsOf(entry.file, plugin, seams, index);
-			final enabled: Bool = Linter.enabledBy(LintConfig.resolveWith(_resolveConfig, entry.file), this);
-			for (problem in named.problems) CompareFunctions.anchorProblem(problems, problem, entry.file, enabled);
-			// A broken name stops the rule on the files it governs: a fix would otherwise write another function than the project named.
-			if (named.problems.length > 0) return;
+			if (CompareFunctions.stopsOn(problems, named.problems, entry.file, this, _resolveConfig)) return;
 			for (m in matches(tree, entry.file, entry.source, seams, plugin, index, named)) out.push({
 				file: entry.file,
 				span: m.span,
@@ -220,18 +216,15 @@ final class PreferCompareFunction extends HaxeRule implements DefaultOff impleme
 	public function fixGrouped(
 		source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<GroupedEdit> {
+		final at: Null<FixScope> = RunScan.fixScope(plugin, source, violations, RULE_ID, index);
 		final seams: Null<Seams> = readSeams(plugin);
-		// A configuration error has no site to fix: said here, or `--fix`, which lists no findings, would never mention it.
-		for (v in violations) if (v.span == null) v.declineReason = v.message;
-		final sites: Array<Violation> = violations.filter(v -> v.span != null);
-		if (seams == null || sites.length == 0) return [];
-		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
-		if (tree == null) return [];
-		final file: String = RunScan.oneFile(sites, RULE_ID);
-		final scope: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex([{ file: file, source: source }], plugin, index);
+		if (at == null || seams == null) return [];
+		final tree: QueryNode = at.tree;
+		final file: String = at.file;
+		final scope: () -> Null<SymbolIndex> = at.scope;
 		final named: CompareFunctions = compareFunctionsOf(file, plugin, seams, scope);
 		if (named.problems.length > 0) return [];
-		final wanted: Array<String> = sites.map(v -> spanKey(v.span));
+		final wanted: Array<String> = RunScan.spanKeys(at.sites);
 		final fixed: Array<Match> = matches(tree, file, source, seams, plugin, scope, named)
 			.filter(m -> m.noFix == null && wanted.contains(spanKey(m.span)));
 		final printer: TypeRefPrinter = TypeRefPrinter.forFile(

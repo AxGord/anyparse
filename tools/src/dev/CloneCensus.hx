@@ -14,6 +14,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using anyparse.util.Arrays;
 using Lambda;
 using StringTools;
 
@@ -346,8 +347,7 @@ final class CloneCensus {
 			final bare: Finding -> Bool = f -> runs.classify(f).startsWith('bare');
 			final removedBare: Int = removed.filter(bare).length;
 			final keptBare: Int = kept.filter(bare).length;
-			final removedFamilies: Array<Finding> = [];
-			for (f in removed) if (!removedFamilies.exists(r -> familyOf(r) == familyOf(f))) removedFamilies.push(f);
+			final removedFamilies: Array<Finding> = removed.distinctBy(familyOf);
 			removedFamilies.sort((a, b) ->
 				if (a.origFile == b.origFile)
 					a.origLine - b.origLine

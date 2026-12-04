@@ -7,6 +7,7 @@ import anyparse.query.ConfigFinder;
 import anyparse.query.LintFixSafePass;
 import anyparse.query.OracleProvider.OracleOutcome;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 using Lambda;
 
@@ -170,11 +171,12 @@ final class LintFixSafeTrail {
 		file: String, changed: Array<String>, coupled: Array<Array<String>>, originalOf: Map<String, String>
 	): Array<String> {
 		final first: Null<SafeFixStep> = firstStep(file);
-		if (first == null || first.base != originalOf[file]) return [];
-		if (coupled.exists(group -> group.contains(file) && group.exists(other -> other != file && changed.contains(other)))) return [];
-		final rules: Array<String> = [];
-		for (group in first.groups) if (!rules.contains(group.rule)) rules.push(group.rule);
-		return rules;
+		return if (first == null || first.base != originalOf[file])
+			[]
+		else if (coupled.exists(group -> group.contains(file) && group.exists(other -> other != file && changed.contains(other))))
+			[]
+		else
+			first.groups.map(group -> group.rule).distinct();
 	}
 
 	/** The first per-file pass that rewrote `file` this round, or null when none did. */

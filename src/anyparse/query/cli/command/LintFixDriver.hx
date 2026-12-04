@@ -26,6 +26,7 @@ import anyparse.query.format.LintFormat;
 import anyparse.query.format.Text;
 import anyparse.runtime.LineIndex;
 import anyparse.runtime.Span;
+import anyparse.util.Arrays;
 
 using anyparse.util.Groups;
 using Lambda;
@@ -486,8 +487,7 @@ final class LintFixDriver {
 			splitComponent(component, slices, creates, removes);
 			// A component the staging seat refuses writes nothing, and a fix that vanishes without a word reads as "no
 			// finding" — so each refusal is said once per run, with the rule, the file and the reason.
-			final ruleIds: Array<String> = [];
-			for (rename in component) if (!ruleIds.contains(ruleOf(rename))) ruleIds.push(ruleOf(rename));
+			final ruleIds: Array<String> = Arrays.distinct(component.map(ruleOf));
 			final rules: String = ruleIds.join(', ');
 			final refuse: (String, String) -> Void = (file, reason) -> if (said.first('cross-file-refused', '$rules\n$file\n$reason'))
 				CliIo.stderr('apq lint --fix: cross-file fix ($rules) not written, $file: $reason\n');

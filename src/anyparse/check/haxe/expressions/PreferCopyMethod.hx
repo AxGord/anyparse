@@ -120,9 +120,7 @@ final class PreferCopyMethod extends HaxeRule implements DefaultOff implements C
 			if (sites.length == 0) return;
 			final declared: Pairs = pairsOf(entry.file, plugin, index);
 			// A broken declaration stops the rule on the files it governs: a fix would otherwise rewrite on a pair nobody proved.
-			final enabled: Bool = Linter.enabledBy(LintConfig.resolveWith(_resolveConfig, entry.file), this);
-			for (message in declared.problems) CompareFunctions.anchorProblem(problems, message, entry.file, enabled);
-			if (declared.problems.length > 0) return;
+			if (CompareFunctions.stopsOn(problems, declared.problems, entry.file, this, _resolveConfig)) return;
 			for (c in proved(sites, declared.pairs, tree, entry.file, entry.source, plugin, index())) out.push({
 				file: entry.file,
 				span: c.site.span,

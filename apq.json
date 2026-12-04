@@ -463,6 +463,7 @@
 		},
 		"prefer-access-meta": true,
 		"prefer-count": true,
+		"prefer-distinct": true,
 		"prefer-doc-comment": true,
 		"prefer-exists": true,
 		"prefer-existing-typedef": true,

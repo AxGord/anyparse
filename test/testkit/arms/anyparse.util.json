@@ -714,6 +714,38 @@
 			"find": "!Context.unify(keyType, Context.getType('Float')) &&",
 			"replace": "false &&",
 			"note": "a key that is no Int, Float or String is accepted here and fails later inside the generated comparison, at a position in the macro"
+		},
+		{
+			"name": "M-UTIL-DISTINCT-STRING-SEEN",
+			"type": "anyparse.util.Arrays",
+			"method": "firstSighting",
+			"find": "if (strings.exists(s)) return false;",
+			"replace": "",
+			"note": "a String seen before is kept again"
+		},
+		{
+			"name": "M-UTIL-DISTINCT-INT-SEEN",
+			"type": "anyparse.util.Arrays",
+			"method": "firstSighting",
+			"find": "if (ints.exists(i)) return false;",
+			"replace": "",
+			"note": "an Int seen before is kept again"
+		},
+		{
+			"name": "M-UTIL-DISTINCT-OTHER-SEEN",
+			"type": "anyparse.util.Arrays",
+			"method": "firstSighting",
+			"find": "if (others.contains(k)) return false;",
+			"replace": "",
+			"note": "a value neither String nor Int seen before is kept again"
+		},
+		{
+			"name": "M-UTIL-DISTINCT-KEEPS-REPEATS",
+			"type": "anyparse.util.Arrays",
+			"method": "distinctBy",
+			"find": "if (firstSighting(key(x), strings, ints, others)) x",
+			"replace": "x",
+			"note": "every element is kept, repeats of a key included"
 		}
 	]
 }

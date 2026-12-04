@@ -4,6 +4,7 @@ import anyparse.check.Check;
 import anyparse.check.Severity;
 import anyparse.check.haxe.loops.PreferForeach;
 import anyparse.query.CanonicalEdit;
+import anyparse.runtime.Span;
 
 /**
  * The `prefer-foreach` check: a manual all-match `for` loop

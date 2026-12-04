@@ -477,6 +477,110 @@
 			"find": "return s.postfixSafeKinds.contains(kind);",
 			"replace": "return true;",
 			"note": "no iterable receiver is parenthesised, so `n ?? xs` folds to `n ?? xs.exists(…)`"
+		},
+		{
+			"name": "M-DISTINCT-LOOP-KEPT",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "fixGrouped",
+			"find": "edits.push({ span: c.d.removed, text: '', group: group });",
+			"replace": "",
+			"note": "the fix writes the helper call but leaves the loop, so the elements are pushed a second time"
+		},
+		{
+			"name": "M-DISTINCT-MAP-FORM",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "dedupOf",
+			"find": "sameValue && !elementPushed ? fill.pushed.span : null",
+			"replace": "null",
+			"note": "a loop pushing an expression of its element is no longer seen as a dedup over that expression"
+		},
+		{
+			"name": "M-DISTINCT-BY-KEY-FORM",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "dedupOf",
+			"find": "fill.method == EXISTS_METHOD && elementPushed\n\t\t\t? keyOf(fill.probe, fill.binder, s)\n\t\t\t: null",
+			"replace": "null",
+			"note": "an exists guard comparing one key of both elements is no longer read as distinctBy"
+		},
+		{
+			"name": "M-DISTINCT-BY-KEY-SAME",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "keyOf",
+			"find": "|| !sameUnder(paramSide, binderSide, k, binder, s)",
+			"replace": "|| false",
+			"note": "an exists guard comparing two different keys is read as one key, and the fix dedups by the wrong one"
+		},
+		{
+			"name": "M-DISTINCT-OUT-READ-IN-LOOP",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "fillOf",
+			"find": "|| mentions(probe.arg, name, s) ? null",
+			"replace": "? null",
+			"note": "a guard and push reading the array itself are accepted, so the fix drops a read of the array mid-fill"
+		},
+		{
+			"name": "M-DISTINCT-GUARD-SAME",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "dedupOf",
+			"find": "&& sameUnder(fill.probe, fill.pushed, fill.binder, fill.binder, s);",
+			"replace": ";",
+			"note": "a guard on another expression than the pushed one is read as a dedup of the pushed one"
+		},
+		{
+			"name": "M-DISTINCT-FRESH",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "freshArrayName",
+			"find": "&& init.children.length == 0",
+			"replace": "",
+			"note": "an array that starts with elements is taken as fresh, and the fix drops its first elements"
+		},
+		{
+			"name": "M-DISTINCT-NO-HELPER",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "fixProof",
+			"find": "if (!helpers.named.exists(name)) return helpers.missing[name] ?? 'no $name helper resolves';",
+			"replace": "",
+			"note": "a finding where no helper resolves no longer says it has no fix"
+		},
+		{
+			"name": "M-DISTINCT-ARRAY-PROOF",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "fixProof",
+			"find": "if (type != null && !s.arrayTypeNames.contains(type)) return 'the iterable is a $type, not an Array';",
+			"replace": "",
+			"note": "an iterable that resolves to another type than an Array is fixed anyway, though its map or Iterable may not exist"
+		},
+		{
+			"name": "M-DISTINCT-COMMENT",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "fixProof",
+			"find": "CheckScan.regionHoldsComment(regions, region, []) ?",
+			"replace": "false ?",
+			"note": "a comment inside the dropped loop is deleted with it"
+		},
+		{
+			"name": "M-DISTINCT-OPTION",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "helpersOf",
+			"find": "final named: Null<String> = config.stringOption(RULE_ID, name);",
+			"replace": "final named: Null<String> = null;",
+			"note": "the helper path a rule option names is ignored and the default helper is called"
+		},
+		{
+			"name": "M-DISTINCT-CONFIG-ERROR",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "helpersOf",
+			"find": "for (w in why) problems.push(w);",
+			"replace": "for (w in why) missing[name] = w;",
+			"note": "a helpers path the index lacks becomes a silent no-fix instead of a configuration error"
+		},
+		{
+			"name": "M-DISTINCT-OVERLOADED-EQ",
+			"type": "anyparse.check.haxe.loops.PreferDistinct",
+			"method": "fixProof",
+			"find": "if (eqNoFix != null) return eqNoFix;",
+			"replace": "{}",
+			"note": "an exists guard whose key type overloads == gets the distinctBy fix, which compares keys without the overload"
 		}
 	]
 }

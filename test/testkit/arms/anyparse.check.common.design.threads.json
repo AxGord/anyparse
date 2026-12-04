@@ -2271,8 +2271,8 @@
 			"name": "M-TS-REPEATED-BY-HEADER",
 			"type": "anyparse.check.common.design.threads.MainSinkReport",
 			"method": "repeaters",
-			"find": "for (r in by) if (!members.contains(r.member)) members.push(r.member);",
-			"replace": "for (r in by) members.push(r.member + ' at ' + r.at);",
+			"find": "by.map(r -> r.member)",
+			"replace": "by.map(r -> r.member + ' at ' + r.at)",
 			"note": "a warning's message names the loop headers repeating it, which another file may rewrite"
 		},
 		{

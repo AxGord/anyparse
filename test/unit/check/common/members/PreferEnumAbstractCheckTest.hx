@@ -7,6 +7,7 @@ import anyparse.check.common.members.PreferEnumAbstract;
 import anyparse.query.SymbolIndex;
 import anyparse.runtime.Span;
 
+using anyparse.util.Arrays;
 using StringTools;
 
 /**
@@ -474,8 +475,7 @@ class PreferEnumAbstractCheckTest extends Test {
 			+ 'public static inline final Z:String = \'z\'; }\nclass B { public static inline final P:Int = 1; public static inline '
 			+ 'final Q:Int = 2; public static inline final R:Int = 3; }';
 		final edits: Array<GroupedEdit> = groupedEdits(decl);
-		final groups: Array<Null<Int>> = [];
-		for (e in edits) if (!groups.contains(e.group)) groups.push(e.group);
+		final groups: Array<Null<Int>> = edits.map(e -> e.group).distinct();
 		Assert.equals(2, groups.length);
 	}
 

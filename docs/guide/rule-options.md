@@ -38,6 +38,7 @@ regenerate it instead of editing it.
 | `unused-return-value` | `unused` | `allow` |
 | `case-pattern-separator` | `control` | `style` |
 | `invert-negated-if-else` | `control` | `defaultLast` `keepDefaultElse` |
+| `prefer-distinct` | `loops` | `distinct` `distinctBy` |
 | `fold-adjacent-string-literals` | `literals` | `concatFoldingMacros` |
 | `magic-number` | `literals` | `literalTables` `ignoreCallArguments` `ignore` |
 | `string-literal-dup` | `literals` | `minOccurrences` `minLength` `literalMacros` |

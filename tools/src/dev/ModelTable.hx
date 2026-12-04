@@ -1,5 +1,6 @@
 package dev;
 
+using anyparse.util.Arrays;
 using Lambda;
 using StringTools;
 
@@ -69,9 +70,7 @@ final class ModelTable {
 
 	/** The stages of `table` in their first-row order. */
 	public static function stages(table: Array<TableRow>): Array<String> {
-		final out: Array<String> = [];
-		for (row in table) if (!out.contains(row.stage)) out.push(row.stage);
-		return out;
+		return table.map(row -> row.stage).distinct();
 	}
 
 	private static function rowOf(stage: String, from: Int, mapping: String): Null<TableRow> {

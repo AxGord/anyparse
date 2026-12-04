@@ -10,6 +10,7 @@ import anyparse.query.ParseGate;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 
 private typedef ConstDecl = { final prefix: String; final span: Span; final name: String; };
@@ -367,8 +368,7 @@ final class PreferEnumAbstract extends RuleBase implements RiskyFix implements G
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, candidates: Array<ConversionPlan>
 	): Array<ConversionPlan> {
 		if (candidates.length == 0) return candidates;
-		final names: Array<String> = [];
-		for (c in candidates) if (!names.contains(c.name)) names.push(c.name);
+		final names: Array<String> = candidates.map(c -> c.name).distinct();
 		final mentioning: Array<{ file: String, source: String }> = [ for (entry in files) if (mentionsAny(entry.source, names)) entry ];
 		final surface: ReflectionSurface = ReflectionScan.reflectionSurface(mentioning, plugin);
 		return [

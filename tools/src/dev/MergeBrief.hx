@@ -6,6 +6,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using anyparse.util.Arrays;
 using StringTools;
 
 /** One place `apq merge-file` could not merge: the file, the key of the place, and what each side did there. */
@@ -54,8 +55,7 @@ final class MergeBrief {
 		final out: StringBuf = new StringBuf();
 		out.add('# Merge brief: `$branch` onto `${git(repo, ['rev-parse', '--short', 'HEAD']).out.trim()}` (base `$base`)\n\n');
 		out.add('Each place below was changed by both sides differently; `apq merge-file` merged everything else.\n');
-		final paths: Array<String> = [];
-		for (place in places) if (!paths.contains(place.path)) paths.push(place.path);
+		final paths: Array<String> = places.map(place -> place.path).distinct();
 		for (path in paths) {
 			final oursIds: Array<String> = sliceIds(repo, '$base..HEAD', path);
 			out.add('\n## `$path`\n\n');

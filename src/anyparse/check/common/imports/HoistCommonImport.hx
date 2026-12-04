@@ -25,6 +25,7 @@ import anyparse.util.Compare;
 import haxe.ds.ArraySort;
 import haxe.io.Path;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 
 /**
@@ -283,8 +284,7 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		for (entry in files) sourceOf[entry.file] = entry.source;
 		final plans: Plans = planFor(files, plugin, index);
 		final out: Array<Array<CrossFileEdits>> = [];
-		final sites: Array<String> = [];
-		for (plan in plans.hoists) if (!sites.contains(plan.site)) sites.push(plan.site);
+		final sites: Array<String> = plans.hoists.map(plan -> plan.site).distinct();
 		for (site in sites) {
 			final slice: Null<Array<CrossFileEdits>> = siteSlice(site, plans.hoists, violations, sourceOf, plugin);
 			if (slice != null) out.push(slice);

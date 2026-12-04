@@ -6,6 +6,7 @@ import anyparse.check.common.expressions.PreferFinal;
 import anyparse.check.common.nullsafety.PreferSafeNav;
 import anyparse.check.haxe.loops.PreferFind;
 import anyparse.query.CanonicalEdit;
+import anyparse.runtime.Span;
 
 /**
  * The `prefer-find` check: a manual first-match `for` loop — Form A

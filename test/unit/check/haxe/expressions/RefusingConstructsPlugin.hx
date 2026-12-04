@@ -16,6 +16,7 @@ import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.TokenSpans.TokenSpan;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeSyntax;
+import anyparse.runtime.Span;
 
 /**
  * The Haxe builder refusing every type spelled as one of `types`, every member of `members`, when `modifiers` every

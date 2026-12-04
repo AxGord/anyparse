@@ -6,6 +6,7 @@ import anyparse.check.haxe.facts.FactsTypeOracle;
 import anyparse.check.haxe.facts.FactsTypeSpelling;
 import anyparse.query.EditJournal;
 import anyparse.query.FactText;
+import anyparse.runtime.Span;
 
 /**
  * `FactsTypeOracle` over hand-written facts files: it answers a type only when every configuration that typed the

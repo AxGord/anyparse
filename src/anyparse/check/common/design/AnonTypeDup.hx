@@ -22,6 +22,7 @@ import anyparse.util.Compare;
 import haxe.ds.Either;
 import haxe.io.Path;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 using StringTools;
 
@@ -266,8 +267,7 @@ final class AnonTypeDup extends RuleBase implements CrossFileFix implements Conf
 				hit -> hits.length >= (minOccOf[hit.file] ?? DEFAULT_MIN_OCCURRENCES) && (reportable == null || reportable(hit.file))
 			);
 			if (anchor == null) continue;
-			final files: Array<String> = [];
-			for (hit in hits) if (!files.contains(hit.file)) files.push(hit.file);
+			final files: Array<String> = hits.map(hit -> hit.file).distinct();
 			final quoted: String = collapse(anchor.source.substring(anchor.at.from, anchor.at.to));
 			final where: String = files.length == 1 ? 'in this file' : '$ACROSS_LEAD${files.length} files';
 			final plan: Null<Plan> = planOf(hits, namedOf[anchor.file] ?? []);

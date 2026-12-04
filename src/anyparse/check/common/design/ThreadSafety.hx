@@ -48,6 +48,7 @@ import anyparse.util.Compare;
 import haxe.Exception;
 import haxe.ds.ObjectMap;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 using StringTools;
 
@@ -767,9 +768,7 @@ final class ThreadSafety extends RuleBase implements ConfigAware implements NoAu
 				&& w.calls.exists(c -> w.taint.blockingTrail(w.hold, c, w.held)?.path.contains(fn) == true)
 			);
 			if (around.length == 0) continue;
-			final members: Array<String> = [];
-			for (w in around) if (!members.contains(w.finding.data?.member ?? w.hold.edge.from))
-				members.push(w.finding.data?.member ?? w.hold.edge.from);
+			final members: Array<String> = around.map(w -> w.finding.data?.member ?? w.hold.edge.from).distinct();
 			r.finding.severity = Severity.Info;
 			r.finding.message += ' — taken inside a hold of ${r.hold.lock ?? r.hold.pair.lockId} every caller keeps, whose warning at '
 				+ '${members.join(', ')} is long through the call into this one';

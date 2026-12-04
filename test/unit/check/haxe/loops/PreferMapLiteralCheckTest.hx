@@ -3,6 +3,7 @@ package unit.check.haxe.loops;
 import anyparse.check.Severity;
 import anyparse.check.haxe.loops.PreferMapLiteral;
 import anyparse.query.SymbolIndex;
+import anyparse.runtime.Span;
 
 /**
  * The `prefer-map-literal` check: an empty-argument `new Map()` / `new Map<K, V>()` is

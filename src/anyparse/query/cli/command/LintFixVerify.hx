@@ -17,6 +17,7 @@ import anyparse.query.ExitCode.*;
 import anyparse.query.OracleProvider;
 import anyparse.util.Compare;
 
+using anyparse.util.Arrays;
 using anyparse.util.Groups;
 using Lambda;
 
@@ -1066,8 +1067,7 @@ final class LintFixVerify {
 
 	/** The clause for files no risky fix was attempted on because the writer would reformat them; empty when there are none. */
 	private static function notCanonicalTail(rows: Array<{ file: String, rule: String, findings: Int }>): String {
-		final files: Array<String> = [];
-		for (row in rows) if (!files.contains(row.file)) files.push(row.file);
+		final files: Array<String> = rows.map(row -> row.file).distinct();
 		return files.length == 0
 			? '' : ', ${files.length} file(s) not writer-canonical so risky fixes not attempted there (e.g. ${files[0]}; run fmt first)';
 	}

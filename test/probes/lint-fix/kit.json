@@ -3891,6 +3891,38 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "DISTINCT-BY-OVERLOADED-EQ",
+			"note": "prefer-distinct over an exists guard whose key type (abstract Ci) overloads == case-insensitively: the loop keeps one of \"A\"/\"a\", a distinctBy helper keying by a runtime map keeps both, so the finding is reported with no fix (`no fix, the key's == may be an overload`)",
+			"argv": [
+				"hxq",
+				"lint",
+				"Main.hx",
+				"--rule",
+				"prefer-distinct",
+				"--no-oracle",
+				"--all"
+			],
+			"files": {
+				"apq.json": "{\"rules\": {\"prefer-distinct\": true}, \"resolutionRoots\": [\".\"]}\n",
+				"anyparse/util/Arrays.hx": "package anyparse.util;\n\nclass Arrays {\n\tpublic static function distinct<T>(xs: Iterable<T>): Array<T> return [];\n\tpublic static function distinctBy<T, K>(xs: Iterable<T>, key: T -> K): Array<T> return [];\n}\n",
+				"Main.hx": "using Lambda;\n\nabstract Ci(String) from String {\n\t@:op(A == B) static function eq(a: Ci, b: Ci): Bool return (cast a: String).toLowerCase() == (cast b: String).toLowerCase();\n}\n\nclass Main {\n\tstatic function ci(xs: Array<{n: Ci}>): Array<{n: Ci}> {\n\t\tfinal out: Array<{n: Ci}> = [];\n\t\tfor (x in xs) if (!out.exists(k -> k.n == x.n)) out.push(x);\n\t\treturn out;\n\t}\n\n\tstatic function main() {\n\t\tSys.println(ci([{n: 'A'}, {n: 'a'}, {n: 'b'}]).length);\n\t}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "cd20b811b4f09fcf",
+				"err": "ded6b5879382d603",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

@@ -6,6 +6,7 @@ import anyparse.check.haxe.expressions.DuplicateComparator;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.Cli;
 import anyparse.query.GrammarPlugin;
+import anyparse.runtime.Span;
 import sys.FileSystem;
 import sys.io.File;
 import unit.check.haxe.expressions.RefusingConstructsPlugin.RefusingConstructs;

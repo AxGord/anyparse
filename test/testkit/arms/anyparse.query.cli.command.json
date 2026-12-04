@@ -1067,8 +1067,8 @@
 			"name": "M-RISKY-NOT-CANONICAL-COUNTS-ROWS",
 			"type": "anyparse.query.cli.command.LintFixVerify",
 			"method": "notCanonicalTail",
-			"find": "if (!files.contains(row.file)) files.push(row.file);",
-			"replace": "files.push(row.file);",
+			"find": "rows.map(row -> row.file).distinct()",
+			"replace": "rows.map(row -> row.file)",
 			"note": "one drifted file with two rules counts as two files"
 		},
 		{

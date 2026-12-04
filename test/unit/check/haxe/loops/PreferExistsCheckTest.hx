@@ -4,6 +4,7 @@ import anyparse.check.Check;
 import anyparse.check.Severity;
 import anyparse.check.haxe.loops.PreferExists;
 import anyparse.query.CanonicalEdit;
+import anyparse.runtime.Span;
 
 /**
  * The `prefer-exists` check: a manual any-match `for` loop — bare

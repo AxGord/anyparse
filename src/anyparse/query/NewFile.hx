@@ -19,7 +19,6 @@ import haxe.Exception;
 import haxe.ds.Either;
 
 using anyparse.util.Arrays;
-using Lambda;
 
 /**
  * Compact creation spec. `className` / `pkg` are derived by the caller from
@@ -548,9 +547,7 @@ final class NewFile {
 
 	/** Order-preserving de-duplication of import statements by their text. */
 	private static function dedup(imports: Array<Built>): Array<Built> {
-		final out: Array<Built> = [];
-		for (statement in imports) if (!out.exists(kept -> kept.text == statement.text)) out.push(statement);
-		return out;
+		return imports.distinctBy(statement -> statement.text);
 	}
 
 	/**
