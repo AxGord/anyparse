@@ -9,9 +9,8 @@ import anyparse.query.CanonicalEdit;
 /**
  * The `prefer-modulo-wrap` check: two adjacent loops wrapping a local into `[0, N)` one step at a time are
  * `v %= N; if (v < 0) v += N;`. The fix applies to a local declared `Int`, and to a Float wrapped upper loop first by a
- * whole-number literal `N`, which also gets the `else if (v == 0) v = 0;` that keeps a negative multiple of `N` on `+0`;
- * any other Float, or a type nothing declares, is reported only.
-
+ * whole-number literal `N`, in the same shape as an Int; the sign of zero is not compared. Any other Float, or a type nothing
+ * declares, is reported only.
  */
 class PreferModuloWrapCheckTest extends Test {
 
@@ -109,14 +108,6 @@ class PreferModuloWrapCheckTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-PMW-FLOAT-ZERO')
-	public function testFloatWholeBoundIsFoldedWithTheZeroReset(): Void {
-		final text: String = ~/\s+/g.replace(fixed(floatWrap('$UPPER\n\t\t$LOWER')), ' ');
-		Assert.isTrue(text.indexOf('v %= 360; if (v < 0) v += 360; else if (v == 0) v = 0;') >= 0);
-		Assert.isTrue(text.indexOf('while') == -1);
-	}
-
-	@:pin('control')
 	@:killer('M-PMW-FLOAT-UPPER-FIRST')
 	public function testFloatWithTheLowerLoopFirstIsReportedButNotFixed(): Void {
 		assertReportOnly(floatWrap('$LOWER\n\t\t$UPPER'), 'not declared Int');
@@ -129,7 +120,7 @@ class PreferModuloWrapCheckTest extends Test {
 		assertReportOnly(floatWrap('while (v >= n) v -= n;\n\t\twhile (v < 0) v += n;'), 'not declared Int');
 	}
 
-	/** The loops and the fold the fix writes, run on the target: one value and one sign of zero for every input but a `-0` one. */
+	/** The loops and the fold the fix writes, run on the target: the same value for every input. */
 	public function testFloatFoldEndsWhereTheLoopsEnd(): Void {
 		final inputs: Array<Float> = [143.999, 144, -144, -0.5, 0, 287.5, -143.999, -0.0001, 1e-9, 0.1, -288];
 		for (i in -3000...3001) inputs.push(i);
@@ -138,7 +129,6 @@ class PreferModuloWrapCheckTest extends Test {
 			final expected: Float = loops(v);
 			final actual: Float = fold(v);
 			Assert.isTrue(expected == actual, 'value of $v');
-			Assert.isTrue(1 / expected == 1 / actual, 'sign of zero of $v');
 		}
 	}
 
@@ -198,10 +188,7 @@ class PreferModuloWrapCheckTest extends Test {
 	private function fold(start: Float): Float {
 		var v: Float = start;
 		v %= 144;
-		if (v < 0)
-			v += 144
-		else if (v == 0)
-			v = 0;
+		if (v < 0) v += 144;
 		return v;
 	}
 

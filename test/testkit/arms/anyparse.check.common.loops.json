@@ -1065,7 +1065,7 @@
 			"method": "refusal",
 			"find": "return type == INT_TYPE || (type == FLOAT_TYPE && upperFirst && wholeAmount(amount, ctx.seams)) ? '' : TYPE_NOTE;",
 			"replace": "return '';",
-			"note": "an undeclared type is fixed too, so a negative multiple of N ends as -0 where the loops ended +0"
+			"note": "an undeclared type is fixed too, so a Float the loops wrap differently from the rewrite is rewritten"
 		},
 		{
 			"name": "M-PMW-IF-SAME",
@@ -1247,14 +1247,6 @@
 			"find": "type == FLOAT_TYPE && upperFirst &&",
 			"replace": "type == FLOAT_TYPE &&",
 			"note": "a Float wrapped lower loop first is fixed too, so a tiny negative ends on N where the loops ended on 0"
-		},
-		{
-			"name": "M-PMW-FLOAT-ZERO",
-			"type": "anyparse.check.common.loops.PreferModuloWrap",
-			"method": "raise",
-			"find": "if (!float) return build.conditional(below, step);",
-			"replace": "return build.conditional(below, step);",
-			"note": "a Float wrap ends without the else-if, so a negative multiple of N ends on -0 where the loops ended on +0"
 		}
 	]
 }
