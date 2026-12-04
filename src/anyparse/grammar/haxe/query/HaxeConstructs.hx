@@ -67,34 +67,6 @@ final class HaxeConstructs implements Constructs {
 	/** The metadata that lets a declaration reach the private members of the type it names. */
 	private static final ACCESS_META: String = '@:access';
 
-	/** The node an annotation with arguments projects as. */
-	private static final ANNOTATED: Array<String> = ['MetaCall'];
-
-	/** The nodes a value spliced into a string projects as: held whole, or a bare name. */
-	private static final SPLICES: Array<String> = ['Block', 'Ident'];
-
-	/** The node kinds a null test, a short-circuit join, a choice and an integer literal parse back as. */
-	private static final EQUAL_KINDS: Array<String> = ['Eq'];
-
-	private static final UNEQUAL_KINDS: Array<String> = ['NotEq'];
-	private static final AND_KINDS: Array<String> = ['And'];
-	private static final OR_KINDS: Array<String> = ['Or'];
-	private static final CHOICE_KINDS: Array<String> = ['Ternary'];
-	private static final INTEGER_KINDS: Array<String> = ['IntLit', 'Neg'];
-
-	/** The node kinds an annotation, its arguments given or not, parses back as. */
-	private static final ANNOTATION_KINDS: Array<String> = ['MetaCall', 'Meta'];
-
-	/** The node kinds the declarations beside a class and an interface parse back as, and the placeholder case of an enumeration. */
-	private static final SEALED_CLASS: Array<String> = ['FinalDecl'];
-
-	private static final ENUMERATION: Array<String> = ['EnumDecl'];
-	private static final WRAPPER: Array<String> = ['AbstractDecl'];
-	private static final PROBE_CASE: Array<String> = ['SimpleCtor'];
-
-	/** The node kind of a structure type, whose children are its fields. */
-	private static final STRUCTURE: Array<String> = ['Anon'];
-
 	private final _plugin: GrammarPlugin;
 	private final _parseBack: HaxeParseBack;
 
@@ -133,18 +105,18 @@ final class HaxeConstructs implements Constructs {
 
 	public function qualified(owner: Built, name: String): Null<Built> {
 		final node: Null<HxExprT> = owner.kind == TypeExpr || owner.kind == Expression ? HaxeNodes.valueOf(owner.text) : null;
-		return node == null ? null : expressed(HaxeNodes.fieldExpr(node, name), HaxeParseBack.FIELD_ACCESS);
+		return node == null ? null : expressed(HaxeNodes.fieldExpr(node, name), HaxeParseBackKinds.FIELD_ACCESS);
 	}
 
 	public function reference(name: String): Null<Built> {
 		final node: Null<HxExprT> = isName(name) ? HaxeNodes.valueOf(name) : null;
-		return node == null ? null : expressed(node, HaxeParseBack.NAME);
+		return node == null ? null : expressed(node, HaxeParseBackKinds.NAME);
 	}
 
 	public function call(callee: Built, args: Array<Built>): Null<Built> {
 		final operand: Null<HxExprT> = expression(callee);
 		final nodes: Null<Array<HxExprT>> = expressions(args);
-		return operand == null || nodes == null ? null : expressed(HaxeNodes.callExpr(operand, nodes), HaxeParseBack.CALL);
+		return operand == null || nodes == null ? null : expressed(HaxeNodes.callExpr(operand, nodes), HaxeParseBackKinds.CALL);
 	}
 
 	public function lambda(params: Array<String>, body: Built): Null<Built> {
@@ -162,15 +134,17 @@ final class HaxeConstructs implements Constructs {
 		final expr: Null<HxExprT> = value.kind == Expression ? HaxeNodes.valueOf(value.text) : null;
 		return expr == null
 			? null
-			: _parseBack.rooted(HaxeModuleTriviaWriter.writeHxStatementNode(HaxeNodes.returnStmt(expr)), Statement, HaxeParseBack.RETURN);
+			: _parseBack.rooted(
+				HaxeModuleTriviaWriter.writeHxStatementNode(HaxeNodes.returnStmt(expr)), Statement, HaxeParseBackKinds.RETURN
+			);
 	}
 
 	public function returningNothing(): Null<Built> {
-		return statement(HaxeNodes.voidReturnStmt(), HaxeParseBack.VOID_RETURN);
+		return statement(HaxeNodes.voidReturnStmt(), HaxeParseBackKinds.VOID_RETURN);
 	}
 
 	public function continuing(): Null<Built> {
-		return statement(HaxeNodes.continueStmt(), HaxeParseBack.CONTINUE);
+		return statement(HaxeNodes.continueStmt(), HaxeParseBackKinds.CONTINUE);
 	}
 
 	public function guard(condition: Built, exit: Built): Null<Built> {
@@ -194,11 +168,11 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	public function assignment(target: Built, value: Built): Null<Built> {
-		return assigned(target, null, value, HaxeParseBack.ASSIGN);
+		return assigned(target, null, value, HaxeParseBackKinds.ASSIGN);
 	}
 
 	public function compoundAssignment(target: Built, op: Arithmetic, value: Built): Null<Built> {
-		return assigned(target, op, value, HaxeParseBack.COMPOUND_ASSIGN);
+		return assigned(target, op, value, HaxeParseBackKinds.COMPOUND_ASSIGN);
 	}
 
 	public function local(kind: MemberKind, name: String, type: Null<Built>, value: Null<Built>): Null<Built> {
@@ -213,7 +187,8 @@ final class HaxeConstructs implements Constructs {
 		return value != null && init == null
 			? null
 			: statement(
-				HaxeNodes.localDecl(constant, name, typeNode, init), constant ? HaxeParseBack.LOCAL_CONSTANT : HaxeParseBack.LOCAL_VARIABLE
+				HaxeNodes.localDecl(constant, name, typeNode, init),
+				constant ? HaxeParseBackKinds.LOCAL_CONSTANT : HaxeParseBackKinds.LOCAL_VARIABLE
 			);
 	}
 
@@ -233,7 +208,7 @@ final class HaxeConstructs implements Constructs {
 			runs.push(run);
 		}
 		final node: Null<HxStatementT> = HaxeNodes.blockOf(runs);
-		return node == null ? null : statement(node, HaxeParseBack.BLOCK);
+		return node == null ? null : statement(node, HaxeParseBackKinds.BLOCK);
 	}
 
 	public function sequence(parts: Array<Built>): Null<Built> {
@@ -255,26 +230,26 @@ final class HaxeConstructs implements Constructs {
 	public function range(from: Built, to: Built): Null<Built> {
 		final low: Null<HxExprT> = expression(from);
 		final high: Null<HxExprT> = expression(to);
-		return low == null || high == null ? null : expressed(HaxeNodes.intervalExpr(low, high), HaxeParseBack.INTERVAL);
+		return low == null || high == null ? null : expressed(HaxeNodes.intervalExpr(low, high), HaxeParseBackKinds.INTERVAL);
 	}
 
 	public function arrayOf(items: Array<Built>): Null<Built> {
 		final nodes: Null<Array<HxExprT>> = expressions(items);
-		return nodes == null ? null : expressed(HaxeNodes.arrayExpr(nodes), HaxeParseBack.ARRAY);
+		return nodes == null ? null : expressed(HaxeNodes.arrayExpr(nodes), HaxeParseBackKinds.ARRAY);
 	}
 
 	public function boolean(value: Bool): Null<Built> {
-		return expressed(HaxeNodes.boolExpr(value), HaxeParseBack.BOOLEAN);
+		return expressed(HaxeNodes.boolExpr(value), HaxeParseBackKinds.BOOLEAN);
 	}
 
 	public function importOf(path: String): Null<Built> {
 		final decl: Null<HxDeclT> = HaxeNodes.importOf(path);
-		return decl == null ? null : declaration(decl, HaxeParseBack.IMPORT);
+		return decl == null ? null : declaration(decl, HaxeParseBackKinds.IMPORT);
 	}
 
 	public function usingOf(path: String): Null<Built> {
 		final decl: Null<HxDeclT> = HaxeNodes.usingOf(path);
-		return decl == null ? null : declaration(decl, HaxeParseBack.USING);
+		return decl == null ? null : declaration(decl, HaxeParseBackKinds.USING);
 	}
 
 	/**
@@ -308,7 +283,8 @@ final class HaxeConstructs implements Constructs {
 		return values == null
 			? null
 			: _parseBack.rooted(
-				HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(name, values)), Annotation, ANNOTATION_KINDS
+				HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(name, values)), Annotation,
+				HaxeParseBackKinds.ANNOTATION_KINDS
 			);
 	}
 
@@ -368,9 +344,9 @@ final class HaxeConstructs implements Constructs {
 		};
 		if (node == null) return null;
 		final kinds: Array<String> = switch kind {
-			case Constant: HaxeParseBack.CONSTANT;
-			case Variable: HaxeParseBack.VARIABLE;
-			case Method(_): HaxeParseBack.METHOD;
+			case Constant: HaxeParseBackKinds.CONSTANT;
+			case Variable: HaxeParseBackKinds.VARIABLE;
+			case Method(_): HaxeParseBackKinds.METHOD;
 		};
 		return _parseBack.declared(HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl(set, node)), kinds, set.length);
 	}
@@ -380,13 +356,13 @@ final class HaxeConstructs implements Constructs {
 		final text: Null<String> = ListLayout.relaid(
 			source, array, items.map(item -> item.text), writtenSeparator(items.length > 0 ? items[0] : null)
 		);
-		return text == null ? null : _parseBack.rooted(text, Expression, HaxeParseBack.ARRAY);
+		return text == null ? null : _parseBack.rooted(text, Expression, HaxeParseBackKinds.ARRAY);
 	}
 
 	public function heritage(relation: Heritage, type: Built): Null<Built> {
 		final typeNode: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
 		if (typeNode == null) return null;
-		final kinds: Array<String> = relation == Extends ? HaxeParseBack.EXTENDS : HaxeParseBack.IMPLEMENTS;
+		final kinds: Array<String> = relation == Extends ? HaxeParseBackKinds.EXTENDS : HaxeParseBackKinds.IMPLEMENTS;
 		return _parseBack.rooted(
 			HaxeModuleTriviaWriter.writeHxHeritageClauseNode(HaxeNodes.heritage(relation, typeNode)), HeritageClause, kinds
 		);
@@ -397,7 +373,7 @@ final class HaxeConstructs implements Constructs {
 		final bare: Null<HxMemberDeclT> = node == null ? null : HaxeNodes.bodiless(node);
 		return bare == null
 			? null
-			: _parseBack.declared(HaxeModuleTriviaWriter.writeHxMemberDeclNode(bare), HaxeParseBack.METHOD, bare.modifiers.length);
+			: _parseBack.declared(HaxeModuleTriviaWriter.writeHxMemberDeclNode(bare), HaxeParseBackKinds.METHOD, bare.modifiers.length);
 	}
 
 	/**
@@ -431,8 +407,8 @@ final class HaxeConstructs implements Constructs {
 					: aliasOf(header.name, related, members);
 			case EnumType if (related.length == 0 && !header.sealed):
 				filled(
-					HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.enumDecl(header.name)), PROBE_CASE, [Case, Cases],
-					members, true
+					HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.enumDecl(header.name)), HaxeParseBackKinds.PROBE_CASE,
+					[Case, Cases], members, true
 				);
 			case WrapperType(underlying, from, to) if (related.length == 0 && !header.sealed):
 				final wrapped: Null<Array<HxTypeT>> = typesOf([underlying].concat(from).concat(to));
@@ -442,14 +418,14 @@ final class HaxeConstructs implements Constructs {
 						HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.wrapperDecl(
 							header.name, wrapped[0], wrapped.slice(1, 1 + from.length), wrapped.slice(1 + from.length)
 						)),
-						HaxeParseBack.VARIABLE, [Member, Members], members, true
+						HaxeParseBackKinds.VARIABLE, [Member, Members], members, true
 					);
 			case ClassType, InterfaceType:
 				final decl: Null<HxDeclT> = HaxeDeclarationNodes.typeDecl(header.kind, header.name, clauses, header.sealed);
 				decl == null
 					? null
 					: filled(
-						HaxeModuleTriviaWriter.writeHxDeclNode(decl), HaxeParseBack.VARIABLE, [Member, Members],
+						HaxeModuleTriviaWriter.writeHxDeclNode(decl), HaxeParseBackKinds.VARIABLE, [Member, Members],
 						members, header.kind.match(ClassType)
 					);
 			case _: null;
@@ -470,10 +446,10 @@ final class HaxeConstructs implements Constructs {
 		if (typeNode == null) return null;
 		final probe: HxClassMemberT = HaxeNodes.method(PROBE_NAME, [{ name: name, type: typeNode }], null, HaxeNodes.noBody());
 		final written: String = HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl([], probe));
-		final span: Null<Span> = _parseBack.namedSpan(written, Member, name, HaxeParseBack.PARAMETER);
+		final span: Null<Span> = _parseBack.namedSpan(written, Member, name, HaxeParseBackKinds.PARAMETER);
 		return span == null
 			? null
-			: _parseBack.rooted(written.substring(span.from, span.to), ParameterDeclaration, HaxeParseBack.PARAMETER);
+			: _parseBack.rooted(written.substring(span.from, span.to), ParameterDeclaration, HaxeParseBackKinds.PARAMETER);
 	}
 
 	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
@@ -485,7 +461,7 @@ final class HaxeConstructs implements Constructs {
 			typed.push({ name: field.name, type: fieldType });
 		}
 		return _parseBack.rooted(
-			HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBack.TYPEDEF
+			HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBackKinds.TYPEDEF
 		);
 	}
 
@@ -506,7 +482,7 @@ final class HaxeConstructs implements Constructs {
 			if (value == null) return null;
 			valued.push({ name: field.name, value: value });
 		}
-		return expressed(HaxeNodes.structureLiteral(valued), HaxeParseBack.STRUCTURE_LITERAL);
+		return expressed(HaxeNodes.structureLiteral(valued), HaxeParseBackKinds.STRUCTURE_LITERAL);
 	}
 
 	public function property(member: Built): Null<Built> {
@@ -520,12 +496,12 @@ final class HaxeConstructs implements Constructs {
 		final param: String = name == SETTER_VALUE ? SETTER_FRESH_VALUE : SETTER_VALUE;
 		final target: Null<HxExprT> = HaxeNodes.valueOf(name);
 		final given: Null<HxExprT> = HaxeNodes.valueOf(param);
-		final getter: Null<String> = accessorOf(prefixes[0] + name, [], stored.type, HaxeNodes.valueOf(name), HaxeParseBack.NAME);
+		final getter: Null<String> = accessorOf(prefixes[0] + name, [], stored.type, HaxeNodes.valueOf(name), HaxeParseBackKinds.NAME);
 		final setter: Null<String> = target == null || given == null
 			? null
 			: accessorOf(
 				prefixes[1] + name, [{ name: param, type: stored.type }],
-				stored.type, HaxeNodes.assignExpr(target, null, given), HaxeParseBack.ASSIGN
+				stored.type, HaxeNodes.assignExpr(target, null, given), HaxeParseBackKinds.ASSIGN
 			);
 		return getter == null || setter == null
 			? null
@@ -541,7 +517,7 @@ final class HaxeConstructs implements Constructs {
 				case Named(ref): HaxeNodes.newExpr(ref.name, [ for (arg in ref.params ?? []) arg.type ], nodes);
 				case _: null;
 			};
-		return created == null ? null : expressed(created, HaxeParseBack.INSTANTIATION);
+		return created == null ? null : expressed(created, HaxeParseBackKinds.INSTANTIATION);
 	}
 
 	public function qualifying(owner: Built, name: String, at: Int): Null<FixEdit> {
@@ -562,7 +538,7 @@ final class HaxeConstructs implements Constructs {
 		final splice: Null<QueryNode> = string == null || string.length != 1 || string[0].children.length != 1
 			? null : string[0].children[0];
 		final part: Null<String> = string == null || splice == null ? null : piece(written, string[0], splice.span?.from, splice.span?.to);
-		return part == null ? null : _parseBack.rooted(part, Interpolation, SPLICES);
+		return part == null ? null : _parseBack.rooted(part, Interpolation, HaxeParseBackKinds.SPLICES);
 	}
 
 	public function privateAccess(type: Built): Null<Built> {
@@ -570,7 +546,8 @@ final class HaxeConstructs implements Constructs {
 		return path == null
 			? null
 			: _parseBack.rooted(
-				HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(ACCESS_META, [path])), Annotation, ANNOTATED
+				HaxeModuleTriviaWriter.writeHxMetadataNode(HaxeNodes.annotation(ACCESS_META, [path])), Annotation,
+				HaxeParseBackKinds.ANNOTATED
 			);
 	}
 
@@ -588,7 +565,7 @@ final class HaxeConstructs implements Constructs {
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(written, Member);
 		final params: Array<QueryNode> = nodes == null || nodes.length != 1
 			? []
-			: nodes[0].children.filter(child -> HaxeParseBack.PARAMETER.contains(child.kind));
+			: nodes[0].children.filter(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		final text: Null<String> = nodes == null || params.length != 2
 			? null
 			: piece(written, nodes[0], params[0].span?.from, before == null ? params[0].span?.to : params[1].span?.from);
@@ -597,7 +574,7 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	public function callFrame(callee: Built): Null<CallFrame> {
-		final hole: Null<Built> = _parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME);
+		final hole: Null<Built> = _parseBack.rooted(PROBE_NAME, Expression, HaxeParseBackKinds.NAME);
 		final probe: Null<Built> = hole == null ? null : call(callee, [hole, hole]);
 		if (probe == null) return null;
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(probe.text, Expression);
@@ -616,28 +593,38 @@ final class HaxeConstructs implements Constructs {
 		final right: Null<HxExprT> = expression(fallback);
 		return left == null || right == null
 			? null
-			: expressed(HaxeOperatorNodes.nullCoalesceExpr(left, right), HaxeParseBack.NULL_COALESCE);
+			: expressed(HaxeOperatorNodes.nullCoalesceExpr(left, right), HaxeParseBackKinds.NULL_COALESCE);
 	}
 
 	public function equality(left: Built, right: Built, equal: Bool): Null<Built> {
 		return operated(
-			[left, right], equal ? EQUAL_KINDS : UNEQUAL_KINDS, nodes -> HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], equal)
+			[left, right],
+			equal ? HaxeParseBackKinds.EQUAL_KINDS : HaxeParseBackKinds.UNEQUAL_KINDS,
+			nodes -> HaxeOperatorNodes.equalityExpr(nodes[0], nodes[1], equal)
 		);
 	}
 
 	public function nullTest(value: Built, isNull: Bool): Null<Built> {
-		return operated([value], isNull ? EQUAL_KINDS : UNEQUAL_KINDS, nodes -> HaxeOperatorNodes.nullTestExpr(nodes[0], isNull));
+		return operated(
+			[value],
+			isNull ? HaxeParseBackKinds.EQUAL_KINDS : HaxeParseBackKinds.UNEQUAL_KINDS,
+			nodes -> HaxeOperatorNodes.nullTestExpr(nodes[0], isNull)
+		);
 	}
 
 	public function logical(junction: Logical, left: Built, right: Built): Null<Built> {
 		return operated(
 			[left, right],
-			junction == Conjunction ? AND_KINDS : OR_KINDS, nodes -> HaxeOperatorNodes.logicalExpr(junction, nodes[0], nodes[1])
+			junction == Conjunction ? HaxeParseBackKinds.AND_KINDS : HaxeParseBackKinds.OR_KINDS,
+			nodes -> HaxeOperatorNodes.logicalExpr(junction, nodes[0], nodes[1])
 		);
 	}
 
 	public function choice(condition: Built, chosen: Built, otherwise: Built): Null<Built> {
-		return operated([condition, chosen, otherwise], CHOICE_KINDS, nodes -> HaxeOperatorNodes.ternaryExpr(nodes[0], nodes[1], nodes[2]));
+		return operated(
+			[condition, chosen, otherwise],
+			HaxeParseBackKinds.CHOICE_KINDS, nodes -> HaxeOperatorNodes.ternaryExpr(nodes[0], nodes[1], nodes[2])
+		);
 	}
 
 	public function listMatch(subject: Built, binders: Array<String>, matched: Built, otherwise: Built): Null<Built> {
@@ -651,17 +638,17 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	public function integer(value: Int): Null<Built> {
-		return expressed(HaxeOperatorNodes.intExpr(value), INTEGER_KINDS);
+		return expressed(HaxeOperatorNodes.intExpr(value), HaxeParseBackKinds.INTEGER_KINDS);
 	}
 
 	public function capture(binder: String, pattern: Built): Null<Built> {
 		final matched: Null<HxExprT> = expression(pattern);
 		final name: Null<HxExprT> = isName(binder) ? HaxeNodes.valueOf(binder) : null;
-		return matched == null || name == null ? null : expressed(HaxeNodes.assignExpr(name, null, matched), HaxeParseBack.ASSIGN);
+		return matched == null || name == null ? null : expressed(HaxeNodes.assignExpr(name, null, matched), HaxeParseBackKinds.ASSIGN);
 	}
 
 	public function listSeparator(): Null<String> {
-		return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBack.NAME));
+		return writtenSeparator(_parseBack.rooted(PROBE_NAME, Expression, HaxeParseBackKinds.NAME));
 	}
 
 	public function parenthesized(inner: Built): Null<Built> {
@@ -728,7 +715,7 @@ final class HaxeConstructs implements Constructs {
 		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
 		final param: Null<QueryNode> = nodes == null || nodes.length != 1
 			? null
-			: nodes[0].children.find(child -> HaxeParseBack.PARAMETER.contains(child.kind));
+			: nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		final typed: Null<Span> = param?.type?.span;
 		return written == null || nodes == null || param == null || typed == null
 			? null
@@ -825,7 +812,7 @@ final class HaxeConstructs implements Constructs {
 		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
 		final param: Null<QueryNode> = nodes == null || nodes.length != 1
 			? null
-			: nodes[0].children.find(child -> HaxeParseBack.PARAMETER.contains(child.kind));
+			: nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		return written == null || nodes == null || param == null ? null : HaxeAscription.valued(this, written, nodes[0], param, value, at);
 	}
 
@@ -836,7 +823,7 @@ final class HaxeConstructs implements Constructs {
 			? null
 			: statement(
 				HaxeNodes.exprStmt(HaxeOperatorNodes.bypassingExpr(HaxeNodes.assignExpr(target, null, source))),
-				HaxeParseBack.EXPRESSION_STATEMENT
+				HaxeParseBackKinds.EXPRESSION_STATEMENT
 			);
 		if (written == null) return null;
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(written.text, Statement);
@@ -847,7 +834,8 @@ final class HaxeConstructs implements Constructs {
 		final mark: QueryNode = marked.children[0];
 		final assigned: QueryNode = marked.children[1];
 		// What leads the assignment in is the annotation and the gap the writer leaves after it.
-		final text: Null<String> = ANNOTATION_KINDS.contains(mark.kind) && HaxeParseBack.ASSIGN.contains(assigned.kind)
+		final text: Null<String> = HaxeParseBackKinds.ANNOTATION_KINDS.contains(mark.kind)
+			&& HaxeParseBackKinds.ASSIGN.contains(assigned.kind)
 			? piece(written.text, nodes[0], mark.span?.from, assigned.span?.from)
 			: null;
 		return text == null ? null : { span: new Span(at, at), text: text };
@@ -873,7 +861,9 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	public function withStructureFields(source: String, structure: QueryNode, fields: Array<Parameter>): Null<FixEdit> {
-		final last: Null<QueryNode> = STRUCTURE.contains(structure.kind) ? structure.children[structure.children.length - 1] : null;
+		final last: Null<QueryNode> = HaxeParseBackKinds.STRUCTURE.contains(structure.kind)
+			? structure.children[structure.children.length - 1]
+			: null;
 		final at: Null<Span> = last?.span;
 		// The structure's own last field closes the probe, so the new fields are stated the way it states its fields; its span
 		// may run on over the layout before the closing.
@@ -892,7 +882,7 @@ final class HaxeConstructs implements Constructs {
 		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, TypeDeclaration);
 		final base: Null<Int> = nodes != null && nodes.length == 1 ? nodes[0].span?.from : null;
 		final probe: Null<QueryNode> = nodes != null && nodes.length == 1
-			? nodes[0].children.find(child -> STRUCTURE.contains(child.kind))
+			? nodes[0].children.find(child -> HaxeParseBackKinds.STRUCTURE.contains(child.kind))
 			: null;
 		return written == null || base == null || probe == null
 			? null
@@ -900,7 +890,7 @@ final class HaxeConstructs implements Constructs {
 	}
 
 	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit> {
-		if (!HaxeParseBack.STRUCTURE_LITERAL.contains(literal.kind) || fields.length == 0) return null;
+		if (!HaxeParseBackKinds.STRUCTURE_LITERAL.contains(literal.kind) || fields.length == 0) return null;
 		// The fields written twice over: the probe then shows the separator the grammar writes between two.
 		final probe: Null<Built> = structureLiteral(fields.concat(fields));
 		final nodes: Null<Array<QueryNode>> = probe == null ? null : _parseBack.slot(probe.text, Expression);
@@ -949,7 +939,7 @@ final class HaxeConstructs implements Constructs {
 	/** The `if` running `body` when `condition`, an expression, holds; `otherwise`, when given, is its else branch. */
 	private function conditionalOf(condition: Built, body: HxStatementT, ?otherwise: HxStatementT): Null<Built> {
 		final cond: Null<HxExprT> = expression(condition);
-		return cond == null ? null : statement(HaxeNodes.ifStmt(cond, body, otherwise), HaxeParseBack.IF);
+		return cond == null ? null : statement(HaxeNodes.ifStmt(cond, body, otherwise), HaxeParseBackKinds.IF);
 	}
 
 	/** The statement assigning `value` to `target`, combined by `op` when given, when it parses back to an assignment of `kinds`. */
@@ -960,7 +950,7 @@ final class HaxeConstructs implements Constructs {
 		final text: String = HaxeModuleTriviaWriter.writeHxStatementNode(HaxeNodes.exprStmt(HaxeNodes.assignExpr(left, op, right)));
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(text, Statement);
 		return nodes != null && nodes.length == 1
-			&& HaxeParseBack.EXPRESSION_STATEMENT.contains(nodes[0].kind)
+			&& HaxeParseBackKinds.EXPRESSION_STATEMENT.contains(nodes[0].kind)
 			&& nodes[0].children.length == 1
 			&& kinds.contains(nodes[0].children[0].kind)
 			? new Built(text, Statement)
@@ -973,12 +963,12 @@ final class HaxeConstructs implements Constructs {
 		final node: Null<HxStatementT> = statementOf(body);
 		return over == null || node == null || !isName(binder)
 			? null
-			: statement(HaxeNodes.forStmt(binder, valueBinder, over, node), HaxeParseBack.FOR);
+			: statement(HaxeNodes.forStmt(binder, valueBinder, over, node), HaxeParseBackKinds.FOR);
 	}
 
 	/** Whether `text` is one name the grammar reads as such, so a binder cannot carry code of its own. */
 	private function isName(text: String): Bool {
-		return _parseBack.rooted(text, Expression, HaxeParseBack.NAME) != null;
+		return _parseBack.rooted(text, Expression, HaxeParseBackKinds.NAME) != null;
 	}
 
 	/** The word that opens a member of `kind`, as the grammar spells it before the name. */
@@ -1039,7 +1029,7 @@ final class HaxeConstructs implements Constructs {
 		final written: String = HaxeModuleTriviaWriter.writeHxExprNode(node, HaxeNodes.spacedHints());
 		final hole: Null<Span> = _parseBack.nameSpan(written, Expression, PLACEHOLDER);
 		final spliced: Null<Built> = hole == null ? null : substituted(written, new Span(0, written.length), hole, body, Expression);
-		return spliced == null ? null : _parseBack.rooted(spliced.text, Expression, HaxeParseBack.LAMBDA);
+		return spliced == null ? null : _parseBack.rooted(spliced.text, Expression, HaxeParseBackKinds.LAMBDA);
 	}
 
 	/** The separator the grammar writes between two array elements: the one it puts between two copies of `item`; null for no item. */
@@ -1092,7 +1082,7 @@ final class HaxeConstructs implements Constructs {
 	private function fieldsOf(text: String): Null<String> {
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(text, TypeDeclaration);
 		final structure: Null<QueryNode> = nodes != null && nodes.length == 1
-			? nodes[0].children.find(child -> STRUCTURE.contains(child.kind))
+			? nodes[0].children.find(child -> HaxeParseBackKinds.STRUCTURE.contains(child.kind))
 			: null;
 		final fields: Array<QueryNode> = structure?.children ?? [];
 		final first: Null<Span> = fields.length == 0 ? null : fields[0].span;
@@ -1192,11 +1182,11 @@ final class HaxeConstructs implements Constructs {
 	/** The node kinds a declaration of `header` parses to. */
 	private static function rootsOf(header: TypeHeader): Array<String> {
 		return switch header.kind {
-			case ClassType: header.sealed ? SEALED_CLASS : HaxeParseBack.CLASS;
-			case InterfaceType: HaxeParseBack.INTERFACE;
-			case EnumType: ENUMERATION;
-			case AliasType: HaxeParseBack.TYPEDEF;
-			case WrapperType(_, _, _): WRAPPER;
+			case ClassType: header.sealed ? HaxeParseBackKinds.SEALED_CLASS : HaxeParseBackKinds.CLASS;
+			case InterfaceType: HaxeParseBackKinds.INTERFACE;
+			case EnumType: HaxeParseBackKinds.ENUMERATION;
+			case AliasType: HaxeParseBackKinds.TYPEDEF;
+			case WrapperType(_, _, _): HaxeParseBackKinds.WRAPPER;
 		};
 	}
 

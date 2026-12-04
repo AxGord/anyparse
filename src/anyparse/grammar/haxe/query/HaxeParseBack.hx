@@ -29,39 +29,6 @@ private typedef Host = {
 @:nullSafety(Strict)
 final class HaxeParseBack {
 
-	public static final CALL: Array<String> = ['Call'];
-	public static final FIELD_ACCESS: Array<String> = ['FieldAccess'];
-	public static final LAMBDA: Array<String> = ['ThinArrow', 'ThinParenLambdaExpr'];
-	public static final RETURN: Array<String> = ['ReturnStmt'];
-	public static final IMPORT: Array<String> = ['ImportDecl', 'ImportWildDecl', 'ImportAliasDecl', 'ImportAliasInDecl'];
-	public static final USING: Array<String> = ['UsingDecl'];
-	public static final CONSTANT: Array<String> = ['FinalMember'];
-	public static final VARIABLE: Array<String> = ['VarMember'];
-	public static final METHOD: Array<String> = ['FnMember'];
-	public static final VOID_RETURN: Array<String> = ['VoidReturnStmt'];
-	public static final CONTINUE: Array<String> = ['ContinueStmt'];
-	public static final IF: Array<String> = ['IfStmt'];
-	public static final FOR: Array<String> = ['ForStmt'];
-	public static final BLOCK: Array<String> = ['BlockStmt'];
-	public static final EXPRESSION_STATEMENT: Array<String> = ['ExprStmt'];
-	public static final ASSIGN: Array<String> = ['Assign'];
-	public static final COMPOUND_ASSIGN: Array<String> = ['AddAssign', 'SubAssign', 'MulAssign', 'DivAssign', 'ModAssign'];
-	public static final LOCAL_CONSTANT: Array<String> = ['FinalStmt'];
-	public static final LOCAL_VARIABLE: Array<String> = ['VarStmt'];
-	public static final NAME: Array<String> = ['IdentExpr'];
-	public static final INTERVAL: Array<String> = ['Interval'];
-	public static final ARRAY: Array<String> = ['ArrayExpr'];
-	public static final BOOLEAN: Array<String> = ['BoolLit'];
-	public static final EXTENDS: Array<String> = ['ExtendsClause'];
-	public static final IMPLEMENTS: Array<String> = ['ImplementsClause'];
-	public static final CLASS: Array<String> = ['ClassDecl'];
-	public static final INTERFACE: Array<String> = ['InterfaceDecl'];
-	public static final PARAMETER: Array<String> = ['Required'];
-	public static final TYPEDEF: Array<String> = ['TypedefDecl'];
-	public static final STRUCTURE_LITERAL: Array<String> = ['ObjectLit'];
-	public static final INSTANTIATION: Array<String> = ['NewExpr'];
-	public static final NULL_COALESCE: Array<String> = ['NullCoal'];
-
 	private final _plugin: GrammarPlugin;
 
 	public function new(plugin: GrammarPlugin) {
@@ -70,7 +37,7 @@ final class HaxeParseBack {
 
 	/** Where the last identifier `name` stands in `text`, a `kind` that parses; null when `text` does not parse or holds none. */
 	public inline function nameSpan(text: String, kind: ConstructKind, name: String): Null<Span> {
-		return namedSpan(text, kind, name, NAME);
+		return namedSpan(text, kind, name, HaxeParseBackKinds.NAME);
 	}
 
 	/** `text` as a construct of `kind` when it parses to exactly one: a type the grammar reads whole, else one node covering it. */
