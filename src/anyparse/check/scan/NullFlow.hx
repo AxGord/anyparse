@@ -1330,17 +1330,17 @@ final class NullFlow {
 	}
 
 	/**
-	 * Whether `branch` is an unguarded wildcard case (`case _:`) — its pattern is the
-	 * plain wrapper holding just the wildcard identifier, so it matches every subject
-	 * and makes the switch exhaustive. A guard keeps the plain pattern wrapper and
-	 * projects as a bare parenthesized-expression sibling child before the body
-	 * statements — a guarded wildcard can still fail to match, so it never counts.
+	 * Whether `branch` is an unguarded wildcard case (`case _:`) — its pattern is a
+	 * `wildcardPatternKind` node, so it matches every subject and makes the switch
+	 * exhaustive. A guard projects as a bare parenthesized-expression sibling child
+	 * before the body statements — a guarded wildcard can still fail to match, so it
+	 * never counts.
 	 */
 	private static function isWildcardCase(branch: QueryNode, ctx: FlowCtx): Bool {
 		if (branch.children.length == 0) return false;
 		if (caseGuard(branch, ctx) != null) return false;
 		final pattern: QueryNode = branch.children[0];
-		return CasePatterns.isElement(pattern, ctx.shape) && CasePatterns.isWildcard(pattern, ctx.shape);
+		return CasePatterns.isWildcard(pattern, ctx.shape);
 	}
 
 	/**

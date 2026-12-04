@@ -19,10 +19,15 @@ import anyparse.grammar.haxe.lit.HxVarNameLit;
  * statement body as an `HxType`. The Capture branch sidesteps the
  * problem by never reaching the type-hint slot.
  *
+ * `Wildcard` is the whole-pattern `_`: a lone `_` (word boundary, so
+ * `_x` is a name) taken only when `:`, `,` or the guard keyword `if`
+ * follows, so `case _ | X`, the extractor `case _ => v` and a nested
+ * `Some(_)` keep parsing as expressions through `Plain`.
+ *
  * `Plain(expr:HxExpr)` is the fallthrough — every existing pattern
  * shape (`IntLit`, `IdentExpr`, `Call`, ternary inside a guard, ...)
  * still parses through here unchanged. Source order matters: Capture
- * (`@:kw('var')` keyword peek) wins on `var <ident>`; everything else
+ * (`@:kw('var')` keyword peek) and Wildcard win before it; everything else
  * (including the inner `Pattern(var foo, var bar)` form, where `var
  * foo` lives inside an `HxExpr` call-arg position and parses through
  * `HxExpr.VarExpr` because the next token is `,` not `:`) falls
@@ -43,6 +48,10 @@ enum HxCasePatternBody {
 
 	@:kw('var')
 	Capture(name: HxVarNameLit);
+
+	@:lit('_')
+	@:followedBy(':', ',', 'if')
+	Wildcard;
 
 	Plain(expr: HxExpr);
 

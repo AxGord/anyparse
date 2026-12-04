@@ -472,14 +472,14 @@ final class AssignmentTreeHoist {
 
 	/**
 	 * Whether `branch` is an exhaustive default arm -- a `default:` (`defaultBranchKind`) or an
-	 * unguarded wildcard `case _:` (its pattern is the plain wrapper holding just the wildcard
-	 * identifier). A guarded wildcard can still fail to match, so it never counts.
+	 * unguarded wildcard `case _:` (its pattern is a `wildcardPatternKind` node). A guarded
+	 * wildcard can still fail to match, so it never counts.
 	 */
 	public static function isDefaultArm(branch: QueryNode, s: TreeSeams): Bool {
 		if (branch.kind == s.defaultBranchKind) return true;
 		if (branch.kind != s.caseBranchKind || branch.children.length == 0 || caseGuard(branch, s) != null) return false;
 		final pattern: QueryNode = branch.children[0];
-		return CasePatterns.isElement(pattern, s.shape) && CasePatterns.isWildcard(pattern, s.shape);
+		return CasePatterns.isWildcard(pattern, s.shape);
 	}
 
 	/** The `case <pattern> [if <guard>]` header source of an arm (`default` for a default arm), or null. */

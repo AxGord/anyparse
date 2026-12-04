@@ -310,19 +310,14 @@ final class HaxeNodes {
 		};
 	}
 
-	/** `switch subject { case [binders]: matched; case wildcard: otherwise; }`: a list matched against one exact length. */
-	public static function listMatchExpr(
-		subject: HxExprT, binders: Array<String>, matched: HxExprT, wildcard: String, otherwise: HxExprT
-	): HxExprT {
+	/** `switch subject { case [binders]: matched; case _: otherwise; }`: a list matched against one exact length. */
+	public static function listMatchExpr(subject: HxExprT, binders: Array<String>, matched: HxExprT, otherwise: HxExprT): HxExprT {
 		final shape: HxCasePatternBody = HxCasePatternBody.Plain(HxExpr.ArrayExpr(binders.map(binder -> HxExpr.IdentExpr(binder))));
 		final made: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.SwitchExprBare({
 			expr: HxExpr.BoolLit(true),
 			cases: [
 				HxSwitchCase.CaseBranch({ patterns: [{ expr: shape, guard: null }], body: [HxStatement.EmptyStmt] }),
-				HxSwitchCase.CaseBranch({
-					patterns: [{ expr: HxCasePatternBody.Plain(HxExpr.IdentExpr(wildcard)), guard: null }],
-					body: [HxStatement.EmptyStmt]
-				})
+				HxSwitchCase.CaseBranch({ patterns: [{ expr: HxCasePatternBody.Wildcard, guard: null }], body: [HxStatement.EmptyStmt] })
 			]
 		}));
 		switch made {

@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.runtime.Span;
 
 /**
@@ -40,9 +41,9 @@ final class CasesHit {
 @:nullSafety(Strict)
 final class Cases {
 
-	public static function find(target: String, tree: QueryNode): Array<CasesHit> {
+	public static function find(target: String, tree: QueryNode, shape: RefShape): Array<CasesHit> {
 		final out: Array<CasesHit> = [];
-		walk(target, tree, out);
+		walk(target, tree, shape, out);
 		return out;
 	}
 
@@ -58,7 +59,7 @@ final class Cases {
 		return buf.toString();
 	}
 
-	private static function walk(target: String, node: QueryNode, out: Array<CasesHit>): Void {
+	private static function walk(target: String, node: QueryNode, shape: RefShape, out: Array<CasesHit>): Void {
 		if (node.kind == 'CaseBranch') {
 			final kids: Array<QueryNode> = node.children;
 			// Patterns are all children except the LAST (which is the body
@@ -69,15 +70,17 @@ final class Cases {
 			final patternCount: Int = kids.length > 0 ? kids.length - 1 : 0;
 			for (i in 0...patternCount) {
 				final pat: QueryNode = kids[i];
-				if (!matchPattern(target, pat)) continue;
+				if (!matchPattern(target, pat, shape)) continue;
 				out.push(new CasesHit(node, (pat.span: Null<Span>), pat.kind));
 				break;
 			}
 		}
-		for (c in node.children) walk(target, c, out);
+		for (c in node.children) walk(target, c, shape, out);
 	}
 
-	private static function matchPattern(target: String, pat: QueryNode): Bool {
+	private static function matchPattern(target: String, pat: QueryNode, shape: RefShape): Bool {
+		// The whole-pattern wildcard is its own childless node; it answers to the wildcard's spelling.
+		if (CasePatterns.isWildcard(pat, shape)) return target == shape.wildcardPatternName;
 		return switch pat.kind {
 			case 'IdentExpr': pat.name == target;
 			case 'Call':
@@ -85,7 +88,7 @@ final class Cases {
 				kids.length > 0 && kids[0].kind == 'IdentExpr' && kids[0].name == target;
 			case 'BitOr':
 				final kids: Array<QueryNode> = pat.children;
-				kids.length >= 2 && (matchPattern(target, kids[0]) || matchPattern(target, kids[1]));
+				kids.length >= 2 && (matchPattern(target, kids[0], shape) || matchPattern(target, kids[1], shape));
 			case 'Plain':
 				// Slice 34: every `case <expr>:` (other than `case var X:`) is
 				// wrapped in `HxCasePatternBody.Plain(expr:HxExpr)` — the inner
@@ -94,7 +97,7 @@ final class Cases {
 				// every post-Slice-34 Haxe source (the killer-use-case for
 				// "added a new enum ctor → audit all exhaustive switches").
 				final kids: Array<QueryNode> = pat.children;
-				kids.length > 0 && matchPattern(target, kids[0]);
+				kids.length > 0 && matchPattern(target, kids[0], shape);
 			case 'Capture':
 				// Slice 34: `case var X:` — `HxCasePatternBody.Capture(name)`
 				// carries an `HxVarNameLit` child, never matches an enum ctor.

@@ -16,6 +16,7 @@ typedef LiteralTableShape = {
 	final exprStatementKind: String;
 	final identKind: String;
 	final wildcardName: String;
+	final wildcardKind: String;
 };
 
 /**
@@ -49,7 +50,8 @@ final class LiteralTables {
 			orPatternKind: shape.orPatternKind ?? '',
 			exprStatementKind: shape.exprStatementKind ?? '',
 			identKind: shape.identKind,
-			wildcardName: shape.wildcardPatternName ?? ''
+			wildcardName: shape.wildcardPatternName ?? '',
+			wildcardKind: shape.wildcardPatternKind ?? ''
 		};
 	}
 
@@ -143,16 +145,20 @@ final class LiteralTables {
 		return stmt.kind == t.exprStatementKind && stmt.children.length == 1 && isScalarData(stmt.children[0], source, t);
 	}
 
-	/** A plain case pattern (`RefShape.plainCasePatternKind`) over one pattern value (`isPatternValue`). */
+	/**
+	 * The whole-pattern wildcard (`RefShape.wildcardPatternKind`), or a plain case pattern
+	 * (`RefShape.plainCasePatternKind`) over one pattern value (`isPatternValue`).
+	 */
 	private static function isTablePattern(pattern: QueryNode, source: String, t: LiteralTableShape): Bool {
-		return pattern.kind == t.plainPatternKind && pattern.children.length == 1 && isPatternValue(pattern.children[0], source, t);
+		return pattern.kind == t.wildcardKind
+			|| (pattern.kind == t.plainPatternKind && pattern.children.length == 1 && isPatternValue(pattern.children[0], source, t));
 	}
 
 	/**
 	 * A table key: a scalar datum, the wildcard (`RefShape.wildcardPatternName` as a bare identifier),
 	 * or an or-pattern (`RefShape.orPatternKind`, `case 33 | 44:`) of these. Any other identifier is a
 	 * CAPTURE, whose arm is logic over the captured value. The wildcard is read as a NAME here: the test
-	 * recurses into or-pattern sides, which `CasePatterns.isWildcard` (the whole pattern) does not answer.
+	 * recurses into or-pattern sides, where `_` is a name inside the pattern and no wildcard node.
 	 */
 	private static function isPatternValue(node: QueryNode, source: String, t: LiteralTableShape): Bool {
 		return node.kind == t.orPatternKind

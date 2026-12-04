@@ -629,8 +629,14 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		final spans: Array<Span> = [];
 		for (i in 0...run) {
 			final plain: QueryNode = kids[i];
-			if (plain.children.length != 1) return null;
-			final node: QueryNode = plain.children[0];
+			// The whole-pattern wildcard node is its own pattern text; a plain wrapper holds it as its one child.
+			final node: Null<QueryNode> = if (CasePatterns.isWildcard(plain, seams.shape))
+				plain
+			else if (plain.children.length == 1)
+				plain.children[0]
+			else
+				null;
+			if (node == null) return null;
 			final span: Null<Span> = node.span;
 			if (span == null) return null;
 			nodes.push(node);
@@ -899,14 +905,14 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		return true;
 	}
 
-	/** Whether `node`, parentheses peeled at any depth, is the wildcard pattern. */
+	/** Whether `node`, parentheses peeled at any depth, is the wildcard pattern: the whole-pattern node or a nested `_`. */
 	private static function spelledWildcard(seams: Seams, node: QueryNode): Bool {
 		var inner: QueryNode = node;
 		while (inner.kind == seams.parenKind && inner.children.length == 1) inner = inner.children[0];
 		// `_ | _` is a wildcard to the matcher too; one wildcard side leaves the other side to run the call.
 		return inner.kind == seams.shape.orPatternKind
 			? inner.children.foreach(side -> spelledWildcard(seams, side))
-			: inner.kind == seams.identKind && inner.name == seams.wildcardPatternName;
+			: CasePatterns.isWildcard(inner, seams.shape) || (inner.kind == seams.identKind && inner.name == seams.wildcardPatternName);
 	}
 
 	/**

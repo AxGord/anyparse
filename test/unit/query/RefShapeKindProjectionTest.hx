@@ -850,8 +850,8 @@ final class RefShapeKindProjectionTest extends Test {
 				slot: '',
 				kind: 'IdentExpr',
 				names: NAME_IS,
-				before: 'class C { function f() { switch v { case ',
-				after: ': 0; } } }'
+				before: 'class C { function f() { switch v { case Some(',
+				after: '): 0; } } }'
 			}
 		]
 	];
@@ -1151,6 +1151,7 @@ final class RefShapeKindProjectionTest extends Test {
 			{ kinds: ['In'], source: 'class C { function f() { var q = a in b; } }' },
 			{ kinds: ['InnerDoWhile'], source: 'class C { function f() { do do a(); while (b); while (c); } }' },
 			{ kinds: ['Capture'], source: 'class C { function f() { switch v { case var x: 0; } } }' },
+			{ kinds: ['Wildcard'], source: 'class C { function f() { switch v { case _: 0; } } }' },
 			{ kinds: ['StaticFinalStmt', 'StaticVarStmt'], source: 'class C { function f() { static var a = 1; static final b = 2; } }' },
 			{ kinds: ['EllipsisStmt'], source: 'class C { function f() { .... } }' },
 			{ kinds: ['EllipsisMember'], source: 'class C { ... }' },

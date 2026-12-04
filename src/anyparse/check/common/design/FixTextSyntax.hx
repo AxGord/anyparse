@@ -338,19 +338,26 @@ final class FixTextSyntax extends RuleBase implements ConfigAware implements Def
 	}
 
 	private static function spelledIn(scan: SyntaxScan, segments: Array<ConcatSegment>): Null<SyntaxHit> {
-		for (segment in segments) switch segment {
+		for (at => segment in segments) switch segment {
 			case SegText(_, raw):
 				final fragment: String = raw.trim();
-				if (fragment != '' && holdsToken(scan, fragment)) return { helper: null, spelled: excerpt(fragment) };
+				if (fragment != '' && holdsToken(scan, raw, holeName(segments, at - 1), holeName(segments, at + 1)))
+					return { helper: null, spelled: excerpt(fragment) };
 			case SegIdent(_), SegExpr(_, _):
 		}
 		return null;
 	}
 
-	/** Whether the grammar reads a token of its own vocabulary — a declared literal — inside `fragment`. */
-	private static function holdsToken(scan: SyntaxScan, fragment: String): Bool {
-		final tokens: Array<TokenSpan> = scan.plugin.tokenSpans(fragment, 0, fragment.length);
-		return tokens.exists(token -> token.kind == TokenKind.Literal);
+	/**
+	 * Whether `raw` spells a literal token of the grammar. A `$name` hole glued to either edge is read with it, so a
+	 * prefix or a suffix that makes one longer name with the hole (`_$name`) is part of that name, not syntax.
+	 */
+	private static function holdsToken(scan: SyntaxScan, raw: String, before: String, after: String): Bool {
+		final text: String = before + raw + after;
+		final tokens: Array<TokenSpan> = scan.plugin.tokenSpans(text, 0, text.length);
+		return tokens.exists(
+			token -> token.kind == TokenKind.Literal && token.from >= before.length && token.from < before.length + raw.length
+		);
 	}
 
 	private static function excerpt(fragment: String): String {
@@ -411,6 +418,16 @@ final class FixTextSyntax extends RuleBase implements ConfigAware implements Def
 		}
 		#end
 		return found;
+	}
+
+	/** The name of the `$name` hole at `at` of `segments`, or empty when `at` holds none. */
+	private static function holeName(segments: Array<ConcatSegment>, at: Int): String {
+		return at < 0 || at >= segments.length
+			? ''
+			: switch segments[at] {
+				case SegIdent(name): name;
+				case SegText(_, _), SegExpr(_, _): '';
+			};
 	}
 
 	#if (sys || nodejs)

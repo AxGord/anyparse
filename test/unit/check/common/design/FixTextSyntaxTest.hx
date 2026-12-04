@@ -131,6 +131,13 @@ class FixTextSyntaxTest extends Test {
 		trees.removeAll();
 	}
 
+	@:pin('control')
+	@:killer('M-FIX-TEXT-SYNTAX-UNGLUED')
+	public function testAPrefixGluedToANameHoleIsPartOfTheName(): Void {
+		Assert.equals(0, violationsOf('return [{ span: s, text: \'_$$name\' }];').length);
+		Assert.equals(1, violationsOf('return [{ span: s, text: \'_ $$name\' }];').length);
+	}
+
 	/** The findings over a method `f` holding `body`, next to `extra` members, in `file`. */
 	private function violationsOf(body: String, extra: String = '', file: String = 'src/T.hx', ?config: String): Array<Violation> {
 		final text: String = config ?? CONFIG;

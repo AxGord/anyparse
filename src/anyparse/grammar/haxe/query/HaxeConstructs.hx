@@ -634,7 +634,7 @@ final class HaxeConstructs implements Constructs {
 			&& !binders.exists(binder -> !isName(binder) || binder == wildcard || binders.indexOf(binder) != binders.lastIndexOf(binder));
 		return wildcard == null || nodes == null || !named
 			? null
-			: expressed(HaxeNodes.listMatchExpr(nodes[0], binders, nodes[1], wildcard, nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
+			: expressed(HaxeNodes.listMatchExpr(nodes[0], binders, nodes[1], nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
 	}
 
 	public function integer(value: Int): Null<Built> {

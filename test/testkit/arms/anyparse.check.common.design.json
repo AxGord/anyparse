@@ -1956,9 +1956,17 @@
 			"name": "M-FIX-TEXT-SYNTAX-NAME-IS-SYNTAX",
 			"type": "anyparse.check.common.design.FixTextSyntax",
 			"method": "holdsToken",
-			"find": "return tokens.exists(token -> token.kind == TokenKind.Literal);",
-			"replace": "return tokens.length > 0;",
+			"find": "token.kind == TokenKind.Literal && ",
+			"replace": "",
 			"note": "any token counts, so a name or a hole-free word reads as syntax and a rename is reported"
+		},
+		{
+			"name": "M-FIX-TEXT-SYNTAX-UNGLUED",
+			"type": "anyparse.check.common.design.FixTextSyntax",
+			"method": "holdsToken",
+			"find": "final text: String = before + raw + after;",
+			"replace": "final text: String = raw;",
+			"note": "a fragment is read without the name hole glued to it, so the `_` prefix of `_$name` reads as the grammar's wildcard token"
 		},
 		{
 			"name": "M-FIX-TEXT-SYNTAX-ROOTS-IGNORED",
@@ -1980,7 +1988,7 @@
 			"name": "M-FIX-TEXT-SYNTAX-TOKEN-UNREAD",
 			"type": "anyparse.check.common.design.FixTextSyntax",
 			"method": "holdsToken",
-			"find": "return tokens.exists(token -> token.kind == TokenKind.Literal);",
+			"find": "return tokens.exists(\n\t\t\ttoken -> token.kind == TokenKind.Literal && token.from >= before.length && token.from < before.length + raw.length\n\t\t);",
 			"replace": "return tokens.length < 0;",
 			"note": "no fragment reads as holding a token of the grammar, so an edit text that spells a keyword is no finding"
 		},

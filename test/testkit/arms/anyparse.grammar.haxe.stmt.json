@@ -29,6 +29,42 @@
 			"find": "optionalSemicolon('endsWithCloseBrace', 'returnSemicolon')",
 			"replace": "optionalSemicolon('endsWithCloseBrace')",
 			"note": "the return slot names no policy field of its own, so it follows `optionalSemicolon` and `whitespace.returnSemicolon` is dead"
+		},
+		{
+			"name": "M-WILDCARD-CTOR-LIT",
+			"type": "anyparse.grammar.haxe.stmt.HxCasePatternBody",
+			"method": "Wildcard",
+			"kind": "SimpleCtor",
+			"find": "@:lit('_')",
+			"replace": "@:lit('__')",
+			"note": "the wildcard ctor no longer takes a lone `_`, so `case _:` parses as a plain identifier pattern"
+		},
+		{
+			"name": "M-WILDCARD-CTOR-NO-IF",
+			"type": "anyparse.grammar.haxe.stmt.HxCasePatternBody",
+			"method": "Wildcard",
+			"kind": "SimpleCtor",
+			"find": "@:followedBy(':', ',', 'if')",
+			"replace": "@:followedBy(':', ',')",
+			"note": "the guard keyword is no follower, so `case _ if (g):` parses the `_` as a plain identifier pattern"
+		},
+		{
+			"name": "M-WILDCARD-CTOR-NO-COMMA",
+			"type": "anyparse.grammar.haxe.stmt.HxCasePatternBody",
+			"method": "Wildcard",
+			"kind": "SimpleCtor",
+			"find": "@:followedBy(':', ',', 'if')",
+			"replace": "@:followedBy(':', 'if')",
+			"note": "a comma is no follower, so `_` in a `case _, 1:` run parses as a plain identifier pattern"
+		},
+		{
+			"name": "M-WILDCARD-CTOR-ANY-FOLLOWER",
+			"type": "anyparse.grammar.haxe.stmt.HxCasePatternBody",
+			"method": "Wildcard",
+			"kind": "SimpleCtor",
+			"find": "@:followedBy(':', ',', 'if')",
+			"replace": "@:followedBy(':', ',', 'if', '|', '=>')",
+			"note": "the or-pattern and extractor operators become followers, so `case _ | 1:` and `case _ => v:` commit to the wildcard and fail to parse"
 		}
 	]
 }

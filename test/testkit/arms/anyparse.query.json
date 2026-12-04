@@ -18282,25 +18282,25 @@
 			"name": "M-WILDCARD-IGNORES-NAME",
 			"type": "anyparse.query.CasePatterns",
 			"method": "isWildcard",
-			"find": "&& only.name == shape.wildcardPatternName",
-			"replace": "&& true",
-			"note": "any bare identifier pattern, a capture included, then reads as the wildcard"
+			"find": "return pattern.kind == shape.wildcardPatternKind;",
+			"replace": "return pattern.kind == shape.wildcardPatternKind || pattern.kind == shape.plainCasePatternKind;",
+			"note": "any plain pattern, a bare name included, then reads as the wildcard"
 		},
 		{
 			"name": "M-WILDCARD-EMPTY-PATTERN",
 			"type": "anyparse.query.CasePatterns",
 			"method": "isWildcard",
-			"find": "case _: false;",
-			"replace": "case _: true;",
-			"note": "a node without exactly one child, such as a bare default branch, then reads as the wildcard"
+			"find": "return pattern.kind == shape.wildcardPatternKind;",
+			"replace": "return pattern.kind == shape.wildcardPatternKind || pattern.children.length == 0;",
+			"note": "a childless node, such as a bare default branch, then reads as the wildcard"
 		},
 		{
 			"name": "M-WILDCARD-NEVER",
 			"type": "anyparse.query.CasePatterns",
 			"method": "isWildcard",
-			"find": "case [only]:",
-			"replace": "case [only, _]:",
-			"note": "the plain pattern holding the wildcard identifier no longer matches the single-child shape, so the bare wildcard reads as no wildcard"
+			"find": "return pattern.kind == shape.wildcardPatternKind;",
+			"replace": "return false;",
+			"note": "the wildcard node no longer answers, so the bare wildcard reads as no wildcard"
 		},
 		{
 			"name": "M-COLLAPSE-FIELD-GETTER",
@@ -18330,7 +18330,7 @@
 			"name": "M-ELEMENT-NEVER",
 			"type": "anyparse.query.CasePatterns",
 			"method": "isElement",
-			"find": "return node.kind == shape.plainCasePatternKind;",
+			"find": "return node.kind == shape.plainCasePatternKind || node.kind == shape.wildcardPatternKind;",
 			"replace": "return false;",
 			"note": "no node is a case pattern element, so a plain pattern stops being one"
 		},
@@ -18338,7 +18338,7 @@
 			"name": "M-ELEMENT-ANY",
 			"type": "anyparse.query.CasePatterns",
 			"method": "isElement",
-			"find": "return node.kind == shape.plainCasePatternKind;",
+			"find": "return node.kind == shape.plainCasePatternKind || node.kind == shape.wildcardPatternKind;",
 			"replace": "return true;",
 			"note": "every node is a case pattern element, so a default branch and a case branch read as one"
 		},
@@ -18346,9 +18346,25 @@
 			"name": "M-ELEMENT-BINDER",
 			"type": "anyparse.query.CasePatterns",
 			"method": "isElement",
-			"find": "return node.kind == shape.plainCasePatternKind;",
-			"replace": "return node.kind == shape.plainCasePatternKind || (shape.casePatternBinderKinds ?? []).contains(node.kind);",
+			"find": "return node.kind == shape.plainCasePatternKind || node.kind == shape.wildcardPatternKind;",
+			"replace": "return node.kind == shape.plainCasePatternKind || node.kind == shape.wildcardPatternKind || (shape.casePatternBinderKinds ?? []).contains(node.kind);",
 			"note": "a top-level var capture reads as a pattern element, so the run and the element test no longer differ"
+		},
+		{
+			"name": "M-ELEMENT-NO-WILDCARD",
+			"type": "anyparse.query.CasePatterns",
+			"method": "isElement",
+			"find": " || node.kind == shape.wildcardPatternKind;",
+			"replace": ";",
+			"note": "the whole-pattern wildcard node stops being an element, so `case _:` has an empty pattern run"
+		},
+		{
+			"name": "M-CASES-WILDCARD-NODE",
+			"type": "anyparse.query.Cases",
+			"method": "matchPattern",
+			"find": "if (CasePatterns.isWildcard(pat, shape)) return target == shape.wildcardPatternName;",
+			"replace": "",
+			"note": "the whole-pattern wildcard node falls to the kind switch, so `apq cases _` no longer finds a `case _:` arm"
 		}
 	]
 }

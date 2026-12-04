@@ -153,11 +153,23 @@ final class CasePatterns {
 	 * Whether `node` is a case pattern ELEMENT: one of the `case A, B:` alternatives a reader counts or
 	 * walks, as opposed to the expression a pattern wraps. The one answer to "is this node a case pattern
 	 * element" - a reader that walks or counts patterns asks here, a reader that needs the wrapped
-	 * expression keeps `RefShape.plainCasePatternKind`. A top-level `var x` capture
-	 * (`RefShape.casePatternBinderKinds`) is its own kind and not an element here.
+	 * expression keeps `RefShape.plainCasePatternKind`. The whole-pattern wildcard
+	 * (`RefShape.wildcardPatternKind`) is an element with no wrapped expression. A top-level `var x`
+	 * capture (`RefShape.casePatternBinderKinds`) is its own kind and not an element here.
 	 */
 	public static inline function isElement(node: QueryNode, shape: RefShape): Bool {
-		return node.kind == shape.plainCasePatternKind;
+		return node.kind == shape.plainCasePatternKind || node.kind == shape.wildcardPatternKind;
+	}
+
+	/**
+	 * Whether the case pattern node `pattern` is the whole-pattern wildcard `_`: the grammar's own
+	 * `RefShape.wildcardPatternKind` node. The one answer to "is this case pattern the wildcard"; `_` as
+	 * a name inside a constructor argument, an or-pattern side or a capture is a name use and stays with
+	 * its reader. The guard is a sibling of the pattern, so a caller that must refuse `case _ if (g)`
+	 * tests it itself.
+	 */
+	public static inline function isWildcard(pattern: QueryNode, shape: RefShape): Bool {
+		return pattern.kind == shape.wildcardPatternKind;
 	}
 
 	/**
@@ -315,6 +327,8 @@ final class CasePatterns {
 		for (pattern in patternRun(branch, shape)) {
 			if (binderKinds.contains(pattern.kind))
 				scanNode(state, pattern, true, Whole)
+			else if (isWildcard(pattern, shape))
+				continue
 			else if (pattern.children.length == 1)
 				scanNode(state, pattern.children[0], true, Whole)
 			else
@@ -399,20 +413,6 @@ final class CasePatterns {
 	public static function bodyStart(branch: QueryNode, shape: RefShape): Int {
 		final n: Int = patternRun(branch, shape).length;
 		return n < branch.children.length && branch.children[n].kind == shape.parenKind ? n + 1 : n;
-	}
-
-	/**
-	 * Whether the case pattern node `pattern` is the whole-pattern wildcard `_`: its only child is the
-	 * wildcard identifier. The one answer to "is this case pattern the wildcard"; `_` as a name inside
-	 * a constructor argument, an or-pattern side or a capture is a name use and stays with its reader.
-	 * The guard is a sibling of the pattern, so a caller that must refuse `case _ if (g)` tests it itself.
-	 */
-	public static function isWildcard(pattern: QueryNode, shape: RefShape): Bool {
-		return switch pattern.children {
-			case [only]:
-				only.kind == shape.identKind && shape.wildcardPatternName != null && only.name == shape.wildcardPatternName;
-			case _: false;
-		};
 	}
 
 	/**

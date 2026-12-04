@@ -1924,18 +1924,24 @@ final class RefShape {
 	/**
 	 * The case-pattern wrapper kind (Haxe `Plain` — a `CaseBranch`'s first child;
 	 * a guard does NOT change the wrapper — it projects as a bare parenthesized
-	 * expression sibling between the pattern and the body statements) — the
-	 * null-flow engine recognises an exhaustive wildcard case through it,
-	 * rejecting guarded branches via that sibling. Optional.
+	 * expression sibling between the pattern and the body statements). A lone
+	 * wildcard is not this wrapper but its own `wildcardPatternKind` node. Optional.
 	 */
 	public var plainCasePatternKind: Null<String>;
 
 	/**
-	 * The wildcard pattern identifier (Haxe `_`) — an unguarded case whose whole
-	 * pattern is this identifier matches every subject, making the switch
-	 * exhaustive for the null-flow join. Optional.
+	 * The wildcard pattern identifier (Haxe `_`): the spelling of a wildcard nested
+	 * inside a pattern (`Some(_)`, `_ | X`) and the one a fix writes. A whole-pattern
+	 * wildcard is its own node, `wildcardPatternKind`. Optional.
 	 */
 	public var wildcardPatternName: Null<String>;
+
+	/**
+	 * The whole-pattern wildcard node (Haxe `Wildcard`, `case _:`): a case pattern
+	 * element beside `plainCasePatternKind`, childless; an unguarded case of it
+	 * matches every subject. Optional; unset means no grammar node for it.
+	 */
+	public var wildcardPatternKind: Null<String>;
 
 	/**
 	 * The expression-statement wrapper kind (Haxe `ExprStmt`) — a loop jump

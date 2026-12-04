@@ -600,6 +600,14 @@
 			"method": "fix",
 			"force": "[{ span: new Span(0, 0), text: '' }]",
 			"note": "a plain access spelled by the rule itself writes an edit where the grammar writes none"
+		},
+		{
+			"name": "M-NSMN-WILDCARD-KIND-GATE",
+			"type": "anyparse.check.common.nullsafety.NullableSwitchMissingNull",
+			"method": "readSeams",
+			"find": "if (shape.wildcardPatternKind == null) return null;",
+			"replace": "if (shape.wildcardPatternName == null) return null;",
+			"note": "the rule gates on the wildcard NAME while checkSwitch decides the catch-all by the wildcard KIND, so a grammar with the name set and the kind unset runs it and flags every switch whose only catch-all is a wildcard"
 		}
 	]
 }

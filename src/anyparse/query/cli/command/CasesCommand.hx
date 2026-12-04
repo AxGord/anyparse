@@ -104,7 +104,7 @@ final class CasesCommand implements CliCommand implements LeadingQuery {
 				if (singleFile) return EXIT_RUNTIME;
 				continue;
 			}
-			final hits: Array<CasesHit> = Cases.find(targetStr, tree);
+			final hits: Array<CasesHit> = Cases.find(targetStr, tree, plugin.refShape());
 			if (hits.length == 0) continue;
 			allEntries.push({ file: path, source: source, hits: hits });
 		}

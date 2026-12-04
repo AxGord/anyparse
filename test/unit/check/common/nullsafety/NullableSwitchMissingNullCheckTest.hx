@@ -2,6 +2,8 @@ package unit.check.common.nullsafety;
 
 import anyparse.check.Severity;
 import anyparse.check.common.nullsafety.NullableSwitchMissingNull;
+import anyparse.query.GrammarPlugin.RefShape;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `nullable-switch-missing-null` check: a `switch` over a provably-nullable ENUM subject
@@ -224,6 +226,27 @@ class NullableSwitchMissingNullCheckTest extends Test {
 
 	public function testSkipParseNoCrash(): Void {
 		Assert.equals(0, violations('class Bad { function f(e:Null<Colour>):Void { switch e { case Red: trace(0);').length);
+	}
+
+	/**
+	 * The wildcard KIND is the seam that decides a catch-all, so it is the one the rule requires: a
+	 * grammar that names the wildcard but declares no wildcard kind gets a no-op, never a warning on
+	 * a switch whose only catch-all is a wildcard arm.
+	 */
+	@:pin('control')
+	@:killer('M-NSMN-WILDCARD-KIND-GATE')
+	public function testUnsetWildcardKindLeavesTheRuleInert(): Void {
+		final wildcardOnly: String = mod('function f(e:Null<Colour>):Void { switch e { case Red: trace(1); case _: trace(0); } }');
+		final noCatchAll: String = mod('function f(e:Null<Colour>):Void { switch e { case Red: trace(1); case Green: trace(2); } }');
+		Assert.equals(1, violations(noCatchAll).length, 'the real grammar flags a wildcard-less switch');
+		final unset: RefusingConstructsPlugin = new RefusingConstructsPlugin(c -> c, shape -> {
+			final copy: RefShape = Reflect.copy(shape);
+			Reflect.deleteField(copy, 'wildcardPatternKind');
+			return copy;
+		});
+		Assert.notNull(unset.refShape().wildcardPatternName, 'the wildcard name stays set');
+		Assert.equals(0, CheckFixture.violations(new NullableSwitchMissingNull(), wildcardOnly, unset).length, 'a wildcard arm');
+		Assert.equals(0, CheckFixture.violations(new NullableSwitchMissingNull(), noCatchAll, unset).length, 'no catch-all');
 	}
 
 	private function violations(source: String): Array<Violation> {

@@ -813,7 +813,8 @@ final class HaxeRefShape {
 				'VoidReturnExpr',
 				'VoidReturnStmt',
 				'WhileExpr',
-				'WhileStmt'
+				'WhileStmt',
+				'Wildcard'
 			]
 		};
 		table.structureFieldHostKinds = ['Anon', 'ObjectLit'];
@@ -1172,6 +1173,7 @@ final class HaxeRefShape {
 		table.defaultBranchKind = 'DefaultBranch';
 		table.plainCasePatternKind = 'Plain';
 		table.wildcardPatternName = '_';
+		table.wildcardPatternKind = 'Wildcard';
 		table.exprStatementKind = 'ExprStmt';
 		table.nullCoalAssignKind = 'NullCoalAssign';
 		table.operatorWriteKinds = [ for (k in ASSIGN_KINDS) if (k != 'Assign' && k != 'NullCoalAssign') k ].concat(

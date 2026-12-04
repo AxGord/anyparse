@@ -83,7 +83,7 @@ private typedef FileCtx = {
  * ## Trigger — all four
  *
  * (1) No branch is a wildcard: a `default:` (`defaultBranchKind`) or a `case _:` whose
- * pattern is `wildcardPatternName`. A GUARD does not weaken it —
+ * pattern is a `wildcardPatternKind` node. A GUARD does not weaken it —
  * `case _ if (false)` over a null enum was measured surviving on hxcpp, so the mere
  * presence of the arm is what makes the compiler emit the null check. (2) No branch
  * mentions `null`
@@ -113,7 +113,7 @@ private typedef FileCtx = {
  * ## Grammar-agnostic
  *
  * Required: `switchKinds`, `caseBranchKind`, `plainCasePatternKind`, `identKind`,
- * `nullLiteralKind`, `wildcardPatternName`, `runtimeTaggedTypeKinds` (any unset → no-op).
+ * `nullLiteralKind`, `wildcardPatternKind`, `runtimeTaggedTypeKinds` (any unset → no-op).
  * Optional: `defaultBranchKind`, `parenKind` (guard detection), `nullCoalesceKind`,
  * `optionalParamKind`, `nullableReturnMarkerTypes`, and the `NullableSource` config for
  * sources 2 / 3. Needs `plugin is TypeInfoProvider` for declared-type / return resolution.
@@ -187,7 +187,7 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 		if (plainKind == null) return null;
 		final nullLitKind: Null<String> = shape.nullLiteralKind;
 		if (nullLitKind == null) return null;
-		if (shape.wildcardPatternName == null) return null;
+		if (shape.wildcardPatternKind == null) return null;
 		final taggedKinds: Null<Array<String>> = shape.runtimeTaggedTypeKinds;
 		return taggedKinds == null || taggedKinds.length == 0 ? null : {
 			taggedKinds: taggedKinds,
@@ -244,13 +244,11 @@ final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 				continue;
 			}
 			if (branch.kind != s.caseBranchKind) continue;
-			for (p in branch.children) if (p.kind == s.plainKind && p.children.length >= 1) {
-				final pat: QueryNode = p.children[0];
-				if (pat.kind == s.nullLitKind)
-					hasNullArm = true;
-				else if (CasePatterns.isWildcard(p, s.shape))
+			for (p in branch.children)
+				if (CasePatterns.isWildcard(p, s.shape))
 					hasWildcard = true;
-			}
+				else if (p.kind == s.plainKind && p.children.length >= 1 && p.children[0].kind == s.nullLitKind)
+					hasNullArm = true;
 		}
 		if (hasWildcard || hasNullArm) return;
 		final subject: QueryNode = node.children[0];
