@@ -4416,9 +4416,17 @@
 			"name": "M-META-RUN-CAP-ROW-KEPT",
 			"type": "anyparse.macro.WriterMetaLineEndLowering",
 			"method": "fitDecls",
-			"find": "_metaRunFits && $short",
-			"replace": "$short",
+			"find": "_metaRunFits && _s",
+			"replace": "_s",
 			"note": "a run over its own weight cap keeps its short rows on the declaration's line"
+		},
+		{
+			"name": "M-META-RUN-CAP-WHOLE-RUN",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "weighVars",
+			"find": "_metaFitRaw == 2 ? _metaRunShort : ",
+			"replace": "",
+			"note": "the run cap weighs the whole run of several, so a light tail under a long or conditional metadata leaves its declaration line"
 		},
 		{
 			"name": "M-META-RUN-CAP-LONE-KEPT",

@@ -58,8 +58,10 @@ typedef FitWeigh = {
  * the Int knob that caps the weight of a line a `Fit` run joins (`0` is no cap) and the predicate of what the struct
  * holding the run carries on the declaration's line: a segment of short annotations that weighs more breaks one per
  * line, and a lone one or a last row keeps the declaration's line only while it weighs no more with what that carries.
- * `@:fmt(metaLineEndRunMax('<optField>'))` beside it names the Int knob that caps the weight of the run alone (`0` is no
- * cap, and so is a site that names none): a run that weighs more goes one annotation per line, a lone one to its own.
+ * `@:fmt(metaLineEndRunMax('<optField>'))` beside it names the Int knob that caps the weight of what the run joins to the
+ * declaration's line, the trailing short annotations or a lone one, the declaration's own tail not counted (`0` is no
+ * cap, and so is a site that names none): a run whose joining part weighs more goes one annotation per line, a lone
+ * one to its own.
  */
 @:access(anyparse.macro.WriterCtorPatternLowering, anyparse.macro.WriterLoweringSupport)
 final class WriterMetaLineEndLowering {
@@ -83,7 +85,8 @@ final class WriterMetaLineEndLowering {
 	 * (`tests.broken`) is never fit, nor is a lone element when `tests.loneBreak` holds. Under the cap `tests.weigh` names,
 	 * a segment that weighs over it is not short, and a lone element or a last row that would weigh over it with the
 	 * declaration's tail leaves the declaration's line, so the layout is read off the weights and never off the source;
-	 * a run over the cap on its own weight has no short element and no lone element on the declaration's line.
+	 * a run whose lone element or trailing short elements weigh over the run cap on their own has no short element and
+	 * no lone element on the declaration's line.
 	 * `pred` is `simplePred`'s answer. `_metaFit` stays assignable for `fitInlineCapExpr`, which reads the element once it is
 	 * written.
 	 */
@@ -123,7 +126,9 @@ final class WriterMetaLineEndLowering {
 				name: '_metaShort',
 				type: macro : Array<Bool>,
 				expr: macro _metaFitRaw == 2
-					? anyparse.format.MetadataLineEndPolicy.weighShort([ for (_t in $arr) _metaRunFits && $short ], _metaWeights, _metaMax)
+					? anyparse.format.MetadataLineEndPolicy.weighShort(
+						[ for (_s in _metaRunShort) _metaRunFits && _s ], _metaWeights, _metaMax
+					)
 					: [],
 				isFinal: true
 			},
@@ -162,7 +167,7 @@ final class WriterMetaLineEndLowering {
 				isFinal: true
 			}
 		];
-		return { expr: EVars(head.concat(weighVars(tests.weigh, arr)).concat(run)), pos: pos };
+		return { expr: EVars(head.concat(weighVars(tests.weigh, arr, short)).concat(run)), pos: pos };
 	}
 
 	/**
@@ -538,15 +543,22 @@ final class WriterMetaLineEndLowering {
 	}
 
 	/**
-	 * The locals `fitDecls` weighs a run `arr` by under `weigh`: the cap `_metaMax`, the cap on the run alone `_metaRunMax`,
-	 * each element's weight `_metaWeights` (empty while the run is not fit or has neither cap), whether the run keeps within
-	 * its own cap `_metaRunFits` and `_metaTail`, what the declaration carries on its line; no cap and no weights for a site
-	 * that names no weight.
+	 * The locals `fitDecls` weighs a run `arr` by under `weigh`: each element's `short` test `_metaRunShort` in a run of
+	 * several, the cap `_metaMax`, the cap on the run alone `_metaRunMax`, each element's weight `_metaWeights` (empty while
+	 * the run is not fit or has neither cap), whether the run keeps within its own cap `_metaRunFits` and `_metaTail`, what
+	 * the declaration carries on its line; no cap and no weights for a site that names no weight. The run cap weighs only
+	 * what would join the declaration's line: a lone element, or the trailing short elements of a run of several.
 	 */
-	private static function weighVars(weigh: Null<FitWeigh>, arr: Expr): Array<Var> {
+	private static function weighVars(weigh: Null<FitWeigh>, arr: Expr, short: Expr): Array<Var> {
 		final weight: Null<Expr> = weigh?.weight;
 		final tailWeight: Null<Expr> = weigh?.tail;
 		return [
+			{
+				name: '_metaRunShort',
+				type: macro : Array<Bool>,
+				expr: macro _metaFitRaw == 2 ? [ for (_t in $arr) $short ] : [],
+				isFinal: true
+			},
 			{
 				name: '_metaMax',
 				type: macro : Int,
@@ -570,7 +582,9 @@ final class WriterMetaLineEndLowering {
 			{
 				name: '_metaRunFits',
 				type: macro : Bool,
-				expr: macro anyparse.format.MetadataLineEndPolicy.runFits(_metaWeights, _metaRunMax),
+				expr: macro anyparse.format.MetadataLineEndPolicy.rowCarries(
+					_metaFitRaw == 2 ? _metaRunShort : [ for (_w in _metaWeights) true ], _metaWeights, 0, _metaRunMax
+				),
 				isFinal: true
 			},
 			{

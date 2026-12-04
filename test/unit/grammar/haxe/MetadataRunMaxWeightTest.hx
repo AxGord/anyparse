@@ -12,9 +12,10 @@ import utest.Assert;
 import utest.Test;
 
 /**
- * `lineEnds.metadataRunMaxWeight` caps the weight of a `fit` metadata run alone, the declaration's tail not counted:
- * a run over it goes one metadata per line whatever the declaration is, from a joined and from a split source alike,
- * while `metadataInlineMaxWeight` still caps each line the run joins.
+ * `lineEnds.metadataRunMaxWeight` caps the weight of what a `fit` metadata run joins to its declaration's line, the
+ * declaration's tail not counted: with every metadata short that is the whole run, and a run over the cap goes one
+ * metadata per line whatever the declaration is, from a joined and from a split source alike, while
+ * `metadataInlineMaxWeight` still caps each line the run joins.
  */
 class MetadataRunMaxWeightTest extends Test {
 
@@ -40,7 +41,7 @@ class MetadataRunMaxWeightTest extends Test {
 
 	/** A run of 1 before a one-liner (1 + 2 within 5) and a run of 2 before a type stay on the declaration's line. */
 	@:pin('control')
-	@:killer('M-META-RUN-CAP-AT-CAP-BREAKS')
+	@:killer('M-META-ROW-AT-CAP-BREAKS')
 	public function testARunWithinItsCapStaysOnItsLine(): Void {
 		final pair: String = '@:forward(dispose) @:nullSafety abstract A(B) {}\n';
 		for (src in [pair, '@:forward(dispose)\n@:nullSafety\nabstract A(B) {}\n']) Assert.equals(pair, layout(src, 2, 5));
@@ -58,7 +59,7 @@ class MetadataRunMaxWeightTest extends Test {
 
 	/** Without the key a run is placed as `metadataInlineMaxWeight` places it: the run of 4 joins its class (4 + 0 within 5). */
 	@:pin('control')
-	@:killer('M-META-RUN-CAP-ZERO-CAPS')
+	@:killer('M-META-WEIGHT-ZERO-CAPS-ROW')
 	public function testNoRunCapJoinsAsBefore(): Void {
 		Assert.equals(FINAL_JOINED, layout(FINAL_SPLIT, 0, 5));
 		Assert.equals(EXTERN_JOINED, layout(EXTERN_SPLIT, 0, 5));

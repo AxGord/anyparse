@@ -787,29 +787,40 @@ key that is not `fit`.
 private function key():Void log.push('key'); // 2 + 2 + 2 over 5: its own line
 ```
 
-### A weight limit for the run alone: `lineEnds.metadataRunMaxWeight`
+### A weight limit for what the run joins: `lineEnds.metadataRunMaxWeight`
 
-An integer, not part of haxe-formatter's schema. Under `fit` on the four `metadata*` keys, the metadata of a run are
-weighed as `metadataInlineMaxWeight` weighs them, and only they: what the declaration carries on its line is not
-counted. A run that weighs more than the limit goes one metadata per line, and a lone metadata that does takes a line
-of its own, whatever the declaration is. A run within the limit is placed as `fit` and `metadataInlineMaxWeight` place
-it, so the two keys combine: this one caps the run, that one each line the run joins. A run holding a comment is
-not `fit`, so it is not weighed either. Unset or `0` is no limit; a local `var` is not weighed, and nothing changes for
-a key that is not `fit`.
+An integer, not part of haxe-formatter's schema. Under `fit` on the four `metadata*` keys, the metadata a run joins to
+its declaration's line are weighed as `metadataInlineMaxWeight` weighs them, and only they: what the declaration
+carries on its line is not counted. What a run joins is a lone metadata, or the tail of a run after the last metadata
+that takes a line of its own (wider than `metadataInlineMaxLength`, complex, or inside a `#if` region); with every
+metadata short that is the whole run. A run whose joining part weighs more than the limit goes one metadata per line,
+and a lone metadata that does takes a line of its own, whatever the declaration is. The metadata above that tail are
+not weighed by this key: rows of short metadata before a long one are capped by `metadataInlineMaxWeight` only. A run
+within the limit is placed as `fit` and `metadataInlineMaxWeight` place it, so the two keys combine: this one caps
+what joins the declaration, that one each line the run joins. A run holding a comment is not `fit`, so it is not
+weighed either. Unset or `0` is no limit; a local `var` is not weighed, and nothing changes for a key that is not `fit`.
 
 ```json
-{ "lineEnds": { "metadataType": "fit", "metadataFunction": "fit", "metadataRunMaxWeight": 2, "metadataInlineMaxWeight": 5 } }
+{ "lineEnds": { "metadataType": "fit", "metadataFunction": "fit", "metadataInlineMaxLength": 32, "metadataInlineMaxWeight": 5, "metadataRunMaxWeight": 2 } }
 ```
 
 ```haxe
-@:from public static inline function fromInt(v:Int):T return '$v'; // run 1, line 1 + 2: joined
+@:from public static inline function fromInt(v:Int):T return '$v'; // lone 1, line 1 + 2: joined
 
-@:forward(dispose) @:nullSafety abstract A(B) { // run 2: joined
+@:forward(dispose) @:nullSafety abstract A(B) { // tail 2: joined
 
-@:structAccess // run 3 over 2: one per line
+@:structAccess // tail 3 over 2: one per line
 @:include('x')
 @:native('ns::x')
 extern class X {
+
+@:access(openfl.events.UncaughtErrorEvents) // wider than 32: its own line
+@:nullSafety final class A { // tail 1: joined
+
+#if windows
+@:cppFileCode('...') // inside #if: not in the tail
+#end
+@:nullSafety(Strict) final class X { // tail 1: joined
 ```
 
 ## Metadata as written: `lineEnds.metadata*: none`
