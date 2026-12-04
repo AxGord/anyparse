@@ -5,9 +5,9 @@
 	"arms": [
 		{
 			"name": "M-REGISTRY-FOLLOW-RESPELL-KEEPS-EDIT",
-			"type": "anyparse.query.RegistryFragmentFollow",
-			"method": "mirrorsEdit",
-			"find": "return at < 0\n\t\t\t|| (at > 0 && tail < now.find.length)\n\t\t\t|| now.replace == now.find.substring(0, at) + was.replace + now.find.substring(tail);",
+			"type": "anyparse.query.ReplaceEdit",
+			"method": "mirrors",
+			"find": "return now.replace == kept + was.replace + now.find.substring(tail);",
 			"replace": "return true;",
 			"note": "a replace re-spelled without the arguments the rewrite added to its find is written, so the arm cuts a call that no longer exists"
 		},
@@ -16031,8 +16031,8 @@
 			"name": "M-REGISTRY-FOLLOW-SPLICE-CHECKED",
 			"type": "anyparse.query.RegistryFragmentFollow",
 			"method": "carry",
-			"find": "if (splices(rewrite.module.newSource, located, candidate, rewrite.plugin) && mirrorsEdit(find, replace, newFind, candidate))\n\t\t\t\t\treturn",
-			"replace": "if (true)\n\t\t\t\t\treturn",
+			"find": "splices(rewrite.module.newSource, located, candidate, rewrite.plugin)",
+			"replace": "true",
 			"note": "a re-spelled cut that would not parse is written instead of named"
 		},
 		{
@@ -16731,7 +16731,7 @@
 			"name": "M-REGISTRY-FOLLOW-NOOP-ARM-REFUSED",
 			"type": "anyparse.query.RegistryFragmentFollow",
 			"method": "cutsNothing",
-			"find": "find != replace && carried.find == (carried.replace ?? replace)",
+			"find": "ReplaceEdit.sameLayout(carried.find, carried.replace ?? replace)",
 			"replace": "false",
 			"note": "a follow that leaves an arm's find equal to its replace is written, so the arm cuts nothing and the build breaks"
 		},
@@ -16891,7 +16891,7 @@
 			"name": "M-REGISTRY-FOLLOW-CARRIES-CUT-WHOLE",
 			"type": "anyparse.query.RegistryFragmentFollow",
 			"method": "holdsIn",
-			"find": "return edited && kept * 2 >= solids;",
+			"find": "return (editedInPlace(map, fit, written, from, rewrite, lo, hi) || editSurvives(map, find, fit, from, lo, hi))\n\t\t\t&& kept * 2 >= solids;",
 			"replace": "return true;",
 			"note": "a carry no longer requires the edited text to survive and the cut to stay whole, so a deleted or moved-apart cut is re-spelled as the text around its remains"
 		},
@@ -18365,6 +18365,62 @@
 			"find": "if (CasePatterns.isWildcard(pat, shape)) return target == shape.wildcardPatternName;",
 			"replace": "",
 			"note": "the whole-pattern wildcard node falls to the kind switch, so `apq cases _` no longer finds a `case _:` arm"
+		},
+		{
+			"name": "M-REPLACE-EDIT-QUALIFIER-STAYS-OFF-OTHER-EXPRESSION",
+			"type": "anyparse.query.ReplaceEdit",
+			"method": "mirrors",
+			"find": "qualifier != '' && lead.endsWith(qualifier) && !renames(find, replace, spelling.plugin)",
+			"replace": "false",
+			"note": "a qualifier the rewrite gave the find's call is put on a replace that is another expression, so the arm cuts a name that does not exist"
+		},
+		{
+			"name": "M-REPLACE-EDIT-QUALIFIER-CARRIES-TO-RENAME",
+			"type": "anyparse.query.ReplaceEdit",
+			"method": "mirrors",
+			"find": "!renames(find, replace, spelling.plugin)",
+			"replace": "true",
+			"note": "a replace that renames the call the rewrite qualified loses the qualifier, so the arm cuts a call that no longer exists"
+		},
+		{
+			"name": "M-REPLACE-EDIT-NAME-INSIDE-PREFIX",
+			"type": "anyparse.query.ReplaceEdit",
+			"method": "prefixLength",
+			"find": "while (n > 0 && find.fastCodeAt(n - 1).isIdentChar() && (nameAt(find, n) || nameAt(replace, n))) n--;",
+			"replace": "",
+			"note": "a letter find and replace share inside a name counts as shared text, so a replace is cut through the middle of a name"
+		},
+		{
+			"name": "M-REGISTRY-FOLLOW-NOOP-ARM-LAYOUT",
+			"type": "anyparse.query.RegistryFragmentFollow",
+			"method": "cutsNothing",
+			"find": "ReplaceEdit.sameLayout(carried.find, carried.replace ?? replace)",
+			"replace": "carried.find == (carried.replace ?? replace)",
+			"note": "a follow that leaves an arm's find and replace apart by layout only is written, so the arm cuts nothing and the build breaks"
+		},
+		{
+			"name": "M-REGISTRY-FOLLOW-EDIT-MOSTLY-DELETED",
+			"type": "anyparse.query.RegistryFragmentFollow",
+			"method": "editSurvives",
+			"find": "return any && kept * 2 >= solids;",
+			"replace": "return any;",
+			"note": "a cut whose edited text the rewrite mostly deleted is carried onto the line a few stray characters of it match, instead of the arm being named"
+		},
+		{
+			"name": "M-REGISTRY-FOLLOW-EDIT-IN-ONE-RUN",
+			"type": "anyparse.query.RegistryFragmentFollow",
+			"method": "editedInPlace",
+			"find": "runs == 1 && ",
+			"replace": "",
+			"note": "stray matched characters that split a deleted edit into several runs count as one token replaced in place, so the cut is carried onto another line"
+		},
+		{
+			"name": "M-REPLACE-EDIT-QUALIFIER-IS-OUTERMOST-ACCESS",
+			"type": "anyparse.query.ReplaceEdit",
+			"method": "qualifierAt",
+			"find": "qualifier != '' && lead.endsWith(qualifier)",
+			"replace": "qualifier != ''",
+			"note": "the qualifier is taken from the outermost member access that starts at the edit, so a member access on the edited call's result swallows the call into the qualifier"
 		}
 	]
 }

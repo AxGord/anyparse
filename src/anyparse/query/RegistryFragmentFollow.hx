@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.query.LineDiff.LineEdits;
 import anyparse.query.MemberRegistryRename.RegistryFollow;
+import anyparse.query.ReplaceEdit.NewSpelling;
 import anyparse.query.TokenSpans.TokenSpan;
 import anyparse.query.TypePathRegistries.MemberKeys;
 import anyparse.query.TypePathRegistries.MemberRecord;
@@ -23,9 +24,6 @@ typedef RewrittenModule = {
 	final newSource: String;
 	final newTree: QueryNode;
 }
-
-/** The parts of a find and of its replace that the two do not share. */
-private typedef EditedParts = { final find: String; final replace: String; }
 
 /** A find and its paired replace in the new spelling. */
 private typedef Carried = { final find: String; final replace: Null<String>; final reaimed: Bool; }
@@ -79,7 +77,9 @@ final class RegistryFragmentFollow {
 
 	/** Whether the carried spelling would turn an arm that cut something into one whose find equals its replace. */
 	private static inline function cutsNothing(find: String, replace: Null<String>, carried: Carried): Bool {
-		return replace != null && find != replace && carried.find == (carried.replace ?? replace);
+		return replace != null
+			&& !ReplaceEdit.sameLayout(find, replace)
+			&& ReplaceEdit.sameLayout(carried.find, carried.replace ?? replace);
 	}
 
 	private static function followRecord(
@@ -273,7 +273,10 @@ final class RegistryFragmentFollow {
 				continue;
 			for (built in replacesOf(find, replace, from, fit, written.length, newFrom, newTo, rewrite)) {
 				final candidate: String = dedent ? built.ltrim() : built;
-				if (splices(rewrite.module.newSource, located, candidate, rewrite.plugin) && mirrorsEdit(find, replace, newFind, candidate))
+				if (
+					splices(rewrite.module.newSource, located, candidate, rewrite.plugin)
+					&& ReplaceEdit.mirrors(find, replace, newFind, candidate, newSpelling(rewrite, rewrite.at + newFrom + lead))
+				)
 					return { find: newFind, replace: candidate, reaimed: false };
 			}
 		}
@@ -299,8 +302,8 @@ final class RegistryFragmentFollow {
 		var lo: Int = 0;
 		var hi: Int = find.length;
 		if (replace != null) {
-			lo = MemberRegistryRename.sharedPrefix(find, replace);
-			hi = find.length - MemberRegistryRename.sharedSuffix(find, replace, lo);
+			lo = ReplaceEdit.prefixLength(find, replace);
+			hi = find.length - ReplaceEdit.suffixLength(find, replace, lo);
 			if (hi <= lo) {
 				hi = lo < find.length ? lo + 1 : lo;
 				lo = lo > 0 ? lo - 1 : lo;
@@ -310,7 +313,7 @@ final class RegistryFragmentFollow {
 	}
 
 	/**
-	 * Whether one alignment carries the cut whole into `[newFrom, newTo)`: an edited character stands inside, no kept character
+	 * Whether one alignment carries the cut whole into `[newFrom, newTo)`: most of the edited text stands inside, no kept character
 	 * of the cut lands outside, and at least half of its non-blank characters are kept, so a cut the rewrite moved apart or
 	 * mostly deleted is not re-spelled as the text that happens to stand around its remains.
 	 */
@@ -318,21 +321,20 @@ final class RegistryFragmentFollow {
 		map: Array<Int>, find: String, fit: Array<Int>, written: String, from: Int, rewrite: Rewrite, lo: Int, hi: Int, newFrom: Int,
 		newTo: Int
 	): Bool {
-		var edited: Bool = false;
 		var solids: Int = 0;
 		var kept: Int = 0;
 		for (k in 0...find.length) {
 			final solid: Bool = find.charAt(k).trim() != '';
 			if (solid) solids++;
 			final w: Int = fit[k];
-			if (w >= 0 && map[from + w] < 0 && k >= lo && k < hi && replacedToken(map, written, from, rewrite, w)) edited = true;
+
 			if (w < 0 || map[from + w] < 0) continue;
 			final p: Int = map[from + w];
 			if (p < newFrom || p >= newTo) return false;
 			if (solid) kept++;
-			if (k >= lo && k < hi) edited = true;
 		}
-		return edited && kept * 2 >= solids;
+		return (editedInPlace(map, fit, written, from, rewrite, lo, hi) || editSurvives(map, find, fit, from, lo, hi))
+			&& kept * 2 >= solids;
 	}
 
 	/**
@@ -361,8 +363,8 @@ final class RegistryFragmentFollow {
 	private static function replacesOf(
 		find: String, replace: String, from: Int, fit: Array<Int>, writtenLength: Int, newFrom: Int, newTo: Int, rewrite: Rewrite
 	): Array<String> {
-		final prefix: Int = MemberRegistryRename.sharedPrefix(find, replace);
-		final suffix: Int = MemberRegistryRename.sharedSuffix(find, replace, prefix);
+		final prefix: Int = ReplaceEdit.prefixLength(find, replace);
+		final suffix: Int = ReplaceEdit.suffixLength(find, replace, prefix);
 		final middle: String = replace.substring(prefix, replace.length - suffix);
 		final now: String = rewrite.now;
 		final ends: Array<Int> = prefix == 0
@@ -441,34 +443,6 @@ final class RegistryFragmentFollow {
 	}
 
 	/**
-	 * Whether a carried replace keeps what the rewrite added around the part of the find its edit changes. When the rewrite put
-	 * text at an edge of that part (an argument ahead of it), the replace must carry the same text around its own middle: a
-	 * replace that lost it still parses but cuts a call that no longer exists, so a candidate without it is passed over.
-	 * A rewrite that changed the edited part itself leaves the question to the parser. Layout is not part of the comparison.
-	 */
-	private static function mirrorsEdit(find: String, replace: String, newFind: String, newReplace: String): Bool {
-		final was: EditedParts = editedParts(find, replace);
-		final now: EditedParts = editedParts(newFind, newReplace);
-		final at: Int = was.find.length == 0 ? -1 : now.find.indexOf(was.find);
-		final tail: Int = at + was.find.length;
-		// Text on both sides of the edited part is a group the rewrite put around it: whether the replace keeps it is the parser's call.
-		return at < 0
-			|| (at > 0 && tail < now.find.length)
-			|| now.replace == now.find.substring(0, at) + was.replace + now.find.substring(tail);
-	}
-
-	/** What a find and its replace do not share at either end, spaces left out. */
-	private static function editedParts(find: String, replace: String): EditedParts {
-		final prefix: Int = MemberRegistryRename.sharedPrefix(find, replace);
-		final suffix: Int = MemberRegistryRename.sharedSuffix(find, replace, prefix);
-		final blanks: EReg = ~/\s+/g;
-		return {
-			find: blanks.replace(find.substring(prefix, find.length - suffix), ''),
-			replace: blanks.replace(replace.substring(prefix, replace.length - suffix), '')
-		};
-	}
-
-	/**
 	 * A cut that removes a guard statement `if (C) continue;` whose loop a rewrite folded into a comprehension guard `if (!C)`:
 	 * the guard's condition is what survives, and replacing it with `false` keeps the arm's meaning, the guard then never refusing.
 	 * The statement is read from the tree, never from its text.
@@ -508,6 +482,55 @@ final class RegistryFragmentFollow {
 			reaimed.push(
 				'arm ${record.name}: re-aimed its cut to the condition of the guard it removed (find ${carried.find}, replace $newReplace)'
 			);
+	}
+
+	/**
+	 * Whether most of the text a find's edit changes stands in the rewritten member: an edit whose
+	 * text the rewrite deleted has nothing left to edit, and a few stray matched characters are not it.
+	 */
+	private static function editSurvives(map: Array<Int>, find: String, fit: Array<Int>, from: Int, lo: Int, hi: Int): Bool {
+		var solids: Int = 0;
+		var kept: Int = 0;
+		var any: Bool = false;
+		for (k in lo ... hi) {
+			final solid: Bool = find.charAt(k).trim() != '';
+			if (solid) solids++;
+			if (fit[k] < 0 || map[from + fit[k]] < 0) continue;
+			any = true;
+			if (solid) kept++;
+		}
+		return any && kept * 2 >= solids;
+	}
+
+	/**
+	 * Whether the text a find's edit changes was deleted in ONE run that is one token replaced in
+	 * place: separate runs are stray matches of text the rewrite deleted, not one replaced token.
+	 */
+	private static function editedInPlace(
+		map: Array<Int>, fit: Array<Int>, written: String, from: Int, rewrite: Rewrite, lo: Int, hi: Int
+	): Bool {
+		var runs: Int = 0;
+		var first: Int = -1;
+		var inRun: Bool = false;
+		for (k in lo ... hi) {
+			final deleted: Bool = fit[k] >= 0 && map[from + fit[k]] < 0;
+			if (deleted && !inRun) {
+				runs++;
+				if (first < 0) first = fit[k];
+			}
+			inRun = deleted;
+		}
+		return runs == 1 && replacedToken(map, written, from, rewrite, first);
+	}
+
+	/** The rewritten module with a find starting at `at` of its source: what `ReplaceEdit` asks the grammar about. */
+	private static function newSpelling(rewrite: Rewrite, at: Int): NewSpelling {
+		return {
+			tree: rewrite.module.newTree,
+			source: rewrite.module.newSource,
+			at: at,
+			plugin: rewrite.plugin
+		};
 	}
 
 }
