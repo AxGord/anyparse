@@ -1,13 +1,14 @@
-package unit.query;
+package unit.dev;
 
+import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.GrammarPlugin;
-import anyparse.query.MutationSchema;
 import anyparse.query.QueryNode;
+import dev.MutationSchema;
 
 using StringTools;
 
 /**
- * Unit cover for `apq mutation-schema` — the composition `dev mutation-arm` compiles every arm a copy can stand
+ * Unit cover for `MutationSchema.compose` — the composition `dev mutation-arm` compiles every arm a copy can stand
  * for into ONE build with.
  *
  * What a composed build has to keep is the per-arm build's meaning, so the cases pin the three ways it could lose it:

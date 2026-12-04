@@ -43,7 +43,6 @@ import anyparse.query.cli.command.MoveCommand;
 import anyparse.query.cli.command.MoveElementsCommand;
 import anyparse.query.cli.command.MoveMemberCommand;
 import anyparse.query.cli.command.MoveToHelperCommand;
-import anyparse.query.cli.command.MutationSchemaCommand;
 import anyparse.query.cli.command.NewCommand;
 import anyparse.query.cli.command.OracleCommand;
 import anyparse.query.cli.command.OwnerCommand;
@@ -134,7 +133,6 @@ final class CliRegistry {
 			new LintCommand(),
 			new LintDiffCommand(),
 			new OracleCommand(),
-			new MutationSchemaCommand(),
 			new InlineCommand(),
 			new InlineMethodCommand(),
 			new ExtractTypedefCommand(),
@@ -274,7 +272,7 @@ final class CliRegistry {
 		if (pad > 0) return pad + 1;
 		return switch name {
 			case 'encapsulate-field': ENCAPSULATE_FIELD_GAP;
-			case 'comment-rewrite', 'extract-interface', 'extract-superclass', 'introduce-parameter-object', 'mutation-schema': 2;
+			case 'comment-rewrite', 'extract-interface', 'extract-superclass', 'introduce-parameter-object': 2;
 			case _: 1;
 		}
 	}

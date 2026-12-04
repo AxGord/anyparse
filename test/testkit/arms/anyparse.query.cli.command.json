@@ -1344,14 +1344,6 @@
 			"note": "move-elements --range reads the leading digits of its first bound, so 1x..2 is accepted as 1..2"
 		},
 		{
-			"name": "M-MUTATION-PLAN-ID-PREFIX-PARSE",
-			"type": "anyparse.query.cli.command.MutationSchemaCommand",
-			"method": "parsePlan",
-			"find": "SourceText.parseStrictSignedInt(cells[0])",
-			"replace": "Std.parseInt(cells[0])",
-			"note": "a mutation-schema plan id reads its leading digits, so 1x is accepted as 1"
-		},
-		{
 			"name": "M-RENAME-LOCAL-FOLLOWS-REGISTRY",
 			"type": "anyparse.query.cli.command.RenameCommand",
 			"method": "runRename",

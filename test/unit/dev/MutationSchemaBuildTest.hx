@@ -1,10 +1,15 @@
 package unit.dev;
 
 import dev.MutationSchemaBuild;
+import sys.io.File;
+import unit.cli.CliFixture;
+
+using StringTools;
 
 /**
- * The composed build's three readings: which arms a failed compile names (so they are left out and the rest built
- * again), which arms the build embeds as text, and the `--macro` calls that type those modules in the macro context.
+ * The composed build: its plan composed into the tree in place, and its three readings — which arms a failed compile
+ * names (so they are left out and the rest built again), which arms the build embeds as text, and the `--macro` calls that
+ * type those modules in the macro context.
  */
 @:nullSafety(Strict)
 final class MutationSchemaBuildTest extends Test {
@@ -50,6 +55,34 @@ final class MutationSchemaBuildTest extends Test {
 			['--macro', 'a.B.__mutOn(0)', '--macro', 'a.C.CHelper.__mutOn(0)'], MutationSchemaBuild.embeddedMacros(PLACEMENTS, [3, 2, 1])
 		);
 		Assert.same([], MutationSchemaBuild.embeddedMacros(PLACEMENTS, [4]), 'a skipped arm is no copy');
+	}
+
+	public function testAPlanIsComposedIntoItsTreeInPlace(): Void {
+		final tree: String = planTree();
+		CliFixture.always(CliFixture.removeDir.bind(tree), () -> {
+			final placements: String = MutationSchemaBuild.composePlan(tree, '1\tA.hx\tFnMember:f\tA.new\n');
+			Assert.isTrue(placements.startsWith('1\tok\tA.hx\t'), 'the arm is placed: $placements');
+			Assert.isTrue(File.getContent('$tree/A.hx').contains('__mut1_f'), 'the tree file is rewritten with the copy');
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-MUTATION-PLAN-ID-PREFIX-PARSE')
+	public function testAPlanIdWithTrailingTextIsRefused(): Void {
+		final tree: String = planTree();
+		CliFixture.always(CliFixture.removeDir.bind(tree), () -> {
+			Assert.raises(MutationSchemaBuild.composePlan.bind(tree, '1x\tA.hx\tFnMember:f\tA.new\n'));
+			Assert.isFalse(File.getContent('$tree/A.hx').contains('__mut'), 'a refused plan composes nothing');
+		});
+	}
+
+	/** A plan of one composable arm: the file and its cut copy, written under a fresh tree. */
+	private static function planTree(): String {
+		final source: String = 'class A {\n\tpublic function f(): Int {\n\t\treturn 1;\n\t}\n}\n';
+		return CliFixture.writeDir('schema_plan', [
+			{ name: 'A.hx', source: source },
+			{ name: 'A.new', source: source.replace('return 1;', 'return 2;') }
+		]);
 	}
 
 }

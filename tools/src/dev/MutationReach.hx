@@ -1,10 +1,10 @@
 package dev;
 
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
-import anyparse.query.MutationSchema;
 import anyparse.query.ParseGate;
 import anyparse.query.QueryNode;
 import anyparse.util.Compare;
+import dev.MutationSchema;
 import dev.TestTranscript;
 import devkit.Cmd.cmd;
 import devkit.Command;
@@ -113,7 +113,7 @@ final class MutationReach {
 	}
 
 	/**
-	 * The record's rows for `plan` once the build placed it (`placements`, the `apq mutation-schema` rows of its last round),
+	 * The record's rows for `plan` once the build placed it (`placements`, the `MutationSchemaBuild.composePlan` rows of its last round),
 	 * `compileTime` the ids a switch reported at compile time, and `reach` the recorder's `<id>\t<Class>.<method>` lines of
 	 * every suite process: `reach\t<member>\t<class>\t<methods>` per member and test class, `unreached\t<member>` for a
 	 * switched member no test called, `unmapped\t<member>\t<reason>` for the rest. A suite that did not `finish` recorded only
@@ -212,7 +212,7 @@ final class MutationReach {
 			MACRO_CODE;
 	}
 
-	/** Each placed id's state out of `apq mutation-schema` rows: empty when composed, else the reason it was left out. */
+	/** Each placed id's state out of `MutationSchemaBuild.composePlan` rows: empty when composed, else the reason it was left out. */
 	private static function placedOf(placements: String): Map<Int, String> {
 		final placed: Map<Int, String> = [];
 		for (line in placements.split('\n')) {
@@ -282,7 +282,7 @@ final class MutationReach {
 		var suiteLine: String = 'not run: no method to switch';
 		var finished: Bool = true;
 		if (switched > 0) {
-			final state: String = MutationSchemaBuild.buildIn(repo, dir, tree);
+			final state: String = MutationSchemaBuild.buildIn(dir, tree);
 			if (state != 'ready') return refuse('the composed build failed: see $dir');
 			// the suite runs from the tree's own bin/, beside an engine built from the same tree, as a plain run does; a
 			// tree whose engine does not build still runs it, its child-process fixtures failing as on a mutation track

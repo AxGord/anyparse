@@ -33,7 +33,6 @@ regenerate it instead of editing it.
 | `lint` | Run analysis checks and report violations (e.g. unused-import) | `--all` `--dry-run` `--explain-long` `--fix` `--flat` `--full` `--keep-unreferenced` `--list-rules` `--no-oracle` `--no-stored-builds` `--summary` `--verbose` `-a` `--baseline` `--category` `--changed-since` `--fail-on` `--fix-probes` `--format` `--range` `--review-budget` `--rule` |
 | `lint-diff` | Multiset diff of two lint --format json snapshots (blast radius) | `--label` `--limit` `--new` `--old` `--root` |
 | `oracle` | Typecheck the project once and record the verdict for lint |  |
-| `mutation-schema` | Compose mutation arms into one build behind a run-time switch, for mutation-arm |  |
 | `inline` | Inline a local variable into its uses | `--write` `--match` `--nth` `--select` |
 | `inline-method` | Inline a single-return function into its call sites + delete it | `--write` `--match` `--nth` `--select` |
 | `extract-typedef` | Name an anonymous structure as a typedef module, rewriting its equal occurrences | `--write` `--scope` |

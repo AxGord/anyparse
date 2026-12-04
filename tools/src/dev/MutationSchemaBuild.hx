@@ -1,8 +1,16 @@
 package dev;
 
+import anyparse.grammar.haxe.query.HaxeQueryPlugin;
+import anyparse.query.GrammarPlugin;
+import anyparse.query.ParseGate;
+import anyparse.query.QueryNode;
+import anyparse.query.SourceText;
 import anyparse.util.Compare;
+import dev.MutationSchema.SchemaArm;
+import dev.MutationSchema.SchemaFile;
 import devkit.Cmd.cmd;
 import devkit.Result;
+import haxe.Exception;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -23,7 +31,7 @@ typedef Placement = {
 
 /**
  * The composed build of a `dev mutation-arm` run (`--schema-build <dir> <base>`, run in the background): every planned
- * arm's copy composed into one tree by `apq mutation-schema` and compiled ONCE, so such an arm costs a suite run and no
+ * arm's copy composed into one tree by `composePlan` and compiled ONCE, so such an arm costs a suite run and no
  * build. What may not be composed, and why, is `docs/testing.md` § "Mutation runs: killer-first, batched render,
  * schemata". The answer is `<dir>/state` (`ready` | `failed`) and, when ready, `<dir>/map` (`<arm> <id>` per arm the
  * build stands for); `MutationSlot` waits on it.
@@ -31,7 +39,7 @@ typedef Placement = {
 @:nullSafety(Strict)
 final class MutationSchemaBuild {
 
-	/** The composed build's files: what `apq mutation-schema` placed, and the arms it is asked to compose. */
+	/** The composed build's files: what `composePlan` placed, and the arms it is asked to compose. */
 	public static final PLACEMENTS: String = 'placements';
 
 	public static final PLAN: String = 'plan';
@@ -82,8 +90,8 @@ final class MutationSchemaBuild {
 	}
 
 	/**
-	 * The ids of the plan's arms (`<id>\t<file>\t<kind>:<method>\t…` per row) whose dispatch line, as `apq
-	 * mutation-schema` spliced it, occurs verbatim in the compiled `output`: an arm whose source the build EMBEDS as
+	 * The ids of the plan's arms (`<id>\t<file>\t<kind>:<method>\t…` per row) whose dispatch line, as
+	 * `composePlan` spliced it, occurs verbatim in the compiled `output`: an arm whose source the build EMBEDS as
 	 * text, which a child compiler re-compiles under the suite. Compiled code spells the call differently, so only
 	 * embedded source carries it. Sorted.
 	 */
@@ -128,13 +136,13 @@ final class MutationSchemaBuild {
 	 * Compose the plan in `dir` into the worktree `tree` and compile it, leaving out the arms each failed round names: `ready`,
 	 * with `<dir>/test.js` and `<dir>/map` written, or `failed`. The tree is left composed.
 	 */
-	public static function buildIn(repo: String, dir: String, tree: String): String {
+	public static function buildIn(dir: String, tree: String): String {
 		final rounds: Int = Std.parseInt(Sys.getEnv('APQ_MUTATION_SCHEMA_ROUNDS') ?? '') ?? ROUNDS;
 		final macroLog: String = Path.join([dir, 'macro-log']);
 		var round: Int = 0;
 		while (round < rounds) {
 			round++;
-			if (!compose(repo, dir, tree)) return FAILED;
+			if (!compose(dir, tree)) return FAILED;
 			if (FileSystem.exists(macroLog)) FileSystem.deleteFile(macroLog);
 			final build: Result = cmd('haxe test-js-common.hxml ${Binaries.CODEGEN} -js ${Path.join([dir, 'test.js'])}')
 				.at(tree)
@@ -152,7 +160,7 @@ final class MutationSchemaBuild {
 			// a copy the build embeds as text is typed by no part of it, and one that does not compile there would break
 			// every child compile of every arm: the build is redone once the embedded modules type
 			if (embeddedIds.length > 0 && !checkEmbedded(dir, tree, round, embeddedIds)) {
-				clearEmbedded(repo, dir, tree, round, embeddedIds);
+				clearEmbedded(dir, tree, round, embeddedIds);
 				continue;
 			}
 			writeMap(dir, macroLog);
@@ -161,25 +169,45 @@ final class MutationSchemaBuild {
 		return FAILED;
 	}
 
+	/**
+	 * The plan's rows (`<id>\t<file>\t<selector>\t<mutated-file>`, a path relative to `tree` or absolute) composed into
+	 * `tree`, each composed file written over itself. Answers the placements, one row per plan row in plan order:
+	 * `<id>\tok\t<file>\t<dispatch>\t<copyFrom>\t<copyTo>\t<owner>`, or `<id>\tskip\t<file>\t<reason>` for an arm left to a
+	 * per-arm build. A file that does not parse leaves its arms out, never the run; a malformed row or an unreadable file throws.
+	 */
+	public static function composePlan(tree: String, plan: String): String {
+		final rows: Array<{ id: Int, file: String, arm: SchemaArm }> = parsePlan(tree, plan);
+		final files: Array<String> = [];
+		for (row in rows) files.pushUnique(row.file);
+		final plugin: GrammarPlugin = new HaxeQueryPlugin();
+		final placed: Map<Int, String> = [];
+		for (file in files) composeFile(plugin, tree, file, [ for (row in rows) if (row.file == file) row.arm ], placed);
+		return rows.map(row -> '${row.id}\t${placed[row.id] ?? 'skip\t${row.file}\tnot composed'}\n').join('');
+	}
+
 	/** Compose and build until a build compiles or no culprit is left to drop; answers `ready` or `failed`. */
 	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): String {
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $base').run();
-		if (added.ok) return buildIn(repo, dir, tree);
+		if (added.ok) return buildIn(dir, tree);
 		File.saveContent(Path.join([dir, 'why']), added.err + added.failure);
 		return FAILED;
 	}
 
-	/** The tree reset and the plan composed into it (`apq mutation-schema`, its stdout the placements); false on a failure. */
-	private static function compose(repo: String, dir: String, tree: String): Bool {
+	/** The tree reset and the plan composed into it (`composePlan`, its rows the placements); false on a failure. */
+	private static function compose(dir: String, tree: String): Bool {
 		final reset: Result = cmd('git -C $tree checkout -q -- .').run();
 		if (!reset.ok) {
 			append(dir, 'why', reset.err);
 			return false;
 		}
-		final composed: Result = cmd('sh ${Path.join([repo, 'bin/hxq'])} mutation-schema ${Path.join([dir, PLAN])}').at(tree).run();
-		File.saveContent(Path.join([dir, PLACEMENTS]), composed.out);
-		append(dir, 'why', composed.err + composed.failure);
-		return composed.ok;
+		try {
+			File.saveContent(Path.join([dir, PLACEMENTS]), composePlan(tree, read(dir, PLAN)));
+			return true;
+		} catch (exception: Exception) {
+			File.saveContent(Path.join([dir, PLACEMENTS]), '');
+			append(dir, 'why', '${exception.message}\n');
+			return false;
+		}
 	}
 
 	/** Leave the arms `ids` out of the next round's plan. */
@@ -235,7 +263,7 @@ final class MutationSchemaBuild {
 	 * Leave out the embedded arms `ids` whose copies the macro-context check names (all of them when it names none),
 	 * recompose, and check again — the check takes seconds and the build minutes — until it passes or `CHECKS` ran out.
 	 */
-	private static function clearEmbedded(repo: String, dir: String, tree: String, round: Int, ids: Array<Int>): Void {
+	private static function clearEmbedded(dir: String, tree: String, round: Int, ids: Array<Int>): Void {
 		var left: Array<Int> = ids;
 		for (_ in 0...CHECKS) {
 			final named: Array<Int> = culprits(read(dir, PLACEMENTS), read(dir, 'embedded-$round.log'));
@@ -243,7 +271,7 @@ final class MutationSchemaBuild {
 			drop(dir, dropped);
 			left = left.filter(id -> !dropped.contains(id));
 			save(dir, 'embedded', left);
-			if (!compose(repo, dir, tree) || left.length == 0 || checkEmbedded(dir, tree, round, left)) return;
+			if (!compose(dir, tree) || left.length == 0 || checkEmbedded(dir, tree, round, left)) return;
 		}
 	}
 
@@ -259,6 +287,39 @@ final class MutationSchemaBuild {
 			for (p in parsePlacements(read(dir, PLACEMENTS))) if (!reached.contains('${p.id}')) '${names['${p.id}'] ?? ''} ${p.id}\n'
 		];
 		File.saveContent(Path.join([dir, 'map']), map.join(''));
+	}
+
+	/** The plan's rows, each arm's mutated file read; throws on a malformed row or an unreadable file. */
+	private static function parsePlan(tree: String, plan: String): Array<{ id: Int, file: String, arm: SchemaArm }> {
+		return [ for (line in plan.split('\n')) if (line.trim() != '') {
+			final cells: Array<String> = line.split('\t');
+			final id: Int = SourceText.parseStrictSignedInt(cells[0]) ?? 0;
+			if (cells.length != 4 || id <= 0) throw new Exception('a plan row is <id>\\t<file>\\t<selector>\\t<mutated-file>, got "$line"');
+			{ id: id, file: cells[1], arm: { id: id, select: cells[2], mutated: File.getContent(inTree(tree, cells[3])) } };
+		} ];
+	}
+
+	/** `file`'s arms composed into it under `tree` (written over it when anything changed), each arm's placement row into `placed`. */
+	private static function composeFile(
+		plugin: GrammarPlugin, tree: String, file: String, arms: Array<SchemaArm>, placed: Map<Int, String>
+	): Void {
+		final path: String = inTree(tree, file);
+		final source: String = File.getContent(path);
+		final parsed: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
+		if (parsed == null) {
+			for (arm in arms) placed[arm.id] = 'skip\t$file\tthe file does not parse';
+			return;
+		}
+		final composed: SchemaFile = MutationSchema.compose(source, parsed, plugin, arms);
+		for (at in composed.placements)
+			placed[at.id] = at.skip != null
+				? 'skip\t$file\t${at.skip}' : 'ok\t$file\t${at.dispatch}\t${at.copyFrom}\t${at.copyTo}\t${at.owner}';
+		if (composed.text != source) File.saveContent(path, composed.text);
+	}
+
+	/** A plan path as the composition reads it: relative to the composed `tree` unless absolute. */
+	private static function inTree(tree: String, path: String): String {
+		return Path.isAbsolute(path) ? path : Path.join([tree, path]);
 	}
 
 }

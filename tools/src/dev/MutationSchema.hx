@@ -1,8 +1,12 @@
-package anyparse.query;
+package dev;
 
+import anyparse.query.Address;
+import anyparse.query.GrammarPlugin;
+import anyparse.query.QueryNode;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
+using StringTools;
 using anyparse.util.Arrays;
 using Lambda;
 

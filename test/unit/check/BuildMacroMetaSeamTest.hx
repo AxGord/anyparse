@@ -89,9 +89,7 @@ class BuildMacroMetaSeamTest extends Test {
 	 * there. Two reasons, and only the second is a queue item:
 	 *
 	 *  - EMISSION. The file writes the tag INTO target source (`MoveMember` adds an access grant,
-	 *    `EncapsulateField` adds a backing-storage annotation, `NewFile` writes a module header,
-	 *    `MutationSchema` copies a method and keeps off the copy every tag that would give it the
-	 *    original's role: a second operator, cast, accessor or native name). A
+	 *    `EncapsulateField` adds a backing-storage annotation, `NewFile` writes a module header). A
 	 *    name seam answers "which tag means X", not "what do I type to get one" — the distinction
 	 *    `RefShape.enumAbstractSyntax` and `parenDelimiters` already draw. Seaming these needs a
 	 *    SPELLING seam, a different design.
@@ -111,16 +109,6 @@ class BuildMacroMetaSeamTest extends Test {
 	private static final ACCOUNTED_TAGS: Map<String, Array<String>> = [
 		'src/anyparse/query/MoveMember.hx' => ['@:access'],
 		'src/anyparse/query/NewFile.hx' => ['@:nullSafety'],
-		'src/anyparse/query/MutationSchema.hx' => [
-			'@:op',
-			'@:from',
-			'@:to',
-			'@:arrayAccess',
-			'@:resolve',
-			'@:native',
-			'@:expose',
-			'@:overload'
-		],
 
 		'src/anyparse/query/AllowGrants.hx' => ['@:allow'],
 		'src/anyparse/check/common/members/TrivialGetter.hx' => ['@:isVar'],

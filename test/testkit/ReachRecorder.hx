@@ -1,6 +1,6 @@
 package testkit;
 
-import anyparse.query.MutationSchema;
+import dev.MutationSchema;
 import haxe.io.Path;
 import js.Node;
 import sys.io.File;

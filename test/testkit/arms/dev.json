@@ -5975,6 +5975,39 @@
 			"find": "note('lint-heap: the whole lint of ${run.sha} left no heap reading, not judged');",
 			"replace": "note('');",
 			"note": "a whole lint that left no heap reading passes without a line saying the budget was not judged"
+		},
+		{
+			"name": "M-SCHEMA-TYPE-CLOSE-OWN-TOKEN-UNREAD",
+			"type": "dev.MutationSchema",
+			"method": "closingBrace",
+			"find": "return type.tokenSpelled('}', source)?.from ?? -1;",
+			"replace": "return -1;",
+			"note": "the type around a cut method no longer names its own `}`, so the schema finds no body to hold the switch and leaves every arm out"
+		},
+		{
+			"name": "M-SCHEMA-BODY-OPEN-OWN-TOKEN-UNREAD",
+			"type": "dev.MutationSchema",
+			"method": "opensWithBrace",
+			"find": "body.tokenSpelled('{', source)?.from == span.from",
+			"replace": "false",
+			"note": "a parsed method body no longer answers with the `{` it matched, so every block-bodied method reads as having no block"
+		},
+		{
+			"name": "M-SCHEMA-SWITCH-NO-REACH-HOOK",
+			"type": "dev.MutationSchema",
+			"method": "SWITCH_FIELDS",
+			"kind": "FinalMember",
+			"find": "js.Syntax.code(\"globalThis.$REACH_HOOK?.({0})\", id);",
+			"replace": "id;",
+			"note": "the switch no longer hands its id to the reach hook, so a recording run of the composed build records no member at all"
+		},
+		{
+			"name": "M-MUTATION-PLAN-ID-PREFIX-PARSE",
+			"type": "dev.MutationSchemaBuild",
+			"method": "parsePlan",
+			"find": "SourceText.parseStrictSignedInt(cells[0])",
+			"replace": "Std.parseInt(cells[0])",
+			"note": "a composed build's plan id reads its leading digits, so 1x is accepted as 1"
 		}
 	]
 }
