@@ -1052,6 +1052,14 @@
 			"find": "if (text == null || ContentHash.md5(text) != lines[i + 1]) return false;",
 			"replace": "{}",
 			"note": "a record ignores the files its errors named, so an edit rejected because of a caller stays withheld after that caller changed"
+		},
+		{
+			"name": "M-WARM-COMPILE-DROPS-DEFINES",
+			"type": "anyparse.check.haxe.oracle.CompilerServer",
+			"method": "connectArgs",
+			"find": ": connect.concat(lead).concat(['--each', hxml]).concat(extra);",
+			"replace": ": lead.concat(['--each']).concat(connect).concat([hxml]).concat(extra);",
+			"note": "a warm compile writes its defines ahead of --each and --connect, where the server applies them to no arm, so code reached only under #if <define> is never typed warm and an edit it rejects stays green"
 		}
 	]
 }

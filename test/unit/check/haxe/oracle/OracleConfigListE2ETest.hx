@@ -411,8 +411,9 @@ final class OracleConfigListE2ETest extends Test {
 			'a display request leads with its defines and no --each, which would silence its reply'
 		);
 		Assert.same(
-			['-D', 'flag', '--each', '--connect', '7000', 'check.hxml', '--no-output'],
-			CompilerServer.connectArgs(7000, 'check.hxml', ['--no-output'], ['flag']), 'a compile still spreads them to every arm'
+			['--connect', '7000', '-D', 'flag', '--each', 'check.hxml', '--no-output'],
+			CompilerServer.connectArgs(7000, 'check.hxml', ['--no-output'], ['flag']),
+			'a compile spreads them to every arm, written after --connect where the server applies them'
 		);
 		#if nodejs
 		final dir: String = cliDir(

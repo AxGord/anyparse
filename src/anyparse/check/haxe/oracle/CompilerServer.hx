@@ -235,14 +235,11 @@ final class CompilerServer {
 	}
 
 	/**
-	 * One `haxe <-D …> --connect <port> <hxml> <extra…>` round trip run from `cwd`, narrowed to a
+	 * One `haxe <connectArgs(port, hxml, extra, defines)>` round trip run from `cwd`, narrowed to a
 	 * `ConnectResult`, or null when the client could not be launched at all (no `haxe` on
 	 * PATH). The shared process primitive of every warm-server consumer.
 	 *
-	 * The defines lead, followed by `--each`, so they reach every `--next` arm of the hxml —
-	 * `CompilerOracle.oracleArgs` spells the same discipline for the cold spawn, and a trailing
-	 * `-D` would land in one arm only. `--connect` sits AFTER `--each` because it is a
-	 * client-side flag and must not be duplicated into the arms. A non-null `stdin` is handed to the
+	 * Where the defines go, and why, is `connectArgs`'s contract. A non-null `stdin` is handed to the
 	 * client as the display file's text (`displayStdin`); the caller adds `-D display-stdin` to `extra`.
 	 */
 	public static function connect(
@@ -270,16 +267,19 @@ final class CompilerServer {
 	 * The client argument vector for one `--connect` round trip — pure, so the placement is
 	 * assertable without a compiler.
 	 *
-	 * A COMPILE carries its defines ahead of `--each`, for the reason `CompilerOracle.oracleArgs`
-	 * gives. A `--display` request must NOT: `--each` turns it into a per-arm batch that prints no
+	 * A COMPILE carries its defines after `--connect` and ahead of `--each`, so the server spreads them to every arm for the
+	 * reason `CompilerOracle.oracleArgs` gives; written ahead of `--connect`, a define before `--each` reaches no arm and the
+	 * gated code goes untyped. A `--display` request must NOT spread: `--each` turns it into a per-arm batch that prints no
 	 * reply at all (a type query and a `server/invalidate` alike answer empty with status 0), so its defines lead the hxml bare.
 	 * On a multi-arm hxml every arm receives the request and the FIRST one answers it (a later arm replies `No completion point
 	 * was found`), and a leading define reaches exactly that first arm — so the reply is the first arm's, under these defines.
 	 */
 	public static function connectArgs(port: Int, hxml: String, extra: Array<String>, defines: Array<String>): Array<String> {
 		final lead: Array<String> = CompilerOracle.defineFlags(defines);
-		final spread: Bool = lead.length > 0 && !extra.contains('--display');
-		return (spread ? lead.concat(['--each']) : lead).concat(['--connect', '$port', hxml]).concat(extra);
+		final connect: Array<String> = ['--connect', '$port'];
+		return lead.length == 0 || extra.contains('--display')
+			? lead.concat(connect).concat([hxml]).concat(extra)
+			: connect.concat(lead).concat(['--each', hxml]).concat(extra);
 	}
 
 	/**
