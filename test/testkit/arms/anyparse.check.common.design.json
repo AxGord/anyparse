@@ -1770,7 +1770,7 @@
 		},
 		{
 			"name": "M-PROA-IGNORE-MUTATIONS",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "mark",
 			"find": "into.names[name] = true;",
 			"replace": "{}",
@@ -1778,7 +1778,7 @@
 		},
 		{
 			"name": "M-PROA-IGNORE-CALL-MUTATIONS",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "mark",
 			"find": "into.calls[name] = true;",
 			"replace": "{}",
@@ -1788,8 +1788,8 @@
 			"name": "M-PROA-RUN-WIDE-SCOPE",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray",
 			"method": "judgeClass",
-			"find": "run.calls, scope, ctx",
-			"replace": "run.calls, ctx.facts.mutated, ctx",
+			"find": "exposed, run, scope, ctx",
+			"replace": "exposed, run, ctx.facts.mutated, ctx",
 			"note": "a parameter is judged against every file of the run, so one another function of the same parameter name pushes onto is refused"
 		},
 		{
@@ -1865,7 +1865,7 @@
 		},
 		{
 			"name": "M-PROA-CTOR-FLOW",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "constructorCallee",
 			"force": "null",
 			"note": "a constructor is no callee, so a value handed to a constructor parameter that stays an array is flagged"
@@ -1894,17 +1894,17 @@
 		},
 		{
 			"name": "M-PROA-FIELD-FLOW",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "collectFlows",
-			"find": "if (field != null && name != null) into.flows.push(name, fieldSlot(field));",
+			"find": "if (field != null) flowValue(last, fieldSlot(field), seams, into);",
 			"replace": "{}",
 			"note": "an assignment into a field is taken for no flow, so a value stored in a field that stays an array is flagged"
 		},
 		{
 			"name": "M-PROA-CALL-FLOW",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "flowArguments",
-			"find": "if (name != null) into.flows.push(name, paramSlot(callee, i));",
+			"find": "flowValue(value, slot, seams, into);",
 			"replace": "{}",
 			"note": "a value handed to a call is taken for no flow, so a local passed to a parameter the callee mutates is flagged"
 		},
@@ -2508,18 +2508,18 @@
 		},
 		{
 			"name": "M-PROA-FIELD-ARG-FLOW",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "flowArguments",
-			"find": "final name: Null<String> = nameOfPath(arg, seams);",
-			"replace": "final name: Null<String> = peel(arg, seams).kind == seams.identKind ? peel(arg, seams).name : null;",
+			"find": "flowValue(value, slot, seams, into);",
+			"replace": "if (value.kind == seams.identKind) flowValue(value, slot, seams, into);",
 			"note": "a field path handed to a call is taken for no flow, so a field passed to a parameter the callee mutates is flagged"
 		},
 		{
 			"name": "M-PROA-FIELD-VALUE-FLOW",
-			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "collectFlows",
-			"find": "final name: Null<String> = nameOfPath(node.children[1], seams);",
-			"replace": "final name: Null<String> = peel(node.children[1], seams).kind == seams.identKind ? peel(node.children[1], seams).name : null;",
+			"find": "if (field != null) flowValue(last, fieldSlot(field), seams, into);",
+			"replace": "if (field != null && peel(last, seams).kind == seams.identKind) flowValue(last, fieldSlot(field), seams, into);",
 			"note": "a field path assigned to a field is taken for no flow, so it is flagged though the target stays an array"
 		},
 		{
@@ -2617,6 +2617,69 @@
 			"find": "node.kind == seams.objectField || ",
 			"replace": "",
 			"note": "a structure value's key spelled like the stored local counts as a use of it, so a caller returning it in a literal is refused"
+		},
+		{
+			"name": "M-PROA-CALLBACK-UNSEEN",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "callbackParams",
+			"force": "[]",
+			"note": "a function type's parameters are read as none, so no callback parameter is flagged and a field handed to a callback is flagged alone"
+		},
+		{
+			"name": "M-PROA-CONSUMER-VETO",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "flowLambda",
+			"find": "into.vetoed[group] = true;",
+			"replace": "{}",
+			"note": "a lambda changing or annotating its parameter refuses nothing, so a callback chain whose consumer pushes onto the array is flagged"
+		},
+		{
+			"name": "M-PROA-CALLBACK-GROUP",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "flowBlocked",
+			"find": "return members != null && members.exists(k -> !_plans.exists(k));",
+			"replace": "return false;",
+			"note": "a callback parameter outlives the loss of a sibling of its group, so the interface's callback is flagged while the implementation's stays an array"
+		},
+		{
+			"name": "M-PROA-INIT-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectFlows",
+			"find": "flowValue(last, fieldSlot(name), seams, into);",
+			"replace": "{}",
+			"note": "a field initialiser is taken for no flow, so a function whose result initialises a field that stays an array has its return type flagged"
+		},
+		{
+			"name": "M-PROA-RETURN-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "flowValue",
+			"find": "into.returns.push(callee, slot);",
+			"replace": "{}",
+			"note": "what a call returns is taken for no flow, so a return type handed into a slot that stays an array is flagged"
+		},
+		{
+			"name": "M-PROA-COALESCE-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "flowValue",
+			"find": "flowValue(operand, slot, seams, into);",
+			"replace": "{}",
+			"note": "a value under a null coalescing or a conditional is taken for no flow, so a field handed to a callback through ?? is flagged alone"
+		},
+		{
+			"name": "M-PROA-ARG-VETO",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "flowArguments",
+			"find": "into.vetoed[slot] = true;",
+			"replace": "{}",
+			"note": "a named function passed where a callback goes refuses nothing, so the chain is flagged though the handler pushes onto the array"
+		},
+		{
+			"name": "M-PROA-INTERFACE-CALLBACKS",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "judgeType",
+			"find": "judgeInterface(decl, open, ctx, seams, out);",
+			"replace": "{}",
+			"note": "an interface's callback parameters are never judged, so its group always lacks a member and no callback chain is converted"
 		}
 	]
 }

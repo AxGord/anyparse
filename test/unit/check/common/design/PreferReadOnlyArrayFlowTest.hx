@@ -3,7 +3,10 @@ package unit.check.common.design;
 import anyparse.check.Check.FixEdit;
 import anyparse.check.LintConfig;
 import anyparse.check.common.design.PreferReadOnlyArray;
+import anyparse.check.haxe.oracle.CompilerOracle;
 import anyparse.query.CanonicalEdit;
+import anyparse.query.OracleProvider.OracleOutcome;
+import unit.cli.CliFixture;
 
 /**
  * The `prefer-read-only-array` check under `closedWorld`: an array that flows into a slot the rule leaves `Array<T>`, or a
@@ -21,6 +24,23 @@ class PreferReadOnlyArrayFlowTest extends Test {
 		+ '\t}\n\n\tstatic function main():Void {\n\t\tfinal a:Array<Int> = [];\n\t\tHolder.fill(a);\n'
 		+ '\t\ttrace(a.length);\n\t\tfinal b:Array<Int> = [1, 2];\n\t\ttrace(Holder.size(b));\n'
 		+ '\t\tfinal c:Array<Int> = [3];\n\t\tfinal h:Holder = new Holder();\n\t\th.items = c;\n\t\ttrace(h.items.length);\n\t}\n}\n';
+
+	/**
+	 * A typedef field handed to a callback whose function type an interface
+	 * declares and a class implements, and the call passing a lambda for it.
+	 */
+	private static final CHAIN: String = 'package app;\n\ntypedef Resp = {\n\tfinal Items:Array<Int>;\n}\n\ninterface Backend {\n'
+		+ '\tfunction list(done:(list:Array<Int>) -> Void):Void;\n}\n\nclass Impl implements Backend {\n\tpublic function new() {}\n\n'
+		+ '\tpublic function list(done:(list:Array<Int>) -> Void):Void {\n\t\tfinal r:Resp = load();\n\t\tdone(r.Items);\n\t}\n\n'
+		+ '\tfunction load():Resp {\n\t\treturn {Items: [1, 2]};\n\t}\n}\n\nclass Consumer {\n'
+		+ '\tpublic static function use(b:Backend):Void {\n\t\tb.list(l -> if (l != null) trace(l.filter(x -> x > 0)));\n\t}\n}\n\n';
+
+	/** A field initialised with what a function returns. */
+	private static final INITIALISED: String = 'class C {\n\tfinal items:Array<Int> = make();\n\n\tpublic function new() {}\n\n'
+		+ '\tstatic function make():Array<Int> {\n\t\treturn [1, 2];\n\t}\n}\n\n';
+
+	private static final RUNNER: String =
+		'class Main {\n\tstatic function main():Void {\n\t\tConsumer.use(new Impl());\n\t\ttrace(new C());\n\t}\n}\n';
 
 	@:pin('control')
 	@:killer('M-PROA-FLOW-BLOCKED')
@@ -88,6 +108,73 @@ class PreferReadOnlyArrayFlowTest extends Test {
 		Assert.isFalse(labels(HOLDER + MAIN).contains('produced (return type)'));
 	}
 
+	@:killer('M-PROA-CALLBACK-UNSEEN')
+	@:pin('control')
+	public function testACallbackChainIsFlaggedWholeAcrossTheInterfaceAndItsImplementation(): Void {
+		Assert.same(['Items (typedef field)', 'list (callback parameter)', 'list (callback parameter)'], labels(CHAIN));
+	}
+
+	@:killer('M-PROA-CONSUMER-VETO')
+	@:pin('control')
+	public function testAConsumerMutatingTheCallbackArrayLeavesTheChainUnflagged(): Void {
+		Assert.same([], labels(CHAIN.replace('trace(l.filter(x -> x > 0))', 'l.push(1)')));
+		Assert.same([], labels(CHAIN.replace('l -> if (l != null)', 'function(l:Array<Int>) if (l != null)')));
+	}
+
+	@:killer('M-PROA-INIT-FLOW')
+	@:pin('control')
+	public function testAReturnValueFollowsTheFieldItInitialises(): Void {
+		Assert.same(['items (field)', 'make (return type)'], labels(INITIALISED));
+		Assert.same([], labels(INITIALISED.replace('\tpublic function new() {}', '\tpublic function new() {\n\t\titems.push(3);\n\t}')));
+	}
+
+	@:killer('M-PROA-INTERFACE-CALLBACKS')
+	@:pin('control')
+	public function testTheWholeChainCompilesOnceFixed(): Void {
+		final source: String = CHAIN + INITIALISED + RUNNER;
+		final original: OracleOutcome = typecheck(source);
+		if (!original.match(Confirmed)) {
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final after: String = fixed(source);
+		Assert.isTrue(after.contains('final Items:ReadOnlyArray<Int>'), after);
+		Assert.isTrue(after.contains('items:ReadOnlyArray<Int>') && after.contains('make():ReadOnlyArray<Int>'), after);
+		Assert.same(Confirmed, typecheck(after));
+	}
+
+	@:killer('M-PROA-CALLBACK-GROUP')
+	@:pin('control')
+	public function testACallbackHandedOnTakesItsWholeChainOut(): Void {
+		Assert.same([], labels(CHAIN.replace('done(r.Items);', 'final saved:(list:Array<Int>) -> Void = done;\n\t\tsaved(r.Items);')));
+	}
+
+	@:pin('control')
+	@:killer('M-PROA-RETURN-FLOW')
+	public function testAReturnValueHandedToAParameterTheCalleeMutatesKeepsItsType(): Void {
+		final source: String = 'class D {\n\tstatic function fill(xs:Array<Int>):Void {\n\t\txs.push(1);\n\t}\n\n\tstatic function '
+			+ 'make():Array<Int> {\n\t\treturn [1];\n\t}\n\n\tpublic static function go():Void {\n\t\tfill(make());\n\t}\n}\n';
+		Assert.same([], labels(source));
+	}
+
+	@:pin('control')
+	@:killer('M-PROA-COALESCE-FLOW')
+	public function testAValueUnderACoalescingOrAConditionalStillFlows(): Void {
+		final mutating: String = CHAIN.replace('trace(l.filter(x -> x > 0))', 'l.push(1)');
+		Assert.same([], labels(mutating.replace('done(r.Items);', 'done(r.Items ?? []);')));
+		Assert.same([], labels(mutating.replace('done(r.Items);', 'done(r.Items != null ? r.Items : []);')));
+	}
+
+	@:pin('control')
+	@:killer('M-PROA-ARG-VETO')
+	public function testANamedFunctionPassedAsTheCallbackLeavesTheChainUnflagged(): Void {
+		final handled: String = CHAIN.replace(
+			'b.list(l -> if (l != null) trace(l.filter(x -> x > 0)));',
+			'b.list(handle);\n\t}\n\n\tstatic function handle(l:Array<Int>):Void {\n\t\tl.push(1);'
+		);
+		Assert.same([], labels(handled));
+	}
+
 	private function labels(source: String): Array<String> {
 		return violations(source).map(label);
 	}
@@ -106,6 +193,21 @@ class PreferReadOnlyArrayFlowTest extends Test {
 		)
 			.edits;
 		return CanonicalEdit.applyEdits(source, edits);
+	}
+
+	/** What the compiler answers on the module `source`, built alone; `Unavailable` off a target that runs processes. */
+	private function typecheck(source: String): OracleOutcome {
+		#if (sys || nodejs)
+		final dir: String = CliFixture.writeTree('proa-chain', [
+			{ name: 'app/Main.hx', source: source },
+			{ name: 'check.hxml', source: '-cp .\n-main app.Main\n--interp\n' }
+		]);
+		final outcome: OracleOutcome = CompilerOracle.typecheck('check.hxml', dir);
+		CliFixture.removeDir(dir);
+		return outcome;
+		#else
+		return Unavailable('non-sys target');
+		#end
 	}
 
 	/** `name (what)`, as the message of `v` quotes them. */

@@ -16,6 +16,7 @@ import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
+import anyparse.query.TypeSyntax;
 
 using anyparse.util.Groups;
 
@@ -58,17 +59,27 @@ private typedef Seams = {
 	final castKinds: Array<String>;
 	final reflectiveCalls: Map<String, Int>;
 	final fold: Null<StringFoldSupport>;
+	final lambdaKinds: Array<String>;
+	final coalesceKind: Null<String>;
+	final ternaryKind: Null<String>;
+	final typeSyntax: TypeSyntaxReader;
 }
 
 /**
  * What a scope does with a name: the names it changes an array through — a value of the name (`names`), or what a call of
- * the name returns (`calls`) — the slots a value of the name is handed to (`flows`), and the functions it calls (`called`).
+ * the name returns (`calls`) — the slots a value of the name is handed to (`flows`), the slots what a call of the name
+ * returns is handed to (`returns`), and the functions it calls (`called`). A lambda handed to a callback position adds the
+ * slots its parameter's array goes on to (`callbacks`, by callback group), or refuses the group outright (`vetoed`, by group
+ * or by the argument position a value other than a lambda fills).
  */
 private typedef Mutations = {
 	final names: Map<String, Bool>;
 	final calls: Map<String, Bool>;
 	final flows: Map<String, Array<String>>;
+	final returns: Map<String, Array<String>>;
 	final called: Map<String, Bool>;
+	final callbacks: Map<String, Array<String>>;
+	final vetoed: Map<String, Bool>;
 }
 
 /** What the whole run says of a name: an array it changes, a member a sibling declaration must match, code no build compiles. */
@@ -87,6 +98,203 @@ private typedef FileCtx = {
  * whether the declaration RECEIVES a value (a parameter, a return type).
  */
 private typedef Plan = { final head: Span; final sink: Bool; }
+
+/** A parameter of a function type that is the array type: its position, its name when written, its type's span and its head. */
+private typedef CallbackParam = {
+	final index: Int;
+	final name: Null<String>;
+	final at: Span;
+	final head: Span;
+}
+
+/**
+ * The one answer to "where does the array a name holds go in a scope": the names an array is changed through, and the
+ * slots a value — named, or what a call returns — or a lambda's parameter is handed to. The slot names it spells are the
+ * ones `PreferReadOnlyArray` declares, so a flow meets the declaration it fills by name.
+ */
+@:nullSafety(Strict)
+private final class ArrayFlows {
+
+	/**
+	 * Record into `into` every name an array is changed through under `node`: the receiver of a mutating method, the target of
+	 * an index or field write, a cast operand, a literal key of a reflective call, and a call whose result is one of those.
+	 */
+	public static function collectMutations(node: QueryNode, source: String, seams: Seams, into: Mutations): Void {
+		final first: Null<QueryNode> = node.children[0];
+		if (first != null) {
+			if (node.kind == seams.accessKind && seams.mutators.contains(node.name ?? '')) {
+				mark(first, seams, into);
+			} else if (seams.castKinds.contains(node.kind)) {
+				mark(first, seams, into);
+			} else if (seams.writeKinds.contains(node.kind) && (first.kind == seams.accessKind || first.kind == seams.indexKind)) {
+				final receiver: Null<QueryNode> = first.children[0];
+				if (receiver != null) mark(receiver, seams, into);
+			} else if (node.kind == seams.callKind) {
+				markReflected(node, source, seams, into);
+			}
+			collectFlows(node, source, seams, into);
+		}
+		for (child in node.children) collectMutations(child, source, seams, into);
+	}
+
+	/** The slot a value handed to the parameter at `index` of what `callee` names is stored in. */
+	public static function paramSlot(callee: String, index: Int): String {
+		return '$callee($index)';
+	}
+
+	/** The slot a value assigned to a field `name` is stored in. */
+	public static function fieldSlot(name: String): String {
+		return '.$name';
+	}
+
+	/** The slot a value handed to the parameter `index` of the constructor of `type` is stored in, as a call of it names it. */
+	public static function constructorCallee(type: String, seams: Seams): Null<String> {
+		final ctor: Null<String> = seams.constructorName;
+		return ctor == null ? null : '$type.$ctor';
+	}
+
+	/** A scope that has done nothing yet. */
+	public static function noMutations(): Mutations {
+		return {
+			names: [],
+			calls: [],
+			flows: [],
+			returns: [],
+			called: [],
+			callbacks: [],
+			vetoed: []
+		};
+	}
+
+	/** The slot a value initialising the local `decl` is stored in: one declaration, so no name another scope reuses. */
+	public static function localSlot(decl: QueryNode): String {
+		final span: Null<Span> = decl.span;
+		return span == null ? '=' : '=${span.from}:${span.to}';
+	}
+
+	/** Record the name `node` changes an array through, its parentheses peeled: a name, a field, or a call's function. */
+	private static function mark(node: QueryNode, seams: Seams, into: Mutations): Void {
+		final target: QueryNode = peel(node, seams);
+		final named: Null<QueryNode> = target.kind == seams.callKind ? target.children[0] : target;
+		final name: Null<String> = named?.name;
+		if (named == null || name == null || (named.kind != seams.identKind && named.kind != seams.accessKind)) return;
+		if (target.kind == seams.callKind)
+			into.calls[name] = true;
+		else
+			into.names[name] = true;
+	}
+
+	/** `Reflect.setField(o, 'items', v)` and every other reflective call naming a member by a literal key. */
+	private static function markReflected(call: QueryNode, source: String, seams: Seams, into: Mutations): Void {
+		final callee: Null<QueryNode> = call.children[0];
+		if (callee == null || callee.kind != seams.accessKind) return;
+		final receiver: Null<QueryNode> = callee.children[0];
+		if (receiver == null || receiver.kind != seams.identKind) return;
+		final at: Null<Int> = seams.reflectiveCalls['${receiver.name}.${callee.name}'];
+		final key: Null<QueryNode> = at == null ? null : call.children[at + 1];
+		final literal: Null<StringLiteral> = key == null ? null : seams.fold?.literalOf(key, source);
+		if (literal != null) into.names[literal.content] = true;
+	}
+
+	/** The node under any parentheses around it. */
+	private static function peel(node: QueryNode, seams: Seams): QueryNode {
+		var target: QueryNode = node;
+		while (target.kind == seams.parenKind && target.children.length == 1) target = target.children[0];
+		return target;
+	}
+
+	/** The name `node` writes as a plain variable or a field path's last segment, else null. */
+	private static function nameOfPath(node: QueryNode, seams: Seams): Null<String> {
+		final target: QueryNode = peel(node, seams);
+		return target.kind == seams.identKind || target.kind == seams.accessKind ? target.name : null;
+	}
+
+	/**
+	 * Records the slots `node` hands a value to — a call or constructor argument, an assigned field, a field's or a local's
+	 * initialiser — when the value is named by a variable or a field path, or is what a call returns.
+	 */
+	private static function collectFlows(node: QueryNode, source: String, seams: Seams, into: Mutations): Void {
+		final first: Null<QueryNode> = node.children[0];
+		final name: Null<String> = node.name;
+		final last: Null<QueryNode> = node.children[node.children.length - 1];
+		if (first == null || last == null) return;
+		if (node.kind == seams.callKind) {
+			final callee: Null<String> = nameOfPath(first, seams);
+			if (callee == null) return;
+			into.called[callee] = true;
+			flowArguments(callee, node.children.slice(1), source, seams, into);
+		} else if (node.kind == seams.newKind) {
+			final callee: Null<String> = name == null ? null : constructorCallee(name, seams);
+			if (callee != null) flowArguments(callee, node.children.filter(c -> !seams.typeKinds.contains(c.kind)), source, seams, into);
+		} else if (seams.writeKinds.contains(node.kind) && node.children.length == 2) {
+			final field: Null<String> = nameOfPath(first, seams);
+			if (field != null) flowValue(last, fieldSlot(field), seams, into);
+		} else if (seams.fieldKinds.contains(node.kind) && name != null) {
+			flowValue(last, fieldSlot(name), seams, into);
+		} else if (seams.localKinds.contains(node.kind)) {
+			flowValue(last, localSlot(node), seams, into);
+		}
+	}
+
+	/**
+	 * Records where each of `args`, handed to what `callee` names, goes: a value into the parameter's slot, a lambda's
+	 * parameters into the callback group of that position. Any other value in a position refuses the position's groups: the
+	 * rule does not follow a callback it cannot read.
+	 */
+	private static function flowArguments(callee: String, args: Array<QueryNode>, source: String, seams: Seams, into: Mutations): Void {
+		for (i => arg in args) {
+			final slot: String = paramSlot(callee, i);
+			final value: QueryNode = peel(arg, seams);
+			if (seams.lambdaKinds.contains(value.kind)) {
+				flowLambda(slot, value, source, seams, into);
+			} else {
+				flowValue(value, slot, seams, into);
+				into.vetoed[slot] = true;
+			}
+		}
+	}
+
+	/**
+	 * Records that the value `node` goes into `slot`: under the name it is read by, or under the function whose call it is.
+	 * Either operand of a null coalescing and either branch of a conditional may be the value, so each is followed.
+	 */
+	private static function flowValue(node: QueryNode, slot: String, seams: Seams, into: Mutations): Void {
+		final value: QueryNode = peel(node, seams);
+		final first: Null<QueryNode> = value.children[0];
+		if (value.kind == seams.coalesceKind || value.kind == seams.ternaryKind) {
+			final operands: Array<QueryNode> = value.kind == seams.ternaryKind ? value.children.slice(1) : value.children;
+			for (operand in operands) flowValue(operand, slot, seams, into);
+			return;
+		}
+		final callee: Null<String> = value.kind == seams.callKind && first != null ? nameOfPath(first, seams) : null;
+		final name: Null<String> = nameOfPath(value, seams);
+		if (callee != null)
+			into.returns.push(callee, slot);
+		else if (name != null)
+			into.flows.push(name, slot);
+	}
+
+	/**
+	 * Records what the `lambda` handed to the argument `slot` does with each parameter: an annotated parameter or one its body
+	 * changes an array through refuses its callback group, the slots its body hands it to join the group's.
+	 */
+	private static function flowLambda(slot: String, lambda: QueryNode, source: String, seams: Seams, into: Mutations): Void {
+		final body: Null<QueryNode> = lambda.children[lambda.children.length - 1];
+		final inner: Mutations = noMutations();
+		if (body != null) collectMutations(body, source, seams, inner);
+		final params: Array<QueryNode> = lambda.children.filter(c -> seams.paramKinds.contains(c.kind));
+		for (i => param in params) {
+			final group: String = paramSlot(slot, i);
+			final name: Null<String> = param.name;
+			final onward: Null<Array<String>> = name == null ? null : inner.flows[name];
+			if (name == null || param.type != null || inner.names.exists(name))
+				into.vetoed[group] = true;
+			else if (onward != null)
+				for (to in onward) into.callbacks.push(group, to);
+		}
+	}
+
+}
 
 /**
  * The one answer to "which declarations typed with the built-in array type change nothing through it, so that they may be its
@@ -120,8 +328,11 @@ private typedef Plan = { final head: Span; final sink: Bool; }
  *
  * ## Order and passes
  *
- * A declaration whose array flows into an `Array<T>` slot (an argument, an assigned field) the run does not also flag is
- * dropped, repeating to a fixed point; under `closedWorld` a function nobody calls keeps its return type. The receiving
+ * A declaration whose array flows into an `Array<T>` slot (an argument, an assigned or initialised field or local, a
+ * parameter of a callback) the run does not also flag is dropped, repeating to a fixed point; a return type flows wherever
+ * a call of its function is handed. The array parameters of the callbacks one parameter position of one member name
+ * declares — the interface's and every implementation's — and the lambdas passed for them are one chain, flagged whole or
+ * not at all. Under `closedWorld` a function nobody calls keeps its return type. The receiving
  * declarations are edited first, so a bisect keeping one half keeps the pair. The edits write the short name and the fix adds
  * its import, which shares one `GroupedFix` group with every edit needing it, so no bisect keeps an unused import.
  */
@@ -143,6 +354,15 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	/** The slots each flagged declaration hands its array to, by the key of the declaration. */
 	private final _flows: Map<String, Array<String>> = [];
 
+	/**
+	 * The keys of the array-typed parameters of the callbacks declared at one parameter position of one member name — in an
+	 * interface and every implementation alike — by that position: retyped all together or not at all.
+	 */
+	private final _groups: Map<String, Array<String>> = [];
+
+	/** The parameter position of each key `_groups` holds. */
+	private final _groupOf: Map<String, String> = [];
+
 	/** The linter's memoised per-file config resolver; null when run outside it (falls back to `LintConfig.discover`). */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
 
@@ -162,6 +382,8 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		_plans.clear();
 		_slots.clear();
 		_flows.clear();
+		_groups.clear();
+		_groupOf.clear();
 		final seams: Null<Seams> = seamsOf(plugin);
 		return seams == null ? [] : judgeRun(CheckScan.parseAll(plugin, files), plugin, seams);
 	}
@@ -199,19 +421,10 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	private function judgeRun(
 		parsed: Array<{ file: String, source: String, tree: QueryNode }>, plugin: GrammarPlugin, seams: Seams
 	): Array<Violation> {
-		final facts: RunFacts = {
-			mutated: {
-				names: [],
-				calls: [],
-				flows: [],
-				called: []
-			},
-			contracts: [],
-			unverified: []
-		};
+		final facts: RunFacts = { mutated: ArrayFlows.noMutations(), contracts: [], unverified: [] };
 		final live: () -> Null<ReachLiveness> = ReachLiveness.ofRun(plugin);
 		for (item in parsed) {
-			collectMutations(item.tree, item.source, seams, facts.mutated);
+			ArrayFlows.collectMutations(item.tree, item.source, seams, facts.mutated);
 			collectContracts(item.tree, seams, facts.contracts);
 			declareSlots(item.tree, item.file, item.source, seams);
 			ReachLiveness.collectUnverified(item.tree, item, false, seams.conditionalKinds, live, facts.unverified);
@@ -241,6 +454,8 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			judgeClass(cls, open, sealed, ctx, seams, out);
 		} else if (decl.kind == seams.aliasKind) {
 			judgeTypedef(decl, open, ctx, seams, out);
+		} else if (seams.interfaceKinds.contains(decl.kind)) {
+			judgeInterface(decl, open, ctx, seams, out);
 		}
 	}
 
@@ -260,36 +475,34 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			final contract: Bool = ctx.facts.contracts.exists(name) || lead.exists(m -> m.kind == seams.overrideKind);
 			if (field) {
 				if (!contract && !refused(name, run.names, exposed, ctx))
-					flagType(member.type, 'field', name, false, run.flows, ctx, seams, out);
+					flagType(member.type, 'field', name, false, run.flows[name], ctx, seams, out);
 				continue;
 			}
-			final scope: Mutations = {
-				names: [],
-				calls: [],
-				flows: [],
-				called: []
-			};
-			collectMutations(member, ctx.source, seams, scope);
-			if (!contract) signature(member, name, exposed, run.calls, scope, ctx, seams, out);
+			final scope: Mutations = ArrayFlows.noMutations();
+			ArrayFlows.collectMutations(member, ctx.source, seams, scope);
+			if (!contract) signature(member, name, exposed, run, scope, ctx, seams, out);
+			callbacks(member, exposed, scope, ctx, seams, out);
 			for (child in member.children) locals(child, scope, ctx, seams, out);
 		}
 	}
 
-	/** Judge the parameters of the function `fn` named `name` against `scope`, and its return type against `calls`. */
+	/**
+	 * Judge the parameters of the function `fn` named `name` against `scope`, and its return type against what `results` calls
+	 * and where it hands what the calls return.
+	 */
 	private function signature(
-		fn: QueryNode, name: String, exposed: Bool, calls: Map<String, Bool>, scope: Mutations, ctx: FileCtx, seams: Seams,
-		out: Array<Violation>
+		fn: QueryNode, name: String, exposed: Bool, results: Mutations, scope: Mutations, ctx: FileCtx, seams: Seams, out: Array<Violation>
 	): Void {
 		var returned: Bool = false;
 		for (child in fn.children) {
 			final param: Null<String> = child.name;
 			if (seams.paramKinds.contains(child.kind) && param != null) {
 				if (!refused(param, scope.names, exposed, ctx))
-					flagType(child.type, 'parameter', param, true, scope.flows, ctx, seams, out);
+					flagType(child.type, 'parameter', param, true, scope.flows[param], ctx, seams, out);
 			} else if (!returned && seams.typeKinds.contains(child.kind)) {
 				returned = true;
-				if (!refused(name, calls, exposed, ctx) && !unseen(name, exposed, ctx))
-					flagType(child, 'return type', name, true, null, ctx, seams, out);
+				if (!refused(name, results.calls, exposed, ctx) && !unseen(name, exposed, ctx))
+					flagType(child, 'return type', name, true, results.returns[name], ctx, seams, out);
 			}
 		}
 	}
@@ -298,8 +511,8 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	private function locals(node: QueryNode, scope: Mutations, ctx: FileCtx, seams: Seams, out: Array<Violation>): Void {
 		final name: Null<String> = node.name;
 		if (name != null && seams.localKinds.contains(node.kind) && !refused(name, scope.names, false, ctx))
-			flagType(node.type, 'local', name, false, scope.flows, ctx, seams, out);
-		if (name != null && seams.localFunctionKinds.contains(node.kind)) signature(node, name, false, scope.calls, scope, ctx, seams, out);
+			flagType(node.type, 'local', name, false, scope.flows[name], ctx, seams, out);
+		if (name != null && seams.localFunctionKinds.contains(node.kind)) signature(node, name, false, scope, scope, ctx, seams, out);
 		for (child in node.children) locals(child, scope, ctx, seams, out);
 	}
 
@@ -311,28 +524,27 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			final span: Null<Span> = field.span;
 			if (name == null || span == null || refused(name, ctx.facts.mutated.names, open, ctx)) continue;
 			final head: Null<Span> = typedefFieldHead(field, ctx.source, seams);
-			if (head != null) report(span, head, 'typedef field', name, false, ctx.facts.mutated.flows, ctx, seams, out);
+			if (head != null) report(span, head, 'typedef field', name, false, ctx.facts.mutated.flows[name], ctx, seams, out);
 		}
 	}
 
-	/** Flag the declaration typed `type` when that type is the array type over one element type. */
+	/** Flag the declaration typed `type`, handing its array to `slots`, when that type is the array type over one element type. */
 	private function flagType(
-		type: Null<QueryNode>, what: String, name: String, sink: Bool, flows: Null<Map<String, Array<String>>>, ctx: FileCtx, seams: Seams,
+		type: Null<QueryNode>, what: String, name: String, sink: Bool, slots: Null<Array<String>>, ctx: FileCtx, seams: Seams,
 		out: Array<Violation>
 	): Void {
 		final head: Null<Span> = arrayHead(type, ctx.source, seams);
 		final span: Null<Span> = type?.span;
-		if (head != null && span != null) report(span, head, what, name, sink, flows, ctx, seams, out);
+		if (head != null && span != null) report(span, head, what, name, sink, slots, ctx, seams, out);
 	}
 
 	private function report(
-		at: Span, head: Span, what: String, name: String, sink: Bool, flows: Null<Map<String, Array<String>>>, ctx: FileCtx, seams: Seams,
+		at: Span, head: Span, what: String, name: String, sink: Bool, slots: Null<Array<String>>, ctx: FileCtx, seams: Seams,
 		out: Array<Violation>
 	): Void {
 		final plan: Plan = { head: head, sink: sink };
 		final key: String = CheckScan.spanKey(ctx.file, at);
 		_plans[key] = plan;
-		final slots: Null<Array<String>> = flows == null ? null : flows[name];
 		if (slots != null) _flows[key] = slots;
 		out.push({
 			file: ctx.file,
@@ -356,21 +568,40 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 					final name: Null<String> = field.name;
 					final span: Null<Span> = field.span;
 					if (name != null && span != null && typedefFieldHead(field, source, seams) != null)
-						_slots.push(fieldSlot(name), CheckScan.spanKey(file, span));
+						_slots.push(ArrayFlows.fieldSlot(name), CheckScan.spanKey(file, span));
 				}
 		}
 	}
 
+	/**
+	 * Records the array slots `member` declares: a field, a parameter, an annotated local of its body, and a parameter of a
+	 * function-typed field or parameter — the slot a call of that callback hands its array to. The callback parameters of one
+	 * position of one member name are one group, whichever type of the run declares them.
+	 */
 	private function declareMember(member: QueryNode, owner: Null<String>, file: String, source: String, seams: Seams): Void {
 		final name: Null<String> = member.name;
 		if (name == null) return;
 		if (seams.fieldKinds.contains(member.kind)) {
-			declareTyped(fieldSlot(name), member.type, file, source, seams);
+			declareTyped(ArrayFlows.fieldSlot(name), member.type, file, source, seams);
+			for (inner in callbackParams(member.type, source, seams))
+				_slots.push(ArrayFlows.paramSlot(name, inner.index), CheckScan.spanKey(file, inner.at));
 		} else if (seams.functionKinds.contains(member.kind)) {
-			final callee: Null<String> = name == seams.constructorName ? (owner == null ? null : constructorCallee(owner, seams)) : name;
+			final callee: Null<String> = name == seams.constructorName
+				? (owner == null ? null : ArrayFlows.constructorCallee(owner, seams))
+				: name;
 			if (callee == null) return;
 			final params: Array<QueryNode> = member.children.filter(c -> seams.paramKinds.contains(c.kind));
-			for (i => param in params) declareTyped(paramSlot(callee, i), param.type, file, source, seams);
+			for (i => param in params) {
+				declareTyped(ArrayFlows.paramSlot(callee, i), param.type, file, source, seams);
+				for (inner in callbackParams(param.type, source, seams)) {
+					final key: String = CheckScan.spanKey(file, inner.at);
+					final group: String = ArrayFlows.paramSlot(callee, i);
+					_slots.push(ArrayFlows.paramSlot(param.name ?? '', inner.index), key);
+					_groups.push(group, key);
+					_groupOf[key] = group;
+				}
+			}
+			for (child in member.children) declareLocals(child, file, source, seams);
 		}
 	}
 
@@ -381,8 +612,9 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 
 	/**
 	 * Drops each finding whose array flows into a declared array slot the run does not also flag: the edit would hand a
-	 * read-only view to an `Array<T>`. Dropping one finding can free another's slot, so it repeats until none changes; a
-	 * slot the run does not declare (a library's) is left to the compiler oracle.
+	 * read-only view to an `Array<T>`. A callback parameter goes with every other of its group, since a function type
+	 * unifies only with one of the same parameter types. Dropping one finding can free another's slot, so it repeats until
+	 * none changes; a slot the run does not declare (a library's) is left to the compiler oracle.
 	 */
 	private function dropBlocked(out: Array<Violation>): Void {
 		var changed: Bool = true;
@@ -404,9 +636,64 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		return keys != null && keys.exists(key -> !_plans.exists(key));
 	}
 
+	/** Whether the finding at `key` must go: its array flows into a slot left an array, or its callback group lost a member. */
 	private function flowBlocked(key: String): Bool {
 		final slots: Null<Array<String>> = _flows[key];
-		return slots != null && slots.exists(blocked);
+		if (slots != null && slots.exists(blocked)) return true;
+		final group: Null<String> = _groupOf[key];
+		final members: Null<Array<String>> = group == null ? null : _groups[group];
+		return members != null && members.exists(k -> !_plans.exists(k));
+	}
+
+	/** Judge the callback parameters of the functions the interface `decl` declares: every member of it is as public as the type. */
+	private function judgeInterface(decl: QueryNode, open: Bool, ctx: FileCtx, seams: Seams, out: Array<Violation>): Void {
+		for (member in decl.children) if (
+			seams.functionKinds.contains(member.kind) && !pinned(MemberKinds.precedingModifiers(member, decl, seams.leadKinds), seams)
+		) {
+			final scope: Mutations = ArrayFlows.noMutations();
+			ArrayFlows.collectMutations(member, ctx.source, seams, scope);
+			callbacks(member, open, scope, ctx, seams, out);
+		}
+	}
+
+	/**
+	 * Flag each parameter of a function-typed parameter of `fn` that is the array type. Its group stands or falls whole, so a
+	 * parameter is left unflagged when a call fills its position with something other than a lambda or with a lambda that
+	 * changes or annotates the parameter, when the function hands the callback on (a flow of its name), or when the parameter
+	 * is refused; a lambda passed for it adds the slots its parameter's array goes on to.
+	 */
+	private function callbacks(fn: QueryNode, exposed: Bool, scope: Mutations, ctx: FileCtx, seams: Seams, out: Array<Violation>): Void {
+		final run: Mutations = ctx.facts.mutated;
+		for (param in fn.children) {
+			final name: Null<String> = param.name;
+			if (
+				name == null
+				|| !seams.paramKinds.contains(param.kind)
+				|| refused(name, scope.names, exposed, ctx)
+				|| scope.flows.exists(name)
+			)
+				continue;
+			for (inner in callbackParams(param.type, ctx.source, seams)) {
+				final position: Null<String> = _groupOf[CheckScan.spanKey(ctx.file, inner.at)];
+				final group: Null<String> = position == null ? null : ArrayFlows.paramSlot(position, inner.index);
+				if (position != null && group != null && !run.vetoed.exists(position) && !run.vetoed.exists(group))
+					report(inner.at, inner.head, 'callback parameter', inner.name ?? name, true, run.callbacks[group], ctx, seams, out);
+			}
+		}
+	}
+
+	/**
+	 * Records the slot of each annotated local under `node` typed with the array type, and the slot a call of a local typed
+	 * as a function hands each array parameter.
+	 */
+	private function declareLocals(node: QueryNode, file: String, source: String, seams: Seams): Void {
+		final name: Null<String> = node.name;
+		if (seams.localKinds.contains(node.kind)) {
+			declareTyped(ArrayFlows.localSlot(node), node.type, file, source, seams);
+			for (inner in callbackParams(node.type, source, seams))
+				_slots.push(ArrayFlows.paramSlot(name ?? '', inner.index), CheckScan.spanKey(file, inner.at));
+		}
+		for (child in node.children) declareLocals(child, file, source, seams);
 	}
 
 	/**
@@ -451,52 +738,6 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		if (root == null) return null;
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		return TypeRefPrinter.forFile(file, source, root, provider == null ? [] : provider.importMap(source, file), plugin, index);
-	}
-
-	/**
-	 * Record into `into` every name an array is changed through under `node`: the receiver of a mutating method, the target of
-	 * an index or field write, a cast operand, a literal key of a reflective call, and a call whose result is one of those.
-	 */
-	private static function collectMutations(node: QueryNode, source: String, seams: Seams, into: Mutations): Void {
-		final first: Null<QueryNode> = node.children[0];
-		if (first != null) {
-			if (node.kind == seams.accessKind && seams.mutators.contains(node.name ?? '')) {
-				mark(first, seams, into);
-			} else if (seams.castKinds.contains(node.kind)) {
-				mark(first, seams, into);
-			} else if (seams.writeKinds.contains(node.kind) && (first.kind == seams.accessKind || first.kind == seams.indexKind)) {
-				final receiver: Null<QueryNode> = first.children[0];
-				if (receiver != null) mark(receiver, seams, into);
-			} else if (node.kind == seams.callKind) {
-				markReflected(node, source, seams, into);
-			}
-			collectFlows(node, seams, into);
-		}
-		for (child in node.children) collectMutations(child, source, seams, into);
-	}
-
-	/** Record the name `node` changes an array through, its parentheses peeled: a name, a field, or a call's function. */
-	private static function mark(node: QueryNode, seams: Seams, into: Mutations): Void {
-		final target: QueryNode = peel(node, seams);
-		final named: Null<QueryNode> = target.kind == seams.callKind ? target.children[0] : target;
-		final name: Null<String> = named?.name;
-		if (named == null || name == null || (named.kind != seams.identKind && named.kind != seams.accessKind)) return;
-		if (target.kind == seams.callKind)
-			into.calls[name] = true;
-		else
-			into.names[name] = true;
-	}
-
-	/** `Reflect.setField(o, 'items', v)` and every other reflective call naming a member by a literal key. */
-	private static function markReflected(call: QueryNode, source: String, seams: Seams, into: Mutations): Void {
-		final callee: Null<QueryNode> = call.children[0];
-		if (callee == null || callee.kind != seams.accessKind) return;
-		final receiver: Null<QueryNode> = callee.children[0];
-		if (receiver == null || receiver.kind != seams.identKind) return;
-		final at: Null<Int> = seams.reflectiveCalls['${receiver.name}.${callee.name}'];
-		final key: Null<QueryNode> = at == null ? null : call.children[at + 1];
-		final literal: Null<StringLiteral> = key == null ? null : seams.fold?.literalOf(key, source);
-		if (literal != null) into.names[literal.content] = true;
 	}
 
 	/** Record every member name of an interface of `root`, and of an overriding class member: a signature its siblings share. */
@@ -560,7 +801,11 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			parenKind: shape.parenKind,
 			castKinds: MemberKinds.withSetKinds([], [shape.uncheckedCastKind, shape.checkedCastKind]),
 			reflectiveCalls: shape.execution?.reflectiveNameCalls ?? [],
-			fold: plugin.stringFoldSupport()
+			fold: plugin.stringFoldSupport(),
+			lambdaKinds: kindsOf(shape.lambdaKinds),
+			coalesceKind: shape.nullCoalesceKind,
+			ternaryKind: shape.ternaryKind,
+			typeSyntax: plugin.typeSyntax
 		};
 	}
 
@@ -596,60 +841,32 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		return exposed && ctx.closedWorld && !ctx.facts.mutated.called.exists(name);
 	}
 
-	/** The slot a value handed to the parameter at `index` of what `callee` names is stored in. */
-	private static function paramSlot(callee: String, index: Int): String {
-		return '$callee($index)';
-	}
-
-	/** The slot a value assigned to a field `name` is stored in. */
-	private static function fieldSlot(name: String): String {
-		return '.$name';
-	}
-
-	/** The slot a value handed to the parameter `index` of the constructor of `type` is stored in, as a call of it names it. */
-	private static function constructorCallee(type: String, seams: Seams): Null<String> {
-		final ctor: Null<String> = seams.constructorName;
-		return ctor == null ? null : '$type.$ctor';
-	}
-
-	/** The node under any parentheses around it. */
-	private static function peel(node: QueryNode, seams: Seams): QueryNode {
-		var target: QueryNode = node;
-		while (target.kind == seams.parenKind && target.children.length == 1) target = target.children[0];
-		return target;
-	}
-
-	/** The name `node` writes as a plain variable or a field path's last segment, else null. */
-	private static function nameOfPath(node: QueryNode, seams: Seams): Null<String> {
-		final target: QueryNode = peel(node, seams);
-		return target.kind == seams.identKind || target.kind == seams.accessKind ? target.name : null;
-	}
-
-	/** Records the slots `node` hands a value named by a variable or a field path to: a call or constructor argument, an assigned field. */
-	private static function collectFlows(node: QueryNode, seams: Seams, into: Mutations): Void {
-		final first: Null<QueryNode> = node.children[0];
-		if (first == null) return;
-		if (node.kind == seams.callKind) {
-			final callee: Null<String> = nameOfPath(first, seams);
-			if (callee == null) return;
-			into.called[callee] = true;
-			flowArguments(callee, node.children.slice(1), seams, into);
-		} else if (node.kind == seams.newKind) {
-			final type: Null<String> = node.name;
-			final callee: Null<String> = type == null ? null : constructorCallee(type, seams);
-			if (callee != null) flowArguments(callee, node.children.filter(c -> !seams.typeKinds.contains(c.kind)), seams, into);
-		} else if (seams.writeKinds.contains(node.kind) && node.children.length == 2) {
-			final field: Null<String> = nameOfPath(first, seams);
-			final name: Null<String> = nameOfPath(node.children[1], seams);
-			if (field != null && name != null) into.flows.push(name, fieldSlot(field));
+	/**
+	 * The parameters of the function type `type` that are the array type over one element type, read by the grammar's type
+	 * syntax: the query tree does not project a function type's parameter types.
+	 */
+	private static function callbackParams(type: Null<QueryNode>, source: String, seams: Seams): Array<CallbackParam> {
+		final span: Null<Span> = type?.span;
+		final read: Null<TypeSyntax> = span == null ? null : seams.typeSyntax(source.substring(span.from, span.to));
+		if (span == null || read == null) return [];
+		final found: Array<CallbackParam> = [];
+		switch read.shape {
+			case Function(params, _, _):
+				for (i => param in params) switch param.type.shape {
+					case Nominal(path, [_]) if (seams.arrayNames.contains(path)):
+						final from: Int = span.from + param.type.span.from;
+						if (source.substr(from, path.length) == path)
+							found.push({
+								index: i,
+								name: param.name,
+								at: new Span(from, span.from + param.type.span.to),
+								head: new Span(from, from + path.length)
+							});
+					case _:
+				}
+			case _:
 		}
-	}
-
-	private static function flowArguments(callee: String, args: Array<QueryNode>, seams: Seams, into: Mutations): Void {
-		for (i => arg in args) {
-			final name: Null<String> = nameOfPath(arg, seams);
-			if (name != null) into.flows.push(name, paramSlot(callee, i));
-		}
+		return found;
 	}
 
 }
