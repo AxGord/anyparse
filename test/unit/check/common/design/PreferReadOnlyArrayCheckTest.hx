@@ -40,7 +40,7 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	@:pin('control')
 	@:killer('M-PROA-OPEN-WORLD')
 	public function testAPublicPositionIsRefusedUnlessTheWorldIsClosed(): Void {
-		Assert.same(['items', 'list'], reported([at(PANEL)]));
+		Assert.same(['list'], reported([at(PANEL)]));
 		Assert.same(['xs'], reported([
 			at('package app;\n\nprivate class Hidden {\n\tpublic var xs:Array<Int> = [];\n}\n')
 		]));
@@ -89,7 +89,7 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	@:killer('M-PROA-IGNORE-CALL-MUTATIONS')
 	public function testAMutationOfWhatACallReturnsKeepsTheReturnType(): Void {
 		final source: String = 'package app;\n\nfinal class Holder {\n\tvar xs:Array<Int> = [];\n\n'
-			+ '\tfunction all():Array<Int>\n\t\treturn xs;\n\n\tfunction f():Void {\n\t\tall().push(1);\n\t}\n}\n';
+			+ '\tfunction all():Array<Int>\n\t\treturn xs.copy();\n\n\tfunction f():Void {\n\t\tall().push(1);\n\t}\n}\n';
 		Assert.same(['xs'], reported([at(source)]));
 	}
 
@@ -119,7 +119,7 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	public function testAnOverrideOrInterfaceSignatureIsRefusedAndItsLocalsAreNot(): Void {
 		final source: String = 'package app;\n\ninterface Shape {\n\tfunction points(xs:Array<Int>):Void;\n}\n\nclass Base {\n'
 			+ '\tfunction draw(xs:Array<Int>):Void {}\n}\n\nclass Sub extends Base {\n\toverride function draw(xs:Array<Int>):Void {\n'
-			+ '\t\tfinal loc:Array<Int> = [1];\n\t\ttrace(loc);\n\t}\n}\n\nclass Impl implements Shape {\n'
+			+ '\t\tfinal loc:Array<Int> = [1];\n\t\ttrace(loc.length);\n\t}\n}\n\nclass Impl implements Shape {\n'
 			+ '\tpublic function points(xs:Array<Int>):Void {}\n}\n';
 		Assert.same(['loc'], reported([at(source)], CLOSED));
 	}
@@ -127,8 +127,8 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	@:pin('control')
 	@:killer('M-PROA-UNVERIFIED-PASSES')
 	public function testANameInConditionalCodeNoBuildCompilesIsRefused(): Void {
-		Assert.same([], reported([holder('#if js\n\t\ttrace(xs);\n\t\t#end')]));
-		Assert.same(['xs'], reported([holder('trace(xs);')]));
+		Assert.same([], reported([holder('#if js\n\t\ttrace(xs.length);\n\t\t#end')]));
+		Assert.same(['xs'], reported([holder('trace(xs.length);')]));
 	}
 
 	@:pin('control')
@@ -168,7 +168,7 @@ class PreferReadOnlyArrayCheckTest extends Test {
 		final off: Array<Violation> = Linter.run(files, new HaxeQueryPlugin(), null, _ -> LintConfig.parse('{}'), true);
 		Assert.equals(0, off.filter(v -> v.rule == ID).length);
 		final on: LintConfig = LintConfig.parse('{"rules": {"$ID": {"enabled": true}}}');
-		Assert.equals(2, Linter.run(files, new HaxeQueryPlugin(), null, _ -> on, true).filter(v -> v.rule == ID).length);
+		Assert.equals(1, Linter.run(files, new HaxeQueryPlugin(), null, _ -> on, true).filter(v -> v.rule == ID).length);
 	}
 
 	public function testClosedWorldIsTheOnlyAcceptedKey(): Void {

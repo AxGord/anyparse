@@ -1896,7 +1896,7 @@
 			"name": "M-PROA-FIELD-FLOW",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "collectFlows",
-			"find": "if (field != null) flowValue(last, fieldSlot(field), seams, into);",
+			"find": "flowValue(last, field == null ? UNDECLARED : fieldSlot(field), seams, into);",
 			"replace": "{}",
 			"note": "an assignment into a field is taken for no flow, so a value stored in a field that stays an array is flagged"
 		},
@@ -2526,8 +2526,8 @@
 			"name": "M-PROA-FIELD-VALUE-FLOW",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
 			"method": "collectFlows",
-			"find": "if (field != null) flowValue(last, fieldSlot(field), seams, into);",
-			"replace": "if (field != null && peel(last, seams).kind == seams.identKind) flowValue(last, fieldSlot(field), seams, into);",
+			"find": "flowValue(last, field == null ? UNDECLARED : fieldSlot(field), seams, into);",
+			"replace": "if (peel(last, seams).kind == seams.identKind) flowValue(last, field == null ? UNDECLARED : fieldSlot(field), seams, into);",
 			"note": "a field path assigned to a field is taken for no flow, so it is flagged though the target stays an array"
 		},
 		{
@@ -2743,6 +2743,150 @@
 			"find": "&& !path.exists(a -> a.kind == ctx.seams.casePatternKind)",
 			"replace": "",
 			"note": "an expression template matched inside a case pattern is reported, its fix an extractor pattern, not a value"
+		},
+		{
+			"name": "M-PROA-UNDECLARED-PASSES",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "blocked",
+			"find": "keys == null || keys.exists(key -> !_plans.exists(key))",
+			"replace": "keys != null && keys.exists(key -> !_plans.exists(key))",
+			"note": "a slot the run does not declare (a super call, a library call, a variable assigned later) is taken for one that takes the view"
+		},
+		{
+			"name": "M-PROA-OTHER-TYPE-SLOT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "declareTyped",
+			"find": "_slots.push(slot, FIXED + key);",
+			"replace": "{}",
+			"note": "a slot declared with another type (a nullable array) is forgotten, so a same-named array slot the run flags proves it"
+		},
+		{
+			"name": "M-PROA-ABSTRACT-CONTRACT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "collectContracts",
+			"find": "member.children.exists(c -> c.kind == seams.noBodyKind)",
+			"replace": "false",
+			"note": "an abstract member and its implementations are retyped one by one, which the compiler does not match"
+		},
+		{
+			"name": "M-PROA-ACCESSOR-CONTRACT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "collectContracts",
+			"find": "for (prefix in seams.accessorPrefixes)",
+			"replace": "for (prefix in new Array<String>())",
+			"note": "a property is retyped without its accessors, whose signature the compiler matches with it"
+		},
+		{
+			"name": "M-PROA-RETURN-INTO",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectResultFlows",
+			"find": "flowValue(last, returns, seams, into);",
+			"replace": "{}",
+			"note": "a returned value is taken for no flow, so it is flagged though the return type stays an array"
+		},
+		{
+			"name": "M-PROA-OBJECT-FIELD-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectResultFlows",
+			"find": "flowValue(last, fieldSlot(name), seams, into);",
+			"replace": "{}",
+			"note": "an object literal's field value is taken for no flow, so it is flagged though the typedef field stays an array"
+		},
+		{
+			"name": "M-PROA-ELEMENT-FLOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectResultFlows",
+			"find": "if (value != null) flowValue(value, UNDECLARED, seams, into);",
+			"replace": "{}",
+			"note": "an array literal's element is taken for no flow, so a nested array literal's element type changes"
+		},
+		{
+			"name": "M-PROA-LAMBDA-RESULT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectResultFlows",
+			"find": "flowValue(last, UNDECLARED, seams, into);",
+			"replace": "{}",
+			"note": "what a lambda evaluates to is taken for no flow, so the type of a mapped array changes"
+		},
+		{
+			"name": "M-PROA-INDEXED-WRITE",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectFlows",
+			"find": "flowValue(last, field == null ? UNDECLARED : fieldSlot(field), seams, into);",
+			"replace": "if (field != null) flowValue(last, fieldSlot(field), seams, into);",
+			"note": "a value written through an index is taken for no flow, so it is flagged though the map or array keeps its element type"
+		},
+		{
+			"name": "M-PROA-FUNCTION-VALUE",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "signature",
+			"find": "if (results.flows.exists(name)) return;",
+			"replace": "{}",
+			"note": "the signature of a function handed on as a value is retyped, which the function type it fills does not match"
+		},
+		{
+			"name": "M-PROA-TYPE-CHECK-OPERAND",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "collectMutations",
+			"find": "for (operand in node.children) mark(operand, seams, into);",
+			"replace": "{}",
+			"note": "a type-checked operand (e : Array<T>) is flagged, which the check then rejects"
+		},
+		{
+			"name": "M-PROA-LOCAL-FN-SLOTS",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "declareLocals",
+			"find": "for (i => param in params) declareTyped(ArrayFlows.paramSlot(name, i), param.type, file, source, seams);",
+			"replace": "{}",
+			"note": "a local function's parameters are no declared slot, so a value passed to a flagged one is dropped"
+		},
+		{
+			"name": "M-PROA-READ-ONLY-SLOT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "declareTyped",
+			"find": "_slots[slot] = _slots[slot] ?? [];",
+			"replace": "_slots.push(slot, FIXED + key);",
+			"note": "a slot of the read-only type is taken for one of another type, so a value passed to it is dropped"
+		},
+		{
+			"name": "M-PROA-RETURN-SLOT-DECL",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "declareMember",
+			"find": "declareTyped(ArrayFlows.returnSlot(callee), returnTypeOf(member, seams), file, source, seams);",
+			"replace": "{}",
+			"note": "a return type is no declared slot, so a value returned into a flagged one is dropped"
+		},
+		{
+			"name": "M-PROA-DYNAMIC-SIGNATURE",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "signature",
+			"find": "if (results.assigned.exists(name)) return;",
+			"replace": "{}",
+			"note": "a dynamic method a function is assigned to has its parameters retyped, which the assigned function no longer matches"
+		},
+		{
+			"name": "M-PROA-HANDED-CALLBACKS",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "callbacks",
+			"find": "if (own != null && (run.flows.exists(own) || run.assigned.exists(own))) return;",
+			"replace": "{}",
+			"note": "the callback parameters of a function assigned a function are retyped alone, which the assigned function no longer matches"
+		},
+		{
+			"name": "M-PROA-BIND-VALUE",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "flowCall",
+			"find": "if (bound != null) into.flows.push(bound, UNDECLARED);",
+			"replace": "{}",
+			"note": "a partially applied function is not seen handed on, so its parameters are retyped under the slot its bound result fills"
+		},
+		{
+			"name": "M-PROA-BIND-POSITIONS",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ArrayFlows",
+			"method": "flowCall",
+			"find": "final name: Null<String> = bound ?? nameOfPath(callee, seams);",
+			"replace": "final name: Null<String> = nameOfPath(callee, seams);",
+			"note": "a partial application is read as a call of the method bind, so an argument bound into a read-only parameter is never proved"
 		}
 	]
 }

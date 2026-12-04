@@ -544,6 +544,7 @@ final class HaxeRefShape {
 				'splice',
 				'unshift'
 			],
+			partialApplicationMethods: ['bind'],
 			nonRetainingExtensionMethods: [
 				'Lambda' => [
 					'array',

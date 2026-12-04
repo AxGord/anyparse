@@ -58,7 +58,7 @@ class PreferReadOnlyArrayFlowTest extends Test {
 	@:pin('guard')
 	public function testAReturnTypeSomeCallerCallsIsFlagged(): Void {
 		final called: String = MAIN.replace(
-			'static function main():Void {', 'static function main():Void {\n\t\ttrace(new Main().produced());'
+			'static function main():Void {', 'static function main():Void {\n\t\ttrace(new Main().produced().length);'
 		);
 		Assert.isTrue(labels(HOLDER + called).contains('produced (return type)'));
 	}

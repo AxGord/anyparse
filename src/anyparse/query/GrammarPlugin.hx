@@ -3687,6 +3687,14 @@ typedef ExecutionShape = {
 	var mutatingArrayMethods: Array<String>;
 
 	/**
+	 * The methods called on a function value to fix some of its arguments and hand on a new function (Haxe `f.bind(a, _)`):
+	 * the call fills the function's parameters by position and hands the function itself on as a value. Optional; unset
+	 * reads such a call as a call of a function named like the method.
+	 */
+	@:optional
+	final partialApplicationMethods: Array<String>;
+
+	/**
 	 * The static extensions of the built-in container types, by the module a `using` brings them from (Haxe `Lambda`), that
 	 * only READ the container handed as their receiver — walk it, answer a number, a flag or a new collection, keep nothing
 	 * of it. A call of one on a container member counts as a read where the file's `using` of the module provably binds

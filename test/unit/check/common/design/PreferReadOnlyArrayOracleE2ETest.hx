@@ -61,8 +61,10 @@ class PreferReadOnlyArrayOracleE2ETest extends Test {
 	@:killer('M-PROA-ORPHAN-IMPORT')
 	public function testARejectedRewriteNeverLeavesTheImportBehind(): Void {
 		#if (sys || nodejs)
-		final main: String = 'final class Main {\n\tstatic function main() {\n\t\tfinal c:Array<Int> = [2];\n'
-			+ '\t\tfinal b:Array<Int> = [1];\n\t\tSys.println([0].concat(b).length + c.length);\n\t}\n}\n';
+		// A static extension's receiver is the one sink the rule does not see, so the compiler rejects `b`.
+		final main: String = 'using Main.Tools;\n\nclass Tools {\n\tpublic static function twice(a:Array<Int>):Int {\n'
+			+ '\t\ta.push(0);\n\t\treturn a.length;\n\t}\n}\n\nfinal class Main {\n\tstatic function main() {\n'
+			+ '\t\tfinal c:Array<Int> = [2];\n\t\tfinal b:Array<Int> = [1];\n\t\tSys.println(b.twice() + c.length);\n\t}\n}\n';
 		final dir: String = CliFixture.writeTree('proa-orphan', [
 			{ name: 'Main.hx', source: main },
 			{ name: 'check.hxml', source: HXML },
