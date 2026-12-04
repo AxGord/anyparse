@@ -3411,12 +3411,12 @@
 			"note": "the infra4 row's lints queue at the gate's own priority instead of one step ahead, so they wait behind the leases of the run that started the gate"
 		},
 		{
-			"name": "M-GATE-INFRA4-LINT-UNBOUNDED",
+			"name": "M-GATE-LINT-COMMAND-UNBOUNDED",
 			"type": "dev.GateLint",
-			"method": "infraLint",
-			"find": "command.timeout(INFRA_LINT_TIMEOUT_MS)",
-			"replace": "command",
-			"note": "the infra4 row's lints name no limit, so a lint under load is killed at the process driver's default from its grant"
+			"method": "lintCommand",
+			"find": ".timeout(LINT_TIMEOUT_MS)",
+			"replace": "",
+			"note": "a lint of the gate names no limit, so the process driver's default kills a batch of lints (the lint row's touched pair) at ten minutes and a lint under load from its grant"
 		},
 		{
 			"name": "M-GATE-INFRA4-LINT-TIMEOUT-UNNAMED",

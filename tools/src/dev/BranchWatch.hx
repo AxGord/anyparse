@@ -2,9 +2,11 @@ package dev;
 
 /**
  * The one answer to "how long may a gate branch go without starting a row before it is cut": each row's limit is a few
- * times the slowest honest run of the row on a loaded pool, since a row's own commands print nothing until they end (the base row
+ * times the slowest honest run of the row on a loaded pool, never at or below it (the pool's own history of a row, `wf pool_status`,
+ * is the reading), since a row's own commands print nothing until they end (the base row
  * is a base checkout's build and whole suite, `BaseSuite`, and the suite and corpus rows may wait for it; the infra4 row may
- * wait for the base-lint row, `BaseLint`, before its own lints), and a
+ * wait for the base-lint row, `BaseLint`, before its own lints, one lint at most `GateLint.LINT_TIMEOUT_MS` each, and its own
+ * leases' waits are invisible to its watch, so its limit is that of the whole branch run), and a
  * branch's limit is the longest of its rows'. The suite row is also watched shard by shard (`Shard.IDLE_MS`), and the
  * arms row rewrites the progress file as each track ends, so its limit bounds the gap between tracks, not the run.
  */
@@ -21,15 +23,15 @@ final class BranchWatch {
 
 	/** The limit of each gate row, in minutes. */
 	private static final LIMITS: Map<String, Int> = [
-		'suite' => 40,
+		'suite' => 60,
 		'lists' => 5,
 		'base' => 40,
-		'corpus' => 20,
+		'corpus' => 45,
 		'fmt' => 10,
-		'lint' => 20,
-		'jvm' => 20,
-		'infra4' => 60,
-		'base-lint' => 20,
+		'lint' => 75,
+		'jvm' => 40,
+		'infra4' => 120,
+		'base-lint' => 60,
 		'scrub' => 10,
 		'artifacts' => 5,
 		'kits' => 15,

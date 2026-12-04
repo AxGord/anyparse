@@ -56,15 +56,15 @@ typedef LintMove = {
 @:nullSafety(Strict)
 final class GateLint {
 
+	/**
+	 * How long one lint of the gate may run (from its lease grant, when it has one) before it is killed: above the process driver's
+	 * default for a job that names no limit, which an honest lint of the whole tree reaches on a loaded host, and that default
+	 * would otherwise kill a batch of lints whose reports are finished or about to be. The branch limits (`BranchWatch`) cover it.
+	 */
+	public static inline final LINT_TIMEOUT_MS: Int = 60 * 60 * 1000;
+
 	/** The threads one lint of the infra4 row is leased: a process per tree, as `SliceGate.demandOf` counts the row. */
 	private static inline final INFRA_LINT_THREADS: Int = 1;
-
-	/**
-	 * How long one lint of the infra4 row may run from its lease grant before it is killed: above the process driver's default for
-	 * a leased job, which an honest lint of the whole tree reaches on a loaded host. The row's branch limit (`BranchWatch`) covers
-	 * this plus the wait for the base lint.
-	 */
-	private static inline final INFRA_LINT_TIMEOUT_MS: Int = 30 * 60 * 1000;
 
 	/** The report of the lint row's touched files in the tree, and of the same files at the base, in the logs. */
 	private static final TOUCHED_REPORT: String = 'lint-touched.json';
@@ -291,15 +291,15 @@ final class GateLint {
 	}
 
 	/**
-	 * A `lint` of `scope` in `dir` that will report to `out`, its standard error in the file beside it (`errLogOf`): a lint
-	 * whose oracle is unavailable is chatty there, more than a pipe can be trusted to carry. `oracle` is
+	 * A `lint` of `scope` in `dir` that will report to `out`, bounded by `LINT_TIMEOUT_MS`, its standard error in the file beside it
+	 * (`errLogOf`): a lint whose oracle is unavailable is chatty there, more than a pipe can be trusted to carry. `oracle` is
 	 * false for a tree that has no project to build; `pairedWithBase` says the report is compared with a lint of the base in a
 	 * checkout, which can never find builds stored for the tree (`lintArgs`).
 	 */
 	private function lintCommand(
 		dir: String, scope: Array<String>, oracle: Bool, out: String, ?rules: Array<String>, pairedWithBase: Bool = false
 	): Command {
-		return LintHeap.spawn(_gate.hxqLogged(dir, lintArgs(scope, oracle, rules, pairedWithBase), errLogOf(out)));
+		return LintHeap.spawn(_gate.hxqLogged(dir, lintArgs(scope, oracle, rules, pairedWithBase), errLogOf(out))).timeout(LINT_TIMEOUT_MS);
 	}
 
 	/**
@@ -308,9 +308,7 @@ final class GateLint {
 	 */
 	private function infraLint(command: Command, name: String): Command {
 		final ask: Ask = { min: INFRA_LINT_THREADS, max: INFRA_LINT_THREADS, priority: Lease.ahead() };
-		return Lease.take(
-			_mode, command.timeout(INFRA_LINT_TIMEOUT_MS), ask, 'slice-gate ${Path.withoutDirectory(_gate.tree)} infra4 $name'
-		);
+		return Lease.take(_mode, command, ask, 'slice-gate ${Path.withoutDirectory(_gate.tree)} infra4 $name');
 	}
 
 	/** `hxq lint-diff` of two snapshots, its report kept as `name` in the logs. */

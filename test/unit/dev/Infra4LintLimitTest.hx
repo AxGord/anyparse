@@ -18,13 +18,17 @@ final class Infra4LintLimitTest extends Test {
 	/** What the process driver grants a leased job that names no limit of its own: ten minutes from the grant. */
 	private static inline final DRIVER_DEFAULT_MS: Int = 10 * 60 * 1000;
 
-	/** A lint of the infra4 row under a pool lease names a limit above the driver's default, which an honest lint under load reaches. */
-	@:killer('M-GATE-INFRA4-LINT-UNBOUNDED')
+	/**
+	 * Every lint the gate runs (the touched pair of the lint row, the infra4 trees) names a limit above the driver's default, which
+	 * an honest lint under load reaches and which, left unnamed, kills a batch of lints with their finished reports.
+	 */
+	@:killer('M-GATE-LINT-COMMAND-UNBOUNDED')
 	@:pin('control')
-	public function testALintOfTheInfra4RowIsBoundedAboveTheDriversDefault(): Void {
+	public function testALintOfTheGateIsBoundedAboveTheDriversDefault(): Void {
 		withGate(lint -> {
-			final bounded: Command = lint.infraLint(Command.of(['true']), 'base tree');
+			final bounded: Command = lint.lintCommand(lint._gate.tree, ['.'], false, lint._gate.log('now.json'));
 			Assert.isTrue(bounded.limit() > DRIVER_DEFAULT_MS, 'limit: ${bounded.limit()} ms');
+			Assert.equals(bounded.limit(), lint.infraLint(bounded, 'base tree').limit());
 		});
 	}
 
