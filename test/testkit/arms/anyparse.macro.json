@@ -4509,14 +4509,6 @@
 			"note": "an empty block weighs as a non-empty one, too heavy to join"
 		},
 		{
-			"name": "M-SWITCH-SUBJECT-IDENT-SPLICE-STRIPPED",
-			"type": "anyparse.macro.WriterRefLeadLowering",
-			"method": "switchParensStripCond",
-			"find": " && _sc != 'DollarIdentExpr'",
-			"replace": "",
-			"note": "a `$x` switch subject loses its parens under remove, so a macro-quoted `switch ($x) {` is written `switch $x {` and reads as the reification `$x{...}`"
-		},
-		{
 			"name": "M-SWITCH-SUBJECT-REIF-SPLICE-STRIPPED",
 			"type": "anyparse.macro.WriterRefLeadLowering",
 			"method": "switchParensStripCond",

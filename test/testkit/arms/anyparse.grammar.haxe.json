@@ -150,6 +150,94 @@
 			"find": "OptionalSemicolon = OptionalSemicolon.Preserve",
 			"replace": "OptionalSemicolon = OptionalSemicolon.Never",
 			"note": "options built without the config loader drop the return `;` after a brace, so the default is no longer byte-inert"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-NOT-FOUND",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "endsInSplice",
+			"find": "if (ctor == SPLICE) return true;",
+			"replace": "if (ctor == SPLICE) return false;",
+			"note": "a subject ending in `$x` reads as closed, so its parens go and `switch a + $x {` reads as the reification `$x{...}`"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-NO-DESCENT",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (Reflect.isEnumValue(param)) return param;",
+			"replace": "if (false) return param;",
+			"note": "the walk never follows an operand, so an operator, prefix or ternary subject ending in `$x` loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-LAST-ARG-ONLY",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "for (i in 0...params.length) {",
+			"replace": "for (i in 0...1) {",
+			"note": "only the very last constructor argument is read, so a ternary or `untyped` subject, whose trivia-family constructor carries captured trailing arguments, loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-PAREN-OPEN",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "endsInSplice",
+			"find": "if (CLOSED_CTORS.contains(ctor)) return false;",
+			"replace": "if (CLOSED_CTORS.contains(ctor) && ctor != 'ParenExpr') return false;",
+			"note": "a parenthesised tail is read through, so `a + (b + $x)` keeps parens it does not need"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-IF-ELSE-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "recordTail",
+			"find": "fields.findMap(name -> ",
+			"replace": "fields.slice(1).findMap(name -> ",
+			"note": "an if's else branch is not read, so `if (a) b else $x` loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-FOR-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
+			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'ForExpr') return recordTail(ctor, params[0]);",
+			"note": "a loop body is not read, so `for (i in a) $x` loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-WHILE-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
+			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'WhileExpr') return recordTail(ctor, params[0]);",
+			"note": "a loop body is not read, so `while (a) $x` loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-THIN-LAMBDA-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
+			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'ThinParenLambdaExpr') return recordTail(ctor, params[0]);",
+			"note": "a `(a) -> $x` lambda body is not read, so the subject loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-PAREN-LAMBDA-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
+			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'ParenLambdaExpr') return recordTail(ctor, params[0]);",
+			"note": "a `(a, b) => $x` lambda body is not read, so the subject loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-FN-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
+			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'FnExpr') return recordTail(ctor, params[0]);",
+			"note": "a function body is not read, so `function() return $x` loses its parens"
+		},
+		{
+			"name": "M-SUBJECT-SPLICE-TAIL-META-UNREAD",
+			"type": "anyparse.grammar.haxe.SubjectSpliceTail",
+			"method": "lastOperand",
+			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
+			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'MetaExpr') return recordTail(ctor, params[0]);",
+			"note": "the expression a metadata prefixes is not read, so `@:m $x` loses its parens"
 		}
 	]
 }

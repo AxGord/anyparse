@@ -63,14 +63,17 @@ final class WriterRefLeadLowering {
 	 * AND the subject is neither a leading-brace expression (object literal /
 	 * block, kept so a brace-first subject never abuts the cases brace) nor a
 	 * reification splice (`$x`, `$e{x}`, `${e}`: a bare `switch $x {` reads as
-	 * the reification `$x{...}` inside a `macro` quote). Shared by the
+	 * the reification `$x{...}` inside a `macro` quote) NOR a subject whose last
+	 * token is a bare `$x` splice (`a + $x`, `!$x`, `c ? a : $x`: the same
+	 * misreading). Shared by the
 	 * `@:lead('(')` and `@:trail(')')` emit sites of `HxSwitchStmt.expr`
 	 * (`@:fmt(switchSubjectParensStrip)`).
 	 */
 	private static function switchParensStripCond(fieldAccess: Expr): Expr {
 		return macro opt.dropSwitchSubjectParens && {
 			final _sc: String = Type.enumConstructor(cast $fieldAccess);
-			_sc != 'ObjectLit' && _sc != 'BlockExpr' && _sc != 'DollarIdentExpr' && _sc != 'DollarReifExpr' && _sc != 'DollarBlockExpr';
+			_sc != 'ObjectLit' && _sc != 'BlockExpr' && _sc != 'DollarReifExpr' && _sc != 'DollarBlockExpr'
+				&& !anyparse.grammar.haxe.SubjectSpliceTail.endsInSplice($fieldAccess);
 		};
 	}
 

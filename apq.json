@@ -340,6 +340,7 @@
 				"src/anyparse/query/SymbolIndexBuilder.hx",
 				"src/anyparse/grammar/haxe/query/HaxeQueryPlugin.hx",
 				"src/anyparse/grammar/haxe/HaxeFormat.hx",
+				"src/anyparse/grammar/haxe/SubjectSpliceTail.hx",
 				"src/anyparse/grammar/haxe/glue/HxComplexItems.hx",
 				"src/anyparse/grammar/haxe/glue/HxTernaryBranchBlocks.hx",
 				"src/anyparse/grammar/haxe/glue/HxLayoutWeight.hx",

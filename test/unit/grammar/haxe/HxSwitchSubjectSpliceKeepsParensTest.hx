@@ -22,7 +22,7 @@ final class HxSwitchSubjectSpliceKeepsParensTest extends Test {
 
 	/** `macro switch ($x) {` keeps its parens under "remove". */
 	@:pin('control')
-	@:killer('M-SWITCH-SUBJECT-IDENT-SPLICE-STRIPPED')
+	@:killer('M-SUBJECT-SPLICE-TAIL-NOT-FOUND')
 	public function testIdentSpliceKeepsParens(): Void {
 		Assert.equals(quoted("($x)"), writeRemove(quoted("($x)")));
 	}
