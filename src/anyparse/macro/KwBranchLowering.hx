@@ -37,19 +37,12 @@ final class KwBranchLowering {
 	 */
 	private static function lowerKwZeroArgBranch(branch: ShapeNode, ctorRef: Expr, kwLeadBranch: String): Expr {
 		final trailBranch: Null<String> = branch.annotations[AnnotationKeys.LIT_TRAIL_TEXT];
-		return trailBranch != null
-			? macro {
-				skipWs(ctx);
-				expectKw(ctx, $v{kwLeadBranch});
-				skipWs(ctx);
-				expectLit(ctx, $v{trailBranch});
-				return $ctorRef;
-			}
-			: macro {
-				skipWs(ctx);
-				expectKw(ctx, $v{kwLeadBranch});
-				return $ctorRef;
-			};
+		final steps: Array<Expr> = [macro skipWs(ctx), macro expectKw(ctx, $v{kwLeadBranch})];
+		if (trailBranch != null) {
+			steps.push(macro skipWs(ctx));
+			steps.push(macro expectLit(ctx, $v{trailBranch}));
+		}
+		return closeZeroArgBranch(steps, branch, ctorRef);
 	}
 
 	/**
@@ -61,8 +54,7 @@ final class KwBranchLowering {
 		final expectCall: Expr = endsWithWordChar(lit) ? macro expectKw(ctx, $v{lit}) : macro expectLit(ctx, $v{lit});
 		final steps: Array<Expr> = [macro skipWs(ctx), expectCall];
 		appendRejectFollowLitStep(steps, branch);
-		steps.push(macro return $ctorRef);
-		return macro $b{steps};
+		return closeZeroArgBranch(steps, branch, ctorRef);
 	}
 
 	/**
@@ -356,6 +348,44 @@ final class KwBranchLowering {
 		}
 
 		return { expr: ECall(ctorRef, ctorArgs), pos: Context.currentPos() };
+	}
+
+	/**
+	 * Branch-level `@:followedBy('<token>', …)` on a `@:kw` or `@:lit` ctor: a positive lookahead that
+	 * lets the branch succeed only when one of the listed tokens comes next after trivia, else it
+	 * backtracks to the next branch. A word-like token is peeked with its word boundary (`if` never
+	 * matches `iff`), a symbolic one as a literal. The peek restores `ctx.pos`, so nothing is consumed
+	 * and the writer never sees the follower.
+	 */
+	private static function appendFollowedByStep(steps: Array<Expr>, branch: ShapeNode): Void {
+		final follow: Null<Array<String>> = branch.readMetaStringArgs(':followedBy');
+		if (follow == null) {
+			if (branch.hasMeta(':followedBy'))
+				Context.fatalError('Lowering: @:followedBy takes one or more string literals', Context.currentPos());
+			return;
+		}
+		final peeks: Array<Expr> = [
+			for (token in follow) endsWithWordChar(token) ? macro peekKw(ctx, $v{token}) : macro peekLit(ctx, $v{token})
+		];
+		var hit: Expr = peeks[0];
+		for (i in 1...peeks.length) hit = macro $hit || ${peeks[i]};
+		steps.push(macro {
+			final _followPos: Int = ctx.pos;
+			skipWs(ctx);
+			final _followHit: Bool = $hit;
+			ctx.pos = _followPos;
+			if (!_followHit) throw anyparse.runtime.ParseError.backtrack;
+		});
+	}
+
+	/**
+	 * The tail every zero-arg `@:kw` / `@:lit` branch shares once its text matched: the
+	 * `@:followedBy` lookahead, then the ctor.
+	 */
+	private static function closeZeroArgBranch(steps: Array<Expr>, branch: ShapeNode, ctorRef: Expr): Expr {
+		appendFollowedByStep(steps, branch);
+		steps.push(macro return $ctorRef);
+		return macro $b{steps};
 	}
 
 }

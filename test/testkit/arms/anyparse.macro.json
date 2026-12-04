@@ -4547,6 +4547,46 @@
 			"find": "opt._suppressComplexItems || !anyparse.format.wrap.WrapConditionType.readsItemWeights($rulesExpr)",
 			"replace": "!anyparse.format.wrap.WrapConditionType.readsItemWeights($rulesExpr)",
 			"note": "an enum-constructor case pattern is weighed as a call, so an anyItemWeight >= 3 rule breaks `case Foo(a, Bar(b)):`"
+		},
+		{
+			"name": "M-FOLLOWED-BY-IGNORED",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendFollowedByStep",
+			"find": "if (!_followHit) throw anyparse.runtime.ParseError.backtrack;",
+			"replace": "",
+			"note": "a miss no longer backtracks, so `_` before `=` is taken as the wildcard instead of falling through to the name branch"
+		},
+		{
+			"name": "M-FOLLOWED-BY-NO-WORD-BOUNDARY",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendFollowedByStep",
+			"find": "endsWithWordChar(token) ? macro peekKw(ctx, $v{token}) : macro peekLit(ctx, $v{token})",
+			"replace": "macro peekLit(ctx, $v{token})",
+			"note": "a word-like follower is peeked as a bare literal, so `if` matches the head of `iff` and `_ iff` takes the wildcard"
+		},
+		{
+			"name": "M-FOLLOWED-BY-FIRST-TOKEN-ONLY",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendFollowedByStep",
+			"find": "for (i in 1...peeks.length) hit = macro $hit || ${peeks[i]};",
+			"replace": "",
+			"note": "only the first listed follower is peeked, so `_` before `,` or `if` falls through to the name branch"
+		},
+		{
+			"name": "M-FOLLOWED-BY-KW-BRANCH-UNCHECKED",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "lowerKwZeroArgBranch",
+			"find": "return closeZeroArgBranch(steps, branch, ctorRef);",
+			"replace": "steps.push(macro return $ctorRef); return macro $b{steps};",
+			"note": "the @:kw branch skips the shared tail and drops its lookahead, so `rest` before `=` is taken as the keyword instead of the name"
+		},
+		{
+			"name": "M-FOLLOWED-BY-CONSUMES",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendFollowedByStep",
+			"find": "ctx.pos = _followPos;",
+			"replace": "",
+			"note": "the peek no longer restores the position, so the head span runs on over the trivia up to the follower"
 		}
 	]
 }
