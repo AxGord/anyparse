@@ -1,5 +1,8 @@
 package dev;
 
+import dev.LandProbeFold.QueueSink;
+import dev.LintHeapLedger.HeapRecord;
+import dev.LintHeapLedger.LintRun;
 import devkit.Args;
 import devkit.Branches;
 import devkit.Cmd.cmd;
@@ -11,6 +14,7 @@ import devkit.Result;
 import devkit.Summary.Outcome;
 import devkit.TmpLifecycle;
 import haxe.io.Path;
+import js.Node;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -24,7 +28,7 @@ using StringTools;
 typedef PostLandStart = (tree: String, sha: String, cache: String, suite: Bool) -> Outcome;
 
 /** What a `dev shard` run reports of itself: the shards it ran on and the milliseconds it took. */
-typedef ShardSpan = { var shards: Int; var ms: Float; }
+typedef ShardSpan = { final shards: Int; final ms: Float; }
 
 /**
  * The one answer to "did the whole suite pass on a commit whose land ran only the classes its change reaches": `dev land`
@@ -91,6 +95,9 @@ final class PostLand {
 
 	/** The end of the totals line of `dev shard`: its elapsed seconds and the shards it ran on. */
 	private static final SPAN: EReg = ~/ in (\d+(?:\.\d+)?)s across (\d+) shards ---/;
+
+	/** The suffix of the directory the whole lint's node processes leave their heap readings in. */
+	private static final HEAP: String = 'heap';
 
 	/** The commits whose whole suite ended red and were not cleared. */
 	public static inline function red(cache: String): Array<String> {
@@ -322,7 +329,7 @@ final class PostLand {
 	public static function launch(dir: String, sha: String, repo: String, argvOf: String -> Array<String>): Int {
 		FileSystem.createDirectory(dir);
 		final script: String = fileIn(dir, sha, SCRIPT);
-		File.copy(FileSystem.fullPath(js.Node.__filename), script);
+		File.copy(FileSystem.fullPath(Node.__filename), script);
 		return detach(argvOf(script), repo, fileIn(dir, sha, LOG));
 	}
 
@@ -379,13 +386,21 @@ final class PostLand {
 	 * reaches (`LintScope`) carried the rest from its base, and a finding that moved elsewhere makes this run red. The truth replaces
 	 * the snapshot either way, so the next landing compares with what the tree really holds.
 	 */
-	public static function wholeLint(repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled): Outcome {
+	public static function wholeLint(
+		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled, ?note: String -> Void
+	): Outcome {
+		final heap: String = fileOf(cache, sha, HEAP);
+		final began: Float = Sys.time();
 		final lint: Result = lintLeased(
 			mode,
-			LintHeap.spawn(GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS)))
+			LintHeap.measured(
+				LintHeap.spawn(GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS))), tree, heap
+			)
 				.under(['sh', '-c', LINT_START, 'sh']),
 			'post-land-lint $sha'
 		).run();
+		final peak: Null<Float> = LintHeap.peakIn(heap);
+		final wallMs: Float = (Sys.time() - began) * MS_PER_SECOND;
 		final own: Null<Result> = afterStart(lint);
 		if (own == null) return NotRun('the whole lint of $sha never started: ${LintHeap.endOf(lint)}');
 		if (!lint.out.trim().startsWith('['))
@@ -397,7 +412,16 @@ final class PostLand {
 			? snapshotRefusal(tree, snapshot, truth, LintScope.ofImpact(tree, '$sha^', true))
 			: null;
 		FileSystem.rename(truth, snapshot);
-		return refusal == null ? Passed : Failed(refusal);
+		final overBudget: Null<String> = heapVerdict(
+			{ tree: tree, sha: sha, wallMs: wallMs },
+			cache, peak, LandProbeFold.filing(LessonsFile.queueCli(), Path.join([repo, LandSweep.QUEUE])), note ?? Sys.println
+		);
+		return if (refusal != null)
+			Failed(refusal)
+		else if (overBudget != null)
+			Failed(overBudget)
+		else
+			Passed;
 	}
 
 	/**
@@ -467,6 +491,27 @@ final class PostLand {
 		return !compiled.match(Failed(_)) && linted.match(NotRun(_)) ? linted : compiled;
 	}
 
+	/**
+	 * What the whole lint of `run` makes of its peak of `peak` MiB: a line to `note`, a record in the ledger under `cache`,
+	 * a queue line through `sink` when one is due, and why the land is red when the peak is over the budget. A lint that
+	 * left no reading is not judged, and the line says so: the budget never switches itself off in silence.
+	 */
+	public static function heapVerdict(
+		run: LintRun, cache: String, peak: Null<Float>, sink: QueueSink, note: String -> Void
+	): Null<String> {
+		if (peak == null) {
+			note('lint-heap: the whole lint of ${run.sha} left no heap reading, not judged');
+			return null;
+		}
+		final reading: Null<HeapRecord> = LintHeapLedger.readingOf(LintHeapLedger.POST_LAND, run, peak);
+		if (reading == null) {
+			note('lint-heap: node reported no heap limit, the peak of ${Math.round(peak)} MiB is not judged');
+			return null;
+		}
+		note('lint-heap: the whole lint ${LintHeap.line(peak, reading.budgetMiB)}');
+		return LintHeapLedger.under(cache).judge(reading, sink, note);
+	}
+
 	private static inline function recordOf(cache: String, sha: String, state: String = RED): String {
 		return fileOf(cache, sha, state);
 	}
@@ -494,7 +539,7 @@ final class PostLand {
 	private static function run(repo: String, sha: String, cache: String, suite: Bool): Int {
 		FileSystem.createDirectory(directory(cache));
 		File.saveContent(recordOf(cache, sha, RUNNING), '${fileOf(cache, sha, LOG)}\n');
-		File.saveContent(fileOf(cache, sha, PID), '${js.Node.process.pid}\n');
+		File.saveContent(fileOf(cache, sha, PID), '${Node.process.pid}\n');
 
 		// the suite run holds no lease: its phases take theirs, and the caller's `WF_THREADS` it inherited is none of its own;
 		// the hxcpp-only run is one phase under one lease

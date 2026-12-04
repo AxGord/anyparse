@@ -42,6 +42,7 @@ final class Dev {
 		{ name: 'token-audit', main: TokenAudit.main, usage: TokenAudit.USAGE },
 		{ name: 'curator-report', main: CuratorReport.main, usage: CuratorReport.USAGE },
 		{ name: 'exec-ledger', main: ExecLedgerCli.main, usage: ExecLedgerCli.USAGE },
+		{ name: 'lint-heap', main: LintHeapLedger.main, usage: LintHeapLedger.USAGE },
 		{ name: 'battery', main: Battery.main, usage: Battery.USAGE },
 		{ name: 'base-engine', main: BaseEngine.main, usage: BaseEngine.USAGE },
 		{ name: 'parity', main: Parity.main, usage: Parity.USAGE },

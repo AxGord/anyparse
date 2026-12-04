@@ -1,10 +1,6 @@
 package unit.dev;
 
-import anyparse.grammar.json.JsonFormat;
 import dev.BaseLint;
-import dev.Battery;
-import dev.BatteryPlan;
-import dev.BatteryPlanWriter;
 import dev.GateLint;
 import dev.GateTree;
 import dev.LintHeap;
@@ -122,31 +118,8 @@ final class LintHeapFlagTest extends Test {
 	@:killer('M-LINT-HEAP-BATTERY-SITE')
 	public function testTheBatteryLintRowRunsItsEngineWithTheOldSpaceFlag(): Void {
 		TempDir.with(dir -> {
-			final tree: String = standIn(dir.file('tree'));
-			final work: String = dir.file('work');
-			FileSystem.createDirectory(work);
-			FileSystem.createDirectory(dir.file('cache'));
-			final plan: BatteryPlan = {
-				repo: tree,
-				work: work,
-				cache: dir.file('cache'),
-				head: 'h1',
-				base: null,
-				baseSuite: null,
-				only: [],
-				shards: 1,
-				quick: true,
-				snapshot: false,
-				allowBlast: false,
-				allow: [],
-				client: null,
-				jvmSkip: '--no-jvm',
-				run: 'r',
-				ownLease: false
-			};
-			File.saveContent(dir.file('work/plan.json'), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
-			Assert.equals(0, Battery.main(['--rows', 'lint', '--plan', dir.file('work/plan.json')]));
-			final report: String = File.getContent(Path.join([work, 'lint-anyparse.json']));
+			Assert.equals(0, LintStandIn.batteryLint(dir, standIn(dir.file('tree'))));
+			final report: String = File.getContent(Path.join([dir.file('work'), 'lint-anyparse.json']));
 			Assert.isTrue(
 				report.indexOf('--max-old-space-size=') >= 0, 'the battery lint runs its engine without an old-space flag: $report'
 			);
@@ -204,10 +177,8 @@ final class LintHeapFlagTest extends Test {
 	}
 
 	/** A tree whose `bin/hxq` is the stand-in engine. */
-	private static function standIn(tree: String): String {
-		FileSystem.createDirectory(Path.join([tree, 'bin']));
-		File.saveContent(Path.join([tree, 'bin/hxq']), STUB);
-		return tree;
+	private static inline function standIn(tree: String): String {
+		return LintStandIn.engine(tree, STUB);
 	}
 
 	/** A slice gate's tree: a git repository with one commit, its logs beside it, and the stand-in engine. */

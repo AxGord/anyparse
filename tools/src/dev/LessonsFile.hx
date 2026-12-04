@@ -77,6 +77,9 @@ final class LessonsFile {
 	public static inline final UNVERIFIED: String = 'unverified';
 	public static inline final ARM_ROT: String = 'arm-rot-on-base';
 
+	/** A lesson its author reproduced on a real tree: a reading, not a suspicion. */
+	public static inline final REPRODUCED: String = 'reproduced-on-real-tree';
+
 	/** More files than this conflicts with most of the queue, so the line would run alone. */
 	public static inline final MAX_TOUCHES: Int = 8;
 
@@ -86,7 +89,7 @@ final class LessonsFile {
 	public static final FILES: Array<String> = ['lessons.json', 'review-lessons.json'];
 
 	/** The classes of a lesson, as `slice-dispatch.yaml` `collect` words them. */
-	public static final CLASSES: Array<String> = [UNVERIFIED, 'reproduced-on-real-tree', 'loss', ARM_ROT, 'process'];
+	public static final CLASSES: Array<String> = [UNVERIFIED, REPRODUCED, 'loss', ARM_ROT, 'process'];
 
 	/** A pending line needs a difficulty; the repair of a rotted arm is a small one. */
 	private static inline final ARM_ROT_DIFFICULTY: Int = 4;

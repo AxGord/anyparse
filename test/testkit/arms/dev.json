@@ -5547,7 +5547,7 @@
 			"name": "M-LINT-HEAP-BATTERY-SITE",
 			"type": "dev.Battery",
 			"method": "lint",
-			"find": "[LintHeap.spawn(hxq(args))]",
+			"find": "[LintHeap.measured(LintHeap.spawn(hxq(args)), _plan.repo, ownHeap)]",
 			"replace": "[hxq(args)]",
 			"note": "the battery lint row runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
 		},
@@ -5905,6 +5905,76 @@
 			"find": "status: result.lost.length == 0 ? 0 : 1",
 			"replace": "status: 0",
 			"note": "a lost real stall no longer fails the scoring run"
+		},
+		{
+			"name": "M-LINT-HEAP-BUDGET-CONSTANT",
+			"type": "dev.LintHeap",
+			"method": "budget",
+			"force": "4096.0",
+			"note": "the budget is a constant instead of the heap limit node reports on the machine at run time"
+		},
+		{
+			"name": "M-LINT-HEAP-UNMEASURED",
+			"type": "dev.LintHeap",
+			"method": "measured",
+			"force": "lint",
+			"note": "a measured lint runs without the probe preloaded, so its node processes leave no peak and no budget is ever judged"
+		},
+		{
+			"name": "M-LINT-HEAP-WARN-UNFILED",
+			"type": "dev.LintHeapLedger",
+			"method": "dueToFile",
+			"find": "== Within) return false;",
+			"replace": "== Within || true) return false;",
+			"note": "a post-land peak above the warn share files no queue line"
+		},
+		{
+			"name": "M-LINT-HEAP-WARN-SHARE-DROPPED",
+			"type": "dev.LintHeap",
+			"method": "verdictOf",
+			"find": "peak > budget * WARN_SHARE",
+			"replace": "peak >= 0",
+			"note": "every peak counts as above the warn share, so a heap well within the budget files a queue line"
+		},
+		{
+			"name": "M-LINT-HEAP-STEP-DROPPED",
+			"type": "dev.LintHeapLedger",
+			"method": "dueToFile",
+			"find": "return reading.peakMiB >= entry.peakMiB + reading.budgetMiB * STEP_SHARE;",
+			"replace": "return true;",
+			"note": "a heap that stays above the warn share files a queue line on every land instead of once per step"
+		},
+		{
+			"name": "M-LINT-HEAP-POSTLAND-RED",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "Failed(overBudget)",
+			"replace": "Passed",
+			"note": "a post-land whole lint that peaks over the heap budget leaves the land green"
+		},
+		{
+			"name": "M-LINT-HEAP-BATTERY-RED",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "final why: Array<String> = LintHeapLedger.under(_plan.cache).recorded(",
+			"replace": "final why: Array<String> = []; LintHeapLedger.under(_plan.cache).recorded(",
+			"note": "a battery lint that peaks over the heap budget leaves its row green"
+		},
+		{
+			"name": "M-LINT-HEAP-STATUS-EMPTY",
+			"type": "dev.LintHeapLedger",
+			"method": "run",
+			"find": "print(render(new LintHeapLedger(file).records().slice(-shown)));",
+			"replace": "print(\"\");",
+			"note": "dev lint-heap status prints nothing of the records"
+		},
+		{
+			"name": "M-LINT-HEAP-NO-READING-SILENT",
+			"type": "dev.PostLand",
+			"method": "heapVerdict",
+			"find": "note('lint-heap: the whole lint of ${run.sha} left no heap reading, not judged');",
+			"replace": "note('');",
+			"note": "a whole lint that left no heap reading passes without a line saying the budget was not judged"
 		}
 	]
 }

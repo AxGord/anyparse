@@ -384,11 +384,21 @@ final class Battery {
 		final baseReport: Null<String> = baseFile('anyparse.json');
 		final scope: Null<Array<String>> = baseReport == null ? null : _plan.lintScope;
 		final args: Null<Array<String>> = LintScope.lintArgs(scope);
-		final jobs: Array<Command> = args == null ? [] : [LintHeap.spawn(hxq(args))];
+		final ownHeap: String = workFile('lint-heap');
+		final clientHeap: String = workFile('lint-heap-client');
+		final jobs: Array<Command> = args == null ? [] : [LintHeap.measured(LintHeap.spawn(hxq(args)), _plan.repo, ownHeap)];
 		final own: Int = jobs.length;
-		if (client != null) jobs.push(LintHeap.spawn(hxq(['lint', '--format', 'json', '--all', Path.join([client, 'src'])])));
+		if (client != null)
+			jobs.push(LintHeap.measured(
+				LintHeap.spawn(hxq(['lint', '--format', 'json', '--all', Path.join([client, 'src'])])), _plan.repo, clientHeap
+			));
+		final began: Float = Sys.time();
 		final runs: Array<Result> = jobs.length == 0 ? [] : Pool.of(jobs.length).run(jobs);
-		final why: Array<String> = [];
+		final wallMs: Float = (Sys.time() - began) * MS_PER_SECOND;
+		final why: Array<String> = LintHeapLedger.under(_plan.cache).recorded([
+			{ source: LintHeapLedger.BATTERY, out: ownHeap },
+			{ source: LintHeapLedger.BATTERY_CLIENT, out: clientHeap }
+		], { tree: _plan.repo, sha: _plan.head, wallMs: wallMs }, _summary.detail);
 		final report: Null<Result> = own == 0 ? null : runs[0];
 		final text: String = report?.out ?? '[]';
 		final carriedReport: WholeReport = LintScope.whole(
