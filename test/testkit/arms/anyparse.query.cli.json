@@ -839,6 +839,14 @@
 			"find": "if (r.byPackage != true && RegistryFiles.of(r.file).length == 0)",
 			"replace": "if (RegistryFiles.of(r.file).length == 0)",
 			"note": "a by-package registry directory no record has created yet refuses every module move of the project"
+		},
+		{
+			"name": "M-CLI-ALIAS-NOT-RESOLVED",
+			"type": "anyparse.query.cli.CliRegistry",
+			"method": "find",
+			"find": "final target: String = aliases()[name] ?? name;",
+			"replace": "final target: String = name;",
+			"note": "an alias no longer resolves to the command it names, so `apq source` is an unknown subcommand again and the one listing line that names both names has no command behind its alias"
 		}
 	]
 }

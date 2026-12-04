@@ -108,7 +108,7 @@ final class SourceCommand implements CliCommand {
 	public function new() {}
 
 	public function name(): String {
-		return 'source';
+		return 'show';
 	}
 
 	public function summary(): String {
@@ -596,7 +596,7 @@ final class SourceCommand implements CliCommand {
 	}
 
 	public static function printSourceUsage(): Void {
-		CliIo.sysPrint('Usage: apq source [options] <file>   (alias: apq show)\n');
+		CliIo.sysPrint('Usage: apq show [options] <file>   (alias: apq source)\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('Options:\n');
 		CliIo.sysPrint('  --range <spec>     1-based inclusive lines: L | L:L2 | L: | :L2 (default: whole file)\n');
@@ -618,7 +618,7 @@ final class SourceCommand implements CliCommand {
 		CliIo.sysPrint('file and print the full lines spanning the matched node together with its\n');
 		CliIo.sysPrint('leading modifier / annotation / conditional-prefix run — the span `patch`\n');
 		CliIo.sysPrint('searches and `replace-node` overwrites — the clean way to\n');
-		CliIo.sysPrint("read ONE function by name (no line numbers, no S-expr): apq source f.hx --select 'FnMember:foo'.\n");
+		CliIo.sysPrint("read ONE function by name (no line numbers, no S-expr): apq show f.hx --select 'FnMember:foo'.\n");
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('By default the common leading indentation shared by the shown lines is\n');
 		CliIo.sysPrint('stripped (dedent) so nested slices read cleanly; pass `--raw` to keep exact\n');
@@ -635,9 +635,9 @@ final class SourceCommand implements CliCommand {
 		CliIo.sysPrint('says how many are left and the --range window that reads them. `--full` lifts the\n');
 		CliIo.sysPrint('cut; an explicit --range is never cut.\n');
 		CliIo.sysPrint('\n');
-		CliIo.sysPrint('`apq show` is the SAME command. A shell sandbox refuses any command carrying\n');
-		CliIo.sysPrint('the token `source` (it reads as the builtin that executes a file), which made\n');
-		CliIo.sysPrint('this one unusable inside one — use the alias there.\n');
+		CliIo.sysPrint('`apq source` is the SAME command, kept as an alias. The name is `show` because a\n');
+		CliIo.sysPrint('shell sandbox refuses any command carrying the token `source` (it reads as the\n');
+		CliIo.sysPrint('builtin that executes a file).\n');
 	}
 
 	/**
@@ -718,7 +718,7 @@ final class SourceCommand implements CliCommand {
 		final shown: Array<String> = menu.length > MENU_ENTRIES_SHOWN ? menu.slice(0, MENU_ENTRIES_SHOWN) : menu;
 		final buf: StringBuf = new StringBuf();
 		buf.add(head);
-		buf.add('Narrow it — `apq source $path --select \'<sel>\'` (repeatable):\n');
+		buf.add('Narrow it — `apq show $path --select \'<sel>\'` (repeatable):\n');
 		for (entry in shown) buf.add('  $entry\n');
 		if (menu.length > shown.length) buf.add('  … +${menu.length - shown.length} more — `apq ast $path --depth 2` lists every one\n');
 		buf.add('Or read a line window with `--range L:L2`. `--all` prints the whole file.\n');

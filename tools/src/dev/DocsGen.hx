@@ -55,13 +55,16 @@ final class DocsGen {
 		];
 	}
 
-	/** One row per command, in registry order: its name, its `--help` summary and the flags it declares beyond the global ones. */
+	/**
+	 * One row per command, in registry order: its name and aliases, its `--help` summary and the flags it declares beyond the global ones.
+	 */
 	public static function commandTable(commands: Array<CliCommand>): String {
 		final out: StringBuf = new StringBuf();
 		out.add('| command | summary | flags |\n|---|---|---|\n');
 		for (command in commands) {
 			final flags: String = command.flags().names().map(flag -> '`$flag`').join(' ');
-			out.add('| `${command.name()}` | ${cell(command.summary())} | $flags |\n');
+			final names: String = [command.name()].concat(CliRegistry.aliasesOf(command.name())).map(name -> '`$name`').join(', ');
+			out.add('| $names | ${cell(command.summary())} | $flags |\n');
 		}
 		return out.toString();
 	}

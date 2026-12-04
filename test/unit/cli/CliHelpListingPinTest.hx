@@ -102,8 +102,7 @@ class CliHelpListingPinTest extends Test {
 		'  comment-rewrite  Text find/replace inside comments (write-twin of lit; --regex)',
 		'  self-status   List .hx files the grammar plugin cannot parse (dogfood gap)',
 		'  new           Create a new module — final class / implements <iface> (canonical)',
-		'  source        Emit RAW verbatim file lines (no parse; --range L:L2)',
-		'  show          Alias of `source`, for a sandbox that vetoes that word',
+		'  show, source  Emit RAW verbatim file lines (no parse; --range L:L2)',
 		'  get           Print the value at a dotted path of a data document (JSON)',
 		'  fmt           Canonicalise Haxe source (writer round-trip; --write / --list)'
 	];
@@ -185,8 +184,7 @@ class CliHelpListingPinTest extends Test {
 		'  comment-rewrite  Text find/replace inside comments (write-twin of lit; --regex)',
 		'  self-status   List .hx files the grammar plugin cannot parse (dogfood gap)',
 		'  new           Create a new module — final class / implements <iface> (canonical)',
-		'  source        Emit RAW verbatim file lines (no parse; --range L:L2)',
-		'  show          Alias of `source`, for a sandbox that vetoes that word',
+		'  show, source  Emit RAW verbatim file lines (no parse; --range L:L2)',
 		'  get           Print the value at a dotted path of a data document (JSON)',
 		'  fmt           Canonicalise Haxe source (writer round-trip; --write / --list)',
 		'',
@@ -472,11 +470,33 @@ class CliHelpListingPinTest extends Test {
 		#end
 	}
 
-	/** The registry owns every command the listing names, and no more. */
+	/** The registry owns every command the listing names, and no more; an alias after a comma names no command of its own. */
 	public function testTheRegistryHoldsExactlyTheListedCommands(): Void {
 		final names: Array<String> = CliRegistry.commands().map(command -> command.name());
-		final listed: Array<String> = BASE_HELP_LISTING.map(line -> line.substring(2, line.indexOf(' ', 2)));
+		final listed: Array<String> = BASE_HELP_LISTING.map(line -> line.substring(2, line.indexOf(' ', 2)).split(',')[0]);
 		Assert.same(listed, names, 'the registry and the pre-seam listing name the same commands, in the same order');
+	}
+
+	/**
+	 * `show` and `source` are ONE command under two names: the listing names both on one line, `show`
+	 * first, the registry holds it once, and either name reaches the same usage page.
+	 */
+	@:pin('control')
+	@:killer('M-CLI-ALIAS-NOT-RESOLVED')
+	public function testShowAndSourceAreOneCommandUnderTwoNames(): Void {
+		Assert.equals('  show, source  Emit RAW verbatim file lines (no parse; --range L:L2)\n', CliRegistry.helpLine('source'));
+		Assert.equals(CliRegistry.helpLine('show'), CliRegistry.helpLine('source'), 'the alias lists the line of the command it names');
+		Assert.equals(1, CliRegistry.commands().filter(command -> command.name() == 'show' || command.name() == 'source').length);
+		#if nodejs
+		var showExit: Int = -1;
+		var sourceExit: Int = -1;
+		final showPage: String = CliFixture.captureStdout(() -> showExit = Cli.run(['show', '--help']));
+		final sourcePage: String = CliFixture.captureStdout(() -> sourceExit = Cli.run(['source', '--help']));
+		Assert.equals(0, showExit, '"show --help" did not reach the command');
+		Assert.equals(0, sourceExit, '"source --help" did not reach the command');
+		Assert.stringContains('Usage: apq show', showPage);
+		Assert.equals(showPage, sourcePage, 'both names answer one page');
+		#end
 	}
 
 	#if nodejs

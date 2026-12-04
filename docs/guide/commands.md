@@ -80,8 +80,7 @@ regenerate it instead of editing it.
 | `comment-rewrite` | Text find/replace inside comments (write-twin of lit; --regex) | `--allow-wide` `--list` `--reformat` `--regex` `--write` `-l` `-w` |
 | `self-status` | List .hx files the grammar plugin cannot parse (dogfood gap) | `--source` `--strict` |
 | `new` | Create a new module — final class / implements <iface> (canonical) | `--class` `--open` `--write` `--arm` `--arm-file` `--arms-dir` `--bodies` `--extends` `--field` `--from` `--from-file` `--implements` `--kind` `--to` `--underlying` `--raw` |
-| `source` | Emit RAW verbatim file lines (no parse; --range L:L2) | `--all` `--full` `--number` `--outline` `--raw` `-n` `--at` `--range` `--select` |
-| `show` | Alias of `source`, for a sandbox that vetoes that word | `--all` `--full` `--number` `--outline` `--raw` `-n` `--at` `--range` `--select` |
+| `show`, `source` | Emit RAW verbatim file lines (no parse; --range L:L2) | `--all` `--full` `--number` `--outline` `--raw` `-n` `--at` `--range` `--select` |
 | `get` | Print the value at a dotted path of a data document (JSON) | `--nth` `--select` `--where` |
 | `fmt` | Canonicalise Haxe source (writer round-trip; --write / --list) | `--list` `--one-pass` `--verify` `--write` `-l` `-w` |
 <!-- docs-gen:end commands -->

@@ -67,7 +67,6 @@ import anyparse.query.cli.command.SelfStatusCommand;
 import anyparse.query.cli.command.SetCommentCommand;
 import anyparse.query.cli.command.SetDocCommand;
 import anyparse.query.cli.command.SetModifierCommand;
-import anyparse.query.cli.command.ShowCommand;
 import anyparse.query.cli.command.SourceCommand;
 import anyparse.query.cli.command.StripCommand;
 import anyparse.query.cli.command.SweepCommand;
@@ -178,15 +177,22 @@ final class CliRegistry {
 			new SelfStatusCommand(),
 			new NewCommand(),
 			new SourceCommand(),
-			new ShowCommand(),
 			new GetCommand(),
 			new FmtCommand()
 		];
 	}
 
-	/** The command `name` selects, or null when the registry does not own that word yet. */
+	/** The command `name` selects — its own name or one of its aliases — or null when the registry does not own that word. */
 	public static function find(name: String): Null<CliCommand> {
-		return commands().find(c -> c.name() == name);
+		final target: String = aliases()[name] ?? name;
+		return commands().find(c -> c.name() == target);
+	}
+
+	/**
+	 * The aliases of the registered command `name`; empty for a command with none.
+	 */
+	public static function aliasesOf(name: String): Array<String> {
+		return [ for (alias => target in aliases()) if (target == name) alias ];
 	}
 
 	/**
@@ -200,7 +206,9 @@ final class CliRegistry {
 	public static function helpLine(name: String): String {
 		final command: Null<CliCommand> = find(name);
 		if (command == null) throw 'apq: "$name" is not a registered command';
-		return '  $name${''.rpad(' ', helpGap(name))}${command.summary()}\n';
+		// One line per command: its aliases ride after its name, so an alias never lists as a second command.
+		final label: String = [command.name()].concat(aliasesOf(command.name())).join(', ');
+		return '  $label${''.rpad(' ', helpGap(label))}${command.summary()}\n';
 	}
 
 	/**
@@ -223,6 +231,7 @@ final class CliRegistry {
 		// `findFuzzy` takes the pool as a Map because its walker callers hold one; the values
 		// carry nothing.
 		final pool: Map<String, Bool> = [ for (c in commands()) c.name() => true ];
+		for (alias in aliases().keys()) pool[alias] = true;
 		final direct: Array<String> = CliWalk.findFuzzy(name, pool);
 		return direct.length > 0 || !name.endsWith('s') ? direct : CliWalk.findFuzzy(name.substr(0, name.length - 1), pool);
 	}
@@ -249,6 +258,18 @@ final class CliRegistry {
 			head,
 			'apq: run `apq --help` for all ${commands().length} commands, or `apq <command> --help` for one\n'
 		];
+	}
+
+	/**
+	 * Every second name a registered command answers to, mapped to the name it runs under.
+	 *
+	 * An alias is not a command: it is absent from `commands()`, so the listing, the count and the
+	 * generated command table name the command once. `source` keeps running for the hands and
+	 * scripts that type it, while `show` is the name because a shell sandbox refuses the token
+	 * `source` (it reads as the builtin that executes a file).
+	 */
+	private static function aliases(): Map<String, String> {
+		return ['source' => 'show'];
 	}
 
 	/**
