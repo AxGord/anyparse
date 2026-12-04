@@ -290,7 +290,8 @@ final class CliEdit {
 	/**
 	 * The 1-based line windows of `after` holding CODE this write changed: every changed line that is
 	 * not trivia — blank, or comment from end to end — gathered into runs, plus, for code the write
-	 * deleted, the line now standing where it was.
+	 * deleted, the line now standing where it was. A comment this write inserted directly above an inserted code line
+	 * rides with it: a finding on the member starts at its doc comment, and the report keeps findings by start line.
 	 *
 	 * Trimmed by LINE, not by byte: the minimal byte EDIT of an insertion is not line-aligned, and its
 	 * window spilled onto the line after the insertion. Several changed regions stay several windows,
@@ -308,6 +309,12 @@ final class CliEdit {
 		final oldTrivia: Array<Bool> = triviaLines(before, old, plugin.lexicalRegions(before));
 		final nowTrivia: Array<Bool> = triviaLines(after, now, plugin.lexicalRegions(after));
 		final lines: Array<Int> = [ for (i in edits.inserted) if (!nowTrivia[i]) i ];
+		final insertedTrivia: Array<Int> = [ for (i in edits.inserted) if (nowTrivia[i] && now[i].trim() != '') i ];
+		for (i in insertedTrivia) {
+			var below: Int = i + 1;
+			while (insertedTrivia.contains(below)) below++;
+			if (below < now.length && lines.contains(below)) lines.push(i);
+		}
 		for (gone in edits.deleted) if (!oldTrivia[gone.line]) lines.push(gone.before < now.length ? gone.before : now.length - 1);
 		lines.sort(Compare.compareInt);
 		final windows: LintRange = [];
@@ -357,6 +364,9 @@ final class CliEdit {
 	 * lands automatically behind someone's edit is the SAFE half only. `runLint` prints that
 	 * it had no net, so the run says so rather than implying a verification it did not do.
 	 *
+	 * `--keep-unreferenced` is why a private helper the op added ahead of its caller survives: a rule that deletes a
+	 * declaration for want of a reference judges a program the op has not finished writing.
+	 *
 	 * A write that changed only comments and blank lines is not linted at all: the safe fixes
 	 * are code rewrites, and every one of them would land on code the edit never touched.
 	 *
@@ -398,6 +408,7 @@ final class CliEdit {
 			filePath,
 			'--fix',
 			'--no-oracle',
+			'--keep-unreferenced',
 			'--range',
 			[ for (w in windows) '${w.from}:${w.to}' ].join(',')
 		], ledger);

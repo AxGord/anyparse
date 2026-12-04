@@ -250,6 +250,16 @@ interface OracleRelaxable {
 interface DefaultOff {}
 
 /**
+ * Opt-in MARKER of a `Check` whose fix deletes or narrows a declaration because nothing in the scope references it.
+ *
+ * The verdict is a claim about the whole program, and a write op's `--fix` asks it while the program is half
+ * written: the new member's first caller is the op's NEXT edit, so the fix would delete what the op just wrote.
+ * `lint --keep-unreferenced` drops these checks from the run, and a write op's own `--fix` passes it.
+ */
+@:nullSafety(Strict)
+interface ReferenceVerdict {}
+
+/**
  * A check whose FIX emits syntax the language only gained at a given version.
  *
  * `??` and `?.` are Haxe 4.3; `haxe.Exception` is 4.1. A rule that rewrites into one of

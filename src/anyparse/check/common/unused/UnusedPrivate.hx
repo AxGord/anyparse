@@ -2,6 +2,7 @@ package anyparse.check.common.unused;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.FrameworkAware;
+import anyparse.check.Check.ReferenceVerdict;
 import anyparse.check.FactsOracle;
 import anyparse.check.scan.EnumAbstractForms;
 import anyparse.check.scan.ReflectionScan;
@@ -115,7 +116,7 @@ using StringTools;
  * caller.
  */
 @:nullSafety(Strict)
-final class UnusedPrivate extends RuleBase implements ConfigAware implements FrameworkAware {
+final class UnusedPrivate extends RuleBase implements ConfigAware implements FrameworkAware implements ReferenceVerdict {
 
 	/**
 	 * The one decline sentence two gates share: a member of a macro-built type, and a private empty

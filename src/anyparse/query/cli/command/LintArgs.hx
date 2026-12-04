@@ -250,6 +250,10 @@ final class LintArgs {
 		CliIo.sysPrint('                    stored for the tree, so a rule only the builds can vouch\n');
 		CliIo.sysPrint('                    for is held whether or not they exist: two runs compared\n');
 		CliIo.sysPrint('                    (a tree and its base checkout) then answer alike\n');
+		CliIo.sysPrint('  --keep-unreferenced  Drop the rules that delete a declaration for want of a\n');
+		CliIo.sysPrint('                    reference (unused-private, unused-parameter, unused-import):\n');
+		CliIo.sysPrint('                    the flag a write op\'s own --fix passes, since the op\'s next\n');
+		CliIo.sysPrint('                    edit is the reference\n');
 		CliIo.sysPrint('  --format <fmt>    Output format: text (default), json, checkstyle; with an\n');
 		CliIo.sysPrint('                    unscoped --list-rules, markdown prints the rule index by\n');
 		CliIo.sysPrint('                    category and json one {id, category, description,\n');
@@ -309,6 +313,7 @@ final class LintArgs {
 		var dryRun: Bool = false;
 		var noOracle: Bool = false;
 		var noStoredBuilds: Bool = false;
+		var keepUnreferenced: Bool = false;
 		var fixProbes: Int = LintFixSafePass.PROBE_CAP;
 		var reviewBudget: Null<Int> = null;
 		var failOn: Null<Severity> = null;
@@ -345,6 +350,8 @@ final class LintArgs {
 					noOracle = true;
 				case '--no-stored-builds':
 					noStoredBuilds = true;
+				case '--keep-unreferenced':
+					keepUnreferenced = true;
 				case '--fix-probes':
 					final count: Int = arg.intValue();
 					if (count < 0) {
@@ -419,6 +426,7 @@ final class LintArgs {
 			dryRun: dryRun,
 			noOracle: noOracle,
 			noStoredBuilds: noStoredBuilds,
+			keepUnreferenced: keepUnreferenced,
 			fixProbes: fixProbes,
 			reviewBudget: reviewBudget,
 			failOn: failOn,
@@ -497,7 +505,9 @@ final class LintArgs {
 		return EXIT_USAGE;
 	}
 
-	public static function resolveLintChecks(ruleFilters: Array<String>, categoryFilters: Array<String>): Null<Array<Check>> {
+	public static function resolveLintChecks(
+		ruleFilters: Array<String>, categoryFilters: Array<String>, keepUnreferenced: Bool
+	): Null<Array<Check>> {
 		final checks: Array<Check> = [];
 		if (ruleFilters.length == 0) {
 			for (check in Linter.builtins()) if (categoryFilters.length == 0 || categoryFilters.contains(check.category()))
@@ -512,7 +522,7 @@ final class LintArgs {
 				checks.push(check);
 			}
 		}
-		return checks;
+		return keepUnreferenced ? checks.filter(c -> !(c is ReferenceVerdict)) : checks;
 	}
 
 	private static inline function lintParseExit(code: Int): LintOpts {
@@ -524,6 +534,7 @@ final class LintArgs {
 			dryRun: false,
 			noOracle: false,
 			noStoredBuilds: false,
+			keepUnreferenced: false,
 			fixProbes: LintFixSafePass.PROBE_CAP,
 			reviewBudget: null,
 			failOn: null,
@@ -615,7 +626,7 @@ final class LintArgs {
 			CliIo.stderr('apq lint: --list-rules takes only a scope, --category and --lang — $ignored applies to a lint run\n');
 			return EXIT_USAGE;
 		}
-		final checks: Array<Check> = resolveLintChecks([], o.categoryFilters) ?? [];
+		final checks: Array<Check> = resolveLintChecks([], o.categoryFilters, false) ?? [];
 		if (o.inputSpecs.length > 0) return printEffectiveRules(o.lang, o.inputSpecs, checks, ledger);
 		if (o.format != FORMAT_TEXT) {
 			CliIo.sysPrint(o.format == FORMAT_MARKDOWN ? RuleIndex.markdown(checks) : RuleIndex.json(checks));
@@ -667,6 +678,7 @@ final class LintArgs {
 			{ flag: '--flat', set: o.flat },
 			{ flag: '--no-oracle', set: o.noOracle },
 			{ flag: '--no-stored-builds', set: o.noStoredBuilds },
+			{ flag: '--keep-unreferenced', set: o.keepUnreferenced },
 			{ flag: '--fail-on', set: o.failOn != null },
 			{
 				flag: '--format',

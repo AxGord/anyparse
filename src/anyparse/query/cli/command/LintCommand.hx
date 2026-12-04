@@ -81,6 +81,9 @@ typedef LintOpts = {
 	/** `--no-stored-builds` — a `--no-oracle` run reads no stored reach builds (`LintOracleRun.withReachConfigurations`). */
 	var noStoredBuilds: Bool;
 
+	/** `--keep-unreferenced` — the run drops every `ReferenceVerdict` check: a write op's own `--fix` passes it. */
+	var keepUnreferenced: Bool;
+
 	/** `--fix-probes` — the typechecks the `--fix` safe-pass net may spend isolating culprits in one run. */
 	var fixProbes: Int;
 
@@ -169,6 +172,7 @@ final class LintCommand implements CliCommand {
 				'--fix',
 				'--flat',
 				'--full',
+				'--keep-unreferenced',
 				'--list-rules',
 				'--no-oracle',
 				'--no-stored-builds',
@@ -229,7 +233,7 @@ final class LintCommand implements CliCommand {
 			return EXIT_USAGE;
 		}
 
-		final checks: Null<Array<Check>> = LintArgs.resolveLintChecks(o.ruleFilters, o.categoryFilters);
+		final checks: Null<Array<Check>> = LintArgs.resolveLintChecks(o.ruleFilters, o.categoryFilters, o.keepUnreferenced);
 		if (checks == null) return EXIT_USAGE;
 
 		final io: ResolvedInputs = CliArgs.resolveInputPaths(o.lang, o.inputSpecs);

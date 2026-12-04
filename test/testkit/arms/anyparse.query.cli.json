@@ -43,6 +43,22 @@
 			"note": "a diff past its budget falls back to one window over the whole file, so a write op's --fix rewrites code the write never touched"
 		},
 		{
+			"name": "M-POST-WRITE-FIX-DELETES-UNREFERENCED",
+			"type": "anyparse.query.cli.CliEdit",
+			"method": "postWriteFix",
+			"find": "'--keep-unreferenced',",
+			"replace": "'--no-stored-builds',",
+			"note": "a write op's --fix runs the rules that delete a declaration for want of a reference, so a private helper added ahead of its caller is deleted by the very op that wrote it"
+		},
+		{
+			"name": "M-POST-WRITE-FIX-DOC-COMMENT-DETACHED",
+			"type": "anyparse.query.cli.CliEdit",
+			"method": "changedCodeWindows",
+			"find": "if (below < now.length && lines.contains(below)) lines.push(i);",
+			"replace": "if (below < 0) lines.push(i);",
+			"note": "an inserted doc comment stays outside the window, so a finding that starts on it (member-order on a doc-commented new member) is filtered out and the member is never ranked"
+		},
+		{
 			"name": "M-CLI-REQUIREMATCH-STATIC",
 			"type": "anyparse.query.cli.CliContext",
 			"method": "CliContext",

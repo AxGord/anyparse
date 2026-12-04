@@ -1,5 +1,6 @@
 package anyparse.check.common.imports;
 
+import anyparse.check.Check.ReferenceVerdict;
 import anyparse.check.Check.RiskyArm;
 import anyparse.check.Check.RiskyCrossFileEdit;
 import anyparse.check.Check.ScopeDependent;
@@ -124,7 +125,7 @@ private typedef ImportEvidence = {
  * and a deletion inside a conditional region would be unsafe).
  */
 @:nullSafety(Strict)
-final class UnusedImport extends RuleBase implements ScopeDependent implements RiskyArm {
+final class UnusedImport extends RuleBase implements ScopeDependent implements RiskyArm implements ReferenceVerdict {
 
 	/**
 	 * The half of a `not in lint scope` message that is the GUARD's sentence rather than the

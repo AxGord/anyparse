@@ -2,6 +2,7 @@ package anyparse.check.common.unused;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.OptionKeyed;
+import anyparse.check.Check.ReferenceVerdict;
 import anyparse.query.CallSites;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.NodeTokens;
@@ -101,7 +102,7 @@ using StringTools;
  * is reported for the same reason.
  */
 @:nullSafety(Strict)
-final class UnusedParameter extends RuleBase implements ConfigAware implements OptionKeyed {
+final class UnusedParameter extends RuleBase implements ConfigAware implements OptionKeyed implements ReferenceVerdict {
 
 	/** The rule id — also the `apq.json` key its options are read under. */
 	private static inline final RULE_ID: String = 'unused-parameter';
