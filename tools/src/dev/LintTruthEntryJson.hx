@@ -1,4 +1,4 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
  * One labelled finding of a `LintTruthJson`: the key a report's finding matches it by — `family`, `function` (the

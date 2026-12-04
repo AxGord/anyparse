@@ -1,4 +1,4 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
  * One written scoring bucket (`LintScore.LintScoreBucket`): its counts, the matched keys per verdict, and the precision

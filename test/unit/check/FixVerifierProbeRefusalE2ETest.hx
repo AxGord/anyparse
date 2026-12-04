@@ -17,7 +17,7 @@ import sys.io.File;
 #end
 
 /** One edit the table-driven fake produces: the source text it replaces and the replacement. */
-private typedef FakeEdit = { var find: String; var text: String; }
+private typedef FakeEdit = { final find: String; final text: String; }
 
 /**
  * A `Check` + `RiskyFix` stand-in that turns a fixed find/replace TABLE into UNGROUPED

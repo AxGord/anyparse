@@ -1,7 +1,7 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
- * Declarative schema for a ground-truth file `apq lint-score` scores a lint report against: the `rule` it labels, the
+ * Declarative schema for a ground-truth file `dev lint-score` scores a lint report against: the `rule` it labels, the
  * `project` and `commit` the labels were made on, and one entry per labelled finding (`LintTruthEntryJson`). Every key
  * is required — a truth file that does not say which tree it describes cannot be told apart from a stale one.
  */

@@ -1,7 +1,7 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
- * A key of a written `apq lint-score` result: `family`, `function` (the `member`) and `subject`; a lost recall entry adds
+ * A key of a written `dev lint-score` result: `family`, `function` (the `member`) and `subject`; a lost recall entry adds
  * its `verdict`, an unlabelled key its finding `count` and `file`.
  */
 @:peg

@@ -12,7 +12,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
 import unit.cli.CliFixture;
 
 /** A verified pass's verdict and the consumer's text on disk after it. */
-private typedef Verified = { var verdict: FixVerifyResult; var main: String; }
+private typedef Verified = { final verdict: FixVerifyResult; final main: String; }
 
 /**
  * A VALUE site of `shorten-type-ref` is rewritten only where the compiler names one declaration for the qualified and the

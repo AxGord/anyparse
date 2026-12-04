@@ -30,6 +30,7 @@ final class Dev {
 		{ name: 'mutant-accept', main: MutantLedger.main, usage: MutantLedger.USAGE },
 		{ name: 'slice-gate', main: SliceGate.main, usage: SliceGate.USAGE },
 		{ name: 'lint-new', main: LintNew.main, usage: LintNew.USAGE },
+		{ name: 'lint-score', main: LintScore.main, usage: LintScore.USAGE },
 		{ name: 'suite-impact', main: SuiteImpact.main, usage: SuiteImpact.USAGE },
 		{ name: 'land', main: Land.main, usage: Land.USAGE },
 		{ name: 'post-land', main: PostLand.main, usage: PostLand.USAGE },

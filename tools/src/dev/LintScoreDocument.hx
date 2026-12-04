@@ -1,7 +1,7 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
- * The `apq lint-score --format json` document: what was scored, the overall and per-family buckets, the lost recall
+ * The `dev lint-score --format json` document: what was scored, the overall and per-family buckets, the lost recall
  * and the unlabelled keys.
  */
 @:peg

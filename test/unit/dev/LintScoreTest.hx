@@ -1,12 +1,12 @@
-package unit.query;
+package unit.dev;
 
 import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
-import anyparse.query.Cli;
 import anyparse.query.LintDiff;
-import anyparse.query.LintScore;
-import anyparse.query.format.json.LintTruthJson;
+import dev.Dev;
+import dev.LintScore;
+import dev.LintTruthJson;
 import haxe.Exception;
 import unit.cli.CliFixture;
 
@@ -14,7 +14,7 @@ using Lambda;
 using StringTools;
 
 /**
- * `apq lint-score`: a report's findings meet a truth file's entries by `(family, function, subject)`, several findings
+ * `dev lint-score`: a report's findings meet a truth file's entries by `(family, function, subject)`, several findings
  * of one key are one hit plus duplicates, precision leaves `unknown` and unlabelled keys out, recall counts `real-long`
  * and `recall: true` entries, a lost recall entry is the run's exit status, and a score of nothing is no score.
  */
@@ -285,10 +285,11 @@ class LintScoreTest extends Test {
 		final truth: String = truthOf([entry('A', 'A.b', 'S.f', 'real-long')]);
 		final report: String = '[${finding('A', 'A.b', 'S.f')}]';
 		Assert.same(
-			[2, 2, 2, 2, 0, 0],
+			[2, 2, 2, 2, 2, 0, 0],
 			[
 				for (flags in [
 					['--severity', 'loud'],
+					['--format', 'xml'],
 					['--limit', 'abc'],
 					['--limit', '-2'],
 					['-x'],
@@ -297,6 +298,17 @@ class LintScoreTest extends Test {
 				]) runScore(truth, report, flags)
 			]
 		);
+		final dir: String = CliFixture.writeDir(
+			'lintscore', [{ name: 'truth.json', source: truth }, { name: 'report.json', source: report }]
+		);
+		var codes: Array<Int> = [];
+		final printed: String = CliFixture.captureStdout(() -> CliFixture.captureStderr(() -> codes = [
+			Dev.run(['lint-score', '$dir/report.json']),
+			Dev.run(['lint-score', '--truth', '$dir/truth.json'])
+		]));
+		CliFixture.removeDir(dir);
+		Assert.same([2, 2], codes);
+		Assert.equals('', printed);
 		#else
 		Assert.pass('non-sys target');
 		#end
@@ -324,6 +336,20 @@ class LintScoreTest extends Test {
 			case _:
 				Assert.fail('no matched object: $matched');
 		}
+	}
+
+	/** A run reads both files: its lines are the score in the format asked for, and a finding the severity left out is a note. */
+	public function testARunNotesWhatTheSeverityLeftOut(): Void {
+		final dir: String = CliFixture.writeDir('lintscore', [
+			{ name: 'truth.json', source: truthOf([entry('A', 'A.b', 'S.f', 'real-long')]) },
+			{ name: 'report.json', source: '[${finding('A', 'A.b', 'S.f')}, ${finding('A', 'A.c', 'S.f', 'info')}]' }
+		]);
+		final run: LintScoreRun = LintScore.report(['--truth', '$dir/truth.json', '$dir/report.json', '--format', 'json']);
+		CliFixture.removeDir(dir);
+		Assert.same(['1 finding(s) of rule "thread-safety" below warning left unscored'], run.notes);
+		Assert.equals(0, run.status);
+		Assert.equals(1, run.lines.length);
+		Assert.isTrue(run.lines[0].startsWith('{'));
 	}
 
 	private static function score(entries: Array<String>, findings: Array<String>): LintScoreResult {
@@ -367,7 +393,7 @@ class LintScoreTest extends Test {
 		);
 		var code: Int = -1;
 		CliFixture.captureStdout(() ->
-			CliFixture.captureStderr(() -> code = Cli.run(['lint-score', '--truth', '$dir/truth.json', '$dir/report.json'].concat(flags)))
+			CliFixture.captureStderr(() -> code = Dev.run(['lint-score', '--truth', '$dir/truth.json', '$dir/report.json'].concat(flags)))
 		);
 		CliFixture.removeDir(dir);
 		return code;

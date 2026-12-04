@@ -395,14 +395,6 @@
 			"note": "the safe-write net compiles the written tree plainly, so the risky phase's coverage probe compiles every configuration of it again with -v"
 		},
 		{
-			"name": "M-SCORE-LOST-EXIT",
-			"type": "anyparse.query.cli.command.LintScoreCommand",
-			"method": "runLintScore",
-			"find": "return result.lost.length == 0 ? EXIT_OK : EXIT_RUNTIME;",
-			"replace": "return EXIT_OK;",
-			"note": "a lost real stall no longer fails the scoring run"
-		},
-		{
 			"name": "M-LINT-NOFILE-DROPPED",
 			"type": "anyparse.query.cli.command.LintReport",
 			"method": "reportFindings",

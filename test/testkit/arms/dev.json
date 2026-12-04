@@ -5794,6 +5794,117 @@
 			"method": "readLog",
 			"force": "''",
 			"note": "a log that is not there classifies as RUN-FAIL at exit 0, so the reproduce step's `|| exit 15` guard reads a verdict off nothing instead of refusing"
+		},
+		{
+			"name": "M-SCORE-DUPLICATES-AS-KEYS",
+			"type": "dev.LintScore",
+			"method": "keysOf",
+			"find": "final at: Null<Int> = keyIndex[key];",
+			"replace": "final at: Null<Int> = null;",
+			"note": "every finding is its own key, so a rule reporting one stall at three sites scores three hits"
+		},
+		{
+			"name": "M-SCORE-PRECISION-COUNTS-UNKNOWN",
+			"type": "dev.LintScore",
+			"method": "bucket",
+			"find": "for (v in VERDICTS) if (v != UNKNOWN) known +=",
+			"replace": "for (v in VERDICTS) if (true) known +=",
+			"note": "precision counts an `unknown` verdict as wrong, so labelling less lowers it"
+		},
+		{
+			"name": "M-SCORE-RECALL-REAL-LONG-ONLY",
+			"type": "dev.LintScore",
+			"method": "isRecall",
+			"force": "e.verdict == 'real-long'",
+			"note": "an entry marked `recall: true` can be lost without failing the score"
+		},
+		{
+			"name": "M-SCORE-VERDICT-UNCHECKED",
+			"type": "dev.LintScore",
+			"method": "entryErrors",
+			"find": "if (!VERDICTS.contains(e.verdict)) errors.push(",
+			"replace": "if (false) errors.push(",
+			"note": "a misspelt verdict is accepted and silently scored as nothing"
+		},
+		{
+			"name": "M-SCORE-SEVERITY-EXACT",
+			"type": "dev.LintScore",
+			"method": "atOrAbove",
+			"find": "return minimum == null || rank <= LintDiff.SEVERITY_ORDER.indexOf(minimum);",
+			"replace": "return minimum == null || severity == minimum;",
+			"note": "`--severity warning` scores warnings only, so every error the rule reports drops out of the score"
+		},
+		{
+			"name": "M-SCORE-NOTHING-SCORED",
+			"type": "dev.LintScore",
+			"method": "score",
+			"find": "if (scored.length == 0)",
+			"replace": "if (false)",
+			"note": "a misspelt rule or an empty report scores as every recall entry lost, a regression instead of a broken input"
+		},
+		{
+			"name": "M-SCORE-DUPOF-DANGLING",
+			"type": "dev.LintScore",
+			"method": "dupOfErrors",
+			"find": "if (e.verdict == DUP_OF && dupOf != '' && named == 0)",
+			"replace": "if (false)",
+			"note": "a dup-of naming no entry of the truth file is accepted, so the duplicate points nowhere"
+		},
+		{
+			"name": "M-SCORE-RECALL-FALSE-REAL-LONG",
+			"type": "dev.LintScore",
+			"method": "entryErrors",
+			"find": "if (e.verdict == REAL_LONG && e.recall == false)",
+			"replace": "if (false)",
+			"note": "a real-long entry marked recall: false is accepted though it is recalled anyway"
+		},
+		{
+			"name": "M-SCORE-DUPOF-AMBIGUOUS",
+			"type": "dev.LintScore",
+			"method": "dupOfErrors",
+			"find": "if (e.verdict == DUP_OF && named > 1)",
+			"replace": "if (false)",
+			"note": "a dupOf spelling two entries is accepted, pointing at either"
+		},
+		{
+			"name": "M-SCORE-UNIQUE-JOINED",
+			"type": "dev.LintScore",
+			"method": "validate",
+			"find": "final exact: Array<String> = [ for (e in truth.entries) keyOf(e.family, e.member, e.subject) ];",
+			"replace": "final exact: Array<String> = keys;",
+			"note": "two keys whose |-joined spellings collide are refused as one key labelled twice"
+		},
+		{
+			"name": "M-SCORE-SEVERITY-UNKNOWN",
+			"type": "dev.LintScore",
+			"method": "atOrAbove",
+			"find": "if (rank < 0) throw",
+			"replace": "if (false) throw",
+			"note": "a finding of a severity outside the order is scored as if at the top"
+		},
+		{
+			"name": "M-SCORE-JSON-EXCLUDED",
+			"type": "dev.LintScore",
+			"method": "json",
+			"find": "excluded: result.excluded,",
+			"replace": "excluded: -1,",
+			"note": "the json score misstates how many findings the severity left out"
+		},
+		{
+			"name": "M-SCORE-JSON-VERDICT-COUNT",
+			"type": "dev.LintScore",
+			"method": "bucketRecord",
+			"find": "realShort: matched(REAL_SHORT),",
+			"replace": "realShort: 0,",
+			"note": "the json score writes a verdict count that is not its own verdict's"
+		},
+		{
+			"name": "M-SCORE-LOST-EXIT",
+			"type": "dev.LintScore",
+			"method": "report",
+			"find": "status: result.lost.length == 0 ? 0 : 1",
+			"replace": "status: 0",
+			"note": "a lost real stall no longer fails the scoring run"
 		}
 	]
 }

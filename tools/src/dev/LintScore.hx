@@ -1,16 +1,16 @@
-package anyparse.query;
+package dev;
 
 import anyparse.grammar.json.JsonFormat;
+import anyparse.query.LintDiff;
 import anyparse.query.format.json.LintFindingDataJson;
 import anyparse.query.format.json.LintFindingJson;
-import anyparse.query.format.json.LintScoreBucketRecord;
-import anyparse.query.format.json.LintScoreDocumentWriter;
-import anyparse.query.format.json.LintTruthEntryJson;
-import anyparse.query.format.json.LintTruthJson;
-import anyparse.query.format.json.LintTruthJsonParser;
 import anyparse.util.Compare;
+import devkit.Args;
 import haxe.Exception;
+import sys.FileSystem;
+import sys.io.File;
 
+using StringTools;
 using Lambda;
 
 /** One scoring bucket — a family, or the whole rule — counted over keys, not findings. */
@@ -75,8 +75,22 @@ typedef LintScoreResult = {
 
 }
 
+/** What one `dev lint-score` run prints and the status it exits with. */
+typedef LintScoreRun = {
+
+	/** The score, one stdout line each: the text table, or the JSON document. */
+	final lines: Array<String>;
+
+	/** Notes for stderr: the findings of the rule the severity left unscored. */
+	final notes: Array<String>;
+
+	/** 0 when every recall entry is still found, 1 when one is lost. */
+	final status: Int;
+
+}
+
 /**
- * `apq lint-score` — a rule-agnostic scorer of a lint report against a ground-truth file (`LintTruthJson`), the
+ * `dev lint-score` — a rule-agnostic scorer of a lint report against a ground-truth file (`LintTruthJson`), the
  * instrument behind a precision campaign: change the rule, re-run lint, re-score, and see what moved.
  *
  * Findings and truth entries meet by KEY — `(family, function, subject)` of a finding's `data` (`Check.FindingData`) —
@@ -89,10 +103,13 @@ typedef LintScoreResult = {
  * entries hit / recall entries: every `real-long` entry, plus any other marked `recall: true`. A lost recall
  * entry is what the caller's exit status reports: a precision gain that costs one real stall is not a gain.
  *
- * Pure, like `LintDiff`: the CLI reads the two files and prints.
+ * Pure, like `LintDiff`, but for `report`, which reads the two files `main` scores.
  */
 @:nullSafety(Strict)
 final class LintScore {
+
+	public static inline final USAGE: String = 'usage: dev lint-score --truth <truth.json> <report.json> [--severity error|warning|info|all] '
+		+ '[--format text|json] [--limit <n>]';
 
 	/** The bucket name of the whole rule. */
 	public static final ALL: String = 'all';
@@ -127,8 +144,14 @@ final class LintScore {
 	/** A ratio is printed to two decimals. */
 	private static inline final RATIO_SCALE: Float = 100;
 
+	/** Unlabelled keys the text listing names unless told otherwise. */
+	private static inline final UNLABELLED_LIMIT: Int = 20;
+
 	/** The family of a finding that carries no `data`: it can match no entry. */
 	private static final NO_DATA: String = '-';
+
+	/** The least severity a score counts unless told otherwise: warnings and errors, the output a reader acts on. */
+	private static final DEFAULT_SEVERITY: String = 'warning';
 
 	/** Read and validate a truth file; throws naming every defect `validate` finds. */
 	public static function parseTruth(raw: String): LintTruthJson {
@@ -256,6 +279,43 @@ final class LintScore {
 				file: k.file
 			} ]
 		}, JsonFormat.instance.expandedWriteOptions);
+	}
+
+	public static function main(argv: Array<String>): Int {
+		final run: LintScoreRun = report(argv);
+		for (note in run.notes) Sys.stderr().writeString('dev lint-score: $note\n');
+		for (line in run.lines) Sys.println(line);
+		return run.status;
+	}
+
+	/**
+	 * One `dev lint-score --truth <truth.json> <report.json>` run: the score and its status, 1 when a recall entry is lost.
+	 * A flag it cannot read throws `UsageError`; a file missing or malformed, a truth file `validate` refuses and no finding
+	 * left to score throw too, and `Dev.run` exits 2 on both — so a gate that expects movement never takes a broken truth
+	 * file for a pass.
+	 */
+	public static function report(argv: Array<String>): LintScoreRun {
+		final args: Args = new Args(argv);
+		final truthPath: Null<String> = args.option('--truth');
+		final level: String = args.option('--severity') ?? DEFAULT_SEVERITY;
+		if (level != ALL_SEVERITIES && !LintDiff.SEVERITY_ORDER.contains(level))
+			throw new UsageError('unknown --severity value "$level" (expected error|warning|info|all)');
+		final format: String = args.option('--format') ?? 'text';
+		if (format != 'text' && format != 'json') throw new UsageError('unknown --format value "$format" (expected text|json)');
+		final limitText: String = args.option('--limit') ?? '$UNLABELLED_LIMIT';
+		final limit: Null<Int> = Std.parseInt(limitText);
+		if (limit == null || limit < -1) throw new UsageError('--limit expects a count, or -1 for every unlabelled key — got "$limitText"');
+		final reportPath: String = args.positionals(['<report.json>'])[0];
+		if (truthPath == null) throw new UsageError('needs --truth <truth.json>');
+		final severity: Null<String> = level == ALL_SEVERITIES ? null : level;
+		final result: LintScoreResult = score(parseTruth(readInput(truthPath)), LintDiff.parseReport(readInput(reportPath)), severity);
+		return {
+			lines: format == 'json' ? [json(result)] : render(result, limit),
+			notes: result.excluded > 0 ? [
+				'${result.excluded} finding(s) of rule "${result.rule}" below ${severity ?? ''} left unscored'
+			] : [],
+			status: result.lost.length == 0 ? 0 : 1
+		};
 	}
 
 	/** The key of `(family, member, subject)`, each part length-prefixed so no part can run into the next. */
@@ -417,6 +477,12 @@ final class LintScore {
 			recallEntries: recall.length,
 			recallHit: recall.filter(hit).length
 		};
+	}
+
+	/** The text of the input file at `path`; a path that is no file throws. */
+	private static function readInput(path: String): String {
+		if (!FileSystem.exists(path) || FileSystem.isDirectory(path)) throw new Exception('no file at $path');
+		return File.getContent(path);
 	}
 
 }

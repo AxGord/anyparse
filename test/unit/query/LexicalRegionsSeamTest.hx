@@ -172,11 +172,9 @@ class LexicalRegionsSeamTest extends Test {
 			'src/anyparse/check/haxe/oracle/ReachDefinesProbe.hx',
 			'src/anyparse/proc/ProcessSpawn.hx',
 			'src/anyparse/proc/SpawnJob.hx',
-
 			'src/anyparse/query/FactNodeRecords.hx',
 			'src/anyparse/query/FactText.hx',
 			'src/anyparse/query/FormatConfigDiscovery.hx',
-			'src/anyparse/query/LintScore.hx',
 			'src/anyparse/query/MoveDeclaration.hx',
 			'src/anyparse/query/MoveToHelperArms.hx',
 			'src/anyparse/query/PackageDocumentCarry.hx',

@@ -1,4 +1,4 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
  * What a `LintTruthEntryJson` verdict rests on: `kind` is `measured`, `test` or `code` (`LintScore.EVIDENCE_KINDS`),

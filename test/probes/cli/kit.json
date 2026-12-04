@@ -3186,40 +3186,6 @@
 			}
 		},
 		{
-			"name": "apq lint-score --truth data.json data.json",
-			"argv": [
-				"apq",
-				"lint-score",
-				"--truth",
-				"data.json",
-				"data.json"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "e3b0c44298fc1c14",
-				"err": "d2f577cf532fc84e",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
-			"name": "hxq lint-score --truth data.json data.json",
-			"argv": [
-				"hxq",
-				"lint-score",
-				"--truth",
-				"data.json",
-				"data.json"
-			],
-			"stdin": "{\"a\": [1, 2]}",
-			"expect": {
-				"exit": 2,
-				"out": "e3b0c44298fc1c14",
-				"err": "d2f577cf532fc84e",
-				"files": "e3b0c44298fc1c14"
-			}
-		},
-		{
 			"name": "apq self-status pkg",
 			"argv": [
 				"apq",

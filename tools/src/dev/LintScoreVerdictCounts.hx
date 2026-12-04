@@ -1,4 +1,4 @@
-package anyparse.query.format.json;
+package dev;
 
 /**
  * A written scoring bucket's matched keys per verdict: its keys are `LintScore.VERDICTS`, in that order, and a verdict
