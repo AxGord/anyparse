@@ -429,6 +429,13 @@ expression, an index, a collection literal, a lambda, a comment or a nested chai
 the chain's own line, and in a chain that mixes `&&` with `||` every `||` starts a line. This repository's
 `hxformat.json` takes it for `opBoolChain`; the built-in cascade keeps `onePerLineAfterFirst`.
 
+## Breaking at `??`: `wrapping.opNullCoalChain`
+
+A `??` chain reads its own cascade, `wrapping.opNullCoalChain`. The built-in one never breaks at the operator, the
+haxe-formatter layout: an overflowing operand breaks inside its own brackets instead. This repository's
+`hxformat.json` gives it the `opBoolChain` rules, so an over-long `return a ?? f(…)` keeps `a` on the `return` line
+and continues with `?? f(…)` on the next one.
+
 ## A literal argument: `callParameter.containerItemWrap`
 
 When a call's argument list breaks, an array or object literal argument that carries a call takes a line of its own,
@@ -667,8 +674,8 @@ weights without the key: `totalItemWeight <= n` and `anyItemWeight <= n`. `0` pu
 
 ## A chain's head on its first line: `sameLine.chainHeadLift`
 
-An `&&` / `||` chain whose last operand opens a call or lambda too wide for its own continuation line breaks at its
-operator by default (`return k != null` / `&& xs.exists(x ->` / … / `);`). With `"chainHeadLift": true` its earlier
+An `&&` / `||` / `??` chain whose last operand opens a call or lambda too wide for its own continuation line breaks at
+its operator by default (`return k != null` / `&& xs.exists(x ->` / … / `);`). With `"chainHeadLift": true` its earlier
 operands stay on the head line with the construct that breaks, in a `return`, an initializer, an assignment and a
 condition alike (here at `"maxLineLength": 80`):
 

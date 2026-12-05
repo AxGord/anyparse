@@ -374,7 +374,8 @@ final class CtorFieldFold {
 				defaultNode: decl.initNode,
 				defaultText: defaultText
 			})
-		) ?? defaultText;
+		)
+			?? defaultText;
 		// The condition is a `ParenGuard` hole: it gains a pair exactly where it would bind across `?`
 		// bare (a ternary, an assignment, an arrow lambda, `in`).
 		final head: String = '$targetText = ';

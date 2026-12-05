@@ -262,9 +262,8 @@ class AstPredLowering {
 	private function ctorStarElem(ownerRule: String, ctor: String, elemExpr: Expr): Expr {
 		final node: Null<ShapeNode> = _shape.rules[ownerRule];
 		final branch: Null<ShapeNode> = node?.children.find(b -> (b.annotations.get(AnnotationKeys.BASE_CTOR): String) == ctor);
-		final star: ShapeNode = branch?.children.find(c ->
-			c.kind == Star
-		) ?? Context.fatalError('AstPredLowering: $ownerRule has no constructor $ctor with a Star argument', Context.currentPos());
+		final star: ShapeNode = branch?.children.find(c -> c.kind == Star)
+			?? Context.fatalError('AstPredLowering: $ownerRule has no constructor $ctor with a Star argument', Context.currentPos());
 		return starWrapped(ownerRule, star) ? field(elemExpr, PairedShapeLowering.ENVELOPE_FIELD) : elemExpr;
 	}
 

@@ -642,6 +642,9 @@ final class HxModuleWriteOptions {
 	public var methodChainWrap: WrapRules = HaxeFormat.defaultMethodChainWrap();
 	public var opBoolChainWrap: WrapRules = HaxeFormat.defaultOpBoolChainWrap();
 	public var opAddSubChainWrap: WrapRules = HaxeFormat.defaultOpAddSubChainWrap();
+	// The cascade of a `??` chain, fed by `wrapping.opNullCoalChain`. The default never breaks at the operator, the fork's
+	// layout, where an overflowing operand breaks its own brackets instead.
+	public var opNullCoalChainWrap: WrapRules = { rules: [], defaultMode: WrapMode.NoWrap };
 	public var conditionWrap: WrapRules = HaxeFormat.defaultConditionWrap();
 	public var ternaryWrap: WrapRules = HaxeFormat.defaultTernaryWrap();
 	// The layout of a ternary whose branch holds a multi-line block (`cond ? macro {…} : …`): `false`

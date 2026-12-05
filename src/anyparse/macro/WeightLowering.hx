@@ -465,9 +465,8 @@ class WeightLowering extends AstPredLowering {
 	 * number. A bare tag on a constructor that holds anything but one rule is fatal.
 	 */
 	private function tailArg(rule: String, branch: ShapeNode): Null<ShapeNode> {
-		final ints: Array<Int> = MetaInspect.readMetaInts(branch, TAIL_META) ?? Context.fatalError(
-			'WeightLowering: malformed @:weightTail in $rule', Context.currentPos()
-		);
+		final ints: Array<Int> = MetaInspect.readMetaInts(branch, TAIL_META)
+			?? Context.fatalError('WeightLowering: malformed @:weightTail in $rule', Context.currentPos());
 		if (ints.length > 1) Context.fatalError('WeightLowering: @:weightTail in $rule takes at most one weight', Context.currentPos());
 		if (ints.length == 1) return null;
 		if (branch.children.length != 1)

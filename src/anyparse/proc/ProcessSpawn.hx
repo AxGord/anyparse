@@ -565,9 +565,8 @@ final class ProcessSpawn {
 	 * replaces the computed bound, for a machine the heuristic misjudges.
 	 */
 	public static function parallelism(): Int {
-		return declaredParallelism() ?? #if nodejs parallelismFor(
-			PoolLease.threads() ?? machineThreads(), js.node.Os.totalmem(), gcSetting() != null
-		) #else 1 #end;
+		return declaredParallelism()
+			?? #if nodejs parallelismFor(PoolLease.threads() ?? machineThreads(), js.node.Os.totalmem(), gcSetting() != null) #else 1 #end;
 	}
 
 	/**

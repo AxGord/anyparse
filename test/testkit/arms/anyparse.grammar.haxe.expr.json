@@ -128,6 +128,15 @@
 			"find": "@:weight(1)",
 			"replace": "@:weight(2)",
 			"note": "`$name` weighs as an expression instead of an atom"
+		},
+		{
+			"name": "M-NULLCOAL-HEAD-LIFT-UNMARKED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "NullCoal",
+			"kind": "ParamCtor",
+			"find": "@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'))",
+			"replace": "@:fmt(captureChainNewline, relocateTrailingComments)",
+			"note": "a `??` chain is not head-lifted under sameLine.chainHeadLift, so `return a ?? f(<args wider than a line>)` breaks before `??` and opens the call on its continuation line instead of keeping `a ?? f(` on the head line"
 		}
 	]
 }

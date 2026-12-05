@@ -1139,9 +1139,8 @@ final class MemberReach {
 		final held: Null<FactsView> = _scope.facts;
 		if (held == null || !held.truth) return false;
 		final view: FactsView = held;
-		final made: NullGuardedCode = _guarded ?? new NullGuardedCode(
-			view, _scope, _escapes.escapedIds, _escapes.parameterBindings, () -> _g.methodValues(view)
-		);
+		final made: NullGuardedCode = _guarded
+			?? new NullGuardedCode(view, _scope, _escapes.escapedIds, _escapes.parameterBindings, () -> _g.methodValues(view));
 		_guarded = made;
 		return made.dead(file, tree, span);
 	}
@@ -3062,9 +3061,8 @@ final class MemberReach {
 				if (tree == null || source == null || fn == null) return escape;
 				final rebuilt: Null<ReachUnknown> = entryRewritten(g, file, [region]);
 				if (rebuilt != null) return rebuilt;
-				final blind: Null<ReachUnknown> = firstBlind(file, liveHazards(file, tree, source, region)) ?? _scope.facts?.blindIn(
-					file, region
-				);
+				final blind: Null<ReachUnknown> = firstBlind(file, liveHazards(file, tree, source, region))
+					?? _scope.facts?.blindIn(file, region);
 				if (blind != null) return blind;
 				// a project file that did not parse may hold a function the language calls implicitly
 				for (skipped in g.skippedFiles) if (_projectSources.exists(skipped)) return SkipParse(skipped);

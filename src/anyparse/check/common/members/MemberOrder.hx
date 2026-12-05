@@ -206,8 +206,8 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 				// as "no file named" and answers from the whole index, as it did before it could be told.
 				final file: Null<String> = violations.length > 0 ? violations[0].file : null;
 				final budget: Int = violations.length > 0
-					? LintConfig.resolveWith(_resolveConfig, violations[0].file)
-						.intOption(id(), MemberOrderOptions.BUDGET) ?? MAX_RELOCATED_LINES
+					? LintConfig.resolveWith(_resolveConfig, violations[0].file).intOption(id(), MemberOrderOptions.BUDGET)
+						?? MAX_RELOCATED_LINES
 					: MAX_RELOCATED_LINES;
 				final regions: Array<LexRegion> = plugin.lexicalRegions(source);
 				fixWalk(
@@ -801,10 +801,10 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	private static function firstLayoutIssue(
 		members: Array<OrderedMember>, source: String, plan: SortPlan, spacing: SpacingPolicy
 	): Null<LayoutIssue> {
-		return
-			firstOrderIssue(members, source, plan) ?? MemberSpacing.firstSpacingIssue(members, source, spacing) ?? MemberSpacing.firstDirectiveSpacingIssue(
-				members, source
-			) ?? (plan.documentedFirst ? MemberDocs.firstSharedIssue(members) : null);
+		return firstOrderIssue(members, source, plan)
+			?? MemberSpacing.firstSpacingIssue(members, source, spacing)
+			?? MemberSpacing.firstDirectiveSpacingIssue(members, source)
+			?? (plan.documentedFirst ? MemberDocs.firstSharedIssue(members) : null);
 	}
 
 	/**

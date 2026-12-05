@@ -381,9 +381,8 @@ final class WriterChainLowering {
 				final _mLast: Bool = _mj == _docs.length - 1;
 				// The element loop's own answer: a comment not written after the separator is in the element's Doc.
 				// A last argument's comment after the kept separator, beside one before it, takes the after-separator place.
-				final _mAfterSep: Null<String> = (_mLast && $tcExpr ? _args[_mj].afterSepComment : null) ?? (
-					${argCommentAfterSepExpr(c, macro _mj)} ? _mTc : null
-				);
+				final _mAfterSep: Null<String> = (_mLast && $tcExpr ? _args[_mj].afterSepComment : null)
+					?? (${argCommentAfterSepExpr(c, macro _mj)} ? _mTc : null);
 				// Between elements only when the source wrote a separator there; on the
 				// last element when the config asks for a trailing one OR the source
 				// itself put one (which is what an after-separator comment proves).

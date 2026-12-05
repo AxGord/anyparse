@@ -523,13 +523,13 @@ final class BinaryChainEmit {
 
 	/**
 	 * True iff every operator is a binary chain operator (`&&` / `||` /
-	 * `+` / `-`) — i.e. NOT a ternary (`?` / `:`). The ternary dispatch
+	 * `+` / `-` / `??`) — i.e. NOT a ternary (`?` / `:`). The ternary dispatch
 	 * reuses this engine with a degenerate 3-item chain; the keep-flat
 	 * unwrap must not fire there.
 	 */
 	private static function isChainOps(ops: Array<String>): Bool {
 		for (o in ops) switch o {
-			case '&&', '||', '+', '-':
+			case '&&', '||', '+', '-', '??':
 			case _:
 				return false;
 		}
@@ -1690,7 +1690,7 @@ final class BinaryChainEmit {
 	}
 
 	/**
-	 * `laid`, an `&&` / `||` chain's own layout, offered once more with every operand before the last on the head line
+	 * `laid`, an `&&` / `||` / `??` chain's own layout, offered once more with every operand before the last on the head line
 	 * (`headLiftedCondition`, `k != null && xs.exists(x ->`): the head line fits and ends at an opener of the last operand, the
 	 * chain's closing line holds closers alone at the chain's indent, and the last operand is too wide for its own continuation
 	 * line in `laid` (`cols` deeper than the chain's line); a last operand that cannot be one line must also reach its first
@@ -1714,7 +1714,7 @@ final class BinaryChainEmit {
 	}
 
 	/**
-	 * A ternary's condition `cond` as `closerTailGlue` writes its head line: an `&&` / `||` chain glued, every operand before
+	 * A ternary's condition `cond` as `closerTailGlue` writes its head line: an `&&` / `||` / `??` chain glued, every operand before
 	 * the last pinned flat so the head breaks only inside the last one; any other condition as it is. `lastLine` is what the
 	 * chain's last operand, operator included, takes on its own continuation line flat, `-1` for no chain or an operand that
 	 * cannot be one line. Null for such a chain with an operand before the last that cannot be one line.
@@ -1732,7 +1732,7 @@ final class BinaryChainEmit {
 			case _: null;
 		};
 		final parts: Array<Doc> = switch glued {
-			case Concat(items) if (isBoolChainGlue(items)): items;
+			case Concat(items) if (isLiftableChainGlue(items)): items;
 			case _: return { cond: cond, lastLine: -1 };
 		};
 		final last: Int = parts.length - 1;
@@ -1754,10 +1754,10 @@ final class BinaryChainEmit {
 		return { cond: Concat(lifted), lastLine: lastLine };
 	}
 
-	/** True iff `parts` is the glued shape of an `&&` / `||` chain: operands joined by boolean operators alone. */
-	private static function isBoolChainGlue(parts: Array<Doc>): Bool {
+	/** True iff `parts` is the glued shape of an `&&` / `||` / `??` chain: operands joined by one of those operators alone. */
+	private static function isLiftableChainGlue(parts: Array<Doc>): Bool {
 		if (parts.length < 3 || parts.length % 2 == 0) return false;
-		for (i in 0...parts.length >> 1) if (!parts[2 * i + 1].match(Text(' && ' | ' || '))) return false;
+		for (i in 0...parts.length >> 1) if (!parts[2 * i + 1].match(Text(' && ' | ' || ' | ' ?? '))) return false;
 		return true;
 	}
 

@@ -333,9 +333,8 @@ final class PreferTernaryAssignment extends RuleBase implements ConfigAware impl
 					final head: String = '${m.prefix.text} = ';
 					{
 						key: m.declSpan,
-						edit: passThroughEdit(m.region, head, cond, value, m.init, source, d.shape) ?? NegatedCondition.ternaryEdit(
-							m.region, head, cond, value, m.init, ';', source, site
-						)
+						edit: passThroughEdit(m.region, head, cond, value, m.init, source, d.shape)
+							?? NegatedCondition.ternaryEdit(m.region, head, cond, value, m.init, ';', source, site)
 					};
 				}
 			}

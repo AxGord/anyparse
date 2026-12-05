@@ -815,9 +815,8 @@ final class SwitchChain {
 		final text: String = spanText(source, span);
 		if (seams.stringFold?.literalOf(node, source) != null || seams.litKinds.contains(node.kind))
 			return { text: text, value: CaseValueKey.of(node.kind, text, seams.values), builtinEq: true };
-		final decls: Null<Array<MemberDeclaration>> = constantReferenceDecls(node, seams, scope) ?? bareConstantDecls(
-			node, span, seams, scope
-		);
+		final decls: Null<Array<MemberDeclaration>> = constantReferenceDecls(node, seams, scope)
+			?? bareConstantDecls(node, span, seams, scope);
 		return decls == null
 			? null
 			: { text: text, value: agreedValue(decls, seams), builtinEq: decls.foreach(d -> selectsBuiltinEq(d, seams)) };

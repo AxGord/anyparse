@@ -32,13 +32,18 @@ spelling against the tables below, not to look for the missing feature.
 The classes (`HxFormatWrappingSection`) — each takes the same rules object:
 
 `arrayWrap`, `mapWrap`, `multiVar`, `casePattern`, `anonType`, `typedefBody`, `methodChain`,
-`opBoolChain`, `opAddSubChain`, `callParameter`, `objectLiteral`, `conditionWrapping`,
+`opBoolChain`, `opAddSubChain`, `opNullCoalChain`, `callParameter`, `objectLiteral`, `conditionWrapping`,
 `ternaryExpression`, `functionSignature`, `anonFunctionSignature`,
 `metadataCallParameter`, `typeParameter`, `expressionWrapping`, `implementsExtends`.
 
 `opBoolChain` and `opAddSubChain` default to one cascade: a chain that fits stays on one line, and a chain that does
 not puts every operator at the head of its own line. A chain inside a `conditionWrapping` paren that broke keeps its
 own cascade; haxe-formatter instead repacks such a chain to the condition's fill mode, and hxq deliberately does not.
+
+`opNullCoalChain` governs a `??` chain and is hxq's own key: haxe-formatter never breaks at `??`, so the default is
+`noWrap` with no rules and an overflowing operand breaks inside its own brackets. Given the `opBoolChain` rules, an
+over-long `return a ?? f(…)` keeps `a` on the `return` line and starts the next line with `?? f(…)`. A string
+interpolation keeps the chain flat whatever the cascade says.
 
 `casePattern` governs the whole label of a `case`: its `,` and its top-level `|` are gaps of one chain, so a fill packs
 across both and the location places both (`defaultLocation: beforeLast` opens a line with `| b` or `, b`). The cascade
@@ -183,7 +188,7 @@ read it as a POLARITY, `1` for "the signal holds" and `0` for "it does not". An 
 Item width is per-construct. For a delimited list (`arrayWrap`, `mapWrap`, `objectLiteral`,
 `callParameter`, `anonType`, …) it includes the separator and the space after it for every
 item but the last, which is why `equalItemLengths` still holds for a list whose last item
-is one separator shorter. The chain classes (`methodChain`, `opBoolChain`, `opAddSubChain`)
+is one separator shorter. The chain classes (`methodChain`, `opBoolChain`, `opAddSubChain`, `opNullCoalChain`)
 measure differently and say so in `WrapItemMeasure`'s own doc — a method chain has no
 separator at all, and a binary chain compares `equalItemLengths` on the bare operands.
 
@@ -420,7 +425,7 @@ applies.
 | `ternaryTailBlockMaxThenLength` | int | `0` (off) | widest then branch that lets a ternary keep `cond ? then : f(a -> {` on one line when its else branch ends in a non-empty block, object or array literal (a lambda body, the last argument of a call ending in one) with no block ahead of it: the block breaks, the ternary does not. The hug needs the head line to fit and end at the block's opener, and the else branch to close on a line led by the block's `}` or `]` at its own indent; the block must break on its own (a body, or a literal under a `onePerLine` / `itemCount` rule) — a bare else literal that breaks only by width hugs where it fits flat neither after the joined head nor on its own `: ` line, and keeps the ladder where it fits on that line; otherwise the `?` / `:` ladder stays. Only the else branch is asked. Read through the Ternary ctor's `@:fmt(tailBlockHug)` |
 | `ternaryTailGlueMaxLength` | int | `0` (off) | widest `? a : b` that rides the closing line of a ternary condition breaking only inside the call, lambda or literal it ends in (`ok && xs.exists(x ->` … `) ? v : null`): each branch a literal, an identifier or a one-step field, the ternary not nested in another, the construct multi-line anyway (an `&&` / `\|\|` condition's last operand too wide for its own line), the head line fitting and ending at the opener, the closing line fitting. An `&&` / `\|\|` condition keeps its earlier operands flat on the head line. Otherwise the `?` / `:` ladder stays. Read through the Ternary ctor's `@:fmt(closerTailGlue)` |
 | `ternaryBlockBranches` | `none` / `close` / `full` | `none` | how a ternary whose two branches are both multi-line blocks or object literals (non-empty, each broken on its own) joins them: `none` keeps `?` and `:` each on a line of its own; `close` writes the seam as `} : {` on the then branch's closing line, the `? {` line unchanged; `full` also keeps `cond ? {` on the condition's line while that line fits (a line ending at the limit fits), the bodies one level under the statement as an `if`/`else` writes them, and falls back to `close` when it does not or when the condition itself is multi-line. The seam needs `wrapping.ternaryExpression` at `beforeLast` (`?` / `:` leading their lines): under any other location `close` and `full`'s fallback keep that location's own shape (`cond ?` / `{` … `} :` / `{` for `afterLast`), `full`'s hug still applies. A value, call, array or nested-ternary branch keeps the ladder (the nested ternary joins its own block branches). Takes precedence over `wrapping.ternaryCuddledBraces` on these ternaries (`none` leaves the cuddle its own output); `wrapping.ternaryMultilineBranch` never acts on them (it skips the group a branch opens with) and `ternaryTailGlueMaxLength` / `ternaryTailBlockMaxThenLength` need a flat branch, so neither meets this key. Read through the Ternary ctor's `@:fmt(blockBranchGlue)` |
-| `chainHeadLift` | bool | `false` (off) | an `&&` / `\|\|` chain whose last operand opens a call or lambda too wide for its own continuation line keeps its earlier operands on the head line (`k != null && xs.exists(x ->`), in any host: the head line fitting and ending at the opener, the closing line holding closers alone, the last operand not a bare paren, the chain not inside an explicit paren. Read through the And / Or ctors' `@:fmt(chainHeadLift)` |
+| `chainHeadLift` | bool | `false` (off) | an `&&` / `\|\|` / `??` chain whose last operand opens a call or lambda too wide for its own continuation line keeps its earlier operands on the head line (`k != null && xs.exists(x ->`), in any host: the head line fitting and ending at the opener, the closing line holding closers alone, the last operand not a bare paren, the chain not inside an explicit paren. Read through the And / Or / NullCoal ctors' `@:fmt(chainHeadLift)` |
 | `elseIfCommentReflow` | bool | `false` | when `true`, an `else if` whose nested `if` carries exactly one interposed `//` line comment glues as usual (`} else if (b) {`) and re-emits that comment at the end of the nested `if`'s head line, instead of the three-line layout (`else` alone, the comment and the nested `if` one indent deeper). Refuses (layout unchanged) for a block comment, more than one comment, a comment cuddled to `else` itself, a nested `if` head that already carries its own trailing `//`, an empty then-body, or any body shape offering no provable head-line anchor. Statement position only (`HxIfStmt.elseBody`); `elseBody: "keep"` also disables it |
 
 **Unlike the `wrapping.*` cascades, a `sameLine.*` value must be spelled in the exact

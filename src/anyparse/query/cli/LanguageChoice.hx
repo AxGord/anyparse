@@ -200,9 +200,9 @@ final class LanguageChoice {
 	): LanguageChoiceResult {
 		if (command is StdinDocument && (args.contains(STDIN_POSITIONAL) || args.contains(STDIN_FLAG))) {
 			final text: String = readStdin();
-			final lang: String = project.lang ?? CliArgs.langOfContent(text) ?? throw new UsageFailure(
-				'stdin is not recognisably any registered language — pass --lang <name> (${known()})'
-			);
+			final lang: String = project.lang
+				?? CliArgs.langOfContent(text)
+				?? throw new UsageFailure('stdin is not recognisably any registered language — pass --lang <name> (${known()})');
 			return { runs: [[LANG_FLAG, lang].concat(args)], stdin: text };
 		}
 		final held: Map<String, Array<String>> = [

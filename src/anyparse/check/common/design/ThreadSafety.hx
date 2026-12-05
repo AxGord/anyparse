@@ -723,9 +723,8 @@ final class ThreadSafety extends RuleBase implements ConfigAware implements NoAu
 			final anchor: CallEdge = blocking[0].edge;
 			final key: String = '${anchor.file}:${anchor.span?.from}:$message';
 			final known: Null<Violation> = made[key];
-			final finding: Violation = known ?? HoldGrade.finding(graph, anchor, short, message, lock ?? a.pair.lockId, [holder].concat(
-				blocking[0].path
-			));
+			final finding: Violation = known
+				?? HoldGrade.finding(graph, anchor, short, message, lock ?? a.pair.lockId, [holder].concat(blocking[0].path));
 			folds[folds.length - 1] = RootCauseFold.judgedAs(fold, finding, graded, held, pick.normal, graded.note == CostNote.HandOff);
 			if (known != null) continue;
 			violations.push(finding);

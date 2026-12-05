@@ -348,9 +348,9 @@ final class PreferFind extends HaxeRule {
 		if (s.opaqueKinds.contains(node.kind)) return;
 		final kids: Array<QueryNode> = node.children;
 		if (s.blockKinds.contains(node.kind)) for (i in 0...kids.length - 1) {
-			final v: Null<Violation> = tryReturnForm(kids[i], kids[i
-			+ 1], file, source, s, probe) ?? tryBreakForm(kids[i], kids[i
-			+ 1], file, source, s, probe) ?? tryGuardedBreakForm(kids[i], kids[i + 1], file, source, s, probe);
+			final v: Null<Violation> = tryReturnForm(kids[i], kids[i + 1], file, source, s, probe)
+				?? tryBreakForm(kids[i], kids[i + 1], file, source, s, probe)
+				?? tryGuardedBreakForm(kids[i], kids[i + 1], file, source, s, probe);
 			if (v != null) out.push(v);
 		}
 		for (c in kids) walk(c, file, source, s, probe, out);

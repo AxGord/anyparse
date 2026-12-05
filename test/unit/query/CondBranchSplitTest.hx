@@ -395,7 +395,8 @@ class CondBranchSplitTest extends Test {
 			? []
 			: CondBranchProjection.conditionalBranchRuns(
 				region, ELSE_KEYWORDS, CondDirectives.scan(src, plugin.refShape(), plugin.lexicalRegions.bind(src))
-			) ?? [];
+			)
+				?? [];
 	}
 
 	private static function branchTree(src: String): QueryNode {

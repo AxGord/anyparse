@@ -287,9 +287,8 @@ final class TokenTranscript {
 				(entry, message) ->
 					if (entry.type == 'user')
 						texts.push(
-							JValueTools.string(message.content) ?? blocksOf(message.content)
-								.map(block -> block.text ?? JValueTools.string(block.content) ?? '')
-								.join('')
+							JValueTools.string(message.content)
+							?? blocksOf(message.content).map(block -> block.text ?? JValueTools.string(block.content) ?? '').join('')
 						)
 			);
 			texts;

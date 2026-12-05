@@ -150,9 +150,8 @@ final class CallbackFold {
 	): Either<String, Array<CrossFileEdits>> {
 		final edits: Map<String, Array<FixEdit>> = [];
 		final home: String = callee.unit.file;
-		final why: Null<String> = calleeEdits(callee, returned, body, record, handoffs, editsIn(edits, home), seams) ?? exitEdits(
-			callee.unit.source, body, record, editsIn(edits, home), seams
-		);
+		final why: Null<String> = calleeEdits(callee, returned, body, record, handoffs, editsIn(edits, home), seams)
+			?? exitEdits(callee.unit.source, body, record, editsIn(edits, home), seams);
 		if (why != null) return Left(why);
 		optionsEdits(handoffs, edits, seams);
 		final spelled: String = CallbackScan.textOf(callee.unit.source, returned);
@@ -648,9 +647,9 @@ final class CallbackFold {
 			final why: Null<String> = if (forward == null)
 				callerEdits(plan, record, into, reserved, seams)
 			else if (returnsCall(plan.site, forward, seams))
-				callerEdits(plan, record, into, reserved, seams) ?? forwarderEdits(plan.site, forward, spelled, home, record, edits, seams) ?? plansEdits(
-					forward.plans, spelled, home, record, edits, reserved, seams
-				)
+				callerEdits(plan, record, into, reserved, seams)
+					?? forwarderEdits(plan.site, forward, spelled, home, record, edits, seams)
+					?? plansEdits(forward.plans, spelled, home, record, edits, reserved, seams)
 			else switch extensionOf(plan, forward, record, into, reserved, seams) {
 				case Left(refused): refused;
 				case Right(extended): plansEdits(forward.plans, extended, null, wholeOf(record, extended), edits, reserved, seams);

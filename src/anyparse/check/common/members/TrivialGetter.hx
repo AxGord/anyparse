@@ -242,8 +242,8 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 			// compiler's std path: `(get, null)` -> `(default, null)` on `sys.ssl.Certificate.commonName`
 			// is "Field commonName has different property access than core type".
 			if (tree == null || MemberWriteScan.coreApiPinsMemberShape(tree, plugin)) continue;
-			final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, entry.file)
-				.intOption('trivial-getter', MAX_BYPASS_WRITES_KEY) ?? DEFAULT_MAX_BYPASS_WRITES;
+			final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, entry.file).intOption('trivial-getter', MAX_BYPASS_WRITES_KEY)
+				?? DEFAULT_MAX_BYPASS_WRITES;
 			// Resolved ONCE per file, not per class: `refShape()` builds its struct — several
 			// `concat`ed arrays among them — on every call.
 			final shape: RefShape = plugin.refShape();
@@ -289,8 +289,8 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 		// the early return is what lets `violations[0].file` below be read unconditionally.
 		return violations.length == 0 ? [] : RunScan.edits(plugin, source, tree -> {
 			final file: String = violations[0].file;
-			final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, file)
-				.intOption('trivial-getter', MAX_BYPASS_WRITES_KEY) ?? DEFAULT_MAX_BYPASS_WRITES;
+			final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, file).intOption('trivial-getter', MAX_BYPASS_WRITES_KEY)
+				?? DEFAULT_MAX_BYPASS_WRITES;
 			final wanted: Array<String> = RunScan.spanKeys(violations);
 			final edits: Array<{ span: Span, text: String }> = [];
 			final shape: RefShape = plugin.refShape();
@@ -348,8 +348,8 @@ final class TrivialGetter extends RuleBase implements ConfigAware implements Cro
 		if (source == null) return null;
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		if (tree == null) return null;
-		final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, v.file)
-			.intOption('trivial-getter', MAX_BYPASS_WRITES_KEY) ?? DEFAULT_MAX_BYPASS_WRITES;
+		final maxBypass: Int = LintConfig.resolveWith(_resolveConfig, v.file).intOption('trivial-getter', MAX_BYPASS_WRITES_KEY)
+			?? DEFAULT_MAX_BYPASS_WRITES;
 		final shape: RefShape = plugin.refShape();
 		final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, source, plugin.lexicalRegions.bind(source));
 		for (cls in CheckScan.classBodies(tree)) {

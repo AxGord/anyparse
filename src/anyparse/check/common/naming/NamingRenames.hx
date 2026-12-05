@@ -608,9 +608,9 @@ final class NamingRenames {
 	private static function claimScope(tree: QueryNode, shape: RefShape, from: Int, bodyScoped: Bool, sourceLength: Int): Span {
 		final whole: Span = new Span(0, sourceLength);
 		return bodyScoped
-			? BindingScope.selfScopeSpanAt(tree, from, shape) ?? BindingScope.enclosingScopeSpan(
-				tree, shape.positionScopedKinds ?? [], from, shape
-			) ?? whole
+			? BindingScope.selfScopeSpanAt(tree, from, shape)
+				?? BindingScope.enclosingScopeSpan(tree, shape.positionScopedKinds ?? [], from, shape)
+				?? whole
 			: whole;
 	}
 

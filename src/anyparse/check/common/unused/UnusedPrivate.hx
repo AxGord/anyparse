@@ -303,8 +303,8 @@ final class UnusedPrivate extends RuleBase implements ConfigAware implements Fra
 		// name no scope file has, so the source joins the scan as one more entry instead of shadowing a
 		// real one; what it is NOT any more is a scan of this file ALONE, since the seam unions the
 		// resolution scope onto whatever it is handed.
-		final reflected: Array<String> = _reflectedContents ?? ReflectionScan.reflectionSurface([{ file: '', source: source }], plugin)
-			.whole;
+		final reflected: Array<String> = _reflectedContents
+			?? ReflectionScan.reflectionSurface([{ file: '', source: source }], plugin).whole;
 		final pure: (QueryNode) -> Bool = initializerPurity(plugin, source, tree, index);
 
 		final deleting: Array<QueryNode> = [];

@@ -502,7 +502,7 @@ enum HxExpr {
 	// puts `??` (probed on 4.3.7): `a ?? b == c` is `(a ?? b) == c`, `a ?? b | c` is
 	// `a ?? (b | c)`, and `a ?? b ?? c` is `(a ?? b) ?? c`.
 	@:infix('??', 6)
-	@:fmt(captureChainNewline, relocateTrailingComments)
+	@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'))
 	@:weightSum(1)
 	NullCoal(left: HxExpr, right: HxExpr);
 

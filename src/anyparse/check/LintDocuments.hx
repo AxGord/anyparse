@@ -125,9 +125,8 @@ final class LintDocuments {
 			switches: near.switches.concat(far.switches),
 			oracleDeclarations: near.oracleDeclarations.concat(far.oracleDeclarations),
 			compilerOracleServer: near.compilerOracleServer ?? far.compilerOracleServer,
-			reachConfigurationsComplete: near.reachConfigurationsComplete ?? (
-				near.oracleDeclarations.length == 0 ? far.reachConfigurationsComplete : null
-			),
+			reachConfigurationsComplete: near.reachConfigurationsComplete
+				?? (near.oracleDeclarations.length == 0 ? far.reachConfigurationsComplete : null),
 			reflectiveClasses: near.reflectiveClasses ?? far.reflectiveClasses,
 			reflectiveMethodHolders: near.reflectiveMethodHolders ?? far.reflectiveMethodHolders,
 			resolutionRoots: near.resolutionRoots ?? far.resolutionRoots,

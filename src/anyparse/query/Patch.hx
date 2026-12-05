@@ -265,9 +265,8 @@ final class Patch {
 		// re-resolve that one block against the spliced tree below.
 		final seen: Array<Int> = [];
 		for (edit in sorted) {
-			final doc: Null<Span> = enclosingDoc(source, comments, edit.span.from) ?? docBlockAbove(
-				source, comments, declGroupStart(source, tree, edit.span.from, shape)
-			);
+			final doc: Null<Span> = enclosingDoc(source, comments, edit.span.from)
+				?? docBlockAbove(source, comments, declGroupStart(source, tree, edit.span.from, shape));
 			if (doc == null || seen.contains(doc.to)) continue;
 			seen.push(doc.to);
 			final node: Null<QueryNode> = docOwnerNode(source, tree, comments, doc.to, shape);
@@ -470,9 +469,8 @@ final class Patch {
 	): Int {
 		final from: Int = shiftedEnd(sorted, doc.from);
 		final starting: Null<{ from: Int, to: Int, isLine: Bool }> = comments.find(t -> t.from == from && isDocBlock(source, t));
-		final tok: Null<{ from: Int, to: Int, isLine: Bool }> = starting ?? comments.find(t ->
-			t.from < from && from <= t.to && isDocBlock(source, t)
-		);
+		final tok: Null<{ from: Int, to: Int, isLine: Bool }> = starting
+			?? comments.find(t -> t.from < from && from <= t.to && isDocBlock(source, t));
 		return tok == null ? shiftedEnd(sorted, doc.to) : tok.to;
 	}
 

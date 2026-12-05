@@ -122,6 +122,13 @@
 				{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], "type": "fillSimpleRuns", "location": "beforeLast"}
 			]
 		},
+		"opNullCoalChain": {
+			"defaultWrap": "noWrap",
+			"rules": [
+				{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"},
+				{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], "type": "fillSimpleRuns", "location": "beforeLast"}
+			]
+		},
 		"callParameter": {
 			"defaultWrap": "fillLineWithLeadingBreak",
 			"rules": [

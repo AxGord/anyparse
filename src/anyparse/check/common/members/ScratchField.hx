@@ -359,9 +359,9 @@ final class ScratchField extends RuleBase implements RiskyFix implements OracleR
 	): Null<String> {
 		final shape: RefShape = plugin.refShape();
 		// a fix asked without an index (a direct caller) reads the types of its own file
-		final traits: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? index ?? IndexScope.over(
-			[{ file: file, source: source }], plugin
-		);
+		final traits: SymbolIndex = IndexScope.resolutionIndexOf(plugin)
+			?? index
+			?? IndexScope.over([{ file: file, source: source }], plugin);
 		if (!oracleRelaxed && traits.traits.transitivelyCarriesBuildMacro(c.owner, file))
 			return 'a build macro may reach the type and read the field list this deletes; with a compiler oracle the edit is '
 				+ 'typechecked instead';

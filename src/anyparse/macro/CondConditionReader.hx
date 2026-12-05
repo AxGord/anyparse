@@ -33,12 +33,10 @@ final class CondConditionReader {
 	public static function of(shape: ShapeBuilder.ShapeResult): Null<CondReaders> {
 		var found: Null<CondReaders> = null;
 		for (name => node in shape.rules) if (node.kind == Terminal && MetaInspect.hasMeta(node, META)) {
-			final condition: String = MetaInspect.readMetaString(node, ':scan') ?? Context.fatalError(
-				'$name: a @$META terminal names the reader of its extent by @:scan', Context.currentPos()
-			);
-			final blank: String = MetaInspect.readMetaString(node, BLANK_META) ?? Context.fatalError(
-				'$name: a @$META terminal names the reader of its blank by @$BLANK_META', Context.currentPos()
-			);
+			final condition: String = MetaInspect.readMetaString(node, ':scan')
+				?? Context.fatalError('$name: a @$META terminal names the reader of its extent by @:scan', Context.currentPos());
+			final blank: String = MetaInspect.readMetaString(node, BLANK_META)
+				?? Context.fatalError('$name: a @$META terminal names the reader of its blank by @$BLANK_META', Context.currentPos());
 			if (found != null && (found.condition != condition || found.blank != blank))
 				Context.fatalError(
 					'$name: a grammar declares one condition reader, found ${found.condition} and $condition', Context.currentPos()

@@ -271,9 +271,8 @@ final class CallGraphEdges {
 				// module-level code sees no class's members, the main class's included: the module's own names and its imports'
 				imported ? importedFunction(name, span, currentType) : null
 			else
-				(CallGraphKeys.staticOfSupertype(g, currentType, name) ? null : g.memberOnChain(currentType, name)) ?? (
-					imported ? importedFunction(name, span, currentType) : null
-				);
+				(CallGraphKeys.staticOfSupertype(g, currentType, name) ? null : g.memberOnChain(currentType, name))
+					?? (imported ? importedFunction(name, span, currentType) : null);
 		}
 
 		/**
@@ -511,9 +510,8 @@ final class CallGraphEdges {
 			// a return several files declare may be a standard type in one of them only: not provable
 			final viaIterator: Null<String> = iterator == null
 				? null
-				: (iterator.file == null ? null : elementTypeSource(iterator.written, iterationParams)) ?? memberReturn(
-					iterator.written, 'next', currentType
-				)?.written;
+				: (iterator.file == null ? null : elementTypeSource(iterator.written, iterationParams))
+					?? memberReturn(iterator.written, 'next', currentType)?.written;
 			final own: Null<String> = memberReturn(container, 'next', currentType)?.written;
 			return viaIterator == null || own == null || viaIterator == own ? viaIterator ?? own : null;
 		}
@@ -853,9 +851,8 @@ final class CallGraphEdges {
 			// a member of a type no indexed declaration bears is a placeholder, whose std signature `StdTypes` may read
 			final target: Null<String> = innerRecv == null || innerRecv.isDynamic
 				? null
-				: g.memberOnChain(innerRecv.typeName, innerName) ?? (
-					g.types.declarationCount(innerRecv.typeName) == 0 ? g.externalNode(innerRecv.typeName, innerName) : null
-				);
+				: g.memberOnChain(innerRecv.typeName, innerName)
+					?? (g.types.declarationCount(innerRecv.typeName) == 0 ? g.externalNode(innerRecv.typeName, innerName) : null);
 			return target == null
 				? null
 				: { target: target, receiverSource: typeSourceOf(inner.children[0], currentType), onType: innerRecv?.typeName };
@@ -1149,9 +1146,8 @@ final class CallGraphEdges {
 				return extended;
 			}
 			// a placeholder names the type the index says declares it, which is the node its file upgrades
-			final target: String = resolved ?? g.externalNode(
-				g.types.declaringTypeOf(recv.typeName, calleeName) ?? recv.typeName, calleeName
-			);
+			final target: String = resolved
+				?? g.externalNode(g.types.declaringTypeOf(recv.typeName, calleeName) ?? recv.typeName, calleeName);
 			g.addEdge(from, target, Call, null, file, span, recv.isValue ? recv.typeName : null, field);
 			if (recv.isValue) for (v in g.virtualTargets(recv.typeName, calleeName))
 				g.addEdge(from, v, Virtual, null, file, span, recv.typeName, field);

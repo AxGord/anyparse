@@ -505,9 +505,8 @@ final class DependencyCarry {
 			case GuardedRefusal(message):
 				return message;
 			case GuardedProviders(condition, imports):
-				final group: { condition: String, lines: Array<String> } = guarded.find(g ->
-					g.condition == condition
-				) ?? { condition: condition, lines: [] };
+				final group: { condition: String, lines: Array<String> } = guarded.find(g -> g.condition == condition)
+					?? { condition: condition, lines: [] };
 				guarded.pushUnique(group);
 				for (imp in imports) {
 					final line: String = DependencyCarry.importLineFor(imp, plugin);

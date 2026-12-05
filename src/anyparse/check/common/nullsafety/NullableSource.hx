@@ -101,9 +101,10 @@ final class NullableSource {
 		receiver: QueryNode, root: QueryNode, returnTypes: Map<Int, String>, cfg: NullableSourceCfg, index: Null<SymbolIndex>,
 		nominalOf: Null<(QueryNode) -> Null<String>>
 	): Null<String> {
-		return mapIndexSource(receiver, cfg, nominalOf) ?? instanceCallSource(receiver, cfg, nominalOf) ?? returnCallSource(
-			receiver, root, returnTypes, cfg
-		) ?? crossFileReturnCallSource(receiver, root, cfg, index, nominalOf);
+		return mapIndexSource(receiver, cfg, nominalOf)
+			?? instanceCallSource(receiver, cfg, nominalOf)
+			?? returnCallSource(receiver, root, returnTypes, cfg)
+			?? crossFileReturnCallSource(receiver, root, cfg, index, nominalOf);
 	}
 
 	/**

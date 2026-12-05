@@ -356,9 +356,8 @@ class LexicalLowering {
 
 	/** The spec of a region whose whole extent one `@:re` terminal describes. */
 	private static function atomicSpec(node: ShapeNode, kind: String, origin: String): LexRegionSpec {
-		final pattern: String = patternOf(node) ?? fail(
-			'LexicalLowering: @:lexical on $origin needs a @:re pattern to derive its delimiters from'
-		);
+		final pattern: String = patternOf(node)
+			?? fail('LexicalLowering: @:lexical on $origin needs a @:re pattern to derive its delimiters from');
 		final re: ReShape = parseDelimitedRe(pattern, origin);
 		if (re.prefix == '' || re.suffix == '')
 			Context.fatalError('LexicalLowering: the @:re on $origin carries no opening or closing literal', Context.currentPos());
@@ -386,18 +385,14 @@ class LexicalLowering {
 	 * code holes off the segment constructors, in declaration order.
 	 */
 	private static function delimitedSpec(shape: ShapeBuilder.ShapeResult, node: ShapeNode, kind: String, origin: String): LexRegionSpec {
-		final star: ShapeNode = node.children.find(child ->
-			child.kind == Star
-		) ?? fail('LexicalLowering: @:lexical on $origin needs a repeated segment field to walk');
-		final lead: String = stringMetaOf(star, ':lead') ?? fail(
-			'LexicalLowering: @:lexical on $origin needs @:lead and @:trail on its segment field'
-		);
-		final trail: String = stringMetaOf(star, ':trail') ?? fail(
-			'LexicalLowering: @:lexical on $origin needs @:lead and @:trail on its segment field'
-		);
-		final segments: ShapeNode = altOf(shape, star) ?? fail(
-			'LexicalLowering: the segment field of $origin must reference an enum of segments'
-		);
+		final star: ShapeNode = node.children.find(child -> child.kind == Star)
+			?? fail('LexicalLowering: @:lexical on $origin needs a repeated segment field to walk');
+		final lead: String = stringMetaOf(star, ':lead')
+			?? fail('LexicalLowering: @:lexical on $origin needs @:lead and @:trail on its segment field');
+		final trail: String = stringMetaOf(star, ':trail')
+			?? fail('LexicalLowering: @:lexical on $origin needs @:lead and @:trail on its segment field');
+		final segments: ShapeNode = altOf(shape, star)
+			?? fail('LexicalLowering: the segment field of $origin must reference an enum of segments');
 		final body: Array<LexBodyAtom> = [];
 		var escape: Int = -1;
 		var excluded: Array<Int> = [];
@@ -422,9 +417,8 @@ class LexicalLowering {
 				pushSkip(body, branchLead);
 				continue;
 			}
-			final branchTrail: String = stringMetaOf(branch, ':trail') ?? fail(
-				'LexicalLowering: @:balanced on a segment of $origin needs the @:trail that closes it'
-			);
+			final branchTrail: String = stringMetaOf(branch, ':trail')
+				?? fail('LexicalLowering: @:balanced on a segment of $origin needs the @:trail that closes it');
 			body.push(Hole(branchLead, branchTrail, nest[0], nest[1]));
 		}
 		if (escape < 0)

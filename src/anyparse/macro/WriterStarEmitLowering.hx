@@ -584,7 +584,8 @@ final class WriterStarEmitLowering {
 			final elemChainOp: Null<String> = starNode.fmtReadString(ELEM_CHAIN_OP);
 			elemChainOp == null
 				? wrapListCall
-				: macro anyparse.format.wrap.ElemChainEmit.emit($v{closeText}, $v{sepText}, $v{elemChainOp}, _docs, opt, $rulesExpr) ?? $wrapListCall;
+				: macro anyparse.format.wrap.ElemChainEmit.emit($v{closeText}, $v{sepText}, $v{elemChainOp}, _docs, opt, $rulesExpr)
+					?? $wrapListCall;
 		} else if (useFill) {
 			macro fillList(
 				$v{openText ?? ''}, $v{closeText}, $v{sepText}, _docs, opt, $tcExpr, $openInsideExpr, $closeInsideExpr, $keepInnerExpr,

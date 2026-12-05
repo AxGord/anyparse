@@ -514,9 +514,8 @@ final class ComposedValues {
 			final source: Null<String> = receiverSource(receiver, typed, c);
 			final args: Array<String> = source == null ? [] : NominalTypes.typeArgumentSourcesOf(source, c.chain.typeSyntax) ?? [];
 			final start: Null<ResolvedType> = source == null ? null : index.refs.resolveStartCopy(typed, c.file, receiver.span?.from);
-			return CallReturns.selectedParameter(node, index.refs.mayDenote(typed, null), method, false, at, args, c) ?? (
-				source == null || start == null ? null : CallReturns.extensionParameter(node, start, source, method, at, c)
-			);
+			return CallReturns.selectedParameter(node, index.refs.mayDenote(typed, null), method, false, at, args, c)
+				?? (source == null || start == null ? null : CallReturns.extensionParameter(node, start, source, method, at, c));
 		}
 		final typeName: Null<String> = NominalTypes.staticReceiverName(receiver, c.root, c.shape, index);
 		return typeName == null

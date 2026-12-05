@@ -349,9 +349,9 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		final resolved: Seams = seams;
 		final file: String = RunScan.oneFile(violations, RULE_ID);
 		return RunScan.edits(plugin, source, tree -> {
-			final resolvedIndex: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? index ?? IndexScope.over(
-				[{ file: file, source: source }], plugin
-			);
+			final resolvedIndex: SymbolIndex = IndexScope.resolutionIndexOf(plugin)
+				?? index
+				?? IndexScope.over([{ file: file, source: source }], plugin);
 			final byKey: Map<String, Candidate> = [];
 			for (candidate in collect(scanOf(file, source, tree, plugin, resolved, resolvedIndex)))
 				byKey['${candidate.span.from}:${candidate.span.to}'] = candidate;

@@ -524,14 +524,14 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 		typeSyntax: TypeSyntaxReader
 	): Null<String> {
 		final init: QueryNode = BoolExprShape.unwrapParens(rawInit, shape.parenKind);
-		return
-			LiteralInfer.inferType(init, source, shape, castTargets) ?? bareNewType(init, source, shape, index, resolution) ?? arrayType(
-				init, shape
-			) ?? methodReturnType(init, shape, tree, declaredTypeSources, typeSyntax) ?? staticMethodReturnType(init, shape, tree, index) ?? staticFieldType(
-				init, shape, tree, index
-			) ?? indexAccessType(init, shape, tree, declaredTypeSources, index, maxAnonLen, typeSyntax) ?? TypeResolver.identDeclaredTypeSource(
-				init, shape, tree, declaredTypeSources, true
-			);
+		return LiteralInfer.inferType(init, source, shape, castTargets)
+			?? bareNewType(init, source, shape, index, resolution)
+			?? arrayType(init, shape)
+			?? methodReturnType(init, shape, tree, declaredTypeSources, typeSyntax)
+			?? staticMethodReturnType(init, shape, tree, index)
+			?? staticFieldType(init, shape, tree, index)
+			?? indexAccessType(init, shape, tree, declaredTypeSources, index, maxAnonLen, typeSyntax)
+			?? TypeResolver.identDeclaredTypeSource(init, shape, tree, declaredTypeSources, true);
 	}
 
 	/**

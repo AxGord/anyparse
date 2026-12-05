@@ -1075,14 +1075,14 @@ final class CollapsePass {
 	}
 
 	/**
-	 * The flat side of a rest-aware chain pivot is an infix chain glued as `a op b op c` with `&&`, `||`, `+` or `-` (the
-	 * `BinaryChainEmit` NoWrap shape).
+	 * The flat side of a rest-aware chain pivot is an infix chain glued as `a op b op c` with `&&`, `||`, `??`, `+` or `-`
+	 * (the `BinaryChainEmit` NoWrap shape).
 	 */
 	private static function gluesInfixChain(flat: Doc): Bool {
 		return switch flat {
 			case Concat(parts) if (parts.length >= 3):
 				switch parts[1] {
-					case Text(' && ' | ' || ' | ' + ' | ' - '): true;
+					case Text(' && ' | ' || ' | ' ?? ' | ' + ' | ' - '): true;
 					case _: false;
 				}
 			case _: false;

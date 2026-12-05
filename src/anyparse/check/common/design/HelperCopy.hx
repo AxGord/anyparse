@@ -77,8 +77,8 @@ final class HelperCopy extends RuleBase implements NoAutofix implements DefaultO
 		final own: Map<String, Array<String>> = [];
 		final homes: Array<String> = [];
 		for (entry in files) {
-			final declared: Array<String> = LintConfig.resolveWith(_resolveConfig, entry.file)
-				.stringListOption(RULE_ID, OPTION_HOMES) ?? [];
+			final declared: Array<String> = LintConfig.resolveWith(_resolveConfig, entry.file).stringListOption(RULE_ID, OPTION_HOMES)
+				?? [];
 			own[entry.file] = declared;
 			homes.pushAllUnique(declared);
 		}

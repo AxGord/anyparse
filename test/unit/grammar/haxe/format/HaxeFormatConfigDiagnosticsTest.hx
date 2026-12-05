@@ -240,6 +240,7 @@ class HaxeFormatConfigDiagnosticsTest extends Test {
 			'methodChain',
 			'opBoolChain',
 			'opAddSubChain',
+			'opNullCoalChain',
 			'callParameter',
 			'objectLiteral',
 			'conditionWrapping',

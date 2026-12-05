@@ -291,9 +291,8 @@ final class PreferLocalFunction extends RuleBase {
 		if (s.blockKinds.contains(node.kind)) {
 			final kids: Array<QueryNode> = node.children;
 			for (i in 0...kids.length) {
-				final m: Null<Match> = matchInitializer(node, kids[i], source, comments, s) ?? matchAssignment(
-					node, kids, i, source, comments, s
-				);
+				final m: Null<Match> = matchInitializer(node, kids[i], source, comments, s)
+					?? matchAssignment(node, kids, i, source, comments, s);
 				if (m != null) out.push(m);
 			}
 		}

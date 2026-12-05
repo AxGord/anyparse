@@ -535,9 +535,8 @@ final class TypingService {
 	private static function carriedType<T, C>(node: QueryNode, shape: RefShape, host: TypingHost<T, C>, ctx: C): Null<T> {
 		final literal: Null<(typeName: String, ctx: C) -> Null<T>> = host.literal;
 		final ascribed: Null<(node: QueryNode, ctx: C) -> Null<T>> = host.ascribed;
-		final literalType: Null<String> = shape.literalTypeNames?.get(node.kind) ?? (
-			node.kind == shape.stringInterpTextKind ? interpolatingStringType(shape) : null
-		);
+		final literalType: Null<String> = shape.literalTypeNames?.get(node.kind)
+			?? (node.kind == shape.stringInterpTextKind ? interpolatingStringType(shape) : null);
 		return if (literalType != null && literal != null && !spellsAnotherType(node, literalType, shape))
 			literal(literalType, ctx)
 		else if (node.kind == shape.checkTypeKind && node.children.length > 0 && ascribed != null)

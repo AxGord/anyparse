@@ -81,7 +81,8 @@ final class TypedOptionsCommand implements CliCommand {
 			final subjects: Array<String> = [];
 			final answer: EditResult = io.plugin.typedOptionsRewrite(
 				source, kit, o.reformat, CliArgs.discoverFormatConfig(path, ledger), subjects
-			) ?? Err('the ${io.plugin.langName()} grammar has no configuration document to type');
+			)
+				?? Err('the ${io.plugin.langName()} grammar has no configuration document to type');
 			for (note in subjects) CliIo.stderr('apq typed-options: $path: $note\n');
 			switch answer {
 				case Ok(text, rewrites):

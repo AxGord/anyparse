@@ -1205,10 +1205,15 @@ final class WriterOptFanout {
 				// write would see the new value.
 				final _bool: anyparse.format.wrap.WrapRules = _overrideChainMode(o.opBoolChainWrap, _mode);
 				final _addSub: anyparse.format.wrap.WrapRules = _overrideChainMode(o.opAddSubChainWrap, _mode);
+				// A `??` chain takes only a forced `NoWrap`: any other forced mode would break a chain the default keeps glued.
+				final _nullCoal: anyparse.format.wrap.WrapRules = _mode == anyparse.format.wrap.WrapMode.NoWrap
+					? _overrideChainMode(o.opNullCoalChainWrap, _mode)
+					: o.opNullCoalChainWrap;
 				final _c: $optionsCT = _b != null && o != _b ? o : _copyOpt(o);
 				_c._chainModeOverride = _mode;
 				_c.opBoolChainWrap = _bool;
 				_c.opAddSubChainWrap = _addSub;
+				_c.opNullCoalChainWrap = _nullCoal;
 				return _c;
 			}
 			: macro {
@@ -1351,11 +1356,13 @@ final class WriterOptFanout {
 
 		// The chain-mode channel: `_setChainModeOverride` (+ `_overrideChainMode`) forces one mode on every chain below a site,
 		// `_setCondWrapChainMode` only records a condition wrap's mode. Emitted when the opt typedef declares
-		// `_chainModeOverride:Null<WrapMode>` AND carries both `opBoolChainWrap` and `opAddSubChainWrap`.
+		// `_chainModeOverride:Null<WrapMode>` AND carries every chain cascade:
+		// `opBoolChainWrap`, `opAddSubChainWrap`, `opNullCoalChainWrap`.
 		if (
 			optionsHasField(optionsTypePath, '_chainModeOverride')
 			&& optionsHasField(optionsTypePath, 'opBoolChainWrap')
 			&& optionsHasField(optionsTypePath, 'opAddSubChainWrap')
+			&& optionsHasField(optionsTypePath, 'opNullCoalChainWrap')
 		) {
 			fields.push(setChainModeOverrideField(optionsCT, true));
 			fields.push(setChainModeOverrideField(optionsCT, false));

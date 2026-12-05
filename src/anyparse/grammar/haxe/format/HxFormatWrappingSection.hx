@@ -3,7 +3,7 @@ package anyparse.grammar.haxe.format;
 /**
  * `wrapping` section of `hxformat.json`. `maxLineLength` → `lineWidth`. Every `WrapRules` cascade key feeds
  * the `HxModuleWriteOptions` knob of the same family — `arrayWrap` → `arrayLiteralWrap`, `mapWrap` →
- * `mapLiteralWrap`, `anonType`, `methodChain`, `opBoolChain`, `opAddSubChain`, `callParameter`,
+ * `mapLiteralWrap`, `anonType`, `methodChain`, `opBoolChain`, `opAddSubChain`, `opNullCoalChain`, `callParameter`,
  * `objectLiteral`, `conditionWrapping` → `conditionWrap`, `ternaryExpression` → `ternaryWrap`,
  * `functionSignature`, `anonFunctionSignature`, `metadataCallParameter`, `typeParameter`, `multiVar`,
  * `casePattern`, `expressionWrapping`, `implementsExtends` — through
@@ -114,6 +114,9 @@ typedef HxFormatWrappingSection = {
 
 	@:optional
 	var opAddSubChain: HxFormatWrapRules;
+
+	@:optional
+	var opNullCoalChain: HxFormatWrapRules;
 
 	@:optional
 	var callParameter: HxFormatWrapRules;

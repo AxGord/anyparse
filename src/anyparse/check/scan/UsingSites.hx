@@ -128,9 +128,8 @@ final class UsingSites {
 		final nominal: Null<String> = try typeOf(recv) catch (exception: Exception) null;
 		if (nominal == null) return Unknown;
 		final indexed: Null<Bool> = index?.typing.members.instanceMemberBinds(nominal, name, _file, at);
-		final member: Bool = indexed ?? (
-			!NominalTypes.shadowedByNonStdType(index, nominal) && StdTypes.declaresInstanceMember(_plugin, nominal, name)
-		);
+		final member: Bool = indexed
+			?? (!NominalTypes.shadowedByNonStdType(index, nominal) && StdTypes.declaresInstanceMember(_plugin, nominal, name));
 		if (member) return NoUsing;
 		final fi: Null<FileInfo> = index?.fileInfo(_file);
 		final start: Null<ResolvedType> = index?.refs.resolveStartType(nominal, _file, at);

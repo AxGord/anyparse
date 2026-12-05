@@ -314,9 +314,8 @@ final class RepeatedCast extends RuleBase implements ConfigAware implements Vola
 			final own: QueryNode = c.units[c.units.length - 1];
 			var unit: QueryNode = own;
 			if (unwritten)
-				unit = c.units.find(u ->
-					u == own || group.exists(o -> o.units[o.units.length - 1] == u && o.span.from < c.span.from)
-				) ?? own;
+				unit = c.units.find(u -> u == own || group.exists(o -> o.units[o.units.length - 1] == u && o.span.from < c.span.from))
+					?? own;
 			final home: Null<Home> = out.find(h -> h.unit == unit);
 			if (home == null)
 				out.push({ unit: unit, occ: [c] })

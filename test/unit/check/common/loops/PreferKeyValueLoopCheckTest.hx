@@ -396,7 +396,8 @@ class PreferKeyValueLoopCheckTest extends Test {
 	public function testReportOnlyFindingsNameTheirReason(): Void {
 		final grows: String = declineOf(
 			wrapSink('for (i in 0...items.length) {\n\t\t\trefresh(i);\n\t\t\tsink.use(items[i]);\n\t\t}', GROWS)
-		) ?? '';
+		)
+			?? '';
 		Assert.isTrue(grows.startsWith(ElementLoopRewrite.SELF_CALL_DECLINE) && grows.indexOf('C.refresh') >= 0, grows);
 		Assert.equals(
 			'no singular of `stuff` names the element',

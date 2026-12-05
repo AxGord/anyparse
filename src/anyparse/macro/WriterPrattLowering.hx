@@ -499,16 +499,15 @@ final class WriterPrattLowering {
 		final isChainBool: Bool = opText == '||' || opText == '&&';
 		final isChainNullCoal: Bool = opText == '??';
 		final isChainAddSub: Bool = opText == '+' || opText == '-';
-		final chainRulesField: String = isChainAddSub ? 'opAddSubChainWrap' : 'opBoolChainWrap';
-		// `??` (null-coalescing) does NOT wrap at the operator: the fork
-		// keeps the chain glued and lets an overflowing operand break its own
-		// brackets. Route it through the chain engine only to preserve post-`??`
-		// line comments (the plain path dropped them) -- a comment forces the Keep
-		// shape via `_hasLeadComment`, while a comment-free `??` chain stays glued
-		// under this NoWrap cascade.
-		final chainRulesExpr: Expr = isChainNullCoal
-			? macro ({ rules: [], defaultMode: anyparse.format.wrap.WrapMode.NoWrap }: anyparse.format.wrap.WrapRules)
-			: optFieldAccess(chainRulesField);
+		// `??` reads a cascade of its own: its default keeps the chain glued, the fork's layout, while a config may break
+		// it at the operator like the other chains.
+		final chainRulesField: String = if (isChainAddSub)
+			'opAddSubChainWrap'
+		else if (isChainNullCoal)
+			'opNullCoalChainWrap'
+		else
+			'opBoolChainWrap';
+		final chainRulesExpr: Expr = optFieldAccess(chainRulesField);
 		final argTypeCT: ComplexType = pc.ruleValueCT(typePath);
 		// Leaf operands render at the chain's own precedence. A
 		// sub-expression with strictly lower prec (ternary inside

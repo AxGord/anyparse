@@ -752,6 +752,14 @@
 			"find": "{ cond: WrapConditionType.ExceedsMaxLineLength, value: 0 }",
 			"replace": "{ cond: WrapConditionType.ItemCountLessThan, value: 1000 }",
 			"note": "the weight rule drops its fits half, so a light literal past the line width is forced onto one line"
+		},
+		{
+			"name": "M-NULLCOAL-CHAIN-KEY-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrappingRulesA",
+			"find": "opt.opNullCoalChainWrap = wrapRulesFromConfig(section.opNullCoalChain, opt.opNullCoalChainWrap, true);",
+			"replace": "opt.opNullCoalChainWrap = opt.opNullCoalChainWrap;",
+			"note": "wrapping.opNullCoalChain is parsed but never applied, so a `??` chain keeps the glued default under a config that asked it to break at the operator"
 		}
 	]
 }

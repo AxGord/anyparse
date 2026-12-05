@@ -535,9 +535,8 @@ final class NominalTypes {
 		if (method == null || callee.kind != shape.fieldAccessKind || callee.children.length != 1) return null;
 		final receiver: Null<String> = expressionNominalWalk(callee.children[0], root, shape, declaredTypes, index, file, chain, [], true);
 		if (receiver != null)
-			return returnSourceOf(index, receiver, method) ?? CallReturns.selectedReturn(
-				node, index.refs.resolvedDeclsNamed(receiver), method, false, typing
-			);
+			return returnSourceOf(index, receiver, method)
+				?? CallReturns.selectedReturn(node, index.refs.resolvedDeclsNamed(receiver), method, false, typing);
 		final typeName: Null<String> = staticReceiverName(callee.children[0], root, shape, index);
 		return typeName == null
 			? null
@@ -851,9 +850,8 @@ final class NominalTypes {
 			final owner: Null<TypeDeclMatch> = bareCallOwner(callee, root, shape);
 			return owner == null
 				? null
-				: members.returnNominalOf(owner.name, method) ?? selectedNominal(
-					node, CallReturns.ownDeclaration(owner, resolved, file), method, null, typing
-				);
+				: members.returnNominalOf(owner.name, method)
+					?? selectedNominal(node, CallReturns.ownDeclaration(owner, resolved, file), method, null, typing);
 		}
 		if (callee.kind != fieldKind || callee.children.length != 1) return null;
 		// The callee's own receiver is asked in RECEIVER mode: `tmp.trim()` on a `tmp: Null<String>`
@@ -871,10 +869,9 @@ final class NominalTypes {
 				);
 		}
 		final member: Null<String> = members.returnNominalOf(receiver, method);
-		return
-			member ?? selectedNominal(node, resolved.refs.resolvedDeclsNamed(receiver), method, false, typing) ?? staticExtensionNominal(
-				receiver, method, chain, resolved, file
-			);
+		return member
+			?? selectedNominal(node, resolved.refs.resolvedDeclsNamed(receiver), method, false, typing)
+			?? staticExtensionNominal(receiver, method, chain, resolved, file);
 	}
 
 	/**

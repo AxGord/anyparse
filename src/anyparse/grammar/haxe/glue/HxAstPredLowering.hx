@@ -1163,9 +1163,8 @@ final class HxAstPredLowering extends AstPredLowering {
 	 * (`@:infix` / `@:postfix` / `@:ternary`), so no operator table can drift from it.
 	 */
 	private function ternaryBranchHoldsMultilineBlockField(): Field {
-		final exprRule: ShapeNode = _shape.rules[HX_EXPR] ?? Context.fatalError(
-			'HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos()
-		);
+		final exprRule: ShapeNode = _shape.rules[HX_EXPR]
+			?? Context.fatalError('HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos());
 		final leftOperandCtors: Array<String> = [
 			for (branch in exprRule.children)
 				if (
@@ -1429,9 +1428,8 @@ final class HxAstPredLowering extends AstPredLowering {
 	 * operands are all expressions (operators, ternary, cast, parentheses), read off the grammar so no table can drift from it.
 	 */
 	private function metaArgSpansLinesField(): Field {
-		final exprRule: ShapeNode = _shape.rules[HX_EXPR] ?? Context.fatalError(
-			'HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos()
-		);
+		final exprRule: ShapeNode = _shape.rules[HX_EXPR]
+			?? Context.fatalError('HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos());
 		final spans: Expr -> Expr = arg -> { expr: ECall(ident(META_ARG_SPANS_LINES), [arg]), pos: Context.currentPos() };
 		final segment: Expr = starElem(HX_INTERP_STRING, 'parts', ident('_p'));
 		final literalBreaks: Expr = sw(segment, [
@@ -1474,9 +1472,8 @@ final class HxAstPredLowering extends AstPredLowering {
 	 * kind is fatal.
 	 */
 	private function itemKindCtorsExpr(): Expr {
-		final exprRule: ShapeNode = _shape.rules[HX_EXPR] ?? Context.fatalError(
-			'HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos()
-		);
+		final exprRule: ShapeNode = _shape.rules[HX_EXPR]
+			?? Context.fatalError('HxAstPredLowering: $HX_EXPR is not a rule', Context.currentPos());
 		final kinds: Array<String> = ['call', 'container', 'lambda'];
 		for (branch in exprRule.children) {
 			final kind: Null<String> = MetaInspect.fmtReadString(branch, 'itemKind');

@@ -210,9 +210,8 @@ final class HaxeFormatConfigLoader {
 		// The fallback indent belongs to the fallback mode: a block that restates `defaultWrap`
 		// and is silent on `defaultAdditionalIndent` reads the fork's `@:default(0)`, not the
 		// indent of the built-in mode it replaced.
-		final defaultAdditionalIndent: Null<Int> = cfg.defaultAdditionalIndent ?? (
-			resolvedDefault != null ? 0 : base.defaultAdditionalIndent
-		);
+		final defaultAdditionalIndent: Null<Int> = cfg.defaultAdditionalIndent
+			?? (resolvedDefault != null ? 0 : base.defaultAdditionalIndent);
 		// F3 ω-methodchain-config-key: NOT `?? base.chainItemsAfterCloseParenOnly`.
 		// A configured cascade opts in by naming the key; inheriting the built-in
 		// cascade's `true` would put every explicit `onePerLine` on the Haxe
@@ -593,6 +592,8 @@ final class HaxeFormatConfigLoader {
 		if (section.methodChain != null) opt.methodChainWrap = wrapRulesFromConfig(section.methodChain, opt.methodChainWrap);
 		if (section.opBoolChain != null) opt.opBoolChainWrap = wrapRulesFromConfig(section.opBoolChain, opt.opBoolChainWrap, true);
 		if (section.opAddSubChain != null) opt.opAddSubChainWrap = wrapRulesFromConfig(section.opAddSubChain, opt.opAddSubChainWrap, true);
+		if (section.opNullCoalChain != null)
+			opt.opNullCoalChainWrap = wrapRulesFromConfig(section.opNullCoalChain, opt.opNullCoalChainWrap, true);
 		if (section.callParameter != null) opt.callParameterWrap = wrapRulesFromConfig(section.callParameter, opt.callParameterWrap);
 		if (section.objectLiteral != null) opt.objectLiteralWrap = wrapRulesFromConfig(section.objectLiteral, opt.objectLiteralWrap);
 		if (section.conditionWrapping != null) opt.conditionWrap = wrapRulesFromConfig(section.conditionWrapping, opt.conditionWrap);
@@ -1003,17 +1004,21 @@ final class HaxeFormatConfigLoader {
 	private static function applyTypeBodyDocEdges(section: HxFormatEmptyLinesSection, opt: HxModuleWriteOptions): Void {
 		opt.enumBeginTypeIfDocComments = section.enumEmptyLines?.beginTypeIfDocComments ?? opt.enumBeginTypeIfDocComments;
 		opt.enumEndTypeIfDocComments = section.enumEmptyLines?.endTypeIfDocComments ?? opt.enumEndTypeIfDocComments;
-		opt.enumAbstractBeginTypeIfDocComments = section.enumAbstractEmptyLines?.beginTypeIfDocComments ?? opt.enumAbstractBeginTypeIfDocComments;
+		opt.enumAbstractBeginTypeIfDocComments = section.enumAbstractEmptyLines?.beginTypeIfDocComments
+			?? opt.enumAbstractBeginTypeIfDocComments;
 		opt.enumAbstractEndTypeIfDocComments = section.enumAbstractEmptyLines?.endTypeIfDocComments ?? opt.enumAbstractEndTypeIfDocComments;
 		opt.typedefBeginTypeIfDocComments = section.typedefEmptyLines?.beginTypeIfDocComments ?? opt.typedefBeginTypeIfDocComments;
 		opt.typedefEndTypeIfDocComments = section.typedefEmptyLines?.endTypeIfDocComments ?? opt.typedefEndTypeIfDocComments;
 		opt.metadataCountsAsDocComment = section.metadataCountsAsDocComment ?? opt.metadataCountsAsDocComment;
 		opt.enumMetadataCountsAsDocComment = section.enumEmptyLines?.metadataCountsAsDocComment ?? opt.enumMetadataCountsAsDocComment;
-		opt.enumAbstractMetadataCountsAsDocComment = section.enumAbstractEmptyLines?.metadataCountsAsDocComment ?? opt.enumAbstractMetadataCountsAsDocComment;
-		opt.typedefMetadataCountsAsDocComment = section.typedefEmptyLines?.metadataCountsAsDocComment ?? opt.typedefMetadataCountsAsDocComment;
+		opt.enumAbstractMetadataCountsAsDocComment = section.enumAbstractEmptyLines?.metadataCountsAsDocComment
+			?? opt.enumAbstractMetadataCountsAsDocComment;
+		opt.typedefMetadataCountsAsDocComment = section.typedefEmptyLines?.metadataCountsAsDocComment
+			?? opt.typedefMetadataCountsAsDocComment;
 		opt.beforeCommentedFields = section.beforeCommentedFields ?? opt.beforeCommentedFields;
 		opt.enumBeforeCommentedFields = section.enumEmptyLines?.beforeCommentedFields ?? opt.enumBeforeCommentedFields;
-		opt.enumAbstractBeforeCommentedFields = section.enumAbstractEmptyLines?.beforeCommentedFields ?? opt.enumAbstractBeforeCommentedFields;
+		opt.enumAbstractBeforeCommentedFields = section.enumAbstractEmptyLines?.beforeCommentedFields
+			?? opt.enumAbstractBeforeCommentedFields;
 		opt.typedefBeforeCommentedFields = section.typedefEmptyLines?.beforeCommentedFields ?? opt.typedefBeforeCommentedFields;
 		opt.glueCommentedGroups = section.glueCommentedGroups ?? opt.glueCommentedGroups;
 		opt.enumGlueCommentedGroups = section.enumEmptyLines?.glueCommentedGroups ?? opt.enumGlueCommentedGroups;

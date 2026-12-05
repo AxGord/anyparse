@@ -100,8 +100,9 @@ final class Complexity extends RuleBase implements ConfigAware implements NoAuto
 			switchKinds: shape.switchKinds ?? []
 		};
 		return RunScan.collect(files, plugin, (entry, tree, violations) -> {
-			final max: Int = LintConfig.resolveWith(_resolveConfig, entry.file)
-				.intOption('complexity', MAX_KEY) ?? plugin.maxComplexity(entry.file) ?? DEFAULT_MAX_COMPLEXITY;
+			final max: Int = LintConfig.resolveWith(_resolveConfig, entry.file).intOption('complexity', MAX_KEY)
+				?? plugin.maxComplexity(entry.file)
+				?? DEFAULT_MAX_COMPLEXITY;
 			walk(violations, entry.file, tree, cfg, max);
 		});
 	}

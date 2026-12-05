@@ -801,9 +801,9 @@ final class LintFixDriver {
 		// pass, while a gate refusal is a standing fact about those edits, so recording the
 		// refusal rather than "1 edit produced" is the truer of the two readings.
 		final refused: Null<String> = checkEdits.length > 0
-			? BodySlotGuard.emptiedSlot(source, checkEdits, cached) ?? DefiniteAssignmentGuard.unassignedRead(source, checkEdits, cached) ?? reach?.unreached(
-				own[0].file, source, checkEdits, cached
-			)
+			? BodySlotGuard.emptiedSlot(source, checkEdits, cached)
+				?? DefiniteAssignmentGuard.unassignedRead(source, checkEdits, cached)
+				?? reach?.unreached(own[0].file, source, checkEdits, cached)
 			: null;
 		// Accept a check's edits only when none overlaps an edit already accepted from
 		// an earlier check this pass — applying a subset would break an atomic fix

@@ -958,7 +958,7 @@
 			"name": "M-TERNARY-TAIL-GLUE-NO-HEAD-LIFT",
 			"type": "anyparse.format.wrap.BinaryChainEmit",
 			"method": "headLiftedCondition",
-			"find": "case Concat(items) if (isBoolChainGlue(items)): items;",
+			"find": "case Concat(items) if (isLiftableChainGlue(items)): items;",
 			"replace": "case Concat(items) if (false): items;",
 			"note": "an `&&` / `||` condition keeps breaking at its operator, so its tail never reaches the closing line"
 		},
@@ -1224,6 +1224,22 @@
 			"method": "readsItemWeights",
 			"force": "true",
 			"note": "every weighed list is weighed under any cascade, so each nested array comprehension walks its whole subtree again and the body reads grow past linear"
+		},
+		{
+			"name": "M-NULLCOAL-NOT-A-CHAIN-OP",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "isChainOps",
+			"find": "case '&&', '||', '+', '-', '??':",
+			"replace": "case '&&', '||', '+', '-':",
+			"note": "a `??` chain no longer counts as a binary chain, so under a breaking opNullCoalChain cascade `a ?? [{` breaks before `??` instead of hugging the literal its last operand opens"
+		},
+		{
+			"name": "M-NULLCOAL-GLUE-NOT-LIFTABLE",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "isLiftableChainGlue",
+			"find": "Text(' && ' | ' || ' | ' ?? ')",
+			"replace": "Text(' && ' | ' || ')",
+			"note": "a glued `??` chain is not a liftable chain, so chainHeadLift keeps the ladder and `blind = blind ?? Ctor(<args wider than a line>)` breaks before `??` and opens the call"
 		}
 	]
 }

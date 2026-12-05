@@ -166,10 +166,16 @@ final class HaxeFormatConfigDiagnostics {
 			final rules: Null<Array<HxFormatWrapRule>> = cascade.rules;
 			if (rules != null) for (rule in rules) collectRuleIssues(rule, into, keeps);
 		}
-		for (chain in [section.methodChain, section.opBoolChain, section.opAddSubChain]) if (chain != null && chainStatesIndent(chain))
+		for (chain in [
+			section.methodChain,
+			section.opBoolChain,
+			section.opAddSubChain,
+			section.opNullCoalChain
+		]) if (chain != null && chainStatesIndent(chain))
 			add(
 				into,
-				'additionalIndent on a methodChain / opBoolChain / opAddSubChain cascade (ignored: a chain wrap takes no extra indent)'
+				'additionalIndent on a methodChain / opBoolChain / opAddSubChain / opNullCoalChain cascade (ignored: a chain wrap '
+				+ 'takes no extra indent)'
 			);
 	}
 
@@ -220,6 +226,7 @@ final class HaxeFormatConfigDiagnostics {
 			section.methodChain,
 			section.opBoolChain,
 			section.opAddSubChain,
+			section.opNullCoalChain,
 			section.callParameter,
 			section.objectLiteral,
 			section.conditionWrapping,

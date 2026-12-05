@@ -371,9 +371,8 @@ final class FactsView {
 	 * the readings taking a static type at its word ask (`UncheckedConversions`); read once.
 	 */
 	public function unchecked(): UncheckedConversions {
-		final made: UncheckedConversions = _unchecked ?? new UncheckedConversions(
-			_table, FactsEscapes.inertIds(_scope.shape), _scope.shape.arrayTypeNames ?? []
-		);
+		final made: UncheckedConversions = _unchecked
+			?? new UncheckedConversions(_table, FactsEscapes.inertIds(_scope.shape), _scope.shape.arrayTypeNames ?? []);
 		_unchecked = made;
 		return made;
 	}
@@ -769,7 +768,8 @@ final class FactsView {
 	public function isMethod(owner: String, name: String): Bool {
 		return _table.type(CompilerFacts.baseId(owner))?.fields.exists(f ->
 			f.name == name && f.kinds.exists(k -> FactKinds.METHOD_KINDS.contains(k))
-		) ?? false;
+		)
+			?? false;
 	}
 
 	/** Whether a call of `target` converts its argument to a string (`ExecutionShape.stringConversionCalls`). */

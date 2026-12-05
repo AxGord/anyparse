@@ -1226,9 +1226,8 @@ final class WriterBodyPolicyLowering {
 	): Null<Expr> {
 		if (args == null || args.length <= LADDER_BRACED_ARG || elseFieldName == null) return null;
 		final braced: Array<String> = args.slice(LADDER_BRACED_ARG);
-		return writtenBare ?? macro anyparse.format.LoopBodyShape.headHasBareBranch(
-			value, $v{args[0]}, $v{args[1]}, $v{elseFieldName}, $v{braced}
-		);
+		return writtenBare
+			?? macro anyparse.format.LoopBodyShape.headHasBareBranch(value, $v{args[0]}, $v{args[1]}, $v{elseFieldName}, $v{braced});
 	}
 
 	/**

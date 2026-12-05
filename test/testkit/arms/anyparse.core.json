@@ -1235,6 +1235,14 @@
 			"find": "hash.update(view.subarray(0, read));",
 			"replace": "hash.update(view);",
 			"note": "a chunk is hashed whole, past the bytes the last read filled, so a file hashes otherwise than its text"
+		},
+		{
+			"name": "M-NULLCOAL-NOT-INFIX-GLUE",
+			"type": "anyparse.core.CollapsePass",
+			"method": "gluesInfixChain",
+			"find": "case Text(' && ' | ' || ' | ' ?? ' | ' + ' | ' - '): true;",
+			"replace": "case Text(' && ' | ' || ' | ' + ' | ' - '): true;",
+			"note": "a glued `??` chain is not committed by the rest-aware glue, so `return a ?? (<ternary wider than a line>)` breaks before `??` and opens the paren on the continuation line where `|| (` stays on the head line"
 		}
 	]
 }

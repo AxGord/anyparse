@@ -113,7 +113,8 @@ final class LintScopeTest extends Test {
 			removed: 1,
 			first: '+ c.hx  doc-length  m',
 			rows: ['+ c.hx  doc-length  m', '- b.hx  unused-import  m']
-		}) ?? '';
+		})
+			?? '';
 		Assert.isTrue(refusal.contains('moved 2 finding'), refusal);
 		Assert.isTrue(refusal.contains('- b.hx  unused-import'), refusal);
 		Assert.isTrue(refusal.contains('+ c.hx  doc-length'), refusal);

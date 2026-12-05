@@ -193,9 +193,8 @@ final class ExtentScanLowering {
 	/** A terminal's `@:re`, scanned in one committed pass: the end of its match at `at`, or -1. */
 	private static function terminalBody(node: ShapeNode, rule: String): Expr {
 		final pattern: String = MetaInspect.readMetaString(node, ':re') ?? fail('ExtentScan: the terminal $rule needs a @:re pattern');
-		final plan: ScanNode = RegexScanPlan.of(pattern) ?? fail(
-			'ExtentScan: the @:re of $rule needs backtracking; an extent terminal is scanned in one committed pass'
-		);
+		final plan: ScanNode = RegexScanPlan.of(pattern)
+			?? fail('ExtentScan: the @:re of $rule needs backtracking; an extent terminal is scanned in one committed pass');
 		return TerminalScanLowering.scan(plan, macro input, macro at, macro return _hit ? _p : -1);
 	}
 

@@ -47,9 +47,8 @@ final class SubstrNegativeStart extends HaxeRule implements NoAutofix {
 				final path: Array<QueryNode> = [];
 				var ctx: Null<OrderContext> = null;
 				function proved(start: QueryNode, call: QueryNode): Bool {
-					final c: OrderContext = ctx ?? OrderGuards.contextOf(
-						tree, entry.source, guards, effectsOf(entry, tree, plugin, index, text)
-					);
+					final c: OrderContext = ctx
+						?? OrderGuards.contextOf(tree, entry.source, guards, effectsOf(entry, tree, plugin, index, text));
 					ctx = c;
 					return OrderGuards.provesNonNegative(start, path.concat([call]), c);
 				}
@@ -126,9 +125,8 @@ final class SubstrNegativeStart extends HaxeRule implements NoAutofix {
 				idx != null && call.kind == shape.callKind && StdlibPurity.isEffectFreeCallee(call, tree, shape, types, idx);
 			},
 			immutable: receiver -> {
-				final read: Null<(QueryNode) -> Null<String>> = typeOf ?? CheckScan.typeNominalResolver(
-					entry.source, plugin, tree, entry.file, index()
-				);
+				final read: Null<(QueryNode) -> Null<String>> = typeOf
+					?? CheckScan.typeNominalResolver(entry.source, plugin, tree, entry.file, index());
 				typeOf = read;
 				text != null && read != null && read(receiver) == text;
 			}

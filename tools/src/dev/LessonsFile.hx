@@ -194,9 +194,9 @@ final class LessonsFile {
 		if (shape != null) return Triage(shape);
 		final taken: Null<QueueLine> = world.queue.find(line -> line.id == lesson.id);
 		if (taken != null) return taken.text == composed(lesson) ? Already : Triage('the id is taken by another line (${taken.status})');
-		final why: Null<String> = touchesProblem(lesson.touches, world.repo) ?? namesProblem(lesson, world.names) ?? duplicateProblem(
-			lesson, world.queue
-		);
+		final why: Null<String> = touchesProblem(lesson.touches, world.repo)
+			?? namesProblem(lesson, world.names)
+			?? duplicateProblem(lesson, world.queue);
 		if (why != null) return Triage(why);
 		return fileable(lesson.kind) ? Admit : Triage('class ${lesson.kind} is the parent\'s to file');
 	}

@@ -1385,7 +1385,7 @@
 			"name": "M-PATCH-SPLICED-DOC-OPENING-UNREAD",
 			"type": "anyparse.query.Patch",
 			"method": "splicedDocEnd",
-			"find": "final tok: Null<{ from: Int, to: Int, isLine: Bool }> = starting ?? comments.find(t ->\n\tt.from < from && from <= t.to && isDocBlock(source, t)\n);",
+			"find": "final tok: Null<{ from: Int, to: Int, isLine: Bool }> = starting\n\t\t\t?? comments.find(t -> t.from < from && from <= t.to && isDocBlock(source, t));",
 			"replace": "final tok: Null<{ from: Int, to: Int, isLine: Bool }> = starting;",
 			"note": "a doc whose opening another pair rewrote is no longer found by the token its moved start falls inside, so the arithmetic end lands past the second pair's replacement and a declaration that pair inserts under the doc takes it at rc 0"
 		},
@@ -7595,8 +7595,8 @@
 			"name": "M-CALLGRAPH-IMPORTED-VALUE",
 			"type": "anyparse.query.CallGraphEdges",
 			"method": "collect",
-			"find": "?? (\n\t\t\t\t\timported ? importedFunction(name, span, currentType) : null",
-			"replace": "?? (\n\t\t\t\t\tnull",
+			"find": "\n\t\t\t\t\t?? (imported ? importedFunction(name, span, currentType) : null",
+			"replace": "\n\t\t\t\t\t?? (null",
 			"note": "a static function an import binds (`import p.T.f;`, an alias, a wildcard) read as a value in another type gets no `Ref` edge, so a call of a value never admits it"
 		},
 		{
@@ -12985,8 +12985,8 @@
 			"name": "M-NOMINAL-SELECTED-VALUE",
 			"type": "anyparse.query.NominalTypes",
 			"method": "expressionNominalWalk",
-			"find": "member ?? selectedNominal(node, resolved.refs.resolvedDeclsNamed(receiver), method, false, typing)",
-			"replace": "member ?? selectedNominal(node, [], method, false, typing)",
+			"find": "member\n\t\t\t?? selectedNominal(node, resolved.refs.resolvedDeclsNamed(receiver), method, false, typing)",
+			"replace": "member\n\t\t\t?? selectedNominal(node, [], method, false, typing)",
 			"note": "a call off a value the name walk cannot type selects no signature"
 		},
 		{
