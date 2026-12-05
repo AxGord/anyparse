@@ -519,6 +519,13 @@ class PreferMapTypeCheckTest extends Test {
 		Assert.equals(0, CheckFixture.fixOf(new PreferMapType(), src, found, refusing).length);
 	}
 
+	/** A nominal character is one of a dotted type path: an ASCII letter, digit, underscore or dot. */
+	@:access(anyparse.check.haxe.types.PreferMapType)
+	public function testANominalCharIsADottedPathCharacter(): Void {
+		for (c in ['a'.code, 'Z'.code, '0'.code, '9'.code, '_'.code, '.'.code]) Assert.isTrue(PreferMapType.isNominalChar(c));
+		for (c in ['<'.code, ' '.code, '@'.code, '['.code]) Assert.isFalse(PreferMapType.isNominalChar(c));
+	}
+
 	private function imp(type: String, body: String): String {
 		return 'import haxe.ds.$type;\n$body';
 	}

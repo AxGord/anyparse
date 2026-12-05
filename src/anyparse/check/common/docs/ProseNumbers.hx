@@ -107,7 +107,7 @@ final class ProseNumbers {
 
 	/** Whether `code` is an ASCII decimal digit. */
 	public static inline function isDigit(code: Int): Bool {
-		return code >= '0'.code && code <= '9'.code;
+		return code.isDigit();
 	}
 
 	/** Whether `code` separates a number from its decimal group, in either convention. */
@@ -222,7 +222,7 @@ final class ProseNumbers {
 
 	/** `code` as its lower-case self, for the ASCII letters every marker is written in. */
 	private static inline function lowered(code: Int): Int {
-		return code >= 'A'.code && code <= 'Z'.code ? code + ('a'.code - 'A'.code) : code;
+		return code.isUpper() ? code + ('a'.code - 'A'.code) : code;
 	}
 
 	/** Where the prose word at `at` ends — letters, digits, and the hyphen or apostrophe inside a word. */

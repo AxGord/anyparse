@@ -3,6 +3,8 @@ package anyparse.check.common.docs;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.SymbolIndex;
 
+using anyparse.util.Strings;
+
 /**
  * One tag section of a doc comment: the tag's `name`, the byte span reported as the
  * violation (`from` at the `@`, `to` at the end of the section's last line), and the
@@ -103,11 +105,6 @@ final class EmptyDocTag extends RuleBase {
 	/** Whether the line's bare content opens a tag. */
 	private static inline function opensTag(source: String, line: Span): Bool {
 		return tagName(source, bareFrom(source, line), line.to) != null;
-	}
-
-	/** Whether code unit `c` is an ASCII letter. */
-	private static inline function isLetter(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code);
 	}
 
 	/** Scan every doc comment in `source`, flagging each content-free tag section. */
@@ -257,7 +254,7 @@ final class EmptyDocTag extends RuleBase {
 	private static function tagName(source: String, bare: Int, to: Int): Null<String> {
 		if (bare >= to || source.fastCodeAt(bare) != '@'.code) return null;
 		var i: Int = bare + 1;
-		while (i < to && isLetter(source.fastCodeAt(i))) i++;
+		while (i < to && source.fastCodeAt(i).isLetter()) i++;
 		final terminated: Bool = i >= to || SourceText.isSpace(source.fastCodeAt(i));
 		return i > bare + 1 && terminated ? source.substring(bare + 1, i) : null;
 	}

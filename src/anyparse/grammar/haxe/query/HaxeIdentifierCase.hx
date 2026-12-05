@@ -148,11 +148,6 @@ final class HaxeIdentifierCase {
 		return core == null ? null : core.charAt(0).toUpperCase() + core.substr(1);
 	}
 
-	/** Whether `c` is an ASCII decimal digit. */
-	private static inline function isDigit(c: Int): Bool {
-		return c >= '0'.code && c <= '9'.code;
-	}
-
 	/**
 	 * The camelCase core both `snakeToCamel` and `underscoreCamel` correct through: strip every
 	 * leading underscore, split the rest on `_`, apply `smartSegment`'s word policy per segment,
@@ -182,7 +177,7 @@ final class HaxeIdentifierCase {
 			// so only this pairing refuses. No derivable correction means the declaration stays
 			// report-only, which is what the rule already did for every multi-segment name before the
 			// split landed.
-			if (isDigit(seg.fastCodeAt(0)) && isDigit(prev.fastCodeAt(prev.length - 1))) return null;
+			if (seg.fastCodeAt(0).isDigit() && prev.fastCodeAt(prev.length - 1).isDigit()) return null;
 			buf.add(seg.charAt(0).toUpperCase() + seg.substr(1));
 		}
 		final joined: String = buf.toString();
@@ -216,14 +211,14 @@ final class HaxeIdentifierCase {
 		var i: Int = 0;
 		while (i < segment.length) {
 			final c: Int = segment.fastCodeAt(i);
-			final upper: Bool = c >= 'A'.code && c <= 'Z'.code;
+			final upper: Bool = c.isUpper();
 			final digit: Bool = i > 0 && c >= '0'.code && c <= '9'.code;
 			if (!upper && !digit) break;
 			i++;
 		}
 		if (i == 0 || i >= segment.length) return 0;
 		final next: Int = segment.fastCodeAt(i);
-		return next >= 'a'.code && next <= 'z'.code ? i : 0;
+		return next.isLower() ? i : 0;
 	}
 
 }

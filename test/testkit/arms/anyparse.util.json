@@ -110,18 +110,18 @@
 		{
 			"name": "M-UTIL-IDENT-START-CAPITAL-Z",
 			"type": "anyparse.util.Strings",
-			"method": "isIdentStart",
+			"method": "isLetter",
 			"find": "c <= 'Z'.code",
 			"replace": "c < 'Z'.code",
-			"note": "a capital Z does not start an identifier"
+			"note": "a capital Z is no letter, so it does not start an identifier"
 		},
 		{
 			"name": "M-UTIL-IDENT-CHAR-DIGIT",
 			"type": "anyparse.util.Strings",
-			"method": "isIdentChar",
+			"method": "isDigit",
 			"find": "c <= '9'.code",
 			"replace": "c <= '8'.code",
-			"note": "the digit nine does not continue an identifier"
+			"note": "the digit nine is no digit, so it does not continue an identifier"
 		},
 		{
 			"name": "M-UTIL-IDENTIFIER-START",
@@ -746,6 +746,22 @@
 			"find": "if (firstSighting(key(x), strings, ints, others)) x",
 			"replace": "x",
 			"note": "every element is kept, repeats of a key included"
+		},
+		{
+			"name": "M-UTIL-UPPER-FIRST",
+			"type": "anyparse.util.Strings",
+			"method": "isUpper",
+			"find": "c >= 'A'.code",
+			"replace": "c > 'A'.code",
+			"note": "a capital A is no uppercase letter"
+		},
+		{
+			"name": "M-UTIL-LOWER-LAST",
+			"type": "anyparse.util.Strings",
+			"method": "isLower",
+			"find": "c <= 'z'.code",
+			"replace": "c < 'z'.code",
+			"note": "a small z is no lowercase letter"
 		}
 	]
 }

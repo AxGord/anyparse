@@ -3,6 +3,8 @@ package anyparse.check.common.types;
 import anyparse.query.Refs;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 
+using anyparse.util.Strings;
+
 /** Resolved kind sets + config-independent names threaded through the walk, built once per run. */
 typedef DynCtx = {
 
@@ -85,7 +87,7 @@ final class DynamicShape {
 	 * Whether `c` is an identifier character - the class both nominal-name proofs and the whole-word scan cut on.
 	 */
 	public static inline function isWordChar(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code) || c == '_'.code;
+		return c.isLetter() || c.isDigit() || c == '_'.code;
 	}
 
 	/** The smallest node whose kind is in `kinds` and whose span contains `span`, or null. */

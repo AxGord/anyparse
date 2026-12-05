@@ -1,5 +1,6 @@
 package anyparse.query.graph;
 
+using anyparse.util.Strings;
 using Lambda;
 
 import anyparse.util.Compare;
@@ -285,7 +286,7 @@ final class CodeGraph {
 	}
 
 	private static inline function isAlphanumeric(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code);
+		return c.isLetter() || c.isDigit();
 	}
 
 	/** Add `value` to the list `key` names in `lists`, opening the list when there is none. */

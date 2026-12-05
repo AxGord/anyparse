@@ -8,6 +8,7 @@ import anyparse.query.SourceComments.CommentTok;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /** One walk's seams, plus the comment tokens and directives `commentsOf` / `directivesOf` scan on first need. */
@@ -121,7 +122,7 @@ final class OrphanContinuation {
 	}
 
 	private static inline function isWordChar(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code) || c == '_'.code;
+		return c.isLetter() || c.isDigit() || c == '_'.code;
 	}
 
 	/**

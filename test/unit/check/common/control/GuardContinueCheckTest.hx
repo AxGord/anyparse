@@ -713,6 +713,14 @@ class GuardContinueCheckTest extends Test {
 		);
 	}
 
+	/** A word code is an ASCII letter, digit or underscore; a null code (out of range) is a boundary. */
+	@:access(anyparse.check.common.control.GuardContinue)
+	public function testAWordCodeIsAnAsciiLetterDigitOrUnderscore(): Void {
+		for (c in ['a'.code, 'z'.code, 'A'.code, 'Z'.code, '0'.code, '9'.code, '_'.code]) Assert.isTrue(GuardContinue.isWordCode(c));
+		for (c in ['-'.code, '.'.code, '@'.code, '['.code, '`'.code]) Assert.isFalse(GuardContinue.isWordCode(c));
+		Assert.isFalse(GuardContinue.isWordCode(null));
+	}
+
 	// --- helpers -------------------------------------------------------------------
 
 	private function wrap(loopCode: String): String {

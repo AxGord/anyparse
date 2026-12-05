@@ -305,10 +305,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 
 	/** Whether `c` continues a dotted type-reference token — a letter, digit, `_` or `.`. */
 	private static inline function isNominalPart(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code)
-			|| (c >= 'A'.code && c <= 'Z'.code)
-			|| (c >= '0'.code && c <= '9'.code)
-			|| c == '_'.code || c == '.'.code;
+		return c.isLetter() || c.isDigit() || c == '_'.code || c == '.'.code;
 	}
 
 	/** `edit` appended to `edits` unless it is null. */
@@ -932,7 +929,7 @@ final class ExplicitType extends RuleBase implements OracleAssisted {
 			final token: String = typeText.substring(start, i);
 			final simple: String = SourceText.lastSegment(token);
 			final head: Int = simple.fastCodeAt(0);
-			if (head >= 'A'.code && head <= 'Z'.code && !out.contains(simple)) out.push(simple);
+			if (head.isUpper() && !out.contains(simple)) out.push(simple);
 		}
 		return out;
 	}

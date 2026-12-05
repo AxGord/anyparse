@@ -1,5 +1,6 @@
 package anyparse.query.cli;
 
+using anyparse.util.Strings;
 using Lambda;
 
 import anyparse.runtime.EditDistance;
@@ -391,9 +392,9 @@ final class CliWalk {
 		var prevLower: Bool = false;
 		for (idx in 0...s.length) {
 			final c: Int = s.fastCodeAt(idx);
-			final isLower: Bool = c >= 'a'.code && c <= 'z'.code;
-			final isUpper: Bool = c >= 'A'.code && c <= 'Z'.code;
-			final isDigit: Bool = c >= '0'.code && c <= '9'.code;
+			final isLower: Bool = c.isLower();
+			final isUpper: Bool = c.isUpper();
+			final isDigit: Bool = c.isDigit();
 			final isUnderscore: Bool = c == '_'.code;
 			if (!(isLower || isUpper || isDigit || isUnderscore)) return false;
 			if (isLower) {
@@ -459,8 +460,8 @@ final class CliWalk {
 	 */
 	private static function nudgeNameHint(cmd: String, n: String, ?widenKinds: Array<String>): String {
 		final first: Int = n.length > 0 ? n.fastCodeAt(0) : 0;
-		final isUpper: Bool = first >= 'A'.code && first <= 'Z'.code;
-		final isLower: Bool = first >= 'a'.code && first <= 'z'.code;
+		final isUpper: Bool = first.isUpper();
+		final isLower: Bool = first.isLower();
 		final leadingDot: Null<String> = CliWalk.looksLikeLeadingDotField(n);
 		final dotted: Null<Array<String>> = CliWalk.looksLikeDottedAccess(n);
 		if (leadingDot == null || (cmd != 'lit' && cmd != 'refs' && cmd != 'uses'))
@@ -488,7 +489,7 @@ final class CliWalk {
 		final lhs: String = dotted[0];
 		final rhs: String = dotted[dotted.length - 1];
 		final lhsFirst: Int = lhs.fastCodeAt(0);
-		final lhsIsUpper: Bool = lhsFirst >= 'A'.code && lhsFirst <= 'Z'.code;
+		final lhsIsUpper: Bool = lhsFirst.isUpper();
 		return lhsIsUpper
 			? ' — "$n" is a dotted access (Type.method / pkg.Module). $cmd matches leaf names / single bindings / type positions, never '
 				+ '`Type.method` shape. Try: apq search \'$n($$_)\' <dir> (call shape), apq search \'$lhs.$rhs'
@@ -600,14 +601,11 @@ final class CliWalk {
 		// produce false positives on the `obj.field` SOURCE form).
 		if (tail.indexOf('.') >= 0) return null;
 		final first: Int = tail.fastCodeAt(0);
-		final firstOk: Bool = (first >= 'a'.code && first <= 'z'.code) || (first >= 'A'.code && first <= 'Z'.code) || first == '_'.code;
+		final firstOk: Bool = first.isLetter() || first == '_'.code;
 		if (!firstOk) return null;
 		for (idx in 1...tail.length) {
 			final c: Int = tail.fastCodeAt(idx);
-			final ok: Bool = (c >= 'a'.code && c <= 'z'.code)
-				|| (c >= 'A'.code && c <= 'Z'.code)
-				|| (c >= '0'.code && c <= '9'.code)
-				|| c == '_'.code;
+			final ok: Bool = c.isLetter() || c.isDigit() || c == '_'.code;
 			if (!ok) return null;
 		}
 		return tail;
@@ -620,14 +618,11 @@ final class CliWalk {
 		for (p in parts) {
 			if (p.length == 0) return null;
 			final first: Int = p.fastCodeAt(0);
-			final firstOk: Bool = (first >= 'a'.code && first <= 'z'.code) || (first >= 'A'.code && first <= 'Z'.code) || first == '_'.code;
+			final firstOk: Bool = first.isLetter() || first == '_'.code;
 			if (!firstOk) return null;
 			for (idx in 1...p.length) {
 				final c: Int = p.fastCodeAt(idx);
-				final ok: Bool = (c >= 'a'.code && c <= 'z'.code)
-					|| (c >= 'A'.code && c <= 'Z'.code)
-					|| (c >= '0'.code && c <= '9'.code)
-					|| c == '_'.code;
+				final ok: Bool = c.isLetter() || c.isDigit() || c == '_'.code;
 				if (!ok) return null;
 			}
 		}

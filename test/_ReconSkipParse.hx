@@ -6,6 +6,7 @@ import haxe.Exception;
 import sys.FileSystem;
 import unit.grammar.haxe.HxFormatterCorpusHelpers;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -178,15 +179,12 @@ final class _ReconSkipParse { // noqa: naming
 		var i: Int = 0;
 		while (i < raw.length) {
 			final c: Int = raw.fastCodeAt(i);
-			final isIdStart: Bool = (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || c == '_'.code;
+			final isIdStart: Bool = c.isLetter() || c == '_'.code;
 			if (isIdStart) {
 				var j: Int = i + 1;
 				while (j < raw.length) {
 					final cj: Int = raw.fastCodeAt(j);
-					final isIdCont: Bool = (cj >= 'a'.code && cj <= 'z'.code)
-						|| (cj >= 'A'.code && cj <= 'Z'.code)
-						|| (cj >= '0'.code && cj <= '9'.code)
-						|| cj == '_'.code;
+					final isIdCont: Bool = cj.isLetter() || cj.isDigit() || cj == '_'.code;
 					if (!isIdCont) break;
 					j++;
 				}

@@ -767,8 +767,8 @@
 			"name": "M-OUTLINE-CONSTANT-AS-CTOR",
 			"type": "anyparse.macro.BranchOutlining",
 			"method": "isCtorName",
-			"find": "first <= 'Z'.code && name.toUpperCase() != name",
-			"replace": "first <= 'Z'.code",
+			"find": "isUpper() && name.toUpperCase() != name",
+			"replace": "isUpper()",
 			"note": "an all-capitals constant counts as a constructor, so its possibly-null value is returned through a helper"
 		},
 		{
@@ -4651,6 +4651,22 @@
 			"find": "final _nullCoal: anyparse.format.wrap.WrapRules = _mode == anyparse.format.wrap.WrapMode.NoWrap",
 			"replace": "final _nullCoal: anyparse.format.wrap.WrapRules = true",
 			"note": "every forced chain mode reaches the `??` chain, so a paren in a condition under a fill expressionWrapping breaks a `??` chain the default cascade keeps glued"
+		},
+		{
+			"name": "M-SCAN-ESCAPED-PUNCT-REFUSED",
+			"type": "anyparse.macro.RegexScanReader",
+			"method": "isPunctuation",
+			"find": "return !letterOrDigit;",
+			"replace": "return !letterOrDigit && c != '~'.code;",
+			"note": "an escaped punctuation character no longer reads as the one code it stands for, so `\\~` refuses the whole pattern; the cut spares the characters the shipped grammars escape, whose macro build would refuse them first"
+		},
+		{
+			"name": "M-SCAN-ESCAPED-WORD-CHAR-READ",
+			"type": "anyparse.macro.RegexScanReader",
+			"method": "isPunctuation",
+			"find": "return !letterOrDigit;",
+			"replace": "return true;",
+			"note": "an escaped letter or digit the reader does not know reads as that literal character instead of refusing the pattern"
 		}
 	]
 }

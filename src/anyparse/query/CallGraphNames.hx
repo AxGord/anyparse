@@ -5,6 +5,7 @@ import anyparse.query.SymbolIndex.TypeDeclInfo;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import anyparse.runtime.Span;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /** A function's parameters as its declaration writes them (`CallGraphNames.paramsOf`). */
@@ -134,7 +135,7 @@ final class CallGraphNames {
 
 	public static function isTypeLike(name: String): Bool {
 		final c: Int = name.fastCodeAt(0);
-		return c >= 'A'.code && c <= 'Z'.code;
+		return c.isUpper();
 	}
 
 	/**

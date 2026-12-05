@@ -436,7 +436,9 @@ effects), when a hole the body reads after an effect, or inside a loop repeating
 reads only where it may go unevaluated (a branch, the right of `&&` / `||` / `??`, a ternary arm, a lambda) binds
 anything but a plain value (`nonEmpty(s, len) return s != null && len > 0;` at `name != null && name.length > 0`: the
 call reads `name.length` even when `name` is null), when a comment sits in the replaced bytes or trails its last line (an
-expression site: in its own bytes only), and inside the helper's own body. A lambda's body runs where the copy's
+expression site: in its own bytes only), and inside the body of any template, its own or another's (a template's
+body is its pattern: a call of another helper there would unmake it, `isLetter` spelling the ranges `isLower` and
+`isUpper` match). A lambda's body runs where the copy's
 expression ran, so it need not be pure; it may read no local of the copy but its own parameters. That covers effects,
 not jumps: a site whose lambda body holds a `return` (the copy's leaves the site's function, the lambda's only the
 lambda), or a `break` / `continue` whose loop is outside it, is declined — `return` compiles inside a lambda, so the
@@ -445,7 +447,12 @@ oracle would keep the changed behaviour.
 The fix is `RiskyFix`: nothing proves the site's values have the helper's parameter types, a method the pattern matches
 by name may belong to another type, and a lambda loses the null narrowing a guard gave its body in the copy, so `--fix`
 applies it only under `compilerOracle` and reverts an edit whose build breaks; without an oracle the finding is
-report-only. The helper's type is spelled as the file can see it, and the import it needs rides on the call.
+report-only. The helper's type is spelled as the file can see it, and the import it needs rides on the call; a site
+inside the helper's own type calls it bare (`isLetter(c)`), with no import and no `using` of the type itself. An
+expression site that is all a pair of parentheses holds replaces them too: `o || (c >= 'A'.code && c <= 'Z'.code)` ->
+`o || c.isUpper()`, as a call needs no grouping. It does NOT drop a group that a token of the construct owning it
+abuts, such as a keyword: `cast(c >= '0'.code && c <= '9'.code)` -> `cast(c.isDigit())`, since without the group the call
+would weld onto the keyword.
 
 A helper whose module `prefer-static-extension` lists in `types` is written as an extension call instead,
 `Groups.pushUnique(configs, config)` -> `configs.pushUnique(config)`, and the `using` it needs rides on the call in place of an

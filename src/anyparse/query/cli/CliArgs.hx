@@ -6,6 +6,7 @@ import anyparse.macro.GrammarDiscovery;
 import anyparse.query.merge.StructuralMerge.MergeShape;
 import anyparse.runtime.Span;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 
 /**
@@ -371,7 +372,7 @@ final class CliArgs {
 	public static function isPosSpec(s: String): Bool {
 		if (s.length == 0) return false;
 		final c: Int = s.fastCodeAt(0);
-		return c >= '0'.code && c <= '9'.code;
+		return c.isDigit();
 	}
 
 	/**

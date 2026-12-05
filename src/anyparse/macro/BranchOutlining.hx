@@ -5,6 +5,7 @@ import haxe.macro.ComplexTypeTools;
 import haxe.macro.Expr;
 import haxe.macro.ExprTools;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /**
@@ -150,7 +151,7 @@ private final class TrialScan {
 	/** A constructor spelling: an upper-case initial and at least one lower-case letter, so `NONE`-style constants miss. */
 	private static function isCtorName(name: String): Bool {
 		final first: Int = name.charCodeAt(0) ?? 0;
-		return first >= 'A'.code && first <= 'Z'.code && name.toUpperCase() != name;
+		return first.isUpper() && name.toUpperCase() != name;
 	}
 
 }

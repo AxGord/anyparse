@@ -327,11 +327,6 @@ final class InlineConstant extends RuleBase {
 		return meta != null && (meta == seams.retainedMetaName || meta == seams.reflectedMetaName);
 	}
 
-	/** Whether `c` is an ASCII uppercase letter — the first char of a type / module name. */
-	private static inline function isUpper(c: Int): Bool {
-		return c >= 'A'.code && c <= 'Z'.code;
-	}
-
 	/** Whether `container`'s type — or anything in its supertype / interface closure — is built by a macro. */
 	private static inline function ownerIsMacroBuilt(container: QueryNode, file: String, index: SymbolIndex): Bool {
 		final owner: Null<String> = container.name;
@@ -685,7 +680,7 @@ final class InlineConstant extends RuleBase {
 				i++;
 				while (i < n && source.fastCodeAt(i).isIdentChar()) i++;
 				final token: String = source.substring(start, i);
-				if (isUpper(token.fastCodeAt(0)) && !out.contains(token)) out.push(token);
+				if (token.fastCodeAt(0).isUpper() && !out.contains(token)) out.push(token);
 			} else {
 				i++;
 			}

@@ -475,11 +475,6 @@ final class LintFixSafePass {
 		};
 	}
 
-	/** Whether the character code is an ASCII digit. */
-	private static inline function isDigit(code: Int): Bool {
-		return code >= '0'.code && code <= '9'.code;
-	}
-
 	/**
 	 * The path a diagnostic line carries: the whitespace-delimited token that ends at the
 	 * first `:<digits>:` on the line, or null when the line holds no position at all.
@@ -491,7 +486,7 @@ final class LintFixSafePass {
 			if (colon <= 0) return null;
 			from = colon + 1;
 			var scan: Int = from;
-			while (scan < line.length && isDigit(line.fastCodeAt(scan))) scan++;
+			while (scan < line.length && line.fastCodeAt(scan).isDigit()) scan++;
 			if (scan == from || line.charAt(scan) != ':') continue;
 			var start: Int = colon;
 			while (start > 0 && !line.fastCodeAt(start - 1).isSpaceOrTab()) start--;

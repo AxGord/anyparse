@@ -1,5 +1,6 @@
 package anyparse.grammar.haxe.lit;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -42,7 +43,7 @@ abstract HxIntLit(String) from String to String {
 		var i: Int = s.length;
 		while (i > 0) {
 			final c: Int = s.charCodeAt(i - 1);
-			if (c >= '0'.code && c <= '9'.code) break;
+			if (c.isDigit()) break;
 			i--;
 		}
 		final parsed: Null<Int> = Std.parseInt(s.substr(0, i));

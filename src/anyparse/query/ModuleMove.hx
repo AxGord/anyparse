@@ -602,7 +602,7 @@ final class ModuleMove {
 		final rest: String = path.substr(module.length + 1);
 		if (rest.length == 0 || rest.indexOf('.') >= 0 || !rest.isIdentifier()) return false;
 		final initial: Int = rest.fastCodeAt(0);
-		return shape.typeNamesUpperInitial != true || (initial >= 'A'.code && initial <= 'Z'.code);
+		return shape.typeNamesUpperInitial != true || initial.isUpper();
 	}
 
 	/** Every relocation of `moves` planned against the analysed set `pre`, or every reason one cannot be. */

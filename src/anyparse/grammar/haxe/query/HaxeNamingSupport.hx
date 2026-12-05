@@ -13,6 +13,7 @@ import anyparse.query.NamingPolicy.PropertyClause;
 import anyparse.query.SymbolIndex;
 import haxe.Exception;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using StringTools;
 using Lambda;
@@ -796,7 +797,7 @@ final class HaxeNamingSupport implements NamingSupport {
 		final n: Null<String> = init.name;
 		if (n == null || n.length == 0) return false;
 		final c: Int = n.fastCodeAt(0);
-		return c >= 'A'.code && c <= 'Z'.code;
+		return c.isUpper();
 	}
 
 	/**

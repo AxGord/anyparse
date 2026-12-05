@@ -1,5 +1,6 @@
 package anyparse.query;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /** One dot-separated part of a semantic version: a number, or anything `int_of_string` refuses. */
@@ -186,7 +187,7 @@ final class CondValues {
 				continue;
 			}
 			final first: Int = p.length == 0 ? 'a'.code : p.fastCodeAt(0);
-			if ((first >= '0'.code && first <= '9'.code) || first == '+'.code || first == '-'.code) return null;
+			if (first.isDigit() || first == '+'.code || first == '-'.code) return null;
 			out.push(Str(p));
 		}
 		return out;

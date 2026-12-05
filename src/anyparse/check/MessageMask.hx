@@ -1,5 +1,6 @@
 package anyparse.check;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -91,11 +92,6 @@ final class MessageMask {
 		return past < 0 ? text : text.substr(0, past);
 	}
 
-	/** Whether `code` is an ASCII decimal digit. Byte-safe: UTF-8 continuation bytes are all >= 0x80. */
-	private static inline function isDigit(code: Int): Bool {
-		return code >= '0'.code && code <= '9'.code;
-	}
-
 	/** Where the text after the first occurrence of `anchor` starts, or -1 for an absent or empty anchor. */
 	private static function tailStart(text: String, anchor: String): Int {
 		final at: Int = anchor == '' ? -1 : text.indexOf(anchor);
@@ -144,12 +140,12 @@ final class MessageMask {
 
 	/** Where the coordinate starting at `from` ends, or `from` itself when no digit starts there. */
 	private static function coordinateEnd(text: String, from: Int): Int {
-		if (from >= text.length || !isDigit(text.fastCodeAt(from))) return from;
+		if (from >= text.length || !text.fastCodeAt(from).isDigit()) return from;
 		var i: Int = from;
-		while (i < text.length && isDigit(text.fastCodeAt(i))) i++;
-		while (i + 1 < text.length && text.fastCodeAt(i) == ':'.code && isDigit(text.fastCodeAt(i + 1))) {
+		while (i < text.length && text.fastCodeAt(i).isDigit()) i++;
+		while (i + 1 < text.length && text.fastCodeAt(i) == ':'.code && text.fastCodeAt(i + 1).isDigit()) {
 			i++;
-			while (i < text.length && isDigit(text.fastCodeAt(i))) i++;
+			while (i < text.length && text.fastCodeAt(i).isDigit()) i++;
 		}
 		return i;
 	}
@@ -168,9 +164,9 @@ final class MessageMask {
 	 * ending in `:` — the second pass masked what the first had been blocked from reaching.
 	 */
 	private static function coordinateStart(text: String, to: Int): Int {
-		if (to <= 0 || !isDigit(text.fastCodeAt(to - 1))) return to;
+		if (to <= 0 || !text.fastCodeAt(to - 1).isDigit()) return to;
 		var i: Int = to;
-		while (i > 0 && isDigit(text.fastCodeAt(i - 1))) i--;
+		while (i > 0 && text.fastCodeAt(i - 1).isDigit()) i--;
 		return i;
 	}
 

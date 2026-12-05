@@ -151,8 +151,7 @@ final class ModulePathTokens {
 			}
 			final start: Int = i;
 			while (i < n && source.fastCodeAt(i).isIdentChar()) i++;
-			if ((!upperOnly || (c >= 'A'.code && c <= 'Z'.code)) && !dotBefore(source, start))
-				out.push({ name: source.substring(start, i), at: start });
+			if ((!upperOnly || c.isUpper()) && !dotBefore(source, start)) out.push({ name: source.substring(start, i), at: start });
 		}
 		return out;
 	}

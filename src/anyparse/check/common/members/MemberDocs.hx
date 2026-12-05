@@ -3,6 +3,8 @@ package anyparse.check.common.members;
 import anyparse.check.common.members.MemberSlots.OrderedMember;
 import anyparse.check.common.members.MemberSpacing.LayoutIssue;
 
+using anyparse.util.Strings;
+
 /**
  * The one answer to "which members of a container form the documented subgroup": the unconditional fields headed by a
  * doc-block comment that describes them alone. A doc that also NAMES the next same-kind field (a word of that field's
@@ -79,8 +81,8 @@ final class MemberDocs {
 		var afterLower: Bool = false;
 		for (i in 0...text.length) {
 			final code: Int = text.fastCodeAt(i);
-			final upper: Bool = code >= 'A'.code && code <= 'Z'.code;
-			final lower: Bool = (code >= 'a'.code && code <= 'z'.code) || (code >= '0'.code && code <= '9'.code);
+			final upper: Bool = code.isUpper();
+			final lower: Bool = code.isLower() || code.isDigit();
 			if (!upper && !lower) {
 				if (word != '') out.push(word.toLowerCase());
 				word = '';

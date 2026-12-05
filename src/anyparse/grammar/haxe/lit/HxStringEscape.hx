@@ -1,5 +1,6 @@
 package anyparse.grammar.haxe.lit;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -201,7 +202,7 @@ final class HxStringEscape {
 
 	/** `code`'s value as a hexadecimal digit, or -1 when it is not one. */
 	private static function hexDigit(code: Int): Int {
-		return if (code >= '0'.code && code <= '9'.code)
+		return if (code.isDigit())
 			code - '0'.code
 		else if (code >= 'a'.code && code <= 'f'.code)
 			code - 'a'.code + HEX_LETTER_BASE

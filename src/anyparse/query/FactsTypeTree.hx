@@ -1,5 +1,6 @@
 package anyparse.query;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /**
@@ -122,13 +123,7 @@ final class FactsTypeTree {
 		final start: Int = _pos;
 		while (_pos < _text.length) {
 			final c: Int = _text.fastCodeAt(_pos);
-			if (
-				!(
-					c == '.'.code || c == '_'.code || (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code)
-					|| (c >= '0'.code && c <= '9'.code)
-				)
-			)
-				break;
+			if (!(c == '.'.code || c == '_'.code || c.isLower() || c.isUpper() || c.isDigit())) break;
 			_pos++;
 		}
 		return _text.substring(start, _pos);

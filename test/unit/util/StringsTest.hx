@@ -1,5 +1,6 @@
 package unit.util;
 
+using Lambda;
 using anyparse.util.Strings;
 using StringTools;
 
@@ -434,8 +435,37 @@ final class StringsTest extends Test {
 		Assert.equals(4, 'a\r\nb'.lineEnd(3));
 	}
 
+	/** Each ASCII class holds both ends of its range and nothing beside them; a letter is either case. */
+	@:pin('control')
+	@:killer('M-UTIL-UPPER-FIRST')
+	public function testTheUppercaseRangeHoldsBothEnds(): Void {
+		Assert.isTrue(holdsAll('AZ', Strings.isUpper));
+		Assert.isFalse(holdsAny('@[a', Strings.isUpper));
+		Assert.isTrue(holdsAll('Az', Strings.isLetter));
+		Assert.isFalse(holdsAny('0_@[`{', Strings.isLetter));
+	}
+
+	@:pin('control')
+	@:killer('M-UTIL-LOWER-LAST')
+	public function testTheLowercaseRangeHoldsBothEnds(): Void {
+		Assert.isTrue(holdsAll('az', Strings.isLower));
+		Assert.isFalse(holdsAny('`{Z', Strings.isLower));
+		Assert.isTrue(holdsAll('09', Strings.isDigit));
+		Assert.isFalse(holdsAny('/:a', Strings.isDigit));
+	}
+
 	private static function closing(text: String, open: Int): Int {
 		return Strings.closingBrace(text.length, k -> text.charCodeAt(k), open);
+	}
+
+	/** Whether every character of `chars` is of the class `is`. */
+	private static function holdsAll(chars: String, is: Int -> Bool): Bool {
+		return [ for (i in 0...chars.length) chars.fastCodeAt(i) ].foreach(is);
+	}
+
+	/** Whether some character of `chars` is of the class `is`. */
+	private static function holdsAny(chars: String, is: Int -> Bool): Bool {
+		return [ for (i in 0...chars.length) chars.fastCodeAt(i) ].exists(is);
 	}
 
 }

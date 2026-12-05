@@ -4017,6 +4017,40 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "PH-EXPRESSION-KEYWORD-GROUP-STAYS",
+			"note": "prefer-helper expression templates under the oracle: the group `cast` abuts stays around the call (`cast(Chars.isDigit(c))`, never `castChars.isDigit(c)`), and the sibling site in the same file still drops its group (`b || Chars.isDigit(c)`): 1 file applied",
+			"argv": [
+				"hxq",
+				"lint",
+				"util",
+				"app",
+				"--rule",
+				"prefer-helper",
+				"--fix",
+				"--dry-run"
+			],
+			"files": {
+				"app/User.hx": "package app;\n\nclass User {\n\tstatic function f(c:Int):Bool {\n\t\tvar b:Bool = cast(c >= \"0\".code && c <= \"9\".code);\n\t\treturn b || (c >= \"0\".code && c <= \"9\".code);\n\t}\n}\n",
+				"util/Chars.hx": "package util;\n\nclass Chars {\n\t@:preferHelper\n\tpublic static function isDigit(c:Int):Bool\n\t\treturn c >= \"0\".code && c <= \"9\".code;\n}\n",
+				"apq.json": "{\"compilerOracle\":[{\"hxml\":\"build.hxml\",\"dir\":\".\"}],\"rules\":{\"prefer-helper\":{\"marker\":\"@:preferHelper\"}}}\n",
+				"build.hxml": "-cp .\napp.User\nutil.Chars\n--no-output\n-js out.js\n"
+			},
+			"compile": {
+				"args": [
+					"build.hxml"
+				]
+			},
+			"expect": {
+				"exit": 0,
+				"out": "97127344a412ce3d",
+				"err": "06f95f0760fe875c",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				]
+			}
 		}
 	]
 }

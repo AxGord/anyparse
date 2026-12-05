@@ -66,10 +66,13 @@ private typedef Template = {
 
 	final pattern: Pattern;
 
-	/** Where the helper is declared: its own body is never a site. */
+	/** Where the helper is declared: no template's body is a site. */
 	final file: String;
 
 	final span: Span;
+
+	/** The declaring type's span: a site inside it calls the helper bare, as its own type sees it. */
+	final home: Span;
 
 	/** False when the helper cannot be an extension: `@:noUsing`, or no parameter to be the receiver. */
 	final extensible: Bool;
@@ -123,6 +126,12 @@ private typedef SiteCtx = {
 	/** Null unless a helper of the file's scope sits in a module the project spells as extension calls. */
 	final extension: Null<ExtensionCtx>;
 
+	/**
+	 * The spans of the templates declared in this file. No site lies in one: a helper's body is the pattern itself, and a
+	 * call of another helper there would unmake the template, since a body may read no name but its own.
+	 */
+	final bodies: Array<Span>;
+
 }
 
 /** The project's choice of the extension spelling: the modules (`prefer-static-extension` `types`) and whether a `using` may be added. */
@@ -149,6 +158,9 @@ private typedef Spelling = {
 
 	/** Why a helper of a listed module stayed qualified; null when the module is not listed or the call is an extension. */
 	final note: Null<String>;
+
+	/** `member(args)`: the site lies in the helper's own type, which needs neither its name nor a `using` of itself. */
+	final bare: Bool;
 
 }
 
@@ -181,6 +193,9 @@ private typedef Seams = {
 	final valueReturnKinds: Array<String>;
 	final functionKinds: Array<String>;
 	final lambdaKinds: Array<String>;
+
+	/** The grouping kind: an expression site that is all a group holds replaces the group, since a call needs none. */
+	final parenKind: Null<String>;
 
 	/**
 	 * The jumps a lambda hole's binding may not hold: in the lambda a `return` leaves the
@@ -328,13 +343,16 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		final imports: ImportGroups = printer.importGroups();
 		// The sites that need a `using` share one group with its insert, as a qualified site shares one with its import.
 		final usingGroup: Int = imports.edits.length;
-		final edits: Array<GroupedEdit> = [
-			for (i => site in sites) {
-				span: site.span,
-				text: texts[i],
-				group: site.spelling.extension ? (site.spelling.needsUsing ? usingGroup : null) : imports.groupOf(site.template.typePath)
-			}
-		];
+		final edits: Array<GroupedEdit> = [ for (i => site in sites) {
+			span: site.span,
+			text: texts[i],
+			group: if (site.spelling.extension)
+				site.spelling.needsUsing ? usingGroup : null
+			else if (site.spelling.bare)
+				null
+			else
+				imports.groupOf(site.template.typePath)
+		} ];
 		final header: UsingHeader = UsingScan.headerOf(root, source, plugin, resolved.fileInfo(file));
 		final usingInsert: Null<Array<GroupedEdit>> = usingInsertOf(sites, header, usingGroup);
 		return usingInsert == null ? [] : edits.concat(imports.edits).concat(usingInsert);
@@ -361,7 +379,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		) {
 			final typePath: String = SymbolIndex.typePath({ file: info, type: type });
 			final problems: Array<String> = [];
-			final template: Null<Template> = templateOf(info.file, typePath, member, index, plugin, seams, problems);
+			final template: Null<Template> = templateOf(info.file, typePath, type.span, member, index, plugin, seams, problems);
 			if (template != null) out.push(template);
 			for (p in problems) ConfiguredTypes.warn(_configNotes, RULE_ID, '$typePath.${member.name} is no template: $p');
 		}
@@ -375,9 +393,13 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 
 	/** The helper call replacing `site`: a bare expression, a statement, or the helper's own closing return spelled around it. */
 	private static function callText(site: Site, printer: TypeRefPrinter): String {
-		final call: String = site.spelling.extension
-			? extensionCall(site)
-			: '${printer.print(site.template.typePath).text}.${site.template.member}(${site.args.join(', ')})';
+		final args: String = site.args.join(', ');
+		final call: String = if (site.spelling.extension)
+			extensionCall(site)
+		else if (site.spelling.bare)
+			'${site.template.member}($args)'
+		else
+			'${printer.print(site.template.typePath).text}.${site.template.member}($args)';
 		if (site.template.expression) return call;
 		final exit: Null<Exit> = site.template.exit;
 		return exit == null ? '$call;' : exit.head + call + exit.tail;
@@ -385,7 +407,8 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 
 	/** `member`'s body as a template, or null with the reason in `problems`. */
 	private static function templateOf(
-		file: String, typePath: String, member: MemberInfo, index: SymbolIndex, plugin: GrammarPlugin, seams: Seams, problems: Array<String>
+		file: String, typePath: String, home: Span, member: MemberInfo, index: SymbolIndex, plugin: GrammarPlugin, seams: Seams,
+		problems: Array<String>
 	): Null<Template> {
 		final source: Null<String> = index.sourceOf(file);
 		final root: Null<QueryNode> = source == null ? null : ParseGate.parseOrNull(plugin, source);
@@ -421,6 +444,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			pattern: pattern,
 			file: file,
 			span: declSpan,
+			home: home,
 			extensible: isExtensible(member, params, scan.calls)
 		};
 		problems.push('its body is no pattern');
@@ -659,14 +683,18 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			regions: ElementSpan.lazyRegions(source, plugin),
 			seams: seams,
 			plugin: plugin,
-			extension: extensionOf(templates, options, root, source, file, index, plugin)
+			extension: extensionOf(templates, options, root, source, file, index, plugin),
+			bodies: [ for (t in templates) if (t.file == file) t.span ]
 		};
 		final found: Array<Site> = [];
 		for (template in templates) for (m in Matcher.search(template.pattern, root)) {
 			final site: Null<Site> = siteOf(m, template, ctx);
 			if (site != null) found.push(site);
 		}
-		found.sort((a, b) -> Compare.compareInt(a.span.from, b.span.from));
+		// At one start the longer site wins: an inner copy's group starts where the outer template's copy does.
+		found.sort(
+			(a, b) -> a.span.from == b.span.from ? Compare.compareInt(b.span.to, a.span.to) : Compare.compareInt(a.span.from, b.span.from)
+		);
 		final out: Array<Site> = [];
 		var lastTo: Int = -1;
 		for (site in found) if (site.span.from >= lastTo) {
@@ -678,8 +706,8 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 
 	/** The site `m` is, or null when one of the gates on the type doc refuses it. */
 	private static function siteOf(m: Match, template: Template, ctx: SiteCtx): Null<Site> {
-		final span: Span = m.span;
-		if (ctx.file == template.file && span.from >= template.span.from && span.to <= template.span.to) return null;
+		final span: Span = template.expression ? groupSpan(m.node, m.span, ctx) : m.span;
+		if (ctx.bodies.exists(body -> span.from >= body.from && span.to <= body.to)) return null;
 		final replacedTo: Int = template.expression ? span.to : ctx.source.lineEnd(span.to);
 		if (LexicalRegions.commentIntersects(span.from, replacedTo, ctx.regions())) return null;
 		if (template.expression && !isValuePosition(m.node, ctx)) return null;
@@ -794,6 +822,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			valueReturnKinds: shape.valueReturnKinds ?? [],
 			functionKinds: ShapeVocab.nestedFunctionKinds(shape),
 			lambdaKinds: shape.lambdaKinds ?? [],
+			parenKind: shape.parenKind,
 			escapes: {
 				loopKinds: shape.loopStatementKinds ?? [],
 				doWhileKinds: shape.doWhileLoopKinds ?? [],
@@ -831,13 +860,25 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 
 	/** `recv.member(rest)` when the project spells the helper's module as an extension and nothing says it would bind elsewhere. */
 	private static function spellingOf(template: Template, recv: Null<QueryNode>, span: Span, ctx: SiteCtx): Spelling {
+		if (ctx.file == template.file && span.from >= template.home.from && span.to <= template.home.to) return {
+			extension: false,
+			needsUsing: false,
+			note: null,
+			bare: true
+		};
 		final ext: Null<ExtensionCtx> = ctx.extension;
-		if (ext == null || !ext.modules.contains(template.typePath)) return { extension: false, needsUsing: false, note: null };
+		if (ext == null || !ext.modules.contains(template.typePath)) return {
+			extension: false,
+			needsUsing: false,
+			note: null,
+			bare: false
+		};
 		final reason: Null<String> = qualifiedReason(template, recv, span, ext, ctx);
 		return {
 			extension: reason == null,
 			needsUsing: reason == null && UsingScan.usingScopeAt(ext.header, template.typePath, [span.from]) == UsingScope.Absent,
-			note: reason
+			note: reason,
+			bare: false
 		};
 	}
 
@@ -941,6 +982,25 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			shape.ternaryKind
 		];
 		return (shape.branchKinds ?? []).concat([ for (k in operators) if (k != null) k ]);
+	}
+
+	/**
+	 * The span an expression site replaces: its own, or that of the outermost group holding nothing but it, since the call
+	 * that stands in for it is a primary expression and needs no grouping. A group that starts right where a token its owning
+	 * construct spells itself ends (`cast(…)`) stays: without its delimiters the call would weld onto that token.
+	 */
+	private static function groupSpan(node: QueryNode, span: Span, ctx: SiteCtx): Span {
+		final parenKind: Null<String> = ctx.seams.parenKind;
+		final path: Null<Array<QueryNode>> = TreePath.pathAround(ctx.root, node);
+		if (parenKind == null || path == null) return span;
+		var at: Int = path.length - 1;
+		while (at > 1 && path[at - 1].kind == parenKind) {
+			final from: Null<Int> = path[at - 1].span?.from;
+			final owner: QueryNode = path[at - 2];
+			if (from == null || (owner.kind != parenKind && owner.tokenSpans().exists(token -> token.to == from))) break;
+			at--;
+		}
+		return path[at].span ?? span;
 	}
 
 }

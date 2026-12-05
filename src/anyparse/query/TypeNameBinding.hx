@@ -11,6 +11,7 @@ import anyparse.util.Compare;
 import haxe.io.Path;
 import sys.FileSystem;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /** What one resolution tier says about a name — and, from `TypeNameBinding.tierOf`, what the whole order says. */
@@ -860,7 +861,7 @@ final class TypeNameBinding {
 		while (i < segment.length && segment.fastCodeAt(i) == '_'.code) i++;
 		if (i == segment.length) return true;
 		final c: Int = segment.fastCodeAt(i);
-		return c >= 'a'.code && c <= 'z'.code;
+		return c.isLower();
 	}
 
 	/**

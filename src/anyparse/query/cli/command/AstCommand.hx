@@ -11,6 +11,7 @@ import anyparse.util.Compare;
 import haxe.io.Path;
 import sys.FileSystem;
 
+using anyparse.util.Strings;
 using Lambda;
 
 /**
@@ -305,7 +306,7 @@ final class AstCommand implements CliCommand implements StdinDocument {
 	private static function looksLikeTypeName(s: String): Bool {
 		if (s.length == 0) return false;
 		final c: Int = s.fastCodeAt(0);
-		return c >= 'A'.code && c <= 'Z'.code && s.indexOf('/') < 0 && s.indexOf('.') < 0;
+		return c.isUpper() && s.indexOf('/') < 0 && s.indexOf('.') < 0;
 	}
 
 	/**

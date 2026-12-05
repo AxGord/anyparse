@@ -9,6 +9,7 @@ import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.GrammarPlugin;
 import anyparse.query.LexicalRegions;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -353,7 +354,7 @@ class LexicalRegionsSeamTest extends Test {
 	private static function isIdentPart(source: String, at: Int): Bool {
 		if (at < 0 || at >= source.length) return false;
 		final c: Int = source.fastCodeAt(at);
-		return c == '_'.code || (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code);
+		return c == '_'.code || c.isLower() || c.isUpper() || c.isDigit();
 	}
 	#end
 

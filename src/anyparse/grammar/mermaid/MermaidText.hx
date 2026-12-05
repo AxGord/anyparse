@@ -1,5 +1,6 @@
 package anyparse.grammar.mermaid;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -103,7 +104,7 @@ final class MermaidText {
 
 	/** Whether `c` is in Mermaid's code alphabet, the regex `\w`: a letter, a digit or `_`. */
 	private static inline function isWordChar(c: Int): Bool {
-		return (c >= '0'.code && c <= '9'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= 'a'.code && c <= 'z'.code) || c == '_'.code;
+		return c.isDigit() || c.isUpper() || c.isLower() || c == '_'.code;
 	}
 
 	/**

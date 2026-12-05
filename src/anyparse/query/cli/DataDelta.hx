@@ -5,6 +5,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.cli.DeclarationDelta;
 import anyparse.query.merge.RecordTree;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using Lambda;
 
@@ -237,7 +238,7 @@ final class DataDelta {
 		if (text.length < DIGEST_MIN) return false;
 		for (i in 0...text.length) {
 			final code: Int = text.fastCodeAt(i);
-			if (!((code >= '0'.code && code <= '9'.code) || (code >= 'a'.code && code <= 'f'.code))) return false;
+			if (!(code.isDigit() || (code >= 'a'.code && code <= 'f'.code))) return false;
 		}
 		return true;
 	}

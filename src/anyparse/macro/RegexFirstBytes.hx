@@ -1,5 +1,6 @@
 package anyparse.macro;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using StringTools;
 
@@ -371,7 +372,7 @@ final class RegexFirstBytes {
 	 * identity escape and answers its own character.
 	 */
 	private static function isWordChar(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code);
+		return c.isLetter() || c.isDigit();
 	}
 
 }

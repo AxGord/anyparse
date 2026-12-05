@@ -12,6 +12,8 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TypeResolver;
 import anyparse.query.TypeSyntax;
 
+using anyparse.util.Strings;
+
 /**
  * One concrete-map reference the rule found: the span to report, the message that carries the
  * verdict, and the edits that rewrite it. An empty `edits` array is a REPORT-ONLY finding — the
@@ -613,10 +615,7 @@ final class PreferMapType extends HaxeRule implements RiskyFix implements Groupe
 
 	/** Whether `code` may appear in a plain nominal type reference — an identifier character or the path `.`. */
 	private static function isNominalChar(code: Int): Bool {
-		return code == '.'.code || code == '_'.code
-			|| (code >= 'a'.code && code <= 'z'.code)
-			|| (code >= 'A'.code && code <= 'Z'.code)
-			|| (code >= '0'.code && code <= '9'.code);
+		return code == '.'.code || code == '_'.code || code.isLower() || code.isUpper() || code.isDigit();
 	}
 
 	/**

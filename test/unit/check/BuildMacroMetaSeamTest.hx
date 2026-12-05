@@ -11,6 +11,7 @@ import sys.FileSystem;
 import sys.io.File;
 import unit.cli.CliFixture;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using StringTools;
 
@@ -473,10 +474,7 @@ class BuildMacroMetaSeamTest extends Test {
 		var i: Int = 2;
 		while (i < content.length) {
 			final c: Int = content.charCodeAt(i) ?? 0;
-			final part: Bool = c == '_'.code || c == '.'.code
-				|| (c >= 'a'.code && c <= 'z'.code)
-				|| (c >= 'A'.code && c <= 'Z'.code)
-				|| (c >= '0'.code && c <= '9'.code);
+			final part: Bool = c == '_'.code || c == '.'.code || c.isLower() || c.isUpper() || c.isDigit();
 			if (!part) break;
 			i++;
 		}

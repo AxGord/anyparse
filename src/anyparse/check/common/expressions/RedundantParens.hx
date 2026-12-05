@@ -570,7 +570,7 @@ final class RedundantParens extends RuleBase implements ConfigAware implements Q
 
 	/** Whether `c` is an identifier or number character — one a neighbouring token can lex into. */
 	private static inline function isWordChar(c: Int): Bool {
-		return c == '_'.code || (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code);
+		return c == '_'.code || c.isLower() || c.isUpper() || c.isDigit();
 	}
 
 	/** Whether `c` is a character operators are spelled from, which the lexer reads greedily. */

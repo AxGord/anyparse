@@ -82,7 +82,7 @@ final class SourceText {
 	 */
 	public static inline function isUpperInitial(s: String): Bool {
 		final c: Int = s.fastCodeAt(0);
-		return c >= 'A'.code && c <= 'Z'.code;
+		return c.isUpper();
 	}
 
 	/** Is `c` an ASCII space / tab / newline / carriage return? */
@@ -293,7 +293,7 @@ final class SourceText {
 		var current: StringBuf = new StringBuf();
 		for (i in 0...name.length) {
 			final code: Int = name.fastCodeAt(i);
-			if (code == '_'.code || (isUpperCode(code) && current.length > 0 && opensWord(name, i))) {
+			if (code == '_'.code || (code.isUpper() && current.length > 0 && opensWord(name, i))) {
 				if (current.length > 0) segments.push(current.toString());
 				current = new StringBuf();
 			}
@@ -314,8 +314,8 @@ final class SourceText {
 	 */
 	public static function lowerCamel(name: String): String {
 		var run: Int = 0;
-		while (run < name.length && isUpperCode(name.fastCodeAt(run))) run++;
-		final wordOpensAtRunEnd: Bool = run > 1 && run < name.length && isLowerCode(name.fastCodeAt(run));
+		while (run < name.length && name.fastCodeAt(run).isUpper()) run++;
+		final wordOpensAtRunEnd: Bool = run > 1 && run < name.length && name.fastCodeAt(run).isLower();
 		final cut: Int = wordOpensAtRunEnd ? run - 1 : run;
 		return name.substr(0, cut).toLowerCase() + name.substr(cut);
 	}
@@ -446,20 +446,11 @@ final class SourceText {
 		return (at == 0 || !head.fastCodeAt(at - 1).isIdentChar()) && (after >= head.length || !head.fastCodeAt(after).isIdentChar());
 	}
 
-	private static inline function isUpperCode(code: Int): Bool {
-		return code >= 'A'.code && code <= 'Z'.code;
-	}
-
-	/** An ASCII lower-case letter. */
-	private static inline function isLowerCode(code: Int): Bool {
-		return code >= 'a'.code && code <= 'z'.code;
-	}
-
 	/** True when the capital at `at` OPENS a word: it follows a non-capital, or it closes an acronym run before a new word. */
 	private static function opensWord(name: String, at: Int): Bool {
-		if (!isUpperCode(name.fastCodeAt(at - 1))) return true;
+		if (!name.fastCodeAt(at - 1).isUpper()) return true;
 		final next: Int = at + 1 < name.length ? name.fastCodeAt(at + 1) : 0;
-		return isLowerCode(next);
+		return next.isLower();
 	}
 
 }

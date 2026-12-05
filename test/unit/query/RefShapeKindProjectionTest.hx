@@ -11,6 +11,7 @@ import haxe.ds.StringMap;
 import sys.FileSystem;
 import sys.io.File;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using StringTools;
 using Lambda;
@@ -1719,12 +1720,11 @@ final class RefShapeKindProjectionTest extends Test {
 	private static function isNameShaped(text: String): Bool {
 		if (text.length == 0) return false;
 		final head: Int = text.fastCodeAt(0);
-		if (!((head >= 'a'.code && head <= 'z'.code) || (head >= 'A'.code && head <= 'Z'.code) || head == '_'.code)) return false;
+		if (!(head.isLetter() || head == '_'.code)) return false;
 		for (i in 0...text.length) {
 			final c: Int = text.fastCodeAt(i);
-			final ok: Bool = (c >= 'a'.code && c <= 'z'.code)
-				|| (c >= 'A'.code && c <= 'Z'.code)
-				|| (c >= '0'.code && c <= '9'.code)
+			final ok: Bool = c.isLetter()
+				|| c.isDigit()
 				|| c == '_'.code || c == '.'.code || c == '<'.code || c == '>'.code || c == ','.code;
 			if (!ok) return false;
 		}

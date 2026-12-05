@@ -6,6 +6,7 @@ import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.runtime.LineIndex;
 import anyparse.runtime.Span;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 
 /** One declaration `OwnerIndex` ranks: a type or one of its members, with what its doc comment says. */
@@ -403,19 +404,7 @@ final class OwnerIndex {
 	}
 
 	private static inline function isWordCode(code: Int): Bool {
-		return isUpper(code) || isLower(code) || isDigit(code);
-	}
-
-	private static inline function isUpper(code: Int): Bool {
-		return code >= 'A'.code && code <= 'Z'.code;
-	}
-
-	private static inline function isLower(code: Int): Bool {
-		return code >= 'a'.code && code <= 'z'.code;
-	}
-
-	private static inline function isDigit(code: Int): Bool {
-		return code >= '0'.code && code <= '9'.code;
+		return code.isUpper() || code.isLower() || code.isDigit();
 	}
 
 	/**
@@ -453,9 +442,9 @@ final class OwnerIndex {
 			final before: Int = word.fastCodeAt(k - 1);
 			final here: Int = word.fastCodeAt(k);
 			final next: Int = k + 1 < word.length ? word.fastCodeAt(k + 1) : 0;
-			final lowerToUpper: Bool = !isUpper(before) && isUpper(here);
-			final acronymEnd: Bool = isUpper(before) && isUpper(here) && isLower(next);
-			final digitEdge: Bool = isDigit(before) != isDigit(here);
+			final lowerToUpper: Bool = !before.isUpper() && here.isUpper();
+			final acronymEnd: Bool = before.isUpper() && here.isUpper() && next.isLower();
+			final digitEdge: Bool = before.isDigit() != here.isDigit();
 			if (!lowerToUpper && !acronymEnd && !digitEdge) continue;
 			pushTerm(word.substring(start, k), out);
 			start = k;

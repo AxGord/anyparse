@@ -5,6 +5,7 @@ import haxe.macro.Context;
 import haxe.macro.ExprTools;
 #end
 
+using anyparse.util.Strings;
 using Lambda;
 
 import anyparse.util.Compare;
@@ -132,7 +133,7 @@ final class RuleDiscovery {
 	/** Whether the file name `entry` names a module: a module name opens with an upper-case letter, which `import.hx` does not. */
 	private static function isModuleName(entry: String): Bool {
 		final first: Int = entry.charCodeAt(0) ?? 0;
-		return first >= 'A'.code && first <= 'Z'.code;
+		return first.isUpper();
 	}
 
 	#if macro

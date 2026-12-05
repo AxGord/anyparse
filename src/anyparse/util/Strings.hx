@@ -23,6 +23,33 @@ final class Strings {
 		return c == ' '.code || c == '\t'.code;
 	}
 
+	/** Whether the character code `c` is an ASCII decimal digit, `0` to `9`. */
+	@:preferHelper
+	public static inline function isDigit(c: Int): Bool {
+		return c >= '0'.code && c <= '9'.code;
+	}
+
+	/** Whether the character code `c` is an ASCII uppercase letter, `A` to `Z`. */
+	@:preferHelper
+	public static inline function isUpper(c: Int): Bool {
+		return c >= 'A'.code && c <= 'Z'.code;
+	}
+
+	/** Whether the character code `c` is an ASCII lowercase letter, `a` to `z`. */
+	@:preferHelper
+	public static inline function isLower(c: Int): Bool {
+		return c >= 'a'.code && c <= 'z'.code;
+	}
+
+	/**
+	 * Whether the character code `c` is an ASCII letter of either case. The ranges are spelled out, not called, so the body
+	 * stays a template the copies of the same disjunction match.
+	 */
+	@:preferHelper
+	public static inline function isLetter(c: Int): Bool {
+		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code);
+	}
+
 	/**
 	 * Start offset of the line holding `at`, where a position on a `\n`
 	 * belongs to the line that ends there; `at` is clamped to the text.
@@ -69,12 +96,12 @@ final class Strings {
 
 	/** Whether `c` can start an ASCII identifier: a letter or `_`. */
 	public static function isIdentStart(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || c == '_'.code;
+		return isLetter(c) || c == '_'.code;
 	}
 
 	/** Whether `c` can continue an ASCII identifier: an identifier start or a digit. */
 	public static function isIdentChar(c: Int): Bool {
-		return isIdentStart(c) || (c >= '0'.code && c <= '9'.code);
+		return isIdentStart(c) || isDigit(c);
 	}
 
 	/** Whether `text` is one non-empty ASCII identifier. */

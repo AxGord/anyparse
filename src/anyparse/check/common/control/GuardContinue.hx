@@ -15,6 +15,7 @@ import anyparse.query.NodeShape;
 import anyparse.query.OccurrenceScan;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
+import anyparse.util.Strings;
 
 using StringTools;
 
@@ -617,12 +618,7 @@ final class GuardContinue extends RuleBase {
 
 	/** Whether `code` is an identifier character; a null code (out of range) is a boundary, not a word character. */
 	private static function isWordCode(code: Null<Int>): Bool {
-		return code != null && (
-			(code >= '0'.code && code <= '9'.code)
-			|| (code >= 'A'.code && code <= 'Z'.code)
-			|| (code >= 'a'.code && code <= 'z'.code)
-			|| code == '_'.code
-		);
+		return code != null && (Strings.isDigit(code) || Strings.isUpper(code) || Strings.isLower(code) || code == '_'.code);
 	}
 
 	/**

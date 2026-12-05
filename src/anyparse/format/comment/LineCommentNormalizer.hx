@@ -2,6 +2,7 @@ package anyparse.format.comment;
 
 import anyparse.runtime.CommonPrefix;
 
+using anyparse.util.Strings;
 using StringTools;
 
 /**
@@ -71,7 +72,7 @@ class LineCommentNormalizer {
 
 	/** True for an ASCII letter or digit. */
 	private static inline function isAlnum(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code);
+		return c.isLetter() || c.isDigit();
 	}
 
 	/** The ` `/`\t`/`\r` prefix of `body`. */

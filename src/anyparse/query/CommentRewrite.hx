@@ -8,6 +8,8 @@ import anyparse.query.SourceComments.CommentTok;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
+using anyparse.util.Strings;
+
 /**
  * One physical line of a text that lies in a comment and renders wider than the configured width:
  * its verbatim text and its width in rendered columns. The width gate compares two LISTS of these
@@ -135,10 +137,6 @@ final class CommentRewrite {
 				wide == null ? result : Err(wide);
 			case Err(_): result;
 		};
-	}
-
-	private static inline function isDigit(c: Int): Bool {
-		return c >= '0'.code && c <= '9'.code;
 	}
 
 	/**
@@ -343,7 +341,7 @@ final class CommentRewrite {
 				continue;
 			}
 			var j: Int = i + 1;
-			while (j < n && isDigit(template.fastCodeAt(j))) j++;
+			while (j < n && template.fastCodeAt(j).isDigit()) j++;
 			if (j == i + 1) {
 				buf.addChar('$'.code);
 				i++;

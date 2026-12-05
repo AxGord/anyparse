@@ -6,6 +6,7 @@ import anyparse.query.SourceText;
 import anyparse.runtime.LineIndex;
 import anyparse.runtime.Span;
 
+using anyparse.util.Strings;
 using Lambda;
 using StringTools;
 
@@ -225,10 +226,7 @@ final class Suppression {
 	}
 
 	private static function isIdStart(code: Int): Bool {
-		return (code >= 'a'.code && code <= 'z'.code)
-			|| (code >= 'A'.code && code <= 'Z'.code)
-			|| (code >= '0'.code && code <= '9'.code)
-			|| code == '_'.code;
+		return code.isLetter() || code.isDigit() || code == '_'.code;
 	}
 
 	private static function isIdChar(code: Int): Bool {

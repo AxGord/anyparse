@@ -6,6 +6,8 @@ import anyparse.query.CompilerFacts.FactNode;
 import anyparse.query.CompilerFacts.FactPos;
 import haxe.io.Bytes;
 
+using anyparse.util.Strings;
+
 /** One positioned type a node records for an expression (`FactText.typedSites`). */
 typedef TypedSite = {
 
@@ -247,7 +249,7 @@ final class FactText {
 	}
 
 	private static function isWordChar(c: Int): Bool {
-		return c == '_'.code || (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || (c >= '0'.code && c <= '9'.code);
+		return c == '_'.code || c.isLower() || c.isUpper() || c.isDigit();
 	}
 
 }

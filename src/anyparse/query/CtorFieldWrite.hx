@@ -386,7 +386,7 @@ final class CtorFieldWrite {
 		// An uppercase root is a TYPE reference (`Colors.WHITE`) — never an inherited member, and
 		// decided without touching the index. A lowercase one asks the index whether any ancestor
 		// could declare it.
-		return (c0 >= 'A'.code && c0 <= 'Z'.code) || !mayBeInherited(name);
+		return c0.isUpper() || !mayBeInherited(name);
 	}
 
 	/**

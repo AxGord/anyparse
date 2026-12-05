@@ -325,7 +325,7 @@
 			"name": "M-DOC-CLAIM-SLICE-TAG-SLUG-CASE-BLIND",
 			"type": "anyparse.check.common.docs.DocMeasurementClaim",
 			"method": "omegaTagEnd",
-			"find": " || !isLowerLetter(source.fastCodeAt(prefix + 1))",
+			"find": " || !source.fastCodeAt(prefix + 1).isLower()",
 			"replace": "",
 			"note": "a hyphen followed by anything opens a slug, so a digit or an upper-case letter after the omega reads as a slice tag"
 		}

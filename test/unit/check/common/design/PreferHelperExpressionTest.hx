@@ -11,7 +11,8 @@ import anyparse.query.CanonicalEdit;
  * body or a block, matches its value inlined at any expression position (an `if` condition, the left operands of a longer
  * `&&`, a ternary's condition) and the fix is the bare call. A bound that differs, a commuted or trailing shape and an
  * impure argument decline, and so do a parameter read only where it may go unevaluated bound to a faulting value, a write
- * target and a case pattern; a helper returning one leaf or one parameter alone is no template.
+ * target and a case pattern; a helper returning one leaf or one parameter alone is no template. No template's body is a
+ * site, a group holding nothing but the copy goes with it, and a site in the helper's own type calls it bare.
  */
 class PreferHelperExpressionTest extends Test {
 
@@ -37,6 +38,13 @@ class PreferHelperExpressionTest extends Test {
 
 	private static final CONFIG: String = '{"rules":{"prefer-helper":{"marker":"@:preferHelper"}}}';
 	private static final UPPER: String = 'c >= "A".code && c <= "Z".code';
+
+	/** A letter template spelling the lower range it shares with the lower template, and an unmarked helper that copies it. */
+	private static final LETTERS: String = 'package util;\n\nclass Chars {\n\t@:preferHelper\n'
+		+ '\tpublic static function isLower(c:Int):Bool\n\t\treturn c >= "a".code && c <= "z".code;\n\n'
+		+ '\t@:preferHelper\n\tpublic static function isLetter(c:Int):Bool\n\t\treturn ('
+		+ 'c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code);\n\n\tpublic static '
+		+ 'function isWord(c:Int):Bool\n\t\treturn c >= "a".code && c <= "z".code || c == "_".code;\n}\n';
 
 	@:pin('control')
 	@:killer('M-PREFER-HELPER-EXPRESSION-TEMPLATE')
@@ -143,6 +151,62 @@ class PreferHelperExpressionTest extends Test {
 			user('switch (i) {\n\t\t\tcase 1 + 2 * 2: return 1;\n\t\t\tcase _:\n\t\t}\n\t\treturn i + c * 2;', ACCESS)
 		);
 		Assert.isTrue(out.indexOf('case 1 + 2 * 2:') != -1 && out.indexOf('return Chars.sum(i, c);') != -1, out);
+	}
+
+	/** A template's body is no site of another template, while an unmarked helper of the same file still is. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-OTHER-TEMPLATE-BODY')
+	public function testAnotherTemplatesBodyIsNoSite(): Void {
+		final files: Array<SourceEntry> = user(
+			'if ((c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code)) return 1;\n\t\treturn 0;', LETTERS
+		);
+		final vs: Array<Violation> = violationsOf(files);
+		final helperSites: Array<Violation> = vs.filter(v -> v.file == 'util/Chars.hx');
+		Assert.equals(1, helperSites.length, vs.map(v -> '${v.file}:${v.span.from} ${v.message}').join('\n'));
+		Assert.isTrue(
+			helperSites.length == 1 && helperSites[0].message.indexOf('util.Chars.isLower(c)') != -1, vs.map(v -> v.message).join('\n')
+		);
+		final userSites: Array<Violation> = vs.filter(v -> v.file == 'app/User.hx');
+		Assert.isTrue(
+			userSites.length == 1 && userSites[0].message.indexOf('util.Chars.isLetter(c)') != -1, vs.map(v -> v.message).join('\n')
+		);
+	}
+
+	/** A group holding nothing but the copy goes with it, since the call needs no grouping; a group holding more stays. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-GROUP-SPAN')
+	public function testAGroupHoldingOnlyTheCopyGoesWithIt(): Void {
+		final alone: String = fixResultOf(user('if (o || (($UPPER))) return 1;\n\t\treturn 0;'));
+		Assert.isTrue(alone.indexOf('\t\tif (o || Chars.isUpper(c)) return 1;\n') != -1, alone);
+		final more: String = fixResultOf(user('if (($UPPER && o)) return 1;\n\t\treturn 0;'));
+		Assert.isTrue(more.indexOf('\t\tif ((Chars.isUpper(c) && o)) return 1;\n') != -1, more);
+	}
+
+	/** A site inside the helper's own type calls it bare: no type name, no import, no `using` of the type itself. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-BARE-OWN-TYPE')
+	public function testASiteInTheHelpersOwnTypeCallsItBare(): Void {
+		final out: String = fixResultOf([{ file: 'util/Chars.hx', source: LETTERS }]);
+		Assert.isTrue(out.indexOf('\t\treturn isLower(c) || c == "_".code;\n') != -1, out);
+		Assert.isTrue(out.indexOf('import ') == -1 && out.indexOf('using ') == -1, out);
+	}
+
+	/** An inner copy's group starts where the outer copy does: the outer template, the longer site, wins. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-LONGER-AT-ONE-START')
+	public function testTheOuterTemplateWinsOverTheGroupOfAnInnerCopy(): Void {
+		final out: String = fixResultOf(
+			user('if ((c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code)) return 1;\n\t\treturn 0;', LETTERS)
+		);
+		Assert.isTrue(out.indexOf('\t\tif (Chars.isLetter(c)) return 1;\n') != -1, out);
+	}
+
+	/** A group a token of its owning construct abuts stays, since without it the call would weld onto `cast`. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-OWNER-ABUTS')
+	public function testAGroupItsOwnerAbutsStaysAroundTheCall(): Void {
+		final out: String = fixResultOf(user('final b:Bool = cast($UPPER);\n\t\treturn b || o ? 1 : 0;'));
+		Assert.isTrue(out.indexOf('\t\tfinal b:Bool = cast(Chars.isUpper(c));\n') != -1, out);
 	}
 
 	/** The fixture set: the user file first (its findings are the ones fixed), then the helpers. */

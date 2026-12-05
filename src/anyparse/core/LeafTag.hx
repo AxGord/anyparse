@@ -271,7 +271,7 @@ class DelimiterLeaf {
 	 */
 	private static function endsInDigit(s: String): Bool {
 		final last: Int = s.fastCodeAt(s.length - 1);
-		return last >= '0'.code && last <= '9'.code;
+		return last.isDigit();
 	}
 
 	/** The end edge of a non-empty `s`, read once from its last byte and its last non-blank bytes. */

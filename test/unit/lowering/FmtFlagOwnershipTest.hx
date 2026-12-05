@@ -9,6 +9,7 @@ import sys.FileSystem;
 import sys.io.File;
 import unit.cli.CliFixture;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using StringTools;
 
@@ -178,7 +179,7 @@ class FmtFlagOwnershipTest extends Test {
 		var end: Int = 0;
 		while (end < text.length) {
 			final c: Int = text.fastCodeAt(end);
-			final head: Bool = (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code) || c == '_'.code;
+			final head: Bool = c.isLetter() || c == '_'.code;
 			if (!head && !(end > 0 && c >= '0'.code && c <= '9'.code)) break;
 			end++;
 		}

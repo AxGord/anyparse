@@ -9,6 +9,8 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
 import anyparse.query.TypeResolver;
 
+using anyparse.util.Strings;
+
 /** One name a case label BINDS, with the edit that turns it into the wildcard. */
 typedef PatternBinder = {
 
@@ -159,7 +161,7 @@ final class CasePatternScan {
 	 */
 	public static inline function startsUpper(name: String): Bool {
 		final code: Int = name.fastCodeAt(0);
-		return code >= 'A'.code && code <= 'Z'.code;
+		return code.isUpper();
 	}
 
 	/**

@@ -10,6 +10,7 @@ import anyparse.query.ParseGate;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 
 /**
@@ -212,7 +213,7 @@ final class BackingFieldRefs {
 	private static function isDistinctiveName(name: String): Bool {
 		for (i in 0...name.length) {
 			final code: Int = name.fastCodeAt(i);
-			if (code == '_'.code || (code >= 'A'.code && code <= 'Z'.code)) return true;
+			if (code == '_'.code || code.isUpper()) return true;
 		}
 		return false;
 	}

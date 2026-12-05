@@ -6,6 +6,7 @@ import anyparse.query.RefactorSupport.TypeDeclMatch;
 import anyparse.query.Refs.RefHit;
 import anyparse.runtime.Span;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using Lambda;
 
@@ -924,10 +925,7 @@ final class TypeResolver {
 
 	/** Whether `c` is a character of a plain nominal type reference — `[A-Za-z0-9_.]`. */
 	private static inline function isNominalChar(c: Int): Bool {
-		return (c >= 'a'.code && c <= 'z'.code)
-			|| (c >= 'A'.code && c <= 'Z'.code)
-			|| (c >= '0'.code && c <= '9'.code)
-			|| c == '_'.code || c == '.'.code;
+		return c.isLetter() || c.isDigit() || c == '_'.code || c == '.'.code;
 	}
 
 	/** Whether `kind` is a member or type declaration — a scope a `@:nullSafety` meta can annotate. */

@@ -1216,7 +1216,7 @@
 			"name": "M-PREFER-HELPER-OWN-BODY",
 			"type": "anyparse.check.common.design.PreferHelper",
 			"method": "siteOf",
-			"find": "if (ctx.file == template.file && span.from >= template.span.from && span.to <= template.span.to) return null;",
+			"find": "if (ctx.bodies.exists(body -> span.from >= body.from && span.to <= body.to)) return null;",
 			"replace": "",
 			"note": "the helper's own body matches its own pattern, so it is reported and fixed into a call of itself"
 		},
@@ -1287,16 +1287,16 @@
 			"name": "M-PREFER-HELPER-IMPORT-UNGROUPED",
 			"type": "anyparse.check.common.design.PreferHelper",
 			"method": "fixGrouped",
-			"find": "gGroup : null) : imports.groupOf(site.template.typePath)",
-			"replace": "gGroup : null) : null",
+			"find": "imports.groupOf(site.template.typePath)",
+			"replace": "null",
 			"note": "a rewrite and the import it needs are bisected apart, so a reverted rewrite can leave its import behind unused"
 		},
 		{
 			"name": "M-PREFER-HELPER-IMPORTED-GROUPED",
 			"type": "anyparse.check.common.design.PreferHelper",
 			"method": "fixGrouped",
-			"find": "gGroup : null) : imports.groupOf(site.template.typePath)",
-			"replace": "gGroup : null) : imports.groupOf(site.template.typePath) ?? 0",
+			"find": "imports.groupOf(site.template.typePath)",
+			"replace": "imports.groupOf(site.template.typePath) ?? 0",
 			"note": "a rewrite that needs no import is tied into one group with the file's others, so one rejected rewrite reverts them all"
 		},
 		{
@@ -1311,7 +1311,7 @@
 			"name": "M-PREFER-HELPER-USING-UNGROUPED",
 			"type": "anyparse.check.common.design.PreferHelper",
 			"method": "fixGrouped",
-			"find": "(site.spelling.needsUsing ? usingGroup : null)",
+			"find": "site.spelling.needsUsing ? usingGroup : null",
 			"replace": "null",
 			"note": "the using insert has no group with its rewrite, so the oracle's revert of the rewrite leaves a declaration nothing needs"
 		},
@@ -2887,6 +2887,45 @@
 			"find": "final name: Null<String> = bound ?? nameOfPath(callee, seams);",
 			"replace": "final name: Null<String> = nameOfPath(callee, seams);",
 			"note": "a partial application is read as a call of the method bind, so an argument bound into a read-only parameter is never proved"
+		},
+		{
+			"name": "M-PREFER-HELPER-OTHER-TEMPLATE-BODY",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "siteOf",
+			"find": "if (ctx.bodies.exists(body -> span.from >= body.from && span.to <= body.to)) return null;",
+			"replace": "if (ctx.file == template.file && span.from >= template.span.from && span.to <= template.span.to) return null;",
+			"note": "only a helper's own body is skipped, so a template whose body spells another helper's ranges is reported and fixed into a call of that helper, which unmakes the template"
+		},
+		{
+			"name": "M-PREFER-HELPER-GROUP-SPAN",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "groupSpan",
+			"force": "span",
+			"note": "an expression site replaces only the copy, so the parentheses that held it alone stay around the call"
+		},
+		{
+			"name": "M-PREFER-HELPER-BARE-OWN-TYPE",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "spellingOf",
+			"find": "bare: true",
+			"replace": "bare: false",
+			"note": "a site inside the helper's own type is spelled through the type's name, or as an extension call that needs the module to use itself"
+		},
+		{
+			"name": "M-PREFER-HELPER-LONGER-AT-ONE-START",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "sitesIn",
+			"find": "Compare.compareInt(b.span.to, a.span.to)",
+			"replace": "Compare.compareInt(a.span.to, b.span.to)",
+			"note": "at one start the shorter site wins, so the group an inner template's copy fills alone takes the place of the outer template's copy"
+		},
+		{
+			"name": "M-PREFER-HELPER-OWNER-ABUTS",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "groupSpan",
+			"find": "token.to == from",
+			"replace": "token.to == -1",
+			"note": "a group a token of its owning construct abuts goes with the copy, so `cast(…)` loses its delimiters and the call welds onto the keyword"
 		}
 	]
 }

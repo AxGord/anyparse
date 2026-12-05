@@ -323,7 +323,7 @@ final class ModuleMoveBindings {
 		while (end < text.length && text.fastCodeAt(end).isIdentChar()) end++;
 		final sub: String = text.substring(dot + 1, end);
 		final initial: Int = sub.length == 0 ? 0 : sub.fastCodeAt(0);
-		return sub.isIdentifier() && (!upper || (initial >= 'A'.code && initial <= 'Z'.code)) ? sub : '';
+		return sub.isIdentifier() && (!upper || initial.isUpper()) ? sub : '';
 	}
 
 	/** Every qualified spelling `Head.Sub` written in code in `text` — interpolation holes included — read by its shape alone. */

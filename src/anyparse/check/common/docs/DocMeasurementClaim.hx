@@ -156,10 +156,6 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 		return code == ' '.code || code == '\t'.code || code == '*'.code || code == '/'.code;
 	}
 
-	private static inline function isLowerLetter(code: Int): Bool {
-		return code >= 'a'.code && code <= 'z'.code;
-	}
-
 	/**
 	 * Every reading in `[from, to)`, in position order, with overlapping ones folded into one: a
 	 * chain of arrows records ONE progression, not a reading per arrow.
@@ -514,12 +510,11 @@ final class DocMeasurementClaim extends RuleBase implements DefaultOff implement
 			at + OMEGA_WORD.length
 		else
 			-1;
-		if (prefix < 0 || prefix + 1 >= to || source.fastCodeAt(prefix) != '-'.code || !isLowerLetter(source.fastCodeAt(prefix + 1)))
-			return -1;
+		if (prefix < 0 || prefix + 1 >= to || source.fastCodeAt(prefix) != '-'.code || !source.fastCodeAt(prefix + 1).isLower()) return -1;
 		var end: Int = prefix + 2;
 		while (
 			end < to
-			&& (isLowerLetter(source.fastCodeAt(end)) || ProseNumbers.isDigit(source.fastCodeAt(end)) || source.fastCodeAt(end) == '-'.code)
+			&& (source.fastCodeAt(end).isLower() || ProseNumbers.isDigit(source.fastCodeAt(end)) || source.fastCodeAt(end) == '-'.code)
 		)
 			end++;
 		while (source.fastCodeAt(end - 1) == '-'.code) end--;

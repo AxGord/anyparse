@@ -24,6 +24,7 @@ import anyparse.check.scan.ReflectionScan;
 import anyparse.query.ShapeVocab;
 import anyparse.query.Constructs;
 
+using anyparse.util.Strings;
 using anyparse.util.Groups;
 using StringTools;
 
@@ -1535,7 +1536,7 @@ final class NamingRenames {
 	public static function isDistinctiveName(name: String): Bool {
 		for (i in 0...name.length) {
 			final c: Int = name.fastCodeAt(i);
-			if (c == '_'.code || (c >= 'A'.code && c <= 'Z'.code)) return true;
+			if (c == '_'.code || c.isUpper()) return true;
 		}
 		return false;
 	}
