@@ -19,9 +19,12 @@ typedef WeightEntry = {
 	/** The predicate's name on the marker class. */
 	final name: String;
 
-	/** Whether the predicate sums what a `@:weightSum` constructor holds; otherwise it weighs as its `@:weight` declares. */
+	/**
+	 * The rules whose `@:weightSum` constructors the predicate sums; without it, it takes the heaviest. A sum tag on any
+	 * other rule weighs as its `@:weight` declares, so one family's sum never leaks into another family's weight.
+	 */
 	@:optional
-	final additive: Bool;
+	final sums: Array<String>;
 
 }
 
@@ -39,12 +42,12 @@ typedef WeightEntry = {
  *    `@:weightAtRoot(n, e)` — `e` while every list it holds is empty;
  *  - `@:weightThrough` on a one-argument constructor — as the weighed node it weighs as its argument would, so a
  *    wrap such as parentheses does not hide what it holds; nested, it weighs as its `@:weight` declares;
- *  - `@:weightSum(n[, floor])` on a constructor — in an ADDITIVE weight (a root whose entry sets `additive`) it weighs
+ *  - `@:weightSum(n[, floor])` on a constructor — in an ADDITIVE weight (a root whose entry names its rule in `sums`) it weighs
  *    `n` plus what its first argument weighs plus what each other argument weighs above `floor`, a list adding each
  *    element and a structure each field; any other weight reads its `@:weight`, so one grammar answers both.
  *
  * A rule without a tag weighs nothing of its own and passes its children's through; a structure takes no `@:weight`
- * (fatal), it weighs only what its fields do. The tail of a declaration is
+ * (fatal), it weighs only what its fields do, and is a root only when it reaches a weighed rule. The tail of a declaration is
  * declared by `@:weightTail`: on a field or a one-argument constructor it names the child whose tail the node
  * carries, `@:weightTail(n)` on a constructor ends the path with `n`; nothing off that path carries a tail.
  */
@@ -63,8 +66,11 @@ class WeightLowering extends AstPredLowering {
 	private static final THROUGH_META: String = ':weightThrough';
 	private static final SUM_META: String = ':weightSum';
 
-	/** The parameter a generated walk takes, true when it serves an additive weight. */
-	private static final ADDITIVE: String = 'additive';
+	/** The parameter a generated walk takes: the sum scope of the additive weight it serves, `0` for none. */
+	private static final SUM_MODE: String = 'sumMode';
+
+	/** For each rule, the sum scopes whose additive weight sums its `@:weightSum` constructors. */
+	private final _sumModes: Map<String, Array<Int>> = [];
 
 	/** The rules a weight walk visits: those that hold, or reach, a weighed constructor. */
 	private final _weighing: Set<String> = new Set<String>();
@@ -94,13 +100,18 @@ class WeightLowering extends AstPredLowering {
 		final reach: Array<String> = [];
 		for (root in roots) {
 			final node: ShapeNode = ruleNode(root.rule);
-			if (!isWeightRule(node)) Context.fatalError('WeightLowering: ${root.rule} carries no weight tag', Context.currentPos());
+			if (!isWeightRule(node) && !(node.kind == Seq && _weighing.has(root.rule)))
+				Context.fatalError('WeightLowering: ${root.rule} carries no weight tag and reaches none', Context.currentPos());
 			collectReach(root.rule, reach);
 		}
 		final max: Int = maxWeight(reach, [WEIGHT_META, AT_ROOT_META]);
 		final walkMax: Int = maxWeight(reach, [WEIGHT_META]);
-		for (root in roots) {
-			fields.push(rootUpToField(root, walkMax));
+		for (i => root in roots) if (root.sums != null) for (rule in root.sums) {
+			final modes: Array<Int> = _sumModes[rule] ?? (_sumModes[rule] = []);
+			modes.push(i + 1);
+		}
+		for (i => root in roots) {
+			fields.push(rootUpToField(root, root.sums == null ? 0 : i + 1, walkMax));
 			fields.push(predField(
 				root.name, [valueArg(NODE, root.rule)],
 				macro : Int, macro $i{upToName(root.name)}($i{NODE}, $v{max}),
@@ -215,7 +226,7 @@ class WeightLowering extends AstPredLowering {
 	 * `walkMax` as well as `cap`, since no node below the root weighs more than a `@:weight` tag declares; an additive
 	 * walk sums past any tag, so only `cap` bounds it.
 	 */
-	private function rootUpToField(root: WeightEntry, walkMax: Int): Field {
+	private function rootUpToField(root: WeightEntry, sumMode: Int, walkMax: Int): Field {
 		final node: ShapeNode = ruleNode(root.rule);
 		final byWeight: Map<Int, Array<String>> = [];
 		final cases: Array<Case> = [];
@@ -238,9 +249,9 @@ class WeightLowering extends AstPredLowering {
 		}
 		for (n => ctors in byWeight) cases.push(caseOf(root.rule, ctors, macro $v{n}));
 		final own: Expr = cases.length == 0 ? macro 0 : sw(ident(NODE), cases, macro 0);
-		final walk: Expr = root.additive == true
-			? macro $i{walkName(root.rule)}($i{NODE}, $i{CAP}, true)
-			: macro $i{walkName(root.rule)}($i{NODE}, $i{CAP} < $v{walkMax} ? $i{CAP} : $v{walkMax}, false);
+		final walk: Expr = sumMode != 0
+			? macro $i{walkName(root.rule)}($i{NODE}, $i{CAP}, $v{sumMode})
+			: macro $i{walkName(root.rule)}($i{NODE}, $i{CAP} < $v{walkMax} ? $i{CAP} : $v{walkMax}, 0);
 		final body: Expr = macro {
 			if ($i{NODE} == null) return 0;
 			var _w: Int = $own;
@@ -275,7 +286,7 @@ class WeightLowering extends AstPredLowering {
 		return predField(walkName(rule), [
 			bareArg(NODE, rule),
 			{ name: CAP, type: macro : Int },
-			{ name: ADDITIVE, type: macro : Bool }
+			{ name: SUM_MODE, type: macro : Int }
 		], macro : Int, macro $b{stmts}, 'The layout weight of a `${simpleName(rule)}` node, returned once it reaches `cap`.');
 	}
 
@@ -300,18 +311,11 @@ class WeightLowering extends AstPredLowering {
 				binds[i] = '_a$i';
 				for (s in folded) stmts.push(s);
 			}
-			final sumInts: Null<Array<Int>> = weightInts(branch, SUM_META);
-			if (stmts.length == 0 && sumInts == null) continue;
+			final summed: Null<Expr> = summedBody(rule, branch, binds, stmts);
+			if (stmts.length == 0 && summed == null) continue;
 			covered++;
-			if (sumInts != null) {
-				final sum: Array<Expr> = sumWeight(rule, branch, sumInts, binds);
-				cases.push(caseBind(
-					rule, ctor, binds,
-					macro if ($i{ADDITIVE})
-						$b{sum}
-					else
-						$b{stmts}
-				));
+			if (summed != null) {
+				cases.push(caseBind(rule, ctor, binds, summed));
 			} else if (binds.empty() && stmts.length == 2 && (ints == null || ints.length == 1)) {
 				final group: Array<String> = plain[weight] ?? (plain[weight] = []);
 				group.push(ctor);
@@ -579,7 +583,23 @@ class WeightLowering extends AstPredLowering {
 
 	/** The call of the walk of `rule` over `value`, passing the cap and the walk's mode on. */
 	private function walkCall(rule: String, value: Expr): Expr {
-		return { expr: ECall(ident(walkName(rule)), [value, ident(CAP), ident(ADDITIVE)]), pos: Context.currentPos() };
+		return { expr: ECall(ident(walkName(rule)), [value, ident(CAP), ident(SUM_MODE)]), pos: Context.currentPos() };
+	}
+
+	/**
+	 * The case body of a `@:weightSum` constructor: its sum in a walk serving a scope that sums its rule, else `stmts`;
+	 * `null` without a sum tag or with no root summing its rule. It names the arguments it reads in `binds`.
+	 */
+	private function summedBody(rule: String, branch: ShapeNode, binds: Map<Int, String>, stmts: Array<Expr>): Null<Expr> {
+		final sumInts: Null<Array<Int>> = weightInts(branch, SUM_META);
+		final modes: Array<Int> = _sumModes[rule] ?? [];
+		if (sumInts == null || modes.length == 0) return null;
+		final sum: Array<Expr> = sumWeight(rule, branch, sumInts, binds);
+		final summing: Expr = modes.fold((m, acc) -> macro $acc || $i{SUM_MODE} == $v{m}, macro false);
+		return macro if ($summing)
+			$b{sum}
+		else
+			$b{stmts};
 	}
 
 	/** Whether `tag` is a weight tag: one that shapes no token, so a pass reading a node's metadata for its syntax passes over it. */

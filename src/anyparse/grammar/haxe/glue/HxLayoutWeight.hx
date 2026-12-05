@@ -11,6 +11,7 @@ package anyparse.grammar.haxe.glue;
  * An expression has a second, additive weight (`exprAdditiveWeight`, which `wrapping.ternarySimpleBranchesMaxWeight`
  * reads): there a binary operator weighs 1 plus its operands, a non-empty array or object literal 1 plus its values,
  * and an index access its operand plus an index heavier than an atom (`@:weightSum`); every other part weighs as above.
+ * The field of an anonymous type weighs its type on the same additive scale (`anonMemberLayoutWeight`).
  */
 final class HxLayoutWeight {
 

@@ -127,13 +127,14 @@ final class HxComplexItems {
 	/**
 	 * One layout weight per element, length-aligned with the writer's item Docs, for `WrapListOptions.itemWeights`: an
 	 * expression element weighs what `weigh` (the family's generated expression weight) says, an object literal's field
-	 * weighs its value, and a `#if` field group weighs `HxLayoutWeight.UNJOINABLE`, as a directive never joins a line.
+	 * weighs its value, and a `#if` field group weighs `HxLayoutWeight.UNJOINABLE`, as a directive never joins a line. A
+	 * structure element, an anonymous-type field, weighs what `weighMember` (the generated weight of its type) says.
 	 */
-	public static function weights(elements: Array<Any>, weigh: Any -> Int): Array<Int> {
+	public static function weights(elements: Array<Any>, weigh: Any -> Int, weighMember: Any -> Int): Array<Int> {
 		return [ for (element in elements) {
 			final node: Null<Any> = nodeOf(element);
 			node == null
-				? 0
+				? weighOrZero(structOf(element), weighMember)
 				: switch Type.enumConstructor(node) {
 					case 'Field': weighOrZero(nodeOf(Reflect.field(Type.enumParameters(node)[0], 'value')), weigh);
 					case 'Conditional': HxLayoutWeight.UNJOINABLE;
@@ -154,6 +155,13 @@ final class HxComplexItems {
 	/** The elements of an array literal node; `null` for any other node. */
 	private static function arrayElements(node: Any): Null<Array<Any>> {
 		return Type.enumConstructor(node) == 'ArrayExpr' ? Type.enumParameters(node)[0] : null;
+	}
+
+	/** The structure an element carries — the bare one, or the `node` of a trivia-synth wrapper; `null` for an enum value. */
+	private static function structOf(element: Null<Any>): Null<Any> {
+		if (element == null || Reflect.isEnumValue(element)) return null;
+		final node: Null<Any> = Reflect.field(element, 'node');
+		return if (node == null) element else if (Reflect.isEnumValue(node)) null else node;
 	}
 
 	/** `weigh(node)`, or 0 for an absent node. */

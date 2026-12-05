@@ -46,8 +46,13 @@ import anyparse.grammar.haxe.types.HxTypeRef;
 @:peg
 enum HxAnonField {
 
+	/**
+	 * A `#if` group never joins a line, so its additive weight starts at unjoinable (`HxLayoutWeight.UNJOINABLE`); a
+	 * `@:weight` would raise the cap of every weight walk instead.
+	 */
 	@:kw('#if')
 	@:trail('#end')
+	@:weightSum(9)
 	Conditional(inner: HxConditionalInline<HxAnonMember>);
 
 	@:lead('?')
@@ -55,6 +60,7 @@ enum HxAnonField {
 
 	@:lead('>')
 	@:fmt(spaceAfterLead)
+	@:weightSum(1)
 	ExtendsField(type: HxTypeRef);
 
 	@:kw('var')
@@ -66,6 +72,7 @@ enum HxAnonField {
 	FinalField(body: HxAnonVarBody);
 
 	@:kw('function')
+	@:weightSum(1)
 	FnField(decl: HxFnDecl);
 
 	Required(field: HxAnonFieldBody);

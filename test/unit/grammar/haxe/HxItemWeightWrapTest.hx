@@ -9,24 +9,23 @@ using StringTools;
  * The item-weight wrap conditions `anyItemWeight >= n` / `<= n` and `totalItemWeight >= n` / `<= n`: each item of a call,
  * `new`, array or object literal list weighs what the grammar's generated layout weight says (1 a name or literal, 2 an
  * expression over them, 3 a call, an object field its value), and the condition takes the extreme or the sum. Each config
- * puts one rule on `callParameter`, `objectLiteral`, `arrayWrap` and `anonType` alike; an anonymous type and a case
- * pattern are not weighed, so no weight rule fires on them, `<=` ones included.
+ * puts one rule on `callParameter`, `objectLiteral` and `arrayWrap` alike; a case pattern is not weighed, so no weight
+ * rule fires on it, `<=` ones included.
  */
 @:nullSafety(Strict)
 final class HxItemWeightWrapTest extends Test {
 
 	private static final SRC: String = 'class K {\n\tfunction f() {\n\t\tfoo(a, g(b));\n\t\tfoo(a, b + 1);\n\t\tfoo(g(a), b + 1);\n'
 		+ '\t\tnew Foo(a, g(b));\n\t\tvar o = {a: f(), b: 1};\n\t\tvar p = {a: 1, b: x + 1};\n\t\tvar q = {a: f(), b: x + 1};\n'
-		+ '\t\tvar r = [a, g(b)];\n\t\tswitch x {\n\t\t\tcase [Some(a), Some(b)]:\n\t\t}\n\t}\n\n\tfunction h(o:{a:Int, b:Int}) {}\n}';
+		+ '\t\tvar r = [a, g(b)];\n\t\tswitch x {\n\t\t\tcase [Some(a), Some(b)]:\n\t\t}\n\t}\n}';
 
 	/** `foo(g(a), b + 1)` and `{a: f(), b: x + 1}`: no atom among the items, weights summing to five. */
 	private static final HEAVY_CALL: String = '\t\tfoo(\n\t\t\tg(a),\n\t\t\tb + 1\n\t\t);\n';
 
 	private static final HEAVY_OBJECT: String = '\t\tvar q = {\n\t\t\ta: f(),\n\t\t\tb: x + 1\n\t\t};\n';
 	private static final BROKEN_PATTERN: String = '\t\tswitch x {\n\t\t\tcase [\n\t\t\t\tSome(\n\t\t\t\t\ta\n\t\t\t\t),\n'
-		+ '\t\t\t\tSome(\n\t\t\t\t\tb\n\t\t\t\t)\n\t\t\t]:\n\t\t}\n\t}\n\n\tfunction h(o:{\n\t\ta:Int,\n\t\tb:Int\n\t}) {}\n}';
-	private static final FLAT_PATTERN: String =
-		'\t\tswitch x {\n\t\t\tcase [Some(a), Some(b)]:\n\t\t}\n\t}\n\n\tfunction h(o:{a:Int, b:Int}) {}\n}';
+		+ '\t\t\t\tSome(\n\t\t\t\t\tb\n\t\t\t\t)\n\t\t\t]:\n\t\t}\n\t}\n}';
+	private static final FLAT_PATTERN: String = '\t\tswitch x {\n\t\t\tcase [Some(a), Some(b)]:\n\t\t}\n\t}\n}';
 
 	/** The lists with a call among their items break; `foo(a, b + 1)` and `{a: 1, b: x + 1}` stay on one line. */
 	private static final ANY_AT_LEAST_OUT: String = 'class K {\n\tfunction f() {\n\t\tfoo(\n\t\t\ta,\n\t\t\tg(b)\n\t\t);\n'
@@ -83,7 +82,7 @@ final class HxItemWeightWrapTest extends Test {
 		Assert.equals(TOTAL_AT_MOST_OUT, write(SRC, config('onePerLine', 'totalItemWeight <= n', 3, 'noWrap')));
 	}
 
-	/** A list the grammar does not weigh (an anonymous type, a case pattern) fails a `<=` rule rather than summing to zero. */
+	/** A list the grammar does not weigh (a case pattern) fails a `<=` rule rather than summing to zero. */
 	@:pin('control')
 	@:killer('M-ITEM-WEIGHT-UNWEIGHED-FIRES')
 	public function testUnweighedListFailsAtMostRule(): Void {
@@ -139,7 +138,7 @@ final class HxItemWeightWrapTest extends Test {
 	private static function config(fallback: String, cond: String, n: Int, mode: String): String {
 		final wrap: String = '{"defaultWrap":"$fallback","rules":[{"conditions":[{"cond":"$cond","value":$n}],"type":"$mode"}]}';
 		return '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,"callParameter":$wrap,'
-			+ '"objectLiteral":$wrap,"arrayWrap":$wrap,"anonType":$wrap}}';
+			+ '"objectLiteral":$wrap,"arrayWrap":$wrap}}';
 	}
 
 }

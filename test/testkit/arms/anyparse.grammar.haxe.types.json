@@ -128,6 +128,24 @@
 			"find": "@:notFollowedBy('&')",
 			"replace": "@:notFollowedBy('#')",
 			"note": "the type `&` is no longer held back before a second `&`, so the type operand of `x is T && y` takes the first `&` of `&&`"
+		},
+		{
+			"name": "M-TYPE-WEIGHT-PARAM-FLAT",
+			"type": "anyparse.grammar.haxe.types.HxType",
+			"method": "Named",
+			"kind": "ParamCtor",
+			"find": "@:weightSum(1)",
+			"replace": "@:weight(1)",
+			"note": "a named type weighs its heaviest parameter instead of adding them, so Array<Array<Int>> weighs as Int"
+		},
+		{
+			"name": "M-TYPE-WEIGHT-ARROW-FLAT",
+			"type": "anyparse.grammar.haxe.types.HxType",
+			"method": "Arrow",
+			"kind": "ParamCtor",
+			"find": "@:weightSum(1)",
+			"replace": "@:weight(1)",
+			"note": "a function type weighs its heaviest side instead of adding both, so Int->Void weighs as Int"
 		}
 	]
 }

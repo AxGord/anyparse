@@ -602,6 +602,29 @@
 			"find": "cases.push(caseBind(HX_EXPR, branch.annotations.get(AnnotationKeys.BASE_CTOR), binds, any));",
 			"replace": "cases.push(caseBind(HX_EXPR, branch.annotations.get(AnnotationKeys.BASE_CTOR), binds, macro false));",
 			"note": "an operator, ternary or cast is never searched, so an if or a container under one reads as simple"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-ANON-UNWEIGHED",
+			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
+			"method": "structOf",
+			"force": "null",
+			"note": "an anonymous-type field is not weighed, so it weighs zero and no totalItemWeight rule splits a typedef of heavy fields"
+		},
+		{
+			"name": "M-WEIGHT-EXPR-SUMS-TYPES",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "generate",
+			"find": "sums: [HX_EXPR] }",
+			"replace": "sums: [HX_EXPR, HX_TYPE] }",
+			"note": "the expression weight sums the type family too, so an is or a cast naming a nested generic type weighs past the ternary cap"
+		},
+		{
+			"name": "M-ITEM-WEIGHT-BARE-FIELD-UNWEIGHED",
+			"type": "anyparse.grammar.haxe.glue.HxComplexItems",
+			"method": "structOf",
+			"find": "if (node == null) element",
+			"replace": "if (node == null) null",
+			"note": "an anonymous-type field held bare (no trivia wrapper) is not weighed, so it weighs zero beside its wrapped twin"
 		}
 	]
 }

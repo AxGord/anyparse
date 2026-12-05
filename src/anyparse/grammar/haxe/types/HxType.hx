@@ -54,6 +54,12 @@ import anyparse.grammar.haxe.lit.HxWordLit;
 @:fmt(preWrite(anyparse.grammar.haxe.query.HaxeTypeRewrites.arrowFnOldStyleRewrite))
 enum HxType {
 
+	/**
+	 * The weight that sums the type family (an anonymous-type field's) adds to 1 each type parameter of a named type, and
+	 * each part or field of a function, intersection or anonymous type, so a parameter adds weight and nesting adds more;
+	 * every other weight passes a type's parts through, so a type inside an expression weighs nothing of its own.
+	 */
+	@:weightSum(1)
 	Named(ref: HxTypeRef);
 
 	@:lead("$")
@@ -144,6 +150,7 @@ enum HxType {
 
 	@:infix('->', 0, 'Right')
 	@:fmt(functionTypeHaxe3, clearTypedefContext)
+	@:weightSum(1)
 	Arrow(left: HxType, right: HxType);
 
 	/**
@@ -157,6 +164,7 @@ enum HxType {
 	@:infix('&', 0, 'Right')
 	@:notFollowedBy('&')
 	@:fmt(operandChain('typedefIntersection', '_operandChainBreak'), captureChainNewline)
+	@:weightSum(1)
 	Intersection(left: HxType, right: HxType);
 
 	/**
@@ -187,10 +195,13 @@ enum HxType {
 		metadataCountsAsDoc('meta', '', '_inTypedefBody', 'typedefMetadataCountsAsDocComment'),
 		beforeCommentedFields('', '_inTypedefBody', 'typedefBeforeCommentedFields'),
 		afterFieldsWithDocComments('', '_inTypedefBody', 'typedefAfterFieldsWithDocComments'), forceMultiInTypedef, keepCurlyBlanks,
-		typedefBodyBlanks, groupRestProbe, trailingComma('trailingCommaAnonTypes'), typeParamItems, longFormItems, moduleOnlyTypedefs)
+		typedefBodyBlanks, groupRestProbe, trailingComma('trailingCommaAnonTypes'), typeParamItems, longFormItems, moduleOnlyTypedefs,
+		itemWeights)
+	@:weightSum(1)
 	Anon(fields: Array<HxAnonMember>);
 
 	@:fmt(clearTypedefContext)
+	@:weightSum(1)
 	ArrowFn(fn: HxArrowFnType);
 
 	@:wrap('(', ')')

@@ -4591,9 +4591,9 @@
 		{
 			"name": "M-WEIGHT-SUM-IGNORED",
 			"type": "anyparse.macro.WeightLowering",
-			"method": "altSwitch",
-			"find": "if (sumInts != null) {",
-			"replace": "if (false) {",
+			"method": "summedBody",
+			"find": "if (sumInts == null || modes.length == 0) return null;",
+			"replace": "if (true) return null;",
 			"note": "a @:weightSum constructor weighs as its @:weight in the additive weight too, so an operator chain or an expression index joins a capped ternary"
 		},
 		{
@@ -4624,15 +4624,15 @@
 			"name": "M-WEIGHT-ADDITIVE-ROOT-IGNORED",
 			"type": "anyparse.macro.WeightLowering",
 			"method": "rootUpToField",
-			"find": "root.additive == true",
+			"find": "sumMode != 0",
 			"replace": "false",
 			"note": "an additive root walks as a heaviest-part one, so the ternary cap reads the layout weight"
 		},
 		{
 			"name": "M-WEIGHT-SUM-ALWAYS",
 			"type": "anyparse.macro.WeightLowering",
-			"method": "altSwitch",
-			"find": "macro if ($i{ADDITIVE})",
+			"method": "summedBody",
+			"find": "macro if ($summing)",
 			"replace": "macro if (true)",
 			"note": "every weight sums, so a metadata or a list item weighs past the scale its readers hold"
 		}

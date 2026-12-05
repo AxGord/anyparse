@@ -90,6 +90,17 @@ final class HxTernaryHeavyBranchesTest extends Test {
 		assertLadder(LONG_HEAD, 'null', 'items.map(x -> x + 1)');
 	}
 
+	/**
+	 * A type in a branch weighs nothing of its own: the sum over a type's parameters belongs to the anonymous-type field
+	 * weight, not to the expression weight, so an `is` or a `cast` naming a nested generic type still joins.
+	 */
+	@:pin('control')
+	@:killer('M-WEIGHT-EXPR-SUMS-TYPES')
+	public function testATypeInABranchAddsNothing(): Void {
+		assertJoins(LONG_HEAD, 'x is Foo<Bar<Baz>>', 'y');
+		assertJoins(LONG_HEAD, 'a + b', 'cast(v, Map<String, Array<Int>>)');
+	}
+
 	private static function assertJoins(head: String, then: String, otherwise: String): Void {
 		Assert.equals(body('$head\n\t\t\t? $then : $otherwise;'), HxWriteFixture.triviaWrite(body('$head ? $then : $otherwise;'), CAP_5));
 	}

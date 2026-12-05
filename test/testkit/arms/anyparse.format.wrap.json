@@ -1216,7 +1216,7 @@
 			"method": "matchesWithLineLengthState",
 			"find": "itemWeights != null && totalWeight <= cond.value;",
 			"replace": "totalWeight <= cond.value;",
-			"note": "a list the grammar does not weigh sums to zero, so a totalItemWeight <= n rule joins an anonymous type and a case pattern"
+			"note": "a list the grammar does not weigh sums to zero, so a totalItemWeight <= n rule joins a case pattern"
 		},
 		{
 			"name": "M-ITEM-WEIGHT-ALWAYS-WEIGHED",

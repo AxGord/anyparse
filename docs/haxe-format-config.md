@@ -265,8 +265,8 @@ literal or a field or index chain of them; `2` an expression over those with no 
 anywhere inside; `9` a part that never joins a line (a nested ternary, a non-empty block, a `#if` group of object fields).
 An item weighs the heaviest of its parts, and an object literal's field weighs its value. `anyItemWeight` asks whether
 SOME item is at least / at most `n`; `totalItemWeight` sums the items. The weights are supplied for call and `new`
-arguments (`callParameter`), array literal elements (`arrayWrap`, `mapWrap`) and object literal fields (`objectLiteral`),
-never for a `case` pattern and never for the arguments of a call that is a segment of a method chain of two or more
+arguments (`callParameter`), array literal elements (`arrayWrap`, `mapWrap`), object literal fields (`objectLiteral`)
+and the fields of an anonymous type (`anonType`, `typedefBody`), never for a `case` pattern and never for the arguments of a call that is a segment of a method chain of two or more
 calls (`obj.call(a, g(b)).next(c, d)`: the chain writes those, and like `complexItemCount` they get no item facts).
 Everywhere else the list is not weighed, and there EVERY weight condition is false — `<=`
 ones included, so an unweighed list never reads as weighing zero. "An object literal keeps its line only while its
@@ -275,6 +275,22 @@ values are light" is one rule over a `onePerLine` default:
 ```json
 "objectLiteral": { "defaultWrap": "onePerLine", "rules": [
   { "conditions": [ { "cond": "totalItemWeight <= n", "value": 4 } ], "type": "noWrap" }
+] }
+```
+
+A field of an anonymous type weighs its TYPE, on an additive scale: a named type `1` plus what each type parameter
+weighs (`Int` 1, `Array<Int>` 2, `Array<Array<Int>>` and `Map<String, Int>` 3), a function type (`Int->Void`,
+`(Int) -> Void`), an intersection and a nested anonymous type `1` plus each part or field, a `function` field `1` plus
+its parameters and return type, a `> Base` extension `1` plus its parameters, and a `#if` group of fields `9`. A
+field's metadata counts only when it outweighs the type, and no item weighs above `9`. "A typedef whose fields are
+heavy takes one per line" is one rule ahead of the count rules; `6` splits `{ final actions:Array<Array<X>>; final
+manager:ReadOnlyArray<Array<X>>; final object:X; }` (3 + 3 + 1) and keeps `{ final x:Int; final y:Int; final z:Int; }`
+(1 + 1 + 1); plain fields sum to their count, so the count rules alone decide them:
+
+```json
+"typedefBody": { "defaultWrap": "noWrap", "rules": [
+  { "conditions": [ { "cond": "totalItemWeight >= n", "value": 6 } ], "type": "onePerLine" },
+  { "conditions": [ { "cond": "itemCount >= n", "value": 5 } ], "type": "onePerLine" }
 ] }
 ```
 

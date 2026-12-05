@@ -308,6 +308,24 @@
 			"find": ", metaLineEndRunMax('metadataRunMaxWeight'))",
 			"replace": ")",
 			"note": "the site names no run weight knob, so the run cap never reaches it"
+		},
+		{
+			"name": "M-TYPE-WEIGHT-EXTENDS-FLAT",
+			"type": "anyparse.grammar.haxe.decl.HxAnonField",
+			"method": "ExtendsField",
+			"kind": "ParamCtor",
+			"find": "@:weightSum(1)",
+			"replace": "@:weight(1)",
+			"note": "a structure extension weighs its heaviest parameter instead of adding them, so > B<C<D>> weighs as C<D>"
+		},
+		{
+			"name": "M-TYPE-WEIGHT-GROUP-LIGHT",
+			"type": "anyparse.grammar.haxe.decl.HxAnonField",
+			"method": "Conditional",
+			"kind": "ParamCtor",
+			"find": "@:weightSum(9)",
+			"replace": "@:weightSum(1)",
+			"note": "a #if group of anonymous-type fields weighs as a name, so an anyItemWeight >= 9 rule joins it"
 		}
 	]
 }

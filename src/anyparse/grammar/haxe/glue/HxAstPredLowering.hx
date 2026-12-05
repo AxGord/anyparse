@@ -341,7 +341,10 @@ final class HxAstPredLowering extends AstPredLowering {
 			),
 			predField(
 				'itemWeights', [{ name: 'weighed', type: macro : Array<Any> }],
-				macro : Array<Int>, macro anyparse.grammar.haxe.glue.HxComplexItems.weights(weighed, n -> exprLayoutWeight(cast n)),
+				macro : Array<Int>,
+				macro anyparse.grammar.haxe.glue.HxComplexItems.weights(
+					weighed, n -> exprLayoutWeight(cast n), m -> anonMemberLayoutWeight(cast m)
+				),
 				'The layout weight of each element of a delimited list, for `WrapList`\'s `itemWeights` axis.'
 			),
 			moduleOnlyTypedefsField(),
@@ -407,8 +410,9 @@ final class HxAstPredLowering extends AstPredLowering {
 		].concat(new HxCasePredLowering(_shape, _mode).generate()).concat(new WeightLowering(_shape, _mode).generate(
 			[
 				{ rule: HX_EXPR, name: 'exprLayoutWeight' },
-				{ rule: HX_EXPR, name: 'exprAdditiveWeight', additive: true },
-				{ rule: HX_METADATA, name: 'metadataLayoutWeight' }
+				{ rule: HX_EXPR, name: 'exprAdditiveWeight', sums: [HX_EXPR] },
+				{ rule: HX_METADATA, name: 'metadataLayoutWeight' },
+				{ rule: HX_ANON_MEMBER, name: 'anonMemberLayoutWeight', sums: [HX_TYPE, HX_ANON_FIELD] }
 			],
 			[
 				{ rule: HX_MEMBER_DECL, name: 'memberTailLayoutWeight' },
