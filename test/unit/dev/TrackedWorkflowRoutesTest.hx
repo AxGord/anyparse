@@ -306,6 +306,51 @@ using StringTools;
 		utest.Assert.equals('parent', refused.fields['ask']);
 	}
 
+	/**
+	 * A stage whose row is a Codex one runs as an exec and comes back to its Claude spawn on a usage limit or a run that
+	 * stops short; a Claude row keeps its Agent spawn. A fix round's driver takes the Codex branch before any step that
+	 * would link or message an agent.
+	 */
+	public function testACodexStageRunsAsAnExecAndFallsBackToItsClaudeSpawn(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
+		utest.Assert.same(['plan_route', 'plan_spawn'], follow(states, 'plan_route', []));
+		utest.Assert.same(['plan_route', 'work_spawn'], follow(states, 'plan_route', ['plan_route' => 10]));
+		utest.Assert.same([
+			'plan_route',
+			'plan_codex',
+			'codex_run',
+			'codex_fallback',
+			'codex_back',
+			'plan_spawn'
+		], follow(states, 'plan_route', ['plan_route' => 12, 'codex_run' => 77, 'codex_back' => 10]));
+		utest.Assert.same([
+			'plan_route',
+			'work_codex',
+			'codex_run',
+			'codex_limited',
+			'codex_back',
+			'work_spawn'
+		], follow(states, 'plan_route', ['plan_route' => 11, 'codex_run' => 76, 'codex_back' => 11]));
+		utest.Assert.same(
+			['plan_route', 'plan_codex', 'codex_run', 'worker_end', 'worker_running'],
+			follow(states, 'plan_route', ['plan_route' => 12, 'worker_end' => 3])
+		);
+		utest.Assert.same(
+			['fix_codex', 'codex_run', 'codex_fallback', 'codex_back', 'fix_spawn'],
+			follow(states, 'fix_codex', ['codex_run' => 77, 'codex_back' => 12])
+		);
+		utest.Assert.equals('codex_fallback', states['codex_run']?.fields['on_timeout'], 'a Codex run killed at its timeout falls back');
+		utest.Assert.stringContains(
+			'You run under Codex CLI', states['fix_codex']?.text ?? '', 'a Codex fix worker is told what its run lacks'
+		);
+		for (name in ['fixes', 'owner_fix', 'decided', 'gate_fix', 'round_not_started']) {
+			final text: String = states[name]?.text ?? '';
+			utest.Assert.equals('fix_codex', states[name]?.transitions['codex'], '$name has the Codex branch');
+			final branch: Int = text.indexOf('`transition` `codex`');
+			utest.Assert.isTrue(branch >= 0 && branch < text.indexOf('link_agent('), '$name names the Codex branch before any link_agent');
+		}
+	}
+
 	/** The states a chain visits from `start`, each leaving by its scripted exit (0 when unscripted) until one of `ENDS`. */
 	private static function follow(states: Map<String, WorkflowState>, start: String, exits: Map<String, Int>): Array<String> {
 		final context: Map<String, String> = [];

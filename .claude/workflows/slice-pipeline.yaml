@@ -21,16 +21,27 @@ model_table:
     # slices: «сейчас нужно сразу модель поднять до опуса, пока мы не отладили будет на опусе значит, соннет подводит
     # нас»). The plan row's worker finishes a d<=6 slice itself. The haiku and sonnet trials of 2026-11-20/21 are over;
     # a cheaper row comes back only on the user's word, once the design lint rules and the review's design axis hold.
-    plan:
-      - { upto: 10, model: opus, effort: high }
-    execute:
-      - { upto: 10, model: opus, effort: high }
     review:
       - { upto: 10, model: opus, effort: high }
     review_verify:
       - { upto: 10, model: opus, effort: high }
+    # The Codex TRIAL (user 2026-12-05: «Сможешь сделать таблицу сложностей для кодекс моделей тогда? И так же если что
+    # подкручивать будем? И попробуем по ней срезы поделать?»): the plan, execute and fix rows run on Codex only for a
+    # line opted in with `executor: codex`; every other line runs the `fallback`, the opus/high row of 2026-12-04, as
+    # does an opted-in line once its account hits a usage limit. A Claude reviewer judges the Codex work, so the trial
+    # measures Codex against the opus bar. One row per band: the user tunes the bands, the models and the efforts.
+    plan:
+      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+    execute:
+      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
     fix:
-      - { upto: 10, model: opus, effort: high }
+      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
 
 # The slice's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call, which the
 # dispatcher copies; its rules are the plugin's driver agent (agents/driver.md).
@@ -501,18 +512,25 @@ states:
       if [ ! -f "$f" ] || node -e 'process.exit(require(process.argv[1]).outcome?0:1)' "$f"; then
         echo "worker_session $W has already ended: start a NEW slice-worker session as below." >&2; exit 20
       fi
-      [ -f "$WT-logs/plan.md" ] && exit 10
+      # A stage whose row is a Codex one (`codex:<id>`) runs as an exec, not an Agent spawn.
+      execute() { case "$MX" in codex:*) exit 11;; esac; exit 10; }
+      [ -f "$WT-logs/plan.md" ] && execute
       # A recon score of 7 or 8 already priced the execute stage: recon.md is the plan, no plan agent re-reads it.
-      case "$SCORE" in 7|8) printf 'plan stage skipped: the recon scored %s; %s-logs/recon.md is your plan (question, owner, rule_code are in it)\n' "$SCORE" "$WT" > "$WT-logs/plan.md"; exit 10;; esac
+      case "$SCORE" in 7|8) printf 'plan stage skipped: the recon scored %s; %s-logs/recon.md is your plan (question, owner, rule_code are in it)\n' "$SCORE" "$WT" > "$WT-logs/plan.md"; execute;; esac
+      case "$MP" in codex:*) exit 12;; esac
       exit 0
     env:
       WT: "{{context.wt}}"
       W: "{{context.worker_session}}"
       SCORE: "{{context.recon_score}}"
+      MP: "{{context.model_plan}}"
+      MX: "{{context.model}}"
     timeout: 10000
     cases:
       "0": plan_spawn
+      "12": plan_codex
       "10": work_spawn
+      "11": work_codex
       "20": work
     default: plan_spawn
 
@@ -547,6 +565,167 @@ states:
       Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's task-notification (it comes ~2 s AFTER its hand-back message, which carries no number):
       ONE `transition` `worker_done` with `set: {tokens_worker: <its `<subagent_tokens>`, digits only, never 0>}` — the engine reads the worker's own
       outcome and routes (complete → review, failed → blocked, still running → wait).
+    transitions:
+      worker_done: worker_end
+
+  # A stage on Codex (engine docs/queue.md § A stage on Codex): a light exec writes the stage's row and the worker's
+  # brief, `codex_run` runs it, and a usage limit or a run that ends before its session's terminal reruns the stage on
+  # its Claude fallback row. The brief is the Claude worker's own, plus what a Codex run lacks.
+  plan_codex:
+    station: false
+    type: exec
+    command: "true"
+    timeout: 10000
+    context_set:
+      codex_stage: plan
+      codex_model: "{{context.model_plan}}"
+      codex_effort: "{{context.effort_plan}}"
+      codex_account: "{{context.account_plan}}"
+      codex_brief: |-
+        You are the worker of anyparse slice {{context.slice}}. Your workflow session is {{context.worker_session}} (already started — do NOT
+        call start()): first `status({session_id: "{{context.worker_session}}"})` — it holds your current prompt; drive it to its terminal,
+        passing that session_id in every call. Your line is {{context.slice}} in
+        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+        You run under Codex CLI: a step that names an Agent, SendMessage or SubagentHandback is yours to do in place; your run is over when the session reaches its terminal.
+    on_success: codex_run
+    on_error: plan_spawn
+
+  work_codex:
+    station: false
+    type: exec
+    command: "true"
+    timeout: 10000
+    context_set:
+      codex_stage: execute
+      codex_model: "{{context.model}}"
+      codex_effort: "{{context.effort}}"
+      codex_account: "{{context.account}}"
+      codex_brief: |-
+        You are the worker of anyparse slice {{context.slice}}. Your workflow session is {{context.worker_session}} (already started — do NOT
+        call start()): first `status({session_id: "{{context.worker_session}}"})` — it holds your current prompt; drive it to its terminal,
+        passing that session_id in every call. Your line is {{context.slice}} in
+        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+        You run under Codex CLI: a step that names an Agent, SendMessage or SubagentHandback is yours to do in place; your run is over when the session reaches its terminal.
+    on_success: codex_run
+    on_error: work_spawn
+
+  fix_codex:
+    # A fix round's own text is the driver's (`fix_brief` in its `codex` transition, W2 by its id); the preamble and
+    # the Codex sentence are the ones plan_codex and work_codex give.
+    station: false
+    type: exec
+    command: "true"
+    timeout: 10000
+    context_set:
+      codex_stage: fix
+      codex_model: "{{context.model_fix}}"
+      codex_effort: "{{context.effort_fix}}"
+      codex_account: "{{context.account_fix}}"
+      codex_brief: |-
+        You are the worker of anyparse slice {{context.slice}}. Your line is {{context.slice}} in
+        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+        {{context.fix_brief}}
+        You run under Codex CLI: a step that names an Agent, SendMessage or SubagentHandback is yours to do in place; your run is over when the session reaches its terminal.
+    on_success: codex_run
+    on_error: fix_spawn
+
+  codex_run:
+    station: false
+    type: exec
+    # One Codex worker per account at a time: wf-codex holds the pool lock `codex:<account>`. A Codex run is over when
+    # wf-codex returns and no notification follows, so a worker session short of its terminal falls back here; any
+    # other end is read from the session by worker_end. Each run is one line of codex-runs.txt, the record the LANDED
+    # note reads: a context key is written only on exit 0, and a run that falls back still spent its tokens.
+    command: |-
+      mkdir -p "$WT-logs"
+      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --account "$A" --model "$M" --effort "$E" --cwd "$WT" --add-dir "$WT-logs" --prompt "$BRIEF")
+      rc=$?
+      case "$out" in ''|*[!0-9]*) tokens=0;; *) tokens=$out;; esac
+      end=$rc
+      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$W.json"
+      if [ "$rc" != 76 ] && [ -f "$f" ] && node -e 'process.exit(require(process.argv[1]).outcome ? 1 : 0)' "$f"; then
+        echo "codex run ended (exit $rc) with worker session $W short of its terminal" >&2; end=77
+      fi
+      printf '%s %s@%s tokens=%s exit=%s\n' "$S" "$M" "$A" "$tokens" "$end" >> "$WT-logs/codex-runs.txt"
+      sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$WT-logs/codex-runs.txt" | awk '{ t += $1 } END { print t + 0 }'
+      exit "$end"
+    env:
+      A: "{{context.codex_account}}"
+      M: "{{context.codex_model}}"
+      E: "{{context.codex_effort}}"
+      S: "{{context.codex_stage}}"
+      WT: "{{context.wt}}"
+      BRIEF: "{{context.codex_brief}}"
+      W: "{{context.worker_session}}"
+    timeout: 10800000
+    # The task's Codex token total over every run so far, for the ledger (`tokens_<role>`).
+    context_set:
+      tokens_codex: "{{stdout}}"
+    cases:
+      "0": worker_end
+      "76": codex_limited
+      "77": codex_fallback
+    on_timeout: codex_fallback
+    default: worker_end
+
+  codex_limited:
+    station: false
+    type: exec
+    # `executor_fallback` puts every Codex row of the task on its fallback, so it must never be written empty.
+    command: |-
+      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --limit "$A" --cwd "$WT" 2>/dev/null)
+      out="${out:-codex usage limit on $A, reset not reported}"
+      printf 'fallback: %s\n' "$out" >> "$WT-logs/codex-runs.txt"
+      printf '%s\n' "$out"
+    env:
+      A: "{{context.codex_account}}"
+      WT: "{{context.wt}}"
+    timeout: 10000
+    context_set:
+      executor_fallback: "{{stdout}}"
+    on_success: codex_back
+    on_error: codex_back
+
+  codex_fallback:
+    station: false
+    type: exec
+    command: |-
+      printf 'fallback: %s\n' "$WHY" >> "$WT-logs/codex-runs.txt"
+      printf '%s\n' "$WHY"
+    env:
+      WHY: "codex run {{context.codex_model}}@{{context.codex_account}} ended before its worker session's terminal"
+      WT: "{{context.wt}}"
+    timeout: 10000
+    context_set:
+      executor_fallback: "{{stdout}}"
+    on_success: codex_back
+    on_error: codex_back
+
+  codex_back:
+    station: false
+    type: exec
+    # The stage reruns on its Claude row; the worker session keeps whatever the Codex run reached.
+    command: 'case "$S" in plan) exit 10;; execute) exit 11;; fix) exit 12;; esac; echo "unknown codex_stage: $S"; exit 2'
+    env:
+      S: "{{context.codex_stage}}"
+    timeout: 10000
+    cases:
+      "10": plan_spawn
+      "11": work_spawn
+      "12": fix_spawn
+    default: worker_end_unknown
+
+  fix_spawn:
+    prompt: |-
+      The Codex fix round of {{context.slice}} fell back (a usage limit, or a run that stopped short): it reruns on the Claude row.
+      1. Spawn ONE worker: Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}},
+         prompt exactly:
+
+           {{context.fix_brief}}
+
+      2. `link_agent({session_id: "{{context.worker_session}}", agent_id: <the id Agent returned>})`; context_set `worker_agent`.
+      END your turn on this pipeline (`WAITING …`). On the worker's task-notification: ONE `transition` `worker_done` with
+      `set: {tokens_worker: <its `<subagent_tokens>`, digits only, never 0>}` — the engine reads W2's outcome and routes.
     transitions:
       worker_done: worker_end
 
@@ -725,6 +904,10 @@ states:
     max_visits: 3
     on_exhausted: stopped
     prompt: |-
+      FIRST, before any step: `model_fix` is `{{context.model_fix}}`. When it starts with `codex:` the round runs on Codex: do the
+      steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
+      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
+      the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Owner round {{visits.owner_fix}} of 3 (entered from `owner_look`: the owner's words are `{{context.owner_words}}`).
       1. Append to {{context.wt}}-logs/decisions.md: `## owner call (supersedes any earlier ruling on this choice)` /
          `decision: <the words verbatim>` / `why: user`. The reviewer and the worker read that file.
@@ -740,6 +923,7 @@ states:
       report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}`.
     transitions:
       worker_done: worker_end
+      codex: fix_codex
 
   review_running:
     max_visits: 8
@@ -770,6 +954,10 @@ states:
     max_visits: 3
     on_exhausted: reject
     prompt: |-
+      FIRST, before any step: `model_fix` is `{{context.model_fix}}`. When it starts with `codex:` the round runs on Codex: do the
+      steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
+      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
+      the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Review round {{visits.fixes}} of 3 (a fourth FIXES verdict lands in `reject`). The fix list holds only defects the slice
       introduced: a finding that fails on the base too is the reviewer's `pre-existing:` line, queued by the parent, not a round.
       1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
@@ -790,6 +978,7 @@ states:
       carries its gate_flags, and routes).
     transitions:
       worker_done: worker_end
+      codex: fix_codex
       reject: reject
 
   land:
@@ -947,7 +1136,13 @@ states:
       battery=$(printf '%s\n' "$LAND_TABLE" | sed -n 's/^battery  *[a-zA-Z]*  *[0-9.]*s  *//p' | head -1)
       # The battery's own reuse verdict: the land row says only that a gate record was offered.
       reuse=$(sed -n -E 's/^battery: ((reused gate|gate record not reused|the gate record covers) .*)$/\1/p' "${TMPDIR%/}/anyparse-land/batch-hxqb-$SLICE/battery.log" 2>/dev/null | head -1)
-      "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "LANDED $sha $(date +%F); ${battery:-battery row not read}; ${reuse:-gate reuse not read}; review $VERDICT, $ROUNDS review(s); tokens: worker $TOKENS_WORKER, review $TOKENS_REVIEW"
+      # A Codex line's runs and fallbacks, from codex_run's record: each run's stage, model@account, tokens and exit.
+      codex=""
+      if [ -s "$WT-logs/codex-runs.txt" ]; then
+        total=$(sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$WT-logs/codex-runs.txt" | awk '{ t += $1 } END { print t + 0 }')
+        codex="; codex: tokens $total; $(tr '|\n' '/;' < "$WT-logs/codex-runs.txt" | sed 's/;$//; s/;/; /g')"
+      fi
+      "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "LANDED $sha $(date +%F); ${battery:-battery row not read}; ${reuse:-gate reuse not read}; review $VERDICT, $ROUNDS review(s); tokens: worker $TOKENS_WORKER, review $TOKENS_REVIEW$codex"
       rc=$?; cat "$WT-logs/open-items.txt" 2>/dev/null; sed -n '/Notes (non-blocking)/,/^$/p' "$WT-logs/review.md" 2>/dev/null | head -12; if [ -f "$WT-logs/probe-additions.json" ]; then echo "probe-additions: $WT-logs/probe-additions.json (row i: apq get <file> invocations.i.argv)"; fi; node bin/dev.js lessons-file "$WT-logs" --slice "$SLICE" --queue "$QUEUE" 2>&1 || echo "lessons=not run (exit $?)"; exit $rc
     env:
       QUEUE: "{{project_root}}/.claude/batch/queue.yaml"
@@ -967,7 +1162,8 @@ states:
       The engine did not mark {{context.slice}} landed (exit {{exit_code}}): {{stdout}} {{stderr}}
       Unless its line is already `[x]`: `queue_mark({file: "{{project_root}}/.claude/batch/queue.yaml", id: "{{context.slice}}", to:
       "done", note: "LANDED <merge sha> <date>; battery …; review verdict; tokens: worker {{context.tokens_worker}}, review
-      {{context.tokens_review}}"})`, one line with no `|`, no `⏸`, no leading `key:`. Then transition `bookkeeping`.
+      {{context.tokens_review}}; codex: <the lines of {{context.wt}}-logs/codex-runs.txt joined by `; `, when that file exists>"})`,
+      one line with no `|`, no `⏸`, no leading `key:`. Then transition `bookkeeping`.
     transitions:
       bookkeeping: bookkeeping
 
@@ -1138,6 +1334,10 @@ states:
     max_visits: 2
     on_exhausted: stopped
     prompt: |-
+      FIRST, before any step: `model_fix` is `{{context.model_fix}}`. When it starts with `codex:` the round runs on Codex: do the
+      steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
+      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
+      the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Parent decision {{visits.decided}} of 2 on a blocked worker (the parent's message holds the call; entered from
       `blocked_ask`, the user's call is `{{context.human_answer}}` and `why:` is `user`).
       1. Append to {{context.wt}}-logs/decisions.md: `## parent call (supersedes any earlier block on this choice)` /
@@ -1155,6 +1355,7 @@ states:
       report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}`.
     transitions:
       worker_done: worker_end
+      codex: fix_codex
 
   mark_closed:
     type: exec
@@ -1288,6 +1489,10 @@ states:
     max_visits: 2
     on_exhausted: stopped
     prompt: |-
+      FIRST, before any step: `model_fix` is `{{context.model_fix}}`. When it starts with `codex:` the round runs on Codex: do the
+      steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
+      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
+      the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Gate fix {{visits.gate_fix}} of 2 (the failed re-gate row is the fix list; review rounds are untouched).
       1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2 (its gate runs with the flags this slice already carries,
@@ -1302,6 +1507,7 @@ states:
       carries its gate_flags, and routes).
     transitions:
       worker_done: worker_end
+      codex: fix_codex
 
   worker_end:
     station: false
@@ -1381,6 +1587,10 @@ states:
     max_visits: 2
     on_exhausted: blocked
     prompt: |-
+      FIRST, before any step: `model_fix` is `{{context.model_fix}}`. When it starts with `codex:` the round runs on Codex: do the
+      steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
+      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
+      the engine runs the round and routes on its end. Otherwise follow the steps as written.
       {{stdout}}
       You transitioned `worker_done` before the fix round's worker existed. Start it now, then wait:
       1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
@@ -1393,6 +1603,7 @@ states:
       `worker_done` with `set: {tokens_worker: <digits only>}`.
     transitions:
       worker_done: worker_end
+      codex: fix_codex
 
   rescored:
     # The plan stage ended: the slice goes on to the execute stage on the model its price asks for, with no parent and no re-queue.

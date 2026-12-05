@@ -41,6 +41,7 @@ states:
       For EACH other admitted line:
       1. `start({workflow: <its workflow column, the 5th, COPIED (`engine-task`, `research-task`, …); ONLY a `-` there → "slice-pipeline">, parent_session_id: "{{session_id}}",
          cwd: "<its repo column, the 4th>", reply: "id", context: {task: "<ID>", queue_file: "{{context.queue_file}}", difficulty: "<its difficulty column, the 6th>"}})`
+         — add `executor: "<X>"` to that context when the row has a column `executor=<X>` (the line opted in to its model_table's Codex rows)
          → session P (now at `claim`) and its DRIVER block. Do NOT drive P yourself. Never guess the workflow from the id or the repo.
       2. Spawn the DRIVER exactly as that block writes it (one recipe for every task workflow: model, effort,
          `subagent_type`, `run_in_background`, prompt verbatim).
