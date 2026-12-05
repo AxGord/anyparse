@@ -6008,6 +6008,37 @@
 			"find": "SourceText.parseStrictSignedInt(cells[0])",
 			"replace": "Std.parseInt(cells[0])",
 			"note": "a composed build's plan id reads its leading digits, so 1x is accepted as 1"
+		},
+		{
+			"name": "M-FROZEN-SNAPSHOT-PARTIAL-HANDED-OUT",
+			"type": "dev.FrozenSnapshot",
+			"method": "whole",
+			"force": "true",
+			"note": "an entry the OS temp purge emptied of files is handed out as is, so every gate's frozen row reads a partial snapshot"
+		},
+		{
+			"name": "M-BASE-BRANCH-CACHE-IN-TEMP",
+			"type": "dev.BaseBranch",
+			"method": "cachePath",
+			"find": "Land.cacheDir(Sys.getEnv)",
+			"replace": "anyparse.core.TempScratch.root()",
+			"note": "the machine-shared gate caches default under the OS temp root again, where the nightly purge empties their entries mid-gate"
+		},
+		{
+			"name": "M-FROZEN-ROW-INCOMPLETE-READ-AS-CHANGED",
+			"type": "dev.FrozenSnapshot",
+			"method": "change",
+			"find": "expected != null && left < expected",
+			"replace": "false",
+			"note": "a snapshot a deleter outside the slice emptied fails the frozen row as a write by the slice, hiding the real cause"
+		},
+		{
+			"name": "M-FROZEN-SNAPSHOT-WRITE-ERASED-BY-RESTAGE",
+			"type": "dev.FrozenSnapshot",
+			"method": "whole",
+			"find": ">= blobs",
+			"replace": "== blobs",
+			"note": "an entry a slice wrote a file into is restaged by another gate's take, erasing the write so the slice's frozen row passes"
 		}
 	]
 }

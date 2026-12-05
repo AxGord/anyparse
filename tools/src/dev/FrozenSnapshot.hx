@@ -2,6 +2,7 @@ package dev;
 
 import devkit.Cmd.cmd;
 import devkit.TempDir;
+import devkit.TreeFiles;
 import haxe.io.Path;
 import sys.FileSystem;
 
@@ -26,15 +27,21 @@ final class FrozenSnapshot {
 		return BaseBranch.cachePath(CACHE_VAR, 'anyparse-slice-frozen');
 	}
 
-	/** What a baseline records for `live`: the snapshot of its HEAD in `cache` and that snapshot's digest. */
+	/** What a baseline records for `live`: the snapshot of its HEAD in `cache`, that snapshot's digest and its file count. */
 	public static function record(cache: String, live: String): FrozenTree {
 		final dir: String = take(cache, live);
-		return { dir: dir, digest: digest(dir) };
+		return { dir: dir, digest: digest(dir), files: blobs(live, Path.withoutDirectory(dir)) };
 	}
 
-	/** The directory holding the committed HEAD of the git work tree `live`, made on first use and marked as used on every one. */
+	/**
+	 * The directory holding the committed HEAD of the git work tree `live`, made on first use and marked as used on every one.
+	 * An entry that lost files since it was made is restaged, never handed out partial: the extraction restores each file's
+	 * commit time, so the restaged entry has the digest a baseline recorded.
+	 */
 	public static function take(cache: String, live: String): String {
 		final head: String = GateTree.gitIn(live, ['rev-parse', 'HEAD']).trim();
+		final entry: String = Path.join([cache, head]);
+		if (FileSystem.exists(entry) && !whole(live, head, entry)) BaseEngine.remove(entry);
 		BaseEngine.keep(
 			cache, head, staging -> TempDir.with(scratch -> {
 				final archive: String = scratch.file('tree.tar');
@@ -42,7 +49,6 @@ final class FrozenSnapshot {
 				cmd('tar -xf $archive -C $staging').check();
 			})
 		);
-		final entry: String = Path.join([cache, head]);
 		BaseEngine.touch(entry);
 		return entry;
 	}
@@ -55,6 +61,40 @@ final class FrozenSnapshot {
 	public static function digest(dir: String): String {
 		if (!FileSystem.exists(dir)) return 'missing';
 		return FileSystem.exists(Path.join([dir, '.git'])) ? GateTree.diffDigest(dir) : GateTree.treeState(dir);
+	}
+
+	/**
+	 * Why the `frozen` row fails a recorded tree whose digest moved: a snapshot left with fewer files than its commit holds is
+	 * incomplete, told apart from a write so a deleter outside the slice is not read as the slice's own.
+	 */
+	public static function change(recorded: FrozenTree): String {
+		final expected: Null<Int> = recorded.files;
+		final left: Int = files(recorded.dir);
+		return expected != null && left < expected
+			? 'the frozen snapshot ${recorded.dir} is incomplete: $left of $expected files left'
+			: 'the frozen snapshot ${recorded.dir} changed since the baseline';
+	}
+
+	/**
+	 * Whether the entry `entry` holds every file of the commit `head` of `live`: a partial loss (a temp purge empties files and
+	 * keeps directories) fails it, a file added passes, so a slice's write into the shared entry is never erased by a restage
+	 * and still fails its `frozen` row.
+	 */
+	private static function whole(live: String, head: String, entry: String): Bool {
+		return files(entry) >= blobs(live, head);
+	}
+
+	/** The number of files the commit `head` of the git tree `live` holds, a snapshot of it holds as many. */
+	private static function blobs(live: String, head: String): Int {
+		return GateTree.gitIn(live, ['ls-tree', '-r', '--format=%(objecttype)', head])
+			.split('\n')
+			.filter(type -> type == 'blob')
+			.length;
+	}
+
+	/** The number of files under `dir`, none when it is gone. */
+	private static function files(dir: String): Int {
+		return TreeFiles.below(dir, '', _ -> true).length;
 	}
 
 }

@@ -1,8 +1,10 @@
 package unit.dev;
 
+import dev.BaseBranch;
 import dev.FrozenSnapshot;
 import dev.FrozenTree;
 import dev.GateTree;
+import dev.Land;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -104,6 +106,64 @@ final class FrozenSnapshotTest extends Test {
 			Assert.isTrue(FileSystem.exists(FrozenSnapshot.record(dir.file('cache'), live).dir));
 			Assert.equals(before, state(live));
 			Assert.isFalse(FileSystem.exists(Path.join([live, '.git/worktrees'])));
+		});
+	}
+
+	/**
+	 * An entry whose files are gone while its directories stay (an OS
+	 * temp purge) is restaged by the next take, with the digest it was
+	 * recorded with, so no gate reads a partial snapshot.
+	 */
+	@:pin('control')
+	@:killer('M-FROZEN-SNAPSHOT-PARTIAL-HANDED-OUT')
+	public function testAnEntryWithItsFilesRemovedIsRestagedOnTheNextTake(): Void {
+		TempDir.with(dir -> {
+			final live: String = LiveGitTree.make(dir);
+			FileSystem.createDirectory(Path.join([live, 'sub']));
+			File.saveContent(Path.join([live, 'sub/b.hx']), 'class B {}\n');
+			LiveGitTree.commit(live, 'nested');
+			final cache: String = dir.file('cache');
+			final recorded: FrozenTree = FrozenSnapshot.record(cache, live);
+			FileSystem.deleteFile(Path.join([recorded.dir, 'a.hx']));
+			FileSystem.deleteFile(Path.join([recorded.dir, 'sub/b.hx']));
+			Assert.isTrue(FileSystem.isDirectory(Path.join([recorded.dir, 'sub'])));
+			Assert.same(recorded, FrozenSnapshot.record(cache, live));
+			Assert.equals('class A {}\n', File.getContent(Path.join([recorded.dir, 'a.hx'])));
+			Assert.equals('class B {}\n', File.getContent(Path.join([recorded.dir, 'sub/b.hx'])));
+		});
+	}
+
+	/**
+	 * A shared gate cache no variable names lives under the tools'
+	 * persistent cache, out of reach of the OS temp purge that emptied
+	 * the snapshots mid-gate.
+	 */
+	@:pin('control')
+	@:killer('M-BASE-BRANCH-CACHE-IN-TEMP')
+	public function testASharedCacheNoVariableNamesLivesUnderThePersistentToolsCache(): Void {
+		Assert.equals(
+			Path.join([Land.cacheDir(Sys.getEnv), 'anyparse-slice-frozen']),
+			BaseBranch.cachePath('ANYPARSE_NO_SUCH_CACHE_VARIABLE', 'anyparse-slice-frozen')
+		);
+	}
+
+	/**
+	 * A file written into an entry (a slice's write into the shared
+	 * snapshot) is not erased by the next take: the entry is handed out as
+	 * is, so the frozen row still fails the write.
+	 */
+	@:pin('control')
+	@:killer('M-FROZEN-SNAPSHOT-WRITE-ERASED-BY-RESTAGE')
+	public function testAnEntryWithAnAddedFileIsNotRestagedOnTheNextTake(): Void {
+		TempDir.with(dir -> {
+			final live: String = LiveGitTree.make(dir);
+			final cache: String = dir.file('cache');
+			final recorded: FrozenTree = FrozenSnapshot.record(cache, live);
+			final added: String = Path.join([recorded.dir, 'written.hx']);
+			File.saveContent(added, 'class W {}\n');
+			final again: FrozenTree = FrozenSnapshot.record(cache, live);
+			Assert.isTrue(FileSystem.exists(added));
+			Assert.notEquals(recorded.digest, again.digest);
 		});
 	}
 

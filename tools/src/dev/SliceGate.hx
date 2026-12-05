@@ -651,9 +651,9 @@ final class SliceGate {
 		final baseline: Null<Baseline> = _gate.baseline;
 		if (baseline == null) return NotRun(GateTree.NO_BASELINE);
 		if (baseline.frozen.length == 0) return Skipped('none recorded at --baseline');
-		final moved: Array<String> = [ for (f in baseline.frozen) if (FrozenSnapshot.digest(f.dir) != f.digest) f.dir ];
+		final moved: Array<String> = [ for (f in baseline.frozen) if (FrozenSnapshot.digest(f.dir) != f.digest) FrozenSnapshot.change(f) ];
 		_gate.summary.detail(baseline.frozen.map(f -> '${Path.withoutDirectory(f.dir)} ${GateTree.short(f.digest)} unchanged').join(', '));
-		return moved.length == 0 ? Passed : Failed('the frozen snapshot ${moved.join(', ')} changed since the baseline');
+		return moved.length == 0 ? Passed : Failed(moved.join('; '));
 	}
 
 	/** The lines of every registry `bin/test.js` lists, all listed at once. */

@@ -110,7 +110,7 @@ final class BaselineCacheTest extends Test {
 			BaselineCache.store(cache, 'k4', record);
 			final logs: String = dir.file('logs-b');
 			FileSystem.createDirectory(logs);
-			final got: Null<Baseline> = BaselineCache.restore(cache, 'k4', logs, [{ dir: '/frozen/a', digest: 'new' }]);
+			final got: Null<Baseline> = BaselineCache.restore(cache, 'k4', logs, [{ dir: '/frozen/a', digest: 'new', files: 1 }]);
 			Assert.notNull(got);
 			if (got == null) return;
 			final again: Baseline = BaselineParser.parse(BaselineWriter.write(got, JsonFormat.instance.defaultWriteOptions));

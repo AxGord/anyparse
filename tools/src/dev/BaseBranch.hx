@@ -145,9 +145,13 @@ final class BaseBranch {
 		}
 	}
 
-	/** The one rule of a shared cache's place: the environment variable `cacheVar` when set, else `name` under the scratch root. */
+	/**
+	 * The one rule of a shared cache's place: the environment variable `cacheVar` when set, else `name` under the tools'
+	 * persistent cache (`Land.cacheDir`), never the OS temp root, whose nightly purge empties an entry's files by age and
+	 * keeps its directories.
+	 */
 	public static function cachePath(cacheVar: String, name: String): String {
-		return Sys.getEnv(cacheVar) ?? Path.join([anyparse.core.TempScratch.root(), name]);
+		return Sys.getEnv(cacheVar) ?? Path.join([Land.cacheDir(Sys.getEnv), name]);
 	}
 
 }

@@ -781,6 +781,25 @@ final class SliceGateTest extends Test {
 	}
 
 	/**
+	 * A recorded snapshot left with fewer files than its commit holds (a
+	 * deleter outside the slice, such as an OS temp purge) fails the frozen
+	 * row as incomplete, not as a write by the slice.
+	 */
+	@:pin('control')
+	@:killer('M-FROZEN-ROW-INCOMPLETE-READ-AS-CHANGED')
+	public function testASnapshotThatLostItsFilesFailsTheFrozenRowAsIncomplete(): Void {
+		TempDir.with(dir -> {
+			final recorded: Array<FrozenTree> = [FrozenSnapshot.record(dir.file('snapshots'), LiveGitTree.make(dir))];
+			FileSystem.deleteFile(Path.join([recorded[0].dir, 'a.hx']));
+
+			final row: String = frozenRow(gateRun(BASE_REGISTRY, [], GRAPH_HXQ, null, null, 'notes.txt', false, recorded));
+			Assert.isTrue(
+				row.contains('FAILED') && row.contains('frozen snapshot ${recorded[0].dir} is incomplete: 0 of 1 files left'), row
+			);
+		});
+	}
+
+	/**
 	 * A scratch tree whose base commit holds the arm registry `BASE_REGISTRY` and whose slice commit holds `registry`, with the
 	 * stand-ins the gate's tools need; it answers the baseline record the gate reads.
 	 */
