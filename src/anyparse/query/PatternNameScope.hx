@@ -23,8 +23,7 @@ import anyparse.query.SymbolIndex.FileInfo;
  * ever refuses. An import whose target the index does not hold, and an ambient chain the index
  * could not bound, answer "may": the name is then undecided.
  */
-@:nullSafety(Strict)
-final class PatternNameScope {
+@:nullSafety(Strict) final class PatternNameScope {
 
 	/** The parsed file the scope answers for. */
 	public final root: QueryNode;

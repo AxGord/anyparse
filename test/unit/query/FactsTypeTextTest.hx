@@ -3,8 +3,7 @@ package unit.query;
 import anyparse.query.FactsTypeText;
 
 /** `FactsTypeText.unwrapNull` over types as the compiler facts spell them. */
-@:nullSafety(Strict)
-class FactsTypeTextTest extends Test {
+@:nullSafety(Strict) class FactsTypeTextTest extends Test {
 
 	/** Only a `Null<…>` enclosing the whole text is peeled: a function type between two of them keeps both. */
 	@:pin('control')

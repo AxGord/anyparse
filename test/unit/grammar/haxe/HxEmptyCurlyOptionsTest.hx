@@ -19,8 +19,7 @@ import utest.Test;
  * Default `Same` keeps empty bodies flat — no regression on the bulk
  * of the corpus.
  */
-@:nullSafety(Strict)
-class HxEmptyCurlyOptionsTest extends Test {
+@:nullSafety(Strict) class HxEmptyCurlyOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

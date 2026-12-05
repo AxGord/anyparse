@@ -144,8 +144,7 @@ private typedef TypePaths = {
  * Coordinate convention: `line` / `col` are interpreted exactly as
  * `apq refs` PRINTS them (1-based) — identical to `Rename`.
  */
-@:nullSafety(Strict)
-final class CrossRename {
+@:nullSafety(Strict) final class CrossRename {
 
 	/** The advisory appended to every successful rename. */
 	private static final ADVISORY: String = 'type-namespace rename only — verify bare `Class<T>` value uses (`var c = T;`)'

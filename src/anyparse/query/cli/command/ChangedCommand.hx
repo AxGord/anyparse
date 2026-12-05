@@ -33,8 +33,7 @@ private typedef FileReading = { final names: Array<String>; final ?delta: FileDe
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class ChangedCommand implements CliCommand implements LanguageFree {
+@:nullSafety(Strict) final class ChangedCommand implements CliCommand implements LanguageFree {
 
 	/** The unchanged lines `--diff` keeps around an edit when no declaration is named. */
 	private static inline final DIFF_CONTEXT: Int = 2;

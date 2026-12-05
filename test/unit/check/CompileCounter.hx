@@ -5,8 +5,7 @@ package unit.check;
  * macro appends a line to `compiles.log` in the compile's directory, `MACRO` is the hxml line that runs it, and `count`
  * reads the tally back.
  */
-@:nullSafety(Strict)
-final class CompileCounter {
+@:nullSafety(Strict) final class CompileCounter {
 
 	/** The hxml line that runs the counting macro in every compile of the build. */
 	public static inline final MACRO: String = '--macro Counter.hit()\n';

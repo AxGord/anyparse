@@ -3,8 +3,7 @@ package unit.devkit;
 import devkit.Args;
 
 /** `Args` — flags and options taken from anywhere on the line, in either `--name value` or `--name=value` form. */
-@:nullSafety(Strict)
-final class ArgsTest extends Test {
+@:nullSafety(Strict) final class ArgsTest extends Test {
 
 	public function testFlagsAndOptionsAnywhereThenPositionals(): Void {
 		final args: Args = new Args(['a', '--quiet', '--list=x', 'b', '--range', 'r', '--quiet']);

@@ -17,8 +17,7 @@ import utest.Test;
  * enum-abstract string terminals, nested structs) is validated in
  * isolation before the loader rewrite layers on top.
  */
-@:nullSafety(Strict)
-class JsonTypedParserTest extends Test {
+@:nullSafety(Strict) class JsonTypedParserTest extends Test {
 
 	public function new(): Void {
 		super();

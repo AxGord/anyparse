@@ -65,8 +65,7 @@ private typedef ComparableType = {
  * Split out of `SymbolIndex`, one layer above `MemberLookup` and `SubtypeGraph`: a structural
  * proof is a member-set question asked over an inheritance family.
  */
-@:nullSafety(Strict)
-final class StructuralTypes {
+@:nullSafety(Strict) final class StructuralTypes {
 
 	/**
 	 * The two STRUCTURAL types the layer models, by MEMBERSHIP rather than by unification:

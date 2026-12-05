@@ -10,8 +10,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev.WorkflowsRow`: what the slice gate's workflows row and the battery's workflows step say of the tracked workflow files. */
-@:nullSafety(Strict)
-final class WorkflowsRowTest extends Test {
+@:nullSafety(Strict) final class WorkflowsRowTest extends Test {
 
 	/** The loader's command as a plugin root holds it: it prints `fail <file>: <message>` for each file marked FAULT. */
 	private static final STAND_IN: String = '#!/bin/sh\nstatus=0\nfor f in "$$1"/*.yaml; do\n'

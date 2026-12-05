@@ -46,8 +46,7 @@ using anyparse.util.Strings;
  * is `DefaultOff`. The helpers are read from the project sources (`resolutionRoots` joined to the report), so a lint of
  * one file still finds the home it was not handed; a project that declares no roots answers from the report scope alone.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.design.DuplicateCode)
+@:nullSafety(Strict) @:access(anyparse.check.common.design.DuplicateCode)
 final class HelperCopy extends RuleBase implements NoAutofix implements DefaultOff implements ConfigAware implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'helper-copy';

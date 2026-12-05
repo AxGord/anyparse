@@ -24,8 +24,7 @@ using StringTools;
  * annotation (var / member / parameter / return) stays dropped from the
  * default tree, which is what keeps `ast` lean.
  */
-@:nullSafety(Strict)
-class HxAnonFieldTypeProjectionTest extends Test {
+@:nullSafety(Strict) class HxAnonFieldTypeProjectionTest extends Test {
 
 	private static final XML_TEXT: String = 'class C { function f():{ xml:Xml, text:String } return null; }';
 	private static final INT_INT: String = 'class C { function f():{ xml:Int, text:Int } return null; }';

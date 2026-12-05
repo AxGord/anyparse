@@ -23,8 +23,7 @@ import utest.Test;
  * Test is trivia-pipeline-only — knob-form leftCurly is invisible
  * from `HxModuleWriter` per `feedback_unit_test_trivia_writer.md`.
  */
-@:nullSafety(Strict)
-final class HxObjectLitLeftCurlyOptionsTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitLeftCurlyOptionsTest extends Test {
 
 	private static final forceParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

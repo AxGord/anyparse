@@ -127,8 +127,7 @@ private typedef MergeShape = {
  * over `CondDirectives`, so it reaches every position a directive can take — module level, class
  * body, statement list, a branch of another region — and works on a file the grammar cannot parse.
  */
-@:nullSafety(Strict)
-final class CondRegionMerge extends RuleBase {
+@:nullSafety(Strict) final class CondRegionMerge extends RuleBase {
 
 	/** The rule id. */
 	private static final ID: String = 'cond-region-merge';

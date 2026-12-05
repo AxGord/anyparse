@@ -12,8 +12,7 @@ using StringTools;
  * `FactKinds` against a real compile: every kind and id string `TypedFactsProbe` writes into a fact is one the readers
  * of `CompilerFacts` compare against, so the vocabulary has one owner and the producer cannot drift from its consumers.
  */
-@:nullSafety(Strict)
-class FactKindsTest extends Test {
+@:nullSafety(Strict) class FactKindsTest extends Test {
 
 	/** A js target has no overloads, so the fixture compiles for the jvm. */
 	private static inline final BUILD: String = '-cp .\n-main Main\n--jvm out.jar\n';

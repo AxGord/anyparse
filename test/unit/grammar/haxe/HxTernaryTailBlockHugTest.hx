@@ -14,8 +14,7 @@ using StringTools;
  * literal that breaks by width alone hugs only where it fits flat neither after the joined head nor on its own `: `
  * line.
  */
-@:nullSafety(Strict)
-final class HxTernaryTailBlockHugTest extends Test {
+@:nullSafety(Strict) final class HxTernaryTailBlockHugTest extends Test {
 
 	/** A sole call argument ending in an object-bodied lambda, and a call ending in a function body. */
 	private static final HUG_SRC: String = 'class T {\n\tfunction f() {\n\t\tcallback(ready ? [] : updates.map(u -> {id: u.id, name: '

@@ -59,8 +59,7 @@ private typedef Match = {
  * pathological decline is accepted: `macro $i{nm}` spells the reification marker with the token
  * a loop named `i` uses, and a macro body is active code no mask may hide.
  */
-@:nullSafety(Strict)
-final class PreferValueLoop extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferValueLoop extends RuleBase implements DefaultOff {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'prefer-value-loop';

@@ -23,8 +23,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
  * `apq.json` naming it. Each `writeDir` call yields a UNIQUE directory, which is
  * what keeps every test's fingerprint — and therefore its cache file — distinct.
  */
-@:nullSafety(Strict)
-final class OracleCacheTest extends Test {
+@:nullSafety(Strict) final class OracleCacheTest extends Test {
 
 	/**
 	 * Every token shape `hxmlRefs` must read: a comment line, all three classpath spellings,

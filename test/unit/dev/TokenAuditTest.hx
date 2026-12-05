@@ -21,8 +21,7 @@ using StringTools;
  * `dev token-audit`: which files of a directory are transcripts, a transcript reached by two links counting once, the task
  * line beside a transcript naming its slice, and the text report carrying every section.
  */
-@:nullSafety(Strict)
-final class TokenAuditTest extends Test {
+@:nullSafety(Strict) final class TokenAuditTest extends Test {
 
 	private static inline final TRANSCRIPT: String = '{"type":"user","message":{"role":"user","content":"hello"}}\n'
 		+ '{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","message":{"id":"m1","model":"claude-sonnet-5-5","content":'

@@ -9,8 +9,7 @@ import anyparse.query.CallGraph.EdgeKind;
  * output, not an exhaustive path enumeration: the point is "does main-context
  * code reach this blocking call, and through which chain".
  */
-@:nullSafety(Strict)
-final class Reach {
+@:nullSafety(Strict) final class Reach {
 
 	/**
 	 * Shortest path from each id in `fromIds` to each reachable id in

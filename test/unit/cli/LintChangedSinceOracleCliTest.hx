@@ -11,8 +11,7 @@ import sys.io.File;
  * and is still narrowed to the lines the working tree changed, so a standing finding on an untouched line is not deleted
  * behind a slice's edits.
  */
-@:nullSafety(Strict)
-class LintChangedSinceOracleCliTest extends Test {
+@:nullSafety(Strict) class LintChangedSinceOracleCliTest extends Test {
 
 	@:pin('control')
 	@:killer('M-RISKY-PHASE-WINDOW-DROPPED')

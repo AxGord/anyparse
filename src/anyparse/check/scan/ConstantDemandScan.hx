@@ -58,8 +58,7 @@ private enum DemandSpelling {
  * property getter run by an earlier static initializer; a macro that types its argument and needs a constant. See
  * `InlineConstant` for the rule that consults this.
  */
-@:nullSafety(Strict)
-final class ConstantDemandScan {
+@:nullSafety(Strict) final class ConstantDemandScan {
 
 	/** Simple name -> every spelling of it in a demanding position, with what qualifies it. */
 	private final _spelled: Map<String, Array<DemandSpelling>>;

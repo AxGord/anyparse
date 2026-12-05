@@ -58,8 +58,7 @@ private enum ExtensionStep {
  * index holds in several files one of which supplies one, an ambient chain the index does not bound; and
  * when no file `using` binds, since the compiler's global extensions (`haxe.EnumTools`) come last.
  */
-@:nullSafety(Strict)
-final class StaticExtensions {
+@:nullSafety(Strict) final class StaticExtensions {
 
 	/** The name -> declaration layer every `using` path and alias is read through. */
 	private final _refs: TypeRefIndex;

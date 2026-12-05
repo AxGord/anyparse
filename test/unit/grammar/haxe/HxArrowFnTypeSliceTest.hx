@@ -43,8 +43,7 @@ import utest.Assert;
  * `(args) -> ret`. The old-form curried arrow `Int->Bool` keeps its
  * `@:fmt(tight)` on `HxType.Arrow` and is unaffected by this knob.
  */
-@:nullSafety(Strict)
-class HxArrowFnTypeSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxArrowFnTypeSliceTest extends HxTestHelpers {
 
 	public function testEmptyArgsArrow(): Void {
 		final v: HxVarDecl = parseSingleVarDecl('class Foo { var f:() -> Void; }');

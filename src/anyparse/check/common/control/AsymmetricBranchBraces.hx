@@ -117,8 +117,7 @@ private enum BraceFix {
  *
  * Grammar-agnostic: `RefShape.ifStatementKinds`, `blockStmtKind` (either unset: a no-op), `switchStatementKinds`.
  */
-@:nullSafety(Strict)
-final class AsymmetricBranchBraces extends RuleBase implements DefaultOff implements QuotationAware {
+@:nullSafety(Strict) final class AsymmetricBranchBraces extends RuleBase implements DefaultOff implements QuotationAware {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'asymmetric-branch-braces';

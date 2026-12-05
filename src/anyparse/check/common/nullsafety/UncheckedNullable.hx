@@ -61,8 +61,7 @@ private typedef Ctx = {
  * than by inference: `SymbolIndex` stores a return's outer NOMINAL (`Null`), not its
  * type ARGUMENT, so nothing available can tell `Null<Int>` from `Null<String>`.
  */
-@:nullSafety(Strict)
-final class UncheckedNullable extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class UncheckedNullable extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super(

@@ -509,8 +509,7 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
  * Lines are kept as text and parsed on first demand, and a node line the same in two configurations is kept once, so
  * a run's cost is the lines its questions read.
  */
-@:nullSafety(Strict)
-final class CompilerFacts {
+@:nullSafety(Strict) final class CompilerFacts {
 
 	/** The `_madeFrom` prefix of a `_nodeCache` id. */
 	private static inline final NODE_ENTRY: String = 'node:';

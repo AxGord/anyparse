@@ -11,8 +11,7 @@ import haxe.io.Path;
  * doc-led, so `member-order` must predict the blank lines `fmt` writes around it: a metadata member glued between
  * two plain ones is reported, and the writer's own output is not.
  */
-@:nullSafety(Strict)
-class MemberOrderMetadataAsDocTest extends Test {
+@:nullSafety(Strict) class MemberOrderMetadataAsDocTest extends Test {
 
 	private static final METADATA_AS_DOC: String = '{"emptyLines": {"metadataCountsAsDocComment": true}}';
 	private static final META_TIGHT: String = 'class C {\n\tprivate var a:Int;\n\t@:keep\n\tprivate var b:Int;\n\tprivate var c:Int;\n}\n';

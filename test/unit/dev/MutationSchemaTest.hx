@@ -16,8 +16,7 @@ using StringTools;
  * claim a role the original has (an override, an operator), and every original line has to stay where it was — a
  * position the compiler reports for the original code is read against the per-arm build's.
  */
-@:nullSafety(Strict)
-class MutationSchemaTest extends Test {
+@:nullSafety(Strict) class MutationSchemaTest extends Test {
 
 	private static final SOURCE: String = 'package p;\n\nclass C {\n\n\tpublic function f(a: Int, ?b: Int, ...c: Int): Int {\n'
 		+ '\t\treturn a;\n\t}\n\n\tpublic function new() {}\n\n\tfunction g(): Int return 1;\n\n\tmacro static function m() {\n'

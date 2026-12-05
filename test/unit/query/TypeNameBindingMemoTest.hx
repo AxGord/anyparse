@@ -11,8 +11,7 @@ import unit.CheckFixture;
  * (`fileNamed`). None of them changes an answer, so only the MECHANISM can tell a live memo from a dead one: the very
  * same declaration array comes back on the second ask, and a question the memo must not answer is asked afresh.
  */
-@:nullSafety(Strict)
-class TypeNameBindingMemoTest extends Test {
+@:nullSafety(Strict) class TypeNameBindingMemoTest extends Test {
 
 	/** A second ask of one (file, name, offset) hands back the same declarations; another index is another run. */
 	@:pin('control')

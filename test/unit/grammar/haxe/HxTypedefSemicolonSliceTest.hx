@@ -14,8 +14,7 @@ import utest.Test;
  * or a last `& {…}` clause); any other body keeps it. The decision reads the AST the
  * writer receives, so a fixer that rewrites a structure into an intersection keeps its `;`.
  */
-@:nullSafety(Strict)
-final class HxTypedefSemicolonSliceTest extends Test {
+@:nullSafety(Strict) final class HxTypedefSemicolonSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final NEVER: String = '$BASE, "whitespace": {"typedefSemicolon": "never"}}';

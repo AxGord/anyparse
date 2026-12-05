@@ -11,8 +11,7 @@ import anyparse.format.Encoding;
  *
  * Singleton: pure configuration, no per-parse state.
  */
-@:nullSafety(Strict)
-final class ArFormat implements BinaryFormat {
+@:nullSafety(Strict) final class ArFormat implements BinaryFormat {
 
 	public static final instance: ArFormat = new ArFormat();
 

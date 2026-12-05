@@ -16,8 +16,7 @@ import utest.Test;
  * glues to the block close (`});`). Without the marker the cascade
  * opened the outer paren and pushed every arg one indent deeper.
  */
-@:nullSafety(Strict)
-final class HxThinArrowTrailingLambdaSliceTest extends Test {
+@:nullSafety(Strict) final class HxThinArrowTrailingLambdaSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

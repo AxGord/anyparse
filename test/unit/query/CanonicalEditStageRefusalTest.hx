@@ -7,8 +7,7 @@ import anyparse.runtime.Span;
  * The refusal reasons of the two cross-file staging seats: each branch that sinks a whole component says which file sank it
  * and why, so `lint --fix` can name a fix it did not write instead of dropping it.
  */
-@:nullSafety(Strict)
-class CanonicalEditStageRefusalTest extends Test {
+@:nullSafety(Strict) class CanonicalEditStageRefusalTest extends Test {
 
 	private static final EDIT: Array<{ file: String, edits: Array<{ span: Span, text: String }> }> = [{
 		file: 'a/A.hx',

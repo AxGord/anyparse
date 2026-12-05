@@ -9,8 +9,7 @@ import utest.Test;
  * brace-delimited (a block, a `switch … { }`) keeps its glue, and an `if` without an `else` is left as it is. An `if` in
  * expression position (it yields a value) is placed by the expression knobs, never laddered.
  */
-@:nullSafety(Strict)
-final class HxIfElseLadderTest extends Test {
+@:nullSafety(Strict) final class HxIfElseLadderTest extends Test {
 
 	/** fitLine bodies with fitLine kept for an `if` with an `else`. */
 	private static final FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '

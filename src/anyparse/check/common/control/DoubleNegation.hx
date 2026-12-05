@@ -53,8 +53,7 @@ private typedef Seams = {
  * belongs to `simplify-negated-compound`. That rule's operand whitelist excludes the not-kind
  * outright, so the two shapes stay disjoint and neither ever claims the other's node.
  */
-@:nullSafety(Strict)
-final class DoubleNegation extends RuleBase {
+@:nullSafety(Strict) final class DoubleNegation extends RuleBase {
 
 	public function new() {
 		super('double-negation', 'a redundant double logical negation (!!x)', RuleCategory.Control);

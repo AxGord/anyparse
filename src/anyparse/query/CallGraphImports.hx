@@ -22,8 +22,7 @@ typedef WrittenIn = { var file: String; var written: Null<String>; }
  * `TypeNameBinding.namingPaths`), never a table of its own. No import statement is read here. Files are keyed by
  * `CallGraphNames.normalizePath`.
  */
-@:nullSafety(Strict)
-final class CallGraphImports {
+@:nullSafety(Strict) final class CallGraphImports {
 
 	/**
 	 * The indexes the graph took its files from, in that order (`recordIndex`): their layers answer every declaration question.

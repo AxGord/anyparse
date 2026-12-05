@@ -37,8 +37,7 @@ import anyparse.grammar.haxe.stmt.HxSwitchCase;
  * mirrors `HxCondSpliceBlockOpen.body`'s `@:fmt(nestBody, rightCurly)` + `@:sep` block-Star
  * contract.
  */
-@:peg
-typedef HxCondSpliceSwitchOpen = {
+@:peg typedef HxCondSpliceSwitchOpen = {
 
 	var raw: HxCondSwitchOpenRaw;
 

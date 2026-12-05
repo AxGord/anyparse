@@ -5,8 +5,7 @@ package anyparse.grammar.mermaid;
  * follows (`A([Start]):::green`). The shapes are Mermaid's bracket pairs, longest opener first;
  * the two slanted openers `[/` and `[\` each close two ways, which their body enums tell apart.
  */
-@:peg
-enum MmdNode {
+@:peg enum MmdNode {
 
 	@:postfix('(((', ')))')
 	DoubleCircle(vertex: MmdNode, text: MmdLabel);

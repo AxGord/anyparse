@@ -11,8 +11,7 @@ using Lambda;
  * packed list stays packed, a wrapped one stays wrapped at its indent and a trailing separator stays. A grammar's
  * `Constructs.arrayLike` builds on it and parses the result back.
  */
-@:nullSafety(Strict)
-final class ListLayout {
+@:nullSafety(Strict) final class ListLayout {
 
 	/**
 	 * `items` laid as `list`, a node of `source` holding at least one element, is: from the list's opening up to its first

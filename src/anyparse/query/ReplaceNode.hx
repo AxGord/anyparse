@@ -60,8 +60,7 @@ enum ResolvedTarget {
  * The source is never mutated; the caller decides whether to write the
  * result.
  */
-@:nullSafety(Strict)
-final class ReplaceNode {
+@:nullSafety(Strict) final class ReplaceNode {
 
 	/**
 	 * Replace the node addressed by `target` in `source` with `newSource`.

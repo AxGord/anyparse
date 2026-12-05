@@ -53,8 +53,7 @@ typedef Ask = {
  * light tail never keeps a heavy phase's threads. A run that already holds a lease never asks the pool again: a waiter
  * queued ahead of it for the threads it holds would wait for ever (hold and wait).
  */
-@:nullSafety(Strict)
-final class Lease {
+@:nullSafety(Strict) final class Lease {
 
 	/** The fewest threads a flexible lease (a run's heaviest branch) takes. */
 	public static inline final HEAVY_MIN: Int = 2;

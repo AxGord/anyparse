@@ -13,8 +13,7 @@ using Lambda;
  * leaves through `MoveCommand`'s canonical write. Two outputs of its own: `--dry-run` prints every rewritten file as it
  * would be written, and `--arms <registry.json>` prints the mutation-arm retarget hint (`MoveToHelperArms`).
  */
-@:nullSafety(Strict)
-final class MoveToHelperCommand implements CliCommand {
+@:nullSafety(Strict) final class MoveToHelperCommand implements CliCommand {
 
 	public function new() {}
 

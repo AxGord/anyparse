@@ -36,8 +36,7 @@ typedef Placement = {
  * schemata". The answer is `<dir>/state` (`ready` | `failed`) and, when ready, `<dir>/map` (`<arm> <id>` per arm the
  * build stands for); `MutationSlot` waits on it.
  */
-@:nullSafety(Strict)
-final class MutationSchemaBuild {
+@:nullSafety(Strict) final class MutationSchemaBuild {
 
 	/** The composed build's files: what `composePlan` placed, and the arms it is asked to compose. */
 	public static final PLACEMENTS: String = 'placements';

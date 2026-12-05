@@ -32,8 +32,7 @@ import anyparse.grammar.haxe.types.HxType;
  * `_typeRefs` emit `parseFileTypeRefs` uses, so both projections agree
  * on the shape by construction.
  */
-@:peg
-typedef HxAnonFieldBody = {
+@:peg typedef HxAnonFieldBody = {
 
 	var name: HxIdentLit;
 

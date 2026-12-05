@@ -125,8 +125,7 @@ private typedef Ctx = {
  * the arm above becomes the trailing one — until gate 2 stops the last one standing. `lint --fix`
  * caps its passes at 10, so a long enough run stops short and the CLI says so.
  */
-@:nullSafety(Strict)
-final class EmptyCaseArm extends RuleBase {
+@:nullSafety(Strict) final class EmptyCaseArm extends RuleBase {
 
 	/** A deletable switch holds its subject plus at least TWO arms (gate 2). */
 	private static inline final MIN_SWITCH_CHILDREN: Int = 3;

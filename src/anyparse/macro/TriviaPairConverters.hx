@@ -38,8 +38,7 @@ using anyparse.macro.MetaInspect;
  * names — the slot-name vocabulary and the shape predicates — reached
  * QUALIFIED under the class-level `@:access`.
  */
-@:access(anyparse.macro.TriviaTypeSynth)
-final class TriviaPairConverters {
+@:access(anyparse.macro.TriviaTypeSynth) final class TriviaPairConverters {
 
 	private static final CONVERTERS_CLASS_NAME: String = 'Converters';
 

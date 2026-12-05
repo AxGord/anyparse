@@ -77,8 +77,7 @@ typedef TypePathMove = { final oldPath: String; final newPath: String; }
  * types WITHOUT spelling one — a glob (`pkg.Mod*`) — whose match over a relocated type would flip, which no token rewrite
  * can repair and the relocation therefore refuses.
  */
-@:nullSafety(Strict)
-final class TypePathRegistries {
+@:nullSafety(Strict) final class TypePathRegistries {
 
 	/**
 	 * One line per value of `registry` (whose text is `json`) that names a relocated type in one place and not in the

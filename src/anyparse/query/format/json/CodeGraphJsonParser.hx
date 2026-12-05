@@ -5,5 +5,4 @@ package anyparse.query.format.json;
  * back, and what holds one to its schema — a missing or wrong-typed key fails the parse.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.query.format.json.CodeGraphJson))
-@:nullSafety(Strict)
-class CodeGraphJsonParser {}
+@:nullSafety(Strict) class CodeGraphJsonParser {}

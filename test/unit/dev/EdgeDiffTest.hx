@@ -6,8 +6,7 @@ import dev.EdgeDiff;
  * `dev edge-diff` takes a library file for the library side only when no project file is the same file: identity, never a
  * bare `fullPath`, which is null for a path that is not there and would merge every such path into one key.
  */
-@:nullSafety(Strict)
-final class EdgeDiffTest extends Test {
+@:nullSafety(Strict) final class EdgeDiffTest extends Test {
 
 	/** A library path that does not exist stays library when the project holds a different missing path. */
 	@:pin('control')

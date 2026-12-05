@@ -10,8 +10,7 @@ import unit.CheckFixture;
  * supertype chain passes to an ancestor's type parameters (`AncestorTable.argumentsTo`) — and the unification of plain
  * types it answers (`Unification.unifies`), each against the compiler's `tUnification.ml` (Haxe 4.3.7).
  */
-@:nullSafety(Strict)
-class UnificationTest extends Test {
+@:nullSafety(Strict) class UnificationTest extends Test {
 
 	/** The chain most fixtures here walk: a generic base, a generic middle passing an applied type, a concrete leaf. */
 	private static final CHAIN: String = 'package p;\n\nclass Base<T> {}\n\nclass Mid<U> extends Base<Array<U>> {}\n\n'

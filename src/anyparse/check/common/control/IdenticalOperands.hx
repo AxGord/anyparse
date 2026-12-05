@@ -17,8 +17,7 @@ import anyparse.query.SymbolIndex;
  * `g() == g()` may legitimately compare two different results, so only
  * side-effect-free identical operands are flagged.
  */
-@:nullSafety(Strict)
-final class IdenticalOperands extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class IdenticalOperands extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super('identical-operands', 'a binary operator (==, !=, <, &&, …) whose two operands are identical', RuleCategory.Control);

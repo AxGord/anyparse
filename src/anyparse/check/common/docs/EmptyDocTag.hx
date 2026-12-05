@@ -60,8 +60,7 @@ typedef TagSection = {
  * documented nothing, so the report now names a real gap. It cannot oscillate either,
  * since `doc-coverage` has no fix.
  */
-@:nullSafety(Strict)
-final class EmptyDocTag extends RuleBase {
+@:nullSafety(Strict) final class EmptyDocTag extends RuleBase {
 
 	/** The doc-comment opener - a plain block comment carries no tags. */
 	private static final DOC_OPEN: String = '/**';

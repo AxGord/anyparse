@@ -20,8 +20,7 @@ typedef Price = {
  * into per-tool and per-role sizes, per-model usage priced from `PRICES`, the cost per slice (and per landed slice), the cache rewrites
  * with the idle gap before each, and the bypasses of hxq. Pure over its input, so a before/after pair of reports diffs.
  */
-@:nullSafety(Strict)
-final class TokenReport {
+@:nullSafety(Strict) final class TokenReport {
 
 	/** The cache-write price as a multiple of the input price: an assumption, not a table value. */
 	public static inline final WRITE_5M_MULTIPLE: Float = 1.25;

@@ -34,8 +34,7 @@ import anyparse.check.scan.ReflectionScan.ScopeFile;
  * `fragments` straight into a containment or occurrence-count test. A consumer that MUTATES one
  * has to copy here instead.
  */
-@:nullSafety(Strict)
-final class ReflectionMemo {
+@:nullSafety(Strict) final class ReflectionMemo {
 
 	// The source of every scope entry the memo was filled from, in scope order — the whole
 	// staleness proof. Null until the first fill, which is also the answer "nothing memoised".

@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.types.HxTypeParamDecl;
  * `HxFnExpr` is trivia-bearing transitively through `HxFnExprBody.BlockBody(HxFnBlock)` —
  * the paired type `HxFnExprT` is synthesised by `TriviaTypeSynth`.
  */
-@:peg
-typedef HxFnExpr = {
+@:peg typedef HxFnExpr = {
 
 	@:optional
 	@:lead('<')

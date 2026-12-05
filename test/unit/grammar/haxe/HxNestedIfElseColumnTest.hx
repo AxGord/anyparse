@@ -7,8 +7,7 @@ import utest.Test;
  * A statement body that is an `if` with an `else` starts its own line one indent deeper than its head, so the inner
  * `else` sits under the inner `if` and never in the column of the enclosing head, where it would read as that head's.
  */
-@:nullSafety(Strict)
-final class HxNestedIfElseColumnTest extends Test {
+@:nullSafety(Strict) final class HxNestedIfElseColumnTest extends Test {
 
 	/** Bodies on the head's line when they fit. */
 	private static final FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, '

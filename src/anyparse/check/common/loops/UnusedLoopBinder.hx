@@ -125,8 +125,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
  * binder together. `prefer-value-loop` / `prefer-keyvalue-loop` match only a READ index;
  * `unused-local` skips loop binders.
  */
-@:nullSafety(Strict)
-final class UnusedLoopBinder extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class UnusedLoopBinder extends RuleBase implements DefaultOff {
 
 	/** This check's stable id. */
 	private static inline final RULE_ID: String = 'unused-loop-binder';

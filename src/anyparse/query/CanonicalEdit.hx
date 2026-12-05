@@ -69,8 +69,7 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
  * between them and — for an edit that DECLARES what it quotes verbatim (`CarriedEdit`) — one that
  * moves a comment across code it kept.
  */
-@:nullSafety(Strict)
-final class CanonicalEdit {
+@:nullSafety(Strict) final class CanonicalEdit {
 
 	/**
 	 * Apply a set of source edits, end-to-start. Edits are sorted

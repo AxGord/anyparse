@@ -29,8 +29,7 @@ import utest.Test;
  * construction of `HxModuleWriteOptions`. A test verifies the loader
  * leaves the field at its default when the JSON contains no throw key.
  */
-@:nullSafety(Strict)
-class HxThrowBodySliceTest extends Test {
+@:nullSafety(Strict) class HxThrowBodySliceTest extends Test {
 
 	/**
 	 * Length of the synthetic string literal used by the long-value

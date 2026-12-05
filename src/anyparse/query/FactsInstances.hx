@@ -18,8 +18,7 @@ using Lambda;
  * every type text of the table, while the escape walk asks it only what a value of one parameter may be (`boundTo`),
  * and whether the answer can be trusted (`unread`, `unresolved`).
  */
-@:nullSafety(Strict)
-final class FactsInstances {
+@:nullSafety(Strict) final class FactsInstances {
 
 	/**
 	 * Whether a type string the facts hold did not read: an instantiation may then be missing from what `boundTo`

@@ -8,8 +8,7 @@ import unit.cli.CliFixture;
  * directory holds: the shares in its message are counts of those modules, and a count moves when a
  * file the finding is not about is added or removed.
  */
-@:nullSafety(Strict)
-class HoistCommonImportIdentityTest extends Test {
+@:nullSafety(Strict) class HoistCommonImportIdentityTest extends Test {
 
 	/** Three of four modules spelling `qqz.Zqqwwee`. */
 	private static final HOIST_TREE: Array<{ name: String, source: String }> = [

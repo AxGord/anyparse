@@ -4,8 +4,7 @@ import dev.BranchWatch;
 import dev.GateLint;
 
 /** `dev.BranchWatch`: a row's limit is above the time an honest run of the row takes on a loaded pool. */
-@:nullSafety(Strict)
-final class BranchWatchTest extends Test {
+@:nullSafety(Strict) final class BranchWatchTest extends Test {
 
 	private static inline final MS_PER_MINUTE: Int = 60 * 1000;
 

@@ -15,8 +15,7 @@ using StringTools;
  * the same key copies it into its logs instead of measuring again. Nothing tree-bound is kept: the frozen trees' digests
  * are read afresh by the run that reuses the entry, and the entry is moved into place whole, so a reader never sees half of one.
  */
-@:nullSafety(Strict)
-final class BaselineCache {
+@:nullSafety(Strict) final class BaselineCache {
 
 	/** The environment variable that names the cache directory instead of the default. */
 	public static inline final CACHE_VAR: String = 'SLICE_BASELINE_CACHE';

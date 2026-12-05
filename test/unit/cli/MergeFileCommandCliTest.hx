@@ -12,8 +12,7 @@ import sys.io.File;
  * changed left between markers with exit 1 and settled by a `--choices` line, and a file no grammar reads given git's
  * own line merge.
  */
-@:nullSafety(Strict)
-class MergeFileCommandCliTest extends Test {
+@:nullSafety(Strict) class MergeFileCommandCliTest extends Test {
 
 	public function testMembersBothSidesAddedAreWrittenOverOurs(): Void {
 		#if nodejs

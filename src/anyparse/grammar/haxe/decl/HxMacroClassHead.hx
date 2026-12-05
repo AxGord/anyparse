@@ -27,8 +27,7 @@ package anyparse.grammar.haxe.decl;
  * The members block lives one level up on `HxMacroClass` (shared by
  * both branches), so only name presence is disambiguated here.
  */
-@:peg
-enum HxMacroClassHead {
+@:peg enum HxMacroClassHead {
 
 	@:kw('class')
 	NamedHead(name: HxMacroClassName);

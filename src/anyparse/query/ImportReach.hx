@@ -17,8 +17,7 @@ using Lambda;
  * each finding a build would have to vouch for and names its rule (`unchecked`). Run-scoped: the probes live in the instance,
  * never in a static.
  */
-@:nullSafety(Strict)
-final class ImportReach {
+@:nullSafety(Strict) final class ImportReach {
 
 	private final _memo: OracleCoverageMemo = { probes: [], usable: null };
 	private final _unchecked: Array<String> = [];

@@ -23,8 +23,7 @@ using Lambda;
  * windows, the rule set that `--rule` / `--category` and the project config resolve to, and the `--list-rules` listing, which
  * is terminal like `--help`.
  */
-@:nullSafety(Strict)
-final class LintArgs {
+@:nullSafety(Strict) final class LintArgs {
 
 	public static final FORMAT_JSON: String = 'json';
 	public static final FORMAT_CHECKSTYLE: String = 'checkstyle';

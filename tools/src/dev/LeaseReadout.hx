@@ -56,8 +56,7 @@ typedef LeaseBranch = {
  * one lease between all branches (their `span` carries no cpu, or its own lease) are left out. A branch that holds no lease in
  * the ledger (the gate's `infra4`, which leases per lint in the pool log) is counted unread, never as zero.
  */
-@:nullSafety(Strict)
-final class LeaseReadout {
+@:nullSafety(Strict) final class LeaseReadout {
 
 	/** The branch column of the line over every branch. */
 	public static final ALL: String = '(all)';

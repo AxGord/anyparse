@@ -32,8 +32,7 @@ enum RedOwner {
  * row passed in the base's snapshot; main's when that row was red in the base's snapshot too; undecided otherwise. A land whose
  * every red row is the branch's hands its fix list to a fix round with no parent turn.
  */
-@:nullSafety(Strict)
-final class LandRedOwner {
+@:nullSafety(Strict) final class LandRedOwner {
 
 	/** The prefix of the line a red battery row prints in its section, naming every file its failure is about. */
 	public static final FILES_TAG: String = 'red files: ';

@@ -13,8 +13,7 @@ typedef Split = { final before: String; final after: String; }
  * (nothing to cut) and the `OrNull` form returns null, so the caller who needs the difference asks for it by name. This
  * package imports nothing from `anyparse.*`, and it holds no state.
  */
-@:nullSafety(Strict)
-final class Strings {
+@:nullSafety(Strict) final class Strings {
 
 	/**
 	 * Whether the character code `c` is a space or a tab: the blanks within a line, not a carriage return, a break, `\v` or `\f`.

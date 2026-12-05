@@ -22,9 +22,7 @@ import anyparse.grammar.haxe.lit.HxWordLit;
  * Semantic policing belongs to a later analysis pass, consistent with
  * the `HxHeritageClause` / `HxDecl` philosophy.
  */
-@:peg
-@:spanCapture
-typedef HxAccessClause = {
+@:peg @:spanCapture typedef HxAccessClause = {
 
 	@:sep(',')
 	@:trail(')')

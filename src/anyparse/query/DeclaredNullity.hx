@@ -45,8 +45,7 @@ enum abstract Nullity(Int) {
  * an abstract it answers `NonNull`, so only null safety can vouch for it — an alias is where a
  * `Null<…>` hides, and the fast path is not widened past the spelling it was granted for.
  */
-@:nullSafety(Strict)
-final class DeclaredNullity {
+@:nullSafety(Strict) final class DeclaredNullity {
 
 	/** A bound on alias / abstract hops, so a cycle the `seen` list misses still terminates. */
 	private static inline final MAX_HOPS: Int = 32;

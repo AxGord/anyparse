@@ -11,8 +11,7 @@ import sys.io.File;
  * A track whose build or suite never ends gets a verdict within its limit, and it signs of life at each phase, so the gate that
  * watches the arms branch for silence sees a bounded wait.
  */
-@:nullSafety(Strict)
-final class MutationSlotHungBuildTest extends Test {
+@:nullSafety(Strict) final class MutationSlotHungBuildTest extends Test {
 
 	/** A build the compiler never finishes ends at the build limit, as a build verdict. */
 	@:pin('control')

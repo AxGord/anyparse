@@ -14,8 +14,7 @@ import utest.Runner;
  * the class that ended and to the class that starts, as `<Class>.(class)`; one before the first test to `(load)`. A child
  * process the suite starts records for the test that started it, named to it through `APQ_MUTANT_REACH_TEST`.
  */
-@:nullSafety(Strict)
-final class ReachRecorder {
+@:nullSafety(Strict) final class ReachRecorder {
 
 	/** The environment variable naming, to a child process of the suite, the test it runs for. */
 	public static final TEST_VAR: String = 'APQ_MUTANT_REACH_TEST';

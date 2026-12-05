@@ -26,8 +26,7 @@ import utest.Test;
  * include the two new flags so the same `firstFmtFlag` lookup picks
  * them up alongside `typeParamOpen`/`typeParamClose`).
  */
-@:nullSafety(Strict)
-final class HxObjectLitBracesOptionsTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitBracesOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

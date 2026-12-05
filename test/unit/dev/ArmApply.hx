@@ -10,8 +10,7 @@ import sys.FileSystem;
  * The one way a test asks `dev mutation-arm --apply-only` about a scratch repo: the fixture is committed, and the engine
  * beside the test binary is pinned in `HXQ_BIN` for the run only.
  */
-@:nullSafety(Strict)
-final class ArmApply {
+@:nullSafety(Strict) final class ArmApply {
 
 	/** The exit status of `--apply-only` for `arms` over the scratch repo `repo`, which is committed first. */
 	public static function applyOnly(repo: String, arms: Array<String>): Int {

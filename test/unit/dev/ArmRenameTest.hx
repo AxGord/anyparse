@@ -17,8 +17,7 @@ using StringTools;
  * A member rename over a scratch repo with the project's REAL registry declaration: the records naming the member follow it,
  * and `dev mutation-arm --apply-only`, the applier itself, still applies every arm afterwards.
  */
-@:nullSafety(Strict)
-final class ArmRenameTest extends Test {
+@:nullSafety(Strict) final class ArmRenameTest extends Test {
 
 	private static final BASE: String = 'package p;\n\nclass Base {\n\n\tpublic function new() {}\n\n\tpublic function walk(): Int {\n'
 		+ '\t\treturn 1;\n\t}\n\n\tpublic function other(): Int {\n\t\tfinal a: Int = 2;\n'

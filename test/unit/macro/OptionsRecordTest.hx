@@ -12,8 +12,7 @@ private typedef BuildRun = { code: Int, out: String };
  * Asked of a second grammar by a child compiler, because the suite binary's own options are one class that can never
  * reach the struct ceiling: how many knobs a struct may carry, and a class's way past it.
  */
-@:access(unit.macro.TriviaTypeSynthTest)
-class OptionsRecordTest extends Test {
+@:access(unit.macro.TriviaTypeSynthTest) class OptionsRecordTest extends Test {
 
 	#if nodejs
 	/** The base `WriteOptions` knobs a class must carry to unify with it, and the one knob the fixture grammar reads. */

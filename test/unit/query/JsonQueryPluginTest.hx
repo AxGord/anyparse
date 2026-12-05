@@ -16,8 +16,7 @@ using Lambda;
  * edit ops: a document walked by key (`Member:<key>`), an array element picked by its decoded value
  * (`JString:<value>`), every span tight from the first byte to the last.
  */
-@:nullSafety(Strict)
-class JsonQueryPluginTest extends Test {
+@:nullSafety(Strict) class JsonQueryPluginTest extends Test {
 
 	private static final DOCUMENT: String =
 		' {\n\t"rules": {\n\t\t"thread-safety": {\n\t\t\t"registers": ["addEventListener", "a\\"b"],\n\t\t\t"n": 3\n\t\t}\n\t}\n}\n';

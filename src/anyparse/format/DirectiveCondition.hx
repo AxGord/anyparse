@@ -27,8 +27,7 @@ using StringTools;
  * line breaks are the author's layout, and joining them onto one line is a
  * different decision from spacing an operator.
  */
-@:nullSafety(Strict)
-final class DirectiveCondition {
+@:nullSafety(Strict) final class DirectiveCondition {
 
 	/**
 	 * `text` with every top-level `&&` / `||` respaced per `policy`; `text` itself

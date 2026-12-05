@@ -18,8 +18,7 @@ import haxe.io.Path;
  * counts once for each package of the files it reaches (`ownersOf`); the type level leaves it out, as it
  * declares no type. A type nests in its package, as the call graph lifted to the type level nests it.
  */
-@:nullSafety(Strict)
-final class ImportGraph {
+@:nullSafety(Strict) final class ImportGraph {
 
 	/** The label of the package whose files declare none. */
 	private static final ROOT_PACKAGE_LABEL: String = '(root)';

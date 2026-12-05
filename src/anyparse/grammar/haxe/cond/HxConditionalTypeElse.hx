@@ -35,8 +35,7 @@ import anyparse.grammar.haxe.types.HxType;
  * of a NESTED `#if` directly after a then-branch type, which currently belongs to nobody. Add
  * it when a real shape demands it.
  */
-@:peg
-typedef HxConditionalTypeElse = {
+@:peg typedef HxConditionalTypeElse = {
 
 	@:trailOpt(';')
 	var type: HxType;

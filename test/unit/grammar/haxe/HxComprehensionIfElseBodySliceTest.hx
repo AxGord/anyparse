@@ -33,8 +33,7 @@ import utest.Test;
  * it is GREEN on the base binary, so an arm that kills the cuddle outright
  * (rather than only for if/else bodies) fails it.
  */
-@:nullSafety(Strict)
-final class HxComprehensionIfElseBodySliceTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionIfElseBodySliceTest extends Test {
 
 	/** Project-shaped config with the knob ON and padded comprehension brackets (`whitespace.bracketConfig`). */
 	private static final ON: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

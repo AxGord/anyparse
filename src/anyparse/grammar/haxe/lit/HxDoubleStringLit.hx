@@ -39,5 +39,4 @@ package anyparse.grammar.haxe.lit;
  */
 @:re('"(?:[^"\\\\]|\\\\(?:[nrt"\'\\\\]|[01][0-7][0-7]|x[0-7][0-9a-fA-F]|u(?:[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]|\\{(?:0+(?:[1-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F])?)?)?)?)?)?|[1-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F](?:[0-9a-fA-F])?)?)?)?)?)\\})))*"')
 @:rawString
-@:lexical(StringLit)
-abstract HxDoubleStringLit(String) from String to String {}
+@:lexical(StringLit) abstract HxDoubleStringLit(String) from String to String {}

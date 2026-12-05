@@ -15,5 +15,4 @@ package anyparse.grammar.json;
  * The class body is empty on purpose: every method is contributed by the macro.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.json.JValue, { spans: true }))
-@:nullSafety(Strict)
-class JValueSpanParser {}
+@:nullSafety(Strict) class JValueSpanParser {}

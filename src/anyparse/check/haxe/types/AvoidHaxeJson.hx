@@ -20,8 +20,7 @@ import anyparse.query.TypeResolver;
  * reports, so a receiver it cannot read is not given the benefit of the doubt in the other direction: an import from outside
  * the index still binds. Another member of the type is not a finding. Off by default — the message is this project's convention.
  */
-@:nullSafety(Strict)
-final class AvoidHaxeJson extends HaxeRule implements NoAutofix implements DefaultOff {
+@:nullSafety(Strict) final class AvoidHaxeJson extends HaxeRule implements NoAutofix implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'avoid-haxe-json';
 

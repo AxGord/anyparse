@@ -11,8 +11,7 @@ using StringTools;
  * The one answer to "what row do the typer's probe projects make in a gate's table": the slice gate and the battery both run
  * `dev typer-conformance probes` through it, so a slice that moves the typer fails its own gate and not the land.
  */
-@:nullSafety(Strict)
-final class TyperProbesRow {
+@:nullSafety(Strict) final class TyperProbesRow {
 
 	/** The lines of a failed run shown when it names no `DIFFERENT` probe. */
 	private static inline final TAIL_LINES: Int = 20;

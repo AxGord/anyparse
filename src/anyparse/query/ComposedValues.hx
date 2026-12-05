@@ -60,9 +60,7 @@ enum LiteralExpectation {
  * over an interval binds and an enum-abstract value read off its type — each the type Haxe 4.3.7 gives it, in the written
  * source currency, or null.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.NominalTypes)
-final class ComposedValues {
+@:nullSafety(Strict) @:access(anyparse.query.NominalTypes) final class ComposedValues {
 
 	/**
 	 * The type the construction `node` (`new T<…>(…)`) makes, for the index host: the type it writes, resolved where it is

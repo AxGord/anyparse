@@ -8,8 +8,7 @@ import utest.Test;
  * to the next line before the head's own condition call wraps; a head that fits flat stays flat, and only a head
  * that alone overflows breaks its call. `sameLine.comprehensionFor` reaches its body as it reaches a `for` body.
  */
-@:nullSafety(Strict)
-final class HxComprehensionWhileHeadWrapTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionWhileHeadWrapTest extends Test {
 
 	private static final HEAD: String = 'while (hasNext(tree, source, seams))';
 	private static final FILTER_AND_BODY: String =

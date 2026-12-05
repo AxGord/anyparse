@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.lit.HxVarNameLit;
  * capture marker into the shared typedef would force `expr` to become
  * nullable and pollute every existing pattern-matching consumer.
  */
-@:peg
-enum HxCasePatternBody {
+@:peg enum HxCasePatternBody {
 
 	@:kw('var')
 	Capture(name: HxVarNameLit);

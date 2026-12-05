@@ -64,8 +64,7 @@ enum RemoveParamResult {
  * `apq refs` PRINTS them (1-based), identical to the
  * sibling operations.
  */
-@:nullSafety(Strict)
-final class RemoveParam {
+@:nullSafety(Strict) final class RemoveParam {
 
 	/**
 	 * Remove the parameter at 0-based `index` from the function whose decl

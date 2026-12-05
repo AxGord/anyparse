@@ -16,8 +16,7 @@ import anyparse.runtime.Span;
  * `factsForFiles` answer from the grammar's compiler on the run's complete facts, and a grammar that supplies no compiler
  * answers none.
  */
-@:nullSafety(Strict)
-class FactsOracleDoorsTest extends Test {
+@:nullSafety(Strict) class FactsOracleDoorsTest extends Test {
 
 	private static final FILE: String = 'A.hx';
 	private static final SRC: String = 'class A {\n\tfunction f(p) {\n\t\tvar v = g();\n\t}\n}\n';

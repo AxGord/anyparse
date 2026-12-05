@@ -4,5 +4,4 @@ package unit.grammar.writeshape;
 @:build(anyparse.macro.Build.buildWriter(
 	unit.grammar.writeshape.WriteShapeList, unit.grammar.writeshape.WriteShapeWriteOptions, { direct: true }
 ))
-@:nullSafety(Strict)
-class WriteShapeListDirectWriter {}
+@:nullSafety(Strict) class WriteShapeListDirectWriter {}

@@ -9,8 +9,7 @@ using StringTools;
  * line only while that line fits; past the limit the `?` / `:` seams break as the ternary's own. Every expected shape
  * is also a fix-point of the writer.
  */
-@:nullSafety(Strict)
-final class TernaryAfterParenGroupTest extends Test {
+@:nullSafety(Strict) final class TernaryAfterParenGroupTest extends Test {
 
 	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 140, "opBoolChain": {"defaultWrap": "noWrap", "rules": ['
 		+ '{"conditions": [{"cond": "itemCount <= n", "value": 3}, {'

@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** `linkStyle <links> [interpolate <curve>] <styles>`. */
-@:peg
-typedef MmdLinkStyle = {
+@:peg typedef MmdLinkStyle = {
 
 	var links: MmdLinkTargetsLit;
 

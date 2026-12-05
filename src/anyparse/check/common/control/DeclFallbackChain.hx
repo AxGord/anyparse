@@ -85,8 +85,7 @@ typedef DeclChain = {
  * The parse is the PLAIN projection, as for the rules' ordinary arm: a pair inside one `#if`
  * branch is a safe miss rather than a reach through the region.
  */
-@:nullSafety(Strict)
-final class DeclFallbackChain {
+@:nullSafety(Strict) final class DeclFallbackChain {
 
 	/** Bundle the kinds the decl arm reads, or null when one is unset (the arm is then a no-op). */
 	public static function readSeams(plugin: GrammarPlugin, tree: Null<TreeSeams>): Null<DeclSeams> {

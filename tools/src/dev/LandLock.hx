@@ -16,8 +16,7 @@ import sys.io.File;
  * inside `hold` waits for a landing in flight and never moves main between a landing's `open` and `advance`. The lock is
  * the pool's own (`wf-run --lock`), never a second one.
  */
-@:nullSafety(Strict)
-final class LandLock {
+@:nullSafety(Strict) final class LandLock {
 
 	/** How long `hold` waits for a landing, in seconds: the longest a landing may run. */
 	public static inline final DEFAULT_WAIT: Int = 5400;

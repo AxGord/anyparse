@@ -13,8 +13,7 @@ using Lambda;
  * pool. Runs through `ProcessSpawn.runDriven`, whose process driver kills each command at
  * its own `timeout`, ends it at its exit and names and kills what still holds its pipes.
  */
-@:nullSafety(Strict)
-final class Pool {
+@:nullSafety(Strict) final class Pool {
 
 	/**
 	 * The rounds of `size` commands one driver run carries. The driver answers a whole batch in ONE reply, and a batch of

@@ -8,8 +8,7 @@ import haxe.io.Path;
  * so two spellings of one file — relative against absolute, through a symlinked root — can never key apart in one
  * place and together in another.
  */
-@:nullSafety(Strict)
-final class FileIdentity {
+@:nullSafety(Strict) final class FileIdentity {
 
 	/**
 	 * `path` absolute, normalised and with every symlink resolved — the identity of a file however it is spelled. A path

@@ -71,8 +71,7 @@ private typedef DirectiveGap = { final ifEdit: Null<{ span: Span, text: String }
  * which keeps the ORDER of the slots; the two are independent — a container whose order is
  * frozen still gets its spacing normalised.
  */
-@:nullSafety(Strict)
-final class MemberSpacing {
+@:nullSafety(Strict) final class MemberSpacing {
 
 	/**
 	 * The inter-slot separator carrying exactly one blank line - what both fix arms

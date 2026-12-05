@@ -20,8 +20,7 @@ using StringTools;
  * overflows, the ladder emits the first operand line and the closing
  * `)` at column 0 (zero indent) instead of the case-label indent.
  */
-@:nullSafety(Strict)
-final class HxCaseGuardFitSliceTest extends Test {
+@:nullSafety(Strict) final class HxCaseGuardFitSliceTest extends Test {
 
 	/** The client-mirror config every fixture formats under. */
 	private static final CONFIG: String =

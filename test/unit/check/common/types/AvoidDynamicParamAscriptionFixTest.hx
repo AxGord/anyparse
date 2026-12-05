@@ -17,8 +17,7 @@ import anyparse.query.SymbolIndex;
  * assertion alone is satisfied by a fixer that never fires, so `assertBlocked` demands the
  * control fire in the same breath.
  */
-@:nullSafety(Strict)
-class AvoidDynamicParamAscriptionFixTest extends Test {
+@:nullSafety(Strict) class AvoidDynamicParamAscriptionFixTest extends Test {
 
 	/** In-file decl making `Foo` a provably conversion-free plain nominal for the index gate. */
 	private static final FOO: String = '\nclass Foo {}\n';

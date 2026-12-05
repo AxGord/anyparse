@@ -24,8 +24,7 @@ using StringTools;
  * The two scenario tests follow the chain a session takes, applying `context_set` on exit 0 only, so a route that depends
  * on a key set on a non-zero exit goes wrong there as it did in a session.
  */
-@:nullSafety(Strict)
-final class TrackedWorkflowRoutesTest extends Test {
+@:nullSafety(Strict) final class TrackedWorkflowRoutesTest extends Test {
 
 	private static inline final HAND_LANDED: String = 'the parent landed it by hand out of triage: the table of the land that did not end 0 is '
 		+ 'empty, and the reader prints it or falls back';

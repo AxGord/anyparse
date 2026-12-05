@@ -1,10 +1,7 @@
 package unit.grammar.nativedoor;
 
 /** A record the shape check reads whole and the compact writer writes: every field kind but a raw part and a map. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef DoorRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef DoorRecord = {
 
 	@:optional
 	var first: Null<String>;

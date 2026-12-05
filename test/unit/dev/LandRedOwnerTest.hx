@@ -13,8 +13,7 @@ using StringTools;
  * the row passed on the base, main when the row was red on the base too, undecided otherwise; and the base table the
  * snapshot keeps for that reading.
  */
-@:nullSafety(Strict)
-final class LandRedOwnerTest extends Test {
+@:nullSafety(Strict) final class LandRedOwnerTest extends Test {
 
 	private static final LOG: String = '/logs/battery.log';
 

@@ -14,9 +14,7 @@ import haxe.Timer;
  * orders of magnitude on both sides: the deduplicated search answers in microseconds, a revisiting
  * one takes seconds.
  */
-@:nullSafety(Strict)
-@:access(anyparse.core.Renderer)
-final class RendererSharedDocTest extends Test {
+@:nullSafety(Strict) @:access(anyparse.core.Renderer) final class RendererSharedDocTest extends Test {
 
 	private static inline final DEPTH: Int = 24;
 	private static inline final BUDGET_SECONDS: Float = 0.5;

@@ -9,8 +9,7 @@ using Lambda;
  * What one `Command` run produced: its exit `status` (null when it gave none), both streams, and `failure` — non-empty
  * only when no status could be had at all (not launched, killed by its timeout, out-wrote the stream cap).
  */
-@:nullSafety(Strict)
-final class Result {
+@:nullSafety(Strict) final class Result {
 
 	/** Whether the command ran and exited 0. */
 	public var ok(get, never): Bool;

@@ -10,8 +10,7 @@ import anyparse.format.wrap.WrapList;
  * the interval writer and the method-chain reader never re-read the leaf's bytes. The sweep
  * that holds each tag equal to the bytes' answer over written Docs is `WordStartLeafTest`'s.
  */
-@:nullSafety(Strict)
-class ValueLeafTagTest extends Test {
+@:nullSafety(Strict) class ValueLeafTagTest extends Test {
 
 	/** A constant literal is classified by its first and last byte: a leading dot opens, a trailing digit ends. */
 	@:pin('control')

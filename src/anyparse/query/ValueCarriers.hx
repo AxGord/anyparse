@@ -35,8 +35,7 @@ enum CarryRelation {
  * spells its name, or no oracle list declared complete says that the index holds every type the builds compile
  * (`classpathComplete`), so a subtype may live where nothing here can see.
  */
-@:nullSafety(Strict)
-final class ValueCarriers {
+@:nullSafety(Strict) final class ValueCarriers {
 
 	/**
 	 * Set when a question of the current walk met the classpath not known to be complete (`classpathComplete`): the

@@ -39,8 +39,7 @@ using Lambda;
  * splits the run there. One pass decides every line: a cut only removes neighbours, so it never
  * turns a wildcard that passed into one that fails.
  */
-@:nullSafety(Strict)
-final class WildcardImportGate {
+@:nullSafety(Strict) final class WildcardImportGate {
 
 	/** The reader every import-moving check shares — what each line binds, by rank. */
 	private final _bindings: ImportBindings;

@@ -11,8 +11,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev.FrozenSnapshot`: the copy of a downstream tree's HEAD that the slice gate's `frozen` row reads instead of the live checkout. */
-@:nullSafety(Strict)
-final class FrozenSnapshotTest extends Test {
+@:nullSafety(Strict) final class FrozenSnapshotTest extends Test {
 
 	/**
 	 * The snapshot is the committed HEAD: the live tree's uncommitted

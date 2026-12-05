@@ -10,8 +10,7 @@ using StringTools;
  * never replaces that pivot, whose rest-aware Group counts the line's trailing `;` and whose marker lets an inner
  * add-chain collapse inside a broken outer one.
  */
-@:nullSafety(Strict)
-final class ChainLineLengthRuleTest extends Test {
+@:nullSafety(Strict) final class ChainLineLengthRuleTest extends Test {
 
 	/** Columns a tab occupies under the default config. */
 	private static inline final TAB_WIDTH: Int = 4;

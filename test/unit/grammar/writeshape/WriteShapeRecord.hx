@@ -1,10 +1,7 @@
 package unit.grammar.writeshape;
 
 /** A record of every field form a writer spells beyond its value: a held null kept or left out, a float, empty and nested containers. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef WriteShapeRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef WriteShapeRecord = {
 
 	var name: String;
 

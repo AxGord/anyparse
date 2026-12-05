@@ -24,8 +24,7 @@ import utest.Test;
  * pins the one fork-shipped predicate that is still unmapped, from the
  * other side.
  */
-@:nullSafety(Strict)
-class HxWrapRulesIngestTest extends Test {
+@:nullSafety(Strict) class HxWrapRulesIngestTest extends Test {
 
 	public function new(): Void {
 		super();

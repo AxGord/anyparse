@@ -14,8 +14,7 @@ using StringTools;
  * an environment variable (`TMPL_*`). Every uncertainty resolves toward KEEPING a directory; the rationale
  * is `docs/testing.md` § "Scratch directories".
  */
-@:nullSafety(Strict)
-final class TmpLifecycle {
+@:nullSafety(Strict) final class TmpLifecycle {
 
 	private static inline final MS_PER_SECOND: Float = 1000;
 

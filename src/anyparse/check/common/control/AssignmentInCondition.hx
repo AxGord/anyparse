@@ -21,8 +21,7 @@ import anyparse.query.SymbolIndex;
  * all children — avoids a false positive on a branch whose value is itself an
  * assignment (`if (c) x = y else z`). Any optional kind unset → no-op.
  */
-@:nullSafety(Strict)
-final class AssignmentInCondition extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class AssignmentInCondition extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super('assignment-in-condition', 'an assignment (=) used as a condition — likely a == typo', RuleCategory.Control);

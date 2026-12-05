@@ -31,5 +31,4 @@ package anyparse.grammar.haxe.cond;
  */
 @:re('(?:>>>=|>>>|>>=|>>|>=|>|<<=|<<|<=|<|\\?\\?=|\\?\\?|&&=|&&|&=|&|\\|\\|=|\\|\\||\\|=|\\||\\.\\.\\.|==|=>|=|!=|\\+=|\\+|-=|->|-|\\*=|\\*|/=|/|%=|%|\\^=|\\^|(?:is|in)(?![A-Za-z0-9_]))')
 @:rawString
-@:condRegionRaw
-abstract HxCondSpliceOpLit(String) from String to String {}
+@:condRegionRaw abstract HxCondSpliceOpLit(String) from String to String {}

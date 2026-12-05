@@ -38,8 +38,7 @@ import utest.Test;
  * `commaPolicy: after`) — a defaults-only probe would be config-blind to
  * the wrap cascade these shapes hit.
  */
-@:nullSafety(Strict)
-class HxListLiteralEmissionSliceTest extends Test {
+@:nullSafety(Strict) class HxListLiteralEmissionSliceTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

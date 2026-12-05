@@ -29,8 +29,7 @@ import anyparse.query.TypeResolver.NullSafetyScope;
  * share across threads, same lifecycle as `CachingGrammarPlugin`'s
  * `_parseCache`.
  */
-@:nullSafety(Strict)
-final class RefsCache {
+@:nullSafety(Strict) final class RefsCache {
 
 	private final _byTree: Map<QueryNode, Map<String, Array<RefHit>>> = [];
 

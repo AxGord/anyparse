@@ -124,8 +124,7 @@ private typedef ImportEvidence = {
  * (the branch-blind scan cannot tell used-here from used-in-another-branch,
  * and a deletion inside a conditional region would be unsafe).
  */
-@:nullSafety(Strict)
-final class UnusedImport extends RuleBase implements ScopeDependent implements RiskyArm implements ReferenceVerdict {
+@:nullSafety(Strict) final class UnusedImport extends RuleBase implements ScopeDependent implements RiskyArm implements ReferenceVerdict {
 
 	/**
 	 * The half of a `not in lint scope` message that is the GUARD's sentence rather than the

@@ -12,8 +12,7 @@ class UsageError extends Exception {}
  * either `--name value` or `--name=value` form, anywhere on the line), the positionals last — which is also where an
  * option nobody asked for is refused. Everything after a bare `--` is positional.
  */
-@:nullSafety(Strict)
-final class Args {
+@:nullSafety(Strict) final class Args {
 
 	private final _rest: Array<String>;
 	private final _tail: Array<String>;

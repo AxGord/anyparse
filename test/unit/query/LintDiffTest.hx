@@ -26,8 +26,7 @@ import anyparse.query.format.json.LintFindingJson;
  * writes it; the helpers at the bottom do that, and the pin that they still MATCH lives in
  * each check test, which feeds `messageIdentity` a message the check itself produced.
  */
-@:nullSafety(Strict)
-class LintDiffTest extends Test {
+@:nullSafety(Strict) class LintDiffTest extends Test {
 
 	/** Example cap passed to `render`, matching the CLI's own default. */
 	private static inline final EXAMPLE_LIMIT: Int = 20;

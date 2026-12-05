@@ -53,8 +53,7 @@ typedef ElseEnds = { final last: Int; final chainEnd: Span; final beforeElse: Sp
  * whether a tail reads one, conditional compilation and comments inside a region. Shared by `tail-merge`
  * and `hoist-common-branch-tail`; `HeadScan` asks the same of the start of a run.
  */
-@:nullSafety(Strict)
-final class TailScan {
+@:nullSafety(Strict) final class TailScan {
 
 	/**
 	 * Whether `a` and `b` are the SAME statement, token for token. Both halves are needed:

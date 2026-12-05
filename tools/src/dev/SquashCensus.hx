@@ -59,8 +59,7 @@ private typedef Found = { final sources: Array<String>; final configs: Array<Str
  * repository is never written. A `<dir>` is relative to the repo and defaults to `GateTree.TREE_SCOPE`; `--files` lists the files
  * behind the last two columns.
  */
-@:nullSafety(Strict)
-final class SquashCensus {
+@:nullSafety(Strict) final class SquashCensus {
 
 	public static inline final USAGE: String = 'usage: dev squash-census [<dir>...] [--repo DIR] [--files]';
 

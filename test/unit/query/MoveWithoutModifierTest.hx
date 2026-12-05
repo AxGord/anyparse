@@ -12,8 +12,7 @@ using StringTools;
  * A move that has to give the moved member a modifier (public for a private member with callers left behind, static for an
  * instance method moved into a helper) refuses where the grammar builds no such modifier, rather than moving it unchanged.
  */
-@:nullSafety(Strict)
-class MoveWithoutModifierTest extends Test {
+@:nullSafety(Strict) class MoveWithoutModifierTest extends Test {
 
 	private static final A: String = 'package pkg;\n\nclass A {\n\tpublic static function run():Int return util(3);\n'
 		+ '\tprivate static function util(x:Int):Int return x;\n}';

@@ -9,8 +9,7 @@ package anyparse.grammar.haxe.cond;
  * Declared for its extent only: `HxPpCondScan` is generated from it, and `HxPpCondLit` captures the text it spans
  * verbatim. Nothing between two parts is skipped implicitly, so every blank the condition admits is a declared part.
  */
-@:peg
-enum HxPpCond {
+@:peg enum HxPpCond {
 
 	@:lead('!')
 	Not(blank: HxPpCondBlank, operand: HxPpCond);

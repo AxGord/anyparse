@@ -53,8 +53,7 @@ private typedef EscapeAnswer = {
  * function every build typed, library code included, so a value handed to library code escapes only where that code
  * lets it go, and the run's scope says nothing the facts do not.
  */
-@:nullSafety(Strict)
-final class ValueEscapes {
+@:nullSafety(Strict) final class ValueEscapes {
 
 	/** Called whenever the answer rests on a raw conditional region, which the configured builds may decide. */
 	public var onRaw: () -> Void = () -> {};

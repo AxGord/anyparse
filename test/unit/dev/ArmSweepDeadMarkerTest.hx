@@ -7,8 +7,7 @@ import sys.io.File;
  * A `running` record of `dev arm-sweep status` whose process is gone, or is a program
  * that took its pid, reads as dead with its log and what restarts it, never as running.
  */
-@:nullSafety(Strict)
-final class ArmSweepDeadMarkerTest extends Test {
+@:nullSafety(Strict) final class ArmSweepDeadMarkerTest extends Test {
 
 	/** A pid no process holds. */
 	private static inline final GONE_PID: Int = 999999999;

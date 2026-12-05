@@ -63,8 +63,7 @@ private typedef ListenerMember = {
  * is design intent (which events to unsubscribe, in what order) and not a mechanical rewrite, while the `not adjacent` finding IS a
  * mechanical permutation nobody has written. `fix` yields no edits either way; its doc-comment carries the distinction and the backlog id.
  */
-@:nullSafety(Strict)
-final class ListenerSymmetry extends RuleBase {
+@:nullSafety(Strict) final class ListenerSymmetry extends RuleBase {
 
 	public function new() {
 		super(

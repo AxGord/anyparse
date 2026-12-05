@@ -13,8 +13,7 @@ using StringTools;
  * What names a refactor's type and its destination file: the grammar the file is written in, never a literal `.hx`; and a
  * grammar that describes data documents has no type for a type refactor to name, so it is refused by that meaning.
  */
-@:nullSafety(Strict)
-final class RefactorGrammarCliTest extends Test {
+@:nullSafety(Strict) final class RefactorGrammarCliTest extends Test {
 
 	private static final SRC: String =
 		'package;\n\nclass C {\n\n\tpublic function new() {}\n\n\tpublic function go(): Int {\n\t\treturn 1;\n\t}\n}\n';

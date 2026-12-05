@@ -55,8 +55,7 @@ private typedef Enclosing = {
  * `checkstyle.json` (discovered walking up from the file) when present, else
  * the built-in default convention.
  */
-@:nullSafety(Strict)
-final class HaxeNamingSupport implements NamingSupport {
+@:nullSafety(Strict) final class HaxeNamingSupport implements NamingSupport {
 
 	/**
 	 * The neutral modifier every declaration INSIDE an `extern` type carries. `MOD_KIND_TO_NAME`'s

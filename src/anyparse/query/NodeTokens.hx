@@ -14,8 +14,7 @@ import anyparse.util.Compare;
  * A node holds only the tree's shared log and answers on demand, since a token array per node would cost more than the
  * log it is cut from.
  */
-@:nullSafety(Strict)
-final class NodeTokens {
+@:nullSafety(Strict) final class NodeTokens {
 
 	/** Hand `log` to every node of `tree`; a null `log` (a parse that kept none) hands nothing. */
 	public static function attach(tree: QueryNode, log: Null<TokenLog>): Void {

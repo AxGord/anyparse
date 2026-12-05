@@ -16,6 +16,4 @@ package anyparse.grammar.haxe.types;
  * `from String to String` keeps existing call-site literals compiling —
  * tests can compare against `'haxe.io.Bytes'` without explicit casts.
  */
-@:re('[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*')
-@:rawString
-abstract HxTypeName(String) from String to String {}
+@:re('[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*') @:rawString abstract HxTypeName(String) from String to String {}

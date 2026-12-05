@@ -6,8 +6,7 @@ import anyparse.query.Pattern.KindEquivalence;
  * One segment of a parsed `--select` path: the node `kind` to match, an optional `name` filter, and
  * `descendant` (`A > B` direct child vs `A >> B` any-depth). A selector is the ordered list of these segments.
  */
-@:nullSafety(Strict)
-final class SelectorSegment {
+@:nullSafety(Strict) final class SelectorSegment {
 
 	public final kind: String;
 	public final name: Null<String>;
@@ -59,8 +58,7 @@ final class SelectorSegment {
  *
  * Whitespace around separators is permitted and discarded by the parser.
  */
-@:nullSafety(Strict)
-final class Selector {
+@:nullSafety(Strict) final class Selector {
 
 	public final segments: Array<SelectorSegment>;
 

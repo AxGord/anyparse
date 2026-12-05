@@ -16,8 +16,7 @@ import anyparse.query.cli.CliRegistry;
  * read, so the composition is the only part of it a pin can hold. The end-to-end half — that
  * `dispatch` routes THROUGH it and stops at EXIT_USAGE — is asserted separately below.
  */
-@:nullSafety(Strict)
-class CliUnknownSubcommandTest extends Test {
+@:nullSafety(Strict) class CliUnknownSubcommandTest extends Test {
 
 	private static inline final NOTICE_BYTE_BOUND: Int = 400;
 

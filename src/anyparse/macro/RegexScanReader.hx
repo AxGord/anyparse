@@ -11,8 +11,7 @@ using StringTools;
  * Where the engines disagree on a set (`.`, `\s`) the tree spells the ECMAScript one, the engine the project runs on.
  * Not `#if macro`, for the reason `CodeSet` is not.
  */
-@:nullSafety(Strict)
-final class RegexScanReader {
+@:nullSafety(Strict) final class RegexScanReader {
 
 	/** The highest code a pattern may spell. */
 	private static inline final MAX_ASCII: Int = 0x7F;

@@ -12,8 +12,7 @@ import utest.Assert;
  * loop. A loop with no `else` after it still de-braces, and the `symmetric` policy, which never removes braces, is
  * left alone.
  */
-@:nullSafety(Strict)
-final class HxSingleStmtBracesLoopThenTest extends HxTestHelpers {
+@:nullSafety(Strict) final class HxSingleStmtBracesLoopThenTest extends HxTestHelpers {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

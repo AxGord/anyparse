@@ -107,8 +107,7 @@ typedef WalkCtx = {
  *    same way for the same reason; there `RefactorSupport.canonicalize` is the whole-file
  *    backstop, here it is the oracle arm when a project has one.
  */
-@:nullSafety(Strict)
-final class DefiniteAssignmentGuard {
+@:nullSafety(Strict) final class DefiniteAssignmentGuard {
 
 	/**
 	 * The refusal message for the first local `edits` would leave read before it is assigned, or

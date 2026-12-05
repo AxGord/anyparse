@@ -6,8 +6,7 @@ import devkit.Result;
 import devkit.Summary.Outcome;
 
 /** A checkout that declares nothing private (`ANYPARSE_PRIVATE=none`) can pass the slice gate's `scrub` row without a token list. */
-@:nullSafety(Strict)
-final class NoPrivateDeclarationTest extends Test {
+@:nullSafety(Strict) final class NoPrivateDeclarationTest extends Test {
 
 	private static final VAR: String = 'ANYPARSE_PRIVATE';
 	private static final UNCONFIGURED: String = 'scrub-guard: no token list, nothing checked\n';

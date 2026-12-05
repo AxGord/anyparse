@@ -6,8 +6,7 @@ import anyparse.query.graph.FlowGraph;
  * A `FlowGraph` as a text report: a count line, the nodes in reading order (id, kind, line, text), then the edges.
  * A folded run keeps one statement per continuation line.
  */
-@:nullSafety(Strict)
-final class FlowText {
+@:nullSafety(Strict) final class FlowText {
 
 	/** The report of `graph`, every line ending in a line break. */
 	public static function write(graph: FlowGraph): String {

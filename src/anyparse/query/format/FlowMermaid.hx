@@ -15,8 +15,7 @@ import anyparse.query.graph.FlowGraph;
  * end a stadium, a decision, a loop and a switch the shapes of a decision, a run of statements a box, a `throw` drawn red.
  * A label is `MmdLabel.Plain`, the text a reader sees, so the label codec escapes whatever Mermaid would read as syntax.
  */
-@:nullSafety(Strict)
-final class FlowMermaid {
+@:nullSafety(Strict) final class FlowMermaid {
 
 	/** The class a `throw` node carries, and its style. */
 	private static final THROW_CLASS: String = 'throw';

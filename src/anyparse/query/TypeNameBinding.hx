@@ -101,8 +101,7 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
  * What one `TypeNameBinding` has answered so far, so a run resolves each question once. Instance state of the run that built the index —
  * never shared across runs (docs/design-principles.md § 2).
  */
-@:nullSafety(Strict)
-private final class NameMemos {
+@:nullSafety(Strict) private final class NameMemos {
 
 	/** File path -> its `#if` directive marks (`CondBranchPath.scan`), read on the first question about the file. */
 	public final branches: Map<String, CondBranchIndex> = [];
@@ -151,8 +150,7 @@ private final class NameMemos {
  * The module and package tables built here once are the facts `ImportBindings` lists an import line's
  * names from (`importedTypes`, `wildcardTypes`), so the line ranks and the binding read one table.
  */
-@:nullSafety(Strict)
-final class TypeNameBinding {
+@:nullSafety(Strict) final class TypeNameBinding {
 
 	/** The module the compiler imports into every module ahead of any wildcard, package or toplevel type. */
 	public static final STD_TYPES_MODULE: String = 'StdTypes';

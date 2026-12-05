@@ -60,8 +60,7 @@ import anyparse.query.SymbolIndex;
  * `fix` deletes the flagged statement; the caller batches the deletions into one whole-file
  * canonicalize, which drops the blank line.
  */
-@:nullSafety(Strict)
-final class RedundantImport extends RuleBase implements RiskyFix {
+@:nullSafety(Strict) final class RedundantImport extends RuleBase implements RiskyFix {
 
 	private static final RULE_ID: String = 'redundant-import';
 

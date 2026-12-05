@@ -13,8 +13,7 @@ import haxe.Exception;
  * the whitelist is not, and demanded only once a construct has actually planned, which on
  * a tree with no findings is never.
  */
-@:nullSafety(Strict)
-final class MacroIndex {
+@:nullSafety(Strict) final class MacroIndex {
 
 	private final _plugin: GrammarPlugin;
 	private final _files: Array<{ file: String, source: String }>;
@@ -147,8 +146,7 @@ typedef CallRef = {
  *    an import genuinely can route any call into the package it names, and free on a
  *    whole-project run, where the package is in scope.
  */
-@:nullSafety(Strict)
-final class MacroGate {
+@:nullSafety(Strict) final class MacroGate {
 
 	/**
 	 * What a finding adds when the callee is a TARGET INTRINSIC — a refusal

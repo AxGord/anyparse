@@ -6,8 +6,7 @@ import anyparse.format.MemberGap;
  * `MemberGap.docEdge` / `bodyHasDoc`: a stated `…TypeIfDocComments` count replaces a type body's edge count only when
  * the body holds a doc comment among its direct children, and an absent one leaves the edge count as it was.
  */
-@:nullSafety(Strict)
-class MemberGapDocEdgeTest extends Test {
+@:nullSafety(Strict) class MemberGapDocEdgeTest extends Test {
 
 	public function new(): Void {
 		super();

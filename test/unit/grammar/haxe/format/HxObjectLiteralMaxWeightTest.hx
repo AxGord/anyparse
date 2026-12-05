@@ -5,8 +5,7 @@ package unit.grammar.haxe.format;
  * the key goes on one line when it fits, ahead of the built-in cascade and ahead of a configured one; zero leaves the
  * cascades as they are.
  */
-@:nullSafety(Strict)
-final class HxObjectLiteralMaxWeightTest extends Test {
+@:nullSafety(Strict) final class HxObjectLiteralMaxWeightTest extends Test {
 
 	/** Five fields weighing 1 each; a sixth field `x + 1` would weigh 2. */
 	private static final LIGHT_OBJECT: String = '{a: 1, b: 2, c: 3, d: 4, e: 5}';

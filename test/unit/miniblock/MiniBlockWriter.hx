@@ -7,5 +7,4 @@ package unit.miniblock;
  * entry point that round-trips a `MiniBlock` AST back to source.
  */
 @:build(anyparse.macro.Build.buildWriter(unit.miniblock.MiniBlock, unit.miniblock.MiniBlockWriteOptions))
-@:nullSafety(Strict)
-class MiniBlockWriter {}
+@:nullSafety(Strict) class MiniBlockWriter {}

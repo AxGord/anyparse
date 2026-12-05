@@ -17,8 +17,7 @@ using anyparse.util.Groups;
  * treating an occurrence as a reference. `enclosingFunctionSubtree` and `bindingHostSubtree`
  * are the other half of the same question: which region a binder's scope actually covers.
  */
-@:nullSafety(Strict)
-final class BinderScan {
+@:nullSafety(Strict) final class BinderScan {
 
 	/**
 	 * Every node kind that OWNS a local binding scope — every function-like kind (`ShapeVocab.functionLikeKinds`): a

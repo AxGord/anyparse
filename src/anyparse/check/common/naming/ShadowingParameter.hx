@@ -45,8 +45,7 @@ import anyparse.query.SymbolIndex;
  * at the first class-like container, so a parameter sharing a name with a FIELD is the ordinary
  * idiom, not a mistake — same rule, same reason, as for a local declaration.
  */
-@:nullSafety(Strict)
-final class ShadowingParameter extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class ShadowingParameter extends RuleBase implements DefaultOff {
 
 	/** The rule's stable identifier — the `apq.json` key and the `--rule` selector. */
 	private static inline final RULE_ID: String = 'shadowing-parameter';

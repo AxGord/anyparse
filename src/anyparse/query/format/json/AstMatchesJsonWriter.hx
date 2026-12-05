@@ -6,8 +6,7 @@ package anyparse.query.format.json;
  * through its generated static `write`; the private constructor blocks direct construction.
  */
 @:build(anyparse.macro.Build.buildWriter(anyparse.query.format.json.AstMatchesJson, anyparse.query.format.json.AstMatchesJsonWriteOptions))
-@:nullSafety(Strict)
-class AstMatchesJsonWriter {
+@:nullSafety(Strict) class AstMatchesJsonWriter {
 
 	private function new() {}
 

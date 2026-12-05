@@ -45,8 +45,7 @@ import utest.Test;
  * That is a property of the pin, and the role now states it instead of a
  * reader having to notice it.
  */
-@:nullSafety(Strict)
-class ComplexItemKindsSeamTest extends Test {
+@:nullSafety(Strict) class ComplexItemKindsSeamTest extends Test {
 
 	/** A bare call — the `CALL` code, and the payload that makes a container complex. */
 	private final _call: HxExpr = Type.createEnum(HxExpr, 'Call', [null, []]);

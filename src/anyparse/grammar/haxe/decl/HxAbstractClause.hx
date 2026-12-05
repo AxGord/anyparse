@@ -29,8 +29,7 @@ import anyparse.grammar.haxe.types.HxType;
  * Branch order is documentation, not disambiguation: `#if` shares no
  * prefix with `from` or `to`, and all three are word-boundary checked.
  */
-@:peg
-enum HxAbstractClause {
+@:peg enum HxAbstractClause {
 
 	@:kw('from')
 	FromClause(type: HxType);

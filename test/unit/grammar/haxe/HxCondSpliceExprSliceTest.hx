@@ -50,8 +50,7 @@ import utest.Assert;
  * parts of an opaque node's span NO CHILD covers, so it narrowed to the directive
  * keywords and the operator slices by itself.
  */
-@:nullSafety(Strict)
-class HxCondSpliceExprSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxCondSpliceExprSliceTest extends HxTestHelpers {
 
 	/**
 	 * `openfl/ui/Mouse.hx:61` — a property-accessor clause in front of a

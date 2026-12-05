@@ -35,8 +35,7 @@ using Lambda;
  * 'DoubleStringExpr']` passed all of them; only `testTheContentSetFollowsTheVocabularyItIsHanded`
  * separates a derivation from a copy.
  */
-@:nullSafety(Strict)
-class LiteralVocabularyTest extends Test {
+@:nullSafety(Strict) class LiteralVocabularyTest extends Test {
 
 	/** The Haxe grammar's own vocabulary — the declaration under test on the positive side. */
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();

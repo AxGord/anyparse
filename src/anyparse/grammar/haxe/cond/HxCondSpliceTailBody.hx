@@ -21,8 +21,7 @@ package anyparse.grammar.haxe.cond;
  * structured branches are disjoint on the first token after the condition
  * atom, so their relative order is documentation rather than a tiebreak.
  */
-@:peg
-enum HxCondSpliceTailBody {
+@:peg enum HxCondSpliceTailBody {
 	OpTail(inner: HxCondSpliceOpTail);
 	ListTail(inner: HxCondSpliceListTail);
 	RawTail(raw: HxCondSpliceRaw);

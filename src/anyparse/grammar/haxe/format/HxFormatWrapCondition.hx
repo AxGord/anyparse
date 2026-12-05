@@ -16,8 +16,7 @@ package anyparse.grammar.haxe.format;
  * Schema added in slice ω-peg-byname-array — first consumer of the
  * `@:peg` ByName Array<T> ingestion lift.
  */
-@:peg
-typedef HxFormatWrapCondition = {
+@:peg typedef HxFormatWrapCondition = {
 
 	@:optional
 	var cond: String;

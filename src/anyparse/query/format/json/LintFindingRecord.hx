@@ -6,10 +6,7 @@ package anyparse.query.format.json;
  * when it attaches one, and the selector of its node when the run resolves one. `LintFindingJson` is what a reader of
  * the report models of it.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LintFindingRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LintFindingRecord = {
 
 	var file: String;
 

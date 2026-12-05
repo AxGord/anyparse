@@ -5,5 +5,4 @@ package anyparse.query.cli;
  * `lit '.last-sweep.json' src` — so `LanguageChoice` does not read its extension as a file naming a grammar. The one
  * answer to "which positionals of this command are files" is `CliArgs.routePositional`.
  */
-@:nullSafety(Strict)
-interface LeadingQuery {}
+@:nullSafety(Strict) interface LeadingQuery {}

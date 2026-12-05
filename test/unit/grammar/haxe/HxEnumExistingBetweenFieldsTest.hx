@@ -11,8 +11,7 @@ using StringTools;
  * `emptyLines.enumEmptyLines.existingBetweenFields` answers to enum bodies only: a class, an interface, an abstract,
  * an `enum abstract` and a typedef keep the source blank lines between their fields under it.
  */
-@:nullSafety(Strict)
-class HxEnumExistingBetweenFieldsTest extends Test {
+@:nullSafety(Strict) class HxEnumExistingBetweenFieldsTest extends Test {
 
 	private static final REMOVE: String = '{"emptyLines":{"enumEmptyLines":{"betweenFields":0,"existingBetweenFields":"remove"}}}';
 

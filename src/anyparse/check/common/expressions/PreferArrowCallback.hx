@@ -113,8 +113,7 @@ private enum Verdict {
  * classification from the body, param and statement kind seams. Any unset seam
  * makes the check a no-op.
  */
-@:nullSafety(Strict)
-final class PreferArrowCallback extends RuleBase {
+@:nullSafety(Strict) final class PreferArrowCallback extends RuleBase {
 
 	/** Supertype-chain hop cap for the callee-signature walk. */
 	private static inline final MAX_CHAIN_DEPTH: Int = 8;

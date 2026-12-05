@@ -21,8 +21,7 @@ using Lambda;
  * an ancestor config, `"inherit": false`, the project-root boundary, a default-off rule and the
  * `languageVersion` gate, plus the grouping that keeps two configs in one batch apart.
  */
-@:nullSafety(Strict)
-class EffectiveRulesTest extends Test {
+@:nullSafety(Strict) class EffectiveRulesTest extends Test {
 
 	/** A default-on rule no fixture config mentions except where a case names it. */
 	private static final PLAIN: String = 'unused-import';

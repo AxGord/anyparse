@@ -52,8 +52,7 @@ using StringTools;
  * today, and both must stay invisible to this scan. The second guards the one hand-held decision
  * left - a new raw-capture terminal that arrives without its marker.
  */
-@:nullSafety(Strict)
-class CondRegionKindDerivationTest extends Test {
+@:nullSafety(Strict) class CondRegionKindDerivationTest extends Test {
 
 	/** Grammar opt-in marking a TERMINAL whose bytes are conditional-region text no node projects. */
 	private static inline final RAW_MARKER: String = '@:condRegionRaw';

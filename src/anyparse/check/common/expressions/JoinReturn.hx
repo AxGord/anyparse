@@ -153,8 +153,7 @@ private typedef Expected = (lambda: QueryNode, annotation: String, at: Int) -> B
  * declaration arm -- plain `return e;` when it matches the function return type or `x` is
  * unannotated, else `return (e : T);`.
  */
-@:nullSafety(Strict)
-final class JoinReturn extends RuleBase {
+@:nullSafety(Strict) final class JoinReturn extends RuleBase {
 
 	/** The judge outside every function: no return type, nothing asked. */
 	private static final NO_JUDGE: Judge = { retType: null, restates: null };

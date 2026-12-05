@@ -40,10 +40,7 @@ typedef CtorOffsets = { final offsets: Array<Int>; final error: Null<String>; }
  * another enum's expected type outranks it — and any other refuses the whole rename:
  * a spelling left on the old name is a program that no longer compiles, or one that now means something else.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.CrossRename)
-@:access(anyparse.query.CrossRenameMember)
-final class EnumCtorRefs {
+@:nullSafety(Strict) @:access(anyparse.query.CrossRename) @:access(anyparse.query.CrossRenameMember) final class EnumCtorRefs {
 
 	/** How many typedef hops `aliasReceiverOffsets` follows before it stops proving. */
 	private static inline final ALIAS_HOPS: Int = 8;

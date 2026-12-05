@@ -20,8 +20,7 @@ package anyparse.grammar.haxe.format;
  * inner ` )` pad — `openingPolicy: "onlyAfter"` + `closingPolicy:
  * "before"` produces `if( a )`.
  */
-@:peg
-typedef HxFormatParenConfigSection = {
+@:peg typedef HxFormatParenConfigSection = {
 
 	@:optional
 	var funcParamParens: HxFormatParenPolicySection;

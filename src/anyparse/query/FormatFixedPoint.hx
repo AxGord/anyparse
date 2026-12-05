@@ -6,8 +6,7 @@ import haxe.Exception;
  * Outcome of `FormatFixedPoint.run` — the fixed point plus what it cost to
  * reach it.
  */
-@:nullSafety(Strict)
-typedef FormatFixedPointResult = {
+@:nullSafety(Strict) typedef FormatFixedPointResult = {
 
 	/**
 	 * The fixed point: the text every further round trip reproduces. `null`
@@ -101,8 +100,7 @@ typedef FormatFixedPointResult = {
  * for a corruption class no tree-level gate can observe, because every gate
  * reads the same writer the defect lives in.
  */
-@:nullSafety(Strict)
-final class FormatFixedPoint {
+@:nullSafety(Strict) final class FormatFixedPoint {
 
 	/**
 	 * How many rewrites one file may take before `fmt` gives up. A correct

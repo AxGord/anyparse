@@ -10,8 +10,7 @@ import anyparse.query.RunLedger;
  * `warn` on stderr, each key once over the calls that share one `said` set. No ledger is reached for beyond
  * the one a caller passes: what a run has said is the run's (docs/design-principles.md § 2).
  */
-@:nullSafety(Strict)
-final class ConfigNotes {
+@:nullSafety(Strict) final class ConfigNotes {
 
 	public static function note(notes: Array<ConfigNote>, key: String, message: String): Void {
 		notes.push({ key: key, message: message });

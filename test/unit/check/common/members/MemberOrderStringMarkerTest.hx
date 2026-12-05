@@ -4,8 +4,7 @@ import anyparse.check.LintConfig;
 import anyparse.check.common.members.MemberOrder;
 
 /** `member-order` reads a directive line's comment by the lexical regions, not by a marker scan. */
-@:nullSafety(Strict)
-final class MemberOrderStringMarkerTest extends Test {
+@:nullSafety(Strict) final class MemberOrderStringMarkerTest extends Test {
 
 	/** A `//` inside a string on a directive line is no comment: the block is not pinned and reorders. */
 	@:pin('control')

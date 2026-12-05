@@ -20,8 +20,7 @@ import anyparse.query.format.Json;
  * The fixture is deliberately tiny and hand-checkable: a span that ends on the line it starts
  * on, one that spans several lines, and the module node that covers the whole file.
  */
-@:nullSafety(Strict)
-class JsonSpanCoordinatesTest extends Test {
+@:nullSafety(Strict) class JsonSpanCoordinatesTest extends Test {
 
 	private static final SRC: String = 'class A {\n\tfunction f():Void {\n\t\tvar x = 1;\n\t}\n}\n';
 

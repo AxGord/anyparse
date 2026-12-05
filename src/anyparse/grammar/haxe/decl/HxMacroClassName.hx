@@ -32,6 +32,4 @@ package anyparse.grammar.haxe.decl;
  * `from String to String` keeps call-site literals and test
  * pattern-matches compiling without casts.
  */
-@:re("\\$?[A-Za-z_][A-Za-z0-9_]*")
-@:rawString
-abstract HxMacroClassName(String) from String to String {}
+@:re("\\$?[A-Za-z_][A-Za-z0-9_]*") @:rawString abstract HxMacroClassName(String) from String to String {}

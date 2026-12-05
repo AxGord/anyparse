@@ -39,8 +39,7 @@ private typedef CompilerPath = { final verdict: ArgumentFit; final bound: Array<
  * this model takes (two arguments or more skipping into a rest parameter, `e(?n:Int, ...r:String)` called `e('a', 'b')`),
  * which only drops runs the model keeps: the answer stays a superset of the compiler's.
  */
-@:nullSafety(Strict)
-final class ArgumentSlots {
+@:nullSafety(Strict) final class ArgumentSlots {
 
 	/** The most runs answered: a call with more ways to bind answers none. */
 	public static inline final MAX_RUNS: Int = 64;

@@ -191,8 +191,7 @@ typedef ScanCtx = {
  * plain class, and must not be import-shadowed in the candidate's file (see the
  * method doc).
  */
-@:nullSafety(Strict)
-final class FieldWriteIndex {
+@:nullSafety(Strict) final class FieldWriteIndex {
 
 	private final _writes: Array<FieldWrite>;
 	private final _unresolved: Array<UnresolvedWrite>;

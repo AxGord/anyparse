@@ -40,8 +40,7 @@ package anyparse.grammar.haxe.format;
  * its own keeps both brackets cuddled to it) and `soleObjectCuddledBrackets` (the same cuddle, only for a sole
  * object-literal element: `[{` … `}]`); `objectLiteralMaxWeight` (anyparse-only Int, `0` = off; `literalWeightRule`).
  */
-@:peg
-typedef HxFormatWrappingSection = {
+@:peg typedef HxFormatWrappingSection = {
 
 	@:optional
 	var maxLineLength: Int;

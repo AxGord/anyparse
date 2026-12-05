@@ -22,8 +22,7 @@ import utest.Assert;
  * shapes (two dogfood trees, two haxe-formatter fixtures) that the unit
  * suite alone did not notice.
  */
-@:nullSafety(Strict)
-final class HxCondSpliceOwnLineSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) final class HxCondSpliceOwnLineSliceTest extends HxTestHelpers {
 
 	/**
 	 * The dogfood project's own wrapping profile, reduced to the two knobs

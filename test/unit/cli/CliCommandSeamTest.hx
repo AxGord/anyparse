@@ -39,8 +39,7 @@ import sys.io.File;
  * at the CLI layer — a process-scoped cache here is the shape that made a
  * parallel parse silently corrupt.
  */
-@:nullSafety(Strict)
-class CliCommandSeamTest extends Test {
+@:nullSafety(Strict) class CliCommandSeamTest extends Test {
 
 	/**
 	 * The three `apq --help` lines the registry took over, byte for byte as

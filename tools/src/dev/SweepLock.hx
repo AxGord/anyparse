@@ -87,8 +87,7 @@ typedef LockTools = {
  * (`OnCommit`); it is written only when no other running line holds one of its files. The declared touches are kept in the
  * logs dir on the first run, every recompute starts from them, and `--release` puts them back.
  */
-@:nullSafety(Strict)
-final class SweepLock {
+@:nullSafety(Strict) final class SweepLock {
 
 	public static inline final USAGE: String = 'usage: dev sweep-lock <ID> --tree <worktree> [--commit | --release | --probe] [--engine <tree>] [--queue <file>] [--queue-cli <script>]'
 		+ '\n  exit 0 held (or no sweep command), 10 the command reports no file, 11 a running line holds a footprint file (nothing written),'

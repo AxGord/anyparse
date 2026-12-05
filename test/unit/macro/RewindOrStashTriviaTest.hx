@@ -7,8 +7,7 @@ import anyparse.grammar.haxe.query.HaxeQueryPlugin;
  * operator after, for both the Pratt and the postfix loop: a comment in the run is rewound so the enclosing rule
  * captures it, a blank line in it is stashed so the next sibling keeps it.
  */
-@:nullSafety(Strict)
-final class RewindOrStashTriviaTest extends Test {
+@:nullSafety(Strict) final class RewindOrStashTriviaTest extends Test {
 
 	/** A block comment after the last operand of an argument, a field value and an array element stays where it was. */
 	@:pin('control')

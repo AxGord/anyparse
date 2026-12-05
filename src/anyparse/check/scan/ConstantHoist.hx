@@ -110,8 +110,7 @@ private typedef HoistContext = {
  * hosts), `metaShape().metaKinds`, `stringFoldSupport()`, and the grammar's own rendering of the
  * member through `NamingSupport.hoistedConstant`. Any required seam unset makes the arm a no-op.
  */
-@:nullSafety(Strict)
-final class ConstantHoist {
+@:nullSafety(Strict) final class ConstantHoist {
 
 	/**
 	 * An UPPER_SNAKE identifier — the half of a Constant `format` under which a hoisted local keeps

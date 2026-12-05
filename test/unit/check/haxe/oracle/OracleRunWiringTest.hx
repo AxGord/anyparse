@@ -20,8 +20,7 @@ import haxe.Exception;
  * Compiles are counted by the compiler itself: the fixture's hxml runs an init macro (`Counter.hit`) that appends a
  * line to `compiles.log` in the project directory.
  */
-@:nullSafety(Strict)
-final class OracleRunWiringTest extends Test {
+@:nullSafety(Strict) final class OracleRunWiringTest extends Test {
 
 	#if (sys || nodejs)
 	private static final GOOD: String = 'class Good {\n\tpublic function new() {}\n\n\tstatic function main() {\n\t\tfinal a:Good = new '

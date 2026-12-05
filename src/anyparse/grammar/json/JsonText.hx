@@ -6,8 +6,7 @@ using StringTools;
  * The one answer to "how is one string spelled as a JSON string". A plain class with no import, so `haxe --macro` can run it
  * (it refuses a `@:build` type) and a compile's probe directory can carry it alone: the macro side's door to JSON text.
  */
-@:nullSafety(Strict)
-final class JsonText {
+@:nullSafety(Strict) final class JsonText {
 
 	/** JSON string-escape char code for backspace (`\b`). */
 	private static inline final BACKSPACE: Int = 0x08;

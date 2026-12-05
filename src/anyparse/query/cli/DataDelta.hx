@@ -22,8 +22,7 @@ private typedef Versions = { final shape: RefShape; final base: String; final no
  * Grammar-agnostic: it reads the projected tree through `RefShape`'s object, array and string kinds, and applies to
  * a grammar that declares `RefShape.dataDocument`. A version the grammar does not parse makes the answer a line count.
  */
-@:nullSafety(Strict)
-final class DataDelta {
+@:nullSafety(Strict) final class DataDelta {
 
 	/** The longest value, in characters, a change shows before it is cut. */
 	private static inline final MAX_SHOWN: Int = 72;

@@ -11,8 +11,7 @@ import anyparse.runtime.Span;
  * The predicates speak Haxe's accessor vocabulary (`default` / `null` / `get` / `set` / `never` / `dynamic`), the one
  * grammar whose declarations carry such a clause today.
  */
-@:nullSafety(Strict)
-final class AccessorClause {
+@:nullSafety(Strict) final class AccessorClause {
 
 	/** The accessor that admits no access at all. */
 	public static final NEVER_ACCESSOR: String = 'never';

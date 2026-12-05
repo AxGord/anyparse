@@ -24,8 +24,7 @@ using anyparse.util.Arrays;
  * right" from "the rule reads the grammar" — and, in the first fixture, it is also the measured
  * wrong answer the seventeen-name hand list used to give.
  */
-@:nullSafety(Strict)
-class CallSitesTest extends Test {
+@:nullSafety(Strict) class CallSitesTest extends Test {
 
 	/** The Haxe grammar's own vocabulary — the declaration under test. */
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();

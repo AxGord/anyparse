@@ -12,8 +12,7 @@ import utest.Test;
  * The Haxe options record as the writer and the loader use it: a clone holds every knob of its source, and neither
  * a write nor a config load touches the record it started from.
  */
-@:access(anyparse.grammar.haxe.HaxeModuleTriviaWriter)
-class HxModuleWriteOptionsTest extends Test {
+@:access(anyparse.grammar.haxe.HaxeModuleTriviaWriter) class HxModuleWriteOptionsTest extends Test {
 
 	/** A distinct value per field: a field the clone skipped, or took from the defaults, reads differently. */
 	@:pin('control')

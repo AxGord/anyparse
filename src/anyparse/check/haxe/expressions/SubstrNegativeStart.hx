@@ -15,8 +15,7 @@ import anyparse.query.TypingService;
  * A start the enclosing conditions prove non-negative is left alone (`s.length > k ? s.substr(s.length - k) : s`, a
  * `&&` / `||` length test, an exiting `if` before the call, a `for` range bound) — `OrderGuards` reads those bounds.
  */
-@:nullSafety(Strict)
-final class SubstrNegativeStart extends HaxeRule implements NoAutofix {
+@:nullSafety(Strict) final class SubstrNegativeStart extends HaxeRule implements NoAutofix {
 
 	private static inline final RULE_ID: String = 'substr-negative-start';
 

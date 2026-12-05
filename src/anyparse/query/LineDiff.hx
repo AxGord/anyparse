@@ -16,8 +16,7 @@ typedef LineEdits = { final inserted: Array<Int>; final deleted: Array<DeletedLi
  * Bounded by `maxEdits`: past it there is no answer at all, never a wider one — a caller that
  * narrows by the changed lines must refuse rather than act on the region around them.
  */
-@:nullSafety(Strict)
-final class LineDiff {
+@:nullSafety(Strict) final class LineDiff {
 
 	/** The lines `now` changed against `old`, or null when they differ by more than `maxEdits` lines. */
 	public static function edits(old: Array<String>, now: Array<String>, maxEdits: Int): Null<LineEdits> {

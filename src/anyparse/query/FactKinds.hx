@@ -6,8 +6,7 @@ package anyparse.query;
  * never as a literal of its own, so the producer and its consumers cannot drift apart. No dependency: the probe
  * reads it at macro time, the checks at run time.
  */
-@:nullSafety(Strict)
-final class FactKinds {
+@:nullSafety(Strict) final class FactKinds {
 
 	/** The kind of a typed class (`TypeFact.kind`), and of an instance of a `@:generic` one. */
 	public static inline final CLASS: String = 'class';

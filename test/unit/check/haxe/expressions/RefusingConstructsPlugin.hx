@@ -28,8 +28,7 @@ import anyparse.runtime.Span;
  * `fragments`, every parenthesized fragment, unchecked cast, catch head, plain access, variable type, initial or default value,
  * accessor bypass, assignment head, leading type argument and applied type, the rest delegating.
  */
-@:nullSafety(Strict)
-final class RefusingConstructs implements Constructs {
+@:nullSafety(Strict) final class RefusingConstructs implements Constructs {
 
 	private final _inner: Constructs;
 	private final _types: Array<String>;

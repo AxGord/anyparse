@@ -12,8 +12,7 @@ using StringTools;
  * The slice gate's `scrub` row scans from the merge-base with main, never from a recorded base, and refuses a recorded base
  * that main does not contain: a commit under such a base is on no history main has, so a scan from the base never reads it.
  */
-@:nullSafety(Strict)
-final class ScrubRowStaleBaseTest extends Test {
+@:nullSafety(Strict) final class ScrubRowStaleBaseTest extends Test {
 
 	private static final HOME: String = ['', 'Users', 'alice'].join('/');
 

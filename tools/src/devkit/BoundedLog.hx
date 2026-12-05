@@ -10,8 +10,7 @@ import sys.io.File;
  * logs would die with its slice) that `append` adds one line to and, past a bound, rewrites to the lines the caller's `keep` picks.
  * It is advisory: a compaction racing an append may lose that line.
  */
-@:nullSafety(Strict)
-final class BoundedLog {
+@:nullSafety(Strict) final class BoundedLog {
 
 	private final _file: String;
 

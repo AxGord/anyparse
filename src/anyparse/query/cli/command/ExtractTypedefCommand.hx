@@ -17,8 +17,7 @@ using Lambda;
  * The one-off operation behind `anon-type-dup`'s finding: the name is intent the caller supplies, the equality and the
  * rewrite are `ExtractTypedef`'s. Create-only: a module already at the path is refused, never merged.
  */
-@:nullSafety(Strict)
-final class ExtractTypedefCommand implements CliCommand implements PostWriteFix implements PositionAddressed {
+@:nullSafety(Strict) final class ExtractTypedefCommand implements CliCommand implements PostWriteFix implements PositionAddressed {
 
 	private static final OP: String = 'extract-typedef';
 

@@ -13,8 +13,7 @@ import anyparse.query.Constructs.Logical;
  * by the generated `Converters.rawToPaired_HxExpr`, its operands then put in place, so the operator trivia keeps its
  * no-source default and the writer lays it out by its own policy.
  */
-@:nullSafety(Strict)
-final class HaxeOperatorNodes {
+@:nullSafety(Strict) final class HaxeOperatorNodes {
 
 	/** The metadata that makes an assignment to a property write the property's storage directly, past its set-accessor. */
 	private static final BYPASS_META: String = '@:bypassAccessor';

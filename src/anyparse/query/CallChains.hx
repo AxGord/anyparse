@@ -12,8 +12,7 @@ import anyparse.runtime.Span;
  * Cycle-safe (an ancestor reappearing on the path is marked `(cycle)` and not
  * expanded); output is capped at `maxLines` tree lines (`maxLines <= 0` = uncapped).
  */
-@:nullSafety(Strict)
-final class CallChains {
+@:nullSafety(Strict) final class CallChains {
 
 	/**
 	 * Render the call tree from `rootId` — outward (callees) or inward

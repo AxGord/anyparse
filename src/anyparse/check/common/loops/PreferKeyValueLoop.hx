@@ -116,8 +116,7 @@ private typedef ReadsMatch = {
  * no-op. The `length` member name is the one language-specific token, spelled as a constant the
  * way the other member-name-matching checks spell theirs.
  */
-@:nullSafety(Strict)
-final class PreferKeyValueLoop extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferKeyValueLoop extends RuleBase implements DefaultOff {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'prefer-keyvalue-loop';

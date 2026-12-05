@@ -16,8 +16,7 @@ import sys.io.File;
  * check holds it and the change since that record's tree reaches it not, under the same compiler, node and fork; the corpus
  * class keeps its pass only with its snapshot, which goes back into the tree.
  */
-@:nullSafety(Strict)
-final class SuiteReuseTest extends Test {
+@:nullSafety(Strict) final class SuiteReuseTest extends Test {
 
 	private static final TREE: String = '1111111111111111111111111111111111111111';
 

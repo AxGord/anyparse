@@ -28,8 +28,7 @@ import anyparse.query.SymbolIndex;
  * `Severity.Warning` — a real bug, not a style issue. Report-only: a null
  * dereference has no mechanical fix (the surrounding logic is wrong).
  */
-@:nullSafety(Strict)
-final class NullDereference extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class NullDereference extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super(

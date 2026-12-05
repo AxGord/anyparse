@@ -24,8 +24,7 @@ class ArmRegistryError extends Exception {}
  * source text — what the arms row of the slice gate selects from. The documents merge through `apq merge-file`, by records
  * like every JSON document (`.gitattributes` `merge=anyparse`).
  */
-@:nullSafety(Strict)
-final class ArmRegistry {
+@:nullSafety(Strict) final class ArmRegistry {
 
 	/** The registry, from the tree's root: one document per package, named after it. */
 	public static final DIRECTORY: String = 'test/testkit/arms';

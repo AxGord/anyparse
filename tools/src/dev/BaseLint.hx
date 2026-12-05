@@ -20,8 +20,7 @@ using StringTools;
  * its rows (`plan`, `branch`) and the row waits for it; a `--baseline` run lints no base, and a land warms the next base's
  * entry (`BaselineWarm`), so a rule-code slice pays for it at most once per base.
  */
-@:nullSafety(Strict)
-final class BaseLint {
+@:nullSafety(Strict) final class BaseLint {
 
 	/** The announcement of the base lint branch (`BaseBranch.pendingFile`). */
 	public static inline final PENDING: String = 'lint-base.pending';

@@ -11,8 +11,7 @@ import utest.Test;
  * splice: `switch a + $x {` reads as the reification `$x{...}` inside a `macro` quote. A subject that
  * closes with a token (call, index, parens, `$e{x}`, `++`) still strips.
  */
-@:nullSafety(Strict)
-final class HxSwitchSubjectTrailingSpliceKeepsParensTest extends Test {
+@:nullSafety(Strict) final class HxSwitchSubjectTrailingSpliceKeepsParensTest extends Test {
 
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.dropSwitchSubjectParens = true);
 

@@ -77,8 +77,7 @@ private typedef Match = { var span: Span; var edits: Null<Array<FixEdit>>; var n
  * `ExecutionShape.orderedComparisonOperators` / `compoundAssignOperators` / `integerFoldOperators` for `>=`, `<`,
  * `-=` and `+=`); any unset makes the check a no-op.
  */
-@:nullSafety(Strict)
-final class PreferModuloWrap extends RuleBase {
+@:nullSafety(Strict) final class PreferModuloWrap extends RuleBase {
 
 	private static final MESSAGE: String = 'these loops wrap a value into [0, N) one step at a time: v %= N; if (v < 0) v += N; does it';
 	private static final COMMENT_NOTE: String = ' (comment inside - merge by hand)';

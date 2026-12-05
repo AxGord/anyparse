@@ -15,8 +15,7 @@ import anyparse.query.Cli;
  *
  * A flag that failed on any drifted file is what `testDriftingOneRewriteFilePasses` refutes.
  */
-@:nullSafety(Strict)
-class ApqFmtOnePassCliTest extends Test {
+@:nullSafety(Strict) class ApqFmtOnePassCliTest extends Test {
 
 	/**
 	 * Pony's own `objectLiteral` cascade over an object literal whose array field holds two parenthesised

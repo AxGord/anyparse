@@ -9,8 +9,7 @@ import anyparse.runtime.Span;
  * spanless node, and a cut block stripped of its leading and trailing line breaks only. Green at base by
  * construction: both restate what their adopters spelled inline.
  */
-@:nullSafety(Strict)
-class SourceTextTest extends Test {
+@:nullSafety(Strict) class SourceTextTest extends Test {
 
 	public function testNodeTextReadsTheSpan(): Void {
 		final source: String = 'final x: Int = 42;';

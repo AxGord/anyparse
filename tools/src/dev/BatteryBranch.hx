@@ -10,8 +10,7 @@ import haxe.io.Path;
  * The one answer to "which process runs one branch of a battery": `dev battery --rows` over the run's plan, under time(1)
  * inside whatever lease prefix wraps it, so the cpu its report carries is the held window's.
  */
-@:nullSafety(Strict)
-final class BatteryBranch {
+@:nullSafety(Strict) final class BatteryBranch {
 
 	/** What a branch may run before it is killed: a wedged run, not a slow one. */
 	private static inline final TIMEOUT_MS: Int = 3 * 60 * 60 * 1000;

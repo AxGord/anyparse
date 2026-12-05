@@ -22,8 +22,7 @@ import anyparse.query.graph.CodeGraph;
  * Every label is `MmdLabel.Plain`, the text a reader sees, so the label codec escapes whatever Mermaid
  * would read as syntax or markup — a type label `Map<String, Int>` renders as written.
  */
-@:nullSafety(Strict)
-final class GraphMermaid {
+@:nullSafety(Strict) final class GraphMermaid {
 
 	/** The class a focused node carries, and its style. */
 	private static final FOCUS_CLASS: String = 'focus';

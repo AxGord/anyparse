@@ -21,8 +21,7 @@ using Lambda;
  * `errExit` non-null means arg parsing hit a terminal case the caller returns
  * immediately.
  */
-@:nullSafety(Strict)
-typedef LitOpts = {
+@:nullSafety(Strict) typedef LitOpts = {
 	var lang: String;
 	var exact: Bool;
 	var flat: Bool;
@@ -44,8 +43,7 @@ typedef LitOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class LitCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class LitCommand implements CliCommand implements LeadingQuery {
 
 	private static final CMD: String = 'lit';
 

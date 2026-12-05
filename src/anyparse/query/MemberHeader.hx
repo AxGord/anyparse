@@ -13,8 +13,7 @@ import anyparse.runtime.Span;
  * end of the node. No text scan for a brace, so a `{` or `;` inside a type, a string or a default
  * value cannot end the header early.
  */
-@:nullSafety(Strict)
-final class MemberHeader {
+@:nullSafety(Strict) final class MemberHeader {
 
 	/**
 	 * The header of `node` read from `source` between `from` and the body, or null when that

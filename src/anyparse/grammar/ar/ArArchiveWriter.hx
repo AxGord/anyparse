@@ -8,5 +8,4 @@ package anyparse.grammar.ar;
  * entry point.
  */
 @:build(anyparse.macro.Build.buildWriter(anyparse.grammar.ar.ArArchive))
-@:nullSafety(Strict)
-class ArArchiveWriter {}
+@:nullSafety(Strict) class ArArchiveWriter {}

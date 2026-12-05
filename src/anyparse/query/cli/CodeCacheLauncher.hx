@@ -78,8 +78,7 @@ typedef CachedScriptOptions = {
  * `apq-launch.js <apq.js> <args…>` runs the engine; `apq-launch.js --warm <apq.js>` writes its cache from one run of each
  * command family over a bundled fixture, which is what a build does so the first call is already fast.
  */
-@:nullSafety(Strict)
-final class CodeCacheLauncher {
+@:nullSafety(Strict) final class CodeCacheLauncher {
 
 	/** The suffix the cache file adds to the binary's path. */
 	public static final SUFFIX: String = '.v8cache';

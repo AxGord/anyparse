@@ -38,8 +38,7 @@ import utest.Test;
  * message strings either use double quotes or escape `$` as `$$`
  * inside single quotes.
  */
-@:nullSafety(Strict)
-final class HxStringInterpNoFormatSliceTest extends Test {
+@:nullSafety(Strict) final class HxStringInterpNoFormatSliceTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

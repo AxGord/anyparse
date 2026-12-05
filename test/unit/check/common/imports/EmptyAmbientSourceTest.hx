@@ -9,8 +9,7 @@ import unit.cli.CliFixture;
  * but whitespace is in it. Every fixture is a tree on disk: whether a file IS an ambient source is the
  * grammar's governance seam, which reads the directory.
  */
-@:nullSafety(Strict)
-class EmptyAmbientSourceTest extends Test {
+@:nullSafety(Strict) class EmptyAmbientSourceTest extends Test {
 
 	/** A blank ambient source is reported. */
 	@:pin('control')

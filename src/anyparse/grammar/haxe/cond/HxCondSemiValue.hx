@@ -5,8 +5,7 @@ package anyparse.grammar.haxe.cond;
  * around the `=` (`spaceBeforeLead` / `spaceAfterLead`) are read off an enum BRANCH only — `HxVarSemiInitRegion`'s
  * reason; the `#if` rides the region's `cond`, since a branch carrying both a lead and a keyword emits the keyword first.
  */
-@:peg
-enum HxCondSemiValue {
+@:peg enum HxCondSemiValue {
 
 	@:lead('=')
 	@:trail('#end')

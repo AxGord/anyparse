@@ -49,8 +49,7 @@ enum abstract InitConstraintKind(Int) {
  * Split out of `MemberOrder`, which keeps the ordering model itself (ranks, sections, the sort
  * plan, the conditional-region rebuild), as `MemberSlots` earlier took the collection half.
  */
-@:nullSafety(Strict)
-final class MemberInitDeps {
+@:nullSafety(Strict) final class MemberInitDeps {
 
 	/**
 	 * Whether no field initializer ties `block` to a position in the container. Refuses in BOTH

@@ -9,8 +9,7 @@ import sys.FileSystem;
  * `apq graph --flow` end to end through `Cli.run`: the chart of the function named, in each output, and how it
  * refuses — a name no function bears, an option that draws a whole scope.
  */
-@:nullSafety(Strict)
-class ApqGraphFlowCliTest extends Test {
+@:nullSafety(Strict) class ApqGraphFlowCliTest extends Test {
 
 	private static final SOURCE: String = "class C { static function f(a: Int): Int { if (a > 0) throw 'x'; return a; } }\n";
 

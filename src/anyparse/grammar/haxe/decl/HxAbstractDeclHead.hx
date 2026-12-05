@@ -31,10 +31,7 @@ import anyparse.grammar.haxe.types.HxTypeParamDecl;
  * `EnumAbstractHead` branch would reuse this same payload. None is added
  * until a live source needs one.
  */
-@:peg
-@:schema(anyparse.grammar.haxe.HaxeFormat)
-@:ws
-typedef HxAbstractDeclHead = {
+@:peg @:schema(anyparse.grammar.haxe.HaxeFormat) @:ws typedef HxAbstractDeclHead = {
 
 	@:kw('abstract')
 	var name: HxIdentLit;

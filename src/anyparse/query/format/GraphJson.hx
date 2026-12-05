@@ -8,8 +8,7 @@ import anyparse.query.format.json.CodeGraphNodeJson;
 import anyparse.query.graph.CodeGraph;
 
 /** A `CodeGraph` as JSON: the `CodeGraphJson` schema type, written by its generated writer. */
-@:nullSafety(Strict)
-final class GraphJson {
+@:nullSafety(Strict) final class GraphJson {
 
 	/** The schema value of `graph`, nodes and edges in the graph's order. */
 	public static function document(graph: CodeGraph): CodeGraphJson {

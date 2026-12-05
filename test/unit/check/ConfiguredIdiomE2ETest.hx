@@ -18,8 +18,7 @@ import unit.cli.CliFixture;
  * whose listener only the compiler can judge (a function value returned by a call) is retyped speculatively, rejected
  * and reverted — after which a report run still names it, and the program still compiles and runs.
  */
-@:nullSafety(Strict)
-final class ConfiguredIdiomE2ETest extends Test {
+@:nullSafety(Strict) final class ConfiguredIdiomE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final POINT: String = [

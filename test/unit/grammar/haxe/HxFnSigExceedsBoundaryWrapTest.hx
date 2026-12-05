@@ -17,8 +17,7 @@ import utest.Test;
  * Guard: a signature at EXACTLY the limit (140) stays on one line. Identifiers
  * are synthetic and bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-final class HxFnSigExceedsBoundaryWrapTest extends Test {
+@:nullSafety(Strict) final class HxFnSigExceedsBoundaryWrapTest extends Test {
 
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

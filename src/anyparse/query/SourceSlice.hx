@@ -38,8 +38,7 @@ import anyparse.runtime.Span;
  * documented v1 limitation — anyparse grammar decls use single-line
  * metas.
  */
-@:nullSafety(Strict)
-final class SourceSlice {
+@:nullSafety(Strict) final class SourceSlice {
 
 	/** Verbatim source between `span.from` and `span.to`, clamped. */
 	public static function slice(source: String, span: Null<Span>): String {

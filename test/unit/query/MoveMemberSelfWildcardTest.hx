@@ -11,8 +11,7 @@ using StringTools;
  * very module that wildcard points at: the name the destination declares is the declaration the body
  * already reads, so it is no rebind and the destination imports nothing.
  */
-@:nullSafety(Strict)
-final class MoveMemberSelfWildcardTest extends Test {
+@:nullSafety(Strict) final class MoveMemberSelfWildcardTest extends Test {
 
 	private static final SCOPE: Array<{ file: String, source: String }> = [
 		{

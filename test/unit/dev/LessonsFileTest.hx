@@ -15,8 +15,7 @@ using StringTools;
  * `dev lessons-file`: which records of a slice's logs dir become queue lines, which are left for the parent and why, over a
  * scratch tree, queue and queue CLI.
  */
-@:nullSafety(Strict)
-final class LessonsFileTest extends Test {
+@:nullSafety(Strict) final class LessonsFileTest extends Test {
 
 	private static final QUEUE: String =
 		'tasks:\n  - id: OLD-1\n    status: backlog\n    touches: [ src/A.hx ]\n    text: |-\n      old brief with `Thing` in it\n';

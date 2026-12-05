@@ -19,6 +19,4 @@ package anyparse.grammar.haxe.decl;
  * `from String to String` keeps existing call-site literals compiling —
  * tests can compare against `'haxe.*'` without explicit casts.
  */
-@:re('[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*\\.\\*')
-@:rawString
-abstract HxWildPath(String) from String to String {}
+@:re('[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*\\.\\*') @:rawString abstract HxWildPath(String) from String to String {}

@@ -166,8 +166,7 @@ typedef LintDiffResult = {
  * `parseReport` / `tally` / `compare` / `render` and prints, which is what lets the suite test
  * both normalizations directly rather than through a process.
  */
-@:nullSafety(Strict)
-final class LintDiff {
+@:nullSafety(Strict) final class LintDiff {
 
 	/**
 	 * Print order for the severity breakdown, most severe first. A severity

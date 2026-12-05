@@ -35,8 +35,7 @@ import utest.Test;
  *    `WriterLowering.lowerKwRefBranch` appends the conditional space to the
  *    `@:wrap` lead Doc when the inner ctor is a switch.
  */
-@:nullSafety(Strict)
-final class HxSwitchAfterParenSpaceSliceTest extends Test {
+@:nullSafety(Strict) final class HxSwitchAfterParenSpaceSliceTest extends Test {
 
 	private static final AROUND: String = '{"whitespace": {"switchPolicy": "around"}}';
 

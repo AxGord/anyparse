@@ -100,8 +100,7 @@ typedef LeadingRun = {
  * source)` a check already holds. Not a base class (`Check` is an interface),
  * not a cache.
  */
-@:nullSafety(Strict)
-final class CheckScan {
+@:nullSafety(Strict) final class CheckScan {
 
 	/**
 	 * The largest top-level statement count a bare `{ … }` statement block may hold and still read as noise

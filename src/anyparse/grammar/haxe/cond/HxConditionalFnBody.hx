@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.decl.HxFnBody;
  * deliberately NOT mirrored: a function body already owns its indent policy through
  * `HxFnDecl.body`'s flags, and an extra Nest here would double-indent the `{ ... }` branch.
  */
-@:peg
-typedef HxConditionalFnBody = {
+@:peg typedef HxConditionalFnBody = {
 
 	@:kw('#if')
 	var cond: HxPpCondLit;

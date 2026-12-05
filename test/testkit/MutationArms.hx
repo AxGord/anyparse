@@ -96,8 +96,7 @@ typedef ArmSource = { file: String, text: String };
  * macro validated — a fixture reading back the table the build already accepted
  * could not fail.
  */
-@:nullSafety(Strict)
-final class MutationArms {
+@:nullSafety(Strict) final class MutationArms {
 
 	/**
 	 * The node kind an arm addresses when its record names none — the shape every arm had

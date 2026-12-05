@@ -41,5 +41,4 @@ package anyparse.grammar.haxe.cond;
  */
 @:re('(?:(?!#end)[\\s\\S])*#else(?:(?!#end)[\\s\\S])*\\{(?:(?!#end)[\\s\\S])*\\bswitch\\b(?:(?!#end)[\\s\\S])*\\{\\s*#end')
 @:rawString
-@:condRegionRaw
-abstract HxCondSwitchOpenRaw(String) from String to String {}
+@:condRegionRaw abstract HxCondSwitchOpenRaw(String) from String to String {}

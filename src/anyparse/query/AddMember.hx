@@ -32,8 +32,7 @@ import haxe.Exception;
  * brace body (e.g. `typedef T = Int;`) is refused. The source is never
  * mutated; the caller decides whether to write the result.
  */
-@:nullSafety(Strict)
-final class AddMember {
+@:nullSafety(Strict) final class AddMember {
 
 	/**
 	 * Add `memberText` as a new trailing member of the type named

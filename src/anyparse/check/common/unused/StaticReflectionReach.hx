@@ -114,8 +114,7 @@ private typedef ScanState = {
  * declares the member reads as a static access. A project that declares no `resolutionRoots` answers
  * from the report set alone, the residual every name-keyed gate here carries.
  */
-@:nullSafety(Strict)
-final class StaticReflectionReach {
+@:nullSafety(Strict) final class StaticReflectionReach {
 
 	/** The receiver the `TYPE_CONSUMERS` and `CLASS_SOURCES` hang off. */
 	private static inline final TYPE_RECEIVER: String = 'Type';

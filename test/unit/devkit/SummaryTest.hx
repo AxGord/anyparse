@@ -8,8 +8,7 @@ import haxe.Exception;
 import sys.io.File;
 
 /** `Summary` — four outcomes, never two: a step that could not run fails the verdict like a step that failed. */
-@:nullSafety(Strict)
-final class SummaryTest extends Test {
+@:nullSafety(Strict) final class SummaryTest extends Test {
 
 	public function testOnlyPassedAndSkippedStepsPass(): Void {
 		final summary: Summary = new Summary();

@@ -51,8 +51,7 @@ typedef ReconWalkResult = { var wired: Bool; var records: Array<ReconRecord>; va
  * analysis-mode flags (`predictStrip` / `regressionProbe` / `predictRelax` / `permissiveConstruct` /
  * writer-equals). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef ReconOpts = {
+@:nullSafety(Strict) typedef ReconOpts = {
 	var lang: String;
 	var topN: Int;
 	var probePath: Null<String>;
@@ -82,8 +81,7 @@ typedef ReconOpts = {
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class ReconCommand implements CliCommand {
+@:nullSafety(Strict) final class ReconCommand implements CliCommand {
 
 	#if (sys || nodejs)
 	/**

@@ -7,8 +7,7 @@ import anyparse.query.GrammarPlugin;
 import anyparse.query.SymbolIndex;
 
 /** A check bound to one named grammar that reports every file it is handed: what a language gate must keep from any other grammar. */
-@:nullSafety(Strict)
-final class LanguageBoundProbe implements Check implements LanguageBound {
+@:nullSafety(Strict) final class LanguageBoundProbe implements Check implements LanguageBound {
 
 	private final _lang: String;
 

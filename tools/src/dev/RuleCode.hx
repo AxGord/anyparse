@@ -12,8 +12,7 @@ using StringTools;
  * and the gate's cannot drift apart. A tree that is not the top of a git work tree exits 2: git names changed paths from the
  * top, so a subdirectory would silently answer `no`.
  */
-@:nullSafety(Strict)
-final class RuleCode {
+@:nullSafety(Strict) final class RuleCode {
 
 	public static inline final USAGE: String = 'usage: dev rule-code <tree>';
 

@@ -12,8 +12,7 @@ package anyparse.grammar.haxe.format;
  * MANDATORY comma after `> Extension` entries survives the writer
  * (source presence round-trips knob-independently).
  */
-@:peg
-typedef HxFormatTrailingCommasSection = {
+@:peg typedef HxFormatTrailingCommasSection = {
 
 	@:optional
 	var arrayLiteralDefault: HxFormatTrailingCommaPolicy;

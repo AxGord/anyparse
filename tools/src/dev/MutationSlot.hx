@@ -61,8 +61,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
  * pinned classes alone and takes the full build only when that does not settle it. The verdict comes from `MutationVerdict` in THIS
  * process, built from the unmutated tree: a track's own build is compiled from the mutated source.
  */
-@:nullSafety(Strict)
-final class MutationSlot {
+@:nullSafety(Strict) final class MutationSlot {
 
 	/** The workroot's files the parent writes for its slots. */
 	public static final ROWS: String = 'rows';

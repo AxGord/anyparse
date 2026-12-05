@@ -6,7 +6,4 @@ package anyparse.check.haxe.oracle;
  * wall-clock SECOND at which the last typecheck through it began — the watermark the
  * staleness rule is written against.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ServerState = { var port: Int; var pid: Int; var compiledAt: Int; }
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ServerState = { var port: Int; var pid: Int; var compiledAt: Int; }

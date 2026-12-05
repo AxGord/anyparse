@@ -51,8 +51,7 @@ private typedef Reading = { final at: Int; final to: Int; final shape: String; }
  * not declared one should not inherit this one's; a project opts in through `apq.json`. The
  * `fix` seam yields nothing, because the sentence that survives the deletion is a judgement.
  */
-@:nullSafety(Strict)
-final class DocMeasurementClaim extends RuleBase implements DefaultOff implements NoAutofix {
+@:nullSafety(Strict) final class DocMeasurementClaim extends RuleBase implements DefaultOff implements NoAutofix {
 
 	/** This check's `id()`, and the `rule` every finding carries. */
 	private static inline final RULE_ID: String = 'doc-measurement-claim';

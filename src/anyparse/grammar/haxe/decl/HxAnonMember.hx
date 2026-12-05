@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * whole region in `meta` and leaves the field facing the body close. Anon scope
  * needed no new mechanism, only the existing one applied here.
  */
-@:peg
-typedef HxAnonMember = {
+@:peg typedef HxAnonMember = {
 
 	@:trivia
 	@:tryparse

@@ -17,8 +17,7 @@ package anyparse.grammar.haxe.format;
  * from the surrounding sibling sep) and `"after"` / `"none"` to `Inline`; anonymous-type
  * braces honour it in the trivia branch only.
  */
-@:peg
-typedef HxFormatLineEndsSection = {
+@:peg typedef HxFormatLineEndsSection = {
 
 	@:optional
 	var leftCurly: HxFormatLeftCurlyPolicy;

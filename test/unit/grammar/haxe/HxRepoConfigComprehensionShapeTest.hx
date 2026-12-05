@@ -12,8 +12,7 @@ import sys.io.File;
  * around it breaks first, and a sole block body hugs the brackets only while every generator head fits the bracket
  * line.
  */
-@:nullSafety(Strict)
-final class HxRepoConfigComprehensionShapeTest extends Test {
+@:nullSafety(Strict) final class HxRepoConfigComprehensionShapeTest extends Test {
 
 	private static final LONG_LITERAL: String =
 		"' — taken inside a hold of D._l every caller keeps, whose warning at D.outer is long through the call into this one'";

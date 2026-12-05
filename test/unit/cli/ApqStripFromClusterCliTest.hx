@@ -18,8 +18,7 @@ using StringTools;
  * `ApqReconCliTest` — stdout text is not asserted (the existing recon
  * tests verified manually against the haxe-formatter fork on disk).
  */
-@:nullSafety(Strict)
-class ApqStripFromClusterCliTest extends Test {
+@:nullSafety(Strict) class ApqStripFromClusterCliTest extends Test {
 
 	#if (sys || nodejs)
 	private static var counter: Int = 0;

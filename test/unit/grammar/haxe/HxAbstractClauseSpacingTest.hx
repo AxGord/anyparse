@@ -27,8 +27,7 @@ import utest.Test;
  * `#if cond` and `#end`, neither of which carries a separator into the
  * Star.
  */
-@:nullSafety(Strict)
-final class HxAbstractClauseSpacingTest extends Test {
+@:nullSafety(Strict) final class HxAbstractClauseSpacingTest extends Test {
 
 	public function new(): Void {
 		super();

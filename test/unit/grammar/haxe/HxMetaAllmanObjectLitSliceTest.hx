@@ -29,8 +29,7 @@ import utest.Test;
  * Together these unblock the corpus fixture
  * `whitespace/issue_607_anon_object_with_meta.hxtest` end-to-end.
  */
-@:nullSafety(Strict)
-final class HxMetaAllmanObjectLitSliceTest extends Test {
+@:nullSafety(Strict) final class HxMetaAllmanObjectLitSliceTest extends Test {
 
 	public function new(): Void {
 		super();

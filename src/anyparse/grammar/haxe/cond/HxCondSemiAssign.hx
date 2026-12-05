@@ -7,8 +7,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * an ATOM-level operand — the postfix chain included (`this.a[i].b`), no operator — so the statement parser never
  * enters the Pratt loop that would read the statement after the `#end` as the value's continuation.
  */
-@:peg
-typedef HxCondSemiAssign = {
+@:peg typedef HxCondSemiAssign = {
 
 	@:fmt(atomOperand)
 	var target: HxExpr;

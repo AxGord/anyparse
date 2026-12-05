@@ -6,8 +6,7 @@ package anyparse.query;
  * for the parse behind it, and a null provider (a grammar without type information) yields the empty map.
  * The cache lives in the thunk alone — run-scoped, never a static (`docs/design-principles.md` § 2).
  */
-@:nullSafety(Strict)
-final class TypeInfoMemo {
+@:nullSafety(Strict) final class TypeInfoMemo {
 
 	/** The span→written-type-source table the identifier-type resolvers consume. */
 	public static function declaredTypeSources(provider: Null<TypeInfoProvider>, source: String): () -> Map<Int, String> {

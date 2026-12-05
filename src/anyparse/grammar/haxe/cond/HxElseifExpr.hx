@@ -28,8 +28,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `padTrailing` / `captureSourceNewlineAfter` siblings are intentionally absent here because
  * the parent Star owns the trailing-pad boundary.
  */
-@:peg
-typedef HxElseifExpr = {
+@:peg typedef HxElseifExpr = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

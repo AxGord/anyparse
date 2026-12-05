@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * space while the ctor's `condExprFitGroup` fits its line, a directive-seam break when it
  * does not (`sameLine.conditionalExprFit`, see `expr`).
  */
-@:peg
-typedef HxConditionalExpr = {
+@:peg typedef HxConditionalExpr = {
 
 	var cond: HxPpCondLit;
 

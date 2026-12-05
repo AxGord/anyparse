@@ -5,6 +5,4 @@ package anyparse.grammar.mermaid;
  * the newline-blind `skipWs` cannot give a direction: without it `flowchart` followed by a line
  * starting `v` or `TB` would take that node id as the direction.
  */
-@:re("(?:flowchart|graph)(?=[ \\t]*(?:\\r?\\n|;|%%|$))")
-@:rawString
-abstract MmdUndirectedLit(String) from String to String {}
+@:re("(?:flowchart|graph)(?=[ \\t]*(?:\\r?\\n|;|%%|$))") @:rawString abstract MmdUndirectedLit(String) from String to String {}

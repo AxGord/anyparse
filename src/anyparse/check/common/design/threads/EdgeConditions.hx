@@ -53,8 +53,7 @@ private typedef EdgeSite = { final mask: Int; final params: Array<{ param: Int, 
  *   `final` local written once as
  *   `check ? null : new T()` (or the arms swapped): the `new` arm is never null, so the test is the check's answer.
  */
-@:nullSafety(Strict)
-final class EdgeConditions {
+@:nullSafety(Strict) final class EdgeConditions {
 
 	/** The `param` of a fact about the main-thread check. */
 	public static inline final MAIN_CHECK: Int = -1;

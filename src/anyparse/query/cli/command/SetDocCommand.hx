@@ -9,8 +9,7 @@ import anyparse.runtime.Span;
  * (`pos` / `selectExpr` / `matchExpr` / `nth`), and the doc body (`docText` or `fromFile`).
  * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef SetDocOpts = {
+@:nullSafety(Strict) typedef SetDocOpts = {
 	var lang: String;
 	var write: Bool;
 	var reformat: Bool;
@@ -31,8 +30,7 @@ typedef SetDocOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class SetDocCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class SetDocCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

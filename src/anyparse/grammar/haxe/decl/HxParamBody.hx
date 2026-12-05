@@ -33,8 +33,7 @@ import anyparse.grammar.haxe.types.HxType;
  * `HxLambdaParam` was already untyped-tolerant, so untyped function-
  * declaration parameters now round-trip on the same footing.
  */
-@:peg
-typedef HxParamBody = {
+@:peg typedef HxParamBody = {
 
 	var name: HxIdentLit;
 

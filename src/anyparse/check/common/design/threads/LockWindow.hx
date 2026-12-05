@@ -45,8 +45,7 @@ private typedef TryFrame = { final catches: Array<QueryNode>; var raised: Bool; 
  * the walk does not know raises only what sits in it outside a nested function and what no `catch` in it provably catches. A body
  * built from a grammar that names no exit kinds (`RefShape.controlExitKinds`) is not traced at all.
  */
-@:nullSafety(Strict)
-final class LockWindow {
+@:nullSafety(Strict) final class LockWindow {
 
 	private final _sequenceKinds: Array<String>;
 	private final _ifKinds: Array<String>;

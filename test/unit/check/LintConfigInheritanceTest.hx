@@ -29,8 +29,7 @@ import unit.cli.CliFixture;
  * construction, and each says so at its own definition. Verified by reverting, not
  * reasoned: nearly half the assertions fail with the three source files restored.
  */
-@:nullSafety(Strict)
-class LintConfigInheritanceTest extends Test {
+@:nullSafety(Strict) class LintConfigInheritanceTest extends Test {
 
 	@:pin('control')
 	@:killer('M-REFLECTIVE-MERGE')

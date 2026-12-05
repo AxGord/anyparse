@@ -64,8 +64,7 @@ enum AddParamResult {
  * `apq refs` PRINTS them (1-based), identical to
  * `Rename` / `Inline` / `ExtractVar`.
  */
-@:nullSafety(Strict)
-final class AddParam {
+@:nullSafety(Strict) final class AddParam {
 
 	/** Parameter-node kinds in a function declaration's leading children. */
 	private static final PARAM_KINDS: Array<String> = ['Required', 'Optional'];

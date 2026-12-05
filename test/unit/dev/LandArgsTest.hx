@@ -4,8 +4,7 @@ import dev.LandArgs;
 import devkit.Args.UsageError;
 
 /** `LandArgs` — the command line of `dev land` parses whatever the order of its options and its branch. */
-@:nullSafety(Strict)
-final class LandArgsTest extends Test {
+@:nullSafety(Strict) final class LandArgsTest extends Test {
 
 	public function testTheWarmRecipeParsesBesideTheBranch(): Void {
 		final parsed: LandArgs = new LandArgs(['batch/hxqb-S1', '--warm-frozen', 'a', '--warm-infra', 'b', '--warm-frozen', 'c']);

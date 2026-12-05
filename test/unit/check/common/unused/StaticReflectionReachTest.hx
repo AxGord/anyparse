@@ -18,8 +18,7 @@ private typedef SourceFile = { var file: String; var source: String; };
  * when a class value of its owner — or of a subtype, or an alias — can reach reflection
  * (`StaticReflectionReach`). Each keep-cell differs from the delete-control by one construct.
  */
-@:nullSafety(Strict)
-class StaticReflectionReachTest extends Test {
+@:nullSafety(Strict) class StaticReflectionReachTest extends Test {
 
 	/** The owner: one unused private static, nothing else that could keep it. */
 	private static inline final OWNER: String = 'class C {\n\tprivate static final SIZE: Float = 4;\n\n\tpublic function new() {}\n}\n';

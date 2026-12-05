@@ -6,8 +6,7 @@ import anyparse.runtime.Span;
  * How a `DiffHit` node pair relates across the two compared trees: `Differs` (present on both
  * sides but not structurally equal), `Added` (only on the right), `Removed` (only on the left).
  */
-@:nullSafety(Strict)
-enum DiffKind {
+@:nullSafety(Strict) enum DiffKind {
 	Differs;
 	Added;
 	Removed;
@@ -17,8 +16,7 @@ enum DiffKind {
  * One node-level difference from an `apq diff`: its `kind` plus the `left` / `right` nodes
  * it relates (either is null for an add / remove, where the node exists on only one side).
  */
-@:nullSafety(Strict)
-final class DiffHit {
+@:nullSafety(Strict) final class DiffHit {
 
 	public final kind: DiffKind;
 	public final left: Null<QueryNode>;
@@ -59,8 +57,7 @@ final class DiffHit {
  * cases benefit from byte diff or `--limit`. The richer alignment is
  * a future iteration.
  */
-@:nullSafety(Strict)
-final class Diff {
+@:nullSafety(Strict) final class Diff {
 
 	/**
 	 * Walk `a` and `b` paired and collect divergence hits.

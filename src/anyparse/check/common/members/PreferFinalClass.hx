@@ -71,8 +71,7 @@ private typedef ClassHead = { final file: String; final name: String; final keyw
  * extend a final class`, reverted — while the `@:final` meta arm keeps its unverified fix. A class the meta arm owns is never
  * flagged by both.
  */
-@:nullSafety(Strict)
-final class PreferFinalClass extends RuleBase implements ConfigAware implements OptionKeyed implements RiskyArm {
+@:nullSafety(Strict) final class PreferFinalClass extends RuleBase implements ConfigAware implements OptionKeyed implements RiskyArm {
 
 	private static inline final RULE_ID: String = 'prefer-final-class';
 	private static final MODIFIER: String = 'final ';

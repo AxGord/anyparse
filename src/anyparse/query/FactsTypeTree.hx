@@ -40,8 +40,7 @@ typedef FactsField = { final optional: Bool; final name: String; final type: Fac
  * The one answer to "what are the parts of a type the compiler facts spell as a string": a recursive-descent reader of one type
  * string of the facts type grammar into a `FactsType`. Language-neutral — the spelling is the facts', not any grammar's source.
  */
-@:nullSafety(Strict)
-final class FactsTypeTree {
+@:nullSafety(Strict) final class FactsTypeTree {
 
 	private final _text: String;
 

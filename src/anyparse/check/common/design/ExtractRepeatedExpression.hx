@@ -172,8 +172,7 @@ typedef HoistRun = {
  * Everything is driven off `RefShape`: a grammar without a field-access or call
  * kind makes the check a no-op. The finding is spanned at the earliest occurrence.
  */
-@:nullSafety(Strict)
-final class ExtractRepeatedExpression extends RuleBase implements VolatileMessage implements NoAutofix {
+@:nullSafety(Strict) final class ExtractRepeatedExpression extends RuleBase implements VolatileMessage implements NoAutofix {
 
 	/** The least number of identical occurrences within one body to report. */
 	private static inline final MIN_OCCURRENCES: Int = 3;

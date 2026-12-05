@@ -13,8 +13,7 @@ import sys.FileSystem;
  * One file's pending write: `staged` holds the new bytes beside `target`, which is where
  * `Cli.commitStagedWrite` renames them, and `asked` is the spelling any diagnostic quotes.
  */
-@:nullSafety(Strict)
-private typedef StagedWrite = {
+@:nullSafety(Strict) private typedef StagedWrite = {
 
 	var staged: String;
 	var target: String;
@@ -39,8 +38,7 @@ private typedef StagedWrite = {
  * process-scoped caches invariant 1 forbids in generated code. A write or delete is reported to
  * the run's `WriteJournal` (`note`), which holds what the run touched for the typecheck after it.
  */
-@:nullSafety(Strict)
-final class CliIo {
+@:nullSafety(Strict) final class CliIo {
 
 	/**
 	 * The mode bits a staged temporary inherits from the target it will replace: 07777, so the

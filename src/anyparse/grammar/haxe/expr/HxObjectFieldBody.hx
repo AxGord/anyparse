@@ -23,8 +23,7 @@ import anyparse.grammar.haxe.lit.HxObjectKeyLit;
  * for the colon-spacing and nested-objectLit-indent rationales — both
  * apply unchanged to this body shape.
  */
-@:peg
-typedef HxObjectFieldBody = {
+@:peg typedef HxObjectFieldBody = {
 
 	var name: HxObjectKeyLit;
 

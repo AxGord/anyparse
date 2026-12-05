@@ -68,10 +68,7 @@ import anyparse.grammar.haxe.types.HxType;
  * `@:memo`: the four `(`-led atoms re-enter the same operand at the same position — a failed `(e : T)` leaves
  * `(e)` to parse `e` again — so without the per-position memo on the atom a paren nest costs `2^depth`.
  */
-@:peg
-@:memo
-@:weight(2)
-enum HxExpr {
+@:peg @:memo @:weight(2) enum HxExpr {
 
 	@:weight(1)
 	HexLit(v: HxHexLit);

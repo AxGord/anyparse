@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** A click callback, then its tooltip when written. */
-@:peg
-typedef MmdClickCall = {
+@:peg typedef MmdClickCall = {
 
 	var callback: MmdCallbackLit;
 

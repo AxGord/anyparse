@@ -12,8 +12,7 @@ using StringTools;
  * among others included. A fitting list stays on one line; a comment beside the element, a second
  * element, a block expression or any non-object element keeps the exploded layout.
  */
-@:nullSafety(Strict)
-final class HxSoleObjectCuddledBracketsTest extends Test {
+@:nullSafety(Strict) final class HxSoleObjectCuddledBracketsTest extends Test {
 
 	/** The call-parameter cascade of this repository's own config, with the knob off. */
 	private static final OFF: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140,'

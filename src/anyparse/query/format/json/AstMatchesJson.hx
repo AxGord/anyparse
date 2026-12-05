@@ -9,7 +9,4 @@ package anyparse.query.format.json;
  * Separate top-level module — see the sub-module gotcha noted on
  * `AstNodeJson`.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef AstMatchesJson = { var file: String; var matches: Array<AstNodeJson>; };
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef AstMatchesJson = { var file: String; var matches: Array<AstNodeJson>; };

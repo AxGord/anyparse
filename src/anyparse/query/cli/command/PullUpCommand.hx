@@ -9,8 +9,7 @@ import anyparse.query.MoveSymbol;
  * A `--scope` EDIT: the answer depends on files other than the one it rewrites, so the
  * scope is collected first and the result leaves through `CliEdit`'s write / preview tail.
  */
-@:nullSafety(Strict)
-final class PullUpCommand implements CliCommand {
+@:nullSafety(Strict) final class PullUpCommand implements CliCommand {
 
 	public function new() {}
 

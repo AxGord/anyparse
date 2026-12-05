@@ -28,8 +28,7 @@ private typedef Run = {
  * `LandCandidate.advance` over a scratch main: a main that moved on while the candidate was judged is followed when the
  * commits it took touch only paths no test reads (`TolerantPaths`), and refused in every other case, main left as it was.
  */
-@:nullSafety(Strict)
-final class LandCandidateTest extends Test {
+@:nullSafety(Strict) final class LandCandidateTest extends Test {
 
 	@:pin('control')
 	@:killer('M-LAND-FOLLOW-NEVER')

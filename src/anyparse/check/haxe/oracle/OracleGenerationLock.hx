@@ -27,8 +27,7 @@ typedef LockOwner = {
  * reports, so a pid the system reused reads as a different process. A dead holder's exclusive hold is taken over by
  * exactly one run (`takeOver`); an owner file still missing or unparseable is waited for through a grace period.
  */
-@:nullSafety(Strict)
-final class OracleGenerationLock {
+@:nullSafety(Strict) final class OracleGenerationLock {
 
 	/** A lock older than this is taken over even when its pid is alive — a pid the system reused for something else. */
 	private static inline final MAX_LOCK_AGE: Float = 6 * 60 * 60 * 1000;

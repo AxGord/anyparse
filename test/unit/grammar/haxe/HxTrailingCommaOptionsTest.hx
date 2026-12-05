@@ -34,8 +34,7 @@ import utest.Test;
  * → trailing `,`) and negative (flag `false` → no trailing `,`) runtime
  * outcomes.
  */
-@:nullSafety(Strict)
-class HxTrailingCommaOptionsTest extends Test {
+@:nullSafety(Strict) class HxTrailingCommaOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -36,8 +36,7 @@ import anyparse.grammar.haxe.lit.HxIdentLit;
  * `#elseif` / `#else` / the branch's own `#end`); `padLeading` on the Star
  * closes the `name` -> first-clause gap.
  */
-@:peg
-typedef HxConditionalFnName = {
+@:peg typedef HxConditionalFnName = {
 
 	var cond: HxPpCondLit;
 

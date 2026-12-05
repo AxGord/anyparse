@@ -33,8 +33,7 @@ typedef StdMember = {
  * gives one type the module it is written in resolves. Process-wide (the std does not change under a run); inert without a
  * discovered std (`StdResolver.stdDir`, `APQ_NO_STD`).
  */
-@:nullSafety(Strict)
-final class StdTypes {
+@:nullSafety(Strict) final class StdTypes {
 
 	/** How deep a member is looked for through supertypes and typedef targets. */
 	private static inline final MAX_DEPTH: Int = 8;

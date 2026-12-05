@@ -18,8 +18,7 @@ using StringTools;
  * FORCED hardline whose whole tail is close delimiters. With the knob absent /
  * `false` the writer is byte-identical to the pre-knob exploded layout.
  */
-@:nullSafety(Strict)
-final class HxMethodChainCuddledLinkTest extends Test {
+@:nullSafety(Strict) final class HxMethodChainCuddledLinkTest extends Test {
 
 	/** The knob, as a `wrapping` fragment. Every ON config below carries it; every OFF config omits it. */
 	private static final KNOB: String = '"methodChainCuddledLinks": true, ';

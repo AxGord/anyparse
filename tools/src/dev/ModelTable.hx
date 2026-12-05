@@ -19,8 +19,7 @@ typedef TableRow = {
  * rising `upto`, into `TableRow`s; a band starts one past the row before it. YAML has no grammar here, so only that block's
  * shape is read: a key line opens a level, a deeper `- { … }` line is a row, a line no deeper than `model_table:` ends it.
  */
-@:nullSafety(Strict)
-final class ModelTable {
+@:nullSafety(Strict) final class ModelTable {
 
 	private static final TABLE_KEY: String = 'model_table';
 	private static final STAGES_KEY: String = 'stages';

@@ -45,8 +45,7 @@ typedef PatternHit = {
  * Instance state for one walk, never shared: the constants are computed from the walk's root on
  * the first arm and the node map dies with the walk.
  */
-@:nullSafety(Strict)
-final class CaptureIndex {
+@:nullSafety(Strict) final class CaptureIndex {
 
 	private final _hits: Map<QueryNode, PatternHit> = [];
 	private final _switchOf: Map<QueryNode, QueryNode> = [];

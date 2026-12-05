@@ -136,8 +136,7 @@ private typedef Match = {
  * (without it only bare bodies are recognised) and `fieldAccessKind` is optional -- without
  * it the l-value arm handles only plain-identifier targets.
  */
-@:nullSafety(Strict)
-final class PreferTryExpressionAssignment extends RuleBase {
+@:nullSafety(Strict) final class PreferTryExpressionAssignment extends RuleBase {
 
 	/** The finding message for the decl-pairing arm (a `var` and its following try/catch). */
 	private static final DECL_MESSAGE: String =

@@ -306,8 +306,7 @@ private enum ParamArm {
  * `@:nullSafety(Strict)` adds no constraint; runtime behaviour is identical — an explicit
  * `null` argument yields the default in BOTH forms.
  */
-@:nullSafety(Strict)
-final class OptionalParamShorthand extends RuleBase {
+@:nullSafety(Strict) final class OptionalParamShorthand extends RuleBase {
 
 	/** The rule id — repeated across `id()` and every arm's violation push. */
 	private static inline final RULE_ID: String = 'optional-param-shorthand';

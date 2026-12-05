@@ -159,8 +159,7 @@ typedef TypingHost<T, C> = {
  * answers. Built once by the `SymbolIndex` it types and dropped with it, so nothing a run learns outlives the run.
  * The design, the cache keys and where the later typer steps plug in: `docs/typing-service.md`.
  */
-@:nullSafety(Strict)
-final class TypingService {
+@:nullSafety(Strict) final class TypingService {
 
 	/** Every remembered answer of the service's declaration-keyed questions. */
 	public final cache: QueryCache = new QueryCache();

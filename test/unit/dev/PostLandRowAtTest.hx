@@ -6,8 +6,7 @@ import devkit.ExecLedger;
 /**
  * A post-land phase's ledger row carries the time its run started, so `dev exec-ledger --since` windows it like a land row.
  */
-@:nullSafety(Strict)
-final class PostLandRowAtTest extends Test {
+@:nullSafety(Strict) final class PostLandRowAtTest extends Test {
 
 	@:pin('control')
 	@:killer('M-POSTLAND-PHASE-ROW-AT')

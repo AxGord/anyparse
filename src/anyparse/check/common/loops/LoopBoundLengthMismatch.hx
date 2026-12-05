@@ -130,8 +130,7 @@ private typedef Constant = { var value: QueryNode; var source: String; var owner
  * anything else by its text with whitespace and outer parentheses dropped. The finding names both
  * sources and the line the length comes from.
  */
-@:nullSafety(Strict)
-final class LoopBoundLengthMismatch extends RuleBase implements NoAutofix implements VolatileMessage {
+@:nullSafety(Strict) final class LoopBoundLengthMismatch extends RuleBase implements NoAutofix implements VolatileMessage {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'loop-bound-length-mismatch';

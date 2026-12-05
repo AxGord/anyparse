@@ -13,8 +13,7 @@ using anyparse.util.Strings;
  *
  * Instance state of the run-scoped `RawSourceScan` that owns it, never process-scoped.
  */
-@:nullSafety(Strict)
-final class SourceWordIndex {
+@:nullSafety(Strict) final class SourceWordIndex {
 
 	/** The sources' paths, in the order their offsets were recorded; a hit names its file by position here. */
 	private final _files: Array<String> = [];

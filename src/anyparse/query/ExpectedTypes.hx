@@ -57,8 +57,7 @@ typedef ExpectationHost<W, C> = {
  * owns what a declaration, an assignment target, a function's result, a callee's parameter, a container's element and a
  * nominal's field ARE in its currency `W`; a question it cannot answer soundly is a null answer, never a guess.
  */
-@:nullSafety(Strict)
-final class ExpectedTypes {
+@:nullSafety(Strict) final class ExpectedTypes {
 
 	private final _localDeclKinds: Array<String>;
 	private final _fieldKinds: Array<String>;

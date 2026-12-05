@@ -11,8 +11,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
  * fits the rule, the glued case line does not fit the width. One writer round trip
  * must land on the fixed point — the literal broken one-per-line, glued after `case`.
  */
-@:nullSafety(Strict)
-class CaseBodyObjectFixedPointTest extends Test {
+@:nullSafety(Strict) class CaseBodyObjectFixedPointTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4, '
 		+ '"alignInlineSwitchCaseBody": true}, "sameLine": {"caseBody": "fitLine", "expressionCase": "fitLine"}, '

@@ -46,8 +46,7 @@ import utest.Test;
  * `testTypeParamsRestProbeTheAssignmentTail` kills it); `M-TRIVIASEP-RESTPROBE-UNGATED`
  * (strip the pattern conjunct from `TriviaSepLowering`); `M-SEPSTAR-RESTPROBE-UNGATED` (revert the gate).
  */
-@:nullSafety(Strict)
-final class HxGroupRestProbeStructStarTest extends Test {
+@:nullSafety(Strict) final class HxGroupRestProbeStructStarTest extends Test {
 
 	/** Type parameters wrap one-per-line as soon as the whole line exceeds 60. */
 	private static final TYPE_PARAM_CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

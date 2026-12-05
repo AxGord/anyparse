@@ -61,8 +61,7 @@ typedef ArrowValueIfCtx = {
  * generated writer reads an undeclared local, with nothing in either
  * module's types to catch it.
  */
-@:access(anyparse.macro.WriterLoweringSupport)
-final class WriterArrowValueIfLowering {
+@:access(anyparse.macro.WriterLoweringSupport) final class WriterArrowValueIfLowering {
 
 	/** `@:fmt(arrowValueIfReflow)` arg count that carries the optional value-if FIT knob as its 4th arg. */
 	private static inline final FIT_KNOB_ARG_COUNT: Int = 4;

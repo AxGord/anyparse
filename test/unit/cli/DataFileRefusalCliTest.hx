@@ -8,8 +8,7 @@ using StringTools;
  * A code op over a data document is refused by meaning — the grammar declares no types — and not by a lookup that names
  * the file as the class it could not find.
  */
-@:nullSafety(Strict)
-final class DataFileRefusalCliTest extends Test {
+@:nullSafety(Strict) final class DataFileRefusalCliTest extends Test {
 
 	private static final DOCUMENT: String = '{"a": 1}\n';
 	private static final FILE: String = '<file>';

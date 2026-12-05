@@ -39,8 +39,7 @@ typedef MainCommitLock = {
  * a landing's advance never finds main moved. A tree dirty outside the named paths is refused, and an amend only of a commit
  * that is no landing and is not pushed. `dev decision --commit` is this command's `prelude` over the ledger.
  */
-@:nullSafety(Strict)
-final class MainCommit {
+@:nullSafety(Strict) final class MainCommit {
 
 	public static inline final USAGE: String = 'usage: dev main-commit [--amend] [-m <message>] [--trailer <line>]… [--repo <dir>] [--wait <seconds>] '
 		+ '[--wf-run <path> | --unlocked] <path>…';

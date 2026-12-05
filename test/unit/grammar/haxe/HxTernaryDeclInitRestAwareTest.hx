@@ -15,8 +15,7 @@ import utest.Test;
  * `CFG` is the client project's real `hxformat.json` verbatim (the
  * config the reported site formats under); identifiers are fully synthetic.
  */
-@:nullSafety(Strict)
-final class HxTernaryDeclInitRestAwareTest extends Test {
+@:nullSafety(Strict) final class HxTernaryDeclInitRestAwareTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":1,"afterLeftCurly":"remove",'

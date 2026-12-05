@@ -23,8 +23,7 @@ using StringTools;
  * catalog's expectations are the compiler's (`--display …@position`, asked here); where the resolver is `Unknown`, the
  * display oracle answers the compiler's declaration (`CompilerDisplayOracle.resolveAt`).
  */
-@:nullSafety(Strict)
-class ResolveTrapsTest extends Test {
+@:nullSafety(Strict) class ResolveTrapsTest extends Test {
 
 	/** The catalog, relative to the suite's working directory (the repository root). */
 	private static final CATALOG: String = 'test/traps/resolve.json';

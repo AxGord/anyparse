@@ -15,9 +15,7 @@ import unit.cli.CliFixture;
  * wiring itself writes to `Sys.print` (not capturable here) and is
  * exercised by manual end-to-end verification.
  */
-@:access(anyparse.query.Cli)
-@:nullSafety(Strict)
-class ApqSourceDedentTest extends Test {
+@:access(anyparse.query.Cli) @:nullSafety(Strict) class ApqSourceDedentTest extends Test {
 
 	/**
 	 * `apq show` IS `apq source`, dispatched from the same arm.

@@ -18,8 +18,7 @@ using StringTools;
  * Carries only what the macro pipeline reads of a schema; the JSON-shaped fields are inert placeholders, as in
  * `CFamilyCommentFormat`.
  */
-@:nullSafety(Strict)
-final class HxPpCondFormat implements TextFormat {
+@:nullSafety(Strict) final class HxPpCondFormat implements TextFormat {
 
 	public static final instance: HxPpCondFormat = new HxPpCondFormat();
 

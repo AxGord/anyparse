@@ -7,8 +7,7 @@ import anyparse.runtime.TokenLog;
  * matched and kept. They travel together because a run holds roots for many files at once (`CachingGrammarPlugin`), so a
  * log kept anywhere but beside its own root would answer for the wrong file.
  */
-@:nullSafety(Strict)
-final class ParsedRoot<T> {
+@:nullSafety(Strict) final class ParsedRoot<T> {
 
 	/** The grammar's root value, opaque to everyone but the plugin that parsed it. */
 	public final value: T;

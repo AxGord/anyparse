@@ -41,8 +41,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * ONLY metadata renders `@:keep #end` on one line — `padTrailing` on the meta Star takes its newline signal
  * from a non-empty preceding body and there is none; valid, re-parses, a fixed point.
  */
-@:peg
-typedef HxConditionalDecl = {
+@:peg typedef HxConditionalDecl = {
 
 	var cond: HxPpCondLit;
 

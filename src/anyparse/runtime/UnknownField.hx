@@ -17,8 +17,7 @@ package anyparse.runtime;
  * rejected — the vocabulary a suggestion can be drawn from, which the
  * consumer has no other way to obtain at runtime.
  */
-@:nullSafety(Strict)
-final class UnknownField {
+@:nullSafety(Strict) final class UnknownField {
 
 	/** Largest edit distance still worth suggesting — past two, a near-miss stops being distinguishable from an unrelated name. */
 	private static inline final MAX_DISTANCE: Int = 2;

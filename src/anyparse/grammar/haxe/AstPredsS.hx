@@ -8,5 +8,4 @@ package anyparse.grammar.haxe;
  * `_span` wildcard. See `AstPreds` for the family overview.
  */
 @:build(anyparse.grammar.haxe.glue.HxPredBuild.build({ spans: true }))
-@:nullSafety(Strict)
-final class AstPredsS {}
+@:nullSafety(Strict) final class AstPredsS {}

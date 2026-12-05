@@ -12,8 +12,7 @@ import anyparse.format.IndentChar;
  * a measure render, and one carrying a token still goes through the measure, which takes the flat side when nothing
  * in the Doc took its break.
  */
-@:nullSafety(Strict)
-final class BreakCommitsResolveTest extends Test {
+@:nullSafety(Strict) final class BreakCommitsResolveTest extends Test {
 
 	/** Only committed breaks: each settles to its `flat` side, and a subtree holding none comes back as the same node. */
 	@:pin('control')

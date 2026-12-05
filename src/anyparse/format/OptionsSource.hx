@@ -60,8 +60,7 @@ typedef OptionAssignment = { name: String, source: String };
  * because the runtime value alone cannot name its type: an `enum abstract` over `Int` is an `Int` at run time. A value with no
  * source spelling (a function) is refused, never approximated.
  */
-@:nullSafety(Strict)
-final class OptionsSource {
+@:nullSafety(Strict) final class OptionsSource {
 
 	/** The Haxe expression that rebuilds `value`; every type it names is added to `imports` as an import path. */
 	public static function spell(shape: OptionShape, value: OptionValue, imports: Array<String>): String {

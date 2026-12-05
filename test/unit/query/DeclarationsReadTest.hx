@@ -19,8 +19,7 @@ using StringTools;
  * run that cannot be proven balanced is read element by element, and the declarations read off such a tree are the
  * ones a full parse gives.
  */
-@:nullSafety(Strict)
-class DeclarationsReadTest extends Test {
+@:nullSafety(Strict) class DeclarationsReadTest extends Test {
 
 	/** The directory whose every source the agreement fixture reads both ways. */
 	private static final AGREEMENT_DIR: String = 'src/anyparse/query';

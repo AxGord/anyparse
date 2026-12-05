@@ -25,6 +25,4 @@ package anyparse.grammar.haxe.meta;
  * the JSON-style unescape loop — meta tag names are not Haxe string
  * literals.
  */
-@:re('@:?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*')
-@:rawString
-abstract HxMetaName(String) from String to String {}
+@:re('@:?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*') @:rawString abstract HxMetaName(String) from String to String {}

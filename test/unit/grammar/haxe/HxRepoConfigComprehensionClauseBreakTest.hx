@@ -11,8 +11,7 @@ import sys.io.File;
  * clauses, one indent deeper each, with `[` and `]` on their own lines; a short iterable call is never wrapped to keep
  * the chain glued.
  */
-@:nullSafety(Strict)
-final class HxRepoConfigComprehensionClauseBreakTest extends Test {
+@:nullSafety(Strict) final class HxRepoConfigComprehensionClauseBreakTest extends Test {
 
 	private static final CHAIN: String = 'for (outline in ProjectOutlines.symbols(files, plugin)) for (symbol in outline.symbols) '
 		+ 'if (kindFilter == null || symbol.kind == kindFilter) {';

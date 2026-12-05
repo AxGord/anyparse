@@ -11,8 +11,7 @@ package anyparse.runtime;
  * after it. Every other list — a kept separator, no comment, a comment the source wrote before the separator, a tail
  * that captures nothing — comes back as the same array.
  */
-@:nullSafety(Strict)
-final class DroppedSepComment {
+@:nullSafety(Strict) final class DroppedSepComment {
 
 	/**
 	 * `arr` with its last element read as the next parse reads it once the writer drops its separator; `arr` itself

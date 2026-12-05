@@ -22,8 +22,7 @@ typedef GeneratedSection = { var path: String; var name: String; var body: Strin
  * between `<!-- docs-gen:begin NAME -->` and `<!-- docs-gen:end NAME -->` markers of their page. The default rewrites the
  * regions; `--check` writes nothing and exits 1 when a committed region differs from the generated one.
  */
-@:nullSafety(Strict)
-final class DocsGen {
+@:nullSafety(Strict) final class DocsGen {
 
 	public static inline final USAGE: String = 'usage: dev docs-gen [--check] [--root <dir>]';
 

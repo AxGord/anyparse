@@ -22,8 +22,7 @@ import haxe.Exception;
  * `ParseError` in isolation), `toString` falls back to the byte-offset
  * form so existing assertions stay green.
  */
-@:nullSafety(Strict)
-class ParseError extends Exception {
+@:nullSafety(Strict) class ParseError extends Exception {
 
 	/**
 	 * Shared backtracking signal thrown by generated PEG parsers when an

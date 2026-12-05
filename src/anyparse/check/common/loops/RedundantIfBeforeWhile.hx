@@ -40,8 +40,7 @@ private typedef Match = { var span: Span; var edit: Null<FixEdit>; var note: Str
  * Kinds come from `RefShape.ifStatementKinds`, `whileStmtKind` and `blockStmtKind`; with the
  * first two unset the check is a no-op.
  */
-@:nullSafety(Strict)
-final class RedundantIfBeforeWhile extends RuleBase {
+@:nullSafety(Strict) final class RedundantIfBeforeWhile extends RuleBase {
 
 	private static final MESSAGE: String = 'this if repeats the condition of the while it holds and decides nothing';
 	private static final COMMENT_NOTE: String = ' (comment inside the if - merge by hand)';

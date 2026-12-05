@@ -24,8 +24,7 @@ using StringTools;
  * of their own: each such site gains an edge into a node standing for the native — `untyped.__cpp__`, `__global__.f`,
  * `Owner.member` — and keeps the unresolved record it had.
  */
-@:nullSafety(Strict)
-final class ProjectNatives {
+@:nullSafety(Strict) final class ProjectNatives {
 
 	/** The type of the node a call of a bare target-code name (`__cpp__`) stands for: the code under `untyped`. */
 	public static final TARGET_CODE_TYPE: String = 'untyped';

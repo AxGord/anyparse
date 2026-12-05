@@ -57,8 +57,7 @@ private enum ElseIfHeadScan {
  * construct written glued by hand. An over-long glued head line is accepted; a long
  * line is never a reason to refuse.
  */
-@:nullSafety(Strict)
-final class ElseIfCommentReflow {
+@:nullSafety(Strict) final class ElseIfCommentReflow {
 
 	/**
 	 * Splice `trailing` onto the head line of `bodyDoc` - the Doc the writer has

@@ -22,8 +22,7 @@ using Lambda;
  * The same file carries the SAME-PACKAGE pins: a dependency the destination's own package already
  * provides needs no statement, and one reached through a MODULE import still does.
  */
-@:nullSafety(Strict)
-final class MoveGuardedImportCarryTest extends Test {
+@:nullSafety(Strict) final class MoveGuardedImportCarryTest extends Test {
 
 	/** The source module every guarded fixture moves out of: two guarded imports, both referenced. */
 	private static final GUARDED_SRC: String = 'package a;\n\n#if (sys || nodejs)\nimport sys.FileSystem;\nimport sys.io.File;\n#end\n'

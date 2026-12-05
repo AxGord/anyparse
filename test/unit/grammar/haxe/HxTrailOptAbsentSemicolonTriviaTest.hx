@@ -8,8 +8,7 @@ import utest.Test;
  * follows the body to the next declaration or statement: its blank lines and the comment between the
  * body and the `;` survive, in one writer pass.
  */
-@:nullSafety(Strict)
-final class HxTrailOptAbsentSemicolonTriviaTest extends Test {
+@:nullSafety(Strict) final class HxTrailOptAbsentSemicolonTriviaTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final PRESERVE: String = '$BASE, "whitespace": {}}';

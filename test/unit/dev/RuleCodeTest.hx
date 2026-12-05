@@ -8,8 +8,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev rule-code`: whether a tree's diff from `merge-base HEAD main` holds code that can move a lint rule's findings. */
-@:nullSafety(Strict)
-final class RuleCodeTest extends Test {
+@:nullSafety(Strict) final class RuleCodeTest extends Test {
 
 	private static final CLI_FILE: String = 'src/anyparse/query/cli/Cmd.hx';
 	private static final QUERY_FILE: String = 'src/anyparse/query/Index.hx';

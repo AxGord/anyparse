@@ -16,8 +16,7 @@ using StringTools;
  * refused) it answers from the state the previous recon left, and the sections of the facts it writes. The touched paths are
  * plain files, so no `hxq` engine is asked.
  */
-@:nullSafety(Strict)
-final class ReconFactsTest extends Test {
+@:nullSafety(Strict) final class ReconFactsTest extends Test {
 
 	private static final ID: String = 'S-1';
 	private static final EARLY: String = 'c2 early on the notes day';

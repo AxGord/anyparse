@@ -23,8 +23,7 @@ using StringTools;
  * written, markup as the reference Mermaid makes of it. The codec scans with no regular
  * expression, so it keeps no state between calls.
  */
-@:nullSafety(Strict)
-final class MermaidText {
+@:nullSafety(Strict) final class MermaidText {
 
 	/** The highest Unicode code point. */
 	private static inline final MAX_CODE_POINT: Int = 0x10FFFF;

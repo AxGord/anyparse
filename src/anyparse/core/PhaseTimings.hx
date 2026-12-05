@@ -26,8 +26,7 @@ typedef PhaseRow = {
  * Process-scoped on purpose: a timing has to be taken where the work happens, deep under call chains
  * that carry no run object, and a report that changes no result is the one state that may live there.
  */
-@:nullSafety(Strict)
-final class PhaseTimings {
+@:nullSafety(Strict) final class PhaseTimings {
 
 	/** Whether this process records timings (`APQ_TIMINGS`). */
 	public static final enabled: Bool = EnvFlag.isSet('APQ_TIMINGS');

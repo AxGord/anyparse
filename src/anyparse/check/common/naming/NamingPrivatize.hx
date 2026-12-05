@@ -84,9 +84,7 @@ private typedef FoundMember = { final run: Array<QueryNode>; final certain: Bool
  * NEGATIVE one, so the edit reaches the tree only through the compiler oracle's typecheck-and-revert
  * pipeline, and without an oracle the finding is report-only.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.naming.Naming)
-final class NamingPrivatize {
+@:nullSafety(Strict) @:access(anyparse.check.common.naming.Naming) final class NamingPrivatize {
 
 	/** The neutral modifier name of `public`. */
 	private static inline final PUBLIC_MOD: String = 'public';

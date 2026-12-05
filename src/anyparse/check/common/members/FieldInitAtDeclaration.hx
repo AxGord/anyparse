@@ -355,8 +355,7 @@ private typedef EarlyReadScan = {
  * `changeEnabled` is macro-generated and a declaration initializer may not read it at all. See
  * `inheritedProbe` for the residual.
  */
-@:nullSafety(Strict)
-final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
+@:nullSafety(Strict) final class FieldInitAtDeclaration extends RuleBase implements NotedFix {
 
 	public function new() {
 		super(

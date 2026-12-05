@@ -9,8 +9,7 @@ import haxe.macro.Expr.ExprOf;
  * A file of the class path, read or located while compiling: the text a runtime writes out for another compile to run,
  * or the path of a file the runtime reads.
  */
-@:nullSafety(Strict)
-final class EmbeddedSource {
+@:nullSafety(Strict) final class EmbeddedSource {
 
 	/** The content of `path`, resolved against the class path; the compile depends on the file, so an edit rebuilds. */
 	public static macro function text(path: String): ExprOf<String> {

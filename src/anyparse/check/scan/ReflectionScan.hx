@@ -66,8 +66,7 @@ typedef ReflectionSurface = {
  * type is what let `prefer-enum-abstract` convert a type a qualified `resolveClass` reached: it
  * compiles either way and answers null afterwards.
  */
-@:nullSafety(Strict)
-final class ReflectionScan {
+@:nullSafety(Strict) final class ReflectionScan {
 
 	/**
 	 * The shortest static fragment of an interpolated string that carries reflection INTENT. Below it

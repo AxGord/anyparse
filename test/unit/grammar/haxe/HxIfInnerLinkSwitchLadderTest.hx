@@ -9,8 +9,7 @@ import utest.Test;
  * An `if` chain whose ladder is decided by every link: a brace-less branch EARLIER in the chain ladders the `switch` of an inner
  * `else if (…) switch` link that has no `else` of its own, in a statement `if` and in a statement-frame expression `if` alike.
  */
-@:nullSafety(Strict)
-final class HxIfInnerLinkSwitchLadderTest extends Test {
+@:nullSafety(Strict) final class HxIfInnerLinkSwitchLadderTest extends Test {
 
 	/** fitLine bodies with body glue, single-statement braces dropped. */
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

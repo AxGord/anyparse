@@ -10,8 +10,7 @@ import utest.Test;
  * its own is a ladder: the `switch` goes on its own line under the head like any other body. Only a chain whose every
  * branch is brace-delimited keeps it glued; an `else switch` stays on the `else` line as an `else if` does.
  */
-@:nullSafety(Strict)
-final class HxIfSwitchBranchLadderTest extends Test {
+@:nullSafety(Strict) final class HxIfSwitchBranchLadderTest extends Test {
 
 	/** fitLine bodies with body glue, `sameLine.elseSwitch` at its default. */
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

@@ -12,8 +12,7 @@ import utest.Test;
  * compiles while engaged, the environment as it was once released, and nothing touched when the process is wired
  * already or opted out.
  */
-@:nullSafety(Strict)
-final class FixtureCacheRunTest extends Test {
+@:nullSafety(Strict) final class FixtureCacheRunTest extends Test {
 
 	private static inline final STORE: String = 'APQ_SUITE_FIXTURE_CACHE';
 	private static inline final OPT_OUT: String = 'APQ_SUITE_NO_FIXTURE_CACHE';

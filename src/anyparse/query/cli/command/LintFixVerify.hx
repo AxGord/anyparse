@@ -41,8 +41,7 @@ typedef OracleBatchResult = { final applied: Array<String>; final reverted: Arra
  * genuinely never asked them — no oracle, an oracle that would not start, a tree that does not
  * typecheck, or a compiled set that could not be established.
  */
-@:nullSafety(Strict)
-typedef RiskyFixOutcome = {
+@:nullSafety(Strict) typedef RiskyFixOutcome = {
 
 	var tail: String;
 	var appliedCount: Int;
@@ -96,8 +95,7 @@ private typedef DisplayHandle = {
  * an oracle-assisted batch is bisected when it does not. Split from
  * `LintFixDriver` because the pass loop runs with no oracle at all.
  */
-@:nullSafety(Strict)
-final class LintFixVerify {
+@:nullSafety(Strict) final class LintFixVerify {
 
 	/**
 	 * Verify and apply the RiskyFix checks' fixes: a no-op with no risky check, report-only (no

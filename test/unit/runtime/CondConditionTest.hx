@@ -10,8 +10,7 @@ import anyparse.runtime.Span;
  * `CondCondition` — where a `#if` condition ends, read once for the query side and the generated
  * splice predicates. Every expected offset is spelled from the fixture text, never from the reader.
  */
-@:nullSafety(Strict)
-final class CondConditionTest extends Test {
+@:nullSafety(Strict) final class CondConditionTest extends Test {
 
 	/** The Haxe grammar's condition reader: the pins below read Haxe conditions through the generic span helper. */
 	private static final READER: (input: Input, at: Int) -> Int = HxPpCondScan.endAt;

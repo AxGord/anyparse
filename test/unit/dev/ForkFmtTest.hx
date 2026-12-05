@@ -7,8 +7,7 @@ import devkit.Command;
  * `dev.ForkFmt`: the verdict on the fork's tree, read off the verify's output and never off its exit status, and the slice trigger.
  * The engine is faked by a command printing what `fmt --verify --one-pass` prints.
  */
-@:nullSafety(Strict)
-final class ForkFmtTest extends Test {
+@:nullSafety(Strict) final class ForkFmtTest extends Test {
 
 	private static final CLEAN: String = 'apq fmt: /f/src/A.hx: unexpected input\n'
 		+ 'apq fmt --verify: 0 of 10 reformatted file(s) changed more than whitespace (36 scanned, 1 could not be formatted)';

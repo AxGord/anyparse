@@ -9,8 +9,7 @@ import anyparse.query.CallGraph;
  * member (a shared take waits only for an exclusive one, and there is none), and a take in its owner's constructor before
  * the object can reach another thread (`LockAcquire.uncontended`).
  */
-@:nullSafety(Strict)
-final class QuietLocks {
+@:nullSafety(Strict) final class QuietLocks {
 
 	/** Each lock -> whether every take of it is a shared one. */
 	private final _sharedOnly: Map<String, Bool> = [];

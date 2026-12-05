@@ -20,8 +20,7 @@ import unit.cli.CliFixture;
  * `categories` section that switches a whole `RuleCategory`. A rule entry outranks its category's entry, which
  * outranks the rule's own default, and both sections fold over a nested chain key by key.
  */
-@:nullSafety(Strict)
-class LintCategoryConfigTest extends Test {
+@:nullSafety(Strict) class LintCategoryConfigTest extends Test {
 
 	@:pin('control')
 	@:killer('M-CATEGORY-OUTRANKS-RULE')

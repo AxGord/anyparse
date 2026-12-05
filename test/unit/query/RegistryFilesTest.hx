@@ -4,8 +4,7 @@ import anyparse.query.RegistryFiles;
 import unit.cli.CliFixture;
 
 /** `RegistryFiles`: a file names itself, a directory its `.json` documents in name order, and nothing names nothing. */
-@:nullSafety(Strict)
-final class RegistryFilesTest extends Test {
+@:nullSafety(Strict) final class RegistryFilesTest extends Test {
 
 	public function testAFileNamesItself(): Void {
 		final dir: String = CliFixture.writeTree('regfiles', [{ name: 'one.json', source: '{}' }]);

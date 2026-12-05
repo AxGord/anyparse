@@ -16,8 +16,7 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
  * (inherited included) unless a local shadows it, else what an `import` names; `recv.m` off the receiver's one resolved
  * type, else a `using` extension. Null where unproven — an ambiguous receiver, a library the index does not read.
  */
-@:nullSafety(Strict)
-final class CalleeResolver {
+@:nullSafety(Strict) final class CalleeResolver {
 
 	private final _binder: OperandBinder;
 	private final _file: String;

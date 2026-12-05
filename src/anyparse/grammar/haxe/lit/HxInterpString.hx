@@ -30,10 +30,7 @@ package anyparse.grammar.haxe.lit;
  * grammar's rather than the projection's, and `CondQuery.collectNames` records what it costs a
  * consumer that has to treat the two alike.
  */
-@:peg
-@:raw
-@:lexical(StringLit)
-typedef HxInterpString = {
+@:peg @:raw @:lexical(StringLit) typedef HxInterpString = {
 
 	@:lead("'")
 	@:trail("'")

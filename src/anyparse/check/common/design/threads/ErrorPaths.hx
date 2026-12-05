@@ -13,8 +13,7 @@ typedef PathCosts = { final all: LockTaint; final normal: LockTaint; final error
  * lambda or local function it sits in is written in, when that nested function runs only through calls made inside the `catch`
  * (a reference to it may be stored and called anywhere). Read off the branch-aware tree (`FunctionTrees`), each site placed once.
  */
-@:nullSafety(Strict)
-final class ErrorPaths {
+@:nullSafety(Strict) final class ErrorPaths {
 
 	/** `<file>:<offset>` -> the `catch` clause around that site; null when none is. */
 	private final _catches: Map<String, Null<Span>> = [];

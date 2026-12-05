@@ -46,8 +46,7 @@ private typedef Seams = {
  * `indexAccessKind` for an index step, `ControlFlowSupport.blockKinds` for the statement lists, `localDeclKinds` /
  * `localDeclContinuationKinds` / `paramKinds` for the binding and `opaqueKinds` to skip reification.
  */
-@:nullSafety(Strict)
-final class GroupSafeNav extends RuleBase {
+@:nullSafety(Strict) final class GroupSafeNav extends RuleBase {
 
 	private static inline final RULE_ID: String = 'group-safe-nav';
 

@@ -41,8 +41,7 @@ using Lambda;
  * refuse for them either; that gap predates this pass. A block the parser DID read keeps its
  * subtree: the rescan reuses the parser's node whenever the spans agree.
  */
-@:nullSafety(Strict)
-final class HxInterpProjection {
+@:nullSafety(Strict) final class HxInterpProjection {
 
 	/** The query-tree kind of a single-quoted, interpolation-capable string literal. */
 	private static final STRING_KIND: String = 'SingleStringExpr';

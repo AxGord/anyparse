@@ -15,8 +15,7 @@ using StringTools;
  * Every file walk of a command reads the files of the grammar it parses them by (`CliArgs.expandFor`), never the
  * `.hx` ones whatever the grammar; what a run prints names that grammar, not Haxe.
  */
-@:nullSafety(Strict)
-class GrammarWalkCliTest extends Test {
+@:nullSafety(Strict) class GrammarWalkCliTest extends Test {
 
 	/** A refactor's `--scope` reads the files of the op's grammar: a JSON scope over a mixed directory is its `.json` file. */
 	@:killer('M-SCOPE-FILES-WALK-HX')

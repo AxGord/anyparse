@@ -30,8 +30,7 @@ typedef LiteralTableShape = {
  * `switchKinds`, `caseBranchKind`, ...) can be a table, and a seam the grammar leaves unset disables that
  * table, never a rule.
  */
-@:nullSafety(Strict)
-final class LiteralTables {
+@:nullSafety(Strict) final class LiteralTables {
 
 	/** Resolve the table vocabulary once per run from the grammar's `shape` and its string-fold seam. */
 	public static function shapeOf(shape: RefShape, support: Null<StringFoldSupport>): LiteralTableShape {

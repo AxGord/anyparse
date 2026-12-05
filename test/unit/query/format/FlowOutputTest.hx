@@ -15,8 +15,7 @@ using anyparse.util.Arrays;
  * The three outputs of a `FlowGraph` — the text report, the Mermaid flowchart and the JSON document — of one function
  * with a decision, a `throw` and a `return`.
  */
-@:nullSafety(Strict)
-class FlowOutputTest extends Test {
+@:nullSafety(Strict) class FlowOutputTest extends Test {
 
 	private static final SOURCE: String = "class C { static function f(a: Int): Int { if (a > 0) throw 'x'; return a; } }";
 

@@ -28,8 +28,7 @@ typedef BinderChoice = { var name: Null<String>; var refusal: Null<String>; }
  * once per iteration: the binder name, the splices, and the gates that leave a finding report-only with a
  * `declineReason` saying why. The structural scans both rules also need stay in `LoopScan`.
  */
-@:nullSafety(Strict)
-final class ElementLoopRewrite {
+@:nullSafety(Strict) final class ElementLoopRewrite {
 
 	/**
 	 * The head of the decline note of an element-loop fix refused because the body may run code that

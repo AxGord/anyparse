@@ -8,8 +8,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
  * the tree it leaves compiles cold. Whether the run's warm servers took part is the pool's own tests' business
  * (`OracleServerStaleTest`).
  */
-@:nullSafety(Strict)
-final class OracleServerHoistE2ETest extends Test {
+@:nullSafety(Strict) final class OracleServerHoistE2ETest extends Test {
 
 	private static final STATEMENT: String = 'import qqz.Zqqwwee;';
 

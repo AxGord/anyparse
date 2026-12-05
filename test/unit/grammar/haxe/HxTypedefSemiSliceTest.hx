@@ -21,8 +21,7 @@ import utest.Test;
  * canonical output. Source-fidelity (preserving `;`-presence on input)
  * is a separate slice.
  */
-@:nullSafety(Strict)
-final class HxTypedefSemiSliceTest extends Test {
+@:nullSafety(Strict) final class HxTypedefSemiSliceTest extends Test {
 
 	public function new(): Void {
 		super();

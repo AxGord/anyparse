@@ -26,8 +26,7 @@ typedef StoredProjections = { final tree: QueryNode; final spans: Null<SpanTypeI
  * cache changes what a parse COSTS, never what it answers. State lives on disk, written atomically; the process holds
  * none beyond the directory it resolved (`docs/design-principles.md` § 2). `APQ_PARSE_CACHE=0` turns it off.
  */
-@:nullSafety(Strict)
-final class ParseDiskCache {
+@:nullSafety(Strict) final class ParseDiskCache {
 
 	/** The file whose modification time says when an engine's directory was last used. */
 	private static inline final MARKER: String = '.used';

@@ -13,8 +13,7 @@ using StringTools;
  * The list of paths no test reads, and the two questions a landing asks
  * of it: what a main commit changed, and which snapshot a base may borrow.
  */
-@:nullSafety(Strict)
-final class TolerantPathsTest extends Test {
+@:nullSafety(Strict) final class TolerantPathsTest extends Test {
 
 	public function testThePathsAreTheLedgerAndTheJournalDirectory(): Void {
 		Assert.isTrue(TolerantPaths.covers('docs/decisions.md'));

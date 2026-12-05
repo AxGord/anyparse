@@ -14,8 +14,7 @@ using Lambda;
  * reached through its `wf-validate` command under the plugin root a workflow exec names in `WF_PLUGIN_ROOT`. The slice gate
  * and the land's battery both show it, the battery on the candidate tree, which no slice's gate has seen.
  */
-@:nullSafety(Strict)
-final class WorkflowsRow {
+@:nullSafety(Strict) final class WorkflowsRow {
 
 	/** The tracked workflow files' folder, relative to a tree. */
 	public static final FOLDER: String = '.claude/workflows';

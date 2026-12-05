@@ -73,9 +73,7 @@ private enum ComponentVerdict {
  * some judging configuration, or the component is DECLINED — a typecheck that cannot read one of the
  * files would confirm a rename it never saw half of.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.FixVerifier)
-final class FixVerifierCrossFile {
+@:nullSafety(Strict) @:access(anyparse.check.FixVerifier) final class FixVerifierCrossFile {
 
 	/**
 	 * `result` — the per-file arms' verdicts — with every `RiskyArm` of `run` asked for its cross-file edit sets and

@@ -26,9 +26,7 @@ typedef CarriedType = {
  * only inside that module, so moved code naming one compiles in the helper module only when the type moves too — and
  * only when nothing staying behind still names it.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.MoveMember)
-final class MoveToHelperTypes {
+@:nullSafety(Strict) @:access(anyparse.query.MoveMember) final class MoveToHelperTypes {
 
 	/**
 	 * The private types of the source module that only the moved code — the moved members and the other types travelling —

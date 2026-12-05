@@ -12,8 +12,7 @@ import utest.Test;
  * straight after printing; where a pipe is written asynchronously that dropped the tail of a long transcript, and a
  * mutation track read through a pipe saw a failure list cut off mid-name.
  */
-@:nullSafety(Strict)
-final class RunTestsPipeTest extends Test {
+@:nullSafety(Strict) final class RunTestsPipeTest extends Test {
 
 	@:pin('control')
 	@:killer('M-RUNNER-PIPE-ASYNC')

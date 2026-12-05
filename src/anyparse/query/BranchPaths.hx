@@ -13,8 +13,7 @@ typedef BranchStep = { final key: String; final idx: Int; }
  * the first — of a node of the caller's conditional kinds (an `if`, a `switch`); two occurrences taking different steps
  * of one conditional never both run.
  */
-@:nullSafety(Strict)
-final class BranchPaths {
+@:nullSafety(Strict) final class BranchPaths {
 
 	/** The branch steps from `unit` down to `node`, outermost first; empty when `unit` does not hold it. */
 	public static function of(unit: QueryNode, node: QueryNode, conditionalKinds: Array<String>): Array<BranchStep> {

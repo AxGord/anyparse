@@ -74,8 +74,7 @@ private typedef Candidate = {
  * skipped: its mutations may be splice-injected and invisible, consistent with
  * `unused-local`.
  */
-@:nullSafety(Strict)
-final class PreferFinal extends RuleBase {
+@:nullSafety(Strict) final class PreferFinal extends RuleBase {
 
 	public function new() {
 		super('prefer-final', 'a local var never reassigned that can be final', RuleCategory.Expressions);

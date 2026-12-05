@@ -12,8 +12,7 @@ import unit.cli.CliFixture;
  * `@:fmt(space('<knob>', '<side>'))` names the option that spaces a literal, asked of a second grammar by a child
  * compiler: the suite binary holds Haxe's grammar only, whose options the macro could be spelling.
  */
-@:access(unit.macro.TriviaTypeSynthTest)
-class SpaceFlagTest extends Test {
+@:access(unit.macro.TriviaTypeSynthTest) class SpaceFlagTest extends Test {
 
 	/** The knob comes from the flag: an option only this grammar has reaches the generated switch, under each of its values. */
 	@:pin('control')

@@ -20,8 +20,7 @@ import haxe.Exception;
  *     Slice 39 failure mode where token substitution can't model
  *     gate-relaxation.
  */
-@:nullSafety(Strict)
-class ApqDxTier4CliTest extends Test {
+@:nullSafety(Strict) class ApqDxTier4CliTest extends Test {
 
 	// --- 1. ast --count ---
 

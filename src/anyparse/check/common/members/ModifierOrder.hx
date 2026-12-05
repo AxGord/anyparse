@@ -34,8 +34,7 @@ private typedef Ranking = {
  * dynamic, macro, …) carry no documented order and are ignored. Either field unset
  * → no-op.
  */
-@:nullSafety(Strict)
-final class ModifierOrder extends RuleBase {
+@:nullSafety(Strict) final class ModifierOrder extends RuleBase {
 
 	/** The `final` keyword the grammar folds into a `finalModifierMemberKind` wrapper — a fixed 5-char token at the wrapper's start. */
 	private static final FINAL_KEYWORD: String = 'final';

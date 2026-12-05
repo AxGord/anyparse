@@ -39,8 +39,7 @@ using Lambda;
  * retired `LambdaParam` kind sat in `bindsNameHere` matching nothing, and that test is what eventually
  * found it.
  */
-@:nullSafety(Strict)
-final class FieldRefScan {
+@:nullSafety(Strict) final class FieldRefScan {
 
 	/** Whether `node` opens a new function scope (method / local fn / lambda) that binds parameters and locals. */
 	public static inline function isFnScope(node: QueryNode, shape: RefShape): Bool {

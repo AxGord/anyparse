@@ -28,8 +28,7 @@ import unit.cli.CliFixture;
  * require the content not to move. Each is paired with a claim about the move itself, so a test
  * that quietly stopped moving anything cannot pass on the canonicality half alone.
  */
-@:nullSafety(Strict)
-final class MoveCanonicalOutputSliceTest extends Test {
+@:nullSafety(Strict) final class MoveCanonicalOutputSliceTest extends Test {
 
 	#if (sys || nodejs)
 	/** The destination every fixture moves into — canonical as written. */

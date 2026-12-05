@@ -18,10 +18,7 @@ package unit.miniblock;
  * not reusing `JsonFormat` here (the predicate API forced a dedicated
  * format class).
  */
-@:peg
-@:schema(unit.miniblock.MiniBlockFormat)
-@:ws
-enum MiniBlock {
+@:peg @:schema(unit.miniblock.MiniBlockFormat) @:ws enum MiniBlock {
 
 	Atom(s: MiniAtomLit);
 

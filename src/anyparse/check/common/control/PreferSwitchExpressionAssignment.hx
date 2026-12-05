@@ -130,8 +130,7 @@ private typedef Match = {
  * is optional -- without it the l-value arm handles only plain-identifier l-values, and `ifStatementKinds`
  * is optional -- without it arms cannot nest an `if`-chain.
  */
-@:nullSafety(Strict)
-final class PreferSwitchExpressionAssignment extends RuleBase {
+@:nullSafety(Strict) final class PreferSwitchExpressionAssignment extends RuleBase {
 
 	/** The finding message for the decl-pairing arm (a `var` and its following switch). */
 	private static final DECL_MESSAGE: String =

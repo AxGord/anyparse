@@ -163,8 +163,7 @@ private typedef RunState = { final insertAt: Int; final sawOverride: Bool; };
  * `conditionalIfKeyword` the branch descent — a grammar setting none of them keeps
  * the plain direct-children scan.
  */
-@:nullSafety(Strict)
-final class MissingVisibility extends RuleBase {
+@:nullSafety(Strict) final class MissingVisibility extends RuleBase {
 
 	public function new() {
 		super('missing-visibility', 'a class / abstract member without an explicit public or private modifier', RuleCategory.Members);

@@ -58,8 +58,7 @@ private enum Verdict {
 }
 
 /** The typer's answers over ONE file of an index: the written-source and nominal currencies, a definition, its uses. */
-@:nullSafety(Strict)
-private final class FileTyper {
+@:nullSafety(Strict) private final class FileTyper {
 
 	/** The kind of a written type annotation among a node's children. */
 	private static final ANNOTATION_KIND: String = ':';
@@ -445,8 +444,7 @@ typedef FactsRun = {
  * The exceptions one run's typer answers turned into UNKNOWN — the one answer to "how many typer faults did this run hide".
  * A `Report` holds it, so the tally is run-scoped and never outlives the run it describes.
  */
-@:nullSafety(Strict)
-final class SwallowedExceptions {
+@:nullSafety(Strict) final class SwallowedExceptions {
 
 	/** The first sites `--census` names. */
 	private static inline final SITE_SAMPLES: Int = 3;
@@ -509,8 +507,7 @@ final class SwallowedExceptions {
  * answers: a kind with no rule here is rooted at its first unanswered child, and a callee parameter naming a single
  * capital letter is taken for a class type parameter.
  */
-@:nullSafety(Strict)
-private final class UnknownCauses {
+@:nullSafety(Strict) private final class UnknownCauses {
 
 	/** Past this many hops a chain is cut and rooted as other. */
 	private static inline final MAX_DEPTH: Int = 16;
@@ -928,8 +925,7 @@ private final class UnknownCauses {
  * written), a function type as `(A,B)->R` whichever syntax wrote it (`A -> B -> R`, `(a : A, b : B) -> R`, `Void -> R`
  * for no argument), a structure's fields in name order without `var` / `final`. Null for a text it does not read.
  */
-@:nullSafety(Strict)
-private final class TypeText {
+@:nullSafety(Strict) private final class TypeText {
 
 	/** The wrapper an optional structure field's type is read through. */
 	private static final NULL_TYPE: String = 'Null';
@@ -1051,8 +1047,7 @@ private final class TypeText {
 }
 
 /** The tallies of one run, by area. */
-@:nullSafety(Strict)
-private final class Report {
+@:nullSafety(Strict) private final class Report {
 
 	/** Tenths of a percent: the precision of an UNKNOWN share. */
 	private static inline final PER_MILLE: Int = 1000;
@@ -1228,8 +1223,7 @@ private final class Report {
  *   node bin/dev.js typer-conformance upstream <haxe-4.3.7-clone> [--list] [--census]
  *   (cd <project> && node <anyparse>/bin/dev.js typer-conformance facts [<configuration-substring>] [--list] [--census])
  */
-@:nullSafety(Strict)
-final class TyperConformance {
+@:nullSafety(Strict) final class TyperConformance {
 
 	public static inline final USAGE: String =
 		'usage: dev typer-conformance upstream <haxe-4.3.7-clone> | facts [<configuration>] | probes [<dir>]  [--list] [--census]';

@@ -31,8 +31,7 @@ typedef LiteralSite = {
  * The one answer to "which object-literal keys and which reads belong to a field of a structure, and which leave a rename
  * undecidable": a rename takes the proven ones with the declaration and refuses over an undecided one.
  */
-@:nullSafety(Strict)
-final class StructureFieldOffsets {
+@:nullSafety(Strict) final class StructureFieldOffsets {
 
 	/**
 	 * The field-name tokens of every object literal in one file a written type proves builds the member's type, a structure or

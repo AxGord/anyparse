@@ -9,8 +9,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The fixes that drop the guard of a null-safe access ask the grammar's `Constructs` for the plain access; a grammar that
  * writes none gets no edit from them instead of an operator the rule spelled itself.
  */
-@:nullSafety(Strict)
-class SafeNavFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class SafeNavFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

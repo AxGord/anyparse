@@ -19,8 +19,7 @@ package anyparse.grammar.haxe.format;
  * (e.g. `lineLength >= n`) so the cascade falls through cleanly to
  * the next rule.
  */
-@:peg
-typedef HxFormatWrapRules = {
+@:peg typedef HxFormatWrapRules = {
 
 	@:optional
 	var defaultWrap: String;

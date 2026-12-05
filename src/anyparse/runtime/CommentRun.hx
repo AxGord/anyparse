@@ -7,8 +7,7 @@ using StringTools;
  * The one answer to "how a run of comments is written into one trailing-comment slot": block comments share a line,
  * separated by a space, and a line comment ends its line, so whatever follows it starts the next.
  */
-@:nullSafety(Strict)
-final class CommentRun {
+@:nullSafety(Strict) final class CommentRun {
 
 	/** Whether the comment `c` is a line comment, which runs to the end of its line, rather than a block comment. */
 	public static inline function isLine(c: String): Bool {

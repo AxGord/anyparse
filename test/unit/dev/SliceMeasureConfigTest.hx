@@ -10,8 +10,7 @@ import sys.io.File;
  * A reading of an old revision lints its copy under that revision's own project config, whichever name the
  * config had then: a copy without it would count clones under defaults, silently.
  */
-@:nullSafety(Strict)
-final class SliceMeasureConfigTest extends Test {
+@:nullSafety(Strict) final class SliceMeasureConfigTest extends Test {
 
 	public function testACopyCarriesTheProjectConfigUnderEitherName(): Void {
 		for (name in [ConfigFinder.PROJECT_CONFIG, ConfigFinder.LEGACY_PROJECT_CONFIG]) TempDir.with(dir -> {

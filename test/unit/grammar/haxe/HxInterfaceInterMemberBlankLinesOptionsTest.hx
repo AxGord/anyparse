@@ -23,8 +23,7 @@ import utest.Test;
  * loosening the class body cannot bleed into interfaces. The
  * orthogonality assertion below codifies that boundary.
  */
-@:nullSafety(Strict)
-class HxInterfaceInterMemberBlankLinesOptionsTest extends Test {
+@:nullSafety(Strict) class HxInterfaceInterMemberBlankLinesOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

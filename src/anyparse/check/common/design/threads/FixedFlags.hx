@@ -9,8 +9,7 @@ package anyparse.check.common.design.threads;
  * every run fixes each flag to one value, so the union of the traces covers every run, and a take and a give guarded by
  * the same flag no longer leave a path that takes without giving back.
  */
-@:nullSafety(Strict)
-final class FixedFlags {
+@:nullSafety(Strict) final class FixedFlags {
 
 	/** At most this many flags are split on: each doubles the traces. */
 	public static inline final MAX_FLAGS: Int = 3;

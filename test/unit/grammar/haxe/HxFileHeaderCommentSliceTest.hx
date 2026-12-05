@@ -21,8 +21,7 @@ import utest.Test;
  * type. The `2+ leading comments` arm is unchanged — a header comment
  * followed by the type's own doc comment still gets its blank.
  */
-@:nullSafety(Strict)
-final class HxFileHeaderCommentSliceTest extends Test {
+@:nullSafety(Strict) final class HxFileHeaderCommentSliceTest extends Test {
 
 	public function new(): Void {
 		super();

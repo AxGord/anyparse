@@ -16,8 +16,7 @@ using anyparse.util.Strings;
  * `PreferDocComment`'s gate list, which documents WHEN each judgement applies and what an
  * above-line run demands beyond it.
  */
-@:nullSafety(Strict)
-final class CommentProse {
+@:nullSafety(Strict) final class CommentProse {
 
 	/** The line-comment opener, stripped from each body line. */
 	public static final LINE_MARKER: String = '//';

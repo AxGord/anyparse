@@ -86,8 +86,7 @@ typedef MemberReading = {
 @:allow(anyparse.query.StructuralTypes)
 @:allow(anyparse.query.MemberPathWalk)
 @:allow(anyparse.query.Unification)
-@:allow(anyparse.query.StaticExtensions)
-final class MemberLookup {
+@:allow(anyparse.query.StaticExtensions) final class MemberLookup {
 
 	/**
 	 * The name -> declaration layer this one resolves every written member and supertype reference through, and the

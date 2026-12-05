@@ -15,8 +15,7 @@ import utest.Test;
  * dropped separator to the slot the parser fills for that element's tail — the same tree a source without the comma
  * parses to — and leaves it on the element when the tail captures nothing (a paren, a field access, an index).
  */
-@:nullSafety(Strict)
-final class HxDroppedSepCommentTest extends Test {
+@:nullSafety(Strict) final class HxDroppedSepCommentTest extends Test {
 
 	/** The number of list hosts `source` builds. */
 	private static inline final HOSTS: Int = 4;

@@ -7,8 +7,7 @@ import haxe.macro.Expr;
  * -1, 0 or 1, and `asc` / `desc`, which build one such comparator from key lambdas. Strings compare by the target's String order
  * (code unit on js), never by locale. This package imports nothing from `anyparse.*`, and it holds no state.
  */
-@:nullSafety(Strict)
-final class Compare {
+@:nullSafety(Strict) final class Compare {
 
 	/**
 	 * Order of two integers: -1, 0 or 1. Not `a - b`: Int is 32-bit on the static targets, so the subtraction overflows

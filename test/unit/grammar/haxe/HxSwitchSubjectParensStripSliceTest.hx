@@ -21,8 +21,7 @@ import utest.Test;
  * (byte-inert, fork parity). The `switch` keyword already emits its trailing
  * space, so the stripped form needs no substitute separator.
  */
-@:nullSafety(Strict)
-final class HxSwitchSubjectParensStripSliceTest extends Test {
+@:nullSafety(Strict) final class HxSwitchSubjectParensStripSliceTest extends Test {
 
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.dropSwitchSubjectParens = true);
 

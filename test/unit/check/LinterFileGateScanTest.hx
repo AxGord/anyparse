@@ -41,8 +41,7 @@ private final class ScanProbeRule extends RuleBase implements FileGated {
  * `Linter.collect` hands a `FileGated` rule only the files its own file gate keeps: a file the gate refuses is not
  * scanned, so nothing in it can be reported or can colour what the rule says about another file.
  */
-@:nullSafety(Strict)
-final class LinterFileGateScanTest extends Test {
+@:nullSafety(Strict) final class LinterFileGateScanTest extends Test {
 
 	/** The rule sees the kept file and never the refused one. */
 	@:pin('control')

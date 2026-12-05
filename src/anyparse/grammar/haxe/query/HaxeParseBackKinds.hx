@@ -4,8 +4,7 @@ package anyparse.grammar.haxe.query;
  * The node kinds each Haxe construct projects as, by the name `HaxeParseBack` and `HaxeConstructs` give the construct: the one
  * answer to "which node kinds does this construct parse back as".
  */
-@:nullSafety(Strict)
-final class HaxeParseBackKinds {
+@:nullSafety(Strict) final class HaxeParseBackKinds {
 
 	public static final CALL: Array<String> = ['Call'];
 	public static final FIELD_ACCESS: Array<String> = ['FieldAccess'];

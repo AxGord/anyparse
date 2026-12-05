@@ -28,8 +28,7 @@ import utest.Test;
  * `HxClassDecl.members` — the meta names are wired through
  * `WriterLowering.buildInterMemberClassifyInfo`.
  */
-@:nullSafety(Strict)
-class HxInterMemberBlankLinesOptionsTest extends Test {
+@:nullSafety(Strict) class HxInterMemberBlankLinesOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

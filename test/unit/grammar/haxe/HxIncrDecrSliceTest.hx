@@ -23,8 +23,7 @@ import utest.Assert;
  * already prepends `!peekLit(longerOp)` guards and the Pratt loop
  * longest-sorts, while prefix relies on declaration order.
  */
-@:nullSafety(Strict)
-class HxIncrDecrSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxIncrDecrSliceTest extends HxTestHelpers {
 
 	public function testPostIncrIdent(): Void {
 		final decl: HxVarDecl = parseSingleVarDecl('class Foo { var x:Int = a++; }');

@@ -36,8 +36,7 @@ import anyparse.query.SymbolIndex;
  * to the QUALIFIED `Lambda.foreach(m, x -> !(cond))`, which routes around the member and needs no
  * `using` at all.
  */
-@:nullSafety(Strict)
-final class PreferForeach extends HaxeRule implements DefaultOff {
+@:nullSafety(Strict) final class PreferForeach extends HaxeRule implements DefaultOff {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'prefer-foreach';

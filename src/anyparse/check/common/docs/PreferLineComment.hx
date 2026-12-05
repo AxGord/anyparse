@@ -74,8 +74,7 @@ typedef LineCommentKinds = { blocks: Array<String>, localFns: Array<String> };
  * `RefShape.localFunctionKinds` / `inlineFunctionKinds`; with neither set no doc is
  * spared.
  */
-@:nullSafety(Strict)
-final class PreferLineComment extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferLineComment extends RuleBase implements DefaultOff {
 
 	public function new() {
 		super('prefer-line-comment', 'a block comment in a statement position, replaceable with a line comment', RuleCategory.Docs);

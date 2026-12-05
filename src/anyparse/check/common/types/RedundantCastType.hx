@@ -53,8 +53,7 @@ import anyparse.query.SymbolIndex;
  * `Cli.computeFileLintEdits` defers a later check whose edits overlap an earlier one, and those
  * siblings delete the cast entirely — a strictly better fix that converges on the next pass.
  */
-@:nullSafety(Strict)
-final class RedundantCastType extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class RedundantCastType extends RuleBase implements DefaultOff {
 
 	/** The rule's stable identifier — the `apq.json` key and the `--rule` selector. */
 	private static inline final RULE_ID: String = 'redundant-cast-type';

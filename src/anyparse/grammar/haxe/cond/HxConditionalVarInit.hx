@@ -38,8 +38,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `#elseif` landed for the other scopes (omega-cond-comp-elseif) and how
  * `HxConditionalType` defers the same extension.
  */
-@:peg
-typedef HxConditionalVarInit = {
+@:peg typedef HxConditionalVarInit = {
 
 	var cond: HxPpCondLit;
 

@@ -26,8 +26,7 @@ import utest.Test;
  * fails closed (braces kept) — plus the else-if collapse, layout
  * parity, idempotence and default-off inertness.
  */
-@:nullSafety(Strict)
-final class HxSingleStmtBracesSliceTest extends Test {
+@:nullSafety(Strict) final class HxSingleStmtBracesSliceTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

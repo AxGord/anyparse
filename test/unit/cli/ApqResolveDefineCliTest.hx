@@ -19,8 +19,7 @@ import anyparse.query.Cli;
  * go to stderr — so a preview can be redirected into a file and diffed without a single line of
  * commentary in it.
  */
-@:nullSafety(Strict)
-class ApqResolveDefineCliTest extends Test {
+@:nullSafety(Strict) class ApqResolveDefineCliTest extends Test {
 
 	/** A statement region with an `#else`: the polarity picks `a();` or `b();`. */
 	private static final BRANCHED: String = fn('#if X\n\t\ta();\n\t\t#else\n\t\tb();\n\t\t#end');

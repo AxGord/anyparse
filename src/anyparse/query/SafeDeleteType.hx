@@ -54,8 +54,7 @@ private enum Proof {
  *
  * Comments, directives, a module's ambient import sources and its test companions never block: the op names them.
  */
-@:nullSafety(Strict)
-final class SafeDeleteType {
+@:nullSafety(Strict) final class SafeDeleteType {
 
 	/**
 	 * Decide the removal of `typeName` from `srcFile` under `scopeFiles`. `scopeLabel` is the scope as the caller spells it

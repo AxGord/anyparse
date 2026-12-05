@@ -13,9 +13,7 @@ import anyparse.runtime.Span;
  * declaration's or a structure field's written type, an array's element, the parameter a call binds the lambda to with
  * its receiver's and its earlier arguments' types bound in (`CallReturns.selectedParameter`, `extensionParameter`).
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.ComposedValues)
-final class LambdaParameters {
+@:nullSafety(Strict) @:access(anyparse.query.ComposedValues) final class LambdaParameters {
 
 	/**
 	 * The type the lambda parameter declared at `from` and read at `use`, written with no type, takes from the function

@@ -28,8 +28,7 @@ using Lambda;
  * facts, and asks whether the code between `/*<*\/` and `/*>*\/` in `Main.hx` may change `Main.items`. A function the
  * facts describe whole is read through them; everything else, and every marker, keeps the syntactic reading.
  */
-@:nullSafety(Strict)
-class MemberReachFactsTest extends Test {
+@:nullSafety(Strict) class MemberReachFactsTest extends Test {
 
 	/** The build every fixture compiles: a js target. */
 	private static inline final BUILD: String = '-cp .\n-main Main\n--js out.js\n';

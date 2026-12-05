@@ -209,9 +209,7 @@ private typedef MemberScope = {
  * candidate scopes never pays for it. Per-call, never shared: a `Check` may hold no
  * state across `run` / `fix`.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.literals.FoldStringLiterals)
-private class PlanContext {
+@:nullSafety(Strict) @:access(anyparse.check.common.literals.FoldStringLiterals) private class PlanContext {
 
 	/** The synthetic wrapper a member is measured inside — a one-member type at the depth its own type puts it at. */
 	private static final SCOPE_HEAD: String = 'class Scope {\n\t';
@@ -588,8 +586,7 @@ private enum abstract BoundaryClass(Int) {
  * boundary reads as a plain one. That is conservative rather than wrong: whether the cut is
  * LEGAL was already decided in the grammar, which reads the same raw text.
  */
-@:nullSafety(Strict)
-private class BoundaryRank {
+@:nullSafety(Strict) private class BoundaryRank {
 
 	/** The class of the boundary before `segments[j]`; `j == segments.length` is the construct's end. */
 	public static function of(segments: Array<ConcatSegment>, j: Int): BoundaryClass {
@@ -740,8 +737,7 @@ private class BoundaryRank {
  * A null `selection` — a grammar declaring no operator-overload annotation — answers `Builtin`
  * for everything, which is exactly what this rule assumed before the gate existed.
  */
-@:nullSafety(Strict)
-private class OperatorGate {
+@:nullSafety(Strict) private class OperatorGate {
 
 	/**
 	 * What a finding adds when this gate turned it report-only — the reason, spelled as the
@@ -990,8 +986,7 @@ private class OperatorGate {
  * shape) and `MetaShape`. A grammar with no string-concatenation concept, or whose
  * plugin declares no layout metrics, makes the check a no-op.
  */
-@:nullSafety(Strict)
-final class FoldStringLiterals extends RuleBase implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class FoldStringLiterals extends RuleBase implements ConfigAware implements OptionKeyed {
 
 	/** The rule id, spelled once — `run`, `fix` and the registry all quote it. */
 	private static inline final RULE_ID: String = 'fold-adjacent-string-literals';

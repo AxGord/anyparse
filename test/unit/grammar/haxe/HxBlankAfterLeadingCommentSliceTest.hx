@@ -14,8 +14,7 @@ import utest.Test;
  * comment one. Probe target: issue_254 family
  * (`stmt-switch \n\n // But: \n\n var-switch`).
  */
-@:nullSafety(Strict)
-final class HxBlankAfterLeadingCommentSliceTest extends Test {
+@:nullSafety(Strict) final class HxBlankAfterLeadingCommentSliceTest extends Test {
 
 	public function new(): Void {
 		super();

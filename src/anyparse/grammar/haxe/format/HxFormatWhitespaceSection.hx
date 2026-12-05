@@ -35,8 +35,7 @@ package anyparse.grammar.haxe.format;
  * (`true` by default) glues a call-arg `(` to a following object-literal `{`. `formatStringInterpolation` and
  * `optionalSemicolon` are documented on their `HxModuleWriteOptions` fields.
  */
-@:peg
-typedef HxFormatWhitespaceSection = {
+@:peg typedef HxFormatWhitespaceSection = {
 
 	@:optional
 	var objectFieldColonPolicy: HxFormatWhitespacePolicy;

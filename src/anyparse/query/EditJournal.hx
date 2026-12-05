@@ -21,8 +21,7 @@ enum SpanBack {
  * else: a step whose settled text differs from its splice in anything but whitespace maps nothing. When several recorded
  * histories lead from one text to the other, they must agree, or nothing maps.
  */
-@:nullSafety(Strict)
-final class EditJournal {
+@:nullSafety(Strict) final class EditJournal {
 
 	public static final UNMAPPED_NO_HISTORY: String = 'the run rewrote this file along a path whose edits it did not record';
 	public static final UNMAPPED_REWRITTEN: String =

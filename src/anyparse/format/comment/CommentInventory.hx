@@ -44,8 +44,7 @@ using StringTools;
  * package was deciding what a comment is for every language. That lexer now
  * sits beside the grammar's other one, as `HaxeLexicalRegions.scanComments`.
  */
-@:nullSafety(Strict)
-final class CommentInventory {
+@:nullSafety(Strict) final class CommentInventory {
 
 	/**
 	 * Environment switch that declines the guard for the whole process.

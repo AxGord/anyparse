@@ -8,8 +8,7 @@ import anyparse.query.Cli;
  * The rename rewrites code occurrences; prose that names the old name survives, and a rename that stays silent
  * about it reads as a clean one.
  */
-@:nullSafety(Strict)
-class ApqRenameCommentCliTest extends Test {
+@:nullSafety(Strict) class ApqRenameCommentCliTest extends Test {
 
 	private static final NOTE: String = '1 comment mention(s) of `zq` remain (0 doc, 1 plain): apq mentions zq ';
 	private static final VALUE: String = 'package a;\n\nclass C {\n\n\tpublic function f():Void {\n\t\t// zq counts the calls\n'

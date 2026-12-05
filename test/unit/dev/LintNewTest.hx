@@ -23,8 +23,7 @@ typedef Scratch = {
  * stand-in reporting each `FIXME` comment as a finding and comparing two reports as the engine's multiset does - only a finding
  * the base does not hold is new, whatever line it stands on.
  */
-@:nullSafety(Strict)
-final class LintNewTest extends Test {
+@:nullSafety(Strict) final class LintNewTest extends Test {
 
 	private static final MODULE: String =
 		'class A {\n\tvar a: Int;\n\tvar b: Int;\n\tvar c: Int;\n\tvar d: Int;\n\tfunction f(x) { return x; } // FIXME one\n}\n';

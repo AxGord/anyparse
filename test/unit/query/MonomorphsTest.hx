@@ -8,8 +8,7 @@ import anyparse.query.TypeTerm;
  * free or a poisoned cell answers nothing, and a unification binds the cells a wanted type names argument by argument,
  * through what the language reads a given type of another head as.
  */
-@:nullSafety(Strict)
-class MonomorphsTest extends Test {
+@:nullSafety(Strict) class MonomorphsTest extends Test {
 
 	@:pin('control')
 	@:killer('M-MONO-LAST-BINDING-WINS')

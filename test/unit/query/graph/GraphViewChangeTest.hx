@@ -7,8 +7,7 @@ import anyparse.query.graph.GraphView;
  * `GraphView` over a graph comparing two versions: each view keeps what changed — a node its own change, a node holding
  * a changed one `Changed`, an edge folded from several weighed on each version's side — and the input stays as it was.
  */
-@:nullSafety(Strict)
-class GraphViewChangeTest extends Test {
+@:nullSafety(Strict) class GraphViewChangeTest extends Test {
 
 	/** A node folded or opened keeps its own change; one holding a changed node is changed; one holding none is not. */
 	@:killer('M-GRAPH-VIEW-HOLDER-UNCHANGED')

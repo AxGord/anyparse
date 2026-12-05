@@ -163,8 +163,7 @@ private typedef Match = {
  * check a no-op). An EMPTY `mutableLocalDeclKinds` would admit mutable locals, so it is refused
  * rather than read as "no kind is provably immutable" -- the check goes inert instead of guessing.
  */
-@:nullSafety(Strict)
-final class JoinSingleUseLocal extends RuleBase {
+@:nullSafety(Strict) final class JoinSingleUseLocal extends RuleBase {
 
 	public function new() {
 		super(

@@ -4,8 +4,7 @@ package anyparse.runtime;
  * Range questions over an ascending array of offsets, answered by binary search — the per-call scan of a whole
  * offset-keyed map they replace was linear in the file.
  */
-@:nullSafety(Strict)
-final class SortedOffsets {
+@:nullSafety(Strict) final class SortedOffsets {
 
 	/** The smallest of the ascending `sorted` inside `[from, to)`, -1 when none is. */
 	public static function firstIn(sorted: Array<Int>, from: Int, to: Int): Int {

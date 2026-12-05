@@ -37,8 +37,7 @@ import sys.FileSystem;
  *
  * On a target without a filesystem the walk is compiled out and every lookup is `null`.
  */
-@:nullSafety(Strict)
-final class FormatConfigDiscovery {
+@:nullSafety(Strict) final class FormatConfigDiscovery {
 
 	/**
 	 * The `RunLedger` topic of the config paths this run has reported, so

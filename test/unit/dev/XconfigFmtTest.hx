@@ -13,8 +13,7 @@ using Lambda;
  * `dev.XconfigFmt`: the scratch tree a cross-config run formats, the one-pass set read off its standard error, and the
  * verdict against the filed set. The engine is faked by a command printing what `fmt --list --one-pass` prints.
  */
-@:nullSafety(Strict)
-final class XconfigFmtTest extends Test {
+@:nullSafety(Strict) final class XconfigFmtTest extends Test {
 
 	private static final SUMMARY: String = 'apq fmt --list: 0 of 2 file(s) would be rewritten';
 

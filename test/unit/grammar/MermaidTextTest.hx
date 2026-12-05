@@ -11,8 +11,7 @@ import utest.Test;
  * renders, kept raw; a markdown label is the body of a backtick string. Every value of each kind
  * survives encode-then-decode, and an entity code naming no character stays as written.
  */
-@:nullSafety(Strict)
-class MermaidTextTest extends Test {
+@:nullSafety(Strict) class MermaidTextTest extends Test {
 
 	/** Plain labels that exercise every escape and quoting decision. */
 	private static final PLAIN: Array<String> = [

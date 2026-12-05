@@ -12,8 +12,7 @@ using Lambda;
  * The carried import lands inside the region, so the declaration must share it: seated after the closing `#end` it
  * references a type no import binds in the builds where the region is off.
  */
-@:nullSafety(Strict)
-final class MoveTypeIntoGuardedDestTest extends Test {
+@:nullSafety(Strict) final class MoveTypeIntoGuardedDestTest extends Test {
 
 	private static final SRC: String =
 		'package a;\n\nimport haxe.Json;\n\nclass Src {\n\tpublic static function read(s: String): Dynamic return Json.parse(s);\n}\n';

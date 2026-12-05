@@ -35,8 +35,7 @@ package anyparse.grammar.haxe.format;
  * Schema added in slice ω-peg-byname-array; `location` added in slice
  * ω-binop-location.
  */
-@:peg
-typedef HxFormatWrapRule = {
+@:peg typedef HxFormatWrapRule = {
 
 	@:optional
 	var type: String;

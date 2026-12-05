@@ -63,8 +63,7 @@ private typedef Typing = {
  * (`StdTypes.toplevelPath`).
  * Without an oracle the rule is report-only. `DefaultOff`: opted in with `"identity-map": { "enabled": true }`.
  */
-@:nullSafety(Strict)
-final class IdentityMap extends HaxeRule implements DefaultOff implements RiskyFix {
+@:nullSafety(Strict) final class IdentityMap extends HaxeRule implements DefaultOff implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'identity-map';
 	private static inline final MAP_METHOD: String = 'map';

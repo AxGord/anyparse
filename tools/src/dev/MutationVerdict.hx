@@ -68,8 +68,7 @@ typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?fu
  *     NOT demote the verdict: the question a track asks is "does the suite
  *     notice", and a wider blast radius still answers yes.
  */
-@:nullSafety(Strict)
-class MutationVerdict {
+@:nullSafety(Strict) class MutationVerdict {
 
 	/** The usage `dev --help` lists. */
 	public static final USAGE: String = 'usage: dev mutation-verdict <transcript>... [--expect <csv>] | <haxe-build-log> --build';

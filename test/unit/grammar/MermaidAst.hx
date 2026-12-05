@@ -8,8 +8,7 @@ import anyparse.util.Compare;
  * order, arrays, strings JSON-quoted — so two ASTs compare by value at any depth. A struct field
  * holding null is left out, so an absent optional field and an explicit null compare equal.
  */
-@:nullSafety(Strict)
-final class MermaidAst {
+@:nullSafety(Strict) final class MermaidAst {
 
 	/** The dump of `value`. */
 	public static function dump(value: Any): String {

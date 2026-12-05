@@ -124,8 +124,7 @@ typedef RuleFixOutcome = {
  * `refs`, `meta`) are reserved — calling them prints a "deferred"
  * notice with the phase that owns each.
  */
-@:nullSafety(Strict)
-final class Cli {
+@:nullSafety(Strict) final class Cli {
 
 	public static function main(): Void {
 		#if nodejs

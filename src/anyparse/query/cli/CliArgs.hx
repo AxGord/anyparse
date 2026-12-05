@@ -92,8 +92,7 @@ typedef FileAddress = { final file: String; final line: Int; final col: Null<Int
  * Every member is a pure function of its arguments — no state, so a run holds
  * nothing that a second run in the same process could observe.
  */
-@:nullSafety(Strict)
-final class CliArgs {
+@:nullSafety(Strict) final class CliArgs {
 
 	/** The maximum 32-bit signed integer — a null-span sort sentinel and the unbounded `--top` / `--all` count. */
 	public static inline final MAX_INT: Int = 0x7FFFFFFF;

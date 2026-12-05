@@ -33,8 +33,7 @@ import utest.Test;
  * exposes the type-param-default site as a per-field knob today, so
  * that one routing covers the corpus need.
  */
-@:nullSafety(Strict)
-final class HxTypeParamDefaultEqualsOptionsTest extends Test {
+@:nullSafety(Strict) final class HxTypeParamDefaultEqualsOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

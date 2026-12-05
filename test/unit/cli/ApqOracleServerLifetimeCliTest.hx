@@ -28,8 +28,7 @@ private enum abstract ServerKind(Int) {
  * A compile a server runs holds until the fixture releases it, so a run cannot end before its servers were seen, however
  * long the probe takes to look.
  */
-@:nullSafety(Strict)
-class ApqOracleServerLifetimeCliTest extends Test {
+@:nullSafety(Strict) class ApqOracleServerLifetimeCliTest extends Test {
 
 	/** Seconds a run is given to reach its first server compile: bounds a hang, the held compile announces itself. */
 	private static inline final START_S: Float = 90;

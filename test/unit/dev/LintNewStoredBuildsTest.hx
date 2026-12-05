@@ -14,8 +14,7 @@ using StringTools;
  * as the engine's `--no-oracle` run does. The tip run finds the marker and the base checkout never does, so the two runs answer
  * the rule differently unless the step makes both hold it.
  */
-@:nullSafety(Strict)
-final class LintNewStoredBuildsTest extends Test {
+@:nullSafety(Strict) final class LintNewStoredBuildsTest extends Test {
 
 	private static final MODULE: String = 'class A {\n\tvar a: Int;\n\tfunction f(x) { return x; } // HOIST one\n}\n';
 

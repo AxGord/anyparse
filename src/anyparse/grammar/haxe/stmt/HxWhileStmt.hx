@@ -16,8 +16,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * body is redundant and the `empty-statement` lint's to remove, while after a `#if` region whose
  * last branch ends unterminated (`#if d b() #else c() #end;`) it is the statement's terminator.
  */
-@:peg
-typedef HxWhileStmt = {
+@:peg typedef HxWhileStmt = {
 
 	@:lead('(')
 	@:trail(')')

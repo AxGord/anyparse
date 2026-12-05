@@ -29,8 +29,7 @@ import utest.Test;
  * Wrapper(new Inner(...)))` statement, which must open the OUTER `.add(` paren,
  * not the inner one) is left descending flat — byte-inert.
  */
-@:nullSafety(Strict)
-final class HxReturnCallOpenParenSliceTest extends Test {
+@:nullSafety(Strict) final class HxReturnCallOpenParenSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

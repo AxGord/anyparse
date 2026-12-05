@@ -28,8 +28,7 @@ typedef ReachBuildsKey = { var key: String; var bases: Array<String>; var hashed
  * needs current and every library source hashing as it was read; any doubt is a miss, and a miss is a run that knows no
  * build. The record is a file, read per run: nothing is kept in the process.
  */
-@:nullSafety(Strict)
-final class ReachBuildsCache {
+@:nullSafety(Strict) final class ReachBuildsCache {
 
 	/** The scheme tag in every record: bump it and every stored record misses. */
 	private static final FORMAT_TAG: String = 'apq-reach-builds v2';

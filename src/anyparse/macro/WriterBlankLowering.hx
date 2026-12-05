@@ -27,8 +27,7 @@ using anyparse.macro.MetaInspect;
  * extracted. Callers reach them unqualified through
  * `import anyparse.macro.WriterBlankLowering.*;`.
  */
-@:access(anyparse.macro.WriterLoweringSupport)
-final class WriterBlankLowering {
+@:access(anyparse.macro.WriterLoweringSupport) final class WriterBlankLowering {
 
 	/**
 	 * ω-uniform-statement-blanks / ω-uniform-element-blanks: pre-pass Expr

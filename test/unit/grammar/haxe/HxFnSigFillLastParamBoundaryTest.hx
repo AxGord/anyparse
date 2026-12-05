@@ -15,8 +15,7 @@ import utest.Test;
  * breaks.
  * Identifiers are synthetic and bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-final class HxFnSigFillLastParamBoundaryTest extends Test {
+@:nullSafety(Strict) final class HxFnSigFillLastParamBoundaryTest extends Test {
 
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

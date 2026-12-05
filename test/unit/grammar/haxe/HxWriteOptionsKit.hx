@@ -15,8 +15,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
  * comprehension padding to the fork's values; `rawWith` starts from the compiled `defaultWriteOptions`. A test names the baseline it
  * was written against. `strictJson` keeps a test on JSON and fails it when the document names a setting the loader would not act on.
  */
-@:nullSafety(Strict)
-final class HxWriteOptionsKit {
+@:nullSafety(Strict) final class HxWriteOptionsKit {
 
 	/** The options a hxformat.json document without settings loads, after `edit` changed them: the baseline every JSON-driven test has. */
 	public static function forkWith(edit: HxModuleWriteOptions -> Void): HxModuleWriteOptions {

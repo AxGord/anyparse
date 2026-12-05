@@ -29,6 +29,4 @@ import anyparse.grammar.haxe.lit.HxIdentLit;
  * child, ahead of the iterable (`RefShape.iterationValueBinderKinds`
  * publishes the kind so a consumer can skip past it).
  */
-@:peg
-@:spanned('KeyValueBinder')
-typedef HxKeyValueBinder = { var name: HxIdentLit; };
+@:peg @:spanned('KeyValueBinder') typedef HxKeyValueBinder = { var name: HxIdentLit; };

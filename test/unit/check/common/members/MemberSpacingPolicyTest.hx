@@ -11,8 +11,7 @@ using Lambda;
  * `MemberSpacing` against a hand-built writer policy (`MemberGapPolicy`), for the two answers no real config can
  * reach: a slot the multi-line measure cannot read, and a container kind the policy does not cover.
  */
-@:nullSafety(Strict)
-class MemberSpacingPolicyTest extends Test {
+@:nullSafety(Strict) class MemberSpacingPolicyTest extends Test {
 
 	/** Two same-rank fields set off by a blank line - the shape the multi-line rule decides. */
 	private static final OPEN_PAIR: String = 'class C {\n\tvar a:Int = 0;\n\n\tvar b:Int = 0;\n}';

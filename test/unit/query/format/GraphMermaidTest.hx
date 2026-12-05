@@ -16,8 +16,7 @@ using StringTools;
  * with `MermaidParser` to the AST it was written from, every label comes back as the plain text it was,
  * and the output of a fixture walk is pinned byte for byte.
  */
-@:nullSafety(Strict)
-class GraphMermaidTest extends Test {
+@:nullSafety(Strict) class GraphMermaidTest extends Test {
 
 	/** Labels Mermaid would read as syntax, markup, an entity code or a markdown string, were they written raw. */
 	private static final LABELS: Array<String> = [

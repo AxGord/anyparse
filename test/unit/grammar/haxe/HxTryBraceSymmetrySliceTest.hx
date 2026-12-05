@@ -23,8 +23,7 @@ import utest.Test;
  * in front of `catch`), every refusal, the seam-not-call break under overflow, idempotence and
  * default-off inertness.
  */
-@:nullSafety(Strict)
-final class HxTryBraceSymmetrySliceTest extends Test {
+@:nullSafety(Strict) final class HxTryBraceSymmetrySliceTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

@@ -9,6 +9,4 @@ package anyparse.grammar.sexpr;
  * The `@:re` pattern exists to satisfy the macro pipeline's
  * ShapeBuilder when this terminal is referenced from an `@:peg` enum.
  */
-@:re('"(?:[^"\\\\]|\\\\.)*"')
-@:unescape
-abstract SQuotedStringLit(String) from String to String {}
+@:re('"(?:[^"\\\\]|\\\\.)*"') @:unescape abstract SQuotedStringLit(String) from String to String {}

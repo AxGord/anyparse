@@ -32,8 +32,7 @@ using anyparse.macro.MetaInspect;
  * instance field, so the seam is the QUESTION each member answers, not
  * a state boundary.
  */
-@:access(anyparse.macro.TriviaTypeSynth)
-final class TriviaPairSlots {
+@:access(anyparse.macro.TriviaTypeSynth) final class TriviaPairSlots {
 
 	public static inline function wrapOptional(node: ShapeNode, base: ComplexType): ComplexType {
 		return node.annotations[AnnotationKeys.BASE_OPTIONAL] == true ? TPath({ pack: [], name: 'Null', params: [TPType(base)] }) : base;

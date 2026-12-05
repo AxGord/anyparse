@@ -7,8 +7,7 @@ import devkit.Result;
  * The silence watchdog of a leased command: the wait for the pool's grant is queueing, not silence; only a command that holds
  * its grant and writes nothing is cut. A stand-in wrapper sleeps before it hands over, as a busy pool does.
  */
-@:nullSafety(Strict)
-final class LeaseWaitWatchdogTest extends Test {
+@:nullSafety(Strict) final class LeaseWaitWatchdogTest extends Test {
 
 	/** Prints one line and ends. */
 	private static final PRINT_X: String = 'console.log("x")';

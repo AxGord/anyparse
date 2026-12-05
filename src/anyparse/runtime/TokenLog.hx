@@ -10,8 +10,7 @@ package anyparse.runtime;
  * recorded run kept (`Parser.memoReplay`). A helper that rewinds over its own match without matching again — a keyword
  * failing its word boundary — calls `retract`. Scoped to one parse like every other field of `Parser`.
  */
-@:nullSafety(Strict)
-final class TokenLog {
+@:nullSafety(Strict) final class TokenLog {
 
 	/** `[from0, to0, from1, to1, …]`, ascending by `from`. */
 	private var _pairs: Array<Int> = [];

@@ -62,8 +62,7 @@ private typedef Branches = {
  * note. Triviality is read off the region's child nodes: every child inside the branch is such a filler and no byte of it is left
  * uncovered, so a comment-only body, or code the grammar did not project as a node, is non-trivial.
  */
-@:nullSafety(Strict)
-final class IfFalseDeadCode extends RuleBase {
+@:nullSafety(Strict) final class IfFalseDeadCode extends RuleBase {
 
 	/** ASCII-only note appended when a non-trivial dead body withholds the autofix. */
 	private static final DEAD_BRANCH_NOTE: String = ' (dead branch - verify intent before deleting)';

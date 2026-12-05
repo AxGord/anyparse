@@ -6,8 +6,7 @@ import anyparse.query.CompilerFacts;
 import anyparse.query.OracleProvider.StartedProbe;
 
 /** The facts compiles of one run behind the handle a run holds them by: `TypedFactsProbe` does the work. */
-@:nullSafety(Strict)
-final class TypedFactsRun implements StartedProbe<CompilerFacts> {
+@:nullSafety(Strict) final class TypedFactsRun implements StartedProbe<CompilerFacts> {
 
 	private final _probe: FactsProbe;
 

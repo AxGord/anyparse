@@ -15,8 +15,7 @@ using Lambda;
  * where the walk's arcs do not reach it — a local declaration, a type name read as a value — never on the way to a receiver
  * or an argument, which the arcs type their own way. Each answers what Haxe 4.3.7 types there or null.
  */
-@:nullSafety(Strict)
-final class ValueDoors {
+@:nullSafety(Strict) final class ValueDoors {
 
 	/**
 	 * The type a door of the deep walk gives `node` of the file `file` (its tree `root`, its declarations' written types

@@ -46,8 +46,7 @@ import utest.Assert;
  * the `=` and the default expression is dropped, as `HxLambdaParam` drops one
  * in its `type` slot — a trivia gap that belongs with `HxParamCommentWriteTest`.
  */
-@:nullSafety(Strict)
-final class HxLambdaParamDefaultSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) final class HxLambdaParamDefaultSliceTest extends HxTestHelpers {
 
 	private static final CFG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 120}}';
 

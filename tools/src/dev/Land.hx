@@ -148,8 +148,7 @@ typedef LandOptions = {
  * candidate commit; a place the merge driver left gets a `MergeBrief` with the `--resolve` choices that re-land it
  * (docs/testing.md § "Landing a slice"). The candidate tree is removed whatever the outcome.
  */
-@:nullSafety(Strict)
-final class Land {
+@:nullSafety(Strict) final class Land {
 
 	public static inline final USAGE: String = 'usage: dev land <branch> [-m <message>] [--no-battery] [--full] [--allow-blast] '
 		+ '[--allow <row>]... [--snapshot] [--rounds <n>] [--tokens <n>] [--resolve <path>#<key>=<ours|theirs|both>]... '

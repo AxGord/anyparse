@@ -23,5 +23,4 @@ package anyparse.grammar.haxe.query;
  * walker about it is now a compile error rather than a silently missing node.
  */
 @:build(anyparse.macro.Build.buildQueryWalker(anyparse.grammar.haxe.HxModule, anyparse.grammar.haxe.HaxeModuleSpanParser))
-@:nullSafety(Strict)
-class HaxeQueryWalker {}
+@:nullSafety(Strict) class HaxeQueryWalker {}

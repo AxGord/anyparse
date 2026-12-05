@@ -39,5 +39,4 @@ package anyparse.grammar.haxe;
 		anyparse.grammar.haxe.stmt.HxStatement.BlockStmt
 	]
 }))
-@:nullSafety(Strict)
-final class HaxeModuleTriviaParser {}
+@:nullSafety(Strict) final class HaxeModuleTriviaParser {}

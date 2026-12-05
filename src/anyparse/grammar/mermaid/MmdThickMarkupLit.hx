@@ -6,5 +6,4 @@ package anyparse.grammar.mermaid;
  */
 @:re('\"(?!`)[^\"]*\"|(?:[^=\\n\\r\"]|=(?!=))+')
 @:decode('anyparse.grammar.mermaid.MermaidText.decodeMarkup')
-@:encode('anyparse.grammar.mermaid.MermaidText.encodeMarkup')
-abstract MmdThickMarkupLit(String) from String to String {}
+@:encode('anyparse.grammar.mermaid.MermaidText.encodeMarkup') abstract MmdThickMarkupLit(String) from String to String {}

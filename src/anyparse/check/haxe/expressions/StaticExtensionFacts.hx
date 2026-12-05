@@ -51,8 +51,7 @@ private enum UsingSupply {
  * class, behind `@:forward` and conversions, and a basic type is an abstract. The table is the one the rule's oracle
  * reads (`FactsTypeOracle.forFix`), which holds every configuration.
  */
-@:nullSafety(Strict)
-final class StaticExtensionFacts {
+@:nullSafety(Strict) final class StaticExtensionFacts {
 
 	/** A bound on a typedef chain, which a structure-typed alias never ends. */
 	private static inline final MAX_ALIAS_HOPS: Int = 16;

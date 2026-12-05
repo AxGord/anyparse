@@ -13,8 +13,7 @@ import unit.cli.CliFixture;
  * `dev.BaseBranch.read`: the time a row gives a base branch is the branch's own work, counted from the moment its pool lease
  * is granted (it rewrites its progress file then), under a ceiling on the whole wait.
  */
-@:nullSafety(Strict)
-final class BaseBranchBudgetTest extends Test {
+@:nullSafety(Strict) final class BaseBranchBudgetTest extends Test {
 
 	private static inline final IDLE_MS: Int = 2000;
 	private static inline final ROW: String = 'budget-row';

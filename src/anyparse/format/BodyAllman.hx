@@ -20,8 +20,7 @@ import anyparse.core.Doc;
  * list both ways through a `Doc.BreakCommit`). The rewrite and the recogniser share one shape, which is why they live
  * together.
  */
-@:nullSafety(Strict)
-final class BodyAllman {
+@:nullSafety(Strict) final class BodyAllman {
 
 	/**
 	 * `layout` — the placement the body policy chose for a matching body that carries no forced hardline — with the

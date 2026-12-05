@@ -12,8 +12,7 @@ using StringTools;
  * form a subgroup that leads, one blank line below it the undocumented run follows, and a doc that also names the next
  * same-kind field keeps its member in the run (reported, never moved).
  */
-@:nullSafety(Strict)
-class MemberOrderDocumentedSubgroupTest extends Test {
+@:nullSafety(Strict) class MemberOrderDocumentedSubgroupTest extends Test {
 
 	/** An undocumented field, a blank, a documented one, a blank: what the writer's doc rule leaves a compact run as. */
 	private static final DOC_AFTER_RUN: String =

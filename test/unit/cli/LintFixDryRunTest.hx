@@ -11,8 +11,7 @@ import anyparse.query.ExitCode.EXIT_USAGE;
  *
  * The fixture is the `else if` chain whose cascade `LintFixFixedPointCliTest` already pins, so a dry run has real edits to show.
  */
-@:nullSafety(Strict)
-class LintFixDryRunTest extends Test {
+@:nullSafety(Strict) class LintFixDryRunTest extends Test {
 
 	private static final SOURCE: String = 'package p;\n\nclass C {\n\tpublic function f():Int {\n\t\tif (a)\n\t\t\treturn 1;\n'
 		+ '\t\telse if (b)\n\t\t\treturn 2;\n\t\telse\n\t\t\treturn 3;\n\t}\n}\n';

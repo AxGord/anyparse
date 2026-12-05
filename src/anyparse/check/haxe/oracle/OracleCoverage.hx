@@ -113,8 +113,7 @@ typedef CompiledArm = {
  * - **`size` counts every source the compile reads**, standard library and haxelibs
  *   included. It is a scale, not a project file count.
  */
-@:nullSafety(Strict)
-final class OracleCoverage implements CompiledSet {
+@:nullSafety(Strict) final class OracleCoverage implements CompiledSet {
 
 	/**
 	 * Spawn buffer for the probe, in bytes. Node's default is 1 MiB and a real project

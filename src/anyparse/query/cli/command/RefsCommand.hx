@@ -16,8 +16,7 @@ import anyparse.query.format.Text;
  * `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller
  * returns immediately.
  */
-@:nullSafety(Strict)
-typedef RefsOpts = {
+@:nullSafety(Strict) typedef RefsOpts = {
 	var lang: String;
 	var json: Bool;
 	var wantDecls: Bool;
@@ -48,8 +47,7 @@ typedef RefsOpts = {
  * parses any file holding ANY of them, so a name's candidate set can be WIDER
  * here. That only ever improves the suggestion in a nudge; no hit set moves.
  */
-@:nullSafety(Strict)
-typedef RefsBatch = {
+@:nullSafety(Strict) typedef RefsBatch = {
 	var name: String;
 	var entries: Array<{ file: String, source: String, hits: Array<RefHit> }>;
 	var memberAccesses: Int;
@@ -64,8 +62,7 @@ typedef RefsBatch = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class RefsCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class RefsCommand implements CliCommand implements LeadingQuery {
 
 	private static final CMD: String = 'refs';
 

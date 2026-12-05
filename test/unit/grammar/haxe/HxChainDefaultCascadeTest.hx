@@ -12,8 +12,7 @@ import utest.Test;
  * cascade instead of repacking its chain, and a chain whose only multi-line operand is the last one hugs it.
  * Every expected layout is also asserted as a fixed point.
  */
-@:nullSafety(Strict)
-final class HxChainDefaultCascadeTest extends Test {
+@:nullSafety(Strict) final class HxChainDefaultCascadeTest extends Test {
 
 	/** Tabs, 140 columns, and a condition wrap that opens the `(` of a condition that does not fit. */
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

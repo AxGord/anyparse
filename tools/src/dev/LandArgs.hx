@@ -8,8 +8,7 @@ import devkit.Args;
  * `Args.positionals` refuses an option not yet taken, so a read placed after it makes that option unknown. The options
  * a command line leaves out are null or empty.
  */
-@:nullSafety(Strict)
-final class LandArgs {
+@:nullSafety(Strict) final class LandArgs {
 
 	public final branch: String;
 	public final message: Null<String>;

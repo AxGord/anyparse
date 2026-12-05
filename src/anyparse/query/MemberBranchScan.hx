@@ -70,8 +70,7 @@ private typedef MemberRun = { var nodes: Array<QueryNode>; var certain: Bool; };
  * the one place this fold could lose it, so a caller's `join` must be the FAIL-CLOSED merge of its
  * own state — a carry any branch produces has to survive it.
  */
-@:nullSafety(Strict)
-final class MemberBranchScan {
+@:nullSafety(Strict) final class MemberBranchScan {
 
 	/**
 	 * The seams `fold` reads over one file — resolved once per file rather than per container.

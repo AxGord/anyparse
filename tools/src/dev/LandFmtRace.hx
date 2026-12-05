@@ -20,8 +20,7 @@ typedef BatteryRow = { final name: String; final label: String; final why: Strin
  * file lists of the landing: what the branch changed and what main changed since their merge base. A drifted file the branch did not
  * touch and main did is a race the author settles by syncing and rewriting it; every other red battery stays a plain failure.
  */
-@:nullSafety(Strict)
-final class LandFmtRace {
+@:nullSafety(Strict) final class LandFmtRace {
 
 	/** The reason the battery's `fmt` row gives when the one-pass list is not empty. */
 	public static final LISTED: String = 'fmt --list --one-pass is not empty';

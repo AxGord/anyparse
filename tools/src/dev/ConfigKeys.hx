@@ -14,8 +14,7 @@ typedef ConfigKey = { var name: String; var type: String; }
  * typedef, by name with their type spelled by simple names, read when the caller compiles. Kept apart from its consumer
  * because a macro types its whole class in the macro context, where a class built by `@:build` cannot load.
  */
-@:nullSafety(Strict)
-final class ConfigKeys {
+@:nullSafety(Strict) final class ConfigKeys {
 
 	/** The declared keys of `ApqLintConfig`, by name. */
 	public static macro function declared(): Expr {

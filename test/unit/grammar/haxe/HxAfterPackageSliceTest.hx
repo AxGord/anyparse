@@ -29,8 +29,7 @@ import utest.Test;
  * metadata, …) leave the captured-source separator unchanged — verified
  * via the no-package fixtures below.
  */
-@:nullSafety(Strict)
-class HxAfterPackageSliceTest extends Test {
+@:nullSafety(Strict) class HxAfterPackageSliceTest extends Test {
 
 	public function new(): Void {
 		super();

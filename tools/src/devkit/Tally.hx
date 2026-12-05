@@ -10,8 +10,7 @@ import sys.FileSystem;
  * with exclusive-create, so two claimants can never be handed the same number and no lock exists to be left behind.
  * Files below the claimed number are pruned; the highest one is the count.
  */
-@:nullSafety(Strict)
-final class Tally {
+@:nullSafety(Strict) final class Tally {
 
 	/** The error code of an exclusive create whose file exists. */
 	private static final EXISTS: String = 'EEXIST';

@@ -10,8 +10,7 @@ using StringTools;
  * the same claim is `dev jvm-portability --cpp` over `tools/data/portability`. Which literals of a class the rewrite
  * reaches is read off `CppLiteralGuardProbe`'s fixture, rewritten while the suite compiles.
  */
-@:nullSafety(Strict)
-final class CppLiteralGuardTest extends Test {
+@:nullSafety(Strict) final class CppLiteralGuardTest extends Test {
 
 	/** `CppLiteralGuardProbe`'s fixture after `rewriteFields`, printed while the suite compiled. */
 	private static final PROBE: { text: String, stranded: Array<String> } = CppLiteralGuardProbe.rewritten();

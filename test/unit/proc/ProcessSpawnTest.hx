@@ -17,8 +17,7 @@ using StringTools;
  * only `status` cannot tell "the build failed and here is why" from "there is no `haxe` on
  * this machine".
  */
-@:nullSafety(Strict)
-final class ProcessSpawnTest extends Test {
+@:nullSafety(Strict) final class ProcessSpawnTest extends Test {
 
 	/** Big enough that nothing this test runs can reach it. */
 	private static inline final ROOMY: Int = 8 * 1024 * 1024;

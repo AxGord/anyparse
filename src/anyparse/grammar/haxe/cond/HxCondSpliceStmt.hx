@@ -22,5 +22,4 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * stops before the orphan `else`), so every balanced `#if` statement
  * region keeps its structured representation.
  */
-@:peg
-typedef HxCondSpliceStmt = { var raw: HxCondSpliceRaw; var tail: HxStatement; }
+@:peg typedef HxCondSpliceStmt = { var raw: HxCondSpliceRaw; var tail: HxStatement; }

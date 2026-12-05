@@ -33,8 +33,7 @@ using StringTools;
  *    carries regex-only syntax (`\|`, `[^...]`, `(?:...)`, etc.) —
  *    previously misrouted to the dotted-access nudge.
  */
-@:nullSafety(Strict)
-class ApqHxqDxV10CliTest extends Test {
+@:nullSafety(Strict) class ApqHxqDxV10CliTest extends Test {
 
 	// --- #1: cases unwraps HxCasePatternBody.Plain (Slice 34) ---
 

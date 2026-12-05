@@ -9,8 +9,7 @@ import anyparse.grammar.haxe.HaxeModuleTriviaWriter;
  * arm of the cond-fit dispatch, writes the same bytes from a larger writer. So each row reads the generated code
  * itself — the js source of the `if` statement's rule method, the one rule that carries both shapes.
  */
-@:nullSafety(Strict)
-final class GeneratedWriterSharingTest extends Test {
+@:nullSafety(Strict) final class GeneratedWriterSharingTest extends Test {
 
 	/** The then-body, the else-body, and the else separator's own semicolon probe of the then-body. */
 	private static inline final MAX_STATEMENT_WRITES: Int = 3;

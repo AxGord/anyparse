@@ -13,8 +13,7 @@ using anyparse.util.Groups;
  * and `Selector` without any knowledge of which grammar produced the
  * tree.
  */
-@:nullSafety(Strict)
-final class Engine {
+@:nullSafety(Strict) final class Engine {
 
 	/**
 	 * Truncate `node` to `maxDepth`. Returns a copy where every node

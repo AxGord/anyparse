@@ -11,8 +11,7 @@ import sys.io.File;
  * line, and which written `.hx` files of the op's tree it lints. The nudge itself is the acceptance matrix's
  * (`dev lint-warn-probe`), which drives the installed hook end to end.
  */
-@:nullSafety(Strict)
-final class LintWarnTest extends Test {
+@:nullSafety(Strict) final class LintWarnTest extends Test {
 
 	/** An existing `.hx` of the tree that reports a finding on its first lint: `MutationArms`, which reads its arm tables as `Any`. */
 	private static inline final FIXTURE: String = 'test/testkit/MutationArms.hx';

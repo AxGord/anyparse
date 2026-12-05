@@ -67,9 +67,7 @@ typedef WrittenSupertypes = {
  * index is immutable after construction, so one build per instance is safe and nothing here is
  * process-scoped.
  */
-@:nullSafety(Strict)
-@:allow(anyparse.query.StructuralTypes)
-final class SubtypeGraph {
+@:nullSafety(Strict) @:allow(anyparse.query.StructuralTypes) final class SubtypeGraph {
 
 	/** The grammar kind an `abstract` declaration projects as. */
 	private static final ABSTRACT_DECL_KIND: String = 'AbstractDecl';

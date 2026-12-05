@@ -12,8 +12,7 @@ using StringTools;
  * gets its finding, with the edit declined without a compiler oracle and admitted, through
  * typecheck-and-revert, under one. Every other owner keeps the ordinary fix.
  */
-@:nullSafety(Strict)
-class PreferFinalMacroOwnerTest extends Test {
+@:nullSafety(Strict) class PreferFinalMacroOwnerTest extends Test {
 
 	/** A private field assigned only at its declaration, in a class a `@:build` macro reaches. */
 	private static inline final PRIVATE_BUILT: String =

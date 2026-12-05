@@ -24,8 +24,7 @@ import unit.cli.CliFixture;
  * does not. The risky edit (`prefer-inline` on `thin`) and the oracle-assisted one (`explicit-type`'s `:Int` on the same
  * method) live in another file the compiler never blames.
  */
-@:nullSafety(Strict)
-final class LintFixSafeRevertContinuesTest extends Test {
+@:nullSafety(Strict) final class LintFixSafeRevertContinuesTest extends Test {
 
 	#if (sys || nodejs)
 	private static final POINT: String = 'package geom;\n\nclass Point {\n\n\tpublic var x:Float = 0;\n\tpublic var y:Float = 0;\n\n'

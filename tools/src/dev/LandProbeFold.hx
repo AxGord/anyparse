@@ -28,8 +28,7 @@ typedef FoldStep = (repo: String, slice: String, note: String -> Void) -> Outcom
  * step runs before the background jobs of the landed commit start, which are dropped the moment the checked-out tip moves.
  * It never fails a land that has already advanced: whatever goes wrong skips the step and leaves the tree as it was.
  */
-@:nullSafety(Strict)
-final class LandProbeFold {
+@:nullSafety(Strict) final class LandProbeFold {
 
 	/** Rows over this count are left to `dev probe --row` by hand: the step holds the land lock while they run. */
 	public static inline final MAX_ROWS: Int = 40;

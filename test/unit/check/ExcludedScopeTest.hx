@@ -11,8 +11,7 @@ import anyparse.check.common.unused.UnusedPublicMember;
  * The `excludePaths` / `excludeTypes` keys every rule's `apq.json` entry takes (`ExcludedScope`): a file or a top-level type
  * a rule's config scopes out has no finding of that rule, wherever the rule reports from.
  */
-@:nullSafety(Strict)
-final class ExcludedScopeTest extends Test {
+@:nullSafety(Strict) final class ExcludedScopeTest extends Test {
 
 	private static inline final RULE: String = 'unused-public-member';
 	private static final CONSTANTS: String = 'package res;\n\nclass Consts {\n\tpublic static inline final zqxwvOne:String = "one";\n}\n';

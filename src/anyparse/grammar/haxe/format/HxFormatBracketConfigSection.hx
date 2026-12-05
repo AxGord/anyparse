@@ -19,8 +19,7 @@ package anyparse.grammar.haxe.format;
  * Combined `openingPolicy: "onlyAfter"` + `closingPolicy: "before"`
  * produces `[ 1 ]`. Defaults (absent keys) keep the tight `[1]` form.
  */
-@:peg
-typedef HxFormatBracketConfigSection = {
+@:peg typedef HxFormatBracketConfigSection = {
 
 	@:optional
 	var accessBrackets: HxFormatParenPolicySection;

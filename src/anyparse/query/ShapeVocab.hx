@@ -12,8 +12,7 @@ using anyparse.util.Groups;
  * spellings of one union drift (`NullFlow` once carried the Haxe loop kinds as a literal list beside the one read off the
  * grammar). Each answer is a fresh array holding each kind once, in seam order; a seam the grammar leaves unset adds nothing.
  */
-@:nullSafety(Strict)
-final class ShapeVocab {
+@:nullSafety(Strict) final class ShapeVocab {
 
 	/**
 	 * The loop STATEMENTS — `loopStatementKinds` (body last) and `doWhileLoopKinds` (body first), each once: every loop but

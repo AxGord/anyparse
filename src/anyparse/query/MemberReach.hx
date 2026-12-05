@@ -298,8 +298,7 @@ private typedef ReflectedNames = {
  * is ambiguous only where no fact says. A node every declaration of which lies in code no configured build compiles
  * runs nothing (`ReachLiveness.live`), however the walk came to it.
  */
-@:nullSafety(Strict)
-final class MemberReach {
+@:nullSafety(Strict) final class MemberReach {
 
 	/** How many library files the walk may add to the graph before it gives up on a proof, by default. */
 	public static inline final MAX_LIBRARY_FILES: Int = 600;

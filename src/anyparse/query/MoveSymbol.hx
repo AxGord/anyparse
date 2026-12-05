@@ -149,8 +149,7 @@ private enum MovePrep {
  * PURE: the CLI reads every scope file (cursor and destination included), passes them in
  * `scopeFiles`, and decides whether to write the returned rewrites.
  */
-@:nullSafety(Strict)
-final class MoveSymbol {
+@:nullSafety(Strict) final class MoveSymbol {
 
 	/**
 	 * The advisory appended to every successful move — the residual gaps a caller must check by

@@ -87,8 +87,7 @@ private typedef SetProject = {
  * fixed enum domain — an enum without constructor parameters, an `Int` enum abstract of literal values — is a bit set,
  * grown or not, and `--fix` respells it. A bit set is replaced by its own `add`, so a `final` binding keeps the plain advice.
  */
-@:nullSafety(Strict)
-final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class MapAsSet extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'map-as-set';
 

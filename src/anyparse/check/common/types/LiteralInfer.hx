@@ -37,8 +37,7 @@ typedef AnnotationSite = {
  * The same reason puts the type-NAME normalizer here (`normalizeWith`, `printerFor`, `admissibleLocal`): `explicit-type`,
  * `explicit-local-type` and the `avoid-dynamic` bag arm must not each decide on their own what a compiler-named type may be written as.
  */
-@:nullSafety(Strict)
-final class LiteralInfer {
+@:nullSafety(Strict) final class LiteralInfer {
 
 	/**
 	 * The type source to annotate for `init` when its type is statically certain, else

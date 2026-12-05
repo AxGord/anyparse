@@ -15,8 +15,7 @@ using Lambda;
  * options. A test fixture
  * applies `of` to the document it loads, and the typed-options rewrite reads a constant document through it and emits `keep`.
  */
-@:nullSafety(Strict)
-final class HxListsKeepSource {
+@:nullSafety(Strict) final class HxListsKeepSource {
 
 	/** The `wrapping` sections whose list wraps by width unless told to keep the source break. */
 	private static final SECTIONS: Array<String> = ['objectLiteral', 'arrayWrap', 'mapWrap', 'anonType'];

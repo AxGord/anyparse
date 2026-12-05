@@ -3,8 +3,7 @@ package unit.runtime;
 import anyparse.runtime.SortedOffsets;
 
 /** `SortedOffsets.firstIn`: the smallest offset inside a half-open range, both bounds honoured. */
-@:nullSafety(Strict)
-final class SortedOffsetsTest extends Test {
+@:nullSafety(Strict) final class SortedOffsetsTest extends Test {
 
 	private static final OFFSETS: Array<Int> = [3, 10, 17, 40];
 

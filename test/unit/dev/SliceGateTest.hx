@@ -49,8 +49,7 @@ private typedef GateRan = {
 private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 
 /** `dev.SliceGate`: where a gate's and a branch's threads come from, and what its branches hold between them. */
-@:nullSafety(Strict)
-final class SliceGateTest extends Test {
+@:nullSafety(Strict) final class SliceGateTest extends Test {
 
 	/** A `wf-run` that answers its status with a budget of eight and runs any other command as it is. */
 	private static inline final FAKE_WF_RUN: String = '#!/bin/sh\nif [ "$$1" = "--status" ]; then\n'

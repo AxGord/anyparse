@@ -11,8 +11,7 @@ import anyparse.query.SymbolIndex;
  * a dead one — a rebuilt index answers the same questions — so each test asserts the MECHANISM: the
  * same instance comes back for the same set, a fresh one for a set that changed.
  */
-@:nullSafety(Strict)
-class IndexScopeTest extends Test {
+@:nullSafety(Strict) class IndexScopeTest extends Test {
 
 	private static final A: { file: String, source: String } = { file: 'p/A.hx', source: 'package p;\nclass A {}' };
 	private static final B: { file: String, source: String } = { file: 'p/B.hx', source: 'package p;\nclass B extends A {}' };

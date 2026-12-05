@@ -16,8 +16,7 @@ import anyparse.query.TypeNameBinding;
  * known. The rule adds its own declines: a dotted path, a type parameter declared anywhere in the file, a name that does not
  * start with a capital, and macro-reification subtrees (`RefShape.opaqueKinds`).
  */
-@:nullSafety(Strict)
-final class UnresolvedTypeName extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class UnresolvedTypeName extends RuleBase implements NoAutofix {
 
 	private static inline final RULE_ID: String = 'unresolved-type-name';
 

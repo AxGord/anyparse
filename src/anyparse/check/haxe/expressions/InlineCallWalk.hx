@@ -5,8 +5,7 @@ package anyparse.check.haxe.expressions;
  * short-circuit operand": the inline functions declared so far, per enclosing function, and the calls to them found there.
  * A function literal is its own method, so the operand reading stops at it.
  */
-@:nullSafety(Strict)
-final class InlineCallWalk {
+@:nullSafety(Strict) final class InlineCallWalk {
 
 	private final _scopes: Array<Map<String, Bool>> = [];
 	private final _shape: RefShape;

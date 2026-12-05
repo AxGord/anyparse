@@ -19,8 +19,7 @@ using Lambda;
  * `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller
  * returns immediately.
  */
-@:nullSafety(Strict)
-typedef MentionsOpts = {
+@:nullSafety(Strict) typedef MentionsOpts = {
 	var lang: String;
 	var flat: Bool;
 	var limit: Int;
@@ -38,8 +37,7 @@ typedef MentionsOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class MentionsCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class MentionsCommand implements CliCommand implements LeadingQuery {
 
 	private static final CMD: String = 'mentions';
 

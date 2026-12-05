@@ -10,8 +10,7 @@ import anyparse.query.ReachLiveness.ReachBuilds;
  * The one answer to "how does a run's probe of the builds pair with their stored record": the key is taken before the
  * compiles begin and the builds are stored under it when they are read, so a tree that moved meanwhile stores nothing.
  */
-@:nullSafety(Strict)
-final class ReachBuildsRun implements StartedProbe<ReachBuilds> {
+@:nullSafety(Strict) final class ReachBuildsRun implements StartedProbe<ReachBuilds> {
 
 	/** The define probe compiling. */
 	public final probe: DefinesProbe;

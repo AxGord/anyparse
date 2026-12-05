@@ -4,8 +4,7 @@ import anyparse.query.Cli;
 import unit.cli.CliFixture;
 
 /** The devkit tests' own folder keeps no `using` that `hoist-common-import` says belongs in its `import.hx`. */
-@:nullSafety(Strict)
-final class DevkitAmbientImportsTest extends Test {
+@:nullSafety(Strict) final class DevkitAmbientImportsTest extends Test {
 
 	private static inline final DIR: String = 'test/unit/devkit';
 

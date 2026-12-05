@@ -9,8 +9,7 @@ import anyparse.query.SymbolIndex;
  * at class load), while js compiles it fine, so only a jvm build shows it. The function is matched by name within the
  * enclosing function; the literal is the grammar's `RefShape.objectLiteralKind`.
  */
-@:nullSafety(Strict)
-final class JvmShortCircuitInlineLocalFn extends HaxeRule implements NoAutofix {
+@:nullSafety(Strict) final class JvmShortCircuitInlineLocalFn extends HaxeRule implements NoAutofix {
 
 	public static inline final RULE_ID: String = 'jvm-short-circuit-inline-local-fn';
 

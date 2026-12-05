@@ -3,8 +3,7 @@ package unit.cli;
 import anyparse.query.Cli;
 
 /** `remove-element` says which comments still name the element it removed, as `remove-member` does. */
-@:nullSafety(Strict)
-class ApqRemoveElementCommentCliTest extends Test {
+@:nullSafety(Strict) class ApqRemoveElementCommentCliTest extends Test {
 
 	private static final SOURCE: String = 'package a;\n\nclass C {\n\n\t/** The helper. */\n\tpublic function zq():Void {}\n\n'
 		+ '\t// calls zq once\n\tpublic function g():Void {}\n\n}\n';

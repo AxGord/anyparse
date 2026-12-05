@@ -11,8 +11,7 @@ using StringTools;
  * `SiblingShare` over hand-built Docs: `decide` leaves no slot behind, whatever the slots voted, and it reads a vote
  * by its band, so no other number in a width slot can be taken for one.
  */
-@:nullSafety(Strict)
-class SiblingShareTest extends Test {
+@:nullSafety(Strict) class SiblingShareTest extends Test {
 
 	private static inline final WIDTH: Int = 40;
 	private static inline final NO_WIDTH: Int = -1;

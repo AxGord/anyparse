@@ -8,8 +8,7 @@ package anyparse.query;
  *
  * Macro code reads this class, so it holds no parser: only names and selectors.
  */
-@:nullSafety(Strict)
-final class ArmTypePath {
+@:nullSafety(Strict) final class ArmTypePath {
 
 	/** The node kind a sub-module type's declaration projects as. */
 	public static inline final SUB_KIND: String = 'ClassForm';

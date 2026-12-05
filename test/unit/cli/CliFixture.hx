@@ -23,8 +23,7 @@ typedef CliRun = { final code: Int; final out: String; }
  * runs on a normal failing assertion; a hard process kill skips it —
  * the temp-dir location is what keeps that case harmless).
  */
-@:nullSafety(Strict)
-final class CliFixture {
+@:nullSafety(Strict) final class CliFixture {
 
 	private static var counter: Int = 0;
 

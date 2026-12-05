@@ -11,9 +11,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev.GateLint`: how long one lint of the infra4 row may run, counted from its lease grant, before it is killed, and how a kill reads. */
-@:nullSafety(Strict)
-@:access(dev.GateLint)
-final class Infra4LintLimitTest extends Test {
+@:nullSafety(Strict) @:access(dev.GateLint) final class Infra4LintLimitTest extends Test {
 
 	/** What the process driver grants a leased job that names no limit of its own: ten minutes from the grant. */
 	private static inline final DRIVER_DEFAULT_MS: Int = 10 * 60 * 1000;

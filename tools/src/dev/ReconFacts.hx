@@ -44,8 +44,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
  * a `route:` line. The exit code is the route: 0 full, 10 update, 11 skip, 12 refused (another recon of the line runs), 2 unreadable.
  * A skip or a refusal prints only the reason and leaves facts.md as it was.
  */
-@:nullSafety(Strict)
-final class ReconFacts {
+@:nullSafety(Strict) final class ReconFacts {
 
 	public static inline final USAGE: String =
 		'usage: dev recon-facts <ID> <worktree> [--queue <file>] [--engine <apq.js>] [--holder <token>]';

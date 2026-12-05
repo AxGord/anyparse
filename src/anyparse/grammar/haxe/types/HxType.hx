@@ -49,8 +49,7 @@ import anyparse.grammar.haxe.lit.HxWordLit;
  * `@:memo`: that rollback re-parses the parenthesised type, so without the per-position memo on
  * the atom a nest of `(` costs `2^depth` (see `HxExpr`).
  */
-@:peg
-@:memo
+@:peg @:memo
 @:fmt(preWrite(anyparse.grammar.haxe.query.HaxeTypeRewrites.arrowFnOldStyleRewrite))
 enum HxType {
 

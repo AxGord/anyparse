@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.cond.HxConditionalInline;
  * Layout weight: a bare or call metadata weighs its heaviest argument, at least 1; a raw or conditional one, which
  * the writer copies whole, weighs 3 as a part of a line, and nested inside an expression only by what it holds.
  */
-@:peg
-enum HxMetadata {
+@:peg enum HxMetadata {
 
 	@:kw('#if')
 	@:trail('#end')

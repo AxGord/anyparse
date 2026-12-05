@@ -20,8 +20,7 @@ using StringTools;
  * pass that may decline, and declining a prose comment that happens to start like a directive costs one line left
  * where it was.
  */
-@:nullSafety(Strict)
-final class CommentDirective {
+@:nullSafety(Strict) final class CommentDirective {
 
 	private static final DIRECTIVE_PREFIXES: Array<String> = ['noqa', 'checkstyle:', '@formatter:', '#region', '#endregion'];
 

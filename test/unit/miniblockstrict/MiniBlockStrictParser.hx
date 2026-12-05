@@ -5,5 +5,4 @@ package unit.miniblockstrict;
  * `MiniBlockStrict`.
  */
 @:build(anyparse.macro.Build.buildParser(unit.miniblockstrict.MiniBlockStrict))
-@:nullSafety(Strict)
-class MiniBlockStrictParser {}
+@:nullSafety(Strict) class MiniBlockStrictParser {}

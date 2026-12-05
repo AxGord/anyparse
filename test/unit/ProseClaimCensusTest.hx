@@ -30,8 +30,7 @@ import utest.Test;
  * `BASELINE` is the one exception and it is not a discrimination: it is a
  * snapshot, and it is named as one.
  */
-@:nullSafety(Strict)
-final class ProseClaimCensusTest extends Test {
+@:nullSafety(Strict) final class ProseClaimCensusTest extends Test {
 
 	/** A sentence in the shape a slice writes when it names the arm that breaks a fixture. */
 	private static final ARM_SENTENCE: String = 'Killed by arm M3 (head-is-p/i/u forced false).';

@@ -13,8 +13,7 @@ import utest.Test;
  * close `)` lands on its own line, coupled to the same residual decision.
  * Identifiers are fully synthetic and bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-final class HxArrowResidualLineWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxArrowResidualLineWrapSliceTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

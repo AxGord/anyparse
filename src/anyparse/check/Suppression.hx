@@ -41,8 +41,7 @@ typedef NoqaRead = { final rules: Null<Array<String>>; final malformed: Null<Str
  * Applies inline suppression directives (`noqa` lines and `CHECKSTYLE:OFF`/`ON` regions) to a finding set: `apply` returns the violations
  * minus every one silenced by a directive in its own file. A finding whose file source is unavailable, or whose span is null, is kept.
  */
-@:nullSafety(Strict)
-final class Suppression {
+@:nullSafety(Strict) final class Suppression {
 
 	/** What may open the reason that follows a `noqa` rule list. */
 	private static final REASON_SEPARATORS: Array<String> = ['—', '–', '-', ':', '('];

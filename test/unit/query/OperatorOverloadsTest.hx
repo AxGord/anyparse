@@ -11,8 +11,7 @@ import unit.CheckFixture;
  * `docs/decisions.md`): the left operand's abstract first, then the right one's, the overloads in declaration order, the
  * first one taking the operands binding — and no answer for anything not decided.
  */
-@:nullSafety(Strict)
-class OperatorOverloadsTest extends Test {
+@:nullSafety(Strict) class OperatorOverloadsTest extends Test {
 
 	/** Abstracts overloading `-` and `*` in each of the shapes the walk decides, and in shapes it leaves undecided. */
 	private static final FIXTURE: String = 'package p;\n\nabstract U(Int) from Int to Float {\n'

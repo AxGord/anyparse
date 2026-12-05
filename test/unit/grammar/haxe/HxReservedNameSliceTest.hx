@@ -16,8 +16,7 @@ import utest.Test;
  * the constructor's name `new`, a field access (`haxe.macro.Context`), an interpolated `'$this'`. `super` is not
  * reserved — Haxe parses `final super = 1;` and only refuses its use as a value.
  */
-@:nullSafety(Strict)
-final class HxReservedNameSliceTest extends Test {
+@:nullSafety(Strict) final class HxReservedNameSliceTest extends Test {
 
 	/** Every word Haxe 4.3 reserves but `operator` and `overload` (its lexer's keyword table), each refused as a local's name on 4.3.7. */
 	private static final RESERVED: Array<String> = [

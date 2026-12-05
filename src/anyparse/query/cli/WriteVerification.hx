@@ -31,8 +31,7 @@ typedef BuildAnswer = { final oracle: OracleConfig; final outcome: Null<OracleOu
  * only for a run that created or deleted a file, and for any write under `--verify`: a compile of every build costs more
  * than most in-place edits are worth.
  */
-@:nullSafety(Strict)
-final class WriteVerification {
+@:nullSafety(Strict) final class WriteVerification {
 
 	/** The flag that tells a write command to skip the check; the dispatcher strips it. */
 	public static final OPT_OUT: String = '--no-verify';

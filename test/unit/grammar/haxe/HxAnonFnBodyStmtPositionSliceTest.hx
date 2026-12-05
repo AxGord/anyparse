@@ -25,8 +25,7 @@ import utest.Test;
  * Config mirrors the client's hxformat.json: `ifBody:fitLine`,
  * `expressionIf:next`. Trivia pair (matches `hxq fmt`).
  */
-@:nullSafety(Strict)
-final class HxAnonFnBodyStmtPositionSliceTest extends Test {
+@:nullSafety(Strict) final class HxAnonFnBodyStmtPositionSliceTest extends Test {
 
 	public function new(): Void {
 		super();

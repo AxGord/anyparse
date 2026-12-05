@@ -27,8 +27,7 @@ private typedef Proofs = {
  * when it is PROVEN so. A call written in the stretch is the caller's question (`CallGraph`'s spans); here only an argument
  * of a call that opens before the stretch ends is asked, since its conversion runs ahead of the stretch's end.
  */
-@:nullSafety(Strict)
-final class UnseenCalls {
+@:nullSafety(Strict) final class UnseenCalls {
 
 	private final _tree: QueryNode;
 	private final _shape: RefShape;

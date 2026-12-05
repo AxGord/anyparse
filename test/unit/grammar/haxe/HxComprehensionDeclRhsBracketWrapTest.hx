@@ -43,8 +43,7 @@ import utest.Test;
  * precondition); the gate-1 disarm is config-independent. Identifiers are
  * synthetic; the shapes are anonymised from a real project tree.
  */
-@:nullSafety(Strict)
-final class HxComprehensionDeclRhsBracketWrapTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionDeclRhsBracketWrapTest extends Test {
 
 	/**
 	 * Project-shaped config: tab indent, maxLineLength 140, `ifBody` fitLine,

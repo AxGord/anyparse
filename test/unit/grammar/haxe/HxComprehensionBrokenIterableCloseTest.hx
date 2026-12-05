@@ -8,8 +8,7 @@ import utest.Test;
  * line: a `{ … }` body glued to the head's `)` lets the `]` ride its `}`, because the `}` is back at container indent.
  * A body pushed to a continuation line, and a head too wide for the bracket line, keep the close on its own line.
  */
-@:nullSafety(Strict)
-final class HxComprehensionBrokenIterableCloseTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionBrokenIterableCloseTest extends Test {
 
 	private static final CONFIG_HEAD: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": ';
 	private static final CONFIG_TAIL: String = ', "comprehensionCuddledOpen": true}, "whitespace": {"bracketConfig": {'

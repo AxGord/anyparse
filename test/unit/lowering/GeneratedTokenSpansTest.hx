@@ -14,8 +14,7 @@ import unit.minilex.MiniLexScan;
  * `[a-z]+`, its regions `@ … @` and `<# … #>`. A Haxe `[` is nothing there, so a reader that knew Haxe's
  * punctuation would answer it; this one reads it as an `Unknown` character.
  */
-@:nullSafety(Strict)
-final class GeneratedTokenSpansTest extends Test {
+@:nullSafety(Strict) final class GeneratedTokenSpansTest extends Test {
 
 	/** MiniLex's own literals, word, string and comment are its tokens; Haxe's brackets are unknown characters. */
 	@:pin('control')

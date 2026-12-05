@@ -1,10 +1,7 @@
 package dev;
 
 /** What every process of one battery run reads: the run's options and what the driver decided before the branches forked. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef BatteryPlan = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef BatteryPlan = {
 
 	var repo: String;
 	var work: String;

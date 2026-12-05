@@ -38,8 +38,7 @@ class Dflt<T = String> {
 
 }
 
-@:generic
-class Gen<T> {
+@:generic class Gen<T> {
 
 	public function new() {}
 

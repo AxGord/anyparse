@@ -16,8 +16,7 @@ import utest.Test;
  * glue on both sides. Identifiers are fully synthetic and bear no relation to any
  * downstream code.
  */
-@:nullSafety(Strict)
-final class HxParenValueIfOpenWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxParenValueIfOpenWrapSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140'
 		+ ', "expressionWrapping": {"defaultWrap": "fillLineWithLeadingBreak"'

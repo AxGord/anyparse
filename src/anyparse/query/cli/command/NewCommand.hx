@@ -21,8 +21,7 @@ import sys.FileSystem;
  * / `iface` / `underlying` / `extendsList` / `fields` / bodies), the target `path`, and `write` /
  * `open` flags. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef NewOpts = {
+@:nullSafety(Strict) typedef NewOpts = {
 	var lang: String;
 	var write: Bool;
 	var asClass: Bool;
@@ -51,8 +50,7 @@ typedef NewOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class NewCommand implements CliCommand {
+@:nullSafety(Strict) final class NewCommand implements CliCommand {
 
 	public function new() {}
 

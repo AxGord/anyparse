@@ -40,8 +40,7 @@ using StringTools;
  * soundness of every claim above rests on `RegexFirstBytesTest`, and a test
  * runs on the js target. Nothing here touches `haxe.macro`.
  */
-@:nullSafety(Strict)
-final class RegexFirstBytes {
+@:nullSafety(Strict) final class RegexFirstBytes {
 
 	/**
 	 * Highest code an answer may contain — see the class doc. Above it the

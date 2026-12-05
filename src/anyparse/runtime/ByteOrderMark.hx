@@ -4,8 +4,7 @@ package anyparse.runtime;
  * The byte-order mark a text file may open with. A generated parser skips it as whitespace, so no
  * AST holds it and no writer emits it: whoever turns a source into written text carries it over.
  */
-@:nullSafety(Strict)
-final class ByteOrderMark {
+@:nullSafety(Strict) final class ByteOrderMark {
 
 	/** The mark's code point. */
 	public static inline final CODE: Int = 0xFEFF;

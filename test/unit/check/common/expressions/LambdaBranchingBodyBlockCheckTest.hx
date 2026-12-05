@@ -16,8 +16,7 @@ import anyparse.query.CanonicalEdit;
  *
  * Identifiers are fully synthetic and bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-class LambdaBranchingBodyBlockCheckTest extends Test {
+@:nullSafety(Strict) class LambdaBranchingBodyBlockCheckTest extends Test {
 
 	/** An `if`/`else` body with no block is flagged. */
 	public function testIfElseBodyFlagged(): Void {

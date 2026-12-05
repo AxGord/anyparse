@@ -95,8 +95,7 @@ private typedef Body = { final nodes: Array<QueryNode>; final from: Int; final t
  * document-earliest in `fix`, and the loser fires cleanly on the next pass. After a
  * fix the surviving arm has no duplicate neighbour left, so the pass converges.
  */
-@:nullSafety(Strict)
-final class RedundantCaseBody extends RuleBase {
+@:nullSafety(Strict) final class RedundantCaseBody extends RuleBase {
 
 	/** What separates two alternatives of one label — the writer re-canonicalises the spacing. */
 	private static final ALTERNATIVE_SEPARATOR: String = ', ';

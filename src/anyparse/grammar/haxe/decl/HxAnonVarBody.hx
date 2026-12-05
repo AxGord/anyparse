@@ -33,8 +33,7 @@ package anyparse.grammar.haxe.decl;
  * mechanism to the existing `HxAnonFieldBody`-wrapped short-form
  * `?name:Type` (`HxAnonField.Optional`).
  */
-@:peg
-enum HxAnonVarBody {
+@:peg enum HxAnonVarBody {
 
 	@:lead('?')
 	Optional(decl: HxVarDecl);

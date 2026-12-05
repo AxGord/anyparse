@@ -15,8 +15,7 @@ import utest.Test;
  * `devkit.NarrowBuild`'s define registers exactly the classes it lists, in that order, and holds none of the views a
  * full build derives from the whole tree; a name that is no test class stops the build.
  */
-@:nullSafety(Strict)
-final class TestDiscoveryNarrowTest extends Test {
+@:nullSafety(Strict) final class TestDiscoveryNarrowTest extends Test {
 
 	/** A test class that needs none of the harness beyond the runner, so the build stays small. */
 	private static final FIRST: String = 'unit.devkit.NarrowBuildTest';

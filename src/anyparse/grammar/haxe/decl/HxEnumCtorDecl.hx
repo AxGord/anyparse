@@ -33,8 +33,7 @@ import anyparse.grammar.haxe.types.HxTypeParamDecl;
  * The trailing semicolon is NOT on this typedef — it lives on the
  * `HxEnumCtor.ParamCtor` enum branch via `@:trail(';')`.
  */
-@:peg
-typedef HxEnumCtorDecl = {
+@:peg typedef HxEnumCtorDecl = {
 
 	var name: HxIdentLit;
 

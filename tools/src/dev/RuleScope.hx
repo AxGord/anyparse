@@ -22,8 +22,7 @@ using StringTools;
  * `src/anyparse/check` and within a few rules, or null — the whole tree — for anything else. The `infra4` row then compares only those
  * rules, and `dev rule-scope <tree>` prints the same answer.
  */
-@:nullSafety(Strict)
-final class RuleScope {
+@:nullSafety(Strict) final class RuleScope {
 
 	public static inline final USAGE: String = 'usage: dev rule-scope <tree> [--base <rev>]';
 

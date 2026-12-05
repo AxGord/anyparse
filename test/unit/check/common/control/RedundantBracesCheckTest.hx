@@ -11,8 +11,7 @@ import anyparse.check.common.control.RedundantBraces;
  * following `else` they keep off an inner `if`, a binding they scope, a terminator the statement lacks, a comment they
  * enclose - and the symmetry contract with `asymmetric-branch-braces`, which a mixed chain belongs to.
  */
-@:nullSafety(Strict)
-class RedundantBracesCheckTest extends Test {
+@:nullSafety(Strict) class RedundantBracesCheckTest extends Test {
 
 	public function testAnAllBracedChainIsFlagged(): Void {
 		final src: String = wrap('if (a) {\n\t\t\tp();\n\t\t} else if (b) {\n\t\t\tq();\n\t\t} else {\n\t\t\tr();\n\t\t}');

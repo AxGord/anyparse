@@ -9,5 +9,4 @@ package anyparse.grammar.sexpr;
  * ShapeBuilder when this terminal is referenced from an `@:peg` enum —
  * the writer half of the pipeline does not use it.
  */
-@:re('[^\\s()"]+')
-abstract SAtomLit(String) from String to String {}
+@:re('[^\\s()"]+') abstract SAtomLit(String) from String to String {}

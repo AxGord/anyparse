@@ -70,8 +70,7 @@ private typedef RunState = {
  * Warning, never the Info fix; a build macro or a library writing the field by name stores it where no text shows; an
  * object printed without a call naming it — `trace(o)`, a `$o` interpolation — still shows the field the fix removes.
  */
-@:nullSafety(Strict)
-final class UnstoredProperty extends RuleBase implements RiskyFix {
+@:nullSafety(Strict) final class UnstoredProperty extends RuleBase implements RiskyFix {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'unstored-property';

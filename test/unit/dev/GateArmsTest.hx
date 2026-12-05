@@ -16,8 +16,7 @@ import unit.cli.CliFixture;
 using StringTools;
 
 /** The arms row of a slice gate: which arms get the kill run, which only have to still apply, and whose a survivor is. */
-@:nullSafety(Strict)
-final class GateArmsTest extends Test {
+@:nullSafety(Strict) final class GateArmsTest extends Test {
 
 	/**
 	 * Stands in for `dev.js`. `--apply-only`: only M-OK's cut applies. Otherwise M-OWN survives only where the tree holds the slice,

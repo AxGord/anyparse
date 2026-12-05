@@ -25,8 +25,7 @@ import unit.miniblock.MiniBlockWriter;
  * migration that deletes per-stmt `@:trailOpt(';')` and the
  * `stmtExprNoSemi` carve-outs is Session 3+ work.
  */
-@:nullSafety(Strict)
-class StarBlockEndedTest extends Test {
+@:nullSafety(Strict) class StarBlockEndedTest extends Test {
 
 	public function new(): Void {
 		super();

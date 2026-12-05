@@ -14,5 +14,4 @@ package anyparse.grammar.haxe;
  * on the next compile.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.decl.HxClassDecl))
-@:nullSafety(Strict)
-class HaxeParser {}
+@:nullSafety(Strict) class HaxeParser {}

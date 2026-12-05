@@ -39,7 +39,5 @@ package anyparse.grammar.haxe.cond;
  * a region with a complete inner conditional falls through to the other conditional ctors.
  * `@:rawString` — byte-exact round-trip through `_dt(value)`, no unescape pass.
  */
-@:re('(?:(?![{}]|#if|#end)[\\s\\S])*\\}(?:(?!\\{|#if|#end)[\\s\\S])*?(?=\\s*\\{)')
-@:rawString
-@:condRegionRaw
+@:re('(?:(?![{}]|#if|#end)[\\s\\S])*\\}(?:(?!\\{|#if|#end)[\\s\\S])*?(?=\\s*\\{)') @:rawString @:condRegionRaw
 abstract HxCondBlockTailRaw(String) from String to String {}

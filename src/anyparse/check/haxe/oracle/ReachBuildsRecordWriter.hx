@@ -4,5 +4,4 @@ package anyparse.check.haxe.oracle;
 @:build(anyparse.macro.Build.buildWriter(
 	anyparse.check.haxe.oracle.ReachBuildsRecord, anyparse.check.haxe.oracle.ReachBuildsRecordWriteOptions
 ))
-@:nullSafety(Strict)
-class ReachBuildsRecordWriter {}
+@:nullSafety(Strict) class ReachBuildsRecordWriter {}

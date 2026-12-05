@@ -152,8 +152,7 @@ typedef CaseRunContext = {
  * Grammar-agnostic: every kind arrives through `CaseSeams`, resolved once per run by
  * `seamsOf`, and a grammar leaving a required kind unset makes both rules a no-op.
  */
-@:nullSafety(Strict)
-final class CasePatternScan {
+@:nullSafety(Strict) final class CasePatternScan {
 
 	/**
 	 * Whether `name` opens with an uppercase ASCII letter — the family spelling of a constructor reference. Public

@@ -15,9 +15,7 @@ using Lambda;
  * local function, a lambda — registered as a node, or folded into the node an earlier declaration of it made, with
  * what its declaration says about its type parameters, bounds and return type.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.CallGraph)
-final class CallGraphNodes {
+@:nullSafety(Strict) @:access(anyparse.query.CallGraph) final class CallGraphNodes {
 
 	/** Register the function-like declarations of `entry` as nodes of `g`. */
 	public static function collect(g: CallGraph, entry: ParsedEntry): Void {

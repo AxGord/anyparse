@@ -48,8 +48,7 @@ private typedef Ctx = {
  * `hasSetter = false`, which would treat a real setter as absent - so the rule is
  * meaningful only where write accessors are reported.
  */
-@:nullSafety(Strict)
-final class RedundantBypassAccessor extends RuleBase {
+@:nullSafety(Strict) final class RedundantBypassAccessor extends RuleBase {
 
 	private static final BYPASS_META: String = '@:bypassAccessor';
 

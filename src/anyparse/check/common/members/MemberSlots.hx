@@ -129,8 +129,7 @@ enum abstract MemberRank(Int) {
  * Split out of `MemberOrder`, which keeps the questions asked OF the collected slots
  * (are they in order, is reordering safe, how are they spaced, how is the region rebuilt).
  */
-@:nullSafety(Strict)
-final class MemberSlots {
+@:nullSafety(Strict) final class MemberSlots {
 
 	/** The branch a member sits in - 0 for an unconditional member or for the then-branch of a construct. */
 	public static inline function branchIndexOf(m: OrderedMember): Int {

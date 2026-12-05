@@ -41,9 +41,7 @@ using StringTools;
  * field declares must be refused (the fail-open direction). Neither half is a list this class
  * spells, so the grammar growing a spelling moves both.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.MemberKinds)
-@:access(anyparse.grammar.haxe.query.HaxeStringFoldSupport)
+@:nullSafety(Strict) @:access(anyparse.query.MemberKinds) @:access(anyparse.grammar.haxe.query.HaxeStringFoldSupport)
 class LiteralClassificationTest extends Test {
 
 	/** The Haxe grammar's own vocabulary — the declaration under test. */

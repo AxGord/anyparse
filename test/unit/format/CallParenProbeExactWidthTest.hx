@@ -7,8 +7,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * stays flat while its line, what follows the call on it included, is at most `maxLineLength` wide, and opens its
  * parens one column past it.
  */
-@:nullSafety(Strict)
-final class CallParenProbeExactWidthTest extends Test {
+@:nullSafety(Strict) final class CallParenProbeExactWidthTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", '

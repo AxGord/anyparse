@@ -6,10 +6,7 @@ package anyparse.query.format.json;
  * sees, the `parent` holding it (absent at the top level), and whether it lies outside the scanned
  * scope (`external`) or is one the query asked about (`focus`).
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef CodeGraphNodeJson = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef CodeGraphNodeJson = {
 
 	var id: String;
 	var level: String;

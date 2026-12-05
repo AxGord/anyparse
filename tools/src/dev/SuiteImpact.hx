@@ -25,8 +25,7 @@ using StringTools;
  * The text dependencies among the sources of one tree, indexed once: the files each dotted path occurs in and the files of
  * each package, so a closure costs a lookup per module, not a scan.
  */
-@:nullSafety(Strict)
-private final class ImpactGraph {
+@:nullSafety(Strict) private final class ImpactGraph {
 
 	private static inline final TOUCHED: Int = -1;
 	private static final AMBIENT: String = 'import.hx';
@@ -235,8 +234,7 @@ enum SuiteScope {
  * import, a qualified path, a simple name in its package or one below, a build output that runs it) and the test classes among them run;
  * a touch no text dependency bounds runs every class.
  */
-@:nullSafety(Strict)
-final class SuiteImpact {
+@:nullSafety(Strict) final class SuiteImpact {
 
 	public static inline final USAGE: String =
 		'usage: dev suite-impact [<base>[..<tip>]] [--list | --why <class>] [--repo <dir>] | --census <N> [--weights <tsv>] [--repo <dir>] | --arm-census [--repo <dir>]';

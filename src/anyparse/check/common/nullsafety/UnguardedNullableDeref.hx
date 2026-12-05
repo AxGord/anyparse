@@ -70,8 +70,7 @@ private typedef Ctx = { var ident: String; var soleChildKinds: Array<String>; va
  * earns the stronger signal the point-wise `Info` twin cannot. Report-only: a possible
  * null dereference has no single mechanical fix.
  */
-@:nullSafety(Strict)
-final class UnguardedNullableDeref extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class UnguardedNullableDeref extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super(

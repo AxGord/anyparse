@@ -21,8 +21,7 @@ import utest.Test;
  * `1` matches the fork; `0` strips every blank line; `-1` disables
  * the cap entirely.
  */
-@:nullSafety(Strict)
-class HxMaxAnywhereInFileSliceTest extends Test {
+@:nullSafety(Strict) class HxMaxAnywhereInFileSliceTest extends Test {
 
 	public function new(): Void {
 		super();

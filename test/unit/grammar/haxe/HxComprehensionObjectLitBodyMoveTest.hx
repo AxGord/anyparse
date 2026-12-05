@@ -10,8 +10,7 @@ import utest.Test;
  * moves one indent below the head before the head's own call wraps, for `for` and `while` alike; a literal that fits
  * beside the head stays there, and a head that alone overflows still wraps its call.
  */
-@:nullSafety(Strict)
-final class HxComprehensionObjectLitBodyMoveTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionObjectLitBodyMoveTest extends Test {
 
 	private static final LITERAL: String =
 		"{span: c.removeSpan, text: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', other: c.otherrrrrrrrrrrrrrrrr}";

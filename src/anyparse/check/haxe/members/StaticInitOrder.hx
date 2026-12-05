@@ -21,8 +21,7 @@ import anyparse.query.SymbolIndex;
  * word (`MemberInitDeps.firstEarlyRead`): a string, a comment, an object-literal key or another type's member reads
  * nothing, and the finding names the field actually read.
  */
-@:nullSafety(Strict)
-final class StaticInitOrder extends HaxeRule implements NoAutofix {
+@:nullSafety(Strict) final class StaticInitOrder extends HaxeRule implements NoAutofix {
 
 	private static inline final RULE_ID: String = 'static-init-order';
 

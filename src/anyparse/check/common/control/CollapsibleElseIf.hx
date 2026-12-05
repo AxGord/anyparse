@@ -90,8 +90,7 @@ private typedef Seams = { final ifKinds: Array<String>; final blockStmtKind: Str
  * dropped as contained (`RefactorSupport.dropContainedEdits`) so edits never overlap; it
  * converges on a later `--fix` pass.
  */
-@:nullSafety(Strict)
-final class CollapsibleElseIf extends RuleBase implements QuotationAware {
+@:nullSafety(Strict) final class CollapsibleElseIf extends RuleBase implements QuotationAware {
 
 	public function new() {
 		super('collapsible-else-if', 'an else whose sole statement is an if — collapses to else if', RuleCategory.Control);

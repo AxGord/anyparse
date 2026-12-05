@@ -13,8 +13,7 @@ using Lambda;
  * declaration the module has — the carry must see it as present. It wrote a second copy into the same region instead, and
  * no rule reported it (`duplicate-import` sees only what the index lets through, `import-order` judges order alone).
  */
-@:nullSafety(Strict)
-final class MoveIntoGuardedBodyImportCarryTest extends Test {
+@:nullSafety(Strict) final class MoveIntoGuardedBodyImportCarryTest extends Test {
 
 	private static final SRC: String =
 		'package a;\n\nimport haxe.Json;\n\nclass Src {\n\tpublic static function read(s: String): Dynamic return Json.parse(s);\n}\n';

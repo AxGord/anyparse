@@ -53,8 +53,7 @@ typedef FrameSeams = {
  * Inside a quotation a statement may be a splice (`$e;`) that brings declarations no scan sees, so a frame holding one
  * carries `UNKNOWN_BINDINGS` and every move into it is refused.
  */
-@:nullSafety(Strict)
-final class ScopeFrames {
+@:nullSafety(Strict) final class ScopeFrames {
 
 	/**
 	 * Stands in a frame for the names a spliced statement (`RefShape.spliceKinds`) may declare, spelled so no Haxe identifier is

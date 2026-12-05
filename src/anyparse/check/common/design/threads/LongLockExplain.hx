@@ -100,8 +100,7 @@ typedef LongLockReport = {
  * resolve; it is long when a hold of it spans a call that blocks — a sink, or a long lock's take; an unnamed lock always
  * is. Reading the evidence changes no finding.
  */
-@:nullSafety(Strict)
-final class LongLockExplain {
+@:nullSafety(Strict) final class LongLockExplain {
 
 	/**
 	 * Whether the hold `a` makes its lock long with no blocking call in sight by outliving its function: whatever holds it

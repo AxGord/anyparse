@@ -21,8 +21,7 @@ using StringTools;
  * rules read them positionally. The slot's subtree is the type's own shape: kind = the
  * `HxType` ctor, name = the nominal head, children = the type ARGUMENTS.
  */
-@:nullSafety(Strict)
-class LocalTypeAnnotationProjectionTest extends Test {
+@:nullSafety(Strict) class LocalTypeAnnotationProjectionTest extends Test {
 
 	/** The motivating case: a parameterised annotation on a local, head and argument both reachable. */
 	public function testLocalFinalProjectsHeadAndTypeArgument(): Void {

@@ -6,8 +6,7 @@ import unit.dev.LandSweepTest.Swept;
  * A sweep branch whose tip carries a follow-on cleanup on a footprint file lands with the tip's text of every file main did not
  * change since the branch's base, and with the command's output on a file main did change.
  */
-@:nullSafety(Strict)
-final class LandSweepTipTest extends Test {
+@:nullSafety(Strict) final class LandSweepTipTest extends Test {
 
 	private static final COMMAND: String = 'hxq lint --rule r --fix src';
 	private static final SIDE: Array<{ path: String, content: String }> = [

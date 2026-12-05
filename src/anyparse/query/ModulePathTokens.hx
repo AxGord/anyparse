@@ -40,8 +40,7 @@ typedef TextEdit = { final span: Span; final text: String; }
  * different module). That is the whole proof the rewrite rests on, and it holds in code, strings, comments and plain text
  * alike: the bounded token can only name the relocated module.
  */
-@:nullSafety(Strict)
-final class ModulePathTokens {
+@:nullSafety(Strict) final class ModulePathTokens {
 
 	/** The slash spelling of a dotted module path: `pkg.sub.Mod` -> `pkg/sub/Mod`. */
 	public static inline function slashPath(dotted: String): String {

@@ -11,8 +11,7 @@ import anyparse.runtime.Span;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class RemoveElementCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class RemoveElementCommand implements CliCommand implements PostWriteFix {
 
 	/** The op's name, as the registry lists it and every address / edit helper is told it. */
 	private static final OP: String = 'remove-element';

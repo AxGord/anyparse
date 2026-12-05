@@ -24,8 +24,7 @@ import anyparse.query.cli.CliIo;
  * changed behaviour in this slice, and the arm below puts the pre-slice rule
  * back.
  */
-@:nullSafety(Strict)
-class ApqProgressTtyCliTest extends Test {
+@:nullSafety(Strict) class ApqProgressTtyCliTest extends Test {
 
 	/** Enough files that `streamProgress`'s `total <= PROGRESS_INTERVAL` early return does not fire. */
 	private static inline final FILES_PAST_INTERVAL: Int = 26;

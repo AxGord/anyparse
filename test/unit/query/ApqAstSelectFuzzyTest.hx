@@ -17,8 +17,7 @@ import unit.cli.CliFixture;
  * never match anything and is the caller's mistake. The stderr surface is not
  * captured here — `unit.cli.ApqKindVocabularyCliTest` pins the message.
  */
-@:nullSafety(Strict)
-class ApqAstSelectFuzzyTest extends Test {
+@:nullSafety(Strict) class ApqAstSelectFuzzyTest extends Test {
 
 	public function testUnknownKindIsAUsageError(): Void {
 		#if (sys || nodejs)

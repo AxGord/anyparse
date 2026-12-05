@@ -25,8 +25,7 @@ private typedef FakeEdit = { final find: String; final text: String; final group
  * occurrences of the same text (the rename pair). A `find` the fixture no longer contains is a
  * broken fixture, not a finding — it throws rather than silently producing fewer edits.
  */
-@:nullSafety(Strict)
-private class TableFake implements Check implements RiskyFix implements GroupedFix {
+@:nullSafety(Strict) private class TableFake implements Check implements RiskyFix implements GroupedFix {
 
 	/** The rule id the verifier filters this fake's own findings by — overridable, so two fakes can be told apart in one run. */
 	private static inline final RULE_ID: String = 'table-fake';
@@ -92,8 +91,7 @@ private class TableFake implements Check implements RiskyFix implements GroupedF
  * Both scenarios drive the real compiler through a tiny on-disk fixture, so each probes
  * availability first and skips gracefully when the host has no `haxe` on PATH.
  */
-@:nullSafety(Strict)
-final class FixVerifierGroupE2ETest extends Test {
+@:nullSafety(Strict) final class FixVerifierGroupE2ETest extends Test {
 
 	#if (sys || nodejs)
 	/** Three independent literal initializers — the fixture creates no dependency of its own. */

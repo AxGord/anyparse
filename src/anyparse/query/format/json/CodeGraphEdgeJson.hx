@@ -4,10 +4,7 @@ package anyparse.query.format.json;
  * One edge of a `CodeGraphJson`: the ids of its ends, its kind (`call`, `ref`, `new`, `virtual`,
  * `accessor`, `contains`, `import`), the number of sites it stands for, and whether its ends depend on each other.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef CodeGraphEdgeJson = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef CodeGraphEdgeJson = {
 
 	var from: String;
 	var to: String;

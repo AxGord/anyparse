@@ -44,8 +44,7 @@ import utest.Test;
  * Per `feedback_unit_test_trivia_writer.md`: the knobs are visible only
  * through `HaxeModuleTriviaParser` / `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxChainStaircaseSliceTest extends Test {
+@:nullSafety(Strict) final class HxChainStaircaseSliceTest extends Test {
 
 	/** `if` -> `for` -> `if` -> call: three links, 115 columns of content at 8 of indent. */
 	private static final CHAIN_LINE: String =

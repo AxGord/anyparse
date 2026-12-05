@@ -27,8 +27,7 @@ import utest.Test;
  * (`"after"` / `"onlyBefore"` / `"none"` / `"around"`) the loader
  * already exposes for `ifPolicy`.
  */
-@:nullSafety(Strict)
-class HxControlFlowPoliciesOptionsTest extends Test {
+@:nullSafety(Strict) class HxControlFlowPoliciesOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

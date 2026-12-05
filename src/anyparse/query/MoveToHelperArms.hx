@@ -18,10 +18,7 @@ using Lambda;
  * patched one. Read off the CANONICAL rewritten sources (the bytes `--write` lands), because the writer may re-wrap a line
  * a `find` spans.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.MoveMember)
-@:access(anyparse.query.Patch)
-final class MoveToHelperArms {
+@:nullSafety(Strict) @:access(anyparse.query.MoveMember) @:access(anyparse.query.Patch) final class MoveToHelperArms {
 
 	/**
 	 * One line per arm the move affects: `retarget` for an arm whose `type#method` is a member of `srcTypeName` that left

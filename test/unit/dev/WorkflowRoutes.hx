@@ -27,8 +27,7 @@ typedef WorkflowState = {
 }
 
 /** The line-by-line reading of one file: the state being read, the key its last four-space line opened, and the states done. */
-@:nullSafety(Strict)
-private final class StateReader {
+@:nullSafety(Strict) private final class StateReader {
 
 	private static inline final KEY_INDENT: Int = 4;
 	private static final STATE_HEAD: EReg = ~/^  ([A-Za-z0-9_]+):\s*$/;
@@ -136,8 +135,7 @@ private final class StateReader {
  * stays a scalar. A line that fits none of these is not read, so a state written another way is invisible here, never
  * misread.
  */
-@:nullSafety(Strict)
-final class WorkflowRoutes {
+@:nullSafety(Strict) final class WorkflowRoutes {
 
 	public static function statesOf(file: String): Map<String, WorkflowState> {
 		final reader: StateReader = new StateReader();

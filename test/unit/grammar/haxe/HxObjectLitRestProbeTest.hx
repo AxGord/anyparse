@@ -17,8 +17,7 @@ import utest.Test;
  * `HxType.Anon` already carried the flag; the object literal did not, and
  * a real tree produced lines 1-2 columns over as a result.
  */
-@:nullSafety(Strict)
-class HxObjectLitRestProbeTest extends Test {
+@:nullSafety(Strict) class HxObjectLitRestProbeTest extends Test {
 
 	/** `final v:Dynamic = {aa: 1, bb: 22};` renders flat at exactly 42 columns (2 tabs of 4 + 34). */
 	private static final SRC: String =

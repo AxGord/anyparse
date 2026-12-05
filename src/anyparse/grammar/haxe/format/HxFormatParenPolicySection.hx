@@ -22,8 +22,7 @@ package anyparse.grammar.haxe.format;
  * (`funcParamParens`, `callParens`, …) still parse and silently
  * ignore the key until a writer knob catches up.
  */
-@:peg
-typedef HxFormatParenPolicySection = {
+@:peg typedef HxFormatParenPolicySection = {
 
 	@:optional
 	var openingPolicy: HxFormatWhitespacePolicy;

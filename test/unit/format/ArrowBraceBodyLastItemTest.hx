@@ -8,8 +8,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * a `{`-led last item — the last argument of a multi-argument call, the sole or last element of an array literal, the
  * last field value of an object literal. A non-brace arrow body keeps its layout.
  */
-@:nullSafety(Strict)
-final class ArrowBraceBodyLastItemTest extends Test {
+@:nullSafety(Strict) final class ArrowBraceBodyLastItemTest extends Test {
 
 	private static final TWO_RULES: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", '

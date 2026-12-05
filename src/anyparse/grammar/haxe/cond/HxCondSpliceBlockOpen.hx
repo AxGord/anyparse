@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * `HxCondBlockOpenRaw` demands a `#else` clause and a trailing `{` — see that type's doc for
  * why the two ctors are disjoint by construction.
  */
-@:peg
-typedef HxCondSpliceBlockOpen = {
+@:peg typedef HxCondSpliceBlockOpen = {
 
 	var raw: HxCondBlockOpenRaw;
 

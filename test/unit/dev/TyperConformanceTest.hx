@@ -17,8 +17,7 @@ import haxe.Exception;
  * compiled, some project file compiled, some case scored — so a project that does not compile, or a compiler that does not
  * start, fails the gate instead of passing it with no DIFFERENT to show.
  */
-@:nullSafety(Strict)
-final class TyperConformanceTest extends Test {
+@:nullSafety(Strict) final class TyperConformanceTest extends Test {
 
 	#if (sys || nodejs)
 	private static final PROBE: String = 'class Probe {\n\tstatic function main() {\n\t\tfinal n: Int = 1;\n\t\ttrace(n + 1);\n\t}\n}\n';

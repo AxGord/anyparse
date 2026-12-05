@@ -25,8 +25,7 @@ import utest.Test;
  * mirror of `openDelimPolicySpace` for the kw side, shared with
  * `ifPolicy` / `forPolicy` / `whilePolicy` / `switchPolicy`.
  */
-@:nullSafety(Strict)
-class HxTryPolicyOptionsTest extends Test {
+@:nullSafety(Strict) class HxTryPolicyOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

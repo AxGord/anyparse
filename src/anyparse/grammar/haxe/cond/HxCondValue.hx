@@ -11,10 +11,7 @@ package anyparse.grammar.haxe.cond;
  * value refuses (`HxCondExprReader`). `HxPpCond` is the sibling declaration of where a condition ENDS in raw text;
  * this one reads what a delimited condition MEANS.
  */
-@:peg
-@:schema(anyparse.grammar.haxe.cond.HxPpCondFormat)
-@:ws
-enum HxCondValue {
+@:peg @:schema(anyparse.grammar.haxe.cond.HxPpCondFormat) @:ws enum HxCondValue {
 
 	@:kw('version')
 	@:lead('(')

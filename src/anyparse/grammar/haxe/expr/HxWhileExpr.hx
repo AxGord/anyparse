@@ -17,8 +17,7 @@ package anyparse.grammar.haxe.expr;
  * the next line before the head's own condition call wraps, under the one
  * comprehension knob `expressionForBody`. `HxForExpr`'s doc carries each flag's contract.
  */
-@:peg
-typedef HxWhileExpr = {
+@:peg typedef HxWhileExpr = {
 
 	@:lead('(')
 	@:trail(')')

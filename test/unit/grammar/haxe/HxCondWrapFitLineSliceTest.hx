@@ -16,8 +16,7 @@ import utest.Test;
  * condition whose line would overflow once the body rides it also
  * pushes the body down. Short constructs keep the same-line glue.
  */
-@:nullSafety(Strict)
-final class HxCondWrapFitLineSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondWrapFitLineSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

@@ -20,8 +20,7 @@ using Lambda;
  *
  * Not reachable from macro code: the append goes through the JSON query plugin, a generated parser a macro cannot use.
  */
-@:nullSafety(Strict)
-final class ArmRecords {
+@:nullSafety(Strict) final class ArmRecords {
 
 	/** The registry key (`<array>.<field>`) the arm registry is declared under in the `move` section. */
 	public static final REGISTRY_KEY: String = 'arms.type';

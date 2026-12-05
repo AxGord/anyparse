@@ -14,8 +14,7 @@ import sys.FileSystem;
  * A process a runner already wired (`ProcessSpawn.ANSWER_ENV` set) or one that opted out (`APQ_SUITE_NO_FIXTURE_CACHE`) is
  * left alone, and so is one that cannot build the replay program: the compiles then run for real, as they always did.
  */
-@:nullSafety(Strict)
-final class FixtureCacheRun {
+@:nullSafety(Strict) final class FixtureCacheRun {
 
 	private static var scratch: Null<TempDir>;
 	private static var tally: Null<String>;

@@ -15,8 +15,7 @@ import anyparse.query.Cli;
  * Both pipelines run independently and only-both-success → exit 0; the fences, the
  * `.hxtest` section-1 options and the refusals are asserted on the output.
  */
-@:nullSafety(Strict)
-class ApqWriterProbeCliTest extends Test {
+@:nullSafety(Strict) class ApqWriterProbeCliTest extends Test {
 
 	public function testHelpReturnsOk(): Void {
 		var code: Int = -1;

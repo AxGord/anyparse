@@ -38,8 +38,7 @@ import anyparse.runtime.Span;
  * only in whether the rewrite covers the anchor: a fix that turned every insert into a refusal
  * would pass the controls and fail the guards.
  */
-@:nullSafety(Strict)
-class UsingInsertRefusalTest extends Test {
+@:nullSafety(Strict) class UsingInsertRefusalTest extends Test {
 
 	/** A module whose header declares one `using`, so the insert anchor is that declaration's first byte. */
 	private static final SRC: String = 'package p;\n\nusing StringTools;\n\nclass C {\n\tfunction f() {}\n}\n';

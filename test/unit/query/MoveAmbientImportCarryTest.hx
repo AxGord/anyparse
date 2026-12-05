@@ -12,8 +12,7 @@ using StringTools;
  * destination reaching the very same type by a statement of its own is no rebind — and one that binds a namesake elsewhere
  * still refuses. Written to disk: an ambient chain is a fact about where a module sits.
  */
-@:nullSafety(Strict)
-final class MoveAmbientImportCarryTest extends Test {
+@:nullSafety(Strict) final class MoveAmbientImportCarryTest extends Test {
 
 	/** The source module: `Moved` (line 5, column 7) writes `Node`, which only `src/p/import.hx` binds. */
 	private static final HOST: String = 'package p;\n\nclass Host {}\n\nclass Moved {\n\tvar n: Node;\n}\n';

@@ -32,9 +32,7 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
  * layers reach the write, and a pair operand the typing cannot show to have the declared key or value
  * type is ascribed with it.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.loops.PreferComprehension)
-final class ComprehensionFills {
+@:nullSafety(Strict) @:access(anyparse.check.common.loops.PreferComprehension) final class ComprehensionFills {
 
 	/** A nested build body is exactly [inner declaration, fill loop, outer push]. */
 	private static inline final NESTED_BODY_LENGTH: Int = 3;

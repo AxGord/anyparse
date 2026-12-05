@@ -10,8 +10,7 @@ using StringTools;
  * the shape `&&` and `+` already take under the project's own formatter options; it never leaves `return`
  * alone on its line nor sinks the break into a call's argument list while the `??` stays glued.
  */
-@:nullSafety(Strict)
-final class ReturnCoalesceBreaksAtOperatorTest extends Test {
+@:nullSafety(Strict) final class ReturnCoalesceBreaksAtOperatorTest extends Test {
 
 	private static final EXPECTED: String = 'class C {\n\n\tstatic function sinkThresholdAt(cfg: LintConfig): Int {\n'
 		+ '\t\treturn cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY)\n'

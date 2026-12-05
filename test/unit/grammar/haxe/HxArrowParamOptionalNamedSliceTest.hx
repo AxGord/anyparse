@@ -43,8 +43,7 @@ import utest.Assert;
  * branch on that enum breaks the build there — the same tripwire that
  * surfaced the two switches this slice had to update.
  */
-@:nullSafety(Strict)
-final class HxArrowParamOptionalNamedSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) final class HxArrowParamOptionalNamedSliceTest extends HxTestHelpers {
 
 	private static final CFG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 120}}';
 

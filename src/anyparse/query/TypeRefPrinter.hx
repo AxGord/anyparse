@@ -38,9 +38,7 @@ typedef GroupedImportEdit = { final span: Span; final text: String; final group:
  */
 typedef ImportGroups = { final edits: Array<GroupedImportEdit>; final groupOf: (path: Null<String>) -> Null<Int>; }
 
-@:access(anyparse.query.ModuleScan)
-@:nullSafety(Strict)
-final class TypeRefPrinter {
+@:access(anyparse.query.ModuleScan) @:nullSafety(Strict) final class TypeRefPrinter {
 
 	/** Paths `print` promised an import for, in first-promised order. */
 	private final _pendingImports: Array<String> = [];

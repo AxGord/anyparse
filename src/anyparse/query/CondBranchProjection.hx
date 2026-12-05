@@ -38,8 +38,7 @@ private typedef BranchSeams = {
  * entry point that consumes it. Pure static helpers, no state — an untouched subtree is SHARED
  * with the input rather than copied.
  */
-@:nullSafety(Strict)
-final class CondBranchProjection {
+@:nullSafety(Strict) final class CondBranchProjection {
 
 	/**
 	 * The synthetic node kind `branchAwareTree` wraps one conditional-compilation branch's

@@ -80,8 +80,7 @@ private typedef ParamReads = {
  * Split out of `AvoidDynamic`, which keeps the primary rule and the local-narrowing autofix, the same
  * way the bag arm lives in `DynamicBag`.
  */
-@:nullSafety(Strict)
-final class ParamAscription {
+@:nullSafety(Strict) final class ParamAscription {
 
 	/**
 	 * The arm's verdict for one `Dynamic` finding — see `ParamVerdict` for what its two answers separate.

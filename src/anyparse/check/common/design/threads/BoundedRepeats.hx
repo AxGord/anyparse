@@ -45,8 +45,7 @@ typedef BoundedRepeat = {
  * an entry binding no repetition or several. The evidence for each number lives in the project's config (`evidence`),
  * never in code.
  */
-@:nullSafety(Strict)
-final class BoundedRepeats {
+@:nullSafety(Strict) final class BoundedRepeats {
 
 	/**
 	 * The well-formed entries `records` (`ThreadSafetyOptions.boundedRepeats`) resolved over `graph`; an entry whose `site`

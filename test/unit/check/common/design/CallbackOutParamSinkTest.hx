@@ -13,8 +13,7 @@ using Lambda;
  * like the lambda it abbreviates, a callback some caller binds to a real sink stays a callback while the others fold, and an
  * optional callback a caller hands on unchanged follows the function's fold.
  */
-@:nullSafety(Strict)
-final class CallbackOutParamSinkTest extends Test {
+@:nullSafety(Strict) final class CallbackOutParamSinkTest extends Test {
 
 	/** A function printing through a required callback and handing a count and a name through optional ones. */
 	private static final LIB: String = 'package pkg;\n\ntypedef Job = {\n\tfinal id:Int;\n\tfinal print:String->Void;\n\t@:optional\n'

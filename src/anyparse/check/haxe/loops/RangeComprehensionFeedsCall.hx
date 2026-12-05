@@ -41,8 +41,7 @@ private typedef Match = { final span: Span; final method: String; final text: Nu
  * The reverse of `prefer-exists` / `prefer-foreach`, which turn such a loop over a collection into the call: those
  * decline a range iterable, so the two never take turns on the same code.
  */
-@:nullSafety(Strict)
-final class RangeComprehensionFeedsCall extends HaxeRule implements DefaultOff {
+@:nullSafety(Strict) final class RangeComprehensionFeedsCall extends HaxeRule implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'range-comprehension-feeds-call';
 	private static inline final CALL_CHILDREN: Int = 2;

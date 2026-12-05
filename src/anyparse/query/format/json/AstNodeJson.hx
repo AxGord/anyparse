@@ -36,10 +36,7 @@ package anyparse.query.format.json;
  * key when null, so default `apq ast --json` output stays
  * byte-identical and the recursive child shape is unchanged.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef AstNodeJson = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef AstNodeJson = {
 
 	var kind: String;
 

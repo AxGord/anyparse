@@ -107,8 +107,7 @@ private typedef Cfg = {
  * `mapAbstractTypeNames`, and `nullableWrapperTypeNames` (any missing kind → no-op); all type
  * resolution requires `plugin is TypeInfoProvider`.
  */
-@:nullSafety(Strict)
-final class PreferIndexAccess extends RuleBase {
+@:nullSafety(Strict) final class PreferIndexAccess extends RuleBase {
 
 	private static inline final GET_ARG_COUNT: Int = 1;
 	private static inline final SET_ARG_COUNT: Int = 2;

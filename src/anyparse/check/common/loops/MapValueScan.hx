@@ -101,8 +101,7 @@ enum MapClaim {
  * fails the proof rather than being skipped. A file whose text does not mention the name at
  * all is skipped without parsing, which is what keeps the census cheap.
  */
-@:nullSafety(Strict)
-final class MapValueScan {
+@:nullSafety(Strict) final class MapValueScan {
 
 	/** The one Map member that STORES a value — `m.set(k, v)`, whose value needs the non-null proof. */
 	public static inline final SET_METHOD: String = 'set';

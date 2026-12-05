@@ -17,8 +17,7 @@ import haxe.Exception;
  * A command's flag spec says which argv tokens are flags, which are a flag's value and which are positionals; the
  * dispatcher refuses a `--word` the spec does not declare.
  */
-@:nullSafety(Strict)
-class CliFlagsTest extends Test {
+@:nullSafety(Strict) class CliFlagsTest extends Test {
 
 	/** A valued flag's value and the separator are no positionals; a switch leaves the token after it one. */
 	public function testPositionalsSkipValuesAndTheSeparator(): Void {

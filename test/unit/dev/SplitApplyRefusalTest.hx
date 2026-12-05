@@ -8,8 +8,7 @@ import sys.io.File;
  * `dev split-apply`: a refusal naming many open lines stays short enough
  * for a prompt the driver copies verbatim, the full text in a file.
  */
-@:nullSafety(Strict)
-final class SplitApplyRefusalTest extends Test {
+@:nullSafety(Strict) final class SplitApplyRefusalTest extends Test {
 
 	private static final QUOTES: String = '«cut it»';
 	private static final OPEN_LINES: Int = 80;

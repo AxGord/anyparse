@@ -32,8 +32,7 @@ typedef Scope = {
  * declarations and one-hop type aliases; nothing in it knows what a map is. Split out of
  * `PreferMapType`, which keeps the questions asked OF the resolved scope.
  */
-@:nullSafety(Strict)
-final class MapScopeScan {
+@:nullSafety(Strict) final class MapScopeScan {
 
 	/** The fully-qualified prefix a self-proving reference carries. */
 	public static inline final QUALIFIED_PREFIX: String = '$MAP_MODULE_PACKAGE.';

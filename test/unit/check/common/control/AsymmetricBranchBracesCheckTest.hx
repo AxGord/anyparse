@@ -21,8 +21,7 @@ import anyparse.check.common.control.AsymmetricBranchBraces;
  * branch with no terminator of its own and a declaration stay bare. A try/catch is the same kind of group - its try
  * body and every catch body - and a `macro` reification is read for both, a spliced branch counting as neither side.
  */
-@:nullSafety(Strict)
-class AsymmetricBranchBracesCheckTest extends Test {
+@:nullSafety(Strict) class AsymmetricBranchBracesCheckTest extends Test {
 
 	public function testThenBracedElseBareIsFlagged(): Void {
 		final vs: Array<Violation> = violations(wrap('if (a) {\n\t\t\tp();\n\t\t} else\n\t\t\tq();'));

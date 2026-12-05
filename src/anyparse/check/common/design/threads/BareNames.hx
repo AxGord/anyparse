@@ -7,8 +7,7 @@ package anyparse.check.common.design.threads;
  * `catch` variable, a nested function's parameter, a case capture) and nothing writes it. Any other shape answers "not
  * known", never a guess at which binding wins.
  */
-@:nullSafety(Strict)
-final class BareNames {
+@:nullSafety(Strict) final class BareNames {
 
 	/**
 	 * The nodes of `node`'s subtree carrying `name` that are no plain read of it: every declaration-like node, an access

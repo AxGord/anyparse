@@ -15,8 +15,7 @@ import anyparse.query.merge.StructuralMerge;
  * sides changed, an edit against a removal, two replacements of one child; source with a conditional between members goes
  * to the line merge.
  */
-@:nullSafety(Strict)
-final class StructuralMergeTest extends Test {
+@:nullSafety(Strict) final class StructuralMergeTest extends Test {
 
 	private static final HAXE: GrammarPlugin = new HaxeQueryPlugin();
 	private static final JSON: GrammarPlugin = new JsonQueryPlugin();

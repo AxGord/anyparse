@@ -19,9 +19,7 @@ import unit.cli.CliFixture;
  * stderr; tests assert clean exit). The text content was verified
  * manually during the slice that added the helper.
  */
-@:access(anyparse.query.Cli)
-@:nullSafety(Strict)
-class ApqDottedAccessNudgeTest extends Test {
+@:access(anyparse.query.Cli) @:nullSafety(Strict) class ApqDottedAccessNudgeTest extends Test {
 
 	public function testLitDottedUppercaseExitsClean(): Void {
 		#if (sys || nodejs)

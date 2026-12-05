@@ -333,8 +333,7 @@ typedef StoredCallGraph = {
  * it alike. A field initializer is code too, whether it calls anything or not: a type holding one has its
  * `<init>` / `<static>` node, which runs the initializers of every file declaring the type (`initializerFiles`).
  */
-@:nullSafety(Strict)
-final class CallGraph {
+@:nullSafety(Strict) final class CallGraph {
 
 	/** The name of the INSTANCE field-initializer pseudo-node every type's constructor runs first. */
 	public static inline final INIT_NAME: String = '<init>';

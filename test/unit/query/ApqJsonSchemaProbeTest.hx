@@ -14,8 +14,7 @@ import anyparse.grammar.json.JsonFormat;
  * built the same way and `src/anyparse/query/format/Json.hx`'s manual
  * StringBuf code goes away.
  */
-@:nullSafety(Strict)
-class ApqJsonSchemaProbeTest extends Test {
+@:nullSafety(Strict) class ApqJsonSchemaProbeTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -29,8 +29,7 @@ using StringTools;
  * Every refusal fixture below is the CONTROL fixture with one thing added, so a refusal there is
  * about that one thing.
  */
-@:nullSafety(Strict)
-final class NamingPrivatizeTest extends Test {
+@:nullSafety(Strict) final class NamingPrivatizeTest extends Test {
 
 	/** The declaring type: a public `_label` read only inside it. */
 	private static final OWNER: String = 'package pkg;\n\nclass C {\n\tpublic final _label:Int = 1;\n\n\tpublic function new() {}\n\n'

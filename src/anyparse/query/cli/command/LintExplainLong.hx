@@ -8,8 +8,7 @@ import anyparse.query.format.LintFormat.ExplainedLocks;
 using Lambda;
 
 /** The `lint --explain-long` halves around the checks: asking `thread-safety` to keep its long-lock evidence, and reading it back. */
-@:nullSafety(Strict)
-final class LintExplainLong {
+@:nullSafety(Strict) final class LintExplainLong {
 
 	/**
 	 * The run's `thread-safety` check, set to explain its long locks (`ThreadSafety.explainLongLocks`), when `on`; null

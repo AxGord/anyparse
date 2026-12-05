@@ -35,8 +35,7 @@ using Lambda;
  * asked for, `nodeNamesAny` over `provenRefKinds` is the answer to ask instead, and
  * `MoveSymbol.moveType` asks exactly that for the module-private arm.
  */
-@:nullSafety(Strict)
-final class NameMentionScan {
+@:nullSafety(Strict) final class NameMentionScan {
 
 	/**
 	 * Does `source` name any of `names` by its bare name, outside `excluded` spans and outside its

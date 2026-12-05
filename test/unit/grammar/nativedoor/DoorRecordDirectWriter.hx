@@ -4,5 +4,4 @@ package unit.grammar.nativedoor;
 @:build(anyparse.macro.Build.buildWriter(
 	unit.grammar.nativedoor.DoorRecord, unit.grammar.nativedoor.DoorRecordWriteOptions, { direct: true }
 ))
-@:nullSafety(Strict)
-class DoorRecordDirectWriter {}
+@:nullSafety(Strict) class DoorRecordDirectWriter {}

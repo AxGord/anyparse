@@ -92,8 +92,7 @@ typedef RepeatSite = { var member: String; var at: String; }
  * invoked directly (a unit `check.run`) is never injected and falls back to its own
  * `LintConfig.discover`, so it still resolves config correctly — just unmemoised.
  */
-@:nullSafety(Strict)
-interface ConfigAware {
+@:nullSafety(Strict) interface ConfigAware {
 
 	/** Inject the linter's per-file config resolver, or null to fall back to `discover`. */
 	public function setConfigResolver(resolve: Null<(String) -> LintConfig>): Void;
@@ -105,8 +104,7 @@ interface ConfigAware {
  * run's notes: the linter hands it the array the command later says through its `RunLedger`, or null for a caller with
  * no ledger, whose reads fall back to `ConfigNotes.warn`'s stderr line.
  */
-@:nullSafety(Strict)
-interface ConfigNoting {
+@:nullSafety(Strict) interface ConfigNoting {
 
 	public function setConfigNotes(notes: Null<Array<anyparse.check.LintConfig.ConfigNote>>): Void;
 
@@ -133,8 +131,7 @@ interface ConfigNoting {
  * it cannot see: a check that analyses quotations AS DATA — a macro-hygiene rule, a reification
  * linter — would otherwise silently report nothing at all and give no hint why.
  */
-@:nullSafety(Strict)
-interface QuotationAware {}
+@:nullSafety(Strict) interface QuotationAware {}
 
 /**
  * Opt-in marker for a `Check` whose `fix()` edits are STRUCTURALLY RISKY — a
@@ -227,8 +224,7 @@ interface FrameworkAware {}
  * (no oracle, or a non-relaxable risky check) the gate stays on. The first consumer is
  * `prefer-inline`, which drops its null-safety gate to reach object-literal / block-lambda bodies.
  */
-@:nullSafety(Strict)
-interface OracleRelaxable {
+@:nullSafety(Strict) interface OracleRelaxable {
 
 	/** Toggle the oracle-relaxed candidate set (see the type doc). */
 	public function setOracleRelaxed(relaxed: Bool): Void;
@@ -246,8 +242,7 @@ interface OracleRelaxable {
  * this marker is ON by default — the state of every other builtin. The first
  * consumer is `explicit-local-type`, a per-project style preference.
  */
-@:nullSafety(Strict)
-interface DefaultOff {}
+@:nullSafety(Strict) interface DefaultOff {}
 
 /**
  * Opt-in MARKER of a `Check` whose fix deletes or narrows a declaration because nothing in the scope references it.
@@ -256,8 +251,7 @@ interface DefaultOff {}
  * written: the new member's first caller is the op's NEXT edit, so the fix would delete what the op just wrote.
  * `lint --keep-unreferenced` drops these checks from the run, and a write op's own `--fix` passes it.
  */
-@:nullSafety(Strict)
-interface ReferenceVerdict {}
+@:nullSafety(Strict) interface ReferenceVerdict {}
 
 /**
  * A check whose FIX emits syntax the language only gained at a given version.
@@ -338,8 +332,7 @@ interface GraphScoped extends FileGated {
  * rule takes) is said as a config note naming the rule, the key and the accepted keys, nearest first; an empty list says
  * the rule takes no options. A check that does not implement it is not checked: its keys are silently ignored.
  */
-@:nullSafety(Strict)
-interface OptionKeyed {
+@:nullSafety(Strict) interface OptionKeyed {
 
 	/** Every option key the rule reads, besides `enabled` and `severity`. */
 	function acceptedOptions(): Array<String>;
@@ -365,8 +358,7 @@ typedef OptionConstraint = { final key: String; final below: Array<OptionBound>;
  * key's derived default (and the tier a statement reads it at) stays the check's own reading; only an explicit key is
  * judged. A check that does not implement it declares no constraint.
  */
-@:nullSafety(Strict)
-interface OptionConstrained {
+@:nullSafety(Strict) interface OptionConstrained {
 
 	/** The constraints over the rule's option keys; each constrained key is also an `OptionKeyed` one. */
 	function optionConstraints(): Array<OptionConstraint>;
@@ -386,8 +378,7 @@ interface OptionConstrained {
  * `nameEnd` is the offset right after the declaration's name token, which is where a
  * position-based oracle asks.
  */
-@:nullSafety(Strict)
-interface TypeOracle {
+@:nullSafety(Strict) interface TypeOracle {
 
 	/** The type of the local named `name` declared at `decl`. */
 	public function localType(file: String, decl: Span, name: String, nameEnd: Int): OracleType;
@@ -424,8 +415,7 @@ enum OracleType {
  * tail (generics / inference) only the compiler can name, `avoid-dynamic`, and
  * `explicit-type`, whose non-Void return types have no structural evidence at all.
  */
-@:nullSafety(Strict)
-interface OracleAssisted {
+@:nullSafety(Strict) interface OracleAssisted {
 
 	/**
 	 * The oracle-assisted source edits for `violations` (this check's OWN, for ONE
@@ -449,8 +439,7 @@ typedef NameSite = { before: Int, after: Int };
  * disagreement and wherever no configuration answers — never a guess. Every site of one rewrite of a file is asked at once,
  * so the compiler is asked in one round.
  */
-@:nullSafety(Strict)
-interface NameOracle {
+@:nullSafety(Strict) interface NameOracle {
 
 	public function sameDeclarations(
 		file: String, before: String, after: String, sites: Array<NameSite>, edits: Array<{ span: Span, text: String }>
@@ -462,8 +451,7 @@ interface NameOracle {
  * A check whose fix asks a `NameOracle` while it computes its edits. `FixVerifier` installs one for the verified pass and
  * removes it afterwards; a check left with none treats every such question as unanswered.
  */
-@:nullSafety(Strict)
-interface NameOracleAware {
+@:nullSafety(Strict) interface NameOracleAware {
 
 	public function setNameOracle(oracle: Null<NameOracle>): Void;
 
@@ -522,8 +510,7 @@ typedef RiskyCrossFileEdit = { final violation: Violation; final slices: Array<C
  * array. The first (and only) consumer is `naming`, for a non-confined private
  * field whose references cross into its subtypes / `@:access`-grant files.
  */
-@:nullSafety(Strict)
-interface CrossFileFix {
+@:nullSafety(Strict) interface CrossFileFix {
 
 	/**
 	 * The cross-file renames fixing `violations` (this check's OWN, across ALL
@@ -590,8 +577,7 @@ typedef GroupedEdit = { final span: Span; final text: String; final group: Null<
  * they may be split. Nothing detects a divergence, so the obligation is on the
  * implementor.
  */
-@:nullSafety(Strict)
-interface GroupedFix {
+@:nullSafety(Strict) interface GroupedFix {
 
 	/**
 	 * The same edits `Check.fix` returns for `violations` (this check's OWN, for ONE
@@ -652,8 +638,7 @@ typedef CarryingEdit = { final span: Span; final text: String; final carried: Ar
  * the two views can never disagree about WHICH edits the fix produces — only about what is known
  * about them. Nothing detects a divergence; the obligation is on the implementor.
  */
-@:nullSafety(Strict)
-interface CarryingFix {
+@:nullSafety(Strict) interface CarryingFix {
 
 	/**
 	 * The same edits `Check.fix` returns for `violations` (this check's OWN, for ONE `source`),
@@ -688,8 +673,7 @@ typedef NotedEdits = { var edits: Array<FixEdit>; var notes: Array<FixNote>; }
  * `FixVerifier` for a risky check) never sees a note, and a check that is both `CarryingFix` and `NotedFix` is asked through
  * `fixCarrying` only.
  */
-@:nullSafety(Strict)
-interface NotedFix {
+@:nullSafety(Strict) interface NotedFix {
 
 	/** The same edits `Check.fix` returns for `violations` (this check's OWN, for ONE `source`), with the notes to say. */
 	public function fixNoted(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): NotedEdits;
@@ -717,8 +701,7 @@ interface NotedFix {
  * The other half of the same question — a check that HAS a fix and withheld it at one site —
  * is `Violation.declineReason`, written where the decline happens.
  */
-@:nullSafety(Strict)
-interface NoAutofix {
+@:nullSafety(Strict) interface NoAutofix {
 
 	/**
 	 * Why the finding cannot be mechanised: a lower-case fragment the run prints after
@@ -784,8 +767,7 @@ interface NoAutofix {
  * number. `MessageMask`'s anchored primitives stay narrow so that only the intended quantity
  * leaves.
  */
-@:nullSafety(Strict)
-interface VolatileMessage {
+@:nullSafety(Strict) interface VolatileMessage {
 
 	/**
 	 * `message` — one this check's own `run` produced — with every source MEASUREMENT in it
@@ -875,8 +857,7 @@ interface Supersedes {
  * `id` / `description` are metadata for the `lint` CLI's selection and
  * usage output.
  */
-@:nullSafety(Strict)
-interface Check {
+@:nullSafety(Strict) interface Check {
 
 	/** Stable kebab-case identifier, e.g. `unused-import`. */
 	public function id(): String;

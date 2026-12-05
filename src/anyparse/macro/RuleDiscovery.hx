@@ -32,8 +32,7 @@ typedef RuleOrder = { final paths: Array<String>; final problem: Null<String>; }
  * several, and a cycle of anchors are build errors, never a silent skip. A compilation server does not re-run the walk
  * when a rule file appears; the walk and the order need no compiler and stay outside `#if macro`, so the suite types them.
  */
-@:nullSafety(Strict)
-final class RuleDiscovery {
+@:nullSafety(Strict) final class RuleDiscovery {
 
 	/** The package whose subpackages hold every built-in rule. */
 	private static final RULE_PACKAGE: Array<String> = ['anyparse', 'check'];

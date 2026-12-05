@@ -45,8 +45,7 @@ private typedef Placed = { final node: QueryNode; final parent: Null<QueryNode>;
  *   (`reflectiveMethodHolders`, `ReflectiveValues.obtainableMember`) refuses;
  * - the class's file is under `closedWorld`: every read of the field is in the held files.
  */
-@:nullSafety(Strict)
-final class StoredValues {
+@:nullSafety(Strict) final class StoredValues {
 
 	/** The receiver naming the object a member runs on. */
 	private static final THIS: String = 'this';

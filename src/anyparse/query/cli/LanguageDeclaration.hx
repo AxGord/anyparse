@@ -22,8 +22,7 @@ typedef ProjectLanguages = {
  * nearest document of the chain declaring it, read per call (no cache, invariant 1 in `docs/design-principles.md`).
  * `LanguageChoice` asks it when the file arguments of a call name no grammar.
  */
-@:nullSafety(Strict)
-final class LanguageDeclaration {
+@:nullSafety(Strict) final class LanguageDeclaration {
 
 	/** The project key naming the grammars a directory walk takes. */
 	private static final LANGUAGES_KEY: String = 'languages';

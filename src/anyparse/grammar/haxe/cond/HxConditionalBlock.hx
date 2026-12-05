@@ -15,8 +15,7 @@ package anyparse.grammar.haxe.cond;
  * content is `case` / `default` clauses, so the switch-cases Star dispatches the case instance.
  * An empty member or enum region never lands here: the element's meta prefix claims it.
  */
-@:peg
-typedef HxConditionalBlock<T> = {
+@:peg typedef HxConditionalBlock<T> = {
 
 	var cond: HxPpCondLit;
 

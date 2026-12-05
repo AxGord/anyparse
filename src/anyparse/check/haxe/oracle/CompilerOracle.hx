@@ -24,8 +24,7 @@ import anyparse.query.OracleProvider.OracleReading;
  * in the process CWD, so an hxml's own relative `-cp` entries resolve against the
  * wrong root there (`ProcessSpawn.honoursCwd`).
  */
-@:nullSafety(Strict)
-final class CompilerOracle {
+@:nullSafety(Strict) final class CompilerOracle {
 
 	/** Total typecheck spawns this process — tests assert 0 when no oracle is configured. */
 	public static var invocations(default, null): Int = 0;

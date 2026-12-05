@@ -6,8 +6,7 @@ import dev.LandSweep;
 import unit.dev.LandSweepTest.Swept;
 
 /** A site the sweep's fix declines on purpose, which the branch tip carries too, stays as it is: the landing is not residue. */
-@:nullSafety(Strict)
-final class LandSweepDeclinedTest extends Test {
+@:nullSafety(Strict) final class LandSweepDeclinedTest extends Test {
 
 	@:pin('control')
 	@:killer('M-LAND-SWEEP-DECLINED-NOT-CARRIED')

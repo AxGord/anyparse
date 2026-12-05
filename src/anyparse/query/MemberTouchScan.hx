@@ -110,8 +110,7 @@ private typedef TouchWalk = {
  * member's value, or a harmless read), and whether a LOCAL's value ever escapes before a region ends. Where the compiler facts are
  * the truth (`FactsView.truth`), a faceted function is read through its typed field accesses instead of its syntax (`typedAccesses`).
  */
-@:nullSafety(Strict)
-final class MemberTouchScan {
+@:nullSafety(Strict) final class MemberTouchScan {
 
 	/**
 	 * The uses a typed read of the member may carry (`FieldFact.use`) — every one `classifyUse` names. A read carrying any

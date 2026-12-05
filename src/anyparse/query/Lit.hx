@@ -7,8 +7,7 @@ import anyparse.runtime.Span;
  * One `apq lit` result: a string / numeric literal matched by content, carrying
  * its node `kind`, the literal `name` (its source text), and its source `span`.
  */
-@:nullSafety(Strict)
-final class LitHit {
+@:nullSafety(Strict) final class LitHit {
 
 	public final kind: String;
 	public final name: String;
@@ -50,8 +49,7 @@ final class LitHit {
  * the same `QueryNode.name` slot the engine already exposes for
  * `--select` / `refs` / `meta`. No plugin-specific code lives here.
  */
-@:nullSafety(Strict)
-final class Lit {
+@:nullSafety(Strict) final class Lit {
 
 	/**
 	 * Truncate hit content for rendering: collapse to the first source line,

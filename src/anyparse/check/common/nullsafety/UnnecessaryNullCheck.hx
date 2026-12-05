@@ -36,8 +36,7 @@ import anyparse.query.TypeInfoProvider;
  * field or a local alike — is exempted at the proof, so it is never flagged; the residual
  * soundness caveat is the proof trusts `@:nullSafety` without a strict-null check.
  */
-@:nullSafety(Strict)
-final class UnnecessaryNullCheck extends RuleBase {
+@:nullSafety(Strict) final class UnnecessaryNullCheck extends RuleBase {
 
 	public function new() {
 		super('unnecessary-null-check', 'a comparison against null whose operand is provably non-null', RuleCategory.NullSafety);

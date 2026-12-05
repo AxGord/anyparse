@@ -33,8 +33,7 @@ import anyparse.runtime.Span;
  * span this returns is exactly a scanner comment region, and every literal span lies INSIDE a
  * scanner literal region, never straddling one — so the two can no longer drift apart in silence.
  */
-@:nullSafety(Strict)
-final class InertRegions {
+@:nullSafety(Strict) final class InertRegions {
 
 	/**
 	 * Every inert region of one source: the comment spans among its scanned `regions` first, then the

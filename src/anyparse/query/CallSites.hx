@@ -101,8 +101,7 @@ private typedef MethodCallScan = {
  * `nameClashKinds` used to be a seventeen-name one, missing eleven binder
  * spellings the language has.
  */
-@:nullSafety(Strict)
-final class CallSites {
+@:nullSafety(Strict) final class CallSites {
 
 	/**
 	 * Parse `source` and resolve the function whose declaration or bare call is at `line:col` (1-based, as

@@ -47,8 +47,7 @@ using Lambda;
  * mirror `generate()` sets; it is named qualified here, the same way
  * the four trivia Star modules name it.
  */
-@:access(anyparse.macro.WriterLowering)
-final class WriterCascadeLowering {
+@:access(anyparse.macro.WriterLowering) final class WriterCascadeLowering {
 
 	/**
 	 * ω-bug-2c-inner-star — extract the cascade emit machinery shared by

@@ -29,8 +29,7 @@ import anyparse.grammar.haxe.decl.HxFnBlock;
  * transitively makes this enum bearing — paired type
  * `HxFnExprBodyT` synthesised by `TriviaTypeSynth`.
  */
-@:peg
-enum HxFnExprBody {
+@:peg enum HxFnExprBody {
 	BlockBody(block: HxFnBlock);
 	ExprBody(expr: HxExpr);
 }

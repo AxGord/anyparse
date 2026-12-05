@@ -81,8 +81,7 @@ typedef ConstantFieldSeams = {
  * They are separate checks because they move a field in opposite directions and gate on completely
  * different soundness proofs; this module is the part that is genuinely one question, resolved once.
  */
-@:nullSafety(Strict)
-final class ConstantFieldScan {
+@:nullSafety(Strict) final class ConstantFieldScan {
 
 	/**
 	 * Every seam the constant-field checks read, or null when a required one is unset — the

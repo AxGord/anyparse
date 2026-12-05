@@ -8,8 +8,7 @@ import anyparse.query.UncheckedConversions;
  * `UncheckedConversions` over hand-written facts files: which places hold only values of their own type because every build's
  * target converts a value put there (hxcpp), and which keep whatever a value that left the type system brings.
  */
-@:nullSafety(Strict)
-class UncheckedConversionsTest extends Test {
+@:nullSafety(Strict) class UncheckedConversionsTest extends Test {
 
 	/** The types the questions read: core values, the string and array types, aliases, classes. */
 	private static final TYPES: Array<String> = [

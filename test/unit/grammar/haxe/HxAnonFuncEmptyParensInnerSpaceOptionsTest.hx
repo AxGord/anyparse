@@ -21,8 +21,7 @@ import utest.Test;
  * Default `true` in JSON / `false` in opt collapses to `function()` —
  * matching the pre-slice output for every fixture that does not opt in.
  */
-@:nullSafety(Strict)
-class HxAnonFuncEmptyParensInnerSpaceOptionsTest extends Test {
+@:nullSafety(Strict) class HxAnonFuncEmptyParensInnerSpaceOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

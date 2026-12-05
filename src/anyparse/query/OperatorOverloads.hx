@@ -55,8 +55,7 @@ private enum OverloadPick {
  * operator (no overload taken): its type is the caller's to give. No answer is remembered: the question is keyed by two
  * ends and an operator, and walks a few members of one declaration.
  */
-@:nullSafety(Strict)
-final class OperatorOverloads {
+@:nullSafety(Strict) final class OperatorOverloads {
 
 	/** The cast graph: the ends a parameter type resolves to, the members of each branch. */
 	private final _casts: AbstractCasts;

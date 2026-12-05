@@ -163,8 +163,7 @@ private typedef FixFile = {
  * side of the question asked here. That half is `shadowing-parameter` (`ShadowingParameter`),
  * off by default, and it runs `collect` below with the same walk and the same gates.
  */
-@:nullSafety(Strict)
-final class ShadowingLocal extends RuleBase {
+@:nullSafety(Strict) final class ShadowingLocal extends RuleBase {
 
 	/** The rule's stable identifier — the `apq.json` key and the `--rule` selector. */
 	private static inline final RULE_ID: String = 'shadowing-local';

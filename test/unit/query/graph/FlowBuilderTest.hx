@@ -13,8 +13,7 @@ using anyparse.util.Arrays;
  * leaving by `yes` and `no`, a loop by `body` and `done` with `break` and `continue` as edges, a `switch` by one edge per
  * arm, a `try` reaching its catches, `return` and `throw` ending a path, and what follows them left undrawn.
  */
-@:nullSafety(Strict)
-class FlowBuilderTest extends Test {
+@:nullSafety(Strict) class FlowBuilderTest extends Test {
 
 	/** A run of declarations is one node and a run of plain statements another; a declaration after statements starts a new node. */
 	@:killer('M-FLOW-RUN-UNFOLDED')

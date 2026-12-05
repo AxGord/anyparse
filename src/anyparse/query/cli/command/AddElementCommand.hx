@@ -11,8 +11,7 @@ using Lambda;
  * / `beforeSpec` / `appendSpec` / `sortedSpec`, plus `selectExpr` / `matchExpr` / `nth`), and the element source (`code`
  * or `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef AddElementOpts = {
+@:nullSafety(Strict) typedef AddElementOpts = {
 	var lang: String;
 	var write: Bool;
 	var reformat: Bool;
@@ -37,8 +36,7 @@ typedef AddElementOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class AddElementCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class AddElementCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

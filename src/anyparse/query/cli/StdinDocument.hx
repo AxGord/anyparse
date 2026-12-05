@@ -5,5 +5,4 @@ package anyparse.query.cli;
  * through `CliContext.readStdin`, so with no `--lang` the dispatcher may read stdin first and tell the grammar
  * by its content (`LanguageChoice`).
  */
-@:nullSafety(Strict)
-interface StdinDocument {}
+@:nullSafety(Strict) interface StdinDocument {}

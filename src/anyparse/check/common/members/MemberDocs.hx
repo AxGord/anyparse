@@ -12,8 +12,7 @@ using anyparse.util.Strings;
  * marked `docShared` instead and stays in its run - moving it apart from that neighbour would orphan half of what the doc
  * says. The answer reads source text only, never an option, so the report and the fix derive it identically.
  */
-@:nullSafety(Strict)
-final class MemberDocs {
+@:nullSafety(Strict) final class MemberDocs {
 
 	/** The shortest name word that counts as a mention; shorter ones (`id`, `x`) collide with ordinary prose. */
 	private static inline final MIN_WORD: Int = 3;

@@ -59,8 +59,7 @@ typedef GluedTernaryTail = {
  * (`flatTokenWidthFirstLine`, `flatTokenWidthOfRestStack`) live in
  * `Renderer` because they're driven directly by frame iteration.
  */
-@:nullSafety(Strict)
-final class DocMeasure {
+@:nullSafety(Strict) final class DocMeasure {
 
 	/** Push a fill's `items` onto a flat-walk `stack` last first with `sep` between neighbours, so the walk pops them in source order. */
 	public static inline function pushFillReversed(stack: Array<Doc>, items: Array<Doc>, sep: Doc): Void {

@@ -36,8 +36,7 @@ import utest.Test;
  * writer takes a different lowering path that does not call
  * `triviaTryparseStarExpr`.
  */
-@:nullSafety(Strict)
-final class HxCaseBodyPolicySliceTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodyPolicySliceTest extends Test {
 
 	public function new(): Void {
 		super();

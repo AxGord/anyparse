@@ -123,8 +123,7 @@ private typedef CallbackParam = {
  * slots a value — named, or what a call returns — or a lambda's parameter is handed to. The slot names it spells are the
  * ones `PreferReadOnlyArray` declares, so a flow meets the declaration it fills by name.
  */
-@:nullSafety(Strict)
-private final class ArrayFlows {
+@:nullSafety(Strict) private final class ArrayFlows {
 
 	/** The slot no declaration fills — an array element, what a lambda evaluates to — so a value handed to it is never proved. */
 	public static final UNDECLARED: String = '?';

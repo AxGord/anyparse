@@ -16,8 +16,7 @@ import haxe.Exception;
  * The disk half of `lint --fix`'s safe-pass net: a probe the disk refuses stops the isolation instead of escaping it, and a
  * settled tree the disk does not hold ends the run as a `WriteFailure` — one line and `EXIT_RUNTIME`, never a stack.
  */
-@:nullSafety(Strict)
-class LintFixSafeTrailTest extends Test {
+@:nullSafety(Strict) class LintFixSafeTrailTest extends Test {
 
 	/**
 	 * A candidate that cannot be written is a probe that could not run: the isolation falls back with the reason, so the

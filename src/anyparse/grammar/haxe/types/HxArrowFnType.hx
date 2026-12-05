@@ -39,8 +39,7 @@ import anyparse.grammar.haxe.expr.HxArrowParam;
  * in a type argument, parentheses, an abstract's underlying type or `#if` arm (`opt._inNestedType`, set by
  * `@:fmt(propagateNestedType)`), where it hangs off an enclosing construct's own opening.
  */
-@:peg
-typedef HxArrowFnType = {
+@:peg typedef HxArrowFnType = {
 
 	@:lead('(')
 	@:trail(')')

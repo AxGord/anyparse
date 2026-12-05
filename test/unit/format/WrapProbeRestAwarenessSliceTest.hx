@@ -20,8 +20,7 @@ import anyparse.format.wrap.WrapList;
  * result is a measurement, not a blind spot. What is left to assert is the
  * function's own contract, at the `Doc` level.
  */
-@:nullSafety(Strict)
-final class WrapProbeRestAwarenessSliceTest extends Test {
+@:nullSafety(Strict) final class WrapProbeRestAwarenessSliceTest extends Test {
 
 	/**
 	 * The rest-aware probe survives the walk as ITSELF, and its break branch is

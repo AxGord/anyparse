@@ -11,6 +11,4 @@ package anyparse.format.comment;
  * line[0].body; `*` before `**\/` close absorbed into line[N].body),
  * since the `*` is followed by another `*` rather than `/`.
  */
-@:re('(?:(?!\\*/)[^\\n])*')
-@:rawString
-abstract BlockCommentLineBody(String) from String to String {}
+@:re('(?:(?!\\*/)[^\\n])*') @:rawString abstract BlockCommentLineBody(String) from String to String {}

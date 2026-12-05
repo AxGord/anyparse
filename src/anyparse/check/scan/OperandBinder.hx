@@ -74,8 +74,7 @@ typedef CalleeParams = {
  * type is not written. A built-in candidate among several drops out of a `Bound` answer, since it can
  * overload nothing.
  */
-@:nullSafety(Strict)
-final class OperandBinder {
+@:nullSafety(Strict) final class OperandBinder {
 
 	/** The binding resolution of the shared walk: each arc answered in this file's scope, an arc it does not know null. */
 	private static final HOST: TypingHost<Tier, OperandBinder> = {

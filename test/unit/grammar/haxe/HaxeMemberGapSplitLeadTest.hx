@@ -9,8 +9,7 @@ import utest.Assert;
 import utest.Test;
 
 /** The policy `member-order` reads holds the writer's split-lead rule: no blank is demanded above a member `fmt` writes none above. */
-@:nullSafety(Strict)
-class HaxeMemberGapSplitLeadTest extends Test {
+@:nullSafety(Strict) class HaxeMemberGapSplitLeadTest extends Test {
 
 	public function new(): Void {
 		super();

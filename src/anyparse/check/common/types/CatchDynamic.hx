@@ -87,8 +87,7 @@ private typedef Rewriting = { final build: Constructs; final caught: Built; }
  * header has no `:` at all (a bare `catch (e)`, arm (c)). A typed catch of any other name
  * (`Exception`, a custom class, `String`, …) is left alone.
  */
-@:nullSafety(Strict)
-final class CatchDynamic extends RuleBase implements ConfigAware implements VersionGated implements OptionKeyed {
+@:nullSafety(Strict) final class CatchDynamic extends RuleBase implements ConfigAware implements VersionGated implements OptionKeyed {
 
 	private static final FIX_LOGGING_USES_KEY: String = 'fixLoggingUses';
 

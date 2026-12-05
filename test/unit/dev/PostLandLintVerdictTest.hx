@@ -11,8 +11,7 @@ using StringTools;
  * The whole-lint phase of a post-land run under a lease: a phase still waiting for its lease has not run, and the lint's verdict
  * reads only the lint's own report.
  */
-@:nullSafety(Strict)
-final class PostLandLintVerdictTest extends Test {
+@:nullSafety(Strict) final class PostLandLintVerdictTest extends Test {
 
 	private static final WAIT: String = 'wf-run: waiting for 1 threads — held 10/14 by refused slice id, 3 ahead in queue';
 

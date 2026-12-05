@@ -38,8 +38,7 @@ using anyparse.macro.MetaInspect;
  * unqualified through `import anyparse.macro.ParseDispatchLowering.*;`
  * plus a class-level `@:access`, so the move rewrote no call site.
  */
-@:access(anyparse.macro.Lowering)
-final class ParseDispatchLowering {
+@:access(anyparse.macro.Lowering) final class ParseDispatchLowering {
 
 	private static function isBareLeft(e: Expr): Bool {
 		return switch e.expr {

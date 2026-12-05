@@ -29,8 +29,7 @@ import anyparse.query.SymbolIndex;
  * `if (x is T)` or a `&&`-conjunct (via `CheckScan.simplifyConditionFixes`) — refusing elsewhere.
  * A default-null `s:T = null` is exempted (`null is T` is false), so `s is T` is never flagged.
  */
-@:nullSafety(Strict)
-final class RedundantIsCheck extends RuleBase {
+@:nullSafety(Strict) final class RedundantIsCheck extends RuleBase {
 
 	public function new() {
 		super('redundant-is-check', 'an is-check whose operand already has the checked type', RuleCategory.Types);

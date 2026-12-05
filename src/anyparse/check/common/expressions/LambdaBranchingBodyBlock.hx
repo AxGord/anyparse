@@ -93,8 +93,7 @@ private typedef Seams = {
  * and `switchKinds` both unset the check is a no-op, which is the correct behaviour for a
  * grammar that declares no branching constructs.
  */
-@:nullSafety(Strict)
-final class LambdaBranchingBodyBlock extends RuleBase {
+@:nullSafety(Strict) final class LambdaBranchingBodyBlock extends RuleBase {
 
 	/** The rule id, spelled once — `run`, `fix` and the registry all quote it. */
 	private static inline final RULE_ID: String = 'lambda-branching-body-braces';

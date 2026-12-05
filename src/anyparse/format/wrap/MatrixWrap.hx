@@ -27,8 +27,7 @@ import anyparse.format.ArrayMatrixWrap;
  * (fewer than two columns, ragged rows, or any multi-line cell); the
  * caller then falls through to the normal wrap cascade.
  */
-@:nullSafety(Strict)
-final class MatrixWrap {
+@:nullSafety(Strict) final class MatrixWrap {
 
 	/**
 	 * Attempts a grid layout. Returns the grid `Doc` on success or

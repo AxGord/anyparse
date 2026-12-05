@@ -205,9 +205,7 @@ private typedef Match = {
  * `stringLiteralKinds`, a `ControlFlowSupport` and a `StringFoldSupport` (for the concatenation
  * operator); any unset makes the check a no-op.
  */
-@:nullSafety(Strict)
-@:lintBefore(CondAssignMerge)
-final class HoistBranchStringAffix extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) @:lintBefore(CondAssignMerge) final class HoistBranchStringAffix extends RuleBase implements DefaultOff {
 
 	/** The rule id, also the `rule` field of every violation it reports. */
 	private static inline final RULE_ID: String = 'hoist-branch-string-affix';

@@ -1,10 +1,7 @@
 package dev;
 
 /** The call frame of a V8 CPU profile node. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ProfileFrame = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ProfileFrame = {
 
 	@:optional
 	var functionName: String;

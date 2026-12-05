@@ -28,8 +28,7 @@ private typedef WaivedConstruction = { final newKind: String; final name: String
  * type model one thing — the supertypes a grant may name to reach a type (`grantTargetsOf`). Its memos
  * are instance state on the run-scoped index, never process-scoped.
  */
-@:nullSafety(Strict)
-final class RawSourceScan {
+@:nullSafety(Strict) final class RawSourceScan {
 
 	/**
 	 * Per-file memo of `OccurrenceScan.inertMask`, keyed by file path. `nameOccursOutside` asks

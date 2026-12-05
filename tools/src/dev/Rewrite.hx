@@ -1,10 +1,7 @@
 package dev;
 
 /** One turn that rebuilt its whole context in the cache, the idle gap before it, and what the rebuild cost over a cache read. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef Rewrite = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef Rewrite = {
 
 	var agent: String;
 

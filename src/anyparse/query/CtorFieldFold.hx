@@ -115,8 +115,7 @@ typedef CtorDefaultSite = {
  * Most of the module is private: the layers above are the interface, and the ~35 predicates
  * under them exist only to make one of those verdicts.
  */
-@:nullSafety(Strict)
-final class CtorFieldFold {
+@:nullSafety(Strict) final class CtorFieldFold {
 
 	/**
 	 * Why a `var` -> `final` finding on a macro-built owner carries no edit without a compiler oracle —

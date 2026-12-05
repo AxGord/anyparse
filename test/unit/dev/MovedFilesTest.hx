@@ -10,8 +10,7 @@ using StringTools;
 using Lambda;
 
 /** `dev.MovedFiles`: the files a writer or config change moves, and the declaration the gate demands for each. */
-@:nullSafety(Strict)
-final class MovedFilesTest extends Test {
+@:nullSafety(Strict) final class MovedFilesTest extends Test {
 
 	@:pin('control')
 	@:killer('M-MOVED-FILES-ONE-SIDED')

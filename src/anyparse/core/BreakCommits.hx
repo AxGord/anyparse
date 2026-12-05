@@ -25,8 +25,7 @@ private typedef ItemBreak = {
  * each alternative forces only its own break, so when a list and a node nested in it both break, only the outermost is
  * forced and the rest stay live decisions. Neither reproduced over the multi-break and collapse-context sweeps.
  */
-@:nullSafety(Strict)
-final class BreakCommits {
+@:nullSafety(Strict) final class BreakCommits {
 
 	/** The most measure renders `resolve` runs: each one past the first only follows a layout the one before committed. */
 	private static inline final MEASURE_ROUNDS: Int = 4;

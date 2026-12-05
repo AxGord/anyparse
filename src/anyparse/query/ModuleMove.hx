@@ -115,8 +115,7 @@ private typedef PlannedSet = { final modules: Array<PlannedMove>; final sources:
  * ambient source (`import.hx`) is relocated with the modules it governs, never alone. The op is PURE: the caller reads
  * every file and decides whether to write, delete and create.
  */
-@:nullSafety(Strict)
-final class ModuleMove {
+@:nullSafety(Strict) final class ModuleMove {
 
 	/** The relocation `request` describes, read through `plugin`. */
 	public static function run(request: ModuleMoveRequest, plugin: GrammarPlugin): ModuleMoveResult {

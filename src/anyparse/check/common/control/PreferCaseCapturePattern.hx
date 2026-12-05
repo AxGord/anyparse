@@ -58,8 +58,7 @@ private typedef Scan = {
  * It never meets `prefer-case-guard`: that rule takes only arms whose patterns bind nothing and refuses a guarded one,
  * and this one takes only a guarded arm binding the compared name; its output carries no guard to take back.
  */
-@:nullSafety(Strict)
-final class PreferCaseCapturePattern extends RuleBase {
+@:nullSafety(Strict) final class PreferCaseCapturePattern extends RuleBase {
 
 	private static final RULE_ID: String = 'prefer-case-capture-pattern';
 

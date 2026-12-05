@@ -11,8 +11,7 @@ using anyparse.util.Groups;
  * function of the same name is read through its body — and the project's natives (`ProjectNatives`). A chain's `sinks`
  * adds to them, its `nonBlocking` entries waive them (`waived`).
  */
-@:nullSafety(Strict)
-final class PositiveSinks {
+@:nullSafety(Strict) final class PositiveSinks {
 
 	/** How the one notice a reporting run gives of the sinks it applied begins (`notice`). */
 	public static final NOTICE: String = 'builtin sinks applied: ';

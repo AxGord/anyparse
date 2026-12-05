@@ -48,8 +48,7 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
  * included, gives the map, written as one record file per commit; a member no switch stands for is listed as unmapped with
  * the reason, never left out. The map feeds generated mutants only: no gate or land reads it.
  */
-@:nullSafety(Strict)
-final class MutationReach {
+@:nullSafety(Strict) final class MutationReach {
 
 	public static final OUTSIDE: String = 'outside src/ and tools/src/: no composed build switches it';
 	public static final MACRO_CODE: String = 'macro code (src/anyparse/macro or a @:build file): built per arm, never composed';

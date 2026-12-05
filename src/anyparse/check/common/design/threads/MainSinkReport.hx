@@ -30,8 +30,7 @@ typedef MainRepetition = { final repetition: CallRepetition; final main: MainRep
  * info too, its warning moved to each nearest repeating call on a way up (`MainRepeats.climb`),
  * unless that call is the member's own; one whose repetition nothing resolves warns itself.
  */
-@:nullSafety(Strict)
-final class MainSinkReport {
+@:nullSafety(Strict) final class MainSinkReport {
 
 	/** `<file>:<offset>` of the site of `edge`. */
 	public static inline function siteKey(edge: CallEdge): String {

@@ -13,8 +13,7 @@ using anyparse.util.Groups;
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class ReachCommand implements CliCommand {
+@:nullSafety(Strict) final class ReachCommand implements CliCommand {
 
 	private static inline final DEFAULT_REACH_PATHS: Int = 10;
 

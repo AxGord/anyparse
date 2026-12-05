@@ -7,8 +7,7 @@ import anyparse.check.Linter;
  * Every rule that reads options out of its `apq.json` entry declares them, so a typo in its entry is said once and the keys
  * this repository's configs write are accepted.
  */
-@:nullSafety(Strict)
-final class RuleOptionKeysDeclaredTest extends Test {
+@:nullSafety(Strict) final class RuleOptionKeysDeclaredTest extends Test {
 
 	/** The option keys the configs of this repository write, by rule. */
 	private static final WRITTEN: Map<String, Array<String>> = [

@@ -6,8 +6,7 @@ import dev.BenchAb;
  * `dev bench-ab`'s arithmetic: the reading it takes from a harness line, and the medians row — the LOWER middle of an
  * even count, every number to one decimal, as the shell version's `awk` printed it under a C locale.
  */
-@:nullSafety(Strict)
-final class BenchAbTest extends Test {
+@:nullSafety(Strict) final class BenchAbTest extends Test {
 
 	public function testTheReadingIsTheMsPerRepFieldAsWritten(): Void {
 		Assert.equals('76.30', BenchAb.msPerRep('MODE=tparse files=48 reps=1 ms=76.30 msPerRep=76.30 parsed=48'));

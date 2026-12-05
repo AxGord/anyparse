@@ -100,8 +100,7 @@ private enum Retyping {
  * not load, a knob changed to a value with no source spelling, an argument that is neither a constant string nor such a `final`, and
  * a `final` read anywhere else.
  */
-@:nullSafety(Strict)
-final class HxTypedOptionsRewrite {
+@:nullSafety(Strict) final class HxTypedOptionsRewrite {
 
 	/** How much of a refused call a message quotes. */
 	private static inline final CALL_EXCERPT: Int = 80;

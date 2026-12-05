@@ -122,8 +122,7 @@ private typedef HoistSite = { final stmt: QueryNode; final assigns: Array<QueryN
  * and still does. A multi-variable continuation (`localDeclContinuationKinds`) is NOT a host: it is
  * part of the declaration ahead of it, not a statement of its own.
  */
-@:nullSafety(Strict)
-final class HoistEmbeddedAssignment extends RuleBase implements DefaultOff implements RiskyFix {
+@:nullSafety(Strict) final class HoistEmbeddedAssignment extends RuleBase implements DefaultOff implements RiskyFix {
 
 	private static final ID: String = 'hoist-embedded-assignment';
 

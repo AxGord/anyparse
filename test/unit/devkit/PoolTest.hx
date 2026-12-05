@@ -10,8 +10,7 @@ using Lambda;
  * `Pool` — commands as separate processes through `ProcessSpawn.runAll`'s process driver: results in the order given,
  * the commands really overlapping, and a timeout, an input or an environment honoured per command.
  */
-@:nullSafety(Strict)
-final class PoolTest extends Test {
+@:nullSafety(Strict) final class PoolTest extends Test {
 
 	/**
 	 * Marks itself started in the directory `argv[1]` (as `argv[2]`), then waits for `argv[3]` marks in all: it exits 0

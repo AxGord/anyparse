@@ -56,8 +56,7 @@ typedef TrySeams = { var catchKind: Null<String>; var blockStmtKind: Null<String
  * that cares about the exception variable it binds (the assignment rule's shadowed-target
  * gate) can see it.
  */
-@:nullSafety(Strict)
-final class TryExpressionShape {
+@:nullSafety(Strict) final class TryExpressionShape {
 
 	/** A `try` node's children are [body, catch, catch, …] -- the body plus at least one clause. */
 	private static inline final MIN_TRY_CHILD_COUNT: Int = 2;

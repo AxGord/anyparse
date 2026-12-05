@@ -9,8 +9,7 @@ import anyparse.query.ImportSpelling.ImportSpelled;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class RemoveImportCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class RemoveImportCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

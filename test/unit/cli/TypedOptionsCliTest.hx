@@ -16,8 +16,7 @@ import anyparse.query.ExitCode.EXIT_USAGE;
  * `apq typed-options` through the dispatcher on a real file: the write tail, the preview that writes nothing, a refusal that leaves the
  * file as it was, and the usage error. The rewrite itself is `HxTypedOptionsRewriteTest`'s.
  */
-@:nullSafety(Strict)
-final class TypedOptionsCliTest extends Test {
+@:nullSafety(Strict) final class TypedOptionsCliTest extends Test {
 
 	#if (sys || nodejs)
 	private static final KIT: String = 'unit.grammar.haxe.HxWriteOptionsKit';

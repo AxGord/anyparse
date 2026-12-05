@@ -12,8 +12,7 @@ using Lambda;
  * Parsed options for `apq search` — `lang`, `json`, the `kind` filter, `explain`, `flat`, `limit`, the structural
  * `pattern`, and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef SearchOpts = {
+@:nullSafety(Strict) typedef SearchOpts = {
 	var lang: String;
 	var json: Bool;
 	var kind: Null<String>;
@@ -34,8 +33,7 @@ typedef SearchOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class SearchCommand implements CliCommand implements LeadingQuery implements PatternQuery {
+@:nullSafety(Strict) final class SearchCommand implements CliCommand implements LeadingQuery implements PatternQuery {
 
 	private static final CMD: String = 'search';
 

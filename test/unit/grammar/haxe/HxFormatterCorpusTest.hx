@@ -58,8 +58,7 @@ using StringTools;
  * as long as the harness itself ran end-to-end. Ratcheting individual
  * categories to hard assertions happens as fixes land.
  */
-@:nullSafety(Strict)
-class HxFormatterCorpusTest extends Test {
+@:nullSafety(Strict) class HxFormatterCorpusTest extends Test {
 
 	private static inline final MAX_DIFF_CONTEXT: Int = 40;
 	private static inline final MAX_REASON_LEN: Int = 120;

@@ -37,8 +37,7 @@ using StringTools;
  * Everything a code grammar declares and a data grammar has no notion of — scopes, types, imports,
  * control flow, naming — answers empty or null, and the checks that read it no-op.
  */
-@:nullSafety(Strict)
-final class JsonQueryPlugin implements GrammarPlugin {
+@:nullSafety(Strict) final class JsonQueryPlugin implements GrammarPlugin {
 
 	/** The `--lang` this plugin answers to. */
 	public static inline final LANG: String = 'json';

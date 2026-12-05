@@ -10,8 +10,7 @@ import anyparse.query.CallGraph;
  * lock-typed value, or whose target the run cannot bound to a class that declares it), or when its reader runs on one and any
  * function but a constructor writes it. A write outside every function (a field initializer) runs before any thread.
  */
-@:nullSafety(Strict)
-final class SpawnedWriters {
+@:nullSafety(Strict) final class SpawnedWriters {
 
 	private final _contexts: ThreadContexts;
 	private final _graph: CallGraph;

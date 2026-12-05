@@ -15,8 +15,7 @@ using StringTools;
  * slice that changed it declare that in its queue line's `touches`": the slice gate's `claude-md` row. The budget is a dev
  * constant here, not an `apq.json` key: it prices this file for the agents, not any project's lint.
  */
-@:nullSafety(Strict)
-final class ClaudeMdRow {
+@:nullSafety(Strict) final class ClaudeMdRow {
 
 	/** The most bytes the file may hold; a slice may grow it up to this and no further. */
 	public static inline final BUDGET: Int = 14000;

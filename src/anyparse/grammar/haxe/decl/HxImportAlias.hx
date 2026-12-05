@@ -31,8 +31,7 @@ import anyparse.grammar.haxe.types.HxTypeName;
  * `using ... as ...` is not legal Haxe and is not added — only `import`
  * supports the alias form.
  */
-@:peg
-typedef HxImportAlias = {
+@:peg typedef HxImportAlias = {
 
 	@:queryTarget
 	var path: HxTypeName;

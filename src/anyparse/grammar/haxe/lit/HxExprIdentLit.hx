@@ -35,5 +35,4 @@ package anyparse.grammar.haxe.lit;
  * the value, no unescape pass.
  */
 @:re('(?!(?:if|else|for|while|do|switch|case|default|try|catch|return|break|continue|throw|var|final|class|dynamic|enum|extends|extern|implements|import|in|interface|override|package|private|public|static|typedef|using)\\b)[A-Za-z_][A-Za-z0-9_]*')
-@:rawString
-abstract HxExprIdentLit(String) from String to String {}
+@:rawString abstract HxExprIdentLit(String) from String to String {}

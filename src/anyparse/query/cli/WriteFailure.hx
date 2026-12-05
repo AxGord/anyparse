@@ -8,8 +8,7 @@ package anyparse.query.cli;
  * bug wants; a file the run cannot write is a fact about the environment, and gets a sentence
  * and an exit code.
  */
-@:nullSafety(Strict)
-final class WriteFailure extends Exception {
+@:nullSafety(Strict) final class WriteFailure extends Exception {
 
 	/** The file the write was for, spelled the way the caller spelled it — never the staging temporary. */
 	public final path: String;

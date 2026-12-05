@@ -184,8 +184,7 @@ private typedef MemberTables = {
  * user is about to add. Until that logic arrives the accessors do nothing, so this rule reports
  * it — the same way it reports a hand-written bridged pair used as a seam. The finding is `Info`.
  */
-@:nullSafety(Strict)
-final class TrivialGetter extends RuleBase implements ConfigAware implements CrossFileFix implements OptionKeyed {
+@:nullSafety(Strict) final class TrivialGetter extends RuleBase implements ConfigAware implements CrossFileFix implements OptionKeyed {
 
 	/**
 	 * Default cap on statement-level backing-field writes a shape-A collapse marks

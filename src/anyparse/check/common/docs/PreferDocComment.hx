@@ -153,8 +153,7 @@ private typedef Seams = { final decls: Array<String>; final isRunEntry: (QueryNo
  * `CheckScan.isLeadingAnnotation`. Sibling-hood is decided by the ENCLOSING declaration's
  * span, never by indent: two types in one module hold their members at the same depth.
  */
-@:nullSafety(Strict)
-final class PreferDocComment extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferDocComment extends RuleBase implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'prefer-doc-comment';
 

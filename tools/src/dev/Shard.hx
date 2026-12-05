@@ -134,8 +134,7 @@ typedef Summarised = {
  * `suite-shard: PASS — …` or `suite-shard: FAILED — <reasons>`. Rationale and flags: `docs/testing.md` § "Parallel
  * shards: one suite, N processes".
  */
-@:nullSafety(Strict)
-final class Shard {
+@:nullSafety(Strict) final class Shard {
 
 	public static inline final USAGE: String = 'usage: dev shard [-n <N>] [--verify | --expect <tests>/<assertions>] [--plan-only] [--bin <test.js>] [--keep] '
 		+ '[--timings <tsv>] [--repo <tree>]';

@@ -18,8 +18,7 @@ import unit.cli.CliFixture;
  * applied one its `after`, because a verdict that reports the right reason while leaving the
  * wrong bytes behind is the failure that matters.
  */
-@:access(anyparse.query.Cli)
-class OracleBatchRevertReasonTest extends Test {
+@:access(anyparse.query.Cli) class OracleBatchRevertReasonTest extends Test {
 
 	public function new() {
 		super();

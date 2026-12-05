@@ -4,10 +4,7 @@ package dev;
  * The `dev lint-score --format json` document: what was scored, the overall and per-family buckets, the lost recall
  * and the unlabelled keys.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LintScoreDocument = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LintScoreDocument = {
 	var rule: String;
 	var project: String;
 	var commit: String;

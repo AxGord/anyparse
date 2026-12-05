@@ -9,8 +9,7 @@ using StringTools;
  * `move-member --scope` is repeatable and every scope counts: a caller in the second scope is
  * rewritten as one in the first, and a scope matching no file refuses instead of narrowing the move.
  */
-@:nullSafety(Strict)
-class MoveMemberScopeCliTest extends Test {
+@:nullSafety(Strict) class MoveMemberScopeCliTest extends Test {
 
 	@:pin('control')
 	@:killer('M-MOVE-MEMBER-LAST-SCOPE-WINS')

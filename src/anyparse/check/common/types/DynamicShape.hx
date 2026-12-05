@@ -63,8 +63,7 @@ enum DynPos {
  * the bag arm and the ascription arm each read part of it, and a scan may not reach back into a
  * rule for vocabulary.
  */
-@:nullSafety(Strict)
-final class DynamicShape {
+@:nullSafety(Strict) final class DynamicShape {
 
 	/** The identity and wording of `avoid-dynamic`, the walk's default report. */
 	public static final DYNAMIC_REPORT: DynReport = {

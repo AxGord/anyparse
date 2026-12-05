@@ -32,8 +32,7 @@ typedef TokenSpan = { final from: Int; final to: Int; final kind: TokenKind; }
  * terminal, so a keyword the word pattern also matches reads as the keyword. Whitespace the format declares
  * separates tokens and is never one.
  */
-@:nullSafety(Strict)
-final class TokenSpans {
+@:nullSafety(Strict) final class TokenSpans {
 
 	/** The source text of every span of `spans`, in order. */
 	public static function texts(source: String, spans: Array<TokenSpan>): Array<String> {

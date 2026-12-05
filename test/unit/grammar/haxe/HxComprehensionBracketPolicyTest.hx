@@ -23,8 +23,7 @@ using Lambda;
  * regardless — the three kinds share one grammar ctor
  * (`HxExpr.ArrayExpr`) and the writer dispatches on the first element.
  */
-@:nullSafety(Strict)
-class HxComprehensionBracketPolicyTest extends Test {
+@:nullSafety(Strict) class HxComprehensionBracketPolicyTest extends Test {
 
 	/** Pads only `mapLiteralBrackets`, so a padded `[` reports kind 1 and a tight one reports 0 or 2. */
 	private static final MAP_PAD: String =

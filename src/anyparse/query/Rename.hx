@@ -78,8 +78,7 @@ typedef Qualification = { var source: String; var insertions: Array<Int>; var pr
  * type that redeclares the same field name is out of scope (the
  * resolver itself does not model nested-type field scopes).
  */
-@:nullSafety(Strict)
-final class Rename {
+@:nullSafety(Strict) final class Rename {
 
 	/**
 	 * Rename the binding of the symbol at `line:col` to `newName` in

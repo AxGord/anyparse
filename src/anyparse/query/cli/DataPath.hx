@@ -23,8 +23,7 @@ typedef WhereClause = { final segments: Array<String>; final value: String; };
  * Path syntax: segments joined by `.`; a segment of digits indexes an array; `\.` is a dot inside a key and
  * `\\` a backslash; the empty path and `.` name the whole document.
  */
-@:nullSafety(Strict)
-final class DataPath {
+@:nullSafety(Strict) final class DataPath {
 
 	private static final SEPARATOR: String = '.';
 	private static final ESCAPE: String = '\\';

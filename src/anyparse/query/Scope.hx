@@ -23,8 +23,7 @@ import anyparse.runtime.Span;
  *    selection, no `this.foo` vs `local.foo` disambiguation beyond
  *    lexical scope.
  */
-@:nullSafety(Strict)
-final class ScopeStack {
+@:nullSafety(Strict) final class ScopeStack {
 
 	private final _frames: Array<ScopeFrame> = [];
 
@@ -76,8 +75,7 @@ final class ScopeStack {
  * exclusive `#if` arms. `resolve` picks between them BY POSITION; cross-scope shadowing is
  * handled by `ScopeStack.resolveInnermost`, not here.
  */
-@:nullSafety(Strict)
-final class ScopeFrame {
+@:nullSafety(Strict) final class ScopeFrame {
 
 	public final node: QueryNode;
 

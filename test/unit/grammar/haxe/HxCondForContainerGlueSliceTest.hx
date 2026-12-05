@@ -23,8 +23,7 @@ import utest.Test;
  * open delimiter. Both a FLAT-source and an already-WRAPPED-source input
  * converge to the glued form (idempotent).
  */
-@:nullSafety(Strict)
-final class HxCondForContainerGlueSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondForContainerGlueSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

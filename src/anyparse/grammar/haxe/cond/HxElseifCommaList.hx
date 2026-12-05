@@ -5,8 +5,7 @@ package anyparse.grammar.haxe.cond;
  * commits the clause, the condition atom follows, and the body is a comma-separated try-parse Star of
  * `T` elements ended by the next `#elseif` / `#else` / `#end`.
  */
-@:peg
-typedef HxElseifCommaList<T> = {
+@:peg typedef HxElseifCommaList<T> = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

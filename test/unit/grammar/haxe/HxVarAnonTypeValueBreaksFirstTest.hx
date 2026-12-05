@@ -11,8 +11,7 @@ import utest.Test;
  * whole when the statement overflows: the initializer breaks at its own seam.
  * The hint breaks only when it does not fit by itself.
  */
-@:nullSafety(Strict)
-class HxVarAnonTypeValueBreaksFirstTest extends Test {
+@:nullSafety(Strict) class HxVarAnonTypeValueBreaksFirstTest extends Test {
 
 	private static final HINT: String = 'final status:{ready:Bool, phase:String, seconds:Float} = ';
 	private static final FIELDS: Array<String> = [

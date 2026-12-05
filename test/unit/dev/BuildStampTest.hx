@@ -13,8 +13,7 @@ using StringTools;
  * `BuildStamp` through `Binaries.compileBuilds`: a build line green on a tree's content as it stands is not run again while
  * that content and the binaries it left are unchanged, and runs again the moment either moves.
  */
-@:nullSafety(Strict)
-final class BuildStampTest extends Test {
+@:nullSafety(Strict) final class BuildStampTest extends Test {
 
 	private static final HXML: String = 'test-js.hxml';
 

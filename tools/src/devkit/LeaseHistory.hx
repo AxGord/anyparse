@@ -12,8 +12,7 @@ using StringTools;
  * `Ask` read back from them. A key is a lease label without what differs between runs of one command (`keyOf`). The file
  * is advisory and bounded: appends are single lines, and a compaction racing an append may lose that line.
  */
-@:nullSafety(Strict)
-final class LeaseHistory {
+@:nullSafety(Strict) final class LeaseHistory {
 
 	/** The latest runs per key and size that count; older ones are no reading of today's tree. */
 	public static inline final RECENT: Int = 10;

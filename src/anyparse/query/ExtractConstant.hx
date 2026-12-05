@@ -52,8 +52,7 @@ enum ExtractIntoResult {
  * caller's judgement — the op couples only the occurrences it is told to.
  * Writer-emitted and canonical-gated like the other structural-insert ops.
  */
-@:nullSafety(Strict)
-final class ExtractConstant {
+@:nullSafety(Strict) final class ExtractConstant {
 
 	/**
 	 * Extract the plain string literal `literal` (single- or double-quoted) in `typeName` into a `private

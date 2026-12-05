@@ -26,8 +26,7 @@ import sys.FileSystem;
  * property is "before any test class is CONSTRUCTED", and that has no observer today, because no
  * test class writes a fixture from its constructor.
  */
-@:nullSafety(Strict)
-final class ScratchIsolationGateTest extends Test {
+@:nullSafety(Strict) final class ScratchIsolationGateTest extends Test {
 
 	public function testAFixtureLandsInsideTheRunsPrivateScratchRoot(): Void {
 		#if (sys || nodejs)

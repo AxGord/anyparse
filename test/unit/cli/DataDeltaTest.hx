@@ -13,8 +13,7 @@ using StringTools;
  * `DataDelta.compare`: a data document's change named by key path — a record inserted in the middle of an array
  * shifts no other one, a digest is shortened, and a change of text alone is layout.
  */
-@:nullSafety(Strict)
-class DataDeltaTest extends Test {
+@:nullSafety(Strict) class DataDeltaTest extends Test {
 
 	private static final DIGEST: String = 'af85e5ae6bf88a32af85e5ae6bf88a32af85e5ae';
 

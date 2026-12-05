@@ -12,8 +12,7 @@ import anyparse.query.cli.command.LintArgs;
  * `@:bypassAccessor`, initializer or reflective name can reach is dead, and the fix deletes it.
  * Each negative case is paired with the positive one it differs from by a single construct.
  */
-@:nullSafety(Strict)
-class RedundantIsVarCheckTest extends Test {
+@:nullSafety(Strict) class RedundantIsVarCheckTest extends Test {
 
 	/** A `(never, set)` property whose setter never spells the name — the base finding. */
 	private static inline final DEAD_SETTER: String =

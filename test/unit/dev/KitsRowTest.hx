@@ -5,8 +5,7 @@ import dev.Probe.KitsReport;
 import devkit.Summary;
 
 /** `dev.KitsRow`: the text a failed kit run leaves for the worker, and the skip of a tree that holds no kit. */
-@:nullSafety(Strict)
-final class KitsRowTest extends Test {
+@:nullSafety(Strict) final class KitsRowTest extends Test {
 
 	public function testAFailureNamesTheCommandThatRecordsEachFailedArea(): Void {
 		final text: String = KitsRow.failure(report(['move', 'cli'], ['[move] DEVIATES #3 a: hxq b', '  exit: 0 → 1']));

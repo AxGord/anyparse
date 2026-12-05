@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.cond.HxConditionalInline;
  * modifier/metadata boundary (`#if (haxe_ver >= 4.2) extern #else @:extern #end`) parses as
  * one region.
  */
-@:peg
-enum HxMemberModifier {
+@:peg enum HxMemberModifier {
 
 	@:kw('public')
 	Public;

@@ -39,8 +39,7 @@ typedef HxmlTokens = {
  * target, and the compiler version's (`haxe -version`). A define an initialization macro sets that none of those name is
  * not seen, so the read is the shipped build's as far as its hxml says, no further.
  */
-@:nullSafety(Strict)
-final class LibraryBuild {
+@:nullSafety(Strict) final class LibraryBuild {
 
 	/** The defines the Haxe compiler (4.3) sets for each target, a value after `=`. */
 	public static final TARGET_DEFINES: Map<String, Array<String>> = [

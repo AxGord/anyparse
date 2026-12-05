@@ -21,8 +21,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import anyparse.runtime.Span;
 
 /** The handle a grammar with no compiler answers a started probe with: nothing runs, so nothing is found or left. */
-@:nullSafety(Strict)
-private final class NoCompiles<T> implements StartedProbe<T> {
+@:nullSafety(Strict) private final class NoCompiles<T> implements StartedProbe<T> {
 
 	public function new() {}
 
@@ -35,8 +34,7 @@ private final class NoCompiles<T> implements StartedProbe<T> {
 }
 
 /** A grammar's missing compiler oracle: compiles nothing, so every verdict is `Unavailable` and nothing is judged. */
-@:nullSafety(Strict)
-private final class AbsentOracle implements OracleProvider implements NameProof {
+@:nullSafety(Strict) private final class AbsentOracle implements OracleProvider implements NameProof {
 
 	public function new() {}
 
@@ -208,8 +206,7 @@ private final class AbsentOracle implements OracleProvider implements NameProof 
  * through a `CachingGrammarPlugin` to the grammar it wraps, or an oracle that is never available for a grammar that
  * supplies none — so a verified phase on such a grammar declines every risky edit instead of compiling with a stranger.
  */
-@:nullSafety(Strict)
-final class OracleProviders {
+@:nullSafety(Strict) final class OracleProviders {
 
 	/** The `Unavailable` reason every answer of a grammar without a compiler oracle carries. */
 	public static final NO_ORACLE: String = 'this grammar supplies no compiler oracle';

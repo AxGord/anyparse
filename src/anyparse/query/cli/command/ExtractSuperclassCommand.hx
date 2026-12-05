@@ -9,8 +9,7 @@ import anyparse.query.MoveSymbol;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class ExtractSuperclassCommand implements CliCommand {
+@:nullSafety(Strict) final class ExtractSuperclassCommand implements CliCommand {
 
 	private static final OP: String = 'extract-superclass';
 

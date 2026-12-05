@@ -7,8 +7,7 @@ package anyparse.grammar.json;
 	for round-trip assertions. Haxe's `==` on enums with array arguments
 	does not recurse into arrays, so we provide an explicit walker.
 **/
-@:nullSafety(Strict)
-class JValueTools {
+@:nullSafety(Strict) class JValueTools {
 
 	/** One entry of an object. */
 	public static inline function entry(key: String, value: JValue): JEntry {

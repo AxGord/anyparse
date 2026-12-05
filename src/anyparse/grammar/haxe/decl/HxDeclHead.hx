@@ -27,8 +27,7 @@ package anyparse.grammar.haxe.decl;
  * `abstract` are distinct `@:kw` tokens owned by the payload typedefs,
  * so the branches are disjoint.
  */
-@:peg
-enum HxDeclHead {
+@:peg enum HxDeclHead {
 
 	@:trail('{')
 	@:fmt(spaceBeforeTrail)

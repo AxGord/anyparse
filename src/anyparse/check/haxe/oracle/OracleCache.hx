@@ -115,8 +115,7 @@ private typedef HxmlChain = { var lines: Array<String>; var classPaths: Array<St
  * what a verdict COSTS. `Unavailable` is never stored — it says the oracle could not
  * run, which is not a fact about the tree.
  */
-@:nullSafety(Strict)
-final class OracleCache {
+@:nullSafety(Strict) final class OracleCache {
 
 	/**
 	 * Output buffer for the toolchain probe, in bytes. The probe is small — `haxe -v -lib …

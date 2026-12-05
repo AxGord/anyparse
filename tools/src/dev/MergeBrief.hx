@@ -18,8 +18,7 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
  * and their queue lines, and the choices a machine can apply — each a `dev land … --resolve` line that re-lands the branch
  * with the place settled by `apq merge-file` — or, when none fits, the rebase the branch's worker owes.
  */
-@:nullSafety(Strict)
-final class MergeBrief {
+@:nullSafety(Strict) final class MergeBrief {
 
 	/** The prefix `apq merge-file` reports a conflicting place with. */
 	public static final CONFLICT_PREFIX: String = 'merge-conflict: ';

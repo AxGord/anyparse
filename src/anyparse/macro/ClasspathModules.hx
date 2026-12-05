@@ -11,8 +11,7 @@ import sys.FileSystem;
  * macro registers its modules from, so each discovery names only the files it wants. A dot-entry is never walked: a
  * module path through `.git` or a hidden tree is one the compiler cannot type.
  */
-@:nullSafety(Strict)
-final class ClasspathModules {
+@:nullSafety(Strict) final class ClasspathModules {
 
 	/** The compiler's module file extension. */
 	private static final MODULE_EXTENSION: String = '.hx';

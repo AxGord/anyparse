@@ -20,8 +20,7 @@ import anyparse.grammar.haxe.types.HxType;
  * keyword and `(` consumption when the comma is absent (`cast (x)` /
  * `cast x`), and the bare `CastExpr` branch picks up the operand.
  */
-@:peg
-typedef HxTypedCast = {
+@:peg typedef HxTypedCast = {
 
 	@:lead('(')
 	var target: HxExpr;

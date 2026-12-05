@@ -60,8 +60,7 @@ typedef FoldRecord = {
  * The one answer to "what edits fold a function whose results leave through storing callbacks into one that
  * returns them": the record type and the rewritten function, its options type, and every caller reading the record.
  */
-@:nullSafety(Strict)
-final class CallbackFold {
+@:nullSafety(Strict) final class CallbackFold {
 
 	/** The record field holding what the function returned before the fold. */
 	private static final RESULT_FIELD: String = 'result';

@@ -14,8 +14,7 @@ import sys.FileSystem;
  * runs through `Cli.run` on a scratch module whose `big` member is 150 lines, past the
  * 120-line default budget.
  */
-@:nullSafety(Strict)
-class ApqSourceOutlineCliTest extends Test {
+@:nullSafety(Strict) class ApqSourceOutlineCliTest extends Test {
 
 	private static inline final BIG_LINES: Int = 150;
 

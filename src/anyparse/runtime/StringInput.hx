@@ -10,8 +10,7 @@ using StringTools;
  * First and simplest reference implementation. Used by the
  * macro-generated parsers operating on in-memory strings.
  */
-@:nullSafety(Strict)
-final class StringInput implements Input {
+@:nullSafety(Strict) final class StringInput implements Input {
 
 	public var length(get, never): Int;
 

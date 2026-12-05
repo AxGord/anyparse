@@ -89,8 +89,7 @@ private typedef DirectiveKeywords = {
  * `conditionalElseKeywords` and `conditionalEndKeyword`, which the grammar declares once with
  * `@:condDirectives`; a grammar declaring no opener, or publishing no directive walk, scans to nothing.
  */
-@:nullSafety(Strict)
-final class CondDirectives {
+@:nullSafety(Strict) final class CondDirectives {
 
 	/** The verbatim directive text of `directive` — its keyword plus its condition, e.g. `#if (sys)` / `#elseif js` / `#end`. */
 	public static inline function text(source: String, directive: CondDirective): String {

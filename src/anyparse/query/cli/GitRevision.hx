@@ -18,8 +18,7 @@ typedef RevisionFile = { final path: String; final blob: String; }
  * revision holds under a scope, and the paths two revisions differ in. Paths are relative to
  * the process cwd, as git reads a pathspec there; an absolute input is read relative to it.
  */
-@:nullSafety(Strict)
-final class GitRevision {
+@:nullSafety(Strict) final class GitRevision {
 
 	/** The output cap of one `git` child: a `git show` of a large file must not truncate. */
 	private static inline final GIT_BUFFER: Int = 256 * 1024 * 1024;

@@ -9,8 +9,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The fixes that put a fragment in parentheses ask the grammar's `Constructs` for the parenthesized fragment; a grammar
  * that builds none gets no edit from them instead of parentheses the rule spelled itself.
  */
-@:nullSafety(Strict)
-class ParenFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class ParenFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

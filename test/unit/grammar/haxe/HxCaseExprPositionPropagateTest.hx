@@ -27,8 +27,7 @@ import utest.Test;
  * Per `feedback_unit_test_trivia_writer.md`: trivia pair only —
  * `HaxeModuleTriviaParser` / `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxCaseExprPositionPropagateTest extends Test {
+@:nullSafety(Strict) final class HxCaseExprPositionPropagateTest extends Test {
 
 	public function new(): Void {
 		super();

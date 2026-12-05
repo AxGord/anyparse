@@ -81,8 +81,7 @@ typedef KindSource = { var kinds: Array<String>; var source: String; };
  * which today means `refsCache` and the engine caches behind it. Kind vocabularies hardcoded OUTSIDE `RefShape` —
  * `FieldRefScan.bindsNameHere`, `HaxeNamingSupport.categoryOf` — carry the same hazard and are still not reachable from here.
  */
-@:nullSafety(Strict)
-final class RefShapeKindProjectionTest extends Test {
+@:nullSafety(Strict) final class RefShapeKindProjectionTest extends Test {
 
 	/** Floor under the number of `RefShape` fields the declared side reads. */
 	private static inline final MIN_KIND_FIELDS: Int = 160;

@@ -107,8 +107,7 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
  * initializer (`x = new T()`), which the project accepts as order-movable - reordering two independent allocations only changes their
  * relative construction order, unobservable without cross-init data flow.
  */
-@:nullSafety(Strict)
-final class MemberOrder extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed {
+@:nullSafety(Strict) final class MemberOrder extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed {
 
 	/**
 	 * The source lines a single reorder may MOVE before `fix` declines it and emits only the

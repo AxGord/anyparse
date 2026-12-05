@@ -14,8 +14,7 @@ import utest.Test;
  * `maxConsecutiveBlanks` cap still governs the ceiling: default `1`
  * collapses the over-emit back (fork-inert), a higher cap keeps it.
  */
-@:nullSafety(Strict)
-class HxSourceBlankPreserveSliceTest extends Test {
+@:nullSafety(Strict) class HxSourceBlankPreserveSliceTest extends Test {
 
 	public function new(): Void {
 		super();

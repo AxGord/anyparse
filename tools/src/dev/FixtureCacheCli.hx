@@ -7,8 +7,7 @@ import devkit.FixtureCache;
  * `dev fixture-cache shim | prune | tally` — `devkit.FixtureCache` from the command line: write the probe-compile shim,
  * drop the entries no run has hit for `FC_MAX_AGE_DAYS` days, or count what one run's compiles did.
  */
-@:nullSafety(Strict)
-final class FixtureCacheCli {
+@:nullSafety(Strict) final class FixtureCacheCli {
 
 	public static inline final USAGE: String =
 		'usage: dev fixture-cache shim <repo> <entries> <bindir> [<tally>] | prune <entries> | tally <tally-file>';

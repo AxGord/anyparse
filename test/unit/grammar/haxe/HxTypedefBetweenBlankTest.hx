@@ -20,8 +20,7 @@ import utest.Test;
  * and `…_wrap_keep.hxtest` (was the lone byte-diff after slice
  * ω-var-type-hint-anon-indent landed).
  */
-@:nullSafety(Strict)
-class HxTypedefBetweenBlankTest extends Test {
+@:nullSafety(Strict) class HxTypedefBetweenBlankTest extends Test {
 
 	public function new(): Void {
 		super();

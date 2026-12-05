@@ -70,8 +70,7 @@ private typedef Seams = {
  * written, so the rewrite stands only where it compiles. `DefaultOff`: a style preference, opted in with
  * `"prefer-single-pass": { "enabled": true }`.
  */
-@:nullSafety(Strict)
-final class PreferSinglePass extends HaxeRule implements DefaultOff implements RiskyFix {
+@:nullSafety(Strict) final class PreferSinglePass extends HaxeRule implements DefaultOff implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'prefer-single-pass';
 

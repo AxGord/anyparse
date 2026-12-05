@@ -1,10 +1,7 @@
 package anyparse.query.format.json;
 
 /** A written main-thread take of a lock that is not long (`LongLockExplain.LockTakeSite`). */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LockTakeSiteRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LockTakeSiteRecord = {
 
 	var file: String;
 

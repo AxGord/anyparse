@@ -23,8 +23,7 @@ typedef ChildSlot = { final declaration: Bool; final constant: Bool; final const
  *
  * Decided from the node's kinds and its modifier / annotation children, never from source text.
  */
-@:nullSafety(Strict)
-final class ConstantReadSlots {
+@:nullSafety(Strict) final class ConstantReadSlots {
 
 	/**
 	 * `node`'s children classified in order. A modifier or annotation child is `declaration == false`; any other child

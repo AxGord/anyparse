@@ -8,8 +8,7 @@ import haxe.io.Path;
  * Under `emptyLines.beforeCommentedFields` the writer sets a member headed by line comments off by a blank line, and
  * `member-order` reads the same key: it asks that blank line and accepts the writer's output.
  */
-@:nullSafety(Strict)
-class MemberOrderBeforeCommentedFieldsTest extends Test {
+@:nullSafety(Strict) class MemberOrderBeforeCommentedFieldsTest extends Test {
 
 	private static final ON: String = '{"emptyLines": {"beforeCommentedFields": 1}}';
 	private static final VETOED: String =

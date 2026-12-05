@@ -7,8 +7,7 @@ import anyparse.query.ExitCode.*;
  * Parsed options for `apq add-member` — `lang`, `write` / `reformat`, the target `typeName` and `file`, and the member body
  * (`memberText` or `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef AddMemberOpts = {
+@:nullSafety(Strict) typedef AddMemberOpts = {
 	var lang: String;
 	var write: Bool;
 	var reformat: Bool;
@@ -27,8 +26,7 @@ typedef AddMemberOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class AddMemberCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class AddMemberCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

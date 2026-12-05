@@ -52,8 +52,7 @@ import haxe.Exception;
  * own policy alone. A part that arrives as text (a copied source fragment, a construct built as text) is read by the
  * generated parser's entry for the node it fills, as exactly that one node, and keeps its own trivia.
  */
-@:nullSafety(Strict)
-final class HaxeNodes {
+@:nullSafety(Strict) final class HaxeNodes {
 
 	/** The name a probe declaration carries while one of its parts is lifted into a node of the source. */
 	private static final PROBE_NAME: String = '_v';

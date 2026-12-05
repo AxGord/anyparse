@@ -29,8 +29,7 @@ import anyparse.grammar.haxe.types.HxType;
  * dispatch fires (same ordering rule as every other conditional-
  * compilation scope's elseifs/elseBody pair).
  */
-@:peg
-typedef HxElseifType = {
+@:peg typedef HxElseifType = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

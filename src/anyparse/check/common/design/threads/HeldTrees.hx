@@ -9,8 +9,7 @@ typedef HeldDecl = { final node: QueryNode; final file: String; final source: St
  * The trees a call graph parsed its files into (`CallGraph.heldFiles`), read once, and the lookups made in them by
  * position: the path down to a node, the graph function a node is, the one declaration of a type name.
  */
-@:nullSafety(Strict)
-final class HeldTrees {
+@:nullSafety(Strict) final class HeldTrees {
 
 	/** A type's name -> its declaration and the file holding it (`typeDecl`); null when not exactly one is held. */
 	private final _decls: Map<String, Null<HeldDecl>> = [];

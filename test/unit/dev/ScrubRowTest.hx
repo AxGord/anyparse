@@ -6,8 +6,7 @@ import devkit.Result;
 import devkit.Summary.Outcome;
 
 /** The `scrub` row of the slice gate: what it says of the tree scan and the range scan of `scrub-guard`. */
-@:nullSafety(Strict)
-final class ScrubRowTest extends Test {
+@:nullSafety(Strict) final class ScrubRowTest extends Test {
 
 	private static final UNCONFIGURED: String = 'scrub-guard: no token list, nothing checked\n';
 

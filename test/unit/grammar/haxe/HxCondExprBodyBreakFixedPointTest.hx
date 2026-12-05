@@ -18,8 +18,7 @@ using StringTools;
  * cuddled `[for`, a call kept its arguments on the call's line). The literal's decision is now named
  * (`BreakCommits.named`), and the list offers the read-back layout for the measure render to pick.
  */
-@:nullSafety(Strict)
-final class HxCondExprBodyBreakFixedPointTest extends Test {
+@:nullSafety(Strict) final class HxCondExprBodyBreakFixedPointTest extends Test {
 
 	/** Columns a tab occupies under every config here. */
 	private static inline final TAB_WIDTH: Int = 4;

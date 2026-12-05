@@ -190,8 +190,7 @@ private typedef Seams = {
  * whether siblings coordinate. A converted branch carries a guard, so gate 7
  * refuses it on the next pass -- the fix is idempotent by construction.
  */
-@:nullSafety(Strict)
-final class PreferCaseGuard extends RuleBase implements RiskyFix {
+@:nullSafety(Strict) final class PreferCaseGuard extends RuleBase implements RiskyFix {
 
 	/** All that may separate the last pattern from the `if`: the label's own colon. */
 	private static final LABEL_TERMINATOR: String = ':';

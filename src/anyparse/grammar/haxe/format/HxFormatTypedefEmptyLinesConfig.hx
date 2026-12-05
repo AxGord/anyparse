@@ -34,8 +34,7 @@ package anyparse.grammar.haxe.format;
  *    field. Routes to `opt.typedefAfterFieldsWithDocComments`; absent keeps the
  *    source blank.
  */
-@:peg
-typedef HxFormatTypedefEmptyLinesConfig = {
+@:peg typedef HxFormatTypedefEmptyLinesConfig = {
 
 	@:optional
 	var existingBetweenFields: HxFormatKeepEmptyLinesPolicy;

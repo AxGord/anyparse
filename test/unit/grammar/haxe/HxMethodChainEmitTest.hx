@@ -33,8 +33,7 @@ import utest.Test;
  * `WrapRules` directly via the runtime struct rather than through
  * `loadHxFormatJson`.
  */
-@:nullSafety(Strict)
-class HxMethodChainEmitTest extends Test {
+@:nullSafety(Strict) class HxMethodChainEmitTest extends Test {
 
 	public function new(): Void {
 		super();

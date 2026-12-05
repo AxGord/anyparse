@@ -10,8 +10,7 @@ using StringTools;
  * appends), and a NESTED BUILD whose outer body declares an empty inner array, fills it by a shape the
  * rule folds, and pushes it. Each refusal differs from its fold by one construct.
  */
-@:nullSafety(Strict)
-class PreferComprehensionIndexFillTest extends Test {
+@:nullSafety(Strict) class PreferComprehensionIndexFillTest extends Test {
 
 	/** The motivating nested build, as in the client's `Grid.get_gridData`. */
 	private static inline final NESTED: String = 'final out:Array<Array<P>> = [];\n\n\t\t// create empty array\n'

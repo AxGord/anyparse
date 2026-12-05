@@ -10,8 +10,7 @@ import anyparse.query.Cli;
  * `apq new --arm`: a module and the arm records its pinned tests name are written in one step or not at all, into the
  * registry the project declares (or `--arms-dir`).
  */
-@:nullSafety(Strict)
-final class NewArmCliTest extends Test {
+@:nullSafety(Strict) final class NewArmCliTest extends Test {
 
 	private static final CONFIG: String = '{"move":{"registries":[{"file":"arms","keys":["arms.type"],"byPackage":true}]}}';
 	private static final EXISTING: String = '{\n\t"$$comment": [\n\t\t"c"\n\t],\n\t"arms": [\n\t\t{\n\t\t\t"name": "M-A",\n'

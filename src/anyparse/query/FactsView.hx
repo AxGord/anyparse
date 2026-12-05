@@ -128,8 +128,7 @@ typedef ImplicitMembers = {
  * facts' (`truthSites`), and a project file no listed build read runs in none (`ReachProject.runsInNoBuild`) and declares nothing: the
  * index the analysis reads leaves it out (`ReachProject.readThrough`), so no type of it makes a name a build compiles a second declaration.
  */
-@:nullSafety(Strict)
-final class FactsView {
+@:nullSafety(Strict) final class FactsView {
 
 	/** What the graph puts in the id of a function nested in another (`CallGraph`): a local function or a lambda. */
 	public static inline final NESTED_MARK: String = '#';

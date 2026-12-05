@@ -57,8 +57,7 @@ private typedef Moved = { var name: String; var node: QueryNode; var cut: Span; 
  * used to trim. That trim is gone with the scan; `blankExtendedSpan` still gives
  * back the single separator, which is the case that occurs on a canonical tree.
  */
-@:nullSafety(Strict)
-final class ExtractSuperclass {
+@:nullSafety(Strict) final class ExtractSuperclass {
 
 	/**
 	 * Extract a superclass `superName` (written to `superFile`) from

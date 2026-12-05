@@ -119,8 +119,7 @@ typedef WildBareRef = { var name: String; var span: Span; var interpolated: Bool
  * string at all, and the one reference question any of them asks ("does the destination name this
  * dependency at all") goes through `NameMentionScan.destinationNamesType`.
  */
-@:nullSafety(Strict)
-final class DependencyCarry {
+@:nullSafety(Strict) final class DependencyCarry {
 
 	/**
 	 * The simple names an `import <holder's module>.*;` binds (`staticNamesOf`: its MAIN type's statics, `enum abstract`

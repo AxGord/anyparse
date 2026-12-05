@@ -35,9 +35,7 @@ import anyparse.grammar.haxe.stmt.HxCatchParam;
  * `@:fmt(constructFitBody('expressionTryOverflow'))` turns the `Same`
  * gap into the construct group's soft line (the catch seam's partner).
  */
-@:peg
-@:spanned('CatchClause')
-typedef HxCatchClauseExpr = {
+@:peg @:spanned('CatchClause') typedef HxCatchClauseExpr = {
 
 	@:kw('catch')
 	@:lead('(')

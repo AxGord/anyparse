@@ -60,8 +60,7 @@ typedef LedgerTotal = {
  * thread-minutes held and cpu-minutes used. A branch's cpu is the whole branch's, so cores are read per branch, never per
  * row; a branch no row of which carries cpu is unmetered, never counted as zero.
  */
-@:nullSafety(Strict)
-final class ExecLedgerCli {
+@:nullSafety(Strict) final class ExecLedgerCli {
 
 	public static inline final USAGE: String =
 		'usage: dev exec-ledger [--since <YYYY-MM-DD[ HH:MM[:SS]][Z]>] [--until <same>] [--file <ledger.tsv>]';

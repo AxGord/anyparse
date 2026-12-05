@@ -33,8 +33,7 @@ import anyparse.query.SymbolIndex;
  * whole-line deletion (`lineExtendedSpan`), so the batched `canonicalize` leaves
  * no blank residue.
  */
-@:nullSafety(Strict)
-final class DeadCode extends RuleBase {
+@:nullSafety(Strict) final class DeadCode extends RuleBase {
 
 	public function new() {
 		super('dead-code', 'unreachable code after an unconditional return / throw / break / continue', RuleCategory.Unused);

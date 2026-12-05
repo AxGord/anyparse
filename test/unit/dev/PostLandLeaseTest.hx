@@ -15,8 +15,7 @@ using StringTools;
 /**
  * `dev.PostLand` takes a lease for each phase of a run, sized to what that phase runs, and leaves a ledger row for each.
  */
-@:nullSafety(Strict)
-final class PostLandLeaseTest extends Test {
+@:nullSafety(Strict) final class PostLandLeaseTest extends Test {
 
 	@:pin('control')
 	@:killer('M-POSTLAND-LEASED-HISTORY')

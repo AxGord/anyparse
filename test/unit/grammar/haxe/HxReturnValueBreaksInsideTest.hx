@@ -22,8 +22,7 @@ import utest.Test;
  * now hands the walk `flatTokenWidthOfRestStack`, and the rest-aware Group
  * (`HxExpr.ArrayExpr` carries `@:fmt(groupRestProbe)`) spends it.
  */
-@:nullSafety(Strict)
-class HxReturnValueBreaksInsideTest extends Test {
+@:nullSafety(Strict) class HxReturnValueBreaksInsideTest extends Test {
 
 	/** Flat, the statement is 141 columns — one past the limit, and only because of the `;`. */
 	private static final SRC: String = 'class C {\n\tprivate inline function files(fileName:String, '

@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.cond.HxVarSemiCondInitDecl;
  * shared-keyword rollback; a pure modifier-conditional never reaches this ctor. The single `Conditional` ctor
  * covers class, interface and abstract member contexts.
  */
-@:peg
-enum HxClassMember {
+@:peg enum HxClassMember {
 
 	/**
 	 * `var name:Type = #if <cond> <expr>; [#else <expr>;] #end` - a field

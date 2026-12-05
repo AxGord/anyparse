@@ -64,8 +64,7 @@ enum ExtractResult {
  *
  * `line` / `col` are 1-based, as `apq refs` prints them.
  */
-@:nullSafety(Strict)
-final class ExtractVar {
+@:nullSafety(Strict) final class ExtractVar {
 
 	/**
 	 * Node kinds that are STRUCTURAL — never a valid extraction target.

@@ -8,8 +8,7 @@ import anyparse.runtime.Span;
  * `ImplicitSites` — where the language runs a member implicitly. The landing half (`landings`): a value a build may
  * convert to a string at the place it lands, which for a construction is each VALUE argument it passes.
  */
-@:nullSafety(Strict)
-class ImplicitSitesTest extends Test {
+@:nullSafety(Strict) class ImplicitSitesTest extends Test {
 
 	/**
 	 * A construction's TYPE arguments are no values: `new Box<Int>(d)` lands `d` — a catch-all, which may hold any object —

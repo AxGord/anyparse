@@ -350,8 +350,7 @@ private typedef Use = {
  * index access and a checked cast answer yes to the second while answering no to the
  * first.
  */
-@:nullSafety(Strict)
-final class PreferComprehension extends RuleBase {
+@:nullSafety(Strict) final class PreferComprehension extends RuleBase {
 
 	/** The declaration keyword the fix always emits, and its length for the `var`→`final` swap. */
 	private static final VAR_KEYWORD: String = 'var';

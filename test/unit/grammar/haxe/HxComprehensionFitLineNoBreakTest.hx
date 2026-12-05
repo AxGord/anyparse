@@ -23,8 +23,7 @@ import utest.Test;
  * the whole line is ~111 chars (< 140), so it must render flat. Identifiers are
  * synthetic.
  */
-@:nullSafety(Strict)
-final class HxComprehensionFitLineNoBreakTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionFitLineNoBreakTest extends Test {
 
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

@@ -65,8 +65,7 @@ typedef LineWindow = { final from: Int; final to: Int; };
  * Parsed options for `apq lint` — `lang`, `flat`, `includeInfo`, `fix`, the `failOn` severity, output `format`,
  * `ruleFilters`, and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef LintOpts = {
+@:nullSafety(Strict) typedef LintOpts = {
 
 	var lang: String;
 	var flat: Bool;
@@ -150,8 +149,7 @@ typedef LintOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class LintCommand implements CliCommand {
+@:nullSafety(Strict) final class LintCommand implements CliCommand {
 
 	public function new() {}
 

@@ -8,8 +8,7 @@ import anyparse.query.ExitCode.*;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class RewriteCommand implements CliCommand {
+@:nullSafety(Strict) final class RewriteCommand implements CliCommand {
 
 	public function new() {}
 

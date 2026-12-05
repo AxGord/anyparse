@@ -28,8 +28,7 @@ typedef SelfStatusOpts = {
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class SelfStatusCommand implements CliCommand {
+@:nullSafety(Strict) final class SelfStatusCommand implements CliCommand {
 
 	public function new() {}
 

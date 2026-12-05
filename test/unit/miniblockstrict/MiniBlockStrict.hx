@@ -20,10 +20,7 @@ package unit.miniblockstrict;
  * unchanged). The two pilots together pin both halves of the
  * `blockEnded` API surface.
  */
-@:peg
-@:schema(unit.miniblockstrict.MiniBlockStrictFormat)
-@:ws
-enum MiniBlockStrict {
+@:peg @:schema(unit.miniblockstrict.MiniBlockStrictFormat) @:ws enum MiniBlockStrict {
 
 	Atom(s: MiniAtomLitStrict);
 

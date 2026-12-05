@@ -11,8 +11,7 @@ import sys.io.File;
  * `TmpLifecycle` — which scratch directories a sweep may take: a claimed name directly under the root, no keep marker,
  * no live owner, and silent for the grace period (the legacy one when unstamped).
  */
-@:nullSafety(Strict)
-final class TmpLifecycleTest extends Test {
+@:nullSafety(Strict) final class TmpLifecycleTest extends Test {
 
 	private static inline final GRACE: Int = 300;
 	private static inline final LEGACY: Int = 21600;

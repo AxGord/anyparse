@@ -73,8 +73,7 @@ private typedef Seams = { final tryKinds: Array<String>; final returnKinds: Arra
  * recognised -- and `tryExpressionKinds` widens the parenthesise-this set to the
  * expression-position `try`.
  */
-@:nullSafety(Strict)
-final class PreferTryExpressionReturn extends RuleBase {
+@:nullSafety(Strict) final class PreferTryExpressionReturn extends RuleBase {
 
 	public function new() {
 		super(

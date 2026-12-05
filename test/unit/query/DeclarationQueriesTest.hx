@@ -12,8 +12,7 @@ import unit.CheckFixture;
  * closures (`SubtypeGraph`), the declaration hosting a member (`MemberLookup.declaringHost`), and whether a supertype may
  * declare a member a sealed method would hide behind (`MemberLookup.supertypesDeclareNone`).
  */
-@:nullSafety(Strict)
-class DeclarationQueriesTest extends Test {
+@:nullSafety(Strict) class DeclarationQueriesTest extends Test {
 
 	@:pin('control')
 	@:killer('M-ALIAS-SINGLE-DECL')

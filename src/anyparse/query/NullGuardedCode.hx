@@ -62,8 +62,7 @@ private typedef FactsIndex = {
  * capture, a return, a store elsewhere, an argument of a call of a value, of an extern or of an inlined method, a body a
  * macro expanded into — keeps the method's invocations unknown, and the guard decides nothing.
  */
-@:nullSafety(Strict)
-final class NullGuardedCode {
+@:nullSafety(Strict) final class NullGuardedCode {
 
 	/** How many calls a function value is followed through before its uses count as unknown. */
 	private static inline final MAX_DEPTH: Int = 8;

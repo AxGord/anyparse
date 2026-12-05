@@ -16,8 +16,7 @@ using StringTools;
  * started from. Each case drives the rewrite on an in-memory source; the equivalence cases compare the rewritten edit, written out
  * by hand, with the options the document loads.
  */
-@:nullSafety(Strict)
-final class HxTypedOptionsRewriteTest extends Test {
+@:nullSafety(Strict) final class HxTypedOptionsRewriteTest extends Test {
 
 	private static final KIT: String = 'unit.grammar.haxe.HxWriteOptionsKit';
 

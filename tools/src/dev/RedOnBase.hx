@@ -49,8 +49,7 @@ typedef BaseRerun = {
  * The one answer to "is a red row of a candidate also red on the candidate's base": a failing suite class or kit area is
  * re-run in a detached tree of the base, so a red main is never taken for a flake of the candidate.
  */
-@:nullSafety(Strict)
-final class RedOnBase {
+@:nullSafety(Strict) final class RedOnBase {
 
 	/** What a red row's reason carries when every failing item of the candidate is red on the base too. */
 	public static final NOTED_RED: String = 'red on base: yes';

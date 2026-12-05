@@ -11,8 +11,7 @@ import devkit.Summary.Step;
  * no cpu reached is unmetered rather than zero, `--since` keeps the rows recorded from that day, and a gate record carries
  * its rows as ledger lines through a write and a read.
  */
-@:nullSafety(Strict)
-final class ExecLedgerCliTest extends Test {
+@:nullSafety(Strict) final class ExecLedgerCliTest extends Test {
 
 	@:pin('control')
 	@:killer('M-EXECLEDGERCLI-BRANCH-KEY')

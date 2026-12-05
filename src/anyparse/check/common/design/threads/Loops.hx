@@ -13,8 +13,7 @@ import anyparse.query.ShapeVocab;
  * part does (a `while` condition runs once per turn). A function or lambda around a position starts the count afresh,
  * its body running where it is invoked.
  */
-@:nullSafety(Strict)
-final class Loops {
+@:nullSafety(Strict) final class Loops {
 
 	/** The loop kinds of the grammar (`ShapeVocab.loopKinds`); empty for a grammar naming none. */
 	public final kinds: Array<String>;

@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * `HxElseifStmt.body` — without it `#if … #else final x = 1; #end` decomposes into
  * `FinalStmt + EmptyStmt(';')` and the writer produces `final x = 1 ;`.
  */
-@:peg
-typedef HxConditionalStmt = {
+@:peg typedef HxConditionalStmt = {
 
 	@:fmt(sharpCondParensInside('sharpCondParensInsideOpen', 'sharpCondParensInsideClose'))
 	var cond: HxPpCondLit;

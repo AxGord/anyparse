@@ -46,8 +46,7 @@ typedef NodeHead = {
  * The text side of the compiler facts: reading a facts line without parsing it, the content hash a facts file records
  * per file, and whether a fact the compiler placed at a source range is about the expression written there.
  */
-@:nullSafety(Strict)
-final class FactText {
+@:nullSafety(Strict) final class FactText {
 
 	/** The `NODE_HEAD` groups of a node's range. */
 	private static inline final HEAD_MIN: Int = 3;

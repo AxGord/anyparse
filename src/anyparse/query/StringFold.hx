@@ -63,8 +63,7 @@ enum ConcatSegment {
  * re-decomposing a rendered group has to yield the segments it came from — or the
  * width-aware check built on it stops being idempotent.
  */
-@:nullSafety(Strict)
-interface StringFoldSupport {
+@:nullSafety(Strict) interface StringFoldSupport {
 
 	/** The `QueryNode.kind` of the binary string-concatenation operator. */
 	public function concatKind(): String;

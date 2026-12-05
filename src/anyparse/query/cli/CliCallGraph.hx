@@ -35,8 +35,7 @@ enum abstract GraphOutput(String) {
  * by construction, so they belong beside the commands rather than inside any one
  * of them.
  */
-@:nullSafety(Strict)
-final class CliCallGraph {
+@:nullSafety(Strict) final class CliCallGraph {
 
 	/**
 	 * Shared scope→graph builder for the `callees` / `callers` / `reach`

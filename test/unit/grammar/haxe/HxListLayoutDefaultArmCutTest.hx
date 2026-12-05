@@ -8,8 +8,7 @@ import utest.Test;
  * The cut of each `M-DEFAULT-*-IGNORE` arm must change what its pin's source-broken list renders as: an arm whose
  * replacement default lays the list out exactly as `Ignore` does can never be killed.
  */
-@:nullSafety(Strict)
-final class HxListLayoutDefaultArmCutTest extends Test {
+@:nullSafety(Strict) final class HxListLayoutDefaultArmCutTest extends Test {
 
 	public function new(): Void {
 		super();

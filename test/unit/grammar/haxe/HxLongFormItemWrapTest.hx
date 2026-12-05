@@ -8,8 +8,7 @@ import utest.Test;
  * read off each field's constructor. `CONFIG` gives `typedefBody` and `anonType` one rule — four items with one long-form
  * field — and a `noWrap` default, so a list breaks exactly when both counts reach the rule.
  */
-@:nullSafety(Strict)
-final class HxLongFormItemWrapTest extends Test {
+@:nullSafety(Strict) final class HxLongFormItemWrapTest extends Test {
 
 	private static final PLAIN_RULES: String = '[{"conditions":[{"cond":"itemCount >= n","value":5}],"type":"onePerLine"}]';
 	private static final RULES: String =

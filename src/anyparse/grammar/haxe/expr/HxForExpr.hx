@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.lit.HxIdentLit;
  * a literal body ignores its source lines: the literal's wrap cascade alone decides them, so one that fits collapses.
  * The frame crosses the wrapper named by its third argument only from this field; a parenthesised value-if branch keeps its lines.
  */
-@:peg
-typedef HxForExpr = {
+@:peg typedef HxForExpr = {
 
 	@:lead('(')
 	var varName: HxIdentLit;

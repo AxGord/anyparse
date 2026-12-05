@@ -13,8 +13,7 @@ import anyparse.query.cli.command.LintCommand.LintWindowOf;
  * outside the repository, is treated the same way, because falling back to the
  * whole file is the rewrite of untouched code this narrowing exists to prevent.
  */
-@:nullSafety(Strict)
-final class LintWindows {
+@:nullSafety(Strict) final class LintWindows {
 
 	/**
 	 * The window lookup `runLint` narrows by, or null after saying why a revision cannot be compared with

@@ -8,8 +8,7 @@ import anyparse.query.SymbolIndex;
  * cleanup), with an autofix. The element type carries through the assignment target's
  * annotation (see `NewLiteral`). Grammar-agnostic over `RefShape.newExprKind`.
  */
-@:nullSafety(Strict)
-final class PreferArrayLiteral extends RuleBase {
+@:nullSafety(Strict) final class PreferArrayLiteral extends RuleBase {
 
 	private static final TYPE_NAME: String = 'Array';
 

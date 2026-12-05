@@ -14,5 +14,4 @@ package anyparse.grammar.haxe.cond;
  */
 @:re('(?:[^()#]|\\((?:[^()#])*\\))*\\((?:[^()#]|\\((?:[^()#])*\\))*(?:#elseif\\b(?:[^()#]|\\((?:[^()#])*\\))*\\((?:[^()#]|\\((?:[^()#])*\\))*)*#else\\b(?:[^()#]|\\((?:[^()#])*\\))*\\((?:[^()#]|\\((?:[^()#])*\\))*#end')
 @:rawString
-@:condRegionRaw
-abstract HxCondSpliceCallOpenRaw(String) from String to String {}
+@:condRegionRaw abstract HxCondSpliceCallOpenRaw(String) from String to String {}

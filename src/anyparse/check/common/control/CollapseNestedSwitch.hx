@@ -302,8 +302,7 @@ private typedef Seams = {
  * unless that body is ITSELF a nested switch on its own binder, in which case the
  * next pass collapses one more level, converging.
  */
-@:nullSafety(Strict)
-final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 
 	/** A collapsible nested switch has a subject and at least one arm. */
 	private static inline final MIN_INNER_CHILDREN: Int = 2;

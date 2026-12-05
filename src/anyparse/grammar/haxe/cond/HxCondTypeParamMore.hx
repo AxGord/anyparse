@@ -33,8 +33,7 @@ import anyparse.grammar.haxe.decl.HxParam;
  * a nested `#if` inside those parameters re-enters
  * `HxParam.Conditional`.
  */
-@:peg
-typedef HxCondTypeParamMore = {
+@:peg typedef HxCondTypeParamMore = {
 
 	@:lead(',')
 	@:fmt(spaceAfterLead)

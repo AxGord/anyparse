@@ -4,8 +4,7 @@ package anyparse.check.common.members;
  * The option keys of the `member-order` rule's `apq.json` entry, in one place: the one answer to "which keys does
  * `member-order` read", read by the rule and by its `acceptedOptions`.
  */
-@:nullSafety(Strict)
-final class MemberOrderOptions {
+@:nullSafety(Strict) final class MemberOrderOptions {
 
 	/** The key that replaces the relocation budget of a fix pass. */
 	public static final BUDGET: String = 'maxRelocatedLines';

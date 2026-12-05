@@ -39,8 +39,7 @@ using Lambda;
  * invented, so the only honest move is to say so — which `testALibsOnlyScopeIsNamedAsAGap` pins,
  * and `CrossScopeSoundnessTest.LIBS_ONLY_REGRESSIONS` prices.
  */
-@:nullSafety(Strict)
-class LintScopeGateTest extends Test {
+@:nullSafety(Strict) class LintScopeGateTest extends Test {
 
 	/** A report file with no string literal of its own — the surface it produces is whatever the SCOPE adds. */
 	private static inline final BARE_REPORT: String = 'package pkg;\n\nclass Align {\n\tpublic static inline final LEFT:Int = 0;\n}';

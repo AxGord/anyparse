@@ -10,8 +10,7 @@ import unit.cli.CliFixture;
  * The option-key diagnostic covers every builtin rule id, not only the ones that declare keys: a key under a rule that
  * reads none is said, and a rule id no check has is said with the nearest ids.
  */
-@:nullSafety(Strict)
-final class RuleOptionKeysCensusTest extends Test {
+@:nullSafety(Strict) final class RuleOptionKeysCensusTest extends Test {
 
 	/**
 	 * One source holding the shapes whose option reads real code does not reach: a caught `Dynamic`, a `Map` used as a set

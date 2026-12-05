@@ -28,8 +28,7 @@ import utest.Test;
  * field's own `@:fmt(bodyPolicy(...))` flag value. Non-if else branches fall
  * through to `elseBody`-driven layout.
  */
-@:nullSafety(Strict)
-class HxElseIfOptionsTest extends Test {
+@:nullSafety(Strict) class HxElseIfOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

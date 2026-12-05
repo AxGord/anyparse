@@ -48,8 +48,7 @@ import anyparse.grammar.haxe.format.HxFormatWrappingTrailingCommaPolicy;
  * default arm, or to `null` for the `…FromString` readers whose caller then leaves the existing
  * option intact).
  */
-@:nullSafety(Strict)
-final class HaxeFormatValues {
+@:nullSafety(Strict) final class HaxeFormatValues {
 
 	private static inline function trailingCommaToBool(policy: HxFormatTrailingCommaPolicy): Bool {
 		return policy == HxFormatTrailingCommaPolicy.Yes;

@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.types.HxType;
  * carrying their own `@:lead(',')` (the `HxVarMore` shape) rather than a parent-level
  * `@:sep(',')`, which sits BETWEEN elements. Field order is source order.
  */
-@:peg
-typedef HxConditionalType = {
+@:peg typedef HxConditionalType = {
 
 	var cond: HxPpCondLit;
 

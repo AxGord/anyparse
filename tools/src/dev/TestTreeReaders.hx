@@ -14,8 +14,7 @@ using StringTools;
  * names the directory walker the tree guards share and holds the test root as a string literal. No text dependency leads
  * from a touched test file to such a guard, which only lists what the directory holds.
  */
-@:nullSafety(Strict)
-final class TestTreeReaders {
+@:nullSafety(Strict) final class TestTreeReaders {
 
 	/** The directory walker the whole-tree test guards share. */
 	private static final WALKER: String = 'SourceTree';

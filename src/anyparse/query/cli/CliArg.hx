@@ -4,8 +4,7 @@ package anyparse.query.cli;
  * One token of a command's argv as its `CliFlags` reads it: a flag with the value it took, the `--` separator, or a
  * positional. A parser switches on `flag` and never decides for itself whether a flag takes a value.
  */
-@:nullSafety(Strict)
-final class CliArg {
+@:nullSafety(Strict) final class CliArg {
 
 	/** The flag as typed (`--limit`, `-h`, the `--` separator), or null for a positional. */
 	public final flag: Null<String>;

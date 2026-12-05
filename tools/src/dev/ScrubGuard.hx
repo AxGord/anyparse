@@ -29,8 +29,7 @@ enum Naming {
 }
 
 /** The files of one tree, with their module paths and directories, by base name: answers whether a `Naming` names one. */
-@:nullSafety(Strict)
-final class PathIndex {
+@:nullSafety(Strict) final class PathIndex {
 
 	private final _files: Map<String, Array<String>> = [];
 
@@ -117,8 +116,7 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
  * Exit 0 = clean, or nothing configured (said on stderr, so a clone without the private list is not blocked); 1 = a
  * match; 2 = a usage error, or a scan that could not run.
  */
-@:nullSafety(Strict)
-final class ScrubGuard {
+@:nullSafety(Strict) final class ScrubGuard {
 
 	public static inline final USAGE: String =
 		'usage: dev scrub-guard [--list PATH] [--private-root DIR]... [--range A..B | --pre-push] [--quiet]';

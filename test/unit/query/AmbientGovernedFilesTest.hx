@@ -7,8 +7,7 @@ import unit.cli.CliFixture;
  * The names-first governance answer lists the modules an ambient source governs without opening
  * one, and agrees with the text answer on which they are.
  */
-@:nullSafety(Strict)
-class AmbientGovernedFilesTest extends Test {
+@:nullSafety(Strict) class AmbientGovernedFilesTest extends Test {
 
 	/** A source and the three modules it governs, one below a nested directory. */
 	private static final TREE: Array<{ name: String, source: String }> = [

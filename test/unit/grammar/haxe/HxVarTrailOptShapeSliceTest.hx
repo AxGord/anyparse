@@ -24,8 +24,7 @@ import utest.Test;
  * Each "drops" test asserts the absence of `};` byte sequence; "keeps"
  * tests assert the explicit positive form is present.
  */
-@:nullSafety(Strict)
-final class HxVarTrailOptShapeSliceTest extends Test {
+@:nullSafety(Strict) final class HxVarTrailOptShapeSliceTest extends Test {
 
 	public function new(): Void {
 		super();

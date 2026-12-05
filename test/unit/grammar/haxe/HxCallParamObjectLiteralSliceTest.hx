@@ -12,8 +12,7 @@ import utest.Test;
  * object that fits inline is untouched; a block-body lambda arg still
  * hugs (contrast — an object literal is not an arrow-body marker).
  */
-@:nullSafety(Strict)
-final class HxCallParamObjectLiteralSliceTest extends Test {
+@:nullSafety(Strict) final class HxCallParamObjectLiteralSliceTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['

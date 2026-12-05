@@ -13,10 +13,7 @@ package anyparse.grammar.mermaid;
  * `MermaidWriter` the canonical writer: one statement per line, a subgraph body indented, labels
  * re-encoded by `MermaidText`; blank lines are not kept, and a `;` is a statement written on a line of its own.
  */
-@:peg
-@:schema(anyparse.grammar.mermaid.MermaidFormat)
-@:ws
-typedef MmdFlowchart = {
+@:peg @:schema(anyparse.grammar.mermaid.MermaidFormat) @:ws typedef MmdFlowchart = {
 
 	var first: MmdStatement;
 

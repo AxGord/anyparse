@@ -41,8 +41,7 @@ using Lambda;
  * accessors in before running `lint --fix` over the file, or the round trip
  * is a no-op.
  */
-@:nullSafety(Strict)
-final class EncapsulateField {
+@:nullSafety(Strict) final class EncapsulateField {
 
 	/** The stored-field kinds `encapsulate-field` can turn into a property. */
 	private static final DATA_MEMBER_KINDS: Array<String> = ['VarMember', 'FinalMember', 'VarField', 'FinalField'];

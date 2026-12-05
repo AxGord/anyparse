@@ -18,8 +18,7 @@ import utest.Test;
  * (statement-level `var` / `final` with no trailing `;`) and the first
  * byte-diff of `issue_586_type_hints` (top-level `typedef` with no `;`).
  */
-@:nullSafety(Strict)
-final class HxTrailOptSourceTrackSliceTest extends Test {
+@:nullSafety(Strict) final class HxTrailOptSourceTrackSliceTest extends Test {
 
 	public function new(): Void {
 		super();

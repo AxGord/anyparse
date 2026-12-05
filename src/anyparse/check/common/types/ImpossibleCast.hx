@@ -28,8 +28,7 @@ import anyparse.query.SymbolIndex;
  * Report-only: the dead cast is a bug, but the right fix (correct the type, drop the cast,
  * restructure) is context-dependent.
  */
-@:nullSafety(Strict)
-final class ImpossibleCast extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class ImpossibleCast extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super('impossible-cast', 'a checked cast between two unrelated classes that always throws', RuleCategory.Types);

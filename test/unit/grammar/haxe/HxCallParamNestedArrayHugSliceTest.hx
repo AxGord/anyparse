@@ -18,8 +18,7 @@ import utest.Test;
  * all still leading-break the outer call (no hug). A function-signature param
  * `x: Null<{…}>` is untouched (the recogniser is array-`[`-only, not `{`).
  */
-@:nullSafety(Strict)
-final class HxCallParamNestedArrayHugSliceTest extends Test {
+@:nullSafety(Strict) final class HxCallParamNestedArrayHugSliceTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['

@@ -17,9 +17,7 @@ typedef OwnedMember = { final owner: ResolvedType; final member: MemberInfo; }
  * simple name two packages may share. Every walk fails CLOSED in the direction its callers act on — an unresolved link
  * answers null, "not proven", which no caller reads as permission.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.LintConfig)
-final class ConfiguredTypes {
+@:nullSafety(Strict) @:access(anyparse.check.LintConfig) final class ConfiguredTypes {
 
 	/** Whether `a` and `b` are the same resolved declaration. */
 	public static inline function same(index: SymbolIndex, a: ResolvedType, b: ResolvedType): Bool {

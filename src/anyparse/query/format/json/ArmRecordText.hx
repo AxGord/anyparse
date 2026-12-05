@@ -23,8 +23,7 @@ typedef ArmRecord = { final name: String; final type: String; final text: String
  *
  * The forwarder to the JSON grammar for `ArmRecords`, which names no grammar.
  */
-@:nullSafety(Strict)
-final class ArmRecordText {
+@:nullSafety(Strict) final class ArmRecordText {
 
 	/** The member of a registry document that holds its records. */
 	public static final ARRAY_KEY: String = 'arms';

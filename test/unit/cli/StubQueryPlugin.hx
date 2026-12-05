@@ -23,8 +23,7 @@ using StringTools;
  * suite's CLI with no CLI edit — what `GrammarRegistryTest` holds the discovery to. It answers to its own `--lang`,
  * extension and content test, and delegates everything else to the Mermaid plugin.
  */
-@:nullSafety(Strict)
-final class StubQueryPlugin implements GrammarPlugin {
+@:nullSafety(Strict) final class StubQueryPlugin implements GrammarPlugin {
 
 	/** The `--lang` this plugin answers to. */
 	public static inline final LANG: String = 'stub-grammar';

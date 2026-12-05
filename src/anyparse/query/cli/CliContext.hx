@@ -17,8 +17,7 @@ import anyparse.query.ExitCode.*;
  * Immutable by construction: a command reads the run, it does not reconfigure it. The one thing a run writes is
  * what its find-walk found (`matches`), into a cell the runs of one call share.
  */
-@:nullSafety(Strict)
-final class CliContext {
+@:nullSafety(Strict) final class CliContext {
 
 	/**
 	 * True when the invocation carried `--exit-on-empty` (or its alias

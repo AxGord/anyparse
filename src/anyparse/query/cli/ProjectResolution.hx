@@ -10,8 +10,7 @@ import anyparse.query.cli.command.LintCommand;
  * `apq.json` (`resolutionRoots`, `resolutionLibs`, `resolutionStd`), so an op and the rule it must agree with ask one
  * index. Read lazily: a file whose edit never asks (`ImportBindings.forPlugin` builds its reader over a thunk) pays nothing.
  */
-@:nullSafety(Strict)
-final class ProjectResolution {
+@:nullSafety(Strict) final class ProjectResolution {
 
 	/**
 	 * `plugin` for an edit of `file` (whose current text is `source`): the plugin itself, wrapped in a

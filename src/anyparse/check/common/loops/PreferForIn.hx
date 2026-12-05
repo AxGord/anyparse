@@ -96,8 +96,7 @@ private typedef Ctx = { var source: String; var regions: () -> Array<LexRegion>;
  * `map-keys-lookup` names `keys` and `prefer-range-loop` emits its `for` header: they are the
  * shape of the iterator protocol in the grammars that have one, not a `RefShape` axis.
  */
-@:nullSafety(Strict)
-final class PreferForIn extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferForIn extends RuleBase implements DefaultOff {
 
 	/** The binding plus at least one real statement — a body that only drains would become an empty loop. */
 	private static inline final MIN_BODY_STATEMENTS: Int = 2;

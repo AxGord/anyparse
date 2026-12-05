@@ -36,8 +36,7 @@ import anyparse.query.SymbolIndex;
  * alter behaviour, so — like the other type-blind checks — this stays an `Info`
  * with an opt-in `--fix` rather than being gated off.
  */
-@:nullSafety(Strict)
-final class PreferSingleQuotes extends RuleBase {
+@:nullSafety(Strict) final class PreferSingleQuotes extends RuleBase {
 
 	public function new() {
 		super('prefer-single-quotes', 'a double-quoted string with no interpolation that can use single quotes', RuleCategory.Literals);

@@ -60,10 +60,7 @@ using Lambda;
  *
  * Pure like `MoveMember`: every rewritten file (the created helper too) re-parses, or nothing is returned.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.MoveMember)
-@:access(anyparse.query.AddParam)
-final class MoveToHelper {
+@:nullSafety(Strict) @:access(anyparse.query.MoveMember) @:access(anyparse.query.AddParam) final class MoveToHelper {
 
 	/**
 	 * Move `memberNames` of `srcTypeName` (declared in `srcFile`) into the static helper `helperName`: the type of that

@@ -52,8 +52,7 @@ typedef Region = {
  * line. The second is the one that would actually lose bytes — a statement glued
  * onto the marker's line, which the verbatim copy would overwrite.
  */
-@:nullSafety(Strict)
-final class FormatterOff {
+@:nullSafety(Strict) final class FormatterOff {
 
 	private static inline final ON: String = '// @formatter:on';
 	private static final OFF: String = '// @formatter:off';

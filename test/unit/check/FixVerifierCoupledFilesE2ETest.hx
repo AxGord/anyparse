@@ -13,8 +13,7 @@ import unit.cli.CliFixture;
  * Edits in two files that compile only together, through `apq lint --fix` against the real compiler: a return type in
  * `A` and the local in `B` that receives it, both made `ReadOnlyArray` by `prefer-read-only-array`.
  */
-@:nullSafety(Strict)
-final class FixVerifierCoupledFilesE2ETest extends Test {
+@:nullSafety(Strict) final class FixVerifierCoupledFilesE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final A_SOURCE: String = 'class A {\n\tpublic function new() {}\n\n\tpublic function checked():Array<Int>\n'

@@ -10,8 +10,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * parses the shared operand. Opaque the way `HxCondSpliceExpr` is: a name spelled in `raw` is
  * invisible to `refs` and refused by the renaming ops.
  */
-@:peg
-typedef HxCondSpliceCallOpen = {
+@:peg typedef HxCondSpliceCallOpen = {
 
 	var raw: HxCondSpliceCallOpenRaw;
 

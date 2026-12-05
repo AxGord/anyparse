@@ -98,8 +98,7 @@ private typedef MagicNumberExempt = {
  * Both kind-sets come from the plugin; a grammar that declares no
  * `numericLiteralKinds` (or no `functionKinds`) makes the check a no-op.
  */
-@:nullSafety(Strict)
-final class MagicNumber extends RuleBase implements ConfigAware implements NoAutofix implements OptionKeyed {
+@:nullSafety(Strict) final class MagicNumber extends RuleBase implements ConfigAware implements NoAutofix implements OptionKeyed {
 
 	/** This check's stable id, also the key of its `apq.json` options. */
 	private static inline final RULE_ID: String = 'magic-number';

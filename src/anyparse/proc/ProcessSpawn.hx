@@ -88,8 +88,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
  * compile's status or streams and the analyzer is one of the compiler phases that writes them (`docs/decisions.md`,
  * "O1"). The native `sys` branch runs in this process's environment as it is.
  */
-@:nullSafety(Strict)
-final class ProcessSpawn {
+@:nullSafety(Strict) final class ProcessSpawn {
 
 	/** The failure sentence of a job `runAll` never started because an earlier one failed under `stopAfterFailure`. */
 	public static inline final NOT_STARTED: String = 'not started — an earlier job failed';

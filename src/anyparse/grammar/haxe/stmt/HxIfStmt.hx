@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * back glued: redundant after a `}`, it is the `empty-statement` lint's to remove, while after a
  * `#if` region body (`… #end;`) it is the statement's own terminator.
  */
-@:peg
-typedef HxIfStmt = {
+@:peg typedef HxIfStmt = {
 
 	@:lead('(')
 	@:trail(')')

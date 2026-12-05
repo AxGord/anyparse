@@ -5,5 +5,4 @@ package anyparse.query.cli;
  * routes each file by its extension — so a process run with no `--lang` is not asked which language its arguments are in
  * (`LanguageChoice`).
  */
-@:nullSafety(Strict)
-interface LanguageFree {}
+@:nullSafety(Strict) interface LanguageFree {}

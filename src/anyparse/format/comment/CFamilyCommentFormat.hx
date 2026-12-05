@@ -28,8 +28,7 @@ using StringTools;
  * Lives in the engine package so the widget can be shared across
  * plugin grammars without depending on any specific language format.
  */
-@:nullSafety(Strict)
-final class CFamilyCommentFormat implements TextFormat {
+@:nullSafety(Strict) final class CFamilyCommentFormat implements TextFormat {
 
 	public static final instance: CFamilyCommentFormat = new CFamilyCommentFormat();
 

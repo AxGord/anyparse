@@ -13,8 +13,7 @@ using StringTools;
  * A render batch of `dev mutation-arm` that dies is the run's failure, not a verdict over its arms: it is run once more
  * alone, and when it dies again the run is refused rather than answered as `APPLY-FAIL` rows.
  */
-@:nullSafety(Strict)
-final class MutationArmRenderBatchTest extends Test {
+@:nullSafety(Strict) final class MutationArmRenderBatchTest extends Test {
 
 	/** What one batch may take in these tests before it is killed. */
 	private static inline final TIMEOUT_MS: Int = 3000;

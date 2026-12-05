@@ -170,8 +170,7 @@ private typedef RunChoice = {
  * be flagged by the latter. The two agree on the run SHAPE, which is what closed the incident;
  * agreeing on the ORDER would mean plumbing the lint config into every inserting fixer.
  */
-@:nullSafety(Strict)
-final class ImportOrder {
+@:nullSafety(Strict) final class ImportOrder {
 
 	/** The order names, indexed by the order id `orderOf` returns — the `import-order` rule's `order` option values. */
 	public static final ORDER_NAMES: Array<String> = ['ascii', 'case-insensitive'];

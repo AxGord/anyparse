@@ -21,8 +21,7 @@ import anyparse.grammar.haxe.cond.HxConditionalBlock;
  * Both branches carry `@:trail(';')` — the semicolon is always
  * present in Haxe enum declarations.
  */
-@:peg
-enum HxEnumCtor {
+@:peg enum HxEnumCtor {
 
 	@:trail(';')
 	ParamCtor(decl: HxEnumCtorDecl);

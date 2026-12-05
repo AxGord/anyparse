@@ -12,8 +12,7 @@ using StringTools;
  * since fixtures are named like slices too. A slice's `-logs` directory, any other `/tmp` path and a path held in a
  * shell variable are not the repo, so a fixture written there is not a bypass.
  */
-@:nullSafety(Strict)
-final class ShellHxAccess {
+@:nullSafety(Strict) final class ShellHxAccess {
 
 	private static final SEGMENT: EReg = ~/\s*(?:&&|\|\||;|\||\n)\s*/g;
 	private static final WORD: EReg = ~/\s+/g;

@@ -42,8 +42,7 @@ using Lambda;
  * (`place`), and identity across configurations arrives as `fresh`. The table decides which lines
  * make a node and where their positions land; this decides what a record says.
  */
-@:nullSafety(Strict)
-final class FactNodeRecords {
+@:nullSafety(Strict) final class FactNodeRecords {
 
 	/** The access of a call of a method the compiler spliced in (`CallFact.access`). */
 	private static final INLINED: String = 'inlined';

@@ -32,8 +32,7 @@ import anyparse.runtime.Span;
  * is why the guard is on the mode and not on the resolved kind; an annotation is unaffected,
  * being an element in its own right.
  */
-@:nullSafety(Strict)
-final class RemoveElement {
+@:nullSafety(Strict) final class RemoveElement {
 
 	/**
 	 * Remove the sibling element whose first token the cursor at `line:col` falls

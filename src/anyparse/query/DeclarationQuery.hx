@@ -1,8 +1,7 @@
 package anyparse.query;
 
 /** One question's remembered answers, by the declaration each is about. */
-@:nullSafety(Strict)
-final class DeclarationQuery<V> {
+@:nullSafety(Strict) final class DeclarationQuery<V> {
 
 	/** Key -> the answer, held in a box so a remembered `null` is told from an unasked key. */
 	private final _answers: Map<String, { final value: V; }> = [];

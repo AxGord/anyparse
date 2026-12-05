@@ -25,8 +25,7 @@ import utest.Test;
  * `sameLine.expressionIfWithBrackets` is absent everywhere here: with it the `[` hugs its head and `] else`
  * IS the close (`HxValueIfBracketHugSliceTest`).
  */
-@:nullSafety(Strict)
-final class HxValueIfBracketElseBreakSliceTest extends Test {
+@:nullSafety(Strict) final class HxValueIfBracketElseBreakSliceTest extends Test {
 
 	/** Pony-shaped config with `sameLine.expressionIf: next` — what both real trees set. */
 	private static final CFG_NEXT: String = cfg(false);

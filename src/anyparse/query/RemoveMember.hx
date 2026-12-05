@@ -59,8 +59,7 @@ using Lambda;
  * callers pass `docOnly` and `/**` is the proof; `move-member` and `set-doc` keep the
  * generous reading.
  */
-@:nullSafety(Strict)
-final class RemoveMember {
+@:nullSafety(Strict) final class RemoveMember {
 
 	/**
 	 * Remove every declaration named `memberName` of the type named `typeName`,

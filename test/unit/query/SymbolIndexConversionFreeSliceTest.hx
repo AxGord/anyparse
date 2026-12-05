@@ -9,8 +9,7 @@ import anyparse.query.SymbolIndex;
  * conversion; false for an abstract that declares one, for a typedef (which may alias either),
  * for an unresolved name, and for a name two files declare.
  */
-@:nullSafety(Strict)
-class SymbolIndexConversionFreeSliceTest extends Test {
+@:nullSafety(Strict) class SymbolIndexConversionFreeSliceTest extends Test {
 
 	public function testAPlainClassIsConversionFree(): Void {
 		Assert.isTrue(indexOf('class Foo {}\n').resolvesToConversionFreeType('Foo'));

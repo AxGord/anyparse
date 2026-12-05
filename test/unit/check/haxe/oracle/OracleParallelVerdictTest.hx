@@ -13,8 +13,7 @@ using StringTools;
  * macro sleeps before typing) and the third fails at once with a different error, so an overlapped
  * run sees the third fail first; the verdict must still be the second's.
  */
-@:nullSafety(Strict)
-final class OracleParallelVerdictTest extends Test {
+@:nullSafety(Strict) final class OracleParallelVerdictTest extends Test {
 
 	#if (sys || nodejs)
 	private static final MAIN: String = 'class Main {\n\n\tpublic static function main() {\n\t\t#if slowbad\n\t\tSlowMissing.call();\n'

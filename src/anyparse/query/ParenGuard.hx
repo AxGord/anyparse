@@ -119,8 +119,7 @@ private typedef Variant = {
  * Over a large file with dozens of matches the guard stays within a small
  * fraction of the unguarded splice, whether or not any pair is needed.
  */
-@:nullSafety(Strict)
-final class ParenGuard {
+@:nullSafety(Strict) final class ParenGuard {
 
 	/**
 	 * A ceiling on the minimisation probes. Each is a whole-file parse, and the

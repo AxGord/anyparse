@@ -42,8 +42,7 @@ import anyparse.runtime.Span;
  * through — inert by construction: its only consumers hoist into a statement list, and every
  * Haxe statement-list kind is itself position-scoped, so the set there was already empty.
  */
-@:nullSafety(Strict)
-final class HxArrowParamProjection {
+@:nullSafety(Strict) final class HxArrowParamProjection {
 
 	/** The query-tree kind of the bare `arg -> body` lambda — `HxExpr.ThinArrow`, a Pratt infix ctor. */
 	private static final ARROW_KIND: String = 'ThinArrow';

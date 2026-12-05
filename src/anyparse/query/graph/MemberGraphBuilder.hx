@@ -14,8 +14,7 @@ import anyparse.query.graph.CodeGraph.GraphEdgeKind;
  * The package of a node is its file's, as the call graph's index reads it; an external node, a call
  * target outside the scope, has a type and no package.
  */
-@:nullSafety(Strict)
-final class MemberGraphBuilder {
+@:nullSafety(Strict) final class MemberGraphBuilder {
 
 	/** What joins a function's id and a lambda or local function declared in it (`CallGraphNodes`). */
 	private static final LOCAL_MARK: String = '#';

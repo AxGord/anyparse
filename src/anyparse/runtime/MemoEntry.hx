@@ -22,8 +22,7 @@ enum abstract MemoExit(Int) {
  * is recorded as well: the flags and the comments the run left on the stash it
  * was handed, and which stash it left behind.
  */
-@:nullSafety(Strict)
-final class MemoEntry {
+@:nullSafety(Strict) final class MemoEntry {
 
 	public final end: Int;
 	public final value: Null<Dynamic>;

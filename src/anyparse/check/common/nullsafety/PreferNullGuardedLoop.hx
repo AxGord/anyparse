@@ -86,8 +86,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
  * arm also reads `callKind`, `fieldAccessKind`, `parenKind` and `ExecutionShape.emptyReceiverAnswers`, and the rewrite
  * is built by the grammar's `Constructs`.
  */
-@:nullSafety(Strict)
-final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implements DefaultOff {
+@:nullSafety(Strict) final class PreferNullGuardedLoop extends RuleBase implements RiskyFix implements DefaultOff {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'prefer-null-guarded-loop';

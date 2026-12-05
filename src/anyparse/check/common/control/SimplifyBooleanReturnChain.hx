@@ -53,9 +53,7 @@ private typedef Chain = {
  * The rewrite rebuilds the whole span from the conditions alone, so `fix` declines (with a
  * `Violation.declineReason`) a chain whose span holds a comment; the finding stays reported.
  */
-@:nullSafety(Strict)
-@:lintBefore(PreferTernaryReturn)
-final class SimplifyBooleanReturnChain extends RuleBase {
+@:nullSafety(Strict) @:lintBefore(PreferTernaryReturn) final class SimplifyBooleanReturnChain extends RuleBase {
 
 	/** Why `fix` leaves a chain whose span holds a comment: the rewrite is built from the conditions alone. */
 	private static final COMMENT_DECLINE: String =

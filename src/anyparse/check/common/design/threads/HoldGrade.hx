@@ -77,8 +77,7 @@ typedef HoldJudges = {
  * calls that block long — info when they block long only where a `catch` runs — or, unless only the main thread runs
  * it, every call that blocks at all, graded short.
  */
-@:nullSafety(Strict)
-final class HoldGrade {
+@:nullSafety(Strict) final class HoldGrade {
 
 	/** Opens the `takenKey` of a lock no member names, which no `Owner.member` lock object starts with. */
 	private static final UNNAMED: String = '?';

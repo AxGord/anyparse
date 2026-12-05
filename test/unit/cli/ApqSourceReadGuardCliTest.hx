@@ -29,8 +29,7 @@ import anyparse.query.Cli;
  * about an ESCAPE from the refusal (`--all`, the budget env, a short file), and
  * all of them pass trivially if the refusal never fires.
  */
-@:nullSafety(Strict)
-class ApqSourceReadGuardCliTest extends Test {
+@:nullSafety(Strict) class ApqSourceReadGuardCliTest extends Test {
 
 	/**
 	 * Members, not lines: `writeClassOf` emits four lines each plus a five-line

@@ -5,5 +5,4 @@ package anyparse.grammar.sexpr;
  * `JValueWriter` — same `Build.buildWriter` pipeline, different grammar.
  */
 @:build(anyparse.macro.Build.buildWriter(anyparse.grammar.sexpr.SValue, anyparse.grammar.sexpr.SValueWriteOptions))
-@:nullSafety(Strict)
-class SValueWriter {}
+@:nullSafety(Strict) class SValueWriter {}

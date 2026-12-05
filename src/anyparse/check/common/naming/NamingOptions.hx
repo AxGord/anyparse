@@ -16,8 +16,7 @@ import anyparse.query.SymbolIndex;
  * `handlerSuffix` turns a listener method spelled `onX` into `xHandler`. The options are resolved per file from the
  * `apq.json` chain, so the rename paths and the report read one policy.
  */
-@:nullSafety(Strict)
-final class NamingOptions implements NamingSupport {
+@:nullSafety(Strict) final class NamingOptions implements NamingSupport {
 
 	/** The option naming every catch variable. */
 	public static final CATCH_VAR_OPTION: String = 'catchVarName';

@@ -13,8 +13,7 @@ using Lambda;
  * `devkit.Lease`: a run under its caller's lease never asks the pool again, a run inside a workflow without one asks the
  * pool through `wf-run`, and a leased command keeps everything but the prefix that takes the lease.
  */
-@:nullSafety(Strict)
-final class LeaseTest extends Test {
+@:nullSafety(Strict) final class LeaseTest extends Test {
 
 	/** The first two lines of `wf-run --status`, as the workflow engine prints them. */
 	private static inline final STATUS: String = 'pool /Users/me/.claude/workflow-pool: budget 10, held 7, load 5.23 (external 4.6, threshold 2)\n'

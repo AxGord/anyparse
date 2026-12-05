@@ -39,8 +39,7 @@ private typedef Parsed = { final file: String; final source: String; final tree:
  * overrides is a LOUD compile error, never a silent change; the advisory
  * says so.
  */
-@:nullSafety(Strict)
-final class SafeDelete {
+@:nullSafety(Strict) final class SafeDelete {
 
 	/**
 	 * Remove `memberName` of `srcTypeName` from `srcFile` when no reference

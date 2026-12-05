@@ -11,8 +11,7 @@ import anyparse.query.GrammarPlugin.RefShape;
  * — an initializer, an argument, a lambda's body — may use what it holds, the conservative answer where no type is read.
  * A macro reification (`opaqueKinds`) is not walked. The one answer to "may the value of a block's last statement be used".
  */
-@:nullSafety(Strict)
-final class TailValueScan {
+@:nullSafety(Strict) final class TailValueScan {
 
 	/** Call `visit` on every list of `listKinds` under `tree` with whether its last statement's value may be used. */
 	public static function walk(

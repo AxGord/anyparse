@@ -14,8 +14,7 @@ import anyparse.util.Compare;
  * the release of a hold begun elsewhere, or spans a long call on an object no path of stable fields names (`ObjectPaths`). A
  * lock dominates nothing unless its every take is known to be exclusive and nothing gives it back without having taken it.
  */
-@:nullSafety(Strict)
-final class LockDominance {
+@:nullSafety(Strict) final class LockDominance {
 
 	/** Bound on the rounds of `settle`: each round's answer is sound, the last one kept. */
 	private static inline final ROUNDS: Int = 8;

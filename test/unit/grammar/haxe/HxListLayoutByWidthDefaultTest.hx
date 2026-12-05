@@ -7,8 +7,7 @@ import utest.Test;
  * Object, array, map and anonymous-type lists lay out by the wrapping rules under the Haxe defaults:
  * a break the source put between items, grid rows included, never keeps a list open.
  */
-@:nullSafety(Strict)
-final class HxListLayoutByWidthDefaultTest extends Test {
+@:nullSafety(Strict) final class HxListLayoutByWidthDefaultTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -9,8 +9,7 @@ import sys.io.File;
 using StringTools;
 
 /** `dev.RuleScope`: the rule ids a diff of rule-code files can move, or null when only the whole tree can say. */
-@:nullSafety(Strict)
-final class RuleScopeTest extends Test {
+@:nullSafety(Strict) final class RuleScopeTest extends Test {
 
 	private static final DIR: String = 'src/anyparse/check/common/imports/';
 	private static final DIFF_HEAD: String = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,2 @@\n';

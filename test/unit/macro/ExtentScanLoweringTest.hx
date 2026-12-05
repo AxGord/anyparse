@@ -7,8 +7,7 @@ import unit.macro.ExtentFixtures.LineCondScan;
  * `ExtentScanLowering` over a second, C-like shape (`ExtentFixtures.LineCond`): the generated reader follows the PEG
  * the shape declares and nothing else. Every expected offset is spelled from the fixture text.
  */
-@:nullSafety(Strict)
-final class ExtentScanLoweringTest extends Test {
+@:nullSafety(Strict) final class ExtentScanLoweringTest extends Test {
 
 	/** A constructor that fails part-way hands the text to the next one, which here takes the rest of the line. */
 	@:pin('control')

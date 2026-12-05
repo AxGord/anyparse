@@ -77,8 +77,7 @@ typedef LintDocument = {
  * (`OracleDeclaration`, `OwnedTypesDeclaration`, `RuleDeclaration`) share the per-entry-lenient
  * helpers here.
  */
-@:nullSafety(Strict)
-final class LintDocuments {
+@:nullSafety(Strict) final class LintDocuments {
 
 	/**
 	 * Append every `JString` of `items` to `out`, dropping any other element

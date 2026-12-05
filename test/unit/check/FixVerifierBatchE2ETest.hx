@@ -22,8 +22,7 @@ import sys.io.File;
  * A `Check` + `RiskyFix` stand-in that appends a fixed text to each file named in its table, so a scenario can make
  * two files' edits build alone and clash together.
  */
-@:nullSafety(Strict)
-private class AppendFake implements Check implements RiskyFix {
+@:nullSafety(Strict) private class AppendFake implements Check implements RiskyFix {
 
 	private final _tails: Map<String, String>;
 
@@ -71,9 +70,7 @@ private class AppendFake implements Check implements RiskyFix {
  * Every scenario but the unavailable one drives the real compiler, so each probes availability first and skips when
  * the host has no `haxe`; the unavailable one hands `judgeBatch` a configuration that cannot run.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.FixVerifier)
-final class FixVerifierBatchE2ETest extends Test {
+@:nullSafety(Strict) @:access(anyparse.check.FixVerifier) final class FixVerifierBatchE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final HXML: String = '-cp .\n-main Main\n';

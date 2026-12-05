@@ -235,8 +235,7 @@ private typedef ReturnScan = {
  * Coordinate convention: `line` / `col` are 1-based, exactly as
  * `apq refs` prints them — identical to `Rename` / `CrossRename`.
  */
-@:nullSafety(Strict)
-final class CrossRenameMember {
+@:nullSafety(Strict) final class CrossRenameMember {
 
 	/** The advisory appended to every successful member rename. */
 	private static final ADVISORY: String = 'member rename resolves instance receivers, switch subjects and expected-type returns via '

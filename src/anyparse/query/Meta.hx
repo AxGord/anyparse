@@ -62,8 +62,7 @@ typedef MetaHit = {
  *    text between the first `(` and the last `)` of `name` as a
  *    single entry (the raw catch-all form); otherwise `[]`.
  */
-@:nullSafety(Strict)
-final class Meta {
+@:nullSafety(Strict) final class Meta {
 
 	/**
 	 * Walk `tree` and return every annotation hit per `shape`. Hits

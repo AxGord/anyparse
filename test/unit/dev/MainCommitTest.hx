@@ -16,8 +16,7 @@ using StringTools;
  * A commit the parent makes on main (`dev decision --commit`, `dev main-commit`) while a land holds the `anyparse-land` lock:
  * it waits for the land, and the land's advance, which fails when main moved since it began, still passes.
  */
-@:nullSafety(Strict)
-final class MainCommitTest extends Test {
+@:nullSafety(Strict) final class MainCommitTest extends Test {
 
 	@:pin('control')
 	@:killer('M-MAIN-COMMIT-LOCK-SKIPPED')

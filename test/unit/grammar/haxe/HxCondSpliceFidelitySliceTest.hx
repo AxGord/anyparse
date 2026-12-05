@@ -14,8 +14,7 @@ import utest.Test;
  *    (`#if a X #elseif b Y #end (args)`) keeps the space before the
  *    open paren instead of the tight `callee(` glue.
  */
-@:nullSafety(Strict)
-final class HxCondSpliceFidelitySliceTest extends Test {
+@:nullSafety(Strict) final class HxCondSpliceFidelitySliceTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -24,8 +24,7 @@ import utest.Test;
  * `openingPolicy: "around"` + `closingPolicy: "around"` to produce
  * `{ host:Host }`.
  */
-@:nullSafety(Strict)
-final class HxAnonTypeBracesOptionsTest extends Test {
+@:nullSafety(Strict) final class HxAnonTypeBracesOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -22,8 +22,7 @@ import utest.Test;
  *
  * Trivia pair only (per feedback_unit_test_trivia_writer.md).
  */
-@:nullSafety(Strict)
-final class HxElseIfBodyBreakTest extends Test {
+@:nullSafety(Strict) final class HxElseIfBodyBreakTest extends Test {
 
 	public function new(): Void {
 		super();

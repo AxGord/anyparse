@@ -8,8 +8,7 @@ import anyparse.query.format.json.FlowNodeJson;
 import anyparse.query.graph.FlowGraph;
 
 /** A `FlowGraph` as JSON: the `FlowChartJson` schema type, written by its generated writer. */
-@:nullSafety(Strict)
-final class FlowJson {
+@:nullSafety(Strict) final class FlowJson {
 
 	/** The schema value of `graph`, nodes and edges in the graph's order. */
 	public static function document(graph: FlowGraph): FlowChartJson {

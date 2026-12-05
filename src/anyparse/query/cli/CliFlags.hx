@@ -32,8 +32,7 @@ private typedef CliScan = { var args: Array<CliArg>; var unknown: Null<String>; 
  * declares the union (`with`). A command accepts only the switches it declares: any other
  * `--word` is rejected. Every command also takes `--lang` / `--lang-default` and `-h` / `--help`.
  */
-@:nullSafety(Strict)
-final class CliFlags {
+@:nullSafety(Strict) final class CliFlags {
 
 	/**
 	 * Splits a walker's queries from its scope (`refs A B -- src`): neither a flag nor a value, and flags may follow

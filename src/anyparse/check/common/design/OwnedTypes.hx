@@ -127,8 +127,7 @@ typedef Denoted = { final decls: Array<ResolvedType>; final outside: Array<Strin
  *
  * Grammar-agnostic: driven by `identKind`, `fieldAccessKind`, `newExprKind` and `TypeRefShape.typeRefKinds`.
  */
-@:nullSafety(Strict)
-final class OwnedTypes extends RuleBase implements ConfigAware implements FileGated implements NoAutofix {
+@:nullSafety(Strict) final class OwnedTypes extends RuleBase implements ConfigAware implements FileGated implements NoAutofix {
 
 	/** The rule id. */
 	private static inline final RULE_ID: String = 'owned-types';

@@ -32,8 +32,7 @@ import utest.Assert;
  * Plus a regression guard for the opener/closer region PAIR: the opener
  * looks like a block-opening region but must stay a `CondSpliceStmt`.
  */
-@:nullSafety(Strict)
-class HxCondUnbalancedRegionSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxCondUnbalancedRegionSliceTest extends HxTestHelpers {
 
 	/**
 	 * `pony/flash/ui/TooltipSource.hx:16` -- parallel `class` headers,

@@ -13,8 +13,7 @@ import anyparse.query.SymbolIndex.ResolvedType;
  * Each question is a pure function of that declaration and the run's immutable index, so an answer computed once is the
  * answer every later asker gets: a cache changes when a question is computed, never what it answers.
  */
-@:nullSafety(Strict)
-final class QueryCache {
+@:nullSafety(Strict) final class QueryCache {
 
 	/** No link of a type's resolvable closure declares a member of the name (`MemberLookup.declarationLacksMember`). */
 	public final lacksMember: DeclarationQuery<Bool> = new DeclarationQuery();

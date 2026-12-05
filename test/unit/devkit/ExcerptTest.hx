@@ -3,8 +3,7 @@ package unit.devkit;
 import devkit.Excerpt;
 
 /** `devkit.Excerpt`: the lines a table prints for a failed step are few, short, and say what they left out. */
-@:nullSafety(Strict)
-final class ExcerptTest extends Test {
+@:nullSafety(Strict) final class ExcerptTest extends Test {
 
 	public function testErrorLinesWinOverNoiseAndWarningsAreNoError(): Void {
 		final log: String =

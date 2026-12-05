@@ -29,8 +29,7 @@ using anyparse.macro.MetaInspect;
  * level) and nothing else in the package reaches back into them except
  * through the same import.
  */
-@:access(anyparse.macro.WriterLoweringSupport)
-final class WriterPolicyLowering {
+@:access(anyparse.macro.WriterLoweringSupport) final class WriterPolicyLowering {
 
 	/** The sides `@:fmt(space)` can name; another one is a typo the build refuses, since nothing would read it. */
 	private static final SPACE_SIDES: Array<String> = ['lead'];

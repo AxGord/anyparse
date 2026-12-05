@@ -8,8 +8,7 @@ import anyparse.query.ShapeVocab;
  * hand-built shape for the union's own contract (each kind once, in seam order, an unset seam adding nothing), and the
  * Haxe grammar's answers spelled out, so a seam that moves changes one visible line here.
  */
-@:nullSafety(Strict)
-class ShapeVocabTest extends Test {
+@:nullSafety(Strict) class ShapeVocabTest extends Test {
 
 	/** A kind that two seams both name is answered once, where it first appears. */
 	@:pin('control')

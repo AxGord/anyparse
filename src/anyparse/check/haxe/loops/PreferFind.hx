@@ -187,8 +187,7 @@ private typedef Head = {
  * `localDeclKinds`, `exprStatementKind`, `assignKind` and `breakStatementKind`; any
  * of those unset disables both break forms while the return form still runs.
  */
-@:nullSafety(Strict)
-final class PreferFind extends HaxeRule {
+@:nullSafety(Strict) final class PreferFind extends HaxeRule {
 
 	/** A Form-B `if`-body block has exactly [assignment-statement, break] children. */
 	private static inline final BREAK_BODY_CHILD_COUNT: Int = 2;

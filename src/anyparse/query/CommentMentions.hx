@@ -18,8 +18,7 @@ typedef CommentMention = { final span: Span; final doc: Bool; };
  * Comments are prose, so the structural readers (refs, uses, lit) never see them; a removed or renamed member
  * leaves its name here. A hit is its own class, never mixed into a structural one.
  */
-@:nullSafety(Strict)
-final class CommentMentions {
+@:nullSafety(Strict) final class CommentMentions {
 
 	/** Longest source line printed beside a hit. */
 	private static inline final EXCERPT_CHARS: Int = 100;

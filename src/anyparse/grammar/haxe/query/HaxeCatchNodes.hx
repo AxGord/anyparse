@@ -11,8 +11,7 @@ import anyparse.grammar.haxe.types.HxType;
  * as a typed node". The clause is the plain grammar node lifted by the generated `Converters.rawToPaired_HxStatement`, its
  * type then put in place, so the writer lays the header out by its own policy.
  */
-@:nullSafety(Strict)
-final class HaxeCatchNodes {
+@:nullSafety(Strict) final class HaxeCatchNodes {
 
 	/**
 	 * `try {} catch (name:type) {}`: the statement whose one catch clause binds `name` to what `type` catches. Null when the

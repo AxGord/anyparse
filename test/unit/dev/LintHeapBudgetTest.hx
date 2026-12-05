@@ -19,8 +19,7 @@ using Lambda;
  * share files a queue line naming its land and its delta, and a peak over the budget makes the post-land and the battery
  * red. Every reading here is a fake record or a stand-in engine that leaves one.
  */
-@:nullSafety(Strict)
-final class LintHeapBudgetTest extends Test {
+@:nullSafety(Strict) final class LintHeapBudgetTest extends Test {
 
 	private static inline final BUDGET: Float = 4000;
 

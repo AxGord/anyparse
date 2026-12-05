@@ -170,8 +170,7 @@ typedef LoopFileScan = {
  * nested `for` / `while` / `do … while` binds to that inner loop, so `inInnerLoop` turns the loop-jump kinds off below
  * one. A nested function or lambda gets neither: its jumps and returns belong to it, so the scan stops at its boundary.
  */
-@:nullSafety(Strict)
-final class LoopScan {
+@:nullSafety(Strict) final class LoopScan {
 
 	/** An index access has exactly [receiver, index] children. */
 	private static inline final INDEX_ACCESS_CHILD_COUNT: Int = 2;

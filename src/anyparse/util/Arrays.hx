@@ -7,8 +7,7 @@ package anyparse.util;
  * not hold yet. `findMap` is marked `@:preferHelper`, so the `prefer-helper` rule finds every inlined copy of its body
  * and offers this call instead. This package imports nothing from `anyparse.*`, and it holds no state.
  */
-@:nullSafety(Strict)
-final class Arrays {
+@:nullSafety(Strict) final class Arrays {
 
 	/** The first non-null `f(x)` over `xs` in iteration order, or null when `f` answers none; `f` runs no further. */
 	@:preferHelper

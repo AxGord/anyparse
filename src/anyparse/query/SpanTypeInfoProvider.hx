@@ -53,8 +53,7 @@ typedef SpanTypeInfo = {
  * per-map accessors. Separated from `TypeInfoProvider` so the two capabilities are
  * independently optional and a plugin can opt into the batched form on its own.
  */
-@:nullSafety(Strict)
-interface SpanTypeInfoProvider {
+@:nullSafety(Strict) interface SpanTypeInfoProvider {
 
 	/**
 	 * The six span-indexed maps (`declaredTypes` / `returnTypes` / `propertyAccessors` /

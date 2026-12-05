@@ -24,8 +24,7 @@ import utest.Test;
  * while the same chain at a shallower column, or a short argument that fits
  * the `noWrap` rule, stays glued.
  */
-@:nullSafety(Strict)
-final class HxMethodChainCallParamRestAwareSliceTest extends Test {
+@:nullSafety(Strict) final class HxMethodChainCallParamRestAwareSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

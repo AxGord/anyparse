@@ -8,8 +8,7 @@ import anyparse.runtime.Span;
 /**
  * One structural-pattern match: the matched source `span` plus `bindings` mapping each pattern metavariable (`$x`) to the node it captured.
  */
-@:nullSafety(Strict)
-final class Match {
+@:nullSafety(Strict) final class Match {
 
 	public final span: Span;
 	public final bindings: Map<String, QueryNode>;
@@ -80,8 +79,7 @@ enum Unwritten {
  *  - Whitespace and comments in patterns are ignored (handled by the
  *    plugin's pattern preprocessing, not the matcher).
  */
-@:nullSafety(Strict)
-final class Matcher {
+@:nullSafety(Strict) final class Matcher {
 
 	/** Kind of the node a metavariable bound in a NAME slot is recorded as: the identifier alone, no subtree. */
 	private static final NAME_ONLY: String = 'NameOnly';

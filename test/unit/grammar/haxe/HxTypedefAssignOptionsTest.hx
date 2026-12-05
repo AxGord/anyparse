@@ -24,8 +24,7 @@ import utest.Test;
  * through the bare-optional fallback path in `lowerStruct` rather than
  * through `whitespacePolicyLead`.
  */
-@:nullSafety(Strict)
-final class HxTypedefAssignOptionsTest extends Test {
+@:nullSafety(Strict) final class HxTypedefAssignOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

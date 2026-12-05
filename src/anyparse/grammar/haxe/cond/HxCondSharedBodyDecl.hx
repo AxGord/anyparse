@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.meta.HxModifier;
  * Dispatch: `HxDecl.CondSharedBodyDecl` is tried AFTER `HxDecl.Conditional`, like the member- and
  * statement-scope splice ctors, so every balanced region keeps its structure.
  */
-@:peg
-typedef HxCondSharedBodyDecl = {
+@:peg typedef HxCondSharedBodyDecl = {
 
 	var cond: HxPpCondLit;
 

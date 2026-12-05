@@ -211,8 +211,7 @@ private typedef ReceiverInfo = {
  * not touched. A comment anywhere in the removed `.toString()` text suppresses the fix (the finding
  * stays). Macro-reification subtrees (`RefShape.opaqueKinds`) are not descended into.
  */
-@:nullSafety(Strict)
-final class RedundantToString extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class RedundantToString extends RuleBase implements DefaultOff {
 
 	/** The stringification method every arm looks for. */
 	private static final TO_STRING: String = 'toString';

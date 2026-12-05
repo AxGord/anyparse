@@ -17,8 +17,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * branch reads the text after the `#end` as the value (`x = #if a 1; #end compute();`), which stays
  * `HxCondSpliceExpr`'s shape.
  */
-@:peg
-typedef HxCondSemiRegion = {
+@:peg typedef HxCondSemiRegion = {
 
 	@:kw('#if')
 	@:fmt(sharpCondParensInside('sharpCondParensInsideOpen', 'sharpCondParensInsideClose'))

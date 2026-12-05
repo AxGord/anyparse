@@ -12,8 +12,7 @@ import utest.Test;
  * fits there, else starts its own line, and in both cases ends its line; a
  * run wider than a line keeps one collection per line.
  */
-@:nullSafety(Strict)
-final class HxFillLiteralRunTest extends Test {
+@:nullSafety(Strict) final class HxFillLiteralRunTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": ['

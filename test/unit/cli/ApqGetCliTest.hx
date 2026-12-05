@@ -11,8 +11,7 @@ import sys.FileSystem;
  * `apq get` end to end through `Cli.run`: what it prints for each kind of value, how a path names a key or an
  * index, and how it refuses — a missing path, a code file.
  */
-@:nullSafety(Strict)
-class ApqGetCliTest extends Test {
+@:nullSafety(Strict) class ApqGetCliTest extends Test {
 
 	private static final DOCUMENT: String =
 		'{\n\t"rules": {"a.b": 1, "list": [10, "x\\n\\"y", true, null, {"deep": []}]},\n\t"name": "plain"\n}\n';

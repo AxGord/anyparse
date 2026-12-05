@@ -80,8 +80,7 @@ private typedef Bindable = { final call: QueryNode; final free: Array<Int>; fina
  * outermost matching lambda is flagged and not descended into, so a nested `() -> f(() -> g(1))` yields one
  * non-overlapping fix per `--fix` iteration.
  */
-@:nullSafety(Strict)
-final class PreferBind extends RuleBase {
+@:nullSafety(Strict) final class PreferBind extends RuleBase {
 
 	private static inline final RULE_ID: String = 'prefer-bind';
 

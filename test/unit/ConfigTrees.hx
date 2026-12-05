@@ -11,8 +11,7 @@ import sys.io.File;
  * directory is reused across runs. Each tree is uniquely named, so a per-directory discovery cache never answers
  * one fixture from another's config.
  */
-@:nullSafety(Strict)
-final class ConfigTrees {
+@:nullSafety(Strict) final class ConfigTrees {
 
 	/** Every tree `make` built and `removeAll` has not removed yet. */
 	private final _made: Array<String> = [];

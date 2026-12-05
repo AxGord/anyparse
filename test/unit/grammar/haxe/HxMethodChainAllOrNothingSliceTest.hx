@@ -40,9 +40,7 @@ import utest.Test;
  * Fixtures are length-preserving anonymizations of real call sites; identifier
  * and string lengths carry the layout, their content does not.
  */
-@:nullSafety(Strict)
-@:access(anyparse.format.wrap.MethodChainEmit)
-@:access(anyparse.format.wrap.WrapList)
+@:nullSafety(Strict) @:access(anyparse.format.wrap.MethodChainEmit) @:access(anyparse.format.wrap.WrapList)
 final class HxMethodChainAllOrNothingSliceTest extends Test {
 
 	/** the client's `hxformat.json`, minified. */

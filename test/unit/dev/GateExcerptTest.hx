@@ -4,8 +4,7 @@ import dev.GateExcerpt;
 import dev.Shard;
 
 /** `dev.GateExcerpt`: the lines a failed gate row prints under the table are the ones that decide it. */
-@:nullSafety(Strict)
-final class GateExcerptTest extends Test {
+@:nullSafety(Strict) final class GateExcerptTest extends Test {
 
 	public function testTheRedShardsOfASuiteTranscriptAreKeptAndTheGreenOnesAreNot(): Void {
 		final lines: Array<String> = [

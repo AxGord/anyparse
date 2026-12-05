@@ -32,8 +32,7 @@ typedef AncestorLink = {
  * closure walks of `MemberLookup`, the member types it substitutes and the unification of plain types (`Unification`) read
  * it instead of resolving each link again.
  */
-@:nullSafety(Strict)
-final class AncestorTable {
+@:nullSafety(Strict) final class AncestorTable {
 
 	/** The name -> declaration layer each written link is resolved through. */
 	private final _refs: TypeRefIndex;

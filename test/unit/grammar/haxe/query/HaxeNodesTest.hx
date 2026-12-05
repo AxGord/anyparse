@@ -12,8 +12,7 @@ import utest.Test;
  * `HaxeNodes`: a member and a statement built as typed nodes and written alone through the generated writer's per-type
  * entries read as the canonical text of that construct.
  */
-@:nullSafety(Strict)
-class HaxeNodesTest extends Test {
+@:nullSafety(Strict) class HaxeNodesTest extends Test {
 
 	private static final CONSTANT: String = 'private static final byX:(Item, Item) -> Int = Cmp.asc(a -> a.x);';
 

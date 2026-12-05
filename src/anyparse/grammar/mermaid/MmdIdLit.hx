@@ -7,5 +7,4 @@ package anyparse.grammar.mermaid;
  * subgraph, and the others would read a broken statement as a node.
  */
 @:re('(?!(?:end|subgraph|style|linkStyle|classDef|class|click|graph|flowchart)\\b)(?:[^\\s\\[\\](){}|\"<>&;:,~=.\\-@%#]|[.\\-](?=[^\\s\\[\\](){}|\"<>&;:,~=.\\-@%#]))+')
-@:rawString
-abstract MmdIdLit(String) from String to String {}
+@:rawString abstract MmdIdLit(String) from String to String {}

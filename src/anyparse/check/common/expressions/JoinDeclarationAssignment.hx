@@ -76,8 +76,7 @@ private typedef Match = {
  * `localDeclKinds`, `exprStatementKind`, `assignKind` and `controlFlowSupport` (any unset
  * makes the check a no-op).
  */
-@:nullSafety(Strict)
-final class JoinDeclarationAssignment extends RuleBase {
+@:nullSafety(Strict) final class JoinDeclarationAssignment extends RuleBase {
 
 	public function new() {
 		super(

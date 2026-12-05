@@ -10,8 +10,7 @@ import unit.cli.CliFixture;
  * from the recorded report by, given what the land's scoped lint carried by design. Skips without a built engine, so a mutation arm
  * kills the stand-in class and the pure `LintScope.judged` pins instead.
  */
-@:nullSafety(Strict)
-final class PostLandSnapshotRefusalTest extends Test {
+@:nullSafety(Strict) final class PostLandSnapshotRefusalTest extends Test {
 
 	private static final MARKED: String = 'unused-return-value';
 	private static final PLAIN: String = 'doc-length';

@@ -8,8 +8,7 @@ import anyparse.runtime.Span;
  * helpers are not, so they live here instead of being re-emitted into every
  * marker class.
  */
-@:nullSafety(Strict)
-final class QueryWalkSupport {
+@:nullSafety(Strict) final class QueryWalkSupport {
 
 	/**
 	 * The first node of a one-slot accumulator, or null when nothing filled it.

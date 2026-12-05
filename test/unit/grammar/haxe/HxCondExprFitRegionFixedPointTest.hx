@@ -19,8 +19,7 @@ using StringTools;
  * seams of one region break together inside a glued comprehension body too: the `#elseif` list kept
  * a force-flat boundary of its own, so the seams before it flattened and the ones after it broke.
  */
-@:nullSafety(Strict)
-final class HxCondExprFitRegionFixedPointTest extends Test {
+@:nullSafety(Strict) final class HxCondExprFitRegionFixedPointTest extends Test {
 
 	/** Columns a tab occupies under every config here. */
 	private static inline final TAB_WIDTH: Int = 4;

@@ -21,8 +21,7 @@ import anyparse.query.Cli;
  *    OK + every isolated row FAIL = slice scope needs N separate code
  *    mechanisms, not one).
  */
-@:nullSafety(Strict)
-class ApqHxqDxV8CliTest extends Test {
+@:nullSafety(Strict) class ApqHxqDxV8CliTest extends Test {
 
 	// --- recon --probe --predict-strip ---
 

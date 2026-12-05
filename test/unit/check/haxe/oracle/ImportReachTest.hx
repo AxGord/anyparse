@@ -28,8 +28,7 @@ private typedef Found = {
  * lives under another root, and a second leaf that adds that root. `prefer-split-part` is the rule that adds the import;
  * the leaf's compiler is real, since the premise is a statement about what its `Classpath:` and `Parsed` lines say.
  */
-@:nullSafety(Strict)
-final class ImportReachTest extends Test {
+@:nullSafety(Strict) final class ImportReachTest extends Test {
 
 	private static inline final CONFIG: String = '{"rules":{"prefer-split-part":{"enabled":true,"textTools":"lib.Text"}}}';
 	private static final COMPARE_CONFIG: String =

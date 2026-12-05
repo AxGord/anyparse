@@ -5,8 +5,7 @@ package anyparse.proc;
  * `ms` milliseconds". The js target waits on a shared-memory cell, which parks the thread instead of spinning on
  * the clock the way `Sys.sleep` does there; the other `sys` targets call `Sys.sleep`.
  */
-@:nullSafety(Strict)
-final class Sleep {
+@:nullSafety(Strict) final class Sleep {
 
 	private static inline final MS_PER_SECOND: Int = 1000;
 

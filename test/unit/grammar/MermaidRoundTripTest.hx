@@ -19,8 +19,7 @@ using StringTools;
  * parsers, writes back to text that parses to the same AST, and writes idempotently; the `demo`
  * files are canonical, so writing one gives back its own bytes.
  */
-@:nullSafety(Strict)
-class MermaidRoundTripTest extends Test {
+@:nullSafety(Strict) class MermaidRoundTripTest extends Test {
 
 	/** The corpus root, relative to the repository root the suite runs from. */
 	private static final CORPUS: String = 'test/corpus/mermaid';

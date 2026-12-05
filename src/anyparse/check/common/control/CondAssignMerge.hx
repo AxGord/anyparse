@@ -206,8 +206,7 @@ private typedef Match = {
  * value the region did, on every target. The caller re-emits through the canonical writer
  * (`RefactorSupport.canonicalize`), which re-indents the merged line.
  */
-@:nullSafety(Strict)
-final class CondAssignMerge extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class CondAssignMerge extends RuleBase implements DefaultOff {
 
 	/** ASCII-only note appended when a comment inside the merged span withholds the autofix. */
 	private static final COMMENT_NOTE: String = ' (comment in the merged span - merge by hand)';

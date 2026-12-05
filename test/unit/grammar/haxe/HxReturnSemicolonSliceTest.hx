@@ -15,8 +15,7 @@ using StringTools;
  * `never` drops the `;` only where the value ends with `}`; `return 42` keeps it, since omitting it
  * there is `Missing ;`. Trivia-mode writer only: the plain writer keeps its AST-shape gate.
  */
-@:nullSafety(Strict)
-final class HxReturnSemicolonSliceTest extends Test {
+@:nullSafety(Strict) final class HxReturnSemicolonSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final ALWAYS: String = '$BASE, "whitespace": {"returnSemicolon": "always"}}';

@@ -14,8 +14,7 @@ using Lambda;
  * `devkit.LeaseHistory`: the recorded runs of a leased command become the per-size seconds of its next ask, only from sizes run
  * often enough, the sizes never run from the curve through those that were, and the file keeps a bounded tail.
  */
-@:nullSafety(Strict)
-final class LeaseHistoryTest extends Test {
+@:nullSafety(Strict) final class LeaseHistoryTest extends Test {
 
 	private static inline final MS: Int = 1000;
 

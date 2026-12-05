@@ -26,8 +26,7 @@ import anyparse.util.Compare;
  * 35 mutating commands, and what lets a command that has moved onto the
  * `CliCommand` registry finish an edit without reaching back into `Cli`.
  */
-@:nullSafety(Strict)
-final class CliEdit {
+@:nullSafety(Strict) final class CliEdit {
 
 	/** Past this many changed lines the diff stops looking for unchanged code between the edits. */
 	private static inline final MAX_DIFF_EDITS: Int = 2000;

@@ -18,8 +18,7 @@ private typedef Leaf = { final s: String; final verbatim: Bool; final tag: Null<
  * A comment leaf says what it is through its `LeafTag`, set where the writer builds it, so no reader of the Doc
  * re-reads the bytes for `//`; and the walkers that keep a leaf keep its tag.
  */
-@:nullSafety(Strict)
-class LeafTagTest extends Test {
+@:nullSafety(Strict) class LeafTagTest extends Test {
 
 	/** An own-line `//` comment is a line-comment leaf. */
 	@:pin('control')

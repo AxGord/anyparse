@@ -37,8 +37,7 @@ typedef WriteSite = {
  * NULL path, and a read whose operand the binder cannot name makes `readPaths` null. A consumer takes a null path as a
  * write of every operand and a null read list as an operand no write can be proven not to reach.
  */
-@:nullSafety(Strict)
-final class WriteSites {
+@:nullSafety(Strict) final class WriteSites {
 
 	/** The binding half of a member root reached through the self reference: whichever declaration the member is. */
 	private static final ANY_BINDING: String = '*';

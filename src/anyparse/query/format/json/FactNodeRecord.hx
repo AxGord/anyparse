@@ -3,10 +3,7 @@ package anyparse.query.format.json;
 import anyparse.grammar.json.JValue;
 
 /** A facts file's node record (`{"k":"node",…}`, written by `TypedFactsMacro`). */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef FactNodeRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef FactNodeRecord = {
 
 	final id: String;
 	final f: String;

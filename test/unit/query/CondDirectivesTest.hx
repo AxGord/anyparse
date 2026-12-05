@@ -14,8 +14,7 @@ import anyparse.runtime.Span;
  * it across a line and a leading `||` on the next line is the region's body. Every fixture states
  * the expected condition text itself, so none is derived from the reader's own arithmetic.
  */
-@:nullSafety(Strict)
-final class CondDirectivesTest extends Test {
+@:nullSafety(Strict) final class CondDirectivesTest extends Test {
 
 	/** The Haxe grammar's directive vocabulary, which is where every keyword spelling here comes from. */
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();

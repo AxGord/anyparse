@@ -9,8 +9,7 @@ import anyparse.query.CanonicalEdit;
  * The review budget of `member-order`'s reorder as a RUN can set it: `MemberOrderOptions.withBudget` is what
  * `lint --fix --review-budget` overlays on every config the run resolves, and the fix reads it back like any rule option.
  */
-@:nullSafety(Strict)
-final class MemberOrderBudgetTest extends Test {
+@:nullSafety(Strict) final class MemberOrderBudgetTest extends Test {
 
 	/** The same oversized type the default budget declines reorders under a raised one, into the canonical order. */
 	@:killer('M-MO-BUDGET-OPTION-IGNORED', 'M-MO-BUDGET-OVERLAY-KEY')

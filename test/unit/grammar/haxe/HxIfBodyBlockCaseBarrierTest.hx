@@ -26,8 +26,7 @@ import utest.Test;
  *
  * Per `feedback_unit_test_trivia_writer.md`: trivia pair only.
  */
-@:nullSafety(Strict)
-final class HxIfBodyBlockCaseBarrierTest extends Test {
+@:nullSafety(Strict) final class HxIfBodyBlockCaseBarrierTest extends Test {
 
 	public function new(): Void {
 		super();

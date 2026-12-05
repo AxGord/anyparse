@@ -38,8 +38,7 @@ typedef MoveDeclarationData = {
  * files spell module paths and how. STRICT, unlike the lint keys: a relocation that silently lost a registry would rewrite
  * the code and leave the registry naming modules that no longer exist, so any malformed entry refuses the whole section.
  */
-@:nullSafety(Strict)
-final class MoveDeclaration {
+@:nullSafety(Strict) final class MoveDeclaration {
 
 	/** The section's own name in the config document. */
 	public static inline final KEY: String = 'move';

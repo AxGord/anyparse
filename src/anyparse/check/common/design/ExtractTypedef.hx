@@ -45,8 +45,7 @@ enum Extraction {
  * outside the scope is the caller's check), an address that holds no structure the rule can key (an extended, class-notation
  * or `#if`-guarded one), or an addressed structure that names a type parameter.
  */
-@:nullSafety(Strict)
-final class ExtractTypedef {
+@:nullSafety(Strict) final class ExtractTypedef {
 
 	/**
 	 * Name the structure written at `line` (and `col`, when given) of `file` as the typedef `path`, over `files`: the

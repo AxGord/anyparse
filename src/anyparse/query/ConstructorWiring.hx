@@ -31,8 +31,7 @@ typedef CtorRun = {
  * collected and wired once every file's nodes exist; a run whose chain gains a declaration when the graph
  * grows is re-wired, and no edge is added twice.
  */
-@:nullSafety(Strict)
-final class ConstructorWiring {
+@:nullSafety(Strict) final class ConstructorWiring {
 
 	/** The constructor runs recorded so far. */
 	private final _runs: Array<CtorRun> = [];

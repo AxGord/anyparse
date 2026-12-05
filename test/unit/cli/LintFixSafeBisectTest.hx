@@ -84,8 +84,7 @@ private class DropText implements Check {
  * unrelated file with it, on every run, since the next run re-applied the same edit. Here a test-only rule drops a
  * field another module reads, beside three import rules fixing three other files and the culprit file itself.
  */
-@:nullSafety(Strict)
-class LintFixSafeBisectTest extends Test {
+@:nullSafety(Strict) class LintFixSafeBisectTest extends Test {
 
 	#if (sys || nodejs)
 	private static final HOLDER: String = 'package p;\n\nimport r.Spare;\n\nclass Holder {\n\n'

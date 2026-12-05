@@ -46,8 +46,7 @@ typedef ChainSeams = {
  * braces; both read the links, the bodies and whether a branch statement closes on its own here, so the two never
  * disagree about one chain.
  */
-@:nullSafety(Strict)
-final class BranchChain {
+@:nullSafety(Strict) final class BranchChain {
 
 	/** The else branch is the third child of an if node - `[cond, then, else]`. */
 	public static inline final ELSE_BRANCH_INDEX: Int = 2;

@@ -8,8 +8,7 @@ import anyparse.query.GrammarPlugin;
  * table: a grammar that spells annotations under other kinds, and writes them behind the modifiers they belong to, still
  * has its private empty constructor found.
  */
-@:nullSafety(Strict)
-class UnusedPrivateMetaShapeTest extends Test {
+@:nullSafety(Strict) class UnusedPrivateMetaShapeTest extends Test {
 
 	/** A utility class whose only private member is the constructor, an annotation written beside its `private`. */
 	private static final SOURCE: String =

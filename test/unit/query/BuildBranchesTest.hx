@@ -14,8 +14,7 @@ import unit.CheckFixture;
  * it, every branch is read. A header whose `enum` keyword is split by `#if` from the `@:enum` meta declares one enum
  * abstract whichever branch the compiler takes (Haxe 4.3.7).
  */
-@:nullSafety(Strict)
-class BuildBranchesTest extends Test {
+@:nullSafety(Strict) class BuildBranchesTest extends Test {
 
 	/**
 	 * `S` writes its `enum` keyword under `#if`, `@:enum` under `#else`; `T` is shaped like a library's text-alignment

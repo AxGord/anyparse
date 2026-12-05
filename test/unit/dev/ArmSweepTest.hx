@@ -13,8 +13,7 @@ import sys.io.File;
  * `dev arm-sweep`: which landings a sweep follows, the land step that starts one and never fails the land, the record that
  * keeps a second sweep from starting beside a running one, and the verdict a sweep writes for the parent.
  */
-@:nullSafety(Strict)
-final class ArmSweepTest extends Test {
+@:nullSafety(Strict) final class ArmSweepTest extends Test {
 
 	/** A pid no process holds. */
 	private static inline final GONE_PID: Int = 999999999;

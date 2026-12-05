@@ -18,8 +18,7 @@ using StringTools;
  * op on the created file does not call it drifted. Its undo is a DELETE, which no restore of previous
  * bytes can stand in for.
  */
-@:nullSafety(Strict)
-class CreatingFixContractTest extends Test {
+@:nullSafety(Strict) class CreatingFixContractTest extends Test {
 
 	/** A module under a directory whose ambient source binds the type it extends. */
 	private static final CHAIN_TREE: Array<{ name: String, source: String }> = [

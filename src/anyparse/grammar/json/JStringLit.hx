@@ -16,6 +16,4 @@ package anyparse.grammar.json;
  * the quotes and decodes `\X` sequences via the `@:schema` format's
  * `unescapeChar`.
  */
-@:re('"(?:[^"\\\\]|\\\\.)*"')
-@:unescape
-abstract JStringLit(String) from String to String {}
+@:re('"(?:[^"\\\\]|\\\\.)*"') @:unescape abstract JStringLit(String) from String to String {}

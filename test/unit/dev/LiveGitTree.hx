@@ -6,8 +6,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** A scratch git work tree standing for a downstream checkout the tests of `FrozenSnapshot` and the `frozen` row read. */
-@:nullSafety(Strict)
-final class LiveGitTree {
+@:nullSafety(Strict) final class LiveGitTree {
 
 	/** A work tree in `dir` holding one committed file `a.hx`. */
 	public static function make(dir: TempDir): String {

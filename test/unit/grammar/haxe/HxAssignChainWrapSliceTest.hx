@@ -21,8 +21,7 @@ import utest.Test;
  * compiled defaults: the wrap cascade a chain meets in practice is config-driven
  * and the defaults are blind to it.
  */
-@:nullSafety(Strict)
-final class HxAssignChainWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxAssignChainWrapSliceTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {'
 		+ '"character": "tab", "tabWidth": 4, "trailingWhitespace": false, "alignInlineSwitchCaseBody": true}, "emptyLines": {'

@@ -10,8 +10,7 @@ using StringTools;
  * a method chain segment's and a `new` argument list's — so the opBool re-evaluation, which asks whether an operand is a
  * call, sees each kind of call operand.
  */
-@:nullSafety(Strict)
-class HxCallOpenTagSliceTest extends Test {
+@:nullSafety(Strict) class HxCallOpenTagSliceTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"tabWidth": 4}, "wrapping": {"maxLineLength": 100, "callParameter": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], '

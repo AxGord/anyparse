@@ -17,8 +17,7 @@ private typedef ReadScope = { final fn: QueryNode; final type: Null<String>; }
  * hands back a value its field reads do not fault on (client: hxcpp's `sys.FileSystem.stat`, which builds a zeroed record for a missing path;
  * a native prim returning a status code). A call off a value is not one: the value may be null, or computed by something that throws.
  */
-@:nullSafety(Strict)
-final class DeadCatches {
+@:nullSafety(Strict) final class DeadCatches {
 
 	/** `<file>:<offset>` of a call site -> whether a dead `catch` holds it. */
 	private final _dead: Map<String, Bool> = [];

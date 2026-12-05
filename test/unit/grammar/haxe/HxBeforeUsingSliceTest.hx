@@ -25,8 +25,7 @@ import utest.Test;
  * fall through to source-driven `blankBefore` (no override applied) so
  * a tightly-grouped `using A;\nusing B;` block stays tight.
  */
-@:nullSafety(Strict)
-class HxBeforeUsingSliceTest extends Test {
+@:nullSafety(Strict) class HxBeforeUsingSliceTest extends Test {
 
 	public function new(): Void {
 		super();

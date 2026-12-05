@@ -81,8 +81,7 @@ private typedef SeparatorSeams = { final scan: CaseSeams; final orPatternKind: S
  * means the grammar has no reification construct, so there is nothing to skip and the check runs
  * everywhere.
  */
-@:nullSafety(Strict)
-final class CasePatternSeparator extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class CasePatternSeparator extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'case-pattern-separator';
 

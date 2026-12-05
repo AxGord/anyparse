@@ -39,8 +39,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
  * `<sha>.red` in the snapshot cache, which the next land refuses on until `dev post-land clear <sha>`. The run never holds
  * the land lock, so it never delays the next land.
  */
-@:nullSafety(Strict)
-final class PostLand {
+@:nullSafety(Strict) final class PostLand {
 
 	public static inline final USAGE: String =
 		'usage: dev post-land run <sha> [--hxcpp-only] [--repo <dir>] [--cache <dir>] | hxcpp <sha> [--repo <dir>] [--cache <dir>] | status [--cache <dir>] | clear (<sha>... | --all) [--cache <dir>]';

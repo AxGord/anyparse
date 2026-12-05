@@ -31,8 +31,7 @@ import utest.Test;
  * `fillLineWithLeadingBreak`). Identifiers are synthetic, length-matched to
  * that shape.
  */
-@:nullSafety(Strict)
-final class HxDeclHeaderEqBreakOverflowTest extends Test {
+@:nullSafety(Strict) final class HxDeclHeaderEqBreakOverflowTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

@@ -27,8 +27,7 @@ import utest.Test;
  *
  * Covers object, array, nested-mixed and primitive shapes.
  */
-@:nullSafety(Strict)
-class JValueTransformSliceTest extends Test {
+@:nullSafety(Strict) class JValueTransformSliceTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -30,8 +30,7 @@ private typedef IndexedOracle = { var index: Int; var config: OracleConfig; }
  * every wrong entry dropped with a line. Grammar-neutral: the compile directory of an hxml is decided by the `probe` the
  * caller hands in (the Haxe compiler reads class paths for it) or left unset for a run whose grammar has no compiler.
  */
-@:nullSafety(Strict)
-final class OracleDeclarationReader {
+@:nullSafety(Strict) final class OracleDeclarationReader {
 
 	/**
 	 * The `compilerOracle` value → its configurations. A JSON STRING is the one-element case (no extra defines);

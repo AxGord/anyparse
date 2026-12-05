@@ -11,8 +11,7 @@ import haxe.Exception;
  * Each pin names the mechanism that keeps the log exact: a branch the parser left, a memoised run replayed, a keyword
  * failing its word boundary, comment trivia, and the handle that carries the log beside its root.
  */
-@:nullSafety(Strict)
-class NodeTokensTest extends Test {
+@:nullSafety(Strict) class NodeTokensTest extends Test {
 
 	private static final FORMS: String = 'class A {\n\tvar x: Int = 1;\n\tfunction f(a: Int, b: String): Void {\n'
 		+ '\t\tif (a > 0) g(a, b) else return;\n\t\tfinal y = (a);\n\t\tfinal m = [1, 2];\n\t}\n}\n';

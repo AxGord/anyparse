@@ -21,8 +21,7 @@ import utest.Test;
  * over-wide spine is the third, since the probe measures the whole glued first line
  * at the outermost link and so cannot glue a chain link by link.
  */
-@:nullSafety(Strict)
-final class HxExprForGuardGlueSliceTest extends Test {
+@:nullSafety(Strict) final class HxExprForGuardGlueSliceTest extends Test {
 
 	/** The user's own config, cut to the knobs these shapes read. */
 	private static final CFG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'

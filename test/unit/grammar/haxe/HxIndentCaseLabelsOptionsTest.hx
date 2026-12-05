@@ -27,8 +27,7 @@ import utest.Test;
  * Doc shape with the new gate is exercised end-to-end (corpus tests
  * use the same path).
  */
-@:nullSafety(Strict)
-class HxIndentCaseLabelsOptionsTest extends Test {
+@:nullSafety(Strict) class HxIndentCaseLabelsOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

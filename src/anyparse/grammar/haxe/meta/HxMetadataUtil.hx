@@ -18,8 +18,7 @@ package anyparse.grammar.haxe.meta;
  * throw — tests that inspect structural metas should switch on the
  * variant directly.
  */
-@:nullSafety(Strict)
-class HxMetadataUtil {
+@:nullSafety(Strict) class HxMetadataUtil {
 
 	public static inline function source(m: HxMetadata): String {
 		return switch m {

@@ -24,8 +24,7 @@ using StringTools;
  * section-3). When section-1 is dropped, the same call fails because
  * the writer uses different defaults.
  */
-@:nullSafety(Strict)
-class ApqHxtestSection1ConfigTest extends Test {
+@:nullSafety(Strict) class ApqHxtestSection1ConfigTest extends Test {
 
 	public function testEmptyConfigOnHxtestIsNoOp(): Void {
 		#if (sys || nodejs)

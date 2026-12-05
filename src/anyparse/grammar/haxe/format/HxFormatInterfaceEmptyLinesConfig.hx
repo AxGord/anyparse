@@ -6,8 +6,7 @@ package anyparse.grammar.haxe.format;
  * `enumAbstractEmptyLines` adds its doc-comment edge keys in `HxFormatEnumAbstractEmptyLinesConfig`). The loader routes
  * each section into its own knobs, never the class ones.
  */
-@:peg
-typedef HxFormatInterfaceEmptyLinesConfig = {
+@:peg typedef HxFormatInterfaceEmptyLinesConfig = {
 
 	@:optional
 	var betweenVars: Int;

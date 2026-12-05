@@ -38,8 +38,7 @@ using Lambda;
  * in-range `Int`, `true` / `false`, `null` — never a `Float`); and `INTRINSIC_MARK`, the affix a target intrinsic's name
  * carries at BOTH ends.
  */
-@:nullSafety(Strict)
-final class HaxeStringFoldSupport implements StringFoldSupport {
+@:nullSafety(Strict) final class HaxeStringFoldSupport implements StringFoldSupport {
 
 	/** How many significant hex digits fill an `Int`: at that width a top digit above `7` wraps negative. */
 	private static inline final HEX_INT_DIGITS: Int = 8;

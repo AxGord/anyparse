@@ -19,8 +19,7 @@ using Lambda;
  * Core names no format here: the door is a class the format names, called by a fixed set of members, and a format that names
  * none generates nothing.
  */
-@:nullSafety(Strict)
-final class NativeDocLowering {
+@:nullSafety(Strict) final class NativeDocLowering {
 
 	private static final CHECK_PREFIX: String = 'native';
 	private static final COMPACT_PREFIX: String = 'compact';

@@ -9,8 +9,7 @@ import utest.Test;
  * where an after-separator comment rides its separator (`a, // c`) and an own-line one keeps its line. One pass
  * under every `callParameter` and `methodChain` `defaultWrap`.
  */
-@:nullSafety(Strict)
-final class HxArgLineCommentLayoutTest extends Test {
+@:nullSafety(Strict) final class HxArgLineCommentLayoutTest extends Test {
 
 	private static final MODES: Array<String> = [
 		'noWrap',

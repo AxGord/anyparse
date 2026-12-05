@@ -20,8 +20,7 @@ import utest.Test;
  * also exercises the optional-Ref path (the meta lives outside the enum-
  * Alt isTriviaStar branch) so either writer could be used here.
  */
-@:nullSafety(Strict)
-class HxVarTypeHintAnonIndentTest extends Test {
+@:nullSafety(Strict) class HxVarTypeHintAnonIndentTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -14,8 +14,7 @@ import anyparse.query.graph.GraphView;
  * the types' members, each reached once; and the page, its data read back and its inlined script unable to close
  * the element holding it.
  */
-@:nullSafety(Strict)
-class GraphHtmlTest extends Test {
+@:nullSafety(Strict) class GraphHtmlTest extends Test {
 
 	/**
 	 * The first view draws the packages; a package opens into its types,

@@ -95,8 +95,7 @@ private typedef LockWrapper = {
 }
 
 /** The set operations over lock calls and wrappers that the wrapper inference of `LockSites` rounds on. */
-@:nullSafety(Strict)
-private class WrapperOps {
+@:nullSafety(Strict) private class WrapperOps {
 
 	public static inline function sameWrapper(a: Null<LockWrapper>, b: LockWrapper): Bool {
 		return a != null && a.takes == b.takes && a.lock == b.lock && a.pair == b.pair && a.self == b.self;
@@ -197,8 +196,7 @@ private class WrapperOps {
  * members sealed, and the alias names the lock of the member it holds: a hold of either is a hold of that
  * lock. No take of an aliased lock counts as on the holder's own object — two members of one object may be two locks.
  */
-@:nullSafety(Strict)
-final class LockSites {
+@:nullSafety(Strict) final class LockSites {
 
 	/** Bound on the wrapper rounds: one per nesting level; a set that has not settled by then counts no wrapper at all. */
 	private static inline final WRAPPER_ROUNDS: Int = 16;

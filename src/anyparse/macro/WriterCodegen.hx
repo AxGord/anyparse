@@ -39,8 +39,7 @@ typedef NodeEntry = { name: String, ruleFn: String };
  * members are reached UNQUALIFIED from here through a wildcard import
  * plus the class-level `@:access`, so the split rewrote no call site.
  */
-@:access(anyparse.macro.WriterOptFanout)
-class WriterCodegen {
+@:access(anyparse.macro.WriterOptFanout) class WriterCodegen {
 
 	public static function emit(
 		rules: Array<WriterLowering.WriterRule>, rootTypePath: String, rootReturnCT: ComplexType, formatInfo: FormatReader.FormatInfo,

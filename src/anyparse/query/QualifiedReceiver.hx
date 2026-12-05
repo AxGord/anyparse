@@ -28,8 +28,7 @@ enum ReceiverTarget {
  * proves the receiver binds no value, over the edited file's resolution index; the index is built on the first receiver
  * asked about, so a file whose calls are all bare or `this.`-qualified pays nothing.
  */
-@:nullSafety(Strict)
-final class QualifiedReceiver {
+@:nullSafety(Strict) final class QualifiedReceiver {
 
 	private final _file: String;
 	private final _plugin: GrammarPlugin;

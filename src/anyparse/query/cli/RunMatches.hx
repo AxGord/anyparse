@@ -5,8 +5,7 @@ package anyparse.query.cli;
  * The contexts of a call's runs share one, so `--exit-on-empty` judges the call, not each grammar's run; the dispatcher
  * makes one per call, never per process (invariant 1).
  */
-@:nullSafety(Strict)
-final class RunMatches {
+@:nullSafety(Strict) final class RunMatches {
 
 	private var _asked: Bool = false;
 	private var _found: Bool = false;

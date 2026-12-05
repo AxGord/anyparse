@@ -37,8 +37,7 @@ import utest.Test;
  *
  * Trivia-mode writer only; the plain writer keeps its AST-shape gate.
  */
-@:nullSafety(Strict)
-final class HxOptionalSemicolonSliceTest extends Test {
+@:nullSafety(Strict) final class HxOptionalSemicolonSliceTest extends Test {
 
 	private static final ALWAYS: String = '{"whitespace": {"optionalSemicolon": "always"}}';
 	private static final NEVER: String = '{"whitespace": {"optionalSemicolon": "never"}}';

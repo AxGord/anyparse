@@ -82,8 +82,7 @@ private typedef CatchScan = {
  * Every kind comes from `RefShape` / `ControlFlowSupport`; a grammar without a catch concept leaves `catchClauseKind`
  * unset and the check no-ops.
  */
-@:nullSafety(Strict)
-final class SwallowedException extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class SwallowedException extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super(

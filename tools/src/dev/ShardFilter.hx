@@ -28,8 +28,7 @@ typedef ShardToken = {
  * `dev mutation-verdict` matches an expectation against a failure name with, so a run filtered by an arm's expectations
  * runs exactly the tests that can answer them (`tools/mutation-check.sh --killer-first`).
  */
-@:nullSafety(Strict)
-final class ShardFilter {
+@:nullSafety(Strict) final class ShardFilter {
 
 	/** Separates a token's class substring from its slice. */
 	private static final SLICE_MARK: String = '#';

@@ -11,8 +11,7 @@ import utest.Test;
  * output for the same input and config; the doc-commented member is the last one, so the blank
  * after a doc-commented member, which these keys do not govern, stays out of the comparison.
  */
-@:nullSafety(Strict)
-class HxTypeDocEdgeEmptyLinesTest extends Test {
+@:nullSafety(Strict) class HxTypeDocEdgeEmptyLinesTest extends Test {
 
 	private static inline final DOC_EDGES: String = '{"emptyLines":{'
 		+ '"enumEmptyLines":{"betweenFields":0,"existingBetweenFields":"remove","beginTypeIfDocComments":1,"endTypeIfDocComments":1},'

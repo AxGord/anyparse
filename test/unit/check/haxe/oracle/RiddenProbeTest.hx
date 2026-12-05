@@ -17,8 +17,7 @@ import anyparse.query.ReachLiveness.ReachConfiguration;
  *
  * Every fixture counts COMPILES: its hxml runs an init macro (`CompileCounter`) once per compile arm.
  */
-@:nullSafety(Strict)
-final class RiddenProbeTest extends Test {
+@:nullSafety(Strict) final class RiddenProbeTest extends Test {
 
 	#if (sys || nodejs)
 	private static final MAIN: String = 'class Main {\n\tstatic inline function size(a:Array<Int>):Int {\n\t\treturn a.length;\n\t}\n\n'

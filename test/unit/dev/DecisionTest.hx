@@ -10,8 +10,7 @@ import sys.io.File;
  * `dev decision`, the only writer of `docs/decisions.md`, over a scratch ledger, and the line shape `dev slice-gate` checks
  * on the lines a slice added to it.
  */
-@:nullSafety(Strict)
-final class DecisionTest extends Test {
+@:nullSafety(Strict) final class DecisionTest extends Test {
 
 	@:pin('control')
 	@:killer('M-DECISION-APPEND-GLUED')

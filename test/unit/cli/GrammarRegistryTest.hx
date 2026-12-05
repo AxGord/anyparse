@@ -10,8 +10,7 @@ import anyparse.query.merge.StructuralMerge.MergeShape;
  * The CLI's grammar registry is what `GrammarDiscovery` finds on the classpath: the shipped plugins and, in the
  * suite's build, the test tree's own `StubQueryPlugin`, which no line of the CLI names.
  */
-@:nullSafety(Strict)
-class GrammarRegistryTest extends Test {
+@:nullSafety(Strict) class GrammarRegistryTest extends Test {
 
 	/** Every `*QueryPlugin` on the suite's classpath is a row, in module-path order. */
 	@:killer('M-GRAMMAR-DISCOVERY-NONE')

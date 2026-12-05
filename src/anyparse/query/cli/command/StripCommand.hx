@@ -11,8 +11,7 @@ using Lambda;
 import sys.FileSystem;
 #end
 
-@:nullSafety(Strict)
-typedef StripOpts = {
+@:nullSafety(Strict) typedef StripOpts = {
 	var lang: String;
 	var showSource: Bool;
 	var dryRun: Bool;
@@ -32,8 +31,7 @@ typedef StripOpts = {
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class StripCommand implements CliCommand {
+@:nullSafety(Strict) final class StripCommand implements CliCommand {
 
 	public function new() {}
 

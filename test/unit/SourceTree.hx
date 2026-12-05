@@ -17,8 +17,7 @@ using StringTools;
  *
  * Holds no test method, so it is never registered in `RunTests`.
  */
-@:nullSafety(Strict)
-final class SourceTree {
+@:nullSafety(Strict) final class SourceTree {
 
 	#if (sys || nodejs)
 	/** Every `.hx` under `dir`, recursively, in ascending path order. */

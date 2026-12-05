@@ -9,8 +9,7 @@ import anyparse.query.Clusters;
  * lambda condensation into the enclosing member, hub-traffic accounting and
  * the resolved/unresolved coverage counts.
  */
-@:nullSafety(Strict)
-class ClustersTest extends Test {
+@:nullSafety(Strict) class ClustersTest extends Test {
 
 	/**
 	 * Two call-islands with no hub worth extracting: auto mode leaves the

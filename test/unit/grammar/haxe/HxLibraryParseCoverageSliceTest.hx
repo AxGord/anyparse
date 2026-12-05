@@ -18,8 +18,7 @@ import utest.Assert;
  * a reified method name, a statement ending with an object literal and no `;`, a token-splice region holding a
  * region two levels deep, and a region every branch of which opens one `(` the shared tail closes.
  */
-@:nullSafety(Strict)
-class HxLibraryParseCoverageSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxLibraryParseCoverageSliceTest extends HxTestHelpers {
 
 	/** `Flowing:Status<Q>;` / `Errored(e:Error):Status<Error>;` — the constructor's GADT result type is kept. */
 	public function testGadtEnumConstructorsKeepTheirResultType(): Void {

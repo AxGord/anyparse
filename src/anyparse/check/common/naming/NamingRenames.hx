@@ -116,8 +116,7 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
  * own "distinct reason" and turn a four-line summary into a two-hundred-line one. The site is
  * already on the finding; the reason is about the GATE.
  */
-@:nullSafety(Strict)
-class RenameRefusal {
+@:nullSafety(Strict) class RenameRefusal {
 
 	/** A declaration the grammar itself marked unrenameable. */
 	public static final RENAME_UNSAFE: String = 'the grammar marked this declaration rename-unsafe — its identifier is a wire / accessor / '
@@ -504,9 +503,7 @@ class RenameRefusal {
  * answer to "is this occurrence set complete and does the new name collide" (`collidesInScope`). The
  * rule decides WHAT a name becomes (`Naming.correctedName`); this module proves the rewrite safe.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.naming.Naming)
-final class NamingRenames {
+@:nullSafety(Strict) @:access(anyparse.check.common.naming.Naming) final class NamingRenames {
 
 	/**
 	 * A cheap PRE-gate on `decl`: is it even the KIND of declaration whose collision a `this.`

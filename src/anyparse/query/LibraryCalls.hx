@@ -17,8 +17,7 @@ using Lambda;
  * a function of the project scope's declarations and the grammar's `ExecutionShape`, memoised per type. The graph
  * holds one (`ReachGraph.library`) and every reach analysis asks it there.
  */
-@:nullSafety(Strict)
-final class LibraryCalls {
+@:nullSafety(Strict) final class LibraryCalls {
 
 	/** Extern type -> whether it is closed over inert values (`externClosed`). */
 	private final _externClosed: Map<String, Bool> = [];

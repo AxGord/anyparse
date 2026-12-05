@@ -429,8 +429,7 @@ private enum abstract SlotKind(Int) {
  * declaration printed bare in an argument list reads as a second declarator) — the exposure every delimited-slot fix already has
  * for an argument handed to a macro function in ordinary code (`M.f((x))`). Verified against Haxe 4.3.7 (B8b, `docs/decisions.md`).
  */
-@:nullSafety(Strict)
-final class RedundantParens extends RuleBase implements ConfigAware implements QuotationAware implements OptionKeyed {
+@:nullSafety(Strict) final class RedundantParens extends RuleBase implements ConfigAware implements QuotationAware implements OptionKeyed {
 
 	private static final ADDITIVE_OPERANDS_KEY: String = 'additiveOperands';
 	private static final COMPARISON_OPERANDS_KEY: String = 'comparisonOperands';

@@ -14,8 +14,7 @@ using StringTools;
  * `dev owner-overlap`: which declarations repeat a question another component already answers — the grade of one overlap,
  * what is no rival, the census over a hand-made tree, the allow-list, and the report's grouping.
  */
-@:nullSafety(Strict)
-final class OwnerOverlapTest extends Test {
+@:nullSafety(Strict) final class OwnerOverlapTest extends Test {
 
 	private static final LINES: String = 'package a;\n\nfinal class Lines {\n'
 		+ '\t/** The one answer to "which line holds an offset of a text": counted from the start. */\n'

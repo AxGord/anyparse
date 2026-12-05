@@ -18,8 +18,7 @@ using anyparse.util.Arrays;
  * typechecks (kept); with `'"x"'` a fix that breaks an `Int` binding (reverted).
  * Never registered as a builtin — it exists purely to exercise `FixVerifier`.
  */
-@:nullSafety(Strict)
-final class TestRiskyLiteralRewrite implements Check implements RiskyFix {
+@:nullSafety(Strict) final class TestRiskyLiteralRewrite implements Check implements RiskyFix {
 
 	private final _replacement: String;
 

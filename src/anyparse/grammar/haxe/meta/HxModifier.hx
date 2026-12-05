@@ -34,8 +34,7 @@ import anyparse.grammar.haxe.cond.HxConditionalInline;
  * Semantic validation (rejecting `public private`, evaluating the `#if` condition) is not the
  * parser's responsibility - it belongs to a later analysis pass.
  */
-@:peg
-enum HxModifier {
+@:peg enum HxModifier {
 
 	@:kw('public')
 	Public;

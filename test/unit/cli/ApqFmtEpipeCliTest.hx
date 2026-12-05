@@ -21,8 +21,7 @@ using StringTools;
  * code (leaving the stack trace) or merely suppressed the trace (leaving a
  * non-zero exit) would each fail on one half of.
  */
-@:nullSafety(Strict)
-class ApqFmtEpipeCliTest extends Test {
+@:nullSafety(Strict) class ApqFmtEpipeCliTest extends Test {
 
 	/**
 	 * Runs `node bin/apq.js fmt <fixture> | head -c 1` under `bash -c` so

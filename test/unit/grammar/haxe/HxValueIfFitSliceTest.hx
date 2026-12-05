@@ -14,8 +14,7 @@ import utest.Test;
  * layout) and in reach (arrow body only vs every value-`if`). An arrow body under both keeps the
  * arrow shape -- that gate is checked first.
  */
-@:nullSafety(Strict)
-final class HxValueIfFitSliceTest extends Test {
+@:nullSafety(Strict) final class HxValueIfFitSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final ON: String = '$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true}}';

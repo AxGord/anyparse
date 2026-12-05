@@ -15,9 +15,7 @@ import haxe.Exception;
  * `afterFieldsWithDocComments`, `beforeDocCommentEmptyLines`, `aroundMultilineFields`, and each member's Doc as
  * `HaxeModuleTriviaWriter` builds it.
  */
-@:nullSafety(Strict)
-@:access(anyparse.grammar.haxe.HaxeModuleTriviaWriter)
-final class HaxeMemberGap {
+@:nullSafety(Strict) @:access(anyparse.grammar.haxe.HaxeModuleTriviaWriter) final class HaxeMemberGap {
 
 	/**
 	 * The projected container kinds written through a class-body Star: a class (plain, `final`, `abstract`) and an

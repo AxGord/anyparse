@@ -18,8 +18,7 @@ import utest.Test;
  * glued). Probe: `IfLineExceeds(lineWidth + 1, …)` in the compare-infix
  * glue arm (`WriterLowering.lowerInfix`).
  */
-@:nullSafety(Strict)
-final class HxCompareOperandBreakSliceTest extends Test {
+@:nullSafety(Strict) final class HxCompareOperandBreakSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

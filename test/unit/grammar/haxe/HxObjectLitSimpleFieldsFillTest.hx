@@ -10,8 +10,7 @@ import utest.Test;
  * Under the default object-literal cascade a literal of simple fields that overflows only because of what stands before it
  * breaks at its braces and fills its fields on one line inside; a literal the cascade measures as complex keeps one field per line.
  */
-@:nullSafety(Strict)
-class HxObjectLitSimpleFieldsFillTest extends Test {
+@:nullSafety(Strict) class HxObjectLitSimpleFieldsFillTest extends Test {
 
 	private static final HINT: String =
 		'final found: { ids: Array<String>, chains: Map<String, Array<String>>, waivers: Array<String> } = ';

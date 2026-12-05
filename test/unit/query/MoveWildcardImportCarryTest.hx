@@ -14,8 +14,7 @@ using StringTools;
  * destination's own code names another type of that package the carried line would take over. Written to disk: an
  * ambient chain is a fact about where a module sits.
  */
-@:nullSafety(Strict)
-final class MoveWildcardImportCarryTest extends Test {
+@:nullSafety(Strict) final class MoveWildcardImportCarryTest extends Test {
 
 	/** The package the wildcard lists: `Node`, which the moved code writes, and `Other`, which it does not. */
 	private static final PACKAGE_Q: Array<{ name: String, source: String }> = [

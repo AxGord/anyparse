@@ -46,8 +46,7 @@ typedef FlowEdge = { final from: String; final to: String; final label: Null<Str
  * The control-flow chart of ONE function body (`FlowBuilder`): nodes in the order the body is read, edges in the order
  * they are drawn. The model the flow outputs (`FlowMermaid`, `FlowText`, `FlowJson`) all read.
  */
-@:nullSafety(Strict)
-final class FlowGraph {
+@:nullSafety(Strict) final class FlowGraph {
 
 	/** What the chart is of: the function's qualified name. */
 	public final name: String;

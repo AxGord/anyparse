@@ -15,8 +15,7 @@ import unit.cli.CliFixture;
  * the last declared type first, module-level functions last; a candidate whose first parameter rejects the receiver
  * passed over. Every answer is `Host.member`, or `-` where the service proves none.
  */
-@:nullSafety(Strict)
-class StaticExtensionsTest extends Test {
+@:nullSafety(Strict) class StaticExtensionsTest extends Test {
 
 	@:pin('control')
 	@:killer('M-BINDER-EXTENSION-LAST-USING')

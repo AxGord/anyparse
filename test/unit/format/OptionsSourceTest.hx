@@ -11,8 +11,7 @@ import haxe.Exception;
  * `OptionsSource` — the value of an options knob read back as Haxe source, and the knobs an edit changed. The shapes are written by hand
  * here and read from the real record through `OptionKnobs.of`.
  */
-@:nullSafety(Strict)
-final class OptionsSourceTest extends Test {
+@:nullSafety(Strict) final class OptionsSourceTest extends Test {
 
 	public function testAScalarIsItsOwnSourceAndATextIsQuotedForASingleQuotedString(): Void {
 		Assert.equals('true', OptionsSource.spell(Scalar, true, []));

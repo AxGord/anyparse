@@ -10,8 +10,7 @@ import anyparse.query.SymbolIndex.FileInfo;
  * the parser — so a comment between its tokens is trivia, never the path — and the index records the keyword the
  * statement spells, so a rewrite of it keeps an `in` an `in`.
  */
-@:nullSafety(Strict)
-final class ImportAliasTargetTest extends Test {
+@:nullSafety(Strict) final class ImportAliasTargetTest extends Test {
 
 	@:pin('control')
 	@:killer('M-QUERY-TARGET-NONE')

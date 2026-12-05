@@ -7,10 +7,7 @@ package dev;
  * finding it duplicates (`dupOf`, for `dup-of` only), whether losing it must fail a scoring run (`recall`), the
  * evidence behind the verdict and a free note.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LintTruthEntryJson = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LintTruthEntryJson = {
 
 	var family: String;
 

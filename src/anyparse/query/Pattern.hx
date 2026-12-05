@@ -17,8 +17,7 @@ using anyparse.util.Strings;
  * the relation is scoped to pattern matching and never alters the
  * `QueryNode` tree the other commands see.
  */
-@:nullSafety(Strict)
-final class KindEquivalence {
+@:nullSafety(Strict) final class KindEquivalence {
 
 	private final _canonOf: Map<String, String> = [];
 
@@ -53,8 +52,7 @@ enum abstract PatternCategory(Int) {
  * a reserved placeholder identifier the language lexer accepts, so a pattern parses as ordinary source,
  * then maps captured nodes back by placeholder.
  */
-@:nullSafety(Strict)
-final class Metavar {
+@:nullSafety(Strict) final class Metavar {
 
 	public static final KIND: String = 'Metavar';
 	public static final WILDCARD_NAME: String = '_';
@@ -261,8 +259,7 @@ final class Metavar {
  * `--match` op locator is NOT gated: it only addresses a node, and the op
  * that follows edits that node under its own semantics.
  */
-@:nullSafety(Strict)
-final class PatternStar {
+@:nullSafety(Strict) final class PatternStar {
 
 	/** `TOKEN.length`, spelled as a constant so neither the scanner's lookahead nor its advance is a magic number. */
 	public static inline final TOKEN_LENGTH: Int = 3;
@@ -401,8 +398,7 @@ final class PatternStar {
  * stmt / expr / meta-args). The matcher does not inspect it directly;
  * it is kept for diagnostics and future selective-search behaviour.
  */
-@:nullSafety(Strict)
-final class Pattern {
+@:nullSafety(Strict) final class Pattern {
 
 	/**
 	 * Kind of the synthetic root of a `Seq` pattern: its children are the statements, matched

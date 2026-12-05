@@ -17,8 +17,7 @@ import utest.Test;
  * stops being its own fixed point, and every writer-emit op refuses the file
  * it just wrote.
  */
-@:nullSafety(Strict)
-final class HxFillLeadingCommentTest extends Test {
+@:nullSafety(Strict) final class HxFillLeadingCommentTest extends Test {
 
 	/** Enough items to select the fill rule, with a line comment before the first. */
 	private static final SRC: String = 'class C {\n\tstatic final data:Array<Int> = [\n\t\t// a leading line comment\n'

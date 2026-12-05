@@ -21,8 +21,7 @@ private typedef CaseSeams = { final caseBranchKind: String; final conditionalKin
  * branch's pattern is its first child; a guard, when present, sits between the
  * pattern and the body, introduced by `if` in the intervening source.
  */
-@:nullSafety(Strict)
-final class DuplicateCase extends RuleBase {
+@:nullSafety(Strict) final class DuplicateCase extends RuleBase {
 
 	private static final GUARD: EReg = ~/\bif\b/;
 

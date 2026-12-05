@@ -65,8 +65,7 @@ typedef MethodValueReads = {
  * after `FactsEscapes` and one for the project and the libraries alike: target-language code reaches a member by a computed
  * name, and runs a function with a receiver it is handed, only inside the reflection whose call sites the facts record.
  */
-@:nullSafety(Strict)
-final class FactsMethodValues {
+@:nullSafety(Strict) final class FactsMethodValues {
 
 	/** How deep `mayHold` reads through wrappers and type parameters before it answers that a value may be anything. */
 	private static inline final MAX_DEPTH: Int = 8;

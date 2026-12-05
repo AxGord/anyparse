@@ -55,8 +55,7 @@ typedef ClassifiedOccurrence = { final span: Span; final kind: OccurrenceClass; 
  * they live here rather than beside the text scan because each one is a statement about
  * BINDING, not about bytes.
  */
-@:nullSafety(Strict)
-final class OccurrenceScan {
+@:nullSafety(Strict) final class OccurrenceScan {
 
 	/** The numeric escapes that spell the interpolation trigger `$` (see `interpolationEscapeBefore`). */
 	public static final DOLLAR_ESCAPES: Array<String> = ['\\x24', '\\u0024'];

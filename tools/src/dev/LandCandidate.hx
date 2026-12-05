@@ -13,8 +13,7 @@ using StringTools;
  * a fast-forward to the candidate commit, so a landing that stops anywhere before it leaves main's branch, index and files
  * as they were, never mid-pick.
  */
-@:nullSafety(Strict)
-final class LandCandidate {
+@:nullSafety(Strict) final class LandCandidate {
 
 	/** The commit main was at when the tree was opened: the candidate's parent, and the only commit main may move from. */
 	public var before(default, null): String = '';

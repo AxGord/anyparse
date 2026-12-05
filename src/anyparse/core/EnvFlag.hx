@@ -13,8 +13,7 @@ using StringTools;
  * Targets without an environment (`js` in a browser) have no switches, so
  * every flag reads unset there.
  */
-@:nullSafety(Strict)
-final class EnvFlag {
+@:nullSafety(Strict) final class EnvFlag {
 
 	/** Whether `name` is set to anything other than the empty string or `0`. */
 	public static function isSet(name: String): Bool {

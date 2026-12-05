@@ -14,8 +14,7 @@ import anyparse.core.DocMeasure;
  * verdict) and no existing consumer's fixture reaches them, so neither the suite nor
  * the formatter corpus can pin it — these cases do, one per newly-covered ctor.
  */
-@:nullSafety(Strict)
-final class DocMeasureFirstVisibleTextTest extends Test {
+@:nullSafety(Strict) final class DocMeasureFirstVisibleTextTest extends Test {
 
 	public function new(): Void {
 		super();

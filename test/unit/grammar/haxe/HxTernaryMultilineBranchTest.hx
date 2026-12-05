@@ -15,8 +15,7 @@ using StringTools;
  * the brace or bracket group a branch opens with. Every expected layout below is byte-equal to the
  * fork's output under the same config.
  */
-@:nullSafety(Strict)
-final class HxTernaryMultilineBranchTest extends Test {
+@:nullSafety(Strict) final class HxTernaryMultilineBranchTest extends Test {
 
 	/** The `macro {…}` branch the key is named for. */
 	private static final SRC_MACRO: String =

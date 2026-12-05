@@ -28,8 +28,7 @@ class TemplateError extends haxe.Exception {
  * `${expr}` interpolate a value, and `$$` is one literal `$`. There is no shell and no escaping: a value never meets a
  * parser, so whatever it holds stays the one word (or, for an array filling a whole word, the words) it was given as.
  */
-@:nullSafety(Strict)
-final class CmdTemplate {
+@:nullSafety(Strict) final class CmdTemplate {
 
 	/** The words of `template`, each a run of literal text and interpolated values; throws `TemplateError` when malformed. */
 	public static function parse(template: String): Array<Array<TemplatePart>> {

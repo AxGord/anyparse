@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * `#elseif`, one keyword per branch, a simple metadata allowed in `#else`); any other region sends the
  * metadata to a line of its own, as `modifiersLeadWithRegion` does any region after two metadata on one line.
  */
-@:peg
-typedef HxMemberDecl = {
+@:peg typedef HxMemberDecl = {
 
 	@:trivia
 	@:tryparse

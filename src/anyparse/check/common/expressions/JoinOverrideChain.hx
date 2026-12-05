@@ -103,8 +103,7 @@ typedef Grown = { var unit: UnitValue; var leafCount: Int; var span: Span; }
  * (a client macro module) needs: its `tKey` is overwritten once more, further down,
  * behind a null test.
  */
-@:nullSafety(Strict)
-final class JoinOverrideChain extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class JoinOverrideChain extends RuleBase implements DefaultOff {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'join-override-chain';

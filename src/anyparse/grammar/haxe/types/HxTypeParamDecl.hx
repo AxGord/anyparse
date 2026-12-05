@@ -27,8 +27,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * `WhitespacePolicy.Both` emits `<T = Int>`, matching haxe-formatter's `whitespace.binopPolicy`
  * default; `None` (or `whitespace.binopPolicy: "none"`) gives the tight `<T=Int>`.
  */
-@:peg
-typedef HxTypeParamDecl = {
+@:peg typedef HxTypeParamDecl = {
 
 	@:trivia
 	@:tryparse

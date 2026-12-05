@@ -21,8 +21,7 @@ import anyparse.runtime.Span;
  * `subtreeContainsKind`, `structurallyEqual`, `sameSource`, `indexNodesByKind`. They sit here
  * because they are the same layer: a question answered by reading node KINDS and nothing else.
  */
-@:nullSafety(Strict)
-final class MemberKinds {
+@:nullSafety(Strict) final class MemberKinds {
 
 	/**
 	 * DATA-field member kinds — a member that HOLDS a value rather than a function body.

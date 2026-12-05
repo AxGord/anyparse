@@ -12,5 +12,4 @@ package anyparse.grammar.json;
  * literal; the generated parser decodes the matched slice with
  * `Std.parseFloat`.
  */
-@:re('-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?')
-abstract JNumberLit(Float) from Float to Float {}
+@:re('-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?') abstract JNumberLit(Float) from Float to Float {}

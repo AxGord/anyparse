@@ -29,8 +29,7 @@ typedef MutantAddress = {
  * today, and a hash of that node's STRUCTURE (kinds, names, declared types, children; no spans), so a whitespace or comment edit
  * leaves the hash alone and an edit of the node's meaning changes it.
  */
-@:nullSafety(Strict)
-final class MutantSite {
+@:nullSafety(Strict) final class MutantSite {
 
 	/** Separates the type from the member in an address. */
 	private static final MEMBER_MARK: String = '#';

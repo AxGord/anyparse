@@ -1,10 +1,7 @@
 package dev;
 
 /** The calls of one tool kind made by the agents of one role; sizes in tokens. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef RoleToolRow = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef RoleToolRow = {
 
 	var role: String;
 	var key: String;

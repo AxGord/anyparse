@@ -14,8 +14,7 @@ import anyparse.query.Cli;
  * Three fixture files each carry two hits of the same literal, so the cap boundary lands
  * predictably: `--limit 3` keeps A whole (2 hits) and trims B to 1, dropping C entirely.
  */
-@:nullSafety(Strict)
-class ApqLitCapHitCliTest extends Test {
+@:nullSafety(Strict) class ApqLitCapHitCliTest extends Test {
 
 	// --- branch 1: the cap IS hit — files/hits beyond it are silently dropped without this note ---
 

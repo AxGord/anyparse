@@ -10,8 +10,7 @@ import utest.Test;
  * comment, in front of `}`, for every kind that reads them; the blank in front of the comments stays the comment
  * run's own. Expected texts are the fork's output on the same source and config.
  */
-@:nullSafety(Strict)
-class HxTypeEndOrphanCommentTest extends Test {
+@:nullSafety(Strict) class HxTypeEndOrphanCommentTest extends Test {
 
 	public function new(): Void {
 		super();

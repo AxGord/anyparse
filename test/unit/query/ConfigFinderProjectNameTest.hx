@@ -13,8 +13,7 @@ import unit.cli.CliFixture;
  * The project config is `apq.json`; `apqlint.json` is the recognised legacy name, same format and
  * same inheritance chain, and a directory holding both is an error rather than a silent choice.
  */
-@:nullSafety(Strict)
-class ConfigFinderProjectNameTest extends Test {
+@:nullSafety(Strict) class ConfigFinderProjectNameTest extends Test {
 
 	@:pin('guard')
 	public function testTheLegacyNameIsStillRead(): Void {

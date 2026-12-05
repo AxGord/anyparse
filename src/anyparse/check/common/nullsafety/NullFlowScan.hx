@@ -24,8 +24,7 @@ typedef IdentOperand = { final operand: QueryNode; final name: String; final spa
  * comparison's identifier operand, a node's child read as an identifier. Statics over the seams each check
  * already holds — a sibling of `NullFlow`, so the analysis keeps only the lattice.
  */
-@:nullSafety(Strict)
-final class NullFlowScan {
+@:nullSafety(Strict) final class NullFlowScan {
 
 	/** The equality / identifier / null-literal seams, or null when the grammar leaves one unset (the check is then a no-op). */
 	public static function seamsOf(shape: RefShape): Null<NullFlowSeams> {

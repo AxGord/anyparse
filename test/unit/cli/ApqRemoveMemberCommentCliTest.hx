@@ -8,8 +8,7 @@ import anyparse.query.Cli;
  * The removal is structural: it takes the member and its own doc, and reads no other comment. A mention
  * elsewhere survives, and a removal that stays silent about it reads as a clean scrub.
  */
-@:nullSafety(Strict)
-class ApqRemoveMemberCommentCliTest extends Test {
+@:nullSafety(Strict) class ApqRemoveMemberCommentCliTest extends Test {
 
 	private static final SOURCE: String = 'package a;\n\nclass C {\n\n\t/** The helper. */\n\tpublic function zq():Void {}\n\n'
 		+ '\t// calls zq once\n\tpublic function g():Void {}\n\n}\n';

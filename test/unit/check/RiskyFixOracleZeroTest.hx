@@ -18,8 +18,7 @@ import unit.cli.CliFixture;
  * takes the fix, a file it does not read is named as such, and a file the writer would reformat is named too rather
  * than ending in an unexplained zero.
  */
-@:nullSafety(Strict)
-final class RiskyFixOracleZeroTest extends Test {
+@:nullSafety(Strict) final class RiskyFixOracleZeroTest extends Test {
 
 	#if (sys || nodejs)
 	private static final HXML: String = '-cp .\n-main Main\n';

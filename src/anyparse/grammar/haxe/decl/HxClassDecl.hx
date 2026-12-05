@@ -34,9 +34,7 @@ import anyparse.grammar.haxe.types.HxTypeParamDecl;
  * `HxMemberDecl` is self-terminating via its own `;` or `{}` tail, and `Lowering`'s
  * separator-less Star path drives the loop until the closing brace.
  */
-@:peg
-@:schema(anyparse.grammar.haxe.HaxeFormat)
-@:ws
+@:peg @:schema(anyparse.grammar.haxe.HaxeFormat) @:ws
 @:fmt(multilineWhenFieldNonEmpty('members'))
 typedef HxClassDecl = {
 

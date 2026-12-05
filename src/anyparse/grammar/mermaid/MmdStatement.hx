@@ -4,8 +4,7 @@ package anyparse.grammar.mermaid;
  * One flowchart statement. The order is the parse order: a keyword statement is tried before
  * `Chain`, so a node cannot be called `subgraph` or `style`, and `end` is no node id at all.
  */
-@:peg
-enum MmdStatement {
+@:peg enum MmdStatement {
 
 	FrontMatter(text: MmdFrontMatterLit);
 	Comment(text: MmdCommentLit);

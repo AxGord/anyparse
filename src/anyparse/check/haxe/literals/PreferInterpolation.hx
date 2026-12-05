@@ -156,8 +156,7 @@ private typedef ScanMatch = { final span: Span; final replacement: String; final
  * into, so a nested `Std.string(Std.string(x))` yields one non-overlapping fix. A
  * `plugin` that is not a `TypeInfoProvider` proves no type, so no argument passes the gate.
  */
-@:nullSafety(Strict)
-final class PreferInterpolation extends HaxeRule {
+@:nullSafety(Strict) final class PreferInterpolation extends HaxeRule {
 
 	public function new() {
 		super(

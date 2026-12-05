@@ -18,8 +18,7 @@ using StringTools;
  * `CannedTypeOracle` — `ExplicitLocalTypePrinterTest` already has one under that name, and it
  * answers the SAME type at every position.
  */
-@:nullSafety(Strict)
-private final class IdentTypeOracle extends PositionTypeOracle {
+@:nullSafety(Strict) private final class IdentTypeOracle extends PositionTypeOracle {
 
 	private final _source: String;
 	private final _byName: Map<String, String>;
@@ -52,8 +51,7 @@ private final class IdentTypeOracle extends PositionTypeOracle {
  * The MARK itself gets its own test: an over-truncating rollback is invisible to every other
  * assertion here.
  */
-@:nullSafety(Strict)
-final class OracleFixImportLeakTest extends Test {
+@:nullSafety(Strict) final class OracleFixImportLeakTest extends Test {
 
 	/** Two untyped locals, so each test can pick which of the two the oracle refuses to answer for. */
 	private static final LOCALS: String =

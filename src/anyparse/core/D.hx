@@ -10,8 +10,7 @@ using StringTools;
  * are `inline`, so at the call site they compile into direct `Doc`
  * constructor applications — no runtime cost.
  */
-@:nullSafety(Strict)
-class D {
+@:nullSafety(Strict) class D {
 
 	/**
 	 * The width of an arrow-body marker (`IfResidualLineExceeds`) that a line comment after `->` has decided: every line

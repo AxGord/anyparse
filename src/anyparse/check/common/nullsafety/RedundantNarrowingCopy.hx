@@ -38,8 +38,7 @@ using StringTools;
  * findings that passed every local condition — `run` makes none for a project nothing asks about, and none at all for a run where
  * some file's chain declares no `closedWorld`, which could never be complete.
  */
-@:nullSafety(Strict)
-private final class ThreadFacts {
+@:nullSafety(Strict) private final class ThreadFacts {
 
 	private final _known: Null<KnownThreads>;
 	private final _open: Null<String>;
@@ -193,8 +192,7 @@ private typedef Seams = {
  * and `equalityKinds` (any unset → no-op), `ControlFlowSupport.blockKinds` for the statement lists, and `ShapeVocab` for the
  * loops, function values and conditional constructs.
  */
-@:nullSafety(Strict)
-final class RedundantNarrowingCopy extends RuleBase implements ConfigAware implements RiskyFix {
+@:nullSafety(Strict) final class RedundantNarrowingCopy extends RuleBase implements ConfigAware implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'redundant-narrowing-copy';
 

@@ -24,8 +24,7 @@ using StringTools;
  * ordering, because a classifier that reads the FIRST `results:` line looks
  * correct on a tidy fixture and reports a red run as SURVIVED on a real one.
  */
-@:nullSafety(Strict)
-class MutationVerdictTest extends Test {
+@:nullSafety(Strict) class MutationVerdictTest extends Test {
 
 	public function testGreenRunSurvives(): Void {
 		final verdict: MutationVerdictResult = classify(transcript(0, 0, 0, true, ['unit.SampleTest', '  testOne: OK ..']), '');

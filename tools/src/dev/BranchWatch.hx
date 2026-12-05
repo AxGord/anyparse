@@ -10,8 +10,7 @@ package dev;
  * branch's limit is the longest of its rows'. The suite row is also watched shard by shard (`Shard.IDLE_MS`), and the
  * arms row rewrites the progress file as each track ends, so its limit bounds the gap between tracks, not the run.
  */
-@:nullSafety(Strict)
-final class BranchWatch {
+@:nullSafety(Strict) final class BranchWatch {
 
 	/** The environment variable whose value, in milliseconds, replaces every limit: how a test makes a stand-in branch stall quickly. */
 	public static final IDLE_VAR: String = 'SLICE_GATE_IDLE_MS';

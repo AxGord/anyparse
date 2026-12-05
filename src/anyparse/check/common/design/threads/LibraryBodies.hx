@@ -29,8 +29,7 @@ using StringTools;
  * — by simple names, declared types and every override — so a library call is read as blocking along any path that
  * approximation admits.
  */
-@:nullSafety(Strict)
-final class LibraryBodies {
+@:nullSafety(Strict) final class LibraryBodies {
 
 	/** The option naming the build whose libraries are walked: one `compilerOracle` entry's hxml. */
 	public static final OPTION: String = 'libraryBodies';

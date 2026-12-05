@@ -14,8 +14,7 @@ using StringTools;
  * takes without the metadata: a head the glue alone would break keeps the metadata on its own line, and a head
  * that breaks anyway keeps it glued. A var's head ends at its initializer's `=`.
  */
-@:nullSafety(Strict)
-final class MetadataFitSameLayoutTest extends Test {
+@:nullSafety(Strict) final class MetadataFitSameLayoutTest extends Test {
 
 	private static final FIT: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

@@ -7,8 +7,7 @@ import dev.ShellHxAccess;
  * followed through `cd`, here-documents and quoted payloads as data, and the repo told from a slice's logs, a fixture
  * directory and a path held in a variable.
  */
-@:nullSafety(Strict)
-final class ShellHxAccessTest extends Test {
+@:nullSafety(Strict) final class ShellHxAccessTest extends Test {
 
 	private static final TREE: String = '/w/anyparse';
 

@@ -27,8 +27,7 @@ import utest.Test;
  * the condition paren still explodes rather than fill-wrapping with the paren glued — and
  * the fork corpus does not move either way.
  */
-@:nullSafety(Strict)
-final class HxIfExprCondWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxIfExprCondWrapSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

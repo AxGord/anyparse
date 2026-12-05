@@ -120,8 +120,7 @@ private typedef Match = { var span: Span; var text: Null<String>; }
  * and the negation seams shape the scans; the `while (…)` header itself is a literal, as in
  * `prefer-range-loop` and `prefer-for-in`.
  */
-@:nullSafety(Strict)
-final class WhileTrueCondition extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class WhileTrueCondition extends RuleBase implements DefaultOff {
 
 	/** The only boolean literal an always-true loop header can be written as. */
 	private static final TRUE_LITERAL: String = 'true';

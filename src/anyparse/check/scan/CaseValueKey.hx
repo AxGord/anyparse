@@ -54,8 +54,7 @@ typedef CaseValueSeams = {
  * syntax written here; a grammar spelling numbers otherwise gets null — fewer findings, never a
  * wrong one.
  */
-@:nullSafety(Strict)
-final class CaseValueKey {
+@:nullSafety(Strict) final class CaseValueKey {
 
 	/** The largest hexadecimal literal that is its own value: one more wraps to a negative `Int`. */
 	private static inline final MAX_HEX_VALUE: Float = 2147483647;

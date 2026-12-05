@@ -31,8 +31,7 @@ import anyparse.grammar.haxe.decl.HxParam;
  * `#elseif` clauses fully terminate before the optional `#else`
  * dispatch fires.
  */
-@:peg
-typedef HxElseifParam = {
+@:peg typedef HxElseifParam = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

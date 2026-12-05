@@ -11,8 +11,7 @@ using Lambda;
  * then answers nothing — the compiler would have failed there, or cast. A free cell answers nothing either. Instance state
  * of one inference: built for it and dropped with it, never shared (`docs/design-principles.md` § 2).
  */
-@:nullSafety(Strict)
-final class Monomorphs {
+@:nullSafety(Strict) final class Monomorphs {
 
 	/** Each cell's representative: a root is its own. */
 	private final _parent: Array<Int> = [];

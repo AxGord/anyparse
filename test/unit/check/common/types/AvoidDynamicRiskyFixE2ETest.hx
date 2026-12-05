@@ -26,8 +26,7 @@ using StringTools;
  * Spawns the real compiler, so each scenario probes availability and skips
  * gracefully when the host has no `haxe` on PATH.
  */
-@:nullSafety(Strict)
-final class AvoidDynamicRiskyFixE2ETest extends Test {
+@:nullSafety(Strict) final class AvoidDynamicRiskyFixE2ETest extends Test {
 
 	#if (sys || nodejs)
 	/**

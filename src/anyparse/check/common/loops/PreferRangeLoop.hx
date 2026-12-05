@@ -123,8 +123,7 @@ private typedef RangeMatch = {
  * `lambdaKinds` / `localFunctionKinds` (the closure-capture gate) and `opaqueKinds`
  * to skip reification subtrees.
  */
-@:nullSafety(Strict)
-final class PreferRangeLoop extends RuleBase {
+@:nullSafety(Strict) final class PreferRangeLoop extends RuleBase {
 
 	/** Minimum body statements: at least one real statement plus the trailing `i++`. */
 	private static inline final MIN_BODY_STATEMENTS: Int = 2;

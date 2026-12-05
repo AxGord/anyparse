@@ -16,8 +16,7 @@ using StringTools;
  * `dev.GateLint`: a moved file's findings at the base are filed under the path the lint row compares them at, and the row lints every
  * module an `import.hx` above a touched file governs.
  */
-@:nullSafety(Strict)
-final class GateLintTest extends Test {
+@:nullSafety(Strict) final class GateLintTest extends Test {
 
 	private static final TREE: Map<String, Array<String>> = [
 		'test/unit/check' => ['test/unit/check/import.hx', 'test/unit/check/ATest.hx'],

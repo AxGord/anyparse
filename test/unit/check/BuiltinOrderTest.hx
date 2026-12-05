@@ -4,8 +4,7 @@ package unit.check;
  * The registry order `Linter.builtins()` takes from the rules' own `@:lintAfter` / `@:lintBefore`: every pair a rule's fix
  * depends on runs in the declared order, whatever the class names would sort to.
  */
-@:nullSafety(Strict)
-class BuiltinOrderTest extends Test {
+@:nullSafety(Strict) class BuiltinOrderTest extends Test {
 
 	/** Each earlier rule of a declared pair precedes the later one in the registry. */
 	@:killer('M-RULE-ORDER-BEFORE-IGNORED')

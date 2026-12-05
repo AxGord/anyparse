@@ -15,8 +15,7 @@ private typedef ElemParts = { final operands: Array<Doc>; final tail: Array<Doc>
  * which position it sits in. What follows the last element's chain (a guard) stays outside the chain: it never charges
  * the chain for a line it can wrap on its own.
  */
-@:nullSafety(Strict)
-final class ElemChainEmit {
+@:nullSafety(Strict) final class ElemChainEmit {
 
 	/**
 	 * Lays out `items` as one chain over `sep` and `op`, or returns null when the plain list layout stands: no element is a

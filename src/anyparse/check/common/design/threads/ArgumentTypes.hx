@@ -51,8 +51,7 @@ private typedef ArgumentScope = {
  * its `@:from` / `@:to` members). Every other pair — a type parameter, a generic type, an abstract the cast graph does not
  * model (`openfl.text.TextFormatAlign`, an abstract in one `#if` branch and a typedef in another) — may fit.
  */
-@:nullSafety(Strict)
-final class ArgumentTypes {
+@:nullSafety(Strict) final class ArgumentTypes {
 
 	/** The call graph's resolution of the shared walk, answering a written type; an arc it does not know answers null. */
 	private static final HOST: TypingHost<WrittenType, ArgumentScope> = {

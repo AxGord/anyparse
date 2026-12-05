@@ -7,8 +7,7 @@ import anyparse.runtime.Span;
  * Parsed options for `apq set-comment` — `lang`, `write` / `reformat`, the target `file`, the `pos` address, and the comment
  * body (`commentText` or `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef SetCommentOpts = {
+@:nullSafety(Strict) typedef SetCommentOpts = {
 	var lang: String;
 	var write: Bool;
 	var reformat: Bool;
@@ -31,8 +30,7 @@ typedef SetCommentOpts = {
  * preview on stdout and a diagnostic. Nothing here touches the run context —
  * an edit's answer depends only on its own arguments.
  */
-@:nullSafety(Strict)
-final class SetCommentCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class SetCommentCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

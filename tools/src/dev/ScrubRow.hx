@@ -12,8 +12,7 @@ using StringTools;
  * scan had no token list to check and the machine did not declare nothing private (`PrivateDeclaration`), which makes the row
  * `Skipped`.
  */
-@:nullSafety(Strict)
-final class ScrubRow {
+@:nullSafety(Strict) final class ScrubRow {
 
 	/** What `scrub-guard` writes on stderr when nothing is configured for the tree scan. */
 	private static final UNCONFIGURED: String = 'nothing checked';

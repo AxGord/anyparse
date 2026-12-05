@@ -16,9 +16,7 @@ import anyparse.runtime.Span;
  * sends `verifyEntry` straight to a whole-file revert. The internal is reached through
  * `@:access`.
  */
-@:access(anyparse.check.FixVerifier)
-@:nullSafety(Strict)
-final class FixVerifierGroupTest extends Test {
+@:access(anyparse.check.FixVerifier) @:nullSafety(Strict) final class FixVerifierGroupTest extends Test {
 
 	public function testUngroupedEditsStayOneUnitEach(): Void {
 		Assert.same([[0], [1], [2]], FixVerifier.unitsOf(editsGrouped([null, null, null])));

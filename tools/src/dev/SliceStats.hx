@@ -85,8 +85,7 @@ typedef WeekRow = {
  * `review-rounds: N` / `tokens: N` fields of its line in the `--queue` file. `--edges` and `--clones` add what each
  * revision's own sources say (`SliceMeasure`).
  */
-@:nullSafety(Strict)
-final class SliceStats {
+@:nullSafety(Strict) final class SliceStats {
 
 	public static inline final USAGE: String = 'usage: dev slice-stats [--since <date>] [--rev <rev>] [--queue <file>] [--edges] '
 		+ '[--clones] [--roots <dir>[,<dir>]...] [--cache <dir>] [--repo <tree>]';

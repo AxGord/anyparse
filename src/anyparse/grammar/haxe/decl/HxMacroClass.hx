@@ -39,8 +39,7 @@ package anyparse.grammar.haxe.decl;
  * automatically by `TriviaTypeSynth` (no manual registration), the
  * same as `HxFnExpr` / `HxClassDecl`.
  */
-@:peg
-typedef HxMacroClass = {
+@:peg typedef HxMacroClass = {
 
 	var head: HxMacroClassHead;
 

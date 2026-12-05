@@ -11,8 +11,7 @@ import anyparse.query.Cli;
  * segment is the name, printing the full path, through the same last-segment test `uses` reads for a
  * qualified type reference (`SourceText.answersSimpleName`). A dotted query stays an exact compare.
  */
-@:nullSafety(Strict)
-class ApqMentionsImportCliTest extends Test {
+@:nullSafety(Strict) class ApqMentionsImportCliTest extends Test {
 
 	private static final SOURCE: String = 'package a;\n\nimport openfl.Assets;\nimport my.OtherAssets;\n\nusing tools.StringTools;\n\n'
 		+ 'class M {\n\n\tpublic function new() {\n\t\tAssets.getText(\'x\');\n\t}\n\n}\n';

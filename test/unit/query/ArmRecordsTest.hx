@@ -8,8 +8,7 @@ import haxe.ds.Either;
  * `ArmRecords`: a record joins the document of its type's package in the registry's own layout, the document is made when
  * the package has none, and a record that cannot be found again, or a name already taken, is refused.
  */
-@:nullSafety(Strict)
-final class ArmRecordsTest extends Test {
+@:nullSafety(Strict) final class ArmRecordsTest extends Test {
 
 	private static final HEAD: String = '{\n\t"$$comment": [\n\t\t"c"\n\t],\n\t"arms": [\n';
 	private static final TAIL: String = '\n\t]\n}\n';

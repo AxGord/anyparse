@@ -8,8 +8,7 @@ import utest.Test;
  * `->` exactly as the bare-ident arrow does: the ladder is one indented block and the call's `)` sits on its own line.
  * A simple value chain that `sameLine.expressionIfFit` collapses stays on one line.
  */
-@:nullSafety(Strict)
-final class HxParenArrowIfElseBreakSliceTest extends Test {
+@:nullSafety(Strict) final class HxParenArrowIfElseBreakSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final OFF: String = '$BASE, "sameLine": {"expressionIf": "next"}}';

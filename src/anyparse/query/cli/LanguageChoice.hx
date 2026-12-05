@@ -23,8 +23,7 @@ typedef LanguageChoiceResult = { final runs: Array<Array<String>>; final stdin: 
  * Only the process entry asks (`Cli.run` with `chooseLanguage`); an in-process caller
  * passes its own argv through unchanged.
  */
-@:nullSafety(Strict)
-final class LanguageChoice {
+@:nullSafety(Strict) final class LanguageChoice {
 
 	private static final LANG_FLAG: String = '--lang';
 

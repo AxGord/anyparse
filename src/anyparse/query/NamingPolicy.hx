@@ -270,8 +270,7 @@ typedef FrameworkContract = {
  * of a tree, and the policy lookup resolves each file to its effective `NamingPolicy` (discovered
  * project config or built-in default). Keeps the check free of grammar-specific node types.
  */
-@:nullSafety(Strict)
-interface NamingSupport {
+@:nullSafety(Strict) interface NamingSupport {
 
 	/**
 	 * The declarations in `tree` worth name-checking, with their category / modifiers.

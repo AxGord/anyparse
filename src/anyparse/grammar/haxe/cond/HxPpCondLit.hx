@@ -25,5 +25,4 @@ package anyparse.grammar.haxe.cond;
 @:rawString
 @:condRegionCondition
 @:condRegionBlank('anyparse.grammar.haxe.cond.HxPpCondBlankScan.endAt')
-@:writeNormalize('condOperatorSpacing')
-abstract HxPpCondLit(String) from String to String {}
+@:writeNormalize('condOperatorSpacing') abstract HxPpCondLit(String) from String to String {}

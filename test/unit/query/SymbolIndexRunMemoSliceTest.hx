@@ -18,9 +18,7 @@ import anyparse.query.SymbolIndex;
  * Its own class rather than more methods on `SymbolIndexSliceTest`, which sits at exactly the
  * `oversized-type` cap — the same reason `SymbolIndexAliasSliceTest` exists.
  */
-@:access(anyparse.query.RawSourceScan)
-@:access(anyparse.query.SymbolIndex)
-class SymbolIndexRunMemoSliceTest extends Test {
+@:access(anyparse.query.RawSourceScan) @:access(anyparse.query.SymbolIndex) class SymbolIndexRunMemoSliceTest extends Test {
 
 	/**
 	 * The supertype union map is built ONCE per index instance: the second ask hands back the very

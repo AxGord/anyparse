@@ -145,8 +145,7 @@ private typedef ScanCtx = {
  * pure array literal, or a provably-pure stdlib static call (`TypeResolver.isDeletionPure`); a side-effecting
  * initializer is reported but left for the author to resolve.
  */
-@:nullSafety(Strict)
-final class UnusedLocal extends RuleBase implements VolatileMessage {
+@:nullSafety(Strict) final class UnusedLocal extends RuleBase implements VolatileMessage {
 
 	/**
 	 * The fragment that precedes the RE-DECLARATION's position in the message — shared by

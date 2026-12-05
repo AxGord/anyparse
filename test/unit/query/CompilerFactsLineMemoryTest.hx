@@ -8,8 +8,7 @@ using StringTools;
  * `CompilerFacts` keeps a node line in the memory its text needs: a dump holding one character outside Latin-1 is
  * read as a two-byte string, and a line cut from it must not keep that width.
  */
-@:nullSafety(Strict)
-class CompilerFactsLineMemoryTest extends Test {
+@:nullSafety(Strict) class CompilerFactsLineMemoryTest extends Test {
 
 	/** How many node lines the dump holds. */
 	private static inline final LINES: Int = 10000;

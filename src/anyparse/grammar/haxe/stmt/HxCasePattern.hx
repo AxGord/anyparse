@@ -33,8 +33,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * the ternary `?:`) and `,` is not a binary operator, so the guard expression stops cleanly
  * at `:` / `,` — the property the pattern list itself relies on.
  */
-@:peg
-typedef HxCasePattern = {
+@:peg typedef HxCasePattern = {
 
 	// `@:fmt(suppressCallRestProbe)` (omega-call-grouprestprobe-subposition) sets
 	// `opt._suppressCallRestProbe = true` on the pattern-body subtree so a `Call`

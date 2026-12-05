@@ -62,8 +62,7 @@ typedef ImplicitSite = {
  * site carries the static types of the operands the member would run on, as far as the declarations say; a null
  * type means "any", and costs the whole family.
  */
-@:nullSafety(Strict)
-final class ImplicitSites {
+@:nullSafety(Strict) final class ImplicitSites {
 
 	/** File -> its sites, computed on first demand. */
 	private final _byFile: Map<String, Array<ImplicitSite>> = [];

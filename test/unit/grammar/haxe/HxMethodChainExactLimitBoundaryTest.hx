@@ -23,8 +23,7 @@ import utest.Test;
  * own line, and the call-argument shape inside a ternary branch split its
  * receiver chain while the fork kept both on one line.
  */
-@:nullSafety(Strict)
-final class HxMethodChainExactLimitBoundaryTest extends Test {
+@:nullSafety(Strict) final class HxMethodChainExactLimitBoundaryTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

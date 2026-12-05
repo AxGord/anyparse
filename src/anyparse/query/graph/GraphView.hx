@@ -52,8 +52,7 @@ private typedef FoldedEdge = {
  * changed node, or a changed edge folded shut inside it, is changed itself, and an edge folded from several is weighed
  * on each version's side.
  */
-@:nullSafety(Strict)
-final class GraphView {
+@:nullSafety(Strict) final class GraphView {
 
 	/**
 	 * `graph` at `level`: each node folds into its nearest ancestor-or-self at that level, and an edge counts on the nodes

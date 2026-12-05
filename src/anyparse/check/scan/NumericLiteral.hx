@@ -5,8 +5,7 @@ package anyparse.check.scan;
  * `Std.parseFloat`, a hexadecimal one through `Std.parseInt` (which `Std.parseFloat` would read as zero), `_`
  * separators ignored. Null for text that spells no number.
  */
-@:nullSafety(Strict)
-final class NumericLiteral {
+@:nullSafety(Strict) final class NumericLiteral {
 
 	public static function valueOf(text: String): Null<Float> {
 		final clean: String = text.replace('_', '');

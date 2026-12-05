@@ -62,8 +62,7 @@ typedef ReachHazard = {
  * construct nobody classified fails closed. Where the compiler facts are the truth
  * (`FactsView.truth`), `underTruth` trades the hazards they record in full for their own sites.
  */
-@:nullSafety(Strict)
-final class ReachHazards {
+@:nullSafety(Strict) final class ReachHazards {
 
 	/**
 	 * The argument index of the name in a reflective access (`ExecutionShape.reflectiveNameCalls`) whose object is the

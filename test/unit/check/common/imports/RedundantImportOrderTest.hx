@@ -9,8 +9,7 @@ import anyparse.query.CanonicalEdit;
  * only a statement BETWEEN the module import and its sub-type import can make the sub-type import load-bearing: one
  * below it, or above the module import, wins or loses the same with and without it.
  */
-@:nullSafety(Strict)
-class RedundantImportOrderTest extends Test {
+@:nullSafety(Strict) class RedundantImportOrderTest extends Test {
 
 	private static final HEAD: String = 'package app;\n\nimport pkg.M;\nimport pkg.M.E;\n';
 	private static final TAIL: String = '\nclass C {\n\n\tvar e:E = A;\n\n}\n';

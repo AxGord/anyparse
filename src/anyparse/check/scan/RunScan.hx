@@ -23,8 +23,7 @@ typedef FixScope = {
  * `(files, plugin)` / `(source, plugin)` a check already holds, like `CheckScan`; a sibling module
  * rather than more members of it, so the helper home stays under the type-size ratchet.
  */
-@:nullSafety(Strict)
-final class RunScan {
+@:nullSafety(Strict) final class RunScan {
 
 	/**
 	 * `run` over every file the grammar parses, in the caller's order: `body` sees the entry, its tree and

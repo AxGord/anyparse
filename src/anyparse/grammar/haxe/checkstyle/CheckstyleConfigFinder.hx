@@ -11,8 +11,7 @@ import anyparse.query.ConfigFinder;
  * (`HaxeNamingSupport.policyFor`) and the complexity threshold
  * (`HaxeQueryPlugin.maxComplexity`) both resolve it this way.
  */
-@:nullSafety(Strict)
-final class CheckstyleConfigFinder {
+@:nullSafety(Strict) final class CheckstyleConfigFinder {
 
 	/**
 	 * Walk up from `path`'s directory looking for a `checkstyle.json` and return

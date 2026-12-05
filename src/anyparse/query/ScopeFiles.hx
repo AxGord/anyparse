@@ -19,8 +19,7 @@ typedef ScopeParse = { final parsed: Array<ParsedFile>; final error: Null<String
  * once in it, collect edits per file, and apply them all-or-none. Each op keeps what it rewrites;
  * the bookkeeping around it was written once per op.
  */
-@:nullSafety(Strict)
-final class ScopeFiles {
+@:nullSafety(Strict) final class ScopeFiles {
 
 	/**
 	 * Parse every scope file once. A file that does not parse cannot be proven free of what the op

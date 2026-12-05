@@ -29,8 +29,7 @@ import utest.Assert;
  * the Pratt infix path which already adds surrounding spaces by
  * default and is unaffected by this knob.
  */
-@:nullSafety(Strict)
-class HxArrowFnExprSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxArrowFnExprSliceTest extends HxTestHelpers {
 
 	public function testWriterEmitsAroundSpacedZeroParam(): Void {
 		final out: String = writeWith('class C { var f:Int = ()->42; }', WhitespacePolicy.Both);

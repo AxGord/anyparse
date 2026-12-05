@@ -11,8 +11,7 @@ import sys.io.File;
  * file, only past the age limit in WHOLE days, as `find -mtime +N` counts them. The shim itself needs a compiler and a
  * replay build, so it is proven against the shell twin by running both, not here.
  */
-@:nullSafety(Strict)
-final class FixtureCacheTest extends Test {
+@:nullSafety(Strict) final class FixtureCacheTest extends Test {
 
 	private static inline final DAY_MS: Float = 86400000;
 

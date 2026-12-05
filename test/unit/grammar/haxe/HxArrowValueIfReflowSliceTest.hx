@@ -29,8 +29,7 @@ import utest.Test;
  * head breaks after `->` and the call's `)` takes its own line, even when the
  * whole statement fits.
  */
-@:nullSafety(Strict)
-final class HxArrowValueIfReflowSliceTest extends Test {
+@:nullSafety(Strict) final class HxArrowValueIfReflowSliceTest extends Test {
 
 	private static final CONFIG_ON: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140}, "sameLine": {'

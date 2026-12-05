@@ -62,8 +62,7 @@ private typedef Seams = {
  * kinds at the requested scope, or no name to filter on gets an empty answer - which is what its
  * own projection already returns.
  */
-@:nullSafety(Strict)
-final class AnnotatedDeclScan {
+@:nullSafety(Strict) final class AnnotatedDeclScan {
 
 	/** Whether `span` starts one of `starts` — the exemption test a rule shares with the walk. */
 	public static inline function covers(span: Null<Span>, starts: Array<Int>): Bool {

@@ -33,8 +33,7 @@ import anyparse.query.SourceText;
  * Haxe grammar's own `scopeKinds` vocabulary never puts two of its nodes at the same start, so
  * the two walks agree at every offset. `exclude` is the whole reason the two are kept apart.
  */
-@:nullSafety(Strict)
-final class BindingScope {
+@:nullSafety(Strict) final class BindingScope {
 
 	/**
 	 * The span of the node a SELF-SCOPED binding declared at `declFrom` opens - a catch clause, a loop -

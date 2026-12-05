@@ -11,8 +11,7 @@ using StringTools;
 using Lambda;
 
 /** `dev.ClaudeMdRow`: the slice gate's `claude-md` row, the budget of the file every agent loads and the declaration of a change to it. */
-@:nullSafety(Strict)
-final class ClaudeMdRowTest extends Test {
+@:nullSafety(Strict) final class ClaudeMdRowTest extends Test {
 
 	private static final SLICE: String = 'SLICE-X';
 

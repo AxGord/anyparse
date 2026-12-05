@@ -93,8 +93,7 @@ typedef RunState = { var schema: Null<SchemaRun>; }
  * for is also composed into one background build (`MutationSchemaBuild`). Flags and verdicts: `docs/testing.md`
  * § "Declared arms".
  */
-@:nullSafety(Strict)
-final class MutationArm {
+@:nullSafety(Strict) final class MutationArm {
 
 	public static inline final USAGE: String = 'usage: dev mutation-arm <ARM>... | --all | --list [--jobs N] [--fast] [--keep] [--check-apply] '
 		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep] | --auto-list <base>..<tip>';

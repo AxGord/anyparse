@@ -23,8 +23,7 @@ using StringTools;
  * has no such module. Each carries its CONTROL in the same fixture: the arms differ in exactly one
  * thing, the lexical context the name sits in.
  */
-@:nullSafety(Strict)
-final class NameMentionScanTest extends Test {
+@:nullSafety(Strict) final class NameMentionScanTest extends Test {
 
 	/**
 	 * The DESTINATION collision scan, comment-INTERIOR against a real reference and against a string

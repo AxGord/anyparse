@@ -13,5 +13,4 @@ package anyparse.grammar.json;
  * The class body is empty on purpose: every member is contributed by the macro.
  */
 @:build(anyparse.macro.Build.buildQueryWalker(anyparse.grammar.json.JValue, anyparse.grammar.json.JValueSpanParser))
-@:nullSafety(Strict)
-class JsonQueryWalker {}
+@:nullSafety(Strict) class JsonQueryWalker {}

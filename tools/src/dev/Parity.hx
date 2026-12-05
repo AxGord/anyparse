@@ -71,8 +71,7 @@ typedef Comparison = {
  * thing that differs. A base given as a commit is built by `dev base-engine`. `--one-process` runs each side's invocations in
  * `--threads` engine processes (`apq --batch`) when its engine has that entry, else one process each. Exits 1 when an invocation differs.
  */
-@:nullSafety(Strict)
-final class Parity {
+@:nullSafety(Strict) final class Parity {
 
 	public static inline final USAGE: String =
 		'usage: dev parity <base-commit|engine> <tip-engine> [--suite <file>] [--out <dir>] [--threads <n>] [--verbose] [--one-process] [--repo <tree>]';

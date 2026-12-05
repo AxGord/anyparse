@@ -44,8 +44,7 @@ import anyparse.grammar.haxe.types.HxType;
  * so `var a(get, set):Int;` rewinds exactly as before. `meta` / `more` stay unmirrored:
  * member metadata rides `HxMemberDecl.meta`; `var a, b` has no meaning next to a guard.
  */
-@:peg
-typedef HxVarSemiCondInitDecl = {
+@:peg typedef HxVarSemiCondInitDecl = {
 
 	var name: HxVarNameLit;
 

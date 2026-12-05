@@ -5,5 +5,4 @@ package anyparse.query.format.json;
  * and what holds it to its schema.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.query.format.json.GraphPageJson))
-@:nullSafety(Strict)
-class GraphPageJsonParser {}
+@:nullSafety(Strict) class GraphPageJsonParser {}

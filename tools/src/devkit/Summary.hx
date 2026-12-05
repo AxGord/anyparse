@@ -57,8 +57,7 @@ typedef Step = {
  * fails the verdict on its own, so it can never read as a pass; only `Skipped` — a step the tool decided does not apply —
  * is benign.
  */
-@:nullSafety(Strict)
-final class Summary {
+@:nullSafety(Strict) final class Summary {
 
 	/** The table's seconds are given to a tenth. */
 	public static inline final TENTHS_PER_SECOND: Int = 10;

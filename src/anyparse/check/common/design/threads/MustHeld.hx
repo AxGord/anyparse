@@ -14,8 +14,7 @@ using StringTools;
  * parameters, every run a valuation may stand for, the local a lock call is made on, and whether a `try` may stop an
  * exception thrown at a site.
  */
-@:nullSafety(Strict)
-private final class BodyFacts {
+@:nullSafety(Strict) private final class BodyFacts {
 
 	/** The most parameters a valuation does not know that `runsOf` reads as each value they may hold. */
 	private static inline final KNOWN_UNKNOWNS: Int = 3;
@@ -214,8 +213,7 @@ private final class BodyFacts {
  * A lock no member names is never a sealed member's object, so its gives give none of these back. Positive on every
  * count: anything unplaced holds nothing.
  */
-@:nullSafety(Strict)
-final class MustHeld {
+@:nullSafety(Strict) final class MustHeld {
 
 	/** The object of a static lock: one however it is reached. */
 	public static final STATIC_OBJECT: String = 'static';

@@ -11,8 +11,7 @@ using StringTools;
  * (`devkit.TmpLifecycle`): `--list` (the default) prints each with its owner pid, its state, its idle seconds and its
  * size; `--sweep` removes every orphan now, as each tool's startup sweep does.
  */
-@:nullSafety(Strict)
-final class Tmp {
+@:nullSafety(Strict) final class Tmp {
 
 	public static inline final USAGE: String = 'usage: dev tmp-lifecycle [--list | --sweep]';
 

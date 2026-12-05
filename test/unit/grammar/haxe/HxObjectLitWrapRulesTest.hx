@@ -38,8 +38,7 @@ import utest.Test;
  *    `objectLiteralBracesClose` interior-spacing knobs — a 2-field
  *    object literal stays in `NoWrap` mode under default rules.
  */
-@:nullSafety(Strict)
-final class HxObjectLitWrapRulesTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitWrapRulesTest extends Test {
 
 	public function new(): Void {
 		super();

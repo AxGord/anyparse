@@ -8,8 +8,7 @@ import anyparse.util.Compare;
  * The span-only capture mode (`@:spanCapture`): `HxAccessClause` gets a `_span` from the rule entry to past its
  * closing `)`, and `AccessorClause.span` carries it — keyed, like the clause, by the declaring member's span start.
  */
-@:nullSafety(Strict)
-final class AccessClauseSpanCaptureTest extends Test {
+@:nullSafety(Strict) final class AccessClauseSpanCaptureTest extends Test {
 
 	/** The clause span covers the accessors and the closing paren; the opening `(` is the declaration's lead. */
 	@:pin('control')

@@ -10,8 +10,7 @@ import unit.check.ProcessProbe;
  * Both fixtures are shell jobs that sleep, so what they assert is a matter of WHEN: the margins are a whole second,
  * far past the scheduling noise of a loaded machine and far short of the sleep a foreground batch would still owe.
  */
-@:nullSafety(Strict)
-final class PendingRunsTest extends Test {
+@:nullSafety(Strict) final class PendingRunsTest extends Test {
 
 	/** Megabytes a job may print — far more than an `echo` needs. */
 	private static inline final BUFFER: Int = 1024 * 1024;

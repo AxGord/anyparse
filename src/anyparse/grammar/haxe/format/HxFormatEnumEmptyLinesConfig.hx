@@ -30,8 +30,7 @@ package anyparse.grammar.haxe.format;
  *    constructor. Feeds `opt.enumAfterFieldsWithDocComments`; absent keeps the
  *    source blank.
  */
-@:peg
-typedef HxFormatEnumEmptyLinesConfig = {
+@:peg typedef HxFormatEnumEmptyLinesConfig = {
 
 	@:optional
 	var existingBetweenFields: HxFormatKeepEmptyLinesPolicy;

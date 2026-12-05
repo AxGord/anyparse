@@ -17,8 +17,7 @@ using StringTools;
  * running `haxe --wait <port>` (docs/testing.md § "Mutation runs: slots, servers and the fixture cache"). A repo that lacks
  * a job's hxml is refused before any compile, so no `haxe` file-not-found line reaches the caller's output.
  */
-@:nullSafety(Strict)
-final class WorkerBuild {
+@:nullSafety(Strict) final class WorkerBuild {
 
 	public static inline final USAGE: String = 'usage: dev worker-build <workdir> [both|apq|test] [--repo <tree>]';
 

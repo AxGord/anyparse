@@ -33,8 +33,7 @@ import utest.Test;
  * header: once the header opens (steps 3 and 4) the body follows the
  * `)` that closed it, at the construct's own indent.
  */
-@:nullSafety(Strict)
-final class HxHeaderWrapLadderSliceTest extends Test {
+@:nullSafety(Strict) final class HxHeaderWrapLadderSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

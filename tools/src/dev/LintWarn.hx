@@ -25,8 +25,7 @@ typedef Target = { var root: String; var engine: String; }
  * wrote into is read off EVIDENCE in the command and its output (an absolute path under a registered
  * worktree, or a pinned `HXQ_BIN=`), never off the payload's `cwd`, which is the session's.
  */
-@:nullSafety(Strict)
-final class LintWarn {
+@:nullSafety(Strict) final class LintWarn {
 
 	public static inline final USAGE: String = 'usage: dev lint-warn < <hook-payload.json>';
 

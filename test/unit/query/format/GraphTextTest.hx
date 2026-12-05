@@ -7,8 +7,7 @@ import anyparse.query.graph.CodeGraph;
  * `GraphText` — the text report of a code graph: the counts, the pairs depending on each other with the weight each
  * way, heaviest first, then every edge heaviest first; the root package by its label, an external node marked.
  */
-@:nullSafety(Strict)
-class GraphTextTest extends Test {
+@:nullSafety(Strict) class GraphTextTest extends Test {
 
 	/**
 	 * The pairs heaviest first, each weight in the order the pair is written; the edges heaviest first, ties in the graph order.

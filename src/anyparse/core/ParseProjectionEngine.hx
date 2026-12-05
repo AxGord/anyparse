@@ -8,8 +8,7 @@ using StringTools;
  * a projection another engine wrote misses. A class of its own: a macro types its class in the macro context, where the
  * cache's own dependencies cannot be built.
  */
-@:nullSafety(Strict)
-final class ParseProjectionEngine {
+@:nullSafety(Strict) final class ParseProjectionEngine {
 
 	/** md5 over every source a stored projection depends on, read at compile time in a fixed order. */
 	public static macro function digest(): haxe.macro.Expr {

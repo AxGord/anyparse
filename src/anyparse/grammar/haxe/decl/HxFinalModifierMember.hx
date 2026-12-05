@@ -38,8 +38,7 @@ import anyparse.grammar.haxe.meta.HxMemberModifier;
  * keyword and the body — one member, so the inter-member blank-line model sees a single
  * member, not a bogus `final <name>` field split off the preceding one.
  */
-@:peg
-typedef HxFinalModifierMember = {
+@:peg typedef HxFinalModifierMember = {
 
 	@:trivia
 	@:tryparse

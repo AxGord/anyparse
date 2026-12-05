@@ -32,8 +32,7 @@ using anyparse.util.Groups;
  * chain), and every question here is about the SET of documents a scope reaches, which is not a
  * property any single config has.
  */
-@:nullSafety(Strict)
-final class ConfigDisagreement {
+@:nullSafety(Strict) final class ConfigDisagreement {
 
 	/**
 	 * Warn once when the scope's roots disagree about the FRAMEWORK ROSTER.

@@ -21,8 +21,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * Trivia writer throughout: the plain writer captures no source-newline slots, so a
  * "left alone" assertion against it passes vacuously.
  */
-@:nullSafety(Strict)
-class BraceSymmetrySliceTest extends Test {
+@:nullSafety(Strict) class BraceSymmetrySliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final KEEP: String = '$BASE}';

@@ -18,8 +18,7 @@ using StringTools;
  * the record only shrinks. The guard reads only this layer: a Haxe kind table of `anyparse.query` (`MemberKinds`) is
  * not the grammar, and a rule that reads one is welded to Haxe where this guard cannot see it.
  */
-@:nullSafety(Strict)
-class CommonKindLiteralGuardTest extends Test {
+@:nullSafety(Strict) class CommonKindLiteralGuardTest extends Test {
 
 	/** The layer the guard reads, relative to the repository root. */
 	private static inline final LAYER: String = 'src/anyparse/check/common';

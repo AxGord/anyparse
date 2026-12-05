@@ -12,8 +12,7 @@ import utest.Test;
  * trailing args ride the block-close line. A bare block-expr argument (first
  * token `{`, not `function`) is NOT lambda-hugged by this path.
  */
-@:nullSafety(Strict)
-final class HxCallParamFunctionLambdaSliceTest extends Test {
+@:nullSafety(Strict) final class HxCallParamFunctionLambdaSliceTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140, "callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": ['

@@ -198,8 +198,7 @@ typedef TaintCost = {
  * The states one `LockTaint.blockingEnds` walk entered, each once with every call into it, and the blocking calls found
  * from them: what `ends` groups by call site and lock. A state's predecessor -1 is the held call itself.
  */
-@:nullSafety(Strict)
-private final class EndGraph {
+@:nullSafety(Strict) private final class EndGraph {
 
 	/** The states entered, breadth first. */
 	public final states: Array<WalkState> = [];
@@ -353,8 +352,7 @@ private final class EndGraph {
  * the holder runs on (`LockSites.selfTake`) — directly, or in a function reached by calls on that object alone. A call
  * on any other receiver into a function that takes the lock on its own object waits for another object's lock.
  */
-@:nullSafety(Strict)
-final class LockTaint {
+@:nullSafety(Strict) final class LockTaint {
 
 	/** The most functions `onCycle` walks before it answers that calls may lead back. */
 	private static inline final CYCLE_WALK: Int = 4096;

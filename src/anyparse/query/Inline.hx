@@ -79,8 +79,7 @@ private enum InlinePrep {
  * `apq refs` PRINTS them (1-based), identical to
  * `Rename`.
  */
-@:nullSafety(Strict)
-final class Inline {
+@:nullSafety(Strict) final class Inline {
 
 	/**
 	 * Local-variable declaration kinds the cursor's binding must carry to

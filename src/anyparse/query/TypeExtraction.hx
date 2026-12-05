@@ -18,8 +18,7 @@ typedef SourceClass = { final tree: QueryNode; final decl: TypeDeclMatch; }
  * `push-down`, which move a member along the same `extends` axis. Each op keeps only what makes it
  * that op (which members it selects, what the new type holds, which clause it adds).
  */
-@:nullSafety(Strict)
-final class TypeExtraction {
+@:nullSafety(Strict) final class TypeExtraction {
 
 	private static final CLASS_KINDS: Array<String> = ['ClassDecl'];
 

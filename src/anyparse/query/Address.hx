@@ -61,8 +61,7 @@ typedef AddressSpec = {
  * rather than hiding behind a cache that cannot tell a stale tree from a fresh
  * one.
  */
-@:nullSafety(Strict)
-final class AddressIndex {
+@:nullSafety(Strict) final class AddressIndex {
 
 	/**
 	 * Whether every spanned node sits inside its nearest spanned ancestor. That is
@@ -383,8 +382,7 @@ final class AddressIndex {
  * every finding paid a whole-tree index from then on, which cost the JSON
  * report orders of magnitude more than the text one over the same findings.
  */
-@:nullSafety(Strict)
-final class TreeAddresser {
+@:nullSafety(Strict) final class TreeAddresser {
 
 	/** How many indexes this addresser has built — one per run of consecutive addresses in one tree. */
 	public var indexBuilds(default, null): Int = 0;
@@ -434,8 +432,7 @@ final class TreeAddresser {
  * Addresses are edit-stable (a name / pattern survives edits above it), so
  * chains of ops need no re-locate step — prefer them over positions.
  */
-@:nullSafety(Strict)
-final class Address {
+@:nullSafety(Strict) final class Address {
 
 	/** How many candidates an ambiguity error lists before eliding the rest. */
 	private static inline final CANDIDATE_LIMIT: Int = 5;

@@ -93,8 +93,7 @@ private typedef Frame = {
  * `CondExpr`, and only that tree is evaluated here.
  * Pure: no filesystem, no process.
  */
-@:nullSafety(Strict)
-final class CondRegionLiveness {
+@:nullSafety(Strict) final class CondRegionLiveness {
 
 	/**
 	 * The innermost-enclosing region description of the first byte of `spans` that is NOT

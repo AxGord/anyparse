@@ -12,5 +12,4 @@ package anyparse.grammar.haxe.format;
  * `HxModuleWriteOptions`.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.format.HxFormatConfig))
-@:nullSafety(Strict)
-class HxFormatConfigParser {}
+@:nullSafety(Strict) class HxFormatConfigParser {}

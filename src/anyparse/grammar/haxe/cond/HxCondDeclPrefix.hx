@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * unchanged; the `@:kw` arms are ordered first, but none of the keywords can start a
  * metadata entry, so the branches are disjoint and the order is documentation.
  */
-@:peg
-enum HxCondDeclPrefix {
+@:peg enum HxCondDeclPrefix {
 
 	@:kw('enum')
 	EnumKw;

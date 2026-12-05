@@ -12,8 +12,7 @@ import haxe.io.Path;
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class OracleCommand implements CliCommand {
+@:nullSafety(Strict) final class OracleCommand implements CliCommand {
 
 	public function new() {}
 

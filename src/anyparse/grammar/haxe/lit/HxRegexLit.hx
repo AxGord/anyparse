@@ -28,7 +28,4 @@ package anyparse.grammar.haxe.lit;
  * `from String to String` keeps test assertion literals compiling
  * without explicit casts.
  */
-@:re('~/(?:[^/\\\\\n]|\\\\.)*/[a-z]*')
-@:rawString
-@:lexical(RegexLit)
-abstract HxRegexLit(String) from String to String {}
+@:re('~/(?:[^/\\\\\n]|\\\\.)*/[a-z]*') @:rawString @:lexical(RegexLit) abstract HxRegexLit(String) from String to String {}

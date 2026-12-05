@@ -24,8 +24,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
  * DELETE core (`deleteNode` / `deleteNodes`) lives here rather than with the edit applier: a
  * deletion IS a span computation, and the canonicalisation it ends with is one call out.
  */
-@:nullSafety(Strict)
-final class ElementSpan {
+@:nullSafety(Strict) final class ElementSpan {
 
 	/**
 	 * The source span of the LOGICAL declaration at `node` — a decl together

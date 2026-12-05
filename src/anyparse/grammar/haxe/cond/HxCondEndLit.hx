@@ -16,7 +16,4 @@ package anyparse.grammar.haxe.cond;
  *
  * `@:rawString` — stored verbatim, no unescape pass.
  */
-@:re('#end')
-@:rawString
-@:condRegionRaw
-abstract HxCondEndLit(String) from String to String {}
+@:re('#end') @:rawString @:condRegionRaw abstract HxCondEndLit(String) from String to String {}

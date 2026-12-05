@@ -28,8 +28,7 @@ package anyparse.grammar.haxe.format;
  * "separators that separate everything separate nothing" rule inside a statement block AND an array literal
  * (object literals, anon types and argument lists stay out) — see `UniformStatementBlanksPolicy`.
  */
-@:peg
-typedef HxFormatEmptyLinesSection = {
+@:peg typedef HxFormatEmptyLinesSection = {
 
 	@:optional
 	var afterFieldsWithDocComments: HxFormatCommentEmptyLinesPolicy;

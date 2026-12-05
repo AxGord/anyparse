@@ -22,8 +22,7 @@ typedef ConfigChain = { var documents: Array<ConfigFile>; var unreadable: Array<
  * `LintConfig.discover`); the conditional compilation for file IO lives here in
  * one place so callers stay target-agnostic.
  */
-@:nullSafety(Strict)
-final class ConfigFinder {
+@:nullSafety(Strict) final class ConfigFinder {
 
 	/**
 	 * The files that mark a project root — the directory holding one is the LAST an

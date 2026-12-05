@@ -125,8 +125,7 @@ private enum abstract Precedence(Int) {
  * wrap it would emit is the input verbatim. A `!(compound)` condition also sheds redundant
  * parens on the way through, meaning-preserving since `wrap` re-adds every required paren.
  */
-@:nullSafety(Strict)
-final class HaxeBooleanLogicSupport implements BooleanLogicSupport {
+@:nullSafety(Strict) final class HaxeBooleanLogicSupport implements BooleanLogicSupport {
 
 	private static final BOOL_OP_KINDS: Array<String> = ['Or', 'And', 'Eq', 'NotEq', 'Lt', 'LtEq', 'Gt', 'GtEq', 'Not'];
 

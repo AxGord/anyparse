@@ -16,8 +16,7 @@ typedef ForkVerdict = { var shown: Array<String>; var why: Array<String>; }
  * canonical, so every round trip is exercised. Both failure lines of the battery's fmt row, and the slice gate's when the fmt
  * scope widens to the whole tree. The command's exit status is no verdict: a file the grammar cannot parse exits non-zero on a clean tree.
  */
-@:nullSafety(Strict)
-final class ForkFmt {
+@:nullSafety(Strict) final class ForkFmt {
 
 	private static final DIVERGED: String = 'formatting changed more than whitespace';
 	private static final ONE_PASS: String = 'fmt --one-pass:';

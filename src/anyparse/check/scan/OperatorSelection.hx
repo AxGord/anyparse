@@ -148,8 +148,7 @@ typedef OperandTyping = {
  * asks with the kind it is already holding. A grammar leaving the annotation seam unset makes
  * `of` return null, and every caller then behaves exactly as it did before this class existed.
  */
-@:nullSafety(Strict)
-final class OperatorSelection {
+@:nullSafety(Strict) final class OperatorSelection {
 
 	/** Per-file operand typings, built on first demand — see `typingFor`. */
 	private final _typingByFile: Map<String, OperandTyping> = [];

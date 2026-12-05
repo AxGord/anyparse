@@ -16,8 +16,7 @@ import sys.FileSystem;
  * Its own module so that `ExtractConstantCommand` keeps the two literal modes it always had; that command routes
  * here when an addressed flag is given.
  */
-@:nullSafety(Strict)
-final class ExtractConstantToMode {
+@:nullSafety(Strict) final class ExtractConstantToMode {
 
 	private static final OP: String = 'extract-constant';
 

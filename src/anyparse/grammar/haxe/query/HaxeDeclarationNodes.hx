@@ -36,8 +36,7 @@ using Lambda;
  * placeholder named `PROBE_NAME`, which a caller replaces by the members' own text; an alias is built whole, its fields
  * being nodes read from the text that states them.
  */
-@:nullSafety(Strict)
-final class HaxeDeclarationNodes {
+@:nullSafety(Strict) final class HaxeDeclarationNodes {
 
 	/** The name of the placeholder member or case a declaration is built holding. */
 	public static final PROBE_NAME: String = '_v';

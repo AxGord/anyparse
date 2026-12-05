@@ -59,8 +59,7 @@ private enum GuardSite {
  * a statement is in, and that distinction is the difference between a condition that carries and
  * its negation.
  */
-@:nullSafety(Strict)
-final class GuardedImportCarry {
+@:nullSafety(Strict) final class GuardedImportCarry {
 
 	/** The statement kinds a carry may reproduce at the destination — the same set the unguarded carry accepts. */
 	private static final CARRIABLE_KINDS: Array<ImportKind> = [ImportKind.Import, ImportKind.Using, ImportKind.Alias];

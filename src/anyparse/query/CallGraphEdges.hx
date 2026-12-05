@@ -62,9 +62,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
  * every site it cannot resolve as an unresolved call or access. What the walk keeps while it runs — the frames of the
  * functions it is inside, the call sites it resolved, the types it gave the values it read — lives for that one file.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.CallGraph)
-final class CallGraphEdges {
+@:nullSafety(Strict) @:access(anyparse.query.CallGraph) final class CallGraphEdges {
 
 	/** The scope of a type written on a MEMBER: only the parameters of the type declaring it are in scope there. */
 	private static inline final MEMBER_SCOPE: Int = -1;

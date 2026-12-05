@@ -68,9 +68,7 @@ import anyparse.grammar.haxe.format.HxFormatWhitespacePolicy;
  * `"javadocNoStars"` reshape MULTI-LINE doc blocks only; `"plain"` is refused because `CommentStyle.Plain`
  * would demote a doc to a plain block.
  */
-@:access(anyparse.grammar.haxe.format.HaxeFormatValues)
-@:nullSafety(Strict)
-final class HaxeFormatConfigLoader {
+@:access(anyparse.grammar.haxe.format.HaxeFormatValues) @:nullSafety(Strict) final class HaxeFormatConfigLoader {
 
 	/**
 	 * Parses a `hxformat.json` document and returns the equivalent

@@ -1,10 +1,7 @@
 package dev;
 
 /** The cache-write split of a transcript message's usage. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef TranscriptCacheCreation = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef TranscriptCacheCreation = {
 
 	@:key('ephemeral_5m_input_tokens')
 	@:optional

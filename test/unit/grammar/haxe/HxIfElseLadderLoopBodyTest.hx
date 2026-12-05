@@ -9,8 +9,7 @@ import utest.Test;
  * metadata or parentheses is written on its own line by the `if` like a brace-less branch, so a chain of them ladders
  * as well, while a chain braced in every branch by plain blocks keeps its body knob's placement.
  */
-@:nullSafety(Strict)
-final class HxIfElseLadderLoopBodyTest extends Test {
+@:nullSafety(Strict) final class HxIfElseLadderLoopBodyTest extends Test {
 
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}}';
 	private static final FN_BODIES_SAME: String =

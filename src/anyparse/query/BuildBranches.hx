@@ -18,8 +18,7 @@ using Lambda;
  * initialization macro adds, so a define they leave out is no evidence that no build sets it. The builds are asked for
  * only when a declaration with more than one branch is, and once.
  */
-@:nullSafety(Strict)
-final class BuildBranches {
+@:nullSafety(Strict) final class BuildBranches {
 
 	/** The text of each indexed file, by path. */
 	private final _sourceOf: String -> Null<String>;

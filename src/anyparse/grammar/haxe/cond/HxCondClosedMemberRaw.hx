@@ -20,5 +20,4 @@ package anyparse.grammar.haxe.cond;
  */
 @:re('(?:(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*#end(?:(?!#if|#end)[\\s\\S])*)*#end(?:(?!#if|#end)[\\s\\S])*)*#end(?:(?!#if|#end)[\\s\\S])*)*#end(?:(?!#if|#end)[\\s\\S])*)*(?:;|\\}(?=\\s*#end(?!\\s*\\{)))\\s*#end)')
 @:rawString
-@:condRegionRaw
-abstract HxCondClosedMemberRaw(String) from String to String {}
+@:condRegionRaw abstract HxCondClosedMemberRaw(String) from String to String {}

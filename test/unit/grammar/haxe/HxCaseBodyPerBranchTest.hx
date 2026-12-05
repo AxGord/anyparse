@@ -14,8 +14,7 @@ import utest.Test;
  *
  * The knobs are visible only through `HaxeModuleTriviaParser` / `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxCaseBodyPerBranchTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodyPerBranchTest extends Test {
 
 	/** `case 2` is 12 + 28 = 40 columns at 3 tabs; the other two are far narrower. */
 	private static final MIXED_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tvar v = switch (x) {\n\t\t\tcase 1: aa(bb);\n'

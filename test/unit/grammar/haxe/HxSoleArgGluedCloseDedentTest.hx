@@ -47,8 +47,7 @@ import utest.Test;
  * `+`-split across lines to stay inside the line limit, which
  * `fold-adjacent-string-literals` reports; merging them is what the limit forbids.
  */
-@:nullSafety(Strict)
-final class HxSoleArgGluedCloseDedentTest extends Test {
+@:nullSafety(Strict) final class HxSoleArgGluedCloseDedentTest extends Test {
 
 	/**
 	 * Reduced from the real project config by removing every section that leaves

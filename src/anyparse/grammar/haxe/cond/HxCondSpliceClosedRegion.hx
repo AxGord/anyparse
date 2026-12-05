@@ -15,8 +15,7 @@ package anyparse.grammar.haxe.cond;
  * `HxVarSemiInitRegion.Conditional` precedent, where the branch spends its
  * lead slot on `=` and the `#if` rides the inner struct's first field.
  */
-@:peg
-typedef HxCondSpliceClosedRegion = {
+@:peg typedef HxCondSpliceClosedRegion = {
 
 	@:kw('#if')
 	var raw: HxCondSpliceClosedRaw;

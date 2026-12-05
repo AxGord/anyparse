@@ -8,8 +8,7 @@ import haxe.Exception;
  * `CondExpr`". The text is read by the generated `HxCondValueParser`, so this only maps the parsed `HxCondValue` onto the
  * grammar-agnostic tree and refuses the shape the compiler's condition grammar has no reading of.
  */
-@:nullSafety(Strict)
-final class HxCondExprReader {
+@:nullSafety(Strict) final class HxCondExprReader {
 
 	/** The condition `condition` states, or null when it does not parse whole or chains a comparison (`a == b == c`). */
 	public static function read(condition: String): Null<CondExpr> {

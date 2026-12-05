@@ -8,8 +8,7 @@ import anyparse.core.Doc;
  * comprehension". Such a run is one unit of its call's fill, laid out one collection per line when it is wider than a
  * line, so no member of it rides the close of a broken one.
  */
-@:nullSafety(Strict)
-final class ComprehensionRun {
+@:nullSafety(Strict) final class ComprehensionRun {
 
 	/**
 	 * True iff `items[idx]` is a collection in a run of two or more (`CollectionRun`) of which one is a comprehension, as

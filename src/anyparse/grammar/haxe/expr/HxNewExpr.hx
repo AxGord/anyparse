@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.types.HxType;
  * `@:fmt(callArgs)` names the argument list a call's arguments, as on `HxExpr.Call`: its `(` is tagged a call's open,
  * so a `new T(args)` operand reads as a call.
  */
-@:peg
-typedef HxNewExpr = {
+@:peg typedef HxNewExpr = {
 
 	var type: HxNewTypeName;
 

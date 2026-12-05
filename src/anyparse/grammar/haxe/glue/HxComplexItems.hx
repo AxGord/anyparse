@@ -36,8 +36,7 @@ typedef ItemKindCtors = { final call: Array<String>; final container: Array<Stri
  * elements untyped, and both the bare node and the trivia-synth `{node: …}`
  * wrapper arrive here. Anything unrecognised answers `NONE`.
  */
-@:nullSafety(Strict)
-final class HxComplexItems {
+@:nullSafety(Strict) final class HxComplexItems {
 
 	/** Code for an element that is neither a call/new nor a call-bearing container. */
 	public static inline final NONE: Int = 0;

@@ -54,8 +54,7 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
  * The tree a slice gate runs on: what it was asked, the base the slice is measured against, the files the slice changed,
  * the table its rows report into, and the commands every row runs there on the tree's own engine.
  */
-@:nullSafety(Strict)
-final class GateTree {
+@:nullSafety(Strict) final class GateTree {
 
 	/** Why a gate that compares with the baseline cannot run. */
 	public static final NO_BASELINE: String = 'no baseline — run `dev slice-gate <worktree> --baseline` before the first edit';

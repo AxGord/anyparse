@@ -23,8 +23,7 @@ import anyparse.runtime.Span;
  *
  * The source is never mutated; the caller decides whether to write the result.
  */
-@:nullSafety(Strict)
-final class SetDoc {
+@:nullSafety(Strict) final class SetDoc {
 
 	/**
 	 * Set the doc-comment of the node at `line:col` (the `apq refs` column

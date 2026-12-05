@@ -17,8 +17,7 @@ using Lambda;
  * whose callers are not all known is reported with the reason and not folded. A caller that only forwards its own callback to
  * the function is folded with it.
  */
-@:nullSafety(Strict)
-final class CallbackOutParamCheckTest extends Test {
+@:nullSafety(Strict) final class CallbackOutParamCheckTest extends Test {
 
 	private static inline final ID: String = 'callback-out-param';
 

@@ -19,8 +19,7 @@ using anyparse.util.Strings;
  * the name elsewhere is not counted (a list of defines, such as a probe's own, reads nothing). A source that cannot be
  * read or parsed counts as a reader, so a doubt costs a compile, never a wrong answer.
  */
-@:nullSafety(Strict)
-final class DefineReads {
+@:nullSafety(Strict) final class DefineReads {
 
 	/** The macro API that hands every define at once. */
 	private static final ALL_DEFINES: String = 'getDefines';

@@ -31,8 +31,7 @@ typedef SymbolRow = {
  * / type decls); this layer only resolves coordinates and filters /
  * formats rows.
  */
-@:nullSafety(Strict)
-final class SymbolQuery {
+@:nullSafety(Strict) final class SymbolQuery {
 
 	/**
 	 * Every top-level type declaration across `files`, in input-file

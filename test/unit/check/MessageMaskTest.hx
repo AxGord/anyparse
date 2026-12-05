@@ -12,8 +12,7 @@ import anyparse.check.MessageMask;
  * failure direction — silent, and the reason the anti-drift pins exist), and neighbouring
  * numbers that are not at the anchor survive, since those are what the gate reads as findings.
  */
-@:nullSafety(Strict)
-class MessageMaskTest extends Test {
+@:nullSafety(Strict) class MessageMaskTest extends Test {
 
 	public function testMaskAfterBlanksTheFollowingRun(): Void {
 		Assert.equals('duplicated from line # — extract', MessageMask.maskAfter('duplicated from line 226 — extract', 'from line '));

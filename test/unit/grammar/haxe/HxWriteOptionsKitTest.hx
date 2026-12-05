@@ -11,8 +11,7 @@ import utest.Test;
  * from differ where a config document re-baselines, a typed write reaches the writer exactly as the equivalent document does without
  * touching the caller's options, and `strictJson` refuses a document whose setting the loader would ignore.
  */
-@:nullSafety(Strict)
-final class HxWriteOptionsKitTest extends Test {
+@:nullSafety(Strict) final class HxWriteOptionsKitTest extends Test {
 
 	private static final IF_SOURCE: String = 'class A {\n\tfunction f() {\n\t\tif (a) b();\n\t}\n}';
 

@@ -24,8 +24,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * left brace is not an infix operator in `HxExpr` — it is only an
  * atom prefix (`BlockExpr` / `ObjectLit`).
  */
-@:peg
-typedef HxSwitchStmtBare = {
+@:peg typedef HxSwitchStmtBare = {
 
 	@:fmt(switchSubjectNoWrap, suppressComplexItems)
 	var expr: HxExpr;

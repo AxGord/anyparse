@@ -36,5 +36,4 @@ package anyparse.grammar.haxe.cond;
 @:re('(?:(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#if|#end)[\\s\\S])*#end(?:(?!#if|#end)[\\s\\S])*)*#end(?:(?!#if|#end)[\\s\\S])*)*#end(?:(?!#if|#end)[\\s\\S])*)*#end(?:(?!#if|#end)[\\s\\S])*)*;\\s*#end|(?:(?!#if|#end)[\\s\\S])*(?:#if(?:(?!#end)[\\s\\S])*#end(?:(?!#if|#end)[\\s\\S])*)*;\\s*#end|(?:(?!#end)[\\s\\S])*;\\s*#end)')
 @:rawString
 @:condRegionRaw
-@:writeNormalize('reindentBlock')
-abstract HxCondSpliceClosedRaw(String) from String to String {}
+@:writeNormalize('reindentBlock') abstract HxCondSpliceClosedRaw(String) from String to String {}

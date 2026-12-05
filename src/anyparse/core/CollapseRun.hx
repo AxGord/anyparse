@@ -6,9 +6,7 @@ package anyparse.core;
  * subtree (`DocIdentityMap`). Every answer here is a function of the Doc and
  * the decisions, so one instance serves exactly one run.
  */
-@:allow(anyparse.core.CollapsePass)
-@:nullSafety(Strict)
-final class CollapseRun {
+@:allow(anyparse.core.CollapsePass) @:nullSafety(Strict) final class CollapseRun {
 
 	/** Pass-internal answers computed: rewrites, commits and subtree questions. A memo hit does not count. */
 	public var evaluations(default, null): Int = 0;

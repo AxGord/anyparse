@@ -22,8 +22,7 @@ using StringTools;
  * through it. A function with none is red until the worker's `reach-exempt.md` names it with a reason. Constructors, fields
  * and types are not read, and a file whose changed functions `hxq changed` cannot name is not read unless it is new.
  */
-@:nullSafety(Strict)
-final class ReachRow {
+@:nullSafety(Strict) final class ReachRow {
 
 	/** The levels of callers a chain climbs from a function before it gives up. */
 	public static inline final DEPTH: Int = 4;

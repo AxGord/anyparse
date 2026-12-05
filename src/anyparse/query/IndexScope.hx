@@ -20,8 +20,7 @@ import anyparse.query.SymbolIndex.FileInfo;
  * the same question over the same files share ONE build; on a bare plugin (a direct `check.run` in a
  * unit test) each call builds afresh, which answers the same index.
  */
-@:nullSafety(Strict)
-final class IndexScope {
+@:nullSafety(Strict) final class IndexScope {
 
 	/**
 	 * The host's report + resolution-scope `SymbolIndex` (a configured library and the implicit std indexed too), or null

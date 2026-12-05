@@ -54,8 +54,7 @@ typedef Claims = { final bindings: Array<String>; final fields: Array<String>; }
  * what keeps a member's lock its own is that the value provably holds no lock of the member's type, read off what the value
  * is — a POSITIVE list, anything else may be any object (`typesOf`).
  */
-@:nullSafety(Strict)
-final class ReflectiveValues {
+@:nullSafety(Strict) final class ReflectiveValues {
 
 	/** How many parameters deep a value is followed into the calls handing it (`parameterTypes`). */
 	private static inline final MAX_DEPTH: Int = 8;

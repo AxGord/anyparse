@@ -10,8 +10,7 @@ import utest.Test;
  * `<kind>EmptyLines.beginType` / `endType`. A stated count, `0` included, wins over the source blank
  * `afterLeftCurly` / `beforeRightCurly: keep` would carry through; an unstated one leaves the source.
  */
-@:nullSafety(Strict)
-class HxTypeBodyEdgeEmptyLinesTest extends Test {
+@:nullSafety(Strict) class HxTypeBodyEdgeEmptyLinesTest extends Test {
 
 	private static final ENUM_BLANK: String = 'enum E {\n\n\tA;\n\tB;\n\n}';
 	private static final ENUM_TIGHT: String = 'enum E {\n\tA;\n\tB;\n}';

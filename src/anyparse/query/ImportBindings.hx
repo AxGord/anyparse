@@ -58,8 +58,7 @@ typedef BindingCollision = { final name: String; final unlisted: Null<String>; }
  * TYPE, and two lines whose sets are BOTH unlisted are not read as colliding (`collision`), the
  * pre-index reading; a project unlocks them by declaring the library in `resolutionLibs`.
  */
-@:nullSafety(Strict)
-final class ImportBindings {
+@:nullSafety(Strict) final class ImportBindings {
 
 	/** The suffix every wildcard import's path carries (`p.*`, `p.C.*`) — and no plain import's. */
 	private static inline final WILDCARD_SUFFIX: String = '.*';

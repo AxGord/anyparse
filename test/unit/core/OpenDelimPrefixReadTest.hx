@@ -5,8 +5,7 @@ import anyparse.core.DocMeasure;
 import anyparse.core.LeafTag;
 
 /** The first open delimiter of a chain segment is read off its leaf tags, never its bytes. */
-@:nullSafety(Strict)
-class OpenDelimPrefixReadTest extends Test {
+@:nullSafety(Strict) class OpenDelimPrefixReadTest extends Test {
 
 	/** A leaf opening at its first byte ends the prefix after that byte; one opening at its end edge, after its last non-blank byte. */
 	@:pin('control')

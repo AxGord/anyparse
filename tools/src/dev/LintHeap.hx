@@ -24,8 +24,7 @@ enum HeapVerdict {
  * limit": the lint's spawn gets an old space above node's default, which a lint of `src` and `test` outgrew, and a row names a
  * heap death instead of a bare exit status.
  */
-@:nullSafety(Strict)
-final class LintHeap {
+@:nullSafety(Strict) final class LintHeap {
 
 	/** The share of the budget above which a peak is a warning. */
 	public static inline final WARN_SHARE: Float = 0.7;

@@ -28,8 +28,7 @@ private typedef Fixture = {
  * of the four accessors answer true, plus `indexPresent` of the node. The live transcript comes from the bare
  * plugin's shape, which carries no cache.
  */
-@:nullSafety(Strict)
-final class NullFlowReplayTest extends Test {
+@:nullSafety(Strict) final class NullFlowReplayTest extends Test {
 
 	/** Narrowing by early exit, assignment, a branch, an exists-guard, a loop, a switch, a try and a lambda unit. */
 	private static final FLOW: String = '

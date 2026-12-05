@@ -10,8 +10,7 @@ import unit.cli.CliFixture;
  * answer per path, a fresh decorator is a fresh run, and the head of a `--fix` pass lets go of it
  * because that is where the run's own writes become visible.
  */
-@:nullSafety(Strict)
-class AmbientGovernanceMemoTest extends Test {
+@:nullSafety(Strict) class AmbientGovernanceMemoTest extends Test {
 
 	/** A source and the two modules it governs. */
 	private static final TREE: Array<{ name: String, source: String }> = [

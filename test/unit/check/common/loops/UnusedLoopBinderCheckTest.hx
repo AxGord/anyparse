@@ -13,8 +13,7 @@ import anyparse.query.CanonicalEdit;
  * most fixtures SHADOW the binder in the body, so the resolver alone would call it unread and only the
  * gate under test refuses.
  */
-@:nullSafety(Strict)
-class UnusedLoopBinderCheckTest extends Test {
+@:nullSafety(Strict) class UnusedLoopBinderCheckTest extends Test {
 
 	/** The parameter list every fixture's method declares. */
 	private static final PARAMS: String = 'xs:Array<Int>, m:Map<String, Int>, l:List<Int>';

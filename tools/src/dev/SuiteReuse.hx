@@ -28,8 +28,7 @@ typedef SuiteSplit = {
  * (`SuiteImpact` over the paths the two trees differ in), under the same compiler, node and corpus fork. The corpus class
  * keeps its pass only with the snapshot it left, which goes back where the corpus row reads it.
  */
-@:nullSafety(Strict)
-final class SuiteReuse {
+@:nullSafety(Strict) final class SuiteReuse {
 
 	/** The record of the last check whose suite passed on a clean tree it held, in the gate's logs; no check retires it. */
 	public static final FILE: String = 'suite-pass.json';

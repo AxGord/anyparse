@@ -6,8 +6,7 @@ package anyparse.query;
  * `StringFold.StringFoldSupport`). A grammar with no statement / block concept
  * returns null from `GrammarPlugin.controlFlowSupport` and the checks no-op.
  */
-@:nullSafety(Strict)
-interface ControlFlowSupport {
+@:nullSafety(Strict) interface ControlFlowSupport {
 
 	/**
 	 * The `QueryNode.kind`s whose direct children form a sequential statement

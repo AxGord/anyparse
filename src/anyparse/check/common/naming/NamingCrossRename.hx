@@ -72,9 +72,7 @@ private typedef Context = {
  *   that already spells it would be captured by the renamed declaration.
  * - Every file the rename edits is one of this run's files: a narrowed run never writes past its scope.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.naming.Naming)
-final class NamingCrossRename {
+@:nullSafety(Strict) @:access(anyparse.check.common.naming.Naming) final class NamingCrossRename {
 
 	/** The run does not index the whole project. */
 	public static final NO_PROJECT: String = 'the cross-file rename arm needs the WHOLE project indexed ('

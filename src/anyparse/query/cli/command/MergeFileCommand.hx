@@ -27,8 +27,7 @@ private typedef MergeFileOpts = {
  * own line merge (`git merge-file`). `--choices` settles conflicting places by key, the file's own lines of
  * `<path>\t<key>\t<ours|theirs|both>`.
  */
-@:nullSafety(Strict)
-final class MergeFileCommand implements CliCommand implements LanguageFree {
+@:nullSafety(Strict) final class MergeFileCommand implements CliCommand implements LanguageFree {
 
 	/** The output cap of the `git merge-file` child, which writes its result in place and prints little. */
 	private static inline final GIT_BUFFER: Int = 256 * 1024 * 1024;

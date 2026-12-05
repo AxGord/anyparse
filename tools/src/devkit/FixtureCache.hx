@@ -20,8 +20,7 @@ using StringTools;
  * adds is a compiler install that may change between runs, so the shim's stamp names the binary by its resolved path,
  * `-version`, size and mtime.
  */
-@:nullSafety(Strict)
-final class FixtureCache {
+@:nullSafety(Strict) final class FixtureCache {
 
 	/** Days an entry no run has hit is kept, unless `FC_MAX_AGE_DAYS` says otherwise. */
 	public static inline final MAX_AGE_DAYS: Int = 7;

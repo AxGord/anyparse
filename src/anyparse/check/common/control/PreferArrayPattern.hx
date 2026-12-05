@@ -69,8 +69,7 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
  * `numericLiteralKinds` and `arrayTypeNames` (any unset: no-op) plus the value-slot kinds; the switch is built by the
  * grammar's `Constructs.listMatch`, so a grammar with no list pattern gets findings and no edit.
  */
-@:nullSafety(Strict)
-final class PreferArrayPattern extends RuleBase implements RiskyFix {
+@:nullSafety(Strict) final class PreferArrayPattern extends RuleBase implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'prefer-array-pattern';
 

@@ -22,8 +22,7 @@ import anyparse.query.cli.command.SweepCommand;
  * totals line here rather than only the fork's numbers — which no unit test
  * can see, because the fork is not part of this repository.
  */
-@:nullSafety(Strict)
-class SweepRunCensusCliTest extends Test {
+@:nullSafety(Strict) class SweepRunCensusCliTest extends Test {
 
 	/**
 	 * Every verdict arm fires, and the line is the one `apq sweep` prints off a

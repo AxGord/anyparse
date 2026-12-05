@@ -23,8 +23,7 @@ typedef DeclaredParams = {
 }
 
 /** The name arithmetic `CallGraph` resolves with: type declarations, module names, dotted paths, written type heads. */
-@:nullSafety(Strict)
-final class CallGraphNames {
+@:nullSafety(Strict) final class CallGraphNames {
 
 	/** Whether `t` is a typedef naming another type of its own simple name — a re-export, not a second declaration. */
 	public static inline function selfAlias(t: TypeDeclInfo): Bool {

@@ -10,8 +10,7 @@ import anyparse.runtime.Span;
  * replaces: the word boundary, a `$` escape ahead of a name, a name at the end of the text, the
  * excluded spans of a file and the inert mask.
  */
-@:nullSafety(Strict)
-class SourceWordIndexTest extends Test {
+@:nullSafety(Strict) class SourceWordIndexTest extends Test {
 
 	private static final NONE: Map<String, Array<Span>> = [];
 

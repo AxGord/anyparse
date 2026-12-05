@@ -32,8 +32,7 @@ package anyparse.grammar.haxe.expr;
  * non-`HxExpr` Star payload. Only this list is shared, and a new generator
  * ctor is taught here once.
  */
-@:nullSafety(Strict)
-final class HxComprehension {
+@:nullSafety(Strict) final class HxComprehension {
 
 	/**
 	 * `HxExpr` constructors that make a bracketed list a comprehension rather than an array literal.

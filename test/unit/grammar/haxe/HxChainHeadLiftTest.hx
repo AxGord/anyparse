@@ -11,8 +11,7 @@ import utest.Test;
  * its line, a tail after the construct, a bare paren last operand, a block operand whose head does not fit flat, a chain
  * inside an explicit paren. An unset key is untouched.
  */
-@:nullSafety(Strict)
-final class HxChainHeadLiftTest extends Test {
+@:nullSafety(Strict) final class HxChainHeadLiftTest extends Test {
 
 	/** A lambda whose body does not fit one line. */
 	private static final LAMBDA: String = 'x -> x > 0 && k.length > x && k.charCodeAt(x) == 32 && k.charCodeAt(x) == 33';

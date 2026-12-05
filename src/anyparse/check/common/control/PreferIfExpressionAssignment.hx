@@ -130,8 +130,7 @@ private typedef Match = { var lvalue: QueryNode; var value: String; }
  * the switch-machinery kinds (`AssignmentTreeHoist`; any unset makes it a no-op or disables
  * that nesting).
  */
-@:nullSafety(Strict)
-final class PreferIfExpressionAssignment extends RuleBase implements QuotationAware {
+@:nullSafety(Strict) final class PreferIfExpressionAssignment extends RuleBase implements QuotationAware {
 
 	/** A real chain is a head plus at least one `else if` -- a 2-branch `if`/`else` (one branch) is `prefer-ternary-assignment`'s. */
 	private static inline final MIN_CHAIN_BRANCHES: Int = 2;

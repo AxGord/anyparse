@@ -11,8 +11,7 @@ using StringTools;
 /**
  * `ArmRegistry` over synthetic registries: a registry it cannot key is refused.
  */
-@:nullSafety(Strict)
-final class ArmRegistryTest extends Test {
+@:nullSafety(Strict) final class ArmRegistryTest extends Test {
 
 	public function testANameDeclaredTwiceIsRefused(): Void {
 		Assert.raises(() -> ArmRegistry.parse(file([arm('A', '1'), arm('A', '2')])), ArmRegistryError);

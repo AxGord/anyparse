@@ -12,5 +12,4 @@ package anyparse.query.format.json;
  * returns null (the library is skipped).
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.query.format.json.HaxelibJson))
-@:nullSafety(Strict)
-class HaxelibJsonParser {}
+@:nullSafety(Strict) class HaxelibJsonParser {}

@@ -47,8 +47,7 @@ private typedef WrittenState = {
  * A move creates and deletes files, so the typecheck after the write and the put-back of every file when it breaks a build run for
  * it by default (`WriteVerification`); `--verify` additionally refuses to write where no `compilerOracle` is configured to run it.
  */
-@:nullSafety(Strict)
-final class ModuleMoveCli {
+@:nullSafety(Strict) final class ModuleMoveCli {
 
 	/** Whether `args` ask for the module form (`--to`). */
 	public static inline function isModuleForm(args: Array<String>): Bool {

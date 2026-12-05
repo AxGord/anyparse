@@ -7,8 +7,7 @@ package anyparse.grammar.haxe.types;
  * a `(`-list no type reads falls to the list. Neither alternative is a query node (`@:queryTransparent`): the
  * constraint projects as its types, as `T:A & B` does.
  */
-@:peg
-enum HxTypeParamBound {
+@:peg enum HxTypeParamBound {
 
 	@:queryTransparent
 	TypeBound(type: HxType);

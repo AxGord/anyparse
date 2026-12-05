@@ -10,8 +10,7 @@ import utest.Test;
  * leading comment of its own, code that alone fits on one line. Every moved form is a fixed point. Fixtures are
  * 60 columns wide at tab 4.
  */
-@:nullSafety(Strict)
-final class HxTrailingCommentOverflowListSliceTest extends Test {
+@:nullSafety(Strict) final class HxTrailingCommentOverflowListSliceTest extends Test {
 
 	private static final BASE: String =
 		'"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"trailingComma": "keep", "maxLineLength": 60';

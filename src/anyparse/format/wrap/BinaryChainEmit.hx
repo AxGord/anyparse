@@ -52,8 +52,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
  * and location vocabularies themselves are documented in
  * `docs/haxe-format-config.md`.
  */
-@:nullSafety(Strict)
-final class BinaryChainEmit {
+@:nullSafety(Strict) final class BinaryChainEmit {
 
 	/**
 	 * OVERFLOW-ONLY wrap for a right-associative `=` chain (`a = b = c = value`),

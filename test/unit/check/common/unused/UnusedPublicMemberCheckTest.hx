@@ -14,8 +14,7 @@ import anyparse.check.common.unused.UnusedPublicMember;
  * member. The autofix deletes the method with its modifier run and doc comment, unless an
  * interpolation fragment could name it at runtime. `DefaultOff`.
  */
-@:nullSafety(Strict)
-class UnusedPublicMemberCheckTest extends Test {
+@:nullSafety(Strict) class UnusedPublicMemberCheckTest extends Test {
 
 	/** The check's id, asserted on every finding. */
 	private static inline final RULE: String = 'unused-public-member';

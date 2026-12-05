@@ -196,8 +196,7 @@ private typedef Group = { final prefix: String; final span: Span; final members:
  * body-opening character come from `RefShape.enumAbstractSyntax`, and a grammar that leaves
  * that slot unset keeps the rule exactly as report-only as it was before the fix existed.
  */
-@:nullSafety(Strict)
-final class PreferEnumAbstract extends RuleBase implements RiskyFix implements GroupedFix {
+@:nullSafety(Strict) final class PreferEnumAbstract extends RuleBase implements RiskyFix implements GroupedFix {
 
 	/** This check's rule id, as it appears on every violation it reports. */
 	private static inline final RULE_ID: String = 'prefer-enum-abstract';

@@ -29,8 +29,7 @@ import utest.Test;
  * Independence from `funcParamParens` is asserted explicitly: flipping
  * one knob does not affect the other's spacing.
  */
-@:nullSafety(Strict)
-class HxAnonFuncParensOptionsTest extends Test {
+@:nullSafety(Strict) class HxAnonFuncParensOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

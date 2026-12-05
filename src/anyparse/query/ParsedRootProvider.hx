@@ -23,8 +23,7 @@ import anyparse.query.SpanTypeInfoProvider.SpanTypeInfo;
  * like its source-taking twin: `treeFromRoot` throws, `spanTypeInfoFromRoot` returns the
  * empty bundle, `importMapFromRoot` the empty map.
  */
-@:nullSafety(Strict)
-interface ParsedRootProvider {
+@:nullSafety(Strict) interface ParsedRootProvider {
 
 	/** Parse `source` into the grammar's root value, or null when it does not parse. */
 	public function parseRoot(source: String): Null<Any>;

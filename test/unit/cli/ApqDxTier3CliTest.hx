@@ -18,8 +18,7 @@ import anyparse.query.Cli;
  *  4. `apq recon --candidates <regex>` — walks skip-parse fixtures and
  *     counts regex hits per file (cross-cluster construct enumeration).
  */
-@:nullSafety(Strict)
-class ApqDxTier3CliTest extends Test {
+@:nullSafety(Strict) class ApqDxTier3CliTest extends Test {
 
 	// --- 1. --regex on strip ---
 

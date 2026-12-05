@@ -25,8 +25,7 @@ import unit.cli.CliFixture;
  * finding at a time), names each refused file on a line of its own, and gives the refusal to the
  * rule's ledger row.
  */
-@:nullSafety(Strict)
-final class OracleAssistedRefusalTest extends Test {
+@:nullSafety(Strict) final class OracleAssistedRefusalTest extends Test {
 
 	/** Two literals, one per finding; the writer's fixed point under the compiled defaults. */
 	private static final SOURCE: String =

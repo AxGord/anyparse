@@ -23,8 +23,7 @@ private typedef ProseFile = { var path: String; var label: String; }
  * `dev land`. A moved or removed file leaves its old name behind in the documents and prompts that describe it, and no
  * compiler or gate reports that. The row is report-only: it lists `file:line` hits and never fails the landing.
  */
-@:nullSafety(Strict)
-final class LandProse {
+@:nullSafety(Strict) final class LandProse {
 
 	/** How many hits the row names before it counts the rest; the log holds all of them. */
 	private static inline final NAMED: Int = 6;

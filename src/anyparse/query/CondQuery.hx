@@ -112,8 +112,7 @@ private typedef CondSeams = {
  *
  * Pure: no filesystem, no process, no state between calls.
  */
-@:nullSafety(Strict)
-final class CondQuery {
+@:nullSafety(Strict) final class CondQuery {
 
 	/**
 	 * Lines of one branch rendered before the rest are folded into a `… +N more line(s)` marker,

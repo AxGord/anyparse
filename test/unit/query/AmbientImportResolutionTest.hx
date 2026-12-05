@@ -15,8 +15,7 @@ import unit.cli.CliFixture;
  * in-memory file set with invented paths has no ancestors to walk. The precedence each pin asserts
  * was taken from the compiler, not from this implementation.
  */
-@:nullSafety(Strict)
-class AmbientImportResolutionTest extends Test {
+@:nullSafety(Strict) class AmbientImportResolutionTest extends Test {
 
 	/** The fixture tree: a source root under `src`, one ambient source above it, and one per package. */
 	private static final TREE: Array<{ name: String, source: String }> = [

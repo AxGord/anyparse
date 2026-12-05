@@ -8,8 +8,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev.GateTree`: the paths a slice changed, a renamed one paired with the path it had at the base. */
-@:nullSafety(Strict)
-final class GateTreeTest extends Test {
+@:nullSafety(Strict) final class GateTreeTest extends Test {
 
 	@:pin('control')
 	@:killer('M-GATE-RENAME-UNPAIRED')

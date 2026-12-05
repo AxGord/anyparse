@@ -73,8 +73,7 @@ typedef ReachBuilds = {
  * branch every configuration provably does not take (`CondRegionLiveness.deadSpans`) runs in no build the answer
  * covers. With no configuration nothing is skipped, and a branch a configuration cannot decide stays live.
  */
-@:nullSafety(Strict)
-final class ReachLiveness {
+@:nullSafety(Strict) final class ReachLiveness {
 
 	/** A possibly-dotted flag name in a condition's text. */
 	private static final FLAG: EReg = ~/[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/g;

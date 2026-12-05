@@ -11,8 +11,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
  * shadow and an `arrayWrap` cascade whose pivot sits under the array's item. One
  * writer round trip must land on the fixed point — the inner literal one-per-line.
  */
-@:nullSafety(Strict)
-class ValueIfBranchObjectFixedPointTest extends Test {
+@:nullSafety(Strict) class ValueIfBranchObjectFixedPointTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, '
 		+ '"sameLine": {"ifBody": "fitLine", "expressionIf": "next"}, "wrapping": {"maxLineLength": 140, '

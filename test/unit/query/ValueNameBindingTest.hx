@@ -13,8 +13,7 @@ import unit.CheckFixture;
  * field first, then the statics the imports bind, owners read off the index by declaration. Every precedence a fixture
  * asserts was compiled first on Haxe 4.3.7 — the probe programs are recorded with the `docs/decisions.md` entry.
  */
-@:nullSafety(Strict)
-class ValueNameBindingTest extends Test {
+@:nullSafety(Strict) class ValueNameBindingTest extends Test {
 
 	@:pin('control')
 	@:killer('M-TS-MODULE-NAME')

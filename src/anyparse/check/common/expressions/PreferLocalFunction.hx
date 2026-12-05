@@ -162,9 +162,7 @@ private typedef Refs = { var declarations: Int; var ok: Bool; }
  * pair first; this rule's overlapping edits are then deferred one fixed-point pass and land on the
  * joined `var f = function(){};` form.
  */
-@:nullSafety(Strict)
-@:lintAfter(JoinDeclarationAssignment)
-final class PreferLocalFunction extends RuleBase {
+@:nullSafety(Strict) @:lintAfter(JoinDeclarationAssignment) final class PreferLocalFunction extends RuleBase {
 
 	private static inline final RULE_ID: String = 'prefer-local-function';
 	private static final MSG: String = 'this function literal is bound to a local — declare it as a local function';

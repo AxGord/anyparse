@@ -19,9 +19,7 @@ using Lambda;
  * shared walk reads (`NominalTypes.localInitializer`). A type another file declares is keyed through THAT file's imports (`keyedIn`,
  * `keyedInFiles`, `paramTypesOf`): a declaration names what its own file binds the name to, wherever the value is read.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.CallGraph)
-final class CallGraphKeys {
+@:nullSafety(Strict) @:access(anyparse.query.CallGraph) final class CallGraphKeys {
 
 	/** Binding offset -> the declaration's written type, the type it names (`Null<…>` peeled) spelled as the graph keys it. */
 	public final typeSources: Map<Int, String> = [];

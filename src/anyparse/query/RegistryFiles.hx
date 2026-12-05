@@ -10,8 +10,7 @@ import sys.FileSystem;
  * `.json` files directly inside it, sorted by name — so a registry may be one document or a directory of them, and every
  * reader (rule, op, build) sees the same files in the same order.
  */
-@:nullSafety(Strict)
-final class RegistryFiles {
+@:nullSafety(Strict) final class RegistryFiles {
 
 	/** The ending of a document that belongs to a registry directory. */
 	public static final EXTENSION: String = '.json';

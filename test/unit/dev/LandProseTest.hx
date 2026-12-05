@@ -28,8 +28,7 @@ private typedef Odd = {
  * renamed is listed as `file:line`, and what the commit left alone, the records of the past and a name only part of a longer
  * one are not.
  */
-@:nullSafety(Strict)
-final class LandProseTest extends Test {
+@:nullSafety(Strict) final class LandProseTest extends Test {
 
 	public function testAPathTheCommitTookOutIsListedWhereProseNamesIt(): Void {
 		final run: Reading = reading(true);

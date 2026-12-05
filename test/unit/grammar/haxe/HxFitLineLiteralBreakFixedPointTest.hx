@@ -17,8 +17,7 @@ using StringTools;
  * and the `fitLine` host around it offer the read-back layout for the measure render to pick, so the source's line
  * shape no longer decides the placement.
  */
-@:nullSafety(Strict)
-final class HxFitLineLiteralBreakFixedPointTest extends Test {
+@:nullSafety(Strict) final class HxFitLineLiteralBreakFixedPointTest extends Test {
 
 	/** The first `k` of the width sweep: every shape is flat below it. */
 	private static inline final MIN_K: Int = 40;

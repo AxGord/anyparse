@@ -27,8 +27,7 @@ private typedef StrictFinding = { final span: Span; final message: String; final
  * A project may switch null safety on from its build (`--macro nullSafety(…)`), where every finding is noise; and a type
  * that compiles loose need not compile strict, so an edit stands only where the compiler oracle accepts it.
  */
-@:nullSafety(Strict)
-final class NullSafetyStrict extends HaxeRule implements DefaultOff implements RiskyFix {
+@:nullSafety(Strict) final class NullSafetyStrict extends HaxeRule implements DefaultOff implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'null-safety-strict';
 

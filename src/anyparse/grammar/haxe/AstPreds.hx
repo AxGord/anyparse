@@ -11,5 +11,4 @@ package anyparse.grammar.haxe;
  * The class body is empty on purpose — it is generated.
  */
 @:build(anyparse.grammar.haxe.glue.HxPredBuild.build())
-@:nullSafety(Strict)
-final class AstPreds {}
+@:nullSafety(Strict) final class AstPreds {}

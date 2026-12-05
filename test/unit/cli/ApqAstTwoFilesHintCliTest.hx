@@ -8,8 +8,7 @@ using StringTools;
  * `apq ast <TypeName> <path>` is a common miss — `ast` reads one file — and its refusal routes the user to the multi-file
  * walkers when the second argument reads as a path: it holds a slash, or an extension a registered grammar claims.
  */
-@:nullSafety(Strict)
-final class ApqAstTwoFilesHintCliTest extends Test {
+@:nullSafety(Strict) final class ApqAstTwoFilesHintCliTest extends Test {
 
 	/** A name with a registered grammar's extension reads as a path, whether or not the file exists. */
 	@:killer('M-AST-PATH-EXTENSION-IGNORED')

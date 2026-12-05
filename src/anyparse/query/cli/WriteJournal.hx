@@ -29,8 +29,7 @@ typedef JournalState = { final path: String; final content: Null<String>; }
  * op records anything of its own. The recording seat lives only as long as the `during` call that opened it and is put
  * back when that call ends, normally or by a throw: it never outlives the run it describes.
  */
-@:nullSafety(Strict)
-final class WriteJournal {
+@:nullSafety(Strict) final class WriteJournal {
 
 	/** The journal of the run in progress, set only inside `during`. */
 	private static var recording: Null<WriteJournal> = null;

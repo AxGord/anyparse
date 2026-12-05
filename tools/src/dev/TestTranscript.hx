@@ -112,8 +112,7 @@ typedef TestSummaryResult = {
  * The one reader of a suite run's transcript: `dev shard` counts each shard with it, and `dev mutation-check` and
  * `dev mutation-verdict` classify a run through `MutationVerdict`, so no second parser of the utest report can grow.
  */
-@:nullSafety(Strict)
-final class TestTranscript {
+@:nullSafety(Strict) final class TestTranscript {
 
 	#if (sys || nodejs)
 	/**

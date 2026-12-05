@@ -27,8 +27,7 @@ import sys.FileSystem;
  * The one answer to "what does an `apq lint` run print": which findings are shown, the text / JSON / checkstyle report
  * or the per-rule summary, and the baseline snapshot delta.
  */
-@:nullSafety(Strict)
-final class LintReport {
+@:nullSafety(Strict) final class LintReport {
 
 	/**
 	 * Whether the TEXT report prints `LintFormat.summary` instead of one line per finding.

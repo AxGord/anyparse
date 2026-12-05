@@ -9,8 +9,7 @@ import anyparse.query.Cli;
  * never see them, so a name scrub looked clean when prose still named the member. The comment section
  * reads the lexer's comment regions, labels each hit doc or plain, and never mixes into refs / uses / lit.
  */
-@:nullSafety(Strict)
-class ApqMentionsCommentCliTest extends Test {
+@:nullSafety(Strict) class ApqMentionsCommentCliTest extends Test {
 
 	private static final HEADER: String = '# comments';
 	private static final SOURCE: String = 'package a;\n\n/** The class that replaced Zq. */\nclass M {\n\n\t// plain note about Zq here\n'

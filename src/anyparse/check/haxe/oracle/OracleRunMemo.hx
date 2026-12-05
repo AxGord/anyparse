@@ -25,8 +25,7 @@ using anyparse.util.Arrays;
  * lint command prepared for one run (`OracleConfig.runs`), since a verdict kept across runs is not sound for `--fix`
  * (`docs/decisions.md`).
  */
-@:nullSafety(Strict)
-final class OracleRunMemo implements OracleRunScope {
+@:nullSafety(Strict) final class OracleRunMemo implements OracleRunScope {
 
 	/**
 	 * Whether this run answers a baseline from the persisted report-mode cache when it can (`OracleCache`), so a

@@ -113,8 +113,7 @@ typedef MemberSeams = {
  * can be read and changed apart. `SymbolIndex` stays the public face: its `build` delegates the
  * whole extraction to `extract`, and its `moduleOf` forwards to the one here.
  */
-@:nullSafety(Strict)
-final class SymbolIndexBuilder {
+@:nullSafety(Strict) final class SymbolIndexBuilder {
 
 	/** The anonymous-structure node a `typedef T = {…}` projects as its body. */
 	private static inline final ANON_KIND: String = 'Anon';

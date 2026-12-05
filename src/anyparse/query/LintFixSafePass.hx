@@ -84,16 +84,14 @@ typedef SafeBisectSeat = {
 };
 
 /** Why an isolation stopped short — its run budget, an oracle that stopped answering, or a failure it cannot attribute. */
-@:nullSafety(Strict)
-private class IsolationStop extends Exception {}
+@:nullSafety(Strict) private class IsolationStop extends Exception {}
 
 /**
  * The typechecks one isolation spends, through one door. Every probe counts against the run's budget, an oracle that
  * cannot answer stops the isolation, and a candidate already judged — the same files at the same texts — is answered
  * from the verdict it got rather than compiled again.
  */
-@:nullSafety(Strict)
-private class IsolationProbes {
+@:nullSafety(Strict) private class IsolationProbes {
 
 	/** How many candidates were compiled. */
 	public var spent(default, null): Int = 0;
@@ -206,8 +204,7 @@ typedef SafePassOutcome = {
  * files the compiler blames BEFORE reverting anything, `isolate` bisects the wave down to the files and rules
  * the compiler rejects when attribution names nothing the run wrote, and `revertNotice` says what went back.
  */
-@:nullSafety(Strict)
-final class LintFixSafePass {
+@:nullSafety(Strict) final class LintFixSafePass {
 
 	/**
 	 * How many attribute-revert-retest rounds `narrow` will spend before giving up and

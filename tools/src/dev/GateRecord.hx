@@ -4,10 +4,7 @@ package dev;
  * What a slice gate's check leaves in `<logs>/gate-record.json`: the tree it judged, its verdict, and the readings a land
  * of that very tree may take over instead of measuring again (`GateReuse`).
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef GateRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef GateRecord = {
 
 	/** The gated tip's tree id (`git rev-parse HEAD^{tree}`), the one thing a land compares its merge with. */
 	var tree: String;

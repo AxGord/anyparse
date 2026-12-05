@@ -8,8 +8,7 @@ import anyparse.core.Doc;
  * `BreakCommits.replaced` copies only the path to its target, on the side every walker reads — the bound that keeps a
  * host offering every nested break polynomial in the nesting depth.
  */
-@:nullSafety(Strict)
-final class BreakCommitsReplacedTest extends Test {
+@:nullSafety(Strict) final class BreakCommitsReplacedTest extends Test {
 
 	/** A subtree that does not hold the target comes back as the same node, so the offers share all but their own path. */
 	@:pin('control')

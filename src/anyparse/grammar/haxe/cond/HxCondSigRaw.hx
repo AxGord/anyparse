@@ -10,7 +10,5 @@ package anyparse.grammar.haxe.cond;
  * only a cheap filter, not the proof: the function body must parse right after the `#end`, so a region
  * that did not close the list fails the member and the dispatch falls through.
  */
-@:re('(?:[^()#]|\\((?:[^()#]|\\([^()#]*\\))*\\))*#if(?=(?:(?!#end)[\\s\\S])*\\))(?:(?!#if|#end)[\\s\\S])*#end')
-@:rawString
-@:condRegionRaw
+@:re('(?:[^()#]|\\((?:[^()#]|\\([^()#]*\\))*\\))*#if(?=(?:(?!#end)[\\s\\S])*\\))(?:(?!#if|#end)[\\s\\S])*#end') @:rawString @:condRegionRaw
 abstract HxCondSigRaw(String) from String to String {}

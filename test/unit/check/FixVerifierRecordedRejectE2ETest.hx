@@ -24,8 +24,7 @@ import sys.io.File;
 #end
 
 /** A `Check` + `RiskyFix` stand-in that rewrites every `= 1` of a file to `= "x"`: two edits, two UNITS, each breaking an `Int` field. */
-@:nullSafety(Strict)
-private final class EveryLiteralRewrite implements Check implements RiskyFix {
+@:nullSafety(Strict) private final class EveryLiteralRewrite implements Check implements RiskyFix {
 
 	public function new() {}
 
@@ -70,8 +69,7 @@ private final class EveryLiteralRewrite implements Check implements RiskyFix {
  * so each probes availability first and skips when the host has no `haxe`; `rounds` is the verifier's own count of the
  * typechecks it spent, so an empty one is a run that compiled nothing.
  */
-@:nullSafety(Strict)
-final class FixVerifierRecordedRejectE2ETest extends Test {
+@:nullSafety(Strict) final class FixVerifierRecordedRejectE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final HXML: String = '-cp .\n-main Main\n';

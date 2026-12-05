@@ -13,8 +13,7 @@ using Lambda;
  * clauses pass to its supertypes' parameters — what a `CallGraph` needs to see a member declared with a
  * parameter as the type a particular value holds.
  */
-@:nullSafety(Strict)
-final class CallGraphGenerics {
+@:nullSafety(Strict) final class CallGraphGenerics {
 
 	/** Type name -> the type parameters its declarations declare. */
 	private final _typeParams: Map<String, Array<String>> = [];

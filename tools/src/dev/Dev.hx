@@ -13,8 +13,7 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
  * subcommand answers its exit status; a command line it cannot read exits 2 with its usage, and so does a tool it
  * needed that failed to run (`CommandFailed`).
  */
-@:nullSafety(Strict)
-final class Dev {
+@:nullSafety(Strict) final class Dev {
 
 	/** Each subcommand with its entry and its usage line, in the order `--help` lists them. */
 	private static final COMMANDS: Array<Subcommand> = [

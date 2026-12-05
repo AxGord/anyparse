@@ -18,8 +18,7 @@ import utest.Test;
  * it when there is NO `else`: the value-`if` absorbs the ENCLOSING statement's terminator into the
  * same slot, so every policy value falls back to source presence in that shape.
  */
-@:nullSafety(Strict)
-final class HxSemicolonBeforeElseSliceTest extends Test {
+@:nullSafety(Strict) final class HxSemicolonBeforeElseSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final NEVER: String = '$BASE, "whitespace": {"semicolonBeforeElse": "never"}}';

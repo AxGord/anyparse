@@ -10,5 +10,4 @@ package anyparse.format.comment;
  * languages.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.format.comment.BlockComment))
-@:nullSafety(Strict)
-class BlockCommentParser {}
+@:nullSafety(Strict) class BlockCommentParser {}

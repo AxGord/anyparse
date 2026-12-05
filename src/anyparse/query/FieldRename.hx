@@ -27,8 +27,7 @@ using Lambda;
  * would resolve to that binding instead. Missing a binder is what silently turns
  * `if (color == _color)` into the always-true `color == color`.
  */
-@:nullSafety(Strict)
-final class FieldRename {
+@:nullSafety(Strict) final class FieldRename {
 
 	/**
 	 * The rename edits for every backing-field reference in `cls`, or null when any reference is

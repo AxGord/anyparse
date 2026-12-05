@@ -21,8 +21,7 @@ enum BodyTail {
  * whose body ends without a `return` answers `Void`, while an arrow answers its body's last expression, so only a body
  * whose returns pin the result, or whose tail is `Void` by construction, converts with no expected type to prove it.
  */
-@:nullSafety(Strict)
-final class ArrowTail {
+@:nullSafety(Strict) final class ArrowTail {
 
 	/**
 	 * The body's tail class: `Preserving` when explicit returns pin the inferred type in both forms, `VoidTail` when the

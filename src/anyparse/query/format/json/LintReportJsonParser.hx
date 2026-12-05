@@ -14,5 +14,4 @@ package anyparse.query.format.json;
  * the blast radius.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.query.format.json.LintReportJson))
-@:nullSafety(Strict)
-class LintReportJsonParser {}
+@:nullSafety(Strict) class LintReportJsonParser {}

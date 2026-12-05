@@ -28,8 +28,7 @@ import anyparse.grammar.haxe.cond.HxConditionalBlock;
  * no trailing space precedes the newline. Mirrors the `HxStatement.VarStmt` / `FinalStmt`
  * split.
  */
-@:peg
-enum HxSwitchCase {
+@:peg enum HxSwitchCase {
 
 	@:kw('case')
 	@:fmt(forwardNewlineForBody, deferKwSpace)

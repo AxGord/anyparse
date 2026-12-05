@@ -13,8 +13,7 @@ using StringTools;
  * The rule index by category as markdown — what `apq lint --list-rules --format markdown` prints and
  * `docs/lint-rules.md` holds, a suite test keeping the two equal so a rule cannot ship without its line.
  */
-@:nullSafety(Strict)
-final class RuleIndex {
+@:nullSafety(Strict) final class RuleIndex {
 
 	/** The index of `checks`: a table of the categories that hold any of them, then one section per category, rules by id. */
 	public static function markdown(checks: Array<Check>): String {

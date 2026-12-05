@@ -6,8 +6,7 @@ import anyparse.query.cli.UsageFailure;
 import anyparse.query.cli.command.GetCommand;
 
 /** An unknown `--lang` is refused before any document is read, with one file or several. */
-@:nullSafety(Strict)
-class UnknownLangRefusedEarlyTest extends Test {
+@:nullSafety(Strict) class UnknownLangRefusedEarlyTest extends Test {
 
 	@:killer('M-LANG-UNKNOWN-NOT-REFUSED')
 	@:pin('control')

@@ -25,8 +25,7 @@ import anyparse.grammar.haxe.types.HxTypeName;
  * Ordering against `ImportAliasDecl` at the `HxDecl` dispatch site does not matter — `as` and
  * `in` are mutually exclusive — and both are tried before the plain `ImportDecl` fallback.
  */
-@:peg
-typedef HxImportAliasIn = {
+@:peg typedef HxImportAliasIn = {
 
 	@:queryTarget
 	var path: HxTypeName;

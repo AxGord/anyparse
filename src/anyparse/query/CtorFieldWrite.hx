@@ -46,8 +46,7 @@ private typedef FieldMemberCtx = {
  * companions: whether the expression written means the same thing elsewhere, and whether
  * anything else in scope writes the binding at all.
  */
-@:nullSafety(Strict)
-final class CtorFieldWrite {
+@:nullSafety(Strict) final class CtorFieldWrite {
 
 	/**
 	 * Simple names of stdlib value / container types whose methods never reassign an

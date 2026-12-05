@@ -18,8 +18,7 @@ using StringTools;
  * way `LibraryBuild.tokens` splits them, and a macro argument is read for identifier tokens only, never parsed. The read
  * is RUN-scoped: nothing is kept between runs.
  */
-@:nullSafety(Strict)
-final class BuildNamedTypes {
+@:nullSafety(Strict) final class BuildNamedTypes {
 
 	/** Directories whose `.hxml` files belong to no build of the project. */
 	private static final SKIPPED_DIRECTORIES: Array<String> = ['node_modules'];

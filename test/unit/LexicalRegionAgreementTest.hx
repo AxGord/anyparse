@@ -55,8 +55,7 @@ import sys.io.File;
  * divergence. The three classes of literal the tree cannot see are all scanner-ONLY and are pinned
  * as fixtures below, not as a sweep, because they are a property of Haxe rather than of this project's sources.
  */
-@:nullSafety(Strict)
-class LexicalRegionAgreementTest extends Test {
+@:nullSafety(Strict) class LexicalRegionAgreementTest extends Test {
 
 	/** Divergences quoted in a failure message before it elides the rest. */
 	private static inline final REPORTED_DIVERGENCES: Int = 8;

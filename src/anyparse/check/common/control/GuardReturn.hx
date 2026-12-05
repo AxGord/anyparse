@@ -214,9 +214,7 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
  * Runs after `prefer-ternary-return`, which collapses a two-`return` `if` / `else` into one `return`
  * of a ternary: ahead of it this rule splits the same chain into guards, and `--fix` settles there.
  */
-@:nullSafety(Strict)
-@:lintAfter(PreferTernaryReturn)
-final class GuardReturn extends RuleBase {
+@:nullSafety(Strict) @:lintAfter(PreferTernaryReturn) final class GuardReturn extends RuleBase {
 
 	/**
 	 * The fewest statements a de-nestable then-branch may hold. A ONE-statement branch is

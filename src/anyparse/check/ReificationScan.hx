@@ -47,8 +47,7 @@ using Lambda;
  * that never appears produces no edit. `QuotationAware` is the opt-out; the builtins that carry
  * it are listed on its doc, each with its reason on its own class doc.
  */
-@:nullSafety(Strict)
-final class ReificationScan {
+@:nullSafety(Strict) final class ReificationScan {
 
 	/**
 	 * `violations` minus every finding that sits INSIDE a reification subtree of its own file.

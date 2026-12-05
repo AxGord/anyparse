@@ -19,8 +19,7 @@ using Lambda;
  * `atExpr`), output toggles, child-count filters, and the inline-source channels (`codeArg` /
  * `stdinFlag`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef AstOpts = {
+@:nullSafety(Strict) typedef AstOpts = {
 	var lang: String;
 	var json: Bool;
 	var depth: Int;
@@ -61,8 +60,7 @@ typedef AstOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class AstCommand implements CliCommand implements StdinDocument {
+@:nullSafety(Strict) final class AstCommand implements CliCommand implements StdinDocument {
 
 	public function new() {}
 

@@ -41,8 +41,7 @@ import haxe.Exception;
  * nested block refuses the following statement, and the `#if` body breaks at the missing sep so
  * the enclosing `@:trail('#end')` never matches.
  */
-@:nullSafety(Strict)
-final class StarBlockEndedWsRewindSitesTest extends Test {
+@:nullSafety(Strict) final class StarBlockEndedWsRewindSitesTest extends Test {
 
 	/** A nested block statement whose first element's terminator was swallowed by a reification. */
 	private static final NESTED_BLOCK_SWALLOWED: String =

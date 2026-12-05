@@ -15,8 +15,7 @@ using Lambda;
  * Both modifiers are CONFERRED, never spelled, like `HaxeNamingSupport.INTERFACE_MOD`: a policy loaded from a
  * `checkstyle.json` selects on neither, so its member rules govern a property exactly as before.
  */
-@:nullSafety(Strict)
-final class HaxePropertyStorage {
+@:nullSafety(Strict) final class HaxePropertyStorage {
 
 	/**
 	 * The modifier a property with no storage of its own carries: its clause names no storage slot

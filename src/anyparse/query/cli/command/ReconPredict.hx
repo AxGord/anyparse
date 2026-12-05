@@ -125,8 +125,7 @@ typedef StripResult = { var out: String; var count: Int; };
  * disk, which is a different job from the sweep and the histogram `ReconCommand`
  * owns.
  */
-@:nullSafety(Strict)
-final class ReconPredict {
+@:nullSafety(Strict) final class ReconPredict {
 
 	/**
 	 * `--no-target-cluster`: drill into one bucket of the footer NO TARGET

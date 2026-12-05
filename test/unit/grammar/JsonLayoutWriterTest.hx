@@ -17,8 +17,7 @@ import utest.Test;
  * gap it touched is re-derived from the container's untouched ones. Every case asserts the whole
  * document.
  */
-@:nullSafety(Strict)
-class JsonLayoutWriterTest extends Test {
+@:nullSafety(Strict) class JsonLayoutWriterTest extends Test {
 
 	/** The JSON files this repository holds, read relative to the repository root the suite runs from. */
 	private static final REPO_FILES: Array<String> = [

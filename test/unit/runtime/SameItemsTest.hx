@@ -3,8 +3,7 @@ package unit.runtime;
 import anyparse.runtime.SameItems;
 
 /** `SameItems.of`: same length and the same item at every index — order counts, a length match alone does not. */
-@:nullSafety(Strict)
-final class SameItemsTest extends Test {
+@:nullSafety(Strict) final class SameItemsTest extends Test {
 
 	@:pin('control')
 	@:killer('M-SAMEITEMS-LENGTH-ONLY')

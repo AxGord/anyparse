@@ -6,8 +6,7 @@ import anyparse.query.GrammarPlugin;
 import haxe.ds.Either;
 
 /** `DeclaredSortedLists`: a list is re-sorted only when the grammar can write it back in the layout it had. */
-@:nullSafety(Strict)
-class DeclaredSortedListsTest extends Test {
+@:nullSafety(Strict) class DeclaredSortedListsTest extends Test {
 
 	/** A grammar that builds no constructs cannot lay an array out: its list is refused, not reported fine. */
 	@:pin('control')

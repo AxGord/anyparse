@@ -216,7 +216,9 @@
 		}
 	},
 	"lineEnds": {
-		"emptyCurly": "noBreak"
+		"emptyCurly": "noBreak",
+		"metadataType": "fit",
+		"metadataInlineMaxWeight": 5
 	},
 	"sameLine": {
 		"ifBody": "fitLine",

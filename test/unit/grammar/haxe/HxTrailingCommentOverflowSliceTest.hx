@@ -17,8 +17,7 @@ import utest.Test;
  * Every moved form is pinned as a fixed point: re-read, the comment is the element's leading comment and nothing
  * is left to decide. The fixtures are 60 columns wide at tab 4, so a line's width can be checked by eye.
  */
-@:nullSafety(Strict)
-final class HxTrailingCommentOverflowSliceTest extends Test {
+@:nullSafety(Strict) final class HxTrailingCommentOverflowSliceTest extends Test {
 
 	private static final BASE: String =
 		'"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 60}, "sameLine": {"ifBody": "fitLine"}';

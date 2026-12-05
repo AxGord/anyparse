@@ -17,8 +17,7 @@ import haxe.Timer;
  * Nothing enters a process-scoped map (`docs/design-principles.md` § 2); the store itself checks each entry against the
  * file's bytes, so a changed file is a miss and never a stale hit.
  */
-@:nullSafety(Strict)
-final class ProjectParseStore {
+@:nullSafety(Strict) final class ProjectParseStore {
 
 	private static inline final DEFAULT_BUDGET: Float = 0.03;
 

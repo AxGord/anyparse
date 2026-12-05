@@ -32,8 +32,7 @@ import utest.Test;
  *    pre-fix `forceBreak` produced. Confirms the chunked structure
  *    preserves the multi-objLit-arg fix.
  */
-@:nullSafety(Strict)
-final class HxFillLinePerGapSepTest extends Test {
+@:nullSafety(Strict) final class HxFillLinePerGapSepTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

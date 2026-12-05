@@ -12,8 +12,7 @@ import haxe.io.Path;
  * the std one (`SymbolIndex.stdDeclarationOf`), since a plain test index holds no std at all.
  * The stubs declare only what the proof reads: the type, in its std module.
  */
-@:nullSafety(Strict)
-final class StdScope {
+@:nullSafety(Strict) final class StdScope {
 
 	/** The std modules stubbed, as `[path under the std root, source]`. */
 	private static final STUBS: Array<Array<String>> = [

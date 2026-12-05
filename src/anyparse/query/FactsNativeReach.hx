@@ -45,8 +45,7 @@ typedef NativeHand = {
  * the member-reach walk meets may do to its member (`NativeSiteReach`) — which answers false when what it holds is not known
  * or is what the reader looks for.
  */
-@:nullSafety(Strict)
-final class FactsNativeReach {
+@:nullSafety(Strict) final class FactsNativeReach {
 
 	/** The prefix a target gives a Haxe name it cannot spell as it is (hxcpp's `_hx_new`): the name stands behind it. */
 	private static final MANGLED: String = '_hx_';

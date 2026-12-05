@@ -10,8 +10,7 @@ import anyparse.query.format.Text;
  * `allowWide`, the `find` / `replace` texts, and `inputSpecs`. `errExit` non-null means arg parsing
  * hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef CommentRewriteOpts = {
+@:nullSafety(Strict) typedef CommentRewriteOpts = {
 	var lang: String;
 	var write: Bool;
 	var list: Bool;
@@ -34,8 +33,7 @@ typedef CommentRewriteOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class CommentRewriteCommand implements CliCommand implements LeadingQueryCount {
+@:nullSafety(Strict) final class CommentRewriteCommand implements CliCommand implements LeadingQueryCount {
 
 	public function new() {}
 

@@ -6,8 +6,7 @@ package anyparse.query;
  * code units on nodejs and the JVM. The two differ by one for every codepoint outside the Basic Multilingual Plane (an
  * emoji) before the position; on a target whose strings count codepoints they are the same.
  */
-@:nullSafety(Strict)
-final class CodepointIndex {
+@:nullSafety(Strict) final class CodepointIndex {
 
 	/** The UTF-16 high (leading) surrogate range. */
 	private static inline final HIGH_FIRST: Int = 0xD800;

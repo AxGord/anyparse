@@ -8,8 +8,7 @@ import utest.Test;
  * `extern interface` are abstract and interface bodies, only `extern class` has a section of its own, and no
  * section moves another kind's body. Every expected text here is what haxe-formatter writes for that source and config.
  */
-@:nullSafety(Strict)
-class HxTypeBodyMemberGapKnobsTest extends Test {
+@:nullSafety(Strict) class HxTypeBodyMemberGapKnobsTest extends Test {
 
 	private static final MACRO_OPEN: String = 'class M {\n\tstatic function f() {\n\t\tvar c = macro class X {\n';
 	private static final MACRO_CLOSE: String = '\n\t\t};\n\t}\n}';

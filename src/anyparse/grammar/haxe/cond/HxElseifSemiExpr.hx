@@ -29,8 +29,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * #end
  * ```
  */
-@:peg
-typedef HxElseifSemiExpr = {
+@:peg typedef HxElseifSemiExpr = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

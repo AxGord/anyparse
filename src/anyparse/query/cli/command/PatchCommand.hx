@@ -11,8 +11,7 @@ import sys.io.File;
  * `atSpec` / `matchExpr` / `nth` / `kind`), the old/new `sep`, and the `payload` (or `fromFile`).
  * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef PatchOpts = {
+@:nullSafety(Strict) typedef PatchOpts = {
 
 	var lang: String;
 	var write: Bool;
@@ -45,8 +44,7 @@ typedef PatchOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class PatchCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class PatchCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

@@ -71,8 +71,7 @@ typedef BuildFailureResult = {
  * predicate cannot decide, so it gets its own name in the report rather than
  * being folded into `type`.
  */
-@:nullSafety(Strict)
-final class BuildFailure {
+@:nullSafety(Strict) final class BuildFailure {
 
 	/** Longest compiler line a report row carries before the tail is elided. */
 	private static inline final LINE_LIMIT: Int = 200;

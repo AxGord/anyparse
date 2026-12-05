@@ -117,9 +117,7 @@ private typedef Seams = {
  * claim distinct but NESTED nodes, the earlier double-negation edit lands first and the shared fix
  * pass converges.
  */
-@:nullSafety(Strict)
-@:lintAfter(DoubleNegation)
-final class SimplifyNegatedCompound extends RuleBase {
+@:nullSafety(Strict) @:lintAfter(DoubleNegation) final class SimplifyNegatedCompound extends RuleBase {
 
 	public function new() {
 		super(

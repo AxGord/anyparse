@@ -11,8 +11,7 @@ import haxe.Timer;
  * cpu of the processes it started (a meter whose usage files live beside the run's records) and the threads its caller's lease
  * granted (`WF_THREADS`), so a lease taker that outlives the land is judged against its use like any other.
  */
-@:nullSafety(Strict)
-final class DetachedRow {
+@:nullSafety(Strict) final class DetachedRow {
 
 	/** The suffix of the directory a run keeps the usage files of the processes it starts in. */
 	public static final METERS: String = 'cpu';

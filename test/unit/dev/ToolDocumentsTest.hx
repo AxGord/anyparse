@@ -40,8 +40,7 @@ import sys.io.File;
  * The developer tools read and write their JSON files through schema typedefs: a document already on disk, spelled here as
  * its tool left it, reads the same as it did through `haxe.Json`.
  */
-@:nullSafety(Strict)
-final class ToolDocumentsTest extends Test {
+@:nullSafety(Strict) final class ToolDocumentsTest extends Test {
 
 	public function testAnArmRecordReadsItsHeadAndIgnoresTheCut(): Void {
 		final head: ArmHead = ArmHeadParser.parse(

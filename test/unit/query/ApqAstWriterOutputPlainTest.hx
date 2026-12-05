@@ -19,8 +19,7 @@ import unit.cli.CliFixture;
  * The test redirects stdout to a tmp file (Cli writes via `sysPrint` →
  * stdout) and compares bytes.
  */
-@:nullSafety(Strict)
-class ApqAstWriterOutputPlainTest extends Test {
+@:nullSafety(Strict) class ApqAstWriterOutputPlainTest extends Test {
 
 	public function testPlainFlagIsAccepted(): Void {
 		#if (sys || nodejs)

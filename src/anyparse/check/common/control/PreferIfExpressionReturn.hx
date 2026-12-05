@@ -188,8 +188,7 @@ private typedef Emit = {
  * apart. A merged run is written `return <cond> ? <then> : <else>;` instead (`mergedEdit`).
  * Needs `ifStatementKinds`, `returnStatementKind`, `blockStmtKind` (any unset makes it a no-op).
  */
-@:nullSafety(Strict)
-final class PreferIfExpressionReturn extends RuleBase implements QuotationAware {
+@:nullSafety(Strict) final class PreferIfExpressionReturn extends RuleBase implements QuotationAware {
 
 	/** This check's rule id, written into every finding it raises. */
 	private static inline final RULE_ID: String = 'prefer-if-expression-return';

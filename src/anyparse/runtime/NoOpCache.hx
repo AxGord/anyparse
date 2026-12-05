@@ -8,8 +8,7 @@ package anyparse.runtime;
  * Singleton because the object has no state and sharing one instance
  * avoids per-parse allocation.
  */
-@:nullSafety(Strict)
-final class NoOpCache implements ParseCache {
+@:nullSafety(Strict) final class NoOpCache implements ParseCache {
 
 	public static final instance: NoOpCache = new NoOpCache();
 

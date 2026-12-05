@@ -15,8 +15,7 @@ import utest.Test;
  * A source-shape answer would put a blank around a declaration that ends up
  * on one line — separating nothing from nothing.
  */
-@:nullSafety(Strict)
-class HxBlankAroundMultilineMembersTest extends Test {
+@:nullSafety(Strict) class HxBlankAroundMultilineMembersTest extends Test {
 
 	private static final WIDE: String = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 

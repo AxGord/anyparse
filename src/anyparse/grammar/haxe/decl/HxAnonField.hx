@@ -43,8 +43,7 @@ import anyparse.grammar.haxe.types.HxTypeRef;
  * fields. `HxType.Anon`'s `@:sepAlt` loop requires a `,` OR `;` between fields, waived after a
  * field's own `;` (a `FnField` has no other end) and after a `Conditional` or `}`-ended `var`.
  */
-@:peg
-enum HxAnonField {
+@:peg enum HxAnonField {
 
 	/**
 	 * A `#if` group never joins a line, so its additive weight starts at unjoinable (`HxLayoutWeight.UNJOINABLE`); a

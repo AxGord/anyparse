@@ -56,8 +56,7 @@ private typedef CallBinding = {
  *   caller's valuation knows (a `Bool` one negated through `!`); a default, when it is a `Bool`, string or number literal
  *   or `null`, and `null` for a `?p` with none.
  */
-@:nullSafety(Strict)
-final class ArgumentValues {
+@:nullSafety(Strict) final class ArgumentValues {
 
 	public static inline final UNKNOWN: String = '?';
 	public static inline final FALSE: String = 'f';

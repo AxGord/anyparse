@@ -43,8 +43,7 @@ import utest.Test;
  * no source break even inside its bracket, while `testBlockStatementComprehensionStaysFlat` produces no stash at all — a
  * control that pins only that nothing changed there.
  */
-@:nullSafety(Strict)
-class HxOpenDelimStashBarrierTest extends Test {
+@:nullSafety(Strict) class HxOpenDelimStashBarrierTest extends Test {
 
 	/** The reported shape: the newline sits before `return`, outside the bracket. */
 	private static final BRACELESS_FN_ARRAY: String = 'class M {\n\tstatic function f(o:Array<String>) {\n\t\tvar t = function(a, b)\n'

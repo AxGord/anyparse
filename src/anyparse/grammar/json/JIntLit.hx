@@ -8,5 +8,4 @@ package anyparse.grammar.json;
  * returns `Float`, which would silently lose precision on large
  * integers.
  */
-@:re('-?(?:0|[1-9][0-9]*)')
-abstract JIntLit(Int) from Int to Int {}
+@:re('-?(?:0|[1-9][0-9]*)') abstract JIntLit(Int) from Int to Int {}

@@ -12,8 +12,7 @@ import sys.io.File;
 using Lambda;
 
 /** `devkit.Branches`: a branch report survives its round trip, a lease is shared, and a branch that left no report fails its steps. */
-@:nullSafety(Strict)
-final class BranchesTest extends Test {
+@:nullSafety(Strict) final class BranchesTest extends Test {
 
 	public function testAReportRoundTripsEveryOutcome(): Void {
 		final summary: Summary = new Summary();

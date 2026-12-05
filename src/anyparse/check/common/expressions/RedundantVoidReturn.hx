@@ -24,8 +24,7 @@ import anyparse.query.SymbolIndex;
  * child (only a statement block has children, so a `=>` expression body or a
  * body-less declaration never yields a trailing void return). Any unset → no-op.
  */
-@:nullSafety(Strict)
-final class RedundantVoidReturn extends RuleBase {
+@:nullSafety(Strict) final class RedundantVoidReturn extends RuleBase {
 
 	public function new() {
 		super('redundant-void-return', 'a value-less return; as the last statement of a function body', RuleCategory.Expressions);

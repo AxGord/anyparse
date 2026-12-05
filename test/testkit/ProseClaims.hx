@@ -29,8 +29,7 @@ using StringTools;
  * declaration — a fixture reading back the census the macro already computed
  * could not fail.
  */
-@:nullSafety(Strict)
-final class ProseClaims {
+@:nullSafety(Strict) final class ProseClaims {
 
 	/** An arm relationship: the prose names a mutation that must break the fixture. */
 	public static inline final ARM: String = 'arm';

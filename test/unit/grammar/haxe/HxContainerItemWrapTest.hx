@@ -20,8 +20,7 @@ import utest.Test;
  * container pair discriminating. `CALL_ARG_SRC` is the control: it explodes under BOTH,
  * because a call argument fires the complex rule that neither config drops.
  */
-@:nullSafety(Strict)
-final class HxContainerItemWrapTest extends Test {
+@:nullSafety(Strict) final class HxContainerItemWrapTest extends Test {
 
 	/** A `callParameter` cascade carrying both the complex-item rule and the container rule. */
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},'

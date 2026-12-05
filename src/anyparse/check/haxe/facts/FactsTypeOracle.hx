@@ -81,8 +81,7 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
  * Independently of how a declaration was placed, the member and the type holding it in the facts must be the ones
  * holding it in the file as it is now (`FactsDecline.Elsewhere`).
  */
-@:nullSafety(Strict)
-final class FactsTypeOracle implements FactsOracle {
+@:nullSafety(Strict) final class FactsTypeOracle implements FactsOracle {
 
 	/** The nullable wrapper's own name: never the type of a value `typeIdAt` names. */
 	private static inline final NULL_TYPE: String = 'Null';

@@ -21,9 +21,7 @@ import anyparse.query.TypeSyntax;
  * A positive whitelist: a callee of one signature reached by one of the shapes `calleeParams` names; anything else — an
  * overload, a macro, a `#if` twin, a type parameter nothing binds, a receiver of several declarations — reads nothing.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.scan.OperandBinder)
-final class OperandCallees {
+@:nullSafety(Strict) @:access(anyparse.check.scan.OperandBinder) final class OperandCallees {
 
 	/**
 	 * The parameter list the call or construction `call` selects, where it is declared, with the type parameters the call

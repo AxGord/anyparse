@@ -12,8 +12,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
  * half of the function type printed there (`ExplicitType.returnTypeOf`); an expression is asked at
  * its last character. What the server names is returned verbatim: it is already Haxe source.
  */
-@:nullSafety(Strict)
-abstract class PositionTypeOracle implements TypeOracle {
+@:nullSafety(Strict) abstract class PositionTypeOracle implements TypeOracle {
 
 	/** What a position-based oracle declines with when the position carries no type. */
 	public static final DECLINE_NO_ANSWER: String = 'the display server named no type at the declaration';

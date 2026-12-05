@@ -21,8 +21,7 @@ using StringTools;
  * whole switch and shares by itself; `HxConditionalBlock<HxSwitchCase>.body` and
  * `HxElseifBlock<HxSwitchCase>.body` do not, so the enclosing switch's verdict flows into the region.
  */
-@:nullSafety(Strict)
-final class HxCaseBodySymmetrySliceTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodySymmetrySliceTest extends Test {
 
 	/**
 	 * Three one-line bodies at 3 tabs. `case 2:` is the widest; the other

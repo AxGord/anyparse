@@ -13,8 +13,7 @@ using Lambda;
 using StringTools;
 
 /** `dev docs-gen`: the guide's generated regions equal what the registries render, and a stale one is refused. */
-@:nullSafety(Strict)
-final class DocsGenTest extends Test {
+@:nullSafety(Strict) final class DocsGenTest extends Test {
 
 	private static final BEGIN: String = '<!-- docs-gen:begin part -->';
 	private static final END: String = '<!-- docs-gen:end part -->';

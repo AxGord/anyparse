@@ -49,8 +49,7 @@ typedef ReceiverJudgement = { final nominal: Null<String>; final verdict: Receiv
  * what makes the spliced receiver postfix-safe: no other expression ever resolves, so none needs parentheses. Every
  * rule that spells an extension call (`prefer-static-extension`, `prefer-helper`) asks here.
  */
-@:nullSafety(Strict)
-final class ReceiverShadow {
+@:nullSafety(Strict) final class ReceiverShadow {
 
 	/** The typing context of `file`: the declared types and the chain context are built once per file. */
 	public static function typingOf(

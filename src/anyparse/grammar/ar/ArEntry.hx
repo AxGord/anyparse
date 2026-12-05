@@ -11,8 +11,7 @@ package anyparse.grammar.ar;
  * field. Entries are 2-byte aligned — an odd-length payload is
  * followed by a single `\n` padding byte.
  */
-@:align(2)
-typedef ArEntry = {
+@:align(2) typedef ArEntry = {
 
 	/** File name (16 bytes). `/`-terminated for short names, space-padded. */
 	@:bin(16)

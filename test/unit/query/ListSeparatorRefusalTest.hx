@@ -13,8 +13,7 @@ using StringTools;
  * The element and parameter inserts ask the grammar's `Constructs` for the token that separates a list's items; a grammar
  * that builds none gets a refusal naming it, never a `,` the op spelled itself. A list with no separator never asks.
  */
-@:nullSafety(Strict)
-class ListSeparatorRefusalTest extends Test {
+@:nullSafety(Strict) class ListSeparatorRefusalTest extends Test {
 
 	private static final ARRAY: String = 'class C {\n\tfunction f():Void {\n\t\tvar a = [1, 2];\n\t}\n}\n';
 	private static final BLOCK: String = 'class C {\n\tfunction f():Void {\n\t\ta();\n\t\tb();\n\t}\n}\n';

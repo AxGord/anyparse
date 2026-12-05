@@ -16,8 +16,7 @@ import unit.cli.CliFixture;
  * counts for its type, a wildcard for its package, an import of anything outside the scope or inside one
  * package (type) for nothing, and an ambient import file for each package it reaches.
  */
-@:nullSafety(Strict)
-class ImportGraphTest extends Test {
+@:nullSafety(Strict) class ImportGraphTest extends Test {
 
 	/** `GraphFixture` plus a package importing by wildcard, by static field and from outside the scope. */
 	private static final FILES: Array<{ file: String, source: String }> = GraphFixture.FILES.concat([{

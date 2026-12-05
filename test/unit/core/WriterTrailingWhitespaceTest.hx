@@ -35,8 +35,7 @@ using StringTools;
  * are the end-to-end repro — each is one of the four leaves, and each
  * reproduces on the pre-fix engine.
  */
-@:nullSafety(Strict)
-class WriterTrailingWhitespaceTest extends Test {
+@:nullSafety(Strict) class WriterTrailingWhitespaceTest extends Test {
 
 	/**
 	 * Pony's `ternaryExpression` cascade with its rule flipped from

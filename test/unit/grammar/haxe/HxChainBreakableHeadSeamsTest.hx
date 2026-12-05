@@ -7,8 +7,7 @@ import utest.Test;
  * An overwide method chain whose head is breakable (array literal, call, comprehension) breaks at its seams when the head
  * fits flat with the first link, instead of letting the head's own wrap take the line and gluing the tail to its closing bracket.
  */
-@:nullSafety(Strict)
-final class HxChainBreakableHeadSeamsTest extends Test {
+@:nullSafety(Strict) final class HxChainBreakableHeadSeamsTest extends Test {
 
 	/** Tab indent, 140 columns; array and call cascades whose overflow answer wraps the brackets. */
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,'

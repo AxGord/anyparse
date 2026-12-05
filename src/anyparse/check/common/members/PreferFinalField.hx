@@ -111,8 +111,7 @@ import anyparse.query.TypeInfoProvider;
  * initializer case (which that constructor write would bail anyway), and gated by the
  * same confinement and abstract-mutability checks.
  */
-@:nullSafety(Strict)
-final class PreferFinalField extends RuleBase implements RiskyFix implements OracleRelaxable {
+@:nullSafety(Strict) final class PreferFinalField extends RuleBase implements RiskyFix implements OracleRelaxable {
 
 	/** Whether a compiler oracle verifies the fix, which is what admits a macro-built owner's edit. */
 	private var _oracleRelaxed: Bool = false;

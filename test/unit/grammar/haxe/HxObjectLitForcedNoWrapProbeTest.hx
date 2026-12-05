@@ -19,8 +19,7 @@ using StringTools;
  * `noWrap` and the literal went flat past the limit, a comprehension's filter body 150 columns wide at 160. The forced
  * path now keeps the probe, so the first write is the fixed point.
  */
-@:nullSafety(Strict)
-final class HxObjectLitForcedNoWrapProbeTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitForcedNoWrapProbeTest extends Test {
 
 	/** Columns a tab occupies under the compiled defaults. */
 	private static inline final TAB_WIDTH: Int = 4;

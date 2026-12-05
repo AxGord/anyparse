@@ -87,8 +87,7 @@ typedef PlacedEdit = { final at: Int; final length: Int; final covered: Map<Stri
  * cheaper still: it reads one edit's own span and text, so it needs neither the splice nor a lex,
  * and an undeclared edit set pays one length test.
  */
-@:nullSafety(Strict)
-final class CommentOwnerGuard {
+@:nullSafety(Strict) final class CommentOwnerGuard {
 
 	/**
 	 * The refusal message for the first pair of comment blocks `edits` would weld together, or

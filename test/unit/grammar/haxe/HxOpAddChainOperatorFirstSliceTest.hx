@@ -18,8 +18,7 @@ import utest.Test;
  * Identifiers and string contents are synthetic, length-preserving
  * renames of the reported client site.
  */
-@:nullSafety(Strict)
-final class HxOpAddChainOperatorFirstSliceTest extends Test {
+@:nullSafety(Strict) final class HxOpAddChainOperatorFirstSliceTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

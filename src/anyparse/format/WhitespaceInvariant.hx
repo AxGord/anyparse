@@ -26,8 +26,7 @@ private enum abstract Zone(Int) {
 }
 
 /** The `Zone` of each byte of one source. */
-@:nullSafety(Strict)
-private final class ZoneMap {
+@:nullSafety(Strict) private final class ZoneMap {
 
 	private final _zones: Array<Zone>;
 
@@ -84,8 +83,7 @@ private final class ZoneMap {
  * Pure and grammar-agnostic: whitespace is not a property of any one language,
  * and what a comment or a literal is arrives as the caller's `InertScan`.
  */
-@:nullSafety(Strict)
-final class WhitespaceInvariant {
+@:nullSafety(Strict) final class WhitespaceInvariant {
 
 	/** Non-whitespace characters quoted on each side of a divergence report. */
 	private static inline final WINDOW: Int = 48;

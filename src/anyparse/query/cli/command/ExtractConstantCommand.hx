@@ -14,8 +14,7 @@ import sys.FileSystem;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class ExtractConstantCommand implements CliCommand {
+@:nullSafety(Strict) final class ExtractConstantCommand implements CliCommand {
 
 	private static inline final SHORT_LITERAL_LEN: Int = 4;
 

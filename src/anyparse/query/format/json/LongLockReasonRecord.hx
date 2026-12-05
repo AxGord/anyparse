@@ -8,10 +8,7 @@ import anyparse.grammar.json.JValue;
  * a blind one adds the calls the graph resolves to nothing. `via` is a raw value because it has three states — absent
  * with no call, `null` for a call that blocks other than by a lock, the lock otherwise.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LongLockReasonRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LongLockReasonRecord = {
 
 	var file: String;
 

@@ -18,8 +18,7 @@ using StringTools;
  * A function stored into a `dynamic` member runs where that member runs (`deriveStoredCalls`): those edges join the graph
  * the contexts are solved over.
  */
-@:nullSafety(Strict)
-final class ThreadContexts {
+@:nullSafety(Strict) final class ThreadContexts {
 
 	/** Each function's contexts. */
 	public final states: ThreadStates;

@@ -6,8 +6,7 @@ import anyparse.query.MemberWriteScan;
  * `MemberWriteScan.writtenInRange` reads its candidates as word tokens of the code: a write inside an interpolation hole
  * is one, and an assignment spelled in a string's text or in a comment is none.
  */
-@:nullSafety(Strict)
-final class MemberWriteScanTokenTest extends Test {
+@:nullSafety(Strict) final class MemberWriteScanTokenTest extends Test {
 
 	/** `cnt++` inside a `${ … }` hole is code, so the field is written. */
 	@:pin('control')

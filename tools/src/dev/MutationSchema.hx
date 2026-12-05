@@ -96,8 +96,7 @@ private enum SchemaShape {
  * nothing executes a switch at compile time, nothing reads the composed text — is the caller's to check: both are
  * answered by the build itself (`tools/mutation-arm.sh`).
  */
-@:nullSafety(Strict)
-final class MutationSchema {
+@:nullSafety(Strict) final class MutationSchema {
 
 	/** The switch every type holding a copy carries, as a private static method. */
 	public static inline final SWITCH: String = '__mutOn';

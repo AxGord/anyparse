@@ -201,8 +201,7 @@ private typedef Site = {
  * annotation-pinned `new Map()` to `[]`, and `unused-import` removes the now-dead
  * `import haxe.ds.IntMap;` — each on its own evidence, at its own fixed-point pass.
  */
-@:nullSafety(Strict)
-final class PreferMapType extends HaxeRule implements RiskyFix implements GroupedFix {
+@:nullSafety(Strict) final class PreferMapType extends HaxeRule implements RiskyFix implements GroupedFix {
 
 	/** The rule's stable identifier — the `apq.json` key and the `--rule` selector. */
 	private static inline final RULE_ID: String = 'prefer-map-type';

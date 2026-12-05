@@ -13,8 +13,7 @@ private typedef LintOutcome = { final hoisted: String; final err: String; }
  * reads the builds an oracle run stored for the same input and hoists exactly what the oracle run did, and one with no
  * such record holds every hoist the implicit tier does not vouch for and says so.
  */
-@:nullSafety(Strict)
-class HoistCommonImportBuildsE2ETest extends Test {
+@:nullSafety(Strict) class HoistCommonImportBuildsE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final HOISTED: String = 'aqq/OneQq.hx:qqz.Zqqwwee,aqq/ThreeQq.hx:qqz.Zqqwwee,aqq/TwoQq.hx:qqz.Zqqwwee';

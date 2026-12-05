@@ -12,9 +12,7 @@ using Lambda;
  * std declares at its toplevel and denotes the path the table maps it to, and every name the std's `StdTypes` module
  * declares is in it.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.StdTypes)
-class StdTypesTest extends Test {
+@:nullSafety(Strict) @:access(anyparse.query.StdTypes) class StdTypesTest extends Test {
 
 	@:pin('guard')
 	public function testEveryToplevelNameIsOneTheStdDeclares(): Void {

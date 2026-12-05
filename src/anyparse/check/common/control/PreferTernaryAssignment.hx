@@ -105,8 +105,7 @@ private typedef Match = {
  * `ifStatementKinds`, `exprStatementKind`, `blockStmtKind` (any unset makes the
  * check a no-op).
  */
-@:nullSafety(Strict)
-final class PreferTernaryAssignment extends RuleBase implements ConfigAware implements QuotationAware {
+@:nullSafety(Strict) final class PreferTernaryAssignment extends RuleBase implements ConfigAware implements QuotationAware {
 
 	/** The finding message for the decl arm (a declaration and the one-branch `if` after it). */
 	private static final DECL_MESSAGE: String =

@@ -24,8 +24,7 @@ import unit.miniblockstrict.MiniBlockStrictWriter;
  * mechanism unblocks `HxControlFlowSliceTest.testEmptyStatementDoubled`
  * and `testEmptyStatementAfterBlock`.
  */
-@:nullSafety(Strict)
-class StarSepStartsElementTest extends Test {
+@:nullSafety(Strict) class StarSepStartsElementTest extends Test {
 
 	public function new(): Void {
 		super();

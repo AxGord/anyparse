@@ -34,8 +34,7 @@ typedef TypedFactsStored = { var digest: String; var ridden: TypedFactsRidden; }
  * fingerprint hashed; read only under the fingerprint the input hashes to now. A report-mode fast path with the verdict cache's
  * holes (`OracleCache`), never asked by a `--fix` run; nothing is kept in the process.
  */
-@:nullSafety(Strict)
-final class TypedFactsCache {
+@:nullSafety(Strict) final class TypedFactsCache {
 
 	/** The scheme tag in every record: bump it and every stored record misses. */
 	private static final FORMAT_TAG: String = 'apq-typed-facts v1';

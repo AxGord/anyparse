@@ -9,8 +9,7 @@ import utest.Test;
  * position (the tail of a case of a value `switch`, a block that is a variable's value) keeps the expression
  * knobs' layout, and so does an expression `if` nothing marks as a statement.
  */
-@:nullSafety(Strict)
-final class HxIfElseLadderStatementPositionTest extends Test {
+@:nullSafety(Strict) final class HxIfElseLadderStatementPositionTest extends Test {
 
 	private static final FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"ifBody": "fitLine", "elseBody": "fitLine", "fitLineIfWithElse": true}}';

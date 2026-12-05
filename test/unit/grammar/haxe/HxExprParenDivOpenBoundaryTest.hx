@@ -15,8 +15,7 @@ using StringTools;
  * Of several paren operands on one overflowing line, the one whose span crosses the limit opens: a later paren-open
  * probe is a break point of the line, so a leading paren that fits up to it stays glued. Identifiers are synthetic.
  */
-@:nullSafety(Strict)
-final class HxExprParenDivOpenBoundaryTest extends Test {
+@:nullSafety(Strict) final class HxExprParenDivOpenBoundaryTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

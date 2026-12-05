@@ -39,8 +39,7 @@ private typedef SourceFile = { var file: String; var source: String; };
  * findings against are still written shorthand (`{app:String, debug:Bool}`,
  * `{d:EventDispatcher, n:String}`, `{min:Time, max:Time}`).
  */
-@:nullSafety(Strict)
-class StructuralConformanceProofTest extends Test {
+@:nullSafety(Strict) class StructuralConformanceProofTest extends Test {
 
 	/** The one-member structure most fixtures here pin against. */
 	private static final S_INT: SourceFile = { file: 'S.hx', source: 'typedef S = { x:Int }' };

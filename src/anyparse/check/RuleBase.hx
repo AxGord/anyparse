@@ -8,8 +8,7 @@ import anyparse.check.LintConfig.ConfigNote;
  * constructor, so a rule that names no category does not compile. `run` and `fix` stay the subclass's own `Check`
  * implementation; the marker interfaces (`DefaultOff`, `RiskyFix`, …) are still declared by the rule itself.
  */
-@:nullSafety(Strict)
-abstract class RuleBase implements Check implements ConfigNoting {
+@:nullSafety(Strict) abstract class RuleBase implements Check implements ConfigNoting {
 
 	private final _id: String;
 	private final _description: String;

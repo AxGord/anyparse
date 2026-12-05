@@ -26,8 +26,7 @@ import utest.Test;
  * limit stays flat, and the else-if tail past the body hardline stays
  * invisible to the probe (see the else-if guard below).
  */
-@:nullSafety(Strict)
-final class HxCondPlainCallLeadingBreakSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondPlainCallLeadingBreakSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

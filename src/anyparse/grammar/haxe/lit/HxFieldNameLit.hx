@@ -29,6 +29,4 @@ package anyparse.grammar.haxe.lit;
  * `from String to String` keeps existing call-site literals and the
  * ~20 `FieldAccess(o, f)` test pattern-matches compiling without casts.
  */
-@:re("\\$?[A-Za-z_][A-Za-z0-9_]*")
-@:rawString
-abstract HxFieldNameLit(String) from String to String {}
+@:re("\\$?[A-Za-z_][A-Za-z0-9_]*") @:rawString abstract HxFieldNameLit(String) from String to String {}

@@ -20,8 +20,7 @@ import utest.Test;
  * (`{…} + tail`). Control: a short all-flat ternary stays inline. A multi-line
  * literal here holds more fields than the wrap rules let share a line, so it breaks by them.
  */
-@:nullSafety(Strict)
-final class HxTernaryCollectionHugSliceTest extends Test {
+@:nullSafety(Strict) final class HxTernaryCollectionHugSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);

@@ -3,8 +3,7 @@ package unit.query;
 import anyparse.query.Glob;
 
 /** `Glob.covers`: whether a configured path pattern selects a file, directly or through a directory above it. */
-@:nullSafety(Strict)
-final class GlobCoversTest extends Test {
+@:nullSafety(Strict) final class GlobCoversTest extends Test {
 
 	/** A spec naming a file or a directory covers it and everything beneath, and nothing that merely shares a prefix. */
 	@:pin('control')

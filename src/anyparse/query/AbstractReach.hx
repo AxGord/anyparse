@@ -33,8 +33,7 @@ typedef SignatureWords = {
  * closure that only grows: the words the entered code spells (`add`), the members it reads (`read`), and, settled on
  * demand (`settle`), the signatures those reach and the declarations of the types found.
  */
-@:nullSafety(Strict)
-final class AbstractReach {
+@:nullSafety(Strict) final class AbstractReach {
 
 	/** Every word found: a type name among them is visible. */
 	public final found: Map<String, Bool> = [];

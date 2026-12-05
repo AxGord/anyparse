@@ -38,5 +38,4 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * the region. Disjoint from `CondSpliceBlockClose`, which is dispatched later and whose
  * regions leave their re-opened block unclosed.
  */
-@:peg
-typedef HxCondSpliceBlockTail = { var raw: HxCondBlockTailRaw; var body: HxStatement; var endKw: HxCondEndLit; }
+@:peg typedef HxCondSpliceBlockTail = { var raw: HxCondBlockTailRaw; var body: HxStatement; var endKw: HxCondEndLit; }

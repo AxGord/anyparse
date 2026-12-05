@@ -11,8 +11,7 @@ import haxe.io.Path;
  * A leased command's `timeout` counts from its lease's grant, not from the start of the `wf-run` that waits for it: a wait
  * longer than the bound is a queue, not a wedge, while a command that runs past its bound once granted is still killed.
  */
-@:nullSafety(Strict)
-final class LeaseWaitTest extends Test {
+@:nullSafety(Strict) final class LeaseWaitTest extends Test {
 
 	/** The bound each command here names: shorter than the lease wait, far longer than the quick command. */
 	private static inline final BOUND: Int = 2000;

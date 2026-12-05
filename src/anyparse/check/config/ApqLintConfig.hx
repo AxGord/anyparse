@@ -54,10 +54,7 @@ import anyparse.grammar.json.JValue;
  * owners, why}`, read by `OwnedTypesDeclaration` into `TypeOwnership` for the `owned-types` rule. Raw `JValue`
  * entries for the reason `frameworks` has them: a typo in one entry degrades that entry, not the document.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ApqLintConfig = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ApqLintConfig = {
 
 	@:optional
 	var inherit: Bool;

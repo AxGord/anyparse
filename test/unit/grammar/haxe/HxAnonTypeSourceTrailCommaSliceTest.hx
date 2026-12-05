@@ -19,8 +19,7 @@ import utest.Test;
  * slot exists only on the trivia pair, so the plain writer still emits `{> A, > B}` without the mandatory comma;
  * `apq fmt` and every writer-emit op run the trivia pipeline, which is what this slice fixes.
  */
-@:nullSafety(Strict)
-final class HxAnonTypeSourceTrailCommaSliceTest extends Test {
+@:nullSafety(Strict) final class HxAnonTypeSourceTrailCommaSliceTest extends Test {
 
 	public function new(): Void {
 		super();

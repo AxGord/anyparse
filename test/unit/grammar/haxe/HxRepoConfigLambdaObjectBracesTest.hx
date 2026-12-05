@@ -12,8 +12,7 @@ import sys.io.File;
  * value or a call argument: the config states `arrowBodyOpenPad` outright, so the layout
  * holds whatever the default of that key is.
  */
-@:nullSafety(Strict)
-final class HxRepoConfigLambdaObjectBracesTest extends Test {
+@:nullSafety(Strict) final class HxRepoConfigLambdaObjectBracesTest extends Test {
 
 	public function new(): Void {
 		super();

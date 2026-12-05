@@ -1,10 +1,7 @@
 package dev;
 
 /** The event a hook reads on its standard input, as far as the developer tools read or send it. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef HookPayload = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef HookPayload = {
 
 	@:key('session_id')
 	@:optional

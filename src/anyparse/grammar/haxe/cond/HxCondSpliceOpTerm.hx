@@ -22,8 +22,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `HxCondSpliceOpExpr.terms` rolls the last, operator-less operand
  * back so the `#end` is still there for the field after it.
  */
-@:peg
-typedef HxCondSpliceOpTerm = {
+@:peg typedef HxCondSpliceOpTerm = {
 
 	@:fmt(atomOperand)
 	var operand: HxExpr;

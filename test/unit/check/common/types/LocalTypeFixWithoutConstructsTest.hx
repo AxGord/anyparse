@@ -8,8 +8,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The fix annotating a local asks the grammar's `Constructs` for the declared type; a grammar that declares none gets no
  * edit, and the finding says why, instead of an annotation the rule spelled itself.
  */
-@:nullSafety(Strict)
-class LocalTypeFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class LocalTypeFixWithoutConstructsTest extends Test {
 
 	/** Under the real grammar the local gets its type; under a grammar that declares no variable type, no edit and a reason. */
 	@:pin('control')

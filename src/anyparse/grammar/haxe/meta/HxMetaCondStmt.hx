@@ -34,5 +34,4 @@ import anyparse.grammar.haxe.cond.HxCondSpliceClosedRegion;
  * `#end` becomes its own `EmptyStmt` and round-trips, whereas
  * `@:trailOpt(';')` made the writer invent one (as on the `return` twin).
  */
-@:peg
-typedef HxMetaCondStmt = { var meta: HxMetadata; var region: HxCondSpliceClosedRegion; };
+@:peg typedef HxMetaCondStmt = { var meta: HxMetadata; var region: HxCondSpliceClosedRegion; };

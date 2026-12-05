@@ -17,8 +17,7 @@ using Lambda;
  * that branch and answers "no evidence", never "no", so a wider resolution scope can only ever add
  * findings.
  */
-@:nullSafety(Strict)
-final class TypeTraits {
+@:nullSafety(Strict) final class TypeTraits {
 
 	/** The macro-API spellings through which a builder tells a `final` field or a property from a plain `var`. */
 	private static final FINALITY_READS: EReg = ~/\b(AFinal|isFinal|AccFinal|FProp)\b/;

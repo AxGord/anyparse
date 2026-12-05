@@ -1,10 +1,7 @@
 package testkit;
 
 /** An `OracleGenerate` as a `TestChild` role reads it from its input file. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ChildOracleGenerate = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ChildOracleGenerate = {
 
 	var command: String;
 	var root: String;

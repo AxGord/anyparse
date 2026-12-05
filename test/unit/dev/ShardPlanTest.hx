@@ -26,8 +26,7 @@ using Lambda;
  * one is (correctly) refused; `runnerWithout` is the one that leaves a pinned
  * class out on purpose.
  */
-@:nullSafety(Strict)
-class ShardPlanTest extends Test {
+@:nullSafety(Strict) class ShardPlanTest extends Test {
 
 	/** A floor the real runner cannot fall under without something being very wrong. */
 	private static inline final MIN_REAL_REGISTRATIONS: Int = 500;

@@ -16,8 +16,7 @@ using Lambda;
  * Parsed options for `apq blast` — `lang`, `flat`, `limit`, `showAll`, the symbol `name`, and
  * `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef BlastOpts = {
+@:nullSafety(Strict) typedef BlastOpts = {
 	var lang: String;
 	var flat: Bool;
 	var limit: Int;
@@ -36,8 +35,7 @@ typedef BlastOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class BlastCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class BlastCommand implements CliCommand implements LeadingQuery {
 
 	private static inline final HEUR_DEFAULT_CAP: Int = 20;
 

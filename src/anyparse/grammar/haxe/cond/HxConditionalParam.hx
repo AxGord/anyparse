@@ -41,8 +41,7 @@ import anyparse.grammar.haxe.decl.HxParam;
  * because termination is undefined without either `blockEnded(...)` or per-element `sepAfter`
  * capture; without any sep a comma-separated `#else` body fail-rewound after its first param.
  */
-@:peg
-typedef HxConditionalParam = {
+@:peg typedef HxConditionalParam = {
 
 	var cond: HxPpCondLit;
 

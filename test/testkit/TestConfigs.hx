@@ -11,8 +11,7 @@ import anyparse.query.OracleProvider;
  * Config reads for a test that asserts on the configuration, not on its diagnostics: each collects the notes and
  * says them through `ConfigNotes.warn`, as a caller with no ledger must, so none is dropped.
  */
-@:nullSafety(Strict)
-final class TestConfigs {
+@:nullSafety(Strict) final class TestConfigs {
 
 	/** `LintConfig.discover` of `path`. */
 	public static function discover(path: String): LintConfig {

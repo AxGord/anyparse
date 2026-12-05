@@ -26,8 +26,7 @@ using StringTools;
  * capability; the non-nodejs arms fall back to exit codes plus the
  * target-agnostic `Text.render` twin.
  */
-@:nullSafety(Strict)
-class ApqAstTypeRefsCliTest extends Test {
+@:nullSafety(Strict) class ApqAstTypeRefsCliTest extends Test {
 
 	private static final MIXED_SOURCE: String =
 		'class C { var a: Int; final b: Map<String, Foo>; function f(p: haxe.io.Bytes): Null<Bar> return null; }';

@@ -15,8 +15,7 @@ using StringTools;
  * `-D analyzer-optimize`, the typecheck leaf `Binaries.checkOf` names carries the same flags without it, and `apq.json`
  * declares the typecheck leaf to the oracle, never the build leaf.
  */
-@:nullSafety(Strict)
-final class BuildFlagsTest extends Test {
+@:nullSafety(Strict) final class BuildFlagsTest extends Test {
 
 	/** The line that makes a typecheck leaf write nothing, whoever runs it by hand. */
 	private static final TYPECHECK_ONLY: String = '--no-output';

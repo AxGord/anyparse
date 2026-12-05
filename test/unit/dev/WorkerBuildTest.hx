@@ -10,8 +10,7 @@ import sys.io.File;
  * `dev worker-build`'s refusals, each before anything is built: no workdir, an empty one, an unknown target. The build
  * itself and the shared-`bin/` guard are proven against the shell twin by running both.
  */
-@:nullSafety(Strict)
-final class WorkerBuildTest extends Test {
+@:nullSafety(Strict) final class WorkerBuildTest extends Test {
 
 	public function testACommandLineItCannotBuildFromIsRefused(): Void {
 		TempDir.with(dir -> {

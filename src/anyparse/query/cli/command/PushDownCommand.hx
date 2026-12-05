@@ -7,8 +7,7 @@ package anyparse.query.cli.command;
  * both share `PullUpCommand.runInheritanceMove`, which is the same edit read the
  * other way round.
  */
-@:nullSafety(Strict)
-final class PushDownCommand implements CliCommand {
+@:nullSafety(Strict) final class PushDownCommand implements CliCommand {
 
 	public function new() {}
 

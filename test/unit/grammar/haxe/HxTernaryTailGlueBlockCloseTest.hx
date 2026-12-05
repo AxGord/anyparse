@@ -11,8 +11,7 @@ import utest.Test;
  * tail, a call or two-step field branch, a nested ternary, a condition that does not end in a closer, a construct that
  * fits on one line, a closing line past the limit. An `if` condition and an unset key are untouched.
  */
-@:nullSafety(Strict)
-final class HxTernaryTailGlueBlockCloseTest extends Test {
+@:nullSafety(Strict) final class HxTernaryTailGlueBlockCloseTest extends Test {
 
 	/** A lambda whose body does not fit one line. */
 	private static final LAMBDA: String = 'x -> x > 0 && k.length > x && k.charCodeAt(x) == 32 && k.charCodeAt(x) == 33';

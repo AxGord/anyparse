@@ -4,8 +4,7 @@ package unit.check.haxe.facts;
  * A build that defines `nodejs` still gets compiler facts: the hook's own modules compile in the macro
  * context, where the js package is not reachable even though the build says nodejs.
  */
-@:nullSafety(Strict)
-class TypedFactsNodejsDefineTest extends Test {
+@:nullSafety(Strict) class TypedFactsNodejsDefineTest extends Test {
 
 	@:pin('control')
 	@:killer('M-FILE-IDENTITY-NODE-GUARD-LOSES-MACRO')

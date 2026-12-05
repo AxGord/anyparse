@@ -67,8 +67,7 @@ private typedef Seams = {
  * `RefShape.scopeKinds` plus the widened binding-kind set `ScopeFrames.bindingKinds` assembles. Any unset seam →
  * no-op.
  */
-@:nullSafety(Strict)
-final class UnnecessaryBlock extends RuleBase {
+@:nullSafety(Strict) final class UnnecessaryBlock extends RuleBase {
 
 	public function new() {
 		super('unnecessary-block', 'a bare { } statement block that adds a scope its statements do not need', RuleCategory.Expressions);

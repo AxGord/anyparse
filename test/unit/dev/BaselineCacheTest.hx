@@ -14,8 +14,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev.BaselineCache`: which `--baseline` run may reuse a kept baseline, and that a reused one carries nothing tree-bound. */
-@:nullSafety(Strict)
-final class BaselineCacheTest extends Test {
+@:nullSafety(Strict) final class BaselineCacheTest extends Test {
 
 	/** Every part of what a baseline measures moves the key; the corpus tree is not one of them, the suite is read by the gate. */
 	@:pin('guard')

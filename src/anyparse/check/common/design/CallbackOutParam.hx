@@ -90,8 +90,7 @@ private typedef Uses = {
  * under a null test, with the field admitting null, when a branch or an earlier exit may skip the function's call. Any other
  * case is reported with the reason and left as written.
  */
-@:nullSafety(Strict)
-final class CallbackOutParam extends RuleBase implements RiskyArm implements DefaultOff {
+@:nullSafety(Strict) final class CallbackOutParam extends RuleBase implements RiskyArm implements DefaultOff {
 
 	/** Why a run with no complete project index folds nothing. */
 	public static final NO_PROJECT: String =

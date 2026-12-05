@@ -5,8 +5,7 @@ package anyparse.runtime;
  * for numbers and strings. Lives in `anyparse.runtime` for the reason `CommonPrefix` does: the check and query layers
  * both reach down to it.
  */
-@:nullSafety(Strict)
-final class SameItems {
+@:nullSafety(Strict) final class SameItems {
 
 	public static function of<T>(a: Array<T>, b: Array<T>): Bool {
 		if (a.length != b.length) return false;

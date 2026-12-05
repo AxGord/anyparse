@@ -18,8 +18,7 @@ using StringTools;
  * (`BodyAllman.tailBreak`); the next write read the literal multi-line, moved `{` to its own line and cuddled the
  * bracket. This shape is the whole `thr` harness family (a config with object literal and array width rules).
  */
-@:nullSafety(Strict)
-final class HxObjectLitLineLengthRuleFixedPointTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitLineLengthRuleFixedPointTest extends Test {
 
 	/** Columns a tab occupies under the config here. */
 	private static inline final TAB_WIDTH: Int = 4;

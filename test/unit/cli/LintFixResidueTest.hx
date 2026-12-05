@@ -105,8 +105,7 @@ private class Mention implements Check {
  * reports, and that finding sits on a line the run changed — named on stderr and answered with `EXIT_RESIDUE`, apart
  * from a finding the original text already held.
  */
-@:nullSafety(Strict)
-class LintFixResidueTest extends Test {
+@:nullSafety(Strict) class LintFixResidueTest extends Test {
 
 	/** `pick` holds an `if`/`return` pair the safe fix folds into the guard ternary; `old` already is that ternary. */
 	private static final SOURCE: String = 'class V {\n\n\tpublic static function pick(a:Null<Int>, b:Int):Int {\n'

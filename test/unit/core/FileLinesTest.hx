@@ -10,8 +10,7 @@ using StringTools;
  * `FileLines` hands out a file's lines as `split('\n')` cuts its text, a line longer than the chunk it reads at a time and
  * a character cut by a chunk's edge included, and hashes the file as `ContentHash` hashes its text.
  */
-@:nullSafety(Strict)
-class FileLinesTest extends Test {
+@:nullSafety(Strict) class FileLinesTest extends Test {
 
 	/** The size of the chunk `FileLines` reads at a time, which the fixture's long lines and cut character straddle. */
 	private static inline final CHUNK: Int = 1 << 20;

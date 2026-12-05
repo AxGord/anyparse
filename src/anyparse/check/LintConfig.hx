@@ -153,8 +153,7 @@ typedef ConfigNote = {
  * macro-generated `ApqLintConfigParser` — the same typed route `hxformat.json`
  * and `checkstyle.json` take.
  */
-@:nullSafety(Strict)
-final class LintConfig {
+@:nullSafety(Strict) final class LintConfig {
 
 	/**
 	 * The `RunLedger` topic of the keys already diagnosed — a config path for `discover`'s own per-file lines, a

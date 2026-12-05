@@ -14,8 +14,7 @@ import anyparse.query.CanonicalEdit;
  * is closed by the `;` after its `#end`, which the parent's span owns. A fix that moves the region
  * without it emits `Missing ;` at the next statement; `empty-statement` deleting it does the same.
  */
-@:nullSafety(Strict)
-final class RegionTerminatorFixTest extends Test {
+@:nullSafety(Strict) final class RegionTerminatorFixTest extends Test {
 
 	private static final REGION: String = '#if d p() #else q() #end';
 

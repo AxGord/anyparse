@@ -86,8 +86,7 @@ private typedef Splice = { span: Span, text: String };
  * the whole-file re-parse is that gate — so it works for any list-shaped
  * slot, including ones not foreseen here.
  */
-@:nullSafety(Strict)
-final class AddElement {
+@:nullSafety(Strict) final class AddElement {
 
 	/** The refusal of an empty element text, which every insert mode shares. */
 	private static final EMPTY_ELEMENT: String = 'add-element requires a non-empty element text';

@@ -7,5 +7,4 @@ package anyparse.grammar.mermaid;
  * The class body is empty on purpose: every member is contributed by the macro.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.mermaid.MmdFlowchart))
-@:nullSafety(Strict)
-class MermaidParser {}
+@:nullSafety(Strict) class MermaidParser {}

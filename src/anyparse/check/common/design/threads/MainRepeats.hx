@@ -75,8 +75,7 @@ private typedef ClimbWalk = {
  * come from a thread this walk does not count — the client's `TaskPool` runs every pending task in one frame; one that ends
  * at a function nothing the graph resolves runs, but the entry point, says so (`MainClimb.assumed`).
  */
-@:nullSafety(Strict)
-final class MainRepeats {
+@:nullSafety(Strict) final class MainRepeats {
 
 	private final _graph: CallGraph;
 	private final _repetition: CallRepetition;

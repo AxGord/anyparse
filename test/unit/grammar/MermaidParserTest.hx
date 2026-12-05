@@ -29,8 +29,7 @@ import utest.Test;
  * `MermaidParser` / `MermaidWriter` on each flowchart construct: the AST a statement parses to,
  * compared by value against one built by hand, and the canonical text the writer gives back.
  */
-@:nullSafety(Strict)
-class MermaidParserTest extends Test {
+@:nullSafety(Strict) class MermaidParserTest extends Test {
 
 	/** The header keyword with and without a direction, the arrow directions, and a `;` after it. */
 	public function testHeaders(): Void {

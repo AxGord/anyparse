@@ -20,8 +20,7 @@ private typedef Run = { final status: Null<Int>; final stdout: String; final std
  * nothing. The `guard` half runs the built launcher as a process — output, exit status, stack positions, concurrent
  * writers — and passes without a word where no launcher is built.
  */
-@:nullSafety(Strict)
-final class CodeCacheLauncherTest extends Test {
+@:nullSafety(Strict) final class CodeCacheLauncherTest extends Test {
 
 	/** The global a probe engine assigns at its top level. */
 	private static inline final PROBE: String = '__apqCodeCacheProbe';

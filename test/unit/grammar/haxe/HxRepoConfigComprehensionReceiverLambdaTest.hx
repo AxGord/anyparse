@@ -11,8 +11,7 @@ import sys.io.File;
  * receiver of a call whose sole argument is an arrow lambda stays on one line: the lambda's body takes the next line
  * after the arrow instead of the comprehension opening its brackets.
  */
-@:nullSafety(Strict)
-final class HxRepoConfigComprehensionReceiverLambdaTest extends Test {
+@:nullSafety(Strict) final class HxRepoConfigComprehensionReceiverLambdaTest extends Test {
 
 	public function new(): Void {
 		super();

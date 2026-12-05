@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** A link, with its pipe label when written (`-->|yes|`). */
-@:peg
-typedef MmdArrow = {
+@:peg typedef MmdArrow = {
 
 	var link: MmdLinkLit;
 

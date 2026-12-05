@@ -25,8 +25,7 @@ import anyparse.query.SymbolIndex;
  * `fix` deletes every duplicate occurrence, keeping the first; the caller batches
  * the deletions into one whole-file canonicalize.
  */
-@:nullSafety(Strict)
-final class DuplicateImport extends RuleBase {
+@:nullSafety(Strict) final class DuplicateImport extends RuleBase {
 
 	public function new() {
 		super('duplicate-import', 'an import declared more than once in the same file', RuleCategory.Imports);

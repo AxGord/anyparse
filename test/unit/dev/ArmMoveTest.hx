@@ -18,8 +18,7 @@ using Lambda;
  * A module relocation over a scratch copy of the REAL arm registry: the record leaves its package's document for the one of
  * the new package, the directory still reads, and the arm's cut still finds its member in the relocated module.
  */
-@:nullSafety(Strict)
-final class ArmMoveTest extends Test {
+@:nullSafety(Strict) final class ArmMoveTest extends Test {
 
 	private static final ARM: String = 'M-TAILMERGE-NORM-ONLY';
 

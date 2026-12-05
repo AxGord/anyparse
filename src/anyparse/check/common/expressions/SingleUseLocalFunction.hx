@@ -86,8 +86,7 @@ private typedef FnParts = { final params: Array<Span>; final hint: Null<QueryNod
  *
  * Nothing that fails a gate is reported: every finding is fixable.
  */
-@:nullSafety(Strict)
-final class SingleUseLocalFunction extends RuleBase {
+@:nullSafety(Strict) final class SingleUseLocalFunction extends RuleBase {
 
 	private static inline final RULE_ID: String = 'single-use-local-function';
 	private static final MSG: String = 'this local function is used once, as a value — write it as a lambda there';

@@ -33,8 +33,7 @@ private typedef Expansion = { text: String, holes: Array<Span> };
  *
  * The source is never mutated; the caller decides whether to write the result.
  */
-@:nullSafety(Strict)
-final class Rewrite {
+@:nullSafety(Strict) final class Rewrite {
 
 	private static final STAR_REFUSAL: String = 'rewrite: the pattern contains `...`, which matches a run of children but binds nothing, '
 		+ 'so the replacement cannot name them and they would be dropped — use `apq search` to '

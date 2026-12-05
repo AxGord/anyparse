@@ -91,8 +91,7 @@ using Lambda;
  * process-scoped state invariant 1 exists to keep out of this layer, whatever
  * the current implementations happen to do.
  */
-@:nullSafety(Strict)
-final class CliRegistry {
+@:nullSafety(Strict) final class CliRegistry {
 
 	/**
 	 * Column the `apq --help` listing indents a command's summary to, counted

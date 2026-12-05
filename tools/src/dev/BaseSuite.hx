@@ -34,8 +34,7 @@ enum BaseRead {
  * measures it as a branch of its own beside its suite (`plan`, `branch`), and its rows wait for that branch instead of
  * measuring it behind their own; a `--baseline` run measures none of it, so a gate that never compares with the suite never pays for it.
  */
-@:nullSafety(Strict)
-final class BaseSuite {
+@:nullSafety(Strict) final class BaseSuite {
 
 	/** The announcement of a base branch still to leave its reading: the run's id; lifted when the branch has left it or why not. */
 	public static inline final PENDING: String = 'suite-base.pending';

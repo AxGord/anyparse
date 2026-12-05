@@ -27,8 +27,7 @@ import anyparse.query.cli.CliArgs;
  * batch assertion here would also pass if `--` were merely tolerated and
  * ignored, provided the first positional happened to be the one under test.
  */
-@:nullSafety(Strict)
-class ApqBatchQueryCliTest extends Test {
+@:nullSafety(Strict) class ApqBatchQueryCliTest extends Test {
 
 	/** Two types and two members, so a batch of two queries has two distinct answers. */
 	private static final FIXTURE: String = 'class Alpha {\n\tpublic static function alphaOne(): Int {\n\t\treturn 1;\n\t}\n}\n\n'

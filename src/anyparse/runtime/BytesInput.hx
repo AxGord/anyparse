@@ -10,8 +10,7 @@ import haxe.io.Bytes;
  * and `substring` (UTF-8 decode is identity for bytes 0–127). Raw
  * binary payloads use `bytes` which returns a zero-copy sub-slice.
  */
-@:nullSafety(Strict)
-final class BytesInput implements Input {
+@:nullSafety(Strict) final class BytesInput implements Input {
 
 	public var length(get, never): Int;
 

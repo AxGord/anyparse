@@ -12,8 +12,7 @@ using StringTools;
  * `case a | b, c:` lays out as one chain over both separators (`ElemChainEmit`): a fill packs across `|` and `,`, the
  * `casePattern` location places both, and what follows the last element's chain stays out of its measure.
  */
-@:nullSafety(Strict)
-final class ElemChainEmitTest extends Test {
+@:nullSafety(Strict) final class ElemChainEmitTest extends Test {
 
 	private static final NARROW: String = '{"wrapping": {"maxLineLength": 60}}';
 	private static final WIDTH_40: String = '{"wrapping": {"maxLineLength": 40}}';

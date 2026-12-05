@@ -42,9 +42,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `RefactorSupport.opaqueCondRegionMentioning` walks the parts of an opaque node's span NO
  * CHILD covers, so the `#if`/`#end` bytes and the operator slices stay under the guard.
  */
-@:peg
-@:fmt(fillParts)
-typedef HxCondSpliceOpExpr = {
+@:peg @:fmt(fillParts) typedef HxCondSpliceOpExpr = {
 
 	var cond: HxPpCondLit;
 

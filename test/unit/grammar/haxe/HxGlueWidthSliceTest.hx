@@ -43,8 +43,7 @@ import utest.Test;
  * A glue this probe turns into a break does NOT make its case siblings break,
  * pinned below. The knobs are visible only through `HaxeModuleTriviaParser` / `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxGlueWidthSliceTest extends Test {
+@:nullSafety(Strict) final class HxGlueWidthSliceTest extends Test {
 
 	/**
 	 * A `for` whose body is an `if` statement holding a block — the body's Doc

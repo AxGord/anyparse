@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.types.HxType;
  * the default expression is dropped by the trivia writer, as in the `type` slot and
  * `HxVarDecl.init` (see `HxParamCommentWriteTest`).
  */
-@:peg
-typedef HxLambdaParamBody = {
+@:peg typedef HxLambdaParamBody = {
 
 	var name: HxIdentLit;
 

@@ -14,8 +14,7 @@ using StringTools;
  * `GateReuse`: a land takes a gate's rows over only for the very tree the gate judged, only rows the gate passed, never from
  * a failed gate, and only from the gate's logs beside the worktree that holds the branch.
  */
-@:nullSafety(Strict)
-final class GateReuseTest extends Test {
+@:nullSafety(Strict) final class GateReuseTest extends Test {
 
 	private static final BRANCH: String = 'batch/hxqb-S1';
 

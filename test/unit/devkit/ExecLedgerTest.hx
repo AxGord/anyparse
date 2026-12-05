@@ -9,8 +9,7 @@ import sys.io.File;
  * `devkit.ExecLedger`: a finished row is kept as one line and read back whole, a reading a row has none of stays absent, a
  * line an older tool wrote reads back with the newer readings absent, and the file keeps a bounded tail.
  */
-@:nullSafety(Strict)
-final class ExecLedgerTest extends Test {
+@:nullSafety(Strict) final class ExecLedgerTest extends Test {
 
 	@:pin('control')
 	@:killer('M-EXECLEDGER-READINGS-WRITTEN')

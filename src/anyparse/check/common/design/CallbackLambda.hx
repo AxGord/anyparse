@@ -12,8 +12,7 @@ private typedef LambdaParts = { final param: String; final body: QueryNode; };
  * The one answer to "what does a callback lambda do with its parameter": store it into a local of the function around
  * the call, or hand it (each element of it, under a loop over it) to a method of such a local.
  */
-@:nullSafety(Strict)
-final class CallbackLambda {
+@:nullSafety(Strict) final class CallbackLambda {
 
 	/** Whether `node` is a lambda that only stores its parameter into a local, or only hands it to a method of one. */
 	public static function isSetter(node: QueryNode, seams: CallbackSeams): Bool {

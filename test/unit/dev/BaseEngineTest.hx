@@ -11,8 +11,7 @@ import sys.io.File;
  * `dev.BaseEngine`: a cached engine is reused only while its checksum and its compiler stamp hold, a failed build leaves no
  * entry, and the prune takes only entries unused past the age limit.
  */
-@:nullSafety(Strict)
-final class BaseEngineTest extends Test {
+@:nullSafety(Strict) final class BaseEngineTest extends Test {
 
 	private static inline final MS_PER_DAY: Float = 86400000;
 

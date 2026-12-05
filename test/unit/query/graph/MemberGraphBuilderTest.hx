@@ -11,8 +11,7 @@ import anyparse.query.graph.MemberGraphBuilder;
  * it, sites of one kind between two members counted as one edge, each member nested in its type and the
  * type in its package, the nodes a query asked about focused.
  */
-@:nullSafety(Strict)
-class MemberGraphBuilderTest extends Test {
+@:nullSafety(Strict) class MemberGraphBuilderTest extends Test {
 
 	/** `callees` walks out-edges; the lambda in `step` is no node, its call is `step`'s; two calls are one edge of weight 2. */
 	@:killer('M-GRAPH-LAMBDA-UNFOLDED')

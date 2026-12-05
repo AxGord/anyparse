@@ -5,9 +5,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `dev.GateLint`: a lint report cut short is never saved, cached or compared; it reads as a lint that did not run. */
-@:nullSafety(Strict)
-@:access(dev.GateLint)
-final class LintReportCompleteTest extends Test {
+@:nullSafety(Strict) @:access(dev.GateLint) final class LintReportCompleteTest extends Test {
 
 	private static inline final WHOLE: String = '[{"file":"a/B.hx","rule":"r","line":1}]';
 	private static inline final CUT: String = '[{"file":"a/B.hx","rule":"r","li';

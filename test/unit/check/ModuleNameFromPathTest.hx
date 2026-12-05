@@ -10,8 +10,7 @@ import anyparse.query.CanonicalEdit;
 using StringTools;
 
 /** A `TypeOracle` double answering one type at every position — no compiler, no process. */
-@:nullSafety(Strict)
-private final class OneTypeOracle extends PositionTypeOracle {
+@:nullSafety(Strict) private final class OneTypeOracle extends PositionTypeOracle {
 
 	private final _type: String;
 
@@ -33,8 +32,7 @@ private final class OneTypeOracle extends PositionTypeOracle {
  * apart: a sub-type declared beside it must still print by its short name, in the oracle passes
  * of `explicit-type` and `explicit-local-type` and in `shorten-type-ref` alike.
  */
-@:nullSafety(Strict)
-final class ModuleNameFromPathTest extends Test {
+@:nullSafety(Strict) final class ModuleNameFromPathTest extends Test {
 
 	/** The sub-type's declaration path — what `shorten-type-ref` finds written out in full. */
 	private static final CANONICAL: String = 'p.Mod.Content';

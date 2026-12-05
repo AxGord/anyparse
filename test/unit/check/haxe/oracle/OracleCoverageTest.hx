@@ -18,8 +18,7 @@ import anyparse.runtime.Span;
  * `haxe <hxml> --no-output` run that `FixVerifier` reads as proof. One variable — the
  * file the error sits in — so the discriminator cannot be anything else.
  */
-@:nullSafety(Strict)
-final class OracleCoverageTest extends Test {
+@:nullSafety(Strict) final class OracleCoverageTest extends Test {
 
 	#if (sys || nodejs)
 	/** Reached from `-main`, so the oracle compiles it. */

@@ -10,8 +10,7 @@ using anyparse.util.Groups;
 using Lambda;
 
 /** How `CompilerFacts` assembles its table: records made into facts, and a second configuration's facts joined to the first's. */
-@:nullSafety(Strict)
-final class FactMerge {
+@:nullSafety(Strict) final class FactMerge {
 
 	/**
 	 * `into` joined by `from`, another configuration's record of the same type: a configuration that typed more of it (a

@@ -114,8 +114,7 @@ private typedef Seams = {
  * path and adds no import: a top-level import would be unused in a build where that branch
  * is compiled out (the same convention `catch-dynamic` follows).
  */
-@:nullSafety(Strict)
-final class PreferTypedThrow extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferTypedThrow extends RuleBase implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'prefer-typed-throw';
 

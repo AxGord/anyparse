@@ -9,8 +9,7 @@ import anyparse.grammar.haxe.decl.HxMemberDecl;
  * every gap rule reads the `RegionGaps` that body hands down through its `regionGapKnobs`. The first member of a
  * body takes no blank of its own: the blank lines beside a marker are `conditionalMarkerGaps`' (`RegionMarkerGaps`).
  */
-@:peg
-typedef HxConditionalMember = {
+@:peg typedef HxConditionalMember = {
 
 	var cond: HxPpCondLit;
 

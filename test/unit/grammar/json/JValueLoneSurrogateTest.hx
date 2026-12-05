@@ -4,8 +4,7 @@ import anyparse.format.WriteOptions;
 import anyparse.grammar.json.JValue;
 
 /** A document holding a lone surrogate reads back as that character from every layout `JValueWriter` writes, not as a bare unit. */
-@:nullSafety(Strict)
-final class JValueLoneSurrogateTest extends Test {
+@:nullSafety(Strict) final class JValueLoneSurrogateTest extends Test {
 
 	@:killer('M-STRING-ENCODER-UNUSED')
 	@:pin('control')

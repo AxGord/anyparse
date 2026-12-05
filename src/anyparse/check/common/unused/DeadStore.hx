@@ -184,8 +184,7 @@ private typedef FixCtx = {
  * continuation whose arity comes from the initializer, so stripping one made
  * `(name : String) -> Void should be () -> Unknown<0>` out of a compiling file.
  */
-@:nullSafety(Strict)
-final class DeadStore extends RuleBase {
+@:nullSafety(Strict) final class DeadStore extends RuleBase {
 
 	public function new() {
 		super('dead-store', 'an assignment to a local whose value is never read on any path (dead store)', RuleCategory.Unused);

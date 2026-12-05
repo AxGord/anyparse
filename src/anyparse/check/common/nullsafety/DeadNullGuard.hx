@@ -38,8 +38,7 @@ import anyparse.query.TypeInfoProvider;
  * proof is FLOW-based (`NullFlow`), never declared-type trust, so a default-null parameter
  * — which the declared prover now exempts too — reaches this check only when flow narrows it.
  */
-@:nullSafety(Strict)
-final class DeadNullGuard extends RuleBase implements RiskyFix implements ConfigAware {
+@:nullSafety(Strict) final class DeadNullGuard extends RuleBase implements RiskyFix implements ConfigAware {
 
 	/** What removing a guard whose proof the compiler's null-safety does not share would do (`NullSafetyGate`). */
 	private static final UNSEEN_CONSEQUENCE: String = ', so removing the guard would not compile';

@@ -27,8 +27,7 @@ using StringTools;
  * last. The span parser's ROOT rule skips the document's leading whitespace itself, so its span
  * starts at offset 0; `parse` tightens it.
  */
-@:nullSafety(Strict)
-final class JsonProjection {
+@:nullSafety(Strict) final class JsonProjection {
 
 	/** The synthetic root kind. */
 	public static final DOCUMENT: String = 'Document';

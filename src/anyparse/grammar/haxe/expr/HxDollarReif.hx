@@ -22,8 +22,7 @@ import anyparse.grammar.haxe.lit.HxWordLit;
  * `HxAccessClause` / `HxHeritageClause` philosophy. Purely syntactic:
  * no reification semantics are applied.
  */
-@:peg
-typedef HxDollarReif = {
+@:peg typedef HxDollarReif = {
 
 	var name: HxWordLit;
 

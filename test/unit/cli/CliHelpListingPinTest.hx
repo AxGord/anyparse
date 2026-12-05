@@ -27,8 +27,7 @@ using StringTools;
  * KILLED by: rewording any `summary()`; dropping a command from `commands()`;
  * swapping two entries of `commands()`; changing `HELP_NAME_WIDTH` or `helpGap`.
  */
-@:nullSafety(Strict)
-class CliHelpListingPinTest extends Test {
+@:nullSafety(Strict) class CliHelpListingPinTest extends Test {
 
 	/** Every line of the `Commands:` block, from the base binary, in its order. */
 	private static final BASE_HELP_LISTING: Array<String> = [

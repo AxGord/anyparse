@@ -7,10 +7,7 @@ import anyparse.grammar.json.JValue;
  * The base suite and the base tree's lint are not among it: a gate reads them from `BaseSuite` and `BaseLint` when a row
  * compares with them.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef Baseline = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef Baseline = {
 
 	var base: String;
 

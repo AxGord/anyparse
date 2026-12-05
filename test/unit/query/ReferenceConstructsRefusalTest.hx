@@ -14,8 +14,7 @@ using StringTools;
  * and call frame their reference rewrites write; a grammar that builds one of them not gets a refusal naming it, never text
  * the op spelled itself.
  */
-@:nullSafety(Strict)
-class ReferenceConstructsRefusalTest extends Test {
+@:nullSafety(Strict) class ReferenceConstructsRefusalTest extends Test {
 
 	private static final CALLER: String = 'package pkg;\n\nclass A {\n\tpublic static function s():Int\n\t\treturn t();\n\n'
 		+ '\tpublic static function t():Int\n\t\treturn 1;\n}\n';

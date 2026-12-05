@@ -6,8 +6,7 @@ package anyparse.runtime;
  * blank its `@:condRegionBlank` names. What a condition is, where it ends and what blank surrounds it the grammar
  * declares, so this class knows no language.
  */
-@:nullSafety(Strict)
-final class CondCondition {
+@:nullSafety(Strict) final class CondCondition {
 
 	/** The condition span starting after a keyword at `from`, or null when the directive carries none. */
 	public static function conditionAt(source: String, from: Int, reader: (Input, Int) -> Int, blank: (Input, Int) -> Int): Null<Span> {

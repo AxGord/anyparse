@@ -24,8 +24,7 @@ private typedef Seams = { final shape: RefShape; final typedCastKinds: Array<Str
  * spelling cannot denote two different types, so the unwrap autofix is safe. Differing spellings of the same type (`Eof` vs
  * `haxe.io.Eof`) are conservatively treated as different (a safe miss); resolving those needs a typer anyparse does not have.
  */
-@:nullSafety(Strict)
-final class RedundantCast extends RuleBase {
+@:nullSafety(Strict) final class RedundantCast extends RuleBase {
 
 	public function new() {
 		super('redundant-cast', 'a typed cast whose target type equals its operand type', RuleCategory.Types);

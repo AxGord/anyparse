@@ -37,8 +37,7 @@ using anyparse.util.Groups;
  * it cannot resolve — each costs one missed collapse, while admitting it costs a silently wrong
  * rewrite in someone else's file.
  */
-@:nullSafety(Strict)
-final class BackingFieldRefs {
+@:nullSafety(Strict) final class BackingFieldRefs {
 
 	/**
 	 * Whether `node`'s subtree contains a READ of `field` outside `exclude` (the kept getter).

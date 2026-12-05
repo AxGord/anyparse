@@ -16,8 +16,7 @@ using StringTools;
  * A slot's `haxe --wait` server: started on first use, on a port `CompilerServer.freePort` gives, as a TETHERED job of a background
  * process batch, so it ends with the batch's driver however that goes, and the driver ends it when this process is gone.
  */
-@:nullSafety(Strict)
-final class SlotServer {
+@:nullSafety(Strict) final class SlotServer {
 
 	/** Ports tried before the slot builds cold. */
 	private static inline final PORT_ATTEMPTS: Int = 3;

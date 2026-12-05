@@ -11,8 +11,7 @@ import anyparse.check.scan.PurityScan.PurityCtx;
  * that interleaves two pure expressions (`filter(p).map(f)` into one loop) changes WHICH exception surfaces only when both
  * can throw, so it needs this of at least one.
  */
-@:nullSafety(Strict)
-final class ThrowFreeScan {
+@:nullSafety(Strict) final class ThrowFreeScan {
 
 	/** Whether `node` is a plain value (`PurityScan.isPlainValue`) holding no operator that may fail. */
 	public static function isThrowFree(node: QueryNode, ctx: PurityCtx): Bool {

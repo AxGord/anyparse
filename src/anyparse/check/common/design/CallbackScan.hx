@@ -182,8 +182,7 @@ enum CallbackUse {
  * the calls each passes such a setter in, the function each names and every other call of it, and the one
  * call the function makes of each callback.
  */
-@:nullSafety(Strict)
-final class CallbackScan {
+@:nullSafety(Strict) final class CallbackScan {
 
 	/** How many spellings of `RECORD_LOCAL` a caller is offered before the fold gives up. */
 	private static inline final RECORD_LOCAL_TRIES: Int = 10;

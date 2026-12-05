@@ -6,8 +6,7 @@ import anyparse.format.WhitespacePolicy;
  * `WhitespacePolicy.add`: switching one side's space on keeps whatever the policy already
  * spaces, so a site that always spaces one side lets the configured policy decide the other.
  */
-@:nullSafety(Strict)
-final class WhitespacePolicyTest extends Test {
+@:nullSafety(Strict) final class WhitespacePolicyTest extends Test {
 
 	public function new(): Void {
 		super();

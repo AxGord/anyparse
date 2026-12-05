@@ -54,8 +54,7 @@ typedef UnitScan = {
  * value declaration) owns the lines it spans, the innermost one winning, and the blank, comment and annotation lines
  * right above it. What `DeclarationDelta` compares two versions by and `StructuralMerge` merges three by.
  */
-@:nullSafety(Strict)
-final class DeclarationLines {
+@:nullSafety(Strict) final class DeclarationLines {
 
 	/** How many named ancestors a declaration may have. */
 	private static inline final NAMED_DEPTH: Int = 1;

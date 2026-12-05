@@ -23,9 +23,7 @@ import unit.cli.CliFixture;
 using StringTools;
 
 /** `dev.BaseLint`: when a gate lints the base for INFRA gate 4, and when it takes the report another run left instead. */
-@:nullSafety(Strict)
-@:access(dev.BaseLint)
-final class BaseLintTest extends Test {
+@:nullSafety(Strict) @:access(dev.BaseLint) final class BaseLintTest extends Test {
 
 	private static inline final POLL_MS: Int = 50;
 

@@ -17,8 +17,7 @@ package anyparse.grammar.haxe.cond;
  * The source shape is `... setEndian #end(b)`: space before the marker,
  * none after, since the parameter list follows immediately.
  */
-@:peg
-enum HxFnNameRegion {
+@:peg enum HxFnNameRegion {
 
 	@:trail('#end')
 	Conditional(inner: HxConditionalFnName);

@@ -225,8 +225,7 @@ private typedef ModifierRun = {
  * `nativeInteropDeclMetaName`, plus `metaShape().metaKinds` and `stringFoldSupport()`. Any
  * required seam unset makes the check a no-op.
  */
-@:nullSafety(Strict)
-final class InlineConstant extends RuleBase {
+@:nullSafety(Strict) final class InlineConstant extends RuleBase {
 
 	/** The `final` keyword the member host span starts at — `inline ` is inserted immediately before it. */
 	private static inline final FINAL_KEYWORD: String = 'final';

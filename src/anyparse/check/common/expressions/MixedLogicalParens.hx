@@ -12,8 +12,7 @@ import anyparse.query.SymbolIndex;
  * The written pair is also what makes the formatter keep each group on its own line, broken only at the outer operator.
  * DefaultOff: parenthesizing every mixed chain is a house style.
  */
-@:nullSafety(Strict)
-final class MixedLogicalParens extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class MixedLogicalParens extends RuleBase implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'mixed-logical-parens';
 

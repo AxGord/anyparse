@@ -291,8 +291,7 @@ private typedef Match = { var span: Span; var editSpan: Span; var text: String; 
  * negation falls back to a verbatim `!( … )` wrap, which is still correct. No `ternaryKind`
  * (nothing to convert) or no host kind → the check is a no-op.
  */
-@:nullSafety(Strict)
-final class PreferIfExpressionChain extends RuleBase implements QuotationAware {
+@:nullSafety(Strict) final class PreferIfExpressionChain extends RuleBase implements QuotationAware {
 
 	/** Two conditions (three leaf values) — below this, the ternary IS the canon. */
 	private static inline final MIN_RUNGS: Int = 2;

@@ -26,8 +26,7 @@ import utest.Assert;
  * Plus the two `stmtNoSemi` delegation arms that let a splice or an
  * orphan-else be FOLLOWED by another statement.
  */
-@:nullSafety(Strict)
-class HxCondSpliceScopeSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxCondSpliceScopeSliceTest extends HxTestHelpers {
 
 	/**
 	 * `pony/net/SocketClientBase.hx:93` -- the whole `else if` branch

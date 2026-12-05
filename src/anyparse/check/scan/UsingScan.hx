@@ -90,8 +90,7 @@ enum abstract UsingConflict(Int) {
  * already holds, no shared mutable state and no cache — the memo a caller wants is its own
  * `Map` passed in, not state kept here.
  */
-@:nullSafety(Strict)
-final class UsingScan {
+@:nullSafety(Strict) final class UsingScan {
 
 	/** The grammar's `using` declaration kind, spelled literally (see `hasUsingModule`). */
 	public static inline final USING_DECL_KIND: String = 'UsingDecl';

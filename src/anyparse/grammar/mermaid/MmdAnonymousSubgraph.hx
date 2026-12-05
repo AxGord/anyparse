@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** A `subgraph` … `end` block with nothing after the keyword on its line. */
-@:peg
-typedef MmdAnonymousSubgraph = {
+@:peg typedef MmdAnonymousSubgraph = {
 
 	var keyword: MmdAnonymousOpenLit;
 

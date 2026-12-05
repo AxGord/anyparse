@@ -36,8 +36,7 @@ import anyparse.query.SymbolIndex;
  * from `RefShape.localDeclKinds`, and scope boundaries from `RefShape.scopeKinds`.
  * The autofix additionally needs `ControlFlowSupport` for the block kinds.
  */
-@:nullSafety(Strict)
-final class SelfAssignment extends RuleBase {
+@:nullSafety(Strict) final class SelfAssignment extends RuleBase {
 
 	public function new() {
 		super('self-assignment', 'a local variable assigned to itself (x = x)', RuleCategory.Unused);

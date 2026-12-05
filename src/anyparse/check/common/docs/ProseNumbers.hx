@@ -7,8 +7,7 @@ using anyparse.util.Strings;
  * `doc-measurement-claim` reads its shapes with. Every function takes the comment's end as `to` and
  * never reads past it: what follows a comment is code.
  */
-@:nullSafety(Strict)
-final class ProseNumbers {
+@:nullSafety(Strict) final class ProseNumbers {
 
 	/**
 	 * The fewest leading digits a census count is read with. Below it a number is the size of a

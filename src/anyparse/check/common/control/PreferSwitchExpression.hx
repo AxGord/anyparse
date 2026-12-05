@@ -71,8 +71,7 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
  * `ifExpressionKinds` alone still converts ternaries. No language-specific kind is
  * named here.
  */
-@:nullSafety(Strict)
-final class PreferSwitchExpression extends RuleBase {
+@:nullSafety(Strict) final class PreferSwitchExpression extends RuleBase {
 
 	/**
 	 * A branch value of an expression chain is a bare expression, so each rendered `case`

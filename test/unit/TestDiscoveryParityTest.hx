@@ -34,8 +34,7 @@ using Lambda;
  * fixtures, the arms in `test/testkit/arms`, and the build refuses a dangling
  * killer, an arm nobody names and an arm whose member is gone.
  */
-@:nullSafety(Strict)
-class TestDiscoveryParityTest extends Test {
+@:nullSafety(Strict) class TestDiscoveryParityTest extends Test {
 
 	/**
 	 * `utest.Test` subclasses carrying no fixture of their own or inherited.

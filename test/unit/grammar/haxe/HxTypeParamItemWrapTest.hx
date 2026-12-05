@@ -10,8 +10,7 @@ import utest.Test;
  * `CONFIG` gives `anonType` and `functionSignature` the same two rules — two such items, or four items with one — and a
  * `noWrap` default, so a list breaks exactly when the count reaches the rule.
  */
-@:nullSafety(Strict)
-final class HxTypeParamItemWrapTest extends Test {
+@:nullSafety(Strict) final class HxTypeParamItemWrapTest extends Test {
 
 	/** Two generic-typed items, or four items with one of them generic, put the list one item per line. */
 	private static final RULES: String = '[{"conditions":[{"cond":"typeParamItemCount >= n","value":2}],"type":"onePerLine"},'

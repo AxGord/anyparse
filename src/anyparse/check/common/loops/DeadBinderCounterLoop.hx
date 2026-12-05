@@ -124,8 +124,7 @@ private typedef Match = {
  * unset kind makes the check a no-op. The `length` / `count` member names and the container
  * list are the language-specific tokens, spelled as constants.
  */
-@:nullSafety(Strict)
-final class DeadBinderCounterLoop extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class DeadBinderCounterLoop extends RuleBase implements DefaultOff {
 
 	/** The element-count member of a container that has one. */
 	public static final LENGTH_MEMBER: String = 'length';

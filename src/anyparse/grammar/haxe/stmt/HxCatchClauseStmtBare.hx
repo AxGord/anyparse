@@ -25,9 +25,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * it makes that escape a SOFT line owned by the enclosing construct group instead of a per-line
  * width probe, so the body breaks together with the `catch` seam.
  */
-@:peg
-@:spanned('CatchClause')
-typedef HxCatchClauseStmtBare = {
+@:peg @:spanned('CatchClause') typedef HxCatchClauseStmtBare = {
 
 	@:kw('catch')
 	@:lead('(')

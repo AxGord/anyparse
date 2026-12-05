@@ -18,8 +18,7 @@ using StringTools;
  * in a commit of their own, unplaceable rows are filed through the queue sink, and whatever goes wrong skips the step with the
  * tree as it was.
  */
-@:nullSafety(Strict)
-final class LandProbeFoldTest extends Test {
+@:nullSafety(Strict) final class LandProbeFoldTest extends Test {
 
 	private static final ROW: String = '{"name":"r1","argv":["apq","echo","y"],"knownDefect":"moved"}';
 

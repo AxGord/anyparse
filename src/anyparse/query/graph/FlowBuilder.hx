@@ -57,8 +57,7 @@ private typedef FlowLoop = {
  * arm (no `default`, no unguarded wildcard) also leaves by `no match`. A statement under conditional
  * compilation is one plain statement; an arm under it leaves the switch by an edge of its own text.
  */
-@:nullSafety(Strict)
-final class FlowBuilder {
+@:nullSafety(Strict) final class FlowBuilder {
 
 	/** The width past which a node's text is cut. */
 	private static inline final TEXT_WIDTH: Int = 48;

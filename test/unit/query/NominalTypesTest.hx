@@ -24,8 +24,7 @@ private typedef Probe = {
  * (`expressionTypeSource`, type arguments kept) with the method-call tail, and the written-type readers every
  * consumer of a container's element or a type's path shares (`elementTypeSourceOf`, `outerPathOf`).
  */
-@:nullSafety(Strict)
-class NominalTypesTest extends Test {
+@:nullSafety(Strict) class NominalTypesTest extends Test {
 
 	/** The fixture module; each `probe*` function returns the expression a case asks about. */
 	private static final SOURCE: String = 'package p;\n\nclass Item {}\n\nclass Box<T> {\n\tpublic function new() {}\n'

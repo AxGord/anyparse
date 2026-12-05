@@ -29,8 +29,7 @@ import utest.Test;
  *    leaves all other nodes untouched — verified through the writer
  *    output.
  */
-@:nullSafety(Strict)
-class HxTransformSliceTest extends Test {
+@:nullSafety(Strict) class HxTransformSliceTest extends Test {
 
 	public function new(): Void {
 		super();

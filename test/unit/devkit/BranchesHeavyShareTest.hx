@@ -8,8 +8,7 @@ import devkit.Command;
 import devkit.Lease.LeaseMode;
 
 /** The heavy branch of a slice gate (the suite) asks the pool for threads by the budget, not by what the light branches leave. */
-@:nullSafety(Strict)
-final class BranchesHeavyShareTest extends Test {
+@:nullSafety(Strict) final class BranchesHeavyShareTest extends Test {
 
 	/** A gate whose every light row runs, on a pool of fourteen: its light branches lease more than the budget. */
 	private static final BUSY: GateDemand = {

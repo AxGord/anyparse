@@ -16,8 +16,7 @@ import anyparse.runtime.Span;
  * a whole, a conditional block, a parameter, a file that is new, renamed or not read as declarations) has no member list, and a
  * reader of the answer takes every member of it as changed. A layout-only or deleted file names no member, nor does a reorder.
  */
-@:nullSafety(Strict)
-final class ChangedMembers {
+@:nullSafety(Strict) final class ChangedMembers {
 
 	/** The group of a declaration row that holds the declaration's name. */
 	private static inline final NAME_GROUP: Int = 3;

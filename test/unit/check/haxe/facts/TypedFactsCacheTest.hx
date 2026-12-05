@@ -13,8 +13,7 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
  * what that report stored, and a `--fix` run never does. Compiles are counted by the compiler itself (`CompileCounter`); each
  * fixture names its hxml uniquely, since a record is named by the hxml's file name, and removes its record when done.
  */
-@:nullSafety(Strict)
-final class TypedFactsCacheTest extends Test {
+@:nullSafety(Strict) final class TypedFactsCacheTest extends Test {
 
 	private static final MAIN: String = 'class Main {\n\tstatic function main() {\n\t\tfinal xs = [1, 2];\n\t\ttrace(xs.length);\n\t}\n}\n';
 	private static final EDITED: String =

@@ -39,7 +39,5 @@ package anyparse.grammar.haxe.cond;
  * run also refuses to cross a `#if`, so a region with an inner conditional simply does not
  * match. `@:rawString` — byte-exact round-trip through `_dt(value)`, no unescape pass.
  */
-@:re('(?:(?![{}]|#if|#end)[\\s\\S])*\\}(?:(?!#end)[\\s\\S])*#end')
-@:rawString
-@:condRegionRaw
+@:re('(?:(?![{}]|#if|#end)[\\s\\S])*\\}(?:(?!#end)[\\s\\S])*#end') @:rawString @:condRegionRaw
 abstract HxCondBlockCloseRaw(String) from String to String {}

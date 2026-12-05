@@ -18,8 +18,7 @@ import anyparse.query.Cli;
  * the help-text + code comment near the `--depth` handler. These tests
  * guard against signature/argv-handling regressions only.
  */
-@:nullSafety(Strict)
-class ApqDepthSemanticsTest extends Test {
+@:nullSafety(Strict) class ApqDepthSemanticsTest extends Test {
 
 	public function testDepthZeroOnModule(): Void {
 		// No --select → depth counts from module. `--depth 0` exits 0.

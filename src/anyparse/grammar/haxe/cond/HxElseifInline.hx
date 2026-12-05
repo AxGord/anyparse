@@ -5,8 +5,7 @@ package anyparse.grammar.haxe.cond;
  * keyword commits the clause, the condition atom follows, and the body is a try-parse Star of `T`
  * ended by the next `#elseif` / `#else` / `#end`.
  */
-@:peg
-typedef HxElseifInline<T> = {
+@:peg typedef HxElseifInline<T> = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

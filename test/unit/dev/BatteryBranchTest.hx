@@ -10,8 +10,7 @@ import devkit.Summary.Step;
 import sys.FileSystem;
 
 /** `dev.BatteryBranch`: a battery branch runs under time(1) on macOS, and each of its rows carries the threads it held. */
-@:nullSafety(Strict)
-final class BatteryBranchTest extends Test {
+@:nullSafety(Strict) final class BatteryBranchTest extends Test {
 
 	@:pin('control')
 	@:killer('M-BATTERY-BRANCH-UNMETERED')

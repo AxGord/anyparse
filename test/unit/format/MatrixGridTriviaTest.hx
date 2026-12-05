@@ -12,8 +12,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
  * grid owns the row breaks; a blank line or an own-line comment sits before a row, a trailing comment after one.
  * A list that is not a grid still follows the `arrayWrap` rules.
  */
-@:nullSafety(Strict)
-class MatrixGridTriviaTest extends Test {
+@:nullSafety(Strict) class MatrixGridTriviaTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

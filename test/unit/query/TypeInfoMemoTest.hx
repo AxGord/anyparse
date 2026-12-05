@@ -10,8 +10,7 @@ import anyparse.query.TypeResolver;
  * thunk resolved from a plugin. Green at base by construction: the thunks restate the closures the
  * checks held inline.
  */
-@:nullSafety(Strict)
-class TypeInfoMemoTest extends Test {
+@:nullSafety(Strict) class TypeInfoMemoTest extends Test {
 
 	private static final SOURCE: String = 'class C {\n\tfunction f(): Void {\n\t\tfinal s: String = cast(1, String);\n\t}\n}\n';
 

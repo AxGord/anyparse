@@ -92,8 +92,7 @@ private class ArmCheck implements Check implements RiskyArm {
  * reporting every pass, so `N file(s) skipped` had stopped telling "never fixed" from "partly
  * fixed, then refused".
  */
-@:access(anyparse.query.Cli)
-class LintFixDeclineWiringSliceTest extends Test {
+@:access(anyparse.query.Cli) class LintFixDeclineWiringSliceTest extends Test {
 
 	/** The sentence `ArmCheck`'s safe arm writes on a finding it leaves to its risky arm — and how the arm recognises one. */
 	public static final ARM_HAND_OFF: String = 'the risky arm owns this finding';

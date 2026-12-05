@@ -8,8 +8,7 @@ import utest.Assert;
  * `HxPpCondScan`, the reader generated from the declared condition `HxPpCond`, read directly: the operand forms a
  * regex once read differently and the edges of a group. Every expected offset is spelled from the fixture text.
  */
-@:nullSafety(Strict)
-final class HxPpCondScanTest extends utest.Test {
+@:nullSafety(Strict) final class HxPpCondScanTest extends utest.Test {
 
 	/** A number keeps its dots, so `4.2` is one operand. */
 	@:pin('control')

@@ -35,9 +35,7 @@ import unit.CheckFixture;
  * where some file changed passes just as happily when it over-reports, when it
  * under-reports to zero, and when a file could not be written at all.
  */
-@:access(anyparse.query.Cli)
-@:nullSafety(Strict)
-final class ApqCountSummaryCliTest extends Test {
+@:access(anyparse.query.Cli) @:nullSafety(Strict) final class ApqCountSummaryCliTest extends Test {
 
 	/**
 	 * ONE `naming` finding whose fix rewrites FOUR spans: the declaration and its

@@ -23,8 +23,7 @@ package anyparse.grammar.haxe.types;
  * composes normally inside the wrapper — `Array<Int -> Void>`,
  * `Map<{a:Int}, B>` and `EitherType<A, B & C>` parse via the `.type` field.
  */
-@:peg
-typedef HxTypeRef = {
+@:peg typedef HxTypeRef = {
 
 	var name: HxTypeName;
 

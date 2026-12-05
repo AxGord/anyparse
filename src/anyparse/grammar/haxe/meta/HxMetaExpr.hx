@@ -41,8 +41,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * Reusable on any future MetaExpr-style wrapper that gates a
  * brace-form value on the same Allman convention.
  */
-@:peg
-typedef HxMetaExpr = {
+@:peg typedef HxMetaExpr = {
 
 	var meta: HxMetadata;
 

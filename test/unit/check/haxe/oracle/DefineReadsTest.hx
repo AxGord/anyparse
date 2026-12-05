@@ -8,8 +8,7 @@ import anyparse.check.haxe.oracle.DefineReads;
  * declaration of `getDefines` and a call that sets the define read nothing, and a source that cannot be parsed counts as
  * a reader.
  */
-@:nullSafety(Strict)
-final class DefineReadsTest extends Test {
+@:nullSafety(Strict) final class DefineReadsTest extends Test {
 
 	private static final NAMES: Array<String> = ['keep-inline-positions'];
 

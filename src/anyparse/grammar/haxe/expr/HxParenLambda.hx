@@ -15,8 +15,7 @@ package anyparse.grammar.haxe.expr;
  * absent (e.g. a plain `ParenExpr`), the expectation throws and
  * `tryBranch` rolls back to the next atom candidate.
  */
-@:peg
-typedef HxParenLambda = {
+@:peg typedef HxParenLambda = {
 
 	@:lead('(')
 	@:trail(')')

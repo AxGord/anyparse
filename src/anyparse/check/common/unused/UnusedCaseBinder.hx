@@ -102,8 +102,7 @@ private typedef Candidate = { final span: Span; final name: String; final edits:
  * carry a read no source scan resolves. After the fix every flagged name is spelled
  * `_`, which is never a binder, so a second pass finds nothing.
  */
-@:nullSafety(Strict)
-final class UnusedCaseBinder extends RuleBase {
+@:nullSafety(Strict) final class UnusedCaseBinder extends RuleBase {
 
 	private static final RULE_ID: String = 'unused-case-binder';
 

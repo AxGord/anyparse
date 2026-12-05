@@ -18,8 +18,7 @@ private typedef Asked = {
  * without a process, in this process and in the process driver alike; a job it has no answer for is spawned as it always
  * was, and with the variable empty nothing is loaded.
  */
-@:nullSafety(Strict)
-final class ProcessSpawnAnswerTest extends Test {
+@:nullSafety(Strict) final class ProcessSpawnAnswerTest extends Test {
 
 	private static inline final ROOMY: Int = 8 * 1024 * 1024;
 

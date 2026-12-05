@@ -6,8 +6,7 @@ import devkit.Args.UsageError;
 import devkit.ExecLedger;
 
 /** `LeaseReadout`: held and used per metered branch run, gate rows regrouped by their real branches, shared battery leases left out. */
-@:nullSafety(Strict)
-final class LeaseReadoutTest extends Test {
+@:nullSafety(Strict) final class LeaseReadoutTest extends Test {
 
 	private static inline final MINUTE: Float = 60000;
 

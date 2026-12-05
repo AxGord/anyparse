@@ -9,8 +9,7 @@ import sys.io.File;
  * `apq move` end to end: an arm whose find edits the last segment of a qualified path the move re-packages still cuts a
  * type that exists afterwards.
  */
-@:nullSafety(Strict)
-class MoveQualifiedSegmentFollowCliTest extends Test {
+@:nullSafety(Strict) class MoveQualifiedSegmentFollowCliTest extends Test {
 
 	private static final CONFIG: String = '{"move":{"scope":["src"],"registries":[{"file":"arms","keys":["arms.type"],"byPackage":true,'
 		+ '"members":{"records":"arms","name":"name","type":"type","member":"method","kind":"kind",'

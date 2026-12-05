@@ -34,8 +34,7 @@ private typedef LibraryFile = { var file: String; var source: String; }
  * unreportable by construction, since the resolution scope joins the language's own std and any
  * string literal is a possible reflection key.
  */
-@:nullSafety(Strict)
-class HoistCommonImportTest extends Test {
+@:nullSafety(Strict) class HoistCommonImportTest extends Test {
 
 	/** What `planned` reports for `usingTree` whose three modules also keep a rival `using` no access contests. */
 	private static inline final HOISTED_PAST_RIVAL: String = 'src/aqq/OneQq.hx:qqz.Sqqwwee@src/import.hx,src/aqq/ThreeQq.hx:qqz.Sqqwwee@src/import.hx,'

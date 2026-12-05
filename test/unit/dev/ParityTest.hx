@@ -15,8 +15,7 @@ using StringTools;
  * `dev.Parity`: what it reports between two outcomes of one invocation, the command list it reads from `apq --help`, and a
  * run of two stand-in engines, each side starting from a fresh copy of the fixture at the same path.
  */
-@:nullSafety(Strict)
-final class ParityTest extends Test {
+@:nullSafety(Strict) final class ParityTest extends Test {
 
 	public function testAStreamDifferenceNamesTheFirstPartingLine(): Void {
 		Assert.isNull(Parity.streamDifference('stdout', 'a\nb\n', 'a\nb\n'));

@@ -9,8 +9,7 @@ using StringTools;
  * runs, and a bounded wait for a set of pids to be gone. Off node every answer is empty; a `ps` that could not answer
  * throws, since a table read as empty would prove a server gone, or never started, that nobody looked for.
  */
-@:nullSafety(Strict)
-final class ProcessProbe {
+@:nullSafety(Strict) final class ProcessProbe {
 
 	/**
 	 * Milliseconds a tethered process is given to end once its driver is gone. The tether notices at once and the wait

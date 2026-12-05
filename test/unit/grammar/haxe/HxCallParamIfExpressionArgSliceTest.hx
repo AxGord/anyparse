@@ -15,8 +15,7 @@ import utest.Test;
  * breaks" shape: values one indent deeper than the statement, `else` back at the statement indent,
  * the closing delimiter glued to the last value.
  */
-@:nullSafety(Strict)
-final class HxCallParamIfExpressionArgSliceTest extends Test {
+@:nullSafety(Strict) final class HxCallParamIfExpressionArgSliceTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140, "callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": ['

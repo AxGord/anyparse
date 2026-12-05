@@ -3,8 +3,7 @@ package anyparse.grammar.haxe.cond;
 import anyparse.grammar.haxe.decl.HxMemberDecl;
 
 /** One `#elseif <cond> <members>` clause of a `HxConditionalMember` chain; its body is spaced as that region's are. */
-@:peg
-typedef HxElseifMember = {
+@:peg typedef HxElseifMember = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

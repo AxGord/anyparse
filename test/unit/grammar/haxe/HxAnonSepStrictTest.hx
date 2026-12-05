@@ -13,8 +13,7 @@ import utest.Test;
  * `;` (a `function` field included — Haxe allows it no body), a `#if … #end` field region and a
  * `var` field whose type ends with `}` need no `,` after them; a trailing `,` stays legal.
  */
-@:nullSafety(Strict)
-class HxAnonSepStrictTest extends Test {
+@:nullSafety(Strict) class HxAnonSepStrictTest extends Test {
 
 	private static final ADJACENT_SHORT: String = 'typedef T = { a:Int b:String }';
 	private static final ADJACENT_SHORT_LINES: String = 'typedef T = {\n\ta:Int\n\tb:String\n}';

@@ -66,8 +66,7 @@ typedef CallCandidates = { final kind: OverloadKind; final candidates: Array<Cal
  * a member declared in several `#if` branches or under one, an annotation that writes no one function, and an `overload`
  * member read off a value (its candidates take in the supertypes' too, `Overloads.get_overloads`).
  */
-@:nullSafety(Strict)
-final class CallSelection {
+@:nullSafety(Strict) final class CallSelection {
 
 	/** The cast graph: the end each parameter type resolves to. */
 	private final _casts: AbstractCasts;

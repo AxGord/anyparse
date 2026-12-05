@@ -7,8 +7,7 @@ import anyparse.query.Cli;
  * `final` / `var` in a file that does not declare the type: the annotation sits in the node's `type` slot, and
  * `Lit.find` reads that slot like a child, so lit is a superset of the leaves `uses` reports.
  */
-@:nullSafety(Strict)
-class ApqMentionsLocalTypeLeafCliTest extends Test {
+@:nullSafety(Strict) class ApqMentionsLocalTypeLeafCliTest extends Test {
 
 	private static final SOURCE: String = 'package a;\n\nclass M {\n\n\tvar field: Foo;\n\n\tpublic function new() {}\n\n'
 		+ '\tpublic function f(p: Foo): Void {\n\t\tfinal x: Null<Foo> = null;\n\t\tvar y: Foo = p;\n\t}\n\n}\n';

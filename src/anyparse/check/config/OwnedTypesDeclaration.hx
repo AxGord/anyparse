@@ -29,8 +29,7 @@ typedef TypeOwnership = {
  * reason is dropped, and every drop or ignored value appends a line to `drops`, which `LintConfig.discover` prints once
  * per config file. A declaration that vanished in silence would read as a layer nobody reaches past.
  */
-@:nullSafety(Strict)
-final class OwnedTypesDeclaration {
+@:nullSafety(Strict) final class OwnedTypesDeclaration {
 
 	/** The key's own name, as every diagnostic line spells it. */
 	private static final KEY: String = 'ownedTypes';

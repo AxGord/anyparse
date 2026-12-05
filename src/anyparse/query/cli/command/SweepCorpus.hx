@@ -65,8 +65,7 @@ typedef SweepCorpusResult = {
  * harness does not list shows up here as an `ADDED` row under `--diff` rather than silently
  * in neither.
  */
-@:nullSafety(Strict)
-final class SweepCorpus {
+@:nullSafety(Strict) final class SweepCorpus {
 
 	private static inline final SECTION_COUNT: Int = 3;
 

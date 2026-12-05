@@ -32,8 +32,7 @@ using StringTools;
  * slice's cost is `--slice <ID>` with no `--since`. `--slice <ID>` prints that slice's one cost line (agents, turns, generated tokens,
  * cost, landed) and exits 1 when no agent of it was read. This is the meter only; the readings live in the journal, never in a doc.
  */
-@:nullSafety(Strict)
-final class TokenAudit {
+@:nullSafety(Strict) final class TokenAudit {
 
 	public static inline final USAGE: String =
 		'usage: dev token-audit [<dir>...] [--project <dir>] [--since <rev>] [--slice <ID>] [--json <file>] [--top <n>] [--landed] [--repo <tree>]';

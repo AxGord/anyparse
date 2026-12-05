@@ -7,8 +7,7 @@ import utest.Test;
  * A short literal early on a line that overflows only through a LATER sibling keeps its flat shape: the overflowing
  * sibling breaks, not the literal whose own segment fits.
  */
-@:nullSafety(Strict)
-final class HxLaterSiblingOverflowTest extends Test {
+@:nullSafety(Strict) final class HxLaterSiblingOverflowTest extends Test {
 
 	/** The Pony-shaped config of the comprehension fixture: cuddled open, NoWrap arrays, no objectLiteral rules. */
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,'

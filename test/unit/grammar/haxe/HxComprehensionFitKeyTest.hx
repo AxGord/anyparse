@@ -9,8 +9,7 @@ import utest.Test;
  * brackets take the fit cascade and hug a sole block body. `false` keeps the padding as whitespace only, so a
  * multi-line comprehension keeps `[` / `for` / `]` on their own lines.
  */
-@:nullSafety(Strict)
-final class HxComprehensionFitKeyTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionFitKeyTest extends Test {
 
 	private static final PADDING: String =
 		'"whitespace": {"bracketConfig": {"comprehensionBrackets": {"openingPolicy": "onlyAfter", "closingPolicy": "onlyBefore"}}}';

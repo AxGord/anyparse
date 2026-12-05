@@ -30,8 +30,7 @@ enum ValueIteration {
  * through one and old through the other. Such a loop is `Keyed`, and its fix asks `MemberReach` whether the body can
  * change the map (`keyedDecline`); the report never does, since that question builds a call graph.
  */
-@:nullSafety(Strict)
-final class ValueIterationProof {
+@:nullSafety(Strict) final class ValueIterationProof {
 
 	/** The head of the decline note of a key drop refused because the body may change the map. */
 	public static inline final KEYED_DECLINE: String =

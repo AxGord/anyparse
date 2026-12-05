@@ -5,6 +5,4 @@ package anyparse.grammar.mermaid;
  * the one fact the newline-blind `skipWs` cannot give the id terminal: without it the first
  * statement of the body would be read as the id.
  */
-@:re("subgraph(?=[ \\t]*(?:\\r?\\n|;|$))")
-@:rawString
-abstract MmdAnonymousOpenLit(String) from String to String {}
+@:re("subgraph(?=[ \\t]*(?:\\r?\\n|;|$))") @:rawString abstract MmdAnonymousOpenLit(String) from String to String {}

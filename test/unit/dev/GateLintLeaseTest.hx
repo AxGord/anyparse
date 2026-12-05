@@ -8,8 +8,7 @@ import devkit.Command;
 import devkit.Lease.LeaseMode;
 
 /** The threads the pool lends the two lint branches of a slice gate: what a lint run uses, no more. */
-@:nullSafety(Strict)
-final class GateLintLeaseTest extends Test {
+@:nullSafety(Strict) final class GateLintLeaseTest extends Test {
 
 	private static final FACTS: GateDemand = {
 		recording: false,

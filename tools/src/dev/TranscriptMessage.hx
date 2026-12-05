@@ -3,10 +3,7 @@ package dev;
 import anyparse.grammar.json.JValue;
 
 /** The message of a transcript line. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef TranscriptMessage = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef TranscriptMessage = {
 
 	@:optional
 	var id: String;

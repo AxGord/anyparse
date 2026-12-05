@@ -1,10 +1,7 @@
 package testkit;
 
 /** One `ProcessRun` as a `TestChild` role writes it to its output file and the parent reads it back. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ChildRun = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ChildRun = {
 
 	@:optional
 	var status: Null<Int>;

@@ -5,5 +5,4 @@ package anyparse.grammar.mermaid;
  */
 @:re('\"`[^`\"]*`\"')
 @:decode('anyparse.grammar.mermaid.MermaidText.decodeMarkdown')
-@:encode('anyparse.grammar.mermaid.MermaidText.encodeMarkdown')
-abstract MmdMarkdownLit(String) from String to String {}
+@:encode('anyparse.grammar.mermaid.MermaidText.encodeMarkdown') abstract MmdMarkdownLit(String) from String to String {}

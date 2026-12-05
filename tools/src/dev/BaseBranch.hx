@@ -21,8 +21,7 @@ enum BaseGot<T> {
  * measuring the base a second time, and a row asking after a failed branch is told the same why. One instance per kind of
  * base reading (`BaseSuite`, `BaseLint`), each with its own markers and its own cache shared by every worktree on this machine.
  */
-@:nullSafety(Strict)
-final class BaseBranch {
+@:nullSafety(Strict) final class BaseBranch {
 
 	private static inline final MS_PER_SECOND: Float = 1000;
 	private static inline final POLL_MS: Int = 1000;

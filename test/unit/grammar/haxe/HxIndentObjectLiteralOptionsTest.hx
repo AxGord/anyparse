@@ -24,8 +24,7 @@ import utest.Test;
  * A multi-line literal here holds more fields than the `WrapRules` cascade
  * lets share a line, so the rules break it; its source lines are no signal.
  */
-@:nullSafety(Strict)
-class HxIndentObjectLiteralOptionsTest extends Test {
+@:nullSafety(Strict) class HxIndentObjectLiteralOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

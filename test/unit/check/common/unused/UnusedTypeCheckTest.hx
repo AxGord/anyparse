@@ -12,8 +12,7 @@ import sys.io.File;
  * The `unused-type` check: a type declaration whose name occurs nowhere in scope outside its own declaration and whose
  * removal `SafeDeleteType` proves safe. Report-only, `DefaultOff`.
  */
-@:nullSafety(Strict)
-class UnusedTypeCheckTest extends Test {
+@:nullSafety(Strict) class UnusedTypeCheckTest extends Test {
 
 	/** The check's id, asserted on every finding. */
 	private static inline final RULE: String = 'unused-type';

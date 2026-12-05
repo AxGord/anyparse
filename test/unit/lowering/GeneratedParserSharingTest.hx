@@ -8,8 +8,7 @@ import anyparse.grammar.haxe.HaxeModuleTriviaParser;
  * A size contract the parsed tree cannot show: an inlined scan parses the same trees from a larger parser.
  * So the row reads the js source of the class rule method, one rule whose Star loop (the heritage clauses) carries the scan.
  */
-@:nullSafety(Strict)
-final class GeneratedParserSharingTest extends Test {
+@:nullSafety(Strict) final class GeneratedParserSharingTest extends Test {
 
 	/** The generated rule method whose source the row reads. */
 	private static final STAR_RULE: String = 'parseHxClassDeclT';

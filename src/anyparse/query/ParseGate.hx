@@ -20,8 +20,7 @@ enum ParseOutcome {
  * on its result before handing it back, so a rewrite that breaks the parse is an error, never a
  * written file.
  */
-@:nullSafety(Strict)
-final class ParseGate {
+@:nullSafety(Strict) final class ParseGate {
 
 	/** Parse `source` through `plugin`, or name why it does not parse under `label`. */
 	public static function parse(plugin: GrammarPlugin, source: String, label: String): ParseOutcome {

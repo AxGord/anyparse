@@ -20,8 +20,7 @@ import anyparse.runtime.Span;
  * `private` is moved after it. `metaShape` declares the new names and every other method delegates, so a rule that reads
  * the annotation kinds from a Haxe table instead of `metaShape` sees no annotation here.
  */
-@:nullSafety(Strict)
-final class RenamedAnnotationPlugin implements GrammarPlugin {
+@:nullSafety(Strict) final class RenamedAnnotationPlugin implements GrammarPlugin {
 
 	public static final BARE_KIND: String = 'Annot';
 	public static final CALL_KIND: String = 'AnnotCall';

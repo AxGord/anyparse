@@ -74,8 +74,7 @@ private enum CandidateFamily {
  * at all once a question met a blind spot), with the per-node groupings of unresolved sites and the set of
  * implicitly-called functions recomputed whenever it grew.
  */
-@:nullSafety(Strict)
-final class ReachGraph {
+@:nullSafety(Strict) final class ReachGraph {
 
 	/**
 	 * How many placeholders for implicitly-called library members this analysis has added to the graph — a node the

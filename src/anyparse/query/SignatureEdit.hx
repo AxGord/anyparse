@@ -20,8 +20,7 @@ typedef SignatureTarget = {
  * arity proof over its call sites, committing the edits and the cross-file advisory were written
  * once per op.
  */
-@:nullSafety(Strict)
-final class SignatureEdit {
+@:nullSafety(Strict) final class SignatureEdit {
 
 	/**
 	 * The function declaration at `line:col` — on the declaration itself, or on a bare call that

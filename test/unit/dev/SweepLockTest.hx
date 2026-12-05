@@ -15,8 +15,7 @@ private typedef Edits = { final seen: Array<String>; final refusal: Null<String>
  * commit's files and the queue CLI. Line `A` is the sweep line: it declares `rule.hx` and sweeps `src`; the other lines are
  * whatever a test puts beside it.
  */
-@:nullSafety(Strict)
-final class SweepLockTest extends Test {
+@:nullSafety(Strict) final class SweepLockTest extends Test {
 
 	private static final HEAD: String = 'tasks:\n  - id: A\n    status: running\n';
 	private static final SWEEP: String = '    sweep: hxq lint --rule r --fix src\n    text: |-\n      sweep\n';

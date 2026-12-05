@@ -14,8 +14,7 @@ import utest.Test;
  * The expected strings are the knob-off ladder (every value on its own line) except for the all-`[` chain, which
  * stays on one line.
  */
-@:nullSafety(Strict)
-final class HxValueIfBracketChainSliceTest extends Test {
+@:nullSafety(Strict) final class HxValueIfBracketChainSliceTest extends Test {
 
 	public function new(): Void {
 		super();

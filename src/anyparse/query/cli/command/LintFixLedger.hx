@@ -12,8 +12,7 @@ using Lambda;
  * come from three places (a check with no `fix()`, a gate refusal, an oracle
  * revert). The ledger is what makes them one report.
  */
-@:nullSafety(Strict)
-final class LintFixLedger {
+@:nullSafety(Strict) final class LintFixLedger {
 
 	#if (sys || nodejs)
 	/**

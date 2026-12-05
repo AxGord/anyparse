@@ -24,8 +24,7 @@ private typedef Landing = {
  * of an ancestor instead of a whole battery of its own, and a main that moves on during the land is followed. A commit
  * that touches anything else changes neither.
  */
-@:nullSafety(Strict)
-final class LandTolerantMainTest extends Test {
+@:nullSafety(Strict) final class LandTolerantMainTest extends Test {
 
 	private static final BRANCH: String = 'batch/hxqb-S1';
 

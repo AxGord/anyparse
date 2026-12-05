@@ -23,8 +23,7 @@ import anyparse.query.LintDiff.LintMessageIdentities;
  * the refreshed one. That split is what lets a test state the multiset property directly
  * instead of through a process and a temp file.
  */
-@:nullSafety(Strict)
-final class LintBaseline {
+@:nullSafety(Strict) final class LintBaseline {
 
 	/**
 	 * The `LintDiff` key of one live finding (`LintDiff.keyFor`) — the key `LintDiff.tally` gives the recorded side.

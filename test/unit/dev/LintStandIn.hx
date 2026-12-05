@@ -9,8 +9,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** The stand-in trees the lint-heap tests run the whole-tree lint sites on: a tree whose engine is a shell stub. */
-@:nullSafety(Strict)
-final class LintStandIn {
+@:nullSafety(Strict) final class LintStandIn {
 
 	/** `tree`, created with `stub` as its `bin/hxq` engine. */
 	public static function engine(tree: String, stub: String): String {

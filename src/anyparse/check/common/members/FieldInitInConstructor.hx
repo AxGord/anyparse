@@ -103,8 +103,7 @@ using anyparse.util.Strings;
  * whole-file write scan; the shape's other writes would have to precede the constructor to
  * matter, which no writer of an instance field can do.
  */
-@:nullSafety(Strict)
-final class FieldInitInConstructor extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class FieldInitInConstructor extends RuleBase implements DefaultOff {
 
 	private static final MESSAGE: String = 'this field default is overwritten by one conditional constructor write - fold the pair into a '
 		+ 'single unconditional assignment of a conditional value';

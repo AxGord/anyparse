@@ -27,8 +27,7 @@ import sys.io.File;
  * file of the project the run does not hold, a document that cannot be read, or a target without a file system, and
  * the run does not cover it.
  */
-@:nullSafety(Strict)
-final class ProjectCoverage {
+@:nullSafety(Strict) final class ProjectCoverage {
 
 	/** The run's files, each by its canonical path (`FileIdentity.canonical`). */
 	private final _run: Set<String> = new Set<String>();

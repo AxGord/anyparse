@@ -4,8 +4,7 @@ package anyparse.check.haxe.oracle;
 @:build(anyparse.macro.Build.buildWriter(
 	anyparse.check.haxe.oracle.RejectedFixRecord, anyparse.check.haxe.oracle.RejectedFixRecordWriteOptions
 ))
-@:nullSafety(Strict)
-class RejectedFixRecordWriter {
+@:nullSafety(Strict) class RejectedFixRecordWriter {
 
 	private function new() {}
 

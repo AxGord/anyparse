@@ -16,8 +16,7 @@ using StringTools;
  * change of an old one. A baseline records the snapshot's directory and digest, and the `frozen` row compares that directory
  * again, never the live tree.
  */
-@:nullSafety(Strict)
-final class FrozenSnapshot {
+@:nullSafety(Strict) final class FrozenSnapshot {
 
 	/** The environment variable that names the cache directory instead of the default. */
 	public static final CACHE_VAR: String = 'SLICE_FROZEN_CACHE';

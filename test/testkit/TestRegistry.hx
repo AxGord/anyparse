@@ -26,5 +26,4 @@ package testkit;
  * A narrow build (`devkit.NarrowBuild`) registers only the classes its define lists, types nothing else of the tree,
  * and its other views are empty.
  */
-@:build(testkit.TestDiscovery.build())
-final class TestRegistry {}
+@:build(testkit.TestDiscovery.build()) final class TestRegistry {}

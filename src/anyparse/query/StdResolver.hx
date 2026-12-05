@@ -40,8 +40,7 @@ import sys.FileSystem;
  * `stdDir`; the priority logic is the PURE `discover`, unit-tested with a fixture
  * `exists` predicate and no real std. Mirrors `HaxelibResolver`'s pure-assembly split.
  */
-@:nullSafety(Strict)
-final class StdResolver {
+@:nullSafety(Strict) final class StdResolver {
 
 	/**
 	 * Known Haxe install prefixes whose `std` is probed last — after `HAXE_STD_PATH` and the std beside a `haxe` on PATH

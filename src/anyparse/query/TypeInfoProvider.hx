@@ -7,8 +7,7 @@ package anyparse.query;
  * to it and fall back to their conservative default when it is absent — never
  * required of a plugin.
  */
-@:nullSafety(Strict)
-interface TypeInfoProvider {
+@:nullSafety(Strict) interface TypeInfoProvider {
 
 	/**
 	 * Maps each declaration's binding-span start offset (the same `from` a

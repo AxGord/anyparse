@@ -11,8 +11,7 @@ import sys.io.File;
  * working tree added or changed against the revision, in the report and under `--fix`, so a fix run behind a slice's edits
  * leaves the findings that were already standing on lines it never touched.
  */
-@:nullSafety(Strict)
-class LintChangedSinceCliTest extends Test {
+@:nullSafety(Strict) class LintChangedSinceCliTest extends Test {
 
 	private static final FOLDABLE_A: String = "'aaa' + 'bbb'";
 	private static final FOLDABLE_B: String = "'ccc' + 'ddd'";

@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** A layout direction: `TB` / `TD`, `BT`, `RL`, `LR`, or the arrow forms `<`, `>`, `^`, `v`. */
-@:peg
-enum MmdDirection {
+@:peg enum MmdDirection {
 
 	@:kw('TB')
 	TB;

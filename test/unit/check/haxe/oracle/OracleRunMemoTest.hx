@@ -20,8 +20,7 @@ import anyparse.query.cli.command.LintFixSafeTrail;
  * `compiles.log` in the configuration's directory, so the compiler itself says how often it ran, whichever class
  * spawned it.
  */
-@:nullSafety(Strict)
-final class OracleRunMemoTest extends Test {
+@:nullSafety(Strict) final class OracleRunMemoTest extends Test {
 
 	private static final USES_OTHER: String = 'class Main {\n\tstatic function main() {\n\t\ttrace(Other.v);\n\t}\n}\n';
 	private static final OTHER_GOOD: String = 'class Other {\n\tpublic static final v: Int = 1;\n}\n';

@@ -47,8 +47,7 @@ private typedef Proof = {
  * operator and an operator under `!` are wrapped, nothing else. A call carrying a comment the rewrite would drop, and one
  * inside an annotation argument or a reification, are skipped.
  */
-@:nullSafety(Strict)
-final class PreferIsOperator extends HaxeRule implements VersionGated {
+@:nullSafety(Strict) final class PreferIsOperator extends HaxeRule implements VersionGated {
 
 	public function new() {
 		super(

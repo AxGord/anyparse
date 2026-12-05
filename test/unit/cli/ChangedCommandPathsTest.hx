@@ -12,8 +12,7 @@ using StringTools;
  * `apq changed <base> <path>...` answers what the no-path run answers for those paths, however many are named, and a
  * path that names no changed file is reported rather than dropped into a clean `0 file(s)`.
  */
-@:nullSafety(Strict)
-class ChangedCommandPathsTest extends Test {
+@:nullSafety(Strict) class ChangedCommandPathsTest extends Test {
 
 	private static inline final COUNT: Int = 520;
 

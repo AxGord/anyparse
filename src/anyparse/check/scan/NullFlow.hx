@@ -329,8 +329,7 @@ private typedef FlowCtx = {
  *
  * Pure, stateless class (mirrors `TypeResolver`).
  */
-@:nullSafety(Strict)
-final class NullFlow {
+@:nullSafety(Strict) final class NullFlow {
 
 	/**
 	 * Metadata annotation kinds (`@:name(args)` / `@:name` / raw) — their argument

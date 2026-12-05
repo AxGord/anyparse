@@ -20,8 +20,7 @@ private typedef Usage = {
  * `TokenReport`: the price of a turn per model family, the turns that rebuild their whole cache and the idle gap before each,
  * and the sums per tool, model and slice (with the landed ones singled out).
  */
-@:nullSafety(Strict)
-final class TokenReportTest extends Test {
+@:nullSafety(Strict) final class TokenReportTest extends Test {
 
 	private static inline final MILLION: Int = 1000000;
 

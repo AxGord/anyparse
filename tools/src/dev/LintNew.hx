@@ -13,8 +13,7 @@ using StringTools;
  * line the slice only renamed in, or on a moved file, is not new — instead of on every changed line. Exits 0 when nothing is
  * new, 1 when something is, 2 when it could not tell.
  */
-@:nullSafety(Strict)
-final class LintNew {
+@:nullSafety(Strict) final class LintNew {
 
 	public static inline final USAGE: String = 'usage: dev lint-new <base> [--tree <dir>] [--logs <dir>] [--no-oracle]';
 

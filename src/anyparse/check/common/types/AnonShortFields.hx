@@ -59,8 +59,7 @@ private typedef Seams = {
  * (`anonTypeKind`, `structureVarFieldKind`, `plainStructureFieldKinds`, `optionalParamKind`); unset
  * -> no-op.
  */
-@:nullSafety(Strict)
-final class AnonShortFields extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class AnonShortFields extends RuleBase implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'anon-short-fields';
 

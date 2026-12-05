@@ -45,9 +45,7 @@ typedef QualifiedRead = { final node: String; final owner: String; }
  * (`CallEdge.typed`): under the truth, the node of a simple name several typed types share is read as that one's member,
  * a node of its own beside the folded one (`qualify`).
  */
-@:access(anyparse.query.CallGraph)
-@:nullSafety(Strict)
-final class CallGraphFacts {
+@:access(anyparse.query.CallGraph) @:nullSafety(Strict) final class CallGraphFacts {
 
 	/** The prefix the compiler gives a native identifier (`` `trace ``), which the syntax spells without it. */
 	private static final NATIVE_PREFIX: String = '`';

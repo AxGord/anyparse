@@ -9,8 +9,7 @@ import anyparse.query.Constructs;
  * spelled, so a fix inserting an ascription writes it as the grammar does. A variable's initial value and a parameter's
  * default value are led in the same way.
  */
-@:nullSafety(Strict)
-final class HaxeAscription {
+@:nullSafety(Strict) final class HaxeAscription {
 
 	/**
 	 * The edit at `at` ascribing `type` as the probe `text`, read back as `kind` to the one node `root`, ascribes the type at

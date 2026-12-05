@@ -26,6 +26,4 @@ package anyparse.grammar.haxe.decl;
  * Haxe string-unescape loop — a preprocessor diagnostic is not a Haxe
  * string literal, so `\n` etc. stay as literal backslash-n.
  */
-@:re("\"[^\"]*\"|'[^']*'")
-@:rawString
-abstract HxErrorMsg(String) from String to String {}
+@:re("\"[^\"]*\"|'[^']*'") @:rawString abstract HxErrorMsg(String) from String to String {}

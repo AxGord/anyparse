@@ -49,8 +49,7 @@ typedef ReapplyTools = {
  * leaves fails the step as residue unless the branch's own tip carries it too, a site the fix declines on purpose. Files of the
  * commit outside the footprint (the rule itself, its tests) merge as any pick does.
  */
-@:nullSafety(Strict)
-final class LandSweep {
+@:nullSafety(Strict) final class LandSweep {
 
 	/** The trailer the landing commit records the re-applied command under. */
 	public static final TRAILER: String = 'Sweep-Applied';

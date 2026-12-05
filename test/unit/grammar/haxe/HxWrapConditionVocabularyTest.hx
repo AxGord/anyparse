@@ -21,8 +21,7 @@ import utest.Test;
  * answered the same way for every input; the pair cannot. Each asserts the
  * whole output, so a shape that moves anywhere else in the file fails too.
  */
-@:nullSafety(Strict)
-class HxWrapConditionVocabularyTest extends Test {
+@:nullSafety(Strict) class HxWrapConditionVocabularyTest extends Test {
 
 	public function new(): Void {
 		super();

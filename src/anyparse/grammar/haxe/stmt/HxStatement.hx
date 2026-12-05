@@ -56,8 +56,7 @@ import anyparse.grammar.haxe.meta.HxMetaStmt;
  * statement Star relies on `expectLit` throwing for boundary detection) UNLESS the parsed expression is
  * brace-terminated (the `endsWithCloseBrace` set).
  */
-@:peg
-enum HxStatement {
+@:peg enum HxStatement {
 
 	@:kw('static')
 	@:lead('var')

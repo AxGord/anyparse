@@ -12,8 +12,7 @@ import sys.io.File;
  * naming the directory, exits 1, and leaves nothing written: a `--write` op leaves the file it was given
  * byte-identical, a creating one leaves no file or directory behind.
  */
-@:nullSafety(Strict)
-final class ConfigConflictCliTest extends Test {
+@:nullSafety(Strict) final class ConfigConflictCliTest extends Test {
 
 	private static final SOURCE: String = 'package;\n\nclass A {\n\tstatic function main() {}\n}\n';
 

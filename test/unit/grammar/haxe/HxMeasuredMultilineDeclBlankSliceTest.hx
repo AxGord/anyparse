@@ -25,8 +25,7 @@ import utest.Test;
  * `testWriterIsItsOwnFixedPoint`, is neither: it is a forward guard on the
  * new output.
  */
-@:nullSafety(Strict)
-class HxMeasuredMultilineDeclBlankSliceTest extends Test {
+@:nullSafety(Strict) class HxMeasuredMultilineDeclBlankSliceTest extends Test {
 
 	/**
 	 * A 164-column class header: over `maxLineLength`, so it measures

@@ -17,8 +17,7 @@ using StringTools;
  * typedefs a string named (`printedTypedefs`), which the writer then records, and a per-path memo of which classes are
  * type parameters.
  */
-@:nullSafety(Strict)
-final class TypedFactsTypeStrings {
+@:nullSafety(Strict) final class TypedFactsTypeStrings {
 
 	/**
 	 * Every typedef a type string printed, by id and declaration: an import alias (`import pack.T as U`) is one no module

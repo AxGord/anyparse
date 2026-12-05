@@ -34,8 +34,7 @@ typedef ExplainedLocks = { final report: Null<LongLockReport>; }
  * Symmetric with the `checkstyle.json` config the project already consumes:
  * emitting checkstyle XML lets the same CI tooling ingest apq findings.
  */
-@:nullSafety(Strict)
-final class LintFormat {
+@:nullSafety(Strict) final class LintFormat {
 
 	/** Files named under each rule of a summary that spans several rules. */
 	public static inline final SUMMARY_FILES_PER_RULE: Int = 3;

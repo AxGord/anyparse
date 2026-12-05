@@ -50,8 +50,7 @@ typedef TypeField = { var name: String; var optional: Bool; var type: TypeSyntax
  * Redundant parentheses are transparent: `(Int)` answers the shape of `Int`, with the span and
  * text of the whole parenthesised spelling.
  */
-@:nullSafety(Strict)
-final class TypeSyntax {
+@:nullSafety(Strict) final class TypeSyntax {
 
 	/** Where this type stands in the text that was read. */
 	public final span: Span;

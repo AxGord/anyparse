@@ -12,8 +12,7 @@ using StringTools;
  * `CompilerFacts` reads a facts file a record at a time (`FileLines`): while it parses, the live heap never holds the
  * file's whole text, and the table it builds is the one the same text read as a string builds.
  */
-@:nullSafety(Strict)
-class CompilerFactsFileReadTest extends Test {
+@:nullSafety(Strict) class CompilerFactsFileReadTest extends Test {
 
 	/** How many file records the large dump holds. */
 	private static inline final RECORDS: Int = 8000;

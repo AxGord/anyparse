@@ -8,9 +8,7 @@ package unit.minilex;
  * what a Haxe-only pin cannot: the generated pass carries no built-in idea of a comment or a
  * string, only the declarations it was handed.
  */
-@:peg
-@:schema(unit.minilex.MiniLexFormat)
-@:ws
+@:peg @:schema(unit.minilex.MiniLexFormat) @:ws
 @:condDirectives('%when', ['%or'], '%done')
 enum MiniLexDoc {
 

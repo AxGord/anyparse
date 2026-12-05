@@ -7,8 +7,7 @@ import anyparse.runtime.Span;
  * A construct a grammar's `Constructs` built: its text and what it is. Only a grammar package makes one, so a String a
  * rule spelled itself never stands where an edit asks for a built construct.
  */
-@:nullSafety(Strict)
-final class Built {
+@:nullSafety(Strict) final class Built {
 
 	public final text: String;
 	public final kind: ConstructKind;
@@ -195,8 +194,7 @@ typedef TypeHeader = {
  * asked for, or when the grammar has no such construct; a grammar with none at all answers null from
  * `GrammarPlugin.constructs`.
  */
-@:nullSafety(Strict)
-interface Constructs {
+@:nullSafety(Strict) interface Constructs {
 
 	/** The fragment `span` of `source`, copied verbatim, as a construct of `kind`. */
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built>;

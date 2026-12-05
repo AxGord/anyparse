@@ -34,8 +34,7 @@ typedef GiveFacts = {
  * took (`givesUntaken`) — once: a give a loop, a hand-on or a recursion repeats after that take gives back
  * more than it took — any other may give back a hold begun elsewhere: a `tryAcquire` takes nothing for sure.
  */
-@:nullSafety(Strict)
-final class LockReleasers {
+@:nullSafety(Strict) final class LockReleasers {
 
 	/** Each lock -> the functions that may give it back without having taken it, directly or through calls. */
 	private final _releasers: Map<String, Map<String, Bool>> = [];

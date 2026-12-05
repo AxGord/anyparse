@@ -33,8 +33,7 @@ using StringTools;
  * Everything a code grammar declares and a diagram has no notion of — scopes, types, imports,
  * control flow, naming — answers empty or null, and the checks that read it no-op.
  */
-@:nullSafety(Strict)
-final class MermaidQueryPlugin implements GrammarPlugin {
+@:nullSafety(Strict) final class MermaidQueryPlugin implements GrammarPlugin {
 
 	/** The `--lang` this plugin answers to. */
 	public static inline final LANG: String = 'mermaid';

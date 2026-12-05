@@ -27,8 +27,7 @@ using Lambda;
  * an extern class and any other abstract (read as what it may wrap): such a place
  * keeps what it is handed, as every place of every other target does (`keeps`).
  */
-@:nullSafety(Strict)
-final class UncheckedConversions {
+@:nullSafety(Strict) final class UncheckedConversions {
 
 	/** The nullable wrapper: a value of it is one of its argument, or null. */
 	private static final NULLABLE: String = 'Null';

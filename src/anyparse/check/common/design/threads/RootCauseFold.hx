@@ -59,8 +59,7 @@ private typedef SiteDoer = { final at: Int; final repeated: Bool; }
  * never by a warning a directive silences (`Suppression.silencer`). Two holds sharing one finding are one warned hold, which never
  * covers itself; an info finding a hold around it turned counts as reported only while the warning it was turned onto does.
  */
-@:nullSafety(Strict)
-final class RootCauseFold {
+@:nullSafety(Strict) final class RootCauseFold {
 
 	/**
 	 * What a finding a hold around it turned info (`ThreadSafety.nestHolds`, `foldEnclosed`) adds when every finding it

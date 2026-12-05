@@ -22,8 +22,7 @@ import anyparse.grammar.json.JsonFormat;
  * omitted, and produce identical output for an explicit copy of those
  * defaults. Real option branches land in τ₁/τ₂ and get their own tests.
  */
-@:nullSafety(Strict)
-class WriteOptionsTest extends Test {
+@:nullSafety(Strict) class WriteOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

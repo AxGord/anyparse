@@ -16,8 +16,7 @@ import anyparse.runtime.Span;
  * every reader that already holds one (the call graph's facts edges, provenance, `FactsView`) asks
  * here without going through the table.
  */
-@:nullSafety(Strict)
-final class FactSites {
+@:nullSafety(Strict) final class FactSites {
 
 	/**
 	 * Whether the fact at `at` lies in the range of its node `n`: one outside it — in another file, or elsewhere in the

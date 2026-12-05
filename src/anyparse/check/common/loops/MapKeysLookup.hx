@@ -116,8 +116,7 @@ private typedef Cfg = {
  * a path's member types needs the whole file set, so the check is listed among the
  * `Cli` fixed-point loop's full-scope ids.
  */
-@:nullSafety(Strict)
-final class MapKeysLookup extends RuleBase {
+@:nullSafety(Strict) final class MapKeysLookup extends RuleBase {
 
 	/** A `get(k)` call has exactly [callee, key-argument] children. */
 	private static inline final GET_CALL_CHILD_COUNT: Int = 2;

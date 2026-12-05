@@ -45,8 +45,7 @@ using Lambda;
  * whether the new bytes are an improvement (then re-capture) or a regression (then fix the op). Do
  * NOT re-capture to make it green without reading it; that is the one way this class stops working.
  */
-@:nullSafety(Strict)
-final class MoveFamilyCaptureTest extends Test {
+@:nullSafety(Strict) final class MoveFamilyCaptureTest extends Test {
 
 	/**
 	 * `move` of a type into another package, with everything the family's span arithmetic touches in

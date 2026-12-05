@@ -9,8 +9,7 @@ import anyparse.query.SymbolIndex.ResolvedType;
  * "yes" and a veto acting on "maybe" each read the side that is safe for it. `closureAny` asks a predicate of every
  * declaration above a type for a veto, widening a link nothing resolves to every declaration of its name.
  */
-@:nullSafety(Strict)
-final class SupertypeWalk {
+@:nullSafety(Strict) final class SupertypeWalk {
 
 	/**
 	 * Whether what `sub` denotes is a transitive proper subtype of what `sup` denotes: `true` when a chain of links, each

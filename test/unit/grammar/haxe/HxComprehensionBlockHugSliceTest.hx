@@ -11,8 +11,7 @@ import utest.Test;
  * single-expression comprehension body is untouched; under `comprehensionFor:
  * same` (tight, unpadded brackets) the comprehension leading-breaks as before.
  */
-@:nullSafety(Strict)
-final class HxComprehensionBlockHugSliceTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionBlockHugSliceTest extends Test {
 
 	private static final FIT: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140}, "sameLine": {"comprehensionFor": "fitLine"}}';

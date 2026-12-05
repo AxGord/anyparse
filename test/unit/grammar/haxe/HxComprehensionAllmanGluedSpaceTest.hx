@@ -9,8 +9,7 @@ using StringTools;
  * A comprehension body that its Allman placement breaks reaches its fixed point within the limit in one write, across
  * the width where the cuddled head reaches the limit exactly.
  */
-@:nullSafety(Strict)
-final class HxComprehensionAllmanGluedSpaceTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionAllmanGluedSpaceTest extends Test {
 
 	/** Columns a tab occupies under every config here. */
 	private static inline final TAB_WIDTH: Int = 4;

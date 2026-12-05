@@ -25,8 +25,7 @@ typedef SweepStart = (repo: String, sha: String) -> Outcome;
  * not hold, with its type and killer. A rotted arm is not the landing's fault: the sweep never refuses a land, and the parent
  * queues the repairs from the verdict.
  */
-@:nullSafety(Strict)
-final class ArmSweep {
+@:nullSafety(Strict) final class ArmSweep {
 
 	public static inline final USAGE: String =
 		'usage: dev arm-sweep run <sha> [--repo <dir>] [--cache <dir>] | status [--cache <dir>] | verdict <log> [--repo <dir>]';

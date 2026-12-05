@@ -40,8 +40,7 @@ using StringTools;
  * (decoration runs, already-spaced bodies) stays tight and rtrimmed, and otherwise
  * the knob decides between `// <body>` and `//<body>`.
  */
-@:nullSafety(Strict)
-class LineCommentNormalizer {
+@:nullSafety(Strict) class LineCommentNormalizer {
 
 	public static function normalizeLineComment(run: Array<String>, index: Int, opt: WriteOptions): String {
 		final verbatim: String = run[index];

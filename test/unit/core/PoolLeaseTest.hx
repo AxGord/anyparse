@@ -4,8 +4,7 @@ import anyparse.core.PoolLease;
 import unit.cli.CliFixture;
 
 /** `PoolLease.threads`: the threads a pool lease grants, read from `WF_THREADS`; anything but a positive integer is no lease. */
-@:nullSafety(Strict)
-final class PoolLeaseTest extends Test {
+@:nullSafety(Strict) final class PoolLeaseTest extends Test {
 
 	@:pin('guard')
 	public function testOnlyAPositiveIntegerIsALease(): Void {

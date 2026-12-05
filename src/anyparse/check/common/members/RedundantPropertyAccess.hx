@@ -53,8 +53,7 @@ import anyparse.query.SymbolIndex;
  * come from the declaration node, so nothing here spells a Haxe keyword beyond the accessor
  * vocabulary `default`.
  */
-@:nullSafety(Strict)
-final class RedundantPropertyAccess extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class RedundantPropertyAccess extends RuleBase implements DefaultOff {
 
 	public function new() {
 		super(

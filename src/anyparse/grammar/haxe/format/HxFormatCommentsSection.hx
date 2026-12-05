@@ -30,8 +30,7 @@ package anyparse.grammar.haxe.format;
  * collapses back to the one-line form when it fits `wrapping.maxLineLength`
  * at its indent. See `CommentStyle` for the full contract.
  */
-@:peg
-typedef HxFormatCommentsSection = {
+@:peg typedef HxFormatCommentsSection = {
 
 	@:optional
 	var blockCommentStyle: String;

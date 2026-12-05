@@ -30,8 +30,7 @@ using anyparse.macro.MetaInspect;
  * All three are pure functions of the shape node and the caller's
  * accessors — they build `Expr`s, they do not consult the build state.
  */
-@:access(anyparse.macro.WriterLoweringSupport)
-final class WriterTriviaSlotLowering {
+@:access(anyparse.macro.WriterLoweringSupport) final class WriterTriviaSlotLowering {
 
 	/**
 	 * `@:trivia` Star dispatch (the whole `if (isTriviaStar)` block of

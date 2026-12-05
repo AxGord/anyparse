@@ -53,8 +53,7 @@ private enum EmptyFix {
  * whose condition is not side-effect-free — `while (gl.getError() != 0) {}` does its
  * work in the condition, so the empty body is the idiom. A `for` gets no such pass.
  */
-@:nullSafety(Strict)
-final class EmptyBlock extends RuleBase {
+@:nullSafety(Strict) final class EmptyBlock extends RuleBase {
 
 	private static final DECLINE_LOOP: String = 'a loop body: removing it removes the loop';
 	private static final DECLINE_TRY: String = 'a try / catch body: the construct needs it';

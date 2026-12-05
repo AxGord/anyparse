@@ -18,8 +18,7 @@ using Lambda;
  * null-narrows a binding cannot be collapsed away, because the narrowing is what makes the
  * branch type-check.
  */
-@:nullSafety(Strict)
-final class BoolExprShape {
+@:nullSafety(Strict) final class BoolExprShape {
 
 	/**
 	 * Whether the condition subtree `cond` contains a null-narrowing guard: an

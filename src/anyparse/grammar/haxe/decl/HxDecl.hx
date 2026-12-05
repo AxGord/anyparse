@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.types.HxTypeName;
  * kw-led ctors break this symmetry because their payloads intentionally omit the introducer
  * — the keyword is owned by the calling context (`HxClassMember`, `HxStatement`, `HxDecl`).
  */
-@:peg
-enum HxDecl {
+@:peg enum HxDecl {
 
 	@:kw('package')
 	@:trail(';')

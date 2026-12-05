@@ -26,8 +26,7 @@ import anyparse.runtime.TokenLog;
  * search` matcher reports `file:line:col` for each match by resolving the
  * outermost match node's span via `Span.lineCol(source)`.
  */
-@:nullSafety(Strict)
-final class QueryNode {
+@:nullSafety(Strict) final class QueryNode {
 
 	/**
 	 * The literals the parse of this node's tree matched and kept (`TokenLog`), shared by every node of the tree; null

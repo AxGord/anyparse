@@ -61,8 +61,7 @@ private typedef ParsedFile = { final source: String; final tree: QueryNode; }
  * not read through to one type — may unify. The relation it decides holds along a chain of places, as unification does, so a
  * value placed in a place of another function type still reaches only what that type admits.
  */
-@:nullSafety(Strict)
-final class FunctionValueTypes {
+@:nullSafety(Strict) final class FunctionValueTypes {
 
 	/** How many typedefs are read through to a type before it counts as unread. */
 	private static inline final MAX_ALIASES: Int = 8;

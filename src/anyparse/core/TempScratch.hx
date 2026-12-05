@@ -28,8 +28,7 @@ import haxe.io.Path;
  * — so it is resolved once and reused, which is also what makes a slot SINGLE per
  * process rather than per call.
  */
-@:nullSafety(Strict)
-final class TempScratch {
+@:nullSafety(Strict) final class TempScratch {
 
 	#if (sys || nodejs)
 	/** The env vars naming the temp root, in the order node itself reads them on POSIX. */

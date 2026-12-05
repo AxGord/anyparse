@@ -38,8 +38,7 @@ import anyparse.grammar.haxe.types.HxType;
  * strategy enforces word boundaries, so `extendsFoo` and
  * `implementsBar` do not match.
  */
-@:peg
-enum HxHeritageClause {
+@:peg enum HxHeritageClause {
 
 	@:kw('extends')
 	ExtendsClause(type: HxType);

@@ -306,8 +306,7 @@ private typedef ResolvedWrapListOptions = {
  * decomposition of the cascade, not a hygiene edit. `docs/decisions.md` records
  * the split that was measured and refused.
  */
-@:nullSafety(Strict)
-class WrapList {
+@:nullSafety(Strict) class WrapList {
 
 	/**
 	 * Empty-list sentinel for the minimum item width. The fork's

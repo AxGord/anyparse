@@ -239,8 +239,7 @@ enum FindTypeResult {
  * rewritten file is re-parsed before any is returned, and a re-parse
  * failure turns the whole move into an `Err` — all files or none.
  */
-@:nullSafety(Strict)
-final class MoveMember {
+@:nullSafety(Strict) final class MoveMember {
 
 	private static final ADVISORY: String = 'import-carrying is best-effort — it shares MoveSymbol\'s carry, so a type '
 		+ 'position, an UPPER-initial static receiver (T.go()) and a bare name the source binds through a module-static '

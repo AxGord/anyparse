@@ -16,8 +16,7 @@ import utest.Test;
  * triggers where the fork's would not turns the corpus from an oracle into
  * noise, and freezes layout the author never asked to freeze.
  */
-@:nullSafety(Strict)
-final class HxFormatterOffTest extends Test {
+@:nullSafety(Strict) final class HxFormatterOffTest extends Test {
 
 	/** A layout no rule would produce, so a reflow is unmistakable. */
 	private static final HAND_LAID: String = '\t\tfinal a = [ 1,2,3,\n\t\t             4,5,6 ];';

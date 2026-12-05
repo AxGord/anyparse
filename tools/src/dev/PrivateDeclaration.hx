@@ -7,8 +7,7 @@ import devkit.Summary.Outcome;
  * is `none`. Only that value counts, so a machine that has a private map and merely forgot to set it still gets the refusal of
  * every gate row that reads it (`scrub`, `infra4`).
  */
-@:nullSafety(Strict)
-final class PrivateDeclaration {
+@:nullSafety(Strict) final class PrivateDeclaration {
 
 	/** The environment variable the declaration is read from. */
 	public static final VAR: String = 'ANYPARSE_PRIVATE';

@@ -31,8 +31,7 @@ private typedef Seams = {
  * default and is not flagged, so a load-bearing fallback is never removed.
  * Macro-reification subtrees (`RefShape.opaqueKinds`) are not descended into.
  */
-@:nullSafety(Strict)
-final class RedundantNullCoalescing extends RuleBase {
+@:nullSafety(Strict) final class RedundantNullCoalescing extends RuleBase {
 
 	public function new() {
 		super(

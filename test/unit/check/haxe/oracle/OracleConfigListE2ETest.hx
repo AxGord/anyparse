@@ -32,8 +32,7 @@ import anyparse.query.cli.command.LintFixVerify;
  * 5. A define reaches EVERY `--next` arm of a multi-arm hxml, or the verdict is about a
  *    configuration nobody asked for.
  */
-@:nullSafety(Strict)
-final class OracleConfigListE2ETest extends Test {
+@:nullSafety(Strict) final class OracleConfigListE2ETest extends Test {
 
 	#if (sys || nodejs)
 	/**

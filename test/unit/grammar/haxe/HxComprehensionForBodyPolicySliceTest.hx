@@ -34,8 +34,7 @@ import utest.Test;
  * padding through `whitespace.bracketConfig.comprehensionBrackets` and the
  * four arms differ in exactly one key.
  */
-@:nullSafety(Strict)
-final class HxComprehensionForBodyPolicySliceTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionForBodyPolicySliceTest extends Test {
 
 	/** Pony-shaped config — padded comprehension brackets, cuddled-open on, `comprehensionFor: same`. */
 	private static final CFG_SAME: String = cfg('same', 'next');

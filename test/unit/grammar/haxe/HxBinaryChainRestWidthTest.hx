@@ -13,8 +13,7 @@ import utest.Test;
  * (before a nested `==`, after `return`) or not at all (a `+` chain spilled past
  * the limit). Identifiers are fully synthetic.
  */
-@:nullSafety(Strict)
-final class HxBinaryChainRestWidthTest extends Test {
+@:nullSafety(Strict) final class HxBinaryChainRestWidthTest extends Test {
 
 	/** The client-shaped config the sister chain-indent tests pin. */
 	private static final CFG: String = HxTernaryBranchChainIndentTest.CFG;

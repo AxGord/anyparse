@@ -30,8 +30,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `opt.dropSwitchSubjectParens` (`switch v { … }`), in statement and expression position alike since both share this
  * grammar; a subject led by a brace (an object literal or a block) keeps them.
  */
-@:peg
-typedef HxSwitchStmt = {
+@:peg typedef HxSwitchStmt = {
 
 	@:lead('(')
 	@:trail(')')

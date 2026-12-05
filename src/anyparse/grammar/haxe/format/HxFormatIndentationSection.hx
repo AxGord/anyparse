@@ -36,8 +36,7 @@ package anyparse.grammar.haxe.format;
  * case+1); matches haxe-formatter's
  * `indentation.alignInlineSwitchCaseBody: @:default(false)`.
  */
-@:peg
-typedef HxFormatIndentationSection = {
+@:peg typedef HxFormatIndentationSection = {
 
 	@:optional
 	var character: String;

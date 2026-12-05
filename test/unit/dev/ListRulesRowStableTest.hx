@@ -3,8 +3,7 @@ package unit.dev;
 import dev.Probe;
 
 /** The cli kit pins a rule list by its shape, so a slice that adds a rule leaves the kits row green. */
-@:nullSafety(Strict)
-final class ListRulesRowStableTest extends Test {
+@:nullSafety(Strict) final class ListRulesRowStableTest extends Test {
 
 	public function testEveryListRulesRowOfTheCliKitPinsTheShapeNotTheList(): Void {
 		final kit: Kit = Probe.load('test/probes/cli/kit.json');

@@ -44,8 +44,7 @@ typedef LedgerRow = {
  * line an older tool wrote with fewer fields reads back with those absent. The file is advisory and bounded: appends are
  * single lines, and a compaction racing an append may lose that line.
  */
-@:nullSafety(Strict)
-final class ExecLedger {
+@:nullSafety(Strict) final class ExecLedger {
 
 	/** The most lines the file keeps; past it a record compacts the file. */
 	public static inline final MAX_LINES: Int = 2000;

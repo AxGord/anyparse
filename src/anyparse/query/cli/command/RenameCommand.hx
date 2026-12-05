@@ -27,8 +27,7 @@ private typedef RegistryChanges = { final changes: Array<FileChange>; final note
  * A `--scope` EDIT: the answer depends on files other than the one it rewrites, so the
  * scope is collected first and the result leaves through `CliEdit`'s write / preview tail.
  */
-@:nullSafety(Strict)
-final class RenameCommand implements CliCommand {
+@:nullSafety(Strict) final class RenameCommand implements CliCommand {
 
 	private static final OP: String = 'rename';
 

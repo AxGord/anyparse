@@ -28,8 +28,7 @@ typedef EdgeShare = { var added: Int; var existing: Int; var fresh: Int; }
  * findings of the two duplicate-code rules. A reading is kept in the cache under the revision, the roots and the binary that
  * took it, so a series of landings reads each commit once: a landing's base is the landing before it.
  */
-@:nullSafety(Strict)
-final class SliceMeasure {
+@:nullSafety(Strict) final class SliceMeasure {
 
 	/** The roots a reading covers when the caller names none. */
 	public static final DEFAULT_ROOTS: String = 'src';

@@ -44,8 +44,7 @@ typedef Capture = {
  * local bound to a fresh structure or object, a type parameter bounded by its constraint or by every instantiation of its
  * class, a `case` capture typed by the parameter of its enum constructor (`binderType`).
  */
-@:nullSafety(Strict)
-final class ReflectiveReach {
+@:nullSafety(Strict) final class ReflectiveReach {
 
 	/** The `Type` member making a class value of a name (`resolvedLiteral`). */
 	private static final RESOLVE_CLASS: String = 'resolveClass';

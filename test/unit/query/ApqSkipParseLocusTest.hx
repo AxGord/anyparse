@@ -21,8 +21,7 @@ import unit.cli.CliFixture;
  * is not an error) and the skip-parse warning is emitted to stderr — text
  * content verified manually during the slice that added the locus.
  */
-@:nullSafety(Strict)
-class ApqSkipParseLocusTest extends Test {
+@:nullSafety(Strict) class ApqSkipParseLocusTest extends Test {
 
 	public function testLitScanWithBrokenFileExitsClean(): Void {
 		#if (sys || nodejs)

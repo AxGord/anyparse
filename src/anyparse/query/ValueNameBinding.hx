@@ -60,8 +60,7 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
  * its statics. A whitelist: a wildcard over a type whose statics the index cannot list — not indexed, `extern`, or under a
  * build macro on it or a supertype — and an alias whose path does not decode answer `unknown`, the name may be one of them.
  */
-@:nullSafety(Strict)
-final class ValueNameBinding {
+@:nullSafety(Strict) final class ValueNameBinding {
 
 	/** The layer the owners' modules and supertypes are read through. */
 	private final _refs: TypeRefIndex;

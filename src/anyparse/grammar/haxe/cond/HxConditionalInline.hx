@@ -14,8 +14,7 @@ package anyparse.grammar.haxe.cond;
  * pad entirely (`#if a#end`); a non-empty `#elseif` body is followed by a DOUBLE space, since
  * its own padTrailing runs in addition to the next `@:kw`'s separator.
  */
-@:peg
-typedef HxConditionalInline<T> = {
+@:peg typedef HxConditionalInline<T> = {
 
 	var cond: HxPpCondLit;
 

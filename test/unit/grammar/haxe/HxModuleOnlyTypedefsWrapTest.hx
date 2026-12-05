@@ -10,8 +10,7 @@ import utest.Test;
  * `CONFIG` gives `typedefBody` one rule — `moduleOnlyTypedefs` and two items put the body one item per line — and a
  * `noWrap` default, so a body that fits stays on one line exactly where the rule does not fire.
  */
-@:nullSafety(Strict)
-final class HxModuleOnlyTypedefsWrapTest extends Test {
+@:nullSafety(Strict) final class HxModuleOnlyTypedefsWrapTest extends Test {
 
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,'
 		+ '"typedefBody":{"defaultWrap":"noWrap","rules":[{"conditions":[{"cond":"moduleOnlyTypedefs","value":1},'

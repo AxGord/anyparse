@@ -8,6 +8,4 @@ package anyparse.format.comment;
  * a 4-space-indented source comment dropped into a tab-indented
  * target context lands aligned with the wrap.
  */
-@:re('[ \\t]*')
-@:rawString
-abstract BlockCommentLineWs(String) from String to String {}
+@:re('[ \\t]*') @:rawString abstract BlockCommentLineWs(String) from String to String {}

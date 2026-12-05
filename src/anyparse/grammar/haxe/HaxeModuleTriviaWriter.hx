@@ -35,5 +35,4 @@ package anyparse.grammar.haxe;
 		anyparse.grammar.haxe.meta.HxMetadata
 	]
 }))
-@:nullSafety(Strict)
-final class HaxeModuleTriviaWriter {}
+@:nullSafety(Strict) final class HaxeModuleTriviaWriter {}

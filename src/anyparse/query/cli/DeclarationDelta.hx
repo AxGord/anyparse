@@ -135,8 +135,7 @@ private typedef BodyToken = { final text: String; final at: Int; }
  * as the writer emits them, never trimmed or filtered, so two versions whose writer output differs are never
  * `Layout`. Grammar-agnostic but for the module header, whose kinds are `ModuleScan`'s.
  */
-@:nullSafety(Strict)
-final class DeclarationDelta {
+@:nullSafety(Strict) final class DeclarationDelta {
 
 	/** The pseudo-declaration owning the lines no declaration owns. */
 	public static final MODULE_REST: String = '(module)';

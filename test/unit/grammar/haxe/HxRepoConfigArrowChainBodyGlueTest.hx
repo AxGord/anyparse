@@ -11,8 +11,7 @@ import sys.io.File;
  * overflows the continuation line keeps `call(param ->` on the opening line, as a call body does, and breaks the
  * chain one indent deeper.
  */
-@:nullSafety(Strict)
-final class HxRepoConfigArrowChainBodyGlueTest extends Test {
+@:nullSafety(Strict) final class HxRepoConfigArrowChainBodyGlueTest extends Test {
 
 	public function new(): Void {
 		super();

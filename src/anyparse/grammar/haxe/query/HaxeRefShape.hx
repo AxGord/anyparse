@@ -15,8 +15,7 @@ import anyparse.query.GrammarPlugin.RefShape;
  * way it answers `namingSupport` from `HaxeNamingSupport`; `DECL_HOST_KINDS` stays shared with the
  * plugin's `metaShape` so the two contracts cannot drift.
  */
-@:nullSafety(Strict)
-final class HaxeRefShape {
+@:nullSafety(Strict) final class HaxeRefShape {
 
 	/**
 	 * Binding-declaration kinds shared by `shape` and `HaxeQueryPlugin.metaShape` so the two contracts cannot

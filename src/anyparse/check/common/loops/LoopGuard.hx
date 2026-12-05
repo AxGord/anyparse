@@ -170,8 +170,7 @@ private typedef Candidate = {
  * whose absence LOOSENS this gate — a genuine under-refusal risk for a future grammar with
  * an if-expression form.
  */
-@:nullSafety(Strict)
-final class LoopGuard extends RuleBase {
+@:nullSafety(Strict) final class LoopGuard extends RuleBase {
 
 	public function new() {
 		super(

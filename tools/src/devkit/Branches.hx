@@ -31,8 +31,7 @@ typedef BranchReport = {
  * without reporting it is `NotRun`, and so is one whose report names another run: a branch an earlier run left behind
  * may still write under the same name.
  */
-@:nullSafety(Strict)
-final class Branches {
+@:nullSafety(Strict) final class Branches {
 
 	/** The time(1) whose `-l` writes the resource usage of the whole process tree it waited for. */
 	public static final TIME: String = '/usr/bin/time';

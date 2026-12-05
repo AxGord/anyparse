@@ -32,8 +32,7 @@ private typedef Waiver = {
 };
 
 /** The grants the fix adds, member by member, in the order the waivers were met. */
-@:nullSafety(Strict)
-private final class MemberGrants {
+@:nullSafety(Strict) private final class MemberGrants {
 
 	public final members: Array<QueryNode> = [];
 	public final paths: Array<Array<String>> = [];
@@ -64,8 +63,7 @@ private final class MemberGrants {
  * binder cannot type, or a member it cannot find, keeps its waiver: the grant would be a guess. `RiskyFix`: a grant the
  * index computed stands only where the compiler oracle accepts the edit.
  */
-@:nullSafety(Strict)
-final class PreferAccessMeta extends RuleBase implements DefaultOff implements RiskyFix {
+@:nullSafety(Strict) final class PreferAccessMeta extends RuleBase implements DefaultOff implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'prefer-access-meta';
 

@@ -13,8 +13,7 @@ using StringTools;
  * `dev.SquashCensus`: the table of a report, and a census run over a small tree whose engine is faked by a command printing
  * what `fmt --list --one-pass` prints for the original copy and for the squashed one.
  */
-@:nullSafety(Strict)
-final class SquashCensusTest extends Test {
+@:nullSafety(Strict) final class SquashCensusTest extends Test {
 
 	@:pin('control')
 	@:killer('M-SQUASH-CENSUS-TOTAL-BLIND')

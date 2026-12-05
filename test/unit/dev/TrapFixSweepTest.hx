@@ -12,8 +12,7 @@ import sys.io.File;
 import unit.cli.CliFixture;
 
 /** `dev trap-fix-sweep`'s verdict of one probe, which verdicts fail the sweep, and one probe swept end to end. */
-@:nullSafety(Strict)
-final class TrapFixSweepTest extends Test {
+@:nullSafety(Strict) final class TrapFixSweepTest extends Test {
 
 	@:pin('control')
 	@:killer('M-SWEEP-FIX-RESULT-IGNORED')

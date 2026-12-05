@@ -8,8 +8,7 @@ package anyparse.grammar.haxe.cond;
  * trailing comma, indents as a conditional body. The outer list's sep elision around the group rides
  * the per-element `sepAfter` capture.
  */
-@:peg
-typedef HxConditionalCommaList<T> = {
+@:peg typedef HxConditionalCommaList<T> = {
 
 	var cond: HxPpCondLit;
 

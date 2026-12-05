@@ -18,8 +18,7 @@ import anyparse.runtime.MemoEntry.MemoExit;
  * (empty collections, `NoOpCache`, always-false cancellation) until the
  * corresponding strategies land.
  */
-@:nullSafety(Strict)
-final class Parser {
+@:nullSafety(Strict) final class Parser {
 
 	/**
 	 * Farthest-failure tracker (PEG "max position" heuristic). Every

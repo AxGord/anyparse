@@ -5,5 +5,4 @@ package anyparse.check;
  * already answered in a run": a marker the oracle's run memo (`OracleRunMemo`) implements,
  * so `OracleConfig` names its run without `anyparse.check` importing `anyparse.check.haxe.oracle`.
  */
-@:nullSafety(Strict)
-interface OracleRunScope {}
+@:nullSafety(Strict) interface OracleRunScope {}

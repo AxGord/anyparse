@@ -9,8 +9,7 @@ import anyparse.query.SymbolIndex;
  * with an autofix. The key/value types carry through the assignment target's annotation
  * (see `NewLiteral`). Grammar-agnostic over `RefShape.newExprKind`.
  */
-@:nullSafety(Strict)
-final class PreferMapLiteral extends HaxeRule {
+@:nullSafety(Strict) final class PreferMapLiteral extends HaxeRule {
 
 	private static final TYPE_NAME: String = 'Map';
 

@@ -41,8 +41,7 @@ typedef BoundedWay = { final turns: Float; final cost: Float; final entries: Arr
  * which an entry binds runs as once while the product of their bounds times the worst cost of a turn stays under
  * `repeatBudgetMs`.
  */
-@:nullSafety(Strict)
-final class CallRepetition {
+@:nullSafety(Strict) final class CallRepetition {
 
 	/** A way no `boundedRepeats` entry binds a repetition of yet (`along`). */
 	public static final UNBOUNDED: BoundedWay = { turns: 1, cost: 0, entries: [] };

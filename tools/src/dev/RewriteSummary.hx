@@ -1,10 +1,7 @@
 package dev;
 
 /** The cache writes split into the first fill, ordinary appends and rewrites, with the gaps before the rewrites. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef RewriteSummary = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef RewriteSummary = {
 
 	var turns: Int;
 	var rewrites: Int;

@@ -19,8 +19,7 @@ using StringTools;
  * The other half: the memo outlives a run and the ledger does not, so a later run in the same engine process reports a
  * config the memo already holds.
  */
-@:nullSafety(Strict)
-class ApqFmtConfigWarnCliTest extends Test {
+@:nullSafety(Strict) class ApqFmtConfigWarnCliTest extends Test {
 
 	/** The config text both report fixtures share: one unknown key and one unreadable value. */
 	private static final BAD_CONFIG: String = '{"indentation": {"character": "space"}, "noSuchKnob": 1}';

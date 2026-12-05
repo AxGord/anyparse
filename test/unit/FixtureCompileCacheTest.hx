@@ -19,8 +19,7 @@ private typedef Fixture = { var dir: String; var probe: String; }
  * another place answers what the compiler answers THERE, any changed input — the probe macro's source included — is a
  * compile, and nothing outside the whitelist is ever replayed.
  */
-@:nullSafety(Strict)
-class FixtureCompileCacheTest extends Test {
+@:nullSafety(Strict) class FixtureCompileCacheTest extends Test {
 
 	/** A probe macro that prints and writes paths of both roots, so a replay that keeps the recorded run's paths shows. */
 	private static inline final PROBE: String = 'class AnyparseReachDefinesProbe {\n'

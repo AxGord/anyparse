@@ -18,8 +18,7 @@ import utest.Test;
  * pivot + a sole-item `totalItemLength <= 100` escape) at `maxLineLength`
  * 140 — a bare fixture on compiled defaults never reaches the pivot.
  */
-@:nullSafety(Strict)
-final class HxCallArgMultilineStringCuddleTest extends Test {
+@:nullSafety(Strict) final class HxCallArgMultilineStringCuddleTest extends Test {
 
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,'
 		+ '"callParameter":{"defaultWrap":"fillLineWithLeadingBreak","rules":[{"conditions":[{"cond":"exceedsMaxLineLength","value":0}],'

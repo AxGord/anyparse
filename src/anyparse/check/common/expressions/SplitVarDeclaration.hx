@@ -128,8 +128,7 @@ private typedef Match = { var span: Span; var count: Int; var text: String; }
  * what refuses it is the `localDeclKinds` gate, since it projects as an expression statement
  * wrapping a `localDeclExprKinds` node rather than as a declaration statement.
  */
-@:nullSafety(Strict)
-final class SplitVarDeclaration extends RuleBase {
+@:nullSafety(Strict) final class SplitVarDeclaration extends RuleBase {
 
 	/** The characters a declaration keyword may be built from -- lowercase ASCII only. */
 	private static final KEYWORD_LETTERS: String = 'abcdefghijklmnopqrstuvwxyz';

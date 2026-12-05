@@ -3,8 +3,7 @@ package anyparse.query;
 import anyparse.runtime.Span;
 
 /** One rewrite an `EditJournal` recorded: `edits` spliced into `before`, settled by the writer as `after`. */
-@:nullSafety(Strict)
-final class EditStep {
+@:nullSafety(Strict) final class EditStep {
 
 	public final after: String;
 	public final key: String;

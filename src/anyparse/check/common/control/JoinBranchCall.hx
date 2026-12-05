@@ -164,8 +164,7 @@ private typedef Match = {
  * claimed. The purity context additionally needs a symbol index -- without one the check
  * reports nothing rather than guessing.
  */
-@:nullSafety(Strict)
-final class JoinBranchCall extends RuleBase {
+@:nullSafety(Strict) final class JoinBranchCall extends RuleBase {
 
 	/** The rule id, also the `rule` field of every violation it reports. */
 	private static inline final RULE_ID: String = 'join-branch-call';

@@ -18,8 +18,7 @@ import unit.cli.CliFixture;
 using StringTools;
 
 /** `dev.BaseSuite`: what a kept reading of the base suite stands for, and when it is read again instead. */
-@:nullSafety(Strict)
-final class BaseSuiteTest extends Test {
+@:nullSafety(Strict) final class BaseSuiteTest extends Test {
 
 	/** The stamp follows the base commit, the corpus tree's state and the compiler, and not a trailing newline. */
 	@:pin('guard')

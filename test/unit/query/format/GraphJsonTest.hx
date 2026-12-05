@@ -10,8 +10,7 @@ import haxe.Exception;
  * `GraphJson` — a code graph written through its `@:schema` type and the JSON grammar's writer: the
  * text reads back through the same schema's parser to the graph's own nodes and edges.
  */
-@:nullSafety(Strict)
-class GraphJsonTest extends Test {
+@:nullSafety(Strict) class GraphJsonTest extends Test {
 
 	/** The fixture walk reads back through `CodeGraphJsonParser` node for node and edge for edge. */
 	public function testTheDocumentReadsBackThroughItsSchema(): Void {

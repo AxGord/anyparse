@@ -29,8 +29,7 @@ import utest.Test;
  * a fresh line at one indent level deeper. Opt into the inline form
  * via `"sameLine": { "functionBody": "same" }`.
  */
-@:nullSafety(Strict)
-class HxFunctionBodyPolicySliceTest extends Test {
+@:nullSafety(Strict) class HxFunctionBodyPolicySliceTest extends Test {
 
 	public function new(): Void {
 		super();

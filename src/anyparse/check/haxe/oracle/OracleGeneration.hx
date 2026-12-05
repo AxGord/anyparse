@@ -91,8 +91,7 @@ typedef GenerationGroup = {
  * is guarded across processes by a reader/writer lock: runs compiling a current tree share it and never wait for each other,
  * and only a regeneration takes it exclusively, after every other live reader is done (`holdShared`, `holdExclusive`).
  */
-@:nullSafety(Strict)
-final class OracleGeneration {
+@:nullSafety(Strict) final class OracleGeneration {
 
 	/** The per-project directory, directly under a generation's root, that holds hxq's generation state. */
 	public static final STATE_DIR: String = '.apq';

@@ -12,8 +12,7 @@ package anyparse.grammar.haxe.checkstyle;
  * Every field is `@:optional`: a check may be configured with an empty
  * `props`, in which case the loader applies checkstyle's own default.
  */
-@:peg
-typedef CheckstyleCheckProps = {
+@:peg typedef CheckstyleCheckProps = {
 
 	/** Naming-family checks (`TypeName`, `MemberName`, …): the identifier regex. */
 	@:optional

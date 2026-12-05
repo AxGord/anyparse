@@ -19,8 +19,7 @@ import anyparse.query.SymbolIndex;
  * matching ternary is flagged and not descended into (a nested identical-branch
  * ternary is subsumed by the single fix).
  */
-@:nullSafety(Strict)
-final class DuplicateTernaryBranches extends RuleBase {
+@:nullSafety(Strict) final class DuplicateTernaryBranches extends RuleBase {
 
 	public function new() {
 		super('duplicate-ternary-branches', 'a ternary whose then- and else-branches are identical (cond ? x : x)', RuleCategory.Control);

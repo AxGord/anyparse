@@ -11,8 +11,7 @@ import sys.io.File;
  * `dev.ProbeFold`: what becomes of a probe-additions row on an engine — dropped when the engine answers as the row expects,
  * appended to its area's kit as a known defect when it does not, queued when it cannot be judged or placed.
  */
-@:nullSafety(Strict)
-final class ProbeFoldTest extends Test {
+@:nullSafety(Strict) final class ProbeFoldTest extends Test {
 
 	@:pin('control')
 	@:killer('M-PROBE-FOLD-DROP-BLIND')

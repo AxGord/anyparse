@@ -11,8 +11,7 @@ import utest.Test;
  * the statement overflows: the initializer breaks at its own seam. The hint's parameter list opens only
  * when the hint does not fit by itself.
  */
-@:nullSafety(Strict)
-class HxFnTypeHintValueBreaksFirstTest extends Test {
+@:nullSafety(Strict) class HxFnTypeHintValueBreaksFirstTest extends Test {
 
 	private static final HINT: String = '(String, Int) -> Bool';
 	private static final LAMBDA: String =

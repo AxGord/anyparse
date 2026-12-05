@@ -32,8 +32,7 @@ using Lambda;
  *
  * Every unmodelled shape answers `false`, i.e. KEEPS the pre-slice glue.
  */
-@:nullSafety(Strict)
-final class LoopBodyShape {
+@:nullSafety(Strict) final class LoopBodyShape {
 
 	/**
 	 * Is `body` an `ifCtor` statement whose head struct carries a non-null

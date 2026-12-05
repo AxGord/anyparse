@@ -58,8 +58,7 @@ private typedef WideLine = { var text: String; var cols: Int; }
  *
  * The source is never mutated; the caller decides whether to write the result.
  */
-@:nullSafety(Strict)
-final class CommentRewrite {
+@:nullSafety(Strict) final class CommentRewrite {
 
 	/**
 	 * Rewrite text inside every comment of `source`. Returns `Ok(rewritten)`

@@ -18,8 +18,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
  * The fixture's hxml sits in `sub/` and names `-cp src`, which exists only under `sub/`; from the
  * suite's own cwd that classpath does not hold `Main`, so every spawn that ignores `dir` fails.
  */
-@:nullSafety(Strict)
-final class OracleDirTest extends Test {
+@:nullSafety(Strict) final class OracleDirTest extends Test {
 
 	#if (sys || nodejs)
 	private static final MAIN: String = 'class Main {\n\n\tpublic static function main() {\n\t\ttrace(Helper.value);\n\t}\n\n}\n';

@@ -6,8 +6,7 @@ package unit.query;
  * arguments and the type parameters the arguments before the lambda bind (`CallReturns`, `Monomorphs`), a static
  * extension's with the receiver bound first — or null where Haxe 4.3.7 would leave a monomorph.
  */
-@:nullSafety(Strict)
-class LambdaParametersTest extends Test {
+@:nullSafety(Strict) class LambdaParametersTest extends Test {
 
 	/** The fixture module: each case reads its lambda's parameter, named apart, in the lambda's body. */
 	private static final SOURCE: String = 'package p;\n\nusing p.Ext;\n\nclass Item {\n\tpublic var n: Int = 0;\n\n\tpublic function new() '

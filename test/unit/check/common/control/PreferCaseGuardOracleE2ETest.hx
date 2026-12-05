@@ -26,8 +26,7 @@ import unit.cli.CliFixture;
  * The compiler-spawning scenarios probe availability and skip gracefully when the host
  * has no `haxe` on PATH.
  */
-@:nullSafety(Strict)
-final class PreferCaseGuardOracleE2ETest extends Test {
+@:nullSafety(Strict) final class PreferCaseGuardOracleE2ETest extends Test {
 
 	/**
 	 * `maxLineLength` 140 and a `fitLine` case body, the compiled default: the config both fixtures below are canonical

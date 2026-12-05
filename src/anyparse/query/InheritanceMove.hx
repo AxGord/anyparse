@@ -57,8 +57,7 @@ private typedef Resolved = {
  * Atomic: both files re-parse before either is returned. Verbatim splice,
  * so the source formatting is preserved (canonical-gate-free).
  */
-@:nullSafety(Strict)
-final class InheritanceMove {
+@:nullSafety(Strict) final class InheritanceMove {
 
 	/** Move `member` from the subclass `subType` up to its superclass `superType`. */
 	public static inline function pullUp(

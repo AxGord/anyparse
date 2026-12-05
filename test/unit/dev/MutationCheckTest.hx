@@ -12,8 +12,7 @@ import unit.cli.CliFixture;
  * `dev mutation-check`'s own half: the manifest it reads (every refusal before a slot is made), the default job count,
  * the report row and the timing line. A track's work is `MutationSlotTest`'s.
  */
-@:nullSafety(Strict)
-final class MutationCheckTest extends Test {
+@:nullSafety(Strict) final class MutationCheckTest extends Test {
 
 	public function testAManifestLineIsFourFieldsTheLastKeepingItsBars(): Void {
 		final rows: Array<TrackRow> =

@@ -43,8 +43,7 @@ typedef TypeScope = { var span: Span; var host: QueryNode; var isExtern: Bool; }
  * non-extern type, and a `.field` chain over one of those whose every step the resolution index proves a plain
  * member, the root typed as written or as the typer binds it. Everything else refuses.
  */
-@:nullSafety(Strict)
-final class PlainReadProof {
+@:nullSafety(Strict) final class PlainReadProof {
 
 	/** The proof's seams, or null for a grammar with no field-access kind. */
 	public static function seamsOf(shape: RefShape): Null<PlainReadSeams> {

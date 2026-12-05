@@ -28,8 +28,7 @@ import anyparse.runtime.Span;
  * The source is never mutated; the caller decides whether to write the
  * result.
  */
-@:nullSafety(Strict)
-final class AddImport {
+@:nullSafety(Strict) final class AddImport {
 
 	/**
 	 * Add `import <path>;` (or `using <path>;` when `isUsing`) to `source`. `path` may also be the

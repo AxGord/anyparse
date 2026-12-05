@@ -42,8 +42,7 @@ import utest.Test;
  * over the real corpus it reports zero movement, and it catches both
  * illegal seam moves when they are injected deliberately.
  */
-@:nullSafety(Strict)
-final class HxCondSpliceOpFillSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondSpliceOpFillSliceTest extends Test {
 
 	/** the client's own `hxformat.json` shape for the two sites this slice moves. */
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

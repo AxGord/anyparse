@@ -11,8 +11,7 @@ using Lambda;
  * routed to the underlying type); and which declarations are classes.
  * Simple names; a later declaration of a name adds to the earlier.
  */
-@:nullSafety(Strict)
-final class TypeMetaFacts {
+@:nullSafety(Strict) final class TypeMetaFacts {
 
 	/** The types declared `extern`. */
 	private final _externs: Map<String, Bool> = [];

@@ -176,8 +176,7 @@ private typedef LocalRename = { var name: String; var newName: String; var spans
  * missing piece disables only the hoist, and its `identKind` / `stringInterpIdentKind`
  * pair also gates the collision rename).
  */
-@:nullSafety(Strict)
-final class GuardContinue extends RuleBase {
+@:nullSafety(Strict) final class GuardContinue extends RuleBase {
 
 	/** The first suffix a collision rename tries (`path` → `path2`). */
 	private static inline final FRESH_NAME_FIRST: Int = 2;

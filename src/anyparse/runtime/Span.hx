@@ -22,8 +22,7 @@ typedef Position = { line: Int, col: Int };
  * offsets in the same text builds a `LineIndex` over it instead, without
  * changing the `Span` contract.
  */
-@:nullSafety(Strict)
-final class Span {
+@:nullSafety(Strict) final class Span {
 
 	public final from: Int;
 	public final to: Int;

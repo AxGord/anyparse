@@ -11,8 +11,7 @@ using anyparse.util.Groups;
 using Lambda;
 
 /** A scratch directory and the facts of its compile. */
-@:nullSafety(Strict)
-private final class Scratch {
+@:nullSafety(Strict) private final class Scratch {
 
 	public final dir: String;
 	public final facts: Null<CompilerFacts>;
@@ -37,8 +36,7 @@ private final class Scratch {
  * `TypedFactsProbe` over real compiles: what the compiler puts in the typed tree once typing ended, as the facts
  * record it, and the table's union, absence and position semantics.
  */
-@:nullSafety(Strict)
-class TypedFactsProbeTest extends Test {
+@:nullSafety(Strict) class TypedFactsProbeTest extends Test {
 
 	/** The build every fixture compiles: a js target, so `js.Syntax` resolves. */
 	private static inline final BUILD: String = '-cp .\n-main Main\n--js out.js\n';

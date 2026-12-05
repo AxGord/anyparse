@@ -35,8 +35,7 @@ using Lambda;
  * whitespace / parens / quote characters are emitted as double-quoted
  * strings; bare-safe names use the atom form.
  */
-@:nullSafety(Strict)
-final class Text {
+@:nullSafety(Strict) final class Text {
 
 	/**
 	 * The `QueryNode.type` slot renders as a `(: <type>)` group between the name and the

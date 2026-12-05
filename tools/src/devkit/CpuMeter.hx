@@ -16,8 +16,7 @@ typedef CpuStamp = { var used: Float; var lost: Int; }
  * runs under time(1) (a branch, `Branches.metered`) is left to that reading. Only macOS's time(1) has `-l`: elsewhere nothing is
  * wrapped and `reading` is null.
  */
-@:nullSafety(Strict)
-final class CpuMeter {
+@:nullSafety(Strict) final class CpuMeter {
 
 	/** The meter the running tool has begun, which `wrap` and `reading` answer for; null outside a metered run. */
 	private static var _active: Null<CpuMeter> = null;

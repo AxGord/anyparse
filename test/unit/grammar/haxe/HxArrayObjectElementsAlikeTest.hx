@@ -11,8 +11,7 @@ import utest.Test;
  * one line, one that overflows where it starts moves whole to a continuation line where it fits, and one too wide for that breaks
  * by its own cascade with every element flat, never its first element alone through a `[{` hug.
  */
-@:nullSafety(Strict)
-class HxArrayObjectElementsAlikeTest extends Test {
+@:nullSafety(Strict) class HxArrayObjectElementsAlikeTest extends Test {
 
 	private static final HINT: String = 'final targets: Array<{ node: QueryNode, parent: Null<QueryNode> }> = ';
 	private static final WIDE_CONFIG: String = '{"wrapping": {"maxLineLength": 120}}';

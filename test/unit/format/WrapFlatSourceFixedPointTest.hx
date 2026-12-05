@@ -33,8 +33,7 @@ import haxe.Timer;
  * Each fixture pins the SHAPE as well as the convergence: `once == twice`
  * alone would also hold for a writer that reflowed nothing.
  */
-@:nullSafety(Strict)
-class WrapFlatSourceFixedPointTest extends Test {
+@:nullSafety(Strict) class WrapFlatSourceFixedPointTest extends Test {
 
 	/**
 	 * Pony's own `anonType` cascade, reduced: everything short stays flat, an

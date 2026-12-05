@@ -7,8 +7,7 @@ import anyparse.query.CachingGrammarPlugin;
  * The reason `callback-out-param` reports for a caller outside the lint run names that caller's file by the same text
  * whatever directory the project was read from, so a scratch or worktree root never moves a finding.
  */
-@:nullSafety(Strict)
-final class CallbackOutParamPathTest extends Test {
+@:nullSafety(Strict) final class CallbackOutParamPathTest extends Test {
 
 	private static final LIB: String = 'package pkg;\n\ntypedef Job = {\n\tfinal id:Int;\n\t@:optional\n\tfinal counted:Null<Int->Void>;\n'
 		+ '}\n\nclass Lib {\n\tpublic static function run(job:Job):Int {\n'

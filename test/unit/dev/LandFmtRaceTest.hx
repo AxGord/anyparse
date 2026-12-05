@@ -12,8 +12,7 @@ private typedef Row = { final name: String; final outcome: Outcome; }
  * main did since the merge base, is named a race with its fix; every other red battery, and a green one, has no verdict. The
  * logs are made by the battery's own `Summary` table.
  */
-@:nullSafety(Strict)
-final class LandFmtRaceTest extends Test {
+@:nullSafety(Strict) final class LandFmtRaceTest extends Test {
 
 	private static final LISTED: String = '${LandFmtRace.LISTED} (or exited 0 — a non-zero exit with an EMPTY list is the one-pass gate)';
 

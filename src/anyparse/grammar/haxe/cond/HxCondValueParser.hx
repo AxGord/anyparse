@@ -6,5 +6,4 @@ package anyparse.grammar.haxe.cond;
  * grammar's own.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.cond.HxCondValue))
-@:nullSafety(Strict)
-final class HxCondValueParser {}
+@:nullSafety(Strict) final class HxCondValueParser {}

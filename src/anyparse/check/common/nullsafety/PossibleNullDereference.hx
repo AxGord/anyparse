@@ -66,8 +66,7 @@ private typedef Ctx = {
  * `this.f()` stays a safe miss. Macro-reification subtrees (`RefShape.opaqueKinds`) are
  * not descended into.
  */
-@:nullSafety(Strict)
-final class PossibleNullDereference extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class PossibleNullDereference extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super(

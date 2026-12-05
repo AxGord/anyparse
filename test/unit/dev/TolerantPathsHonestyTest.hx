@@ -16,8 +16,7 @@ using StringTools;
  * change what a test reads. A test that does name one writes it into a scratch repository, never reads the real tree; it is
  * recorded here with that reason, and the record only shrinks.
  */
-@:nullSafety(Strict)
-final class TolerantPathsHonestyTest extends Test {
+@:nullSafety(Strict) final class TolerantPathsHonestyTest extends Test {
 
 	/** This file: its literals are the list and the records themselves. */
 	private static final SELF: String = 'test/unit/dev/TolerantPathsHonestyTest.hx';

@@ -9,8 +9,7 @@ import anyparse.core.DocMeasure;
  * or single-item fill pushes no separator. Green at base by construction: the six flat walks
  * spelled this loop themselves.
  */
-@:nullSafety(Strict)
-final class DocMeasureFillStackTest extends Test {
+@:nullSafety(Strict) final class DocMeasureFillStackTest extends Test {
 
 	public function new(): Void {
 		super();

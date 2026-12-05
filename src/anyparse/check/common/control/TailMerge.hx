@@ -137,8 +137,7 @@ private typedef Seams = TailSeams;
  * closing brace (a trailing `// …` there would be stranded). Nested findings are passed
  * through `CanonicalEdit.dropContainedEdits` so no two deletions overlap.
  */
-@:nullSafety(Strict)
-final class TailMerge extends RuleBase {
+@:nullSafety(Strict) final class TailMerge extends RuleBase {
 
 	private static inline final RULE_ID: String = 'tail-merge';
 

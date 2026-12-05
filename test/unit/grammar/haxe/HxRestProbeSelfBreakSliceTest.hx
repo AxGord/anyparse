@@ -21,8 +21,7 @@ import utest.Test;
  * in full, so a group still breaks when its break is what keeps a later list
  * on one line (`[…].contains(type)`, `t(…).chain(…)`).
  */
-@:nullSafety(Strict)
-final class HxRestProbeSelfBreakSliceTest extends Test {
+@:nullSafety(Strict) final class HxRestProbeSelfBreakSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

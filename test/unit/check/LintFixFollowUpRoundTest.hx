@@ -28,8 +28,7 @@ import unit.cli.CliFixture;
  * issues; with the follow-up round the first invocation reaches that same tree byte for byte,
  * and a second invocation fixes nothing.
  */
-@:nullSafety(Strict)
-final class LintFixFollowUpRoundTest extends Test {
+@:nullSafety(Strict) final class LintFixFollowUpRoundTest extends Test {
 
 	#if (sys || nodejs)
 	/**

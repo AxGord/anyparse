@@ -4,8 +4,7 @@ import anyparse.query.CompilerFacts;
 import anyparse.runtime.Span;
 
 /** `CompilerFacts` over hand-written facts files: what a dump must hold to count, and positions in another file. */
-@:nullSafety(Strict)
-class CompilerFactsTest extends Test {
+@:nullSafety(Strict) class CompilerFactsTest extends Test {
 
 	private static final SOURCE: String = 'class A { function f() g(); }';
 

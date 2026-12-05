@@ -10,8 +10,7 @@ import sys.io.File;
  * `TempDir` — a directory of the run's own, stamped the way `devkit.TmpLifecycle` reads an owner, and gone once its
  * owner is done with it, by return or by throw.
  */
-@:nullSafety(Strict)
-final class TempDirTest extends Test {
+@:nullSafety(Strict) final class TempDirTest extends Test {
 
 	public function testADirectoryIsStampedWithItsOwner(): Void {
 		final dir: TempDir = TempDir.create();

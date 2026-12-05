@@ -36,8 +36,7 @@ using StringTools;
  * `FitLine` `returnBody`; they now go through the `FitLine`
  * `returnBodySingleLine`).
  */
-@:nullSafety(Strict)
-class HxReturnBodySliceTest extends Test {
+@:nullSafety(Strict) class HxReturnBodySliceTest extends Test {
 
 	private static final SAME_CONFIG: String =
 		'{"wrapping": {"maxLineLength": 120}, "sameLine": {"returnBody": "same", "returnBodySingleLine": "same"}}';

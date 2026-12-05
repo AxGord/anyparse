@@ -11,8 +11,7 @@ import utest.Test;
  * misses the on-line comma, leaving such a boundary ternary flat at
  * maxLineLength + 1. Identifiers are fully synthetic.
  */
-@:nullSafety(Strict)
-final class HxTernaryCallArgRestAwareTest extends Test {
+@:nullSafety(Strict) final class HxTernaryCallArgRestAwareTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

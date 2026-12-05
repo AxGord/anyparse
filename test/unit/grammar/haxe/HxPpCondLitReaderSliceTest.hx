@@ -12,8 +12,7 @@ import utest.Assert;
  * read differently: it could not count a group past four levels, it closed a group on a quoted `)`, and it allowed
  * no blank after a `!`.
  */
-@:nullSafety(Strict)
-final class HxPpCondLitReaderSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) final class HxPpCondLitReaderSliceTest extends HxTestHelpers {
 
 	/** A group nested five deep is one condition, and the region round-trips. */
 	@:pin('control')

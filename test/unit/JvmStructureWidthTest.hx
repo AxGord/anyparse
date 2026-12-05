@@ -26,8 +26,7 @@ import sys.io.File;
  * writer options struct is guarded by `OptionsRecord.refuseOverSlotLimit` at build time; any other
  * only the portability probe reaches (docs/testing.md § "The core stays target-independent").
  */
-@:nullSafety(Strict)
-final class JvmStructureWidthTest extends Test {
+@:nullSafety(Strict) final class JvmStructureWidthTest extends Test {
 
 	/** A JVM method descriptor's argument-slot ceiling, the receiver included. */
 	private static inline final SLOT_LIMIT: Int = 255;

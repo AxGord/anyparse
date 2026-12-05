@@ -15,8 +15,7 @@ import anyparse.query.TypeSyntax;
  * named typedef without the narrowing it applies against the structure written out, so the two spellings do not type
  * alike. Anything else is no proof, so the answer is false.
  */
-@:nullSafety(Strict)
-final class WrittenTypeIdentity {
+@:nullSafety(Strict) final class WrittenTypeIdentity {
 
 	private final _index: SymbolIndex;
 	private final _here: (written: String, at: Int) -> Tier;

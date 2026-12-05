@@ -21,8 +21,7 @@ import haxe.Exception;
  * to it. It is pure text arithmetic with no parser state — the package
  * is about layering, not about parsing.
  */
-@:nullSafety(Strict)
-final class EditDistance {
+@:nullSafety(Strict) final class EditDistance {
 
 	/** Levenshtein ceiling for a `closest` tier-1 candidate — a typo or a transposition, not a different word. */
 	private static inline final FUZZY_MAX_DIST: Int = 3;

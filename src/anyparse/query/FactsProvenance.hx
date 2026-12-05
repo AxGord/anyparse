@@ -21,8 +21,7 @@ using Lambda;
  * compiler writes there that the text does not spell — the nodes it binds values at, the comprehensions it calls for, the
  * values it converts to strings, and the positions it gives code inside an interpolated string (`Interpolation`).
  */
-@:nullSafety(Strict)
-private final class BodyText {
+@:nullSafety(Strict) private final class BodyText {
 
 	/** What may follow the range the compiler gives a literal's construction, inside the literal: a regular expression's flags. */
 	private static final FLAGS: EReg = ~/^[A-Za-z]*$/;
@@ -260,8 +259,7 @@ private final class BodyText {
  * whitelist: a string of characters of the basic plane whose escapes are the one-character `\n` `\r` `\t` `\\` `\"`
  * `\'`; any other string is not read, and code inside it stays where the compiler put it.
  */
-@:nullSafety(Strict)
-private final class Interpolation {
+@:nullSafety(Strict) private final class Interpolation {
 
 	/** The first code UTF-8 writes in two bytes, the first it writes in three, and the bytes a basic-plane code takes at most. */
 	private static inline final TWO_BYTES: Int = 0x80;
@@ -372,8 +370,7 @@ private final class Interpolation {
  * lets a question the syntax reads stand although a build may compile more — a type a macro defined, a body a build
  * macro may rewrite — and each is read off the compiler's facts (`FactsView`), so without them there is none.
  */
-@:nullSafety(Strict)
-final class FactsProvenance {
+@:nullSafety(Strict) final class FactsProvenance {
 
 	/** The access of a call of a method the compiler spliced in (`CompilerFacts.CallFact`). */
 	private static inline final INLINED: String = 'inlined';

@@ -6,8 +6,7 @@ using StringTools;
  * The one answer to "how does a tool print rows under a header": each column as wide as its widest cell, the first
  * left-aligned and the rest right-aligned.
  */
-@:nullSafety(Strict)
-final class Table {
+@:nullSafety(Strict) final class Table {
 
 	/** `cells` under `header` as aligned text lines, trailing blanks trimmed. */
 	public static function render(header: Array<String>, cells: Array<Array<String>>): String {

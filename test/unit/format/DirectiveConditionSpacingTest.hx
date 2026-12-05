@@ -21,8 +21,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * moved nothing on the tree it was written for. `testTheIfHeadIsNormalisedToo` is the pin; a
  * fix that only reaches `#elseif` fails it.
  */
-@:nullSafety(Strict)
-class DirectiveConditionSpacingTest extends Test {
+@:nullSafety(Strict) class DirectiveConditionSpacingTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final KEEP: String = '$BASE}';

@@ -1,10 +1,7 @@
 package dev;
 
 /** The mapping `wf-queue --add` takes for a filed lesson: `status` is set for a backlog line, `difficulty` for a pending one. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LessonRowJson = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LessonRowJson = {
 
 	var id: String;
 

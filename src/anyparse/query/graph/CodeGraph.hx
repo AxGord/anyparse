@@ -115,8 +115,7 @@ typedef GraphEdge = {
  *
  * Every listing is ordered by id, so one graph renders to the same bytes whatever order it was built in.
  */
-@:nullSafety(Strict)
-final class CodeGraph {
+@:nullSafety(Strict) final class CodeGraph {
 
 	private final _nodes: Map<String, GraphNode> = [];
 	private final _edges: Map<String, GraphEdge> = [];

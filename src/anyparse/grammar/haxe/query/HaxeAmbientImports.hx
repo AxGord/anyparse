@@ -16,8 +16,7 @@ import haxe.io.Path;
  * a different spelling — and the engine that unions them into a module's scope must not know
  * either.
  */
-@:nullSafety(Strict)
-final class HaxeAmbientImports {
+@:nullSafety(Strict) final class HaxeAmbientImports {
 
 	/** The file name Haxe reads a directory's ambient imports from. */
 	private static final AMBIENT_FILE: String = 'import.hx';

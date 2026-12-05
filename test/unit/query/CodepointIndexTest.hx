@@ -3,8 +3,7 @@ package unit.query;
 import anyparse.query.CodepointIndex;
 
 /** `CodepointIndex`: codepoint offsets, as the compiler reports them, against the target's own string offsets. */
-@:nullSafety(Strict)
-class CodepointIndexTest extends Test {
+@:nullSafety(Strict) class CodepointIndexTest extends Test {
 
 	@:pin('control')
 	@:killer('M-CODEPOINT-NATIVE')

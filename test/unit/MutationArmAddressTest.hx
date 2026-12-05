@@ -57,8 +57,7 @@ typedef ArmSite = { final source: String; final node: QueryNode; final group: Sp
  * long before `CanonicalEdit.canonicalize` is reached, so the last fixture below
  * asks that matcher directly and costs one extra parse of the host files.
  */
-@:nullSafety(Strict)
-final class MutationArmAddressTest extends Test {
+@:nullSafety(Strict) final class MutationArmAddressTest extends Test {
 
 	/**
 	 * `inline` as a whole word — a member whose modifiers carry it cannot take a forced return.

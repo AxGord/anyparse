@@ -10,8 +10,7 @@ package anyparse.runtime;
  * Contract of a pattern: it does not look behind its own start. In place a lookbehind or a leading `\b` would read
  * the characters before the position, which a slice does not hold, so the targets would answer differently.
  */
-@:nullSafety(Strict)
-final class AnchoredRegex {
+@:nullSafety(Strict) final class AnchoredRegex {
 
 	/** The assertion pinning a pattern to where it is tried. */
 	private static inline final ANCHOR: String = #if (cpp || jvm) '\\G' #else '^' #end;

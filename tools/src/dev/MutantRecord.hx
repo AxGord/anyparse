@@ -6,10 +6,7 @@ package dev;
  * member), a hash of that node's structure and why the survivor is harmless. An edit of the node changes the hash and so
  * retires the record.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef MutantRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef MutantRecord = {
 
 	var type: String;
 	var member: String;

@@ -9,8 +9,7 @@ import sys.io.File;
  * `Tally` — a count kept as files in a directory, each claim an exclusive create, so a number is never handed out twice
  * and only the newest file stays.
  */
-@:nullSafety(Strict)
-final class TallyTest extends Test {
+@:nullSafety(Strict) final class TallyTest extends Test {
 
 	public function testClaimsCountFromOneInADirectoryMadeOnDemand(): Void {
 		TempDir.with(dir -> {

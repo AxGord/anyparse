@@ -40,8 +40,7 @@ package anyparse.grammar.haxe.stmt;
  * `catch` continuation lines would render at the head's indent and read as if they had left the branch.
  * `@:fmt(glueToPrevious('EmptyStmt'))` writes a stray `;` right after the statement before it (`{ … };`).
  */
-@:peg
-typedef HxCaseBranch = {
+@:peg typedef HxCaseBranch = {
 
 	@:trivia
 	@:sep(',')

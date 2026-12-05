@@ -133,8 +133,7 @@ private typedef ArmValue = {
  * every `--fix` pass — so a choice is never turned back, and the swap asks one door for both
  * directions (`swapOf`).
  */
-@:nullSafety(Strict)
-final class NegatedCondition {
+@:nullSafety(Strict) final class NegatedCondition {
 
 	/**
 	 * The `invert-negated-if-else` option that keeps a negation whose else arm is a default literal

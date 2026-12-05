@@ -13,8 +13,7 @@ using StringTools;
  * (`ScanMatchers`), and each one the plan accepts must end every probe where the regex ends it, or miss where the regex
  * misses. The probes sit behind a word character too, so a pattern that looks behind its start fails here.
  */
-@:nullSafety(Strict)
-final class RegexScanPlanTest extends Test {
+@:nullSafety(Strict) final class RegexScanPlanTest extends Test {
 
 	/** Probes per pattern beyond the empty one. */
 	private static inline final PROBES: Int = 1500;

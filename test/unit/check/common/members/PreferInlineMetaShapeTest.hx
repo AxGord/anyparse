@@ -8,8 +8,7 @@ import anyparse.query.GrammarPlugin;
  * table: under a grammar that spells annotations as other kinds, an `@:keep` method is still recognized as pinned and is
  * not offered `inline`, where a method with no annotation still is.
  */
-@:nullSafety(Strict)
-class PreferInlineMetaShapeTest extends Test {
+@:nullSafety(Strict) class PreferInlineMetaShapeTest extends Test {
 
 	public function testPlainMethodIsOfferedInlineUnderTheRenamedGrammar(): Void {
 		Assert.equals(1, findings('class C {\n\tfunction one():Int return 1;\n}', new RenamedAnnotationPlugin()));

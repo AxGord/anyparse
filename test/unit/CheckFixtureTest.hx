@@ -7,8 +7,7 @@ import utest.Test;
  * The kit's registry reads: a rule that leaves `Linter.builtins()` is no longer registered, and the id list the rule
  * tests share no longer holds it.
  */
-@:nullSafety(Strict)
-final class CheckFixtureTest extends Test {
+@:nullSafety(Strict) final class CheckFixtureTest extends Test {
 
 	@:pin('control')
 	@:killer('M-REGISTRY-DROPS-A-RULE')

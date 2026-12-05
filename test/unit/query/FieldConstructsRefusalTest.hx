@@ -18,8 +18,7 @@ using anyparse.util.Arrays;
  * fallback ask the grammar's `Constructs` for them; a grammar that builds none gets a refusal, or no fold, instead of text the op
  * spelled itself.
  */
-@:nullSafety(Strict)
-class FieldConstructsRefusalTest extends Test {
+@:nullSafety(Strict) class FieldConstructsRefusalTest extends Test {
 
 	private static final MODEL: String = 'package pkg;\n\nclass Model {\n\tpublic var count:Int = 0;\n\n\tpublic function new() {}\n}\n';
 	private static final SRC: String = 'package pkg;\n\nclass A {\n\tprivate final _k:Int;\n\n\tpublic function new(k:Int) {\n\t\t_k = k;\n'

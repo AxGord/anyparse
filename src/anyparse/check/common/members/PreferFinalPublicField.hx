@@ -132,8 +132,7 @@ import anyparse.query.SymbolIndex;
  * annotation from the candidate's own file (`FieldWriteIndex.plainClassInScope`), so
  * it answers the same in both scopes instead of by accident in one.
  */
-@:nullSafety(Strict)
-final class PreferFinalPublicField extends RuleBase implements RiskyFix implements OracleRelaxable {
+@:nullSafety(Strict) final class PreferFinalPublicField extends RuleBase implements RiskyFix implements OracleRelaxable {
 
 	/** Whether a compiler oracle verifies the fix, which is what admits a macro-built owner's edit. */
 	private var _oracleRelaxed: Bool = false;

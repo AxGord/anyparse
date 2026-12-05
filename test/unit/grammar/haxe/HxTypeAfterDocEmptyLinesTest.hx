@@ -10,8 +10,7 @@ import utest.Test;
  * after a doc-commented member. `none` packs the member after a doc while the before-doc blank stays; an absent key
  * keeps each kind's layout from before the key existed.
  */
-@:nullSafety(Strict)
-class HxTypeAfterDocEmptyLinesTest extends Test {
+@:nullSafety(Strict) class HxTypeAfterDocEmptyLinesTest extends Test {
 
 	private static inline final NONE: String = '{"emptyLines":{'
 		+ '"enumEmptyLines":{"afterFieldsWithDocComments":"none"},'

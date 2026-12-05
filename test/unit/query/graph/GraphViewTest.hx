@@ -7,8 +7,7 @@ import anyparse.query.graph.GraphView;
  * `GraphView` — a code graph lifted to a coarser level, its packages folded to a depth, and pruned by weight, by a
  * focus and a radius, to mutual pairs, or to the scope: what each keeps, what it sums, and that the input is untouched.
  */
-@:nullSafety(Strict)
-class GraphViewTest extends Test {
+@:nullSafety(Strict) class GraphViewTest extends Test {
 
 	/** At the type level the members' edges count on their types, summed per kind; an edge inside one type is dropped. */
 	public function testLiftSumsEdgesOnTheTypes(): Void {

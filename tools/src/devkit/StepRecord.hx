@@ -1,10 +1,7 @@
 package devkit;
 
 /** One step of a branch report, its outcome spelled as a label and a reason. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef StepRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef StepRecord = {
 
 	var name: String;
 	var outcome: String;

@@ -18,8 +18,7 @@ using StringTools;
  * `compilerOracle` keeps the write and says it is unverified. Every scenario that needs the compiler passes when the host
  * has none.
  */
-@:nullSafety(Strict)
-class WriteVerificationCliTest extends Test {
+@:nullSafety(Strict) class WriteVerificationCliTest extends Test {
 
 	#if (sys || nodejs)
 	private static final GOOD: String = 'class Good {\n\tstatic function main() {\n\t\ttrace(1);\n\t}\n}\n';

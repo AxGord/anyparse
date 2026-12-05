@@ -46,8 +46,7 @@ private final class SeededRng {
  * seeded-random corpus so regressions in either direction surface
  * with a reproducible seed.
  */
-@:nullSafety(Strict)
-class JsonRoundTripTest extends Test {
+@:nullSafety(Strict) class JsonRoundTripTest extends Test {
 
 	public function new(): Void {
 		super();

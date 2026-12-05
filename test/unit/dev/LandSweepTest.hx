@@ -42,8 +42,7 @@ typedef Swept = {
  * rewritten, and `src/C.hx` and `rule.txt` changed as the rule it brings. The stand-in command reports every file of `src`
  * holding `BAD` and rewrites the word.
  */
-@:nullSafety(Strict)
-final class LandSweepTest extends Test {
+@:nullSafety(Strict) final class LandSweepTest extends Test {
 
 	/** The word that makes the stand-in command leave a file's finding alone, as a fix declines a site on purpose. */
 	public static final DECLINED: String = 'KEEP';

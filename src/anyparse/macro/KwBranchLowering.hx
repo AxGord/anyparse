@@ -27,8 +27,7 @@ using anyparse.macro.MetaInspect;
  * `import anyparse.macro.KwBranchLowering.*;` plus a class-level
  * `@:access`, so the move rewrote no call site.
  */
-@:access(anyparse.macro.ParseDispatchLowering)
-final class KwBranchLowering {
+@:access(anyparse.macro.ParseDispatchLowering) final class KwBranchLowering {
 
 	/**
 	 * Case 0: zero-arg ctor with `@:kw` (no `@:lit`). Emits `expectKw` with

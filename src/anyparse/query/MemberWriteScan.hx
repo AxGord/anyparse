@@ -40,8 +40,7 @@ import anyparse.runtime.Span;
  * local, or the name in a comment or string, reads as a write — which only ever KEEPS the
  * looser access, never produces a rewrite the compiler rejects.
  */
-@:nullSafety(Strict)
-final class MemberWriteScan {
+@:nullSafety(Strict) final class MemberWriteScan {
 
 	public static inline function subtypeMayWrite(owner: String, name: String, index: SymbolIndex, plugin: GrammarPlugin): Bool {
 		return scopeOf(index, plugin)

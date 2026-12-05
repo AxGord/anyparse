@@ -16,8 +16,7 @@ import utest.Test;
  * Every fixture is asserted on BOTH knob states off one config pair that differs in nothing else, so a diff is
  * attributable to the knob rather than to a second config key.
  */
-@:nullSafety(Strict)
-final class HxFitLineBodyGlueSliceTest extends Test {
+@:nullSafety(Strict) final class HxFitLineBodyGlueSliceTest extends Test {
 
 	/** project-shaped config with the knob ON. */
 	private static final GLUE_ON: String = config(true);

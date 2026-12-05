@@ -30,8 +30,7 @@ typedef HeadCtx = { final unchanged: UnchangedLocal; final purity: PurityCtx; fi
  *    run only when it holds no call `PurityScan` does not clear, no constructor call, and no write but to a plain local that
  *    `WriteSites.mayOverlap` cannot match against what the conditions read.
  */
-@:nullSafety(Strict)
-final class HeadScan {
+@:nullSafety(Strict) final class HeadScan {
 
 	/**
 	 * The per-file context of the gates, built on first use: the symbol index is forced only for a chain that survived the

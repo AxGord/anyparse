@@ -36,8 +36,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * the outer body is `InnerDoWhile(inner)` and the `;` after the inner `)` is consumed at this
  * slot.
  */
-@:peg
-typedef HxDoWhileStmt = {
+@:peg typedef HxDoWhileStmt = {
 
 	@:trailOpt(';')
 	@:fmt(bodyPolicy('doBody'), dropSingleStmtBraces, loopBodyIfElseNext('loopBodyIfElseNext', 'IfExpr', 'elseBranch', 'ExprBody'),

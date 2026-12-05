@@ -17,8 +17,7 @@ import sys.io.File;
 using Lambda;
 
 /** The three binaries a tree's gates and merges run on — `apq.js`, `test.js` and `dev.js` — built together. */
-@:nullSafety(Strict)
-final class Binaries {
+@:nullSafety(Strict) final class Binaries {
 
 	/** The builds that run at once under per-build leases: `test.js` is the longest and the others end inside its wall. */
 	public static inline final WIDTH: Int = 2;

@@ -8,8 +8,7 @@ import utest.Test;
  * `after` / `before` brace policy without any `arrowBodyOpenPad` key: the open pad
  * is not dropped by default.
  */
-@:nullSafety(Strict)
-final class HxArrowBodyPadDefaultTest extends Test {
+@:nullSafety(Strict) final class HxArrowBodyPadDefaultTest extends Test {
 
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140}, "whitespace": {"bracesConfig": {"objectLiteralBraces": {'

@@ -23,8 +23,7 @@ import anyparse.query.SymbolIndex;
  * `Severity.Info`; report-only — the correct rewrite (drop the dead branch,
  * keep the live one) is context-dependent, mirroring `dead-null-guard`.
  */
-@:nullSafety(Strict)
-final class AlwaysNullComparison extends RuleBase {
+@:nullSafety(Strict) final class AlwaysNullComparison extends RuleBase {
 
 	public function new() {
 		super(

@@ -143,8 +143,7 @@ private typedef InheritedSeams = {
  * fields) are exempt — their type is the abstract's underlying type. Any unset →
  * no-op.
  */
-@:nullSafety(Strict)
-final class ExplicitType extends RuleBase implements OracleAssisted {
+@:nullSafety(Strict) final class ExplicitType extends RuleBase implements OracleAssisted {
 
 	/**
 	 * An anonymous-structure return type longer than this stays report-only — the same

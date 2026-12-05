@@ -8,8 +8,7 @@ import unit.cli.CliFixture;
 /**
  * `GrammarDiscovery`: which files under the classpath roots are grammar plugin modules, in what order, and which claims clash.
  */
-@:nullSafety(Strict)
-class GrammarDiscoveryTest extends Test {
+@:nullSafety(Strict) class GrammarDiscoveryTest extends Test {
 
 	/** The position of every hand-built typed expression. */
 	private static final POS: Position = { file: '', min: 0, max: 0 };

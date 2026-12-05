@@ -8,8 +8,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The fix annotating a member, a parameter or a function's result asks the grammar's `Constructs` for the declared type; a
  * grammar that declares none gets no edit, and the finding says why, instead of an annotation the rule spelled itself.
  */
-@:nullSafety(Strict)
-class TypeFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class TypeFixWithoutConstructsTest extends Test {
 
 	/** A function returning nothing gets its result type only where the grammar declares one. */
 	@:pin('control')

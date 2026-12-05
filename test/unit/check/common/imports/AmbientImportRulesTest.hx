@@ -12,8 +12,7 @@ import unit.cli.CliFixture;
  * as dead and the fix deletes a load-bearing import, while a governed set the run could not
  * establish makes the same verdict on the modules it never saw.
  */
-@:nullSafety(Strict)
-class AmbientImportRulesTest extends Test {
+@:nullSafety(Strict) class AmbientImportRulesTest extends Test {
 
 	/** An ambient source whose binding a module under it really uses. */
 	private static final LIVE_TREE: Array<{ name: String, source: String }> = [

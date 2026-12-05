@@ -43,8 +43,7 @@ typedef MovedReading = { var moved: Array<String>; var hunks: Array<Array<String
  * and over a sibling library. The row is red until the worker's `moved-files.md`, in the `<worktree>-logs` directory, names every
  * one of them with the reason; the file is filed into the report, where the reviewer reads it.
  */
-@:nullSafety(Strict)
-final class MovedFiles {
+@:nullSafety(Strict) final class MovedFiles {
 
 	/** The worker's declaration, in the slice's logs directory: one `<path or glob> — <why>` line per moved file or group. */
 	public static final DECLARATION: String = 'moved-files.md';

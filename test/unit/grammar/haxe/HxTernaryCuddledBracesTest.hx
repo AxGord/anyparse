@@ -30,8 +30,7 @@ import utest.Test;
  * a single line. Two width probes bracket that band, and only inside it does
  * the separator line survive.
  */
-@:nullSafety(Strict)
-final class HxTernaryCuddledBracesTest extends Test {
+@:nullSafety(Strict) final class HxTernaryCuddledBracesTest extends Test {
 
 	/** The knob, as a `wrapping` fragment. Every ON config below carries it; every OFF config omits it. */
 	private static final KNOB: String = '"ternaryCuddledBraces": true, ';

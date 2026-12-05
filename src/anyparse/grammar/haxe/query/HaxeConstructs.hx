@@ -31,8 +31,7 @@ using Lambda;
  * writer's per-type entries, so no Haxe syntax is spelled in this class. Each result is parsed back (`HaxeParseBack`) and
  * refused unless it reads as exactly the construct asked for.
  */
-@:nullSafety(Strict)
-final class HaxeConstructs implements Constructs {
+@:nullSafety(Strict) final class HaxeConstructs implements Constructs {
 
 	/** The children an `if` that has its else projects with: the condition, the then-branch and the else-branch. */
 	private static inline final IF_ELSE_CHILDREN: Int = 3;

@@ -33,8 +33,7 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
  * leaves a `GateRecord` in its own logs, a land finds it beside the worktree that holds its branch, and the battery takes a
  * row over only when the land's merge has the record's very tree, the record passed and every input the row read is the same.
  */
-@:nullSafety(Strict)
-final class GateReuse {
+@:nullSafety(Strict) final class GateReuse {
 
 	/** The record's file inside the gate's logs. */
 	public static final FILE: String = 'gate-record.json';

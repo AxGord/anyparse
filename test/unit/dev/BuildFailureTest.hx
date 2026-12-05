@@ -14,8 +14,7 @@ using StringTools;
  * matter most are the two arm-authoring blind spots that reach the compiler —
  * a nullable in a structure literal and a forced return ahead of an `inline` body.
  */
-@:nullSafety(Strict)
-class BuildFailureTest extends Test {
+@:nullSafety(Strict) class BuildFailureTest extends Test {
 
 	/** The real line from cutting `region: region` to `region: span`. */
 	private static final NULL_SAFETY_STRUCTURE: String = 'src/anyparse/query/CondRegionScan.hx:107: lines 107-112 : Null safety: Cannot '

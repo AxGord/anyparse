@@ -16,8 +16,7 @@ using Lambda;
  * Split out of `SymbolIndex`. Each hop's member comes from `MemberLookup` and each hop's type from
  * the index's own reference resolution; the type-argument substitution is the member layer's (`MemberLookup.memberRead`).
  */
-@:nullSafety(Strict)
-final class MemberPathWalk {
+@:nullSafety(Strict) final class MemberPathWalk {
 
 	/** The name -> declaration layer this one resolves each hop's type through. */
 	private final _refs: TypeRefIndex;

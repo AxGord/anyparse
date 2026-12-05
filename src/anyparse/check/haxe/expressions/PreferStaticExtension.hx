@@ -241,8 +241,7 @@ private typedef Channels = {
  * TypeInfoProvider`: without declared-type information no receiver could ever resolve, so every
  * site would be an unactionable report-only finding.
  */
-@:nullSafety(Strict)
-final class PreferStaticExtension extends HaxeRule implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class PreferStaticExtension extends HaxeRule implements ConfigAware implements OptionKeyed {
 
 	/** The rule id, also the `apq.json` option key. */
 	private static inline final RULE_ID: String = UsingScan.EXTENSION_RULE_ID;

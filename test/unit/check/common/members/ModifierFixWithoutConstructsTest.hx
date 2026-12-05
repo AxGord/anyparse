@@ -15,8 +15,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The fixes that put a modifier on a declaration or turn `var` into `final` ask the grammar's `Constructs` for the edit; a
  * grammar that builds none, or refuses the modifier, gets no edit from them instead of text the rule spelled itself.
  */
-@:nullSafety(Strict)
-class ModifierFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class ModifierFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{ name: 'inline-constant', rule: new InlineConstant(), source: 'class C { static final A:Int = 5; }' },

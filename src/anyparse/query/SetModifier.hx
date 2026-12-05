@@ -85,8 +85,7 @@ private typedef DeclarationAt = { final siblings: Array<QueryNode>; final index:
  *
  * The source is never mutated; the caller decides whether to write the result.
  */
-@:nullSafety(Strict)
-final class SetModifier {
+@:nullSafety(Strict) final class SetModifier {
 
 	/**
 	 * This op's private emit order for the recomputed modifier run, and NOT the grammar's:

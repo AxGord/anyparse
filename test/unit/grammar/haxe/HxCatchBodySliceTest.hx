@@ -29,8 +29,7 @@ import utest.Test;
  * `bodyPolicyWrap`'s `kwOwnsInlineSpace` mode so `tryPolicy=None`
  * + `tryBody=Same` still collapses to `try{…}`.
  */
-@:nullSafety(Strict)
-class HxCatchBodySliceTest extends Test {
+@:nullSafety(Strict) class HxCatchBodySliceTest extends Test {
 
 	public function new(): Void {
 		super();

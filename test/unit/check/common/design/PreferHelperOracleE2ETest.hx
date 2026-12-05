@@ -15,8 +15,7 @@ import unit.cli.CliFixture;
  * printed. A projection reading a field the copy's guard narrowed loses that narrowing inside the lambda, so the compiler
  * rejects that one call, the verifier reverts it alone, and a report run still names it.
  */
-@:nullSafety(Strict)
-final class PreferHelperOracleE2ETest extends Test {
+@:nullSafety(Strict) final class PreferHelperOracleE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final ARRAYS: String = 'package util;\n\nclass Arrays {\n\t@:preferHelper\n'

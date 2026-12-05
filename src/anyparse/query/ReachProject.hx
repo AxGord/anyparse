@@ -12,8 +12,7 @@ using Lambda;
  * index types resolve against, and the project files — a toucher of a project member lives in one of them —
  * with their text by path.
  */
-@:nullSafety(Strict)
-final class ReachProject {
+@:nullSafety(Strict) final class ReachProject {
 
 	/**
 	 * The compiler facts of the run's builds, as the analysis reads them (`FactsView`): set once by the analysis that owns

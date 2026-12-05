@@ -20,8 +20,7 @@ import anyparse.query.Cli;
  * pinned at the API in `unit.query.CondQueryTest`, whose tiling invariant is what proves the
  * bodies are exact; these fixtures state what a reader sees.
  */
-@:nullSafety(Strict)
-class ApqCondCliTest extends Test {
+@:nullSafety(Strict) class ApqCondCliTest extends Test {
 
 	/** A three-branch region with a second `#if nodejs` nested inside its first branch. */
 	private static final SRC_NEST: String = 'class C {\n\tfunction f():Void {\n\t\t#if nodejs\n\t\ta();\n\t\t#if nodejs\n'

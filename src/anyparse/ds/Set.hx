@@ -15,8 +15,7 @@ private typedef Store<K> = haxe.Constraints.IMap<K, Bool>;
  * identity, so one program would mean two things on two targets. Iteration visits every key once, in no promised order.
  * This package imports nothing from `anyparse.*`, and generated code does not depend on it.
  */
-@:multiType(K)
-abstract Set<K>(Store<K>) {
+@:multiType(K) abstract Set<K>(Store<K>) {
 
 	public function new();
 

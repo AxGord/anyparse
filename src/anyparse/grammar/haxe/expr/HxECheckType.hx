@@ -22,8 +22,7 @@ import anyparse.grammar.haxe.types.HxType;
  * `Binop(OpArrow, ECheckType(...), body)`), and bare `(expr)` falls
  * through to `ParenExpr` after `tryBranch` rolls back the missing `:`.
  */
-@:peg
-typedef HxECheckType = {
+@:peg typedef HxECheckType = {
 
 	@:lead('(')
 	var expr: HxExpr;

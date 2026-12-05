@@ -11,8 +11,7 @@ using StringTools;
  * names (so they are left out and the rest built again), which arms the build embeds as text, and the `--macro` calls that
  * type those modules in the macro context.
  */
-@:nullSafety(Strict)
-final class MutationSchemaBuildTest extends Test {
+@:nullSafety(Strict) final class MutationSchemaBuildTest extends Test {
 
 	/** Two arms composed into one file (copies at 50-60 and 61-70, dispatched from 10 and 20), one into another. */
 	private static inline final PLACEMENTS: String = '1\tok\tsrc/a/B.hx\t10\t50\t60\tB\n'

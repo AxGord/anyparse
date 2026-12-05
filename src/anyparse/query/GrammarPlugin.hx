@@ -52,8 +52,7 @@ import anyparse.runtime.Span;
  * A class, not a structure typedef: as one it outgrew the JVM constructor-argument limit
  * (`unit.JvmStructureWidthTest`). The six slots above are its constructor's arguments.
  */
-@:nullSafety(Strict)
-final class RefShape {
+@:nullSafety(Strict) final class RefShape {
 
 	public final identKind: String;
 	public final declHostKinds: Array<String>;
@@ -3935,8 +3934,7 @@ typedef ExecutionShape = {
  * annotation carries, and `declHostKinds` the kinds that may host one. The meta walker reads these slots
  * and never inspects grammar-specific node types.
  */
-@:nullSafety(Strict)
-typedef MetaShape = { var metaKinds: Array<String>; var declHostKinds: Array<String>; }
+@:nullSafety(Strict) typedef MetaShape = { var metaKinds: Array<String>; var declHostKinds: Array<String>; }
 
 /**
  * The writer's layout numbers for one config (`GrammarPlugin.layoutMetrics`).
@@ -3945,16 +3943,14 @@ typedef MetaShape = { var metaKinds: Array<String>; var declHostKinds: Array<Str
  * `tabWidth`, or the space-indent size), so a caller can convert a source
  * position into a column without knowing the grammar's indent style.
  */
-@:nullSafety(Strict)
-typedef LayoutMetrics = { final lineWidth: Int; final indentWidth: Int; }
+@:nullSafety(Strict) typedef LayoutMetrics = { final lineWidth: Int; final indentWidth: Int; }
 
 /**
  * What `MemberGapPolicy` reads of one member: its leading comments in source order and whether its head carries
  * metadata (`@:meta`, read from the nodes, never from text) on a line of its own above the declaration, as a formatted
  * source stands where the writer puts it.
  */
-@:nullSafety(Strict)
-typedef MemberGapHead = { final leading: Array<String>; final metaOwnLine: Bool; }
+@:nullSafety(Strict) typedef MemberGapHead = { final leading: Array<String>; final metaOwnLine: Bool; }
 
 /**
  * The member-gap half of a writer's blank-line policy under one format config (`GrammarPlugin.memberGapPolicy`):
@@ -3974,8 +3970,7 @@ typedef MemberGapHead = { final leading: Array<String>; final metaOwnLine: Bool;
  * member's slot (its leading comments plus its declaration): whether the writer renders it over several lines, null
  * when the slot cannot be read as a member.
  */
-@:nullSafety(Strict)
-typedef MemberGapPolicy = {
+@:nullSafety(Strict) typedef MemberGapPolicy = {
 	final forKind: (containerKind: String) -> Null<MemberGapPolicy>;
 	final docBlanks: (prev: MemberGapHead, next: MemberGapHead) -> Null<Int>;
 	final multilineBlanks: (prev: MemberGapHead, next: MemberGapHead) -> Null<Int>;
@@ -3998,8 +3993,7 @@ typedef MemberGapPolicy = {
  * the template would drop — type parameters above all, since those do NOT project as tree
  * children and are otherwise invisible to the check.
  */
-@:nullSafety(Strict)
-typedef EnumAbstractSyntax = { final head: String; final bodyOpen: String; }
+@:nullSafety(Strict) typedef EnumAbstractSyntax = { final head: String; final bodyOpen: String; }
 
 /**
  * Plugin-declared contract for `apq uses`. The walker reads this slot
@@ -4014,15 +4008,13 @@ typedef EnumAbstractSyntax = { final head: String; final bodyOpen: String; }
  * node whose kind is in this set and whose `name` slot matches the
  * query target.
  */
-@:nullSafety(Strict)
-typedef TypeRefShape = { var typeRefKinds: Array<String>; }
+@:nullSafety(Strict) typedef TypeRefShape = { var typeRefKinds: Array<String>; }
 
 /**
  * One row of `RefShape.cPrecedenceDivergences`: a bare operand whose kind is in `operands`, sitting in one of `slots`
  * (0 left, 1 right) of a `hosts` operator, is grouped here the way a C-family reader would not group it.
  */
-@:nullSafety(Strict)
-typedef PrecedenceDivergence = { var hosts: Array<String>; var operands: Array<String>; var slots: Array<Int>; }
+@:nullSafety(Strict) typedef PrecedenceDivergence = { var hosts: Array<String>; var operands: Array<String>; var slots: Array<Int>; }
 
 /**
  * Lint-check option overrides a grammar discovered from its native config — for
@@ -4104,8 +4096,7 @@ typedef AmbientImportGovernedFiles = { var files: Array<String>; var bounded: Bo
  * matter of writing a `GrammarPlugin` implementation in that grammar's
  * package, never touching engine code.
  */
-@:nullSafety(Strict)
-interface GrammarPlugin {
+@:nullSafety(Strict) interface GrammarPlugin {
 
 	/** Short name used by `--lang`. */
 	public function langName(): String;

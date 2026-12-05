@@ -10,8 +10,7 @@ import sys.io.File;
  * text file edited — each file classed, the moved one under its base path, against the working tree and against a
  * committed tip named through a symmetric range.
  */
-@:nullSafety(Strict)
-class ChangedCommandCliTest extends Test {
+@:nullSafety(Strict) class ChangedCommandCliTest extends Test {
 
 	public function testEachFileIsClassedAgainstTheRevision(): Void {
 		#if nodejs

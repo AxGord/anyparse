@@ -41,8 +41,7 @@ using StringTools;
  * the change-set pin and leaves the run-level one green, which is what tells the batch staging
  * apart from the catch it rides on.
  */
-@:nullSafety(Strict)
-final class CliAtomicWriteSliceTest extends Test {
+@:nullSafety(Strict) final class CliAtomicWriteSliceTest extends Test {
 
 	#if (sys || nodejs)
 	/** The permission half of a `FileStat.mode`. */

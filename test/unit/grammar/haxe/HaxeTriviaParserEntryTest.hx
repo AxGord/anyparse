@@ -11,8 +11,7 @@ import utest.Test;
  * The node entries of the generated trivia parser: each reads a text as exactly one node of its type, and refuses a
  * text that is anything more or anything else.
  */
-@:nullSafety(Strict)
-class HaxeTriviaParserEntryTest extends Test {
+@:nullSafety(Strict) class HaxeTriviaParserEntryTest extends Test {
 
 	/** Each entry reads the one node its text spells, with whitespace around it. */
 	public function testEachEntryReadsTheOneNodeItsTextSpells(): Void {

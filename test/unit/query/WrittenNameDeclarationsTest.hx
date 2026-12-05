@@ -14,8 +14,7 @@ import unit.CheckFixture;
  * binds the name to; else every declaration of its simple name — the side a veto and an every-copy-agrees walk read, and
  * the side each of their sites keeps.
  */
-@:nullSafety(Strict)
-class WrittenNameDeclarationsTest extends Test {
+@:nullSafety(Strict) class WrittenNameDeclarationsTest extends Test {
 
 	/** Two packages' `Base`, a file importing one, a file naming it bare, a file naming it by a path nothing holds. */
 	private static final BASES: Array<{ file: String, source: String }> = [

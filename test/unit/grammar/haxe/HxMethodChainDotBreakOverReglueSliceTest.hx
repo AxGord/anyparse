@@ -19,8 +19,7 @@ import utest.Test;
  * `reEvaluateMethodChainAfterCallParam` re-glues only in reaction to an
  * INDEPENDENT callParameter break).
  */
-@:nullSafety(Strict)
-final class HxMethodChainDotBreakOverReglueSliceTest extends Test {
+@:nullSafety(Strict) final class HxMethodChainDotBreakOverReglueSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);

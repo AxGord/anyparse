@@ -14,5 +14,4 @@ package anyparse.check.config;
  * fails the lint.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.check.config.ApqLintConfig))
-@:nullSafety(Strict)
-class ApqLintConfigParser {}
+@:nullSafety(Strict) class ApqLintConfigParser {}

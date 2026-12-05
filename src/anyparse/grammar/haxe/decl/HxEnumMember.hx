@@ -38,8 +38,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * before — same transparency property `HxAnonMember` has over
  * `HxAnonField.VarField` / `FinalField`.
  */
-@:peg
-typedef HxEnumMember = {
+@:peg typedef HxEnumMember = {
 
 	@:trivia
 	@:tryparse

@@ -35,8 +35,7 @@ enum FactMarker {
 }
 
 /** The one reader of the markers a facts node carries (`FactMarker`). */
-@:nullSafety(Strict)
-final class FactMarkers {
+@:nullSafety(Strict) final class FactMarkers {
 
 	/** The prefix of the marker naming the method whose declared code holds a fact of a spliced reflective body. */
 	private static final REFLECTION_FROM: String = 'reflection-from:';

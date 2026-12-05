@@ -17,8 +17,7 @@ import anyparse.query.Cli;
  * (one match + one typo) → 1 (per the strict semantics), and the
  * --dry-run vs. normal-strip path independence.
  */
-@:nullSafety(Strict)
-class ApqStripDryRunCliTest extends Test {
+@:nullSafety(Strict) class ApqStripDryRunCliTest extends Test {
 
 	public function testMatchingPatternExitsOk(): Void {
 		#if (sys || nodejs)

@@ -10,8 +10,7 @@ package anyparse.grammar.haxe.format;
  * whose branches spans several lines (several members, or one written over several lines); a region whose branches are
  * each one line stays tight.
  */
-@:peg
-typedef HxFormatConditionalsEmptyLinesConfig = {
+@:peg typedef HxFormatConditionalsEmptyLinesConfig = {
 
 	@:optional
 	var afterIf: Int;

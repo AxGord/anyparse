@@ -30,8 +30,7 @@ import anyparse.query.SymbolIndex;
  * Report-only: the right rewrite (the branch is dead — drop it, or fix the declared
  * type) is context-dependent, exactly as for `redundant-is-check`.
  */
-@:nullSafety(Strict)
-final class ImpossibleIsCheck extends RuleBase {
+@:nullSafety(Strict) final class ImpossibleIsCheck extends RuleBase {
 
 	public function new() {
 		super('impossible-is-check', 'an is-check between two unrelated classes that is always false', RuleCategory.Types);

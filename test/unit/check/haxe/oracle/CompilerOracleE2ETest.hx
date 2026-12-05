@@ -23,8 +23,7 @@ import testkit.TestConfigs;
  * Fixtures are temp dirs laid out CliFixture-style: a root-package `Good.hx` a
  * `-cp .` hxml, and (for the report scenarios) an `apq.json`; cleaned per test.
  */
-@:nullSafety(Strict)
-final class CompilerOracleE2ETest extends Test {
+@:nullSafety(Strict) final class CompilerOracleE2ETest extends Test {
 
 	#if (sys || nodejs)
 	private static final VALID: String = 'class Good {\n\tstatic function main() {\n\t\tvar x:Int = 1;\n\t\ttrace(x);\n\t}\n}\n';

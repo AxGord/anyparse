@@ -5,8 +5,7 @@ import anyparse.query.RunLedger;
 import anyparse.query.cli.ProjectResolution;
 
 /** `ProjectResolution.hostFor` says the config diagnostics it reads through the ledger it is given. */
-@:nullSafety(Strict)
-class ProjectResolutionTest extends Test {
+@:nullSafety(Strict) class ProjectResolutionTest extends Test {
 
 	@:pin('control')
 	@:killer('M-HOST-FOR-NOTES-UNSAID')

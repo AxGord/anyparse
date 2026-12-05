@@ -9,8 +9,7 @@ import anyparse.runtime.Span;
  * member) is keyed by its name and stands for its value; an unnamed one (an element) by its first member, name and value
  * — a record keyed by whatever field leads it, `arms[name="A"]` — else by its own text, whatever its siblings are.
  */
-@:nullSafety(Strict)
-final class RecordTree {
+@:nullSafety(Strict) final class RecordTree {
 
 	/** The separator of a container read with fewer than two children. */
 	private static final DEFAULT_SEPARATOR: String = ', ';

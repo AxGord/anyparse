@@ -59,8 +59,7 @@ private typedef Candidate = {
  * An impure identical-branch chain stays report-only; so does a tail move that would empty a branch other than
  * the final `else` (it would need an inverted condition) or that has a comment in a removed region.
  */
-@:nullSafety(Strict)
-final class HoistCommonBranchTail extends RuleBase {
+@:nullSafety(Strict) final class HoistCommonBranchTail extends RuleBase {
 
 	private static inline final RULE_ID: String = 'hoist-common-branch-tail';
 

@@ -24,8 +24,7 @@ typedef HeldFile = { final index: SymbolIndex; final info: FileInfo; }
  * once per branch of a conditional region, an overload, by two types of one name — has ONE record joining them
  * (`joined`): what either declaration says runs code, runs; a type they spell differently is none.
  */
-@:nullSafety(Strict)
-final class CallGraphTypes {
+@:nullSafety(Strict) final class CallGraphTypes {
 
 	/** What each file's imports and `using`s bring into scope by simple name. */
 	public final imports: CallGraphImports;

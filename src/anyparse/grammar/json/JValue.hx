@@ -24,10 +24,7 @@ package anyparse.grammar.json;
  *    carries an optional `tailRelax` second arg (e.g. `@:sep(',',
  *    tailRelax)`) marking trailing-sep tolerance as explicit intent.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-enum JValue {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws enum JValue {
 
 	@:lit('null')
 	JNull;

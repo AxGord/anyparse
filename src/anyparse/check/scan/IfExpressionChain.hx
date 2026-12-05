@@ -141,8 +141,7 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
  * `buildValue` joins the pieces with one space EXCEPT across a line break a carried comment
  * introduced, so the emitted text is byte-unchanged whenever nothing is carried.
  */
-@:nullSafety(Strict)
-final class IfExpressionChain {
+@:nullSafety(Strict) final class IfExpressionChain {
 
 	/** A real chain is a head plus at least one `else if` — a 2-branch `if`/`else` (one branch) is left to the ternary rules. */
 	private static inline final MIN_CHAIN_BRANCHES: Int = 2;

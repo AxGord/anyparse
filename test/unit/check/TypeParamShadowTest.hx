@@ -7,8 +7,7 @@ import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CanonicalEdit;
 
 /** A `TypeOracle` double answering one type at every position — no compiler, no process. */
-@:nullSafety(Strict)
-private final class HolderTypeOracle extends PositionTypeOracle {
+@:nullSafety(Strict) private final class HolderTypeOracle extends PositionTypeOracle {
 
 	private final _type: String;
 
@@ -29,8 +28,7 @@ private final class HolderTypeOracle extends PositionTypeOracle {
  * compiles, the function silently turning generic over it. Each fixer that prints through
  * `TypeRefPrinter` must keep the qualified form at such a site.
  */
-@:nullSafety(Strict)
-final class TypeParamShadowTest extends Test {
+@:nullSafety(Strict) final class TypeParamShadowTest extends Test {
 
 	private static final HOLDER: String = 'package p;\n\nclass Holder {\n\n\tpublic final x:Int = 0;\n\n}\n';
 

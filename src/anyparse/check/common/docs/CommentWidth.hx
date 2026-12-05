@@ -73,8 +73,7 @@ private typedef WideLine = {
  *    of the reflow itself rather than of a second predicate: the line comes back byte-identical,
  *    which is the only honest evidence that nothing can be done with it.
  */
-@:nullSafety(Strict)
-final class CommentWidth extends RuleBase implements DefaultOff implements VolatileMessage {
+@:nullSafety(Strict) final class CommentWidth extends RuleBase implements DefaultOff implements VolatileMessage {
 
 	/** This check's `id()`, and the `rule` every finding carries. */
 	private static inline final RULE_ID: String = 'comment-width';

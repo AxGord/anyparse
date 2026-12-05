@@ -13,8 +13,7 @@ using StringTools;
  * same way on every rewrite. A line comment, a block comment that spans lines, or one that ends its line in
  * the source stays where the parser put it.
  */
-@:nullSafety(Strict)
-final class OpenGluedComment {
+@:nullSafety(Strict) final class OpenGluedComment {
 
 	/** Whether `trailOpen` is a one-line block comment the source wrote on the first element's own line. */
 	public static function leads<T>(arr: Array<Trivial<T>>, trailOpen: Null<String>): Bool {

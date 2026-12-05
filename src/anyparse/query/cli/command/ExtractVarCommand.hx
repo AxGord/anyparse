@@ -10,8 +10,7 @@ import anyparse.runtime.Span;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class ExtractVarCommand implements CliCommand {
+@:nullSafety(Strict) final class ExtractVarCommand implements CliCommand {
 
 	public function new() {}
 

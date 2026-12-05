@@ -45,8 +45,7 @@ enum CompiledDeclaration {
  * what a grammar's `OracleProvider` hands a fix. Each answer holds what every configuration that compiled the code
  * agrees on; code no configuration compiled answers nothing.
  */
-@:nullSafety(Strict)
-interface FactsOracle extends TypeOracle {
+@:nullSafety(Strict) interface FactsOracle extends TypeOracle {
 
 	/**
 	 * The simple name of `expr`'s type (or of the parentheses around it) when every configuration typed it with a type no

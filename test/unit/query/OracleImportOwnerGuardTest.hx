@@ -15,8 +15,7 @@ using StringTools;
  *
  * Both pins are `guard`s: what a module imports is the text of the source, which no cut of a compiled type changes.
  */
-@:nullSafety(Strict)
-final class OracleImportOwnerGuardTest extends Test {
+@:nullSafety(Strict) final class OracleImportOwnerGuardTest extends Test {
 
 	/** The layer swept, relative to the repository root. */
 	private static final LAYER: String = 'src/anyparse';

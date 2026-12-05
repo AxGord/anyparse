@@ -37,9 +37,7 @@ package anyparse.grammar.haxe.stmt;
  * `@:fmt(bareRefSepWhenPresent)` gives a present body the `bodyBeforeLeading` slot, so an own-line
  * comment between `)` and the body is kept rather than dropped with the gap.
  */
-@:peg
-@:spanned('CatchClause')
-typedef HxCatchClause = {
+@:peg @:spanned('CatchClause') typedef HxCatchClause = {
 
 	@:kw('catch')
 	@:lead('(')

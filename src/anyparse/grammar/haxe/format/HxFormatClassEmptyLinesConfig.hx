@@ -40,8 +40,7 @@ package anyparse.grammar.haxe.format;
  * `betweenFunctions` blank, so it only changes output when a config
  * lowers it (`abstractEmptyLines.betweenStaticFunctions: 0`).
  */
-@:peg
-typedef HxFormatClassEmptyLinesConfig = {
+@:peg typedef HxFormatClassEmptyLinesConfig = {
 
 	@:optional
 	var existingBetweenFields: HxFormatKeepEmptyLinesPolicy;

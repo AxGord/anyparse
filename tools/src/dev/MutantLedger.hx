@@ -32,8 +32,7 @@ typedef MutantRun = { final code: Int; final out: String; };
  * `--list` prints the accepted survivors by package; `--verify` prints every record whose member is gone or whose site
  * no longer hashes as recorded and exits 1 (the suite reads the same answer, `complaints`).
  */
-@:nullSafety(Strict)
-final class MutantLedger {
+@:nullSafety(Strict) final class MutantLedger {
 
 	/** The fewest words a reason may have: one that says why a mutant is equivalent or defensive needs more than a label. */
 	public static inline final MIN_REASON_WORDS: Int = 6;

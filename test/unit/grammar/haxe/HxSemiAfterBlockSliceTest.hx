@@ -10,8 +10,7 @@ import utest.Test;
  * the `}` it follows (`};`): removing it is the `empty-statement` lint's job, never the writer's. Under
  * brace removal a kept `;` keeps the braces it follows, so a de-braced body never reads `x;;`.
  */
-@:nullSafety(Strict)
-final class HxSemiAfterBlockSliceTest extends Test {
+@:nullSafety(Strict) final class HxSemiAfterBlockSliceTest extends Test {
 
 	private static final DEFAULT: HxModuleWriteOptions = HaxeFormatConfigLoader.loadHxFormatJson('{}');
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

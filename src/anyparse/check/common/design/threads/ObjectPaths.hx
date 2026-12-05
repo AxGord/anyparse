@@ -13,8 +13,7 @@ import anyparse.query.SymbolIndex.MemberInfo;
  * name, whichever type declares it. Positive: any other receiver names no object, and a `var` is stable only when the
  * run sees every write of the project (`FieldWrites.complete`).
  */
-@:nullSafety(Strict)
-final class ObjectPaths {
+@:nullSafety(Strict) final class ObjectPaths {
 
 	/** Joins the links of a path. */
 	public static final SEPARATOR: String = '>';

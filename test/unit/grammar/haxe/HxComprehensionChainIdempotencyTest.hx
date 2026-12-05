@@ -15,8 +15,7 @@ import utest.Test;
  * (bare `Group`, real width), making the parent measure trivia-independent.
  * Identifiers are synthetic.
  */
-@:nullSafety(Strict)
-final class HxComprehensionChainIdempotencyTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionChainIdempotencyTest extends Test {
 
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.lineWidth = 140);
 

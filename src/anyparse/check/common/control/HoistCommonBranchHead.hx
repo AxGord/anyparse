@@ -48,8 +48,7 @@ private typedef Candidate = {
  * An edit is refused when a branch other than the final `else` would be left empty (it would need an inverted condition),
  * or when a comment sits in a removed region.
  */
-@:nullSafety(Strict)
-final class HoistCommonBranchHead extends RuleBase {
+@:nullSafety(Strict) final class HoistCommonBranchHead extends RuleBase {
 
 	private static inline final RULE_ID: String = 'hoist-common-branch-head';
 

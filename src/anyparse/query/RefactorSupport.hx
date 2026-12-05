@@ -69,8 +69,7 @@ typedef ModulePath = { final path: String; final pkg: String; final base: String
  * `apq refs` printed column before calling). The helpers never re-implement scope analysis — they
  * ride on top of the `Refs.find` resolver and operate on `QueryNode` spans only.
  */
-@:nullSafety(Strict)
-final class RefactorSupport {
+@:nullSafety(Strict) final class RefactorSupport {
 
 	/**
 	 * The bodyless declaration heads a `CondSharedBodyDecl` region can carry,

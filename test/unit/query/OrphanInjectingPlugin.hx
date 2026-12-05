@@ -22,8 +22,7 @@ using StringTools;
  * gate exists for — a re-emission that strands an `else` — which the real writer cannot be made to
  * commit, so the gate's wiring in `apq fmt` has no other way to be driven.
  */
-@:nullSafety(Strict)
-final class OrphanInjectingPlugin implements GrammarPlugin {
+@:nullSafety(Strict) final class OrphanInjectingPlugin implements GrammarPlugin {
 
 	private final _inner: HaxeQueryPlugin = new HaxeQueryPlugin();
 	private final _from: String;

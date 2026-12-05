@@ -9,8 +9,7 @@ import sys.io.File;
 using StringTools;
 
 /** `dev.ArtifactRow`: what the slice gate's artifacts row calls build output or too big, and what `--allow` lets through. */
-@:nullSafety(Strict)
-final class ArtifactRowTest extends Test {
+@:nullSafety(Strict) final class ArtifactRowTest extends Test {
 
 	public function testBuildOutputsAndBigFilesAreProblems(): Void {
 		Assert.notNull(ArtifactRow.problem('bin/apq.js', 10));

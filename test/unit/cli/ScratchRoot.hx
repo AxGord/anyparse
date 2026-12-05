@@ -8,8 +8,7 @@ import sys.io.File;
 import sys.FileSystem;
 #end
 
-@:nullSafety(Strict)
-final class ScratchRoot {
+@:nullSafety(Strict) final class ScratchRoot {
 
 	/** Lowest six-digit value, so the fallback token is always exactly `mktemp`'s six characters. */
 	private static inline final SCRATCH_TOKEN_LOW: Int = 100000;

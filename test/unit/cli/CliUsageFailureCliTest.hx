@@ -19,8 +19,7 @@ import sys.FileSystem;
  * `--limit` already has a local try/catch; `--max-body`'s value
  * call does not); `apq lit … --lang` exercises `pickPlugin` the same way.
  */
-@:nullSafety(Strict)
-class CliUsageFailureCliTest extends Test {
+@:nullSafety(Strict) class CliUsageFailureCliTest extends Test {
 
 	private static final FIXTURE: String = 'class C {}';
 

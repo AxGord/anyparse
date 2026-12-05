@@ -17,8 +17,7 @@ using StringTools;
  * record whose member is gone or whose node was edited is reported; and over the real tree, where every record still
  * describes the code (the suite's half of the build's member-gone check); and through the command line.
  */
-@:nullSafety(Strict)
-final class MutantLedgerTest extends Test {
+@:nullSafety(Strict) final class MutantLedgerTest extends Test {
 
 	private static final REASON: String = 'the guard repeats the check the caller already made on every path';
 	private static final SOURCE: String =

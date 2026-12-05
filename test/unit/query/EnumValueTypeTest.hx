@@ -8,8 +8,7 @@ import unit.CheckFixture;
  * (`AbstractCasts.holdsUntypedValue`; Haxe 4.3.7 `--interp`, FU24 probes) — in every `#if` branch of the declaration, or
  * not at all.
  */
-@:nullSafety(Strict)
-class EnumValueTypeTest extends Test {
+@:nullSafety(Strict) class EnumValueTypeTest extends Test {
 
 	private static final FIXTURE: String = 'package p;\n\nenum abstract E(Int) {\n\tvar A = 1;\n\tfinal B = 2;\n\tvar C:E = 3;\n'
 		+ '\tstatic var D = 4;\n}\n\n@:enum abstract L(Int) {\n\tvar A = 1;\n}\n\n#if js\nenum abstract F(Int) {\n\tvar A = 1;\n}\n'

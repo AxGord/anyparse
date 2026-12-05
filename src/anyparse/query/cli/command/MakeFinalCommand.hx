@@ -12,8 +12,7 @@ import anyparse.query.ExitCode.*;
  * the same edit tail as a single-file command, plus a scope the command resolves
  * through `CliArgs.collectScopeFiles` before it may decide anything.
  */
-@:nullSafety(Strict)
-final class MakeFinalCommand implements CliCommand {
+@:nullSafety(Strict) final class MakeFinalCommand implements CliCommand {
 
 	public function new() {}
 

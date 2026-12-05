@@ -18,8 +18,7 @@ private typedef BudgetRun = { final before: String; final err: String; final aft
  * headline that says it did. The run is the real command over a real file, so what is proved is the flag reaching the
  * rule, not the rule reading an option.
  */
-@:nullSafety(Strict)
-final class LintReviewBudgetCliTest extends Test {
+@:nullSafety(Strict) final class LintReviewBudgetCliTest extends Test {
 
 	/** The flag lifts the budget for its run: the type the default declines is reordered, and the headline names the budget. */
 	@:killer('M-LINT-REVIEW-BUDGET-UNWIRED', 'M-FIX-HEADLINE-BUDGET-DROPPED', 'M-FIX-BUDGET-NOT-PASSED')

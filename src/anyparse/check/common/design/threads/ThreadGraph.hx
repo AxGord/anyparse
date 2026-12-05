@@ -7,8 +7,7 @@ import anyparse.query.ReachProject;
 import anyparse.query.SymbolIndex;
 
 /** The call graph `thread-safety` reads, and how it reads the edges its compiler facts add. */
-@:nullSafety(Strict)
-final class ThreadGraph {
+@:nullSafety(Strict) final class ThreadGraph {
 
 	/**
 	 * The graph of `files`: when the project asks (`useFacts`, the `compilerFacts` option) and the run has them, read

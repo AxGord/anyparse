@@ -59,8 +59,7 @@ private typedef ArmScan = {
  * `exclusiveBranchRedeclaration`), so a duplicate-declaration verdict does not fire on two
  * arms of the same `#if`.
  */
-@:nullSafety(Strict)
-final class CondRegionScan {
+@:nullSafety(Strict) final class CondRegionScan {
 
 	/**
 	 * Whether a projected node kind denotes a `#if … #end` region at all — a balanced block

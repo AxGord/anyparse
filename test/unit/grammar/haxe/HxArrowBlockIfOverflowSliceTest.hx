@@ -24,8 +24,7 @@ import utest.Test;
  *
  * Identifiers are fully synthetic and bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-final class HxArrowBlockIfOverflowSliceTest extends Test {
+@:nullSafety(Strict) final class HxArrowBlockIfOverflowSliceTest extends Test {
 
 	/** Padding that puts the glued first line at 140 columns — the configured limit. */
 	private static inline final LIMIT_PAD: Int = 78;

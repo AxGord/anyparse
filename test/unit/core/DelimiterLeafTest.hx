@@ -12,8 +12,7 @@ import anyparse.grammar.haxe.HaxeModuleTriviaWriter;
 using Lambda;
 
 /** A delimiter leaf says which edge it carries through its `LeafTag`, set where it is built, never re-read from its bytes. */
-@:nullSafety(Strict)
-class DelimiterLeafTest extends Test {
+@:nullSafety(Strict) class DelimiterLeafTest extends Test {
 
 	/** A literal is classified by its edges; an empty pair is its own open edge, a name is a word start, other plain text is untagged. */
 	@:pin('control')

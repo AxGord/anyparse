@@ -13,8 +13,7 @@ import unit.cli.CliFixture;
  * the suite binary holds Haxe's grammar only, and that one has to build. So does a grammar whose slot sits in a region
  * nested inside a shared list, which is what `HxConditionalBlock` is.
  */
-@:access(unit.macro.TriviaTypeSynthTest)
-class SiblingScopeTest extends Test {
+@:access(unit.macro.TriviaTypeSynthTest) class SiblingScopeTest extends Test {
 
 	/** The grammar's `Item`, its list reached through a struct field. */
 	private static final ITEM_SOURCE: String = "package g; enum Item { @:trail(';') Word(s: Atom); Open(open: g.Open); }\n";

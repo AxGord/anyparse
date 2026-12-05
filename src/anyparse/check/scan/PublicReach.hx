@@ -60,8 +60,7 @@ private typedef Chain = {
  * - The MEMBER run (`readRun`): the modifier / metadata run in front of one member, read as
  *   `OrphanAccessor` reads it.
  */
-@:nullSafety(Strict)
-final class PublicReach {
+@:nullSafety(Strict) final class PublicReach {
 
 	/** The modifier sibling an explicit `public` projects as. */
 	private static inline final PUBLIC_MODIFIER: String = 'Public';

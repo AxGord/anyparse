@@ -13,8 +13,7 @@ using Lambda;
 typedef FieldRef = { final owner: Null<String>; final field: String; final kind: String; };
 
 /** The shapes of the typed tree `TypedFactsWalk` asks about, answered without walking. */
-@:nullSafety(Strict)
-final class TypedFactsShapes {
+@:nullSafety(Strict) final class TypedFactsShapes {
 
 	/** The classes whose `code` calls are native code. */
 	public static final SYNTAX_CLASSES: Array<String> = [

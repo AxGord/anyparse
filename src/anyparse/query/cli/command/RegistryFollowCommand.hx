@@ -30,8 +30,7 @@ private typedef RegistriesFollowed = {
  * `extract-var`, `extract-constant` and the writer-emit ops behind `CliEdit.finishEdit` carry their own write through
  * `followWrite`; the command is for a rewrite none of them made, such as a hand edit of an arm's member.
  */
-@:nullSafety(Strict)
-final class RegistryFollowCommand implements CliCommand implements LanguageFree {
+@:nullSafety(Strict) final class RegistryFollowCommand implements CliCommand implements LanguageFree {
 
 	/** The flag that makes a write op leave the `move.registries` records alone; stripped by the dispatcher for the `PostWriteFix` ops. */
 	public static final OPT_OUT: String = '--no-registry-follow';

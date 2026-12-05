@@ -14,8 +14,7 @@ import anyparse.check.common.members.MemberOrder;
  * the order WITHIN a rank and no vocabulary of ranks can express them; a third (instance methods
  * before static ones) was simply missing from the old summary.
  */
-@:nullSafety(Strict)
-final class MemberOrderMessageTest extends Test {
+@:nullSafety(Strict) final class MemberOrderMessageTest extends Test {
 
 	/**
 	 * One plugin and one empty config for every case - the check under test is stateless and the fixtures are one-liners.

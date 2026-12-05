@@ -376,8 +376,7 @@ private typedef PendingEntry = {
  * caller's `files`/disk plus locals; `write` is the caller's own file sink so the
  * verifier does no IO of its own beyond the oracle spawn.
  */
-@:nullSafety(Strict)
-final class FixVerifier {
+@:nullSafety(Strict) final class FixVerifier {
 
 	/**
 	 * Verify `riskyChecks`' edits over `files` against `oracles` (see the type doc). A `NameOracleAware` check is handed a

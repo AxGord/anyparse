@@ -7,8 +7,7 @@ package unit.cli;
  * commit goes through `CliFixture.git` like any fixture's: it succeeds only while `ScratchRoot.isolateTempDir`
  * switches signing off for the suite process, so a fixture commit path that bypasses `CliFixture.git` is covered too.
  */
-@:nullSafety(Strict)
-final class FixtureGitSigningTest extends Test {
+@:nullSafety(Strict) final class FixtureGitSigningTest extends Test {
 
 	@:pin('control')
 	@:killer('M-FIXTURE-GIT-SIGNING-ON')

@@ -10,8 +10,7 @@ import anyparse.format.wrap.LineCommentPastSep;
  * flat outright, so a comment that closes the construct would break every seam of a construct
  * that fits.
  */
-@:nullSafety(Strict)
-class ConstructFit {
+@:nullSafety(Strict) class ConstructFit {
 
 	public static function group(inner: Doc): Doc {
 		final comments: Array<Doc> = [];

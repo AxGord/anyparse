@@ -18,8 +18,7 @@ import anyparse.util.Compare;
  * wrapper of it, any other value — runs only where the `try` failed, so it is that failure going on. A call or a body the graph cannot
  * place in its function's tree raises nothing. A project function whose throw is data-dependent goes in `throwers` like any primitive.
  */
-@:nullSafety(Strict)
-final class ThrowReach {
+@:nullSafety(Strict) final class ThrowReach {
 
 	/** Each raising function -> its call toward a `throwers` entry. */
 	private final _hops: Map<String, CallEdge> = [];

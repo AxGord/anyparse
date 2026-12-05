@@ -13,5 +13,4 @@ package anyparse.query.cli;
  * its own, with entirely different semantics — the whole scope, its own fixed-point
  * passes — and an unconditional strip in the dispatcher would eat it.
  */
-@:nullSafety(Strict)
-interface PostWriteFix {}
+@:nullSafety(Strict) interface PostWriteFix {}

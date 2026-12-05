@@ -11,8 +11,7 @@ import anyparse.format.text.MissingPolicy;
 import anyparse.format.text.UnknownPolicy;
 
 /** A text format whose `whitespace` is narrower than the usual four characters: no line break is whitespace. */
-@:nullSafety(Strict)
-final class NarrowWhitespaceFormat {
+@:nullSafety(Strict) final class NarrowWhitespaceFormat {
 
 	public static final instance: NarrowWhitespaceFormat = new NarrowWhitespaceFormat();
 

@@ -28,8 +28,7 @@ typedef AheadBranches = { final branches: Array<ScanNode>; final tail: Array<Sca
  * A null answer costs speed only; the terminal stays on the regex engine. Not `#if macro`, for the reason `CodeSet`
  * is not: `RegexScanPlanTest` compares each answer against the real regex.
  */
-@:nullSafety(Strict)
-final class RegexScanPlan {
+@:nullSafety(Strict) final class RegexScanPlan {
 
 	/** The tree of `pattern` when a committed pass matches what the regex matches, else `null`. */
 	public static function of(pattern: String): Null<ScanNode> {

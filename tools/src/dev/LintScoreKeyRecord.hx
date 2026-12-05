@@ -4,10 +4,7 @@ package dev;
  * A key of a written `dev lint-score` result: `family`, `function` (the `member`) and `subject`; a lost recall entry adds
  * its `verdict`, an unlabelled key its finding `count` and `file`.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LintScoreKeyRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LintScoreKeyRecord = {
 
 	var family: String;
 

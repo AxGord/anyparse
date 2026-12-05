@@ -216,8 +216,7 @@ private typedef AssignGuard = {
  * `SymbolIndex` (`IndexScope.lazySymbolIndex`); without either, only plain-identifier
  * subjects are flagged.
  */
-@:nullSafety(Strict)
-final class PreferSafeNav extends RuleBase implements VersionGated {
+@:nullSafety(Strict) final class PreferSafeNav extends RuleBase implements VersionGated {
 
 	/** A logical-AND node has exactly [preceding-conjuncts, last-conjunct] children. */
 	private static inline final AND_CHILD_COUNT: Int = 2;

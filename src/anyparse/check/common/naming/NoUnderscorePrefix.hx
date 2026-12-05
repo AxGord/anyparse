@@ -145,8 +145,7 @@ private typedef Candidate = {
  * variable, exempted unconditionally above: there the same strip re-opens a
  * `swallowed-exception` finding instead of removing dead weight.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.naming.Naming)
+@:nullSafety(Strict) @:access(anyparse.check.common.naming.Naming)
 final class NoUnderscorePrefix extends RuleBase implements DefaultOff implements ConfigAware implements FileGated implements OptionKeyed
 		implements Supersedes {
 

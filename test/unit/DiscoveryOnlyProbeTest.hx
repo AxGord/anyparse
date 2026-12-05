@@ -21,8 +21,7 @@ import utest.Test;
  * line anywhere would delete the only standing evidence that discovery — not a
  * list — is what runs this method.
  */
-@:nullSafety(Strict)
-class DiscoveryOnlyProbeTest extends Test {
+@:nullSafety(Strict) class DiscoveryOnlyProbeTest extends Test {
 
 	/** Reached only through `testkit.TestRegistry` — nothing registers this class by hand. */
 	public function testRunsWithoutAHandWrittenRegistration(): Void {

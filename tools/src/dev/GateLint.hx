@@ -53,8 +53,7 @@ typedef LintMove = {
  * `--baseline` (each infra tree by the base engine), every lint of one row at once. A base-side lint is cached in the logs by
  * tree, scope and what the engine is built from, so a later run of the gate on an engine built from the same sources reuses it.
  */
-@:nullSafety(Strict)
-final class GateLint {
+@:nullSafety(Strict) final class GateLint {
 
 	/**
 	 * How long one lint of the gate may run (from its lease grant, when it has one) before it is killed: above the process driver's

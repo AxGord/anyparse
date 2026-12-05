@@ -11,8 +11,7 @@ import unit.cli.CliFixture;
  * typing layer reads the resolution order with and without the statement; the deletion is a no-op exactly where both
  * readings bind the same declarations.
  */
-@:nullSafety(Strict)
-class RedundantImportVisibleTest extends Test {
+@:nullSafety(Strict) class RedundantImportVisibleTest extends Test {
 
 	private static final HELPER: String = 'package app;\n\nclass Helper {}\n';
 

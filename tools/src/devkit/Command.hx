@@ -35,8 +35,7 @@ typedef Guard = {
  * A short program (`ProcessSpawn.isShort`) is the exception: it runs in this process, bounded by its own `timeout` or, when it
  * names none, by `ProcessSpawn.boundOf`.
  */
-@:nullSafety(Strict)
-final class Command {
+@:nullSafety(Strict) final class Command {
 
 	/**
 	 * The byte cap on each captured stream. Node's own default (1 MiB) is one a verbose tool outgrows; past this cap the

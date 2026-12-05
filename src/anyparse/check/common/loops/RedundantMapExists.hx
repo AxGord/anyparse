@@ -137,8 +137,7 @@ private typedef Cfg = {
  * disables what needs it) and by `MapValueScan.seamsOf` for the proof. Type resolution requires
  * `plugin is TypeInfoProvider`. The sister forms left out, and why: docs/guide/lint/loops.md.
  */
-@:nullSafety(Strict)
-final class RedundantMapExists extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class RedundantMapExists extends RuleBase implements DefaultOff {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'redundant-map-exists';

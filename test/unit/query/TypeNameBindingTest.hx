@@ -18,8 +18,7 @@ import unit.CheckFixture;
  * LAST winning; the ambient chain; `StdTypes`; the package wildcards, last first, main types only; the package and
  * its parents, then the toplevel, main types only, a private one never.
  */
-@:nullSafety(Strict)
-class TypeNameBindingTest extends Test {
+@:nullSafety(Strict) class TypeNameBindingTest extends Test {
 
 	@:pin('control')
 	@:killer('M-BINDING-OWN-TIER-CUT')

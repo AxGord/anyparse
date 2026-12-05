@@ -16,8 +16,7 @@ import utest.Test;
  * forward hardline absorb an all-blank gap. A statement `catch` already had a gap that drops after a
  * break (`OptSpaceSkipAfterHardline`), which is why it was the one keyword that came out right.
  */
-@:nullSafety(Strict)
-final class HxCloseTrailKeywordWriteTest extends Test {
+@:nullSafety(Strict) final class HxCloseTrailKeywordWriteTest extends Test {
 
 	/** Every value a `sameLine` placement knob takes. */
 	private static final MODES: Array<String> = ['same', 'next', 'fitLine'];

@@ -11,8 +11,7 @@ import unit.minilex.MiniLexScan;
  * `@:condDirectives` on its root rule, each at its offset and only at a token boundary, and nothing it was not
  * handed — the second grammar's keywords share no byte with Haxe's, so each side is asserted in one source.
  */
-@:nullSafety(Strict)
-final class GeneratedDirectiveScanTest extends Test {
+@:nullSafety(Strict) final class GeneratedDirectiveScanTest extends Test {
 
 	/** Haxe's opener, branches and closer, each where it is written. */
 	@:pin('control')

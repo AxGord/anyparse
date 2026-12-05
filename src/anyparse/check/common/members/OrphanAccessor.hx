@@ -187,8 +187,7 @@ private typedef Ctx = {
  * An `interface` declares no accessor bodies; an `abstract` type's accessors are left alone (its
  * `@:forward` / `@:op` members reach the underlying type by rules the index does not model).
  */
-@:nullSafety(Strict)
-final class OrphanAccessor extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class OrphanAccessor extends RuleBase implements DefaultOff {
 
 	/**
 	 * `<file>#<from>:<to>` of every flagged accessor whose deletion `run` PROVED safe. The deletion

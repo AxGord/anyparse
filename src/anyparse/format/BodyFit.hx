@@ -48,8 +48,7 @@ import anyparse.format.wrap.WrapList;
  * MEASURED outcome does not take the flag — a body that reaches it has no hardline
  * anywhere, so its `Nest` can only apply to breaks the enclosing group introduces.
  */
-@:nullSafety(Strict)
-final class BodyFit {
+@:nullSafety(Strict) final class BodyFit {
 
 	/**
 	 * A zero-width boundary placed in front of a comprehension's flat-rendering body: a `Group` the head still holds

@@ -19,8 +19,7 @@ import utest.Test;
  * so the FIRST body statement still hugs `case X:` / `default:` with no
  * leading blank.
  */
-@:nullSafety(Strict)
-class HxCaseBodyBlankSliceTest extends Test {
+@:nullSafety(Strict) class HxCaseBodyBlankSliceTest extends Test {
 
 	public function new(): Void {
 		super();

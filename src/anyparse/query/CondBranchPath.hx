@@ -60,8 +60,7 @@ typedef CondBranchIndex = Array<{ at: Int, path: Array<CondFrame> }>;
  * Grammar-agnostic (the keyword vocabulary is `RefShape`'s) and parse-free, so it works on a
  * file the grammar cannot parse.
  */
-@:nullSafety(Strict)
-final class CondBranchPath {
+@:nullSafety(Strict) final class CondBranchPath {
 
 	/** What joins the conditions of a branch's chain (`CondFrame.condition`). */
 	private static final CHAIN_SEPARATOR: String = '|';

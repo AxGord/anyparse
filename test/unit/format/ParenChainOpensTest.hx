@@ -9,8 +9,7 @@ import unit.grammar.haxe.HxWriteOptionsKit;
  * line, the chain goes one indent deeper with its continuation lines co-indented, `)` takes its own line, whatever
  * `wrapping.expressionWrapping` says. A chain that fits stays glued. Every expected shape is also a fix-point of the writer.
  */
-@:nullSafety(Strict)
-final class ParenChainOpensTest extends Test {
+@:nullSafety(Strict) final class ParenChainOpensTest extends Test {
 
 	private static final CONDITION_CONFIG: String = '{"wrapping": {"maxLineLength": 40, "conditionWrapping": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['

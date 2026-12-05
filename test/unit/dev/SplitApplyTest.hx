@@ -7,8 +7,7 @@ import sys.io.File;
 using StringTools;
 
 /** `dev split-apply`: which delivered lists of queue lines may replace a running line, over a scratch tree, queue and queue CLI. */
-@:nullSafety(Strict)
-final class SplitApplyTest extends Test {
+@:nullSafety(Strict) final class SplitApplyTest extends Test {
 
 	private static final QUEUE: String = [
 		'tasks:',

@@ -32,8 +32,7 @@ import anyparse.query.SymbolIndex;
  * `fix` deletes the dead clause (unreachable => dead code); an alternative repair (fixing
  * its type or reordering) is left to the human when the deletion is not what they meant.
  */
-@:nullSafety(Strict)
-final class UnreachableCatch extends RuleBase {
+@:nullSafety(Strict) final class UnreachableCatch extends RuleBase {
 
 	public function new() {
 		super('unreachable-catch', 'a catch clause already covered by an earlier clause in the same try', RuleCategory.Types);

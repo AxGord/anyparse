@@ -8,5 +8,4 @@ package anyparse.grammar.ar;
  * entry point that returns a typed `ArArchive` value.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.ar.ArArchive))
-@:nullSafety(Strict)
-class ArArchiveParser {}
+@:nullSafety(Strict) class ArArchiveParser {}

@@ -21,8 +21,7 @@ import anyparse.runtime.Span.Position;
  * discovery walk. `testANonCanonicalInputIsRefusedWithItsRemedy` is the one fixture that breaks
  * canonicality, on purpose, and its `--reformat` twin is what proves the flag is the way through.
  */
-@:nullSafety(Strict)
-class CondResolveTest extends Test {
+@:nullSafety(Strict) class CondResolveTest extends Test {
 
 	/** A statement region with an `#else`: the pair that shows the polarity picking opposite branches. */
 	private static final BRANCHED: String = fn('#if X\n\t\ta();\n\t\t#else\n\t\tb();\n\t\t#end');

@@ -16,8 +16,7 @@ typedef ProbeCommands = { target: String, build: Command, run: Command };
  * and runs the same probe for hxcpp from `tools/hxcpp-portability.hxml`, the one target whose C++ compiler reads the
  * generated literals a second time.
  */
-@:nullSafety(Strict)
-final class JvmProbe {
+@:nullSafety(Strict) final class JvmProbe {
 
 	public static inline final USAGE: String = 'usage: dev jvm-portability [--cpp] [--no-build] [--repo <tree>] [<path>...]';
 

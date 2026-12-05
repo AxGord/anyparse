@@ -24,8 +24,7 @@ import anyparse.query.SpanTypeInfoProvider;
  * inner work it exists to avoid — and `ResolutionLibraryCacheTest` reads them as one set. Split
  * out of `CachingGrammarPlugin`, which keeps the run-scoped memoization and the delegation.
  */
-@:nullSafety(Strict)
-final class SharedParseTier {
+@:nullSafety(Strict) final class SharedParseTier {
 
 	/**
 	 * Library sources actually parsed into the shared tier — a served

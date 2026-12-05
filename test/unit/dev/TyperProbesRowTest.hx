@@ -8,8 +8,7 @@ import sys.io.File;
 using StringTools;
 
 /** `dev.TyperProbesRow`: the one row the slice gate and the battery share for the typer's probe projects. */
-@:nullSafety(Strict)
-final class TyperProbesRowTest extends Test {
+@:nullSafety(Strict) final class TyperProbesRowTest extends Test {
 
 	@:pin('control')
 	@:killer('M-TYPERROW-SHOWS-TAIL')

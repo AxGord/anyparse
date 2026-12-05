@@ -33,8 +33,7 @@ package anyparse.grammar.haxe.decl;
  * (`final FOO = 1;`) and is harmlessly absent for the `}`-terminated
  * `ClassForm`.
  */
-@:peg
-enum HxFinalDecl {
+@:peg enum HxFinalDecl {
 
 	@:fmt(multilineCtor)
 	ClassForm(decl: HxClassDecl);

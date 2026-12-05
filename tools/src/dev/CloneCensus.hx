@@ -22,8 +22,7 @@ using StringTools;
  * The statement runs of the findings, resolved through the AST of ONE tree (`root`) — both reports of an `--after` pair
  * are resolved against it. Everything it reads is kept for the length of this run only.
  */
-@:nullSafety(Strict)
-final class Runs {
+@:nullSafety(Strict) final class Runs {
 
 	/** How many `hxq ast` processes run at once: the knee of the project's process fan-out. */
 	private static inline final AST_PARALLEL: Int = 4;
@@ -208,8 +207,7 @@ typedef Candidate = { var siblings: Array<AstNodeJson>; var index: Int; }
  * definition. With `--after`, the removed families are listed by name (`--removed FILE`) and the agreement matrix
  * between the two readings is printed. Both reports of an `--after` pair resolve against the one `<repo-root>`.
  */
-@:nullSafety(Strict)
-final class CloneCensus {
+@:nullSafety(Strict) final class CloneCensus {
 
 	public static inline final USAGE: String = 'usage: dev clone-census <label> <t2-report> <t1-report> <repo-root>'
 		+ ' [--cache DIR] [--after <t2-report> <t1-report>] [--removed FILE]';

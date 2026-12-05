@@ -19,8 +19,7 @@ import sys.io.File;
  * checkout — named as a directory, the top and a glob alike — compared as text, as Mermaid the Mermaid parser reads and
  * as JSON; an unknown revision and the options a comparison does not take refused.
  */
-@:nullSafety(Strict)
-class GraphDiffCliTest extends Test {
+@:nullSafety(Strict) class GraphDiffCliTest extends Test {
 
 	/** The comparison `withMovedModule` runs: the moved module's edited member changed, its new call drawn. */
 	private static final MOVED_REPORT: String = [

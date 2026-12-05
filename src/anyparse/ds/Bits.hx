@@ -13,5 +13,4 @@ package anyparse.ds;
  * domain. Iteration visits the members in ascending bit order. A value, or an array of values, converts to a set.
  */
 @:genericBuild(anyparse.ds.BitsBuilder.build())
-@:nullSafety(Strict)
-class Bits<E> {}
+@:nullSafety(Strict) class Bits<E> {}

@@ -33,8 +33,7 @@ using StringTools;
  * `RefShape.blockStmtKind` / `catchClauseKind`. With none of them set the check is
  * a no-op.
  */
-@:nullSafety(Strict)
-final class EmptyStatement extends RuleBase implements QuotationAware {
+@:nullSafety(Strict) final class EmptyStatement extends RuleBase implements QuotationAware {
 
 	public function new() {
 		super('empty-statement', 'a stray empty statement (a lone ;)', RuleCategory.Expressions);

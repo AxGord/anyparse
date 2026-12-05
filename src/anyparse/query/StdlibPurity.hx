@@ -29,8 +29,7 @@ private enum abstract StdCallPurity(Int) {
  * extension-method and static-return tables derived from the std sources via `StdResolver`, these lists are intrinsic
  * semantic knowledge and stay hand-maintained. Each entry was read against the Haxe 4.3.7 std source.
  */
-@:nullSafety(Strict)
-final class StdlibPurity {
+@:nullSafety(Strict) final class StdlibPurity {
 
 	private static final STRING_TYPE: String = 'String';
 

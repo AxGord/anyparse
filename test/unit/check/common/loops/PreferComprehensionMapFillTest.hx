@@ -8,8 +8,7 @@ import anyparse.check.common.loops.PreferComprehension;
  * both evaluate the key then the value and the later pair for a repeated key wins in both, so a repeated key
  * is no refusal. Each refusal differs from its fold by one construct.
  */
-@:nullSafety(Strict)
-class PreferComprehensionMapFillTest extends Test {
+@:nullSafety(Strict) class PreferComprehensionMapFillTest extends Test {
 
 	@:pin('control')
 	@:killer('M-COMPR-MAPFILL-NEVER')

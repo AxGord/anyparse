@@ -17,8 +17,7 @@ import unit.grammar.haxe.HxSharpErrorSliceTest;
  * Each test redirects `sys.io.File.saveContent` outputs into the OS
  * temp dir via `CliFixture` so a kill never litters the repo.
  */
-@:nullSafety(Strict)
-class ApqDxTier2CliTest extends Test {
+@:nullSafety(Strict) class ApqDxTier2CliTest extends Test {
 
 	// -- apq sweep --
 

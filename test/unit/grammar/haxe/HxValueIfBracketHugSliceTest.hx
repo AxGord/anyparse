@@ -37,8 +37,7 @@ import utest.Test;
  * pre-`else` `Keep` gap slot inline, which is why the fixtures above could be green while the real
  * file was not.
  */
-@:nullSafety(Strict)
-final class HxValueIfBracketHugSliceTest extends Test {
+@:nullSafety(Strict) final class HxValueIfBracketHugSliceTest extends Test {
 
 	/** Pony-shaped config: cuddled-open on, padded comprehension brackets, strict `fitLine`, bracket hug ON. */
 	private static final CFG_ON: String = cfg(true);

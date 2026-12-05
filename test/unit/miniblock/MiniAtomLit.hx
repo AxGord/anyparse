@@ -9,6 +9,4 @@ package unit.miniblock;
  * nothing about the regex matters beyond that. Digits permitted so
  * fixtures can name atoms `inner1`/`inner2` without collision.
  */
-@:re('[a-z][a-z0-9]*')
-@:rawString
-abstract MiniAtomLit(String) from String to String {}
+@:re('[a-z][a-z0-9]*') @:rawString abstract MiniAtomLit(String) from String to String {}

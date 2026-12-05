@@ -9,8 +9,7 @@ import anyparse.query.graph.CodeGraph.GraphNode;
  * by how it differs (`GraphChange`), an unchanged member folded into the type holding it. Knows no grammar: which
  * members' text changed is the caller's answer.
  */
-@:nullSafety(Strict)
-final class GraphDiff {
+@:nullSafety(Strict) final class GraphDiff {
 
 	/**
 	 * The change from `before` to `after`, each holding every member its scope declares (`MemberGraphBuilder.declared`),

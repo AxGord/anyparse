@@ -14,8 +14,7 @@ private typedef Shape = {
  * `BranchChain`'s positional accessors: which child of an if (or ternary) node is its condition, its then
  * branch and its else branch, and whether a node is the else branch of an `if` - an `else if` link.
  */
-@:nullSafety(Strict)
-final class BranchChainTest extends Test {
+@:nullSafety(Strict) final class BranchChainTest extends Test {
 
 	private static final IF_KINDS: Array<String> = ['IfStmt'];
 

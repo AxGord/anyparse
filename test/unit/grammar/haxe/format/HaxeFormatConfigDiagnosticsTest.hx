@@ -25,8 +25,7 @@ import anyparse.runtime.UnknownField;
  * `onUnknown = Skip` gets it. `testContextCollectsUnknownFields` is the
  * test of that seam; the rest exercise the `hxformat.json` consumer.
  */
-@:nullSafety(Strict)
-class HaxeFormatConfigDiagnosticsTest extends Test {
+@:nullSafety(Strict) class HaxeFormatConfigDiagnosticsTest extends Test {
 
 	public function new(): Void {
 		super();

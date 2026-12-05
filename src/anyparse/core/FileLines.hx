@@ -12,8 +12,7 @@ import sys.io.FileInput;
  * It can be read again from its start (`rewind`) and hashed (`md5`) through the same open file, so a file another process
  * replaces by a rename in between is never half one and half the other. `close` it when done.
  */
-@:nullSafety(Strict)
-final class FileLines {
+@:nullSafety(Strict) final class FileLines {
 
 	/** The bytes read from the file at a time. */
 	private static inline final CHUNK: Int = 1 << 20;

@@ -22,6 +22,5 @@ package anyparse.grammar.haxe.meta;
  * `@:rawString` routes the matched slice through `Lowering.lower-
  * Terminal` without the JSON-style unescape loop.
  */
-@:re('@:?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*(?=\\()')
-@:rawString
-abstract HxMetaNameTight(String) from String to String {}
+@:re('@:?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*(?=\\()') @:rawString abstract HxMetaNameTight(String)
+	from String to String {}

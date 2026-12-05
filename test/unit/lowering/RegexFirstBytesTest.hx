@@ -23,8 +23,7 @@ import anyparse.util.Compare;
  * the claim, and counts the hits per pattern so an entry no probe can reach
  * fails instead of passing vacuously.
  */
-@:nullSafety(Strict)
-class RegexFirstBytesTest extends Test {
+@:nullSafety(Strict) class RegexFirstBytesTest extends Test {
 
 	/**
 	 * Highest byte a probe carries, and the highest a claim may hold — the

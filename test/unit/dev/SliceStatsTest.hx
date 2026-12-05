@@ -12,8 +12,7 @@ import sys.io.File;
  * the line and module counts, the week a landing falls in and the weekly sums, the member call edges of a tree and the share
  * of a slice's new edges landing in modules its base held, and the reading of a scratch repository end to end.
  */
-@:nullSafety(Strict)
-final class SliceStatsTest extends Test {
+@:nullSafety(Strict) final class SliceStatsTest extends Test {
 
 	/** 2026-10-29 12:00 UTC, a Thursday. */
 	private static inline final THURSDAY: Float = 1793275200;

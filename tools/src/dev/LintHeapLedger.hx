@@ -38,8 +38,7 @@ typedef LintRun = { final tree: String; final sha: String; final wallMs: Float; 
  * files a queue line when it crosses the share, and again each time it climbs a further step above the last line it
  * filed, so a heap that stays high files once per step and not once per land.
  */
-@:nullSafety(Strict)
-final class LintHeapLedger {
+@:nullSafety(Strict) final class LintHeapLedger {
 
 	public static inline final USAGE: String = 'usage: dev lint-heap status [--last <n>] [--file <lint-heap.tsv>]';
 

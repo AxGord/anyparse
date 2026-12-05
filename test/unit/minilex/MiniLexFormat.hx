@@ -19,8 +19,7 @@ import anyparse.format.text.UnknownPolicy;
  * does `Build.buildLexicalScan` READ these declarations, or does the macro know what a
  * comment looks like? The `MiniLexScan` built from it must find `#` and must NOT find `//`.
  */
-@:nullSafety(Strict)
-final class MiniLexFormat {
+@:nullSafety(Strict) final class MiniLexFormat {
 
 	public static final instance: MiniLexFormat = new MiniLexFormat();
 

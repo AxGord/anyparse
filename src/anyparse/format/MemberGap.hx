@@ -45,8 +45,7 @@ typedef LeadingCommented = { var leadingComments: Array<String>; }
  * (`final a = ['x'];` fits and a twenty-element one does not), unlike a type's, which `betweenSingleLineTypes` resolves
  * structurally at macro time.
  */
-@:nullSafety(Strict)
-final class MemberGap {
+@:nullSafety(Strict) final class MemberGap {
 
 	/** The opening of a doc comment - the leading-comment prefix the doc-comment rule keys on. */
 	private static final DOC_OPEN: String = '/**';

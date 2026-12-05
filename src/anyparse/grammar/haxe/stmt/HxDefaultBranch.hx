@@ -30,8 +30,7 @@ package anyparse.grammar.haxe.stmt;
  * `FitLine` body that cannot render flat and holds a single keyword-led control-flow
  * statement goes BELOW the `default:` label instead of gluing onto it.
  */
-@:peg
-typedef HxDefaultBranch = {
+@:peg typedef HxDefaultBranch = {
 
 	@:lead(':')
 	@:trivia

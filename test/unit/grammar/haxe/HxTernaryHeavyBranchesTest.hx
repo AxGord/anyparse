@@ -8,8 +8,7 @@ import utest.Test;
  * expression adds that expression, a non-empty object or array literal sums its values, an operator chain sums its
  * operands. Heavy branches keep the `?` / `:` ladder at a cap of 5; plain ones still join `? a : b`.
  */
-@:nullSafety(Strict)
-final class HxTernaryHeavyBranchesTest extends Test {
+@:nullSafety(Strict) final class HxTernaryHeavyBranchesTest extends Test {
 
 	/** Both ternary keys at `oneLine` and a branch weight cap of 5. */
 	private static final CAP_5: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'

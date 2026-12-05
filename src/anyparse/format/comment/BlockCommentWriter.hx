@@ -10,5 +10,4 @@ package anyparse.format.comment;
  * routes each adjusted line through the surrounding writer's nest.
  */
 @:build(anyparse.macro.Build.buildWriter(anyparse.format.comment.BlockComment, anyparse.format.WriteOptions))
-@:nullSafety(Strict)
-class BlockCommentWriter {}
+@:nullSafety(Strict) class BlockCommentWriter {}

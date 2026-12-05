@@ -39,8 +39,7 @@ private typedef Seams = { var shape: RefShape; var ternaryKind: String; var supp
  * ternary (neither branch a boolean literal) yields null from the seam and is
  * left alone.
  */
-@:nullSafety(Strict)
-final class SimplifyBooleanTernary extends RuleBase {
+@:nullSafety(Strict) final class SimplifyBooleanTernary extends RuleBase {
 
 	public function new() {
 		super(

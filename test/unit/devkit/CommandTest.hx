@@ -14,8 +14,7 @@ import haxe.Timer;
  * `Command.run` — one process through the `ProcessSpawn` driver, its argument vector handed over with no shell in between. The
  * programs here are `node -e` scripts, so the suite needs nothing the runner does not already have.
  */
-@:nullSafety(Strict)
-final class CommandTest extends Test {
+@:nullSafety(Strict) final class CommandTest extends Test {
 
 	/** After a quiet start, writes `row-one` to the file `argv[1]` and then goes silent for good. */
 	private static inline final WRITE_LATE: String = 'setTimeout(() => require("fs").writeFileSync(process.argv[1], "row-one"), 1800); '

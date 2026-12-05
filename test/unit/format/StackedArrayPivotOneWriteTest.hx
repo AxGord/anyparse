@@ -6,9 +6,7 @@ import anyparse.query.FormatFixedPoint;
  * A threshold-pivot object literal enclosing a `fillLine` array of
  * parenthesised type-checks reaches the writer's fixed point in one write.
  */
-@:nullSafety(Strict)
-@:access(unit.format.WrapFlatSourceFixedPointTest)
-class StackedArrayPivotOneWriteTest extends Test {
+@:nullSafety(Strict) @:access(unit.format.WrapFlatSourceFixedPointTest) class StackedArrayPivotOneWriteTest extends Test {
 
 	@:pin('guard')
 	public function testOneWriteReachesFixedPoint(): Void {

@@ -7,8 +7,7 @@ import anyparse.query.Cli;
  * runs the fixture's counting macro too, so a run with servers compiles more than the cold baseline and verification
  * alone.
  */
-@:nullSafety(Strict)
-final class OracleRunRuleSubsetServersTest extends Test {
+@:nullSafety(Strict) final class OracleRunRuleSubsetServersTest extends Test {
 
 	#if (sys || nodejs)
 	private static final GOOD: String = 'class Good {\n\tpublic function new() {}\n\n\tstatic function main() {\n\t\tfinal a:Good = new '

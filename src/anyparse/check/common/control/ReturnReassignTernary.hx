@@ -151,8 +151,7 @@ private typedef Match = {
  * `paramKinds`; the capture gate reads `lambdaKinds` / `localFunctionKinds` /
  * `inlineFunctionKinds`; and the return-type gate reads `functionKinds` / `lambdaKinds`.
  */
-@:nullSafety(Strict)
-final class ReturnReassignTernary extends RuleBase implements DefaultOff implements ConfigAware {
+@:nullSafety(Strict) final class ReturnReassignTernary extends RuleBase implements DefaultOff implements ConfigAware {
 
 	/** The rule's stable identifier -- the `apq.json` key and the `--rule` selector. */
 	private static inline final RULE_ID: String = 'return-reassign-ternary';

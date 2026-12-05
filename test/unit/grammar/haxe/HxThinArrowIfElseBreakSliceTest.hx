@@ -16,8 +16,7 @@ import utest.Test;
  * whose then-block merely CONTAINS a nested if/else — has no top-level `else`
  * and stays HUGGED, preserving the landed block/statement-body hug behaviour.
  */
-@:nullSafety(Strict)
-final class HxThinArrowIfElseBreakSliceTest extends Test {
+@:nullSafety(Strict) final class HxThinArrowIfElseBreakSliceTest extends Test {
 
 	/**
 	 * A single-arg `noWrap` rule (`itemCount <= 1 && totalItemLength <= 100`) is

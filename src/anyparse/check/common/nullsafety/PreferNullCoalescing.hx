@@ -58,8 +58,7 @@ private typedef Seams = {
  * flagged and not descended into; a nested one is caught on the next `--fix` pass (which
  * iterates to a fixed point).
  */
-@:nullSafety(Strict)
-final class PreferNullCoalescing extends RuleBase implements RiskyFix implements VersionGated {
+@:nullSafety(Strict) final class PreferNullCoalescing extends RuleBase implements RiskyFix implements VersionGated {
 
 	public function new() {
 		super(

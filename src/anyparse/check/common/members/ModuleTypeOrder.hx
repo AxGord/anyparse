@@ -54,8 +54,7 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
  * two of its slots - a comment no slot owns, a module-level function, a conditional block - since
  * a permutation would carry that to the wrong neighbour.
  */
-@:nullSafety(Strict)
-final class ModuleTypeOrder extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class ModuleTypeOrder extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'module-type-order';
 

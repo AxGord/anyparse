@@ -25,8 +25,7 @@ import sys.io.File;
  *
  * It lives beside `OracleCache`'s verdict records in the OS temp dir, and is bounded: the oldest key goes past `MAX_RECORDED`.
  */
-@:nullSafety(Strict)
-final class RejectedFixes {
+@:nullSafety(Strict) final class RejectedFixes {
 
 	private static inline final MAX_RECORDED: Int = 4096;
 	private static final FORMAT_TAG: String = 'apq-rejected-fixes v2';

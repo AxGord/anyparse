@@ -30,8 +30,7 @@ package anyparse.grammar.haxe.format;
  * because the trailing newline after `}` is contributed by the
  * surrounding sibling sep, not by `blockBody`.
  */
-@:peg
-typedef HxFormatCurlyLineEndPolicy = {
+@:peg typedef HxFormatCurlyLineEndPolicy = {
 
 	@:optional
 	var leftCurly: HxFormatLeftCurlyPolicy;

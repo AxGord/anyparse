@@ -48,8 +48,7 @@ using StringTools;
  * The digit and `:` tests are byte-safe either way: every UTF-8 continuation byte is
  * >= 0x80, so it can never be mistaken for an ASCII digit or a colon.
  */
-@:nullSafety(Strict)
-final class MessageMask {
+@:nullSafety(Strict) final class MessageMask {
 
 	/** What a masked coordinate reads as — one character, so the key stays readable in a failing assertion. */
 	private static final MASK: String = '#';

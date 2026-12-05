@@ -10,8 +10,7 @@ import anyparse.runtime.Span;
  * statement-run bounds (`startPos` / `endPos`), and the new method `name`. `errExit` non-null means
  * arg parsing hit a terminal case (incl. a malformed position) the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef ExtractMethodOpts = {
+@:nullSafety(Strict) typedef ExtractMethodOpts = {
 
 	var lang: String;
 	var write: Bool;
@@ -36,8 +35,7 @@ typedef ExtractMethodOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class ExtractMethodCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class ExtractMethodCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

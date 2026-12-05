@@ -15,8 +15,7 @@ import anyparse.query.SymbolIndex;
  * A comment-token scan over `Suppression.noqaComments`, the reader `Suppression` itself silences by, so the rule
  * and the suppression cannot disagree about what a directive means. A bare `noqa` and `noqa:` are well formed.
  */
-@:nullSafety(Strict)
-final class MalformedNoqa extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class MalformedNoqa extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super('malformed-noqa', 'a noqa comment that names no known rule or carries text that is not a reason', RuleCategory.Docs);

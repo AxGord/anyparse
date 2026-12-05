@@ -30,8 +30,7 @@ private typedef Parsed = { final file: String; final source: String; final tree:
  * The rewrite is a single `var` → `final` keyword splice, re-parsed before
  * it is returned; formatting is otherwise untouched.
  */
-@:nullSafety(Strict)
-final class MakeFinal {
+@:nullSafety(Strict) final class MakeFinal {
 
 	/** Assignment / increment operator kinds whose first child is the write target. */
 	private static final INCR_KINDS: Array<String> = ['PreIncr', 'PostIncr', 'PreDecr', 'PostDecr'];

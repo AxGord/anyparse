@@ -19,8 +19,7 @@ import anyparse.query.cli.CliWalk.SkipEntry;
  * projects as ONE node covering every branch, so a branch is delimited by its DIRECTIVES, not by a
  * node. This module is the argument surface over it.
  */
-@:nullSafety(Strict)
-final class CondCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class CondCommand implements CliCommand implements LeadingQuery {
 
 	public function new() {}
 

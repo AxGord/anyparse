@@ -4,8 +4,7 @@ import devkit.ExecLedger;
 import sys.FileSystem;
 
 /** The stand-in battery's ledger for `LandTest`: the file the land hands it, and an earlier attempt's file left in the logs. */
-@:nullSafety(Strict)
-final class LandLedgerSeam {
+@:nullSafety(Strict) final class LandLedgerSeam {
 
 	/** The wall the stand-in battery reports as its span. */
 	public static inline final SPAN_MS: Float = 400;

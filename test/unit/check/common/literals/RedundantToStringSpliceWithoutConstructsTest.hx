@@ -7,8 +7,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The shorthand splice the collapse of an interpolated `.toString()` writes is asked of the grammar's `Constructs`; a grammar
  * that builds no splice keeps the braces and drops only the call.
  */
-@:nullSafety(Strict)
-class RedundantToStringSpliceWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class RedundantToStringSpliceWithoutConstructsTest extends Test {
 
 	private static final DOLLAR: String = String.fromCharCode(36);
 	private static final SOURCE: String = 'class K { public function toString():String return \'k\'; } @:nullSafety(Strict) class C {'

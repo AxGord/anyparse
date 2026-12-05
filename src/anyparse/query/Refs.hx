@@ -56,8 +56,7 @@ enum abstract WalkFlags(Int) from Int to Int {
  *    matching name, or null when unresolved (cross-file / implicit-
  *    `this` / grammar-gap on the binding's decl site).
  */
-@:nullSafety(Strict)
-final class RefHit {
+@:nullSafety(Strict) final class RefHit {
 
 	public final kind: RefKind;
 	public final name: String;
@@ -220,8 +219,7 @@ enum abstract RefKind(Int) {
  * Nodes carrying a null `span` are skipped — without source coordinates
  * the result is not addressable.
  */
-@:nullSafety(Strict)
-final class Refs {
+@:nullSafety(Strict) final class Refs {
 
 	/**
 	 * Walk `tree` and return every reference / declaration of `name` per

@@ -6,8 +6,7 @@ package anyparse.grammar.haxe.types;
  * its own and its type is written as a nested one; an intersection (`EitherType<A, B & C>`) is that type's own
  * `HxType.Intersection`. Consumers reach the type via `.type`.
  */
-@:peg
-typedef HxTypeArg = {
+@:peg typedef HxTypeArg = {
 
 	@:queryType
 	@:fmt(propagateNestedType)

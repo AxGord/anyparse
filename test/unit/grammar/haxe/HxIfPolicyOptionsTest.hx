@@ -29,8 +29,7 @@ import utest.Test;
  * tolerant of unrelated layout so the assertions stay robust against
  * future layout tweaks.
  */
-@:nullSafety(Strict)
-class HxIfPolicyOptionsTest extends Test {
+@:nullSafety(Strict) class HxIfPolicyOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

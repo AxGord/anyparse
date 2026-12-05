@@ -33,6 +33,4 @@ package anyparse.grammar.haxe.lit;
  * `from String to String` keeps existing call-site literals and the
  * `(field.name : String)` test casts compiling without explicit casts.
  */
-@:re('"[^"]*"|\'[^\']*\'|[A-Za-z_][A-Za-z0-9_]*')
-@:rawString
-abstract HxObjectKeyLit(String) from String to String {}
+@:re('"[^"]*"|\'[^\']*\'|[A-Za-z_][A-Za-z0-9_]*') @:rawString abstract HxObjectKeyLit(String) from String to String {}

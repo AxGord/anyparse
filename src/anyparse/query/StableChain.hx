@@ -27,8 +27,7 @@ private typedef Link = { final key: String; final binding: Int; final type: Null
  * `TypingService.resolve`); a link it cannot name ends the chain. A write of the chain itself (a constructor assigning
  * the final) stays the caller's question (`WriteSites`). Instance state of one file's scan, never shared.
  */
-@:nullSafety(Strict)
-final class StableChain {
+@:nullSafety(Strict) final class StableChain {
 
 	private final _tree: QueryNode;
 	private final _shape: RefShape;

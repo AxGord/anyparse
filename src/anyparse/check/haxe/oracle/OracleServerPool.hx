@@ -53,8 +53,7 @@ typedef PositionAsk = { content: String, at: Int };
  * so the machine's memory (`ProcessSpawn.resident`) bounds how many start, the first configurations first; the compile
  * budget (`ProcessSpawn.parallelism`) bounds only how many of them compile at once.
  */
-@:nullSafety(Strict)
-final class OracleServerPool {
+@:nullSafety(Strict) final class OracleServerPool {
 
 	/** Output a server or a compile through it may write before the driver ends it: a compile's errors, as `CompilerOracle`. */
 	private static inline final BUFFER: Int = 256 * 1024 * 1024;

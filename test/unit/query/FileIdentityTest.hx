@@ -8,8 +8,7 @@ import unit.cli.CliFixture;
  * `FileIdentity.realPath`: one identity per file, whichever spelling names it — through a symlinked directory, for a
  * file that does not exist yet, relative or absolute — and never a null or empty key.
  */
-@:nullSafety(Strict)
-class FileIdentityTest extends Test {
+@:nullSafety(Strict) class FileIdentityTest extends Test {
 
 	/**
 	 * A file named through a symlinked directory keys like the same file named through its target, and a relative

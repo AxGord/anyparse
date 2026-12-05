@@ -37,8 +37,7 @@ typedef NamedFields = { final path: String; final fields: Array<String>; }
  * works. The caller decides where the lines go; the rules print each once per process, except `guard-pin-arm-reach`, which
  * reports each as a finding.
  */
-@:nullSafety(Strict)
-final class RuleDeclaration {
+@:nullSafety(Strict) final class RuleDeclaration {
 
 	/** The `prefer-api-idiom` option holding the idiom list. */
 	public static final IDIOMS_KEY: String = 'idioms';

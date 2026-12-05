@@ -28,9 +28,7 @@ using StringTools;
  * this suite has no in-process capture for it, so the assertions drive the two functions that
  * decide — `reportedViolations` and `expandFor` — with the same arguments `runLint` passes them.
  */
-@:access(anyparse.query.Cli)
-@:nullSafety(Strict)
-class LintReportChannelSliceTest extends Test {
+@:access(anyparse.query.Cli) @:nullSafety(Strict) class LintReportChannelSliceTest extends Test {
 
 	/** A fixture whose ONLY finding is an `Info` advisory — the run whose json payload used to be `[]`. */
 	private static inline final ADVISORY: String = 'package pkg;\n\nclass C {\n\n\tpublic function new() {}\n\n\tpublic function f(s: String): Bool {\n'

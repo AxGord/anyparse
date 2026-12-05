@@ -14,8 +14,7 @@ using Lambda;
  * the grammar's `Constructs` for that text; a grammar that builds none gets no edit from them, never a crash or text the
  * rule spelled itself.
  */
-@:nullSafety(Strict)
-class MemberValueFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class MemberValueFixWithoutConstructsTest extends Test {
 
 	/** The collapse moving a field's initializer onto its property gives no edit where the grammar gives no initial value. */
 	@:pin('control')

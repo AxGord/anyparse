@@ -68,8 +68,7 @@ typedef CastGraph = {
  * (`RefShape.handUnifiedAbstractPaths`) and whose casts are not picked by type arguments (`@:multiType`). Every other
  * declaration answers null — not modelled.
  */
-@:nullSafety(Strict)
-final class AbstractCasts {
+@:nullSafety(Strict) final class AbstractCasts {
 
 	/** The aliases `appliedAlias` is reading right now, by declaration: one re-entering itself stands for no end. */
 	private final _expanding: Array<String> = [];

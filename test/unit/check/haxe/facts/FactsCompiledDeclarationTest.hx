@@ -7,8 +7,7 @@ import anyparse.check.haxe.facts.FactsTypeOracle;
  * `FactsTypeOracle.compiledDeclaration` over hand-written facts of one and of two builds: an enum answers its constructors and
  * a typedef its target only when every build declares the type as one shape with no type parameter.
  */
-@:nullSafety(Strict)
-class FactsCompiledDeclarationTest extends Test {
+@:nullSafety(Strict) class FactsCompiledDeclarationTest extends Test {
 
 	private static final PLUGIN: HaxeQueryPlugin = new HaxeQueryPlugin();
 	private static final SRC: String = 'enum E {}\n';

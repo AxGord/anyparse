@@ -9,8 +9,7 @@ import anyparse.check.LintConfig;
  * Every typed reader (`int`, `bool`, `stringList`, `jsonOption`, `optionKeys`) reports through the config's option observer.
  * A rule asked for its key SET (`optionKeys`) is recorded as read with no key.
  */
-@:nullSafety(Strict)
-final class ConfigReadRecorder {
+@:nullSafety(Strict) final class ConfigReadRecorder {
 
 	/** Rule id -> the keys its check asked for, in the order asked; a rule never asked for an option is absent. */
 	public final reads: Map<String, Array<String>> = [];

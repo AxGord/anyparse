@@ -143,8 +143,7 @@ private typedef Match = { var keySpan: Span; var editSpan: Span; var text: Strin
  * is recognised), `parenKind` unwraps a parenthesized initializer, condition or operand, and
  * `stringInterpIdentKind` widens the capture scan to braceless `$name` reads.
  */
-@:nullSafety(Strict)
-final class TryCatchNullGuard extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class TryCatchNullGuard extends RuleBase implements DefaultOff {
 
 	private static final MESSAGE: String =
 		'this null-defaulting try-expression and its following null guard can collapse into the catch clauses';

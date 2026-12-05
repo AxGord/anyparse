@@ -8,8 +8,7 @@ import anyparse.runtime.Span;
  * included, and null the moment another token shares its first or last line. Green at base by
  * construction: the two inline ops spelled this scan themselves.
  */
-@:nullSafety(Strict)
-class ElementSpanOwnedLinesTest extends Test {
+@:nullSafety(Strict) class ElementSpanOwnedLinesTest extends Test {
 
 	public function testASoleOccupantOwnsItsLine(): Void {
 		final source: String = 'a;\n\tvar x = 1;\nb;';

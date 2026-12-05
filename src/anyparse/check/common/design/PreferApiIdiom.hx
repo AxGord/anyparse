@@ -142,8 +142,7 @@ private typedef Ctx = {
  * `fieldDeclKinds` / `memberDeclKinds`, `memberTransparentWrapperTypeNames` and `stringInterpIdentKind`; a missing
  * required seam, or a plugin that is no `TypeInfoProvider`, makes the rule a no-op.
  */
-@:nullSafety(Strict)
-final class PreferApiIdiom extends RuleBase implements ConfigAware implements FileGated implements OptionKeyed {
+@:nullSafety(Strict) final class PreferApiIdiom extends RuleBase implements ConfigAware implements FileGated implements OptionKeyed {
 
 	/** The rule id, also the `apq.json` option key. */
 	private static inline final RULE_ID: String = 'prefer-api-idiom';

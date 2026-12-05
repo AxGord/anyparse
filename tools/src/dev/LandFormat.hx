@@ -25,8 +25,7 @@ typedef FormatTools = {
  * rewrite `apq changed` classes as layout only, and that settles in one pass, is staged into the pick for the commit to
  * carry; any other change, or a file the writer still rewrites, fails the step.
  */
-@:nullSafety(Strict)
-final class LandFormat {
+@:nullSafety(Strict) final class LandFormat {
 
 	/** The trailer the landing commit names the rewritten files under. */
 	public static final TRAILER: String = 'Fmt-Applied';

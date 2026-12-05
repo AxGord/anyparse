@@ -13,8 +13,7 @@ import haxe.io.Path;
  * (`FileIdentity.realPath`), so a symlink or a `..` cannot walk a write out of the tree. Nothing is cached: the root
  * is read from the environment at each ask.
  */
-@:nullSafety(Strict)
-final class ReadOnlyScope {
+@:nullSafety(Strict) final class ReadOnlyScope {
 
 	/** The variable naming the protected tree explicitly, for a run whose working directory is not inside it. */
 	public static final ROOT_ENV: String = 'APQ_READ_ONLY_ROOT';

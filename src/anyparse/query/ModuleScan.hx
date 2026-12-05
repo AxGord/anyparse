@@ -33,8 +33,7 @@ typedef GuardedImport = { final decl: QueryNode; final region: Null<Span>; };
  * state, which is why the two conditional-region walks and the alias-target recovery sit on this
  * side of the line rather than in the printer.
  */
-@:nullSafety(Strict)
-final class ModuleScan {
+@:nullSafety(Strict) final class ModuleScan {
 
 	/**
 	 * The import / using declaration kinds a grammar projects at the top

@@ -9,8 +9,7 @@ import haxe.Exception;
  * else: the project's own files disagree, which is a fact about the tree and gets a sentence and
  * an exit code, while any other exception still reaches the reader as the stack an internal bug wants.
  */
-@:nullSafety(Strict)
-final class ConfigConflict extends Exception {
+@:nullSafety(Strict) final class ConfigConflict extends Exception {
 
 	public function new(dir: String, current: String, legacy: String) {
 		super('$dir holds both $current and $legacy — keep one ($current is the current name)');

@@ -10,8 +10,7 @@ import utest.Test;
  * members it holds, in any branch: a member beyond a value makes the body live by the `abstractEmptyLines` rules, a
  * region of plain values does not.
  */
-@:nullSafety(Strict)
-class HxEnumAbstractCondMemberTest extends Test {
+@:nullSafety(Strict) class HxEnumAbstractCondMemberTest extends Test {
 
 	private static inline final ON: String = '{"emptyLines":{'
 		+ '"enumAbstractEmptyLines":{"beginType":0,"betweenVars":0,"existingBetweenFields":"remove","abstractRulesUnlessValueList":true},'

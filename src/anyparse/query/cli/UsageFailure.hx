@@ -8,5 +8,4 @@ package anyparse.query.cli;
  * stack trace — what a bug wants — while a usage mistake gets one sentence on
  * stderr and `EXIT_USAGE` instead.
  */
-@:nullSafety(Strict)
-final class UsageFailure extends Exception {}
+@:nullSafety(Strict) final class UsageFailure extends Exception {}

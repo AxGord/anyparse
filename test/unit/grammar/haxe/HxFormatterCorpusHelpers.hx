@@ -22,8 +22,7 @@ typedef HxTestCase = { final config: String; final input: String; final expected
  * configuration, not a hard-coded constant — a missing fork yields
  * `null` and the consuming test skips cleanly.
  */
-@:nullSafety(Strict)
-final class HxFormatterCorpusHelpers {
+@:nullSafety(Strict) final class HxFormatterCorpusHelpers {
 
 	/**
 	 * The one answer to "which corpus fixtures encode an authorial layout the canonical writer does not reproduce":

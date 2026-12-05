@@ -39,8 +39,7 @@ import utest.Test;
  * Plain-mode pipelines do NOT receive the slot (the synth pair carrier
  * is trivia-only) and fall through to the unconditional glue shape.
  */
-@:nullSafety(Strict)
-final class HxParenWrapSourceNewlineSliceTest extends Test {
+@:nullSafety(Strict) final class HxParenWrapSourceNewlineSliceTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

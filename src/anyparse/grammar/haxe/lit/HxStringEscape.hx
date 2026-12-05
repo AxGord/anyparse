@@ -38,8 +38,7 @@ typedef HxDecodedChar = { var code: Int; var from: Int; var to: Int; }
  * `{a}`. Only a `$` opens interpolation, so `$` is the only decoded character
  * this module hunts.
  */
-@:nullSafety(Strict)
-final class HxStringEscape {
+@:nullSafety(Strict) final class HxStringEscape {
 
 	/** The interpolation trigger the decoded text is scanned for. */
 	public static inline final DOLLAR: Int = "$".code;

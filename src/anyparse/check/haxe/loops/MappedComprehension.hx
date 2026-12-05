@@ -26,8 +26,7 @@ typedef Mapping = {
  * over a postfix-operand iterable with no value binder — read as its iterable, binder and body. Shared by `prefer-map`,
  * which turns it into `xs.map(…)`, and `identity-map`, which recognises a body that hands the binder back unchanged.
  */
-@:nullSafety(Strict)
-final class MappedComprehension {
+@:nullSafety(Strict) final class MappedComprehension {
 
 	/** The iterable, the binder and the body when `node` is `[for (x in xs) body]`, else null. */
 	public static function of(node: QueryNode, s: ComprehensionSeams): Null<Mapping> {

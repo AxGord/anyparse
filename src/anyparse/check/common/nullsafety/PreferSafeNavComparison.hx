@@ -165,8 +165,7 @@ private typedef NullRun = {
  * (reification subtrees, skipped on the walk and treated as a possible mention on the
  * narrowing scan).
  */
-@:nullSafety(Strict)
-final class PreferSafeNavComparison extends RuleBase implements VersionGated {
+@:nullSafety(Strict) final class PreferSafeNavComparison extends RuleBase implements VersionGated {
 
 	/** A run needs at least two conjuncts — one null-check alone is not a chain. */
 	private static inline final MIN_RUN_LENGTH: Int = 2;

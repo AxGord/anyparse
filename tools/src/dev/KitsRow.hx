@@ -10,8 +10,7 @@ using Lambda;
  * The one answer to "what row do the probe kits make in a gate's table": the slice gate and the battery both show it, and a
  * deviating kit row, like a moved known-defect row, fails it.
  */
-@:nullSafety(Strict)
-final class KitsRow {
+@:nullSafety(Strict) final class KitsRow {
 
 	/**
 	 * `Probe.checkAll` over `repo` on `threads` processes (the ones its caller holds) as an outcome, its reading a detail of `summary`;

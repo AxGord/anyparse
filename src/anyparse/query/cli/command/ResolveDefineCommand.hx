@@ -11,8 +11,7 @@ import anyparse.runtime.Span.Position;
  * polarity, the queried `define` and `inputSpecs`. `errExit` non-null means arg parsing hit a
  * terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef ResolveDefineOpts = {
+@:nullSafety(Strict) typedef ResolveDefineOpts = {
 	var lang: String;
 	var write: Bool;
 	var list: Bool;
@@ -53,8 +52,7 @@ private typedef ResolveTally = {
  * without `--write` previews on stdout, a directory lists changed paths, `--write` rewrites in
  * place with per-file failures counted).
  */
-@:nullSafety(Strict)
-final class ResolveDefineCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class ResolveDefineCommand implements CliCommand implements LeadingQuery {
 
 	public function new() {}
 

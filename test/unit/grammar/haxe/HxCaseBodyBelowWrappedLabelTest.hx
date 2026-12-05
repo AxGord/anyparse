@@ -10,8 +10,7 @@ import utest.Test;
  * more than one, however short its last row, in either `caseSiblings` mode. What the label's flat width decides for
  * its siblings under `anyBreak` is unchanged, and so is everything about a label on one row.
  */
-@:nullSafety(Strict)
-final class HxCaseBodyBelowWrappedLabelTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodyBelowWrappedLabelTest extends Test {
 
 	private static final WIDE: String = 'case Alpha, Beta, Gamma, Delta, Epsilon, Zeta';
 	private static final ROWS: String = '\t\t\tcase Alpha, Beta, Gamma, Delta,\n\t\t\t\tEpsilon, Zeta:\n';

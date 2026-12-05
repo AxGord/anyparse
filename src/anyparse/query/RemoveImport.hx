@@ -21,8 +21,7 @@ import anyparse.query.ImportSpelling.ImportSpelled;
  * above a module first import is normally its licence header. `withDoc = false`
  * (`--keep-doc`) suppresses the doc removal too.
  */
-@:nullSafety(Strict)
-final class RemoveImport {
+@:nullSafety(Strict) final class RemoveImport {
 
 	private static final USING_KIND: String = 'UsingDecl';
 

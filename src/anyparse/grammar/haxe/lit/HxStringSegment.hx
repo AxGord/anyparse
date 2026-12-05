@@ -37,9 +37,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `whitespace.formatStringInterpolation: false` knob, which preserves
  * the author's exact spacing inside `${…}` instead of re-rendering.
  */
-@:peg
-@:raw
-enum HxStringSegment {
+@:peg @:raw enum HxStringSegment {
 
 	Literal(s: HxStringLitSegment);
 

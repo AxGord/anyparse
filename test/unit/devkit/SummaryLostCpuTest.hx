@@ -9,8 +9,7 @@ import sys.io.File;
  * A step in which a process started under the cpu meter never reported its usage (time(1) killed with its child by a limit)
  * has no cpu reading: it is unmetered, never a reading of zero.
  */
-@:nullSafety(Strict)
-final class SummaryLostCpuTest extends Test {
+@:nullSafety(Strict) final class SummaryLostCpuTest extends Test {
 
 	@:pin('control')
 	@:killer('M-CPUMETER-SINCE-LOST')

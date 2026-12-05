@@ -56,8 +56,7 @@ typedef OwnerHit = { final entry: OwnerEntry; final score: Float; };
  * declaration owns in double quotes right after the words `one answer to`, and `owned` lists those, so one question has one
  * component to call. Built from the scope's `SymbolIndex` and the doc each declaration owns (`SourceSlice.leadingDocBlock`).
  */
-@:nullSafety(Strict)
-final class OwnerIndex {
+@:nullSafety(Strict) final class OwnerIndex {
 
 	/** How much a term of the declaration's own name, or of the question its doc says it owns, counts. */
 	private static inline final NAME_WEIGHT: Float = 3;

@@ -16,8 +16,7 @@ import utest.Test;
  * `IfNaturalFirstLineExceeds` as a break boundary (stops at `=`). Identifiers
  * are synthetic.
  */
-@:nullSafety(Strict)
-final class HxTypeParamFieldNoWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxTypeParamFieldNoWrapSliceTest extends Test {
 
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.lineWidth = 140);
 

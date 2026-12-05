@@ -19,8 +19,7 @@ private typedef LocalRead = { final key: String; final binding: Int; };
  * names a local binding, so the binding-keyed entries (`writesCaptured`, `reboundByCalls`) skip such a write. One file's writes
  * and function spans, collected when built; instance state of one scan, never shared.
  */
-@:nullSafety(Strict)
-final class UnchangedLocal {
+@:nullSafety(Strict) final class UnchangedLocal {
 
 	/** Every write of the tree (`WriteSites.of`), in pre-order. */
 	public final writes: Array<WriteSite>;

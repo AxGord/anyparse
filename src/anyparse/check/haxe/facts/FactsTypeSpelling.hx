@@ -16,8 +16,7 @@ typedef TypeScope = { final owner: Null<String>; final method: Null<String>; }
  * A type in the facts type grammar (`TypedFactsProbe`) spelled as Haxe source: the type read (`FactsTypeTree`), then
  * written part by part, `_failure` saying why it stopped. `spell` is the entry.
  */
-@:nullSafety(Strict)
-final class FactsTypeSpelling {
+@:nullSafety(Strict) final class FactsTypeSpelling {
 
 	private final _scope: TypeScope;
 

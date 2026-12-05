@@ -19,8 +19,7 @@ import sys.io.File;
  *
  *     APQ_FIX_TEXT_RECORD=1 APQ_TEST=unit.check.common.design.FixTextSyntaxBaselineTest node bin/test.js
  */
-@:nullSafety(Strict)
-class FixTextSyntaxBaselineTest extends Test {
+@:nullSafety(Strict) class FixTextSyntaxBaselineTest extends Test {
 
 	/** The snapshot, relative to the repository root. */
 	private static inline final SNAPSHOT: String = 'test/testkit/fix-text-syntax.baseline.json';

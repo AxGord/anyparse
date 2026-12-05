@@ -12,8 +12,7 @@ import anyparse.query.cli.WriteJournal;
  * rewritten file to its old text, a created file and the directories made for it removed, a deleted file restored —
  * and written again by `replay`.
  */
-@:nullSafety(Strict)
-class WriteJournalTest extends Test {
+@:nullSafety(Strict) class WriteJournalTest extends Test {
 
 	/** `rwxr-xr-x`: a mode a staged write would not reproduce by default. */
 	private static inline final EXECUTABLE: Int = 0x1ED;

@@ -49,8 +49,7 @@ import anyparse.runtime.Span;
  * never runs is deliberately absent from this class, arm name included: the prose-claim census reads that word in a fixture doc
  * as the fixture asserting its OWN non-emptiness, which is a different claim from the one made here about the code under test.
  */
-@:nullSafety(Strict)
-class UsingDeclineAttributionTest extends Test {
+@:nullSafety(Strict) class UsingDeclineAttributionTest extends Test {
 
 	/** A module whose only `using StringTools;` sits inside a `#if` region the class below is outside of. */
 	private static inline final GUARDED: String = 'package p;\n\n#if FLAG\nusing StringTools;\n#end\n\nclass C {\n'

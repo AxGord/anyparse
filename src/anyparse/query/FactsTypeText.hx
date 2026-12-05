@@ -8,8 +8,7 @@ using StringTools; // noqa: redundant-import
  * `$owner.Name`, which the grammar does not read — so it has its own reader, shared by the probe
  * (macro time) and the checks that consume its output (run time); no dependency, so both can compile it.
  */
-@:nullSafety(Strict)
-final class FactsTypeText {
+@:nullSafety(Strict) final class FactsTypeText {
 
 	private static final NULL_NAME: String = 'Null';
 

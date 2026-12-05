@@ -13,8 +13,7 @@ import anyparse.query.ExitCode.*;
  * (`posSpec` / `selectExpr` / `matchExpr` / `nth`), and the `destFile`. `errExit` non-null means
  * arg parsing hit a terminal case (incl. missing --scope / address) the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef MoveOpts = {
+@:nullSafety(Strict) typedef MoveOpts = {
 	var lang: String;
 	var write: Bool;
 	var scope: Null<String>;
@@ -35,8 +34,7 @@ typedef MoveOpts = {
  * A `--scope` EDIT: the answer depends on files other than the one it rewrites, so the
  * scope is collected first and the result leaves through `CliEdit`'s write / preview tail.
  */
-@:nullSafety(Strict)
-final class MoveCommand implements CliCommand {
+@:nullSafety(Strict) final class MoveCommand implements CliCommand {
 
 	public function new() {}
 

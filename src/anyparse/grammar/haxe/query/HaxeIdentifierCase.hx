@@ -20,8 +20,7 @@ using StringTools;
  * `camelCore` is the single shared conversion; `underscoreCamel` and `snakeToCamel` differ only
  * by the `_` prefix and the keyword test, which is exactly why neither reimplements it.
  */
-@:nullSafety(Strict)
-final class HaxeIdentifierCase {
+@:nullSafety(Strict) final class HaxeIdentifierCase {
 
 	/**
 	 * Haxe reserved keywords. A de-prefixed local whose bare name lands on one of

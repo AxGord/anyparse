@@ -27,8 +27,7 @@ typedef PluginClaim = { final module: String; final lang: String; final extensio
  * because that package's ambient imports would drag the CLI into the macro context; the walk, the row builder, the
  * clash check and the literal reader need no compiler and stay outside `#if macro`, so the suite types them.
  */
-@:nullSafety(Strict)
-final class GrammarDiscovery {
+@:nullSafety(Strict) final class GrammarDiscovery {
 
 	/** The file-name suffix that makes a module a grammar plugin the CLI registers. */
 	private static final MODULE_SUFFIX: String = 'QueryPlugin';

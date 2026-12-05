@@ -15,8 +15,7 @@ using StringTools;
  * natural-first-line probe never selects the glue shape, and the chain keeps
  * its operator break. Identifiers are fully synthetic.
  */
-@:nullSafety(Strict)
-final class HxOpAddTrailingParenGlueSliceTest extends Test {
+@:nullSafety(Strict) final class HxOpAddTrailingParenGlueSliceTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

@@ -67,8 +67,7 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
  * kill run and the base run held, since a pin of parallel work cannot kill its arm on one. The registry's whole `--all` is
  * a release run, never a slice gate.
  */
-@:nullSafety(Strict)
-final class GateArms {
+@:nullSafety(Strict) final class GateArms {
 
 	/**
 	 * The selection size past which an arm reached only as a pin's killer or as a call neighbour is apply-checked instead of

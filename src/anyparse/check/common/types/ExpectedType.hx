@@ -146,8 +146,7 @@ typedef WalkKinds = {
  * (`p:Int`) resolves only when the std / configured libraries are in the resolution scope, and is
  * a safe miss otherwise.
  */
-@:nullSafety(Strict)
-final class ExpectedType {
+@:nullSafety(Strict) final class ExpectedType {
 
 	/**
 	 * The written type source the POSITION of `castNode` demands, or null when the position is not

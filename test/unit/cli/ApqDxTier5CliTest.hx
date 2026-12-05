@@ -43,8 +43,7 @@ using StringTools;
  *     trap where a stale `bin/test.js` reports a 0-delta sweep that the
  *     user might trust.
  */
-@:nullSafety(Strict)
-class ApqDxTier5CliTest extends Test {
+@:nullSafety(Strict) class ApqDxTier5CliTest extends Test {
 
 	/** The half of the staging slot's name that is a contract; the rest belongs to the resolver. */
 	private static final PROBE_SLOT_STEM: String = 'anyparse-last-probe';

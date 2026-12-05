@@ -133,8 +133,7 @@ private typedef Input = {
  * repo `.hx`, writes of repo `.hx` outside hxq). Sizes are characters; `CHARS_PER_TOKEN` converts them. Summing and pricing
  * the readings is `TokenReport`.
  */
-@:nullSafety(Strict)
-final class TokenTranscript {
+@:nullSafety(Strict) final class TokenTranscript {
 
 	/** The rough size of a token in characters, the converter every size of the audit goes through. */
 	public static inline final CHARS_PER_TOKEN: Int = 4;

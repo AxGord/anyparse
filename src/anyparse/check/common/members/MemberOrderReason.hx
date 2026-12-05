@@ -41,8 +41,7 @@ typedef OrderKeys = {
  * `compareOrder` key on which the two differ - mirroring that function's key order, because the
  * most visible difference between two members is often not the one that decided their order.
  */
-@:nullSafety(Strict)
-final class MemberOrderReason {
+@:nullSafety(Strict) final class MemberOrderReason {
 
 	/**
 	 * What stands between the flagged member's name and the reason - the anchor

@@ -3,8 +3,7 @@ package unit.proc;
 import anyparse.proc.Sleep;
 
 /** `Sleep.pause`: the calling thread waits the whole span, and parks while it does. */
-@:nullSafety(Strict)
-final class SleepTest extends Test {
+@:nullSafety(Strict) final class SleepTest extends Test {
 
 	/** Milliseconds paused: long enough to read off a clock, short enough to cost nothing. */
 	private static inline final SPAN_MS: Int = 150;

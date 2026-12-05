@@ -31,8 +31,7 @@ typedef SweptProbe = {
  * `CHANGED` (prints otherwise); `SAME`, `SKIPPED` for a project that does not run as written, `ERROR` for an engine run
  * that failed. Exits 1 on any `FORMAT-CHANGED`, `BROKE`, `CHANGED` or `ERROR`.
  */
-@:nullSafety(Strict)
-final class TrapFixSweep {
+@:nullSafety(Strict) final class TrapFixSweep {
 
 	public static inline final USAGE: String =
 		'usage: dev trap-fix-sweep [--rule <id>]... [--catalog <json>] — every probe formatted and fixed under its own compilerOracle';

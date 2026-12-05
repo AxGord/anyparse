@@ -64,8 +64,7 @@ private typedef FlagParens = { final condition: Span; final flag: String; };
  * canonically formatted project. Use a `CHECKSTYLE:OFF` / `ON` region, or disable the rule in
  * `apq.json`.
  */
-@:nullSafety(Strict)
-final class RedundantCondCompParens extends RuleBase {
+@:nullSafety(Strict) final class RedundantCondCompParens extends RuleBase {
 
 	/** The rule id. */
 	private static final ID: String = 'redundant-condcomp-parens';

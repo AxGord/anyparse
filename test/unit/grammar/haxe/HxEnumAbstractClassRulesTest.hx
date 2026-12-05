@@ -11,8 +11,7 @@ import utest.Test;
  * `existingBetweenFields`); a body of plain values, doc comments included, keeps the `enumAbstract*` ones. The config
  * packs an `enum abstract` and gives a plain abstract edge blanks and the default `keep`, so the two rule sets differ.
  */
-@:nullSafety(Strict)
-class HxEnumAbstractClassRulesTest extends Test {
+@:nullSafety(Strict) class HxEnumAbstractClassRulesTest extends Test {
 
 	private static inline final OFF: String = '{"emptyLines":{'
 		+ '"enumAbstractEmptyLines":{"beginType":0,"betweenVars":0,"existingBetweenFields":"remove"},'

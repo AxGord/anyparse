@@ -8,8 +8,7 @@ package anyparse.grammar.haxe.format;
  * the policy after a doc-commented member (absent: the global key), and `abstractRulesUnlessValueList`, which hands a
  * body holding more than values to the `abstractEmptyLines` rules (absent: off).
  */
-@:peg
-typedef HxFormatEnumAbstractEmptyLinesConfig = {
+@:peg typedef HxFormatEnumAbstractEmptyLinesConfig = {
 
 	@:optional
 	var betweenVars: Int;

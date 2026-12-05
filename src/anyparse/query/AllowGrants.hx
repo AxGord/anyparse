@@ -26,8 +26,7 @@ typedef Grantees = { final files: Array<String>; final unmatched: Null<String>; 
  * the projection does not attribute to a declaration, an argument that is not a plain dot path, a path
  * naming no type the index sees.
  */
-@:nullSafety(Strict)
-final class AllowGrants {
+@:nullSafety(Strict) final class AllowGrants {
 
 	/** The annotation this class reads. */
 	public static final TAG: String = '@:allow';

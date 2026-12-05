@@ -21,8 +21,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * slot. Both stay byte-identical with the layer removed, which is what makes the fixture above
  * discriminate instead of merely moving with the writer.
  */
-@:nullSafety(Strict)
-final class BeforeLeadingCommentSlotTest extends Test {
+@:nullSafety(Strict) final class BeforeLeadingCommentSlotTest extends Test {
 
 	/** The slot is not knob-driven, so the config only has to be a valid one. */
 	private static final DEFAULTS: String = '{}';

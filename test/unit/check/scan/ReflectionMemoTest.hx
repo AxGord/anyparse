@@ -21,8 +21,7 @@ import anyparse.query.CachingGrammarPlugin;
  * ways that can be wrong — the memo not being consulted at all, and it being consulted when the
  * sources have moved — and each has its own arm.
  */
-@:nullSafety(Strict)
-class ReflectionMemoTest extends Test {
+@:nullSafety(Strict) class ReflectionMemoTest extends Test {
 
 	/** A scope file naming no type at run time. */
 	private static final PLAIN: String = 'package pkg;\n\nclass Use {\n\tpublic static function m():Int {\n\t\treturn 1;\n\t}\n}';

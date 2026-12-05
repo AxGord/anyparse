@@ -8,8 +8,7 @@ import utest.Test;
  * A chain with a value that carries a forced break (a switch or block, the glued block path) has no
  * flat width to cap and keeps the layout it has without the cap.
  */
-@:nullSafety(Strict)
-final class HxValueIfFitWidthBlockBranchTest extends Test {
+@:nullSafety(Strict) final class HxValueIfFitWidthBlockBranchTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final WIDTH8: String = '$BASE, "sameLine": {'

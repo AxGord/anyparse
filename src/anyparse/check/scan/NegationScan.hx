@@ -14,8 +14,7 @@ import anyparse.query.LexicalRegions;
  * `(node, source, seams)` a check already holds, no shared mutable state and no cache,
  * so `run` and `fix` may each parse independently.
  */
-@:nullSafety(Strict)
-final class NegationScan {
+@:nullSafety(Strict) final class NegationScan {
 
 	/**
 	 * The source text of a negation of `cond`, comment-preserving — the shared

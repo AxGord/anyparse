@@ -22,8 +22,7 @@ using StringTools;
  * corpus gate, the cross-config one-pass set and the lines that close a run. The steps themselves run the project's own
  * tools, and the parity with the script it replaced is a reading of one tree, not a test.
  */
-@:nullSafety(Strict)
-final class BatteryTest extends Test {
+@:nullSafety(Strict) final class BatteryTest extends Test {
 
 	/**
 	 * A `bin/test.js` that lists the two classes the shard plan pins and answers every run with a green utest report, so the suite

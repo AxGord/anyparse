@@ -12,8 +12,7 @@ import sys.io.File;
 using StringTools;
 
 /** `dev.RedOnBase`: whether a red row of a candidate is also red on the candidate's base, and how a row says so. */
-@:nullSafety(Strict)
-final class RedOnBaseTest extends Test {
+@:nullSafety(Strict) final class RedOnBaseTest extends Test {
 
 	private static final TALLY: Tally = {
 		tests: 12,

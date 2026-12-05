@@ -19,8 +19,7 @@ import utest.Test;
  * item's Doc, so `WrapList.emit` inserted the comma AFTER it and the comma
  * jumped past the comment (`a /* c *\/, b`). Identifiers are synthetic.
  */
-@:nullSafety(Strict)
-final class HxParamCommentWriteTest extends Test {
+@:nullSafety(Strict) final class HxParamCommentWriteTest extends Test {
 
 	private static final CFG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

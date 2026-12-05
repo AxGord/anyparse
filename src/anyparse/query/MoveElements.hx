@@ -84,8 +84,7 @@ private typedef MovePlan = {
  * (`entryText`), and the moved entries' digest is the MD5 of those texts joined by newlines — what the CLI's
  * `--dry-run` prints, so a caller can check a split mechanically.
  */
-@:nullSafety(Strict)
-final class MoveElements {
+@:nullSafety(Strict) final class MoveElements {
 
 	/**
 	 * Move the slice `request` describes. Returns the new source, the new destination text (null when the target

@@ -33,8 +33,7 @@ private typedef Site = { final span: Span; final text: String; }
  * or a type parameter is rejected by the compiler, and `lint --fix` reverts the file; with no `compilerOracle`
  * configured the rule is report-only.
  */
-@:nullSafety(Strict)
-final class PreferIntersectionType extends HaxeRule implements RiskyFix {
+@:nullSafety(Strict) final class PreferIntersectionType extends HaxeRule implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'prefer-intersection-type';
 

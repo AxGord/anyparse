@@ -3,8 +3,7 @@ package anyparse.check;
 import haxe.Exception;
 
 /** Internal control-flow signal: the bisect probe budget was exhausted. */
-@:nullSafety(Strict)
-private class BudgetExceeded extends Exception {
+@:nullSafety(Strict) private class BudgetExceeded extends Exception {
 
 	public function new() {
 		super('failer bisect budget exceeded');
@@ -17,8 +16,7 @@ private class BudgetExceeded extends Exception {
  * set with, and the safe-pass net (`LintFixSafePass.isolate`) bisects a rejected wave with. Index-agnostic — the caller
  * maps an index to whatever a unit is (an edit, an edit group, a file, one rule's edits in a file) and answers each probe.
  */
-@:nullSafety(Strict)
-final class FailerBisect {
+@:nullSafety(Strict) final class FailerBisect {
 
 	/**
 	 * The probe budget of a search over `n` units: `2*ceil(log2(n))` isolates a single failing unit without

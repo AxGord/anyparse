@@ -15,8 +15,7 @@ using StringTools;
  * fixture runs under its own `hxformat.json` (a `ConfigTrees` tree), and each canonical fixture is asserted to BE
  * what the writer writes under that config, so the check and `fmt` are compared on the same bytes.
  */
-@:nullSafety(Strict)
-class MemberOrderWriterGapTest extends Test {
+@:nullSafety(Strict) class MemberOrderWriterGapTest extends Test {
 
 	/** The defaults: a doc-commented member is set off by one blank line before and after it. */
 	private static inline final DEFAULTS: String = '{}';

@@ -16,8 +16,7 @@ using StringTools;
  * `Id`, …) and it is the `--select` vocabulary. A node is named by its id (`Id:A`), a shape by its
  * decoded label (`Rect:Start`).
  */
-@:nullSafety(Strict)
-final class MermaidProjection {
+@:nullSafety(Strict) final class MermaidProjection {
 
 	/** The synthetic root kind. */
 	public static final DOCUMENT: String = 'Document';

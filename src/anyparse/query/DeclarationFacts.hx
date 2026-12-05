@@ -4,8 +4,7 @@ package anyparse.query;
  * What a `CallGraph` reads off the declarations of the functions and abstracts it holds, keyed by function
  * node id or type name: the facts a receiver, an argument or a literal is typed with.
  */
-@:nullSafety(Strict)
-final class DeclarationFacts {
+@:nullSafety(Strict) final class DeclarationFacts {
 
 	/** Function node id -> the SIMPLE name of its DECLARED return type, for a receiver that is a call. */
 	public final returns: Map<String, String> = [];

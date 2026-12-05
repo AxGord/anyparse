@@ -14,8 +14,7 @@ import haxe.macro.Context;
  * whole word is one argument per element (none for an empty array); a value inside a larger word joins that word's text.
  * A null value throws when the command is built.
  */
-@:nullSafety(Strict)
-final class Cmd {
+@:nullSafety(Strict) final class Cmd {
 
 	/** The `Command` the string literal `template` describes. */
 	public static macro function cmd(template: ExprOf<String>): ExprOf<Command> {

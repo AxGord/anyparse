@@ -13,8 +13,7 @@ import unit.cli.CliFixture;
  * so it stops the build, asked of a second grammar by a child compiler: the suite binary holds Haxe's grammar only.
  * Each refusal has its own arm, and each fixture breaks exactly one condition, so dropping a condition fails its pin.
  */
-@:access(unit.macro.TriviaTypeSynthTest)
-class ElemChainFlagTest extends Test {
+@:access(unit.macro.TriviaTypeSynthTest) class ElemChainFlagTest extends Test {
 
 	private static final REFUSAL: String = "@:fmt(elemChainOp('<op>')) needs";
 	private static final LIST: String = "@:trail(':') @:sep(',')";

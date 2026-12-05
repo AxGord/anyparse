@@ -17,8 +17,7 @@ using StringTools;
  * under the land lock (`MainCommit`), so a landing in flight is waited for, never failed. `problem` and `entryProblem` are the shape every
  * new line keeps, and `addedLines` what a slice added; `dev slice-gate` checks the second with the first.
  */
-@:nullSafety(Strict)
-final class Decision {
+@:nullSafety(Strict) final class Decision {
 
 	public static inline final USAGE: String =
 		'usage: dev decision --slice <ID> <text> [--repo <dir>] [--commit [--trailer <line>]… [--wait <seconds>] [--wf-run <path> | --unlocked]]';

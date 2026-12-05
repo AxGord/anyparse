@@ -35,8 +35,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * `HxExpr` ctor is bearing — `TriviaTypeSynth` synthesises
  * `HxMetaCallArgsT` automatically.
  */
-@:peg
-typedef HxMetaCallArgs = {
+@:peg typedef HxMetaCallArgs = {
 
 	var name: HxMetaNameTight;
 

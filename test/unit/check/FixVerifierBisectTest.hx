@@ -21,9 +21,7 @@ using StringTools;
  * specific index set), and an over-tight budget falls back to `null` for the caller to
  * revert the whole file. The verifiers own `verifyEntry` is reached through `@:access`.
  */
-@:access(anyparse.check.FixVerifier)
-@:nullSafety(Strict)
-class FixVerifierBisectTest extends Test {
+@:access(anyparse.check.FixVerifier) @:nullSafety(Strict) class FixVerifierBisectTest extends Test {
 
 	public function testSingleFailerIsolatedExactly(): Void {
 		final spent: Array<Int> = [0];

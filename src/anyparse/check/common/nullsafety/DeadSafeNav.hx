@@ -25,8 +25,7 @@ import anyparse.query.SymbolIndex;
  * in scope, or an oracle build that may enable it) the compiler must see the proof too, so a receiver whose
  * proof it does not follow — only `NullFacts.nonNullVisible` ones count — is not reported at all.
  */
-@:nullSafety(Strict)
-final class DeadSafeNav extends RuleBase implements ConfigAware {
+@:nullSafety(Strict) final class DeadSafeNav extends RuleBase implements ConfigAware {
 
 	/** The linter's memoised per-file config resolver; null when run outside it (falls back to `LintConfig.discover`). */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;

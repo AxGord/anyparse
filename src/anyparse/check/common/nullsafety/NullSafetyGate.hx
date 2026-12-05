@@ -20,8 +20,7 @@ using StringTools;
  *
  * Run-scoped: one per `run`, memoising the oracle hxml texts it read and the verdict per config directory.
  */
-@:nullSafety(Strict)
-final class NullSafetyGate {
+@:nullSafety(Strict) final class NullSafetyGate {
 
 	/** The head of a `declineReason` for a non-null proof the compiler's null-safety does not share. */
 	public static final UNSEEN_PROOF: String = 'null-safety may be on here and does not follow this proof';

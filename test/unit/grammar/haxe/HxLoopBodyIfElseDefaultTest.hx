@@ -8,8 +8,7 @@ import utest.Test;
  * A `for` / `while` / `do` whose body is an `if` with a brace-less branch and an `else` is a ladder under the DEFAULT
  * config: the whole `if` sits one indent under the loop head, so its `else` is not read as a branch of the loop.
  */
-@:nullSafety(Strict)
-final class HxLoopBodyIfElseDefaultTest extends Test {
+@:nullSafety(Strict) final class HxLoopBodyIfElseDefaultTest extends Test {
 
 	private static final FOR_ELSE: String = 'class C {\n\tfunction f() {\n\t\tfor (x in xs) if (c) a(); else b();\n\t}\n}';
 	private static final FOR_LADDER: String =

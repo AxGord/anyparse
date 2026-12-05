@@ -16,8 +16,7 @@ using StringTools;
  * `dev.RedOnBase` end to end over a fixture repository: the base commit is checked out, built, and the candidate's failing
  * tests or kit rows re-run there, so a row reads `yes`, `partly` or `no` from what the base itself does.
  */
-@:nullSafety(Strict)
-final class RedOnBaseRerunTest extends Test {
+@:nullSafety(Strict) final class RedOnBaseRerunTest extends Test {
 
 	/** What a build of the fixture does: leave the mark that its binary needs to run. */
 	private static final MARK: String = "require('fs').writeFileSync(process.argv[2], 'built');";

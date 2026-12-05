@@ -23,9 +23,7 @@ package anyparse.grammar.json;
  * NAMED by its decoded key — what `--select 'Member:rules'` addresses. The plain parser, the
  * writer and the transform ignore both.
  */
-@:peg
-@:spanned('Member')
-typedef JEntry = {
+@:peg @:spanned('Member') typedef JEntry = {
 
 	@:queryName
 	var key: JStringLit;

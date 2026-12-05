@@ -32,8 +32,7 @@ import utest.Test;
  * loop is entered on a well-formed expression and stops at the `#end` it cannot read as an
  * operator.
  */
-@:nullSafety(Strict)
-final class HxCondSpliceTailSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondSpliceTailSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.lineWidth = 140);
 

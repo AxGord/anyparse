@@ -28,8 +28,7 @@ enum XconfigStand {
  * The cross-config one-pass set: the one answer to "which files does the writer settle only on a second rewrite under the
  * vendored second config?". The battery runs it over the whole tree and the slice gate over the files a slice touched.
  */
-@:nullSafety(Strict)
-final class XconfigFmt {
+@:nullSafety(Strict) final class XconfigFmt {
 
 	/** The vendored second formatter config the cross-config arm formats this tree under. */
 	public static final XCONFIG: String = 'tools/data/xconfig-hxformat.json';

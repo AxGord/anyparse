@@ -124,9 +124,7 @@ typedef LpadSite = { final span: Span; final ladder: LpadLadder; final proven: B
  * comprehension is re-detected on the next `--fix` pass; the reverse loses the ladder's `for` header
  * and with it the literal range the fix is gated on.
  */
-@:nullSafety(Strict)
-@:lintBefore(PreferComprehension)
-final class PreferLpad extends HaxeRule implements DefaultOff {
+@:nullSafety(Strict) @:lintBefore(PreferComprehension) final class PreferLpad extends HaxeRule implements DefaultOff {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'prefer-lpad';

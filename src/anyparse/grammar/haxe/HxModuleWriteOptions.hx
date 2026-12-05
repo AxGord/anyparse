@@ -70,8 +70,7 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
  * and its readers.
  */
 @:build(anyparse.macro.Build.buildOptionsRecord())
-@:nullSafety(Strict)
-final class HxModuleWriteOptions {
+@:nullSafety(Strict) final class HxModuleWriteOptions {
 
 	// The base `WriteOptions` knobs, whose contract is that typedef's field docs.
 	public var indentChar: IndentChar = IndentChar.Tab;

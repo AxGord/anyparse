@@ -48,8 +48,7 @@ typedef SpanOverride = { var span: Span; var text: String; }
  * holes: those project leaves of their own, and the whitespace between them lies in none of them.
  * A node with no children at all protects its whole span, which is the conservative direction.
  */
-@:nullSafety(Strict)
-final class SpanRender {
+@:nullSafety(Strict) final class SpanRender {
 
 	/**
 	 * `[from, to)` of `source` on one line, with token interiors intact. `root` must be a node

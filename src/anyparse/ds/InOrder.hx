@@ -5,8 +5,7 @@ package anyparse.ds;
  * positions a reorder genuinely moves, where the rest keep their relative order. This package imports nothing from
  * `anyparse.*`.
  */
-@:nullSafety(Strict)
-final class InOrder {
+@:nullSafety(Strict) final class InOrder {
 
 	/**
 	 * Per position of `order`, whether it belongs to the increasing subsequence of greatest total `weight` (each position

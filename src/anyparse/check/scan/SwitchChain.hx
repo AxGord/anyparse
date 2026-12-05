@@ -343,8 +343,7 @@ private typedef CasePattern = {
  * constructions and does not declare them — the exposure every `mutationKinds` consumer
  * carries.
  */
-@:nullSafety(Strict)
-final class SwitchChain {
+@:nullSafety(Strict) final class SwitchChain {
 
 	/**
 	 * Resolve the configuration both switch checks scan and render against: the caller's `chainKinds`,

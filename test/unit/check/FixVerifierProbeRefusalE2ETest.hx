@@ -27,8 +27,7 @@ private typedef FakeEdit = { final find: String; final text: String; }
  * midpoint falls. A `find` the fixture no longer contains is a broken fixture, not a
  * finding: it throws rather than silently producing fewer edits.
  */
-@:nullSafety(Strict)
-private class TableFake implements Check implements RiskyFix {
+@:nullSafety(Strict) private class TableFake implements Check implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'table-fake';
 
@@ -88,8 +87,7 @@ private class TableFake implements Check implements RiskyFix {
  * the real compiler through a tiny on-disk fixture and skips gracefully with no `haxe` on
  * PATH.
  */
-@:nullSafety(Strict)
-final class FixVerifierProbeRefusalE2ETest extends Test {
+@:nullSafety(Strict) final class FixVerifierProbeRefusalE2ETest extends Test {
 
 	#if (sys || nodejs)
 	/**

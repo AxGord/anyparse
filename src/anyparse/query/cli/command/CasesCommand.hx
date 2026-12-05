@@ -14,8 +14,7 @@ import anyparse.query.cli.CliWalk.SkipEntry;
  * render, and answer `ctx.emptyExit` — the one place a command needs to know
  * something about the RUN rather than about its own arguments.
  */
-@:nullSafety(Strict)
-final class CasesCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class CasesCommand implements CliCommand implements LeadingQuery {
 
 	public function new() {}
 

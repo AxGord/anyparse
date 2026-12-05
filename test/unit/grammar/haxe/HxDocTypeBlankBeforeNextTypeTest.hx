@@ -8,8 +8,7 @@ import utest.Test;
  * the blank before that next type even when the previous type carries a doc comment of its own: the
  * previous type's leading trivia never vetoes the before-rule.
  */
-@:nullSafety(Strict)
-final class HxDocTypeBlankBeforeNextTypeTest extends Test {
+@:nullSafety(Strict) final class HxDocTypeBlankBeforeNextTypeTest extends Test {
 
 	public function new(): Void {
 		super();

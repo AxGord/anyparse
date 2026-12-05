@@ -13,8 +13,7 @@ using StringTools;
  * `dev.PostLand.snapshotRefusal` and `wholeLint` over a stand-in engine: how they read `lint-diff`'s exit and rule listing, and which
  * scope the backstop judges with, without a built engine, so a mutation arm can run them.
  */
-@:nullSafety(Strict)
-final class PostLandSnapshotRefusalStandInTest extends Test {
+@:nullSafety(Strict) final class PostLandSnapshotRefusalStandInTest extends Test {
 
 	private static inline final LISTING: String = '[{"id":"blind","scopeDependent":true}]';
 

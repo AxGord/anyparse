@@ -64,8 +64,7 @@ import anyparse.query.SymbolIndex;
  * makes the check a no-op, and one leaving the SCOPE kinds unset makes `shadowedDeclaration` answer
  * null, which is the same thing one finding at a time.
  */
-@:nullSafety(Strict)
-final class ShadowingCaseBinder extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class ShadowingCaseBinder extends RuleBase implements NoAutofix {
 
 	private static final RULE_ID: String = 'shadowing-case-binder';
 

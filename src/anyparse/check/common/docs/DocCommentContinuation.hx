@@ -84,8 +84,7 @@ private typedef InteriorLine = { var from: Int; var to: Int; var text: String; }
  * line. The edits are the raw line replacements the caller batches into one
  * `RefactorSupport.canonicalize` per file.
  */
-@:nullSafety(Strict)
-final class DocCommentContinuation extends RuleBase {
+@:nullSafety(Strict) final class DocCommentContinuation extends RuleBase {
 
 	/** The shortest closed block comment, `/**\/` — below that length there is no separate closer to read. */
 	private static inline final SHORTEST_CLOSED_BLOCK: Int = 4;

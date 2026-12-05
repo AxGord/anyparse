@@ -35,8 +35,7 @@ using anyparse.macro.MetaInspect;
  * here reads state: that class declares no instance field, so the seam
  * is the QUESTION each member answers, not a state boundary.
  */
-@:access(anyparse.macro.TriviaTypeSynth)
-final class TriviaPairAltCtor {
+@:access(anyparse.macro.TriviaTypeSynth) final class TriviaPairAltCtor {
 
 	/**
 	 * True when the branch is a postfix Star-suffix ctor (e.g.

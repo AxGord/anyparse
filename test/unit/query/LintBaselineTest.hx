@@ -22,8 +22,7 @@ import anyparse.runtime.Span;
  * `LintDiffTest`, so these cases run against the declarations the builtins actually make about
  * their own messages rather than a local imitation of them.
  */
-@:nullSafety(Strict)
-class LintBaselineTest extends Test {
+@:nullSafety(Strict) class LintBaselineTest extends Test {
 
 	/**
 	 * The delta is empty when nothing changed, and a MOVED finding has not changed.

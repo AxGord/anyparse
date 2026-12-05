@@ -36,8 +36,7 @@ using Lambda;
  * unequal to it, cast to again (or the first `to` clause of a given abstract, for a wanted type that is no abstract) —
  * the compiler tries no other clause.
  */
-@:nullSafety(Strict)
-final class Unification {
+@:nullSafety(Strict) final class Unification {
 
 	/** The resolved supertype links and alias targets the walk reads. */
 	private final _ancestors: AncestorTable;

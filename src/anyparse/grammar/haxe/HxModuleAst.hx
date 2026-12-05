@@ -38,5 +38,4 @@ package anyparse.grammar.haxe;
  */
 @:keep
 @:build(anyparse.macro.Build.buildTransform(anyparse.grammar.haxe.HxModule))
-@:nullSafety(Strict)
-class HxModuleAst {}
+@:nullSafety(Strict) class HxModuleAst {}

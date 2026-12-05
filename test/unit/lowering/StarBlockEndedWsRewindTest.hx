@@ -35,8 +35,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * complements here, not a subsumption: without the rewind the BlockBody Star refuses the
  * second statement and the function body falls back to `ExprBody(BlockExpr(…))`.
  */
-@:nullSafety(Strict)
-final class StarBlockEndedWsRewindTest extends Test {
+@:nullSafety(Strict) final class StarBlockEndedWsRewindTest extends Test {
 
 	/**
 	 * `return macro if (c) foo();` — the reification swallows the `;`, the statement's own

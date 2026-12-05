@@ -101,8 +101,7 @@ private typedef ConstantMember = {
  * type the source declares, or an import of a different path. A declared type is carried only when every type
  * it names is visible from any module (a std top-level type, or a dotted path); otherwise `--annotate` spells it.
  */
-@:nullSafety(Strict)
-final class ExtractConstantTo {
+@:nullSafety(Strict) final class ExtractConstantTo {
 
 	/** What an op answers when the grammar cannot spell a part of the constant. */
 	private static final UNSPELLABLE: String = 'the grammar cannot spell the constant';

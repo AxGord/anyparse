@@ -68,8 +68,7 @@ private enum PermResult {
  * `apq refs` PRINTS them (1-based), identical to
  * `Rename` / `Inline` / `ExtractVar`.
  */
-@:nullSafety(Strict)
-final class ChangeSig {
+@:nullSafety(Strict) final class ChangeSig {
 
 	/**
 	 * Reorder the parameters of the function whose decl / binding is at

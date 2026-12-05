@@ -15,5 +15,4 @@ package anyparse.grammar.json;
  * automatically because the macro re-runs on every compile.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.json.JValue))
-@:nullSafety(Strict)
-class JValueParser {}
+@:nullSafety(Strict) class JValueParser {}

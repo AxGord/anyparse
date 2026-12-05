@@ -34,8 +34,7 @@ typedef NullSafetyScope = {
  * the caller keeps its conservative default. The result is therefore strictly
  * additive: it can only newly classify a read as safe, never wrongly.
  */
-@:nullSafety(Strict)
-final class TypeResolver {
+@:nullSafety(Strict) final class TypeResolver {
 
 	/**
 	 * The innermost type declaration whose span contains `faSpan` — the whole match, for a consumer

@@ -167,8 +167,7 @@ private typedef Seams = {
  * though it is the strongest case for a default; deciding that one needs to know whether the
  * caller is the only one that will ever exist, which the scope cannot say.
  */
-@:nullSafety(Strict)
-final class DefaultRepeatedArgument extends RuleBase implements DefaultOff implements CrossFileFix {
+@:nullSafety(Strict) final class DefaultRepeatedArgument extends RuleBase implements DefaultOff implements CrossFileFix {
 
 	private static inline final RULE_ID: String = 'default-repeated-argument';
 

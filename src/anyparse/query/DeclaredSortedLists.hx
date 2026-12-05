@@ -36,8 +36,7 @@ private typedef ReadPart = {
  * stay sorted. A list that was not sorted before, an element that is not a plain string literal, a part whose separators
  * carry anything but layout (a comment), or a part the rewrite would empty is refused rather than rewritten.
  */
-@:nullSafety(Strict)
-final class DeclaredSortedLists {
+@:nullSafety(Strict) final class DeclaredSortedLists {
 
 	/**
 	 * The edits, per file, that put `parts` back in sorted order in the `after` texts, given the `before` texts the list

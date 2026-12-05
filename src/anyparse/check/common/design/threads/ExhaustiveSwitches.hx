@@ -54,8 +54,7 @@ private typedef WriteSite = {
  * TARGET's: a static target (hxcpp, where client ships) starts an `Int` field at `0`, a dynamic one (JS) at `null`, so on JS
  * an uninitialized member may hold no value at all — `zeroIsValue` is read as the static targets have it.
  */
-@:nullSafety(Strict)
-final class ExhaustiveSwitches {
+@:nullSafety(Strict) final class ExhaustiveSwitches {
 
 	/** A whole decimal or hexadecimal integer literal. */
 	private static final INTEGER: EReg = ~/^(?:[0-9]+|0[xX][0-9a-fA-F]+)$/;

@@ -31,8 +31,7 @@ import unit.cli.CliFixture;
  * carrying the identical `avoid-dynamic` shape, so the two files differ in exactly one
  * respect: whether the compiler reads them.
  */
-@:nullSafety(Strict)
-final class FixVerifierCoverageE2ETest extends Test {
+@:nullSafety(Strict) final class FixVerifierCoverageE2ETest extends Test {
 
 	#if (sys || nodejs)
 	/** The `-main` module, with a narrowable `Dynamic` local — inside the compiled set. */

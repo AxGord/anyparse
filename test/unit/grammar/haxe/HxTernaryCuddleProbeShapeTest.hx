@@ -31,8 +31,7 @@ import utest.Test;
  * which is what lets the same assertions run against an engine that has only
  * the first.
  */
-@:nullSafety(Strict)
-final class HxTernaryCuddleProbeShapeTest extends Test {
+@:nullSafety(Strict) final class HxTernaryCuddleProbeShapeTest extends Test {
 
 	/** The knob on, at the 140-column limit the rest of the cuddle fixtures use. */
 	private static final CFG_ON: String =

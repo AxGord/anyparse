@@ -11,8 +11,7 @@ import anyparse.format.WriteOptions;
  * no object holds can still read as something of the object's prototype on js; such a value fails its check, and the
  * document goes to the byte-level parser, which is right.
  */
-@:nullSafety(Strict)
-final class JsonNative {
+@:nullSafety(Strict) final class JsonNative {
 
 	/** A JSON document as raw values (an object, an array, a scalar, `null`); throws on anything else. */
 	public static inline function parse(text: String): Any {

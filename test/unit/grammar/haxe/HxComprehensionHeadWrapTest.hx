@@ -8,8 +8,7 @@ import utest.Test;
  * before it wraps the head's own iterable call: a head that fits flat stays flat, and only a head that alone overflows
  * breaks its call.
  */
-@:nullSafety(Strict)
-final class HxComprehensionHeadWrapTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionHeadWrapTest extends Test {
 
 	private static final HEAD: String = 'for (c in scan(tree, source, seams))';
 	private static final FILTER_AND_BODY: String =

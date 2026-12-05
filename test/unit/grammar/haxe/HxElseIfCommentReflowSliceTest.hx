@@ -38,8 +38,7 @@ using StringTools;
  * pinned as idempotent - they are already writer-canonical, so the reflow
  * output has to be a fixed point rather than a shape that keeps drifting.
  */
-@:nullSafety(Strict)
-final class HxElseIfCommentReflowSliceTest extends Test {
+@:nullSafety(Strict) final class HxElseIfCommentReflowSliceTest extends Test {
 
 	/**
 	 * The reporting project's shape: tabs, 140 columns, `singleStatementBraces:

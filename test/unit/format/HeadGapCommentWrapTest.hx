@@ -7,8 +7,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * the head — under `singleStatementBraces: "symmetric"` and with the knob off: the braces the writer synthesizes go
  * AROUND the comment, the comment keeps its kind, and a body pushed off the head line by a comment is indented as a branch.
  */
-@:nullSafety(Strict)
-class HeadGapCommentWrapTest extends Test {
+@:nullSafety(Strict) class HeadGapCommentWrapTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final KEEP: String = '$BASE}';

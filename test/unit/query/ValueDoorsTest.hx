@@ -13,8 +13,7 @@ using StringTools;
  * or null where the walk cannot say exactly — a type name read as a value, a local declaration, an ascription
  * `(e : T)`, a text segment of an interpolated string.
  */
-@:nullSafety(Strict)
-class ValueDoorsTest extends Test {
+@:nullSafety(Strict) class ValueDoorsTest extends Test {
 
 	/** The fixture module: each case is the node of a kind starting at a marked text. */
 	private static final SOURCE: String = 'package p;\n\nenum E {\n\tA;\n}\n\nenum F {\n\tItemCtor;\n}\n\n'

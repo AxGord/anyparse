@@ -202,8 +202,7 @@ private class OverlappingPair implements Check implements CrossFileFix {
  * of the run, restores its exact bytes when the oracle rejects the pass, and puts an ambient source a pass
  * rewrote on disk before the next pass resolves the chain from there.
  */
-@:nullSafety(Strict)
-class LintFixRemoveTest extends Test {
+@:nullSafety(Strict) class LintFixRemoveTest extends Test {
 
 	/** The modules every fixture's ambient source governs. */
 	private static final MODULES: Array<{ name: String, source: String }> = [

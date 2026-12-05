@@ -9,8 +9,7 @@ using StringTools;
  * the jobs of the parallel driver and those of a batch started in the background alike. The probe is a compile that
  * prints the `OCAMLRUNPARAM` it was started with, so what is asserted is the environment the compiler really saw.
  */
-@:nullSafety(Strict)
-final class OracleGcTest extends Test {
+@:nullSafety(Strict) final class OracleGcTest extends Test {
 
 	private static inline final GIB: Float = 1024.0 * 1024 * 1024;
 

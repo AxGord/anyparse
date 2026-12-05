@@ -10,8 +10,7 @@ import anyparse.query.QueryNode;
  * span, and a first child reads as an identifier operand only when it is one and the host has a
  * span. Green at base by construction: each helper restates a gate its adopters already ran.
  */
-@:nullSafety(Strict)
-class NullFlowScanTest extends Test {
+@:nullSafety(Strict) class NullFlowScanTest extends Test {
 
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();
 

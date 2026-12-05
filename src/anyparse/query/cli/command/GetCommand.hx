@@ -32,8 +32,7 @@ typedef LoadedDocument = {
  * decoded and unquoted, a number / boolean / null as written, an object or array as compact JSON. Works
  * for every grammar `DataPath.walkable` accepts; one with no object or array kind is refused.
  */
-@:nullSafety(Strict)
-final class GetCommand implements CliCommand implements StdinDocument implements LanguageFreeWhen {
+@:nullSafety(Strict) final class GetCommand implements CliCommand implements StdinDocument implements LanguageFreeWhen {
 
 	private static final OP: String = 'get';
 

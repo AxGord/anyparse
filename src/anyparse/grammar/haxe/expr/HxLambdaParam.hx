@@ -24,8 +24,7 @@ package anyparse.grammar.haxe.expr;
  * the enum-ctor names, which `DECL_HOST_KINDS` already lists for the `HxParam` sibling, so
  * `(x) -> x + 1` style reads resolve.
  */
-@:peg
-enum HxLambdaParam {
+@:peg enum HxLambdaParam {
 
 	@:lead('?')
 	Optional(body: HxLambdaParamBody);

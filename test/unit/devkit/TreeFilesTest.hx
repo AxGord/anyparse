@@ -6,8 +6,7 @@ import sys.FileSystem;
 import sys.io.File;
 
 /** `TreeFiles` — every file under a directory, sorted, with the caller deciding which directories are entered. */
-@:nullSafety(Strict)
-final class TreeFilesTest extends Test {
+@:nullSafety(Strict) final class TreeFilesTest extends Test {
 
 	public function testListsEveryFileSortedAndRelativeToTheRepo(): Void {
 		TempDir.with(dir -> {

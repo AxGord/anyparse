@@ -74,8 +74,7 @@ private typedef TaggedAddChain = {
  * `K:{}` constraint excludes enums), so the decisions are carried in a
  * side `Array<{node, crosses}>` and looked up by `==`.
  */
-@:nullSafety(Strict)
-final class CollapsePass {
+@:nullSafety(Strict) final class CollapsePass {
 
 	/**
 	 * Entry point. Returns a rewritten Doc with expression-paren collapse

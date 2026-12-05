@@ -34,8 +34,7 @@ using StringTools;
  * Every fixture counts its runs in `runs.txt`, which the command appends to, so "ran" and "did not
  * run" are both observed rather than inferred from a note.
  */
-@:nullSafety(Strict)
-final class OracleGenerationTest extends Test {
+@:nullSafety(Strict) final class OracleGenerationTest extends Test {
 
 	#if (sys || nodejs)
 	private static final MAIN: String = 'class Main {\n\n\tpublic static function main() {\n\t\ttrace(1);\n\t}\n\n}\n';

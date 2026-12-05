@@ -61,8 +61,7 @@ private typedef Match = { var span: Span; var edit: Null<FixEdit>; };
  * Kinds come from `RefShape` (`ifStatementKinds`, `eqKind`, `assignKind`, `exprStatementKind`, `blockStmtKind`, the
  * literal kinds); any unset makes the check a no-op.
  */
-@:nullSafety(Strict)
-final class RedundantGuardedAssignment extends RuleBase {
+@:nullSafety(Strict) final class RedundantGuardedAssignment extends RuleBase {
 
 	private static inline final RULE_ID: String = 'redundant-guarded-assignment';
 	private static final MESSAGE: String = 'this assignment stores the value its guard has just compared equal: it is a no-op';

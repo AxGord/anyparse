@@ -28,8 +28,7 @@ using Lambda;
  * may be an extern, whose target code may override what it does not declare. Anything else answers null.
  * Settled once per argument and kept for the table's life (`FactsView.argumentUses`).
  */
-@:nullSafety(Strict)
-final class ArgumentUses {
+@:nullSafety(Strict) final class ArgumentUses {
 
 	/** The access of a call of a static field (`CallFact.access`): the declared body is the one that runs. */
 	private static final STATIC_ACCESS: String = 'FStatic';

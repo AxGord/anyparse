@@ -25,8 +25,7 @@ import utest.Test;
  * first draft did. Trivia mode is
  * also what `hxq fmt` and the Pony sweep run, so it is the mode the knob was asked for.
  */
-@:nullSafety(Strict)
-class ElseSwitchPlacementSliceTest extends Test {
+@:nullSafety(Strict) class ElseSwitchPlacementSliceTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final DEFAULT: String = '$BASE}';

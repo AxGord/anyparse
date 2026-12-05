@@ -14,8 +14,7 @@ import anyparse.query.SymbolIndex;
  * too; one carrying anything else, a conditional block for one, is not empty and not reported. Whether a
  * file IS an ambient source is the grammar's to say (`GrammarPlugin.ambientImportGovernance`).
  */
-@:nullSafety(Strict)
-final class EmptyAmbientSource extends RuleBase implements CrossFileFix {
+@:nullSafety(Strict) final class EmptyAmbientSource extends RuleBase implements CrossFileFix {
 
 	private static inline final RULE_ID: String = 'empty-ambient-source';
 

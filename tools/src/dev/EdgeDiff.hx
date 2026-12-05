@@ -29,8 +29,7 @@ import sys.io.File;
  *   haxe tools/dev.hxml
  *   (cd <project> && node <anyparse>/bin/dev.js edge-diff <out.jsonl>)
  */
-@:nullSafety(Strict)
-final class EdgeDiff {
+@:nullSafety(Strict) final class EdgeDiff {
 
 	public static inline final USAGE: String = 'usage: dev edge-diff <out.jsonl>';
 

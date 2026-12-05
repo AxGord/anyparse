@@ -27,8 +27,7 @@ import haxe.Exception;
  * Singleton: one shared instance is enough, since the format is pure
  * configuration with no per-parse state.
  */
-@:nullSafety(Strict)
-final class JsonFormat implements TextFormat {
+@:nullSafety(Strict) final class JsonFormat implements TextFormat {
 
 	public static final instance: JsonFormat = new JsonFormat();
 

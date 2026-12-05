@@ -8,8 +8,7 @@ import anyparse.format.wrap.WrapList;
 /**
  * Which terminator an item ends on (`;`, `}`, `#end`) is read off its last code leaf's tag, never its bytes.
  */
-@:nullSafety(Strict)
-class TerminatorLeafReadTest extends Test {
+@:nullSafety(Strict) class TerminatorLeafReadTest extends Test {
 
 	/**
 	 * A `;` literal is tagged a terminator; a region terminal is tagged closing only when it ends on its `#end`.

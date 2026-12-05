@@ -17,8 +17,7 @@ import anyparse.runtime.Span;
  * Parsed options for `apq fmt` — `lang`, `write` (rewrite in place) vs `list` (name changed files only),
  * and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef FmtOpts = {
+@:nullSafety(Strict) typedef FmtOpts = {
 
 	var lang: String;
 	var write: Bool;
@@ -52,8 +51,7 @@ typedef FmtOpts = {
  * Per-file outcome of `apq fmt`: whether the file `changed`, whether formatting `failed`, and `fatalExit` (non-null
  * = an unrecoverable per-file outcome, e.g. no writer wired for the lang, that aborts the remaining files).
  */
-@:nullSafety(Strict)
-typedef FmtFileResult = {
+@:nullSafety(Strict) typedef FmtFileResult = {
 
 	var changed: Bool;
 	var failed: Bool;
@@ -109,8 +107,7 @@ typedef FmtFileResult = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class FmtCommand implements CliCommand {
+@:nullSafety(Strict) final class FmtCommand implements CliCommand {
 
 	public function new() {}
 

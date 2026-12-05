@@ -15,8 +15,7 @@ using anyparse.util.Strings;
  * `Type.member` do not). Which type the word denotes is the caller's question, asked of the file
  * as a whole (`TypingService.bareBinding`).
  */
-@:nullSafety(Strict)
-final class DocMemberRefs {
+@:nullSafety(Strict) final class DocMemberRefs {
 
 	/** The span of `typeName` in every backticked `typeName.member` mention inside one of `comments`. */
 	public static function typeSpans(source: String, comments: Array<Span>, typeName: String, member: String): Array<Span> {

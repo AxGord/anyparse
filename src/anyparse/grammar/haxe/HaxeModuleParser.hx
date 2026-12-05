@@ -17,5 +17,4 @@ package anyparse.grammar.haxe;
  * clobbered on the next compile.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.HxModule))
-@:nullSafety(Strict)
-class HaxeModuleParser {}
+@:nullSafety(Strict) class HaxeModuleParser {}

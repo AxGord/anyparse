@@ -7,8 +7,7 @@ import anyparse.query.CallGraph;
  * calling out, a constructor running its type's field initializers, a static-extension import inside one
  * package, and an import back the other way.
  */
-@:nullSafety(Strict)
-final class GraphFixture {
+@:nullSafety(Strict) final class GraphFixture {
 
 	public static final FILES: Array<{ file: String, source: String }> = [
 		{

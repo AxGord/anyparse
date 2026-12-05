@@ -13,8 +13,7 @@ import sys.io.File;
  * the reading a step takes its difference of; a job already under time(1) is left to its own reading, and a short program keeps
  * its bound.
  */
-@:nullSafety(Strict)
-final class CpuMeterTest extends Test {
+@:nullSafety(Strict) final class CpuMeterTest extends Test {
 
 	private static inline final TIME: String = '/usr/bin/time';
 	private static inline final REPORT: String = '        2.00 real         1.00 user         0.25 sys\n';

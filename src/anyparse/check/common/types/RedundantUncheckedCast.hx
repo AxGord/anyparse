@@ -50,8 +50,7 @@ import anyparse.query.SymbolIndex;
  *
  * Macro-reification subtrees (`RefShape.opaqueKinds`) are never descended into.
  */
-@:nullSafety(Strict)
-final class RedundantUncheckedCast extends RuleBase {
+@:nullSafety(Strict) final class RedundantUncheckedCast extends RuleBase {
 
 	/** The rule's stable identifier — the `apq.json` key and the `--rule` selector. */
 	private static inline final RULE_ID: String = 'redundant-unchecked-cast';

@@ -148,8 +148,7 @@ private typedef TypeProof = {
  * BOTH resolved arms (a call's callee is a field access too), an unset `callKind` drops just the
  * return-type one, and an unset `instanceMethodReturns` drops only its stdlib fallback.
  */
-@:nullSafety(Strict)
-final class ComparisonToBoolean extends RuleBase {
+@:nullSafety(Strict) final class ComparisonToBoolean extends RuleBase {
 
 	private static inline final RULE_ID: String = 'comparison-to-boolean';
 

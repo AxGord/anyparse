@@ -20,8 +20,7 @@ typedef BenchArm = { final label: String; final binary: String; final mode: Null
  *
  * `<label>:<binary>@<mode>` is an arm running a mode of its own, so two modes of one build can be interleaved.
  */
-@:nullSafety(Strict)
-final class BenchAb {
+@:nullSafety(Strict) final class BenchAb {
 
 	public static inline final USAGE: String =
 		'usage: dev bench-ab [--config <hxformat.json>] <mode> <target> <rounds> <reps> <label>:<binary>...';

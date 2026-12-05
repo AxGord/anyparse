@@ -14,8 +14,7 @@ import anyparse.runtime.Span;
  * `Document` root, nodes named by id and shapes by label, the selector vocabulary the read ops take,
  * and the canonical writer behind `writeRoundTrip`.
  */
-@:nullSafety(Strict)
-class MermaidQueryPluginTest extends Test {
+@:nullSafety(Strict) class MermaidQueryPluginTest extends Test {
 
 	private static final DOCUMENT: String = '\nflowchart TD\n%% note\nA[Start] --> B{Is it?} & C\nsubgraph g [Group]\n    C -.-> D\nend\n';
 

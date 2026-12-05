@@ -96,8 +96,7 @@ private typedef Match = { var condition: QueryNode; var pairs: Array<Pair>; }
  * `blockStmtKind`, `assignKind`, `boolLitKind` and a `ControlFlowSupport` (any unset makes the
  * check a no-op).
  */
-@:nullSafety(Strict)
-final class SimplifyBooleanBranchAssignment extends RuleBase {
+@:nullSafety(Strict) final class SimplifyBooleanBranchAssignment extends RuleBase {
 
 	/** Fewer targets than this is `prefer-ternary-assignment`'s single-l-value case. */
 	private static inline final MIN_TARGETS: Int = 2;

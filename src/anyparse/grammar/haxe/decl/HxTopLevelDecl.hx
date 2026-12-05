@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.meta.HxModifier;
  * every blank-line cascade on `HxModule.decls` classifies on this field with a `case null`
  * arm answering kind `0`.
  */
-@:peg
-typedef HxTopLevelDecl = {
+@:peg typedef HxTopLevelDecl = {
 
 	@:trivia
 	@:tryparse

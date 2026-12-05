@@ -41,8 +41,7 @@ import anyparse.grammar.haxe.types.HxType;
  * rewrote it. Do not rename these back to `Named` / `OptionalNamed`; a kind that appears in
  * a plugin kind SET must name one concept across the whole grammar.
  */
-@:peg
-enum HxArrowParam {
+@:peg enum HxArrowParam {
 
 	@:lead('?')
 	OptionalNamedParam(body: HxArrowParamBody);

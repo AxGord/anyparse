@@ -1,10 +1,7 @@
 package dev;
 
 /** One kind of tool call summed over every agent; sizes in tokens. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ToolRow = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ToolRow = {
 	var key: String;
 	var calls: Int;
 	var outTok: Int;

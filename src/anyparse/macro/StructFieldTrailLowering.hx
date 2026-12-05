@@ -29,8 +29,7 @@ using anyparse.macro.MetaInspect;
  * `import anyparse.macro.StructFieldTrailLowering.*;` plus a class-level
  * `@:access`, so the move rewrote no call site.
  */
-@:access(anyparse.macro.TriviaSlotNames)
-final class StructFieldTrailLowering {
+@:access(anyparse.macro.TriviaSlotNames) final class StructFieldTrailLowering {
 
 	/**
 	 * Compile-time validation of a struct field's metadata-combination

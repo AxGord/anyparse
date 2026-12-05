@@ -30,8 +30,7 @@ import anyparse.grammar.haxe.HxModuleWriter;
  * round-trips a source through parser + configured writer and checks
  * the output reflects the config.
  */
-@:nullSafety(Strict)
-class HaxeFormatConfigLoaderTest extends Test {
+@:nullSafety(Strict) class HaxeFormatConfigLoaderTest extends Test {
 
 	public function new(): Void {
 		super();

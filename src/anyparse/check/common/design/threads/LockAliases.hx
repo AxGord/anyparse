@@ -46,8 +46,7 @@ private typedef Instantiation = { final call: Null<QueryNode>; final fn: Null<St
  * with anything), no subtype constructor the graph does not see call it. An alias stands only while every occurrence
  * unsealing either of its members is one of the hand-offs the standing aliases account for.
  */
-@:nullSafety(Strict)
-final class LockAliases {
+@:nullSafety(Strict) final class LockAliases {
 
 	/** Each aliased lock member (`Owner.member`) -> the member it holds the lock of, which names the lock of both. */
 	public final targets: Map<String, String> = [];

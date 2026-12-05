@@ -40,7 +40,5 @@ package anyparse.grammar.haxe.cond;
  * FIRST `#end`, so a region containing a complete inner `#if ... #end` fails the
  * trailing-`{` check and falls through. `@:rawString` — byte-exact round-trip, no unescape.
  */
-@:re('(?:(?!#end)[\\s\\S])*#else(?:(?!#end)[\\s\\S])*\\{\\s*#end')
-@:rawString
-@:condRegionRaw
+@:re('(?:(?!#end)[\\s\\S])*#else(?:(?!#end)[\\s\\S])*\\{\\s*#end') @:rawString @:condRegionRaw
 abstract HxCondBlockOpenRaw(String) from String to String {}

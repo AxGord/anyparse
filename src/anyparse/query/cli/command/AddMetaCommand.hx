@@ -11,8 +11,7 @@ import sys.io.File;
  * (`selectExpr` / `atSpec` / `matchExpr` / `nth` / `kind`) and the `meta` entry to add.
  * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef AddMetaOpts = {
+@:nullSafety(Strict) typedef AddMetaOpts = {
 	var lang: String;
 	var write: Bool;
 	var reformat: Bool;
@@ -33,8 +32,7 @@ typedef AddMetaOpts = {
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class AddMetaCommand implements CliCommand implements PostWriteFix {
+@:nullSafety(Strict) final class AddMetaCommand implements CliCommand implements PostWriteFix {
 
 	public function new() {}
 

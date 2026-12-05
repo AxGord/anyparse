@@ -9,8 +9,7 @@ import utest.Test;
  * metadata on a parameter (`<@:const N>`) and a comment after the constraint colon or the default's `=`
  * (`<T:/*k*\/ Foo = /*d*\/ Bar>`). The plain forms `T:Foo`, `T = D` and `T:Foo = D` keep their bytes.
  */
-@:nullSafety(Strict)
-final class HxTypeParamDeclGapsTest extends Test {
+@:nullSafety(Strict) final class HxTypeParamDeclGapsTest extends Test {
 
 	public function new(): Void {
 		super();

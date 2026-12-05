@@ -10,8 +10,7 @@ import anyparse.query.QueryNode;
  * grammar names. Green at base by construction: three modifier walks and two kind lists spelled
  * these inline.
  */
-@:nullSafety(Strict)
-class MemberKindsModifierRunTest extends Test {
+@:nullSafety(Strict) class MemberKindsModifierRunTest extends Test {
 
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();
 

@@ -9,8 +9,7 @@ import sys.FileSystem;
  * An integer a user writes inside a spec piece (`ast --at 1x:2`, `move-elements --range 1x..2`) is refused like an
  * integer flag: read whole, never by its leading digits.
  */
-@:nullSafety(Strict)
-class CliIntSpecPiecesRefuseTrailingTextCliTest extends Test {
+@:nullSafety(Strict) class CliIntSpecPiecesRefuseTrailingTextCliTest extends Test {
 
 	private static final CODE: String = 'class C {\n\tstatic final X: Array<Int> = [1, 2, 3];\n}\n';
 

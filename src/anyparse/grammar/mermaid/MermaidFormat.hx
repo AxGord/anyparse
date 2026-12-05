@@ -27,8 +27,7 @@ import haxe.Exception;
  * Labels have no backslash escape; they decode and encode through `MermaidText`, named by each
  * label terminal's `@:decode` / `@:encode`, which is why `unescapeChar` refuses.
  */
-@:nullSafety(Strict)
-final class MermaidFormat implements TextFormat {
+@:nullSafety(Strict) final class MermaidFormat implements TextFormat {
 
 	public static final instance: MermaidFormat = new MermaidFormat();
 

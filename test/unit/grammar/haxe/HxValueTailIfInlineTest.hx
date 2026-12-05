@@ -8,8 +8,7 @@ import utest.Test;
  * field or index chain of them, negated or in parens) stays on one line when it fits, an `else if` chain of them too; a
  * chain with a call branch, or a string interpolating one, still ladders.
  */
-@:nullSafety(Strict)
-final class HxValueTailIfInlineTest extends Test {
+@:nullSafety(Strict) final class HxValueTailIfInlineTest extends Test {
 
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}}';
 	private static final INLINE_SOURCE: Array<String> = [

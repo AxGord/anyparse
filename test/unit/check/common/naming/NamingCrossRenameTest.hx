@@ -29,8 +29,7 @@ using Lambda;
  * Every refusal fixture is the CONTROL fixture with one thing changed, so a refusal there is about that
  * one thing.
  */
-@:nullSafety(Strict)
-final class NamingCrossRenameTest extends Test {
+@:nullSafety(Strict) final class NamingCrossRenameTest extends Test {
 
 	/** A module whose sub-type `JSON_POINT` is a typedef, read through its qualified path elsewhere. */
 	private static final TYPES: String = 'package pkg;\n\nclass T {\n\tpublic static function make():JSON_POINT {\n'

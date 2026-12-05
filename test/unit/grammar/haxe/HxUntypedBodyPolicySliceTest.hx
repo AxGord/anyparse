@@ -32,8 +32,7 @@ import utest.Test;
  * Star's `\n<indent>` separator, so `untypedBody` stays inert there
  * — matching haxe-formatter's BrOpen-parent exception.
  */
-@:nullSafety(Strict)
-class HxUntypedBodyPolicySliceTest extends Test {
+@:nullSafety(Strict) class HxUntypedBodyPolicySliceTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -87,8 +87,7 @@ private typedef Ctx = {
  * `haxe.Json.stringify`, `haxe.Serializer` and `Std.string`, all of which saw a constant `null` go.
  * A `Dynamic`-typed WRITE `(o:Dynamic).x = v` lands in the field with the metadata and fails without it on eval.
  */
-@:nullSafety(Strict)
-final class RedundantIsVar extends RuleBase implements DefaultOff implements RiskyFix implements OracleRelaxable {
+@:nullSafety(Strict) final class RedundantIsVar extends RuleBase implements DefaultOff implements RiskyFix implements OracleRelaxable {
 
 	/** This check's stable id. */
 	private static inline final RULE_ID: String = 'redundant-isvar';

@@ -14,8 +14,7 @@ using StringTools;
  * (`.js`, `.v8cache`, `.map`), or sits under `bin/` as anything but a Haxe build file or an extensionless shim. A path
  * named by `--allow` is let through; `--allow artifacts` lets the whole row through.
  */
-@:nullSafety(Strict)
-final class ArtifactRow {
+@:nullSafety(Strict) final class ArtifactRow {
 
 	/** The size past which a committed file is a build output until a gate's caller says otherwise. */
 	public static inline final MAX_BYTES: Int = 1024 * 1024;

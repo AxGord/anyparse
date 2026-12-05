@@ -22,8 +22,7 @@ using StringTools;
  *  - `wrapping/extends_break_before_keyword_not_type_params.hxtest`
  *  - `wrapping/extends_meta_priority_brace_boundary.hxtest`
  */
-@:nullSafety(Strict)
-final class HxHeritageLineWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxHeritageLineWrapSliceTest extends Test {
 
 	public function new(): Void {
 		super();

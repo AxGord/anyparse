@@ -29,8 +29,7 @@ typedef ReceiverHit = {
  * by its receiver's type: routed through the field of the source that holds the destination, left alone as another
  * type's member, or refused as unprovable (`collectReceiverHits`).
  */
-@:nullSafety(Strict)
-final class MoveMemberReceivers {
+@:nullSafety(Strict) final class MoveMemberReceivers {
 
 	/** `receiverVerdict`: the access is the moved member's and goes through the via field. */
 	private static final ROUTE: String = 'route';

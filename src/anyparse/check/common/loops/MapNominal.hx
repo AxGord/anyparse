@@ -14,8 +14,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
  * abstract's contract and not a general one. Same question, two consequences; the answer
  * lives here rather than in either caller.
  */
-@:nullSafety(Strict)
-final class MapNominal {
+@:nullSafety(Strict) final class MapNominal {
 
 	/**
 	 * Whether `nominal` (with the optional verbatim type `source` it was read from) names a

@@ -10,8 +10,7 @@ import anyparse.query.ExitCode.*;
  * source is staged to a scratch slot so the next command can chain onto it —
  * see `stageProbePath` for where that lands and why it is per process.
  */
-@:nullSafety(Strict)
-final class ProbeCommand implements CliCommand implements StdinDocument {
+@:nullSafety(Strict) final class ProbeCommand implements CliCommand implements StdinDocument {
 
 	/**
 	 * Basename stem of the probe scratch slot. The temp root and this

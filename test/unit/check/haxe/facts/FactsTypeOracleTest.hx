@@ -13,8 +13,7 @@ import anyparse.runtime.Span;
  * declaration agrees, spells it as source or declines with a reason, and reads a file the run rewrote at the text the
  * compile read.
  */
-@:nullSafety(Strict)
-class FactsTypeOracleTest extends Test {
+@:nullSafety(Strict) class FactsTypeOracleTest extends Test {
 
 	private static final PLUGIN: HaxeQueryPlugin = new HaxeQueryPlugin();
 	private static final SRC: String = 'class A<T> {\n\tvar fld = g();\n\n\tfunction f(p) {\n\t\tvar v = g();\n\t}\n}\n';

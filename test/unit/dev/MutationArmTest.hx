@@ -15,8 +15,7 @@ using StringTools;
  * multi-pair cut is ONE payload; a forced value is spliced after the body brace the member's own braces locate), the
  * expectations its pins make, and how the render rows are dealt into batches.
  */
-@:nullSafety(Strict)
-final class MutationArmTest extends Test {
+@:nullSafety(Strict) final class MutationArmTest extends Test {
 
 	private static inline final REGISTRY: String = '{"arms": ['
 		+ '{"name": "M-ONE", "type": "a.B", "method": "f", "find": "x", "replace": "y"},'

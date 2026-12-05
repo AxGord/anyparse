@@ -21,8 +21,7 @@ using anyparse.util.Groups;
  * (`OracleCoverage`), or whose compiled set is unknown — must name one declaration for both; a configuration naming
  * none, or with no server in the pool, is no answer, never a pass. RUN-scoped: built for one verified pass.
  */
-@:nullSafety(Strict)
-final class CompilerNameProof implements NameProof {
+@:nullSafety(Strict) final class CompilerNameProof implements NameProof {
 
 	/** Which configurations judge and what each compiles; null until `answerFor`. */
 	private var _judges: Null<() -> UsableCoverage> = null;

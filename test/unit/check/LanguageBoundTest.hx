@@ -22,8 +22,7 @@ using Lambda;
  * every grammar, an explicit `--rule` naming a bound rule on another grammar is refused, and every listing says which
  * grammars a rule runs on.
  */
-@:nullSafety(Strict)
-class LanguageBoundTest extends Test {
+@:nullSafety(Strict) class LanguageBoundTest extends Test {
 
 	@:pin('control')
 	@:killer('M-LANGUAGE-BOUND-RUNS-EVERYWHERE')

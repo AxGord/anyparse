@@ -32,6 +32,5 @@ package anyparse.grammar.haxe.meta;
  * compiling — tests can build expected values with plain strings
  * without explicit casts and read them back with `(raw : String)`.
  */
-@:re('@:?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*(?:\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\))?')
-@:rawString
+@:re('@:?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*(?:\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\))?') @:rawString
 abstract HxMetaRaw(String) from String to String {}

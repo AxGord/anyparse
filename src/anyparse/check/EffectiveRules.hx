@@ -42,8 +42,7 @@ typedef RuleStateGroup = { var chain: Array<String>; var files: Array<String>; v
  * `--rule` run lifts only the first: a rule this listing marks `needs-language-…` reports nothing
  * there under any selection.
  */
-@:nullSafety(Strict)
-final class EffectiveRules {
+@:nullSafety(Strict) final class EffectiveRules {
 
 	/**
 	 * One group per distinct (config chain, rule states) pair among `files`, in the order first met;

@@ -5,8 +5,7 @@ import utest.Assert;
 import utest.Test;
 
 /** The recorder of a recording run credits each switched member once per test, and a call between tests to both classes around it. */
-@:nullSafety(Strict)
-final class ReachRecorderTest extends Test {
+@:nullSafety(Strict) final class ReachRecorderTest extends Test {
 
 	@:pin('control')
 	@:killer('M-REACH-RECORDER-BETWEEN-ONE-CLASS', 'M-REACH-RECORDER-EVERY-CALL')

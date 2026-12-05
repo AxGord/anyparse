@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** The `flowchart` / `graph` keyword: alone on its line, or with the direction that follows it there. */
-@:peg
-enum MmdHeader {
+@:peg enum MmdHeader {
 
 	Undirected(keyword: MmdUndirectedLit);
 

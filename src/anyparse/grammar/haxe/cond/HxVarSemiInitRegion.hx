@@ -24,8 +24,7 @@ package anyparse.grammar.haxe.cond;
  * the guard (`var current:MovieClip #if flash = flash.Lib.current #end;`);
  * here the `=` is outside and the `;` is inside.
  */
-@:peg
-enum HxVarSemiInitRegion {
+@:peg enum HxVarSemiInitRegion {
 
 	@:lead('=')
 	@:trail('#end')

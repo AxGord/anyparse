@@ -22,8 +22,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * `elseifs` Star MUST appear before the `elseBody` field — same as
  * the decl-scope sibling.
  */
-@:peg
-typedef HxElseifStmt = {
+@:peg typedef HxElseifStmt = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

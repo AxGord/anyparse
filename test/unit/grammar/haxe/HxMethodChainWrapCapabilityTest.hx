@@ -24,8 +24,7 @@ import utest.Test;
  *  - empty `{}` config returns the seeded defaults — sanity gate that
  *    `loadHxFormatJson`'s base struct copy carried the new field.
  */
-@:nullSafety(Strict)
-class HxMethodChainWrapCapabilityTest extends Test {
+@:nullSafety(Strict) class HxMethodChainWrapCapabilityTest extends Test {
 
 	public function new(): Void {
 		super();

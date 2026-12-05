@@ -7,8 +7,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * delimiters included, is at most `maxLineLength` wide: a row of exactly the limit fits, one column more breaks. The
  * first row, a middle row ending in its `,`, the last row and a last row carrying a kept trailing `,` all measure alike.
  */
-@:nullSafety(Strict)
-final class FillExactWidthTest extends Test {
+@:nullSafety(Strict) final class FillExactWidthTest extends Test {
 
 	private static final FILL: String = config('fillLine', '');
 	private static final FILL_TRAILING: String = config('fillLine', '"trailingCommas": {"arrayLiteralDefault": "yes"}, ');

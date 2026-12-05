@@ -23,8 +23,7 @@ using StringTools;
  * function. The parenthesised form `(a: A, ?B) -> R` is one function per list, so `(A) -> (B) -> R`
  * returns `(B) -> R`.
  */
-@:nullSafety(Strict)
-final class HxTypeSyntax {
+@:nullSafety(Strict) final class HxTypeSyntax {
 
 	private static final PREFIX: String = 'typedef _ = ';
 

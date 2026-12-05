@@ -14,8 +14,7 @@ import utest.Test;
  * pipeline's current behaviour and doubles as a regression anchor
  * for the slice decisions captured in `docs/roadmap.md`.
  */
-@:nullSafety(Strict)
-class JsonParserTest extends Test {
+@:nullSafety(Strict) class JsonParserTest extends Test {
 
 	public function new(): Void {
 		super();

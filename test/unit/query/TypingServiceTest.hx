@@ -10,8 +10,7 @@ import unit.CheckFixture;
  * about — its file and its offset there — so two declarations sharing a name never share an answer, and a remembered
  * answer, a `null` included, is the walk's own and is not asked for again.
  */
-@:nullSafety(Strict)
-class TypingServiceTest extends Test {
+@:nullSafety(Strict) class TypingServiceTest extends Test {
 
 	@:pin('control')
 	@:killer('M-TYPING-KEY-FILE')

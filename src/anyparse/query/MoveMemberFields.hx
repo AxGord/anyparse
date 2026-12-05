@@ -16,9 +16,7 @@ using Lambda;
  * Which instance fields a `move-member` group takes along: the ones only its members read or write
  * (`ownedFieldClosure`), and, for the refusal when a field is shared, which staying members keep it.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.MoveMember)
-final class MoveMemberFields {
+@:nullSafety(Strict) @:access(anyparse.query.MoveMember) final class MoveMemberFields {
 
 	/**
 	 * The instance DATA fields the moved members alone own, beyond `names` — a field the moved bodies read or write and

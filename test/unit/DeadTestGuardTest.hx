@@ -46,8 +46,7 @@ private typedef UnprovenGuard = { final line: Int; final text: String; };
  * the hole they police — and the one that needs a filesystem fails, rather than passes, on a
  * target where it is compiled out.
  */
-@:nullSafety(Strict)
-class DeadTestGuardTest extends Test {
+@:nullSafety(Strict) class DeadTestGuardTest extends Test {
 
 	/** The directory whose guards this gate enforces, relative to the runner's cwd. */
 	private static final TEST_ROOT: String = 'test';

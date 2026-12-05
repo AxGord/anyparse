@@ -15,8 +15,7 @@ using StringTools;
  * opened in the source, re-indented them. A chain that is already broken therefore opens like it does under an
  * `expressionWrapping` rule: the paren's indent, the chain's own breaks, still decided by the paren's width probe.
  */
-@:nullSafety(Strict)
-final class HxExprParenBrokenChainTest extends Test {
+@:nullSafety(Strict) final class HxExprParenBrokenChainTest extends Test {
 
 	/** Columns a tab occupies under every config here. */
 	private static inline final TAB_WIDTH: Int = 4;

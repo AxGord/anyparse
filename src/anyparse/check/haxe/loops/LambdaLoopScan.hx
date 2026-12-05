@@ -278,8 +278,7 @@ private typedef Masks = { var comments: Array<Span>; var inert: Array<Span>; }
  * `assignKind`, `exprStatementKind`, `mutableLocalDeclKinds` and `LoopScan.seamsOf`; `count` adds
  * `postIncrKind` / `preIncrKind` / `addAssignKind`. An unset seam costs REACH, never soundness.
  */
-@:nullSafety(Strict)
-final class LambdaLoopScan {
+@:nullSafety(Strict) final class LambdaLoopScan {
 
 	/** The flag's ONE write: the loop's own assignment, and nothing else in the enclosing statement list. */
 	private static inline final FLAG_WRITES: Int = 1;

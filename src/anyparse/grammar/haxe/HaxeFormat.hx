@@ -43,8 +43,7 @@ using StringTools;
  * Singleton for the same reason as `JsonFormat`: the fields are pure
  * configuration with no per-parse state.
  */
-@:nullSafety(Strict)
-final class HaxeFormat implements TextFormat {
+@:nullSafety(Strict) final class HaxeFormat implements TextFormat {
 
 	public static final instance: HaxeFormat = new HaxeFormat();
 

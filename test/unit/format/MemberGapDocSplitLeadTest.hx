@@ -4,8 +4,7 @@ import anyparse.format.CommentEmptyLinesPolicy;
 import anyparse.format.MemberGap;
 
 /** `MemberGap.docSplitLead` and what `docGap` makes of it: the before-doc blank of a split-led member stays out of the gap. */
-@:nullSafety(Strict)
-class MemberGapDocSplitLeadTest extends Test {
+@:nullSafety(Strict) class MemberGapDocSplitLeadTest extends Test {
 
 	public function new(): Void {
 		super();

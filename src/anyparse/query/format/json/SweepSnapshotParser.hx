@@ -12,5 +12,4 @@ package anyparse.query.format.json;
  * soft to their "no baseline" degradation.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.query.format.json.SweepSnapshot))
-@:nullSafety(Strict)
-class SweepSnapshotParser {}
+@:nullSafety(Strict) class SweepSnapshotParser {}

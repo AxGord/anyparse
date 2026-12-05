@@ -11,8 +11,7 @@ using StringTools;
  * The whole lint behind a lease wrapper that ended while it still waited, leaving a process of its group behind: the driver
  * names that process, command line and all, in the run's stderr, and the lint's own start mark is part of that command line.
  */
-@:nullSafety(Strict)
-final class PostLandLintOrphanNoteTest extends Test {
+@:nullSafety(Strict) final class PostLandLintOrphanNoteTest extends Test {
 
 	@:killer('M-POSTLAND-LINT-ORPHAN-NOTE-IS-NO-START')
 	@:pin('control')

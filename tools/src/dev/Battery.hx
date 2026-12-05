@@ -44,8 +44,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
  * (`devkit.Branches`) whose transcript is replayed in a fixed order once all have joined. A step that could not run fails
  * the verdict on its own; `--snapshot` caches this HEAD, green or red, as the next run's "before" arm.
  */
-@:nullSafety(Strict)
-final class Battery {
+@:nullSafety(Strict) final class Battery {
 
 	public static inline final USAGE: String = 'usage: dev battery [-n <N>] [--quick] [--snapshot] [--allow <row>]... [--base <key> | --no-base] [--cache <dir>] [--allow-blast] [--keep] '
 		+ '[--client <tree> | --no-client] [--jvm | --no-jvm] [--reuse <gate-record.json>] [--only <class-list-file>] [--repo <tree>]';

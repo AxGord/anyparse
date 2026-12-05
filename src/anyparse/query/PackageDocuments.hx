@@ -8,8 +8,7 @@ package anyparse.query;
  * A record is an object of the array at the first segment of a registry key (`arms.type`: the elements of `arms`), its
  * type path the string at the second. Macro code reads this class, so it holds no parser: only names and paths.
  */
-@:nullSafety(Strict)
-final class PackageDocuments {
+@:nullSafety(Strict) final class PackageDocuments {
 
 	/** The document of the types that have no package. */
 	public static inline final ROOT_DOCUMENT: String = '_root.json';

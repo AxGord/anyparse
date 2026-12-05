@@ -87,8 +87,7 @@ typedef FieldWriteSite = {
  * subtype closure on top to stay sound. The graph already holds every tree; a write of the name through any receiver
  * but the running object is taken to write every field of that name, which over-counts only toward unstable.
  */
-@:nullSafety(Strict)
-final class FieldWrites {
+@:nullSafety(Strict) final class FieldWrites {
 
 	private static inline final REFLECT: String = 'Reflect';
 

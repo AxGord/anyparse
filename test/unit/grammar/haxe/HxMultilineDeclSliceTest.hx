@@ -33,8 +33,7 @@ import utest.Test;
  * `beforeUsing` knobs the source-captured blank-line count is replaced
  * with the option value when the gate fires.
  */
-@:nullSafety(Strict)
-class HxMultilineDeclSliceTest extends Test {
+@:nullSafety(Strict) class HxMultilineDeclSliceTest extends Test {
 
 	public function new(): Void {
 		super();

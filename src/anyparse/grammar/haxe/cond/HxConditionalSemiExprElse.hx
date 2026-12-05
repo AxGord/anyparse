@@ -16,8 +16,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * that field non-optional and routes its `;` through the supported path,
  * while the `#else` clause as a whole stays optional at the parent level.
  */
-@:peg
-typedef HxConditionalSemiExprElse = {
+@:peg typedef HxConditionalSemiExprElse = {
 
 	@:trail(';')
 	var expr: HxExpr;

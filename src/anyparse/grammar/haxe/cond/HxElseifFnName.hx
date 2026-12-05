@@ -16,8 +16,7 @@ import anyparse.grammar.haxe.lit.HxIdentLit;
  * it (`bar  #else`). Same division of labour as `HxElseifExpr.expr` under
  * `HxConditionalExpr.elseifs`.
  */
-@:peg
-typedef HxElseifFnName = {
+@:peg typedef HxElseifFnName = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

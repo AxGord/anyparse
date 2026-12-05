@@ -10,5 +10,4 @@ package anyparse.grammar.haxe;
  * overview.
  */
 @:build(anyparse.grammar.haxe.glue.HxPredBuild.build({ trivia: true }))
-@:nullSafety(Strict)
-final class AstPredsT {}
+@:nullSafety(Strict) final class AstPredsT {}

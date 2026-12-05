@@ -3,8 +3,7 @@ package unit.devkit;
 import devkit.NarrowBuild;
 
 /** The define a narrow test build carries: what `dev mutation-check` writes is what the registry reads back. */
-@:nullSafety(Strict)
-final class NarrowBuildTest extends Test {
+@:nullSafety(Strict) final class NarrowBuildTest extends Test {
 
 	public function testTheDefineCarriesTheClassListTheRegistryReadsBack(): Void {
 		final define: String = NarrowBuild.define(['unit.b.B', 'unit.a.A']);

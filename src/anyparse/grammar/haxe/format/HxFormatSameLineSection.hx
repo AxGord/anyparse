@@ -30,8 +30,7 @@ package anyparse.grammar.haxe.format;
  * on `HxIfStmt`); the reflow knobs refuse as a WHOLE whenever a captured comment sits where the glued layout
  * would misplace it, and keep the fork's layout.
  */
-@:peg
-typedef HxFormatSameLineSection = {
+@:peg typedef HxFormatSameLineSection = {
 
 	@:optional
 	var ifElse: HxFormatSameLinePolicy;

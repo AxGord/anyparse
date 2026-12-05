@@ -9,8 +9,7 @@ import unit.grammar.haxe.HxWriteFixture;
  * keeps its layout, and an object-literal body that fits flat on the continuation line opens the call like a
  * sole object-literal argument does.
  */
-@:nullSafety(Strict)
-final class LambdaObjectArgHugTest extends Test {
+@:nullSafety(Strict) final class LambdaObjectArgHugTest extends Test {
 
 	private static final ONE_RULE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", '

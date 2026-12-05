@@ -77,8 +77,7 @@ typedef OutlineRow = {
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class SourceCommand implements CliCommand {
+@:nullSafety(Strict) final class SourceCommand implements CliCommand {
 
 	/**
 	 * Whole-file read budget in lines when `HXQ_SOURCE_MAX_LINES` says nothing.

@@ -25,8 +25,7 @@ import js.node.ChildProcess.ChildProcessSpawnSyncResult;
  * `haxelib.json`, empty output) returns null so the caller skips that lib and
  * the lint proceeds — never throws, never crashes the run.
  */
-@:nullSafety(Strict)
-final class HaxelibResolver {
+@:nullSafety(Strict) final class HaxelibResolver {
 
 	/**
 	 * Total `haxelib libpath` spawns this process — a run whose resolution thunk

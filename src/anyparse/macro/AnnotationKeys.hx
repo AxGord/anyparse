@@ -5,8 +5,7 @@ package anyparse.macro;
  * `Lowering` set them; `WriterLowering` and the trivia / span synths read them via `annotations.get`/`set`). Extracting the
  * keys here makes a typo in one of the many `.get`/`.set` sites a compile error instead of a silently-missed annotation.
  */
-@:nullSafety(Strict)
-final class AnnotationKeys {
+@:nullSafety(Strict) final class AnnotationKeys {
 
 	public static final BIN_MAGIC: String = 'bin.magic';
 	public static final LIT_SEP_STARTS_ELEMENT: String = 'lit.sepStartsElement';

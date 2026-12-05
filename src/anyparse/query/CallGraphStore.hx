@@ -17,9 +17,7 @@ import haxe.Exception;
  * COSTS, never what it answers; the process holds none of it (`docs/design-principles.md` § 2). `APQ_CALL_GRAPH_STORE=0`,
  * or the parse store switched off, turns it off.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.CallGraph)
-final class CallGraphStore {
+@:nullSafety(Strict) @:access(anyparse.query.CallGraph) final class CallGraphStore {
 
 	/** The kind of the scope's record beside the parse store's entries. */
 	private static final KIND: String = 'call-graph';

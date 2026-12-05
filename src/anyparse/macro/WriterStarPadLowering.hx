@@ -32,8 +32,7 @@ using anyparse.macro.MetaInspect;
  * from its twin by this module's existence. A change to Star+sep emission
  * still has to visit all four sites, and they still name each other.
  */
-@:access(anyparse.macro.WriterLoweringSupport)
-final class WriterStarPadLowering {
+@:access(anyparse.macro.WriterLoweringSupport) final class WriterStarPadLowering {
 
 	/**
 	 * Plain-mode EOF Star dispatch (the final `else` branch of

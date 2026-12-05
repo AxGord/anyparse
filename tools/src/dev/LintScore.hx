@@ -106,8 +106,7 @@ typedef LintScoreRun = {
  *
  * Pure, like `LintDiff`, but for `report`, which reads the two files `main` scores.
  */
-@:nullSafety(Strict)
-final class LintScore {
+@:nullSafety(Strict) final class LintScore {
 
 	public static inline final USAGE: String = 'usage: dev lint-score --truth <truth.json> <report.json> [--severity error|warning|info|all] '
 		+ '[--format text|json] [--limit <n>]';

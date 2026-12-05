@@ -21,9 +21,7 @@ using StringTools;
 using Lambda;
 
 /** `dev.SliceGate`'s infra4 branch in a gate that takes its leases from the pool: what the branch process holds while it waits. */
-@:nullSafety(Strict)
-@:access(unit.dev.SliceGateTest)
-final class Infra4LeasePhaseTest extends Test {
+@:nullSafety(Strict) @:access(unit.dev.SliceGateTest) final class Infra4LeasePhaseTest extends Test {
 
 	/** A `bin/hxq` whose lint reports no finding and whose `lint-diff` reports nothing moved. */
 	private static final FAKE_HXQ: String = 'case "$$1" in lint) echo "[]";; lint-diff) echo "0 added / 0 removed";; esac\n';

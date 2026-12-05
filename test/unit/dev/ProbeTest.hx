@@ -12,8 +12,7 @@ import sys.io.File;
  * `dev.Probe`: what deviates between a recorded answer and a new one, the run directory and the staged-probe pid normalized out
  * of a stream, and a tiny kit recorded on one stand-in engine that holds on it and deviates on another.
  */
-@:nullSafety(Strict)
-final class ProbeTest extends Test {
+@:nullSafety(Strict) final class ProbeTest extends Test {
 
 	@:pin('control')
 	@:killer('M-PROBE-EXIT-BLIND')

@@ -31,8 +31,7 @@ typedef WarmStart = (repo: String, sha: String) -> Outcome;
  * the moment the checked-out branch of the repository is no longer `sha`, since no new slice is based on that commit any more.
  * A run that failed or was dropped leaves no cache entry: the cache stores only a baseline whose every row passed.
  */
-@:nullSafety(Strict)
-final class BaselineWarm {
+@:nullSafety(Strict) final class BaselineWarm {
 
 	public static inline final USAGE: String =
 		'usage: dev baseline-warm run <sha> [--repo <dir>] [--frozen <dir>]... [--infra-tree <dir>]...';

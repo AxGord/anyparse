@@ -40,8 +40,7 @@ typedef LintFixRun = { final files: Map<String, String>; final stderr: String; f
  * `CanonicalEdit.applyEdits`. A test that needs an index asks `index`, the run host's door. A test class keeps only a
  * one-line `violations(src)` naming its check.
  */
-@:nullSafety(Strict)
-final class CheckFixture {
+@:nullSafety(Strict) final class CheckFixture {
 
 	/**
 	 * The two characters that close a `final e = macro …;` quotation — where the runtime half of a

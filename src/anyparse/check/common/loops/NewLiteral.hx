@@ -30,8 +30,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
  * `new Array(x)` never silently drops `x`. The matched node is flagged and not descended
  * into.
  */
-@:nullSafety(Strict)
-final class NewLiteral {
+@:nullSafety(Strict) final class NewLiteral {
 
 	public static function run(
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, typeName: String, rule: String, message: String

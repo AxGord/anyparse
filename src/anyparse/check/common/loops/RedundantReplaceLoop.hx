@@ -282,8 +282,7 @@ private typedef Classification = {
  * reports strictly MORE; leaving `eqKind` unset only drops the message's
  * equality-guard caveat. Arms A / B are untouched by every seam in this paragraph.
  */
-@:nullSafety(Strict)
-final class RedundantReplaceLoop extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class RedundantReplaceLoop extends RuleBase implements DefaultOff {
 
 	/** This check's stable id — named once so the literal is not itself a repeated string. */
 	private static inline final RULE_ID: String = 'redundant-replace-loop';

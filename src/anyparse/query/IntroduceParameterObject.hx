@@ -59,8 +59,7 @@ private enum Prepared {
  * interpolation is rewritten fine). Method call sites in OTHER files are
  * out of scope (advisory).
  */
-@:nullSafety(Strict)
-final class IntroduceParameterObject {
+@:nullSafety(Strict) final class IntroduceParameterObject {
 
 	/**
 	 * Fold `paramNames` of the function at `line:col` in `source` into one

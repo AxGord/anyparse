@@ -29,8 +29,7 @@ package anyparse.grammar.haxe.expr;
  * infix path which already emits ` -> ` with surrounding spaces by
  * default and is unaffected by this knob.
  */
-@:peg
-typedef HxThinParenLambda = {
+@:peg typedef HxThinParenLambda = {
 
 	@:lead('(')
 	@:trail(')')

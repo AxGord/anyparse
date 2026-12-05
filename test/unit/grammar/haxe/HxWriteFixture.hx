@@ -15,8 +15,7 @@ import anyparse.grammar.haxe.format.HxListsKeepSource;
  * an expected string need not carry one, write the parsed module) are the same
  * everywhere and only the config differs, so they live here once.
  */
-@:nullSafety(Strict)
-final class HxWriteFixture {
+@:nullSafety(Strict) final class HxWriteFixture {
 
 	// Force the Trivia-mode parser's @:build to complete before this module's bodies
 	// reference the synth module types — the hook the slice tests carry, since

@@ -54,8 +54,7 @@ private typedef Seams = {
  * `final`-bound boolean like `hasSelection` back to its literal — that
  * const-propagation shape is a separate, not-yet-built detector.)
  */
-@:nullSafety(Strict)
-final class ConstantCondition extends RuleBase {
+@:nullSafety(Strict) final class ConstantCondition extends RuleBase {
 
 	/** ASCII-only note appended when a non-trivial dead branch withholds the autofix. */
 	private static final DEAD_BRANCH_NOTE: String = ' (dead branch - verify intent before deleting)';

@@ -9,8 +9,7 @@ import unit.CheckFixture;
  * The stub grammar plugin's `SHEBANG` String constant, read only by a string interpolation, is not left
  * `inline`: nothing needs its value at compile time, and main's whole lint stays green.
  */
-@:nullSafety(Strict)
-class StubPluginLintCleanTest extends Test {
+@:nullSafety(Strict) class StubPluginLintCleanTest extends Test {
 
 	@:pin('guard')
 	public function testStubPluginCarriesNoInlineConstantFinding(): Void {

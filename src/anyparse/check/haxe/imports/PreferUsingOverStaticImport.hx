@@ -59,8 +59,7 @@ private typedef Finding = {
  * unguarded `using`, and the member is one of the module's extension methods. `RiskyFix`: the bare
  * names a call-site scan cannot see (macro reification) are the build's to veto.
  */
-@:nullSafety(Strict)
-final class PreferUsingOverStaticImport extends HaxeRule implements RiskyFix {
+@:nullSafety(Strict) final class PreferUsingOverStaticImport extends HaxeRule implements RiskyFix {
 
 	private static inline final RULE_ID: String = 'prefer-using-over-static-import';
 

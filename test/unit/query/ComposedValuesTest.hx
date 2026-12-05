@@ -5,8 +5,7 @@ package unit.query;
  * an operator over its operands, the element a loop over an interval binds, an enum-abstract value and an array or object
  * literal — each as Haxe 4.3.7 types it, or null where the walk cannot say exactly.
  */
-@:nullSafety(Strict)
-class ComposedValuesTest extends Test {
+@:nullSafety(Strict) class ComposedValuesTest extends Test {
 
 	/** The fixture module: each case is the node of a kind starting at a marked text. */
 	private static final SOURCE: String = 'package p;\n\ntypedef Inner = { x: Int };\n\ntypedef Num = { v: Float };\n\n'

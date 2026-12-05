@@ -37,9 +37,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * it does not, so the same tree lays out the same way however the source
  * spelled the region. No source-newline slot is read inside the region.
  */
-@:peg
-@:fmt(fillParts)
-typedef HxCondSpliceOpTail = {
+@:peg @:fmt(fillParts) typedef HxCondSpliceOpTail = {
 
 	var cond: HxPpCondLit;
 

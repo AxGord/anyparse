@@ -7,8 +7,7 @@ import anyparse.query.cli.BatchRun;
  * `apq --batch`: each call answers with its own status, streams and stdin, the process streams are its own again after the
  * call, and a call over a tree an earlier call already read answers as a fresh process would.
  */
-@:nullSafety(Strict)
-final class BatchRunTest extends Test {
+@:nullSafety(Strict) final class BatchRunTest extends Test {
 
 	public function testACallAnswersWithItsOwnStatusStreamsAndStdin(): Void {
 		#if nodejs

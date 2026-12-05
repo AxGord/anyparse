@@ -21,8 +21,7 @@ private typedef FileImports = { final aliases: Array<String>; final named: Array
  * Positive: any other receiver, any other write or declared value, a name an import aliases, a type parameter, a run
  * that does not see every write of the project — unknown, every target runs.
  */
-@:nullSafety(Strict)
-final class AllocationSets {
+@:nullSafety(Strict) final class AllocationSets {
 
 	/** Joins the classes of a set handed down a path. */
 	public static final SEPARATOR: String = ',';

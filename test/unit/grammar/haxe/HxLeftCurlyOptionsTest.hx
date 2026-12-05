@@ -26,8 +26,7 @@ import utest.Test;
  * body, member ordering) so the assertions stay robust against
  * future layout tweaks.
  */
-@:nullSafety(Strict)
-class HxLeftCurlyOptionsTest extends Test {
+@:nullSafety(Strict) class HxLeftCurlyOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

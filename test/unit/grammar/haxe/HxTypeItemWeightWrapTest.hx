@@ -12,8 +12,7 @@ import utest.Test;
  * parts, a structure extension 1 plus its parameters, a `#if` group as unjoinable, so a parameter adds weight and
  * nesting adds more.
  */
-@:nullSafety(Strict)
-final class HxTypeItemWeightWrapTest extends Test {
+@:nullSafety(Strict) final class HxTypeItemWeightWrapTest extends Test {
 
 	/** A typedef of heavy fields (weights 3, 3 and 1) beside one of light fields (1, 1 and 1), both packed. */
 	private static final TYPEDEFS: String = 'typedef FocusReceivers = {final actions:Array<Array<InteractiveObject>>; '

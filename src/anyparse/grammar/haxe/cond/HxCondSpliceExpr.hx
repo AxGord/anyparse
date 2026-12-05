@@ -30,8 +30,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * it can see; `refs` and `mentions` under-report there for the same reason.
  * `test/unit/HxCondSpliceExprSliceTest.hx` pins the shapes and their verdicts.
  */
-@:peg
-typedef HxCondSpliceExpr = {
+@:peg typedef HxCondSpliceExpr = {
 
 	var raw: HxCondSpliceRaw;
 

@@ -56,8 +56,7 @@ private typedef Ctx = {
  * and `this.` is mandatory) carries no `identKind` receiver child, so it is
  * never matched.
  */
-@:nullSafety(Strict)
-final class RedundantThis extends RuleBase {
+@:nullSafety(Strict) final class RedundantThis extends RuleBase {
 
 	public function new() {
 		super('redundant-this', 'a this.field access whose this. qualifier is redundant', RuleCategory.Expressions);

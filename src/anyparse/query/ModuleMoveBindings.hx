@@ -102,8 +102,7 @@ private typedef Occurrence = { name: String, at: Int }
  * (`TypeNameBinding.tierOf`), with each declaration of a relocated module identified by its NEW module path. A name whose
  * meaning drifted is reported with the import that restores it when one does, so the caller can write it and ask again.
  */
-@:nullSafety(Strict)
-final class ModuleMoveBindings {
+@:nullSafety(Strict) final class ModuleMoveBindings {
 
 	/** The key of a name the index cannot read — never the same meaning as anything, itself included. */
 	public static inline final UNKNOWN: String = 'unknown';

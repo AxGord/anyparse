@@ -20,8 +20,7 @@ using StringTools;
  * file is never an input. The binaries are every ignored
  * `bin/*.js` by content, so a hand build, a mutant's build or a copy over one makes every marker stale.
  */
-@:nullSafety(Strict)
-final class BuildStamp {
+@:nullSafety(Strict) final class BuildStamp {
 
 	/** The directory of markers, under the tree's own git directory: a worktree's dies with it and none is ever tracked. */
 	public static final DIR: String = 'anyparse-build-stamps';

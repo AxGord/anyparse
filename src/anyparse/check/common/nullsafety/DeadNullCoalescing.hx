@@ -26,8 +26,7 @@ import anyparse.query.SymbolIndex;
  * only through a Bool local, an alias or a lone surviving `if` arm leaves `Cannot return nullable value`, so such a
  * finding keeps a `declineReason` and gets no edit (`NullFacts.nonNullVisible`).
  */
-@:nullSafety(Strict)
-final class DeadNullCoalescing extends RuleBase implements ConfigAware {
+@:nullSafety(Strict) final class DeadNullCoalescing extends RuleBase implements ConfigAware {
 
 	/** What dropping a fallback whose proof the compiler's null-safety does not share would do (`NullSafetyGate`). */
 	private static final UNSEEN_CONSEQUENCE: String = ', so dropping the fallback would not compile';

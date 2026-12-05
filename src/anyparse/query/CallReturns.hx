@@ -46,9 +46,7 @@ typedef ArgumentRun = {
  * signature it binds (`CallSelection`, step T5): the receiver's declarations as the call's file resolves them, the
  * arguments typed once, with no expected type, by the arcs whose type this file writes (`argumentHost`).
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.NominalTypes)
-final class CallReturns {
+@:nullSafety(Strict) @:access(anyparse.query.NominalTypes) final class CallReturns {
 
 	/**
 	 * The type the call `node` of `method` returns where the typing service selects its signature (`CallSelection`), on a

@@ -14,8 +14,7 @@ import utest.Test;
  * bounds reach the span-info walk as one entry per listed type. A parenthesised type or function type after `:` stays a
  * single bound.
  */
-@:nullSafety(Strict)
-final class HxTypeParamParenConstraintTest extends Test {
+@:nullSafety(Strict) final class HxTypeParamParenConstraintTest extends Test {
 
 	public function new(): Void {
 		super();

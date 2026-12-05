@@ -10,8 +10,7 @@ import anyparse.runtime.Span;
  * callee, the assignment a `return` echoes. Green at base by construction: each helper restates
  * a gate its adopters already ran.
  */
-@:nullSafety(Strict)
-class NodeShapeTest extends Test {
+@:nullSafety(Strict) class NodeShapeTest extends Test {
 
 	private static final EXPR_STMT: String = 'ExprStmt';
 	private static final ASSIGN: String = 'Assign';

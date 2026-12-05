@@ -53,8 +53,7 @@ typedef NullableSourceCfg = {
  *
  * Pure, stateless class (mirrors `TypeResolver`).
  */
-@:nullSafety(Strict)
-final class NullableSource {
+@:nullSafety(Strict) final class NullableSource {
 
 	/**
 	 * Resolve the recognition config from a grammar's `RefShape`, or null when the

@@ -7,8 +7,7 @@ import unit.cli.CliFixture;
  * `RuleDiscovery`: which files under the classpath roots are modules of the rule packages, and the registry order the
  * rule rows take with their anchors.
  */
-@:nullSafety(Strict)
-class RuleDiscoveryTest extends Test {
+@:nullSafety(Strict) class RuleDiscoveryTest extends Test {
 
 	/**
 	 * Only a module file of the `anyparse.check` packages outside every dot-entry is walked, named by its path; a root

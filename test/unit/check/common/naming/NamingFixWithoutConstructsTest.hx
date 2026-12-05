@@ -10,8 +10,7 @@ using Lambda;
  * The naming fixes that turn a redeclaration into an assignment or qualify a member a rename would capture ask the
  * grammar's `Constructs` for that text; a grammar that builds none gets no edit from them, never text the rule spelled itself.
  */
-@:nullSafety(Strict)
-class NamingFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class NamingFixWithoutConstructsTest extends Test {
 
 	/** A same-block redeclaration becomes an assignment only where the grammar says what assigns a value. */
 	@:pin('control')

@@ -24,8 +24,7 @@ using StringTools;
  * direction — trimmed, or reaching over a directive — fails without anyone having to predict which
  * offsets the implementation would produce.
  */
-@:nullSafety(Strict)
-class CondQueryTest extends Test {
+@:nullSafety(Strict) class CondQueryTest extends Test {
 
 	/** The Haxe grammar's own vocabulary — what tells `namesIn` which kinds carry literal text. */
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();

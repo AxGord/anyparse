@@ -20,8 +20,7 @@ import unit.minilex.MiniLexScan;
  * It is also the standing evidence for invariant 4 — a second grammar answers the same
  * question without a core change, which is the whole claim `LexicalCodegen`'s doc makes.
  */
-@:nullSafety(Strict)
-class GeneratedLexicalScanSecondGrammarTest extends Test {
+@:nullSafety(Strict) class GeneratedLexicalScanSecondGrammarTest extends Test {
 
 	/** `#` opens a comment in `MiniLex` and `//` does not — in ONE source, both directions. */
 	public function testTheLineCommentIsTheOneTheFormatDeclares(): Void {

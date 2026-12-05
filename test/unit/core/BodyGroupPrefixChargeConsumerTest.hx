@@ -44,9 +44,7 @@ import anyparse.core.Renderer;
  * fmt --list`, a Pony A/B), which answer only when some file's layout happens to tip and name no mechanism; the
  * render case below asks the walker its own question.
  */
-@:nullSafety(Strict)
-@:access(anyparse.core.Renderer)
-final class BodyGroupPrefixChargeConsumerTest extends Test {
+@:nullSafety(Strict) @:access(anyparse.core.Renderer) final class BodyGroupPrefixChargeConsumerTest extends Test {
 
 	public function new(): Void {
 		super();

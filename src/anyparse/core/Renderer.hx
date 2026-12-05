@@ -285,8 +285,7 @@ private inline function writeIndent(buf: StringBuf, indent: Int, indentChar: Ind
 	must decide how to lay out `items[fillIdx]` based on the current column.
 	`doc` is `Empty` for these frames.
 **/
-@:nullSafety(Strict)
-private class Frame {
+@:nullSafety(Strict) private class Frame {
 
 	public var indent: Int;
 	public var mode: Mode;
@@ -464,8 +463,7 @@ private class Frame {
 	warning — a real decomposition needs the state types designed for it, not a member list
 	carved to reach a number.
 **/
-@:nullSafety(Strict)
-class Renderer {
+@:nullSafety(Strict) class Renderer {
 
 	/** How deep `alternativeLineWidth` follows nested two-sided nodes before it gives up. */
 	private static inline final MAX_ROUTE_DEPTH: Int = 4;

@@ -14,8 +14,7 @@ using Lambda;
  * the facts and builds compiles started ahead or on demand, the bounds the project declares on computed names, and the
  * end of every compile on every way out.
  */
-@:nullSafety(Strict)
-final class LintOracleRun {
+@:nullSafety(Strict) final class LintOracleRun {
 
 	/** The config key declaring the classes a class value made from an unreadable name may be of. */
 	public static inline final REFLECTIVE_CLASSES: String = 'reflectiveClasses';

@@ -34,8 +34,7 @@ using anyparse.util.Arrays;
  * Source strings here are DOUBLE-quoted so the `$` and `\` they contain reach the
  * parser under test rather than this file's own compiler.
  */
-@:nullSafety(Strict)
-final class HxStringEscapeTest extends Test {
+@:nullSafety(Strict) final class HxStringEscapeTest extends Test {
 
 	// ---- decoder ----
 

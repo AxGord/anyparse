@@ -66,8 +66,7 @@ private typedef IfaceMethod = {
  * reached it. The comparison is on the clause's WRITTEN name: an existing
  * `implements other.IFoo` is a different type and does not block the extraction.
  */
-@:nullSafety(Strict)
-final class ExtractInterface {
+@:nullSafety(Strict) final class ExtractInterface {
 
 	/**
 	 * Extract an interface named `ifaceName` (written to `ifaceFile`) from

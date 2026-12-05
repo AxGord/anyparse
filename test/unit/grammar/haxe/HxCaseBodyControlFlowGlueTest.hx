@@ -36,8 +36,7 @@ import utest.Test;
  * `testKnobOffIsInert`. The knobs are visible only through `HaxeModuleTriviaParser` /
  * `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxCaseBodyControlFlowGlueTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodyControlFlowGlueTest extends Test {
 
 	/** A braced `if` body beside a one-liner — nothing here is over-wide, the refusal reads the body's KIND. */
 	private static final BLOCK_IF_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tswitch (x) {\n\t\t\tcase A: if (c) {\n'

@@ -19,8 +19,7 @@ using Lambda;
  * unflagged shape: a no-parameter method whose type-parameter constraint sits where a result type would
  * (`function onX<T:Y>() {}`) - the node kinds alone cannot tell the constraint from the result.
  */
-@:nullSafety(Strict)
-final class HaxeCallbackMods {
+@:nullSafety(Strict) final class HaxeCallbackMods {
 
 	/** The neutral modifier a callback method carries. */
 	public static final CALLBACK_MOD: String = 'callback';

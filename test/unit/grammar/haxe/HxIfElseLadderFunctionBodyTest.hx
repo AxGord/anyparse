@@ -10,8 +10,7 @@ import utest.Test;
  * out as a statement list too, although Haxe returns its last value; an arrow whose body is the `if` itself is an
  * expression and keeps the expression knobs' layout, and so does a value block inside a function body.
  */
-@:nullSafety(Strict)
-final class HxIfElseLadderFunctionBodyTest extends Test {
+@:nullSafety(Strict) final class HxIfElseLadderFunctionBodyTest extends Test {
 
 	private static final FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"ifBody": "fitLine", "elseBody": "fitLine", "fitLineIfWithElse": true}}';

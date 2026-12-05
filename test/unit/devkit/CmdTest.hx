@@ -9,8 +9,7 @@ import devkit.Command;
  * an interpolated value is never re-split or re-quoted, whatever characters it carries, and only an array filling a
  * whole word becomes several arguments.
  */
-@:nullSafety(Strict)
-final class CmdTest extends Test {
+@:nullSafety(Strict) final class CmdTest extends Test {
 
 	public function testLiteralWordsSplitOnWhitespace(): Void {
 		Assert.same(['git', 'log', '--oneline', '-3'], cmd('git  log	--oneline -3').argv);

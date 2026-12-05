@@ -48,8 +48,7 @@ enum MergeResult {
  * not parse is `Unreadable`, never a merge. Source with a conditional-compilation line between declarations is left to
  * the line merge: a member's key does not say which branch holds it.
  */
-@:nullSafety(Strict)
-final class StructuralMerge {
+@:nullSafety(Strict) final class StructuralMerge {
 
 	/**
 	 * `base` merged with the changes of `ours` and `theirs`, read with `plugin` as `shape` says and written under the

@@ -20,8 +20,7 @@ import anyparse.query.SymbolIndex;
  * - A `(` directly after the `)` (`@:keep()(x)`): removing the empty pair would hand the next
  *   parenthesis to the metadata as its argument list.
  */
-@:nullSafety(Strict)
-final class RedundantMetaParens extends RuleBase {
+@:nullSafety(Strict) final class RedundantMetaParens extends RuleBase {
 
 	/** This check's stable id. */
 	private static inline final RULE_ID: String = 'redundant-meta-parens';

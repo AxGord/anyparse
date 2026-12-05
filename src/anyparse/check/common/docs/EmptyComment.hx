@@ -61,8 +61,7 @@ private typedef CommentToken = { var from: Int; var to: Int; var isLine: Bool; }
  * its own. The edits are the raw deletions the caller batches into one
  * `RefactorSupport.canonicalize` per file.
  */
-@:nullSafety(Strict)
-final class EmptyComment extends RuleBase {
+@:nullSafety(Strict) final class EmptyComment extends RuleBase {
 
 	public function new() {
 		super('empty-comment', 'an empty comment (a content-free // or /* */)', RuleCategory.Docs);

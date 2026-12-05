@@ -18,8 +18,7 @@ package anyparse.grammar.haxe.cond;
  * alternative one; see `HxConditionalVarInit` for why that is out of
  * scope today.
  */
-@:peg
-enum HxVarInitRegion {
+@:peg enum HxVarInitRegion {
 
 	@:trail('#end')
 	@:fmt(spaceBeforeTrail)

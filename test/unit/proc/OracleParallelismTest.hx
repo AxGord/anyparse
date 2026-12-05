@@ -5,8 +5,7 @@ package unit.proc;
  * caller only waits on, so the budget is the threads — a pool lease's, or the machine's performance cores, or every core
  * but one — bounded by memory and by the hard cap.
  */
-@:nullSafety(Strict)
-final class OracleParallelismTest extends Test {
+@:nullSafety(Strict) final class OracleParallelismTest extends Test {
 
 	private static inline final GIB: Float = 1024.0 * 1024 * 1024;
 

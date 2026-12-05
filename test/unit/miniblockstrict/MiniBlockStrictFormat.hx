@@ -25,8 +25,7 @@ import anyparse.format.text.UnknownPolicy;
  *    the sole reason `{end b}` permits sep elision.
  *  - anything else → false.
  */
-@:nullSafety(Strict)
-final class MiniBlockStrictFormat {
+@:nullSafety(Strict) final class MiniBlockStrictFormat {
 
 	public static final instance: MiniBlockStrictFormat = new MiniBlockStrictFormat();
 

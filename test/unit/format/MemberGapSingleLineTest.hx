@@ -6,8 +6,7 @@ import anyparse.grammar.haxe.HxModuleWriteOptions;
 import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
 
 /** `MemberGap.singleLine`: a member Doc renders on one line when the `multiline` measure says it does not break; no member is not one. */
-@:nullSafety(Strict)
-class MemberGapSingleLineTest extends Test {
+@:nullSafety(Strict) class MemberGapSingleLineTest extends Test {
 
 	public function new(): Void {
 		super();

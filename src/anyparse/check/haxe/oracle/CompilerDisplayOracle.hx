@@ -81,8 +81,7 @@ typedef PositionRequest = {
  * A missing `haxe`, a port that never comes up, or a spawn error all yield a null
  * `start` / a null `typeAt` — the oracle degrades, never throws.
  */
-@:nullSafety(Strict)
-final class CompilerDisplayOracle extends PositionTypeOracle implements DisplayTypeOracle {
+@:nullSafety(Strict) final class CompilerDisplayOracle extends PositionTypeOracle implements DisplayTypeOracle {
 
 	/** Total `typeAt` queries this process — a spawn counter tests read to prove the no-config gate. */
 	public static var invocations(default, null): Int = 0;

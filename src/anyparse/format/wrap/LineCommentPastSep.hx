@@ -20,8 +20,7 @@ typedef PastSepItems = { final items: Array<Doc>; final sepBeforeFlags: Null<Arr
  * gains the separator in front of the comment, and the list's own separator at that gap is marked elided — the same
  * per-gap channel a preprocessor-absorbed separator uses, so every list shape honours it.
  */
-@:nullSafety(Strict)
-class LineCommentPastSep {
+@:nullSafety(Strict) class LineCommentPastSep {
 
 	/**
 	 * Moves the closing line comment of every item but the last past the separator that follows it. A gap whose

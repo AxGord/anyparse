@@ -8,8 +8,7 @@ import anyparse.query.cli.CliArgs.ResolvedInputs;
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class SymbolsCommand implements CliCommand {
+@:nullSafety(Strict) final class SymbolsCommand implements CliCommand {
 
 	public function new() {}
 

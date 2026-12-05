@@ -10,8 +10,7 @@ typedef CodeRange = { final lo: Int; final hi: Int; }
  * An immutable set of UTF-16 code units, held as sorted disjoint inclusive ranges. The character sets of a
  * `RegexScanPlan`. Deliberately not `#if macro`: the plan's soundness rests on a test, and a test runs on js.
  */
-@:nullSafety(Strict)
-final class CodeSet {
+@:nullSafety(Strict) final class CodeSet {
 
 	/** The highest code unit a set may hold. */
 	public static inline final MAX_CODE: Int = 0xFFFF;

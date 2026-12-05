@@ -20,8 +20,7 @@ import haxe.exceptions.NotImplementedException;
  * nothing for, before it parses anything. Every method throws: the gate is expected to stop before
  * any is reached.
  */
-@:nullSafety(Strict)
-final class UntypedPlugin implements GrammarPlugin {
+@:nullSafety(Strict) final class UntypedPlugin implements GrammarPlugin {
 
 	public function new() {}
 

@@ -1,10 +1,7 @@
 package dev;
 
 /** One probe of a trap catalog: the file it probes, its text, and the position the resolution traps ask at. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef SweepProbe = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef SweepProbe = {
 
 	var file: String;
 

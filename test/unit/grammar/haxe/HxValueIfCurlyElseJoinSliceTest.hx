@@ -32,8 +32,7 @@ import utest.Test;
  * nowhere, so the bracket fixture measures the `SameOnBlock` bracket arm and
  * not the bracket knob.
  */
-@:nullSafety(Strict)
-final class HxValueIfCurlyElseJoinSliceTest extends Test {
+@:nullSafety(Strict) final class HxValueIfCurlyElseJoinSliceTest extends Test {
 
 	/** Pony-shaped config with `sameLine.expressionIf: next` — what both real trees set. */
 	private static final CFG_NEXT: String = cfg('next');

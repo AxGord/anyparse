@@ -16,8 +16,7 @@ import utest.Test;
  * (`MutantRecords.DIRECTORY_DEFINE`) stops, naming each record whose type is no module of the classpath, whose type declares no
  * such method, or whose document is not its package's, and passes a ledger whose every record addresses a live member.
  */
-@:nullSafety(Strict)
-final class TestDiscoveryMutantsTest extends Test {
+@:nullSafety(Strict) final class TestDiscoveryMutantsTest extends Test {
 
 	/** A test class that needs none of the harness beyond the runner, so the build stays small. */
 	private static final HOST: String = 'unit.devkit.NarrowBuildTest';

@@ -5,8 +5,7 @@ import anyparse.runtime.PendingTrivia;
 import anyparse.runtime.StringInput;
 
 /** The byte scans a generated Star loop calls on its `Parser` context. */
-@:nullSafety(Strict)
-final class ParserTest extends Test {
+@:nullSafety(Strict) final class ParserTest extends Test {
 
 	public function testAStashIsRestoredAfterABraceTerminatedValue(): Void {
 		final ctx: Parser = new Parser(new StringInput('a = {}  \n\n'));

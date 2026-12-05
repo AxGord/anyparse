@@ -15,8 +15,7 @@ import sys.FileSystem;
  * An ADDRESSED EDIT: one addressed node in one file, out through `CliEdit`'s address
  * resolution and its `--write` / preview tail.
  */
-@:nullSafety(Strict)
-final class ExtractInterfaceCommand implements CliCommand {
+@:nullSafety(Strict) final class ExtractInterfaceCommand implements CliCommand {
 
 	private static final OP: String = 'extract-interface';
 

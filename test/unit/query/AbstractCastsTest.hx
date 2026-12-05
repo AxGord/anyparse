@@ -10,8 +10,7 @@ import unit.CheckFixture;
  * the cast `abstractCast.ml`'s `do_check_cast` inserts — an `@:from` / `@:to` member, then the first clause unequal to the
  * abstract cast to again — each answer first compiled on Haxe 4.3.7 `--interp` (FU18 probes, `docs/decisions.md`).
  */
-@:nullSafety(Strict)
-class AbstractCastsTest extends Test {
+@:nullSafety(Strict) class AbstractCastsTest extends Test {
 
 	/** Classes, a conversion abstract, a chain of `from` clauses over members, header clauses, a core-number abstract. */
 	private static final FIXTURE: String = 'package p;\n\nclass A {}\n\nclass B extends A {}\n\nclass Other {}\n\nabstract Conv(Other) {\n'

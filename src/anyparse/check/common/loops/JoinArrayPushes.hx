@@ -270,8 +270,7 @@ private typedef Match = { var span: Span; var edits: Array<{ span: Span, text: S
  * prologue gate, and `overrideModifierKind` unset makes `overrideMemberReads` answer true, which
  * is consumed only under `constructorCallsUp`.
  */
-@:nullSafety(Strict)
-final class JoinArrayPushes extends RuleBase {
+@:nullSafety(Strict) final class JoinArrayPushes extends RuleBase {
 
 	/** The rule id, also the `rule` field of every violation it reports. */
 	private static inline final RULE_ID: String = 'join-array-pushes';

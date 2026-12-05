@@ -142,8 +142,7 @@ private typedef Match = {
  * `controlFlowSupport.blockKinds()` PLUS `caseBranchKind` / `defaultBranchKind` (a
  * `switch` case body, scanned the same way — see the class doc above).
  */
-@:nullSafety(Strict)
-final class JoinStringAppend extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class JoinStringAppend extends RuleBase implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'join-string-append';
 

@@ -14,8 +14,7 @@ import anyparse.core.DocIdentityMap;
  * any of its branches spans several lines. A slot is an `IfIndentWidthExceeds` in a band of widths no other vote
  * uses, so one nothing resolves renders its empty flat side: the marker stays tight.
  */
-@:nullSafety(Strict)
-final class RegionMarkerGaps {
+@:nullSafety(Strict) final class RegionMarkerGaps {
 
 	private static inline final AFTER_OPEN: Int = -0x30000001;
 	private static inline final AFTER_ELSE: Int = -0x30000002;

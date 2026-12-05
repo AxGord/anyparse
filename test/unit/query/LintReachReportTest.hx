@@ -9,8 +9,7 @@ import unit.cli.CliFixture;
  * narrow build does not read, and the rules a withheld finding supersedes stay in the report. The report runs with the oracle:
  * one under `--no-oracle` compiles no build and keeps such a finding unasked (`ImportReachTest`).
  */
-@:nullSafety(Strict)
-final class LintReachReportTest extends Test {
+@:nullSafety(Strict) final class LintReachReportTest extends Test {
 
 	private static final CMP: String = 'package lib;\nclass Cmp {\n\tpublic static function strings(a:String, b:String):Int return 0;\n}';
 	private static final SOURCE: String = '@:nullSafety(Strict)\nclass C {\n\n\tstatic function main() {}\n\n'

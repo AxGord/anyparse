@@ -28,9 +28,7 @@ using Lambda;
  * The `seen`-set helpers live here for the same reason: a `ResolvedType` is what this layer
  * produces, so its identity is this layer's to define.
  */
-@:nullSafety(Strict)
-@:allow(anyparse.query.MemberLookup)
-final class TypeRefIndex {
+@:nullSafety(Strict) @:allow(anyparse.query.MemberLookup) final class TypeRefIndex {
 
 	/** What a simple type name written in a file binds to, tier by tier in the compiler's order — the one reading of a bare name. */
 	public final names: TypeNameBinding;

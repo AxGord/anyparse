@@ -19,8 +19,7 @@ import utest.Test;
  * Every over-wide fixture is asserted on both knob states off one config pair differing in nothing else, so a
  * diff is attributable to the knob rather than to a second config key.
  */
-@:nullSafety(Strict)
-final class HxConditionalExprFitSliceTest extends Test {
+@:nullSafety(Strict) final class HxConditionalExprFitSliceTest extends Test {
 
 	/** Minimal config with the knob ON. */
 	private static final FIT_ON: String = config(true);

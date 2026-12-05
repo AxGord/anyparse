@@ -9,8 +9,7 @@ import anyparse.runtime.Span;
  * whole dotted path for a qualified one — so a renderer driven by the hit alone
  * (mirrors `RefHit`) shows the reader WHICH spelling was found.
  */
-@:nullSafety(Strict)
-final class UsesHit {
+@:nullSafety(Strict) final class UsesHit {
 
 	public final name: String;
 	public final span: Span;
@@ -42,8 +41,7 @@ final class UsesHit {
  * Nodes carrying a null `span` are skipped — without source coordinates
  * the result is not addressable (same rule as `Refs`).
  */
-@:nullSafety(Strict)
-final class Uses {
+@:nullSafety(Strict) final class Uses {
 
 	/**
 	 * Walk `tree` and return every type reference to `name` per

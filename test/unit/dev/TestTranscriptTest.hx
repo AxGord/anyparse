@@ -28,8 +28,7 @@ import dev.TestTranscript;
  * `<y>`=yellow(33) `<c>`=cyan(36) `<g>`=green(32) `<red>`=red(31)
  * `<r>`=reset(39).
  */
-@:nullSafety(Strict)
-class TestTranscriptTest extends Test {
+@:nullSafety(Strict) class TestTranscriptTest extends Test {
 
 	private static final ESC: String = '\x1b';
 

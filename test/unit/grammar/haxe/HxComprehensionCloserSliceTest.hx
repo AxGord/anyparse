@@ -35,8 +35,7 @@ import utest.Test;
  * single-quoted Haxe literal would try to interpolate it. The `$`-free config
  * literals keep the house single quotes.
  */
-@:nullSafety(Strict)
-final class HxComprehensionCloserSliceTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionCloserSliceTest extends Test {
 
 	/** client-shaped config with `wrapping.comprehensionCuddledOpen` ON — the regime client formats under. */
 	private static final ON: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'

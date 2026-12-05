@@ -16,8 +16,7 @@ typedef Located = { final span: Span; }
  * Decided from positions over the `WriteSites` a caller has already narrowed to the storage its expression reads; a
  * write that may run elsewhere than its position says (a closure) stays the caller's question (`UnchangedLocal`).
  */
-@:nullSafety(Strict)
-final class SameValueRuns {
+@:nullSafety(Strict) final class SameValueRuns {
 
 	/** `sorted` cut before every occurrence some write in `writes` takes effect ahead of, since the previous one. */
 	public static function splitAtWrites<T: Located>(sorted: Array<T>, writes: Array<WriteSite>): Array<Array<T>> {

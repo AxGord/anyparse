@@ -65,8 +65,7 @@ private typedef Site = {
  * The rule is `LanguageBound` to Haxe: hxcpp compiles Haxe, and a string in another document is not that target's literal.
  * The trigraph vocabulary is `CppLiteralGuard`'s.
  */
-@:nullSafety(Strict)
-final class TrigraphInString extends HaxeRule {
+@:nullSafety(Strict) final class TrigraphInString extends HaxeRule {
 
 	private static inline final RULE_ID: String = 'trigraph-in-string';
 

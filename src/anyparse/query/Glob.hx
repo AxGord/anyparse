@@ -30,8 +30,7 @@ import sys.FileSystem;
  * empty result; callers handle the empty case as a configuration /
  * target mismatch.
  */
-@:nullSafety(Strict)
-final class Glob {
+@:nullSafety(Strict) final class Glob {
 
 	/**
 	 * A fully-anchored regex matching the qualified names (`pack.sub.Name`) the glob `spec` describes: star within one

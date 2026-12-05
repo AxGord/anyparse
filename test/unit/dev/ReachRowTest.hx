@@ -14,8 +14,7 @@ using StringTools;
 using Lambda;
 
 /** `dev.ReachRow`: the slice gate's `reach` row, which holds each function a slice adds or changes to a test, an arm or a pinned caller. */
-@:nullSafety(Strict)
-final class ReachRowTest extends Test {
+@:nullSafety(Strict) final class ReachRowTest extends Test {
 
 	private static final OUTLINE: String = [
 		'10-80  ClassForm:Foo  final class Foo',

@@ -11,8 +11,7 @@ import anyparse.ds.Set;
  * A run option the dispatcher strips (`RegistryFollowCommand.OPT_OUT`) rides it too, because the ledger also reaches the nested
  * lint run of a write op's `--fix`, which a `CliContext` field does not.
  */
-@:nullSafety(Strict)
-final class RunLedger {
+@:nullSafety(Strict) final class RunLedger {
 
 	private final _said: Set<String> = new Set();
 

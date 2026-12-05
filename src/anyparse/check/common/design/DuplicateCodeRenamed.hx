@@ -31,8 +31,7 @@ import anyparse.query.SymbolIndex;
  * this one. `Info`, REPORT-ONLY: extraction is a refactoring and whether two renamed copies are
  * one idea is a design judgement, so `fix` emits nothing.
  */
-@:nullSafety(Strict)
-@:access(anyparse.check.common.design.DuplicateCode)
+@:nullSafety(Strict) @:access(anyparse.check.common.design.DuplicateCode)
 final class DuplicateCodeRenamed extends RuleBase implements NoAutofix implements VolatileMessage implements DefaultOff
 		implements CrossFileAnchored {
 

@@ -13,8 +13,7 @@ using Lambda;
  * Parsed options for `apq uses` — `lang`, the `wantDoc` / `wantSource` output toggles, `flat`, `limit`, the type
  * `name`, and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef UsesOpts = {
+@:nullSafety(Strict) typedef UsesOpts = {
 	var lang: String;
 	var wantDoc: Bool;
 	var wantSource: Bool;
@@ -34,8 +33,7 @@ typedef UsesOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class UsesCommand implements CliCommand implements LeadingQuery {
+@:nullSafety(Strict) final class UsesCommand implements CliCommand implements LeadingQuery {
 
 	public function new() {}
 

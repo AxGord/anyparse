@@ -21,8 +21,7 @@ import anyparse.query.SymbolIndex;
  * the text before it. Two blocks that each open a doc stay report-only: an earlier one may be the orphan of a member
  * that moved, and merging would hand its text to this declaration.
  */
-@:nullSafety(Strict)
-final class FragmentedDocComment extends RuleBase {
+@:nullSafety(Strict) final class FragmentedDocComment extends RuleBase {
 
 	/**
 	 * The fragment that precedes the BLOCK TALLY in a message. Spelled once, but NOT used as a

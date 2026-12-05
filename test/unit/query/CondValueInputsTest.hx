@@ -8,8 +8,7 @@ import anyparse.query.GrammarPlugin.RefShape;
  * `evaluateFacts` answers (true, false, or null for a condition it does not decide). The table was recorded from the
  * hand-written reader before the generated one replaced it, so a row is the reader's contract, not a re-derivation.
  */
-@:nullSafety(Strict)
-final class CondValueInputsTest extends Test {
+@:nullSafety(Strict) final class CondValueInputsTest extends Test {
 
 	/** The Haxe grammar, whose condition reader every row goes through. */
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();

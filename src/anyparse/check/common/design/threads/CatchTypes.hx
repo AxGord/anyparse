@@ -12,8 +12,7 @@ import anyparse.query.SymbolIndex;
  * (`SubtypeGraph.isSubtype`), both names declared once. A thrown value of no
  * known type — a raising call, a `throw` of anything but a string literal or a `new` — is caught by a catch-all only.
  */
-@:nullSafety(Strict)
-final class CatchTypes {
+@:nullSafety(Strict) final class CatchTypes {
 
 	/** The written type of a string literal's value. */
 	private static final STRING_TYPE: String = 'String';

@@ -26,8 +26,7 @@ private typedef Host = {
  * unless it parses to one node of the expected kind covering the whole text, not a regrouping of its parts; the kind lists
  * here name the node each construct projects as.
  */
-@:nullSafety(Strict)
-final class HaxeParseBack {
+@:nullSafety(Strict) final class HaxeParseBack {
 
 	private final _plugin: GrammarPlugin;
 

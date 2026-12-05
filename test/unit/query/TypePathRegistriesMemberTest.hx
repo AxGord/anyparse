@@ -10,8 +10,7 @@ using StringTools;
  * The JSON half of a registry that names members: `TypePathRegistries.memberRecords` reads a record as its `members` layout
  * declares, decoding each string and keeping where its code units sit in the document; `MoveDeclaration` carries the layout.
  */
-@:nullSafety(Strict)
-final class TypePathRegistriesMemberTest extends Test {
+@:nullSafety(Strict) final class TypePathRegistriesMemberTest extends Test {
 
 	private static final LAYOUT: MemberKeys = {
 		records: 'arms',

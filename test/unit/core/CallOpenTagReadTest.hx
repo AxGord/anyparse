@@ -14,8 +14,7 @@ using StringTools;
  * Whether an operand is a call is read off the tag of its call's open
  * leaf, which the call writer names; never off the bytes before a `(`.
  */
-@:nullSafety(Strict)
-class CallOpenTagReadTest extends Test {
+@:nullSafety(Strict) class CallOpenTagReadTest extends Test {
 
 	/** A name followed by a leaf tagged as a call's open is a call; the same `(` untagged (a keyword's or a group's paren) is not. */
 	@:pin('control')

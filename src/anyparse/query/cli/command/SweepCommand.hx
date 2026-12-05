@@ -41,8 +41,7 @@ typedef SweepFixtureMove = { var key: String; var line: String; };
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class SweepCommand implements CliCommand {
+@:nullSafety(Strict) final class SweepCommand implements CliCommand {
 
 	public function new() {}
 

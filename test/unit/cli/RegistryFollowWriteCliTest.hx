@@ -16,8 +16,7 @@ import sys.io.File;
 /**
  * Every write op carries the registry fragments of the members it rewrote, from the texts it held, inside the run's write journal.
  */
-@:nullSafety(Strict)
-class RegistryFollowWriteCliTest extends Test {
+@:nullSafety(Strict) class RegistryFollowWriteCliTest extends Test {
 
 	private static final CONFIG: String = '{"move":{"scope":["src"],"registries":[{"file":"arms","keys":["arms.type"],"byPackage":true,'
 		+ '"members":{"records":"arms","name":"name","type":"type","member":"method","kind":"kind",'

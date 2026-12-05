@@ -7,6 +7,4 @@ package unit.miniblockstrict;
  * the strict pilot self-contained (no cross-package coupling with the
  * permissive-sep pilot it parallels).
  */
-@:re('[a-z][a-z0-9]*')
-@:rawString
-abstract MiniAtomLitStrict(String) from String to String {}
+@:re('[a-z][a-z0-9]*') @:rawString abstract MiniAtomLitStrict(String) from String to String {}

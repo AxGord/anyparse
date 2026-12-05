@@ -50,8 +50,7 @@ private typedef LocatedFrom = { located: LocateResult, base: Int };
  * through the same `RefactorSupport.canonicalize` finalize as every
  * writer-emit op — writer-formatted, re-parse-validated and canonical-gated.
  */
-@:nullSafety(Strict)
-final class Patch {
+@:nullSafety(Strict) final class Patch {
 
 	/**
 	 * Replace the unique occurrence of `oldText` inside the node addressed by

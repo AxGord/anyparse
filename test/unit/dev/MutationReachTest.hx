@@ -7,8 +7,7 @@ import dev.MutationReach;
  * a reason per member no switch stands for), and the record the composed build's placements and the recorder's rows
  * make of them. Nothing a commit changed is silently absent from either.
  */
-@:nullSafety(Strict)
-final class MutationReachTest extends Test {
+@:nullSafety(Strict) final class MutationReachTest extends Test {
 
 	/** Two types of one module, each with a method `f`, and a field `x`. */
 	private static final TWO_TYPES: String = 'package a;\n\nclass B {\n\n\tvar x: Int = 0;\n\n\tpublic function f(): Int {\n\t\treturn 1;\n'

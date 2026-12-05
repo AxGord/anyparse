@@ -13,8 +13,7 @@ using StringTools;
  * `TernarySimpleLayout.head`). `break`, the default of both, keeps the ladder. `wrapping.ternarySimpleBranchesMaxWeight`
  * above zero replaces the plain-operand test with a cap on the two branches' summed layout weights.
  */
-@:nullSafety(Strict)
-final class HxTernarySimpleBranchesOneLineTest extends Test {
+@:nullSafety(Strict) final class HxTernarySimpleBranchesOneLineTest extends Test {
 
 	/** Both keys at `oneLine`. */
 	private static final ON: String = config('oneLine', 'oneLine');

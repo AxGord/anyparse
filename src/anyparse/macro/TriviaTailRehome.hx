@@ -48,8 +48,7 @@ private enum AltTail {
  * hold at its end": a `@:pin('g') // c` metadata holds `// c` in its call's close slot, not as the list element's
  * trailing comment.
  */
-@:access(anyparse.macro.TriviaTypeSynth)
-final class TriviaTailRehome {
+@:access(anyparse.macro.TriviaTypeSynth) final class TriviaTailRehome {
 
 	/** The synth module's class holding every `rehome_<T>`. */
 	public static inline final CLASS_NAME: String = 'TailComments';

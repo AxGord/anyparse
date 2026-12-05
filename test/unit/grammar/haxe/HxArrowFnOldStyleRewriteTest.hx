@@ -19,8 +19,7 @@ import utest.Assert;
  * rule. Closes corpus fixtures `issue_56_arrow_functions` and
  * `issue_92_detect_function_style`.
  */
-@:nullSafety(Strict)
-class HxArrowFnOldStyleRewriteTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxArrowFnOldStyleRewriteTest extends HxTestHelpers {
 
 	// ---- Direct rewrite unit tests ----
 

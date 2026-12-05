@@ -18,8 +18,7 @@ using StringTools;
  * source resolves to one past the last character, a negative offset to
  * `1:1`.
  */
-@:nullSafety(Strict)
-final class LineIndex {
+@:nullSafety(Strict) final class LineIndex {
 
 	private final _sourceLength: Int;
 	private final _lineStarts: Array<Int>;

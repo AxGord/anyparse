@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.lit.HxIdentLit;
  * stays glued: the gate is the BODY's shape, asked at runtime (`LoopBodyShape.isIfWithElse`), which `forBody: next` cannot
  * express. It is not the `ifElseLadder` of `HxIfStmt`, which asks about the `if` being placed and is not widened to loops.
  */
-@:peg
-typedef HxForStmt = {
+@:peg typedef HxForStmt = {
 
 	@:lead('(')
 	@:fmt(condWrap('conditionWrap'))

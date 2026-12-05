@@ -22,8 +22,7 @@ import utest.Test;
  *    taken verbatim from a client project
  *    `video/GpuInlinePipeline.hx:48`.
  */
-@:nullSafety(Strict)
-final class HxExprStmtTerminatorSliceTest extends Test {
+@:nullSafety(Strict) final class HxExprStmtTerminatorSliceTest extends Test {
 
 	public function new(): Void {
 		super();

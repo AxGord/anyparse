@@ -11,8 +11,7 @@ package anyparse.runtime;
  * directly. The class exists in Phase 1 as part of the stable API
  * surface that generated Tolerant-mode code will emit in later phases.
  */
-@:nullSafety(Strict)
-final class Node<T> {
+@:nullSafety(Strict) final class Node<T> {
 
 	public final value: T;
 	public final span: Span;

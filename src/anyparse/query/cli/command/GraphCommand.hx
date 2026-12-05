@@ -68,8 +68,7 @@ typedef GraphRequest = {
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class GraphCommand implements CliCommand {
+@:nullSafety(Strict) final class GraphCommand implements CliCommand {
 
 	private static inline final DEFAULT_RADIUS: Int = 1;
 	private static final COMMAND: String = 'graph';

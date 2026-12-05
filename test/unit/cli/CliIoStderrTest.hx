@@ -11,8 +11,7 @@ import haxe.Exception;
  * land inside a different place. A `stderr` that wrote through `Sys.stderr()` again would lose the first write's retry
  * (the exception escapes) and fail the exact-bytes assertion.
  */
-@:nullSafety(Strict)
-class CliIoStderrTest extends Test {
+@:nullSafety(Strict) class CliIoStderrTest extends Test {
 
 	public function testStderrRetriesABlockedWriteAndContinuesAShortOne(): Void {
 		#if nodejs

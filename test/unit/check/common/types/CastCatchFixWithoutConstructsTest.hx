@@ -9,8 +9,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The fixes that write a cast or a catch head ask the grammar's `Constructs` for it; a grammar that builds none gets no
  * edit from them instead of syntax the rule spelled itself.
  */
-@:nullSafety(Strict)
-class CastCatchFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class CastCatchFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

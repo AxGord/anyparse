@@ -16,8 +16,7 @@ import sys.io.File;
  * and are kept.
  * A call whose config runs a compiler oracle is outside that promise: the generation holds it takes last until the batch exits.
  */
-@:nullSafety(Strict)
-final class BatchRun {
+@:nullSafety(Strict) final class BatchRun {
 
 	/** The argv head that selects this entry instead of a command. */
 	public static final FLAG: String = '--batch';

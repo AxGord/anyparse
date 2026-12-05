@@ -29,8 +29,7 @@ typedef SkipMark = { final from: Int; final to: Int; final role: SkipMarkRole; }
  * run is still open at its end, or the input ends — is NOT skipped: `closeAt` answers the position it was given and
  * the generated parser reads the body element by element, exactly as a full parse would.
  */
-@:nullSafety(Strict)
-final class BodySkip {
+@:nullSafety(Strict) final class BodySkip {
 
 	/** Non-code regions of the input, `[from, to)`, in source order. */
 	private final _gaps: Array<Span>;

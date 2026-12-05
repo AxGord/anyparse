@@ -82,8 +82,7 @@ typedef OrderSeams = {
  * comparison is read as total, which holds for the integer operands an integer expression
  * shares with its guard (a `null` operand fails the expression too).
  */
-@:nullSafety(Strict)
-final class OrderGuards {
+@:nullSafety(Strict) final class OrderGuards {
 
 	/** The seams the guard reading needs; a grammar naming no ordered comparison proves constants alone. */
 	public static function seamsOf(shape: RefShape): OrderSeams {

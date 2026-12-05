@@ -48,8 +48,7 @@ private typedef Seams = {
  * Grammar-agnostic: a grammar with no abstract-like declaration kind, or with neither an
  * enum-abstract meta name nor declaration-prefix keywords, gets an empty answer.
  */
-@:nullSafety(Strict)
-final class EnumAbstractForms {
+@:nullSafety(Strict) final class EnumAbstractForms {
 
 	/** Whether `span` starts one of `valueStarts` — the exemption test the member rules share. */
 	public static inline function isValue(span: Null<Span>, starts: Array<Int>): Bool {

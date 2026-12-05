@@ -41,8 +41,7 @@ private typedef AccessDoor = {
  * resolves. Not known counts as the `using` taking part, the direction a fix deleting or moving the statement must err
  * in. The source is parsed and typed on the first offset asked, once.
  */
-@:nullSafety(Strict)
-final class UsingSites {
+@:nullSafety(Strict) final class UsingSites {
 
 	/** The once-built door, empty until the first offset is asked. */
 	private final _door: Array<AccessDoor> = [];

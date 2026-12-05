@@ -13,8 +13,7 @@ using Lambda;
  * comparing two versions (`GraphDiff`) lists its changed nodes after the count line and marks each edge line `+` added,
  * `-` removed, `~` changed (with its earlier weight) or a blank.
  */
-@:nullSafety(Strict)
-final class GraphText {
+@:nullSafety(Strict) final class GraphText {
 
 	/** The report of `graph`, every line ending in a line break. */
 	public static function write(graph: CodeGraph): String {

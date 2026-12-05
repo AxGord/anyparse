@@ -5,8 +5,7 @@ import devkit.ExecLedger;
 import devkit.Summary.Step;
 
 /** A gate's rows are filed under the real branches of `SliceGate.GATE_BRANCHES`, not under the last earlier row with a lease. */
-@:nullSafety(Strict)
-final class GateLedgerBranchTest extends Test {
+@:nullSafety(Strict) final class GateLedgerBranchTest extends Test {
 
 	@:pin('control')
 	@:killer('M-EXECLEDGER-GATE-BRANCHES')

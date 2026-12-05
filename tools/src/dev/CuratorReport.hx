@@ -138,8 +138,7 @@ typedef CuratorSummary = {
  * every agent priced at `TokenReport.PRICES`, the bands of the `slice-pipeline` model table, the table's commits in git, the
  * review findings from the workers' transcripts. It counts and flags mechanically; judging a flag is a person's or an agent's job.
  */
-@:nullSafety(Strict)
-final class CuratorReport {
+@:nullSafety(Strict) final class CuratorReport {
 
 	public static inline final USAGE: String = 'usage: dev curator-report [--since <rev> | --lands <n>] [--until <rev>] [--slots <n>] [--json] '
 		+ '[--ledger <file>] [--state <dir>] [--queue <file>] [--project <dir>] [--repo <tree>]';

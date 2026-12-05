@@ -17,8 +17,7 @@ using StringTools;
  * The shape is the one `tools/battery.sh`'s cross-config arm carried in its baseline (`MemberReachTest.hx`,
  * `TriviaPairConverters.hx`) under the vendored Pony config; the configs here keep only the keys that reach it.
  */
-@:nullSafety(Strict)
-final class HxComprehensionAllmanFixedPointTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionAllmanFixedPointTest extends Test {
 
 	/** `maxLineLength` of every config here. */
 	private static inline final LIMIT: Int = 140;

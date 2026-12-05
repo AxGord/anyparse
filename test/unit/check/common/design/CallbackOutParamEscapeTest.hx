@@ -8,8 +8,7 @@ import anyparse.query.GrammarPlugin;
  * The `callback-out-param` check stays silent for a callback the callee stores or hands on: the call is not an out-parameter,
  * the result does not exist when the call returns.
  */
-@:nullSafety(Strict)
-final class CallbackOutParamEscapeTest extends Test {
+@:nullSafety(Strict) final class CallbackOutParamEscapeTest extends Test {
 
 	private static final USER_VOID: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
 		+ '\t\tvar answer:Null<Bool> = null;\n\t\tfinal w:Waiter = new Waiter();\n'

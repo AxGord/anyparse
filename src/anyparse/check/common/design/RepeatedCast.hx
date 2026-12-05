@@ -110,8 +110,7 @@ private typedef Scan = {
  * cast valid, a loop, a `try`, or code that does anything. Otherwise the finding stays report-only: so it does when the type
  * suggests no value name (`StdTypes.valueNameOf`). The name is suffixed when any name in the file already uses it.
  */
-@:nullSafety(Strict)
-final class RepeatedCast extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed {
+@:nullSafety(Strict) final class RepeatedCast extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'repeated-cast';
 	private static inline final DEFAULT_MIN_CHECKED: Int = 2;

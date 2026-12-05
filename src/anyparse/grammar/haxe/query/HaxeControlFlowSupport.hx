@@ -19,8 +19,7 @@ import anyparse.query.ControlFlow.ControlFlowSupport;
  * `VoidReturnStmt` (a bare `return;`) or `ThrowStmt`, or the dedicated `BreakStmt` / `ContinueStmt`
  * keyword statements.
  */
-@:nullSafety(Strict)
-final class HaxeControlFlowSupport implements ControlFlowSupport {
+@:nullSafety(Strict) final class HaxeControlFlowSupport implements ControlFlowSupport {
 
 	private static final BLOCK_KINDS: Array<String> = ['BlockBody', 'BlockStmt', 'BlockExpr', CondBranchProjection.COND_BRANCH_KIND];
 	private static final EMPTY_FLAG_KINDS: Array<String> = ['BlockStmt'];

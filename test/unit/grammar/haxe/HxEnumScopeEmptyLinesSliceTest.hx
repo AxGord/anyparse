@@ -22,8 +22,7 @@ import utest.Test;
  * decl with the transient `_inEnumAbstract` context and reads
  * `enumAbstractBeginType` / `enumAbstractEndType`.
  */
-@:nullSafety(Strict)
-class HxEnumScopeEmptyLinesSliceTest extends Test {
+@:nullSafety(Strict) class HxEnumScopeEmptyLinesSliceTest extends Test {
 
 	private static final CLASS_BEGIN_END: String = '{"emptyLines":{"classEmptyLines":{"beginType":1,"endType":1}}}';
 

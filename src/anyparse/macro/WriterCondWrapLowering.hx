@@ -28,8 +28,7 @@ using anyparse.macro.MetaInspect;
  * statics here and why the call sites in `WriterLowering` did not move —
  * a wildcard import plus the class-level `@:access` reaches them unqualified.
  */
-@:access(anyparse.macro.WriterLoweringSupport)
-final class WriterCondWrapLowering {
+@:access(anyparse.macro.WriterLoweringSupport) final class WriterCondWrapLowering {
 
 	/**
 	 * ω-condwrap-forstmt: scan a struct's children for a span-mode condWrap

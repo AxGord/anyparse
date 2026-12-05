@@ -133,8 +133,7 @@ private typedef Match = {
  * statement, at that statement's indentation. Needs `localDeclKinds`, `exprStatementKind`,
  * `assignKind` and `controlFlowSupport` (any unset makes the check a no-op).
  */
-@:nullSafety(Strict)
-final class NarrowLocalScope extends RuleBase {
+@:nullSafety(Strict) final class NarrowLocalScope extends RuleBase {
 
 	/** The rule id, reported on every finding and accepted by `--rule`. */
 	private static inline final RULE_ID: String = 'narrow-local-scope';

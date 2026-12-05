@@ -18,8 +18,7 @@ enum abstract TestPolicy(String) from String to String {
 }
 
 /** Nested section to test recursive ByName parsing. */
-@:peg
-typedef TestNested = {
+@:peg typedef TestNested = {
 
 	var kind: String;
 
@@ -34,10 +33,7 @@ typedef TestNested = {
  * `ratio`, `enabled`), a required enum-abstract string (`policy`),
  * and a required nested struct (`nested`).
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef TestConfig = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef TestConfig = {
 
 	var name: String;
 	var count: Int;
@@ -59,8 +55,7 @@ typedef TestConfig = {
 };
 
 @:build(anyparse.macro.Build.buildParser(unit.grammar.JsonTypedFixtures.TestConfig))
-@:nullSafety(Strict)
-class TestConfigParser {
+@:nullSafety(Strict) class TestConfigParser {
 
 	private function new() {}
 

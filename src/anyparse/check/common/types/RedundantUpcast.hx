@@ -29,8 +29,7 @@ import anyparse.query.SymbolIndex;
  * `fix` unwraps the cast to its operand (`cast(x, T)` -> `x`) — the flagged operand is always a plain
  * identifier, so no reparenthesisation is needed; the finding stays `Info` and the unwrap runs under `--fix`.
  */
-@:nullSafety(Strict)
-final class RedundantUpcast extends RuleBase {
+@:nullSafety(Strict) final class RedundantUpcast extends RuleBase {
 
 	public function new() {
 		super('redundant-upcast', 'a checked cast whose operand type is already a subtype of the target', RuleCategory.Types);

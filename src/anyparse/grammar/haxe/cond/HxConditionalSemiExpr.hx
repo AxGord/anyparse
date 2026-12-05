@@ -38,8 +38,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * name; wrapping that field in an else-clause typedef would rename those slots and change the
  * layout of every already-parsing conditional expression.
  */
-@:peg
-typedef HxConditionalSemiExpr = {
+@:peg typedef HxConditionalSemiExpr = {
 
 	@:kw('#if')
 	var cond: HxPpCondLit;

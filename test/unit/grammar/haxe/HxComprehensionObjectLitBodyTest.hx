@@ -10,8 +10,7 @@ import utest.Test;
  * field: the `Ignore` mode the comprehension's reflow frame selects writes it inline, the `onePerLine` fallback outside
  * the frame keeps the literal open around it, so the frame's reach shows though source lines are no signal.
  */
-@:nullSafety(Strict)
-final class HxComprehensionObjectLitBodyTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionObjectLitBodyTest extends Test {
 
 	/** The first field name of the wide literal. */
 	private static inline final NAME_A: String = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

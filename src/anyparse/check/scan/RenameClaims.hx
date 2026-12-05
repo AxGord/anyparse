@@ -37,8 +37,7 @@ private typedef MemberClaim = { final owner: String; final newName: String; };
  * Deferral is not refusal: the loser re-fires on a later pass or run and is judged against sources
  * that finally hold the name, where it is either allowed or refused for the real reason.
  */
-@:nullSafety(Strict)
-final class RenameClaims {
+@:nullSafety(Strict) final class RenameClaims {
 
 	/** The snapshot `_claims` was decided against; a different one retires them all. */
 	private var _index: Null<SymbolIndex> = null;

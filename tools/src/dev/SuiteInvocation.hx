@@ -3,10 +3,7 @@ package dev;
 import anyparse.grammar.json.JValue;
 
 /** One invocation of a parity suite or a probe kit: its arguments, its files, and for a kit its compile check and expectation. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef SuiteInvocation = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef SuiteInvocation = {
 
 	var name: String;
 

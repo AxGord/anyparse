@@ -34,8 +34,7 @@ typedef QueueLine = {
  * into `QueueLine`s. The project has no YAML grammar; this reads only the shape the queue tools write — a two-space `- id:` entry,
  * four-space `key: value` fields, a `|-` block for `text`, a flow list for `touches` / `after`, `- from:` entries for `notes`.
  */
-@:nullSafety(Strict)
-final class QueueFile {
+@:nullSafety(Strict) final class QueueFile {
 
 	private static final ENTRY: String = '  - id: ';
 	private static final FIELD: EReg = ~/^    ([a-z_]+):(.*)$/;

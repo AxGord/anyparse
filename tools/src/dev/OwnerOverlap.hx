@@ -94,8 +94,7 @@ typedef Census = {
  * (`Type`, `Type.member`, either with one `*` at an end for any text, or a bare `*` in the owner column) for independent
  * implementations that repeat a question on purpose; a row without a reason is refused.
  */
-@:nullSafety(Strict)
-final class OwnerOverlap {
+@:nullSafety(Strict) final class OwnerOverlap {
 
 	public static inline final USAGE: String = 'usage: dev owner-overlap <repo-root> [<dir>...] [--similarity F] [--top N]'
 		+ ' [--min-terms N] [--interface-width N] [--allow FILE]';

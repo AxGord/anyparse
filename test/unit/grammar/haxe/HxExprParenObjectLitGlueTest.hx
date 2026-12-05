@@ -18,8 +18,7 @@ import utest.Test;
  * array-literal inner (no depth-1 `:`) that glued on every config already. A real ternary - `?` AND `:` at depth 1 -
  * still opens the paren under the fillLine config, which is what fails first if the predicate is over-broadened.
  */
-@:nullSafety(Strict)
-final class HxExprParenObjectLitGlueTest extends Test {
+@:nullSafety(Strict) final class HxExprParenObjectLitGlueTest extends Test {
 
 	/** project-shaped config: tab indent, `maxLineLength` 140, packed-or-one-per-line collections, fillLine `expressionWrapping`. */
 	private static final FILL_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'

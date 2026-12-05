@@ -35,9 +35,7 @@ using Lambda;
  * `memberGroupOf`, `constructorGroupOf`, `isAllWhitespace`) — a hub set, not a dependency this split could
  * take with it. The edit accumulator is `ScopeFiles.editsFor`, the line scan `Strings.lineStart`.
  */
-@:access(anyparse.query.MoveMember)
-@:nullSafety(Strict)
-final class MoveScaffold {
+@:access(anyparse.query.MoveMember) @:nullSafety(Strict) final class MoveScaffold {
 
 	/** The value named `name`, as the grammar reads it. */
 	public static inline function nameOf(build: Constructs, name: String): Null<Built> {

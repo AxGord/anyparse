@@ -74,8 +74,7 @@ typedef RiddenReading = { arms: Int, verbose: Null<ProcessRun>, configuration: N
  * Another probe's hook may ride the compile (`ProbeRider`), which then answers both (`readRidden`); a build a run already
  * holds that way (`OracleRunMemo.builds`) is not compiled again.
  */
-@:nullSafety(Strict)
-final class ReachDefinesProbe {
+@:nullSafety(Strict) final class ReachDefinesProbe {
 
 	/** Spawn buffer, in bytes: `-v` names every parsed module. */
 	public static inline final BUFFER: Int = 256 * 1024 * 1024;

@@ -17,8 +17,7 @@ import utest.Test;
  * `opt.anonTypeLeftCurly == BracePlacement.Next` reaches `WrapList.emit`
  * and bypasses the cascade.
  */
-@:nullSafety(Strict)
-class HxTypedefAnonForceMultiTest extends Test {
+@:nullSafety(Strict) class HxTypedefAnonForceMultiTest extends Test {
 
 	public function new(): Void {
 		super();

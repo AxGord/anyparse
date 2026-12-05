@@ -11,8 +11,7 @@ using StringTools;
  * `HxTypedOptionsRewrite` leaves a call whose loaded options are the subject of the test — read only by field — on its JSON
  * document and names its method, rewrites a call whose options reach a writer, and writes a `{}` document as the bare baseline.
  */
-@:nullSafety(Strict)
-final class HxTypedOptionsLoaderSubjectTest extends Test {
+@:nullSafety(Strict) final class HxTypedOptionsLoaderSubjectTest extends Test {
 
 	private static final KIT: String = 'unit.grammar.haxe.HxWriteOptionsKit';
 	private static final DOC: String = '\'{"emptyLines": {"afterPackage": 2}}\'';

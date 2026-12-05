@@ -11,8 +11,7 @@ import utest.Test;
  * `} : {` under `close`, and under `full` also keeps `cond ? {` on the condition's line while it fits, falling back to
  * `close` when it does not (`BinaryChainEmit.blockSeamShape`). `none`, the default, keeps the cascade's shape.
  */
-@:nullSafety(Strict)
-final class HxTernaryBlockBranchGlueTest extends Test {
+@:nullSafety(Strict) final class HxTernaryBlockBranchGlueTest extends Test {
 
 	/** The key at its default value. */
 	private static final NONE: String = config('none');

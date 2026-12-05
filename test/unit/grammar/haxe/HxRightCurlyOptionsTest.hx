@@ -26,8 +26,7 @@ import utest.Test;
  * `lineEnds.rightCurly: before|both|after|none` (collapsed to 2 values —
  * see `HxFormatRightCurlyPolicy`).
  */
-@:nullSafety(Strict)
-class HxRightCurlyOptionsTest extends Test {
+@:nullSafety(Strict) class HxRightCurlyOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

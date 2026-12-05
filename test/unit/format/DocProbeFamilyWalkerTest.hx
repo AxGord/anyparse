@@ -45,8 +45,7 @@ import anyparse.format.wrap.WrapList;
 @:nullSafety(Strict)
 @:access(anyparse.format.wrap.BinaryChainEmit)
 @:access(anyparse.format.wrap.MethodChainEmit)
-@:access(anyparse.format.wrap.WrapList)
-final class DocProbeFamilyWalkerTest extends Test {
+@:access(anyparse.format.wrap.WrapList) final class DocProbeFamilyWalkerTest extends Test {
 
 	public function new(): Void {
 		super();

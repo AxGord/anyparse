@@ -11,8 +11,7 @@ import anyparse.query.SymbolIndex;
 /**
  * Shared fixture builders for the query-layer test suites.
  */
-@:nullSafety(Strict)
-final class QueryTestHelpers {
+@:nullSafety(Strict) final class QueryTestHelpers {
 
 	/**
 	 * Build a CallGraph over inline sources, one synthetic file per entry.

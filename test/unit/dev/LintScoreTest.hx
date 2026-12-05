@@ -18,8 +18,7 @@ using StringTools;
  * of one key are one hit plus duplicates, precision leaves `unknown` and unlabelled keys out, recall counts `real-long`
  * and `recall: true` entries, a lost recall entry is the run's exit status, and a score of nothing is no score.
  */
-@:nullSafety(Strict)
-class LintScoreTest extends Test {
+@:nullSafety(Strict) class LintScoreTest extends Test {
 
 	/** Three findings of one key are one key and two duplicates; each verdict counts its keys, a key no entry labels is unlabelled. */
 	@:pin('control')

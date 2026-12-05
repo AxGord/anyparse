@@ -21,8 +21,7 @@ import anyparse.runtime.Span;
  *
  * The source is never mutated; the caller decides whether to write the result.
  */
-@:nullSafety(Strict)
-final class SetComment {
+@:nullSafety(Strict) final class SetComment {
 
 	/**
 	 * Replace the comment at `line:col` (the `apq refs` column convention)

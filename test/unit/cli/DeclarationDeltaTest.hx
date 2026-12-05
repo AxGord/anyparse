@@ -10,8 +10,7 @@ using StringTools;
  * `DeclarationDelta.compare`: a file's change classed as layout, imports, a rename or declarations, and declarations
  * matched by name — an insertion in the middle changes no neighbour, an inserted record leaves every other matched.
  */
-@:nullSafety(Strict)
-class DeclarationDeltaTest extends Test {
+@:nullSafety(Strict) class DeclarationDeltaTest extends Test {
 
 	private static final BASE: String = 'package p;\n\nimport a.B;\n\nclass C {\n\tpublic function f(): Int {\n\t\treturn 1;\n\t}\n\n'
 		+ '\tpublic function g(): Int {\n\t\treturn 2;\n\t}\n\n\tpublic function h(): Int {\n\t\treturn 3;\n'

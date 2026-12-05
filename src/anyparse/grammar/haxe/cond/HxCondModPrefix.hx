@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.meta.HxMetadata;
  * `Meta` — `HxMetadata` carries its own `@:kw('#if')` ctor, so `Meta` first would route a
  * nested region through the metadata-only `HxCondDeclPrefix`.
  */
-@:peg
-enum HxCondModPrefix {
+@:peg enum HxCondModPrefix {
 
 	@:kw('public')
 	Public;

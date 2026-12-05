@@ -27,10 +27,7 @@ import anyparse.grammar.haxe.types.HxTypeParamDecl;
  * `@:trail('{')` on `HxDeclHead.ClassHead`, so the same header type
  * could serve a future production that does not open a body at all.
  */
-@:peg
-@:schema(anyparse.grammar.haxe.HaxeFormat)
-@:ws
-typedef HxClassDeclHead = {
+@:peg @:schema(anyparse.grammar.haxe.HaxeFormat) @:ws typedef HxClassDeclHead = {
 
 	@:kw('class')
 	var name: HxIdentLit;

@@ -19,8 +19,7 @@ using anyparse.util.Arrays;
  * exact reading answers on the same source, because the two rules are one engine and the exact
  * one must not widen.
  */
-@:access(anyparse.check.common.design.DuplicateCode)
-class DuplicateCodeRenamedCheckTest extends Test {
+@:access(anyparse.check.common.design.DuplicateCode) class DuplicateCodeRenamedCheckTest extends Test {
 
 	/**
 	 * THE discriminating fixture for the renaming: the copies differ only in what their parameters

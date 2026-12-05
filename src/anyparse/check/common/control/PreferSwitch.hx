@@ -50,8 +50,7 @@ import anyparse.query.SymbolIndex;
  * Contributes `ifStatementKinds` (unset → no-op) and reads everything else
  * through `SwitchChain.seamsOf`. No language-specific kinds are named here.
  */
-@:nullSafety(Strict)
-final class PreferSwitch extends RuleBase {
+@:nullSafety(Strict) final class PreferSwitch extends RuleBase {
 
 	/**
 	 * Appended after a branch body that does not end in one of `SELF_TERMINATING_ENDINGS`: the

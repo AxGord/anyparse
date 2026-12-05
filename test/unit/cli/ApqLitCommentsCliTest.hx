@@ -21,8 +21,7 @@ import anyparse.query.Cli;
  * the unit-level `Lit`/comment-lexer tests (none yet — the lexer is a
  * private static helper in `Cli.hx`; happy path verified manually).
  */
-@:nullSafety(Strict)
-class ApqLitCommentsCliTest extends Test {
+@:nullSafety(Strict) class ApqLitCommentsCliTest extends Test {
 
 	// --- --include-comments: AST + comment hits ---
 

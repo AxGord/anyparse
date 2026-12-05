@@ -91,8 +91,7 @@ typedef SwitchArms = {
  * (`IfExpressionChain.spanText`); with none passed, every emitter yields the plain verbatim
  * slice and the built text is byte-identical to the first pass.
  */
-@:nullSafety(Strict)
-final class AssignmentTreeHoist {
+@:nullSafety(Strict) final class AssignmentTreeHoist {
 
 	/**
 	 * Bundle the kinds the recursion reads from `shape`, or null when a required kind is unset

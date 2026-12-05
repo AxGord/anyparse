@@ -14,8 +14,7 @@ import utest.Test;
  * The fixture has three exact boundaries, all measured on the same source:
  * the flat line is 51 columns, the packed continuation line is 34.
  */
-@:nullSafety(Strict)
-class HxPackedOrOnePerLineTest extends Test {
+@:nullSafety(Strict) class HxPackedOrOnePerLineTest extends Test {
 
 	private static final SRC: String = 'class C {\n\tfunction f():Void {\n\t\tfinal v:Dynamic = {aaa: 1, bbb: 2, ccc: 3};\n\t}\n}';
 

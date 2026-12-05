@@ -7,8 +7,7 @@ using anyparse.util.Groups;
  * repeats. Each helper is marked `@:preferHelper`, so the `prefer-helper` rule finds every inlined copy of its body and
  * offers this call instead. This package imports nothing from `anyparse.*`, and it holds no state.
  */
-@:nullSafety(Strict)
-final class Groups {
+@:nullSafety(Strict) final class Groups {
 
 	/** Append `v` to the group `m` keeps under `k`, starting the group when `k` has none. */
 	@:preferHelper

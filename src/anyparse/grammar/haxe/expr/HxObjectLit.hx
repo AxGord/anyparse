@@ -40,8 +40,7 @@ package anyparse.grammar.haxe.expr;
  * the open-side inner pad is dropped (`u -> {email: v }`) unless `opt.objectLiteralArrowBodyOpenPad`
  * (default on; `objectLiteralBraces.arrowBodyOpenPad`) keeps it, so both braces pad alike.
  */
-@:peg
-typedef HxObjectLit = {
+@:peg typedef HxObjectLit = {
 
 	/**
 	 * Under `opt.objectLiteralArrowBodyReflow` (`objectLiteralBraces.arrowBodyReflow`, default off for fork parity) a

@@ -13,8 +13,7 @@ import anyparse.check.common.members.ModuleTypeOrder;
  * themselves; a move across a region's boundary, or a gap holding anything but whitespace,
  * withholds the fix and keeps the finding with its reason.
  */
-@:nullSafety(Strict)
-final class ModuleTypeOrderTest extends Test {
+@:nullSafety(Strict) final class ModuleTypeOrderTest extends Test {
 
 	private static inline final MAIN_FIRST: String = '{"rules":{"module-type-order":{"mainType":"first"}}}';
 	private static inline final MAIN_ANY: String = '{"rules":{"module-type-order":{"mainType":"any"}}}';

@@ -4,10 +4,7 @@ package dev;
  * One written scoring bucket (`LintScore.LintScoreBucket`): its counts, the matched keys per verdict, and the precision
  * and recall — `null` over a zero denominator.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LintScoreBucketRecord = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LintScoreBucketRecord = {
 
 	var family: String;
 	var findings: Int;

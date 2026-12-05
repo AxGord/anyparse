@@ -11,8 +11,7 @@ import anyparse.query.StringFold.StringFoldSupport;
  * scan sees it: the string argument is an inert literal to both. A check that deletes or renames a
  * binding must therefore read a carrier's RAW text for the name.
  */
-@:nullSafety(Strict)
-final class NativeCodeScan {
+@:nullSafety(Strict) final class NativeCodeScan {
 
 	/** The receiver the `NATIVE_SYNTAX_MEMBERS` hang off (`js.Syntax`, `python.Syntax`, `php.Syntax`, …). */
 	private static final SYNTAX_RECEIVER: String = 'Syntax';

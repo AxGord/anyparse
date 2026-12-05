@@ -25,8 +25,7 @@ import utest.Test;
  * `typeParamOpen=After` + `typeParamClose=Before` to produce
  * `Array< {key:Int} >`.
  */
-@:nullSafety(Strict)
-final class HxTypeParamSpacingOptionsTest extends Test {
+@:nullSafety(Strict) final class HxTypeParamSpacingOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

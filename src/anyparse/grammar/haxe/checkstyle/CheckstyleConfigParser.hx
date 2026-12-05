@@ -14,5 +14,4 @@ package anyparse.grammar.haxe.checkstyle;
  * fall back to their defaults.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.checkstyle.CheckstyleConfig))
-@:nullSafety(Strict)
-class CheckstyleConfigParser {}
+@:nullSafety(Strict) class CheckstyleConfigParser {}

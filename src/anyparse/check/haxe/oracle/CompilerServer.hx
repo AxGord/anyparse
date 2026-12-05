@@ -97,8 +97,7 @@ typedef ConnectResult = { var status: Null<Int>; var output: String; }
  * unavailable (null) and the cold oracle answers, so the class type-checks everywhere
  * while only the nodejs path runs.
  */
-@:nullSafety(Strict)
-final class CompilerServer {
+@:nullSafety(Strict) final class CompilerServer {
 
 	/** How many whole bring-ups (spawn, then warm) a server is given before the caller gets none. */
 	public static inline final MAX_PORT_ATTEMPTS: Int = 8;

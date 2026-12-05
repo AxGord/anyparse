@@ -3,8 +3,7 @@ package unit.dev;
 import dev.QueueFile;
 
 /** `QueueFile`: the queue file's `tasks:` list read into lines, over a fixture in the shape the queue tools write. */
-@:nullSafety(Strict)
-final class QueueFileTest extends Test {
+@:nullSafety(Strict) final class QueueFileTest extends Test {
 
 	private static final QUEUE: String = [
 		'header: not a task',

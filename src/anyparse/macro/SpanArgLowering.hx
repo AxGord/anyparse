@@ -23,8 +23,7 @@ import haxe.macro.ExprTools;
  * `import anyparse.macro.SpanArgLowering.*;` plus a class-level
  * `@:access`, so the move rewrote no call site.
  */
-@:access(anyparse.macro.ParseDispatchLowering)
-final class SpanArgLowering {
+@:access(anyparse.macro.ParseDispatchLowering) final class SpanArgLowering {
 
 	/**
 	 * ω-span-mode-inast — when `ctx.spans=true`, walk the rule body Expr

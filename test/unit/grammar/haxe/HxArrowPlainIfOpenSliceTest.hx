@@ -15,8 +15,7 @@ import utest.Test;
  * bodies (no `if`), `{}`-block if-bodies, and if-ELSE bodies. Identifiers are
  * fully synthetic and bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-final class HxArrowPlainIfOpenSliceTest extends Test {
+@:nullSafety(Strict) final class HxArrowPlainIfOpenSliceTest extends Test {
 
 	private static final CFG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": '

@@ -27,9 +27,7 @@ private typedef AstSelection = { final tree: QueryNode; final matches: Array<Que
  * `@:access`; the `Sys.print` rendering wiring and the CLI's own `--doc`/`--source` flag gating are
  * covered by manual e2e.
  */
-@:access(anyparse.query.Cli)
-@:nullSafety(Strict)
-class ApqSourceSelectTest extends Test {
+@:access(anyparse.query.Cli) @:nullSafety(Strict) class ApqSourceSelectTest extends Test {
 
 	private static final SRC: String = 'class C {\n\tfunction a(): Void {}\n\tfunction foo(x: Int): Int {\n\t\treturn x + 1;\n\t}\n}';
 

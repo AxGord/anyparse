@@ -77,8 +77,7 @@ private enum InlineMethodPrep {
  * `apq refs` PRINTS them (1-based), identical to
  * `Inline` / `RemoveParam`.
  */
-@:nullSafety(Strict)
-final class InlineMethod {
+@:nullSafety(Strict) final class InlineMethod {
 
 	/** The file name a caller passing none is indexed under — a source with no path on disk. */
 	private static inline final UNNAMED_FILE: String = 'Source.hx';

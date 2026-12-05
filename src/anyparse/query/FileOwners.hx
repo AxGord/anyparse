@@ -5,10 +5,7 @@ package anyparse.query;
  * the distinct words of its code, from which the scope's mention counts are folded (`OwnerIndex.fromOutlines`). A file
  * that did not parse holds neither. Stored per file (`ProjectOutlines`).
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef FileOwners = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef FileOwners = {
 	var file: String;
 	var parsed: Bool;
 	var entries: Array<OutlineEntry>;

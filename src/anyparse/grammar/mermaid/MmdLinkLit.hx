@@ -5,6 +5,4 @@ package anyparse.grammar.mermaid;
  * dotted (`-.-`, `-.->`, `-..->`), any of them with a start head (`<-->`, `x--x`, `o--o`), or the
  * invisible `~~~`. The spelling IS the value: stroke, heads and length are read off it.
  */
-@:re('[xo<]?(?:-{2,}[-xo>]|={2,}[=xo>]|-?\\.+-[xo>]?)|~{3,}')
-@:rawString
-abstract MmdLinkLit(String) from String to String {}
+@:re('[xo<]?(?:-{2,}[-xo>]|={2,}[=xo>]|-?\\.+-[xo>]?)|~{3,}') @:rawString abstract MmdLinkLit(String) from String to String {}

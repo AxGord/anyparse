@@ -27,8 +27,7 @@ import utest.Test;
  * `maxLineLength` 140, the real project values. A bare fixture on compiled
  * defaults measures against a different limit and does not reproduce.
  */
-@:nullSafety(Strict)
-final class HxDeclInitMultilineStringCuddleTest extends Test {
+@:nullSafety(Strict) final class HxDeclInitMultilineStringCuddleTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.lineWidth = 140);
 

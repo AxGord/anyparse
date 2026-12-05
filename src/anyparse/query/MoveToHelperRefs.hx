@@ -80,10 +80,7 @@ private typedef MovedScan = {
  * moved bodies and the source's bare callers, `MoveMemberReceivers` for receiver-qualified callers across the scope —
  * and never off the text. See `MoveToHelper` for the rules they implement.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.MoveMember)
-@:access(anyparse.query.DependencyCarry)
-final class MoveToHelperRefs {
+@:nullSafety(Strict) @:access(anyparse.query.MoveMember) @:access(anyparse.query.DependencyCarry) final class MoveToHelperRefs {
 
 	/** What a bare name may mean with nothing in scope binding it: the ambient `trace`, and the pattern wildcard `_`. */
 	private static final AMBIENT_VALUES: Array<String> = ['trace', '_'];

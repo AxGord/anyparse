@@ -8,8 +8,7 @@ import anyparse.grammar.haxe.types.HxType;
  * result type `Name:Type;`. The optional `returnType` keeps the plain form
  * byte-identical; the trailing semicolon lives on `HxEnumCtor.SimpleCtor`.
  */
-@:peg
-typedef HxEnumSimpleCtorDecl = {
+@:peg typedef HxEnumSimpleCtorDecl = {
 
 	var name: HxIdentLit;
 

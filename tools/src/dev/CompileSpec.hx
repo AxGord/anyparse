@@ -1,10 +1,7 @@
 package dev;
 
 /** How a probe invocation is compiled: the compiler arguments, the directory, the define sets and whether the program runs. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef CompileSpec = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef CompileSpec = {
 
 	var args: Array<String>;
 

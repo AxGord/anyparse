@@ -6,8 +6,7 @@ import anyparse.format.comment.CommentDirective;
  * `CommentDirective`: the one answer the writer's trailing-comment move (FU12) and the comment reflow share on
  * which comments another tool reads off their own line.
  */
-@:nullSafety(Strict)
-final class CommentDirectiveTest extends Test {
+@:nullSafety(Strict) final class CommentDirectiveTest extends Test {
 
 	public function new(): Void {
 		super();

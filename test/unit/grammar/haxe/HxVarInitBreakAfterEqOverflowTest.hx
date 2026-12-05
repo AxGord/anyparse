@@ -16,8 +16,7 @@ import utest.Test;
  * limit stays glued (strict `>`). The LHS-type-param shape keeps its existing
  * break via the same probe.
  */
-@:nullSafety(Strict)
-final class HxVarInitBreakAfterEqOverflowTest extends Test {
+@:nullSafety(Strict) final class HxVarInitBreakAfterEqOverflowTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

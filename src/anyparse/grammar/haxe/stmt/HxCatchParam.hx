@@ -27,8 +27,7 @@ import anyparse.grammar.haxe.types.HxType;
  * flips between tight (`e:E`) and around (`e : E`) per
  * `HxModuleWriteOptions.typeHintColon`.
  */
-@:peg
-typedef HxCatchParam = {
+@:peg typedef HxCatchParam = {
 
 	var name: HxIdentLit;
 

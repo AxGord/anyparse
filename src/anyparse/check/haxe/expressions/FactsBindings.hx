@@ -12,8 +12,7 @@ using anyparse.util.Arrays;
  * `fixedAt` is the positive list. Its own module because the question walks the syntax — a case arm's pattern
  * (`CasePatterns`), a loop's operands (`NominalTypes`) — as well as the facts.
  */
-@:nullSafety(Strict)
-final class FactsBindings {
+@:nullSafety(Strict) final class FactsBindings {
 
 	/**
 	 * Whether the compiler fixed the type of the binding `decl` declares (in `root`, the tree of `file`) when it bound it,

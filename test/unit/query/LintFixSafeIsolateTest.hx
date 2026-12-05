@@ -14,8 +14,7 @@ using StringTools;
  * Every fixture drives `LintFixSafePass.isolate` through a FAKE seat — no compiler, no disk: a probe answers from the
  * candidate it is handed, a replay spells the rules it applied.
  */
-@:nullSafety(Strict)
-class LintFixSafeIsolateTest extends Test {
+@:nullSafety(Strict) class LintFixSafeIsolateTest extends Test {
 
 	/** What the compiler said about the round: an error in a file the round never wrote. */
 	private static final ERRORS: String = '/p/Reader.hx:9: characters 12-20 : p.Holder has no field drop';

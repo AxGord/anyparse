@@ -89,8 +89,7 @@ private typedef Seams = {
  *
  * Driven by `newExprKind`, `fieldAccessKind` and the member kinds; a plugin without type information makes the rule a no-op.
  */
-@:nullSafety(Strict)
-final class PreferCopyMethod extends HaxeRule implements DefaultOff implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class PreferCopyMethod extends HaxeRule implements DefaultOff implements ConfigAware implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'prefer-copy-method';
 	private static final OPTION_TYPES: String = 'types';

@@ -48,8 +48,7 @@ private typedef Rewrite = {
  * becomes the text its two ends now bound. A replace keeps its own middle and takes the find's new spelling for what the
  * two share, so a paren the rewrite put inside a fragment reaches both halves; the parser chooses where a boundary is ambiguous.
  */
-@:nullSafety(Strict)
-final class RegistryFragmentFollow {
+@:nullSafety(Strict) final class RegistryFragmentFollow {
 
 	/** Past this many edited characters in one member the two versions are no longer a respelling worth aligning. */
 	private static inline final MAX_EDITS: Int = 4096;

@@ -38,8 +38,7 @@ import anyparse.grammar.haxe.cond.HxConditionalParam;
  * sep-elide holds in either. Lambda-style `?param` routes through `HxLambdaParam`; call-site
  * spread `f(...args)` is `HxExpr.Spread`, not a variant of this enum.
  */
-@:peg
-enum HxParam {
+@:peg enum HxParam {
 
 	@:kw('#if')
 	@:trail('#end')

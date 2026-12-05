@@ -8,8 +8,7 @@ import sys.io.File;
  * `dev clone-census` over a hand-made tree whose AST is already in the `--cache` directory, so no `hxq` runs: the report
  * formats, the regex reading of a run, and the census and comparison lines, byte for byte.
  */
-@:nullSafety(Strict)
-final class CloneCensusTest extends Test {
+@:nullSafety(Strict) final class CloneCensusTest extends Test {
 
 	/** The `hxq ast --json` of `SOURCE`, as far as a census reads it. */
 	private static inline final AST: String = '{"file":"A.hx","tree":{"kind":"module","children":['

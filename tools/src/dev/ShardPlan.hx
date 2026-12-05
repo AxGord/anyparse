@@ -82,8 +82,7 @@ private typedef ShardEntry = {
  *  5. **The split**, then parity on its result: every registered class
  *     placed exactly once, and the placed set equal to the registered set.
  */
-@:nullSafety(Strict)
-final class ShardPlan {
+@:nullSafety(Strict) final class ShardPlan {
 
 	/** The test class that runs the formatter corpus and writes its sweep snapshot; the gate and the shard plan read its name here. */
 	public static inline final CORPUS_CLASS: String = 'unit.grammar.haxe.HxFormatterCorpusTest';

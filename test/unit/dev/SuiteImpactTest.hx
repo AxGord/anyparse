@@ -7,8 +7,7 @@ import dev.SuiteImpact;
  * `SuiteImpact` over a small invented tree: the test classes a change reaches through the names its files spell, and the
  * touches that run every class.
  */
-@:nullSafety(Strict)
-final class SuiteImpactTest extends Test {
+@:nullSafety(Strict) final class SuiteImpactTest extends Test {
 
 	/** A check rule, the registry naming it, the engine importing the registry, an unrelated module, and their tests. */
 	private static final TREE: Array<ImpactSource> = [

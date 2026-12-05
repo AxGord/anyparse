@@ -45,8 +45,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
  * constructor of an enum — the one answer to "what type does this slot of a case pattern hold". Every
  * unknown reads as no proof, so a caller acts only on what the declarations state.
  */
-@:nullSafety(Strict)
-final class CaseSlotTypes {
+@:nullSafety(Strict) final class CaseSlotTypes {
 
 	private final _file: String;
 	private final _source: String;

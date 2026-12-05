@@ -22,8 +22,7 @@ using StringTools;
  * where the memo still holds the failing source, and the CACHED one, where a decorator hands back
  * a null root parsed long before and the memo has moved on.
  */
-@:nullSafety(Strict)
-final class ParseFailureLocusTest extends Test {
+@:nullSafety(Strict) final class ParseFailureLocusTest extends Test {
 
 	/** A module whose fifth line is a `var x = ;` — the parser stops at 5:11. */
 	private static final BROKEN: String = 'package p;\n\nclass A {\n\tfunction f(): Void {\n\t\tvar x = ;\n\t}\n}\n';

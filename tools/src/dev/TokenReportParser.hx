@@ -5,5 +5,4 @@ package dev;
  * file of `dev token-audit`; `parse` throws on malformed or wrong-shaped input.
  */
 @:build(anyparse.macro.Build.buildParser(dev.AuditReport))
-@:nullSafety(Strict)
-class TokenReportParser {}
+@:nullSafety(Strict) class TokenReportParser {}

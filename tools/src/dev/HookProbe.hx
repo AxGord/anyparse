@@ -12,8 +12,7 @@ import sys.io.File;
 using StringTools;
 
 /** One acceptance matrix's run: a row per case, the failures counted. */
-@:nullSafety(Strict)
-private final class Matrix {
+@:nullSafety(Strict) private final class Matrix {
 
 	private final _width: Int;
 
@@ -52,8 +51,7 @@ private final class Matrix {
  * (`tools/hooks/hxq-lint-warn.sh`, or `HXQ_LINT_WARN_HOOK`): its early exits, its tree resolution, and the delta — a
  * first touch shows what is standing, a second says nothing new, and a NEW finding still reaches the reader.
  */
-@:nullSafety(Strict)
-final class HookProbe {
+@:nullSafety(Strict) final class HookProbe {
 
 	public static inline final GATE_USAGE: String = 'usage: dev gate-probe [--repo <tree>]';
 	public static inline final LINT_WARN_USAGE: String = 'usage: dev lint-warn-probe [--repo <tree>]';

@@ -99,8 +99,7 @@ typedef KitsReport = {
  * `--process-parity` runs the kit both ways and prints only the invocations whose answers differ. `--row <rows.json>` runs the rows
  * of a probe-additions file instead of a kit and prints what becomes of each (`ProbeFold`).
  */
-@:nullSafety(Strict)
-final class Probe {
+@:nullSafety(Strict) final class Probe {
 
 	public static inline final USAGE: String =
 		'usage: dev probe <area|kit.json>|--row <rows.json> [--engine <apq.js>] [--compile] [--record] [--strict] [--threads <n>] [--per-process] [--process-parity] [--repo <tree>]';

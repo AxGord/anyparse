@@ -32,8 +32,7 @@ import anyparse.query.SymbolIndex;
  * the build; report-only with no oracle configured. Grouped, because reverting the call while
  * keeping the inserted `using Lambda;` would leave an orphaned import that still compiles.
  */
-@:nullSafety(Strict)
-final class PreferCount extends HaxeRule implements DefaultOff implements RiskyFix implements GroupedFix {
+@:nullSafety(Strict) final class PreferCount extends HaxeRule implements DefaultOff implements RiskyFix implements GroupedFix {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'prefer-count';

@@ -4,8 +4,7 @@ import anyparse.query.CallGraph;
 import anyparse.query.TreePath;
 
 /** The function nodes of a call graph, found in the branch-aware tree of their file, each tree projected once. */
-@:nullSafety(Strict)
-final class FunctionTrees {
+@:nullSafety(Strict) final class FunctionTrees {
 
 	/** Each file's branch-aware tree, projected the first time a function in it is asked for; null for a file the graph cannot give. */
 	private final _trees: Map<String, Null<QueryNode>> = [];

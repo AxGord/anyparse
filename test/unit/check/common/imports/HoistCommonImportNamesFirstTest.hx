@@ -8,8 +8,7 @@ import unit.cli.CliFixture;
  * the run holds in memory but the disk cannot open does not keep the rule from hoisting, because the names-first
  * answer opens nothing.
  */
-@:nullSafety(Strict)
-class HoistCommonImportNamesFirstTest extends Test {
+@:nullSafety(Strict) class HoistCommonImportNamesFirstTest extends Test {
 
 	/** Three of four modules of one package spelling one import; the fourth is the one the disk will refuse. */
 	private static final TREE: Array<{ name: String, source: String }> = [

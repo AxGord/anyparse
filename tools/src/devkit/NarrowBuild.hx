@@ -7,8 +7,7 @@ using StringTools;
  * the classes it lists, written by `dev mutation-check` and read by `testkit.TestDiscovery`, which then types those
  * classes and nothing else of the test tree. A build without the define registers every class.
  */
-@:nullSafety(Strict)
-final class NarrowBuild {
+@:nullSafety(Strict) final class NarrowBuild {
 
 	/** The define a narrow build carries; its value is the comma-separated class list. */
 	public static inline final DEFINE: String = 'anyparse_narrow';

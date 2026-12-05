@@ -12,8 +12,7 @@ import utest.Test;
  * glued. The outer call should wrap (open its paren) first, keeping the inner
  * call flat. Mirrors the `??`-operand, case-pattern, and chain-operand guards.
  */
-@:nullSafety(Strict)
-final class HxCallGroupRestProbeNestedArgTest extends Test {
+@:nullSafety(Strict) final class HxCallGroupRestProbeNestedArgTest extends Test {
 
 	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 140, "callParameter": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['

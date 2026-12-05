@@ -37,8 +37,7 @@ import utest.Test;
  * because it has to pair `complexItemCount >= n` with a `defaultAdditionalIndent`, and no
  * shipped config does.
  */
-@:nullSafety(Strict)
-final class HxComplexItemWrapTest extends Test {
+@:nullSafety(Strict) final class HxComplexItemWrapTest extends Test {
 
 	/** The project's own `hxformat.json`, reduced to the sections these fixtures reach. */
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},'

@@ -18,8 +18,7 @@ import anyparse.query.TypeTerm.TypeEnd;
  * `StructuralTypes.iterableElementIndex`) and a supertype (what the chain of a type with no type parameter passes to an
  * ancestor's, `AncestorTable.argumentsTo`). Every other pair reads as none.
  */
-@:nullSafety(Strict)
-final class HaxeInferencePolicy implements InferencePolicy {
+@:nullSafety(Strict) final class HaxeInferencePolicy implements InferencePolicy {
 
 	/** The cast graph: the end a written head resolves to. */
 	private final _casts: AbstractCasts;

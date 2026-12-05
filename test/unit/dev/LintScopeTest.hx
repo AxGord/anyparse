@@ -11,8 +11,7 @@ import dev.LintScope;
 using StringTools;
 
 /** `dev.LintScope`: the files a landing re-lints and the report it keeps, the whole lint's check of that carrying. */
-@:nullSafety(Strict)
-final class LintScopeTest extends Test {
+@:nullSafety(Strict) final class LintScopeTest extends Test {
 
 	private static final TREE: Map<String, Array<String>> = [
 		'test' => ['test/RunTests.hx'],

@@ -35,8 +35,7 @@ import anyparse.query.SymbolIndex;
  * while no identifier of those APIs occurs in scope, a class or an interface is reported and left alone. A private type
  * in a public signature of the module's main type compiles, so that is no gate.
  */
-@:nullSafety(Strict)
-final class PreferPrivateSecondaryType extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferPrivateSecondaryType extends RuleBase implements DefaultOff {
 
 	private static inline final RULE_ID: String = 'prefer-private-secondary-type';
 

@@ -18,8 +18,7 @@ import sys.io.File;
 using Lambda;
 
 /** `dev.MutantOperators`: the typed operators' mutants of a method's changed lines, each an arm cut addressed by its site. */
-@:nullSafety(Strict)
-final class MutantOperatorsTest extends Test {
+@:nullSafety(Strict) final class MutantOperatorsTest extends Test {
 
 	private static final TYPE: String = 'pkg.A';
 

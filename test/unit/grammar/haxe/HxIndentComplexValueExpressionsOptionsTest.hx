@@ -24,8 +24,7 @@ import utest.Test;
  * The 2-arg form drops the leftCurly gate — `if` always cuddles its `{`
  * so a placement check would be inert.
  */
-@:nullSafety(Strict)
-class HxIndentComplexValueExpressionsOptionsTest extends Test {
+@:nullSafety(Strict) class HxIndentComplexValueExpressionsOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

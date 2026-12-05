@@ -12,8 +12,7 @@ import utest.Test;
  * token of the arrow body (a ternary arm, an infix or chain right operand, a prefix or keyword
  * operand, a value-`if` branch, a metadata target) keeps both pads.
  */
-@:nullSafety(Strict)
-final class HxObjectLitArrowBodyNonLeadingPadTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitArrowBodyNonLeadingPadTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);

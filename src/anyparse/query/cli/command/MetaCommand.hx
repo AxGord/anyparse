@@ -14,8 +14,7 @@ using Lambda;
  * Parsed options for `apq meta` — `lang`, `json`, the `argContains` / `onKind` filters, `flat`, `limit`, and
  * input `positionals`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
  */
-@:nullSafety(Strict)
-typedef MetaOpts = {
+@:nullSafety(Strict) typedef MetaOpts = {
 	var lang: String;
 	var json: Bool;
 	var argContains: Null<String>;
@@ -35,8 +34,7 @@ typedef MetaOpts = {
  * and an empty result answers `ctx.emptyExit` so a script can tell "found nothing"
  * from "ran fine".
  */
-@:nullSafety(Strict)
-final class MetaCommand implements CliCommand implements LeadingQueryCount {
+@:nullSafety(Strict) final class MetaCommand implements CliCommand implements LeadingQueryCount {
 
 	/** The flag that names the declaration kind — spelled once, so the kind gate reports the flag the user typed. */
 	private static final ON_FLAG: String = '--on';

@@ -10,8 +10,7 @@ using StringTools;
  * `member-order` on an `enum abstract`. The values of one stand first, in source order and apart from visibility and
  * initializer, because their order is the auto-numbering of an `Int` abstract; the other members sort as in a class.
  */
-@:nullSafety(Strict)
-final class MemberOrderEnumAbstractTest extends Test {
+@:nullSafety(Strict) final class MemberOrderEnumAbstractTest extends Test {
 
 	/** A function, a property, a `static` member and two values, in the order a class would be flagged for. */
 	private static final MIXED: String = 'public function f():Bool { return true; } final B; public var v(get, never):Bool; final A; '

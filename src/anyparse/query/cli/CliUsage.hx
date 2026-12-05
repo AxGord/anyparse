@@ -9,8 +9,7 @@ package anyparse.query.cli;
  * the only part of the usage layer the command seam does NOT give a command of
  * its own, because they belong to no single command.
  */
-@:nullSafety(Strict)
-final class CliUsage {
+@:nullSafety(Strict) final class CliUsage {
 
 	public static function printWriteLangHelp(): Void {
 		CliIo.sysPrint('  --write             Overwrite <file> in place (default: emit to stdout)\n');

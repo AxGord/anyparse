@@ -6,8 +6,7 @@ import dev.Squash;
  * `dev.Squash`: a whitespace run holding one newline becomes one space, and nothing the engine reads as a string, a regex, a
  * comment, a directive line, a blank line or an `@formatter:off` region is touched.
  */
-@:nullSafety(Strict)
-final class SquashTest extends Test {
+@:nullSafety(Strict) final class SquashTest extends Test {
 
 	public function testASingleBreakBecomesOneSpace(): Void {
 		Assert.equals('class A { function f() { return 1; } }\n', Squash.haxe('class A {\n\tfunction f() {\n\t\treturn 1;\n\t}\n}\n'));

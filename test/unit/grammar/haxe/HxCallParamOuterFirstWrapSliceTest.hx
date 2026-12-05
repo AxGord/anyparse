@@ -43,8 +43,7 @@ import utest.Test;
  * `fold-adjacent-string-literals` advisories against this file stay
  * unsuppressed — a region-scoped suppression takes no rule names.
  */
-@:nullSafety(Strict)
-final class HxCallParamOuterFirstWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxCallParamOuterFirstWrapSliceTest extends Test {
 
 	/**
 	 * Project-shaped config: tab indent, `maxLineLength` 140, and the three

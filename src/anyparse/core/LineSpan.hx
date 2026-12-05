@@ -9,8 +9,7 @@ package anyparse.core;
  * multi-line token counts as leaving the line. A construct nested in the span overwrites the record with a later
  * line, and it ends on a later line still, so the reader's answer stands.
  */
-@:nullSafety(Strict)
-final class LineSpan {
+@:nullSafety(Strict) final class LineSpan {
 
 	private static inline final BEGIN: Int = -2;
 	private static inline final LEFT: Int = -3;

@@ -6,10 +6,7 @@ package unit.query;
  * `optionsComplexType` path resolution does not hit the sub-module
  * gotcha.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef ApqProbeNode = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ApqProbeNode = {
 
 	var kind: String;
 

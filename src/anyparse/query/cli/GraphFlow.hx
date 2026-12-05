@@ -17,8 +17,7 @@ import anyparse.runtime.Span;
  * The one answer to "what does `graph --flow <Type.member>` print": the control-flow chart of the one function the
  * name resolves to in the scope (`FlowBuilder`), as a text report, a Mermaid flowchart or JSON.
  */
-@:nullSafety(Strict)
-final class GraphFlow {
+@:nullSafety(Strict) final class GraphFlow {
 
 	/** Draw the function `query` names in `inputSpecs`; the exit code of the run. */
 	public static function run(

@@ -4,8 +4,7 @@ package anyparse.core;
 	The one answer to "which consecutive fill items form one run of collection
 	(literal) arguments": a fill lays such a run out as a single unit.
 **/
-@:nullSafety(Strict)
-final class CollectionRun {
+@:nullSafety(Strict) final class CollectionRun {
 
 	/**
 	 * ω-fill-after-collection: does this fill item open with a collection

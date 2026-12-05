@@ -11,8 +11,7 @@ import utest.Test;
  * neighbours and gives every other one its own line. `CONFIG` sets `callParameter` without the nested key, so these
  * fixtures also pin that a configured section inherits the built-in nested cascade.
  */
-@:nullSafety(Strict)
-final class HxContainerArgumentWrapTest extends Test {
+@:nullSafety(Strict) final class HxContainerArgumentWrapTest extends Test {
 
 	/** A project-style `callParameter` section that names no `containerItemWrap`. */
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,'

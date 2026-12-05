@@ -26,8 +26,7 @@ using StringTools;
  * manually against the haxe-formatter fork on disk; here we only assert
  * exit codes and structural argv handling.
  */
-@:nullSafety(Strict)
-class ApqReconCliTest extends Test {
+@:nullSafety(Strict) class ApqReconCliTest extends Test {
 
 	#if (sys || nodejs)
 	private static var counter: Int = 0;

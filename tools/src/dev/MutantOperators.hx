@@ -120,8 +120,7 @@ private typedef OperatorKinds = {
  * instead — a local declaration aside. A changed member `MutationReach.plan` cannot switch gets no
  * mutant and is listed with its reason; whether a method also runs at compile time only a recording run (`--reach`) can tell.
  */
-@:nullSafety(Strict)
-final class MutantOperators {
+@:nullSafety(Strict) final class MutantOperators {
 
 	public static final CONDITION_FALSE: String = 'condition-false';
 	public static final CONDITION_TRUE: String = 'condition-true';

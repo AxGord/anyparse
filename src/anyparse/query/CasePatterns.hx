@@ -77,8 +77,7 @@ typedef PatternScan = {
 };
 
 /** The mutable accumulator of one `CasePatterns.scan`. */
-@:nullSafety(Strict)
-private final class ScanState {
+@:nullSafety(Strict) private final class ScanState {
 
 	public var modelled(default, null): Bool = true;
 
@@ -143,8 +142,7 @@ private final class ScanState {
  * value, and an ordinary local, parameter or field never — `case closeAction:` over a field of that
  * name matches every subject.
  */
-@:nullSafety(Strict)
-final class CasePatterns {
+@:nullSafety(Strict) final class CasePatterns {
 
 	/** An `=`-capture and an extractor both have exactly two children. */
 	private static inline final PAIR_CHILD_COUNT: Int = 2;

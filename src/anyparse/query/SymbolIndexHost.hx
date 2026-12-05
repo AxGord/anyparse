@@ -22,8 +22,7 @@ import anyparse.query.SymbolIndex.TypeDeclInfo;
  * project-declared one. `resolutionIndex` returns the memoised resolution-scoped
  * index, or null when no scope reached the run at all.
  */
-@:nullSafety(Strict)
-interface SymbolIndexHost {
+@:nullSafety(Strict) interface SymbolIndexHost {
 
 	/**
 	 * Whether ANY resolution scope was injected — checked WITHOUT building the index, so the

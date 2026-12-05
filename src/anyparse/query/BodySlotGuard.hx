@@ -76,8 +76,7 @@ private typedef Reach = {
  * fixed slot kinds makes the guard inert. The refusal text names the construct by the word
  * the AUTHOR wrote, never by a `QueryNode.kind` — see `constructWord`.
  */
-@:nullSafety(Strict)
-final class BodySlotGuard {
+@:nullSafety(Strict) final class BodySlotGuard {
 
 	/**
 	 * How far `constructWord` may read for the construct's own leading token. A cap rather than a

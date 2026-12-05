@@ -24,8 +24,7 @@ package anyparse.grammar.haxe.expr;
  * behaviour matches `HxForExpr.body` (default `Keep` — source layout
  * preserved).
  */
-@:peg
-typedef HxForReif = {
+@:peg typedef HxForReif = {
 
 	@:lead('(')
 	@:trail(')')

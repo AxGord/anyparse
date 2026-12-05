@@ -8,8 +8,7 @@ import sys.FileSystem;
  * working directory, so a copy built inside a worktree acts on THAT worktree, the way each `tools/*.sh` resolved its
  * repository from its own location.
  */
-@:nullSafety(Strict)
-final class Repo {
+@:nullSafety(Strict) final class Repo {
 
 	/** The file that marks a directory as this project's tree. */
 	private static inline final MARKER: String = 'tools/dev.hxml';

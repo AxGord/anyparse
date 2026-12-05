@@ -1,8 +1,7 @@
 package anyparse.grammar.mermaid;
 
 /** What a click does: open a link (`href "url"` or a bare `"url"`) or call a function (`call fn()` or a bare `fn`). */
-@:peg
-enum MmdClickAction {
+@:peg enum MmdClickAction {
 
 	@:kw('href')
 	Href(link: MmdClickLink);

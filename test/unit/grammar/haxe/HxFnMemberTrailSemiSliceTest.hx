@@ -18,8 +18,7 @@ import utest.Test;
  * (`};`, `@:fmt(glueToPrevious)`); removing it is the `empty-statement`
  * lint's job. Neither doubles the `NoBody` signature form's own terminator.
  */
-@:nullSafety(Strict)
-final class HxFnMemberTrailSemiSliceTest extends Test {
+@:nullSafety(Strict) final class HxFnMemberTrailSemiSliceTest extends Test {
 
 	public function new(): Void {
 		super();

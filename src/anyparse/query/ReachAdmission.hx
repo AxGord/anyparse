@@ -14,8 +14,7 @@ typedef Admission = { var closure: Map<String, String>; var value: Array<String>
  * not read — may enter: those that can themselves reach a toucher of the member, through edges and through the
  * same channels (`MemberReach` admits at such sites).
  */
-@:nullSafety(Strict)
-final class ReachAdmission {
+@:nullSafety(Strict) final class ReachAdmission {
 
 	/**
 	 * Whether a method may be obtained as a value of no type — by its name off a value of no class, or by reflection — which

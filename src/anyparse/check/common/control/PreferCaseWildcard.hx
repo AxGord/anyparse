@@ -19,8 +19,7 @@ import anyparse.query.SymbolIndex;
  * position. Only the keyword is spliced, so a multi-statement or block body is
  * carried through verbatim.
  */
-@:nullSafety(Strict)
-final class PreferCaseWildcard extends RuleBase {
+@:nullSafety(Strict) final class PreferCaseWildcard extends RuleBase {
 
 	private static final KEYWORD: String = 'default';
 	private static final REPLACEMENT: String = 'case _';

@@ -88,8 +88,7 @@ typedef PurityCtx = {
  * the grammar leaves the field-access or call kind unset, which makes a caller a no-op rather
  * than a guess.
  */
-@:nullSafety(Strict)
-final class PurityScan {
+@:nullSafety(Strict) final class PurityScan {
 
 	/**
 	 * Whether every node in `node`'s subtree is side-effect-free, an access `accessRunsCode` clears counting as one. An

@@ -3,8 +3,7 @@ package unit.query;
 import anyparse.query.TokenSpans;
 
 /** `TokenSpans.wordOffsets`: the tokens of a source that spell a name as a word, by the grammar's own token reader. */
-@:nullSafety(Strict)
-final class TokenSpansTest extends Test {
+@:nullSafety(Strict) final class TokenSpansTest extends Test {
 
 	/** A contextual keyword the grammar declares (`to`) still spells a name: the Literal it reads as counts. */
 	@:pin('control')

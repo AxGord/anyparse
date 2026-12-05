@@ -7,8 +7,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * break and the shared branch pad: a value region's branches finish an expression, so a branch keeps its source line
  * like the `#if` and `#else` bodies beside it.
  */
-@:peg
-typedef HxCondSemiElseif = {
+@:peg typedef HxCondSemiElseif = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

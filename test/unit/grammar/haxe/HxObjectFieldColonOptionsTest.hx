@@ -29,8 +29,7 @@ import utest.Test;
  * tolerant of unrelated layout so the assertions stay robust against
  * future layout tweaks.
  */
-@:nullSafety(Strict)
-class HxObjectFieldColonOptionsTest extends Test {
+@:nullSafety(Strict) class HxObjectFieldColonOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

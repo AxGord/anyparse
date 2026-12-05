@@ -21,8 +21,7 @@ typedef ConfigProblem = { message: String, file: String, enabled: Bool }
  * function compares two values of this type in this file". A name the index cannot find, or whose signature is not
  * `(T, T): Int` or `(Null<T>, Null<T>): Int`, is a `problems` line and not an entry, so a caller never falls back silently.
  */
-@:nullSafety(Strict)
-final class CompareFunctions {
+@:nullSafety(Strict) final class CompareFunctions {
 
 	/** A compare function takes exactly this many parameters. */
 	private static inline final OPERANDS: Int = 2;

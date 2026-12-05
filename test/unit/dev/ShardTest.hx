@@ -22,8 +22,7 @@ private typedef Ran = { final status: Int; final printed: Array<String>; final w
  * mid-run. What is pinned is the contract the battery reads: the aggregate line, the one verdict line, and that a red
  * or unfinished shard can never end on `PASS`.
  */
-@:nullSafety(Strict)
-final class ShardTest extends Test {
+@:nullSafety(Strict) final class ShardTest extends Test {
 
 	/**
 	 * The fake runner. It counts a class once however it is sliced (only slice `0/k` counts), so a monolith run of it and

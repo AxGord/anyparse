@@ -23,8 +23,7 @@ import anyparse.query.cli.command.LintFixLedger;
  * `--no-oracle` arm is the same shape and is asserted beside it: `--fix` on a write op passes
  * that flag for the reader, so narrating it back cost a line on every single one.
  */
-@:nullSafety(Strict)
-class LintFixQuietDefaultTest extends Test {
+@:nullSafety(Strict) class LintFixQuietDefaultTest extends Test {
 
 	/**
 	 * The census is SILENT on a run that wrote nothing, and unchanged on one that wrote.

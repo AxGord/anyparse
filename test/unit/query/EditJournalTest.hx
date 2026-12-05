@@ -6,8 +6,7 @@ import anyparse.query.EditJournal;
 import anyparse.runtime.Span;
 
 /** `EditJournal`: a span of a rewritten text placed in the text before, only through the edits recorded applying. */
-@:nullSafety(Strict)
-class EditJournalTest extends Test {
+@:nullSafety(Strict) class EditJournalTest extends Test {
 
 	@:pin('control')
 	@:killer('M-JOURNAL-SHIFT')

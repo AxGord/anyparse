@@ -56,8 +56,7 @@ using Lambda;
  * runs on by a spelling of `this` or by the name of a member of it, which hxcpp reaches unqualified; a static variable
  * by its name beside its class's, or alone in the code of its class or of one extending it.
  */
-@:nullSafety(Strict)
-final class FactsEscapes {
+@:nullSafety(Strict) final class FactsEscapes {
 
 	/** The access of a method read as a value (`FieldFact.access`, `CallFact.access`). */
 	private static final CLOSURE: String = 'FClosure';

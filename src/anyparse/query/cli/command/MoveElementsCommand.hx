@@ -6,8 +6,7 @@ import anyparse.query.MoveElements;
 import haxe.ds.Either;
 
 /** Parsed options of `apq move-elements`. */
-@:nullSafety(Strict)
-typedef MoveElementsOpts = {
+@:nullSafety(Strict) typedef MoveElementsOpts = {
 	final lang: String;
 	final write: Bool;
 	final reformat: Bool;
@@ -27,8 +26,7 @@ typedef MoveElementsOpts = {
  * A TWO-FILE edit when `--into` names another module: both files are written together or neither is
  * (`CliIo.writeFiles`), and `--dry-run` prints the moved entries and their digest without writing.
  */
-@:nullSafety(Strict)
-final class MoveElementsCommand implements CliCommand {
+@:nullSafety(Strict) final class MoveElementsCommand implements CliCommand {
 
 	private static final OP: String = 'move-elements';
 

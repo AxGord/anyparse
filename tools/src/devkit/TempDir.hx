@@ -9,8 +9,7 @@ import haxe.io.Path;
  * stamped with this process's pid the way `devkit.TmpLifecycle` reads it: a run SIGKILLed before `dispose` leaves a
  * directory the next sweep reclaims. Owned by whoever created it — nothing process-wide keeps a list of them.
  */
-@:nullSafety(Strict)
-final class TempDir {
+@:nullSafety(Strict) final class TempDir {
 
 	/** The basename prefix `devkit.TmpLifecycle` knows this tool's directories by. */
 	public static inline final PREFIX: String = 'apq-dev';

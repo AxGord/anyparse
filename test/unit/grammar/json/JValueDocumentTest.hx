@@ -4,8 +4,7 @@ import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JValueTools;
 
 /** A raw document written by `JValueWriter` in the bytes `JSON.stringify` gives it, and a key of one read through `JValueTools`. */
-@:nullSafety(Strict)
-final class JValueDocumentTest extends Test {
+@:nullSafety(Strict) final class JValueDocumentTest extends Test {
 
 	public function testACompactDocumentPrintsWithoutWhitespaceAndAWholeNumberWithoutAFraction(): Void {
 		final text: String = '{"a":[1,2.5,"x\\"y",null,true,{},[]],"b":-3}';

@@ -33,8 +33,7 @@ private typedef Seams = { var forStmtKind: String; var valueBinderKinds: Array<S
  * replaced is what the value binder's node made unnecessary, together with the class
  * of bug where a `=>` inside a header comment decided the shape.
  */
-@:nullSafety(Strict)
-final class RedundantMapIterKey extends RuleBase {
+@:nullSafety(Strict) final class RedundantMapIterKey extends RuleBase {
 
 	/** This check's stable id. */
 	private static inline final RULE_ID: String = 'redundant-map-iter-key';

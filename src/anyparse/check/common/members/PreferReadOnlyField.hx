@@ -86,8 +86,7 @@ import anyparse.query.TokenSpans;
  * The name-keyed scans (the skipped-file scan, structural conformance, the supertype lookup) keep
  * the project-scoped `SymbolIndex`: see that check's note for the measurement.
  */
-@:nullSafety(Strict)
-final class PreferReadOnlyField extends RuleBase {
+@:nullSafety(Strict) final class PreferReadOnlyField extends RuleBase {
 
 	public function new() {
 		super(

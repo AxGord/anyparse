@@ -8,8 +8,7 @@ import haxe.io.Path;
  * An enum-abstract body reads the writer's `enumAbstractEmptyLines` knobs, so `member-order` must not report the
  * blank lines `fmt` writes there under `emptyLines.enumAbstractEmptyLines.metadataCountsAsDocComment`.
  */
-@:nullSafety(Strict)
-class MemberOrderEnumAbstractKnobsTest extends Test {
+@:nullSafety(Strict) class MemberOrderEnumAbstractKnobsTest extends Test {
 
 	private static final ENUM_ABSTRACT_META: String = '{"emptyLines": {"enumAbstractEmptyLines": {"metadataCountsAsDocComment": true}}}';
 	private static final SOURCE: String = 'enum abstract E(Int) {\n\t@:meta\n\tvar A = 1;\n\tvar B = 2;\n}\n';

@@ -34,8 +34,7 @@ import anyparse.grammar.haxe.cond.HxConditionalCommaList;
  * `Conditional` delegates to the `HxConditionalCommaList<HxObjectField>` writer plus the ctor's own
  * `@:kw('#if')` / `@:trail('#end')` literals.
  */
-@:peg
-enum HxObjectField {
+@:peg enum HxObjectField {
 
 	@:kw('#if')
 	@:trail('#end')

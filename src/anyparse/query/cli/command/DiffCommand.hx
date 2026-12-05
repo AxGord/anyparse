@@ -9,8 +9,7 @@ import anyparse.runtime.ParseError;
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class DiffCommand implements CliCommand {
+@:nullSafety(Strict) final class DiffCommand implements CliCommand {
 
 	public function new() {}
 

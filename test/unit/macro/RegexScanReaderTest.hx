@@ -4,8 +4,7 @@ import anyparse.macro.RegexScanReader;
 import anyparse.macro.ScanNode;
 
 /** What `RegexScanReader` reads an escaped character as: a punctuation escape is its one code, any other unknown escape refuses. */
-@:nullSafety(Strict)
-final class RegexScanReaderTest extends Test {
+@:nullSafety(Strict) final class RegexScanReaderTest extends Test {
 
 	/** An escaped punctuation character reads as the single code it stands for. */
 	@:pin('control')

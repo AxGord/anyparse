@@ -14,8 +14,7 @@ using StringTools;
  * A nested divergent operand is fixed one pass after its outer one: only the outermost of overlapping findings is
  * rewritten, so two edits never overlap.
  */
-@:nullSafety(Strict)
-final class CPrecedenceTrap extends RuleBase {
+@:nullSafety(Strict) final class CPrecedenceTrap extends RuleBase {
 
 	private static inline final RULE_ID: String = 'c-precedence-trap';
 

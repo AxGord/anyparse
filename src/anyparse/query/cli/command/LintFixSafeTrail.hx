@@ -21,8 +21,7 @@ typedef SafeFixStep = { final base: String; final groups: Array<RuleEdits>; };
  * (`LintFixSafePass.isolate`) — and the (file, rule) pairs a revert took back, so no later round of the run applies
  * them again. One instance per run and nothing static: the record is the run's, never the process's.
  */
-@:nullSafety(Strict)
-final class LintFixSafeTrail {
+@:nullSafety(Strict) final class LintFixSafeTrail {
 
 	/** Per file, each per-file pass that rewrote it this round: the text it started from and the rule groups that landed. */
 	private final _steps: Map<String, Array<SafeFixStep>> = [];

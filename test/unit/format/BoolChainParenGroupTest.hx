@@ -9,8 +9,7 @@ import unit.grammar.haxe.HxWriteOptionsKit;
  * container: `(` ends the line, the inner chain one indent deeper with its continuation lines co-indented, `)` on its
  * own line; a group that fits stays whole. Every expected shape is also a fix-point of the writer.
  */
-@:nullSafety(Strict)
-final class BoolChainParenGroupTest extends Test {
+@:nullSafety(Strict) final class BoolChainParenGroupTest extends Test {
 
 	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 140, "opBoolChain": {"defaultWrap": "noWrap", "rules": ['
 		+ '{"conditions": [{"cond": "itemCount <= n", "value": 3}, {"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}, '

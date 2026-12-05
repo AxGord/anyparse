@@ -168,8 +168,7 @@ private typedef Scan = {
  * needs `lambdaKinds` with `fnExprKind`, and for a block tail `ifStatementKinds`, `exprStatementKind` and the
  * `controlFlowSupport` block kinds; unset, no arrow body is read.
  */
-@:nullSafety(Strict)
-@:lintBefore(JoinBranchCall)
+@:nullSafety(Strict) @:lintBefore(JoinBranchCall)
 final class PreferTernaryExpression extends RuleBase implements ConfigAware implements QuotationAware {
 
 	/** The linter's per-file config resolver (`invert-negated-if-else` `keepDefaultElse`), or null to read each file's chain from disk. */

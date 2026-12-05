@@ -18,8 +18,7 @@ private typedef Offer = { final width: Int; final token: BreakToken; final alias
  * enclosing list calls `decide` over its finished Doc, which collects the votes and leaves no slot behind.
  * `anyparse.macro.SiblingScope` refuses a grammar where a slot can reach the renderer outside such a list.
  */
-@:nullSafety(Strict)
-final class SiblingShare {
+@:nullSafety(Strict) final class SiblingShare {
 
 	private static inline final MEASURED: Int = -0x10000001;
 	private static inline final LEADS: Int = -0x10000002;

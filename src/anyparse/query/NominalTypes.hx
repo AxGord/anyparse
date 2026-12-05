@@ -128,8 +128,7 @@ typedef IndexTyping = {
  * Every resolution entry point answers null for "unknown" rather than guessing, so a consumer that
  * needs a proof reads null as a refusal and keeps its conservative branch.
  */
-@:nullSafety(Strict)
-final class NominalTypes {
+@:nullSafety(Strict) final class NominalTypes {
 
 	/**
 	 * The index's resolution for `typeWalk` (`TypingHost`): a written type source, resolved in the file that wrote it — the

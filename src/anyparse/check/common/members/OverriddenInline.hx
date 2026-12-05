@@ -14,8 +14,7 @@ import anyparse.query.SymbolIndex;
  * `SubtypeGraph.overriddenDeclarations`, asked of the resolution index so an override outside the report still flags the
  * inline method the report holds.
  */
-@:nullSafety(Strict)
-final class OverriddenInline extends RuleBase {
+@:nullSafety(Strict) final class OverriddenInline extends RuleBase {
 
 	/** How the inline end of a finding opens — the end `fix` edits. */
 	private static final INLINE_END: String = 'inline method ';

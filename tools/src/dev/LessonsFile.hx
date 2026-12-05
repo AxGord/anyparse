@@ -69,8 +69,7 @@ enum LessonVerdict {
  * appends every other record, and every refused one with its reason, to the triage file. A record is never dropped: it
  * is a queue line, a triage row, or a queue line an earlier run already wrote.
  */
-@:nullSafety(Strict)
-final class LessonsFile {
+@:nullSafety(Strict) final class LessonsFile {
 
 	public static inline final USAGE: String =
 		'usage: dev lessons-file <logs dir> --slice <ID> [--repo <dir>] [--queue <file>] [--triage <file>] [--queue-cli <script>] [--private-names <file>]';

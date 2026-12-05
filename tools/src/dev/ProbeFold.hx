@@ -37,8 +37,7 @@ typedef Fold = { var name: String; var outcome: FoldOutcome; }
  * carrying the engine's recorded answer with a `knownDefect`, so the kit holds until the engine moves; anything else (no
  * expected answer, no engine answer, no such area, a name the kit already holds) is a `ToQueue` text.
  */
-@:nullSafety(Strict)
-final class ProbeFold {
+@:nullSafety(Strict) final class ProbeFold {
 
 	/** The document key naming the kit area a row joins. */
 	private static final AREA_KEY: String = 'area';

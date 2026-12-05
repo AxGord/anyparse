@@ -15,8 +15,7 @@ using Lambda;
  * (`ArgumentSlots.compiles`) and the one it binds (`CallSelection`, step T5 of the typer by specification;
  * `callUnification.ml`), each rule first compiled on Haxe 4.3.7 `--interp` and `-js` (FU25 probes, `docs/decisions.md`).
  */
-@:nullSafety(Strict)
-class CallSelectionTest extends Test {
+@:nullSafety(Strict) class CallSelectionTest extends Test {
 
 	/** An extern overloading in each shape the selection reads, and a class with plain and `overload` members. */
 	private static final FIXTURE: String = 'package p;\n\nextern class O {\n'

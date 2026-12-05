@@ -21,8 +21,7 @@ using StringTools;
  * Both pins are `guard`s: nothing in the engine decides what the source text of its own commands
  * contains, so no cut of a compiled type flips them; they go red the day a direct write is added.
  */
-@:nullSafety(Strict)
-final class ReadOnlyWriteRouteCensusTest extends Test {
+@:nullSafety(Strict) final class ReadOnlyWriteRouteCensusTest extends Test {
 
 	#if (sys || nodejs)
 	/** The directory swept: every command and the CLI's own helpers. */

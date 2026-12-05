@@ -20,8 +20,7 @@ using StringTools;
  * is kept in a cache under the full commit hash with its checksum and the compiler that built it, so a series of reviews
  * against one base builds it once. An entry whose checksum or compiler no longer matches is rebuilt, never used.
  */
-@:nullSafety(Strict)
-final class BaseEngine {
+@:nullSafety(Strict) final class BaseEngine {
 
 	public static inline final USAGE: String = 'usage: dev base-engine <commit> [--repo <tree>] [--cache <dir>]';
 

@@ -112,8 +112,7 @@ typedef NewFileResult = { var result: EditResult; var stubbed: Array<String>; }
  * is an `Err` naming it with the file never written; the writer's fixed point
  * then canonicalises spacing and wrapping.
  */
-@:nullSafety(Strict)
-final class NewFile {
+@:nullSafety(Strict) final class NewFile {
 
 	/** The structure alias kind: its members are structure fields, never an `@@ members` block. */
 	public static final TYPEDEF_KIND: String = 'typedef';

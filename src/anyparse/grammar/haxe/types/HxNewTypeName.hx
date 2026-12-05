@@ -35,6 +35,4 @@ package anyparse.grammar.haxe.types;
  * (`issue_219_macro_reification_comma`). It is a future slice (a
  * sum-type field) if a non-compounding fixture ever requires it.
  */
-@:re("\\$?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*")
-@:rawString
-abstract HxNewTypeName(String) from String to String {}
+@:re("\\$?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*") @:rawString abstract HxNewTypeName(String) from String to String {}

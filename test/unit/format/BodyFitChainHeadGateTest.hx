@@ -19,8 +19,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
  * The statement fixtures place the chain at two tabs of indent (8 columns); the
  * comprehension fixtures place it inside a comprehension item.
  */
-@:nullSafety(Strict)
-final class BodyFitChainHeadGateTest extends Test {
+@:nullSafety(Strict) final class BodyFitChainHeadGateTest extends Test {
 
 	/** `for` -> `if` -> call: the `if` link is 86 columns, its head (to the `)`) 73. */
 	private static final LINK: String = 'if (OccurrenceScan.referencedInRange(src, name, matchMaskFor(file, src))) return true;';

@@ -13,8 +13,7 @@ typedef ArmRow = { var verdict: String; var name: String; var line: String; }
  * added, the arms that were not killed — the lines the slice gate prints under its table, so a worker never opens a
  * gate log. Each reader takes the text a row already wrote to its log and answers the lines; `devkit.Excerpt` bounds them.
  */
-@:nullSafety(Strict)
-final class GateExcerpt {
+@:nullSafety(Strict) final class GateExcerpt {
 
 	/** The verdict words of a track whose cut built and ran and whose own pin did not go red. */
 	public static final UNKILLED: Array<String> = ['SURVIVED', 'MISMATCH'];

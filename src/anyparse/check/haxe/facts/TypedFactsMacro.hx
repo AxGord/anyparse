@@ -44,8 +44,7 @@ typedef InlineMethod = {
  * and runs in the macro context of the compile it describes, never in anyparse. Every line is rendered by hand: the
  * interpreted `Json.stringify` cost more than the whole walk.
  */
-@:nullSafety(Strict)
-final class TypedFactsMacro {
+@:nullSafety(Strict) final class TypedFactsMacro {
 
 	/**
 	 * The name the compiler gives the local it binds the receiver of an inlined instance method to, at the spliced body's

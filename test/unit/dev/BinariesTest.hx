@@ -16,8 +16,7 @@ using StringTools;
  * `Binaries.compileBuilds` hands the oracle what its builds proved: a declared build that compiled green is a stored
  * `Confirmed` under the content fingerprint, so a lint over the same content reads it instead of compiling again.
  */
-@:nullSafety(Strict)
-final class BinariesTest extends Test {
+@:nullSafety(Strict) final class BinariesTest extends Test {
 
 	private static final GOOD: String = 'class Good {\n\tstatic function main() {\n\t\ttrace(1);\n\t}\n}\n';
 	private static final BROKEN: String = 'class Good {\n\tstatic function main() {\n\t\tMac.m();\n\t\tvar x:Int = "no";\n\t}\n}\n';

@@ -21,8 +21,7 @@ import anyparse.query.SymbolIndex;
  * (`unused-private`s territory). It is its own rule rather than an option of `unused-parameter` because its
  * predicate is "never passed", not "never referenced": the body usually DOES read the parameter.
  */
-@:nullSafety(Strict)
-final class NeverPassedParameter extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class NeverPassedParameter extends RuleBase implements NoAutofix {
 
 	private static inline final RULE_ID: String = 'never-passed-parameter';
 

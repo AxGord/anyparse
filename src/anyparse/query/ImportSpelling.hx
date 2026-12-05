@@ -22,8 +22,7 @@ typedef ImportSpelled = { var keyword: Null<String>; var path: String; };
  * reader); `add-import` did not, so a client agent concluded it "cannot add a using" and patched one in by
  * hand. One reader now serves all three, so the spellings an op accepts cannot drift apart again.
  */
-@:nullSafety(Strict)
-final class ImportSpelling {
+@:nullSafety(Strict) final class ImportSpelling {
 
 	public static final IMPORT_WORD: String = 'import';
 	public static final USING_WORD: String = 'using';

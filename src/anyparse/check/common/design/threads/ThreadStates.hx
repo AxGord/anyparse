@@ -29,8 +29,7 @@ private typedef ThreadState = {
  * A call carries what `EdgeConditions.carried` lets through; a callback `Ref` carries the context `callbackContext`
  * gives it, unless `inertRef` says the value is never run from there, and hands the callee no known parameter.
  */
-@:nullSafety(Strict)
-final class ThreadStates {
+@:nullSafety(Strict) final class ThreadStates {
 
 	/** Each function's contexts, the union over its states. */
 	public final contexts: Map<String, Int> = [];

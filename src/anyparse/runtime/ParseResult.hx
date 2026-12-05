@@ -9,8 +9,7 @@ package anyparse.runtime;
  * result. Fast mode does not produce `ParseResult` — it returns bare `T`
  * directly and throws on error.
  */
-@:nullSafety(Strict)
-final class ParseResult<T> {
+@:nullSafety(Strict) final class ParseResult<T> {
 
 	public final value: T;
 	public final span: Span;

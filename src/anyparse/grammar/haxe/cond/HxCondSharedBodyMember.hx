@@ -42,5 +42,4 @@ import anyparse.grammar.haxe.decl.HxFnBody;
  * sits between the two and takes a region closed by `;` / `}`, which has no dangling signature
  * for a shared body to complete.
  */
-@:peg
-typedef HxCondSharedBodyMember = { var raw: HxCondSpliceRaw; var tail: HxFnBody; }
+@:peg typedef HxCondSharedBodyMember = { var raw: HxCondSpliceRaw; var tail: HxFnBody; }

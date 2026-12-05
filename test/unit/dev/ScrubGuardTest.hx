@@ -13,8 +13,7 @@ using StringTools;
  * `dev scrub-guard` over a SYNTHETIC list: the real one names what must not be published, so it never enters the
  * repository. What is pinned is the filter-repo list format, the row each match prints, and the two scan modes.
  */
-@:nullSafety(Strict)
-final class ScrubGuardTest extends Test {
+@:nullSafety(Strict) final class ScrubGuardTest extends Test {
 
 	/**
 	 * Every line shape of a filter-repo replace-text file: a plain literal with its replacement, a `literal:` one with a

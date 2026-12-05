@@ -26,8 +26,7 @@ import anyparse.query.SymbolIndex;
  * provably non-null `?.` preserves semantics exactly, so `fix` rewrites `?.` to `.`.
  * `Severity.Info`.
  */
-@:nullSafety(Strict)
-final class UnnecessarySafeNav extends RuleBase {
+@:nullSafety(Strict) final class UnnecessarySafeNav extends RuleBase {
 
 	public function new() {
 		super('unnecessary-safe-nav', 'a null-safe access (?.) whose receiver is provably non-null', RuleCategory.NullSafety);

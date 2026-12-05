@@ -16,10 +16,7 @@ package anyparse.grammar.sexpr;
  * carries `@:peg` so ShapeBuilder accepts the type; `SValueWriter`
  * uses the same shape to emit Docs.
  */
-@:peg
-@:schema(anyparse.format.text.SExprFormat)
-@:ws
-enum SValue {
+@:peg @:schema(anyparse.format.text.SExprFormat) @:ws enum SValue {
 
 	SAtom(s: SAtomLit);
 	SString(s: SQuotedStringLit);

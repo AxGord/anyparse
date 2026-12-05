@@ -18,8 +18,7 @@ import utest.Test;
  * literal, parenthesised body, call arg, `function return`, var-init —
  * keeps the configured pad; the close-side pad is never affected.
  */
-@:nullSafety(Strict)
-final class HxObjectLitArrowBodyPadSliceTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitArrowBodyPadSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);

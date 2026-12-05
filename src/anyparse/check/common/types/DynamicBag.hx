@@ -52,8 +52,7 @@ private typedef BagUses = { var ops: Array<BagOp>; var writes: Array<QueryNode>;
  * Split out of `AvoidDynamic`, which keeps the primary rule — finding raw `Dynamic` in a
  * declared type position — and the unrelated local-narrowing autofix.
  */
-@:nullSafety(Strict)
-final class DynamicBag {
+@:nullSafety(Strict) final class DynamicBag {
 
 	/** Max inferred-type text length before an oracle-named anon struct is rejected as over-verbose (mirrors explicit-local-type). */
 	private static inline final BAG_MAX_ANON: Int = 80;

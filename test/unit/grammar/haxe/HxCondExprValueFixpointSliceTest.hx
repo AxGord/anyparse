@@ -26,8 +26,7 @@ using StringTools;
  * THERE instead. A fix whose output is not writer-canonical makes the next
  * writer-emit op refuse the file it just wrote.
  */
-@:nullSafety(Strict)
-final class HxCondExprValueFixpointSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondExprValueFixpointSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.lineWidth = 140);
 

@@ -38,8 +38,7 @@ import utest.Test;
  *
  * Identifiers are fully synthetic. Every case asserts idempotence as well as the shape.
  */
-@:nullSafety(Strict)
-final class HxFunctionLambdaBodyWidthSliceTest extends Test {
+@:nullSafety(Strict) final class HxFunctionLambdaBodyWidthSliceTest extends Test {
 
 	/**
 	 * The Pony-shaped config the site is written under: tab indent,

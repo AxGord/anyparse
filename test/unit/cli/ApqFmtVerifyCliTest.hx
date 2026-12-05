@@ -12,8 +12,7 @@ import anyparse.query.Cli;
  * indistinguishable from a check that can no longer fail. A trailing comma the
  * `trailingComma` knob drops is the one token change verify does not report.
  */
-@:nullSafety(Strict)
-class ApqFmtVerifyCliTest extends Test {
+@:nullSafety(Strict) class ApqFmtVerifyCliTest extends Test {
 
 	public function testCanonicalFileVerifies(): Void {
 		#if (sys || nodejs)

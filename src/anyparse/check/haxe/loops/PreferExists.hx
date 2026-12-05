@@ -56,8 +56,7 @@ import anyparse.query.SymbolIndex;
  * staying silent. The one gate the fallback adds is its own name: `Lambda` must still MEAN the
  * module here — see `UsingScan.qualifiedCallReaches`.
  */
-@:nullSafety(Strict)
-final class PreferExists extends HaxeRule implements DefaultOff implements RiskyFix implements GroupedFix {
+@:nullSafety(Strict) final class PreferExists extends HaxeRule implements DefaultOff implements RiskyFix implements GroupedFix {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'prefer-exists';

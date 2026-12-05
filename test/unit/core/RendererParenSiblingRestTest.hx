@@ -13,9 +13,7 @@ using StringTools;
  * other shapes here: a soft break under a boundary in the asker, a paren on an
  * unresolved probe's flat side, consecutive held-back spaces, a `LeadingBreak`.
  */
-@:nullSafety(Strict)
-@:access(anyparse.core.Renderer)
-final class RendererParenSiblingRestTest extends Test {
+@:nullSafety(Strict) @:access(anyparse.core.Renderer) final class RendererParenSiblingRestTest extends Test {
 
 	private static inline final WIDTH: Int = 20;
 	private static inline final WIDE: Int = 40;

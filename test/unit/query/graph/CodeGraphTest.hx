@@ -9,8 +9,7 @@ import unit.grammar.MermaidAst;
  * `CodeGraph` — node ids derived from level and name alone, each a Mermaid node id as it stands and no
  * two alike; edges merged per (from, to, kind) with their sites counted; every listing ordered by id.
  */
-@:nullSafety(Strict)
-class CodeGraphTest extends Test {
+@:nullSafety(Strict) class CodeGraphTest extends Test {
 
 	/** Names that differ only where an escape could merge them, or that Mermaid would read as syntax. */
 	private static final NAMES: Array<String> = [

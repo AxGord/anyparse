@@ -13,8 +13,7 @@ import anyparse.grammar.haxe.HaxeModuleTriviaWriter;
 using StringTools;
 
 /** What a leaf leaves open at its end is read off its tag by the renderer and the glue / head probes, never its bytes. */
-@:nullSafety(Strict)
-class LeafEndEdgeReadTest extends Test {
+@:nullSafety(Strict) class LeafEndEdgeReadTest extends Test {
 
 	/** A composite literal is tagged by its end: an open or an arrow at the last non-blank byte, a close at the last byte. */
 	@:pin('control')

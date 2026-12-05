@@ -42,8 +42,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
  * `raw` swallows the condition atom and every label through the closing `#end` byte-verbatim
  * (see `HxCondSpliceRaw`), so both compilation variants survive a writer round-trip.
  */
-@:peg
-typedef HxCondSpliceCase = {
+@:peg typedef HxCondSpliceCase = {
 
 	var raw: HxCondSpliceRaw;
 	var tail: HxStatement;

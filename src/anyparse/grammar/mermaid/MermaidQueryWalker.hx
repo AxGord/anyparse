@@ -9,5 +9,4 @@ package anyparse.grammar.mermaid;
  * The class body is empty on purpose: every member is contributed by the macro.
  */
 @:build(anyparse.macro.Build.buildQueryWalker(anyparse.grammar.mermaid.MmdFlowchart, anyparse.grammar.mermaid.MermaidSpanParser))
-@:nullSafety(Strict)
-class MermaidQueryWalker {}
+@:nullSafety(Strict) class MermaidQueryWalker {}

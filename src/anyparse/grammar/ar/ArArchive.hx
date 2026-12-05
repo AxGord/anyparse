@@ -7,7 +7,4 @@ package anyparse.grammar.ar;
  * `ArEntry` members. Each entry has a 60-byte fixed-format ASCII
  * header and a variable-length data payload.
  */
-@:peg
-@:schema(anyparse.format.binary.ArFormat)
-@:magic('!<arch>\n')
-typedef ArArchive = { var entries: Array<ArEntry>; };
+@:peg @:schema(anyparse.format.binary.ArFormat) @:magic('!<arch>\n') typedef ArArchive = { var entries: Array<ArEntry>; };

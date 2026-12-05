@@ -11,8 +11,7 @@ import utest.Test;
  * splice subject: a bare `switch $x {` reads as the reification `$x{...}`,
  * so a macro-quoted `switch ($x) {` would no longer build.
  */
-@:nullSafety(Strict)
-final class HxSwitchSubjectSpliceKeepsParensTest extends Test {
+@:nullSafety(Strict) final class HxSwitchSubjectSpliceKeepsParensTest extends Test {
 
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> edited.dropSwitchSubjectParens = true);
 

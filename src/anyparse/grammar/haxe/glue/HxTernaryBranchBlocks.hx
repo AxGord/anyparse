@@ -27,8 +27,7 @@ using Lambda;
  * (`HxLayoutWeight`; `wrapping.ternarySimpleBranches` asks that of each branch through `exprIsAtom`); `holdsNonEmptyBlock`
  * the one a metadata argument asks before it may share a line: does it hold a non-empty block anywhere.
  */
-@:nullSafety(Strict)
-final class HxTernaryBranchBlocks {
+@:nullSafety(Strict) final class HxTernaryBranchBlocks {
 
 	/**
 	 * Depth ceiling of the subtree walk, as in `HxComplexItems`: not a cycle guard (the AST has no

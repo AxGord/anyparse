@@ -8,8 +8,7 @@ import utest.Test;
  * keeps its own line and the first link breaks below it, instead of gluing to `]` and paren-breaking its argument once the glued
  * line overflows. A path head (`xs.concat(a)`) keeps its first link glued — its dot is not a chain item.
  */
-@:nullSafety(Strict)
-final class HxChainBracketHeadFirstLinkTest extends Test {
+@:nullSafety(Strict) final class HxChainBracketHeadFirstLinkTest extends Test {
 
 	/** Tab indent, 140 columns, the `callParameter` cascade whose overflow answer is a leading break inside the parens. */
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},"wrapping":{"maxLineLength":140,'

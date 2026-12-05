@@ -54,8 +54,7 @@ private typedef Site = { final span: Span; final search: Search; final absent: B
  * Driven by `callKind`, `fieldAccessKind`, `eqKind`, `notEqKind`, `orderedComparisonOperators`, `unaryMinusKinds` and
  * `numericLiteralKinds`; a missing one, or a plugin without type information, makes the rule a no-op.
  */
-@:nullSafety(Strict)
-final class PreferArrayContains extends HaxeRule implements VersionGated {
+@:nullSafety(Strict) final class PreferArrayContains extends HaxeRule implements VersionGated {
 
 	private static inline final RULE_ID: String = 'prefer-array-contains';
 	private static inline final NEG_CHILD_COUNT: Int = 1;

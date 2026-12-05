@@ -31,8 +31,7 @@ using Lambda;
  * factory; it grows into a richer form only when a real config / plugin
  * source of checks exists.
  */
-@:nullSafety(Strict)
-final class Linter {
+@:nullSafety(Strict) final class Linter {
 
 	/**
 	 * The default check set: a fresh instance of every built-in rule, in the registry order `RuleDiscovery` derives.

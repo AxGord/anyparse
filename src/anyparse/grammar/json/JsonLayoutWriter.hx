@@ -15,8 +15,7 @@ using Lambda;
  * The gaps a touched container hands a new entry or a touched gap: before an entry (`first` for the
  * first, else `later`), before the closing delimiter, before a `,`, and around a member's `:`.
  */
-@:nullSafety(Strict)
-private final class ContainerStyle {
+@:nullSafety(Strict) private final class ContainerStyle {
 
 	public final expanded: Bool;
 	public final close: String;
@@ -84,8 +83,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
  * else the format default (`JsonFormat.defaultWriteOptions`), and a new line ends the way the
  * document's lines do (`\r\n` when the document holds one).
  */
-@:nullSafety(Strict)
-final class JsonLayoutWriter {
+@:nullSafety(Strict) final class JsonLayoutWriter {
 
 	private final _text: String;
 	private final _marks: Array<Span>;

@@ -26,9 +26,7 @@ package anyparse.format.comment;
  * grammar itself, not the format. Any `TextFormat` would do; JSON is
  * the simplest existing format we can point at.
  */
-@:peg
-@:raw
-@:schema(anyparse.format.comment.CFamilyCommentFormat)
+@:peg @:raw @:schema(anyparse.format.comment.CFamilyCommentFormat)
 @:fmt(preWrite(anyparse.format.comment.BlockCommentNormalizer.normalize))
 typedef BlockComment = {
 

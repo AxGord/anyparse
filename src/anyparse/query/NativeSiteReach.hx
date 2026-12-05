@@ -63,8 +63,7 @@ typedef NativeHands = {
  * makes a class from a name only inside the reflection whose calls the facts record (`FactsEscapes`). Anything the list
  * does not bound is any code (`types` null).
  */
-@:nullSafety(Strict)
-final class NativeSiteReach {
+@:nullSafety(Strict) final class NativeSiteReach {
 
 	private final _native: FactsNativeReach;
 

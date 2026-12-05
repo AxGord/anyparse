@@ -43,8 +43,7 @@ import utest.Test;
  * provably redundant — the gate is `!A && !B` and B is set over the same subtree
  * and never cleared. Removing it is a grammar edit this class does not own.
  */
-@:nullSafety(Strict)
-final class HxCallGroupRestProbeCasePatternTest extends Test {
+@:nullSafety(Strict) final class HxCallGroupRestProbeCasePatternTest extends Test {
 
 	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 140, "callParameter": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['

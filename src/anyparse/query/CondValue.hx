@@ -26,8 +26,7 @@ private enum CondOrder {
  * as that kind does (a version by SemVer precedence), a number or a version against anything else is the compiler's error,
  * and any other pair is false (`!=` true). Pure.
  */
-@:nullSafety(Strict)
-final class CondValues {
+@:nullSafety(Strict) final class CondValues {
 
 	/** The last code of ASCII, whose strings order alike byte by byte and code unit by code unit. */
 	private static inline final ASCII_LAST: Int = 0x7f;

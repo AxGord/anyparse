@@ -377,9 +377,7 @@ private typedef Match = { var span: Span; var text: String; }
  * Runs after `prefer-arrow-callback`, which normalises a `function` literal into the arrow form
  * this rule then collapses.
  */
-@:nullSafety(Strict)
-@:lintAfter(PreferArrowCallback)
-final class PreferLambdaExpressionBody extends RuleBase {
+@:nullSafety(Strict) @:lintAfter(PreferArrowCallback) final class PreferLambdaExpressionBody extends RuleBase {
 
 	/** The rule id, spelled once — `run`, `fix` and the registry all quote it. */
 	private static inline final RULE_ID: String = 'prefer-lambda-expression-body';

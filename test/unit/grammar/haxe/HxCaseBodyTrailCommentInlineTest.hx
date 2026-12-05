@@ -41,8 +41,7 @@ import utest.Test;
  * before the slice. The knobs are visible only through `HaxeModuleTriviaParser` /
  * `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxCaseBodyTrailCommentInlineTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodyTrailCommentInlineTest extends Test {
 
 	/** The owner-reported shape: one commented-out case between three live ones. */
 	private static final TRAIL_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tswitch (t) {\n\t\t\tcase A: size = cast(d, Int);\n'

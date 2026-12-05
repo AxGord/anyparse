@@ -28,8 +28,7 @@ import haxe.macro.Expr;
  * `import anyparse.macro.StarLoopLowering.*;` plus a class-level
  * `@:access`, so the move rewrote no call site.
  */
-@:access(anyparse.macro.ParseDispatchLowering)
-final class StarLoopLowering {
+@:access(anyparse.macro.ParseDispatchLowering) final class StarLoopLowering {
 
 	private static function buildOptKwStarLoopBody(
 		elemCT: ComplexType, elemCall: Expr, isTriviaCollects: Bool, sepText: Null<String>, branchTrail: Bool, trailBBLocal: String,

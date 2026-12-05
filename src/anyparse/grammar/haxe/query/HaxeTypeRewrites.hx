@@ -21,8 +21,7 @@ import anyparse.grammar.haxe.types.HxType;
  * format-specific transformations live in plugin code, not in the
  * macro core or runtime helpers.
  */
-@:nullSafety(Strict)
-final class HaxeTypeRewrites {
+@:nullSafety(Strict) final class HaxeTypeRewrites {
 
 	/**
 	 * Old-style curried-chain detection for `(Inner) -> R` shapes.

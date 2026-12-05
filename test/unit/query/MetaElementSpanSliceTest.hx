@@ -20,8 +20,7 @@ import anyparse.query.ReplaceNode;
  * the declaration it precedes, so a cursor there still targets that
  * declaration — the controls below pin that half, at BOTH levels.
  */
-@:nullSafety(Strict)
-final class MetaElementSpanSliceTest extends Test {
+@:nullSafety(Strict) final class MetaElementSpanSliceTest extends Test {
 
 	/** Module level, `@:name(args)`: the annotation goes, the type stays. */
 	public function testRemoveModuleMetaCallKeepsTheType(): Void {

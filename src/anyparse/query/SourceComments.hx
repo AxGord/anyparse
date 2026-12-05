@@ -31,8 +31,7 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
  * Everything takes the ALREADY-SCANNED regions (`GrammarPlugin.lexicalRegions`) or plain source
  * plus offsets; nothing rescans, so a caller that asks the plugin once per file pays once.
  */
-@:nullSafety(Strict)
-final class SourceComments {
+@:nullSafety(Strict) final class SourceComments {
 
 	/**
 	 * The line-comment opener — also the continuation marker every line after the first of a

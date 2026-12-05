@@ -17,8 +17,7 @@ import anyparse.runtime.Span;
  * extracted module sits on. Keeping it separate is what makes those modules readable — a body
  * that scans text calls this by name rather than reaching into a grab-bag.
  */
-@:nullSafety(Strict)
-final class SourceText {
+@:nullSafety(Strict) final class SourceText {
 
 	/**
 	 * How many characters of the offending source a refusal diagnostic quotes back — an unparsed

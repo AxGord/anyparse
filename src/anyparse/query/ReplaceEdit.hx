@@ -21,8 +21,7 @@ typedef NewSpelling = {
  * the edited parts of a pair, ends moved out of a name so a shared letter inside one is not a shared prefix, whether two
  * spellings differ only by layout, and whether a carried replace keeps what the rewrite put around the edit.
  */
-@:nullSafety(Strict)
-final class ReplaceEdit {
+@:nullSafety(Strict) final class ReplaceEdit {
 
 	/** How much of the start a find and its replace share, the end of it never inside a name. */
 	public static function prefixLength(find: String, replace: String): Int {

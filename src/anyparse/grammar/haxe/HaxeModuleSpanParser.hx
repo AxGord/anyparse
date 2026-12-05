@@ -22,5 +22,4 @@ package anyparse.grammar.haxe;
  * spans from their carrier nodes.
  */
 @:build(anyparse.macro.Build.buildParser(anyparse.grammar.haxe.HxModule, { spans: true }))
-@:nullSafety(Strict)
-class HaxeModuleSpanParser {}
+@:nullSafety(Strict) class HaxeModuleSpanParser {}

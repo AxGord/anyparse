@@ -22,8 +22,7 @@ import anyparse.grammar.haxe.decl.HxFnBody;
  * it (`return 2;  #else`). Same division of labour as `HxElseifExpr.expr`
  * under `HxConditionalExpr.elseifs`.
  */
-@:peg
-typedef HxElseifFnBody = {
+@:peg typedef HxElseifFnBody = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

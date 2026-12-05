@@ -118,8 +118,7 @@ private typedef FileCtx = {
  * `optionalParamKind`, `nullableReturnMarkerTypes`, and the `NullableSource` config for
  * sources 2 / 3. Needs `plugin is TypeInfoProvider` for declared-type / return resolution.
  */
-@:nullSafety(Strict)
-final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class NullableSwitchMissingNull extends RuleBase implements NoAutofix {
 
 	public function new() {
 		super(

@@ -10,8 +10,7 @@ package unit;
  * The module holds no test method, which is what keeps that exemption from being a hiding
  * place: there is nothing here for a dead guard to swallow.
  */
-@:nullSafety(Strict)
-final class BuildDefines {
+@:nullSafety(Strict) final class BuildDefines {
 
 	/**
 	 * Every conditional-compilation flag this module can decide. Extend it and `definedFlags`

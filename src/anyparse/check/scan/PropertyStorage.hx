@@ -36,8 +36,7 @@ typedef StorageScope = {
  * `unstored-property` whether anything ever stores it, `scratch-field` whether the setter it is about to
  * rewrite is one that never does.
  */
-@:nullSafety(Strict)
-final class PropertyStorage {
+@:nullSafety(Strict) final class PropertyStorage {
 
 	/** The metadata that makes a property access reach the physical field directly. */
 	private static final BYPASS_META: String = '@:bypassAccessor';

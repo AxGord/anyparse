@@ -11,8 +11,7 @@ import anyparse.query.graph.MemberGraphBuilder;
  * type added, an edge added, removed or reweighted; an unchanged member folded into its type, and an edge between
  * unchanged nodes left out.
  */
-@:nullSafety(Strict)
-class GraphDiffTest extends Test {
+@:nullSafety(Strict) class GraphDiffTest extends Test {
 
 	/** The whole comparison as the text report reads it. */
 	public function testTheReportMarksEveryChange(): Void {

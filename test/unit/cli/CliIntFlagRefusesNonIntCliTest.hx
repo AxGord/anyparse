@@ -10,8 +10,7 @@ import sys.FileSystem;
  * on every command that reads one, not a silently ignored `null`: `apq get --where n=1 --nth abc` used to exit 0
  * because the null `--nth` slipped past the `--where`/`--nth` refusal.
  */
-@:nullSafety(Strict)
-class CliIntFlagRefusesNonIntCliTest extends Test {
+@:nullSafety(Strict) class CliIntFlagRefusesNonIntCliTest extends Test {
 
 	private static final DOCUMENT: String = '[{"n": 1}, {"n": 2}]';
 	private static final CODE: String = 'class C {\n\tfunction f(a: Int): Void {}\n}\n';

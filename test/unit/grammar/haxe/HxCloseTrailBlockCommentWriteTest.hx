@@ -16,8 +16,7 @@ import utest.Test;
  * one guarded emitter every close-trailing site now shares — the empty block (`{} // c`) included,
  * which used to break with a hard newline and push the keyword one space out.
  */
-@:nullSafety(Strict)
-final class HxCloseTrailBlockCommentWriteTest extends Test {
+@:nullSafety(Strict) final class HxCloseTrailBlockCommentWriteTest extends Test {
 
 	/** Every value a `sameLine` placement knob takes. */
 	private static final MODES: Array<String> = ['same', 'next', 'fitLine'];

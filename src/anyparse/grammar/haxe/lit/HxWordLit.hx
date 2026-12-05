@@ -8,7 +8,4 @@ package anyparse.grammar.haxe.lit;
  *
  * `@:rawString` keeps the matched slice verbatim; `from String to String` keeps string-built ASTs and reads compiling.
  */
-@:re('[A-Za-z_][A-Za-z0-9_]*')
-@:rawString
-@:token(Word)
-abstract HxWordLit(String) from String to String {}
+@:re('[A-Za-z_][A-Za-z0-9_]*') @:rawString @:token(Word) abstract HxWordLit(String) from String to String {}

@@ -23,8 +23,7 @@ import anyparse.query.SymbolIndex;
  * `if ((a || c) && b)`, not the mis-precedenced `a || c && b`). Unset `ifStatementKinds`
  * makes the check a no-op; unset `andOperatorText` disables only the autofix.
  */
-@:nullSafety(Strict)
-final class CollapsibleIf extends RuleBase implements QuotationAware {
+@:nullSafety(Strict) final class CollapsibleIf extends RuleBase implements QuotationAware {
 
 	public function new() {
 		super('collapsible-if', 'a nested if with no else that can be merged with && (if (a) if (b) …)', RuleCategory.Control);

@@ -19,8 +19,7 @@ using StringTools;
  * or conversion operand, so every question beyond `literalOf` answers "none": the fold check is
  * never pointed at a JSON document, and an op that asks gets the conservative answer.
  */
-@:nullSafety(Strict)
-final class JsonStringFold implements StringFoldSupport {
+@:nullSafety(Strict) final class JsonStringFold implements StringFoldSupport {
 
 	/** The one quote a JSON string is written in. */
 	private static final QUOTE: String = '"';

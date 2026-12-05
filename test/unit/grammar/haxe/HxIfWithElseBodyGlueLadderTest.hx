@@ -10,8 +10,7 @@ import utest.Test;
  * each brace-less body on its own line one indent deeper, `else` at the `if`'s indent, whether a body is multi-line or fits.
  * An `if` without an `else` keeps gluing its body to the head.
  */
-@:nullSafety(Strict)
-final class HxIfWithElseBodyGlueLadderTest extends Test {
+@:nullSafety(Strict) final class HxIfWithElseBodyGlueLadderTest extends Test {
 
 	/** fitLine bodies, fitLine with an else, body glue on. */
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

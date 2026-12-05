@@ -20,8 +20,7 @@ import utest.Test;
  * when the current item carries a source blank, so a real blank survives
  * the transparency override.
  */
-@:nullSafety(Strict)
-class HxConditionalSourceBlankSliceTest extends Test {
+@:nullSafety(Strict) class HxConditionalSourceBlankSliceTest extends Test {
 
 	public function new(): Void {
 		super();

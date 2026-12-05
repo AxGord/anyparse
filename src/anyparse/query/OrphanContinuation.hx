@@ -60,8 +60,7 @@ private typedef OrphanScan = {
  * (`ControlFlowSupport.blockKinds`) and the branch keywords all come from the plugin, and a grammar
  * declaring no orphan kind makes every question here answer "none".
  */
-@:nullSafety(Strict)
-final class OrphanContinuation {
+@:nullSafety(Strict) final class OrphanContinuation {
 
 	/** How far `leadWord` reads for the clause's own keyword — a cap so a refusal cannot turn into a paragraph. */
 	private static inline final WORD_CAP: Int = 16;

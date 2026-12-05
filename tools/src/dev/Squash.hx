@@ -26,8 +26,7 @@ using StringTools;
  * on a file that does not parse, which the census leaves out). A run is left alone when it touches a comment, a region, or a
  * line meeting one of those directive spans.
  */
-@:nullSafety(Strict)
-final class Squash {
+@:nullSafety(Strict) final class Squash {
 
 	/** The node kinds the parse gives a `#error` directive in a declaration, member and statement position. */
 	private static final ERROR_KINDS: Array<String> = ['ErrorDecl', 'ErrorMember', 'ErrorStmt'];

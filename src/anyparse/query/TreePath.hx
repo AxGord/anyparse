@@ -21,8 +21,7 @@ using Lambda;
  * private copies of the containment walk (`FunctionTrees`, `LockAliases`, `FunctionValueTypes`)
  * were folded into it.
  */
-@:nullSafety(Strict)
-final class TreePath {
+@:nullSafety(Strict) final class TreePath {
 
 	/**
 	 * The root-to-`target` chain, inclusive of both ends - every element is a direct

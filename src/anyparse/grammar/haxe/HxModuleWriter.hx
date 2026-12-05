@@ -9,5 +9,4 @@ package anyparse.grammar.haxe;
  * formatted Haxe source text via the Doc IR and Renderer.
  */
 @:build(anyparse.macro.Build.buildWriter(anyparse.grammar.haxe.HxModule, anyparse.grammar.haxe.HxModuleWriteOptions))
-@:nullSafety(Strict)
-class HxModuleWriter {}
+@:nullSafety(Strict) class HxModuleWriter {}

@@ -12,8 +12,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The control fixes that write a return, a declaration, an empty block or a folded boolean ask the grammar's `Constructs`
  * for it; a grammar that builds none gets no edit from them instead of text the rule spelled itself.
  */
-@:nullSafety(Strict)
-class ControlFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class ControlFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

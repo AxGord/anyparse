@@ -14,8 +14,7 @@ import anyparse.query.Cli;
  * and every forwarded `ast` flag (`--depth`, `--select`,
  * `--writer-output`, `--writer-output --diff`) drives through.
  */
-@:nullSafety(Strict)
-class ApqProbeCliTest extends Test {
+@:nullSafety(Strict) class ApqProbeCliTest extends Test {
 
 	public function testHelpReturnsOk(): Void {
 		Assert.equals(0, Cli.run(['probe', '--help']));

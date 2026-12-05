@@ -8,8 +8,7 @@ import utest.Assert;
  * `HxCondValue` — the generated reader of a `#if` condition's value: its precedence ladder, its single-token operands
  * and the refusal of text it does not read to the end.
  */
-@:nullSafety(Strict)
-final class HxCondValueTest extends utest.Test {
+@:nullSafety(Strict) final class HxCondValueTest extends utest.Test {
 
 	@:pin('control')
 	@:killer('M-CONDVALUE-AND-LOOSE')

@@ -9,8 +9,7 @@ import haxe.io.Path;
  * The Haxe side of the `compilerOracle` key: where an hxml compiles from (`compileDir`, which reads its class paths) and
  * how a configuration is named. The key is read by `OracleDeclarationReader`, which this class supplies the probe for.
  */
-@:nullSafety(Strict)
-final class OracleDeclaration {
+@:nullSafety(Strict) final class OracleDeclaration {
 
 	/**
 	 * The directory a compile of `hxml` must run from. `haxe <path>` resolves the hxml's

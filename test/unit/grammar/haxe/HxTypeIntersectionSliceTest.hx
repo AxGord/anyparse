@@ -12,8 +12,7 @@ import utest.Assert;
  * `HxType.Intersection` (`A & B & C` is `Intersection(A, Intersection(B, C))`), read here operand by operand.
  * `@:notFollowedBy('&')` on the operator keeps the type operand of `x is T && y` from taking the first `&`.
  */
-@:nullSafety(Strict)
-class HxTypeIntersectionSliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxTypeIntersectionSliceTest extends HxTestHelpers {
 
 	public function testTwoNamedOperands(): Void {
 		final module: HxModule = HaxeModuleParser.parse('typedef X = A & B;');

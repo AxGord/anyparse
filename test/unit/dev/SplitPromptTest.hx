@@ -8,8 +8,7 @@ import sys.io.File;
  * The splitter's prompt names the refusal file `dev split-apply` writes: the pipeline's `split_apply` state saves the list as
  * `<logs>/<name>.json` and the tool writes `<name>.refusal.txt` beside it, and the prompt must name that file.
  */
-@:nullSafety(Strict)
-final class SplitPromptTest extends Test {
+@:nullSafety(Strict) final class SplitPromptTest extends Test {
 
 	private static final PIPELINE: String = '.claude/workflows/slice-pipeline.yaml';
 	private static final LIST_FILE: EReg = ~/f="\$WT-logs\/([^"]+)"/;

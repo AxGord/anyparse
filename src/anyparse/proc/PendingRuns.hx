@@ -25,8 +25,7 @@ import haxe.io.Path;
  *
  * On a target without an asynchronous process API nothing starts before `await`, which then runs `runAll`.
  */
-@:nullSafety(Strict)
-final class PendingRuns {
+@:nullSafety(Strict) final class PendingRuns {
 
 	/** Milliseconds between two looks for the answer while `await` blocks. */
 	private static inline final POLL_MS: Int = 20;

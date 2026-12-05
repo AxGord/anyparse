@@ -7,8 +7,7 @@ import anyparse.core.Doc;
  * `D.isHardline` — the flat text of `D.hardline()` answers true and the flat text of `D.line()` / `D.softline()` false, so a
  * reader of `Line(flat)` never tests the hardline encoding itself.
  */
-@:nullSafety(Strict)
-final class DIsHardlineTest extends Test {
+@:nullSafety(Strict) final class DIsHardlineTest extends Test {
 
 	public function new(): Void {
 		super();

@@ -18,8 +18,7 @@ using anyparse.util.Arrays;
  * `HaxeConstructs`: each construct comes back as the Haxe text of exactly what was asked for, and a result that does not
  * parse back to that construct is refused rather than handed to an edit.
  */
-@:nullSafety(Strict)
-class HaxeConstructsTest extends Test {
+@:nullSafety(Strict) class HaxeConstructsTest extends Test {
 
 	/** A member built from parts reads as the declaration a hand would write, modifiers in the order given. */
 	@:pin('control')

@@ -15,8 +15,7 @@ using StringTools;
  * `PackageDocuments`: the document of a type is named after its package, the directory reader refuses a record kept
  * elsewhere, and a module relocation carries the record to the document of its new package.
  */
-@:nullSafety(Strict)
-final class PackageDocumentsTest extends Test {
+@:nullSafety(Strict) final class PackageDocumentsTest extends Test {
 
 	private static final KEYS: Array<String> = ['arms.type'];
 

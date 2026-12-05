@@ -22,8 +22,7 @@ using Lambda;
  * initialization macro saw, the set once typing ended — or nothing; and the stored probe, taken again whenever the
  * compile input it was recorded for changed.
  */
-@:nullSafety(Strict)
-class ReachDefinesProbeTest extends Test {
+@:nullSafety(Strict) class ReachDefinesProbeTest extends Test {
 
 	@:pin('control')
 	@:killer('M-DEFINES-ONE-ARM')

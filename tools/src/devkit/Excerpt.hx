@@ -7,8 +7,7 @@ using StringTools;
  * lines that explain its failure, and the table prints them under itself, so no reader opens the log to find them.
  * The cap is the reader's budget, not the log's size — a longer excerpt ends in a line saying how many it left out.
  */
-@:nullSafety(Strict)
-final class Excerpt {
+@:nullSafety(Strict) final class Excerpt {
 
 	/** The most lines one step's excerpt prints, the line that counts the rest included. */
 	public static inline final MAX_LINES: Int = 10;

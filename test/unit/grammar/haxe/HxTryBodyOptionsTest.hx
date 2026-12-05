@@ -28,8 +28,7 @@ import utest.Test;
  * Block bodies (`{ … }`) defer to `lineEnds.leftCurly` for the brace
  * position regardless of `tryBody` (mirrors `ifBody`/`forBody`/etc.).
  */
-@:nullSafety(Strict)
-class HxTryBodyOptionsTest extends Test {
+@:nullSafety(Strict) class HxTryBodyOptionsTest extends Test {
 
 	private static final SRC_BLOCK_BODY: String = 'class C { static function m() { try { a; } catch (e:Any) {} } }';
 

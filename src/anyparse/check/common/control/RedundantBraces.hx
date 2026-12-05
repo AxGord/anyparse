@@ -78,8 +78,7 @@ private typedef Unbrace = {
  * `e` where the quotation built `EBlock([e])`, and the typer scopes every if / else / loop body as a block anyway, so
  * the emitted code types the same. A spliced statement (`BranchChain.isSplice`) keeps its braces like a declaration.
  */
-@:nullSafety(Strict)
-final class RedundantBraces extends RuleBase implements DefaultOff implements QuotationAware {
+@:nullSafety(Strict) final class RedundantBraces extends RuleBase implements DefaultOff implements QuotationAware {
 
 	/** The rule id, and the `--rule` selector that force-enables this default-off check. */
 	private static inline final RULE_ID: String = 'redundant-braces';

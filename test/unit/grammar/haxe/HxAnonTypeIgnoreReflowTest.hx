@@ -11,8 +11,7 @@ import utest.Test;
  * an anon type, so the cascade re-flows it by width (fits → one line, exceeds →
  * one field per line) — an inline type hint and a typedef RHS body alike.
  */
-@:nullSafety(Strict)
-final class HxAnonTypeIgnoreReflowTest extends Test {
+@:nullSafety(Strict) final class HxAnonTypeIgnoreReflowTest extends Test {
 
 	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 140, "anonType": {"defaultWrap": "ignore", "rules": ['
 		+ '{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}, '

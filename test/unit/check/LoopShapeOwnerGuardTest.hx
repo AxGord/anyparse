@@ -15,8 +15,7 @@ using StringTools;
  * one of those shapes holds a second copy of that answer, and two copies drift apart. The guard reads every declaration
  * of a name of those families outside the owners; the child counts of other node shapes are not named here.
  */
-@:nullSafety(Strict)
-class LoopShapeOwnerGuardTest extends Test {
+@:nullSafety(Strict) class LoopShapeOwnerGuardTest extends Test {
 
 	/** The layer the guard reads, relative to the repository root. */
 	private static inline final LAYER: String = 'src/anyparse/check';

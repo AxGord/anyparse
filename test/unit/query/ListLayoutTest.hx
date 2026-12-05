@@ -9,8 +9,7 @@ using anyparse.util.Arrays;
 private typedef Listing = { final source: String; final list: QueryNode; }
 
 /** `ListLayout`: a list is written again with other elements in the layout the source gave it, or not at all. */
-@:nullSafety(Strict)
-class ListLayoutTest extends Test {
+@:nullSafety(Strict) class ListLayoutTest extends Test {
 
 	/** A wrapped list keeps its opening, its indent and its closing whatever the element count. */
 	@:pin('control')

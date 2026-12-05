@@ -32,8 +32,7 @@ typedef GuardSplice = {
  * Each rule keeps what tells it apart — where the `if` may sit, what follows it, what it emits; what both decide the
  * same way is decided here once, because the two copies were edited in step commit after commit.
  */
-@:nullSafety(Strict)
-final class GuardScan {
+@:nullSafety(Strict) final class GuardScan {
 
 	/** The seams of `plugin` every guard rewrite needs, or null when the grammar names no `if` statement or no control flow. */
 	public static function seamsOf(plugin: GrammarPlugin): Null<GuardSeams> {

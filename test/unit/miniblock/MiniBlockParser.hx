@@ -7,5 +7,4 @@ package unit.miniblock;
  * entry point and the private recursive-descent helpers.
  */
 @:build(anyparse.macro.Build.buildParser(unit.miniblock.MiniBlock))
-@:nullSafety(Strict)
-class MiniBlockParser {}
+@:nullSafety(Strict) class MiniBlockParser {}

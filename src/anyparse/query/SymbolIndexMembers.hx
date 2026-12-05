@@ -20,9 +20,7 @@ using Lambda;
  * supertypes, and hands each one here once. The kinds it reads arrive pre-resolved as one
  * `MemberSeams` (`memberSeamsOf`, once per run), so nothing here re-reads `RefShape` per type.
  */
-@:nullSafety(Strict)
-@:access(anyparse.query.SymbolIndexBuilder)
-final class SymbolIndexMembers {
+@:nullSafety(Strict) @:access(anyparse.query.SymbolIndexBuilder) final class SymbolIndexMembers {
 
 	/**
 	 * The shorthand anon-structure field forms `name:T` / `?name:T`. Counted as members ONLY

@@ -9,8 +9,7 @@ using StringTools;
  * `repro` prompt offers `repro_arm`, and the engine-run `repro_arm_check` runs the named arms on the base and records the
  * verdict as the repro row.
  */
-@:nullSafety(Strict)
-final class ReproArmRouteTest extends Test {
+@:nullSafety(Strict) final class ReproArmRouteTest extends Test {
 
 	private static final WORKER: String = '.claude/workflows/slice-worker.yaml';
 

@@ -16,8 +16,7 @@ import utest.Test;
  * gap as whitespace before matching the lead, so nothing captured it; it now lands in the field's
  * `BeforeLead` slot and is written back before the lead.
  */
-@:nullSafety(Strict)
-final class HxDeclCommentSlotWriteTest extends Test {
+@:nullSafety(Strict) final class HxDeclCommentSlotWriteTest extends Test {
 
 	public function new(): Void {
 		super();

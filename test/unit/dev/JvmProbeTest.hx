@@ -9,8 +9,7 @@ import devkit.Result;
  * and a run with no gate line, or one that failed outright, is no pass either. `--cpp` swaps the `--jvm` build and run
  * for the hxcpp pair and keeps the paths.
  */
-@:nullSafety(Strict)
-final class JvmProbeTest extends Test {
+@:nullSafety(Strict) final class JvmProbeTest extends Test {
 
 	public function testTheGateLineDecides(): Void {
 		Assert.isNull(JvmProbe.refusal(run(0, 'gate: files=702 wrote=702 threw=0 lintdiff=1+0-\ncensus @ x: checks=1\n')));

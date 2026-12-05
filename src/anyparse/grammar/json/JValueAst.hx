@@ -27,5 +27,4 @@ package anyparse.grammar.json;
  * effect automatically because the macro re-runs on every compile.
  */
 @:build(anyparse.macro.Build.buildTransform(anyparse.grammar.json.JValue))
-@:nullSafety(Strict)
-class JValueAst {}
+@:nullSafety(Strict) class JValueAst {}

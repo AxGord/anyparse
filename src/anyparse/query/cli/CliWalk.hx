@@ -41,8 +41,7 @@ typedef QuerySkip = { var source: String; var entry: SkipEntry; };
  * Every member is a pure function of its arguments — the walk keeps no state
  * between files beyond what the caller passes in.
  */
-@:nullSafety(Strict)
-final class CliWalk {
+@:nullSafety(Strict) final class CliWalk {
 
 	public static inline final SKIP_PATHS_SHOWN: Int = 5;
 

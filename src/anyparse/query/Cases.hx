@@ -7,8 +7,7 @@ import anyparse.runtime.Span;
  * One `apq cases` result: a `case` branch of a switch, its reportable source `span` (null when the grammar built
  * the branch without span tracking), and `patternKind` — the node kind of the branch pattern the query matched.
  */
-@:nullSafety(Strict)
-final class CasesHit {
+@:nullSafety(Strict) final class CasesHit {
 
 	public final caseBranch: QueryNode;
 	public final span: Null<Span>;
@@ -38,8 +37,7 @@ final class CasesHit {
  * `IdentExpr <target>`, or a recursive `BitOr` (`|`-alternation) of
  * the same shapes.
  */
-@:nullSafety(Strict)
-final class Cases {
+@:nullSafety(Strict) final class Cases {
 
 	public static function find(target: String, tree: QueryNode, shape: RefShape): Array<CasesHit> {
 		final out: Array<CasesHit> = [];

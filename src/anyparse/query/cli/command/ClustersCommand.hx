@@ -11,8 +11,7 @@ import anyparse.query.graph.MemberGraphBuilder;
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class ClustersCommand implements CliCommand {
+@:nullSafety(Strict) final class ClustersCommand implements CliCommand {
 
 	public function new() {}
 

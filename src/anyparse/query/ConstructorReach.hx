@@ -20,8 +20,7 @@ typedef ReachedMethod = {
  * counts as a call, so the graph errs toward reaching; a field counts as assigned only by the top-level constructor
  * statement `CtorFieldWrite.soleConstructorFieldInit` finds, ending before that earliest point.
  */
-@:nullSafety(Strict)
-final class ConstructorReach {
+@:nullSafety(Strict) final class ConstructorReach {
 
 	private final _reached: Array<ReachedMethod> = [];
 	private final _shape: RefShape;

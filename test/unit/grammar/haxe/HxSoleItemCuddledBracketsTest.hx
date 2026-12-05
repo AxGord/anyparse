@@ -18,8 +18,7 @@ import utest.Test;
  * With the knob absent / `false` the writer is byte-identical to the pre-knob
  * leading-break layout.
  */
-@:nullSafety(Strict)
-final class HxSoleItemCuddledBracketsTest extends Test {
+@:nullSafety(Strict) final class HxSoleItemCuddledBracketsTest extends Test {
 
 	/**
 	 * project-shaped config (tab indent, maxLineLength 140, ifBody fitLine,

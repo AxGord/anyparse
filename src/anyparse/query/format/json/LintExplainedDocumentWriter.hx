@@ -4,8 +4,7 @@ package anyparse.query.format.json;
 @:build(anyparse.macro.Build.buildWriter(
 	anyparse.query.format.json.LintExplainedDocument, anyparse.query.format.json.LintReportWriteOptions
 ))
-@:nullSafety(Strict)
-class LintExplainedDocumentWriter {
+@:nullSafety(Strict) class LintExplainedDocumentWriter {
 
 	private function new() {}
 

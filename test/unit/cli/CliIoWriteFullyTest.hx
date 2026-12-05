@@ -10,8 +10,7 @@ import haxe.Exception;
  * The writer is a substitute that fails and truncates on a script, so the contract is stated against exact bytes: a
  * retry that restarted at the beginning, or skipped the failed call's share, shows as a different output.
  */
-@:nullSafety(Strict)
-class CliIoWriteFullyTest extends Test {
+@:nullSafety(Strict) class CliIoWriteFullyTest extends Test {
 
 	private static final TEXT: String = 'abcdefghij';
 

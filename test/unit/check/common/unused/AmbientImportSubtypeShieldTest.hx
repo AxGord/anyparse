@@ -17,8 +17,7 @@ using StringTools;
  * The second pin puts the ambient source OUTSIDE the analysed set. The chain is a fact about the
  * tree, not about the scope a run was given, so a narrow run has to answer the same.
  */
-@:nullSafety(Strict)
-class AmbientImportSubtypeShieldTest extends Test {
+@:nullSafety(Strict) class AmbientImportSubtypeShieldTest extends Test {
 
 	/** The subject tree: a namesake pair, an ambient source naming one of them, and a control with no namesake. */
 	private static final TREE: Array<{ name: String, source: String }> = [

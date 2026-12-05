@@ -11,8 +11,7 @@ using anyparse.util.Arrays;
  * its closing one. It is read off a statement the writer laid out, and a head is accepted only when the grammar reads the
  * text, put where a clause's head stands, as exactly that head.
  */
-@:nullSafety(Strict)
-final class HaxeCatchHead {
+@:nullSafety(Strict) final class HaxeCatchHead {
 
 	/** The text ahead of a head that makes it the head of a clause of a whole file. */
 	public static final BEFORE: String = 'class _C { static function _f() { try {} catch ';

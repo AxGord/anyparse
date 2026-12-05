@@ -40,8 +40,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  * keeps one space before `#end`. Neither reads a source-newline slot, so
  * the same tree lays out the same way however the source spelled it.
  */
-@:peg
-typedef HxCondSpliceListTail = {
+@:peg typedef HxCondSpliceListTail = {
 
 	var cond: HxPpCondLit;
 

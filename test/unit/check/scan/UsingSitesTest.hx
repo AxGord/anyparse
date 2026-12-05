@@ -14,8 +14,7 @@ using Lambda;
  * rival `using` binding the access first, a candidate whose first parameter rejects the receiver, a static of the type
  * a type expression names.
  */
-@:nullSafety(Strict)
-class UsingSitesTest extends Test {
+@:nullSafety(Strict) class UsingSitesTest extends Test {
 
 	/** The receiver types, a type with a static `zqqap`, and four modules each bringing one extension `zqqap`. */
 	private static final TYPES: Array<{ file: String, source: String }> = [

@@ -15,8 +15,7 @@ using Lambda;
  * `CuratorReport` (`dev curator-report`) and the `ModelTable` it bands by, over fixture ledger rows, a fixture workflow table
  * and a fixture transcript — never the real logs. Prices: sonnet output 10 and opus output 20 dollars per million tokens.
  */
-@:nullSafety(Strict)
-final class CuratorReportTest extends Test {
+@:nullSafety(Strict) final class CuratorReportTest extends Test {
 
 	private static final PROJECT: String = '/fixture/project';
 	private static final BASE: Float = 1767225600000;

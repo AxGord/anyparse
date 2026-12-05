@@ -71,8 +71,7 @@ private typedef FoldedRegion = { final text: String; final count: Int; };
  *
  * Pure: no filesystem, no process, no state between calls.
  */
-@:nullSafety(Strict)
-final class CondResolve {
+@:nullSafety(Strict) final class CondResolve {
 
 	/**
 	 * `source` with every region `define` decides folded to the body of the branch it keeps, the

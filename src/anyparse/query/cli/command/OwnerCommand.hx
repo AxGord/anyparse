@@ -13,8 +13,7 @@ import anyparse.query.cli.CliArgs.ResolvedInputs;
  *
  * A READ-ONLY command: it reports and never writes.
  */
-@:nullSafety(Strict)
-final class OwnerCommand implements CliCommand implements LeadingQueryCount {
+@:nullSafety(Strict) final class OwnerCommand implements CliCommand implements LeadingQueryCount {
 
 	/** How many ranked declarations print without `--limit`. */
 	private static inline final DEFAULT_LIMIT: Int = 10;

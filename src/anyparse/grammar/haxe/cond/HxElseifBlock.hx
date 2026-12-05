@@ -5,8 +5,7 @@ package anyparse.grammar.haxe.cond;
  * first field so the parent's Star stops at the first token that is not `#elseif`; the parent
  * declares `elseifs` before `elseBody` so the clauses end before the `#else` dispatch.
  */
-@:peg
-typedef HxElseifBlock<T> = {
+@:peg typedef HxElseifBlock<T> = {
 
 	@:kw('#elseif')
 	var cond: HxPpCondLit;

@@ -45,8 +45,7 @@ private typedef ParsedDocument = {
  * Not reachable from macro code: the parse spans come from the JSON query projection, a generated parser a macro cannot
  * use. Which document holds a type is `PackageDocuments`, which macro code reads.
  */
-@:nullSafety(Strict)
-final class PackageDocumentCarry {
+@:nullSafety(Strict) final class PackageDocumentCarry {
 
 	/** How a document spells the package of the root types in its comment. */
 	private static final ROOT_NAME: String = '(root)';

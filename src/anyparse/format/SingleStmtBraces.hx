@@ -20,8 +20,7 @@ using StringTools;
  * `docs/decisions.md` records why its ctor-name literals have no kind-name seam to
  * move onto.
  */
-@:nullSafety(Strict)
-class SingleStmtBraces {
+@:nullSafety(Strict) class SingleStmtBraces {
 
 	/** A trivia block ctor's positional layout: its open-brace comment slot, and the arity that carries one. */
 	private static inline final OPEN_TRAILING_INDEX: Int = 2;

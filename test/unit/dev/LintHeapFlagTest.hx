@@ -16,10 +16,7 @@ import sys.io.File;
 /**
  * `dev.LintHeap` and the four whole-tree lint sites: each spawn runs its engine with the old-space flag, and each row names a heap death.
  */
-@:nullSafety(Strict)
-@:access(dev.GateLint)
-@:access(dev.BaseLint)
-final class LintHeapFlagTest extends Test {
+@:nullSafety(Strict) @:access(dev.GateLint) @:access(dev.BaseLint) final class LintHeapFlagTest extends Test {
 
 	/** The stand-in engine of a site test: on `--all` it prints the node flags its environment carries, as one JSON string. */
 	private static final STUB: String = 'case "$$*" in *--all*) printf \'["%s"]\' "$$HXQ_NODE_FLAGS";; *) printf \'[]\';; esac\n';

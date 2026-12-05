@@ -23,8 +23,7 @@ import utest.Test;
  * (`for ($head) $body`, `for ($i{_} in $_) $_`) used to ride the same
  * `Call(IdentExpr for, …)` mis-parse — they are `ForReifExpr` now.
  */
-@:nullSafety(Strict)
-final class HxExprIdentGuardSliceTest extends Test {
+@:nullSafety(Strict) final class HxExprIdentGuardSliceTest extends Test {
 
 	public function new(): Void {
 		super();

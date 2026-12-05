@@ -3,8 +3,7 @@ package unit.query;
 import anyparse.query.TypeSyntax;
 
 /** `GrammarPlugin.typeSyntax` over the Haxe grammar: how each spelling of a written type reads. */
-@:nullSafety(Strict)
-class TypeSyntaxTest extends Test {
+@:nullSafety(Strict) class TypeSyntaxTest extends Test {
 
 	private static final PLUGIN: HaxeQueryPlugin = new HaxeQueryPlugin();
 

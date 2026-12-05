@@ -11,8 +11,7 @@ import utest.Test;
  * operands onto its lines, while a call, a parenthesised or indexed operand starts a line and ends it; in a chain mixing
  * `&&` with `||` every `||` starts a line.
  */
-@:nullSafety(Strict)
-class HxOpBoolSimpleRunsFillTest extends Test {
+@:nullSafety(Strict) class HxOpBoolSimpleRunsFillTest extends Test {
 
 	private static final CALL: String = '!BoolExprShape.refusesNullNarrowingBoolCollapse(value, m.init, cond, d.shape)';
 

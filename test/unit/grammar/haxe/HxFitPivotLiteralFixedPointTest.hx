@@ -10,8 +10,7 @@ using StringTools;
  * itself out in one write as the next write reads that literal back, broken. Each fixture is written once from a flat
  * source and must land on a layout the writer keeps.
  */
-@:nullSafety(Strict)
-final class HxFitPivotLiteralFixedPointTest extends Test {
+@:nullSafety(Strict) final class HxFitPivotLiteralFixedPointTest extends Test {
 
 	public function new(): Void {
 		super();

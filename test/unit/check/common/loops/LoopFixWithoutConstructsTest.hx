@@ -9,8 +9,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The loop fixes that write an empty array literal or a modulo wrap ask the grammar's `Constructs` for it; a grammar that
  * builds none gets no edit from them instead of text the rule spelled itself.
  */
-@:nullSafety(Strict)
-class LoopFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class LoopFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

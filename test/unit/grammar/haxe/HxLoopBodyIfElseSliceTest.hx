@@ -20,8 +20,7 @@ using StringTools;
  * with `singleStatementBraces: "remove"` and `fitLineBodyGlue: true`, `REPORTED_CONFIG` with `"symmetric"` braces --
  * the combination the report came from, where the then-branch keeps the braces that put a `}` on the header line.
  */
-@:nullSafety(Strict)
-final class HxLoopBodyIfElseSliceTest extends Test {
+@:nullSafety(Strict) final class HxLoopBodyIfElseSliceTest extends Test {
 
 	/** A real project `hxformat.json`, minified. */
 	private static final PROJECT_CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'

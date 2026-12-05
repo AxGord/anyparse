@@ -4,8 +4,7 @@ package anyparse.core;
  * The one answer to "what is the md5 of this content": a lowercase hex digest, through node's native digest where the
  * target has one and the portable `haxe.crypto.Md5` elsewhere, so a text and the bytes it encodes to hash alike.
  */
-@:nullSafety(Strict)
-final class ContentHash {
+@:nullSafety(Strict) final class ContentHash {
 
 	/** The bytes `md5Input` reads at a time. */
 	private static inline final CHUNK: Int = 1 << 20;

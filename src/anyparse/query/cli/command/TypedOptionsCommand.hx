@@ -25,8 +25,7 @@ typedef TypedOptionsOpts = {
  * into the typed edit of an options kit, over the baseline the call started from. The rewrite is `HxTypedOptionsRewrite`'s; this is
  * the file walk and the write tail, per file like `resolve-define`: a file that refuses is reported and left as it is.
  */
-@:nullSafety(Strict)
-final class TypedOptionsCommand implements CliCommand {
+@:nullSafety(Strict) final class TypedOptionsCommand implements CliCommand {
 
 	private static final OP: String = 'typed-options';
 

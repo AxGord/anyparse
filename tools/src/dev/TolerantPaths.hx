@@ -14,8 +14,7 @@ using StringTools;
  * refusing it. A path is added only after every test was read for it (`TolerantPathsHonestyTest` holds the list to that); a
  * directory is spelled with its trailing slash.
  */
-@:nullSafety(Strict)
-final class TolerantPaths {
+@:nullSafety(Strict) final class TolerantPaths {
 
 	/** The paths, a directory by its trailing slash. */
 	public static final PATHS: Array<String> = ['docs/decisions.md', 'docs/journal/'];

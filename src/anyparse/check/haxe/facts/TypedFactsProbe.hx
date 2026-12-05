@@ -198,8 +198,7 @@ typedef FactsProbe = {
  * path  := the type id above
  * ```
  */
-@:nullSafety(Strict)
-final class TypedFactsProbe {
+@:nullSafety(Strict) final class TypedFactsProbe {
 
 	/** The bound of the random suffix that keeps two runs' probe directories apart. */
 	private static inline final DIRECTORY_SUFFIX_BOUND: Int = 0x7fffffff;

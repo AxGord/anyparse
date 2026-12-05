@@ -11,8 +11,7 @@ package anyparse.check.scan;
  * Grammar-agnostic: the region kind is `RefShape.conditionalMemberKind`, the terminator
  * `RefShape.statementTerminator`; with either unset no region owns anything past its span.
  */
-@:nullSafety(Strict)
-final class RegionTerminator {
+@:nullSafety(Strict) final class RegionTerminator {
 
 	/**
 	 * `node`'s span extended over the terminator that directly follows it (whitespace only

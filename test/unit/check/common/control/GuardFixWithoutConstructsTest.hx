@@ -10,8 +10,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * The guard fixes ask the grammar's `Constructs` for the guard, its exit and the run it leads; a grammar that builds none,
  * or refuses statements, gets no edit from them instead of text the rule spelled itself.
  */
-@:nullSafety(Strict)
-class GuardFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class GuardFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

@@ -13,8 +13,7 @@ import utest.Test;
  * `whitespace.typeParamConstraintColonPolicy`); an absent key follows `typeHintColonPolicy`, the policy of the
  * annotation colons around them.
  */
-@:nullSafety(Strict)
-final class HxTypeColonKeysTest extends Test {
+@:nullSafety(Strict) final class HxTypeColonKeysTest extends Test {
 
 	private static final ARROW_SRC: String = 'typedef F = (call:Int, x:String) -> Bool;';
 	private static final ARROW_POSITIONS: String = 'class C {\n\tvar f:(call:Int) -> Bool;\n\tvar o:(?call:Int, Int) -> Bool;\n'

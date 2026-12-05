@@ -31,9 +31,7 @@ using Lambda;
  * it is the caller's — `FormatConfigDiscovery` holds the file the text came from and prints the line once per run, so the
  * grammar layer writes nothing to stderr and keeps no run state.
  */
-@:access(anyparse.grammar.haxe.format.HaxeFormatValues)
-@:nullSafety(Strict)
-final class HaxeFormatConfigDiagnostics {
+@:access(anyparse.grammar.haxe.format.HaxeFormatValues) @:nullSafety(Strict) final class HaxeFormatConfigDiagnostics {
 
 	/** Set to `1` to silence the config report — for a project that knows its config states more than hxq reads. */
 	public static final SILENCE_VAR: String = 'APQ_NO_CONFIG_WARN';

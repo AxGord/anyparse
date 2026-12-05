@@ -12,8 +12,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * ask the grammar's `Constructs` for the call and the statement they write; a grammar that builds none gets no edit from
  * them instead of text the rule spelled itself.
  */
-@:nullSafety(Strict)
-class HaxeLoopFixWithoutConstructsTest extends Test {
+@:nullSafety(Strict) class HaxeLoopFixWithoutConstructsTest extends Test {
 
 	private static final CASES: Array<{ name: String, rule: Check, source: String }> = [
 		{

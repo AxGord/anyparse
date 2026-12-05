@@ -25,8 +25,7 @@ using Lambda;
  * the move carries the line. Green at base by construction, the fail-closed controls: a static of the name, a receiver
  * the run cannot type, a member under `#if`, and a real extension call keep the statement in both.
  */
-@:nullSafety(Strict)
-class UsingMemberFirstParityTest extends Test {
+@:nullSafety(Strict) class UsingMemberFirstParityTest extends Test {
 
 	/** `p.Ext`: one static `tag` taking a `D` — what `using p.Ext;` brings. */
 	private static final EXT: String = 'package p;\n\nclass Ext {\n\tpublic static function tag(d:D):String return "ext";\n}\n';

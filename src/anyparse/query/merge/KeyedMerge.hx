@@ -89,8 +89,7 @@ enum abstract MergeChoice(String) to String {
  * position, so an insertion on one side moves nothing on the other. Grammar-agnostic: the trees come from
  * `DeclarationTree` or `RecordTree`.
  */
-@:nullSafety(Strict)
-final class KeyedMerge {
+@:nullSafety(Strict) final class KeyedMerge {
 
 	/** The key of a whole document. */
 	public static final ROOT: String = '(module)';

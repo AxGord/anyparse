@@ -25,8 +25,7 @@ using anyparse.util.Groups;
  * every read of the field (an occurrence in `refs` that is not the target of a plain assignment) is
  * reached in a state where every path assigned it. Pessimistic by construction — see `ScratchField`.
  */
-@:nullSafety(Strict)
-private class DominanceWalk {
+@:nullSafety(Strict) private class DominanceWalk {
 
 	/** Whether every read seen so far was dominated by a write. */
 	public var dominated(default, null): Bool = true;
@@ -241,8 +240,7 @@ private enum NameUse {
  *   compiler oracle (`RiskyFix` + `OracleRelaxable`), where the edit is typechecked and reverted on
  *   failure; a builder that silently generates less for one field fewer is the residual it keeps.
  */
-@:nullSafety(Strict)
-final class ScratchField extends RuleBase implements RiskyFix implements OracleRelaxable {
+@:nullSafety(Strict) final class ScratchField extends RuleBase implements RiskyFix implements OracleRelaxable {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'scratch-field';

@@ -9,8 +9,7 @@ import utest.Test;
  * `wrapping.typedefBody`: the wrap cascade of a typedef's own body, read apart from the inline anonymous types that stay on
  * `wrapping.anonType`. A config without the key loads it equal to `anonType`.
  */
-@:nullSafety(Strict)
-final class HxTypedefBodyWrapTest extends Test {
+@:nullSafety(Strict) final class HxTypedefBodyWrapTest extends Test {
 
 	private static final RULES: String = '[{"conditions":[{"cond":"itemCount >= n","value":5}],"type":"onePerLine"},'
 		+ '{"conditions":[{"cond":"itemCount >= n","value":4},{"cond":"typeParamItemCount >= n","value":1}],"type":"onePerLine"}]';

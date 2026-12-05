@@ -8,8 +8,7 @@ import utest.Test;
  * written and the one after it follows `whitespace.typeHintColonPolicy`; `macro (e)` keeps its
  * space, as a construct, where a paren-led `cast(e)` is glued, as a call.
  */
-@:nullSafety(Strict)
-final class HxMacroSpacingTest extends Test {
+@:nullSafety(Strict) final class HxMacroSpacingTest extends Test {
 
 	private static final SRC: String = 'class C {\n\tfunction f() {\n\t\tvar a = macro :Int;\n\t\tvar b = macro : Array<String>;\n\t}\n}';
 

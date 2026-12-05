@@ -16,8 +16,7 @@ using anyparse.util.Arrays;
  * prefixes). It stops at a constructor whose last token is its own: a parenthesis, an index bracket, a call, a
  * field name, a `$e{x}` or `${e}` splice, a postfix `++` / `--`.
  */
-@:nullSafety(Strict)
-final class SubjectSpliceTail {
+@:nullSafety(Strict) final class SubjectSpliceTail {
 
 	/** Cost bound of the walk: the AST has no cycles, a node deeper than this answers "no splice". */
 	private static inline final MAX_DEPTH: Int = 64;

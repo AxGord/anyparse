@@ -5,8 +5,7 @@ package unit.check.haxe.facts;
  * spelling (`Array.__get`, `cpp.NativeArray.unsafeGet`), and the walk reports it as an index read, never as a call of the
  * array or as the array handed on.
  */
-@:nullSafety(Strict)
-class ArrayElementReadFactsTest extends Test {
+@:nullSafety(Strict) class ArrayElementReadFactsTest extends Test {
 
 	private static inline final CPP_BUILD: String = '-cp .\n-main Main\n-D analyzer-optimize\n-cpp out\n';
 	private static inline final JVM_BUILD: String = '-cp .\n-main Main\n-D analyzer-optimize\n--jvm out.jar\n';

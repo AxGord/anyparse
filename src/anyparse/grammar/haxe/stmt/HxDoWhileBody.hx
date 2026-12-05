@@ -25,8 +25,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
  *   while`), so `@:fmt(trailOptParseOnly)` keeps the plain writer
  *   from ever emitting it.
  */
-@:peg
-enum HxDoWhileBody {
+@:peg enum HxDoWhileBody {
 
 	@:fmt(leftCurly('blockLeftCurly'), emptyCurlyBreak('blockEmptyCurly'), rightCurly('blockRightCurly'), keepCurlyBlanks,
 		uniformStmtBlanks)

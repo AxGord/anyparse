@@ -17,8 +17,7 @@ import haxe.Exception;
  * left unchanged, an edit refused, a create rejected), so each caller adds
  * its own around `comment`.
  */
-@:nullSafety(Strict)
-final class CommentLossException extends Exception {
+@:nullSafety(Strict) final class CommentLossException extends Exception {
 
 	/** The first comment of the source that the writer output did not carry. */
 	public final comment: String;

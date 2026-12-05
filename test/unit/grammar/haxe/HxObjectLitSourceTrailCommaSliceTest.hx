@@ -30,8 +30,7 @@ import utest.Test;
  * synth slot exists only on the trivia pair, and the plain writer's
  * sep-Star path doesn't route through `triviaSepStarExpr`.
  */
-@:nullSafety(Strict)
-final class HxObjectLitSourceTrailCommaSliceTest extends Test {
+@:nullSafety(Strict) final class HxObjectLitSourceTrailCommaSliceTest extends Test {
 
 	public function new(): Void {
 		super();

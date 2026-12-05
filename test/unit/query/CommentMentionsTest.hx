@@ -6,8 +6,7 @@ import anyparse.query.CommentMentions;
  * `CommentMentions`: the whole-identifier occurrences of a name inside comment regions, and the note a
  * write op prints about the ones it left behind.
  */
-@:nullSafety(Strict)
-class CommentMentionsTest extends Test {
+@:nullSafety(Strict) class CommentMentionsTest extends Test {
 
 	private static final SOURCE: String = 'class C {\n\t/** zq in docs */\n\tvar a: Int;\n\t// zq twice: zq\n\tvar zq: Int;\n}';
 

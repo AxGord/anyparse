@@ -12,8 +12,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import anyparse.runtime.Span;
 
 /** Compiles a run started and has not read: exactly one of `finish` or `abandon` ends them. */
-@:nullSafety(Strict)
-interface StartedProbe<T> {
+@:nullSafety(Strict) interface StartedProbe<T> {
 
 	/** Waits for the compiles and answers what they found, or null when they could not tell. */
 	public function finish(): Null<T>;
@@ -30,8 +29,7 @@ interface StartedProbe<T> {
 typedef AheadBuilds = { probe: Null<StartedProbe<ReachBuilds>>, ?facts: () -> Void };
 
 /** What one configuration's compile reads, as far as an edit's verifiability goes. */
-@:nullSafety(Strict)
-interface CompiledSet {
+@:nullSafety(Strict) interface CompiledSet {
 
 	/** Whether the compiled set could be established at all. */
 	public var known(get, never): Bool;
@@ -51,8 +49,7 @@ interface CompiledSet {
 }
 
 /** A `NameOracle` a verified pass points at its judging configurations once it knows them. */
-@:nullSafety(Strict)
-interface NameProof extends NameOracle {
+@:nullSafety(Strict) interface NameProof extends NameOracle {
 
 	/** Ask the configurations `judges` names from now on, reading conditional regions with `plugin`. */
 	public function answerFor(judges: () -> UsableCoverage, plugin: GrammarPlugin): Void;
@@ -60,8 +57,7 @@ interface NameProof extends NameOracle {
 }
 
 /** A `TypeOracle` backed by a running server, which the phase that started it stops when it is done. */
-@:nullSafety(Strict)
-interface DisplayTypeOracle extends TypeOracle {
+@:nullSafety(Strict) interface DisplayTypeOracle extends TypeOracle {
 
 	public function stop(): Void;
 
@@ -71,8 +67,7 @@ interface DisplayTypeOracle extends TypeOracle {
  * The one answer to "what does a decline quote when no configured build can judge an edit": the configurations' own
  * reasons, language-neutral text over `OracleExclusion` data, whatever compiler produced them.
  */
-@:nullSafety(Strict)
-final class OracleDeclines {
+@:nullSafety(Strict) final class OracleDeclines {
 
 	/** The sentences of `exclusions`, in order — what a decline's reason list quotes. */
 	public static function sentencesOf(exclusions: Array<OracleExclusion>): Array<String> {
@@ -192,8 +187,7 @@ typedef PreparedOracles = { var oracles: Array<OracleConfig>; var notes: Array<S
  * answer to "how does a verified fix phase reach the compiler oracle" — an optional capability the grammar plugin
  * implements and `OracleProviders.of` resolves; the phases ask only this surface, the language keeps the compiler.
  */
-@:nullSafety(Strict)
-interface OracleProvider {
+@:nullSafety(Strict) interface OracleProvider {
 
 	/** How many compiles the oracle has run so far; a phase reads the difference across a call to count its own. */
 	public function invocations(): Int;

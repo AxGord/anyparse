@@ -35,8 +35,7 @@ import sys.FileSystem;
  * stdin for a command that reads its document there, the grammars of the files under a directory, the project config —
  * else a usage error: there is no default.
  */
-@:nullSafety(Strict)
-class LanguageChoiceTest extends Test {
+@:nullSafety(Strict) class LanguageChoiceTest extends Test {
 
 	/** A file with a registered extension names its grammar, put first as `--lang`. */
 	@:killer('M-LANG-OF-FILE-NONE')

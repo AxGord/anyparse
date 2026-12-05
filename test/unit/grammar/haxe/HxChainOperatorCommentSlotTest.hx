@@ -9,8 +9,7 @@ import utest.Test;
  * `defaultWrap`; and under `comments.trailingCommentOverflow: "above"` an overflowing `//` comment after an operator
  * moves onto its own line above the operand it trails, when that operand opens its own line after an operator.
  */
-@:nullSafety(Strict)
-final class HxChainOperatorCommentSlotTest extends Test {
+@:nullSafety(Strict) final class HxChainOperatorCommentSlotTest extends Test {
 
 	private static final MODES: Array<String> = [
 		'noWrap',

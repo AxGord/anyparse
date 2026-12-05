@@ -24,8 +24,7 @@ using StringTools;
  * functions below, and each fixture's leading assertion is chosen to survive
  * the cut so a kill proves the fixture reached the code rather than missed it.
  */
-@:nullSafety(Strict)
-final class MutationArmsTest extends Test {
+@:nullSafety(Strict) final class MutationArmsTest extends Test {
 
 	/** Two well-formed arms, one of each cut — the shape the real table is made of. */
 	private static final TWO_ARMS: String = '{"arms": [{"name": "X-FORCE", "type": "pack.Layer", "method": "answer", "force": "false", '

@@ -34,8 +34,7 @@ import utest.Test;
  * glued the tail — over the limit — on the pre-slice writer. Over the real corpus the over-limit line
  * count is the same before and after, so nothing moved; the cost is recorded here rather than hidden.
  */
-@:nullSafety(Strict)
-final class HxCondSpliceChainWrapSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondSpliceChainWrapSliceTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

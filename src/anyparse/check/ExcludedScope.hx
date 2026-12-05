@@ -26,8 +26,7 @@ private typedef TopLevelType = { paths: Array<String>, span: Span };
  * steered off an excluded file when it picks the anchor (`Linter.reportableFor`), or the one finding would be dropped for
  * every other file too; `excludeTypes` is judged per finding and cannot steer an anchor, so it can still drop such a finding.
  */
-@:nullSafety(Strict)
-final class ExcludedScope {
+@:nullSafety(Strict) final class ExcludedScope {
 
 	/** The path-scope key of a rule entry. */
 	public static inline final PATHS_KEY: String = 'excludePaths';

@@ -1,10 +1,7 @@
 package dev;
 
 /** What an invocation of a probe kit is expected to answer, and what one answered. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef Expectation = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef Expectation = {
 
 	@:optional
 	var exit: Null<Int>;

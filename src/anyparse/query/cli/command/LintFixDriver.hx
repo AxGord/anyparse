@@ -47,8 +47,7 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
  * that changes files, `LintFixVerify` the oracle that judges a risky batch, and
  * `LintFixLedger` the account of what was NOT fixed.
  */
-@:nullSafety(Strict)
-final class LintFixDriver {
+@:nullSafety(Strict) final class LintFixDriver {
 
 	/**
 	 * Cap on the per-file DECLINE lines a `--fix` phase prints. A decline is the common case

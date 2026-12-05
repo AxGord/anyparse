@@ -106,8 +106,7 @@ typedef LexWalk = (
  * `RefactorSupport.classifyOccurrences`, `RefactorSupport.nameBoundInRange` and
  * `RawSourceScan.sourceCarriesAllowGrant`.
  */
-@:nullSafety(Strict)
-final class LexicalRegions {
+@:nullSafety(Strict) final class LexicalRegions {
 
 	/**
 	 * The lexically-scanned non-code region containing `offset`, or null when `offset` is code.

@@ -13,8 +13,7 @@ import utest.Test;
  * ternary-inner paren glued). Only a paren too wide to fit the continuation falls
  * through to the glue probe. Identifiers are synthetic.
  */
-@:nullSafety(Strict)
-final class HxOpAddParenInnerBreakTest extends Test {
+@:nullSafety(Strict) final class HxOpAddParenInnerBreakTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

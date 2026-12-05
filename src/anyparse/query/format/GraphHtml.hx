@@ -19,8 +19,7 @@ using Lambda;
  * versions every view colours what changed, as `GraphView` keeps it. A plain text template: the page is not a typed tree
  * yet.
  */
-@:nullSafety(Strict)
-final class GraphHtml {
+@:nullSafety(Strict) final class GraphHtml {
 
 	/** How many edges, either way, a view of an opened node reaches from what the node holds: the edges touching it. */
 	private static inline final OPENED_RADIUS: Int = 1;

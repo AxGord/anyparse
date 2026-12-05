@@ -10,8 +10,7 @@ import utest.Test;
  * inside a wrapped condition takes its own cascade, so the answer is the same there. Every expected
  * text is the fork's own output for the same source and config.
  */
-@:nullSafety(Strict)
-class HxCondWrapChainLocationTest extends Test {
+@:nullSafety(Strict) class HxCondWrapChainLocationTest extends Test {
 
 	private static final SRC: String = 'class C {\n\tfunction f() {\n'
 		+ '\t\tif (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa && bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb && cccccccccccccccccccccccccccccccccc && '

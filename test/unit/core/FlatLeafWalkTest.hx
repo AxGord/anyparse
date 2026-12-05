@@ -5,8 +5,7 @@ import anyparse.core.DocMeasure;
 
 /** `DocMeasure.walkFlatLeaves` is the one flat-order walk: callers see visible leaves left to right,
 * the flat side of every `If*`, and no forced hardline. */
-@:nullSafety(Strict)
-class FlatLeafWalkTest extends Test {
+@:nullSafety(Strict) class FlatLeafWalkTest extends Test {
 
 	/** An `If*` contributes its flat side, not its broken side. */
 	@:pin('control')

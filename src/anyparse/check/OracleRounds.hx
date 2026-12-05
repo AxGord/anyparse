@@ -56,8 +56,7 @@ typedef OracleRound = {
  * tagged with its source, each also timed as an `oracle round <source>` row of `APQ_TIMINGS`.
  * One per run, never process-scoped (docs/design-principles.md § 2).
  */
-@:nullSafety(Strict)
-final class OracleRounds {
+@:nullSafety(Strict) final class OracleRounds {
 
 	/** Every round recorded so far, in the order the run spent them. */
 	public final spent: Array<OracleRound> = [];

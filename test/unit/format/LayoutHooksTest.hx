@@ -16,8 +16,7 @@ import anyparse.grammar.haxe.HaxeFormat;
  * The functions a `listLayout` / `gapRule` flag names: each is a plain function over finished Docs, so it is
  * checked here without a grammar.
  */
-@:nullSafety(Strict)
-final class LayoutHooksTest extends Test {
+@:nullSafety(Strict) final class LayoutHooksTest extends Test {
 
 	private static final HEAD: Doc = Doc.Text('class A');
 	private static final EXTENDS: Doc = Doc.Text('extends B');

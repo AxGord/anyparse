@@ -15,8 +15,7 @@ using StringTools;
  * run, the transcripts classified in this process, and a track that never reaches a build — a slot that cannot be
  * reset, a patch that does not apply, a track another slot claimed, a parent that is gone.
  */
-@:nullSafety(Strict)
-final class MutationSlotTest extends Test {
+@:nullSafety(Strict) final class MutationSlotTest extends Test {
 
 	public function testTheKillerFilterIsEveryExpectationAsATestToken(): Void {
 		Assert.equals('test:unit.A.testX,test:unit.B.testY', MutationSlot.killerTokens(' unit.A.testX, ,unit.B.testY '));

@@ -11,8 +11,7 @@ using anyparse.util.Arrays;
  * sits, so a colon or a paren inside a comment of the node is none of them, and a terminator a child matched is not
  * the node's own.
  */
-@:nullSafety(Strict)
-class NodeTokensSpellingTest extends Test {
+@:nullSafety(Strict) class NodeTokensSpellingTest extends Test {
 
 	private static final CATCH: String = 'class A {\n\tfunction f() {\n\t\ttry {} catch (e /* (a: b) */ : Dynamic) {}\n\t}\n}\n';
 

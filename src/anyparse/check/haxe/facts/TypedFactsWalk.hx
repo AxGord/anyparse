@@ -77,8 +77,7 @@ private typedef FieldCall = { final fact: String; final to: Null<String>; final 
  * by the walk and named in the parent's `fns`. Each category is deduplicated, since the compiler unrolls a loop over a
  * constant array into copies that carry the same positions.
  */
-@:nullSafety(Strict)
-final class TypedFactsWalk {
+@:nullSafety(Strict) final class TypedFactsWalk {
 
 	/** The categories of a node line, in the order they are written. */
 	private static final CATEGORIES: Array<String> = [

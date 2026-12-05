@@ -47,8 +47,7 @@ import utest.Test;
  * gated on the COMMITTED `_flatCase` only. The knobs are visible only through
  * `HaxeModuleTriviaParser` / `HaxeModuleTriviaWriter`.
  */
-@:nullSafety(Strict)
-final class HxCaseBodyFitLineSliceTest extends Test {
+@:nullSafety(Strict) final class HxCaseBodyFitLineSliceTest extends Test {
 
 	/** Case line renders at 3 tabs; `case 1: foo(aaaaaaaaaa);` is 24 columns, so 12 + 24 = 36 is the exact fit. */
 	private static final BOUNDARY_SRC: String =

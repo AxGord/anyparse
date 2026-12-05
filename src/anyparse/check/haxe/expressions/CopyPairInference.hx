@@ -39,8 +39,7 @@ private typedef Shapes = {
  * proven method (two proven ones leave no single name to rewrite to). A type whose source the index does not retain is not
  * proven.
  */
-@:nullSafety(Strict)
-final class CopyPairInference {
+@:nullSafety(Strict) final class CopyPairInference {
 
 	private static final PUBLIC_VISIBILITY: String = 'public';
 

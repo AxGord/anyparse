@@ -12,8 +12,7 @@ using StringTools;
  * puts one rule on `callParameter`, `objectLiteral` and `arrayWrap` alike; a case pattern is not weighed, so no weight
  * rule fires on it, `<=` ones included.
  */
-@:nullSafety(Strict)
-final class HxItemWeightWrapTest extends Test {
+@:nullSafety(Strict) final class HxItemWeightWrapTest extends Test {
 
 	private static final SRC: String = 'class K {\n\tfunction f() {\n\t\tfoo(a, g(b));\n\t\tfoo(a, b + 1);\n\t\tfoo(g(a), b + 1);\n'
 		+ '\t\tnew Foo(a, g(b));\n\t\tvar o = {a: f(), b: 1};\n\t\tvar p = {a: 1, b: x + 1};\n\t\tvar q = {a: f(), b: x + 1};\n'

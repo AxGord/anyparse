@@ -24,8 +24,7 @@ import utest.Test;
  * — chain `bildLink = new Tag("img").src(...).alt(...) // .width(100)\n.height(66);`
  * must preserve the trailing line comment on the `.alt(...)` segment's line.
  */
-@:nullSafety(Strict)
-class HxMethodChainCloseTrailingTest extends Test {
+@:nullSafety(Strict) class HxMethodChainCloseTrailingTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

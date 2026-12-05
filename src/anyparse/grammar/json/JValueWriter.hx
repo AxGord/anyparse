@@ -9,5 +9,4 @@ package anyparse.grammar.json;
  * formatted JSON string via the Doc IR and Renderer.
  */
 @:build(anyparse.macro.Build.buildWriter(anyparse.grammar.json.JValue, anyparse.grammar.json.JValueWriteOptions))
-@:nullSafety(Strict)
-class JValueWriter {}
+@:nullSafety(Strict) class JValueWriter {}

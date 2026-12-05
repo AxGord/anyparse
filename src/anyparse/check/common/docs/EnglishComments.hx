@@ -31,8 +31,7 @@ import anyparse.query.SymbolIndex;
  * is left alone — so attribution names stay unflagged. Emoji, box-drawing, arrows, and
  * typographic punctuation are not letters and never flag.
  */
-@:nullSafety(Strict)
-final class EnglishComments extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class EnglishComments extends RuleBase implements NoAutofix {
 
 	/** Lowest flagged code unit; below it (ASCII, Latin-1, Latin-extended, Greek) a char is never a hit — fast reject. */
 	private static inline final FIRST_NON_LATIN: Int = 0x0400;

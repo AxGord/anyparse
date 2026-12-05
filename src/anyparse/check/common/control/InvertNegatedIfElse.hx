@@ -92,8 +92,7 @@ private enum ValueVerdict {
  * that negates cleanly (`NegatedCondition.defaultLastCondition`). Both are read through `NegatedCondition.swapOf`, so
  * the four ternary builders and the swap agree and `--fix` settles.
  */
-@:nullSafety(Strict)
-final class InvertNegatedIfElse extends RuleBase implements ConfigAware implements OptionKeyed {
+@:nullSafety(Strict) final class InvertNegatedIfElse extends RuleBase implements ConfigAware implements OptionKeyed {
 
 	public static inline final RULE_ID: String = 'invert-negated-if-else';
 

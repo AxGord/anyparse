@@ -13,8 +13,7 @@ import utest.Test;
  * the statement's own indent. Both statement-list Stars now clear the flag for
  * every element. Identifiers are fully synthetic.
  */
-@:nullSafety(Strict)
-final class HxCallArgLambdaBodyChainIndentTest extends Test {
+@:nullSafety(Strict) final class HxCallArgLambdaBodyChainIndentTest extends Test {
 
 	/** The client-shaped config the sister `_callArgChainNest` leak test pins. */
 	private static final CFG: String = HxTernaryBranchChainIndentTest.CFG;

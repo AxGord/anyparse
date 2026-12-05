@@ -34,8 +34,7 @@ import anyparse.runtime.Span;
  * such a module went from seconds to minutes. RUN-scoped by construction — one instance per render call, no
  * static state (invariant 1).
  */
-@:nullSafety(Strict)
-private class LineIndex {
+@:nullSafety(Strict) private class LineIndex {
 
 	/** Offset of the first character of each line; `starts[0]` is always 0. */
 	private final _starts: Array<Int>;
@@ -88,8 +87,7 @@ private class LineIndex {
  *
  * `span` is omitted in Phase 1 — Plain-mode parsers do not emit spans.
  */
-@:nullSafety(Strict)
-final class Json {
+@:nullSafety(Strict) final class Json {
 
 	public static function renderTree(file: String, source: String, tree: QueryNode): String {
 		final dump: AstDumpJson = { file: file, tree: toAst(tree, new LineIndex(source)) };

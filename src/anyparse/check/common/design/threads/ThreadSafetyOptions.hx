@@ -43,8 +43,7 @@ typedef SpawnArguments = { final call: String; final main: Array<Int>; }
  * entry is a pattern, a space, then the evidence that the call never blocks: one with no evidence
  * is dropped and said, so a builtin sink or a project native is never waived on no grounds.
  */
-@:nullSafety(Strict)
-final class ThreadSafetyOptions {
+@:nullSafety(Strict) final class ThreadSafetyOptions {
 
 	/** The rule's id, under which `apq.json` keeps these options. */
 	public static inline final RULE: String = 'thread-safety';

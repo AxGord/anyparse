@@ -7,8 +7,7 @@ import anyparse.query.QueryNode;
  * `MemberKinds.subtreeContainsAnyKind` and `MemberKinds.isMemberDeclNode` — the one any-of-kinds
  * subtree walk and the node form of the member-declaration test that the check rules share.
  */
-@:nullSafety(Strict)
-class MemberKindsSubtreeTest extends Test {
+@:nullSafety(Strict) class MemberKindsSubtreeTest extends Test {
 
 	/** KILLED by `M-ANY-KIND-NO-ROOT`: the walk then answers for the descendants only. */
 	@:pin('control')

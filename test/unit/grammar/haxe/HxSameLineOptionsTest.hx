@@ -28,8 +28,7 @@ import utest.Test;
  * shape — tolerant to surrounding formatting so the assertions stay
  * robust against unrelated layout tweaks.
  */
-@:nullSafety(Strict)
-class HxSameLineOptionsTest extends Test {
+@:nullSafety(Strict) class HxSameLineOptionsTest extends Test {
 
 	public function new(): Void {
 		super();

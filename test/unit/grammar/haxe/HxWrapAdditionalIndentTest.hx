@@ -10,8 +10,7 @@ import utest.Test;
  * haxe-formatter's per-rule `additionalIndent`. A function signature over an empty body
  * takes none, and a leading-break line stays at one unit.
  */
-@:nullSafety(Strict)
-class HxWrapAdditionalIndentTest extends Test {
+@:nullSafety(Strict) class HxWrapAdditionalIndentTest extends Test {
 
 	/** An anonymous function whose signature overflows a 100-column line once. */
 	private static final ANON: String = 'class C {\n\tfunction f():Void {\n\t\tvar cb = function(firstParameter:Int, secondParameter:String, '

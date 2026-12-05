@@ -26,8 +26,7 @@ import unit.cli.CliFixture;
  * So the line is gone, and this is what keeps it gone: a key hxq cannot act on fails HERE, at
  * the moment someone adds it, instead of quietly re-taxing every command.
  */
-@:nullSafety(Strict)
-class HxFormatConfigNoDeadKeysTest extends Test {
+@:nullSafety(Strict) class HxFormatConfigNoDeadKeysTest extends Test {
 
 	public function testTheProjectConfigDeclaresNothingHxqIgnores(): Void {
 		#if (sys || nodejs)

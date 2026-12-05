@@ -29,8 +29,7 @@ using StringTools;
  * Identifiers and strings are synthetic or length-preserving anonymizations and
  * bear no relation to any downstream code.
  */
-@:nullSafety(Strict)
-final class HxArrowBlockBodyOpenSliceTest extends Test {
+@:nullSafety(Strict) final class HxArrowBlockBodyOpenSliceTest extends Test {
 
 	private static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

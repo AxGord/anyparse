@@ -14,8 +14,7 @@ typedef ReturnedAssignment = { final lhs: QueryNode; final name: String; final r
  * the next statement returns. Every answer is null when the shape is not there, and a seam the grammar
  * leaves unset matches nothing.
  */
-@:nullSafety(Strict)
-final class NodeShape {
+@:nullSafety(Strict) final class NodeShape {
 
 	/** An expression statement wraps exactly one expression. */
 	private static inline final EXPR_STMT_CHILD_COUNT: Int = 1;

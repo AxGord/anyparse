@@ -11,8 +11,7 @@ import unit.cli.CliFixture;
  * first, so a typo or a key borrowed from another rule is not silently ignored. A rule id no check has is said with the
  * ids nearest it.
  */
-@:nullSafety(Strict)
-final class RuleOptionKeysTest extends Test {
+@:nullSafety(Strict) final class RuleOptionKeysTest extends Test {
 
 	/** The CLI run says the note: the table is handed in from the registry, not from the test. */
 	@:pin('control')

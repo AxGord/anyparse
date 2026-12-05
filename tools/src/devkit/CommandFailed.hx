@@ -3,8 +3,7 @@ package devkit;
 using StringTools;
 
 /** A `Command` that did not exit 0, thrown by `Result.check`: the message names the command, its status and its stderr. */
-@:nullSafety(Strict)
-final class CommandFailed extends haxe.Exception {
+@:nullSafety(Strict) final class CommandFailed extends haxe.Exception {
 
 	public final result: Result;
 

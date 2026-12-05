@@ -3,8 +3,7 @@ package unit.runtime;
 import anyparse.runtime.CommentRun;
 
 /** `CommentRun.lines` and `endsWithLineComment` read a joined trailing slot back by its comments, not by its raw newlines. */
-@:nullSafety(Strict)
-final class CommentRunTest extends Test {
+@:nullSafety(Strict) final class CommentRunTest extends Test {
 
 	@:pin('control')
 	@:killer('M-COMMENT-RUN-LINES-BLOCK-BLIND')

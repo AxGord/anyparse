@@ -15,8 +15,7 @@ import utest.Test;
  * whose flat form ends at EXACTLY the limit stays on the packed row whole: the call's own break probe agrees with the
  * fill that a row of exactly the width fits, so its arguments never split (`toUnits(\n\tmemoryValue\n)`) to keep it there.
  */
-@:nullSafety(Strict)
-final class HxChainFillBoundaryCallOperandTest extends Test {
+@:nullSafety(Strict) final class HxChainFillBoundaryCallOperandTest extends Test {
 
 	private static final CONFIG: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;

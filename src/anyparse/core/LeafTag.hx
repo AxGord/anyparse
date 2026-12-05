@@ -64,8 +64,7 @@ enum EndEdge {
 }
 
 /** The one answer to "which delimiter edge does this writer-syntax literal carry", asked once where the leaf is built. */
-@:nullSafety(Strict)
-class DelimiterLeaf {
+@:nullSafety(Strict) class DelimiterLeaf {
 
 	/**
 	 * The tag of a leaf spelling `s`, or null when `s` opens no run, starts no word and carries no end edge.

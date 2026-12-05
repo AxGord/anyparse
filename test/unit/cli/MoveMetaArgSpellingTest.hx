@@ -10,8 +10,7 @@ import sys.io.File;
  * the macro reads that argument in another module where an import of the referencing file does not reach; a reference
  * in code keeps its import.
  */
-@:nullSafety(Strict)
-class MoveMetaArgSpellingTest extends Test {
+@:nullSafety(Strict) class MoveMetaArgSpellingTest extends Test {
 
 	@:pin('control')
 	@:killer('M-MOVE-META-ARG-READ-AS-CODE')

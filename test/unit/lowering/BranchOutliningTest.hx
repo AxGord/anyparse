@@ -15,8 +15,7 @@ import haxe.macro.ExprTools;
  * different path. Each refusal below therefore has an arm, and each is paired with the nearest shape that DOES move,
  * so an arm that weakens the refusal flips exactly its own row.
  */
-@:nullSafety(Strict)
-final class BranchOutliningTest extends Test {
+@:nullSafety(Strict) final class BranchOutliningTest extends Test {
 
 	/** A trial reading the rule's typed `_start` moves; the rule keeps a call and the helper receives `_start`. */
 	@:pin('control')

@@ -12,8 +12,7 @@ import utest.Test;
  * cleared there the way the infix dispatch clears it. Identifiers are fully
  * synthetic.
  */
-@:nullSafety(Strict)
-final class HxTernaryBranchChainIndentTest extends Test {
+@:nullSafety(Strict) final class HxTernaryBranchChainIndentTest extends Test {
 
 	public static final CFG: String = '{"indentation":{"character":"tab","tabWidth":4,"trailingWhitespace":false,'
 		+ '"alignInlineSwitchCaseBody":true},"emptyLines":{"maxAnywhereInFile":2,'

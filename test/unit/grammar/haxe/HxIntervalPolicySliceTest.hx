@@ -27,8 +27,7 @@ import utest.Assert;
  * is indistinguishable from the fused form after adjacency is dropped, so
  * it stays tight (see `testWriterResidualIntLitWithSpace`).
  */
-@:nullSafety(Strict)
-class HxIntervalPolicySliceTest extends HxTestHelpers {
+@:nullSafety(Strict) class HxIntervalPolicySliceTest extends HxTestHelpers {
 
 	public function testWriterTightFusedIntLitLeft(): Void {
 		final out: String = writeWith('class Foo { function f() { for (i in 0...n) g(); } }', WhitespacePolicy.Both);

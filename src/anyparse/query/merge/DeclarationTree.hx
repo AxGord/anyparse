@@ -7,8 +7,7 @@ package anyparse.query.merge;
  * it was read from. A header statement standing alone in its block carries itself as its seat, so one only theirs added
  * is placed where the grammar places a fresh one rather than beside a neighbour.
  */
-@:nullSafety(Strict)
-final class DeclarationTree {
+@:nullSafety(Strict) final class DeclarationTree {
 
 	/** The tree of `version`. */
 	public static function of(version: FileVersion): MergeTree {

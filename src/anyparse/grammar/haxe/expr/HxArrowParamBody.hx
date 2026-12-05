@@ -17,8 +17,7 @@ import anyparse.grammar.haxe.types.HxType;
  * (`whitespace.arrowParamColonPolicy`), so the colon can be set apart from the annotations; an absent key
  * makes the loader copy `typeHintColon` into it.
  */
-@:peg
-typedef HxArrowParamBody = {
+@:peg typedef HxArrowParamBody = {
 
 	var name: HxIdentLit;
 

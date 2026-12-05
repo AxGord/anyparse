@@ -79,8 +79,7 @@ private typedef Seams = {
  * rewrite stands where it compiles; without one the rule is report-only. `DefaultOff`: a style preference, opted in with
  * `"prefer-map": { "enabled": true }`.
  */
-@:nullSafety(Strict)
-final class PreferMap extends HaxeRule implements DefaultOff implements RiskyFix implements VolatileMessage {
+@:nullSafety(Strict) final class PreferMap extends HaxeRule implements DefaultOff implements RiskyFix implements VolatileMessage {
 
 	private static inline final RULE_ID: String = 'prefer-map';
 

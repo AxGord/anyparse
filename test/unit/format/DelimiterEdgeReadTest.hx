@@ -5,8 +5,7 @@ import anyparse.core.LeafTag;
 import anyparse.format.wrap.WrapList;
 
 /** `WrapList`'s delimiter-edge walkers read the leaf's tag, never its first or last byte. */
-@:nullSafety(Strict)
-class DelimiterEdgeReadTest extends Test {
+@:nullSafety(Strict) class DelimiterEdgeReadTest extends Test {
 
 	/** A tagged open leaf opens a delimiter; the same bytes untagged — a string fragment, say — do not. */
 	@:pin('control')

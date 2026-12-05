@@ -17,8 +17,7 @@ import haxe.macro.Context;
  * as a C++ literal whose `?` are escaped. Only `guard` is macro-only: the rewrite itself runs on any target, so the
  * suite reads what it does to a fixture class.
  */
-@:nullSafety(Strict)
-final class CppLiteralGuard {
+@:nullSafety(Strict) final class CppLiteralGuard {
 
 	/** The first code past printable ASCII: DEL. */
 	private static inline final DEL: Int = 0x7F;

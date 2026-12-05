@@ -16,8 +16,7 @@ using StringTools;
  * emits `Missing ;` at the next statement. The writer keeps every such source `;` — after a braced
  * body too, where it is redundant and the `empty-statement` lint's to remove — and never adds one.
  */
-@:nullSafety(Strict)
-final class HxCondEndTerminatorSliceTest extends Test {
+@:nullSafety(Strict) final class HxCondEndTerminatorSliceTest extends Test {
 
 	private static final DEFAULT: HxModuleWriteOptions = HaxeFormatConfigLoader.loadHxFormatJson('{}');
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {

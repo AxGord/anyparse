@@ -12,8 +12,7 @@ using StringTools;
  * the sizes of a call and its answer, the usage of a message written once per content block, the slice a prompt names, and
  * the shell reads and writes of repo `.hx` that go round hxq.
  */
-@:nullSafety(Strict)
-final class TokenTranscriptTest extends Test {
+@:nullSafety(Strict) final class TokenTranscriptTest extends Test {
 
 	public function testACommandLandsOnTheRowOfTheProgramItRuns(): Void {
 		Assert.equals(

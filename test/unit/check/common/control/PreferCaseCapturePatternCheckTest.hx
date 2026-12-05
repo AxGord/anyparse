@@ -10,8 +10,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
  * becomes a capture pattern, or the bare constant when nothing else reads the binder; every guard whose `==` is not the
  * pattern's own equality stays.
  */
-@:nullSafety(Strict)
-class PreferCaseCapturePatternCheckTest extends Test {
+@:nullSafety(Strict) class PreferCaseCapturePatternCheckTest extends Test {
 
 	private static inline final TYPES: String = 'enum abstract Kind(Int) {\n\tvar Purchases;\n\tvar Other;\n}\n\n'
 		+ 'enum Color {\n\tRed;\n\tGreen;\n}\n\n'

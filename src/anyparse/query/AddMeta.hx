@@ -43,8 +43,7 @@ using anyparse.util.Strings;
  * `Meta:@:name`) deletes the annotation alone — `declGroupSpan` stopped walking
  * forward off an annotation exactly so that it would.
  */
-@:nullSafety(Strict)
-final class AddMeta {
+@:nullSafety(Strict) final class AddMeta {
 
 	/**
 	 * Add `meta` (`@:name`, `@:name(args)` or `@name`) to the declaration

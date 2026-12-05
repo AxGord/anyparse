@@ -59,8 +59,7 @@ private typedef ListKinds = { final hosts: Array<String>; final params: Array<St
  * trailing comma, and a rule whose default verdict contradicts its own repository is one that
  * trains readers to ignore the report.
  */
-@:nullSafety(Strict)
-final class RedundantTrailingComma extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class RedundantTrailingComma extends RuleBase implements DefaultOff {
 
 	public function new() {
 		super('redundant-trailing-comma', 'a redundant trailing comma before a list\'s closing delimiter', RuleCategory.Expressions);

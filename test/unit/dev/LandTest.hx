@@ -254,8 +254,7 @@ private typedef Setup = {
  * judged in a candidate tree first, so a step that does not pass — one that threw as much as one that failed, a red battery
  * as much as a conflict — leaves `main` as it was; and the battery's flags follow the lease.
  */
-@:nullSafety(Strict)
-final class LandTest extends Test {
+@:nullSafety(Strict) final class LandTest extends Test {
 
 	/** Where a tree keeps the suite weights its shards balance on. */
 	private static inline final WEIGHTS: String = dev.Shard.WEIGHTS;

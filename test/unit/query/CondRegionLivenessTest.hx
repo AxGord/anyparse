@@ -17,8 +17,7 @@ import anyparse.runtime.Span;
  * them every other answer here would still hold under the unsound reading "absent means
  * undefined", which would let `#if !whatever` claim a region no compile ever produced.
  */
-@:nullSafety(Strict)
-final class CondRegionLivenessTest extends Test {
+@:nullSafety(Strict) final class CondRegionLivenessTest extends Test {
 
 	/** The Haxe grammar's directive vocabulary, which is where every keyword spelling here comes from. */
 	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();

@@ -6,5 +6,4 @@ package dev;
  * what the schema cannot say (an unknown verdict, a `dup-of` naming nothing, a key labelled twice).
  */
 @:build(anyparse.macro.Build.buildParser(dev.LintTruthJson))
-@:nullSafety(Strict)
-class LintTruthJsonParser {}
+@:nullSafety(Strict) class LintTruthJsonParser {}

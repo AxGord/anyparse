@@ -25,8 +25,7 @@ import utest.Test;
  * `tools/src/module/Build.hx`, `tools/src/module/Run.hx` and
  * `tools/nodesrc/module/Bmfont.hx` all reach byte-identical output after the fix.
  */
-@:nullSafety(Strict)
-final class HxComprehensionFilterMeasureTest extends Test {
+@:nullSafety(Strict) final class HxComprehensionFilterMeasureTest extends Test {
 
 	/** The `maxLineLength` both configs carry, so the width assertion below cannot drift away from them. */
 	private static inline final MAX_LINE: Int = 140;

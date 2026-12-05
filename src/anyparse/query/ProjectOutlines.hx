@@ -14,8 +14,7 @@ import haxe.Exception;
  * over the files the store missed and written back under the store's budget. A record is file-local, so a miss costs the
  * parse of that file alone; what is cross-file is folded from the records (`OwnerIndex.fromOutlines`).
  */
-@:nullSafety(Strict)
-final class ProjectOutlines {
+@:nullSafety(Strict) final class ProjectOutlines {
 
 	private static final SYMBOLS_KIND: String = 'symbols';
 	private static final OWNERS_KIND: String = 'owners';

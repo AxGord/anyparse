@@ -67,8 +67,7 @@ enum ManifestParse {
  * track is KILLED. The slots, their compiler servers and the fixture cache are `docs/testing.md` § "Mutation runs"; one
  * slot's work is `MutationSlot`.
  */
-@:nullSafety(Strict)
-final class MutationCheck {
+@:nullSafety(Strict) final class MutationCheck {
 
 	public static inline final USAGE: String = 'usage: dev mutation-check <manifest> [--jobs N] [--keep] [--build-only] [--killer-first] '
 		+ '[--schema <dir>] [--base <ref>] [--repo <tree>]';

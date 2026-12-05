@@ -25,8 +25,7 @@ import utest.Test;
  * inline; fork-canonical breaks them. D6 closes the largest remaining
  * dogfood writer-equals fail class.
  */
-@:nullSafety(Strict)
-class HxCaseBodySameLineSliceTest extends Test {
+@:nullSafety(Strict) class HxCaseBodySameLineSliceTest extends Test {
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;

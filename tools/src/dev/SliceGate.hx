@@ -67,8 +67,7 @@ typedef GateDemand = {
  * splits that lease among them, and a run without one, inside a workflow, lets the build and each branch take a lease of
  * their own (`devkit.Lease`). Everything it writes goes to `<worktree>-logs/slice-gate/`, never into the worktree.
  */
-@:nullSafety(Strict)
-final class SliceGate {
+@:nullSafety(Strict) final class SliceGate {
 
 	public static inline final USAGE: String = 'usage: dev slice-gate <worktree> [--baseline [--frozen <dir>]... [--infra-tree <dir>]...] '
 		+ '[--arm <NAME>]... [--allow-arm <NAME>]... [--no-arms] [--allow <gate>]... [--logs <dir>]';

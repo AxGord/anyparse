@@ -41,8 +41,7 @@ typedef MutantTable = { final records: Array<AcceptedMutant>; final errors: Arra
  * is `dev mutant-accept` (`dev.MutantLedger`), which also checks the site hashes: macro code cannot call a generated parser, so
  * this reader holds the shape and nothing else.
  */
-@:nullSafety(Strict)
-final class MutantRecords {
+@:nullSafety(Strict) final class MutantRecords {
 
 	/** The ledger, from the tree's root. */
 	public static final DIRECTORY: String = 'mutants';

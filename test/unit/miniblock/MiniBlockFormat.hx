@@ -34,8 +34,7 @@ import anyparse.format.text.UnknownPolicy;
  * (`A dedicated MiniBlockFormat is overkill for a pilot` — true until
  * the schema-instance predicate API forced one).
  */
-@:nullSafety(Strict)
-final class MiniBlockFormat {
+@:nullSafety(Strict) final class MiniBlockFormat {
 
 	public static final instance: MiniBlockFormat = new MiniBlockFormat();
 

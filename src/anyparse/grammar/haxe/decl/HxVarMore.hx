@@ -36,9 +36,7 @@ package anyparse.grammar.haxe.decl;
  * were silently blind to it. The kind is published as `RefShape.localDeclContinuationKinds` for consumers enumerating a statement's bound
  * names (`TailMerge.localDeclNames`); the name is lifted off the `decl` field through `QueryWalkerLowering.NAME_UNWRAP_SLOTS`.
  */
-@:peg
-@:spanned('VarMore')
-typedef HxVarMore = {
+@:peg @:spanned('VarMore') typedef HxVarMore = {
 
 	@:lead(',')
 	@:fmt(spaceAfterLead)

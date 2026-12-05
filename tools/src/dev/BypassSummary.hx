@@ -1,10 +1,7 @@
 package dev;
 
 /** The ways agents went round hxq: calls that ran, the heuristic script writes, and the attempts the gate hook denied. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef BypassSummary = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef BypassSummary = {
 
 	var shellHxReads: Int;
 

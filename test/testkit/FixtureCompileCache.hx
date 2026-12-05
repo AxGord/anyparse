@@ -88,8 +88,7 @@ typedef CompileEntry = {
  * (`devkit.FixtureCache` writes it beside the shim), and only a compile that is not a recorded hit reaches the shim.
  * Both read one key, so a hit is the same bytes either way.
  */
-@:nullSafety(Strict)
-final class FixtureCompileCache {
+@:nullSafety(Strict) final class FixtureCompileCache {
 
 	/** A root holding more files than this is not a fixture: the compile runs for real. */
 	private static inline final MAX_ROOT_FILES: Int = 400;

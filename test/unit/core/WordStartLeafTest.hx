@@ -23,8 +23,7 @@ import sys.io.File;
  * the bytes' answer over every non-comment leaf of the written Docs of a source tree; `APQ_WORDSTART_ROOTS` (comma
  * separated directories) widens it for a one-off probe over other trees.
  */
-@:nullSafety(Strict)
-class WordStartLeafTest extends Test {
+@:nullSafety(Strict) class WordStartLeafTest extends Test {
 
 	/** Divergent leaves quoted in a failure message before it elides the rest. */
 	private static inline final REPORTED: Int = 8;

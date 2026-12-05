@@ -7,8 +7,7 @@ import anyparse.check.Linter;
  * A finding `unused-public-member` reports must either be deleted by `--fix` or carry the reason
  * it was not: an array-literal static field was reported and then skipped without a line.
  */
-@:nullSafety(Strict)
-class UnusedPublicMemberSilentSkipTest extends Test {
+@:nullSafety(Strict) class UnusedPublicMemberSilentSkipTest extends Test {
 
 	private static final SHAPE: String = 'class C {\n\t// Last section\n\tpublic static inline final A:Int = 1;\n\n\t/** Players */\n'
 		+ '\tpublic static final TONES:Array<UInt> = [0xff9966, 0xfadebe];\n\n\t// @formatter:off\n'

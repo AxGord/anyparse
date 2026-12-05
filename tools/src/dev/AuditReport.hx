@@ -1,10 +1,7 @@
 package dev;
 
 /** The whole reading; a before/after pair of its JSON diffs by key. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef AuditReport = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef AuditReport = {
 
 	var agents: Int;
 	var turns: Int;

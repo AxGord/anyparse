@@ -40,8 +40,7 @@ typedef RegistryFollow = {
  * located has an edit. A replace never occurs in the source, so it follows its paired find. A record that cannot be mapped
  * stays as written and is named: the rename itself holds, and a stale cut loses nothing.
  */
-@:nullSafety(Strict)
-final class MemberRegistryRename {
+@:nullSafety(Strict) final class MemberRegistryRename {
 
 	/** The access operator a receiver spells before a member. */
 	private static final ACCESS: String = '.';

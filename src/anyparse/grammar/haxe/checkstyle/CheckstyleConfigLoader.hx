@@ -35,8 +35,7 @@ using Lambda;
  * distinguishes from a malformed file (a thrown `CheckstyleConfigParser.parse`)
  * that falls back to the built-in default.
  */
-@:nullSafety(Strict)
-final class CheckstyleConfigLoader {
+@:nullSafety(Strict) final class CheckstyleConfigLoader {
 
 	/**
 	 * The `MemberName` tokens that ask for a FIELD rule. `ENUM` is the one that does not — it selects

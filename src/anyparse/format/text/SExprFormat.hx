@@ -26,8 +26,7 @@ using StringTools;
  *
  * Singleton: one shared instance, format is pure configuration.
  */
-@:nullSafety(Strict)
-final class SExprFormat implements TextFormat {
+@:nullSafety(Strict) final class SExprFormat implements TextFormat {
 
 	public static final instance: SExprFormat = new SExprFormat();
 

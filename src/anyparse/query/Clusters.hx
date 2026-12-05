@@ -73,8 +73,7 @@ typedef ClusterReport = {
  * local functions are condensed into their enclosing member (`a#1` -> `a`),
  * so the clustering unit is always the top-level member.
  */
-@:nullSafety(Strict)
-final class Clusters {
+@:nullSafety(Strict) final class Clusters {
 
 	/**
 	 * Largest-component share of remaining members above which auto mode

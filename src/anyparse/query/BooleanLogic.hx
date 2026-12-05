@@ -12,8 +12,7 @@ package anyparse.query;
  * — lives behind this seam, so the check itself only locates ternary nodes and
  * replaces their spans with the returned source.
  */
-@:nullSafety(Strict)
-interface BooleanLogicSupport {
+@:nullSafety(Strict) interface BooleanLogicSupport {
 
 	/**
 	 * If `ternary` (a `cond ? then : else`) has a boolean-literal branch, the

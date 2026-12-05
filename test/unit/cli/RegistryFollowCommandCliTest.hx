@@ -6,8 +6,7 @@ import sys.io.File;
 #end
 
 /** `apq registry-follow` through its own argv over a scratch git repository. */
-@:nullSafety(Strict)
-class RegistryFollowCommandCliTest extends Test {
+@:nullSafety(Strict) class RegistryFollowCommandCliTest extends Test {
 
 	private static final CONFIG: String = '{"move":{"registries":[{"file":"arms","keys":["arms.type"],"byPackage":true,"members":'
 		+ '{"records":"arms","name":"name","type":"type","member":"method","kind":"kind","defaultKind":"FnMember","find":"find",'

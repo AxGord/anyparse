@@ -13,8 +13,7 @@ import utest.Test;
  * chain absorbs overflow via its operator break / paren-open. Mirrors the
  * `??`-operand and case-pattern guards.
  */
-@:nullSafety(Strict)
-final class HxCallGroupRestProbeChainOperandTest extends Test {
+@:nullSafety(Strict) final class HxCallGroupRestProbeChainOperandTest extends Test {
 
 	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 140, "callParameter": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['

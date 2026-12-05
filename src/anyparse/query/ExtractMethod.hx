@@ -90,8 +90,7 @@ private typedef MemberHost = { var node: QueryNode; var run: Array<QueryNode>; v
  * (1-based). START points at the first token of the first
  * statement; END points within the last statement of the run.
  */
-@:nullSafety(Strict)
-final class ExtractMethod {
+@:nullSafety(Strict) final class ExtractMethod {
 
 	/**
 	 * Block-container kinds whose direct children are statements — a

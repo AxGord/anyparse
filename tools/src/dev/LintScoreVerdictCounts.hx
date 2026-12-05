@@ -5,10 +5,7 @@ package dev;
  * added there is added here. A verdict is no Haxe identifier (`real-long`) or is a keyword (`false`), so each field
  * declares its key.
  */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef LintScoreVerdictCounts = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef LintScoreVerdictCounts = {
 
 	@:key('real-long')
 	var realLong: Int;

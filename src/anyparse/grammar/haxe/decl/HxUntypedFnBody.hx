@@ -25,8 +25,7 @@ package anyparse.grammar.haxe.decl;
  * `HxSwitchStmt.cases`, `HxSwitchStmtBare.cases`); member-Star bodies on type decls still read bare
  * `opt.leftCurly` (a separate sub-category in the fork's `detectCurlyPolicy`).
  */
-@:peg
-typedef HxUntypedFnBody = {
+@:peg typedef HxUntypedFnBody = {
 
 	@:kw('untyped')
 	@:fmt(leftCurly('blockLeftCurly'), ctorKwTrivia)

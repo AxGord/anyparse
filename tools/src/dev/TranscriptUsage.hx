@@ -1,10 +1,7 @@
 package dev;
 
 /** The token usage of a transcript message. */
-@:peg
-@:schema(anyparse.grammar.json.JsonFormat)
-@:ws
-typedef TranscriptUsage = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef TranscriptUsage = {
 
 	@:key('input_tokens')
 	@:optional
