@@ -552,6 +552,62 @@
 			"find": "found.declineReason = 'every member of its `#if` branch would go with it, '",
 			"replace": "found.declineReason = null; final dropped: String = 'every member of its `#if` branch would go with it, '",
 			"note": "the region guard drops the deletion without writing its reason, so the finding is reported and then skipped with no line"
+		},
+		{
+			"name": "M-RGA-LAST-LINK",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "redundant",
+			"find": " || BranchChain.hasElse(node)) return false;",
+			"replace": ") return false;",
+			"note": "a link followed by an else is flagged and dropped, so the equal case falls into that else"
+		},
+		{
+			"name": "M-RGA-CALL-BETWEEN",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "storeOf",
+			"find": "branch.children.length == 1 ? storeOf(branch.children[0], s) : null",
+			"replace": "branch.children.length > 0 ? storeOf(branch.children[branch.children.length - 1], s) : null",
+			"note": "a block whose store follows a call reads as the store alone, so the call between guard and store is deleted with it"
+		},
+		{
+			"name": "M-RGA-SAME-VALUE",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "sameValue",
+			"find": "return av != null && av == bv;",
+			"replace": "return true;",
+			"note": "any two literals read as one value, so if (x == 0) x = 1; is deleted"
+		},
+		{
+			"name": "M-RGA-COMMENT",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "deletion",
+			"find": "cut == null || ctx.comments.exists(c -> c.from < cut.to && cut.from < c.to)",
+			"replace": "cut == null",
+			"note": "a comment inside the guarded store is deleted with it"
+		},
+		{
+			"name": "M-RGA-BLOCK-POSITION",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "deletion",
+			"find": "!link && parent != null && ctx.blockKinds.contains(parent.kind)",
+			"replace": "!link && parent != null",
+			"note": "a guarded store that is a loop body is deleted, leaving the loop without one"
+		},
+		{
+			"name": "M-RGA-DYNAMIC",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "redundant",
+			"find": "ctx.builtin(guard) && ![target, left, right].exists(ctx.loose);",
+			"replace": "ctx.builtin(guard);",
+			"note": "a Dynamic operand or target is no longer refused, so if (d == 0) d = 0; is deleted although its == is the loose one and the store changes a \"0\" into 0"
+		},
+		{
+			"name": "M-RGA-OVERLOADED-EQ",
+			"type": "anyparse.check.common.unused.RedundantGuardedAssignment",
+			"method": "redundant",
+			"find": "ctx.stores(target) && ctx.builtin(guard)",
+			"replace": "ctx.stores(target)",
+			"note": "an @:op(A == B) overload is no longer refused, so a guarded store behind an equality that runs code is deleted"
 		}
 	]
 }

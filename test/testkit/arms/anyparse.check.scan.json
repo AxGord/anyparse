@@ -2004,6 +2004,22 @@
 			"find": "return pair == null || !pair.patternBuiltin",
 			"replace": "return pair == null",
 			"note": "an equality a type overloads reads as a case match, so a pattern bypasses the type's own =="
+		},
+		{
+			"name": "M-RGA-STORE-SETTER",
+			"type": "anyparse.check.scan.PlainReadProof",
+			"method": "storeProof",
+			"find": "fieldProver(tree, source, plugin, s, true)",
+			"replace": "fieldProver(tree, source, plugin, s, false)",
+			"note": "the store proof stops asking the write accessors, so a store into a (default, set) property reads as plain and redundant-guarded-assignment deletes the guarded store that ran set_x"
+		},
+		{
+			"name": "M-RGA-STORE-GETTER",
+			"type": "anyparse.check.scan.PlainReadProof",
+			"method": "fieldProver",
+			"find": "from -> getters[from] == true || setters[from] == true",
+			"replace": "from -> setters[from] == true",
+			"note": "the field proof forgets the read accessor, so a (get, default) property reads as a plain field and the guard that ran get_x is deleted"
 		}
 	]
 }

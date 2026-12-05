@@ -496,6 +496,7 @@
 		"redundant-ascription": true,
 		"redundant-braces": true,
 		"redundant-cast-type": true,
+		"redundant-guarded-assignment": true,
 		"redundant-isvar": true,
 		"redundant-lambda-wrapper": true,
 		"redundant-map-exists": true,

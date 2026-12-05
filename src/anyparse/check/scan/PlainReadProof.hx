@@ -75,8 +75,7 @@ final class PlainReadProof {
 		final seams: Null<PlainReadSeams> = seamsOf(shape);
 		if (seams == null) return _ -> false;
 		final s: PlainReadSeams = seams;
-		final bindings: Array<{ name: String, scope: Span, declEnd: Int }> = [];
-		collectBindings(tree, null, s, bindings);
+		final bindings: Array<{ name: String, scope: Span, declEnd: Int }> = bindingsOf(tree, s);
 		final declaredTypes: () -> Map<Int, String> = TypeResolver.memoizedDeclaredTypeSources(plugin, source);
 		final purity: () -> Null<PurityCtx> = PurityScan.lazyContextOf(plugin, source, tree, index, file);
 		// A receiver whose binding writes no type is typed as the program binds it: `PurityScan` answers that step.
@@ -87,11 +86,21 @@ final class PlainReadProof {
 			final ctx: Null<PurityCtx> = purity();
 			return ctx != null && PurityScan.readsPlainField(subject, ctx);
 		};
-		final fieldOk: (String, Span) -> Bool = fieldProver(tree, source, plugin, s);
+		final fieldOk: (String, Span) -> Bool = fieldProver(tree, source, plugin, s, false);
 		final binderKinds: Array<String> = BinderScan.binderKinds(shape);
 		final capture: QueryNode -> Bool = captureProver(tree, source, file, plugin, index);
 		final binder: (String, Span) -> Bool = resolvedToBinder.bind(_, _, tree, shape, binderKinds, capture);
 		return subject -> acceptedReceiver(subject, bindings, fieldOk, binder, plainRead, s);
+	}
+
+	/**
+	 * The write-side twin of `prover`: whether storing into the node it is given, and reading it, run no accessor. Proven
+	 * only for a bound local or parameter and for an own physical field of a non-extern type with neither a getter nor a
+	 * setter, written bare or through the self reference; everything else refuses.
+	 */
+	public static function storeProver(tree: QueryNode, source: String, plugin: GrammarPlugin): QueryNode -> Bool {
+		final seams: Null<PlainReadSeams> = seamsOf(plugin.refShape());
+		return seams == null ? _ -> false : storeProof(tree, source, plugin, seams);
 	}
 
 	/**
@@ -112,14 +121,8 @@ final class PlainReadProof {
 			return acceptedReceiver(subject.children[0], bindings, fieldOk, binder, plainRead, s) && plainRead(subject);
 		final name: Null<String> = subject.name;
 		final span: Null<Span> = subject.span;
-		if (name == null || span == null) return false;
-		if (name == s.selfText) return true;
-		final useName: String = name;
-		final useSpan: Span = span;
-		final bound: Bool = bindings.exists(
-			b -> b.name == useName && b.scope.from <= useSpan.from && useSpan.to <= b.scope.to && b.declEnd <= useSpan.from
-		);
-		return bound || fieldOk(useName, useSpan) || binder(useName, useSpan);
+		return name != null && span != null
+			&& (name == s.selfText || boundAt(bindings, name, span) || fieldOk(name, span) || binder(name, span));
 	}
 
 	/**
@@ -144,15 +147,19 @@ final class PlainReadProof {
 	 * inherited field whose declaring type is an `extern` class in another module would pass a gate
 	 * that never saw it.
 	 */
-	private static function fieldProver(tree: QueryNode, source: String, plugin: GrammarPlugin, s: PlainReadSeams): (String, Span) -> Bool {
+	private static function fieldProver(
+		tree: QueryNode, source: String, plugin: GrammarPlugin, s: PlainReadSeams, stores: Bool
+	): (String, Span) -> Bool {
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		if (provider == null || s.fieldDeclKinds.length == 0) return (_, _) -> false;
-		final accessors: Map<Int, Bool> = provider.propertyAccessors(source);
+		final getters: Map<Int, Bool> = provider.propertyAccessors(source);
+		final setters: Map<Int, Bool> = stores ? provider.propertyWriteAccessors(source) : [];
+		final runsCode: Int -> Bool = from -> getters[from] == true || setters[from] == true;
 		final scopes: Array<TypeScope> = [];
 		collectTypeScopes(tree, false, s, scopes);
 		return (name, span) -> {
 			final host: Null<TypeScope> = innermostScope(scopes, span);
-			return host != null && !host.isExtern && declaresPlainField(host.host, name, accessors, s);
+			return host != null && !host.isExtern && declaresPlainField(host.host, name, runsCode, s);
 		};
 	}
 
@@ -236,18 +243,18 @@ final class PlainReadProof {
 	}
 
 	/**
-	 * Whether `host` declares `name` as a physical field with no read accessor. A member of that
-	 * name whose kind is not a field kind, or that carries a getter, REFUSES outright rather than
+	 * Whether `host` declares `name` as a physical field whose accessor `runsCode` does not report. A member of that
+	 * name whose kind is not a field kind, or that carries such an accessor, REFUSES outright rather than
 	 * being ignored — two same-named members cannot both be the receiver, so a single unproven
 	 * declaration is enough to lose the proof.
 	 */
-	private static function declaresPlainField(host: QueryNode, name: String, accessors: Map<Int, Bool>, s: PlainReadSeams): Bool {
+	private static function declaresPlainField(host: QueryNode, name: String, runsCode: Int -> Bool, s: PlainReadSeams): Bool {
 		var proven: Bool = false;
 		var refused: Bool = false;
 		MemberKinds.eachMemberHost(host, memberHost -> {
 			for (child in memberHost.children) if (child.name == name && MemberKinds.isMemberDeclNode(child)) {
 				final span: Null<Span> = child.span;
-				if (span == null || !s.fieldDeclKinds.contains(child.kind) || accessors[span.from] == true)
+				if (span == null || !s.fieldDeclKinds.contains(child.kind) || runsCode(span.from))
 					refused = true;
 				else
 					proven = true;
@@ -273,6 +280,34 @@ final class PlainReadProof {
 		}
 		final childScope: Null<QueryNode> = s.scopeKinds.contains(node.kind) ? node : enclosingScope;
 		for (c in node.children) collectBindings(c, childScope, s, out);
+	}
+
+	/** Every local and parameter binding of `tree`, each with the span of its enclosing scope and where its declaration ends. */
+	private static function bindingsOf(tree: QueryNode, s: PlainReadSeams): Array<{ name: String, scope: Span, declEnd: Int }> {
+		final out: Array<{ name: String, scope: Span, declEnd: Int }> = [];
+		collectBindings(tree, null, s, out);
+		return out;
+	}
+
+	/** Whether a binding named `name` encloses `span` and lexically precedes it, so the name read there is that binding. */
+	private static function boundAt(bindings: Array<{ name: String, scope: Span, declEnd: Int }>, name: String, span: Span): Bool {
+		return bindings.exists(b -> b.name == name && b.scope.from <= span.from && span.to <= b.scope.to && b.declEnd <= span.from);
+	}
+
+	/** `storeProver` over the grammar's seams `s`. */
+	private static function storeProof(tree: QueryNode, source: String, plugin: GrammarPlugin, s: PlainReadSeams): QueryNode -> Bool {
+		final bindings: Array<{ name: String, scope: Span, declEnd: Int }> = bindingsOf(tree, s);
+		final fieldOk: (String, Span) -> Bool = fieldProver(tree, source, plugin, s, true);
+		return target -> {
+			final selfField: Bool = target.kind == s.fieldAccessKind && target.children.length == 1
+				&& target.children[0].name == s.selfText;
+			final name: Null<String> = target.name;
+			final span: Null<Span> = target.span;
+			if (name == null || span == null) return false;
+			return selfField
+				? fieldOk(name, span)
+				: target.kind != s.fieldAccessKind && target.children.length == 0 && (boundAt(bindings, name, span) || fieldOk(name, span));
+		};
 	}
 
 }

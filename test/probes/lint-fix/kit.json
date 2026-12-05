@@ -1170,7 +1170,7 @@
 			"expect": {
 				"exit": 3,
 				"out": "e3b0c44298fc1c14",
-				"err": "3f0b04a13f783bb0",
+				"err": "9896b6768b77f5d8",
 				"files": "90fc96979480c2c1",
 				"compiles": [
 					true,
@@ -1712,7 +1712,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "8a1851617b89c96e",
+				"err": "4911e4e3cbeea868",
 				"files": "5ac73425cffbf6fb",
 				"compiles": [
 					false,
@@ -3534,7 +3534,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "044f751e3d1384de",
+				"err": "006bbb77b3670fd9",
 				"files": "76bedd72fe22d0dd",
 				"compiles": [
 					false,
@@ -3564,7 +3564,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "55ad8ad9904fd2f4",
+				"err": "427a2f2e008da838",
 				"files": "a12790452d759eb9",
 				"compiles": [
 					false,
@@ -3594,7 +3594,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "4ed15d33d0e0efa7",
+				"err": "9984d1f6c5d023e8",
 				"files": "12ac10f37b42d453",
 				"compiles": [
 					false,
@@ -3985,6 +3985,36 @@
 				"sameRun": [
 					false,
 					false
+				]
+			}
+		},
+		{
+			"name": "RGA1",
+			"note": "redundant-guarded-assignment: a Dynamic target compares loosely on js (\"0\" == 0), so the guarded store is no no-op and must be refused: the file stays unchanged",
+			"argv": [
+				"hxq",
+				"lint",
+				"Main.hx",
+				"--rule",
+				"redundant-guarded-assignment",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "class Main {\n\tstatic function f(d:Dynamic):Dynamic {\n\t\tif (d == 0) d = 0;\n\t\treturn d;\n\t}\n\n\tstatic function main() {\n\t\ttrace(Std.string(f(\"0\")) + \" \" + Type.typeof(f(\"0\")) + \" | \" + Type.typeof(f(false)));\n\t}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
 				]
 			}
 		}
