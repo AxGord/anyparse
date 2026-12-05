@@ -399,16 +399,22 @@ final class LandTest extends Test {
 	}
 
 	public function testTheBatteryIsQuickUnlessAskedFull(): Void {
-		Assert.same(['--quick'], Land.batteryFlags(false, false, false, null, []));
-		Assert.same([], Land.batteryFlags(false, false, true, null, []));
-		Assert.same(['--allow-blast', '--snapshot', '--quick'], Land.batteryFlags(true, true, false, null, []));
+		Assert.same(['--quick'], Land.batteryFlags(false, false, false, null, false, []));
+		Assert.same([], Land.batteryFlags(false, false, true, null, false, []));
+		Assert.same(['--allow-blast', '--snapshot', '--quick'], Land.batteryFlags(true, true, false, null, false, []));
 	}
 
 	public function testTheSuiteTakesTheShardsALeaseLeavesBesideTheLightBranches(): Void {
-		Assert.same(['--quick', '-n', '4'], Land.batteryFlags(false, false, false, 8, []));
-		Assert.same(['--quick', '-n', '1'], Land.batteryFlags(false, false, false, 4, []));
-		Assert.same(['--quick', '-n', '1'], Land.batteryFlags(false, false, false, 2, []));
-		Assert.same(['--allow', 'corpus', '--allow', 'lint', '--quick'], Land.batteryFlags(false, false, false, null, ['corpus', 'lint']));
+		Assert.same(['--quick', '-n', '5'], Land.batteryFlags(false, false, false, 8, false, []));
+		Assert.same(
+			['--quick', '-n', '4'],
+			Land.batteryFlags(false, false, false, 8, true, []), 'a client lint holds the oracle branch a second thread'
+		);
+		Assert.same(['--quick', '-n', '1'], Land.batteryFlags(false, false, false, 4, false, []));
+		Assert.same(['--quick', '-n', '1'], Land.batteryFlags(false, false, false, 2, false, []));
+		Assert.same(
+			['--allow', 'corpus', '--allow', 'lint', '--quick'], Land.batteryFlags(false, false, false, null, false, ['corpus', 'lint'])
+		);
 	}
 
 	/**
@@ -1100,9 +1106,9 @@ final class LandTest extends Test {
 	@:pin('control')
 	@:killer('M-LAND-FULL-BATTERY-SHARDS')
 	public function testAFullBatteryUnderALeaseRunsOnOneShardWhateverTheLeaseHolds(): Void {
-		Assert.same(['-n', '1'], Land.batteryFlags(false, false, true, 8, []));
-		Assert.same(['-n', '1'], Land.batteryFlags(false, false, true, 4, []));
-		Assert.same([], Land.batteryFlags(false, false, true, null, []));
+		Assert.same(['-n', '1'], Land.batteryFlags(false, false, true, 8, false, []));
+		Assert.same(['-n', '1'], Land.batteryFlags(false, false, true, 4, false, []));
+		Assert.same([], Land.batteryFlags(false, false, true, null, false, []));
 	}
 
 	/**

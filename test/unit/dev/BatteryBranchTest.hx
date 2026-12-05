@@ -7,6 +7,7 @@ import dev.Binaries;
 import devkit.Args;
 import devkit.Command;
 import devkit.Summary.Step;
+import sys.FileSystem;
 
 /** `dev.BatteryBranch`: a battery branch runs under time(1) on macOS, and each of its rows carries the threads it held. */
 @:nullSafety(Strict)
@@ -99,10 +100,9 @@ final class BatteryBranchTest extends Test {
 	@:pin('control')
 	@:killer('M-BATTERY-FULL-SUITE-HOLDS-ONE')
 	public function testTheSuiteBranchHoldsOneThreadOnAFullRun(): Void {
-		Assert.isNull(Battery.branchThreads(['suite', 'corpus'], true));
-		Assert.equals(1, Battery.branchThreads(['suite', 'corpus'], false));
-		Assert.equals(2, Battery.branchThreads(['oracle', 'lint'], false));
-		Assert.equals(1, Battery.branchThreads(['fmt'], true));
+		Assert.isNull(Battery.branchThreads(['suite', 'corpus'], true, false));
+		Assert.equals(1, Battery.branchThreads(['suite', 'corpus'], false, false));
+		Assert.equals(1, Battery.branchThreads(['fmt'], true, false));
 	}
 
 	/** A battery runs no kit process its pool lease does not hold: the kit row runs on the threads its branch leases. */
@@ -111,9 +111,12 @@ final class BatteryBranchTest extends Test {
 	public function testTheKitProbesRunOnTheThreadsTheirBranchHolds(): Void {
 		final probes: Array<String> = Battery.branches().filter(rows -> rows.contains('kit probes'))[0] ?? [];
 		for (quick in [false, true])
-			Assert.equals(Battery.branchThreads(probes, quick), BatteryBranch.kitThreads(Battery.branches(), quick));
-		Assert.equals(1, BatteryBranch.kitThreads(Battery.branches(), false), 'the probes branch holds one thread');
-		Assert.equals(2, BatteryBranch.kitThreads([['oracle', 'lint', 'kit probes']], false), 'kits in the oracle branch run on its two');
+			Assert.equals(Battery.branchThreads(probes, quick, false), BatteryBranch.kitThreads(Battery.branches(), quick, false));
+		Assert.equals(1, BatteryBranch.kitThreads(Battery.branches(), false, false), 'the probes branch holds one thread');
+		Assert.equals(
+			2, BatteryBranch.kitThreads([['oracle', 'lint', 'kit probes']], false, true),
+			'kits in a client run\'s oracle branch run on its two'
+		);
 	}
 
 	/** The build step carries what the build held only under the battery's own lease: under a held one the span carries it, once. */
@@ -122,6 +125,22 @@ final class BatteryBranchTest extends Test {
 	public function testTheBuildOfASharedLeaseHoldsNoThreadsOfItsOwn(): Void {
 		Assert.isNull(BatteryBranch.branchHeld(false, Binaries.heldBy(Held(12), 4)));
 		Assert.equals(Binaries.WIDTH, BatteryBranch.branchHeld(true, Binaries.heldBy(Own('/p/scripts/wf-run', 12), 4)));
+	}
+
+	/**
+	 * The oracle branch holds one thread for its one long lint, and two when the run lints a client tree beside the project, whose
+	 * two lints run side by side; the client is the tree `--client` or `ANYPARSE_CLIENT_TREE` names when it has a `src`.
+	 */
+	@:pin('control')
+	@:killer('M-BATTERY-CLIENT-LINT-PAIR-UNHELD')
+	public function testTheOracleBranchHoldsASecondThreadOnlyForAClientLint(): Void {
+		final oracle: Array<String> = Battery.branches().filter(rows -> rows.contains('oracle'))[0] ?? [];
+		Assert.equals(1, Battery.branchThreads(oracle, true, false), 'one lint, one thread');
+		Assert.equals(2, Battery.branchThreads(oracle, true, true), 'the client lint runs beside the project lint');
+		Assert.equals(Battery.lightThreads(false) + 1, Battery.lightThreads(true));
+		Assert.equals(FileSystem.fullPath('.'), Battery.clientTree('.', false));
+		Assert.isNull(Battery.clientTree('.', true), '--no-client');
+		Assert.isNull(Battery.clientTree('no-such-client-tree', false));
 	}
 
 }

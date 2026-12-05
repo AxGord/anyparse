@@ -77,8 +77,7 @@ final class SliceGate {
 	public static inline final ARMS_THREADS: Int = 3;
 
 	/**
-	 * The threads the lint row holds for its pair of lints (the touched files now and at the base): a node engine lint does not
-	 * keep two cpus busy, so a lease of `Lease.NODE_CORES` per lint holds what no lint uses.
+	 * The threads the lint row holds for its pair of lints (the touched files now and at the base).
 	 */
 	public static inline final LINT_THREADS: Int = 3;
 

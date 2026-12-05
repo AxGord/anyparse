@@ -72,8 +72,8 @@ final class BatteryBranch {
 	 * The processes the kit probes run on among `branches`: the threads the branch holding them leases (`Battery.branchThreads`),
 	 * so a battery runs no kit process its pool lease does not hold.
 	 */
-	public static function kitThreads(branches: Array<Array<String>>, quick: Bool): Int {
-		for (rows in branches) if (rows.contains(KITS_ROW)) return Battery.branchThreads(rows, quick) ?? Probe.GATE_THREADS;
+	public static function kitThreads(branches: Array<Array<String>>, quick: Bool, client: Bool): Int {
+		for (rows in branches) if (rows.contains(KITS_ROW)) return Battery.branchThreads(rows, quick, client) ?? Probe.GATE_THREADS;
 		return Probe.GATE_THREADS;
 	}
 

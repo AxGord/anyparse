@@ -68,8 +68,8 @@ final class Lease {
 	/** How long a flexible lease waits for its whole share before it takes what fits, in seconds. */
 	public static inline final WAIT_FULL_SECONDS: Int = 30;
 
-	/** The cpus one node engine process runs on: V8 runs its collector and compiler threads beside the script's own. */
-	public static inline final NODE_CORES: Int = 2;
+	/** The cpus one node engine process is leased: its collector and compiler threads leave a whole lint at about one cpu. */
+	public static inline final NODE_CORES: Int = 1;
 
 	/** What the pool's status may take before the run gives up on the pool. */
 	private static inline final STATUS_TIMEOUT_MS: Int = 30 * 1000;

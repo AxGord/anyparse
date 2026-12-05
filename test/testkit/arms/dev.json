@@ -3195,7 +3195,7 @@
 			"name": "M-BATTERY-KITS-THREADS-UNHELD",
 			"type": "dev.BatteryBranch",
 			"method": "kitThreads",
-			"find": "return Battery.branchThreads(rows, quick) ?? Probe.GATE_THREADS;",
+			"find": "return Battery.branchThreads(rows, quick, client) ?? Probe.GATE_THREADS;",
 			"replace": "return Probe.GATE_THREADS;",
 			"note": "the kit probes run on the gate's two processes whatever their branch leases, so a battery runs a thread more than it holds from the shared pool"
 		},
@@ -3443,12 +3443,12 @@
 			"note": "the base lint branch leases two threads for its one serial lint, so the pool lends it a thread it never uses"
 		},
 		{
-			"name": "M-POSTLAND-LINT-CORES-ONE",
+			"name": "M-POSTLAND-LINT-CORES-TWO",
 			"type": "dev.PostLand",
 			"method": "lintLeased",
 			"find": "LINT_ASK",
-			"replace": "{ min: 1, max: 1, priority: 0, cores: 1 }",
-			"note": "the post-land whole lint leases one thread for a node engine process, so it runs on more cpus than its lease holds"
+			"replace": "{ min: 1, max: 1, priority: 0, cores: 2 }",
+			"note": "the post-land whole lint leases two cpus for one node engine process, which runs on about one, so a thread of the shared pool sits idle for the whole lint"
 		},
 		{
 			"name": "M-GATE-LINT-REPORT-COMPLETE-BLIND",
@@ -6039,6 +6039,14 @@
 			"find": ">= blobs",
 			"replace": "== blobs",
 			"note": "an entry a slice wrote a file into is restaged by another gate's take, erasing the write so the slice's frozen row passes"
+		},
+		{
+			"name": "M-BATTERY-CLIENT-LINT-PAIR-UNHELD",
+			"type": "dev.Battery",
+			"method": "branchThreads",
+			"find": "case 'oracle': client ? 2 : 1;",
+			"replace": "case 'oracle': 1;",
+			"note": "the oracle branch leases one thread whatever the client tree, so a client run's lint row runs two node engines on one held thread"
 		}
 	]
 }

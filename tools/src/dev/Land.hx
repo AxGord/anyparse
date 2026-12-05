@@ -493,8 +493,8 @@ final class Land {
 		final mode: String = why == null ? 'battery quick' : 'battery full: $why';
 		_summary.detail(record == null ? mode : '$mode, offered the gate record of the branch\'s worktree');
 		final flags: Array<String> = batteryFlags(
-			request.allowBlast, request.snapshot, why != null, request.leased, request.allow, _base, record,
-			why == null ? impactFile() : null
+			request.allowBlast, request.snapshot, why != null, request.leased, Battery.clientTree(null, false) != null, request.allow,
+			_base, record, why == null ? impactFile() : null
 		);
 		// the battery's rows come back through a file of this land's own, never by position in the shared ledger
 		flags.push('--ledger');
@@ -556,7 +556,7 @@ final class Land {
 		if (!added.ok) return Failed('no tree of the base $base to snapshot: ${added.firstError()}');
 		_summary.detail('base $base had no snapshot — made');
 		// the snapshot battery's rows come back through a file of this land's own, as the landing battery's do
-		final flags: Array<String> = batteryFlags(false, true, false, request.leased, [])
+		final flags: Array<String> = batteryFlags(false, true, false, request.leased, Battery.clientTree(null, false) != null, [])
 			.concat(['--no-base', '--repo', tree, '--ledger', rows]);
 		final outcome: Outcome = _exec(flags, _repo, Path.join([_logs, 'battery-base.log']));
 		dropTree(tree);
@@ -732,12 +732,14 @@ final class Land {
 	 * What `dev battery` is given. The monolith cross-check of the suite is not run at every landing, so `--quick`
 	 * is the default (`fullReason` says when it is not); under a pool lease (`leased` threads) a quick battery's suite takes the
 	 * shards the lease leaves beside the battery's light branches, and a full one runs on one shard, which is the monolith run
-	 * itself — more shards would add a second, monolith run to the cross-check; otherwise the battery
+	 * itself — more shards would add a second, monolith run to the cross-check; `client` is whether the battery lints a client tree,
+	 * whose lint holds the oracle branch a second thread; otherwise the battery
 	 * sizes it, from its own count or from the lease its suite's branch takes. `reuse` is the gate record
 	 * of the branch's worktree; the battery itself judges which rows it may take over (`GateReuse`).
 	 */
 	public static function batteryFlags(
-		allowBlast: Bool, snapshot: Bool, full: Bool, leased: Null<Int>, allow: Array<String>, ?base: String, ?reuse: String, ?only: String
+		allowBlast: Bool, snapshot: Bool, full: Bool, leased: Null<Int>, client: Bool, allow: Array<String>, ?base: String, ?reuse: String,
+		?only: String
 	): Array<String> {
 		final flags: Array<String> = [];
 		if (allowBlast) flags.push('--allow-blast');
@@ -759,7 +761,7 @@ final class Land {
 			flags.push('--only');
 			flags.push(only);
 		}
-		final shards: Null<Int> = full && leased != null ? 1 : Branches.share(leased, Battery.lightThreads());
+		final shards: Null<Int> = full && leased != null ? 1 : Branches.share(leased, Battery.lightThreads(client));
 		if (shards != null) {
 			flags.push('-n');
 			flags.push('$shards');

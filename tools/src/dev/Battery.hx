@@ -139,7 +139,8 @@ final class Battery {
 		final all: Array<Array<String>> = branches();
 		final order: Array<String> = rowNames();
 		final leased: Array<String> -> Command = Branches.leased(
-			_mode, all, rows -> branchThreads(rows, _plan.quick), command, 'battery ${_plan.head}', LeaseHistory.under(_plan.cache)
+			_mode, all, rows -> branchThreads(rows, _plan.quick, _plan.client != null), command, 'battery ${_plan.head}',
+			LeaseHistory.under(_plan.cache)
 		);
 		for (name => value in Branches.run(_plan.run, all, order, leased, branchReport, _summary)) _readings[name] = value;
 		final span: Float = Timer.stamp() - parallel;
@@ -165,7 +166,7 @@ final class Battery {
 		}
 		BatteryBranch.carryThreads(_summary.steps(), rows, BatteryBranch.branchHeld(_plan.ownLease, PoolLease.threads()));
 		Branches.leave(branchReport(rows), _plan.run, _summary, _readings);
-		if (_plan.ownLease && branchThreads(rows, _plan.quick) == null)
+		if (_plan.ownLease && branchThreads(rows, _plan.quick, _plan.client != null) == null)
 			Branches.record(LeaseHistory.under(_plan.cache), 'battery ${_plan.head}', rows, PoolLease.threads(), _summary);
 		return 0;
 	}
@@ -189,8 +190,8 @@ final class Battery {
 			case 'kit probes': () -> {
 				var failed: Array<String> = [];
 				final outcome: Outcome = KitsRow.outcome(
-					_plan.repo, BatteryBranch.kitThreads(branches(), _plan.quick), _summary, lines -> Sys.println(lines.join('\n')),
-					rows -> failed = rows
+					_plan.repo, BatteryBranch.kitThreads(branches(), _plan.quick, _plan.client != null), _summary,
+					lines -> Sys.println(lines.join('\n')), rows -> failed = rows
 				);
 				return RedOnBase.after(outcome, () -> RedOnBase.kits(RedOnBase.requestFor(_plan, 'kits', _mode), failed));
 			};
@@ -548,8 +549,8 @@ final class Battery {
 	}
 
 	/** The threads every branch but the suite's holds while the battery runs — what a held lease's suite leaves them. */
-	public static inline function lightThreads(): Int {
-		return Branches.light(branches(), rows -> branchThreads(rows, true));
+	public static inline function lightThreads(client: Bool): Int {
+		return Branches.light(branches(), rows -> branchThreads(rows, true, client));
 	}
 
 	/** The snapshot of HEAD's first parent in `repo`, or null at a root commit. */
@@ -631,7 +632,7 @@ final class Battery {
 			snapshot: snapshot,
 			allowBlast: allowBlast,
 			allow: allow,
-			client: noClient ? null : clientOf(clientOption ?? Sys.getEnv('ANYPARSE_CLIENT_TREE')),
+			client: clientTree(clientOption, noClient),
 			jvmSkip: jvmSkip(repo, base, jvm ? true : noJvm ? false : null),
 			lintScope: LintScope.ofImpact(repo, base, onlyFile != null),
 			run: Branches.newRunId(),
@@ -811,14 +812,14 @@ final class Battery {
 	/**
 	 * The threads the branch running `rows` holds: null for the quick suite's, which takes what the others leave under a held lease
 	 * and asks up to `Branches.heavyShare` on its own, and one for a full
-	 * run's, whose one shard is the monolith run (`BatteryBranch.suiteShards`); two for the oracle branch, its project lint beside
-	 * the client's; one for each other, the probes branch included, whose kit probes run on that one (`BatteryBranch.kitThreads`).
+	 * run's, whose one shard is the monolith run (`BatteryBranch.suiteShards`); one for each other. The oracle branch holds one for
+	 * its long lint, so its compiler-oracle builds run one at a time, and two when the run has a `client` tree, whose lint runs
+	 * beside the project's; the probes branch runs its kit probes on its one (`BatteryBranch.kitThreads`).
 	 */
-	public static function branchThreads(rows: Array<String>, quick: Bool): Null<Int> {
+	public static function branchThreads(rows: Array<String>, quick: Bool, client: Bool): Null<Int> {
 		return switch rows[0] {
 			case SUITE_ROW: quick ? null : 1;
-			case 'oracle': 2;
-
+			case 'oracle': client ? 2 : 1;
 			case _: 1;
 		};
 	}
@@ -837,16 +838,20 @@ final class Battery {
 		if (FileSystem.exists('$from-suite.txt')) File.copy('$from-suite.txt', '$to-suite.txt');
 	}
 
+	/**
+	 * The client tree a run lints beside the project, as a full path: the one `given` names, else `ANYPARSE_CLIENT_TREE`'s, when it
+	 * has a `src` to lint; null under `none` (`--no-client`) or without one.
+	 */
+	public static function clientTree(given: Null<String>, none: Bool): Null<String> {
+		final named: Null<String> = none ? null : given ?? Sys.getEnv('ANYPARSE_CLIENT_TREE');
+		return named != null && named != '' && FileSystem.isDirectory(Path.join([named, 'src'])) ? FileSystem.fullPath(named) : null;
+	}
+
 	/** The shard count `text` names; anything but a positive integer is a usage error. */
 	private static function shardCount(text: String): Int {
 		final shards: Null<Int> = Std.parseInt(text);
 		if (shards == null || '$shards' != text || shards < 1) throw new UsageError('-n expects a positive integer, got \'$text\'');
 		return shards;
-	}
-
-	/** The client tree `given` names, as a full path, when it has a `src` to lint; else null. */
-	private static function clientOf(given: Null<String>): Null<String> {
-		return given != null && given != '' && FileSystem.isDirectory(Path.join([given, 'src'])) ? FileSystem.fullPath(given) : null;
 	}
 
 	/**

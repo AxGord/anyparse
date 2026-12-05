@@ -38,11 +38,11 @@ final class PostLandLeaseTest extends Test {
 
 	@:pin('control')
 	@:killer('M-POSTLAND-LINT-LEASE-SHARE')
-	@:killer('M-POSTLAND-LINT-CORES-ONE')
+	@:killer('M-POSTLAND-LINT-CORES-TWO')
 	public function testTheWholeLintIsLeasedOneProcessOnTheEnginesCpus(): Void {
 		final lint: Command = Command.of(['hxq', 'lint']);
 		final argv: Array<String> = PostLand.lintLeased(Own('/p/scripts/wf-run', 10), lint, 'post-land-lint 0123abcd').argv;
-		Assert.equals('${Lease.NODE_CORES}', argv[argv.indexOf('--threads') + 1]);
+		Assert.equals('1', argv[argv.indexOf('--threads') + 1], 'one node engine process runs on about one cpu');
 		Assert.isFalse(argv.exists(word -> word.startsWith('--wait-full')));
 		Assert.same(['hxq', 'lint'], PostLand.lintLeased(Unpooled, lint, 'post-land-lint 0123abcd').argv);
 	}
