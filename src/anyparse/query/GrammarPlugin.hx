@@ -3732,7 +3732,7 @@ typedef ExecutionShape = {
 
 	/**
 	 * The integer arithmetic a binary node kind performs, by kind, as one of `add`, `subtract`,
-	 * `multiply` — what a check folding a constant bound (`0...N + 1`) evaluates. Named, not spelled as
+	 * `multiply`, `or` (bitwise) — what a check folding a constant (`0...N + 1`, `A | B`) evaluates. Named, not spelled as
 	 * the operator: the value is a meaning, and a punctuation token here would be a token slot no parse
 	 * captures. Optional; unset folds literals alone.
 	 */

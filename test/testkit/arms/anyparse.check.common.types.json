@@ -585,6 +585,45 @@
 			"find": "rewriting.build.catchHead(b.varName, rewriting.caught)",
 			"replace": "rewriting.build.copied(source, new Span(b.from, b.to), Expression)",
 			"note": "the clause head is copied back as it stood instead of asked of the grammar, so a grammar that builds none still gets an edit"
+		},
+		{
+			"name": "M-HRFS-MEMBERSHIP",
+			"type": "anyparse.check.common.types.HandRolledFlagSet",
+			"method": "membershipTests",
+			"force": "[]",
+			"note": "no membership test is read: a union written as a number is never reported"
+		},
+		{
+			"name": "M-HRFS-EVERY-FLAG",
+			"type": "anyparse.check.common.types.HandRolledFlagSet",
+			"method": "reportedUnion",
+			"find": ")).length == 0",
+			"replace": ")).length < union.flags.length",
+			"note": "one tested flag is enough: an ordinal list with one range test is reported"
+		},
+		{
+			"name": "M-HRFS-SPELLED",
+			"type": "anyparse.check.common.types.HandRolledFlagSet",
+			"method": "reportedUnion",
+			"find": "union.union.spelledAsUnion",
+			"replace": "false",
+			"note": "a union spelled as an OR needs membership tests too"
+		},
+		{
+			"name": "M-HRFS-UNNAMED-BIT",
+			"type": "anyparse.check.common.types.HandRolledFlagSet",
+			"method": "namedUnions",
+			"find": "if (covered != value.value) return [];",
+			"replace": "",
+			"note": "a value holding a bit no single-bit value names counts as a union"
+		},
+		{
+			"name": "M-HRFS-MACRO",
+			"type": "anyparse.check.common.types.HandRolledFlagSet",
+			"method": "run",
+			"find": "type.isEnumAbstract && type.underlyingRaw == integer",
+			"replace": "type.isEnumAbstract",
+			"note": "a type under #if, macro-only code among them, is read: its members are direct children of its body, so only the unread underlying type keeps it out"
 		}
 	]
 }

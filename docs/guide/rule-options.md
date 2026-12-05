@@ -28,6 +28,7 @@ regenerate it instead of editing it.
 | `avoid-dynamic` | `types` | `excludeMeta` `boundaryCalls` |
 | `catch-dynamic` | `types` | `fixLoggingUses` |
 | `explicit-local-type` | `types` | `maxInferredTypeLength` |
+| `hand-rolled-flag-set` | `types` | `bits` |
 | `map-as-set` | `types` | `set` `bits` |
 | `member-order` | `members` | `maxRelocatedLines` `movableArglessNew` `separateInlineSubgroup` `separateDocumentedSubgroup` |
 | `module-type-order` | `members` | `mainType` `kindOrder` `afterMainKinds` |

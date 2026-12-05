@@ -173,6 +173,7 @@ class BuiltinFixClassCensusTest extends Test {
 			'extract-repeated-expression',
 			'fix-text-syntax',
 			'guard-pin-arm-reach',
+			'hand-rolled-flag-set',
 			'hand-source-scanner',
 			'helper-copy',
 			'identical-operands',

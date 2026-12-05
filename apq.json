@@ -416,6 +416,10 @@
 			"set": "anyparse.ds.Set",
 			"bits": "anyparse.ds.Bits"
 		},
+		"hand-rolled-flag-set": {
+			"enabled": true,
+			"bits": "anyparse.ds.Bits"
+		},
 		"misplaced-type-doc": true,
 		"mixed-logical-parens": true,
 		"module-type-order": {

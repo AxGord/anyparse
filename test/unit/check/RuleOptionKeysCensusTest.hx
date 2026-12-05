@@ -16,7 +16,7 @@ final class RuleOptionKeysCensusTest extends Test {
 	/**
 	 * One source holding the shapes whose option reads real code does not reach: a caught `Dynamic`, a `Map` used as a set
 	 * that grows, a `split` cut of a `String`, an untyped local, a construction copying the fields of one value, and a
-	 * loop pushing only what its fresh array lacks.
+	 * loop pushing only what its fresh array lacks, and an `Int` enum abstract.
 	 */
 	private static final FIXTURES: Array<{ file: String, source: String }> = [
 		{
@@ -30,6 +30,7 @@ final class RuleOptionKeysCensusTest extends Test {
 		{
 			file: 'fixture/B.hx',
 			source: 'typedef Pair = {a:Int, b:Int};\nclass B {\n\tpublic function g(): {b:Int, a:Int} return null;\n}\n'
+				+ 'enum abstract Flag(Int) {\n\tfinal A = 1;\n}\n'
 		}
 	];
 

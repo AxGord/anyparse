@@ -569,7 +569,7 @@ final class HaxeRefShape {
 			],
 			fixedLengthArrayTypes: ['haxe.ds.Vector'],
 			readOnlyArrayType: 'haxe.ds.ReadOnlyArray',
-			integerFoldOperators: ['Add' => 'add', 'Sub' => 'subtract', 'Mul' => 'multiply'],
+			integerFoldOperators: ['Add' => 'add', 'Sub' => 'subtract', 'Mul' => 'multiply', 'BitOr' => 'or'],
 			orderedComparisonOperators: ['Lt' => 'lt', 'LtEq' => 'le', 'Gt' => 'gt', 'GtEq' => 'ge'],
 			mapTypeNames: ['Map', 'IntMap', 'StringMap', 'ObjectMap', 'EnumValueMap', 'BalancedTree'],
 			nonMutatingMapMethods: ['copy', 'exists', 'get', 'iterator', 'keyValueIterator', 'keys', 'toString'],

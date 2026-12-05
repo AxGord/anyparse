@@ -58,6 +58,7 @@
 	"guard-continue",
 	"guard-pin-arm-reach",
 	"guard-return",
+	"hand-rolled-flag-set",
 	"hand-source-scanner",
 	"helper-copy",
 	"hoist-branch-string-affix",
