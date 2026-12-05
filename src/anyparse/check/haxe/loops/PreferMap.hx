@@ -150,8 +150,7 @@ private typedef Seams = {
 				final types: Null<(QueryNode) -> Null<String>> = nominal;
 				final type: Null<String> = types == null ? null : types(head.iterable);
 				final mapped: Null<Built> = type != null && seams.arrayTypeNames.contains(type) && gapsHoldNoComment(head, at, regions)
-					? mapCall(build, source, head, bind, regions, seams)
-					: null;
+					? mapCall(build, source, head, bind, regions, seams) : null;
 				if (mapped != null) {
 					final holds: (QueryNode, QueryNode) -> Bool = keeps ?? (keeps = elementProof(source, plugin, tree, file, index));
 					if (holds(node, head.body)) {
@@ -313,8 +312,7 @@ private typedef Seams = {
 		final scope: Null<SymbolIndex> = index(file);
 		final binder: Null<OperandBinder> = scope == null ? null : OperandBinder.forFile(plugin, file, source, tree, scope);
 		final bodyType: Null<(QueryNode) -> Null<String>> = scope == null
-			? null
-			: CheckScan.typeNominalResolver(source, plugin, tree, file, scope);
+			? null : CheckScan.typeNominalResolver(source, plugin, tree, file, scope);
 		if (scope == null || binder == null || bodyType == null) return (_, _) -> true;
 		final arrayNames: Array<String> = plugin.refShape().arrayTypeNames ?? [];
 		return elementCheck(binder, scope, bodyType, arrayNames);

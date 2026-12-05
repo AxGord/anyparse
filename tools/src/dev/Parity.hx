@@ -111,8 +111,7 @@ typedef Comparison = {
 			: BaseEngine.forCommit(repo, given[0], BaseEngine.defaultCache());
 		final suite: Suite = load(suiteFile);
 		final invocations: Array<Invocation> = suite.commandHelp
-			? suite.invocations.concat(helpInvocations(repo, tip, suite.files))
-			: suite.invocations;
+			? suite.invocations.concat(helpInvocations(repo, tip, suite.files)) : suite.invocations;
 		final runs: Array<Comparison> = compare(repo, base, tip, invocations, threads, oneProcess);
 		var differing: Int = 0;
 		for (i => run in runs) {
@@ -276,8 +275,7 @@ typedef Comparison = {
 	public static function engineArgv(shimTree: String, argv: Array<String>): Array<String> {
 		final rest: Array<String> = argv.slice(1);
 		return argv[0] == 'hxq' && rest.length > 0
-			? [rest[0]].concat(shimWords(shimTree, 'hxq', ~/set -- "\$cmd" ([^"]*)"\$@"/)).concat(rest.slice(1))
-			: rest;
+			? [rest[0]].concat(shimWords(shimTree, 'hxq', ~/set -- "\$cmd" ([^"]*)"\$@"/)).concat(rest.slice(1)) : rest;
 	}
 
 	/**
@@ -401,8 +399,7 @@ typedef Comparison = {
 		for (s => run in Pool.of(threads).run(commands)) {
 			final answersFile: String = work.file('batch-$s-answers.json');
 			final answers: Array<BatchAnswer> = run.ok && FileSystem.exists(answersFile)
-				? BatchAnswersParser.parse(File.getContent(answersFile)).answers
-				: [];
+				? BatchAnswersParser.parse(File.getContent(answersFile)).answers : [];
 			for (k => i in shares[s]) {
 				final failure: String = 'apq ${BatchRun.FLAG} gave no answer: ${run.firstError()}';
 				final answer: ProcessRun = k < answers.length ? {

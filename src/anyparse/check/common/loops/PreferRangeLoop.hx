@@ -371,8 +371,7 @@ private typedef RangeMatch = {
 		if (bound == null) return null;
 		final body: QueryNode = LoopScan.whileBody(whileNode);
 		return bodyIsRangeConvertible(body, loopVar, bound, s)
-			? rangeMatch(decl, loopVar, bound, whileNode, scope, root, source, dt, s, 0, false)
-			: null;
+			? rangeMatch(decl, loopVar, bound, whileNode, scope, root, source, dt, s, 0, false) : null;
 	}
 
 	/**

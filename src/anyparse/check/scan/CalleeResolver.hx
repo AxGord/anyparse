@@ -97,8 +97,7 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
 	private function usingExtension(name: String): Null<ResolvedCallee> {
 		final fi: Null<FileInfo> = _index.fileInfo(_file);
 		final binding: Null<{ path: String, hosts: Null<Array<ResolvedType>> }> = fi == null
-			? null
-			: _index.typing.extensions.bindingUsing(fi, name);
+			? null : _index.typing.extensions.bindingUsing(fi, name);
 		final hosts: Array<ResolvedType> = (binding?.hosts ?? []).filter(h -> h.type.members.exists(m -> m.name == name && m.isStatic));
 		return hosts.length != 1
 			? null

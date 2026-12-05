@@ -276,8 +276,7 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 			final callback: Callback = read;
 			final source: Null<String> = written == null ? null : written(receiver);
 			final typed: Null<String> = source == null
-				? null
-				: NominalTypes.elementTypeSourceOf(source, s.elementParams, [], plugin.typeSyntax);
+				? null : NominalTypes.elementTypeSourceOf(source, s.elementParams, [], plugin.typeSyntax);
 			if (typed == null || isTypeParameter(typed, span, typeParams, plugin)) {
 				unresolved++;
 				continue;
@@ -352,8 +351,7 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 		final value: Null<QueryNode> = returned(body, s);
 		final callee: Null<QueryNode> = value?.children[0];
 		final named: Null<NamedCompare> = value != null && value.kind == s.callKind && value.children.length == 3 && callee != null
-			? namedAt(callee, compares, s, imports)
-			: null;
+			? namedAt(callee, compares, s, imports) : null;
 		final key: Null<Key> = value == null || named == null ? null : keyOfPair(value.children[1], value.children[2], params, s);
 		final keys: Null<Array<Key>> = key == null ? null : [key];
 		return {

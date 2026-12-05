@@ -153,8 +153,7 @@ private typedef SetProject = {
 			final at: Null<Span> = violation.span;
 			final edits: Array<{ span: Span, text: String }> = [];
 			final declined: Null<String> = at == null
-				? 'the finding has no span'
-				: rewriteSet(source, root, at.from, seams, plugin, written[at.from], project, edits);
+				? 'the finding has no span' : rewriteSet(source, root, at.from, seams, plugin, written[at.from], project, edits);
 			if (declined != null) {
 				violation.declineReason = declined;
 				continue;
@@ -374,15 +373,13 @@ private typedef SetProject = {
 		if (parent.kind != seams.indexAccessKind || parentSlot != 0)
 			return parent.kind != seams.fieldAccessKind || parentSlot != 0 || grand == null || grand.kind != seams.callKind
 				|| grandSlot != 0
-				? 'a use that is not a call of a set member'
-				: respellCall(parent, grand, site, edits);
+				? 'a use that is not a call of a set member' : respellCall(parent, grand, site, edits);
 		final target: Null<QueryNode> = grand;
 		final key: Null<Span> = parent.children[1].span;
 		final receiver: Null<Span> = node.span;
 		final span: Null<Span> = target?.span;
 		return target == null || target.kind != seams.assignKind || grandSlot != 0 || key == null || receiver == null || span == null
-			? 'an index read answers Null<Bool>, which has() does not'
-			: respellStore(site, span, receiver, key, edits);
+			? 'an index read answers Null<Bool>, which has() does not' : respellStore(site, span, receiver, key, edits);
 	}
 
 	/** `m.set(k, true)` becomes `m.add(k)`, `m.exists(k)` becomes `m.has(k)`; `remove` and `clear` read the same. */

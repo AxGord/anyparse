@@ -80,8 +80,7 @@ using Lambda;
 	private function unkeyedAt(at: Int, written: String): Array<String> {
 		final tree: Null<QueryNode> = _tree;
 		return tree == null || !CallGraphNames.mentionsTypeName(written, _paramNames, _typeSyntax)
-			? []
-			: CallGraphGenerics.inScopeAt(tree, at, _typeParams, _functionKinds);
+			? [] : CallGraphGenerics.inScopeAt(tree, at, _typeParams, _functionKinds);
 	}
 
 	/**
@@ -353,8 +352,7 @@ using Lambda;
 			} ];
 			final shifted: Bool = [ for (i in shiftsFrom ... params.length) params[i] ].exists(t -> (t ?? '').trim() == p);
 			!shifted && passed.length > 0 && !passed.exists(a -> a != passed[0])
-				? passed[0] ?? CallGraph.UNKNOWN_TYPE
-				: CallGraph.UNKNOWN_TYPE;
+				? passed[0] ?? CallGraph.UNKNOWN_TYPE : CallGraph.UNKNOWN_TYPE;
 		} ];
 	}
 
@@ -369,8 +367,7 @@ using Lambda;
 			final entry: Null<{ tree: QueryNode, source: String }> = g._entries[CallGraphNames.normalizePath(d.file)];
 			final fn: Null<QueryNode> = entry == null ? null : CallGraphNames.functionNodeAt(entry.tree, d.span.from, kinds);
 			final read: Null<String> = entry == null || fn == null
-				? null
-				: CallGraphNames.returnSourceOf(fn, g.returnSourcesIn(entry.source));
+				? null : CallGraphNames.returnSourceOf(fn, g.returnSourcesIn(entry.source));
 			{ file: d.file, written: read };
 		} ];
 	}
@@ -392,8 +389,7 @@ using Lambda;
 		for (d in declared) {
 			final entry: Null<{ tree: QueryNode, source: String }> = g._entries[CallGraphNames.normalizePath(d.file)];
 			final read: Null<DeclaredParams> = entry == null
-				? null
-				: CallGraphNames.declaredParams(entry.tree, entry.source, d.span.from, g._shape, g._provider);
+				? null : CallGraphNames.declaredParams(entry.tree, entry.source, d.span.from, g._shape, g._provider);
 			if (read == null) return null;
 			final written: Array<Null<String>> = read.params.map(p -> p == null ? null : keyedIn(imports, d.file, typeSyntax, p, unkeyed));
 			final held: Null<Array<Null<String>>> = out;

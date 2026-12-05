@@ -197,8 +197,7 @@ private typedef Candidate = {
 			final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
 			indexCandidates(tree, source, regions, seams, byGuard, true);
 			final types: Null<(QueryNode) -> Null<String>> = violations.length == 0
-				? null
-				: CheckScan.typeNominalResolver(source, plugin, tree, violations[0].file, index);
+				? null : CheckScan.typeNominalResolver(source, plugin, tree, violations[0].file, index);
 			final edits: Array<{ span: Span, text: String }> = [];
 			RunScan.eachMatched(violations, byGuard, (m, _) -> {
 				final bodySpan: Null<Span> = m.body.span;

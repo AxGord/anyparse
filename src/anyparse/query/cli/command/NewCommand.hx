@@ -410,8 +410,7 @@ import sys.FileSystem;
 		if (o.raw) {
 			final content: Null<String> = CliArgs.resolveCodeArg('new', '-', null);
 			return content == null
-				? EXIT_RUNTIME
-				: emitNew(filePath, NewFile.createRaw(content, plugin, optsJson), [], armDocuments, o.write);
+				? EXIT_RUNTIME : emitNew(filePath, NewFile.createRaw(content, plugin, optsJson), [], armDocuments, o.write);
 		}
 
 		var bodiesRaw: Null<String> = null;

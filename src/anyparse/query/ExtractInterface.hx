@@ -127,8 +127,7 @@ private typedef IfaceMethod = {
 			if (signature != null) signatures.push(signature);
 		}
 		final declaration: Null<Built> = signatures.length == selected.length
-			? build?.typeDeclaration(InterfaceType, ifaceName, signatures)
-			: null;
+			? build?.typeDeclaration(InterfaceType, ifaceName, signatures) : null;
 		if (clause == null || declaration == null)
 			return Err('the grammar builds no interface "$ifaceName" of these methods — refusing (nothing written)');
 

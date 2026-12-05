@@ -349,8 +349,7 @@ using StringTools;
 		// only persists what the env supplied.
 		final synthetic: String = Sys.getCwd();
 		final trimmed: String = synthetic.length > 1 && synthetic.charAt(synthetic.length - 1) == '/'
-			? synthetic.substr(0, synthetic.length - 1)
-			: synthetic;
+			? synthetic.substr(0, synthetic.length - 1) : synthetic;
 		var raised: Null<Exception> = null;
 		try {
 			Sys.putEnv('HOME', home);

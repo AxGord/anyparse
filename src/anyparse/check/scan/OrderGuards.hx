@@ -191,8 +191,7 @@ typedef OrderSeams = {
 		final ends: Array<QueryNode> = range?.children ?? [];
 		final declared: Null<Span> = loop.span;
 		final binding: Null<Int> = binder == null || declared == null
-			? null
-			: Refs.bindingAt(binder, declared.from, ctx.tree, ctx.seams.shape);
+			? null : Refs.bindingAt(binder, declared.from, ctx.tree, ctx.seams.shape);
 		if (binder == null || binding == null || ends.length != 2) return;
 		final i: LinearTerm = { terms: ['$binder@$binding' => 1], constant: 0 };
 		out.push({ term: difference(i, linear(ends[0], ctx)), region: body, cause: range?.span });

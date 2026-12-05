@@ -540,8 +540,7 @@ private typedef Channels = {
 			case UnresolvedClosure: Verdict.UnresolvedClosure;
 		};
 		final judged: Null<Verdict> = structural == Verdict.UnresolvedReceiver && receiver.nominal == null
-			? factsVerdict(call, recv, root, s, typing.chain, source, file, module, method, plugin, channels.usings)
-			: structural;
+			? factsVerdict(call, recv, root, s, typing.chain, source, file, module, method, plugin, channels.usings) : structural;
 		if (judged == null) return null;
 		final settled: Verdict = judged;
 		final proven: Bool = channels.proven && conflict == UsingConflict.Clear;

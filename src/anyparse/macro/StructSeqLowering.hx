@@ -338,8 +338,7 @@ final class StructSeqLowering {
 			// `HxIfExpr.thenBranch` (`if (c) e1; else e2` in value
 			// position; the Build.hx offset-25 self-parse blocker).
 			final trailOptText: Null<String> = child.annotations.get(AnnotationKeys.LIT_TRAIL_OPTIONAL) == true
-				? child.annotations.get(AnnotationKeys.LIT_TRAIL_TEXT)
-				: null;
+				? child.annotations.get(AnnotationKeys.LIT_TRAIL_TEXT) : null;
 			emitFieldTrail(
 				parseSteps, isStar, isOptional, trailText, hasAfterTrailSlot, afterTrailLocal, trailOptText, captureTrailPresentExpr,
 				hasBeforeTrailSlot, beforeTrailLocal

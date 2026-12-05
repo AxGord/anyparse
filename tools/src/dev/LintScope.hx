@@ -248,8 +248,7 @@ final class LintScope {
 	private static function hxFilesIn(repo: String, dir: String): Array<String> {
 		final full: String = Path.join([repo, dir]);
 		return !FileSystem.exists(full) || !FileSystem.isDirectory(full)
-			? []
-			: [ for (name in FileSystem.readDirectory(full)) if (name.endsWith('.hx')) Path.join([dir, name]) ];
+			? [] : [ for (name in FileSystem.readDirectory(full)) if (name.endsWith('.hx')) Path.join([dir, name]) ];
 	}
 
 	/**

@@ -363,8 +363,7 @@ final class PreferTernaryExpression extends RuleBase implements ConfigAware impl
 		final thenValue: Null<QueryNode> = statementValue(BranchChain.thenOf(tail), s);
 		final elseValue: Null<QueryNode> = statementValue(BranchChain.elseBranch(tail), s);
 		return thenValue == null || elseValue == null
-			? null
-			: rewrite(tail, BranchChain.condOf(tail), thenValue, elseValue, scan.source, scan.comments, scan.site);
+			? null : rewrite(tail, BranchChain.condOf(tail), thenValue, elseValue, scan.source, scan.comments, scan.site);
 	}
 
 	/** The expression body of arrow `lambda` when it is a two-branch `if`-expression of plain values; else null. */

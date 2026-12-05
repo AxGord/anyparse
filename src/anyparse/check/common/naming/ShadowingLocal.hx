@@ -267,8 +267,7 @@ private typedef FixFile = {
 		final path: Null<Array<QueryNode>> = TreePath.pathTo(root, node);
 		final at: Null<Span> = node.span;
 		return seams == null || path == null || at == null
-			? null
-			: boundBefore(name, at.from, node, path.slice(0, path.length - 1), seams)?.label;
+			? null : boundBefore(name, at.from, node, path.slice(0, path.length - 1), seams)?.label;
 	}
 
 	/** Whether `span` lies wholly inside `outer`. */

@@ -98,8 +98,7 @@ private typedef Branches = {
 			final edits: Array<{ span: Span, text: String }> = [];
 			for (region in regionsOf(tree, scanOf(source, seams, plugin))) {
 				final edit: Null<{ span: Span, text: String }> = flagged.contains('${region.span.from}:${region.span.to}')
-					? editOf(source, region)
-					: null;
+					? editOf(source, region) : null;
 				if (edit != null) edits.push(edit);
 			}
 			return edits;

@@ -167,8 +167,7 @@ final class WriterCtorPatternLowering {
 	private static function collectBlockCtorPatterns(ctx: CtorPatternCtx, bodyTypePath: String): Array<Expr> {
 		final rule: Null<ShapeNode> = ctx.shape.rules[bodyTypePath];
 		return rule == null || rule.kind != Alt
-			? []
-			: [ for (branch in rule.children) if (isBlockCtorBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
+			? [] : [ for (branch in rule.children) if (isBlockCtorBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
 	}
 
 	/**
@@ -183,8 +182,7 @@ final class WriterCtorPatternLowering {
 	private static function collectCurlyBlockCtorPatterns(ctx: CtorPatternCtx, bodyTypePath: String): Array<Expr> {
 		final rule: Null<ShapeNode> = ctx.shape.rules[bodyTypePath];
 		return rule == null || rule.kind != Alt
-			? []
-			: [ for (branch in rule.children) if (isCurlyBlockCtorBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
+			? [] : [ for (branch in rule.children) if (isCurlyBlockCtorBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
 	}
 
 	private static function collectNonCurlyBlockCtorPatterns(ctx: CtorPatternCtx, bodyTypePath: String): Array<Expr> {
@@ -219,8 +217,7 @@ final class WriterCtorPatternLowering {
 	private static function collectBlockShapeEquivalentPatterns(ctx: CtorPatternCtx, bodyTypePath: String): Array<Expr> {
 		final rule: Null<ShapeNode> = ctx.shape.rules[bodyTypePath];
 		return rule == null || rule.kind != Alt
-			? []
-			: [ for (branch in rule.children) if (isBlockShapeEquivalentBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
+			? [] : [ for (branch in rule.children) if (isBlockShapeEquivalentBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
 	}
 
 	/**
@@ -255,8 +252,7 @@ final class WriterCtorPatternLowering {
 	private static function collectBracketBlockCtorPatterns(ctx: CtorPatternCtx, bodyTypePath: String): Array<Expr> {
 		final rule: Null<ShapeNode> = ctx.shape.rules[bodyTypePath];
 		return rule == null || rule.kind != Alt
-			? []
-			: [ for (branch in rule.children) if (isBracketBlockCtorBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
+			? [] : [ for (branch in rule.children) if (isBracketBlockCtorBranch(branch)) branchCtorPattern(ctx, bodyTypePath, branch) ];
 	}
 
 	/**
@@ -333,8 +329,7 @@ final class WriterCtorPatternLowering {
 		if (args.length != BRACKET_CHAIN_ARITY) return null;
 		final rule: Null<ShapeNode> = ctx.shape.rules[bodyTypePath];
 		final brackets: Array<String> = rule == null || rule.kind != Alt
-			? []
-			: [ for (branch in rule.children) if (isBracketBlockCtorBranch(branch)) branch.annotations[AnnotationKeys.BASE_CTOR] ];
+			? [] : [ for (branch in rule.children) if (isBracketBlockCtorBranch(branch)) branch.annotations[AnnotationKeys.BASE_CTOR] ];
 		return macro opt._bracketChainRefused
 			|| anyparse.format.LoopBodyShape.headHasThenOutside(value, $v{args[1]}, $v{args[2]}, $v{args[3]}, $v{brackets});
 	}

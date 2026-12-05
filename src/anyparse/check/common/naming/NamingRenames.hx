@@ -745,8 +745,7 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
 		// declaration's relation to the owner is unprovable, and a partial family is worse than none.
 		// Asked of the RESOLUTION index, the superset - a family it reports too large only refuses more.
 		final family: Null<Array<OverrideFamilyMember>> = decl.category == NamingCategory.Method
-			? resolutionIndex.subtypes.overrideFamilyOf(ownerName, decl.name)
-			: [];
+			? resolutionIndex.subtypes.overrideFamilyOf(ownerName, decl.name) : [];
 		if (family == null) return null;
 		final overrides: Array<OverrideFamilyMember> = family;
 		// A confined PRIVATE member is the single-file path's job; only a non-confined one crosses files.
@@ -1106,11 +1105,9 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
 		// exclusive branches are genuinely unrelated, sharing a name by coincidence, not by design.
 		final others: Array<Span> = BindingScope.otherBindingSpans(source, tree, name, declFrom, shape);
 		final exclusive: Array<Span> = bodyScoped
-			? []
-			: MemberBranchScan.exclusiveSpansAt(shape, source, tree, declFrom, plugin.lexicalRegions.bind(source));
+			? [] : MemberBranchScan.exclusiveSpansAt(shape, source, tree, declFrom, plugin.lexicalRegions.bind(source));
 		final twins: Array<Span> = exclusive.length == 0
-			? []
-			: [ for (s in others) if (OccurrenceScan.offsetWithinAny(s.from, exclusive)) s ];
+			? [] : [ for (s in others) if (OccurrenceScan.offsetWithinAny(s.from, exclusive)) s ];
 		final excluded: Array<Span> = covered.concat(others)
 			.concat(ownerBound)
 			.concat(foreign)
@@ -1679,8 +1676,7 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
 			// UNRELATED class is not reachable from this one, so it is no collision (see `unrelatedTypeSpans`).
 			final owner: Null<String> = decl.enclosingType;
 			final unrelated: Array<Span> = owner == null || resolutionIndex == null
-				? []
-				: unrelatedTypeSpans(tree, owner, shape, resolutionIndex);
+				? [] : unrelatedTypeSpans(tree, owner, shape, resolutionIndex);
 			// And EXCEPT the conditional branches that never compile with this declaration: a name bound
 			// in `#if ios` cannot be duplicated or shadowed by a rename landing in `#elseif android`, and
 			// reading it as a collision is what sent the pair to two DIFFERENT spellings — the shape that

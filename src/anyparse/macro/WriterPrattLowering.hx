@@ -749,8 +749,7 @@ final class WriterPrattLowering {
 		final afterRun: Null<Expr> = pc.ctx.trivia ? afterOpRunExpr(branch, argNames, isAssign && !isTight) : null;
 		// `assignEmitExpr` binds the run as `_run` ahead of the operand, so the marker reads it.
 		final rightEmit: Expr = branch.fmtHasFlag('arrowBodyLineWrap')
-			? arrowBodyLineWrapExpr(rightCall, afterRun == null ? null : macro _run)
-			: rightCall;
+			? arrowBodyLineWrapExpr(rightCall, afterRun == null ? null : macro _run) : rightCall;
 		final ivOpExpr: Expr = intervalPolicyOp(opText);
 		final innerExpr: Expr = if (infixPolicyFlag == 'intervalPolicy')
 			macro {
@@ -925,8 +924,7 @@ final class WriterPrattLowering {
 			// the chain, not the operand args). Every non-`groupRestProbe` postfix
 			// sep-list ctor passes a constant `false` -- byte-inert.
 			final groupRestProbeExpr: Expr = c.branch.fmtHasFlag('groupRestProbe')
-				? (macro !opt._suppressCallRestProbe && !opt._suppressPatternRestProbe)
-				: (macro false);
+				? (macro !opt._suppressCallRestProbe && !opt._suppressPatternRestProbe) : (macro false);
 			// ω-complex-item-count (D2): postfix-Star reader for
 			// `@:fmt(complexItems)` (`HxExpr.Call`). Classifies each ARGUMENT so
 			// the fill-mode chunk policy can give a call-bearing container
@@ -963,8 +961,7 @@ final class WriterPrattLowering {
 				)
 				: macro null;
 			final flatTcExpr: Expr = c.isTriviaStar
-				? flatKeepsTrailingCommaExpr(postfixSourceTrailExpr(), c.branch.fmtHasFlag('trailingCommaRemovable'))
-				: macro false;
+				? flatKeepsTrailingCommaExpr(postfixSourceTrailExpr(), c.branch.fmtHasFlag('trailingCommaRemovable')) : macro false;
 			return macro anyparse.format.wrap.WrapList.emit(
 				$v{postfixOp}, $v{postfixClose}, $v{elemSep}, _docs, opt, $callInsideOpen, $callInsideClose, false, $rulesExpr, {
 					appendTrailingComma: $tcExpr,
@@ -1055,8 +1052,7 @@ final class WriterPrattLowering {
 		if (wantChainNest && wrapRulesField != null) {
 			final wrapRulesAccess: Expr = optFieldAccess(wrapRulesField);
 			elemOptArg = macro $wrapRulesAccess.defaultMode == anyparse.format.wrap.WrapMode.FillLineWithLeadingBreak
-				? _setCallArgChainNest($elemOptArg, opt)
-				: $elemOptArg;
+				? _setCallArgChainNest($elemOptArg, opt) : $elemOptArg;
 		}
 		// omega-call-grouprestprobe-subposition (nested call argument): the two
 		// `wrapRules('callParameterWrap')` Stars (`HxExpr.Call` / `HxNewExpr`) write
@@ -1086,8 +1082,7 @@ final class WriterPrattLowering {
 
 		final argsAccess: Expr = macro $i{argNames[1]};
 		final argsInit: Expr = isTriviaStar
-			? postfixArgsInit(inner, pc.shape.root, argsAccess, trailingCommaExpr(branch, postfixSourceTrailExpr(argsAccess)))
-			: argsAccess;
+			? postfixArgsInit(inner, pc.shape.root, argsAccess, trailingCommaExpr(branch, postfixSourceTrailExpr(argsAccess))) : argsAccess;
 		final tcExpr: Expr = trailingCommaExpr(branch, isTriviaStar ? postfixSourceTrailExpr() : null);
 		// ω-call-parens: a `@:postfix('(', ')')` ctor with
 		// `@:fmt(callParens)` opts into a runtime-switched space before

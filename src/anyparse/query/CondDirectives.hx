@@ -355,8 +355,7 @@ private typedef DirectiveKeywords = {
 		final reader: Null<(input: Input, at: Int) -> Int> = keywords.conditionEnd;
 		final blank: Null<(input: Input, at: Int) -> Int> = keywords.conditionBlankEnd;
 		final condition: Null<Span> = reader != null && blank != null && takesCondition(keyword, keywords.opener, keywords.closer)
-			? CondCondition.conditionAt(source, afterKeyword, reader, blank)
-			: null;
+			? CondCondition.conditionAt(source, afterKeyword, reader, blank) : null;
 		return { keyword: keyword, span: new Span(from, condition == null ? afterKeyword : condition.to), condition: condition };
 	}
 

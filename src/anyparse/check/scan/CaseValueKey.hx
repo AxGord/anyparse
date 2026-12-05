@@ -122,8 +122,7 @@ typedef CaseValueSeams = {
 		if (!seams.stringKinds.contains(kind) || text.length < 2) return null;
 		final content: String = text.substring(1, text.length - 1);
 		return text.charAt(0) != text.charAt(text.length - 1) || content.contains('\\') || content.contains('$')
-			? null
-			: STRING_PREFIX + content;
+			? null : STRING_PREFIX + content;
 	}
 
 	/**

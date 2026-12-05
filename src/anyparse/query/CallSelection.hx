@@ -141,8 +141,7 @@ typedef CallCandidates = { final kind: OverloadKind; final candidates: Array<Cal
 		final own: Array<String> = k.signature.typeParamNames.concat(k.member.typeParamNames);
 		if (written == null || !NominalTypes.answerableType(written, _typeSyntax)) return null;
 		final returned: Null<String> = CallGraphNames.mentionsTypeName(written, own, _typeSyntax)
-			? inferredReturn(k, written, args)
-			: written;
+			? inferredReturn(k, written, args) : written;
 		return returned == null ? null : _ancestors.boundType(start, k.host, receiverArgs, returned, k.signature.at, own);
 	}
 

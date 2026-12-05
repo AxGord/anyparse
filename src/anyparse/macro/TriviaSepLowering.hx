@@ -445,8 +445,7 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 				final _comprehensionFit: Bool = _isComprehension
 					&& (opt.comprehensionFit ?? (opt.comprehensionBracketsOpen == anyparse.format.WhitespacePolicy.After));
 				final _effRules: anyparse.format.wrap.WrapRules = _comprehensionFit
-					? anyparse.grammar.haxe.HaxeFormat.defaultComprehensionWrap()
-					: $rulesExpr;
+					? anyparse.grammar.haxe.HaxeFormat.defaultComprehensionWrap() : $rulesExpr;
 
 				// A hardline-carrying answer breaks whatever its host does, so the host defers its measure instead
 				// of counting it full-width; a breaking list itself follows its cascade. A reflow Star stays counted; under Ignore only a
@@ -963,8 +962,7 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 	): WriterLowering.SepStarTrailExprs {
 		final knobAccessOrFalse: Expr = trailingCommaField == null ? macro false : optFieldAccess(trailingCommaField);
 		final forceExceedsExpr: Expr = trailPresentAccess != null && trailingCommaField != null
-			? keepsTrailingCommaExpr(macro $trailPresentAccess && $knobAccessOrFalse, trailingCommaRemovable)
-			: macro false;
+			? keepsTrailingCommaExpr(macro $trailPresentAccess && $knobAccessOrFalse, trailingCommaRemovable) : macro false;
 		// ω-meta-allman-objectlit: when source had a trailing `,`, preserve
 		// it in any multi-line shape regardless of the ADD knob (but not
 		// regardless of `wrapping.trailingComma`, whose `Remove` value vetoes
@@ -990,8 +988,7 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 		final forceModeExpr: Expr = forceMultiInTypedef
 			? macro (
 				opt._inTypedefBody && opt.anonTypeLeftCurly == anyparse.format.BracePlacement.Next
-					? anyparse.format.wrap.WrapMode.OnePerLine
-					: (null: Null<anyparse.format.wrap.WrapMode>)
+					? anyparse.format.wrap.WrapMode.OnePerLine : (null: Null<anyparse.format.wrap.WrapMode>)
 			)
 			: macro (null: Null<anyparse.format.wrap.WrapMode>);
 		return {
@@ -1238,8 +1235,7 @@ final class TriviaSepLowering extends TriviaStarEmit<SepStarPlan> {
 		final currDocExpr: Expr = beforeDocCommentEmptyLines ? macro _currHasDocComment : macro false;
 		final afterExpr: Expr = afterDocPolicy ?? macro anyparse.format.CommentEmptyLinesPolicy.Ignore;
 		final beforeExpr: Expr = beforeDocCommentEmptyLines
-			? macro opt.beforeDocCommentEmptyLines
-			: macro anyparse.format.CommentEmptyLinesPolicy.Ignore;
+			? macro opt.beforeDocCommentEmptyLines : macro anyparse.format.CommentEmptyLinesPolicy.Ignore;
 		final stripByCurrDocExpr: Expr = macro anyparse.format.MemberGap.docStrips($prevDocExpr, $currDocExpr, $afterExpr, $beforeExpr);
 		final addByCurrDocExpr: Expr = macro !anyparse.format.MemberGap.docVetoes($currDocExpr, $beforeExpr)
 			&& (anyparse.format.MemberGap.docAdds($prevDocExpr, $currDocExpr, $afterExpr, $beforeExpr) || $addByHeadingExpr);

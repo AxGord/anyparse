@@ -810,8 +810,7 @@ final class ShortenTypeRef extends RuleBase implements ConfigAware implements Ri
 			if (child.kind == identKind) {
 				final span: Null<Span> = child.span;
 				return span == null || TypeResolver.resolveBindingFrom(name, span, context.tree, context.shape) != null
-					? null
-					: segments.join('.');
+					? null : segments.join('.');
 			}
 			if (child.kind != context.shape.fieldAccessKind) return null;
 			cursor = child;

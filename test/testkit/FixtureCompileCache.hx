@@ -243,8 +243,7 @@ typedef CompileEntry = {
 		final after: Null<Array<Map<String, String>>> = trees(compile.roots);
 		// a compile that ran the live arm's switch answered for that arm alone: not recorded
 		final recorded: Null<CompileEntry> = after == null || !outcome.exited || reached.contains(active)
-			? null
-			: record(outcome, compile.roots, before, after, reached);
+			? null : record(outcome, compile.roots, before, after, reached);
 		if (recorded != null) {
 			final temporary: String = '$entry.${Node.process.pid}.tmp';
 			// gzipped: a probe's `-v` names every std module it parsed, ~240 KB of JSON a cache kept across runs pays per entry

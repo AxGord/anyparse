@@ -373,8 +373,7 @@ typedef IndexTyping = {
 			// one a declaring file writes with a name the asking file reads as another type
 			final host: Null<String> = pathFinalHost(path, start, index, wrappers);
 			final declarations: Array<MemberDeclaration> = host == null
-				? []
-				: index.typing.members.memberDeclarationsOf(host, path[path.length - 1]);
+				? [] : index.typing.members.memberDeclarationsOf(host, path[path.length - 1]);
 			final params: Array<String> = [ for (d in declarations) for (p in d.type.typeParamNames.concat(d.member.typeParamNames)) p ];
 			final alike: Bool = index.refs.readsAlikeFromEach(blind, declarations.map(d -> d.file), fromFile, params, index.typeSyntax);
 			return !alike || !answerableType(blind, index.typeSyntax) || CallGraphNames.mentionsTypeName(blind, params, index.typeSyntax)
@@ -528,8 +527,7 @@ typedef IndexTyping = {
 		if (method != null && callee.kind == shape.identKind) {
 			final owner: Null<TypeDeclMatch> = bareCallOwner(callee, root, shape);
 			return owner == null
-				? null
-				: CallReturns.selectedReturn(node, CallReturns.ownDeclaration(owner, index, file), method, null, typing);
+				? null : CallReturns.selectedReturn(node, CallReturns.ownDeclaration(owner, index, file), method, null, typing);
 		}
 		if (method == null || callee.kind != shape.fieldAccessKind || callee.children.length != 1) return null;
 		final receiver: Null<String> = expressionNominalWalk(callee.children[0], root, shape, declaredTypes, index, file, chain, [], true);
@@ -576,8 +574,7 @@ typedef IndexTyping = {
 		if (typeName == null) return null;
 		final ret: Null<String> = table['$typeName.${call.method}'];
 		return ret == null || !TypeResolver.receiverRootIsUnboundType(receiver, root, shape)
-			? null
-			: { typeName: typeName, returnSource: ret };
+			? null : { typeName: typeName, returnSource: ret };
 	}
 
 	/** Whether any indexed file OUTSIDE the auto-discovered Haxe std declares a top-level type named `typeName`. */
@@ -727,8 +724,7 @@ typedef IndexTyping = {
 		for (i in 1...path.length - 1) {
 			final memberType: Null<String> = index.typing.members.memberTypeSourceOf(current, path[i]);
 			final nominal: Null<String> = memberType == null
-				? null
-				: outerNominalOf(memberLookupReceiverSource(memberType, wrappers, index.typeSyntax), index.typeSyntax);
+				? null : outerNominalOf(memberLookupReceiverSource(memberType, wrappers, index.typeSyntax), index.typeSyntax);
 			if (nominal == null) return null;
 			current = nominal;
 		}
@@ -964,8 +960,7 @@ typedef IndexTyping = {
 			// as the compiler reads it where it is written: a reference leaving arguments out names their defaults
 			final returned: Null<String> = d.member.returnSource;
 			final written: Null<String> = returned == null
-				? null
-				: index.typing.ancestors.completed(returned, d.file, d.member.declFrom, params);
+				? null : index.typing.ancestors.completed(returned, d.file, d.member.declFrom, params);
 			if (
 				written == null || (found != null && written != found) || CallGraphNames.mentionsTypeName(written, params, index.typeSyntax)
 			)

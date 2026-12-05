@@ -205,8 +205,7 @@ typedef TypeScope = { var span: Span; var host: QueryNode; var isExtern: Bool; }
 			final plain: QueryNode = path[at + 1];
 			final types: Null<CaseSlotTypes> = slots;
 			final typedSlot: Null<PatternIdent -> Bool> = types != null && plain.children.length == 1
-				? types.slotProof(switchNode, plain.children[0])
-				: null;
+				? types.slotProof(switchNode, plain.children[0]) : null;
 			return CasePatterns.provesCaptureAt(path[at], switchNode, node, resolve, scope, tree, shape, typedSlot);
 		};
 	}

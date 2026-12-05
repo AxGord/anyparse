@@ -161,8 +161,7 @@ private typedef Rewriting = { final build: Constructs; final caught: Built; }
 					final exText: String = insideConditional ? exceptionPath : printer.print(exceptionPath).text;
 					final rewriting: Null<Rewriting> = rewritingOf(grammar, exText);
 					final catchEdits: Array<{ span: Span, text: String }> = rewriting == null
-						? []
-						: catchRewriteEdits(node, source, catchAll, rewriting, flagged, fixLogging ? loggingName : null, logging);
+						? [] : catchRewriteEdits(node, source, catchAll, rewriting, flagged, fixLogging ? loggingName : null, logging);
 					if (catchEdits.length > 0) {
 						for (e in catchEdits) edits.push(e);
 						if (!insideConditional) rewroteNonConditional = true;
@@ -337,8 +336,7 @@ private typedef Rewriting = { final build: Constructs; final caught: Built; }
 	): Null<FixEdit> {
 		final b: Null<{ varName: String, to: Int, from: Int }> = catchBareRegion(catchNode, source);
 		final head: Null<Built> = b == null || !flagged.exists('${b.from}:${b.to}')
-			? null
-			: rewriting.build.catchHead(b.varName, rewriting.caught);
+			? null : rewriting.build.catchHead(b.varName, rewriting.caught);
 		return b == null || head == null ? null : { span: new Span(b.from, b.to), text: head.text };
 	}
 

@@ -397,8 +397,7 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
 		for (row in rows) read.rows.push(row);
 		final standing: Array<ArmRow> = rows.filter(row -> !gate.options.allowArms.contains(row.name));
 		return run.ok || (tally.matched(1) != '0' && standing.length == 0)
-			? Passed
-			: Failed(GateTree.clip('${tally.matched(0)} — ${gate.log('arms-apply.log')}'));
+			? Passed : Failed(GateTree.clip('${tally.matched(0)} — ${gate.log('arms-apply.log')}'));
 	}
 
 	/**

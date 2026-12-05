@@ -337,8 +337,7 @@ private typedef MagicNumberExempt = {
 			return NodeShape.calleePath(node.children[0], cfg.fieldAccessKind, cfg.identKind);
 		final typeName: Null<String> = node.name;
 		return node.kind == cfg.newExprKind && typeName != null && cfg.constructorName != ''
-			? typeName.split('.').concat([cfg.constructorName])
-			: [];
+			? typeName.split('.').concat([cfg.constructorName]) : [];
 	}
 
 	/**

@@ -100,8 +100,7 @@ private typedef FileImports = { final aliases: Array<String>; final named: Array
 		var sealed: Bool = own != null;
 		for (w in _writes.of(name)) if (sealed && _writes.mayWrite(w, owner)) {
 			final values: Null<Array<String>> = w.write.kind == _shape.assignKind && NodeShape.hasAssignShape(w.write)
-				? constructed(w.write.children[1], w.file)
-				: null;
+				? constructed(w.write.children[1], w.file) : null;
 			if (values == null)
 				sealed = false;
 			else

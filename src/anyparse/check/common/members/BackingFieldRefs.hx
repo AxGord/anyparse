@@ -248,8 +248,7 @@ using anyparse.util.Groups;
 		final recv: QueryNode = node.children[0];
 		final recvSpan: Null<Span> = recv.span;
 		return recv.kind == identKind && (recv.name == 'this' || recv.name == 'super') && recvSpan != null
-			? SourceText.identTokenOffset(source, new Span(recvSpan.to, span.to), field)
-			: -1;
+			? SourceText.identTokenOffset(source, new Span(recvSpan.to, span.to), field) : -1;
 	}
 
 	/**
@@ -369,8 +368,7 @@ using anyparse.util.Groups;
 		return subtypeRefWalk(
 			tree, field, owner, propName, shadowed, index, source, ownerFileScan, null, false, false, renameEdits, excludeSpans, shape
 		)
-			? { renameEdits: renameEdits, excludeSpans: excludeSpans }
-			: null;
+			? { renameEdits: renameEdits, excludeSpans: excludeSpans } : null;
 	}
 
 }

@@ -43,8 +43,7 @@ using StringTools;
 			for (rule in section.rules) {
 				final state: String = rule is DefaultOff ? 'off' : 'on';
 				final requires: String = rule is VersionGated
-					? ' (fix needs language ${(cast rule: VersionGated).minLanguageVersion()})'
-					: '';
+					? ' (fix needs language ${(cast rule: VersionGated).minLanguageVersion()})' : '';
 				out.add('| ${guideLink(rule)} | ${languageOf(rule)} | $state | ${cell(rule.description())}$requires |\n');
 			}
 		}

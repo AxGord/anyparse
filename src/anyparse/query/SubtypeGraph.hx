@@ -832,8 +832,7 @@ typedef WrittenSupertypes = {
 					final written: String = i < t.supertypesRaw.length ? t.supertypesRaw[i] : '';
 					final aliased: Bool = written.indexOf('.') < 0 && importAliases.exists(written);
 					final direct: Null<ResolvedType> = pinnable && !aliased && written != ''
-						? _refs.resolveTypeRef(written, fi, t.span.from)
-						: null;
+						? _refs.resolveTypeRef(written, fi, t.span.from) : null;
 					if (direct != null)
 						fileSubtypeOnce(adjacency.qualified, _refs.seenKey(direct), qualifiedKeys, fi, t);
 					else

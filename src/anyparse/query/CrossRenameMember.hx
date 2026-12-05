@@ -295,8 +295,7 @@ private typedef ReturnScan = {
 		// family leaves a declaration overriding nothing, so the whole rename is refused.
 		final index: SymbolIndex = IndexScope.over(scopeFiles, plugin);
 		final ctorRefusal: Null<String> = t.isEnumCtor
-			? EnumCtorRefs.refusal(t.typeName, t.memberName, newName, parse.parsed, index, refShape)
-			: null;
+			? EnumCtorRefs.refusal(t.typeName, t.memberName, newName, parse.parsed, index, refShape) : null;
 		if (ctorRefusal != null) return Err(ctorRefusal);
 		// The `isOverride` refusal above reads the OVERRIDE modifier, which an implementation of an
 		// `abstract` method or an interface method never carries - and `overrideFamilyOf` models the
@@ -460,8 +459,7 @@ private typedef ReturnScan = {
 				offsets.push(off);
 			}
 			final resolved: Array<Span> = entry.file == cursorFile
-				? Rename.renameOccurrences(entry.source, entry.tree, cursor, refShape)
-				: [];
+				? Rename.renameOccurrences(entry.source, entry.tree, cursor, refShape) : [];
 			for (occ in resolved) addOff(occ.from);
 			final regions: Array<LexRegion> = plugin.lexicalRegions(entry.source);
 			// An override declared in this file: its own declaration plus the bare / `this.` reads its
@@ -494,8 +492,7 @@ private typedef ReturnScan = {
 			);
 			if (capture != null) return Err('${entry.file}: $capture');
 			final ctorCapture: Null<String> = target.isEnumCtor
-				? EnumCtorRefs.capturedAfter(newSource, newTree, edits, newName, refShape)
-				: null;
+				? EnumCtorRefs.capturedAfter(newSource, newTree, edits, newName, refShape) : null;
 			if (ctorCapture != null) return Err('${entry.file}: $ctorCapture');
 
 			changes.push({

@@ -181,8 +181,7 @@ private typedef BuildRun = { code: Int, out: String };
 			'$dir/out.js'
 		], cast { encoding: 'utf8' });
 		final out: String = build.status == 0
-			? '${js.node.ChildProcess.spawnSync('node', ['$dir/out.js'], cast { encoding: 'utf8' }).stdout}'
-			: '${build.stderr}';
+			? '${js.node.ChildProcess.spawnSync('node', ['$dir/out.js'], cast { encoding: 'utf8' }).stdout}' : '${build.stderr}';
 		CliFixture.removeDir(dir);
 		return { code: build.status, out: out };
 	}

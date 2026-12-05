@@ -3378,8 +3378,7 @@ private inline function writeIndent(buf: StringBuf, indent: Int, indentChar: Ind
 		final prevWrapped: Bool = f.fillLineStart >= 0 && ctx.lineCount > f.fillLineStart;
 		// The same-line content after the fill, measured only where `fillItemFits` reads it.
 		final restAfter: Int = f.fillLineStart >= 0 || (f.fillRestProbe && idx == fillRest.length - 1)
-			? flatTokenWidthOfRestStack(stack)
-			: 0;
+			? flatTokenWidthOfRestStack(stack) : 0;
 		final fits: Bool = fillItemFits(f, ctx.col, width, restAfter, prevWrapped);
 		if (idx + 1 < fillRest.length) {
 			// Snapshot the line where `fillRest[idx]` STARTS: when the

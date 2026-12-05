@@ -383,8 +383,7 @@ private typedef Head = {
 		if (declName == null) return null;
 		final head: Null<Head> = forIfHead(forNode, s, probe);
 		return head != null && isAssignBreakBody(head.then, declName, head.loopVar, s)
-			? buildViolation(forNode, head.iterable, head.loopVar, head.cond, '', file, source, head.qualified)
-			: null;
+			? buildViolation(forNode, head.iterable, head.loopVar, head.cond, '', file, source, head.qualified) : null;
 	}
 
 	/**
@@ -397,8 +396,7 @@ private typedef Head = {
 	): Null<Violation> {
 		final found: Null<GuardedBreak> = guardedBreakOf(decl, ifNode, s, probe);
 		return found == null
-			? null
-			: buildViolation(found.forNode, found.iterable, found.loopVar, found.cond, '', file, source, found.qualified);
+			? null : buildViolation(found.forNode, found.iterable, found.loopVar, found.cond, '', file, source, found.qualified);
 	}
 
 	/**
@@ -718,8 +716,7 @@ private typedef Head = {
 			// still observe. Only the loop — the guard's whole body — collapses to the assignment.
 			final assigned: Null<Built> = !declTypeTolerable(cand.sibling, source)
 				|| CheckScan.regionHoldsComment(regions, forSpan, [iterSpan, condSpan])
-				? null
-				: assignmentOf(build, cand.declName, findExpr);
+				? null : assignmentOf(build, cand.declName, findExpr);
 			return assigned == null ? null : [{ span: forSpan, text: assigned.text }];
 		}
 		if (cand.form == FindForm.Break) {

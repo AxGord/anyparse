@@ -106,8 +106,7 @@ final class WriterTriviaStarDispatch {
 		function metaLed(owner: Expr): Expr {
 			final list: Expr = { expr: EField(owner, field), pos: pos };
 			final ownLine: Null<Expr> = elemType == null
-				? null
-				: WriterMetaLineEndLowering.ownLineExpr(tc.ctorPat, tc.writeFnFor, elemType, field, owner);
+				? null : WriterMetaLineEndLowering.ownLineExpr(tc.ctorPat, tc.writeFnFor, elemType, field, owner);
 			return ownLine == null ? macro $list.length > 0 : macro ($list.length > 0 && $ownLine);
 		}
 		return {
@@ -309,8 +308,7 @@ final class WriterTriviaStarDispatch {
 		// `interMemberBlankLines` is also present (the policy it widens).
 		final interMemberCondArgs: Null<Array<String>> = starNode.fmtReadStringArgs('interMemberCondLookThrough');
 		final interMemberInfo: Null<WriterLowering.InterMemberClassifyInfo> = interMemberArgs == null
-			? null
-			: buildInterMemberClassifyInfo(tc, elemRefName, interMemberArgs, interMemberCondArgs);
+			? null : buildInterMemberClassifyInfo(tc, elemRefName, interMemberArgs, interMemberCondArgs);
 		// `fmtHasFlag` accepts both bare-identifier (`staticVarSubdivision`)
 		// and call form (`staticVarSubdivision('modifiers', 'Static',
 		// 'afterStaticVars')`) — `fmtReadStringArgs` is null in the
@@ -318,15 +316,13 @@ final class WriterTriviaStarDispatch {
 		final staticVarSubdiv: Bool = starNode.fmtHasFlag(STATIC_SUBDIVISION);
 		final staticVarSubdivArgs: Null<Array<String>> = staticVarSubdiv ? starNode.fmtReadStringArgs(STATIC_SUBDIVISION) : null;
 		final staticVarSubdivInfo: Null<WriterLowering.StaticVarSubdivisionInfo> = staticVarSubdiv && interMemberInfo != null
-			? buildStaticVarSubdivisionInfo(tc, elemRefName, staticVarSubdivArgs ?? [])
-			: null;
+			? buildStaticVarSubdivisionInfo(tc, elemRefName, staticVarSubdivArgs ?? []) : null;
 		// ω-cond-leading-doc-lookthrough: only meaningful alongside
 		// `beforeDocCommentEmptyLines` (the policy whose doc-comment scan
 		// it widens). Inert otherwise — the resolved info is dropped.
 		final condLeadingDocArgs: Null<Array<String>> = starNode.fmtReadStringArgs('beforeDocCondLookThrough');
 		final condLeadingDocInfo: Null<WriterLowering.CondLeadingDocLookThroughInfo> = condLeadingDocArgs != null && beforeDocComments
-			? buildCondLeadingDocLookThroughInfo(tc, elemRefName, condLeadingDocArgs)
-			: null;
+			? buildCondLeadingDocLookThroughInfo(tc, elemRefName, condLeadingDocArgs) : null;
 		return { interMemberInfo: interMemberInfo, staticVarSubdivInfo: staticVarSubdivInfo, condLeadingDocInfo: condLeadingDocInfo };
 	}
 

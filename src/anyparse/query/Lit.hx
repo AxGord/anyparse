@@ -192,8 +192,7 @@ import anyparse.runtime.Span;
 	private static function unquoted(name: String, delimiter: String): Null<String> {
 		final width: Int = delimiter.length;
 		return name.length < width * 2 || !name.startsWith(delimiter) || !name.endsWith(delimiter)
-			? null
-			: name.substring(width, name.length - width);
+			? null : name.substring(width, name.length - width);
 	}
 
 	private static function walk(

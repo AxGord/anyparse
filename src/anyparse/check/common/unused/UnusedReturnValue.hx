@@ -212,8 +212,7 @@ final class UnusedReturnValue extends RuleBase implements ConfigAware implements
 			call.children[0], root, declaredTypes, returnTypes, allow, ctx
 		);
 		return resolved == null
-			? null
-			: { span: at, message: 'the ${resolved.nominal} result of ${resolved.desc} is discarded — a possibly-lost value' };
+			? null : { span: at, message: 'the ${resolved.nominal} result of ${resolved.desc} is discarded — a possibly-lost value' };
 	}
 
 	/**

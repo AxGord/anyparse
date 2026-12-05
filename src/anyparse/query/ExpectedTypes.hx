@@ -189,8 +189,7 @@ typedef ExpectationHost<W, C> = {
 		if (at < 0) return null;
 		final declared: Null<W> = host.returned(lineage[at], ctx);
 		return declared != null || !_lambdaKinds.contains(lineage[at].kind)
-			? declared
-			: functionResult(expectedAt(lineage, indices, at - 1, host, ctx), host, ctx);
+			? declared : functionResult(expectedAt(lineage, indices, at - 1, host, ctx), host, ctx);
 	}
 
 	/** Whether the expectation of child `index` of a node of `kind` is the node's own: parentheses, an arm, a block's value. */
@@ -224,8 +223,7 @@ typedef ExpectationHost<W, C> = {
 			return elementOf(expectedAt(lineage, indices, level - 2, host, ctx), host, ctx);
 		final field: Null<String> = holder.name;
 		final outer: Null<W> = kind == _objectFieldKind && parentIs(lineage, level, _objectLiteralKind)
-			? expectedAt(lineage, indices, level - 2, host, ctx)
-			: null;
+			? expectedAt(lineage, indices, level - 2, host, ctx) : null;
 		return outer == null || field == null ? null : host.field(outer, field, ctx);
 	}
 

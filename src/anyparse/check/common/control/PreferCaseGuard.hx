@@ -386,8 +386,7 @@ private typedef Seams = {
 		if (span == null) return null;
 		final node: QueryNode = pattern.children[0];
 		final literal: Null<StringLiteral> = scan.seams.stringLiteralKinds.contains(node.kind)
-			? scan.seams.stringFold.literalOf(node, scan.source)
-			: null;
+			? scan.seams.stringFold.literalOf(node, scan.source) : null;
 		if (literal == null) return CheckScan.normalizeSpan(scan.source, span.from, span.to).norm;
 		final content: String = literal.content;
 		return content.indexOf('\\') != -1 || content.indexOf('"') != -1 || content.indexOf("'") != -1 ? null : 'text:$content';

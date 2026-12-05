@@ -149,8 +149,7 @@ enum abstract Nullity(Int) {
 		final index: Null<SymbolIndex> = _index();
 		final fi: Null<SymbolIndex.FileInfo> = index?.fileInfo(_file);
 		return written == null || params == null || index == null || fi == null
-			? Unknown
-			: headTierIn(written, fi, at, index, params, wrappers, builtins);
+			? Unknown : headTierIn(written, fi, at, index, params, wrappers, builtins);
 	}
 
 	/**

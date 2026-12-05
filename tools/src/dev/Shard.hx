@@ -429,8 +429,7 @@ typedef Summarised = {
 		final shards: Int = only == null ? job.shards : Std.int(Math.min(job.shards, classes.length));
 		final weights: String = Path.join([job.repo, WEIGHTS]);
 		final measured: Null<Map<String, ClassWeight>> = FileSystem.exists(weights) && FileSystem.stat(weights).size > 0
-			? ShardPlan.parseWeights(File.getContent(weights))
-			: null;
+			? ShardPlan.parseWeights(File.getContent(weights)) : null;
 		final placements: Array<ShardPlacement> = switch ShardPlan.planClasses(classes, shards, classesFile, measured, only != null) {
 			case Planned(placements): placements;
 			case Refused(message):

@@ -412,8 +412,7 @@ private typedef Site = {
 			final body: Null<Span> = node.children[i].span;
 			return candidate != null && body != null
 				&& RefactorSupport.isReturnTypeSlot(seams.source, candidate.to, body.from, seams.regions)
-				? i - 1
-				: -1;
+				? i - 1 : -1;
 		}
 		return -1;
 	}

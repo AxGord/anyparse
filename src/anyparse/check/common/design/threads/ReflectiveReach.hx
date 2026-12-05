@@ -105,8 +105,7 @@ typedef Capture = {
 	 */
 	public function placeOf(file: String, fn: Null<String>, target: QueryNode, type: Null<String>, ?capture: String): Placement {
 		final param: Null<Placement> = type == null || fn == null || capture != null
-			? null
-			: typeParamPlacement(fn, CallGraphNames.lastSegments(type, 1));
+			? null : typeParamPlacement(fn, CallGraphNames.lastSegments(type, 1));
 		if (param != null) return param;
 		final reaches: Null<Array<String>> = reachOf(type);
 		return reaches != null ? { reaches: reaches, by: capture } : freshPlacement(file, fn, target) ?? { reaches: null, by: null };

@@ -65,8 +65,7 @@ final class TerminalParseLowering {
 		final underlying: String = node.annotations['base.underlying'];
 		final eregVar: String = '_re_$simple';
 		final plan: Null<ScanNode> = node.annotations['re.captureGroup'] == null && !Context.defined('js')
-			? RegexScanPlan.of(pattern)
-			: null;
+			? RegexScanPlan.of(pattern) : null;
 		if (plan == null) tc.eregByRule[typePath] = { varName: eregVar, pattern: pattern };
 
 		// `@:rawString` on a String-underlying Terminal means "the regex

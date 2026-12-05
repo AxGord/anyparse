@@ -498,7 +498,7 @@
 			"name": "M-DISTINCT-BY-KEY-FORM",
 			"type": "anyparse.check.haxe.loops.PreferDistinct",
 			"method": "dedupOf",
-			"find": "fill.method == EXISTS_METHOD && elementPushed\n\t\t\t? keyOf(fill.probe, fill.binder, s)\n\t\t\t: null",
+			"find": "fill.method == EXISTS_METHOD && elementPushed\n\t\t\t? keyOf(fill.probe, fill.binder, s) : null",
 			"replace": "null",
 			"note": "an exists guard comparing one key of both elements is no longer read as distinctBy"
 		},

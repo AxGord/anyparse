@@ -377,8 +377,7 @@ final class DuplicateCode extends RuleBase implements NoAutofix implements Volat
 		// The names in scope come from the OUTERMOST binding scope containing the block: a nested
 		// function's own bindings already lie inside that subtree, so the first one answers for all.
 		final scoped: Null<Array<String>> = names == null && binders != null && binders.scopeKinds.contains(node.kind)
-			? BinderScan.boundNames(node, binders.shape)
-			: names;
+			? BinderScan.boundNames(node, binders.shape) : names;
 		if (ctx.blockKinds.contains(node.kind)) {
 			final stmts: Array<DupStmt> = [];
 			for (child in node.children) {

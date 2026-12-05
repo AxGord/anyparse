@@ -149,8 +149,7 @@ final class WriterTriviaStarEmitLowering {
 		elemRefName: String, sepExpr: Expr
 	): TryparseSepOverrides {
 		final closeTrailingFirstOverride: Null<Expr> = sameLineName != null
-			? buildCloseTrailingFirstSepOverride(ctx, prevBareRefBody, sepExpr)
-			: null;
+			? buildCloseTrailingFirstSepOverride(ctx, prevBareRefBody, sepExpr) : null;
 		// ω-block-shape-aware: when the Star carries
 		// `@:fmt(blockBodyKeepsInline)` AND the prev body's enum has
 		// block ctors, force the leading sep before each catch
@@ -196,13 +195,11 @@ final class WriterTriviaStarEmitLowering {
 		final fitValueLists: Bool = softBareSep != null;
 		final bodyType: Null<String> = prevBareRefBody?.typePath;
 		final blockPatterns: Array<Expr> = sameLineName != null && shapeAware
-			? blockBodyPatterns(ctx.ctorPat, bodyType, bareShapeAware, fitValueLists)
-			: [];
+			? blockBodyPatterns(ctx.ctorPat, bodyType, bareShapeAware, fitValueLists) : [];
 		final listPatterns: Array<Expr> = fitValueLists ? fitValueListPatterns(ctx.ctorPat, bodyType) : [];
 		final seamFlag: Expr = sameLineName == null ? macro null : optFieldAccess(sameLineName);
 		final elemBodyField: Null<String> = sameLineName != null && blockPatterns.length > 0
-			? findElementBodyField(ctx.ctorPat, elemRefName, prevBareRefBody.typePath)
-			: null;
+			? findElementBodyField(ctx.ctorPat, elemRefName, prevBareRefBody.typePath) : null;
 		final blockKeepsInlineBranch: Expr = blockBodyKeepsInlineBranch(starNode);
 		final firstSepOverride: Null<Expr> = if (blockPatterns.length == 0) {
 			closeTrailingFirstOverride;

@@ -298,8 +298,7 @@ private typedef ArmValue = {
 			|| isLiteral(last.value, site)
 			|| !site.defaultLast()
 			|| !builtin(written, d.negationKinds, site)
-			? null
-			: NegationScan.negateConditionText(written, site.source, d.negation, d.support, null, null, site.regions());
+			? null : NegationScan.negateConditionText(written, site.source, d.negation, d.support, null, null, site.regions());
 	}
 
 	/**

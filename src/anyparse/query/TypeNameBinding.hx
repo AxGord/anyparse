@@ -466,8 +466,7 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
 		if (index == null) {
 			final source: Null<String> = _sources[fi.file];
 			final read: CondBranchIndex = source == null
-				? []
-				: CondBranchPath.scan(source, _plugin.refShape(), _plugin.lexicalRegions(source));
+				? [] : CondBranchPath.scan(source, _plugin.refShape(), _plugin.lexicalRegions(source));
 			_memos.branches[fi.file] = read;
 			index = read;
 		}
@@ -648,8 +647,7 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
 	private function outsideTypes(module: String, name: String): Null<Array<TypeDeclInfo>> {
 		final host: Null<SymbolIndexHost> = _plugin is SymbolIndexHost ? cast _plugin : null;
 		final scoped: Null<Array<TypeDeclInfo>> = host != null && host.hasAnyResolutionScope()
-			? host.moduleTypesInScope(module, name)
-			: null;
+			? host.moduleTypesInScope(module, name) : null;
 		if (scoped != null) return scoped;
 		final std: Null<Array<TypeDeclInfo>> = StdTypes.moduleTypes(_plugin, module);
 		return std?.filter(t -> t.name == name);

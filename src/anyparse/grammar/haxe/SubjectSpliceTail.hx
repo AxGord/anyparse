@@ -83,8 +83,7 @@ using anyparse.util.Arrays;
 	/** A trivia-synth `{node: …}` wrapper's node, or `v` itself. */
 	private static function unwrap(v: Null<Any>): Null<Any> {
 		return v != null && !Reflect.isEnumValue(v) && !Std.isOfType(v, String) && Reflect.isObject(v) && Reflect.hasField(v, 'node')
-			? Reflect.field(v, 'node')
-			: v;
+			? Reflect.field(v, 'node') : v;
 	}
 
 }

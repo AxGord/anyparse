@@ -102,8 +102,7 @@ final class GuardPinArmReach extends RuleBase implements ConfigAware implements 
 			final options: Null<PinOptions> = declared(LintConfig.resolveWith(_resolveConfig, entry.file));
 			final problems: Array<String> = [];
 			final arms: Null<Map<String, ArmTarget>> = options == null
-				? null
-				: registryFor(entry.file, options.registry, registries, problems, _configNotes);
+				? null : registryFor(entry.file, options.registry, registries, problems, _configNotes);
 			for (problem in problems) out.push(registryProblem(entry.file, problem));
 			if (options == null || arms == null || fold == null) return;
 			final declaredOptions: PinOptions = options;

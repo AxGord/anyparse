@@ -143,8 +143,7 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
 		s: Seams, out: Array<Site>
 	): Void {
 		final site: Null<Site> = parent != null && node.kind == s.andKind && isValueSlot(node, parent, s)
-			? siteAt(node, scope, root, source, regions, s)
-			: null;
+			? siteAt(node, scope, root, source, regions, s) : null;
 		if (site != null) {
 			out.push(site);
 			return;
@@ -187,8 +186,7 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
 			)
 				return null;
 		final binders: Null<Array<String>> = reads.length < MIN_READS || readOutside(scope, test.subject, span, source, s)
-			? null
-			: freshBinders(BINDERS[test.count - 1], root);
+			? null : freshBinders(BINDERS[test.count - 1], root);
 		return binders == null ? null : {
 			span: span,
 			subject: test.subject,
@@ -263,13 +261,11 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
 			final name: Null<Built> = build.reference(site.binders[read.at]);
 			final part: Span = new Span(read.span.from - site.rest.from, read.span.to - site.rest.from);
 			matched = matched == null || name == null
-				? null
-				: build.substituted(matched.text, new Span(0, matched.text.length), part, name, Expression);
+				? null : build.substituted(matched.text, new Span(0, matched.text.length), part, name, Expression);
 		}
 		final otherwise: Null<Built> = build.boolean(false);
 		final match: Null<Built> = subject == null || matched == null || otherwise == null
-			? null
-			: build.listMatch(subject, site.binders, matched, otherwise);
+			? null : build.listMatch(subject, site.binders, matched, otherwise);
 		return match == null ? null : { span: site.span, text: match.text };
 	}
 

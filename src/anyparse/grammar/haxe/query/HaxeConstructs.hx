@@ -98,8 +98,7 @@ using Lambda;
 		}
 		final ret: Null<HxTypeT> = HaxeNodes.typeOf(result.text);
 		return ret == null
-			? null
-			: _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(HaxeNodes.functionTypeOf(typed, ret)), TypeExpr);
+			? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(HaxeNodes.functionTypeOf(typed, ret)), TypeExpr);
 	}
 
 	public function qualified(owner: Built, name: String): Null<Built> {
@@ -291,8 +290,7 @@ using Lambda;
 		final text: String = set.map(word).join(GAP);
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(text, ModifierSet);
 		return nodes != null && set.length > 0 && nodes.length == set.length && nodes.foreach(_parseBack.isModifier)
-			? new Built(text, ModifierSet)
-			: null;
+			? new Built(text, ModifierSet) : null;
 	}
 
 	public function withModifier(head: DeclarationHead, modifier: Modifier): Null<FixEdit> {
@@ -402,8 +400,7 @@ using Lambda;
 		final written: Null<String> = switch header.kind {
 			case AliasType:
 				header.sealed || header.heritage.exists(inherited -> inherited.relation != Extends)
-					? null
-					: aliasOf(header.name, related, members);
+					? null : aliasOf(header.name, related, members);
 			case EnumType if (related.length == 0 && !header.sealed):
 				filled(
 					HaxeModuleTriviaWriter.writeHxDeclNode(HaxeDeclarationNodes.enumDecl(header.name)), HaxeParseBackKinds.PROBE_CASE,
@@ -436,8 +433,7 @@ using Lambda;
 		return nodes != null && nodes.length == last + 1
 			&& rootsOf(header).contains(nodes[last].kind)
 			&& nodes.slice(0, last).foreach(node -> MemberKinds.META_KINDS.contains(node.kind))
-			? new Built(text, TypeDeclaration)
-			: null;
+			? new Built(text, TypeDeclaration) : null;
 	}
 
 	public function parameter(name: String, type: Built): Null<Built> {
@@ -447,8 +443,7 @@ using Lambda;
 		final written: String = HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl([], probe));
 		final span: Null<Span> = _parseBack.namedSpan(written, Member, name, HaxeParseBackKinds.PARAMETER);
 		return span == null
-			? null
-			: _parseBack.rooted(written.substring(span.from, span.to), ParameterDeclaration, HaxeParseBackKinds.PARAMETER);
+			? null : _parseBack.rooted(written.substring(span.from, span.to), ParameterDeclaration, HaxeParseBackKinds.PARAMETER);
 	}
 
 	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
@@ -488,8 +483,7 @@ using Lambda;
 		final prefixes: Array<String> = _plugin.refShape().accessorMethodPrefixes ?? [];
 		final node: Null<HxMemberDeclT> = member.kind == Member || member.kind == Members ? HaxeNodes.memberOf(member.text) : null;
 		final stored: Null<{ property: HxMemberDeclT, name: String, type: HxTypeT }> = node == null || prefixes.length != ACCESSORS.length
-			? null
-			: HaxeNodes.asProperty(node, STORAGE_MARKER, ACCESSORS);
+			? null : HaxeNodes.asProperty(node, STORAGE_MARKER, ACCESSORS);
 		if (stored == null) return null;
 		final name: String = stored.name;
 		final param: String = name == SETTER_VALUE ? SETTER_FRESH_VALUE : SETTER_VALUE;
@@ -566,8 +560,7 @@ using Lambda;
 			? []
 			: nodes[0].children.filter(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		final text: Null<String> = nodes == null || params.length != 2
-			? null
-			: piece(written, nodes[0], params[0].span?.from, before == null ? params[0].span?.to : params[1].span?.from);
+			? null : piece(written, nodes[0], params[0].span?.from, before == null ? params[0].span?.to : params[1].span?.from);
 		final at: Int = before ?? open;
 		return text == null ? null : { span: new Span(at, at), text: text };
 	}
@@ -591,8 +584,7 @@ using Lambda;
 		final left: Null<HxExprT> = expression(value);
 		final right: Null<HxExprT> = expression(fallback);
 		return left == null || right == null
-			? null
-			: expressed(HaxeOperatorNodes.nullCoalesceExpr(left, right), HaxeParseBackKinds.NULL_COALESCE);
+			? null : expressed(HaxeOperatorNodes.nullCoalesceExpr(left, right), HaxeParseBackKinds.NULL_COALESCE);
 	}
 
 	public function equality(left: Built, right: Built, equal: Bool): Null<Built> {
@@ -632,8 +624,7 @@ using Lambda;
 		final named: Bool = binders.length > 0
 			&& !binders.exists(binder -> !isName(binder) || binder == wildcard || binders.indexOf(binder) != binders.lastIndexOf(binder));
 		return wildcard == null || nodes == null || !named
-			? null
-			: expressed(HaxeNodes.listMatchExpr(nodes[0], binders, nodes[1], nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
+			? null : expressed(HaxeNodes.listMatchExpr(nodes[0], binders, nodes[1], nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
 	}
 
 	public function integer(value: Int): Null<Built> {
@@ -677,8 +668,7 @@ using Lambda;
 		final nodes: Null<Array<QueryNode>> = declared == null ? null : _parseBack.slot(declared.text, Statement);
 		final typed: Null<Span> = nodes == null || nodes.length != 1 ? null : nodes[0].type?.span;
 		return declared == null || nodes == null || typed == null
-			? null
-			: HaxeAscription.edit(this, declared.text, Statement, nodes[0], nodes[0], typed, type, at);
+			? null : HaxeAscription.edit(this, declared.text, Statement, nodes[0], nodes[0], typed, type, at);
 	}
 
 	public function withTypeArgument(open: Int, type: Built): Null<FixEdit> {
@@ -717,8 +707,7 @@ using Lambda;
 			: nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		final typed: Null<Span> = param?.type?.span;
 		return written == null || nodes == null || param == null || typed == null
-			? null
-			: HaxeAscription.edit(this, written, Member, nodes[0], param, typed, type, at);
+			? null : HaxeAscription.edit(this, written, Member, nodes[0], param, typed, type, at);
 	}
 
 	public function withReturnType(at: Int, type: Built): Null<FixEdit> {
@@ -736,15 +725,13 @@ using Lambda;
 			: nodes[0].children.find(child -> annotations.contains(child.kind));
 		final typed: Null<Span> = result?.span;
 		return written == null || nodes == null || typed == null
-			? null
-			: HaxeAscription.edit(this, written, Member, nodes[0], nodes[0], typed, type, at);
+			? null : HaxeAscription.edit(this, written, Member, nodes[0], nodes[0], typed, type, at);
 	}
 
 	public function nullable(type: Built): Null<Built> {
 		final inner: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
 		return inner == null
-			? null
-			: _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(HaxeDeclarationNodes.nullableOf(inner)), TypeExpr);
+			? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(HaxeDeclarationNodes.nullableOf(inner)), TypeExpr);
 	}
 
 	public function evaluating(value: Built): Null<Built> {
@@ -767,8 +754,7 @@ using Lambda;
 		final typeNode: Null<HxTypeT> = type.kind == TypeExpr ? HaxeNodes.typeOf(type.text) : null;
 		final catchKind: Null<String> = _plugin.refShape().catchClauseKind;
 		final clause: Null<HxStatementT> = typeNode == null || catchKind == null || !isName(name)
-			? null
-			: HaxeCatchNodes.catchStmt(name, typeNode);
+			? null : HaxeCatchNodes.catchStmt(name, typeNode);
 		if (clause == null || catchKind == null) return null;
 		final written: String = HaxeModuleTriviaWriter.writeHxStatementNode(clause);
 		final heads: HaxeCatchHead = new HaxeCatchHead(_plugin, _parseBack);
@@ -835,8 +821,7 @@ using Lambda;
 		// What leads the assignment in is the annotation and the gap the writer leaves after it.
 		final text: Null<String> = HaxeParseBackKinds.ANNOTATION_KINDS.contains(mark.kind)
 			&& HaxeParseBackKinds.ASSIGN.contains(assigned.kind)
-			? piece(written.text, nodes[0], mark.span?.from, assigned.span?.from)
-			: null;
+			? piece(written.text, nodes[0], mark.span?.from, assigned.span?.from) : null;
 		return text == null ? null : { span: new Span(at, at), text: text };
 	}
 
@@ -861,14 +846,12 @@ using Lambda;
 
 	public function withStructureFields(source: String, structure: QueryNode, fields: Array<Parameter>): Null<FixEdit> {
 		final last: Null<QueryNode> = HaxeParseBackKinds.STRUCTURE.contains(structure.kind)
-			? structure.children[structure.children.length - 1]
-			: null;
+			? structure.children[structure.children.length - 1] : null;
 		final at: Null<Span> = last?.span;
 		// The structure's own last field closes the probe, so the new fields are stated the way it states its fields; its span
 		// may run on over the layout before the closing.
 		final own: Null<Trivial<HxAnonMemberT>> = at == null
-			? null
-			: HaxeDeclarationNodes.structureFieldOf(source.substring(at.from, at.to).rtrim());
+			? null : HaxeDeclarationNodes.structureFieldOf(source.substring(at.from, at.to).rtrim());
 		if (own == null || fields.length == 0) return null;
 		final members: Array<Trivial<HxAnonMemberT>> = [];
 		for (field in fields) {
@@ -884,8 +867,7 @@ using Lambda;
 			? nodes[0].children.find(child -> HaxeParseBackKinds.STRUCTURE.contains(child.kind))
 			: null;
 		return written == null || base == null || probe == null
-			? null
-			: ListLayout.appendedFrom(source, structure, written, base, probe, fields.length);
+			? null : ListLayout.appendedFrom(source, structure, written, base, probe, fields.length);
 	}
 
 	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit> {
@@ -896,8 +878,7 @@ using Lambda;
 		final root: Null<QueryNode> = nodes != null && nodes.length == 1 ? nodes[0] : null;
 		final base: Null<Int> = root?.span?.from;
 		return probe == null || root == null || base == null
-			? null
-			: ListLayout.appendedFrom(source, literal, probe.text, base, root, fields.length);
+			? null : ListLayout.appendedFrom(source, literal, probe.text, base, root, fields.length);
 	}
 
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
@@ -909,8 +890,7 @@ using Lambda;
 		final body: Null<Built> = exit == null ? null : block([exit]);
 		final bodyNode: Null<HxFnBodyT> = body == null ? null : HaxeNodes.bodyOf(body.text);
 		return bodyNode == null
-			? null
-			: HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl([], HaxeNodes.method(name, params, type, bodyNode)));
+			? null : HaxeModuleTriviaWriter.writeHxMemberDeclNode(HaxeNodes.memberDecl([], HaxeNodes.method(name, params, type, bodyNode)));
 	}
 
 	/** The method `name` taking `params` and answering `result` with `body`, a statement, or with none when `body` is null. */
@@ -952,8 +932,7 @@ using Lambda;
 			&& HaxeParseBackKinds.EXPRESSION_STATEMENT.contains(nodes[0].kind)
 			&& nodes[0].children.length == 1
 			&& kinds.contains(nodes[0].children[0].kind)
-			? new Built(text, Statement)
-			: null;
+			? new Built(text, Statement) : null;
 	}
 
 	/** The loop over `iterable` binding `binder`, and `valueBinder` when given, running `body`. */
@@ -961,8 +940,7 @@ using Lambda;
 		final over: Null<HxExprT> = expression(iterable);
 		final node: Null<HxStatementT> = statementOf(body);
 		return over == null || node == null || !isName(binder)
-			? null
-			: statement(HaxeNodes.forStmt(binder, valueBinder, over, node), HaxeParseBackKinds.FOR);
+			? null : statement(HaxeNodes.forStmt(binder, valueBinder, over, node), HaxeParseBackKinds.FOR);
 	}
 
 	/** Whether `text` is one name the grammar reads as such, so a binder cannot carry code of its own. */
@@ -1057,8 +1035,7 @@ using Lambda;
 		final nodes: Array<Trivial<HxAnonMemberT>> = [];
 		for (field in fields) {
 			final node: Null<Trivial<HxAnonMemberT>> = field.kind == StructureField
-				? HaxeDeclarationNodes.structureFieldOf(field.text)
-				: null;
+				? HaxeDeclarationNodes.structureFieldOf(field.text) : null;
 			if (node == null) return null;
 			nodes.push(node);
 		}
@@ -1073,8 +1050,7 @@ using Lambda;
 	private function moduleOf(text: String, parts: Int): Null<Built> {
 		final tree: Null<QueryNode> = try _plugin.parseFile(text) catch (exception: ParseError) null catch (exception: Exception) null;
 		return tree != null && tree.children.count(child -> !MemberKinds.META_KINDS.contains(child.kind)) == parts
-			? new Built(text, Module)
-			: null;
+			? new Built(text, Module) : null;
 	}
 
 	/** The text of the fields of the one structure declaration `text` parses to, from the first to the last; null when it holds none. */

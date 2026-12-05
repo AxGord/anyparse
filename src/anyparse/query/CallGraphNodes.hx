@@ -25,8 +25,7 @@ using Lambda;
 		final typeParams: Map<Int, Array<String>> = g._provider == null ? [] : g._provider.typeParamNames(entry.source);
 		final spanInfo: Null<SpanTypeInfoProvider> = g._plugin is SpanTypeInfoProvider ? cast g._plugin : null;
 		final bounds: Map<Int, Map<String, Array<String>>> = spanInfo == null
-			? []
-			: spanInfo.spanTypeInfo(entry.source).typeParamConstraints;
+			? [] : spanInfo.spanTypeInfo(entry.source).typeParamConstraints;
 		final returnSources: Map<Int, String> = g.returnSourcesIn(entry.source);
 		// a local `inline function` is a function of its own like any local one, though the grammar gives it a kind apart
 		final fnKinds: Array<String> = (shape.functionKinds ?? []).concat(shape.inlineFunctionKinds ?? []);

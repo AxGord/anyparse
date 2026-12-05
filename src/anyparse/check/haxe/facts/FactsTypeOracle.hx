@@ -223,8 +223,7 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
 		final builtins: Array<String> = [ for (name in shape.literalTypeNames ?? []) name ].concat(shape.nonNullableTypeNames ?? []);
 		return id != null
 			&& (builtins.contains(id) || (declared != null && declared.alike && FactKinds.NOMINAL_KINDS.contains(declared.kind)))
-			? SourceText.lastSegment(id)
-			: null;
+			? SourceText.lastSegment(id) : null;
 	}
 
 	/**
@@ -616,8 +615,7 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
 		var to: Int = at.to;
 		while (to < source.length && source.isSpace(to)) to++;
 		return from >= 0 && to < source.length && source.fastCodeAt(from) == '('.code && source.fastCodeAt(to) == ')'.code
-			? new Span(from, to + 1)
-			: null;
+			? new Span(from, to + 1) : null;
 	}
 
 	/** Whether the typed type `owner` is the type `here` names (see `sameHome`). */

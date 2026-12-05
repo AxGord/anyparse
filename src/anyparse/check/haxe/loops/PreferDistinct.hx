@@ -266,8 +266,7 @@ final class PreferDistinct extends HaxeRule implements DefaultOff implements Ris
 			&& sameUnder(fill.probe, fill.pushed, fill.binder, fill.binder, s);
 		final mapped: Null<Span> = sameValue && !elementPushed ? fill.pushed.span : null;
 		final keyed: Null<{ key: Span, eq: QueryNode }> = fill.method == EXISTS_METHOD && elementPushed
-			? keyOf(fill.probe, fill.binder, s)
-			: null;
+			? keyOf(fill.probe, fill.binder, s) : null;
 		return !(sameValue && elementPushed) && mapped == null && keyed == null ? null : {
 			name: name,
 			binder: fill.binder,
@@ -304,8 +303,7 @@ final class PreferDistinct extends HaxeRule implements DefaultOff implements Ris
 			|| !mentions(binderSide, binder, s)
 			|| mentions(binderSide, k, s)
 			|| !sameUnder(paramSide, binderSide, k, binder, s)
-			? null
-			: { key: keySpan, eq: eq };
+			? null : { key: keySpan, eq: eq };
 	}
 
 	/** The call that replaces the `[]`: the helper over the iterable, mapped first or given the key as a lambda. */
@@ -315,8 +313,7 @@ final class PreferDistinct extends HaxeRule implements DefaultOff implements Ris
 		final mappedSpan: Null<Span> = d.mapped;
 		final keySpan: Null<Span> = d.key;
 		final arg: Null<Built> = iterable == null || mappedSpan == null
-			? iterable
-			: lambdaCall(build, build.qualified(iterable, MAP_METHOD), d.binder, source, mappedSpan, []);
+			? iterable : lambdaCall(build, build.qualified(iterable, MAP_METHOD), d.binder, source, mappedSpan, []);
 		if (arg == null) return null;
 		final typeRef: Null<Built> = build.typeRef(owner);
 		final callee: Null<Built> = typeRef == null ? null : build.qualified(typeRef, helper.member);
@@ -433,8 +430,7 @@ final class PreferDistinct extends HaxeRule implements DefaultOff implements Ris
 		if (!s.ifKinds.contains(branch.kind) || branch.children.length != 2) return null;
 		final guard: QueryNode = peel(branch.children[0], s);
 		final probe: Null<{ method: String, arg: QueryNode }> = guard.kind == s.notKind && guard.children.length == 1
-			? receiverCall(peel(guard.children[0], s), name, s)
-			: null;
+			? receiverCall(peel(guard.children[0], s), name, s) : null;
 		final pushed: Null<QueryNode> = pushOf(sole(branch.children[1], s), name, s);
 		if (probe == null || pushed == null) return null;
 		final iterable: QueryNode = loop.children[0];
@@ -450,8 +446,7 @@ final class PreferDistinct extends HaxeRule implements DefaultOff implements Ris
 	/** The value `stmt` pushes when it is the statement `name.push(value)`, else null. */
 	private static function pushOf(stmt: QueryNode, name: String, s: Seams): Null<QueryNode> {
 		final call: Null<{ method: String, arg: QueryNode }> = stmt.kind == s.exprStmtKind && stmt.children.length == 1
-			? receiverCall(stmt.children[0], name, s)
-			: null;
+			? receiverCall(stmt.children[0], name, s) : null;
 		return call == null || call.method != PUSH_METHOD ? null : call.arg;
 	}
 

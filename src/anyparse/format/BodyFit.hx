@@ -661,8 +661,7 @@ import anyparse.format.wrap.WrapList;
 	 */
 	private static function strictChainGate(cols: Int, body: Doc, sameLine: Doc, lineWidth: Int): Doc {
 		return strictTail(body) == null
-			? sameLine
-			: chainBreakGate(body, sameLine, lineWidth - 1, breakLayout(cols, forceStrictBreaks(body)));
+			? sameLine : chainBreakGate(body, sameLine, lineWidth - 1, breakLayout(cols, forceStrictBreaks(body)));
 	}
 
 	/** The `strictFitLineLayout` glue probe at the tail of `d`, or `null`. */

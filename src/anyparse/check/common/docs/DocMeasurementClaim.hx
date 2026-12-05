@@ -438,8 +438,7 @@ private typedef Reading = { final at: Int; final to: Int; final shape: String; }
 			final grouped: Int = ProseNumbers.groupedEnd(source, to, digits);
 			if (grouped > digits)
 				return ProseNumbers.readsAsContract(source, from, to, at, grouped)
-					? null
-					: { at: at, to: grouped, shape: 'a census count' };
+					? null : { at: at, to: grouped, shape: 'a census count' };
 			if (!ProseNumbers.isCensusSized(source, to, at)) return null;
 		}
 		final count: Int = digits > at ? digits : ProseNumbers.spelledNumberEnd(source, to, at);

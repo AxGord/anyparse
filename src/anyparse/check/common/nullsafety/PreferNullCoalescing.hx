@@ -154,8 +154,7 @@ private typedef Seams = {
 		if (node.kind == seams.ternaryKind) {
 			final span: Null<Span> = node.span;
 			final m: Null<{ guarded: QueryNode, fallback: QueryNode }> = span == null
-				? null
-				: match(node, source, root, shape, declaredTypes, seams);
+				? null : match(node, source, root, shape, declaredTypes, seams);
 			if (span != null && m != null) {
 				out.push({
 					file: file,

@@ -389,13 +389,11 @@ private typedef LockWrapper = {
 		final start: Int = edge.span?.from ?? -1;
 		final fn: Null<QueryNode> = _trees.ofEdge(edge);
 		final traced: Null<HeldWindow> = fn == null || _walker == null || start < 0
-			? null
-			: _walker.trace(fn, start, releases, _throws.raisingFroms(edge), edge.from);
+			? null : _walker.trace(fn, start, releases, _throws.raisingFroms(edge), edge.from);
 		final held: Array<CallEdge> = heldEdges(edge, start, releases, traced);
 		final leaks: Bool = traced == null || traced.leaks;
 		final unresolved: Array<BlindCall> = traced == null
-			? []
-			: [ for (n in traced.held) for (call in unresolvedCalls(n, edge, start, releases)) call ];
+			? [] : [ for (n in traced.held) for (call in unresolvedCalls(n, edge, start, releases)) call ];
 		return {
 			edge: edge,
 			pair: pair,

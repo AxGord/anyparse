@@ -382,8 +382,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 			final viewParams: Array<String> = g.types.generics.typeParamsOf(viewType);
 			if (inherited == null || viewParams.length == 0 || viewType == currentType) return inherited;
 			final bound: Array<String> = valueArgs != null && valueArgs.length >= viewParams.length
-				? valueArgs
-				: [ for (_ in viewParams) CallGraph.UNKNOWN_TYPE ];
+				? valueArgs : [ for (_ in viewParams) CallGraph.UNKNOWN_TYPE ];
 			return inherited.map(a -> CallGraphNames.substituteTypeParams(a, viewParams, bound, g._plugin.typeSyntax));
 		}
 
@@ -430,8 +429,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 		): Null<String> {
 			final declared: Null<String> = memberTypeSource(receiverType, member);
 			return declared == null
-				? null
-				: throughParams(declared, g.types.declaringTypeOf(receiverType, member), receiverSource, receiverType, currentType);
+				? null : throughParams(declared, g.types.declaringTypeOf(receiverType, member), receiverSource, receiverType, currentType);
 		}
 
 		/**
@@ -524,8 +522,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 			if (currentType == null || !g._facts.abstracts.exists(currentType)) return currentType;
 			final underlying: Null<String> = g._facts.abstracts[currentType];
 			return underlying == null || g.types.generics.declaresTypeParam(currentType, underlying)
-				? underlying
-				: g.types.resolveAlias(g.types.imports.typeOf(file, underlying));
+				? underlying : g.types.resolveAlias(g.types.imports.typeOf(file, underlying));
 		}
 
 		/** The type `recvRaw` names when it is a bare type-like identifier that binds to nothing (as the graph keys it), else null. */
@@ -719,11 +716,9 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 				// a nullable / dynamic wrapper the declaration returns names no dispatchable type
 				final written: Null<String> = targetReturnSource(recv, call, currentType, nullableWrappers);
 				final returned: Null<String> = written == null
-					? null
-					: nominalOf(written, currentType, member, typeScopeOf(recv, currentType));
+					? null : nominalOf(written, currentType, member, typeScopeOf(recv, currentType));
 				return returned == null || nullableWrappers.contains(returned)
-					? null
-					: { typeName: returned, isValue: true, isDynamic: false };
+					? null : { typeName: returned, isValue: true, isDynamic: false };
 			}
 			if (recv.kind == identKind && name != null) {
 				final span: Null<Span> = recv.span;
@@ -839,8 +834,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 				if (target != null) return { target: target, receiverSource: null, onType: currentType };
 				// a static function an import binds by its own name, called bare
 				final imported: Null<{ owner: String, member: String }> = unboundIdent(inner)
-					? CallGraphKeys.importedStatic(g, importedOf(innerName, inner.span?.from), innerName, currentType)
-					: null;
+					? CallGraphKeys.importedStatic(g, importedOf(innerName, inner.span?.from), innerName, currentType) : null;
 				final made: Null<String> = imported == null ? null : CallGraphKeys.staticTarget(g, imported.owner, imported.member);
 				return imported == null || made == null ? null : { target: made, receiverSource: null, onType: imported.owner };
 			}
@@ -973,8 +967,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 				}
 				// a method a supertype the graph has not loaded declares: a placeholder, upgraded when that file arrives
 				final declaring: Null<String> = !hidden && g.types.functionOnChain(currentType, name)
-					? g.types.declaringTypeOf(currentType, name)
-					: null;
+					? g.types.declaringTypeOf(currentType, name) : null;
 				if (declaring != null) return g.externalNode(declaring, name);
 			}
 			// an imported static: `import p.T.f;` or `import p.T.*;` — every type that may be meant, a placeholder for one the
@@ -1111,11 +1104,9 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 			// names, seen through an alias — none for a type parameter of the abstract, whose members are the type argument's
 			final simple: Null<String> = g.memberOnChain(written.typeName, calleeName) == null
 				&& g.types.memberOnChain(written.typeName, calleeName) == null
-				? g.types.meta.forwardedTo(written.typeName, calleeName)
-				: null;
+				? g.types.meta.forwardedTo(written.typeName, calleeName) : null;
 			final forwarded: Null<String> = simple == null || g.types.generics.declaresTypeParam(written.typeName, simple)
-				? null
-				: g.types.resolveAlias(g.types.imports.keyedWhereWritten(g.types.meta.forwardsWritten(written.typeName), simple));
+				? null : g.types.resolveAlias(g.types.imports.keyedWhereWritten(g.types.meta.forwardsWritten(written.typeName), simple));
 			final recv: Receiver = forwarded == null ? written : { typeName: forwarded, isValue: true, isDynamic: false };
 			final resolved: Null<String> = g.memberOnChain(recv.typeName, calleeName);
 			if (resolved == null && g.types.fieldOnChain(recv.typeName, calleeName)) {
@@ -1160,8 +1151,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 			final calleeName: Null<String> = callee.name;
 			var calleeId: Null<String> = null;
 			final module: Null<ModuleBinding> = callee.kind == identKind && calleeName != null
-				? bareModuleBinding(calleeName, callee.span, currentType)
-				: null;
+				? bareModuleBinding(calleeName, callee.span, currentType) : null;
 			if (module != null) {
 				// a module-level function's call bound per build runs exactly the bodies its builds compile
 				for (target in module.targets) g.addEdge(from, target, Call, null, file, span, null, null, null, null, null, null, true);
@@ -1276,8 +1266,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 			if (target != null && CallGraphKeys.mayShift(g, target, index, count)) return null;
 			// a rest parameter takes every argument from its position on
 			final at: Int = params != null && target != null && g._facts.restParams.exists(target)
-				? Std.int(Math.min(index, params.length - 1))
-				: index;
+				? Std.int(Math.min(index, params.length - 1)) : index;
 			final param: Null<String> = params == null || at >= params.length ? null : params[at];
 			if (target == null || param == null) return null;
 			final written: String = param;

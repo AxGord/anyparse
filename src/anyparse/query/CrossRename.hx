@@ -375,8 +375,7 @@ private typedef TypePaths = {
 		final recvSpan: Null<Span> = recv.span;
 		return recvSpan == null || recv.kind != MemberKinds.IDENT_EXPR_KIND
 			|| !RefactorSupport.receiverIsTypeNamespace(recv, typeName, qualified, valueResolved)
-			? -1
-			: SourceText.identTokenOffset(source, recvSpan, typeName);
+			? -1 : SourceText.identTokenOffset(source, recvSpan, typeName);
 	}
 
 	/**
@@ -420,8 +419,7 @@ private typedef TypePaths = {
 		while (root.kind == MemberKinds.FIELD_ACCESS_KIND && root.children.length > 0) root = root.children[0];
 		final rootSpan: Null<Span> = root.span;
 		return rootSpan == null || paths.shadowedRoots.contains(rootSpan.from)
-			? -1
-			: RefactorSupport.lastSegmentOffset(source, span, path, typeName);
+			? -1 : RefactorSupport.lastSegmentOffset(source, span, path, typeName);
 	}
 
 	/**

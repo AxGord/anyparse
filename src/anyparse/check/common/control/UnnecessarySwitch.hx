@@ -230,8 +230,7 @@ final class UnnecessarySwitch extends RuleBase {
 	 */
 	private static function bodyOf(seams: CaseSeams, branch: QueryNode): Array<QueryNode> {
 		return branch.kind == seams.defaultBranchKind
-			? branch.children
-			: branch.children.slice(CasePatternScan.patternRun(seams, branch).length);
+			? branch.children : branch.children.slice(CasePatternScan.patternRun(seams, branch).length);
 	}
 
 	/**

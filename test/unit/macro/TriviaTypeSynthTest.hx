@@ -108,8 +108,7 @@ class TriviaTypeSynthTest extends Test {
 			'$dir/out.js'
 		], cast { encoding: 'utf8' });
 		final out: String = build.status == 0
-			? '${js.node.ChildProcess.spawnSync('node', ['$dir/out.js'], cast { encoding: 'utf8' }).stdout}'
-			: '${build.stderr}';
+			? '${js.node.ChildProcess.spawnSync('node', ['$dir/out.js'], cast { encoding: 'utf8' }).stdout}' : '${build.stderr}';
 		CliFixture.removeDir(dir);
 		return out;
 	}

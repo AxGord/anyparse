@@ -111,8 +111,7 @@ typedef SelfStatusOpts = {
 				final pos: Position = exception.span.lineCol(source);
 				final exp: String = ReconCommand.reconNormalize(exception.expected);
 				final src: String = showSource
-					? ' :: src="${ReconCommand.reconNormalize(ReconCommand.reconSnippet(source, exception.span.from))}"'
-					: '';
+					? ' :: src="${ReconCommand.reconNormalize(ReconCommand.reconSnippet(source, exception.span.from))}"' : '';
 				skipLines.push('SKIP $path :: ${pos.line}:${pos.col} expected="$exp"$src');
 			} catch (exception: Exception) {
 				skipParse++;

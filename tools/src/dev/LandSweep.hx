@@ -232,8 +232,7 @@ typedef ReapplyTools = {
 	/** The step's line on the findings the branch's own tip carries too, which stay as they are; empty when there are none. */
 	private function carriedNote(carried: Array<LintFindingJson>): String {
 		return carried.length == 0
-			? ''
-			: ', ${carried.length} finding(s) the tip of `$_branch` carries too left as they are, first ${filesIn(carried)[0]}';
+			? '' : ', ${carried.length} finding(s) the tip of `$_branch` carries too left as they are, first ${filesIn(carried)[0]}';
 	}
 
 	/** The files of `footprint` whose text on the candidate's HEAD is the text on the branch's base, so main did not change them. */

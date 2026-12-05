@@ -239,8 +239,7 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 	public static function forkProblem(): Null<String> {
 		final fork: String = Sys.getEnv(FORK_VAR) ?? '';
 		return fork != '' && (!FileSystem.exists(fork) || !FileSystem.isDirectory(fork))
-			? clip('$FORK_VAR=$fork is no directory, so the suite ran no corpus')
-			: null;
+			? clip('$FORK_VAR=$fork is no directory, so the suite ran no corpus') : null;
 	}
 
 	/**

@@ -63,8 +63,7 @@ typedef Fold = { var name: String; var outcome: FoldOutcome; }
 		final area: Null<String> = JValueTools.stringAt(document, AREA_KEY);
 		final known: Bool = area != null && Probe.areas(repo).contains(area);
 		final held: Array<String> = area != null && known
-			? [ for (row in Probe.load(Probe.kitPath(repo, area)).invocations) row.name ]
-			: [];
+			? [ for (row in Probe.load(Probe.kitPath(repo, area)).invocations) row.name ] : [];
 		final rows: Array<JValue> = JValueTools.items(JValueTools.field(document, INVOCATIONS_KEY));
 		final folds: Array<Fold> = [];
 		for (i => invocation in kit.invocations) {

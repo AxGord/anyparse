@@ -154,8 +154,7 @@ private typedef BranchSeams = {
 		final projected: Array<QueryNode> = kids.map(projectBranches.bind(_, seams));
 		final rebuilt: Array<QueryNode> = seams.blockKinds.contains(node.kind) ? splitBlockChildren(projected, seams) : projected;
 		return SameItems.of(kids, rebuilt)
-			? node
-			: new QueryNode(node.kind, node.name, rebuilt, node.span, node.type, node.typeArgCount, node.target);
+			? node : new QueryNode(node.kind, node.name, rebuilt, node.span, node.type, node.typeArgCount, node.target);
 	}
 
 	/**

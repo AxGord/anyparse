@@ -1009,8 +1009,7 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 			final check: Null<Check> = checks.find(c -> c.id() == group.rule);
 			final arm: Null<RiskyArm> = check is RiskyArm ? cast check : null;
 			final handedOff: Array<Violation> = arm == null
-				? []
-				: arm.riskyArmFindings(group.findings).concat(arm.riskyCrossFileFindings(group.findings));
+				? [] : arm.riskyArmFindings(group.findings).concat(arm.riskyCrossFileFindings(group.findings));
 			noteFixOutcome(
 				ledger, group.rule, group.findings, group.refusal == null ? group.edits.length : 0, countDeclines, handedOff, group.refusal
 			);
@@ -1194,8 +1193,7 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 		final decision: SafePassDecision = LintFixSafePass.classify(
 			resolved,
 			LintFixSafePass.isConfirmed(resolved)
-				? rounds.judge(SafePass, changedFiles.length, oracle.typecheckAll.bind(judging, true))
-				: null
+				? rounds.judge(SafePass, changedFiles.length, oracle.typecheckAll.bind(judging, true)) : null
 		);
 		final errors: String = switch decision {
 			case Proceed: return {

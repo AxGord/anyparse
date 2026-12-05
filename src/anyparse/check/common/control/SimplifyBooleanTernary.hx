@@ -114,8 +114,7 @@ private typedef Seams = { var shape: RefShape; var ternaryKind: String; var supp
 		?types: (QueryNode) -> Null<String>
 	): Null<String> {
 		return condGuarded(node, shape)
-			? null
-			: support.simplifyBooleanTernary(node, source, types, boolReturnLicence(node, source, shape, retType, isReturnValue));
+			? null : support.simplifyBooleanTernary(node, source, types, boolReturnLicence(node, source, shape, retType, isReturnValue));
 	}
 
 	/**

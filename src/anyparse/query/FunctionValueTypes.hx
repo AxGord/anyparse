@@ -673,8 +673,7 @@ private typedef ParsedFile = { final source: String; final tree: QueryNode; }
 		final read: Null<ParsedFile> = parsed(r.at.file);
 		final call: Null<QueryNode> = read == null ? null : nodeAt(read.tree, r.at.span, shape.callKind, false);
 		final args: Null<QueryNode> = call == null || call.children.length != 3
-			? null
-			: BoolExprShape.unwrapParens(call.children[2], shape.parenKind);
+			? null : BoolExprShape.unwrapParens(call.children[2], shape.parenKind);
 		if (args == null || args.kind != shape.arrayLiteralKind) {
 			escapedValues(out);
 			return;

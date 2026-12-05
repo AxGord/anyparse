@@ -744,12 +744,10 @@ final class WriterStarEmitLowering {
 		final fitValueLists: Bool = blockShapeAware && starNode.fmtHasFlag('constructFitSep');
 		final bodyType: Null<String> = prevBareRefBody?.typePath;
 		final blockPatterns: Array<Expr> = prevBareRefBody != null && shapeAware
-			? blockBodyPatterns(ctx.ctorPat, bodyType, bareShapeAware, fitValueLists)
-			: [];
+			? blockBodyPatterns(ctx.ctorPat, bodyType, bareShapeAware, fitValueLists) : [];
 		final listPatterns: Array<Expr> = fitValueLists ? fitValueListPatterns(ctx.ctorPat, bodyType) : [];
 		final elemBodyField: Null<String> = blockPatterns.length > 0
-			? findElementBodyField(ctx.ctorPat, elemRefName, prevBareRefBody.typePath)
-			: null;
+			? findElementBodyField(ctx.ctorPat, elemRefName, prevBareRefBody.typePath) : null;
 		if (blockPatterns.length == 0) {
 			parts.push(macro {
 				final _arr = $fieldAccess;
@@ -881,8 +879,7 @@ final class WriterStarEmitLowering {
 			rootTypePath: ctx.shape.root,
 			trivia: ctx.ctx.trivia,
 			blockEndedPrior: starNode.annotations[AnnotationKeys.LIT_SEP_BLOCK_ENDED] == true
-				? blockEndedPredCheck(ctx, starNode.annotations[AnnotationKeys.LIT_SEP_BLOCK_ENDED_PREDICATE], macro _arr[_si])
-				: null
+				? blockEndedPredCheck(ctx, starNode.annotations[AnnotationKeys.LIT_SEP_BLOCK_ENDED_PREDICATE], macro _arr[_si]) : null
 		};
 		emitTryparsePadEmit(c, padFlags, parts);
 	}

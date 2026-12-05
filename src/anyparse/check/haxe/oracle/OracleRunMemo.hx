@@ -130,8 +130,7 @@ using anyparse.util.Arrays;
 		var written: Null<String> = null;
 		return [ for (oracle in oracles) {
 			final scan: Null<{ fingerprint: String, roots: Array<String> }> = oracle.unavailable == null
-				? OracleCache.scanned(oracle.hxml, oracle.dir, oracle.defines, contents, walks)
-				: null;
+				? OracleCache.scanned(oracle.hxml, oracle.dir, oracle.defines, contents, walks) : null;
 			if (scan == null) {
 				null;
 			} else {

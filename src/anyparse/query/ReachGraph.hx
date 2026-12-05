@@ -906,8 +906,7 @@ private enum CandidateFamily {
 			// constructor's placeholder, which the walk expands
 			final init: String = '${c.type}.${CallGraph.INIT_NAME}';
 			final declared: Null<String> = c.member == CallGraph.INIT_NAME && g.node(init) != null
-				? init
-				: g.memberOnChain(c.type, c.member);
+				? init : g.memberOnChain(c.type, c.member);
 			final id: String = declared ?? placeholder(g, c.type, c.member == CallGraph.INIT_NAME ? ctorName : c.member);
 			// the placeholder stands for this candidate's type, whichever namesakes the index also holds (`loadHomes`)
 			if (declared == null) {
@@ -972,8 +971,7 @@ private enum CandidateFamily {
 		final found: Array<String> = [];
 		for (name in (_scope.shape.execution?.implicitCallNames ?? [])) {
 			final returned: Null<String> = iterables == null || iterables.contains(name)
-				? g.types.memberOnChain(x, name)?.returnNominal
-				: null;
+				? g.types.memberOnChain(x, name)?.returnNominal : null;
 			if (returned == null) continue;
 			final more: Null<Array<String>> = runtimeTypes(g, returned, family);
 			if (more == null) return null;
@@ -1028,8 +1026,7 @@ private enum CandidateFamily {
 			final iterables: Null<Array<String>> = _scope.shape.execution?.iterableMethodNames;
 			for (x in [ for (k in out.keys()) k ]) for (name in (_scope.shape.execution?.implicitCallNames ?? [])) {
 				final returned: Null<String> = iterables == null || iterables.contains(name)
-					? g.types.memberOnChain(x, name)?.returnNominal
-					: null;
+					? g.types.memberOnChain(x, name)?.returnNominal : null;
 				if (returned == null) continue;
 				final more: Null<Array<String>> = runtimeTypes(g, returned, at.family);
 				if (more == null) return null;
@@ -1175,8 +1172,7 @@ private enum CandidateFamily {
 		// declares it does not make a static extension, or a member a build macro generated, one the index describes
 		final declared: Null<Array<String>> = runtimeTypes(g, type, Literal, false);
 		return declared == null || !declared.exists(t -> g.types.memberOnChain(t, name) != null)
-			? declared
-			: runtimeTypes(g, type, Literal);
+			? declared : runtimeTypes(g, type, Literal);
 	}
 
 	/**

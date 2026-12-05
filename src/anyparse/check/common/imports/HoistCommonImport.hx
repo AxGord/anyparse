@@ -600,8 +600,7 @@ final class HoistCommonImport extends RuleBase implements CrossFileFix implement
 		final ordered: Array<Hoistable> = statements.filter(s -> !s.isUsing).concat(usings);
 		if (ordered.length == 0) return null;
 		final seed: Null<String> = existing == null
-			? ImportSpelling.statementOf(plugin.constructs(), ordered[0].path, ordered[0].isUsing)
-			: null;
+			? ImportSpelling.statementOf(plugin.constructs(), ordered[0].path, ordered[0].isUsing) : null;
 		if (existing == null && seed == null) return null;
 		var text: String = existing ?? '$seed\n';
 		for (i in (existing == null ? 1 : 0) ... ordered.length) {

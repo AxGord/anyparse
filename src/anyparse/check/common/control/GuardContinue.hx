@@ -520,8 +520,7 @@ private typedef LocalRename = { var name: String; var newName: String; var spans
 		final inner: String = source.substring(innerFrom, thenSpan.to - 1);
 		final headLength: Int = stmtSpan.to - innerFrom;
 		return headLength >= 0 && standaloneCount(inner.substring(0, headLength), name) == 1 && standaloneCount(inner, name) == spans.length
-			? { name: name, newName: newName, spans: spans }
-			: null;
+			? { name: name, newName: newName, spans: spans } : null;
 	}
 
 	/**

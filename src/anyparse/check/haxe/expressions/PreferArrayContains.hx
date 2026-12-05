@@ -165,11 +165,9 @@ private typedef Site = { final span: Span; final search: Search; final absent: B
 		final search: Null<Search> = leftSearch ?? rightSearch;
 		final bound: Null<Int> = integerOf(leftSearch == null ? left : right, source, s);
 		final absent: Null<Bool> = search == null || bound == null
-			? null
-			: asksAbsence(leftSearch == null ? MIRROR[comparison] ?? comparison : comparison, bound);
+			? null : asksAbsence(leftSearch == null ? MIRROR[comparison] ?? comparison : comparison, bound);
 		return absent == null || search == null || LexicalRegions.commentIntersects(span.from, span.to, regions())
-			? null
-			: { span: span, search: search, absent: absent };
+			? null : { span: span, search: search, absent: absent };
 	}
 
 	/** Whether `call <comparison> bound` asks for the value's absence (true) or presence (false); null when it asks neither. */
@@ -187,8 +185,7 @@ private typedef Site = { final span: Span; final search: Search; final absent: B
 		if (node.kind != s.callKind || !NodeShape.hasOneArgCallShape(node)) return null;
 		final callee: QueryNode = node.children[0];
 		return callee.kind == s.fieldAccessKind && callee.name == SEARCH_METHOD && callee.children.length == 1
-			? { receiver: callee.children[0], value: node.children[1] }
-			: null;
+			? { receiver: callee.children[0], value: node.children[1] } : null;
 	}
 
 	/** `0` or `-1` as written, the only two numbers an `indexOf` result is held against to ask for membership; else null. */

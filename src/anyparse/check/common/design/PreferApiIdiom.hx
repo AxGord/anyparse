@@ -594,8 +594,7 @@ private typedef Ctx = {
 		final m: MemberInfo = owned.member;
 		final written: Null<String> = m.typeSource;
 		return !ctx.seams.fieldKinds.contains(m.kind) || m.hasGetter || m.guarded || written == null
-			? null
-			: ConfiguredTypes.resolveWritten(ctx.index, written, owned.owner.file, ctx.seams.wrappers, ctx.seams.typeSyntax);
+			? null : ConfiguredTypes.resolveWritten(ctx.index, written, owned.owner.file, ctx.seams.wrappers, ctx.seams.typeSyntax);
 	}
 
 	/** The resolved type whose declaration encloses `span` in the linted file, or null. */

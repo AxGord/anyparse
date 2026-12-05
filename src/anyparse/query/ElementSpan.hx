@@ -563,8 +563,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 		final own: Span = withDoc && !isAnnotationElement(node) ? noteExtendedSpan(source, group, regionsOf, inStatements) : group;
 		// A member's lone `//` section heading goes with the section when this deletion empties it.
 		final lead: Span = withDoc && parent != null && !inStatements && (shape.memberDeclKinds ?? []).contains(node.kind)
-			? sectionHeadedSpan(source, own, node, parent, deleting, SourceComments.collectCommentTokens(regionsOf()))
-			: own;
+			? sectionHeadedSpan(source, own, node, parent, deleting, SourceComments.collectCommentTokens(regionsOf())) : own;
 		// A comment that closes the element's own line is the element's trailing note and leaves with it.
 		final span: Span = lineClosingCommentSpan(source, lead, regionsOf);
 

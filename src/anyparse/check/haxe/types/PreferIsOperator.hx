@@ -126,8 +126,7 @@ private typedef Proof = {
 		if (callee.kind != seams.fieldAccessKind || callee.name != seams.method || callee.children.length != 1) return null;
 		final receiver: QueryNode = callee.children[0];
 		return receiver.kind != seams.identKind || receiver.name != seams.owner
-			? null
-			: { receiver: receiver, value: node.children[1], type: node.children[2] };
+			? null : { receiver: receiver, value: node.children[1], type: node.children[2] };
 	}
 
 	/**

@@ -335,8 +335,7 @@ typedef BindingCollision = { final name: String; final unlisted: Null<String>; }
 		final values: Null<Array<String>> = binding?.typeValues;
 		final fields: Null<Array<String>> = binding?.fieldValues;
 		return binding == null || values == null || fields == null
-			? null
-			: [ for (name in binding.types.concat(values).concat(fields)) if (name != keep) name ];
+			? null : [ for (name in binding.types.concat(values).concat(fields)) if (name != keep) name ];
 	}
 
 	/**

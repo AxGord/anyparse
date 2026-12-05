@@ -58,8 +58,7 @@ private typedef Host = {
 				&& roots.contains(found[last].kind)
 				&& found.slice(0, last)
 					.foreach(node -> MemberKinds.META_KINDS.contains(node.kind) || (host.run == true && roots.contains(node.kind)))
-				? new Built(text, kind)
-				: null;
+				? new Built(text, kind) : null;
 		}
 		final nodes: Null<Array<QueryNode>> = slot(text, kind);
 		return nodes != null && nodes.length == 1 ? new Built(text, kind) : null;

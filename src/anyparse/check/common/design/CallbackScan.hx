@@ -579,8 +579,7 @@ enum CallbackUse {
 			|| !generic.contains(result)
 			|| textOf(source, returned) != result
 			|| !freeToHold(callee, params, at, result, seams)
-			? null
-			: { unit: site.unit, call: outer, callee: callee };
+			? null : { unit: site.unit, call: outer, callee: callee };
 	}
 
 	/**
@@ -657,8 +656,7 @@ enum CallbackUse {
 		if (stmt == null || stmt.kind != seams.statement) return Refused('it uses what \'${slot.slot}\' returns');
 		final up: Null<QueryNode> = TreePath.parentOf(tree, stmt);
 		final host: Null<QueryNode> = up != null && seams.blocks.contains(up.kind) && up.children.length == 1
-			? TreePath.parentOf(tree, up)
-			: up;
+			? TreePath.parentOf(tree, up) : up;
 		final guard: Null<QueryNode> = host?.children[0];
 		final guarded: Bool = host != null && guard != null
 			&& seams.ifs.contains(host.kind)
@@ -1003,8 +1001,7 @@ enum CallbackUse {
 	): Bool {
 		if (seams.lambdas.contains(value.kind)) return true;
 		final param: Null<QueryNode> = CallbackLambda.referencedLocal(value, seams) == null
-			? null
-			: paramsOf(site.callee.fn, seams)[slot.index];
+			? null : paramsOf(site.callee.fn, seams)[slot.index];
 		if (param == null) return false;
 		if (!slot.field) return handedTypeOf(site.callee.unit.source, param.type, seams) != null;
 		final declared: Null<DeclaredCallback> = fieldOf(param, slot.slot, site.callee, graph, seams);

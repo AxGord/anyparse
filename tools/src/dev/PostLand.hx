@@ -368,8 +368,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	public static function snapshotRefusal(tree: String, recorded: String, truth: String, scope: Null<Array<String>>): Null<String> {
 		final linted: Array<String> = scope ?? [];
 		final dependent: Null<Array<String>> = linted.length == 0
-			? []
-			: LintScope.carriedRules(GateTree.shim(tree, tree, LintScope.RULE_LISTING).run().out);
+			? [] : LintScope.carriedRules(GateTree.shim(tree, tree, LintScope.RULE_LISTING).run().out);
 		if (dependent == null) return 'the engine\'s rule listing printed no report, so the backstop cannot tell what the land carried';
 		final old: String = judgedCopy(recorded, linted, dependent);
 		final now: String = judgedCopy(truth, linted, dependent);
@@ -408,8 +407,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		final truth: String = '$snapshot.truth';
 		File.saveContent(truth, lint.out);
 		final refusal: Null<String> = FileSystem.exists(snapshot)
-			? snapshotRefusal(tree, snapshot, truth, LintScope.ofImpact(tree, '$sha^', true))
-			: null;
+			? snapshotRefusal(tree, snapshot, truth, LintScope.ofImpact(tree, '$sha^', true)) : null;
 		FileSystem.rename(truth, snapshot);
 		final overBudget: Null<String> = heapVerdict(
 			{ tree: tree, sha: sha, wallMs: wallMs },

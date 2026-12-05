@@ -121,8 +121,7 @@ typedef GuardSplice = {
 		byIf: Map<String, C>, edit: (candidate: C, types: Null<(QueryNode) -> Null<String>>) -> Null<FixEdit>
 	): Array<FixEdit> {
 		final types: Null<(QueryNode) -> Null<String>> = violations.length == 0
-			? null
-			: CheckScan.typeNominalResolver(source, plugin, tree, violations[0].file, index);
+			? null : CheckScan.typeNominalResolver(source, plugin, tree, violations[0].file, index);
 		return CanonicalEdit.dropContainedEdits(CheckScan.collectSpanEdits(violations, byIf, (m, _) -> edit(m, types)));
 	}
 

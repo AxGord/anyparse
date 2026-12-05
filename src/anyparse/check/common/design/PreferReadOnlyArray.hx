@@ -325,8 +325,7 @@ private typedef CallbackParam = {
 		final name: Null<String> = node.name;
 		if (seams.lambdaKinds.contains(node.kind)) return UNDECLARED;
 		return name != null && (seams.functionKinds.contains(node.kind) || seams.localFunctionKinds.contains(node.kind))
-			? returnSlot(name)
-			: null;
+			? returnSlot(name) : null;
 	}
 
 	/**
@@ -825,8 +824,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		final name: Null<String> = node.name;
 		final span: Null<Span> = node.span;
 		return name != null && span != null && (seams.arrayNames.contains(name) && source.substr(span.from, name.length) == name)
-			? new Span(span.from, span.from + name.length)
-			: null;
+			? new Span(span.from, span.from + name.length) : null;
 	}
 
 	/**

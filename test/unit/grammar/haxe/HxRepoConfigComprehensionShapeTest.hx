@@ -171,12 +171,12 @@ import sys.io.File;
 			+ 'm in collect(plugin, entry.source, seams, FormatConfigDiscovery.discover(entry.file, _configNotes))) m ];'
 		])));
 		Assert.equals(expected, repoWrite(expected));
-		// It breaks when that lets the branch fit its own line.
+		// It breaks when that lets the branch fit its own line; the light branches
+		// then join on it under the repo's ternarySimpleBranchesMaxWeight.
 		Assert.equals(
 			inMethod([
 				'return seams == null',
-				'\t? []',
-				'\t: [ for (entry in files) for (m in collect(plugin, entry.source, seams, FormatConfig.discover(entry.file))) m ];'
+				'\t? [] : [ for (entry in files) for (m in collect(plugin, entry.source, seams, FormatConfig.discover(entry.file))) m ];'
 			]),
 			repoWrite(inMethod([
 				'return seams == null ? [] : [',

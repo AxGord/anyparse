@@ -37,8 +37,7 @@ import anyparse.query.TypeSyntax;
 		if (binder._identKinds.contains(callee.kind)) return bareCallParams(binder, callee, call.children.slice(1));
 		final name: Null<String> = callee.name;
 		return name == null || callee.kind != binder._shape.fieldAccessKind || callee.children.length != 1
-			? null
-			: memberCallParams(binder, callee.children[0], name, call);
+			? null : memberCallParams(binder, callee.children[0], name, call);
 	}
 
 	/** Whether `a` and `b` are the one declaration: the same file, the same type at the same offset. */
@@ -154,8 +153,7 @@ import anyparse.query.TypeSyntax;
 			span == null ? '' : binder._source.substring(span.from, span.to);
 		} ];
 		final bindings: Map<String, Located> = sameDeclaration(owner, declared.host)
-			? bindAll(owner.type.typeParamNames, args, at.from)
-			: [];
+			? bindAll(owner.type.typeParamNames, args, at.from) : [];
 		return memberParams(binder, declared, bindings, 0, [], node.children.slice(node.typeArgCount));
 	}
 
@@ -254,8 +252,7 @@ import anyparse.query.TypeSyntax;
 		final m: MemberInfo = declared.members[0];
 		final first: Null<String> = m.firstParamTypeSource;
 		final element: Null<Map<String, Located>> = first == null
-			? null
-			: iterableBinding(binder, first, host, m, writtenSourceOf(binder, receiver));
+			? null : iterableBinding(binder, first, host, m, writtenSourceOf(binder, receiver));
 		return memberParams(binder, declared, [], 1, element ?? [], args);
 	}
 
@@ -271,8 +268,7 @@ import anyparse.query.TypeSyntax;
 		for (i in 0...Std.int(Math.min(args.length, m.paramTypeSources.length))) {
 			final written: Null<String> = m.paramTypeSources[i];
 			final found: Null<Map<String, Located>> = written == null
-				? null
-				: iterableBinding(binder, written, declared.host, m, writtenSourceOf(binder, args[i]));
+				? null : iterableBinding(binder, written, declared.host, m, writtenSourceOf(binder, args[i]));
 			if (found != null) for (k => v in found) {
 				final known: Null<Located> = out[k];
 				if (known != null && (known.text != v.text || known.at != v.at)) dropped.push(k);

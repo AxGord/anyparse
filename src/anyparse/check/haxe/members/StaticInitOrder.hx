@@ -45,8 +45,7 @@ import anyparse.query.SymbolIndex;
 				final container: Bool = containers.contains(node.kind);
 				final owner: Null<String> = container ? node.name ?? typeName : typeName;
 				final members: Array<OrderedMember> = container
-					? MemberSlots.collectMembers(node, entry.source, shape, metaKinds, [], regions, null, directives)
-					: [];
+					? MemberSlots.collectMembers(node, entry.source, shape, metaKinds, [], regions, null, directives) : [];
 				for (m in members) {
 					final span: Null<Span> = m.initNode?.span;
 					if (span == null || !m.isStatic || reported.has(span.from)) continue;

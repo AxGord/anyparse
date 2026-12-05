@@ -622,8 +622,7 @@ private typedef LibraryFile = { var file: String; var source: String; }
 			'',
 			sunk(SINK_TREE.map(entry ->
 				entry.name == 'src/aqq/TwoQq.hx'
-					? { name: entry.name, source: 'package aqq;\n\nclass TwoQq {\n\n\tvar a:Rqqwwee;\n\n}\n' }
-					: entry
+					? { name: entry.name, source: 'package aqq;\n\nclass TwoQq {\n\n\tvar a:Rqqwwee;\n\n}\n' } : entry
 			))
 		);
 	}
@@ -669,8 +668,7 @@ private typedef LibraryFile = { var file: String; var source: String; }
 			sunk(
 				SINK_TREE.map(entry ->
 					entry.name == 'src/aqq/OneQq.hx'
-						? { name: 'src/aqq/bqq/OneQq.hx', source: 'package aqq.bqq;\n\nclass OneQq {\n\n\tvar a:Rqqwwee;\n\n}\n' }
-						: entry
+						? { name: 'src/aqq/bqq/OneQq.hx', source: 'package aqq.bqq;\n\nclass OneQq {\n\n\tvar a:Rqqwwee;\n\n}\n' } : entry
 				)
 					.concat([
 						{ name: 'src/wqq/Rqqwwee.hx', source: 'package wqq;\n\nclass Rqqwwee {}\n' },
@@ -868,16 +866,14 @@ private typedef LibraryFile = { var file: String; var source: String; }
 		Assert.equals('src/aqq/import.hx:haxe.Excqqwwee,src/aqq/import.hx:qqz.Rqqwwee', sunk(tree, libraries));
 		final tuned: Array<TreeFile> = tree.map(entry ->
 			entry.name == 'apq.json'
-				? { name: entry.name, source: '{ "rules": { "hoist-common-import": { "stdThreshold": 10 } } }\n' }
-				: entry
+				? { name: entry.name, source: '{ "rules": { "hoist-common-import": { "stdThreshold": 10 } } }\n' } : entry
 		);
 		Assert.equals('src/aqq/import.hx:qqz.Rqqwwee', sunk(tuned, libraries));
 		// the same two readers sit below half of a wide std threshold yet above half of the common one
 		final wide: Array<TreeFile> = reading(tree, 'TwoQq', '\n\n\tvar a:Excqqwwee;\n\tvar b:Rqqwwee;\n\n')
 			.map(entry ->
 				entry.name == 'apq.json'
-					? { name: entry.name, source: '{ "rules": { "hoist-common-import": { "stdThreshold": 100 } } }\n' }
-					: entry
+					? { name: entry.name, source: '{ "rules": { "hoist-common-import": { "stdThreshold": 100 } } }\n' } : entry
 			);
 		Assert.equals('src/aqq/import.hx:haxe.Excqqwwee', sunk(wide, libraries));
 	}
@@ -1111,8 +1107,7 @@ private typedef LibraryFile = { var file: String; var source: String; }
 		return sunk(
 			SINK_TREE.map(entry ->
 				entry.name == 'src/aqq/TwoQq.hx'
-					? { name: entry.name, source: 'package aqq;\n\nclass TwoQq {\n\n\tvar a:Rqqwwee;\n\n}\n' }
-					: entry
+					? { name: entry.name, source: 'package aqq;\n\nclass TwoQq {\n\n\tvar a:Rqqwwee;\n\n}\n' } : entry
 			)
 				.concat([{
 					name: 'apq.json',

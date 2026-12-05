@@ -185,8 +185,7 @@ private typedef Ctx = {
 			plugin, source, tree -> [ for (v in violations) {
 				final span: Null<Span> = v.span;
 				final edit: Null<FixEdit> = span != null && source.substring(span.from, span.from + FINAL_KEYWORD.length) == FINAL_KEYWORD
-					? plugin.constructs()?.withModifier(ElementSpan.declarationHeadAt(tree, span.from), Static)
-					: null;
+					? plugin.constructs()?.withModifier(ElementSpan.declarationHeadAt(tree, span.from), Static) : null;
 				if (edit != null) edit;
 			} ]
 		);

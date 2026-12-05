@@ -806,8 +806,7 @@ private typedef Masks = { var comments: Array<Span>; var inert: Array<Span>; }
 		// A body that is itself a `for` is one more level of the chain, for the bool sinks: the
 		// innermost level carries the `if (cond) <sink>` and every level answers its own gates.
 		final nested: Null<Head> = body.kind == s.forStmtKind && (sink == null || !sink.counts)
-			? forIfHead(body, source, s, probe, sink)
-			: null;
+			? forIfHead(body, source, s, probe, sink) : null;
 		final shape: Null<BodyShape> = nested == null ? bodyShape(body, source, s, sink) : { cond: nested.cond, value: nested.value };
 		final receiverType: Null<String> = receiverNominal(iterable, probe);
 		if (shape == null || provenIterator(receiverType, probe)) return null;
@@ -836,8 +835,7 @@ private typedef Masks = { var comments: Array<Span>; var inert: Array<Span>; }
 		final step: QueryNode = filtered ? unwrapSole(BranchChain.thenOf(body), s) : body;
 		if (sink != null && sink.counts)
 			return LoopScan.isUnitIncrementOf(step, sink.name, sink.exprStmtKind, s.incrementKinds, s.addAssignKind, source, sink.loopSeams)
-				? { cond: cond, value: null }
-				: null;
+				? { cond: cond, value: null } : null;
 		final lit: Null<QueryNode> = sink == null ? boolReturnLiteral(step, s) : flagAssignLiteral(step, sink, s);
 		final value: Null<Bool> = lit == null ? null : literalValue(lit, source);
 		return cond == null || value == null ? null : { cond: cond, value: value };
@@ -1043,8 +1041,7 @@ private typedef Masks = { var comments: Array<Span>; var inert: Array<Span>; }
 				}
 				final seams: Null<LoopSeams> = loopSeams;
 				return seams == null || LoopScan.bareIdentName(iterable, seams) == null
-					? null
-					: LoopScan.identTypeSource(iterable, tree, types, seams);
+					? null : LoopScan.identTypeSource(iterable, tree, types, seams);
 			},
 			index: index,
 			file: file,

@@ -228,8 +228,7 @@ private typedef WrittenState = {
 		if (!change.file.endsWith(ext) || original == null) return change;
 		final opts: Null<String> = CliArgs.discoverFormatConfig(change.file, ledger);
 		return CanonicalEdit.isWriterCanonical(original, plugin, opts)
-			? MoveCommand.fixedPointChange('move', change, plugin, opts)
-			: change;
+			? MoveCommand.fixedPointChange('move', change, plugin, opts) : change;
 	}
 
 	/** Write every change together, then delete the relocated originals — or put every file back when one cannot be deleted. */

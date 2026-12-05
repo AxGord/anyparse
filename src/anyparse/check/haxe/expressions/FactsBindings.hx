@@ -57,8 +57,7 @@ using anyparse.util.Arrays;
 	private static function iteratesClosedCall(oracle: FactsTypeOracle, file: String, loop: QueryNode, shape: RefShape): Bool {
 		final binders: Array<String> = shape.iterationValueBinderKinds ?? [];
 		final iterable: Null<QueryNode> = NominalTypes.iterationValueBinder(loop, binders) == null
-			? NominalTypes.iterationIterable(loop, binders)
-			: null;
+			? NominalTypes.iterationIterable(loop, binders) : null;
 		final call: Null<QueryNode> = iterable == null ? null : BoolExprShape.unwrapParens(iterable, shape.parenKind);
 		final at: Null<Span> = call?.span;
 		return call != null && at != null && call.kind == shape.callKind && oracle.callResultClosed(file, at);

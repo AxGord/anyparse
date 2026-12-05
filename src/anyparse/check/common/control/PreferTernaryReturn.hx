@@ -405,8 +405,7 @@ final class PreferTernaryReturn extends RuleBase implements CarryingFix implemen
 		final reduced: Null<String> = commentFree ? reducedReturn(match, source, whole, rebuild) : null;
 		if (reduced != null) return { span: whole, text: reduced, carried: [] };
 		final positive: Null<Span> = split.branchTrailing == null
-			? NegatedCondition.positive(match.condition, match.elseValue, rebuild.site)?.span
-			: null;
+			? NegatedCondition.positive(match.condition, match.elseValue, rebuild.site)?.span : null;
 		// The three ranges the replacement quotes byte for byte, in the order it puts them in: the
 		// condition (its positive operand when inverted), the `?` value, the `:` value.
 		final carried: Array<Span> = positive == null ? [condSpan, thenSpan, elseSpan] : [positive, elseSpan, thenSpan];

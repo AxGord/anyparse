@@ -1848,8 +1848,7 @@ private typedef FlowCtx = {
 		final callee: QueryNode = cond.children[0];
 		final method: Null<String> = callee.name;
 		return callee.kind != ctx.fieldAccessKind || method == null || !ctx.mapExistsMethods.contains(method) || callee.children.length != 1
-			? null
-			: pairFact(callee.children[0], cond.children[1], ctx, false);
+			? null : pairFact(callee.children[0], cond.children[1], ctx, false);
 	}
 
 	/**
@@ -1878,8 +1877,7 @@ private typedef FlowCtx = {
 	private static function indexFact(rawNode: QueryNode, ctx: FlowCtx): Null<ExistsFact> {
 		final node: QueryNode = BoolExprShape.unwrapParens(rawNode, ctx.parenKind);
 		return ctx.indexAccessKind != null && node.kind == ctx.indexAccessKind && node.children.length == 2
-			? pairFact(node.children[0], node.children[1], ctx, true)
-			: null;
+			? pairFact(node.children[0], node.children[1], ctx, true) : null;
 	}
 
 	/**

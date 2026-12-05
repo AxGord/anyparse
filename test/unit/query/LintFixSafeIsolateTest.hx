@@ -72,8 +72,7 @@ using StringTools;
 		final outcome: SafePassNarrowing = LintFixSafePass.isolate(SURRENDER, ['/p/A.hx', '/p/B.hx'], [], {
 			probe: (keep, partial) ->
 				keep.contains('/p/B.hx') || (partial['/p/B.hx'] ?? '').contains('poison')
-					? OracleOutcome.Rejected(ERRORS)
-					: OracleOutcome.Confirmed,
+					? OracleOutcome.Rejected(ERRORS) : OracleOutcome.Confirmed,
 			splitRules: file -> file == '/p/B.hx' ? rules : [],
 			laterRules: _ -> [],
 			replay: (_, subset) -> subset.length == 0 ? null : subset.join('+'),

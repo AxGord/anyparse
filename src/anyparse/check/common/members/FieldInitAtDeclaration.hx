@@ -674,8 +674,7 @@ private typedef EarlyReadScan = {
 			|| statics.contains(span.from)
 			|| member.children.length >= 1
 			|| source.substring(span.from, span.to).indexOf('(') >= 0
-			? null
-			: { name: name, span: span };
+			? null : { name: name, span: span };
 	}
 
 	/**

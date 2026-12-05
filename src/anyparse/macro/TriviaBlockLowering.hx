@@ -151,13 +151,11 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		super(plan, fieldAccess, slots, openText, closeText);
 		final afterFieldsWithDocComments: Null<Expr> = source == null ? null : WriterTriviaStarDispatch.afterDocPolicy(source.starNode);
 		final docLedReads: Null<WriterTriviaStarDispatch.DocLedReads> = source == null
-			? null
-			: WriterTriviaStarDispatch.docLedReads(plan.metadataCountsAsDoc(), source.tc, source.starNode);
+			? null : WriterTriviaStarDispatch.docLedReads(plan.metadataCountsAsDoc(), source.tc, source.starNode);
 		final headingAdds: Null<Expr> = source == null ? null : WriterTriviaStarDispatch.headingAddsExpr(plan.beforeCommentedFields());
 		final groupGlue: Null<Expr> = source == null ? null : WriterTriviaStarDispatch.groupGlueExpr(plan.glueCommentedGroups());
 		final existingBetweenFields: Null<Expr> = source == null
-			? null
-			: WriterTriviaStarDispatch.starKnobReads(BlockStarPlan.EXISTING_BETWEEN_FIELDS, plan.existingBetweenFields(), 1)?.pop();
+			? null : WriterTriviaStarDispatch.starKnobReads(BlockStarPlan.EXISTING_BETWEEN_FIELDS, plan.existingBetweenFields(), 1)?.pop();
 		final beginEndKnobs: Array<Expr> = source == null
 			? []
 			: WriterTriviaStarDispatch.docEdgeReads(
@@ -173,8 +171,7 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 				source.tc, source.starNode, source.elemRefName, plan.beforeDocCommentEmptyLines()
 			);
 		final uniformBetweenOptField: Null<String> = source == null
-			? null
-			: WriterLoweringSupport.fmtSingleStringArg(BlockStarPlan.UNIFORM_BETWEEN, plan.uniformBetween());
+			? null : WriterLoweringSupport.fmtSingleStringArg(BlockStarPlan.UNIFORM_BETWEEN, plan.uniformBetween());
 		final singleLineFnCount: Null<Expr> = source == null ? null : singleLineFnCountRead(plan, infos?.interMemberInfo != null);
 		final regionKnobs: Null<Array<String>> = plan.regionGapKnobs();
 		_regionOptDecl = regionKnobs == null
@@ -529,21 +526,18 @@ final class TriviaBlockLowering extends TriviaStarEmit<BlockStarPlan> {
 		final beforePolicyExpr: Expr = beforeDocCommentEmptyLines ? beforeKnobExpr : macro anyparse.format.CommentEmptyLinesPolicy.Ignore;
 		final docRule: Bool = afterFieldsWithDocComments != null || beforeDocCommentEmptyLines;
 		final stripByDocExpr: Expr = docRule
-			? macro anyparse.format.MemberGap.docStrips($prevDocExpr, $currDocExpr, $afterPolicyExpr, $beforePolicyExpr)
-			: macro false;
+			? macro anyparse.format.MemberGap.docStrips($prevDocExpr, $currDocExpr, $afterPolicyExpr, $beforePolicyExpr) : macro false;
 		final currAddsByDocExpr: Expr = beforeDocCommentEmptyLines
 			? macro (_currHasDocComment && !anyparse.format.MemberGap.docSplitLead(_t.leadingComments))
 			: macro false;
 		final addByDocExpr: Expr = docRule
-			? macro anyparse.format.MemberGap.docAdds($prevDocExpr, $currAddsByDocExpr, $afterPolicyExpr, $beforePolicyExpr)
-			: macro false;
+			? macro anyparse.format.MemberGap.docAdds($prevDocExpr, $currAddsByDocExpr, $afterPolicyExpr, $beforePolicyExpr) : macro false;
 		final stripByExistingExpr: Expr = triviaBlockExistingStripExpr(
 			existingBetweenFields != null ? macro ($existingBetweenFields == anyparse.format.KeepEmptyLinesPolicy.Remove) : macro false,
 			singleLineFns != null
 		);
 		final vetoByDocExpr: Expr = beforeDocCommentEmptyLines
-			? macro anyparse.format.MemberGap.docVetoes(_currHasDocComment, $beforeKnobExpr)
-			: macro false;
+			? macro anyparse.format.MemberGap.docVetoes(_currHasDocComment, $beforeKnobExpr) : macro false;
 		final currHasDocComputeExpr: Expr = triviaBlockCurrHasDocComputeExpr(beforeDocCommentEmptyLines, condLeadingDocInfo, docLedReads);
 
 		final currKindComputeExpr: Expr = triviaBlockCurrKindComputeExpr(

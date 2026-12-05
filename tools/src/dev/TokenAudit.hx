@@ -60,8 +60,7 @@ using StringTools;
 		final from: Float = since == null ? 0 : commitMillis(tree, since);
 		final read: Array<AgentReading> = readDirectories(sources);
 		final ids: Null<Array<String>> = landed
-			? landedIds(SliceStats.landings(tree, since == null ? 'HEAD' : '$since..HEAD', null), read)
-			: null;
+			? landedIds(SliceStats.landings(tree, since == null ? 'HEAD' : '$since..HEAD', null), read) : null;
 		final agents: Array<AgentReading> = startedFrom(read, from, ids ?? []);
 		final report: AuditReport = TokenReport.summarize(agents, ids);
 		if (jsonFile != null) File.saveContent(jsonFile, '${TokenReportWriter.write(report, JsonFormat.instance.defaultWriteOptions)}\n');

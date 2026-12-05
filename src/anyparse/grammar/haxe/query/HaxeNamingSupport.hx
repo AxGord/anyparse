@@ -898,8 +898,7 @@ private typedef Enclosing = {
 		// looks at a field, so a rule states that arm as a `forbidMods` entry (see `INTERFACE_MOD`).
 		final inInterface: Bool = parent != null && parent.kind == 'InterfaceDecl';
 		final declMods: Array<String> = inInterface
-			? mods.concat(mods.contains('public') ? [INTERFACE_MOD] : ['public', INTERFACE_MOD])
-			: mods;
+			? mods.concat(mods.contains('public') ? [INTERFACE_MOD] : ['public', INTERFACE_MOD]) : mods;
 		return {
 			span: node.span,
 			name: name,

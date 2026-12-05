@@ -1207,8 +1207,7 @@ final class WriterOptFanout {
 				final _addSub: anyparse.format.wrap.WrapRules = _overrideChainMode(o.opAddSubChainWrap, _mode);
 				// A `??` chain takes only a forced `NoWrap`: any other forced mode would break a chain the default keeps glued.
 				final _nullCoal: anyparse.format.wrap.WrapRules = _mode == anyparse.format.wrap.WrapMode.NoWrap
-					? _overrideChainMode(o.opNullCoalChainWrap, _mode)
-					: o.opNullCoalChainWrap;
+					? _overrideChainMode(o.opNullCoalChainWrap, _mode) : o.opNullCoalChainWrap;
 				final _c: $optionsCT = _b != null && o != _b ? o : _copyOpt(o);
 				_c._chainModeOverride = _mode;
 				_c.opBoolChainWrap = _bool;

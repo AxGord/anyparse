@@ -1296,8 +1296,7 @@ final class HxAstPredLowering extends AstPredLowering {
 	 */
 	private function abstractBodyBeyondValuesField(): Field {
 		final lineLed: Expr = starElemWrapped(HX_ABSTRACT_DECL, 'members')
-			? macro anyparse.format.MemberGap.lineCommentLed(_m.leadingComments)
-			: macro false;
+			? macro anyparse.format.MemberGap.lineCommentLed(_m.leadingComments) : macro false;
 		final member: Expr = {
 			expr: ECall(ident(MEMBER_BEYOND_VALUE), [starElem(HX_ABSTRACT_DECL, 'members', ident('_m'))]),
 			pos: Context.currentPos()

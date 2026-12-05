@@ -418,8 +418,7 @@ final class WriterChainLowering {
 				final _afterSepTc: Null<String> = _args[_i].afterSepComment;
 				final _beforeSepTc: Null<String> = _args[_i].trailingComment;
 				final _tc: Null<String> = _afterSepTc != null && !$tcExpr
-					? anyparse.runtime.CommentRun.join(_beforeSepTc != null ? [_beforeSepTc, _afterSepTc] : [_afterSepTc])
-					: _beforeSepTc;
+					? anyparse.runtime.CommentRun.join(_beforeSepTc != null ? [_beforeSepTc, _afterSepTc] : [_afterSepTc]) : _beforeSepTc;
 				if (_afterSepTc != null && $tcExpr) _forceArgMulti = true;
 				// ω-callarg-after-sep-comment: the parser routes a same-line LINE
 				// comment that followed the separator into THIS element's trailing

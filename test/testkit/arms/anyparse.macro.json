@@ -452,8 +452,8 @@
 			"name": "M-ELSE-SEP-EXPR-BLIND",
 			"type": "anyparse.macro.WriterFieldSepLowering",
 			"method": "sameLineSeparatorShapeAware",
-			"find": "\t\tmacro (\n\t\t\t!opt._inExprPosition && opt.ifElseSemicolonNextLine && anyparse.core.DocMeasure.endsWithSemi($prevDoc)\n\t\t\t\t? _dhl()\n\t\t\t\t: ${c.flagBased}\n\t\t);",
-			"replace": "\t\tmacro (\n\t\t\topt.ifElseSemicolonNextLine && anyparse.core.DocMeasure.endsWithSemi($prevDoc)\n\t\t\t\t? _dhl()\n\t\t\t\t: ${c.flagBased}\n\t\t);",
+			"find": "\t\t\tmacro (\n\t\t\t\t!opt._inExprPosition && opt.ifElseSemicolonNextLine && anyparse.core.DocMeasure.endsWithSemi($prevDoc)\n\t\t\t\t\t? _dhl() : ${c.flagBased}\n\t\t\t);",
+			"replace": "\t\t\tmacro (\n\t\t\t\topt.ifElseSemicolonNextLine && anyparse.core.DocMeasure.endsWithSemi($prevDoc)\n\t\t\t\t\t? _dhl() : ${c.flagBased}\n\t\t\t);",
 			"note": "the semicolon-next-line `else` rule stops asking whether it is at expression position, so a value-`if` inside a case body is governed by the statement rule"
 		},
 		{
@@ -468,16 +468,16 @@
 			"name": "M-BEFORE-KW-TRAILING-DROP",
 			"type": "anyparse.macro.WriterFieldSepLowering",
 			"method": "beforeKwSeparator",
-			"find": "\tfinal sepExpr: Expr = beforeKwTrailingExpr != null\n\t\t? macro kwBeforeTrailingDoc($beforeKwTrailingExpr, $sepWithBeforeKwExpr, opt)\n\t\t: sepWithBeforeKwExpr;",
-			"replace": "\tfinal sepExpr: Expr = sepWithBeforeKwExpr;",
+			"find": "\t\tfinal sepExpr: Expr = beforeKwTrailingExpr != null\n\t\t\t? macro kwBeforeTrailingDoc($beforeKwTrailingExpr, $sepWithBeforeKwExpr, opt) : sepWithBeforeKwExpr;",
+			"replace": "\t\tfinal sepExpr: Expr = sepWithBeforeKwExpr;",
 			"note": "the gap before an optional keyword loses its BeforeKwTrailing layer, so a same-line trailing comment on the statement in front of `else` is dropped"
 		},
 		{
 			"name": "M-BEFORE-KW-LEADING-DROP",
 			"type": "anyparse.macro.WriterFieldSepLowering",
 			"method": "beforeKwSeparator",
-			"find": "\tfinal sepWithBeforeKwExpr: Expr = beforeKwLeadingExpr != null\n\t\t? macro kwBeforeDoc($beforeKwLeadingExpr, $sepBaseExpr, opt)\n\t\t: sepBaseExpr;",
-			"replace": "\tfinal sepWithBeforeKwExpr: Expr = sepBaseExpr;",
+			"find": "\t\tfinal sepWithBeforeKwExpr: Expr = beforeKwLeadingExpr != null\n\t\t\t? macro kwBeforeDoc($beforeKwLeadingExpr, $sepBaseExpr, opt) : sepBaseExpr;",
+			"replace": "\t\tfinal sepWithBeforeKwExpr: Expr = sepBaseExpr;",
 			"note": "the gap before an optional keyword loses its BeforeKwLeading layer, so an own-line comment written between a closing brace and `else` is dropped"
 		},
 		{
@@ -2285,7 +2285,7 @@
 			"name": "M-PAREN-CHAIN-CONDITION-BOUNDARY-ON",
 			"type": "anyparse.macro.WriterKwRefLowering",
 			"method": "kwRefWrapHardFlatten",
-			"find": "_dfle(\n\topt.lineWidth + 1, _chainOpen,\n\topt._parenChainInElement && opt._chainModeOverride != anyparse.format.wrap.WrapMode.NoWrap\n\t\t? _dwb(_difle(_chainEnd, _chainOpen, _diwe(_chainEnd, _chainOpen, _chainGlued)))\n\t\t: _chainGlued\n);",
+			"find": "_dfle(\n\t\t\t\t\t\t\t\topt.lineWidth + 1, _chainOpen,\n\t\t\t\t\t\t\t\topt._parenChainInElement && opt._chainModeOverride != anyparse.format.wrap.WrapMode.NoWrap\n\t\t\t\t\t\t\t\t\t? _dwb(_difle(_chainEnd, _chainOpen, _diwe(_chainEnd, _chainOpen, _chainGlued))) : _chainGlued\n\t\t\t\t\t\t\t);",
 			"replace": "_dwb(_dfle(opt.lineWidth + 1, _chainOpen, _chainGlued));",
 			"note": "the boundary around the whole full-line probe opens a condition parenthesis ahead of its header: if ( !( chain ) ) becomes if (!( chain ))"
 		},

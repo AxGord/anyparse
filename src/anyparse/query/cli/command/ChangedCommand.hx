@@ -305,8 +305,7 @@ private typedef FileReading = { final names: Array<String>; final ?delta: FileDe
 		return switch change.status {
 			case Changed:
 				change.added + change.removed == 0 && change.moved
-					? '(moved)'
-					: '+${change.added} -${change.removed}${change.moved ? ' (moved)' : ''}';
+					? '(moved)' : '+${change.added} -${change.removed}${change.moved ? ' (moved)' : ''}';
 			case Added: '${change.spanLines} line(s)';
 			case Removed: '${change.spanLines} line(s), base';
 		};

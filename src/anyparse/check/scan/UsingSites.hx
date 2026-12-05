@@ -192,8 +192,7 @@ private typedef AccessDoor = {
 				// a `typedef` of a class brings that class's statics, so its members are the target's; an alias that
 				// does not resolve, or whose host a build macro may extend, leaves the module without a known set
 				final host: Null<TypeDeclInfo> = t.kind == SymbolIndex.TYPEDEF_DECL_KIND && !t.isAnonStruct
-					? UsingScan.aliasedHost(t, info, index)
-					: t;
+					? UsingScan.aliasedHost(t, info, index) : t;
 				if (host == null || (host != t && (host.hasBuild || host.hasAutoBuild))) {
 					known = false;
 					break;

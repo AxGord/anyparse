@@ -156,8 +156,7 @@ typedef LintRun = { final tree: String; final sha: String; final wallMs: Float; 
 	/** Why `reading` makes its run red, its peak being over the budget; null when it is not. */
 	public static function overBudget(reading: HeapRecord): Null<String> {
 		return LintHeap.verdictOf(reading.peakMiB, reading.budgetMiB) == Over
-			? 'the ${reading.source} lint of ${reading.sha} ${LintHeap.line(reading.peakMiB, reading.budgetMiB)}, over the budget'
-			: null;
+			? 'the ${reading.source} lint of ${reading.sha} ${LintHeap.line(reading.peakMiB, reading.budgetMiB)}, over the budget' : null;
 	}
 
 	/**

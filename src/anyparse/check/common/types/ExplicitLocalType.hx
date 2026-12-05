@@ -401,8 +401,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 			if (declared == null) {
 				printer.rollbackPendingImports(mark);
 				v.declineReason = norm == null
-					? LiteralInfer.unwritableReason(raw, maxAnon, { file: v.file, methodName: owner }, true)
-					: DECLINE_UNWRITTEN;
+					? LiteralInfer.unwritableReason(raw, maxAnon, { file: v.file, methodName: owner }, true) : DECLINE_UNWRITTEN;
 			} else {
 				edits.push(declared);
 			}

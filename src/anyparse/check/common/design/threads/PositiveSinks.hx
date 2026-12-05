@@ -100,8 +100,7 @@ using anyparse.util.Groups;
 	 */
 	public function notice(): String {
 		final waivers: String = _removers.length == 0
-			? ''
-			: ' (here ${_removed.length} sink(s) by ${_removers.length} entr${_removers.length == 1 ? 'y' : 'ies'})';
+			? '' : ' (here ${_removed.length} sink(s) by ${_removers.length} entr${_removers.length == 1 ? 'y' : 'ies'})';
 		return
 			'$NOTICE$patterns blocking calls of the runtime library (${builtin.length} of them called in this run) and ${natives.length}'
 				+ ' project native(s)${library?.notice() ?? ''} — "sinks" adds to them, "nonBlocking" removes from them$waivers';

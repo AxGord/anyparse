@@ -654,8 +654,7 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		// can ask the project's code apart from the std it calls into (`ResolutionSources.declared`).
 		final stdDir: Null<String> = stdEnabled ? StdResolver.stdDir() : null;
 		final stdSpecs: Array<String> = stdDir == null
-			? []
-			: [ for (spec in StdResolver.resolutionSpecs(stdDir)) if (!scanRoots.contains(spec)) spec ];
+			? [] : [ for (spec in StdResolver.resolutionSpecs(stdDir)) if (!scanRoots.contains(spec)) spec ];
 		final exclude: Map<String, Bool> = reportPaths.copy();
 		for (entry in alreadyRead) exclude[identity(entry.file)] = true;
 		final declared: Array<{ file: String, source: String }> = readResolutionSources(lang, scanRoots, exclude, identity);

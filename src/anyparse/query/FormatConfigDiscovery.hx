@@ -140,8 +140,7 @@ import sys.FileSystem;
 		#if (sys || nodejs)
 		final stated: Null<String> = normalize(content);
 		return stated == null || Sys.getEnv(HaxeFormatConfigDiagnostics.SILENCE_VAR) == '1'
-			? null
-			: HaxeFormatConfigDiagnostics.message(path, HaxeFormatConfigDiagnostics.diagnose(stated));
+			? null : HaxeFormatConfigDiagnostics.message(path, HaxeFormatConfigDiagnostics.diagnose(stated));
 		#else
 		return null;
 		#end

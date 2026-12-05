@@ -206,8 +206,7 @@ private typedef Ctx = {
 		final metaSpan: Null<Span> = run.find(n -> metaKinds.contains(n.kind) && n.name == IS_VAR_META && n.children.length == 0)?.span;
 		final access: Null<AccessorClause> = clauses[span.from];
 		return metaSpan != null && access != null && access.storageless() && CtorFieldFold.declInitializer(member, shape) == null
-			? { name: name, meta: metaSpan }
-			: null;
+			? { name: name, meta: metaSpan } : null;
 	}
 
 	/** Whether `text` is the whole `@:isVar` metadata as `fix` may delete it — bare, or with an empty argument list. */

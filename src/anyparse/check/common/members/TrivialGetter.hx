@@ -580,8 +580,7 @@ private typedef MemberTables = {
 			// insertion before the getter's `function` keyword (the FnMember span start).
 			final gSpan: Null<Span> = inlineGetter.span;
 			final edit: Null<FixEdit> = gSpan == null
-				? null
-				: plugin.constructs()?.withModifier(ElementSpan.declarationHeadAt(cls, gSpan.from), Inline);
+				? null : plugin.constructs()?.withModifier(ElementSpan.declarationHeadAt(cls, gSpan.from), Inline);
 			return edit == null ? null : [edit];
 		}
 		if (c.selfBacked) return buildSelfBackedFix(cls, source, c.clauseSpan, c.clauseText, c.deletedAccessors, c.metaSpan);
@@ -1157,8 +1156,7 @@ private typedef MemberTables = {
 		final setterSpan: Null<Span> = setter.node.span;
 		if (fieldNode == null || setterSpan == null) return null;
 		final ci: Null<{ stmt: QueryNode, assign: QueryNode, rhsSpan: Span }> = fieldNode.children.length == 0
-			? findMovableCtorInit(cls, trivGet, shape)
-			: null;
+			? findMovableCtorInit(cls, trivGet, shape) : null;
 		final allowStmt: Null<QueryNode> = ci?.stmt;
 		final writes: Null<Array<QueryNode>> = BackingFieldRefs.collectExternalWrites(cls, trivGet, setterSpan, allowStmt, shape);
 		// Too many writes, or a write nested inside a larger expression (unmarkable): keep the

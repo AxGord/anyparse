@@ -173,8 +173,7 @@ final class TriviaEofLowering {
 		whileBodyParts.push(balcExpr);
 		whileBodyParts.push(
 			c.measuredMultiline
-				? (macro final _elem: anyparse.core.Doc = _elemDocs[_si])
-				: (macro final _elem: anyparse.core.Doc = $triviaElemCall)
+				? (macro final _elem: anyparse.core.Doc = _elemDocs[_si]) : (macro final _elem: anyparse.core.Doc = $triviaElemCall)
 		);
 		whileBodyParts.push(macro final _tc: Null<String> = _t.trailingComment);
 		whileBodyParts.push(macro _docs.push(_tc != null ? foldTrailingIntoBodyGroup(_elem, trailingCommentDocVerbatim(_tc, opt)) : _elem));

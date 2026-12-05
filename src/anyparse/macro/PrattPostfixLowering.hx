@@ -316,8 +316,7 @@ final class PrattPostfixLowering {
 		// slot. Declared `null` when this enum has no chain branch so the local stays
 		// in scope for the branch bodies without invoking the helper.
 		final opTrailCapture: Expr = wantOpTrail
-			? macro final _opTrailComment: Null<String> = collectTrailingFull(ctx)
-			: macro final _opTrailComment: Null<String> = null;
+			? macro final _opTrailComment: Null<String> = collectTrailingFull(ctx) : macro final _opTrailComment: Null<String> = null;
 		final postfixWordOps: Array<String> = [ for (op in collectAllOps(node)) if (endsWithWordChar(op)) op ];
 		return buildPostfixLoopExpr(oc, returnCT, coreCall, opTrailCapture, opChain, postfixWordOps);
 	}
@@ -334,8 +333,7 @@ final class PrattPostfixLowering {
 		final isTernary: Bool = branch.annotations[AnnotationKeys.TERNARY_OP] != null;
 		final opText: String = getOperatorText(branch);
 		final precValue: Int = isTernary
-			? (branch.annotations[AnnotationKeys.TERNARY_PREC]: Int)
-			: (branch.annotations[AnnotationKeys.PRATT_PREC]: Int);
+			? (branch.annotations[AnnotationKeys.TERNARY_PREC]: Int) : (branch.annotations[AnnotationKeys.PRATT_PREC]: Int);
 		return if (isTernary) {
 			// Ternary branch: three operands (cond, middle, right).
 			// Both middle and right parse at minPrec=0 (full expression).
@@ -370,8 +368,7 @@ final class PrattPostfixLowering {
 			}
 			final ctorCall: Expr = { expr: ECall(ctorRef, ctorArgs), pos: Context.currentPos() };
 			final thenTrailCapture: Expr = captureTernaryTrail
-				? macro final _thenTrailComment: Null<String> = collectTrailingBeforeSep(ctx)
-				: macro {};
+				? macro final _thenTrailComment: Null<String> = collectTrailingBeforeSep(ctx) : macro {};
 			final clearStashNl: Expr = oc.stashNewlineClearExpr();
 			final leadRun: Expr = macro {
 				final _leadSame: Null<String> = collectTrailingFull(ctx);

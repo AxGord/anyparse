@@ -368,8 +368,7 @@ typedef LintMove = {
 	public static function rejection(tip: Array<String>, base: Array<String>, errLog: String): Outcome {
 		final added: Array<String> = newRejections(tip, base);
 		return added.length == 0
-			? Passed
-			: Failed(GateTree.clip('the oracle rejects ${added.join(', ')}, which the base accepts — $errLog'));
+			? Passed : Failed(GateTree.clip('the oracle rejects ${added.join(', ')}, which the base accepts — $errLog'));
 	}
 
 	/**

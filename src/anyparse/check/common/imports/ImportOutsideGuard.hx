@@ -106,8 +106,7 @@ final class ImportOutsideGuard extends RuleBase {
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return violations.length == 0
-			? []
-			: relocationEdits(source, plugin, new ImportBindings(IndexScope.lazySymbolIndex([], plugin, index), plugin));
+			? [] : relocationEdits(source, plugin, new ImportBindings(IndexScope.lazySymbolIndex([], plugin, index), plugin));
 	}
 
 	/**

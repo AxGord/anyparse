@@ -384,11 +384,9 @@ using Lambda;
 			final hkaIdent: Expr = { expr: EConst(CIdent('_currHeadKindAcrossA$i')), pos: pos };
 			final hkbIdent: Expr = { expr: EConst(CIdent('_currHeadKindAcrossB$i')), pos: pos };
 			final tailAdapterCall: Null<Expr> = info.tailAdapterOptField == null
-				? null
-				: WriterLowering.astPredCallT(info.tailAdapterOptField, [macro _v0]);
+				? null : WriterLowering.astPredCallT(info.tailAdapterOptField, [macro _v0]);
 			final headAdapterCall: Null<Expr> = info.headAdapterOptField == null
-				? null
-				: WriterLowering.astPredCallT(info.headAdapterOptField, [macro _v0]);
+				? null : WriterLowering.astPredCallT(info.headAdapterOptField, [macro _v0]);
 			final tailMatchA: Expr = transitionAdapterMatchExpr(info.tailAdapterOptField, info.matchedCtorNamesA, pos);
 			final tailMatchB: Expr = transitionAdapterMatchExpr(info.tailAdapterOptField, info.matchedCtorNamesB, pos);
 			final headMatchA: Expr = transitionAdapterMatchExpr(info.headAdapterOptField, info.matchedCtorNamesA, pos);

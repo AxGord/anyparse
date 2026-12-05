@@ -167,8 +167,7 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 			final entry: Null<{ file: String, source: String }> = files.find(f -> f.file == file);
 			final bucket: Null<Array<RewriteSite>> = sites[file];
 			final slice: Null<CrossFileEdits> = entry == null || bucket == null
-				? null
-				: AnonTypeDup.rewriteSites(file, entry.source, bucket, known, plugin);
+				? null : AnonTypeDup.rewriteSites(file, entry.source, bucket, known, plugin);
 			if (slice != null) out.push([slice]);
 		}
 		return out;

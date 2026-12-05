@@ -268,8 +268,7 @@ private typedef CallBinding = {
 			final fit: (arg: Int, param: Int) -> ArgumentFit = (a, p) -> {
 				final wanted: Null<String> = s.params[p].type;
 				wanted == null || CallGraphNames.mentionsTypeName(wanted, s.typeParamNames, _typeSyntax)
-					? MayFit
-					: _types.fit(args[a], given[a], wanted, calleeFile, slots[p].optional, edge.from, edge.to);
+					? MayFit : _types.fit(args[a], given[a], wanted, calleeFile, slots[p].optional, edge.from, edge.to);
 			};
 			verdicts.push(ArgumentSlots.compiles(slots, args.length, fit, p -> CallSelection.skipsSafely(s, p)));
 		}

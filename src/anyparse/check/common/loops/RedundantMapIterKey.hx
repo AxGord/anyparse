@@ -127,8 +127,7 @@ private typedef Seams = { var forStmtKind: String; var valueBinderKinds: Array<S
 		final iterable: Null<QueryNode> = NominalTypes.iterationIterable(loop, s.valueBinderKinds);
 		final body: Null<Span> = loop.children[loop.children.length - 1].span;
 		return iterable == null || body == null
-			? ValueIterationProof.KEYED_DECLINE
-			: ValueIterationProof.keyedDecline(reach, file, iterable, body, s.shape);
+			? ValueIterationProof.KEYED_DECLINE : ValueIterationProof.keyedDecline(reach, file, iterable, body, s.shape);
 	}
 
 	/**

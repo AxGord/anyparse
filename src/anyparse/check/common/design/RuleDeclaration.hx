@@ -102,8 +102,7 @@ typedef NamedFields = { final path: String; final fields: Array<String>; }
 		final declaredAbstract: String = abstractName;
 		final declaredListeners: Array<String> = listeners;
 		return declaredListeners.length == 0
-			? null
-			: { eventBase: declaredBase, typeAbstract: declaredAbstract, listenerMethods: declaredListeners };
+			? null : { eventBase: declaredBase, typeAbstract: declaredAbstract, listenerMethods: declaredListeners };
 	}
 
 	/**

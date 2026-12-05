@@ -41,8 +41,7 @@ using StringTools;
 			+ '\textends FetchHelper<GenericContainerEntityXYZ, pkg.inner.bundles.GenericContainerXYZ, { enableExtraOptionXY:Bool }> {}';
 		final actualRaw: String = HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(input), cfg);
 		final actual: String = actualRaw.length > 0 && actualRaw.fastCodeAt(actualRaw.length - 1) == '\n'.code
-			? actualRaw.substr(0, actualRaw.length - 1)
-			: actualRaw;
+			? actualRaw.substr(0, actualRaw.length - 1) : actualRaw;
 		Assert.equals(expected, actual);
 	}
 
@@ -59,8 +58,7 @@ using StringTools;
 			+ '\textends NetSmartEntity<Array<Language>, Array<Language>, Array<Language>, { includeTranslations:Bool }, ErrorResponse> {}';
 		final actualRaw: String = HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(input), cfg);
 		final actual: String = actualRaw.length > 0 && actualRaw.fastCodeAt(actualRaw.length - 1) == '\n'.code
-			? actualRaw.substr(0, actualRaw.length - 1)
-			: actualRaw;
+			? actualRaw.substr(0, actualRaw.length - 1) : actualRaw;
 		Assert.equals(expected, actual);
 	}
 
@@ -69,8 +67,7 @@ using StringTools;
 		final input: String = 'class Foo extends Bar {}';
 		final actualRaw: String = HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(input), opts);
 		final actual: String = actualRaw.length > 0 && actualRaw.fastCodeAt(actualRaw.length - 1) == '\n'.code
-			? actualRaw.substr(0, actualRaw.length - 1)
-			: actualRaw;
+			? actualRaw.substr(0, actualRaw.length - 1) : actualRaw;
 		Assert.equals('class Foo extends Bar {}', actual);
 	}
 

@@ -355,8 +355,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 	): Candidate {
 		final drop: Span = new Span(keyToken.from, valueSpan.from);
 		final kind: ValueIteration = LexicalRegions.commentIntersects(drop.from, drop.to, ctx.regions)
-			? Unprovable
-			: ValueIterationProof.kindOf(iterable, ctx.root, ctx.s.shape, ctx.types(), ctx.index(), ctx.file, ctx.importMap());
+			? Unprovable : ValueIterationProof.kindOf(iterable, ctx.root, ctx.s.shape, ctx.types(), ctx.index(), ctx.file, ctx.importMap());
 		final dropped: (message: String, keyed: Null<KeyedLoop>) -> Candidate = (message, keyed) -> {
 			span: keyToken,
 			message: message,

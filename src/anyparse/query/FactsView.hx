@@ -1078,8 +1078,7 @@ typedef ImplicitMembers = {
 		if (!truth || type == null || node.id.indexOf(NESTED_MARK) < 0 || declared.length != 1) return null;
 		final tree: Null<QueryNode> = g.treeOf(declared[0].file);
 		return tree == null || TypeResolver.enclosingTypeDeclAt(tree, declared[0].span.from)?.name != type
-			? null
-			: typedIn(declared[0].file, type);
+			? null : typedIn(declared[0].file, type);
 	}
 
 	/**
@@ -1332,8 +1331,7 @@ typedef ImplicitMembers = {
 		final whole: Null<String> = soleType(type);
 		// a name several typed types share may still name one type's member (`soleMember`)
 		final sole: Null<String> = whole != null && _table.type(whole)?.fields.exists(f -> f.name == member) == true
-			? whole
-			: soleMember(type, member);
+			? whole : soleMember(type, member);
 		return sole == null ? null : ownerBodies(sole, member);
 	}
 

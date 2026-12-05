@@ -642,8 +642,7 @@ private typedef LocatedFrom = { located: LocateResult, base: Int };
 		label: String, failure: String, slice: String, placed: Array<{ span: Span, text: String }>, oldText: String, kind: String, all: Bool
 	): String {
 		return placed.length == 0 || locate(CanonicalEdit.applyEdits(slice, placed), oldText, kind, '', all).error != null
-			? failure
-			: sequencedMessage(label, failure, slice, oldText, kind);
+			? failure : sequencedMessage(label, failure, slice, oldText, kind);
 	}
 
 	/**

@@ -729,8 +729,7 @@ private typedef PendingEntry = {
 			case Err(message):
 				return Settled(
 					CanonicalEdit.isWriterCanonical(before, plugin, opts)
-						? writerNarrowed(entry, edits, message, plugin, opts, usable, excluded, write, rounds)
-						: SourceNotCanonical
+						? writerNarrowed(entry, edits, message, plugin, opts, usable, excluded, write, rounds) : SourceNotCanonical
 				);
 		};
 		// The candidate exists; WHICH configurations could ever judge it is a separate question,

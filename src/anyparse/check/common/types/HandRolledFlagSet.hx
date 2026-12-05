@@ -219,8 +219,7 @@ final class HandRolledFlagSet extends RuleBase implements ConfigAware implements
 	/** The operands of a `||` chain, left to right. */
 	private static function disjuncts(node: QueryNode, orKind: String): Array<QueryNode> {
 		return node.kind != orKind || node.children.length != 2
-			? [node]
-			: disjuncts(node.children[0], orKind).concat(disjuncts(node.children[1], orKind));
+			? [node] : disjuncts(node.children[0], orKind).concat(disjuncts(node.children[1], orKind));
 	}
 
 	/** The values a chain's equalities name, or null unless every operand compares the same subject with a value. */

@@ -306,8 +306,7 @@ final class FixTextSyntax extends RuleBase implements ConfigAware implements Def
 			final callee: QueryNode = expr.children[0];
 			final name: Null<String> = callee.name;
 			return calls && callee.kind == seams.shape.identKind && name != null && scan.helpers.exists(name)
-				? { helper: name, spelled: name }
-				: null;
+				? { helper: name, spelled: name } : null;
 		}
 		if (expr.kind == seams.shape.identKind) {
 			final name: Null<String> = expr.name;

@@ -251,8 +251,7 @@ using Lambda;
 	public static function unknownCommandLines(name: String): Array<String> {
 		final hints: Array<String> = nearest(name);
 		final head: String = hints.length == 0
-			? 'apq: unknown subcommand "$name"\n'
-			: 'apq: unknown subcommand "$name" — did you mean: ${hints.join(', ')}?\n';
+			? 'apq: unknown subcommand "$name"\n' : 'apq: unknown subcommand "$name" — did you mean: ${hints.join(', ')}?\n';
 		return [
 			head,
 			'apq: run `apq --help` for all ${commands().length} commands, or `apq <command> --help` for one\n'

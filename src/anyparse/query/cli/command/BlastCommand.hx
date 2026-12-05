@@ -343,8 +343,7 @@ using Lambda;
 		final defaultCap: Int = showAll ? -1 : HEUR_DEFAULT_CAP;
 		final effectiveLimit: Int = limit >= 0 ? limit : defaultCap;
 		final capped: Array<{ loc: String, line: String }> = effectiveLimit >= 0 && heur.length > effectiveLimit
-			? heur.slice(0, effectiveLimit)
-			: heur;
+			? heur.slice(0, effectiveLimit) : heur;
 		final hint: String = capped.length < heur.length ? (limit >= 0 ? '' : ' — pass --all to show all, --limit N for explicit cap') : '';
 		CliIo.sysPrint(
 			'# heuristic field-access (member-name superset of "$typeName" — VERIFY each; '

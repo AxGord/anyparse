@@ -210,8 +210,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 		if (Date.now().getTime() - taken >= LOCK_TTL_MS) return null;
 		final owner: String = File.getContent(lock).trim().substr('holder '.length);
 		return holder != null && owner == holder
-			? null
-			: Refused('another recon of this line runs (holder $owner, lock younger than an hour); lock: $lock');
+			? null : Refused('another recon of this line runs (holder $owner, lock younger than an hour); lock: $lock');
 	}
 
 	private static function previousHead(facts: String): Null<String> {
@@ -243,8 +242,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 		final format: String = '--format=%h %ad %s';
 		final run: Result = cmd('git -C $tree log $range --date=short $format -- $paths').run();
 		return run.ok
-			? [ for (row in run.lines()) if (row != '') row.length > SUBJECT_CHARS ? '${row.substr(0, SUBJECT_CHARS)}...' : row ]
-			: null;
+			? [ for (row in run.lines()) if (row != '') row.length > SUBJECT_CHARS ? '${row.substr(0, SUBJECT_CHARS)}...' : row ] : null;
 	}
 
 	private static function body(
@@ -376,8 +374,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 	/** `text` as far as the facts keep it: the recon reads the whole line in the queue. */
 	private static function cut(text: String): String {
 		return text.length > TEXT_CHARS
-			? '${text.substr(0, TEXT_CHARS)} ... (cut at $TEXT_CHARS characters; the queue line has the rest)'
-			: text;
+			? '${text.substr(0, TEXT_CHARS)} ... (cut at $TEXT_CHARS characters; the queue line has the rest)' : text;
 	}
 
 }

@@ -299,8 +299,7 @@ private typedef ModifierRun = {
 			// unexpected span simply produces no edit.
 			if (source.substring(span.from, span.from + FINAL_KEYWORD.length) == FINAL_KEYWORD) {
 				final edit: Null<FixEdit> = tree == null
-					? null
-					: constructs?.withModifier(ElementSpan.declarationHeadAt(tree, span.from), Inline);
+					? null : constructs?.withModifier(ElementSpan.declarationHeadAt(tree, span.from), Inline);
 				if (edit != null) edits.push(edit);
 			} else if (source.substring(span.from, span.from + VAR_KEYWORD.length) == VAR_KEYWORD) {
 				edits.push({ span: new Span(span.from, span.from + VAR_KEYWORD.length), text: FINAL_KEYWORD });

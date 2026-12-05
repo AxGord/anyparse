@@ -460,8 +460,7 @@ typedef ImportGroups = { final edits: Array<GroupedImportEdit>; final groupOf: (
 		final root: Null<QueryNode> = _root;
 		final plugin: Null<GrammarPlugin> = _plugin;
 		final out: Map<String, Array<Span>> = source != null && root != null && plugin != null
-			? typeParamScopesOf(source, root, plugin)
-			: [];
+			? typeParamScopesOf(source, root, plugin) : [];
 		_typeParamScopes = out;
 		return out;
 	}

@@ -432,8 +432,7 @@ private enum Verdict {
 		if (callSpan == null) return null;
 		final enclosing: Null<String> = TypeResolver.enclosingTypeName(ctx.tree, callSpan);
 		return enclosing == null
-			? null
-			: chainLookup(ctx, idx, idx.resolveTypeRefsFrom(enclosing, ctx.file), name, argIndex, argCount, [], 0);
+			? null : chainLookup(ctx, idx, idx.resolveTypeRefsFrom(enclosing, ctx.file), name, argIndex, argCount, [], 0);
 	}
 
 	/** Expected-type resolution for a `recv.member(…)` callee: `this`, a typed value receiver, a static / dotted type path. */
@@ -449,15 +448,13 @@ private enum Verdict {
 				if (callSpan == null) return null;
 				final enclosing: Null<String> = TypeResolver.enclosingTypeName(ctx.tree, callSpan);
 				return enclosing == null
-					? null
-					: chainLookup(ctx, idx, idx.resolveTypeRefsFrom(enclosing, ctx.file), member, argIndex, argCount, [], 0);
+					? null : chainLookup(ctx, idx, idx.resolveTypeRefsFrom(enclosing, ctx.file), member, argIndex, argCount, [], 0);
 			}
 			final typeSrc: Null<String> = TypeResolver.identDeclaredTypeSource(recv, ctx.shape, ctx.tree, ctx.typeSources, false);
 			if (typeSrc != null) {
 				final nominal: Null<String> = NominalTypes.outerPathOf(typeSrc, [NULL_WRAPPER], ctx.plugin.typeSyntax);
 				return nominal == null
-					? null
-					: chainLookup(ctx, idx, idx.resolveTypeRefsFrom(nominal, ctx.file), member, argIndex, argCount, [], 0);
+					? null : chainLookup(ctx, idx, idx.resolveTypeRefsFrom(nominal, ctx.file), member, argIndex, argCount, [], 0);
 			}
 			final recvName: Null<String> = recv.name;
 			final recvSpan: Null<Span> = recv.span;

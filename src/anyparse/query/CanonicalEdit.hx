@@ -410,8 +410,7 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 			final eol: Int = source.indexOf('\n', j);
 			final owner: String = (eol < 0 ? source.substring(j) : source.substring(j, eol)).trim();
 			final shown: String = owner.length <= SourceText.REGION_EXCERPT_CHARS
-				? owner
-				: '${owner.substr(0, SourceText.REGION_EXCERPT_CHARS)}…';
+				? owner : '${owner.substr(0, SourceText.REGION_EXCERPT_CHARS)}…';
 			return 'the insert would land between a doc comment and "$shown", the declaration it documents, so the doc would '
 				+ 'document the insert instead — anchor it on the doc\'s own opener, or on the previous sibling.';
 		}

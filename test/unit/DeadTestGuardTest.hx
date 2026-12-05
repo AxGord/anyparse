@@ -164,8 +164,7 @@ private typedef UnprovenGuard = { final line: Int; final text: String; };
 				// discriminates the two with `takesCondition`; conflating them here would let a
 				// line-wrapped dead guard through, so an undelimited condition is unproven.
 				final live: Null<Bool> = condition == null
-					? null
-					: CondRegionLiveness.evaluate(source.substring(condition.from, condition.to), shape, defines);
+					? null : CondRegionLiveness.evaluate(source.substring(condition.from, condition.to), shape, defines);
 				if (live != true)
 					unproven.push({
 						line: new Span(directive.span.from, directive.span.from).lineCol(source).line,

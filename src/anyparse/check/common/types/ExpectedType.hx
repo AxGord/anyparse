@@ -451,8 +451,7 @@ typedef WalkKinds = {
 		if ((shape.underlyingThisTypeKinds ?? []).contains(enclosingContainer.kind)) return null;
 		final receiver: QueryNode = target.children[0];
 		return receiver.kind == shape.identKind && receiver.name == self
-			? ownFieldAnnotation(enclosingContainer, fieldName, shape, types.declaredTypeSources)
-			: null;
+			? ownFieldAnnotation(enclosingContainer, fieldName, shape, types.declaredTypeSources) : null;
 	}
 
 	/**

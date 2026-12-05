@@ -212,8 +212,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 		final collected: Array<Fallback> = [];
 		collect(tree, ElementSpan.lazyRegions(source, plugin), s, [], collected);
 		final found: Array<Fallback> = collected.exists(f -> f.call != null)
-			? bound(collected, tree, source, file, plugin, index, s)
-			: collected;
+			? bound(collected, tree, source, file, plugin, index, s) : collected;
 		if (!found.exists(f -> f.refusal == null)) return found;
 		final plainRead: QueryNode -> Bool = PlainReadProof.prover(tree, source, file, plugin, index);
 		final resolved: Null<SymbolIndex> = index();
@@ -347,8 +346,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 		final module: Null<String> = owner.kind == s.identKind ? owner.name : null;
 		final argument: Null<QueryNode> = call.children.length < 2 ? null : call.children[1];
 		return module == null || argument == null || s.answers[module]?.exists(method) != true
-			? null
-			: callFallback(call, argument, method, argument, module, regions, s);
+			? null : callFallback(call, argument, method, argument, module, regions, s);
 	}
 
 	/**

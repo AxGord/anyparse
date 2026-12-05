@@ -104,8 +104,7 @@ typedef SafeFixStep = { final base: String; final groups: Array<RuleEdits>; };
 	public function keptEdits(culprit: SafeCulprit): Int {
 		final first: Null<SafeFixStep> = firstStep(culprit.file);
 		return first == null
-			? 0
-			: LintFixDriver.contributedEdits([ for (group in first.groups) if (culprit.keptRules.contains(group.rule)) group ]).length;
+			? 0 : LintFixDriver.contributedEdits([ for (group in first.groups) if (culprit.keptRules.contains(group.rule)) group ]).length;
 	}
 
 	/**

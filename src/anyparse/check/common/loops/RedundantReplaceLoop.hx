@@ -542,13 +542,11 @@ private typedef Classification = {
 			if (leftCall != null && isNegativeOneLiteral(right, source, s)) return { receiver: leftCall.recv, search: left.children[1] };
 			final rightCall: Null<MethodCall> = indexOfCallParts(right, s);
 			return rightCall != null && isNegativeOneLiteral(left, source, s)
-				? { receiver: rightCall.recv, search: right.children[1] }
-				: null;
+				? { receiver: rightCall.recv, search: right.children[1] } : null;
 		}
 		final call: Null<MethodCall> = methodCallParts(cond, s);
 		return call != null && call.method == CONTAINS_METHOD && NodeShape.hasOneArgCallShape(cond)
-			? { receiver: call.recv, search: cond.children[1] }
-			: null;
+			? { receiver: call.recv, search: cond.children[1] } : null;
 	}
 
 	/**
@@ -567,8 +565,7 @@ private typedef Classification = {
 		if (node.kind != s.identKind || fns.length == 0) return null;
 		final bindingFrom: Null<Int> = TypeResolver.identBindingFrom(node, root, s.shape);
 		return bindingFrom == null || !isParameterOfAny(fns, bindingFrom, s)
-			? null
-			: { literal: null, paramBindingFrom: bindingFrom, src: src };
+			? null : { literal: null, paramBindingFrom: bindingFrom, src: src };
 	}
 
 	/**
@@ -720,8 +717,7 @@ private typedef Classification = {
 		final callee: QueryNode = node.children[0];
 		final method: Null<String> = callee.name;
 		return callee.kind != s.fieldAccessKind || method == null || callee.children.length != 1
-			? null
-			: { recv: callee.children[0], method: method };
+			? null : { recv: callee.children[0], method: method };
 	}
 
 	/** `x.indexOf(S)` destructured into its receiver, or null when `node` is not exactly that one-argument call. */

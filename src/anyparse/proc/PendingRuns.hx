@@ -156,8 +156,7 @@ import haxe.io.Path;
 		forget();
 		final answer: Null<Array<ProcessRun>> = text == null ? null : ProcessSpawn.runsOf(text);
 		return answer != null && answer.length == _jobs.length
-			? answer
-			: ProcessSpawn.unanswered(_jobs.length, 'the background process driver ended without an answer', '', false);
+			? answer : ProcessSpawn.unanswered(_jobs.length, 'the background process driver ended without an answer', '', false);
 	}
 
 	/** Delete the batch's directory and what is left in it. */

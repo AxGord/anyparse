@@ -187,8 +187,7 @@ private typedef ParamReads = {
 		// A parameter the source declared nullable, or one a read compares with null, must keep
 		// admitting it; every other one takes the ascribed type verbatim.
 		final declared: Null<String> = subject.wrapped || pinned.nullCompared
-			? wrappedNullable(written, shape, symbols.typeSyntax)
-			: written;
+			? wrappedNullable(written, shape, symbols.typeSyntax) : written;
 		if (declared == null) return null;
 		// Re-bind to a non-null local — Strict null-safety takes a struct literal's field type from
 		// the declared type, not the narrowed one.

@@ -114,8 +114,7 @@ typedef TypedFactsStored = { var digest: String; var ridden: TypedFactsRidden; }
 		final walks: Map<String, Map<String, String>> = [];
 		return [ for (oracle in oracles) {
 			final scan: Null<OracleScan> = oracle.unavailable == null && oracle.raced == null
-				? OracleCache.scanned(oracle.hxml, oracle.dir, oracle.defines, contents, walks)
-				: null;
+				? OracleCache.scanned(oracle.hxml, oracle.dir, oracle.defines, contents, walks) : null;
 			scan == null
 				? null
 				: {

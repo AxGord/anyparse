@@ -360,8 +360,7 @@ typedef GenerationGroup = {
 		if (generate == null) return oracle;
 		final failure: Null<String> = run.failures[keyOf(generate)];
 		final dir: Null<String> = generate.probeDir && failure == null
-			? OracleDeclaration.compileDir(oracle.hxml, generate.root)
-			: oracle.dir;
+			? OracleDeclaration.compileDir(oracle.hxml, generate.root) : oracle.dir;
 		final out: OracleConfig = {
 			hxml: oracle.hxml,
 			dir: dir,

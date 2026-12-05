@@ -296,8 +296,7 @@ private typedef Match = { var keySpan: Span; var editSpan: Span; var text: Strin
 		final prefix: Null<{ text: String, keptTo: Int }> = TryExpressionShape.declPrefix(declSpan, init, source);
 		final valueSrc: Null<String> = TryExpressionShape.slice(source, parts.value);
 		return termText == null || prefix == null || valueSrc == null
-			? null
-			: rebuild(declSpan, guardSpan, prefix, valueSrc, parts, termSpan, termText, source, comments);
+			? null : rebuild(declSpan, guardSpan, prefix, valueSrc, parts, termSpan, termText, source, comments);
 	}
 
 	/**

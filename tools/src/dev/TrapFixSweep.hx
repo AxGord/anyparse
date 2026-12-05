@@ -158,8 +158,7 @@ typedef SweptProbe = {
 		final before: Null<Result> = raw.ok && formatted.ok ? cmd('haxe -cp . -main $main --interp').at(dir.path).run() : null;
 		final formatKept: Bool = !formatted.ok || (before != null && before.ok && printed(before.out) == printed(raw.out));
 		final fix: Null<Result> = raw.ok && formatted.ok && formatKept
-			? cmd('node $engine lint . --lang haxe $ruleArgs --fix').at(dir.path).run()
-			: null;
+			? cmd('node $engine lint . --lang haxe $ruleArgs --fix').at(dir.path).run() : null;
 		final after: Null<Result> = fix != null && fix.ok ? cmd('haxe -cp . -main $main --interp').at(dir.path).run() : null;
 		dir.dispose();
 		final transcript: String = fix == null ? '' : '${fix.out}${fix.err}';

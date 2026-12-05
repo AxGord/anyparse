@@ -560,8 +560,7 @@ private typedef Emit = {
 		// ALWAYS march-gated: anything this arm claims beyond what `prefer-ternary-return` already
 		// marched is a CHANGED fixed point.
 		return from == null || to == null
-			? null
-			: matchChain(chain, kids.slice(at, at + chain.branches.length), new Span(from.from, to.to), source, comments, s, true);
+			? null : matchChain(chain, kids.slice(at, at + chain.branches.length), new Span(from.from, to.to), source, comments, s, true);
 	}
 
 	/**

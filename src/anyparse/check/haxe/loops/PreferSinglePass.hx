@@ -245,8 +245,7 @@ private typedef Seams = {
 			case MapMap:
 				final roots: Array<String> = MemberKinds.parenFreeRootKinds(shape);
 				final through: Null<String> = InlineMethod.countIdentExprNamed(q.body, q.binder, shape) == 1
-					? InlineMethod.substituteTexts(source, q.body, [q.binder], [InlineMethod.argText(source, p.body, roots)], shape)
-					: null;
+					? InlineMethod.substituteTexts(source, q.body, [q.binder], [InlineMethod.argText(source, p.body, roots)], shape) : null;
 				through == null ? Keep(DECLINE_RESULT_READS) : Rewrite('$receiver.map(${p.binder} -> $through)');
 			case FilterFilter:
 				final andText: Null<String> = s.andText;

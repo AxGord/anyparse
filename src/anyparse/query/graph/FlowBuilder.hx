@@ -364,8 +364,7 @@ private typedef FlowLoop = {
 	private function conditionText(n: QueryNode): String {
 		final text: String = limit(textOf(n));
 		return n.kind == _shape.parenKind && text.charAt(0) == '(' && text.charAt(text.length - 1) == ')'
-			? text.substring(1, text.length - 1)
-			: text;
+			? text.substring(1, text.length - 1) : text;
 	}
 
 	/** `[from, to)` of the source without the comments inside it. */

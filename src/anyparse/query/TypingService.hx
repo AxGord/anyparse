@@ -403,8 +403,7 @@ typedef TypingHost<T, C> = {
 		if (core == null || operands.contains(null)) return null;
 		if ((shape.booleanOperatorKinds ?? []).contains(kind) || kind == shape.notKind) return core.boolean;
 		return (shape.arithmeticKinds ?? []).contains(kind) || kind == shape.negationKind
-			? coreArithmeticType(kind, operands, core, shape)
-			: null;
+			? coreArithmeticType(kind, operands, core, shape) : null;
 	}
 
 	/**

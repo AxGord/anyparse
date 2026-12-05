@@ -457,8 +457,7 @@ private typedef Rewrite = {
 			rewrite.module.newSource, rewrite.module.newTree, rewrite.target, condition, rewrite.plugin
 		);
 		return located != null && splices(rewrite.module.newSource, located, 'false', rewrite.plugin)
-			? { find: condition, replace: 'false', reaimed: true }
-			: null;
+			? { find: condition, replace: 'false', reaimed: true } : null;
 	}
 
 	/**

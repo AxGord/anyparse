@@ -496,8 +496,7 @@ final class WriterLoweringSupport {
 	 */
 	private static function regionPadSlotExpr(siblingPad: Null<Array<String>>, leads: Expr, broken: Expr, glued: Expr): Expr {
 		return siblingPad == null
-			? macro ($leads ? $broken : $glued)
-			: macro ${hookFn(siblingPad[0])}(${optFieldAccess(siblingPad[1])}, $leads, $broken, $glued);
+			? macro ($leads ? $broken : $glued) : macro ${hookFn(siblingPad[0])}(${optFieldAccess(siblingPad[1])}, $leads, $broken, $glued);
 	}
 
 	/**

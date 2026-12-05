@@ -297,8 +297,7 @@ typedef Grown = { var unit: UnitValue; var leafCount: Int; var span: Span; }
 		final kept: Array<Span> = value.kept.copy();
 		kept.push(new Span(declSpan.from, prefix.keptTo));
 		return IfExpressionChain.droppedComment(region, kept, comments)
-			? null
-			: { declSpan: declSpan, editSpan: region, text: '${prefix.text} = ${value.text};' };
+			? null : { declSpan: declSpan, editSpan: region, text: '${prefix.text} = ${value.text};' };
 	}
 
 	/**

@@ -78,8 +78,7 @@ using StringTools;
 		final content: Null<String> = _content;
 		final fingerprint: Null<String> = content == null || words.length == 0 ? null : _fingerprint(words[0]);
 		final key: Null<String> = content == null || fingerprint == null
-			? null
-			: ContentHash.md5([content, fingerprint].concat(words).join('\n'));
+			? null : ContentHash.md5([content, fingerprint].concat(words).join('\n'));
 		_keys[line] = key;
 		return key;
 	}

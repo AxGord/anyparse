@@ -273,8 +273,7 @@ typedef CalleeParams = {
 		if (_identKinds.contains(callee.kind)) return localCallTier(callee);
 		final name: Null<String> = callee.name;
 		return name == null || callee.kind != _shape.fieldAccessKind || callee.children.length != 1
-			? Unknown
-			: memberTier(callee.children[0], name, true);
+			? Unknown : memberTier(callee.children[0], name, true);
 	}
 
 	/**
@@ -501,8 +500,7 @@ typedef CalleeParams = {
 		final fi: Null<FileInfo> = _index.fileInfo(_file);
 		final declared: Null<HostedMembers> = fi == null ? null : _index.typing.extensions.binding(fi, owner, method);
 		return declared == null || declared.host.type.typeParamArity != declared.host.type.typeParamNames.length
-			? Unknown
-			: boundMembers(declared.members, declared.host, true);
+			? Unknown : boundMembers(declared.members, declared.host, true);
 	}
 
 	/**
@@ -523,8 +521,7 @@ typedef CalleeParams = {
 			|| t.hasBuild || t.hasAutoBuild || t.guarded
 			|| !_index.typing.members.declarationFreeOfExtensionTypes(owner)
 			|| _index.typing.extensions.maySupply(fi, name)
-			? Unknown
-			: boundMembers(resolvers, owner, true);
+			? Unknown : boundMembers(resolvers, owner, true);
 	}
 
 	/** What the type `written` binds to where it is written (`Located`): a type parameter the call binds read as what binds it. */

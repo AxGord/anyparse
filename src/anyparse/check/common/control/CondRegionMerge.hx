@@ -240,8 +240,7 @@ private typedef MergeShape = {
 		final gap: String = source.substring(closeLineTo, openLineFrom);
 		final indent: String = source.substring(closeLineFrom, closeFrom);
 		final replacement: String = merge.complements
-			? '$indent$elseKeyword${lineTerminator(source, closeLineTo)}${withoutBlankLines(gap)}'
-			: gap;
+			? '$indent$elseKeyword${lineTerminator(source, closeLineTo)}${withoutBlankLines(gap)}' : gap;
 		final note: String = tailsClean ? '' : ' (comment in the merged span - merge by hand)';
 		return {
 			boundary: new Span(closeFrom, openTo),

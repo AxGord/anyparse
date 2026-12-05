@@ -589,8 +589,7 @@ private typedef Use = {
 		if (!gapAdmits(source, ctx.regions, declName, declSpan, forSpan, gapped)) return null;
 		final annotation: Null<String> = CtorFieldFold.declaredTypeAnnotation(source, decl);
 		final element: Null<String> = annotation == null
-			? null
-			: NominalTypes.elementTypeSourceOf(annotation, s.elementTypeParams, [], s.typeSyntax);
+			? null : NominalTypes.elementTypeSourceOf(annotation, s.elementTypeParams, [], s.typeSyntax);
 		final acc: ComprehensionAcc = {
 			checks: [],
 			hoisted: [],
@@ -700,18 +699,15 @@ private typedef Use = {
 		if (node.kind == s.forStmtKind) {
 			final operands: Array<QueryNode> = BinderScan.loopOperands(node, s.valueBinderKinds);
 			return LoopScan.hasForShape(operands)
-				? buildHeaderLayer(node, LoopScan.forHead(operands), LoopScan.forBody(operands), name, ctx, acc)
-				: null;
+				? buildHeaderLayer(node, LoopScan.forHead(operands), LoopScan.forBody(operands), name, ctx, acc) : null;
 		}
 		if (node.kind == s.whileStmtKind)
 			return LoopScan.hasWhileShape(node) && acc.keyed == null
-				? buildHeaderLayer(node, LoopScan.whileCondition(node), LoopScan.whileBody(node), name, ctx, acc)
-				: null;
+				? buildHeaderLayer(node, LoopScan.whileCondition(node), LoopScan.whileBody(node), name, ctx, acc) : null;
 		if (node.kind == s.blockStmtKind) return buildBlock(node, name, ctx, acc);
 		if (s.ifKinds.contains(node.kind))
 			return BranchChain.hasElse(node)
-				? null
-				: buildHeaderLayer(node, BranchChain.condOf(node), BranchChain.thenOf(node), name, ctx, acc);
+				? null : buildHeaderLayer(node, BranchChain.condOf(node), BranchChain.thenOf(node), name, ctx, acc);
 		if (acc.keyed != null) return ComprehensionFills.keyedPair(node, name, ctx, acc);
 		final arg: Null<QueryNode> = pushArgument(node, name, ctx, acc);
 		if (arg == null) return null;

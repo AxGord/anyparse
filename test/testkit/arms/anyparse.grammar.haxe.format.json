@@ -363,16 +363,16 @@
 			"name": "M-ARROW-COLON-ABSENT-TIGHT",
 			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
 			"method": "applyWhitespaceOperatorPolicies",
-			"find": "(section.arrowParamColonPolicy)\n\t\t\t: opt.typeHintColon",
-			"replace": "(section.arrowParamColonPolicy)\n\t\t\t: WhitespacePolicy.None",
+			"find": "(section.arrowParamColonPolicy) : opt.typeHintColon",
+			"replace": "(section.arrowParamColonPolicy) : WhitespacePolicy.None",
 			"note": "an absent whitespace.arrowParamColonPolicy keeps the function-type parameter colon tight instead of following typeHintColonPolicy"
 		},
 		{
 			"name": "M-CONSTRAINT-COLON-ABSENT-TIGHT",
 			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
 			"method": "applyWhitespaceOperatorPolicies",
-			"find": "(section.typeParamConstraintColonPolicy)\n\t\t\t: opt.typeHintColon",
-			"replace": "(section.typeParamConstraintColonPolicy)\n\t\t\t: WhitespacePolicy.None",
+			"find": "(section.typeParamConstraintColonPolicy) : opt.typeHintColon",
+			"replace": "(section.typeParamConstraintColonPolicy) : WhitespacePolicy.None",
 			"note": "an absent whitespace.typeParamConstraintColonPolicy keeps the type-parameter constraint colon tight instead of following typeHintColonPolicy"
 		},
 		{

@@ -301,8 +301,7 @@ private typedef MovedScan = {
 		final moved: Null<MovedMember> = prep.moved.find(m -> m.span.from == group.member.span?.from);
 		if (moved != null)
 			return moved.isStatic
-				? null
-				: callRewrite(edits, indexes, prep.srcFile, hit.span.from, moved, hit.interpolated, false, edits.param, true, calls);
+				? null : callRewrite(edits, indexes, prep.srcFile, hit.span.from, moved, hit.interpolated, false, edits.param, true, calls);
 		final isStatic: Bool = group.modifiers.exists(mod -> mod.kind == 'Static');
 		if (!group.modifiers.exists(mod -> mod.kind == 'Public')) grantFor(edits, hit.span.from);
 		final owner: String = isStatic ? prep.srcTypeName : edits.param;

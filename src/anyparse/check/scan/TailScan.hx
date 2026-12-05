@@ -253,8 +253,7 @@ typedef ElseEnds = { final last: Int; final chainEnd: Span; final beforeElse: Sp
 	 */
 	public static function declaredNode(stmt: QueryNode, seams: TailSeams): Null<QueryNode> {
 		return seams.fnDeclKinds.contains(stmt.kind)
-			? stmt
-			: BinderScan.topLevelDeclaredNode(stmt, seams.localDeclKinds, seams.localDeclExprKinds, seams.metaKinds);
+			? stmt : BinderScan.topLevelDeclaredNode(stmt, seams.localDeclKinds, seams.localDeclExprKinds, seams.metaKinds);
 	}
 
 	/**

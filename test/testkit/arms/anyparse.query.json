@@ -1008,8 +1008,8 @@
 			"name": "M-CUT-DOC-KEPT-BY-ANY-PREFIX",
 			"type": "anyparse.query.ElementSpan",
 			"method": "elementCut",
-			"find": "\tfinal inStatements: Bool = parent != null && (shape.positionScopedKinds ?? []).contains(parent.kind);\n\t\tfinal own: Span = withDoc && !isAnnotationElement(node) ? noteExtendedSpan(source, group, regionsOf, inStatements) : group;\n\t\t// A member's lone `//` section heading goes with the section when this deletion empties it.\n\t\tfinal lead: Span = withDoc && parent != null && !inStatements && (shape.memberDeclKinds ?? []).contains(node.kind)\n\t\t\t? sectionHeadedSpan(source, own, node, parent, deleting, SourceComments.collectCommentTokens(regionsOf()))\n\t\t\t: own;",
-			"replace": "\tfinal inStatements: Bool = parent != null && (shape.positionScopedKinds ?? []).contains(parent.kind);\n\t\tfinal own: Span = withDoc && !isDeclPrefixSibling(node) ? noteExtendedSpan(source, group, regionsOf, inStatements) : group;\n\t\t// A member's lone `//` section heading goes with the section when this deletion empties it.\n\t\tfinal lead: Span = withDoc && parent != null && !inStatements && (shape.memberDeclKinds ?? []).contains(node.kind)\n\t\t\t? sectionHeadedSpan(source, own, node, parent, deleting, SourceComments.collectCommentTokens(regionsOf()))\n\t\t\t: own;",
+			"find": "\tfinal inStatements: Bool = parent != null && (shape.positionScopedKinds ?? []).contains(parent.kind);\n\t\tfinal own: Span = withDoc && !isAnnotationElement(node) ? noteExtendedSpan(source, group, regionsOf, inStatements) : group;\n\t\t// A member's lone `//` section heading goes with the section when this deletion empties it.\n\t\tfinal lead: Span = withDoc && parent != null && !inStatements && (shape.memberDeclKinds ?? []).contains(node.kind)\n\t\t\t? sectionHeadedSpan(source, own, node, parent, deleting, SourceComments.collectCommentTokens(regionsOf())) : own;",
+			"replace": "\tfinal inStatements: Bool = parent != null && (shape.positionScopedKinds ?? []).contains(parent.kind);\n\t\tfinal own: Span = withDoc && !isDeclPrefixSibling(node) ? noteExtendedSpan(source, group, regionsOf, inStatements) : group;\n\t\t// A member's lone `//` section heading goes with the section when this deletion empties it.\n\t\tfinal lead: Span = withDoc && parent != null && !inStatements && (shape.memberDeclKinds ?? []).contains(node.kind)\n\t\t\t? sectionHeadedSpan(source, own, node, parent, deleting, SourceComments.collectCommentTokens(regionsOf())) : own;",
 			"note": "the doc exception widens from annotations to every declaration prefix sibling, so a cursor on a bare modifier removes the member and leaves its doc block behind to document the next one"
 		},
 		{
@@ -2577,7 +2577,7 @@
 			"method": "collect",
 			"find": [
 				"if (currentType == null || !g._facts.abstracts.exists(currentType)) return currentType;",
-				"final underlying: Null<String> = g._facts.abstracts[currentType];\n\t\t\treturn underlying == null || g.types.generics.declaresTypeParam(currentType, underlying)\n\t\t\t\t? underlying\n\t\t\t\t: g.types.resolveAlias(g.types.imports.typeOf(file, underlying));"
+				"final underlying: Null<String> = g._facts.abstracts[currentType];\n\t\t\treturn underlying == null || g.types.generics.declaresTypeParam(currentType, underlying)\n\t\t\t\t? underlying : g.types.resolveAlias(g.types.imports.typeOf(file, underlying));"
 			],
 			"replace": [
 				"return currentType;",
@@ -8334,8 +8334,8 @@
 			"name": "M-FACTS-NESTED-OWNER-NONE",
 			"type": "anyparse.query.FactsView",
 			"method": "nestedOwner",
-			"find": "\t: typedIn(declared[0].file, type);",
-			"replace": "\t: null;",
+			"find": " : typedIn(declared[0].file, type);",
+			"replace": " : null;",
 			"note": "(precision) a function nested in a type of a shared name is never its file's type's code: entered by its name alone, it stays Ambiguous"
 		},
 		{
@@ -12209,7 +12209,7 @@
 			"name": "M-UNIFY-SELF-OPEN",
 			"type": "anyparse.query.Unification",
 			"method": "unifies",
-			"find": "AncestorTable.same(given, wanted) && given.type.typeParamArity == 0\n\t\t\t\t\t? Fits\n\t\t\t\t\t: ",
+			"find": "AncestorTable.same(given, wanted) && given.type.typeParamArity == 0\n\t\t\t\t\t? Fits : ",
 			"replace": "",
 			"note": "a declaration the cast graph reads as no end (an anonymous structure) is undecided against itself, though `unify` starts with `a == b`"
 		},

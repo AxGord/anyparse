@@ -599,8 +599,7 @@ typedef MemberSeams = {
 	 */
 	private static function forwardedArgsOf(meta: QueryNode, shape: RefShape, pending: Null<Array<String>>): Null<Array<String>> {
 		return meta.name != shape.forwardingDeclMetaName || meta.children.length == 0
-			? pending
-			: [ for (c in meta.children) if (c.name != null) c.name ?? '' ];
+			? pending : [ for (c in meta.children) if (c.name != null) c.name ?? '' ];
 	}
 
 	/**

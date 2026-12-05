@@ -74,8 +74,7 @@ using Lambda;
 			DeclarationKey.ofPair(given, wanted),
 			() ->
 				AncestorTable.same(given, wanted) && given.type.typeParamArity == 0
-					? Fits
-					: unifyEnds(_casts.declEnd(given), _casts.declEnd(wanted), true, [])
+					? Fits : unifyEnds(_casts.declEnd(given), _casts.declEnd(wanted), true, [])
 		);
 	}
 
@@ -153,11 +152,9 @@ using Lambda;
 		if (stack.contains(key)) return MayFit;
 		stack.push(key);
 		final outward: ArgumentFit = _casts.isAbstract(given)
-			? throughClauses(given, allowCast, b -> b.to, (b, t) -> unifyEnds(t, wanted, nextCast(b, allowCast), stack))
-			: Misfits;
+			? throughClauses(given, allowCast, b -> b.to, (b, t) -> unifyEnds(t, wanted, nextCast(b, allowCast), stack)) : Misfits;
 		final inward: ArgumentFit = _casts.isAbstract(wanted)
-			? throughClauses(wanted, allowCast, b -> b.from, (b, t) -> unifyEnds(given, t, nextCast(b, allowCast), stack))
-			: Misfits;
+			? throughClauses(wanted, allowCast, b -> b.from, (b, t) -> unifyEnds(given, t, nextCast(b, allowCast), stack)) : Misfits;
 		stack.pop();
 		return either(outward, inward);
 	}

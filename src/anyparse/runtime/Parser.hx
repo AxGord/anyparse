@@ -225,8 +225,7 @@ import anyparse.runtime.MemoEntry.MemoExit;
 	public function takeStashedComments(mark: Int): Array<String> {
 		final pending: Null<PendingTrivia> = pendingTrivia;
 		return pending == null || pending.leadingComments.length <= mark
-			? []
-			: pending.leadingComments.splice(mark, pending.leadingComments.length - mark);
+			? [] : pending.leadingComments.splice(mark, pending.leadingComments.length - mark);
 	}
 
 	/** The run of whitespace ending at `at` holds a line break: the token at `at` starts its own source line. */

@@ -545,8 +545,7 @@ typedef LoopFileScan = {
 	/** The receiver path of a plain `<path>.<member>` read, or null when `node` is not one. */
 	public static function memberReadPath(node: QueryNode, member: String, s: LoopSeams): Null<Array<String>> {
 		return node.kind != s.fieldAccessKind || node.name != member || !NodeShape.hasFieldAccessShape(node)
-			? null
-			: NominalTypes.pathOf(node.children[0], s.identKind, s.fieldAccessKind);
+			? null : NominalTypes.pathOf(node.children[0], s.identKind, s.fieldAccessKind);
 	}
 
 	/**

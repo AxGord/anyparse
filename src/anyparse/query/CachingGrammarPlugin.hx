@@ -465,8 +465,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	public function completeProjectFiles(): Null<Array<{ file: String, source: String }>> {
 		final sources: Null<ResolutionSources> = scopeSources();
 		return sources == null || sources.rootsMatched != true || sources.rootsAllMatched != true
-			? null
-			: sources.report.concat(sources.projectRoots);
+			? null : sources.report.concat(sources.projectRoots);
 	}
 
 	/**

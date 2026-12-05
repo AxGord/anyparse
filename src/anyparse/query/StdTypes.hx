@@ -138,8 +138,7 @@ typedef StdMember = {
 		final owner: Null<String> = target?.typeName;
 		final name: Null<String> = target?.name;
 		final m: Null<StdMember> = target == null || !target.isExternal || owner == null || name == null
-			? null
-			: memberOf(plugin, owner, name);
+			? null : memberOf(plugin, owner, name);
 		return m != null && m.isFunction ? m.type : null;
 	}
 
@@ -238,8 +237,7 @@ typedef StdMember = {
 			&& simple.length > 0
 			&& simple.charAt(0) != simple.charAt(0).toLowerCase()
 			&& StdTypes.toplevelPath(simple) == null
-			? SourceText.lowerCamel(simple)
-			: null;
+			? SourceText.lowerCamel(simple) : null;
 	}
 
 	/**
@@ -324,8 +322,7 @@ typedef StdMember = {
 		if (moduleInfos.exists(module)) return moduleInfos[module];
 		final root: Null<String> = StdResolver.stdDir();
 		final info: Null<FileInfo> = root != null && modulePaths.exists(module)
-			? parsed(plugin, '$root/${module.split('.').join('/')}.hx')
-			: null;
+			? parsed(plugin, '$root/${module.split('.').join('/')}.hx') : null;
 		moduleInfos[module] = info;
 		return info;
 	}

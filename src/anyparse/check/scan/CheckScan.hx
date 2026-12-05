@@ -899,8 +899,7 @@ typedef LeadingRun = {
 			return ifShapeEdit(parent, alwaysTrue, parents, frames, source, seams, build);
 		final wantKind: String = alwaysTrue ? seams.andKind : seams.orKind;
 		return wantKind != '' && parent.kind == wantKind && homogeneousChain(parent, wantKind, parents, seams)
-			? dropOperandEdit(parent, node, seams.regions)
-			: null;
+			? dropOperandEdit(parent, node, seams.regions) : null;
 	}
 
 	/**
@@ -1076,8 +1075,7 @@ typedef LeadingRun = {
 			return whole;
 		final parent: QueryNode = ifParent;
 		return seams.containerKinds.contains(parent.kind) && !ScopeFrames.collidesWithScope(body.children, seams, frames[parent] ?? [])
-			? source.substring(bs.from + 1, bs.to - 1).trim()
-			: whole;
+			? source.substring(bs.from + 1, bs.to - 1).trim() : whole;
 	}
 
 	/**

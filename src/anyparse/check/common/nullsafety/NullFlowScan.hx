@@ -42,8 +42,7 @@ typedef IdentOperand = { final operand: QueryNode; final name: String; final spa
 	/** `node` as an equality of an identifier against the null literal: the identifier, its name and the comparison's span, or null. */
 	public static function nullComparedOperand(node: QueryNode, s: NullFlowSeams): Null<IdentOperand> {
 		return !s.equalityKinds.contains(node.kind) || !NodeShape.hasComparisonShape(node)
-			? null
-			: identOperand(node, NodeShape.nullComparedIdent(node, s.identKind, s.nullLitKind), s.identKind);
+			? null : identOperand(node, NodeShape.nullComparedIdent(node, s.identKind, s.nullLitKind), s.identKind);
 	}
 
 	/** `operand` as a named identifier under `host`'s span, or null when either is missing or `operand` is another kind. */

@@ -222,8 +222,7 @@ private typedef FactsIndex = {
 	/** The identifier `condition`, a comparison of the kind `kind`, compares with the null literal, or null. */
 	private function comparedWithNull(condition: QueryNode, kind: Null<String>): Null<QueryNode> {
 		return kind == null || condition.kind != kind
-			? null
-			: NodeShape.nullComparedIdent(condition, _shape.identKind, _shape.nullLiteralKind, _shape.parenKind);
+			? null : NodeShape.nullComparedIdent(condition, _shape.identKind, _shape.nullLiteralKind, _shape.parenKind);
 	}
 
 	/**

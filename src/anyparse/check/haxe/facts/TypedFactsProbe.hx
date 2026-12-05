@@ -333,8 +333,7 @@ typedef FactsProbe = {
 		final redone: Array<ProcessRun> = compiledAgain(asked, again);
 		for (k => i in again) runs[i] = redone[k];
 		final after: Array<Null<TypedFactsKey>> = probe.keys.exists(k -> k != null) && readings.keys().hasNext()
-			? TypedFactsCache.keys(asked.map(a -> a.oracle), engine())
-			: [];
+			? TypedFactsCache.keys(asked.map(a -> a.oracle), engine()) : [];
 		final facts: CompilerFacts = CompilerFacts.create(
 			file -> try sys.io.File.getContent(file) catch (exception: haxe.Exception) null, memoised(Sys.getCwd())
 		);

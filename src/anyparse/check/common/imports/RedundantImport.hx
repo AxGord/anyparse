@@ -98,11 +98,9 @@ import anyparse.query.SymbolIndex;
 				final module: Null<String> = redundantModuleOf(info, imp, resolveIndex, bindings, publicTypes);
 				final contests: (ImportInfo) -> Bool = contestsOf(sites, imp, methodsOf);
 				final ambient: Null<String> = module != null
-					? null
-					: ambientProviderOf(info, imp, resolveIndex, publicTypes, bindings, contests);
+					? null : ambientProviderOf(info, imp, resolveIndex, publicTypes, bindings, contests);
 				final visible: Null<String> = module != null || ambient != null
-					? null
-					: visibleWithoutOf(info, imp, resolveIndex, publicTypes, bindings, plugin);
+					? null : visibleWithoutOf(info, imp, resolveIndex, publicTypes, bindings, plugin);
 				if (module != null)
 					violations.push({
 						file: info.file,

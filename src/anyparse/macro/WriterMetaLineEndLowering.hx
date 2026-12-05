@@ -186,8 +186,7 @@ final class WriterMetaLineEndLowering {
 	 */
 	public static function fitLoneDocExpr(elemDoc: Expr): Expr {
 		return macro _metaFit == 1
-			? anyparse.core.Doc.IfWidthExceeds(opt.lineWidth + 1, $elemDoc, anyparse.core.Doc.HardFlatten($elemDoc))
-			: $elemDoc;
+			? anyparse.core.Doc.IfWidthExceeds(opt.lineWidth + 1, $elemDoc, anyparse.core.Doc.HardFlatten($elemDoc)) : $elemDoc;
 	}
 
 	/**

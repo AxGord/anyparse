@@ -67,8 +67,7 @@ import anyparse.query.ExitCode.*;
 				// count, so canonicalising there would pay two writer passes per changed file
 				// for nothing observable.
 				final changes: Array<MoveChange> = write
-					? [ for (c in rawChanges) canonicalMoveChange(cmd, c, plugin, ledger) ]
-					: rawChanges;
+					? [ for (c in rawChanges) canonicalMoveChange(cmd, c, plugin, ledger) ] : rawChanges;
 				if (write) {
 					RegistryFollowCommand.writeFollowed(cmd, changes.map(c -> { path: c.file, content: c.newSource }), plugin);
 					CliIo.stderr('apq $cmd: wrote ${changes.length} file(s)\n');

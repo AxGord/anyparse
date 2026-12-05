@@ -119,8 +119,7 @@ private typedef Waiver = {
 				final v: Null<Violation> = byFrom[w.meta.span?.from ?? -1];
 				if (v == null) continue;
 				final needed: Null<Array<String>> = binder == null || scope == null
-					? null
-					: grantsOf(w.expr, w.owner, file, binder, scope, s);
+					? null : grantsOf(w.expr, w.owner, file, binder, scope, s);
 				final reason: Null<String> = decline(w, regions) ?? (needed == null ? DECLINE_UNTYPED : null);
 				final member: Null<QueryNode> = w.member;
 				if (reason != null || member == null || needed == null) {

@@ -677,8 +677,7 @@ final class WriterBodyPolicyLowering {
 			final _eicrLead: Array<String> = $kwLeadingExpr;
 			final _eicrDoc: Null<anyparse.core.Doc> = opt.elseIfCommentReflow && $afterKwExpr == null && _eicrLead.length == 1
 				&& StringTools.startsWith(_eicrLead[0], '//')
-				? anyparse.format.ElseIfCommentReflow.insertHeadTrail(_eicrBody, trailingCommentDocGuarded(_eicrLead[0], opt))
-				: null;
+				? anyparse.format.ElseIfCommentReflow.insertHeadTrail(_eicrBody, trailingCommentDocGuarded(_eicrLead[0], opt)) : null;
 			_eicrDoc != null ? _dc([_dt(' '), _eicrDoc]) : ${sameGlue(opts, shared, macro _eicrBody)};
 		};
 	}

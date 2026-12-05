@@ -186,8 +186,7 @@ private typedef Typing = {
 		return binder == null || iterableSpan == null
 			|| !s.requiredParamKinds.contains(param.kind)
 			|| param.children.length > 0 || param.type != null
-			? null
-			: identityBody(iterable, iterableSpan, lambda.children[1], binder, s);
+			? null : identityBody(iterable, iterableSpan, lambda.children[1], binder, s);
 	}
 
 	private static function identityBody(iterable: QueryNode, iterableSpan: Span, body: QueryNode, binder: String, s: Seams): Null<Hit> {
@@ -197,8 +196,7 @@ private typedef Typing = {
 		return body.kind == s.checkTypeKind && body.children.length == 1
 			&& MappedComprehension.isBinder(body.children[0], binder, s.comprehension)
 			&& typeSpan != null
-			? { iterable: iterable, iterableSpan: iterableSpan, typeSpan: typeSpan }
-			: null;
+			? { iterable: iterable, iterableSpan: iterableSpan, typeSpan: typeSpan } : null;
 	}
 
 	/** Whether `node` is the receiver of a call that builds a new array of its own. */

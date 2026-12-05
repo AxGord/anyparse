@@ -303,8 +303,7 @@ private typedef Match = {
 	): Null<Ctx> {
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		return tree == null
-			? null
-			: ctxOn(plugin, source, tree, SourceComments.collectCommentTokens(plugin.lexicalRegions(source)), seams, symbols, file);
+			? null : ctxOn(plugin, source, tree, SourceComments.collectCommentTokens(plugin.lexicalRegions(source)), seams, symbols, file);
 	}
 
 	/**

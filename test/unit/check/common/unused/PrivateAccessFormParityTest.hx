@@ -469,8 +469,7 @@ class PrivateAccessFormParityTest extends Test {
 		}
 		final fnMeta: String = form == 'method' ? '\t@:access(pkg.A)\n' : '';
 		final body: String = form == 'expression'
-			? '@:privateAccess {\n\t\t\t${cell.body.replace('\n\t\t', '\n\t\t\t')}\n\t\t}'
-			: cell.body;
+			? '@:privateAccess {\n\t\t\t${cell.body.replace('\n\t\t', '\n\t\t\t')}\n\t\t}' : cell.body;
 		return 'package other;\n\nimport pkg.A;\n\n${classMeta}class B {\n\n\tpublic function new() {}\n\n'
 			+ '${fnMeta}\tpublic function reach(a: A): Int {\n\t\t$body\n\t}\n\n}\n';
 	}

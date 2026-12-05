@@ -91,8 +91,7 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final config: Null<Config> = configOf(plugin);
 		return config == null
-			? []
-			: SwitchChain.violationsOf(files, plugin, config.seams, hostAccepts.bind(config.hosts), id(), messageFor);
+			? [] : SwitchChain.violationsOf(files, plugin, config.seams, hostAccepts.bind(config.hosts), id(), messageFor);
 	}
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {

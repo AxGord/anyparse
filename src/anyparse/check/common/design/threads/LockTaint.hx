@@ -694,8 +694,7 @@ typedef TaintCost = {
 			final cost: Null<TaintCost> = _cost;
 			// the repetitions `boundedRepeats` binds around the call while the lock is held, multiplied on along the way
 			final way: Null<BoundedWay> = cost == null
-				? CallRepetition.UNBOUNDED
-				: cost.repetition.alongUnder(edge, a.edge, CallRepetition.UNBOUNDED);
+				? CallRepetition.UNBOUNDED : cost.repetition.alongUnder(edge, a.edge, CallRepetition.UNBOUNDED);
 			// a call repeating while the lock is held runs every short call it reaches more than once
 			final repeats: Bool = cost != null && (cost.repetition.repeatedUnder(edge, a.edge) || way == null);
 			// the hold being judged, on the object it is taken on, while its window runs

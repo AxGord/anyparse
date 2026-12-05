@@ -433,8 +433,7 @@ private typedef AssignGuard = {
 		if (access == null) return null;
 		final root: QueryNode = access.children[0];
 		return mentionsOutsideRoot(rhs, root, condIdent, s) || mentionsOutsideRoot(rhs, root, lhs, s)
-			? null
-			: { condIdent: condIdent, rhs: rhs, junction: access };
+			? null : { condIdent: condIdent, rhs: rhs, junction: access };
 	}
 
 	/** Index every ASSIGNMENT-arm guard by its `if` statement's `from:to` span — the key `run` anchors its finding on. */

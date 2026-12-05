@@ -343,8 +343,7 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 		final owner: String = split.rest.length == 2 ? split.rest[0] : SourceText.lastSegment(split.module);
 		final decls: Array<ResolvedType> = typesOf(files, owner);
 		return decls.exists(d -> d.type.members.exists(m -> m.name == member && _enumConstructorKinds.contains(m.kind)))
-			? null
-			: { owner: owner, decls: decls, member: member };
+			? null : { owner: owner, decls: decls, member: member };
 	}
 
 	/**

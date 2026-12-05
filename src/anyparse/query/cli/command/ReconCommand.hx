@@ -971,8 +971,7 @@ typedef ReconWalkResult = { var wired: Bool; var records: Array<ReconRecord>; va
 			plugin.parseFile(original); // noqa: unused-return-value
 			CliIo.sysPrint('PARSE OK\n');
 			return writerEqualsAfter
-				? runProbeWriterCheck(plugin, path, original, writerEqualsPlain, expectedPathOpt, lang, ledger)
-				: EXIT_OK;
+				? runProbeWriterCheck(plugin, path, original, writerEqualsPlain, expectedPathOpt, lang, ledger) : EXIT_OK;
 		} catch (exception: ParseError) {
 			final pos: Position = exception.span.lineCol(original);
 			final exp: String = reconNormalize(exception.expected);
@@ -1040,8 +1039,7 @@ typedef ReconWalkResult = { var wired: Bool; var records: Array<ReconRecord>; va
 		}
 		final emitted: String = (emittedRaw: String);
 		final emittedNormalised: String = hxtestMode && emitted.length > 0 && emitted.fastCodeAt(emitted.length - 1) == '\n'.code
-			? emitted.substr(0, emitted.length - 1)
-			: emitted;
+			? emitted.substr(0, emitted.length - 1) : emitted;
 		if (emittedNormalised == expectedSource) {
 			CliIo.sysPrint('WRITER PASS\n');
 			return EXIT_OK;

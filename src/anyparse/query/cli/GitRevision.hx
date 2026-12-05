@@ -80,8 +80,7 @@ typedef RevisionFile = { final path: String; final blob: String; }
 		if (from.startsWith('-') || to.startsWith('-')) return null;
 		final listed: ProcessRun = diffNameStatus([from, to], rootsOf(specs.map(cwdRelative)));
 		return listed.failure != '' || listed.status != 0
-			? null
-			: [ for (entry in parseNameStatus(listed.out)) if (entry.status == 'R') entry.path => entry.basePath ];
+			? null : [ for (entry in parseNameStatus(listed.out)) if (entry.status == 'R') entry.path => entry.basePath ];
 	}
 
 	/**

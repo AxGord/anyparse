@@ -211,8 +211,7 @@ final class WriterKwRefLowering {
 		// without the opt-in flag) leaves `wrapOpenNewlineExpr` null and
 		// the shape falls back to the existing unconditional glue.
 		final wrapOpenNewlineExpr: Null<Expr> = kw.ctx.trivia && kw.isTriviaBearing(typePath)
-			? altSlotAccess(branch, children.length, argNames, WrapOpenNewline)
-			: null;
+			? altSlotAccess(branch, children.length, argNames, WrapOpenNewline) : null;
 		// ω-issue-257-firstline regression-fix: forward `indentArgs` to
 		// `bodyPolicyWrap` so its `indentObjGuardedNext` rule fires for
 		// the ctor-level `Next` path when the body is an ObjectLit and
@@ -311,8 +310,7 @@ final class WriterKwRefLowering {
 		// and trail set) — the Group/hardline-before-close shape is built in
 		// kwRefWrapShape; null when not the wrap shape (falls through below).
 		final wrapOpenTrailingExpr: Null<Expr> = kw.ctx.trivia && kw.isTriviaBearing(typePath)
-			? altSlotAccess(branch, children.length, argNames, WrapOpenTrailing)
-			: null;
+			? altSlotAccess(branch, children.length, argNames, WrapOpenTrailing) : null;
 		final wrapDoc: Null<Expr> = kwRefWrapShape(kw, c, parts, wrapOpenNewlineExpr, wrapOpenTrailingExpr);
 		final doc: Expr = wrapDoc ?? kwRefFinalDoc(kw, c, parts);
 		return regionDecisionsExpr(branch, doc);
@@ -496,8 +494,7 @@ final class WriterKwRefLowering {
 							_dfle(
 								opt.lineWidth + 1, _chainOpen,
 								opt._parenChainInElement && opt._chainModeOverride != anyparse.format.wrap.WrapMode.NoWrap
-									? _dwb(_difle(_chainEnd, _chainOpen, _diwe(_chainEnd, _chainOpen, _chainGlued)))
-									: _chainGlued
+									? _dwb(_difle(_chainEnd, _chainOpen, _diwe(_chainEnd, _chainOpen, _chainGlued))) : _chainGlued
 							);
 						} : anyparse.format.wrap.WrapList.topLevelOperatorClass(_wrapInner) == anyparse.format.wrap.ChainOperatorClass.OpAddSub
 							? $opAddSubShape
@@ -723,8 +720,7 @@ final class WriterKwRefLowering {
 		// suppresses the kw trailing space at runtime when the operand's
 		// enum ctor matches the list (`cast(x)` vs `cast x`).
 		final ctorTightSpace: Null<Expr> = stripKwTrailingSpace
-			? null
-			: kwTrailingSpaceOnOperandCtor(branch, argNames, leftOperandCtors(kw, refName));
+			? null : kwTrailingSpaceOnOperandCtor(branch, argNames, leftOperandCtors(kw, refName));
 		return { strip: stripKwTrailingSpace, space: kwSidePolicySpace ?? parenSidePolicySpace ?? ctorTightSpace };
 	}
 
@@ -897,8 +893,7 @@ final class WriterKwRefLowering {
 		// The group is named (`BreakCommits.namedRegion`): a list holding the region lays itself out as the next rewrite
 		// reads the seams the broken group printed — as hardlines.
 		final case3Doc: Expr = c.branch.fmtHasFlag('condExprFitGroup') && kw.ctx.trivia
-			? macro (opt.conditionalExprFit ? anyparse.core.BreakCommits.namedRegion($concatDoc) : $concatDoc)
-			: concatDoc;
+			? macro (opt.conditionalExprFit ? anyparse.core.BreakCommits.namedRegion($concatDoc) : $concatDoc) : concatDoc;
 		// ω-cond-indent-policy FixedZero/AlignedDecrease: a cond-comp ctor
 		// opting into `@:fmt(conditionalMarkerDedent)` (the `#if … #end`
 		// Conditional ctors) wraps its whole construct Doc in a render-time

@@ -113,16 +113,14 @@ enum LiteralExpectation {
 		if ((c.shape.arrayTypeNames ?? []).contains(head))
 			return args.length == 1 && !NominalTypes.shadowedByNonStdType(index, head) ? args[0] : null;
 		final key: Null<TypeEnd> = node.children.length == 2
-			? coreEnd(TypingService.typeWalk(node.children[1], c.shape, NominalTypes.INDEX_HOST, c), c)
-			: null;
+			? coreEnd(TypingService.typeWalk(node.children[1], c.shape, NominalTypes.INDEX_HOST, c), c) : null;
 		final decls: Array<ResolvedType> = index.refs.mayAnswerFor(path, fi, node.span?.from);
 		var found: Null<String> = null;
 		for (decl in decls) {
 			final read: Null<MemberInfo> = index.typing.operators.indexRead(decl, key);
 			final returned: Null<String> = read?.returnSource;
 			final element: Null<String> = read == null || returned == null
-				? null
-				: index.typing.ancestors.boundType(decl, decl, args, returned, read.declFrom, read.typeParamNames);
+				? null : index.typing.ancestors.boundType(decl, decl, args, returned, read.declFrom, read.typeParamNames);
 			if (element == null || (found != null && found != element)) return null;
 			found = element;
 		}
@@ -224,8 +222,7 @@ enum LiteralExpectation {
 	): LiteralExpectation {
 		final expected: Null<Expectation> = expectationOf(node, c, literalHost(returns));
 		return expected == null || expected.free
-			? Unwritten
-			: writtenExpectation(expected.text, expected.file, expected.unbound.concat(typeParams), member, c);
+			? Unwritten : writtenExpectation(expected.text, expected.file, expected.unbound.concat(typeParams), member, c);
 	}
 
 	/**
@@ -296,8 +293,7 @@ enum LiteralExpectation {
 			final name: Null<String> = object ? fieldName(child, c.shape) : '';
 			final value: Null<QueryNode> = object ? child.children[0] : child;
 			final t: Null<String> = name == null || value == null
-				? null
-				: TypingService.typeWalk(value, c.shape, NominalTypes.INDEX_HOST, c);
+				? null : TypingService.typeWalk(value, c.shape, NominalTypes.INDEX_HOST, c);
 			if (name == null || t == null) return null;
 			names.push(name);
 			parts.push(t);
@@ -364,8 +360,7 @@ enum LiteralExpectation {
 			}
 			// a written optional field holds the optional value's type (4.3.7: `?b: Int` written `b: 2` is `b: Null<Int>`)
 			final declared: String = f.optional
-				? NominalTypes.optionalValueType(fieldType, shape.optionalValueTypeName, c.chain.typeSyntax)
-				: fieldType;
+				? NominalTypes.optionalValueType(fieldType, shape.optionalValueTypeName, c.chain.typeSyntax) : fieldType;
 			final shown: Null<String> = writtenFieldType(value, declared, file, c);
 			if (shown == null) return null;
 			parts.push('${f.name}: $shown');
@@ -533,8 +528,7 @@ enum LiteralExpectation {
 		final syntax: TypeSyntaxReader = c.chain.typeSyntax;
 		final written: Null<String> = CallReturns.writtenType(receiver, c);
 		final peeled: Null<String> = written == null
-			? null
-			: NominalTypes.memberLookupReceiverSource(written, c.shape.memberTransparentWrapperTypeNames ?? [], syntax);
+			? null : NominalTypes.memberLookupReceiverSource(written, c.shape.memberTransparentWrapperTypeNames ?? [], syntax);
 		return peeled == null || NominalTypes.outerNominalOf(peeled, syntax) != typed || !NominalTypes.answerableType(peeled, syntax)
 			? null : peeled;
 	}
@@ -823,8 +817,7 @@ enum LiteralExpectation {
 		return switch c.chain.typeSyntax(peeled)?.shape {
 			case Nominal(path, _):
 				final decl: Null<ResolvedType> = index == null || file == null
-					? null
-					: throughAliases(index.refs.resolveTypeRef(path, file), index);
+					? null : throughAliases(index.refs.resolveTypeRef(path, file), index);
 				if (decl != null)
 					Declared(decl)
 				else if (unbound.contains(path) || (index?.refs.declaresName(SourceText.lastSegment(path)) ?? false))

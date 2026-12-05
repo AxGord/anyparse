@@ -104,8 +104,7 @@ using Lambda;
 		if (!bindsNoValue(ident, name, at, fi, c.root, c.shape, c.file, index)) return null;
 		final named: Null<ResolvedType> = index.refs.resolveTypeRef(name, fi, at.from);
 		final wrapper: Null<String> = named == null || named.type.typeParamNames.length > 0
-			? null
-			: c.shape.typeValueTypeNames?.get(named.type.kind);
+			? null : c.shape.typeValueTypeNames?.get(named.type.kind);
 		return wrapper == null || NominalTypes.shadowedByNonStdType(index, wrapper) ? null : '$wrapper<$name>';
 	}
 

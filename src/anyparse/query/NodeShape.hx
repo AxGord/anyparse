@@ -126,8 +126,7 @@ typedef ReturnedAssignment = { final lhs: QueryNode; final name: String; final r
 		final callee: QueryNode = call.children[0];
 		final method: Null<String> = callee.name;
 		return callee.kind != fieldAccessKind || method == null || callee.children.length != 1
-			? null
-			: { callee: callee, receiver: callee.children[0], method: method };
+			? null : { callee: callee, receiver: callee.children[0], method: method };
 	}
 
 	/**
@@ -142,8 +141,7 @@ typedef ReturnedAssignment = { final lhs: QueryNode; final name: String; final r
 		if (lhs.kind != identKind || name == null) return null;
 		final retIdent: Null<QueryNode> = returnValueOf(ret, returnKind);
 		return retIdent != null && (retIdent.kind == identKind && retIdent.name == name)
-			? { lhs: lhs, name: name, retIdent: retIdent }
-			: null;
+			? { lhs: lhs, name: name, retIdent: retIdent } : null;
 	}
 
 	/**

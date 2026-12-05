@@ -569,8 +569,7 @@ using Lambda;
 			final flagName: String = writerOutputFlag(writerOutputPlain);
 			CliIo.stderr(
 				writerOutputPlain
-					? 'apq ast: $flagName: ${CliArgs.noPlainPipeline(lang)}\n'
-					: 'apq ast: $flagName: no writer wired up for lang "$lang"\n'
+					? 'apq ast: $flagName: ${CliArgs.noPlainPipeline(lang)}\n' : 'apq ast: $flagName: no writer wired up for lang "$lang"\n'
 			);
 			return EXIT_USAGE;
 		}
@@ -639,8 +638,7 @@ using Lambda;
 			return EXIT_OK;
 		}
 		final windows: Array<Null<Span>> = node == null || !(o.wantDoc || o.wantSource)
-			? []
-			: CliEdit.sourceWindows(tree, [node], source, () -> regions);
+			? [] : CliEdit.sourceWindows(tree, [node], source, () -> regions);
 		final matches: Array<QueryNode> = node == null ? [] : [shapeAstOutput(node, o.depth, o.childrenLimit)];
 		CliIo.sysPrint(
 			o.json
@@ -749,8 +747,7 @@ using Lambda;
 		// `--depth` / `--children-limit` copy has no parent in the tree, so the fold could not be
 		// asked of it.
 		final windows: Array<Null<Span>> = o.wantDoc || o.wantSource
-			? CliEdit.sourceWindows(tree, raw, source, plugin.lexicalRegions.bind(source))
-			: [];
+			? CliEdit.sourceWindows(tree, raw, source, plugin.lexicalRegions.bind(source)) : [];
 		final matches: Array<QueryNode> = raw.map(m -> shapeAstOutput(m, o.depth, o.childrenLimit));
 		CliIo.sysPrint(
 			o.json

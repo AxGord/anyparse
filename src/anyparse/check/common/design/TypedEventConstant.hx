@@ -454,8 +454,7 @@ final class TypedEventConstant extends RuleBase implements ConfigAware implement
 			final owner: QueryNode = arg.children[0];
 			final path: Null<Array<String>> = NominalTypes.pathOf(owner, seams.identKind, seams.fieldKind);
 			path == null || !TypeResolver.receiverRootIsUnboundType(owner, p.tree, seams.shape)
-				? null
-				: index.refs.resolveTypeRef(path.join('.'), p.info);
+				? null : index.refs.resolveTypeRef(path.join('.'), p.info);
 		} else if (arg.kind == seams.identKind) {
 			final owner: Null<String> = TypeResolver.bareFieldOwner(name, span, p.tree, seams.shape, seams.fieldKinds);
 			owner == null ? null : index.refs.findDeclaredType(p.file, owner);

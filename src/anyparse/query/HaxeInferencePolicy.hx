@@ -161,8 +161,7 @@ import anyparse.query.TypeTerm.TypeEnd;
 		final alike: Bool = _refs.readsAlike(found.text, host.file, reading, scope, _typeSyntax)
 			&& _ancestors.chainReadsAlike(r, host, reading);
 		final bound: Null<String> = alike
-			? _ancestors.boundType(r, host, texts, found.text, found.member.declFrom, found.member.typeParamNames)
-			: null;
+			? _ancestors.boundType(r, host, texts, found.text, found.member.declFrom, found.member.typeParamNames) : null;
 		return bound == null ? null : termOf(bound, host.file, found.member.declFrom, []);
 	}
 

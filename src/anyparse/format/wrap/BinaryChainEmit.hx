@@ -455,8 +455,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		// `IfLineExceeds` flat arm is the untouched cascade route, so a ternary
 		// that still fits is byte-identical.
 		final pivotHugIdx: Int = !anyHardline && !forceKeep && extraThresholds.length == 0
-			? ternaryHugCollectionBranchIndex(items, ops)
-			: -1;
+			? ternaryHugCollectionBranchIndex(items, ops) : -1;
 
 		if (forceKeep)
 			return WrapBoundary(shapeKeep(
@@ -1460,8 +1459,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		final seamed: Doc = thresholdTree(extraThresholds, [], true, evalAt, r -> shapeWith(r, honoursCuddleLast(r.mode, r.location)));
 		return WrapBoundary(
 			blockBranches == TernaryBlockBranches.Full && WrapList.flatLength(items[0]) >= 0
-				? IfFirstLineExceeds(opt.lineWidth + 1, seamed, shapeNoWrap(items, ops))
-				: seamed
+				? IfFirstLineExceeds(opt.lineWidth + 1, seamed, shapeNoWrap(items, ops)) : seamed
 		);
 	}
 

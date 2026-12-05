@@ -372,8 +372,7 @@ private typedef Uses = {
 			}
 			// a call whose value leaves through the call around its lambda is hoisted with that call
 			final carrier: Null<CallSite> = mine.length == 0 && handed.length == 0
-				? null
-				: CallbackScan.carrierOf(judging.graph, site, seams);
+				? null : CallbackScan.carrierOf(judging.graph, site, seams);
 			final hoist: Null<String> = mine.length == 0 ? null : hoistReason(carrier ?? site, mine, label, seams);
 			if (hoist != null) return Left(hoist);
 			final forward: Either<String, Null<ForwardPlan>> = handed.length == 0 ? Right(null) : forwardOf(site, handed, chain, judging);

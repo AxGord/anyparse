@@ -553,8 +553,7 @@ enum FindTypeResult {
 		final destTree: QueryNode = destHit.tree;
 		final called: Array<String> = closure ? expandInstanceCallClosure(srcDecl, srcTree, srcSource, memberNames, plugin) : memberNames;
 		final fieldsAdded: Array<String> = helper
-			? []
-			: ownedFieldClosure(srcDecl, srcTree, srcSource, called, destHit.decl, destSource, trees, plugin);
+			? [] : ownedFieldClosure(srcDecl, srcTree, srcSource, called, destHit.decl, destSource, trees, plugin);
 		final effectiveNames: Array<String> = called.concat(fieldsAdded);
 		final closureAdded: Array<String> = [ for (name in called) if (!memberNames.contains(name)) name ];
 		final moved: Array<MovedMember> = [];

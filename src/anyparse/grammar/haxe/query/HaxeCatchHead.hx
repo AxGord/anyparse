@@ -42,8 +42,7 @@ using anyparse.util.Arrays;
 		final tokens: Array<Span> = tree == null ? [] : tokensOfClause(tree);
 		final start: Int = BEFORE.length;
 		return tokens.length >= 3 && tokens[1].from == start && tokens[tokens.length - 1].to == start + text.length
-			? new Built(text, CatchHead)
-			: null;
+			? new Built(text, CatchHead) : null;
 	}
 
 	private function tokensOfClause(node: QueryNode): Array<Span> {

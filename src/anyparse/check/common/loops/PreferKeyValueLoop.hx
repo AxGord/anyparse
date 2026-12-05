@@ -350,8 +350,7 @@ private typedef ReadsMatch = {
 		if (hidden != null) return { name: null, refusal: 'the element name `$name` would shadow a $hidden the loop can see' };
 		final valueDeclKinds: Array<String> = (shape.memberDeclKinds ?? []).concat(shape.moduleValueDeclKinds);
 		return name == null || !declaresValue(f.root, name, valueDeclKinds)
-			? choice
-			: { name: null, refusal: 'the element name `$name` is declared as a member or a module-level value' };
+			? choice : { name: null, refusal: 'the element name `$name` is declared as a member or a module-level value' };
 	}
 
 	/** Whether `node`'s subtree declares a member or module-level value named `name`. */

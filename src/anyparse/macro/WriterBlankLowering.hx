@@ -223,8 +223,7 @@ using anyparse.macro.MetaInspect;
 			? macro _setExprPosition(opt)
 			: macro _clearArrowBodyLead(opt, opt);
 		final arrowBody: Null<Expr> = branch.fmtHasFlag('propagateArrowLambdaBody')
-			? macro _setArrowLambdaBody($rightOptBase, opt)
-			: rightOptBase;
+			? macro _setArrowLambdaBody($rightOptBase, opt) : rightOptBase;
 		return typedefClearedOperandOpt(branch, statementBodyForCtorOpt(branch, rightValue, arrowBody));
 	}
 

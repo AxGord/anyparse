@@ -210,8 +210,7 @@ private enum UsingSupply {
 			|| field.meta.contains(NO_USING_META)
 			|| field.overloads.exists(n -> n > 0)
 			|| field.types.length != 1
-			? null
-			: firstParamOf(field.type);
+			? null : firstParamOf(field.type);
 	}
 
 	/**

@@ -390,8 +390,7 @@ using anyparse.macro.MetaInspect;
 		// an arrow-body literal pads like every other object literal
 		// (`u -> { email: v }`).
 		return !isClose && starNode.fmtHasFlag('arrowBodyOpenPadSuppress')
-			? macro opt._arrowBodyLead && !opt.objectLiteralArrowBodyOpenPad ? _de() : $sw
-			: sw;
+			? macro opt._arrowBodyLead && !opt.objectLiteralArrowBodyOpenPad ? _de() : $sw : sw;
 	}
 
 	/**

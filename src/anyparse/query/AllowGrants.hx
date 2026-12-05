@@ -47,8 +47,7 @@ typedef Grantees = { final files: Array<String>; final unmatched: Null<String>; 
 		if (written.length == 0) return [];
 		final hits: Array<MetaHit> = Meta.find(tree, plugin.metaShape(), source).filter(h -> h.annotation == TAG);
 		return written.foreach(at -> hits.exists(h -> h.metaSpan != null && h.metaSpan.from == at))
-			? ([ for (hit in hits) if (reachesMember(hit, member, owner)) for (path in hit.args) path.trim() ]: Array<String>)
-			: null;
+			? ([ for (hit in hits) if (reachesMember(hit, member, owner)) for (path in hit.args) path.trim() ]: Array<String>) : null;
 	}
 
 	/**

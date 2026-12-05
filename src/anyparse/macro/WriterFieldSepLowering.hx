@@ -201,11 +201,9 @@ final class WriterFieldSepLowering {
 			macro ($glueTest ? $glued : $sepPlainExpr);
 		};
 		final sepWithBeforeKwExpr: Expr = beforeKwLeadingExpr != null
-			? macro kwBeforeDoc($beforeKwLeadingExpr, $sepBaseExpr, opt)
-			: sepBaseExpr;
+			? macro kwBeforeDoc($beforeKwLeadingExpr, $sepBaseExpr, opt) : sepBaseExpr;
 		final sepExpr: Expr = beforeKwTrailingExpr != null
-			? macro kwBeforeTrailingDoc($beforeKwTrailingExpr, $sepWithBeforeKwExpr, opt)
-			: sepWithBeforeKwExpr;
+			? macro kwBeforeTrailingDoc($beforeKwTrailingExpr, $sepWithBeforeKwExpr, opt) : sepWithBeforeKwExpr;
 		// omega-arrow-value-if-reflow: on `HxIfExpr.elseBranch` the pre-`else`
 		// gap becomes a SOFT `Line(' ')` when the struct-level gate local
 		// `_aifReflow` fires - the single break axis of an arrow-body value-if
@@ -400,8 +398,7 @@ final class WriterFieldSepLowering {
 			final prevDoc: Expr = { expr: ECall(macro $i{prevWriteFn}, [prevAccess, macro opt]), pos: Context.currentPos() };
 			macro (
 				!opt._inExprPosition && opt.ifElseSemicolonNextLine && anyparse.core.DocMeasure.endsWithSemi($prevDoc)
-					? _dhl()
-					: ${c.flagBased}
+					? _dhl() : ${c.flagBased}
 			);
 		} else {
 			c.flagBased;

@@ -385,8 +385,7 @@ typedef CastGraph = {
 		final param: Null<String> = m.paramTypeSources.length == 1 ? m.paramTypeSources[0] : null;
 		final returned: Null<String> = m.returnSource;
 		return param != null && returned != null && same(writtenEnd(returned, r, m.declFrom, m.typeParamNames), Declared(r))
-			? writtenEnd(param, r, m.declFrom, m.typeParamNames)
-			: Open;
+			? writtenEnd(param, r, m.declFrom, m.typeParamNames) : Open;
 	}
 
 	/** The type the `@:to` member `m` of `r` returns; `Open` for one taking a parameter or returning an inferred type. */

@@ -333,8 +333,7 @@ private typedef Instantiation = { final call: Null<QueryNode>; final fn: Null<St
 			final decl: Null<QueryNode> = target == null ? null : declarationOf(target);
 			final source: Null<String> = target == null ? null : _graph.sourceOf(target.file);
 			final written: Null<String> = decl == null || source == null
-				? null
-				: CallGraphNames.returnSourceOf(decl, _graph.returnSourcesIn(source));
+				? null : CallGraphNames.returnSourceOf(decl, _graph.returnSourcesIn(source));
 			final found: Null<Array<String>> = written == null ? null : classTypeBounds(written, e.to);
 			if (found == null) return null;
 			for (b in found) bounds.push(b);

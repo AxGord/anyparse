@@ -214,8 +214,7 @@ final class WriterRefFieldLowering {
 		final indentObjArgs: Null<Array<String>> = child.fmtReadStringArgs('indentValueIfCtor');
 		final writeCall: Expr = foldSsbTrailingComment(
 			site.bodyPolicyFlag != null && indentObjArgs != null
-				? rawWriteCall
-				: maybeIndentValueIfCtor(rawWriteCall, macro _optVal, child),
+				? rawWriteCall : maybeIndentValueIfCtor(rawWriteCall, macro _optVal, child),
 			elseTrailCommentExpr
 		);
 		// Leading separator is runtime-conditional when @:fmt(sameLine(...)) is
@@ -587,8 +586,7 @@ final class WriterRefFieldLowering {
 		final beforeLeadingExpr: Null<Expr> = ctx.ctx.trivia
 			&& child.fmtHasFlag('bareRefSepWhenPresent')
 			&& ctx.isTriviaBearing(site.typePath)
-			? beforeLeadingAccess(site.fieldName)
-			: null;
+			? beforeLeadingAccess(site.fieldName) : null;
 		optParts.push(WriterBodyPolicyLowering.bodyPolicyWrap(ctx.bodyPolicy, {
 			flagName: bodyPolicyFlag,
 			exprFlagName: site.bodyPolicyExprFlag,
@@ -732,8 +730,7 @@ final class WriterRefFieldLowering {
 		// owns both parens, so it appends the comment to the condition Doc
 		// itself; emitting here too would print it twice.
 		final beforeTrailAccess: Null<Expr> = site.hasCondWrap || site.hasCondWrapEnd
-			? null
-			: beforeTrailSlotAccess(ctx, child, site.fieldAccess, site.isOptional, site.trailText, site.typePath);
+			? null : beforeTrailSlotAccess(ctx, child, site.fieldAccess, site.isOptional, site.trailText, site.typePath);
 		if (beforeTrailAccess != null) parts.push(macro {
 			final _bt: Null<String> = $beforeTrailAccess;
 			_bt == null ? _de() : trailingCommentDocVerbatim(_bt, opt);
@@ -883,8 +880,7 @@ final class WriterRefFieldLowering {
 		final wrapsWithHeadGap: Bool = ctx.ctx.trivia && (site.elseFieldName != null || valueMirrors(child)) && !site.isFirstField;
 		final deBraced = deBraceBodyAccess(ctx.braceSym, child, site.fieldAccess, site.elseFieldName, site.typePath, {
 			sameLine: wrapsWithHeadGap && site.prevTrailFieldName != null
-				? valueFieldAccess(site.prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX)
-				: null,
+				? valueFieldAccess(site.prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX) : null,
 			ownLines: wrapsWithHeadGap ? beforeLeadingAccess(site.fieldName) : null
 		});
 		final effAccess: Expr = deBraced.effAccess;
@@ -1089,8 +1085,7 @@ final class WriterRefFieldLowering {
 		// every existing gap keeps its bytes.
 		final switchGlueTest: Null<Expr> = buildElseSwitchGlueTest(ctx.ctorPat, elseSwitchArgs, refName, fieldAccess);
 		final glueCtorTest: Null<Expr> = switchGlueTest == null || switchLadderTest == null
-			? switchGlueTest
-			: macro ($switchGlueTest && !$switchLadderTest);
+			? switchGlueTest : macro ($switchGlueTest && !$switchLadderTest);
 		final headGlue: Null<Expr> = if (glueCtorTest == null || (afterTrailExpr == null && beforeLeadingExpr == null)) {
 			glueCtorTest;
 		} else {
@@ -1778,8 +1773,7 @@ final class WriterRefFieldLowering {
 		// `@:fmt(bodyPolicy)` routes `indentValueIfCtor` through the subtractive
 		// `bodyPolicyWrap.indentObjArgs` channel instead (avoids double-indent).
 		return bodyPolicyFlag != null && indentObjArgs != null
-			? effRawWriteCall
-			: maybeIndentValueIfCtor(effRawWriteCall, fieldAccess, child);
+			? effRawWriteCall : maybeIndentValueIfCtor(effRawWriteCall, fieldAccess, child);
 	}
 
 	/**
@@ -2071,8 +2065,7 @@ final class WriterRefFieldLowering {
 			? null
 			: {
 				afterTrail: prevTrailFieldName == null
-					? macro null
-					: valueFieldAccess(prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX),
+					? macro null : valueFieldAccess(prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX),
 				beforeLeading: ownGap ? beforeLeadingAccess(fieldName) : macro ([]: Array<String>)
 			};
 	}

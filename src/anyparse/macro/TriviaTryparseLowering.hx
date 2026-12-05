@@ -117,8 +117,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 
 		final cascadeInfos: CascadeInfos = WriterCtorBlankLowering.readCascadeInfosFromStar(ctx.ctorBlank, starNode, c.elemRefName);
 		_priorAfterTrail = c.prevTrailFieldName == null
-			? null
-			: WriterTriviaStarEmitLowering.priorAfterTrailExpr(ctx, c.typePath, c.prevTrailFieldName);
+			? null : WriterTriviaStarEmitLowering.priorAfterTrailExpr(ctx, c.typePath, c.prevTrailFieldName);
 		// `<field>SepBefore`: a source-captured LEADING sep (`#if X, elem #end`) the pad re-emits.
 		final sepBeforeAccess: Null<Expr> = _plan.sepFaithful() && _plan.sepBeforeOpt()
 			? switch c.fieldAccess.expr {
@@ -130,8 +129,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 			: null;
 		// The nested-conditional element probe, built only for the Stars whose emit consults it.
 		_elemCondFn = ctx.formatInfo.astPreds && (_plan.conditionalBodyIndent() || _plan.blockEnded())
-			? AstPredLowering.predFnExpr(ctx.shape.root, true, false, 'elementIsConditional_${simpleName(c.elemRefName)}')
-			: null;
+			? AstPredLowering.predFnExpr(ctx.shape.root, true, false, 'elementIsConditional_${simpleName(c.elemRefName)}') : null;
 
 		_cascade = buildCascadeEmit(
 			cascadeInfos.afterCtorInfos, cascadeInfos.beforeCtorInfos, cascadeInfos.betweenCtorInfos, cascadeInfos.transitionAcrossInfos,
@@ -152,8 +150,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 		final spaceDoc: Expr = _plan.lineLengthAwareSeps() ? macro _dile(opt.lineWidth, _dhl(), _dt(' ')) : macro _dt(' ');
 		final sepText: Null<String> = blockSepText();
 		_padLeadingSpaceDoc = sepBeforeAccess != null && sepText != null
-			? macro ($sepBeforeAccess ? _dt($v{sepText + ' '}) : $spaceDoc)
-			: spaceDoc;
+			? macro ($sepBeforeAccess ? _dt($v{sepText + ' '}) : $spaceDoc) : spaceDoc;
 		final subsequentSepExpr: Expr = sepOverrides.subsequentSepOverride ?? sepExpr;
 		_subsequentSepDoc = if (_plan.lineLengthAwareSeps())
 			spaceDoc
@@ -1193,8 +1190,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 	 */
 	private static function triviaTryparseCondNestedIncreaseGateExpr(condBodyIndent: Bool): Expr {
 		return condBodyIndent
-			? macro (opt.conditionalPolicy == anyparse.format.ConditionalIndentationPolicy.AlignedNestedIncrease)
-			: macro false;
+			? macro (opt.conditionalPolicy == anyparse.format.ConditionalIndentationPolicy.AlignedNestedIncrease) : macro false;
 	}
 
 	/**

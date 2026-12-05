@@ -332,8 +332,7 @@ final class WriterBraceSymmetryLowering {
 		final prevName: Null<String> = prev?.annotations.get(AnnotationKeys.BASE_FIELD_NAME);
 		return {
 			sameLine: prev != null && prevName != null && TriviaPairSlots.isTrailRef(prev)
-				? prevName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX
-				: null,
+				? prevName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX : null,
 			ownLines: TriviaPairSlots.isBareNonFirstRef(rule.children[i], rule) ? bodyField + TriviaTypeSynth.BEFORE_LEADING_SUFFIX : null
 		};
 	}
@@ -349,8 +348,7 @@ final class WriterBraceSymmetryLowering {
 		final trailSlot: String = found.name + TriviaTypeSynth.TRAIL_PRESENT_SUFFIX;
 		final thenTrailAccess: Expr = { expr: EField(macro value, trailSlot), pos: Context.currentPos() };
 		final thenTrail: Expr = found.sibling.annotations.get(AnnotationKeys.LIT_TRAIL_OPTIONAL) == true && bs.isTriviaBearing(typePath)
-			? macro ($thenTrailAccess == true)
-			: macro false;
+			? macro ($thenTrailAccess == true) : macro false;
 		// The probed sibling IS an if-then-body, so the omega-ssb-wrap arm applies
 		// (a bare `if` there renders braced) - pass `isIfThenBody=true`.
 		return macro anyparse.format.SingleStmtBraces.keepsBraces(

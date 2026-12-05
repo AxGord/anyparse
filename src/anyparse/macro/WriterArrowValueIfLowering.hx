@@ -432,8 +432,7 @@ typedef ArrowValueIfCtx = {
 	@:access(anyparse.macro.WriterLowering)
 	private static function arrowValueIfBlockOpt(child: ShapeNode, optExpr: Expr): Expr {
 		return child.fmtHasFlag(WriterLowering.ARROW_VALUE_IF_SITE)
-			? macro (_aifBlocked ? _setArrowValueIfBlocked($optExpr, opt) : $optExpr)
-			: optExpr;
+			? macro (_aifBlocked ? _setArrowValueIfBlocked($optExpr, opt) : $optExpr) : optExpr;
 	}
 
 	/**

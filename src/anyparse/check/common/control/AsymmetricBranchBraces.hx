@@ -320,8 +320,7 @@ private enum BraceFix {
 		return bodies == null || span == null
 			|| !bodies.exists(b -> seams.bracedKinds.contains(b.kind))
 			|| bareBodies(bodies, seams).length == 0
-			? null
-			: { span: span, node: node, message: 'the try/catch braces some bodies and not others - brace all or none' };
+			? null : { span: span, node: node, message: 'the try/catch braces some bodies and not others - brace all or none' };
 	}
 
 	/** The bodies of a try/catch group that carry no braces. */

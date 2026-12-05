@@ -172,8 +172,7 @@ private enum OverloadPick {
 		for (m in reads) {
 			final param: Null<String> = m.paramTypeSources[0];
 			final fit: ArgumentFit = key == null || param == null
-				? MayFit
-				: _unification.casts(key, _casts.writtenEnd(param, decl, m.declFrom, []));
+				? MayFit : _unification.casts(key, _casts.writtenEnd(param, decl, m.declFrom, []));
 			if (fit == Fits) return m;
 			if (fit == MayFit) return null;
 		}

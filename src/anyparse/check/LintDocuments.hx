@@ -191,8 +191,7 @@ typedef LintDocument = {
 		final frameworks: Null<Array<FrameworkContract>> = declaredFrameworks == null ? null : parseFrameworks(declaredFrameworks, drops);
 		final declaredOwnership: Null<Array<JValue>> = config.ownedTypes;
 		final ownedTypes: Null<Array<TypeOwnership>> = declaredOwnership == null
-			? null
-			: OwnedTypesDeclaration.read(declaredOwnership, drops);
+			? null : OwnedTypesDeclaration.read(declaredOwnership, drops);
 		return {
 			rules: rules,
 			switches: [switches],

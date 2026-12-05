@@ -467,12 +467,10 @@ private typedef DisplayHandle = {
 			final oracle: OracleConfig = oracles[i];
 			final unavailable: Null<String> = oracle.unavailable;
 			final fingerprint: Null<String> = unavailable != null || EnvFlag.isSet('APQ_NO_ORACLE_CACHE')
-				? null
-				: compiler.fingerprint(oracle.hxml, oracle.dir, oracle.defines, before);
+				? null : compiler.fingerprint(oracle.hxml, oracle.dir, oracle.defines, before);
 			fingerprints.push(fingerprint);
 			final cached: Null<OracleOutcome> = fingerprint == null
-				? null
-				: compiler.lookupVerdict(oracle.hxml, oracle.dir, fingerprint, oracle.defines);
+				? null : compiler.lookupVerdict(oracle.hxml, oracle.dir, fingerprint, oracle.defines);
 			if (cached != null)
 				CliIo.stderr(
 					'apq lint: compiler oracle verdict reused for ${compiler.describeOracle(oracle)} — the compile input hashes'

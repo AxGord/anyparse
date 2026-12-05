@@ -206,8 +206,7 @@ using anyparse.macro.MetaInspect;
 		final joiner: Expr = elementPerLine ? macro _dhl() : macro _dt(' ');
 		// Only a body laid out one element per line nests; a glued body (call arguments, object fields) stays as written.
 		final condIncrease: Expr = elementPerLine
-			? WriterLoweringSupport.condIncreaseGateExpr(starNode.fmtHasFlag('conditionalBodyIndent'))
-			: macro false;
+			? WriterLoweringSupport.condIncreaseGateExpr(starNode.fmtHasFlag('conditionalBodyIndent')) : macro false;
 		parts.push(macro {
 			final _arr = $fieldAccess;
 			if (_arr.length == 0) {

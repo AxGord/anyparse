@@ -744,8 +744,7 @@ private typedef ResolvedWrapListOptions = {
 				case Text(s): s;
 				case _: null;
 			})
-				? 0
-				: flatLeafLen(node);
+				? 0 : flatLeafLen(node);
 			if (contribution < 0 && !codeOnly) return -1;
 			if (contribution > 0) total += contribution;
 		}
@@ -1344,8 +1343,7 @@ private typedef ResolvedWrapListOptions = {
 	 */
 	public static function namedThresholdLiteral(item: Doc, fitPivot: Bool = false): Doc {
 		return DocMeasure.firstVisibleTextStartsWith(item, '{'.code) && renderPivotBreakArm(item, fitPivot) != null
-			? BreakCommits.named(item)
-			: item;
+			? BreakCommits.named(item) : item;
 	}
 
 	/**
@@ -2184,8 +2182,7 @@ private typedef ResolvedWrapListOptions = {
 		// exactly as for a `{`-led last item, or opens with the lambda flat on its own line when that is where it fits.
 		final last: Int = items.length - 1;
 		final flatLast: Null<Doc> = last < 0 || !arrowBodyIsBlock(items[last])
-			? null
-			: replaceArrowMarker(items[last], (_, _, fl) -> WrapBoundary(fl));
+			? null : replaceArrowMarker(items[last], (_, _, fl) -> WrapBoundary(fl));
 		final braceLedIdx: Int = flatLast == null ? -1 : last;
 		final list: Array<Doc> = flatLast == null ? items : items.slice(0, last).concat([flatLast]);
 		final comprBlockHug: Null<Doc> = shapeComprehensionBlockHug(
@@ -2360,8 +2357,7 @@ private typedef ResolvedWrapListOptions = {
 			&& isArrowBodyMarker(items[0])
 			&& !arrowBodyIsBlock(items[0])
 			&& (mode == FillLine || (mode == FillLineWithLeadingBreak && arrowBodyBreaks(items[0])))
-			? arrowBodyCloseParenShape(open, close, openInside, closeInside, items[0])
-			: null;
+			? arrowBodyCloseParenShape(open, close, openInside, closeInside, items[0]) : null;
 	}
 
 	/**
@@ -2513,8 +2509,7 @@ private typedef ResolvedWrapListOptions = {
 		// itself on the same `argFlat < 0` signal for the same reason.
 		if (DocMeasure.firstVisibleTextStartsWith(items[0], '{'.code))
 			return flatLength(items[0]) < 0
-				? hugGlue
-				: IfArrowContinuationFits(cols, DocMeasure.flatTokenWidth(items[0]), lineWidth, hugGlue, broken);
+				? hugGlue : IfArrowContinuationFits(cols, DocMeasure.flatTokenWidth(items[0]), lineWidth, hugGlue, broken);
 		// ω-outer-first-wrap SCOPE: a `[`-leading sole arg — array literal
 		// or `for`/`while`/map comprehension — is excluded. A bracket-delimited
 		// collection owns its own multi-line layout: its `[` IS its wrap point,
@@ -2537,8 +2532,7 @@ private typedef ResolvedWrapListOptions = {
 			final hugged: Doc = IfNaturalFirstLineExceeds(lineWidth, broken, hugGlue);
 			final comprFlat: Int = comprehensionItems != null && comprehensionItems[0] ? flatLength(items[0]) : -1;
 			return comprFlat < 0
-				? hugged
-				: IfArrowContinuationFits(cols, comprFlat + (appendTrailingComma ? sep.length : 0), lineWidth + 1, hugged, broken);
+				? hugged : IfArrowContinuationFits(cols, comprFlat + (appendTrailingComma ? sep.length : 0), lineWidth + 1, hugged, broken);
 		}
 		// ω-outer-first-wrap: OUTER boundaries win over inner ones. When
 		// breaking at THIS list's own delimiters already yields an argument that
@@ -2574,8 +2568,7 @@ private typedef ResolvedWrapListOptions = {
 			: hugGlue;
 		final innerGlue: Doc = IfNaturalFirstLineFitsOpenDelim(lineWidth, broken, glued);
 		return argFlat < 0
-			? innerGlue
-			: IfArrowContinuationFits(cols, argFlat + (appendTrailingComma ? sep.length : 0), lineWidth + 1, innerGlue, broken);
+			? innerGlue : IfArrowContinuationFits(cols, argFlat + (appendTrailingComma ? sep.length : 0), lineWidth + 1, innerGlue, broken);
 	}
 
 	/**

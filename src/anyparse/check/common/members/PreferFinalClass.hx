@@ -318,8 +318,7 @@ private typedef ClassHead = { final file: String; final name: String; final keyw
 		if (decl.kind != seams.plainKind || name == null || keyword == null) return null;
 		final lead: Array<QueryNode> = MemberKinds.precedingModifiers(decl, root, seams.leadKinds);
 		return lead.exists(m -> m.kind == seams.externKind || m.name == seams.finalMetaName)
-			? null
-			: { file: file, name: name, keyword: keyword };
+			? null : { file: file, name: name, keyword: keyword };
 	}
 
 	/** The seams of the closed-world arm, or null when the grammar names no plain class kind. */

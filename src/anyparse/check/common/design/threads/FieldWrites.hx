@@ -263,8 +263,7 @@ typedef FieldWriteSite = {
 		final member: Null<String> = field == null || lock != null ? null : LockSites.memberName(field);
 		final writers: Array<String> = member == null ? [] : reflectiveWritersOf(member);
 		return writers.length == 0
-			? null
-			: ' — its lock member $member names no lock: a reflective write may store any lock in it (${firstNames(writers)})';
+			? null : ' — its lock member $member names no lock: a reflective write may store any lock in it (${firstNames(writers)})';
 	}
 
 	/**

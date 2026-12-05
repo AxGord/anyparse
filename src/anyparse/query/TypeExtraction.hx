@@ -147,8 +147,7 @@ typedef SourceClass = { final tree: QueryNode; final decl: TypeDeclMatch; }
 			if (carriedImport != null) carried.push(carriedImport);
 		}
 		final module: Null<Built> = declaration == null || carried.length != imports.length
-			? null
-			: build?.module(pkg, carried, null, [declaration]);
+			? null : build?.module(pkg, carried, null, [declaration]);
 		if (module == null) return Err('the grammar builds no module for the assembled $what — refusing (nothing written)');
 		return switch NewFile.createRaw(module.text, plugin, optsJson) {
 			case Ok(text, rewrites): Ok(text, rewrites);

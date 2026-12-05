@@ -571,8 +571,7 @@ private typedef FieldCall = { final fact: String; final to: Null<String>; final 
 	private function expanded(expander: Null<InlineMethod>, root: Position, file: String, anchor: { min: Int, max: Int }): Void {
 		final written: String = _host.range(file, anchor.min, anchor.max, _home);
 		final built: String = expander == null
-			? ''
-			: ',"t":${q(expander.id)},"d":${_host.range(expander.file, expander.min, expander.max, _home)}';
+			? '' : ',"t":${q(expander.id)},"d":${_host.range(expander.file, expander.min, expander.max, _home)}';
 		add('exps', '{"p":${at(root)},"a":$written$built}');
 	}
 

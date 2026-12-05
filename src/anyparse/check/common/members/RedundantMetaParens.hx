@@ -65,8 +65,7 @@ import anyparse.query.SymbolIndex;
 		return !text.startsWith(name)
 			|| !isEmptyParens(text.substr(name.length))
 			|| (span.to < source.length && source.charAt(span.to) == '(')
-			? null
-			: new Span(span.from + name.length, span.to);
+			? null : new Span(span.from + name.length, span.to);
 	}
 
 	/** Whether `text` is an opening parenthesis, a closing one and nothing but whitespace between. */

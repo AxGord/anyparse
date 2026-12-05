@@ -146,8 +146,7 @@ typedef StorageScope = {
 			&& (target.kind == shape.identKind || target.kind == shape.fieldAccessKind)
 			&& span.to - name.length >= span.from
 			&& source.substring(span.to - name.length, span.to) == name
-			? new Span(span.to - name.length, span.to)
-			: null;
+			? new Span(span.to - name.length, span.to) : null;
 	}
 
 }

@@ -350,8 +350,7 @@ private enum Verdict {
 	): Null<FileTyper> {
 		final own: Null<{ file: String, source: String }> = files.find(f -> f.file == file);
 		return own == null
-			? null
-			: within(plugin, IndexScope.over(files.concat(std), plugin, std.map(f -> f.file)), file, own.source, swallowed);
+			? null : within(plugin, IndexScope.over(files.concat(std), plugin, std.map(f -> f.file)), file, own.source, swallowed);
 	}
 
 	/** The typer of `file` over `index`; null when it does not parse. */

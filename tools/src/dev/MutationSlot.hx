@@ -149,8 +149,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		final order: Array<String> = File.getContent(Path.join([workroot, ORDER])).split('\n').filter(n -> n != '');
 		final owner: Null<Int> = Std.parseInt(File.getContent(Path.join([workroot, OWNER])).trim());
 		final schema: Null<String> = FileSystem.exists(Path.join([workroot, SCHEMA]))
-			? File.getContent(Path.join([workroot, SCHEMA])).trim()
-			: null;
+			? File.getContent(Path.join([workroot, SCHEMA])).trim() : null;
 		final slotCtx: SlotContext = {
 			workroot: workroot,
 			slot: slot,
@@ -270,8 +269,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	 */
 	public static function fallbackTokens(filter: String, slices: Int): Null<Array<String>> {
 		return filter == '' || filter == 'ALL' || filter.indexOf('#') >= 0 || filter.indexOf('test:') >= 0
-			? null
-			: [ for (i in 0...slices) filter.split(',').map(cls -> '$cls#$i/$slices').join(',') ];
+			? null : [ for (i in 0...slices) filter.split(',').map(cls -> '$cls#$i/$slices').join(',') ];
 	}
 
 	/** The transcripts `logs` — the slices of one run when there are several — classified against `expected`. */
@@ -309,8 +307,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		var last: Int = 0;
 		for (entry in FileSystem.readDirectory(dir)) {
 			final index: Null<Int> = entry.startsWith(stem) && entry.endsWith('.log')
-				? Std.parseInt(entry.substring(stem.length, entry.length - '.log'.length))
-				: null;
+				? Std.parseInt(entry.substring(stem.length, entry.length - '.log'.length)) : null;
 			if (index != null && index > last) last = index;
 		}
 		final kept: String = Path.join([dir, '$stem${last + 1}.log']);
@@ -633,8 +630,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			final base: Null<Classified> = narrowRun(
 				ctx, row.name, classes, Path.join([workroot, 'narrow-base-$key']), 'ALL', baseLog, clock
 			)
-				? classifyOrNull('', [baseLog])
-				: null;
+				? classifyOrNull('', [baseLog]) : null;
 			File.saveContent(baseVerdict, base?.verdict ?? RUN_FAIL);
 			final reapplied: Result = cmd('git -C ${ctx.wt} apply -- ${row.patch}').run();
 			if (!reapplied.ok) {

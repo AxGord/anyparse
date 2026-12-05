@@ -163,8 +163,7 @@ final class UnusedEnumAbstractValue extends HaxeRule implements DefaultOff imple
 			final span: Null<Span> = node?.span;
 			if (span == null || referenced(type, m, entry.file, entry.source, span, reads, ctx)) continue;
 			final blocker: Null<String> = fixing
-				? removalBlocker(m, values.slice(i + 1))
-				: 'its removal is off: the rule\'s `$FIX_KEY` key enables it';
+				? removalBlocker(m, values.slice(i + 1)) : 'its removal is off: the rule\'s `$FIX_KEY` key enables it';
 			if (blocker == null) _deletable.push(spanKey(entry.file, span));
 			out.push({
 				file: entry.file,

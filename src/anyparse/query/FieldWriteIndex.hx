@@ -622,8 +622,7 @@ typedef ScanCtx = {
 		if (node.children.length == 0) return null;
 		final containerTs: Null<String> = resolveReceiverTypeSource(node.children[0], typeCtx, c);
 		return containerTs == null
-			? null
-			: NominalTypes.elementTypeSourceOf(containerTs, c.elementTypeParams, c.unwrapNames, c.index.typeSyntax);
+			? null : NominalTypes.elementTypeSourceOf(containerTs, c.elementTypeParams, c.unwrapNames, c.index.typeSyntax);
 	}
 
 	/**

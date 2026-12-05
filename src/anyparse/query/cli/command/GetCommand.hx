@@ -74,8 +74,7 @@ typedef LoadedDocument = {
 		if (doc == null) return EXIT_RUNTIME;
 		final selectExpr: Null<String> = o.select;
 		final start: Null<QueryNode> = selectExpr == null
-			? doc.tree
-			: selected(doc.tree, doc.source, doc.plugin, selectExpr, o.nth, doc.label);
+			? doc.tree : selected(doc.tree, doc.source, doc.plugin, selectExpr, o.nth, doc.label);
 		if (start == null) return EXIT_RUNTIME;
 		return switch DataPath.resolve(start, o.segments, doc.shape) {
 			case Found(value):

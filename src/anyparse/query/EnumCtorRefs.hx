@@ -191,8 +191,7 @@ typedef CtorOffsets = { final offsets: Array<Int>; final error: Null<String>; }
 				final valueBound: Bool = RefactorSupport.valueBoundOffsets(path.split('.')[0], entry.tree, refShape)
 					.contains(recvSpan.from);
 				final off: Int = path == '' || valueBound || !(aliases.contains(path) || typedefReaches(path, entry.file, target, index))
-					? -1
-					: OccurrenceScan.activeCodeIdentTokenOffset(entry.source, new Span(recvSpan.to, span.to), target.ctor, regions);
+					? -1 : OccurrenceScan.activeCodeIdentTokenOffset(entry.source, new Span(recvSpan.to, span.to), target.ctor, regions);
 				if (off >= 0 && !out.contains(off)) out.push(off);
 			}
 			for (c in node.children) walk(c);

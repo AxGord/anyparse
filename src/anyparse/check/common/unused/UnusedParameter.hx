@@ -237,8 +237,7 @@ final class UnusedParameter extends RuleBase implements ConfigAware implements O
 	 */
 	private function renameSilenceEnabled(violations: Array<Violation>): Bool {
 		return violations.length == 0
-			? DEFAULT_RENAME_SILENCE
-			: renameSilenceLive(LintConfig.resolveWith(_resolveConfig, violations[0].file));
+			? DEFAULT_RENAME_SILENCE : renameSilenceLive(LintConfig.resolveWith(_resolveConfig, violations[0].file));
 	}
 
 	/**

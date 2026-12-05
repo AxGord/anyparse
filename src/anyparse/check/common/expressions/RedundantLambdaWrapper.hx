@@ -371,8 +371,7 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 		out: Array<Violation>, file: String, node: QueryNode, enclosing: Null<Map<String, Signature>>, ctx: Ctx
 	): Void {
 		final host: Null<Map<String, Signature>> = ctx.seams.typeHostKinds.contains(node.kind) && node.name != null
-			? membersOf(node, ctx.seams)
-			: enclosing;
+			? membersOf(node, ctx.seams) : enclosing;
 		final forward: Null<Forward> = forwarding(node, ctx.seams);
 		final reduction: Reduction = forward == null ? Reduction.None : reductionOf(forward, host, ctx);
 		final span: Null<Span> = node.span;

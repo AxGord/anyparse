@@ -198,8 +198,7 @@ typedef SweepStart = (repo: String, sha: String) -> Outcome;
 		];
 		final missing: Int = records.filter(record -> !reported.exists(record.key)).length;
 		return missing == 0
-			? null
-			: 'dev mutation-arm reported ${records.length - missing} of ${records.length} arms: ${Excerpt.errors(log).join(' ')}';
+			? null : 'dev mutation-arm reported ${records.length - missing} of ${records.length} arms: ${Excerpt.errors(log).join(' ')}';
 	}
 
 	/** One line per sweep recorded in `dir`: the one running, each verdict written, each sweep that could not run. */

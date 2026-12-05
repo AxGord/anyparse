@@ -74,8 +74,7 @@ typedef NewSpelling = {
 		final lead: String = now.find.substring(0, at);
 		final qualifier: String = qualifierAt(newFind, newReplace, lead, spelling);
 		final kept: String = qualifier != '' && lead.endsWith(qualifier) && !renames(find, replace, spelling.plugin)
-			? lead.substring(0, lead.length - qualifier.length)
-			: lead;
+			? lead.substring(0, lead.length - qualifier.length) : lead;
 		return now.replace == kept + was.replace + now.find.substring(tail);
 	}
 

@@ -693,8 +693,7 @@ typedef QualifiedRead = { final node: String; final owner: String; }
 	private static function dispatchType(receiver: Null<String>, owner: String, view: FactsView): String {
 		final declared: Null<TypeFact> = receiver == null ? null : view._table.type(CompilerFacts.baseId(receiver));
 		return declared != null && (declared.kind == FactKinds.CLASS || declared.kind == FactKinds.INTERFACE)
-			? declared.id
-			: CompilerFacts.baseId(owner);
+			? declared.id : CompilerFacts.baseId(owner);
 	}
 
 	/** The file of the graph whose table key is `key` — `node`'s own, or another the graph holds — or null for none. */

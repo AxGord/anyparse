@@ -1782,8 +1782,7 @@ class WriterLowering {
 		final callSourceTrail: Null<Expr> = isCallTriviaStar ? postfixSourceTrailExpr() : null;
 		final callTcExpr: Expr = trailingCommaExpr(cb, callSourceTrail);
 		final callFlatTcExpr: Expr = callSourceTrail == null
-			? macro false
-			: flatKeepsTrailingCommaExpr(callSourceTrail, cb.fmtHasFlag('trailingCommaRemovable'));
+			? macro false : flatKeepsTrailingCommaExpr(callSourceTrail, cb.fmtHasFlag('trailingCommaRemovable'));
 		// Args list shape: the Call ctor MUST carry `@:fmt(wrapRules(
 		// '<field>'))` for the chain-emit's per-segment rendering to use
 		// the same arg layout as a regular Call. Surfacing this as a
@@ -2294,8 +2293,7 @@ class WriterLowering {
 						final tailDoc: Expr = tail.length == 1 ? tail[0] : dcCall(tail);
 						final knob: Expr = optFieldAccess(constructFitArgs[2]);
 						final seamFlag: Null<Expr> = child.fmtReadString('sameLine') == null
-							? null
-							: optFieldAccess(child.fmtReadString('sameLine'));
+							? null : optFieldAccess(child.fmtReadString('sameLine'));
 						// The seam policy's `Next` lays the construct out on its own: the knob's nest belongs only to
 						// the Same-seam layout, so every other combination keeps the statement's indent.
 						final seamKeepsSame: Expr = seamFlag == null ? macro true : macro $seamFlag != anyparse.format.SameLinePolicy.Next;
@@ -2850,8 +2848,7 @@ class WriterLowering {
 		// `strategy/Lit.hx`; the writer reads it as a separate `trailOptText` to
 		// keep the raw-`@:trail`-only consumers untouched.
 		final trailOptText: Null<String> = child.annotations[AnnotationKeys.LIT_TRAIL_OPTIONAL] == true
-			? (child.annotations[AnnotationKeys.LIT_TRAIL_TEXT]: Null<String>)
-			: null;
+			? (child.annotations[AnnotationKeys.LIT_TRAIL_TEXT]: Null<String>) : null;
 		final isStar: Bool = child.kind == Star;
 		final isOptional: Bool = child.annotations[AnnotationKeys.BASE_OPTIONAL] == true;
 		// ω-condition-wrap-wiring: `@:fmt(condWrap('<knob>'))` on a bare mandatory

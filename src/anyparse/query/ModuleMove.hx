@@ -748,8 +748,7 @@ private typedef PlannedSet = { final modules: Array<PlannedMove>; final sources:
 		if (usingLines.length == 0) return imported;
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, imported);
 		final own: Null<Array<ImportLine>> = tree == null
-			? null
-			: ImportOrder.usingLinesOf(imported, ImportOrder.headerRootOf(tree, imported, plugin));
+			? null : ImportOrder.usingLinesOf(imported, ImportOrder.headerRootOf(tree, imported, plugin));
 		if (own == null || own.length == 0) {
 			final append: Null<{ span: Span, text: String }> = MoveSymbol.carriedImportEdit(imported, usingLines, plugin);
 			return append == null ? imported : CanonicalEdit.applyEdits(imported, [append]);

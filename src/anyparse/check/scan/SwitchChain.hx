@@ -689,8 +689,7 @@ private typedef CasePattern = {
 		discTexts: Null<Array<String>>, rungs: Array<ChainRung>, elseBody: Null<Span>, elseless: Bool
 	): Null<ChainScan> {
 		return discTexts == null || rungs.length < 2 || (elseBody == null && !elseless) || !distinctValues(rungs)
-			? null
-			: { discTexts: discTexts, rungs: rungs, elseBody: elseBody };
+			? null : { discTexts: discTexts, rungs: rungs, elseBody: elseBody };
 	}
 
 	private static function groupText(parts: Array<String>, seams: ChainSeams): Null<String> {
@@ -770,8 +769,7 @@ private typedef CasePattern = {
 		final n: QueryNode = BoolExprShape.unwrapParens(node, seams.parenKind);
 		final andKind: Null<String> = seams.andKind;
 		return andKind != null && n.kind == andKind && NodeShape.hasBinaryShape(n)
-			? flattenConjunction(n.children[0], seams).concat(flattenConjunction(n.children[1], seams))
-			: [n];
+			? flattenConjunction(n.children[0], seams).concat(flattenConjunction(n.children[1], seams)) : [n];
 	}
 
 	/**
@@ -835,8 +833,7 @@ private typedef CasePattern = {
 		final memberName: Null<String> = node.name;
 		final typeName: Null<String> = node.children[0].name;
 		return memberName == null || typeName == null || node.children[0].kind != seams.identKind
-			? null
-			: constantMemberDecls(typeName, memberName, seams, scope);
+			? null : constantMemberDecls(typeName, memberName, seams, scope);
 	}
 
 	/**

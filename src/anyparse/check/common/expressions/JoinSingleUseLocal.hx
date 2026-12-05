@@ -683,8 +683,7 @@ private typedef Match = {
 		final init: Null<QueryNode> = NodeShape.initOf(decl);
 		final span: Null<Span> = init?.span;
 		return init == null || span == null || !isTrivialPureRead(init, s) || readsMutableLocal(init, tree, s)
-			? null
-			: { init: init, span: span };
+			? null : { init: init, span: span };
 	}
 
 }
