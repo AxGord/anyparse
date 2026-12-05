@@ -2,6 +2,7 @@ package dev;
 
 import anyparse.query.QueryNode;
 import anyparse.runtime.Span;
+import anyparse.util.Compare;
 
 using StringTools;
 using Lambda;
@@ -119,20 +120,6 @@ final class ShardPlan {
 
 	/** Longest source fragment quoted back for a registration that cannot be named. */
 	private static inline final QUOTE_LIMIT: Int = 120;
-
-	/**
-	 * The base of each band in `primaryWeight`, in the order a UTF-8 locale
-	 * collates them: connector punctuation, then `.`, then the ten digits, then
-	 * the twenty-six letters, and finally anything a qualified Haxe identifier
-	 * cannot contain. The bands only have to be disjoint and increasing; the
-	 * exact numbers are arbitrary beyond leaving each band room for its members.
-	 */
-	private static inline final RANK_UNDERSCORE: Int = 1;
-
-	private static inline final RANK_DOT: Int = 2;
-	private static inline final RANK_DIGIT: Int = 10;
-	private static inline final RANK_LETTER: Int = 30;
-	private static inline final RANK_OTHER: Int = 1000;
 
 	/** Package a bare `addCase(new X())` registration belongs to. */
 	private static final DEFAULT_PACKAGE: String = 'unit';
@@ -256,7 +243,7 @@ final class ShardPlan {
 			);
 
 		final sorted: Array<String> = registered.copy();
-		sorted.sort(compareNames);
+		sorted.sort(Compare.compareString);
 		final unique: Array<String> = dedupe(sorted);
 		if (unique.length != registered.length)
 			return Refused(
@@ -296,41 +283,6 @@ final class ShardPlan {
 			buf.add('${names.join(',')}\n');
 		}
 		return buf.toString();
-	}
-
-	/**
-	 * `sort(1)`'s order under a UTF-8 locale, pinned so the plan no longer
-	 * depends on the machine's `LC_COLLATE`: primary weights compare the base
-	 * character (punctuation, then digits, then letters case-folded), and case
-	 * decides only when the primaries tie, lowercase first. The shell version
-	 * inherited whatever collation the caller's locale supplied — the same
-	 * tree produced a different split under `LC_ALL=C` than under a UTF-8
-	 * locale, since C orders every uppercase letter ahead of every lowercase
-	 * one and this does not.
-	 *
-	 * Only the tiebreak between classes of equal weight rides on this, so a
-	 * disagreement would cost balance rather than correctness — but a plan
-	 * that is reproducible across machines is worth the twenty lines.
-	 *
-	 * The claim is scoped to a qualified Haxe identifier, which is all
-	 * `isDottedIdentifier` admits. Outside that alphabet this sorts by code
-	 * point AFTER everything else, where real collation puts most punctuation
-	 * BEFORE digits — so do not reach for it as a general collator.
-	 */
-	public static function compareNames(a: String, b: String): Int {
-		final shortest: Int = a.length < b.length ? a.length : b.length;
-		for (i in 0...shortest) {
-			final left: Int = primaryWeight(a.fastCodeAt(i));
-			final right: Int = primaryWeight(b.fastCodeAt(i));
-			if (left != right) return left < right ? -1 : 1;
-		}
-		if (a.length != b.length) return a.length < b.length ? -1 : 1;
-		for (i in 0...shortest) {
-			final left: Int = caseWeight(a.fastCodeAt(i));
-			final right: Int = caseWeight(b.fastCodeAt(i));
-			if (left != right) return left < right ? -1 : 1;
-		}
-		return 0;
 	}
 
 	/**
@@ -489,7 +441,7 @@ final class ShardPlan {
 
 	/** Sticky first at any weight, then heaviest first, then by name, then by slice. */
 	private static function compareEntries(a: ShardEntry, b: ShardEntry): Int {
-		final byName: Int = compareNames(a.cls, b.cls);
+		final byName: Int = Compare.compareString(a.cls, b.cls);
 		return if (a.sticky != b.sticky)
 			a.sticky ? -1 : 1
 		else if (a.weight != b.weight)
@@ -551,7 +503,7 @@ final class ShardPlan {
 			counts[p.cls] = p.parts;
 		}
 		final placed: Array<String> = [ for (cls => seen in slices) if (seen.length == (counts[cls] ?? 0)) cls ];
-		placed.sort(compareNames);
+		placed.sort(Compare.compareString);
 		if (placed.length != expected.length || placed.length != [ for (cls in slices.keys()) cls ].length)
 			return '${TAG}PARITY FAIL — ${expected.length} registered classes, ${placed.length} placed whole or in every slice';
 		for (i in 0...expected.length) if (placed[i] != expected[i])
@@ -576,31 +528,6 @@ final class ShardPlan {
 			if (count == 0) return '${TAG}shard $s is empty — reduce --shards below $shards';
 		}
 		return null;
-	}
-
-	/**
-	 * Base-character rank: `_` then `.` then digits then letters, upper and
-	 * lower folded together. Anything outside a qualified Haxe identifier
-	 * ranks after all of them, by code point, so the order stays total.
-	 */
-	private static function primaryWeight(code: Int): Int {
-		return if (code == '_'.code)
-			RANK_UNDERSCORE
-		else if (code == '.'.code)
-			RANK_DOT
-		else if (code >= '0'.code && code <= '9'.code)
-			RANK_DIGIT + (code - '0'.code)
-		else if (code >= 'a'.code && code <= 'z'.code)
-			RANK_LETTER + (code - 'a'.code)
-		else if (code >= 'A'.code && code <= 'Z'.code)
-			RANK_LETTER + (code - 'A'.code)
-		else
-			RANK_OTHER + code;
-	}
-
-	/** The tiebreak once primaries agree: lowercase sorts before uppercase. */
-	private static function caseWeight(code: Int): Int {
-		return code >= 'A'.code && code <= 'Z'.code ? 1 : 0;
 	}
 
 }

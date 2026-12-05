@@ -159,18 +159,17 @@ class ShardPlanTest extends Test {
 	}
 
 	/**
-	 * The one direct cover of the pinned collation. Byte-identity of the plan
-	 * across the port rode entirely on this order, and every other test reaches
-	 * it only through a tiebreak nothing asserts.
-	 *
-	 * Expected order verified against `LC_ALL=ru_RU.UTF-8 sort` on the same six
-	 * strings: punctuation before digits before letters, and lowercase before
-	 * uppercase once the letters agree.
+	 * Classes of equal weight are dealt in code-point order, the same on every
+	 * machine whatever its locale: `.` before digits before uppercase before `_`
+	 * before lowercase. One shard keeps the placement order the deal order.
 	 */
-	public function testCompareNamesPinsTheUtf8Order(): Void {
-		final names: Array<String> = ['unit.b', 'unit.B', 'unit.A', 'unit.a', 'unit._x', 'unit.0x'];
-		names.sort(ShardPlan.compareNames);
-		Assert.same(['unit._x', 'unit.0x', 'unit.a', 'unit.A', 'unit.b', 'unit.B'], names);
+	public function testEqualWeightsAreDealtInCodePointOrder(): Void {
+		final registered: Array<String> = ['unit.b', 'unit.B', 'unit.A', 'unit.a', 'unit._x', 'unit.0x'];
+		final rows: Array<ShardPlacement> = switch ShardPlan.planClasses(registered, 1, 'fixture', null, true) {
+			case Planned(placements): placements;
+			case Refused(message): throw message;
+		};
+		Assert.same(['unit.0x', 'unit.A', 'unit.B', 'unit._x', 'unit.a', 'unit.b'], names(rows));
 	}
 
 	/**
