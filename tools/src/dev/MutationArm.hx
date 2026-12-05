@@ -97,13 +97,16 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 final class MutationArm {
 
 	public static inline final USAGE: String = 'usage: dev mutation-arm <ARM>... | --all | --list [--jobs N] [--fast] [--keep] [--check-apply] '
-		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep]';
+		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep] | --auto-list <base>..<tip>';
 
 	/** The verdict word of a row for an arm whose cut did not render: it is not a track, so no tally counts it. */
 	public static inline final APPLY_FAIL: String = 'APPLY-FAIL';
 
 	/** The prefix `devkit.TmpLifecycle` claims this tool's work directory under. */
 	public static final WORK_PREFIX: String = 'anyparse-mutarm';
+
+	/** What separates the find and replace sections of a `Find` cut's payload, as `hxq patch` reads them. */
+	public static final SECTION_BREAK: String = '\n====\n';
 
 	/** The most rows of one file a render batch takes at once, so the file most arms cut does not hold one batch for the rest. */
 	private static inline final RENDER_CHUNK: Int = 16;
@@ -139,6 +142,11 @@ final class MutationArm {
 		if (schemaBuild != null) {
 			args.done();
 			return MutationSchemaBuild.run(repo, schemaBuild[0], schemaBuild[1]);
+		}
+		final autoList: Null<String> = args.option('--auto-list');
+		if (autoList != null) {
+			args.done();
+			return MutantOperators.list(repo, autoList);
 		}
 		final reach: Null<String> = args.option('--reach');
 		if (reach != null) {
@@ -251,7 +259,7 @@ final class MutationArm {
 				continue;
 			}
 			final sections: Array<String> = [ for (i in 0...finds.length) for (s in [finds[i], replaces[i]]) s ];
-			out[name] = Find(arm.type, arm.method, kind, sections.join('\n====\n') + '\n');
+			out[name] = Find(arm.type, arm.method, kind, '${sections.join(SECTION_BREAK)}\n');
 		}
 		return out;
 	}
@@ -355,13 +363,10 @@ final class MutationArm {
 	}
 
 	/**
-	 * The one answer to "which source file declares the arm type `type` in `tree`": its module's file under the first of
-	 * `ROOTS` holding it, relative to `tree`, or null when none does.
+	 * The source file in `tree` that declares the arm type `type`, relative to `tree`: `fileWith` over the files present there.
 	 */
 	public static function fileOf(tree: String, type: String): Null<String> {
-		final relative: String = ArmTypePath.moduleOf(type).split('.').join('/') + '.hx';
-		final root: Null<String> = ROOTS.find(r -> FileSystem.exists(Path.join([tree, r, relative])));
-		return root == null ? null : '$root/$relative';
+		return fileWith(type, file -> FileSystem.exists(Path.join([tree, file])));
 	}
 
 	/** Where the arm `name` cuts: the file its `type` lives in under one of `ROOTS` of `gen`, and the member's address. */
@@ -412,6 +417,16 @@ final class MutationArm {
 		final file: EReg = ~/^((?:src|tools\/src)\/[^:]*\.hx):/;
 		for (line in listing.split('\n')) if (file.match(line) && !built.contains(file.matched(1))) built.push(file.matched(1));
 		return built;
+	}
+
+	/**
+	 * The one answer to "which source file declares the arm type `type`": its module's file under the first of `ROOTS`
+	 * for which `holds` answers yes, as a path relative to the tree, or null when none does.
+	 */
+	public static function fileWith(type: String, holds: String -> Bool): Null<String> {
+		final relative: String = ArmTypePath.moduleOf(type).split('.').join('/') + '.hx';
+		final root: Null<String> = ROOTS.find(r -> holds('$r/$relative'));
+		return root == null ? null : '$root/$relative';
 	}
 
 	/** What a batch run printed, as its log keeps it. */

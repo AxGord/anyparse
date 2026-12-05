@@ -5,6 +5,8 @@ using StringTools;
 
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.LexicalRegions;
+import anyparse.query.cli.CliEdit;
+import anyparse.query.cli.command.LintCommand.LintRange;
 import anyparse.runtime.Span;
 
 /**
@@ -112,6 +114,21 @@ final class ChangedMembers {
 			}
 		}
 		return said;
+	}
+
+	/**
+	 * The 1-based line windows of `after` holding code changed against `before` (`CliEdit.changedCodeWindows`): a file `before`
+	 * does not hold (null) changed on every code line, and a diff the line differ gives up on changed on every line, so a reader
+	 * narrowing to the windows never loses a change.
+	 */
+	public static function changedLines(before: Null<String>, after: String): LintRange {
+		final every: LintRange = [{ from: 1, to: after.split('\n').length }];
+		return CliEdit.changedCodeWindows(before ?? '', after, new HaxeQueryPlugin()) ?? every;
+	}
+
+	/** The part of `windows` inside the lines `from` to `to`, both 1-based and inclusive: the changed lines of the member they hold. */
+	public static function linesWithin(windows: LintRange, from: Int, to: Int): LintRange {
+		return [ for (w in windows) if (w.to >= from && w.from <= to) { from: w.from < from ? from : w.from, to: w.to > to ? to : w.to } ];
 	}
 
 	/**

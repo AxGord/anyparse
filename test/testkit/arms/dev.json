@@ -2062,7 +2062,7 @@
 		{
 			"name": "M-ARM-TARGET-SUB-OWN-FILE",
 			"type": "dev.MutationArm",
-			"method": "fileOf",
+			"method": "fileWith",
 			"find": "ArmTypePath.moduleOf(type).split",
 			"replace": "type.split",
 			"note": "the runner looks a sub-module type up as a file of its own, so an arm on one renders no cut"
@@ -6047,6 +6047,118 @@
 			"find": "case 'oracle': client ? 2 : 1;",
 			"replace": "case 'oracle': 1;",
 			"note": "the oracle branch leases one thread whatever the client tree, so a client run's lint row runs two node engines on one held thread"
+		},
+		{
+			"name": "M-MUTANT-LOOP-ENDLESS",
+			"type": "dev.MutantOperators",
+			"method": "mutate",
+			"find": "if (!_kinds.loops.contains(node.kind)) literal(node, CONDITION_TRUE, condition, TRUE_TEXT);",
+			"replace": "literal(node, CONDITION_TRUE, condition, TRUE_TEXT);",
+			"note": "a loop condition is also made true, a mutant that hangs instead of failing"
+		},
+		{
+			"name": "M-MUTANT-FIND-NOT-UNIQUE",
+			"type": "dev.MutantOperators",
+			"method": "cut",
+			"find": "if (once(whole, find)) {",
+			"replace": "if (true) {",
+			"note": "a find that occurs in the method more than once is taken, a cut hxq patch refuses"
+		},
+		{
+			"name": "M-MUTANT-UNCHANGED-LINE-CUT",
+			"type": "dev.MutantOperators",
+			"method": "cut",
+			"find": "if (!_lines.exists(w -> w.from <= line && line <= w.to)) return;",
+			"replace": "",
+			"note": "code on a line the range did not change is mutated too"
+		},
+		{
+			"name": "M-MUTANT-UNWRITTEN-TYPE-DEFAULTED",
+			"type": "dev.MutantOperators",
+			"method": "defaultsOf",
+			"find": "case _: [];",
+			"replace": "case _: [{ mutator: RETURN_DEFAULT, text: ABSENT_TEXT, otherwise: null }];",
+			"note": "a return of a type with no default the operators know is replaced by null, a compile error and no mutant"
+		},
+		{
+			"name": "M-MUTANT-NESTED-RETURN-DEFAULTED",
+			"type": "dev.MutantOperators",
+			"method": "mutate",
+			"find": "if (!nested && kids.length == 1",
+			"replace": "if (kids.length == 1",
+			"note": "a return inside a function value takes the default of the method return type"
+		},
+		{
+			"name": "M-MUTANT-DECLARATION-DELETED",
+			"type": "dev.MutantOperators",
+			"method": "statement",
+			"find": " !_kinds.declarations.contains(node.kind)",
+			"replace": " true",
+			"note": "a local declaration is deleted, leaving its readers unbound"
+		},
+		{
+			"name": "M-MUTANT-SHAPE-UNFOLDED",
+			"type": "dev.MutantOperators",
+			"method": "fold",
+			"find": "if (folded != null) return folded;",
+			"replace": "",
+			"note": "a constant condition is not folded, so a hand arm that keeps a branch is not reproduced by the condition mutant"
+		},
+		{
+			"name": "M-MUTANT-UNMAPPED-DROPPED",
+			"type": "dev.MutantOperators",
+			"method": "planOf",
+			"find": "unmapped: reach.unmapped.copy()",
+			"replace": "unmapped: []",
+			"note": "a changed member no switch stands for is dropped without its reason"
+		},
+		{
+			"name": "M-MUTANT-ARM-NEVER-REPRODUCED",
+			"type": "dev.MutantOperators",
+			"method": "reproduction",
+			"find": "if (shapes[i] == shape)",
+			"replace": "if (false)",
+			"note": "no added arm is ever reported reproduced"
+		},
+		{
+			"name": "M-CHANGED-LINES-WHOLE-FILE",
+			"type": "dev.ChangedMembers",
+			"method": "changedLines",
+			"find": "return CliEdit.changedCodeWindows(before ?? '', after, new HaxeQueryPlugin()) ?? every;",
+			"replace": "return every;",
+			"note": "every line of a changed file reads as changed"
+		},
+		{
+			"name": "M-MUTANT-BRANCH-KEPT",
+			"type": "dev.MutantOperators",
+			"method": "mutate",
+			"find": "else if (branch(node, parent))",
+			"replace": "else if (false)",
+			"note": "an unbraced branch of an if is never emptied, so a hand arm that deletes one is not reproduced"
+		},
+		{
+			"name": "M-MUTANT-LAMBDA-BODY-KEPT",
+			"type": "dev.MutantOperators",
+			"method": "statement",
+			"find": "|| lambdaBody(parent)",
+			"replace": "|| false",
+			"note": "the statements of an arrow lambda's block body are never deleted"
+		},
+		{
+			"name": "M-MUTANT-LAMBDA-BLOCK-UNSPLICED",
+			"type": "dev.MutantOperators",
+			"method": "fold",
+			"find": "final list: Bool = body || ",
+			"replace": "final list: Bool = ",
+			"note": "an empty block a hand arm leaves in a lambda's block body is kept apart from a deleted statement, so the arm is not reproduced"
+		},
+		{
+			"name": "M-MUTANT-TAIL-RETURN-DELETED",
+			"type": "dev.MutantOperators",
+			"method": "statement",
+			"find": " && !endsBody(node, parent)",
+			"replace": "",
+			"note": "the value return or throw that ends a method's body is deleted, a Missing return compile error and no mutant"
 		}
 	]
 }

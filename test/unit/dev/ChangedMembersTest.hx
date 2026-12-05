@@ -309,4 +309,18 @@ final class ChangedMembersTest extends Test {
 		Assert.same(['M-EDITED-RUN'], GateArms.select(arms, arms, touches, [], [], [], []).fast);
 	}
 
+	@:pin('control')
+	@:killer('M-CHANGED-LINES-WHOLE-FILE')
+	public function testTheChangedLinesAreTheCodeLinesAnEditTouchedAndEveryCodeLineOfANewFile(): Void {
+		final before: String = ['class A {', '	function f() {', '		a();', '		b();', '	}', '}', ''].join('\n');
+		final after: String = ['class A {', '	function f() {', '		c();', '		// note', '		b();', '	}', '}', ''].join('\n');
+		Assert.same([{ from: 3, to: 3 }], ChangedMembers.changedLines(before, after));
+		Assert.same([{ from: 1, to: 7 }], ChangedMembers.changedLines(null, after));
+	}
+
+	public function testTheLinesOfAMemberAreTheWindowsClippedToItsLines(): Void {
+		final windows: Array<{ final from: Int; final to: Int; }> = [{ from: 1, to: 3 }, { from: 5, to: 9 }, { from: 12, to: 12 }];
+		Assert.same([{ from: 2, to: 3 }, { from: 5, to: 6 }], ChangedMembers.linesWithin(windows, 2, 6));
+	}
+
 }
