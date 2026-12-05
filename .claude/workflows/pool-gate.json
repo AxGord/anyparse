@@ -6,7 +6,7 @@
     { "match": "/^node\\s+\\S*bin\\/test\\.js\\b/", "threads": "1-2" },
     { "match": "/^node\\s+\\S*bin\\/dev\\.js\\s+shard\\b/", "threads": "2-4", "pass": "-n $WF_THREADS" },
     { "match": "/^node\\s+\\S*bin\\/dev\\.js\\s+(worker-build|jvm-portability)\\b/", "threads": "1-2" },
-    { "match": "/^hxq\\s+(lint|oracle)\\b(?!.*(--no-oracle|--help|-h\\b))/", "threads": "1-3", "pass": "env:APQ_ORACLE_PARALLEL" },
-    { "match": "haxe", "threads": "1-2" }
+    { "match": "/^hxq\\s+(lint|oracle)\\b(?!.*(--no-oracle|--help|-h\\b|--list-rules|--version))/", "threads": "1-3", "pass": "env:APQ_ORACLE_PARALLEL" },
+    { "match": "/^(\\S*\\/)?haxe(?=\\s|$)(?!.*\\s-{1,2}(version|help)\\b)/", "threads": "1-2" }
   ]
 }
