@@ -23,6 +23,23 @@ enum InheritedMember {
 /** The values the builds read of one enum abstract (`FactsOracle.enumValueReads`). */
 typedef EnumValueReads = { final type: String; final keys: Array<String>; }
 
+/** An argument of a compiled function type: its type spelled as source, `optional` when it may be left out. */
+typedef CompiledArgument = { final optional: Bool; final type: String; }
+
+/** A constructor of an enum the builds declared: its name and its arguments. */
+typedef CompiledConstructor = { final name: String; final args: Array<CompiledArgument>; }
+
+/** What the builds declared a type to be (`FactsOracle.compiledDeclaration`), its types spelled as source, fully qualified. */
+enum CompiledDeclaration {
+
+	/** An enum, with every constructor a build declared. */
+	Enumeration(constructors: Array<CompiledConstructor>);
+
+	/** A typedef, with the type it names. */
+	Alias(target: String);
+
+}
+
 /**
  * The compiler's typed facts as a check reads them: the one answer to "how does a rule ask a run's compiler facts",
  * what a grammar's `OracleProvider` hands a fix. Each answer holds what every configuration that compiled the code
@@ -56,5 +73,11 @@ interface FactsOracle extends TypeOracle {
 	 * inside typed code answers an empty list like code that reads no value.
 	 */
 	public function enumValuesReadAt(file: String, span: Span): Null<Array<String>>;
+
+	/**
+	 * What the builds declared the type `id` (a fully qualified id) to be, when every configuration that typed it agrees and it
+	 * takes no type parameters: how a type no source declares, as a macro defines one, is read. Null for any other kind.
+	 */
+	public function compiledDeclaration(id: String): Null<CompiledDeclaration>;
 
 }

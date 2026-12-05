@@ -1,6 +1,7 @@
 package anyparse.check.haxe.facts;
 
 import anyparse.check.Check.OracleType;
+import anyparse.check.FactsOracle.CompiledArgument;
 import anyparse.check.haxe.facts.FactsTypeOracle.FactsDecline;
 import anyparse.query.FactsTypeTree.FactsArgument;
 import anyparse.query.FactsTypeTree.FactsField;
@@ -98,6 +99,24 @@ final class FactsTypeSpelling {
 	public static function inScope(path: String, scope: TypeScope): Bool {
 		final owner: String = SourceText.parentPath(path);
 		return owner != '' && (owner == scope.owner || owner == scope.method);
+	}
+
+	/**
+	 * The arguments of the function the facts type `type` spells, each spelled as source in `scope`: none for a named type, as an
+	 * enum constructor taking none spells; null when it spells neither or an argument cannot be spelled.
+	 */
+	public static function parametersOf(type: String, scope: TypeScope): Null<Array<CompiledArgument>> {
+		return switch FactsTypeTree.read(type) {
+			case Named(_, _): [];
+			case Function(args, _):
+				final writer: FactsTypeSpelling = new FactsTypeSpelling(scope);
+				final out: Array<CompiledArgument> = [ for (arg in args) {
+					final spelled: String = writer.type(arg.type) ?? return null;
+					{ optional: arg.optional, type: spelled };
+				} ];
+				out;
+			case _: null;
+		};
 	}
 
 }

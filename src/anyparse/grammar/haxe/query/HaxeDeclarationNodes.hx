@@ -147,24 +147,20 @@ final class HaxeDeclarationNodes {
 			{ name: name, typeParams: null, type: HxType.Anon([ for (_ in 0...named.length + fields.length) placeholderField() ]) }
 		));
 		switch decl {
-			case TypedefDecl(alias, _):
-				switch alias.type {
-					case Anon(members, _):
-						for (i => ref in named) members[i].node.field = HxAnonFieldT.ExtendsField(ref);
-						for (i => field in fields) {
-							final member: Trivial<HxAnonMemberT> = members[named.length + i];
-							member.node = declared ? asDeclaration(field.node) : field.node;
-							member.leadingComments = field.leadingComments;
-							member.blankAfterLeadingComments = field.blankAfterLeadingComments;
-							member.leadingCommentsGlued = field.leadingCommentsGlued;
-							// A field stated as a declaration ends on its own terminator, so no list separator follows it.
-							member.sepAfter = !declared;
-						}
-						if (spaced && members.length > 0) {
-							members[0].blankBefore = true;
-							members[0].newlineBefore = true;
-						}
-					case _:
+			case TypedefDecl({ type: Anon(members, _) }, _):
+				for (i => ref in named) members[i].node.field = HxAnonFieldT.ExtendsField(ref);
+				for (i => field in fields) {
+					final member: Trivial<HxAnonMemberT> = members[named.length + i];
+					member.node = declared ? asDeclaration(field.node) : field.node;
+					member.leadingComments = field.leadingComments;
+					member.blankAfterLeadingComments = field.blankAfterLeadingComments;
+					member.leadingCommentsGlued = field.leadingCommentsGlued;
+					// A field stated as a declaration ends on its own terminator, so no list separator follows it.
+					member.sepAfter = !declared;
+				}
+				if (spaced && members.length > 0) {
+					members[0].blankBefore = true;
+					members[0].newlineBefore = true;
 				}
 			case _:
 		}
@@ -194,15 +190,11 @@ final class HaxeDeclarationNodes {
 		final decl: Null<HxDeclT> = module == null || module.decls.length != 1 ? null : module.decls[0].node.decl;
 		if (decl == null) return null;
 		final field: Null<Trivial<HxAnonMemberT>> = switch decl {
-			case TypedefDecl(alias, _):
-				switch alias.type {
-					case Anon(members, _):
-						final stated: Array<Trivial<HxAnonMemberT>> = members.filter(member ->
-							member.node.field != null || member.node.meta.length != 0
-						);
-						stated.length == 1 ? stated[0] : null;
-					case _: null;
-				}
+			case TypedefDecl({ type: Anon(members, _) }, _):
+				final stated: Array<Trivial<HxAnonMemberT>> = members.filter(member ->
+					member.node.field != null || member.node.meta.length != 0
+				);
+				stated.length == 1 ? stated[0] : null;
 			case _: null;
 		};
 		return field != null && field.trailingComment == null && text.trim() == text && accepted(field.node) ? field : null;

@@ -58,7 +58,7 @@
 			"name": "M-COLLAPSE-BINDER-UNPROVEN",
 			"type": "anyparse.check.common.control.CollapseNestedSwitch",
 			"method": "isolatedBinder",
-			"find": "return CasePatterns.provesCaptureAt(arm, switchNode, node, resolve, scan.scope, scan.tree, seams.shape, typedSlot) ? node : null;",
+			"find": "return CasePatterns.provesCaptureAt(arm, switchNode, node, resolve, scan.scope, scan.tree, seams.shape, typedSlot)\n\t\t\t|| (slots != null && slots.compiledCapture(switchNode, pat, node))\n\t\t\t? node : null;",
 			"replace": "return node;",
 			"note": "a nested switch over a binder that may be a constant is spliced into the pattern"
 		},
@@ -1717,6 +1717,22 @@
 			"find": "if (outer.contains(name)) return true;",
 			"replace": "if (outer.contains(name)) return false;",
 			"note": "an inner pattern binding a name the outer pattern binds in another slot no longer refuses, so the splice would bind it twice"
+		},
+		{
+			"name": "M-COMPILED-RUN-FACTS",
+			"type": "anyparse.check.common.control.CollapseNestedSwitch",
+			"method": "run",
+			"find": "OracleProviders.of(plugin).factsForFiles(plugin, files, () -> null)",
+			"replace": "null",
+			"note": "the run's compiler facts never reach the slot proofs"
+		},
+		{
+			"name": "M-COMPILED-FIX-FACTS",
+			"type": "anyparse.check.common.control.CollapseNestedSwitch",
+			"method": "fix",
+			"find": "OracleProviders.of(plugin).factsForFix(plugin, file, source)",
+			"replace": "null",
+			"note": "the fix rebuilds the candidates without the compiler facts the finding rested on"
 		}
 	]
 }

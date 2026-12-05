@@ -418,13 +418,9 @@ final class HaxeNodes {
 		});
 		final decl: HxDeclT = Converters.rawToPaired_HxDecl(raw);
 		switch decl {
-			case TypedefDecl(alias, _):
-				switch alias.type {
-					case Anon(members, _):
-						for (i => field in fields) switch members[i].node.field {
-							case Required(body): body.type = field.type;
-							case _:
-						}
+			case TypedefDecl({ type: Anon(members, _) }, _):
+				for (i => field in fields) switch members[i].node.field {
+					case Required(body): body.type = field.type;
 					case _:
 				}
 			case _:

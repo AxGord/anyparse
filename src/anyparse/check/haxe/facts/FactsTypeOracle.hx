@@ -2,6 +2,9 @@ package anyparse.check.haxe.facts;
 
 import anyparse.check.Check.OracleType;
 import anyparse.check.Check.TypeOracle;
+import anyparse.check.FactsOracle.CompiledArgument;
+import anyparse.check.FactsOracle.CompiledConstructor;
+import anyparse.check.FactsOracle.CompiledDeclaration;
 import anyparse.check.FactsOracle.EnumValueReads;
 import anyparse.check.FactsOracle.InheritedMember;
 import anyparse.check.haxe.facts.FactsTypeSpelling.TypeScope;
@@ -89,6 +92,9 @@ final class FactsTypeOracle implements FactsOracle {
 
 	/** A supertype's metadata whose macro runs over every subtype as its own `@:build` (`inheritedMember`). */
 	private static inline final AUTO_BUILD_META: String = ':autoBuild';
+
+	/** The scope of a type that takes no type parameter. */
+	private static final NO_PARAMETERS: TypeScope = { owner: null, method: null };
 
 	/** The table this oracle reads. */
 	public final facts: CompilerFacts;
@@ -348,6 +354,26 @@ final class FactsTypeOracle implements FactsOracle {
 				if (v.at.file == site.key && v.at.span.to == span.to && v.at.span.from <= span.from && !types.contains(v.type))
 					types.push(v.type);
 		return types;
+	}
+
+	public function compiledDeclaration(id: String): Null<CompiledDeclaration> {
+		final t: Null<TypeFact> = facts.type(id);
+		if (t == null || !t.alike || t.params.length > 0) return null;
+		if (t.kind == FactKinds.TYPEDEF) return t.targets.length != 1
+			? null
+			: switch FactsTypeSpelling.spell(t.targets[0], NO_PARAMETERS) {
+				case Typed(target): Alias(target);
+				case Declined(_): null;
+			};
+		if (t.kind != FactKinds.ENUM) return null;
+		final constructors: Array<CompiledConstructor> = [];
+		for (c in t.constructors) {
+			final args: Array<CompiledArgument> = FactsTypeSpelling.parametersOf(c.type, NO_PARAMETERS) ?? return null;
+			// one name two builds declare with different arguments is no one constructor a pattern reads against
+			if (constructors.exists(k -> k.name == c.name)) return null;
+			constructors.push({ name: c.name, args: args });
+		}
+		return Enumeration(constructors);
 	}
 
 	/**

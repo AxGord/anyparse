@@ -18437,6 +18437,118 @@
 			"find": "if (unknown == null && blanks > 0) unknown = '';",
 			"replace": "",
 			"note": "an empty line between two records is read as no record at all, so a facts file with a hole in it is taken as whole"
+		},
+		{
+			"name": "M-COMPILED-SUBJECT",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "subjectType",
+			"find": "compiledTypeOf(node) ?? written : written",
+			"replace": "written : written",
+			"note": "a subject of a type no source declares keeps its unresolved written name, so a macro-defined enum's slots read as unknown"
+		},
+		{
+			"name": "M-COMPILED-TYPE-OF",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledTypeOf",
+			"find": "case Typed(type): type;",
+			"replace": "case Typed(_): null;",
+			"note": "the type the compiler gave a subject is dropped"
+		},
+		{
+			"name": "M-COMPILED-UNDECLARED",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "undeclared",
+			"find": "!CasePatterns.isBuiltinValueType(path, _shape) && declarationOf(path, null) == null;",
+			"replace": "false;",
+			"note": "a written name no declaration states is taken as known, so the compiler is never asked"
+		},
+		{
+			"name": "M-COMPILED-SLOT",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "slotOf",
+			"find": "if (decl == null) return compiledSlotOf(expected, ctor, at);",
+			"replace": "if (decl == null) return null;",
+			"note": "a constructor parameter of an enum only the compiler declares reads as unknown"
+		},
+		{
+			"name": "M-COMPILED-SLOT-OPTIONAL",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledSlotOf",
+			"find": "optional: arg.optional",
+			"replace": "optional: false",
+			"note": "an optional compiled constructor parameter is read as one that never holds null"
+		},
+		{
+			"name": "M-COMPILED-OF",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledOf",
+			"find": "declarationOf(path, type.scope) != null ? null : facts.compiledDeclaration(path)",
+			"replace": "null",
+			"note": "the compiled declaration of a type no source declares is never asked"
+		},
+		{
+			"name": "M-COMPILED-ENUM-OF",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledEnumOf",
+			"find": "case Enumeration(constructors): constructors;",
+			"replace": "case Enumeration(_): null;",
+			"note": "a compiled enum's constructors are dropped"
+		},
+		{
+			"name": "M-COMPILED-STRUCTURE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledStructure",
+			"find": "case Structure(fields): fields;",
+			"replace": "case Structure(_): null;",
+			"note": "the structure a compiled typedef names is dropped"
+		},
+		{
+			"name": "M-COMPILED-FIELD-OPTIONAL",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "readsFieldDirectly",
+			"find": "field.name == name && !field.optional",
+			"replace": "field.name == name",
+			"note": "a compiled structure field that may be absent is read as plain storage"
+		},
+		{
+			"name": "M-COMPILED-HOLDS",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledHolds",
+			"find": "case Alias(_): compiledStructure(type) != null;",
+			"replace": "case Alias(_): false;",
+			"note": "a compiled typedef naming a structure no longer rules a constant out at its slot"
+		},
+		{
+			"name": "M-COMPILED-LOCAL-TYPE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "declaredLocal",
+			"find": "case Typed(type): type == slot.source;",
+			"replace": "case Typed(_): true;",
+			"note": "a compiled local of any type proves a capture at the slot"
+		},
+		{
+			"name": "M-COMPILED-CAPTURE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "compiledCapture",
+			"find": "return slot != null && declaredLocal(target, slot);",
+			"replace": "return false;",
+			"note": "a binder the compiler declared stays unproven beside an import the index cannot read"
+		},
+		{
+			"name": "M-COMPILED-COVER-LOCAL",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "wholeSlot",
+			"find": "|| (slot != null && declaredLocal(node, slot))",
+			"replace": "",
+			"note": "a capture the compiler declared in an inner arm no longer matches its slot whole"
+		},
+		{
+			"name": "M-COMPILED-CONSTRUCTORS",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "constructorsOf",
+			"find": "final compiled: Null<Array<CompiledConstructor>> = compiledEnumOf(type);",
+			"replace": "final compiled: Null<Array<CompiledConstructor>> = null;",
+			"note": "a compiled enum lists no constructors, so no run of arms covers it"
 		}
 	]
 }

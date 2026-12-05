@@ -1,6 +1,7 @@
 package anyparse.check.common.control;
 
 import anyparse.check.Check.DefaultOff;
+import anyparse.check.FactsOracle;
 import anyparse.check.scan.CasePatternScan;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.CasePatterns;
@@ -10,6 +11,7 @@ import anyparse.query.ElementSpan;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberKinds;
+import anyparse.query.OracleProviders;
 import anyparse.query.PatternNameScope;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
@@ -325,8 +327,10 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		// The RESOLUTION index: a subject's enum and the type its slot holds may be declared in a library or the std.
 		final index: SymbolIndex = IndexScope.resolution(files, plugin);
+		// a type a macro defines has no declaration in the index: what the run's compiler declared it to be stands in
+		final facts: Null<FactsOracle> = OracleProviders.of(plugin).factsForFiles(plugin, files, () -> null);
 		return RunScan.collectWith(files, plugin, resolveSeams(plugin), (entry, tree, resolved, violations) -> {
-			for (candidate in collect(scanOf(entry.file, entry.source, tree, plugin, resolved, index))) violations.push({
+			for (candidate in collect(scanOf(entry.file, entry.source, tree, plugin, resolved, index, facts))) violations.push({
 				file: entry.file,
 				span: candidate.span,
 				rule: RULE_ID,
@@ -348,12 +352,13 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		if (seams == null || violations.length == 0) return [];
 		final resolved: Seams = seams;
 		final file: String = RunScan.oneFile(violations, RULE_ID);
+		final facts: Null<FactsOracle> = OracleProviders.of(plugin).factsForFix(plugin, file, source);
 		return RunScan.edits(plugin, source, tree -> {
 			final resolvedIndex: SymbolIndex = IndexScope.resolutionIndexOf(plugin)
 				?? index
 				?? IndexScope.over([{ file: file, source: source }], plugin);
 			final byKey: Map<String, Candidate> = [];
-			for (candidate in collect(scanOf(file, source, tree, plugin, resolved, resolvedIndex)))
+			for (candidate in collect(scanOf(file, source, tree, plugin, resolved, resolvedIndex, facts)))
 				byKey['${candidate.span.from}:${candidate.span.to}'] = candidate;
 
 			return CanonicalEdit.dropContainedEdits(
@@ -364,7 +369,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 
 	/** What a scan of one parsed file reads; a plugin without type info closes the typed proofs alone. */
 	private static function scanOf(
-		file: String, source: String, tree: QueryNode, plugin: GrammarPlugin, seams: Seams, index: SymbolIndex
+		file: String, source: String, tree: QueryNode, plugin: GrammarPlugin, seams: Seams, index: SymbolIndex, facts: Null<FactsOracle>
 	): Scan {
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		return {
@@ -372,7 +377,7 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 			source: source,
 			seams: seams,
 			scope: PatternNameScope.of(file, tree, plugin, index),
-			slots: provider == null ? null : new CaseSlotTypes(file, source, tree, plugin, provider, index),
+			slots: provider == null ? null : new CaseSlotTypes(file, source, tree, plugin, provider, index, facts),
 			constructs: plugin.constructs(),
 			regions: ElementSpan.lazyRegions(source, plugin)
 		};
@@ -752,8 +757,11 @@ final class CollapseNestedSwitch extends RuleBase implements DefaultOff {
 		// The splice turns `switch binder` into a sub-pattern, which is only the same program when the
 		// binder CAPTURES; a bare name a constant may claim compares, and `switch binder` reads another binding.
 		final resolve: QueryNode -> Null<QueryNode> = CasePatternScan.subjectResolver(scan.tree, seams.shape);
-		final typedSlot: Null<PatternIdent -> Bool> = scan.slots?.slotProof(switchNode, pat);
-		return CasePatterns.provesCaptureAt(arm, switchNode, node, resolve, scan.scope, scan.tree, seams.shape, typedSlot) ? node : null;
+		final slots: Null<CaseSlotTypes> = scan.slots;
+		final typedSlot: Null<PatternIdent -> Bool> = slots?.slotProof(switchNode, pat);
+		return CasePatterns.provesCaptureAt(arm, switchNode, node, resolve, scan.scope, scan.tree, seams.shape, typedSlot)
+			|| (slots != null && slots.compiledCapture(switchNode, pat, node))
+			? node : null;
 	}
 
 	/** Every node in `node`'s subtree that MENTIONS `binder` — see `isolatedBinder` for the three shapes. */

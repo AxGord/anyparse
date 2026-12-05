@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.check.FactsOracle;
 import anyparse.query.CasePatterns.PatternIdent;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.MemberLookup.HostedMembers;
@@ -7,8 +8,10 @@ import anyparse.query.NominalTypes.ChainTypeContext;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.MemberInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
+import anyparse.query.TypeSyntax.TypeField;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import anyparse.query.TypingService.Resolution;
+import anyparse.runtime.Span;
 
 using anyparse.util.Arrays;
 using Lambda;
@@ -32,6 +35,9 @@ typedef SlotType = {
 /** The file and offset a written type reads from. */
 typedef SlotScope = { final file: FileInfo; final at: Int; }
 
+/** A constructor of an enum, declared in a source or compiled, and how many arguments it takes. */
+private typedef EnumConstructor = { final name: String; final arity: Int; }
+
 /**
  * What the slots of a `case` pattern hold, read off the declarations of a run's index: the written type a
  * switch subject carries, the type a constructor's parameter takes under the type arguments of the value it
@@ -49,9 +55,11 @@ final class CaseSlotTypes {
 	private final _typeSyntax: TypeSyntaxReader;
 	private final _provider: TypeInfoProvider;
 	private final _index: SymbolIndex;
+	private final _facts: Null<FactsOracle>;
 
 	public function new(
-		file: String, source: String, root: QueryNode, plugin: GrammarPlugin, provider: TypeInfoProvider, index: SymbolIndex
+		file: String, source: String, root: QueryNode, plugin: GrammarPlugin, provider: TypeInfoProvider, index: SymbolIndex,
+		?facts: FactsOracle
 	) {
 		_file = file;
 		_source = source;
@@ -60,11 +68,13 @@ final class CaseSlotTypes {
 		_typeSyntax = plugin.typeSyntax;
 		_provider = provider;
 		_index = index;
+		_facts = facts;
 	}
 
 	/**
 	 * The type `subject` carries, as its declaration writes it. That declaration may sit in another file, so
-	 * the text has no reading scope here and only a name the whole index declares once resolves through it.
+	 * the text has no reading scope here and only a name the whole index declares once resolves through it. A type
+	 * no declaration of the index states, as a macro defines one, is the type the compiler gave `subject`.
 	 */
 	public function subjectType(subject: QueryNode): Null<SlotType> {
 		final chain: ChainTypeContext = {
@@ -73,11 +83,13 @@ final class CaseSlotTypes {
 			castTargetSources: TypeInfoMemo.castTargetSources(_provider, _source),
 			typeSyntax: _typeSyntax
 		};
+		final node: QueryNode = peeled(subject);
 		final written: Null<String> = NominalTypes.expressionTypeSource(
-			peeled(subject), _root, _shape, _provider.declaredTypes(_source), _index, _file, chain
+			node, _root, _shape, _provider.declaredTypes(_source), _index, _file, chain
 		);
-		return written == null ? null : {
-			source: written,
+		final source: Null<String> = written == null || undeclared(written) ? compiledTypeOf(node) ?? written : written;
+		return source == null ? null : {
+			source: source,
 			scope: null,
 			argsUnread: false,
 			optional: false
@@ -111,7 +123,9 @@ final class CaseSlotTypes {
 		return switch syntax.shape {
 			case Function(_, _, _), Structure(_): true;
 			case Nominal(path, _):
-				CasePatterns.isBuiltinValueType(path, _shape) || declarationHolds(declarationOf(path, type.scope), name);
+				CasePatterns.isBuiltinValueType(path, _shape)
+					|| declarationHolds(declarationOf(path, type.scope), name)
+					|| compiledHolds(type, name);
 			case _: false;
 		};
 	}
@@ -127,8 +141,8 @@ final class CaseSlotTypes {
 
 	/** Whether `name` is a constructor without arguments of the enum a value of `type` is one of. */
 	public function arglessConstructor(type: SlotType, name: String): Bool {
-		final ctor: Null<MemberInfo> = enumOf(type)?.type.members.find(m -> m.name == name);
-		return ctor != null && ctor.paramTypeSources.length == 0;
+		final ctor: Null<EnumConstructor> = constructorsOf(type)?.find(c -> c.name == name);
+		return ctor != null && ctor.arity == 0;
 	}
 
 	/**
@@ -138,9 +152,7 @@ final class CaseSlotTypes {
 	 */
 	public function covers(type: SlotType, arms: Array<QueryNode>, scope: PatternNameScope): Bool {
 		if (type.optional || unwrapped(type) != type.source) return false;
-		final decl: Null<ResolvedType> = enumOf(type);
-		if (decl == null) return false;
-		final ctors: Array<MemberInfo> = decl.type.members;
+		final ctors: Array<EnumConstructor> = constructorsOf(type) ?? [];
 		if (ctors.length == 0) return false;
 		final matched: Array<String> = [];
 		for (arm in arms) {
@@ -155,7 +167,8 @@ final class CaseSlotTypes {
 	/**
 	 * Whether a structure pattern `{name: …}` over a value of `type` reads `name` as plain storage, as `value.name` does: the
 	 * slot admits no null, and the type is an anonymous structure holding the field or a class whose every declaration of it is
-	 * an instance data field with no getter. An unresolved type reads as no proof.
+	 * an instance data field with no getter, or a type only the compiler declares aliasing a structure that holds the field as a
+	 * required one. An unresolved type reads as no proof.
 	 */
 	public function readsFieldDirectly(type: SlotType, name: String): Bool {
 		if (type.optional || unwrapped(type) != type.source) return false;
@@ -165,9 +178,20 @@ final class CaseSlotTypes {
 			case Structure(fields): fields.exists(field -> field.name == name);
 			case Nominal(path, _):
 				final decl: Null<ResolvedType> = declarationOf(path, type.scope);
-				decl != null && (decl.type.isAnonStruct || declaresDataField(decl, name));
+				if (decl != null) return decl.type.isAnonStruct || declaresDataField(decl, name);
+				final compiled: Null<Array<TypeField>> = compiledStructure(type);
+				compiled != null && compiled.exists(field -> field.name == name && !field.optional);
 			case _: false;
 		};
+	}
+
+	/**
+	 * Whether the compiler declared a local at `target`, a bare name in `pattern` of `switchNode`, of the type that slot holds: a
+	 * capture, whatever value an import the index cannot read may bring under the name.
+	 */
+	public function compiledCapture(switchNode: QueryNode, pattern: QueryNode, target: QueryNode): Bool {
+		final slot: Null<SlotType> = slotAt(switchNode, pattern, target);
+		return slot != null && declaredLocal(target, slot);
 	}
 
 	private inline function wrappers(): Array<String> {
@@ -180,18 +204,18 @@ final class CaseSlotTypes {
 
 	/** Collects the constructors `pattern` matches whole. */
 	private function ctorsMatched(
-		pattern: QueryNode, type: SlotType, ctors: Array<MemberInfo>, idents: Array<PatternIdent>, scope: PatternNameScope,
+		pattern: QueryNode, type: SlotType, ctors: Array<EnumConstructor>, idents: Array<PatternIdent>, scope: PatternNameScope,
 		out: Array<String>
 	): Void {
 		final node: QueryNode = peeled(pattern);
 		if (node.kind == _shape.orPatternKind) {
 			for (side in node.children) ctorsMatched(side, type, ctors, idents, scope, out);
 		} else if (node.kind == _shape.identKind) {
-			final info: Null<MemberInfo> = ctors.find(m -> m.name == node.name);
-			if (info != null && info.paramTypeSources.length == 0) out.push(info.name);
+			final info: Null<EnumConstructor> = ctors.find(c -> c.name == node.name);
+			if (info != null && info.arity == 0) out.push(info.name);
 		} else if (node.kind == _shape.callKind && CasePatterns.isNamedCallee(node, _shape)) {
-			final info: Null<MemberInfo> = ctors.find(m -> m.name == node.children[0].name);
-			if (info == null || info.paramTypeSources.length != node.children.length - 1) return;
+			final info: Null<EnumConstructor> = ctors.find(c -> c.name == node.children[0].name);
+			if (info == null || info.arity != node.children.length - 1) return;
 			for (i in 1...node.children.length) if (!wholeSlot(node.children[i], slotOf(type, info.name, i - 1), idents, scope)) return;
 			out.push(info.name);
 		}
@@ -202,8 +226,11 @@ final class CaseSlotTypes {
 		final node: QueryNode = peeled(arg);
 		if (node.kind == _shape.identKind && node.name == _shape.wildcardPatternName) return true;
 		final ident: Null<PatternIdent> = idents.find(i -> i.node == node);
-		return ident != null && CasePatterns.isDecidedCapture(
-			ident, { typed: false, isDynamic: false }, scope, i -> slot != null && rulesOutConstant(slot, i.name)
+		return ident != null && (
+			CasePatterns.isDecidedCapture(
+				ident, { typed: false, isDynamic: false }, scope, i -> slot != null && rulesOutConstant(slot, i.name)
+			)
+			|| (slot != null && declaredLocal(node, slot))
 		);
 	}
 
@@ -226,11 +253,13 @@ final class CaseSlotTypes {
 	/**
 	 * What parameter `at` of the constructor `ctor` holds on a value of `expected`. A parameter that is one of the enum's own
 	 * type parameters takes the argument the value's type writes, in that type's reading scope; any other reads in the enum's file.
+	 * A parameter of an enum only the compiler declares is the type the compiler gave it.
 	 */
 	private function slotOf(expected: SlotType, ctor: String, at: Int): Null<SlotType> {
 		final decl: Null<ResolvedType> = enumOf(expected);
-		final info: Null<MemberInfo> = decl?.type.members.find(m -> m.name == ctor);
-		if (decl == null || info == null) return null;
+		if (decl == null) return compiledSlotOf(expected, ctor, at);
+		final info: Null<MemberInfo> = decl.type.members.find(m -> m.name == ctor);
+		if (info == null) return null;
 		final written: Null<String> = info.paramTypeSources[at];
 		if (written == null) return null;
 		final enumSource: Null<String> = _index.sourceOf(decl.file.file);
@@ -316,6 +345,100 @@ final class CaseSlotTypes {
 		final hit: Null<HostedMembers> = _index.typing.members.declaringMember(decl, name);
 		final fieldKinds: Array<String> = _shape.fieldDeclKinds ?? [];
 		return hit != null && hit.members.foreach(m -> fieldKinds.contains(m.kind) && !m.isStatic && !m.hasGetter && !m.isDynamic);
+	}
+
+	/** The constructors of the enum a value of `type` is one of, declared in a source or, failing one, compiled. */
+	private function constructorsOf(type: SlotType): Null<Array<EnumConstructor>> {
+		final decl: Null<ResolvedType> = enumOf(type);
+		if (decl != null) return [ for (m in decl.type.members) { name: m.name, arity: m.paramTypeSources.length } ];
+		final compiled: Null<Array<CompiledConstructor>> = compiledEnumOf(type);
+		return compiled == null ? null : [ for (c in compiled) { name: c.name, arity: c.args.length } ];
+	}
+
+	/** What parameter `at` of the constructor `ctor` holds on a value of `expected`, an enum only the compiler declares. */
+	private function compiledSlotOf(expected: SlotType, ctor: String, at: Int): Null<SlotType> {
+		final info: Null<CompiledConstructor> = compiledEnumOf(expected)?.find(c -> c.name == ctor);
+		final arg: Null<CompiledArgument> = info?.args[at];
+		return arg == null ? null : {
+			source: arg.type,
+			scope: null,
+			argsUnread: false,
+			optional: arg.optional
+		};
+	}
+
+	/**
+	 * What the compiler declared the nominal type a value of `type` is, when no declaration of the index states it, as for a
+	 * type a macro defines: null with no facts, or for a type a source declares.
+	 */
+	private function compiledOf(type: SlotType): Null<CompiledDeclaration> {
+		final facts: FactsOracle = _facts ?? return null;
+		final path: String = nominalOf(type) ?? return null;
+		return declarationOf(path, type.scope) != null ? null : facts.compiledDeclaration(path);
+	}
+
+	/** The constructors of the enum only the compiler declares a value of `type` to be one of. */
+	private function compiledEnumOf(type: SlotType): Null<Array<CompiledConstructor>> {
+		return switch compiledOf(type) {
+			case Enumeration(constructors): constructors;
+			case _: null;
+		};
+	}
+
+	/** The fields of the structure a type only the compiler declares names, for a value of `type`. */
+	private function compiledStructure(type: SlotType): Null<Array<TypeField>> {
+		return switch compiledOf(type) {
+			case Alias(target):
+				switch _typeSyntax(target)?.shape {
+					case Structure(fields): fields;
+					case _: null;
+				}
+			case _: null;
+		};
+	}
+
+	/**
+	 * Whether a slot of `type`, which only the compiler declares, lends no
+	 * constant named `name`, as `declarationHolds` reads a declared one.
+	 */
+	private function compiledHolds(type: SlotType, name: String): Bool {
+		return switch compiledOf(type) {
+			case Enumeration(constructors): !constructors.exists(c -> c.name == name);
+			case Alias(_): compiledStructure(type) != null;
+			case null: false;
+		};
+	}
+
+	/** Whether the written type `source` is a nominal one that is no built-in value type and that no declaration of the index states. */
+	private function undeclared(source: String): Bool {
+		final syntax: Null<TypeSyntax> = _typeSyntax(NominalTypes.unwrapNullable(source, wrappers(), _typeSyntax));
+		return switch syntax?.shape {
+			case Nominal(path, _):
+				!CasePatterns.isBuiltinValueType(path, _shape) && declarationOf(path, null) == null;
+			case _: false;
+		};
+	}
+
+	/** The type the compiler gave the expression `node`, spelled as source; null with no facts, or when they name none. */
+	private function compiledTypeOf(node: QueryNode): Null<String> {
+		final facts: Null<FactsOracle> = _facts;
+		final span: Null<Span> = node.span;
+		if (facts == null || span == null) return null;
+		return switch facts.expressionType(_file, span) {
+			case Typed(type): type;
+			case Declined(_): null;
+		};
+	}
+
+	/** Whether the compiler declared a local at `target`, a bare name in a pattern, of the type `slot` holds. */
+	private function declaredLocal(target: QueryNode, slot: SlotType): Bool {
+		final facts: FactsOracle = _facts ?? return false;
+		final span: Span = target.span ?? return false;
+		final name: String = target.name ?? return false;
+		return switch facts.localType(_file, span, name, span.to) {
+			case Typed(type): type == slot.source;
+			case Declined(_): false;
+		};
 	}
 
 }

@@ -1325,6 +1325,78 @@
 			"find": "final compile: Null<FactsCompile> = prepare(s.oracle, s.index, false);",
 			"replace": "final compile: Null<FactsCompile> = null;",
 			"note": "a stored dump another run replaced drops its configuration instead of compiling it, so the cache changes the run's facts"
+		},
+		{
+			"name": "M-COMPILED-DECL-ENUM",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "compiledDeclaration",
+			"find": "return Enumeration(constructors);",
+			"replace": "return null;",
+			"note": "a compiled enum answers no declaration"
+		},
+		{
+			"name": "M-COMPILED-DECL-ALIAS",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "compiledDeclaration",
+			"find": "case Typed(target): Alias(target);",
+			"replace": "case Typed(_): null;",
+			"note": "a compiled typedef answers no declaration"
+		},
+		{
+			"name": "M-COMPILED-ARGLESS",
+			"type": "anyparse.check.haxe.facts.FactsTypeSpelling",
+			"method": "parametersOf",
+			"find": "case Named(_, _): [];",
+			"replace": "case Named(_, _): null;",
+			"note": "a constructor taking no argument cannot be spelled, so its enum answers no declaration"
+		},
+		{
+			"name": "M-FACTS-COMPILED-CTOR-APART",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "compiledDeclaration",
+			"find": [
+				"if (constructors.exists(k -> k.name == c.name)) return null;"
+			],
+			"replace": [
+				""
+			],
+			"note": "a constructor two builds declare with different arguments answers both entries, and a slot reads one build's arity"
+		},
+		{
+			"name": "M-FACTS-COMPILED-ALIKE",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "compiledDeclaration",
+			"find": [
+				"if (t == null || !t.alike || t.params.length > 0) return null;"
+			],
+			"replace": [
+				"if (t == null || t.params.length > 0) return null;"
+			],
+			"note": "a type one build declares an enum and another a typedef answers the first build's shape"
+		},
+		{
+			"name": "M-FACTS-COMPILED-GENERIC",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "compiledDeclaration",
+			"find": [
+				"if (t == null || !t.alike || t.params.length > 0) return null;"
+			],
+			"replace": [
+				"if (t == null || !t.alike) return null;"
+			],
+			"note": "a type with type parameters answers its arguments with no parameter bound"
+		},
+		{
+			"name": "M-FACTS-COMPILED-TARGETS",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "compiledDeclaration",
+			"find": [
+				"return t.targets.length != 1"
+			],
+			"replace": [
+				"return t.targets.length == 0"
+			],
+			"note": "a typedef two builds alias to different types answers the first build's target"
 		}
 	]
 }
