@@ -14,6 +14,7 @@ import anyparse.query.SourceText;
 import anyparse.query.SpanTypeInfoProvider;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
+import anyparse.query.TypeSyntax;
 import haxe.ds.Either;
 
 using anyparse.util.Groups;
@@ -116,20 +117,26 @@ typedef StoringSetter = {
 
 /**
  * What a callback handing its parameter to a method of the local `local` runs: its body, the read of the parameter in it,
- * and the call it makes per element when its body loops over the parameter (`each`).
+ * and the call it makes per element when its body loops over the parameter (`each`). A method reference of the local is its
+ * own body and reads no parameter (`use` null): the value is handed to it as its one argument.
  */
 typedef Accumulation = {
 	final local: String;
 	final body: QueryNode;
-	final use: QueryNode;
+	final use: Null<QueryNode>;
 	final each: Null<QueryNode>;
 };
 
 /** A local's declarations in a function, its reads after a call, and how many uses it has that keep a fold from moving it. */
 private typedef LocalUses = { final decls: Array<QueryNode>; final reads: Array<QueryNode>; final unclean: Int; };
 
-/** The typedef field declaring a callback of an options structure. */
-typedef DeclaredCallback = { final unit: ParsedUnit; final anon: QueryNode; final field: QueryNode; };
+/** The typedef field declaring a callback of an options structure, and the type it is written with. */
+typedef DeclaredCallback = {
+	final unit: ParsedUnit;
+	final anon: QueryNode;
+	final field: QueryNode;
+	final type: Null<QueryNode>;
+};
 
 /** Where the callee calls one callback: the statement that calls it (with its guard) and the value it hands. */
 typedef Handoff = {
@@ -196,12 +203,12 @@ final class CallbackScan {
 		for (item in CheckScan.parseAll(plugin, files)) walk(item.tree, node -> {
 			final head: Null<QueryNode> = node.children[0];
 			final named: Null<String> = head?.name;
-			if (node.kind != seams.call || named == null || !passesSetter(node, seams)) return;
+			if (node.kind != seams.call || named == null || !passesSetter(node, item.tree, seams)) return;
 			names.add(named);
 			for (arg in node.children) if (arg.kind == seams.objectLiteral)
 				for (field in arg.children) {
 					final key: Null<String> = field.name;
-					if (key != null && field.children.exists(v -> CallbackLambda.isSetter(v, seams))) names.add(key);
+					if (key != null && field.children.exists(v -> CallbackLambda.isSetterIn(v, item.tree, seams))) names.add(key);
 				}
 		});
 		return names;
@@ -217,7 +224,7 @@ final class CallbackScan {
 			if (held == null) continue;
 			final unit: ParsedUnit = held;
 			walk(unit.tree, node -> {
-				if (node.kind != seams.call || !passesSetter(node, seams)) return;
+				if (node.kind != seams.call || !passesSetter(node, unit.tree, seams)) return;
 				final resolved: Null<Callee> = calleeOf(graph, unit, node, seams);
 				if (resolved == null) return;
 				final callee: Callee = resolved;
@@ -265,21 +272,26 @@ final class CallbackScan {
 		return useIn(callee, slot, graph, symbols, seams, []);
 	}
 
-	/** The setters `site` passes: the lambdas of its arguments and of their structure fields that only store their parameter. */
-	public static function settersOf(site: CallSite, seams: CallbackSeams): Array<StoringSetter> {
+	/**
+	 * The setters `site`'s call passes, as arguments or as fields of a structure argument. A method reference of a local is
+	 * one only for a callback the function declares with a function type: a field of a local passed as data is no setter.
+	 */
+	public static function settersOf(site: CallSite, graph: CallGraph, seams: CallbackSeams): Array<StoringSetter> {
 		final out: Array<StoringSetter> = [];
 		final params: Array<QueryNode> = paramsOf(site.callee.fn, seams);
 		for (i => arg in site.call.children.slice(1)) {
-			if (seams.lambdas.contains(arg.kind)) {
-				final name: Null<String> = params[i]?.name;
-				if (name != null) addSetter(out, slotOf(name, i, false), arg, site.call, arg, site, seams);
-			} else if (arg.kind == seams.objectLiteral) {
+			final name: Null<String> = params[i]?.name;
+			if (arg.kind == seams.objectLiteral) {
 				for (field in arg.children) {
-					final name: Null<String> = field.name;
+					final key: Null<String> = field.name;
 					final value: Null<QueryNode> = field.children[0];
-					if (field.kind == seams.objectField && name != null && value != null && seams.lambdas.contains(value.kind))
-						addSetter(out, slotOf(name, i, true), field, arg, value, site, seams);
+					if (field.kind != seams.objectField || key == null || value == null) continue;
+					final slot: CallbackSlot = slotOf(key, i, true);
+					if (handsSetter(value, site, slot, graph, seams)) addSetter(out, slot, field, arg, value, site, seams);
 				}
+			} else if (name != null) {
+				final slot: CallbackSlot = slotOf(name, i, false);
+				if (handsSetter(arg, site, slot, graph, seams)) addSetter(out, slot, arg, site.call, arg, site, seams);
 			}
 		}
 		return out;
@@ -572,6 +584,19 @@ final class CallbackScan {
 			: { unit: site.unit, call: outer, callee: callee };
 	}
 
+	/**
+	 * The type of the one value a callback declared with the type `node` in `source` is handed, a nullable wrapper peeled off;
+	 * null when `node` spells no function of one parameter.
+	 */
+	public static function handedTypeOf(source: String, node: Null<QueryNode>, seams: CallbackSeams): Null<TypeSyntax> {
+		final written: Null<TypeSyntax> = node == null ? null : seams.plugin.typeSyntax(textOf(source, node));
+		final fn: Null<TypeSyntax> = written?.wrapped(seams.shape.nullableWrapperTypeNames ?? []) ?? written;
+		return switch fn?.shape {
+			case Function([only], _, _): only.type;
+			case _: null;
+		};
+	}
+
 	/** The reads of the callback of `slot` in `body`: the parameter itself, or its field; null when the parameter is handed on whole. */
 	private static function usesOf(
 		body: QueryNode, paramName: String, slot: CallbackSlot, tree: QueryNode, seams: CallbackSeams
@@ -689,12 +714,11 @@ final class CallbackScan {
 		});
 	}
 
-	/** Whether `call` passes a storing setter, as an argument or as a field of a structure argument. */
-	private static function passesSetter(call: QueryNode, seams: CallbackSeams): Bool {
-		return call.children.slice(1).exists(arg ->
-			CallbackLambda.isSetter(arg, seams)
-			|| (arg.kind == seams.objectLiteral && arg.children.exists(f -> f.children.exists(v -> CallbackLambda.isSetter(v, seams))))
-		);
+	/** Whether `call` in `tree` passes a setter, as an argument or as a field of a structure argument. */
+	private static function passesSetter(call: QueryNode, tree: QueryNode, seams: CallbackSeams): Bool {
+		return call.children.slice(1).exists(arg -> CallbackLambda.isSetterIn(arg, tree, seams) || (
+			arg.kind == seams.objectLiteral && arg.children.exists(f -> f.children.exists(v -> CallbackLambda.isSetterIn(v, tree, seams)))
+		));
 	}
 
 	/** The project function the graph resolves `call` to, when it resolves to exactly one with a body. */
@@ -780,7 +804,13 @@ final class CallbackScan {
 		if (anon == null || member == null) return null;
 		final structure: QueryNode = anon;
 		final declaration: QueryNode = member;
-		return { unit: held, anon: structure, field: declaration };
+		// a field in the long form (`final f:T;`) holds its type on its binder, one in the short form (`f:T`) on itself
+		return {
+			unit: held,
+			anon: structure,
+			field: declaration,
+			type: declaration.type ?? declaration.children[0]?.type
+		};
 	}
 
 	/**
@@ -963,6 +993,23 @@ final class CallbackScan {
 		if (last == null || last.kind != seams.call) return false;
 		final call: QueryNode = last;
 		return carrierOf(graph, { unit: callee.unit, call: call, callee: callee }, seams) != null;
+	}
+
+	/**
+	 * Whether `value`, passed for `slot` at `site`, may be a setter: a lambda, or a method reference of a local for a
+	 * callback the function declares with a function of one parameter, the only callback a lambda calling it abbreviates.
+	 */
+	private static function handsSetter(
+		value: QueryNode, site: CallSite, slot: CallbackSlot, graph: CallGraph, seams: CallbackSeams
+	): Bool {
+		if (seams.lambdas.contains(value.kind)) return true;
+		final param: Null<QueryNode> = CallbackLambda.referencedLocal(value, seams) == null
+			? null
+			: paramsOf(site.callee.fn, seams)[slot.index];
+		if (param == null) return false;
+		if (!slot.field) return handedTypeOf(site.callee.unit.source, param.type, seams) != null;
+		final declared: Null<DeclaredCallback> = fieldOf(param, slot.slot, site.callee, graph, seams);
+		return declared != null && handedTypeOf(declared.unit.source, declared.type, seams) != null;
 	}
 
 }

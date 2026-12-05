@@ -2926,6 +2926,92 @@
 			"find": "token.to == from",
 			"replace": "token.to == -1",
 			"note": "a group a token of its owning construct abuts goes with the copy, so `cast(…)` loses its delimiters and the call welds onto the keyword"
+		},
+		{
+			"name": "M-COP-METHOD-REF-NONE",
+			"type": "anyparse.check.common.design.CallbackLambda",
+			"method": "referencedLocal",
+			"force": "null",
+			"note": "no method reference reads as a local whose method it names, so a caller passing one keeps the function report-only"
+		},
+		{
+			"name": "M-COP-METHOD-REF-CANDIDATE-NONE",
+			"type": "anyparse.check.common.design.CallbackLambda",
+			"method": "isSetterIn",
+			"find": "return declared;",
+			"replace": "return false;",
+			"note": "a method reference of a local makes no call a candidate, so a function whose callers pass only such references is never judged"
+		},
+		{
+			"name": "M-COP-METHOD-REF-REISSUE-DROPPED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "reissued",
+			"find": "build.call(method, [read])",
+			"replace": "null",
+			"note": "the fold builds no call of a referenced method on the record, so the caller passing the reference keeps the function report-only"
+		},
+		{
+			"name": "M-COP-FIELD-BINDER-TYPE-UNREAD",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "fieldOf",
+			"find": "type: declaration.type ?? declaration.children[0]?.type",
+			"replace": "type: declaration.type",
+			"note": "a long-form options field yields no declared type, so an accumulator of a callback field never folds"
+		},
+		{
+			"name": "M-COP-SINK-VETOES",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "bindsSink",
+			"force": "false",
+			"note": "a callback a caller binds to a real sink vetoes the whole function again instead of staying a callback"
+		},
+		{
+			"name": "M-COP-SINK-JUDGED-FOR-USE",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "judge",
+			"find": "slots.filter(s -> !bound.contains(s.slot))",
+			"replace": "slots",
+			"note": "a sink-bound callback is still judged for its use, joins the fold and vetoes it"
+		},
+		{
+			"name": "M-COP-SINK-FLAGGED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "judge",
+			"find": "uses.streaming.concat(bound)",
+			"replace": "uses.streaming",
+			"note": "a sink-bound callback is flagged and folded like a result instead of staying a callback"
+		},
+		{
+			"name": "M-COP-SINK-FORWARD-AS-SINK",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "bindsSink",
+			"find": "CallbackScan.declaresParam(site, value.name, seams)",
+			"replace": "false",
+			"note": "a caller handing its own optional callback on counts as a sink, so the handed-on callback never follows the fold"
+		},
+		{
+			"name": "M-COP-METHOD-REF-DATA-FIELD",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "handsSetter",
+			"find": "if (!slot.field) return handedTypeOf(site.callee.unit.source, param.type, seams) != null;",
+			"replace": "if (!slot.field) return true;",
+			"note": "a field of a local passed as data reads as a method reference, so the function is judged to never call it and stays report-only"
+		},
+		{
+			"name": "M-COP-METHOD-REF-DATA-OPTION-FIELD",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "handsSetter",
+			"find": "return declared != null && handedTypeOf(declared.unit.source, declared.type, seams) != null;",
+			"replace": "return declared != null;",
+			"note": "a field of a local passed in an options field the callee only reads counts as a setter, so the field folds out of the call"
+		},
+		{
+			"name": "M-COP-METHOD-REF-ANY-ARITY",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "handedTypeOf",
+			"find": "case Function([only], _, _): only.type;",
+			"replace": "case Function(params, _, _): params.length == 0 ? fn : params[0].type;",
+			"note": "a method reference for a callback of two parameters reads as an accumulating setter, which no lambda of one parameter abbreviates"
 		}
 	]
 }

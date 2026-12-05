@@ -559,15 +559,10 @@ final class CallbackFold {
 	 */
 	private static function handedTyping(callee: Callee, h: Handoff, once: Bool, seams: CallbackSeams): Null<LocalTyping> {
 		final declared: Null<DeclaredCallback> = h.declared;
-		final node: Null<QueryNode> = declared == null ? h.param.type : declared.field.type;
-		final source: String = declared == null ? callee.unit.source : declared.unit.source;
-		final written: Null<TypeSyntax> = node == null ? null : seams.plugin.typeSyntax(CallbackScan.textOf(source, node));
-		final fn: Null<TypeSyntax> = written?.wrapped(seams.shape.nullableWrapperTypeNames ?? []) ?? written;
-		final param: Null<String> = switch fn?.shape {
-			case Function([only], _, _): only.type.text;
-			case _: null;
-		};
-		final type: Null<Built> = param == null ? null : seams.build.typeRef(param);
+		final handed: Null<TypeSyntax> = declared == null
+			? CallbackScan.handedTypeOf(callee.unit.source, h.param.type, seams)
+			: CallbackScan.handedTypeOf(declared.unit.source, declared.type, seams);
+		final type: Null<Built> = handed == null ? null : seams.build.typeRef(handed.text);
 		if (type == null || once) return type == null ? null : { type: type, init: null };
 		final wide: Null<Built> = seams.build.nullable(type);
 		final none: Null<Built> = seams.build.absent();
@@ -620,10 +615,16 @@ final class CallbackFold {
 	private static function reissued(pushed: Accumulation, read: Built, source: String, build: Constructs): Null<Built> {
 		final each: Null<QueryNode> = pushed.each;
 		final binder: Null<String> = pushed.body.name;
+		final use: Null<QueryNode> = pushed.use;
+		if (use == null) {
+			// a method reference is called with the value, as the lambda it abbreviates calls it
+			final method: Null<Built> = build.copied(source, CallbackScan.spanOf(pushed.body), Expression);
+			final handed: Null<Built> = method == null ? null : build.call(method, [read]);
+			return handed == null ? null : build.evaluating(handed);
+		}
 		if (each == null) {
-			final run: Null<Built> = build.substituted(
-				source, CallbackScan.spanOf(pushed.body), CallbackScan.spanOf(pushed.use), read, Expression
-			);
+			final run: Null<Built> =
+				build.substituted(source, CallbackScan.spanOf(pushed.body), CallbackScan.spanOf(use), read, Expression);
 			return run == null ? null : build.evaluating(run);
 		}
 		final call: Null<Built> = build.copied(source, CallbackScan.spanOf(each), Expression);

@@ -74,7 +74,8 @@ private typedef Uses = {
  * The fix is a cross-file `RiskyArm` arm, so it lands only through the compiler oracle and is reverted when the project does
  * not build. It folds a function only when every caller is known (static or private, every call of its name resolved to it by
  * the project's `CallGraph` and none naming it as a value, every file indexed and in the run), every caller passes each
- * callback as such a setter or omits it, and the function calls each callback at one
+ * folded callback as such a setter or omits it — a callback some caller binds to anything else is a real sink, stays a
+ * callback and is never flagged, while the others fold — and the function calls each callback at one
  * site, at most once in one run, with one value — under a null guard one it proves side-effect-free, and the callers' locals start
  * from a value that names nothing. Then the function returns a record of its old result and each callback's value, its
  * type built through the grammar's `Constructs` and typed as the callers' locals are; each callback leaves the parameters or
@@ -83,7 +84,8 @@ private typedef Uses = {
  * forwarder, folded with it: it loses the parameter and returns the record, when that call is its one return, it
  * declares the function's return type in the module declaring the record, and its own callers admit the fold by
  * the same rules, at every level of the chain. A callback that hands its argument (each element of it, under a loop over
- * it) to a method of a local the caller declares before the call is an accumulator: its field takes the type the function
+ * it) to a method of a local the caller declares before the call, or is a reference
+ * to that method, is an accumulator: its field takes the type the function
  * declares for the callback's parameter, and the caller re-issues the same call on the field after the hoisted call —
  * under a null test, with the field admitting null, when a branch or an earlier exit may skip the function's call. Any other
  * case is reported with the reason and left as written.
@@ -136,7 +138,8 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final reported: Set<String> = new Set();
 		final out: Array<Violation> = [];
 		for (site in CallbackScan.candidatesIn(graph, files, seams)) {
-			final found: Array<StoringSetter> = CallbackScan.settersOf(site, seams);
+			final found: Array<StoringSetter> = CallbackScan.settersOf(site, graph, seams);
+			if (found.length == 0) continue;
 			final verdict: Verdict = verdictOf(site.callee, judging);
 			final kept: Array<StoringSetter> = found.filter(s -> !verdict.streaming.contains(s.slot.slot));
 			if (kept.length == 0) continue;
@@ -212,6 +215,7 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 	/**
 	 * What the rule concludes about `callee`, from every call of it the graph holds. A callback a caller only hands on into it
 	 * joins the fold when it calls that callback; a function that hands its callbacks on is judged by the function they reach.
+	 * Each callback is judged on its own: one a caller binds to a real sink stays a callback, never flagged, and the rest fold.
 	 */
 	private static function judge(callee: Callee, judging: Judging): Verdict {
 		final seams: CallbackSeams = judging.seams;
@@ -219,7 +223,7 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final setters: Map<QueryNode, Array<StoringSetter>> = [];
 		final slots: Array<CallbackSlot> = [];
 		for (site in census.sites) {
-			final found: Array<StoringSetter> = CallbackScan.settersOf(site, seams);
+			final found: Array<StoringSetter> = CallbackScan.settersOf(site, judging.graph, seams);
 			setters[site.call] = found;
 			for (s in found) if (!slots.exists(o -> o.slot == s.slot.slot)) slots.push(s.slot);
 		}
@@ -227,8 +231,12 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		for (site in census.sites)
 			for (slot in CallbackScan.forwardSlotsOf(site, seams))
 				if (!slots.concat(passed).exists(o -> o.slot == slot.slot)) passed.push(slot);
-		final uses: Uses = usesIn(callee, slots, passed, judging);
-		final streaming: Array<String> = uses.streaming;
+		final bound: Array<String> = [
+			for (slot in slots.concat(passed))
+				if (census.sites.exists(site -> bindsSink(site, slot, setters[site.call] ?? [], seams))) slot.slot
+		];
+		final uses: Uses = usesIn(callee, slots.filter(s -> !bound.contains(s.slot)), passed.filter(s -> !bound.contains(s.slot)), judging);
+		final streaming: Array<String> = uses.streaming.concat(bound);
 		final handoffs: Array<Handoff> = uses.handoffs;
 		final calleeReason: Null<String> = uses.refused;
 		final via: Array<CallSite> = uses.onward.length > 0 || handoffs.length > 0 ? uses.onward : uses.passedOn;
@@ -412,7 +420,9 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 		final census: CallCensus = CallbackScan.censusOf(judging.graph, fn, seams);
 		final why: Null<String> = censusReason(fn, census, judging.indexed);
 		if (why != null) return Left('the caller $label forwards \'$name\', and $why');
-		final setters: Map<QueryNode, Array<StoringSetter>> = [ for (s in census.sites) s.call => CallbackScan.settersOf(s, seams) ];
+		final setters: Map<QueryNode, Array<StoringSetter>> = [
+			for (s in census.sites) s.call => CallbackScan.settersOf(s, judging.graph, seams)
+		];
 		return switch plansOf(fn, census.sites, setters, handed.map(h -> h.own), chain.concat([fn.id]), judging) {
 			case Left(refused): Left(refused);
 			case Right(plans): Right({ fn: fn, handed: handed, plans: plans });
@@ -489,6 +499,17 @@ final class CallbackOutParam extends RuleBase implements RiskyArm implements Def
 			'the caller $label uses \'$local\' in the statement of the call, or in a closure or as a value before it'
 		else
 			'the caller $label also reads or writes \'$local\' away from the call';
+	}
+
+	/**
+	 * Whether `site` binds `slot` to a real sink: it passes a value that is none of its setters (`found`) and no callback
+	 * parameter of its own handed on, so the callee's call of it does more than hand a result back to a local.
+	 */
+	private static function bindsSink(site: CallSite, slot: CallbackSlot, found: Array<StoringSetter>, seams: CallbackSeams): Bool {
+		final arg: Null<QueryNode> = CallbackScan.argumentOf(site.call, slot, seams);
+		if (arg == null || (slot.field && arg.kind != seams.objectField) || found.exists(s -> s.element == arg)) return false;
+		final value: Null<QueryNode> = slot.field ? arg.children[0] : arg;
+		return value != null && !(value.kind == seams.ident && CallbackScan.declaresParam(site, value.name, seams));
 	}
 
 }

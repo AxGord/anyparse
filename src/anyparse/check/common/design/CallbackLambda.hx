@@ -33,9 +33,17 @@ final class CallbackLambda {
 
 	/**
 	 * What a lambda whose whole body hands its one parameter to a method of a local runs (`acc.push(x)`), or hands each
-	 * element of it under a loop over it (`for (e in x) acc.push(e)`); else null.
+	 * element of it under a loop over it (`for (e in x) acc.push(e)`); a method reference of a local (`acc.push`) is that
+	 * lambda abbreviated. Else null.
 	 */
 	public static function accumulationOf(lambda: QueryNode, seams: CallbackSeams): Null<Accumulation> {
+		final referenced: Null<String> = referencedLocal(lambda, seams);
+		if (referenced != null) return {
+			local: referenced,
+			body: lambda,
+			use: null,
+			each: null
+		};
 		final parts: Null<LambdaParts> = partsOf(lambda, seams);
 		if (parts == null) return null;
 		final body: QueryNode = parts.body;
@@ -52,6 +60,25 @@ final class CallbackLambda {
 			use: use,
 			each: loop ? call : null
 		};
+	}
+
+	/** The local whose method `node` names as a function value (`acc.push`), or null when `node` is no such reference. */
+	public static function referencedLocal(node: QueryNode, seams: CallbackSeams): Null<String> {
+		final owner: Null<QueryNode> = node.children[0];
+		return node.kind == seams.access && node.children.length == 1 && owner != null && owner.kind == seams.ident ? owner.name : null;
+	}
+
+	/**
+	 * Whether `node` in `tree` may be a setter: a lambda only storing its parameter or handing it to a method of a local, or a
+	 * method reference of a local the function around it declares, the same hand-on abbreviated.
+	 */
+	public static function isSetterIn(node: QueryNode, tree: QueryNode, seams: CallbackSeams): Bool {
+		if (isSetter(node, seams)) return true;
+		final local: Null<String> = referencedLocal(node, seams);
+		final fn: Null<QueryNode> = local == null ? null : CallbackScan.enclosing(node, tree, seams.nested.concat(seams.functions));
+		var declared: Bool = false;
+		if (fn != null) CallbackScan.walk(fn, n -> if (n.name == local && seams.locals.contains(n.kind)) declared = true);
+		return declared;
 	}
 
 	/** Whether `node` only wraps its one child: an expression body, a block or a statement of one. */
