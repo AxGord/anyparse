@@ -580,7 +580,17 @@ typedef AddressSpec = {
 	 */
 	public static function selectMissHint(tree: QueryNode, source: String, plugin: GrammarPlugin, selector: Selector): String {
 		final vocabulary: Array<String> = plugin.projectedKinds().concat([tree.kind]);
-		final clauses: Array<String> = unknownSelectorKinds(tree, plugin, selector).map(kindNotProjected.bind(_, vocabulary));
+		final unknown: Array<String> = unknownSelectorKinds(tree, plugin, selector);
+		final clauses: Array<String> = unknown.map(kindNotProjected.bind(_, vocabulary));
+		// Only an unprojected kind after a name is evidence the name was split at a `>`; a named path over real kinds just missed.
+		var named: Bool = false;
+		for (segment in selector.segments) {
+			if (named && unknown.contains(segment.kind)) {
+				clauses.push(Selector.QUOTED_NAME_HINT);
+				break;
+			}
+			if (segment.name != null) named = true;
+		}
 		final names: String = kindHint(tree, source, plugin, selector);
 		if (names.length > 0) clauses.push(names);
 		return clauses.length == 0 ? '' : ' — ${clauses.join('; ')}';

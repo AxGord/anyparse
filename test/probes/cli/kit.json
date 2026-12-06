@@ -9356,6 +9356,23 @@
 				"err": "15050068a9603229",
 				"files": "e3b0c44298fc1c14"
 			}
+		},
+		{
+			"name": "hxq show pkg/Foo.hx --select 'ClassDecl:Foo > FnMember:nope'",
+			"argv": [
+				"hxq",
+				"show",
+				"pkg/Foo.hx",
+				"--select",
+				"ClassDecl:Foo > FnMember:nope"
+			],
+			"note": "a named path over projected kinds that misses answers no node matched alone: no Kind=\"value\" quoting hint, since no split left an unknown kind after the name",
+			"expect": {
+				"exit": 1,
+				"out": "e3b0c44298fc1c14",
+				"err": "cd99fa8310f9623b",
+				"files": "e3b0c44298fc1c14"
+			}
 		}
 	]
 }

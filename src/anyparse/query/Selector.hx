@@ -1,6 +1,9 @@
 package anyparse.query;
 
 import anyparse.query.Pattern.KindEquivalence;
+import haxe.Exception;
+
+using anyparse.util.Strings;
 
 /**
  * One segment of a parsed `--select` path: the node `kind` to match, an optional `name` filter, and
@@ -46,7 +49,8 @@ import anyparse.query.Pattern.KindEquivalence;
  * V2 grammar (see `docs/cli-query-tool.md`):
  *
  *  - `kind`             — match any node with this kind
- *  - `kind:name`        — match a node of this kind whose name equals
+ *  - `kind:name`        — match a node of this kind by its literal name
+ *  - `kind="name"`      — match a quoted name, including literal path separators
  *  - `kind name`        — space is an accepted alias for the `:`
  *  - `A > B`            — `B` is a direct child of `A`
  *  - `A >> B`           — `B` is any-depth descendant of `A`
@@ -60,6 +64,8 @@ import anyparse.query.Pattern.KindEquivalence;
  */
 @:nullSafety(Strict) final class Selector {
 
+	public static inline final QUOTED_NAME_HINT: String = 'use Kind="value" for a name containing >';
+
 	public final segments: Array<SelectorSegment>;
 
 	public function new(segments: Array<SelectorSegment>) {
@@ -72,27 +78,29 @@ import anyparse.query.Pattern.KindEquivalence;
 	 */
 	public static function parse(source: String): Selector {
 		final segments: Array<SelectorSegment> = [];
+		final quoted: EReg = ~/^[ \t\r\n]*([^:=> \t\r\n]+)="/;
 		var start: Int = 0;
 		var descendant: Bool = false;
-		var i: Int = 0;
-		inline function pushSegment(end: Int): Void {
-			final trimmed: String = trim(source.substring(start, end));
-			if (trimmed == '') throw 'selector: empty segment in "$source"';
-			segments.push(parseSegment(trimmed, descendant));
-		}
-		while (i < source.length) {
-			if (source.fastCodeAt(i) == '>'.code) {
-				pushSegment(i);
-				final double: Bool = i + 1 < source.length && source.fastCodeAt(i + 1) == '>'.code;
-				descendant = double;
-				i += double ? 2 : 1;
-				start = i;
+		while (true) {
+			final separator: Int = source.indexOf('>', start);
+			var end: Int = separator < 0 ? source.length : separator;
+			final prefix: String = source.substring(start, end);
+			if (quoted.match(prefix)) {
+				final open: Int = start + quoted.matchedPos().len - 1;
+				final close: Int = source.quotedEnd(open);
+				if (close == open) throw new Exception('selector: unterminated quoted name in "$source"');
+				final name: String = decodeName(source.substring(open + 1, close - 1));
+				segments.push(new SelectorSegment(quoted.matched(1), name, descendant));
+				end = afterQuotedName(source, close);
 			} else {
-				i++;
+				final segment: String = trim(prefix);
+				if (segment == '') throw new Exception('selector: empty segment in "$source"; $QUOTED_NAME_HINT');
+				segments.push(parseSegment(segment, descendant));
 			}
+			if (end == source.length) break;
+			descendant = end + 1 < source.length && source.fastCodeAt(end + 1) == '>'.code;
+			start = end + (descendant ? 2 : 1);
 		}
-		pushSegment(source.length);
-		if (segments.length == 0) throw 'selector: empty selector';
 		return new Selector(segments);
 	}
 
@@ -102,7 +110,7 @@ import anyparse.query.Pattern.KindEquivalence;
 			final kind: String = trim(s.substr(0, colon));
 			final name: String = trim(s.substr(colon + 1));
 			if (kind == '') throw 'selector: missing kind in "$s"';
-			if (name == '') throw 'selector: missing name after colon in "$s"';
+			if (name == '') throw new Exception('selector: missing name after colon in "$s"; $QUOTED_NAME_HINT');
 			return new SelectorSegment(kind, name, descendant);
 		}
 		// No colon: accept `Kind name` as equivalent to `Kind:name`.
@@ -126,6 +134,27 @@ import anyparse.query.Pattern.KindEquivalence;
 		while (start < end && SourceText.isSpace(s.fastCodeAt(start))) start++;
 		while (end > start && SourceText.isSpace(s.fastCodeAt(end - 1))) end--;
 		return s.substring(start, end);
+	}
+
+	/** The separator following a quoted name, after any surrounding whitespace. */
+	private static function afterQuotedName(source: String, end: Int): Int {
+		var i: Int = end;
+		while (i < source.length && SourceText.isSpace(source.fastCodeAt(i))) i++;
+		if (i < source.length && source.fastCodeAt(i) != '>'.code)
+			throw new Exception('selector: expected a combinator after the quoted name in "$source"');
+		return i;
+	}
+
+	/** Decode selector escapes in one pass so an escaped backslash protects the next character. */
+	private static function decodeName(raw: String): String {
+		return ~/\\(["\\nrt])/g.map(
+			raw, escape -> switch escape.matched(1) {
+				case 'n': '\n';
+				case 'r': '\r';
+				case 't': '\t';
+				case literal: literal;
+			}
+		);
 	}
 
 }

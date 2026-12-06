@@ -18549,6 +18549,37 @@
 			"find": "final compiled: Null<Array<CompiledConstructor>> = compiledEnumOf(type);",
 			"replace": "final compiled: Null<Array<CompiledConstructor>> = null;",
 			"note": "a compiled enum lists no constructors, so no run of arms covers it"
+		},
+		{
+			"name": "M-SELECT-QUOTED-NAME",
+			"type": "anyparse.query.Selector",
+			"method": "parse",
+			"find": "if (quoted.match(prefix))",
+			"replace": "if (false)",
+			"note": "the quoted name takes the bare path and its arrow and comparison split into selector steps"
+		},
+		{
+			"name": "M-SELECT-QUOTED-PATH",
+			"type": "anyparse.query.Selector",
+			"method": "afterQuotedName",
+			"force": "source.length",
+			"note": "the quoted name consumes the remainder of the path, dropping its child step"
+		},
+		{
+			"name": "M-SELECT-QUOTED-HINT",
+			"type": "anyparse.query.Address",
+			"method": "selectMissHint",
+			"find": "clauses.push(Selector.QUOTED_NAME_HINT);",
+			"replace": "",
+			"note": "a comparison split into unknown kinds no longer tells the caller how to quote its value"
+		},
+		{
+			"name": "M-SELECT-QUOTED-HINT-NEEDS-SPLIT",
+			"type": "anyparse.query.Address",
+			"method": "selectMissHint",
+			"find": "named && unknown.contains(segment.kind)",
+			"replace": "named",
+			"note": "a named path over projected kinds that simply misses is told to quote a name that holds no >"
 		}
 	]
 }

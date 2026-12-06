@@ -577,9 +577,12 @@ Type filters (`$X:Int`) — need type resolution, deferred indefinitely. Regex o
 |---------------------|--------------------------------------------------|
 | `<kind>`            | Match any node of this kind                      |
 | `<kind>:<name>`     | Match a node of this kind with the given name    |
+| `<kind>="<name>"`   | Match an exact quoted name, including separators |
 | `<kind> <name>`     | Space is an accepted alias for `:`               |
 | `A > B`             | `B` is a direct child of `A`                     |
 | `A >> B`            | `B` is an any-depth descendant of `A` (v2)       |
+
+For example, `--select 'Member:find > JString="x -> x > 0"'` selects the string value of a `find` member. Inside the double quotes, `>` and `>>` are literal characters. Use `\"` for a quote, `\\` for a backslash, and `\n`, `\r`, or `\t` for a newline, carriage return, or tab. The colon form keeps quotes in the name, so `DoubleStringExpr:"x"` matches a node whose name includes the quotes around `x`.
 
 Kind names come from the grammar plugin's public AST vocabulary. `apq ast file.hx --select 'function:bar >> VarStmt:tmp'` reaches a local without knowing the block nesting — the descendant combinator is what makes the `file → class → method → local` path practical.
 
