@@ -198,6 +198,11 @@ typedef MutantRun = { final code: Int; final out: String; };
 		return Right(Path.join([DIRECTORY, entry.document]));
 	}
 
+	/** Whether one of `entries` accepts the survivor `mutator` makes at `address`. */
+	public static function accepts(entries: Array<MutantEntry>, address: MutantAddress, mutator: String): Bool {
+		return entries.exists(entry -> same(entry.record, address, mutator));
+	}
+
 	/** Whether `record` is the acceptance of `operator`'s mutant at `address`. */
 	private static function same(record: MutantRecord, address: MutantAddress, mutator: String): Bool {
 		return record.type == address.type && record.member == address.member && record.site == address.site

@@ -526,6 +526,14 @@ private typedef OperatorKinds = {
 		return 0;
 	}
 
+	/**
+	 * The commit id `rev` names in `repo`, or null when it names none.
+	 */
+	public static function revision(repo: String, rev: String): Null<String> {
+		final resolved: Result = Command.of(['git', '-C', repo, 'rev-parse', '--verify', '$rev^{commit}']).run();
+		return resolved.ok ? resolved.out.trim() : null;
+	}
+
 	/** The row of one hand arm: the mutant of `mutants` whose method has the arm's shape, or why none has. */
 	private static function reproduction(
 		repo: String, tip: String, type: String, method: String, payload: String, mutants: Array<Mutant>, shapes: Map<Int, Null<String>>
@@ -655,11 +663,6 @@ private typedef OperatorKinds = {
 	private static function blob(repo: String, rev: String, file: String): Null<String> {
 		final shown: Result = Command.of(['git', '-C', repo, 'show', '$rev:$file']).run();
 		return shown.ok ? shown.out : null;
-	}
-
-	private static function revision(repo: String, rev: String): Null<String> {
-		final resolved: Result = Command.of(['git', '-C', repo, 'rev-parse', '--verify', '$rev^{commit}']).run();
-		return resolved.ok ? resolved.out.trim() : null;
 	}
 
 	private static function refuse(why: String): Int {

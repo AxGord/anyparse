@@ -75,6 +75,41 @@ using StringTools;
 		});
 	}
 
+	/** A copy's compiled JS is cut from its name to the brace closing at its header's indentation, its name put back. */
+	@:pin('control')
+	@:killer('M-SCHEMA-COPY-FIRST-BRACE')
+	public function testACopysCompiledJsIsCutAtItsOwnClosingBraceWithItsNamePutBack(): Void {
+		final output: String = [
+			'a_B.__mut1_f = function(x) {',
+			'\tif(x) {',
+			'\t\treturn "}";',
+			'\t}',
+			'\treturn 0;',
+			'};',
+			'a_C.prototype = {',
+			'\tg: function() {',
+			'\t}',
+			'\t,__mut2_h: function(y) {',
+			'\t\treturn y;',
+			'\t}',
+			'};',
+			''
+		].join('\n');
+		Assert.equals('f = function(x) {\n\tif(x) {\n\t\treturn "}";\n\t}\n\treturn 0;\n}', MutationSchemaBuild.copyOf(output, 1, 'f'));
+		Assert.equals('h: function(y) {\n\t\treturn y;\n\t}', MutationSchemaBuild.copyOf(output, 2, 'h'), 'an instance method');
+		Assert.isNull(MutationSchemaBuild.copyOf(output, 3, 'f'));
+	}
+
+	/** The map names each arm's copy by the arm; a line without an id names none. */
+	@:pin('control')
+	@:killer('M-SCHEMA-BUILD-COPIES-KEYED')
+	public function testTheMapNamesEachArmsCopyAndALineWithoutAnIdNone(): Void {
+		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf('auto.1 3\nauto.2 x\n\nM-X 7\n');
+		Assert.equals(3, ids['auto.1']);
+		Assert.equals(7, ids['M-X']);
+		Assert.isNull(ids['auto.2']);
+	}
+
 	/** A plan of one composable arm: the file and its cut copy, written under a fresh tree. */
 	private static function planTree(): String {
 		final source: String = 'class A {\n\tpublic function f(): Int {\n\t\treturn 1;\n\t}\n}\n';

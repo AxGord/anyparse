@@ -40,14 +40,25 @@ typedef CheckJob = {
 
 /** One track of a manifest: its name, its patch (an absolute path), its `APQ_TEST` filter and its expectations. */
 typedef TrackRow = {
-	var name: String;
-	var patch: String;
-	var filter: String;
-	var expected: String;
+
+	final name: String;
+	final patch: String;
+	final filter: String;
+	final expected: String;
+
+	/** The tests a killer-first run starts with: a declared arm's expected failures, a generated mutant's reached tests. */
+	final killers: String;
+
 }
 
 /** A run's totals: the line it prints and the status it answers. */
 typedef VerdictTally = { var line: String; var status: Int; }
+
+/** One track's verdict as its slot wrote it: the label and the detail. */
+typedef TrackVerdict = { final verdict: String; final detail: String; }
+
+/** A run's end: the status it answers, each track's verdict by its name, and the job slots it ran in. */
+typedef CheckOutcome = { final status: Int; final verdicts: Map<String, TrackVerdict>; final slots: Int; }
 
 /** The job slots a run takes: their count and a note when an ask was cut down, or why the ask is refused. */
 enum JobCount {
@@ -71,6 +82,12 @@ enum ManifestParse {
 
 	public static inline final USAGE: String = 'usage: dev mutation-check <manifest> [--jobs N] [--keep] [--build-only] [--killer-first] '
 		+ '[--schema <dir>] [--base <ref>] [--repo <tree>]';
+
+	/**
+	 * The mark opening a generated mutant's expectations field: no failure is expected by name, any failure kills, and the
+	 * tests named after it are the killers a killer-first run starts with.
+	 */
+	public static final REACH_MARK: String = 'reach:';
 
 	/** The memory one default job is budgeted, in GiB: a warm compiler server and a suite process. */
 	private static inline final GIB_PER_JOB: Int = 5;
@@ -130,41 +147,41 @@ enum ManifestParse {
 	}
 
 	/**
-	 * Run every track of `job.manifest` and print the report; answers the exit status — 0 when every track is KILLED, 1
-	 * when one is not, 2 when the manifest or the options are refused before any track runs.
+	 * Every track of `job.manifest` run, its report printed, and the run's outcome: its status (0 only when every track
+	 * is KILLED) and each track's verdict.
 	 */
-	public static function run(job: CheckJob): Int {
-		if (!FileSystem.exists(job.manifest)) return refuse(['manifest \'${job.manifest}\' not found']);
+	public static function check(job: CheckJob): CheckOutcome {
+		if (!FileSystem.exists(job.manifest)) return ended(refuse(['manifest \'${job.manifest}\' not found']));
 		final dir: String = FileSystem.fullPath(Path.directory(job.manifest) == '' ? '.' : Path.directory(job.manifest));
 		final rows: Array<TrackRow> = switch parseManifest(File.getContent(job.manifest), job.manifest, dir) {
 			case Rows(rows): rows;
-			case Refused(why): return refuse([why]);
+			case Refused(why): return ended(refuse([why]));
 		};
-		if (rows.length == 0) return refuse(['manifest \'${job.manifest}\' has no tracks']);
+		if (rows.length == 0) return ended(refuse(['manifest \'${job.manifest}\' has no tracks']));
 		final dupes: Array<String> = duplicates(rows.map(row -> row.name));
-		if (dupes.length > 0) return refuse(['duplicate track name(s): ${dupes.join(' ')}']);
+		if (dupes.length > 0) return ended(refuse(['duplicate track name(s): ${dupes.join(' ')}']));
 		final missing: Array<String> = [
 			for (row in rows) if (!FileSystem.exists(row.patch)) 'track \'${row.name}\': patch \'${row.patch}\' not found'
 		];
-		if (missing.length > 0) return refuse(missing);
+		if (missing.length > 0) return ended(refuse(missing));
 		final jobs: Int = switch jobsFor(job.jobs, PoolLease.threads(), js.node.Os.cpus().length, js.node.Os.totalmem()) {
 			case Count(n, note):
 				if (note != null) Sys.stderr().writeString('dev mutation-check: $note\n');
 				n;
-			case Unusable(why): return refuse([why]);
+			case Unusable(why): return ended(refuse([why]));
 		};
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final workroot: String = dirs.claimAfterSweep(WORK_PREFIX, job.repo);
 		Sys.println('workroot: $workroot');
 		final slots: Array<Int> = [];
-		final status: Int = try {
+		final outcome: CheckOutcome = try {
 			execute(job, rows, Std.int(Math.min(jobs, rows.length)), workroot, slots);
 		} catch (exception: Exception) {
 			release(job, dirs, workroot, slots, 1);
 			throw exception;
 		};
-		release(job, dirs, workroot, slots, status);
-		return status;
+		release(job, dirs, workroot, slots, outcome.status);
+		return outcome;
 	}
 
 	/**
@@ -184,11 +201,14 @@ enum ManifestParse {
 			if (name == '' || !~/^[A-Za-z0-9_.-]+$/.match(name)) return Refused('$at: bad track name \'$name\' (allowed: A-Za-z0-9_.-)');
 			if (patch == '') return Refused('$at: track \'$name\' has no patch file');
 			if (filter == '') return Refused('$at: track \'$name\' has an empty APQ_TEST filter (use ALL for the whole suite)');
+			final expected: String = fields.slice(MANIFEST_FIELDS - 1).join('|').trim();
+			final reached: Bool = expected.startsWith(REACH_MARK);
 			rows.push({
 				name: name,
 				patch: Path.isAbsolute(patch) ? patch : Path.join([dir, patch]),
 				filter: filter,
-				expected: fields.slice(MANIFEST_FIELDS - 1).join('|').trim()
+				expected: reached ? '' : expected,
+				killers: reached ? expected.substr(REACH_MARK.length).trim() : expected
 			});
 		}
 		return Rows(rows);
@@ -301,8 +321,16 @@ enum ManifestParse {
 		};
 	}
 
+	/**
+	 * Run every track of `job.manifest` and print the report; answers the exit status — 0 when every track is KILLED, 1
+	 * when one is not, 2 when the manifest or the options are refused before any track runs.
+	 */
+	public static function run(job: CheckJob): Int {
+		return check(job).status;
+	}
+
 	/** Make the slots, run every track in them and print the report; answers the exit status. */
-	private static function execute(job: CheckJob, rows: Array<TrackRow>, jobs: Int, workroot: String, slots: Array<Int>): Int {
+	private static function execute(job: CheckJob, rows: Array<TrackRow>, jobs: Int, workroot: String, slots: Array<Int>): CheckOutcome {
 		// created one after another: concurrent `git worktree add`s race over `.git/worktrees`
 		for (s in 1...jobs + 1) {
 			final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet ${MutationSlot.slotDir(workroot, s)} ${job.base}')
@@ -342,25 +370,26 @@ enum ManifestParse {
 		if (timing != null) Sys.println(timing);
 		final tally: Null<String> = FixtureCache.tally(Path.join([workroot, 'fixture-cache/tally']));
 		if (tally != null) Sys.println('fixture cache: $tally');
-		return report(job, rows, workroot);
+		return report(job, rows, workroot, slots.length);
 	}
 
 	/** Print a row per track and the totals (`tally`); answers the tally's status. */
-	private static function report(job: CheckJob, rows: Array<TrackRow>, workroot: String): Int {
-		final verdicts: Array<String> = [];
+	private static function report(job: CheckJob, rows: Array<TrackRow>, workroot: String, slots: Int): CheckOutcome {
+		final verdicts: Map<String, TrackVerdict> = [];
 		for (row in rows) {
 			final read: Array<String> = MutationSlot.readVerdict(workroot, row.name);
-			verdicts.push(read[0]);
+			final verdict: TrackVerdict = { verdict: read[0], detail: read[1] };
+			verdicts[row.name] = verdict;
 			Sys.println(reportRow(read[0], row.name, row.filter, read[1]));
 		}
-		final total: VerdictTally = tally(verdicts, job.buildOnly);
+		final total: VerdictTally = tally(rows.map(row -> verdicts[row.name]?.verdict ?? ''), job.buildOnly);
 		Sys.println(total.line);
 		final status: Int = total.status;
 		Sys.println(
 			!job.keep && status == 0
 				? 'workroot: $workroot (removed — every track passed; --keep to keep it)' : 'workroot: $workroot (logs and verdicts kept)'
 		);
-		return status;
+		return { status: status, verdicts: verdicts, slots: slots };
 	}
 
 	/**
@@ -427,6 +456,10 @@ enum ManifestParse {
 
 	private static function nonEmpty(value: Null<String>): Null<String> {
 		return value == null || value == '' ? null : value;
+	}
+
+	private static function ended(status: Int): CheckOutcome {
+		return { status: status, verdicts: [], slots: 0 };
 	}
 
 }

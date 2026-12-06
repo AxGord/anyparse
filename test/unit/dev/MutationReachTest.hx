@@ -150,4 +150,32 @@ import dev.MutationReach;
 		));
 	}
 
+	/** A map reads back per member the classes and `<class>.<method>` tests that reach it, and every reason it was left out. */
+	@:pin('control')
+	@:killer('M-REACH-MAP-CLASS-WIDE-TEST')
+	public function testAMapReadsBackEachMembersClassesTestsAndReasons(): Void {
+		final map: Map<String, MemberReach> = MutationReach.readMap(
+			'# mutation reach of t against b\nreach\ta.B.f\tunit.XTest\ttestA testB\nreach\ta.B.f\tunit.YTest\t(class)\n'
+			+ 'unreached\ta.B.g\nreach\ta.C.a\t(load)\t\nunmapped\ta.C.n\twhy\n'
+		);
+		Assert.same({ classes: ['unit.XTest', 'unit.YTest'], tests: ['unit.XTest.testA', 'unit.XTest.testB'], unmapped: [] }, map['a.B.f']);
+		Assert.same({ classes: [], tests: [], unmapped: [] }, map['a.B.g'], 'unreached');
+		Assert.same({ classes: ['(load)'], tests: [], unmapped: [] }, map['a.C.a'], 'reached at load only');
+		Assert.same({ classes: [], tests: [], unmapped: ['why'] }, map['a.C.n']);
+		Assert.equals(4, [ for (_ in map.keys()) 1 ].length, 'the header names no member');
+	}
+
+	/** A map already recorded for the same two commits is read back, not recorded again; one of other commits is not taken. */
+	@:pin('control')
+	@:killer('M-REACH-RECORD-NEVER-REUSED', 'M-REACH-RECORD-ANY-REUSED')
+	public function testAMapOfTheSameTwoCommitsIsReadBackNotRecordedAgain(): Void {
+		TempDir.with(dir -> {
+			final out: String = dir.file('r.tsv');
+			final record: String = '# mutation reach of t against b\nreach\ta.B.f\tunit.XTest\ttestA\n';
+			sys.io.File.saveContent(out, record);
+			Assert.equals(record, MutationReach.recorded(dir.file('no-repo'), 't', 'b', out));
+			Assert.isNull(MutationReach.recorded(dir.file('no-repo'), 't', 'c', out), 'another base: recorded again, and that failed');
+		});
+	}
+
 }

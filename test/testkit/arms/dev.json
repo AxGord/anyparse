@@ -3691,8 +3691,8 @@
 			"name": "M-MUTSLOT-HUNG-NEVER-KILLER",
 			"type": "dev.MutationSlot",
 			"method": "hungOf",
-			"find": "final hit: Bool = test != '' &&",
-			"replace": "final hit: Bool = false && test != '' &&",
+			"find": "final hit: Bool = expected.trim() == ''\n\t\t\t|| (test != '' &&",
+			"replace": "final hit: Bool = false && (test != '' &&",
 			"note": "a run that hangs inside the arm's own pin reads as a mismatch, so a cut its pin never finishes under fails the gate"
 		},
 		{
@@ -6183,6 +6183,150 @@
 			"find": "project.push(text == null ? read : { file: read.file, source: text });",
 			"replace": "project.push(read);",
 			"note": "a changed file is typed as the working tree holds it, not as the range's tip has it"
+		},
+		{
+			"name": "M-AUTO-UNREACHED-RUNS",
+			"type": "dev.MutationAuto",
+			"method": "placeOf",
+			"find": "? Unrun(reach.unmapped.join('; ')) : Unreached;",
+			"replace": "? Unrun(reach.unmapped.join('; ')) : Track('ALL', '');",
+			"note": "a mutant of a member no test reaches is run on the whole suite instead of surviving unrun"
+		},
+		{
+			"name": "M-AUTO-LOAD-CLASS-FILTERED",
+			"type": "dev.MutationAuto",
+			"method": "placeOf",
+			"find": "reach.classes.filter(c -> !c.startsWith('('))",
+			"replace": "reach.classes",
+			"note": "a load-time reach becomes an APQ_TEST filter naming no class, so the track runs nothing that could kill it"
+		},
+		{
+			"name": "M-AUTO-EQUIVALENT-ALWAYS",
+			"type": "dev.MutationAuto",
+			"method": "equivalent",
+			"find": "return copy != null && copy ==",
+			"replace": "return true || copy ==",
+			"note": "every mutant reads as equivalent and is dropped unrun, so no survivor is ever shown"
+		},
+		{
+			"name": "M-AUTO-SURVIVOR-PASSES",
+			"type": "dev.MutationAuto",
+			"method": "report",
+			"find": "if (fails(verdict)) failing++;",
+			"replace": "if (false) failing++;",
+			"note": "a survivor no test kills and no ledger record accepts leaves the run green"
+		},
+		{
+			"name": "M-AUTO-LEDGER-IGNORED",
+			"type": "dev.MutationAuto",
+			"method": "report",
+			"find": "MutantLedger.accepts(ledger, o.mutant.address, o.mutant.mutator)",
+			"replace": "false",
+			"note": "a survivor the ledger accepts still fails the run"
+		},
+		{
+			"name": "M-AUTO-HUNG-FAILS",
+			"type": "dev.MutationAuto",
+			"method": "fails",
+			"find": "[KILLED, MutationSlot.HUNG, ACCEPTED",
+			"replace": "[KILLED, ACCEPTED",
+			"note": "a mutant that hangs a reached test, a kill by timeout, fails the run as a survivor would"
+		},
+		{
+			"name": "M-AUTO-EQUIVALENT-UNCOUNTED",
+			"type": "dev.MutationAuto",
+			"method": "report",
+			"find": "made.count(o -> o.verdict == EQUIVALENT)",
+			"replace": "0",
+			"note": "the equivalent share per operator reads zero whatever the build dropped"
+		},
+		{
+			"name": "M-REACH-MAP-CLASS-WIDE-TEST",
+			"type": "dev.MutationReach",
+			"method": "readMap",
+			"find": "!method.startsWith('(')",
+			"replace": "true",
+			"note": "a class-wide reach becomes a test token naming no method, a killer run that selects nothing"
+		},
+		{
+			"name": "M-REACH-RECORD-NEVER-REUSED",
+			"type": "dev.MutationReach",
+			"method": "recorded",
+			"find": "if (kept != null && kept.startsWith(header)) return kept;",
+			"replace": "if (false) return kept;",
+			"note": "a map already recorded for the same two commits is recorded again, a whole-suite run each time"
+		},
+		{
+			"name": "M-REACH-RECORD-ANY-REUSED",
+			"type": "dev.MutationReach",
+			"method": "recorded",
+			"find": "kept != null && kept.startsWith(header)",
+			"replace": "kept != null",
+			"note": "a map recorded against another base is taken for this range, naming the wrong members"
+		},
+		{
+			"name": "M-SCHEMA-COPY-FIRST-BRACE",
+			"type": "dev.MutationSchemaBuild",
+			"method": "copyOf",
+			"find": "output.indexOf('\\n$pad}', at)",
+			"replace": "output.indexOf('}', at)",
+			"note": "a copy is cut at its first closing brace, so two copies that differ past it read as equivalent"
+		},
+		{
+			"name": "M-MUTSLOT-HUNG-UNEXPECTED-MISMATCH",
+			"type": "dev.MutationSlot",
+			"method": "hungOf",
+			"find": "expected.trim() == ''",
+			"replace": "false",
+			"note": "a generated mutant that hangs a test it runs reads as a mismatch instead of a kill"
+		},
+		{
+			"name": "M-MUTCHECK-REACH-MARK-EXPECTED",
+			"type": "dev.MutationCheck",
+			"method": "parseManifest",
+			"find": "expected: reached ? '' : expected",
+			"replace": "expected: expected",
+			"note": "a generated mutant's reached tests become failures it must cause, so a kill by any other test reads as a mismatch"
+		},
+		{
+			"name": "M-AUTO-UNRUN-EQUIVALENT-RUNS",
+			"type": "dev.MutationAuto",
+			"method": "unrun",
+			"find": "identity != null && equivalent(output, id, identity, mutant.address.member)",
+			"replace": "identity != null && false",
+			"note": "an equivalent mutant is run instead of dropped, a survivor no test can ever kill"
+		},
+		{
+			"name": "M-AUTO-NO-VERDICT-FAILS",
+			"type": "dev.MutationAuto",
+			"method": "tracked",
+			"find": "outcome(mutant, NO_VERDICT, ",
+			"replace": "outcome(mutant, NOT_RUN, ",
+			"note": "a mutant the check gave no verdict, as a refused check leaves them all, passes as not run: a false green"
+		},
+		{
+			"name": "M-AUTO-JOBS-FIRST",
+			"type": "dev.MutationAuto",
+			"method": "run",
+			"find": "return refuse(why);",
+			"replace": "{}",
+			"note": "an unusable --jobs is no longer refused before the plan, so the run starts its phases on it"
+		},
+		{
+			"name": "M-ARM-AUTO-DISPATCH",
+			"type": "dev.MutationArm",
+			"method": "main",
+			"find": "return MutationAuto.run(repo, auto, autoJobs, autoKeep);",
+			"replace": "return 0;",
+			"note": "--auto no longer hands its range to MutationAuto.run, so a range of no two commits is not refused"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-COPIES-KEYED",
+			"type": "dev.MutationSchemaBuild",
+			"method": "copiesOf",
+			"find": "ids[cells[0]] = id;",
+			"replace": "ids[cells[1]] = id;",
+			"note": "the map is keyed by the copy id instead of the arm name, so no arm finds its copy"
 		}
 	]
 }

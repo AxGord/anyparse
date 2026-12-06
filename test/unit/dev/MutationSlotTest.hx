@@ -109,13 +109,15 @@ using StringTools;
 					name: 'P',
 					patch: dir.file('bad.patch'),
 					filter: 'ALL',
-					expected: ''
+					expected: '',
+					killers: ''
 				},
 				{
 					name: 'C',
 					patch: dir.file('bad.patch'),
 					filter: 'ALL',
-					expected: ''
+					expected: '',
+					killers: ''
 				}
 			], '${js.Node.process.pid}');
 			FileSystem.createDirectory('$workroot/claims');
@@ -144,7 +146,8 @@ using StringTools;
 				name: 'P',
 				patch: dir.file('none.patch'),
 				filter: 'ALL',
-				expected: ''
+				expected: '',
+				killers: ''
 			}], '2147483646');
 			Assert.equals(0, MutationSlot.run(1, workroot));
 			Assert.isFalse(FileSystem.exists('$workroot/claims/P'), 'no track claimed');
@@ -156,7 +159,8 @@ using StringTools;
 			name: 'A',
 			patch: '/p',
 			filter: 'unit.X',
-			expected: 'unit.X.t|u'
+			expected: 'unit.X.t|u',
+			killers: 'unit.X.k'
 		};
 		Assert.same([row], MutationSlot.decodeRows('${MutationSlot.encodeRow(row)}\n'));
 		Assert.equals('a b ', MutationSlot.oneLine('a\nb\n'));
@@ -274,6 +278,16 @@ using StringTools;
 		stalled(log -> {
 			final run: Result = MutationSlot.watchedSuite(cmd('node -e ${stuckIn('a.SecondTest.testIt')}'), log).run();
 			Assert.equals(MutationSlot.HUNG, MutationSlot.hungOf('a.FirstTest, a.SecondTest', run, log)?.verdict);
+		});
+	}
+
+	/** A generated mutant expects no failure by name: a hang in any test it runs is a kill. */
+	@:pin('control')
+	@:killer('M-MUTSLOT-HUNG-UNEXPECTED-MISMATCH')
+	public function testAHangOfATrackExpectingNothingByNameIsAKill(): Void {
+		stalled(log -> {
+			final run: Result = MutationSlot.watchedSuite(cmd('node -e ${stuckIn('a.AnyTest.testIt')}'), log).run();
+			Assert.equals(MutationSlot.HUNG, MutationSlot.hungOf('', run, log)?.verdict);
 		});
 	}
 

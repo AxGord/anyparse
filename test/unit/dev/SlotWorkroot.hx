@@ -36,7 +36,8 @@ final class SlotWorkroot {
 			name: name,
 			patch: patch,
 			filter: 'ALL',
-			expected: ''
+			expected: '',
+			killers: ''
 		}], '${js.Node.process.pid}');
 	}
 

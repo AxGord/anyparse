@@ -267,6 +267,12 @@ using StringTools;
 		Assert.equals(2, MutationArm.main(['--reach', 'refs/no-such-commit-for-reach', '--repo', '.']));
 	}
 
+	@:pin('control')
+	@:killer('M-ARM-AUTO-DISPATCH')
+	public function testAutoTakesItsRangeThroughTheCommandsOwnParser(): Void {
+		Assert.equals(2, MutationArm.main(['--auto', 'HEAD', '--repo', '.']));
+	}
+
 	/** A scratch repo whose one arm names a type that does not exist, so the run answers a row for it and starts no track. */
 	private static function unrenderedArmRepo(dir: TempDir): String {
 		final repo: String = dir.file('repo');

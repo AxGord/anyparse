@@ -37,6 +37,20 @@ typedef ReachPlan = {
 
 }
 
+/** One member as a reach map records it: the tests that call it, and why it was left out. */
+typedef MemberReach = {
+
+	/** The test classes that call it; `(load)` when only loading a module does. */
+	final classes: Array<String>;
+
+	/** Each `<class>.<method>` test that calls it. */
+	final tests: Array<String>;
+
+	/** The reasons the map gives for leaving it out; empty when it was recorded. */
+	final unmapped: Array<String>;
+
+}
+
 /** A method of a parsed file and the type that holds it. */
 private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
@@ -76,7 +90,7 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 		final workroot: String = dirs.claimAfterSweep(MutationArm.WORK_PREFIX, repo);
 		final tree: String = Path.join([workroot, 'tree']);
 		final status: Int = try
-			recordIn(repo, workroot, tree, tip, base ?? '$tip~1', out ?? Path.join([repo, '.claude/backups/reach', '$tip.tsv']))
+			recordIn(repo, workroot, tree, tip, base ?? '$tip~1', out ?? defaultOut(repo, tip))
 		catch (exception: Exception)
 			refuse(exception.message);
 		if (!keep) {
@@ -165,6 +179,51 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	 */
 	public static function suiteFinished(transcript: String): Bool {
 		return TestTranscript.parseTestSummary(transcript).header != null;
+	}
+
+	/** Each member a reach map's `text` names, by its `<type>.<method>` name. */
+	public static function readMap(text: String): Map<String, MemberReach> {
+		final map: Map<String, MemberReach> = [];
+		for (line in text.split('\n')) {
+			final cells: Array<String> = line.split('\t');
+			if (cells.length < 2 || line.startsWith('#')) continue;
+			final at: MemberReach = map[cells[1]] ?? { classes: [], tests: [], unmapped: [] };
+			map[cells[1]] = at;
+			switch cells[0] {
+				case 'reach' if (cells.length > 3):
+					at.classes.pushUnique(cells[2]);
+					for (method in cells[3].split(' ')) if (method != '' && !method.startsWith('('))
+						at.tests.push('${cells[2]}.$method');
+				case 'unmapped':
+					at.unmapped.push(cells[2] ?? '');
+				case _:
+			}
+		}
+		return map;
+	}
+
+	/**
+	 * The reach map of commit `tip` against commit `base` at `out`: the record already there when its header names the same
+	 * two commits, else one recorded now; null when the recording was refused.
+	 */
+	public static function recorded(repo: String, tip: String, base: String, out: String): Null<String> {
+		final header: String = '${headerOf(tip, base)}\n';
+		final kept: Null<String> = FileSystem.exists(out) ? File.getContent(out) : null;
+		if (kept != null && kept.startsWith(header)) return kept;
+		switch run(repo, tip, base, out, false) {
+			case 0:
+			case 1:
+				Sys.stderr().writeString('dev mutation-arm: the reach run of $tip did not end cleanly; its map says what it left out\n');
+			case _:
+				return null;
+		}
+		final made: Null<String> = FileSystem.exists(out) ? File.getContent(out) : null;
+		return made != null && made.startsWith(header) ? made : null;
+	}
+
+	/** Where `--reach` writes the map of commit `tip` when no `--out` names a file. */
+	public static function defaultOut(repo: String, tip: String): String {
+		return Path.join([repo, '.claude/backups/reach', '$tip.tsv']);
 	}
 
 	/** Add to `reach` the methods of `file` named in `names` (every method when null), or why each cannot be switched. */
@@ -310,10 +369,7 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			? [ for (line in File.getContent(macroLog).split('\n')) Std.parseInt(line.split('\t')[0]) ?? 0 ]
 			: [];
 		final lines: Array<String> = record(plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, finished);
-		final header: Array<String> = [
-			'# mutation reach of $tip against $base',
-			'# $switched method(s) switched; suite $suiteLine'
-		];
+		final header: Array<String> = [headerOf(tip, base), '# $switched method(s) switched; suite $suiteLine'];
 		FileSystem.createDirectory(Path.directory(out));
 		File.saveContent(out, header.concat(lines).map(line -> '$line\n').join(''));
 		Sys.println(
@@ -347,6 +403,10 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	private static function refuse(why: String): Int {
 		Sys.stderr().writeString('dev mutation-arm --reach: $why\n');
 		return 2;
+	}
+
+	private static function headerOf(tip: String, base: String): String {
+		return '# mutation reach of $tip against $base';
 	}
 
 }

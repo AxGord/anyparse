@@ -184,6 +184,35 @@ typedef Placement = {
 		return rows.map(row -> '${row.id}\t${placed[row.id] ?? 'skip\t${row.file}\tnot composed'}\n').join('');
 	}
 
+	/**
+	 * The compiled JS of copy `id` of `method` in the composed build's `output`, from its name to its closing brace with the
+	 * name put back to `method`, or null when the output holds no such function. JS has no grammar here: the function is cut
+	 * by the layout Haxe's JS generator writes, a header line naming it and the first later line that closes a brace at the
+	 * header's indentation.
+	 */
+	public static function copyOf(output: String, id: Int, method: String): Null<String> {
+		final name: String = '__mut${id}_$method';
+		final assigned: Int = output.indexOf('$name = function(');
+		final at: Int = assigned >= 0 ? assigned : output.indexOf('$name: function(');
+		if (at < 0) return null;
+		final from: Int = output.lastIndexOf('\n', at) + 1;
+		final header: String = output.substring(from, at);
+		final pad: String = header.substr(0, header.length - header.ltrim().length);
+		final close: Int = output.indexOf('\n$pad}', at);
+		return close < 0 ? null : output.substring(at, close + pad.length + 2).replace(name, method);
+	}
+
+	/** The one reader of the `map` file `writeMap` writes: each arm's name to the id of its copy in the composed build. */
+	public static function copiesOf(text: String): Map<String, Int> {
+		final ids: Map<String, Int> = [];
+		for (line in text.split('\n')) {
+			final cells: Array<String> = line.split(' ');
+			final id: Null<Int> = cells.length == 2 ? Std.parseInt(cells[1]) : null;
+			if (id != null) ids[cells[0]] = id;
+		}
+		return ids;
+	}
+
 	/** Compose and build until a build compiles or no culprit is left to drop; answers `ready` or `failed`. */
 	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): String {
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $base').run();

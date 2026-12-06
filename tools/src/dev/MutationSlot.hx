@@ -190,7 +190,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 
 	/** `row` as one line of the workroot's rows file. */
 	public static function encodeRow(row: TrackRow): String {
-		return [row.name, row.patch, row.filter, row.expected].join('\t');
+		return [row.name, row.patch, row.filter, row.expected, row.killers].join('\t');
 	}
 
 	/** The rows file `text`, as `encodeRow` wrote it. */
@@ -202,7 +202,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 					name: cells[0],
 					patch: cells[1] ?? '',
 					filter: cells[2] ?? '',
-					expected: cells[3] ?? ''
+					expected: cells[3] ?? '',
+					killers: cells[4] ?? ''
 				};
 			}
 		];
@@ -371,13 +372,15 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/**
 	 * The reading of a suite `run` whose transcript is `log` when the run never finished (no exit status: it was cut for its
 	 * silence or its timeout), else null. A run that stopped inside a test one of `expected` names is `HUNG`; one that stopped in
-	 * any other test, or before its first, is a `MISMATCH`: the pin the arm names is not what tells the cut apart.
+	 * any other test, or before its first, is a `MISMATCH`: the pin the arm names is not what tells the cut apart. With nothing
+	 * `expected` (a generated mutant, which any failure kills) every such run is `HUNG`.
 	 */
 	public static function hungOf(expected: String, run: Result, log: String): Null<Classified> {
 		if (run.status != null) return null;
 		final progress: String = '$log.progress';
 		final test: String = FileSystem.exists(progress) ? File.getContent(progress).trim() : '';
-		final hit: Bool = test != '' && expected.split(',').map(e -> e.trim()).exists(e -> e != '' && test.indexOf(e) >= 0);
+		final hit: Bool = expected.trim() == ''
+			|| (test != '' && expected.split(',').map(e -> e.trim()).exists(e -> e != '' && test.indexOf(e) >= 0));
 		final where: String = test == '' ? 'before its first test' : 'in $test';
 		final detail: String = 'hung $where: ${oneLine(run.failure)}';
 		return hit
@@ -474,11 +477,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		final state: String = Path.join([dir, 'state']);
 		while (!FileSystem.exists(state)) Sleep.pause(SCHEMA_POLL_MS);
 		if (File.getContent(state).trim() != 'ready') return null;
-		for (line in File.getContent(Path.join([dir, 'map'])).split('\n')) {
-			final cells: Array<String> = line.split(' ');
-			if (cells.length >= 2 && cells[0] == name) return cells[1];
-		}
-		return null;
+		final id: Null<Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])))[name];
+		return id == null ? null : '$id';
 	}
 
 	/** Whether this slot takes track `name`: the first slot to make its claim directory does. */
@@ -538,10 +538,10 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	 * filtered run answers — dealt into slices run at once when the filter is a plain class list, whose union it is.
 	 */
 	private static function runTests(ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, log: String): SuiteRun {
-		if (ctx.killerFirst && row.expected != '') {
+		if (ctx.killerFirst && row.killers != '') {
 			final killers: String = '$log.killers';
 			signOfLife(row.name, 'running killers');
-			final run: Result = suite(killerTokens(row.expected), killers).run();
+			final run: Result = suite(killerTokens(row.killers), killers).run();
 			saveLog(killers, run);
 			final reading: Null<Classified> = hungOf(row.expected, run, killers) ?? classifyOrNull(row.expected, [killers]);
 			if (reading != null && (reading.verdict == HUNG || matchedAny(reading, row.expected))) {

@@ -22,13 +22,15 @@ import unit.cli.CliFixture;
 			name: 'A-1',
 			patch: '/m/p.patch',
 			filter: 'unit.X',
-			expected: 'unit.X.testA,unit.X.test|B'
-		}, rows[0]);
+			expected: 'unit.X.testA,unit.X.test|B',
+			killers: 'unit.X.testA,unit.X.test|B'
+		}, rows[0], 'a declared arm runs its expected failures first');
 		Assert.same({
 			name: 'B',
 			patch: '/abs.patch',
 			filter: 'ALL',
-			expected: ''
+			expected: '',
+			killers: ''
 		}, rows[1], 'an absolute patch path passes through');
 	}
 
@@ -150,6 +152,19 @@ import unit.cli.CliFixture;
 		Assert.equals(
 			'1 tracks: 1 killed, 0 survived, 0 mismatch, 0 error', MutationCheck.tally(['KILLED'], false).line, 'no hang, no clause'
 		);
+	}
+
+	@:pin('control')
+	@:killer('M-MUTCHECK-REACH-MARK-EXPECTED')
+	public function testAReachMarkedLineExpectsNoFailureByNameAndRunsItsReachedTestsFirst(): Void {
+		final rows: Array<TrackRow> = parsed('auto.1 | p.patch | unit.X,unit.Y | reach: unit.X.testA,unit.Y.testB\n');
+		Assert.same({
+			name: 'auto.1',
+			patch: '/m/p.patch',
+			filter: 'unit.X,unit.Y',
+			expected: '',
+			killers: 'unit.X.testA,unit.Y.testB'
+		}, rows[0]);
 	}
 
 	private static function parsed(text: String): Array<TrackRow> {

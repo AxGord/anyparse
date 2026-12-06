@@ -51,7 +51,7 @@ import sys.io.File;
 			);
 			Assert.isTrue(Sys.time() - started < 10, 'the suite ran to its own end');
 			final verdict: Array<String> = MutationSlot.readVerdict(workroot, 'H');
-			Assert.equals('MISMATCH', verdict[0]);
+			Assert.equals(MutationSlot.HUNG, verdict[0], 'a track that expects nothing by name is killed by any hang');
 			Assert.stringContains('hung', verdict[1]);
 		});
 	}

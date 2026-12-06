@@ -50,6 +50,12 @@ typedef ArmTarget = {
 /** The arms of a run split by whether their cut rendered: the names that did, and a verdict row for each that did not. */
 typedef RenderSplit = { var rendered: Array<String>; var failed: Array<String>; }
 
+/**
+ * A composed build's plan: its rows (`<id>\t<file>\t<selector>\t<mutated file>`), an `<id> <track>` line per row, and
+ * the tracks a copy stands for.
+ */
+typedef SchemaPlan = { final rows: Array<String>; final names: Array<String>; final candidates: Array<String>; }
+
 /** The pinned tests and classes of every arm, each a sorted comma-separated list. */
 typedef PinTables = { var tests: Map<String, String>; var classes: Map<String, String>; }
 
@@ -96,7 +102,8 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 @:nullSafety(Strict) final class MutationArm {
 
 	public static inline final USAGE: String = 'usage: dev mutation-arm <ARM>... | --all | --list [--jobs N] [--fast] [--keep] [--check-apply] '
-		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep] | --auto-list <base>..<tip>';
+		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep] | --auto-list <base>..<tip> '
+		+ '| --auto <base>..<tip> [--jobs N] [--keep]';
 
 	/** The verdict word of a row for an arm whose cut did not render: it is not a track, so no tally counts it. */
 	public static inline final APPLY_FAIL: String = 'APPLY-FAIL';
@@ -134,6 +141,9 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 	/** The classpath roots `test-js.hxml` declares, in its order: an arm's type is looked up under each. */
 	private static final ROOTS: Array<String> = ['src', 'test', 'tools/src'];
 
+	/** The flag that keeps a run's work files whatever its verdict. */
+	private static final KEEP_FLAG: String = '--keep';
+
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
 		final repo: String = Repo.resolve(args.option('--repo'));
@@ -147,11 +157,18 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 			args.done();
 			return MutantOperators.list(repo, autoList);
 		}
+		final auto: Null<String> = args.option('--auto');
+		if (auto != null) {
+			final autoJobs: Null<String> = args.option('--jobs');
+			final autoKeep: Bool = args.flag(KEEP_FLAG);
+			args.done();
+			return MutationAuto.run(repo, auto, autoJobs, autoKeep);
+		}
 		final reach: Null<String> = args.option('--reach');
 		if (reach != null) {
 			final base: Null<String> = args.option('--base');
 			final out: Null<String> = args.option('--out');
-			final keepReach: Bool = args.flag('--keep');
+			final keepReach: Bool = args.flag(KEEP_FLAG);
 			args.done();
 			return MutationReach.run(repo, reach, base, out, keepReach);
 		}
@@ -160,7 +177,7 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 		final checkApply: Bool = args.flag('--check-apply');
 		final applyOnly: Bool = args.flag('--apply-only');
 		final fast: Bool = args.flag('--fast');
-		final keep: Bool = args.flag('--keep');
+		final keep: Bool = args.flag(KEEP_FLAG);
 		final workingTree: Bool = args.flag('--working-tree');
 		final jobs: Null<String> = args.option('--jobs');
 		final named: Array<String> = args.rest([]);
@@ -428,6 +445,107 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 		return root == null ? null : '$root/$relative';
 	}
 
+	/**
+	 * The composed build's plan for the `rendered` arms of a scratch tree `gen`: a row for every arm a copy can stand for,
+	 * its copy read from `<workroot>/<arm>.new`.
+	 */
+	public static function schemaPlan(
+		repo: String, rendered: Array<String>, targets: Map<String, ArmTarget>, gen: String, workroot: String
+	): SchemaPlan {
+		final meta: Result = cmd('sh ${Path.join([repo, 'bin/hxq'])} meta @:build src tools/src --flat --limit 100000').at(gen).run();
+		final built: Array<String> = builtFiles(meta.out);
+		final plan: SchemaPlan = { rows: [], names: [], candidates: [] };
+		for (name in rendered) {
+			final t: Null<ArmTarget> = targets[name];
+			if (t == null || !composable(t.file, built)) continue;
+			final id: Int = plan.rows.length + 1;
+			plan.rows.push(['$id', t.file, t.selector, Path.join([workroot, '$name.new'])].join('\t'));
+			plan.names.push('$id $name');
+			plan.candidates.push(name);
+		}
+		return plan;
+	}
+
+	/** `plan` written into the composed build's directory `dir`, the files its build and its tracks read. */
+	public static function savePlan(dir: String, plan: SchemaPlan): Void {
+		FileSystem.createDirectory(dir);
+		File.saveContent(Path.join([dir, 'candidates']), plan.candidates.map(c -> '$c\n').join(''));
+		if (plan.rows.length == 0) return;
+		File.saveContent(Path.join([dir, MutationSchemaBuild.PLAN]), plan.rows.map(p -> '$p\n').join(''));
+		File.saveContent(Path.join([dir, 'names']), plan.names.map(n -> '$n\n').join(''));
+	}
+
+	/**
+	 * Every arm's cut rendered against the scratch worktree `gen`: its file found by type path, a forced arm's payload
+	 * built off the member's own signature, the cuts applied by `apq patch --batch` (read-only: each row prints the
+	 * patched file) and diffed into `<name>.patch`. Answers each arm's target, or why it could not be rendered.
+	 */
+	public static function render(
+		job: ArmJob, cuts: Map<String, ArmCut>, gen: String, workroot: String, cores: Int
+	): Null<Map<String, ArmTarget>> {
+		final targets: Map<String, ArmTarget> = [];
+		for (name in job.names) switch cuts[name] {
+			case Find(type, method, kind, payload):
+				final t: ArmTarget = target(job.base, name, type, method, kind, gen);
+				targets[name] = t;
+				if (t.failure == null) File.saveContent(Path.join([workroot, '$name.payload']), payload);
+			case Force(type, method, kind, _):
+				targets[name] = target(job.base, name, type, method, kind, gen);
+			case _:
+		}
+		forcePayloads(job, cuts, targets, gen, workroot, cores);
+		final live: Array<String> = [ for (name in job.names) if (targets[name]?.failure == null && targets.exists(name)) name ];
+		final rows: Array<String> = [ for (name in live) {
+			final t: Null<ArmTarget> = targets[name];
+			if (t != null) [
+				t.file,
+				t.selector,
+				Path.join([workroot, '$name.payload']),
+				Path.join([workroot, '$name.new'])
+			].join('\t');
+		} ];
+		final batches: Array<Array<String>> = deal(rows, batchCount(rows.length, cores), RENDER_CHUNK);
+		final files: Array<String> = [ for (b => _ in batches) Path.join([workroot, 'render-batch.$b']) ];
+		for (b => batch in batches) File.saveContent(files[b], batch.map(row -> '$row\n').join(''));
+		final lost: Null<Array<String>> = applyBatches(job.apq, files, gen, cores, RENDER_TIMEOUT_MS);
+		if (lost != null) {
+			say(lost);
+			return null;
+		}
+		final diffs: Array<Result> = Pool.of(cores).map(live, name -> {
+			final file: String = targets[name]?.file ?? '';
+			cmd('diff -u --label a/$file --label b/$file ${Path.join([gen, file])} ${Path.join([workroot, '$name.new'])}');
+		});
+		for (i => name in live) {
+			final t: Null<ArmTarget> = targets[name];
+			if (t != null) t.failure = patchOf(name, diffs[i], workroot);
+		}
+		return targets;
+	}
+
+	/**
+	 * The engine that renders the cuts and the runner whose registry names the pins, both of the UNMUTATED tree:
+	 * `HXQ_BIN` (a worker's private build, `test.js` beside it) or the tree's own `bin/`. Null, said on stderr, when
+	 * either is missing.
+	 */
+	public static function binaries(repo: String): Null<ArmBinaries> {
+		final pinned: Null<String> = Sys.getEnv('HXQ_BIN');
+		if (pinned != null && pinned != '' && !FileSystem.exists(pinned)) {
+			say(['HXQ_BIN=$pinned not found']);
+			return null;
+		}
+		final apq: String = pinned != null && pinned != '' ? FileSystem.fullPath(pinned) : Path.join([repo, 'bin/apq.js']);
+		final bins: ArmBinaries = { apq: apq, test: Path.join([Path.directory(apq), 'test.js']) };
+		for (binary in [bins.apq, bins.test]) if (!FileSystem.exists(binary)) {
+			say([
+				'$binary missing — build it first (haxe bin/apq-js.hxml && haxe test-js.hxml), or point HXQ_BIN at a private engine '
+				+ '(node bin/dev.js worker-build <dir> && export HXQ_BIN=<dir>/apq.js — test.js must sit beside it)'
+			]);
+			return null;
+		}
+		return bins;
+	}
+
 	/** What a batch run printed, as its log keeps it. */
 	private static inline function batchLog(result: Result): String {
 		return result.out + result.err + result.failure;
@@ -494,54 +612,6 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 	}
 
 	/**
-	 * Every arm's cut rendered against the scratch worktree `gen`: its file found by type path, a forced arm's payload
-	 * built off the member's own signature, the cuts applied by `apq patch --batch` (read-only: each row prints the
-	 * patched file) and diffed into `<name>.patch`. Answers each arm's target, or why it could not be rendered.
-	 */
-	private static function render(
-		job: ArmJob, cuts: Map<String, ArmCut>, gen: String, workroot: String, cores: Int
-	): Null<Map<String, ArmTarget>> {
-		final targets: Map<String, ArmTarget> = [];
-		for (name in job.names) switch cuts[name] {
-			case Find(type, method, kind, payload):
-				final t: ArmTarget = target(job.base, name, type, method, kind, gen);
-				targets[name] = t;
-				if (t.failure == null) File.saveContent(Path.join([workroot, '$name.payload']), payload);
-			case Force(type, method, kind, _):
-				targets[name] = target(job.base, name, type, method, kind, gen);
-			case _:
-		}
-		forcePayloads(job, cuts, targets, gen, workroot, cores);
-		final live: Array<String> = [ for (name in job.names) if (targets[name]?.failure == null && targets.exists(name)) name ];
-		final rows: Array<String> = [ for (name in live) {
-			final t: Null<ArmTarget> = targets[name];
-			if (t != null) [
-				t.file,
-				t.selector,
-				Path.join([workroot, '$name.payload']),
-				Path.join([workroot, '$name.new'])
-			].join('\t');
-		} ];
-		final batches: Array<Array<String>> = deal(rows, batchCount(rows.length, cores), RENDER_CHUNK);
-		final files: Array<String> = [ for (b => _ in batches) Path.join([workroot, 'render-batch.$b']) ];
-		for (b => batch in batches) File.saveContent(files[b], batch.map(row -> '$row\n').join(''));
-		final lost: Null<Array<String>> = applyBatches(job.apq, files, gen, cores, RENDER_TIMEOUT_MS);
-		if (lost != null) {
-			say(lost);
-			return null;
-		}
-		final diffs: Array<Result> = Pool.of(cores).map(live, name -> {
-			final file: String = targets[name]?.file ?? '';
-			cmd('diff -u --label a/$file --label b/$file ${Path.join([gen, file])} ${Path.join([workroot, '$name.new'])}');
-		});
-		for (i => name in live) {
-			final t: Null<ArmTarget> = targets[name];
-			if (t != null) t.failure = patchOf(name, diffs[i], workroot);
-		}
-		return targets;
-	}
-
-	/**
 	 * The manifest line of each arm of `rendered`: `--check-apply` asks the COMPILER, so its lines carry no expectation;
 	 * any other run expects the arm's own pins and, under `--fast`, runs only their classes. Null, refused on stderr, when
 	 * an arm has no pin in the generated registry.
@@ -571,25 +641,10 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 		job: ArmJob, rendered: Array<String>, targets: Map<String, ArmTarget>, gen: String, workroot: String
 	): Null<SchemaRun> {
 		final dir: String = Path.join([workroot, 'schema']);
-		FileSystem.createDirectory(dir);
-		final meta: Result = cmd('sh ${Path.join([job.repo, 'bin/hxq'])} meta @:build src tools/src --flat --limit 100000').at(gen).run();
-		final built: Array<String> = builtFiles(meta.out);
-		final plan: Array<String> = [];
-		final names: Array<String> = [];
-		final candidates: Array<String> = [];
-		for (name in rendered) {
-			final t: Null<ArmTarget> = targets[name];
-			if (t == null || !composable(t.file, built)) continue;
-			final id: Int = plan.length + 1;
-			plan.push(['$id', t.file, t.selector, Path.join([workroot, '$name.new'])].join('\t'));
-			names.push('$id $name');
-			candidates.push(name);
-		}
-		File.saveContent(Path.join([dir, 'candidates']), candidates.map(c -> '$c\n').join(''));
-		if (plan.length == 0) return null;
-		File.saveContent(Path.join([dir, 'plan']), plan.map(p -> '$p\n').join(''));
-		File.saveContent(Path.join([dir, 'names']), names.map(n -> '$n\n').join(''));
-		Sys.println('schema: ${plan.length} arm(s) composed into one build');
+		final plan: SchemaPlan = schemaPlan(job.repo, rendered, targets, gen, workroot);
+		savePlan(dir, plan);
+		if (plan.rows.length == 0) return null;
+		Sys.println('schema: ${plan.rows.length} arm(s) composed into one build');
 		final devJs: String = FileSystem.fullPath(js.Node.__filename);
 		final build: Command = Command.of([
 			js.Node.process.execPath,
@@ -671,29 +726,6 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 			for (line in dirty) Sys.stderr().writeString('dev mutation-arm:   $line\n');
 		}
 		return base;
-	}
-
-	/**
-	 * The engine that renders the cuts and the runner whose registry names the pins, both of the UNMUTATED tree:
-	 * `HXQ_BIN` (a worker's private build, `test.js` beside it) or the tree's own `bin/`. Null, said on stderr, when
-	 * either is missing.
-	 */
-	private static function binaries(repo: String): Null<ArmBinaries> {
-		final pinned: Null<String> = Sys.getEnv('HXQ_BIN');
-		if (pinned != null && pinned != '' && !FileSystem.exists(pinned)) {
-			say(['HXQ_BIN=$pinned not found']);
-			return null;
-		}
-		final apq: String = pinned != null && pinned != '' ? FileSystem.fullPath(pinned) : Path.join([repo, 'bin/apq.js']);
-		final bins: ArmBinaries = { apq: apq, test: Path.join([Path.directory(apq), 'test.js']) };
-		for (binary in [bins.apq, bins.test]) if (!FileSystem.exists(binary)) {
-			say([
-				'$binary missing — build it first (haxe bin/apq-js.hxml && haxe test-js.hxml), or point HXQ_BIN at a private engine '
-				+ '(node bin/dev.js worker-build <dir> && export HXQ_BIN=<dir>/apq.js — test.js must sit beside it)'
-			]);
-			return null;
-		}
-		return bins;
 	}
 
 	private static function add(table: Map<String, Array<String>>, key: String, value: String): Void {
