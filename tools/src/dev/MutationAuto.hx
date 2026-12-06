@@ -244,9 +244,9 @@ private typedef AutoJob = {
 		Sys.println('auto-mutants of ${job.range}: ${plan.mutants.length} mutant(s), ${plan.unmapped.length} member(s) unmapped');
 		if (plan.mutants.length == 0) return 0;
 		final reaching: Float = Sys.time();
-		final map: Null<String> = MutationReach.recorded(job.repo, job.tip, job.base, MutationReach.defaultOut(job.repo, job.tip));
+		final map: Null<String> = MutationReach.recorded(job.repo, job.tip, job.base, null);
 		if (map == null) return refuse('no reach map of ${job.tip} against ${job.base}');
-		job.phases.push({ name: 'reach', seconds: Sys.time() - reaching, threads: 1 });
+		job.phases.push({ name: 'reach', seconds: Sys.time() - reaching, threads: MutationReach.shards() });
 		return execute(job, plan.mutants, MutationReach.readMap(map));
 	}
 

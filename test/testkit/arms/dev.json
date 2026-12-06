@@ -5687,14 +5687,6 @@
 			"note": "a suite cut before its report records only part of its tests, yet every switched method it never reached reads as unreached"
 		},
 		{
-			"name": "M-REACH-UNFINISHED-READ",
-			"type": "dev.MutationReach",
-			"method": "suiteFinished",
-			"find": "return TestTranscript.parseTestSummary(transcript).header != null;",
-			"replace": "return true;",
-			"note": "a transcript that never reached utest's report reads as a finished suite"
-		},
-		{
 			"name": "M-ARM-REACH-DISPATCH",
 			"type": "dev.MutationArm",
 			"method": "main",
@@ -6327,6 +6319,37 @@
 			"find": "ids[cells[0]] = id;",
 			"replace": "ids[cells[1]] = id;",
 			"note": "the map is keyed by the copy id instead of the arm name, so no arm finds its copy"
+		},
+		{
+			"name": "M-SHARD-ENV-DROPPED",
+			"type": "dev.Shard",
+			"method": "overlaid",
+			"force": "command",
+			"note": "the variables a job names never reach its shards, so a recording run records nothing"
+		},
+		{
+			"name": "M-REACH-KEYED-BY-COMMIT",
+			"type": "dev.MutationReach",
+			"method": "recorded",
+			"find": "final content: Null<String> = treeOf(repo, tip);",
+			"replace": "final content: Null<String> = tip;",
+			"note": "the map is kept under the commit, not its tree, so an amend of the message alone records the whole suite again"
+		},
+		{
+			"name": "M-REACH-JOB-REPLAYS-FIXTURES",
+			"type": "dev.MutationReach",
+			"method": "reachJob",
+			"find": "fixtureCache: null,",
+			"replace": "fixtureCache: Shard.fixtureCacheOfEnv(),",
+			"note": "a probe compile of the reach run is replayed from the fixture cache, so the members its child process would call are never credited"
+		},
+		{
+			"name": "M-REACH-JOB-NO-RECORDER",
+			"type": "dev.MutationReach",
+			"method": "reachJob",
+			"find": "MutationSchema.REACH_VAR => reachDir",
+			"replace": "MutationSchema.REACH_VAR => ''",
+			"note": "the shards are not told where to record, so the reach run writes no row and every switched member reads as unreached"
 		}
 	]
 }

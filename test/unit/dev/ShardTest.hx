@@ -35,6 +35,7 @@ const classes = fs.readFileSync(path.join(__dirname, 'classes.txt'), 'utf8').spl
 (function () {
 if (process.argv.includes('--list-classes')) return process.stdout.write(classes.join('\\n') + '\\n');
 fs.appendFileSync(path.join(__dirname, 'runs'), (process.env.APQ_TEST ? 'shard' : 'mono') + '\\n');
+if (process.env.FAKE_SHARD_ENV) fs.appendFileSync(path.join(__dirname, 'env'), process.env.FAKE_SHARD_ENV + '\\n');
 const mode = fs.readFileSync(path.join(__dirname, 'mode'), 'utf8').trim();
 const tokens = (process.env.APQ_TEST || '').split(',').filter(t => t);
 const run = tokens.length === 0 ? classes : tokens;
@@ -284,10 +285,21 @@ process.exitCode = failed;
 		Assert.same([false], whole);
 	}
 
+	/** The variables a job names reach every shard it starts, beside the ones the shard sets itself. */
+	@:pin('control')
+	@:killer('M-SHARD-ENV-DROPPED')
+	public function testTheJobsVariablesReachEveryShard(): Void {
+		TempDir.with(dir -> {
+			final ran: Ran = runFake(dir, 'green', 2, false, null, null, null, null, null, ['FAKE_SHARD_ENV' => 'seen']);
+			Assert.equals(0, ran.status, ran.printed.concat(ran.warned).join('\n'));
+			Assert.same(['seen', 'seen'], File.getContent(dir.file('env')).split('\n').filter(l -> l != ''));
+		});
+	}
+
 	/** `dev shard` over the fake runner in `dir` in `mode`; a kept work directory is removed again. */
 	private static function runFake(
 		dir: TempDir, mode: String, shards: Int, verify: Bool, ?expect: SuiteCounts, ?idleMs: Int, ?only: Array<String>,
-		?failing: Array<String> -> Void, ?wholeRed: Bool -> Void
+		?failing: Array<String> -> Void, ?wholeRed: Bool -> Void, ?env: Map<String, String>
 	): Ran {
 		File.saveContent(dir.file('fake.js'), RUNNER);
 		File.saveContent(dir.file('classes.txt'), TestRegistry.classNames().join('\n') + '\n');
@@ -310,7 +322,8 @@ process.exitCode = failed;
 			idleMs: idleMs,
 			failing: failing,
 			wholeRed: wholeRed,
-			only: only
+			only: only,
+			env: env
 		});
 		for (line in warned) if (line.startsWith('dev shard: work files kept in '))
 			js.Syntax.code(

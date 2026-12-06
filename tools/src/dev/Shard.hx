@@ -94,6 +94,9 @@ typedef ShardJob = {
 	 */
 	var ?only: Array<String>;
 
+	/** Variables every shard runs with over this process's environment, or none when absent. */
+	final ?env: Map<String, String>;
+
 }
 
 /** A shard plan as the run uses it: each shard's `APQ_TEST` value and its tokens, the class total, the producer check. */
@@ -354,7 +357,7 @@ typedef Summarised = {
 		final runs: Array<Result> = Pool.of(shards).map(
 			[ for (s in 0...shards) s ],
 			s -> callerGc(
-				cmd('node ${job.testJs}')
+				overlaid(cmd('node ${job.testJs}'), job.env)
 					.at(job.repo)
 					.env('PATH', shim == null ? path : '$shim:$path')
 					.env(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(shim))
@@ -702,6 +705,15 @@ typedef Summarised = {
 			'producer count not cross-checked (no $TEST_ROOT/ tree)'
 		else
 			'producer count == *$TEST_FILE_SUFFIX files ($onDisk)';
+	}
+
+	/**
+	 * `command` with every variable of `env` set on it.
+	 */
+	private static function overlaid(command: Command, env: Null<Map<String, String>>): Command {
+		var out: Command = command;
+		if (env != null) for (name => value in env) out = out.env(name, value);
+		return out;
 	}
 
 }

@@ -1,11 +1,12 @@
 package dev;
 
+import anyparse.core.PoolLease;
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.ParseGate;
 import anyparse.query.QueryNode;
 import anyparse.util.Compare;
 import dev.MutationSchema;
-import dev.TestTranscript;
+import dev.Shard.ShardJob;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;
@@ -58,9 +59,10 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
  * The recording mode of the composed mutation build (`dev mutation-arm --reach <commit>`): the one answer to "which test
  * classes and methods call each member a commit changed". Every changed method under `src/` and `tools/src/` gets an
  * identity arm, a copy that is the method as it stands, so the composed build behaves as the commit does while each switch
- * hands its id to the suite's recorder (`testkit.ReachRecorder`). ONE whole-suite run of that build, its child processes
- * included, gives the map, written as one record file per commit; a member no switch stands for is listed as unmapped with
- * the reason, never left out. The map feeds generated mutants only: no gate or land reads it.
+ * hands its id to the suite's recorder (`testkit.ReachRecorder`). One whole-suite run of that build, dealt over shards as
+ * `dev shard` deals it, its child processes included, gives the map, written as one record file per commit tree; a member
+ * no switch stands for is listed as unmapped with the reason, never left out. The map feeds generated mutants only: no
+ * gate or land reads it.
  */
 @:nullSafety(Strict) final class MutationReach {
 
@@ -79,18 +81,23 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
 	/**
 	 * Record the reach of `commit`'s changed members against `base` (its first parent when null) into `out` (a file under
-	 * `.claude/backups/reach/` named by the commit when null). 0 once a complete record is written, whatever the suite's tests
-	 * said; 1 when the suite was cut before its report (the record is written but incomplete); 2 on a refusal.
+	 * `.claude/backups/reach/` named by the commit's tree when null), the suite dealt over `shards()` processes. 0 once a
+	 * complete record is written, whatever the suite's tests said; 1 when a shard was cut before its report (the record is
+	 * written but incomplete); 2 on a refusal.
 	 */
 	public static function run(repo: String, commit: String, base: Null<String>, out: Null<String>, keep: Bool): Int {
 		final resolved: Result = cmd('git -C $repo rev-parse --verify $commit^{commit}').run();
 		if (!resolved.ok) return refuse('no commit $commit');
 		final tip: String = resolved.out.trim();
+		final content: Null<String> = treeOf(repo, tip);
+		if (content == null) return refuse('no tree of $tip');
+		final from: String = base ?? '$tip~1';
+		if (treeOf(repo, from) == null) return refuse('no base commit $from');
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final workroot: String = dirs.claimAfterSweep(MutationArm.WORK_PREFIX, repo);
 		final tree: String = Path.join([workroot, 'tree']);
 		final status: Int = try
-			recordIn(repo, workroot, tree, tip, base ?? '$tip~1', out ?? defaultOut(repo, tip))
+			recordIn(repo, workroot, tree, tip, content, from, out ?? defaultOut(repo, content))
 		catch (exception: Exception)
 			refuse(exception.message);
 		if (!keep) {
@@ -173,12 +180,10 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 		return (relative.endsWith('.hx') ? relative.substr(0, relative.length - '.hx'.length) : relative).split('/').join('.');
 	}
 
-	/**
-	 * Did the suite whose stdout is `transcript` reach utest's own end-of-run report? Only then did every test run and its
-	 * process write its reach rows: a suite killed by its timeout or a crash leaves no row for the tests it never ran.
-	 */
-	public static function suiteFinished(transcript: String): Bool {
-		return TestTranscript.parseTestSummary(transcript).header != null;
+	/** The tree of `commit` in `repo`, the key its reach map is kept under; null when it names no commit there. */
+	public static function treeOf(repo: String, commit: String): Null<String> {
+		final tree: Result = cmd('git -C $repo rev-parse --verify --quiet $commit^{tree}').run();
+		return tree.ok ? tree.out.trim() : null;
 	}
 
 	/** Each member a reach map's `text` names, by its `<type>.<method>` name. */
@@ -203,27 +208,59 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	}
 
 	/**
-	 * The reach map of commit `tip` against commit `base` at `out`: the record already there when its header names the same
-	 * two commits, else one recorded now; null when the recording was refused.
+	 * The reach map of commit `tip` against commit `base` at `out` (the file of `tip`'s tree when null): the record already
+	 * there when its header names the same tree and base, else one recorded now; null when the recording was refused. The
+	 * key is the whole tree, not the commit, since an amend that leaves every file as it was changes nothing a test can read.
 	 */
-	public static function recorded(repo: String, tip: String, base: String, out: String): Null<String> {
-		final header: String = '${headerOf(tip, base)}\n';
-		final kept: Null<String> = FileSystem.exists(out) ? File.getContent(out) : null;
+	public static function recorded(repo: String, tip: String, base: String, out: Null<String>): Null<String> {
+		final content: Null<String> = treeOf(repo, tip);
+		if (content == null) return null;
+		final file: String = out ?? defaultOut(repo, content);
+		final header: String = '${headerOf(content, base)}\n';
+		final kept: Null<String> = FileSystem.exists(file) ? File.getContent(file) : null;
 		if (kept != null && kept.startsWith(header)) return kept;
-		switch run(repo, tip, base, out, false) {
+		switch run(repo, tip, base, file, false) {
 			case 0:
 			case 1:
 				Sys.stderr().writeString('dev mutation-arm: the reach run of $tip did not end cleanly; its map says what it left out\n');
 			case _:
 				return null;
 		}
-		final made: Null<String> = FileSystem.exists(out) ? File.getContent(out) : null;
+		final made: Null<String> = FileSystem.exists(file) ? File.getContent(file) : null;
 		return made != null && made.startsWith(header) ? made : null;
 	}
 
-	/** Where `--reach` writes the map of commit `tip` when no `--out` names a file. */
-	public static function defaultOut(repo: String, tip: String): String {
-		return Path.join([repo, '.claude/backups/reach', '$tip.tsv']);
+	/** Where `--reach` writes the map of a commit whose tree is `content` when no `--out` names a file. */
+	public static function defaultOut(repo: String, content: String): String {
+		return Path.join([repo, '.claude/backups/reach', '$content.tsv']);
+	}
+
+	/**
+	 * The whole-suite run of the composed build in `tree`, dealt over `shards` processes as `dev shard` deals it, that records
+	 * into `reachDir` with no mutant active; its transcript goes to `lines`, and `whole` learns whether every shard reached
+	 * its report. No probe compile is replayed from the fixture cache: a child process that never runs records nothing.
+	 */
+	public static function reachJob(tree: String, reachDir: String, shards: Int, lines: Array<String>, whole: Bool -> Void): ShardJob {
+		return {
+			repo: tree,
+			testJs: Path.join([tree, 'bin/test.js']),
+			shards: shards,
+			verify: false,
+			expect: null,
+			planOnly: false,
+			keep: false,
+			timings: null,
+			fixtureCache: null,
+			print: lines.push,
+			warn: lines.push,
+			wholeRed: whole,
+			env: [MutationSchema.ACTIVE_VAR => '', MutationSchema.REACH_VAR => reachDir]
+		};
+	}
+
+	/** How many processes a reach run deals the suite over: the threads of this process's lease, as `dev shard` takes them. */
+	public static function shards(): Int {
+		return Shard.shardCount(null, PoolLease.threads());
 	}
 
 	/** Add to `reach` the methods of `file` named in `names` (every method when null), or why each cannot be switched. */
@@ -319,7 +356,9 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	}
 
 	/** Plan, build and run the suite once in a worktree of `tip` under `workroot`, then write the record to `out`. */
-	private static function recordIn(repo: String, workroot: String, tree: String, tip: String, base: String, out: String): Int {
+	private static function recordIn(
+		repo: String, workroot: String, tree: String, tip: String, content: String, base: String, out: String
+	): Int {
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $tip').run();
 		if (!added.ok) return refuse('worktree of $tip failed: ${MutationSlot.oneLine(added.err + added.failure)}');
 		final hxq: String = Path.join([repo, 'bin/hxq']);
@@ -348,17 +387,17 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			File.copy(Path.join([dir, 'test.js']), testJs);
 			final engine: Result = cmd('haxe bin/apq-js.hxml').at(tree).run();
 			File.saveContent(Path.join([dir, 'engine.log']), engine.out + engine.err + engine.failure);
+			// the class weights of the repository deal the shards as evenly as its own gate's run
+			final weights: String = Path.join([repo, Shard.WEIGHTS]);
+			if (FileSystem.exists(weights)) File.copy(weights, Path.join([tree, Shard.WEIGHTS]));
 			final started: Float = Sys.time();
-			final suite: Result = cmd('node $testJs')
-				.at(tree)
-				.env('APQ_TEST', '')
-				.env(MutationSchema.ACTIVE_VAR, '')
-				.env(MutationSchema.REACH_VAR, reachDir)
-				.timeout(MutationSlot.suiteTimeoutMs())
-				.run();
-			File.saveContent(Path.join([dir, 'suite.log']), suite.out + suite.err + suite.failure);
-			finished = suiteFinished(suite.out);
-			suiteLine = '${suite.ok ? 'passed' : 'FAILED (see $dir/suite.log)'} in ${Math.round(Sys.time() - started)}s'
+			final transcript: Array<String> = [];
+			final count: Int = shards();
+			var whole: Bool = false;
+			final status: Int = Shard.run(reachJob(tree, reachDir, count, transcript, every -> whole = every));
+			File.saveContent(Path.join([dir, 'suite.log']), transcript.join('\n') + '\n');
+			finished = whole;
+			suiteLine = '${status == 0 ? 'passed' : 'FAILED (see $dir/suite.log)'} in ${Math.round(Sys.time() - started)}s over $count shard(s)'
 				+ (finished ? '' : ', cut before its report: the record is incomplete');
 		}
 		final rows: Array<String> = [
@@ -369,7 +408,10 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			? [ for (line in File.getContent(macroLog).split('\n')) Std.parseInt(line.split('\t')[0]) ?? 0 ]
 			: [];
 		final lines: Array<String> = record(plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, finished);
-		final header: Array<String> = [headerOf(tip, base), '# $switched method(s) switched; suite $suiteLine'];
+		final header: Array<String> = [
+			headerOf(content, base),
+			'# recorded at $tip: $switched method(s) switched; suite $suiteLine'
+		];
 		FileSystem.createDirectory(Path.directory(out));
 		File.saveContent(out, header.concat(lines).map(line -> '$line\n').join(''));
 		Sys.println(
@@ -405,8 +447,8 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 		return 2;
 	}
 
-	private static function headerOf(tip: String, base: String): String {
-		return '# mutation reach of $tip against $base';
+	private static function headerOf(content: String, base: String): String {
+		return '# mutation reach of tree $content against $base';
 	}
 
 }

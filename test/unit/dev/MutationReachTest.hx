@@ -1,6 +1,15 @@
 package unit.dev;
 
 import dev.MutationReach;
+import dev.MutationSchema;
+import dev.Shard.ShardJob;
+import devkit.Cmd.cmd;
+import haxe.io.Path;
+import sys.FileSystem;
+import sys.io.File;
+import testkit.ReachRecorder;
+
+using StringTools;
 
 /**
  * The recording mode's two readings, both pure: which changed members a commit's report comes to (a switch per method,
@@ -139,17 +148,6 @@ import dev.MutationReach;
 		], MutationReach.record(plan, placements, [], ['1\tunit.XTest.testA'], false));
 	}
 
-	@:pin('control')
-	@:killer('M-REACH-UNFINISHED-READ')
-	public function testOnlyATranscriptCarryingUtestsReportIsAFinishedSuite(): Void {
-		final rows: String = 'unit.XTest\n  testA: FAIL\n    line: 3, expected 1\n';
-		Assert.isFalse(MutationReach.suiteFinished('${rows}tests executed: 2\n'));
-		Assert.isTrue(MutationReach.suiteFinished(
-			'${rows}tests executed: 2\n\nassertations: 4\nsuccesses: 3\nerrors: 0\nfailures: 1\nwarnings: 0\nexecution time: 0.1\n\n'
-			+ 'results: SOME TESTS FAILURES (success: false)\n'
-		));
-	}
-
 	/** A map reads back per member the classes and `<class>.<method>` tests that reach it, and every reason it was left out. */
 	@:pin('control')
 	@:killer('M-REACH-MAP-CLASS-WIDE-TEST')
@@ -165,17 +163,113 @@ import dev.MutationReach;
 		Assert.equals(4, [ for (_ in map.keys()) 1 ].length, 'the header names no member');
 	}
 
-	/** A map already recorded for the same two commits is read back, not recorded again; one of other commits is not taken. */
+	/**
+	 * A kept map is read back for the same tree and base, an amend that
+	 * changes no file included; another base or tree is recorded again.
+	 */
 	@:pin('control')
-	@:killer('M-REACH-RECORD-NEVER-REUSED', 'M-REACH-RECORD-ANY-REUSED')
-	public function testAMapOfTheSameTwoCommitsIsReadBackNotRecordedAgain(): Void {
+	@:killer('M-REACH-RECORD-NEVER-REUSED', 'M-REACH-RECORD-ANY-REUSED', 'M-REACH-KEYED-BY-COMMIT')
+	public function testAMapOfTheSameTreeAndBaseIsReadBackNotRecordedAgain(): Void {
 		TempDir.with(dir -> {
+			final repo: String = dir.file('repo');
+			FileSystem.createDirectory(repo);
+			File.saveContent(Path.join([repo, 'a.txt']), 'a\n');
+			final git: Array<String> = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+			cmd('git init -q').at(repo).check();
+			cmd('git add -A').at(repo).check();
+			cmd('git $git commit -q -m one').at(repo).check();
+			final first: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
 			final out: String = dir.file('r.tsv');
-			final record: String = '# mutation reach of t against b\nreach\ta.B.f\tunit.XTest\ttestA\n';
-			sys.io.File.saveContent(out, record);
-			Assert.equals(record, MutationReach.recorded(dir.file('no-repo'), 't', 'b', out));
-			Assert.isNull(MutationReach.recorded(dir.file('no-repo'), 't', 'c', out), 'another base: recorded again, and that failed');
+			final record: String =
+				'# mutation reach of tree ${MutationReach.treeOf(repo, first)} against b\nreach\ta.B.f\tunit.XTest\ttestA\n';
+			File.saveContent(out, record);
+			cmd('git $git commit -q --amend -m two').at(repo).check();
+			final amended: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
+			Assert.notEquals(first, amended);
+			Assert.equals(record, MutationReach.recorded(repo, amended, 'b', out), 'an amend of the message alone');
+			Assert.isNull(MutationReach.recorded(repo, amended, 'c', out), 'another base: recorded again, and that was refused');
+			File.saveContent(Path.join([repo, 'a.txt']), 'b\n');
+			cmd('git $git commit -q -a --amend -m three').at(repo).check();
+			final changed: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
+			Assert.isNull(MutationReach.recorded(repo, changed, 'b', out), 'another tree: recorded again, and that was refused');
 		});
+	}
+
+	/**
+	 * Calls a class's `setupClass` and `teardownClass` make are credited to that class whichever classes ran before it in its
+	 * process: on a fixture with no process-scoped state, a map recorded over shards equals the one-process map.
+	 */
+	@:pin('control')
+	@:killer('M-REACH-RECORDER-CLASS-HOOK-UNCREDITED')
+	public function testAMapRecordedOverShardsEqualsTheOneRecordedInOneProcess(): Void {
+		final plan: ReachPlan = {
+			targets: [
+				{
+					id: 1,
+					member: 'a.B.f',
+					file: 'src/a/B.hx',
+					select: 'ClassDecl:B >> FnMember:f'
+				},
+				{
+					id: 2,
+					member: 'a.B.g',
+					file: 'src/a/B.hx',
+					select: 'ClassDecl:B >> FnMember:g'
+				},
+				{
+					id: 3,
+					member: 'a.B.h',
+					file: 'src/a/B.hx',
+					select: 'ClassDecl:B >> FnMember:h'
+				}
+			],
+			unmapped: []
+		};
+		final placements: String = '1\tok\tsrc/a/B.hx\t7\t20\t22\tB\n2\tok\tsrc/a/B.hx\t9\t23\t25\tB\n3\tok\tsrc/a/B.hx\t11\t26\t28\tB\n';
+		final one: ReachRecorder = new ReachRecorder(ReachRecorder.LOAD);
+		final first: ReachRecorder = new ReachRecorder(ReachRecorder.LOAD);
+		final second: ReachRecorder = new ReachRecorder(ReachRecorder.LOAD);
+		for (recorder in [one, first]) runClass(recorder, 'p.ATest', [], [1], [2]);
+		for (recorder in [one, second]) runClass(recorder, 'p.BTest', [3], [1], []);
+		for (recorder in [one, first]) runClass(recorder, 'p.CTest', [2], [], []);
+		final whole: Array<String> = MutationReach.record(plan, placements, [], one.text().split('\n'), true);
+		Assert.same(whole, MutationReach.record(plan, placements, [], (first.text() + second.text()).split('\n'), true));
+		Assert.same([
+			'reach\ta.B.f\tp.ATest\ttestOne',
+			'reach\ta.B.f\tp.BTest\ttestOne',
+			'reach\ta.B.g\tp.ATest\t(class)',
+			'reach\ta.B.g\tp.CTest\t(class)',
+			'reach\ta.B.h\tp.BTest\t(class)'
+		], whole);
+	}
+
+	/** The reach run records in every shard with no mutant active, and replays no probe compile, whose process would record nothing. */
+	@:pin('control')
+	@:killer('M-REACH-JOB-REPLAYS-FIXTURES', 'M-REACH-JOB-NO-RECORDER')
+	public function testTheReachRunRecordsInEveryShardAndReplaysNoCompile(): Void {
+		final job: ShardJob = MutationReach.reachJob('/t', '/t/reach', 3, [], _ -> {});
+		Assert.isNull(job.fixtureCache);
+		Assert.same(['/t', '/t/bin/test.js'], [job.repo, job.testJs]);
+		Assert.equals(3, job.shards);
+		final env: Map<String, String> = job.env ?? [];
+		Assert.equals('/t/reach', env[MutationSchema.REACH_VAR]);
+		Assert.equals('', env[MutationSchema.ACTIVE_VAR]);
+	}
+
+	/**
+	 * Run class `cls` through `recorder` as utest runs it: its `setupClass` calling
+	 * `setup`, one test calling `test`, its `teardownClass` calling `teardown`.
+	 */
+	private static function runClass(
+		recorder: ReachRecorder, cls: String, setup: Array<Int>, test: Array<Int>, teardown: Array<Int>
+	): Void {
+		recorder.inClass(cls);
+		for (id in setup) recorder.hit(id);
+		recorder.enter(cls, 'testOne');
+		for (id in test) recorder.hit(id);
+		recorder.leave();
+		recorder.inClass(cls);
+		for (id in teardown) recorder.hit(id);
 	}
 
 }
