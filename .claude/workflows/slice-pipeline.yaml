@@ -9,42 +9,31 @@ initial: claim
 max_transitions: 80
 # difficulty (the queue line's, 1..10) → model/effort per stage; a line without one keeps its own columns.
 # Arm (r): a line of difficulty ≥4 gets a read-only recon before any worker while lib/recon-arm exists (recon_route).
+# The project's settings.local.json may override these stage rows.
 model_table:
   stages:
-    # Opus since 2026-12-04 with the rows below: the recon names the owner and the cure the worker follows.
     recon:
       - { upto: 10, model: opus, effort: medium }
-    # The splitter of a `design` split, stronger than the recon (user 2026-11-26).
     split:
       - { upto: 10, model: opus, effort: high }
-    # Every code-writing and review row is opus/high (user 2026-12-04, after a day of design defects in landed d<=6
-    # slices: «сейчас нужно сразу модель поднять до опуса, пока мы не отладили будет на опусе значит, соннет подводит
-    # нас»). The plan row's worker finishes a d<=6 slice itself. The haiku and sonnet trials of 2026-11-20/21 are over;
-    # a cheaper row comes back only on the user's word, once the design lint rules and the review's design axis hold.
     review:
-      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 3, model: opus, effort: high }
+      - { upto: 6, model: opus, effort: high }
+      - { upto: 10, model: opus, effort: high }
     review_verify:
       - { upto: 10, model: opus, effort: high }
-    # The Codex TRIAL (user 2026-12-05: «Сможешь сделать таблицу сложностей для кодекс моделей тогда? И так же если что
-    # подкручивать будем? И попробуем по ней срезы поделать?»): the plan, execute and fix rows run on Codex only for a
-    # line opted in with `executor: codex`; every other line runs the `fallback`, the opus/high row of 2026-12-04, as
-    # does an opted-in line once its account hits a usage limit. The review rows follow the same opt-in (user 2026-12-06:
-    # «Делаем ревью тоже через кодекс (но это долно быть всё настраиваемым? Оно же настраиваемое? ПОтом через неделю
-    # сможем опус вернуть например?)»). One row per band: the user tunes the bands, the models and the efforts.
     plan:
-      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 3, model: opus, effort: high }
+      - { upto: 6, model: opus, effort: high }
+      - { upto: 10, model: opus, effort: high }
     execute:
-      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 3, model: opus, effort: high }
+      - { upto: 6, model: opus, effort: high }
+      - { upto: 10, model: opus, effort: high }
     fix:
-      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
-      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 3, model: opus, effort: high }
+      - { upto: 6, model: opus, effort: high }
+      - { upto: 10, model: opus, effort: high }
 
 # The slice's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call, which the
 # dispatcher copies; its rules are the plugin's driver agent (agents/driver.md).
