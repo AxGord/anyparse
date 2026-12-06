@@ -1028,21 +1028,27 @@ states:
     prompt: |-
       FIRST, before any step: `model_fix` is `{{context.model_fix}}`. When it starts with `codex:` the round runs on Codex: do the
       steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
-      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
+      send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, its fix-list slot filled for this round's route, W2 written as its id>"}`;
       the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Review round {{visits.fixes}} of 3 (a fourth FIXES verdict lands in `reject`). The fix list holds only defects the slice
       introduced: a finding that fails on the base too is the reviewer's `pre-existing:` line, queued by the parent, not a round.
+      The fix list depends on the state that entered this round (this session's history):
+      - a review FIXES verdict (`review_branch`, the review ran on an agent or on Codex): the review session wrote the verdict and
+        full fix list to {{context.wt}}-logs/review.md, also when there is no reviewer agent; the worker reads that file whole —
+        do not ask the parent for the list.
+      - `land_red_owner` (the land's battery red only on rows the branch owns; no review, no parent turn): the land's own list,
+        verbatim, as the slot below shows it; review.md there holds the last MERGE verdict, not a fix list.
+      - `triage`: the list the triage chose (the brief's path, the cause, the failing row or the fmt-race fix lines), verbatim.
       1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2 (its gate runs with the flags this slice already carries,
          a parent waiver included); context_set `worker_session` = W2;
-         `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
-      2. `tokens_worker` is {{context.tokens_worker}}. Above 250000, or a worker that no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
+         when `worker_agent` is non-empty and will receive the round in step 2, `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
+      2. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty, above 250000, or a worker no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
 
-           Review fix round: <the reviewer's fix list verbatim>. Your NEW session is W2 (already started — do NOT
+           Review fix round: <the fix list for this round's route — after a review verdict: `read {{context.wt}}-logs/review.md whole
+           for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage`: the triage's list
+           verbatim>. Your NEW session is W2 (already started — do NOT
            call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.
-
-         A round that came straight from `land` (its battery red only on rows the branch owns; no review, no parent turn)
-         takes as the fix list the land's own, verbatim: {{context.red_owner_fix}}
 
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
       report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}` (the task-notification's `<subagent_tokens>`, which follows the hand-back, is that agent's context size: it
@@ -1312,6 +1318,8 @@ states:
     ask: parent
     prompt: |-
       A slice driver: do this prompt's queue_mark, then reply NEEDS-PARENT and take NO transition — the parent picks it.
+      For a review rejection, the reasons are in {{context.wt}}-logs/review.md, including when the review ran on Codex;
+      read it whole and use those reasons in the note.
       `queue_mark({file: "{{project_root}}/.claude/batch/queue.yaml", id: "{{context.slice}}", to:
       "failed", note: "<the reasons (review or triage)>; tip <sha>"})`; keep the worktree {{context.wt}} and the
       branch for the user. Transition `close`, or `stop` when the next lines depend on it.
@@ -1667,10 +1675,14 @@ states:
       {{stdout}}
       You transitioned `worker_done` before the fix round's worker existed. Start it now, then wait:
       1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
-         {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2;
-         `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
-      2. SendMessage `{{context.worker_agent}}`: «Review fix round: read {{context.wt}}-logs/review.md whole (the list:
-         `status({session_id: "{{context.review_session}}", key: "fixes"})`). Your NEW session is W2 (already started — do NOT
+         {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2.
+      2. `worker_agent` is `{{context.worker_agent}}`. If it is empty → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type
+         (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}})
+         with the text below, then `link_agent` it to W2 and context_set `worker_agent`. Otherwise
+         `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})` and SendMessage it the text below:
+         «Review fix round: <the fix list for the route that entered `fixes` — after a review verdict: `read {{context.wt}}-logs/review.md
+         whole for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage`: the triage's list
+         verbatim>. Your NEW session is W2 (already started — do NOT
          call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.»
       END your turn (`WAITING …`) — no transition before W2's own DONE/BLOCKED line; then ONE `transition`
       `worker_done` with `set: {tokens_worker: <digits only>}`.

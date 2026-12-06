@@ -152,6 +152,33 @@ using StringTools;
 		);
 	}
 
+	/**
+	 * A fix round names where its list comes from on every route into `fixes`: the review artifact after a review verdict (a
+	 * Codex review leaves no reviewer agent to ask), the land's own list after `land_red_owner`, the triage's choice after
+	 * `triage`; and a round with no worker agent spawns one instead of messaging an empty id.
+	 */
+	public function testAFixRoundNamesItsListOnEveryRouteAndSpawnsAMissingWorker(): Void {
+		final pipeline: String = File.getContent('$ROOT/slice-pipeline.yaml');
+		final fixes: String = stateBlock(pipeline, 'fixes');
+		utest.Assert.isTrue(fixes.contains('-logs/review.md'), 'fixes names the review artifact');
+		utest.Assert.isFalse(fixes.contains('fix list verbatim'), 'fixes names a source for the list, not an absent reviewer');
+		final notStarted: String = stateBlock(pipeline, 'round_not_started');
+		for (block in [fixes, notStarted]) {
+			final text: String = workerText(block);
+			utest.Assert.isTrue(text.contains('-logs/review.md'), 'the worker text points at review.md after a review verdict');
+			utest.Assert.isTrue(text.contains('{{context.red_owner_fix}}'), 'the worker text carries the land list after land_red_owner');
+			utest.Assert.isTrue(text.contains('`triage`'), 'the worker text carries the triage list after triage');
+			utest.Assert.isTrue(block.contains('empty'), 'an empty worker_agent is named');
+			utest.Assert.isTrue(block.contains('NO SendMessage: spawn a fresh worker'), 'an absent worker is spawned, not messaged');
+		}
+		utest.Assert.isTrue(fixes.contains('If `worker_agent` is empty'), 'fixes spawns when worker_agent is empty');
+		utest.Assert.isTrue(
+			notStarted.contains('If it is empty → NO SendMessage: spawn a fresh worker'),
+			'round_not_started spawns when worker_agent is empty'
+		);
+		utest.Assert.isTrue(stateBlock(pipeline, 'reject').contains('-logs/review.md'), 'reject reads its reasons from review.md');
+	}
+
 	private static function filesUnder(dir: String): Array<String> {
 		final out: Array<String> = [];
 		if (!FileSystem.exists(dir)) return out;
@@ -174,6 +201,13 @@ using StringTools;
 			if (inside) out.push(line);
 		}
 		return '\n' + out.join('\n');
+	}
+
+	/** The text a fix round sends its worker: from its opening words to the session it hands over. */
+	private static function workerText(block: String): String {
+		final from: Int = block.indexOf('Review fix round:');
+		final to: Int = block.indexOf('Your NEW session', from);
+		return from < 0 || to < 0 ? '' : block.substring(from, to);
 	}
 
 }

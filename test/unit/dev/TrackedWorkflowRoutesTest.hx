@@ -97,7 +97,8 @@ using StringTools;
 		'slice-pipeline.yaml:recon_split/split_lines/split_apply' => SPLITTER_DELIVERS,
 		'slice-pipeline.yaml:worker_split/split_lines/split_apply' => SPLITTER_DELIVERS,
 		'slice-pipeline.yaml:land_red_owner/fmt_race_files/fmt_race_skip' => LAND_OWNED_ROUND,
-		'slice-pipeline.yaml:land_red_owner/red_owner_fix/fixes' => LAND_OWNED_ROUND
+		'slice-pipeline.yaml:land_red_owner/red_owner_fix/fixes' => LAND_OWNED_ROUND,
+		'slice-pipeline.yaml:land_red_owner/red_owner_fix/round_not_started' => LAND_OWNED_ROUND
 	];
 
 	public function testNoFailureRouteReadsAKeyItsStateSetsOnSuccess(): Void {
