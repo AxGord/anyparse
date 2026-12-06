@@ -147,6 +147,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	 */
 	@:pin('control')
 	@:killer('M-GATE-DEMAND-LISTS-NONE')
+	@:killer('M-GATE-AUTO-LIGHT')
 	public function testTheLightBranchesOfAGateHoldWhatItsRowsRun(): Void {
 		for (touchedHx in [false, true]) for (jvmMoved in [false, true])
 			for (kitsMoved in [false, true]) for (typerMoved in [false, true]) for (ruleInfra in [null, 0, 3]) {
@@ -163,6 +164,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 					touchedHx ? SliceGate.LINT_THREADS : 0
 				) + (jvmMoved ? 1 : 0) + (ruleInfra == null ? 0 : 1 + ruleInfra);
 				Assert.equals(expected, Branches.light(SliceGate.GATE_BRANCHES, rows -> SliceGate.demandOf(facts, rows)), '$facts');
+				Assert.isNull(SliceGate.demandOf(facts, [SliceGate.AUTO_ROW]), '$facts');
 			}
 		Assert.isNull(SliceGate.demandOf({
 			recording: false,
@@ -607,10 +609,12 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	/** An arms row that ended green is followed by every row of the fan-out, and it stands first in the table. */
 	@:pin('control')
 	@:killer('M-GATE-ARMS-PHASE-ALWAYS-RED')
+	@:killer('M-GATE-AUTO-OUTSIDE-FANOUT')
 	public function testAGreenArmsRowIsFollowedByEveryOtherRow(): Void {
 		final ran: GateRan = gateRun(GROWN_REGISTRY);
 		Assert.equals(0, ran.status, ran.table);
 		Assert.isTrue(ran.branches.contains('suite'), 'branches: ${ran.branches}');
+		Assert.contains('mutation-auto', ran.branches.split('\n'), 'generated mutants run in their own branch');
 		Assert.isTrue(ran.branches.startsWith('arms'), 'the arms branch ran first: ${ran.branches}');
 		Assert.isTrue(ran.table.indexOf('\narms ') < ran.table.indexOf('\nsuite '), ran.table);
 		Assert.isFalse(ran.table.contains('not run: arms red'), ran.table);
@@ -795,6 +799,72 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 			Assert.isTrue(
 				row.contains('FAILED') && row.contains('frozen snapshot ${recorded[0].dir} is incomplete: 0 of 1 files left'), row
 			);
+		});
+	}
+
+	/** The generated run keeps its range verdict and diagnostics, including when a hand-arm waiver is present. */
+	@:pin('control')
+	@:killer('M-GATE-AUTO-ALLOW-EXIT')
+	@:killer('M-GATE-AUTO-ALLOW-ROW')
+	@:killer('M-GATE-AUTO-OMIT-NOTE')
+	@:killer('M-GATE-AUTO-RESET-UNPOOLED')
+	public function testTheAutoRowUsesTheBranchShareAndBlocksOnTheGeneratedVerdict(): Void {
+		TempDir.with(dir -> {
+			final tree: String = scratchTree(dir, BASE_REGISTRY, GRAPH_HXQ);
+			final logs: String = '$tree-logs';
+			final script: String = Path.join([tree, 'bin/dev.js']);
+			final report: String = Path.join([logs, 'rows/mutation-auto.json']);
+			final log: String = Path.join([logs, 'mutation-auto.log']);
+			final base: String = cmd('git rev-parse HEAD^').at(tree).check().out.trim();
+			FileSystem.createDirectory(Path.directory(report));
+			final branch: Array<String> = [tree, '--logs', logs, '--run', 'r', '--rows', 'mutation-auto'];
+			final argv: Array<String> = branch.concat([
+				'--threads',
+				'2',
+				'--no-arms',
+				'--allow',
+				'mutation-auto',
+				'--allow-arm',
+				'M-OWN'
+			]);
+			for (status in [1, 0, 2]) {
+				final verdict: String = status == 0 ? 'ACCEPTED' : 'SURVIVED';
+				File.saveContent(
+					script,
+					"console.log(process.argv.slice(2).join(' ') + ' held=' + process.env.WF_THREADS);\nconsole.log('member a.Other.f: 2 "
+					+ 'mutant(s)\');\nconsole.log("  $verdict negate line 3  a.Other#f@Lt:0");\nconsole.log(\'  HUNG boundary line 4  '
+					+ "a.Other#f@Lt:1');\nconsole.log('equivalent, dropped unrun: negate 0/1');\nconsole.log('total: 2 mutant(s)');\n"
+					+ 'console.log(\'wall 3s (runs 3s), thread-seconds 6\');\nprocess.exit($status);\n'
+				);
+				Assert.equals(0, SliceGate.main(argv), 'the branch returns its row in the report');
+				final step: Null<Step> = Branches.reportOf(report, 'r')?.steps[0];
+				final outcome: devkit.Summary.Outcome = step?.outcome ?? NotRun('missing branch verdict');
+				Assert.isTrue(status == 0 ? outcome.match(Passed) : outcome.match(Failed(_)), '$outcome on exit $status');
+				Assert.same([
+					'total: 2 mutant(s)',
+					'wall 3s (runs 3s), thread-seconds 6',
+					'equivalent, dropped unrun: negate 0/1'
+				], step?.excerpt);
+				if (status == 0) Assert.equals('total: 2 mutant(s) — wall 3s (runs 3s), thread-seconds 6', step?.note);
+				final transcript: String = File.getContent(log);
+				Assert.isTrue(transcript.contains('mutation-arm --auto $base..HEAD --jobs 2 held=2'), transcript);
+				Assert.isTrue(transcript.contains('member a.Other.f'), transcript);
+				Assert.isTrue(transcript.contains('$verdict negate line 3  a.Other#f@Lt:0'), transcript);
+				Assert.isTrue(transcript.contains('HUNG'), transcript);
+				Assert.isTrue(transcript.contains('thread-seconds 6'), transcript);
+			}
+			final plan: String = 'auto-mutants of base..tip: 0 mutant(s), 0 member(s) unmapped';
+			File.saveContent(script, 'console.log("$plan");\nconsole.log("held=[" + process.env.WF_THREADS + "]");\n');
+			final saved: String = Sys.getEnv('WF_THREADS') ?? '';
+			CliFixture.always(() -> Sys.putEnv('WF_THREADS', saved), () -> {
+				Sys.putEnv('WF_THREADS', '');
+				Assert.equals(0, SliceGate.main(branch));
+			});
+			final empty: Null<Step> = Branches.reportOf(report, 'r')?.steps[0];
+			Assert.isTrue(empty?.outcome.match(Passed) == true);
+			Assert.equals(plan, empty?.note);
+			Assert.same([], empty?.excerpt);
+			Assert.isTrue(File.getContent(log).contains('held=[]'));
 		});
 	}
 

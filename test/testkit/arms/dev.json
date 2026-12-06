@@ -584,8 +584,8 @@
 			"name": "M-GATE-ALLOW-IGNORED",
 			"type": "dev.SliceGate",
 			"method": "gate",
-			"find": "case Failed(why) if (_gate.options.allow.contains(name)):",
-			"replace": "case Failed(why) if (false):",
+			"find": "case Failed(why) if (name != AUTO_ROW && _gate.options.allow.contains(name)):",
+			"replace": "case Failed(why) if (name != AUTO_ROW && false):",
 			"note": "a row named by --allow still fails, so a slice that must carry an offending file cannot pass its gate"
 		},
 		{
@@ -6350,6 +6350,54 @@
 			"find": "MutationSchema.REACH_VAR => reachDir",
 			"replace": "MutationSchema.REACH_VAR => ''",
 			"note": "the shards are not told where to record, so the reach run writes no row and every switched member reads as unreached"
+		},
+		{
+			"name": "M-GATE-AUTO-ALLOW-EXIT",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "if (!run.ok)",
+			"replace": "if (false)",
+			"note": "Passing a generated mutation run that exited nonzero admits an unaccepted survivor or a refusal."
+		},
+		{
+			"name": "M-GATE-AUTO-ALLOW-ROW",
+			"type": "dev.SliceGate",
+			"method": "gate",
+			"find": "name != AUTO_ROW && _gate.options.allow.contains(name)",
+			"replace": "_gate.options.allow.contains(name)",
+			"note": "Applying the generic row waiver to generated mutants admits an unaccepted survivor."
+		},
+		{
+			"name": "M-GATE-AUTO-OUTSIDE-FANOUT",
+			"type": "dev.SliceGate",
+			"method": "check",
+			"find": "GATE_BRANCHES.concat(bases)",
+			"replace": "GATE_BRANCHES.filter(rows -> !rows.contains(AUTO_ROW)).concat(bases)",
+			"note": "Omitting the generated mutation branch leaves the suite fan-out without its blocking verdict."
+		},
+		{
+			"name": "M-GATE-AUTO-OMIT-NOTE",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "gate.summary.detail(note);",
+			"replace": "gate.summary.detail('');",
+			"note": "Dropping the result note hides the verdict and timing of a passing generated run from the gate table."
+		},
+		{
+			"name": "M-GATE-AUTO-RESET-UNPOOLED",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "threads == null ? command : command.env('WF_THREADS', '$threads')",
+			"replace": "command.env('WF_THREADS', '$threads')",
+			"note": "A branch with no lease grant must keep its inherited environment for the generated run."
+		},
+		{
+			"name": "M-GATE-AUTO-LIGHT",
+			"type": "dev.SliceGate",
+			"method": "demandOf",
+			"find": "case 'suite', BaseSuite.ROW, AUTO_ROW: null;",
+			"replace": "case 'suite', BaseSuite.ROW: null;",
+			"note": "The generated mutation branch loses its heavy share of the gate lease and can run on threads already reserved for the suite."
 		}
 	]
 }

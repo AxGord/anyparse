@@ -657,6 +657,13 @@ states:
       {{stderr}}
       Main against your branch before this gate: {{context.sync_report}}
 
+      A `mutation-auto` survivor is named by member, site and operator in `{{context.cwd}}-logs/slice-gate/mutation-auto.log`.
+      Add a test of the behavior the survivor exposes and let the next gate prove it kills. When the mutation is equivalent
+      or defensive, use `node bin/dev.js mutant-accept '<Type>#<member>@<Kind>:<index>' --operator <name> --reason '<why>'`.
+      Give the equivalent behavior or the unreachable input in the reason. A test whose only purpose is killing the mutation
+      is not a behavior test. The next `gate` rechecks the generated verdict. `HUNG` is a separate verdict. Hand arms still
+      use their own reproduction and `@:killer` contract.
+
       Fix the cause from the failed row and its log — `grep -m 20` the failing name in that row's log, never the whole
       log (rules as in `implement`); re-set `commit_message` only if
       the meaning changed; transition `gate` (the commit step amends the slice commit). A fix that added or edited a test: transition `check` first with `set: {test_filter: …, check_build: …}` (it returns to `implement`, whose `gate` commits as here), then `gate`. A row that legitimately moves and that your line names → context_set `gate_flags`

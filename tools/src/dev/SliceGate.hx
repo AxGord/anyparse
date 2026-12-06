@@ -86,6 +86,9 @@ typedef GateDemand = {
 	/** The row the arms phase runs. */
 	public static inline final ARMS_ROW: String = 'arms';
 
+	/** The blocking verdict on generated mutants, run beside the suite. */
+	public static inline final AUTO_ROW: String = 'mutation-auto';
+
 	/** The environment variable that names the script the branches run instead of this tool's own: a test's stand-in. */
 	public static final SELF_VAR: String = 'SLICE_GATE_SELF';
 
@@ -101,6 +104,7 @@ typedef GateDemand = {
 	 */
 	public static final GATE_BRANCHES: Array<Array<String>> = [
 		['suite', 'corpus'],
+		['mutation-auto'],
 		['lists', 'fmt', 'scrub', 'artifacts', 'claude-md', 'reach', 'workflows'],
 		['lint'],
 		['jvm'],
@@ -128,6 +132,7 @@ typedef GateDemand = {
 		'suite',
 		'lists',
 		'corpus',
+		'mutation-auto',
 		'fmt',
 		'lint',
 		'jvm',
@@ -290,6 +295,7 @@ typedef GateDemand = {
 			case 'fmt': fmtOutcome;
 			case 'jvm': jvmOutcome;
 			case 'arms': GateArms.outcome.bind(_gate);
+			case AUTO_ROW: GateArms.autoOutcome.bind(_gate);
 			case 'scrub': scrubOutcome;
 			case 'artifacts': artifactsOutcome;
 			case 'claude-md': () -> ClaudeMdRow.outcome(_gate.tree, _gate.base, _gate.touched, _gate.summary);
@@ -421,7 +427,7 @@ typedef GateDemand = {
 	private function gate(name: String, step: () -> Outcome): Void {
 		_gate.summary.time(
 			name, () -> switch step() {
-				case Failed(why) if (_gate.options.allow.contains(name)):
+				case Failed(why) if (name != AUTO_ROW && _gate.options.allow.contains(name)):
 					_gate.summary.detail('allowed: $why');
 					Passed;
 				case other: other;
@@ -798,7 +804,7 @@ typedef GateDemand = {
 	 */
 	public static function demandOf(facts: GateDemand, rows: Array<String>): Null<Int> {
 		return switch rows[0] {
-			case 'suite', BaseSuite.ROW: null;
+			case 'suite', BaseSuite.ROW, AUTO_ROW: null;
 			case BaseLint.ROW: BASE_LINT_THREADS;
 			case 'lists': facts.recording ? 0 : 1;
 			case 'lint': facts.touchedHx ? LINT_THREADS : 0;

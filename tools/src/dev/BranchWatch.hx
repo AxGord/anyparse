@@ -34,7 +34,8 @@ package dev;
 		'scrub' => 10,
 		'artifacts' => 5,
 		'kits' => 15,
-		'arms' => 45
+		'arms' => 45,
+		SliceGate.AUTO_ROW => 60
 	];
 
 	/** How long the branch running `rows` may go without starting a row before it is cut, in milliseconds. */
