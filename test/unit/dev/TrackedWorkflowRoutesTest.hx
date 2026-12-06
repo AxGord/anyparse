@@ -65,6 +65,8 @@ using StringTools;
 		'slice-pipeline.yaml:review_lock/lock_mode/sweep_lock' => LOCK_MODE_KEPT,
 		'slice-pipeline.yaml:review_lock/lock_mode/sweep_next' => LOCK_MODE_KEPT,
 		'slice-pipeline.yaml:review_end/verdict/review_route' => DESIGN_MARKER_ONLY,
+		'slice-pipeline.yaml:review_end/verdict/mark_landed' => 'the shared Codex result and fallback states route a review by its stage, '
+			+ 'so the review cannot reach the worker-only fmt-race path to land',
 		'slice-pipeline.yaml:worker_end/gate_flags/decided' => FLAGS_ACCUMULATE,
 		'slice-pipeline.yaml:worker_end/gate_flags/fixes' => FLAGS_ACCUMULATE,
 		'slice-pipeline.yaml:worker_end/gate_flags/gate_fix' => FLAGS_ACCUMULATE,
@@ -319,26 +321,36 @@ using StringTools;
 			'plan_route',
 			'plan_codex',
 			'codex_run',
+			'codex_result',
 			'codex_fallback',
 			'codex_back',
 			'plan_spawn'
-		], follow(states, 'plan_route', ['plan_route' => 12, 'codex_run' => 77, 'codex_back' => 10]));
+		], follow(states, 'plan_route', ['plan_route' => 12, 'codex_result' => 77, 'codex_back' => 10]));
 		utest.Assert.same([
 			'plan_route',
 			'work_codex',
 			'codex_run',
+			'codex_result',
 			'codex_limited',
 			'codex_back',
 			'work_spawn'
-		], follow(states, 'plan_route', ['plan_route' => 11, 'codex_run' => 76, 'codex_back' => 11]));
-		utest.Assert.same(
-			['plan_route', 'plan_codex', 'codex_run', 'worker_end', 'worker_running'],
-			follow(states, 'plan_route', ['plan_route' => 12, 'worker_end' => 3])
-		);
-		utest.Assert.same(
-			['fix_codex', 'codex_run', 'codex_fallback', 'codex_back', 'fix_spawn'],
-			follow(states, 'fix_codex', ['codex_run' => 77, 'codex_back' => 12])
-		);
+		], follow(states, 'plan_route', ['plan_route' => 11, 'codex_result' => 76, 'codex_back' => 11]));
+		utest.Assert.same([
+			'plan_route',
+			'plan_codex',
+			'codex_run',
+			'codex_result',
+			'worker_end',
+			'worker_running'
+		], follow(states, 'plan_route', ['plan_route' => 12, 'worker_end' => 3]));
+		utest.Assert.same([
+			'fix_codex',
+			'codex_run',
+			'codex_result',
+			'codex_fallback',
+			'codex_back',
+			'fix_spawn'
+		], follow(states, 'fix_codex', ['codex_result' => 77, 'codex_back' => 12]));
 		utest.Assert.equals('codex_fallback', states['codex_run']?.fields['on_timeout'], 'a Codex run killed at its timeout falls back');
 		utest.Assert.stringContains(
 			'You run under Codex CLI', states['fix_codex']?.text ?? '', 'a Codex fix worker is told what its run lacks'
@@ -349,6 +361,153 @@ using StringTools;
 			final branch: Int = text.indexOf('`transition` `codex`');
 			utest.Assert.isTrue(branch >= 0 && branch < text.indexOf('link_agent('), '$name names the Codex branch before any link_agent');
 		}
+	}
+
+	@:pin('guard')
+	public function testReviewModelSelectsTheInitialReviewer(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
+		final route: Null<WorkflowState> = states['review_route'];
+		if (route == null) {
+			utest.Assert.fail('review_route exists');
+			return;
+		}
+		final reviewRoute: WorkflowState = route;
+		final command: String = WorkflowRoutes.blockOf(reviewRoute, 'command');
+		TempDir.with(dir -> {
+			File.saveContent(dir.file('abc123.json'), '{}');
+			function target(model: String, round: String): Null<String> {
+				final result: Result = Command.of(['sh', '-c', command])
+					.env('STATE_DIR', dir.path)
+					.env('R', 'abc123')
+					.env('REVIEWER', '')
+					.env('VERDICT', '')
+					.env('MODEL', model)
+					.env('ROUND', round)
+					.run();
+				return WorkflowRoutes.nextOf(reviewRoute, result.status ?? -1);
+			}
+			utest.Assert.equals('review_codex', target('codex:gpt-6.2-sol', '1'));
+			utest.Assert.equals('review_spawn', target('opus', '1'));
+			utest.Assert.equals('review_spawn', target('codex:gpt-6.2-sol', '2'));
+		});
+	}
+
+	@:pin('guard')
+	public function testACodexReviewRecordsItsTokensAndRoutesItsVerdictOrFallback(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
+		final run: Null<WorkflowState> = states['codex_run'];
+		final result: Null<WorkflowState> = states['codex_result'];
+		final end: Null<WorkflowState> = states['review_end'];
+		final back: Null<WorkflowState> = states['codex_back'];
+		if (run == null || result == null || end == null || back == null) {
+			utest.Assert.fail('codex_run, codex_result, review_end and codex_back exist');
+			return;
+		}
+		utest.Assert.equals('{{stdout}}', run.contextSet['tokens_codex']);
+		final runCommand: String = WorkflowRoutes.blockOf(run, 'command');
+		final resultCommand: String = WorkflowRoutes.blockOf(result, 'command');
+		final backCommand: String = WorkflowRoutes.blockOf(back, 'command');
+		TempDir.with(dir -> {
+			FileSystem.createDirectory(dir.file('scripts'));
+			final runner: String = dir.file('scripts/wf-codex');
+			File.saveContent(
+				runner,
+				"#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$ARGS_FILE\"\nif [ \"$RUNNER_EXIT\" = 76 ]; then\n"
+				+ "  while [ \"$1\" != --result ]; do [ \"$#\" -gt 1 ] || exit 2; shift; done\n"
+				+ "  printf '%s\\n' '{\"tokens\":{\"total\":17}}' > \"$2\"\n  echo usage-limit\nelse echo 17; fi\nexit \"$RUNNER_EXIT\"\n"
+			);
+			utest.Assert.isTrue(Command.of(['chmod', '+x', runner]).run().ok);
+			final record: String = dir.file('runs.txt');
+			final session: String = dir.file('abc123.json');
+			function runReview(exit: String, tokens: String): Int {
+				final reading: Result = Command.of(['sh', '-c', runCommand])
+					.env('WF_PLUGIN_ROOT', dir.path)
+					.env('STATE_DIR', dir.path)
+					.env('WT', dir.file('tree'))
+					.env('RUNS', record)
+					.env('R', 'abc123')
+					.env('W', 'def456')
+					.env('S', 'review')
+					.env('A', 'codex-w1')
+					.env('M', 'codex:gpt-6.2-sol')
+					.env('E', 'high')
+					.env('BRIEF', 'drive the review session')
+					.env('ARGS_FILE', dir.file('args.txt'))
+					.env('RUNNER_EXIT', exit)
+					.run();
+				utest.Assert.equals(0, reading.status, reading.err);
+				utest.Assert.equals(tokens, reading.out.trim());
+				final routed: Result = Command.of(['sh', '-c', resultCommand]).env('RUNS', record).env('S', 'review').run();
+				return routed.status ?? -1;
+			}
+			function fallbackRoute(): Result {
+				return Command.of(['sh', '-c', backCommand])
+					.env('STATE_DIR', dir.path)
+					.env('R', 'abc123')
+					.env('S', 'review')
+					.run();
+			}
+			final completed: String = '{"outcome":"completed","stack":[{}],"context":{"verdict":"FIXES"}}';
+			File.saveContent(dir.file('def456.json'), '{}');
+			File.saveContent(session, completed);
+			final success: Int = runReview('0', '17');
+			utest.Assert.stringContains('--agent-type\nworkflow:reviewer\n', File.getContent(dir.file('args.txt')));
+			final verdict: Result = Command.of(['sh', '-c', WorkflowRoutes.blockOf(end, 'command')])
+				.env('STATE_DIR', dir.path)
+				.env('R', 'abc123')
+				.run();
+			utest.Assert.equals('FIXES', verdict.out.trim());
+			utest.Assert.same(
+				[
+					'review_codex',
+					'codex_run',
+					'codex_result',
+					'review_end',
+					'review_branch',
+					'fixes'
+				],
+				follow(states, 'review_codex', [
+					'codex_result' => success,
+					'review_end' => (verdict.status ?? -1),
+					'review_branch' => 1
+				])
+			);
+			File.saveContent(session, '{}');
+			final limited: Int = runReview('76', '34');
+			final fallback: Result = fallbackRoute();
+			utest.Assert.same([
+				'review_codex',
+				'codex_run',
+				'codex_result',
+				'codex_limited',
+				'codex_back',
+				'review_spawn'
+			], follow(states, 'review_codex', ['codex_result' => limited, 'codex_back' => (fallback.status ?? -1)]));
+			utest.Assert.equals('{{stdout}}', states['codex_limited']?.contextSet['executor_fallback']);
+			final unfinished: Int = runReview('0', '51');
+			utest.Assert.same([
+				'review_codex',
+				'codex_run',
+				'codex_result',
+				'codex_fallback',
+				'codex_back',
+				'review_spawn'
+			], follow(states, 'review_codex', ['codex_result' => unfinished, 'codex_back' => (fallback.status ?? -1)]));
+
+			File.saveContent(session, completed);
+			final finishedFallback: Result = fallbackRoute();
+			utest.Assert.equals(14, finishedFallback.status, finishedFallback.err);
+			final keptVerdict: Result = Command.of(['sh', '-c', WorkflowRoutes.blockOf(end, 'command')])
+				.env('STATE_DIR', dir.path)
+				.env('R', 'abc123')
+				.run();
+			utest.Assert.equals('FIXES', keptVerdict.out.trim());
+			utest.Assert.same(['codex_fallback', 'codex_back', 'review_end', 'review_branch', 'fixes'], follow(states, 'codex_fallback', [
+				'codex_back' => (finishedFallback.status ?? -1),
+				'review_end' => (keptVerdict.status ?? -1),
+				'review_branch' => 1
+			]));
+		});
 	}
 
 	/** The states a chain visits from `start`, each leaving by its scripted exit (0 when unscripted) until one of `ENDS`. */

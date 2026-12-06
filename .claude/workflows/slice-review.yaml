@@ -89,6 +89,7 @@ states:
       by meaning, who mentions each changed declaration, clones the slice introduced, baseline and gate tables.
       First load two skills (Skill tool): `lang-haxe` (Haxe semantic traps — read the index; open a reference only
       when the diff touches its topic) and `architecture` (simplicity thresholds for the reuse/design axis).
+      In Codex CLI, load them by reading `~/.claude/skills/lang-haxe/SKILL.md` and `~/.claude/skills/architecture/SKILL.md`.
 
       You are READ-ONLY: no edits, commits, `--fix`, `git stash`, `pkill -f` (a process you start, e.g. a
       `haxe --wait` probe server, you stop by the pid you recorded: `kill <pid>`); a probe file goes under {{context.cwd}}-logs/review-probe/, the session scratchpad is shared, and you delete only there; never run slice-gate, land,
@@ -101,6 +102,7 @@ states:
       verdict as unverified, with the command. A call the harness moved to the background at its timeout: TaskStop it
       before any end of turn. After your VERDICT line is delivered, answer ONLY a harness `[handback-send-enforce]`
       prompt with the plain-text line `DELIVERED <the slice id>`, never the verdict again, never SendMessage to main.
+      If the read-only gate refuses a probe command or scratch write, record the affected probe as unverified in your verdict.
       Add no synthetic load (no CPU burners): other slices' gates share this machine.
       When the report holds a `moved files` section (the files the slice's writer or config change formats otherwise than the base engine; the gate's `fmt` row refused the slice until each was named), check each entry's reason against the diff: a file moved with no change that explains it, or a reason that says only "formatting", is a FIXES finding.
       When the report holds a `reach exempt` section (functions the gate's `reach` row found no test, arm or pinned caller for, and the worker opted out), check each reason against the code: a function that holds a branch or a decision, or a reason that says only "trivial" or "covered elsewhere" without naming the caller, is a FIXES finding: it needs a pin.

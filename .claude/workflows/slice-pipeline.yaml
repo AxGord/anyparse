@@ -2,9 +2,9 @@ name: slice-pipeline
 description: >-
   One anyparse slice, a child session of slice-dispatch driven by the dispatcher
   agent itself: claim → prepare [exec worktree] → work (slice-worker agent) →
-  review (slice-review agent) → land [exec dev land under the anyparse-land lock] →
+  review (slice-review) → land [exec dev land under the anyparse-land lock] →
   bookkeeping → cleanup [exec] → done. The worker's and reviewer's sessions are
-  started HERE and linked to their agents, so a resume names who to wake.
+  started here. Claude agents are linked to their sessions, so a resume names who to wake.
 initial: claim
 max_transitions: 80
 # difficulty (the queue line's, 1..10) → model/effort per stage; a line without one keeps its own columns.
@@ -22,14 +22,17 @@ model_table:
     # нас»). The plan row's worker finishes a d<=6 slice itself. The haiku and sonnet trials of 2026-11-20/21 are over;
     # a cheaper row comes back only on the user's word, once the design lint rules and the review's design axis hold.
     review:
-      - { upto: 10, model: opus, effort: high }
+      - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
+      - { upto: 10, model: codex:gpt-6.2-astra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
     review_verify:
       - { upto: 10, model: opus, effort: high }
     # The Codex TRIAL (user 2026-12-05: «Сможешь сделать таблицу сложностей для кодекс моделей тогда? И так же если что
     # подкручивать будем? И попробуем по ней срезы поделать?»): the plan, execute and fix rows run on Codex only for a
     # line opted in with `executor: codex`; every other line runs the `fallback`, the opus/high row of 2026-12-04, as
-    # does an opted-in line once its account hits a usage limit. A Claude reviewer judges the Codex work, so the trial
-    # measures Codex against the opus bar. One row per band: the user tunes the bands, the models and the efforts.
+    # does an opted-in line once its account hits a usage limit. The review rows follow the same opt-in (user 2026-12-06:
+    # «Делаем ревью тоже через кодекс (но это долно быть всё настраиваемым? Оно же настраиваемое? ПОтом через неделю
+    # сможем опус вернуть например?)»). One row per band: the user tunes the bands, the models and the efforts.
     plan:
       - { upto: 3, model: codex:gpt-6.1-terra, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
       - { upto: 6, model: codex:gpt-6.2-sol, effort: high, account: codex-w1, fallback: { model: opus, effort: high } }
@@ -632,11 +635,9 @@ states:
   codex_run:
     station: false
     type: exec
-    # One Codex worker per account at a time: wf-codex holds the pool lock `codex:<account>`. A Codex run is over when
-    # wf-codex returns and no notification follows, so a worker session short of its terminal falls back here; any
-    # other end is read from the session by worker_end. Each run is one line of $RUNS, the record the LANDED note
-    # reads: a context key is written only on exit 0, and a run that falls back still spent its tokens. The record is
-    # keyed by this pipeline session, so a re-queued line that reuses the worktree's -logs starts an empty one.
+    # wf-codex holds the account pool lock. Only the child session's terminal can end a stage. Record the runner's
+    # exit in $RUNS and return the token sum on success so the context also counts runs that trigger fallback.
+    # The record is keyed by this pipeline session, so a re-queued line starts an empty one.
     # The timeout's TERM reaches the whole group and wf-codex outlives it to print the run's tokens: the trap keeps
     # this shell alive to record them (exit=timeout) before the group's SIGKILL; `$RUNS.open` names a run with no
     # line yet, so the on_timeout state records one that SIGKILL cut short.
@@ -644,20 +645,31 @@ states:
       mkdir -p "$WT-logs"
       killed=
       trap 'killed=1' TERM
+      child=$W
+      set --
+      if [ "$S" = review ]; then
+        child=$R
+        set -- --agent-type workflow:reviewer
+      fi
+      result="$RUNS.result.json"
+      rm -f "$result"
       printf '%s %s@%s\n' "$S" "$M" "$A" > "$RUNS.open"
-      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --account "$A" --model "$M" --effort "$E" --cwd "$WT" --add-dir "$WT-logs" --prompt "$BRIEF")
+      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --account "$A" --model "$M" --effort "$E" --cwd "$WT" --add-dir "$WT-logs" "$@" --prompt "$BRIEF" --result "$result")
       rc=$?
       case "$out" in ''|*[!0-9]*) tokens=0;; *) tokens=$out;; esac
+      # On a usage limit, stdout is the limit reason and the result file carries any tokens already spent.
+      if [ "$rc" = 76 ] && [ -f "$result" ]; then
+        tokens=$(node -p 'require(process.argv[1]).tokens?.total ?? 0' "$result") || tokens=0
+      fi
       end=$rc
-      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$W.json"
+      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$child.json"
       if [ -z "$killed" ] && [ "$rc" != 76 ] && [ -f "$f" ] && node -e 'process.exit(require(process.argv[1]).outcome ? 1 : 0)' "$f"; then
-        echo "codex run ended (exit $rc) with worker session $W short of its terminal" >&2; end=77
+        echo "codex run ended (exit $rc) with $S session $child short of its terminal" >&2; end=77
       fi
       rec=$end; [ -z "$killed" ] || rec=timeout
-      printf '%s %s@%s tokens=%s exit=%s\n' "$S" "$M" "$A" "$tokens" "$rec" >> "$RUNS"
-      rm -f "$RUNS.open"
+      printf '%s %s@%s tokens=%s exit=%s\n' "$S" "$M" "$A" "$tokens" "$rec" >> "$RUNS" || exit 1
+      rm -f "$RUNS.open" "$result"
       sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$RUNS" | awk '{ t += $1 } END { print t + 0 }'
-      exit "$end"
     env:
       A: "{{context.codex_account}}"
       M: "{{context.codex_model}}"
@@ -667,15 +679,34 @@ states:
       RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
       BRIEF: "{{context.codex_brief}}"
       W: "{{context.worker_session}}"
+      R: "{{context.review_session}}"
     timeout: 10800000
     # The task's Codex token total over every run so far, for the ledger (`tokens_<role>`).
     context_set:
       tokens_codex: "{{stdout}}"
+    on_success: codex_result
+    on_error: codex_fallback
+    on_timeout: codex_fallback
+
+  codex_result:
+    station: false
+    type: exec
+    command: |-
+      last=$(tail -n 1 "$RUNS") || exit 77
+      case "$last" in
+        *' exit=76') exit 76;;
+        *' exit=77'|*' exit=timeout') exit 77;;
+      esac
+      [ "$S" = review ] && exit 13
+      exit 0
+    env:
+      S: "{{context.codex_stage}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
+    timeout: 10000
     cases:
-      "0": worker_end
+      "13": review_end
       "76": codex_limited
       "77": codex_fallback
-    on_timeout: codex_fallback
     default: worker_end
 
   codex_limited:
@@ -708,7 +739,7 @@ states:
       printf 'fallback: %s\n' "$WHY" >> "$RUNS"
       printf '%s\n' "$WHY"
     env:
-      WHY: "codex run {{context.codex_model}}@{{context.codex_account}} ended before its worker session's terminal"
+      WHY: "codex {{context.codex_stage}} run {{context.codex_model}}@{{context.codex_account}} ended before its session's terminal"
       RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
     timeout: 10000
     context_set:
@@ -719,15 +750,28 @@ states:
   codex_back:
     station: false
     type: exec
-    # The stage reruns on its Claude row; the worker session keeps whatever the Codex run reached.
-    command: 'case "$S" in plan) exit 10;; execute) exit 11;; fix) exit 12;; esac; echo "unknown codex_stage: $S"; exit 2'
+    # The Claude fallback continues the same child session. A finished review already has its verdict in that session.
+    command: |-
+      case "$S" in
+        plan) exit 10;;
+        execute) exit 11;;
+        fix) exit 12;;
+        review)
+          f="${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json"
+          if [ ! -f "$f" ] || node -e 'process.exit(require(process.argv[1]).outcome ? 0 : 1)' "$f"; then exit 14; fi
+          exit 13;;
+      esac
+      echo "unknown codex_stage: $S"; exit 2
     env:
       S: "{{context.codex_stage}}"
+      R: "{{context.review_session}}"
     timeout: 10000
     cases:
       "10": plan_spawn
       "11": work_spawn
       "12": fix_spawn
+      "13": review_spawn
+      "14": review_end
     default: worker_end_unknown
 
   fix_spawn:
@@ -756,28 +800,52 @@ states:
 
   review_route:
     type: exec
-    # A warm round re-asks the reviewer that holds the slice; a design verdict or a first round needs a fresh one.
+    # A warm round re-asks a Claude reviewer that holds the slice. The first round runs on the configured review row.
     command: |-
-      f="$HOME/.claude/workflow-state/$R.json"
+      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json"
       if [ ! -f "$f" ] || node -e 'process.exit(require(process.argv[1]).outcome?0:1)' "$f"; then
         echo "review_session $R has already ended: start a NEW slice-review session as below." >&2; exit 20
       fi
       case "$VERDICT" in *design=yes*) exit 0;; esac
-      [ -n "$REVIEWER" ] && exit 10; exit 0
+      [ -n "$REVIEWER" ] && exit 10
+      case "$ROUND:$MODEL" in 1:codex:*) exit 12;; esac
+      exit 0
     env:
       VERDICT: "{{context.verdict}}"
       REVIEWER: "{{context.reviewer_agent}}"
       R: "{{context.review_session}}"
+      ROUND: "{{visits.review}}"
+      MODEL: "{{context.model_review}}"
     timeout: 10000
     cases:
       "0": review_spawn
       "10": review_warm
+      "12": review_codex
       "20": review
     default: review_spawn
+
+  review_codex:
+    station: false
+    type: exec
+    command: "true"
+    timeout: 10000
+    context_set:
+      codex_stage: review
+      codex_model: "{{context.model_review}}"
+      codex_effort: "{{context.effort_review}}"
+      codex_account: "{{context.account_review}}"
+      codex_brief: |-
+        You review anyparse slice {{context.slice}}, read-only. Your workflow session is {{context.review_session}} (already started — do NOT
+        call start()): first `status({session_id: "{{context.review_session}}"})`; drive it to its terminal, passing that session_id in
+        every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md, when present, holds the parent's binding calls.
+        You run under Codex CLI. Record the verdict and findings through the session's `done` transition and end the run after the session reaches its terminal.
+    on_success: codex_run
+    on_error: review_dead
 
   review_spawn:
     full_on_revisit: true
     prompt: |-
+      This is review visit {{visits.review}}.
       Spawn ONE reviewer: Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_review}}, effort {{context.effort_review}} on round 1, model
       {{context.model_review_verify}}, effort {{context.effort_review_verify}} on a later round (sonnet/medium either way
       when the slice touches only tests, docs or tools/ under a full gate), prompt exactly:
