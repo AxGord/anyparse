@@ -1,14 +1,22 @@
 package dev;
 
+import anyparse.check.LintConfig;
+import anyparse.check.scan.CheckScan;
+import anyparse.check.scan.OperandBinder;
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.ArmTypePath;
 import anyparse.query.Engine;
+import anyparse.query.FileIdentity;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.IndexScope;
 import anyparse.query.Meta;
+import anyparse.query.NominalTypes;
 import anyparse.query.ParseGate;
 import anyparse.query.QueryNode;
 import anyparse.query.Selector;
 import anyparse.query.ShapeVocab;
+import anyparse.query.SymbolIndex;
+import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import anyparse.query.cli.command.LintCommand.LintRange;
 import anyparse.runtime.LineIndex;
 import anyparse.runtime.Span;
@@ -53,6 +61,29 @@ typedef MutantPlan = {
 	final unmapped: Array<String>;
 
 };
+
+/** A changed file as the run's index holds it: the key it is indexed under, so its operands are typed across files. */
+typedef TypedSource = {
+
+	/** The path `index` keys the file by. */
+	final file: String;
+
+	final index: SymbolIndex;
+
+}
+
+/** What the operators read the types of a method's operands with, in one file. */
+private typedef OperandTyping = {
+
+	/** The type each operand is expected to have where it is written: a callee's parameter, a local's annotation. */
+	final binder: OperandBinder;
+
+	/** The written type of an expression's own value. */
+	final typeOf: QueryNode -> Null<String>;
+
+	final syntax: TypeSyntaxReader;
+
+}
 
 /**
  * A literal a return may hand back instead of its value, the operator
@@ -106,6 +137,13 @@ private typedef OperatorKinds = {
 	final boolLit: Null<String>;
 	final paren: Null<String>;
 	final block: Null<String>;
+	final call: Null<String>;
+
+	/** The local declarations whose only child is the value they are initialised with. */
+	final locals: Array<String>;
+
+	/** The type names that admit the absent value, `Null<T>`. */
+	final nullables: Array<String>;
 
 };
 
@@ -117,7 +155,9 @@ private typedef OperatorKinds = {
  * return type: a condition made false or true (a loop's only false: a loop made endless hangs rather than fails), one operand of
  * `&&` / `||` dropped, a returned value replaced by the default of the declared return type, an ordering comparison flipped at
  * its boundary, and a statement deleted — of a block, a switch arm or a lambda's block body, an unbraced `if` branch emptied
- * instead — a local declaration aside. A changed member `MutationReach.plan` cannot switch gets no
+ * instead — a local declaration aside — and, typed through the run's index, the absent value handed to an argument whose
+ * parameter, or to a local whose annotation and value, the code writes
+ * nullable. A changed member `MutationReach.plan` cannot switch gets no
  * mutant and is listed with its reason; whether a method also runs at compile time only a recording run (`--reach`) can tell.
  */
 @:nullSafety(Strict) final class MutantOperators {
@@ -131,6 +171,8 @@ private typedef OperatorKinds = {
 	public static final RETURN_TRUE: String = 'return-true';
 	public static final BOUNDARY_FLIP: String = 'boundary-flip';
 	public static final DELETE_STATEMENT: String = 'delete-statement';
+	public static final ARGUMENT_NULL: String = 'argument-null';
+	public static final INITIALIZER_NULL: String = 'initializer-null';
 
 	/** The member kind a mutant cuts: the operators rewrite method bodies only. */
 	private static final METHOD_KIND: String = 'FnMember';
@@ -171,11 +213,13 @@ private typedef OperatorKinds = {
 	private final _index: LineIndex;
 	private final _lines: LintRange;
 	private final _defaults: Array<ReturnDefault>;
+	private final _typing: Null<OperandTyping>;
 
 	private function new(
 		plugin: HaxeQueryPlugin, source: String, root: QueryNode, type: String, method: String, member: QueryNode, span: Span,
-		windows: LintRange
+		windows: LintRange, typing: Null<OperandTyping>
 	) {
+		_typing = typing;
 		_plugin = plugin;
 		_source = source;
 		_root = root;
@@ -210,6 +254,7 @@ private typedef OperatorKinds = {
 			if (!_kinds.loops.contains(node.kind)) literal(node, CONDITION_TRUE, condition, TRUE_TEXT);
 		}
 		if (kids.length == 2) binary(node, kids[0], kids[1]);
+		absent(node, parent);
 		if (!nested && kids.length == 1 && _kinds.returns.contains(node.kind)) for (d in _defaults)
 			literal(node, d.mutator, kids[0], textOf(kids[0]) == d.text ? d.otherwise : d.text);
 		if (statement(node, parent))
@@ -306,11 +351,32 @@ private typedef OperatorKinds = {
 	}
 
 	/**
+	 * The mutant that hands `node` the absent value where its type admits one: an argument whose parameter is written nullable
+	 * where the callee is declared, or the initializer of a local written nullable whose own value is nullable as well — the
+	 * type checker holds a local initialised with a value it knows is not null as not null, and `null` there would not compile.
+	 */
+	private function absent(node: QueryNode, parent: QueryNode): Void {
+		final typing: Null<OperandTyping> = _typing;
+		if (typing == null) return;
+		final syntax: TypeSyntaxReader = typing.syntax;
+		// a written type admits the absent value when its outer name is a nullable wrapper
+		final nullable: Null<String> -> Bool = text -> {
+			final outer: Null<String> = text == null ? null : NominalTypes.outerNominalOf(text, syntax);
+			outer != null && _kinds.nullables.contains(outer);
+		};
+		final argument: Bool = parent.kind == _kinds.call && parent.children.indexOf(node) > 0;
+		final initializer: Bool = _kinds.locals.contains(parent.kind) && parent.children.length == 1;
+		if (!(argument || initializer) || !nullable(typing.binder.expectedTypeOf(node)?.text)) return;
+		if (argument || nullable(typing.typeOf(node))) literal(node, argument ? ARGUMENT_NULL : INITIALIZER_NULL, node, ABSENT_TEXT);
+	}
+
+	/**
 	 * The mutants of the method `method` of `type` (a type path as an arm spells it) in `source`, parsed as `root`, on the lines
-	 * of `windows` (`ChangedMembers.changedLines`). Left when the method is not declared exactly once: a site needs one.
+	 * of `windows` (`ChangedMembers.changedLines`), its operands typed through `typed` when given. Left when the method is not
+	 * declared exactly once: a site needs one.
 	 */
 	public static function ofMethod(
-		type: String, method: String, source: String, root: QueryNode, windows: LintRange
+		type: String, method: String, source: String, root: QueryNode, windows: LintRange, ?typed: TypedSource
 	): Either<String, Array<Mutant>> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final found: Array<QueryNode> = Engine.select(
@@ -320,7 +386,9 @@ private typedef OperatorKinds = {
 		final member: QueryNode = found[0];
 		final span: Null<Span> = member.span;
 		if (span == null) return Left('no source span');
-		final walk: MutantOperators = new MutantOperators(plugin, source, root, type, method, member, span, windows);
+		final walk: MutantOperators = new MutantOperators(
+			plugin, source, root, type, method, member, span, windows, typed == null ? null : typingOf(plugin, typed, source, root)
+		);
 		walk.visit(member, false);
 		return Right(walk._out);
 	}
@@ -384,6 +452,7 @@ private typedef OperatorKinds = {
 		final reach: ReachPlan = MutationReach.plan(ChangedMembers.of(report.out), file -> after[file], built);
 		final plan: MutantPlan = { mutants: [], unmapped: reach.unmapped.copy() };
 		final windows: Map<String, LintRange> = [];
+		var typed: Null<Map<String, TypedSource>> = null;
 		for (target in reach.targets) {
 			final text: Null<String> = after[target.file];
 			final tree: Null<QueryNode> = trees[target.file];
@@ -391,7 +460,9 @@ private typedef OperatorKinds = {
 			final lines: LintRange = windows[target.file] ?? ChangedMembers.changedLines(blob(repo, base, target.file), text);
 			windows[target.file] = lines;
 			final cut: Int = target.member.lastIndexOf('.');
-			switch ofMethod(target.member.substring(0, cut), target.member.substr(cut + 1), text, tree, lines) {
+			if (typed == null) typed = typedAt(repo, after);
+			final at: Null<TypedSource> = typed[target.file];
+			switch ofMethod(target.member.substring(0, cut), target.member.substr(cut + 1), text, tree, lines, at) {
 				case Left(why):
 					plan.unmapped.push('${target.member}\t$why');
 				case Right(made):
@@ -509,7 +580,10 @@ private typedef OperatorKinds = {
 			params: shape.paramKinds ?? [],
 			boolLit: shape.boolLitKind,
 			paren: shape.parenKind,
-			block: shape.blockStmtKind
+			block: shape.blockStmtKind,
+			call: shape.callKind,
+			locals: shape.localDeclKinds ?? [],
+			nullables: shape.nullableWrapperTypeNames ?? []
 		};
 	}
 
@@ -633,6 +707,44 @@ private typedef OperatorKinds = {
 			}
 		}
 		return null;
+	}
+
+	/** The typing of `source`, parsed as `root`, through the index `typed` holds it in; null when the grammar types no operand. */
+	private static function typingOf(plugin: HaxeQueryPlugin, typed: TypedSource, source: String, root: QueryNode): Null<OperandTyping> {
+		final binder: Null<OperandBinder> = OperandBinder.forFile(plugin, typed.file, source, root, typed.index);
+		final typeOf: Null<QueryNode -> Null<String>> = CheckScan.typeSourceResolver(source, plugin, root, typed.file, typed.index);
+		return binder == null || typeOf == null ? null : { binder: binder, typeOf: typeOf, syntax: typed.index.typeSyntax };
+	}
+
+	/**
+	 * The index the operators type a range's operands with, keyed by changed file: the project's resolution roots and libraries
+	 * as `repo` holds them, each changed file read as `after` has it — the tip itself when `repo` stands at the tip.
+	 */
+	private static function typedAt(repo: String, after: Map<String, Null<String>>): Map<String, TypedSource> {
+		final notes: Array<ConfigNote> = [];
+		final config: LintConfig = LintConfig.discover(Path.addTrailingSlash(repo), notes);
+		final changed: Map<String, String> = [
+			for (file => text in after) if (text != null) FileIdentity.realPath(Path.join([repo, file])) => file
+		];
+		final keys: Map<String, String> = [];
+		final disk: Array<SourceFile> = [];
+		for (root in config.resolutionRoots()) EdgeDiff.collect(root, disk);
+		final project: Array<SourceFile> = [];
+		for (read in disk) {
+			final file: Null<String> = changed[FileIdentity.realPath(read.file)];
+			final text: Null<String> = file == null ? null : after[file];
+			if (file != null) keys[file] = read.file;
+			project.push(text == null ? read : { file: read.file, source: text });
+		}
+		for (file => text in after) if (text != null && !keys.exists(file)) {
+			final key: String = Path.join([repo, file]);
+			final source: String = text;
+			keys[file] = key;
+			project.push({ file: key, source: source });
+		}
+		final library: Array<SourceFile> = EdgeDiff.libraryOf(config, project);
+		final index: SymbolIndex = IndexScope.over(project.concat(library), new HaxeQueryPlugin(), library.map(f -> f.file));
+		return [ for (file => key in keys) file => { file: key, index: index } ];
 	}
 
 }

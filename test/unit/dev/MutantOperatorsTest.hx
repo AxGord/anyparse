@@ -2,9 +2,11 @@ package unit.dev;
 
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.Engine;
+import anyparse.query.IndexScope;
 import anyparse.query.ParseGate;
 import anyparse.query.QueryNode;
 import anyparse.query.Selector;
+import anyparse.query.SymbolIndex;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
 import dev.MutantOperators;
@@ -15,6 +17,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using StringTools;
 using Lambda;
 
 /** `dev.MutantOperators`: the typed operators' mutants of a method's changed lines, each an arm cut addressed by its site. */
@@ -69,6 +72,23 @@ using Lambda;
 		'		{"name": "M-KEEP", "type": "pkg.A", "method": "f", "find": "if (a > 0) bar(a);", "replace": "bar(a);", "note": "keeps"},',
 		'		{"name": "M-FORCE", "type": "pkg.A", "method": "f", "force": "null", "note": "forces"}',
 		'	]',
+		'}',
+		''
+	].join('\n');
+
+	/** The module `pkg.B` the typed fixtures call: a parameter and a return written nullable, beside their non-null twins. */
+	private static final CALLEE: String = [
+		'package pkg;',
+		'',
+		'class B {',
+		'	public static function take(x: Null<Int>): Void {}',
+		'	public static function keep(x: Int): Void {}',
+		'	public static function maybe(): Null<Int> {',
+		'		return null;',
+		'	}',
+		'	public static function sure(): Int {',
+		'		return 0;',
+		'	}',
 		'}',
 		''
 	].join('\n');
@@ -321,6 +341,74 @@ using Lambda;
 		Assert.same(['ExprStmt:0'], deleted('u'));
 	}
 
+	@:pin('control')
+	@:killer('M-MUTANT-NULL-ANY-ARGUMENT')
+	public function testAnArgumentTakesTheAbsentValueWhereACalleeInAnotherFileWritesItsParameterNullable(): Void {
+		final source: String = wrap([
+			'	function f(a: Int): Void {',
+			'		B.take(a);',
+			'		B.keep(a);',
+			'		B.take(null);',
+			'	}'
+		]);
+		Assert.same(['argument-null B.take(a) -> B.take(null)'], absences(source, 'f'));
+	}
+
+	@:pin('control')
+	@:killer('M-MUTANT-NULL-NON-NULL-INITIALIZER')
+	public function testALocalWrittenNullableTakesTheAbsentValueOnlyWhenItsOwnValueIsNullable(): Void {
+		final source: String = wrap([
+			'	function f(): Void {',
+			'		final n: Null<Int> = B.maybe();',
+			'		final m: Null<Int> = B.sure();',
+			'		final u = B.maybe();',
+			'		final k: Int = B.sure();',
+			'	}'
+		]);
+		Assert.same(['initializer-null final n: Null<Int> = B.maybe(); -> final n: Null<Int> = null;'], absences(source, 'f'));
+	}
+
+	@:pin('control')
+	@:killer('M-MUTANT-NULL-DISK-TEXT')
+	public function testARangeTypesItsChangedFilesAsTheTipHasThemAndTheRestOfTheProjectAsTheTreeHoldsIt(): Void {
+		final give: String -> String = param -> 'package pkg;\n\nclass C {\n\tpublic static function give(x: $param): Void {}\n}\n';
+		final report: String = [
+			'changed against HEAD~1..HEAD: 2 file(s) — declarations 2',
+			'M src/pkg/A.hx  declarations  +2 -0',
+			'    ~ FnMember:f  +2 -0',
+			'M src/pkg/C.hx  declarations  +1 -1',
+			'    ~ FnMember:give  +1 -1',
+			''
+		].join('\n');
+		final project: Map<String, String> = [
+			'apq.json' => '{"resolutionRoots": ["src"]}\n',
+			'src/pkg/B.hx' => CALLEE,
+			'src/pkg/C.hx' => give('Int'),
+			'src/pkg/A.hx' => wrap(['	function f(a: Int): Void {', '		B.keep(a);', '	}'])
+		];
+		final tip: Map<String, String> = [
+			'src/pkg/C.hx' => give('Null<Int>'),
+			'src/pkg/A.hx' => wrap([
+				'	function f(a: Int): Void {',
+				'		B.keep(a);',
+				'		B.take(a);',
+				'		C.give(a);',
+				'	}'
+			])
+		];
+		withCommits(project, tip, report, (repo, hxq) -> {
+			// the tree moved on past the tip: a changed file is still read as the tip has it
+			File.saveContent(Path.join([repo, 'src/pkg/C.hx']), give('Int'));
+			switch MutantOperators.planOf(repo, hxq, 'HEAD~1', 'HEAD') {
+				case Left(why): Assert.fail(why);
+				case Right(plan): Assert.same([
+					'argument-null B.take(a) -> B.take(null)',
+					'argument-null C.give(a) -> C.give(null)'
+				], absent(plan.mutants));
+			}
+		});
+	}
+
 	/** `lines` as the body of the class `A` of the module `pkg.A`, which starts on line 4. */
 	private static function wrap(lines: Array<String>): String {
 		return ['package pkg;', '', 'class A {'].concat(lines).concat(['}', '']).join('\n');
@@ -364,22 +452,10 @@ using Lambda;
 
 	/** A repository whose last commit is the range fixture, and a stand-in `hxq` that prints its report. */
 	private static function withRange(body: (repo: String, hxq: String) -> Void): Void {
-		TempDir.with(dir -> {
-			final repo: String = dir.file('repo');
-			FileSystem.createDirectory(Path.join([repo, 'src/pkg']));
-			FileSystem.createDirectory(Path.join([repo, 'test/testkit/arms']));
-			git(repo, ['init', '-q', '-b', 'main']);
-			File.saveContent(Path.join([repo, 'src/pkg/A.hx']), RANGE_BASE);
-			git(repo, ['add', '.']);
-			git(repo, ['commit', '-q', '-m', 'base']);
-			File.saveContent(Path.join([repo, 'src/pkg/A.hx']), RANGE_TIP);
-			File.saveContent(Path.join([repo, 'test/testkit/arms/pkg.json']), RANGE_ARMS);
-			git(repo, ['add', '.']);
-			git(repo, ['commit', '-q', '-m', 'tip']);
-			final hxq: String = dir.file('hxq');
-			File.saveContent(hxq, 'cat <<\'REPORT\'\n${RANGE_REPORT}REPORT\n');
-			body(repo, hxq);
-		});
+		withCommits(
+			['src/pkg/A.hx' => RANGE_BASE], ['src/pkg/A.hx' => RANGE_TIP, 'test/testkit/arms/pkg.json' => RANGE_ARMS],
+			RANGE_REPORT, body
+		);
 	}
 
 	private static function git(repo: String, words: Array<String>): Void {
@@ -392,6 +468,50 @@ using Lambda;
 			for (m in made(source, method, 1, 100))
 				if (m.mutator == MutantOperators.DELETE_STATEMENT) '${m.address.site} ${m.find} -> ${m.replace}'
 		];
+	}
+
+	/**
+	 * The absent-value mutants of `method` of `source`, typed over an index holding it as `src/pkg/A.hx` beside `CALLEE`: each
+	 * as `<operator> <find> -> <replace>`.
+	 */
+	private static function absences(source: String, method: String): Array<String> {
+		final file: String = 'src/pkg/A.hx';
+		final index: SymbolIndex = IndexScope.over(
+			[{ file: file, source: source }, { file: 'src/pkg/B.hx', source: CALLEE }], new HaxeQueryPlugin()
+		);
+		return switch MutantOperators.ofMethod(TYPE, method, source, parse(source), [{ from: 1, to: 100 }], { file: file, index: index }) {
+			case Left(why): throw why;
+			case Right(found): absent(found);
+		}
+	}
+
+	/** The absent-value mutants of `mutants`, each as `<operator> <find> -> <replace>`. */
+	private static function absent(mutants: Array<Mutant>): Array<String> {
+		final operators: Array<String> = [MutantOperators.ARGUMENT_NULL, MutantOperators.INITIALIZER_NULL];
+		return sorted([ for (m in mutants) if (operators.contains(m.mutator)) '${m.mutator} ${m.find} -> ${m.replace}' ]);
+	}
+
+	/** A repository of two commits, the files of `base` (path => text) and then those of `tip`, and a stand-in `hxq` printing `report`. */
+	private static function withCommits(
+		base: Map<String, String>, tip: Map<String, String>, report: String, body: (repo: String, hxq: String) -> Void
+	): Void {
+		TempDir.with(dir -> {
+			final repo: String = dir.file('repo');
+			FileSystem.createDirectory(repo);
+			git(repo, ['init', '-q', '-b', 'main']);
+			for (commit => files in [base, tip]) {
+				for (path => text in files) {
+					final full: String = Path.join([repo, path]);
+					FileSystem.createDirectory(Path.directory(full));
+					File.saveContent(full, text);
+				}
+				git(repo, ['add', '.']);
+				git(repo, ['commit', '-q', '-m', 'commit $commit']);
+			}
+			final hxq: String = dir.file('hxq');
+			File.saveContent(hxq, 'cat <<\'REPORT\'\n${report}REPORT\n');
+			body(repo, hxq);
+		});
 	}
 
 }

@@ -6159,6 +6159,30 @@
 			"find": " && !endsBody(node, parent)",
 			"replace": "",
 			"note": "the value return or throw that ends a method's body is deleted, a Missing return compile error and no mutant"
+		},
+		{
+			"name": "M-MUTANT-NULL-ANY-ARGUMENT",
+			"type": "dev.MutantOperators",
+			"method": "absent",
+			"find": "|| !nullable(typing.binder.expectedTypeOf(node)?.text)) return;",
+			"replace": ") return;",
+			"note": "an argument whose parameter does not admit null is handed null, a compile error and no mutant"
+		},
+		{
+			"name": "M-MUTANT-NULL-NON-NULL-INITIALIZER",
+			"type": "dev.MutantOperators",
+			"method": "absent",
+			"find": "if (argument || nullable(typing.typeOf(node)))",
+			"replace": "if (true)",
+			"note": "a local written nullable but initialised with a value known not null is made null, which the null-safety flow then refuses"
+		},
+		{
+			"name": "M-MUTANT-NULL-DISK-TEXT",
+			"type": "dev.MutantOperators",
+			"method": "typedAt",
+			"find": "project.push(text == null ? read : { file: read.file, source: text });",
+			"replace": "project.push(read);",
+			"note": "a changed file is typed as the working tree holds it, not as the range's tip has it"
 		}
 	]
 }
