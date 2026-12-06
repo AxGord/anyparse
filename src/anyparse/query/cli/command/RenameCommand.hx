@@ -46,7 +46,7 @@ private typedef RegistryChanges = { final changes: Array<FileChange>; final note
 	}
 
 	public function run(args: Array<String>, ctx: CliContext): Int {
-		return runRename(args);
+		return runRename(args, ctx);
 	}
 
 	public function usage(): Void {
@@ -68,7 +68,7 @@ private typedef RegistryChanges = { final changes: Array<FileChange>; final note
 	 * A cursor that is not on a renameable identifier, or a rewrite that
 	 * fails to re-parse, exits non-zero with the source untouched.
 	 */
-	private static function runRename(args: Array<String>): Int {
+	private static function runRename(args: Array<String>, ctx: CliContext): Int {
 		// noqa: complexity
 		var lang: String = 'haxe';
 		var write: Bool = false;
@@ -136,7 +136,7 @@ private typedef RegistryChanges = { final changes: Array<FileChange>; final note
 
 		// The name the cursor lands on, read before any edit: the comments that still write it are what the report owes.
 		final oldName: Null<String> = oldNameAt(source, pos.line, pos.col, plugin);
-		if (scopes.length > 0) return runRenameScope(filePath, source, pos.line, pos.col, newNameStr, oldName, scopes, write, plugin);
+		if (scopes.length > 0) return runRenameScope(filePath, source, pos.line, pos.col, newNameStr, oldName, scopes, write, plugin, ctx);
 		// A TYPE name lives in the type namespace, which `Rename` (value bindings) does not
 		// index - route it through the op `--scope` uses, with the cursor file as the scope.
 		if (cursorOnTypeDecl(source, pos.line, pos.col, plugin))
@@ -178,21 +178,22 @@ private typedef RegistryChanges = { final changes: Array<FileChange>; final note
 	 */
 	private static function runRenameScope(
 		filePath: String, source: String, line: Int, col: Int, newName: String, oldName: Null<String>, scopes: Array<String>, write: Bool,
-		plugin: GrammarPlugin
+		root: GrammarPlugin, ctx: CliContext
 	): Int {
 		// A scope that matches nothing would narrow the rename silently to the rest, so it refuses instead.
-		final unmatched: Array<String> = CliArgs.expandFor(plugin.langName(), scopes).unmatched;
+		final unmatched: Array<String> = CliArgs.expandFor(root.langName(), scopes).unmatched;
 		if (unmatched.length > 0) {
-			CliIo.stderr('apq rename: ${CliArgs.noFilesMatched(plugin.langName(), unmatched)}\n');
+			CliIo.stderr('apq rename: ${CliArgs.noFilesMatched(root.langName(), unmatched)}\n');
 			return EXIT_RUNTIME;
 		}
 		// The cursor file's declaration must be covered even if it sits outside every scope, and under one it
 		// is the same entry however the scope spells it.
 		final collected: Null<Array<{ file: String, source: String }>> = CliArgs.collectScopeFiles(
-			new RenameCommand().name(), plugin.langName(), scopes[0], [filePath], scopes.slice(1)
+			new RenameCommand().name(), root.langName(), scopes[0], [filePath], scopes.slice(1)
 		);
 		if (collected == null) return EXIT_RUNTIME;
 		final scopeFiles: Array<{ file: String, source: String }> = collected;
+		final plugin: GrammarPlugin = ProjectResolution.hostOver(root, filePath, scopeFiles, ctx.ledger);
 
 		final typeRefShape: TypeRefShape = plugin.typeRefShape();
 		final refShape: RefShape = plugin.refShape();

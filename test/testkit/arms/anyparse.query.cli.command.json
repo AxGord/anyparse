@@ -1734,6 +1734,14 @@
 			"find": "rounds.judge(SafePass, candidates,",
 			"replace": "rounds.judge(SafePass, changed.length,",
 			"note": "a bisect probe records the whole wave as its round's files, though only the files it keeps or splits are at candidate bytes"
+		},
+		{
+			"name": "M-RENAME-SCOPE-PROJECT-RESOLUTION",
+			"type": "anyparse.query.cli.command.RenameCommand",
+			"method": "runRenameScope",
+			"find": "ProjectResolution.hostOver(root, filePath, scopeFiles, ctx.ledger)",
+			"replace": "root",
+			"note": "a later import in the configured read-only scope blocks proof of the earlier written type"
 		}
 	]
 }
