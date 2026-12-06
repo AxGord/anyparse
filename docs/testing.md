@@ -250,6 +250,8 @@ ln -s ../../tools/hooks/pre-push-scrub.sh .git/hooks/pre-push   # once per clone
 
 A match prints `<where>:<line>: rule <n>` and exits 1; the matched text is never printed. Unset, the command's tree scan passes and says so (the slice gate's `scrub` row, which reads that, is `not run` unless `ANYPARSE_PRIVATE=none`; `dev.PrivateDeclaration` is the one place that reads the declaration); a range (and so the hook) needs no list: it still refuses an added line that spells a home path (`/Users/<name>/`, `/home/<name>/`, any name but the placeholder `me`), printed as `<where>:<line>: local path`.
 
+Committed text is English. A range also refuses an added line holding a Cyrillic letter (U+0400–U+04FF), printed as `<path>:<line>: non-English text` with the file and its line on the new side (`dev.AddedLines`), and a commit message line holding one, as `messages A..B:<line>: non-English text`. The only exceptions are the files `ScrubGuard.NON_ENGLISH_PATHS` names one by one: fixtures of code that reads or flags non-English text, and the prompt prefixes `TokenTranscript` recognises; a new one is added to that list by path, never by loosening the rule. The slice gate's `scrub` row runs the range, so a slice that adds such a line fails it. A quote of the user in a brief or a queue line is context, never text to copy into a file: state the rule or decision in English with its date (`the user, 2026-12-05, asked for …`).
+
 A list only catches the names someone wrote into it. The structural half takes the downstream checkout itself:
 `--private-root <dir>` (repeatable; or `ANYPARSE_SCRUB_PRIVATE_ROOTS`, `:`-separated — never a default, never a path
 stored here) makes a match of every path-shaped token that names a file or directory of that tree — what its git

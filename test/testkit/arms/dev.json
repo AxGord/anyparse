@@ -6398,6 +6398,45 @@
 			"find": "case 'suite', BaseSuite.ROW, AUTO_ROW: null;",
 			"replace": "case 'suite', BaseSuite.ROW: null;",
 			"note": "The generated mutation branch loses its heavy share of the gate lease and can run on threads already reserved for the suite."
+		},
+		{
+			"name": "M-SCRUB-NON-ENGLISH-BLIND",
+			"type": "dev.ScrubGuard",
+			"method": "nonEnglish",
+			"force": "[]",
+			"note": "scrub-guard stops reading added lines and commit messages for Cyrillic, so a Russian quote copied into a file or a message lands unrefused"
+		},
+		{
+			"name": "M-SCRUB-NON-ENGLISH-PATHS-IGNORED",
+			"type": "dev.ScrubGuard",
+			"method": "nonEnglish",
+			"find": "if (!NON_ENGLISH_PATHS.contains(line.path) && cyrillic(line.text))",
+			"replace": "if (cyrillic(line.text))",
+			"note": "the explicit list of files that may hold Cyrillic is ignored, so an edit of a fixture that reads non-English text is refused"
+		},
+		{
+			"name": "M-SCRUB-NON-ENGLISH-MESSAGE-BLIND",
+			"type": "dev.ScrubGuard",
+			"method": "nonEnglish",
+			"find": "if (cyrillic(line)) rows.push",
+			"replace": "if (false) rows.push",
+			"note": "commit messages are no longer read for Cyrillic, so a Russian line in a commit body is published unrefused"
+		},
+		{
+			"name": "M-ADDED-LINES-HUNK-START",
+			"type": "dev.AddedLines",
+			"method": "parse",
+			"find": "next = Std.parseInt(HUNK.matched(1)) ?? 0;",
+			"replace": "next = 1;",
+			"note": "every hunk counts its added lines from 1, so a refused line is named at the wrong line of its file"
+		},
+		{
+			"name": "M-ADDED-LINES-HEADER-IN-HUNK",
+			"type": "dev.AddedLines",
+			"method": "parse",
+			"find": "} else if (!inHunk && line.startsWith('+++ ')) {",
+			"replace": "} else if (line.startsWith('+++ ')) {",
+			"note": "an added line whose text starts with `++ ` is read as a file header, so it is never scanned and the lines after it land in a file of that name"
 		}
 	]
 }

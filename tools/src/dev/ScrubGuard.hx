@@ -1,6 +1,7 @@
 package dev;
 
 import anyparse.util.Strings;
+import dev.AddedLines.AddedLine;
 import devkit.Args;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
@@ -89,7 +90,7 @@ enum Naming {
 }
 
 /** One ref of a push: its local and remote names and the commits it publishes, or a null range when no remote holds a base. */
-typedef PushRange = { var local: String; var remote: String; var range: Null<String>; }
+typedef PushRange = { final local: String; final remote: String; final range: Null<String>; }
 
 /**
  * `dev scrub-guard [--list PATH] [--private-root DIR]... [--range A..B | --pre-push] [--quiet]` — fails when text a downstream project
@@ -111,7 +112,9 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
  * `<where>:<line>: private root <k>` — the structural half, for the path no list entry spells (`privatePaths`).
  *
  * A range also refuses an added line that spells a home path with a name other than the placeholder (`localPaths`),
- * printed as `<where>:<line>: local path`; that rule needs no list, so a range runs without one.
+ * printed as `<where>:<line>: local path`; that rule needs no list, so a range runs without one. Committed text is
+ * English: a range refuses an added line holding a Cyrillic letter, printed as `<path>:<line>: non-English text`
+ * (a commit message line as `messages A..B:<line>: non-English text`), unless its file is one `NON_ENGLISH_PATHS` names.
  *
  * Exit 0 = clean, or nothing configured (said on stderr, so a clone without the private list is not blocked); 1 = a
  * match; 2 = a usage error, or a scan that could not run.
@@ -130,6 +133,12 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
 	/** The group of `HOME_PATH` that holds the name. */
 	private static inline final HOME_NAME: Int = 2;
 
+	/** The first code unit of the Cyrillic block. */
+	private static inline final CYRILLIC_FIRST: Int = 0x400;
+
+	/** The last code unit of the Cyrillic block. */
+	private static inline final CYRILLIC_LAST: Int = 0x4FF;
+
 	/** The name a home path may carry in published text: the placeholder the docs and fixtures use for "a user". */
 	private static final PLACEHOLDER_HOME: String = 'me';
 
@@ -138,6 +147,28 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
 
 	/** A `/Users/<name>` or `/home/<name>` path, bare or before `/` or a quote; not the tail of a longer name (`example.com/home/x/`). */
 	private static final HOME_PATH: EReg = ~/(^|[^A-Za-z0-9_.-])\/(?:Users|home)\/([A-Za-z0-9_.-]+)(?:\/|["'`]|$)/;
+
+	/**
+	 * The files whose added lines may hold Cyrillic: fixtures of code that reads or flags non-English text, and the
+	 * prompt prefixes `TokenTranscript` recognises. Every other committed line is English.
+	 */
+	private static final NON_ENGLISH_PATHS: Array<String> = [
+		'test/corpus/mermaid/spec/flow-text-150.mmd',
+		'test/unit/check/MessageMaskTest.hx',
+		'test/unit/check/common/docs/EnglishCommentsCheckTest.hx',
+		'test/unit/check/haxe/facts/TypedFactsProbeTest.hx',
+		'test/unit/dev/TokenTranscriptTest.hx',
+		'test/unit/query/CodepointIndexTest.hx',
+		'tools/src/dev/TokenTranscript.hx'
+	];
+
+	/**
+	 * Whether there is nothing to check: no token list, no private root, and no range (whose added lines `localPaths` reads
+	 * without either).
+	 */
+	public static inline function unconfigured(list: Null<String>, roots: Array<String>, ranged: Bool): Bool {
+		return (list == null || list == '') && roots.length == 0 && !ranged;
+	}
 
 	/**
 	 * Run the subcommand over `argv` on the work tree `tree`, reading the environment through `env`; answers the exit status.
@@ -273,25 +304,26 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
 
 	/**
 	 * The rows of the lines `span` (`A..B`) adds and of its commit messages, in the repository at `root`; with
-	 * `privates`, also the private-tree rows of `privatePaths`, the files of `B` standing for the scanned tree.
+	 * `privates`, also the private-tree rows of `privatePaths`, the files of `B` standing for the scanned tree. The
+	 * non-English rows (`nonEnglish`) come last.
 	 */
 	public static function scanRange(span: String, rules: Array<Rule>, root: String, ?privates: Array<PathIndex>): Array<String> {
 		final cut: Int = span.indexOf('..');
 		if (cut < 0) throw new UsageError('--range needs A..B');
 		final base: String = span.substr(0, cut);
 		final tip: String = span.substr(cut + 2);
-		final added: Array<String> = [
-			for (line in cmd('git diff --no-color -U0 $base $tip').at(root).text().split('\n'))
-				if (line.startsWith('+') && !line.startsWith('+++')) line.substr(1)
-		];
+		final added: Array<AddedLine> = AddedLines.ofRange(base, tip, root);
 		final messages: String = cmd('git log --format=%H%n%B $base..$tip').at(root).text();
 		final trees: Array<PathIndex> = privates ?? [];
 		final own: PathIndex = new PathIndex(trees.length == 0 ? [] : names(cmd('git ls-tree -r -z --name-only $tip').at(root).text()));
 		final diff: String = 'diff $span';
 		final log: String = 'messages $span';
-		final lines: String = added.join('\n');
+		final lines: String = added.map(line -> line.text).join('\n');
 		final rows: Array<String> = scan(diff, lines, rules).concat(privatePaths(diff, lines, own, trees)).concat(localPaths(diff, lines));
-		return rows.concat(scan(log, messages, rules)).concat(privatePaths(log, messages, own, trees)).concat(localPaths(log, messages));
+		return rows.concat(scan(log, messages, rules))
+			.concat(privatePaths(log, messages, own, trees))
+			.concat(localPaths(log, messages))
+			.concat(nonEnglish(added, log, messages));
 	}
 
 	/**
@@ -385,14 +417,6 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
 		return rows;
 	}
 
-	/**
-	 * Whether there is nothing to check: no token list, no private root, and no range (whose added lines `localPaths` reads
-	 * without either).
-	 */
-	public static function unconfigured(list: Null<String>, roots: Array<String>, ranged: Bool): Bool {
-		return (list == null || list == '') && roots.length == 0 && !ranged;
-	}
-
 	/** Run the subcommand over `argv` in the working directory and the process environment; answers the exit status. */
 	public static function main(argv: Array<String>): Int {
 		return run(argv, Sys.getCwd(), Sys.getEnv);
@@ -427,6 +451,19 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
 			Sys.stderr().writeString('pre-push-scrub: refusing the push of $what: scrub the matches above first\n');
 		}
 		return status;
+	}
+
+	/**
+	 * One `<path>:<line>: non-English text` row per line of `added` that holds a Cyrillic letter, outside the files
+	 * `NON_ENGLISH_PATHS` names, then one `<where>:<line>: non-English text` row per such line of the commit `messages`.
+	 */
+	public static function nonEnglish(added: Array<AddedLine>, where: String, messages: String): Array<String> {
+		final rows: Array<String> = [
+			for (line in added)
+				if (!NON_ENGLISH_PATHS.contains(line.path) && cyrillic(line.text)) '${line.path}:${line.line}: non-English text'
+		];
+		for (n => line in messages.split('\n')) if (cyrillic(line)) rows.push('$where:${n + 1}: non-English text');
+		return rows;
 	}
 
 	/** Print the match `rows` (unless `quiet`) and the count line on stderr. */
@@ -539,6 +576,15 @@ typedef PushRange = { var local: String; var remote: String; var range: Null<Str
 	/** Whether the path segment `segment` ends in an extension: a dot after its first character, then letters and digits. */
 	private static function hasExtension(segment: String): Bool {
 		return ~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.[A-Za-z0-9]+$/.match(segment);
+	}
+
+	/** Whether `text` holds a letter of the Cyrillic block. */
+	private static function cyrillic(text: String): Bool {
+		for (at in 0...text.length) {
+			final code: Int = text.fastCodeAt(at);
+			if (code >= CYRILLIC_FIRST && code <= CYRILLIC_LAST) return true;
+		}
+		return false;
 	}
 
 }
