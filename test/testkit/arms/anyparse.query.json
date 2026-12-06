@@ -18580,6 +18580,38 @@
 			"find": "named && unknown.contains(segment.kind)",
 			"replace": "named",
 			"note": "a named path over projected kinds that simply misses is told to quote a name that holds no >"
+		},
+		{
+			"name": "M-EXTRACT-METHOD-NO-INDENT-SNAP",
+			"type": "anyparse.query.ExtractMethod",
+			"method": "extractMethod",
+			"find": "Address.snapIndent(source, Span.offsetOf(source, startLine, startCol))",
+			"replace": "Span.offsetOf(source, startLine, startCol)",
+			"note": "a start column in its line indentation stays on the whitespace, so no statement starts there"
+		},
+		{
+			"name": "M-ADDRESS-INDENT-LINE-NOT-BLANK",
+			"type": "anyparse.query.Address",
+			"method": "resolveAt",
+			"find": "source.fastCodeAt(offset) == '\\n'.code",
+			"replace": "false",
+			"note": "a bare line holding only indentation resolves past its blank line instead of being refused as blank"
+		},
+		{
+			"name": "M-ADDRESS-PAST-END-LINE-RESOLVES",
+			"type": "anyparse.query.Address",
+			"method": "resolveAt",
+			"find": "if (offset >= source.length) return Err",
+			"replace": "if (false) return Err",
+			"note": "a bare line past the file end is not refused as past the end"
+		},
+		{
+			"name": "M-SNAP-INDENT-MID-LINE",
+			"type": "anyparse.query.Address",
+			"method": "snapIndent",
+			"find": "SourceText.startsItsLine(source, offset) ? SourceText.spaceEndFrom(source, offset) : offset",
+			"replace": "SourceText.spaceEndFrom(source, offset)",
+			"note": "a position between two tokens of a line snaps forward as if it were indentation"
 		}
 	]
 }

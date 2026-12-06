@@ -293,7 +293,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 		// A line ending in `{` is the top of a body: the first member owns the separator below it.
 		if (above >= 0 && source.fastCodeAt(above) != '\n'.code && source.fastCodeAt(above) != '{'.code) return span;
 
-		final below: Int = spaceEndFrom(source, span.to);
+		final below: Int = SourceText.spaceEndFrom(source, span.to);
 		// End of file is not a blank line — there is no separator left to give back.
 		return below < source.length && source.fastCodeAt(below) == '\n'.code ? new Span(span.from, below + 1) : span;
 	}
@@ -961,7 +961,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 		if (!ownsWholeLines(source, span)) return span;
 		final above: Int = spaceStartBefore(source, span.from - 1) - 1;
 		if (above >= 0 && source.fastCodeAt(above) == '{'.code) return new Span(span.from, blankLinesEnd(source, span.to));
-		final below: Int = spaceEndFrom(source, span.to);
+		final below: Int = SourceText.spaceEndFrom(source, span.to);
 		return below < source.length && source.fastCodeAt(below) == '}'.code ? new Span(blankLinesStart(source, span.from), span.to) : span;
 	}
 
@@ -969,7 +969,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 	private static function blankLinesEnd(source: String, to: Int): Int {
 		var end: Int = to;
 		while (true) {
-			final p: Int = spaceEndFrom(source, end);
+			final p: Int = SourceText.spaceEndFrom(source, end);
 			if (p >= source.length || source.fastCodeAt(p) != '\n'.code) return end;
 			end = p + 1;
 		}
@@ -990,13 +990,6 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 	private static function spaceStartBefore(source: String, end: Int): Int {
 		var p: Int = end;
 		while (p > 0 && SourceText.isHorizontalSpace(source.fastCodeAt(p - 1))) p--;
-		return p;
-	}
-
-	/** The offset just past the run of horizontal space starting at `from` (`from` when there is none). */
-	private static function spaceEndFrom(source: String, from: Int): Int {
-		var p: Int = from;
-		while (p < source.length && SourceText.isHorizontalSpace(source.fastCodeAt(p))) p++;
 		return p;
 	}
 

@@ -439,6 +439,16 @@ import anyparse.runtime.Span;
 		return flat.length > limit ? '${flat.substring(0, limit)}…' : flat;
 	}
 
+	/**
+	 * The first offset at or after `from` that is not horizontal whitespace: it stops at the
+	 * line's `\n`, or at the source's end, so a blank rest of line resolves to its own line end.
+	 */
+	public static function spaceEndFrom(source: String, from: Int): Int {
+		var p: Int = from;
+		while (p < source.length && isHorizontalSpace(source.fastCodeAt(p))) p++;
+		return p;
+	}
+
 	/** Whether the occurrence of `name` at `at` in `head` stands alone — no identifier character on either side. */
 	private static inline function standaloneIdentAt(head: String, name: String, at: Int): Bool {
 		final after: Int = at + name.length;

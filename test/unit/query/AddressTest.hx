@@ -880,6 +880,40 @@ class AddressTest extends Test {
 		}
 	}
 
+	/** A bare line holding only indentation is blank: the snap stops at its line end and the line does not resolve. */
+	@:pin('control')
+	@:killer('M-ADDRESS-INDENT-LINE-NOT-BLANK')
+	public function testAtBareIndentOnlyLineIsBlank(): Void {
+		switch resolveIn('class C {\n\t\t\n\tvar x: Int;\n}\n', { at: '2' }) {
+			case Ok(_, _):
+				Assert.fail('indent-only line resolved');
+			case Err(message):
+				Assert.stringContains('line 2 is blank', message);
+		}
+	}
+
+	/** A bare line past the file's last line does not resolve. */
+	@:pin('control')
+	@:killer('M-ADDRESS-PAST-END-LINE-RESOLVES')
+	public function testAtBareLinePastTheEndRefuses(): Void {
+		switch resolveIn('class C {\n\tvar x: Int;\n}\n', { at: '9' }) {
+			case Ok(_, _):
+				Assert.fail('line past the end resolved');
+			case Err(message):
+				Assert.stringContains('line 9 is past the end of the file', message);
+		}
+	}
+
+	/** Only a position in its line's indentation snaps to the line's first token; one between two tokens stays put. */
+	@:pin('control')
+	@:killer('M-SNAP-INDENT-MID-LINE')
+	public function testSnapIndentMovesOnlyAnIndentPosition(): Void {
+		final src: String = '\t\tfinal a:Int = 1;\n';
+		Assert.equals(2, Address.snapIndent(src, 0));
+		Assert.equals(2, Address.snapIndent(src, 1));
+		Assert.equals(7, Address.snapIndent(src, 7));
+	}
+
 	private function resolve(spec: AddressSpec): AddressResult {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final tree: QueryNode = plugin.parseFile(SRC);

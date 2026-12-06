@@ -140,8 +140,9 @@ private typedef MemberHost = { var node: QueryNode; var run: Array<QueryNode>; v
 			case Parsed(parsed): parsed;
 		};
 
-		// line:col is 1-based, as apq refs / ast --at / source print.
-		final startOffset: Int = Span.offsetOf(source, startLine, startCol);
+		// line:col is 1-based, as apq refs / ast --at / source print. A start in its line's indentation is that
+		// line's first token, and an end past its line's end is that line's end, so no caller counts tab columns.
+		final startOffset: Int = Address.snapIndent(source, Span.offsetOf(source, startLine, startCol));
 		final endOffset: Int = Span.offsetOf(source, endLine, endCol);
 		if (endOffset < startOffset) return Err('end position is before start position');
 

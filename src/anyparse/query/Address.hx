@@ -597,6 +597,14 @@ typedef AddressSpec = {
 	}
 
 	/**
+	 * A position inside its line's leading whitespace moves to the line's first token, the snap a bare
+	 * `<line>` makes; any other position stays where it is.
+	 */
+	public static function snapIndent(source: String, offset: Int): Int {
+		return SourceText.startsItsLine(source, offset) ? SourceText.spaceEndFrom(source, offset) : offset;
+	}
+
+	/**
 	 * One kind's clause: that no rule of this grammar projects it, plus the nearest spellings of
 	 * `vocabulary` it could have been. `vocabulary` carries the caller's own minted kinds too —
 	 * a `--kind Coment` whose fix is `Comment` has to be able to reach it.
@@ -631,14 +639,9 @@ typedef AddressSpec = {
 			final offset: Int = Span.offsetOf(source, line, col);
 			return Ok(offset, Engine.at(tree, offset));
 		}
-		var offset: Int = Span.offsetOf(source, line, 1);
-		while (offset < source.length) {
-			final c: Int = source.fastCodeAt(offset);
-			if (c == '\n'.code) return Err('line $line is blank — no element starts on it');
-			if (c != ' '.code && c != '\t'.code && c != '\r'.code) break;
-			offset++;
-		}
+		final offset: Int = SourceText.spaceEndFrom(source, Span.offsetOf(source, line, 1));
 		if (offset >= source.length) return Err('line $line is past the end of the file');
+		if (source.fastCodeAt(offset) == '\n'.code) return Err('line $line is blank — no element starts on it');
 		final target: Int = declAfterModifierPrefix(tree, source, offset);
 		final node: Null<QueryNode> = Engine.at(tree, target);
 		final from: Null<Int> = node?.span?.from;
