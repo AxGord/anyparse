@@ -634,20 +634,29 @@ states:
     type: exec
     # One Codex worker per account at a time: wf-codex holds the pool lock `codex:<account>`. A Codex run is over when
     # wf-codex returns and no notification follows, so a worker session short of its terminal falls back here; any
-    # other end is read from the session by worker_end. Each run is one line of codex-runs.txt, the record the LANDED
-    # note reads: a context key is written only on exit 0, and a run that falls back still spent its tokens.
+    # other end is read from the session by worker_end. Each run is one line of $RUNS, the record the LANDED note
+    # reads: a context key is written only on exit 0, and a run that falls back still spent its tokens. The record is
+    # keyed by this pipeline session, so a re-queued line that reuses the worktree's -logs starts an empty one.
+    # The timeout's TERM reaches the whole group and wf-codex outlives it to print the run's tokens: the trap keeps
+    # this shell alive to record them (exit=timeout) before the group's SIGKILL; `$RUNS.open` names a run with no
+    # line yet, so the on_timeout state records one that SIGKILL cut short.
     command: |-
       mkdir -p "$WT-logs"
+      killed=
+      trap 'killed=1' TERM
+      printf '%s %s@%s\n' "$S" "$M" "$A" > "$RUNS.open"
       out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --account "$A" --model "$M" --effort "$E" --cwd "$WT" --add-dir "$WT-logs" --prompt "$BRIEF")
       rc=$?
       case "$out" in ''|*[!0-9]*) tokens=0;; *) tokens=$out;; esac
       end=$rc
       f="${STATE_DIR:-$HOME/.claude/workflow-state}/$W.json"
-      if [ "$rc" != 76 ] && [ -f "$f" ] && node -e 'process.exit(require(process.argv[1]).outcome ? 1 : 0)' "$f"; then
+      if [ -z "$killed" ] && [ "$rc" != 76 ] && [ -f "$f" ] && node -e 'process.exit(require(process.argv[1]).outcome ? 1 : 0)' "$f"; then
         echo "codex run ended (exit $rc) with worker session $W short of its terminal" >&2; end=77
       fi
-      printf '%s %s@%s tokens=%s exit=%s\n' "$S" "$M" "$A" "$tokens" "$end" >> "$WT-logs/codex-runs.txt"
-      sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$WT-logs/codex-runs.txt" | awk '{ t += $1 } END { print t + 0 }'
+      rec=$end; [ -z "$killed" ] || rec=timeout
+      printf '%s %s@%s tokens=%s exit=%s\n' "$S" "$M" "$A" "$tokens" "$rec" >> "$RUNS"
+      rm -f "$RUNS.open"
+      sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$RUNS" | awk '{ t += $1 } END { print t + 0 }'
       exit "$end"
     env:
       A: "{{context.codex_account}}"
@@ -655,6 +664,7 @@ states:
       E: "{{context.codex_effort}}"
       S: "{{context.codex_stage}}"
       WT: "{{context.wt}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
       BRIEF: "{{context.codex_brief}}"
       W: "{{context.worker_session}}"
     timeout: 10800000
@@ -675,11 +685,12 @@ states:
     command: |-
       out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --limit "$A" --cwd "$WT" 2>/dev/null)
       out="${out:-codex usage limit on $A, reset not reported}"
-      printf 'fallback: %s\n' "$out" >> "$WT-logs/codex-runs.txt"
+      printf 'fallback: %s\n' "$out" >> "$RUNS"
       printf '%s\n' "$out"
     env:
       A: "{{context.codex_account}}"
       WT: "{{context.wt}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
     timeout: 10000
     context_set:
       executor_fallback: "{{stdout}}"
@@ -689,12 +700,16 @@ states:
   codex_fallback:
     station: false
     type: exec
+    # A run SIGKILL cut short before codex_run recorded it (its `.open` mark is left) gets its line here, tokens unread.
     command: |-
-      printf 'fallback: %s\n' "$WHY" >> "$WT-logs/codex-runs.txt"
+      if [ -f "$RUNS.open" ]; then
+        printf '%s tokens=? exit=killed\n' "$(cat "$RUNS.open")" >> "$RUNS"; rm -f "$RUNS.open"
+      fi
+      printf 'fallback: %s\n' "$WHY" >> "$RUNS"
       printf '%s\n' "$WHY"
     env:
       WHY: "codex run {{context.codex_model}}@{{context.codex_account}} ended before its worker session's terminal"
-      WT: "{{context.wt}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
     timeout: 10000
     context_set:
       executor_fallback: "{{stdout}}"
@@ -1138,9 +1153,9 @@ states:
       reuse=$(sed -n -E 's/^battery: ((reused gate|gate record not reused|the gate record covers) .*)$/\1/p' "${TMPDIR%/}/anyparse-land/batch-hxqb-$SLICE/battery.log" 2>/dev/null | head -1)
       # A Codex line's runs and fallbacks, from codex_run's record: each run's stage, model@account, tokens and exit.
       codex=""
-      if [ -s "$WT-logs/codex-runs.txt" ]; then
-        total=$(sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$WT-logs/codex-runs.txt" | awk '{ t += $1 } END { print t + 0 }')
-        codex="; codex: tokens $total; $(tr '|\n' '/;' < "$WT-logs/codex-runs.txt" | sed 's/;$//; s/;/; /g')"
+      if [ -s "$RUNS" ]; then
+        total=$(sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$RUNS" | awk '{ t += $1 } END { print t + 0 }')
+        codex="; codex: tokens $total; $(tr '|\n' '/;' < "$RUNS" | sed 's/;$//; s/;/; /g')"
       fi
       "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "LANDED $sha $(date +%F); ${battery:-battery row not read}; ${reuse:-gate reuse not read}; review $VERDICT, $ROUNDS review(s); tokens: worker $TOKENS_WORKER, review $TOKENS_REVIEW$codex"
       rc=$?; cat "$WT-logs/open-items.txt" 2>/dev/null; sed -n '/Notes (non-blocking)/,/^$/p' "$WT-logs/review.md" 2>/dev/null | head -12; if [ -f "$WT-logs/probe-additions.json" ]; then echo "probe-additions: $WT-logs/probe-additions.json (row i: apq get <file> invocations.i.argv)"; fi; node bin/dev.js lessons-file "$WT-logs" --slice "$SLICE" --queue "$QUEUE" 2>&1 || echo "lessons=not run (exit $?)"; exit $rc
@@ -1153,6 +1168,7 @@ states:
       TOKENS_WORKER: "{{context.tokens_worker}}"
       TOKENS_REVIEW: "{{context.tokens_review}}"
       WT: "{{context.wt}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
     timeout: 60000
     on_success: bookkeeping
     on_error: mark_landed_by_hand
@@ -1162,7 +1178,7 @@ states:
       The engine did not mark {{context.slice}} landed (exit {{exit_code}}): {{stdout}} {{stderr}}
       Unless its line is already `[x]`: `queue_mark({file: "{{project_root}}/.claude/batch/queue.yaml", id: "{{context.slice}}", to:
       "done", note: "LANDED <merge sha> <date>; battery …; review verdict; tokens: worker {{context.tokens_worker}}, review
-      {{context.tokens_review}}; codex: <the lines of {{context.wt}}-logs/codex-runs.txt joined by `; `, when that file exists>"})`,
+      {{context.tokens_review}}; codex: <the lines of {{context.wt}}-logs/codex-runs-{{session_id}}.txt joined by `; `, when that file exists>"})`,
       one line with no `|`, no `⏸`, no leading `key:`. Then transition `bookkeeping`.
     transitions:
       bookkeeping: bookkeeping
