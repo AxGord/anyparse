@@ -19,17 +19,18 @@ states:
       logs="$tree-logs/slice-gate"
       # Probe rows describe the tip their round reviewed: this round re-runs them or they are dropped.
       if [ -f "$tree-logs/probe-additions.json" ]; then mv "$tree-logs/probe-additions.json" "$tree-logs/probe-additions.prev.json"; fi
-      base=$(git merge-base HEAD main)
+      tip=$(git rev-parse --verify HEAD) || exit 1
+      base=$(git merge-base "$tip" main) || exit 1
       # The whole digest goes to a file the reviewer reads; stdout (which also reaches whoever starts the review)
       # carries only the slice's identity and the gate verdict.
       {
-      echo "branch $(git symbolic-ref --short HEAD)  base $(git rev-parse --short "$base")  tip $(git rev-parse --short HEAD)"
+      echo "branch $(git symbolic-ref --short HEAD)  base $(git rev-parse --short "$base")  tip $(git rev-parse --short "$tip")"
       echo "porcelain: $(git status --porcelain | wc -l | tr -d ' ') entr(ies)"
-      git log --format='%h %s' "$base..HEAD"
+      git log --format='%h %s' "$base..$tip"
       echo "--- diff --stat main...HEAD (first 40 files)"
-      git diff --stat=160 "$base..HEAD" | awk -v n="$(git diff --name-only "$base..HEAD" | wc -l | tr -d ' ')" 'NR<=40 || /files? changed/{print} END{if(n>40) print " … " n-40 " more file(s): git diff --stat"}' 
+      git diff --stat=160 "$base..$tip" | awk -v n="$(git diff --name-only "$base..$tip" | wc -l | tr -d ' ')" 'NR<=40 || /files? changed/{print} END{if(n>40) print " … " n-40 " more file(s): git diff --stat"}'
       echo "--- decisions lines added"
-      git diff "$base..HEAD" -- docs/decisions.md | grep '^+[^+]' || echo "(none)"
+      git diff "$base..$tip" -- docs/decisions.md | grep '^+[^+]' || echo "(none)"
       if [ -f "$tree-logs/repro.txt" ] || [ -f "$tree-logs/repro-verdict.txt" ]; then
         echo "--- reproduce step of this kind: bug line ($tree-logs/repro-verdict.txt, $tree-logs/repro.txt)"
         cat "$tree-logs/repro-verdict.txt" 2>/dev/null
@@ -37,11 +38,11 @@ states:
         echo "(a verdict starting untestable: is the worker's reason no test can hold this symptom: judge whether it stands, a FIXES item when it does not; a skipped: verdict means the branch changed source before this step existed)"
       fi
       export HXQ_BIN="$tree/bin/apq.js"
-      echo "--- changed by meaning (hxq changed $base..HEAD; full: $logs/changed.txt)"
-      hxq changed "$base..HEAD" > "$logs/changed.txt" 2>&1 || echo "(hxq changed exited $?)"
+      echo "--- changed by meaning (hxq changed $base..$tip; full: $logs/changed.txt)"
+      hxq changed "$base..$tip" > "$logs/changed.txt" 2>&1 || echo "(hxq changed exited $?)"
       # layout / imports / renamed files collapse into counts and move groups; others keep 12 detail lines
       awk -f "$WF_PROJECT_ROOT/.claude/workflows/lib/changed-compact.awk" "$logs/changed.txt"
-      names=$(hxq changed "$base..HEAD" --names 2>/dev/null)
+      names=$(hxq changed "$base..$tip" --names 2>/dev/null)
       if [ -n "$names" ]; then
         echo "--- who mentions each changed declaration (files, hits; full: $logs/mentions.txt)"
         hxq mentions $names -- src test tools/src --flat --limit 1000000 > "$logs/mentions.txt" 2>&1
@@ -50,12 +51,12 @@ states:
           function flush(i,l){if(name=="")return;l=sprintf("  %s: %d file(s)",name,n);for(i=1;i<=n&&i<=8;i++)l=l sprintf("%s %s (%d)",i==1?"":",",order[i],hits[order[i]]);if(n>8)l=l sprintf(", +%d more",n-8);print l}
           END{flush()}' "$logs/mentions.txt" | cut -c1-240
       fi
-      touched=$(git diff --name-only "$base..HEAD" -- '*.hx')
+      touched=$(git diff --name-only "$base..$tip" -- '*.hx')
       if [ -n "$touched" ]; then
         echo "--- clones the slice introduced: an end within ~10 lines of a changed hunk (all clones: $logs/clones.txt)"
         hxq lint src test tools/src --rule duplicate-code --rule duplicate-code-renamed --no-oracle --flat --all --full > "$logs/clones.txt" 2>&1
         # Changed line ranges on the tip side, one `file start end` per hunk.
-        git diff -U0 "$base..HEAD" -- '*.hx' | awk '/^\+\+\+ b\//{f=substr($0,7)} /^@@/{split($3,a,","); s=substr(a[1],2)+0; n=(a[2]==""?1:a[2]+0); if(n>0) print f, s, s+n-1}' > "$logs/hunks.txt"
+        git diff -U0 "$base..$tip" -- '*.hx' | awk '/^\+\+\+ b\//{f=substr($0,7)} /^@@/{split($3,a,","); s=substr(a[1],2)+0; n=(a[2]==""?1:a[2]+0); if(n>0) print f, s, s+n-1}' > "$logs/hunks.txt"
         awk 'NR==FNR{h[NR]=$0; hn=NR; next}
           function near(file,line,  i,p){for(i=1;i<=hn;i++){split(h[i],p," "); if(p[1]==file && line+10>=p[2] && line<=p[3]) return 1} return 0}
           /^apq lint/{next}
@@ -68,14 +69,18 @@ states:
       cat "$logs/baseline-table.txt" 2>/dev/null || echo "(missing)"
       echo "--- gate table ($logs/table.txt; logs beside it)"
       cat "$logs/table.txt" 2>/dev/null || echo "(missing — the gate never ran)"
-      } > "$logs/review-digest.txt" 2>&1
+      } > "$logs/review-digest.txt" 2>&1 || exit 1
+      printf '%s\n' "$tip"
       head -n 3 "$logs/review-digest.txt"
       tail -n 1 "$logs/table.txt" 2>/dev/null || echo "(gate table missing — the gate never ran)"
       echo "digest: $logs/review-digest.txt ($(wc -l < "$logs/review-digest.txt" | tr -d ' ') lines)"
     timeout: 600000
     max_output: 49152
+    context_set:
+      review_tip: "{{stdout_lines.0}}"
     on_success: read
-    on_error: read
+    on_error: write_failed
+    on_timeout: write_failed
 
   read:
     prompt: |-
@@ -106,26 +111,27 @@ states:
       Add no synthetic load (no CPU burners): other slices' gates share this machine.
       When the report holds a `moved files` section (the files the slice's writer or config change formats otherwise than the base engine; the gate's `fmt` row refused the slice until each was named), check each entry's reason against the diff: a file moved with no change that explains it, or a reason that says only "formatting", is a FIXES finding.
       When the report holds a `reach exempt` section (functions the gate's `reach` row found no test, arm or pinned caller for, and the worker opted out), check each reason against the code: a function that holds a branch or a decision, or a reason that says only "trivial" or "covered elsewhere" without naming the caller, is a FIXES finding: it needs a pin.
-      CLAUDE.md is already in your context (do not open it). When the diff touches it (`rtk proxy git diff <base>..HEAD -- CLAUDE.md`),
+      CLAUDE.md is already in your context (do not open it). When the diff touches it (`git diff <base>..HEAD -- CLAUDE.md` in Codex,
+      `rtk proxy git diff <base>..HEAD -- CLAUDE.md` in Claude),
       classify each hunk as move, cut, stale fix or RULE CHANGE and check the hunks match the reason the worker's report gives
       (`touches_add`); a RULE CHANGE — a rule or invariant added, dropped or reworded in meaning — without the user's quote in the
       queue line's text is a FIXES finding, and so is a hunk the reason does not cover. Read: the principles ({{project_root}}/.claude/workflows/lib/principles.md, whole)
-      and this slice's task in {{project_root}}/.claude/batch/queue.yaml (`awk '/^  - id: <ID>$/{f=1;print;next} f&&/^  - /{exit} f' …`) (your cwd is the worktree, where .claude/batch does not exist); the worker's report (your brief) — when it is
+      and this slice's task (`rg -UP '^  - id: <ID>$(?:\n(?!  - ).*)*' "{{project_root}}/.claude/batch/queue.yaml"`); the worker's report (your brief) — when it is
       only a one-line DONE, read {{context.cwd}}-logs/report.md and {{context.cwd}}-logs/handoff.md (its "least sure"
       claims are where to push first).
       The digest (`hxq changed`) decides what you read: files marked `layout` / `imports` / `renamed` — do NOT
       read them (the gate and the digest prove them); for `declarations` / `new` / `text` read ONLY the listed
-      declarations (`hxq show <file> --select '<address>'`, `HXQ_BIN={{context.cwd}}/bin/apq.js`) and, where a change
-      can affect a caller, the callers the mentions list names. Never `git diff` on .hx (a non-.hx file — json, md, yaml — may be diffed, verbatim with `rtk proxy git diff`).
+      declarations (`hxq show <file> --select '<address>'`) and, where a change can affect a caller, the callers the
+      mentions list names. For verbatim diffs of non-.hx files, use `git diff` in Codex and `rtk proxy git diff` in Claude.
       Tokens: a `transition` reply IS the next prompt — never call `status` after it; never `cat`/`tail` a whole log —
       `grep -m 20` what you look for.
       Behaviour parity, when the slice touches src/anyparse/query/cli or any command: run
-      `node {{project_root}}/bin/dev.js parity <base-sha> {{context.cwd}}/bin/apq.js --out {{context.cwd}}-logs/parity`
+      `node bin/dev.js parity <base-sha> {{context.cwd}}/bin/apq.js --out {{context.cwd}}-logs/parity`
       (it builds/caches the base engine itself; `dev base-engine <sha>` alone gives you a base apq.js for your own probes).
       Quote its last line; each DIFF block is either the slice's named intended change or a finding. Never hand-write a
       parity script or rebuild a base engine from `git archive`.
       Probe kits: for each area under {{project_root}}/test/probes/ the slice touches (`ls` it), run
-      `node {{project_root}}/bin/dev.js probe {{context.cwd}}/test/probes/<area>/kit.json --engine {{context.cwd}}/bin/apq.js --compile`
+      `node bin/dev.js probe {{context.cwd}}/test/probes/<area>/kit.json --engine {{context.cwd}}/bin/apq.js --compile`
       (the WORKTREE's kit — main's misses the rows this slice added) BEFORE
       writing probes of your own; quote its last line. A deviating row is a finding unless it is the slice's intended
       change; a moved known-defect row is checked fixed (exit 0, compiles) not merely changed. Probes you still need: a row showing THIS slice's change (base wrong, tip right) when your verdict is FIXES anyway → a fix-list item `add kit row <invocation> to test/probes/<area>, fixture <path>` (the worker records it with `dev probe <area> --record`); every other row → {{context.cwd}}-logs/probe-additions.json, a kit-shaped JSON document `{"area": "<test/probes area, optional>", "invocations": [{"name", "argv", "note", "files"?, "stdin"?, "expect"?}]}` — `note` says what the row shows and what the tip answers wrongly (shape: docs/testing.md § "Review probe kits"; fixtures under {{context.cwd}}-logs/review-probe). An earlier round's rows, when {{context.cwd}}-logs/probe-additions.prev.json exists: re-run each on this tip; copy into probe-additions.json only those that still deviate.
@@ -203,13 +209,34 @@ states:
     type: exec
     # Subagents may not Write report files (the harness refuses); the text lives in the session, the engine files it.
     command: |-
-      logs="$(pwd -P)-logs"; mkdir -p "$logs"; printf '%s\n' "$REVIEW_TEXT" > "$logs/review.md"; case "$REVIEW_LESSONS" in ''|*context.review_lessons*) ;; *) printf '%s\n' "$REVIEW_LESSONS" > "$logs/review-lessons.json";; esac; echo "wrote $logs/review.md"
+      head=$(git rev-parse --verify HEAD) || exit 1
+      [ "$head" = "$REVIEW_TIP" ] || { echo "review tip is missing or HEAD changed during review" >&2; exit 1; }
+      [ -n "$REVIEW_TEXT" ] || { echo "submit the complete review_text" >&2; exit 1; }
+      logs="$(pwd -P)-logs"
+      mkdir -p "$logs" || exit 1
+      report="$logs/review.md"
+      [ ! -d "$report" ] || { echo "cannot publish review to directory $report" >&2; exit 1; }
+      tmp=$(mktemp "$logs/.review.XXXXXXXX") || exit 1
+      trap 'rm -f "$tmp"' EXIT
+      # The report and the tip are one checkpoint, so readers see the entire previous or current delivery.
+      printf '%s\n\n<!-- reviewed-tip %s -->\n' "$REVIEW_TEXT" "$REVIEW_TIP" > "$tmp" || exit 1
+      case "$REVIEW_LESSONS" in ''|*context.review_lessons*) ;; *) printf '%s\n' "$REVIEW_LESSONS" > "$logs/review-lessons.json" || exit 1;; esac
+      mv -f "$tmp" "$report" || exit 1
+      echo "wrote $report"
     env:
       REVIEW_LESSONS: "{{context.review_lessons}}"
       REVIEW_TEXT: "{{context.review_text}}"
+      REVIEW_TIP: "{{context.review_tip}}"
     timeout: 30000
     on_success: finish
-    on_error: finish
+    on_error: write_failed
+    on_timeout: write_failed
+
+  write_failed:
+    terminal: true
+    outcome: fail
+    prompt: |-
+      Review delivery failed for session {{session_id}} (exit {{exit_code}}): {{stderr}} {{stdout}}
 
   finish:
     terminal: true

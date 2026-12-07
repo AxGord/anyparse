@@ -2,7 +2,7 @@ name: slice-recon
 description: >-
   Read-only recon of one anyparse slice line (session cwd = its worktree), a child session of slice-pipeline:
   load [exec: the engine hands the facts dev recon-facts collected straight to the recon's prompt] → recon (one
-  agent writes <wt>-logs/recon.md; an update reads the previous one first) → check [exec: the file was rewritten
+  agent submits the text of <wt>-logs/recon.md; an update reads the previous one first) → check [exec: the file was rewritten
   this run, line 1 has its shape and `split_kind` matches the score] → done. The pipeline's recon_end reads the verdict
   from the file, its recon_split the split from this session's keys.
 initial: load
@@ -40,8 +40,7 @@ states:
       `hxq search` / `refs` / `mentions` / `owner`; a known line range of any other file → Read with offset+limit; project json (apq.json,
       arms, apqlint.json) → `apq get <file> <path>`. Never grep/sed/cat/head/tail a .hx or project json, never a whole-file Read of a .hx,
       never pipe hxq into head/grep (use `--limit N` / `--select`).
-      You are the RECON of anyparse slice {{context.slice}}, read-only: you write ONE file, {{context.wt}}-logs/recon.md,
-      and change nothing else — no tracked file, no queue, no build, gate or test run, no sub-agent. The only workflow
+      You are the RECON of anyparse slice {{context.slice}}, read-only: submit recon.md in your session and leave both trees clean — no tracked file, no queue, no build, gate or test run, no sub-agent. The only workflow
       calls you make are on THIS session ({{session_id}}). SCRATCH RULE: every probe file and every config you write
       goes under {{context.wt}}-logs/scratch/ by absolute path (it exists), never your start directory (the main
       checkout {{project_root}}) and never the worktree root; an `hxq fmt` probe gets its hxformat.json in
@@ -51,8 +50,8 @@ states:
       Every command runs in the FOREGROUND (`timeout` up to 600000), never `run_in_background`, never a Monitor; never
       end your turn while anything you started is alive. After your last line is delivered, answer ONLY a harness
       `[handback-send-enforce]` prompt with the plain-text line `DELIVERED {{context.slice}}`, never the report again.
-      Worktree {{context.wt}} is main at the slice base; every hxq runs as `HXQ_BIN={{project_root}}/bin/apq.js hxq …`
-      (owner / mentions / callers / refs / importers / show --select / source --select / ast).
+      Worktree {{context.wt}} is main at the slice base. Use plain `hxq` in Codex CLI, where the launcher sets HXQ_BIN.
+      In Claude, prefix hxq commands with `HXQ_BIN={{project_root}}/bin/apq.js`.
 
       The engine already collected these facts (`node bin/dev.js recon-facts`, also in {{context.wt}}-logs/facts.md).
       Do NOT re-collect them — the line text, whether each touches path exists, `hxq owner` of its owner, mention counts
@@ -72,7 +71,7 @@ states:
          fact. A claim you cannot check in seconds goes under `## unchecked` for the worker to verify first; a claim the
          line itself labels a hypothesis is not a premise. A writer output the line quotes as today's is not unchecked:
          write the line's input to a directory under {{context.wt}}-logs/scratch/ with an hxformat.json of the options it names, then run
-         `HXQ_BIN={{project_root}}/bin/apq.js hxq fmt <file>` twice, once as named and once with the knob the
+         `hxq fmt <file>` twice, once as named and once with the knob the
          line blames flipped; same output both times → `premise: fail — <knob> does not produce the quoted output`. `premise: fail` only for work already on main, a target that
          is gone, a claim the whole change stands on found false, a target the predecessor's commit message keeps, or a
          re-count past a limit the line sets (counted over the shapes the line targets, never every match); a side claim
@@ -82,7 +81,7 @@ states:
          (kept, a separate decision, "until <later slice>") is `premise: fail — <the sentence>`. A parity with the fork is
          a fact about today's code, never a reason (`CLAUDE.md` § References): report that the default exists and what
          flipping it costs; do not steer the worker to keep it.
-         A clause the line attributes to the user (`user decision` in English or in the user's own language,`user call`, a `Tn` taste call) is a premise: name the construct in one or two words and run `rg -n -i '<construct>' "$HOME/.claude/projects/$(printf %s "{{project_root}}" | tr / -)/memory/"` (the project memory directory) and `git log --oneline -i --grep '<construct>' -15`; compare VALUES, not topics. A later call or commit giving the construct another layout or value, or a `SUPERSEDED` beside the line's value, is `premise: fail — <that call or commit, quoted>`; no hit or agreeing hits → a `## premises` note `user decision <construct>: no later call`.
+         A clause the line attributes to the user (`user decision` in English or in the user's own language,`user call`, a `Tn` taste call) is a premise: name the construct in one or two words and use `rg -n -i '<construct>' <memory-directory>` and `git log --oneline -i --grep '<construct>' -15`. The memory directory is under `~/.claude/projects/<project>/memory/`, with each slash in {{project_root}} replaced by a dash for <project>. Compare VALUES, not topics. A later call or commit giving the construct another layout or value, or a `SUPERSEDED` beside the line's value, is `premise: fail — <that call or commit, quoted>`; no hit or agreeing hits → a `## premises` note `user decision <construct>: no later call`.
       2. The question the line answers: `hxq owner "<it>" src` in two phrasings (the facts hold the owner's); the files,
          owners and callers the change reaches, each as file:line.
       3. Score the WORK by {{project_root}}/.claude/workflows/lib/difficulty.md — the highest anchor that applies.
@@ -97,8 +96,7 @@ states:
       line green alone at its land, per difficulty.md). A split line that deletes a member or makes a parameter required names the
       `hxq callers <member> src tools/src` count you ran and, for each caller found that is not itself deleted, its
       callers one hop on; each caller falls in an earlier line's scope or gets its own line; a caller claim you did not
-      count goes under `## unchecked`. Write recon.md with the Write tool at that absolute path: a Bash heredoc naming a .hx file is
-      refused by the hxq gate hook, and a relative path after `cd` lands in the worktree.
+      count goes under `## unchecked`. Submit the whole report as recon_text in your written transition. The engine files it under the slice logs.
       4. The split goes to the workflow by context key, never by a parent turn: `split_kind` = `none` below score 9; at 9 or
          more `mechanical` when every proposed line is a cut difficulty.md already rules (sweep, migration, independent) and
          you can write each line whole now, else `design` (a stronger splitter agent then makes the lines). For `mechanical`
@@ -108,10 +106,22 @@ states:
          other: name each in the new line's `after:` when the order matters, else in its text; and copy every user quote
          («…») of the line's text verbatim into each new text. The engine refuses the whole list on any miss and hands
          it to a splitter.
-      Then ONE `transition` `written` on session {{session_id}} with `set: {split_kind: "<none|mechanical|design>"}` (for
+      Then ONE `transition` `written` on session {{session_id}} with `set: {recon_text: "<the complete report>", split_kind: "<none|mechanical|design>"}` (for
       `mechanical` also `split_lines: [<the lines>]` in the same `set`).
     transitions:
-      written: check
+      written: file_report
+
+  file_report:
+    station: false
+    type: exec
+    command: |-
+      [ -n "$REPORT" ] || { echo "submit the complete recon_text"; exit 1; }
+      printf '%s\n' "$REPORT" > "$WT-logs/recon.md.tmp" && mv "$WT-logs/recon.md.tmp" "$WT-logs/recon.md"
+    env:
+      REPORT: "{{context.recon_text}}"
+      WT: "{{context.wt}}"
+    on_success: check
+    on_error: redo
 
   check:
     station: false
@@ -119,7 +129,7 @@ states:
     # The file must be this run's: a recon.md older than this run's facts.md is the previous recon, not a new one.
     command: |-
       f="$WT-logs/recon.md"
-      [ -s "$f" ] || { echo "no $f: write it with the Write tool at that absolute path"; exit 30; }
+      [ -s "$f" ] || { echo "no $f: submit it as recon_text"; exit 30; }
       [ "$f" -nt "$WT-logs/facts.md" ] || { echo "$f is older than this run's facts.md: rewrite it whole"; exit 31; }
       h=$(head -1 "$f")
       printf '%s\n' "$h" | grep -q -E '^score: [0-9]+ premise: (ok|fail)' || { echo "line 1 of $f is not 'score: N premise: ok|fail …': $h"; exit 32; }
@@ -166,10 +176,10 @@ states:
     on_exhausted: failed
     prompt: |-
       check refused recon.md: {{stdout}}
-      Fix {{context.wt}}-logs/recon.md, or the keys of the set, as the recon step says, then ONE `transition` `written`
-      with `set: {split_kind: …}` (and `split_lines` for a mechanical split).
+      Correct the report or split fields as the recon step says, then ONE `transition` `written`
+      with `set: {recon_text: "<the complete report>", split_kind: …}` (and `split_lines` for a mechanical split).
     transitions:
-      written: check
+      written: file_report
 
   done:
     terminal: true

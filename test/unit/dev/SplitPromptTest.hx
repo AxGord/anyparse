@@ -15,13 +15,13 @@ import sys.io.File;
 	private static final QUOTES: String = '«cut it»';
 
 	@:pin('guard')
-	public function testThePromptCarriesTheStdoutOnceAndNamesTheRefusalFile(): Void {
+	public function testThePromptNamesTheRefusalFileWithoutExecStdout(): Void {
 		final text: String = File.getContent(PIPELINE);
-		final from: Int = text.indexOf('prompt: &split_prompt');
-		final to: Int = text.indexOf('transitions:', from);
-		Assert.isTrue(from >= 0 && to > from, 'the split_prompt anchor is in the pipeline');
+		final from: Int = text.indexOf('split_brief: |-');
+		final to: Int = text.indexOf('on_success:', from);
+		Assert.isTrue(from >= 0 && to > from, 'the splitter brief is in the pipeline');
 		final prompt: String = text.substring(from, to);
-		Assert.equals(1, prompt.split('{{stdout}}').length - 1);
+		Assert.equals(-1, prompt.indexOf('{{stdout}}'));
 		Assert.stringContains('{{context.wt}}-logs/${refusalName()}', prompt);
 	}
 

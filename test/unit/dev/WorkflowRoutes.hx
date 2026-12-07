@@ -180,7 +180,7 @@ typedef WorkflowState = {
 		var inside: Bool = false;
 		for (line in state.text.split('\n')) {
 			if (!inside) {
-				inside = line == '    $key: |-';
+				inside = line == '    $key: |-' || (line.startsWith('    $key: &') && line.endsWith(' |-'));
 				continue;
 			}
 			if (line.trim() != '' && !line.startsWith(indent)) break;
