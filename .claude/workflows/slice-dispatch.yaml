@@ -106,4 +106,5 @@ states:
       and why, and why the remaining `[ ]` lines were not admitted (the pick's per-line reasons above:
       after:, ⏸, overlap with a `[>]` line no one of ours runs, parent-run, pause). Then `done`.
     transitions:
+      refill: pick
       done: finish
