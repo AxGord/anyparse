@@ -16,6 +16,7 @@ dump/
 .claude/*
 !.claude/workflows/
 .claude/workflows/settings.local.json
+.claude/workflows/settings.local.yaml
 .claude/workflows/lib/recon-arm
 bin/parse-prof-cpp/
 bin/hxcpp-portability/
