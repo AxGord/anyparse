@@ -18553,17 +18553,18 @@
 		{
 			"name": "M-SELECT-QUOTED-NAME",
 			"type": "anyparse.query.Selector",
-			"method": "parse",
-			"find": "if (quoted.match(prefix))",
-			"replace": "if (false)",
-			"note": "the quoted name takes the bare path and its arrow and comparison split into selector steps"
+			"method": "toSegment",
+			"find": "new SelectorSegment(kind, decodeName(name), descendant)",
+			"replace": "new SelectorSegment(kind, null, descendant)",
+			"note": "the parsed quoted name is discarded, so it cannot distinguish matching node names"
 		},
 		{
 			"name": "M-SELECT-QUOTED-PATH",
 			"type": "anyparse.query.Selector",
-			"method": "afterQuotedName",
-			"force": "source.length",
-			"note": "the quoted name consumes the remainder of the path, dropping its child step"
+			"method": "parse",
+			"find": "case Child(part): toSegment(part, false, source);",
+			"replace": "case Child(part): toSegment(part, true, source);",
+			"note": "a direct child after a quoted segment also matches a grandchild"
 		},
 		{
 			"name": "M-SELECT-QUOTED-HINT",
@@ -18612,6 +18613,22 @@
 			"find": "SourceText.startsItsLine(source, offset) ? SourceText.spaceEndFrom(source, offset) : offset",
 			"replace": "SourceText.spaceEndFrom(source, offset)",
 			"note": "a position between two tokens of a line snaps forward as if it were indentation"
+		},
+		{
+			"name": "M-SELECT-FIRST-COLON",
+			"type": "anyparse.query.Selector",
+			"method": "toSegment",
+			"find": "case Colon(value): new SelectorSegment(value.kind, value.name, descendant);",
+			"replace": "case Colon(value): new SelectorSegment(value.kind, null, descendant);",
+			"note": "the colon-form name is discarded, including any later colons"
+		},
+		{
+			"name": "M-SELECT-MISSING-KIND-TYPE",
+			"type": "anyparse.query.Selector",
+			"method": "toSegment",
+			"find": "case MissingKind(segment): throw 'selector: missing kind in \"$segment\"';",
+			"replace": "case MissingKind(segment): throw new Exception('selector: missing kind in \"$segment\"');",
+			"note": "a missing kind throws an Exception instead of the legacy String"
 		}
 	]
 }

@@ -277,6 +277,55 @@ class ApqSelectorTest extends Test {
 		Assert.equals('inner', r[0].name);
 	}
 
+	@:pin('control')
+	@:killer('M-SELECT-FIRST-COLON')
+	public function testSelectorPlainFormPrecedence(): Void {
+		final parsed: Selector = Selector.parse('\tKind with spaces : one: two \r>> Bare multi word > Last');
+		Assert.equals(3, parsed.segments.length);
+		Assert.equals('Kind with spaces', parsed.segments[0].kind);
+		Assert.equals('one: two', parsed.segments[0].name);
+		Assert.isFalse(parsed.segments[0].descendant);
+		Assert.equals('Bare', parsed.segments[1].kind);
+		Assert.equals('multi word', parsed.segments[1].name);
+		Assert.isTrue(parsed.segments[1].descendant);
+		Assert.equals('Last', parsed.segments[2].kind);
+		Assert.isNull(parsed.segments[2].name);
+		Assert.isFalse(parsed.segments[2].descendant);
+		Assert.equals('="quoted"', Selector.parse('Kind ="quoted"').segments[0].name);
+		Assert.equals('\\q', Selector.parse('Kind="\\q"').segments[0].name);
+		Assert.equals('\uFEFFKind', Selector.parse('\uFEFFKind').segments[0].kind);
+	}
+
+	@:pin('control')
+	@:killer('M-SELECT-MISSING-KIND-TYPE')
+	public function testSelectorDiagnosticCompatibility(): Void {
+		final hint: String = 'use Kind="value" for a name containing >';
+		final lineSeparator: String = 'A="x"${String.fromCharCode(0x2028)}';
+		final cases: Array<{ source: String, message: String, raw: Bool }> = [
+			{ source: '', message: 'selector: empty segment in ""; $hint', raw: false },
+			{ source: ' \t \r\n', message: 'selector: empty segment in " \t \r\n"; $hint', raw: false },
+			{ source: 'A>>>B', message: 'selector: empty segment in "A>>>B"; $hint', raw: false },
+			{ source: 'A > > B', message: 'selector: empty segment in "A > > B"; $hint', raw: false },
+			{ source: 'A >> \t', message: 'selector: empty segment in "A >> \t"; $hint', raw: false },
+			{ source: 'A> :  second  >', message: 'selector: missing kind in ":  second"', raw: true },
+			{ source: ' A \t: \r >> >', message: 'selector: missing name after colon in "A \t:"; $hint', raw: false },
+			{ source: 'A="a>b', message: 'selector: unterminated quoted name in "A="a>b"', raw: false },
+			{ source: 'A="a\nb"', message: 'selector: unterminated quoted name in "A="a\nb""', raw: false },
+			{ source: 'A="b" junk >>', message: 'selector: expected a combinator after the quoted name in "A="b" junk >>"', raw: false },
+			{ source: lineSeparator, message: 'selector: expected a combinator after the quoted name in "$lineSeparator"', raw: false }
+		];
+		for (fixture in cases) try {
+			final segmentCount: Int = Selector.parse(fixture.source).segments.length;
+			Assert.fail('expected a rejected selector, got $segmentCount segments');
+		} catch (exception: String) {
+			Assert.isTrue(fixture.raw, fixture.source);
+			Assert.equals(fixture.message, exception);
+		} catch (exception: haxe.Exception) {
+			Assert.isFalse(fixture.raw, fixture.source);
+			Assert.equals(fixture.message, exception.message);
+		}
+	}
+
 	private function mkFinalTree(): QueryNode {
 		// module > [ FinalDecl > ClassForm(Widget) > [FinalModifiedMember(compute), FnMember(plain)],
 		//           ClassDecl(Plain) ]
