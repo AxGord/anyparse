@@ -8,8 +8,8 @@ extends: curator
 model_table:
   stages:
     execute:
-      - { upto: 10, model: sonnet, effort: medium }
+      1-10: sonnet medium
     judge:
-      - { upto: 10, model: opus, effort: high }
+      1-10: opus high
     verify:
-      - { upto: 10, model: opus, effort: high }
+      1-10: opus high

@@ -13,27 +13,27 @@ max_transitions: 160
 model_table:
   stages:
     recon:
-      - { upto: 10, model: opus, effort: medium }
+      1-10: opus medium
     split:
-      - { upto: 10, model: opus, effort: high }
+      1-10: opus high
     review:
-      - { upto: 3, model: opus, effort: high }
-      - { upto: 6, model: opus, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-3: opus high
+      4-6: opus high
+      7-10: opus high
     review_verify:
-      - { upto: 10, model: opus, effort: high }
+      1-10: opus high
     plan:
-      - { upto: 3, model: opus, effort: high }
-      - { upto: 6, model: opus, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-3: opus high
+      4-6: opus high
+      7-10: opus high
     execute:
-      - { upto: 3, model: opus, effort: high }
-      - { upto: 6, model: opus, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-3: opus high
+      4-6: opus high
+      7-10: opus high
     fix:
-      - { upto: 3, model: opus, effort: high }
-      - { upto: 6, model: opus, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-3: opus high
+      4-6: opus high
+      7-10: opus high
 
 # The slice's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call, which the
 # dispatcher copies; its rules are the plugin's driver agent (agents/driver.md).

@@ -15,14 +15,14 @@ model_table:
   stages:
     # `execute` is required by the loader; here it only sets the fallback `model` / `effort` (a line without a difficulty).
     execute:
-      - { upto: 6, model: sonnet, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-6: sonnet high
+      7-10: opus high
     investigate:
-      - { upto: 6, model: sonnet, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-6: sonnet high
+      7-10: opus high
     verify:
-      - { upto: 3, model: sonnet, effort: high }
-      - { upto: 10, model: opus, effort: high }
+      1-3: sonnet high
+      4-10: opus high
 
 # The line's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call.
 driver:
