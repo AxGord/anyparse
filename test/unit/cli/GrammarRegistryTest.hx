@@ -3,6 +3,7 @@ package unit.cli;
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.grammar.json.JsonQueryPlugin;
 import anyparse.grammar.mermaid.MermaidQueryPlugin;
+import anyparse.grammar.shell.ShellQueryPlugin;
 import anyparse.query.cli.CliArgs;
 import anyparse.query.merge.StructuralMerge.MergeShape;
 
@@ -20,6 +21,7 @@ import anyparse.query.merge.StructuralMerge.MergeShape;
 			HaxeQueryPlugin.LANG,
 			JsonQueryPlugin.LANG,
 			MermaidQueryPlugin.LANG,
+			ShellQueryPlugin.LANG,
 			StubQueryPlugin.LANG
 		], CliArgs.grammars().map(entry -> entry.lang));
 	}

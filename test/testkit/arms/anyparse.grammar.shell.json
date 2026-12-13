@@ -1,0 +1,41 @@
+{
+	"$comment": [
+		"Mutation arms cutting the types of package anyparse.grammar.shell. Format and rules: docs/testing.md, Declared arms."
+	],
+	"arms": [
+		{
+			"name": "M-SHELL-WORD-WRITER-DROPS-TAIL",
+			"type": "anyparse.grammar.shell.ShellWordWriter",
+			"method": "write",
+			"find": "part(word.first) + word.rest.map(part).join('')",
+			"replace": "part(word.first)",
+			"note": "the writer omits adjacent parts after the first"
+		},
+		{
+			"name": "M-SHELL-WORD-PROJECTION-DROPS-PARTS",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "parseFile",
+			"find": "ShellWordQueryWalker.walk(source, false)",
+			"replace": "[]",
+			"note": "the query projection loses the word parts"
+		},
+		{
+			"name": "M-SHELL-DOUBLE-DEFAULT-USES-UNQUOTED-RULES",
+			"type": "anyparse.grammar.shell.ShellDoubleParameter",
+			"method": "start",
+			"kind": "FinalField",
+			"find": "start: ShellDoubleParameterStart",
+			"replace": "start: ShellSimpleParameter",
+			"note": "the double quote cannot select its value operand grammar at a braced expansion"
+		},
+		{
+			"name": "M-SHELL-ESCAPED-BACKTICK-LOSES-NESTING",
+			"type": "anyparse.grammar.shell.ShellBacktickPart",
+			"method": "NestedBacktick",
+			"kind": "ParamCtor",
+			"find": "@:lead('\\\\`')",
+			"replace": "@:lead('\\\\~')",
+			"note": "the escaped inner opening delimiter is parsed as an escape leaf"
+		}
+	]
+}

@@ -881,19 +881,38 @@ final class StarFieldLowering {
 	 * separator between items.
 	 */
 	private static function lowerStarNoSepBranch(
-		leadText: String, trailText: String, elemCT: ComplexType, elemCall: Expr, closeNotNextExpr: Expr, ctorCall: Expr
+		leadText: String, trailText: String, elemCT: ComplexType, elemCall: Expr, closeNotNextExpr: Expr, ctorCall: Expr, recoverEof: Bool
 	): Expr {
+		// A declared closer can be missing or partly typed at EOF in a spanned parse.
+		// A partial closer must stop the element loop before the element parser sees it.
+		final atPartialClose: Expr = !recoverEof || trailText.length == 1
+			? macro false
+			: macro (
+				ctx.input.length - ctx.pos < $v{trailText.length}
+				&& StringTools.startsWith($v{trailText}, ctx.input.substring(ctx.pos, ctx.input.length))
+			);
+		final close: Expr = recoverEof
+			? macro {
+				if (!matchLit(ctx, $v{trailText})) {
+					if (ctx.pos != ctx.input.length && !$atPartialClose) throw anyparse.runtime.ParseError.backtrack;
+					ctx.pos = ctx.input.length;
+					ctx.errors.push(new anyparse.runtime.ParseError(
+						new anyparse.runtime.Span(ctx.pos, ctx.pos), 'missing closing delimiter', $v{trailText}
+					));
+				}
+			}
+			: macro expectLit(ctx, $v{trailText});
 		return macro {
 			skipWs(ctx);
 			expectLit(ctx, $v{leadText});
 			final _items: Array<$elemCT> = [];
 			skipWs(ctx);
-			while ($closeNotNextExpr) {
+			while ($closeNotNextExpr && !$atPartialClose) {
 				_items.push($elemCall);
 				skipWs(ctx);
 			}
 			skipWs(ctx);
-			expectLit(ctx, $v{trailText});
+			$close;
 			return $ctorCall;
 		};
 	}

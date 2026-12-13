@@ -4667,6 +4667,22 @@
 			"find": "return !letterOrDigit;",
 			"replace": "return true;",
 			"note": "an escaped letter or digit the reader does not know reads as that literal character instead of refusing the pattern"
+		},
+		{
+			"name": "M-SHELL-WORD-EOF-RECOVERY-OFF",
+			"type": "anyparse.macro.Lowering",
+			"method": "lowerStarBranch",
+			"find": "_ctx.spans && branch.hasMeta(':recoverEof')",
+			"replace": "false",
+			"note": "an unfinished delimited word part fails instead of keeping a span and diagnostic"
+		},
+		{
+			"name": "M-SHELL-WORD-TRAILING-INPUT",
+			"type": "anyparse.macro.Codegen",
+			"method": "checkedParse",
+			"find": "ctx.pos != ctx.input.length",
+			"replace": "false",
+			"note": "a parsed word accepts unconsumed separators and trailing words"
 		}
 	]
 }

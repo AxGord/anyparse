@@ -1244,6 +1244,7 @@ class Lowering {
 			? macro ctx.pos >= ctx.input.length || ctx.input.charCodeAt(ctx.pos) == $v{closeCharCode}
 			: macro ctx.pos >= ctx.input.length || peekLit(ctx, $v{trailText});
 		final ctorCall: Expr = { expr: ECall(ctorRef, [macro _items]), pos: Context.currentPos() };
+		final recoverEof: Bool = _ctx.spans && branch.hasMeta(':recoverEof');
 		// Trivia-mode @:trivia Star in an enum branch (e.g. HxStatement.BlockStmt
 		// marks its stmts Star via the branch-level @:trivia meta propagated to
 		// the Star by TriviaAnalysis). Replace the plain element-push loop with
@@ -1258,7 +1259,7 @@ class Lowering {
 		// just-pushed element.
 		if (_ctx.trivia && starNode.annotations[AnnotationKeys.TRIVIA_STAR_COLLECTS] == true)
 			return lowerTriviaStarBranch(branch, ctorRef, leadText, trailText, sepText, elemCT, elemCall, closeNextOrEofExpr);
-		if (sepText == null) return lowerStarNoSepBranch(leadText, trailText, elemCT, elemCall, closeNotNextExpr, ctorCall);
+		if (sepText == null) return lowerStarNoSepBranch(leadText, trailText, elemCT, elemCall, closeNotNextExpr, ctorCall, recoverEof);
 		final sepCharCode: Int = sepText.charCodeAt(0);
 		// Opt-in (@:sepAlt) variant: a close-driven loop that accepts
 		// either separator between elements, waived only for a prior
