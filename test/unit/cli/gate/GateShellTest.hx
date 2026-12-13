@@ -1,7 +1,5 @@
 package unit.cli.gate;
 
-import anyparse.query.cli.gate.GateShell;
-
 /** Each fixture compares every statement and stage, including the evidence kept outside the words. */
 @:nullSafety(Strict) class GateShellTest extends Test {
 

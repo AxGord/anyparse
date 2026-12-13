@@ -1,7 +1,5 @@
 package anyparse.query.cli.gate;
 
-import anyparse.query.cli.gate.GateShell.HookCommand;
-import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 

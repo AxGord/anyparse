@@ -1,13 +1,9 @@
 package unit.cli.gate;
 
-import anyparse.query.FileIdentity;
-import anyparse.query.cli.gate.GatePaths;
-import anyparse.query.cli.gate.GateShell.HookCommand;
 import anyparse.util.Compare;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
-import unit.cli.CliFixture;
 
 @:nullSafety(Strict) class GatePathsTest extends Test {
 

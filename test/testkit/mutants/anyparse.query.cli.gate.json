@@ -1,0 +1,55 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.query.cli.gate. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"member": "parseSearch",
+			"operator": "boundary-flip",
+			"site": "Lt:1",
+			"hash": "40bd835e35016c24586a5e82b5ed4eda",
+			"reason": "The long option token starts with two dashes, so its first equals sign cannot be at index zero."
+		},
+		{
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"member": "parseSearch",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "5efcb394b0a6eb16ba664121799617ce",
+			"reason": "This token starts with two dashes, so an equals sign can only occur at a strictly positive index."
+		},
+		{
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"member": "parseSearch",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "2fd21edca55ce94eb62903136de7055f",
+			"reason": "The long value option table omits color, so the membership check already rejects it."
+		},
+		{
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"member": "searchReach",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "0846c2a94e885f3ba4019f90e632f20d",
+			"reason": "An implicit dot resolves to the working directory. With recursion off the directory branch never contributes any reach."
+		},
+		{
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"member": "parseShortSearch",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "a3283e3acd20561c57030d720d9dfc32",
+			"reason": "Ripgrep starts recursive, so setting recursion again for its uppercase flag cannot change the search specification."
+		},
+		{
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"member": "applyShortSearchOption",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "9fcfc5cd7fb8517cdb28e0081517001e",
+			"reason": "Only the ripgrep short value table contains g, t, or T, so the switch has no matching case for other tools."
+		}
+	]
+}

@@ -514,6 +514,366 @@
 			"find": "if (!FileSystem.isDirectory(directory)) return;",
 			"replace": "if (false) return;",
 			"note": "A failed cd keeps the last observed cwd."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-ACCUMULATE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseSearch",
+			"find": "patternGiven = applyLongSearchOption(spec, name, value) || patternGiven;",
+			"replace": "patternGiven = applyLongSearchOption(spec, name, value);",
+			"note": "A later long option preserves an earlier explicit pattern."
+		},
+		{
+			"name": "M-GATE-SEARCH-SHORT-ACCUMULATE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseSearch",
+			"find": "patternGiven = parsed.patternGiven || patternGiven;",
+			"replace": "patternGiven = parsed.patternGiven;",
+			"note": "A later short flag preserves an earlier explicit pattern."
+		},
+		{
+			"name": "M-GATE-SEARCH-TERMINATOR",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseSearch",
+			"find": "for (rest in args.slice(i)) positional.push(rest);",
+			"replace": "{}",
+			"note": "Options end at the terminator and subsequent tokens are operands."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXPLICIT-SHORT-FILE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyShortSearchOption",
+			"find": "name == 'e' || name == 'f'",
+			"replace": "name == 'e'",
+			"note": "A short pattern-file option consumes the pattern slot."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXPLICIT-LONG-FILE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "name == 'file' || name == 'regexp' || name == 'files'",
+			"replace": "name == 'regexp' || name == 'files'",
+			"note": "A long pattern-file option consumes the pattern slot."
+		},
+		{
+			"name": "M-GATE-SEARCH-ATTACHED-SHORT",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseShortSearch",
+			"find": "k + 1 < arg.length ? arg.substr(k + 1) : args[next++] ?? ''",
+			"replace": "args[next++] ?? ''",
+			"note": "A clustered value option can read the rest of its token."
+		},
+		{
+			"name": "M-GATE-SEARCH-SHORT-RECURSIVE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseShortSearch",
+			"find": "if (!rg && (ch == 'r' || ch == 'R')) spec.recursive = true;",
+			"replace": "{}",
+			"note": "Recursive grep flags enable directory traversal."
+		},
+		{
+			"name": "M-GATE-SEARCH-SHORT-HIDDEN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseShortSearch",
+			"find": "if (rg && ch == 'u') spec.hidden = true;",
+			"replace": "{}",
+			"note": "An unrestricted ripgrep flag includes hidden paths."
+		},
+		{
+			"name": "M-GATE-SEARCH-PATHSPEC-MAGIC",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "collectSearchOperands",
+			"find": "else if (!operand.startsWith(':'))",
+			"replace": "else",
+			"note": "Unrecognized pathspec magic contributes no literal operand."
+		},
+		{
+			"name": "M-GATE-SEARCH-PATHSPEC-EXCLUDE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "collectSearchOperands",
+			"find": "spec.excludes.push(exclusion.matched(1));",
+			"replace": "{}",
+			"note": "Git pathspec exclusions contribute filename filters."
+		},
+		{
+			"name": "M-GATE-SEARCH-NEGATIVE-GLOB",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "addGlob",
+			"find": "if (value.startsWith('!'))",
+			"replace": "if (false)",
+			"note": "A negated glob contributes an exclusion."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-RECURSIVE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.recursive = true;",
+			"replace": "{}",
+			"note": "Long recursive flags enable directory traversal."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-EXCLUDE-DIR",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.excludeDirs.push(value);",
+			"replace": "{}",
+			"note": "Directory exclusions are passed to traversal."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-EXCLUDE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.excludes.push(value);",
+			"replace": "{}",
+			"note": "Filename exclusions are passed to reach filtering."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-TYPE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.types.push(value);",
+			"replace": "{}",
+			"note": "A positive type restricts eligible filenames."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-TYPE-NOT",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.typesNot.push(value);",
+			"replace": "{}",
+			"note": "A negative type excludes matching filenames."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-HIDDEN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.hidden = true;",
+			"replace": "{}",
+			"note": "An explicit hidden switch enables hidden paths."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-FILES",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "applyLongSearchOption",
+			"find": "spec.listOnly = true;",
+			"replace": "{}",
+			"note": "Filename listing is distinguished from reading contents."
+		},
+		{
+			"name": "M-GATE-SEARCH-STDIN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "stdinFed || !spec.recursive",
+			"replace": "!spec.recursive",
+			"note": "Pipeline input suppresses implicit directory traversal."
+		},
+		{
+			"name": "M-GATE-SEARCH-LIST-ONLY-REACH",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "if (spec.listOnly) return reach;",
+			"replace": "",
+			"note": "Listing filenames never contributes content reach."
+		},
+		{
+			"name": "M-GATE-SEARCH-STDIN-OPERAND",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "if (operand != '-')",
+			"replace": "if (true)",
+			"note": "A dash operand denotes stdin, even if a file with that name exists."
+		},
+		{
+			"name": "M-GATE-SEARCH-WORKTREE-JSON",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "if (ext == '.json' && !paths.inRoots(file)) continue;",
+			"replace": "{}",
+			"note": "JSON scope is limited to the project roots."
+		},
+		{
+			"name": "M-GATE-SEARCH-SCRATCH",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": " || paths.isScratch(file)",
+			"replace": "",
+			"note": "Scratch paths do not count as project reads."
+		},
+		{
+			"name": "M-GATE-SEARCH-DIR-RECURSION",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "spec.recursive && GatePaths.dirHolds",
+			"replace": "GatePaths.dirHolds",
+			"note": "A directory operand needs recursive traversal."
+		},
+		{
+			"name": "M-GATE-SEARCH-GLOB-IS-BROAD",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "reach.broad = reach.broad || glob;",
+			"replace": "{}",
+			"note": "Expanded glob hits count as a broad search."
+		},
+		{
+			"name": "M-GATE-SEARCH-BROAD-PERSISTS",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "reach.broad = reach.broad || glob;",
+			"replace": "reach.broad = glob;",
+			"note": "A later explicit operand preserves a broad result."
+		},
+		{
+			"name": "M-GATE-SEARCH-SOURCE-FIRST",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchFinding",
+			"find": "if (hx.broad || hx.files.length > 0) return SourceSearch(hx);",
+			"replace": "{}",
+			"note": "Source evidence takes priority over project JSON evidence."
+		},
+		{
+			"name": "M-GATE-SEARCH-INCLUDE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "allows",
+			"find": "(spec.includes.length == 0 || matchesGlob(spec.includes, name))",
+			"replace": "true",
+			"note": "Include filters can rule out both source and JSON."
+		},
+		{
+			"name": "M-GATE-SEARCH-TYPE-ALLOW",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "allows",
+			"find": "&& matchesType(spec.types, name, true)",
+			"replace": "",
+			"note": "Positive types restrict matches."
+		},
+		{
+			"name": "M-GATE-SEARCH-TYPE-DENY",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "allows",
+			"find": "&& !matchesType(spec.typesNot, name, false)",
+			"replace": "",
+			"note": "Negative types remove matches."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-HAXE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.hx']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-JSON",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.json']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-MARKDOWN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.md', '.markdown']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-JAVASCRIPT",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.js', '.mjs', '.cjs']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-TYPESCRIPT",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.ts', '.tsx']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-PYTHON",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.py']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-YAML",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.yaml', '.yml']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-TEXT",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.txt']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-SHELL",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "['.sh']",
+			"replace": "[]",
+			"note": "Recognize the filename extensions for this search type."
+		},
+		{
+			"name": "M-GATE-SEARCH-GLOB-BASENAME",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "matchesGlob",
+			"find": "GatePaths.matches(Path.withoutDirectory(glob), name)",
+			"replace": "GatePaths.matches(glob, name)",
+			"note": "Search glob filters match the candidate basename."
+		},
+		{
+			"name": "M-GATE-SEARCH-LONG-EXPLICIT-PATTERN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseSearch",
+			"find": "patternGiven = applyLongSearchOption(spec, name, value) || patternGiven;",
+			"replace": "{}",
+			"note": "Long value options contribute filters and identify explicit patterns."
+		},
+		{
+			"name": "M-GATE-SEARCH-SHORT-EXPLICIT-PATTERN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "parseSearch",
+			"find": "patternGiven = parsed.patternGiven || patternGiven;",
+			"replace": "{}",
+			"note": "A short pattern option leaves all later positional tokens available as paths."
+		},
+		{
+			"name": "M-GATE-SEARCH-EXT-UNKNOWN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "extensions",
+			"find": "case _: [];",
+			"replace": "case _: ['.bin'];",
+			"note": "An unknown search type has no known filename extensions."
+		},
+		{
+			"name": "M-GATE-SEARCH-REACH-HIDDEN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "hidden: spec.hidden",
+			"replace": "hidden: false",
+			"note": "Recursive reach passes hidden-directory visibility to the walker."
+		},
+		{
+			"name": "M-GATE-SEARCH-REACH-EXCLUDE-DIRS",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchReach",
+			"find": "excludeDirs: spec.excludeDirs",
+			"replace": "excludeDirs: []",
+			"note": "Recursive reach passes directory exclusions to the walker."
 		}
 	]
 }
