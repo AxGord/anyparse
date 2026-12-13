@@ -41,6 +41,30 @@
 			"find": "named != null && JValueTools.string(named) == null",
 			"replace": "false",
 			"note": "a name that is not a string is reported as a missing name, which sends the author to the wrong key"
+		},
+		{
+			"name": "M-GATE-HOOK-STRICT-JSON",
+			"type": "anyparse.query.format.json.GateHookWire",
+			"method": "read",
+			"find": "JsonNative.parse(input)",
+			"replace": "JsonNative.parse('{}')",
+			"note": "Skipping the strict decoder suppresses malformed payload and null diagnostics."
+		},
+		{
+			"name": "M-GATE-HOOK-WIRE-EVENT",
+			"type": "anyparse.query.format.json.GateHookWire",
+			"method": "write",
+			"find": "decision.match(Context) ? 'SubagentStart' : 'PreToolUse'",
+			"replace": "'PreToolUse'",
+			"note": "The context response uses the SubagentStart event name."
+		},
+		{
+			"name": "M-GATE-HOOK-FIELD-DEFAULT",
+			"type": "anyparse.query.format.json.GateHookWire",
+			"method": "text",
+			"find": "? (held: String) : ''",
+			"replace": "? (held: String) : 'missing'",
+			"note": "Missing and non-string hook fields have an empty default."
 		}
 	]
 }

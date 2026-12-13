@@ -33,6 +33,7 @@ using StringTools;
 	private static final BASE_HELP_LISTING: Array<String> = [
 		'  ast           Dump parsed AST (S-expr or JSON)',
 		'  probe         AST/writer probe with inline source (no file IO)',
+		'  gate-hook     answer a Claude read-gate hook payload from stdin',
 		'  search        Structural pattern search',
 		'  refs          Symbol references (value bindings; scope-aware)',
 		'  rename        Scope-correct, format-preserving symbol rename',
@@ -115,6 +116,7 @@ using StringTools;
 		'Commands:',
 		'  ast           Dump parsed AST (S-expr or JSON)',
 		'  probe         AST/writer probe with inline source (no file IO)',
+		'  gate-hook     answer a Claude read-gate hook payload from stdin',
 		'  search        Structural pattern search',
 		'  refs          Symbol references (value bindings; scope-aware)',
 		'  rename        Scope-correct, format-preserving symbol rename',

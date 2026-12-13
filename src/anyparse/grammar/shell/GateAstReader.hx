@@ -28,26 +28,40 @@ typedef ShellAccessStage = {
 typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 
 /**
+ * Projected shell stages and AST facts that span their boundaries.
+ */
+typedef GateAstProjection = { final statements: Array<Array<GateAstStage>>; final hasLoop: Bool; };
+
+/** The projected stage and the words belonging to its parsed simple invocation. */
+typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
+
+/**
  * The one answer to "how does the generated shell AST become gate stages and nested command spellings?"
  * Projection retains the gate's word and redirect conventions at recovered syntax.
  */
 @:nullSafety(Strict) final class GateAstReader {
 
-	private final _statements: Array<Array<HookStage>> = [];
+	private final _statements: Array<Array<GateAstStage>> = [];
 	private final _commands: Null<ShellAccessCommands>;
 
 	private var _scope: Array<Int> = [0];
 	private var _accessStage: Null<ShellAccessStage> = null;
 	private var _dynamicWord: Bool = false;
-	private var _pipeline: Null<Array<HookStage>> = null;
-	private var _stage: HookStage = { words: [], inputs: [], nested: [] };
+	private var _pipeline: Null<Array<GateAstStage>> = null;
+	private var _stage: GateAstStage = {
+		words: [],
+		inputs: [],
+		nested: [],
+		invocation: []
+	};
 	private var _redirect: Null<Bool> = null;
+	private var _hasLoop: Bool = false;
 
 	private function new(?commands: ShellAccessCommands) {
 		_commands = commands;
 	}
 
-	private function read(list: ShellList): Array<Array<HookStage>> {
+	private function read(list: ShellList): Array<Array<GateAstStage>> {
 		readBody(list.body);
 		for (fragment in list.fragments) {
 			switch fragment.token {
@@ -155,13 +169,16 @@ typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 					case Fi(_):
 				}
 			case While({ loop: loop }), Until({ loop: loop }):
+				_hasLoop = true;
 				readControlList(loop.condition.body);
-				readControlList(loop.body.body.body);
+				readLoopBody(Do(loop.body));
 			case For({ keyword: keyword, form: Words(loop) }):
+				_hasLoop = true;
 				readWordLoop(keyword, loop);
 			case Select(selection):
 				readWordLoop(selection.keyword, selection.loop);
 			case For({ form: Arithmetic(loop) }):
+				_hasLoop = true;
 				readLoopBody(loop.body);
 			case Case(selection):
 				readWord(selection.subject.word);
@@ -234,15 +251,17 @@ typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 	}
 
 	private function readInvocation(invocation: ShellInvocation): Void {
-		readWord(invocation.name.word);
+		final words: Array<String> = [];
+		readWord(invocation.name.word, null, words);
 		for (argument in invocation.arguments) switch argument.item {
 			case Word(word):
-				readWord(word.word);
+				readWord(word.word, null, words);
 			case Redirected(redirect):
 				readRedirect(redirect);
 			case Heredoc(_):
 				_redirect = null;
 		}
+		_stage.invocation = words;
 	}
 
 	private function readRedirect(redirect: ShellRedirection): Void {
@@ -262,10 +281,11 @@ typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 		_redirect = null;
 	}
 
-	private function readWord(word: ShellListWord, ?redirect: ShellRedirection): Void {
+	private function readWord(word: ShellListWord, ?redirect: ShellRedirection, ?invocation: Array<String>): Void {
 		_dynamicWord = false;
 		final text: Null<String> = readParts([word.first].concat(word.rest));
 		if (text != null) addWord(text);
+		invocation?.push(text ?? '');
 		final access: Null<ShellAccessStage> = _accessStage;
 		if (access == null) return;
 		final path: Null<String> = _dynamicWord ? null : text;
@@ -428,14 +448,19 @@ typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 
 	private function endStage(): Void {
 		if (_stage.words.length > 0 || _stage.inputs.length > 0 || _stage.nested.length > 0) {
-			final active: Array<HookStage> = _pipeline ?? [];
+			final active: Array<GateAstStage> = _pipeline ?? [];
 			if (_pipeline == null) {
 				_pipeline = active;
 				_statements.push(active);
 			}
 			active.push(_stage);
 		}
-		_stage = { words: [], inputs: [], nested: [] };
+		_stage = {
+			words: [],
+			inputs: [],
+			nested: [],
+			invocation: []
+		};
 	}
 
 	private function endStatement(): Void {
@@ -461,15 +486,22 @@ typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 		}
 	}
 
-	public static function parse(source: String): Array<Array<HookStage>> {
-		return new GateAstReader().read(ShellListParser.parse(source));
-	}
+	public static function parse(source: String): Array<Array<HookStage>>
+		return project(source)
+			.statements.map(statement -> statement.map(stage -> { words: stage.words, inputs: stage.inputs, nested: stage.nested }));
 
 	/** The same projection with each parsed command and its file output targets retained for access auditing. */
 	public static function readCommands(source: String): Array<ShellAccessStage> {
 		final commands: Array<ShellAccessStage> = [];
 		new GateAstReader({ stages: commands, nextScope: 0 }).read(ShellListParser.parse(source));
 		return commands;
+	}
+
+	/** Preserve loop presence when the stage projection separates the condition and body. */
+	public static function project(source: String): GateAstProjection {
+		final reader: GateAstReader = new GateAstReader();
+		final statements: Array<Array<GateAstStage>> = reader.read(ShellListParser.parse(source));
+		return { statements: statements, hasLoop: reader._hasLoop };
 	}
 
 	private static function writeIncomplete(word: ShellIncompleteWord): String {

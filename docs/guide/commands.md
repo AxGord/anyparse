@@ -12,6 +12,7 @@ regenerate it instead of editing it.
 |---|---|---|
 | `ast` | Dump parsed AST (S-expr or JSON) | `--count` `--diff` `--doc` `--json` `--source` `--spans` `--stdin` `--type-refs` `--writer-output` `--writer-probe` `--writer-output-plain` `--at` `--children-limit` `--code` `--depth` `--max-children` `--min-children` `--select` |
 | `probe` | AST/writer probe with inline source (no file IO) | `--count` `--diff` `--doc` `--json` `--source` `--spans` `--stdin` `--type-refs` `--writer-output` `--writer-probe` `--writer-output-plain` `--at` `--children-limit` `--code` `--depth` `--max-children` `--min-children` `--select` |
+| `gate-hook` | answer a Claude read-gate hook payload from stdin | `--probe` |
 | `search` | Structural pattern search | `--explain` `--flat` `--json` `--kind` `--limit` |
 | `refs` | Symbol references (value bindings; scope-aware) | `--decls` `--doc` `--flat` `--json` `--reads` `--source` `--writes` `--limit` |
 | `rename` | Scope-correct, format-preserving symbol rename | `--qualify-shadowed` `--write` `--match` `--nth` `--scope` `--select` |

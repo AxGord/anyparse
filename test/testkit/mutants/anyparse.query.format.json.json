@@ -1,0 +1,31 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.query.format.json. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.query.format.json.GateHookWire",
+			"member": "read",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "cc3a7fd2ef4b73b2333274f1c2a8c234",
+			"reason": "Null is rejected before this expression. The remaining non-object JSON values are scalars and arrays, so none supplies the named tool_input field and the nested fields still default to empty strings."
+		},
+		{
+			"type": "anyparse.query.format.json.GateHookWire",
+			"member": "text",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "9df8bfa2df772140110c6918c07db1bf",
+			"reason": "The remaining null guard covers missing containers. Scalar and array JSON values expose none of the fixed hook field names, so looking up any requested field still yields the empty string default."
+		},
+		{
+			"type": "anyparse.query.format.json.GateHookWire",
+			"member": "text",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "96bb0d4cbf587d06cdd3943d496c2f10",
+			"reason": "JsonNative.isString is false for null and missing fields on the Node gate target. The explicit null guard also narrows the value for strict Haxe null safety."
+		}
+	]
+}

@@ -73,7 +73,8 @@ private typedef Found = { final sources: Array<String>; final configs: Array<Str
 		'src/anyparse/grammar/shell/ShellLineBreak.hx',
 		'src/anyparse/macro/TriviaBlockLowering.hx',
 		'src/anyparse/macro/WriterBodyPolicyLowering.hx',
-		'src/anyparse/query/cli/CliWalk.hx'
+		'src/anyparse/query/cli/CliWalk.hx',
+		'test/unit/cli/GateHookCliTest.hx'
 	];
 
 	/** The same set for the corpus fork's `src`, relative to the fork. */

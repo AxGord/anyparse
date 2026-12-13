@@ -187,6 +187,7 @@ class LexicalRegionsSeamTest extends Test {
 			'src/anyparse/query/cli/DataDelta.hx',
 			'src/anyparse/query/cli/DataPath.hx',
 			'src/anyparse/query/cli/LanguageDeclaration.hx',
+			'src/anyparse/query/cli/command/GateHookCommand.hx',
 			'src/anyparse/query/cli/command/SweepCommand.hx',
 			'src/anyparse/query/cli/command/SweepCorpus.hx',
 			'src/anyparse/query/format/FlowJson.hx',
@@ -200,6 +201,7 @@ class LexicalRegionsSeamTest extends Test {
 			'src/anyparse/query/format/json/ArmRecordText.hx',
 			'src/anyparse/query/format/json/FactNodeRecord.hx',
 			'src/anyparse/query/format/json/FormatterDriverKeys.hx',
+			'src/anyparse/query/format/json/GateHookWire.hx',
 			'src/anyparse/query/format/json/LongLockReasonRecord.hx',
 			'src/anyparse/query/format/json/MutationArmJson.hx'
 		];

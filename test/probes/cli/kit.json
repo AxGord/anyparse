@@ -9393,6 +9393,35 @@
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
+		},
+		{
+			"name": "apq gate-hook --help",
+			"argv": [
+				"apq",
+				"gate-hook",
+				"--help"
+			],
+			"expect": {
+				"exit": 0,
+				"out": "3d5658ac78e54332",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "apq gate-hook --probe",
+			"argv": [
+				"apq",
+				"gate-hook",
+				"--probe"
+			],
+			"stdin": "{",
+			"expect": {
+				"exit": 0,
+				"out": "ec3f8e79aef2f468",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14"
+			}
 		}
 	]
 }

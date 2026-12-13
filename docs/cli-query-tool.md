@@ -79,6 +79,14 @@ Before a new `hxq` command, ask in this order and stop at the first yes:
 
 A one-off migration is never a command. A queue line states the problem and the evidence it recurs, never the tool's name or form; the worker picks the owner.
 
+### `hxq gate-hook`
+
+`hxq gate-hook --probe` prints `hxq gate-hook` and exits without reading stdin. With no flags, the command reads one Claude hook payload from stdin. It handles Bash and Grep `PreToolUse` calls and `SubagentStart` events without choosing a source grammar.
+
+A denial returns a JSON line with `hookSpecificOutput.permissionDecision` set to `deny` and an explanation in `permissionDecisionReason`. A truncation hint or subagent message returns `hookSpecificOutput.additionalContext`. A pass leaves stdout empty. Every response exits 0. An input or processing error adds one diagnostic line on stderr and passes the call.
+
+The Bash reader uses the shell grammar for pipelines, loops, substitutions, and scripts passed directly to a shell with `-c`. It interprets `find -exec` and `xargs` through the argument boundaries the grammar supplies. The gate uses the payload's working directory and linked checkout to classify paths. It respects search filters and exempts scratch output outside the checkout and in `-logs` directories. Source and project JSON decisions require a project with Haxe files and a working `hxq` on `PATH`.
+
 ### Read-only walkers
 
 Multi-file by construction: every scope argument is a file, a directory (walked recursively for `.hx`) or a glob resolved in-process (§ "Input path forms"). Output is grouped by file (`<file>:` then indented `<line>:<col>: <hit>`); `--flat` gives one `<file>:<line>:<col>: <hit>` per line. Every walker caps at 500 hits without `--limit N` and says so. An unparseable file is skipped, and `self-status` is the command that lists the skipped set.

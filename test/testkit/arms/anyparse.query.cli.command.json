@@ -1742,6 +1742,286 @@
 			"find": "ProjectResolution.hostOver(root, filePath, scopeFiles, ctx.ledger)",
 			"replace": "root",
 			"note": "a later import in the configured read-only scope blocks proof of the earlier written type"
+		},
+		{
+			"name": "M-GATE-HOOK-PROBE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "run",
+			"find": "if (probeArgs(args))",
+			"replace": "if (probeArgs(args) && false)",
+			"note": "The capability probe answers without reading stdin."
+		},
+		{
+			"name": "M-GATE-HOOK-FAIL-OPEN",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "run",
+			"find": "CliIo.stderr('hxq-gate: ' + ~/[\\r\\n]+/g.replace(exception.message, ' ') + ' — the call passes as is\\n');",
+			"replace": "",
+			"note": "The failing hook emits a diagnostic."
+		},
+		{
+			"name": "M-GATE-HOOK-ARG-ERROR",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "probeArgs",
+			"find": "throw new Exception('unknown option \"$arg\"');",
+			"replace": "return false;",
+			"note": "Unknown options use the fail-open response."
+		},
+		{
+			"name": "M-GATE-HOOK-SEARCH",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectStage",
+			"find": "else if (SEARCH_HEADS.contains(call.head))",
+			"replace": "else if (false)",
+			"note": "The Bash pipeline passes search commands to the reach model."
+		},
+		{
+			"name": "M-GATE-HOOK-INCLUDE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectStage",
+			"find": "GateSearch.parseSearch(call, args)",
+			"replace": "GateSearch.parseSearch(call, args.filter(word -> !word.startsWith('--include')))",
+			"note": "The Bash pipeline preserves quoted include filters."
+		},
+		{
+			"name": "M-GATE-HOOK-JSON",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "refusal",
+			"find": "case ProjectJson: prose ? null : JSON_REASON;",
+			"replace": "case ProjectJson: null;",
+			"note": "A project JSON finding carries a denial."
+		},
+		{
+			"name": "M-GATE-HOOK-VIEW",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "isViewer",
+			"find": "return command.rtkRead || VIEW_HEADS.contains(command.head);",
+			"replace": "return false;",
+			"note": "A recognized viewer contributes source evidence."
+		},
+		{
+			"name": "M-GATE-HOOK-SCRATCH",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "viewed",
+			"find": " && !paths.isScratch(file)",
+			"replace": "",
+			"note": "Viewers exempt sources written to scratch."
+		},
+		{
+			"name": "M-GATE-HOOK-VERIFY",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "verified",
+			"find": "for (file in reach.files) if (!tools.skipParse(file)) return VERIFY_REASON;",
+			"replace": "",
+			"note": "Every concrete source must fail parsing to use the verified escape."
+		},
+		{
+			"name": "M-GATE-HOOK-PROSE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "refusal",
+			"find": "case SourceView(reach): prose ? PROSE_REASON : verified(reach, hasOk, tools, VIEW_REASON);",
+			"replace": "case SourceView(reach): prose ? null : verified(reach, hasOk, tools, VIEW_REASON);",
+			"note": "The prose escape is limited to search."
+		},
+		{
+			"name": "M-GATE-HOOK-GREP-TOOL",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "decide",
+			"find": "case 'Grep': decideGrep(payload, new GatePaths(cwd, scratch), tools);",
+			"replace": "case 'Grep': null;",
+			"note": "Structured Grep requests are classified."
+		},
+		{
+			"name": "M-GATE-HOOK-AVAILABILITY",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "decideBash",
+			"find": " || !tools.enabled(paths.root())",
+			"replace": "",
+			"note": "Bash is gated only when the project and engine are available."
+		},
+		{
+			"name": "M-GATE-HOOK-CONTEXT",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "decide",
+			"find": "return tools.enabled(GatePaths.projectRoots(cwd)[0] ?? cwd) ? Context : null;",
+			"replace": "return null;",
+			"note": "SubagentStart supplies the read-gate context."
+		},
+		{
+			"name": "M-GATE-HOOK-NUDGE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "decideBash",
+			"find": "return analysis.warning == null ? null : Warn(analysis.warning);",
+			"replace": "return null;",
+			"note": "Truncation produces a warning."
+		},
+		{
+			"name": "M-GATE-HOOK-PROJECT-AVAILABILITY",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "available",
+			"find": " || !projectHasHx(root)",
+			"replace": "",
+			"note": "Availability requires project Haxe source."
+		},
+		{
+			"name": "M-GATE-HOOK-FIND-NAMES",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "findNamesHx",
+			"find": "if (!find.roots.concat(find.selectors).exists(word -> word.endsWith('.hx'))) return false;",
+			"replace": "{}",
+			"note": "Find must name Haxe before its pipeline contributes source evidence."
+		},
+		{
+			"name": "M-GATE-HOOK-EVAL",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "shellBody",
+			"find": "if (command.head == 'eval') return command.args.join(' ');",
+			"replace": "{}",
+			"note": "An eval body is inspected as shell text."
+		},
+		{
+			"name": "M-GATE-HOOK-LOOP",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "analyze",
+			"find": "if (analysis.loop && analysis.loopViewerVar && !analysis.hxqSeen)",
+			"replace": "if (false)",
+			"note": "A reader using a loop variable can reach the source paths observed in its shell input."
+		},
+		{
+			"name": "M-GATE-HOOK-SHELL-LIMIT",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "analyze",
+			"find": "if (command.length > SHELL_LIMIT) throw new Exception('shell command exceeds the gate input limit');",
+			"replace": "{}",
+			"note": "Oversized shell input is rejected before tokenization."
+		},
+		{
+			"name": "M-GATE-HOOK-GIT-PROJECT",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "projectHasHx",
+			"find": "if (listed.status == 0)",
+			"replace": "if (false)",
+			"note": "A checkout uses Git's tracked and non-ignored file list."
+		},
+		{
+			"name": "M-GATE-HOOK-PROJECT-DEPTH",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "projectHasHx",
+			"find": "entry.depth < PROJECT_DEPTH",
+			"replace": "true",
+			"note": "The non-Git fallback limits how far it descends."
+		},
+		{
+			"name": "M-GATE-HOOK-SKIP-PARSE-OUTPUT",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "skipParse",
+			"find": "return !output.startsWith('(')",
+			"replace": "return false && !output.startsWith('(')",
+			"note": "Recognize the parser's failure diagnostic for a named source file."
+		},
+		{
+			"name": "M-GATE-HOOK-WRAPPED-COMMAND",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "commandOf",
+			"find": "while (i < words.length && words[i].startsWith('-') && word != 'rtk') i++;",
+			"replace": "{}",
+			"note": "Wrapper options are skipped before normalizing the underlying command."
+		},
+		{
+			"name": "M-GATE-HOOK-NODE-NUDGE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectStage",
+			"find": "call.head == 'node' ? args.findIndex(word -> ~/(^|\\/)apq\\.js$/.match(word)) : -1",
+			"replace": "-1",
+			"note": "The JavaScript CLI entry can produce a truncation hint."
+		},
+		{
+			"name": "M-GATE-HOOK-XARGS-GLOB",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectPipeline",
+			"find": " || GatePaths.isGlob(word)",
+			"replace": "",
+			"note": "An upstream glob remains a candidate path for a piped reader."
+		},
+		{
+			"name": "M-GATE-HOOK-VIEW-OPERAND",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "viewed",
+			"find": "if (path == null) continue;",
+			"replace": "if (path == null) return reach;",
+			"note": "The viewer skips flags and other non-path operands and keeps scanning."
+		},
+		{
+			"name": "M-GATE-HOOK-FIND-PROSE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "refusal",
+			"find": "case FindView: prose ? PROSE_REASON : verified({ files: [], broad: true }, hasOk, tools, FIND_REASON);",
+			"replace": "case FindView: verified({ files: [], broad: true }, hasOk, tools, FIND_REASON);",
+			"note": "A find pipeline that views source still rejects a prose search escape."
+		},
+		{
+			"name": "M-GATE-HOOK-NO-OUTPUT",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "respond",
+			"find": "return decision == null ? '' : GateHookWire.write(decision, CONTEXT);",
+			"replace": "return decision == null ? '{}' : GateHookWire.write(decision, CONTEXT);",
+			"note": "A pass leaves the output stream empty."
+		},
+		{
+			"name": "M-GATE-HOOK-GREP-PROSE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "decideGrep",
+			"find": "if (pattern.contains('HXQ_OK:prose')) return null;",
+			"replace": "{}",
+			"note": "A structured prose search does not need to probe for hxq."
+		},
+		{
+			"name": "M-GATE-HOOK-PROBE-ENV",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "runProbe",
+			"find": "env.set('HXQ_AUTO_REBUILD', '0');",
+			"replace": "{}",
+			"note": "The availability probe disables automatic rebuild in its child."
+		},
+		{
+			"name": "M-GATE-HOOK-PROJECT-BUDGET",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "projectHasHx",
+			"find": "if (--budget < 0) return false;",
+			"replace": "{}",
+			"note": "The filesystem fallback stops when it exhausts the traversal budget."
+		},
+		{
+			"name": "M-GATE-HOOK-NESTING-LIMIT",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "flatten",
+			"find": "if (depth >= NESTING_LIMIT) return statements;",
+			"replace": "{}",
+			"note": "Nested shell inspection stops at the depth limit."
+		},
+		{
+			"name": "M-GATE-HOOK-VIEW-REGULAR-FILE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "viewed",
+			"find": "GatePaths.walkFile(file)",
+			"replace": "sys.FileSystem.exists(file) && !sys.FileSystem.isDirectory(file)",
+			"note": "A named pipe with a source suffix does not count as a viewed regular file."
+		},
+		{
+			"name": "M-GATE-HOOK-QUIET-PROBE",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "runProbe",
+			"find": "env.set('HXQ_QUIET', '1');",
+			"replace": "{}",
+			"note": "The availability child suppresses stale-source launcher diagnostics."
+		},
+		{
+			"name": "M-GATE-HOOK-UTILITY-SHELL",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectUtilityShell",
+			"find": "if (depth >= NESTING_LIMIT) return;",
+			"replace": "return;",
+			"note": "Selected find and xargs command bodies use the shell projection."
 		}
 	]
 }

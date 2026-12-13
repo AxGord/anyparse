@@ -25,6 +25,7 @@ import anyparse.query.cli.command.ExtractSuperclassCommand;
 import anyparse.query.cli.command.ExtractTypedefCommand;
 import anyparse.query.cli.command.ExtractVarCommand;
 import anyparse.query.cli.command.FmtCommand;
+import anyparse.query.cli.command.GateHookCommand;
 import anyparse.query.cli.command.GetCommand;
 import anyparse.query.cli.command.GraphCommand;
 import anyparse.query.cli.command.ImportersCommand;
@@ -107,6 +108,7 @@ using Lambda;
 		return [
 			new AstCommand(),
 			new ProbeCommand(),
+			new GateHookCommand(),
 			new SearchCommand(),
 			new RefsCommand(),
 			new RenameCommand(),

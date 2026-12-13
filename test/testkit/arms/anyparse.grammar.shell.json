@@ -532,6 +532,30 @@
 			"find": "readProcess(ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS));",
 			"replace": "addNested(ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS), 2, 1);",
 			"note": "process substitution can execute a command with a repository file redirect"
+		},
+		{
+			"name": "M-GATE-HOOK-XARGS-OPTIONS",
+			"type": "anyparse.grammar.shell.ShellUtilityArguments",
+			"method": "xargs",
+			"find": "return parsed.command.map(unframe);",
+			"replace": "return args;",
+			"note": "A valued xargs option consumes its operand before the command starts."
+		},
+		{
+			"name": "M-GATE-HOOK-FIND-EXECDIR",
+			"type": "anyparse.grammar.shell.ShellUtilityArguments",
+			"method": "find",
+			"find": "action.name == '-exec\\x00' || action.name == '-execdir\\x00'",
+			"replace": "action.name == '-exec\\x00'",
+			"note": "A complete find directory-relative execution action contributes its reader."
+		},
+		{
+			"name": "M-GATE-HOOK-NO-SELECT-FALLBACK",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readBlock",
+			"find": "readWordLoop(selection.keyword, selection.loop);",
+			"replace": "_hasLoop = true;\n\t\t\t\treadWordLoop(selection.keyword, selection.loop);",
+			"note": "Select bodies are traversed without opting into the viewer fallback."
 		}
 	]
 }

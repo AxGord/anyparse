@@ -15,6 +15,7 @@ import anyparse.query.cli.UsageFailure;
 import anyparse.query.cli.WriteFailure;
 import anyparse.query.cli.WriteJournal;
 import anyparse.query.cli.WriteVerification;
+import anyparse.query.cli.command.GateHookCommand;
 import anyparse.query.cli.command.RegistryFollowCommand;
 import anyparse.runtime.Span;
 
@@ -241,6 +242,7 @@ typedef RuleFixOutcome = {
 			for (line in CliRegistry.unknownCommandLines(cmd)) CliIo.stderr(line);
 			return EXIT_USAGE;
 		}
+		if (registered is GateHookCommand) return registered.run(args.slice(1), new CliContext(false, ledger));
 		// `--fix` is stripped ONLY for a command that declares `PostWriteFix`. `lint` owns a
 		// `--fix` of its own, over the whole scope and with its own fixed-point passes, and an
 		// unconditional strip here would swallow it — so the marker is what makes this legal,

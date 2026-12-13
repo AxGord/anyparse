@@ -1,0 +1,111 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.query.cli.command. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "run",
+			"operator": "condition-true",
+			"site": "IfStmt:2",
+			"hash": "e6dabfc454a1b5acaf26d96b36090342",
+			"reason": "Writing the empty string through CliIo emits zero stdout bytes, the same pass response as skipping the write."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "decide",
+			"operator": "condition-false",
+			"site": "Ternary:2",
+			"hash": "2a8fe15cd01226cd4b83bf1106ac5b70",
+			"reason": "An empty Bash command produces no shell stages or findings, so the regular analysis returns the same pass without an availability probe."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "decideGrep",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "c88cd6af618a8aec4d1e182ff4bba8cf",
+			"reason": "GatePaths.resolve joins both an empty relative operand and a dot operand to the payload working directory."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "decideGrep",
+			"operator": "condition-false",
+			"site": "Ternary:1",
+			"hash": "fad570a993bac6602815f6df0b60a311",
+			"reason": "Glob.covers accepts the empty pattern for every filename, so a single empty include filters no files just like an empty list."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "decideGrep",
+			"operator": "condition-false",
+			"site": "Ternary:2",
+			"hash": "b41439f59c512d6258ff268d960ebf30",
+			"reason": "GateSearch has no extensions for the empty type, so matchesType uses the same positive default as for an empty type list."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "verified",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "17c06e56d1ef7d015848bd2b7f1acb52",
+			"reason": "Every narrow source finding comes from a nonempty file list, and FindView always supplies broad reach, so narrow empty reach is defensive."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "projectHasHx",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "42698648dedd11e6660682c15837c516",
+			"reason": "With an empty stack, the extra iteration pops null and breaks before scanning anything, then returns false as before."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "commandOf",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "a89c9df65dbe1c992e0315f000b68d4c",
+			"reason": "At the array end the missing word matches neither an assignment nor a wrapper on Node, and the following bounds check still returns null."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "inspectStage",
+			"operator": "condition-true",
+			"site": "Ternary:1",
+			"hash": "cfa51e599709cfca1e1d3acddbbe39ad",
+			"reason": "When no Node launcher was found, its index is minus one, so adding one selects args[0], the same subcommand selected by the alternate expression."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "inspectPipeline",
+			"operator": "condition-false",
+			"site": "Ternary:1",
+			"hash": "a66a2fe8abdcd8b8828853265672e38e",
+			"reason": "The piped words are consumed only when an inner xargs command exists. Without one, evaluating the pure upstream filter has no effect on selected arguments or shell inspection."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "commandOf",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "4fc92e3be79352d18e8f7ddcc77c87aa",
+			"reason": "The length guard protects the explicit array read. An exhausted invocation otherwise yields a missing word, which cannot match any wrapper, so no additional wrapper is selected."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "commandOf",
+			"operator": "drop-left-operand",
+			"site": "And:3",
+			"hash": "8cd76223a7f8cf16484d3a4c241c13f5",
+			"reason": "The length guard protects the explicit array read. An exhausted env invocation yields a missing word, which cannot match a shell assignment, and the final argument bound still yields no command."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "commandOf",
+			"operator": "boundary-flip",
+			"site": "Lt:2",
+			"hash": "a89c9df65dbe1c992e0315f000b68d4c",
+			"reason": "At the added end-of-array position there is no argument that can match an env binding. Both forms reach the final bound with no command. The strict comparison protects that read."
+		}
+	]
+}
