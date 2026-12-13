@@ -64,7 +64,7 @@ Rules behind the commands (detail and measurements: `docs/testing.md`):
 
 - Don't store a constructor argument in a field only to convert it back later — use the parameter.
 - Never `@:nullSafety(Off)` as a workaround; if stuck, ask the user.
-- Text in a language this project has a grammar for is never parsed by hand: read the AST node, or declare the construct in the grammar and generate the reader. Merging hand scanners into one is not the fix.
+- Text with a syntax (source code, a shell command line, a config, a DSL) is never parsed by hand, whether or not anyparse has a grammar for it yet: read the AST node, or declare the construct in a grammar and generate the reader. A language with no grammar gets one (a new grammar package); "there is no grammar for it" is never the reason for a hand scanner. Merging hand scanners into one is not the fix.
 - Code a fix or refactoring op creates in a language this project has a grammar for is never spelled by hand: no syntax template in `src/anyparse/check` or `src/anyparse/query` — ask the grammar's `Constructs` for the construct by meaning; text is only a fragment copied from the source by span. `AddMember.memberEdit` takes only a built member. The user, 2026-11-26, called hardcoded syntax in a fix the parser's job: the grammar builds constructs through the AST, and code written by hand there is a quality defect.
 
 ### What a comment may say

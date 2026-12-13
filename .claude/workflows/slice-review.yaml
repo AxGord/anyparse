@@ -158,11 +158,12 @@ states:
          (docs/architecture.md, TypingService, devkit) already answer it? A re-derivation beside an owner, or a new
          mechanism an owner could take: a FIXES item per copy (file, selector, the owner's call); a false `no owner`
          in the report is an item too; design=yes when the swap needs a choice between designs.
-         New or moved code that reads the text of a language this project has a grammar for, to find what a construct is
+         New or moved code that reads text with a syntax (source code, a shell command line, a config, a DSL — with or
+         without a grammar in anyparse yet; a queue line's exception does not count), to find what a construct is
          or where it ends (a char loop, indexOf or split over syntax, a keyword test on runs of text), is parsing outside
          the engine: name the AST node or grammar declaration that already knows it. Known: a FIXES item (read the node,
          or generate the reader from the declaration), also when the diff only merges earlier scanners into one. None:
-         the report says so, design=yes.
+         a FIXES item to declare the construct in a grammar (a new grammar package for a language with none), design=yes.
       3. Tests — each new pin RED on the unfixed code (its `@:killer` arm KILLED in arms.log); no assertion
          the unchanged input already satisfies. Every concrete yes/no property you verified by READING
          (a flag disables only X, a rollback leaves Y, a sum stays under Z) — name the test that holds it; none
