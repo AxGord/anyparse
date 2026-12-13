@@ -5741,3 +5741,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
 - A literal's annotation alone settles the rename refusal → A later unreadable import can shadow that type name. Rename needs the configured resolution scope to prove the binding. → HXQ-RENAME-TYPED-LITERAL-FALSE-REFUSAL
 - Codex effort low/medium causes the engine-task blocked rate: refuted, Codex high/high blocked 6 of 6, medium 8/13, low 5/9; the shared work budget (gate reds + review FIXES, max_visits 3) does: 15 of 17 non-repro blocked had a red gate → RES-CODEX-TASKS-BLOCK
 - Codex worker runs the full npm run check green inside its workspace-write sandbox: infeasible, the sandbox denies uv_uptime/ps (engine docs/queue.md:707); a host-side check from the round is untested → RES-CODEX-TASKS-BLOCK
+- The brief lists 31 unrun GatePaths mutations. A recount of NOT-RUN rows for GatePaths in the saved mutation log found 41 records. → HXQ-GATE-PATHS

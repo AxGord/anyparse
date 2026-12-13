@@ -74,6 +74,446 @@
 			"find": "if (line == tag) break;",
 			"replace": "if (line != tag) break;",
 			"note": "Only a delimiter line ends its heredoc body."
+		},
+		{
+			"name": "M-GATE-PATHS-CWD",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "new",
+			"find": "_current = cwd;",
+			"replace": "_current = '.';",
+			"note": "The first observed directory is anchored to the supplied cwd."
+		},
+		{
+			"name": "M-GATE-PATHS-SCRATCH-SPELLED",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "new",
+			"find": "_scratch.push(dir);",
+			"replace": "{}",
+			"note": "Recognize the spelling of a scratch directory reached through a symlink."
+		},
+		{
+			"name": "M-GATE-PATHS-SCRATCH-REAL",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "new",
+			"find": "_scratch.push(FileIdentity.realPath(dir));",
+			"replace": "{}",
+			"note": "Recognize the real path of a scratch directory reached through a symlink."
+		},
+		{
+			"name": "M-GATE-PATHS-SCRATCH-EMPTY",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "new",
+			"find": "if (dir != '')",
+			"replace": "if (true)",
+			"note": "An empty scratch entry must not exempt the worker's current directory."
+		},
+		{
+			"name": "M-GATE-PATHS-SCRATCH-ROOT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "isScratch",
+			"find": "!inRoots(path) && ",
+			"replace": "",
+			"note": "A checkout under a configured scratch root is still in scope."
+		},
+		{
+			"name": "M-GATE-PATHS-ROOT-MEMBER",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "inRoots",
+			"find": "under(path, root)",
+			"replace": "false",
+			"note": "A path below a discovered checkout belongs to the project."
+		},
+		{
+			"name": "M-GATE-PATHS-ROOT-BOUNDARY",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "under",
+			"find": "path.startsWith(Path.addTrailingSlash(root))",
+			"replace": "path.startsWith(root)",
+			"note": "A sibling with a shared prefix is outside the root."
+		},
+		{
+			"name": "M-GATE-PATHS-ROOT-EQUALITY",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "under",
+			"find": "path == root || ",
+			"replace": "",
+			"note": "The root itself belongs to the project."
+		},
+		{
+			"name": "M-GATE-PATHS-ROOT-ASCENT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "projectRoots",
+			"find": "current = parent;",
+			"replace": "return [];",
+			"note": "Walk ancestors to find a checkout."
+		},
+		{
+			"name": "M-GATE-PATHS-ROOT-POINTER",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "projectRoots",
+			"find": "worktree.match(absolute(current, pointer.matched(1).trim()))",
+			"replace": "worktree.match(pointer.matched(1))",
+			"note": "Resolve a worktree pointer relative to its checkout."
+		},
+		{
+			"name": "M-GATE-PATHS-ROOT-MALFORMED",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "projectRoots",
+			"find": "pointer.match(content)",
+			"replace": "(pointer.match(content) || true)",
+			"note": "A malformed pointer leaves the checkout as the sole root."
+		},
+		{
+			"name": "M-GATE-PATHS-CD-CHAIN",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "absolute(_current, home(target))",
+			"replace": "absolute(_cwd, home(target))",
+			"note": "A relative cd is anchored to the last observed cwd."
+		},
+		{
+			"name": "M-GATE-PATHS-CD-FILTER",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "if (target.contains('$') || target.startsWith('-'))",
+			"replace": "if (false)",
+			"note": "Option-shaped and unresolved cd operands do not replace cwd."
+		},
+		{
+			"name": "M-GATE-PATHS-CD-COMMAND",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "command.head != 'cd' || ",
+			"replace": "",
+			"note": "An unrelated command with arguments does not change cwd."
+		},
+		{
+			"name": "M-GATE-PATHS-CD-EMPTY",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": " || command.args.length == 0",
+			"replace": "",
+			"note": "A cd without an operand leaves cwd unchanged."
+		},
+		{
+			"name": "M-GATE-PATHS-CD-NULL",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "if (command == null || command.head != 'cd' || command.args.length == 0) return;",
+			"replace": "if (command == null) throw new haxe.Exception('missing command'); if (command.head != 'cd' || command.args.length == 0) return;",
+			"note": "A stage without a command can still define variables."
+		},
+		{
+			"name": "M-GATE-PATHS-RESOLVE-CANDIDATE",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "resolve",
+			"find": "if (FileSystem.exists(glob ? Path.directory(candidate) : candidate))",
+			"replace": "if (true)",
+			"note": "A missing candidate must not hide a matching earlier directory."
+		},
+		{
+			"name": "M-GATE-PATHS-RESOLVE-GLOB",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "resolve",
+			"find": "glob ? Path.directory(candidate) : candidate",
+			"replace": "candidate",
+			"note": "A relative wildcard is anchored using its existing parent directory."
+		},
+		{
+			"name": "M-GATE-PATHS-HOME",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "home",
+			"find": "path.startsWith('~/')",
+			"replace": "false",
+			"note": "Expand a tilde followed by a slash."
+		},
+		{
+			"name": "M-GATE-PATHS-LOOP",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "words[0] == 'for' && words[2] == 'in'",
+			"replace": "false",
+			"note": "Bind a shell loop variable to all observed values."
+		},
+		{
+			"name": "M-GATE-PATHS-ASSIGNMENT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "assignment",
+			"find": "~/^[A-Za-z_][A-Za-z0-9_]*=/.match(word)",
+			"replace": "true",
+			"note": "Only shell identifier prefixes qualify as assignments."
+		},
+		{
+			"name": "M-GATE-PATHS-ASSIGNMENT-BREAK",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "if (!assignment(word)) break;",
+			"replace": "if (!assignment(word)) continue;",
+			"note": "An assignment-shaped argument does not bind a variable."
+		},
+		{
+			"name": "M-GATE-PATHS-ASSIGNMENT-EMPTY",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "if (value != '')",
+			"replace": "if (true)",
+			"note": "An empty assignment is ignored by the observed value model."
+		},
+		{
+			"name": "M-GATE-PATHS-PWD",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "substitute",
+			"find": "_ -> _current",
+			"replace": "_ -> _cwd",
+			"note": "PWD expands to the observed cwd."
+		},
+		{
+			"name": "M-GATE-PATHS-SUB-NAME",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "substitute",
+			"find": "if (!pattern.match(withPwd)) continue;",
+			"replace": "if (!pattern.match(withPwd)) return [withPwd];",
+			"note": "An unrelated variable does not block a matching variable."
+		},
+		{
+			"name": "M-GATE-PATHS-SUB-DEPTH",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "substitute",
+			"find": "depth > SUBSTITUTION_DEPTH",
+			"replace": "depth > 0",
+			"note": "Bound recursive substitution while resolving nested bindings."
+		},
+		{
+			"name": "M-GATE-PATHS-SUB-WIDTH",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "substitute",
+			"find": "if (result.length < EXPANSION_WIDTH)",
+			"replace": "if (true)",
+			"note": "Cap the number of substituted values."
+		},
+		{
+			"name": "M-GATE-PATHS-GLOB-CLASS",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "isGlob",
+			"find": "Glob.isGlob(word) || ",
+			"replace": "",
+			"note": "Ordinary wildcard syntax is recognized alongside braces."
+		},
+		{
+			"name": "M-GATE-PATHS-GLOB-BRACE",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "isGlob",
+			"find": " || word.contains('{')",
+			"replace": "",
+			"note": "Brace patterns trigger expansion."
+		},
+		{
+			"name": "M-GATE-PATHS-MATCH-PLAIN",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "matches",
+			"find": "if (Glob.covers(next, name)) return true;",
+			"replace": "if (false) return true;",
+			"note": "Plain wildcard matches use the shared matcher."
+		},
+		{
+			"name": "M-GATE-PATHS-MATCH-ALTERNATIVES",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "matches",
+			"find": "pending.push(left + option + right);",
+			"replace": "pending.push(option);",
+			"note": "Reattach the text surrounding a brace alternative."
+		},
+		{
+			"name": "M-GATE-PATHS-MATCH-BUDGET",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "matches",
+			"find": " && budget-- > 0",
+			"replace": "",
+			"note": "Brace alternatives have a bounded search."
+		},
+		{
+			"name": "M-GATE-PATHS-EXPAND-DOT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "expand",
+			"find": " && (!name.startsWith('.') || segment.startsWith('.'))",
+			"replace": "",
+			"note": "A wildcard skips dot entries unless it starts with a dot."
+		},
+		{
+			"name": "M-GATE-PATHS-EXPAND-LITERAL",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "expand",
+			"find": "if (FileSystem.exists(child))",
+			"replace": "if (true)",
+			"note": "A literal segment after a wildcard must exist."
+		},
+		{
+			"name": "M-GATE-PATHS-EXPAND-WIDTH",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "expand",
+			"find": "next.slice(0, EXPANSION_WIDTH)",
+			"replace": "next",
+			"note": "Limit the number of paths produced by a segment."
+		},
+		{
+			"name": "M-GATE-PATHS-EXPAND-REAL",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "expand",
+			"find": "current.map(FileIdentity.realPath)",
+			"replace": "current",
+			"note": "Return final matches by real path identity."
+		},
+		{
+			"name": "M-GATE-PATHS-EXPAND-STEPS",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "expand",
+			"find": "if (--budget < 0) break;",
+			"replace": "if (budget < 0) break;",
+			"note": "A wildcard stops scanning once the entry budget is exhausted."
+		},
+		{
+			"name": "M-GATE-PATHS-EXPAND-EXHAUSTED",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "expand",
+			"find": "if (budget <= 0) break;",
+			"replace": "if (budget < -1) break;",
+			"note": "Do not process more segments after exhausting the entry budget."
+		},
+		{
+			"name": "M-GATE-PATHS-RECURSIVE-BASE",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "collectDescendants",
+			"find": "into.push(dir);",
+			"replace": "if (dir != base) into.push(dir);",
+			"note": "A recursive wildcard includes the starting directory."
+		},
+		{
+			"name": "M-GATE-PATHS-RECURSIVE-GIT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "collectDescendants",
+			"find": "name == GIT_DIR || ",
+			"replace": "",
+			"note": "A recursive wildcard skips Git metadata."
+		},
+		{
+			"name": "M-GATE-PATHS-RECURSIVE-DEPS",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "collectDescendants",
+			"find": " || name == DEPENDENCY_DIR",
+			"replace": "",
+			"note": "A recursive wildcard skips dependency directories."
+		},
+		{
+			"name": "M-GATE-PATHS-RECURSIVE-LSTAT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "collectDescendants",
+			"find": "if (walkDirectory(child))",
+			"replace": "if (FileSystem.isDirectory(child))",
+			"note": "A recursive wildcard skips linked directories."
+		},
+		{
+			"name": "M-GATE-PATHS-RECURSIVE-STEPS",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "collectDescendants",
+			"find": "remaining -= width;",
+			"replace": "remaining -= 0;",
+			"note": "Recursive expansion consumes the same entry budget."
+		},
+		{
+			"name": "M-GATE-PATHS-DIR-HIDDEN",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "dirHolds",
+			"find": " || (!spec.hidden && name.startsWith('.'))",
+			"replace": "",
+			"note": "Respect the hidden-directory switch."
+		},
+		{
+			"name": "M-GATE-PATHS-DIR-EXCLUDE",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "dirHolds",
+			"find": "if (!spec.excludeDirs.exists(glob -> matches(glob, name)))",
+			"replace": "if (true)",
+			"note": "Skip directories matched by an exclusion."
+		},
+		{
+			"name": "M-GATE-PATHS-DIR-EXT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "dirHolds",
+			"find": "name.endsWith(ext) && ",
+			"replace": "",
+			"note": "Only the requested extension counts."
+		},
+		{
+			"name": "M-GATE-PATHS-DIR-ALLOW",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "dirHolds",
+			"find": " && allowed(name)",
+			"replace": "",
+			"note": "Apply the caller's filename filter."
+		},
+		{
+			"name": "M-GATE-PATHS-DIR-BUDGET",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "dirHolds",
+			"find": "if (--budget < 0) return false;",
+			"replace": "if (budget < 0) return false;",
+			"note": "A directory scan stops at its entry budget."
+		},
+		{
+			"name": "M-GATE-PATHS-IGNORE-GIT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "ignoredDir",
+			"find": "name == GIT_DIR || ",
+			"replace": "",
+			"note": "Git metadata directories are ignored."
+		},
+		{
+			"name": "M-GATE-PATHS-IGNORE-DEPS",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "ignoredDir",
+			"find": "name == DEPENDENCY_DIR || ",
+			"replace": "",
+			"note": "Dependency directories are ignored."
+		},
+		{
+			"name": "M-GATE-PATHS-IGNORE-LOGS",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "ignoredDir",
+			"find": " || name.endsWith('-logs')",
+			"replace": "",
+			"note": "Log directories are ignored."
+		},
+		{
+			"name": "M-GATE-PATHS-WALK-FILE",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "walkFile",
+			"find": ".isFile()",
+			"replace": ".isDirectory()",
+			"note": "Stat a regular file without following a symlink."
+		},
+		{
+			"name": "M-GATE-PATHS-WALK-DIR",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "walkDirectory",
+			"find": ".isDirectory()",
+			"replace": ".isFile()",
+			"note": "Stat a directory without following a symlink."
+		},
+		{
+			"name": "M-GATE-PATHS-ENTRIES",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "entries",
+			"find": "FileSystem.readDirectory(path)",
+			"replace": "[]",
+			"note": "Read a directory's entries and tolerate unreadable paths."
+		},
+		{
+			"name": "M-GATE-PATHS-CD-DIRECTORY",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "observe",
+			"find": "if (!FileSystem.isDirectory(directory)) return;",
+			"replace": "if (false) return;",
+			"note": "A failed cd keeps the last observed cwd."
 		}
 	]
 }
