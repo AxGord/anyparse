@@ -98,6 +98,100 @@
 			"find": "'\\\\\\r\\n'",
 			"replace": "'\\\\\\r'",
 			"note": "consuming only the backslash and CR splits the list at the remaining LF"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-KEEPS-DELIMITER-QUOTES",
+			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
+			"method": "read",
+			"find": "text.add(unquote(quote));",
+			"replace": "text.add(ShellWordWriter.part(Quoted(quote)));",
+			"note": "quote characters leak into the matching delimiter"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-LOSES-LITERAL-POLICY",
+			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
+			"method": "read",
+			"find": "}, literal\n\t\t);",
+			"replace": "}, false);",
+			"note": "a quoted declaration loses the literal body policy"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-RETAINS-LEADING-TABS",
+			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
+			"method": "bodyText",
+			"force": "lineBreak.raw.substring(body.body.from - lineBreak.span.from, body.body.to - lineBreak.span.from)",
+			"note": "the semantic body keeps the tabs from the source"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-DROPS-BODIES",
+			"type": "anyparse.grammar.shell.ShellListWriter",
+			"method": "separator",
+			"find": "case Newline(lineBreak): lineBreak.raw;",
+			"replace": "case Newline(_): '\\n';",
+			"note": "the writer drops source attached to a newline separator"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-DROPS-CONTINUATION-BODIES",
+			"type": "anyparse.grammar.shell.ShellListWriter",
+			"method": "layout",
+			"find": "output.add(lineBreak.raw);",
+			"replace": "output.add('\\n');",
+			"note": "the writer drops source attached to layout after a connector"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-DROPS-RECOVERY-ERROR",
+			"type": "anyparse.grammar.shell.ShellListRecovery",
+			"method": "read",
+			"find": "ctx.errors, 0",
+			"replace": "[], 0",
+			"note": "the tolerant entry drops the body diagnostics"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-KEEPS-ANSI-ESCAPES",
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"method": "decode",
+			"force": "this",
+			"note": "ANSI-C quoting leaves the escape spelling in the delimiter"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-IGNORES-CONTINUATIONS",
+			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
+			"method": "read",
+			"find": "literal ? null : ShellLineBreak.CONTINUED_RECORD",
+			"replace": "null",
+			"note": "unquoted heredocs compare physical lines with their delimiter"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-CONTINUES-QUOTED-BODY",
+			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
+			"method": "read",
+			"find": "literal ? null : ShellLineBreak.CONTINUED_RECORD",
+			"replace": "ShellLineBreak.CONTINUED_RECORD",
+			"note": "quoted heredocs consume a closing line after a body backslash"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-MASKS-DEL",
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"method": "decode",
+			"find": "payload == '?' ? DEL : payload.fastCodeAt(0) & CONTROL_MASK",
+			"replace": "payload.fastCodeAt(0) & CONTROL_MASK",
+			"note": "the question mark control escape decodes to unit separator"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-DECODES-ESCAPE-BYTES-SEPARATELY",
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"method": "decodeParts",
+			"find": "UnicodeString.validate(utf8, UTF8) ? utf8.toString() : bytes.map(String.fromCharCode).join('')",
+			"replace": "bytes.map(String.fromCharCode).join('')",
+			"note": "each byte escape becomes a separate character instead of contributing to a UTF-8 character"
+		},
+		{
+			"name": "M-SHELL-HEREDOC-STRIPS-CONTINUED-TABS",
+			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
+			"method": "bodyText",
+			"find": "final stripped: String = atRecordStart ? indent.replace(spelling, '') : spelling;",
+			"replace": "final stripped: String = indent.replace(spelling, '');",
+			"note": "the indentation view strips tabs after a continuation inside a record"
 		}
 	]
 }

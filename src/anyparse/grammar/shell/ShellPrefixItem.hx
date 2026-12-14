@@ -5,5 +5,6 @@ package anyparse.grammar.shell;
  */
 enum ShellPrefixItem {
 	Redirected(redirection: ShellRedirection);
+	Heredoc(declaration: ShellHeredoc);
 	Assigned(assignment: ShellAssignment);
 }

@@ -9,6 +9,6 @@ package anyparse.grammar.shell;
 	@:absentOnEof
 	final body: Null<ShellListBody>;
 
-	final trailing: ShellLayout;
+	final trailing: ShellCommandLayout;
 
 }

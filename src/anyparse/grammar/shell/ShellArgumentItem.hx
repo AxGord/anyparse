@@ -5,5 +5,6 @@ package anyparse.grammar.shell;
  */
 enum ShellArgumentItem {
 	Redirected(redirection: ShellRedirection);
+	Heredoc(declaration: ShellHeredoc);
 	Word(word: ShellCommandWord);
 }

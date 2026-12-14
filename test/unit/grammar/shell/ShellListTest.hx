@@ -1,14 +1,6 @@
 package unit.grammar.shell;
 
-import anyparse.grammar.shell.ShellList;
-import anyparse.grammar.shell.ShellListParser;
-import anyparse.grammar.shell.ShellListRecovery;
-import anyparse.grammar.shell.ShellListWriter;
 import anyparse.grammar.shell.ShellSimpleCommand;
-import anyparse.runtime.ParseError;
-import anyparse.runtime.Span;
-import utest.Assert;
-import utest.Test;
 
 @:nullSafety(Strict) final class ShellListTest extends Test {
 
@@ -119,7 +111,7 @@ import utest.Test;
 				case Invoked(invocation):
 					Assert.equals(1, invocation.arguments.length);
 					switch invocation.arguments[0].item {
-						case Word(_): Assert.fail('expected a redirection argument');
+						case Word(_), Heredoc(_): Assert.fail('expected an ordinary redirection argument');
 						case Redirected(redirection):
 							Assert.equals(descriptor, redirection.descriptor);
 							Assert.equals(token, redirection.token);
@@ -157,7 +149,8 @@ import utest.Test;
 			'run ||',
 			'run >',
 			'run > # missing',
-			'run <<EOF\ntext\nEOF',
+			'run <<EOF',
+			'run <<',
 			'a ;; b'
 		]) Assert.raises(ShellListParser.parse.bind(source), ParseError);
 	}

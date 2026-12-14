@@ -11,12 +11,12 @@ package anyparse.grammar.shell;
 			andOr(output, body.first);
 			for (link in body.rest) {
 				output.add(separator(link.separator));
-				output.add(link.after);
+				layout(output, link.after);
 				andOr(output, link.next);
 			}
 			if (body.end != null) output.add(separator(body.end));
 		}
-		output.add(list.trailing);
+		layout(output, list.trailing);
 		return output.toString();
 	}
 
@@ -28,7 +28,7 @@ package anyparse.grammar.shell;
 		return switch value {
 			case Sequential: ';';
 			case Background(token): token;
-			case Newline(lineBreak): lineBreak;
+			case Newline(lineBreak): lineBreak.raw;
 		};
 	}
 
@@ -36,18 +36,18 @@ package anyparse.grammar.shell;
 		pipeline(output, value.first);
 		for (link in value.rest) {
 			output.add(link.token);
-			output.add(link.after);
+			layout(output, link.after);
 			pipeline(output, link.next);
 		}
 	}
 
 	private static function pipeline(output: StringBuf, value: ShellPipeline): Void {
 		output.add(value.negation.token);
-		output.add(value.negation.after);
+		layout(output, value.negation.after);
 		command(output, value.first);
 		for (link in value.rest) {
 			output.add(link.token);
-			output.add(link.after);
+			layout(output, link.after);
 			command(output, link.next);
 		}
 	}
@@ -70,6 +70,8 @@ package anyparse.grammar.shell;
 				output.add(assignment.value.map(wordPart).join(''));
 			case Redirected(redirect):
 				redirection(output, redirect);
+			case Heredoc(open):
+				heredoc(output, open);
 		}
 		output.add(value.after);
 	}
@@ -83,16 +85,15 @@ package anyparse.grammar.shell;
 					output.add(writeWord(word.word));
 				case Redirected(redirect):
 					redirection(output, redirect);
+				case Heredoc(open):
+					heredoc(output, open);
 			}
 			output.add(argument.after);
 		}
 	}
 
 	private static function redirection(output: StringBuf, value: ShellRedirection): Void {
-		output.add(value.descriptor);
-		output.add(value.token);
-		output.add(value.beforeTarget);
-		output.add(writeWord(value.target.word));
+		output.add('${value.descriptor}${value.token}${value.beforeTarget}${writeWord(value.target.word)}');
 	}
 
 	private static function wordPart(value: ShellCommandWordPart): String {
@@ -100,6 +101,22 @@ package anyparse.grammar.shell;
 			case ContinuedLine: '\\\r\n';
 			case Part(part): ShellWordWriter.part(part);
 		};
+	}
+
+	private static function layout(output: StringBuf, value: ShellCommandLayout): Void {
+		switch value {
+			case WithBreak(layout):
+				final lineBreak: ShellLineBreak = layout.lineBreak;
+				output.add(layout.horizontal);
+				output.add(lineBreak.raw);
+				output.add(layout.rest);
+			case Inline(raw):
+				output.add(raw);
+		}
+	}
+
+	private static function heredoc(output: StringBuf, value: ShellHeredoc): Void {
+		output.add('${value.descriptor}${value.token}${value.beforeTarget}${value.target}');
 	}
 
 }

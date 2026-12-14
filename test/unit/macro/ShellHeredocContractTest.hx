@@ -232,6 +232,9 @@ import unit.macro.DeferredFixtureParsers.DeferredFixtureSpanParser;
 		DeferredBodies.enqueue(plain, { text: 'A' });
 		DeferredBodies.enqueue(indented, { text: 'A', indentPattern: '\\t*' });
 		Assert.notEquals(plain.memoKey('body'), indented.memoKey('body'));
+		final continued: Parser = context('\nunfinished');
+		DeferredBodies.enqueue(continued, { text: 'A', continuationPattern: '(.)\\n' });
+		Assert.notEquals(plain.memoKey('body'), continued.memoKey('body'));
 
 		final other: Parser = context('\nunfinished');
 		DeferredBodies.enqueue(other, { text: 'B' });
@@ -305,6 +308,36 @@ import unit.macro.DeferredFixtureParsers.DeferredFixtureSpanParser;
 			drain,
 			drain
 		], DeferredFixtureValidation.diagnostics());
+	}
+
+	@:pin('control')
+	@:killer('M-DEFER-EMPTY-CONTINUATION')
+	public function testDrainRejectsAnEmptyContinuationBeforeReadingItsCapture(): Void {
+		final ctx: Parser = context('\nA');
+		DeferredBodies.enqueue(ctx, { text: 'A', continuationPattern: '(?=A)' });
+		final trigger: EReg = AnchoredRegex.of('\\n');
+		final record: EReg = AnchoredRegex.of('(A)');
+		Assert.raises(DeferredBodies.drain.bind(ctx, trigger, record, true), ParseError);
+		Assert.equals(0, ctx.pos);
+	}
+
+	@:pin('control')
+	@:killer('M-DEFER-CONTINUATION-AT-EOF')
+	public function testContinuationCanFinishALogicalRecordAtEof(): Void {
+		final source: String = '\nA\\\n';
+		final ctx: Parser = context(source);
+		DeferredBodies.enqueue(ctx, { text: 'A', continuationPattern: '(A)\\\\\\n|($)' });
+		final trigger: EReg = AnchoredRegex.of('\\n');
+		final record: EReg = AnchoredRegex.of('([^\\n]*?)(?:\\n|$)');
+		final batch = DeferredBodies.drain(ctx, trigger, record, false); // noqa: explicit-local-type
+		final body = batch.bodies[0]; // noqa: explicit-local-type
+		Assert.equals(1, batch.bodies.length);
+		Assert.equals(1, body.body.from);
+		Assert.equals(1, body.body.to);
+		Assert.equals(1, body.terminator?.from);
+		Assert.equals(source.length, body.terminator?.to);
+		Assert.equals(source, batch.raw);
+		Assert.equals(source.length, ctx.pos);
 	}
 
 	private static function fastBatch(value: DeferredFixtureRoot): DeferredBatch {

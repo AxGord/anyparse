@@ -17,6 +17,15 @@ package anyparse.grammar.shell;
 		};
 	}
 
+	public static function doublePart(value: ShellDoublePart): String {
+		return switch value {
+			case DefaultParameter(value): doubleParameter(value);
+			case Expanded(value): expansion(value);
+			case Escaped(text): text;
+			case Text(text): text;
+		};
+	}
+
 	private static function quote(value: ShellQuote): String {
 		return switch value {
 			case Single(items): "'" + items.join('') + "'";
@@ -69,15 +78,6 @@ package anyparse.grammar.shell;
 			case Quoted(value): quote(value);
 			case Expanded(value): expansion(value);
 			case Process(value): process(value);
-			case Escaped(text): text;
-			case Text(text): text;
-		};
-	}
-
-	private static function doublePart(value: ShellDoublePart): String {
-		return switch value {
-			case DefaultParameter(value): doubleParameter(value);
-			case Expanded(value): expansion(value);
 			case Escaped(text): text;
 			case Text(text): text;
 		};

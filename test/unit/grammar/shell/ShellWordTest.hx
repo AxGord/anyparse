@@ -6,10 +6,6 @@ import anyparse.grammar.shell.ShellWordParser;
 import anyparse.grammar.shell.ShellWordRecovery;
 import anyparse.grammar.shell.ShellWordWriter;
 import anyparse.query.QueryNode;
-import anyparse.runtime.ParseError;
-import anyparse.runtime.Span;
-import utest.Assert;
-import utest.Test;
 
 @:nullSafety(Strict) final class ShellWordTest extends Test {
 

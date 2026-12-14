@@ -1,0 +1,47 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.grammar.shell. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"member": "decode",
+			"operator": "drop-right-operand",
+			"site": "Or:1",
+			"hash": "0697967cc53cd9b9b4920e8c6316a894",
+			"reason": "The generated payload contains at most eight hexadecimal digits. JavaScript parseInt returns a nonnegative Number for that range. The lower bound catches signed integer overflow on static targets."
+		},
+		{
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"member": "decode",
+			"operator": "boundary-flip",
+			"site": "Gt:1",
+			"hash": "0d5d03c806e6c2b11ffb251516202ccd",
+			"reason": "At zero payload characters the changed guard attempts to parse 0x with no digits. Haxe returns null on JS and JVM, so the existing fallback preserves the same escape spelling."
+		},
+		{
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"member": "decodeParts",
+			"operator": "condition-false",
+			"site": "IfStmt:0",
+			"hash": "42db0b383e8e58530d6d4ff3c1ce1873",
+			"reason": "Running the flush on an empty buffer appends an empty string and leaves the buffer empty. The guard avoids that work."
+		},
+		{
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"member": "decodeParts",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "42db0b383e8e58530d6d4ff3c1ce1873",
+			"reason": "Removing the empty-buffer guard only adds an empty string to the output and clears an already-empty buffer."
+		},
+		{
+			"type": "anyparse.grammar.shell.ShellAnsiEscape",
+			"member": "decodeParts",
+			"operator": "delete-statement",
+			"site": "VoidReturnStmt:0",
+			"hash": "03ac27ef327e6677eb9f2dbdcbfeab33",
+			"reason": "Falling through the empty-buffer guard decodes zero bytes to an empty string and leaves the buffer empty."
+		}
+	]
+}

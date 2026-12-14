@@ -244,8 +244,8 @@
 			"name": "M-DEFER-SPAN",
 			"type": "anyparse.runtime.DeferredBodies",
 			"method": "readBody",
-			"find": "terminator: new Span(cursor, end)",
-			"replace": "terminator: new Span(start, end)",
+			"find": "terminator: new Span(recordStart,",
+			"replace": "terminator: new Span(start,",
 			"note": "start the terminator range at the beginning of the body"
 		},
 		{
@@ -331,6 +331,22 @@
 			"find": "ctx.deferred = errors.length == 0 ? null : { last: null, errors: errors };",
 			"replace": "ctx.deferred = {last: null, errors: errors};",
 			"note": "keep a provisional state after a body completed without an error"
+		},
+		{
+			"name": "M-DEFER-EMPTY-CONTINUATION",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "readBody",
+			"find": "if (width == 0) throw new ParseError(new Span(cursor, cursor), 'expected a nonempty deferred body continuation');",
+			"replace": "",
+			"note": "an empty continuation reaches its capture before the cursor can advance"
+		},
+		{
+			"name": "M-DEFER-CONTINUATION-AT-EOF",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "readBody",
+			"find": "while (cursor < input.length && continuation != null && input.matchAt(continuation, cursor))",
+			"replace": "while (continuation != null && input.matchAt(continuation, cursor))",
+			"note": "a continued record ending at EOF attempts an extra fragment"
 		}
 	]
 }

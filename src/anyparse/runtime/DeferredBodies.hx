@@ -1,7 +1,11 @@
 package anyparse.runtime;
 
-/** The delimiter value projected from a parsed declaration. The optional prefix pattern is ignored only for comparison. */
-typedef DeferredDelimiter = { final text: String; final ?indentPattern: String; }
+/**
+ * The delimiter value projected from a parsed declaration.
+ * An optional continuation pattern consumes a continued record fragment and captures its retained text in group one.
+ * The optional indentation prefix is ignored after the fragments have been joined for comparison.
+ */
+typedef DeferredDelimiter = { final text: String; final ?indentPattern: String; final ?continuationPattern: String; }
 
 /** The original input ranges of one body and its closing record. */
 typedef DeferredBody = { final delimiter: String; final body: Span; final terminator: Null<Span>; }
@@ -71,7 +75,7 @@ typedef DeferredState = { final last: Null<DeferredRequest>; final errors: Array
 	/** Encode the ordered declarations and uncommitted diagnostics without ambiguity between values. */
 	public static function memoKey(state: DeferredState): String {
 		final pending: Array<String> = inOrder(state.last)
-			.map(delimiter -> '${memoText(delimiter.text)}${memoText(delimiter.indentPattern)}');
+			.map(delimiter -> '${memoText(delimiter.text)}${memoText(delimiter.indentPattern)}${memoText(delimiter.continuationPattern)}');
 		final errors: Array<String> = state.errors.map(error -> '${error.span.from}:${error.span.to}:${memoText(error.expected)}');
 		return '|d${pending.join('')}|e${errors.join('')}';
 	}
@@ -99,16 +103,33 @@ typedef DeferredState = { final last: Null<DeferredRequest>; final errors: Array
 	private static function readBody(input: Input, start: Int, delimiter: DeferredDelimiter, record: EReg): DeferredBody {
 		final pattern: Null<String> = delimiter.indentPattern;
 		final indent: Null<EReg> = pattern == null ? null : AnchoredRegex.of(pattern);
+		final continuationPattern: Null<String> = delimiter.continuationPattern;
+		final continuation: Null<EReg> = continuationPattern == null ? null : AnchoredRegex.of(continuationPattern);
 		var cursor: Int = start;
 		while (cursor < input.length) {
-			if (!input.matchAt(record, cursor) || record.matched(0).length == 0)
-				throw new ParseError(new Span(cursor, cursor), 'expected a nonempty deferred body record');
-			final end: Int = cursor + record.matched(0).length;
-			final text: String = record.matched(1);
+			final recordStart: Int = cursor;
+			var joined: Null<StringBuf> = null;
+			while (cursor < input.length && continuation != null && input.matchAt(continuation, cursor)) {
+				final width: Int = continuation.matched(0).length;
+				if (width == 0) throw new ParseError(new Span(cursor, cursor), 'expected a nonempty deferred body continuation');
+				if (joined == null) joined = new StringBuf();
+				joined.add(continuation.matched(1));
+				cursor += width;
+			}
+			var text: String = '';
+			if (cursor < input.length) {
+				if (!input.matchAt(record, cursor) || record.matched(0).length == 0)
+					throw new ParseError(new Span(cursor, cursor), 'expected a nonempty deferred body record');
+				text = record.matched(1);
+				cursor += record.matched(0).length;
+			}
+			if (joined != null) {
+				joined.add(text);
+				text = joined.toString();
+			}
 			final prefix: Int = indent != null && AnchoredRegex.matchIn(indent, text, 0) ? indent.matched(0).length : 0;
 			if (text.substr(prefix) == delimiter.text)
-				return { delimiter: delimiter.text, body: new Span(start, cursor), terminator: new Span(cursor, end) };
-			cursor = end;
+				return { delimiter: delimiter.text, body: new Span(start, recordStart), terminator: new Span(recordStart, cursor) };
 		}
 		return { delimiter: delimiter.text, body: new Span(start, cursor), terminator: null };
 	}

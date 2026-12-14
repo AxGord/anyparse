@@ -69,6 +69,8 @@ private typedef Found = { final sources: Array<String>; final configs: Array<Str
 	 */
 	public static final SQUASH_DIFFERS: Array<String> = [
 		'src/anyparse/grammar/haxe/query/HaxeQueryPlugin.hx',
+		'src/anyparse/grammar/shell/ShellHeredocWordParser.hx',
+		'src/anyparse/grammar/shell/ShellLineBreak.hx',
 		'src/anyparse/macro/TriviaBlockLowering.hx',
 		'src/anyparse/macro/WriterBodyPolicyLowering.hx',
 		'src/anyparse/query/cli/CliWalk.hx'
