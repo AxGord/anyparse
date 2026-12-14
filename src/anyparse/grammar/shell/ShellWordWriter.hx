@@ -7,7 +7,7 @@ package anyparse.grammar.shell;
 		return part(word.first) + word.rest.map(part).join('');
 	}
 
-	private static function part(value: ShellWordPart): String {
+	public static function part(value: ShellWordPart): String {
 		return switch value {
 			case Quoted(value): quote(value);
 			case Expanded(value): expansion(value);

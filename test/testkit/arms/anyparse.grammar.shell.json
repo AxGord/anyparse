@@ -36,6 +36,68 @@
 			"find": "@:lead('\\\\`')",
 			"replace": "@:lead('\\\\~')",
 			"note": "the escaped inner opening delimiter is parsed as an escape leaf"
+		},
+		{
+			"name": "M-SHELL-LIST-DROPS-LEADING-COMMENTS",
+			"type": "anyparse.grammar.shell.ShellList",
+			"method": "leading",
+			"kind": "FinalField",
+			"find": "ShellLayout",
+			"replace": "ShellHorizontal",
+			"note": "leading comments cannot precede a command"
+		},
+		{
+			"name": "M-SHELL-LIST-LOSES-SEQUENTIAL-SEPARATOR",
+			"type": "anyparse.grammar.shell.ShellListSeparator",
+			"method": "ShellListSeparator",
+			"kind": "EnumDecl",
+			"find": "@:lit(';')",
+			"replace": "@:lit(':')",
+			"note": "the sequential list operator no longer matches a semicolon"
+		},
+		{
+			"name": "M-SHELL-COMMAND-LOSES-EMPTY-ASSIGNMENTS",
+			"type": "anyparse.grammar.shell.ShellAssignmentBinding",
+			"method": "ShellAssignmentBinding",
+			"kind": "AbstractDecl",
+			"find": ")?=",
+			"replace": ")?=:",
+			"note": "an empty binding no longer starts an assignment prefix"
+		},
+		{
+			"name": "M-SHELL-REDIRECTION-LOSES-DESCRIPTORS",
+			"type": "anyparse.grammar.shell.ShellRedirection",
+			"method": "descriptor",
+			"kind": "FinalField",
+			"find": "ShellRedirectDescriptor",
+			"replace": "ShellHorizontal",
+			"note": "file descriptors no longer attach to their operators"
+		},
+		{
+			"name": "M-SHELL-LIST-RECOVERY-LOSES-SOURCE",
+			"type": "anyparse.grammar.shell.ShellListRecovery",
+			"method": "read",
+			"find": "error.source = source",
+			"replace": "error.source = ''",
+			"note": "recovered syntax errors lose the source for their offsets"
+		},
+		{
+			"name": "M-SHELL-REDIRECTION-CONSUMES-HEREDOC",
+			"type": "anyparse.grammar.shell.ShellRedirectOperator",
+			"method": "ShellRedirectOperator",
+			"kind": "AbstractDecl",
+			"find": "<(?:\\\\\\\\\\\\r?\\\\n)*<|",
+			"replace": "<(?:(?:\\\\\\\\\\\\r?\\\\n)*<)?|",
+			"note": "the redirection token accepts a heredoc as a here string"
+		},
+		{
+			"name": "M-SHELL-LIST-SPLITS-CRLF-CONTINUATION",
+			"type": "anyparse.grammar.shell.ShellCommandWordPart",
+			"method": "ContinuedLine",
+			"kind": "SimpleCtor",
+			"find": "'\\\\\\r\\n'",
+			"replace": "'\\\\\\r'",
+			"note": "consuming only the backslash and CR splits the list at the remaining LF"
 		}
 	]
 }
