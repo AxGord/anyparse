@@ -1,5 +1,7 @@
 package anyparse.runtime;
 
+import anyparse.runtime.DeferredBodies.DeferredState;
+
 /** Which stash a recorded run left in `Parser.pendingTrivia`. */
 enum abstract MemoExit(Int) {
 
@@ -40,11 +42,15 @@ enum abstract MemoExit(Int) {
 	/** The `TokenLog` pairs the run kept, for a parse that records them; null otherwise. */
 	public final tokens: Null<Array<Int>>;
 
+	/** Deferred state left by the recorded run, shared as an immutable snapshot. */
+	public final deferred: Null<DeferredState>;
+
 	public function new(
 		end: Int, value: Null<Dynamic>, error: Null<ParseError>, handedAfter: Null<PendingTrivia>, exit: MemoExit, own: Null<PendingTrivia>,
-		?tokens: Null<Array<Int>>
+		?tokens: Null<Array<Int>>, ?deferred: Null<DeferredState>
 	) {
 		this.tokens = tokens;
+		this.deferred = deferred;
 		this.end = end;
 		this.value = value;
 		this.error = error;

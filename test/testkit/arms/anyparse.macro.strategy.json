@@ -10,6 +10,30 @@
 			"find": "if (seen)",
 			"replace": "if (false)",
 			"note": "a second @:kw on one node silently overwrites the first, dropping a keyword from the grammar"
+		},
+		{
+			"name": "M-DEFER-APPLIES-ON-CHILDREN",
+			"type": "anyparse.macro.strategy.Deferred",
+			"method": "appliesTo",
+			"find": "return node.hasMeta(DEFER_META) || node.hasMeta(DRAIN_META);",
+			"replace": "return node.annotations[AnnotationKeys.BASE_TYPE_PATH] != null && (node.hasMeta(DEFER_META) || node.hasMeta(DRAIN_META));",
+			"note": "ignore misplaced metadata on fields without a type path"
+		},
+		{
+			"name": "M-DEFER-VALIDATE-PROJECTION",
+			"type": "anyparse.macro.strategy.Deferred",
+			"method": "annotate",
+			"find": " || args[0].indexOf('.') < 0",
+			"replace": "",
+			"note": "accept an unqualified declaration projection"
+		},
+		{
+			"name": "M-DEFER-VALIDATE-DRAIN",
+			"type": "anyparse.macro.strategy.Deferred",
+			"method": "annotate",
+			"find": " || node.kind != Terminal",
+			"replace": "",
+			"note": "accept a deferred drain annotation on a nonterminal"
 		}
 	]
 }

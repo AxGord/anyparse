@@ -71,13 +71,13 @@ class Codegen {
 	public static function emit(
 		rules: Array<GeneratedRule>, rootTypePath: String, rootReturnCT: ComplexType, formatInfo: FormatReader.FormatInfo,
 		trivia: Bool = false, ?rootFnName: Null<String>, ?conditionReader: Null<CondConditionReader.CondReaders>,
-		?entries: Null<Array<ParserEntry>>
+		?entries: Null<Array<ParserEntry>>, deferred: Bool = false
 	): Array<Field> {
 		final fields: Array<Field> = formatInfo.isBinary ? [binaryEntry(rootTypePath, rootReturnCT, rootFnName)] : [
-			publicEntryWith(rootTypePath, rootReturnCT, rootFnName),
+			publicEntryWith(rootTypePath, rootReturnCT, rootFnName, deferred),
 			publicEntry(rootReturnCT)
 		];
-		if (entries != null) for (entry in entries) fields.push(nodeEntry(entry, rules, formatInfo));
+		if (entries != null) for (entry in entries) fields.push(nodeEntry(entry, rules, formatInfo, deferred));
 		for (rule in rules) {
 			for (ereg in rule.eregs) fields.push(eregField(ereg));
 			fields.push(ruleField(rule));
@@ -130,7 +130,9 @@ class Codegen {
 		};
 	}
 
-	private static function publicEntryWith(rootTypePath: String, rootReturnCT: ComplexType, ?rootFnName: Null<String>): Field {
+	private static function publicEntryWith(
+		rootTypePath: String, rootReturnCT: ComplexType, rootFnName: Null<String>, deferred: Bool
+	): Field {
 		final rootFn: String = rootFnName ?? 'parse${simpleName(rootTypePath)}';
 		final parseCall: Expr = { expr: ECall(macro $i{rootFn}, [macro ctx]), pos: Context.currentPos() };
 		// Takes the context instead of owning it, so a caller can read what
@@ -157,9 +159,11 @@ class Codegen {
 		return {
 			name: 'parseWith',
 			access: [APublic, AStatic],
-			kind: FFun(
-				{ args: [{ name: 'ctx', type: macro : anyparse.runtime.Parser }], ret: rootReturnCT, expr: checkedParse(parseCall) }
-			),
+			kind: FFun({
+				args: [{ name: 'ctx', type: macro : anyparse.runtime.Parser }],
+				ret: rootReturnCT,
+				expr: checkedParse(parseCall, deferred)
+			}),
 			pos: Context.currentPos()
 		};
 	}
@@ -168,15 +172,21 @@ class Codegen {
 	 * `parseCall` run over the fresh `ctx` in scope: its value when only whitespace and comments follow it, else the
 	 * failure, decorated with the source and re-surfaced at the farthest terminal failure when that lies deeper.
 	 */
-	private static function checkedParse(parseCall: Expr): Expr {
+	private static function checkedParse(parseCall: Expr, deferred: Bool): Expr {
+		final save: Expr = deferred ? macro final _deferredEntry = ctx.deferred : macro {};
+		final restore: Expr = deferred ? macro ctx.deferred = _deferredEntry : macro {};
+		final finish: Expr = deferred ? macro anyparse.runtime.DeferredBodies.finish(ctx) : macro {};
 		return macro {
+			$save;
 			try {
 				final _v = $parseCall;
 				skipWs(ctx);
 				if (ctx.pos != ctx.input.length)
 					throw new anyparse.runtime.ParseError(new anyparse.runtime.Span(ctx.pos, ctx.pos), 'trailing data after value');
+				$finish;
 				return _v;
 			} catch (e: anyparse.runtime.ParseError) {
+				$restore;
 				// Decorate the error with the source string so
 				// `ParseError.toString` can render `line:col` instead of
 				// the raw byte offset. The entry point is the natural
@@ -198,7 +208,9 @@ class Codegen {
 	}
 
 	/** The public entry `entry` names, over the rule it reads with. */
-	private static function nodeEntry(entry: ParserEntry, rules: Array<GeneratedRule>, formatInfo: FormatReader.FormatInfo): Field {
+	private static function nodeEntry(
+		entry: ParserEntry, rules: Array<GeneratedRule>, formatInfo: FormatReader.FormatInfo, deferred: Bool
+	): Field {
 		for (rule in rules) if (rule.fnName == entry.name)
 			Context.fatalError('Codegen: the node entry ${entry.name} would shadow a parser rule of that name', Context.currentPos());
 		for (rule in rules) if (rule.fnName == entry.ruleFn) {
@@ -218,7 +230,7 @@ class Codegen {
 				}
 				: ctorChecked(call, rule.returnCT, interior.ctor);
 			final input: Expr = interior == null ? macro source : macro $v{interior.lead + '\n'} + source + $v{'\n' + interior.trail};
-			final checked: Expr = checkedParse(parseCall);
+			final checked: Expr = checkedParse(parseCall, deferred);
 			final body: Expr = macro {
 				final ctx: anyparse.runtime.Parser = new anyparse.runtime.Parser(new anyparse.runtime.StringInput($input));
 				$checked;

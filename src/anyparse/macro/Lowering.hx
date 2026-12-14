@@ -195,6 +195,7 @@ class Lowering {
 	private final _shape: ShapeBuilder.ShapeResult;
 	private final _formatInfo: FormatReader.FormatInfo;
 	private final _ctx: LoweringCtx;
+	private final _deferred: Bool;
 
 	/**
 	 * The build state of the three rule-shape families this pass hands off to,
@@ -208,10 +209,13 @@ class Lowering {
 	private final _struct: StructSeqCtx;
 	private final _pratt: PrattPostfixCtx;
 
-	public function new(shape: ShapeBuilder.ShapeResult, formatInfo: FormatReader.FormatInfo, ctx: LoweringCtx) {
+	public function new(
+		shape: ShapeBuilder.ShapeResult, formatInfo: FormatReader.FormatInfo, ctx: LoweringCtx, deferred: Bool
+	) {
 		_shape = shape;
 		_formatInfo = formatInfo;
 		_ctx = ctx;
+		_deferred = deferred;
 		_terminal = { formatInfo: formatInfo, eregByRule: _eregByRule };
 		_struct = {
 			ctx: ctx,
@@ -266,6 +270,13 @@ class Lowering {
 		// After span instrumentation, so a helper's body already carries the span
 		// argument its trial builds and receives the rule's `_start` as a copy.
 		final outlined: Array<GeneratedRule> = BranchOutlining.outline(rules);
+		if (_deferred) for (rule in outlined) {
+			rule.body = DeferredLowering.checkpoints(rule.body, []);
+			final path: Null<String> = fnToRule[rule.fnName];
+			final node: Null<ShapeNode> = path == null ? null : _shape.rules[path];
+			final project: Null<String> = node?.annotations[anyparse.macro.strategy.Deferred.DECLARATION];
+			if (project != null) rule.body = DeferredLowering.enqueueReturns(rule.body, project, rule.returnCT);
+		}
 		// After span instrumentation: the memo shell returns a value the raw
 		// rule already built, so it must not gain a second span argument.
 		return _memoFns.length == 0 ? outlined : [ for (rule in outlined) for (r in memoize(rule)) r ];
@@ -320,6 +331,8 @@ class Lowering {
 		final simple: String = simpleName(typePath);
 		final fnName: String = parseFnName(typePath);
 		final returnCT: ComplexType = ruleReturnCT(typePath);
+		final declares: Bool = node.annotations[anyparse.macro.strategy.Deferred.DECLARATION] != null;
+		final loopFnName: String = declares ? '${fnName}PrattLoop' : fnName;
 		// `eregByRule` is populated as a side-effect of `lowerTerminal`, so
 		// every branch that builds the body must run before we read back
 		// the registered eregs. The loop-vs-atom Pratt split hangs the
@@ -346,11 +359,11 @@ class Lowering {
 				// the prefix ctor wraps the result.
 				final wrapperFnName: String = '${fnName}Atom';
 				final coreFnName: String = '${fnName}AtomCore';
-				final loopBody: Expr = lowerPrattLoop(_pratt, node, typePath, simple);
+				final loopBody: Expr = lowerPrattLoop(_pratt, node, typePath, loopFnName);
 				final wrapperBody: Expr = lowerPostfixLoop(_pratt, node, typePath, simple, coreFnName);
 				final coreBody: Expr = lowerEnum(node, typePath, true, wrapperFnName);
 				final eregs: Array<GeneratedRule.EregSpec> = collectEregs(_terminal, typePath);
-				final loopRule: GeneratedRule = new GeneratedRule(fnName, returnCT, loopBody, eregs, true);
+				final loopRule: GeneratedRule = new GeneratedRule(loopFnName, returnCT, loopBody, eregs, true);
 				final wrapperRule: GeneratedRule = new GeneratedRule(wrapperFnName, returnCT, wrapperBody, [], false);
 				final coreRule: GeneratedRule = new GeneratedRule(coreFnName, returnCT, coreBody, [], false);
 				[loopRule, wrapperRule, coreRule];
@@ -371,10 +384,10 @@ class Lowering {
 				// its default value, keeping every other rule's call sites
 				// untouched.
 				final atomFnName: String = '${fnName}Atom';
-				final loopBody: Expr = lowerPrattLoop(_pratt, node, typePath, simple);
+				final loopBody: Expr = lowerPrattLoop(_pratt, node, typePath, loopFnName);
 				final atomBody: Expr = lowerEnum(node, typePath, true, atomFnName);
 				final eregs: Array<GeneratedRule.EregSpec> = collectEregs(_terminal, typePath);
-				final loopRule: GeneratedRule = new GeneratedRule(fnName, returnCT, loopBody, eregs, true);
+				final loopRule: GeneratedRule = new GeneratedRule(loopFnName, returnCT, loopBody, eregs, true);
 				final atomRule: GeneratedRule = new GeneratedRule(atomFnName, returnCT, atomBody, [], false);
 				[loopRule, atomRule];
 			case Alt if (hasPostfixBranch(node)):
@@ -404,8 +417,13 @@ class Lowering {
 				final body: Expr = lowerStruct(_struct, node, typePath);
 				[new GeneratedRule(fnName, returnCT, body, collectEregs(_terminal, typePath))];
 			case Terminal:
-				final body: Expr = lowerTerminal(_terminal, node, typePath, simple);
-				[new GeneratedRule(fnName, returnCT, body, collectEregs(_terminal, typePath))];
+				final drain: Null<GeneratedRule> = DeferredLowering.drainRule(node, fnName, returnCT, _ctx.spans);
+				if (drain != null) {
+					[drain];
+				} else {
+					final body: Expr = lowerTerminal(_terminal, node, typePath, simple);
+					[new GeneratedRule(fnName, returnCT, body, collectEregs(_terminal, typePath))];
+				}
 			case _:
 				Context.fatalError('Lowering: cannot lower top-level ${node.kind} for $typePath', Context.currentPos());
 				throw 'unreachable';
@@ -417,6 +435,11 @@ class Lowering {
 		// non-raw parent rule) handles whitespace before the raw rule's
 		// entry point; inside the raw rule, every character is significant.
 		if (node.hasMeta(':raw') || _formatInfo.isBinary) for (rule in rules) rule.body = stripSkipWs(rule.body);
+		// Recursive Pratt operands belong to the same declaration. Only a grammar entry projects its result.
+		if (declares && rules[0].hasMinPrec) {
+			final call: Expr = { expr: ECall(macro $i{loopFnName}, [macro ctx, macro minPrec]), pos: Context.currentPos() };
+			rules.unshift(new GeneratedRule(fnName, returnCT, macro return ($call: $returnCT), [], true));
+		}
 		if (node.hasMeta(':memo')) _memoFns.push(node.kind == Alt && hasPrattBranch(node) ? '${fnName}Atom' : fnName);
 		return rules;
 	}
@@ -1173,7 +1196,9 @@ class Lowering {
 		// → `parseHxExprAtom` / `parseHxExprSAtom` / `parseHxExprTAtom`).
 		final atomOperand: Bool = branch.fmtHasFlag(ATOM_OPERAND_FLAG);
 		final subFnName: String = atomOperand ? '${parseFnName(refName)}Atom' : parseFnName(refName);
-		final wholeCall: Expr = { expr: ECall(macro $i{subFnName}, [macro ctx]), pos: Context.currentPos() };
+		final project: Null<String> = _shape.rules[refName]?.annotations[anyparse.macro.strategy.Deferred.DECLARATION];
+		final call: Expr = { expr: ECall(macro $i{subFnName}, [macro ctx]), pos: Context.currentPos() };
+		final wholeCall: Expr = atomOperand && project != null ? DeferredLowering.enqueueValue(call, project, ruleReturnCT(refName)) : call;
 		// `@:fmt(atomOperandWhen('A', …))`: the operand is ONE atom (no postfix — the enclosing atom
 		// wrapper applies those to this ctor) when that atom is one of the listed ctors, and a whole
 		// expression otherwise. `HxExpr.CastExpr` lists `ECheckTypeExpr`: Haxe 4.3.7 ends a cast at
@@ -1183,6 +1208,9 @@ class Lowering {
 		if (atomWhen == null) return wholeCall;
 		final coreCall: Expr = { expr: ECall(macro $i{'${parseFnName(refName)}AtomCore'}, [macro ctx]), pos: Context.currentPos() };
 		final listed: Expr = { expr: EArrayDecl([ for (n in atomWhen) macro $v{n} ]), pos: Context.currentPos() };
+		// The atom core is speculative. Project the atom only once it has been selected.
+		final selected: Expr = project == null
+			? macro _operand : DeferredLowering.enqueueValue(macro _operand, project, ruleReturnCT(refName));
 		return macro {
 			final _atomStart: Int = ctx.pos;
 			var _operand = null;
@@ -1192,9 +1220,10 @@ class Lowering {
 			} catch (_e: anyparse.runtime.ParseError) {}
 			if (_operand == null) {
 				ctx.pos = _atomStart;
-				_operand = $wholeCall;
+				$wholeCall;
+			} else {
+				$selected;
 			}
-			_operand;
 		};
 	}
 

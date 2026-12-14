@@ -79,7 +79,8 @@ class Build {
 
 		registerStrategies(shape, ctx);
 
-		final lowering: Lowering = new Lowering(shape, formatInfo, ctx);
+		final deferred: Bool = DeferredLowering.enabled(shape, formatInfo.isBinary);
+		final lowering: Lowering = new Lowering(shape, formatInfo, ctx, deferred);
 		final rules: Array<GeneratedRule> = lowering.generate();
 
 		final rootSimple: String = simpleName(shape.root);
@@ -116,9 +117,9 @@ class Build {
 				'Build.buildParser: the entries option is supported for text parsers without spans only', Context.currentPos()
 			);
 		final fields: Array<Field> = Codegen.emit(
-			rules, shape.root, rootReturnCT, formatInfo, ctx.trivia, rootFnName, CondConditionReader.of(shape), entries
+			rules, shape.root, rootReturnCT, formatInfo, ctx.trivia, rootFnName, CondConditionReader.of(shape), entries, deferred
 		);
-		if (!ctx.trivia && !ctx.spans) NativeDocLowering.overParser(fields, shape, formatInfo, rootReturnCT);
+		if (!ctx.trivia && !ctx.spans && !deferred) NativeDocLowering.overParser(fields, shape, formatInfo, rootReturnCT);
 
 		#if anyparse_dump
 		final printer: haxe.macro.Printer = new haxe.macro.Printer();
@@ -496,6 +497,7 @@ class Build {
 		registry.register(new Prefix());
 		registry.register(new Re());
 		registry.register(new Skip());
+		registry.register(new anyparse.macro.strategy.Deferred());
 		registry.prepare();
 		registry.runAnnotate(shape, ctx);
 	}

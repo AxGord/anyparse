@@ -215,6 +215,122 @@
 			"find": "tokens?.push(pos, pos + 1);",
 			"replace": "",
 			"note": "a separator a star loop matches by its character fast path is consumed but not kept, so a call owns its parentheses and no commas"
+		},
+		{
+			"name": "M-DEFER-QUEUE",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "enqueue",
+			"find": "{ last: { delimiter: delimiter, previous: state?.last }, errors: state?.errors ?? [] }",
+			"replace": "state",
+			"note": "discard the declaration and leave the previous queue intact"
+		},
+		{
+			"name": "M-DEFER-FIFO",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "inOrder",
+			"find": "pending.reverse();",
+			"replace": "",
+			"note": "drain the most recently queued declaration first"
+		},
+		{
+			"name": "M-DEFER-EXACT",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "readBody",
+			"find": "text.substr(prefix) == delimiter.text",
+			"replace": "StringTools.startsWith(text.substr(prefix), delimiter.text)",
+			"note": "let a record with extra text close a body"
+		},
+		{
+			"name": "M-DEFER-SPAN",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "readBody",
+			"find": "terminator: new Span(cursor, end)",
+			"replace": "terminator: new Span(start, end)",
+			"note": "start the terminator range at the beginning of the body"
+		},
+		{
+			"name": "M-DEFER-EOF",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "drain",
+			"find": "errors.push(error);",
+			"replace": "",
+			"note": "drop the tolerant error for an unterminated body"
+		},
+		{
+			"name": "M-DEFER-FAST",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "drain",
+			"find": "if (!tolerant) throw error;",
+			"replace": "",
+			"note": "allow Fast mode to accept a missing terminator"
+		},
+		{
+			"name": "M-DEFER-MEMO-KEY",
+			"type": "anyparse.runtime.Parser",
+			"method": "memoKey",
+			"find": "if (state != null) buf.add(DeferredBodies.memoKey(state));",
+			"replace": "",
+			"note": "treat distinct pending queues as the same memo input"
+		},
+		{
+			"name": "M-DEFER-MEMO-REPLAY",
+			"type": "anyparse.runtime.Parser",
+			"method": "memoReplay",
+			"find": "deferred = entry.deferred;",
+			"replace": "",
+			"note": "replay the cursor and value without replaying the deferred state"
+		},
+		{
+			"name": "M-DEFER-PUBLISH",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "finish",
+			"find": "for (error in state.errors) ctx.errors.push(error);",
+			"replace": "",
+			"note": "leave committed diagnostics invisible to the parse caller"
+		},
+		{
+			"name": "M-DEFER-TRIGGER-REQUIRED",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "drain",
+			"find": "throw ParseError.backtrack;",
+			"replace": "",
+			"note": "allow a drain without its trigger even when the grammar requires one"
+		},
+		{
+			"name": "M-DEFER-TRIGGER-EMPTY",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "drain",
+			"find": "if (width == 0) throw new ParseError(new Span(start, start), 'expected a nonempty deferred body trigger');",
+			"replace": "",
+			"note": "accept a trigger that consumed no input before reading a body"
+		},
+		{
+			"name": "M-DEFER-RECORD-REQUIRED",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "readBody",
+			"find": [
+				"if (!input.matchAt(record, cursor) || record.matched(0).length == 0)\n\t\t\tthrow new ParseError(new Span(cursor, cursor), 'expected a nonempty deferred body record');"
+			],
+			"replace": [
+				"if (!input.matchAt(record, cursor) || record.matched(0).length == 0)\n\t\t\treturn { delimiter: delimiter.text, body: new Span(start, input.length), terminator: null };"
+			],
+			"note": "report invalid records as unterminated bodies even when the parse can recover"
+		},
+		{
+			"name": "M-DEFER-FINISH",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "finish",
+			"find": "if (state.last != null) throw new ParseError(new Span(ctx.pos, ctx.pos), 'undrained deferred body', state.last.delimiter.text);",
+			"replace": "",
+			"note": "publish a successful parse despite an unmatched declaration"
+		},
+		{
+			"name": "M-DEFER-CLEAN",
+			"type": "anyparse.runtime.DeferredBodies",
+			"method": "drain",
+			"find": "ctx.deferred = errors.length == 0 ? null : { last: null, errors: errors };",
+			"replace": "ctx.deferred = {last: null, errors: errors};",
+			"note": "keep a provisional state after a body completed without an error"
 		}
 	]
 }

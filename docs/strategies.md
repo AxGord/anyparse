@@ -311,6 +311,20 @@ A terminal whose extent no regex can state — a balanced group of any depth —
 
 A `String` terminal states how its match becomes a value: `@:rawString` (the match itself), `@:unescape` (the format's backslash table), or a `@:decode('pkg.Class.fn')` / `@:encode('pkg.Class.fn')` pair naming the static codec the parser and the writer call — declared together or refused at compile time, so a value whose spelling differs (Mermaid's entity-coded, quote-or-bare labels, `MermaidText`) is written back the way it was read. The writer refuses one without the other too.
 
+### Deferred bodies
+
+Deferred bodies are a generated text-parser contract. A grammar must declare both a delimiter projection and a drain. `Build.buildParser` uses generated text entry points for such grammars and bypasses the native parser path.
+
+`@:defer('pkg.Class.project')` marks a declaration rule in a text grammar. The static projection receives the parsed value and returns an `anyparse.runtime.DeferredBodies.DeferredDelimiter`. Its `text` is compared literally. An optional `indentPattern` removes a prefix for comparison and leaves the original source intact. The projection should be pure and accept the value shape of each generated parser mode that uses it.
+
+Keyword references using `@:fmt(atomOperand)` or `@:fmt(atomOperandWhen(...))` project the selected operand once. This includes a bare atom selected by `atomOperandWhen` and a whole expression accepted by its fallback.
+
+`@:drainDeferred(trigger, record)` marks the later terminal. Both arguments are anchored regex patterns. The trigger consumes the boundary before the bodies, and each record consumes a nonempty source slice with the delimiter candidate in capture group 1. The Haxe strings `'\\r?\\n'` and `'([^\\r\\n]*)(?:\\r?\\n|$)'` describe LF or CRLF records and allow a closing line to end at EOF. The grammar's whitespace policy must leave the trigger available to that rule.
+
+A span parser can recover a missing terminator when the record pattern consumes all remaining input. The pattern above consumes a nonempty final fragment without a newline. A newline-required pattern such as `'([^\\r\\n]*)\\r?\\n'` leaves that fragment unmatched and raises a parse error in every mode. Empty record matches also raise a parse error.
+
+The drain terminal is an abstract over `DeferredBatch` with `from DeferredBatch to DeferredBatch`. It returns the original text, its covering span, and each queued body's content and optional terminator spans in declaration order. Generated backtracking restores the queue and provisional diagnostics with the cursor, and `@:memo` keys by the incoming state and restores the outgoing state. Fast parsing rejects a missing terminator. On a successful recovery the span parser returns the available body ranges. Call `parseWith(ctx)` and read `ctx.errors` on that `Parser` after the entry accepts the parse.
+
 ### Lexical
 
 Owns: `@:lexical(<Kind>)`, `@:balanced(<open>, <close>)`, `@:token(<Kind>)`. Reads `@:re`, `@:lead`, `@:trail`, `@:lit`, the other literal-text tags (below) and the format's `lineComment` / `blockComment` / `whitespace`.
@@ -390,7 +404,7 @@ High-level procedure:
 - Two strategies claiming the same `ownedMeta`.
 - Cyclic `runsAfter`/`runsBefore` dependencies.
 
-Two more were part of the original plan and are NOT checked — a strategy declaring `ctxFields` but no `cacheKeyContributors` (packrat integrity), and two strategies declaring a helper of the same name. No shipped strategy contributes runtime state, so neither has been needed; the line in `docs/decisions.md` records that.
+The registry does not check whether a strategy declares `ctxFields` without `cacheKeyContributors`, or whether two strategies declare a helper of the same name. The deferred-body strategy uses the existing `Parser` context and memo methods directly, so it leaves its `RuntimeContrib` record empty.
 
 ## Why strategies are in the architecture
 

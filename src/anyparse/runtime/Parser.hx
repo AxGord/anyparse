@@ -1,5 +1,6 @@
 package anyparse.runtime;
 
+import anyparse.runtime.DeferredBodies.DeferredState;
 import anyparse.runtime.MemoEntry.MemoExit;
 
 /**
@@ -77,6 +78,9 @@ import anyparse.runtime.MemoEntry.MemoExit;
 	 */
 	public var pendingTrivia: Null<PendingTrivia> = null;
 
+	/** Pending declarations and provisional diagnostics for generated deferred-body rules. */
+	public var deferred: Null<DeferredState> = null;
+
 	/**
 	 * Set for a DECLARATIONS-ONLY parse (`BodySkip`): a `@:skimmable` star field jumps over its elements to the matching
 	 * close. Null for every full parse.
@@ -117,18 +121,22 @@ import anyparse.runtime.MemoEntry.MemoExit;
 	 */
 	public function memoKey(rule: String): String {
 		final pending: Null<PendingTrivia> = pendingTrivia;
-		if (pending == null) return rule;
+		final state: Null<DeferredState> = deferred;
+		if (pending == null && state == null) return rule;
 		final buf: StringBuf = new StringBuf();
 		buf.add(rule);
-		buf.add(pending.blankBefore ? '|b' : '|-');
-		buf.add(pending.blankAfterLeadingComments ? 'a' : '-');
-		buf.add(pending.newlineBefore ? 'n' : '-');
-		for (comment in pending.leadingComments) {
-			buf.add('|');
-			buf.add(comment.length);
-			buf.add(':');
-			buf.add(comment);
+		if (pending != null) {
+			buf.add(pending.blankBefore ? '|b' : '|-');
+			buf.add(pending.blankAfterLeadingComments ? 'a' : '-');
+			buf.add(pending.newlineBefore ? 'n' : '-');
+			for (comment in pending.leadingComments) {
+				buf.add('|');
+				buf.add(comment.length);
+				buf.add(':');
+				buf.add(comment);
+			}
 		}
+		if (state != null) buf.add(DeferredBodies.memoKey(state));
 		return buf.toString();
 	}
 
@@ -143,6 +151,7 @@ import anyparse.runtime.MemoEntry.MemoExit;
 		final entry: Null<MemoEntry> = byPos == null ? null : byPos[start];
 		if (entry == null) return null;
 		pos = entry.end;
+		deferred = entry.deferred;
 		final log: Null<TokenLog> = tokens;
 		final kept: Null<Array<Int>> = entry.tokens;
 		if (log != null && kept != null) log.replay(kept);
@@ -180,7 +189,8 @@ import anyparse.runtime.MemoEntry.MemoExit;
 		final log: Null<TokenLog> = tokens;
 		final entry: MemoEntry = new MemoEntry(
 			pos, value, error, handed == null ? null : copyTrivia(handed, handedComments), exit,
-			left == null || exit == Handed ? null : copyTrivia(left, 0), log == null || error != null ? null : log.between(start, pos)
+			left == null || exit == Handed ? null : copyTrivia(left, 0), log == null || error != null ? null : log.between(start, pos),
+			deferred
 		);
 		var byPos: Null<Map<Int, MemoEntry>> = _memo[key];
 		if (byPos == null) {

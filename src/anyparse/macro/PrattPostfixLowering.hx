@@ -92,10 +92,9 @@ final class PrattPostfixLowering {
 	 * instead, so its right operand runs on past operators that bind tighter than it does on its left.
 	 * All three arrive as `pratt.rightPrec`, baked in at macro time — no runtime switch on associativity.
 	 */
-	private static function lowerPrattLoop(oc: PrattPostfixCtx, node: ShapeNode, typePath: String, simple: String): Expr {
+	private static function lowerPrattLoop(oc: PrattPostfixCtx, node: ShapeNode, typePath: String, loopFnName: String): Expr {
 		final returnCT: ComplexType = oc.ruleReturnCT(typePath);
-		final loopFnName: String = oc.parseFnName(typePath);
-		final atomFnName: String = '${loopFnName}Atom';
+		final atomFnName: String = '${oc.parseFnName(typePath)}Atom';
 		final atomCall: Expr = { expr: ECall(macro $i{atomFnName}, [macro ctx]), pos: Context.currentPos() };
 		final operatorBranches: Array<ShapeNode> = [
 			for (b in node.children)
@@ -142,7 +141,7 @@ final class PrattPostfixLowering {
 		for (i in 0...operatorBranches.length) {
 			final branch: ShapeNode = operatorBranches[operatorBranches.length - 1 - i];
 			final opText: String = getOperatorText(branch);
-			final branchBody: Expr = buildPrattBranchBody(oc, branch, typePath, simple, skipCall);
+			final branchBody: Expr = buildPrattBranchBody(oc, branch, typePath, loopFnName, skipCall);
 			final matchFnName: String = endsWithWordChar(opText) ? 'matchKw' : 'matchLit';
 			var matchCall: Expr = { expr: ECall(macro $i{matchFnName}, [macro ctx, macro $v{opText}]), pos: Context.currentPos() };
 			// `@:notFollowedBy` excludes the operator when a longer token starting with it comes next
@@ -322,11 +321,10 @@ final class PrattPostfixLowering {
 	}
 
 	private static function buildPrattBranchBody(
-		oc: PrattPostfixCtx, branch: ShapeNode, typePath: String, simple: String, skipCall: Expr
+		oc: PrattPostfixCtx, branch: ShapeNode, typePath: String, loopFnName: String, skipCall: Expr
 	): Expr {
 		// noqa: complexity
 		final returnCT: ComplexType = oc.ruleReturnCT(typePath);
-		final loopFnName: String = oc.parseFnName(typePath);
 		final ctor: String = branch.annotations[AnnotationKeys.BASE_CTOR];
 		final ctorPath: Array<String> = oc.ruleCtorPath(typePath, ctor);
 		final ctorRef: Expr = MacroStringTools.toFieldExpr(ctorPath);
@@ -413,7 +411,7 @@ final class PrattPostfixLowering {
 			final rightChildren: Array<ShapeNode> = branch.children;
 			final rightChild: ShapeNode = rightChildren[1];
 			final rightRef: Null<String> = rightChild.kind == Ref ? rightChild.annotations[AnnotationKeys.BASE_REF] : null;
-			final isAsymmetric: Bool = rightRef != null && simpleName(rightRef) != simple;
+			final isAsymmetric: Bool = rightRef != null && simpleName(rightRef) != simpleName(typePath);
 			final rightCT: ComplexType = isAsymmetric ? oc.ruleReturnCT(rightRef) : returnCT;
 			final rightCall: Expr = if (isAsymmetric)
 				{ expr: ECall(macro $i{oc.parseFnName(rightRef)}, [macro ctx]), pos: Context.currentPos() }

@@ -4101,7 +4101,7 @@
 			"name": "M-PARSER-ENTRY-UNCHECKED-TAIL",
 			"type": "anyparse.macro.Codegen",
 			"method": "nodeEntry",
-			"find": "final checked: Expr = checkedParse(parseCall);",
+			"find": "final checked: Expr = checkedParse(parseCall, deferred);",
 			"replace": "final checked: Expr = macro return $parseCall;",
 			"note": "a node entry returns the first node its text begins with, so a text making a second node is answered with the first and the rest silently dropped"
 		},
@@ -4683,6 +4683,54 @@
 			"find": "ctx.pos != ctx.input.length",
 			"replace": "false",
 			"note": "a parsed word accepts unconsumed separators and trailing words"
+		},
+		{
+			"name": "M-DEFER-REWIND",
+			"type": "anyparse.macro.DeferredLowering",
+			"method": "checkpoints",
+			"find": "ctx.deferred = $i{local};",
+			"replace": "",
+			"note": "rewind the cursor without restoring the deferred checkpoint"
+		},
+		{
+			"name": "M-DEFER-KEYWORD-ATOM",
+			"type": "anyparse.macro.Lowering",
+			"method": "kwRefOperandCall",
+			"find": "final wholeCall: Expr = atomOperand && project != null ? DeferredLowering.enqueueValue(call, project, ruleReturnCT(refName)) : call;",
+			"replace": "final wholeCall: Expr = call;",
+			"note": "skip declaring keyword operands parsed at atom precedence"
+		},
+		{
+			"name": "M-DEFER-KEYWORD-ATOM-CORE",
+			"type": "anyparse.macro.Lowering",
+			"method": "kwRefOperandCall",
+			"find": "DeferredLowering.enqueueValue(macro _operand, project, ruleReturnCT(refName))",
+			"replace": "macro _operand",
+			"note": "skip declaring the selected bare atom of a conditional keyword operand"
+		},
+		{
+			"name": "M-DEFER-VALIDATE-MODE",
+			"type": "anyparse.macro.DeferredLowering",
+			"method": "enabled",
+			"find": "if (declaration != drain || (drain && binary))",
+			"replace": "if (false)",
+			"note": "allow a lone declaration, a lone drain, or a binary grammar"
+		},
+		{
+			"name": "M-DEFER-PROJECT-VALUE",
+			"type": "anyparse.macro.DeferredLowering",
+			"method": "enqueueValue",
+			"find": "anyparse.runtime.DeferredBodies.enqueue(ctx, $p{path}(_deferredValue));",
+			"replace": "",
+			"note": "return a declared value without contributing its delimiter"
+		},
+		{
+			"name": "M-DEFER-PRATT-RECURSION",
+			"type": "anyparse.macro.PrattPostfixLowering",
+			"method": "lowerPrattLoop",
+			"find": "buildPrattBranchBody(oc, branch, typePath, loopFnName, skipCall)",
+			"replace": "buildPrattBranchBody(oc, branch, typePath, oc.parseFnName(typePath), skipCall)",
+			"note": "re-enter the declaration projection when Pratt parses an internal operand"
 		}
 	]
 }
