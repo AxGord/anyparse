@@ -164,6 +164,9 @@ states:
          the engine: name the AST node or grammar declaration that already knows it. Known: a FIXES item (read the node,
          or generate the reader from the declaration), also when the diff only merges earlier scanners into one. None:
          a FIXES item to declare the construct in a grammar (a new grammar package for a language with none), design=yes.
+         A hand-written writer for a grammar (a switch over its AST re-spelling leads, trails or literals the grammar
+         declares) instead of a `Build.buildWriter` marker class: a FIXES item (generate it; a form the macro cannot
+         emit is a macro addition), design=yes.
       3. Tests — each new pin RED on the unfixed code (its `@:killer` arm KILLED in arms.log); no assertion
          the unchanged input already satisfies. Every concrete yes/no property you verified by READING
          (a flag disables only X, a rollback leaves Y, a sum stays under Z) — name the test that holds it; none
