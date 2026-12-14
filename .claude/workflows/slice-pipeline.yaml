@@ -762,7 +762,7 @@ states:
       fi
       last="$RUNS.last"
       result="$RUNS.result.json"
-      rm -f "$last" "$result" "$RUNS.wait" "$RUNS.err"
+      rm -f "$last" "$result" "$RUNS.wait" "$RUNS.err" "$RUNS.notice" "$RUNS.reset"
       out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" "$@" --cwd "$WT" --add-dir "$WT-logs" --prompt "$BRIEF" --result "$result" --last-message "$last" 2>"$RUNS.err")
       rc=$?
       cat "$RUNS.err" >&2
@@ -770,6 +770,17 @@ states:
       if [ "$rc" = 76 ] && [ -f "$result" ]; then
         tokens=$(node -p 'require(process.argv[1]).tokens?.total ?? 0' "$result") || tokens=0
         node -p '(require(process.argv[1]).limited_accounts ?? []).join(",")' "$result" > "$RUNS.wait" || exit 1
+        # The limit notice and the reset for codex_wait, in the engine's format (scripts/codex-wait-plan.mjs reads it).
+        node -e '
+          const [file, stage, runs] = process.argv.slice(1);
+          const fs = require("node:fs");
+          const r = JSON.parse(fs.readFileSync(file, "utf8"));
+          const report = r.limit_answers ?? [];
+          const reset = r.all_accounts_limited && report.length && report.every(a => a.resets_at) ? (r.limit?.resets_at ?? "") : "";
+          const retry = !r.all_accounts_limited ? "some entries did not report a limit" : reset ? "retry " + reset : "no reset reported";
+          fs.writeFileSync(runs + ".reset", reset);
+          fs.writeFileSync(runs + ".notice", "codex limit wait: " + stage + " — " + report.map(a => a.account + " " + (a.resets_at ?? "reset not reported") + (a.reason?.includes("workspace_member_credits_depleted") ? ": workspace_member_credits_depleted" : "")).join(", ") + "; " + retry);
+        ' "$result" "$S" "$RUNS" || exit 1
       fi
       end=$rc
       if [ -n "$killed" ]; then
@@ -793,9 +804,8 @@ states:
       fi
       # Keep skips and retry reasons with the run history, even if a later account succeeds.
       sed -n '/^wf-codex: .*skipping /p; /^wf-codex: .* attempt [0-9]/p' "$RUNS.err" >> "$RUNS"
-      if [ -n "$CHAIN" ]; then
-        sed -n '/^wf-codex: codex:/p' "$RUNS.err" >> "$RUNS" || exit 1
-      fi
+      # Every run's account windows (`5h N% resets …; weekly N% resets …`) are the readings codex_wait plans from.
+      sed -n '/^wf-codex: codex:/p' "$RUNS.err" >> "$RUNS" || exit 1
       ran_account=
       ran_model=
       if [ -f "$result" ]; then
@@ -894,14 +904,68 @@ states:
   codex_wait:
     station: false
     type: exec
-    # Wait only for accounts that hit a limit. Unsupported accounts cannot bring the reset forward.
+    # Port of the engine's batch-task codex_wait. A usage window with no reported reset
+    # (workspace_member_credits_depleted) waits for the earliest known reset in the run log, else five hours, then
+    # probes every five hours; the parent is asked only when a probe after a weekly reset still refuses.
     command: |-
-      if [ -s "$RUNS.wait" ]; then A=$(cat "$RUNS.wait"); fi
-      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$A" --cwd "$WT") || exit 1
-      printf 'wait: %s\n' "$out" >> "$RUNS" || exit 1
-      printf '%s\n' "$out"
+      RESET=$(cat "$RUNS.reset" 2>/dev/null)
+      LIMIT_WAIT=$(cat "$RUNS.notice" 2>/dev/null)
+      case "$LIMIT_WAIT" in
+        *workspace_member_credits_depleted*)
+          plan=$(node "$WF_PLUGIN_ROOT/scripts/codex-wait-plan.mjs" "$RUNS" "$LIMIT_WAIT") || exit 1
+          weekly_plan=$(node "$WF_PLUGIN_ROOT/scripts/codex-wait-plan.mjs" "$RUNS" "$LIMIT_WAIT" weekly) || exit 1
+          set -- $weekly_plan
+          weekly=${1:-}
+          set -- $plan
+          target=${1:-}
+          kind=${2:-}
+          if [ -n "$RESET" ]; then
+            earlier=$(node -p 'const r = Date.parse(process.argv[1]), t = Date.parse(process.argv[2]); Number.isFinite(r) && r > Date.now() && (!Number.isFinite(t) || r < t) ? "yes" : ""' "$RESET" "$target") || exit 1
+            if [ -n "$earlier" ]; then target=$RESET; kind=; fi
+          fi
+          if [ -z "$target" ]; then
+            target=$(node -p 'new Date(Date.now() + 18000000).toISOString()') || exit 1
+          fi
+          printf 'wait: %s; next probe or retry %s\n' "$LIMIT_WAIT" "$target" | tee -a "$RUNS"
+          while :; do
+            "$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$target" || exit 1
+            if [ -n "$CHAIN" ]; then set -- --chain "$CHAIN"; else set -- --account "$A" --model "$M" --effort "$E"; fi
+            "$WF_PLUGIN_ROOT/scripts/wf-codex" "$@" --cwd "$WT" --prompt 'Reply OK.' >/dev/null
+            rc=$?
+            [ "$rc" = 0 ] && exit 0
+            [ "$rc" = 76 ] || exit "$rc"
+            if [ "$kind" = weekly ]; then
+              printf 'Codex billing stop suspected after weekly reset: %s\n' "$LIMIT_WAIT" >&2
+              exit 1
+            fi
+            kind=
+            target=$(node -p 'new Date(Date.now() + 18000000).toISOString()') || exit 1
+            if [ -n "$weekly" ]; then
+              earlier=$(node -p 'Date.parse(process.argv[1]) <= Date.parse(process.argv[2]) ? "yes" : ""' "$weekly" "$target") || exit 1
+              if [ -n "$earlier" ]; then target=$weekly; kind=weekly; fi
+            fi
+          done;;
+      esac
+      case "$LIMIT_WAIT" in *'some entries did not report a limit') printf '%s\n' "$LIMIT_WAIT"; exit 1;; esac
+      if [ -n "$RESET" ]; then
+        printf 'wait: %s\n' "$LIMIT_WAIT" | tee -a "$RUNS"
+        exec "$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$RESET"
+      fi
+      if [ -n "$CHAIN" ]; then set -- --chain "$CHAIN"; else set -- --account "$A" --model "$M" --effort "$E"; fi
+      printf 'wait: %s; probe every 30 minutes\n' "${LIMIT_WAIT:-codex usage limit, reset not reported}" | tee -a "$RUNS"
+      while :; do
+        next=$(node -p 'new Date(Date.now() + 1800000).toISOString()') || exit 1
+        "$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$next" || exit 1
+        "$WF_PLUGIN_ROOT/scripts/wf-codex" "$@" --cwd "$WT" --prompt 'Reply OK.' >/dev/null
+        rc=$?
+        [ "$rc" = 0 ] && exit 0
+        [ "$rc" = 76 ] || exit "$rc"
+      done
     env:
       A: "{{context.codex_account}}"
+      CHAIN: "{{context.codex_chain}}"
+      M: "{{context.codex_model}}"
+      E: "{{context.codex_effort}}"
       WT: "{{context.wt}}"
       RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
     timeout: 700000000
