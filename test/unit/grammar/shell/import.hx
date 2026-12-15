@@ -6,6 +6,5 @@ import anyparse.grammar.shell.ShellWordFormat;
 import anyparse.grammar.shell.ShellWordParser;
 import anyparse.grammar.shell.ShellWordWriter;
 import anyparse.runtime.ParseError;
-import anyparse.runtime.Span;
 import utest.Assert;
 import utest.Test;

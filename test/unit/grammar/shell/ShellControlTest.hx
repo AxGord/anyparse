@@ -1,5 +1,7 @@
 package unit.grammar.shell;
 
+import unit.grammar.shell.ShellListAssertions.roundTrip;
+
 /** The generated list entries preserve shell control structure and source spelling. */
 @:nullSafety(Strict) final class ShellControlTest extends Test {
 
@@ -179,18 +181,6 @@ package unit.grammar.shell;
 			case _:
 				Assert.fail('expected an arithmetic for with a continued opening delimiter');
 		}
-	}
-
-	private function roundTrip(source: String): Array<ShellList> {
-		final fast: ShellList = ShellListParser.parse(source);
-		Assert.equals(source, ShellListWriter.write(fast, ShellWordFormat.WRITE_OPTIONS));
-		final tolerant = ShellListRecovery.read(source); // noqa: explicit-local-type
-		Assert.equals(0, tolerant.errors.length);
-		Assert.equals(0, tolerant.span.from);
-		Assert.equals(source.length, tolerant.span.to);
-		final recovered: ShellList = cast tolerant.value;
-		Assert.equals(source, ShellListWriter.write(recovered, ShellWordFormat.WRITE_OPTIONS));
-		return [fast, recovered];
 	}
 
 }

@@ -1,6 +1,7 @@
 package unit.grammar.shell;
 
 import anyparse.grammar.shell.ShellSimpleCommand;
+import anyparse.runtime.Span;
 
 @:nullSafety(Strict) final class ShellListTest extends Test {
 

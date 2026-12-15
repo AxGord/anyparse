@@ -276,6 +276,42 @@
 			"find": "'\\\\((?:\\\\\\\\\\\\r?\\\\n)*\\\\('",
 			"replace": "'\\\\(\\\\('",
 			"note": "the opening arithmetic delimiter cannot contain a physical continuation"
+		},
+		{
+			"name": "M-SHELL-EXPRESSION-LOSES-FUNCTION",
+			"type": "anyparse.grammar.shell.ShellCommand",
+			"method": "ShellCommand",
+			"kind": "EnumDecl",
+			"find": "Function(definition: ShellFunction);",
+			"replace": "@:lead('unreachable') Function(definition: ShellFunction);",
+			"note": "function definitions are no longer recognized at a command boundary"
+		},
+		{
+			"name": "M-SHELL-EXPRESSION-LOSES-CONDITIONAL",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "Conditional(command: ShellConditionalCommand);",
+			"replace": "@:lead('unreachable') Conditional(command: ShellConditionalCommand);",
+			"note": "double bracket expressions are no longer recognized as compound commands"
+		},
+		{
+			"name": "M-SHELL-EXPRESSION-LOSES-ARITHMETIC",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "Arithmetic(command: ShellArithmeticCommand);",
+			"replace": "@:lead('unreachable') Arithmetic(command: ShellArithmeticCommand);",
+			"note": "double parenthesis expressions fall through to the subshell alternative"
+		},
+		{
+			"name": "M-SHELL-EXPRESSION-ACCEPTS-UNCLOSED-CONDITIONAL",
+			"type": "anyparse.grammar.shell.ShellCommandNameBoundary",
+			"method": "ShellCommandNameBoundary",
+			"kind": "AbstractDecl",
+			"find": "+ anyparse.grammar.shell.ShellConditionalOpen",
+			"replace": "+ '(?!)'",
+			"note": "an unclosed double bracket command falls back to a simple command"
 		}
 	]
 }

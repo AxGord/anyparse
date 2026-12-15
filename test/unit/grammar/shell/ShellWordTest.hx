@@ -4,6 +4,7 @@ import anyparse.grammar.shell.ShellQueryPlugin;
 import anyparse.grammar.shell.ShellWord;
 import anyparse.grammar.shell.ShellWordRecovery;
 import anyparse.query.QueryNode;
+import anyparse.runtime.Span;
 
 @:nullSafety(Strict) final class ShellWordTest extends Test {
 
