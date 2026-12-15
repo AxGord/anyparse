@@ -364,7 +364,7 @@ using StringTools;
 			}
 			final command: String = WorkflowRoutes.blockOf(route, 'command');
 			for (model => target in ['codex:test' => '${stage}_codex', 'opus' => '${stage}_spawn']) {
-				final code: Null<Int> = Command.of(['sh', '-c', command]).env('MODEL', model).run().status;
+				final code: Null<Int> = Command.of(['sh', '-c', command]).env('MODEL', model).env('S', 'session').run().status;
 				utest.Assert.equals(target, WorkflowRoutes.nextOf(route, code ?? -1));
 			}
 		}

@@ -289,11 +289,14 @@ states:
     station: false
     type: exec
     command: |-
+      [ -n "$S" ] || { echo "recon_session is not set: start the slice-recon session, then transition started with set: {recon_session: <its id>}"; exit 3; }
       case "$MODEL" in codex:*) exit 10;; esac
     env:
       MODEL: "{{context.model_recon}}"
+      S: "{{context.recon_session}}"
     cases:
       "0": recon_spawn
+      "3": recon
       "10": recon_codex
     default: codex_setup_failed
 
