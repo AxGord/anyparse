@@ -18,7 +18,7 @@ import unit.grammar.shell.ShellListAssertions.roundTrip;
 				Assert.isTrue(command.branch.condition.body.first.first.first.match(Compound({ block: Subshell(_) })));
 				final branch = command.branch.body.body.first.first; // noqa: explicit-local-type
 				Assert.isTrue(branch.first.match(Compound({ block: While(_) })));
-				Assert.isTrue(branch.rest[0].next.match(Simple(_)));
+				Assert.isTrue(branch.rest[0].next.match(Command(Simple(_))));
 				Assert.isTrue(command.elifs[0].branch.body.body.first.first.first.match(Compound({ block: Group(_) })));
 				switch command.tail {
 					case Else({ body: { body: { first: { first: { first: Compound({ block: If(inner) }) } } } } }):
@@ -56,7 +56,7 @@ import unit.grammar.shell.ShellListAssertions.roundTrip;
 	@:killer('M-SHELL-CONTROL-LOSES-UNTIL')
 	public function testUntilIsACompoundPipelineStage(): Void {
 		for (list in roundTrip('input | until check || ready; do { echo retry; } done >>log')) switch list.body?.first.first.rest[0].next {
-			case Compound({ block: Until(command), redirects: [{ item: Redirected(redirect) }] }):
+			case Command(Compound({ block: Until(command), redirects: [{ item: Redirected(redirect) }] })):
 				Assert.equals(1, command.loop.condition.body.first.rest.length);
 				Assert.isTrue(command.loop.body.body.body.first.first.first.match(Compound({ block: Group(_) })));
 				Assert.equals('>>', redirect.token);

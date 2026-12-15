@@ -122,7 +122,9 @@ import anyparse.runtime.Span;
 							Assert.equals(token, redirection.token);
 							Assert.equals(' \t', redirection.beforeTarget);
 							Assert.equals(
-								'"target"', ShellListWriter.writeShellListWordNode(redirection.target.word, ShellWordFormat.WRITE_OPTIONS)
+								'"target"',
+								redirection.target == null
+									? null : ShellListWriter.writeShellListWordNode(redirection.target.word, ShellWordFormat.WRITE_OPTIONS)
 							);
 					}
 				case _:
@@ -134,6 +136,7 @@ import anyparse.runtime.Span;
 
 	@:pin('control')
 	@:killer('M-SHELL-LIST-RECOVERY-LOSES-SOURCE')
+	@:killer('M-SHELL-EOF-REF-DROPS-DIAGNOSTIC')
 	public function testTolerantListPreservesRecoveredWordSpan(): Void {
 		final source: String = 'echo ok && printf "unterminated';
 		final result: { final span: Span; final errors: Array<ParseError>; } = ShellListRecovery.read(source);
@@ -143,23 +146,20 @@ import anyparse.runtime.Span;
 		Assert.equals('"', result.errors[0].expected);
 		Assert.equals(source, result.errors[0].source);
 		Assert.equals(source.length, result.errors[0].span.from);
-		Assert.raises(ShellListParser.parse.bind(source), ParseError);
+		Assert.equals(source, ShellListWriter.write(ShellListParser.parse(source), ShellWordFormat.WRITE_OPTIONS));
 	}
 
 	@:pin('control')
 	@:killer('M-SHELL-REDIRECTION-CONSUMES-HEREDOC')
-	public function testIncompleteOperatorsAndHeredocAreRejected(): Void {
-		for (source in [
-			'run |',
-			'run |&',
-			'run &&',
-			'run ||',
-			'run >',
-			'run > # missing',
-			'run <<EOF',
-			'run <<',
-			'a ;; b'
-		]) Assert.raises(ShellListParser.parse.bind(source), ParseError);
+	public function testMissingRedirectTargetsAndPendingHeredoc(): Void {
+		for (source in ['run >', 'run > # missing', 'run <<']) Assert.raises(ShellListParser.parse.bind(source), ParseError);
+		final pending: ShellList = ShellListParser.parse('run <<EOF');
+		switch pending.body?.first.first.first {
+			case Simple({ command: Invoked({ arguments: [{ item: Heredoc(open) }] }) }):
+				Assert.equals('EOF', open.target);
+			case _:
+				Assert.fail('expected a pending heredoc');
+		}
 	}
 
 	private function assertRoundTrip(source: String): ShellList {

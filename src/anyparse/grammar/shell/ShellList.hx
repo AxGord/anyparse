@@ -6,9 +6,13 @@ package anyparse.grammar.shell;
 	final leading: ShellLayout;
 
 	@:optional
+	@:absentOn('|', ';', '&&', '()')
 	@:absentOnEof
 	final body: Null<ShellListBody>;
 
 	final trailing: ShellCommandLayout;
+
+	@:tryparse
+	final fragments: Array<ShellListFragment>;
 
 }

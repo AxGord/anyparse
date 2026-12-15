@@ -48,7 +48,13 @@ class Deferred implements Strategy {
 			node.annotations[DECLARATION] = args[0];
 		} else {
 			final args: Null<Array<String>> = node.readMetaStringArgs(DRAIN_META);
-			if (args == null || args.length != 2 || node.kind != Terminal || node.hasMeta(':re') || node.hasMeta(':scan'))
+			if (
+				args == null
+				|| (args.length != 2 && !(args.length == 3 && args[2] == 'recoverEof'))
+				|| node.kind != Terminal
+				|| node.hasMeta(':re')
+				|| node.hasMeta(':scan')
+			)
 				throw new haxe.macro.Expr.Error(
 					'@:drainDeferred expects a terminal and two patterns for the trigger and body records', Context.currentPos()
 				);

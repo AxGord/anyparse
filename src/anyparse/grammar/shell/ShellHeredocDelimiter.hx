@@ -47,6 +47,8 @@ using StringTools;
 		var literal: Bool = false;
 		for (part in [word.first].concat(word.rest)) switch part {
 			case ContinuedLine:
+			case Incomplete(_):
+				throw anyparse.runtime.ParseError.backtrack;
 			case Part(Quoted(quote)):
 				literal = true;
 				text.add(unquote(quote));

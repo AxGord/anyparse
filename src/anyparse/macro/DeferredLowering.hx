@@ -25,7 +25,10 @@ final class DeferredLowering {
 		if (patterns == null) return null;
 		final trigger: String = '_trigger_${fnName}';
 		final record: String = '_record_${fnName}';
-		final body: Expr = macro return (anyparse.runtime.DeferredBodies.drain(ctx, $i{trigger}, $i{record}, $v{tolerant}): $result);
+		final acceptUnterminated: Bool = tolerant || patterns.length == 3;
+		final body: Expr = macro return (anyparse.runtime.DeferredBodies.drain(
+			ctx, $i{trigger}, $i{record}, $v{acceptUnterminated}
+		): $result);
 		return new GeneratedRule(fnName, result, body, [
 			{ varName: trigger, pattern: patterns[0] },
 			{ varName: record, pattern: patterns[1] }

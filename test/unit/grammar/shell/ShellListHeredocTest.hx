@@ -78,6 +78,13 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 			Assert.equals(example.literal, policy.literal);
 		}
 
+		for (delimiter in ["'EOF", '"EOF']) {
+			Assert.raises(ShellHeredocDelimiter.read.bind('<<', delimiter), ParseError);
+			final declaration: String = 'cat <<$delimiter';
+			Assert.raises(ShellListParser.parse.bind(declaration), ParseError);
+			Assert.raises(ShellListRecovery.read.bind(declaration), ParseError);
+		}
+
 		final escapes: Array<{ final spelling: ShellAnsiEscape; final text: String; }> = [
 			{ spelling: '\\c', text: '\\c' },
 			{ spelling: '\\cI', text: '\t' },
@@ -130,10 +137,11 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 
 	@:pin('control')
 	@:killer('M-SHELL-HEREDOC-DROPS-RECOVERY-ERROR')
+	@:killer('M-SHELL-DEFERRED-FAST-EOF-REJECTS')
 	public function testTolerantParserKeepsUnterminatedBodyAndError(): Void {
 		final header: String = 'cat <<EOF # header\n';
 		for (source in ['${header}unfinished', 'cat <<EOF', 'cat <<EOF; # no newline']) {
-			Assert.raises(ShellListParser.parse.bind(source), ParseError);
+			Assert.equals(source, ShellListWriter.write(ShellListParser.parse(source), ShellWordFormat.WRITE_OPTIONS));
 			final recovered = ShellListRecovery.read(source); // noqa: explicit-local-type
 			Assert.equals(source.length, recovered.span.to);
 			Assert.equals(1, recovered.errors.length);

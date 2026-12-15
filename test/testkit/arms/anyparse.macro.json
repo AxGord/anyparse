@@ -4771,6 +4771,22 @@
 			"find": "case _ if (_formatInfo.whitespace.length == 0): macro return anyparse.core.Doc.Text(value, true);",
 			"replace": "case _ if (_formatInfo.whitespace.length == 0): macro return _dt(value);",
 			"note": "Lets the renderer trim whitespace captured by the grammar"
+		},
+		{
+			"name": "M-SHELL-DEFERRED-FAST-EOF-REJECTS",
+			"type": "anyparse.macro.DeferredLowering",
+			"method": "drainRule",
+			"find": "tolerant || patterns.length == 3",
+			"replace": "tolerant",
+			"note": "Fast rejects a deferred body whose grammar opts into retaining EOF"
+		},
+		{
+			"name": "M-SHELL-EOF-REF-DROPS-DIAGNOSTIC",
+			"type": "anyparse.macro.Lowering",
+			"method": "lowerKwRefBranch",
+			"find": "_ctx.spans && eofCloser != null",
+			"replace": "!_ctx.spans && eofCloser != null",
+			"note": "the Tolerant parser loses the missing closer diagnostic for an explicitly incomplete branch"
 		}
 	]
 }

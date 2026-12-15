@@ -1169,6 +1169,11 @@ class Lowering {
 		});
 		if (trailText != null) appendKwRefTrailStep(steps, trailText, triviaTrailOpt, triviaCaptureSource, trailOptional, parseGateCall);
 		appendRejectFollowKwStep(steps, branch);
+		final eofCloser: Null<String> = (branch.readMetaStringArgs(':recoverEof') ?? [])[0];
+		if (_ctx.spans && eofCloser != null)
+			steps.push(macro ctx.errors.push(
+				new anyparse.runtime.ParseError(new anyparse.runtime.Span(ctx.pos, ctx.pos), 'missing closing delimiter', $v{eofCloser})
+			));
 		steps.push(macro return $ctorCall);
 		return macro $b{steps};
 	}

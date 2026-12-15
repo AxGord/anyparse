@@ -312,6 +312,33 @@
 			"find": "+ anyparse.grammar.shell.ShellConditionalOpen",
 			"replace": "+ '(?!)'",
 			"note": "an unclosed double bracket command falls back to a simple command"
+		},
+		{
+			"name": "M-SHELL-GATE-CORPUS-DROPS-FD-DUPLICATION",
+			"type": "anyparse.grammar.shell.ShellRedirectOperator",
+			"method": "ShellRedirectOperator",
+			"kind": "AbstractDecl",
+			"find": "[>|&]",
+			"replace": "[>|]",
+			"note": "output redirects lose the file descriptor duplication operator"
+		},
+		{
+			"name": "M-SHELL-GATE-STRAY-EMPTY-SUBSHELL",
+			"type": "anyparse.grammar.shell.ShellListFragmentOperator",
+			"method": "ShellListFragmentOperator",
+			"kind": "EnumDecl",
+			"find": "@:trail(')')",
+			"replace": "@:trail(']')",
+			"note": "the unfinished list loses the empty subshell spelling"
+		},
+		{
+			"name": "M-SHELL-GATE-EOF-REQUIRES-CLOSER",
+			"type": "anyparse.grammar.shell.ShellInputEnd",
+			"method": "ShellInputEnd",
+			"kind": "AbstractDecl",
+			"find": "(?![\\\\s\\\\S])",
+			"replace": "(?!)",
+			"note": "the incomplete word branch can no longer terminate at EOF"
 		}
 	]
 }

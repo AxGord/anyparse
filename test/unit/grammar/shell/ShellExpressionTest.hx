@@ -42,7 +42,7 @@ import unit.grammar.shell.ShellListAssertions.roundTrip;
 	public function testConditionalInPipelineKeepsWordsSymbolsAndRedirect(): Void {
 		final source: String = "input | [[ ($value == ']]' || $value =~ a(b|c)) && $value < z ]] 2>log\n";
 		for (list in roundTrip(source)) switch list.body?.first.first.rest[0].next {
-			case Compound({ block: Conditional(command), redirects: [{ item: Redirected(redirect) }] }):
+			case Command(Compound({ block: Conditional(command), redirects: [{ item: Redirected(redirect) }] })):
 				Assert.equals('>', redirect.token);
 				Assert.isTrue(command.first.token.match(Symbol('(')));
 				final symbols: Array<String> = [];

@@ -13,7 +13,7 @@ typedef ShellListBody = {
 	final rest: Array<ShellListLink>;
 
 	@:optional
-	@:absentOn('#', ')')
+	@:absentOn('#', ')', '|', '&&')
 	@:absentOnEof
 	final end: Null<ShellListSeparator>;
 

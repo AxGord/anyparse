@@ -6,6 +6,7 @@ enum ShellCommandWordPart {
 	@:lit('\\\r\n')
 	ContinuedLine;
 
+	Incomplete(value: ShellIncompleteWord);
 	Part(value: ShellWordPart);
 
 }

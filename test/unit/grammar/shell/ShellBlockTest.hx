@@ -22,7 +22,7 @@ package unit.grammar.shell;
 				Assert.fail('expected a subshell on the left of the pipe');
 		}
 		switch pipeline?.rest[0].next {
-			case Compound({ block: Group(group), redirects: [{ item: Redirected(redirect) }] }):
+			case Command(Compound({ block: Group(group), redirects: [{ item: Redirected(redirect) }] })):
 				Assert.isTrue(group.first.first.first.match(Compound({ block: Subshell(_) })));
 				Assert.equals('>>', redirect.token);
 			case _:
@@ -36,6 +36,7 @@ package unit.grammar.shell;
 	public function testBracesAndGroupTerminators(): Void {
 		for (source in [
 			'echo { } {file} \\} "{"',
+			'()',
 			'{file} command',
 			'X=y } command',
 			'2>out {',
@@ -48,7 +49,6 @@ package unit.grammar.shell;
 
 		for (source in [
 			'}',
-			'()',
 			'(echo ok',
 			'{ ; }',
 			'{ (echo ok) }',
@@ -71,7 +71,7 @@ package unit.grammar.shell;
 					Assert.fail('expected a pending heredoc after the block closer');
 			}
 		switch list.body?.first.first.rest[0].next {
-			case Compound({ block: Subshell(subshell), redirects: [{ item: Heredoc(open) }] }):
+			case Command(Compound({ block: Subshell(subshell), redirects: [{ item: Heredoc(open) }] })):
 				Assert.equals('AFTER', open.target);
 				switch subshell.body.first.first.first {
 					case Compound({ block: Group({ end: Newline(lineBreak) }) }):
