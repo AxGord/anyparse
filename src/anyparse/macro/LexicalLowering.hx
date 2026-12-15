@@ -268,7 +268,7 @@ class LexicalLowering {
 
 	/** The `@:re` pattern on `node`, or null. */
 	private static inline function patternOf(node: ShapeNode): Null<String> {
-		return stringMetaOf(node, ':re');
+		return anyparse.macro.MetaInspect.readMetaString(node, ':re');
 	}
 
 	/** Every literal text the grammar spells, longest first and then in byte order, so the walk is byte-stable. */

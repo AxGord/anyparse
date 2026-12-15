@@ -204,6 +204,78 @@
 			"find": "[{}]",
 			"replace": "[{]",
 			"note": "a bare closing brace can start a simple command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-IF",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "If(command: ShellIf);",
+			"replace": "@:lead('unreachable') If(command: ShellIf);",
+			"note": "the generated parser no longer recognizes a if command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-WHILE",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "While(command: ShellWhile);",
+			"replace": "@:lead('unreachable') While(command: ShellWhile);",
+			"note": "the generated parser no longer recognizes a while command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-UNTIL",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "Until(command: ShellUntil);",
+			"replace": "@:lead('unreachable') Until(command: ShellUntil);",
+			"note": "the generated parser no longer recognizes a until command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-FOR",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "For(command: ShellFor);",
+			"replace": "@:lead('unreachable') For(command: ShellFor);",
+			"note": "the generated parser no longer recognizes a for command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-SELECT",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "Select(command: ShellSelect);",
+			"replace": "@:lead('unreachable') Select(command: ShellSelect);",
+			"note": "the generated parser no longer recognizes a select command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-CASE",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "Case(command: ShellCase);",
+			"replace": "@:lead('unreachable') Case(command: ShellCase);",
+			"note": "the generated parser no longer recognizes a case command"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-BRACE-LOOP",
+			"type": "anyparse.grammar.shell.ShellLoopBody",
+			"method": "ShellLoopBody",
+			"kind": "EnumDecl",
+			"find": "Braced(body: ShellGroup);",
+			"replace": "@:lead('unreachable') Braced(body: ShellGroup);",
+			"note": "iteration bodies cannot begin with a brace group"
+		},
+		{
+			"name": "M-SHELL-CONTROL-LOSES-ARITHMETIC-OPEN-CONTINUATION",
+			"type": "anyparse.grammar.shell.ShellArithmeticForOpen",
+			"method": "ShellArithmeticForOpen",
+			"kind": "AbstractDecl",
+			"find": "'\\\\((?:\\\\\\\\\\\\r?\\\\n)*\\\\('",
+			"replace": "'\\\\(\\\\('",
+			"note": "the opening arithmetic delimiter cannot contain a physical continuation"
 		}
 	]
 }

@@ -41,18 +41,19 @@ final class MetaInspect {
 
 	/**
 	 * Reads the single string literal argument of the named metadata
-	 * entry. Returns null when the entry is absent, has no params, has
-	 * more than one param, or its single param is not a string literal.
+	 * entry. The regex tag also accepts a composed regex pattern. Other tags
+	 * return null when their entry is absent or does not carry one string literal.
 	 */
 	public static function readMetaString(node: ShapeNode, tag: String): Null<String> {
 		final meta: Null<Metadata> = node.annotations[AnnotationKeys.BASE_META];
 		if (meta == null) return null;
-		for (entry in meta) if (entry.name == tag) return entry.params.length != 1
-			? null
-			: switch entry.params[0].expr {
-				case EConst(CString(s, _)): s;
+		for (entry in meta) if (entry.name == tag) {
+			if (tag == ':re') return regexPattern(entry);
+			return switch entry.params {
+				case [{ expr: EConst(CString(s, _)) }]: s;
 				case _: null;
 			};
+		}
 		return null;
 	}
 
@@ -297,6 +298,31 @@ final class MetaInspect {
 			if (readMetaString(child, ':sep') != null) return false;
 		}
 		return true;
+	}
+
+	/** Resolve a terminal regex. A qualified reference embeds the other terminal's literal pattern as a group. */
+	public static function regexPattern(entry: MetadataEntry): String {
+		if (entry.params.length != 1) throw new haxe.macro.Expr.Error('@:re expects exactly one pattern argument', entry.pos);
+		return regexExpression(entry.params[0]);
+	}
+
+	private static function regexExpression(expression: haxe.macro.Expr): String {
+		return switch expression.expr {
+			case EConst(CString(value, _)): value;
+			case EBinop(OpAdd, left, right): regexExpression(left) + regexExpression(right);
+			case EParenthesis(inner): regexExpression(inner);
+			case EField(_, _):
+				final path: String = ExprTools.toString(expression);
+				final entries: Metadata = switch Context.getType(path) {
+					case TAbstract(type, _): type.get().meta.extract(':re');
+					case _: [];
+				};
+				switch entries {
+					case [{ params: [{ expr: EConst(CString(value, _)) }] }]: '(?:$value)';
+					case _: throw new haxe.macro.Expr.Error('Regex reference $path needs a literal @:re pattern', expression.pos);
+				}
+			case _: throw new haxe.macro.Expr.Error('@:re expects a string pattern or a qualified terminal reference', expression.pos);
+		};
 	}
 
 }

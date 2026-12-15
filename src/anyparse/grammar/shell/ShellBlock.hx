@@ -8,5 +8,11 @@ enum ShellBlock {
 	Subshell(body: ShellSubshell);
 
 	Group(body: ShellGroup);
+	If(command: ShellIf);
+	For(command: ShellFor);
+	While(command: ShellWhile);
+	Until(command: ShellUntil);
+	Case(command: ShellCase);
+	Select(command: ShellSelect);
 
 }

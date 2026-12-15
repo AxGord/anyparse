@@ -17,7 +17,9 @@ using Lambda;
  *
  * Reads `@:re("pattern")` on `Terminal` shape nodes (typically abstracts over a
  * primitive type such as `JStringLit` / `JNumberLit`) and stores the pattern under
- * the `re.pattern` slot. A terminal whose extent no regex can state (a balanced group of
+ * the `re.pattern` slot. Pattern expressions can concatenate string fragments and
+ * qualified references to terminals with literal patterns. A terminal whose extent
+ * no regex can state (a balanced group of
  * any depth) names instead, by `@:scan("pkg.Class.method")`, a static
  * `(input: anyparse.runtime.Input, at: Int) -> Int` answering where the token starting at
  * `at` ends (`at` when none), stored under `re.scan`; a terminal carries one or the other.
@@ -48,16 +50,7 @@ class Re implements Strategy {
 	public function annotate(node: ShapeNode, ctx: LoweringCtx): Void {
 		final meta: Null<Metadata> = node.annotations[AnnotationKeys.BASE_META];
 		if (meta == null) return;
-		for (entry in meta) if (entry.name == ':re') {
-			if (entry.params.length != 1) Context.fatalError('@:re expects exactly one string argument', entry.pos);
-			final pattern: String = switch entry.params[0].expr {
-				case EConst(CString(s, _)): s;
-				case _:
-					Context.fatalError('@:re argument must be a string literal', entry.params[0].pos);
-					throw 'unreachable';
-			};
-			node.annotations['re.pattern'] = pattern;
-		}
+		for (entry in meta) if (entry.name == ':re') node.annotations['re.pattern'] = anyparse.macro.MetaInspect.regexPattern(entry);
 		for (entry in meta) if (entry.name == ':scan') {
 			final reader: Null<String> = entry.params.length != 1
 				? null
