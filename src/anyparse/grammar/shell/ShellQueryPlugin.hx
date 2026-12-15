@@ -67,7 +67,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
-		return try ShellWordWriter.write(ShellWordParser.parse(source)) catch (_: ParseError) null;
+		return try ShellWordWriter.write(ShellWordParser.parse(source), ShellWordFormat.WRITE_OPTIONS) catch (_: ParseError) null;
 	}
 
 	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {

@@ -9,6 +9,33 @@ import anyparse.format.text.UnknownPolicy;
 /** Every byte of a word is matched by a grammar rule, including whitespace inside a quote or substitution. */
 @:nullSafety(Strict) final class ShellWordFormat implements anyparse.format.Format {
 
+	/** Rendering preserves the layout already captured by the grammar, including the end of the source. */
+	public static final WRITE_OPTIONS: anyparse.format.WriteOptions = {
+		indentChar: Space,
+		indentSize: 2,
+		tabWidth: 2,
+		lineWidth: 100,
+		lineEnd: '\n',
+		finalNewline: false,
+		keyValueSpace: false,
+		entrySpace: false,
+		trailingWhitespace: false,
+		maxConsecutiveBlanks: -1,
+		commentStyle: Verbatim,
+		arrayMatrixWrap: NoMatrixWrap,
+		trailingComma: Keep,
+		conditionalPolicy: Aligned,
+		alignInlineSwitchCaseBody: false,
+		comprehensionCuddledOpen: false,
+		soleItemCuddledBrackets: false,
+		soleObjectCuddledBrackets: false,
+		methodChainCuddledLinks: false,
+		ternaryCuddledBraces: false,
+		addLineCommentSpace: false,
+		normalizeLineCommentIndent: false,
+		compressSuccessiveParenthesis: false
+	};
+
 	public var name(default, null): String = 'Shell word';
 	public var version(default, null): String = '1';
 	public var encoding(default, null): Encoding = Encoding.UTF8;

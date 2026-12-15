@@ -4,14 +4,6 @@
 	],
 	"arms": [
 		{
-			"name": "M-SHELL-WORD-WRITER-DROPS-TAIL",
-			"type": "anyparse.grammar.shell.ShellWordWriter",
-			"method": "write",
-			"find": "part(word.first) + word.rest.map(part).join('')",
-			"replace": "part(word.first)",
-			"note": "the writer omits adjacent parts after the first"
-		},
-		{
 			"name": "M-SHELL-WORD-PROJECTION-DROPS-PARTS",
 			"type": "anyparse.grammar.shell.ShellQueryPlugin",
 			"method": "parseFile",
@@ -104,7 +96,7 @@
 			"type": "anyparse.grammar.shell.ShellHeredocDelimiter",
 			"method": "read",
 			"find": "text.add(unquote(quote));",
-			"replace": "text.add(ShellWordWriter.part(Quoted(quote)));",
+			"replace": "text.add(ShellWordWriter.writeShellWordPartNode(Quoted(quote), ShellWordFormat.WRITE_OPTIONS));",
 			"note": "quote characters leak into the matching delimiter"
 		},
 		{
@@ -121,22 +113,6 @@
 			"method": "bodyText",
 			"force": "lineBreak.raw.substring(body.body.from - lineBreak.span.from, body.body.to - lineBreak.span.from)",
 			"note": "the semantic body keeps the tabs from the source"
-		},
-		{
-			"name": "M-SHELL-HEREDOC-DROPS-BODIES",
-			"type": "anyparse.grammar.shell.ShellListWriter",
-			"method": "separator",
-			"find": "case Newline(lineBreak): lineBreak.raw;",
-			"replace": "case Newline(_): '\\n';",
-			"note": "the writer drops source attached to a newline separator"
-		},
-		{
-			"name": "M-SHELL-HEREDOC-DROPS-CONTINUATION-BODIES",
-			"type": "anyparse.grammar.shell.ShellListWriter",
-			"method": "layout",
-			"find": "output.add(lineBreak.raw);",
-			"replace": "output.add('\\n');",
-			"note": "the writer drops source attached to layout after a connector"
 		},
 		{
 			"name": "M-SHELL-HEREDOC-DROPS-RECOVERY-ERROR",

@@ -9,7 +9,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 	@:pin('control')
 	@:killer('M-SHELL-HEREDOC-KEEPS-DELIMITER-QUOTES')
 	@:killer('M-SHELL-HEREDOC-LOSES-LITERAL-POLICY')
-	@:killer('M-SHELL-HEREDOC-DROPS-BODIES')
+	@:killer('M-SHELL-GENERATED-WRITER-DROPS-BATCH')
 	public function testQuotedDelimiterKeepsLiteralBodyAndSource(): Void {
 		final payload: String = "null $HOME \\\r\n雪\n";
 		final source: String = 'cat 7<<E\'O\'"F" # header\r\n${payload}EOF\r\nprintf next # tail';
@@ -119,7 +119,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 	}
 
 	@:pin('control')
-	@:killer('M-SHELL-HEREDOC-DROPS-CONTINUATION-BODIES')
+	@:killer('M-SHELL-GENERATED-WRITER-DROPS-BATCH')
 	public function testBodiesDrainAcrossLayoutAfterConnectors(): Void {
 		for (connector in [';', '&', '|', '&&', '||']) {
 			final source: String = 'run <\\\n<\\\n-EOF $connector \t# header\r\n\tbody\r\n\tEOF\r\nnext';
@@ -218,7 +218,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 			final recovered = ShellListRecovery.read(source); // noqa: explicit-local-type
 			Assert.equals(0, recovered.errors.length);
 			Assert.equals(source.length, recovered.span.to);
-			Assert.equals(source, ShellListWriter.write(fast));
+			Assert.equals(source, ShellListWriter.write(fast, ShellWordFormat.WRITE_OPTIONS));
 			Assert.equals(1, fast.body?.rest.length);
 			Assert.equals(1, recovered.value.body?.rest.length);
 			final fastLink = fast.body?.rest[0]; // noqa: explicit-local-type
@@ -255,7 +255,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 
 	private function assertRoundTrip(source: String): ShellList {
 		final list: ShellList = ShellListParser.parse(source);
-		final written: String = ShellListWriter.write(list);
+		final written: String = ShellListWriter.write(list, ShellWordFormat.WRITE_OPTIONS);
 		Assert.equals(source, written);
 		Assert.same(list, ShellListParser.parse(written));
 		final recovered = ShellListRecovery.read(source); // noqa: explicit-local-type

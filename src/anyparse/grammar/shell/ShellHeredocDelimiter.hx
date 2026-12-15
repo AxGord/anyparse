@@ -57,7 +57,7 @@ using StringTools;
 					text.add(value);
 				}
 			case Part(value):
-				text.add(ShellWordWriter.part(value));
+				text.add(ShellWordWriter.writeShellWordPartNode(value, ShellWordFormat.WRITE_OPTIONS));
 		}
 
 		final tokenText: String = token;
@@ -67,7 +67,6 @@ using StringTools;
 			{ text: text.toString(), indentPattern: indentPattern, continuationPattern: continuationPattern }, literal
 		);
 	}
-	#end
 
 	private static function unquote(quote: ShellQuote): String {
 		return switch quote {
@@ -76,10 +75,11 @@ using StringTools;
 				case Escaped(text):
 					final value: String = (text: String).substr(1);
 					value == '\n' || value == '\r\n' ? '' : value;
-				case _: ShellWordWriter.doublePart(item);
+				case _: ShellWordWriter.writeShellDoublePartNode(item, ShellWordFormat.WRITE_OPTIONS);
 			}).join('');
 			case AnsiC(items): ShellAnsiEscape.decodeParts(items);
 		};
 	}
+	#end
 
 }

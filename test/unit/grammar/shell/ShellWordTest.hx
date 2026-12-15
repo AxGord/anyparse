@@ -3,13 +3,12 @@ package unit.grammar.shell;
 import anyparse.grammar.shell.ShellQueryPlugin;
 import anyparse.grammar.shell.ShellWord;
 import anyparse.grammar.shell.ShellWordRecovery;
-import anyparse.grammar.shell.ShellWordWriter;
 import anyparse.query.QueryNode;
 
 @:nullSafety(Strict) final class ShellWordTest extends Test {
 
 	@:pin('control')
-	@:killer('M-SHELL-WORD-WRITER-DROPS-TAIL')
+	@:killer('M-SHELL-GENERATED-WRITER-SEPARATES-WORD-PARTS')
 	public function testWriterPreservesEveryWordPartAndItsSpelling(): Void {
 		final words: Array<String> = [
 			"prefix'  literal $x \\  '\"${name:-$(printf '%s' \"$x\")} suffix\"$'\\n\\x41'",
@@ -25,7 +24,7 @@ import anyparse.query.QueryNode;
 		];
 		for (word in words) {
 			final parsed: ShellWord = ShellWordParser.parse(word);
-			final written: String = ShellWordWriter.write(parsed);
+			final written: String = ShellWordWriter.write(parsed, ShellWordFormat.WRITE_OPTIONS);
 			Assert.equals(word, written);
 			Assert.same(parsed, ShellWordParser.parse(written));
 			Assert.equals(0, ShellWordRecovery.read(word).errors.length);
@@ -79,7 +78,7 @@ import anyparse.query.QueryNode;
 			case _:
 				Assert.fail('expected a literal apostrophe in the default operand');
 		}
-		Assert.equals(source, ShellWordWriter.write(parsed));
+		Assert.equals(source, ShellWordWriter.write(parsed, ShellWordFormat.WRITE_OPTIONS));
 		Assert.equals(0, ShellWordRecovery.read(source).errors.length);
 
 		final unfinished: String = "\"${x:-it's fine}";
@@ -110,7 +109,7 @@ import anyparse.query.QueryNode;
 			case _:
 				Assert.fail('expected a command substitution inside the outer backticks');
 		}
-		Assert.equals(source, ShellWordWriter.write(parsed));
+		Assert.equals(source, ShellWordWriter.write(parsed, ShellWordFormat.WRITE_OPTIONS));
 		Assert.equals(0, ShellWordRecovery.read(source).errors.length);
 
 		final tree: QueryNode = new ShellQueryPlugin().parseFile(source);

@@ -35,7 +35,11 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 		switch continuedAssignment.body?.first.first.first {
 			case Prefixed(command):
 				Assert.isTrue(command.first.item.match(Assigned({ binding: 'VALUE=' })));
-				Assert.equals('echo', command.invocation == null ? null : ShellListWriter.writeWord(command.invocation.name.word));
+				Assert.equals(
+					'echo',
+					command.invocation == null
+						? null : ShellListWriter.writeShellListWordNode(command.invocation.name.word, ShellWordFormat.WRITE_OPTIONS)
+				);
 			case _:
 				Assert.fail('expected an invocation after a continued assignment');
 		}
@@ -78,7 +82,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 				switch command.invocation {
 					case null: Assert.fail('expected an invocation');
 					case invocation:
-						Assert.equals('run', ShellListWriter.writeWord(invocation.name.word));
+						Assert.equals('run', ShellListWriter.writeShellListWordNode(invocation.name.word, ShellWordFormat.WRITE_OPTIONS));
 						Assert.isTrue(invocation.arguments[0].item.match(Word(_)));
 						Assert.isTrue(invocation.arguments[1].item.match(Redirected({ descriptor: '4', token: '>&' })));
 				}
@@ -116,7 +120,9 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 							Assert.equals(descriptor, redirection.descriptor);
 							Assert.equals(token, redirection.token);
 							Assert.equals(' \t', redirection.beforeTarget);
-							Assert.equals('"target"', ShellListWriter.writeWord(redirection.target.word));
+							Assert.equals(
+								'"target"', ShellListWriter.writeShellListWordNode(redirection.target.word, ShellWordFormat.WRITE_OPTIONS)
+							);
 					}
 				case _:
 					Assert.fail('expected an invocation');
@@ -157,7 +163,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 
 	private function assertRoundTrip(source: String): ShellList {
 		final parsed: ShellList = ShellListParser.parse(source);
-		final written: String = ShellListWriter.write(parsed);
+		final written: String = ShellListWriter.write(parsed, ShellWordFormat.WRITE_OPTIONS);
 		Assert.equals(source, written);
 		Assert.same(parsed, ShellListParser.parse(written));
 		final recovered: { final span: Span; final errors: Array<ParseError>; } = ShellListRecovery.read(source);
