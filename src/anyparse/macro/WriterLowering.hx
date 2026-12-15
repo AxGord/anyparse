@@ -2091,7 +2091,7 @@ class WriterLowering {
 	private function lowerStruct(node: ShapeNode, typePath: String): Expr {
 		// noqa: complexity
 		if (shouldWriteByName(node)) return lowerStructByName(node, typePath);
-		final isRaw: Bool = node.hasMeta(':raw');
+		final isRaw: Bool = node.hasMeta(':raw') || _formatInfo.whitespace.length == 0;
 		final parts: Array<Expr> = [];
 		var isFirstField: Bool = true;
 		// Tracks a cumulative bool expr: `true` when ANY preceding
@@ -2524,6 +2524,9 @@ class WriterLowering {
 	// -------- terminal rule --------
 
 	private function lowerTerminal(node: ShapeNode): Expr {
+		if (node.annotations[anyparse.macro.strategy.Deferred.DRAIN] != null)
+			return macro return anyparse.core.Doc.Text((value: anyparse.runtime.DeferredBodies.DeferredBatch).raw, true);
+
 		final underlying: String = node.annotations['base.underlying'];
 		final unescape: Bool = node.hasMeta(':unescape');
 		final unescapeMode: Null<String> = node.readMetaString(':unescape');
@@ -2606,6 +2609,7 @@ class WriterLowering {
 				macro return _dt(anyparse.format.DirectiveCondition.spaceOperators((cast value: String), opt.condDirectiveOpSpacing));
 
 			case _ if (node.hasMeta(':condRegionRaw')): macro return anyparse.core.LeafTag.DelimiterLeaf.regionLeaf(value);
+			case _ if (_formatInfo.whitespace.length == 0): macro return anyparse.core.Doc.Text(value, true);
 			case _: macro return _dt(value);
 		};
 	}

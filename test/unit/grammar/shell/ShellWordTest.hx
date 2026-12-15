@@ -2,7 +2,6 @@ package unit.grammar.shell;
 
 import anyparse.grammar.shell.ShellQueryPlugin;
 import anyparse.grammar.shell.ShellWord;
-import anyparse.grammar.shell.ShellWordParser;
 import anyparse.grammar.shell.ShellWordRecovery;
 import anyparse.grammar.shell.ShellWordWriter;
 import anyparse.query.QueryNode;

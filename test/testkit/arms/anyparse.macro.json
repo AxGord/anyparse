@@ -4731,6 +4731,46 @@
 			"find": "buildPrattBranchBody(oc, branch, typePath, loopFnName, skipCall)",
 			"replace": "buildPrattBranchBody(oc, branch, typePath, oc.parseFnName(typePath), skipCall)",
 			"note": "re-enter the declaration projection when Pratt parses an internal operand"
+		},
+		{
+			"name": "M-SHELL-GENERATED-WRITER-BREAKS-DELIMITED-PARTS",
+			"type": "anyparse.macro.WriterStarEmitLowering",
+			"method": "lowerEnumStarPlain",
+			"find": "final body: Expr = ctx.formatInfo.whitespace.length == 0",
+			"replace": "final body: Expr = false",
+			"note": "Routes delimited repetitions through block layout even when the schema captures its own whitespace"
+		},
+		{
+			"name": "M-SHELL-GENERATED-WRITER-INSERTS-FIELD-SPACES",
+			"type": "anyparse.macro.WriterLowering",
+			"method": "lowerStruct",
+			"find": "final isRaw: Bool = node.hasMeta(':raw') || _formatInfo.whitespace.length == 0;",
+			"replace": "final isRaw: Bool = node.hasMeta(':raw');",
+			"note": "Restores implicit separators between fields whose grammar already stores its layout"
+		},
+		{
+			"name": "M-SHELL-GENERATED-WRITER-DROPS-BATCH",
+			"type": "anyparse.macro.WriterLowering",
+			"method": "lowerTerminal",
+			"find": "anyparse.core.Doc.Text((value: anyparse.runtime.DeferredBodies.DeferredBatch).raw, true)",
+			"replace": "anyparse.core.Doc.Text('', true)",
+			"note": "Drops the raw trigger, deferred bodies and terminators from a generated writer"
+		},
+		{
+			"name": "M-SHELL-GENERATED-WRITER-SEPARATES-WORD-PARTS",
+			"type": "anyparse.macro.WriterStarEmitLowering",
+			"method": "emitWriterStarField",
+			"find": "if (sepText == null && (ctx.formatInfo.whitespace.length == 0 || (isRaw && closeText != null))) {",
+			"replace": "if (sepText == null && isRaw && closeText != null) {",
+			"note": "Restores implicit separators between try-parse elements in a schema with explicit layout"
+		},
+		{
+			"name": "M-SHELL-GENERATED-WRITER-TRIMS-CAPTURE",
+			"type": "anyparse.macro.WriterLowering",
+			"method": "lowerTerminal",
+			"find": "case _ if (_formatInfo.whitespace.length == 0): macro return anyparse.core.Doc.Text(value, true);",
+			"replace": "case _ if (_formatInfo.whitespace.length == 0): macro return _dt(value);",
+			"note": "Lets the renderer trim whitespace captured by the grammar"
 		}
 	]
 }

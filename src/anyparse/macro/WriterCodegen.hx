@@ -6,6 +6,7 @@ import anyparse.macro.WriterOptFanout.*;
 import haxe.macro.Context;
 import haxe.macro.Expr;
 
+private typedef WriterEntryOptions = { final arg: FunctionArg; final resolve: Expr; };
 /** A public writer entry for one grammar type: its name and the rule function that writes a node of that type. */
 typedef NodeEntry = { name: String, ruleFn: String };
 /**
@@ -73,7 +74,7 @@ typedef NodeEntry = { name: String, ruleFn: String };
 			fields.push(fillListField());
 			// Encoding helpers
 			fields.push(formatFloatField());
-			fields.push(escapeStringField(formatInfo));
+			if (formatInfo.hasInstance || formatInfo.stringEncoder != null) fields.push(escapeStringField(formatInfo));
 			// Trivia helpers (ω₅). Always emitted — unused when
 			// the marker class doesn't opt into `{trivia: true}`,
 			// but cost is small private-static methods.
@@ -167,11 +168,10 @@ typedef NodeEntry = { name: String, ruleFn: String };
 		name: String, ruleFn: String, valueCT: ComplexType, formatInfo: FormatReader.FormatInfo, optionsCT: ComplexType, alone: Bool
 	): Field {
 		final finalNewline: Expr = alone ? macro false : macro _opt.finalNewline;
-		final fmtParts: Array<String> = formatInfo.schemaTypePath.split('.');
-		final defaultOptsExpr: Expr = { expr: EField(macro $p{fmtParts}.instance, 'defaultWriteOptions'), pos: Context.currentPos() };
+		final options: WriterEntryOptions = entryOptions(formatInfo, optionsCT);
 		final writeCall: Expr = { expr: ECall(macro $i{ruleFn}, [macro value, macro _opt]), pos: Context.currentPos() };
 		final body: Expr = macro {
-			final _opt: $optionsCT = options ?? $defaultOptsExpr;
+			final _opt: $optionsCT = $e{options.resolve};
 			return anyparse.core.Renderer.render(
 				anyparse.core.CollapsePass.run($writeCall, _opt.lineWidth, _opt.indentChar, _opt.tabWidth, _opt.indentSize), _opt.lineWidth,
 				_opt.indentChar, _opt.tabWidth, _opt.indentSize, _opt.lineEnd, $finalNewline, _opt.trailingWhitespace,
@@ -181,14 +181,7 @@ typedef NodeEntry = { name: String, ruleFn: String };
 		return {
 			name: name,
 			access: [APublic, AStatic],
-			kind: FFun({
-				args: [
-					{ name: 'value', type: valueCT },
-					{ name: 'options', type: macro : Null<$optionsCT>, value: macro null }
-				],
-				ret: macro : String,
-				expr: body
-			}),
+			kind: FFun({ args: [{ name: 'value', type: valueCT }, options.arg], ret: macro : String, expr: body }),
 			pos: Context.currentPos()
 		};
 	}
@@ -205,24 +198,16 @@ typedef NodeEntry = { name: String, ruleFn: String };
 	private static function publicDocEntry(
 		rootFn: String, rootReturnCT: ComplexType, formatInfo: FormatReader.FormatInfo, optionsCT: ComplexType
 	): Field {
-		final fmtParts: Array<String> = formatInfo.schemaTypePath.split('.');
-		final defaultOptsExpr: Expr = { expr: EField(macro $p{fmtParts}.instance, 'defaultWriteOptions'), pos: Context.currentPos() };
+		final options: WriterEntryOptions = entryOptions(formatInfo, optionsCT);
 		final writeCall: Expr = { expr: ECall(macro $i{rootFn}, [macro value, macro _opt]), pos: Context.currentPos() };
 		final body: Expr = macro {
-			final _opt: $optionsCT = options ?? $defaultOptsExpr;
+			final _opt: $optionsCT = $e{options.resolve};
 			return $writeCall;
 		};
 		return {
 			name: 'writeDoc',
 			access: [APublic, AStatic],
-			kind: FFun({
-				args: [
-					{ name: 'value', type: rootReturnCT },
-					{ name: 'options', type: macro : Null<$optionsCT>, value: macro null }
-				],
-				ret: macro : anyparse.core.Doc,
-				expr: body
-			}),
+			kind: FFun({ args: [{ name: 'value', type: rootReturnCT }, options.arg], ret: macro : anyparse.core.Doc, expr: body }),
 			pos: Context.currentPos()
 		};
 	}
@@ -1407,6 +1392,16 @@ typedef NodeEntry = { name: String, ruleFn: String };
 				final right: Null<String> = left == null ? null : foldedString(b);
 				right == null ? null : left + right;
 			case _: null;
+		};
+	}
+
+	/** A schema without a singleton supplies no default options, so its writer requires them from the caller. */
+	private static function entryOptions(formatInfo: FormatReader.FormatInfo, optionsCT: ComplexType): WriterEntryOptions {
+		if (!formatInfo.hasInstance) return { arg: { name: 'options', type: optionsCT }, resolve: macro options };
+		final fmtParts: Array<String> = formatInfo.schemaTypePath.split('.');
+		return {
+			arg: { name: 'options', type: macro : Null<$optionsCT>, value: macro null },
+			resolve: macro options ?? $p{fmtParts}.instance.defaultWriteOptions
 		};
 	}
 

@@ -321,9 +321,8 @@ final class WriterStarEmitLowering {
 			prevBareRefBody: prevBareRefBody
 		};
 
-		// @:raw types (string content): concatenate items with no whitespace,
-		// wrapping in lead/trail if present. No block/sep layout.
-		if (isRaw && closeText != null && sepText == null) {
+		// With explicit layout or raw delimiters, the grammar owns the gaps between repeated items.
+		if (sepText == null && (ctx.formatInfo.whitespace.length == 0 || (isRaw && closeText != null))) {
 			parts.push(macro {
 				final _arr = $fieldAccess;
 				final _docs: Array<anyparse.core.Doc> = [_dt($v{openText ?? ''})];
@@ -332,7 +331,7 @@ final class WriterStarEmitLowering {
 					_docs.push($elemCall);
 					_si++;
 				}
-				_docs.push(_dt($v{closeText}));
+				_docs.push(_dt($v{closeText ?? ''}));
 				_dc(_docs);
 			});
 			return;
@@ -1213,16 +1212,21 @@ final class WriterStarEmitLowering {
 				_dc(_docs);
 			};
 		}
-		if (sepText == null) return macro {
-			final _args = $argsAccess;
-			final _docs: Array<anyparse.core.Doc> = [];
-			var _i: Int = 0;
-			while (_i < _args.length) {
-				_docs.push($elemCall);
-				_i++;
-			}
-			blockBody($v{leadText}, $v{trailText}, _docs, opt);
-		};
+		if (sepText == null) {
+			final body: Expr = ctx.formatInfo.whitespace.length == 0
+				? macro _dc([_dt($v{leadText}), _dc(_docs), _dt($v{trailText})])
+				: macro blockBody($v{leadText}, $v{trailText}, _docs, opt);
+			return macro {
+				final _args = $argsAccess;
+				final _docs: Array<anyparse.core.Doc> = [];
+				var _i: Int = 0;
+				while (_i < _args.length) {
+					_docs.push($elemCall);
+					_i++;
+				}
+				$body;
+			};
+		}
 		// See `emitWriterStarField` — `@:sep('\n')` routes to a flat
 		// hardline-join emission (format-neutral).
 		if (sepText == '\n') return macro {

@@ -27,6 +27,9 @@ typedef FormatInfo = {
 	/** Fully qualified type path of the `@:schema` class (e.g. `anyparse.grammar.json.JsonFormat`). */
 	schemaTypePath: String,
 
+	/** Whether generated writers can use the schema singleton for defaults and character escaping. */
+	hasInstance: Bool,
+
 	/** True when the schema class has `encoding = Binary`. */
 	isBinary: Bool,
 
@@ -417,6 +420,7 @@ class FormatReader {
 		return {
 			whitespace: '',
 			schemaTypePath: typePath,
+			hasInstance: false,
 			isBinary: true,
 			astPreds: false,
 			fieldLookup: FieldLookup.ByPosition,
@@ -449,6 +453,7 @@ class FormatReader {
 		return {
 			whitespace: readStringField(cl, 'whitespace'),
 			schemaTypePath: typePath,
+			hasInstance: cl.statics.get().exists(field -> field.name == 'instance'),
 			isBinary: false,
 			astPreds: readBoolField(cl, 'astPreds'),
 			fieldLookup: readEnumAbstractField(cl, 'fieldLookup'),
