@@ -4,7 +4,7 @@ package anyparse.grammar.shell;
 typedef ShellPipeline = {
 
 	final negation: ShellPipelineNegation;
-	final first: ShellSimpleCommand;
+	final first: ShellCommand;
 
 	@:tryparse
 	final rest: Array<ShellPipeLink>;

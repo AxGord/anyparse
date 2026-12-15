@@ -23,7 +23,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 		final continuedWord: ShellList = assertRoundTrip('echo a\\\r\nb');
 		Assert.equals(0, continuedWord.body?.rest.length);
 		switch continuedWord.body?.first.first.first {
-			case Invoked(invocation):
+			case Simple({ command: Invoked(invocation) }):
 				Assert.equals(1, invocation.arguments.length);
 				Assert.isTrue(invocation.arguments[0].item.match(Word(_)));
 			case _:
@@ -33,7 +33,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 		final continuedAssignment: ShellList = assertRoundTrip('VALUE=a\\\r\nb echo ok');
 		Assert.equals(0, continuedAssignment.body?.rest.length);
 		switch continuedAssignment.body?.first.first.first {
-			case Prefixed(command):
+			case Simple({ command: Prefixed(command) }):
 				Assert.isTrue(command.first.item.match(Assigned({ binding: 'VALUE=' })));
 				Assert.equals(
 					'echo',
@@ -73,7 +73,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 		final source: String = "  EMPTY= 2>log VALUE='a b' EXTRA+=x run mode=arg 4>&1";
 		final list: ShellList = assertRoundTrip(source);
 		switch list.body?.first.first.first {
-			case Prefixed(command):
+			case Simple({ command: Prefixed(command) }):
 				Assert.isTrue(command.first.item.match(Assigned({ binding: 'EMPTY=', value: [] })));
 				Assert.equals(3, command.prefixes.length);
 				Assert.isTrue(command.prefixes[0].item.match(Redirected({ descriptor: '2', token: '>' })));
@@ -92,7 +92,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 		for (sample in ['A= B=2', '>out', '{fd}<>file', 'A=#literal', 'FO\\\nO=value']) {
 			final prefixOnly: ShellList = assertRoundTrip(sample);
 			switch prefixOnly.body?.first.first.first {
-				case Prefixed(command):
+				case Simple({ command: Prefixed(command) }):
 					Assert.isNull(command.invocation);
 				case _:
 					Assert.fail('expected an assignment or redirection without an invocation');
@@ -112,7 +112,7 @@ import anyparse.grammar.shell.ShellSimpleCommand;
 			}
 			final list: ShellList = assertRoundTrip('run $descriptor$token \t"target"');
 			switch list.body?.first.first.first {
-				case Invoked(invocation):
+				case Simple({ command: Invoked(invocation) }):
 					Assert.equals(1, invocation.arguments.length);
 					switch invocation.arguments[0].item {
 						case Word(_), Heredoc(_): Assert.fail('expected an ordinary redirection argument');

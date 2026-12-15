@@ -96,7 +96,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 		final source: String = "2<<FIRST cat {fd}<<- 'SECOND'; printf same # header\n\tfirst\nFIRST\n\t\tsecond\n \tspace\n\tSECOND\nnext";
 		final list: ShellList = assertRoundTrip(source);
 		switch list.body?.first.first.first {
-			case Prefixed({ first: { item: Heredoc(first) }, invocation: { arguments: [{ item: Heredoc(second) }] } }):
+			case Simple({ command: Prefixed({ first: { item: Heredoc(first) }, invocation: { arguments: [{ item: Heredoc(second) }] } }) }):
 				Assert.equals('2', first.descriptor);
 				Assert.equals('{fd}', second.descriptor);
 				Assert.equals('<<-', second.token);
@@ -245,7 +245,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 					Assert.fail('expected a newline with a heredoc in both parsers');
 			}
 			switch tolerantLink?.next.first.first {
-				case Invoked(_, span):
+				case Simple({ command: Invoked(_, span) }, _):
 					Assert.equals('printf next', source.substring(span.from, span.to));
 				case _:
 					Assert.fail('expected the following invocation in the tolerant parse');
@@ -267,7 +267,7 @@ import anyparse.grammar.shell.ShellHeredocDelimiter;
 
 	private function invocationHeredoc(list: ShellList): ShellHeredoc {
 		return switch list.body?.first.first.first {
-			case Invoked({ arguments: [{ item: Heredoc(open) }] }): open;
+			case Simple({ command: Invoked({ arguments: [{ item: Heredoc(open) }] }) }): open;
 			case _: throw new haxe.Exception('expected one heredoc argument');
 		};
 	}

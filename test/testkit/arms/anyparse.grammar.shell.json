@@ -168,6 +168,42 @@
 			"find": "final stripped: String = atRecordStart ? indent.replace(spelling, '') : spelling;",
 			"replace": "final stripped: String = indent.replace(spelling, '');",
 			"note": "the indentation view strips tabs after a continuation inside a record"
+		},
+		{
+			"name": "M-SHELL-BLOCK-LOSES-SUBSHELL-CLOSER",
+			"type": "anyparse.grammar.shell.ShellBlock",
+			"method": "ShellBlock",
+			"kind": "EnumDecl",
+			"find": "@:trail(')')",
+			"replace": "@:trail(']')",
+			"note": "the subshell grammar no longer closes at a parenthesis"
+		},
+		{
+			"name": "M-SHELL-BLOCK-ALLOWS-UNTERMINATED-GROUP-LIST",
+			"type": "anyparse.grammar.shell.ShellGroup",
+			"method": "ShellGroup",
+			"kind": "TypedefDecl",
+			"find": "final end: ShellListSeparator;",
+			"replace": "@:optional @:absentOn('}') final end: Null<ShellListSeparator>;",
+			"note": "a brace group no longer requires a list terminator"
+		},
+		{
+			"name": "M-SHELL-BLOCK-SKIPS-DEFERRED-BODIES",
+			"type": "anyparse.grammar.shell.ShellSubshell",
+			"method": "ShellSubshell",
+			"kind": "TypedefDecl",
+			"find": "final leading: ShellCommandLayout;",
+			"replace": "final leading: ShellLayout;",
+			"note": "a subshell opening newline no longer drains earlier heredocs"
+		},
+		{
+			"name": "M-SHELL-BLOCK-ACCEPTS-BARE-CLOSER",
+			"type": "anyparse.grammar.shell.ShellCommandNameBoundary",
+			"method": "ShellCommandNameBoundary",
+			"kind": "AbstractDecl",
+			"find": "[{}]",
+			"replace": "[{]",
+			"note": "a bare closing brace can start a simple command"
 		}
 	]
 }

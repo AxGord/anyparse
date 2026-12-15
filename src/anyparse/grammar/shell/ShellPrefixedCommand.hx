@@ -11,7 +11,7 @@ typedef ShellPrefixedCommand = {
 	final prefixes: Array<ShellCommandPrefix>;
 
 	@:optional
-	@:absentOn('#', '\r', '\n', ';', '|', '&')
+	@:absentOn('#', '\r', '\n', ';', '|', '&', ')')
 	@:absentOnEof
 	final invocation: Null<ShellInvocation>;
 
