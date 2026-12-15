@@ -428,7 +428,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "cf8b1bb5533c3a13",
+				"err": "a5292042fe7e484d",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -461,7 +461,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "cf8b1bb5533c3a13",
+				"err": "a5292042fe7e484d",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -493,7 +493,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "cf8b1bb5533c3a13",
+				"err": "a5292042fe7e484d",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -527,7 +527,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "cf8b1bb5533c3a13",
+				"err": "a5292042fe7e484d",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -561,7 +561,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "cf8b1bb5533c3a13",
+				"err": "a5292042fe7e484d",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -2790,7 +2790,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "288783cde021f83e",
+				"err": "2349055e90b7cd14",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -6938,7 +6938,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "1e40453656b4742f",
+				"err": "c9b79d87bd80d8b3",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -7004,7 +7004,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "4d538daafe786a20",
+				"err": "96cb690586fe94ff",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -7032,7 +7032,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "a40ff2dc2c181c63",
+				"err": "872d521bffcdf977",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -7060,7 +7060,7 @@
 			"expect": {
 				"exit": 2,
 				"out": "e3b0c44298fc1c14",
-				"err": "1e40453656b4742f",
+				"err": "c9b79d87bd80d8b3",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -9371,6 +9371,26 @@
 				"exit": 1,
 				"out": "e3b0c44298fc1c14",
 				"err": "cd99fa8310f9623b",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "hxq search 'printf yes' query-sample.bash --require-match",
+			"argv": [
+				"hxq",
+				"search",
+				"printf yes",
+				"query-sample.bash",
+				"--require-match"
+			],
+			"files": {
+				"query-sample.bash": "echo yes\nif true; then printf yes; fi\nprintf no\ncat <<EOF\nbody\nEOF\n"
+			},
+			"note": "Bash extension dispatch finds exactly one command at the compound body's 2:15 position",
+			"expect": {
+				"exit": 0,
+				"out": "60caa2fc3b06a040",
+				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
 		}

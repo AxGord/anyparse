@@ -6,6 +6,7 @@ any command are its `--help`; the CLI contract (exit codes, pattern and selector
 
 - [Getting started](getting-started.md) — install, the `hxq` launcher, a first query and rewrite
 - [Structural query](query.md) — the read-only commands: find by shape, by binding, by type use, the call graph
+- [Shell scripts](shell.md) — inspect and query `.sh` and `.bash` files
 - [Scope-correct refactoring](refactoring.md) — rename, inline, extract, move, change a signature
 - [Editing at an AST address](editing.md) — insert and replace code, structural search-and-replace, JSON files
 - [File creation and formatting](formatting.md) — `new`, `fmt`, and the guards every rewrite passes

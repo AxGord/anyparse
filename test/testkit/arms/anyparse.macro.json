@@ -4787,6 +4787,38 @@
 			"find": "_ctx.spans && eofCloser != null",
 			"replace": "!_ctx.spans && eofCloser != null",
 			"note": "the Tolerant parser loses the missing closer diagnostic for an explicitly incomplete branch"
+		},
+		{
+			"name": "M-QUERY-WALKER-DROPS-STRUCTURED-NAMES",
+			"type": "anyparse.macro.QueryWalkerLowering",
+			"method": "seqFieldDescent",
+			"find": "name == PairedShapeLowering.NAME_FIELD && isStringSlot(child)",
+			"replace": "name == PairedShapeLowering.NAME_FIELD",
+			"note": "structured command names disappear from the projected invocation"
+		},
+		{
+			"name": "M-QUERY-WALKER-DROPS-DEFERRED-BODIES",
+			"type": "anyparse.macro.QueryWalkerLowering",
+			"method": "descendCore",
+			"find": "node.hasMeta(anyparse.macro.strategy.Deferred.DRAIN_META)",
+			"replace": "false",
+			"note": "deferred body payloads are omitted from the query tree"
+		},
+		{
+			"name": "M-QUERY-WALKER-BINDS-DEFERRED-TEXT",
+			"type": "anyparse.macro.QueryWalkerLowering",
+			"method": "descendCore",
+			"find": "haxe.Json.stringify(text)",
+			"replace": "text",
+			"note": "a dollar at the start of a body becomes a name binding"
+		},
+		{
+			"name": "M-QUERY-WALKER-HIDES-DEFERRED-BODY-KIND",
+			"type": "anyparse.macro.QueryWalkerLowering",
+			"method": "eachProjectedKind",
+			"find": "node.hasMeta(anyparse.macro.strategy.Deferred.DRAIN_META)",
+			"replace": "false",
+			"note": "the kind inventory omits projected deferred bodies"
 		}
 	]
 }

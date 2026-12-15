@@ -286,6 +286,8 @@ class QueryWalkerLowering extends PairedShapeLowering {
 	 */
 	private static final TYPE_REF_KIND: String = 'TypeRef';
 
+	private static final DEFERRED_BODY_KIND: String = 'DeferredBody';
+
 	/** Struct fields consulted, in order, for a String-valued display name. */
 	private static final NAME_STRING_SLOTS: Array<String> = ['name', 'type', 'varName'];
 
@@ -383,9 +385,29 @@ class QueryWalkerLowering extends PairedShapeLowering {
 		return switch child.kind {
 			case Ref:
 				final ref: String = child.annotations[AnnotationKeys.BASE_REF];
-				isTerminalRule(ref) ? [] : [
-					call(walkFnName(ref), [access, ident(intoName), ident(typeOutName), ident('withTypeRefs')])
-				];
+				final node: Null<ShapeNode> = _shape.rules.get(ref);
+				if (node == null)
+					[];
+				else if (node.hasMeta(anyparse.macro.strategy.Deferred.DRAIN_META))
+					[
+						macro {
+							final batch: anyparse.runtime.DeferredBodies.DeferredBatch = $access;
+							for (entry in batch.bodies) {
+								final span: anyparse.runtime.Span = entry.body;
+								final text: String = batch.raw.substring(span.from - batch.span.from, span.to - batch.span.from);
+								// Quote literal text so a record starting with a dollar sign stays literal in a pattern.
+								$i{intoName}.push(
+									new anyparse.query.QueryNode($v{DEFERRED_BODY_KIND}, haxe.Json.stringify(text), [], span)
+								);
+							}
+						}
+					];
+				else if (node.kind == Terminal)
+					[];
+				else
+					[
+						call(walkFnName(ref), [access, ident(intoName), ident(typeOutName), ident('withTypeRefs')])
+					];
 			case Star:
 				final loopVar: String = '_e$depth';
 				final body: Array<Expr> = descend(child.children[0], ident(loopVar), intoName, typeOutName, depth + 1);
@@ -571,7 +593,7 @@ class QueryWalkerLowering extends PairedShapeLowering {
 	 */
 	private function seqFieldDescent(child: ShapeNode, intoName: String, typeOutName: String, fallbackSpan: Null<Expr>): Array<Expr> {
 		final name: String = fieldNameOf(child);
-		if (name == PairedShapeLowering.NAME_FIELD) return [];
+		if (name == PairedShapeLowering.NAME_FIELD && isStringSlot(child)) return [];
 		final access: Expr = field(ident('v'), name);
 		if (name != PairedShapeLowering.TYPE_FIELD) {
 			final walked: Array<Expr> = descend(child, access, intoName, typeOutName, 0);
@@ -1017,6 +1039,8 @@ class QueryWalkerLowering extends PairedShapeLowering {
 						visit(branch, branch.annotations[AnnotationKeys.BASE_CTOR]);
 				case Seq:
 					if (isSpanned(node)) visit(node, node.readMetaString(PairedShapeLowering.SPANNED_META));
+				case Terminal:
+					if (node.hasMeta(anyparse.macro.strategy.Deferred.DRAIN_META)) visit(node, DEFERRED_BODY_KIND);
 				case _:
 			}
 		}

@@ -7,7 +7,7 @@
 			"name": "M-SHELL-WORD-PROJECTION-DROPS-PARTS",
 			"type": "anyparse.grammar.shell.ShellQueryPlugin",
 			"method": "parseFile",
-			"find": "ShellWordQueryWalker.walk(source, false)",
+			"find": "ShellListQueryWalker.walk(source, false)",
 			"replace": "[]",
 			"note": "the query projection loses the word parts"
 		},
@@ -339,6 +339,71 @@
 			"find": "(?![\\\\s\\\\S])",
 			"replace": "(?!)",
 			"note": "the incomplete word branch can no longer terminate at EOF"
+		},
+		{
+			"name": "M-SHELL-PLUGIN-LOSES-EXTENSIONS",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "EXTENSIONS",
+			"kind": "FinalMember",
+			"find": "['.sh', '.bash']",
+			"replace": "[]",
+			"note": "the registry loses both shell script extensions"
+		},
+		{
+			"name": "M-SHELL-PATTERN-KEEPS-LIST-ROOT",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "parsePattern",
+			"find": "syntax.length == 1 ? syntax[0] : tree",
+			"replace": "tree",
+			"note": "a standalone command cannot match a command inside a script"
+		},
+		{
+			"name": "M-SHELL-PATTERN-KEEPS-PLAIN-NEWLINE",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "parsePattern",
+			"find": "syntax.pop()",
+			"replace": "null",
+			"note": "a trailing plain newline keeps the whole list as the pattern root"
+		},
+		{
+			"name": "M-SHELL-PATTERN-DROPS-BACKGROUND",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "parsePattern",
+			"find": "end.kind == 'Newline'",
+			"replace": "(end.kind == 'Newline' || end.kind == 'Background')",
+			"note": "a background separator is discarded like a plain newline"
+		},
+		{
+			"name": "M-SHELL-PATTERN-DROPS-HEREDOC-NEWLINE",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "parsePattern",
+			"find": "end.kind == 'Newline' && end.children.length == 0",
+			"replace": "end.kind == 'Newline'",
+			"note": "a heredoc payload is discarded along with its terminating newline"
+		},
+		{
+			"name": "M-SHELL-PLUGIN-LOSES-LIST-KINDS",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "projectedKinds",
+			"find": "['ShellList'].concat(ShellListQueryWalker.projectedKinds())",
+			"replace": "['ShellList']",
+			"note": "query selectors lose the shell grammar vocabulary"
+		},
+		{
+			"name": "M-SHELL-PLUGIN-WRITES-ONLY-WORDS",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "writeRoundTrip",
+			"find": "ShellListWriter.write(ShellListParser.parse(source), ShellWordFormat.WRITE_OPTIONS)",
+			"replace": "ShellWordWriter.write(ShellWordParser.parse(source), ShellWordFormat.WRITE_OPTIONS)",
+			"note": "the plugin writer refuses complete scripts"
+		},
+		{
+			"name": "M-SHELL-PLUGIN-RECOGNISES-ONLY-WORDS",
+			"type": "anyparse.grammar.shell.ShellQueryPlugin",
+			"method": "reconParse",
+			"find": "ShellListParser.parse(source)",
+			"replace": "ShellWordParser.parse(source)",
+			"note": "grammar recognition refuses complete scripts"
 		}
 	]
 }

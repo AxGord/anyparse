@@ -16,12 +16,12 @@ import anyparse.runtime.ParseError;
 import anyparse.runtime.Span;
 
 /**
- * Projects a standalone shell word for explicitly selected shell input.
+ * Projects complete shell scripts for structural queries.
  */
 @:nullSafety(Strict) final class ShellQueryPlugin implements GrammarPlugin {
 
 	public static inline final LANG: String = 'shell';
-	public static final EXTENSIONS: Array<String> = [];
+	public static final EXTENSIONS: Array<String> = ['.sh', '.bash'];
 	public static final MERGE: MergeShape = Declarations;
 
 	public function new() {}
@@ -31,11 +31,17 @@ import anyparse.runtime.Span;
 	}
 
 	public function parseFile(source: String): QueryNode {
-		return new QueryNode('ShellWord', null, ShellWordQueryWalker.walk(source, false), new Span(0, source.length));
+		return new QueryNode('ShellList', null, ShellListQueryWalker.walk(source, false), new Span(0, source.length));
 	}
 
 	public function parsePattern(source: String): Pattern {
-		return new Pattern(parseFile(source), Expr, source);
+		final tree: QueryNode = parseFile(source);
+		final syntax: Array<QueryNode> = tree.children.filter(node -> node.kind != 'Inline');
+		if (syntax.length == 2) {
+			final end: QueryNode = syntax[1];
+			if (end.kind == 'Newline' && end.children.length == 0) syntax.pop();
+		}
+		return new Pattern(syntax.length == 1 ? syntax[0] : tree, Expr, source);
 	}
 
 	public function refShape(): RefShape {
@@ -43,7 +49,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function projectedKinds(): Array<String> {
-		return ['ShellWord'].concat(ShellWordQueryWalker.projectedKinds());
+		return ['ShellList'].concat(ShellListQueryWalker.projectedKinds());
 	}
 
 	public function metaShape(): MetaShape {
@@ -67,7 +73,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
-		return try ShellWordWriter.write(ShellWordParser.parse(source), ShellWordFormat.WRITE_OPTIONS) catch (_: ParseError) null;
+		return try ShellListWriter.write(ShellListParser.parse(source), ShellWordFormat.WRITE_OPTIONS) catch (_: ParseError) null;
 	}
 
 	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
@@ -87,7 +93,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function reconParse(source: String): Bool {
-		ShellWordParser.parse(source);
+		ShellListParser.parse(source);
 		return true;
 	}
 

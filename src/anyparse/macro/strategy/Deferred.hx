@@ -16,9 +16,9 @@ class Deferred implements Strategy {
 
 	public static inline final DECLARATION: String = 'deferred.project';
 	public static inline final DRAIN: String = 'deferred.patterns';
+	public static inline final DRAIN_META: String = ':drainDeferred';
 
 	private static inline final DEFER_META: String = ':defer';
-	private static inline final DRAIN_META: String = ':drainDeferred';
 
 	public var name(default, null): String = 'Deferred';
 	public var runsAfter(default, null): Array<String> = ['Re'];

@@ -2,6 +2,7 @@ package unit.grammar.shell;
 
 import anyparse.grammar.shell.ShellQueryPlugin;
 import anyparse.grammar.shell.ShellWord;
+import anyparse.grammar.shell.ShellWordQueryWalker;
 import anyparse.grammar.shell.ShellWordRecovery;
 import anyparse.query.QueryNode;
 import anyparse.runtime.Span;
@@ -90,8 +91,8 @@ import anyparse.runtime.Span;
 		Assert.equals(unfinished.length, recovered.errors[0].span.from);
 		Assert.equals(unfinished.length, recovered.errors[0].span.to);
 
-		final tree: QueryNode = new ShellQueryPlugin().parseFile(unfinished);
-		final doubleQuote: QueryNode = tree.children[0].children[0];
+		final parts: Array<QueryNode> = ShellWordQueryWalker.walk(unfinished, false);
+		final doubleQuote: QueryNode = parts[0].children[0];
 		Assert.equals('Double', doubleQuote.kind);
 		Assert.equals(0, doubleQuote.span?.from);
 		Assert.equals(unfinished.length, doubleQuote.span?.to);
@@ -113,8 +114,8 @@ import anyparse.runtime.Span;
 		Assert.equals(source, ShellWordWriter.write(parsed, ShellWordFormat.WRITE_OPTIONS));
 		Assert.equals(0, ShellWordRecovery.read(source).errors.length);
 
-		final tree: QueryNode = new ShellQueryPlugin().parseFile(source);
-		final outer: QueryNode = tree.children[0].children[0];
+		final parts: Array<QueryNode> = ShellWordQueryWalker.walk(source, false);
+		final outer: QueryNode = parts[0].children[0];
 		final inner: QueryNode = outer.children[1];
 		Assert.equals('NestedBacktick', inner.kind);
 		Assert.equals(6, inner.span?.from);
@@ -162,10 +163,9 @@ import anyparse.runtime.Span;
 	@:pin('control')
 	@:killer('M-SHELL-WORD-TRAILING-INPUT')
 	public function testWordStopsAtUnquotedCommandSeparators(): Void {
-		final plugin: ShellQueryPlugin = new ShellQueryPlugin();
-		Assert.isTrue(plugin.reconParse('one'));
+		Assert.equals('one', ShellWordWriter.write(ShellWordParser.parse('one'), ShellWordFormat.WRITE_OPTIONS));
 		for (source in ['', ' one', 'one ', 'one two', 'one|two', 'one>two', 'one;two'])
-			Assert.raises(plugin.reconParse.bind(source), ParseError);
+			Assert.raises(ShellWordParser.parse.bind(source), ParseError);
 	}
 
 }
