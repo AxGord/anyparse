@@ -404,6 +404,110 @@
 			"find": "ShellListParser.parse(source)",
 			"replace": "ShellWordParser.parse(source)",
 			"note": "grammar recognition refuses complete scripts"
+		},
+		{
+			"name": "M-GATE-AST-PIPE",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readPipeline",
+			"find": "endStage();",
+			"replace": "endStatement();",
+			"note": "Pipeline links keep adjacent stages together."
+		},
+		{
+			"name": "M-GATE-AST-EMPTY-STATEMENT",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "endStatement",
+			"find": "_pipeline = null;",
+			"replace": "_statements.push([]); _pipeline = null;",
+			"note": "A statement requires at least one stage."
+		},
+		{
+			"name": "M-GATE-AST-NESTED-STAGE",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "endStage",
+			"find": " || _stage.nested.length > 0",
+			"replace": "",
+			"note": "A process substitution can be all the evidence in a stage."
+		},
+		{
+			"name": "M-GATE-AST-EMPTY-WORD",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readWord",
+			"find": "if (text != null) addWord(text);",
+			"replace": "if (text != null && text != '') addWord(text);",
+			"note": "An explicitly empty word is still an argument."
+		},
+		{
+			"name": "M-GATE-AST-SINGLE-QUOTE",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readPart",
+			"find": "case Quoted(Single(items)): items.join('');",
+			"replace": "case Quoted(Single(items)): '';",
+			"note": "Single-quoted literals retain their content."
+		},
+		{
+			"name": "M-GATE-AST-DOUBLE-ESCAPE",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readDouble",
+			"find": "if (value != '\\n') word.add(value);",
+			"replace": "word.add((text: String));",
+			"note": "Recognized double-quoted escapes contribute their payload only."
+		},
+		{
+			"name": "M-GATE-AST-COMMAND-BOUNDARY",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "addNested",
+			"find": "spelling.length - trail",
+			"replace": "spelling.length",
+			"note": "Complete command substitutions exclude the outer closing delimiter."
+		},
+		{
+			"name": "M-GATE-AST-INCOMPLETE-COMMAND",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readIncomplete",
+			"find": "addNested(writeIncomplete(word), 2, 1);",
+			"replace": "addNested(writeIncomplete(word), 2, 0);",
+			"note": "A recovered command retains the scanner's clipped ending."
+		},
+		{
+			"name": "M-GATE-AST-FILE-INPUT",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readRedirect",
+			"find": "_redirect = (redirect.token: String) == '<';",
+			"replace": "_redirect = false;",
+			"note": "Only file input redirects contribute input paths."
+		},
+		{
+			"name": "M-GATE-AST-HEREDOC",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readInvocation",
+			"find": "_redirect = null;",
+			"replace": "addWord('heredoc');",
+			"note": "Heredoc declarations and bodies contribute no argument."
+		},
+		{
+			"name": "M-GATE-AST-BRACED-COMMAND",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "projectExpansion",
+			"find": "BracedParameter(projectParameterParts(parts))",
+			"replace": "BracedParameter(parts)",
+			"note": "Unquoted braced parameters project nested command substitutions before writing the argument."
+		},
+		{
+			"name": "M-GATE-AST-DOUBLE-DEFAULT-COMMAND",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "projectDoubleParts",
+			"find": "projectDoubleParameter(parameter)",
+			"replace": "parameter",
+			"note": "Double-quoted parameter defaults project nested command substitutions before writing the argument."
+		},
+		{
+			"name": "M-GATE-AST-ARITHMETIC-COMMAND",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readBlock",
+			"find": "readArithmetic(command.expression);",
+			"replace": "return;",
+			"note": "Standalone arithmetic commands contribute nested command evidence."
 		}
 	]
 }
