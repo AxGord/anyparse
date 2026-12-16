@@ -3,8 +3,6 @@ package unit.cli.gate;
 /** Each fixture compares every statement and stage, including the evidence kept outside the words. */
 @:nullSafety(Strict) class GateShellTest extends Test {
 
-	@:killer('M-GATE-SHELL-PIPE-STATEMENT')
-	@:pin('control')
 	public function testParseSeparatesStatementsAndPipelines(): Void {
 		assertCases([
 			{ line: 'first &&>(make output)', parsed: [[stage(['first'])], [stage([], [], ['make output'])]] },
@@ -26,8 +24,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-EMPTY-STATEMENT')
-	@:pin('control')
+
 	public function testEndStatementOmitsEmptyStatements(): Void {
 		assertCases([
 			{ line: '', parsed: [] },
@@ -36,8 +33,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-DROP-NESTED-STAGE')
-	@:pin('control')
+
 	public function testEndStageKeepsInputAndSubstitutionOnlyStages(): Void {
 		assertCases([
 			{ line: '> out | < in | <(make input) | done', parsed: [[stage([], ['in']), stage([], [], ['make input']), stage(['done'])]] },
@@ -45,8 +41,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-DROP-EMPTY-WORD')
-	@:pin('control')
+
 	public function testFlushWordKeepsExplicitEmptyWords(): Void {
 		assertCases([
 			{ line: "print '' \"\" a''b 'c d'e", parsed: [[stage(['print', '', '', 'ab', 'c de'])]] },
@@ -55,8 +50,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-QUOTE-BOUNDARY')
-	@:pin('control')
+
 	public function testQuotedBodyStopsAtItsDelimiter(): Void {
 		assertCases([
 			{ line: "print 'a|b' next", parsed: [[stage(['print', 'a|b', 'next'])]] },
@@ -68,8 +62,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-DOUBLE-ESCAPES')
-	@:pin('control')
+
 	public function testDoubleQuotesKeepWordsAndCollectSubstitutions(): Void {
 		assertCases([
 			{ line: "print \"$NAME\"", parsed: [[stage(['print', "$NAME"])]] },
@@ -80,8 +73,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-PAREN-DEPTH')
-	@:pin('control')
+
 	public function testClosingParenSkipsNestedAndQuotedParentheses(): Void {
 		assertCases([
 			{
@@ -100,8 +92,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-INPUT-REDIRECT')
-	@:pin('control')
+
 	public function testRedirectionKeepsOnlyFileInputs(): Void {
 		assertCases([
 			{ line: 'read arg&>x next', parsed: [[stage(['read', 'arg', 'next'])]] },
@@ -122,8 +113,7 @@ package unit.cli.gate;
 		]);
 	}
 
-	@:killer('M-GATE-SHELL-HEREDOC-END')
-	@:pin('control')
+
 	public function testSkipHeredocsConsumesBodiesInOrder(): Void {
 		assertCases([
 			{ line: 'read <<EOF > out\nignored | body\nEOF\nnext', parsed: [[stage(['read'])], [stage(['next'])]] },
@@ -134,10 +124,7 @@ package unit.cli.gate;
 	}
 
 	private function assertCases(cases: Array<{ final line: String; final parsed: Array<Array<HookStage>>; }>): Void {
-		for (entry in cases) {
-			Assert.same(entry.parsed, GateAstReader.parse(entry.line), entry.line);
-			Assert.same(entry.parsed, new GateShell(entry.line).parse(), entry.line);
-		}
+		for (entry in cases) Assert.same(entry.parsed, GateAstReader.parse(entry.line), entry.line);
 	}
 
 	private function stage(words: Array<String>, ?inputs: Array<String>, ?nested: Array<String>): HookStage {

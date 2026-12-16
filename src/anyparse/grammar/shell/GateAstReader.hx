@@ -353,7 +353,7 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 				addNested(writeIncomplete(word), 1, 0);
 				'';
 			case Command(_):
-				// GateShell projects a missing close as though the last character were its delimiter.
+				// Recovery treats the last character of an unclosed command substitution as its delimiter.
 				addNested(writeIncomplete(word), 2, 1);
 				'';
 		};
