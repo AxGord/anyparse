@@ -6445,6 +6445,38 @@
 			"find": "stage.outputs.exists",
 			"replace": "stage.outputs.slice(0, 1).exists",
 			"note": "a later output redirection can write a repository Haxe source file"
+		},
+		{
+			"name": "M-AUTO-COMPOSED-SLOT",
+			"type": "dev.MutationAuto",
+			"method": "check",
+			"find": "}, job.slotExecutable",
+			"replace": "}, job.bins.apq",
+			"note": "the composed check launches the engine instead of the requested slot executable"
+		},
+		{
+			"name": "M-AUTO-COMPOSED-STATUS",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "return report.status;",
+			"replace": "return 0;",
+			"note": "a composed run with a surviving mutant reports success"
+		},
+		{
+			"name": "M-AUTO-COMPOSED-BUILD-REFUSAL",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "if (!built) return refuse('the composed build failed: see $dir');",
+			"replace": "if (!built) return 0;",
+			"note": "a failed composed build is treated as success"
+		},
+		{
+			"name": "M-CHECK-SLOT-EXECUTABLE",
+			"type": "dev.MutationCheck",
+			"method": "execute",
+			"find": "slotExecutable ?? js.Node.__filename",
+			"replace": "slotExecutable == null ? js.Node.__filename : '${workroot}/missing-slot.js'",
+			"note": "a slot executable supplied by the caller is replaced with a missing entry point"
 		}
 	]
 }

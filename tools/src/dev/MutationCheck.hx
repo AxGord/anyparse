@@ -150,7 +150,7 @@ enum ManifestParse {
 	 * Every track of `job.manifest` run, its report printed, and the run's outcome: its status (0 only when every track
 	 * is KILLED) and each track's verdict.
 	 */
-	public static function check(job: CheckJob): CheckOutcome {
+	public static function check(job: CheckJob, ?slotExecutable: String): CheckOutcome {
 		if (!FileSystem.exists(job.manifest)) return ended(refuse(['manifest \'${job.manifest}\' not found']));
 		final dir: String = FileSystem.fullPath(Path.directory(job.manifest) == '' ? '.' : Path.directory(job.manifest));
 		final rows: Array<TrackRow> = switch parseManifest(File.getContent(job.manifest), job.manifest, dir) {
@@ -175,7 +175,7 @@ enum ManifestParse {
 		Sys.println('workroot: $workroot');
 		final slots: Array<Int> = [];
 		final outcome: CheckOutcome = try {
-			execute(job, rows, Std.int(Math.min(jobs, rows.length)), workroot, slots);
+			execute(job, rows, Std.int(Math.min(jobs, rows.length)), workroot, slots, slotExecutable);
 		} catch (exception: Exception) {
 			release(job, dirs, workroot, slots, 1);
 			throw exception;
@@ -330,7 +330,9 @@ enum ManifestParse {
 	}
 
 	/** Make the slots, run every track in them and print the report; answers the exit status. */
-	private static function execute(job: CheckJob, rows: Array<TrackRow>, jobs: Int, workroot: String, slots: Array<Int>): CheckOutcome {
+	private static function execute(
+		job: CheckJob, rows: Array<TrackRow>, jobs: Int, workroot: String, slots: Array<Int>, slotExecutable: Null<String>
+	): CheckOutcome {
 		// created one after another: concurrent `git worktree add`s race over `.git/worktrees`
 		for (s in 1...jobs + 1) {
 			final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet ${MutationSlot.slotDir(workroot, s)} ${job.base}')
@@ -352,7 +354,7 @@ enum ManifestParse {
 		if (!isSet('APQ_MUTATION_NO_FIXTURE_CACHE') && !job.buildOnly) fixtureCache(job, workroot);
 		File.saveContent(Path.join([workroot, MutationSlot.ORDER]), dealOrder(rows, schema).join('\n') + '\n');
 		if (slots.length > 0) {
-			final devJs: String = FileSystem.fullPath(js.Node.__filename);
+			final devJs: String = FileSystem.fullPath(slotExecutable ?? js.Node.__filename);
 			final ran: Array<Result> = Pool.of(slots.length).map(slots, s -> Shard.callerGc(slotCommand(devJs, s, workroot)));
 			for (i => result in ran) {
 				File.saveContent(Path.join([workroot, 'slot-${slots[i]}.log']), result.out + result.err + result.failure);

@@ -64,6 +64,7 @@ private typedef AutoJob = {
 	final bins: ArmBinaries;
 	final jobs: Null<String>;
 	final keep: Bool;
+	final slotExecutable: Null<String>;
 	final phases: Array<AutoPhase>;
 }
 
@@ -97,7 +98,7 @@ private typedef AutoJob = {
 	private static final IDENTITY_PREFIX: String = 'identity.';
 
 	/** Run the generated mutants of `range` and print the report; answers 0, 1 when a survivor or an error stands, 2 on a refusal. */
-	public static function run(repo: String, range: String, jobs: Null<String>, keep: Bool): Int {
+	public static function run(repo: String, range: String, jobs: Null<String>, keep: Bool, ?slotExecutable: String): Int {
 		switch MutationCheck.jobsFor(jobs, PoolLease.threads(), Os.cpus().length, Os.totalmem()) {
 			case Unusable(why):
 				return refuse(why);
@@ -123,6 +124,7 @@ private typedef AutoJob = {
 			bins: binaries,
 			jobs: jobs,
 			keep: keep,
+			slotExecutable: slotExecutable,
 			phases: []
 		};
 		final status: Int = try {
@@ -330,7 +332,7 @@ private typedef AutoJob = {
 			killerFirst: true,
 			schema: dir,
 			base: job.tip
-		});
+		}, job.slotExecutable);
 		job.phases.push({ name: 'runs', seconds: Sys.time() - checking, threads: checked.slots });
 		return checked;
 	}
