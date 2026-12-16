@@ -87,6 +87,7 @@ final class GateHookCliTest extends Test {
 			'grep -rn foo src',
 			'grep -rn foo .',
 			'grep -R foo',
+			'> out-logs/grep.output | grep -R foo',
 			'grep --recursive foo src',
 			'rg foo',
 			'rg foo src',
@@ -145,6 +146,8 @@ final class GateHookCliTest extends Test {
 				"git grep foo -- ':!*.hx' ':!*.json'",
 				'grep foo',
 				'echo foo | grep foo',
+				'echo foo | grep -R foo',
+				'echo foo | > out-logs/grep.output | grep -R foo',
 				'grep foo /nonexistent/x.hx',
 				"grep -E '\\.hx$' src/note.txt",
 				'grep foo src/A.hx.diff',
@@ -152,8 +155,12 @@ final class GateHookCliTest extends Test {
 				"echo 'grep foo src/A.hx'",
 				"hxq rewrite 'we grep the tree' src/A.hx"
 			]) Assert.equals('', bash(root, command), command);
-			for (command in ['grep -rn foo data', "grep -rn foo --include='*.json' .", 'rg -t json foo'])
-				deny(bash(root, command), 'hxq get', command);
+			for (command in [
+				'grep -rn foo data',
+				"grep -rn foo --include='*.json' .",
+				"grep -rn -e 'src/A.hx' data",
+				'rg -t json foo'
+			]) deny(bash(root, command), 'hxq get', command);
 		});
 	}
 
@@ -176,6 +183,9 @@ final class GateHookCliTest extends Test {
 			CliFixture.always(CliFixture.removeDir.bind(worktree), () -> {
 				deny(bash(worktree, 'grep foo "$root/data/conf.json"'), 'hxq get', 'linked checkout JSON');
 				deny(bash(worktree, 'cat src/A.hx'), 'hxq show', 'worktree-relative Haxe');
+				deny(bash(worktree, 'printf text > src/New.hx'), 'hxq patch', 'worktree-relative write');
+				deny(bash(worktree, 'cd src && printf text > New.hx'), 'hxq patch', 'worktree write after cd');
+				deny(bash(root, 'printf text > "$worktree/src/New.hx"'), 'hxq patch', 'write from main to linked checkout');
 			});
 		});
 	}
@@ -216,6 +226,8 @@ final class GateHookCliTest extends Test {
 				'echo $(cat src/A.hx)',
 				'echo src/A.hx | xargs cat'
 			]) deny(bash(root, command), 'hxq show', command);
+			final std: Null<String> = anyparse.query.StdResolver.stdDir();
+			if (std != null) deny(bash(root, 'cat "$std/Std.hx"'), 'hxq show', 'Haxe standard library');
 			for (command in [
 				"find src -name '*.hx' -exec cat {} \\;",
 				"find src -name '*.hx' -exec sed -n 1,5p {} +",
@@ -245,7 +257,7 @@ final class GateHookCliTest extends Test {
 			'cat build.hxml',
 			'sed -n 1p src/note.txt',
 			'cat src/Missing.hx',
-			"cat > src/New.hx <<'EOF'\nclass New {}\nEOF",
+			"cat > out-logs/New.hx <<'EOF'\nclass New {}\nEOF",
 			'cat <<EOF\nsed -n 1p src/A.hx\nEOF',
 			"echo 'cat src/A.hx'",
 			'echo ok # grep foo src/A.hx',
@@ -284,6 +296,132 @@ final class GateHookCliTest extends Test {
 					         'cat "$scratch/Scratch.hx"',        'grep -rn foo "$scratch"'
 				]) Assert.equals('', bash(root, command), command);
 			});
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-HOOK-LOCAL-WRITES')
+	@:killer('M-GATE-HOOK-LOCAL-REDIRECT')
+	public function testProjectShellWriteGuidance(): Void {
+		withProject(root -> {
+			for (command in [
+				'printf text > src/New.hx',
+				'printf text >> src/New.hx',
+				'printf text >| "src/New Name.hx"',
+				'> src/New.hx',
+				"cat > src/New.hx <<'EOF'\nclass New {}\nEOF",
+				'cp fixture-docs/notes.md src/New.hx',
+				'mv fixture-docs/notes.md src/New.hx',
+				'install fixture-docs/notes.md src/New.hx',
+				'ln fixture-docs/notes.md src/New.hx',
+				'rsync fixture-docs/notes.md src/New.hx',
+				'ditto fixture-docs/notes.md src/New.hx',
+				'printf text | tee out-logs/Copy.hx src/New.hx',
+				"sed -i '' -e 's/A/B/' src/A.hx",
+				"sed -Ei 's/A/B/' src/A.hx",
+				"sed --in-place=.bak -e 's/A/B/' src/A.hx",
+				"sed --in-place --expression='s/A/B/' src/A.hx",
+				"sed -i -e 's/A/B/' -- src/A.hx",
+				"perl -pi -e 's/A/B/' src/A.hx",
+				"perl -pi -E 'say' src/A.hx",
+				'perl -pi -Esay src/A.hx',
+				"ruby -ni -e 'print' src/A.hx",
+				'cd src && cd ../data && printf text > New.hx',
+				'cd src && printf text > New.hx && cd ../out-logs',
+				'printf text > src/New.hx # HXQ_OK:prose'
+			]) {
+				final output: String = bash(root, command);
+				deny(output, 'shell write to a project .hx', command);
+				deny(output, "hxq patch <path> --select '<selector>' - --write <<'PATCH'\n<old text>\n====\n<new text>\nPATCH", command);
+				deny(output, 'Apply lint autofixes with hxq lint <path> --fix', command);
+				deny(output, 'hxq new <path> --raw - --write', command);
+			}
+			deny(bash(root, "sed -n '1p' src/A.hx"), 'hxq show', 'read-only sed');
+			deny(bash(root, 'sed -f -i src/A.hx'), 'hxq show', 'sed option value named -i');
+			deny(bash(root, "sed -n '1p' -- -i src/A.hx"), 'hxq show', 'sed operand named -i');
+			deny(bash(root, 'sed -i -f src/A.hx fixture-docs/notes.md'), 'hxq show', 'sed script file is a read');
+			for (command in [
+				'cp src/A.hx out-logs/Copy.hx',
+				'cp src/A.hx data/copy.txt',
+				'printf "> src/New.hx"',
+				'printf text > data/output.txt',
+				'printf text > /external-gate-fixture/New.hx',
+				"sed -i '' 'r src/A.hx' fixture-docs/notes.md",
+				"perl -ne 'print' src/A.hx",
+				"perl -I -i -ne 'print' src/A.hx",
+				'perl -pi src/A.hx fixture-docs/notes.md',
+				"ruby -ne 'puts' src/A.hx",
+				"ruby -ne 'puts' -- -i src/A.hx",
+				'ruby -ni src/A.hx fixture-docs/notes.md',
+				'ruby -ni -E UTF-8 src/A.hx fixture-docs/notes.md',
+				'ruby -ni -EUTF-8 src/A.hx fixture-docs/notes.md',
+				"ruby -r -i -ne 'puts' src/A.hx"
+			]) Assert.equals('', bash(root, command), command);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-HOOK-LOCAL-SCRATCH')
+	public function testShellWritesToScratchAndReviewProbesPass(): Void {
+		withProject(root -> {
+			final probe: String = '$root-logs/review-probe';
+			FileSystem.createDirectory(probe);
+			CliFixture.always(CliFixture.removeDir.bind('$root-logs'), () -> {
+				for (command in [
+					'printf text > /tmp/anyparse-gate-hook-New.hx',
+					'printf text > /private/tmp/anyparse-gate-hook-New.hx',
+					'printf text > out-logs/New.hx',
+					'cd src && cd ../out-logs && printf text > New.hx',
+					'cd src && cd /tmp && printf text > anyparse-gate-hook-New.hx',
+					'cp fixture-docs/notes.md out-logs/New.hx',
+					'printf text | tee out-logs/New.hx',
+					"sed -i '' -e 's/A/B/' out-logs/Dump.hx",
+					'cd "$root-logs" && cd review-probe && printf text > New.hx',
+					'cat > "$probe/New.hx" <<\'EOF\'\nclass New {}\nEOF',
+					'hxq new "$probe/New.hx" --raw - --write <<\'EOF\'\nclass New {}\nEOF'
+				]) Assert.equals('', bash(root, command), command);
+				if (FileSystem.isDirectory('/private/tmp'))
+					Assert.equals('', bash(root, 'cd /private && cd tmp && printf text > anyparse-gate-hook-New.hx'));
+			});
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-HOOK-LOCAL-FEED')
+	@:killer('M-GATE-HOOK-LOCAL-PIPE')
+	public function testRawNewInputSources(): Void {
+		withProject(root -> {
+			for (command in [
+				'hxq new src/New.hx --raw - < fixture-docs/notes.md',
+				'cat fixture-docs/notes.md | hxq new src/New.hx --raw -',
+				'cat fixture-docs/notes.md |\nhxq new src/New.hx --raw -',
+				"printf '%s' \"$(cat fixture-docs/notes.md)\" | hxq new src/New.hx --raw -",
+				'apq new src/New.hx --raw - < <(cat fixture-docs/notes.md)',
+				'hxq new src/New.hx --raw <(cat fixture-docs/notes.md)',
+				"hxq new src/New.hx --raw \"$(cat fixture-docs/notes.md)\""
+			]) deny(bash(root, command), 'file, pipe or substitution feed to raw hxq new', command);
+			for (command in [
+				"hxq new src/New.hx --raw - <<<'class New {}'",
+				"hxq new src/New.hx --raw - <<'EOF'\nclass New {}\nEOF",
+				"printf '%s' 'class New {}' | hxq new src/New.hx --raw -",
+				"printf '%s' 'class New {}' |\nhxq new src/New.hx --raw -",
+				"echo 'class New {}' | hxq new src/New.hx --raw -",
+				'hxq new src/New.hx < fixture-docs/notes.md',
+				'printf new --raw < fixture-docs/notes.md',
+				'hxq show fixture-docs/notes.md --raw < fixture-docs/notes.md'
+			]) Assert.equals('', bash(root, command), command);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-HOOK-LOCAL-PROXY')
+	public function testRtkProxyAndUnrelatedCalls(): Void {
+		withProject(root -> {
+			deny(bash(root, 'rtk proxy cat src/A.hx'), 'hxq show', 'proxy cat');
+			Assert.equals('', bash(root, 'rtk proxy git diff src/A.hx'));
+			Assert.equals('', bash(root, 'rtk proxy cat out-logs/Dump.hx'));
+			final matcher: String = 'pgrep -f worker-job';
+			Assert.equals('', bash(root, 'until $matcher; do sleep 1; done'));
 		});
 	}
 

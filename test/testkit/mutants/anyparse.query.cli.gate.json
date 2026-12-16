@@ -50,6 +50,14 @@
 			"site": "IfStmt:0",
 			"hash": "9fcfc5cd7fb8517cdb28e0081517001e",
 			"reason": "Only the ripgrep short value table contains g, t, or T, so the switch has no matching case for other tools."
+		},
+		{
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"member": "writesSource",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "4a0feb0fad316c463a8d45e247df1087",
+			"reason": "The direct root check avoids a filesystem walk for paths in an observed checkout. Every ancestor checkout discovered from such a path, including a nested repository, is inside an observed root, so the discovery fallback reaches the same decision."
 		}
 	]
 }

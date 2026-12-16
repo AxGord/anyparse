@@ -4,6 +4,30 @@
 	],
 	"arms": [
 		{
+			"name": "M-GATE-HOOK-LOCAL-PROXY",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "commandOf",
+			"find": "if (words[i] == 'proxy') i++;",
+			"replace": "if (words[i] == 'proxy' && words[i + 1] != 'cat') i++;",
+			"note": "The proxy wrapper preserves cat as a source viewer."
+		},
+		{
+			"name": "M-GATE-HOOK-LOCAL-FEED",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectWrite",
+			"find": "if (stage.fileInput || stage.nested.length > 0) return FEED_REASON;",
+			"replace": "if (stage.nested.length > 0) return FEED_REASON;",
+			"note": "A raw new command rejects a redirected file as input."
+		},
+		{
+			"name": "M-GATE-HOOK-LOCAL-WRITES",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "inspectWrite",
+			"find": "return paths.writesSource(stage, destinations) ? WRITE_REASON : null;",
+			"replace": "return null;",
+			"note": "Shell utilities receive source-write guidance for repository destinations."
+		},
+		{
 			"name": "M-FOLLOW-WRITE-SAYS-REAIM",
 			"type": "anyparse.query.cli.command.RegistryFollowCommand",
 			"method": "followWrite",
@@ -1923,7 +1947,7 @@
 			"name": "M-GATE-HOOK-WRAPPED-COMMAND",
 			"type": "anyparse.query.cli.command.GateHookCommand",
 			"method": "commandOf",
-			"find": "while (i < words.length && words[i].startsWith('-') && word != 'rtk') i++;",
+			"find": "while (i < words.length && words[i].startsWith('-')) i++;",
 			"replace": "{}",
 			"note": "Wrapper options are skipped before normalizing the underlying command."
 		},

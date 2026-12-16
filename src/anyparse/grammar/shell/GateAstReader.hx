@@ -33,7 +33,13 @@ typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 typedef GateAstProjection = { final statements: Array<Array<GateAstStage>>; final hasLoop: Bool; };
 
 /** The projected stage and the words belonging to its parsed simple invocation. */
-typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
+typedef GateAstStage = {
+	> HookStage,
+	var invocation: Array<String>;
+	final outputs: Array<String>;
+	var fileInput: Bool;
+	var pipeSource: Null<GateAstStage>;
+};
 
 /**
  * The one answer to "how does the generated shell AST become gate stages and nested command spellings?"
@@ -43,6 +49,7 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 
 	private final _statements: Array<Array<GateAstStage>> = [];
 	private final _commands: Null<ShellAccessCommands>;
+	private final _includeWriteStages: Bool;
 
 	private var _scope: Array<Int> = [0];
 	private var _accessStage: Null<ShellAccessStage> = null;
@@ -52,13 +59,17 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 		words: [],
 		inputs: [],
 		nested: [],
-		invocation: []
+		invocation: [],
+		outputs: [],
+		fileInput: false,
+		pipeSource: null
 	};
 	private var _redirect: Null<Bool> = null;
 	private var _hasLoop: Bool = false;
 
-	private function new(?commands: ShellAccessCommands) {
+	private function new(?commands: ShellAccessCommands, includeWriteStages: Bool = false) {
 		_commands = commands;
+		_includeWriteStages = includeWriteStages;
 	}
 
 	private function read(list: ShellList): Array<Array<GateAstStage>> {
@@ -103,6 +114,7 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 		if (negation != '') addWord(negation);
 		readCommand(pipeline.first);
 		for (link in pipeline.rest) {
+			final producer: GateAstStage = _stage;
 			switch link.after {
 				case WithBreak(_):
 					endStatement();
@@ -112,6 +124,7 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 			switch link.next {
 				case Command(command):
 					readCommand(command);
+					_stage.pipeSource = producer;
 				case DetachedLoopEnd(keyword):
 					addWord(keyword);
 			}
@@ -286,20 +299,22 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 		final text: Null<String> = readParts([word.first].concat(word.rest));
 		if (text != null) addWord(text);
 		invocation?.push(text ?? '');
-		final access: Null<ShellAccessStage> = _accessStage;
-		if (access == null) return;
 		final path: Null<String> = _dynamicWord ? null : text;
+		final access: Null<ShellAccessStage> = _accessStage;
 		if (redirect == null) {
-			access.words.push(path);
+			access?.words.push(path);
 			return;
 		}
 		final token: String = (redirect.token: String).replace('\\\r\n', '').replace('\\\n', '');
+		final descriptor: String = redirect.descriptor;
 		switch token {
-			case '<':
-				access.inputs.push(path);
+			case '<', '<>':
+				if (token == '<') access?.inputs.push(path);
+				if (descriptor == '' || descriptor == '0') _stage.fileInput = true;
+				if (token == '<>' && text != null) _stage.outputs.push(text);
 			case '>', '>>', '>|', '&>', '&>>':
-				final descriptor: String = redirect.descriptor;
-				access.outputs.push({ path: path, stdout: token.startsWith('&') || descriptor == '' || descriptor == '1' });
+				access?.outputs.push({ path: path, stdout: token.startsWith('&') || descriptor == '' || descriptor == '1' });
+				if (text != null) _stage.outputs.push(text);
 		}
 	}
 
@@ -447,7 +462,7 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 	}
 
 	private function endStage(): Void {
-		if (_stage.words.length > 0 || _stage.inputs.length > 0 || _stage.nested.length > 0) {
+		if (hasReadContext(_stage) || (_includeWriteStages && _stage.outputs.length > 0)) {
 			final active: Array<GateAstStage> = _pipeline ?? [];
 			if (_pipeline == null) {
 				_pipeline = active;
@@ -459,7 +474,10 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 			words: [],
 			inputs: [],
 			nested: [],
-			invocation: []
+			invocation: [],
+			outputs: [],
+			fileInput: false,
+			pipeSource: null
 		};
 	}
 
@@ -486,6 +504,10 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 		}
 	}
 
+	/** Stages with no words, file inputs or nested commands are invisible to the read gate. */
+	public static inline function hasReadContext(stage: HookStage): Bool
+		return stage.words.length > 0 || stage.inputs.length > 0 || stage.nested.length > 0;
+
 	public static function parse(source: String): Array<Array<HookStage>>
 		return project(source)
 			.statements.map(statement -> statement.map(stage -> { words: stage.words, inputs: stage.inputs, nested: stage.nested }));
@@ -497,9 +519,10 @@ typedef GateAstStage = { > HookStage, var invocation: Array<String>; };
 		return commands;
 	}
 
-	/** Preserve loop presence when the stage projection separates the condition and body. */
-	public static function project(source: String): GateAstProjection {
-		final reader: GateAstReader = new GateAstReader();
+	/** Preserve loop presence and optionally retain stages consisting only of file writes. */
+	public static function project(source: String, includeWriteStages: Bool = false): GateAstProjection {
+		final reader: GateAstReader = new GateAstReader(null, includeWriteStages);
+
 		final statements: Array<Array<GateAstStage>> = reader.read(ShellListParser.parse(source));
 		return { statements: statements, hasLoop: reader._hasLoop };
 	}

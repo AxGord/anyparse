@@ -17,6 +17,7 @@ private typedef GateAnalysis = {
 	final findings: Array<GateFinding>;
 	final allHx: Array<String>;
 	var warning: Null<String>;
+	var writeReason: Null<String>;
 	var loop: Bool;
 	var loopViewerVar: Bool;
 	var hxqSeen: Bool;
@@ -66,6 +67,12 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 	private static final VERIFY_REASON: String = 'hxq gate: `# HXQ_OK` is verified. Either a named .hx parses ('
 		+ 'probed with `hxq ast <file> --depth 0`), or no concrete .hx file was named (a glob, a directory, a recursive search). It passes '
 		+ 'only when every named .hx genuinely fails to parse. Use hxq, or `# HXQ_OK:prose` for a real string or comment search.';
+	private static final WRITE_REASON: String = 'hxq gate: shell write to a project .hx. Create files with hxq new <path> --raw - --write '
+		+ "and an inline heredoc. Patch existing files with hxq patch <path> --select '<selector>' - "
+		+ '--write <<\'PATCH\'\n<old text>\n====\n<new text>\nPATCH\nApply lint autofixes with hxq '
+		+ 'lint <path> --fix. Put probe fixtures under /tmp or a -logs directory.';
+	private static final FEED_REASON: String = 'hxq gate: file, pipe or substitution feed to raw hxq new. Pass the file text inline '
+		+ 'with hxq new <path> --raw - --write and a heredoc.';
 	private static final SEARCH_HEADS: Array<String> = ['grep', 'egrep', 'fgrep', 'rg', 'ack', 'ag'];
 	private static final VIEW_HEADS: Array<String> = ['sed', 'cat', 'awk', 'nl', 'tac', 'bat', 'less', 'more', 'head', 'tail'];
 	private static final WRAPPERS: Array<String> = [
@@ -148,7 +155,9 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 
 	private static function decideBash(command: String, paths: GatePaths, tools: GateTools): Null<GateHookDecision> {
 		final analysis: GateAnalysis = analyze(command, paths);
-		if ((analysis.findings.length == 0 && analysis.warning == null) || !tools.enabled(paths.root())) return null;
+		if ((analysis.findings.length == 0 && analysis.warning == null && analysis.writeReason == null) || !tools.enabled(paths.root()))
+			return null;
+		if (analysis.writeReason != null) return Deny(analysis.writeReason);
 		for (finding in analysis.findings) {
 			final reason: Null<String> = refusal(finding, command, tools);
 			if (reason != null) return Deny(reason);
@@ -289,6 +298,7 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 		final analysis: GateAnalysis = {
 			findings: [],
 			warning: null,
+			writeReason: null,
 			allHx: [],
 			loop: false,
 			loopViewerVar: false,
@@ -307,11 +317,15 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 
 	private static function inspectPipeline(statement: GateStatement, paths: GatePaths, analysis: GateAnalysis): Void {
 		final pipeline: GatePipeline = { upstream: [], findHx: false, hxqReason: null };
-		for (index => stage in statement.stages) {
+		var hasPrecedingReadStage: Bool = false;
+		for (stage in statement.stages) {
+			final pipedRead: Bool = hasPrecedingReadStage;
+			if (GateAstReader.hasReadContext(stage)) hasPrecedingReadStage = true;
 			for (word in stage.words.concat(stage.inputs)) {
 				final path: Null<String> = hxPath(word);
 				if (path != null) analysis.allHx.push(path);
 			}
+			if (paths.writesSource(stage, stage.outputs)) analysis.writeReason ??= WRITE_REASON;
 			final call: Null<HookCommand> = commandOf(stage.invocation);
 			if (call == null) continue;
 			final inner: Null<HookCommand> = call.head == 'xargs' ? commandOf(ShellUtilityArguments.xargs(call.args)) : null;
@@ -320,6 +334,7 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 				: pipeline.upstream.filter(word -> hxPath(word) != null || GatePaths.isGlob(word));
 			final args: Array<String> = inner == null ? call.args : inner.args.concat(piped);
 			final selected: HookCommand = inner ?? call;
+			analysis.writeReason ??= inspectWrite(selected, args, stage, paths);
 			if (selected.head == 'find') {
 				final find: Null<ShellFindArguments> = ShellUtilityArguments.find(args);
 				if (find != null) inspectFind(find, statement.depth, paths, pipeline, analysis);
@@ -328,14 +343,34 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 			for (word in stage.invocation.slice(1)) pipeline.upstream.push(word);
 			if (inner != null && (pipeline.findHx || piped.exists(word -> hxPath(word) != null)))
 				inspectUtilityShell(inner, statement.depth, paths, analysis);
-			final finding: Null<GateFinding> = inspectStage(selected, args, stage, index, inner != null, paths, pipeline, analysis);
+			final finding: Null<GateFinding> = inspectStage(selected, args, stage, pipedRead, inner != null, paths, pipeline, analysis);
 			if (finding != null) analysis.findings.push(finding);
 		}
 	}
 
+	private static function inspectWrite(call: HookCommand, args: Array<String>, stage: GateAstStage, paths: GatePaths): Null<String> {
+		if ((call.head == 'hxq' || call.head == 'apq') && args[0] == 'new' && args.contains('--raw')) {
+			if (stage.fileInput || stage.nested.length > 0) return FEED_REASON;
+			final producer: Null<GateAstStage> = stage.pipeSource;
+			if (producer != null) {
+				final upstream: Null<HookCommand> = commandOf(producer.invocation);
+				if (upstream == null || !['echo', 'printf'].contains(upstream.head) || producer.nested.length > 0) return FEED_REASON;
+			}
+		}
+		final destinations: Array<String> = switch call.head {
+			case 'cp', 'mv', 'install', 'ln', 'rsync', 'ditto': args.slice(-1);
+			case 'tee': args;
+			case 'sed', 'perl', 'ruby':
+				final editor: Null<ShellEditorArguments> = ShellUtilityArguments.editor(call.head, args);
+				editor != null && editor.inPlace ? editor.files : [];
+			case _: [];
+		};
+		return paths.writesSource(stage, destinations) ? WRITE_REASON : null;
+	}
+
 	private static function inspectStage(
-		call: HookCommand, args: Array<String>, stage: HookStage, index: Int, fromXargs: Bool, paths: GatePaths, pipeline: GatePipeline,
-		analysis: GateAnalysis
+		call: HookCommand, args: Array<String>, stage: HookStage, pipedRead: Bool, fromXargs: Bool, paths: GatePaths,
+		pipeline: GatePipeline, analysis: GateAnalysis
 	): Null<GateFinding> {
 		final words: Array<String> = stage.words;
 		final apq: Int = call.head == 'node' ? args.findIndex(word -> ~/(^|\/)apq\.js$/.match(word)) : -1;
@@ -348,7 +383,7 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 		} else if (SEARCH_HEADS.contains(call.head)) {
 			return fromXargs && pipeline.findHx
 				? SourceSearch({ files: [], broad: true })
-				: GateSearch.searchFinding(GateSearch.parseSearch(call, args), paths, index > 0 && !fromXargs);
+				: GateSearch.searchFinding(GateSearch.parseSearch(call, args), paths, pipedRead && !fromXargs);
 		} else if (isViewer(call)) {
 			return inspectViewer(args.concat(stage.inputs), paths, fromXargs, pipeline, analysis);
 		}
@@ -403,8 +438,12 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 		var rtk: Bool = false;
 		while (i < words.length && WRAPPERS.contains(words[i])) {
 			final word: String = words[i++];
-			if (word == 'rtk') rtk = true;
-			while (i < words.length && words[i].startsWith('-') && word != 'rtk') i++;
+			if (word == 'rtk') {
+				rtk = true;
+				if (words[i] == 'proxy') i++;
+				continue;
+			}
+			while (i < words.length && words[i].startsWith('-')) i++;
 			if (word == 'env') while (i < words.length && GatePaths.assignment(words[i])) i++;
 		}
 		if (i >= words.length) return null;
@@ -434,7 +473,7 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 	}
 
 	private static function flatten(src: String, depth: Int, analysis: GateAnalysis): Array<GateStatement> {
-		final parsed: GateAstProjection = GateAstReader.project(src);
+		final parsed: GateAstProjection = GateAstReader.project(src, true);
 		analysis.loop = analysis.loop || parsed.hasLoop;
 		final statements: Array<GateStatement> = parsed.statements.map(stages -> { stages: stages, depth: depth });
 		if (depth >= NESTING_LIMIT) return statements;

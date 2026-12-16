@@ -34,6 +34,7 @@ typedef HookStage = { final words: Array<String>; final inputs: Array<String>; f
 	private final _cds: Array<String> = [];
 	private final _vars: Map<String, Array<String>> = [];
 	private final _roots: Array<String> = [];
+	private final _stageDirectories: Map<HookStage, String> = [];
 	private final _cwd: String;
 
 	private var _current: String;
@@ -50,6 +51,7 @@ typedef HookStage = { final words: Array<String>; final inputs: Array<String>; f
 	public function root(): String return _roots[0] ?? _cwd;
 
 	public function observe(stage: HookStage, command: Null<HookCommand>): Void {
+		_stageDirectories[stage] = _current;
 		final words: Array<String> = stage.words;
 		if (words[0] == 'for' && words[2] == 'in')
 			_vars[words[1]] = substituteAll(words.slice(FOR_VALUES_START));
@@ -94,9 +96,20 @@ typedef HookStage = { final words: Array<String>; final inputs: Array<String>; f
 
 	public function inRoots(path: String): Bool return _roots.exists(root -> under(path, root));
 
-	public function isScratch(path: String): Bool {
+	/** Output files resolve against the stage's directory even before they exist. */
+	public function writesSource(stage: HookStage, operands: Array<String>): Bool {
+		final directory: String = _stageDirectories[stage] ?? _cwd;
+		for (operand in operands) for (value in substitute(operand, 0, directory)) if (value.endsWith('.hx')) {
+			final target: String = FileIdentity.realPath(absolute(directory, home(value)));
+			final project: Bool = inRoots(target) || projectRoots(Path.directory(target)).exists(inRoots);
+			if (project && !isScratch(target, project)) return true;
+		}
+		return false;
+	}
+
+	public function isScratch(path: String, project: Bool = false): Bool {
 		return ~/(^|\/)(node_modules|\.git)(\/|$)|-logs(\/|$)/.match(path)
-			|| (!inRoots(path) && _scratch.exists(root -> under(path, root)));
+			|| (!project && !inRoots(path) && _scratch.exists(root -> under(path, root)));
 	}
 
 	public function expand(path: String): Array<String> {
@@ -125,8 +138,8 @@ typedef HookStage = { final words: Array<String>; final inputs: Array<String>; f
 		return current.map(FileIdentity.realPath);
 	}
 
-	private function substitute(word: String, depth: Int): Array<String> {
-		final withPwd: String = ~/\$\{PWD\}|\$PWD(?![A-Za-z0-9_])/g.map(word, _ -> _current);
+	private function substitute(word: String, depth: Int, ?directory: String): Array<String> {
+		final withPwd: String = ~/\$\{PWD\}|\$PWD(?![A-Za-z0-9_])/g.map(word, _ -> directory ?? _current);
 		if (!withPwd.contains('$') || depth > SUBSTITUTION_DEPTH) return [withPwd];
 		for (name => values in _vars) {
 			final dollar: String = '\\$';
@@ -134,7 +147,7 @@ typedef HookStage = { final words: Array<String>; final inputs: Array<String>; f
 			if (!pattern.match(withPwd)) continue;
 			final result: Array<String> = [];
 			for (value in values)
-				for (sub in substitute(pattern.map(withPwd, _ -> value), depth + 1))
+				for (sub in substitute(pattern.map(withPwd, _ -> value), depth + 1, directory))
 					if (result.length < EXPANSION_WIDTH) result.push(sub);
 			return result;
 		}

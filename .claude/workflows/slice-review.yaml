@@ -97,7 +97,8 @@ states:
       In Codex CLI, load them by reading `~/.claude/skills/lang-haxe/SKILL.md` and `~/.claude/skills/architecture/SKILL.md`.
 
       You are READ-ONLY: no edits, commits, `--fix`, `git stash`, `pkill -f` (a process you start, e.g. a
-      `haxe --wait` probe server, you stop by the pid you recorded: `kill <pid>`); a probe file goes under {{context.cwd}}-logs/review-probe/, the session scratchpad is shared, and you delete only there; never run slice-gate, land,
+      `haxe --wait` probe server, you stop by the pid you recorded: `kill <pid>`). Keep probe files under {{context.cwd}}-logs/review-probe/ and delete only there.
+      For a `.hx` fixture, use `hxq new <absolute fixture path> --raw - --write` with an inline heredoc, which also works during the hook migration. Never run slice-gate, land,
       the battery or the arms — the gate table in the digest is the reading, its logs (suite.log, lint-touched.txt,
       arms.log, mutation-auto.log, jvm.log, infra-*.txt) sit in {{context.cwd}}-logs/slice-gate/.
       Every command runs in the FOREGROUND: never `run_in_background`, never Monitor, never end a turn to wait. A Bash

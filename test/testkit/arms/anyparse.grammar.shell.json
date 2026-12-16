@@ -4,6 +4,22 @@
 	],
 	"arms": [
 		{
+			"name": "M-GATE-HOOK-LOCAL-PIPE",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readPipeline",
+			"find": "_stage.pipeSource = producer;",
+			"replace": "",
+			"note": "A raw new command distinguishes upstream pipeline input from inline content."
+		},
+		{
+			"name": "M-GATE-HOOK-LOCAL-REDIRECT",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readWord",
+			"find": "if (text != null) _stage.outputs.push(text);",
+			"replace": "",
+			"note": "The projection retains output paths for shell write decisions."
+		},
+		{
 			"name": "M-SHELL-WORD-PROJECTION-DROPS-PARTS",
 			"type": "anyparse.grammar.shell.ShellQueryPlugin",
 			"method": "parseFile",
@@ -424,8 +440,8 @@
 		{
 			"name": "M-GATE-AST-NESTED-STAGE",
 			"type": "anyparse.grammar.shell.GateAstReader",
-			"method": "endStage",
-			"find": " || _stage.nested.length > 0",
+			"method": "hasReadContext",
+			"find": " || stage.nested.length > 0",
 			"replace": "",
 			"note": "A process substitution can be all the evidence in a stage."
 		},

@@ -94,18 +94,18 @@
 		{
 			"type": "anyparse.query.cli.command.GateHookCommand",
 			"member": "commandOf",
-			"operator": "drop-left-operand",
-			"site": "And:3",
-			"hash": "8cd76223a7f8cf16484d3a4c241c13f5",
-			"reason": "The length guard protects the explicit array read. An exhausted env invocation yields a missing word, which cannot match a shell assignment, and the final argument bound still yields no command."
-		},
-		{
-			"type": "anyparse.query.cli.command.GateHookCommand",
-			"member": "commandOf",
 			"operator": "boundary-flip",
 			"site": "Lt:2",
 			"hash": "a89c9df65dbe1c992e0315f000b68d4c",
 			"reason": "At the added end-of-array position there is no argument that can match an env binding. Both forms reach the final bound with no command. The strict comparison protects that read."
+		},
+		{
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"member": "commandOf",
+			"operator": "drop-left-operand",
+			"site": "And:2",
+			"hash": "8cd76223a7f8cf16484d3a4c241c13f5",
+			"reason": "The length guard protects the explicit array read. An exhausted env invocation yields a missing word, which cannot match a shell assignment, and the final argument bound still yields no command."
 		}
 	]
 }

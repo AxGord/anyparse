@@ -4,6 +4,14 @@
 	],
 	"arms": [
 		{
+			"name": "M-GATE-HOOK-LOCAL-SCRATCH",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "writesSource",
+			"find": "project && !isScratch(target, project)",
+			"replace": "project",
+			"note": "The shell write gate exempts scratch destinations."
+		},
+		{
 			"name": "M-GATE-PATHS-CWD",
 			"type": "anyparse.query.cli.gate.GatePaths",
 			"method": "new",
@@ -191,8 +199,8 @@
 			"name": "M-GATE-PATHS-PWD",
 			"type": "anyparse.query.cli.gate.GatePaths",
 			"method": "substitute",
-			"find": "_ -> _current",
-			"replace": "_ -> _cwd",
+			"find": "_ -> directory ?? _current",
+			"replace": "_ -> directory ?? _cwd",
 			"note": "PWD expands to the observed cwd."
 		},
 		{
