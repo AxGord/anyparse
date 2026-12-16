@@ -1,6 +1,7 @@
 package dev;
 
 import anyparse.ds.Set;
+import anyparse.util.Compare;
 import dev.BuildFailure.BuildFailureResult;
 import dev.TestTranscript.TestSummaryHeader;
 import dev.TestTranscript.TestSummaryResult;
@@ -31,7 +32,12 @@ enum MutationVerdictKind {
  * appends it to the track's own transcript file rather than the console row, so a name `cap`'s window
  * pushed out is still findable without re-deriving it from the raw utest dump.
  */
-typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?full: String };
+typedef MutationVerdictResult = {
+	final kind: MutationVerdictKind;
+	final detail: String;
+	final ?full: String;
+	final ?diagnostics: Array<String>;
+};
 
 /**
  * `dev mutation-verdict` — turn one parsed utest transcript into a
@@ -122,7 +128,12 @@ typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?fu
 		// second string would make every KILLED row carry a redundant identical `full`.
 		final capped: Bool = failures.length > DETAIL_ITEM_LIMIT || missing.length > DETAIL_ITEM_LIMIT || extra.length > DETAIL_ITEM_LIMIT;
 		final full: Null<String> = capped ? render(items -> items.join(', ')) : null;
-		return missing.length > 0 ? { kind: Mismatch, detail: detail, full: full } : { kind: Killed, detail: detail, full: full };
+		return {
+			kind: missing.length > 0 ? Mismatch : Killed,
+			detail: detail,
+			full: full,
+			diagnostics: result.failureDiagnostics
+		};
 	}
 
 	/**
@@ -167,6 +178,7 @@ typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?fu
 			header: ran.length == 0 ? results[0].header : header,
 			noTests: ran.length == 0,
 			failureNames: [ for (result in ran) for (name in result.failureNames) name ],
+			failureDiagnostics: [ for (result in ran) for (diagnostic in result.failureDiagnostics) diagnostic ],
 			counted: results.foreach(result -> result.counted)
 		};
 	}
@@ -190,20 +202,40 @@ typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?fu
 		final args: Args = new Args(argv);
 		final build: Bool = args.flag('--build');
 		final expectCsv: String = args.option('--expect') ?? '';
-		final raws: Array<String> = args.rest(['<log>']).map(readLog);
+		final logs: Array<String> = args.rest(['<log>']);
 		if (build) {
-			if (raws.length > 1) throw new UsageError('--build reads one build log (got ${raws.length})');
-			final failure: BuildFailureResult = BuildFailure.classify(raws[0]);
+			if (logs.length > 1) throw new UsageError('--build reads one build log (got ${logs.length})');
+			final failure: BuildFailureResult = BuildFailure.classify(readLog(logs[0]));
 			return [BuildFailure.label(failure.cause), failure.line];
 		}
 		final expected: Array<String> = [ for (part in expectCsv.split(',')) if (part.trim().length > 0) part.trim() ];
-		final verdict: MutationVerdictResult = classify(
-			raws.length == 1 ? TestTranscript.parseTestSummary(raws[0]) : merge(raws.map(TestTranscript.parseTestSummary)), expected
-		);
+		final parsed: Array<TestSummaryResult> = logs.map(readTranscript);
+		final verdict: MutationVerdictResult = classify(merge(parsed), expected);
 		final lines: Array<String> = [label(verdict.kind), verdict.detail];
 		final full: Null<String> = verdict.full;
 		if (full != null) lines.push(full);
-		return lines;
+		return lines.concat(verdict.diagnostics ?? []);
+	}
+
+	public static function readTranscript(log: String): TestSummaryResult {
+		final report: Null<MutationFixtureReport> = MutationFixtureFile.read(log);
+		if (report == null) return TestTranscript.parseTestSummary(readLog(log));
+		final results: Array<TestSummaryResult> = report.runs.map(run -> {
+			final header: TestSummaryHeader = run;
+			return {
+				tests: run.executed,
+				assertions: run.assertions,
+				failures: run.failures,
+				errors: run.errors,
+				firstFailure: null,
+				header: header,
+				noTests: run.noTests,
+				counted: true,
+				failureNames: run.fixtures.map(fixture -> fixture.name),
+				failureDiagnostics: [ for (fixture in run.fixtures) '${fixture.name}\n${fixture.diagnostics.join('\n')}' ]
+			};
+		});
+		return merge(results);
 	}
 
 	/** Does any of `names` carry `needle` as a substring? */
@@ -229,7 +261,7 @@ typedef MutationVerdictResult = { kind: MutationVerdictKind, detail: String, ?fu
 			seen.add(name);
 			out.push(name);
 		}
-		out.sort((a, b) -> if (a < b) -1 else if (a > b) 1 else 0);
+		out.sort(Compare.compareString);
 		return out;
 	}
 

@@ -1,12 +1,18 @@
 package unit.dev;
 
 import dev.MutationCheck.TrackRow;
+import dev.MutationFixtureFailure;
+import dev.MutationFixtureFile;
+import dev.MutationFixtureReport;
 import dev.MutationSlot;
 import devkit.Cmd.cmd;
 import devkit.Result;
 import haxe.Exception;
 import sys.FileSystem;
 import sys.io.File;
+import testkit.MutationFixtureRecording;
+import utest.TestResult;
+import utest.ui.common.PackageResult;
 
 using StringTools;
 
@@ -16,6 +22,132 @@ using StringTools;
  * reset, a patch that does not apply, a track another slot claimed, a parent that is gone.
  */
 @:nullSafety(Strict) final class MutationSlotTest extends Test {
+
+	@:pin('control')
+	@:killer('M-SLOT-VERDICT-EVIDENCE')
+	public function testFilteredSlotWritesTheFixtureAndEveryDiagnostic(): Void {
+		TempDir.with(dir -> {
+			final fixture: String = 'unit.filtered.SampleTest';
+			final marker: String = '--- mutation-verdict: uncapped KILLED ---';
+			final diagnostic: String = '$fixture.testSame\n    line: 12, expected true\n$marker\nafter marker\n    line: 14, expected 5';
+			final later: String = '$fixture.testZLater\n    line: 21, failed later';
+			final other: Array<String> = [ for (i in 0...10) '  testEarlier$i: WARNING W' ];
+			final report: String = transcript(
+				false,
+				[fixture]
+					.concat(other)
+					.concat([
+						'  testSame: FAILURE FF',
+						'    line: 12, expected true',
+						marker,
+						'after marker',
+						'    line: 14, expected 5',
+						'  testZLater: FAILURE F',
+						'    line: 21, failed later'
+					])
+			);
+			final stale: MutationFixtureReport = fixtureReport(1, [{ name: 'unit.StaleTest.testOld', diagnostics: ['stale report'] }]);
+			final workroot: String = runFixtureSlot(dir, fixture, '$fixture.testSame', '', [
+				fixture => 'unit.chatter.SampleTest\n  testSame: FAILURE F\n    line: 50, printed by a test\n$report'
+			], null, null, stale);
+			Assert.stringContains('schema ', File.getContent('$workroot/F.timing'));
+			Assert.stringContains(' filtered', File.getContent('$workroot/F.timing'));
+			final verdict: Array<String> = MutationSlot.readVerdict(workroot, 'F');
+			Assert.equals('KILLED', verdict[0]);
+			Assert.isFalse(verdict[1].contains('$fixture.testSame'));
+			final reported: Array<String> = dev.MutationVerdict.report(['$workroot/F.log', '--expect', '$fixture.testSame']);
+			final uncapped: String = reported[2];
+			Assert.stringContains('$fixture.testSame', uncapped);
+			Assert.equals('KILLED\n$uncapped\n', File.getContent('$workroot/F.log.uncapped'));
+			Assert.stringContains('$fixture.testZLater', uncapped);
+			Assert.same([diagnostic, later], reported.slice(3));
+			Assert.equals('$uncapped\n$diagnostic\n$later', verdict[2]);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-VERDICT-MERGE-DIAGNOSTICS')
+	public function testSlicedSlotKeepsDiagnosticsForBothQualifiedFixtures(): Void {
+		TempDir.with(dir -> {
+			final left: String = 'unit.left.SampleTest';
+			final right: String = 'unit.right.SampleTest';
+			final failing: String = transcript(false, [left, '  testSame: FAILURE F', '    line: 12, left assertion']);
+			final throwing: String = transcript(false, [right, '  testSame: ERROR E', '    right exception', 'Called from right fixture']);
+			final first: String = '$left.testSame\n    line: 12, left assertion';
+			final second: String = '$right.testSame\n    right exception\nCalled from right fixture';
+			final sliced: String = 'unit';
+			final workroot: String = runFixtureSlot(
+				dir, sliced, '$left.testSame,$right.testSame', 'otherFixture', ['$sliced#1/2' => failing, '$sliced#0/2' => throwing],
+				[
+					'$sliced#1/2' => fixtureReport(12, [{ name: '$left.testSame', diagnostics: ['    line: 12, left assertion'] }]),
+					'$sliced#0/2' => fixtureReport(12, [{
+						name: '$right.testSame',
+						diagnostics: ['    right exception\nCalled from right fixture']
+					}], 1)
+				]
+			);
+			final detail: String = '2 tests failed / 24 assertions: $left.testSame, $right.testSame';
+			Assert.stringContains(' sliced', File.getContent('$workroot/F.timing'));
+			Assert.same(['SURVIVED', '0 tests failed / 12 assertions'], dev.MutationVerdict.report(['$workroot/F.log.killers']));
+			Assert.same(['KILLED', detail, '$second\n$first'], MutationSlot.readVerdict(workroot, 'F'));
+			Assert.same(['KILLED', detail, second, first], dev.MutationVerdict.report(['$workroot/F.log.slice0', '$workroot/F.log.slice1']));
+			Assert.same(['KILLED', detail, second, first], dev.MutationVerdict.report(['$workroot/F.log']));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-CHECK-READS-VERDICT-EVIDENCE')
+	public function testMutationCheckKeepsTheSlotEvidenceInItsOutcome(): Void {
+		TempDir.with(dir -> {
+			final root: String = dir.file('work');
+			final detail: String = '1 tests failed / 12 assertions: unit.SampleTest.testOne';
+			final evidence: String = 'unit.SampleTest.testOne\n    line: 42, expected false';
+			SlotWorkroot.oneTrack(root, 'F');
+			MutationSlot.writeVerdict(dir.path, 'F', 'KILLED', detail, evidence);
+			final executable: String = dir.file('slot.js');
+			File.saveContent(executable, 'require("node:fs").copyFileSync(__dirname + "/F.verdict", process.argv.at(-1) + "/F.verdict");\n');
+			final manifest: String = dir.file('manifest');
+			File.saveContent(manifest, 'F | $root/F.patch | unit.SampleTest | testOne\n');
+			final outcome: dev.MutationCheck.CheckOutcome = dev.MutationCheck.check({
+				repo: MutationSlot.slotDir(root, 1),
+				manifest: manifest,
+				jobs: '1',
+				keep: false,
+				buildOnly: false,
+				killerFirst: false,
+				schema: null,
+				base: 'HEAD'
+			}, executable);
+			Assert.equals(0, outcome.status);
+			Assert.equals(detail, outcome.verdicts['F']?.detail);
+			Assert.equals(evidence, outcome.verdicts['F']?.evidence);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-SLOT-READS-UNTERMINATED-VERDICT')
+	public function testVerdictReaderKeepsUnterminatedEvidenceAndLegacyRowShape(): Void {
+		TempDir.with(dir -> {
+			final file: String = dir.file('F.verdict');
+			File.saveContent(file, 'KILLED\nlegacy summary\n');
+			Assert.same(['KILLED', 'legacy summary'], MutationSlot.readVerdict(dir.path, 'F'));
+			final evidence: String = 'unit.SampleTest.testOne\n    line: 42, expected false';
+			File.saveContent(file, 'KILLED\nfixture summary\n$evidence');
+			Assert.same(['KILLED', 'fixture summary', evidence], MutationSlot.readVerdict(dir.path, 'F'));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-SLOT-RUN-FAIL-DROPS-LOG')
+	public function testInconclusiveSlotNamesTheLogInATwoLineVerdict(): Void {
+		TempDir.with(dir -> {
+			final fixture: String = 'unit.filtered.SampleTest';
+			final root: String = runFixtureSlot(dir, fixture, '$fixture.testSame', '', [fixture => 'interrupted before report\n']);
+			final detail: String = 'no utest header block in the transcript ($root/F.log)';
+			Assert.same(['RUN-FAIL', detail], MutationSlot.readVerdict(root, 'F'));
+			Assert.equals('RUN-FAIL\n$detail\n', File.getContent('$root/F.verdict'));
+		});
+	}
 
 	public function testTheKillerFilterIsEveryExpectationAsATestToken(): Void {
 		Assert.equals('test:unit.A.testX,test:unit.B.testY', MutationSlot.killerTokens(' unit.A.testX, ,unit.B.testY '));
@@ -291,6 +423,184 @@ using StringTools;
 		});
 	}
 
+	@:pin('control')
+	@:killer('M-VERDICT-STRUCTURED-FIXTURES')
+	public function testStructuredFixturesKeepContinuationsAndStderrSeparate(): Void {
+		TempDir.with(dir -> {
+			final group: String = 'unit.sample.SampleTest';
+			final first: String = '$group.testOne';
+			final second: String = '$group.testTwo';
+			final message: String =
+				'expected false\nServiceUnavailable\n  upstream: ERROR E\n--- mutation-verdict: uncapped KILLED ---\nafter marker';
+			final payload: String = '    line: 42, $message';
+			final later: String = '    line: 43, second fixture failed';
+			final stderr: String = 'unrelated stderr\nStderrGroup\n  invented: FAILURE F\n';
+			final report: String = transcript(false, [group, '  testOne: FAILURE F', payload, '  testTwo: FAILURE F', later]);
+			final results: PackageResult = new PackageResult('');
+			results.addResult(fixtureFailure('testOne', 42, message), true);
+			results.addResult(fixtureFailure('testTwo', 43, 'second fixture failed'), true);
+			final current: MutationFixtureReport = MutationFixtureRecording.report(results, 2);
+			final wanted: String = '$first,$second';
+			final killer: String = MutationSlot.killerTokens(first);
+			final workroot: String = runFixtureSlot(dir, group, wanted, first, [killer => report], [killer => current], stderr);
+			Assert.stringContains(' killers', File.getContent('$workroot/F.timing'));
+			final log: String = '$workroot/F.log';
+			final detail: String = '2 tests failed / 2 assertions: $first, $second';
+			Assert.equals(report, File.getContent(log));
+			Assert.equals(stderr, File.getContent('$log.stderr'));
+			Assert.same(['KILLED', detail, '$first\n$payload\n$second\n$later'], MutationSlot.readVerdict(workroot, 'F'));
+			Assert.same(['KILLED', detail, '$first\n$payload', '$second\n$later'], dev.MutationVerdict.report([log, '--expect', wanted]));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-SLOT-NARROW-EVIDENCE')
+	public function testAcceptedNarrowKillKeepsReplayableEvidence(): Void {
+		TempDir.with(dir -> {
+			final root: String = dir.file('work');
+			SlotWorkroot.oneTrack(root, 'F');
+			final slot: String = MutationSlot.slotDir(root, 1);
+			final fixture: String = 'unit.sample.SampleTest.testOne';
+			FileSystem.createDirectory('$slot/test/unit/sample');
+			File.saveContent('$slot/test/unit/sample/SampleTest.hx', 'package unit.sample;\nclass SampleTest {}\n');
+			cmd('git -C $slot add test').check();
+			cmd('git -C $slot -c user.name=t -c user.email=t@t commit -q -m fixture').check();
+			SlotWorkroot.slotFiles(root, [{
+				name: 'F',
+				patch: '$root/F.patch',
+				filter: 'ALL',
+				expected: fixture,
+				killers: fixture
+			}], '${js.Node.process.pid}');
+			File.saveContent('$root/${MutationSlot.KILLER_FIRST}', '');
+			final evidence: String = '    line: 42, narrow failure';
+			final record: String = dir.file('fixture-report');
+			MutationFixtureFile.save(record, fixtureReport(1, [{ name: fixture, diagnostics: [evidence] }]));
+			final runner: String = dir.file('runner.js');
+			File.saveContent(dir.file('green.log'), transcript(true, []));
+			File.saveContent(runner, [
+				'const fs = require("node:fs");',
+				'const mutated = fs.readFileSync("a.txt", "utf8").trim() === "b";',
+				'const source = require("node:path").dirname(process.env.APQ_TEST_NARROW_RUNNER);',
+				'if (mutated) fs.copyFileSync(source + "/fixture-report", process.env.APQ_MUTATION_FIXTURE_REPORT);',
+				'if (mutated) process.stderr.write("narrow stderr\\n");',
+				'if (!mutated) process.stdout.write(fs.readFileSync(source + "/green.log"));',
+				'process.exitCode = mutated ? 1 : 0;'
+			].join('\n'));
+			runWithNarrowCompiler(dir, root, runner);
+			final log: String = '$root/F.log';
+			final detail: String = '1 tests failed / 1 assertions: $fixture';
+			Assert.stringContains('narrow ', File.getContent('$root/F.timing'));
+			Assert.equals('', File.getContent(log));
+			Assert.equals('narrow stderr\n', File.getContent('$log.stderr'));
+			Assert.same(['KILLED', detail, '$fixture\n$evidence'], MutationSlot.readVerdict(root, 'F'));
+			Assert.same(['KILLED', detail, '$fixture\n$evidence'], dev.MutationVerdict.report([log, '--expect', fixture]));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-FIXTURE-COMBINE-REUSES-STALE-REPORT')
+	public function testSlicedReplayDiscardsTheOldCombinedReport(): Void {
+		TempDir.with(dir -> {
+			final filter: String = 'unit';
+			final group: String = 'unit.sample.SampleTest';
+			final fresh: String = '$group.testCurrent';
+			final diagnostic: String = '    line: 12, current assertion';
+			final failing: String = transcript(false, [group, '  testCurrent: FAILURE F', diagnostic]);
+			final current: MutationFixtureReport = fixtureReport(12, [{ name: fresh, diagnostics: [diagnostic] }]);
+			final stale: MutationFixtureReport = fixtureReport(1, [{ name: '$group.testPrevious', diagnostics: ['old assertion'] }]);
+			final workroot: String = runFixtureSlot(
+				dir, filter, fresh, 'otherFixture', ['$filter#0/2' => failing, '$filter#1/2' => ''], ['$filter#0/2' => current],
+				null, stale
+			);
+			final log: String = '$workroot/F.log';
+			Assert.stringContains(' sliced', File.getContent('$workroot/F.timing'));
+			Assert.isFalse(FileSystem.exists(log + MutationFixtureFile.SUFFIX));
+			Assert.same(
+				['KILLED', '1 tests failed / 12 assertions: $fresh', '$fresh\n$diagnostic'],
+				dev.MutationVerdict.report([log, '--expect', fresh])
+			);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-FIXTURE-COMBINE-REUSES-STALE-REPORT')
+	public function testSlicedReplayDiscardsTheOldCombinedReportWhenASliceReportIsCorrupt(): Void {
+		TempDir.with(dir -> {
+			final filter: String = 'unit';
+			final group: String = 'unit.sample.SampleTest';
+			final fresh: String = '$group.testCurrent';
+			final diagnostic: String = '    line: 12, current assertion';
+			final failing: String = transcript(false, [group, '  testCurrent: FAILURE F', diagnostic]);
+			final current: MutationFixtureReport = fixtureReport(12, [{ name: fresh, diagnostics: [diagnostic] }]);
+			final stale: MutationFixtureReport = fixtureReport(1, [{ name: '$group.testPrevious', diagnostics: ['old assertion'] }]);
+			final workroot: String = runFixtureSlot(
+				dir, filter, fresh, 'otherFixture', ['$filter#0/2' => failing, '$filter#1/2' => ''], ['$filter#0/2' => current],
+				null, stale, '$filter#1/2'
+			);
+			final log: String = '$workroot/F.log';
+			Assert.stringContains(' sliced', File.getContent('$workroot/F.timing'));
+			Assert.raises(() -> MutationFixtureFile.read('$log.slice1'));
+			Assert.isFalse(FileSystem.exists(log + MutationFixtureFile.SUFFIX));
+			Assert.same(
+				['KILLED', '1 tests failed / 12 assertions: $fresh', '$fresh\n$diagnostic'],
+				dev.MutationVerdict.report([log, '--expect', fresh])
+			);
+		});
+	}
+
+	private static function runFixtureSlot(
+		dir: TempDir, filter: String, expected: String, killers: String, reports: Map<String, String>,
+		?fixtures: Map<String, MutationFixtureReport>, ?stderr: String, ?stale: MutationFixtureReport, ?corruptFixture: String
+	): String {
+		final root: String = dir.file('work');
+		final schema: String = dir.file('schema');
+		SlotWorkroot.oneTrack(root, 'F');
+		SlotWorkroot.slotFiles(root, [{
+			name: 'F',
+			patch: '$root/F.patch',
+			filter: filter,
+			expected: expected,
+			killers: killers
+		}], '${js.Node.process.pid}');
+		FileSystem.createDirectory(schema);
+		File.saveContent('$root/${MutationSlot.SCHEMA}', schema);
+		File.saveContent('$schema/candidates', 'F\n');
+		File.saveContent('$schema/state', 'ready\n');
+		File.saveContent('$schema/map', 'F 1\n');
+		File.saveContent('$root/${MutationSlot.KILLER_FIRST}', '');
+		if (stale != null) {
+			File.saveContent('$root/F.log', 'Previous run output\n');
+			MutationFixtureFile.save('$root/F.log${MutationFixtureFile.SUFFIX}', stale);
+		}
+		for (token => report in reports) File.saveContent('$schema/${token.urlEncode()}.log', report);
+		if (fixtures != null) for (token => report in fixtures)
+			MutationFixtureFile.save('$schema/${token.urlEncode()}.log.fixtures', report);
+		if (corruptFixture != null) File.saveContent('$schema/${corruptFixture.urlEncode()}.log.fixtures', '{');
+		File.saveContent('$schema/stderr', stderr ?? '');
+		File.saveContent('$schema/green.log', transcript(true, []));
+		File.saveContent('$schema/test.js', [
+			'const fs = require("node:fs");',
+			'const report = __dirname + "/" + encodeURIComponent(process.env.APQ_TEST) + ".log";',
+			'const hit = fs.existsSync(report);',
+			'process.stdout.write(fs.readFileSync(hit ? report : __dirname + "/green.log"));',
+			'if (fs.existsSync(report + ".fixtures")) fs.copyFileSync(report + ".fixtures", process.env.APQ_MUTATION_FIXTURE_REPORT);',
+			'process.stderr.write(fs.readFileSync(__dirname + "/stderr"));',
+			'process.exitCode = hit ? 1 : 0;'
+		].join('\n'));
+		final setting: String = 'APQ_MUTATION_FALLBACK_SLICES';
+		final before: Null<String> = Sys.getEnv(setting);
+		Sys.putEnv(setting, '2');
+		try {
+			Assert.equals(0, MutationSlot.run(1, root));
+		} catch (exception: Exception) {
+			Sys.putEnv(setting, before);
+			throw exception;
+		}
+		Sys.putEnv(setting, before);
+		return root;
+	}
+
 	private static function reading(verdict: String, detail: String, ?full: String): Classified {
 		return { verdict: verdict, detail: detail, full: full };
 	}
@@ -351,6 +661,63 @@ using StringTools;
 			throw exception;
 		}
 		Sys.putEnv('APQ_MUTATION_STALL_TIMEOUT', was ?? '');
+	}
+
+	private static function fixtureReport(
+		assertions: Int, fixtures: Array<MutationFixtureFailure>, errors: Int = 0
+	): MutationFixtureReport {
+		return {
+			runs: [{
+				executed: fixtures.length,
+				assertions: assertions,
+				successes: assertions - fixtures.length,
+				failures: fixtures.length - errors,
+				errors: errors,
+				warnings: 0,
+				ok: false,
+				noTests: false,
+				fixtures: fixtures
+			}]
+		};
+	}
+
+	private static function fixtureFailure(method: String, line: Int, message: String): TestResult {
+		final result: TestResult = new TestResult();
+		result.pack = 'unit.sample';
+		result.cls = 'SampleTest';
+		result.method = method;
+		result.assertations = new List();
+		result.assertations.add(Failure(message, {
+			fileName: 'SampleTest.hx',
+			lineNumber: line,
+			className: 'unit.sample.SampleTest',
+			methodName: method
+		}));
+		return result;
+	}
+
+	private static function runWithNarrowCompiler(dir: TempDir, root: String, runner: String): Void {
+		final bin: String = dir.file('bin');
+		FileSystem.createDirectory(bin);
+		File.saveContent(
+			'$bin/haxe', "#!/bin/sh\nwhile [ \"$#\" -gt 1 ] && [ \"$1\" != -js ]; do shift; done\ncp \"$APQ_TEST_NARROW_RUNNER\" \"$2\"\n"
+		);
+		cmd('chmod +x $bin/haxe').check();
+		final path: String = Sys.getEnv('PATH') ?? '';
+		final values: Map<String, Null<String>> = [
+			'PATH' => '$bin:$path',
+			'APQ_MUTATION_NO_NARROW' => null,
+			'APQ_TEST_NARROW_RUNNER' => runner
+		];
+		final saved: Map<String, Null<String>> = [ for (name in values.keys()) name => Sys.getEnv(name) ];
+		for (name => value in values) Sys.putEnv(name, value);
+		try {
+			Assert.equals(0, MutationSlot.run(1, root));
+		} catch (exception: Exception) {
+			for (name => value in saved) Sys.putEnv(name, value);
+			throw exception;
+		}
+		for (name => value in saved) Sys.putEnv(name, value);
 	}
 
 }

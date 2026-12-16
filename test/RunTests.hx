@@ -1,4 +1,5 @@
 import dev.ShardFilter;
+import testkit.MutationFixtureRecording;
 import testkit.ReachRecorder;
 import testkit.TestRegistry;
 import unit.cli.ScratchRoot;
@@ -33,6 +34,7 @@ class RunTests {
 		// before the child roles: a child process of a recording run records for the test that started it
 		final reach: Null<ReachRecorder> = ReachRecorder.install();
 		// before the private temp root: a child shares its parent test's scratch, where the fixtures live
+		final fixturePath: Null<String> = MutationFixtureRecording.takePath();
 		if (testkit.TestChild.run()) return;
 		if (listing()) return;
 		// Every fixture path this suite writes is built from a process-local counter and a
@@ -148,6 +150,7 @@ class RunTests {
 		var executed: Int = 0;
 		runner.onTestComplete.add(_ -> executed++);
 		runner.onComplete.add(_ -> Sys.println('tests executed: $executed'));
+		MutationFixtureRecording.follow(runner, fixturePath, () -> executed);
 		final timingPath: Null<String> = Sys.getEnv('APQ_TEST_TIMING');
 		if (timingPath != null && timingPath != '') recordTimings(runner, timingPath);
 		recordProgress(runner);

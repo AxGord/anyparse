@@ -45,7 +45,12 @@ typedef SlotContext = {
 typedef Built = { var kind: Null<String>; var cut: Null<String>; }
 
 /** One classified run: the verdict label, the row detail, and the uncapped detail when the row elided names. */
-typedef Classified = { var verdict: String; var detail: String; var full: Null<String>; }
+typedef Classified = {
+	final verdict: String;
+	final detail: String;
+	final full: Null<String>;
+	final ?diagnostics: Array<String>;
+}
 
 /** A track's tests run: which run answered, its reading (null when unreadable), and the transcript(s) it read. */
 typedef SuiteRun = { var phase: String; var reading: Null<Classified>; var read: String; }
@@ -213,8 +218,9 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	 * Leave `verdict` and its `detail` as track `name`'s answer, and say so in the file `PROGRESS_VAR` names when it names one: a
 	 * gate watching this run for silence sees each track end.
 	 */
-	public static function writeVerdict(workroot: String, name: String, verdict: String, detail: String): Void {
-		File.saveContent(Path.join([workroot, '$name.verdict']), '$verdict\n$detail\n');
+	public static function writeVerdict(workroot: String, name: String, verdict: String, detail: String, ?evidence: String): Void {
+		final body: String = evidence == null ? '$verdict\n$detail\n' : '$verdict\n$detail\n$evidence\n';
+		File.saveContent(Path.join([workroot, '$name.verdict']), body);
 		signOfLife(name, verdict);
 	}
 
@@ -232,7 +238,10 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		final file: String = Path.join([workroot, '$name.verdict']);
 		if (!FileSystem.exists(file)) return [RUN_FAIL, 'no verdict written'];
 		final lines: Array<String> = File.getContent(file).split('\n');
-		return [lines[0], lines[1] ?? ''];
+		if (lines[lines.length - 1] == '') lines.pop();
+		final row: Array<String> = [lines[0] ?? '', lines[1] ?? ''];
+		if (lines.length > 2) row.push(lines.slice(2).join('\n'));
+		return row;
 	}
 
 	/** `text` on one line, each line break a space — how a log is quoted in a verdict detail. */
@@ -276,11 +285,16 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/** The transcripts `logs` — the slices of one run when there are several — classified against `expected`. */
 	public static function classify(expected: String, logs: Array<String>): Classified {
 		final want: Array<String> = [ for (e in expected.split(',')) if (e.trim() != '') e.trim() ];
-		final parsed: Array<TestSummaryResult> = logs.map(log -> TestTranscript.parseTestSummary(File.getContent(log)));
+		final parsed: Array<TestSummaryResult> = logs.map(MutationVerdict.readTranscript);
 		final result: MutationVerdictResult = MutationVerdict.classify(
 			parsed.length == 1 ? parsed[0] : MutationVerdict.merge(parsed), want
 		);
-		return { verdict: MutationVerdict.label(result.kind), detail: result.detail, full: result.full };
+		return {
+			verdict: MutationVerdict.label(result.kind),
+			detail: result.detail,
+			full: result.full,
+			diagnostics: result.diagnostics
+		};
 	}
 
 	/**
@@ -542,10 +556,10 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			final killers: String = '$log.killers';
 			signOfLife(row.name, 'running killers');
 			final run: Result = suite(killerTokens(row.killers), killers).run();
-			saveLog(killers, run);
+			saveSuiteLog(killers, run);
 			final reading: Null<Classified> = hungOf(row.expected, run, killers) ?? classifyOrNull(row.expected, [killers]);
 			if (reading != null && (reading.verdict == HUNG || matchedAny(reading, row.expected))) {
-				FileSystem.rename(killers, log);
+				moveSuiteLog(killers, log);
 				return { phase: 'killers', reading: reading, read: log };
 			}
 			final slices: Null<Array<String>> = fallbackTokens(row.filter, envInt('APQ_MUTATION_FALLBACK_SLICES', FALLBACK_SLICES));
@@ -553,17 +567,18 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 				signOfLife(row.name, 'running slices');
 				final logs: Array<String> = [ for (i in 0...slices.length) '$log.slice$i' ];
 				final runs: Array<Result> = Pool.of(slices.length).map([ for (i in 0...slices.length) i ], i -> suite(slices[i], logs[i]));
-				for (i => run in runs) saveLog(logs[i], run);
+				for (i => run in runs) saveSuiteLog(logs[i], run);
 				final hung: Null<Classified> = [ for (i => run in runs) hungOf(row.expected, run, logs[i]) ].find(c -> c != null);
 				final sliced: Null<Classified> = hung ?? classifyOrNull(row.expected, logs);
 				// one transcript to open, the slices in order
 				File.saveContent(log, logs.map(file -> File.getContent(file)).join(''));
+				MutationFixtureFile.combine(log, logs);
 				return { phase: 'sliced', reading: sliced, read: '$log.slice*' };
 			}
 		}
 		signOfLife(row.name, 'running filtered');
 		final run: Result = suite(row.filter, log).run();
-		saveLog(log, run);
+		saveSuiteLog(log, run);
 		return { phase: 'filtered', reading: hungOf(row.expected, run, log) ?? classifyOrNull(row.expected, [log]), read: log };
 	}
 
@@ -584,6 +599,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 				.env(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(shimmed ? shim : null))
 				.env('APQ_TEST', filter == 'ALL' ? '' : filter)
 				.env('APQ_MUTANT', mutant ?? '')
+				.env(MutationFixtureFile.ENV, MutationFixtureFile.destination(log))
 				.timeout(suiteTimeoutMs()),
 			log
 		));
@@ -597,9 +613,15 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/** Leave `reading` as the verdict of track `name`, whose transcript is `log`. */
 	private static function settle(workroot: String, name: String, log: String, reading: Classified): Void {
 		final full: Null<String> = reading.full;
-		// the uncapped row goes into the transcript, where a name the capped row elided is still findable
-		if (full != null) File.saveContent(log, '${File.getContent(log)}\n--- mutation-verdict: uncapped ${reading.verdict} ---\n$full\n');
-		writeVerdict(workroot, name, reading.verdict, reading.verdict == RUN_FAIL ? '${reading.detail} ($log)' : reading.detail);
+		// The appendix has its own file so fixture messages can contain any spelling.
+		final summaries: Array<String> = [];
+		if (full != null) {
+			File.saveContent('$log.uncapped', '${reading.verdict}\n$full\n');
+			summaries.push(full);
+		}
+		final blocks: Array<String> = summaries.concat(reading.diagnostics ?? []);
+		final evidence: Null<String> = blocks.length == 0 ? null : blocks.join('\n');
+		writeVerdict(workroot, name, reading.verdict, reading.verdict == RUN_FAIL ? '${reading.detail} ($log)' : reading.detail, evidence);
 	}
 
 	/**
@@ -641,7 +663,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			}
 		}
 		if (!takesNarrowKill(reading, row.expected, File.getContent(baseVerdict))) return false;
-		FileSystem.rename('$log.narrow', log);
+		moveSuiteLog('$log.narrow', log);
 		File.saveContent(
 			Path.join([workroot, '${row.name}.timing']), 'narrow ${seconds(0, clock.build)} ${seconds(0, clock.run)} killers\n'
 		);
@@ -667,7 +689,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		clock.build += ran - from;
 		if (!built.ok) return false;
 		signOfLife(name, 'running narrow');
-		saveLog(log, suiteCommand(ctx, Path.join([dir, TEST_JS]), null)(filter, log).run());
+		saveSuiteLog(log, suiteCommand(ctx, Path.join([dir, TEST_JS]), null)(filter, log).run());
 		clock.run += Sys.time() - ran;
 		return true;
 	}
@@ -705,6 +727,18 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/** The stall limit of one suite run: `STALL_S` unless `APQ_MUTATION_STALL_TIMEOUT` says otherwise. */
 	private static function stallMs(): Int {
 		return envInt('APQ_MUTATION_STALL_TIMEOUT', STALL_S) * MS_PER_SECOND;
+	}
+
+	/** Diagnostic output has its own channel and cannot extend the last fixture's payload. */
+	private static function saveSuiteLog(log: String, result: Result): Void {
+		File.saveContent(log, result.out);
+		File.saveContent('$log.stderr', result.err + result.failure);
+	}
+
+	private static function moveSuiteLog(from: String, to: String): Void {
+		FileSystem.rename(from, to);
+		FileSystem.rename('$from.stderr', '$to.stderr');
+		MutationFixtureFile.move(from, to);
 	}
 
 }

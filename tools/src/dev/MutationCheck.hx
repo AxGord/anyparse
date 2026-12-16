@@ -55,7 +55,7 @@ typedef TrackRow = {
 typedef VerdictTally = { var line: String; var status: Int; }
 
 /** One track's verdict as its slot wrote it: the label and the detail. */
-typedef TrackVerdict = { final verdict: String; final detail: String; }
+typedef TrackVerdict = { final verdict: String; final detail: String; final ?evidence: String; }
 
 /** A run's end: the status it answers, each track's verdict by its name, and the job slots it ran in. */
 typedef CheckOutcome = { final status: Int; final verdicts: Map<String, TrackVerdict>; final slots: Int; }
@@ -380,7 +380,7 @@ enum ManifestParse {
 		final verdicts: Map<String, TrackVerdict> = [];
 		for (row in rows) {
 			final read: Array<String> = MutationSlot.readVerdict(workroot, row.name);
-			final verdict: TrackVerdict = { verdict: read[0], detail: read[1] };
+			final verdict: TrackVerdict = { verdict: read[0], detail: read[1], evidence: read[2] };
 			verdicts[row.name] = verdict;
 			Sys.println(reportRow(read[0], row.name, row.filter, read[1]));
 		}

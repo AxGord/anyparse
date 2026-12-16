@@ -95,16 +95,19 @@ typedef TestSummaryHeader = {
  * anything both read all-zero, and only the first is an answer.
  */
 typedef TestSummaryResult = {
-	tests: Int,
-	assertions: Int,
-	failures: Int,
-	errors: Int,
-	firstFailure: Null<TestSummaryFailureLocus>,
-	header: Null<TestSummaryHeader>,
-	noTests: Bool,
-	failureNames: Array<String>,
-	counted: Bool
+	final tests: Int;
+	final assertions: Int;
+	final failures: Int;
+	final errors: Int;
+	final firstFailure: Null<TestSummaryFailureLocus>;
+	final header: Null<TestSummaryHeader>;
+	final noTests: Bool;
+	final failureNames: Array<String>;
+	final failureDiagnostics: Array<String>;
+	final counted: Bool;
 };
+
+private typedef UtestFailures = { final names: Array<String>; final diagnostics: Array<String>; }
 
 /**
  * A utest / tink_testrunner stdout transcript, parsed.
@@ -213,7 +216,9 @@ typedef TestSummaryResult = {
 		// `assertations:` still carries the real figure. Failure and error counts
 		// stay row-derived — failing rows ARE still printed, and the rows count
 		// TESTS where the header counts assertations.
-		final block: Null<TestSummaryHeader> = readTestSummaryHeader(lines);
+		final report: Null<{ header: TestSummaryHeader, headerFrom: Int, rowsFrom: Int }> = readTestSummaryHeader(lines);
+		final block: Null<TestSummaryHeader> = report?.header;
+		final fixtures: UtestFailures = collectFailures(lines, report);
 		// The `tests executed:` line is trusted ONLY alongside utest's own block,
 		// because the runner prints the two together — the line, then the block, both
 		// after every test's output. Read on its own it is forgeable: a transcript
@@ -229,7 +234,8 @@ typedef TestSummaryResult = {
 			firstFailure: firstFailure,
 			header: block,
 			noTests: noTests,
-			failureNames: collectFailureNames(lines),
+			failureNames: fixtures.names,
+			failureDiagnostics: fixtures.diagnostics,
 			counted: sawUtestReport(block, tests, failures, errors)
 		};
 	}
@@ -278,7 +284,7 @@ typedef TestSummaryResult = {
 	 * The shape anchoring is the whole point; `TestSummaryHeader` documents
 	 * why the first `results:` line in the file is the wrong one to read.
 	 */
-	private static function readTestSummaryHeader(lines: Array<String>): Null<TestSummaryHeader> {
+	private static function readTestSummaryHeader(lines: Array<String>): Null<{ header: TestSummaryHeader, headerFrom: Int, rowsFrom: Int }> {
 		final assertRe: EReg = ~/^assertations:\s+(\d+)$/;
 		final successRe: EReg = ~/^successes:\s+(\d+)$/;
 		final countRe: EReg = ~/^(errors|failures|warnings):\s+(\d+)$/;
@@ -286,13 +292,15 @@ typedef TestSummaryResult = {
 		// 0 — outside the block; 1 — `assertations:` seen, still needs the
 		// `successes:` line right after it; 2 — inside, reading counts.
 		var open: Int = 0;
+		var headerFrom: Int = 0;
 		var assertions: Int = 0;
 		var successes: Int = 0;
 		var errors: Int = 0;
 		var failures: Int = 0;
 		var warnings: Int = 0;
-		for (line in lines) {
+		for (index => line in lines) {
 			if (assertRe.match(line)) {
+				headerFrom = index;
 				assertions = Std.parseInt(assertRe.matched(1)) ?? 0;
 				open = 1;
 			} else if (open == 1 && successRe.match(line)) {
@@ -310,12 +318,16 @@ typedef TestSummaryResult = {
 				}
 			} else if (open >= 2 && resultsRe.match(line)) {
 				return {
-					assertions: assertions,
-					successes: successes,
-					errors: errors,
-					failures: failures,
-					warnings: warnings,
-					ok: line.indexOf('(success: true)') >= 0
+					header: {
+						assertions: assertions,
+						successes: successes,
+						errors: errors,
+						failures: failures,
+						warnings: warnings,
+						ok: line.indexOf('(success: true)') >= 0
+					},
+					headerFrom: headerFrom,
+					rowsFrom: index + 1
 				};
 			} else if (open == 1) {
 				open = 0;
@@ -370,26 +382,58 @@ typedef TestSummaryResult = {
 	 * emits today. Anything that is not `OK` is failing, so a marker a future
 	 * utest adds gets named instead of silently dropped.
 	 */
-	private static function collectFailureNames(lines: Array<String>): Array<String> {
-		final classRe: EReg = ~/^[A-Za-z_][A-Za-z0-9_.]*$/;
-		final rowRe: EReg = ~/^\s+([A-Za-z_][A-Za-z0-9_.]*):\s+[A-Z]+(\s|$)/;
-		final okRe: EReg = ~/:\s+OK(\s|$)/;
+	private static function collectFailures(
+		lines: Array<String>, report: Null<{ header: TestSummaryHeader, headerFrom: Int, rowsFrom: Int }>
+	): UtestFailures {
+		final fixtures: UtestFailures = readFixtureRows(lines, report?.rowsFrom ?? 0, lines.length);
+		// The plain reporter prints the fixtures after the summary. A transcript ending with the summary can carry its fixtures before it.
+		return report != null && !report.header.ok && fixtures.names.length == 0 ? readFixtureRows(lines, 0, report.headerFrom) : fixtures;
+	}
+
+	/**
+	 * Legacy stdout uses the declared fixture row syntax. A diagnostic that reproduces a complete row can only be
+	 * distinguished by the structured fixture report.
+	 */
+	private static function readFixtureRows(lines: Array<String>, rowsFrom: Int, end: Int): UtestFailures {
+		var indent: Null<String> = null;
 		final names: Array<String> = [];
+		final diagnostics: Array<String> = [];
 		var pending: String = '';
 		var current: String = '';
-		for (line in lines)
-			if (classRe.match(line)) {
-				pending = line;
-			} else if (rowRe.match(line)) {
-				if (pending.length > 0) {
-					current = pending;
+		var failedAt: Int = -1;
+		function close(end: Int): Void {
+			if (failedAt < 0 || end <= failedAt + 1) return;
+			var after: Int = end;
+			while (after > failedAt + 1 && lines[after - 1] == '') after--;
+			if (after <= failedAt + 1) return;
+			final name: String = names[names.length - 1];
+			final detail: String = lines.slice(failedAt + 1, after).join('\n');
+			diagnostics.push('$name\n$detail');
+		}
+		for (index in rowsFrom ... end) {
+			final row: dev.utest.PlainFixtureLine = dev.utest.PlainFixtureLineParser.parse(lines[index]);
+			switch row {
+				case Fixture(result) if (indent == null || indent == result.indent):
+					indent = result.indent;
+					close(pending == '' ? index : index - 1);
+					if (pending != '') current = pending;
 					pending = '';
-				}
-				if (!okRe.match(line)) names.push('$current.${rowRe.matched(1)}');
-			} else {
-				pending = '';
+					failedAt = -1;
+					switch result.tail {
+						case Failed(_):
+							final test: String = result.name;
+							names.push(current == '' ? test : '$current.$test');
+							failedAt = index;
+						case _:
+					}
+				case ClassHeader(name):
+					pending = (name: String).rtrim();
+				case _:
+					pending = '';
 			}
-		return names;
+		}
+		close(end);
+		return { names: names, diagnostics: diagnostics };
 	}
 
 	/**
@@ -552,6 +596,7 @@ typedef TestSummaryResult = {
 			header: null,
 			noTests: false,
 			failureNames: [],
+			failureDiagnostics: [],
 			// Reaching this parser at all IS the report: `looksLikeTinkTranscript`
 			// routes here only on a `- [OK|FAIL] [loc]` assertion row or on the
 			// `N Assertions N Success N Failures N Errors` summary line. A suite that

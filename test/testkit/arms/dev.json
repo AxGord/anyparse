@@ -6477,6 +6477,70 @@
 			"find": "slotExecutable ?? js.Node.__filename",
 			"replace": "slotExecutable == null ? js.Node.__filename : '${workroot}/missing-slot.js'",
 			"note": "a slot executable supplied by the caller is replaced with a missing entry point"
+		},
+		{
+			"name": "M-SLOT-VERDICT-EVIDENCE",
+			"type": "dev.MutationSlot",
+			"method": "settle",
+			"find": ", evidence);",
+			"replace": ", null);",
+			"note": "the slot writes the compact row and drops its fixture diagnostics"
+		},
+		{
+			"name": "M-VERDICT-MERGE-DIAGNOSTICS",
+			"type": "dev.MutationVerdict",
+			"method": "merge",
+			"find": "[ for (result in ran) for (diagnostic in result.failureDiagnostics) diagnostic ]",
+			"replace": "[]",
+			"note": "sliced verdicts keep fixture names but drop their diagnostics"
+		},
+		{
+			"name": "M-CHECK-READS-VERDICT-EVIDENCE",
+			"type": "dev.MutationCheck",
+			"method": "report",
+			"find": "evidence: read[2]",
+			"replace": "evidence: null",
+			"note": "the parent reports the slot verdict but drops its evidence from the outcome"
+		},
+		{
+			"name": "M-SLOT-READS-UNTERMINATED-VERDICT",
+			"type": "dev.MutationSlot",
+			"method": "readVerdict",
+			"find": "if (lines[lines.length - 1] == '') lines.pop();",
+			"replace": "lines.pop();",
+			"note": "the reader drops the last diagnostic line when the verdict file ends without a newline"
+		},
+		{
+			"name": "M-SLOT-RUN-FAIL-DROPS-LOG",
+			"type": "dev.MutationSlot",
+			"method": "settle",
+			"find": "reading.verdict == RUN_FAIL",
+			"replace": "false",
+			"note": "an inconclusive verdict no longer tells its reader where the slot transcript is kept"
+		},
+		{
+			"name": "M-VERDICT-STRUCTURED-FIXTURES",
+			"type": "dev.MutationVerdict",
+			"method": "readTranscript",
+			"find": "MutationFixtureFile.read(log)",
+			"replace": "null",
+			"note": "verdict replay mistakes plain diagnostic continuations for fixture rows when it ignores structured results"
+		},
+		{
+			"name": "M-SLOT-NARROW-EVIDENCE",
+			"type": "dev.MutationSlot",
+			"method": "narrowTrack",
+			"find": "moveSuiteLog('$log.narrow', log);",
+			"replace": "FileSystem.rename('$log.narrow', log);",
+			"note": "an accepted narrow kill leaves the fixture report and stderr behind if it moves only stdout"
+		},
+		{
+			"name": "M-FIXTURE-COMBINE-REUSES-STALE-REPORT",
+			"type": "dev.MutationFixtureFile",
+			"method": "combine",
+			"find": "final path: String = destination(log);",
+			"replace": "final path: String = log + SUFFIX;",
+			"note": "Reusing the fixture report destination without clearing it exposes the previous run when a slice has no report."
 		}
 	]
 }
