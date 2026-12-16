@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package dev. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "dev.ShellHxAccess",
+			"member": "resolve",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "a1aa48a8096c3dcab13d202d3c7c5289",
+			"reason": "With an unknown cwd the mutant prefixes relative operands with null/, which still cannot match an absolute repository root or supply one to a later relative cd."
+		}
+	]
+}

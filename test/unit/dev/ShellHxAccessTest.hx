@@ -2,6 +2,8 @@ package unit.dev;
 
 import dev.ShellHxAccess;
 
+using StringTools;
+
 /**
  * `ShellHxAccess`: which shell commands read or write a repo `.hx` outside hxq — every segment of a pipeline, the directory
  * followed through `cd`, here-documents and quoted payloads as data, and the repo told from a slice's logs, a fixture
@@ -23,6 +25,10 @@ import dev.ShellHxAccess;
 		Assert.isFalse(ShellHxAccess.reads("cd $P && cat src/A.hx", TREE, null));
 		Assert.isFalse(ShellHxAccess.reads("cat $F/src/A.hx", TREE, null));
 		Assert.isFalse(ShellHxAccess.reads('cd /w/other && cat src/A.hx', TREE, null));
+		Assert.isTrue(ShellHxAccess.reads('cd anyparse && cat src/A.hx', '/w', null));
+		Assert.isFalse(ShellHxAccess.reads('cd - && cat src/A.hx', TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cd '' && cat src/A.hx", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads('cat ~/src/A.hx', TREE, null));
 	}
 
 	public function testAProgramThatIsNotAReaderOrIsAWriteIsNotARead(): Void {
@@ -33,6 +39,7 @@ import dev.ShellHxAccess;
 		Assert.isFalse(ShellHxAccess.reads("cat > src/A.hx <<'EOF'\nx\nEOF", TREE, null));
 		Assert.isFalse(ShellHxAccess.reads("sed -i '' 's/a/b/' src/A.hx", TREE, null));
 		Assert.isTrue(ShellHxAccess.reads('sed -n 1,5p src/A.hx 2>/dev/null', TREE, null));
+		Assert.isFalse(ShellHxAccess.reads('cat src/A.hx > /dev/null', TREE, null));
 	}
 
 	public function testAHeredocBodyAndAQuotedPayloadAreData(): Void {
@@ -49,6 +56,10 @@ import dev.ShellHxAccess;
 		Assert.isTrue(ShellHxAccess.writes('echo x >> test/unit/ATest.hx', TREE, null));
 		Assert.isFalse(ShellHxAccess.writes('echo x 2>&1 | tee log', TREE, null));
 		Assert.isFalse(ShellHxAccess.writes('cmd 2>/dev/null > out.txt', TREE, null));
+		Assert.isFalse(ShellHxAccess.writes("sed -i '' 's/a/b/' scratch.txt", TREE, null));
+		Assert.isFalse(ShellHxAccess.writes('grep -i word src/A.hx', TREE, null));
+		Assert.isFalse(ShellHxAccess.writes('hxq show src/A.hx > src/report.hx', TREE, null));
+		Assert.isTrue(ShellHxAccess.writes('cd > src/A.hx', TREE, null));
 	}
 
 	public function testAFixtureOrLogsDirectoryOrAVariableIsNotTheRepo(): Void {
@@ -66,6 +77,8 @@ import dev.ShellHxAccess;
 		Assert.isFalse(ShellHxAccess.writes('cd /tmp/hxqb-S1 && echo x > src/A.hx', null, 'S2'));
 		Assert.isFalse(ShellHxAccess.writes('cd /tmp/hxqb-S1 && echo x > src/A.hx', null, null));
 		Assert.isTrue(ShellHxAccess.reads('cd /tmp/hxqb-TOKEN-AUDIT && sed -n 1p src/A.hx', null, 'TOKEN-AUDIT'));
+		Assert.isTrue(ShellHxAccess.writes("sed -i '' 's/a/b/' src/A.hx", '/tmp/hxqb-S1', 'S1'));
+		Assert.isTrue(ShellHxAccess.writes('mv src/A.hx /tmp/gone', '/tmp/hxqb-S1', 'S1'));
 	}
 
 	public function testRepoPathsAreTheMainTreeAndItsWorktrees(): Void {
@@ -89,6 +102,7 @@ import dev.ShellHxAccess;
 		Assert.isFalse(ShellHxAccess.writes('cd /tmp/hxqb-S1-logs/fx && cp a src/A.hx', null, 'S1'));
 		Assert.isFalse(ShellHxAccess.writes('cp a notes.txt', TREE, null));
 		Assert.isFalse(ShellHxAccess.writes('git diff src/A.hx', TREE, null));
+		Assert.isFalse(ShellHxAccess.writes('echo mv src/A.hx', TREE, null));
 	}
 
 	public function testAnInterpreterScriptThatWritesAHxIsAHeuristicSegment(): Void {
@@ -99,6 +113,8 @@ import dev.ShellHxAccess;
 		Assert.isNull(ShellHxAccess.scriptSegment("cd /w/anyparse && python3 - <<'EOF'\nprint(open('src/A.hx').read())\nEOF", null, null));
 		Assert.isNull(ShellHxAccess.scriptSegment("cd /w/anyparse && python3 - <<'EOF'\nopen('notes.txt', 'w')\nEOF", null, null));
 		Assert.notNull(ShellHxAccess.scriptSegment("cd /w/anyparse && node -e \"fs.writeFileSync('src/A.hx', 'x')\"", null, null));
+		Assert.notNull(ShellHxAccess.scriptSegment(script.replace(TREE, '/tmp/hxqb-S1'), null, 'S1'));
+		Assert.isNull(ShellHxAccess.scriptSegment(script.replace('python3 -', 'cat'), null, null));
 	}
 
 	public function testTheMatchingSegmentIsWhatTheSampleShows(): Void {
@@ -125,6 +141,54 @@ import dev.ShellHxAccess;
 			'cat /t/gate.log | grep hxq',
 			'echo apq; tail /t/log'
 		]) Assert.isFalse(ShellHxAccess.runsHxq(command), command);
+	}
+
+	@:pin('control')
+	@:killer('M-SHELL-HX-ACCESS-FIRST-OUTPUT')
+	public function testTheShellAstKeepsCommandWordsAndRedirects(): Void {
+		Assert.equals("cat 'src/A;B.hx'", ShellHxAccess.readSegment("cat 'src/A;B.hx' | wc", TREE, null));
+		Assert.isTrue(ShellHxAccess.reads('cat <src/A.hx', TREE, null));
+		Assert.isTrue(ShellHxAccess.writes('printf x >log >>src/A.hx', TREE, null));
+		Assert.isFalse(ShellHxAccess.writes("echo 'text > src/A.hx'", TREE, null));
+		Assert.equals('cat src/A.hx', ShellHxAccess.readSegment("echo <<'END'\ncat src/B.hx\nEND\ncat src/A.hx", TREE, null));
+	}
+
+	@:pin('control')
+	@:killer('M-SHELL-HX-ACCESS-SHARE-SUBSHELL-CWD')
+	public function testTheSubshellKeepsItsOwnWorkingDirectory(): Void {
+		Assert.equals('cat src/AfterSubshell.hx', ShellHxAccess.readSegment('(cd /w/other); cat src/AfterSubshell.hx', TREE, null));
+		Assert.isFalse(ShellHxAccess.reads('(cd /w/anyparse); cat src/AfterSubshell.hx', '/w/other', null));
+		Assert.isTrue(ShellHxAccess.reads('(cd /w/anyparse; cat src/Inside.hx)', '/w/other', null));
+		Assert.isFalse(ShellHxAccess.reads('(cd /w/other; (cd /w/anyparse); cat src/Inside.hx)', TREE, null));
+	}
+
+	@:pin('control')
+	@:killer('M-SHELL-HX-ACCESS-USE-EXPANDED-PATH')
+	public function testExpansionDependentFileNamesAreUnknown(): Void {
+		Assert.isFalse(ShellHxAccess.writes("printf x >\"$(printf '/tmp/')src/Dynamic.hx\"", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cat \"$(printf '/tmp/')src/Dynamic.hx\"", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cat <\"$(printf '/tmp/')src/Dynamic.hx\"", TREE, null));
+		Assert.isFalse(ShellHxAccess.writes("printf x >/w/anyparse/src/${NAME}.hx", TREE, null));
+		Assert.isFalse(ShellHxAccess.writes("cp src/Source.hx \"$(printf '/tmp/')src/Dynamic.hx\"", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cat src/Literal.hx >\"$(printf '/tmp/')out\"", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cat \"/w/anyparse/src/${NAME:-Fallback}.hx\"", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cat 'src/Unclosed.hx", TREE, null));
+		Assert.isFalse(ShellHxAccess.reads("cat 'src/Price$List.hx'", TREE, null));
+		Assert.isFalse(ShellHxAccess.writes("echo \"$(printf x >src/CommandSubstitution.hx)\"", TREE, null));
+	}
+
+	@:pin('control')
+	@:killer('M-SHELL-HX-ACCESS-SKIP-PROCESS')
+	public function testProcessSubstitutionsExposeTheirCommands(): Void {
+		Assert.equals(
+			'printf x >/w/anyparse/src/Process.hx',
+			ShellHxAccess.writeSegment('cat <(printf x >/w/anyparse/src/Process.hx; true)', TREE, null)
+		);
+		Assert.isTrue(ShellHxAccess.writes('printf x | tee >(cd /w/anyparse; cat >src/Process.hx)', '/w/other', null));
+		Assert.isFalse(ShellHxAccess.reads('echo <(cd /w/anyparse); cat src/AfterProcess.hx', '/w/other', null));
+		final incomplete: String = 'echo <(if true; then printf x >src/Incomplete.hx); cat src/AfterProcess.hx';
+		Assert.equals('cat src/AfterProcess.hx', ShellHxAccess.readSegment(incomplete, TREE, null));
+		Assert.isFalse(ShellHxAccess.writes(incomplete, TREE, null));
 	}
 
 }

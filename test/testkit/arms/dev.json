@@ -6437,6 +6437,14 @@
 			"find": "} else if (!inHunk && line.startsWith('+++ ')) {",
 			"replace": "} else if (line.startsWith('+++ ')) {",
 			"note": "an added line whose text starts with `++ ` is read as a file header, so it is never scanned and the lines after it land in a file of that name"
+		},
+		{
+			"name": "M-SHELL-HX-ACCESS-FIRST-OUTPUT",
+			"type": "dev.ShellHxAccess",
+			"method": "writeSegment",
+			"find": "stage.outputs.exists",
+			"replace": "stage.outputs.slice(0, 1).exists",
+			"note": "a later output redirection can write a repository Haxe source file"
 		}
 	]
 }

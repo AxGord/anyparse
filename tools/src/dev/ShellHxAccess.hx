@@ -1,163 +1,184 @@
 package dev;
 
+import anyparse.grammar.shell.GateAstReader;
+import anyparse.grammar.shell.ShellCommand;
+import anyparse.grammar.shell.ShellInvocation;
+import anyparse.grammar.shell.ShellListWriter;
+import anyparse.grammar.shell.ShellSimpleCommand;
+import anyparse.grammar.shell.ShellWordFormat;
+import anyparse.runtime.ParseError;
+import haxe.io.Path;
+
 using Lambda;
 using StringTools;
 
 /**
- * The one answer to "does this shell command read or write a repo `.hx` outside hxq": the command is cut into its pipeline
- * and `&&` / `;` segments (a here-document body and a quoted payload are data, not commands), the working directory is
- * followed through its literal `cd`s, and a path counts only when it lies in a repo tree — the main tree, a `.wt/anyparse/<ID>`
- * worktree, or the agent's own `/tmp/hxqb-<ID>` tree. A `.wt/anyparse/<ID>` worktree is the repo whoever works in
- * it (the engine makes them), while a `/tmp/hxqb-*` directory is only the repo for the slice it is named after,
- * since fixtures are named like slices too. A slice's `-logs` directory, any other `/tmp` path and a path held in a
- * shell variable are not the repo, so a fixture written there is not a bypass.
+ * The one answer to "does this shell command read or write a repo .hx outside hxq?"
+ * The transcript audit follows literal cd targets and counts paths in the main tree, a worktree, or the agent's own
+ * temporary slice. The gate's AST projection supplies the commands and redirections.
  */
 @:nullSafety(Strict) final class ShellHxAccess {
 
-	private static final SEGMENT: EReg = ~/\s*(?:&&|\|\||;|\||\n)\s*/g;
-	private static final WORD: EReg = ~/\s+/g;
-	private static final HEREDOC: EReg = ~/<<-?\s*['"]?\w+/;
-	private static final QUOTED: EReg = ~/\$?'[^']*'|"[^"]*"/g;
-	private static final OPAQUE: EReg = ~/[\s;&|<>]/;
-	private static final CD: EReg = ~/^cd\s+(\S+)/;
-	private static final READER: EReg = ~/^(?:cat|sed|head|tail|awk|nl|less|more)\b/;
-	private static final EDITOR: EReg = ~/^(?:sed|perl)\b.*\s-[a-zA-Z]*i/;
-	private static final REDIRECT: EReg = ~/(?:^|[^0-9&])>>?\s*(\S+)/;
-	private static final HX_PATH: EReg = ~/(?:^|\/)(?:src|test|tools\/src)\/\S+\.hx$/;
+	private static final READERS: Array<String> = ['cat', 'sed', 'head', 'tail', 'awk', 'nl', 'less', 'more'];
+	private static final EDITOR_OPTION: EReg = ~/^-[a-zA-Z]*i/;
+	private static final HX_PATH: EReg = ~/(?:^|\/)(?:src|test|tools\/src)\/.+\.hx$/;
 	private static final SLICE_TREE: EReg = ~/^\/(?:private\/)?tmp\/hxqb-([A-Za-z0-9-]+)(?:\/|$)/;
 	private static final OTHER_TMP: EReg = ~/^\/(?:private\/)?tmp\//;
 	private static final MAIN_TREE: EReg = ~/^(?:\/[^\/]+)*\/anyparse(?:\/|$)/;
-	private static final INTERPRETER: EReg = ~/^(?:python3?|node|perl|ruby)\b/;
-	private static final SCRIPT_NAMES_HX: EReg = ~/\.hx['"`]/;
+	private static final INTERPRETERS: Array<String> = ['python', 'python3', 'node', 'perl', 'ruby'];
+	private static final SCRIPT_NAMES_HX: EReg = ~/\.hx['"\x60]/;
 	private static final SCRIPT_WRITES: EReg = ~/open\([^)]*,\s*['"][wa]|write_text|writeFileSync|writeFile\b|\.write\(|File\.write/;
 
-	/** Whether `command`, run in `cwd` by the agent of slice `slice`, reads a repo `.hx` with a pager or a stream editor. */
+	/** Whether a reader names a repository Haxe source file. */
 	public static function reads(command: String, cwd: Null<String>, slice: Null<String>): Bool {
 		return readSegment(command, cwd, slice) != null;
 	}
 
-	/** The segment of `command` that reads a repo `.hx` with a pager or a stream editor, or null when none does. */
+	/** The first reader of repository Haxe source, with its shell spelling. */
 	public static function readSegment(command: String, cwd: Null<String>, slice: Null<String>): Null<String> {
-		return find(
+		return spelling(find(
 			command, cwd,
-			(segment, dir) -> READER.match(segment) && !EDITOR.match(segment) && !REDIRECT.match(segment) && touches(segment, dir, slice)
-		);
+			(stage, words, dir) ->
+				READERS.contains(words[0] ?? '')
+				&& !edits(words)
+				&& !stage.outputs.exists(output -> output.stdout)
+				&& touches(words.slice(1).concat(stage.inputs), dir, slice)
+		));
 	}
 
-	/** Whether `command` writes a repo `.hx` outside hxq (see `writeSegment`). */
+	/** Whether a direct shell operation writes a repository Haxe source file outside hxq. */
 	public static function writes(command: String, cwd: Null<String>, slice: Null<String>): Bool {
 		return writeSegment(command, cwd, slice) != null;
 	}
 
-	/** Whether some segment of `command` is itself an hxq or apq call: a program name quoted by `grep` or `echo` is not one. */
+	/** Whether an invocation in the command list runs the query engine. */
 	public static function runsHxq(command: String): Bool {
-		return segments(command).exists(viaHxq);
+		return parseCommands(command).exists(stage -> viaHxq(unwrap(stage.words)));
 	}
 
-	/**
-	 * The segment of `command` that writes a repo `.hx` outside hxq, or null: `sed -i` / `perl -i`, a redirect, `tee`, `cp` and
-	 * `install` onto it, `mv` / `git mv` of it. An hxq or apq call is never one.
-	 */
+	/** The first direct writer of repository Haxe source outside hxq, with its shell spelling. */
 	public static function writeSegment(command: String, cwd: Null<String>, slice: Null<String>): Null<String> {
-		return find(
-			command, cwd,
-			(segment, dir) -> !viaHxq(segment) && (
-				(EDITOR.match(segment) && touches(segment, dir, slice))
-				|| redirectsIntoRepo(segment, dir, slice)
-				|| transfers(segment, dir, slice)
-			)
-		);
+		return spelling(find(command, cwd, (stage, words, dir) -> !viaHxq(words) && (
+			(edits(words) && touches(words.slice(1), dir, slice))
+			|| stage.outputs.exists(output -> isRepoHx(resolve(output.path, dir), slice))
+			|| transfers(words, dir, slice)
+		)));
 	}
 
-	/**
-	 * The interpreter segment of `command` whose script (a here-document or an inline program) names a `.hx` and calls a write,
-	 * run in a repo directory, or null. A heuristic: the script text is not parsed.
-	 */
+	/** Heuristic for an interpreter invocation whose transcript mentions a Haxe path and a write operation. */
 	public static function scriptSegment(command: String, cwd: Null<String>, slice: Null<String>): Null<String> {
-		return !SCRIPT_NAMES_HX.match(command) || !SCRIPT_WRITES.match(command)
-			? null
-			: find(
-				command, cwd,
-				(segment, dir) -> INTERPRETER.match(TokenTranscript.normalize(segment)) && dir != null && isRepoPath(dir, slice)
-			);
+		if (!SCRIPT_NAMES_HX.match(command) || !SCRIPT_WRITES.match(command)) return null;
+		final stage: Null<ShellAccessStage> = find(
+			command, cwd, (_, words, dir) -> INTERPRETERS.contains(words[0] ?? '') && dir != null && isRepoPath(dir, slice)
+		);
+		return spelling(stage, true);
 	}
 
-	/** Whether the absolute `path` lies in a repo tree of the agent of slice `slice`. */
+	/** Whether a path belongs to the main repository or a slice worktree. */
 	public static function isRepoPath(path: String, slice: Null<String>): Bool {
 		return !path.contains('-logs')
 			&& (SLICE_TREE.match(path) ? slice != null && SLICE_TREE.matched(1) == slice : !OTHER_TMP.match(path) && MAIN_TREE.match(path));
 	}
 
-	/** The segments of `command` before its first here-document, with every quoted span that holds a separator blanked. */
-	private static function segments(command: String): Array<String> {
-		final head: String = HEREDOC.match(command) ? command.substr(0, HEREDOC.matchedPos().pos) : command;
-		final plain: String = QUOTED.map(head, quoted -> OPAQUE.match(quoted.matched(0)) ? '\'\'' : quoted.matched(0));
-		return SEGMENT.split(plain).map(segment -> segment.trim()).filter(segment -> segment != '');
+	private static function parseCommands(command: String): Array<ShellAccessStage> {
+		return try GateAstReader.readCommands(command) catch (_: ParseError) [];
 	}
 
-	private static function viaHxq(segment: String): Bool {
-		return TokenTranscript.bashKey(TokenTranscript.normalize(segment)).startsWith('hxq ');
+	private static function viaHxq(words: Array<Null<String>>): Bool {
+		final executable: Null<String> = words[0];
+		if (words.length < 2 || executable == null) return false;
+		return switch Path.withoutDirectory(executable) {
+			case 'hxq', 'hxq.js', 'apq', 'apq.js': true;
+			case 'node':
+				final script: Null<String> = words[1];
+				words.length > 2 && script != null && script.endsWith('bin/apq.js');
+			case _: false;
+		};
 	}
 
-	private static function redirectsIntoRepo(segment: String, dir: Null<String>, slice: Null<String>): Bool {
-		return REDIRECT.match(segment) && isRepoHx(resolve(unquote(REDIRECT.matched(1)), dir), slice);
+	private static function unwrap(words: Array<Null<String>>): Array<Null<String>> {
+		return words[0] == 'rtk' ? words.slice(words[1] == 'proxy' ? 2 : 1) : words;
 	}
 
-	/** Whether a word of `segment` names a repo `.hx`. */
-	private static function touches(segment: String, dir: Null<String>, slice: Null<String>): Bool {
-		return WORD.split(segment).exists(word -> isRepoHx(resolve(unquote(word), dir), slice));
+	private static function edits(words: Array<Null<String>>): Bool {
+		return (words[0] == 'sed' || words[0] == 'perl') && words.slice(1).exists(option -> option != null && EDITOR_OPTION.match(option));
+	}
+
+	private static function touches(words: Array<Null<String>>, dir: Null<String>, slice: Null<String>): Bool {
+		return words.exists(word -> isRepoHx(resolve(word, dir), slice));
 	}
 
 	private static function isRepoHx(path: Null<String>, slice: Null<String>): Bool {
 		return path != null && HX_PATH.match(path) && isRepoPath(path, slice);
 	}
 
-	/** The absolute path `word` names from `dir`, or null when it is held in a variable, in `~`, or `dir` is unknown. */
-	private static function resolve(word: String, dir: Null<String>): Null<String> {
-		return if (word.startsWith('/'))
+	private static function resolve(word: Null<String>, dir: Null<String>): Null<String> {
+		return if (word == null)
+			null
+		else if (word.startsWith('/'))
 			word
-		else if (word.contains('$') || word.startsWith('~') || dir == null)
+		else if (word == '' || word.contains('$') || word.startsWith('~') || dir == null)
 			null
 		else
 			'$dir/${word.startsWith('./') ? word.substr(2) : word}';
 	}
 
-	/** The directory after `cd target` from `dir`: unknown (null) when the target is a variable, `~` or `-`. */
-	private static function enter(dir: Null<String>, target: String): Null<String> {
-		final word: String = unquote(target);
-		return word == '-' ? null : resolve(word, dir);
-	}
-
-	private static function unquote(word: String): String {
-		return word.replace('\'', '').replace('"', '');
-	}
-
-	/** The first segment of `command` for which `test` holds, given the directory the segment runs in; null when none does. */
-	private static function find(command: String, cwd: Null<String>, test: (String, Null<String>) -> Bool): Null<String> {
-		var dir: Null<String> = cwd;
-		for (segment in segments(command)) {
-			if (CD.match(segment))
-				dir = enter(dir, CD.matched(1));
-			else if (test(segment, dir))
-				return segment;
+	private static function find(
+		command: String, cwd: Null<String>, test: (ShellAccessStage, Array<Null<String>>, Null<String>) -> Bool
+	): Null<ShellAccessStage> {
+		final directories: Map<Int, Null<String>> = [];
+		for (stage in parseCommands(command)) {
+			var dir: Null<String> = cwd;
+			for (scope in stage.scope) if (directories.exists(scope)) dir = directories[scope];
+			final scope: Int = stage.scope[stage.scope.length - 1];
+			final words: Array<Null<String>> = unwrap(stage.words);
+			if (words[0] == 'cd' && words.length > 1)
+				directories[scope] = words[1] == '-' ? null : resolve(words[1], dir);
+			else if (test(stage, words, dir))
+				return stage;
 		}
 		return null;
 	}
 
-	/** Whether `segment` copies onto, writes through `tee` to, or moves a repo `.hx` (`cp`, `install`, `tee`, `mv`, `git mv`). */
-	private static function transfers(segment: String, dir: Null<String>, slice: Null<String>): Bool {
-		final words: Array<String> = [
-			for (word in WORD.split(TokenTranscript.normalize(segment))) if (word != '' && !word.startsWith('-')) word
-		];
-		final gitMove: Int = words[0] == 'git' ? words.indexOf('mv') : -1;
-		final program: String = gitMove >= 0 ? 'mv' : words[0] ?? '';
-		final args: Array<String> = words.slice(gitMove >= 0 ? gitMove + 1 : 1);
-		final named: Array<String> = switch program {
-			case 'cp', 'install': args.slice(args.length - 1);
+	private static function spelling(stage: Null<ShellAccessStage>, beforeHeredoc: Bool = false): Null<String> {
+		if (stage == null) return null;
+		final command: ShellCommand = switch stage.command {
+			case Simple(simple) if (beforeHeredoc):
+				final body: ShellSimpleCommand = switch simple.command {
+					case Invoked(invocation): Invoked(scriptInvocation(invocation));
+					case Prefixed(prefixed):
+						Prefixed({
+							first: prefixed.first,
+							prefixes: prefixed.prefixes,
+							invocation: prefixed.invocation == null ? null : scriptInvocation(prefixed.invocation)
+						});
+				};
+				Simple({ boundary: simple.boundary, command: body });
+			case other: other;
+		};
+		return ShellListWriter.writeShellCommandNode(command, ShellWordFormat.WRITE_OPTIONS).trim();
+	}
+
+	private static function scriptInvocation(invocation: ShellInvocation): ShellInvocation {
+		for (index => argument in invocation.arguments) switch argument.item {
+			case Heredoc(_):
+				return { name: invocation.name, afterName: invocation.afterName, arguments: invocation.arguments.slice(0, index) };
+			case _:
+		}
+		return invocation;
+	}
+
+	private static function transfers(words: Array<Null<String>>, dir: Null<String>, slice: Null<String>): Bool {
+		final args: Array<Null<String>> = words.slice(1).filter(word -> word == null || !word.startsWith('-'));
+		final named: Array<Null<String>> = switch words[0] {
+			case 'git':
+				final move: Int = args.indexOf('mv');
+				move == -1 ? [] : args.slice(move + 1);
+			case 'cp', 'install': args.slice(-1);
 			case 'mv', 'tee': args;
 			case _: [];
 		};
-		return named.exists(word -> isRepoHx(resolve(unquote(word), dir), slice));
+		return touches(named, dir, slice);
 	}
 
 }

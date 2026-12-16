@@ -456,7 +456,7 @@
 		{
 			"name": "M-GATE-AST-COMMAND-BOUNDARY",
 			"type": "anyparse.grammar.shell.GateAstReader",
-			"method": "addNested",
+			"method": "nestedBody",
 			"find": "spelling.length - trail",
 			"replace": "spelling.length",
 			"note": "Complete command substitutions exclude the outer closing delimiter."
@@ -508,6 +508,30 @@
 			"find": "readArithmetic(command.expression);",
 			"replace": "return;",
 			"note": "Standalone arithmetic commands contribute nested command evidence."
+		},
+		{
+			"name": "M-SHELL-HX-ACCESS-SHARE-SUBSHELL-CWD",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readBlock",
+			"find": "_scope = childScope();",
+			"replace": "_scope = parent;",
+			"note": "a subshell has its own working directory"
+		},
+		{
+			"name": "M-SHELL-HX-ACCESS-USE-EXPANDED-PATH",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readWord",
+			"find": "_dynamicWord ? null : text",
+			"replace": "text",
+			"note": "an expansion can change the file path produced by the word"
+		},
+		{
+			"name": "M-SHELL-HX-ACCESS-SKIP-PROCESS",
+			"type": "anyparse.grammar.shell.GateAstReader",
+			"method": "readPart",
+			"find": "readProcess(ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS));",
+			"replace": "addNested(ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS), 2, 1);",
+			"note": "process substitution can execute a command with a repository file redirect"
 		}
 	]
 }

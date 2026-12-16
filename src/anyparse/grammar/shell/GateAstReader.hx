@@ -9,6 +9,23 @@ import anyparse.grammar.shell.ShellLoopBody;
 import anyparse.grammar.shell.ShellPrefixItem;
 import anyparse.grammar.shell.ShellWordPart;
 import anyparse.query.cli.gate.GatePaths.HookStage;
+import anyparse.runtime.ParseError;
+
+using StringTools;
+
+private typedef ShellAccessCommands = { final stages: Array<ShellAccessStage>; var nextScope: Int; }
+
+/** A shell command, its invocation words, and its file redirection targets. */
+typedef ShellAccessStage = {
+	final command: ShellCommand;
+	final scope: Array<Int>;
+	final words: Array<Null<String>>;
+	final inputs: Array<Null<String>>;
+	final outputs: Array<ShellOutputTarget>;
+}
+
+/** A file target resolved from a shell redirection, with its relation to standard output. */
+typedef ShellOutputTarget = { final path: Null<String>; final stdout: Bool; }
 
 /**
  * The one answer to "how does the generated shell AST become gate stages and nested command spellings?"
@@ -17,12 +34,18 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 @:nullSafety(Strict) final class GateAstReader {
 
 	private final _statements: Array<Array<HookStage>> = [];
+	private final _commands: Null<ShellAccessCommands>;
 
+	private var _scope: Array<Int> = [0];
+	private var _accessStage: Null<ShellAccessStage> = null;
+	private var _dynamicWord: Bool = false;
 	private var _pipeline: Null<Array<HookStage>> = null;
 	private var _stage: HookStage = { words: [], inputs: [], nested: [] };
 	private var _redirect: Null<Bool> = null;
 
-	private function new() {}
+	private function new(?commands: ShellAccessCommands) {
+		_commands = commands;
+	}
 
 	private function read(list: ShellList): Array<Array<HookStage>> {
 		readBody(list.body);
@@ -82,28 +105,45 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 	}
 
 	private function readCommand(command: ShellCommand): Void {
+		final access: Null<ShellAccessStage> = _commands == null ? null : {
+			command: command,
+			scope: _scope,
+			words: [],
+			inputs: [],
+			outputs: []
+		};
 		switch command {
-			case Simple({ command: Invoked(invocation) }):
-				readInvocation(invocation);
-			case Simple({ command: Prefixed(prefixed) }):
-				readPrefix(prefixed.first.item);
-				for (prefix in prefixed.prefixes) readPrefix(prefix.item);
-				if (prefixed.invocation != null) readInvocation(prefixed.invocation);
+			case Simple(simple):
+				_accessStage = access;
+				final invocation: Null<ShellInvocation> = switch simple.command {
+					case Invoked(invoked): invoked;
+					case Prefixed(prefixed):
+						readPrefix(prefixed.first.item);
+						for (prefix in prefixed.prefixes) readPrefix(prefix.item);
+						prefixed.invocation;
+				};
+				if (invocation != null) readInvocation(invocation);
 			case Compound(compound), Function({ body: compound }):
 				readBlock(compound.block);
+				_accessStage = access;
 				for (redirect in compound.redirects) switch redirect.item {
 					case Redirected(redirection): readRedirect(redirection);
 					case Heredoc(_): _redirect = null;
 				}
 		}
+		if (_commands != null && access != null) _commands.stages.push(access);
+		_accessStage = null;
 	}
 
 	private function readBlock(block: ShellBlock): Void {
 		switch block {
 			case Subshell(body):
+				final parent: Array<Int> = _scope;
+				_scope = childScope();
 				endStatement();
 				readList(body.body.first, body.body.rest);
 				endStatement();
+				_scope = parent;
 			case Group(body):
 				readList(body.first, body.rest);
 				endStatement();
@@ -208,7 +248,7 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 	private function readRedirect(redirect: ShellRedirection): Void {
 		// A targetless redirect stays pending at the next stage or statement boundary.
 		_redirect = (redirect.token: String) == '<';
-		if (redirect.target != null) readWord(redirect.target.word);
+		if (redirect.target != null) readWord(redirect.target.word, redirect);
 	}
 
 	private function addWord(word: String): Void {
@@ -222,9 +262,25 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 		_redirect = null;
 	}
 
-	private function readWord(word: ShellListWord): Void {
+	private function readWord(word: ShellListWord, ?redirect: ShellRedirection): Void {
+		_dynamicWord = false;
 		final text: Null<String> = readParts([word.first].concat(word.rest));
 		if (text != null) addWord(text);
+		final access: Null<ShellAccessStage> = _accessStage;
+		if (access == null) return;
+		final path: Null<String> = _dynamicWord ? null : text;
+		if (redirect == null) {
+			access.words.push(path);
+			return;
+		}
+		final token: String = (redirect.token: String).replace('\\\r\n', '').replace('\\\n', '');
+		switch token {
+			case '<':
+				access.inputs.push(path);
+			case '>', '>>', '>|', '&>', '&>>':
+				final descriptor: String = redirect.descriptor;
+				access.outputs.push({ path: path, stdout: token.startsWith('&') || descriptor == '' || descriptor == '1' });
+		}
 	}
 
 	private function readParts(parts: Array<ShellCommandWordPart>): Null<String> {
@@ -232,7 +288,9 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 		for (part in parts) {
 			final value: Null<String> = switch part {
 				case ContinuedLine: null;
-				case Incomplete(word): readIncomplete(word);
+				case Incomplete(word):
+					_dynamicWord = true;
+					readIncomplete(word);
 				case Part(value): readPart(value);
 			}
 			if (value != null) text = (text ?? '') + value;
@@ -251,12 +309,15 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 			case Quoted(AnsiC(_)):
 				final spelling: String = ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS);
 				'$$${spelling.substring(2, spelling.length - 1)}';
-			case Expanded(Arithmetic(_)): '';
+			case Expanded(Arithmetic(_)):
+				_dynamicWord = true;
+				'';
 			case Expanded(expansion):
 				final projected: Null<ShellExpansion> = projectExpansion(expansion);
 				projected == null ? '' : ShellWordWriter.writeShellWordPartNode(Expanded(projected), ShellWordFormat.WRITE_OPTIONS);
 			case Process(_):
-				addNested(ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS), 2, 1);
+				_dynamicWord = true;
+				readProcess(ShellWordWriter.writeShellWordPartNode(part, ShellWordFormat.WRITE_OPTIONS));
 				null;
 		};
 	}
@@ -274,6 +335,7 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 	}
 
 	private function projectExpansion(expansion: ShellExpansion): Null<ShellExpansion> {
+		_dynamicWord = true;
 		return switch expansion {
 			case Command(_):
 				addNested(ShellWordWriter.writeShellWordPartNode(Expanded(expansion), ShellWordFormat.WRITE_OPTIONS), 2, 1);
@@ -307,6 +369,7 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 				final value: Null<ShellExpansion> = projectExpansion(expansion);
 				if (value != null) projected.push(Expanded(value));
 			case DefaultParameter(parameter):
+				_dynamicWord = true;
 				projected.push(DefaultParameter(projectDoubleParameter(parameter)));
 			case _:
 				projected.push(part);
@@ -360,7 +423,7 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 	}
 
 	private function addNested(spelling: String, lead: Int, trail: Int): Void {
-		_stage.nested.push(spelling.substring(lead, Std.int(Math.max(lead, spelling.length - trail))));
+		_stage.nested.push(nestedBody(spelling, lead, trail));
 	}
 
 	private function endStage(): Void {
@@ -380,12 +443,41 @@ import anyparse.query.cli.gate.GatePaths.HookStage;
 		_pipeline = null;
 	}
 
+	private function childScope(): Array<Int> {
+		final commands: Null<ShellAccessCommands> = _commands;
+		return commands == null ? _scope : _scope.concat([++commands.nextScope]);
+	}
+
+	private function readProcess(spelling: String): Void {
+		final body: String = nestedBody(spelling, 2, 1);
+		_stage.nested.push(body);
+		switch _commands {
+			case null:
+			case commands:
+				final list: ShellList = try ShellListParser.parse(body) catch (_: ParseError) return;
+				final nested: GateAstReader = new GateAstReader(commands);
+				nested._scope = childScope();
+				nested.read(list);
+		}
+	}
+
 	public static function parse(source: String): Array<Array<HookStage>> {
 		return new GateAstReader().read(ShellListParser.parse(source));
 	}
 
+	/** The same projection with each parsed command and its file output targets retained for access auditing. */
+	public static function readCommands(source: String): Array<ShellAccessStage> {
+		final commands: Array<ShellAccessStage> = [];
+		new GateAstReader({ stages: commands, nextScope: 0 }).read(ShellListParser.parse(source));
+		return commands;
+	}
+
 	private static function writeIncomplete(word: ShellIncompleteWord): String {
 		return ShellListWriter.writeShellListWordNode({ first: Incomplete(word), rest: [] }, ShellWordFormat.WRITE_OPTIONS);
+	}
+
+	private static function nestedBody(spelling: String, lead: Int, trail: Int): String {
+		return spelling.substring(lead, Std.int(Math.max(lead, spelling.length - trail)));
 	}
 
 }
