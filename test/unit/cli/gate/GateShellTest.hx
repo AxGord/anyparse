@@ -134,7 +134,10 @@ package unit.cli.gate;
 	}
 
 	private function assertCases(cases: Array<{ final line: String; final parsed: Array<Array<HookStage>>; }>): Void {
-		for (entry in cases) Assert.same(entry.parsed, new GateShell(entry.line).parse(), entry.line);
+		for (entry in cases) {
+			Assert.same(entry.parsed, GateAstReader.parse(entry.line), entry.line);
+			Assert.same(entry.parsed, new GateShell(entry.line).parse(), entry.line);
+		}
 	}
 
 	private function stage(words: Array<String>, ?inputs: Array<String>, ?nested: Array<String>): HookStage {

@@ -1,5 +1,6 @@
 package unit.cli.gate;
 
+import anyparse.query.cli.gate.GateSearch.HookCommand;
 import anyparse.util.Compare;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -24,12 +25,12 @@ import sys.io.File;
 			final paths: GatePaths = new GatePaths('$root/project', []);
 			Assert.equals('$root/project', paths.root());
 			Assert.same(['$root/project'], paths.substituteAll(['$$PWD']));
-			paths.observe(['cd', 'work'], command('cd', ['work']));
-			paths.observe(['cd', 'nested'], command('cd', ['nested']));
-			paths.observe(['cd', '-P'], command('cd', ['-P']));
-			paths.observe(['cd', '$$UNKNOWN'], command('cd', ['$$UNKNOWN']));
-			paths.observe(['echo', '..'], command('echo', ['..']));
-			paths.observe(['cd'], command('cd', []));
+			paths.observe(stage("cd 'work'"), command('cd', ['work']));
+			paths.observe(stage('cd nested'), command('cd', ['nested']));
+			paths.observe(stage('cd -P'), command('cd', ['-P']));
+			paths.observe(stage('cd $$UNKNOWN'), command('cd', ['$$UNKNOWN']));
+			paths.observe(stage('echo ..'), command('echo', ['..']));
+			paths.observe(stage('cd'), command('cd', []));
 			Assert.same(
 				['$root/project/work/nested', '$root/project/work/nested', '$$PWDISH'],
 				paths.substituteAll(['$$PWD', '$${PWD}', '$$PWDISH'])
@@ -47,9 +48,9 @@ import sys.io.File;
 
 			for (target in ['missing', 'initial.hx']) {
 				final afterFailure: GatePaths = new GatePaths('$root/project', []);
-				afterFailure.observe(['cd', target], command('cd', [target]));
+				afterFailure.observe(stage('cd $target'), command('cd', [target]));
 				Assert.same(['$root/project'], afterFailure.substituteAll(['$$PWD']));
-				afterFailure.observe(['cd', 'work'], command('cd', ['work']));
+				afterFailure.observe(stage('cd work'), command('cd', ['work']));
 				Assert.equals('$root/project/work/earlier.hx', afterFailure.resolve('earlier.hx'));
 				Assert.same(['$root/project/work'], afterFailure.substituteAll(['$$PWD']));
 			}
@@ -61,28 +62,23 @@ import sys.io.File;
 		'M-GATE-PATHS-ASSIGNMENT-EMPTY', 'M-GATE-PATHS-SUB-NAME', 'M-GATE-PATHS-SUB-DEPTH', 'M-GATE-PATHS-SUB-WIDTH')
 	public function testVariablesAndLoopValues(): Void {
 		final paths: GatePaths = new GatePaths('/project', []);
-		paths.observe(['SRC=source', 'OUT=output', 'run', 'IGNORED=wrong'], null);
-		paths.observe(['SRC='], null);
-		paths.observe(['A=$$B', 'B=$$C', 'C=$$D', 'D=end'], null);
-		paths.observe(['for', 'ITEM', 'in', '$$SRC', '$${OUT}'], null);
-		paths.observe(['echo', 'ITEM', 'in', 'incorrect'], null);
-		paths.observe(['for', 'ITEM', 'over', 'incorrect'], null);
+		paths.observe(stage('SRC=source OUT=output run IGNORED=wrong'), null);
+		paths.observe(stage('SRC='), null);
+		paths.observe(stage('A=$$B B=$$C C=$$D D=end'), null);
+		paths.observe(stage('for ITEM in $$SRC $${OUT}; do :; done'), null);
+		paths.observe(stage('echo ITEM in incorrect'), null);
+		paths.observe(stage("'for' ITEM over incorrect"), null);
 		Assert.same(
 			['source', 'output', '$$IGNORED', '$$SRC_EXTRA', 'end'],
 			paths.substituteAll(['$$SRC', '$${OUT}', '$$IGNORED', '$$SRC_EXTRA', '$$A'])
 		);
 		Assert.same(['pre-source.hx', 'pre-output.hx'], paths.substituteAll(['pre-$${ITEM}.hx']));
-		paths.observe([
-			'FIRST=$$SECOND',
-			'SECOND=$$THIRD',
-			'THIRD=$$FOURTH',
-			'FOURTH=$$FIFTH',
-			'FIFTH=value'
-		], null);
+		paths.observe(stage('FIRST=$$SECOND SECOND=$$THIRD THIRD=$$FOURTH FOURTH=$$FIFTH FIFTH=value'), null);
 		Assert.same(['$$FIFTH'], paths.substituteAll(['$$FIRST']));
 		final home: String = #if nodejs js.node.Os.homedir() #else Sys.getEnv('HOME') ?? '' #end;
 		Assert.same(['~/plain', Path.join([home, '$$UNKNOWN'])], paths.substituteAll(['~/plain', '~/$$UNKNOWN']));
-		paths.observe(['for', 'MANY', 'in'].concat([ for (index in 0...2001) 'file-$index' ]), null);
+		final loopValues: String = [ for (index in 0...2001) 'file-$index' ].join(' ');
+		paths.observe(stage('for MANY in $loopValues; do :; done'), null);
 		final values: Array<String> = paths.substituteAll(['$$MANY']);
 		Assert.equals(2000, values.length);
 		Assert.equals('file-0', values[0]);
@@ -170,10 +166,10 @@ import sys.io.File;
 			Assert.equals('$root/outside/Target.hx', paths.resolve(link));
 			Assert.equals('$alias/*.hx', paths.resolve('$alias/*.hx'));
 			Assert.equals('$alias/*.hx', new GatePaths(alias, []).resolve('*.hx'));
-			paths.observe(['cd', 'alias'], command('cd', ['alias']));
+			paths.observe(stage('cd alias'), command('cd', ['alias']));
 			Assert.equals('$alias/*.hx', paths.resolve('*.hx'));
 			Assert.equals('$root/outside/Target.hx', paths.resolve('Target.hx'));
-			paths.observe(['cd', '$root/tree'], command('cd', ['$root/tree']));
+			paths.observe(stage('cd "$root/tree"'), command('cd', ['$root/tree']));
 			Assert.same(['$root/tree'], paths.substituteAll(['$$PWD']));
 		});
 		#else
@@ -295,6 +291,10 @@ import sys.io.File;
 			vcs: false,
 			gitGrep: false
 		};
+	}
+
+	private function stage(line: String): HookStage {
+		return GateAstReader.parse(line)[0][0];
 	}
 
 }

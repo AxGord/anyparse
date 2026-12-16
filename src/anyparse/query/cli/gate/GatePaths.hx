@@ -12,6 +12,11 @@ using Lambda;
 typedef GatePathSearch = { final excludeDirs: Array<String>; final hidden: Bool; };
 
 /**
+ * The words, file inputs and nested command sources projected for one pipeline stage.
+ */
+typedef HookStage = { final words: Array<String>; final inputs: Array<String>; final nested: Array<String>; };
+
+/**
  * The one answer to "what does a shell command path mean to the read gate?"
  * Keeps the observed working directories and variables for one command analysis.
  */
@@ -44,7 +49,8 @@ typedef GatePathSearch = { final excludeDirs: Array<String>; final hidden: Bool;
 
 	public function root(): String return _roots[0] ?? _cwd;
 
-	public function observe(words: Array<String>, command: Null<HookCommand>): Void {
+	public function observe(stage: HookStage, command: Null<HookCommand>): Void {
+		final words: Array<String> = stage.words;
 		if (words[0] == 'for' && words[2] == 'in')
 			_vars[words[1]] = substituteAll(words.slice(FOR_VALUES_START));
 		else

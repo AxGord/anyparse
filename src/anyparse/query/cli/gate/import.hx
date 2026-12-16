@@ -1,2 +1,2 @@
-import anyparse.query.cli.gate.GateShell.HookCommand;
+import anyparse.query.cli.gate.GateSearch.HookCommand;
 import haxe.io.Path;

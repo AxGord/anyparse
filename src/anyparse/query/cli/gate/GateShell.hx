@@ -1,20 +1,6 @@
 package anyparse.query.cli.gate;
 
-/**
- * The evidence retained for one pipeline stage.
- */
-typedef HookStage = { final words: Array<String>; final inputs: Array<String>; final nested: Array<String>; };
-
-/**
- * The command name, arguments and classification retained for the hook.
- */
-typedef HookCommand = {
-	final head: String;
-	final args: Array<String>;
-	final rtkRead: Bool;
-	final vcs: Bool;
-	final gitGrep: Bool;
-};
+import anyparse.query.cli.gate.GatePaths.HookStage;
 
 private enum HookRedirect {
 	Input;

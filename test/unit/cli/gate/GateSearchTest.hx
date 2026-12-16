@@ -172,7 +172,7 @@ import anyparse.query.cli.gate.GateSearch;
 			Assert.same({ files: [output], broad: false }, GateSearch.searchReach(taskOutput, '.output', withoutScratch, false));
 			Assert.same({ files: [], broad: false }, GateSearch.searchReach(taskOutput, '.output', paths, false));
 
-			paths.observe(['TARGET=src/Keep.hx'], null);
+			paths.observe(GateAstReader.parse('TARGET=src/Keep.hx')[0][0], null);
 			final variable: GateSearchSpec = parse('grep', ['x', '$$TARGET']);
 			Assert.same(['$cwd/src/Keep.hx'], GateSearch.searchReach(variable, '.hx', paths, false).files);
 		});
@@ -249,7 +249,7 @@ import anyparse.query.cli.gate.GateSearch;
 	}
 
 	private function grepLine(line: String): GateSearchSpec {
-		final words: Array<String> = new GateShell(line).parse()[0][0].words;
+		final words: Array<String> = GateAstReader.parse(line)[0][0].words;
 		return parse(words[0], words.slice(1));
 	}
 

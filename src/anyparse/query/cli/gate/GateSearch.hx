@@ -35,6 +35,17 @@ enum GateFinding {
 }
 
 /**
+ * The gate invocation and its wrapper and version-control context.
+ */
+typedef HookCommand = {
+	final head: String;
+	final args: Array<String>;
+	final rtkRead: Bool;
+	final vcs: Bool;
+	final gitGrep: Bool;
+};
+
+/**
  * The one answer to "which source or project JSON files can a grep-family command reach?"
  * Interprets command arguments after shell tokenization and resolves paths through GatePaths.
  */

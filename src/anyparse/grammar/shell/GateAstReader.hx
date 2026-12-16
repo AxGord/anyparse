@@ -8,7 +8,7 @@ import anyparse.grammar.shell.ShellIncompleteWord;
 import anyparse.grammar.shell.ShellLoopBody;
 import anyparse.grammar.shell.ShellPrefixItem;
 import anyparse.grammar.shell.ShellWordPart;
-import anyparse.query.cli.gate.GateShell.HookStage;
+import anyparse.query.cli.gate.GatePaths.HookStage;
 
 /**
  * The one answer to "how does the generated shell AST become gate stages and nested command spellings?"
