@@ -9,6 +9,7 @@ import anyparse.query.ArmTypePath;
 import anyparse.query.LexicalRegions;
 import anyparse.util.Compare;
 import devkit.Args;
+import devkit.AutoKiller.AutoKillerReader;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Excerpt;
@@ -481,12 +482,13 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 	 * patched file) and diffed into `<name>.patch`. Answers each arm's target, or why it could not be rendered.
 	 */
 	public static function render(
-		job: ArmJob, cuts: Map<String, ArmCut>, gen: String, workroot: String, cores: Int
+		job: ArmJob, cuts: Map<String, ArmCut>, gen: String, workroot: String, cores: Int, ?selectors: Map<String, String>
 	): Null<Map<String, ArmTarget>> {
 		final targets: Map<String, ArmTarget> = [];
 		for (name in job.names) switch cuts[name] {
 			case Find(type, method, kind, payload):
 				final t: ArmTarget = target(job.base, name, type, method, kind, gen);
+				t.selector = selectors?.get(name) ?? t.selector;
 				targets[name] = t;
 				if (t.failure == null) File.saveContent(Path.join([workroot, '$name.payload']), payload);
 			case Force(type, method, kind, _):
@@ -544,6 +546,12 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 			return null;
 		}
 		return bins;
+	}
+
+	/** The automatic killer names and exact fixture identities from a compiled pin listing. */
+	public static function autoPins(listing: String): Map<String, Array<String>> {
+		final pins: PinTables = pinTables(listing);
+		return [ for (name => fixtures in pins.tests) if (AutoKillerReader.isAuto(name)) name => fixtures.split(',') ];
 	}
 
 	/** What a batch run printed, as its log keeps it. */

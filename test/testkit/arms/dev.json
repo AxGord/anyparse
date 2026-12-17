@@ -6204,8 +6204,8 @@
 			"name": "M-AUTO-SURVIVOR-PASSES",
 			"type": "dev.MutationAuto",
 			"method": "report",
-			"find": "if (fails(verdict)) failing++;",
-			"replace": "if (false) failing++;",
+			"find": "if (fails(verdict) && !(controlMutants ?? []).contains(o.mutant)) failing++;",
+			"replace": "if (false && !(controlMutants ?? []).contains(o.mutant)) failing++;",
 			"note": "a survivor no test kills and no ledger record accepts leaves the run green"
 		},
 		{
@@ -6541,6 +6541,86 @@
 			"find": "final path: String = destination(log);",
 			"replace": "final path: String = log + SUFFIX;",
 			"note": "Reusing the fixture report destination without clearing it exposes the previous run when a slice has no report."
+		},
+		{
+			"name": "M-AUTO-PIN-WRONG-FIXTURE",
+			"type": "dev.MutationAuto",
+			"method": "unprovedPins",
+			"find": "!killed.contains(fixture)",
+			"replace": "!killed.exists(name -> name.contains(fixture))",
+			"note": "A longer failing fixture name can discharge the pin."
+		},
+		{
+			"name": "M-AUTO-PIN-EMPTY-PASSES",
+			"type": "dev.MutationAuto",
+			"method": "report",
+			"find": "failing + missing.length > 0",
+			"replace": "failing > 0",
+			"note": "A control pin with zero runnable mutants leaves a passing report."
+		},
+		{
+			"name": "M-AUTO-PIN-NONKILL",
+			"type": "dev.MutationAuto",
+			"method": "unprovedPins",
+			"find": "o.member == member && o.verdict == KILLED",
+			"replace": "o.member == member",
+			"note": "An equivalent mutant is credited as a kill."
+		},
+		{
+			"name": "M-AUTO-PIN-CHANGED-LINES-ONLY",
+			"type": "dev.MutantOperators",
+			"method": "planOf",
+			"find": "AutoControlPlan.add(plan, pinned,",
+			"replace": "AutoControlPlan.add(plan, [],",
+			"note": "The automatic pin loses the sites outside the ordinary range."
+		},
+		{
+			"name": "M-GATE-AUTO-PIN-HAND-ARM",
+			"type": "dev.GateArms",
+			"method": "killersOf",
+			"find": "!AutoKillerReader.isAuto(arm)",
+			"replace": "AutoKillerReader.isAuto(arm)",
+			"note": "Selecting a mixed pin drops its hand arm."
+		},
+		{
+			"name": "M-AUTO-PIN-IGNORE-RECORDED-EVIDENCE",
+			"type": "dev.MutationAuto",
+			"method": "tracked",
+			"find": "ran.failedFixtures ?? []",
+			"replace": "[]",
+			"note": "The composed run drops the identities recorded by its test runner."
+		},
+		{
+			"name": "M-AUTO-PIN-EMPTY-PLAN-PASSES",
+			"type": "dev.MutationAuto",
+			"method": "planned",
+			"find": "return missing.length == 0 ? 0 : 1;",
+			"replace": "return 0;",
+			"note": "The automatic command accepts a named fixture without a runnable target."
+		},
+		{
+			"name": "M-CHECK-FIXTURE-EVIDENCE-ALWAYS",
+			"type": "dev.MutationCheck",
+			"method": "report",
+			"find": "job.fixtureEvidence == true",
+			"replace": "true",
+			"note": "Jobs that did not request fixture identities also collect them."
+		},
+		{
+			"name": "M-SHARD-EXACT-TEST-USES-SUBSTRING",
+			"type": "dev.ShardFilter",
+			"method": "selected",
+			"find": "token.exact == true ? identity == test : identity.indexOf(test) >= 0",
+			"replace": "identity.indexOf(test) >= 0",
+			"note": "An exact test filter also selects longer fixture identities."
+		},
+		{
+			"name": "M-AUTO-PIN-JOINS-PROOF-FIXTURES",
+			"type": "dev.MutationAuto",
+			"method": "placeTracks",
+			"find": "ShardFilter.exactTest(fixture)",
+			"replace": "fixtures.map(ShardFilter.exactTest).join(',')",
+			"note": "Automatic proof runs share a suite completion boundary with every named fixture."
 		}
 	]
 }

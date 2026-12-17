@@ -9,6 +9,7 @@ import dev.BaselineWriter;
 import dev.BranchWatch;
 import dev.FrozenSnapshot;
 import dev.FrozenTree;
+import dev.GateArms;
 import dev.Probe;
 import dev.SliceGate;
 import devkit.Branches;
@@ -866,6 +867,14 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 			Assert.same([], empty?.excerpt);
 			Assert.isTrue(File.getContent(log).contains('held=[]'));
 		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-AUTO-PIN-HAND-ARM')
+	public function testAMixedControlPinStillSelectsItsHandArm(): Void {
+		final listing: Array<String> = ['unit.ScoreTest#testScore :: control :: auto:pkg.Score.value,M-SCORE,,M-SCORE'];
+		Assert.same(['M-SCORE'], GateArms.killersOf(listing, [{ module: 'unit.ScoreTest', members: ['testScore'] }]));
+		Assert.same(['unit.ScoreTest.testScore'], dev.MutationArm.autoPins(listing.join('\n'))['auto:pkg.Score.value']);
 	}
 
 	/**

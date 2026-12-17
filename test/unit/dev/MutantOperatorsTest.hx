@@ -12,6 +12,7 @@ import anyparse.util.Compare;
 import dev.MutantOperators;
 import dev.MutationArm;
 import dev.MutationReach;
+import devkit.AutoKiller;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -407,6 +408,41 @@ using Lambda;
 				], absent(plan.mutants));
 			}
 		});
+	}
+
+	@:pin('control')
+	@:killer('M-AUTO-PIN-CHANGED-LINES-ONLY')
+	public function testAnAutoPinPlansTheUnchangedLinesOfItsMemberAlongsideTheOrdinaryRange(): Void {
+		final controls: Array<AutoKiller> = [
+			for (name in [
+				'auto:pkg.A.f',
+				'auto:pkg.A.absent',
+				'auto:pkg.Missing.f',
+				'auto:pkg.Helper.f',
+				'auto:pkg.Malformed.f'
+			]) {
+				AutoKillerReader.parse(name) ?? throw new haxe.Exception('the pin target did not parse');
+			}
+		];
+		final tip: Map<String, String> = [
+			'src/pkg/A.hx' => RANGE_TIP,
+			'test/pkg/Helper.hx' => 'package pkg; class Helper { public static function f(): Int return 2; }',
+			'src/pkg/Malformed.hx' => 'package pkg; class Malformed {'
+		];
+		withCommits(
+			['src/pkg/A.hx' => RANGE_BASE],
+			tip, RANGE_REPORT, (repo, hxq) -> switch MutantOperators.planOf(repo, hxq, 'HEAD~1', 'HEAD', controls) {
+				case Left(why): Assert.fail(why);
+				case Right(plan):
+					Assert.isTrue(plan.mutants.length > 0);
+					Assert.same(['ExprStmt:0 delete-statement'], sites(plan.controlMutants));
+					Assert.equals('foo(a);', plan.controlMutants[0].find.trim());
+					Assert.isTrue(plan.unmapped.exists(row -> row.startsWith('pkg.A.absent\tdeclared 0 times')));
+					Assert.isTrue(plan.unmapped.contains('pkg.Missing.f\tno composable source at the tip'));
+					Assert.isTrue(plan.unmapped.contains('pkg.Helper.f\tno composable source at the tip'));
+					Assert.isTrue(plan.unmapped.contains('pkg.Malformed.f\tno composable source at the tip'));
+			}
+		);
 	}
 
 	/** `lines` as the body of the class `A` of the module `pkg.A`, which starts on line 4. */

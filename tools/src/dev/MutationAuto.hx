@@ -13,6 +13,7 @@ import dev.MutationArm.SchemaPlan;
 import dev.MutationCheck.CheckOutcome;
 import dev.MutationCheck.TrackVerdict;
 import dev.MutationReach.MemberReach;
+import devkit.AutoKiller;
 import devkit.Cmd.cmd;
 import devkit.Result;
 import devkit.TmpLifecycle;
@@ -46,6 +47,7 @@ typedef AutoOutcome = {
 	final mutant: Mutant;
 	final verdict: String;
 	final detail: String;
+	final ?failedFixtures: Array<String>;
 }
 
 /** A run's report: its lines and the status it answers. */
@@ -53,6 +55,16 @@ typedef AutoReport = { final lines: Array<String>; final status: Int; }
 
 /** One phase of a run: its name, its wall in seconds and the threads it holds while it runs. */
 typedef AutoPhase = { final name: String; final seconds: Float; final threads: Int; }
+
+/** A generated mutant and the tracks that can supply its verdicts. */
+typedef AutoTrack = {
+	final name: String;
+	final mutant: Mutant;
+	final copy: Null<Int>;
+	final range: Bool;
+	var decided: Null<AutoOutcome>;
+	final proofs: Array<{ name: String, fixture: String }>;
+}
 
 /** One `--auto` run: the repository, the two commits, the work directory and what the run was asked. */
 private typedef AutoJob = {
@@ -161,7 +173,10 @@ private typedef AutoJob = {
 	 * operator, the totals, and each phase's wall with the thread-seconds they held. A survivor `ledger` does not accept
 	 * and an error fail it.
 	 */
-	public static function report(outcomes: Array<AutoOutcome>, ledger: Array<MutantEntry>, phases: Array<AutoPhase>): AutoReport {
+	public static function report(
+		outcomes: Array<AutoOutcome>, ledger: Array<MutantEntry>, phases: Array<AutoPhase>, ?controlMutants: Array<Mutant>,
+		?pins: Map<String, Array<String>>, ?proofs: Array<AutoOutcome>
+	): AutoReport {
 		final lines: Array<String> = [];
 		final members: Array<String> = [];
 		for (o in outcomes) members.pushUnique(o.member);
@@ -176,7 +191,7 @@ private typedef AutoJob = {
 					? ACCEPTED : o.verdict;
 				counts[verdict] = (counts[verdict] ?? 0) + 1;
 				totals[verdict] = (totals[verdict] ?? 0) + 1;
-				if (fails(verdict)) failing++;
+				if (fails(verdict) && !(controlMutants ?? []).contains(o.mutant)) failing++;
 				if (verdict != KILLED && verdict != EQUIVALENT)
 					rows.push(
 						'  ${verdict.rpad(' ', VERDICT_WIDTH)} ${o.mutant.mutator.rpad(' ', OPERATOR_WIDTH)} line ${o.mutant.line}  '
@@ -207,7 +222,8 @@ private typedef AutoJob = {
 			+ phases.map(p -> '${p.name} ${Math.round(p.seconds)}s').join(', ')
 			+ '), thread-seconds ${Math.round(held)}'
 		);
-		return { lines: lines, status: failing > 0 ? 1 : 0 };
+		final missing: Array<String> = pins == null ? [] : unprovedPins(pins, proofs ?? outcomes);
+		return { lines: lines.concat(missing), status: failing + missing.length > 0 ? 1 : 0 };
 	}
 
 	/**
@@ -232,27 +248,70 @@ private typedef AutoJob = {
 	 * The outcome of a mutant submitted to the check: its verdict, or NO-VERDICT
 	 * when the check gave it none, so a refused check never reads as a green run.
 	 */
-	public static function tracked(mutant: Mutant, ran: Null<TrackVerdict>): AutoOutcome {
-		return ran == null ? outcome(mutant, NO_VERDICT, 'the check gave it no verdict') : outcome(mutant, ran.verdict, ran.detail);
+	public static function tracked(mutant: Mutant, ran: Null<TrackVerdict>, ?fixture: String): AutoOutcome {
+		return ran == null ? outcome(mutant, NO_VERDICT, 'the check gave it no verdict') : {
+			member: memberOf(mutant),
+			mutant: mutant,
+			verdict: ran.verdict,
+			detail: ran.detail,
+			failedFixtures: (ran.failedFixtures ?? []).filter(failed -> fixture == null || failed == fixture)
+		};
+	}
+
+	/** A pin is proved by the result row of its own fixture on a runnable mutant of its member. */
+	public static function unprovedPins(pins: Map<String, Array<String>>, outcomes: Array<AutoOutcome>): Array<String> {
+		final missing: Array<String> = [];
+		for (member => fixtures in pins) {
+			final killed: Array<String> = [
+				for (o in outcomes) if (o.member == member && o.verdict == KILLED) for (fixture in o.failedFixtures ?? []) fixture
+			];
+			for (fixture in fixtures) if (!killed.contains(fixture))
+				missing.push('auto control $fixture: auto:$member killed no runnable non-equivalent mutant');
+		}
+		missing.sort(Compare.compareString);
+		return missing;
 	}
 
 	/** The plan of the job's range, its reach map, then the run. */
 	private static function planned(job: AutoJob, started: Float): Int {
-		final plan: MutantPlan = switch MutantOperators.planOf(job.repo, Path.join([job.repo, 'bin/hxq']), job.base, job.tip) {
+		final listing: Result = cmd('node ${job.bins.test} --list-pins').at(job.repo).run();
+		if (!listing.ok) return refuse('cannot list compiled control pins: ${MutationSlot.oneLine(listing.err + listing.failure)}');
+		final byName: Map<String, Array<String>> = MutationArm.autoPins(listing.out);
+		final pins: Map<String, Array<String>> = [];
+		final controls: Array<AutoKiller> = [];
+		for (name => fixtures in byName) {
+			final target: Null<AutoKiller> = try AutoKillerReader.parse(name) catch (exception: Exception) null;
+			if (target == null) return refuse('malformed automatic killer "$name" in the compiled pin listing');
+			controls.push(target);
+			pins['${target.type}.${target.member}'] = fixtures;
+		}
+		final plan: MutantPlan = switch MutantOperators.planOf(job.repo, Path.join([job.repo, 'bin/hxq']), job.base, job.tip, controls) {
 			case Left(why): return refuse(why);
 			case Right(made): made;
 		};
 		job.phases.push({ name: 'plan', seconds: Sys.time() - started, threads: 1 });
-		Sys.println('auto-mutants of ${job.range}: ${plan.mutants.length} mutant(s), ${plan.unmapped.length} member(s) unmapped');
-		if (plan.mutants.length == 0) return 0;
+		final count: Int = plan.mutants.length + plan.controlMutants.length;
+		Sys.println('auto-mutants of ${job.range}: $count mutant(s), ${plan.unmapped.length} member(s) unmapped');
+		if (count == 0) {
+			final missing: Array<String> = unprovedPins(pins, []);
+			for (line in missing) Sys.println(line);
+			return missing.length == 0 ? 0 : 1;
+		}
 		final reaching: Float = Sys.time();
-		final map: Null<String> = MutationReach.recorded(job.repo, job.tip, job.base, null);
-		if (map == null) return refuse('no reach map of ${job.tip} against ${job.base}');
-		job.phases.push({ name: 'reach', seconds: Sys.time() - reaching, threads: MutationReach.shards() });
-		return execute(job, plan.mutants, MutationReach.readMap(map));
+		final reach: Map<String, MemberReach> = [];
+		if (plan.mutants.length > 0) {
+			final map: Null<String> = MutationReach.recorded(job.repo, job.tip, job.base, null);
+			if (map == null) return refuse('no reach map of ${job.tip} against ${job.base}');
+			job.phases.push({ name: 'reach', seconds: Sys.time() - reaching, threads: MutationReach.shards() });
+			for (member => reached in MutationReach.readMap(map)) reach[member] = reached;
+		}
+		return execute(job, plan, reach, pins);
 	}
 
-	private static function execute(job: AutoJob, mutants: Array<Mutant>, reach: Map<String, MemberReach>): Int {
+	private static function execute(
+		job: AutoJob, planned: MutantPlan, reach: Map<String, MemberReach>, pins: Map<String, Array<String>>
+	): Int {
+		final mutants: Array<Mutant> = planned.mutants.concat(planned.controlMutants);
 		final rendering: Float = Sys.time();
 		final gen: String = Path.join([job.workroot, 'gen']);
 		final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet $gen ${job.tip}').run();
@@ -276,7 +335,11 @@ private typedef AutoJob = {
 			applyOnly: false,
 			base: job.tip
 		};
-		final targets: Null<Map<String, ArmTarget>> = MutationArm.render(arm, cuts, gen, job.workroot, cores);
+		final selectors: Map<String, String> = [ for (i => name in names) {
+			final mutant: Mutant = mutants[i];
+			if (pins.exists(memberOf(mutant))) name => AutoKillerReader.selectorOf(mutant.address.type, mutant.address.member);
+		} ];
+		final targets: Null<Map<String, ArmTarget>> = MutationArm.render(arm, cuts, gen, job.workroot, cores, selectors);
 		if (targets == null) return 2;
 		final rendered: Array<String> = MutationArm.splitRendered(names, cuts, targets).rendered;
 		final ledger: Array<MutantEntry> = MutantLedger.read(gen);
@@ -294,27 +357,25 @@ private typedef AutoJob = {
 		if (!built) return refuse('the composed build failed: see $dir');
 		final output: String = File.getContent(Path.join([dir, 'test.js']));
 		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])));
-		final decided: Map<String, AutoOutcome> = [];
-		final lines: Array<String> = [];
-		for (i => name in names) {
+		final tracks: Array<AutoTrack> = [ for (i => name in names) {
 			final mutant: Mutant = mutants[i];
 			final target: Null<ArmTarget> = targets[name];
 			final identity: Null<Int> = identities['${target?.file}\t${target?.selector}'];
-			final early: Null<AutoOutcome> = unrun(mutant, target, ids[name], identity, output);
-			if (early != null)
-				decided[name] = early;
-			else switch placeOf(reach[memberOf(mutant)]) {
-				case Track(filter, killers):
-					lines.push(manifestLine(name, Path.join([job.workroot, '$name.patch']), filter, killers));
-				case Unreached:
-					decided[name] = outcome(mutant, SURVIVED, 'no test reaches its member');
-				case Unrun(why):
-					decided[name] = outcome(mutant, NOT_RUN, why);
-			}
-		}
+			final id: Null<Int> = ids[name];
+			{
+				name: name,
+				mutant: mutant,
+				copy: id,
+				range: i < planned.mutants.length,
+				decided: unrun(mutant, target, id, identity, output),
+				proofs: []
+			};
+		} ];
+		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, reach, pins);
 		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines);
-		final outcomes: Array<AutoOutcome> = [ for (i => name in names) decided[name] ?? tracked(mutants[i], checked?.verdicts[name]) ];
-		final report: AutoReport = report(outcomes, ledger, job.phases);
+		final proofs: Array<AutoOutcome> = [];
+		final outcomes: Array<AutoOutcome> = outcomesOf(tracks, checked?.verdicts ?? [], proofs);
+		final report: AutoReport = report(outcomes, ledger, job.phases, planned.controlMutants, pins, proofs);
 		for (line in report.lines) Sys.println(line);
 		return report.status;
 	}
@@ -331,6 +392,7 @@ private typedef AutoJob = {
 			buildOnly: false,
 			killerFirst: true,
 			schema: dir,
+			fixtureEvidence: true,
 			base: job.tip
 		}, job.slotExecutable);
 		job.phases.push({ name: 'runs', seconds: Sys.time() - checking, threads: checked.slots });
@@ -404,6 +466,56 @@ private typedef AutoJob = {
 	private static function refuse(why: String): Int {
 		Sys.stderr().writeString('dev mutation-arm --auto: $why\n');
 		return 2;
+	}
+
+	private static function placeTracks(
+		workroot: String, dir: String, tracks: Array<AutoTrack>, reach: Map<String, MemberReach>, pins: Map<String, Array<String>>
+	): Array<String> {
+		final lines: Array<String> = [];
+		final proofCopies: Array<String> = [];
+		final proofNames: Array<String> = [];
+		for (track in tracks) if (track.decided == null) {
+			final id: Null<Int> = track.copy;
+			final member: String = memberOf(track.mutant);
+			final patch: String = Path.join([workroot, '${track.name}.patch']);
+			final fixtures: Array<String> = pins[member] ?? [];
+			for (i => fixture in fixtures) {
+				final name: String = '${track.name}.proof.$i';
+				// A proof has no killer-first phase or fallback. Its only filter selects the pinned fixture.
+				lines.push(manifestLine(name, patch, ShardFilter.exactTest(fixture), ''));
+				proofCopies.push('$name $id');
+				proofNames.push(name);
+				track.proofs.push({ name: name, fixture: fixture });
+			}
+			if (!track.range) continue;
+			switch placeOf(reach[member]) {
+				case Track(filter, killers):
+					lines.push(manifestLine(track.name, patch, filter, killers));
+				case Unreached:
+					track.decided = outcome(track.mutant, SURVIVED, 'no test reaches its member');
+				case Unrun(why):
+					track.decided = outcome(track.mutant, NOT_RUN, why);
+			}
+		}
+		// Independent proof tracks switch the same compiled copy as their range track.
+		if (proofNames.length > 0) for (file => entries in ['map' => proofCopies, 'candidates' => proofNames]) {
+			final path: String = Path.join([dir, file]);
+			File.saveContent(path, File.getContent(path) + entries.join('\n') + '\n');
+		}
+		return lines;
+	}
+
+	private static function outcomesOf(
+		tracks: Array<AutoTrack>, verdicts: Map<String, TrackVerdict>, proofs: Array<AutoOutcome>
+	): Array<AutoOutcome> {
+		return [ for (track in tracks) {
+			final mutant: Mutant = track.mutant;
+			final isolated: Array<AutoOutcome> = track.proofs.map(proof -> tracked(mutant, verdicts[proof.name], proof.fixture));
+			for (proof in isolated) proofs.push(proof);
+			// Count a control-only mutant once, preferring a completed kill.
+			final single: Null<AutoOutcome> = track.range ? null : isolated.find(o -> o.verdict == KILLED) ?? isolated[0];
+			track.decided ?? single ?? tracked(mutant, verdicts[track.name]);
+		} ];
 	}
 
 }

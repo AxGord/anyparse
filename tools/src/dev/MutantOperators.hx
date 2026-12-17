@@ -24,6 +24,7 @@ import dev.ArmRegistry.ArmRegistryError;
 import dev.MutantSite.MutantAddress;
 import dev.MutationArm.ArmCut;
 import dev.MutationReach.ReachPlan;
+import devkit.AutoKiller;
 import devkit.Command;
 import devkit.Result;
 import haxe.ds.Either;
@@ -56,6 +57,9 @@ typedef Mutant = {
 typedef MutantPlan = {
 
 	final mutants: Array<Mutant>;
+
+	/** Additional whole-member mutants that can satisfy pins. */
+	final controlMutants: Array<Mutant>;
 
 	/** `<member>\t<reason>` per member left out. */
 	final unmapped: Array<String>;
@@ -146,6 +150,55 @@ private typedef OperatorKinds = {
 	final nullables: Array<String>;
 
 };
+
+/** Resolves pin targets at the tip and plans the additional cuts enabled by each whole member. */
+@:nullSafety(Strict) private class AutoControlPlan {
+
+	public static function filesOf(
+		controls: Array<AutoKiller>, after: Map<String, Null<String>>, read: String -> Null<String>
+	): Map<String, Null<String>> {
+		return [
+			for (control in controls)
+				(control.type: String) => MutationArm.fileWith(control.type, candidate -> {
+					final text: Null<String> = after[candidate] ?? read(candidate);
+					after[candidate] = text;
+					return text != null;
+				})
+		];
+	}
+
+	public static function add(
+		plan: MutantPlan, controls: Array<AutoKiller>, files: Map<String, Null<String>>, after: Map<String, Null<String>>,
+		trees: Map<String, Null<QueryNode>>, built: Array<String>, typing: () -> Map<String, TypedSource>
+	): Void {
+		var typed: Null<Map<String, TypedSource>> = null;
+		final regular: Map<String, Bool> = [
+			for (mutant in plan.mutants) '${MutantSite.spell(mutant.address)}\t${mutant.mutator}' => true
+		];
+		for (control in controls) {
+			final type: String = control.type;
+			final member: String = control.member;
+			final file: String = files[type] ?? '';
+			final source: Null<String> = after[file];
+			final tree: Null<QueryNode> = trees[file];
+			if (source == null || tree == null || !MutationArm.composable(file, built)) {
+				plan.unmapped.push('$type.$member\tno composable source at the tip');
+				continue;
+			}
+			final whole: LintRange = [{ from: 1, to: new LineIndex(source).lineColAt(source.length).line }];
+			final selector: String = AutoKillerReader.selectorOf(type, member);
+			typed ??= typing();
+			switch MutantOperators.ofMethod(type, member, source, tree, whole, typed[file], selector) {
+				case Left(why):
+					plan.unmapped.push('$type.$member\t$why');
+				case Right(made):
+					for (mutant in made) if (!regular.exists('${MutantSite.spell(mutant.address)}\t${mutant.mutator}'))
+						plan.controlMutants.push(mutant);
+			}
+		}
+	}
+
+}
 
 /**
  * The generated mutants of a slice: the one answer to "which mutants do the typed operators make on the changed lines of a
@@ -376,11 +429,11 @@ private typedef OperatorKinds = {
 	 * declared exactly once: a site needs one.
 	 */
 	public static function ofMethod(
-		type: String, method: String, source: String, root: QueryNode, windows: LintRange, ?typed: TypedSource
+		type: String, method: String, source: String, root: QueryNode, windows: LintRange, ?typed: TypedSource, ?selector: String
 	): Either<String, Array<Mutant>> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final found: Array<QueryNode> = Engine.select(
-			root, Selector.parse(ArmTypePath.select(type, '$METHOD_KIND:$method')), plugin.selectKindEquivalence()
+			root, Selector.parse(selector ?? ArmTypePath.select(type, '$METHOD_KIND:$method')), plugin.selectKindEquivalence()
 		);
 		if (found.length != 1) return Left('declared ${found.length} times: a mutant site needs the method declared once');
 		final member: QueryNode = found[0];
@@ -436,13 +489,17 @@ private typedef OperatorKinds = {
 	 * `hxq changed` run as `hxq` (`ChangedMembers.of`) and planned as `MutationReach.plan` plans a recording; Left names a report
 	 * that failed.
 	 */
-	public static function planOf(repo: String, hxq: String, base: String, tip: String): Either<String, MutantPlan> {
+	public static function planOf(
+		repo: String, hxq: String, base: String, tip: String, ?controls: Array<AutoKiller>
+	): Either<String, MutantPlan> {
 		final files: Array<String> = changedFiles(repo, base, tip).filter(f -> f.endsWith('.hx'));
 		final shown: Array<String> = [ for (file in files) for (arg in ['--diff', file]) arg ];
 		final report: Result = Command.of(['sh', hxq, 'changed', '$base..$tip'].concat(shown)).at(repo).run();
 		if (!report.ok) return Left('hxq changed $base..$tip failed: ${MutationSlot.oneLine(report.err + report.failure)}');
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final after: Map<String, Null<String>> = [ for (file in files) file => blob(repo, tip, file) ];
+		final pinned: Array<AutoKiller> = controls ?? [];
+		final controlFiles: Map<String, Null<String>> = AutoControlPlan.filesOf(pinned, after, file -> blob(repo, tip, file));
 		final trees: Map<String, Null<QueryNode>> = [];
 		for (file => text in after) trees[file] = text == null ? null : ParseGate.parseOrNull(plugin, text);
 		final built: Array<String> = [ for (file => tree in trees) {
@@ -450,7 +507,7 @@ private typedef OperatorKinds = {
 			if (tree != null && text != null && Meta.find(tree, plugin.metaShape(), text).exists(h -> h.annotation == BUILD_META)) file;
 		} ];
 		final reach: ReachPlan = MutationReach.plan(ChangedMembers.of(report.out), file -> after[file], built);
-		final plan: MutantPlan = { mutants: [], unmapped: reach.unmapped.copy() };
+		final plan: MutantPlan = { mutants: [], controlMutants: [], unmapped: reach.unmapped.copy() };
 		final windows: Map<String, LintRange> = [];
 		var typed: Null<Map<String, TypedSource>> = null;
 		for (target in reach.targets) {
@@ -469,6 +526,7 @@ private typedef OperatorKinds = {
 					for (mutant in made) plan.mutants.push(mutant);
 			}
 		}
+		AutoControlPlan.add(plan, pinned, controlFiles, after, trees, built, () -> typed ?? typedAt(repo, after));
 		return Right(plan);
 	}
 

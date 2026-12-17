@@ -6,6 +6,7 @@ import anyparse.query.format.json.CodeGraphJson;
 import anyparse.query.format.json.CodeGraphJsonParser;
 import dev.ArmRegistry.ArmRecord;
 import dev.GateExcerpt.ArmRow;
+import devkit.AutoKiller.AutoKillerReader;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Lease;
@@ -230,7 +231,8 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
 			final fields: Array<String> = line.split(' :: ');
 			final pin: Array<String> = fields[0].split('#');
 			if (fields.length < 3 || !touches.exists(t -> t.module == pin[0] && reaches(t, pin[1]))) continue;
-			for (arm in fields[2].split(',').map(StringTools.trim)) if (arm != '' && !killers.contains(arm)) killers.push(arm);
+			for (arm in fields[2].split(',').map(StringTools.trim))
+				if (arm != '' && !AutoKillerReader.isAuto(arm) && !killers.contains(arm)) killers.push(arm);
 		}
 		return killers;
 	}
@@ -337,7 +339,8 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
 		final plan: Null<String> = lines.find(line -> line.startsWith('auto-mutants of '));
 		final note: String = [tally ?? plan, time].filter(line -> line != null).join(' — ');
 		gate.summary.excerpt([ for (line in [tally, time, equivalent]) if (line != null) line ?? '' ]);
-		if (!run.ok) return Failed('$file — ${tally ?? GateTree.quote(run)}');
+		final unproved: Null<String> = lines.find(line -> line.startsWith('auto control '));
+		if (!run.ok) return Failed('$file — ${unproved ?? tally ?? GateTree.quote(run)}');
 		gate.summary.detail(note);
 		return Passed;
 	}

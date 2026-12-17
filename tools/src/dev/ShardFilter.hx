@@ -9,8 +9,10 @@ typedef ShardToken = {
 	part: Int,
 	parts: Int,
 
-	/** A `test:` token's substring of `<fq.Class>.<method>`; null for a class token. */
-	test: Null<String>
+	/** A fixture identity or substring; null for a class token. */
+	test: Null<String>,
+
+	?exact: Bool
 
 };
 
@@ -38,6 +40,8 @@ typedef ShardToken = {
 	/** Leads a token that names tests rather than a class: `test:<substring of fq.Class.method>`. */
 	private static final TEST_MARK: String = 'test:';
 
+	private static final EXACT_TEST_MARK: String = 'test-exact:';
+
 	/** The token running slice `part` of `parts` of `cls`, or `cls` itself for a whole class. */
 	public static function render(cls: String, part: Int, parts: Int): String {
 		return parts == 1 ? cls : '$cls$SLICE_MARK$part$SLICE_SEPARATOR$parts';
@@ -45,11 +49,13 @@ typedef ShardToken = {
 
 	/** The token `raw` read back; throws on a slice that is not two integers `0 <= i < k`. */
 	public static function parse(raw: String): ShardToken {
-		if (raw.startsWith(TEST_MARK)) return {
+		final exact: Bool = raw.startsWith(EXACT_TEST_MARK);
+		if (exact || raw.startsWith(TEST_MARK)) return {
 			cls: '',
 			part: 0,
 			parts: 1,
-			test: raw.substr(TEST_MARK.length)
+			test: raw.substr(exact ? EXACT_TEST_MARK.length : TEST_MARK.length),
+			exact: exact
 		};
 		final at: Int = raw.indexOf(SLICE_MARK);
 		if (at < 0) return {
@@ -82,13 +88,22 @@ typedef ShardToken = {
 		for (token in tokens) {
 			final test: Null<String> = token.test;
 			if (test != null) {
-				for (name in sorted) if ('$className.$name'.indexOf(test) >= 0 && !out.contains(name)) out.push(name);
+				for (name in sorted) {
+					final identity: String = '$className.$name';
+					final matches: Bool = token.exact == true ? identity == test : identity.indexOf(test) >= 0;
+					if (matches && !out.contains(name)) out.push(name);
+				}
 			} else if (className.indexOf(token.cls) >= 0) {
 				if (token.parts == 1) return null;
 				for (i in 0...sorted.length) if (i % token.parts == token.part && !out.contains(sorted[i])) out.push(sorted[i]);
 			}
 		}
 		return out;
+	}
+
+	/** The token running only the fixture with this fully qualified identity. */
+	public static function exactTest(fixture: String): String {
+		return '$EXACT_TEST_MARK$fixture';
 	}
 
 	/** `text` as a non-negative decimal integer, or null. */

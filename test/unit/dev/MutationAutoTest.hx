@@ -5,10 +5,14 @@ import dev.MutantOperators.Mutant;
 import dev.MutationArm;
 import dev.MutationAuto;
 import dev.MutationCheck;
+import dev.MutationFixtureFile;
 import dev.MutationReach;
 import dev.MutationSlot;
+import dev.ShardFilter;
 import devkit.Cmd.cmd;
+import devkit.Command;
 import devkit.Result;
+import haxe.Exception;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -217,7 +221,326 @@ using StringTools;
 				final broken: String = fixtureRange(repo, base);
 				final err: String = CliFixture.captureStderr(() -> Assert.equals(2, MutationAuto.run(repo, broken, '1', false, slot)));
 				Assert.isTrue(err.contains('the composed build failed'), err);
+				final tree: String = MutationReach.treeOf(repo, 'HEAD') ?? throw new Exception('missing fixture tree');
+				FileSystem.deleteFile(MutationReach.defaultOut(repo, tree));
+				final noReach: String = CliFixture.captureStderr(() -> Assert.equals(2, MutationAuto.run(repo, broken, '1', false, slot)));
+				Assert.isTrue(noReach.contains('no reach map'), noReach);
 			});
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-AUTO-PIN-WRONG-FIXTURE', 'M-AUTO-PIN-EMPTY-PASSES', 'M-AUTO-PIN-NONKILL')
+	public function testOnlyTheNamedFixtureOnAKilledMutantOfTheNamedMemberProvesAnAutoPin(): Void {
+		final fixture: String = 'test.Fixture.testExact';
+		final other: String = 'test.Fixture.testExactOther';
+		final member: String = 'pkg.Type.work';
+		final pins: Map<String, Array<String>> = [member => [fixture, other]];
+		final wrong: AutoOutcome = outcome(member, 'drop-statement', 2, MutationAuto.KILLED);
+		final right: AutoOutcome = MutationAuto.tracked(
+			wrong.mutant, { verdict: MutationAuto.KILLED, detail: '', failedFixtures: [fixture] }
+		);
+		final collateral: AutoOutcome = MutationAuto.tracked(
+			wrong.mutant, { verdict: MutationAuto.KILLED, detail: '', failedFixtures: [other] }
+		);
+		final equivalent: AutoOutcome = MutationAuto.tracked(
+			wrong.mutant, { verdict: MutationAuto.EQUIVALENT, detail: '', failedFixtures: [fixture] }
+		);
+		final another: AutoOutcome = outcome('pkg.Type.other', 'drop-statement', 2, MutationAuto.KILLED);
+		final anotherKill: AutoOutcome = MutationAuto.tracked(
+			another.mutant, { verdict: MutationAuto.KILLED, detail: '', failedFixtures: [fixture] }
+		);
+		Assert.equals(1, MutationAuto.report([], [], [], [], pins).status);
+		Assert.equals(2, MutationAuto.unprovedPins(pins, [wrong, equivalent, anotherKill]).length);
+		Assert.same(
+			['auto control $fixture: auto:$member killed no runnable non-equivalent mutant'], MutationAuto.unprovedPins(pins, [collateral])
+		);
+		final survivor: AutoOutcome = outcome(member, 'drop-statement', 6, MutationAuto.SURVIVED);
+		Assert.equals(0, MutationAuto.report([right, collateral, survivor], [], [], [survivor.mutant], pins).status);
+		Assert.equals(1, MutationAuto.report([right, collateral, survivor], [], [], [], pins).status);
+		final range: AutoReport = MutationAuto.report([survivor], [], [], [], pins, [right, collateral]);
+		Assert.equals(1, range.status);
+		Assert.isFalse(range.lines.join('\n').contains('auto control'), range.lines.join('\n'));
+
+		final missingPins: Map<String, Array<String>> = [member => ['z.Test.testCase', 'a.Test.testCase']];
+		final missing: Array<String> = MutationAuto.unprovedPins(missingPins, []);
+		Assert.isTrue(missing[0].startsWith('auto control a.Test.testCase:'));
+		Assert.isTrue(missing[1].startsWith('auto control z.Test.testCase:'));
+	}
+
+	@:pin('control')
+	@:killer('M-AUTO-PIN-IGNORE-RECORDED-EVIDENCE', 'M-AUTO-PIN-EMPTY-PLAN-PASSES', 'M-AUTO-PIN-JOINS-PROOF-FIXTURES',
+		'M-SHARD-EXACT-TEST-USES-SUBSTRING', 'M-AUTO-PIN-IGNORES-DECLARING-TYPE')
+	public function testTheAutoCommandRequiresTheRecordedFixtureOnAnUnchangedMethod(): Void {
+		final fixture: String = 'autoexample.ScoreTest.testScore';
+		final other: String = '${fixture}Other';
+		final exact: ShardToken = ShardFilter.parse(ShardFilter.exactTest(fixture));
+		Assert.equals('Score', ShardFilter.parse('test:Score').test);
+		Assert.same(['testScore'], ShardFilter.selected('autoexample.ScoreTest', ['testScore', 'testScoreOther'], [exact, exact]));
+		Assert.same(
+			['testScore'],
+			ShardFilter.selected(
+				'autoexample.ScoreTest', ['testScore', 'testScoreOther'], [ShardFilter.parse(ShardFilter.exactTest(fixture))]
+			)
+		);
+		Assert.same(
+			[], ShardFilter.selected('prefix.autoexample.ScoreTest', ['testScore'], [ShardFilter.parse(ShardFilter.exactTest(fixture))])
+		);
+		TempDir.with(dir -> {
+			final source: String = CliFixture.repoRoot();
+			final repo: String = LiveGitTree.make(dir);
+			final slot: String = slotExecutable(dir, source);
+			final engine: String = dir.file('apq.js');
+			final pinned: Null<String> = Sys.getEnv('HXQ_BIN');
+			File.copy(pinned ?? Path.join([source, 'bin/apq.js']), engine);
+			final listing: String = dir.file('test.js');
+			final scratch: String = dir.file('auto-work');
+			FileSystem.createDirectory(scratch);
+			final env: Map<String, Null<String>> = [
+				'TMPDIR' => scratch,
+				'HXQ_BIN' => engine,
+				'APQ_NO_CONFIG_WARN' => '1',
+				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
+				'APQ_MUTATION_NO_SERVER' => '1',
+				'APQ_MUTATION_SCHEMA_ROUNDS' => null,
+				'APQ_MUTATION_SUITE_TIMEOUT' => '5',
+				'APQ_AUTO_FIXTURE_LOOSE' => '1',
+				'APQ_AUTO_FIXTURE_HANG' => null,
+				'APQ_AUTO_FIXTURE_MAIN' => null
+			];
+			final previous: Map<String, Null<String>> = [ for (name in env.keys()) name => Sys.getEnv(name) ];
+			CliFixture.always(() -> for (name => value in previous) Sys.putEnv(name, value), () -> {
+				for (name => value in env) Sys.putEnv(name, value);
+				setupFixture(repo, source, true); // noqa: unused-return-value
+				final target: String = 'auto:autoexample.Score.SecondaryScore.value';
+				cmd('haxe test-js-common.hxml -js $listing').at(repo).check();
+				final pins: Result = cmd('node $listing --list-pins').at(repo).check();
+				Assert.isTrue(pins.out.contains('autoexample.ScoreTest#testScore :: control :: $target'), pins.out);
+
+				final command: Command = cmd('node $slot mutation-arm --auto HEAD..HEAD --jobs 1 --repo $repo').at(source);
+				final wrong: Result = command.run();
+				Assert.equals(1, wrong.status, wrong.out + wrong.err);
+				Assert.isTrue(wrong.out.contains('auto control $fixture: $target killed no runnable non-equivalent mutant'), wrong.out);
+
+				Sys.putEnv('APQ_AUTO_FIXTURE_LOOSE', null);
+				Sys.putEnv('APQ_AUTO_FIXTURE_HANG', '1');
+				final proven: String = CliFixture.captureStdout(() ->
+					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(proven.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), proven);
+				Assert.isFalse(proven.contains(', reach '), proven);
+
+				final cli: Result = command.run();
+				Assert.equals(0, cli.status, cli.out + cli.err);
+				Assert.isTrue(cli.out.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), cli.out);
+
+				cmd('haxe test-js-common.hxml -D fixture_both -js $listing').at(repo).check();
+				final half: String = CliFixture.captureStdout(() ->
+					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(half.contains('1 of the killed hung'), half);
+				Assert.isTrue(half.contains('auto control $other: $target killed no runnable non-equivalent mutant'), half);
+				Assert.isFalse(half.contains('auto control $fixture:'), half);
+
+				Sys.putEnv('APQ_AUTO_FIXTURE_HANG', null);
+				final both: String = CliFixture.captureStdout(() ->
+					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(both.contains('2 tracks: 2 killed, 0 survived'), both);
+				Assert.isTrue(both.contains('schema builds 2'), both);
+				Assert.isTrue(both.contains('test-exact:$fixture'), both);
+				Assert.isTrue(both.contains('test-exact:$other'), both);
+				Assert.isTrue(both.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), both);
+
+				cmd('haxe test-js-common.hxml -D fixture_main -js $listing').at(repo).check();
+				Sys.putEnv('APQ_AUTO_FIXTURE_MAIN', '1');
+				final primary: String = CliFixture.captureStdout(() ->
+					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(primary.contains('member autoexample.Score.value: 1 mutant(s), 1 killed'), primary);
+				Sys.putEnv('APQ_AUTO_FIXTURE_MAIN', null);
+
+				cmd('haxe test-js-common.hxml -D fixture_equivalent -js $listing').at(repo).check();
+				final equivalent: String = CliFixture.captureStdout(() ->
+					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(equivalent.contains('member autoexample.Score.SecondaryScore.zero: 1 mutant(s)'), equivalent);
+				Assert.isTrue(equivalent.contains('1 equivalent, 0 not run'), equivalent);
+				Assert.isTrue(equivalent.contains('auto control $fixture: auto:autoexample.Score.SecondaryScore.zero'), equivalent);
+
+				cmd('haxe test-js-common.hxml -D fixture_idle -js $listing').at(repo).check();
+				final empty: String = CliFixture.captureStdout(() ->
+					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(empty.contains('0 mutant(s)'), empty);
+				Assert.isFalse(empty.contains('total:'), empty);
+				Assert.isTrue(empty.contains('auto control $fixture: auto:autoexample.Score.SecondaryScore.idle'), empty);
+
+				File.saveContent(listing, 'console.log("autoexample.ScoreTest#testScore :: control :: auto:autoexample.Score..idle");\n');
+				final malformed: String = CliFixture.captureStderr(() ->
+					Assert.equals(2, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(malformed.contains('malformed automatic killer'), malformed);
+
+				File.saveContent(listing, 'process.exitCode = 1;\n');
+				final unavailable: String = CliFixture.captureStderr(() ->
+					Assert.equals(2, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(unavailable.contains('cannot list compiled control pins'), unavailable);
+
+				File.saveContent(listing, 'process.exitCode = 0;\n');
+				final unpinned: String = CliFixture.captureStdout(() ->
+					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+				);
+				Assert.isTrue(unpinned.contains('0 mutant(s)'), unpinned);
+			});
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-CHECK-FIXTURE-EVIDENCE-ALWAYS')
+	public function testMutationCheckCarriesFixtureNamesWhenItsCallerRequestsThem(): Void {
+		TempDir.with(dir -> {
+			final repo: String = LiveGitTree.make(dir);
+			final slot: String = dir.file('slot.js');
+			final patch: String = dir.file('track.patch');
+			final manifest: String = dir.file('manifest');
+			final name: String = 'example.ScoreTest.testExact';
+			MutationFixtureFile.save(dir.file('fixtures.json'), {
+				runs: [{
+					executed: 1,
+					assertions: 1,
+					failures: 1,
+					successes: 0,
+					errors: 0,
+					warnings: 0,
+					ok: false,
+					noTests: false,
+					fixtures: [{ name: name, diagnostics: [] }]
+				}]
+			});
+			File.saveContent(slot, [
+				"const fs = require('fs');",
+				'const root = process.argv[process.argv.length - 1];',
+				"fs.writeFileSync(root + '/track.verdict', 'KILLED\\nrecorded\\n');",
+				'fs.copyFileSync(__dirname + "/fixtures.json", root + "/track.log${MutationFixtureFile.SUFFIX}");'
+			].join('\n'));
+			File.saveContent(patch, '');
+			File.saveContent(manifest, 'track | $patch | ALL |\n');
+			final job: CheckJob = {
+				repo: repo,
+				manifest: manifest,
+				jobs: '1',
+				keep: false,
+				buildOnly: false,
+				killerFirst: false,
+				schema: null,
+				base: 'HEAD',
+				fixtureEvidence: false
+			};
+			final previous: Null<String> = Sys.getEnv('APQ_MUTATION_NO_FIXTURE_CACHE');
+			CliFixture.always(() -> Sys.putEnv('APQ_MUTATION_NO_FIXTURE_CACHE', previous), () -> {
+				Sys.putEnv('APQ_MUTATION_NO_FIXTURE_CACHE', '1');
+				final plain: CheckOutcome = MutationCheck.check(job, slot);
+				Assert.equals(0, plain.status);
+				Assert.same([], plain.verdicts['track']?.failedFixtures);
+				job.fixtureEvidence = true;
+				final exact: CheckOutcome = MutationCheck.check(job, slot);
+				Assert.equals(0, exact.status);
+				Assert.same([name], exact.verdicts['track']?.failedFixtures);
+			});
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-AUTO-PIN-JOINS-PROOF-FIXTURES', 'M-AUTO-PIN-IGNORE-RECORDED-EVIDENCE')
+	@:access(dev.MutationAuto)
+	public function testExactProofTracksShareTheCopyAndKeepTheRangeVerdict(): Void {
+		TempDir.with(dir -> {
+			final work: String = dir.file('.');
+			final member: String = 'pkg.Type.work';
+			final first: String = 'pkg.ProofTest.testFirst';
+			final second: String = 'pkg.ProofTest.testSecond';
+			final asked: Map<String, Array<String>> = [member => [first, second]];
+			final reached: Map<String, MemberReach> = [
+				member => { classes: ['pkg.ReachTest'], tests: ['pkg.ReachTest.testRun'], unmapped: [] },
+				'pkg.Type.unreached' => { classes: [], tests: [], unmapped: [] }
+			];
+			final survived: AutoOutcome = outcome(member, 'return-default', 1, MutationAuto.SURVIVED);
+			final equivalent: AutoOutcome = outcome(member, 'condition-false', 2, MutationAuto.EQUIVALENT);
+			final absent: Null<AutoOutcome> = null;
+			final copy: Null<Int> = 17;
+			final tracks: Array<AutoTrack> = [
+				{
+					name: 'auto.1',
+					mutant: survived.mutant,
+					copy: copy,
+					range: true,
+					decided: absent,
+					proofs: []
+				},
+				{
+					name: 'auto.2',
+					mutant: equivalent.mutant,
+					copy: copy,
+					range: false,
+					decided: equivalent,
+					proofs: []
+				},
+				{
+					name: 'auto.3',
+					mutant: outcome('pkg.Type.unreached', 'return-default', 3, MutationAuto.SURVIVED).mutant,
+					copy: copy,
+					range: true,
+					decided: absent,
+					proofs: []
+				},
+				{
+					name: 'auto.4',
+					mutant: outcome('pkg.Type.unmapped', 'return-default', 4, MutationAuto.NOT_RUN).mutant,
+					copy: copy,
+					range: true,
+					decided: absent,
+					proofs: []
+				}
+			];
+			final map: String = dir.file('map');
+			final candidates: String = dir.file('candidates');
+			File.saveContent(map, 'auto.1 17\n');
+			File.saveContent(candidates, 'auto.1\n');
+			final lines: Array<String> = MutationAuto.placeTracks(work, work, tracks, reached, asked);
+			final patch: String = Path.join([work, 'auto.1.patch']);
+			Assert.same([
+				MutationAuto.manifestLine('auto.1.proof.0', patch, 'test-exact:$first', ''),
+				MutationAuto.manifestLine('auto.1.proof.1', patch, 'test-exact:$second', ''),
+				MutationAuto.manifestLine('auto.1', patch, 'pkg.ReachTest', 'pkg.ReachTest.testRun')
+			], lines);
+			final copies: String = 'auto.1 17\nauto.1.proof.0 17\nauto.1.proof.1 17\n';
+			final names: String = 'auto.1\nauto.1.proof.0\nauto.1.proof.1\n';
+			Assert.equals(copies, File.getContent(map));
+			Assert.equals(names, File.getContent(candidates));
+
+			final verdicts: Map<String, TrackVerdict> = [
+				'auto.1' => { verdict: MutationAuto.SURVIVED, detail: 'range passed' },
+				'auto.1.proof.0' => { verdict: MutationAuto.KILLED, detail: 'proof failed', failedFixtures: [first] },
+				'auto.1.proof.1' => { verdict: MutationAuto.KILLED, detail: 'proof failed', failedFixtures: [second] }
+			];
+			final proofs: Array<AutoOutcome> = [];
+			final outcomes: Array<AutoOutcome> = MutationAuto.outcomesOf(tracks, verdicts, proofs);
+			Assert.same([
+				MutationAuto.SURVIVED,
+				MutationAuto.EQUIVALENT,
+				MutationAuto.SURVIVED,
+				MutationAuto.NOT_RUN
+			], outcomes.map(run -> run.verdict));
+			Assert.equals('range passed', outcomes[0].detail);
+			Assert.equals('no test reaches its member', outcomes[2].detail);
+			Assert.equals('the reach map does not name its member', outcomes[3].detail);
+			Assert.same([], MutationAuto.unprovedPins(asked, proofs));
+
+			Assert.same([], MutationAuto.placeTracks(work, work, [], [], []));
+			Assert.equals(copies, File.getContent(map));
+			Assert.equals(names, File.getContent(candidates));
 		});
 	}
 
@@ -261,35 +584,96 @@ using StringTools;
 		return slot;
 	}
 
-	private static function setupFixture(repo: String, source: String): String {
+	private static function setupFixture(repo: String, source: String, structured: Bool = false): String {
 		for (folder in ['bin', 'src/autoexample', 'test/autoexample']) FileSystem.createDirectory(Path.join([repo, folder]));
 		for (script in ['apq', 'hxq']) File.copy(Path.join([source, 'bin', script]), Path.join([repo, 'bin', script]));
-		File.saveContent(Path.join([repo, 'test-js-common.hxml']), '-cp src\n-cp test\n-lib hxnodejs\n-lib utest\n-main FixtureSuite\n');
-		File.saveContent(Path.join([repo, 'test/FixtureSuite.hx']), [
+		final reporter: String = structured ? '-cp $source/test\n-cp $source/src\n-cp $source/tools/src\n' : '';
+		if (structured) {
+			FileSystem.createDirectory(Path.join([repo, 'test/testkit/arms']));
+			File.saveContent(Path.join([repo, 'test/testkit/arms/autoexample.json']), '{"arms":[]}');
+			File.copy(Path.join([source, 'test/testkit/TestRegistry.hx']), Path.join([repo, 'test/testkit/TestRegistry.hx']));
+		}
+		File.saveContent(
+			Path.join([repo, 'test-js-common.hxml']),
+			'$reporter-cp src\n-cp test\n-lib hxnodejs\n-lib utest\n-main autoexample.FixtureSuite\n'
+		);
+		File.saveContent(Path.join([repo, 'test/autoexample/FixtureSuite.hx']), [
+			'package autoexample;',
 			'class FixtureSuite {',
 			'  static function main() {',
 			'    final runner = new utest.Runner();',
-			'    runner.addCase(new autoexample.ScoreTest());',
-			"    runner.onComplete.add(_ -> Sys.println('tests executed: 1'));",
+			structured
+				? '    if (Sys.args().contains("--list-pins")) { for (pin in testkit.TestRegistry.pins()) Sys.println(pin); return; }'
+				: '    if (Sys.args().contains("--list-pins")) return;',
+			structured ? '    register(runner);' : '    runner.addCase(new autoexample.ScoreTest());',
+			'    var executed = 0;',
+			'    runner.onTestComplete.add(_ -> executed++);',
+			"    runner.onComplete.add(_ -> Sys.println('tests executed: ' + executed));",
+			structured
+				? '    testkit.MutationFixtureRecording.follow(runner, testkit.MutationFixtureRecording.takePath(), () -> executed);' : '',
 			'    utest.ui.Report.create(runner);',
 			'    runner.run();',
 			'  }',
+			structured
+				? '  static function register(runner: utest.Runner) {\n    final filters = [for (f in (Sys.getEnv("APQ_TEST") '
+					+ '?? "").split(",")) if (f != "") dev.ShardFilter.parse(f)];\n    testkit.TestRegistry.addAll(test -> {\n'
+					+ '      final score = cast(test, autoexample.ScoreTest);\n      final names = ["testScore", "testScoreOther"];\n'
+					+ '      final selected = filters.length == 0 ? names : dev.ShardFilter.selected("autoexample.ScoreTest", names, '
+					+ 'filters) ?? names;\n      score.shared = selected.length > 1;\n      runner.addCase(score, "setup", "teardown", '
+					+ '"test", new EReg("[.](" + selected.join("|") + ")$$", ""));\n    });\n  }'
+				: '',
 			'}',
 			''
 		].join('\n'));
 		File.saveContent(Path.join([repo, 'test/autoexample/ScoreTest.hx']), [
 			'package autoexample;',
 			'class ScoreTest extends utest.Test {',
+			structured ? '  public var shared: Bool = false;' : '',
+			structured
+				? [
+					'  @:pin("control")',
+					'  #if fixture_idle',
+					'  @:killer("auto:autoexample.Score.SecondaryScore.idle")',
+					'  #elseif fixture_equivalent',
+					'  @:killer("auto:autoexample.Score.SecondaryScore.zero")',
+					'  #elseif fixture_main',
+					'  @:killer("auto:autoexample.Score.value")',
+					'  #else',
+					'  @:killer("auto:autoexample.Score.SecondaryScore.value")',
+					'  #end'
+				].join('\n')
+				: '',
 			'  public function testScore() {',
 			"    final minimum = Sys.getEnv('APQ_AUTO_FIXTURE_LOOSE') == '1' ? 0 : 2;",
-			'    utest.Assert.isTrue(Score.value() >= minimum);',
+			structured
+				? [
+					'    final value = Sys.getEnv("APQ_AUTO_FIXTURE_MAIN") == "1" ? Score.value() : Score.SecondaryScore.value();',
+					'    utest.Assert.isTrue(value >= minimum);',
+					'    utest.Assert.equals(0, Score.SecondaryScore.zero());'
+				].join('\n')
+				: '    utest.Assert.isTrue(Score.value() >= minimum);',
 			'  }',
+			structured
+				? '  #if fixture_both\n  @:pin("control") @:killer("auto:autoexample.Score.SecondaryScore.value")\n  #end\n'
+					+ '  public function testScoreOther() {\n    if (shared || Sys.getEnv("APQ_AUTO_FIXTURE_HANG") == "1")\n'
+					+ '      js.Syntax.code("Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000)");\n'
+					+ '    utest.Assert.equals(2, Score.SecondaryScore.value());\n  }'
+				: '',
 			'}',
 			''
 		].join('\n'));
 		final score: String = Path.join([repo, 'src/autoexample/Score.hx']);
-		final program: String =
-			'package autoexample;\n\nclass Score {\n\n\tpublic static function value(): Int {\n\t\treturn VALUE;\n\t}\n\n}\n';
+		final program: String = [
+			'package autoexample;',
+			structured
+				? 'class Score { public static function value(): Int { return 2; } }\nclass SecondaryScore {' : 'abstract Score(Int) {',
+			'public static function value(): Int {',
+			'return VALUE;',
+			'}',
+			structured ? 'public static function idle(): Void {}\npublic static function zero(): Int { return 2 - 2; }' : '',
+			'}',
+			''
+		].join('\n');
 		File.saveContent(score, program.replace('VALUE', '1'));
 		cmd('sh bin/hxq fmt --write $score').at(repo).check();
 		LiveGitTree.commit(repo, 'add the fixture');
@@ -303,7 +687,7 @@ using StringTools;
 	/** Prime the cache with this fixture's reach so the test exercises the composed execution of its tracks. */
 	private static function fixtureRange(repo: String, base: String): String {
 		final tip: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
-		final tree: String = MutationReach.treeOf(repo, tip) ?? throw new haxe.Exception('missing fixture tree');
+		final tree: String = MutationReach.treeOf(repo, tip) ?? throw new Exception('missing fixture tree');
 		final out: String = MutationReach.defaultOut(repo, tree);
 		FileSystem.createDirectory(Path.directory(out));
 		File.saveContent(
@@ -319,6 +703,7 @@ using StringTools;
 		});
 		Assert.isTrue(out.contains(verdict), out);
 		Assert.isTrue(out.contains('total: 1 mutant(s)'), out);
+		Assert.isTrue(out.contains(', reach '), out);
 	}
 
 }

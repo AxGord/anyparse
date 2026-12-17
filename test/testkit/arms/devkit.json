@@ -499,6 +499,21 @@
 			"find": "addUnlisted(recorded);",
 			"replace": "addStep(recorded);",
 			"note": "a step meant for the ledger alone is printed as a line of the gate's table"
+		},
+		{
+			"name": "M-AUTO-KILLER-TREATED-AS-HAND",
+			"type": "devkit.AutoKiller.AutoKillerReader",
+			"method": "isAuto",
+			"force": "false",
+			"note": "Discovery demands a hand registry entry for every automatic target."
+		},
+		{
+			"name": "M-AUTO-PIN-IGNORES-DECLARING-TYPE",
+			"type": "devkit.AutoKiller.AutoKillerReader",
+			"method": "selectorOf",
+			"find": "return '${ArmTypePath.SUB_KIND}:${SourceText.lastSegment(type)} >> FnMember:$member';",
+			"replace": "return 'FnMember:$member';",
+			"note": "An automatic target selects a method without qualifying its declaring class."
 		}
 	]
 }

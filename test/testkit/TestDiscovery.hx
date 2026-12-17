@@ -2,6 +2,7 @@ package testkit;
 
 import anyparse.query.ArmTypePath;
 import anyparse.util.Compare;
+import devkit.AutoKiller;
 import devkit.NarrowBuild;
 import haxe.Exception;
 import haxe.io.Path;
@@ -402,6 +403,10 @@ class TestDiscovery {
 					f.pos
 				);
 			for (killer in killers) {
+				if (AutoKillerReader.isAuto(killer)) {
+					checkAutoKiller(killer, role, '$fq#${f.name}', f.pos);
+					continue;
+				}
 				if (MutationArms.find(arms, killer) == null)
 					Context.error(
 						'$fq#${f.name} names @$KILLER_META(\'$killer\'), which $ARMS_LABEL declares no arm for'
@@ -654,6 +659,24 @@ class TestDiscovery {
 		final ledger: MutantTable = MutantRecords.parseDirectory(directory);
 		for (error in ledger.errors) Context.reportError('$MUTANTS_LABEL/$error', Context.currentPos());
 		checkMutants(ledger.records);
+	}
+
+	private static function checkAutoKiller(killer: String, role: String, fixture: String, pos: Position): Void {
+		if (role != CONTROL_ROLE) Context.error('$fixture: @$KILLER_META(\'$killer\') requires a control pin', pos);
+		final target: Null<AutoKiller> = try AutoKillerReader.parse(killer) catch (exception: Exception) null;
+		if (target == null) Context.error('$fixture: malformed automatic killer "$killer", expected auto:<Type>.<member>', pos);
+		final type: String = target.type;
+		final method: String = target.member;
+		final module: String = ArmTypePath.moduleOf(type);
+		final types: Array<Type> = moduleTypes(module) ?? [];
+		for (entry in types) switch entry {
+			case TInst(ref, _):
+				final owner: ClassType = ref.get();
+				final main: Bool = qualified(owner) == module;
+				if ((main ? module : '$module.${owner.name}') == type && declaresMethod(owner, method)) return;
+			case _:
+		}
+		Context.error('$fixture: automatic killer "$killer" must name a method declared by a class available to the test build', pos);
 	}
 
 }

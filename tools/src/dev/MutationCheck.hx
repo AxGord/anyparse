@@ -33,6 +33,9 @@ typedef CheckJob = {
 	/** The composed build's directory (`dev mutation-arm`), or null. */
 	var schema: Null<String>;
 
+	/** Carry structured fixture names into the caller's verdict when it needs exact evidence. */
+	var ?fixtureEvidence: Bool;
+
 	/** The commit every slot worktree is made from. */
 	var base: String;
 
@@ -55,7 +58,12 @@ typedef TrackRow = {
 typedef VerdictTally = { var line: String; var status: Int; }
 
 /** One track's verdict as its slot wrote it: the label and the detail. */
-typedef TrackVerdict = { final verdict: String; final detail: String; final ?evidence: String; }
+typedef TrackVerdict = {
+	final verdict: String;
+	final detail: String;
+	final ?evidence: String;
+	final ?failedFixtures: Array<String>;
+}
 
 /** A run's end: the status it answers, each track's verdict by its name, and the job slots it ran in. */
 typedef CheckOutcome = { final status: Int; final verdicts: Map<String, TrackVerdict>; final slots: Int; }
@@ -380,7 +388,17 @@ enum ManifestParse {
 		final verdicts: Map<String, TrackVerdict> = [];
 		for (row in rows) {
 			final read: Array<String> = MutationSlot.readVerdict(workroot, row.name);
-			final verdict: TrackVerdict = { verdict: read[0], detail: read[1], evidence: read[2] };
+			final log: String = Path.join([workroot, '${row.name}.log']);
+			final fixtures: Null<MutationFixtureReport> = job.fixtureEvidence == true
+				? try MutationFixtureFile.read(log) catch (exception: Exception) null : null;
+			final failures: Array<String> = fixtures == null
+				? [] : [ for (run in fixtures.runs) for (fixture in run.fixtures) fixture.name ];
+			final verdict: TrackVerdict = {
+				verdict: read[0],
+				detail: read[1],
+				evidence: read[2],
+				failedFixtures: failures
+			};
 			verdicts[row.name] = verdict;
 			Sys.println(reportRow(read[0], row.name, row.filter, read[1]));
 		}
