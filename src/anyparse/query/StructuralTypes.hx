@@ -339,6 +339,18 @@ private typedef ComparableType = {
 		};
 	}
 
+	/** Without a nominal declaration, an object literal provably fits an unconstrained Dynamic receiver parameter. */
+	public function literalReceiverFitsParameter(m: MemberInfo, host: ResolvedType): ArgumentFit {
+		final written: Null<String> = m.firstParamTypeSource;
+		if (written == null) return MayFit;
+		final nominal: Null<String> = NominalTypes.outerNominalOf(written, _typeSyntax);
+		final args: Array<String> = NominalTypes.typeArgumentSourcesOf(written, _typeSyntax) ?? [];
+		return nominal == 'Dynamic' && args.length == 0
+			&& !host.type.typeParamNames.contains(nominal)
+			&& !m.typeParamNames.contains(nominal)
+			? Fits : MayFit;
+	}
+
 	/** Whether a project file outside the standard library declares a type named `name`, which a written `name` may then mean. */
 	private inline function shadowed(name: String): Bool {
 		return _refs.declaredOutsideStd(name);

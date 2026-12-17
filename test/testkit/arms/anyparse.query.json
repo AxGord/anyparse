@@ -9165,8 +9165,8 @@
 			"name": "M-TS-WILD-EXPLICIT-FIRST",
 			"type": "anyparse.query.TypeNameBinding",
 			"method": "bindingsOf",
-			"find": "for (imp in order.explicit) if (",
-			"replace": "for (imp in order.explicit.slice(0, 0)) if (",
+			"find": "for (imp in order.explicit) ",
+			"replace": "for (imp in order.explicit.slice(0, 0)) ",
 			"note": "a wildcard import outranks an explicit one"
 		},
 		{
@@ -10156,7 +10156,7 @@
 			"name": "M-VALUES-WILDCARD-CTOR",
 			"type": "anyparse.query.ValueNameBinding",
 			"method": "importMayBring",
-			"find": "TypeNameBinding.splitPath(prefix) != null && carriesValue(_refs.names.declsAt(prefix), name)",
+			"find": "TypeNameBinding.splitPath(prefix) != null && importPathCarriesValue(prefix, name, from)",
 			"replace": "false",
 			"note": "a wildcard over an enum brings its statics only, never its constructors"
 		},
@@ -10164,7 +10164,7 @@
 			"name": "M-VALUES-ALIAS-WHOLE-MODULE",
 			"type": "anyparse.query.ValueNameBinding",
 			"method": "importMayBring",
-			"find": "carriesValue(_refs.names.declsAt(target), name)",
+			"find": "importPathCarriesValue(target, name, from)",
 			"replace": "carriesValue(_refs.names.importedTypes(target) ?? [], name)",
 			"note": "an alias of a module's main type brings the constructors of every type of the module"
 		},

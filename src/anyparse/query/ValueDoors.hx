@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.ImportBindings.ImportFilter;
 import anyparse.query.NominalTypes.ChainTypeContext;
 import anyparse.query.NominalTypes.IndexTyping;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
@@ -54,10 +55,14 @@ using Lambda;
 	 * type expression asks first (`UsingSites`).
 	 */
 	public static function bindsNoValue(
-		ident: QueryNode, name: String, at: Span, fi: FileInfo, root: QueryNode, shape: RefShape, file: String, index: SymbolIndex
+		ident: QueryNode, name: String, at: Span, fi: FileInfo, root: QueryNode, shape: RefShape, file: String, index: SymbolIndex,
+		?typePath: String, ?live: (Span) -> Bool, ?keep: ImportFilter
 	): Bool {
 		if (!fi.ambientImportsBounded || TypeResolver.identBindingFrom(ident, root, shape) != null) return false;
-		if (fi.moduleFields.exists(f -> f.name == name) || fi.types.exists(t -> t.members.exists(m -> m.name == name))) return false;
+		final moduleShadow: Bool = live == null
+			? fi.moduleFields.exists(f -> f.name == name)
+			: (index.values.moduleValuesAt(fi, name, at.from, live)?.decls.length ?? 0) > 0;
+		if (moduleShadow || fi.types.exists(t -> t.members.exists(m -> m.name == name))) return false;
 		final enclosing: Null<TypeDeclMatch> = TypeResolver.enclosingTypeDecl(root, at);
 		final own: Null<ResolvedType> = enclosing == null ? null : index.refs.findDeclaredType(file, enclosing.name);
 		// A build macro on the enclosing type, or one an ancestor applies to it (`@:autoBuild`), may add the very field.
@@ -66,7 +71,9 @@ using Lambda;
 			&& (own == null || !index.typing.members.declarationLacksMember(own, name) || index.typing.ancestors.builtAtOrAbove(own))
 		)
 			return false;
-		return !index.values.mayImportValueBesideType(fi, name) && index.values.hostsOfValue(name).length == 0;
+		final noImport: Bool = !index.values.mayImportValueBesideType(fi, name, live == null ? null : at.from, typePath, keep);
+		// A static receiver has no expected enum type that could load a constructor outside its scope.
+		return live != null ? noImport : noImport && index.values.hostsOfValue(name).length == 0;
 	}
 
 	/**

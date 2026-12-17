@@ -7,6 +7,7 @@ import anyparse.query.SymbolIndex.ImportKind;
 import anyparse.query.SymbolIndex.ModuleField;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.TypeNameBinding.ImportPath;
+import anyparse.runtime.Span;
 
 using Lambda;
 
@@ -45,8 +46,9 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 /**
  * THE meaning of a bare VALUE name no local, parameter or member binds, at module level — the one
  * answer to "which declaration does this bare value name bind": what the module itself declares
- * there (`FileInfo.moduleFields`), else the statics its imports bring in under the name. Each answer was compiled first on
- * Haxe 4.3.7 (`docs/decisions.md`):
+ * there (`FileInfo.moduleFields`), else the statics its imports bring in under the name. An unqualified
+ * function call asks which static this identifier refers to after checking for a local, a field or a
+ * method in its own scope.
  *
  *  - a module-level field or function of the module is what the name means, before any import's static;
  *  - `import p.T.f;` binds `f`, the static of `T` or the module-level field of module `p.T`; `import p.Mod.Sub.f;` the
@@ -57,8 +59,8 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
  *
  * Owners are read off the index by DECLARATION: the module a path names is split the way the compiler splits it
  * (`TypeNameBinding.splitPath`) and looked up in the binding's module table, so a namesake in another package never lends
- * its statics. A whitelist: a wildcard over a type whose statics the index cannot list — not indexed, `extern`, or under a
- * build macro on it or a supertype — and an alias whose path does not decode answer `unknown`, the name may be one of them.
+ * its statics. A wildcard over a type whose statics the index cannot list and an alias whose path does not decode answer
+ * `unknown`.
  */
 @:nullSafety(Strict) final class ValueNameBinding {
 
@@ -109,9 +111,17 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 	 * static only where its path decodes to one (`importedStatics`), never merely because it spells the name; and a `using`
 	 * brings the types of its module, whose constructors and values a bare name reads before a type (4.3.7 `type_ident`).
 	 */
-	public function mayImportValueBesideType(fi: FileInfo, name: String): Bool {
-		final statics: ImportedStatics = importedStatics(fi, name);
-		return statics.unknown || statics.statics.length > 0 || importsOf(fi).exists(imp -> importMayBring(imp, name, true));
+	public function mayImportValueBesideType(fi: FileInfo, name: String, ?at: Int, ?typePath: String, ?keep: (ImportInfo) -> Bool): Bool {
+		final accept: (ImportInfo) -> Bool = keep ?? (_ -> true);
+		final qualifiedMain: Null<String> = typePath == null ? null : '$typePath.${SourceText.lastSegment(typePath)}';
+		function maySupply(imp: ImportInfo): Bool {
+			if (!accept(imp)) return false;
+			final target: Null<String> = SymbolIndex.pathImportedBy(imp);
+			return typePath == null || (target != typePath && target != qualifiedMain);
+		}
+		final statics: ImportedStatics = importedStatics(fi, name, at, maySupply);
+		return statics.unknown || statics.statics.length > 0
+			|| importsOf(fi).exists(imp -> maySupply(imp) && importMayBring(imp, name, true, typePath == null ? null : fi));
 	}
 
 	/** The names an alias statement of `fi` (its own, then its ambient chain's) binds to the type at `typePath`. */
@@ -214,8 +224,8 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 	 * read — `#if a … #else … #end` declaring the name in both branches still lists the imports — so the answer may hold a
 	 * build that does not exist, never miss one that does. Null when the module declares no value of the name.
 	 */
-	public function moduleValuesAt(fi: FileInfo, name: String, at: Int): Null<ModuleValues> {
-		final fields: Array<ModuleField> = fi.moduleFields.filter(f -> f.name == name);
+	public function moduleValuesAt(fi: FileInfo, name: String, at: Int, ?live: (Span) -> Bool): Null<ModuleValues> {
+		final fields: Array<ModuleField> = fi.moduleFields.filter(f -> f.name == name && (live == null || live(f.span)));
 		if (fields.length == 0) return null;
 		final use: Array<CondFrame> = _refs.names.branchPathAt(fi, at);
 		final certain: Null<ModuleField> = fields.find(f -> CondBranchPath.within(use, branchOf(fi, f)));
@@ -230,14 +240,14 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 	 * when every build compiling a use at offset `at` declares the name at module level (`moduleValuesAt`) — with no `at`,
 	 * when a declaration of it sits in no `#if` branch: a module-level field is what the name means where it is compiled.
 	 */
-	public function importedStatics(fi: FileInfo, name: String, ?at: Int): ImportedStatics {
+	public function importedStatics(fi: FileInfo, name: String, ?at: Int, ?keep: (ImportInfo) -> Bool): ImportedStatics {
 		final out: ImportedStatics = { statics: [], unknown: false };
 		// the use's branch is read only for a name the module declares — most are not
 		if (fi.moduleFields.exists(f -> f.name == name)) {
 			final use: Array<CondFrame> = at == null ? [] : _refs.names.branchPathAt(fi, at);
 			if (fi.moduleFields.exists(f -> f.name == name && CondBranchPath.within(use, branchOf(fi, f)))) return out;
 		}
-		for (imp in importsOf(fi)) switch imp.kind {
+		for (imp in importsOf(fi)) if (keep == null || keep(imp)) switch imp.kind {
 			case ImportKind.Import:
 				final named: Null<ImportedStatic> = SourceText.lastSegment(imp.raw) == name ? staticOf(imp.raw) : null;
 				if (named != null) bind(out, named);
@@ -281,10 +291,10 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 	 * is a static only where `importedStatics` decodes one, and a `using` brings its module's types' constructors and values;
 	 * otherwise a `using` brings none.
 	 */
-	private function importMayBring(imp: ImportInfo, name: String, besideType: Bool = false): Bool {
+	private function importMayBring(imp: ImportInfo, name: String, besideType: Bool = false, ?from: FileInfo): Bool {
 		return switch imp.kind {
 			case ImportKind.Using:
-				final types: Null<Array<ResolvedType>> = besideType ? _refs.names.importedTypes(imp.raw) : [];
+				final types: Null<Array<ResolvedType>> = besideType ? _refs.names.importedTypes(imp.raw, from) : [];
 				besideType && (types == null || carriesValue(types, name));
 			case ImportKind.Alias:
 				final target: Null<String> = imp.aliasTarget;
@@ -292,13 +302,13 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 					|| if (target == null)
 						true
 					else
-						carriesValue(_refs.names.declsAt(target), name);
+						importPathCarriesValue(target, name, from);
 			case ImportKind.Wild:
 				final prefix: String = SourceText.parentPath(imp.raw);
-				TypeNameBinding.splitPath(prefix) != null && carriesValue(_refs.names.declsAt(prefix), name);
+				TypeNameBinding.splitPath(prefix) != null && importPathCarriesValue(prefix, name, from);
 			case _:
 				final split: Null<ImportPath> = TypeNameBinding.splitPath(imp.raw);
-				final types: Null<Array<ResolvedType>> = _refs.names.importedTypes(imp.raw);
+				final types: Null<Array<ResolvedType>> = _refs.names.importedTypes(imp.raw, from);
 				// a static-field import brings its one field, which the last segment spells
 				(!besideType && SourceText.lastSegment(imp.raw) == name) || (
 					split != null && SourceText.isUpperInitial(SourceText.lastSegment(imp.raw)) && (
@@ -368,6 +378,14 @@ typedef FieldAlias = { final alias: String; final target: Null<ImportedStatic>; 
 	 */
 	private function unlisted(decls: Array<ResolvedType>): Bool {
 		return decls.length == 0 || decls.exists(d -> d.type.isExtern || _ancestors.builtAtOrAbove(d));
+	}
+
+	private function importPathCarriesValue(path: String, name: String, from: Null<FileInfo>): Bool {
+		final indexed: Array<ResolvedType> = _refs.names.declsAt(path);
+		final declarations: Array<ResolvedType> = indexed.length == 0 && from != null
+			? _refs.names.importedTypes(path, from) ?? []
+			: indexed;
+		return carriesValue(declarations, name);
 	}
 
 	/** The import statements of `fi`: its own, then each group of its ambient chain, nearest first. */

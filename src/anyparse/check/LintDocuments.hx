@@ -297,6 +297,30 @@ typedef LintDocument = {
 		return broken;
 	}
 
+	/** The string-valued records declared in an array option. A malformed entry grants no values. */
+	public static function stringRecords(raw: Null<JValue>): Array<Map<String, String>> {
+		final results: Array<Map<String, String>> = [];
+		switch raw {
+			case JArray(items):
+				for (item in items) switch item {
+					case JObject(fields):
+						final record: Map<String, String> = [];
+						var valid: Bool = true;
+						for (field in fields) switch field.value {
+							case JString(value):
+								record[field.key] = value;
+							case _:
+								valid = false;
+						}
+						if (valid)
+							results.push(record);
+					case _:
+				}
+			case _:
+		}
+		return results;
+	}
+
 	/**
 	 * One rule entry layered over the ancestor's entry of the same id: `enabled` and
 	 * `severity` fall through when the nearer document leaves them unsaid, and the

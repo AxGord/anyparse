@@ -9,7 +9,6 @@ import anyparse.query.LexicalRegions;
 import anyparse.query.ModuleScan;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
-import anyparse.query.TypeResolver;
 import anyparse.query.TypeSyntax;
 
 using anyparse.util.Strings;

@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.query.GrammarPlugin.CoreValueTypes;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.ImportBindings.ImportFilter;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.TypeNameBinding.NameTarget;
@@ -9,6 +10,7 @@ import anyparse.query.TypeNameBinding.NameTargets;
 import anyparse.query.TypeNameBinding.Tier;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import anyparse.runtime.Span;
+import haxe.io.Path;
 
 using Lambda;
 
@@ -487,6 +489,28 @@ typedef TypingHost<T, C> = {
 		return one == null ? Resolution.Unknown : Declared(one);
 	}
 
+	/** The callable static members of the main type in this exact standard-library module. */
+	public static function standardModuleFunctions(plugin: GrammarPlugin, module: String): Array<String> {
+		final functions: Array<String> = plugin.refShape().functionKinds ?? [];
+		final mainType: String = SourceText.lastSegment(module);
+		return [
+			for (type in StdTypes.moduleTypes(plugin, module) ?? [])
+				if (type.name == mainType)
+					for (member in type.members)
+						if (member.isStatic && functions.contains(member.kind)) member.name
+		];
+	}
+
+	/** The standard main type shared by all bindings possible at this use. */
+	public static function standardMainAt(
+		name: String, fi: FileInfo, at: Int, index: SymbolIndex, plugin: GrammarPlugin, keep: ImportFilter
+	): Null<String> {
+		final found: NameTargets = index.refs.names.bindingsOf(name, fi, at, false, keep);
+		if (found.unreadable == true || found.unlisted.length > 0) return null;
+		final main: Null<String> = mainOf(found.bound ?? OutOfIndex(name), fi, index, plugin);
+		return main != null && found.guarded.foreach(target -> mainOf(target, fi, index, plugin) == main) ? main : null;
+	}
+
 	/**
 	 * `typeWalk` of a value composed of others: a construction (`TypingHost.construction`), a value whose type depends on
 	 * what its position expects (`TypingHost.contextual`), an operator over its operands (`arithmeticType`). Null for every
@@ -638,6 +662,29 @@ typedef TypingHost<T, C> = {
 		if (written == null || decl.type.aliasTargetRaw != canonical) return false;
 		final params: Array<String> = decl.type.typeParamNames;
 		return written.replace(' ', '') == (params.length == 0 ? canonical : '$canonical<${params.join(',')}>');
+	}
+
+	private static function mainOf(target: NameTarget, fi: FileInfo, index: SymbolIndex, plugin: GrammarPlugin): Null<String> {
+		return switch target {
+			case InIndex(decls):
+				final path: String = TypeNameBinding.canonicalPath(decls[0]);
+				!projectMayShadow(path, fi, index)
+					&& decls.foreach(d -> d.type.isMain && TypeNameBinding.canonicalPath(d) == path && StdResolver.isStdFile(d.file.file))
+					? path : null;
+			case OutOfIndex(path): outsideIsStandard(path, fi, index, plugin) ? path : null;
+		};
+	}
+
+	private static function outsideIsStandard(path: String, fi: FileInfo, index: SymbolIndex, plugin: GrammarPlugin): Bool {
+		if (SourceText.parentPath(path) != '' || projectMayShadow(path, fi, index)) return false;
+		final host: Null<SymbolIndexHost> = plugin is SymbolIndexHost ? cast plugin : null;
+		if (host != null && host.hasAnyResolutionScope() && host.moduleTypesInScope(path, path) != null) return false;
+		return StdTypes.moduleTypes(plugin, path)?.exists(t -> t.name == path && t.isMain && !t.isPrivate) == true;
+	}
+
+	private static function projectMayShadow(path: String, fi: FileInfo, index: SymbolIndex): Bool {
+		return index.skippedFiles().exists(f -> Path.withoutDirectory(f) == '$path.hx')
+			|| (!StdResolver.isStdFile(fi.file) && TypeNameBinding.shadowedOnDisk(path, fi.pkg, fi.file));
 	}
 
 }

@@ -120,6 +120,85 @@
 			"find": "keyed == null ? [] : [named, keyed]",
 			"replace": "keyed == null ? [named] : [named, keyed]",
 			"note": "the name is rewritten although the grammar writes no key argument, leaving a Map that lacks its key"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-API",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+      "method": "qualifiedCall",
+      "find": "scope.members[owner]?.exists(member) == true",
+      "replace": "false",
+			"note": "drop direct and aliased receiver calls"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-STATIC",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "callName",
+			"find": "if (callee.kind == scope.shape.identKind && !scope.mayImport) return null;",
+			"replace": "if (callee.kind == scope.shape.identKind) return null;",
+			"note": "drop calls through static imports"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-SHADOW",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "standardReceiver",
+			"force": "written",
+			"note": "admit written receiver names without checking the type or value binding"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-GUARD",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "run",
+			"find": "CondRegionLiveness.deadWithout(entry.source, shape, 'macro', plugin.lexicalRegions(entry.source))",
+			"replace": "[]",
+			"note": "scan branches known to require the macro define"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-MACRO",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+      "method": "walkRuntime",
+			"find": "!MemberKinds.macroModifierPrecedes",
+			"replace": "MemberKinds.macroModifierPrecedes",
+			"note": "scan explicit macro function bodies"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-ALLOW",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+      "method": "run",
+      "find": "!allow.contains(null) && !allow.contains(name)",
+      "replace": "true",
+			"note": "drop the configured boundary exemptions"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-REASON",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "allowances",
+			"find": "reason != null && reason != ''\n\t\t\t\t&& ",
+			"replace": "",
+			"note": "allow entries without a reason"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-EXTENSION",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "callName",
+			"find": "if (callee.kind == scope.shape.fieldAccessKind && target?.extension != true) return null;",
+			"replace": "if (callee.kind == scope.shape.fieldAccessKind) return null;",
+			"note": "drop calls through proven static extensions"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-MACRO-IMPORT",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "importsAt",
+			"find": "region -> !ReificationScan.insideAny(scope.macroOnly, region)",
+			"replace": "_ -> true",
+			"note": "allow an import that requires macro to shadow a runtime type binding"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-MACRO-REACH",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "run",
+			"find": "if (macroModules.exists(entry.file)) return;",
+			"replace": "",
+			"note": "report reflection in modules reached only in the macro context"
 		}
 	]
 }

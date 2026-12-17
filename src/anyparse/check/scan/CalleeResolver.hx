@@ -1,9 +1,12 @@
 package anyparse.check.scan;
 
+import anyparse.query.BoolExprShape;
+import anyparse.query.ImportBindings.ImportFilter;
 import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.NominalTypes;
 import anyparse.query.Refs.RefHit;
 import anyparse.query.ShapeVocab;
+import anyparse.query.StructureFieldOffsets;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeResolver;
 import anyparse.query.ValueNameBinding.ImportedStatics;
@@ -12,9 +15,9 @@ import anyparse.query.ValueNameBinding.ImportedStatics;
 typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: ResolvedType; final extension: Bool; }
 
 /**
- * The one answer to "which member declarations does this call's callee name": `m` as the enclosing type's member
- * (inherited included) unless a local shadows it, else what an `import` names; `recv.m` off the receiver's one resolved
- * type, else a `using` extension. Null where unproven — an ambiguous receiver, a library the index does not read.
+ * The one answer to "which member declarations does this call’s callee name". Bare calls check local shadowing before
+ * looking up enclosing members and module bindings. A qualified call checks receiver members before static extensions.
+ * A site-specific import filter requires proof of the extension on that receiver.
  */
 @:nullSafety(Strict) final class CalleeResolver {
 
@@ -43,13 +46,15 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
 	 * The declarations `callee` names and how the call reaches them. An `extension` callee is a static extension: its
 	 * receiver is the declaration's FIRST argument, so every written argument sits one parameter later.
 	 */
-	public function resolve(callee: QueryNode): Null<ResolvedCallee> {
+	public function resolve(callee: QueryNode, ?keep: ImportFilter): Null<ResolvedCallee> {
 		final name: Null<String> = callee.name;
 		final span: Null<Span> = callee.span;
 		if (name == null || span == null) return null;
-		if (_identKinds.contains(callee.kind)) return bare(name, span);
+		if (_identKinds.contains(callee.kind)) return bare(name, span, keep);
 		if (callee.kind != _shape.fieldAccessKind || callee.children.length != 1) return null;
-		final owners: Null<Array<ResolvedType>> = ownersOfReceiver(callee.children[0]);
+		final receiver: QueryNode = keep == null ? callee.children[0] : BoolExprShape.unwrapParens(callee.children[0], _shape.parenKind);
+		final owners: Null<Array<ResolvedType>> = ownersOfReceiver(receiver);
+		if (keep != null) return provenAccess(receiver, owners, name, keep);
 		if (owners == null || owners.length == 0) return usingExtension(name);
 		if (owners.length != 1) return null;
 		final own: Null<HostedMembers> = _binder.declarationOf(owners[0], name);
@@ -60,7 +65,7 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
 	}
 
 	/** A bare `m(…)`: the enclosing type's member unless this file binds the name, else the static an import brings. */
-	private function bare(name: String, span: Span): Null<ResolvedCallee> {
+	private function bare(name: String, span: Span, ?keep: ImportFilter): Null<ResolvedCallee> {
 		// Only a local, parameter or local function shadows the bare name: a binding to a MEMBER of the enclosing type is
 		// exactly what the call names.
 		final hit: Null<RefHit> = TypeResolver.resolveBindingHit(name, span, _tree, _shape);
@@ -74,14 +79,14 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
 		if (own != null) return { members: own.members, host: own.host, extension: false };
 		// A member the closure may hold unseen outranks every import, so the import is read only past a proven absence.
 		if (bound != null || (enclosing != null && !_index.typing.members.declarationFreeOfExtensionTypes(enclosing))) return null;
-		return importedStatic(name, span.from);
+		return importedStatic(name, span.from, keep);
 	}
 
 	/** The one static a static import of this file brings in under `name`, as its owner declares it. */
-	private function importedStatic(name: String, at: Int): Null<ResolvedCallee> {
+	private function importedStatic(name: String, at: Int, ?keep: ImportFilter): Null<ResolvedCallee> {
 		final fi: Null<FileInfo> = _index.fileInfo(_file);
 		if (fi == null) return null;
-		final found: ImportedStatics = _index.values.importedStatics(fi, name, at);
+		final found: ImportedStatics = _index.values.importedStatics(fi, name, at, keep);
 		if (found.unknown || found.statics.length != 1 || found.statics[0].decls.length != 1) return null;
 		final declared: Null<HostedMembers> = _binder.declarationOf(found.statics[0].decls[0], found.statics[0].member);
 		final statics: Array<MemberInfo> = declared == null ? [] : declared.members.filter(m -> m.isStatic);
@@ -121,6 +126,24 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
 			case Bound(decls): decls;
 			case _: null;
 		};
+	}
+
+	private function provenAccess(
+		receiver: QueryNode, owners: Null<Array<ResolvedType>>, name: String, keep: ImportFilter
+	): Null<ResolvedCallee> {
+		final fi: Null<FileInfo> = _index.fileInfo(_file);
+		if (fi == null || (owners != null && owners.length > 1)) return null;
+		final owner: Null<ResolvedType> = owners == null ? null : owners[0];
+		if (owner != null) {
+			final own: Null<HostedMembers> = _binder.declarationOf(owner, name);
+			if (own != null) return { members: own.members, host: own.host, extension: false };
+			if (!_binder.tierOf(receiver).match(Bound(_))) return null;
+		} else {
+			final literal: QueryNode = BoolExprShape.unwrapParens(_binder.initializerOf(receiver) ?? receiver, _shape.parenKind);
+			if (literal.kind != _shape.objectLiteralKind || StructureFieldOffsets.literalHasField(literal, name, _shape)) return null;
+		}
+		final found: Null<HostedMembers> = _index.typing.extensions.bindingAt(fi, owner, name, keep);
+		return found == null ? null : { members: found.members, host: found.host, extension: true };
 	}
 
 }

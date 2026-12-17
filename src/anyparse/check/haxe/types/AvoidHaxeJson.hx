@@ -2,10 +2,8 @@ package anyparse.check.haxe.types;
 
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.NoAutofix;
-import anyparse.query.IndexScope;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeNameBinding;
-import anyparse.query.TypeResolver;
 
 /**
  * Flags a use of `haxe.Json.parse` or `haxe.Json.stringify` — a call, or the function taken as a value (`a.map(Json.parse)`):

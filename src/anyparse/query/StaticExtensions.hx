@@ -86,6 +86,13 @@ private enum ExtensionStep {
 		_structural = structural;
 	}
 
+	/** Resolve through the usings possible at this call site. A null nominal is a proven object literal with no such field. */
+	public inline function bindingAt(
+		fi: FileInfo, receiver: Null<ResolvedType>, name: String, keep: (ImportInfo) -> Bool
+	): Null<HostedMembers> {
+		return bindingOf(fi, receiver, name, keep);
+	}
+
 	/**
 	 * The static extension `recv.name` binds in the file `fi` on a receiver of the declaration `receiver` — the one
 	 * member and the type declaring it — or null when the walk proves none (the class doc). Remembered by the file and the
@@ -212,12 +219,14 @@ private enum ExtensionStep {
 	}
 
 	/** `binding`, computed. */
-	private function bindingOf(fi: FileInfo, receiver: ResolvedType, name: String): Null<HostedMembers> {
-		if (!_members.declarationLacksMember(receiver, name)) return null;
-		final own: ExtensionStep = typeStep(receiver, receiver, name, []);
-		if (own != Passed) return bound(own);
+	private function bindingOf(fi: FileInfo, receiver: Null<ResolvedType>, name: String, ?keep: (ImportInfo) -> Bool): Null<HostedMembers> {
+		if (receiver != null) {
+			if (!_members.declarationLacksMember(receiver, name)) return null;
+			final own: ExtensionStep = typeStep(receiver, receiver, name, []);
+			if (own != Passed) return bound(own);
+		}
 		final ambient: Array<ImportInfo> = [ for (group in fi.ambientImports) for (u in reversedUsings(group.imports)) u ];
-		for (u in reversedUsings(fi.imports).concat(ambient)) {
+		for (u in reversedUsings(fi.imports).concat(ambient)) if (keep == null || keep(u)) {
 			final step: ExtensionStep = pathStep(u.raw, receiver, name);
 			if (step != Passed) return u.guarded ? null : bound(step);
 		}
@@ -264,7 +273,7 @@ private enum ExtensionStep {
 	 * What the candidates `using <path>` brings (`usingHosts`) say about `name` on `receiver`, in their order; of a module
 	 * held in several files, `Passed` only when every file's candidates pass, since which file the compiler loads is unknown.
 	 */
-	private function pathStep(path: String, receiver: ResolvedType, name: String): ExtensionStep {
+	private function pathStep(path: String, receiver: Null<ResolvedType>, name: String): ExtensionStep {
 		final hosts: Null<UsingHosts> = usingHosts(path);
 		if (hosts == null) return Open;
 		for (host in hosts.types) {
@@ -281,7 +290,7 @@ private enum ExtensionStep {
 	 * (`Open`: a type a macro may give the static, a static declared twice or under `#if`, one that is not a plain
 	 * function, a macro, an `@:overload`, one not public, a first parameter that may accept the receiver).
 	 */
-	private function candidateStep(host: ResolvedType, receiver: ResolvedType, name: String): ExtensionStep {
+	private function candidateStep(host: ResolvedType, receiver: Null<ResolvedType>, name: String): ExtensionStep {
 		if (_ancestors.builtAtOrAbove(host)) return Open;
 		final statics: Array<MemberInfo> = host.type.members.filter(m -> m.name == name && m.isStatic);
 		if (statics.length == 0) return Passed;
@@ -290,7 +299,10 @@ private enum ExtensionStep {
 		if (m.excludedFromExtensions) return Passed;
 		if (!MemberKinds.FN_DECL_KINDS.contains(m.kind) || m.isMacro || m.hasOverloadMeta || !accessible(m, host)) return Open;
 		if (m.paramTypeSources.length == 0) return Passed;
-		return switch _structural.receiverFitsParameter(receiver, m, host) {
+		final fit: ArgumentFit = receiver == null
+			? _structural.literalReceiverFitsParameter(m, host)
+			: _structural.receiverFitsParameter(receiver, m, host);
+		return switch fit {
 			case Fits: Bound({ members: [m], host: host });
 			case Misfits: Passed;
 			case MayFit: Open;
@@ -335,6 +347,12 @@ private enum ExtensionStep {
 		final out: Array<ImportInfo> = fi.imports.filter(i -> i.kind == ImportKind.Using);
 		for (group in fi.ambientImports) for (i in group.imports) if (i.kind == ImportKind.Using) out.push(i);
 		return out;
+	}
+
+	/** Select just the using statements from this file's import scope. */
+	public static function usingFilter(fi: FileInfo): (ImportInfo) -> Bool {
+		final usings: Array<ImportInfo> = usingsOf(fi);
+		return imp -> usings.contains(imp);
 	}
 
 	/** Whether the link `link` of `t` is an interface: every link of an interface, an `implements` link of a class. */

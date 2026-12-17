@@ -169,6 +169,13 @@ typedef CalleeParams = {
 	}
 
 	/**
+	 * The expression initialising the unannotated local `use` reads: the local holds ITS type (`NominalTypes.localInitializer`).
+	 */
+	public inline function initializerOf(use: QueryNode): Null<QueryNode> {
+		return NominalTypes.localInitializer(use, _tree, _shape, _annotations);
+	}
+
+	/**
 	 * What a type NAME written in this file — at offset `at` when known — binds to
 	 * at the file's top level, tier by tier; `Unknown` when the file is not indexed.
 	 */
@@ -252,13 +259,6 @@ typedef CalleeParams = {
 	public function expectedTypeOf(node: QueryNode): Null<Located> {
 		final found: Null<Lineage> = ExpectedTypes.lineageOf(_tree, node);
 		return found == null ? null : _expectation.expectedAt(found.nodes, found.indices, found.nodes.length - 1, EXPECTATION, this);
-	}
-
-	/**
-	 * The expression initialising the unannotated local `use` reads: the local holds ITS type (`NominalTypes.localInitializer`).
-	 */
-	private inline function initializerOf(use: QueryNode): Null<QueryNode> {
-		return NominalTypes.localInitializer(use, _tree, _shape, _annotations);
 	}
 
 	/** `recv.m` read: the member as the receiver's declarations declare it. */

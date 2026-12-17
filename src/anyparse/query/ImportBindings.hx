@@ -2,11 +2,16 @@ package anyparse.query;
 
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.SymbolIndex.FileInfo;
+import anyparse.query.SymbolIndex.ImportInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.SymbolIndex.TypeDeclInfo;
+import anyparse.runtime.Span;
 
 using anyparse.util.Arrays;
 using Lambda;
+
+/** The import statements a particular use can see across the builds being read. */
+typedef ImportFilter = (ImportInfo) -> Bool;
 
 /**
  * The simple names ONE import-family line binds, split by the RANK the compiler resolves them at.
@@ -363,6 +368,13 @@ typedef BindingCollision = { final name: String; final unlisted: Null<String>; }
 			{ mine: a.fieldValues, theirs: b.fieldValues }
 		];
 		return ranks.findMap(rank -> rankCollision(rank.mine, pathA, rank.theirs, pathB));
+	}
+
+	/** Keep ambient statements and the file's imports whose branches can coexist with this use. */
+	public static function liveAt(fi: FileInfo, names: TypeNameBinding, at: Int, live: (Span) -> Bool): ImportFilter {
+		return imp -> !fi.imports.contains(imp) || (
+			live(imp.span) && (!imp.guarded || CondBranchPath.comparable(names.branchPathAt(fi, at), names.branchPathAt(fi, imp.span.from)))
+		);
 	}
 
 	/**

@@ -1,0 +1,151 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.haxe. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "condition-false",
+			"site": "IfStmt:0",
+			"hash": "0f94823d22cbf2c0341809246a38cd30",
+			"reason": "With at most one graph node, self-edges are omitted and no other file can enter the result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "0f94823d22cbf2c0341809246a38cd30",
+			"reason": "With at most one graph node, self-edges are omitted and no other file can enter the result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "6b75c0215d1cb3c8c0dc55edb1b81cb6",
+			"reason": "With at most one graph node, self-edges are omitted and no other file can enter the result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "condition-false",
+			"site": "IfStmt:2",
+			"hash": "4701dbf915abf5b263dc2c8b00cb4b7b",
+			"reason": "An empty macro root list yields an empty macro traversal and therefore an empty result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "delete-statement",
+			"site": "IfStmt:2",
+			"hash": "4701dbf915abf5b263dc2c8b00cb4b7b",
+			"reason": "An empty macro root list yields an empty macro traversal and therefore an empty result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:1",
+			"hash": "6b75c0215d1cb3c8c0dc55edb1b81cb6",
+			"reason": "An empty macro root list yields an empty macro traversal and therefore an empty result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "reachable",
+			"operator": "condition-false",
+			"site": "IfStmt:2",
+			"hash": "7803833dca26c36debe5e1a436f68618",
+			"reason": "The macro walk already seeds every macro edge destination, and the runtime walk already omits those edges."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "reachable",
+			"operator": "delete-statement",
+			"site": "IfStmt:2",
+			"hash": "7803833dca26c36debe5e1a436f68618",
+			"reason": "The macro walk already seeds every macro edge destination, and the runtime walk already omits those edges."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "reachable",
+			"operator": "delete-statement",
+			"site": "ForStmt:1",
+			"hash": "24050f695d84606b93d8cb96a682d9a3",
+			"reason": "The macro walk already seeds every macro edge destination, and the runtime walk already omits those edges."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "typeFiles",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "4f7e10d1fadf7492c6aeb3ffb7f7fc58",
+			"reason": "A type name starts with an identifier, so its first dot can only occur after position zero."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "importedNames",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "fbd51c88860262ca4aeb76161315f9d4",
+			"reason": "WildcardBase returns the original spelling unchanged for every import without a wildcard suffix."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "valueFiles",
+			"operator": "drop-right-operand",
+			"site": "Or:3",
+			"hash": "0840afdb6794a2f9b4e29ef291d88853",
+			"reason": "The path reader already refuses every non-field node except identifiers, and matching identifiers returned through the preceding branch."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "onlyMacro",
+			"operator": "condition-true",
+			"site": "IfExpr:0",
+			"hash": "5bc10291ad7a5b00632e4865184e9bde",
+			"reason": "A newly eligible type name belongs only to files outside the graph, which cannot propagate reachability or enter the result."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "dependencies",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "e758f8eb2fcdb599c68d2de8138af712",
+			"reason": "A reference can reach a graph node only through its indexed type name or a tracked import alias."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "valueFiles",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "ae337b9755dcf1007c45004503ee618e",
+			"reason": "Extra identifier candidates lack a scanned type name, alias, or static import, so they cannot reach graph nodes."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "valueFiles",
+			"operator": "drop-right-operand",
+			"site": "Or:2",
+			"hash": "783df0fe4ee40c551b8dc0ad23211b93",
+			"reason": "Dotted type resolution requires the terminal name to match the declaration, so any added targets are outside the graph."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "collectMacroSpans",
+			"operator": "drop-left-operand",
+			"site": "And:2",
+			"hash": "7021ae45bc5d984db1de9b4bf195688f",
+			"reason": "The full @:build family names belong to metadata nodes, and string literal spellings retain their quote characters."
+		},
+		{
+			"type": "anyparse.check.haxe.HaxeMacroReach",
+			"member": "importedNames",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "fbd51c88860262ca4aeb76161315f9d4",
+			"reason": "A type wildcard preserves the module prefix, while a package wildcard would still name no valid module."
+		}
+	]
+}

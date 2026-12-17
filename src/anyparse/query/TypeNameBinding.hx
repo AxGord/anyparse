@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.query.CondBranchPath.CondBranchIndex;
 import anyparse.query.CondBranchPath.CondFrame;
+import anyparse.query.ImportBindings.ImportFilter;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.ImportInfo;
 import anyparse.query.SymbolIndex.ImportKind;
@@ -48,7 +49,12 @@ enum NameTarget {
  * null where nothing readable binds it; `guarded` on the builds a `#if`-guarded statement holds; `unlisted` where a
  * package wildcard the order cannot list may supply it.
  */
-typedef NameTargets = { var bound: Null<NameTarget>; final guarded: Array<NameTarget>; final unlisted: Array<NameTarget>; }
+typedef NameTargets = {
+	var bound: Null<NameTarget>;
+	final guarded: Array<NameTarget>;
+	final unlisted: Array<NameTarget>;
+	var ?unreadable: Bool;
+}
 
 /**
  * The explicit statements and the package wildcards of a file and its ambient chain, each in the order the
@@ -369,20 +375,21 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
 	 * on its class paths. `fileOnly` reads the module's own types and the file's own statements
 	 * alone — what a fresh import of the file competes with, since it outranks every later tier.
 	 */
-	public function bindingsOf(name: String, fi: FileInfo, ?at: Int, fileOnly: Bool = false): NameTargets {
+	public function bindingsOf(name: String, fi: FileInfo, ?at: Int, fileOnly: Bool = false, ?keep: ImportFilter): NameTargets {
 		final out: NameTargets = { bound: null, guarded: [], unlisted: [] };
 		final own: Array<TypeDeclInfo> = fi.types.filter(t -> t.name == name);
 		if (own.length > 0) {
 			out.bound = InIndex(own.map(t -> { file: fi, type: t }));
 			return out;
 		}
-		final order: StatementOrder = orderOf(fi, at);
-		for (imp in order.explicit) if (!fileOnly || fi.imports.contains(imp)) {
+		final order: StatementOrder = orderOf(fi, at, keep, fileOnly);
+		for (imp in order.explicit) {
 			final answer: Answer = statementAnswer(name, imp);
 			// a module the order cannot read may hold the name as a sub-type, which no reading lists: a binding only of the
 			// type the statement itself names
 			if (answer.match(Pass) || (answer.match(Unreadable(_)) && !namesItsType(imp, answer))) continue;
 			final binding: Null<NameTarget> = bindingOf(answer);
+			if (answer.match(Unreadable(_))) out.unreadable = true;
 			if (!imp.guarded || coGuarded(imp, fi, order.use)) {
 				out.bound = binding;
 				return out;
@@ -443,12 +450,20 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
 	 * a module, the one type `pkg.Mod.Sub` names, none for a static-field import (`pkg.Mod.field`,
 	 * `pkg.Mod.Type.field`). Null when the index does not hold the module, which may carry any sub-type.
 	 */
-	public function importedTypes(path: String): Null<Array<ResolvedType>> {
+	public function importedTypes(path: String, ?from: FileInfo): Null<Array<ResolvedType>> {
 		final split: Null<ImportPath> = splitPath(path);
 		if (split == null) return null;
 		if (split.rest.length > 1) return [];
 		final files: Array<FileInfo> = tables().modules[split.module] ?? [];
-		return files.length == 0 ? null : typesIn(files, split.rest.length == 0 ? null : split.rest[0], false);
+		final subtype: Null<String> = split.rest.length == 0 ? null : split.rest[0];
+		if (files.length > 0) return typesIn(files, subtype, false);
+		if (from == null || shadowedOnDisk(split.module.split('.').join('/'), from.pkg, from.file)) return null;
+		final name: String = subtype ?? SourceText.lastSegment(split.module);
+		if (_skipped.exists(f -> Path.withoutDirectory(f) == '${SourceText.lastSegment(split.module)}.hx')) return null;
+		final host: Null<SymbolIndexHost> = _plugin is SymbolIndexHost ? cast _plugin : null;
+		if (host != null && host.hasAnyResolutionScope() && host.moduleTypesInScope(split.module, name) != null) return null;
+		final std: Null<FileInfo> = StdTypes.moduleFile(_plugin, split.module);
+		return std == null ? null : typesIn([std], subtype, false);
 	}
 
 	/**
@@ -477,13 +492,15 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
 	 * The explicit statements and the package wildcards of `fi` and its ambient chain in the order the compiler asks them,
 	 * and the `#if` branch of a use at `at`.
 	 */
-	private function orderOf(fi: FileInfo, at: Null<Int>): StatementOrder {
+	private function orderOf(fi: FileInfo, at: Null<Int>, ?keep: ImportFilter, fileOnly: Bool = false): StatementOrder {
 		final explicit: Array<ImportInfo> = [];
 		final wildcards: Array<ImportInfo> = [];
-		for (imports in [fi.imports].concat(fi.ambientImports.map(group -> group.imports))) {
+		final groups: Array<Array<ImportInfo>> = fileOnly
+			? [fi.imports] : [fi.imports].concat(fi.ambientImports.map(group -> group.imports));
+		for (imports in groups) {
 			final lastFirst: Array<ImportInfo> = imports.copy();
 			lastFirst.reverse();
-			for (imp in lastFirst) (imp.kind == ImportKind.Wild ? wildcards : explicit).push(imp);
+			for (imp in lastFirst) if (keep == null || keep(imp)) (imp.kind == ImportKind.Wild ? wildcards : explicit).push(imp);
 		}
 		return { explicit: explicit, wildcards: wildcards, use: at == null ? null : branchPathAt(fi, at) };
 	}

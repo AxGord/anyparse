@@ -26,6 +26,7 @@ regenerate it instead of editing it.
 | `no-underscore-prefix` | `naming` | `allowInheritedShadow` `params` `locals` |
 | `avoid-any` | `types` | `excludeMeta` |
 | `avoid-dynamic` | `types` | `excludeMeta` `boundaryCalls` |
+| `avoid-reflection` | `types` | `allow` |
 | `catch-dynamic` | `types` | `fixLoggingUses` |
 | `explicit-local-type` | `types` | `maxInferredTypeLength` |
 | `hand-rolled-flag-set` | `types` | `bits` |

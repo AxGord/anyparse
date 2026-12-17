@@ -361,7 +361,11 @@
 				"tools/src/dev/JsonProf.hx"
 			]
 		},
-		"avoid-haxe-json": true,
+    "avoid-haxe-json": true,
+    "avoid-reflection": {
+      "enabled": false,
+      "allow": []
+    },
 		"case-pattern-separator": true,
 		"collapse-nested-switch": true,
 		"comment-width": true,

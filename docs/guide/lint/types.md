@@ -51,6 +51,31 @@ var item:Dynamic = new Item();  // --fix (with an oracle): var item:Item = new I
 
 a use of `haxe.Json.parse` or `haxe.Json.stringify` — a call, or the function taken as a value (`a.map(Json.parse)`) — so a JSON document is read or written with no schema, its shape living in `Reflect.field` reads or an unchecked structure cast and a wrong key or type surfacing far from the file. `Warning`, Haxe only, `--fix` none, DEFAULT OFF (it names this project's own way, so it is enabled in `apq.json` of the projects that use that way). The message names the way: a `@:peg @:schema(JsonFormat)` typedef with its generated `<Schema>Parser.parse(text)` / `<Schema>Writer.write(value, JsonFormat.instance.defaultWriteOptions)`, which on js read and write through the engine's own JSON behind the format's native door (`JsonFormat.nativeDoor`, `docs/formats.md` § "The native door") plus a generated check of the record's shape, or for a document with no fixed shape `JValueParser.parse(text)` on a parse and `JValueWriter.write(value, options)` on a stringify (`docs/formats.md` § "Reading and writing a JSON file of your own"). `haxe.Json` written out is always the std type; a bare receiver is it unless the rule proves another: a local or parameter of that name in scope, or a file that binds the name to another type (a project type, a type of the file's package, an import of another `Json`, inside the scan or on disk outside it). An `import haxe.Json` the index cannot read still binds the std type, and `import haxe.Json as J` makes `J.parse` a finding — the rule only reports, so what it cannot read is not given the benefit of the doubt. Another member of `haxe.Json` is not a finding. A use inside a `#if` branch is read like any other.
 
+## `avoid-reflection`
+
+Reports a warning when a call resolves to the Haxe standard library's `Reflect` or runtime `Type` API. It follows imports, aliases, and static extension calls whose receiver and extension can be resolved. A receiver's own member takes precedence over a static extension. Ambiguous bindings, shadowing declarations, and `haxe.macro.Type` produce no warning. A build macro that can introduce a shadowing member can leave a receiver unresolved.
+
+The rule skips macro functions, branches that require `#if macro`, and modules the scanned files reach only through macro code. It analyzes written call sites. Calls through function values are outside its scope, and quotations are treated as syntax even when they generate runtime calls. The diagnostic names the call and suggests a typed alternative, such as an enum switch, factory, interface or hook. The replacement depends on the caller's design, so the rule offers no autofix.
+
+Enable the rule in `apq.json`. Each entry in `allow` needs a reason and an exact file path, a canonical member name, or both. An entry with both matches that member only in that file. Use paths relative to the project root when running lint from the project root.
+
+```json
+{
+  "rules": {
+    "avoid-reflection": {
+      "enabled": true,
+      "allow": [
+        {
+          "path": "test/Discovery.hx",
+          "member": "Type.getInstanceFields",
+          "reason": "The test runner discovers fixtures by method name."
+        }
+      ]
+    }
+  }
+}
+```
+
 ## `catch-dynamic`
 
 a `catch` clause whose declared exception type is `Dynamic` (or `Any`) — a raw catch-all — or that declares no type at all (`catch (e)`); the rule is `catch (<name>:Exception)`, whose wrapper binds a richer, uniform API rather than the raw thrown value, and the message names the `naming` rule's `catchVarName` (`exception` when unset). `Warning`. The type is read from the clause header source (between the first `:` and the closing `)`, bounded by the handler block) and reduced to a simple nominal name (`TypeResolver.simpleNominalName`); a hit against `RefShape.catchAllTypeNames` (`Dynamic` / `Any`) is flagged, and only the parameter region is spanned. A typed catch of any other name (`Exception`, a custom class, `String`) is left alone; a non-nominal type (generic / function) yields no simple name → safe miss.

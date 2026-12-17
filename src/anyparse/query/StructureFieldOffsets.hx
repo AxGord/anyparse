@@ -140,6 +140,11 @@ typedef LiteralSite = {
 		return null;
 	}
 
+	/** Whether any branch of this object literal spells the given field. */
+	public static function literalHasField(literal: QueryNode, name: String, shape: RefShape): Bool {
+		return literalFields(literal, shape).exists(field -> namesField(field, name));
+	}
+
 	/**
 	 * A receiver spelled as a literal has the literal's own type, so it cannot
 	 * hold a value of the structure even when the typing reads no type off it.

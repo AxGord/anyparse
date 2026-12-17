@@ -1688,7 +1688,7 @@
 			"name": "M-CALLEE-STATIC-IMPORT",
 			"type": "anyparse.check.scan.CalleeResolver",
 			"method": "bare",
-			"find": "return importedStatic(name, span.from);",
+			"find": "return importedStatic(name, span.from, keep);",
 			"replace": "return null;",
 			"note": "a bare callee a static import brings in resolves to nothing, so a thin forward to an imported macro is flagged again and an imported static's repeated argument goes uncounted"
 		},

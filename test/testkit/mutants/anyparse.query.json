@@ -1,0 +1,111 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.query. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "standardMainAt",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "d269c563964acbeb47aa826e2c8d1e4b",
+			"reason": "Both ternary branches return null when main is null, independent of the guarded comparison."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "outsideIsStandard",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "7aac31f85fcf2e3cb5d5dfead811cbeb",
+			"reason": "The final test compares a declaration's simple name with the full path, so a dotted path cannot match."
+		},
+		{
+			"type": "anyparse.query.ValueNameBinding",
+			"member": "importMayBring",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "c7b74c69c3c4ab3e859e30983c0f7d37",
+			"reason": "When besideType is false the final conjunction rejects every using regardless of the computed type list."
+		},
+		{
+			"type": "anyparse.query.ImportBindings",
+			"member": "liveAt",
+			"operator": "drop-left-operand",
+			"site": "Or:1",
+			"hash": "5963eaf864aceab4383432d053a4e1d4",
+			"reason": "An unguarded import has an empty branch path and is therefore comparable with every use site."
+		},
+		{
+			"type": "anyparse.query.TypeNameBinding",
+			"member": "importedTypes",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "358351dc977de4966028980a13a12ba1",
+			"reason": "Reading the first element of the empty string array gives the same null subtype as the explicit empty case."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "mainOf",
+			"operator": "drop-right-operand",
+			"site": "And:2",
+			"hash": "561c8e913882214d75bc588e8ed27c13",
+			"reason": "Each in-index binding fixes one module path for its main declarations, so their canonical paths all equal the first path."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "outsideIsStandard",
+			"operator": "drop-left-operand",
+			"site": "And:2",
+			"hash": "16b802331c3ad3c8e2632cae4365a25f",
+			"reason": "The containing file is the root module named by path, and its main declaration already has that name."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "outsideIsStandard",
+			"operator": "drop-left-operand",
+			"site": "And:3",
+			"hash": "45626b324fa8223f3e34b121a2a8c927",
+			"reason": "The containing file is the root module named by path, and its main declaration already has that name."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "outsideIsStandard",
+			"operator": "drop-right-operand",
+			"site": "And:3",
+			"hash": "45626b324fa8223f3e34b121a2a8c927",
+			"reason": "In the root module named by path, a declaration with that name is by definition the main declaration."
+		},
+		{
+			"type": "anyparse.query.ValueDoors",
+			"member": "bindsNoValue",
+			"operator": "condition-false",
+			"site": "Ternary:2",
+			"hash": "bffd5f0da09910a344a79a671d85ddfe",
+			"reason": "The legacy call reaches this lookup only without a matching module field, so the static import lookup never consults the position."
+		},
+		{
+			"type": "anyparse.query.TypeNameBinding",
+			"member": "importedTypes",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "93cc7c5afdf60ae23e89c47e10dd5446",
+			"reason": "Without an injected resolution scope the host reads an empty source list and reports no module."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "outsideIsStandard",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "93cc7c5afdf60ae23e89c47e10dd5446",
+			"reason": "Without an injected resolution scope the host reads an empty source list and reports no module."
+		},
+		{
+			"type": "anyparse.query.TypingService",
+			"member": "standardMainAt",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "422ab52049fd1692fc237b5500470424",
+			"reason": "An unreadable explicit binding supplies an out-of-index path whose absent standard declaration independently fails the main-type proof."
+		}
+	]
+}

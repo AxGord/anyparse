@@ -1,0 +1,135 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.haxe.types. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "walkRuntime",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "2287020840925fd8f44900928603e6b6",
+			"reason": "Every Haxe call AST node has a callee child even when it has zero arguments. The widened count only adds malformed calls."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "allowances",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "76138fc8d37d7bc931e21a68723706c2",
+			"reason": "An empty member cannot equal a canonical warning name or the null file-wide marker. Keeping it in the list cannot suppress a finding."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "allowances",
+			"operator": "drop-left-operand",
+			"site": "And:4",
+			"hash": "91f5dfb7c5ef4796d54dd8850c1b0c94",
+			"reason": "An empty path resolves to the current working directory. A scanned Haxe source file cannot have that directory identity."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "hasReflectionImport",
+			"operator": "return-true",
+			"site": "ReturnStmt:0",
+			"hash": "58ebb64b53e012758a6378fa8ee87351",
+			"reason": "For a bare call in a project module, the callee resolver still needs a static import of the standard API to return a matching member."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "isApi",
+			"operator": "return-true",
+			"site": "ReturnStmt:0",
+			"hash": "2050e345ec3c86629d80818664623439",
+			"reason": "The API name predicates avoid unnecessary binding work. Qualified warnings still require an owner key in the standard Reflect and Type member map."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "walkRuntime",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "81ec5caac347f2cd61fbc21749cbf267",
+			"reason": "Every Haxe Call node has a first child containing its callee. The empty child list is possible only for a malformed projection."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "walkRuntime",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "5d3645c8b110c3cc1053a8792d99dd10",
+			"reason": "A Haxe macro modifier precedes only its function and intermediate modifier nodes. The intermediate nodes contain no executable calls, so also skipping them leaves the runtime findings unchanged."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "callName",
+			"operator": "condition-false",
+			"site": "IfStmt:3",
+			"hash": "d7eab084c03dbe91187e9871aa81d3b1",
+			"reason": "Qualified and extension resolution each recheck the resolved method name against the API member table."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "callName",
+			"operator": "delete-statement",
+			"site": "IfStmt:3",
+			"hash": "d7eab084c03dbe91187e9871aa81d3b1",
+			"reason": "Qualified and extension resolution each recheck the resolved method name against the API member table."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "callName",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:2",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "Qualified and extension resolution each recheck the resolved method name against the API member table."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "qualifiedCall",
+			"operator": "condition-false",
+			"site": "IfStmt:0",
+			"hash": "556e71e686a6f468d04915921833d8cb",
+			"reason": "The Haxe field access projection supplies exactly one child for the receiver and stores the member as its name."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "qualifiedCall",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "556e71e686a6f468d04915921833d8cb",
+			"reason": "The Haxe field access projection supplies exactly one child for the receiver and stores the member as its name."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "qualifiedCall",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "The Haxe field access projection supplies exactly one child for the receiver and stores the member as its name."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "standardReceiver",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "b9abb7960af78ea9287f5e94beafcef4",
+			"reason": "The API predicate only accepts the strings Reflect and Type and rejects null itself."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "standardReceiver",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "b9abb7960af78ea9287f5e94beafcef4",
+			"reason": "The qualified caller still requires membership in the API-only member map before reporting the resolved receiver."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "standardReceiver",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "ae89eb4902cbb53ae31950f6eb346671",
+			"reason": "The qualified caller checks the API-only member map, which rejects null and all other receiver paths."
+		}
+	]
+}

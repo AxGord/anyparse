@@ -104,6 +104,16 @@ typedef StdMember = {
 	}
 
 	/**
+	 * The types the std module `module` declares (`haxe.Timer`, the toplevel `StdTypes`, a target module such as
+	 * `js.html.Element` outside the core the other answers here read), read once — what a name binding over an index that
+	 * does not hold the std asks before it lets a lower tier answer. Null when that cannot be told: no std discovered, no
+	 * std file of that module, or one that does not parse.
+	 */
+	public static inline function moduleTypes(plugin: GrammarPlugin, module: String): Null<Array<TypeDeclInfo>> {
+		return moduleFile(plugin, module)?.types;
+	}
+
+	/**
 	 * Whether the discovered std declares `name` at its toplevel, visible bare from every module: a root-package module of
 	 * the core (`Array`, `String`, `Math`…) or a type its `StdTypes` module declares (`Int`, `Bool`, `Iterator`…) — the
 	 * std's own listing, where `toplevelPath` is the table. False when no std was discovered: unknown is no proof.
@@ -208,20 +218,14 @@ typedef StdMember = {
 		outsideInfos.clear();
 	}
 
-	/**
-	 * The types the std module `module` declares (`haxe.Timer`, the toplevel `StdTypes`, a target module such as
-	 * `js.html.Element` outside the core the other answers here read), read once — what a name binding over an index that
-	 * does not hold the std asks before it lets a lower tier answer. Null when that cannot be told: no std discovered, no
-	 * std file of that module, or one that does not parse.
-	 */
-	public static function moduleTypes(plugin: GrammarPlugin, module: String): Null<Array<TypeDeclInfo>> {
+	public static function moduleFile(plugin: GrammarPlugin, module: String): Null<FileInfo> {
 		listed();
-		if (modulePaths.exists(module)) return infoOf(plugin, module)?.types;
-		if (outsideInfos.exists(module)) return outsideInfos[module]?.types;
+		if (modulePaths.exists(module)) return infoOf(plugin, module);
+		if (outsideInfos.exists(module)) return outsideInfos[module];
 		final root: Null<String> = StdResolver.stdDir();
 		final info: Null<FileInfo> = root == null ? null : parsed(plugin, '$root/${module.split('.').join('/')}.hx');
 		outsideInfos[module] = info;
-		return info?.types;
+		return info;
 	}
 
 	/**

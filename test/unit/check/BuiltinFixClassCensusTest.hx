@@ -163,6 +163,7 @@ class BuiltinFixClassCensusTest extends Test {
 			'assignment-in-condition',
 			'avoid-any',
 			'avoid-haxe-json',
+			'avoid-reflection',
 			'complexity',
 			'doc-coverage',
 			'doc-length',

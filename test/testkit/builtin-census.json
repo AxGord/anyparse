@@ -8,6 +8,7 @@
 	"avoid-any",
 	"avoid-dynamic",
 	"avoid-haxe-json",
+    "avoid-reflection",
 	"c-precedence-trap",
 	"callback-out-param",
 	"case-pattern-separator",
