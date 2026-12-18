@@ -1891,7 +1891,7 @@ states:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
       GATE_FLAGS: "{{context.gate_flags}}"
-    timeout: 5400000
+    timeout: 14400000
     max_output: 16384
     cases:
       "0": review
