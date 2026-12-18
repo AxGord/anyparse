@@ -89,8 +89,17 @@ class TestChild {
 	 * kills it. A driver still stopped then is killed too, so nothing is left behind.
 	 */
 	public static function wedge(role: String, dir: String, bound: Int): Null<Array<ProcessRun>> {
-		sys.io.File.saveContent('$dir/jobs.json', jobsText([{ args: [], cwd: dir, shell: 'echo $$PPID > driver.txt; kill -STOP $$PPID' }]));
+		final jobs: Array<SpawnJob> = [{ args: [], cwd: dir, shell: 'echo $$PPID > driver.txt; kill -STOP $$PPID' }];
+		if (bound == 0) {
+			jobs[0].timeout = ProcessSpawn.IDLE_ONLY;
+			jobs[0].idle = 1000;
+			jobs.push({ args: [], shell: 'true', timeout: 1000 });
+		}
+		sys.io.File.saveContent('$dir/jobs.json', jobsText(jobs));
 		final env: Dynamic = js.Syntax.code('Object.assign({}, process.env)');
+		env.TMPDIR = dir;
+		env.TMP = dir;
+		env.TEMP = dir;
 		env.APQ_TEST_CHILD = role;
 		env.APQ_TEST_CHILD_INPUT = '$dir/jobs.json';
 		env.APQ_TEST_CHILD_OUTPUT = '$dir/runs.json';
@@ -103,7 +112,10 @@ class TestChild {
 		});
 		final pid: String = try sys.io.File.getContent('$dir/driver.txt') catch (exception: haxe.Exception) '';
 		final driver: Null<Int> = Std.parseInt(pid.trim());
-		if (driver != null && stopped(driver)) js.Syntax.code('process.kill({0}, "SIGKILL")', driver);
+		if (driver != null && stopped(driver)) {
+			js.Syntax.code('process.kill({0}, "SIGKILL")', driver);
+			return null;
+		}
 		final written: Null<Array<ChildRun>> = try
 			TestChildDocumentParser.parse(sys.io.File.getContent('$dir/runs.json')).runs
 		catch (exception: haxe.Exception)

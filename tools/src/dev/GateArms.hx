@@ -323,26 +323,32 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
 
 	/** Run the generated mutants of the committed slice and preserve the verdict of each member for review. */
 	public static function autoOutcome(gate: GateTree): Outcome {
-		final row: String = SliceGate.AUTO_ROW;
-		final file: String = gate.log('$row.log');
-		final threads: Null<Int> = gate.options.threads;
-		final command: Command = Command.of(['node', 'bin/dev.js', 'mutation-arm', '--auto', '${gate.base}..HEAD'].concat(jobsOf(gate)))
-			.env(MutationSlot.PROGRESS_VAR, gate.branchProgress(row))
-			.env(MutationSlot.FAIL_LOGS_VAR, gate.log('$row-fail-logs'));
-		// Reach recording and rendering also read the grant, so they need the share of a held lease too.
-		final run: Result = gate.inTree(threads == null ? command : command.env('WF_THREADS', '$threads'));
-		File.saveContent(file, run.out + run.err + run.failure);
-		final lines: Array<String> = run.out.split('\n');
-		final tally: Null<String> = lines.find(line -> line.startsWith('total:'));
-		final time: Null<String> = lines.find(line -> line.startsWith('wall '));
-		final equivalent: Null<String> = lines.find(line -> line.startsWith('equivalent, dropped unrun:'));
-		final plan: Null<String> = lines.find(line -> line.startsWith('auto-mutants of '));
-		final note: String = [tally ?? plan, time].filter(line -> line != null).join(' — ');
-		gate.summary.excerpt([ for (line in [tally, time, equivalent]) if (line != null) line ?? '' ]);
-		final unproved: Null<String> = lines.find(line -> line.startsWith('auto control '));
-		if (!run.ok) return Failed('$file — ${unproved ?? tally ?? GateTree.quote(run)}');
-		gate.summary.detail(note);
-		return Passed;
+		return devkit.TempDir.with(dir -> {
+			final row: String = SliceGate.AUTO_ROW;
+			final file: String = gate.log('$row.log');
+			final result: String = dir.file('mutation-auto-result.json');
+			final threads: Null<Int> = gate.options.threads;
+			final command: Command = Command.of(['node', 'bin/dev.js', 'mutation-arm', '--auto', '${gate.base}..HEAD'].concat(jobsOf(gate)))
+				.env(MutationSlot.VERDICT_PROGRESS_VAR, gate.branchProgress(row))
+				.env(MutationResume.STORE_VAR, gate.log('mutation-auto-verdicts'))
+				.env(MutationResume.RESULT_VAR, result)
+				.env(MutationSlot.FAIL_LOGS_VAR, gate.log('$row-fail-logs'));
+			// Reach recording and rendering also read the grant, so they need the share of a held lease too.
+			final run: Result = gate.inTree(threads == null ? command : command.env('WF_THREADS', '$threads'));
+			File.saveContent(file, run.out + run.err + run.failure);
+			final lines: Array<String> = run.out.split('\n');
+			final tally: Null<String> = lines.find(line -> line.startsWith('total:'));
+			final time: Null<String> = lines.find(line -> line.startsWith('wall '));
+			final equivalent: Null<String> = lines.find(line -> line.startsWith('equivalent, dropped unrun:'));
+			final plan: Null<String> = lines.find(line -> line.startsWith('auto-mutants of '));
+			final count: Null<Int> = MutationResume.readResult(result)?.resumed;
+			final resumed: Null<String> = count == null ? null : 'resumed: $count verdict(s)';
+			final note: String = [tally ?? plan, time, resumed].filter(line -> line != null).join(' — ');
+			gate.summary.excerpt([ for (line in [tally, time, equivalent, resumed]) if (line != null) line ?? '' ]);
+			gate.summary.detail(note);
+			final unproved: Null<String> = lines.find(line -> line.startsWith('auto control '));
+			return run.ok ? Passed : Failed('$file — ${unproved ?? tally ?? GateTree.quote(run)}');
+		});
 	}
 
 	/** The file the arms branch is watched through: each track a kill run ends is a sign of life. */

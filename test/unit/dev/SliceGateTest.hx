@@ -621,6 +621,16 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		Assert.isFalse(ran.table.contains('not run: arms red'), ran.table);
 	}
 
+	/** An arms branch inside a held gate lease receives only the share needed for its selected tracks. */
+	@:pin('control')
+	@:killer('M-GATE-BRANCH-DROPS-THREADS')
+	public function testTheArmsBranchReceivesItsShareOfAHeldLease(): Void {
+		final script: String = '${FAKE_SELF}console.log(a.find(arg => arg.startsWith("--threads=")));';
+		final ran: GateRan = gateRun(GROWN_REGISTRY, null, GRAPH_HXQ, script, null, 'notes.txt', false, null, 1, 8);
+		Assert.equals(0, ran.status, ran.table);
+		Assert.equals('--threads=1', (ran.rowLogs['arms'] ?? '').trim());
+	}
+
 	public function setup(): Void {
 		_cacheWas = Sys.getEnv(CACHE_VAR);
 		final cache: TempDir = TempDir.create();
@@ -809,6 +819,8 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:killer('M-GATE-AUTO-ALLOW-ROW')
 	@:killer('M-GATE-AUTO-OMIT-NOTE')
 	@:killer('M-GATE-AUTO-RESET-UNPOOLED')
+	@:killer('M-GATE-AUTO-OMIT-RESUMED', 'M-GATE-AUTO-OMIT-STORE', 'M-GATE-AUTO-OMIT-VERDICT-PROGRESS')
+	@:killer('M-GATE-AUTO-STARTUP-IS-PROGRESS')
 	public function testTheAutoRowUsesTheBranchShareAndBlocksOnTheGeneratedVerdict(): Void {
 		TempDir.with(dir -> {
 			final tree: String = scratchTree(dir, BASE_REGISTRY, GRAPH_HXQ);
@@ -830,12 +842,16 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 			]);
 			for (status in [1, 0, 2]) {
 				final verdict: String = status == 0 ? 'ACCEPTED' : 'SURVIVED';
+				final resumed: Int = status == 0 ? 2 : 1;
 				File.saveContent(
 					script,
-					"console.log(process.argv.slice(2).join(' ') + ' held=' + process.env.WF_THREADS);\nconsole.log('member a.Other.f: 2 "
-					+ 'mutant(s)\');\nconsole.log("  $verdict negate line 3  a.Other#f@Lt:0");\nconsole.log(\'  HUNG boundary line 4  '
-					+ "a.Other#f@Lt:1');\nconsole.log('equivalent, dropped unrun: negate 0/1');\nconsole.log('total: 2 mutant(s)');\n"
-					+ 'console.log(\'wall 3s (runs 3s), thread-seconds 6\');\nprocess.exit($status);\n'
+					"console.log(process.argv.slice(2).join(' ') + ' held=' + process.env.WF_THREADS);\n"
+					+ 'console.log(\'member a.Other.f: 2 mutant(s)\');\nconsole.log("  $verdict negate line 3  a.Other#f@Lt:0");\n'
+					+ 'console.log(\'  HUNG boundary line 4  a.Other#f@Lt:1\');\nconsole.log(\'equivalent, dropped unrun: negate 0/1\');\n'
+					+ 'console.log(\'total: 2 mutant(s)\');\nconsole.log(\'wall 3s (runs 3s), thread-seconds 6\');\n'
+					+ 'require("fs").writeFileSync(process.env.APQ_MUTATION_RESUME_RESULT, JSON.stringify({ resumed: $resumed }));\n'
+					+ 'console.log(\'resumed: 99 verdict(s)\');\nconsole.log("store=" + process.env.APQ_MUTATION_VERDICT_STORE);\n'
+					+ 'console.log("progress=" + process.env.APQ_AUTO_VERDICT_PROGRESS);\nprocess.exit($status);\n'
 				);
 				Assert.equals(0, SliceGate.main(argv), 'the branch returns its row in the report');
 				final step: Null<Step> = Branches.reportOf(report, 'r')?.steps[0];
@@ -844,15 +860,20 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 				Assert.same([
 					'total: 2 mutant(s)',
 					'wall 3s (runs 3s), thread-seconds 6',
-					'equivalent, dropped unrun: negate 0/1'
+					'equivalent, dropped unrun: negate 0/1',
+					'resumed: $resumed verdict(s)'
 				], step?.excerpt);
-				if (status == 0) Assert.equals('total: 2 mutant(s) — wall 3s (runs 3s), thread-seconds 6', step?.note);
+				Assert.equals('total: 2 mutant(s) — wall 3s (runs 3s), thread-seconds 6 — resumed: $resumed verdict(s)', step?.note);
 				final transcript: String = File.getContent(log);
 				Assert.isTrue(transcript.contains('mutation-arm --auto $base..HEAD --jobs 2 held=2'), transcript);
 				Assert.isTrue(transcript.contains('member a.Other.f'), transcript);
 				Assert.isTrue(transcript.contains('$verdict negate line 3  a.Other#f@Lt:0'), transcript);
 				Assert.isTrue(transcript.contains('HUNG'), transcript);
 				Assert.isTrue(transcript.contains('thread-seconds 6'), transcript);
+				Assert.stringContains('resumed: 99 verdict(s)', transcript);
+				Assert.stringContains('store=${FileSystem.fullPath(logs)}/mutation-auto-verdicts', transcript);
+				Assert.stringContains('progress=${FileSystem.fullPath(report)}.progress', transcript);
+				Assert.isFalse(FileSystem.exists('$report.progress'), 'starting the row does not publish a verdict');
 			}
 			final plan: String = 'auto-mutants of base..tip: 0 mutant(s), 0 member(s) unmapped';
 			File.saveContent(script, 'console.log("$plan");\nconsole.log("held=[" + process.env.WF_THREADS + "]");\n');
@@ -929,7 +950,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	/** A whole `check()` over a scratch tree whose slice leaves `registry`, the compiler, the branches' script and the pool faked. */
 	private static function gateRun(
 		registry: String, ?extra: Array<String>, hxq: String = GRAPH_HXQ, ?self: String, ?idleMs: Int, touched: String = 'notes.txt',
-		infra: Bool = false, ?frozen: Array<FrozenTree>, runs: Int = 1
+		infra: Bool = false, ?frozen: Array<FrozenTree>, runs: Int = 1, ?heldThreads: Int
 	): GateRan {
 		var ran: GateRan = {
 			branches: '',
@@ -965,7 +986,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 			];
 			CliFixture.always(() -> for (v => value in saved) Sys.putEnv(v, value), () -> {
 				Sys.putEnv('WF_PLUGIN_ROOT', root);
-				Sys.putEnv('WF_THREADS', '');
+				Sys.putEnv('WF_THREADS', heldThreads == null ? '' : '$heldThreads');
 				Sys.putEnv(FORK_VAR, '');
 				Sys.putEnv('PATH', '$fakeBin:${saved['PATH']}');
 				Sys.putEnv(SliceGate.SELF_VAR, dir.file('self.js'));

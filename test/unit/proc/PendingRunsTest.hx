@@ -4,6 +4,8 @@ import anyparse.proc.PendingRuns;
 import anyparse.proc.Sleep;
 import unit.check.ProcessProbe;
 
+using StringTools;
+
 /**
  * `PendingRuns`: a batch started with `ProcessSpawn.startAll` runs while the caller goes on, and `cancel` ends it.
  *
@@ -143,6 +145,100 @@ import unit.check.ProcessProbe;
 		#end
 	}
 
+	@:pin('control')
+	@:killer('M-PENDING-IGNORE-HEARTBEAT')
+	public function testAWedgedDriverIsKilledInAMixedIdleOnlyBatch(): Void {
+		#if nodejs
+		if (js.Node.process.platform == 'win32') {
+			Assert.pass('no SIGSTOP on Windows');
+			return;
+		}
+		for (role in ['bounded-run', 'bounded-pending']) {
+			final dir: String = CliFixture.writeDir('idlewedge', []);
+			final runs: Null<Array<ProcessRun>> = testkit.TestChild.wedge(role, dir, 0);
+			Assert.notNull(runs, '$role killed the stopped driver and answered');
+			Assert.equals(0, pendingDirs(dir).length, 'the driver batch directory is removed');
+			if (runs != null) {
+				Assert.equals(2, runs.length);
+				for (run in runs) {
+					Assert.isNull(run.status);
+					Assert.stringContains('the process driver stopped sending heartbeats', run.failure);
+				}
+			}
+			CliFixture.removeDir(dir);
+		}
+		#else
+		Assert.pass('no asynchronous process API on this target');
+		#end
+	}
+
+	@:pin('control')
+	@:killer('M-PENDING-FAIL-ORDINARY-LAUNCH')
+	public function testOnlyAnOrdinaryBatchCanFallBackAfterLaunchFailure(): Void {
+		#if nodejs
+		final dir: String = CliFixture.writeDir('failedpending', []);
+		final roots: Array<String> = ['TMPDIR', 'TMP', 'TEMP'];
+		final previous: Map<String, Null<String>> = [ for (name in roots) name => Sys.getEnv(name) ];
+		final restore: () -> Void = () -> for (name => value in previous) Sys.putEnv(name, value);
+		CliFixture.always(() -> {
+			restore();
+			CliFixture.removeDir(dir);
+		}, () -> {
+			for (name in roots) Sys.putEnv(name, '$dir/missing');
+			final ordinary: PendingRuns = ProcessSpawn.startAll([{ args: [], shell: 'echo ordinary' }], BUFFER, 1);
+			final automatic: PendingRuns = ProcessSpawn.startAll([{
+				args: [],
+				shell: 'echo automatic',
+				timeout: ProcessSpawn.IDLE_ONLY,
+				idle: 1000
+			}], BUFFER, 1);
+			restore();
+			final fallback: ProcessRun = ordinary.await()[0];
+			Assert.equals(0, fallback.status);
+			Assert.equals('ordinary', fallback.out.trim());
+			final refused: ProcessRun = automatic.await()[0];
+			Assert.isNull(refused.status);
+			Assert.stringContains('the supervised process driver could not start', refused.failure);
+		});
+		#else
+		Assert.pass('no asynchronous process API on this target');
+		#end
+	}
+
+	@:pin('control')
+	@:killer('M-PENDING-IGNORE-DRIVER-EXIT')
+	public function testADriverThatDiesWithoutAnAnswerEndsTheBatch(): Void {
+		#if nodejs
+		if (js.Node.process.platform == 'win32') {
+			Assert.pass('no SIGKILL on Windows');
+			return;
+		}
+		final pending: PendingRuns = ProcessSpawn.startAll([{ args: [], shell: 'kill -KILL $$PPID' }], BUFFER, 1, 10000);
+		final run: ProcessRun = pending.await()[0];
+		Assert.isNull(run.status);
+		Assert.stringContains('the background process driver ended without an answer', run.failure);
+		#else
+		Assert.pass('no asynchronous process API on this target');
+		#end
+	}
+
+	@:pin('control')
+	@:killer('M-PENDING-ORDINARY-REQUIRES-HEARTBEAT')
+	public function testAnOrdinaryBatchCanRunBeyondTheHeartbeatWindow(): Void {
+		#if nodejs
+		final pending: PendingRuns = ProcessSpawn.startAll([{
+			cmd: 'node',
+			args: ['-e', 'setTimeout(() => console.log("ordinary"), 11000)'],
+			timeout: 20000
+		}], BUFFER, 1);
+		final run: ProcessRun = pending.await()[0];
+		Assert.equals(0, run.status, run.failure);
+		Assert.equals('ordinary', run.out.trim());
+		#else
+		Assert.pass('no asynchronous process API on this target');
+		#end
+	}
+
 	#if nodejs
 	/** The pid written to `path`, waiting for the file to appear and fill; null when it never does. */
 	private static function awaitPid(path: String): Null<Int> {
@@ -157,9 +253,9 @@ import unit.check.ProcessProbe;
 	}
 
 	/** The batch directories under the scratch root now. */
-	private static function pendingDirs(): Array<String> {
+	private static function pendingDirs(?root: String): Array<String> {
 		return [
-			for (entry in sys.FileSystem.readDirectory(anyparse.core.TempScratch.root()))
+			for (entry in sys.FileSystem.readDirectory(root ?? anyparse.core.TempScratch.root()))
 				if (StringTools.startsWith(entry, 'apq-pending-')) entry
 		];
 	}

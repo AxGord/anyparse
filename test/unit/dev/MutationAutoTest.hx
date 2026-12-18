@@ -7,6 +7,7 @@ import dev.MutationAuto;
 import dev.MutationCheck;
 import dev.MutationFixtureFile;
 import dev.MutationReach;
+import dev.MutationResume;
 import dev.MutationSlot;
 import dev.ShardFilter;
 import devkit.Cmd.cmd;
@@ -329,6 +330,7 @@ using StringTools;
 				);
 				Assert.isTrue(proven.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), proven);
 				Assert.isFalse(proven.contains(', reach '), proven);
+				Assert.isFalse(proven.contains('resumed:'), proven);
 
 				final cli: Result = command.run();
 				Assert.equals(0, cli.status, cli.out + cli.err);
@@ -343,14 +345,20 @@ using StringTools;
 				Assert.isFalse(half.contains('auto control $fixture:'), half);
 
 				Sys.putEnv('APQ_AUTO_FIXTURE_HANG', null);
+				final store: String = dir.file('proof-verdicts');
+				final options: ResumeOptions = { store: store, progress: null };
 				final both: String = CliFixture.captureStdout(() ->
-					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot, options))
 				);
 				Assert.isTrue(both.contains('2 tracks: 2 killed, 0 survived'), both);
 				Assert.isTrue(both.contains('schema builds 2'), both);
 				Assert.isTrue(both.contains('test-exact:$fixture'), both);
 				Assert.isTrue(both.contains('test-exact:$other'), both);
 				Assert.isTrue(both.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), both);
+				final reused: Result = command.env(MutationResume.STORE_VAR, store).run();
+				Assert.equals(0, reused.status, reused.out + reused.err);
+				Assert.stringContains('resumed: 2 verdict(s)', reused.out);
+				Assert.stringContains('total: 1 mutant(s), 1 killed (0 hung), 0 survived', reused.out);
 
 				cmd('haxe test-js-common.hxml -D fixture_main -js $listing').at(repo).check();
 				Sys.putEnv('APQ_AUTO_FIXTURE_MAIN', '1');
@@ -361,9 +369,12 @@ using StringTools;
 				Sys.putEnv('APQ_AUTO_FIXTURE_MAIN', null);
 
 				cmd('haxe test-js-common.hxml -D fixture_equivalent -js $listing').at(repo).check();
-				final equivalent: String = CliFixture.captureStdout(() ->
-					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
-				);
+				final equivalent: String = CliFixture.captureStdout(() -> {
+					final diagnostic: String = CliFixture.captureStderr(() ->
+						Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+					);
+					Assert.isFalse(diagnostic.contains('has no tracks'), diagnostic);
+				});
 				Assert.isTrue(equivalent.contains('member autoexample.Score.SecondaryScore.zero: 1 mutant(s)'), equivalent);
 				Assert.isTrue(equivalent.contains('1 equivalent, 0 not run'), equivalent);
 				Assert.isTrue(equivalent.contains('auto control $fixture: auto:autoexample.Score.SecondaryScore.zero'), equivalent);

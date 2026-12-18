@@ -163,7 +163,7 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 			final autoJobs: Null<String> = args.option('--jobs');
 			final autoKeep: Bool = args.flag(KEEP_FLAG);
 			args.done();
-			return MutationAuto.run(repo, auto, autoJobs, autoKeep);
+			return MutationAuto.run(repo, auto, autoJobs, autoKeep, null, MutationResume.takeOptions());
 		}
 		final reach: Null<String> = args.option('--reach');
 		if (reach != null) {

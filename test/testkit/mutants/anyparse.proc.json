@@ -1,0 +1,23 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.proc. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.proc.PendingRuns",
+			"member": "collectTimed",
+			"operator": "boundary-flip",
+			"site": "Gt:1",
+			"hash": "c84e68062ce9c2c3a91ef3577002ca3a",
+			"reason": "At exact equality the polling watchdog may cancel on either adjacent 20 ms poll. Both boundaries enforce the elapsed budget to polling resolution and return the same timeout verdict."
+		},
+		{
+			"type": "anyparse.proc.PendingRuns",
+			"member": "driverStalled",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "a084226ea27f4c343e7663b42142d59b",
+			"reason": "At exact equality, either this poll or the next kills the stalled driver and returns the same verdict. The watchdog promise is bounded by the polling resolution."
+		}
+	]
+}

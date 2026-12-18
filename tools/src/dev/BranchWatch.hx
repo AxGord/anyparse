@@ -1,5 +1,7 @@
 package dev;
 
+import devkit.Command;
+
 /**
  * The one answer to "how long may a gate branch go without starting a row before it is cut": each row's limit is a few
  * times the slowest honest run of the row on a loaded pool, never at or below it (the pool's own history of a row, `wf pool_status`,
@@ -19,6 +21,8 @@ package dev;
 
 	/** The limit of a row `LIMITS` does not name, in minutes. */
 	private static inline final DEFAULT_MINUTES: Int = 20;
+
+	private static inline final BRANCH_TIMEOUT_MS: Int = 2 * 60 * 60 * 1000;
 
 	/** The limit of each gate row, in minutes. */
 	private static final LIMITS: Map<String, Int> = [
@@ -45,6 +49,14 @@ package dev;
 		var minutes: Int = 0;
 		for (name in rows) minutes = Std.int(Math.max(minutes, LIMITS[name] ?? DEFAULT_MINUTES));
 		return minutes * MS_PER_MINUTE;
+	}
+
+	/** Automatic mutation uses the verdict watchdog as its only timeout. */
+	public static function watchBranch(command: Command, rows: Array<String>, progress: String, wallMs: Int = BRANCH_TIMEOUT_MS): Command {
+		final automatic: Bool = rows.contains(SliceGate.AUTO_ROW);
+		final watched: Command = command.timeout(automatic ? anyparse.proc.ProcessSpawn.IDLE_ONLY : wallMs)
+			.watched(BranchWatch.idleOf(rows), progress, !automatic);
+		return automatic ? watched.tethered() : watched;
 	}
 
 }

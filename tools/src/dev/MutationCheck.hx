@@ -36,6 +36,15 @@ typedef CheckJob = {
 	/** Carry structured fixture names into the caller's verdict when it needs exact evidence. */
 	var ?fixtureEvidence: Bool;
 
+	/** Destination for a completed automatic track, if this check was given a verdict store. */
+	var ?verdictPath: TrackRow -> Null<String>;
+
+	/** The gate progress file for this check's completed verdicts. */
+	var ?verdictProgress: String;
+
+	/** The automatic command's structured result for the gate. */
+	var ?verdictResult: String;
+
 	/** The commit every slot worktree is made from. */
 	var base: String;
 
@@ -58,7 +67,7 @@ typedef TrackRow = {
 typedef VerdictTally = { var line: String; var status: Int; }
 
 /** One track's verdict as its slot wrote it: the label and the detail. */
-typedef TrackVerdict = {
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef TrackVerdict = {
 	final verdict: String;
 	final detail: String;
 	final ?evidence: String;
@@ -178,12 +187,25 @@ enum ManifestParse {
 				n;
 			case Unusable(why): return ended(refuse([why]));
 		};
+		final resumed: MutationResume.ResumeTracks = MutationResume.select(rows, job.verdictPath, job.verdictResult);
+		final pending: Array<TrackRow> = resumed.pending;
+
+		if (pending.length == 0) {
+			final total: VerdictTally = tally([ for (verdict in resumed.verdicts) verdict.verdict ], job.buildOnly);
+			return { status: total.status, verdicts: resumed.verdicts, slots: 0 };
+		}
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final workroot: String = dirs.claimAfterSweep(WORK_PREFIX, job.repo);
 		Sys.println('workroot: $workroot');
 		final slots: Array<Int> = [];
 		final outcome: CheckOutcome = try {
-			execute(job, rows, Std.int(Math.min(jobs, rows.length)), workroot, slots, slotExecutable);
+			for (name => path in resumed.destinations) File.saveContent(MutationResume.bindingOf(workroot, name), path);
+			final progress: String = job.verdictProgress ?? '';
+			if (progress != '') File.saveContent(Path.join([workroot, MutationSlot.VERDICT_PROGRESS]), progress);
+			execute(
+				job, pending, Std.int(Math.min(jobs, pending.length)), workroot, slots, slotExecutable ?? js.Node.__filename,
+				resumed.verdicts
+			);
 		} catch (exception: Exception) {
 			release(job, dirs, workroot, slots, 1);
 			throw exception;
@@ -339,7 +361,8 @@ enum ManifestParse {
 
 	/** Make the slots, run every track in them and print the report; answers the exit status. */
 	private static function execute(
-		job: CheckJob, rows: Array<TrackRow>, jobs: Int, workroot: String, slots: Array<Int>, slotExecutable: Null<String>
+		job: CheckJob, rows: Array<TrackRow>, jobs: Int, workroot: String, slots: Array<Int>, slotExecutable: String,
+		cached: Map<String, TrackVerdict>
 	): CheckOutcome {
 		// created one after another: concurrent `git worktree add`s race over `.git/worktrees`
 		for (s in 1...jobs + 1) {
@@ -362,7 +385,7 @@ enum ManifestParse {
 		if (!isSet('APQ_MUTATION_NO_FIXTURE_CACHE') && !job.buildOnly) fixtureCache(job, workroot);
 		File.saveContent(Path.join([workroot, MutationSlot.ORDER]), dealOrder(rows, schema).join('\n') + '\n');
 		if (slots.length > 0) {
-			final devJs: String = FileSystem.fullPath(slotExecutable ?? js.Node.__filename);
+			final devJs: String = FileSystem.fullPath(slotExecutable);
 			final ran: Array<Result> = Pool.of(slots.length).map(slots, s -> Shard.callerGc(slotCommand(devJs, s, workroot)));
 			for (i => result in ran) {
 				File.saveContent(Path.join([workroot, 'slot-${slots[i]}.log']), result.out + result.err + result.failure);
@@ -380,19 +403,17 @@ enum ManifestParse {
 		if (timing != null) Sys.println(timing);
 		final tally: Null<String> = FixtureCache.tally(Path.join([workroot, 'fixture-cache/tally']));
 		if (tally != null) Sys.println('fixture cache: $tally');
-		return report(job, rows, workroot, slots.length);
+		return report(job, rows, workroot, slots.length, cached);
 	}
 
 	/** Print a row per track and the totals (`tally`); answers the tally's status. */
-	private static function report(job: CheckJob, rows: Array<TrackRow>, workroot: String, slots: Int): CheckOutcome {
-		final verdicts: Map<String, TrackVerdict> = [];
+	private static function report(
+		job: CheckJob, rows: Array<TrackRow>, workroot: String, slots: Int, verdicts: Map<String, TrackVerdict>
+	): CheckOutcome {
 		for (row in rows) {
 			final read: Array<String> = MutationSlot.readVerdict(workroot, row.name);
 			final log: String = Path.join([workroot, '${row.name}.log']);
-			final fixtures: Null<MutationFixtureReport> = job.fixtureEvidence == true
-				? try MutationFixtureFile.read(log) catch (exception: Exception) null : null;
-			final failures: Array<String> = fixtures == null
-				? [] : [ for (run in fixtures.runs) for (fixture in run.fixtures) fixture.name ];
+			final failures: Array<String> = job.fixtureEvidence == true ? MutationResume.failuresOf(log) : [];
 			final verdict: TrackVerdict = {
 				verdict: read[0],
 				detail: read[1],
@@ -402,7 +423,7 @@ enum ManifestParse {
 			verdicts[row.name] = verdict;
 			Sys.println(reportRow(read[0], row.name, row.filter, read[1]));
 		}
-		final total: VerdictTally = tally(rows.map(row -> verdicts[row.name]?.verdict ?? ''), job.buildOnly);
+		final total: VerdictTally = tally([ for (verdict in verdicts) verdict.verdict ], job.buildOnly);
 		Sys.println(total.line);
 		final status: Int = total.status;
 		Sys.println(

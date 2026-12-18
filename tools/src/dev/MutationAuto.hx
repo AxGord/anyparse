@@ -77,6 +77,7 @@ private typedef AutoJob = {
 	final jobs: Null<String>;
 	final keep: Bool;
 	final slotExecutable: Null<String>;
+	final resumeOptions: Null<MutationResume.ResumeOptions>;
 	final phases: Array<AutoPhase>;
 }
 
@@ -110,7 +111,10 @@ private typedef AutoJob = {
 	private static final IDENTITY_PREFIX: String = 'identity.';
 
 	/** Run the generated mutants of `range` and print the report; answers 0, 1 when a survivor or an error stands, 2 on a refusal. */
-	public static function run(repo: String, range: String, jobs: Null<String>, keep: Bool, ?slotExecutable: String): Int {
+	public static function run(
+		repo: String, range: String, jobs: Null<String>, keep: Bool, ?slotExecutable: String, ?resumeOptions: MutationResume.ResumeOptions
+	): Int {
+		MutationResume.saveResult(resumeOptions?.result, 0);
 		switch MutationCheck.jobsFor(jobs, PoolLease.threads(), Os.cpus().length, Os.totalmem()) {
 			case Unusable(why):
 				return refuse(why);
@@ -137,6 +141,7 @@ private typedef AutoJob = {
 			jobs: jobs,
 			keep: keep,
 			slotExecutable: slotExecutable,
+			resumeOptions: resumeOptions,
 			phases: []
 		};
 		final status: Int = try {
@@ -372,7 +377,7 @@ private typedef AutoJob = {
 			};
 		} ];
 		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, reach, pins);
-		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines);
+		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks);
 		final proofs: Array<AutoOutcome> = [];
 		final outcomes: Array<AutoOutcome> = outcomesOf(tracks, checked?.verdicts ?? [], proofs);
 		final report: AutoReport = report(outcomes, ledger, job.phases, planned.controlMutants, pins, proofs);
@@ -380,10 +385,21 @@ private typedef AutoJob = {
 		return report.status;
 	}
 
-	private static function check(job: AutoJob, dir: String, lines: Array<String>): CheckOutcome {
+	private static function check(job: AutoJob, dir: String, lines: Array<String>, tracks: Array<AutoTrack>): CheckOutcome {
 		final manifest: String = Path.join([job.workroot, 'manifest']);
 		File.saveContent(manifest, lines.map(line -> '$line\n').join(''));
 		final checking: Float = Sys.time();
+		final resume: Null<MutationResume> = MutationResume.forTree(job.repo, job.tip, job.resumeOptions?.store);
+		var verdictPath: Null<MutationCheck.TrackRow -> Null<String>> = null;
+		if (resume != null) {
+			final store: MutationResume = resume;
+			final mutants: Map<String, Mutant> = [];
+			for (track in tracks) {
+				mutants[track.name] = track.mutant;
+				for (proof in track.proofs) mutants[proof.name] = track.mutant;
+			}
+			verdictPath = row -> store.pathFor(mutants[row.name] ?? throw new Exception('unknown automatic track'), row);
+		}
 		final checked: CheckOutcome = MutationCheck.check({
 			repo: job.repo,
 			manifest: manifest,
@@ -393,6 +409,9 @@ private typedef AutoJob = {
 			killerFirst: true,
 			schema: dir,
 			fixtureEvidence: true,
+			verdictPath: verdictPath,
+			verdictProgress: job.resumeOptions?.progress,
+			verdictResult: job.resumeOptions?.result,
 			base: job.tip
 		}, job.slotExecutable);
 		job.phases.push({ name: 'runs', seconds: Sys.time() - checking, threads: checked.slots });

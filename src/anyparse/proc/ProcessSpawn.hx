@@ -93,6 +93,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	/** The failure sentence of a job `runAll` never started because an earlier one failed under `stopAfterFailure`. */
 	public static inline final NOT_STARTED: String = 'not started — an earlier job failed';
 
+	/** A job watched for progress-file updates, with no job wall limit after its lease grant. */
+	public static inline final IDLE_ONLY: Int = -1;
+
 	/**
 	 * The OCaml runtime parameters every `haxe` the oracle starts runs under unless `APQ_ORACLE_GC` names others: a
 	 * 16M-word minor heap and a `space_overhead` of 400, which collect a compile's short-lived allocations far less
@@ -138,7 +141,6 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 
 	/** The largest `driverBound`: a millisecond count that still fits an `Int`. */
 	private static inline final MAX_BOUND: Float = 2147483647;
-
 
 	/**
 	 * The node program a `tethered` job runs under, between the driver and the job: `argv[1]` is `1` when the tether leads
@@ -195,7 +197,10 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ "const TETHER = '"
 		+ TETHER
 		+ "';"
-		+ "const jobs = JSON.parse(require('fs').readFileSync(process.argv[5], 'utf8'));"
+		+ "const fs = require('fs'); const heartbeat = process.argv[6];"
+		+ "const beat = () => fs.writeFileSync(heartbeat, '');"
+		+ 'const pulse = heartbeat ? setInterval(beat, 500).unref() : null; if (pulse) beat();'
+		+ "const jobs = JSON.parse(fs.readFileSync(process.argv[5], 'utf8'));"
 		+ "if (process.argv[5]) try { require('fs').unlinkSync(process.argv[5]); } catch (err) {}"
 		+ "function drop() { if (process.argv[4]) try { require('fs').rmSync(require('path').dirname(process.argv[4]),"
 		+ ' { recursive: true, force: true }); } catch (err) {} }'
@@ -215,7 +220,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ " if (left) signal(c, 'SIGKILL'); clearInterval(c.reaper); reaping--; settle(); }, 100); }"
 		+ 'function settle() { if (dying && running === 0 && reaping === 0) process.exit(1); }'
 		+ 'function killAll() { for (const c of kids) if (c) kill(c); }'
-		+ 'function die() { if (dying) return; dying = true; next = jobs.length; killAll(); drop(); settle();'
+		+ 'function die() { if (dying) return; dying = true; clearInterval(pulse); next = jobs.length; killAll(); drop(); settle();'
 		+ " setTimeout(() => { for (const c of kids) if (c) signal(c, 'SIGKILL'); process.exit(1); }, 2 * GRACE); }"
 		+ "for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, die);"
 		+ 'const parent = process.ppid;'
@@ -234,8 +239,11 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ ' c.stuck = setTimeout(() => { if (out[i]) return;'
 		+ " c.orphans = c.orphans || 'orphan held output: (outside the job group)\\n';"
 		+ ' c.stdout.destroy(); c.stderr.destroy(); answer(c.exitCode); }, 1000); }, PIPE_GRACE); }'
-		+ "function watchdog(c, j) { if (c.stalled) return; const fs = require('fs'); if (j.progress) try {"
-		+ ' const m = fs.statSync(j.progress).mtimeMs; if (m !== c.mark) { c.mark = m; c.beat = Date.now(); c.moved = true; } } catch (err) {}'
+		+ 'function watchdog(c, j) { if (c.stalled) return;'
+		+ ' if (!c.streamActivity && c.grantFile && c.grantedAt == null) {'
+		+ '  try { c.grantedAt = fs.statSync(c.grantFile).mtimeMs; } catch (err) { return; } c.beat = c.grantedAt; }'
+		+ ' if (j.progress) try { const m = fs.statSync(j.progress).mtimeMs;'
+		+ '  if (m !== c.mark && (c.grantedAt == null || m >= c.grantedAt)) { c.mark = m; c.beat = c.streamActivity ? Date.now() : m; c.moved = true; } } catch (err) {}'
 		+ ' if (c.grantFile && !fs.existsSync(c.grantFile)) { c.beat = Date.now(); return; } if (j.awaitProgress && !c.moved) return;'
 		+ " if (Date.now() - c.beat < j.idle) return; let last = '';"
 		+ " if (j.progress) try { last = fs.readFileSync(j.progress, 'utf8').trim().slice(-200); } catch (err) {}"
@@ -278,16 +286,21 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ ' : j.shell == null ? cp.spawn(prog, j.args, opts) : cp.spawn(j.shell, Object.assign({ shell: true }, opts));'
 		+ " if (typeof input === 'number') require('fs').closeSync(input);"
 		+ " c.tethered = j.tethered === true; if (c.tethered) c.stdin.on('error', () => {}); kids[i] = c; recordGroup(j, c);"
-		+ ' const bound = j.leased && !(j.timeout > 0) ? '
+		+ ' const bound = j.leased && j.timeout !== '
+		+ IDLE_ONLY
+		+ ' && !(j.timeout > 0) ? '
 		+ JOB_BOUND
 		+ ' : j.timeout;'
 		+ ' const arm = () => { if (bound > 0) c.timer = setTimeout(() => { c.timedOut = true; kill(c); }, bound); };'
 		+ " c.grantFile = grant; if (grant == null) arm(); else c.grant = setInterval(() => { if (!require('fs').existsSync(grant)) return;"
 		+ ' clearInterval(c.grant); arm(); }, 100);'
-		+ " if (j.awaitProgress && j.progress) try { c.mark = require('fs').statSync(j.progress).mtimeMs; } catch (err) {}"
-		+ " c.beat = Date.now(); c.stdout.on('data', d => { c.beat = Date.now(); size += d.length;"
+		+ ' c.streamActivity = j.timeout !== '
+		+ IDLE_ONLY
+		+ ';'
+		+ ' if ((!c.streamActivity || j.awaitProgress) && j.progress) try { c.mark = fs.statSync(j.progress).mtimeMs; } catch (err) {}'
+		+ " c.beat = Date.now(); c.stdout.on('data', d => { if (c.streamActivity) c.beat = Date.now(); size += d.length;"
 		+ ' if (size > max) { over = true; kill(c); } else o.push(d); });'
-		+ " c.stderr.on('data', d => { c.beat = Date.now(); e.push(d); });"
+		+ " c.stderr.on('data', d => { if (c.streamActivity) c.beat = Date.now(); e.push(d); });"
 		+ ' if (j.idle > 0) c.watch = setInterval(() => watchdog(c, j), Math.max(50, Math.min(1000, j.idle / 4)));'
 		+ " c.on('error', err => finish(i, { status: null, out: '', err: '', failure: 'could not launch ' + what + ' (' + err.message + ')',"
 		+ ' overflowed: false }));'
@@ -444,7 +457,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	): Array<ProcessRun> {
 		final sequential: Bool = (jobs.length <= 1 || parallel <= 1) && !jobs.exists(job -> job.tethered == true);
 		// jobs that run one after another, none tethered, are bounded by their own `timeout` alone, as a run in this process is
-		final open: Bool = sequential && jobs.exists(job -> (job.timeout ?? 0) <= 0);
+		final open: Bool = sequential && jobs.exists(job -> (job.timeout ?? 0) <= 0) && !jobs.exists(job -> job.timeout == IDLE_ONLY);
 		return PhaseTimings.measure(
 			'haxe runAll', () -> runAllTimed(jobs, maxBuffer, parallel, stopAfterFailure, bound ?? (open ? Std.int(MAX_BOUND) : null), true)
 		);
@@ -460,6 +473,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		#if nodejs
 		// a job that needs the driver always goes through it: only there does a kill reach its whole process group, and only
 		// there is a job tethered, reaped or watched for progress
+		if (jobs.exists(job -> job.timeout == IDLE_ONLY)) return new PendingRuns(jobs, maxBuffer, parallel, bound, stop).await();
 		if (!driven && (jobs.length <= 1 || parallel <= 1) && !jobs.exists(needsDriver)) return runInOrder(jobs, maxBuffer, stop);
 		// the jobs go in through a FILE and the driver's stdin is the null device: an `input` piped to `spawnSync` can
 		// stall for good on macOS, the stdin socket drained while this process sleeps in `kevent` with bytes still to
@@ -873,7 +887,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * `stop` as `stopAfterFailure`. The jobs are read from the JSON file `files.jobs` names, and the runs come back in
 	 * job order in the file `files.result` names, or on stdout when that is empty.
 	 */
-	public static function driverArgs(parallel: Int, maxBuffer: Int, stop: Bool, files: { result: String, jobs: String }): Array<String> {
+	public static function driverArgs(
+		parallel: Int, maxBuffer: Int, stop: Bool, files: { result: String, jobs: String, ?heartbeat: String }
+	): Array<String> {
 		return [
 			'-e',
 			PARALLEL_DRIVER,
@@ -882,18 +898,18 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 			'$maxBuffer',
 			stop ? '1' : '0',
 			files.result,
-			files.jobs
+			files.jobs,
+			files.heartbeat ?? ''
 		];
 	}
 
 	/**
-	 * The milliseconds a process driver running `jobs` at most `parallel` at a time may take before it counts as wedged:
-	 * every round of `parallel` jobs the longest job's own `timeout` (`JOB_BOUND` for a job naming none), plus
-	 * `DRIVER_SLACK`. Far above any honest run, so it can only end a driver that stopped doing its work — the bound exists
-	 * so that nothing waits on one forever. A batch holding a `leased` job is bounded by `MAX_BOUND` alone: an honest
-	 * lease wait has no end the driver could know, and each leased job is bounded from its grant by its own `timeout`. Pure.
+	 * The driver's wall bound covers each round of jobs at the longest job's timeout, plus driver slack.
+	 * A leased job can wait for its grant, so a leased batch gets the maximum bound and each job's timeout starts at its grant.
+	 * An idle-only batch has no wall bound. PendingRuns instead supervises the driver's heartbeat.
 	 */
 	public static function driverBound(jobs: Array<SpawnJob>, parallel: Int): Int {
+		if (jobs.exists(job -> job.timeout == IDLE_ONLY)) return 0;
 		if (jobs.exists(job -> job.leased == true)) return Std.int(MAX_BOUND);
 		var longest: Float = 0;
 		for (job in jobs) longest = Math.max(longest, job.timeout != null && job.timeout > 0 ? job.timeout : JOB_BOUND);

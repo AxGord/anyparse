@@ -121,9 +121,6 @@ typedef GateDemand = {
 	 */
 	public static final ARMS_BRANCHES: Array<Array<String>> = [[ARMS_ROW]];
 
-	/** What a branch may run before it is killed: a wedged run, not a slow one. */
-	private static inline final BRANCH_TIMEOUT_MS: Int = 2 * 60 * 60 * 1000;
-
 	/** The registries `bin/test.js` lists, each counted in the lists row. */
 	private static final LISTINGS: Array<String> = ['classes', 'pins', 'arms', 'claims', 'dead', 'bases'];
 
@@ -268,7 +265,7 @@ typedef GateDemand = {
 	 */
 	private function runBranch(rows: Array<String>, pooled: Bool): Int {
 		for (name in rows) {
-			File.saveContent(branchProgress(rows), name);
+			if (name != AUTO_ROW) File.saveContent(branchProgress(rows), name);
 			gate(name, rowStep(name));
 			final held: Null<Int> = _gate.options.threads;
 			if (held != null) for (step in _gate.summary.steps()) if (step.name == name) step.threads = held;
@@ -376,14 +373,16 @@ typedef GateDemand = {
 
 	/** The `--rows` process of a branch running `rows`, over the logs' copy `self` of this script, handed `threads`. */
 	private function branchCommand(self: String, threads: Null<Int>): Array<String> -> Command {
-		return rows -> Branches.metered(
-			Command.of(['node', self, 'slice-gate'].concat(branchArgs(_gate.options, rows, threads)))
-				.at(_gate.tree)
-				.env('HXQ_BIN', _gate.apq())
-				.timeout(BRANCH_TIMEOUT_MS)
-				.watched(BranchWatch.idleOf(rows), branchProgress(rows), true),
-			branchReport(rows)
-		);
+		return rows ->
+			Branches.metered(
+				BranchWatch.watchBranch(
+					Command.of(['node', self, 'slice-gate'].concat(branchArgs(_gate.options, rows, threads)))
+						.at(_gate.tree)
+						.env('HXQ_BIN', _gate.apq()),
+					rows, branchProgress(rows)
+				),
+				branchReport(rows)
+			);
 	}
 
 	/** The file the branch running `rows` rewrites with the name of each row it starts: a branch that stops rewriting it is stalled. */

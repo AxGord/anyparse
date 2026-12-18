@@ -86,6 +86,12 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/** The environment variable naming the file a slot rewrites as each track ends: a gate's sign of life for the arms row. */
 	public static final PROGRESS_VAR: String = 'APQ_ARMS_PROGRESS';
 
+	/** The automatic row's watchdog advances once per completed track. */
+	public static final VERDICT_PROGRESS_VAR: String = 'APQ_AUTO_VERDICT_PROGRESS';
+
+	/** Workroot file containing the destination of this check's verdict progress. */
+	public static final VERDICT_PROGRESS: String = 'verdict-progress';
+
 	/**
 	 * The environment variable naming the directory a failed build's log is kept in (`keepFailure`): a track's workroot is
 	 * removed when its run ends, and a build that broke once may not break again.
@@ -222,6 +228,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		final body: String = evidence == null ? '$verdict\n$detail\n' : '$verdict\n$detail\n$evidence\n';
 		File.saveContent(Path.join([workroot, '$name.verdict']), body);
 		signOfLife(name, verdict);
+		final progress: String = Path.join([workroot, VERDICT_PROGRESS]);
+		if (FileSystem.exists(progress)) File.saveContent(File.getContent(progress), 'mutation-auto: $name $verdict');
 	}
 
 	/**
@@ -405,6 +413,11 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/** The limit of one suite run: `SUITE_TIMEOUT_S` unless `APQ_MUTATION_SUITE_TIMEOUT` says otherwise. */
 	public static function suiteTimeoutMs(): Int {
 		return envInt('APQ_MUTATION_SUITE_TIMEOUT', SUITE_TIMEOUT_S) * MS_PER_SECOND;
+	}
+
+	/** The effective limits under which completed mutation verdicts were produced. */
+	public static function timeoutInputs(): Array<String> {
+		return ['${buildTimeoutMs()}', '${suiteTimeoutMs()}', '${stallMs()}'];
 	}
 
 	/** One track in this slot, its verdict left in the workroot. */
@@ -621,7 +634,9 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		}
 		final blocks: Array<String> = summaries.concat(reading.diagnostics ?? []);
 		final evidence: Null<String> = blocks.length == 0 ? null : blocks.join('\n');
-		writeVerdict(workroot, name, reading.verdict, reading.verdict == RUN_FAIL ? '${reading.detail} ($log)' : reading.detail, evidence);
+		final detail: String = reading.verdict == RUN_FAIL ? '${reading.detail} ($log)' : reading.detail;
+		MutationResume.publish(workroot, name, log, { verdict: reading.verdict, detail: detail, evidence: evidence });
+		writeVerdict(workroot, name, reading.verdict, detail, evidence);
 	}
 
 	/**

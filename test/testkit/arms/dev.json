@@ -6308,7 +6308,7 @@
 			"name": "M-ARM-AUTO-DISPATCH",
 			"type": "dev.MutationArm",
 			"method": "main",
-			"find": "return MutationAuto.run(repo, auto, autoJobs, autoKeep);",
+			"find": "return MutationAuto.run(repo, auto, autoJobs, autoKeep, null, MutationResume.takeOptions());",
 			"replace": "return 0;",
 			"note": "--auto no longer hands its range to MutationAuto.run, so a range of no two commits is not refused"
 		},
@@ -6355,8 +6355,8 @@
 			"name": "M-GATE-AUTO-ALLOW-EXIT",
 			"type": "dev.GateArms",
 			"method": "autoOutcome",
-			"find": "if (!run.ok)",
-			"replace": "if (false)",
+			"find": "run.ok ? Passed : Failed",
+			"replace": "true ? Passed : Failed",
 			"note": "Passing a generated mutation run that exited nonzero admits an unaccepted survivor or a refusal."
 		},
 		{
@@ -6473,7 +6473,7 @@
 		{
 			"name": "M-CHECK-SLOT-EXECUTABLE",
 			"type": "dev.MutationCheck",
-			"method": "execute",
+			"method": "check",
 			"find": "slotExecutable ?? js.Node.__filename",
 			"replace": "slotExecutable == null ? js.Node.__filename : '${workroot}/missing-slot.js'",
 			"note": "a slot executable supplied by the caller is replaced with a missing entry point"
@@ -6621,6 +6621,166 @@
 			"find": "ShardFilter.exactTest(fixture)",
 			"replace": "fixtures.map(ShardFilter.exactTest).join(',')",
 			"note": "Automatic proof runs share a suite completion boundary with every named fixture."
+		},
+		{
+			"name": "M-AUTO-RESUME-IGNORE-RECORD",
+			"type": "dev.MutationResume",
+			"method": "read",
+			"find": "reusable(verdict.verdict) ? verdict : null",
+			"replace": "null",
+			"note": "A completed track must be returned to the schedule as a recorded verdict."
+		},
+		{
+			"name": "M-AUTO-RESUME-IGNORE-TREE",
+			"type": "dev.MutationResume",
+			"method": "forTree",
+			"find": "tree,",
+			"replace": "'',",
+			"note": "A fixture-only commit must invalidate verdicts even when the cut and filter agree."
+		},
+		{
+			"name": "M-AUTO-RESUME-DROP-PUBLISH",
+			"type": "dev.MutationResume",
+			"method": "publish",
+			"find": "FileSystem.rename(staging, path);",
+			"replace": "FileSystem.deleteFile(staging);",
+			"note": "A track must publish its verdict before the rest of the batch finishes."
+		},
+		{
+			"name": "M-AUTO-RESUME-IGNORE-FILTER",
+			"type": "dev.MutationResume",
+			"method": "pathFor",
+			"find": "row.filter,",
+			"replace": "'',",
+			"note": "An exact fixture proof and a range track must use distinct keys."
+		},
+		{
+			"name": "M-AUTO-RESUME-DROP-FIXTURE-EVIDENCE",
+			"type": "dev.MutationResume",
+			"method": "publish",
+			"find": "failedFixtures: verdict.verdict == MutationSlot.HUNG ? [] : failuresOf(log)",
+			"replace": "failedFixtures: verdict.verdict == MutationSlot.HUNG ? [] : []",
+			"note": "An isolated proof must retain the exact fixture failure after a restart."
+		},
+		{
+			"name": "M-GATE-AUTO-WALL-CAP",
+			"type": "dev.BranchWatch",
+			"method": "watchBranch",
+			"find": "automatic ? anyparse.proc.ProcessSpawn.IDLE_ONLY : wallMs",
+			"replace": "wallMs",
+			"note": "A progressing automatic branch must outlive the ordinary wall limit."
+		},
+		{
+			"name": "M-GATE-AUTO-NO-IDLE",
+			"type": "dev.BranchWatch",
+			"method": "watchBranch",
+			"find": "BranchWatch.idleOf(rows)",
+			"replace": "0",
+			"note": "A stalled automatic branch must still be cut by its idle watchdog."
+		},
+		{
+			"name": "M-AUTO-VERDICT-NO-PROGRESS",
+			"type": "dev.MutationSlot",
+			"method": "writeVerdict",
+			"find": "'mutation-auto: $name $verdict'",
+			"replace": "'mutation-auto'",
+			"note": "Each completed track must identify the verdict that advanced the watchdog."
+		},
+		{
+			"name": "M-GATE-AUTO-OMIT-RESUMED",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "MutationResume.readResult(result)?.resumed",
+			"replace": "null",
+			"note": "The row must show how many generated track verdicts were reused."
+		},
+		{
+			"name": "M-GATE-AUTO-OMIT-STORE",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "gate.log('mutation-auto-verdicts')",
+			"replace": "''",
+			"note": "An automatic row must have a stable store under its gate logs."
+		},
+		{
+			"name": "M-GATE-AUTO-OMIT-VERDICT-PROGRESS",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "gate.branchProgress(row)",
+			"replace": "''",
+			"note": "The automatic slot's completed verdicts must advance the gate branch watchdog."
+		},
+		{
+			"name": "M-AUTO-KEEP-NESTED-PROGRESS",
+			"type": "dev.MutationResume",
+			"method": "takeOptions",
+			"find": "Sys.putEnv(MutationSlot.VERDICT_PROGRESS_VAR, null);",
+			"replace": "Sys.putEnv(MutationSlot.VERDICT_PROGRESS_VAR, options.progress);",
+			"note": "Reach and fixture subprocesses must not inherit the gate's verdict progress destination."
+		},
+		{
+			"name": "M-AUTO-KEEP-NESTED-STORE",
+			"type": "dev.MutationResume",
+			"method": "takeOptions",
+			"find": "Sys.putEnv(STORE_VAR, null);",
+			"replace": "Sys.putEnv(STORE_VAR, options.store);",
+			"note": "A nested automatic command must not publish into its caller's gate store."
+		},
+		{
+			"name": "M-GATE-ORDINARY-WALL-CAP",
+			"type": "dev.BranchWatch",
+			"method": "watchBranch",
+			"find": "automatic ? anyparse.proc.ProcessSpawn.IDLE_ONLY : wallMs",
+			"replace": "anyparse.proc.ProcessSpawn.IDLE_ONLY",
+			"note": "Ordinary gate branches must retain their wall deadline even while progressing."
+		},
+		{
+			"name": "M-GATE-BRANCH-DROPS-THREADS",
+			"type": "dev.SliceGate",
+			"method": "branchCommand",
+			"find": "branchArgs(_gate.options, rows, threads)",
+			"replace": "branchArgs(_gate.options, rows, null)",
+			"note": "An arms branch under a held lease must use its assigned share so it cannot consume the full caller lease."
+		},
+		{
+			"name": "M-AUTO-RESUME-DROP-HUNG",
+			"type": "dev.MutationResume",
+			"method": "reusable",
+			"find": " || verdict == MutationSlot.HUNG",
+			"replace": "",
+			"note": "A completed timeout verdict is reusable and remains distinct from a fixture failure."
+		},
+		{
+			"name": "M-AUTO-RESUME-IGNORE-TIMEOUTS",
+			"type": "dev.MutationResume",
+			"method": "forTree",
+			"find": ".concat(MutationSlot.timeoutInputs())",
+			"replace": "",
+			"note": "Verdicts reached under different mutation timeouts must not be reused."
+		},
+		{
+			"name": "M-AUTO-RESUME-KEEP-HUNG-EVIDENCE",
+			"type": "dev.MutationResume",
+			"method": "publish",
+			"find": "verdict.verdict == MutationSlot.HUNG ? [] : failuresOf(log)",
+			"replace": "failuresOf(log)",
+			"note": "A timed-out fixture run leaves no exact fixture failure evidence for reuse."
+		},
+		{
+			"name": "M-GATE-AUTO-STARTUP-IS-PROGRESS",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "if (name != AUTO_ROW) File.saveContent",
+			"replace": "File.saveContent",
+			"note": "Starting the automatic row cannot advance the verdict idle clock."
+		},
+		{
+			"name": "M-GATE-AUTO-UNTETHERED",
+			"type": "dev.BranchWatch",
+			"method": "watchBranch",
+			"find": "automatic ? watched.tethered() : watched",
+			"replace": "watched",
+			"note": "Automatic branches must die with their driver."
 		}
 	]
 }

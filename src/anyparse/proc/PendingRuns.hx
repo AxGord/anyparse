@@ -33,9 +33,14 @@ import haxe.io.Path;
 	/** Looks between two probes of whether the driver still lives. */
 	private static inline final POLLS_PER_PROBE: Int = 25;
 
+	/** Silence of the driver itself, independent of how long a job or a lease takes. */
+	private static inline final DRIVER_IDLE_MS: Int = 10000;
+
 	private final _jobs: Array<SpawnJob>;
 	private final _maxBuffer: Int;
 	private final _parallel: Int;
+	private final _stop: Bool;
+	private final _supervised: Bool;
 
 	/** Milliseconds after the start past which a driver still without an answer counts as wedged (`ProcessSpawn.driverBound`). */
 	private final _bound: Int;
@@ -52,13 +57,17 @@ import haxe.io.Path;
 	private var _dir: String = '';
 
 	private var _result: String = '';
+	private var _heartbeat: String = '';
 	#end
 
-	public function new(jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?bound: Int) {
+	public function new(jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?bound: Int, stop: Bool = false) {
 		_jobs = jobs;
 		_maxBuffer = maxBuffer;
 		_parallel = parallel;
-		_bound = bound ?? ProcessSpawn.driverBound(jobs, parallel);
+		_stop = stop;
+		final wall: Int = ProcessSpawn.driverBound(jobs, parallel);
+		_bound = bound ?? wall;
+		_supervised = wall == 0;
 		#if nodejs
 		if (jobs.length == 0) {
 			_answer = [];
@@ -69,9 +78,11 @@ import haxe.io.Path;
 		if (batch == null) return;
 		_dir = batch.dir;
 		_result = Path.join([_dir, 'runs.json']);
+		if (_supervised) _heartbeat = Path.join([_dir, 'heartbeat']);
 		try {
 			final child: Dynamic = js.node.ChildProcess.spawn(
-				js.Node.process.execPath, ProcessSpawn.driverArgs(parallel, maxBuffer, false, { result: _result, jobs: batch.jobs }),
+				js.Node.process.execPath,
+				ProcessSpawn.driverArgs(parallel, maxBuffer, stop, { result: _result, jobs: batch.jobs, heartbeat: _heartbeat }),
 				{ stdio: 'ignore', env: ProcessSpawn.childEnv() }
 			);
 			// a batch nobody awaits must not keep this process alive: the driver ends its jobs once this process is gone
@@ -92,9 +103,14 @@ import haxe.io.Path;
 		if (held != null) return held;
 		#if nodejs
 		final pid: Null<Int> = _pid;
-		final answer: Array<ProcessRun> = pid == null ? ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, false, _bound) : collect(pid);
+		final answer: Array<ProcessRun> = if (pid != null)
+			collect(pid)
+		else if (_supervised)
+			ProcessSpawn.unanswered(_jobs.length, 'the supervised process driver could not start', '', false)
+		else
+			ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, _stop, _bound);
 		#else
-		final answer: Array<ProcessRun> = ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, false, _bound);
+		final answer: Array<ProcessRun> = ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, _stop, _bound);
 		#end
 		_answer = answer;
 		return answer;
@@ -139,7 +155,7 @@ import haxe.io.Path;
 	private function collectTimed(pid: Int): Array<ProcessRun> {
 		var polls: Int = 0;
 		while (!sys.FileSystem.exists(_result)) {
-			if (Date.now().getTime() - _started > _bound) {
+			if (_bound > 0 && Date.now().getTime() - _started > _bound) {
 				// a driver this far past every job's share is wedged: SIGKILL is the one signal it cannot leave unanswered
 				try js.Node.process.kill(pid, 'SIGKILL') catch (exception: Exception) { // noqa: swallowed-exception
 					// a driver gone meanwhile has nothing left to end
@@ -150,6 +166,13 @@ import haxe.io.Path;
 				);
 			}
 			if (++polls % POLLS_PER_PROBE == 0 && !living(pid)) break;
+			if (driverStalled()) {
+				try js.Node.process.kill(pid, 'SIGKILL') catch (exception: Exception) { // noqa: swallowed-exception
+					// A driver gone meanwhile has nothing left to end.
+				}
+				forget();
+				return ProcessSpawn.unanswered(_jobs.length, 'the process driver stopped sending heartbeats and was killed', '', false);
+			}
 			Sleep.pause(POLL_MS);
 		}
 		final text: Null<String> = try sys.io.File.getContent(_result) catch (exception: Exception) null;
@@ -157,6 +180,13 @@ import haxe.io.Path;
 		final answer: Null<Array<ProcessRun>> = text == null ? null : ProcessSpawn.runsOf(text);
 		return answer != null && answer.length == _jobs.length
 			? answer : ProcessSpawn.unanswered(_jobs.length, 'the background process driver ended without an answer', '', false);
+	}
+
+	/** A live but stopped driver can still answer the process probe. */
+	private function driverStalled(): Bool {
+		if (!_supervised) return false;
+		final last: Float = try sys.FileSystem.stat(_heartbeat).mtime.getTime() catch (exception: Exception) _started;
+		return Date.now().getTime() - last > DRIVER_IDLE_MS;
 	}
 
 	/** Delete the batch's directory and what is left in it. */

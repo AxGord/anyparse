@@ -277,8 +277,8 @@
 			"name": "M-PENDING-RUNS-IN-FOREGROUND",
 			"type": "anyparse.proc.PendingRuns",
 			"method": "await",
-			"find": "final answer: Array<ProcessRun> = pid == null ? ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, false, _bound) : collect(pid);",
-			"replace": "final answer: Array<ProcessRun> = ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, false, _bound);",
+			"find": "if (pid != null)",
+			"replace": "if (pid != null && false)",
 			"note": "a background batch is run again in the foreground when it is awaited, so nothing it did while the caller worked is saved"
 		},
 		{
@@ -301,8 +301,8 @@
 			"name": "M-PENDING-UNBOUNDED",
 			"type": "anyparse.proc.PendingRuns",
 			"method": "collectTimed",
-			"find": "if (Date.now().getTime() - _started > _bound) {",
-			"replace": "if (false) {",
+			"find": "if (_bound > 0 && Date.now().getTime() - _started > _bound) {",
+			"replace": "if (_bound > 0 && false) {",
 			"note": "await polls a wedged background driver forever: a stopped driver still answers the liveness probe, so the run never ends"
 		},
 		{
@@ -370,6 +370,46 @@
 			"find": "if (c.grantFile && !fs.existsSync(c.grantFile)) { c.beat = Date.now(); return; }",
 			"replace": "",
 			"note": "the silence clock of a leased job runs while it queues for its grant, so a busy pool kills a correct branch for a stall it never had"
+		},
+		{
+			"name": "M-PENDING-IGNORE-HEARTBEAT",
+			"type": "anyparse.proc.PendingRuns",
+			"method": "driverStalled",
+			"force": "false",
+			"note": "A stopped driver still exists and needs an independent inactivity deadline in mixed idle-only batches."
+		},
+		{
+			"name": "M-AUTO-COUNT-STREAM-ACTIVITY",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "c.streamActivity = j.timeout !== ",
+			"replace": "c.streamActivity = true || j.timeout !== ",
+			"note": "Periodic stdout and stderr cannot keep an automatic branch alive without verdicts."
+		},
+		{
+			"name": "M-PENDING-FAIL-ORDINARY-LAUNCH",
+			"type": "anyparse.proc.PendingRuns",
+			"method": "await",
+			"find": "else if (_supervised)",
+			"replace": "else if (true)",
+			"note": "Only a supervised batch reports a launch failure immediately instead of taking the foreground fallback."
+		},
+		{
+			"name": "M-PENDING-IGNORE-DRIVER-EXIT",
+			"type": "anyparse.proc.PendingRuns",
+			"method": "collectTimed",
+			"find": "if (++polls % POLLS_PER_PROBE == 0 && !living(pid)) break;",
+			"replace": "if (false) break;",
+			"note": "A driver that exited without a result must be detected before the batch deadline."
+		},
+		{
+			"name": "M-PENDING-ORDINARY-REQUIRES-HEARTBEAT",
+			"type": "anyparse.proc.PendingRuns",
+			"method": "driverStalled",
+			"find": "if (!_supervised) return false;",
+			"replace": "",
+			"note": "An ordinary batch keeps its own wall bound and does not send driver heartbeats."
 		}
 	]
 }
