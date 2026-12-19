@@ -2,6 +2,7 @@ package dev;
 
 import anyparse.core.PoolLease;
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
+import anyparse.query.MemberKinds;
 import anyparse.query.ParseGate;
 import anyparse.query.QueryNode;
 import anyparse.util.Compare;
@@ -84,9 +85,6 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
 	/** The roots whose methods a composed build can switch. */
 	private static final CODE_ROOTS: Array<String> = ['src/', 'tools/src/'];
-
-	/** The kinds of a node that holds methods: the type a member's address and name start from. */
-	private static final TYPE_KINDS: Array<String> = ['ClassDecl', 'ClassForm', 'AbstractDecl', 'EnumAbstractDecl', 'InterfaceDecl'];
 
 	/** The footer certifies that the recorder reached the end of a clean suite run. */
 	private static final FIXTURE_RECORD_COMPLETE: String = '# fixture reach recording complete';
@@ -393,12 +391,9 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	private static function methodsOf(node: QueryNode, owner: Null<QueryNode>, out: Array<OwnedMethod>): Void {
 		for (child in node.children) {
 			final name: Null<String> = child.name;
-			if (child.kind == 'FnMember' && name != null && owner != null) {
-				final type: QueryNode = owner;
-				final method: String = name;
-				out.push({ owner: type, name: method });
-			}
-			methodsOf(child, TYPE_KINDS.contains(child.kind) ? child : owner, out);
+			if (MemberKinds.isMethodKind(child.kind) && name != null && owner != null)
+				out.push({ owner: (owner: QueryNode), name: (name: String) });
+			methodsOf(child, MemberKinds.isMethodHostKind(child.kind) ? child : owner, out);
 		}
 	}
 

@@ -10,6 +10,22 @@
 			"site": "Or:0",
 			"hash": "a1aa48a8096c3dcab13d202d3c7c5289",
 			"reason": "With an unknown cwd the mutant prefixes relative operands with null/, which still cannot match an absolute repository root or supply one to a later relative cd."
+		},
+		{
+			"type": "dev.ReachRow",
+			"member": "functionsOf",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "c12c36f5381e01b8ef637b588b4947c2",
+			"reason": "defensive: an outline prints a method row (FnMember, FinalModifiedMember) only indented under the type that declares it, and every type that declares one is a method host, so owners is never empty at a method row; a module-level function is FnDecl, a typedef function FnField"
+		},
+		{
+			"type": "dev.ReachRow",
+			"member": "functionsOf",
+			"operator": "boundary-flip",
+			"site": "Gt:1",
+			"hash": "abb359a20fa0aa4e1515ee0460ca45e2",
+			"reason": "defensive: an outline prints a method row (FnMember, FinalModifiedMember) only indented under the type that declares it, and every type that declares one is a method host, so owners.length is never 0 at a method row and > 0 equals >= 0 on every reachable outline"
 		}
 	]
 }

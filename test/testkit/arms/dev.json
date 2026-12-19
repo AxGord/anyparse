@@ -812,7 +812,7 @@
 			"name": "M-CHANGED-MEMBERS-NONMEMBER-NAMED",
 			"type": "dev.ChangedMembers",
 			"method": "of",
-			"find": "final member: Null<String> = MEMBER_KINDS.contains(kind) ? name : null;",
+			"find": "final member: Null<String> = MemberKinds.isDataFieldKind(kind)\n\t\t\t\t\t|| MemberKinds.isMethodKind(kind)\n\t\t\t\t\t|| MemberKinds.isEnumConstructorKind(kind)\n\t\t\t\t\t? name : null;",
 			"replace": "final member: Null<String> = name;",
 			"note": "a named row of a non-member kind (a type's header, a parameter) is read as a member, so a file whose change cannot be told member by member names members and the arms of the others are dropped"
 		},
@@ -6853,6 +6853,70 @@
 			"find": "status == 0 && engine.ok",
 			"replace": "status == 0",
 			"note": "a failed engine build certifies fixture reach because its suite passed"
+		},
+		{
+			"name": "M-REACH-FINAL-METHOD-UNREAD",
+			"type": "dev.MutationReach",
+			"method": "methodsOf",
+			"find": "if (MemberKinds.isMethodKind(child.kind) && name != null",
+			"replace": "if (child.kind == 'FnMember' && name != null",
+			"note": "a `final function` is no method to the reach plan, so a changed final method is never switched and no generated mutant of it is ever run"
+		},
+		{
+			"name": "M-ROW-FINAL-METHOD-UNREAD",
+			"type": "dev.ReachRow",
+			"method": "functionsOf",
+			"find": "MemberKinds.isMethodKind(kind)",
+			"replace": "kind == 'FnMember'",
+			"note": "a `final function` the slice changed is no seed of the reach row, so the row stays green on it with nothing reaching it"
+		},
+		{
+			"name": "M-SCHEMA-FINAL-KEYWORD-UNREAD",
+			"type": "dev.MutationSchema",
+			"method": "headOf",
+			"find": "member.tokenSpans().filter(token -> token.from < keyword)",
+			"replace": "[]",
+			"note": "a copy of a final method loses its `final`, so a subclass may override the copy the original forbade overriding"
+		},
+		{
+			"name": "M-CHANGED-MEMBERS-FINAL-METHOD-UNNAMED",
+			"type": "dev.ChangedMembers",
+			"method": "of",
+			"find": "MemberKinds.isDataFieldKind(kind)\n\t\t\t\t\t|| MemberKinds.isMethodKind(kind)\n\t\t\t\t\t|| MemberKinds.isEnumConstructorKind(kind)",
+			"replace": "MemberKinds.isDataFieldKind(kind) || kind == 'FnMember'\n\t\t\t\t\t|| MemberKinds.isEnumConstructorKind(kind)",
+			"note": "a changed final method is no member row, so its file is read as unnamed and every arm of the module runs"
+		},
+		{
+			"name": "M-CHANGED-MEMBERS-TYPE-KIND-NARROWED",
+			"type": "dev.ChangedMembers",
+			"method": "of",
+			"find": "(MemberKinds.isTypeDeclKind(kind) && sign == '+')",
+			"replace": "(kind == 'ClassDecl' && sign == '+')",
+			"note": "an added abstract class or enum abstract is read as a change no member holds, so its file is unnamed and every arm of the module runs"
+		},
+		{
+			"name": "M-SCHEMA-NESTED-MODIFIER-UNREAD",
+			"type": "dev.MutationSchema",
+			"method": "modifiersOf",
+			"find": "for (child in member.children) if ((child.span?.from ?? keyword) < keyword && isModifier(child)) out.push(child);",
+			"replace": "",
+			"note": "a modifier a final method's own node holds (`final static macro function`) is never read, so a macro method is composed as an ordinary one"
+		},
+		{
+			"name": "M-SCHEMA-NAME-READ-AS-TEXT",
+			"type": "dev.MutationSchema",
+			"method": "nameAtOf",
+			"find": "TokenSpans.codeWordOffsets(source, keyword.to, bodyOpen, name, plugin)[0]",
+			"replace": "source.indexOf(name, keyword.to)",
+			"note": "the method's name is searched as text, so a comment between `function` and the name that spells it takes the copy's name and the copy keeps the original's"
+		},
+		{
+			"name": "M-CHANGED-MEMBERS-FN-FIELD-NAMED",
+			"type": "dev.ChangedMembers",
+			"method": "of",
+			"find": "|| MemberKinds.isMethodKind(kind)",
+			"replace": "|| MemberKinds.isMethodKind(kind) || kind == 'FnField'",
+			"note": "a typedef's function field is read as a member the arms name, so a module whose only other change is a method selects that method's arms alone and the field's readers go unrun"
 		}
 	]
 }

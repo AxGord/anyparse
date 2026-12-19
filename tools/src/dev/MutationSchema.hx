@@ -2,8 +2,11 @@ package dev;
 
 import anyparse.query.Address;
 import anyparse.query.GrammarPlugin;
+import anyparse.query.MemberKinds;
 import anyparse.query.QueryNode;
+import anyparse.query.TokenSpans;
 import anyparse.runtime.Span;
+import anyparse.util.Compare;
 import haxe.Exception;
 
 using StringTools;
@@ -54,7 +57,16 @@ private typedef SchemaMethod = {
 	name: String,
 	span: Span,
 	bodyOpen: Int,
-	modifiers: Array<QueryNode>,
+
+	/** Where the `function` keyword opens: past every modifier, the ones a final method's own node holds included. */
+	keyword: Int,
+
+	/** Where the method's name is written: the copy's name goes there, the bytes around it kept. */
+	nameAt: Int,
+
+	/** What the copy writes before its `function` keyword: the modifiers it keeps, in source order, and a space. */
+	head: String,
+
 	params: Array<String>,
 
 	/** Where the copy goes: before the type's closing brace, or right after the method inside a `#if`. */
@@ -166,9 +178,6 @@ private enum SchemaShape {
 	/** The kinds of a method's parameters, in the order the call forwards them; a `Rest` is spread. */
 	private static final PARAM_KINDS: Array<String> = ['Required', 'Optional', 'Rest'];
 
-	/** The member kinds a type body lists its methods among; a method under any other parent is inside a `#if`. */
-	private static final TYPE_KINDS: Array<String> = ['ClassDecl', 'ClassForm', 'AbstractDecl', 'EnumAbstractDecl'];
-
 	/**
 	 * `source` with every arm of `arms` that a copy can stand for composed in, and one placement per arm in `arms`
 	 * order. `tree` is `source` parsed by `plugin`.
@@ -266,13 +275,12 @@ private enum SchemaShape {
 		// applied by the original and never reach the copy, so the copy stands for the arm only below an unchanged head.
 		if (!mutated.startsWith(source.substring(m.span.from, m.bodyOpen + 1)))
 			return 'the cut changes the signature, which the switch forwards the arguments through';
-		final head: EReg = ~/^function(\s+)([A-Za-z_][A-Za-z0-9_]*)/;
-		if (!head.match(mutated) || head.matched(2) != m.name) return 'the mutated method does not open with `function ${m.name}`';
+		// Below an unchanged head the original's offsets hold in the mutated text: the copy is it from the keyword on, renamed.
 		final copyName: String = '$COPY_PREFIX${arm.id}_${m.name}';
-		final kept: Array<String> = [
-			for (modifier in m.modifiers) if (keeps(modifier)) source.substring(modifier.span?.from ?? 0, modifier.span?.to ?? 0)
-		];
-		final copy: String = kept.concat(['function${head.matched(1)}$copyName${mutated.substr(head.matchedPos().len)}']).join(' ');
+		final copy: String = m.head
+			+ mutated.substring(m.keyword - m.span.from, m.nameAt - m.span.from)
+			+ copyName
+			+ mutated.substring(m.nameAt + m.name.length - m.span.from);
 		inserts.push({
 			at: m.bodyOpen + 1,
 			text: ' if ($SWITCH(${arm.id})) return $copyName(${m.params.join(', ')});',
@@ -299,22 +307,24 @@ private enum SchemaShape {
 		};
 		final memberName: Null<String> = member.name;
 		final memberSpan: Null<Span> = member.span;
-		if (member.kind != 'FnMember' || memberName == null || memberSpan == null) return Refused('a ${member.kind}, not a method');
+		if (!MemberKinds.isMethodKind(member.kind) || memberName == null || memberSpan == null)
+			return Refused('a ${member.kind}, not a method');
 		final name: String = memberName;
 		final span: Span = memberSpan;
 		if (name == 'new') return Refused('a constructor');
-		final body: Null<QueryNode> = member.children.find(child -> child.kind == 'BlockBody');
-		final bodySpan: Null<Span> = body?.span;
-		if (body == null || bodySpan == null) return Refused('its body is not a block');
-		if (!opensWithBrace(source, body, bodySpan)) return Refused('its body is not a block');
+		final bodySpan: Null<Span> = blockOf(source, member);
+		if (bodySpan == null) return Refused('its body is not a block');
 		final parent: Null<QueryNode> = parentOf(tree, member);
 		if (parent == null) return Refused('no enclosing type');
-		final modifiers: Array<QueryNode> = modifiersOf(parent, member);
+		final keyword: Null<Span> = member.tokenSpelled('function', source);
+		final nameAt: Null<Int> = nameAtOf(source, keyword, bodySpan.from, name, plugin);
+		if (keyword == null || nameAt == null) return Refused('its `function ${name}` head is not read');
+		final modifiers: Array<QueryNode> = modifiersOf(parent, member, keyword.from);
 		final refused: Null<QueryNode> = modifiers.find(modifier -> REFUSED_MODIFIERS.contains(modifier.kind));
 		if (refused != null) return Refused('a ${refused.kind.toLowerCase()} method');
 		// the type the switch fields go into: the parent, or the type around the `#if` the method sits in
 		var owner: Null<QueryNode> = parent;
-		while (owner != null && !TYPE_KINDS.contains(owner.kind)) owner = parentOf(tree, owner);
+		while (owner != null && !MemberKinds.isMethodHostKind(owner.kind)) owner = parentOf(tree, owner);
 		final closing: Int = closingBrace(source, owner);
 		return closing < span.to
 			? Refused('no type body to hold the switch')
@@ -322,7 +332,9 @@ private enum SchemaShape {
 				name: name,
 				span: span,
 				bodyOpen: bodySpan.from,
-				modifiers: modifiers,
+				keyword: keyword.from,
+				nameAt: (nameAt: Int),
+				head: headOf(source, member, modifiers, keyword.from),
 				params: [
 					for (child in member.children)
 						if (PARAM_KINDS.contains(child.kind)) (child.kind == 'Rest' ? '...' : '') + (child.name ?? '')
@@ -340,19 +352,15 @@ private enum SchemaShape {
 			: KEPT_MODIFIERS.contains(modifier.kind);
 	}
 
-	/** The modifiers and metadata right before `member` among `parent`'s children, in source order. */
-	private static function modifiersOf(parent: QueryNode, member: QueryNode): Array<QueryNode> {
+	/**
+	 * Every modifier `member` is written with, in source order: the run of siblings before it, then those its own
+	 * node holds before its `function` keyword at `keyword` (a final method nests the ones after its `final`).
+	 */
+	private static function modifiersOf(parent: QueryNode, member: QueryNode, keyword: Int): Array<QueryNode> {
 		final out: Array<QueryNode> = [];
 		var i: Int = parent.children.indexOf(member) - 1;
-		while (i >= 0) {
-			final sibling: QueryNode = parent.children[i];
-			final modifier: Bool = sibling.kind == 'Meta' || sibling.kind == 'MetaCall' || sibling.kind == 'Override'
-				|| KEPT_MODIFIERS.contains(sibling.kind)
-				|| REFUSED_MODIFIERS.contains(sibling.kind);
-			if (!modifier || sibling.span == null) break;
-			out.unshift(sibling);
-			i--;
-		}
+		while (i >= 0 && isModifier(parent.children[i])) out.unshift(parent.children[i--]);
+		for (child in member.children) if ((child.span?.from ?? keyword) < keyword && isModifier(child)) out.push(child);
 		return out;
 	}
 
@@ -382,6 +390,46 @@ private enum SchemaShape {
 	 */
 	private static function opensWithBrace(source: String, body: QueryNode, span: Span): Bool {
 		return body.tokenLog != null ? body.tokenSpelled('{', source)?.from == span.from : source.charAt(span.from) == '{';
+	}
+
+	/**
+	 * Whether `node` is a modifier or metadata a method is written with, whether a copy keeps it or the method is refused for it.
+	 */
+	private static function isModifier(node: QueryNode): Bool {
+		return node.span != null && (
+			node.kind == 'Meta' || node.kind == 'MetaCall' || node.kind == 'Override'
+			|| KEPT_MODIFIERS.contains(node.kind)
+			|| REFUSED_MODIFIERS.contains(node.kind)
+		);
+	}
+
+	/**
+	 * What a copy of `member` writes before its `function` keyword at `keyword`: every modifier of `modifiers` it keeps and every
+	 * keyword the member's own node holds there (a final method's `final`), in source order, with a space after; empty for none.
+	 */
+	private static function headOf(source: String, member: QueryNode, modifiers: Array<QueryNode>, keyword: Int): String {
+		final spans: Array<Span> = member.tokenSpans().filter(token -> token.from < keyword);
+		for (modifier in modifiers) {
+			final span: Null<Span> = modifier.span;
+			if (span != null && keeps(modifier)) spans.push(span);
+		}
+		spans.sort((a, b) -> Compare.compareInt(a.from, b.from));
+		return spans.map(span -> '${source.substring(span.from, span.to)} ').join('');
+	}
+
+	/** The span of `member`'s body when it is a block its own brace opens; null for an expression body or none. */
+	private static function blockOf(source: String, member: QueryNode): Null<Span> {
+		final body: Null<QueryNode> = member.children.find(child -> child.kind == 'BlockBody');
+		final span: Null<Span> = body?.span;
+		return body != null && span != null && opensWithBrace(source, body, span) ? span : null;
+	}
+
+	/**
+	 * Where `name` is written as code between the `function` keyword
+	 * `keyword` and `bodyOpen`, comments skipped; null without a keyword.
+	 */
+	private static function nameAtOf(source: String, keyword: Null<Span>, bodyOpen: Int, name: String, plugin: GrammarPlugin): Null<Int> {
+		return keyword == null ? null : TokenSpans.codeWordOffsets(source, keyword.to, bodyOpen, name, plugin)[0];
 	}
 
 }

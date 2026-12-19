@@ -18629,6 +18629,22 @@
 			"find": "case MissingKind(segment): throw 'selector: missing kind in \"$segment\"';",
 			"replace": "case MissingKind(segment): throw new Exception('selector: missing kind in \"$segment\"');",
 			"note": "a missing kind throws an Exception instead of the legacy String"
+		},
+		{
+			"name": "M-MEMBER-KINDS-METHOD-HOST-NARROWED",
+			"type": "anyparse.query.MemberKinds",
+			"method": "isMethodHostKind",
+			"find": "return isTypeDeclKind(kind) && kind != ENUM_DECL_KIND",
+			"replace": "return isTypeDeclKind(kind) && kind != 'AbstractClassDecl' && kind != ENUM_DECL_KIND",
+			"note": "an abstract class hosts no method, so its methods drop out of the reach plan, the reach row and the composed build"
+		},
+		{
+			"name": "M-MEMBER-KINDS-FINAL-CLASS-UNREAD",
+			"type": "anyparse.query.MemberKinds",
+			"method": "isTypeDeclKind",
+			"find": "TYPE_DECL_KINDS.contains(kind) || kind == FINAL_CLASS_KIND",
+			"replace": "TYPE_DECL_KINDS.contains(kind)",
+			"note": "a final class's named node is no type declaration, so the methods of a final class drop out of the reach plan and the reach row"
 		}
 	]
 }

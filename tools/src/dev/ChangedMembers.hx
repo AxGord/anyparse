@@ -5,6 +5,7 @@ using StringTools;
 
 import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.query.LexicalRegions;
+import anyparse.query.MemberKinds;
 import anyparse.query.cli.CliEdit;
 import anyparse.query.cli.command.LintCommand.LintRange;
 import anyparse.runtime.Span;
@@ -29,27 +30,6 @@ import anyparse.runtime.Span;
 	 * line of code does, so a hunk that opens inside a comment is still read as one.
 	 */
 	private static final DOC_STAR: EReg = ~/^\t* \*/;
-
-	/** The kinds of a declaration row that name one member, whose change reaches that member alone. */
-	private static final MEMBER_KINDS: Array<String> = [
-		'FnMember',
-		'VarMember',
-		'FinalMember',
-		'VarField',
-		'FinalField',
-		'ParamCtor',
-		'SimpleCtor'
-	];
-
-	/** The kinds of a row that names a type of the file: adding one changes no member that was there. */
-	private static final TYPE_KINDS: Array<String> = [
-		'ClassDecl',
-		'ClassForm',
-		'InterfaceDecl',
-		'AbstractDecl',
-		'EnumDecl',
-		'TypedefDecl'
-	];
 
 	/** The import rows of a file: they are read by the members that changed. */
 	private static final HEADER_KINDS: Array<String> = ['import', 'using'];
@@ -95,13 +75,16 @@ import anyparse.runtime.Span;
 				final diff: Array<String> = [
 					while (at < lines.length && lines[at].startsWith(DIFF_INDENT)) lines[at++].substr(DIFF_INDENT.length)
 				];
-				final member: Null<String> = MEMBER_KINDS.contains(kind) ? name : null;
+				final member: Null<String> = MemberKinds.isDataFieldKind(kind)
+					|| MemberKinds.isMethodKind(kind)
+					|| MemberKinds.isEnumConstructorKind(kind)
+					? name : null;
 				final sign: String = row.matched(1);
 				if (
 					HEADER_KINDS.contains(kind)
 					|| kind == REORDER_ROW
-					|| (TYPE_KINDS.contains(kind) && sign == '+')
-					|| ((member != null || TYPE_KINDS.contains(kind)) && sign == '~' && commentsOnly(diff))
+					|| (MemberKinds.isTypeDeclKind(kind) && sign == '+')
+					|| ((member != null || MemberKinds.isTypeDeclKind(kind)) && sign == '~' && commentsOnly(diff))
 				)
 					continue;
 				if (member != null) {

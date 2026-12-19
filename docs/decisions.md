@@ -5744,3 +5744,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
 - The brief lists 31 unrun GatePaths mutations. A recount of NOT-RUN rows for GatePaths in the saved mutation log found 41 records. → HXQ-GATE-PATHS
 - Keep ShellHeredocWordParser.hx and ShellLineBreak.hx in the squash census exceptions because the Haxe writer preserves layout in conditional metadata and abstract conversion clauses. → GRAMMAR-SHELL-HEREDOCS
 - Squashing GateHookCliTest.hx changes the layout of the four-command array in testScratchOutputIsOutsideTheGate. Both layouts format in one pass. File the fixture in SquashCensus until the writer lays out the array independently of input line breaks. → HXQ-GATE-HOOK-WIRE
+- MutationReach.methodsOf: dropping the narrowing locals outright fails Haxe null safety (an object literal field takes the declared Null<T> of a local narrowed by the if) -> a check-type cast inside the literal narrows instead → NODE-KIND-VOCAB-ONE-OWNER

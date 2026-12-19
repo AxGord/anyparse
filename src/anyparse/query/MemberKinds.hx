@@ -33,6 +33,12 @@ import anyparse.runtime.Span;
 	public static final DATA_FIELD_KINDS: Array<String> = ['VarMember', 'FinalMember', 'VarField', 'FinalField'];
 
 	/**
+	 * The METHOD kinds a type body declares: `FnMember` and the `final` method form `FinalModifiedMember`. The one answer to
+	 * "is this member a method"; a reader that tests `FnMember` alone silently drops every `final function`.
+	 */
+	public static final METHOD_KINDS: Array<String> = ['FnMember', 'FinalModifiedMember'];
+
+	/**
 	 * Every member kind a type body can declare that is not a constructor — the data fields above
 	 * plus the function forms. Built from `DATA_FIELD_KINDS` so the two are each other's complement
 	 * by construction: a kind added to one can no longer go missing from the other. Its name reads
@@ -52,7 +58,7 @@ import anyparse.runtime.Span;
 	 * `CanonicalEdit.docSplittingEdit` refuses that insert shape today; the pin is
 	 * `unit.query.DocOwnerGuardSliceTest.testTheInsertThatStrandedFieldMemberKindsIsRefused`.
 	 */
-	public static final FIELD_MEMBER_KINDS: Array<String> = DATA_FIELD_KINDS.concat(['FnMember', 'FinalModifiedMember', 'FnField']);
+	public static final FIELD_MEMBER_KINDS: Array<String> = DATA_FIELD_KINDS.concat(METHOD_KINDS).concat(['FnField']);
 
 	/**
 	 * Function-declaration kinds — class methods (`FnMember`, plus the
@@ -65,14 +71,15 @@ import anyparse.runtime.Span;
 	 * `HxFinalModifierMember.fn`), so it resolves through `resolveCursorNode`
 	 * / `innermostWhere` exactly like a plain method.
 	 */
-	public static final FN_DECL_KINDS: Array<String> = ['FnMember', 'FinalModifiedMember', 'LocalFnStmt'];
+	public static final FN_DECL_KINDS: Array<String> = METHOD_KINDS.concat(['LocalFnStmt']);
 
 	/**
 	 * The grammar decl-node kinds that count as a top-level type
 	 * declaration in their PLAIN (non-`final`) shape. A `final class`'s
 	 * named node is a `ClassForm` — NOT in this list — so callers that
 	 * need to recognise a final class must go through `typeDeclOf`, which
-	 * handles the `FinalDecl` wrapper. Shared by `SymbolIndex`,
+	 * handles the `FinalDecl` wrapper, or, meeting the named node itself,
+	 * `isTypeDeclKind`. Shared by `SymbolIndex`,
 	 * `CrossRename`, and `MoveSymbol`.
 	 */
 	public static final TYPE_DECL_KINDS: Array<String> = [
@@ -180,6 +187,12 @@ import anyparse.runtime.Span;
 	/** The grammar kind an anonymous structure projects as, in BOTH a typedef body and a type expression. */
 	private static final ANON_KIND: String = 'Anon';
 
+	/** The kind a `final class` names itself by, under its `FinalDecl` wrapper: the one type declaration `TYPE_DECL_KINDS` leaves out. */
+	private static final FINAL_CLASS_KIND: String = 'ClassForm';
+
+	/** The grammar kind an `enum` projects as: a type whose body declares constructors, never a method. */
+	private static final ENUM_DECL_KIND: String = 'EnumDecl';
+
 	/**
 	 * Whether `kind` is one of the modifier / metadata siblings a declaration projects BEFORE itself
 	 * (`MODIFIER_META_KINDS`). Address resolution asks this to walk a bare line number past a
@@ -197,6 +210,29 @@ import anyparse.runtime.Span;
 	/** Is `kind` a member that HOLDS a value — a data field rather than a method? */
 	public static inline function isDataFieldKind(kind: String): Bool {
 		return DATA_FIELD_KINDS.contains(kind);
+	}
+
+	/** Is `kind` a method a type body declares (`METHOD_KINDS`), the `final` form included? */
+	public static inline function isMethodKind(kind: String): Bool {
+		return METHOD_KINDS.contains(kind);
+	}
+
+	/**
+	 * Is `kind` a type declaration's NAMED node: one of `TYPE_DECL_KINDS`, or the `ClassForm` of a `final class`. The test for a
+	 * reader that meets the named node itself (a walk's child, an outline or `hxq changed` row); a reader holding the
+	 * `FinalDecl` wrapper goes through `RefactorSupport.typeDeclOf`.
+	 */
+	public static inline function isTypeDeclKind(kind: String): Bool {
+		return TYPE_DECL_KINDS.contains(kind) || kind == FINAL_CLASS_KIND;
+	}
+
+	/**
+	 * The one answer to "is this a type declaration that hosts methods": every named type declaration but an enum and a
+	 * typedef, whose bodies declare constructors and structure fields. A plain, abstract and final class, an interface, an
+	 * abstract and an enum abstract all count alike.
+	 */
+	public static inline function isMethodHostKind(kind: String): Bool {
+		return isTypeDeclKind(kind) && kind != ENUM_DECL_KIND && kind != TYPEDEF_DECL_KIND;
 	}
 
 	/**

@@ -1,6 +1,7 @@
 package dev;
 
 import anyparse.query.ArmTypePath;
+import anyparse.query.MemberKinds;
 import anyparse.query.format.json.CodeGraphJson;
 import dev.ArmRegistry.ArmRecord;
 import dev.GateArms.ModuleTouch;
@@ -51,7 +52,6 @@ using StringTools;
 	 */
 	private static final OUTLINE_ROW: EReg = ~/^\d+-\d+  ( *)(?:\S+ >> )*(\w+):(\S+)/;
 
-	private static final TYPE_KINDS: Array<String> = ['ClassForm', 'ClassDecl', 'InterfaceDecl', 'AbstractDecl'];
 	private static final CONSTRUCTOR: String = 'new';
 
 	/** The name of an entry point: a word every test file holds, so naming it says nothing of the type that declares it. */
@@ -75,10 +75,10 @@ using StringTools;
 			final kind: String = OUTLINE_ROW.matched(2);
 			final name: String = OUTLINE_ROW.matched(NAME_GROUP);
 			while (owners.length > depth) owners.pop();
-			if (TYPE_KINDS.contains(kind)) {
+			if (MemberKinds.isMethodHostKind(kind)) {
 				while (owners.length < depth) owners.push('');
 				owners.push(name == simple ? module : '$module.$name');
-			} else if (kind == 'FnMember' && name != CONSTRUCTOR && owners.length > 0) {
+			} else if (MemberKinds.isMethodKind(kind) && name != CONSTRUCTOR && owners.length > 0) {
 				names.push(ArmTypePath.graphMember(owners[owners.length - 1], name));
 			}
 		}
