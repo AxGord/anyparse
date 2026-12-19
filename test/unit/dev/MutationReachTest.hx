@@ -1,13 +1,16 @@
 package unit.dev;
 
+import dev.MutationAuto;
 import dev.MutationReach;
 import dev.MutationSchema;
 import dev.Shard.ShardJob;
+import dev.ShardPlan;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import testkit.ReachRecorder;
+import unit.cli.CliFixture;
 
 using StringTools;
 
@@ -112,8 +115,9 @@ using StringTools;
 			'unmapped\ta.B.Helper.f\t${MutationReach.COMPILE_TIME}',
 			'unmapped\ta.C.new\ta constructor',
 			'unmapped\ta.C.gone\t${MutationReach.DROPPED}',
-			'unmapped\ta.B.x\twhy'
-		], MutationReach.record(plan, placements, [2], reach, true));
+			'unmapped\ta.B.x\twhy',
+			'# fixture reach recording complete'
+		], MutationReach.record(plan, placements, [2], reach, true, true));
 	}
 
 	/** A commit the repository does not hold is refused before any work directory is claimed. */
@@ -232,14 +236,15 @@ using StringTools;
 		for (recorder in [one, first]) runClass(recorder, 'p.ATest', [], [1], [2]);
 		for (recorder in [one, second]) runClass(recorder, 'p.BTest', [3], [1], []);
 		for (recorder in [one, first]) runClass(recorder, 'p.CTest', [2], [], []);
-		final whole: Array<String> = MutationReach.record(plan, placements, [], one.text().split('\n'), true);
-		Assert.same(whole, MutationReach.record(plan, placements, [], (first.text() + second.text()).split('\n'), true));
+		final whole: Array<String> = MutationReach.record(plan, placements, [], one.text().split('\n'), true, true);
+		Assert.same(whole, MutationReach.record(plan, placements, [], (first.text() + second.text()).split('\n'), true, true));
 		Assert.same([
 			'reach\ta.B.f\tp.ATest\ttestOne',
 			'reach\ta.B.f\tp.BTest\ttestOne',
 			'reach\ta.B.g\tp.ATest\t(class)',
 			'reach\ta.B.g\tp.CTest\t(class)',
-			'reach\ta.B.h\tp.BTest\t(class)'
+			'reach\ta.B.h\tp.BTest\t(class)',
+			'# fixture reach recording complete'
 		], whole);
 	}
 
@@ -254,6 +259,188 @@ using StringTools;
 		final env: Map<String, String> = job.env ?? [];
 		Assert.equals('/t/reach', env[MutationSchema.REACH_VAR]);
 		Assert.equals('', env[MutationSchema.ACTIVE_VAR]);
+	}
+
+	@:pin('control')
+	@:killer('M-REACH-FIXTURES-NO-VERIFICATION', 'M-REACH-FIXTURES-IGNORE-LOAD', 'M-REACH-FIXTURES-IGNORE-CLASS',
+		'M-REACH-FIXTURES-IGNORE-UNMAPPED')
+	public function testOnlyVerifiedFixtureContextsCanNarrowAClass(): Void {
+		final plan: ReachPlan = {
+			targets: [
+				{
+					id: 1,
+					member: 'a.B.f',
+					file: 'src/a/B.hx',
+					select: 'FnMember:f'
+				},
+				{
+					id: 2,
+					member: 'a.B.g',
+					file: 'src/a/B.hx',
+					select: 'FnMember:g'
+				},
+				{
+					id: 3,
+					member: 'a.B.h',
+					file: 'src/a/B.hx',
+					select: 'FnMember:h'
+				}
+			],
+			unmapped: []
+		};
+		final placements: String = '1\tok\tsrc/a/B.hx\n2\tok\tsrc/a/B.hx\n3\tok\tsrc/a/B.hx\n';
+		final rows: Array<String> = [
+			'1\tunit.XTest.testA',
+			'1\tunit.XTest.testA',
+			'1\tunit.XTest.testB',
+			'1\tunit.YTest.(class)',
+			'1\tunit.YTest.testC',
+			'2\t(load)',
+			'2\tunit.XTest.testA',
+			'3\tunit.XTest.testB'
+		];
+		final recording: Array<String> = MutationReach.record(plan, placements, [3], rows, true, true);
+		final map: Map<String, MemberReach> = MutationReach.readMap(recording.join('\n'));
+		final repeated: Array<String> =
+			['reach\ta.B.f\tunit.XTest\ttestEarlier', 'reach\ta.B.f\tunit.YTest\ttestEarlier'].concat(recording);
+		final repeatMap: Map<String, MemberReach> = MutationReach.readMap(repeated.join('\n'));
+		Assert.same(
+			Fixtures(['unit.XTest.testEarlier', 'unit.XTest.testA', 'unit.XTest.testB']),
+			MutationReach.fixturesOf(repeatMap['a.B.f'], 'unit.XTest', true)
+		);
+		repeated.insert(repeated.length - 1, 'reach\ta.B.f\tunit.YTest\ttestLater');
+		Assert.same(
+			WholeClass('the class reach is not attributable to named fixtures'),
+			MutationReach.fixturesOf(MutationReach.readMap(repeated.join('\n'))['a.B.f'], 'unit.YTest', true)
+		);
+		Assert.same(Fixtures(['unit.XTest.testA', 'unit.XTest.testB']), MutationReach.fixturesOf(map['a.B.f'], 'unit.XTest', true));
+		Assert.same(
+			WholeClass('fixture independence and subprocess attribution are unverified'),
+			MutationReach.fixturesOf(map['a.B.f'], 'unit.XTest')
+		);
+		Assert.same(
+			WholeClass('the class reach is not attributable to named fixtures'), MutationReach.fixturesOf(map['a.B.f'], 'unit.YTest', true)
+		);
+		Assert.same(
+			WholeClass('the member runs outside fixture and class contexts'), MutationReach.fixturesOf(map['a.B.g'], 'unit.XTest', true)
+		);
+		Assert.same(WholeClass(MutationReach.COMPILE_TIME), MutationReach.fixturesOf(map['a.B.h'], 'unit.XTest', true));
+		Assert.same(
+			Track('unit.XTest,unit.YTest', 'unit.XTest.testA,unit.XTest.testB,unit.YTest.testC'), MutationAuto.placeOf(map['a.B.f'])
+		);
+	}
+
+	@:pin('control')
+	@:killer('M-REACH-FIXTURES-CERTIFY-INCOMPLETE', 'M-REACH-FIXTURES-CERTIFY-RED')
+	public function testPartialRedAndLegacyRecordsKeepTheirClassSelection(): Void {
+		final plan: ReachPlan = {
+			targets: [{
+				id: 1,
+				member: 'a.B.f',
+				file: 'src/a/B.hx',
+				select: 'FnMember:f'
+			}],
+			unmapped: []
+		};
+		final placements: String = '1\tok\tsrc/a/B.hx\n';
+		final hits: Array<String> = ['1\tunit.XTest.testA'];
+		final records: Array<String> = [
+			MutationReach.record(plan, placements, [], hits, false, true).join('\n'),
+			MutationReach.record(plan, placements, [], hits, true).join('\n'),
+			MutationReach.record(plan, placements, [], hits, true, false).join('\n'),
+			'reach\ta.B.f\tunit.XTest\ttestA\n'
+		];
+		for (record in records) {
+			final reach: Null<MemberReach> = MutationReach.readMap(record)['a.B.f'];
+			Assert.same(
+				WholeClass('the fixture recording is incomplete or unverified'), MutationReach.fixturesOf(reach, 'unit.XTest', true)
+			);
+			Assert.same(Track('unit.XTest', 'unit.XTest.testA'), MutationAuto.placeOf(reach));
+		}
+	}
+
+	@:pin('control')
+	@:killer('M-REACH-FIXTURES-RECORD-NO-CERTIFICATE', 'M-REACH-FIXTURES-RECORD-IGNORES-SUITE', 'M-REACH-FIXTURES-RECORD-IGNORES-ENGINE')
+	public function testTheRecorderCertifiesFixtureReachOnlyWithAGreenSuiteAndEngine(): Void {
+		TempDir.with(dir -> {
+			final root: String = CliFixture.repoRoot();
+			final repo: String = LiveGitTree.make(dir);
+			final program: String = Path.join([repo, 'src/p/Probe.hx']);
+			final engineBuild: String = Path.join([repo, 'bin/apq-js.hxml']);
+			final classes: Array<String> = ShardPlan.STICKY_CLASSES.concat(['p.ProbeFixture']);
+			final listing: String = classes.map(name -> '            Sys.println("$name");').join('\n');
+			final source: String = [
+				'package p;',
+				'class Probe {',
+				'    public static function value(): Int { return VALUE; }',
+				'    static function main() {',
+				'        if (Sys.args().contains("--list-classes")) {',
+				listing,
+				'            return;',
+				'        }',
+				'        final runner = new utest.Runner();',
+				'        runner.addCase(new ProbeFixture());',
+				'        final recorder = testkit.ReachRecorder.install();',
+				'        if (recorder != null) recorder.follow(runner);',
+				'        runner.onComplete.add(_ -> Sys.println("tests executed: 1"));',
+				'        utest.ui.Report.create(runner);',
+				'        runner.run();',
+				'    }',
+				'}',
+				'class ProbeFixture extends utest.Test {',
+				'    public function testValue() {',
+				'        utest.Assert.equals(Sys.getEnv("APQ_REACH_FIXTURE_RED") == "1" ? 3 : 2, Probe.value());',
+				'    }',
+				'}'
+			].join('\n');
+			FileSystem.createDirectory(Path.directory(program));
+			FileSystem.createDirectory(Path.directory(engineBuild));
+			for (script in ['apq', 'hxq']) File.copy(Path.join([root, 'bin', script]), Path.join([repo, 'bin', script]));
+			File.saveContent(
+				Path.join([repo, 'test-js-common.hxml']),
+				'-cp src\n-cp $root/src\n-cp $root/test\n-cp $root/tools/src\n-lib utest\n-lib hxnodejs\n-main p.Probe\n'
+			);
+			File.saveContent(engineBuild, 'test-js-common.hxml\n-js bin/apq.js\n');
+			File.saveContent(program, source.replace('VALUE', '1'));
+			LiveGitTree.commit(repo, 'add a recording fixture');
+			final base: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
+			File.saveContent(program, source.replace('VALUE', '2'));
+			LiveGitTree.commit(repo, 'change the reached member');
+
+			final env: Map<String, Null<String>> = [
+				'HXQ_BIN' => Path.join([root, 'bin/apq.js']),
+				'WF_THREADS' => '1',
+				ReachRecorder.TEST_VAR => null,
+				'APQ_REACH_FIXTURE_RED' => null
+			];
+			final previous: Map<String, Null<String>> = [ for (name in env.keys()) name => Sys.getEnv(name) ];
+			CliFixture.always(() -> for (name => value in previous) Sys.putEnv(name, value), () -> {
+				for (name => value in env) Sys.putEnv(name, value);
+				final out: String = dir.file('reach.tsv');
+				Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
+				final green: Null<MemberReach> = MutationReach.readMap(File.getContent(out))['p.Probe.value'];
+				Assert.same(Fixtures(['p.ProbeFixture.testValue']), MutationReach.fixturesOf(green, 'p.ProbeFixture', true));
+
+				Sys.putEnv('APQ_REACH_FIXTURE_RED', '1');
+				Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
+				final red: Null<MemberReach> = MutationReach.readMap(File.getContent(out))['p.Probe.value'];
+				Assert.same(
+					WholeClass('the fixture recording is incomplete or unverified'), MutationReach.fixturesOf(red, 'p.ProbeFixture', true)
+				);
+				Assert.same(Track('p.ProbeFixture', 'p.ProbeFixture.testValue'), MutationAuto.placeOf(red));
+
+				Sys.putEnv('APQ_REACH_FIXTURE_RED', null);
+				File.saveContent(engineBuild, '-main p.NoEngine\n-js bin/apq.js\n');
+				LiveGitTree.commit(repo, 'break the engine build');
+				Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
+				final engineFailed: Null<MemberReach> = MutationReach.readMap(File.getContent(out))['p.Probe.value'];
+				Assert.same(
+					WholeClass('the fixture recording is incomplete or unverified'),
+					MutationReach.fixturesOf(engineFailed, 'p.ProbeFixture', true)
+				);
+				Assert.same(Track('p.ProbeFixture', 'p.ProbeFixture.testValue'), MutationAuto.placeOf(engineFailed));
+			});
+		});
 	}
 
 	/**

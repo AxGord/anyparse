@@ -50,6 +50,15 @@ typedef MemberReach = {
 	/** The reasons the map gives for leaving it out; empty when it was recorded. */
 	final unmapped: Array<String>;
 
+	/** Per-class fixture names, empty for an ambiguous class and absent for an unverified recording. */
+	var ?fixturesByClass: Map<String, Array<String>>;
+
+}
+
+/** The fixture names that can replace a class's run, or the reason to keep the whole class. */
+enum FixtureSelection {
+	Fixtures(names: Array<String>);
+	WholeClass(reason: String);
 }
 
 /** A method of a parsed file and the type that holds it. */
@@ -78,6 +87,9 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
 	/** The kinds of a node that holds methods: the type a member's address and name start from. */
 	private static final TYPE_KINDS: Array<String> = ['ClassDecl', 'ClassForm', 'AbstractDecl', 'EnumAbstractDecl', 'InterfaceDecl'];
+
+	/** The footer certifies that the recorder reached the end of a clean suite run. */
+	private static final FIXTURE_RECORD_COMPLETE: String = '# fixture reach recording complete';
 
 	/**
 	 * Record the reach of `commit`'s changed members against `base` (its first parent when null) into `out` (a file under
@@ -140,7 +152,7 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	 * part of its tests, so a switched member with no row is unmapped as `UNFINISHED`, never reported unreached.
 	 */
 	public static function record(
-		plan: ReachPlan, placements: String, compileTime: Array<Int>, reach: Array<String>, finished: Bool
+		plan: ReachPlan, placements: String, compileTime: Array<Int>, reach: Array<String>, finished: Bool, clean: Bool = false
 	): Array<String> {
 		final placed: Map<Int, String> = placedOf(placements);
 		final tests: Map<Int, Map<String, Array<String>>> = testsOf(reach);
@@ -170,7 +182,9 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 				rows.push('reach\t${target.member}\t$cls\t${methods.join(' ')}');
 			}
 		}
-		return rows.concat(unmapped).concat(plan.unmapped.map(u -> 'unmapped\t$u'));
+		final result: Array<String> = rows.concat(unmapped).concat(plan.unmapped.map(u -> 'unmapped\t$u'));
+		if (finished && clean) result.push(FIXTURE_RECORD_COMPLETE);
+		return result;
 	}
 
 	/** The module path of a source file under one of the project's roots: `src/a/B.hx` is `a.B`. */
@@ -189,16 +203,30 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	/** Each member a reach map's `text` names, by its `<type>.<method>` name. */
 	public static function readMap(text: String): Map<String, MemberReach> {
 		final map: Map<String, MemberReach> = [];
+		final complete: Bool = text.rtrim().endsWith('\n$FIXTURE_RECORD_COMPLETE');
 		for (line in text.split('\n')) {
 			final cells: Array<String> = line.split('\t');
 			if (cells.length < 2 || line.startsWith('#')) continue;
 			final at: MemberReach = map[cells[1]] ?? { classes: [], tests: [], unmapped: [] };
+			if (complete && at.fixturesByClass == null) at.fixturesByClass = [];
 			map[cells[1]] = at;
 			switch cells[0] {
 				case 'reach' if (cells.length > 3):
-					at.classes.pushUnique(cells[2]);
-					for (method in cells[3].split(' ')) if (method != '' && !method.startsWith('('))
-						at.tests.push('${cells[2]}.$method');
+					final cls: String = cells[2];
+					at.classes.pushUnique(cls);
+					final methods: Array<String> = cells[3].split(' ');
+					final fixtures: Array<String> = [ for (method in methods) if (method != '' && !method.startsWith('(')) '$cls.$method' ];
+					for (fixture in fixtures) at.tests.push(fixture);
+					final byClass: Null<Map<String, Array<String>>> = at.fixturesByClass;
+					if (byClass == null) continue;
+					final seen: Null<Array<String>> = byClass[cls];
+					if (fixtures.length != methods.length) {
+						byClass[cls] = [];
+					} else if (seen == null || seen.length > 0) {
+						final names: Array<String> = seen ?? [];
+						names.pushAllUnique(fixtures);
+						byClass[cls] = names;
+					}
 				case 'unmapped':
 					at.unmapped.push(cells[2] ?? '');
 				case _:
@@ -261,6 +289,25 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	/** How many processes a reach run deals the suite over: the threads of this process's lease, as `dev shard` takes them. */
 	public static function shards(): Int {
 		return Shard.shardCount(null, PoolLease.threads());
+	}
+
+	/**
+	 * Narrow a selected class only with verified fixture contexts. Account for state shared with omitted fixtures under mutation.
+	 * Verify that the member cannot run before the recorder is installed and that
+	 * subprocess hits are complete and attributed to their originating fixture.
+	 */
+	public static function fixturesOf(reach: Null<MemberReach>, cls: String, verifiedContexts: Bool = false): FixtureSelection {
+		final byClass: Null<Map<String, Array<String>>> = reach?.fixturesByClass;
+		if (reach == null || byClass == null) return WholeClass('the fixture recording is incomplete or unverified');
+		if (reach.unmapped.length > 0) return WholeClass(reach.unmapped.join('; '));
+		if (reach.classes.exists(name -> name.startsWith('('))) return WholeClass('the member runs outside fixture and class contexts');
+		final names: Null<Array<String>> = byClass[cls];
+		return if (names == null || names.length == 0)
+			WholeClass('the class reach is not attributable to named fixtures')
+		else if (verifiedContexts)
+			Fixtures(names.copy())
+		else
+			WholeClass('fixture independence and subprocess attribution are unverified');
 	}
 
 	/** Add to `reach` the methods of `file` named in `names` (every method when null), or why each cannot be switched. */
@@ -378,6 +425,7 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 		final switched: Int = plan.targets.length;
 		var suiteLine: String = 'not run: no method to switch';
 		var finished: Bool = true;
+		var clean: Bool = false;
 		if (switched > 0) {
 			final state: String = MutationSchemaBuild.buildIn(dir, tree);
 			if (state != 'ready') return refuse('the composed build failed: see $dir');
@@ -397,6 +445,7 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			final status: Int = Shard.run(reachJob(tree, reachDir, count, transcript, every -> whole = every));
 			File.saveContent(Path.join([dir, 'suite.log']), transcript.join('\n') + '\n');
 			finished = whole;
+			clean = status == 0 && engine.ok;
 			suiteLine = '${status == 0 ? 'passed' : 'FAILED (see $dir/suite.log)'} in ${Math.round(Sys.time() - started)}s over $count shard(s)'
 				+ (finished ? '' : ', cut before its report: the record is incomplete');
 		}
@@ -407,7 +456,9 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 		final compileTime: Array<Int> = FileSystem.exists(macroLog)
 			? [ for (line in File.getContent(macroLog).split('\n')) Std.parseInt(line.split('\t')[0]) ?? 0 ]
 			: [];
-		final lines: Array<String> = record(plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, finished);
+		final lines: Array<String> = record(
+			plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, finished, clean
+		);
 		final header: Array<String> = [
 			headerOf(content, base),
 			'# recorded at $tip: $switched method(s) switched; suite $suiteLine'

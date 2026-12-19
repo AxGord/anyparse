@@ -6781,6 +6781,78 @@
 			"find": "automatic ? watched.tethered() : watched",
 			"replace": "watched",
 			"note": "Automatic branches must die with their driver."
+		},
+		{
+			"name": "M-REACH-FIXTURES-CERTIFY-INCOMPLETE",
+			"type": "dev.MutationReach",
+			"method": "record",
+			"find": "if (finished && clean)",
+			"replace": "if (clean)",
+			"note": "a recording that stopped before its report certifies the fixture reach it observed"
+		},
+		{
+			"name": "M-REACH-FIXTURES-CERTIFY-RED",
+			"type": "dev.MutationReach",
+			"method": "record",
+			"find": "if (finished && clean)",
+			"replace": "if (finished)",
+			"note": "a run that reported but failed certifies fixture reach"
+		},
+		{
+			"name": "M-REACH-FIXTURES-NO-VERIFICATION",
+			"type": "dev.MutationReach",
+			"method": "fixturesOf",
+			"find": "if (verifiedContexts)",
+			"replace": "if (true)",
+			"note": "a per-fixture hit is enough to omit a fixture that might share state with it"
+		},
+		{
+			"name": "M-REACH-FIXTURES-IGNORE-LOAD",
+			"type": "dev.MutationReach",
+			"method": "fixturesOf",
+			"find": "if (reach.classes.exists(name -> name.startsWith('(')))",
+			"replace": "if (false)",
+			"note": "a member credited at startup narrows to named fixtures in a reached class"
+		},
+		{
+			"name": "M-REACH-FIXTURES-IGNORE-CLASS",
+			"type": "dev.MutationReach",
+			"method": "readMap",
+			"find": "if (fixtures.length != methods.length)",
+			"replace": "if (fixtures.length == 0)",
+			"note": "a class hook hit is ignored when the same class has a named hit"
+		},
+		{
+			"name": "M-REACH-FIXTURES-IGNORE-UNMAPPED",
+			"type": "dev.MutationReach",
+			"method": "fixturesOf",
+			"find": "if (reach.unmapped.length > 0)",
+			"replace": "if (false)",
+			"note": "a compile-time hit is ignored when the same member has named runtime reach"
+		},
+		{
+			"name": "M-REACH-FIXTURES-RECORD-NO-CERTIFICATE",
+			"type": "dev.MutationReach",
+			"method": "recordIn",
+			"find": "status == 0 && engine.ok",
+			"replace": "false",
+			"note": "the recorder omits the fixture certificate even when the suite and engine pass"
+		},
+		{
+			"name": "M-REACH-FIXTURES-RECORD-IGNORES-SUITE",
+			"type": "dev.MutationReach",
+			"method": "recordIn",
+			"find": "status == 0 && engine.ok",
+			"replace": "engine.ok",
+			"note": "a failed suite certifies fixture reach because its engine built"
+		},
+		{
+			"name": "M-REACH-FIXTURES-RECORD-IGNORES-ENGINE",
+			"type": "dev.MutationReach",
+			"method": "recordIn",
+			"find": "status == 0 && engine.ok",
+			"replace": "status == 0",
+			"note": "a failed engine build certifies fixture reach because its suite passed"
 		}
 	]
 }
