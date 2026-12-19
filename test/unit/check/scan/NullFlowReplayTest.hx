@@ -12,10 +12,10 @@ using anyparse.util.Groups;
 using Lambda;
 
 private typedef Fixture = {
-	plugin: HaxeQueryPlugin,
-	tree: QueryNode,
-	bare: RefShape,
-	cached: RefShape
+	final plugin: HaxeQueryPlugin;
+	final tree: QueryNode;
+	final bare: RefShape;
+	final cached: RefShape;
 };
 
 /**

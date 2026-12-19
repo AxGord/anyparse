@@ -7,10 +7,10 @@ import anyparse.check.common.members.TrivialGetter;
  * produced the finding, the finding, and a plugin for the fix calls.
  */
 typedef SubtypeReadFixture = {
-	files: Array<{ file: String, source: String }>,
-	check: TrivialGetter,
-	vs: Array<Violation>,
-	plugin: HaxeQueryPlugin
+	final files: Array<{ file: String, source: String }>;
+	final check: TrivialGetter;
+	final vs: Array<Violation>;
+	final plugin: HaxeQueryPlugin;
 };
 
 /**

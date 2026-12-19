@@ -13,7 +13,7 @@ import unit.check.haxe.oracle.PortHolder.unusedPort;
 import unit.check.haxe.oracle.PortHolder.watching;
 
 /** What a pool over a one-module tree did: whether a server came up, and the status of a compile through it. */
-private typedef Served = { running: Bool, status: Null<Int> };
+private typedef Served = { final running: Bool; final status: Null<Int>; };
 
 /**
  * A `haxe --wait` server listens on a random loopback port. It exits at once on a port something else holds, and the
