@@ -6,6 +6,7 @@ import anyparse.check.scan.ReflectionScan;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.SymbolIndex;
 import anyparse.runtime.Span;
+import dev.MutationSchema;
 
 using anyparse.util.Groups;
 using Lambda;
@@ -515,10 +516,10 @@ class CrossScopeSoundnessTest extends Test {
 		'report:unused-type@subtype-override'
 	];
 
-	/** Several tests compare the same (files, placement) answers; they are read-only values, computed once per run. */
-	private static final EDIT_MEMO: Map<String, Map<String, Array<String>>> = [];
+	/** Several tests compare the same scope's read-only answers within this fixture instance. */
+	private final _editMemo: Map<String, Map<String, Array<String>>> = [];
 
-	private static final FINDING_MEMO: Map<String, Array<String>> = [];
+	private final _findingMemo: Map<String, Array<String>> = [];
 
 	/** No check writes into the declaring file an edit the same two files, both reported, refuse. */
 	@:pin('control')
@@ -719,6 +720,35 @@ class CrossScopeSoundnessTest extends Test {
 			Assert.isTrue(roster.contains(rule), '$rule reacts to the resolution scope on this fixture and no roster entry covers it');
 	}
 
+	public function testEditFirstFindingKeysMatchDuringReachRecording(): Void {
+		final report: Array<SourceFile> = [{ file: DECL_FILE, source: A_UNUSED }];
+		final reach: Array<SourceFile> = [{ file: REACH_FILE, source: B_REFLECT }];
+		final key: String = scopeKey(report, reach, ROOTS_AND_LIBRARY, '');
+		final original: Null<String> = Sys.getEnv(MutationSchema.REACH_VAR);
+		final shared: CrossScopeSoundnessTest = new CrossScopeSoundnessTest();
+		final recording: CrossScopeSoundnessTest = new CrossScopeSoundnessTest();
+		try {
+			Sys.putEnv(MutationSchema.REACH_VAR, null);
+			final sharedEdits: Map<String, Array<String>> = shared.editsByRule(report, reach, A_UNUSED);
+			Assert.isTrue(sharedEdits.keys().hasNext());
+			Assert.isTrue(shared._findingMemo.exists(key));
+			final expected: Array<String> = shared.findingKeys(report, reach);
+			Assert.isTrue(expected.length > 0);
+
+			Sys.putEnv(MutationSchema.REACH_VAR, original ?? 'record');
+			final recordingEdits: Map<String, Array<String>> = recording.editsByRule(report, reach, A_UNUSED);
+			Assert.same(sharedEdits, recordingEdits);
+			Assert.isFalse(recording._findingMemo.exists(key));
+			recording._findingMemo[key] = [];
+			Assert.same(expected, recording.findingKeys(report, reach));
+			Assert.same([], recording._findingMemo[key]);
+		} catch (exception: haxe.Exception) {
+			Sys.putEnv(MutationSchema.REACH_VAR, original);
+			throw exception;
+		}
+		Sys.putEnv(MutationSchema.REACH_VAR, original);
+	}
+
 	/**
 	 * Every `<kind>:<rule>@<cell>` a REFLECTION cell answers differently when the reacher moves from
 	 * `resolutionRoots` into the library half of the same declared scope.
@@ -888,7 +918,8 @@ class CrossScopeSoundnessTest extends Test {
 		report: Array<SourceFile>, reach: Array<SourceFile>, placement: String = ROOTS_AND_LIBRARY
 	): Array<String> {
 		final key: String = scopeKey(report, reach, placement, '');
-		final memo: Null<Array<String>> = FINDING_MEMO[key];
+		final recording: Bool = Sys.getEnv(MutationSchema.REACH_VAR) != null;
+		final memo: Null<Array<String>> = recording ? null : _findingMemo[key];
 		if (memo != null) return memo;
 		final plugin: CachingGrammarPlugin = scoped(report, reach, placement);
 		final keys: Array<String> = [
@@ -896,7 +927,7 @@ class CrossScopeSoundnessTest extends Test {
 				for (v in CheckFixture.violationsIn(check, report, plugin))
 					if (v.file == DECL_FILE) '${v.rule}|${v.severity}|${v.span?.from}'
 		];
-		FINDING_MEMO[key] = keys;
+		if (!recording) _findingMemo[key] = keys;
 		return keys;
 	}
 
@@ -921,19 +952,25 @@ class CrossScopeSoundnessTest extends Test {
 		report: Array<SourceFile>, reach: Array<SourceFile>, declSource: String, placement: String = ROOTS_AND_LIBRARY
 	): Map<String, Array<String>> {
 		final key: String = scopeKey(report, reach, placement, declSource);
-		final memo: Null<Map<String, Array<String>>> = EDIT_MEMO[key];
+		final memo: Null<Map<String, Array<String>>> = _editMemo[key];
 		if (memo != null) return memo;
 		final plugin: CachingGrammarPlugin = scoped(report, reach, placement);
 		final index: SymbolIndex = CheckFixture.index(report, plugin);
 		final out: Map<String, Array<String>> = [];
+		final findingKey: String = scopeKey(report, reach, placement, '');
+		final findings: Array<String> = [];
+		// Keep the reporting pass separate when recording which members each test reaches.
+		final shareFindings: Bool = Sys.getEnv(MutationSchema.REACH_VAR) == null && !_findingMemo.exists(findingKey);
 
 		for (check in Linter.builtins()) {
 			final vs: Array<Violation> = CheckFixture.violationsIn(check, report, plugin).filter(v -> v.file == DECL_FILE);
 			if (vs.length == 0) continue;
+			if (shareFindings) for (v in vs) findings.push('${v.rule}|${v.severity}|${v.span?.from}');
 			final edits: Array<{ span: Span, text: String }> = check.fix(declSource, vs, plugin, index);
 			out[check.id()] = edits.map(edit -> '${edit.span.from}:${edit.span.to}:${edit.text}');
 		}
-		EDIT_MEMO[key] = out;
+		if (shareFindings) _findingMemo[findingKey] = findings;
+		_editMemo[key] = out;
 		return out;
 	}
 

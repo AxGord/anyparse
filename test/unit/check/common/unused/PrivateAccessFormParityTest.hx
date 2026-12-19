@@ -1,6 +1,6 @@
 package unit.check.common.unused;
 
-import anyparse.check.Check.CrossFileFix;
+import anyparse.check.Check;
 import anyparse.check.Linter;
 import anyparse.check.common.unused.UnusedPrivate;
 import anyparse.query.CachingGrammarPlugin;
@@ -20,7 +20,7 @@ private typedef Cell = {
 };
 
 /** The edits of one cell run, per rule. */
-private typedef CellRun = { final declEdits: Map<String, Array<Span>>; final reachEdits: Map<String, Int>; };
+private typedef CellRun = { final declEdits: Array<Span>; final reachEdits: Int; };
 
 /** One source a scope half holds. */
 private typedef SourceFile = { var file: String; var source: String; };
@@ -206,12 +206,12 @@ class PrivateAccessFormParityTest extends Test {
 	public function testARewriteOfTheReachedMemberCarriesTheReachingFile(): Void {
 		final out: Array<String> = [];
 		for (cell in CELLS) for (form in FORMS) {
-			final run: CellRun = runCell(cell, form);
+			final run: CellRun = runFiles(filesOf(cell, form), cell.decl, cell.rule);
 			final reached: Span = declarationLine(cell.decl, cell.member);
 			final lonely: Span = declarationLine(cell.decl, cell.member.replace('reached', 'lonely'));
 			final rule: String = cell.rule;
-			final declEdits: Array<Span> = run.declEdits[rule] ?? [];
-			final reachEdits: Int = run.reachEdits[rule] ?? 0;
+			final declEdits: Array<Span> = run.declEdits;
+			final reachEdits: Int = run.reachEdits;
 			if (declEdits.exists(s -> overlaps(s, reached)) && reachEdits == 0) out.push('$form@$rule rewrites $REACHED alone');
 			if (!declEdits.exists(s -> overlaps(s, lonely))) out.push('$form@$rule leaves the control $LONELY alone — the cell is vacuous');
 		}
@@ -252,8 +252,8 @@ class PrivateAccessFormParityTest extends Test {
 			{ file: BASE_FILE, source: BASE },
 			{ file: DECL_FILE, source: decl },
 			{ file: REACH_FILE, source: subclass }
-		], decl);
-		final edits: Array<Span> = run.declEdits['trivial-getter'] ?? [];
+		], decl, 'trivial-getter');
+		final edits: Array<Span> = run.declEdits;
 		Assert.isFalse(edits.exists(s -> overlaps(s, declarationLine(decl, 'get_reached'))), 'the called getter is deleted');
 		Assert.isTrue(edits.exists(s -> overlaps(s, declarationLine(decl, 'get_lonely'))), 'the control is not collapsed — vacuous');
 	}
@@ -409,37 +409,27 @@ class PrivateAccessFormParityTest extends Test {
 		return out;
 	}
 
-	/** The edits each rule writes into the declaring file (`fix` and `crossFileFix` alike) and how many it writes into the reacher. */
-	private function runCell(cell: Cell, form: String): CellRun {
-		return runFiles(filesOf(cell, form), cell.decl);
-	}
-
-	/** `runCell` over an explicit file set whose declaring file holds `decl`. */
-	private function runFiles(files: Array<SourceFile>, decl: String): CellRun {
+	/** Both fix paths of the rule the cell asserts, with the same report and resolution files as the roster differential. */
+	private function runFiles(files: Array<SourceFile>, decl: String, rule: String): CellRun {
+		final check: Null<Check> = Linter.builtins().find(candidate -> candidate.id() == rule);
+		if (check == null) throw 'missing fixture rule: $rule';
 		final plugin: CachingGrammarPlugin = scoped(files);
 		final index: SymbolIndex = CheckFixture.index(files, plugin);
-		final declEdits: Map<String, Array<Span>> = [];
-		final reachEdits: Map<String, Int> = [];
-		for (check in Linter.builtins()) {
-			final id: String = check.id();
-			final vs: Array<Violation> = CheckFixture.violationsIn(check, files, plugin);
-			final mine: Array<Violation> = vs.filter(v -> v.file == DECL_FILE);
-			final spans: Array<Span> = mine.length > 0 ? [ for (e in check.fix(decl, mine, plugin, index)) e.span ] : [];
-			final cross: Null<CrossFileFix> = check is CrossFileFix ? cast check : null;
-			var reach: Int = 0;
-			if (cross != null) for (rename in cross.crossFileFix(files, vs, plugin, index)) for (slice in rename) {
-				if (slice.file == DECL_FILE) for (e in slice.edits) spans.push(e.span);
-				if (slice.file == REACH_FILE) reach += slice.edits.length;
-			}
-			declEdits[id] = spans;
-			reachEdits[id] = reach;
+		final vs: Array<Violation> = CheckFixture.violationsIn(check, files, plugin);
+		final mine: Array<Violation> = vs.filter(v -> v.file == DECL_FILE);
+		final spans: Array<Span> = mine.length > 0 ? [ for (e in check.fix(decl, mine, plugin, index)) e.span ] : [];
+		final cross: Null<CrossFileFix> = check is CrossFileFix ? cast check : null;
+		var reach: Int = 0;
+		if (cross != null) for (rename in cross.crossFileFix(files, vs, plugin, index)) for (slice in rename) {
+			if (slice.file == DECL_FILE) for (e in slice.edits) spans.push(e.span);
+			if (slice.file == REACH_FILE) reach += slice.edits.length;
 		}
-		return { declEdits: declEdits, reachEdits: reachEdits };
+		return { declEdits: spans, reachEdits: reach };
 	}
 
 	/** `unused-private` over `files` writes no edit on `decl`'s `_reached` line and still deletes `_lonely`. */
 	private function assertUnusedPrivateKeepsReached(files: Array<SourceFile>, decl: String, label: String): Void {
-		final edits: Array<Span> = runFiles(files, decl).declEdits['unused-private'] ?? [];
+		final edits: Array<Span> = runFiles(files, decl, 'unused-private').declEdits;
 		Assert.isFalse(edits.exists(s -> overlaps(s, declarationLine(decl, REACHED))), '$label: the reached member is deleted');
 		Assert.isTrue(edits.exists(s -> overlaps(s, declarationLine(decl, LONELY))), '$label: the control is kept — vacuous');
 	}
