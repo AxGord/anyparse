@@ -7,6 +7,8 @@ import anyparse.check.Linter;
 import anyparse.check.common.design.AnonTypeDup;
 import anyparse.check.common.unused.UnusedPublicMember;
 
+using StringTools;
+
 /**
  * The `excludePaths` / `excludeTypes` keys every rule's `apq.json` entry takes (`ExcludedScope`): a file or a top-level type
  * a rule's config scopes out has no finding of that rule, wherever the rule reports from.
@@ -42,6 +44,7 @@ import anyparse.check.common.unused.UnusedPublicMember;
 	/** A top-level type is named by its dotted path or a glob over it; a secondary type of the module by the module path. */
 	@:pin('control')
 	@:killer('M-EXCLUDED-SCOPE-TYPES-BLIND')
+	@:killer('M-EXCLUDED-SCOPE-WRAPPED-TYPE-NAMELESS')
 	@:killer('M-EXCLUDED-SCOPE-NOT-COLLECTED')
 	public function testAnExcludedTypeHasNoFindings(): Void {
 		Assert.equals(0, constants('"excludeTypes":["res.Consts"]').length, 'by path');
@@ -51,6 +54,11 @@ import anyparse.check.common.unused.UnusedPublicMember;
 		final left: Array<Violation> = found([{ file: PATH, source: two }], '"excludeTypes":["res.Consts.Extra"]');
 		Assert.equals(1, left.length, 'a secondary type is named through its module');
 		Assert.isTrue(left.length == 1 && left[0].message.indexOf('zqxwvOne') >= 0, left.map(v -> v.message).join('\n'));
+		final wrapped: String = CONSTANTS.replace('class Consts', 'final class Consts');
+		Assert.equals(
+			0, found([{ file: PATH, source: wrapped }], '"excludeTypes":["res.Consts"]').length,
+			'a final class, whose name its wrapper carries'
+		);
 	}
 
 	/** A nested document's pattern is relative to ITS directory: the same entry covers one file and not the other. */

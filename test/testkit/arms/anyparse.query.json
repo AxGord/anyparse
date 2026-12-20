@@ -18645,6 +18645,21 @@
 			"find": "TYPE_DECL_KINDS.contains(kind) || kind == FINAL_CLASS_KIND",
 			"replace": "TYPE_DECL_KINDS.contains(kind)",
 			"note": "a final class's named node is no type declaration, so the methods of a final class drop out of the reach plan and the reach row"
+		},
+		{
+			"name": "M-NOMINAL-REASSIGNED-LOCAL",
+			"type": "anyparse.query.NominalTypes",
+			"method": "reassignedLocal",
+			"force": "false",
+			"note": "no local counts as reassigned, so an initializer is trusted after an assignment replaced its value"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-INDEXED-READ-ONLY",
+			"type": "anyparse.query.TypingService",
+			"method": "denotes",
+			"find": "decls.length > 0 && decls.foreach(d -> aliases(d, canonical))",
+			"replace": "false",
+			"note": "a name binding an indexed declaration never reads as that type, so a set written with the indexed standard read-only array type is no set"
 		}
 	]
 }

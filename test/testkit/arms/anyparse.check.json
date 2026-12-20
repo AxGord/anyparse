@@ -885,6 +885,14 @@
 			"find": "slice(0, half), plugin, write, rounds, Halving",
 			"replace": "slice(0, half), plugin, write, rounds, Batch",
 			"note": "a half of a rejected set is tagged as a check's batch"
+		},
+		{
+			"name": "M-EXCLUDED-SCOPE-WRAPPED-TYPE-NAMELESS",
+			"type": "anyparse.check.ExcludedScope",
+			"method": "topLevelTypes",
+			"find": "node.name ?? RefactorSupport.typeDeclOf(node)?.name",
+			"replace": "node.name",
+			"note": "a final class, whose name sits on the node its wrapper wraps, is never a top-level type of excludeTypes again, so an owner type declared final keeps every finding its config scopes out"
 		}
 	]
 }

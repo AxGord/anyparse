@@ -283,6 +283,77 @@ class Button {
 }
 ```
 
+## `node-kind-literal`
+
+A node kind spelled as a string literal where code reads a node's `kind`. Four forms are flagged:
+
+- an operand of `==` / `!=` whose other side reads a node's kind;
+- a `case` pattern of a `switch` on a node's kind, and each alternative of an or-pattern;
+- an array literal of kind names: two or more, or one when the array is the receiver of a call that
+  passes a node's kind;
+- each of these forms against the grammar's reflective constructor-name call (Haxe
+  `Type.enumConstructor(v) == 'BlockStmt'`), whose result is a grammar constructor name.
+
+A literal counts only when its text is a kind the linted file's grammar projects
+(`GrammarPlugin.projectedKinds()`), so the vocabulary comes from the grammar, not from a list in the
+rule. "Reads a node's kind" is typed, not guessed from the field name. It means `<expr>.kind` where
+the typing service gives `<expr>` a type that resolves, from the linted file, to the very declaration
+a `nodeTypes` entry (a qualified path) names: a same-named type of another package does not count.
+Typing may hand back a type written in another file's scope, such as a method's return type, and
+that spelling may be an alias import there (`import foreign.Record as N; function make():N`), so the
+type counts only when the linted file wrote it as the receiver's own annotation, or when its head, as
+written, resolves to the same declaration in every indexed file whose declarations write its simple
+name (a field, return, parameter, alias or underlying type) as it does in the linted file. A writer
+where it names another declaration, or none, declines the read: `N` returned by a factory that binds
+it to a foreign record is no node where the caller binds `N` to the node type. It also means a local initialized from such a read (`final k = n.kind;`) and assigned nowhere. A
+record of another type with a `kind` string, an untyped receiver, a `kind` parameter and a local
+assigned after its initializer are not flagged. With no `nodeTypes`, only arrays of two or more kinds
+and the constructor-name forms are reported. The constructor-name call must be the library's: at the
+call, under every import that may be live there, the owner name binds the standard type alone (no
+type of the caller's package, no alias import, guarded or not) and no value it may mean first.
+`Warning`, off by default.
+
+The vocabulary owners are scoped out by configuration, `excludeTypes` for an owner type and
+`excludePaths` for a grammar package. The `owners` option names the owner types (qualified paths)
+whose members the fix may use. A member is eligible only when every build reads it as declared:
+static, of non-default visibility, and not inside a `#if` region. A value must also be a `final`
+field, never a `var`, which also leaves out every property. The fix covers three shapes:
+
+- An equality operand becomes the one eligible constant holding the same string. The constant must
+  be written with no type or with a type that binds, where the constant is declared, the literal's
+  standard type (`String`): an alias import of the name, guarded or not, or a type converting the
+  literal (an abstract with `@:from`) is no candidate. Two constants holding it is a decline.
+- A disjunction `x.kind == 'A' || x.kind == 'B'` on one operand that runs no code, holding exactly
+  the strings of one eligible set, becomes the set's predicate: `Owner.isAB(x.kind)`. A set is a
+  field written as the grammar's read-only array (Haxe `haxe.ds.ReadOnlyArray<String>`, on every
+  build) of a type binding the literal's standard type where it is declared, whose initializer is an
+  array literal of strings: no code can change what it holds, so a reference answers as the literal
+  did. An `Array<String>` field is no set, since any code may push to it. The predicate must be a
+  one-parameter function whose body only returns `SET.contains(param)`, as a block or an expression
+  body, with no parameter named like the set. It must also convert nothing: its parameter written
+  with no type or the set's standard element type, its return with none or the standard `Bool`, and
+  no type parameter of its own. If the set has no such predicate, it becomes
+  `Owner.SET.contains(x.kind)`. A chain is
+  rewritten only when each of its literals is a finding of the run: an inline suppression or a
+  `--range` that leaves one out keeps the whole chain.
+- An array literal receiving a read-only array method becomes `Owner.SET`. The method's order must
+  match, except for `contains`. For `contains` the predicate call is used when the set has one.
+
+An array used as a value of its own (a declaration, an argument, a mutating method's receiver) is
+declined, because a reference would share the owner's array. A `!=` / `&&` chain, a `case` pattern
+and every constructor-name form are report-only. The cure for a constructor name is a typed `switch`
+on the constructor.
+
+```json
+"node-kind-literal": {
+	"enabled": true,
+	"owners": ["anyparse.query.MemberKinds"],
+	"nodeTypes": ["anyparse.query.QueryNode"],
+	"excludeTypes": ["anyparse.query.MemberKinds"],
+	"excludePaths": ["src/anyparse/grammar/**"]
+}
+```
+
 ## `oversized-type`
 
 a type declaration grown past a member-count or line-extent threshold — the first TYPE-level metric (the per-function checks cannot see a god-file): either limit trips ONE `Warning` on the type header naming every exceeded threshold — a decomposition candidate (see `hxq clusters`). Covers the grammar's class-like bodies (`RefShape.visibilityContainerKinds` — Haxe: class / abstract class / abstract; an interface / enum / enum abstract / typedef is deliberately out of scope — a grammar-sized enum is a definition table, not a decomposition candidate). Members are the type body's `RefShape.memberDeclKinds` children, `#if`-guarded members counted too (`RefShape.conditionalMemberKind` recursion, an `#if` and its `#else` branches all counting); modifier siblings are not counted. Both measurements count BEHAVIOUR: a CONSTANT is neither a member nor lines of its type, so a table of constants is not reported and a type mixing both is measured by its behaviour alone. A constant is a `static` final field with no accessor clause whose initializer is `inline` (the compiler refuses `inline` on anything it cannot fold) or a constant expression (a scalar or plain string literal, an operator or parentheses over constants, a name of another constant of the same type), or a value of an `@:enum abstract`; a `static var`, a property, an instance field, a function and a `static final` built at run time count as before. Every line of a type belongs to the member it ends (its doc, annotations and the blank lines above it), and a constant's lines are not counted except a line a behaviour member also starts on. Defaults 50 members / 2000 lines; an `apq.json` configures `maxMembers` / `maxLines` per rule. A type the project measured and keeps whole is GRANTED with a ceiling, `"grants": ["Renderer <= 71 members / 4150 lines: <reason>"]` (either ceiling alone is accepted, members first when both are given): the ceiling replaces the threshold for that type and dimension, so it is silent within it and reported again, naming the grant (`… (max 71) — beyond its grant 'Renderer <= 71 members / 4150 lines'`), once it grows past it. An entry with no reason, no ceiling (the earlier `Name: reason` shape, which silenced a type at any size), a ceiling not above the threshold, any other head, or a second grant for the same type is REFUSED: it grants nothing and is reported once per run as a file-less `Warning` saying how to write it. The reported span is the type's HEADER LINE only, so suppressing takes a deliberate `// noqa: oversized-type` on that line — an unrelated bare `// noqa` deep inside the body cannot silently swallow the type-level finding (with a whole-body span it would, and the god-files this check targets are exactly the ones that accumulate those). Report-only — splitting a type is a design decision (`hxq move-member` / `clusters` territory), not a mechanical autofix

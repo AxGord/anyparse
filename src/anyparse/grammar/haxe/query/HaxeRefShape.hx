@@ -517,6 +517,8 @@ import anyparse.query.GrammarPlugin.RefShape;
 				'Reflect.deleteField' => 1
 			],
 			reflectiveInstantiationCalls: ['Type.createInstance'],
+			reflectiveConstructorNameCalls: ['Type.enumConstructor'],
+			arrayMembershipMethod: 'contains',
 			nonMutatingArrayMethods: [
 				'concat',
 				'contains',

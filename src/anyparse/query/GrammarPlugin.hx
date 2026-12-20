@@ -3672,6 +3672,20 @@ typedef ExecutionShape = {
 	var reflectiveInstantiationCalls: Array<String>;
 
 	/**
+	 * Qualified `Type.method` calls that answer the NAME of an enum value's constructor as a string (Haxe
+	 * `Type.enumConstructor`): a literal compared with one spells a grammar constructor by name. Optional; unset means none.
+	 */
+	@:optional
+	final reflectiveConstructorNameCalls: Array<String>;
+
+	/**
+	 * The method of the grammar's built-in array type that answers whether the array holds a value (Haxe `contains`): a
+	 * chain of equalities against one operand asks the same question of a set. Optional; unset means none.
+	 */
+	@:optional
+	final arrayMembershipMethod: String;
+
+	/**
 	 * The methods of the grammar's built-in array type (`arrayTypeNames`) that READ it and hand
 	 * nothing out that could change it (`indexOf`, `copy`, `map`, …), and the ones that CHANGE it
 	 * (`push`, `splice`, …). A name in neither list may be a static extension that receives the array

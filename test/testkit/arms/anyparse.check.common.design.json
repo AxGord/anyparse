@@ -3012,6 +3012,305 @@
 			"find": "case Function([only], _, _): only.type;",
 			"replace": "case Function(params, _, _): params.length == 0 ? fn : params[0].type;",
 			"note": "a method reference for a callback of two parameters reads as an accumulating setter, which no lambda of one parameter abbreviates"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-COMPARE-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "compared",
+			"find": "site(literal, SiteForm.Compared, [kind], message, test, subjectSide, null, out);",
+			"replace": "{}",
+			"note": "a kind spelled as a literal beside a node kind compare is never reported, so the copy the grammar renames silently matches nothing"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-CASE-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "casePattern",
+			"find": "if (reads == Provenance.ConstructorName)",
+			"replace": "if (true) {} else if (reads == Provenance.ConstructorName)",
+			"note": "a case literal of a switch on a node kind is never reported"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-OR-PATTERN-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "casePattern",
+			"find": "for (alternative in inner.children) casePattern(alternative, reads, scan, out);",
+			"replace": "",
+			"note": "the alternatives of an or-pattern on a node kind are never reported"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-MIXED-ARRAY",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "listed",
+			"find": "kinds.length == 0 || kinds.contains(null)",
+			"replace": "kinds.length == 0",
+			"note": "an array holding one kind name among other text is reported as a list of kinds"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-RECEIVER-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "listReceiver",
+			"find": "listed(receiver, call, reads, scan, out);",
+			"replace": "{}",
+			"note": "a one-kind array tested against a node kind is never reported"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-FIX-NOTHING",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "fixGrouped",
+			"find": "if (edit != null) planned.push",
+			"replace": "if (edit != null && false) planned.push",
+			"note": "the fix stops replacing a compared kind literal with the owner constant that holds it"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-PRIVATE-CONSTANT",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "readableFromOutside",
+			"find": " && m.visibility != shape.defaultVisibilityModifierText",
+			"replace": "",
+			"note": "the fix references an owner constant of default (private) visibility, which the fixed file cannot read"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-OWNERLESS-DECLINES",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "fixGrouped",
+			"find": "owners.length == 0 ? null : scope.scope()",
+			"replace": "scope.scope()",
+			"note": "with no owners configured every finding is declined as if a lookup had failed, so a report-only use of the rule reads as a broken fix"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-BARE-KIND-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "provenance",
+			"find": "NominalTypes.localInitializer(inner, scan.tree, seams.shape, [])",
+			"replace": "null",
+			"note": "a local initialized from a node's kind and compared with a kind literal is never reported"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-PROVENANCE-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "isNode",
+			"force": "true",
+			"note": "any receiver of a kind field counts as a node, so an unrelated record's kind compared with a kind name is reported"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-CONSTRUCTOR-BLIND",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "constructorName",
+			"force": "false",
+			"note": "a grammar constructor name compared with the reflective constructor-name call is never reported"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-MUTABLE-CONSTANT",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "readOwner",
+			"find": "readable.filter(m -> !mutable.contains(m.kind))",
+			"replace": "readable.copy()",
+			"note": "the fix references a mutable owner field, whose value may differ from the literal once it is assigned"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-GUARDED-CONSTANT",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "readableFromOutside",
+			"find": " && !m.guarded",
+			"replace": "",
+			"note": "the fix references an owner field declared under a conditional region, absent from the builds that leave it out"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-AMBIGUOUS-CONSTANT",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "constantEdit",
+			"find": "if (held.length != 1) {",
+			"replace": "if (held.length == 0) {",
+			"note": "the fix picks one of two owner constants holding the same kind, a choice of meaning the text cannot make"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-CHAIN-NOTHING",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "chainEdit",
+			"force": "null",
+			"note": "a disjunction of kind equalities equal to an owner set is never rewritten to its predicate"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-SET-ORDER",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "setKey",
+			"find": "if (ordered) return values.join('\\n');",
+			"replace": "",
+			"note": "an array read by an order-sensitive method is taken for an owner set holding the same kinds in another order"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-SHARED-ARRAY",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "listEdit",
+			"find": "final readOnly: Bool = method != null && scan.seams.readOnlyArrayMethods.contains(method);",
+			"replace": "final readOnly: Bool = true;",
+			"note": "an array literal used as a value of its own is replaced by the owner's set, so the two then share one array"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-IMPURE-CHAIN",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "chainOf",
+			"find": " || !PurityScan.isPure(subject, purity)",
+			"replace": "",
+			"note": "a disjunction whose operand runs code is collapsed into one call, which evaluates the operand once instead of per disjunct"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-NO-PREDICATE",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "membershipSetOf",
+			"force": "null",
+			"note": "a set's membership predicate is never found, so the fix spells the membership call where the owner names a predicate"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-CONVERTED-CONSTANT",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "typedAsItsLiteral",
+			"force": "true",
+			"note": "a constant written with a type that converts its literal counts as the literal, so the fix references a value of another representation"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-WRITABLE-SET",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "readOnlyElementType",
+			"find": "bindsPath(head, readOnly, file, index)",
+			"replace": "true",
+			"note": "any array type counts as the read-only array, a writable one or one a guarded import makes another type on some build, so the fix names a set any code may change"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-SHADOWED-PREDICATE",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "membershipSetOf",
+			"find": " && set.name != param",
+			"replace": "",
+			"note": "a function testing its own parameter named like a set counts as that set predicate, so the fix calls a string test in place of the set membership"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-REASSIGNED-LOCAL",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "provenance",
+			"find": "NominalTypes.reassignedLocal(inner, scan.tree, seams.shape)",
+			"replace": "false",
+			"note": "a local initialized from a node kind and assigned something else later still counts as the kind"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-FOREIGN-NODE-TYPE",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "isNode",
+			"find": "configured != null && ConfiguredTypes.same(index, configured, bound);",
+			"replace": "configured != null;",
+			"note": "any resolved receiver type counts as the configured node type, so a same-named type of another package is a node"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-VALUE-OWNER",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "constructorName",
+			"find": "library && ValueDoors.bindsNoValue(",
+			"replace": "library || false && ValueDoors.bindsNoValue(",
+			"note": "a call on a local value named like the library type counts as the reflective constructor-name call"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-PROJECT-OWNER",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "constructorName",
+			"find": "return library && ValueDoors.bindsNoValue(",
+			"replace": "return true || ValueDoors.bindsNoValue(",
+			"note": "with neither the type nor the value binding read, a call where the name binds a project type of the caller's module or package, one imported under the name or a project module of the library type's path counts as the reflective constructor-name call"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-PARTIAL-FINDINGS",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "fixGrouped",
+			"find": "findings.exists(k) && ",
+			"replace": "",
+			"note": "a chain one of whose literals is no finding of this run, suppressed or out of range, is still rewritten whole"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-SHADOWED-LITERAL-TYPE",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "typedAsItsLiteral",
+			"find": "isStandard(written, literal, file, m.declFrom, index)",
+			"replace": "true",
+			"note": "a constant written with a type an alias or a guarded import makes another type counts as its literal, so the fix references a converted value"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-SHADOWED-ELEMENT-TYPE",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "readOnlyElementType",
+			"find": "args.length == 1 && isStandard(args[0], args[0], file, m.declFrom, index)",
+			"replace": "args.length == 1",
+			"note": "a set whose element type an alias or a guarded import makes another type counts as its literal"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-CONVERTING-PARAM",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "convertsNothing",
+			"find": "(param == null || isStandard(param, element, file, m.declFrom, index))",
+			"replace": "true",
+			"note": "a predicate whose parameter type converts the kind it is passed still counts as the set predicate"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-CONVERTING-RETURN",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "convertsNothing",
+			"find": "(returned == null || isStandard(returned, boolean, file, m.declFrom, index))",
+			"replace": "true",
+			"note": "a predicate whose return type converts the membership result still counts as the set predicate"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-GENERIC-PREDICATE",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "convertsNothing",
+			"find": "m.typeParamNames.length == 0",
+			"replace": "true",
+			"note": "a predicate whose own type parameter renames the element type still counts as the set predicate"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-FOREIGN-RETURN",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "isNode",
+			"find": "(annotatedHere(receiver, written, typing) || nameMeansOne(index, written, scan))",
+			"replace": "true",
+			"note": "a type typing read in another file's scope is resolved again in this one, so a foreign same-named node type returned there counts as the configured node"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-ANNOTATED-HERE",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "isNode",
+			"find": "annotatedHere(receiver, written, typing) || ",
+			"replace": "",
+			"note": "a receiver this file annotates with the configured node type is no node once another type shares its name"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-ALIAS-HEAD",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "nameMeansOne",
+			"find": "one = index.refs.readsAlikeFromEach(head, writers, scan.file, [], scan.seams.plugin.typeSyntax);",
+			"replace": "one = true;",
+			"note": "a type written in another scope is taken as this file reads it, so a factory returning a foreign record through an alias import counts as the configured node where the caller binds the alias to it"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-LIBRARY-TYPE",
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"method": "constructorName",
+			"find": "return library && ValueDoors.bindsNoValue(",
+			"replace": "return ValueDoors.bindsNoValue(",
+			"note": "with only the value binding read, a call where the name binds a project type of the caller's package or of a package above it counts as the reflective constructor-name call"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-FIELD-ARGUMENT",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "membershipSetOf",
+			"find": "arg.kind == shape.identKind && arg.name == param",
+			"replace": "arg.name == param",
+			"note": "a predicate asking its set about another value's field named like its parameter counts as the set's membership predicate"
+		},
+		{
+			"name": "M-NODE-KIND-LITERAL-STD-ALIAS",
+			"type": "anyparse.check.common.design.KindOwners",
+			"method": "isStandard",
+			"find": "StdResolver.isStdFile(r.file.file) && r.type.name == standard;",
+			"replace": "StdResolver.isStdFile(r.file.file);",
+			"note": "any standard declaration bound under the literal type's name counts as that type, so another standard type imported as String makes a constant or set count as its literal"
 		}
 	]
 }

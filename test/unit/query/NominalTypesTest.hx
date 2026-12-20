@@ -576,6 +576,27 @@ private typedef Probe = {
 		);
 	}
 
+	/**
+	 * A bare local an assignment reaches is reassigned; one assigned nowhere is not, nor one whose same-named inner local
+	 * takes the assignment, nor a node that is no identifier.
+	 */
+	@:pin('control')
+	@:killer('M-NOMINAL-REASSIGNED-LOCAL')
+	public function testALocalSomeAssignmentReachesIsReassigned(): Void {
+		final text: String = 'package p;\n\nclass C {\n\tfunction probeMoved(o:String) {\n\t\tvar k = o;\n\t\tk = \'x\';\n\t\treturn k;\n'
+			+ '\t}\n\tfunction probeKept(o:String) {\n\t\tvar k = o;\n\t\treturn k;\n\t}\n'
+			+ '\tfunction probeInner(o:String) {\n\t\tvar k = o;\n\t\tif (o == \'y\') {\n\t\t\tvar k = o;\n\t\t\tk = \'x\';\n\t\t}\n'
+			+ '\t\treturn k;\n\t}\n\tfunction probeField(o:String) {\n\t\treturn o.length;\n\t}\n}\n';
+		final reassigned: String -> Bool = fn -> {
+			final at: Probe = probeIn(text, fn);
+			NominalTypes.reassignedLocal(at.node, at.root, at.plugin.refShape());
+		};
+		Assert.isTrue(reassigned('probeMoved'), 'an assignment after the declaration');
+		Assert.isFalse(reassigned('probeKept'), 'no assignment');
+		Assert.isFalse(reassigned('probeInner'), 'the assignment binds the inner local');
+		Assert.isFalse(reassigned('probeField'), 'a field access is no local');
+	}
+
 	private static function nominal(fn: String): Null<String> {
 		final at: Probe = probeIn(SOURCE, fn);
 		return NominalTypes.expressionTypeNominal(at.node, at.root, at.plugin.refShape(), at.declared, at.index, 'p/C.hx', at.chain);

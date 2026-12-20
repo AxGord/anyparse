@@ -4051,6 +4051,37 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "NKL-STANDALONE-KIND-SET",
+			"note": "node-kind-literal reports a standalone array of two projected kind names outside the vocabulary owner, the shape of a set the owner already names, and writes nothing",
+			"argv": [
+				"hxq",
+				"lint",
+				"Main.hx",
+				"--rule",
+				"node-kind-literal",
+				"--no-oracle",
+				"--flat"
+			],
+			"files": {
+				"Main.hx": "class Main {\n\tstatic final METHODS:Array<String> = ['FnMember', 'FinalModifiedMember'];\n\n\tstatic function main() {\n\t\ttrace(METHODS.length);\n\t}\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "7bda229cd5a6415a",
+				"err": "b4b220b0ef1c9805",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

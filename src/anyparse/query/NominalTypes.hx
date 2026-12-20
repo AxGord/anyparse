@@ -713,6 +713,23 @@ typedef IndexTyping = {
 	}
 
 	/**
+	 * Whether `node` is a bare identifier whose binding some `Write` in the file reaches — the
+	 * reassignment `valueIterationProvable` refuses, and what a local's initializer stops proving
+	 * about its value. An identifier the resolver cannot bind is a field reached through `this`,
+	 * which neither loop form re-reads.
+	 */
+	public static function reassignedLocal(node: QueryNode, root: QueryNode, shape: RefShape): Bool {
+		final name: Null<String> = node.name;
+		final span: Null<Span> = node.span;
+		if (node.kind != shape.identKind || name == null || span == null) return false;
+		final hits: Array<RefHit> = Refs.find(name, root, shape);
+		final own: Null<RefHit> = hits.find(h -> h.span.from == span.from && h.span.to == span.to);
+		final bound: Null<Span> = own?.bindingSpan;
+		return bound != null
+			&& hits.exists(h -> h.kind == RefKind.Write && h.bindingSpan?.from == bound.from && h.bindingSpan?.to == bound.to);
+	}
+
+	/**
 	 * The simple name of the type whose member the last segment of `path` reads on the package-blind walk of
 	 * `pathFinalMemberTypeSource` — the type each intermediate member's written type reduces to, from `rootType` on — or
 	 * null when a link does not resolve.
@@ -1094,22 +1111,6 @@ typedef IndexTyping = {
 			}
 		}
 		return node.children.findMap(child -> loopBinderAt(child, from, kinds, valueBinderKinds));
-	}
-
-	/**
-	 * Whether `node` is a bare identifier whose binding some `Write` in the file reaches — the
-	 * reassignment `valueIterationProvable` refuses. An identifier the resolver cannot bind is a
-	 * field reached through `this`, which neither loop form re-reads.
-	 */
-	private static function reassignedLocal(node: QueryNode, root: QueryNode, shape: RefShape): Bool {
-		final name: Null<String> = node.name;
-		final span: Null<Span> = node.span;
-		if (node.kind != shape.identKind || name == null || span == null) return false;
-		final hits: Array<RefHit> = Refs.find(name, root, shape);
-		final own: Null<RefHit> = hits.find(h -> h.span.from == span.from && h.span.to == span.to);
-		final bound: Null<Span> = own?.bindingSpan;
-		return bound != null
-			&& hits.exists(h -> h.kind == RefKind.Write && h.bindingSpan?.from == bound.from && h.bindingSpan?.to == bound.to);
 	}
 
 	/**

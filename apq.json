@@ -533,6 +533,21 @@
 		"thread-safety": {
 			"enabled": false,
 			"closedWorld": true
+		},
+		"node-kind-literal": {
+			"enabled": false,
+			"owners": [
+				"anyparse.query.MemberKinds"
+			],
+			"nodeTypes": [
+				"anyparse.query.QueryNode"
+			],
+			"excludePaths": [
+				"src/anyparse/grammar/**"
+			],
+			"excludeTypes": [
+				"anyparse.query.MemberKinds"
+			]
 		}
 	}
 }

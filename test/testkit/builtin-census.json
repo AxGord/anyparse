@@ -102,6 +102,7 @@
 	"narrow-local-scope",
 	"never-passed-parameter",
 	"no-underscore-prefix",
+	"node-kind-literal",
 	"null-dereference",
 	"null-safety-strict",
 	"nullable-switch-missing-null",

@@ -106,6 +106,46 @@
 			"site": "Or:0",
 			"hash": "422ab52049fd1692fc237b5500470424",
 			"reason": "An unreadable explicit binding supplies an out-of-index path whose absent standard declaration independently fails the main-type proof."
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-right-operand",
+			"site": "And:2",
+			"hash": "f72ed53c3ae43d4bc55b4fe9fff52716",
+			"reason": "a binding span is the declared name own span, so two bindings share neither its start nor its end: either offset alone names the binding a write reaches"
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-right-operand",
+			"site": "And:3",
+			"hash": "e51e1db320a1cfcd2293b85ebbbe79f8",
+			"reason": "a binding span is the declared name own span, so two bindings share neither its start nor its end: either offset alone names the binding a write reaches"
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-left-operand",
+			"site": "Or:1",
+			"hash": "54f2bc57f253e18c1a816fd30e6010ea",
+			"reason": "a node that is no identifier is no reference hit under its own span, so the binding it would read is absent and the answer stays false"
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "bc035a150aa8bdca089f8c66a2553bbc",
+			"reason": "the hits of one name in a file are disjoint spans of the tree, so two of them share neither a start nor an end: either offset alone finds the use own hit"
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "bc035a150aa8bdca089f8c66a2553bbc",
+			"reason": "the hits of one name in a file are disjoint spans of the tree, so two of them share neither a start nor an end: either offset alone finds the use own hit"
 		}
 	]
 }

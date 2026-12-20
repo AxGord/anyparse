@@ -1,0 +1,271 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.design. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "collectDeclarations",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "8d7e9908cb14bc70345fe3bb151e8576",
+			"reason": "a member declaration node is the only node starting at its declFrom, its children start later; filing any other node by its own start, or by start alone, adds entries no member lookup reads"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "collectDeclarations",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "76afc63f855f4c46caaaf2c218a4d5a4",
+			"reason": "a member declaration node is the only node starting at its declFrom, its children start later; filing any other node by its own start, or by start alone, adds entries no member lookup reads"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "collectDeclarations",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "76afc63f855f4c46caaaf2c218a4d5a4",
+			"reason": "a member declaration node is the only node starting at its declFrom, its children start later; filing any other node by its own start, or by start alone, adds entries no member lookup reads"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "membershipSetOf",
+			"operator": "condition-false",
+			"site": "IfStmt:1",
+			"hash": "7b5bdb08b0b84fb54ea3a47d8d76abc3",
+			"reason": "a returned expression whose first child is a field access named by the membership method and whose second child is an identifier is that one-argument call in compiling code; the callee and argument tests below reject every other shape"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "membershipSetOf",
+			"operator": "delete-statement",
+			"site": "IfStmt:1",
+			"hash": "7b5bdb08b0b84fb54ea3a47d8d76abc3",
+			"reason": "a returned expression whose first child is a field access named by the membership method and whose second child is an identifier is that one-argument call in compiling code; the callee and argument tests below reject every other shape"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "membershipSetOf",
+			"operator": "drop-left-operand",
+			"site": "Or:1",
+			"hash": "058ee099a30a93d319cd266d04ef05b8",
+			"reason": "a returned expression whose first child is a field access named by the membership method and whose second child is an identifier is that one-argument call in compiling code; the callee and argument tests below reject every other shape"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "membershipSetOf",
+			"operator": "drop-right-operand",
+			"site": "Or:1",
+			"hash": "058ee099a30a93d319cd266d04ef05b8",
+			"reason": "a returned expression whose first child is a field access named by the membership method and whose second child is an identifier is that one-argument call in compiling code; the callee and argument tests below reject every other shape"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "membershipSetOf",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:1",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "a returned expression whose first child is a field access named by the membership method and whose second child is an identifier is that one-argument call in compiling code; the callee and argument tests below reject every other shape"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "membershipSetOf",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "1b433826dd87b05cb056a18103433114",
+			"reason": "a callee that is no field access but carries the method name is a bare identifier, which has no child, so the set it would read is absent and the answer stays null"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "returnedOf",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "8d5c5f308843311d89bb86acb27870d5",
+			"reason": "a body that is neither an expression body nor a block holding one statement is no body, an untyped block or a conditional body; one holding a single value return returns that value all the same"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "isNode",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "9846c91024703680c6811f87598f8e9e",
+			"reason": "with no node types configured no nominal is contained, so the answer is false either way; the early return only spares building the typing"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "isNode",
+			"operator": "initializer-null",
+			"site": "FieldAccess:4",
+			"hash": "b2a7dd507f0cff50a396c0be27f9cb50",
+			"reason": "the typing of a file is the same whenever it is built; starting from null rebuilds it per receiver and answers alike"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "isNode",
+			"operator": "delete-statement",
+			"site": "ExprStmt:1",
+			"hash": "aa2e577e6466c4d7954f6913f73764fb",
+			"reason": "the typing of a file is the same whenever it is built; not keeping it rebuilds it per receiver and answers alike"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "constructorName",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "0e07906ac42192fc562816165aaafc18",
+			"reason": "a callee that is no field access is a bare identifier or a call, whose first child is absent or no identifier, so the owner test fails all the same"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "casePattern",
+			"operator": "delete-statement",
+			"site": "VoidReturnStmt:0",
+			"hash": "03ac27ef327e6677eb9f2dbdcbfeab33",
+			"reason": "without the return the or-pattern node falls through to kindOf, which answers null for a node that is no string literal, so nothing more is recorded"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "collectChains",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "a419a28c48c997486ecb2daa1ad1c6e9",
+			"reason": "a lone equality taken as a one-disjunct chain matches only a one-kind set, whose membership test means that same equality; the grammar always declares its Or kind"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "collectChains",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "ed3537375229087fe0b736d7c45f645e",
+			"reason": "a lone equality taken as a one-disjunct chain matches only a one-kind set, whose membership test means that same equality; the grammar always declares its Or kind"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "collectChains",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "ed3537375229087fe0b736d7c45f645e",
+			"reason": "a lone equality taken as a one-disjunct chain matches only a one-kind set, whose membership test means that same equality; the grammar always declares its Or kind"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "listEdit",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "368e36c99fa6a21ea9eaac61c932772f",
+			"reason": "an absent method name never equals the grammar membership method name, so the null test adds no case"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "listEdit",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "2d084ad5056c5c4390fe343ac6fcdf17",
+			"reason": "the membership method takes exactly one argument in compiling code, so the arity test adds no case"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "switchPatterns",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "733094e9e8ce349ecaee4f8abe377434",
+			"reason": "the only other child of a switch is its subject, whose children are never a case-pattern wrapper, so taking it as a branch records nothing"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "listReceiver",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "cd22b05e3159500d8ecfebe02bffc69e",
+			"reason": "a callee that is no field access has a first child only as a call, index or parenthesis, none of which is an array literal receiving the call in compiling code"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "readOnlyElementType",
+			"operator": "drop-left-operand",
+			"site": "And:3",
+			"hash": "ed058803f7e59b396d79b47fafcce659",
+			"reason": "every grammar that reaches here through a set declares its read-only array type; an absent one compares unequal to any bound path below"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "fixGrouped",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "b0701a6e1f04b4c0820b692079648cce",
+			"reason": "chains are collected only from an Or no Or encloses, so two chains never share a literal and none is handled before its own chain is visited"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "readOnlyElementType",
+			"operator": "drop-right-operand",
+			"site": "And:2",
+			"hash": "cae3440e9f1960daeb5cfa14972a892c",
+			"reason": "equivalent: the function returns element, which is null whenever element != null fails, so dropping that conjunct still answers null"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "nameMeansOne",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "e6867cf985d43f2b44e1fcb6fd421231",
+			"reason": "equivalent: the memo only skips recomputing an answer that depends on the run index alone; without it the same Bool is computed again"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "nameMeansOne",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "aa7e9d1d86b96587052a906580174b74",
+			"reason": "equivalent: the memo only skips recomputing an answer that depends on the run index alone; without it the same Bool is computed again"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "writesType",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "aa7febbbcafa4991b59f8c18dce3c5fe",
+			"reason": "equivalent: the substring test is a cheap prefilter; namesType, the next conjunct, only accepts a text whose parsed type names the same simple name, which contains it"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "constructorName",
+			"operator": "return-true",
+			"site": "ReturnStmt:1",
+			"hash": "fe1a6fd52868a2f9e266ea98440d08cf",
+			"reason": "defensive: a lint run and every fixture build a symbol index for a scan; with none the binding of the owner cannot be read and the call is declined rather than reported"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "readOnlyElementType",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "c5115988950c74a7ffc812da23bb8f2f",
+			"reason": "equivalent: with no type argument args[0] is null and element stays null; two or more arguments never follow the read-only array head the next conjunct requires"
+		},
+		{
+			"type": "anyparse.check.common.design.KindOwners",
+			"member": "convertsNothing",
+			"operator": "return-true",
+			"site": "ReturnExpr:0",
+			"hash": "89e1c799c7d4c681b66ede4c5e8f9d1d",
+			"reason": "defensive: every grammar with signature-typed predicates declares its core boolean type; a plugin without one has no boolean return to compare and is refused"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "nameMeansOne",
+			"operator": "delete-statement",
+			"site": "ExprStmt:3",
+			"hash": "c0fe915220832f009ab13a606afff402",
+			"reason": "equivalent: the statement only stores the writing files of a name in the run-scoped memo; without it each later call scans the index again and gets the same files"
+		},
+		{
+			"type": "anyparse.check.common.design.NodeKindLiteral",
+			"member": "nameMeansOne",
+			"operator": "delete-statement",
+			"site": "ExprStmt:5",
+			"hash": "398ad327cde72a4eaeb5c0c18d1527c8",
+			"reason": "equivalent: the statement only stores the answer for this spelling in the file-scoped memo; without it each later site of the file computes the same answer again"
+		}
+	]
+}

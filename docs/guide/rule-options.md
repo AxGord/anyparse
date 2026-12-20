@@ -56,6 +56,7 @@ regenerate it instead of editing it.
 | `guard-pin-arm-reach` | `design` | `pinMeta` `guardArgument` `killerMeta` `armRegistry` |
 | `hand-source-scanner` | `design` | `allow` `nameSearchAllow` |
 | `helper-copy` | `design` | `homes` |
+| `node-kind-literal` | `design` | `owners` `nodeTypes` |
 | `oversized-type` | `design` | `maxMembers` `maxLines` `grants` |
 | `prefer-api-idiom` | `design` | `idioms` |
 | `prefer-existing-typedef` | `design` | `acrossModules` |

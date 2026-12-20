@@ -15,7 +15,7 @@ import unit.cli.CliFixture;
 	/**
 	 * One source holding the shapes whose option reads real code does not reach: a caught `Dynamic`, a `Map` used as a set
 	 * that grows, a `split` cut of a `String`, an untyped local, a construction copying the fields of one value, and a
-	 * loop pushing only what its fresh array lacks, and an `Int` enum abstract.
+	 * loop pushing only what its fresh array lacks, an `Int` enum abstract, and a node kind compared as a string.
 	 */
 	private static final FIXTURES: Array<{ file: String, source: String }> = [
 		{
@@ -28,8 +28,8 @@ import unit.cli.CliFixture;
 		},
 		{
 			file: 'fixture/B.hx',
-			source: 'typedef Pair = {a:Int, b:Int};\nclass B {\n\tpublic function g(): {b:Int, a:Int} return null;\n}\n'
-				+ 'enum abstract Flag(Int) {\n\tfinal A = 1;\n}\n'
+			source: 'typedef Pair = {a:Int, b:Int};\nclass B {\n\tpublic function g(): {b:Int, a:Int} return null;\n}\nenum abstract '
+				+ 'Flag(Int) {\n\tfinal A = 1;\n}\nclass C {\n\tfunction h(n: Dynamic): Bool return n.kind == "IdentExpr";\n}\n'
 		}
 	];
 

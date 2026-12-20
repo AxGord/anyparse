@@ -4,6 +4,7 @@ import anyparse.query.FileIdentity;
 import anyparse.query.Glob;
 import anyparse.query.ModuleScan;
 import anyparse.query.ParseGate;
+import anyparse.query.RefactorSupport;
 import anyparse.runtime.Span;
 import haxe.io.Path;
 
@@ -88,7 +89,8 @@ private typedef TopLevelType = { paths: Array<String>, span: Span };
 		final module: String = ModuleScan.moduleOf(root, file).path;
 		collectOutermost(root, declKinds(plugin), node -> {
 			final bounds: Null<Span> = node.span;
-			final name: Null<String> = node.name;
+			// a wrapped declaration (Haxe `final class`) carries its name on the node it wraps
+			final name: Null<String> = node.name ?? RefactorSupport.typeDeclOf(node)?.name;
 			if (bounds != null && name != null) {
 				final span: Span = bounds;
 				out.push({ paths: [pkg == '' ? name : '$pkg.$name', '$module.$name'], span: span });
