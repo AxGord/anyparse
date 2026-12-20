@@ -6,9 +6,11 @@ description: >-
   report's shape and asked-for counts] → verify (one independent agent; one fix round at most) → close
   [exec: the line is marked done, the slot frees, logs copied to .claude/backups/slice-logs/<ID>/,
   worktree removed] → present (hand-back: the parent relays `## For the user` in Russian; nothing is queued
-  before the user answers). No code, no arms, no battery, no land.
+  before the user answers). No code, no arms, no battery, no land. A stage whose row is a Codex one
+  (`codex:<id>`) runs investigate or verify as an exec through the engine's wf-codex runner, read-only, its
+  final message written to the same report.md / verify.md; a failed run falls back to the Claude spawn.
 initial: claim
-max_transitions: 60
+max_transitions: 100
 # difficulty (the queue line's, 1..10) → the two agents' models. The verifier is where past research lines earned
 # their keep (14 of 14 review items came from a state like it), so it is not the cheap stage.
 model_table:
@@ -64,6 +66,11 @@ states:
       fi
       mkdir -p "$wt-logs" || exit 1
       [ -f "$wt-logs/pinned.txt" ] || git -C "$wt" rev-parse HEAD > "$wt-logs/pinned.txt"
+      # A Codex stage's read-only hook stops its config lookup at the worktree's .git file.
+      readers=.claude/read-only-commands.yaml
+      if [ -f "$WF_PROJECT_ROOT/$readers" ]; then
+        ln -sfn "$(cd "$WF_PROJECT_ROOT" && pwd -P)/$readers" "$wt/$readers" || exit 1
+      fi
       printf %s "$wt"
     env:
       SLICE: "{{context.slice}}"
@@ -71,8 +78,77 @@ states:
     timeout: 60000
     context_set:
       wt: "{{stdout}}"
-    on_success: investigate
+    on_success: investigate_brief
     on_error: prepare_failed
+
+  investigate_brief:
+    station: false
+    type: exec
+    # One brief for both executors: the Claude spawn and the Codex run differ only in how the report is delivered.
+    command: "true"
+    context_set:
+      investigate_brief: |-
+        You are the INVESTIGATOR of anyparse research line {{context.slice}}. The deliverable is a report for a decision, no code.
+        READ-ONLY by rule (nothing stops you but this rule, so keep it): change no tracked file and no queue, call no workflow tool (no mcp__plugin_workflow_wf__*) beyond what your delivery below names, no commit, no sub-agent. No build and no test run UNLESS your line asks for a measurement by running (single-class runs, timings, a profile; user 2026-11-14): then, through the pool only, `node {{project_root}}/bin/dev.js worker-build {{context.wt}}` once (the worktree's own apq.js + test.js), then in {{context.wt}} single-class `APQ_TEST=<one class> node bin/test.js` runs, `apq` / `hxq` (HXQ_BIN={{context.wt}}/bin/apq.js) commands over a sample you name, and `node --cpu-prof` of one such command; each reading with its command and wall time in the report. A pool wait has no deadline of yours (a STARVED mark is only a mark): wait for a long command in the foreground, re-issued until it ends. Never the whole suite, `dev shard`, a gate, the battery, an arm, `--fix` or `--write` on any tree; a run a hook refuses goes under not measured with the refusal quoted; scripts and scratch files go ONLY under {{context.wt}}-logs/ (absolute paths; a Bash heredoc naming a .hx file is refused by the hxq hook).
+        Your line: `rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - |\S).*)*' "{{context.queue_file}}"` — read only that. What it asks your report to hold (its `Report:` sentence) is the body of your report; do not widen the scope.
+        The tree is {{context.wt}} at the commit in {{context.wt}}-logs/pinned.txt: every number you give is a reading of that commit, named with it. Read code with hxq (`hxq owner|mentions|callers|refs|show --select|source --select|ast`, its engine as your delivery below says): grep, sed and awk on .hx are refused by a hook; Read only non-.hx files. An engine of another commit, when a comparison needs one: `node {{project_root}}/bin/dev.js base-engine <sha>` prints its apq.js; never build anything else.
+        STEP 1, before anything else, the QUESTION CHECK: the user's own words the line quotes, the question as the line asks it, and whether they are the same question. When they are not the same, stop there: the whole report is that one finding (the shape below still applies).
+        Your report, in English, in exactly this order (an exec writes it to {{context.wt}}-logs/report.md and checks the shape):
+          `## Question check` — the next line exactly `same-question: yes` or `same-question: no`; then the user's words quoted, the question as the line states it, and when they differ what the user's words ask instead.
+          `## Asks` — one line per count the line asks for by number, `- <what> | section: <its heading text, exact> | count: <N>` (that section then holds a table with exactly N data rows), or the single line `none`.
+          Your findings: the sections the line's `Report:` names, each number with what it is a reading of (the commit, the date, the command).
+          `## For the parent` — what the parent places, one row per item, `- <dest> | <repo> | <exact text or edit>`; dest is the knowledge-placement skill's word (tool, workflow, skill, instructions, docs, decision, memory), repo is `anyparse` or `engine`. A `decision` row is the exact docs/decisions.md line when the report refutes a hypothesis (one line, its text ≤300 characters, ending `→ {{context.slice}}`); an `instructions` row is, verbatim, any CLAUDE.md edit the line itself names (which file, which section). A line of an ENG-* research is about the workflow engine: its repo is `engine`. You edit none of it: the parent does. `none` when there is nothing.
+          `## For the user`, the LAST section, for a reader who has not seen the queue: `### 1. The answer` (two sentences); `### 2. Question check` (the same question as asked: yes or no, and what the user's words wanted); `### 3. Headline numbers` (each with its commit, date and command); `### 4. What would make the answer wrong` (what you could not check, the blind spots that remain); `### 5. The choices` (each one line, then a recommendation with its reason); `### 6. Proposed lines` (a table: id | one sentence | size | expected effect and how it is measured | what is lost if skipped; or the word none). No internal vocabulary here (`queue`, `slice`, `gate`).
+        A repair, whichever investigator ran before you: when {{context.wt}}-logs/check.txt starts `REPORT SHAPE:`, {{context.wt}}-logs/report.md is the earlier report and it failed the shape check that file lists: fix the shape, do not redo the reading. When line 1 of {{context.wt}}-logs/verify.md is `verdict: FIXES`, this is the one fix round: read verify.md whole and answer every item in the report ({{context.wt}}-logs/report.md is its current text).
+    on_success: investigate_executor
+    on_error: codex_setup_failed
+
+  investigate_executor:
+    station: false
+    type: exec
+    command: |-
+      case "$MODEL" in codex:*) exit 10;; esac
+    env:
+      MODEL: "{{context.model_investigate}}"
+    cases:
+      "0": investigate
+      "10": investigate_codex
+    default: codex_setup_failed
+
+  investigate_codex:
+    station: false
+    type: exec
+    max_visits: 3
+    on_exhausted: blocked
+    # A Codex investigator delivers no context key: report.md is written from its final message, so an earlier round's
+    # report_text must not overwrite it, and there is no agent to message for a repair.
+    command: "true"
+    timeout: 10000
+    context_set:
+      report_text: ""
+      investigator_agent: ""
+      codex_stage: investigate
+      codex_brief: |-
+        {{context.investigate_brief}}
+        You run under Codex as a read-only agent: your runner refuses every write command (worker-build among them), so a measurement that needs a build goes under not measured with the refusal quoted. Write no report file. Run plain `hxq …`: the launcher exports HXQ_BIN, and a NAME=value prefix on a command is refused.
+        Wait for every command you start to end. Your ENTIRE final message is the whole report, its first line `## Question check`: the workflow writes it to {{context.wt}}-logs/report.md.
+    on_success: codex_inputs
+    on_error: codex_setup_failed
+
+  investigate_codex_end:
+    station: false
+    type: exec
+    # The run removed the previous final message before it started, so the file written here is this round's report.
+    command: |-
+      [ -s "$LAST" ] || { echo "no final message in $LAST"; exit 1; }
+      cp "$LAST" "$WT-logs/report.md" || exit 1
+      echo "report.md from the Codex investigator ($(wc -l < "$LAST" | tr -d ' ') lines)"
+    env:
+      WT: "{{context.wt}}"
+      LAST: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt.last"
+    timeout: 10000
+    on_success: check
+    on_error: codex_failure_policy
 
   prepare_failed:
     ask: parent
@@ -86,29 +162,20 @@ states:
       release: released
 
   investigate:
+    claude_fallback: true
     full_on_revisit: true
     max_visits: 3
     on_exhausted: blocked
     delivers: { key: report_text, tokens: tokens_worker, agent: investigator_agent }
     prompt: |-
-      {{stderr}}
       Research line {{context.slice}}: one investigator reads its line, answers the question in a report. Worktree {{context.wt}}, detached at the commit in {{context.wt}}-logs/pinned.txt.
       1. Spawn ONE investigator: Agent (plain, no `subagent_type`), model {{context.model_investigate}}, effort {{context.effort_investigate}} (both empty → {{context.model}}, {{context.effort}}), prompt exactly:
 
-           You are the INVESTIGATOR of anyparse research line {{context.slice}}. The deliverable is a report for a decision, no code.
-           READ-ONLY by rule (nothing stops you but this rule, so keep it): change no tracked file and no queue, call no workflow tool (no mcp__plugin_workflow_wf__*) but the ONE context_set that delivers your report, no commit, no sub-agent. No build and no test run UNLESS your line asks for a measurement by running (single-class runs, timings, a profile; user 2026-11-14): then, through the pool only, `node {{project_root}}/bin/dev.js worker-build {{context.wt}}` once (the worktree's own apq.js + test.js), then in {{context.wt}} single-class `APQ_TEST=<one class> node bin/test.js` runs, `apq` / `hxq` (HXQ_BIN={{context.wt}}/bin/apq.js) commands over a sample you name, and `node --cpu-prof` of one such command; each reading with its command and wall time in the report. A pool wait has no deadline of yours (a STARVED mark is only a mark): wait for a long command in FOREGROUND calls (`timeout` up to 600000), re-issued until it ends; never end a turn while a command of yours still runs. Never the whole suite, `dev shard`, a gate, the battery, an arm, `--fix` or `--write` on any tree; a run a hook refuses goes under not measured with the refusal quoted; scripts and scratch files go ONLY under {{context.wt}}-logs/ (absolute paths; a Bash heredoc naming a .hx file is refused by the hxq hook). The report itself is never a file you write (the Write tool refuses report files for sub-agents): it goes into the session context, below.
-           Your line: `awk '/^  - id: {{context.slice}}$/{f=1;print;next} f&&/^  - /{exit} f' {{context.queue_file}}` — read only that. What it asks your report to hold (its `Report:` sentence) is the body of your report; do not widen the scope.
-           The tree is {{context.wt}} at the commit in {{context.wt}}-logs/pinned.txt: every number you give is a reading of that commit, named with it. Read code with hxq (`HXQ_BIN={{project_root}}/bin/apq.js hxq owner|mentions|callers|refs|show --select|source --select|ast`): grep, sed and awk on .hx are refused by a hook; Read only non-.hx files. An engine of another commit, when a comparison needs one: `node {{project_root}}/bin/dev.js base-engine <sha>` prints its apq.js; never build anything else.
-           STEP 1, before anything else, the QUESTION CHECK: the user's own words the line quotes, the question as the line asks it, and whether they are the same question. When they are not the same, stop there: the whole report is that one finding (the shape below still applies).
-           Your report, in English, in exactly this order (an exec writes it to {{context.wt}}-logs/report.md and checks the shape):
-             `## Question check` — the next line exactly `same-question: yes` or `same-question: no`; then the user's words quoted, the question as the line states it, and when they differ what the user's words ask instead.
-             `## Asks` — one line per count the line asks for by number, `- <what> | section: <its heading text, exact> | count: <N>` (that section then holds a table with exactly N data rows), or the single line `none`.
-             Your findings: the sections the line's `Report:` names, each number with what it is a reading of (the commit, the date, the command).
-             `## For the parent` — what the parent places, one row per item, `- <dest> | <repo> | <exact text or edit>`; dest is the knowledge-placement skill's word (tool, workflow, skill, instructions, docs, decision, memory), repo is `anyparse` or `engine`. A `decision` row is the exact docs/decisions.md line when the report refutes a hypothesis (one line, its text ≤300 characters, ending `→ {{context.slice}}`); an `instructions` row is, verbatim, any CLAUDE.md edit the line itself names (which file, which section). A line of an ENG-* research is about the workflow engine: its repo is `engine`. You edit none of it: the parent does. `none` when there is nothing.
-             `## For the user`, the LAST section, for a reader who has not seen the queue: `### 1. The answer` (two sentences); `### 2. Question check` (the same question as asked: yes or no, and what the user's words wanted); `### 3. Headline numbers` (each with its commit, date and command); `### 4. What would make the answer wrong` (what you could not check, the blind spots that remain); `### 5. The choices` (each one line, then a recommendation with its reason); `### 6. Proposed lines` (a table: id | one sentence | size | expected effect and how it is measured | what is lost if skipped; or the word none). No internal vocabulary here (`queue`, `slice`, `gate`).
-           Deliver it: ToolSearch query `select:mcp__plugin_workflow_wf__context_set` (max_results 1), then ONE call `context_set({session_id: "{{session_id}}", key: "report_text", value: <the whole report, its first line `## Question check`>, force: true})`. A later fix sets it again, whole.
-           Before that last message you own no live background shell: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background (a live one keeps your turn from ending, and the driver never hears of your report).
-           Your LAST message is exactly `REPORT context report_text`.
+      {{context.investigate_brief}}
+      Your delivery: run hxq as `HXQ_BIN={{project_root}}/bin/apq.js hxq …`. The ONE context_set below is the only workflow tool you call. A long command waits in FOREGROUND calls (`timeout` up to 600000), re-issued until it ends; never end a turn while a command of yours still runs. The report itself is never a file you write (the Write tool refuses report files for sub-agents): it goes into the session context.
+      Deliver it: ToolSearch query `select:mcp__plugin_workflow_wf__context_set` (max_results 1), then ONE call `context_set({session_id: "{{session_id}}", key: "report_text", value: <the whole report, its first line `## Question check`>, force: true})`. A later fix sets it again, whole.
+      Before that last message you own no live background shell: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background (a live one keeps your turn from ending, and the driver never hears of your report).
+      Your LAST message is exactly `REPORT context report_text`.
 
       2. context_set `investigator_agent` = the id Agent returned. END your turn on this line with the WAITING line. Its `context_set` of report_text is the delivery: on a `DELIVERY:` line naming report_text, or on its notification, whichever comes first, transition `reported` (the engine fills `tokens_worker` from its transcript; only a notification with no DELIVERY line before it: context_set `tokens_worker` yourself, digits only, the notification's context size).
       A later visit of this state means the previous investigator is gone (a restart or an agent that left no report): spawn it again the same way.
@@ -120,7 +187,8 @@ states:
     # The report's shape and the counts the line asked for: no content judgement. The file's own `## Asks` names what to count.
     command: |-
       f="$WT-logs/report.md"
-      # The investigator delivers the report through the context (a sub-agent may not write report files); this writes it.
+      # A Claude investigator delivers the report through the context (a sub-agent may not write report files); this writes
+      # it. A Codex investigator's report.md is already written and its report_text is empty.
       case "$REPORT_TEXT" in ''|'{{'*) ;; *) printf '%s\n' "$REPORT_TEXT" > "$f";; esac
       [ -s "$f" ] || { echo "NO REPORT: $f is missing or empty (context report_text unset)"; exit 30; }
       node -e '
@@ -171,13 +239,18 @@ states:
         }
         if (errors.length) { console.log("REPORT SHAPE:\n- " + errors.join("\n- ")); process.exit(1); }
         console.log("report shape OK: " + process.argv[1]);
-      ' "$f"
+      ' "$f" > "$WT-logs/check.txt"
+      rc=$?
+      # check.txt is the shape verdict a rerun investigator reads (a Codex one has no agent to message, and its Claude
+      # fallback starts fresh).
+      cat "$WT-logs/check.txt"
+      exit "$rc"
     env:
       WT: "{{context.wt}}"
       REPORT_TEXT: "{{context.report_text}}"
     timeout: 30000
     cases:
-      "0": verify
+      "0": verify_brief
       "30": report_missing
     default: check_failed
 
@@ -190,7 +263,7 @@ states:
       Gone (a restart, or it ended without the file) → `again` (a new investigator).
     transitions:
       recheck: check
-      again: investigate
+      again: investigate_executor
 
   check_failed:
     max_visits: 2
@@ -198,33 +271,90 @@ states:
     prompt: |-
       The report of {{context.slice}} does not have the required shape:
       {{stdout}}
-      SendMessage `{{context.investigator_agent}}` (an agent that no longer answers: transition `again`): "Your report {{context.wt}}-logs/report.md does not have the required shape: <the lines above>. Fix the shape; do not redo the reading. Set report_text again, whole, with the same context_set. Reply REPORT context report_text." END your turn. On its line, transition `recheck`.
+      If context `investigator_agent` is empty (a Codex investigator wrote the report: no agent to message), transition `again` now: the rerun, on Codex or on its Claude fallback, reads the shape errors from {{context.wt}}-logs/check.txt.
+      Else SendMessage `{{context.investigator_agent}}` (an agent that no longer answers: transition `again`): "Your report {{context.wt}}-logs/report.md does not have the required shape: <the lines above>. Fix the shape; do not redo the reading. Set report_text again, whole, with the same context_set. Reply REPORT context report_text." END your turn. On its line, transition `recheck`.
     transitions:
       recheck: check
-      again: investigate
+      again: investigate_executor
+
+  verify_brief:
+    station: false
+    type: exec
+    # One brief for both executors: the Claude spawn writes verify.md itself, a Codex run returns its text.
+    command: "true"
+    context_set:
+      verify_brief: |-
+        You are the VERIFIER of anyparse research line {{context.slice}}, independent of the investigator who wrote the report. READ-ONLY by rule (nothing stops you but this rule): change no tracked file and no queue, call no workflow tool (no mcp__plugin_workflow_wf__*), no build, no test or gate run, no commit, no sub-agent.
+        Read: your line (`rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - |\S).*)*' "{{context.queue_file}}"`), {{context.wt}}-logs/report.md whole, and {{context.wt}}-logs/verify.md when it exists (your earlier list: a fix round's report must answer it).
+        The data is the tree {{context.wt}} at the commit in {{context.wt}}-logs/pinned.txt; read code with hxq (`hxq …`, its engine as your delivery below says; grep, sed and awk on .hx are refused by a hook).
+        Required, each with what you ran and what it showed:
+          1. Re-derive at least one headline number from the data yourself; state the report's number and yours; a disagreement is a finding.
+          2. One candidate search WIDER than the investigator's: name the search the report ran, run one that covers a shape it excluded (another construct, directory or keyword family, a blind spot the report admits), list what it finds that the report misses. Nothing found is a result too: say what you ran.
+          3. Reconcile the counts the report states against each other (totals against per-family rows; each count in `## Asks` against its table).
+          4. The right question: do the user's words the line quotes ask what the report answers? An answer to a different question is a finding even when every number is right.
+          5. Read `## For the user`: can a reader decide from it alone, and does the body support each claim in it.
+        Your verify text: line 1 exactly `verdict: OK` or `verdict: FIXES`; line 2 `right-question: yes` or `right-question: no`; then `## Re-derived`, `## Wider search`, `## Counts`, `## Question`, and for FIXES `## Fixes` (numbered, each: the part of the report, what is wrong, what fixes it).
+    on_success: verify_executor
+    on_error: codex_setup_failed
+
+  verify_executor:
+    station: false
+    type: exec
+    command: |-
+      case "$MODEL" in codex:*) exit 10;; esac
+    env:
+      MODEL: "{{context.model_verify}}"
+    cases:
+      "0": verify
+      "10": verify_codex
+    default: codex_setup_failed
 
   verify:
+    claude_fallback: true
     full_on_revisit: true
     max_visits: 3
     on_exhausted: blocked
     prompt: |-
-      Research line {{context.slice}}: the report has the required shape ({{stdout}}). One independent verifier reads it.
+      Research line {{context.slice}}: the report has the required shape ({{context.wt}}-logs/check.txt). One independent verifier reads it.
       1. Spawn ONE verifier: Agent (plain, no `subagent_type`), model {{context.model_verify}}, effort {{context.effort_verify}} (both empty → {{context.model}}, {{context.effort}}), prompt exactly:
 
-           You are the VERIFIER of anyparse research line {{context.slice}}, independent of the investigator who wrote the report. READ-ONLY by rule (nothing stops you but this rule): change no tracked file and no queue, call no workflow tool (no mcp__plugin_workflow_wf__*), no build, no test or gate run, no commit, no sub-agent; you write ONLY {{context.wt}}-logs/verify.md (Write tool, absolute path).
-           Read: your line (`awk '/^  - id: {{context.slice}}$/{f=1;print;next} f&&/^  - /{exit} f' {{context.queue_file}}`), {{context.wt}}-logs/report.md whole, and {{context.wt}}-logs/verify.md when it exists (your earlier list: a fix round's report must answer it).
-           The data is the tree {{context.wt}} at the commit in {{context.wt}}-logs/pinned.txt; read code with hxq (`HXQ_BIN={{project_root}}/bin/apq.js hxq …`; grep, sed and awk on .hx are refused by a hook).
-           Required, each with what you ran and what it showed:
-             1. Re-derive at least one headline number from the data yourself; state the report's number and yours; a disagreement is a finding.
-             2. One candidate search WIDER than the investigator's: name the search the report ran, run one that covers a shape it excluded (another construct, directory or keyword family, a blind spot the report admits), list what it finds that the report misses. Nothing found is a result too: say what you ran.
-             3. Reconcile the counts the report states against each other (totals against per-family rows; each count in `## Asks` against its table).
-             4. The right question: do the user's words the line quotes ask what the report answers? An answer to a different question is a finding even when every number is right.
-             5. Read `## For the user`: can a reader decide from it alone, and does the body support each claim in it.
-           Write {{context.wt}}-logs/verify.md: line 1 exactly `verdict: OK` or `verdict: FIXES`; line 2 `right-question: yes` or `right-question: no`; then `## Re-derived`, `## Wider search`, `## Counts`, `## Question`, and for FIXES `## Fixes` (numbered, each: the part of the report, what is wrong, what fixes it). You own no live background shell when you send it: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background. Your LAST message is exactly `VERDICT <OK|FIXES> verify={{context.wt}}-logs/verify.md`.
+      {{context.verify_brief}}
+      Run hxq as `HXQ_BIN={{project_root}}/bin/apq.js hxq …`. Write your verify text to {{context.wt}}-logs/verify.md (Write tool, absolute path): the ONLY file you write. You own no live background shell when you send it: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background. Your LAST message is exactly `VERDICT <OK|FIXES> verify={{context.wt}}-logs/verify.md`.
 
       2. context_set `verifier_agent` = the id Agent returned. END your turn on this line with the WAITING line. On its notification, context_set `tokens_review` (digits only, the notification's context size), then transition `verified` — the engine reads the file.
     transitions:
       verified: verify_end
+
+  verify_codex:
+    station: false
+    type: exec
+    max_visits: 3
+    on_exhausted: blocked
+    command: "true"
+    timeout: 10000
+    context_set:
+      verifier_agent: ""
+      codex_stage: verify
+      codex_brief: |-
+        {{context.verify_brief}}
+        You run under Codex as a read-only agent. Write no file. Run plain `hxq …`: the launcher exports HXQ_BIN, and a NAME=value prefix on a command is refused. Wait for every command you start to end. Your ENTIRE final message is the verify text, its line 1 `verdict: OK` or `verdict: FIXES`: the workflow writes it to {{context.wt}}-logs/verify.md.
+    on_success: codex_inputs
+    on_error: codex_setup_failed
+
+  verify_codex_end:
+    station: false
+    type: exec
+    # The run removed the previous final message before it started, so the file written here is this round's verdict.
+    command: |-
+      [ -s "$LAST" ] || { echo "no final message in $LAST"; exit 1; }
+      cp "$LAST" "$WT-logs/verify.md" || exit 1
+      echo "verify.md from the Codex verifier"
+    env:
+      WT: "{{context.wt}}"
+      LAST: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt.last"
+    timeout: 10000
+    on_success: verify_end
+    on_error: codex_failure_policy
 
   verify_end:
     station: false
@@ -251,10 +381,10 @@ states:
     on_exhausted: blocked
     prompt: |-
       {{stdout}}
-      Still running (no notification yet)? END your turn; on its notification, transition `recheck`. Gone (a restart, or it ended without a usable file) → `again` (a new verifier).
+      Context `verifier_agent` empty (a Codex verifier wrote the file), or the verifier is gone (a restart, or it ended without a usable file) → `again` (a new verifier). Still running (no notification yet)? END your turn; on its notification, transition `recheck`.
     transitions:
       recheck: verify_end
-      again: verify
+      again: verify_executor
 
   fix_round:
     # At most one fix round: a second FIXES from the verifier goes on to `close` and is relayed beside the report.
@@ -263,9 +393,11 @@ states:
     on_exhausted: close
     prompt: |-
       The verifier of {{context.slice}} asks for fixes ({{stdout}}). The ONE fix round:
-      SendMessage `{{context.investigator_agent}}` (an agent that no longer answers: a fresh investigator as `investigate` spawned it, with the same prompt): "Fix round: read {{context.wt}}-logs/verify.md whole; answer every item in your report ({{context.wt}}-logs/report.md is its current text), the same shape, set report_text again, whole, with the same context_set (ToolSearch `select:mcp__plugin_workflow_wf__context_set`; session_id {{session_id}}, force: true), then reply REPORT context report_text. This is the only fix round." END your turn with the WAITING line. On its REPORT line, transition `reported`.
+      If context `investigator_agent` is empty (a Codex investigator wrote the report: no agent to message), transition `rerun` now: the rerun reads {{context.wt}}-logs/verify.md and answers it.
+      Else SendMessage `{{context.investigator_agent}}` (an agent that no longer answers: a fresh investigator as `investigate` spawned it, with the same prompt): "Fix round: read {{context.wt}}-logs/verify.md whole; answer every item in your report ({{context.wt}}-logs/report.md is its current text), the same shape, set report_text again, whole, with the same context_set (ToolSearch `select:mcp__plugin_workflow_wf__context_set`; session_id {{session_id}}, force: true), then reply REPORT context report_text. This is the only fix round." END your turn with the WAITING line. On its REPORT line, transition `reported`.
     transitions:
       reported: check
+      rerun: investigate_executor
 
   close:
     type: exec
@@ -330,6 +462,359 @@ states:
       NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=research report ready, the line is closed and its slot is free see={{project_root}}/.claude/backups/slice-logs/{{context.slice}}/present.md
     transitions:
       done: presented
+
+  # The Codex run of a stage, the same states slice-pipeline.yaml runs (the engine's wf-codex runner, its account chain,
+  # limit wait and Claude fallback); a research stage has no child session, its deliverable is the run's final message.
+  codex_refresh:
+    station: false
+    type: exec
+    # Setting executor to its current value makes the engine reapply the model table, even for an effort-only edit.
+    command: "true"
+    context_set:
+      executor: "{{context.executor}}"
+    on_success: codex_inputs
+    on_error: codex_blocked
+
+  codex_inputs:
+    station: false
+    type: exec
+    # The engine derives these keys on state entry. Read the selected stage without regenerating the brief.
+    command: |-
+      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$WF_SESSION_ID.json"
+      node -e '
+        const c = require(process.argv[1]).context;
+        const stage = c.codex_stage;
+        if (!["investigate", "verify"].includes(stage)) throw Error("unknown Codex stage " + stage);
+        for (const key of ["model", "effort", "accounts", "codex_account_chain"])
+          console.log(c[key + "_" + stage] ?? "");' "$f"
+    context_set:
+      codex_model: "{{stdout_lines.0}}"
+      codex_effort: "{{stdout_lines.1}}"
+      codex_account: "{{stdout_lines.2}}"
+      codex_chain: "{{stdout_lines.3}}"
+    on_success: codex_run_mode
+    on_error: codex_blocked
+
+  codex_run_mode:
+    station: false
+    type: exec
+    recheck_on_resume: true
+    command: &codex_mode_command |-
+      mode=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --failure-mode --cwd "$PROJECT") || exit 1
+      case "$mode" in wait) exit 10;; claude) exit 0;; *) exit 1;; esac
+    env: &codex_project
+      PROJECT: "{{project_root}}"
+    cases:
+      "0": codex_run
+      "10": codex_run_wait
+    default: codex_blocked
+
+  codex_run:
+    station: false
+    type: exec
+    # wf-codex holds each account's pool lock and reports the chain's total tokens. Both stages run as a read-only agent
+    # type, so the read-only gate refuses every write but the report.
+    command: &codex_command |-
+      mkdir -p "$WT-logs" || exit 1
+      killed=
+      trap 'killed=1' TERM
+      case "$S" in
+        investigate) set -- --agent-type workflow:recon;;
+        verify) set -- --agent-type workflow:reviewer;;
+        *) echo "unknown codex stage $S" >&2; exit 1;;
+      esac
+      readers=.claude/read-only-commands.yaml
+      [ -r "$WT/$readers" ] || { echo "missing declared readers: $WT/$readers (from $PROJECT/$readers)" >&2; exit 1; }
+      HXQ_BIN="$WT/bin/apq.js"
+      [ -f "$HXQ_BIN" ] || HXQ_BIN="$PROJECT/bin/apq.js"
+      [ -f "$HXQ_BIN" ] || { echo "missing reader engine: $HXQ_BIN" >&2; exit 1; }
+      export HXQ_BIN
+      if [ -n "$CHAIN" ]; then
+        set -- --chain "$CHAIN" "$@"
+      else
+        set -- --account "$A" --model "$M" --effort "$E" "$@"
+      fi
+      last="$RUNS.last"
+      result="$RUNS.result.json"
+      rm -f "$last" "$result" "$RUNS.wait" "$RUNS.err" "$RUNS.notice" "$RUNS.reset"
+      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" "$@" --cwd "$WT" --add-dir "$WT-logs" --prompt "$BRIEF" --result "$result" --last-message "$last" 2>"$RUNS.err")
+      rc=$?
+      cat "$RUNS.err" >&2
+      case "$out" in ''|*[!0-9]*) tokens=0;; *) tokens=$out;; esac
+      if [ "$rc" = 76 ] && [ -f "$result" ]; then
+        tokens=$(node -p 'require(process.argv[1]).tokens?.total ?? 0' "$result") || tokens=0
+        node -p '(require(process.argv[1]).limited_accounts ?? []).join(",")' "$result" > "$RUNS.wait" || exit 1
+        # The limit notice and the reset for codex_wait, in the engine's format (scripts/codex-wait-plan.mjs reads it).
+        node -e '
+          const [file, stage, runs] = process.argv.slice(1);
+          const fs = require("node:fs");
+          const r = JSON.parse(fs.readFileSync(file, "utf8"));
+          const report = r.limit_answers ?? [];
+          const reset = r.all_accounts_limited && report.length && report.every(a => a.resets_at) ? (r.limit?.resets_at ?? "") : "";
+          const retry = !r.all_accounts_limited ? "some entries did not report a limit" : reset ? "retry " + reset : "no reset reported";
+          fs.writeFileSync(runs + ".reset", reset);
+          fs.writeFileSync(runs + ".notice", "codex limit wait: " + stage + " — " + report.map(a => a.account + " " + (a.resets_at ?? "reset not reported") + (a.reason?.includes("workspace_member_credits_depleted") ? ": workspace_member_credits_depleted" : "")).join(", ") + "; " + retry);
+        ' "$result" "$S" "$RUNS" || exit 1
+      fi
+      end=$rc
+      if [ -n "$killed" ]; then
+        end=timeout
+      elif [ "$rc" != 76 ] && { [ "$rc" != 0 ] || [ ! -s "$last" ]; }; then
+        printf 'codex run ended (exit %s) with no usable final message for stage %s\n' "$rc" "$S" >> "$RUNS.err"
+        end=77
+      fi
+      # Keep skips and retry reasons with the run history, even if a later account succeeds.
+      sed -n '/^wf-codex: .*skipping /p; /^wf-codex: .* attempt [0-9]/p' "$RUNS.err" >> "$RUNS"
+      # Every run's account windows (`5h N% resets …; weekly N% resets …`) are the readings codex_wait plans from.
+      sed -n '/^wf-codex: codex:/p' "$RUNS.err" >> "$RUNS" || exit 1
+      ran_account=
+      ran_model=
+      if [ -f "$result" ]; then
+        ran_account=$(node -p 'require(process.argv[1]).account ?? ""' "$result") || exit 1
+        if [ -n "$ran_account" ]; then
+          if [ "$rc" != 0 ] && [ "$(node -p 'require(process.argv[1]).running' "$result")" = true ]; then
+            end=killed
+            tokens=?
+          fi
+          ran_model=$(node -p 'require(process.argv[1]).model ?? ""' "$result") || exit 1
+        fi
+      fi
+      pair=unlaunched
+      if [ -n "$ran_account" ]; then pair="$ran_model@$ran_account"; fi
+      printf '%s %s tokens=%s exit=%s\n' "$S" "$pair" "$tokens" "$end" >> "$RUNS" || exit 1
+      total=$(sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$RUNS" | awk '{ t += $1 } END { print t + 0 }')
+      printf '%s\n%s\n%s\n' "$total" "$ran_account" "$ran_model" || exit 1
+      rm -f "$RUNS.open" "$result"
+    env: &codex_env
+      A: "{{context.codex_account}}"
+      CHAIN: "{{context.codex_chain}}"
+      M: "{{context.codex_model}}"
+      E: "{{context.codex_effort}}"
+      S: "{{context.codex_stage}}"
+      WT: "{{context.wt}}"
+      PROJECT: "{{project_root}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
+      BRIEF: "{{context.codex_brief}}"
+    timeout: 10800000
+    context_set: &codex_tokens
+      tokens_codex: "{{stdout_lines.0}}"
+      codex_ran_stage: "{{context.codex_stage}}"
+      codex_ran_account: "{{stdout_lines.1}}"
+      codex_ran_model: "{{stdout_lines.2}}"
+    on_success: codex_result
+    on_error: codex_failure_policy
+    on_timeout: codex_failure_policy
+
+  codex_run_wait:
+    station: false
+    type: exec
+    command: *codex_command
+    env: *codex_env
+    # wf-codex bounds the lease wait and run of each attempt separately in wait mode.
+    timeout: 2147483647
+    context_set: *codex_tokens
+    on_success: codex_result
+    on_error: codex_failure_policy
+    on_timeout: codex_failure_policy
+
+  codex_result:
+    station: false
+    type: exec
+    command: |-
+      last=$(tail -n 1 "$RUNS") || exit 77
+      case "$last" in
+        *' exit=76') exit 76;;
+        *' exit=0') ;;
+        *) printf '%s\n' "$last"; tail -c 4096 "$RUNS.err"; exit 77;;
+      esac
+      case "$S" in
+        investigate) exit 14;;
+        verify) exit 15;;
+      esac
+      echo "unknown codex_stage: $S"; exit 2
+    env:
+      S: "{{context.codex_stage}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
+    timeout: 10000
+    cases:
+      "14": investigate_codex_end
+      "15": verify_codex_end
+      "76": codex_limit_mode
+    default: codex_failure_policy
+
+  codex_limit_mode:
+    station: false
+    type: exec
+    recheck_on_resume: true
+    command: *codex_mode_command
+    env: *codex_project
+    timeout: 60000
+    cases:
+      "10": codex_wait
+      "0": codex_limited
+    default: codex_blocked
+
+  codex_wait:
+    station: false
+    type: exec
+    # The engine's batch-task codex_wait, as slice-pipeline.yaml runs it. A usage window with no reported reset
+    # (workspace_member_credits_depleted) waits for the earliest known reset in the run log, else five hours, then
+    # probes every five hours; the parent is asked only when a probe after a weekly reset still refuses.
+    command: |-
+      RESET=$(cat "$RUNS.reset" 2>/dev/null)
+      LIMIT_WAIT=$(cat "$RUNS.notice" 2>/dev/null)
+      case "$LIMIT_WAIT" in
+        *workspace_member_credits_depleted*)
+          plan=$(node "$WF_PLUGIN_ROOT/scripts/codex-wait-plan.mjs" "$RUNS" "$LIMIT_WAIT") || exit 1
+          weekly_plan=$(node "$WF_PLUGIN_ROOT/scripts/codex-wait-plan.mjs" "$RUNS" "$LIMIT_WAIT" weekly) || exit 1
+          set -- $weekly_plan
+          weekly=${1:-}
+          set -- $plan
+          target=${1:-}
+          kind=${2:-}
+          if [ -n "$RESET" ]; then
+            earlier=$(node -p 'const r = Date.parse(process.argv[1]), t = Date.parse(process.argv[2]); Number.isFinite(r) && r > Date.now() && (!Number.isFinite(t) || r < t) ? "yes" : ""' "$RESET" "$target") || exit 1
+            if [ -n "$earlier" ]; then target=$RESET; kind=; fi
+          fi
+          if [ -z "$target" ]; then
+            target=$(node -p 'new Date(Date.now() + 18000000).toISOString()') || exit 1
+          fi
+          printf 'wait: %s; next probe or retry %s\n' "$LIMIT_WAIT" "$target" | tee -a "$RUNS"
+          while :; do
+            "$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$target" || exit 1
+            if [ -n "$CHAIN" ]; then set -- --chain "$CHAIN"; else set -- --account "$A" --model "$M" --effort "$E"; fi
+            "$WF_PLUGIN_ROOT/scripts/wf-codex" "$@" --cwd "$WT" --prompt 'Reply OK.' >/dev/null
+            rc=$?
+            [ "$rc" = 0 ] && exit 0
+            [ "$rc" = 76 ] || exit "$rc"
+            if [ "$kind" = weekly ]; then
+              printf 'Codex billing stop suspected after weekly reset: %s\n' "$LIMIT_WAIT" >&2
+              exit 1
+            fi
+            kind=
+            target=$(node -p 'new Date(Date.now() + 18000000).toISOString()') || exit 1
+            if [ -n "$weekly" ]; then
+              earlier=$(node -p 'Date.parse(process.argv[1]) <= Date.parse(process.argv[2]) ? "yes" : ""' "$weekly" "$target") || exit 1
+              if [ -n "$earlier" ]; then target=$weekly; kind=weekly; fi
+            fi
+          done;;
+      esac
+      case "$LIMIT_WAIT" in *'some entries did not report a limit') printf '%s\n' "$LIMIT_WAIT"; exit 1;; esac
+      if [ -n "$RESET" ]; then
+        printf 'wait: %s\n' "$LIMIT_WAIT" | tee -a "$RUNS"
+        exec "$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$RESET"
+      fi
+      if [ -n "$CHAIN" ]; then set -- --chain "$CHAIN"; else set -- --account "$A" --model "$M" --effort "$E"; fi
+      printf 'wait: %s; probe every 30 minutes\n' "${LIMIT_WAIT:-codex usage limit, reset not reported}" | tee -a "$RUNS"
+      while :; do
+        next=$(node -p 'new Date(Date.now() + 1800000).toISOString()') || exit 1
+        "$WF_PLUGIN_ROOT/scripts/wf-codex" --wait-reset "$next" || exit 1
+        "$WF_PLUGIN_ROOT/scripts/wf-codex" "$@" --cwd "$WT" --prompt 'Reply OK.' >/dev/null
+        rc=$?
+        [ "$rc" = 0 ] && exit 0
+        [ "$rc" = 76 ] || exit "$rc"
+      done
+    env:
+      A: "{{context.codex_account}}"
+      CHAIN: "{{context.codex_chain}}"
+      M: "{{context.codex_model}}"
+      E: "{{context.codex_effort}}"
+      WT: "{{context.wt}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
+    timeout: 700000000
+    on_success: codex_inputs
+    on_error: codex_blocked
+    on_timeout: codex_wait
+
+  codex_failure_policy:
+    station: false
+    type: exec
+    # Every failed launch or unreadable stage answer passes this check before the Claude rerun.
+    command: |-
+      result="$RUNS.result.json"
+      if [ -f "$result" ]; then
+        pair=$(node -p 'const r = require(process.argv[1]); r.account ? r.model + "@" + r.account : "unlaunched"' "$result") || exit 1
+        printf '%s %s tokens=? exit=killed\n' "$S" "$pair" >> "$RUNS" || exit 1
+        rm -f "$result" "$RUNS.open"
+      fi
+      if [ -f "$RUNS.open" ]; then
+        printf '%s tokens=? exit=killed\n' "$(cat "$RUNS.open")" >> "$RUNS"
+        rm -f "$RUNS.open"
+      fi
+      printf 'Codex %s stage failed (exit %s), configured %s@%s\n' "$S" "$RC" "$M" "$A" | tee -a "$RUNS"
+      printf '%s\n' "$OUT" "$ERR"
+      if [ -f "$RUNS.err" ]; then tail -c 4096 "$RUNS.err"; fi
+      mode=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --failure-mode --cwd "$PROJECT") && [ "$mode" = claude ] && exit 10
+      exit 1
+    env:
+      A: "{{context.codex_account}}"
+      M: "{{context.codex_model}}"
+      S: "{{context.codex_stage}}"
+      PROJECT: "{{project_root}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
+      RC: "{{exit_code}}"
+      OUT: "{{stdout}}"
+      ERR: "{{stderr}}"
+    timeout: 60000
+    cases:
+      "10": codex_back
+    default: codex_blocked
+
+  codex_limited:
+    station: false
+    type: exec
+    command: |-
+      if [ -s "$RUNS.wait" ]; then A=$(cat "$RUNS.wait"); fi
+      out=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --limit "$A" --cwd "$WT" 2>/dev/null)
+      out="${out:-codex usage limit on $A, reset not reported}"
+      printf 'fallback: %s\n' "$out" >> "$RUNS"
+      printf '%s\n' "$out"
+    env:
+      A: "{{context.codex_account}}"
+      WT: "{{context.wt}}"
+      RUNS: "{{context.wt}}-logs/codex-runs-{{session_id}}.txt"
+    timeout: 10000
+    on_success: codex_back
+    on_error: codex_blocked
+
+  codex_back:
+    recheck_on_resume: true
+    station: false
+    type: exec
+    # The Claude fallback spawns the stage's agent on the table's Claude row (its spawn state is a claude_fallback state).
+    command: |-
+      mode=$("$WF_PLUGIN_ROOT/scripts/wf-codex" --failure-mode --cwd "$PROJECT") || exit 1
+      [ "$mode" = claude ] || { echo "Codex $S fallback is disabled"; exit 1; }
+      case "$S" in
+        investigate) exit 10;;
+        verify) exit 11;;
+      esac
+      echo "unknown codex_stage: $S"; exit 2
+    env:
+      PROJECT: "{{project_root}}"
+      S: "{{context.codex_stage}}"
+    timeout: 10000
+    cases:
+      "10": investigate
+      "11": verify
+    default: codex_blocked
+
+  codex_blocked:
+    ask: parent
+    prompt: |-
+      Codex stage {{context.codex_stage}} of research line {{context.slice}} needs the parent. {{stdout}} {{stderr}}
+      See {{context.wt}}-logs/codex-runs-{{session_id}}.txt and its .err file.
+      Return NEEDS-PARENT with the stage and reason. The parent can retry this same brief after resolving the failure.
+    transitions:
+      retry: codex_refresh
+      stop: mark_stopped
+
+  codex_setup_failed:
+    ask: parent
+    prompt: |-
+      Stage preparation failed for research line {{context.slice}}. Return NEEDS-PARENT with the reason: {{stdout}} {{stderr}}
+    transitions:
+      stop: mark_stopped
 
   blocked:
     ask: parent
