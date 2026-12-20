@@ -1106,8 +1106,23 @@ states:
 
   review_route:
     type: exec
-    # A previous Claude reviewer is warm only when this round also selects Claude.
+    # A previous Claude reviewer is warm only when this round also selects Claude. Every brief names decisions.md, so
+    # it exists before any reviewer reads it: an absent one gets the no-ruling line, and one the parent wrote stays.
+    # The line is written whole into a private file and published by a hard link, which refuses any taken name (a
+    # ruling, a link, a fifo) without opening it; a failed link never creates the name, so a name present after it is
+    # someone else's, and any other failure stops the stage with its reason.
     command: |-
+      d="$WT-logs/decisions.md"
+      if [ -n "$WT" ] && [ -d "$WT-logs" ] && [ ! -e "$d" ] && [ ! -L "$d" ]; then
+        ok=1 err=
+        if ! t=$(mktemp "$WT-logs/.decisions.XXXXXX" 2>&1); then ok=0 err=$t t=
+        elif ! err=$( { printf 'no parent rulings\n' > "$t"; } 2>&1 ) || ! err=$(ln "$t" "$d" 2>&1); then ok=0
+        fi
+        [ -z "$t" ] || rm -f "$t"
+        if [ "$ok" = 0 ] && [ ! -e "$d" ] && [ ! -L "$d" ]; then
+          printf 'review_route: %s was not created: %s\n' "$d" "${err:-no reason given}" >&2; exit 1
+        fi
+      fi
       f="${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json"
       if [ ! -f "$f" ] || node -e 'process.exit(require(process.argv[1]).outcome?0:1)' "$f"; then
         echo "review_session $R has already ended: start a NEW slice-review session as below." >&2; exit 20
@@ -1120,6 +1135,7 @@ states:
       [ -n "$REVIEWER" ] && exit 10
       exit 0
     env:
+      WT: "{{context.wt}}"
       VERDICT: "{{context.verdict}}"
       REVIEWER: "{{context.reviewer_agent}}"
       R: "{{context.review_session}}"
@@ -1145,7 +1161,7 @@ states:
       codex_brief: |-
         You review anyparse slice {{context.slice}}, read-only. Your workflow session is {{context.review_session}} (already started — do NOT
         call start()): first `status({session_id: "{{context.review_session}}"})`; drive it to its terminal, passing that session_id in
-        every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md, when present, holds the parent's binding calls.
+        every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md holds the parent's binding calls; `no parent rulings` there, or no file, is not a finding.
         You run under Codex CLI. Record the verdict and findings through the session's `done` transition and end the run after the session reaches its terminal.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -1176,7 +1192,7 @@ states:
       codex_brief: |-
         You verify anyparse slice {{context.slice}}, read-only. Drive the existing slice-review session {{context.review_session}}
         from status to its terminal with the wf tools. {{stdout}}
-        Decisions in {{context.wt}}-logs/decisions.md bind the verdict.
+        Decisions in {{context.wt}}-logs/decisions.md bind the verdict; `no parent rulings` there, or no file, is not a finding.
         Record your verdict and findings in English through the review session's done transition.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -1192,7 +1208,7 @@ states:
 
            You review anyparse slice {{context.slice}}, read-only. Your workflow session is {{context.review_session}} (already started — do NOT
            call start()): first `status({session_id: "{{context.review_session}}"})`; drive it to its terminal, passing that session_id in
-           every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md, when present, holds the parent's binding calls.
+           every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md holds the parent's binding calls; `no parent rulings` there, or no file, is not a finding.
 
       Then `link_agent({session_id: "{{context.review_session}}", agent_id: <the id Agent returned>})`; context_set
       `reviewer_agent` = that id. END your turn on this pipeline.
@@ -1211,7 +1227,8 @@ states:
            Fix round for {{context.slice}}: the worker committed its fixes (tip <sha>). Your NEW session is {{context.review_session}}
            (already started — do NOT call start()): `status({session_id: "{{context.review_session}}"})`, drive it to its terminal. Re-check
            YOUR earlier fix list against the fix diff only (`git diff <your reviewed tip>..<sha>`), then anything
-           that diff newly touches; do not re-read the unchanged slice. A parent call in {{context.wt}}-logs/decisions.md binds your verdict.
+           that diff newly touches; do not re-read the unchanged slice. A parent call in {{context.wt}}-logs/decisions.md binds your verdict;
+           `no parent rulings` there, or no file, is not a finding.
 
       and `link_agent({session_id: "{{context.review_session}}", agent_id: "{{context.reviewer_agent}}"})`. END your turn on this
       pipeline. `no_verdict` (a fresh spawn) only for a reviewer that no longer answers.
@@ -1333,7 +1350,7 @@ states:
       the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Owner round {{visits.owner_fix}} of 3 (entered from `owner_look`: the owner's words are `{{context.owner_words}}`).
       1. Append to {{context.wt}}-logs/decisions.md: `## owner call (supersedes any earlier ruling on this choice)` /
-         `decision: <the words verbatim>` / `why: user`. The reviewer and the worker read that file.
+         `decision: <the words verbatim>` / `why: user` (it replaces a lone `no parent rulings` line). The reviewer and the worker read that file.
       2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
@@ -1773,7 +1790,7 @@ states:
       Parent decision {{visits.decided}} of 2 on a blocked worker (the parent's message holds the call; entered from
       `blocked_ask`, the user's call is `{{context.human_answer}}` and `why:` is `user`).
       1. Append to {{context.wt}}-logs/decisions.md: `## parent call (supersedes any earlier block on this choice)` /
-         `decision: <the call verbatim>` / `why: parent`. The reviewer and the worker read that file.
+         `decision: <the call verbatim>` / `why: parent` (it replaces a lone `no parent rulings` line). The reviewer and the worker read that file.
       2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}", plan_row: "{{context.model_plan}}/{{context.effort_plan}}"}})` → W2; context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
