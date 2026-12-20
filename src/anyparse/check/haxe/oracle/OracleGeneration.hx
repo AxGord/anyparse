@@ -2,6 +2,8 @@ package anyparse.check.haxe.oracle;
 
 import anyparse.check.LintConfig.OracleConfig;
 import anyparse.check.LintConfig.OracleGenerate;
+import anyparse.check.config.GenerateNeed;
+import anyparse.check.config.GenerateSteps;
 import anyparse.check.haxe.oracle.OracleCache.HxmlRefs;
 import anyparse.check.haxe.oracle.OracleGenerationLock.Holder;
 import anyparse.core.ContentHash;
@@ -9,6 +11,7 @@ import anyparse.core.FileHash;
 import anyparse.grammar.json.JsonFormat;
 import anyparse.proc.ProcessRun;
 import anyparse.proc.ProcessSpawn;
+import anyparse.proc.SpawnJob;
 import anyparse.query.ConfigFinder;
 import anyparse.query.FileIdentity;
 import anyparse.query.OracleProvider.PreparedOracles;
@@ -149,9 +152,10 @@ typedef GenerationGroup = {
 		final notes: Array<String> = [];
 		if (groups.length == 0) return { oracles: oracles, notes: notes };
 		final declaredWait: Null<Int> = Std.parseInt(Sys.getEnv('APQ_ORACLE_LOCK_WAIT') ?? '');
+		final wait: Int = lockWaitMs ?? declaredWait ?? LOCK_WAIT;
 		final run: GenerationRun = {
 			me: OracleGenerationLock.holder(),
-			deadline: Date.now().getTime() + (lockWaitMs ?? declaredWait ?? LOCK_WAIT),
+			deadline: Date.now().getTime() + wait,
 			failures: [],
 			notes: notes,
 			observed: [],
@@ -160,7 +164,10 @@ typedef GenerationGroup = {
 		#if nodejs
 		js.Node.process.once('exit', () -> releaseGroups(groups, run.me));
 		#end
-		final ordered: Array<GenerationGroup> = lockOrder(groups);
+		final judged: Array<GenerationGroup> = prerequisitesMet(run, rooted(run, hosted(run, groups)));
+		// the lock wait is the budget for other runs' holds: a slow prerequisite check never spends it
+		run.deadline = Date.now().getTime() + wait;
+		final ordered: Array<GenerationGroup> = lockOrder(judged);
 		final seen: Map<String, String> = [];
 		var candidates: Array<GenerationGroup> = [];
 		for (group in ordered) {
@@ -179,7 +186,7 @@ typedef GenerationGroup = {
 		// note per root, never the run.
 		#if (sys || nodejs)
 		final stateRoots: Array<String> = [];
-		for (group in groups) addOnce(stateRoots, Path.directory(Path.directory(stateDir(group))));
+		for (group in judged) addOnce(stateRoots, Path.directory(Path.directory(stateDir(group))));
 		for (root in stateRoots) {
 			final ignore: String = Path.join([root, '.gitignore']);
 			if (sys.FileSystem.exists(root) && !sys.FileSystem.exists(ignore)) try
@@ -211,6 +218,10 @@ typedef GenerationGroup = {
 	public static function staleness(group: GenerationGroup, memo: Map<String, String>): Null<String> {
 		#if (sys || nodejs)
 		for (hxml in group.hxmls) if (!sys.FileSystem.exists(hxml)) return '$hxml is missing';
+		// a directory hashes like any input, so a record could match one: it is never a current hxml
+		for (hxml in group.hxmls) if (sys.FileSystem.isDirectory(hxml)) return '$hxml is a directory';
+		final linked: Null<String> = group.generate.steps == null ? null : GenerateStepsRun.throughLink(group.generate.root, group.hxmls);
+		if (linked != null) return linked;
 		final inputs: Null<Array<String>> = group.inputs;
 		if (inputs == null) return 'it declares no generateInputs, so it regenerates every run';
 		final record: Null<GenerationRecord> = readRecord(recordFile(group));
@@ -376,11 +387,14 @@ typedef GenerationGroup = {
 	/** Why `run` of `group`'s command is not a usable generation, or null when it is. */
 	private static function failureOf(group: GenerationGroup, run: ProcessRun): Null<String> {
 		final output: String = quoted('${run.out}\n${run.err}'.trim());
+		final command: String = group.generate.command;
 		if (run.failure != '') return '${run.failure}$output';
-		if (run.status != 0) return '`${group.generate.command}` exited ${run.status}$output';
+		if (run.status != 0) return '`$command` exited ${run.status}$output';
 		#if (sys || nodejs)
-		for (hxml in group.hxmls) if (!sys.FileSystem.exists(hxml))
-			return '`${group.generate.command}` succeeded but wrote no $hxml$output';
+		final linked: Null<String> = group.generate.steps == null ? null : GenerateStepsRun.throughLink(group.generate.root, group.hxmls);
+		if (linked != null) return '`$command` left an hxml apq may not take: $linked$output';
+		for (hxml in group.hxmls) if (!sys.FileSystem.exists(hxml) || sys.FileSystem.isDirectory(hxml))
+			return '`$command` succeeded but wrote no $hxml$output';
 		#end
 		return null;
 	}
@@ -513,28 +527,29 @@ typedef GenerationGroup = {
 	 */
 	private static function regenerate(run: GenerationRun, candidates: Array<GenerationGroup>, groups: Array<GenerationGroup>): Void {
 		final fresh: Map<String, String> = [];
-		final stale: Array<StaleGroup> = [];
+		final claimed: Array<StaleGroup> = [];
 		for (group in candidates) {
 			final blocked: Null<String> = hold(run, group, true);
 			if (blocked != null) {
 				refuse(run, group, blocked);
 			} else {
-				final claimed: Null<StaleGroup> = claim(run, group, fresh);
-				if (claimed != null) stale.push(claimed);
+				final stale: Null<StaleGroup> = claim(run, group, fresh);
+				if (stale != null) claimed.push(stale);
 			}
 		}
+		final stale: Array<StaleGroup> = [ for (s in claimed) if (cleared(run, s)) s ];
 		if (stale.length == 0) return;
-		final runs: Array<ProcessRun> = ProcessSpawn.runAll([ for (s in stale) {
-			args: [],
-			cwd: s.group.generate.root,
-			shell: s.group.generate.command,
-			timeout: GENERATE_TIMEOUT,
-			groupFile: OracleGenerationLock.jobFile(lockDir(s.group))
-		} ], BUFFER, ProcessSpawn.parallelism());
+		final runs: Array<ProcessRun> = ProcessSpawn.runAll(
+			stale.map(s -> GenerateStepsRun.job(s.group.generate, GENERATE_TIMEOUT, OracleGenerationLock.jobFile(lockDir(s.group)))),
+			BUFFER, ProcessSpawn.parallelism()
+		);
 		final libraries: LibraryIndex = libraryIndex(groups);
 		final settled: Map<String, String> = [];
 		for (i => s in stale) {
-			final failure: Null<String> = failureOf(s.group, runs[i]);
+			final steps: Null<GenerateSteps> = s.group.generate.steps;
+			final finished: Null<String> = steps == null || runs[i].failure != '' || runs[i].status != 0
+				? null : GenerateStepsRun.after(steps, s.group.generate.root);
+			final failure: Null<String> = finished ?? failureOf(s.group, runs[i]);
 			if (failure == null) {
 				final clause: String = record(s, libraries);
 				run.notes.push('regenerated ${s.group.hxmls.join(', ')} (${s.why})$clause');
@@ -612,6 +627,100 @@ typedef GenerationGroup = {
 				: OracleGenerationLock.holdShared(lock, run.me, run.deadline)
 		catch (exception: Exception)
 			'cannot create its generation state under ${Path.directory(Path.directory(stateDir(group)))}: ${exception.message}';
+	}
+
+	/**
+	 * The groups of `groups` whose generation can produce its target on this host; each declarative one whose `hosts`
+	 * exclude it is unavailable, with a `skipped:` note, and is never judged, locked, generated nor compiled.
+	 */
+	private static function hosted(run: GenerationRun, groups: Array<GenerationGroup>): Array<GenerationGroup> {
+		final host: String = GenerateStepsRun.host();
+		final out: Array<GenerationGroup> = [];
+		for (group in groups) {
+			final steps: Null<GenerateSteps> = group.generate.steps;
+			final refusal: Null<String> = steps == null ? null : GenerateStepsRun.hostRefusal(steps, host);
+			if (refusal == null) {
+				out.push(group);
+				continue;
+			}
+			run.failures[group.key] = refusal;
+			run.notes.push('skipped: ${group.hxmls.join(', ')} $refusal');
+		}
+		return out;
+	}
+
+	/**
+	 * The groups of `groups` whose declared prerequisites all pass, each distinct check run once per `prepare` however many
+	 * groups name it; a group lacking one is unavailable with a `skipped:` note naming what it needs and the check that said
+	 * so, and is neither judged, generated nor compiled. Asked of a current generation as of a stale one: a machine's setup
+	 * can go away while no declared input of the generation changes.
+	 */
+	private static function prerequisitesMet(run: GenerationRun, groups: Array<GenerationGroup>): Array<GenerationGroup> {
+		final checks: Array<SpawnJob> = [];
+		final identities: Array<Array<String>> = [];
+		for (group in groups) {
+			final root: String = group.generate.root;
+			final steps: Null<GenerateSteps> = group.generate.steps;
+			if (steps != null) for (need in steps.needs) if (checkIndex(identities, root, need) < 0) {
+				identities.push([root].concat(need.run));
+				checks.push(GenerateStepsRun.needJob(need, root, GENERATE_TIMEOUT));
+			}
+		}
+		final answers: Array<ProcessRun> = checks.length == 0 ? [] : ProcessSpawn.runAll(checks, BUFFER, ProcessSpawn.parallelism());
+		final out: Array<GenerationGroup> = [];
+		for (group in groups) {
+			final root: String = group.generate.root;
+			final steps: Null<GenerateSteps> = group.generate.steps;
+			var lacking: Null<String> = null;
+			if (steps != null) for (need in steps.needs)
+				lacking ??= GenerateStepsRun.unmet(need, answers[checkIndex(identities, root, need)]);
+			if (lacking == null) {
+				out.push(group);
+				continue;
+			}
+			run.failures[group.key] = lacking;
+			run.notes.push('skipped: ${group.hxmls.join(', ')} $lacking');
+		}
+		return out;
+	}
+
+	/** Whether `s` is ready for its command: a declarative group's tree is cleared first, and one that would not clear fails here. */
+	private static function cleared(run: GenerationRun, s: StaleGroup): Bool {
+		final steps: Null<GenerateSteps> = s.group.generate.steps;
+		final blocked: Null<String> = steps == null ? null : GenerateStepsRun.before(steps, s.group.generate.root, s.group.hxmls);
+		if (blocked == null) return true;
+		run.failures[s.group.key] = 'its generate command failed — $blocked';
+		run.notes.push('could NOT regenerate ${s.group.hxmls.join(', ')} (${s.why}): $blocked');
+		OracleGenerationLock.dropExclusive(lockDir(s.group), run.me);
+		return false;
+	}
+
+	/**
+	 * Where among `identities` the check of `need` from `root` stands, or -1: an identity is the directory and then the
+	 * program with its arguments, compared element by element so no two argument lists can ever pass for one.
+	 */
+	private static function checkIndex(identities: Array<Array<String>>, root: String, need: GenerateNeed): Int {
+		final identity: Array<String> = [root].concat(need.run);
+		for (i => known in identities)
+			if (known.length == identity.length && [ for (j => arg in known) if (arg != identity[j]) j ].length == 0) return i;
+		return -1;
+	}
+
+	/**
+	 * The groups of `groups` whose config directory their steps may run from (`GenerateStepsRun.rootRefusal`). Any other is
+	 * unavailable before its prerequisites are asked and its state is touched: that state is placed by the directory's
+	 * normalized spelling, so it belongs to another project.
+	 */
+	private static function rooted(run: GenerationRun, groups: Array<GenerationGroup>): Array<GenerationGroup> {
+		final out: Array<GenerationGroup> = [];
+		for (group in groups) {
+			final refusal: Null<String> = group.generate.steps == null ? null : GenerateStepsRun.rootRefusal(group.generate.root);
+			if (refusal == null)
+				out.push(group)
+			else
+				refuse(run, group, refusal);
+		}
+		return out;
 	}
 
 	#if (sys || nodejs)

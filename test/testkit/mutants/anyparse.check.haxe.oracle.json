@@ -1,0 +1,31 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.haxe.oracle. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"member": "prerequisitesMet",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "62202489e289c42689169e835bb10d28",
+			"reason": "equivalent: ProcessSpawn.runAll of an empty job list answers an empty list (the driver emits no runs), so the ternary only skips spawning a driver for nothing"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"member": "regenerate",
+			"operator": "drop-right-operand",
+			"site": "Or:1",
+			"hash": "459a7e7686d5f0e690e6e55e720ca216",
+			"reason": "equivalent: ProcessRun.failure is non-empty only when no exit status was obtained, so such a run also has a null status and the status != 0 operand already skips the writes"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"member": "before",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "01d0f6c819f35a7fd305849de57bc62b",
+			"reason": "defensive: on node sys.FileSystem.isDirectory answers false for a missing path, so dropping the exists operand changes nothing there; it spares a throwing stat on a sys target whose isDirectory throws for a missing path"
+		}
+	]
+}

@@ -3,6 +3,7 @@ package anyparse.check;
 import anyparse.check.Check.OptionConstraint;
 import anyparse.check.LintDocuments.DocumentMemo;
 import anyparse.check.LintDocuments.LintDocument;
+import anyparse.check.config.GenerateSteps;
 import anyparse.check.config.OwnedTypesDeclaration.TypeOwnership;
 import anyparse.grammar.json.JValue;
 import anyparse.query.ConfigFinder;
@@ -101,13 +102,15 @@ typedef OracleDeclared = {
  * A configuration's `generate` declaration, resolved: the shell `command` that writes its hxml, the directory it runs
  * in (`root` — the declaring config's directory), the absolute `inputs` whose content decides whether a recorded
  * generation is still current (null when the entry names none: then it regenerates once per run), and whether the
- * compile directory was left to be PROBED once the hxml exists (`probeDir`).
+ * compile directory was left to be PROBED once the hxml exists (`probeDir`). With `steps` (the declarative form) apq runs
+ * the steps itself and starts no shell, and `command` is their identity text rather than a command line.
  */
 typedef OracleGenerate = {
 	var command: String;
 	var root: String;
 	var inputs: Null<Array<String>>;
 	var probeDir: Bool;
+	var ?steps: GenerateSteps;
 }
 
 /**

@@ -192,6 +192,45 @@ confirm of what a bisect kept) and `assisted`; the counts add up to `N`. Under
 of the hxml sees them. Full contract: `docs/testing.md` § "The oracle answers for
 what it COMPILED, not for what you linted".
 
+**Generating the hxml: `generate` and `generateInputs`.** An entry whose hxml a
+build tool writes (lime's `update`) names how to write it, and `apq` runs that
+before the configuration is used whenever the hxml is missing or one of
+`generateInputs` changed. `generate` is either a command line, run through the
+platform shell (`/bin/sh` off Windows, `cmd.exe` on it — so `rm -rf`, `mkdir -p`,
+`find` and `printf` work on Mac and Linux only), or an object of steps `apq`
+performs itself, which starts no shell and reads the same on every host:
+
+- `run` (required) — the program and its arguments, started directly;
+- `clean` — directories removed and made again empty before `run` (`rm -rf d && mkdir -p d`);
+- `keep` — directory names: after `run`, every file inside a `clean` directory
+  that lies under no directory of those names is deleted (`find d -type f ! -path '*/haxe/*' -delete`
+  is `"keep": ["haxe"]`);
+- `write` — `{"path", "lines"}` files written after `run`, one line per entry (`printf '%s\n' … > f`);
+- `hosts` — `mac`, `linux`, `windows`, `bsd`: the systems whose generation produces the
+  declared target. Elsewhere the configuration is skipped with one line,
+  `compilerOracle skipped: <hxml> needs a mac host` — lime asked for a mac build on Windows
+  silently writes a neko one instead;
+- `needs` — prerequisites `{"what", "run"}`: a program whose exit status 0 means the
+  machine has `what`, checked on every run — also when the generation is current, since a
+  setup can go away while no input changes. A failing one skips the configuration with
+  `compilerOracle skipped: <hxml> needs <what> — `<check>` exited <n>`.
+
+`clean` and `write` paths are relative to the config and stay inside its directory;
+one that leads through a symbolic link when the steps run refuses the generation,
+and so does a declared hxml reached through one: any component below the config
+directory, however the path spells that directory (another letter case on a volume
+that folds case included), or the hxml itself when it lies outside. An object of steps is
+also refused, before any `needs` check runs and without touching a recorded generation,
+when its config directory is named by a path that reaches two different directories:
+one as the filesystem follows it, another once each `..` is resolved in the text. A `..`
+after a symbolic link that leads elsewhere does that; one after a link whose target lies
+in the same directory still reaches that directory both ways and is not refused. A
+directory at a declared hxml is never taken for it.
+Every hxml the entry declares is deleted before `run`, so a tool that writes another
+target's hxml instead leaves the configuration unavailable rather than typechecking a
+stale one. A skipped or unavailable configuration is named on stderr and judges
+nothing; the others still do. Full contract: `docs/cli-query-tool.md` § `lint`.
+
 **What the member-reach analysis assumes.** With `reachConfigurationsComplete`
 the member-reach analysis behind the loop rewrites reads the compilers' facts as
 the truth, and it states two assumptions about the code no fact describes, one for
@@ -364,6 +403,24 @@ server per configuration.
 { "compilerOracle": [
 	{ "hxml": "build.hxml" },
 	{ "hxml": "build.hxml", "defines": ["android"] }
+] }
+```
+
+```json
+{ "compilerOracle": [
+	{ "hxml": "dist/oracle/win/windows/haxe/release.hxml", "dir": ".",
+	  "generate": { "clean": ["dist/oracle/win"], "keep": ["haxe"],
+	                "run": ["haxelib", "run", "lime", "update", "windows", "-cpp", "--app-path=dist/oracle/win"] },
+	  "generateInputs": ["project.xml"] },
+	{ "hxml": "dist/oracle/mac/macos/haxe/release.hxml", "dir": ".",
+	  "generate": { "hosts": ["mac"], "clean": ["dist/oracle/mac"], "keep": ["haxe"],
+	                "run": ["haxelib", "run", "lime", "update", "mac", "--app-path=dist/oracle/mac"] },
+	  "generateInputs": ["project.xml"] },
+	{ "hxml": "dist/oracle/android/android/haxe/release.hxml", "dir": ".", "defines": ["android"],
+	  "generate": { "needs": [{ "what": "lime setup android", "run": ["haxelib", "run", "lime", "config", "ANDROID_SETUP"] }],
+	                "clean": ["dist/oracle/android"], "keep": ["haxe"],
+	                "run": ["haxelib", "run", "lime", "update", "android", "--app-path=dist/oracle/android"] },
+	  "generateInputs": ["project.xml"] }
 ] }
 ```
 

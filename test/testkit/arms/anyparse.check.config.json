@@ -41,6 +41,46 @@
 			"find": "FileIdentity.realPath(entry.config.hxml)",
 			"replace": "entry.config.hxml",
 			"note": "two spellings of one hxml under two commands are not seen as rivals, so both commands run into one tree"
+		},
+		{
+			"name": "M-STEPS-BROKEN-ENTRY-KEPT",
+			"type": "anyparse.check.config.OracleDeclarationReader",
+			"method": "readList",
+			"find": "if (declared.broken) continue;",
+			"replace": "",
+			"note": "an entry whose generate object is no set of steps is kept without its generation, so whatever hxml lies at its path answers for it"
+		},
+		{
+			"name": "M-STEPS-PATH-ESCAPES",
+			"type": "anyparse.check.config.GenerateStepsReader",
+			"method": "inside",
+			"find": "return normal != '' && normal != '.' && normal != '..' && !normal.startsWith('../');",
+			"replace": "return true;",
+			"note": "a clean or write path above the config directory is accepted, so a generation may delete or overwrite files outside its project"
+		},
+		{
+			"name": "M-STEPS-ANY-HOST-NAME",
+			"type": "anyparse.check.config.GenerateStepsReader",
+			"method": "unknownHost",
+			"find": "if (!HOSTS.contains(host))",
+			"replace": "if (false)",
+			"note": "a misspelt host name is accepted and silently matches no system, so the configuration is skipped everywhere"
+		},
+		{
+			"name": "M-STEPS-OBJECT-IGNORED",
+			"type": "anyparse.check.config.OracleDeclarationReader",
+			"method": "readFields",
+			"find": "steps = GenerateStepsReader.read(index, entries, drops);",
+			"replace": "steps = null;",
+			"note": "a generate object is read as no generation at all"
+		},
+		{
+			"name": "M-STEPS-HXML-JUDGED-BY-ANOTHER-SPELLING",
+			"type": "anyparse.check.config.OracleDeclarationReader",
+			"method": "at",
+			"find": "final resolved: String = steps == null ? spelled : Path.normalize(spelled);",
+			"replace": "final resolved: String = spelled;",
+			"note": "an absolute hxml spelled with .. after a link is judged as one file and deleted as another, outside the config directory"
 		}
 	]
 }

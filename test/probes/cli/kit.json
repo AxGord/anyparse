@@ -9942,6 +9942,26 @@
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
+		},
+		{
+			"name": "lint under a generate object with no run",
+			"note": "an object-form generate that names no run is dropped with one line naming why, never kept without its generation and never started",
+			"argv": [
+				"apq",
+				"lint",
+				"--no-oracle",
+				"Source"
+			],
+			"files": {
+				"apq.json": "{\"compilerOracle\": [{\"hxml\": \"out/build.hxml\", \"generate\": {\"clean\": [\"out\"]}}]}\n",
+				"Source/Main.hx": "class Main {\n\tstatic function main() {}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "346b25ba0c0c40dd",
+				"err": "679d8136abdd93d5",
+				"files": "e3b0c44298fc1c14"
+			}
 		}
 	]
 }

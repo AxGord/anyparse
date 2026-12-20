@@ -156,6 +156,7 @@ class LexicalRegionsSeamTest extends Test {
 			'src/anyparse/check/common/design/RuleDeclaration.hx',
 			'src/anyparse/check/common/design/threads/ThreadSafetyOptions.hx',
 			'src/anyparse/check/config/ApqLintConfig.hx',
+			'src/anyparse/check/config/GenerateStepsReader.hx',
 			'src/anyparse/check/config/OracleDeclarationReader.hx',
 			'src/anyparse/check/config/OwnedTypesDeclaration.hx',
 			'src/anyparse/check/config/import.hx',

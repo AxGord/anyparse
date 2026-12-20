@@ -1068,6 +1068,294 @@
 			"find": "confirmed.push(asked[i]);",
 			"replace": "",
 			"note": "a decision names no configuration as confirmed, so a sole blamed file behind a configuration that confirmed in its batch is asked again for a rejection the batch already gave"
+		},
+		{
+			"name": "M-STEPS-RUN-THROUGH-A-SHELL",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "job",
+			"find": "cmd: steps.run[0],",
+			"replace": "shell: steps.run[0],",
+			"note": "a declarative generation runs as a shell command line again, so a host without that shell cannot generate and an argument holding shell syntax is read as syntax"
+		},
+		{
+			"name": "M-STEPS-CLEAN-KEEPS-OLD-FILES",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "before",
+			"find": "if (sys.FileSystem.exists(dir)) removeTree(dir);",
+			"replace": "",
+			"note": "a clean directory keeps what an earlier generation left in it"
+		},
+		{
+			"name": "M-STEPS-KEEP-PRUNES-NOTHING",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "after",
+			"find": "if (steps.keep.length > 0) for (path in steps.clean) prune(Path.join([root, path]), steps.keep, false);",
+			"replace": "",
+			"note": "keep no longer prunes the files outside the kept directories"
+		},
+		{
+			"name": "M-STEPS-WRITE-WRITES-NOTHING",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "after",
+			"find": "sys.io.File.saveContent(path,",
+			"replace": "if (false) sys.io.File.saveContent(path,",
+			"note": "a declared write is never written, so an hxml the configuration names through it never exists"
+		},
+		{
+			"name": "M-STEPS-STALE-HXML-SURVIVES",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "before",
+			"find": "for (hxml in hxmls) if (sys.FileSystem.exists(hxml)) sys.FileSystem.deleteFile(hxml);",
+			"replace": "",
+			"note": "a declared hxml the run does not write survives from an earlier generation and answers for a target the run did not produce"
+		},
+		{
+			"name": "M-STEPS-ANY-HOST",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "hostRefusal",
+			"find": "return steps.hosts.length == 0 || steps.hosts.contains(host) ? null",
+			"replace": "return true ? null",
+			"note": "a generation declared for other hosts runs here and may typecheck another target"
+		},
+		{
+			"name": "M-STEPS-NEEDS-IGNORED",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "prerequisitesMet",
+			"find": "lacking ??= GenerateStepsRun.unmet(need, answers[checkIndex(identities, root, need)]);",
+			"replace": "lacking ??= null;",
+			"note": "a failing prerequisite check no longer skips the configuration; its command runs on a machine that lacks what it needs"
+		},
+		{
+			"name": "M-STEPS-PRUNE-WITHOUT-KEEP",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "after",
+			"find": "if (steps.keep.length > 0) for (path in steps.clean)",
+			"replace": "for (path in steps.clean)",
+			"note": "a generation that names no keep prunes every file of its clean directories, the hxml included"
+		},
+		{
+			"name": "M-STEPS-WRITE-AFTER-FAILURE",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "regenerate",
+			"find": "steps == null || runs[i].failure != '' || runs[i].status != 0",
+			"replace": "steps == null",
+			"note": "the writes of a declarative generation run after its program failed, so a wrapper hxml stands for a generation that never happened"
+		},
+		{
+			"name": "M-STEPS-UNCLEARED-RUNS",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "cleared",
+			"find": "if (blocked == null) return true;",
+			"replace": "if (true) return true;",
+			"note": "a tree that would not clear is generated into anyway, and its lock is never released"
+		},
+		{
+			"name": "M-STEPS-WRITE-FAILURE-IGNORED",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "after",
+			"find": "return 'could not finish its output after the run: ${exception.message}';",
+			"replace": "return null;",
+			"note": "a write that failed reads as a finished generation"
+		},
+		{
+			"name": "M-STEPS-NEEDS-NOT-ASKED",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "prepare",
+			"find": "prerequisitesMet(run, rooted(run, hosted(run, groups)))",
+			"replace": "rooted(run, hosted(run, groups))",
+			"note": "prepare never asks the declared prerequisites, so a configuration whose machine lacks them is generated, judged and compiled, a current generation first of all"
+		},
+		{
+			"name": "M-STEPS-NEEDS-JOINED",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "checkIndex",
+			"find": "known.length == identity.length && [ for (j => arg in known) if (arg != identity[j]) j ].length == 0",
+			"replace": "known.join(\"\\n\") == identity.join(\"\\n\")",
+			"note": "two prerequisite checks whose arguments join to the same text share one answer, so one lends the other its verdict"
+		},
+		{
+			"name": "M-STEPS-THROUGH-A-LINK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "throughLink",
+			"find": "if (stat != null && stat.isSymbolicLink())",
+			"replace": "if (false)",
+			"note": "a clean, prune or write path through a symbolic link is followed, so a generation empties or writes a tree outside the config directory"
+		},
+		{
+			"name": "M-STEPS-CLEAN-FOLLOWS-A-LINK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "before",
+			"find": "final linked: Null<String> = throughLink(root, steps.clean.concat(hxmls));",
+			"replace": "final linked: Null<String> = null;",
+			"note": "before clears a clean path through a symbolic link and runs the program"
+		},
+		{
+			"name": "M-STEPS-FINISH-FOLLOWS-A-LINK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "after",
+			"find": "final linked: Null<String> = throughLink(root, steps.clean.concat(steps.write.map(file -> file.path)));",
+			"replace": "final linked: Null<String> = null;",
+			"note": "after prunes or writes through a symbolic link the program made, reaching outside the config directory"
+		},
+		{
+			"name": "M-STEPS-DIRECTORY-HXML-RUNS",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "before",
+			"find": "for (hxml in hxmls) if (sys.FileSystem.exists(hxml) && sys.FileSystem.isDirectory(hxml)) return 'its hxml $hxml is a directory';",
+			"replace": "",
+			"note": "a directory standing at a declared hxml is no longer named as the reason the configuration is unavailable"
+		},
+		{
+			"name": "M-STEPS-DIRECTORY-COUNTS-AS-HXML",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "failureOf",
+			"find": "!sys.FileSystem.exists(hxml) || sys.FileSystem.isDirectory(hxml)",
+			"replace": "!sys.FileSystem.exists(hxml)",
+			"note": "a directory the program left at a declared hxml counts as its hxml, so the generation is recorded as a success and the directory handed to Haxe"
+		},
+		{
+			"name": "M-STEPS-PRUNE-A-MISSING-DIRECTORY",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "prune",
+			"find": "if (!sys.FileSystem.exists(dir)) return;",
+			"replace": "",
+			"note": "a clean directory the program removed fails the generation when keep prunes it, although the hxml stands elsewhere"
+		},
+		{
+			"name": "M-STEPS-LINKED-HXML-TAKEN",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "failureOf",
+			"find": "if (linked != null) return '`$command` left an hxml apq may not take: $linked$output';",
+			"replace": "",
+			"note": "an hxml the program left as a symbolic link, or under one, is taken as the generation and recorded"
+		},
+		{
+			"name": "M-STEPS-DIRECTORY-NEVER-CURRENT",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "staleness",
+			"find": "for (hxml in group.hxmls) if (sys.FileSystem.isDirectory(hxml)) return '$hxml is a directory';",
+			"replace": "",
+			"note": "a record whose output hash matches a directory standing at the hxml makes it current, and the directory is handed to the compiler"
+		},
+		{
+			"name": "M-STEPS-LINKED-HXML-CURRENT",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "staleness",
+			"find": "if (linked != null) return linked;",
+			"replace": "",
+			"note": "a recorded hxml since replaced by a symbolic link to the same content stays current, so the compiler reads a file outside the generation"
+		},
+		{
+			"name": "M-STEPS-CHECKS-SPEND-THE-LOCK-WAIT",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "prepare",
+			"find": "run.deadline = Date.now().getTime() + wait;",
+			"replace": "",
+			"note": "the lock wait is counted from before the prerequisite checks, so a slow check spends it and a short hold by another run makes the configuration unavailable"
+		},
+		{
+			"name": "M-STEPS-LINK-ABOVE-THE-ROOT",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "throughLink",
+			"find": "if (!inside) break;",
+			"replace": "",
+			"note": "a path outside the config directory is judged by every directory above it too, so a link the host keeps there (a linked temp or system path) refuses a sound generation"
+		},
+		{
+			"name": "M-STEPS-ROOT-BY-SPELLING",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "rootOf",
+			"find": "FileIdentity.realPath(dir) == topIdentity",
+			"replace": "false",
+			"note": "an absolute path below the config directory spelled in another case is taken for one outside it, so only its leaf is judged and a linked component above the leaf is followed"
+		},
+		{
+			"name": "M-STEPS-ROOT-SPELLED-THROUGH-A-LINK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "rootOf",
+			"find": "if (dir == top) return dir;",
+			"replace": "",
+			"note": "a config directory itself named through a link inside it is judged up to its outermost spelling, so that link refuses a sound generation"
+		},
+		{
+			"name": "M-STEPS-LINK-BACK-TO-THE-ROOT",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "throughLink",
+			"find": "rootOf(Path.directory(at), top, topIdentity)",
+			"replace": "rootOf(at, top, topIdentity)",
+			"note": "a path that is itself a link leading to the config directory is taken for that directory, so it is not refused"
+		},
+		{
+			"name": "M-STEPS-LINK-GUARD-ON-A-COMMAND-LINE",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "staleness",
+			"find": "final linked: Null<String> = group.generate.steps == null ? null : GenerateStepsRun.throughLink(group.generate.root, group.hxmls);",
+			"replace": "final linked: Null<String> = GenerateStepsRun.throughLink(group.generate.root, group.hxmls);",
+			"note": "a command-line generation whose hxml lies under a linked directory is never current, so it regenerates on every run"
+		},
+		{
+			"name": "M-STEPS-REENTERED-ROOT-ENDS-THE-WALK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "rootOf",
+			"find": "outermost = dir;",
+			"replace": "return dir;",
+			"note": "a path that leaves the root through a link and enters it again is judged only up to the root met first, so the link above that one is followed"
+		},
+		{
+			"name": "M-STEPS-ROOT-ENTERED-THROUGH-A-LINK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "rootOf",
+			"find": "FileIdentity.realPath(dir) == topIdentity",
+			"replace": "!js.node.Fs.lstatSync(dir).isSymbolicLink() && FileIdentity.realPath(dir) == topIdentity",
+			"note": "a path entering the config directory through a link outside it is taken for one outside it, so a linked component above its leaf is followed and the file behind it deleted"
+		},
+		{
+			"name": "M-STEPS-ONLY-THE-LEAF-JUDGED",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "throughLink",
+			"find": "final inside: Bool = stop != null;",
+			"replace": "final inside: Bool = false;",
+			"note": "a path below the config directory is judged by its leaf alone, so a linked component above the leaf is followed"
+		},
+		{
+			"name": "M-STEPS-ROOT-SPELLED-PAST-A-LINK",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "rootRefusal",
+			"find": "if (inode(root) != inode(joined))",
+			"replace": "if (false)",
+			"note": "a config directory spelled with .. after a link has its steps joined as text, so its needs check runs, the record and epoch of another project's generation are replaced and that project's clean directory is emptied"
+		},
+		{
+			"name": "M-STEPS-ROOT-JUDGED-AFTER-ITS-NEEDS",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "prepare",
+			"find": "prerequisitesMet(run, rooted(run, hosted(run, groups)))",
+			"replace": "prerequisitesMet(run, hosted(run, groups))",
+			"note": "a config directory spelled past a link is refused only at the clearing step, after its needs check ran and the record and epoch of another project were replaced"
+		},
+		{
+			"name": "M-STEPS-ROOT-UNJUDGED-AT-THE-STEP",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "throughLink",
+			"find": "if (refused != null) return refused;",
+			"replace": "",
+			"note": "the step that clears or writes no longer refuses a config directory spelled past a link itself, so a caller that did not ask first empties a directory of another project"
+		},
+		{
+			"name": "M-STEPS-ROOT-GUARD-ON-A-COMMAND-LINE",
+			"type": "anyparse.check.haxe.oracle.OracleGeneration",
+			"method": "rooted",
+			"find": "group.generate.steps == null ? null : GenerateStepsRun.rootRefusal(group.generate.root)",
+			"replace": "GenerateStepsRun.rootRefusal(group.generate.root)",
+			"note": "a command line, which joins nothing to its root as text, is refused from a config directory spelled past a link"
+		},
+		{
+			"name": "M-STEPS-ROOT-JUDGED-BY-ITS-SPELLING",
+			"type": "anyparse.check.haxe.oracle.GenerateStepsRun",
+			"method": "rootRefusal",
+			"find": "if (inode(root) != inode(joined))",
+			"replace": "if (root != joined)",
+			"note": "a config directory spelled with .. after a link whose target lies in that same directory is refused, although both spellings reach one directory"
 		}
 	]
 }

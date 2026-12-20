@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.config. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.config.GenerateStepsReader",
+			"member": "inside",
+			"operator": "drop-right-operand",
+			"site": "And:2",
+			"hash": "102ed634d74ddac95c584da9eb49e7ea",
+			"reason": "equivalent: haxe.io.Path.normalize drops every '.' segment, so a normalized path is never '.' (a lone dot normalizes to the empty string, which the operand beside it already refuses)"
+		}
+	]
+}
