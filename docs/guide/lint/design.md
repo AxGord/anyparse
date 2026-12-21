@@ -239,6 +239,8 @@ Option `allow`: an object of path fragments, each with the reason the file may r
 
 Option `nameSearchAllow`: the same shape, read by the name-search report only. It lists the files whose hand word-boundary tests the project counts without yet replacing, so the gate refuses growth while the older shapes of those files stay reported; `allow` keeps its meaning of another alphabet.
 
+Option `patternScope`: the same shape, path fragments of code that reads a tool's output, a command line or source text. In a file under one, every regex literal (`~/…/`) and regex construction (`new EReg(…)`) is reported, and so is a `startsWith` test for a literal holding a colon or a blank — the label of a line (`line.startsWith('resumed:')`); a path or flag prefix (`'src/'`, `'--'`) is not. The message spells the pattern (a construction's options too), and a regex or label inside a loop already reported is a finding of its own, so the lint gate refuses a new or changed regex or label and keeps an old one unchanged. This project scopes `tools/src/dev/` and `src/anyparse/query/cli/`, where review, not the gate, kept finding new regex readers.
+
 ```json
 "hand-source-scanner": { "allow": { "tools/src/devkit/CmdTemplate.hx": "parses its own command-template mini-language, not a source text of a grammar" } }
 ```

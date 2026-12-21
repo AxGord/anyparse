@@ -302,6 +302,125 @@
 			"find": "allowedPaths(config, ALLOW_KEY)",
 			"replace": "allowedPaths(config, ALLOW_KEY).concat(allowedPaths(config, NAME_SEARCH_ALLOW_KEY))",
 			"note": "nameSearchAllow exempts the file from every shape"
+		},
+		{
+			"name": "M-HSS-REGEX-IGNORED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "if (vocab.regexKinds.contains(node.kind)) return",
+			"replace": "if (false) return",
+			"note": "a regex literal under patternScope is never reported"
+		},
+		{
+			"name": "M-HSS-REGEX-NEW-IGNORED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "if (node.kind == vocab.newKind && node.name == REGEX_TYPE)",
+			"replace": "if (false)",
+			"note": "a regex construction under patternScope is never reported"
+		},
+		{
+			"name": "M-HSS-REGEX-UNSPELLED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "'matches text against the regex `${textOf(node, source)}`'",
+			"replace": "'matches text against a regex'",
+			"note": "the message drops the pattern, so a changed regex is the old finding to the lint gate"
+		},
+		{
+			"name": "M-HSS-LABEL-IGNORED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "first?.name != PREFIX_METHOD) return null;",
+			"replace": "true) return null;",
+			"note": "a startsWith test for the label of a line is never reported"
+		},
+		{
+			"name": "M-HSS-LABEL-ANY-PREFIX",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "LABEL_MARKS.exists(mark -> prefix.contains(mark))",
+			"replace": "true",
+			"note": "a path or flag prefix counts as the label of a line"
+		},
+		{
+			"name": "M-HSS-PATTERN-SCOPE-FORCED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "isPatternScoped",
+			"force": "true",
+			"note": "every file is under patternScope, so a regex anywhere is reported"
+		},
+		{
+			"name": "M-HSS-REGEX-NEW-ANY-TYPE",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "node.kind == vocab.newKind && node.name == REGEX_TYPE",
+			"replace": "node.kind == vocab.newKind",
+			"note": "a construction of any type is reported as a regex"
+		},
+		{
+			"name": "M-HSS-REGEX-NEW-ANY-KIND",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "node.kind == vocab.newKind && node.name == REGEX_TYPE",
+			"replace": "node.name == REGEX_TYPE",
+			"note": "a mention of the regex type, a static call on it included, is reported as a regex"
+		},
+		{
+			"name": "M-HSS-LABEL-ANY-CALL",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "first?.name != PREFIX_METHOD",
+			"replace": "false",
+			"note": "any call whose last argument holds a colon or a blank is reported as a label test"
+		},
+		{
+			"name": "M-HSS-LABEL-CALL-ONLY",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "node.kind != vocab.callKind || first?.name",
+			"replace": "first?.name",
+			"note": "a method reference beside a label literal, which tests nothing, is reported"
+		},
+		{
+			"name": "M-HSS-PATTERN-SCOPE-UNACCEPTED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "acceptedOptions",
+			"find": ", PATTERN_SCOPE_KEY]",
+			"replace": "]",
+			"note": "patternScope is an unknown option, so the linter warns and ignores it"
+		},
+		{
+			"name": "M-HSS-REGEX-NEW-OPTIONS-UNSPELLED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "patternRead",
+			"find": "node.children.map(arg -> textOf(arg, source)).join(', ')",
+			"replace": "textOf(node.children[0], source)",
+			"note": "a construction's message spells its pattern alone, so a changed options argument is the old finding to the lint gate"
+		},
+		{
+			"name": "M-HSS-PATTERNS-UNDER-LOOP-UNREAD",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "run",
+			"find": "if (patternScoped) for (child in node.children)\n\t\t\t\t\t\t\treadPatterns(child, name, entry.file, entry.source, shape, vocab, out);",
+			"replace": "",
+			"note": "a regex or label added inside an already reported scanner loop is no new finding"
+		},
+		{
+			"name": "M-HSS-PATTERNS-UNDER-LOOP-UNSCOPED",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "run",
+			"find": "if (patternScoped) for (child in node.children)",
+			"replace": "for (child in node.children)",
+			"note": "a regex inside a reported loop is reported outside patternScope too"
+		},
+		{
+			"name": "M-HSS-PATTERNS-UNDER-LOOP-FN-NAME",
+			"type": "anyparse.check.haxe.design.HandSourceScanner",
+			"method": "readPatterns",
+			"find": "vocab.functionKinds.contains(node.kind) ? node.name ?? fn : fn",
+			"replace": "fn",
+			"note": "a pattern in a local function inside a reported loop is filed under the outer function"
 		}
 	]
 }

@@ -54,7 +54,7 @@ regenerate it instead of editing it.
 | `complexity` | `design` | `max` |
 | `fix-text-syntax` | `design` | `roots` `sinks` `spanField` `textField` `baseline` |
 | `guard-pin-arm-reach` | `design` | `pinMeta` `guardArgument` `killerMeta` `armRegistry` |
-| `hand-source-scanner` | `design` | `allow` `nameSearchAllow` |
+| `hand-source-scanner` | `design` | `allow` `nameSearchAllow` `patternScope` |
 | `helper-copy` | `design` | `homes` |
 | `node-kind-literal` | `design` | `owners` `nodeTypes` |
 | `oversized-type` | `design` | `maxMembers` `maxLines` `grants` |

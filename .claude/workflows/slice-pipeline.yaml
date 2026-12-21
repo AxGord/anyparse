@@ -616,7 +616,7 @@ states:
            You are the worker of anyparse slice {{context.slice}}. Your workflow session is {{context.worker_session}} (already started — do NOT
            call start()): first `status({session_id: "{{context.worker_session}}"})` — it holds your current prompt; drive it to its terminal,
            passing that session_id in every call. Your line is {{context.slice}} in
-           {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+           {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
 
       2. `link_agent({session_id: "{{context.worker_session}}", agent_id: <the id Agent returned>})`; context_set `worker_agent`.
       Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's task-notification (it comes ~2 s AFTER its hand-back message, which carries no number):
@@ -634,7 +634,7 @@ states:
            You are the worker of anyparse slice {{context.slice}}. Your workflow session is {{context.worker_session}} (already started — do NOT
            call start()): first `status({session_id: "{{context.worker_session}}"})` — it holds your current prompt; drive it to its terminal,
            passing that session_id in every call. Your line is {{context.slice}} in
-           {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+           {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
 
       2. `link_agent({session_id: "{{context.worker_session}}", agent_id: <the id Agent returned>})`; context_set `worker_agent`.
       Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's task-notification (it comes ~2 s AFTER its hand-back message, which carries no number):
@@ -654,7 +654,7 @@ states:
         You are the worker of anyparse slice {{context.slice}}. Your workflow session is {{context.worker_session}} (already started — do NOT
         call start()): first `status({session_id: "{{context.worker_session}}"})` — it holds your current prompt; drive it to its terminal,
         passing that session_id in every call. Your line is {{context.slice}} in
-        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
         You run under Codex CLI: a step that names an Agent, SendMessage or SubagentHandback is yours to do in place; your run is over when the session reaches its terminal.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -670,7 +670,7 @@ states:
         You are the worker of anyparse slice {{context.slice}}. Your workflow session is {{context.worker_session}} (already started — do NOT
         call start()): first `status({session_id: "{{context.worker_session}}"})` — it holds your current prompt; drive it to its terminal,
         passing that session_id in every call. Your line is {{context.slice}} in
-        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
         You run under Codex CLI: a step that names an Agent, SendMessage or SubagentHandback is yours to do in place; your run is over when the session reaches its terminal.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -684,7 +684,7 @@ states:
       codex_stage: fix
       codex_brief: |-
         You are the worker of anyparse slice {{context.slice}}. Your line is {{context.slice}} in
-        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`.
+        {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
         {{context.fix_brief}}
         You run under Codex CLI: a step that names an Agent, SendMessage or SubagentHandback is yours to do in place; your run is over when the session reaches its terminal.
     on_success: codex_inputs

@@ -12,6 +12,8 @@ import anyparse.query.Lit;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 
+using StringTools;
+
 /** The seams the scan reads, resolved once per run. */
 private typedef Vocab = {
 	final loopKinds: Array<String>;
@@ -30,6 +32,8 @@ private typedef Vocab = {
 	final parenKind: Null<String>;
 	final comparedHostKinds: Array<String>;
 	final paramKinds: Array<String>;
+	final regexKinds: Array<String>;
+	final newKind: Null<String>;
 }
 
 /** What one loop's subtree reads, names and mutates. */
@@ -64,6 +68,10 @@ private typedef Facts = {
  * text for a name held in a parameter or local and reads a character indexed off the hit is a hand word-boundary test; the
  * files whose such tests the project counts without replacing go under `nameSearchAllow`, which silences that report only.
  *
+ * Under a `patternScope` path fragment — code that reads a tool's output, a command line or source text — every regex
+ * literal or regex construction is reported, and so is a `startsWith` test for the label of a line (a literal holding a
+ * colon or a blank). The message spells the pattern, so the gate refuses a new or changed one and keeps an old one.
+ *
  * Code that scans a different alphabet (a regex source, a command template, a generated lexer) is listed under `allow` as
  * `{ "path fragment": "why" }`; a reason that names an owner is no reason. `Info`, default-off, report-only: the project's
  * lint gate refuses growth of the findings against the base.
@@ -79,6 +87,16 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 	private static inline final HASH: Int = 35;
 	private static final NAME_SEARCH_ALLOW_KEY: String = 'nameSearchAllow';
 	private static final ALLOW_KEY: String = 'allow';
+	private static final PATTERN_SCOPE_KEY: String = 'patternScope';
+
+	/** The type a regex literal constructs and a regex construction names. */
+	private static final REGEX_TYPE: String = 'EReg';
+
+	/** The call that tests the start of a text for a literal. */
+	private static final PREFIX_METHOD: String = 'startsWith';
+
+	/** The marks that make a tested prefix the label of a line, not a path or a name: a colon or a blank. */
+	private static final LABEL_MARKS: Array<String> = [':', ' ', '\t'];
 
 	/** The `.code` field of a one-character string literal, which reads a character as a number. */
 	private static final CODE_FIELD: String = 'code';
@@ -142,6 +160,8 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 		final shape: RefShape = plugin.refShape();
 		return RunScan.collect(files, plugin, (entry, tree, out) -> {
 			final nameSearchExcluded: Bool = isNameSearchExcluded(entry.file);
+			final patternScoped: Bool = isPatternScoped(entry.file);
+
 			function walk(node: QueryNode, fn: String): Void {
 				final name: String = vocab.functionKinds.contains(node.kind) ? node.name ?? fn : fn;
 				if (
@@ -155,10 +175,13 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 					final span: Null<Span> = node.span;
 					if (what != null && span != null) {
 						out.push(finding(entry.file, span, name, what));
+						if (patternScoped) for (child in node.children)
+							readPatterns(child, name, entry.file, entry.source, shape, vocab, out);
 						return;
 					}
 				} else {
-					final search: Null<String> = syntaxSearch(node, shape, vocab);
+					final search: Null<String> = syntaxSearch(node, shape, vocab)
+						?? (patternScoped ? patternRead(node, entry.source, shape, vocab) : null);
 					final span: Null<Span> = node.span;
 					if (search != null && span != null) out.push(finding(entry.file, span, name, search));
 				}
@@ -173,7 +196,7 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 	}
 
 	public function acceptedOptions(): Array<String> {
-		return [ALLOW_KEY, NAME_SEARCH_ALLOW_KEY];
+		return [ALLOW_KEY, NAME_SEARCH_ALLOW_KEY, PATTERN_SCOPE_KEY];
 	}
 
 	private function isNameSearchExcluded(file: String): Bool {
@@ -181,9 +204,32 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 		return resolve != null && AvoidDynamic.pathExcluded(file, allowedPaths(resolve(file), NAME_SEARCH_ALLOW_KEY));
 	}
 
+	/** Whether `file` lies under a `patternScope` key, where a regex and a labelled-prefix test are reported. */
+	private function isPatternScoped(file: String): Bool {
+		final resolve: Null<(String) -> LintConfig> = _resolveConfig;
+		return resolve != null && AvoidDynamic.pathExcluded(file, allowedPaths(resolve(file), PATTERN_SCOPE_KEY));
+	}
+
 	/** Whether a literal under `node`, itself an operand of a comparison, is still compared: through parentheses and a `.code` read. */
 	private static inline function passesComparison(node: QueryNode, vocab: Vocab): Bool {
 		return node.kind == vocab.parenKind || (node.kind == vocab.accessKind && node.name == CODE_FIELD);
+	}
+
+	/**
+	 * What `node` does when it reads text by a pattern of its own, as a phrase for the message, or null: a regex literal or
+	 * construction, or a `startsWith` test for the label of a line (a literal holding a colon or a blank). The phrase spells
+	 * the pattern, so a changed pattern is a new finding for the lint gate, not the old one moved.
+	 */
+	private static function patternRead(node: QueryNode, source: String, shape: RefShape, vocab: Vocab): Null<String> {
+		final first: Null<QueryNode> = node.children[0];
+		if (vocab.regexKinds.contains(node.kind)) return 'matches text against the regex `${textOf(node, source)}`';
+		if (node.kind == vocab.newKind && node.name == REGEX_TYPE)
+			return 'matches text against the regex `${node.children.map(arg -> textOf(arg, source)).join(', ')}`';
+		if (node.kind != vocab.callKind || first?.name != PREFIX_METHOD) return null;
+		final value: Null<String> = Lit.plainStringValue(node.children[node.children.length - 1], shape);
+		if (value == null) return null;
+		final prefix: String = value;
+		return LABEL_MARKS.exists(mark -> prefix.contains(mark)) ? 'tests a line for the label `$prefix`' : null;
 	}
 
 	private static function finding(file: String, span: Span, name: String, what: String): Violation {
@@ -250,6 +296,8 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 			incrementKinds: [ for (kind in [shape.postIncrKind, shape.preIncrKind]) if (kind != null) kind ],
 			parenKind: shape.parenKind,
 			paramKinds: shape.paramKinds ?? [],
+			regexKinds: [ for (kind => type in shape.execution?.literalConstructions ?? []) if (type == REGEX_TYPE) kind ],
+			newKind: shape.newExprKind,
 			comparedHostKinds: (shape.equalityKinds ?? []).concat(
 				[ for (kind in [shape.plainCasePatternKind, shape.orPatternKind]) if (kind != null) kind ]
 			)
@@ -453,6 +501,21 @@ final class HandSourceScanner extends HaxeRule implements ConfigAware implements
 	private static function isCharacterRead(node: QueryNode, vocab: Vocab): Bool {
 		final callee: Null<QueryNode> = node.children[0];
 		return node.kind == vocab.callKind && callee != null && callee.kind == vocab.accessKind && READ_METHODS.contains(callee.name ?? '');
+	}
+
+	/**
+	 * Reports every scoped pattern of the subtree `node`, inside function `fn`. A reported loop's subtree is read by this alone:
+	 * each regex or label is its own finding, so one added inside an old scanner still grows the lint multiset, while the
+	 * loop's own shapes stay one report.
+	 */
+	private static function readPatterns(
+		node: QueryNode, fn: String, file: String, source: String, shape: RefShape, vocab: Vocab, out: Array<Violation>
+	): Void {
+		final name: String = vocab.functionKinds.contains(node.kind) ? node.name ?? fn : fn;
+		final read: Null<String> = patternRead(node, source, shape, vocab);
+		final span: Null<Span> = node.span;
+		if (read != null && span != null) out.push(finding(file, span, name, read));
+		for (child in node.children) readPatterns(child, name, file, source, shape, vocab, out);
 	}
 
 }

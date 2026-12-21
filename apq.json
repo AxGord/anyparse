@@ -328,6 +328,10 @@
 				"tools/src/dev/SuiteImpact.hx": "a hand search for a name held in a variable, listed so the census counts growth only",
 				"test/testkit/ProseClaims.hx": "a hand search for a name held in a variable, listed so the census counts growth only",
 				"test/unit/grammar/haxe/HxTrailingCommaOptionsTest.hx": "a hand search for a name held in a variable, listed so the census counts growth only"
+			},
+			"patternScope": {
+				"tools/src/dev/": "developer tools read git, the suite and the tools' own output, where review found new regex and label readers",
+				"src/anyparse/query/cli/": "the CLI reads command lines and tool output, where review found new regex readers of arguments"
 			}
 		},
 		"anon-type-dup": true,

@@ -357,6 +357,147 @@ class HandSourceScannerCheckTest extends Test {
 		Assert.equals(1, CheckFixture.violations(rule, body(quoteLoop)).length);
 	}
 
+	/** Under `patternScope` a regex literal is reported, its message spelling the pattern. */
+	@:pin('control')
+	@:killer('M-HSS-REGEX-IGNORED')
+	public function testARegexLiteralInThePatternScopeIsReported(): Void {
+		final vs: Array<Violation> = CheckFixture.violations(allowing('patternScope'), body('if (~/^total: ([0-9]+)/.match(s)) k++;'));
+		Assert.equals(1, vs.length);
+		Assert.equals(Severity.Info, vs[0].severity);
+		Assert.isTrue(vs[0].message.indexOf('f matches text against the regex `~/^total: ([0-9]+)/` by hand') == 0, vs[0].message);
+	}
+
+	@:pin('control')
+	@:killer('M-HSS-REGEX-NEW-IGNORED')
+	public function testARegexConstructionInThePatternScopeIsReported(): Void {
+		final vs: Array<Violation> = CheckFixture.violations(
+			allowing('patternScope'), body("final r = new EReg('^a(b)', 'g'); if (r.match(s)) k++;")
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf("f matches text against the regex `'^a(b)', 'g'` by hand") == 0, vs[0].message);
+	}
+
+	/** The message spells the pattern, so the lint gate counts a changed regex as a new finding, not the old one moved. */
+	@:pin('control')
+	@:killer('M-HSS-REGEX-UNSPELLED')
+	public function testTwoPatternsAreTwoFindings(): Void {
+		final a: Array<Violation> = CheckFixture.violations(allowing('patternScope'), body('if (~/^a/.match(s)) k++;'));
+		final b: Array<Violation> = CheckFixture.violations(allowing('patternScope'), body('if (~/^b/.match(s)) k++;'));
+		Assert.equals(1, a.length);
+		Assert.equals(1, b.length);
+		Assert.notEquals(a[0].message, b[0].message);
+	}
+
+	/** A `startsWith` test for a literal holding a colon or a blank reads the label of a line of some tool's output. */
+	@:pin('control')
+	@:killer('M-HSS-LABEL-IGNORED')
+	public function testALabelledLinePrefixInThePatternScopeIsReported(): Void {
+		final rule: HandSourceScanner = allowing('patternScope');
+		final vs: Array<Violation> = CheckFixture.violations(rule, body("if (s.startsWith('resumed:')) k++;"));
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('f tests a line for the label `resumed:` by hand') == 0, vs[0].message);
+		Assert.equals(1, CheckFixture.violations(rule, body("if (StringTools.startsWith(s, 'auto control ')) k++;")).length);
+	}
+
+	/** A path prefix or a flag prefix holds no colon and no blank: it is no label. */
+	@:pin('control')
+	@:killer('M-HSS-LABEL-ANY-PREFIX')
+	public function testAPathOrFlagPrefixIsLeftAlone(): Void {
+		final source: String = body("if (s.startsWith('src/') || s.startsWith('--')) k++;");
+		Assert.equals(0, CheckFixture.violations(allowing('patternScope'), source).length);
+	}
+
+	/** Outside `patternScope` neither a regex nor a labelled prefix is reported. */
+	@:pin('control')
+	@:killer('M-HSS-PATTERN-SCOPE-FORCED')
+	public function testOutsideThePatternScopeAPatternIsLeftAlone(): Void {
+		final source: String = body("if (~/^total: ([0-9]+)/.match(s) || s.startsWith('resumed:')) k++;");
+		Assert.equals(0, CheckFixture.violations(new HandSourceScanner(), source).length);
+		Assert.equals(0, CheckFixture.violations(allowing('nameSearchAllow'), source).length);
+	}
+
+	/** The shapes review caught past the gate: a labelled output line, a regex over command arguments, regexes over transcript rows. */
+	@:pin('control')
+	@:killer('M-HSS-REGEX-IGNORED')
+	public function testTheReviewedShapesAreReported(): Void {
+		final rule: HandSourceScanner = allowing('patternScope');
+		final resumed: String = "final resumed = s.split('\\n').filter(line -> line.startsWith('resumed:'));";
+		final editor: String = 'final a = [s]; if (a.exists(arg -> ~/^(?:-[pn]*i|--in-place)/.match(arg))) k++;';
+		final rows: String = 'final rowRe = ~/^([ \\t]+)([A-Za-z_][A-Za-z0-9_.]*):/; final classRe = ~/^[A-Za-z_][A-Za-z0-9_.]*/;';
+		Assert.equals(1, CheckFixture.violations(rule, body(resumed)).length);
+		Assert.equals(1, CheckFixture.violations(rule, body(editor)).length);
+		Assert.equals(2, CheckFixture.violations(rule, body(rows)).length);
+	}
+
+	/** A construction of another type is no regex, and a static call on the regex type constructs none. */
+	@:pin('control')
+	@:killer('M-HSS-REGEX-NEW-ANY-TYPE')
+	@:killer('M-HSS-REGEX-NEW-ANY-KIND')
+	public function testAnotherConstructionOrAStaticRegexCallIsLeftAlone(): Void {
+		final rule: HandSourceScanner = allowing('patternScope');
+		Assert.equals(0, CheckFixture.violations(rule, body('final b = new StringBuf(); b.add(s);')).length);
+		Assert.equals(0, CheckFixture.violations(rule, body('final e = EReg.escape(s);')).length);
+	}
+
+	/** Only a `startsWith` call tests a label: another call with a label argument, or a method reference beside one, is not. */
+	@:pin('control')
+	@:killer('M-HSS-LABEL-ANY-CALL')
+	@:killer('M-HSS-LABEL-CALL-ONLY')
+	public function testAnotherCallBesideALabelIsLeftAlone(): Void {
+		final rule: HandSourceScanner = allowing('patternScope');
+		Assert.equals(0, CheckFixture.violations(rule, body('if (s.endsWith(\'total: \')) k++;')).length);
+		Assert.equals(0, CheckFixture.violations(rule, body('final pair = [s.startsWith, \'total: \'];')).length);
+	}
+
+	@:pin('control')
+	@:killer('M-HSS-PATTERN-SCOPE-UNACCEPTED')
+	public function testPatternScopeIsAnAcceptedOption(): Void {
+		Assert.isTrue(new HandSourceScanner().acceptedOptions().contains('patternScope'));
+	}
+
+	/** The options argument is part of the pattern: a flags-only edit is a new message, an unchanged construction the same one. */
+	@:pin('control')
+	@:killer('M-HSS-REGEX-NEW-OPTIONS-UNSPELLED')
+	public function testAConstructionsOptionsAreSpelled(): Void {
+		final rule: HandSourceScanner = allowing('patternScope');
+		final before: Array<Violation> = CheckFixture.violations(rule, body('final r = new EReg(\'^a\', \'g\');'));
+		final same: Array<Violation> = CheckFixture.violations(rule, body('final r = new EReg(\'^a\', \'g\');'));
+		final flags: Array<Violation> = CheckFixture.violations(rule, body('final r = new EReg(\'^a\', \'i\');'));
+		Assert.equals(before[0].message, same[0].message);
+		Assert.notEquals(before[0].message, flags[0].message);
+	}
+
+	/** A regex or a label added inside a reported scanner loop is a finding of its own; the loop stays one report. */
+	@:pin('control')
+	@:killer('M-HSS-PATTERNS-UNDER-LOOP-UNREAD')
+	@:killer('M-HSS-PATTERNS-UNDER-LOOP-UNSCOPED')
+	public function testAPatternInsideAReportedLoopIsItsOwnFinding(): Void {
+		final rule: HandSourceScanner = allowing('patternScope');
+		final head: String = 'var i = 0; while (i < s.length) { final c = s.charCodeAt(i); if (c == 34) return i; if (c == 92) i++; ';
+		final before: Array<Violation> = CheckFixture.violations(rule, body('${head}i++; }'));
+		final after: Array<Violation> = CheckFixture.violations(
+			rule, body('${head}if (~/^total:/.match(s) || s.startsWith(\'resumed:\')) k++; i++; }')
+		);
+		final messages: String = after.map(v -> v.message).join('\n');
+		Assert.equals(1, before.length);
+		Assert.equals(3, after.length);
+		Assert.equals(before[0].message, after[0].message);
+		Assert.isTrue(messages.indexOf('the regex `~/^total:/`') != -1, messages);
+		Assert.isTrue(messages.indexOf('the label `resumed:`') != -1, messages);
+		Assert.equals(1, CheckFixture.violations(new HandSourceScanner(), body('${head}if (~/^total:/.match(s)) k++; i++; }')).length);
+	}
+
+	/** A pattern in a local function inside a reported loop is filed under that function, as everywhere else. */
+	@:pin('control')
+	@:killer('M-HSS-PATTERNS-UNDER-LOOP-FN-NAME')
+	public function testAPatternInsideAReportedLoopNamesItsFunction(): Void {
+		final loop: String = 'var i = 0; while (i < s.length) { final c = s.charCodeAt(i); if (c == 34) return i; if (c == 92) i++; '
+			+ 'function g() return ~/^total:/.match(s); i++; }';
+		final vs: Array<Violation> = CheckFixture.violations(allowing('patternScope'), body(loop));
+		Assert.equals(2, vs.length);
+		Assert.isTrue(vs[1].message.indexOf('g matches text against the regex `~/^total:/`') == 0, vs[1].message);
+	}
+
 	private function body(statements: String): String {
 		return 'class C {\n\tfunction f(s:String, n:Int):Int {\n\t\tvar k = 0;\n\t\t$statements\n\t\treturn k;\n\t}\n}';
 	}
