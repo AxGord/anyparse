@@ -127,7 +127,7 @@ using StringTools;
 		for (command in [
 			'hxq patch a.hx --write',
 			'cd x && apq fmt src --write',
-			'HXQ_BIN=/t/bin/apq.js hxq fmt a.hx',
+			'APQ_BIN=/t/bin/apq.js hxq fmt a.hx',
 			'node /t/bin/apq.js patch a.hx',
 			'/t/bin/hxq fmt a.hx',
 			'rtk hxq fmt a.hx',
@@ -136,7 +136,7 @@ using StringTools;
 		for (command in [
 			'cat /t/gate.log',
 			'tail -30 /t/probe.log',
-			'HXQ_BIN=/t/bin/apq.js cat /t/gate.log',
+			'APQ_BIN=/t/bin/apq.js cat /t/gate.log',
 			'grep wrote /t/hxq-run.log',
 			'cat /t/gate.log | grep hxq',
 			'echo apq; tail /t/log'

@@ -228,8 +228,8 @@ import sys.FileSystem;
 	 * Whether `streamProgress` may write — the decision, separated from the
 	 * process so it can be stated as a table instead of observed as a side effect.
 	 *
-	 * `HXQ_PROGRESS` decides when it is set to anything but the empty string
-	 * (`0` off, anything else on); the older `HXQ_NO_PROGRESS` still forces it
+	 * `APQ_PROGRESS` decides when it is set to anything but the empty string
+	 * (`0` off, anything else on); the older `APQ_NO_PROGRESS` still forces it
 	 * off; with neither set the answer is whether stderr is a terminal.
 	 *
 	 * The TTY default is the point. The progress line was written for a human
@@ -263,8 +263,8 @@ import sys.FileSystem;
 		// saved-null env var writes exactly that (`Sys.putEnv(k, saved ?? '')`), and the two
 		// must agree or a test restoring one of them silently disables the heartbeat for the
 		// rest of the process.
-		final noProgress: Null<String> = Sys.getEnv('HXQ_NO_PROGRESS');
-		if (!progressEnabled(Sys.getEnv('HXQ_PROGRESS'), noProgress != null && noProgress != '', stderrIsTty())) return;
+		final noProgress: Null<String> = Sys.getEnv('APQ_NO_PROGRESS');
+		if (!progressEnabled(Sys.getEnv('APQ_PROGRESS'), noProgress != null && noProgress != '', stderrIsTty())) return;
 		#end
 		if (done % PROGRESS_INTERVAL == 0 || done == total) CliIo.stderr('apq $cmd: scanned $done/$total files…\n');
 	}

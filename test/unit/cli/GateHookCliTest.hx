@@ -581,20 +581,20 @@ final class GateHookCliTest extends Test {
 					Assert.equals('SubagentStart', JValueTools.stringAt(hook(probe(plain)), 'hookEventName'));
 
 					Sys.putEnv('PATH', bin);
-					final oldRebuild: Null<String> = Sys.getEnv('HXQ_AUTO_REBUILD');
-					final oldQuiet: Null<String> = Sys.getEnv('HXQ_QUIET');
+					final oldRebuild: Null<String> = Sys.getEnv('APQ_AUTO_REBUILD');
+					final oldQuiet: Null<String> = Sys.getEnv('APQ_QUIET');
 					CliFixture.always(() -> {
-						Sys.putEnv('HXQ_AUTO_REBUILD', oldRebuild);
-						Sys.putEnv('HXQ_QUIET', oldQuiet);
+						Sys.putEnv('APQ_AUTO_REBUILD', oldRebuild);
+						Sys.putEnv('APQ_QUIET', oldQuiet);
 					}, () -> {
-						Sys.putEnv('HXQ_AUTO_REBUILD', '1');
-						Sys.putEnv('HXQ_QUIET', '0');
-						File.saveContent(executable, "#!/bin/sh\n[ \"$HXQ_AUTO_REBUILD\" = 0 ] && [ \"$HXQ_QUIET\" = 1 ]\n");
+						Sys.putEnv('APQ_AUTO_REBUILD', '1');
+						Sys.putEnv('APQ_QUIET', '0');
+						File.saveContent(executable, "#!/bin/sh\n[ \"$APQ_AUTO_REBUILD\" = 0 ] && [ \"$APQ_QUIET\" = 1 ]\n");
 						Assert.equals('SubagentStart', JValueTools.stringAt(hook(probe(root)), 'hookEventName'));
 
 						File.saveContent(
 							executable,
-							'#!/bin/sh\nif [ "$$1" = ast ]; then [ "$$HXQ_AUTO_REBUILD" = 1 ] && [ "$$HXQ_QUIET" = 0 ] '
+							'#!/bin/sh\nif [ "$$1" = ast ]; then [ "$$APQ_AUTO_REBUILD" = 1 ] && [ "$$APQ_QUIET" = 0 ] '
 							+ "|| exit 1; printf 'parse error\\n' >&2; exit 1; fi\n"
 						);
 						final request: String = JsonNative.stringify(

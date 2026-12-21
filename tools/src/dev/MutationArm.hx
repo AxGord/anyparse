@@ -527,21 +527,21 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 
 	/**
 	 * The engine that renders the cuts and the runner whose registry names the pins, both of the UNMUTATED tree:
-	 * `HXQ_BIN` (a worker's private build, `test.js` beside it) or the tree's own `bin/`. Null, said on stderr, when
+	 * `APQ_BIN` (a worker's private build, `test.js` beside it) or the tree's own `bin/`. Null, said on stderr, when
 	 * either is missing.
 	 */
 	public static function binaries(repo: String): Null<ArmBinaries> {
-		final pinned: Null<String> = Sys.getEnv('HXQ_BIN');
+		final pinned: Null<String> = Sys.getEnv('APQ_BIN');
 		if (pinned != null && pinned != '' && !FileSystem.exists(pinned)) {
-			say(['HXQ_BIN=$pinned not found']);
+			say(['APQ_BIN=$pinned not found']);
 			return null;
 		}
 		final apq: String = pinned != null && pinned != '' ? FileSystem.fullPath(pinned) : Path.join([repo, 'bin/apq.js']);
 		final bins: ArmBinaries = { apq: apq, test: Path.join([Path.directory(apq), 'test.js']) };
 		for (binary in [bins.apq, bins.test]) if (!FileSystem.exists(binary)) {
 			say([
-				'$binary missing — build it first (haxe bin/apq-js.hxml && haxe test-js.hxml), or point HXQ_BIN at a private engine '
-				+ '(node bin/dev.js worker-build <dir> && export HXQ_BIN=<dir>/apq.js — test.js must sit beside it)'
+				'$binary missing — build it first (haxe bin/apq-js.hxml && haxe test-js.hxml), or point APQ_BIN at a private engine '
+				+ '(node bin/dev.js worker-build <dir> && export APQ_BIN=<dir>/apq.js — test.js must sit beside it)'
 			]);
 			return null;
 		}
@@ -579,7 +579,7 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 		final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet $gen ${job.base}').run();
 		if (!added.ok) return refuse(['scratch worktree failed: ${MutationSlot.oneLine(added.err + added.failure)}']);
 		// the private engine renders the cuts, through every `hxq` this run starts
-		Sys.putEnv('HXQ_BIN', job.apq);
+		Sys.putEnv('APQ_BIN', job.apq);
 		Sys.putEnv('APQ_NO_CONFIG_WARN', '1');
 		final cores: Int = PoolLease.threads() ?? js.node.Os.cpus().length;
 		final cuts: Map<String, ArmCut> = cuts(ArmRegistry.merged(job.registry), job.names, job.registry);

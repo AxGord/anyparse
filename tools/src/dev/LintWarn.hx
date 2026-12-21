@@ -21,9 +21,9 @@ typedef Target = { var root: String; var engine: String; }
  * and, after an hxq op that WROTE, lints what it wrote and answers the findings THIS edit added (`apq lint --baseline`
  * against a per-session, per-file-set snapshot) as the hook's `additionalContext`. It shows, never fixes, never blocks,
  * and stays silent whenever it cannot tell which tree the op wrote into or that tree has no engine of its own — a nudge
- * from another tree's engine is the phantom-findings hazard `HXQ_BIN` exists to avoid. The tree an op
+ * from another tree's engine is the phantom-findings hazard `APQ_BIN` exists to avoid. The tree an op
  * wrote into is read off EVIDENCE in the command and its output (an absolute path under a registered
- * worktree, or a pinned `HXQ_BIN=`), never off the payload's `cwd`, which is the session's.
+ * worktree, or a pinned `APQ_BIN=`), never off the payload's `cwd`, which is the session's.
  */
 @:nullSafety(Strict) final class LintWarn {
 
@@ -129,7 +129,7 @@ typedef Target = { var root: String; var engine: String; }
 
 	/**
 	 * The tree the op wrote into and the engine to lint it with, from the evidence in its command line `tokens`: an absolute
-	 * path under a registered worktree, else the tree of a pinned `HXQ_BIN=`, else the session's `cwd`, else `project`.
+	 * path under a registered worktree, else the tree of a pinned `APQ_BIN=`, else the session's `cwd`, else `project`.
 	 * Null when the evidence points where this hook cannot see, or the tree has no engine of its own.
 	 */
 	private static function target(tokens: Array<String>, cwd: String, project: String): Null<Target> {
@@ -138,8 +138,8 @@ typedef Target = { var root: String; var engine: String; }
 		var pinned: Null<String> = null;
 		for (raw in tokens) {
 			final token: String = unquoted(raw);
-			if (token.startsWith('HXQ_BIN=/'))
-				pinned = token.substr('HXQ_BIN='.length)
+			if (token.startsWith('APQ_BIN=/'))
+				pinned = token.substr('APQ_BIN='.length)
 			else if (token.startsWith('/') && tree == null)
 				tree = treeOf(trees, beforeLine(token));
 		}

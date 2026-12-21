@@ -552,7 +552,7 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
 			if (!built.ok) return NotRun('worker-build — ${GateTree.quote(built)}');
 			final run: Result = cmd('node $dev mutation-arm $names --fast ${jobsOf(gate)} --repo $checkout')
 				.at(checkout)
-				.env('HXQ_BIN', '$checkout/bin/apq.js')
+				.env('APQ_BIN', '$checkout/bin/apq.js')
 				.env(MutationSlot.PROGRESS_VAR, progressOf(gate))
 				.env(MutationSlot.FAIL_LOGS_VAR, failLogs(gate))
 				.run();

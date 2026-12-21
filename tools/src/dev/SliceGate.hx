@@ -378,7 +378,7 @@ typedef GateDemand = {
 				BranchWatch.watchBranch(
 					Command.of(['node', self, 'slice-gate'].concat(branchArgs(_gate.options, rows, threads)))
 						.at(_gate.tree)
-						.env('HXQ_BIN', _gate.apq()),
+						.env('APQ_BIN', _gate.apq()),
 					rows, branchProgress(rows)
 				),
 				branchReport(rows)
@@ -662,7 +662,7 @@ typedef GateDemand = {
 	/** The lines of every registry `bin/test.js` lists, all listed at once. */
 	private function listings(): Map<String, Array<String>> {
 		final runs: Array<Result> = Pool.of(LISTINGS.length)
-			.map(LISTINGS, name -> cmd('node bin/test.js --list-$name').at(_gate.tree).env('HXQ_BIN', _gate.apq()));
+			.map(LISTINGS, name -> cmd('node bin/test.js --list-$name').at(_gate.tree).env('APQ_BIN', _gate.apq()));
 		return [ for (i => name in LISTINGS) name => runs[i].check().lines() ];
 	}
 

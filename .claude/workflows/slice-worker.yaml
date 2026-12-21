@@ -39,7 +39,7 @@ states:
       Reuse first (one question — one component): before any code, name in one line the question your
       change answers and find who already answers it (`hxq callers`/`uses`/`refs`, docs/architecture.md,
       the central components: typing and names → `anyparse.query.TypingService`).
-      The worktree has no engine before `isolate`: every `hxq` in this step runs as `HXQ_BIN={{project_root}}/bin/apq.js hxq …`, main's engine, reading only (a failure while main lands: run it again); never `worker-build` here.
+      The worktree has no engine before `isolate`: every `hxq` in this step runs as `APQ_BIN={{project_root}}/bin/apq.js hxq …`, main's engine, reading only (a failure while main lands: run it again); never `worker-build` here.
       First ask the tree: `hxq owner "<the question in plain words>" src` — read the top 10, and ask again in a
       second phrasing (ranking is word-based, a paraphrase can miss); `hxq owner --list src` prints every
       question a doc says its type is the one answer to. A hit that answers it is your owner.
@@ -55,7 +55,7 @@ states:
       files, sifting many hits) — hand it to a RECON agent and keep only its answer: Agent, model sonnet,
       effort medium (haiku/low when it only extracts named declarations), prompt =
       your questions + "answer with hxq (owner/mentions/callers/show --select/ast) in this worktree
-      {{context.cwd}}, HXQ_BIN={{project_root}}/bin/apq.js; read-only; reply ≤ 60 lines: each fact with
+      {{context.cwd}}, APQ_BIN={{project_root}}/bin/apq.js; read-only; reply ≤ 60 lines: each fact with
       file:line, signatures and the few lines that matter, no file dumps". The call returns at once and it runs in the background: end your turn, no Monitor, no sleep, no poll; its hand-back wakes you, and a timer you leave running wakes you again after your run has ended. A gap in its answer → ask it again
       (SendMessage), do not go reading yourself. You read only the declarations you will edit.
 
@@ -372,7 +372,7 @@ states:
       1. Run the symptom your line describes (the real command, not a search of the source) and record it: `{ echo '$ <the command>'; <the command>; } >
          {{context.cwd}}-logs/repro.txt 2>&1`, the first line the command, then its output.
       2. Write a test that FAILS on this tree and holds the symptom by executing the behaviour the line names (a test that only reads source text reproduces a guess at the cause, not the symptom): a new `test/unit/<pkg>/<Name>Test.hx`, one test class, created with
-         `hxq new <path> --raw - --write` (load the skills `hxq` and `hxq-write`; `HXQ_BIN={{project_root}}/bin/apq.js`).
+         `hxq new <path> --raw - --write` (load the skills `hxq` and `hxq-write`; `APQ_BIN={{project_root}}/bin/apq.js`).
          Plain asserts now: its pin and arm come in `implement`, and the test stays in your slice commit. Touch nothing under src/ or tools/src/ here; the check refuses a difference from the base. Never
          `git stash`, push, or a build of the main tree.
       3. ONE `transition` `check` with `set: {repro_test: <its fully-qualified class (`unit.<pkg>.<Name>Test`, the APQ_TEST filter; one class, no comma)>}`.
@@ -451,7 +451,7 @@ states:
         *) echo "REFUSED: repro_arm_mode is apply or run (got '$REPRO_ARM_MODE')"; exit 13;;
       esac
       [ -z "$(find tools/src -name '*.hx' -newer bin/dev.js -print -quit)" ] || haxe tools/dev.hxml > "$logs/dev-rebuild.log" 2>&1 || { echo "REFUSED: bin/dev.js is stale and its rebuild failed — $logs/dev-rebuild.log"; exit 14; }
-      unset HXQ_BIN
+      unset APQ_BIN
       node bin/dev.js mutation-arm $names $flag --repo "$tree" > "$logs/arm.log" 2>&1; rc=$?
       rows=$(grep -E '^[A-Z][A-Z-]+ +[A-Za-z0-9._-]+ ' "$logs/arm.log" | grep -vE '^(KILLED|APPLIES|HUNG) ' | cut -c1-200)
       { echo "\$ node bin/dev.js mutation-arm $names $flag   (engine-run on the base $(git rev-parse --short "$base"))"; grep -E '^([A-Z][A-Z-]+ +[A-Za-z0-9._-]+ |[0-9]+ (tracks|arms):)' "$logs/arm.log" | cut -c1-200; } > "$f"
@@ -493,12 +493,12 @@ states:
       Every behaviour your report will claim ("X now does Y", "Z no longer happens") is held by a test or a gate
       row — a claim only a reader can check is a missing test.
 
-      - Every shell call: `cd {{context.cwd}} && export HXQ_BIN={{context.cwd}}/bin/apq.js && …`; absolute paths
+      - Every shell call: `cd {{context.cwd}} && export APQ_BIN={{context.cwd}}/bin/apq.js && …`; absolute paths
         for every write; logs into {{context.cwd}}-logs/, never inside the worktree.
       - .hx: load the `hxq` and `hxq-write` skills; read `hxq show --select`, edit `hxq patch … --write --fix`, create `hxq new`.
         Never Edit/Write on .hx (reads: READ RIGHT, in `orient`). A mechanical finding → `--fix`, never by hand; a false positive
         of a check is a tool defect, not a code churn. After a src/ change rebuild BOTH:
-        `haxe bin/apq-js.hxml && haxe test-js.hxml`. Never HXQ_QUIET=1.
+        `haxe bin/apq-js.hxml && haxe test-js.hxml`. Never APQ_QUIET=1.
       - Edit loop: `hxq lint <files> --all --no-oracle`; tests ONLY through the `check` step below — never
         `node bin/test.js` by hand (its log is not yours to read).
       - Tokens (every call's output is re-read on each later turn): a `transition` reply IS the next prompt —
@@ -593,7 +593,7 @@ states:
       if [ -f bin/apq.js ]; then
         base=$(git merge-base HEAD main)
         echo "--- lint findings new against the base (dev lint-new: the gate's lint row without the oracle, info included); full: $logs/lint-new.txt"
-        HXQ_BIN="$tree/bin/apq.js" node "$WF_PROJECT_ROOT/bin/dev.js" lint-new "$base" --tree "$tree" --logs "$logs/lint-new" --no-oracle > "$logs/lint-new.txt" 2>&1
+        APQ_BIN="$tree/bin/apq.js" node "$WF_PROJECT_ROOT/bin/dev.js" lint-new "$base" --tree "$tree" --logs "$logs/lint-new" --no-oracle > "$logs/lint-new.txt" 2>&1
         tail -16 "$logs/lint-new.txt"
       fi
       exit $rc
@@ -695,7 +695,7 @@ states:
       base=$(git merge-base HEAD main); n=$(git rev-list --count "$base..HEAD")
       [ "$n" -le 1 ] || { echo "refused: $n commits on the base — the slice is ONE commit"; exit 2; }
       [ -f "$tree/bin/apq.js" ] || haxe bin/apq-js.hxml > "$logs/apq-build.log" 2>&1 || { echo "bin/apq.js build failed — $logs/apq-build.log"; tail -8 "$logs/apq-build.log"; exit 3; }
-      export HXQ_BIN="$tree/bin/apq.js"
+      export APQ_BIN="$tree/bin/apq.js"
       git add -A; before=$(git write-tree)
       files=$( { git diff --name-only --cached "$base" -- '*.hx'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
       if [ -n "$files" ]; then

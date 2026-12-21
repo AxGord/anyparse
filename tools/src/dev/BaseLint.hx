@@ -85,14 +85,13 @@ using StringTools;
 
 	/**
 	 * The lint of the whole tree `dir` by `engine` with the oracle, its standard error in `errLog`: through the shim of `dir`, so
-	 * the base is linted the way its own `hxq` lints it.
+	 * the base is linted the way its own `hxq` lints it, with the engine and the node flags under the names that shim reads.
 	 */
 	public static function command(dir: String, engine: String, errLog: String): Command {
-		return LintHeap.spawn(
-			GateTree.logged(['sh', Path.join([dir, 'bin/hxq'])].concat(GateLint.lintArgs(GateTree.TREE_SCOPE, true)), errLog)
-				.at(dir)
-				.env(GateTree.ENGINE_VAR, engine)
-		);
+		final renamed: Bool = LauncherEnv.renamed(dir);
+		final argv: Array<String> = ['sh', Path.join([dir, 'bin/hxq'])].concat(GateLint.lintArgs(GateTree.TREE_SCOPE, true));
+		final lint: Command = GateTree.logged(argv, errLog).at(dir);
+		return LintHeap.spawn(LauncherEnv.pin(lint, GateTree.ENGINE_VAR, engine, renamed), renamed);
 	}
 
 	/**

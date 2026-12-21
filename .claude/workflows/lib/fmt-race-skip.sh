@@ -26,7 +26,7 @@ esac
 now=$(own_patch)
 [ "$now" = "$PID" ] || { echo "fmt-race skip: the slice's own diff changed since the review (patch-id $PID -> ${now:-none}): review"; exit 10; }
 set -f
-out=$(HXQ_BIN="${HXQ_BIN:-$WT/bin/apq.js}" hxq changed "$base..HEAD" $FILES 2>&1) || { echo "fmt-race skip: hxq changed exited $?: $out: review"; exit 10; }
+out=$(APQ_BIN="${APQ_BIN:-$WT/bin/apq.js}" hxq changed "$base..HEAD" $FILES 2>&1) || { echo "fmt-race skip: hxq changed exited $?: $out: review"; exit 10; }
 set +f
 n=0; bad=""
 for f in $FILES; do

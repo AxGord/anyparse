@@ -54,7 +54,7 @@ import unit.cli.CliFixture;
 			].join('\n'));
 			final env: Map<String, Null<String>> = [
 				'TMPDIR' => scratch,
-				'HXQ_BIN' => Sys.getEnv('HXQ_BIN') ?? Path.join([source, 'bin/apq.js']),
+				'APQ_BIN' => Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']),
 				'APQ_NO_CONFIG_WARN' => '1',
 				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
 				'APQ_MUTATION_NO_SERVER' => '1',

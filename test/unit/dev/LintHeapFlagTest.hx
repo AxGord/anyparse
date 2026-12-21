@@ -19,7 +19,7 @@ import sys.io.File;
 @:nullSafety(Strict) @:access(dev.GateLint) @:access(dev.BaseLint) final class LintHeapFlagTest extends Test {
 
 	/** The stand-in engine of a site test: on `--all` it prints the node flags its environment carries, as one JSON string. */
-	private static final STUB: String = 'case "$$*" in *--all*) printf \'["%s"]\' "$$HXQ_NODE_FLAGS";; *) printf \'[]\';; esac\n';
+	private static final STUB: String = 'case "$$*" in *--all*) printf \'["%s"]\' "$$APQ_NODE_FLAGS";; *) printf \'[]\';; esac\n';
 
 	/** The fatal line node writes when it runs out of heap. */
 	private static final HEAP_TEXT: String = 'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory';

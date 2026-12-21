@@ -2003,7 +2003,7 @@
 			"name": "M-GATE-HOOK-PROBE-ENV",
 			"type": "anyparse.query.cli.command.GateHookCommand",
 			"method": "runProbe",
-			"find": "env.set('HXQ_AUTO_REBUILD', '0');",
+			"find": "env.set('APQ_AUTO_REBUILD', '0');",
 			"replace": "{}",
 			"note": "The availability probe disables automatic rebuild in its child."
 		},
@@ -2035,7 +2035,7 @@
 			"name": "M-GATE-HOOK-QUIET-PROBE",
 			"type": "anyparse.query.cli.command.GateHookCommand",
 			"method": "runProbe",
-			"find": "env.set('HXQ_QUIET', '1');",
+			"find": "env.set('APQ_QUIET', '1');",
 			"replace": "{}",
 			"note": "The availability child suppresses stale-source launcher diagnostics."
 		},

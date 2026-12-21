@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # `apq` — the launcher of the anyparse query engine. Finds the engine
-# `bin/apq.js` (or the one HXQ_BIN pins), rebuilds a stale one, and runs it
+# `bin/apq.js` (or the one APQ_BIN pins), rebuilds a stale one, and runs it
 # through the code-cache launcher. It names no language: the engine takes
 # `--lang`, or reads it off the file arguments' extensions (the grammar
 # registry, `CliArgs.grammars`) or off a document on stdin. `hxq` is the
@@ -23,16 +23,50 @@
 # tree itself (the directory holding this bin/). From any other cwd (the client
 # tree, /tmp, ...) a stale shared engine RUNS, with a one-line stderr warning,
 # and is never rebuilt: a bare call elsewhere used to truncate the artifact
-# other processes were executing. HXQ_SHARED_REBUILD=0 turns the shared
+# other processes were executing. APQ_SHARED_REBUILD=0 turns the shared
 # rebuild off everywhere (warning instead). A worktree's OWN engine (its
 # bin/apq.js) is private and still auto-rebuilds. See the stale-build block
-# below for HXQ_QUIET / HXQ_AUTO_REBUILD.
+# below for APQ_QUIET / APQ_AUTO_REBUILD.
 #
 # Usage: apq <subcommand> [options] <file>
 
 set -e
 
-# HXQ_BIN — explicit engine override, for parallel workers. Checked
+# The user, 2026-10-28, moved every knob of this launcher from the HXQ_ prefix
+# to APQ_ with no alias kept. A retired name still set is never silent: the
+# call warns and names its replacement. Until the stub that retires `hxq`
+# lands, the launcher still takes a retired name whose APQ_ spelling is unset,
+# because the tools of a tree from before the rename pin the engine and its
+# heap through these names when they drive this tree's launcher; the engine
+# refuses the names it reads itself (`anyparse.query.cli.RetiredEnv`).
+retired() {
+    echo "apq: warning: $1 is retired; set APQ_${1#HXQ_} instead" >&2
+}
+if [ -n "${HXQ_BIN+set}" ]; then retired HXQ_BIN; [ -n "${APQ_BIN+set}" ] || APQ_BIN=$HXQ_BIN; fi
+if [ -n "${HXQ_QUIET+set}" ]; then retired HXQ_QUIET; [ -n "${APQ_QUIET+set}" ] || APQ_QUIET=$HXQ_QUIET; fi
+if [ -n "${HXQ_AUTO_REBUILD+set}" ]; then retired HXQ_AUTO_REBUILD; [ -n "${APQ_AUTO_REBUILD+set}" ] || APQ_AUTO_REBUILD=$HXQ_AUTO_REBUILD; fi
+if [ -n "${HXQ_SHARED_REBUILD+set}" ]; then retired HXQ_SHARED_REBUILD; [ -n "${APQ_SHARED_REBUILD+set}" ] || APQ_SHARED_REBUILD=$HXQ_SHARED_REBUILD; fi
+if [ -n "${HXQ_NODE_FLAGS+set}" ]; then retired HXQ_NODE_FLAGS; [ -n "${APQ_NODE_FLAGS+set}" ] || APQ_NODE_FLAGS=$HXQ_NODE_FLAGS; fi
+if [ -n "${HXQ_CODE_CACHE+set}" ]; then retired HXQ_CODE_CACHE; [ -n "${APQ_CODE_CACHE+set}" ] || APQ_CODE_CACHE=$HXQ_CODE_CACHE; fi
+
+# Node flags. A 64 MB young generation (V8's default is 16 MB) collects less
+# often and promotes fewer short-lived objects (less time on `lint --all` and
+# `lint --fix` for a little more RSS). APQ_NODE_FLAGS replaces the default;
+# set it empty to run node with none.
+node_flags="${APQ_NODE_FLAGS---max-semi-space-size=64}"
+
+# `apq --node-flags` — the flags a call runs node with, one per line, split as
+# the `exec` lines below split them. A tool that spawns the engine itself
+# (dev parity, dev probe) asks here, so it runs node as a call through this
+# script does, APQ_NODE_FLAGS included.
+if [ "${1:-}" = "--node-flags" ]; then
+    for flag in $node_flags; do
+        echo "$flag"
+    done
+    exit 0
+fi
+
+# APQ_BIN — explicit engine override, for parallel workers. Checked
 # FIRST, before any path resolution: it depends on none of it, so an
 # override skips the symlink walk and the `git rev-parse` probe below
 # entirely, and works even where the shared bin/ holds no build at all
@@ -41,23 +75,23 @@ set -e
 # Several agents working the same repo at once all rebuild and run the
 # ONE shared bin/apq.js: each build truncates the artifact the others are
 # executing, so in practice only one agent can work at a time. With
-# HXQ_BIN each agent builds a private engine into its own workdir
+# APQ_BIN each agent builds a private engine into its own workdir
 # (`node bin/dev.js worker-build <workdir>`) and drives every subcommand —
 # probes AND mutation ops — through it, so nobody rebuilds or races over
 # the shared binary.
 #
 # The caller owns its private build, so the stale check below is skipped
-# (HXQ_QUIET=1): the worker rebuilds when it decides to, and a private
+# (APQ_QUIET=1): the worker rebuilds when it decides to, and a private
 # engine is a deliberate snapshot. The trade-off is that the snapshot
 # goes stale the moment another agent lands a src/ change — rebuild
 # before trusting a probe.
-if [ -n "${HXQ_BIN:-}" ]; then
-    if [ ! -f "$HXQ_BIN" ]; then
-        echo "apq: HXQ_BIN=$HXQ_BIN not found" >&2
+if [ -n "${APQ_BIN:-}" ]; then
+    if [ ! -f "$APQ_BIN" ]; then
+        echo "apq: APQ_BIN=$APQ_BIN not found" >&2
         exit 1
     fi
-    binary="$HXQ_BIN"
-    HXQ_QUIET=1
+    binary="$APQ_BIN"
+    APQ_QUIET=1
 else
     # Resolve this script's real path, following symlinks (POSIX
     # `readlink`, no `-f` — portable BSD/macOS + Linux). Without this,
@@ -98,7 +132,7 @@ else
     # back to the shared one: the stale check below compares the shared
     # binary with the MAIN src/, so the fallback rebuilt bin/apq.js under
     # every process running it (twice in one night, from agents that forgot
-    # HXQ_BIN). Such a caller wants its own build anyway — the worktree's
+    # APQ_BIN). Such a caller wants its own build anyway — the worktree's
     # src/ is what it edits — so refuse and say how to get one.
     if [ -n "$wt_top" ] && [ "$wt_top/bin" != "$here" ]; then
         wt_common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
@@ -106,7 +140,7 @@ else
         if [ -n "$wt_common" ] && [ "$wt_common" = "$here_common" ]; then
             echo "apq: $wt_top is a worktree of $(cd -P "$here/.." && pwd) with no engine of its own;" >&2
             echo "apq: refusing to run (and possibly rebuild) the shared $here/apq.js from here." >&2
-            echo "apq: build a private one (node bin/dev.js worker-build <dir>) and set HXQ_BIN=<dir>/apq.js." >&2
+            echo "apq: build a private one (node bin/dev.js worker-build <dir>) and set APQ_BIN=<dir>/apq.js." >&2
             exit 1
         fi
     fi
@@ -127,37 +161,37 @@ fi
 # outside the source tree).
 #
 # UX (default = auto-rebuild):
-#   HXQ_QUIET=1         — skip the stale check entirely (no rebuild,
+#   APQ_QUIET=1         — skip the stale check entirely (no rebuild,
 #                         no warning). Takes precedence over the other
 #                         envs. Use when the harness is doing its own
 #                         build management.
-#   HXQ_AUTO_REBUILD=0  — opt OUT of auto-rebuild and fall back to the
+#   APQ_AUTO_REBUILD=0  — opt OUT of auto-rebuild and fall back to the
 #                         legacy warn-once-per-mtime mode. Useful when
 #                         interactive feedback on the build itself is
 #                         desired (`haxe bin/apq-js.hxml` separately).
-#   HXQ_SHARED_REBUILD=0 — never rebuild the SHARED engine, from any cwd
+#   APQ_SHARED_REBUILD=0 — never rebuild the SHARED engine, from any cwd
 #                         (the main tree included); warn and run it.
 #   Otherwise: auto-rebuild runs the appropriate `haxe bin/<hxml>` and
 #   aborts on build failure. Stale results are silent regressions —
 #   defaulting to auto-rebuild keeps query output truthful without
 #   manual rebuilds between grammar edits.
-# `here` is set only on the shared-engine path above; an HXQ_BIN override
-# sets HXQ_QUIET=1, so this whole block is skipped in that case.
+# `here` is set only on the shared-engine path above; an APQ_BIN override
+# sets APQ_QUIET=1, so this whole block is skipped in that case.
 src_root="${here:-}/../src"
-if [ "${HXQ_QUIET:-}" != "1" ] && [ -d "$src_root" ]; then
+if [ "${APQ_QUIET:-}" != "1" ] && [ -d "$src_root" ]; then
     stale=$(find "$src_root" -name '*.hx' -newer "$binary" -print -quit 2>/dev/null || true)
     if [ -n "$stale" ]; then
         bin_name="bin/apq.js"
         hxml_path="$here/apq-js.hxml"
         hxml_name="bin/apq-js.hxml"
-        # Shared engine, caller outside the main tree (or HXQ_SHARED_REBUILD=0):
+        # Shared engine, caller outside the main tree (or APQ_SHARED_REBUILD=0):
         # never rebuild it, run it and say so. A private worktree engine
         # ($here != $shared_here) keeps the normal behaviour.
         shared_rebuild=1
         if [ "$here" = "$shared_here" ]; then
-            if [ "${HXQ_SHARED_REBUILD:-1}" = "0" ]; then
+            if [ "${APQ_SHARED_REBUILD:-1}" = "0" ]; then
                 shared_rebuild=0
-                why="HXQ_SHARED_REBUILD=0"
+                why="APQ_SHARED_REBUILD=0"
             else
                 main_top=$(cd -P "$here/.." && pwd)
                 if [ -z "$wt_top" ] || [ "$(cd -P "$wt_top" && pwd)" != "$main_top" ]; then
@@ -167,22 +201,22 @@ if [ "${HXQ_QUIET:-}" != "1" ] && [ -d "$src_root" ]; then
             fi
         fi
         if [ "$shared_rebuild" = "0" ]; then
-            echo "apq: warning: src/ newer than shared $bin_name ($why): NOT rebuilding, running the STALE engine. Rebuild in $(cd -P "$here/.." && pwd) (\`haxe $hxml_name\`) or pin a private engine with HXQ_BIN." >&2
-        elif [ "${HXQ_AUTO_REBUILD:-1}" != "0" ]; then
+            echo "apq: warning: src/ newer than shared $bin_name ($why): NOT rebuilding, running the STALE engine. Rebuild in $(cd -P "$here/.." && pwd) (\`haxe $hxml_name\`) or pin a private engine with APQ_BIN." >&2
+        elif [ "${APQ_AUTO_REBUILD:-1}" != "0" ]; then
             # Rebuild in-process (DEFAULT). On failure print the build's
             # stderr and bail — running a stale binary after a failed
             # rebuild would be misleading.
             echo "apq: src/ newer than $bin_name; auto-rebuilding ($hxml_name)..." >&2
             echo "apq: (~11s. A CHAIN of edits pays it PER OP, because a mutation op writes src/ itself." >&2
-            echo "apq:  For a multi-step edit run the intermediate ops with HXQ_AUTO_REBUILD=0 and rebuild" >&2
-            echo "apq:  once at the end. Never HXQ_QUIET=1 for that — it disables the check entirely and a" >&2
+            echo "apq:  For a multi-step edit run the intermediate ops with APQ_AUTO_REBUILD=0 and rebuild" >&2
+            echo "apq:  once at the end. Never APQ_QUIET=1 for that — it disables the check entirely and a" >&2
             echo "apq:  later verification probe then runs a stale binary and lies.)" >&2
             if ! (cd "$here/.." && haxe "$hxml_path") >&2; then
-                echo "apq: auto-rebuild failed; aborting (set HXQ_AUTO_REBUILD=0 for warn-only mode, or HXQ_QUIET=1 to skip the check)" >&2
+                echo "apq: auto-rebuild failed; aborting (set APQ_AUTO_REBUILD=0 for warn-only mode, or APQ_QUIET=1 to skip the check)" >&2
                 exit 1
             fi
         else
-            # Warn-only mode (opt-in via HXQ_AUTO_REBUILD=0), for a chain of
+            # Warn-only mode (opt-in via APQ_AUTO_REBUILD=0), for a chain of
             # edits that should pay ONE rebuild at the end instead of one per op.
             #
             # It warns EVERY time, deliberately. It used to warn once per binary
@@ -206,7 +240,7 @@ if [ "${HXQ_QUIET:-}" != "1" ] && [ -d "$src_root" ]; then
             [ -r "$marker" ] && last=$(cat "$marker" 2>/dev/null || true)
             if [ "$last" != "$mtime" ]; then
                 echo "apq: warning: src/ has .hx files newer than $bin_name — run \`haxe $hxml_name\` to rebuild (first stale: $stale)" >&2
-                echo "apq: (HXQ_AUTO_REBUILD=0 is set, so this warns instead of rebuilding. Every later op warns too, one line, until you rebuild.)" >&2
+                echo "apq: (APQ_AUTO_REBUILD=0 is set, so this warns instead of rebuilding. Every later op warns too, one line, until you rebuild.)" >&2
                 mkdir -p "$cache_dir" 2>/dev/null || true
                 printf '%s' "$mtime" > "$marker" 2>/dev/null || true
             else
@@ -225,22 +259,15 @@ if [ "${2:-}" = "--lang-default" ] && ! grep -qF -- 'lang-default' "$binary" 2>/
     set -- "$cmd" --lang "$@"
 fi
 
-# Node flags. A 64 MB young generation (V8's default is 16 MB) collects less
-# often and promotes fewer short-lived objects: measured 2026-10-18 on the client corpus
-# (N37) at -1.6% on `lint --all` and -2.6% on `lint --fix` for +5% RSS
-# (1.80 -> 1.89 GB). HXQ_NODE_FLAGS replaces the default; set it empty to
-# run node with none.
-node_flags="${HXQ_NODE_FLAGS---max-semi-space-size=64}"
-
 # V8 code cache. A build writes the launcher `apq-launch.js` beside `apq.js`
 # (anyparse.query.cli.CodeCacheLauncher); through it a call deserializes the
 # engine's bytecode from `apq.js.v8cache` instead of compiling its
 # source. A cache that does not match the binary's content, this node or
 # these flags is never handed to V8, so the worst case is the uncached run.
-# HXQ_CODE_CACHE=0 runs the engine directly, as does a binary with no
+# APQ_CODE_CACHE=0 runs the engine directly, as does a binary with no
 # launcher beside it (an older private build).
 launcher="$(dirname "$binary")/apq-launch.js"
-if [ "${HXQ_CODE_CACHE:-1}" = "0" ] || [ ! -f "$launcher" ]; then
+if [ "${APQ_CODE_CACHE:-1}" = "0" ] || [ ! -f "$launcher" ]; then
     launcher=""
 fi
 
@@ -250,7 +277,7 @@ fi
 # made under other flags. Always exits 0 — a build never fails on its cache.
 if [ "${1:-}" = "--warm-code-cache" ]; then
     if [ -z "$launcher" ]; then
-        echo "apq: no code cache to warm (no $(dirname "$binary")/apq-launch.js, or HXQ_CODE_CACHE=0)" >&2
+        echo "apq: no code cache to warm (no $(dirname "$binary")/apq-launch.js, or APQ_CODE_CACHE=0)" >&2
         exit 0
     fi
     exec node $node_flags "$launcher" --warm "$binary"

@@ -16,7 +16,7 @@ using StringTools;
 
 	public function testACommandLandsOnTheRowOfTheProgramItRuns(): Void {
 		Assert.equals(
-			'hxq show', TokenTranscript.bashKey(TokenTranscript.normalize('cd /w && export HXQ_BIN=/w/bin/apq.js && hxq show f.hx'))
+			'hxq show', TokenTranscript.bashKey(TokenTranscript.normalize('cd /w && export APQ_BIN=/w/bin/apq.js && hxq show f.hx'))
 		);
 		Assert.equals('hxq lint', TokenTranscript.bashKey('node /w/bin/apq.js lint f.hx'));
 		Assert.equals('dev token-audit', TokenTranscript.bashKey('node bin/dev.js token-audit dir'));
@@ -25,7 +25,7 @@ using StringTools;
 	}
 
 	public function testAnAssignmentChainedWithAndAndIsStrippedWhole(): Void {
-		Assert.equals('hxq show f', TokenTranscript.normalize('cd /w && S=/tmp/x && F=a.hx && HXQ_BIN=b hxq show f'));
+		Assert.equals('hxq show f', TokenTranscript.normalize('cd /w && S=/tmp/x && F=a.hx && APQ_BIN=b hxq show f'));
 		Assert.equals('git log', TokenTranscript.normalize('rtk proxy git log'));
 	}
 
@@ -138,9 +138,9 @@ using StringTools;
 	public function testACommandBehindAnExportAndASemicolonIsKeyedByTheProgram(): Void {
 		final agent: AgentReading = TokenTranscript.read('a', transcript([
 			user('x'),
-			call('t1', 'Bash', ['command' => 'cd /w && export HXQ_BIN=/w/bin/apq.js; hxq show f.hx']),
+			call('t1', 'Bash', ['command' => 'cd /w && export APQ_BIN=/w/bin/apq.js; hxq show f.hx']),
 			result('t1', 'ok'),
-			call('t2', 'Bash', ['command' => 'HXQ_BIN=/w/bin/apq.js hxq show g.hx']),
+			call('t2', 'Bash', ['command' => 'APQ_BIN=/w/bin/apq.js hxq show g.hx']),
 			result('t2', 'ok')
 		]), null);
 		Assert.equals(2, agent.tools['hxq show']?.calls);

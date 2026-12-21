@@ -37,7 +37,7 @@ states:
         head -30 "$tree-logs/repro.txt" 2>/dev/null | cut -c1-200
         echo "(a verdict starting untestable: is the worker's reason no test can hold this symptom: judge whether it stands, a FIXES item when it does not; a skipped: verdict means the branch changed source before this step existed)"
       fi
-      export HXQ_BIN="$tree/bin/apq.js"
+      export APQ_BIN="$tree/bin/apq.js"
       echo "--- changed by meaning (hxq changed $base..$tip; full: $logs/changed.txt)"
       hxq changed "$base..$tip" > "$logs/changed.txt" 2>&1 || echo "(hxq changed exited $?)"
       # layout / imports / renamed files collapse into counts and move groups; others keep 12 detail lines

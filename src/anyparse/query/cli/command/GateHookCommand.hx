@@ -228,8 +228,8 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 		#if nodejs
 		final env: haxe.DynamicAccess<String> = {};
 		if (noRebuild) {
-			env.set('HXQ_AUTO_REBUILD', '0');
-			env.set('HXQ_QUIET', '1');
+			env.set('APQ_AUTO_REBUILD', '0');
+			env.set('APQ_QUIET', '1');
 		}
 		return ProcessSpawn.exec({
 			cmd: program,

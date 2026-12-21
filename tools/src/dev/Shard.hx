@@ -227,7 +227,7 @@ typedef Summarised = {
 			throw new UsageError('no test runner at $testJs — build it with \'haxe test-js.hxml\' (or pass --bin)');
 		// a private runner's engine sits beside it: the shards' own `hxq` calls must not fall back to the shared one
 		final sibling: String = Path.join([Path.directory(FileSystem.fullPath(testJs)), 'apq.js']);
-		if ((Sys.getEnv('HXQ_BIN') ?? '') == '' && testJs != own && FileSystem.exists(sibling)) Sys.putEnv('HXQ_BIN', sibling);
+		if ((Sys.getEnv('APQ_BIN') ?? '') == '' && testJs != own && FileSystem.exists(sibling)) Sys.putEnv('APQ_BIN', sibling);
 		return run({
 			repo: repo,
 			testJs: testJs,

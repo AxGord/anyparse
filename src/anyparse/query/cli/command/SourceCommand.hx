@@ -80,7 +80,7 @@ typedef OutlineRow = {
 @:nullSafety(Strict) final class SourceCommand implements CliCommand {
 
 	/**
-	 * Whole-file read budget in lines when `HXQ_SOURCE_MAX_LINES` says nothing.
+	 * Whole-file read budget in lines when `APQ_SOURCE_MAX_LINES` says nothing.
 	 *
 	 * 120 is a file a reader can hold at once — roughly a small class with its doc
 	 * comments. Past it the selector menu is cheaper than the bytes: the session
@@ -627,7 +627,7 @@ typedef OutlineRow = {
 		CliIo.sysPrint('A file longer than 120 lines read with NO --range / --select / --at is\n');
 		CliIo.sysPrint('REFUSED: stderr answers the line count plus a menu of top-level selectors\n');
 		CliIo.sysPrint('and the run exits non-zero, because `--select` needs a name you cannot have\n');
-		CliIo.sysPrint('on first contact. `--all` prints it whole; HXQ_SOURCE_MAX_LINES moves the\n');
+		CliIo.sysPrint('on first contact. `--all` prints it whole; APQ_SOURCE_MAX_LINES moves the\n');
 		CliIo.sysPrint('budget and 0 switches the refusal off.\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('A --select / --at node longer than that budget prints its first lines only; stderr\n');
@@ -687,7 +687,7 @@ typedef OutlineRow = {
 	 * for the tool to hand the NAMES back instead of the bytes; the largest
 	 * `src` files cost tens of thousands of tokens each when read whole.
 	 *
-	 * `HXQ_SOURCE_MAX_LINES` sets the budget (default `DEFAULT_MAX_LINES`); `0`
+	 * `APQ_SOURCE_MAX_LINES` sets the budget (default `DEFAULT_MAX_LINES`); `0`
 	 * switches the gate off entirely, and `--all` prints the file whole. A file that
 	 * does not parse has no menu to offer, so the refusal names `--range` and `--all`
 	 * and nothing else.
@@ -696,7 +696,7 @@ typedef OutlineRow = {
 		final budget: Int = maxWholeFileLines();
 		if (budget <= 0 || lineCount <= budget) return null;
 		final head: String = 'apq source: $path is $lineCount lines and nothing narrowed the read (budget $budget lines, '
-			+ 'HXQ_SOURCE_MAX_LINES; 0 disables).\n';
+			+ 'APQ_SOURCE_MAX_LINES; 0 disables).\n';
 		// `pickPlugin` THROWS on an unknown `--lang`, and this path is the only one in
 		// `source` that touches a plugin at all: outside the try it turned a read of a
 		// long file with a bad `--lang` into an uncaught exception, contradicting the
@@ -725,7 +725,7 @@ typedef OutlineRow = {
 	}
 
 	/**
-	 * The whole-file read budget in lines: `HXQ_SOURCE_MAX_LINES` when it parses as a
+	 * The whole-file read budget in lines: `APQ_SOURCE_MAX_LINES` when it parses as a
 	 * non-negative integer, else `DEFAULT_MAX_LINES`. `0` means no budget.
 	 *
 	 * A malformed value falls back to the default rather than failing the read: this
@@ -733,7 +733,7 @@ typedef OutlineRow = {
 	 */
 	private static function maxWholeFileLines(): Int {
 		#if (sys || nodejs)
-		final configured: Null<String> = Sys.getEnv('HXQ_SOURCE_MAX_LINES');
+		final configured: Null<String> = Sys.getEnv('APQ_SOURCE_MAX_LINES');
 		if (configured != null && configured != '') {
 			final parsed: Null<Int> = SourceText.parseStrictInt(configured);
 			if (parsed != null) return parsed;
@@ -814,7 +814,7 @@ typedef OutlineRow = {
 		final left: String = '$more more ${more == 1 ? 'line' : 'lines'} (${shownTo + 1}-${bounds.to})';
 		final ways: String =
 			'`--full` prints the whole node, `--range ${shownTo + 1}:${bounds.to}` just the rest, `--outline` lists its members';
-		CliIo.stderr('apq source: … $left; $ways (budget $budget lines, HXQ_SOURCE_MAX_LINES; 0 disables).\n');
+		CliIo.stderr('apq source: … $left; $ways (budget $budget lines, APQ_SOURCE_MAX_LINES; 0 disables).\n');
 	}
 
 	/**

@@ -8,7 +8,7 @@ import sys.FileSystem;
 
 /**
  * The one way a test asks `dev mutation-arm --apply-only` about a scratch repo: the fixture is committed, and the engine
- * beside the test binary is pinned in `HXQ_BIN` for the run only.
+ * beside the test binary is pinned in `APQ_BIN` for the run only.
  */
 @:nullSafety(Strict) final class ArmApply {
 
@@ -22,7 +22,7 @@ import sys.FileSystem;
 		return runOn(Path.join([Path.directory(FileSystem.fullPath(js.Node.__filename)), 'apq.js']), repo, args);
 	}
 
-	/** As `run`, with the engine `engine` pinned in `HXQ_BIN` instead of the one beside the test binary. */
+	/** As `run`, with the engine `engine` pinned in `APQ_BIN` instead of the one beside the test binary. */
 	public static function runOn(engine: String, repo: String, args: Array<String>): Int {
 		if (!FileSystem.exists(Path.join([repo, '.git']))) {
 			cmd('git -C $repo init --quiet').check();
@@ -30,14 +30,14 @@ import sys.FileSystem;
 			cmd('git -C $repo -c user.name=t -c user.email=t@t commit --quiet -m fixture').check();
 		}
 		// null puts the variable back UNSET: an empty value would name no engine for a later test in the same process
-		final pinned: Null<String> = Sys.getEnv('HXQ_BIN');
-		Sys.putEnv('HXQ_BIN', engine);
+		final pinned: Null<String> = Sys.getEnv('APQ_BIN');
+		Sys.putEnv('APQ_BIN', engine);
 		try {
 			final status: Int = MutationArm.main(args.concat(['--repo', repo]));
-			Sys.putEnv('HXQ_BIN', pinned);
+			Sys.putEnv('APQ_BIN', pinned);
 			return status;
 		} catch (exception: Exception) {
-			Sys.putEnv('HXQ_BIN', pinned);
+			Sys.putEnv('APQ_BIN', pinned);
 			throw exception;
 		}
 	}

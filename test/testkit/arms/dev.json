@@ -1172,7 +1172,7 @@
 			"name": "M-BASESUITE-ENGINE-UNPINNED",
 			"type": "dev.BaseSuite",
 			"method": "withEngine",
-			"find": "setEngine(Path.join([checkout, 'bin/apq.js']));",
+			"find": "for (name in names) setEngine(Path.join([checkout, 'bin/apq.js']), name);",
 			"replace": "",
 			"note": "the base suite's tests run the engine of the tree under gate, not the base's own"
 		},
@@ -1385,7 +1385,7 @@
 			"method": "shimWords",
 			"find": "if (!row.match(File.getContent(file))) throw new Exception('$file has no line matching ${row}');",
 			"replace": "if (!row.match(File.getContent(file))) return [];",
-			"note": "a shim without the line parity reads answers no words instead of failing, so a batch process runs without the node flags or the hxq preset while a call through the shim keeps them"
+			"note": "a shim without the line parity reads answers no words instead of failing, so a batch process runs without the hxq preset while a call through the shim keeps it"
 		},
 		{
 			"name": "M-LINT-NEW-BASE-BLIND",
@@ -5515,7 +5515,7 @@
 			"name": "M-LINT-HEAP-SPAWN-DROPPED",
 			"type": "dev.LintHeap",
 			"method": "spawn",
-			"find": "return lint.env(NODE_FLAGS_VAR, FLAGS);",
+			"find": "return LauncherEnv.pin(lint, NODE_FLAGS_VAR, FLAGS, renamed);",
 			"replace": "return lint;",
 			"note": "the whole-tree lint is spawned without the shim node flags, so node runs on its default old space and a lint of src and test dies on the heap"
 		},
@@ -5523,8 +5523,8 @@
 			"name": "M-LINT-HEAP-BASELINT-SITE",
 			"type": "dev.BaseLint",
 			"method": "command",
-			"find": "return LintHeap.spawn(",
-			"replace": "return (",
+			"find": "return LintHeap.spawn(LauncherEnv.pin(lint, GateTree.ENGINE_VAR, engine, renamed), renamed);",
+			"replace": "return LauncherEnv.pin(lint, GateTree.ENGINE_VAR, engine, renamed);",
 			"note": "the base lint runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
 		},
 		{
@@ -6917,6 +6917,118 @@
 			"find": "|| MemberKinds.isMethodKind(kind)",
 			"replace": "|| MemberKinds.isMethodKind(kind) || kind == 'FnField'",
 			"note": "a typedef's function field is read as a member the arms name, so a module whose only other change is a method selects that method's arms alone and the field's readers go unrun"
+		},
+		{
+			"name": "M-DEV-RETIRED-ENV-UNGUARDED",
+			"type": "dev.Dev",
+			"method": "run",
+			"find": "RetiredEnv.refusal(RETIRED_KNOBS, Sys.getEnv)",
+			"replace": "null",
+			"note": "dev runs a subcommand while a retired HXQ_ knob it reads is still set, so the old engine pin or hook path is silently ignored"
+		},
+		{
+			"name": "M-PARITY-NODE-FLAGS-UNCHECKED",
+			"type": "dev.Parity",
+			"method": "nodeFlags",
+			"find": ".check()",
+			"replace": "",
+			"note": "a shim that cannot answer --node-flags hands the batch process no flags instead of failing, so parity and probe run node unlike a call through the shim"
+		},
+		{
+			"name": "M-DEV-RETIRED-PIN-SILENT",
+			"type": "dev.Dev",
+			"method": "run",
+			"find": "RetiredEnv.handOver(RETIRED_PINS, Sys.getEnv, Sys.putEnv)",
+			"replace": "[]",
+			"note": "a retired HXQ_BIN left set is dropped without a word, so a caller pinning an engine by the old name runs another one unawares"
+		},
+		{
+			"name": "M-SHARD-PRIVATE-ENGINE-UNPINNED",
+			"type": "dev.Shard",
+			"method": "main",
+			"find": "testJs != own && FileSystem.exists(sibling)",
+			"replace": "testJs != own && false",
+			"note": "a private runner's shards fall back to the shared engine, so their own apq calls read another tree's binary"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-RETIRED-DROPPED",
+			"type": "dev.LauncherEnv",
+			"method": "names",
+			"find": "renamed ? [name] : [name, RetiredEnv.RETIRED_PREFIX + name.substr(RetiredEnv.PREFIX.length)]",
+			"replace": "[name]",
+			"note": "a tree from before the rename is handed its engine pin and node flags only under the APQ_ names its tools never read"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-ALWAYS-RENAMED",
+			"type": "dev.LauncherEnv",
+			"method": "renamed",
+			"find": "probe.ok && probe.out",
+			"replace": "true || probe.ok && probe.out",
+			"note": "every launcher counts as renamed, so a tree from before the rename runs whatever engine and heap an inherited HXQ_ name selects"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-NEVER-RENAMED",
+			"type": "dev.LauncherEnv",
+			"method": "renamed",
+			"find": "probe.ok && probe.out",
+			"replace": "false && probe.ok && probe.out",
+			"note": "no launcher counts as renamed, so a renamed tree is handed the retired names too and the stub that retires them refuses its run"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-PIN-FIRST-ONLY",
+			"type": "dev.LauncherEnv",
+			"method": "pin",
+			"find": "for (spelling in names(name, renamed))",
+			"replace": "for (spelling in [name])",
+			"note": "a command for a tree from before the rename carries only the APQ_ spelling of a knob, so its launcher reads an inherited HXQ_ value instead"
+		},
+		{
+			"name": "M-BASELINT-PIN-NOT-PER-TREE",
+			"type": "dev.BaseLint",
+			"method": "command",
+			"find": "final renamed: Bool = LauncherEnv.renamed(dir);",
+			"replace": "final renamed: Bool = true;",
+			"note": "the base lint of a checkout from before the rename hands its old launcher the engine and the heap flags under names it does not read"
+		},
+		{
+			"name": "M-BASESUITE-PIN-NOT-PER-TREE",
+			"type": "dev.BaseSuite",
+			"method": "withEngine",
+			"find": "LauncherEnv.renamed(checkout)",
+			"replace": "true",
+			"note": "the base suite of a checkout from before the rename runs with an inherited HXQ_BIN instead of its own engine"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-PROBE-STATUS-ONLY",
+			"type": "dev.LauncherEnv",
+			"method": "renamed",
+			"find": "probe.ok && probe.out ==",
+			"replace": "probe.ok || probe.out ==",
+			"note": "a launcher that merely exits 0 counts as renamed, so an old one whose inherited node flags make node print and exit 0 keeps its inherited engine and heap"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-PROBE-INHERITS-PATH",
+			"type": "dev.LauncherEnv",
+			"method": "renamed",
+			"find": ".env('PATH', empty.path)",
+			"replace": "",
+			"note": "the probe keeps the inherited PATH, so an old launcher runs the engine an inherited HXQ_BIN pins (or rebuilds one) and its answer can pass for a renamed launcher's"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-PROBE-OUTPUT-ONLY",
+			"type": "dev.LauncherEnv",
+			"method": "renamed",
+			"find": "probe.ok && probe.out ==",
+			"replace": "probe.out ==",
+			"note": "a launcher that prints the sentinel and then fails counts as renamed, so its checkout loses the retired spellings its tools read"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-PROBE-SENTINEL-ANYWHERE",
+			"type": "dev.LauncherEnv",
+			"method": "renamed",
+			"find": "probe.out == '$SENTINEL\\n'",
+			"replace": "StringTools.contains(probe.out, SENTINEL)",
+			"note": "a launcher whose output merely contains the sentinel counts as renamed, so a checkout that answers with anything more loses the retired spellings its tools read"
 		}
 	]
 }

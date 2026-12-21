@@ -50,8 +50,8 @@ states:
       Every command runs in the FOREGROUND (`timeout` up to 600000), never `run_in_background`, never a Monitor; never
       end your turn while anything you started is alive. After your last line is delivered, answer ONLY a harness
       `[handback-send-enforce]` prompt with the plain-text line `DELIVERED {{context.slice}}`, never the report again.
-      Worktree {{context.wt}} is main at the slice base. Use plain `hxq` in Codex CLI, where the launcher sets HXQ_BIN.
-      In Claude, prefix hxq commands with `HXQ_BIN={{project_root}}/bin/apq.js`.
+      Worktree {{context.wt}} is main at the slice base. Use plain `hxq` in Codex CLI, where the launcher sets APQ_BIN.
+      In Claude, prefix hxq commands with `APQ_BIN={{project_root}}/bin/apq.js`.
 
       The engine already collected these facts (`node bin/dev.js recon-facts`, also in {{context.wt}}-logs/facts.md).
       Do NOT re-collect them — the line text, whether each touches path exists, `hxq owner` of its owner, mention counts

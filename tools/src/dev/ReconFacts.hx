@@ -322,7 +322,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 
 	private static function engineOf(tree: String, given: Null<String>): Null<String> {
 		if (given != null) return given;
-		final env: Null<String> = Sys.getEnv('HXQ_BIN');
+		final env: Null<String> = Sys.getEnv('APQ_BIN');
 		if (env != null && FileSystem.exists(env)) return env;
 		for (dir in [tree, Path.directory(commonDir(tree))]) {
 			final engine: String = Path.join([dir, 'bin/apq.js']);

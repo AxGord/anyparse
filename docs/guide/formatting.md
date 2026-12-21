@@ -231,7 +231,7 @@ branch opens and closes on lines of its own. `off` lets each branch decide alone
 
 `afterIf`, `beforeElse`, `afterElse`, `beforeEnd`: exact blank-line counts after `#if` / `#elseif`, before `#elseif` /
 `#else`, after `#else` and before `#end`, in a region of members or statements. All `0` by default, so markers stay
-tight to the code beside them. `multilineOnly: true` (an hxq extension) applies them only to a region with a branch
+tight to the code beside them. `multilineOnly: true` (an apq extension) applies them only to a region with a branch
 that spans several lines (several members, or a method with a block body); a region of one-line branches stays tight.
 
 ```json

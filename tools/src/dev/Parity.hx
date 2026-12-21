@@ -76,18 +76,21 @@ typedef Comparison = {
 	public static inline final USAGE: String =
 		'usage: dev parity <base-commit|engine> <tip-engine> [--suite <file>] [--out <dir>] [--threads <n>] [--verbose] [--one-process] [--repo <tree>]';
 
+	/** How long one invocation may run before it is killed and answers a failure. */
+	public static inline final TIMEOUT_MS: Int = 120000;
+
 	/** The suite run when the caller names none, from the tree's root. */
 	public static final DEFAULT_SUITE: String = 'tools/parity/default-suite.json';
 
-	/** How long one invocation may run before it is killed and answers a failure. */
-	private static inline final TIMEOUT_MS: Int = 120000;
+	/** The question `bin/apq` answers with the node flags a call runs with, one per line. */
+	public static final NODE_FLAGS: String = '--node-flags';
 
 	private static inline final DEFAULT_THREADS: Int = 4;
 
 	/** How much of a differing line a report row quotes. */
 	private static inline final QUOTE_WIDTH: Int = 120;
 
-	/** The shims an invocation may name as its program: both run the engine `HXQ_BIN` pins. */
+	/** The shims an invocation may name as its program: both run the engine `APQ_BIN` pins. */
 	private static final SHIMS: Array<String> = ['apq', 'hxq'];
 
 	private static final GIT_DIR: String = '.git';
@@ -279,11 +282,15 @@ typedef Comparison = {
 	}
 
 	/**
-	 * The flags `node` runs the engine with: the default of the `node_flags`
-	 * line of the tree's `bin/apq`, so a batch process runs as a shim call does.
+	 * The flags `node` runs the engine with: what the tree's `bin/apq` answers to `--node-flags`, so a batch
+	 * process runs as a call through the shim does, `APQ_NODE_FLAGS` included. A shim that cannot answer is a failure.
 	 */
 	public static function nodeFlags(shimTree: String): Array<String> {
-		return shimWords(shimTree, 'apq', ~/node_flags="\$\{HXQ_NODE_FLAGS-([^}]*)\}"/);
+		return Command.of(['sh', Path.join([shimTree, 'bin', 'apq']), NODE_FLAGS])
+			.timeout(TIMEOUT_MS)
+			.run()
+			.check()
+			.lines();
 	}
 
 	/**
@@ -325,8 +332,8 @@ typedef Comparison = {
 	/** `argv` (`apq|hxq <command> …`) run by the shim of `shimTree` on `engine`, the code cache off on both sides alike. */
 	private static function shim(shimTree: String, engine: String, argv: Array<String>): Command {
 		return Command.of(['sh', Path.join([shimTree, 'bin', argv[0]])].concat(argv.slice(1)))
-			.env('HXQ_BIN', engine)
-			.env('HXQ_CODE_CACHE', '0');
+			.env('APQ_BIN', engine)
+			.env('APQ_CODE_CACHE', '0');
 	}
 
 	/** Every file below `dir/prefix`, by its path relative to `dir`, with its content. */
@@ -391,7 +398,7 @@ typedef Comparison = {
 			final callsFile: String = work.file('batch-$s.json');
 			File.saveContent(callsFile, BatchCallsWriter.write(calls, JsonFormat.instance.compactWriteOptions));
 			Command.of(['node'].concat(nodeFlags(shimTree)).concat([engine, BatchRun.FLAG, callsFile, work.file('batch-$s-answers.json')]))
-				.env('HXQ_BIN', engine)
+				.env('APQ_BIN', engine)
 				.at(work.file(''))
 				.timeout(TIMEOUT_MS * share.length);
 		} ];

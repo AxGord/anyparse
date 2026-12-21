@@ -448,7 +448,7 @@ using StringTools;
 			File.saveContent(
 				runner,
 				"#!/bin/sh\ncase \"$1\" in --failure-mode) echo \"$MODE\"; exit 0;; esac\nprintf '%s\\n' \"$@\" > \"$ARGS_FILE\"\nprintf "
-				+ "'%s\\n' \"$HXQ_BIN\" > \"$ENGINE_FILE\"\nwhile [ $# -gt 1 ]; do case \"$1\" in --result) result=$2;; --last-message) "
+				+ "'%s\\n' \"$APQ_BIN\" > \"$ENGINE_FILE\"\nwhile [ $# -gt 1 ]; do case \"$1\" in --result) result=$2;; --last-message) "
 				+ "last=$2;; esac; shift; done\necho VERDICT > \"$last\"; echo '{\"account\":\"second\",\"model\":\"codex:verify\","
 				+ "\"tokens\":{\"total\":17},\"limited_accounts\":[\"first\",\"second\"]}' > \"$result\"\necho 17; exit \"$RUNNER_EXIT\"\n"
 			);
@@ -462,7 +462,7 @@ using StringTools;
 					.env('STATE_DIR', dir.path)
 					.env('WT', dir.file('tree'))
 					.env('PROJECT', dir.file('project'))
-					.env('HXQ_BIN', 'inherited-engine')
+					.env('APQ_BIN', 'inherited-engine')
 					.env('RUNS', record)
 					.env('R', 'abc123')
 					.env('S', stage)

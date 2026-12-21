@@ -73,7 +73,7 @@
 			"method": "progressEnabled",
 			"find": "return progressEnv != null && progressEnv != '' ? progressEnv != '0' : !noProgressSet && stderrTty;",
 			"replace": "return !noProgressSet;",
-			"note": "the pre-slice rule is back — the heartbeat prints into a pipe unless HXQ_NO_PROGRESS is set, so 38 stderr lines land in a transcript per src-wide walk again"
+			"note": "the pre-slice rule is back — the heartbeat prints into a pipe unless APQ_NO_PROGRESS is set, so 38 stderr lines land in a transcript per src-wide walk again"
 		},
 		{
 			"name": "M-BATCH-SEPARATOR-BLIND",
@@ -847,6 +847,21 @@
 			"find": "final target: String = aliases()[name] ?? name;",
 			"replace": "final target: String = name;",
 			"note": "an alias no longer resolves to the command it names, so `apq source` is an unknown subcommand again and the one listing line that names both names has no command behind its alias"
+		},
+		{
+			"name": "M-RETIRED-ENV-IGNORED",
+			"type": "anyparse.query.cli.RetiredEnv",
+			"method": "refusal",
+			"force": "null",
+			"note": "a retired HXQ_ name left set is ignored instead of refused, so a caller still setting it gets the default behaviour with no word"
+		},
+		{
+			"name": "M-RETIRED-ENV-NOT-HANDED-OVER",
+			"type": "anyparse.query.cli.RetiredEnv",
+			"method": "handOver",
+			"find": "if (lookup(PREFIX + knob) == null) adopt(PREFIX + knob, value);",
+			"replace": "",
+			"note": "a retired engine pin is warned of but dropped, so the tools of an older tree driving this one lose the engine they pinned"
 		}
 	]
 }

@@ -1,6 +1,7 @@
 package unit.dev;
 
 import anyparse.util.Compare;
+import dev.LintHeap;
 import dev.Parity;
 import dev.Repo;
 import devkit.Command;
@@ -139,9 +140,9 @@ using StringTools;
 
 	@:pin('control')
 	@:killer('M-PARITY-NODE-FLAGS-RESPELT')
-	public function testTheNodeFlagsAreTheDefaultOfTheApqShim(): Void {
+	public function testTheNodeFlagsAreWhatTheApqShimAnswers(): Void {
 		TempDir.with(dir -> {
-			final tree: String = shimTree(dir.file('flags'), 'node_flags="$${HXQ_NODE_FLAGS---max-old-space-size=7 --trace-gc}"', '');
+			final tree: String = shimTree(dir.file('flags'), 'echo --max-old-space-size=7; echo --trace-gc', '');
 			Assert.same(['--max-old-space-size=7', '--trace-gc'], Parity.nodeFlags(tree));
 		});
 	}
@@ -161,7 +162,6 @@ using StringTools;
 	public function testAShimWithoutTheReadLineFailsInsteadOfDefaulting(): Void {
 		TempDir.with(dir -> {
 			final bare: String = shimTree(dir.file('bare'), 'echo none', 'echo none');
-			Assert.raises(Parity.nodeFlags.bind(bare), Exception);
 			Assert.raises(() -> Parity.engineArgv(bare, ['hxq', 'fmt', 'A.hx']), Exception);
 			Assert.same(['fmt', 'A.hx'], Parity.engineArgv(bare, ['apq', 'fmt', 'A.hx']), 'the apq shim adds nothing, so it reads nothing');
 		});
@@ -228,6 +228,43 @@ using StringTools;
 			Assert.same([['a.hx' => '1'], ['a.hx' => '2']], runs[1].commits);
 			Assert.same(['a.hx' => '2'], runs[1].files);
 			Assert.same(['a.hx' => '3'], runs[2].files);
+		});
+	}
+
+	/**
+	 * The batch process runs node as a call through this tree's shim does: the shim's default when `APQ_NODE_FLAGS` is
+	 * unset, no flags when it is empty, its words when it holds some.
+	 */
+	@:pin('control')
+	@:killer('M-PARITY-NODE-FLAGS-RESPELT')
+	public function testTheNodeFlagsFollowApqNodeFlagsUnsetEmptyOrSet(): Void {
+		final tree: Null<String> = Repo.ofScript();
+		if (tree == null) {
+			Assert.fail('the suite runs from a tree\'s bin/');
+			return;
+		}
+		final saved: Null<String> = Sys.getEnv(LintHeap.NODE_FLAGS_VAR);
+		try {
+			Sys.putEnv(LintHeap.NODE_FLAGS_VAR, null);
+			Assert.isTrue(Parity.nodeFlags(tree).length > 0, 'unset: the shim default');
+			Sys.putEnv(LintHeap.NODE_FLAGS_VAR, '');
+			Assert.same([], Parity.nodeFlags(tree), 'empty: node runs with no flag');
+			Sys.putEnv(LintHeap.NODE_FLAGS_VAR, '--stack-size=900  --trace-gc');
+			Assert.same(['--stack-size=900', '--trace-gc'], Parity.nodeFlags(tree), 'set: its words');
+		} catch (exception: Exception) {
+			Sys.putEnv(LintHeap.NODE_FLAGS_VAR, saved);
+			throw exception;
+		}
+		Sys.putEnv(LintHeap.NODE_FLAGS_VAR, saved);
+	}
+
+	/** A shim that cannot answer `--node-flags` fails the run instead of handing node no flags. */
+	@:pin('control')
+	@:killer('M-PARITY-NODE-FLAGS-UNCHECKED')
+	public function testAShimThatCannotAnswerTheNodeFlagsFails(): Void {
+		TempDir.with(dir -> {
+			final bare: String = shimTree(dir.file('mute'), 'exit 2', '');
+			Assert.raises(Parity.nodeFlags.bind(bare), Exception);
 		});
 	}
 

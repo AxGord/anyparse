@@ -75,7 +75,7 @@ outranks every tier below the file's own statements, so the import question read
   the file's package, each parent, the toplevel — never the file's own types nor an import of `Mod`. In a type position a
   module lacking a visible `Sub` hands the question on; read as a value the first module found ends it, and where the
   type the bare `Mod` binds (the file's own, an import's) declares or inherits a member `Sub`, that member is read. Which
-  of the two a value `Mod.Sub` is, is `headReading` (`ByModulePath`, `AsMember`, `Unreadable`), the one answer `hxq move`
+  of the two a value `Mod.Sub` is, is `headReading` (`ByModulePath`, `AsMember`, `Unreadable`), the one answer `apq move`
   compares a spelling by too.
 
 Every reading is pinned by the resolution traps (`test/traps/resolve.json`, `unit.query.ResolveTrapsTest`): mini projects

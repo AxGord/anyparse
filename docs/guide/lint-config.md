@@ -87,7 +87,7 @@ haxelib OR the project's own tree, and `resolutionLibs` otherwise.
 **A project's own sources are a legitimate root, and usually the important one.**
 Nothing about the key says "library": it declares the RESOLUTION scope, while the
 files named on the command line are the REPORT scope. Declare `["src", "test"]`
-and a one-file `hxq lint src/pkg/A.hx` still resolves over the whole project.
+and a one-file `apq lint src/pkg/A.hx` still resolves over the whole project.
 That matters most to the reflection gates listed above, because their answer is
 UNSAFE in one direction: with no roots there is no scope over the project's own
 files, so the call answers "nothing in this project reflects that name" from the

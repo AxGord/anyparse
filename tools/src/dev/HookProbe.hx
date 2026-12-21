@@ -45,10 +45,10 @@ using StringTools;
  * suite test reaches them. Each case varies ONE thing and names the verdict the hook must give; the exit status is the
  * number of failing cases, 77 when there is no hook to probe (an absent per-machine file is not a failure).
  *
- * `gate-probe` drives the PreToolUse edit/read gate (`.claude/hooks/hxq-gate.sh`, or `HXQ_GATE_HOOK`): it classified a
+ * `gate-probe` drives the PreToolUse edit/read gate (`.claude/hooks/hxq-gate.sh`, or `APQ_GATE_HOOK`): it classified a
  * command by scanning its whole text once, so payload prose and `git -C … diff -- F.hx` were denied as reads; the deny
  * and warn cases are here so that fix cannot widen into a hole. `lint-warn-probe` drives the PostToolUse nudge
- * (`tools/hooks/hxq-lint-warn.sh`, or `HXQ_LINT_WARN_HOOK`): its early exits, its tree resolution, and the delta — a
+ * (`tools/hooks/hxq-lint-warn.sh`, or `APQ_LINT_WARN_HOOK`): its early exits, its tree resolution, and the delta — a
  * first touch shows what is standing, a second says nothing new, and a NEW finding still reaches the reader.
  */
 @:nullSafety(Strict) final class HookProbe {
@@ -76,7 +76,7 @@ using StringTools;
 	private static final SESSION: String = 'probe-session';
 
 	public static function gate(argv: Array<String>): Int {
-		final found: Null<String> = hookOf(argv, 'HXQ_GATE_HOOK', '.claude/hooks/hxq-gate.sh');
+		final found: Null<String> = hookOf(argv, 'APQ_GATE_HOOK', '.claude/hooks/hxq-gate.sh');
 		if (found == null) return NO_HOOK;
 		final hook: String = found;
 		final h: String = 'head';
@@ -127,7 +127,7 @@ using StringTools;
 
 	public static function lintWarn(argv: Array<String>): Int {
 		final repo: String = Repo.resolve(new Args(argv).option('--repo'));
-		final found: Null<String> = hookOf(argv, 'HXQ_LINT_WARN_HOOK', 'tools/hooks/hxq-lint-warn.sh');
+		final found: Null<String> = hookOf(argv, 'APQ_LINT_WARN_HOOK', 'tools/hooks/hxq-lint-warn.sh');
 		if (found == null) return NO_HOOK;
 		final hook: String = found;
 		final matrix: Matrix = new Matrix(LINT_WARN_WIDTH);

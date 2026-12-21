@@ -160,10 +160,10 @@ import unit.dev.WorkflowRoutes.WorkflowState;
 			final text: String = states[brief]?.text ?? '';
 			utest.Assert.stringContains(READ_LINE, text, '$brief names the line reader');
 			utest.Assert.equals(-1, text.indexOf("awk '"), '$brief prescribes no awk');
-			utest.Assert.equals(-1, text.indexOf('HXQ_BIN={{project_root}}/bin/apq.js hxq'), '$brief leaves the engine to its executor');
+			utest.Assert.equals(-1, text.indexOf('APQ_BIN={{project_root}}/bin/apq.js hxq'), '$brief leaves the engine to its executor');
 		}
 		for (stage in STAGES)
-			utest.Assert.stringContains('Run plain `hxq …`: the launcher exports HXQ_BIN', states['${stage}_codex']?.text ?? '');
+			utest.Assert.stringContains('Run plain `hxq …`: the launcher exports APQ_BIN', states['${stage}_codex']?.text ?? '');
 		TempDir.with(dir -> {
 			final queue: String = dir.file('queue.yaml');
 			File.saveContent(
@@ -193,7 +193,7 @@ import unit.dev.WorkflowRoutes.WorkflowState;
 			for (agent in ['workflow:recon', 'workflow:reviewer']) {
 				utest.Assert.isFalse(denied(agent, lineReader('RES-X')), '$agent reads its line');
 				utest.Assert.isFalse(denied(agent, 'hxq owner "who answers" src'), '$agent runs plain hxq');
-				utest.Assert.isTrue(denied(agent, 'HXQ_BIN=/p/bin/apq.js hxq owner q src'), 'an inline engine is refused');
+				utest.Assert.isTrue(denied(agent, 'APQ_BIN=/p/bin/apq.js hxq owner q src'), 'an inline engine is refused');
 				utest.Assert.isTrue(denied(agent, 'awk \'/x/\' $queue'), 'awk is no reader');
 			}
 		});

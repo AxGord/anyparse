@@ -408,7 +408,7 @@ using StringTools;
 			LiveGitTree.commit(repo, 'change the reached member');
 
 			final env: Map<String, Null<String>> = [
-				'HXQ_BIN' => Path.join([root, 'bin/apq.js']),
+				'APQ_BIN' => Path.join([root, 'bin/apq.js']),
 				'WF_THREADS' => '1',
 				ReachRecorder.TEST_VAR => null,
 				'APQ_REACH_FIXTURE_RED' => null

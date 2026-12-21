@@ -18660,6 +18660,14 @@
 			"find": "decls.length > 0 && decls.foreach(d -> aliases(d, canonical))",
 			"replace": "false",
 			"note": "a name binding an indexed declaration never reads as that type, so a set written with the indexed standard read-only array type is no set"
+		},
+		{
+			"name": "M-CLI-RETIRED-ENV-UNGUARDED",
+			"type": "anyparse.query.Cli",
+			"method": "entry",
+			"find": "RetiredEnv.refusal(RetiredEnv.ENGINE, Sys.getEnv)",
+			"replace": "null",
+			"note": "the engine process runs a command while a retired HXQ_ knob it reads is still set, so the knob is silently ignored"
 		}
 	]
 }

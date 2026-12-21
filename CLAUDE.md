@@ -34,7 +34,7 @@ Placement: where a new piece of knowledge goes (docs, memory, skills, workflows)
 ```sh
 haxe test-js.hxml && node bin/test.js   # build + run the whole suite (~10 min as one process; `dev shard` / the gate ~2–3 min); js/node is the ONLY runner
 node bin/dev.js shard -n 4              # same suite across 4 processes, parity-gated; mid-slice only (build: haxe tools/dev.hxml)
-haxe bin/apq-js.hxml                    # rebuild the apq/hxq CLI engine (bin/apq.js) + its code-cache launcher, then warm bin/apq.js.v8cache; HXQ_CODE_CACHE=0 bypasses it
+haxe bin/apq-js.hxml                    # rebuild the apq/hxq CLI engine (bin/apq.js) + its code-cache launcher, then warm bin/apq.js.v8cache; APQ_CODE_CACHE=0 bypasses it
 node bin/dev.js jvm-portability          # static-target probe: BUILD + RUN, exits 1 unless its gate holds
 node bin/dev.js worker-build <dir>       # private apq.js + test.js
 node bin/dev.js tmp-lifecycle --list     # the tools' scratch directories (or --sweep)
@@ -86,7 +86,7 @@ utest 1.13.x. Tests live in `test/unit/<pkg>/`, one package per `src/anyparse/*`
 - **Registration is GENERATED**: `testkit.TestDiscovery` registers every `utest.ITest` class with a `test*`/`spec*` method — a new test needs NO runner edit and NO list: it is a file `*Test.hx` holding exactly one test class (its main type). Every `*Test.hx` must register a class and every registered class must live in its `*Test.hx`, else a BUILD ERROR naming the file; a helper or base never ends in `Test`. A private / abstract / sub-module / ctor-taking test class is a BUILD ERROR, never a silent skip. `--list-classes|--list-dead|--list-bases|--list-pins|--list-arms` print the registries.
 - **Pins and arms**: `@:pin('control')` MUST carry a `@:killer('<ARM>')` naming a record in `test/testkit/arms/<package>.json` (one document per package of the arm's type) that kills it (`guard`/`seam` need not); a `control` naming no arm, a `@:killer` naming no declared arm, or an arm whose member is gone fails the build. An arm = type + member + cut (`force` or `find`/`replace`, both `hxq patch` payloads). `node bin/dev.js mutation-arm <NAME> | --all [--fast | --check-apply]`; a slice's gate runs its own arms plus every arm on a type it touched (`--fast`, chosen by `dev slice-gate`), `--all` is a release or overnight run. `find`/`replace` arms rot invisibly — only a RUN finds it. Details: `docs/testing.md` § "Declared arms".
 - **Fast inner loop**: `APQ_TEST=<substring[,…]>` filters by fully-qualified class name (`APQ_TEST=unit.check.` runs a whole family, ~4s). Always run unfiltered before committing. The corpus harness runs only with `ANYPARSE_HXFORMAT_FORK` set and is not the bottleneck.
-- **Parallel workers**: `docs/testing.md` § "Parallel tracks" — a worktree per worker, `node bin/dev.js worker-build` / private `bin/`, `HXQ_BIN` pinned (else the lint harness runs the main tree's engine and shows phantom findings).
+- **Parallel workers**: `docs/testing.md` § "Parallel tracks" — a worktree per worker, `node bin/dev.js worker-build` / private `bin/`, `APQ_BIN` pinned (else the lint harness runs the main tree's engine and shows phantom findings).
 
 ### Compact instructions
 

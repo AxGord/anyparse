@@ -10,6 +10,7 @@ import anyparse.query.cli.CliIo;
 import anyparse.query.cli.CliRegistry;
 import anyparse.query.cli.LanguageChoice;
 import anyparse.query.cli.PostWriteFix;
+import anyparse.query.cli.RetiredEnv;
 import anyparse.query.cli.RunMatches;
 import anyparse.query.cli.UsageFailure;
 import anyparse.query.cli.WriteFailure;
@@ -216,9 +217,15 @@ typedef RuleFixOutcome = {
 		}
 	}
 
-	/** The process entry's dispatch: `apq --batch` runs the calls it names, any other argv is one command. */
+	/**
+	 * The process entry's dispatch: `apq --batch` runs the calls it names, any other argv is one command; a retired
+	 * `HXQ_` name the engine reads, still set, stops the process before either (`RetiredEnv`).
+	 */
 	public static function entry(args: Array<String>): Int {
-		return args[0] == BatchRun.FLAG ? BatchRun.main(args) : run(args, true);
+		final retired: Null<String> = RetiredEnv.refusal(RetiredEnv.ENGINE, Sys.getEnv);
+		if (retired == null) return args[0] == BatchRun.FLAG ? BatchRun.main(args) : run(args, true);
+		CliIo.stderr('apq: $retired\n');
+		return EXIT_USAGE;
 	}
 
 	/**

@@ -22,7 +22,7 @@ ln -s "$PWD/bin/hxq" ~/.local/bin/hxq
 After that, `hxq <cmd> …` == `node bin/apq.js <cmd> --lang haxe …`. The launcher
 auto-rebuilds the shared `bin/apq.js` when `src/` changes, but only when run from inside this
 repository's main tree; from any other directory a stale engine runs with a one-line warning
-(rebuild with `haxe bin/apq-js.hxml` or pin `HXQ_BIN`). `HXQ_SHARED_REBUILD=0` disables the
+(rebuild with `haxe bin/apq-js.hxml` or pin `APQ_BIN`). `APQ_SHARED_REBUILD=0` disables the
 shared rebuild everywhere.
 
 ## Quickstart
@@ -42,11 +42,11 @@ class Sample {
 declaration by name:
 
 ```sh
-$ hxq search '$a * $b' Sample.hx
+$ apq search '$a * $b' Sample.hx
 Sample.hx:
   3:16: match (a=width, b=height)
 
-$ hxq ast Sample.hx --select 'FnMember:area'
+$ apq ast Sample.hx --select 'FnMember:area'
 (FnMember
   area
   (Required width)
@@ -61,7 +61,7 @@ $ hxq ast Sample.hx --select 'FnMember:area'
 pointing back at its binding:
 
 ```sh
-$ hxq refs total Sample.hx
+$ apq refs total Sample.hx
 Sample.hx:
   3:2: [decl] total
   4:9: [read] total -> 3:2
@@ -73,7 +73,7 @@ coordinate `refs` prints), print the rewrite to stdout, and apply in place with
 not re-parse is rejected rather than written.
 
 ```sh
-$ hxq rename Sample.hx 3:8 prod          # rename the binding at the cursor + its uses
+$ apq rename Sample.hx 3:8 prod          # rename the binding at the cursor + its uses
 class Sample {
 	public function area(width:Int, height:Int):Int {
 		final prod = width * height;
@@ -81,14 +81,14 @@ class Sample {
 	}
 }
 
-$ hxq inline Sample.hx 3:8               # inline the local into its single use
+$ apq inline Sample.hx 3:8               # inline the local into its single use
 class Sample {
 	public function area(width:Int, height:Int):Int {
 		return (width * height);
 	}
 }
 
-$ hxq change-sig Sample.hx 2:18 1,0      # reorder params (+ resolvable call sites)
+$ apq change-sig Sample.hx 2:18 1,0      # reorder params (+ resolvable call sites)
 class Sample {
 	public function area(height:Int, width:Int):Int {
 		final total = width * height;

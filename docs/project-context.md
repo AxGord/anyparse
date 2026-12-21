@@ -66,7 +66,7 @@ node bin/dev.js land <branch>              # the parent's ONLY merge command: me
 node bin/dev.js base-engine <sha>        # a commit's apq.js, built once and cached (--repo, --cache)
 node bin/dev.js parity <base> <tip-engine>   # CLI behaviour diff between two engines; <base> is a commit or an engine
 node bin/dev.js probe <area> [--compile] [--record]   # review probe kits under test/probes (<area|kit.json>, --engine)
-hxq lint-diff --old A.json --new B.json # blast radius, multiset diff
+apq lint-diff --old A.json --new B.json # blast radius, multiset diff
 node bin/dev.js mutation-verdict <utest-transcript>   # KILLED/SURVIVED/… classifier
 node bin/dev.js clone-census <label> <t2.json> <t1.json> . [--after …]   # duplicate-code census by family (docs/testing.md)
 ```

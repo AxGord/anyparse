@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # `hxq` — the Haxe preset of `apq`: `hxq <cmd> <args>` is `apq <cmd> --lang-default haxe <args>`:
 # Haxe unless a file argument's extension names another registered grammar (a `.json` is read as JSON).
-# Everything else — which engine runs (HXQ_BIN, a worktree's own build), the stale-engine
+# Everything else — which engine runs (APQ_BIN, a worktree's own build), the stale-engine
 # rebuild, the code cache, node flags — is `bin/apq`'s, in that one place.
 #
 # Install (optional, for a global `hxq`): symlink this script into a PATH dir, e.g.

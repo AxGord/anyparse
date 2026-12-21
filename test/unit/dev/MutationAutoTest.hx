@@ -192,9 +192,11 @@ using StringTools;
 			final slot: String = slotExecutable(dir, source);
 			final scratch: String = dir.file('auto-work');
 			FileSystem.createDirectory(scratch);
+			final pin: String = Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']);
 			final env: Map<String, Null<String>> = [
 				'TMPDIR' => scratch,
-				'HXQ_BIN' => Sys.getEnv('HXQ_BIN') ?? Path.join([source, 'bin/apq.js']),
+				'APQ_BIN' => pin,
+				'APQ_AUTO_REBUILD' => '0',
 				'APQ_NO_CONFIG_WARN' => '1',
 				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
 				'APQ_MUTATION_NO_SERVER' => '1',
@@ -206,7 +208,15 @@ using StringTools;
 				for (name => value in env) Sys.putEnv(name, value);
 				final base: String = setupFixture(repo, source);
 				final range: String = fixtureRange(repo, base);
+				// a run given no pin resolves the tree's own engine and pins it for every engine call the render starts
+				final engine: String = Path.join([repo, 'bin/apq.js']);
+				File.copy(pin, engine);
+				File.copy(Path.join([Path.directory(pin), 'test.js']), Path.join([repo, 'bin/test.js']));
+				FileSystem.createDirectory(Path.join([repo, '.git/info']));
+				File.saveContent(Path.join([repo, '.git/info/exclude']), 'bin/*.js\n');
+				Sys.putEnv('APQ_BIN', null);
 				assertComposed(repo, range, slot, 0, '1 killed (0 hung), 0 survived');
+				Assert.equals(engine, Sys.getEnv('APQ_BIN'), 'the resolved engine of the tree is pinned for the render');
 				final cli: Result = cmd('node $slot mutation-arm --auto $range --jobs 1 --repo $repo').at(source).run();
 				Assert.equals(0, cli.status, cli.out + cli.err);
 				Assert.isTrue(cli.out.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), cli.out);
@@ -292,14 +302,14 @@ using StringTools;
 			final repo: String = LiveGitTree.make(dir);
 			final slot: String = slotExecutable(dir, source);
 			final engine: String = dir.file('apq.js');
-			final pinned: Null<String> = Sys.getEnv('HXQ_BIN');
+			final pinned: Null<String> = Sys.getEnv('APQ_BIN');
 			File.copy(pinned ?? Path.join([source, 'bin/apq.js']), engine);
 			final listing: String = dir.file('test.js');
 			final scratch: String = dir.file('auto-work');
 			FileSystem.createDirectory(scratch);
 			final env: Map<String, Null<String>> = [
 				'TMPDIR' => scratch,
-				'HXQ_BIN' => engine,
+				'APQ_BIN' => engine,
 				'APQ_NO_CONFIG_WARN' => '1',
 				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
 				'APQ_MUTATION_NO_SERVER' => '1',

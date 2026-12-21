@@ -32,8 +32,8 @@ import anyparse.query.cli.CliIo;
 	/**
 	 * The rule, restated: `{progressEnv, noProgressSet, stderrTty}` and what
 	 * `progressEnabled` owes each combination. Read as prose — an explicit
-	 * `HXQ_PROGRESS` decides, else `HXQ_NO_PROGRESS` forces off, else the
-	 * terminal answers; an EMPTY `HXQ_PROGRESS` counts as unset, because
+	 * `APQ_PROGRESS` decides, else `APQ_NO_PROGRESS` forces off, else the
+	 * terminal answers; an EMPTY `APQ_PROGRESS` counts as unset, because
 	 * restoring a saved-null env var in a test writes exactly that.
 	 */
 	private static final EXPECTED: Array<{ env: Null<String>, noProgress: Bool, tty: Bool, want: Bool }> = [
@@ -113,31 +113,31 @@ import anyparse.query.cli.CliIo;
 
 	/**
 	 * KILLED by arm `M-PROGRESS-TTY-BLIND`, which restores the pre-slice rule
-	 * (`on unless HXQ_NO_PROGRESS`) and so prints the heartbeat into a pipe again.
+	 * (`on unless APQ_NO_PROGRESS`) and so prints the heartbeat into a pipe again.
 	 */
 	@:pin('control')
 	@:killer('M-PROGRESS-TTY-BLIND')
 	public function testNoEnvAndNoTerminalIsSilent(): Void {
 		Assert.isFalse(CliIo.progressEnabled(null, false, false), 'a redirected stderr gets no heartbeat');
-		Assert.isFalse(CliIo.progressEnabled('', false, false), 'an empty HXQ_PROGRESS counts as unset');
+		Assert.isFalse(CliIo.progressEnabled('', false, false), 'an empty APQ_PROGRESS counts as unset');
 	}
 
 	public function testTheWholeRuleTable(): Void {
 		for (row in EXPECTED)
 			Assert.equals(
 				row.want, CliIo.progressEnabled(row.env, row.noProgress, row.tty),
-				'HXQ_PROGRESS=${row.env}, HXQ_NO_PROGRESS=${row.noProgress}, tty=${row.tty}'
+				'APQ_PROGRESS=${row.env}, APQ_NO_PROGRESS=${row.noProgress}, tty=${row.tty}'
 			);
 	}
 
 	public function testAnExplicitEnvOutranksBothTheLegacyVarAndTheTerminal(): Void {
-		Assert.isTrue(CliIo.progressEnabled('1', true, false), 'HXQ_PROGRESS=1 wins over HXQ_NO_PROGRESS');
-		Assert.isFalse(CliIo.progressEnabled('0', false, true), 'HXQ_PROGRESS=0 wins over a terminal');
+		Assert.isTrue(CliIo.progressEnabled('1', true, false), 'APQ_PROGRESS=1 wins over APQ_NO_PROGRESS');
+		Assert.isFalse(CliIo.progressEnabled('0', false, true), 'APQ_PROGRESS=0 wins over a terminal');
 	}
 
 	/**
 	 * End to end: a walk over more files than the heartbeat interval prints no
-	 * `scanned` line into a pipe, and prints them again under `HXQ_PROGRESS=1`.
+	 * `scanned` line into a pipe, and prints them again under `APQ_PROGRESS=1`.
 	 *
 	 * The suite's own stderr is a pipe, which is exactly the condition under
 	 * test — so this asserts the DEFAULT, not a contrived one.
@@ -148,15 +148,15 @@ import anyparse.query.cli.CliIo;
 			for (i in 0...FILES_PAST_INTERVAL) { name: 'F$i.hx', source: 'class F$i { var progressProbeField: Int = $i; }\n' }
 		];
 		final dir: String = CliFixture.writeDir('progresstty', files);
-		final savedProgress: Null<String> = Sys.getEnv('HXQ_PROGRESS');
-		final savedNoProgress: Null<String> = Sys.getEnv('HXQ_NO_PROGRESS');
-		Sys.putEnv('HXQ_PROGRESS', '');
-		Sys.putEnv('HXQ_NO_PROGRESS', '');
+		final savedProgress: Null<String> = Sys.getEnv('APQ_PROGRESS');
+		final savedNoProgress: Null<String> = Sys.getEnv('APQ_NO_PROGRESS');
+		Sys.putEnv('APQ_PROGRESS', '');
+		Sys.putEnv('APQ_NO_PROGRESS', '');
 		final quiet: String = CliFixture.captureStderr(() -> Cli.run(['lit', 'progressProbeField', dir]));
-		Sys.putEnv('HXQ_PROGRESS', '1');
+		Sys.putEnv('APQ_PROGRESS', '1');
 		final loud: String = CliFixture.captureStderr(() -> Cli.run(['lit', 'progressProbeField', dir]));
-		Sys.putEnv('HXQ_PROGRESS', savedProgress ?? '');
-		Sys.putEnv('HXQ_NO_PROGRESS', savedNoProgress ?? '');
+		Sys.putEnv('APQ_PROGRESS', savedProgress ?? '');
+		Sys.putEnv('APQ_NO_PROGRESS', savedNoProgress ?? '');
 		CliFixture.removeDir(dir);
 		#if nodejs
 		Assert.isFalse(quiet.indexOf('scanned') >= 0, 'a redirected walk stays silent: $quiet');
@@ -169,11 +169,11 @@ import anyparse.query.cli.CliIo;
 	}
 
 	/**
-	 * `HXQ_NO_PROGRESS` predates the TTY gate and still forces silence — the
+	 * `APQ_NO_PROGRESS` predates the TTY gate and still forces silence — the
 	 * callers that merge streams with `2>&1` set it, and they must keep working.
 	 */
 	public function testTheLegacyVariableStillForcesSilence(): Void {
-		Assert.isFalse(CliIo.progressEnabled(null, true, true), 'HXQ_NO_PROGRESS beats a terminal');
+		Assert.isFalse(CliIo.progressEnabled(null, true, true), 'APQ_NO_PROGRESS beats a terminal');
 	}
 
 }

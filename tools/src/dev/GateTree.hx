@@ -68,7 +68,7 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 	public static final FORK_VAR: String = 'ANYPARSE_HXFORMAT_FORK';
 
 	/** The environment variable that pins which `apq.js` the `hxq` shim runs. */
-	public static final ENGINE_VAR: String = 'HXQ_BIN';
+	public static final ENGINE_VAR: String = 'APQ_BIN';
 
 	/** The scope of a whole-tree lint of this project. */
 	public static final TREE_SCOPE: Array<String> = ['src', 'test', 'tools'];

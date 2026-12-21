@@ -52,7 +52,7 @@ states:
       {{stderr}}
   fixloop:
     prompt: Suite failed after the merge. Bisect by agent patch, fix in main tree
-      via hxq ops (HXQ_QUIET=1 for interim inconsistent states), rebuild.
+      via hxq ops (APQ_QUIET=1 for interim inconsistent states), rebuild.
       Transition verify.
     transitions:
       verify: verify

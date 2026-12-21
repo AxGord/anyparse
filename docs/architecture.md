@@ -394,7 +394,7 @@ A component that answers a question states it in its doc comment's first sentenc
 
 ## The Haxe grammar package cut
 
-`anyparse.grammar.haxe` is one flat package today beside the `format` and `checkstyle` subpackages. This section is the target layout, cut by what each type refers to and is referred to by (`hxq mentions` over type positions, value bindings and leaves, plus `hxq graph` imports), not by name prefix. It is a plan: a type changes package only when its migration slice lands, and a status line per package is added then.
+`anyparse.grammar.haxe` is one flat package today beside the `format` and `checkstyle` subpackages. This section is the target layout, cut by what each type refers to and is referred to by (`apq mentions` over type positions, value bindings and leaves, plus `apq graph` imports), not by name prefix. It is a plan: a type changes package only when its migration slice lands, and a status line per package is added then.
 
 **The grammar is one strongly connected component.** `HxExpr`, `HxStatement`, `HxFnBody`, the declarations and the `#if` wrappers refer to one another, so no cut makes the packages a DAG and none tries to. A package is a unit of reading and ownership; Haxe allows package cycles, so cross-package references cost an `import`, nothing else. The edges that cross packages most are `decl` ↔ `cond`, `cond` ↔ `expr`, `cond` ↔ `stmt` (the wrappers exist for every family), `decl` → `types` and `expr` / `decl` → `lit`.
 

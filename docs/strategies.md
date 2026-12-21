@@ -259,7 +259,7 @@ bundle `WriterLowering`'s constructor BUILDS and hands to one collaborator, so t
 sits at the producing end, and typedefs do not count toward the `oversized-type` line extent
 (the reading is in the journal and `docs/decisions.md`).
 
-⚠️ **The instrument that answers a typedef-deadness question is NOT `hxq uses` / `lit` /
+⚠️ **The instrument that answers a typedef-deadness question is NOT `apq uses` / `lit` /
 `mentions`.** A type annotation on a PARAMETER or a LOCAL declaration is not projected into
 the query tree at all (`probe 'function f(c: Mod.T) { final m: Mod.T = null; }'` gives
 `(Required c)` and `(FinalStmt m …)` with no type child), so a type referenced only there is

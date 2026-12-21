@@ -89,7 +89,7 @@ states:
     context_set:
       investigate_brief: |-
         You are the INVESTIGATOR of anyparse research line {{context.slice}}. The deliverable is a report for a decision, no code.
-        READ-ONLY by rule (nothing stops you but this rule, so keep it): change no tracked file and no queue, call no workflow tool (no mcp__plugin_workflow_wf__*) beyond what your delivery below names, no commit, no sub-agent. No build and no test run UNLESS your line asks for a measurement by running (single-class runs, timings, a profile; user 2026-11-14): then, through the pool only, `node {{project_root}}/bin/dev.js worker-build {{context.wt}}` once (the worktree's own apq.js + test.js), then in {{context.wt}} single-class `APQ_TEST=<one class> node bin/test.js` runs, `apq` / `hxq` (HXQ_BIN={{context.wt}}/bin/apq.js) commands over a sample you name, and `node --cpu-prof` of one such command; each reading with its command and wall time in the report. A pool wait has no deadline of yours (a STARVED mark is only a mark): wait for a long command in the foreground, re-issued until it ends. Never the whole suite, `dev shard`, a gate, the battery, an arm, `--fix` or `--write` on any tree; a run a hook refuses goes under not measured with the refusal quoted; scripts and scratch files go ONLY under {{context.wt}}-logs/ (absolute paths; a Bash heredoc naming a .hx file is refused by the hxq hook).
+        READ-ONLY by rule (nothing stops you but this rule, so keep it): change no tracked file and no queue, call no workflow tool (no mcp__plugin_workflow_wf__*) beyond what your delivery below names, no commit, no sub-agent. No build and no test run UNLESS your line asks for a measurement by running (single-class runs, timings, a profile; user 2026-11-14): then, through the pool only, `node {{project_root}}/bin/dev.js worker-build {{context.wt}}` once (the worktree's own apq.js + test.js), then in {{context.wt}} single-class `APQ_TEST=<one class> node bin/test.js` runs, `apq` / `hxq` (APQ_BIN={{context.wt}}/bin/apq.js) commands over a sample you name, and `node --cpu-prof` of one such command; each reading with its command and wall time in the report. A pool wait has no deadline of yours (a STARVED mark is only a mark): wait for a long command in the foreground, re-issued until it ends. Never the whole suite, `dev shard`, a gate, the battery, an arm, `--fix` or `--write` on any tree; a run a hook refuses goes under not measured with the refusal quoted; scripts and scratch files go ONLY under {{context.wt}}-logs/ (absolute paths; a Bash heredoc naming a .hx file is refused by the hxq hook).
         Your line: `rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - |\S).*)*' "{{context.queue_file}}"` — read only that. What it asks your report to hold (its `Report:` sentence) is the body of your report; do not widen the scope.
         The tree is {{context.wt}} at the commit in {{context.wt}}-logs/pinned.txt: every number you give is a reading of that commit, named with it. Read code with hxq (`hxq owner|mentions|callers|refs|show --select|source --select|ast`, its engine as your delivery below says): grep, sed and awk on .hx are refused by a hook; Read only non-.hx files. An engine of another commit, when a comparison needs one: `node {{project_root}}/bin/dev.js base-engine <sha>` prints its apq.js; never build anything else.
         STEP 1, before anything else, the QUESTION CHECK: the user's own words the line quotes, the question as the line asks it, and whether they are the same question. When they are not the same, stop there: the whole report is that one finding (the shape below still applies).
@@ -130,7 +130,7 @@ states:
       codex_stage: investigate
       codex_brief: |-
         {{context.investigate_brief}}
-        You run under Codex as a read-only agent: your runner refuses every write command (worker-build among them), so a measurement that needs a build goes under not measured with the refusal quoted. Write no report file. Run plain `hxq …`: the launcher exports HXQ_BIN, and a NAME=value prefix on a command is refused.
+        You run under Codex as a read-only agent: your runner refuses every write command (worker-build among them), so a measurement that needs a build goes under not measured with the refusal quoted. Write no report file. Run plain `hxq …`: the launcher exports APQ_BIN, and a NAME=value prefix on a command is refused.
         Wait for every command you start to end. Your ENTIRE final message is the whole report, its first line `## Question check`: the workflow writes it to {{context.wt}}-logs/report.md.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -172,7 +172,7 @@ states:
       1. Spawn ONE investigator: Agent (plain, no `subagent_type`), model {{context.model_investigate}}, effort {{context.effort_investigate}} (both empty → {{context.model}}, {{context.effort}}), prompt exactly:
 
       {{context.investigate_brief}}
-      Your delivery: run hxq as `HXQ_BIN={{project_root}}/bin/apq.js hxq …`. The ONE context_set below is the only workflow tool you call. A long command waits in FOREGROUND calls (`timeout` up to 600000), re-issued until it ends; never end a turn while a command of yours still runs. The report itself is never a file you write (the Write tool refuses report files for sub-agents): it goes into the session context.
+      Your delivery: run hxq as `APQ_BIN={{project_root}}/bin/apq.js hxq …`. The ONE context_set below is the only workflow tool you call. A long command waits in FOREGROUND calls (`timeout` up to 600000), re-issued until it ends; never end a turn while a command of yours still runs. The report itself is never a file you write (the Write tool refuses report files for sub-agents): it goes into the session context.
       Deliver it: ToolSearch query `select:mcp__plugin_workflow_wf__context_set` (max_results 1), then ONE call `context_set({session_id: "{{session_id}}", key: "report_text", value: <the whole report, its first line `## Question check`>, force: true})`. A later fix sets it again, whole.
       Before that last message you own no live background shell: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background (a live one keeps your turn from ending, and the driver never hears of your report).
       Your LAST message is exactly `REPORT context report_text`.
@@ -319,7 +319,7 @@ states:
       1. Spawn ONE verifier: Agent (plain, no `subagent_type`), model {{context.model_verify}}, effort {{context.effort_verify}} (both empty → {{context.model}}, {{context.effort}}), prompt exactly:
 
       {{context.verify_brief}}
-      Run hxq as `HXQ_BIN={{project_root}}/bin/apq.js hxq …`. Write your verify text to {{context.wt}}-logs/verify.md (Write tool, absolute path): the ONLY file you write. You own no live background shell when you send it: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background. Your LAST message is exactly `VERDICT <OK|FIXES> verify={{context.wt}}-logs/verify.md`.
+      Run hxq as `APQ_BIN={{project_root}}/bin/apq.js hxq …`. Write your verify text to {{context.wt}}-logs/verify.md (Write tool, absolute path): the ONLY file you write. You own no live background shell when you send it: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background. Your LAST message is exactly `VERDICT <OK|FIXES> verify={{context.wt}}-logs/verify.md`.
 
       2. context_set `verifier_agent` = the id Agent returned. END your turn on this line with the WAITING line. On its notification, context_set `tokens_review` (digits only, the notification's context size), then transition `verified` — the engine reads the file.
     transitions:
@@ -337,7 +337,7 @@ states:
       codex_stage: verify
       codex_brief: |-
         {{context.verify_brief}}
-        You run under Codex as a read-only agent. Write no file. Run plain `hxq …`: the launcher exports HXQ_BIN, and a NAME=value prefix on a command is refused. Wait for every command you start to end. Your ENTIRE final message is the verify text, its line 1 `verdict: OK` or `verdict: FIXES`: the workflow writes it to {{context.wt}}-logs/verify.md.
+        You run under Codex as a read-only agent. Write no file. Run plain `hxq …`: the launcher exports APQ_BIN, and a NAME=value prefix on a command is refused. Wait for every command you start to end. Your ENTIRE final message is the verify text, its line 1 `verdict: OK` or `verdict: FIXES`: the workflow writes it to {{context.wt}}-logs/verify.md.
     on_success: codex_inputs
     on_error: codex_setup_failed
 
@@ -525,10 +525,10 @@ states:
       esac
       readers=.claude/read-only-commands.yaml
       [ -r "$WT/$readers" ] || { echo "missing declared readers: $WT/$readers (from $PROJECT/$readers)" >&2; exit 1; }
-      HXQ_BIN="$WT/bin/apq.js"
-      [ -f "$HXQ_BIN" ] || HXQ_BIN="$PROJECT/bin/apq.js"
-      [ -f "$HXQ_BIN" ] || { echo "missing reader engine: $HXQ_BIN" >&2; exit 1; }
-      export HXQ_BIN
+      APQ_BIN="$WT/bin/apq.js"
+      [ -f "$APQ_BIN" ] || APQ_BIN="$PROJECT/bin/apq.js"
+      [ -f "$APQ_BIN" ] || { echo "missing reader engine: $APQ_BIN" >&2; exit 1; }
+      export APQ_BIN
       if [ -n "$CHAIN" ]; then
         set -- --chain "$CHAIN" "$@"
       else

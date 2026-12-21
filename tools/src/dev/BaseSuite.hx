@@ -150,28 +150,36 @@ enum BaseRead {
 	}
 
 	/**
-	 * `body` with the engine variable naming `checkout`'s own engine, restored afterwards: the base's tests must run the base's
-	 * engine, never the one of the tree under gate.
+	 * `body` with the engine variable naming `checkout`'s own engine, under every name `checkout`'s tools read it by
+	 * (`LauncherEnv`), restored afterwards: the base's tests must run the base's engine, never the one of the tree under gate.
 	 */
 	public static function withEngine<T>(checkout: String, body: () -> T): T {
-		final saved: Null<String> = Sys.getEnv(GateTree.ENGINE_VAR);
-		setEngine(Path.join([checkout, 'bin/apq.js']));
+		final names: Array<String> = LauncherEnv.names(GateTree.ENGINE_VAR, LauncherEnv.renamed(checkout));
+		final saved: Array<Null<String>> = [ for (name in names) Sys.getEnv(name) ];
+		function restore(): Void {
+			for (i => name in names) setEngine(saved[i], name);
+		}
+		for (name in names) setEngine(Path.join([checkout, 'bin/apq.js']), name);
 		final status: T = try {
 			body();
 		} catch (exception: Exception) {
-			setEngine(saved);
+			restore();
 			throw exception;
 		};
-		setEngine(saved);
+		restore();
 		return status;
 	}
 
-	/** Set the engine variable to `engine`, or unset it when null: an empty value is not an absent one to the readers of it. */
-	public static function setEngine(engine: Null<String>): Void {
+	/**
+	 * Set the engine variable (or `name`, a spelling of it) to `engine`, or unset it when null: an empty value is not an absent
+	 * one to the readers of it.
+	 */
+	public static function setEngine(engine: Null<String>, ?name: String): Void {
+		final variable: String = name ?? GateTree.ENGINE_VAR;
 		if (engine == null)
-			js.Syntax.code('delete process.env[{0}]', GateTree.ENGINE_VAR);
+			js.Syntax.code('delete process.env[{0}]', variable);
 		else
-			Sys.putEnv(GateTree.ENGINE_VAR, engine);
+			Sys.putEnv(variable, engine);
 	}
 
 	/**

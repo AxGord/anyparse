@@ -245,7 +245,7 @@ typedef SweepStart = (repo: String, sha: String) -> Outcome;
 		}
 		final ran: Result = cmd('node bin/dev.js mutation-arm --all --fast')
 			.at(tree)
-			.env('HXQ_BIN', Path.join([tree, 'bin/apq.js']))
+			.env('APQ_BIN', Path.join([tree, 'bin/apq.js']))
 			.timeout(SWEEP_TIMEOUT_MS)
 			.run();
 		final log: String = ran.out + ran.err;

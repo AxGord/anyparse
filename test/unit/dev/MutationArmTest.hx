@@ -150,14 +150,14 @@ using StringTools;
 				Path.join([repo, 'test/testkit/arms/b.json']),
 				'{"arms": [{"name": "M-X", "type": "a.B", "method": "f", "find": "return 1;", "replace": "return 2;"}]}'
 			);
-			final before: Null<String> = Sys.getEnv('HXQ_BIN');
-			Sys.putEnv('HXQ_BIN', null);
+			final before: Null<String> = Sys.getEnv('APQ_BIN');
+			Sys.putEnv('APQ_BIN', null);
 			Assert.raises(() -> ArmApply.applyOnly(repo, ['M-X']), ArmRegistryError);
-			final afterUnset: Null<String> = Sys.getEnv('HXQ_BIN');
-			Sys.putEnv('HXQ_BIN', '/fixture/engine.js');
+			final afterUnset: Null<String> = Sys.getEnv('APQ_BIN');
+			Sys.putEnv('APQ_BIN', '/fixture/engine.js');
 			Assert.raises(() -> ArmApply.applyOnly(repo, ['M-X']), ArmRegistryError);
-			final afterSet: Null<String> = Sys.getEnv('HXQ_BIN');
-			Sys.putEnv('HXQ_BIN', before);
+			final afterSet: Null<String> = Sys.getEnv('APQ_BIN');
+			Sys.putEnv('APQ_BIN', before);
 			Assert.isNull(afterUnset, 'a variable that was unset is unset again when the run throws, not left empty');
 			Assert.equals('/fixture/engine.js', afterSet, 'a variable that was set keeps its own value when the run throws');
 		});
@@ -220,7 +220,7 @@ using StringTools;
 			FileSystem.createDirectory(Path.join([repo, 'bin']));
 			FileSystem.createDirectory(Path.join([repo, 'test/testkit/arms']));
 			// the `hxq` a run starts out of the repo it cuts: the engine the run pins
-			File.saveContent(Path.join([repo, 'bin/hxq']), 'cmd=$$1; shift; exec node "$$HXQ_BIN" "$$cmd" --lang-default haxe "$$@"\n');
+			File.saveContent(Path.join([repo, 'bin/hxq']), 'cmd=$$1; shift; exec node "$$APQ_BIN" "$$cmd" --lang-default haxe "$$@"\n');
 			final body: String = [ for (i in 0...200) '\t\tfinal s$i:String = "{";' ].join('\n');
 			File.saveContent(
 				Path.join([repo, 'src/a/B.hx']),

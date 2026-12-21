@@ -412,7 +412,7 @@ states:
         Read: the line (`rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - ).*)*' "{{context.queue_file}}"`),
         {{context.wt}}-logs/recon.md and, when it exists, {{context.wt}}-logs/report.md (a blocked worker's reason),
         {{project_root}}/.claude/workflows/lib/difficulty.md ("How to cut a split"), and the code read-only through
-        `hxq owner|mentions|callers|show --select` (run plain hxq in Codex; the launcher sets HXQ_BIN).
+        `hxq owner|mentions|callers|show --select` (run plain hxq in Codex; the launcher sets APQ_BIN).
         Deliver a JSON list, one object per line in the queue's task shape: `id` (new: capitals, digits, `-`), `difficulty`
         (1..10, by difficulty.md), `kind`, `touches` (paths on main; a file the line creates gets ` (new)`), `owner`, `after`,
         `text` (the scope in one sentence, its split type, what keeps it green alone at its land). Search the queue's open
@@ -451,7 +451,7 @@ states:
     prompt: |-
       Spawn one splitter agent, model {{context.model_split}}, effort {{context.effort_split}}, with this brief:
       {{context.split_brief}}
-      Prefix hxq commands with `HXQ_BIN={{project_root}}/bin/apq.js`.
+      Prefix hxq commands with `APQ_BIN={{project_root}}/bin/apq.js`.
       Deliver it with context_set({session_id: "{{session_id}}", key: "split_lines", value: <the JSON list>, force: true}).
       End with SPLIT LINES context split_lines.
 
@@ -753,10 +753,10 @@ states:
       if [ "$#" -gt 0 ]; then
         readers=.claude/read-only-commands.yaml
         [ -r "$WT/$readers" ] || { echo "missing declared readers: $WT/$readers (from $PROJECT/$readers)" >&2; exit 1; }
-        HXQ_BIN="$WT/bin/apq.js"
-        [ -f "$HXQ_BIN" ] || HXQ_BIN="$PROJECT/bin/apq.js"
-        [ -f "$HXQ_BIN" ] || { echo "missing reader engine: $HXQ_BIN" >&2; exit 1; }
-        export HXQ_BIN
+        APQ_BIN="$WT/bin/apq.js"
+        [ -f "$APQ_BIN" ] || APQ_BIN="$PROJECT/bin/apq.js"
+        [ -f "$APQ_BIN" ] || { echo "missing reader engine: $APQ_BIN" >&2; exit 1; }
+        export APQ_BIN
       fi
       if [ -n "$CHAIN" ]; then
         set -- --chain "$CHAIN" "$@"

@@ -366,7 +366,7 @@ The sampled pure rules average 154 code lines. At about 5 lines each that is **a
 
 **That is an upper bound, and a check on Pony says why.** The bare pattern against the rule's real finding count:
 
-| Rule | Lint | `hxq search` on the pattern |
+| Rule | Lint | `apq search` on the pattern |
 |---|---:|---:|
 | `prefer-map-literal` | 25 | 25 |
 | `prefer-is-operator` | 4 | 10 (the rule's contract also requires the argument to name a type; not checked site by site) |
@@ -378,7 +378,7 @@ either side.
 So even "pure" rules carry guards, which is where their hundred-odd lines go, and a bare pattern would have flagged and rewritten
 sites the rule refuses.
 
-The language has `hxq search` and `hxq rewrite` with `$x` metavariables and parenthesis-safe splicing. It lacks declaration
+The language has `apq search` and `apq rewrite` with `$x` metavariables and parenthesis-safe splicing. It lacks declaration
 patterns (`search` covers expressions and statements), list metavariables for "and the rest of the block", and a way to name a
 guard.
 

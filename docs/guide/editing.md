@@ -29,7 +29,7 @@ output works as-is), and must occur exactly once within the node.
 
 `add-element --sorted` inserts STRING entries into a hand-kept sorted list — a list such as
 `TestDiscoveryParityTest`'s base classes — each at its sorted position, so nobody works out
-where an entry goes or edits the file with a script: `hxq add-element T.hx --sorted --select
+where an entry goes or edits the file with a script: `apq add-element T.hx --sorted --select
 'FinalMember:EXPECTED_BASE_CLASSES >> ArrayExpr' "'unit.a.XTestBase', 'unit.b.YTestBase'" --write`. The address is
 the ARRAY (as for `--append`); `<code>` is one entry or a comma list of them, split by the parser.
 Order is code-unit order (what `TestDiscovery` sorts by). Positive by construction: every element,
@@ -81,10 +81,10 @@ siblings (one per line or inline, the document's indent unit and line end, the s
 spacing):
 
 ```sh
-hxq add-element apq.json --append --select 'Member:thread-safety > JObject > Member:registers > JArray' \
+apq add-element apq.json --append --select 'Member:thread-safety > JObject > Member:registers > JArray' \
     '"api.HttpCall.success"' --write
-hxq remove-element apq.json --select 'Member:spawns > JArray > JString:api.HttpCall.success' --write
-hxq add-element test/testkit/arms/anyparse.query.json --append --select 'Member:arms > JArray' - --write <<'EOF'
+apq remove-element apq.json --select 'Member:spawns > JArray > JString:api.HttpCall.success' --write
+apq add-element test/testkit/arms/anyparse.query.json --append --select 'Member:arms > JArray' - --write <<'EOF'
 {"name": "M-X", "type": "anyparse.query.Foo", "method": "bar", "force": "null", "note": "…"}
 EOF
 ```

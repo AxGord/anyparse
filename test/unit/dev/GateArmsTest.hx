@@ -26,7 +26,7 @@ using StringTools;
 	private static final FAKE_DEV: String = "const fs=require('fs'),path=require('path');const a=process.argv.slice(2);"
 		+ "const r=a.indexOf('--repo');const repo=r<0?process.cwd():a[r+1];const tree=path.dirname(path.dirname(process.argv[1]));"
 		+ "const knob=n=>fs.existsSync(tree+'/knobs/'+n);fs.appendFileSync(tree+'/runs.log',(r<0?'at-slice ':'at-base ')+a.join(' ')+' "
-		+ "HXQ_BIN='+process.env.HXQ_BIN+'\\n');if(a[0]==='worker-build')process.exit(fs.existsSync(tree+'/fail-base-build')?1:0);"
+		+ "APQ_BIN='+process.env.APQ_BIN+'\\n');if(a[0]==='worker-build')process.exit(fs.existsSync(tree+'/fail-base-build')?1:0);"
 		+ "if(a.includes('--fast')||a.includes('--apply-only'))fs.appendFileSync(tree+'/faillogs.log',(r<0?'at-slice ':'at-base ')+"
 		+ "(a.includes('--fast')?'fast ':'apply ')+(process.env.APQ_ARMS_FAIL_LOGS||'-')+'\\n');"
 		+ "if(a.includes('--fast'))fs.appendFileSync(tree+'/progress.log',(process.env.APQ_ARMS_PROGRESS||'-')+'\\n');const "
@@ -124,7 +124,7 @@ using StringTools;
 			final runs: String = File.getContent(Path.join([tree, 'runs.log']));
 			Assert.isTrue(runs.indexOf('at-base mutation-arm M-ROT M-OWN --fast') != -1, runs);
 			Assert.isTrue(
-				runs.indexOf('HXQ_BIN=/') != -1 && runs.indexOf('/base/bin/apq.js') != -1, 'the base run uses the base\'s engine:\n$runs'
+				runs.indexOf('APQ_BIN=/') != -1 && runs.indexOf('/base/bin/apq.js') != -1, 'the base run uses the base\'s engine:\n$runs'
 			);
 		});
 	}

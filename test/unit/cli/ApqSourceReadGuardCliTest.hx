@@ -62,7 +62,7 @@ import anyparse.query.Cli;
 		Assert.equals('', out, 'and it prints no source at all');
 		#if nodejs
 		Assert.stringContains('nothing narrowed the read', err);
-		Assert.stringContains('HXQ_SOURCE_MAX_LINES', err);
+		Assert.stringContains('APQ_SOURCE_MAX_LINES', err);
 		Assert.stringContains('--all', err);
 		#end
 		#else
@@ -103,25 +103,25 @@ import anyparse.query.Cli;
 		#end
 	}
 
-	/** `HXQ_SOURCE_MAX_LINES` moves the budget, and `0` switches the refusal off entirely. */
+	/** `APQ_SOURCE_MAX_LINES` moves the budget, and `0` switches the refusal off entirely. */
 	public function testTheBudgetIsConfigurable(): Void {
 		#if (sys || nodejs)
 		final path: String = writeClassOf();
-		final saved: Null<String> = Sys.getEnv('HXQ_SOURCE_MAX_LINES');
+		final saved: Null<String> = Sys.getEnv('APQ_SOURCE_MAX_LINES');
 		// Captured: a tightened budget REFUSES, and an uncaptured refusal is 20 menu
 		// entries in the suite transcript.
 		var tightened: Int = -1;
 		var disabled: Int = -1;
 		var malformed: Int = -1;
 		CliFixture.captureStderr(() -> CliFixture.captureStdout(() -> {
-			Sys.putEnv('HXQ_SOURCE_MAX_LINES', '5');
+			Sys.putEnv('APQ_SOURCE_MAX_LINES', '5');
 			tightened = Cli.run(['source', path]);
-			Sys.putEnv('HXQ_SOURCE_MAX_LINES', '0');
+			Sys.putEnv('APQ_SOURCE_MAX_LINES', '0');
 			disabled = Cli.run(['source', path]);
-			Sys.putEnv('HXQ_SOURCE_MAX_LINES', 'nonsense');
+			Sys.putEnv('APQ_SOURCE_MAX_LINES', 'nonsense');
 			malformed = Cli.run(['source', path]);
 		}));
-		Sys.putEnv('HXQ_SOURCE_MAX_LINES', saved ?? '');
+		Sys.putEnv('APQ_SOURCE_MAX_LINES', saved ?? '');
 		FileSystem.deleteFile(path);
 		Assert.equals(2, tightened, 'a 5-line budget refuses the 86-line short fixture');
 		Assert.equals(0, disabled, '0 disables the refusal');
@@ -200,6 +200,13 @@ import anyparse.query.Cli;
 		#else
 		Assert.pass('non-sys/nodejs target');
 		#end
+	}
+
+	/** The help names the knob that moves the budget by its `APQ_` spelling, the only one the engine reads. */
+	public function testTheHelpNamesTheBudgetKnob(): Void {
+		final help: String = CliFixture.captureStdout(() -> Cli.run(['source', '--help']));
+		Assert.stringContains('APQ_SOURCE_MAX_LINES moves the', help);
+		Assert.equals(-1, help.indexOf('HXQ_'), 'no retired spelling in the help');
 	}
 
 	#if (sys || nodejs)

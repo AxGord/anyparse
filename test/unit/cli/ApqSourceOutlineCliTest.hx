@@ -235,12 +235,12 @@ import sys.FileSystem;
 	public function testASingleLeftOverLineIsSingular(): Void {
 		#if (sys || nodejs)
 		final path: String = writeModule();
-		final saved: Null<String> = Sys.getEnv('HXQ_SOURCE_MAX_LINES');
-		Sys.putEnv('HXQ_SOURCE_MAX_LINES', '${BIG_LINES + 3}');
+		final saved: Null<String> = Sys.getEnv('APQ_SOURCE_MAX_LINES');
+		Sys.putEnv('APQ_SOURCE_MAX_LINES', '${BIG_LINES + 3}');
 		final err: String = CliFixture.captureStderr(() ->
 			CliFixture.captureStdout(() -> Cli.run(['source', path, '--select', 'FnMember:big']))
 		);
-		Sys.putEnv('HXQ_SOURCE_MAX_LINES', saved ?? '');
+		Sys.putEnv('APQ_SOURCE_MAX_LINES', saved ?? '');
 		FileSystem.deleteFile(path);
 		#if nodejs
 		Assert.stringContains('… 1 more line (', err);

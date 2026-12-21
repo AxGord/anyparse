@@ -600,7 +600,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		final label: String = 'post-land-shard $sha';
 		final shard: Command = cmd('node bin/dev.js shard')
 			.at(tree)
-			.env('HXQ_BIN', Path.join([tree, 'bin/apq.js']))
+			.env('APQ_BIN', Path.join([tree, 'bin/apq.js']))
 			.timeout(SHARD_TIMEOUT_MS);
 		final ran: Result = leased(mode, shard, label, history).run();
 		final text: String = ran.out + ran.err;

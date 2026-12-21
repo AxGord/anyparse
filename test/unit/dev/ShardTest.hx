@@ -1,14 +1,17 @@
 package unit.dev;
 
 import anyparse.util.Compare;
+import dev.GateTree;
 import dev.Shard;
 import dev.ShardPlan;
 import devkit.Args.UsageError;
 import devkit.Cmd.cmd;
 import devkit.Result;
+import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import testkit.TestRegistry;
+import unit.cli.CliFixture;
 
 using Lambda;
 using StringTools;
@@ -293,6 +296,42 @@ process.exitCode = failed;
 			final ran: Ran = runFake(dir, 'green', 2, false, null, null, null, null, null, ['FAKE_SHARD_ENV' => 'seen']);
 			Assert.equals(0, ran.status, ran.printed.concat(ran.warned).join('\n'));
 			Assert.same(['seen', 'seen'], File.getContent(dir.file('env')).split('\n').filter(l -> l != ''));
+		});
+	}
+
+	/**
+	 * A private runner's engine sits beside it, and `dev shard --bin` pins it for the shards' own engine calls; never over a
+	 * pin already given, never for the tree's own runner, never when no engine sits beside the runner.
+	 */
+	@:pin('control')
+	@:killer('M-SHARD-PRIVATE-ENGINE-UNPINNED')
+	public function testAPrivateRunnersEngineIsPinnedForTheShards(): Void {
+		TempDir.with(dir -> {
+			final repo: String = dir.file('repo');
+			FileSystem.createDirectory('$repo/bin');
+			final privateDir: String = dir.file('private');
+			FileSystem.createDirectory(privateDir);
+			final bare: String = dir.file('bare');
+			FileSystem.createDirectory(bare);
+			// a runner that cannot list its classes ends the run before any shard starts
+			for (runner in ['$repo/bin/test.js', '$privateDir/test.js', '$bare/test.js']) File.saveContent(runner, 'process.exit(1);\n');
+			for (engine in ['$repo/bin/apq.js', '$privateDir/apq.js']) File.saveContent(engine, '');
+			final saved: Null<String> = Sys.getEnv(GateTree.ENGINE_VAR);
+			var transcript: String = '';
+			function pinAfter(given: Null<String>, bin: String): Null<String> {
+				Sys.putEnv(GateTree.ENGINE_VAR, given);
+				transcript += CliFixture.captureStderr(() ->
+					CliFixture.captureStdout(() -> Shard.main(['--repo', repo, '--bin', bin, '-n', '1']))
+				);
+				return Sys.getEnv(GateTree.ENGINE_VAR);
+			}
+			CliFixture.always(() -> Sys.putEnv(GateTree.ENGINE_VAR, saved), () -> {
+				final sibling: String = Path.join([Path.directory(FileSystem.fullPath('$privateDir/test.js')), 'apq.js']);
+				Assert.equals(sibling, pinAfter(null, '$privateDir/test.js'), 'the private runner\'s engine: $transcript');
+				Assert.equals('/given/apq.js', pinAfter('/given/apq.js', '$privateDir/test.js'), 'a given pin stays');
+				Assert.isNull(pinAfter(null, '${FileSystem.fullPath(repo)}/bin/test.js'), 'the tree\'s own runner pins nothing');
+				Assert.isNull(pinAfter(null, '$bare/test.js'), 'no engine beside the runner');
+			});
 		});
 	}
 

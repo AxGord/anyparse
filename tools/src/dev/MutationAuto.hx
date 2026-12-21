@@ -322,7 +322,7 @@ private typedef AutoJob = {
 		final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet $gen ${job.tip}').run();
 		if (!added.ok) return refuse('scratch worktree failed: ${MutationSlot.oneLine(added.err + added.failure)}');
 		// the private engine renders the cuts, through every `hxq` this run starts
-		Sys.putEnv('HXQ_BIN', job.bins.apq);
+		Sys.putEnv('APQ_BIN', job.bins.apq);
 		Sys.putEnv('APQ_NO_CONFIG_WARN', '1');
 		final cores: Int = PoolLease.threads() ?? Os.cpus().length;
 		final names: Array<String> = [ for (i in 0...mutants.length) '$TRACK_PREFIX${i + 1}' ];
