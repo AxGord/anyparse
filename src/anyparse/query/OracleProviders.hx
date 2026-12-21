@@ -10,6 +10,7 @@ import anyparse.query.OracleProvider.DisplayTypeOracle;
 import anyparse.query.OracleProvider.NameProof;
 import anyparse.query.OracleProvider.OracleBaseline;
 import anyparse.query.OracleProvider.OracleCoverageMemo;
+import anyparse.query.OracleProvider.OracleDecision;
 import anyparse.query.OracleProvider.OracleExclusion;
 import anyparse.query.OracleProvider.OracleOutcome;
 import anyparse.query.OracleProvider.OracleReading;
@@ -52,6 +53,10 @@ import anyparse.runtime.Span;
 
 	public function typecheckAll(oracles: Array<OracleConfig>, verbose: Bool): OracleOutcome {
 		return Unavailable(OracleProviders.NO_ORACLE);
+	}
+
+	public function typecheckDeciding(oracles: Array<OracleConfig>, verbose: Bool): OracleDecision {
+		return { outcome: Unavailable(OracleProviders.NO_ORACLE), decidedBy: null, confirmed: [] };
 	}
 
 	public function isSource(file: String): Bool {

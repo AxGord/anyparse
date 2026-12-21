@@ -1,7 +1,6 @@
 package anyparse.check;
 
 import anyparse.core.PhaseTimings;
-import anyparse.query.OracleProvider.OracleOutcome;
 
 /**
  * Why a `lint --fix` run asked the compiler oracle to judge a candidate tree: the tag every
@@ -63,8 +62,8 @@ typedef OracleRound = {
 
 	public function new() {}
 
-	/** Record one round of `files` candidate files from `source`, and run its typecheck `ask`. */
-	public function judge(source: OracleRoundSource, files: Int, ask: () -> OracleOutcome): OracleOutcome {
+	/** Record one round of `files` candidate files from `source`, and run its typecheck `ask`: a verdict, or one with what decided it. */
+	public function judge<T>(source: OracleRoundSource, files: Int, ask: () -> T): T {
 		spent.push({ files: files, source: source });
 		return PhaseTimings.measure('oracle round $source', ask);
 	}

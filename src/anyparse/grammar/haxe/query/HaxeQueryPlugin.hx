@@ -775,6 +775,10 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 		return CompilerOracle.typecheckAll(oracles, verbose);
 	}
 
+	public function typecheckDeciding(oracles: Array<OracleConfig>, verbose: Bool): OracleDecision {
+		return CompilerOracle.typecheckDeciding(oracles, verbose);
+	}
+
 	public function typecheckEachReading(
 		oracles: Array<OracleConfig>, stopAfterFailure: Bool, ?parallel: Int, ?decisive: String -> Bool
 	): Array<OracleReading> {

@@ -893,6 +893,62 @@
 			"find": "node.name ?? RefactorSupport.typeDeclOf(node)?.name",
 			"replace": "node.name",
 			"note": "a final class, whose name sits on the node its wrapper wraps, is never a top-level type of excludeTypes again, so an owner type declared final keeps every finding its config scopes out"
+		},
+		{
+			"name": "M-FIXVERIFY-BLAME-ASKS-EVERY-CONFIG",
+			"type": "anyparse.check.FixVerifier",
+			"method": "rejectingFirst",
+			"find": "if (last < 0 || last == verifying.length - 1) return",
+			"replace": "if (true) return",
+			"note": "a file a rejected batch blamed is asked again of every covering configuration, one compile each, though the configurations up to the one that rejected the batch decide a rejection"
+		},
+		{
+			"name": "M-FIXVERIFY-BLAME-TRUSTS-NARROW-GREEN",
+			"type": "anyparse.check.FixVerifier",
+			"method": "rejectingFirst",
+			"find": "return head.match(Confirmed) ? oracle.typecheckAll(verifying.slice(last + 1), false) : head;",
+			"replace": "return head;",
+			"note": "the rejecting configuration's confirmation is taken as the verdict, so an edit another covering configuration rejects is kept"
+		},
+		{
+			"name": "M-FIXVERIFY-BATCH-FORGETS-REJECTING-CONFIG",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeBatch",
+			"find": "judgeRejected(candidates, errors, decision.decidedBy, decision.confirmed, plugin, write, rounds)",
+			"replace": "judgeRejected(candidates, errors, null, decision.confirmed, plugin, write, rounds)",
+			"note": "a rejected batch passes no rejecting configuration to the files it blamed, so each is asked again of every covering configuration"
+		},
+		{
+			"name": "M-FIXVERIFY-BLAME-RECOMPILES-SETTLED",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeAccused",
+			"find": "if (!settled || unitsOf(candidate.edits).length > 1)",
+			"replace": "if (true)",
+			"note": "the sole file a batch blamed, beside a rest kept whole, is asked again in the very tree the batch already rejected"
+		},
+		{
+			"name": "M-FIXVERIFY-BLAME-SKIPS-EARLIER-CONFIGS",
+			"type": "anyparse.check.FixVerifier",
+			"method": "rejectingFirst",
+			"find": "oracle.typecheckAll(verifying.slice(0, last + 1), false)",
+			"replace": "oracle.typecheckAll([verifying[last]], false)",
+			"note": "a blamed file is asked of the rejecting configuration alone, so its rejection may lack the partner an earlier configuration names, and the coupled pair stays reverted"
+		},
+		{
+			"name": "M-FIXVERIFY-BLAME-UNAVAILABLE-ASKS-ON",
+			"type": "anyparse.check.FixVerifier",
+			"method": "rejectingFirst",
+			"find": "head.match(Confirmed) ?",
+			"replace": "!head.match(Rejected(_)) ?",
+			"note": "an unavailable answer from the configurations up to the one that rejected the batch is passed over and the configurations after it decide, so a rejection there is reported where the whole list reports the oracle unavailable"
+		},
+		{
+			"name": "M-FIXVERIFY-SETTLED-TRUSTS-UNASKED-CONFIGS",
+			"type": "anyparse.check.FixVerifier",
+			"method": "judgeAccused",
+			"find": "if (!ahead.foreach(config -> confirmed.contains(config)))",
+			"replace": "if (false)",
+			"note": "a sole blamed file takes the batch rejection though a configuration it lists first went unasked in the batch, so its diagnostic misses the partner that configuration names and the coupled pair stays reverted"
 		}
 	]
 }

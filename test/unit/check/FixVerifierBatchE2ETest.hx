@@ -137,15 +137,15 @@ import sys.io.File;
 		Assert.equals(sources[2], File.getContent('$dir/C.hx'), 'the failing file is byte-identical to its input');
 		for (name in ['A', 'B', 'D']) Assert.notEquals(-1, File.getContent('$dir/$name.hx').indexOf('trace("x")'));
 		Assert.equals(
-			'[4,3,1]', Std.string(result.rounds.map(round -> round.files)),
-			'the whole set, the three files the errors do not blame, then the blamed file alone'
+			'[4,3]', Std.string(result.rounds.map(round -> round.files)),
+			'the whole set, then the three files the errors do not blame; the blamed file takes the whole set\'s rejection'
 		);
 		Assert.equals(
-			'[batch,cleared,alone]', Std.string(result.rounds.map(round -> round.source)), 'each round is tagged with why it was spent'
+			'[batch,cleared]', Std.string(result.rounds.map(round -> round.source)), 'each round is tagged with why it was spent'
 		);
 		Assert.equals(
-			', 3 oracle round(s) (candidate files per round: 4, 3, 1; by source: batch 1, cleared 1, alone 1)',
-			LintFixVerify.roundsTail(result.rounds), 'the summary clause the run prints for these rounds, its counts summing to the total'
+			', 2 oracle round(s) (candidate files per round: 4, 3; by source: batch 1, cleared 1)', LintFixVerify.roundsTail(result.rounds),
+			'the summary clause the run prints for these rounds, its counts summing to the total'
 		);
 		Assert.equals('', LintFixVerify.roundsTail([]), 'a run that spent no round prints nothing');
 		CliFixture.removeDir(dir);

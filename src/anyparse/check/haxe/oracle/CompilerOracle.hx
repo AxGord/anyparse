@@ -7,6 +7,7 @@ import anyparse.proc.ProcessRun;
 import anyparse.proc.ProcessSpawn;
 import anyparse.query.OracleProvider.ExclusionCause;
 import anyparse.query.OracleProvider.OracleBaseline;
+import anyparse.query.OracleProvider.OracleDecision;
 import anyparse.query.OracleProvider.OracleExclusion;
 import anyparse.query.OracleProvider.OracleOutcome;
 import anyparse.query.OracleProvider.OracleReading;
@@ -174,11 +175,7 @@ import anyparse.query.OracleProvider.OracleReading;
 	 * not the same answer as a build that typechecks.
 	 */
 	public static function typecheckAll(oracles: Array<OracleConfig>, verbose: Bool = false): OracleOutcome {
-		if (oracles.length == 0) return Unavailable('no compiler oracle is configured');
-		final cut: Int = oracles.findIndex(oracle -> oracle.unavailable != null);
-		final asked: Array<OracleConfig> = cut < 0 ? oracles : oracles.slice(0, cut + 1);
-		for (outcome in typecheckEach(asked, true, verbose)) if (outcome != null && !outcome.match(Confirmed)) return outcome;
-		return Confirmed;
+		return typecheckDeciding(oracles, verbose).outcome;
 	}
 
 	/**
@@ -218,6 +215,24 @@ import anyparse.query.OracleProvider.OracleReading;
 	 */
 	public static function exclusionKey(exclusion: OracleExclusion): String {
 		return '${OracleDeclaration.oracleKey(exclusion.config)}\n${exclusion.cause}';
+	}
+
+	/** `typecheckAll`'s verdict and the configuration that gave it, the first non-green one; null when every one confirmed. */
+	public static function typecheckDeciding(oracles: Array<OracleConfig>, verbose: Bool = false): OracleDecision {
+		if (oracles.length == 0) return { outcome: Unavailable('no compiler oracle is configured'), decidedBy: null, confirmed: [] };
+		final cut: Int = oracles.findIndex(oracle -> oracle.unavailable != null);
+		final asked: Array<OracleConfig> = cut < 0 ? oracles : oracles.slice(0, cut + 1);
+		final confirmed: Array<OracleConfig> = [];
+		for (i => answer in typecheckEach(asked, true, verbose)) switch answer {
+			case null:
+			case Confirmed:
+				confirmed.push(asked[i]);
+			case Rejected(errors):
+				return { outcome: Rejected(errors), decidedBy: asked[i], confirmed: confirmed };
+			case Unavailable(reason):
+				return { outcome: Unavailable(reason), decidedBy: asked[i], confirmed: confirmed };
+		}
+		return { outcome: Confirmed, decidedBy: null, confirmed: confirmed };
 	}
 
 	/** Whether `run` is a compile that ran to its own status — not cancelled, not a spawn that produced none. */

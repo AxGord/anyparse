@@ -794,7 +794,8 @@ private typedef PendingEntry = {
 	 * Mutates `entry.source` and the disk (`write`) to the final decided text.
 	 */
 	private static function judgeAlone(
-		candidate: EntryCandidate, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds, source: OracleRoundSource
+		candidate: EntryCandidate, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds, source: OracleRoundSource,
+		?suspect: OracleConfig
 	): EntryVerdict {
 		final entry: FileText = candidate.entry;
 		final edits: Array<GroupedEdit> = candidate.edits;
@@ -809,7 +810,7 @@ private typedef PendingEntry = {
 		function askCovering(from: OracleRoundSource): OracleOutcome {
 			final oracle: OracleProvider = OracleProviders.of(plugin);
 			final spentBefore: Int = oracle.invocations();
-			final outcome: OracleOutcome = rounds.judge(from, 1, oracle.typecheckAll.bind(verifying, false));
+			final outcome: OracleOutcome = rounds.judge(from, 1, rejectingFirst.bind(oracle, verifying, suspect));
 			spawns[0] += oracle.invocations() - spentBefore;
 			return outcome;
 		}
@@ -1009,7 +1010,8 @@ private typedef PendingEntry = {
 			write(candidate.entry.file, candidate.fullText);
 			configs.pushAllUnique(candidate.verifying);
 		}
-		final outcome: OracleOutcome = rounds.judge(source, n, OracleProviders.of(plugin).typecheckAll.bind(configs, false));
+		final decision: OracleDecision = rounds.judge(source, n, OracleProviders.of(plugin).typecheckDeciding.bind(configs, false));
+		final outcome: OracleOutcome = decision.outcome;
 		if (outcome.match(Confirmed)) {
 			for (candidate in candidates) {
 				candidate.entry.source = candidate.fullText;
@@ -1021,7 +1023,7 @@ private typedef PendingEntry = {
 		// carrying another file's unkept candidate
 		for (candidate in candidates) write(candidate.entry.file, candidate.entry.source);
 		return switch outcome {
-			case Rejected(errors): judgeRejected(candidates, errors, plugin, write, rounds);
+			case Rejected(errors): judgeRejected(candidates, errors, decision.decidedBy, decision.confirmed, plugin, write, rounds);
 			case _: candidates.map(candidate -> judgeAlone(candidate, plugin, write, rounds, Alone));
 		};
 	}
@@ -1036,15 +1038,21 @@ private typedef PendingEntry = {
 	 * halves. A set whose every candidate is blamed has an empty rest, so each file is judged alone.
 	 */
 	private static function judgeRejected(
-		candidates: Array<EntryCandidate>, errors: String, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
+		candidates: Array<EntryCandidate>, errors: String, rejectedBy: Null<OracleConfig>, confirmed: Array<OracleConfig>,
+		plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
 	): Array<EntryVerdict> {
 		final blamed: Array<String> = LintFixSafePass.implicated(errors, candidates.map(candidate -> candidate.entry.file), []);
 		if (blamed.length == 0) return judgeHalves(candidates, plugin, write, rounds);
 		final clear: Array<EntryVerdict> = judgeBatch(
 			candidates.filter(c -> !blamed.contains(c.entry.file)), plugin, write, rounds, Cleared
 		);
+		// One blamed file beside a rest kept whole stands in the very tree the batch was rejected in, so that rejection is
+		// its own; with more blamed files the tree differs and a compile must decide.
+		final settled: Bool = blamed.length == 1 && clear.foreach(verdict -> verdict.match(Applied));
 		final accused: Array<EntryVerdict> = [
-			for (candidate in candidates) if (blamed.contains(candidate.entry.file)) judgeAlone(candidate, plugin, write, rounds, Alone)
+			for (candidate in candidates)
+				if (blamed.contains(candidate.entry.file))
+					judgeAccused(candidate, errors, rejectedBy, confirmed, settled, plugin, write, rounds)
 		];
 		var nextClear: Int = 0;
 		var nextAccused: Int = 0;
@@ -1253,6 +1261,44 @@ private typedef PendingEntry = {
 		var next: Int = 0;
 		while (next < group.length) for (j in named[group[next++]]) if (admits(j) && !group.contains(j)) group.push(j);
 		return group;
+	}
+
+	/**
+	 * The covering verdict, asked first of the configurations up to the one that rejected the batch this file was blamed in,
+	 * in their order: any answer but a confirmation there is the very verdict and diagnostic the whole list gives, the one
+	 * the coupled-edit recovery reads, and only a confirmation pays for the configurations after it.
+	 */
+	private static function rejectingFirst(
+		oracle: OracleProvider, verifying: Array<OracleConfig>, suspect: Null<OracleConfig>
+	): OracleOutcome {
+		final last: Int = suspect == null ? -1 : verifying.indexOf(suspect);
+		if (last < 0 || last == verifying.length - 1) return oracle.typecheckAll(verifying, false);
+		final head: OracleOutcome = oracle.typecheckAll(verifying.slice(0, last + 1), false);
+		return head.match(Confirmed) ? oracle.typecheckAll(verifying.slice(last + 1), false) : head;
+	}
+
+	/**
+	 * Judge one file a rejected batch blamed. The blame counts only through a configuration that covers the file, since
+	 * another one's rejection says nothing of it. Through one that does, a file standing in the batch's own tree (`settled`)
+	 * with a single edit unit takes the batch's rejection without a compile when every configuration it lists before that
+	 * one confirmed in the batch's ask (`confirmed`), as its own ordered ask would have found them; any other is asked again
+	 * of its configurations up to that one, in its own order (`rejectingFirst`), so the diagnostic is the first it gives.
+	 */
+	private static function judgeAccused(
+		candidate: EntryCandidate, errors: String, rejectedBy: Null<OracleConfig>, confirmed: Array<OracleConfig>, settled: Bool,
+		plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
+	): EntryVerdict {
+		if (rejectedBy == null || !candidate.verifying.contains(rejectedBy)) return judgeAlone(candidate, plugin, write, rounds, Alone);
+		if (!settled || unitsOf(candidate.edits).length > 1) return judgeAlone(candidate, plugin, write, rounds, Alone, rejectedBy);
+		// a kept sibling's coverage can order the batch's ask unlike this file's list, so a configuration this file lists
+		// first may have gone unasked there, and its diagnostic is the one the coupled-edit recovery reads
+		final ahead: Array<OracleConfig> = candidate.verifying.slice(0, candidate.verifying.indexOf(rejectedBy));
+		if (!ahead.foreach(config -> confirmed.contains(config))) return judgeAlone(candidate, plugin, write, rounds, Alone, rejectedBy);
+		final entry: FileText = candidate.entry;
+		recordRejection(plugin, candidate.verifying, entry.file, entry.source, candidate.fullText, errors, false);
+		candidate.rejection = errors;
+		candidate.settled = rounds.spent.length;
+		return Reverted(OracleRejected);
 	}
 
 }

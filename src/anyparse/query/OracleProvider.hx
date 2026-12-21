@@ -133,6 +133,13 @@ typedef OracleBaseline = { var judging: Array<OracleConfig>; var excluded: Array
 typedef OracleReading = { var outcome: Null<OracleOutcome>; var parsed: Null<Array<String>>; }
 
 /**
+ * One verdict over several configurations. `decidedBy` is the first configuration, in the order asked, that supplied a
+ * non-confirming answer, or null when none supplied one (an empty input is one example). `confirmed` holds the
+ * configurations that answered green before it; one stopped unanswered is not among them.
+ */
+typedef OracleDecision = { final outcome: OracleOutcome; final decidedBy: Null<OracleConfig>; final confirmed: Array<OracleConfig>; }
+
+/**
  * One configuration that judged nothing, and why: the configuration, the CLASS of the reason, and
  * the sentence a report prints. A report names a configuration once per (configuration, cause) —
  * never once per sentence, since a red build's sentence quotes an error line whose number moves
@@ -200,6 +207,9 @@ typedef PreparedOracles = { var oracles: Array<OracleConfig>; var notes: Array<S
 
 	/** One verdict over every configuration, the first non-green one winning; `verbose` compiles print what they read. */
 	public function typecheckAll(oracles: Array<OracleConfig>, verbose: Bool): OracleOutcome;
+
+	/** `typecheckAll`'s verdict together with the configuration that decided it. */
+	public function typecheckDeciding(oracles: Array<OracleConfig>, verbose: Bool): OracleDecision;
 
 	/**
 	 * Each configuration's verdict and the files its compile read, in order; `stopAfterFailure` leaves the rest unasked.

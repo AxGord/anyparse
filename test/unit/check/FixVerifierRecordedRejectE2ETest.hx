@@ -174,7 +174,9 @@ import sys.io.File;
 		final dir: String = fixture(sources);
 		final first: FixVerifyResult = verify(dir, ['A', 'B', 'C'], new TestRiskyLiteralRewrite('"x"'));
 		Assert.isTrue(first.baseline.match(Confirmed));
-		Assert.equals('[3,2,1]', Std.string(first.rounds.map(round -> round.files)));
+		Assert.equals(
+			'[3,2]', Std.string(first.rounds.map(round -> round.files)), 'the sole blamed file takes the whole set\'s rejection, recorded'
+		);
 		for (i => name in ['A', 'B', 'C']) File.saveContent('$dir/$name.hx', sources[i]);
 		final second: FixVerifyResult = verify(dir, ['A', 'B', 'C'], new TestRiskyLiteralRewrite('"x"'));
 		Assert.equals(

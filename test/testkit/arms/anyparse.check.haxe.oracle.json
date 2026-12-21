@@ -6,7 +6,7 @@
 		{
 			"name": "M-ORACLE-FIRST-CONFIGURATION-IS-ENOUGH",
 			"type": "anyparse.check.haxe.oracle.CompilerOracle",
-			"method": "typecheckAll",
+			"method": "typecheckDeciding",
 			"find": "final asked: Array<OracleConfig> = cut < 0 ? oracles : oracles.slice(0, cut + 1);",
 			"replace": "final asked: Array<OracleConfig> = [oracles[0]];",
 			"note": "only the FIRST configuration is ever asked, so an edit that compiles under one set of defines and breaks another is applied - the cross-configuration hole the list exists to close"
@@ -1060,6 +1060,14 @@
 			"find": ": connect.concat(lead).concat(['--each', hxml]).concat(extra);",
 			"replace": ": lead.concat(['--each']).concat(connect).concat([hxml]).concat(extra);",
 			"note": "a warm compile writes its defines ahead of --each and --connect, where the server applies them to no arm, so code reached only under #if <define> is never typed warm and an edit it rejects stays green"
+		},
+		{
+			"name": "M-ORACLE-DECISION-CONFIRMS-NOTHING",
+			"type": "anyparse.check.haxe.oracle.CompilerOracle",
+			"method": "typecheckDeciding",
+			"find": "confirmed.push(asked[i]);",
+			"replace": "",
+			"note": "a decision names no configuration as confirmed, so a sole blamed file behind a configuration that confirmed in its batch is asked again for a rejection the batch already gave"
 		}
 	]
 }
