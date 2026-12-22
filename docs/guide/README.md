@@ -1,10 +1,10 @@
 # User guide
 
-How to use `hxq` / `apq`: what each command does, how to configure it, what every lint rule reports. The flags of
+How to use `apq`: what each command does, how to configure it, what every lint rule reports. The flags of
 any command are its `--help`; the CLI contract (exit codes, pattern and selector syntax, JSON schemas) is
 [`cli-query-tool.md`](../cli-query-tool.md).
 
-- [Getting started](getting-started.md) — install, the `hxq` launcher, a first query and rewrite
+- [Getting started](getting-started.md) — install, the `apq` launcher, a first query and rewrite
 - [Structural query](query.md) — the read-only commands: find by shape, by binding, by type use, the call graph
 - [Shell scripts](shell.md) — inspect and query `.sh` and `.bash` files
 - [Scope-correct refactoring](refactoring.md) — rename, inline, extract, move, change a signature

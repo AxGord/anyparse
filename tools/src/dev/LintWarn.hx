@@ -29,7 +29,7 @@ typedef Target = { var root: String; var engine: String; }
 
 	public static inline final USAGE: String = 'usage: dev lint-warn < <hook-payload.json>';
 
-	/** Delta lines shown before the tail counts the rest: more than this is a `hxq lint` to run, not a nudge. */
+	/** Delta lines shown before the tail counts the rest: more than this is a `apq lint` to run, not a nudge. */
 	private static inline final SHOWN_MAX: Int = 25;
 
 	/** Days a snapshot is kept: one lint report each, and a long campaign accumulates them per session. */
@@ -43,7 +43,7 @@ typedef Target = { var root: String; var engine: String; }
 
 	/** The sentence every nudge ends with: a finding a rule can rewrite is that rule's to fix. */
 	private static final FIX_HINT: String =
-		'A mechanically-rewritable one is fixed with\n  hxq lint <file> --rule <id> --fix\nand never by hand.';
+		'A mechanically-rewritable one is fixed with\n  apq lint <file> --rule <id> --fix\nand never by hand.';
 
 	/** An op reporting its own write: `apq <op>: wrote <path>` or `apq <op>: (re)wrote <n> file(s)`. */
 	private static final WROTE: EReg = ~/^apq [a-z-]+: (re)?wrote /;
@@ -67,10 +67,7 @@ typedef Target = { var root: String; var engine: String; }
 			Sys.stderr().writeString('dev lint-warn: ${exception.message}\n');
 			null;
 		};
-		if (body != null)
-			Sys.println(HookAnswerWriter.write({
-				hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'hxq lint-warn (nudge — nothing was fixed):\n$body' }
-			}, JsonFormat.instance.compactWriteOptions));
+		if (body != null) Sys.println(answer(body));
 		return 0;
 	}
 
@@ -125,6 +122,16 @@ typedef Target = { var root: String; var engine: String; }
 	/** The short, stable token naming a session's or a file set's snapshot. */
 	public static function digest(text: String): String {
 		return Sha1.make(Bytes.ofString(text)).toHex().substr(0, DIGEST_LENGTH);
+	}
+
+	/** The hook answer that hands the nudge `body` to the agent as added context. */
+	public static function answer(body: String): String {
+		return HookAnswerWriter.write(
+			{
+				hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'apq lint-warn (nudge — nothing was fixed):\n$body' }
+			},
+			JsonFormat.instance.compactWriteOptions
+		);
 	}
 
 	/**

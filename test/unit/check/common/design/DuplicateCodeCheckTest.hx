@@ -32,7 +32,7 @@ class DuplicateCodeCheckTest extends Test {
 		Assert.equals(1, vs.length);
 		Assert.equals('duplicate-code', vs[0].rule);
 		Assert.equals(Severity.Info, vs[0].severity);
-		Assert.equals('3 statements duplicated from line 3 — extract a helper (hxq extract-method)', vs[0].message);
+		Assert.equals('3 statements duplicated from line 3 — extract a helper (apq extract-method)', vs[0].message);
 	}
 
 	public function testTwoStatementRunNotFlagged(): Void {
@@ -130,7 +130,7 @@ class DuplicateCodeCheckTest extends Test {
 			'}'
 		]));
 		Assert.equals(1, vs.length);
-		Assert.equals('3 statements duplicated from line 3 — extract a helper (hxq extract-method)', vs[0].message);
+		Assert.equals('3 statements duplicated from line 3 — extract a helper (apq extract-method)', vs[0].message);
 	}
 
 	public function testBelowContentGateNotFlagged(): Void {
@@ -174,8 +174,8 @@ class DuplicateCodeCheckTest extends Test {
 			'}'
 		]));
 		Assert.equals(2, vs.length);
-		Assert.equals('3 statements duplicated from line 3 — extract a helper (hxq extract-method)', vs[0].message);
-		Assert.equals('3 statements duplicated from line 3 — extract a helper (hxq extract-method)', vs[1].message);
+		Assert.equals('3 statements duplicated from line 3 — extract a helper (apq extract-method)', vs[0].message);
+		Assert.equals('3 statements duplicated from line 3 — extract a helper (apq extract-method)', vs[1].message);
 	}
 
 	public function testDivergingTailReportsOncePerBlock(): Void {
@@ -301,6 +301,8 @@ class DuplicateCodeCheckTest extends Test {
 	 * blast-radius gate goes back to re-keying every clone whose ORIGINAL moved a line. The
 	 * input is a message `run` PRODUCED, never a hand-written one.
 	 */
+	@:pin('control')
+	@:killer('M-DUP-ADVICE-KEYED')
 	public function testMessageIdentityMasksItsOwnOriginalLine(): Void {
 		final check: DuplicateCode = new DuplicateCode();
 		final message: String = CheckFixture.violations(check, src([
@@ -318,8 +320,11 @@ class DuplicateCodeCheckTest extends Test {
 			'}'
 		]))[0].message;
 		final identity: String = check.messageIdentity(message);
-		Assert.equals('3 statements duplicated from line # — extract a helper (hxq extract-method)', identity);
+		Assert.equals('3 statements duplicated from line # — extract a helper (#', identity);
 		Assert.equals(identity, check.messageIdentity(identity), 'the normalization is idempotent');
+		final reworded: String = message.replace('apq extract-method', 'another command');
+		Assert.notEquals(message, reworded);
+		Assert.equals(identity, check.messageIdentity(reworded), 'naming another command moves no finding');
 	}
 
 	/**

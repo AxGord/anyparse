@@ -36,25 +36,25 @@ states:
 
   recon:
     prompt: |-
-      READ RIGHT (a hook refuses the rest; each refusal is a paid turn): .hx → `hxq show <file> --select '<sel>'` (`--outline` = the file's map),
-      `hxq search` / `refs` / `mentions` / `owner`; a known line range of any other file → Read with offset+limit; project json (apq.json,
+      READ RIGHT (a hook refuses the rest; each refusal is a paid turn): .hx → `apq show <file> --select '<sel>'` (`--outline` = the file's map),
+      `apq search` / `refs` / `mentions` / `owner`; a known line range of any other file → Read with offset+limit; project json (apq.json,
       arms, apqlint.json) → `apq get <file> <path>`. Never grep/sed/cat/head/tail a .hx or project json, never a whole-file Read of a .hx,
-      never pipe hxq into head/grep (use `--limit N` / `--select`).
+      never pipe apq into head/grep (use `--limit N` / `--select`).
       You are the RECON of anyparse slice {{context.slice}}, read-only: submit recon.md in your session and leave both trees clean — no tracked file, no queue, no build, gate or test run, no sub-agent. The only workflow
       calls you make are on THIS session ({{session_id}}). SCRATCH RULE: every probe file and every config you write
       goes under {{context.wt}}-logs/scratch/ by absolute path (it exists), never your start directory (the main
-      checkout {{project_root}}) and never the worktree root; an `hxq fmt` probe gets its hxformat.json in
+      checkout {{project_root}}) and never the worktree root; an `apq fmt` probe gets its hxformat.json in
       a directory there beside the probe file, never a tree's own hxformat.json (a config at a tree root reformats
       every land and battery that reads it). The engine compares both trees' `git status` before and after you and
       refuses a recon that left a file there. Chain a `cd` with `&&`.
       Every command runs in the FOREGROUND (`timeout` up to 600000), never `run_in_background`, never a Monitor; never
       end your turn while anything you started is alive. After your last line is delivered, answer ONLY a harness
       `[handback-send-enforce]` prompt with the plain-text line `DELIVERED {{context.slice}}`, never the report again.
-      Worktree {{context.wt}} is main at the slice base. Use plain `hxq` in Codex CLI, where the launcher sets APQ_BIN.
-      In Claude, prefix hxq commands with `APQ_BIN={{project_root}}/bin/apq.js`.
+      Worktree {{context.wt}} is main at the slice base. Use plain `apq` in Codex CLI, where the launcher sets APQ_BIN.
+      In Claude, prefix apq commands with `APQ_BIN={{project_root}}/bin/apq.js`.
 
       The engine already collected these facts (`node bin/dev.js recon-facts`, also in {{context.wt}}-logs/facts.md).
-      Do NOT re-collect them — the line text, whether each touches path exists, `hxq owner` of its owner, mention counts
+      Do NOT re-collect them — the line text, whether each touches path exists, `apq owner` of its owner, mention counts
       of its backticked names, the commits on main since its base, its `after:` slices' messages, same-owner siblings:
       start from them and spend your turns on what they cannot answer.
       ----- facts -----
@@ -66,12 +66,12 @@ states:
       MODE full: no previous recon; do all steps.
 
       1. Premises: each `touches:` path and `owner:` type exists here (the facts say which); each number or claim of the
-         line about how the code or a tool behaves today, re-checked cheaply (hxq or a git-log one-liner, seconds), those
+         line about how the code or a tool behaves today, re-checked cheaply (apq or a git-log one-liner, seconds), those
          the line does NOT mark as measured first: its author may not have checked them, and the worker takes them as
          fact. A claim you cannot check in seconds goes under `## unchecked` for the worker to verify first; a claim the
          line itself labels a hypothesis is not a premise. A writer output the line quotes as today's is not unchecked:
          write the line's input to a directory under {{context.wt}}-logs/scratch/ with an hxformat.json of the options it names, then run
-         `hxq fmt <file>` twice, once as named and once with the knob the
+         `apq fmt <file>` twice, once as named and once with the knob the
          line blames flipped; same output both times → `premise: fail — <knob> does not produce the quoted output`. `premise: fail` only for work already on main, a target that
          is gone, a claim the whole change stands on found false, a target the predecessor's commit message keeps, or a
          re-count past a limit the line sets (counted over the shapes the line targets, never every match); a side claim
@@ -82,7 +82,7 @@ states:
          a fact about today's code, never a reason (`CLAUDE.md` § References): report that the default exists and what
          flipping it costs; do not steer the worker to keep it.
          A clause the line attributes to the user (`user decision` in English or in the user's own language,`user call`, a `Tn` taste call) is a premise: name the construct in one or two words and use `rg -n -i '<construct>' <memory-directory>` and `git log --oneline -i --grep '<construct>' -15`. The memory directory is under `~/.claude/projects/<project>/memory/`, with each slash in {{project_root}} replaced by a dash for <project>. Compare VALUES, not topics. A later call or commit giving the construct another layout or value, or a `SUPERSEDED` beside the line's value, is `premise: fail — <that call or commit, quoted>`; no hit or agreeing hits → a `## premises` note `user decision <construct>: no later call`.
-      2. The question the line answers: `hxq owner "<it>" src` in two phrasings (the facts hold the owner's); the files,
+      2. The question the line answers: `apq owner "<it>" src` in two phrasings (the facts hold the owner's); the files,
          owners and callers the change reaches, each as file:line.
       3. Score the WORK by {{project_root}}/.claude/workflows/lib/difficulty.md — the highest anchor that applies.
          A scope you would hand the worker to cut (migration: a new contract, callers moved, old deleted, across
@@ -94,7 +94,7 @@ states:
       difficulty, touches, owner, its split type — sweep / migration / independent / re-score, cut as difficulty.md
       "How to cut a split" says for it; a flip is never split — one-sentence scope, and one clause naming what keeps that
       line green alone at its land, per difficulty.md). A split line that deletes a member or makes a parameter required names the
-      `hxq callers <member> src tools/src` count you ran and, for each caller found that is not itself deleted, its
+      `apq callers <member> src tools/src` count you ran and, for each caller found that is not itself deleted, its
       callers one hop on; each caller falls in an earlier line's scope or gets its own line; a caller claim you did not
       count goes under `## unchecked`. Submit the whole report as recon_text in your written transition. The engine files it under the slice logs.
       4. The split goes to the workflow by context key, never by a parent turn: `split_kind` = `none` below score 9; at 9 or

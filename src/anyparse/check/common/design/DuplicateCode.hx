@@ -106,7 +106,7 @@ typedef DupBareKinds = {
  * normalized statement stream: a SAME-FILE pass (`scanBlocks`) and a project-wide
  * CROSS-FILE pass (`scanCrossFile`); a same-file pair is reported by the first pass
  * only, never by both. Purely structural (no type information needed). `Info`,
- * REPORT-ONLY — extraction is a refactoring (`hxq extract-method`), and across a
+ * REPORT-ONLY — extraction is a refactoring (`apq extract-method`), and across a
  * file boundary whether to introduce a shared helper is a design decision the tool
  * must not force, so `fix` produces no edits.
  *
@@ -213,8 +213,14 @@ final class DuplicateCode extends RuleBase implements NoAutofix implements Volat
 	 */
 	private static inline final CROSS_FILE_TAIL: String = ' — extract a shared helper (report-only, cross-file)';
 
+	/**
+	 * Opens the advice of a same-file message, in both rules' wordings. `maskCoordinate` leaves what follows out of the
+	 * finding's identity: naming another command moves no finding.
+	 */
+	private static inline final SAME_FILE_ADVICE: String = ' — extract a helper (';
+
 	/** The same-file wording's tail, after the original's line. */
-	private static inline final SAME_FILE_HELPER_TAIL: String = ' — extract a helper (hxq extract-method)';
+	private static inline final SAME_FILE_HELPER_TAIL: String = '${SAME_FILE_ADVICE}apq extract-method)';
 
 	/** Separator between statement norms in a three-gram key — a byte no source text contains. */
 	private static final GRAM_SEP: String = '\x1e';
@@ -252,7 +258,7 @@ final class DuplicateCode extends RuleBase implements NoAutofix implements Volat
 		return scan(files, plugin, EXACT, _reportable);
 	}
 
-	/** Extraction is a refactoring (`hxq extract-method`), not a mechanical span edit — report-only. */
+	/** Extraction is a refactoring (`apq extract-method`), not a mechanical span edit — report-only. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
@@ -266,7 +272,8 @@ final class DuplicateCode extends RuleBase implements NoAutofix implements Volat
 	}
 
 	/**
-	 * The ORIGINAL's line is masked; the statement COUNT and the partner FILENAME are not.
+	 * The ORIGINAL's line is masked, and so is the command the message advises; the statement COUNT and the partner
+	 * FILENAME are not.
 	 *
 	 * Both message shapes name a position in the file the clone was copied FROM, so any edit
 	 * above that position renames every finding pointing at it — a shift in one file re-keys
@@ -340,7 +347,8 @@ final class DuplicateCode extends RuleBase implements NoAutofix implements Volat
 	 * fragment, the cross-file one the text before that mode's own tail.
 	 */
 	private static function maskCoordinate(message: String, mode: DupMode): String {
-		return MessageMask.maskBefore(MessageMask.maskAfter(message, SAME_FILE_ORIGIN), mode.crossFileTail);
+		final origin: String = MessageMask.maskBefore(MessageMask.maskAfter(message, SAME_FILE_ORIGIN), mode.crossFileTail);
+		return MessageMask.maskRestAfter(origin, SAME_FILE_ADVICE);
 	}
 
 	/**

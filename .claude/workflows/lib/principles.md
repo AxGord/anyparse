@@ -1,7 +1,7 @@
 ## Standing principles of the slice workflows (the maintainer's decisions; they go into the brief of every slice, never re-asked)
 
-1. **The work is done by hxq, not by hand.** Introducing `import.hx` = `hoist-common-import --fix` + `redundant-import --fix`; L0+ =
-   `hxq move-member`/`patch`; moving modules = `hxq move`. A refusal or a corruption by an op is a TOOL DEFECT, fixed in the op
+1. **The work is done by apq, not by hand.** Introducing `import.hx` = `hoist-common-import --fix` + `redundant-import --fix`; L0+ =
+   `apq move-member`/`patch`; moving modules = `apq move`. A refusal or a corruption by an op is a TOOL DEFECT, fixed in the op
    (in the slice or as a backlog line); working around it by hand or with a python script is forbidden. The exit of an
    introduction: 0 manual edits in the diff.
 2. The hoist threshold: an import in ≥ 50 % of a folder's files; the value lives in `apqlint.json`, not in a constant. Provisional —

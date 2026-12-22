@@ -1,4 +1,4 @@
-# Shared flags for every JS build of the `apq`/`hxq` CLI engine. The
+# Shared flags for every JS build of the `apq` CLI engine. The
 # output line deliberately does NOT live here: haxe rejects a second
 # `-js` with "Error: Multiple targets", so an hxml that already names an
 # output cannot be retargeted by a later `-js` on the command line. Each

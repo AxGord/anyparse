@@ -4,7 +4,7 @@
 #                                                     (the parent runs it at triage, on the tip the review judged)
 #   fmt-race-skip.sh check <wt> "<files>" <patch-id>  exit 0: skip, go to land; exit 10: the normal re-review
 # Skip only when BOTH hold: the slice's own diff (base..HEAD without <files>) has the patch-id the review judged,
-# and `hxq changed base..HEAD <files>` classes every one of <files> `layout`.
+# and `apq changed base..HEAD <files>` classes every one of <files> `layout`.
 mode=$1; WT=$2; FILES=$3; PID=${4:-}
 cd "$WT" 2>/dev/null || { echo "fmt-race skip: no worktree $WT: review"; exit 10; }
 base=$(git merge-base HEAD main) || { echo "fmt-race skip: no merge base with main: review"; exit 10; }

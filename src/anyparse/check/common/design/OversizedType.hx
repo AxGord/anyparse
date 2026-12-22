@@ -71,7 +71,7 @@ private typedef GrantList = { final granted: Array<OversizedGrant>; final proble
  * threshold — a decomposition candidate the micro-level checks (per-function
  * complexity, style) cannot see. The first TYPE-level metric check: a ratchet
  * that makes god-file debt visible and keeps types from silently growing;
- * report-only, so `fix` produces no edits (splitting a type is `hxq
+ * report-only, so `fix` produces no edits (splitting a type is `apq
  * move-member` / `clusters` territory, not a mechanical autofix).
  *
  * ## The metric
@@ -121,7 +121,7 @@ final class OversizedType extends RuleBase implements ConfigAware implements Vol
 	private static inline final DEFAULT_MAX_LINES: Int = 2000;
 
 	/**
-	 * Share of the members that SURVIVE hub extraction which one `hxq clusters` component
+	 * Share of the members that SURVIVE hub extraction which one `apq clusters` component
 	 * must hold for the finding to stop pointing at that tool. Chosen from the distribution over
 	 * this project's own findings, which is bimodal rather than smooth — a blob's largest
 	 * component holds well over three quarters of its members, a type with a real seam well
@@ -152,10 +152,16 @@ final class OversizedType extends RuleBase implements ConfigAware implements Vol
 	private static final MEMBERS_UNIT: String = ' members (max ';
 
 	/**
-	 * The message tail when `hxq clusters` still has something to show — the finding names
+	 * Opens the seam tail. `messageIdentity` leaves the command named after it out of the finding's identity: naming another
+	 * one moves no finding.
+	 */
+	private static final SEAM_LEAD: String = ' — a decomposition candidate (see ';
+
+	/**
+	 * The message tail when `apq clusters` still has something to show — the finding names
 	 * the tool that answers "along which lines does this split?".
 	 */
-	private static final SEAM_TAIL: String = ' — a decomposition candidate (see hxq clusters)';
+	private static final SEAM_TAIL: String = '${SEAM_LEAD}apq clusters)';
 
 	/**
 	 * The message tail when it does not, and the reason this rule stopped being a heuristic
@@ -249,7 +255,7 @@ final class OversizedType extends RuleBase implements ConfigAware implements Vol
 	}
 
 	/**
-	 * BOTH measurements are masked; the two `(max N)` thresholds are not.
+	 * BOTH measurements are masked, and the command the seam tail names; the two `(max N)` thresholds are not.
 	 *
 	 * The line extent moves whenever the file is reformatted or edited at all. The member count
 	 * seems to move only when a member is written or deleted, and therefore to BE the finding;
@@ -274,7 +280,8 @@ final class OversizedType extends RuleBase implements ConfigAware implements Vol
 	 * clause, which no mask can turn back into the shorter text.
 	 */
 	public function messageIdentity(message: String): String {
-		return MessageMask.maskBefore(MessageMask.maskBefore(message, MEMBERS_UNIT), LINES_UNIT);
+		final measured: String = MessageMask.maskBefore(MessageMask.maskBefore(message, MEMBERS_UNIT), LINES_UNIT);
+		return MessageMask.maskRestAfter(measured, SEAM_LEAD);
 	}
 
 	public function acceptedOptions(): Array<String> {
@@ -467,7 +474,7 @@ final class OversizedType extends RuleBase implements ConfigAware implements Vol
 	}
 
 	/**
-	 * Whether `hxq clusters` would find NO member-reference seam in `typeName`: one connected
+	 * Whether `apq clusters` would find NO member-reference seam in `typeName`: one connected
 	 * component holds at least `BLOB_SHARE` of the members that survive hub extraction.
 	 *
 	 * This ASKS the tool the message names rather than re-deriving its answer — `Clusters` owns

@@ -164,7 +164,7 @@ typedef Swept = {
 		final run: Swept = landing(SWEPT, [], 'make sweep', sweeping());
 		utest.Assert.equals(1, run.status, run.output);
 		utest.Assert.isFalse(run.moved);
-		utest.Assert.stringContains('the sweep command `make sweep` is not a plain', run.output);
+		utest.Assert.stringContains('the sweep command `make sweep` is not a plain `apq lint … --fix …`', run.output);
 	}
 
 	/** A line with no sweep command: no `reapply` row, one build, no trailer, and a conflict fails the pick. */

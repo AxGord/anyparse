@@ -449,6 +449,32 @@ using StringTools;
 		});
 	}
 
+	/** The two sections an engine answers name the `apq` command that filled them, and say so when it failed. */
+	@:pin('control')
+	@:killer('M-RECON-FACTS-RETIRED-OWNER')
+	public function testTheEngineSectionsNameTheApqCommandAndItsFailure(): Void {
+		TempDir.with(dir -> {
+			scaffold(dir);
+			writeQueue(dir, [
+				entry(ID, ['status: running', 'owner: Own', 'touches: [ docs/a.md ]'], 'the `Named` text')
+			]);
+			FileSystem.createDirectory(Path.join([repoOf(dir), 'src']));
+			final engine: String = dir.file('engine.js');
+			function factsOf(script: String): String {
+				File.saveContent(engine, script);
+				return ReconFacts.run(ID, repoOf(dir), queueOf(dir), engine, 'run-a').text;
+			}
+			final answered: String = factsOf('console.log("src/A.hx:\\n  1:1: Named");\n');
+			Assert.stringContains('\n## owner (apq owner "Own")\nsrc/A.hx:\n', answered);
+			Assert.stringContains('\n## mentions of the backticked names (apq mentions: ', answered);
+			Assert.stringContains('\n- Named: 1 in 1 file(s)\n', answered);
+			Assert.isFalse(has(answered, 'failed: '), answered);
+			final failed: String = factsOf('console.error("boom"); process.exit(1);\n');
+			Assert.stringContains('\napq owner failed: boom\n', failed);
+			Assert.stringContains('\napq mentions failed: boom\n', failed);
+		});
+	}
+
 	private static function afterFixture(dir: TempDir): Void {
 		scaffold(dir, ['status: running', 'touches: [ docs/a.md ]', 'after: [ P-1, Q-9 ]']);
 		change(dir, 'docs/other.md', 'p-1 done', 'what P-1 did\n\nSlice: P-1\nCo-Authored-By: someone');

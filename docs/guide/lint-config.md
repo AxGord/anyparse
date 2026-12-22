@@ -50,8 +50,8 @@ registered grammar under it and runs once per grammar that has some. A top-level
 `"languages"` (array of grammar names, e.g. `["haxe", "json"]`) narrows the
 grammars such a walk takes, and `"lang"` (one name) is the grammar of a call no
 file names — a document on stdin, a template. The nearest document declaring each
-key wins; a name no grammar registers is a usage error naming the file. Neither
-key changes `hxq`: its Haxe preset comes before the project.
+key wins; a name no grammar registers is a usage error naming the file. A
+`--lang` or a `--lang-default` on the call comes before both.
 
 A top-level `"resolutionRoots"` (array of directory paths, relative to the
 config file resolved to absolute) declares a separate RESOLUTION scope: the

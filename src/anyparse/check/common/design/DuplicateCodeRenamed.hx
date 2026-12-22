@@ -38,7 +38,7 @@ final class DuplicateCodeRenamed extends RuleBase implements NoAutofix implement
 	private static inline final RULE_ID: String = 'duplicate-code-renamed';
 
 	/** The same-file wording's tail — the parenthesis is what tells the two rules' messages apart. */
-	private static inline final SAME_FILE_TAIL: String = ' — extract a helper (bindings renamed; hxq extract-method)';
+	private static inline final SAME_FILE_TAIL: String = '${DuplicateCode.SAME_FILE_ADVICE}bindings renamed; apq extract-method)';
 
 	/** Anchors `messageIdentity`'s backward mask, so this wording and that mask cannot drift apart. */
 	private static inline final CROSS_FILE_TAIL: String = ' — extract a shared helper (bindings renamed; report-only, cross-file)';
@@ -70,7 +70,7 @@ final class DuplicateCodeRenamed extends RuleBase implements NoAutofix implement
 		return DuplicateCode.scan(files, plugin, RENAMED, _reportable);
 	}
 
-	/** Extraction is a refactoring (`hxq extract-method`), not a mechanical span edit — report-only. */
+	/** Extraction is a refactoring (`apq extract-method`), not a mechanical span edit — report-only. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
 	}
@@ -83,7 +83,7 @@ final class DuplicateCodeRenamed extends RuleBase implements NoAutofix implement
 		return 'whether a renaming reveals one idea or a coincidence — and where a shared factor belongs — is a design judgement';
 	}
 
-	/** The ORIGINAL's line is masked; the statement count and the partner filename are not — as in `duplicate-code`. */
+	/** The ORIGINAL's line and the advised command are masked; the count and the partner filename are not — as in `duplicate-code`. */
 	public function messageIdentity(message: String): String {
 		return DuplicateCode.maskCoordinate(message, RENAMED);
 	}

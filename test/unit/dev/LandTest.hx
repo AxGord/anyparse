@@ -326,7 +326,7 @@ private typedef Setup = {
 		}, { onMain: [{ path: 'src/X.hx', content: 'x\n' }] });
 		Assert.equals(1, run.status);
 		Assert.stringContains('\nfmt-race src/X.hx\n', run.output);
-		Assert.stringContains('hxq fmt --write src/X.hx', run.output);
+		Assert.stringContains('apq fmt --write src/X.hx', run.output);
 		Assert.isFalse(run.moved);
 	}
 

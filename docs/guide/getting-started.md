@@ -1,6 +1,6 @@
 # Getting started
 
-Installing `hxq` / `apq` and a first query and rewrite. Every flag of a command: `hxq <command> --help`.
+Installing `apq` and a first query and rewrite. Every flag of a command: `apq <command> --help`.
 
 ## Install and build
 
@@ -19,8 +19,8 @@ ln -s "$PWD/bin/apq" ~/.local/bin/apq
 ```
 
 After that, `apq <cmd> …` runs `bin/apq.js`; a `.hx` argument picks the Haxe grammar, and
-`--lang haxe` names it where no argument does. (`bin/hxq`, the old Haxe preset, is being
-retired in favour of `apq`.) The launcher
+`--lang haxe` names it where no argument does. (`bin/hxq`, the old Haxe preset, is a
+stub: it runs nothing and says `hxq was renamed to apq`.) The launcher
 auto-rebuilds the shared `bin/apq.js` when `src/` changes, but only when run from inside this
 repository's main tree; from any other directory a stale engine runs with a one-line warning
 (rebuild with `haxe bin/apq-js.hxml` or pin `APQ_BIN`). `APQ_SHARED_REBUILD=0` disables the
@@ -102,4 +102,4 @@ Every query and most refactors accept `--json` for machine-readable output — t
 combination of stable line:col coordinates, JSON, and re-parse validation is what makes
 these operations safe to drive from scripts or coding agents.
 
-For the full flag set on any command: `hxq <cmd> --help`.
+For the full flag set on any command: `apq <cmd> --help`.

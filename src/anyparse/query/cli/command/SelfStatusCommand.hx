@@ -164,7 +164,7 @@ typedef SelfStatusOpts = {
 		CliIo.sysPrint('With --source the SKIP line gains a `:: src="<window>"` tail showing\n');
 		CliIo.sysPrint('the bytes around the fail-locus (same format as `recon --probe`).\n');
 		CliIo.sysPrint('\n');
-		CliIo.sysPrint('Closes the dogfood gap: hxq walkers silently skip unparseable files;\n');
+		CliIo.sysPrint('Closes the dogfood gap: apq walkers silently skip unparseable files;\n');
 		CliIo.sysPrint('self-status surfaces the full set in one call.\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('Options:\n');

@@ -3,8 +3,10 @@ package unit.dev;
 import anyparse.grammar.json.JsonFormat;
 import dev.HookPayloadWriter;
 import dev.LintWarn;
+import dev.Repo;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 /**
  * The lint-warn hook body's reading of a payload: when it stays silent before linting anything, how it splits a command
@@ -35,10 +37,14 @@ import sys.io.File;
 		});
 	}
 
+	/** An op that wrote is linted, and the nudge sends the reader to `apq`, not to the retired `hxq`. */
+	@:pin('control')
+	@:killer('M-LINT-WARN-RETIRED-NAME')
 	public function testAWriteByTheEngineIsLinted(): Void {
 		inFreshCache(tree -> {
 			final nudge: Null<String> = LintWarn.nudge(payload('hxq patch $tree/${FIXTURE} --write', wroteLine(tree)), tree);
 			Assert.notNull(nudge, 'the fixture file carries a finding, so the silence above is not vacuous');
+			Assert.stringContains('\n  apq lint <file> --rule <id> --fix\n', nudge ?? '');
 		});
 	}
 
@@ -54,6 +60,34 @@ import sys.io.File;
 			];
 			final tokens: Array<String> = LintWarn.words('hxq x \'src/C.hx\' src/A.hx:12:3 src/Gone.hx docs/x.md /elsewhere/D.hx');
 			Assert.same(['$root/src/A.hx', '$root/src/B.hx', '$root/src/C.hx'], LintWarn.written(wrote, tokens, root));
+		});
+	}
+
+	/** The hook answer is one line of JSON whose context opens with the tool that speaks, `apq`. */
+	@:pin('control')
+	@:killer('M-LINT-WARN-ANSWER-RETIRED-NAME')
+	public function testTheAnswerHandsTheNudgeOverUnderApq(): Void {
+		Assert.equals(
+			'{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"apq lint-warn ('
+			+ 'nudge — nothing was fixed):\\nx.hx:1:1: y"}}',
+			LintWarn.answer('x.hx:1:1: y')
+		);
+	}
+
+	/** The hook entry prints the answer of the nudge for the payload on its stdin, and nothing for a call that wrote nothing. */
+	@:pin('control')
+	@:killer('M-LINT-WARN-MAIN-SILENT')
+	public function testTheEntryPrintsTheAnswerForThePayloadOnStdin(): Void {
+		final own: Null<String> = Repo.ofScript();
+		function printed(input: String): String {
+			return CliFixture.captureStdout(() -> withStdin(input, () -> Assert.equals(0, LintWarn.main([]))));
+		}
+		inFreshCache(tree -> {
+			final input: String = payload('apq patch $tree/${FIXTURE} --write', wroteLine(tree));
+			final body: Null<String> = LintWarn.nudge(input, own);
+			Assert.notNull(body, 'the fixture file carries a finding');
+			inFreshCache(_ -> Assert.equals('${LintWarn.answer(body ?? '')}\n', printed(input)));
+			Assert.equals('', printed(payload('apq refs foo src/', 'src/a.hx:1:1: foo')));
 		});
 	}
 
@@ -81,6 +115,13 @@ import sys.io.File;
 			toolInput: { command: command },
 			toolResponse: { stdout: output, stderr: '' }
 		}, JsonFormat.instance.compactWriteOptions);
+	}
+
+	/** Runs `body` with `text` as what a read of file descriptor 0 answers; the suite's own stdin is never read. */
+	private static function withStdin(text: String, body: () -> Void): Void {
+		final original: haxe.Constraints.Function = js.Syntax.code("require('fs').readFileSync");
+		js.Syntax.code("require('fs').readFileSync = (file, options) => file === 0 ? {0} : {1}(file, options)", text, original);
+		CliFixture.always(() -> js.Syntax.code("require('fs').readFileSync = {0}", original), body);
 	}
 
 }

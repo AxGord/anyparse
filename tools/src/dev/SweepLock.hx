@@ -202,7 +202,7 @@ typedef LockTools = {
 			if (request.mode == OnCommit) return Listed(tools.changed(request.tree));
 			final words: Null<Array<String>> = LandSweep.wordsOf(command);
 			return words == null
-				? Unlisted('the sweep command `$command` is not a plain `hxq lint … --fix …`')
+				? Unlisted('the sweep command `$command` is not a plain `apq lint … --fix …`')
 				: tools.listing(request.engine, request.tree, words);
 		} catch (exception: Exception) {
 			return Unlisted(exception.message);

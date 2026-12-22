@@ -7036,6 +7036,39 @@
 			"method": "checkoutCall",
 			"force": "haxeCall(tree, args)",
 			"note": "the base lint of a checkout from before the rename runs its bin/apq with the Haxe default instead of its own hxq preset, so a checkout with no bin/apq fails and an engine older than the Haxe default refuses it"
+		},
+		{
+			"name": "M-LINT-WARN-RETIRED-NAME",
+			"type": "dev.LintWarn",
+			"method": "FIX_HINT",
+			"kind": "FinalMember",
+			"find": "  apq lint <file>",
+			"replace": "  hxq lint <file>",
+			"note": "the nudge after a write sends the reader to the retired hxq, a stub that fixes nothing"
+		},
+		{
+			"name": "M-LINT-WARN-ANSWER-RETIRED-NAME",
+			"type": "dev.LintWarn",
+			"method": "answer",
+			"find": "apq lint-warn (nudge",
+			"replace": "hxq lint-warn (nudge",
+			"note": "the hook answer opens with the retired hxq"
+		},
+		{
+			"name": "M-RECON-FACTS-RETIRED-OWNER",
+			"type": "dev.ReconFacts",
+			"method": "body",
+			"find": "## owner (apq owner ",
+			"replace": "## owner (hxq owner ",
+			"note": "the facts of a recon name the retired hxq as the command to ask for an owner"
+		},
+		{
+			"name": "M-LINT-WARN-MAIN-SILENT",
+			"type": "dev.LintWarn",
+			"method": "main",
+			"find": "if (body != null) Sys.println(answer(body));",
+			"replace": "if (body == '') Sys.println(answer(body));",
+			"note": "the hook entry computes the nudge and prints nothing, so no agent ever sees a finding its edit added"
 		}
 	]
 }

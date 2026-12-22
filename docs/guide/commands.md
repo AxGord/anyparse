@@ -1,6 +1,6 @@
 # Commands
 
-Every `apq` / `hxq` command with its one-line summary and the flags it declares beyond the global ones (`--lang`,
+Every `apq` command with its one-line summary and the flags it declares beyond the global ones (`--lang`,
 `--lang-default`, `-h`, `--help`). `apq <command> --help` prints the full usage; the contract of each command (exit codes,
 selector syntax, JSON schemas) is in [`cli-query-tool.md`](../cli-query-tool.md).
 

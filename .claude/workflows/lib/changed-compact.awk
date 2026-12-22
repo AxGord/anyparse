@@ -1,4 +1,4 @@
-# Compacts `hxq changed` output: files whose change is layout / imports / renamed only collapse into counts
+# Compacts `apq changed` output: files whose change is layout / imports / renamed only collapse into counts
 # (moves grouped by directory, from → to); other files keep their detail lines, at most 12 each.
 function dir(p) { sub(/\/[^\/]*$/, "", p); return p }
 function flushDetail() { if (extra > 0) printf "    … +%d more line(s)\n", extra; extra = 0 }

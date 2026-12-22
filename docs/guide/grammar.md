@@ -29,7 +29,7 @@ Parsing strategies are plugins (`Pratt`, `Kw`, `Lit`, `Prefix`/`Postfix`/`Ternar
 
 - **haxe** — the full language grammar (all five top-level decls, members, control flow,
   31 binary + prefix/postfix operators via Pratt, string interpolation, lambdas,
-  literals) — parser + writer + the query plugin behind `hxq`.
+  literals) — parser + writer + the query plugin behind `apq`.
 - **json** — a text format: parser + writer.
 - **ar** — a binary archive (Unix `ar`): byte-perfect parser + writer through the same
   pipeline.

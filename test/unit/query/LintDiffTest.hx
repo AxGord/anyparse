@@ -620,7 +620,7 @@ import anyparse.query.format.json.LintFindingJson;
 
 	/** The SAME-FILE `duplicate-code` message, spelled as `DuplicateCode` writes it. */
 	private static function sameDup(count: Int, line: Int): String {
-		return '$count statements duplicated from line $line — extract a helper (hxq extract-method)';
+		return '$count statements duplicated from line $line — extract a helper (apq extract-method)';
 	}
 
 	/** The `unused-local` message with its re-declaration note, spelled as `UnusedLocal` writes it. */
@@ -630,7 +630,7 @@ import anyparse.query.format.json.LintFindingJson;
 
 	/** The `oversized-type` message, spelled as `OversizedType` writes it. */
 	private static function oversized(name: String, over: String): String {
-		return 'type \'$name\' has $over — a decomposition candidate (see hxq clusters)';
+		return 'type \'$name\' has $over — a decomposition candidate (see apq clusters)';
 	}
 
 	/** A `thread-safety` record of `severity` in `src/A.hx` carrying the identity `family`/`member`/`subject`. */

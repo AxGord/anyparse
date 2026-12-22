@@ -72,7 +72,7 @@ typedef CarriedType = {
 		for (c in candidates) if (!carried.contains(c) && c.refs.exists(travels))
 			return Left(
 				'the private type "${c.type.name}" is named both by the moved code and by code staying in ${prep.srcFile} — '
-				+ 'it cannot be private to two modules; make it public first (hxq set-modifier)'
+				+ 'it cannot be private to two modules; make it public first (apq set-modifier)'
 			);
 		return Right(carried.map(c -> c.type));
 	}

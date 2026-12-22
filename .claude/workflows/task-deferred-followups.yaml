@@ -52,14 +52,14 @@ states:
       {{stderr}}
   fixloop:
     prompt: Suite failed after the merge. Bisect by agent patch, fix in main tree
-      via hxq ops (APQ_QUIET=1 for interim inconsistent states), rebuild.
+      via apq ops (APQ_QUIET=1 for interim inconsistent states), rebuild.
       Transition verify.
     transitions:
       verify: verify
       abort: failed
     max_visits: 4
   review:
-    prompt: "Final gate: 1) `hxq fmt -l src/ test/` empty; 2) re-lint counts per dir
+    prompt: "Final gate: 1) `apq fmt --lang haxe -l src/ test/` empty; 2) re-lint counts per dir
       unchanged or improved; 3) focused review of the merged diff (the
       config-seam and reflection-guard are the risky parts — verify
       thread-safety invariant: no new global mutable state); 4) commit in

@@ -39,7 +39,7 @@ class OversizedTypeCheckTest extends Test {
 		Assert.equals(Severity.Warning, vs[0].severity);
 		Assert.isTrue(vs[0].message.contains("type 'C'"));
 		Assert.isTrue(vs[0].message.contains('51 members (max 50)'));
-		Assert.isTrue(vs[0].message.contains('hxq clusters'));
+		Assert.isTrue(vs[0].message.contains('apq clusters'));
 	}
 
 	public function testOverLineLimitFlagged(): Void {
@@ -151,7 +151,7 @@ class OversizedTypeCheckTest extends Test {
 
 	/**
 	 * The message the finding ENDS with is the no-seam half of this rule: when connected
-	 * components find no seam, saying "see hxq clusters" costs the reader a run of a tool that
+	 * components find no seam, saying "see apq clusters" costs the reader a run of a tool that
 	 * will answer "the whole type is one component". `blob(51)` is that shape by construction —
 	 * every member calls the next two, wrapping, so no cut of the small share of members auto
 	 * mode is allowed to extract as hubs disconnects it. Geometry of this exact fixture: 51 members,
@@ -168,19 +168,19 @@ class OversizedTypeCheckTest extends Test {
 			),
 			vs[0].message
 		);
-		Assert.isFalse(vs[0].message.contains('hxq clusters'), 'and it no longer points at the tool that has nothing to show');
+		Assert.isFalse(vs[0].message.contains('apq clusters'), 'and it no longer points at the tool that has nothing to show');
 	}
 
 	/**
 	 * The other arm, and the one that keeps the first honest: the SAME member count split into
-	 * two halves that never call across still gets the old wording, because `hxq clusters` has
+	 * two halves that never call across still gets the old wording, because `apq clusters` has
 	 * a real answer for it. Geometry: 51 members, 1 hub, components 25 + 25 — the largest holds
 	 * exactly half of the non-hub members, under `BLOB_SHARE`.
 	 */
 	public function testATypeWithTwoComponentsStillPointsAtClusters(): Void {
 		final vs: Array<Violation> = violations(halves(51));
 		Assert.equals(1, vs.length);
-		Assert.isTrue(vs[0].message.endsWith('— a decomposition candidate (see hxq clusters)'), vs[0].message);
+		Assert.isTrue(vs[0].message.endsWith('— a decomposition candidate (see apq clusters)'), vs[0].message);
 	}
 
 	/**
@@ -191,7 +191,7 @@ class OversizedTypeCheckTest extends Test {
 	public function testAFieldOnlyTypeKeepsTheClustersWording(): Void {
 		final vs: Array<Violation> = violations(classWithMembers(51));
 		Assert.equals(1, vs.length);
-		Assert.isTrue(vs[0].message.endsWith('— a decomposition candidate (see hxq clusters)'), vs[0].message);
+		Assert.isTrue(vs[0].message.endsWith('— a decomposition candidate (see apq clusters)'), vs[0].message);
 	}
 
 	/**
@@ -593,6 +593,23 @@ class OversizedTypeCheckTest extends Test {
 		final vs: Array<Violation> = granted([], src, LINES_50);
 		Assert.equals(1, vs.length);
 		Assert.isTrue(vs[0].message.contains("type 'C' has 51 lines (max 50)"), vs[0].message);
+	}
+
+	/**
+	 * The command a seam tail names is advice: a report written before it was renamed keys alike, while a finding told that
+	 * there is no seam stays apart from one told where to look for it.
+	 */
+	@:pin('control')
+	@:killer('M-OVERSIZED-ADVICE-KEYED')
+	public function testMessageIdentityLeavesTheNamedCommandOut(): Void {
+		final check: OversizedType = new OversizedType();
+		final message: String = CheckFixture.violations(check, halves(51))[0].message;
+		final reworded: String = message.replace('apq clusters', 'another command');
+		Assert.notEquals(message, reworded);
+		final identity: String = check.messageIdentity(message);
+		Assert.equals(identity, check.messageIdentity(reworded), 'naming another command moves no finding');
+		Assert.equals(identity, check.messageIdentity(identity), 'the normalization is idempotent');
+		Assert.notEquals(identity, check.messageIdentity(CheckFixture.violations(check, blob(51))[0].message), 'the two tails differ');
 	}
 
 	/**

@@ -275,16 +275,16 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 		for (path in line.touches) out.add('- $path: ${FileSystem.exists(Path.join([tree, path])) ? 'exists' : 'MISSING'}\n');
 		final scope: Array<String> = mentionScope(tree, line.touches);
 		final hxq: Null<String> = engineOf(tree, engine);
-		out.add('\n## owner (hxq owner "${line.owner}")\n');
+		out.add('\n## owner (apq owner "${line.owner}")\n');
 		out.add(
 			hxq == null
-				? 'no hxq engine found\n'
+				? 'no apq engine found\n'
 				: scope.length == 0 || line.owner == '' ? 'the line has no owner to ask for\n' : owners(tree, hxq, line.owner, scope)
 		);
-		out.add('\n## mentions of the backticked names (hxq mentions: type positions, value bindings and leaves, each position once)\n');
+		out.add('\n## mentions of the backticked names (apq mentions: type positions, value bindings and leaves, each position once)\n');
 		out.add(
 			hxq == null
-				? 'no hxq engine found\n'
+				? 'no apq engine found\n'
 				: scope.length == 0 ? 'no source directory to ask\n' : mentions(tree, hxq, backtickedNames(line.text), scope)
 		);
 		out.add('\n## commits on main touching the touched paths\nbase: ${baseSaid(line, newest)}\n');
@@ -334,13 +334,13 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 	private static function owners(tree: String, engine: String, owner: String, scope: Array<String>): String {
 		final top: String = '$OWNER_TOP';
 		final run: Result = cmd('node $engine owner $owner $scope --limit $top').at(tree).run();
-		return run.ok ? run.out : 'hxq owner failed: ${run.firstError()}\n';
+		return run.ok ? run.out : 'apq owner failed: ${run.firstError()}\n';
 	}
 
 	private static function mentions(tree: String, engine: String, names: Array<String>, scope: Array<String>): String {
 		if (names.length == 0) return 'the line backticks no name\n';
 		final run: Result = cmd('node $engine mentions $names -- $scope').at(tree).run();
-		if (!run.ok) return 'hxq mentions failed: ${run.firstError()}\n';
+		if (!run.ok) return 'apq mentions failed: ${run.firstError()}\n';
 		final counts: Map<String, MentionCount> = countMentions(run.out, names);
 		return names.map(n -> '- $n: ${counts[n]?.hits ?? 0} in ${counts[n]?.files ?? 0} file(s)\n').join('');
 	}

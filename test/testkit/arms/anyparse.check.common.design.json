@@ -121,6 +121,14 @@
 			"note": "a clone whose later copy sits in a disabled file is reported nowhere"
 		},
 		{
+			"name": "M-DUP-ADVICE-KEYED",
+			"type": "anyparse.check.common.design.DuplicateCode",
+			"method": "maskCoordinate",
+			"find": "return MessageMask.maskRestAfter(origin, SAME_FILE_ADVICE);",
+			"replace": "return origin;",
+			"note": "the command a same-file clone finding advises keys it, so renaming the command moves every such finding in a report comparison"
+		},
+		{
 			"name": "M-TS-LONG-NEVER-GROWS",
 			"type": "anyparse.check.common.design.ThreadSafety",
 			"method": "solveLongLocks",
@@ -935,6 +943,14 @@
 			"find": "return named;",
 			"replace": "return true;",
 			"note": "a name the type does not declare (an import, an inherited or module-level symbol) is read as a constant"
+		},
+		{
+			"name": "M-OVERSIZED-ADVICE-KEYED",
+			"type": "anyparse.check.common.design.OversizedType",
+			"method": "messageIdentity",
+			"find": "return MessageMask.maskRestAfter(measured, SEAM_LEAD);",
+			"replace": "return measured;",
+			"note": "the command an oversized-type finding names keys it, so renaming the command moves every such finding in a report comparison"
 		},
 		{
 			"name": "M-OWNED-TIER-NO-USE-SITE",

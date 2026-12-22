@@ -57,7 +57,7 @@ enum GateHookDecision {
 				JValueTools.entry('permissionDecisionReason', JString(reason))
 			];
 			case Warn(reason): [
-				JValueTools.entry('additionalContext', JString('hxq gate WARNING (allowed): $reason'))
+				JValueTools.entry('additionalContext', JString('apq gate WARNING (allowed): $reason'))
 			];
 			case Context: [JValueTools.entry('additionalContext', JString(context))];
 		};

@@ -38,8 +38,8 @@ private typedef Row = { final name: String; final outcome: Outcome; }
 		Assert.notNull(run);
 		final text: String = run ?? '';
 		Assert.isTrue(text.startsWith('fmt-race src/A.hx test/unit/BTest.hx\n'), text);
-		Assert.stringContains('sync; `hxq fmt --write src/A.hx test/unit/BTest.hx` with your engine', text);
-		Assert.stringContains('`hxq changed <base>..HEAD` must class every file `layout`; amend', text);
+		Assert.stringContains('sync; `apq fmt --write src/A.hx test/unit/BTest.hx` with your engine', text);
+		Assert.stringContains('`apq changed <base>..HEAD` must class every file `layout`; amend', text);
 	}
 
 	@:pin('control')

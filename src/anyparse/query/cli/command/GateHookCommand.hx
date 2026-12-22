@@ -27,7 +27,7 @@ private typedef GatePipeline = { final upstream: Array<String>; var findHx: Bool
 private typedef GateStatement = { final stages: Array<GateAstStage>; final depth: Int; };
 
 /**
- * The one answer to "what should the hxq read gate tell a Claude tool call?" The command reads the
+ * The one answer to "what should the apq read gate tell a Claude tool call?" The command reads the
  * hook protocol on stdin and classifies shell text without executing it or opening source files.
  * Dispatch leaves argument errors to the hook so it can emit its fail-open diagnostic.
  */
@@ -39,40 +39,40 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 	private static inline final PROBE_BUFFER: Int = 64 * 1024 * 1024;
 	private static inline final NESTING_LIMIT: Int = 5;
 	private static inline final SHELL_LIMIT: Int = 1024 * 1024;
-	private static final CONTEXT: String = 'hxq: .hx is read through hxq, never grep/sed/cat/head/tail — load Skill hxq first ('
-		+ "`hxq show <file> --select '<sel>'`, `hxq refs`, `hxq search`; project JSON: `hxq get <file> <path>`).";
-	private static final SEARCH_REASON: String = 'hxq gate: structural query on a parseable .hx — use hxq, grep/rg forbidden. Where a name is '
-		+ 'declared, read or written: `hxq refs <Name> <dir> ['
-		+ "--decls --source]`; who uses a type: `hxq uses`; a pattern: `hxq search '<pattern>'`; a string or "
-		+ "comment: `hxq lit '<text>' <dir> [--include-comments]`; the code of one node: `hxq show <file> "
+	private static final CONTEXT: String = 'apq: .hx is read through apq, never grep/sed/cat/head/tail — load Skill apq first ('
+		+ "`apq show <file> --select '<sel>'`, `apq refs`, `apq search`; project JSON: `apq get <file> <path>`).";
+	private static final SEARCH_REASON: String = 'apq gate: structural query on a parseable .hx — use apq, grep/rg forbidden. Where a name is '
+		+ 'declared, read or written: `apq refs <Name> <dir> ['
+		+ "--decls --source]`; who uses a type: `apq uses`; a pattern: `apq search '<pattern>'`; a string or "
+		+ "comment: `apq lit '<text>' <dir> [--include-comments]`; the code of one node: `apq show <file> "
 		+ "--select '<sel>'`. A text search of something that is not code structure: add `# HXQ_OK:prose`. To "
 		+ "search other files, name them (`--include='*.md'`, `-g '*.md'`, a path with no .hx).";
-	private static final VIEW_REASON: String = 'hxq gate: viewing a parseable .hx via sed/cat/head/tail/awk — use `hxq show <file> ['
+	private static final VIEW_REASON: String = 'apq gate: viewing a parseable .hx via sed/cat/head/tail/awk — use `apq show <file> ['
 		+ '--range L:L2 | --select <sel>]` (`--outline` maps the file first), not shell text extraction.';
-	private static final FIND_REASON: String = 'hxq gate: `find … -exec <reader>` (or `find … | xargs <reader>`) '
-		+ 'over .hx is locate-then-view in one shell call. Locate by declaration and read in one call: `hxq refs '
+	private static final FIND_REASON: String = 'apq gate: `find … -exec <reader>` (or `find … | xargs <reader>`) '
+		+ 'over .hx is locate-then-view in one shell call. Locate by declaration and read in one call: `apq refs '
 		+ '<Name> <dir> --decls --source` (`--doc` adds the leading doc comment); or locate by file name with '
-		+ "`find <dir> -name X.hx` (no -exec), then `hxq show <path> --select '<sel>'`.";
-	private static final LIST_REASON: String = 'hxq gate: hxq output is already structured — drop `| head/tail/sed/awk`; use `hxq … '
+		+ "`find <dir> -name X.hx` (no -exec), then `apq show <path> --select '<sel>'`.";
+	private static final LIST_REASON: String = 'apq gate: apq output is already structured — drop `| head/tail/sed/awk`; use `apq … '
 		+ '--limit N` (refs, uses, meta, search, blast, lit, mentions) or read the whole output.';
-	private static final BOUNDED_REASON: String = 'hxq gate: hxq output is already structured — drop `| head/tail/sed/awk`; `ast`, `diff`, `strip` '
+	private static final BOUNDED_REASON: String = 'apq gate: apq output is already structured — drop `| head/tail/sed/awk`; `ast`, `diff`, `strip` '
 		+ 'and `writer-equals` are bounded: narrow with `--depth N` or `--select`.';
-	private static final PROSE_REASON: String = 'hxq gate: `# HXQ_OK:prose` excuses a grep/rg STRING search only — it does not excuse '
-		+ 'viewing a parseable .hx via sed/cat/head/tail/awk. Use `hxq show <file> ['
+	private static final PROSE_REASON: String = 'apq gate: `# HXQ_OK:prose` excuses a grep/rg STRING search only — it does not excuse '
+		+ 'viewing a parseable .hx via sed/cat/head/tail/awk. Use `apq show <file> ['
 		+ '--range L:L2 | --select <sel>]`.';
-	private static final JSON_REASON: String = 'hxq gate: grep over a project JSON document — read it structurally: `hxq get <file> '
+	private static final JSON_REASON: String = 'apq gate: grep over a project JSON document — read it structurally: `apq get <file> '
 		+ "<path>` (a dotted path, `.` the whole document, `--select '<sel>'` to start from a "
 		+ 'node). Not for scratch output in /tmp or a `-logs` directory; to search other files, '
 		+ "name them (`--include='*.md'`, `-g '*.md'`).";
-	private static final VERIFY_REASON: String = 'hxq gate: `# HXQ_OK` is verified. Either a named .hx parses ('
-		+ 'probed with `hxq ast <file> --depth 0`), or no concrete .hx file was named (a glob, a directory, a recursive search). It passes '
-		+ 'only when every named .hx genuinely fails to parse. Use hxq, or `# HXQ_OK:prose` for a real string or comment search.';
-	private static final WRITE_REASON: String = 'hxq gate: shell write to a project .hx. Create files with hxq new <path> --raw - --write '
-		+ "and an inline heredoc. Patch existing files with hxq patch <path> --select '<selector>' - "
-		+ '--write <<\'PATCH\'\n<old text>\n====\n<new text>\nPATCH\nApply lint autofixes with hxq '
+	private static final VERIFY_REASON: String = 'apq gate: `# HXQ_OK` is verified. Either a named .hx parses ('
+		+ 'probed with `apq ast <file> --depth 0`), or no concrete .hx file was named (a glob, a directory, a recursive search). It passes '
+		+ 'only when every named .hx genuinely fails to parse. Use apq, or `# HXQ_OK:prose` for a real string or comment search.';
+	private static final WRITE_REASON: String = 'apq gate: shell write to a project .hx. Create files with apq new <path> --raw - --write '
+		+ "and an inline heredoc. Patch existing files with apq patch <path> --select '<selector>' - "
+		+ '--write <<\'PATCH\'\n<old text>\n====\n<new text>\nPATCH\nApply lint autofixes with apq '
 		+ 'lint <path> --fix. Put probe fixtures under /tmp or a -logs directory.';
-	private static final FEED_REASON: String = 'hxq gate: file, pipe or substitution feed to raw hxq new. Pass the file text inline '
-		+ 'with hxq new <path> --raw - --write and a heredoc.';
+	private static final FEED_REASON: String = 'apq gate: file, pipe or substitution feed to raw apq new. Pass the file text inline '
+		+ 'with apq new <path> --raw - --write and a heredoc.';
 	private static final SEARCH_HEADS: Array<String> = ['grep', 'egrep', 'fgrep', 'rg', 'ack', 'ag'];
 	private static final VIEW_HEADS: Array<String> = ['sed', 'cat', 'awk', 'nl', 'tac', 'bat', 'less', 'more', 'head', 'tail'];
 	private static final WRAPPERS: Array<String> = [
@@ -102,12 +102,12 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 
 	public function flags(): CliFlags return new CliFlags(['--probe'], []);
 
-	public function usage(): Void CliIo.sysPrint('Usage: hxq gate-hook [--probe]\n');
+	public function usage(): Void CliIo.sysPrint('Usage: apq gate-hook [--probe]\n');
 
 	public function run(args: Array<String>, ctx: CliContext): Int {
 		try {
 			if (probeArgs(args)) {
-				CliIo.sysPrint('hxq gate-hook\n');
+				CliIo.sysPrint('apq gate-hook\n');
 			} else if (args.contains('--help') || args.contains('-h')) {
 				usage();
 			} else {
@@ -115,7 +115,7 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 				if (output != '') CliIo.sysPrint(output);
 			}
 		} catch (exception: Exception) {
-			CliIo.stderr('hxq-gate: ' + ~/[\r\n]+/g.replace(exception.message, ' ') + ' — the call passes as is\n');
+			CliIo.stderr('apq-gate: ' + ~/[\r\n]+/g.replace(exception.message, ' ') + ' — the call passes as is\n');
 		}
 		return 0;
 	}

@@ -48,7 +48,7 @@ using anyparse.util.Arrays;
 		Assert.equals(1, vs.length);
 		Assert.equals('duplicate-code-renamed', vs[0].rule);
 		Assert.equals(Severity.Info, vs[0].severity);
-		Assert.equals('3 statements duplicated from line 3 — extract a helper (bindings renamed; hxq extract-method)', vs[0].message);
+		Assert.equals('3 statements duplicated from line 3 — extract a helper (bindings renamed; apq extract-method)', vs[0].message);
 		Assert.equals(0, exact(source).length, 'the exact reading stays silent on a renamed copy');
 	}
 
@@ -422,6 +422,8 @@ using anyparse.util.Arrays;
 	 * The anti-drift pin for `VolatileMessage`: this rule's mask is anchored on its OWN tail, so a
 	 * reworded message turns it into a silent no-op. The input is a message `run` produced.
 	 */
+	@:pin('control')
+	@:killer('M-DUP-ADVICE-KEYED')
 	public function testMessageIdentityMasksItsOwnOriginalLine(): Void {
 		final check: DuplicateCodeRenamed = new DuplicateCodeRenamed();
 		final message: String = CheckFixture.violations(check, src([
@@ -439,7 +441,7 @@ using anyparse.util.Arrays;
 			'}'
 		]))[0].message;
 		final identity: String = check.messageIdentity(message);
-		Assert.equals('3 statements duplicated from line # — extract a helper (bindings renamed; hxq extract-method)', identity);
+		Assert.equals('3 statements duplicated from line # — extract a helper (#', identity);
 		Assert.equals(identity, check.messageIdentity(identity), 'the normalization is idempotent');
 	}
 

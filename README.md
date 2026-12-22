@@ -6,7 +6,7 @@
 
 anyparse parses source into a typed AST and builds tools on top of it:
 
-- **`hxq`** — a command-line tool that finds code by its *shape* and edits it with
+- **`apq`** — a command-line tool that finds code by its *shape* and edits it with
   scope-correct, re-parse-validated operations. Everything outside the edited span
   stays byte-for-byte intact.
 - **A formatter and a linter** — one writer formats the tree it parsed; lint rules
@@ -38,11 +38,11 @@ class Sample {
 ### Find code by structure
 
 ```sh
-$ hxq search '$a * $b' Sample.hx          # every multiplication, operands captured
+$ apq search '$a * $b' Sample.hx          # every multiplication, operands captured
 Sample.hx:
   3:15: match (a=width, b=height)
 
-$ hxq refs total Sample.hx                # declarations, reads and writes, scope-resolved
+$ apq refs total Sample.hx                # declarations, reads and writes, scope-resolved
 Sample.hx:
   3:3: [decl] total
   4:7: [read] total -> 3:3
@@ -56,8 +56,8 @@ an approximate call graph (`callers`, `callees`, `reach`). → [Querying](docs/g
 ### Refactor with scope awareness
 
 ```sh
-$ hxq rename Sample.hx --select 'FnMember:area >> VarStmt:total' prod --write
-$ hxq change-sig Sample.hx --select 'FnMember:area' 1,0 --write   # reorder params + in-file call sites
+$ apq rename Sample.hx --select 'FnMember:area >> VarStmt:total' prod --write
+$ apq change-sig Sample.hx --select 'FnMember:area' 1,0 --write   # reorder params + in-file call sites
 ```
 
 Rename (in a file or across a project), inline, extract variable / method / constant /
@@ -67,7 +67,7 @@ encapsulate a field, introduce a parameter object. → [Refactoring](docs/guide/
 ### Edit at an AST address
 
 ```sh
-$ hxq patch Sample.hx --select 'FnMember:area' --write - <<'EOF'
+$ apq patch Sample.hx --select 'FnMember:area' --write - <<'EOF'
 return total;
 ====
 return total * 2;
@@ -81,8 +81,8 @@ JSON files in place, keeping their layout. → [Editing](docs/guide/editing.md)
 ### Format
 
 ```sh
-$ hxq fmt src/ --list        # files that drift from canonical form
-$ hxq fmt src/ --write       # rewrite them
+$ apq fmt src/ --list        # files that drift from canonical form
+$ apq fmt src/ --write       # rewrite them
 ```
 
 Reads the project's `hxformat.json`. A file whose comment would be lost is left untouched
@@ -91,13 +91,13 @@ and reported. → [Formatting](docs/guide/formatting.md) · [hxformat.json value
 ### Lint and fix
 
 ```sh
-$ hxq lint Sample.hx --all
+$ apq lint Sample.hx --all
 Sample.hx:
   1:1: [info] public type 'Sample' has no doc comment (doc-coverage)
   3:3: [info] local 'total' is never reassigned; use final (prefer-final)
   6:10: [info] this else is redundant — the if branch always exits (redundant-else-after-return)
 
-$ hxq lint Sample.hx --fix
+$ apq lint Sample.hx --fix
 ```
 
 ```haxe
@@ -138,7 +138,7 @@ class JValueWriter {}
 `JValueParser.parse(text)` returns a `JValue`; `JValueWriter` prints one back through a
 Wadler-style document IR. Each grammar can be built in two modes from one source: **Fast**
 (plain types, throws on error) and **Tolerant** (spans, error collection, for tools).
-Grammars shipped: Haxe (the one behind `hxq`), JSON, S-expressions, Mermaid and the `ar`
+Grammars shipped: Haxe (the one behind `apq`), JSON, S-expressions, Mermaid and the `ar`
 binary archive. → [The grammar platform](docs/guide/grammar.md) · [Architecture](docs/architecture.md)
 
 ## Install
@@ -150,20 +150,20 @@ git clone https://github.com/AxGord/anyparse
 cd anyparse
 haxelib install hxnodejs
 haxe bin/apq-js.hxml                  # builds bin/apq.js
-ln -s "$PWD/bin/hxq" ~/.local/bin/hxq # put hxq on PATH
+ln -s "$PWD/bin/apq" ~/.local/bin/apq # put apq on PATH
 ```
 
-`hxq` is `apq` with the Haxe grammar preselected; inside this repository it rebuilds the
+A file argument's extension picks the grammar; inside this repository `apq` rebuilds the
 engine when `src/` changes. → [Getting started](docs/guide/getting-started.md)
 
 ## Quickstart
 
 ```sh
-hxq ast Sample.hx --select 'FnMember:area'   # look at the tree
-hxq search 'trace($x)' src/                  # find by shape
-hxq lint src/ --rule unused-import --fix     # fix one rule across a tree
-hxq --help                                   # every command
-hxq <command> --help                         # the flags of one
+apq ast Sample.hx --select 'FnMember:area'   # look at the tree
+apq search 'trace($x)' src/                  # find by shape
+apq lint src/ --rule unused-import --fix     # fix one rule across a tree
+apq --help                                   # every command
+apq <command> --help                         # the flags of one
 ```
 
 ## Status

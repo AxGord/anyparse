@@ -502,7 +502,7 @@ using StringTools;
 				utest.Assert.stringContains('missing declared readers: $readers', refusal.err);
 				utest.Assert.isFalse(FileSystem.exists(dir.file('args')), stage);
 			}
-			File.saveContent(readers, 'read: [hxq]');
+			File.saveContent(readers, 'read: [apq]');
 			File.saveContent(session, '{"outcome":"completed","stack":[{}],"context":{"verdict":"FIXES"}}');
 			utest.Assert.equals('review_end', runReview('0', '17'));
 			utest.Assert.equals(worktreeEngine, File.getContent(dir.file('engine')).trim());

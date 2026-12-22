@@ -385,7 +385,7 @@ using Lambda;
 		CliIo.sysPrint('of that vocabulary is honoured and NAMED on stderr.\n');
 		CliIo.sysPrint('Smart default: when <text> is camelCase / snake_case the default also\n');
 		CliIo.sysPrint('takes the identifier kind (clearly an identifier query —\n');
-		CliIo.sysPrint('`hxq lit trailOptShapeGate src/` finds both literals and identifier\n');
+		CliIo.sysPrint('`apq lit trailOptShapeGate src/` finds both literals and identifier\n');
 		CliIo.sysPrint('references without a re-run). Pure-lowercase / all-uppercase single\n');
 		CliIo.sysPrint('words stay content-only — they ambiguously match string content and\n');
 		CliIo.sysPrint('identifier widening would flood prose hits. Override with --kind /\n');

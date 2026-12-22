@@ -21,8 +21,8 @@ states:
       <plan-file-dir>/baseline-suite.txt 2>&1; its `results:` line must read
       `(success: true)`; corpus counts get recorded as the Δ0 reference.
 
-      4. Confirm lint baseline matches the plan file (hxq lint src/ test/
-      --all).
+      4. Confirm lint baseline matches the plan file (apq lint --lang haxe
+      src/ test/ --all).
 
       Green → transition `ready`. Broken baseline → transition `broken` (report;
       do NOT start fixing an un-green baseline overnight).
@@ -90,7 +90,7 @@ states:
   report:
     prompt: "Night-cleanup REPORT. Compose the morning summary: git log
       <baseline>..HEAD --oneline; lint counts before → after; suite + corpus
-      verdicts; per-item queue outcomes incl. skipped/failed reasons; hxq gaps
+      verdicts; per-item queue outcomes incl. skipped/failed reasons; apq gaps
       encountered. What shipped lives in the commit messages and the morning
       summary, never in project memory; a lesson goes where the
       knowledge-placement skill says. Leave the tree green and committed. Do NOT push."

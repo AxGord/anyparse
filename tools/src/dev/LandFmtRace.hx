@@ -55,7 +55,7 @@ typedef BatteryRow = { final name: String; final label: String; final why: Strin
 		final names: String = files.join(' ');
 		return 'fmt-race $names\n'
 			+ 'main changed these after the branch\'s last sync and the writer rewrites them; the branch did not touch them. '
-			+ 'fix: sync; `hxq fmt --write $names` with your engine; `hxq changed <base>..HEAD` must class every file `layout`; amend';
+			+ 'fix: sync; `apq fmt --write $names` with your engine; `apq changed <base>..HEAD` must class every file `layout`; amend';
 	}
 
 	/**

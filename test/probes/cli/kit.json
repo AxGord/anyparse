@@ -5748,7 +5748,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "963a193b1433fe69",
-				"err": "ca713518ad224fe5",
+				"err": "998605009c08eb77",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -5770,7 +5770,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "963a193b1433fe69",
-				"err": "ca713518ad224fe5",
+				"err": "998605009c08eb77",
 				"files": "e3b0c44298fc1c14"
 			}
 		},
@@ -9923,7 +9923,7 @@
 			],
 			"expect": {
 				"exit": 0,
-				"out": "3d5658ac78e54332",
+				"out": "fb11997425852983",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -9938,7 +9938,7 @@
 			"stdin": "{",
 			"expect": {
 				"exit": 0,
-				"out": "ec3f8e79aef2f468",
+				"out": "b4f3a9b21d2dd7b8",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}

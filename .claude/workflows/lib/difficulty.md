@@ -22,7 +22,7 @@ Who cuts it (the user, 2026-11-26: part of a split is fully deterministic and ne
 
 Add 1 when the line's premise is a measurement older than a week, or its cause is a hypothesis.
 
-Before writing a line: `touches:` and `owner:` name paths and types that exist on main (`ls`, `hxq owner "<question>" src`); a file the slice creates says `(new)`. A wrong path means the line was written blind, which is the signal to score it again.
+Before writing a line: `touches:` and `owner:` name paths and types that exist on main (`ls`, `apq owner "<question>" src`); a file the slice creates says `(new)`. A wrong path means the line was written blind, which is the signal to score it again.
 
 The plan stage (slice-worker `orient`, always on sonnet) scores the work: ≤6 and the same agent executes, ≥7 and an opus agent executes its plan. The line's number is the first guess; it no longer picks the first agent's model.
 

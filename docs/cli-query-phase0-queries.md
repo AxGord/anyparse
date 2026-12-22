@@ -4,27 +4,27 @@ Hand-written queries against the anyparse Haxe codebase that exercise the v1 syn
 
 The queries use the anyparse repository as their concrete corpus because that is the codebase the tool will first dogfood against. Their **annotations are framed generically** — each one shows a class of analysis question the tool answers, not an anyparse-internal recipe. A future second-grammar consumer (Phase 6) will rewrite the invocations against its own corpus but keep the same shape.
 
-All invocations below use the `hxq` alias (= `apq --lang haxe`). Same behaviour with `apq --lang haxe …` written out.
+All invocations below run `apq` with no `--lang`: a `.hx` argument, or a directory holding only `.hx` files, names the Haxe grammar. Where neither does, `--lang haxe` names it ([which grammar a call names](cli-query-tool.md#which-grammar-a-call-names)).
 
 ## Q1 — extract one subtree from a known file
 
 ```
-hxq ast src/anyparse/grammar/haxe/decl/HxFnDecl.hx --select 'class > field:params'
+apq ast src/anyparse/grammar/haxe/decl/HxFnDecl.hx --select 'TypedefDecl > Anon > VarField:params'
 ```
 
-Returns the AST of the `params` field declaration inside the top-level class declaration of the file, with no surrounding context.
+Returns the AST of the `params` field declaration inside the structure the file's top-level typedef declares, with no surrounding context.
 
 **Workflow class:** "open this file, jump to this declaration, paste the AST into a scratch pad" — replaced by one invocation. Useful when a 95-file directory makes "open the right file" the slow step.
 
-**Syntax stressed:** `kind > kind:name` selector with the direct-child combinator; default text output.
+**Syntax stressed:** `Kind > Kind:name` selector with the direct-child combinator; default text output.
 
 ## Q2 — what AST node is at this cursor
 
 ```
-hxq ast src/anyparse/macro/WriterLowering.hx --at 3295:0
+apq ast src/anyparse/macro/WriterLowering.hx --at 40:1
 ```
 
-Returns the **smallest enclosing AST node** at line 3295, column 0. Output prints the node kind, span, and one-line summary.
+Returns the **smallest enclosing AST node** at line 40, column 1. Output prints the node kind, span, and one-line summary.
 
 **Workflow class:** answer "what am I looking at" from an editor cursor position without opening the file in a structured editor. The tool acts as a poor man's "expand selection".
 
@@ -33,7 +33,7 @@ Returns the **smallest enclosing AST node** at line 3295, column 0. Output print
 ## Q3 — file table-of-contents at JSON depth 2
 
 ```
-hxq ast src/anyparse/grammar/haxe/decl/HxFnDecl.hx --depth 2 --json
+apq ast src/anyparse/grammar/haxe/decl/HxFnDecl.hx --depth 2 --json
 ```
 
 Returns the file's top-level declaration plus its direct children, in JSON, truncated beyond depth 2.
@@ -45,7 +45,7 @@ Returns the file's top-level declaration plus its direct children, in JSON, trun
 ## Q4 — pattern with metavariable reuse
 
 ```
-hxq search 'if ($x != null) return $x.$f($_)' src/anyparse/
+apq search 'if ($x != null) return $x.$f($_)' src/anyparse/
 ```
 
 Returns every conditional null-guarded method call where the same receiver appears on both sides of the check. Each match binds `$x` to the receiver, `$f` to the called method name, and `$_` to the argument list (no binding).
@@ -57,7 +57,7 @@ Returns every conditional null-guarded method call where the same receiver appea
 ## Q5 — annotated declarations with field name and type captured
 
 ```
-hxq search '@:fmt($_) var $name:$type' src/anyparse/grammar/
+apq search '@:fmt($_) var $name:$type' src/anyparse/grammar/
 ```
 
 Returns every `@:fmt`-annotated field declaration, binding `$name` and `$type` per match. The annotation's argument list is matched by `$_` (wildcard, no binding).
@@ -69,7 +69,7 @@ Returns every `@:fmt`-annotated field declaration, binding `$name` and `$type` p
 ## Q6 — independent wildcards in tuple positions
 
 ```
-hxq search 'throw new $E($_)' src/anyparse/
+apq search 'throw new $E($_)' src/anyparse/
 ```
 
 Returns every `throw new SomeException(args)` site, binding `$E` to the exception class. The constructor args are matched by `$_` without constraint.
@@ -81,7 +81,7 @@ Returns every `throw new SomeException(args)` site, binding `$E` to the exceptio
 ## Q7 — multiple independent wildcards in fixed-arity position
 
 ```
-hxq search '@:fmt($x, $y, $z)' src/anyparse/grammar/
+apq search '@:fmt($x, $y, $z)' src/anyparse/grammar/
 ```
 
 Returns every `@:fmt(...)` annotation called with **exactly three** arguments, binding each to `$x`, `$y`, `$z`.
@@ -93,7 +93,7 @@ Returns every `@:fmt(...)` annotation called with **exactly three** arguments, b
 ## Q8 — write-only refs for a flag-style local
 
 ```
-hxq refs --writes _hasTrivia src/anyparse/macro/WriterLowering.hx
+apq refs --writes _hasTrivia src/anyparse/macro/WriterLowering.hx
 ```
 
 Returns every position in the file where `_hasTrivia` is **written**. Reads and declarations are excluded by the `--writes` filter.
@@ -105,7 +105,7 @@ Returns every position in the file where `_hasTrivia` is **written**. Reads and 
 ## Q9 — annotated decls filtered by an arg substring
 
 ```
-hxq meta @:fmt --arg-contains groupRestProbe src/anyparse/grammar/
+apq meta @:fmt --arg-contains groupRestProbe src/anyparse/grammar/
 ```
 
 Returns every declaration carrying a `@:fmt(...)` annotation whose argument list contains the substring `groupRestProbe`.
@@ -117,7 +117,7 @@ Returns every declaration carrying a `@:fmt(...)` annotation whose argument list
 ## Q10 — full annotation inventory per file
 
 ```
-hxq meta --on field src/anyparse/grammar/haxe/decl/HxFnDecl.hx --json
+apq meta --on VarField src/anyparse/grammar/haxe/decl/HxFnDecl.hx --json
 ```
 
 Returns every annotation attached to any field declaration in the file, in JSON, with field name, annotation, args, and span.

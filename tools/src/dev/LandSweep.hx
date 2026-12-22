@@ -124,7 +124,7 @@ typedef ReapplyTools = {
 	 */
 	public function run(rebuild: () -> Outcome): Outcome {
 		final words: Null<Array<String>> = wordsOf(_command);
-		if (words == null) return Failed('the sweep command `$_command` is not a plain `hxq lint … $FIX …`');
+		if (words == null) return Failed('the sweep command `$_command` is not a plain `apq lint … $FIX …`');
 		final footprint: Array<String> = switch onBase(words) {
 			case Listed(files): files;
 			case Unlisted(why): return Failed('no footprint of the sweep command on the base tree of `$_branch`: $why');

@@ -7,7 +7,7 @@ are READ-ONLY on the source: no edits, no commits, no `--fix`, no `git stash`, n
 ## What you read
 
 - The diff: `git diff main...batch/hxqb-SNNN` — read the working-tree SOURCE of
-  every touched file (`hxq show --select`), never an RTK-compressed diff (`rtk proxy git diff` for verbatim).
+  every touched file (`apq show --select`), never an RTK-compressed diff (`rtk proxy git diff` for verbatim).
 - The gate: the worker's `slice-gate` table and `<worktree>-logs/slice-gate/` (suite.log, lint-touched.txt,
   arms.log, jvm.log, infra-*.txt). To re-verify, run the SAME command yourself —
   `node <worktree>/bin/dev.js slice-gate <worktree>` (it writes only `bin/` and the logs). It is the only

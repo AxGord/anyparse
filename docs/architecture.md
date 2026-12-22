@@ -351,7 +351,7 @@ The directive reader is given NO lexical mask here, and that is the more precise
 
 ## The CLI layer
 
-`apq` / `hxq` is the platform's own first consumer: a query, refactor and lint CLI written entirely against the public parser, writer and check layers. It is where the architecture is dogfooded, so its own shape is part of the architecture rather than an accident of one binary.
+`apq` is the platform's own first consumer: a query, refactor and lint CLI written entirely against the public parser, writer and check layers. It is where the architecture is dogfooded, so its own shape is part of the architecture rather than an accident of one binary.
 
 ```
 anyparse.query/

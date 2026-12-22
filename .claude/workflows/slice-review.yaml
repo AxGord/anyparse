@@ -10,7 +10,7 @@ states:
   collect:
     station: false
     type: exec
-    # Its hxq runs (changed, mentions, a whole-tree duplicate-code lint) are sequential, one process at a time: one thread.
+    # Its apq runs (changed, mentions, a whole-tree duplicate-code lint) are sequential, one process at a time: one thread.
     resource: { threads: { min: 1, max: 1 } }
     # Light, read-only: what every review starts from, in one output. Tail-truncated, so the gate table comes last.
     command: |-
@@ -85,12 +85,12 @@ states:
   read:
     prompt: |-
       Slice under review — {{context.cwd}} (exit {{exit_code}}):
-      READ RIGHT (a hook refuses the rest; each refusal is a paid turn): .hx → `hxq show <file> --select '<sel>'` (`--outline` = the file's map),
-      `hxq search` / `refs` / `mentions` / `owner`; a known line range of any other file → Read with offset+limit; project json (apq.json,
+      READ RIGHT (a hook refuses the rest; each refusal is a paid turn): .hx → `apq show <file> --select '<sel>'` (`--outline` = the file's map),
+      `apq search` / `refs` / `mentions` / `owner`; a known line range of any other file → Read with offset+limit; project json (apq.json,
       arms, apqlint.json) → `apq get <file> <path>`. Never grep/sed/cat/head/tail a .hx or project json, never a whole-file Read of a .hx,
-      never pipe hxq into head/grep (use `--limit N` / `--select`).
+      never pipe apq into head/grep (use `--limit N` / `--select`).
       {{stdout}}
-      FIRST read the digest file named above, whole (Read tool): commits, diff stat, decisions lines, `hxq changed`
+      FIRST read the digest file named above, whole (Read tool): commits, diff stat, decisions lines, `apq changed`
       by meaning, who mentions each changed declaration, clones the slice introduced, baseline and gate tables.
       First load two skills (Skill tool): `lang-haxe` (Haxe semantic traps — read the index; open a reference only
       when the diff touches its topic) and `architecture` (simplicity thresholds for the reuse/design axis).
@@ -98,7 +98,7 @@ states:
 
       You are READ-ONLY: no edits, commits, `--fix`, `git stash`, `pkill -f` (a process you start, e.g. a
       `haxe --wait` probe server, you stop by the pid you recorded: `kill <pid>`). Keep probe files under {{context.cwd}}-logs/review-probe/ and delete only there.
-      For a `.hx` fixture, use `hxq new <absolute fixture path> --raw - --write` with an inline heredoc, which also works during the hook migration. Never run slice-gate, land,
+      For a `.hx` fixture, use `apq new <absolute fixture path> --raw - --write` with an inline heredoc, which also works during the hook migration. Never run slice-gate, land,
       the battery or the arms — the gate table in the digest is the reading, its logs (suite.log, lint-touched.txt,
       arms.log, mutation-auto.log, jvm.log, infra-*.txt) sit in {{context.cwd}}-logs/slice-gate/.
       Every command runs in the FOREGROUND: never `run_in_background`, never Monitor, never end a turn to wait. A Bash
@@ -120,9 +120,9 @@ states:
       and this slice's task (`rg -UP '^  - id: <ID>$(?:\n(?!  - ).*)*' "{{project_root}}/.claude/batch/queue.yaml"`); the worker's report (your brief) — when it is
       only a one-line DONE, read {{context.cwd}}-logs/report.md and {{context.cwd}}-logs/handoff.md (its "least sure"
       claims are where to push first).
-      The digest (`hxq changed`) decides what you read: files marked `layout` / `imports` / `renamed` — do NOT
+      The digest (`apq changed`) decides what you read: files marked `layout` / `imports` / `renamed` — do NOT
       read them (the gate and the digest prove them); for `declarations` / `new` / `text` read ONLY the listed
-      declarations (`hxq show <file> --select '<address>'`) and, where a change can affect a caller, the callers the
+      declarations (`apq show <file> --select '<address>'`) and, where a change can affect a caller, the callers the
       mentions list names. For verbatim diffs of non-.hx files, use `git diff` in Codex and `rtk proxy git diff` in Claude.
       Tokens: a `transition` reply IS the next prompt — never call `status` after it; never `cat`/`tail` a whole log —
       `grep -m 20` what you look for.
@@ -145,7 +145,7 @@ states:
       Judge each axis (reference: {{project_root}}/.claude/workflows/lib/reviewer-brief.md § The axes):
       Axes 3–5 are gate rows (arms KILLED, `allowed:` rows, decisions + lint touched) — look only at an anomaly.
       1. Correctness — every claim of the report reproduced or refuted with a number; where the line asks for a census ("each other X - find them"),
-         the report's list or its claim about the rest is such a claim: re-derive it once with hxq at round 1;
+         the report's list or its claim about the rest is such a claim: re-derive it once with apq at round 1;
          a mechanism the line
          named is a hypothesis: did it hold?
          The fork (haxe-formatter) is a reference, never a finding. A finding is tip ≠ base on a form the line does

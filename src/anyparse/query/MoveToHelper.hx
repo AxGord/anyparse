@@ -122,7 +122,7 @@ using Lambda;
 		MoveMember.pushEndpointImports(prep, edits.editsByFile, edits.movedTextEdits, plugin);
 		parameterTypeImport(prep, edits, plugin);
 		edits.advisory.push(
-			'imports of ${prep.srcFile} that only the moved code used are not removed — `hxq lint ${prep.srcFile} --rule unused-import '
+			'imports of ${prep.srcFile} that only the moved code used are not removed — `apq lint ${prep.srcFile} --rule unused-import '
 			+ '--fix` drops them'
 		);
 		return MoveMember.applyAndValidate(edits.editsByFile, prep.sourceOf, plugin, memberNames.join(', '), edits.advisory);

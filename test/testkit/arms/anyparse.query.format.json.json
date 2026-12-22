@@ -65,6 +65,14 @@
 			"find": "? (held: String) : ''",
 			"replace": "? (held: String) : 'missing'",
 			"note": "Missing and non-string hook fields have an empty default."
+		},
+		{
+			"name": "M-GATE-HOOK-RETIRED-WARNING",
+			"type": "anyparse.query.format.json.GateHookWire",
+			"method": "write",
+			"find": "apq gate WARNING (allowed): ",
+			"replace": "hxq gate WARNING (allowed): ",
+			"note": "a warning of the read gate names the retired hxq"
 		}
 	]
 }

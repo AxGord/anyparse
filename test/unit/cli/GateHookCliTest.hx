@@ -16,6 +16,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using anyparse.util.Groups;
 using StringTools;
 
 /** Pins the observable Claude hook responses over a real directory layout. */
@@ -29,7 +30,7 @@ final class GateHookCliTest extends Test {
 			{ argv: ['gate-hook', '--lang-default', 'bogus', '--probe'], cwd: Sys.getCwd(), stdin: '{' }
 		);
 		Assert.equals(0, answer.status);
-		Assert.equals('hxq gate-hook\n', answer.out);
+		Assert.equals('apq gate-hook\n', answer.out);
 		Assert.equals('', answer.err);
 		#else
 		Assert.pass();
@@ -45,7 +46,7 @@ final class GateHookCliTest extends Test {
 			final answer: BatchAnswer = BatchRun.answer({ argv: ['gate-hook'], cwd: Sys.getCwd(), stdin: stdin });
 			Assert.equals(0, answer.status);
 			Assert.equals('', answer.out);
-			Assert.isTrue(answer.err.startsWith('hxq-gate: '));
+			Assert.isTrue(answer.err.startsWith('apq-gate: '));
 			Assert.equals(1, answer.err.trim().split('\n').length);
 			Assert.isTrue(answer.err.contains('the call passes as is'));
 		}
@@ -71,7 +72,7 @@ final class GateHookCliTest extends Test {
 		}
 		final help: BatchAnswer = BatchRun.answer({ argv: ['gate-hook', '-h'], cwd: Sys.getCwd(), stdin: '{' });
 		Assert.equals(0, help.status);
-		Assert.isTrue(help.out.startsWith('Usage: hxq gate-hook'));
+		Assert.isTrue(help.out.startsWith('Usage: apq gate-hook'));
 		Assert.equals('', help.err);
 		#else
 		Assert.pass();
@@ -121,7 +122,7 @@ final class GateHookCliTest extends Test {
 			"grep -rn foo --include='*.hx' src",
 			"rg -g '*.hx' foo",
 			'rg -t haxe foo'
-		]) deny(bash(root, command), 'hxq refs', command));
+		]) deny(bash(root, command), 'apq refs', command));
 	}
 
 	@:pin('control')
@@ -160,7 +161,7 @@ final class GateHookCliTest extends Test {
 				"grep -rn foo --include='*.json' .",
 				"grep -rn -e 'src/A.hx' data",
 				'rg -t json foo'
-			]) deny(bash(root, command), 'hxq get', command);
+			]) deny(bash(root, command), 'apq get', command);
 		});
 	}
 
@@ -173,7 +174,7 @@ final class GateHookCliTest extends Test {
 				'grep -n foo data/*.json',
 				'rg foo data/conf.json',
 				'cd data && grep foo conf.json'
-			]) deny(bash(root, command), 'hxq get', command);
+			]) deny(bash(root, command), 'apq get', command);
 			final gitDir: String = Path.join([root, '.git', 'worktrees', 'linked']);
 			FileSystem.createDirectory(gitDir);
 			final worktree: String = CliFixture.writeTree('gate_linked', [
@@ -181,11 +182,11 @@ final class GateHookCliTest extends Test {
 				{ name: 'src/A.hx', source: 'class A {}' }
 			]);
 			CliFixture.always(CliFixture.removeDir.bind(worktree), () -> {
-				deny(bash(worktree, 'grep foo "$root/data/conf.json"'), 'hxq get', 'linked checkout JSON');
-				deny(bash(worktree, 'cat src/A.hx'), 'hxq show', 'worktree-relative Haxe');
-				deny(bash(worktree, 'printf text > src/New.hx'), 'hxq patch', 'worktree-relative write');
-				deny(bash(worktree, 'cd src && printf text > New.hx'), 'hxq patch', 'worktree write after cd');
-				deny(bash(root, 'printf text > "$worktree/src/New.hx"'), 'hxq patch', 'write from main to linked checkout');
+				deny(bash(worktree, 'grep foo "$root/data/conf.json"'), 'apq get', 'linked checkout JSON');
+				deny(bash(worktree, 'cat src/A.hx'), 'apq show', 'worktree-relative Haxe');
+				deny(bash(worktree, 'printf text > src/New.hx'), 'apq patch', 'worktree-relative write');
+				deny(bash(worktree, 'cd src && printf text > New.hx'), 'apq patch', 'worktree write after cd');
+				deny(bash(root, 'printf text > "$worktree/src/New.hx"'), 'apq patch', 'write from main to linked checkout');
 			});
 		});
 	}
@@ -225,9 +226,9 @@ final class GateHookCliTest extends Test {
 				"sh -c 'cat src/A.hx'",
 				'echo $(cat src/A.hx)',
 				'echo src/A.hx | xargs cat'
-			]) deny(bash(root, command), 'hxq show', command);
+			]) deny(bash(root, command), 'apq show', command);
 			final std: Null<String> = anyparse.query.StdResolver.stdDir();
-			if (std != null) deny(bash(root, 'cat "$std/Std.hx"'), 'hxq show', 'Haxe standard library');
+			if (std != null) deny(bash(root, 'cat "$std/Std.hx"'), 'apq show', 'Haxe standard library');
 			for (command in [
 				"find src -name '*.hx' -exec cat {} \\;",
 				"find src -name '*.hx' -exec sed -n 1,5p {} +",
@@ -238,7 +239,7 @@ final class GateHookCliTest extends Test {
 				"find src -name '*.hx' | xargs cat",
 				'find . -name A.hx | xargs head -5',
 				"find src -name '*.hx' | xargs grep foo"
-			]) deny(bash(root, command), 'hxq refs', command);
+			]) deny(bash(root, command), 'apq refs', command);
 		});
 	}
 
@@ -267,7 +268,7 @@ final class GateHookCliTest extends Test {
 			'ls src | head'
 		]) Assert.equals('', bash(root, command), command));
 		withProject(root ->
-			deny(bash(root, "cat <<'EOF'\ncat src/Skip.hx\nEOF\ncat src/A.hx"), 'hxq show', 'command after a quoted heredoc delimiter')
+			deny(bash(root, "cat <<'EOF'\ncat src/Skip.hx\nEOF\ncat src/A.hx"), 'apq show', 'command after a quoted heredoc delimiter')
 		);
 	}
 
@@ -332,14 +333,14 @@ final class GateHookCliTest extends Test {
 			]) {
 				final output: String = bash(root, command);
 				deny(output, 'shell write to a project .hx', command);
-				deny(output, "hxq patch <path> --select '<selector>' - --write <<'PATCH'\n<old text>\n====\n<new text>\nPATCH", command);
-				deny(output, 'Apply lint autofixes with hxq lint <path> --fix', command);
-				deny(output, 'hxq new <path> --raw - --write', command);
+				deny(output, "apq patch <path> --select '<selector>' - --write <<'PATCH'\n<old text>\n====\n<new text>\nPATCH", command);
+				deny(output, 'Apply lint autofixes with apq lint <path> --fix', command);
+				deny(output, 'apq new <path> --raw - --write', command);
 			}
-			deny(bash(root, "sed -n '1p' src/A.hx"), 'hxq show', 'read-only sed');
-			deny(bash(root, 'sed -f -i src/A.hx'), 'hxq show', 'sed option value named -i');
-			deny(bash(root, "sed -n '1p' -- -i src/A.hx"), 'hxq show', 'sed operand named -i');
-			deny(bash(root, 'sed -i -f src/A.hx fixture-docs/notes.md'), 'hxq show', 'sed script file is a read');
+			deny(bash(root, "sed -n '1p' src/A.hx"), 'apq show', 'read-only sed');
+			deny(bash(root, 'sed -f -i src/A.hx'), 'apq show', 'sed option value named -i');
+			deny(bash(root, "sed -n '1p' -- -i src/A.hx"), 'apq show', 'sed operand named -i');
+			deny(bash(root, 'sed -i -f src/A.hx fixture-docs/notes.md'), 'apq show', 'sed script file is a read');
 			for (command in [
 				'cp src/A.hx out-logs/Copy.hx',
 				'cp src/A.hx data/copy.txt',
@@ -399,7 +400,7 @@ final class GateHookCliTest extends Test {
 				'apq new src/New.hx --raw - < <(cat fixture-docs/notes.md)',
 				'hxq new src/New.hx --raw <(cat fixture-docs/notes.md)',
 				"hxq new src/New.hx --raw \"$(cat fixture-docs/notes.md)\""
-			]) deny(bash(root, command), 'file, pipe or substitution feed to raw hxq new', command);
+			]) deny(bash(root, command), 'file, pipe or substitution feed to raw apq new', command);
 			for (command in [
 				"hxq new src/New.hx --raw - <<<'class New {}'",
 				"hxq new src/New.hx --raw - <<'EOF'\nclass New {}\nEOF",
@@ -417,7 +418,7 @@ final class GateHookCliTest extends Test {
 	@:killer('M-GATE-HOOK-LOCAL-PROXY')
 	public function testRtkProxyAndUnrelatedCalls(): Void {
 		withProject(root -> {
-			deny(bash(root, 'rtk proxy cat src/A.hx'), 'hxq show', 'proxy cat');
+			deny(bash(root, 'rtk proxy cat src/A.hx'), 'apq show', 'proxy cat');
 			Assert.equals('', bash(root, 'rtk proxy git diff src/A.hx'));
 			Assert.equals('', bash(root, 'rtk proxy cat out-logs/Dump.hx'));
 			final matcher: String = 'pgrep -f worker-job';
@@ -473,8 +474,8 @@ final class GateHookCliTest extends Test {
 				{ pattern: 'foo HXQ_OK', path: 'src' },
 				{ pattern: 'foo HXQ_OK', path: 'src/A.hx' }
 			];
-			for (input in denied) deny(grep(root, input), 'hxq', JsonNative.stringify(input));
-			deny(grep(root, { pattern: 'foo', path: 'data' }), 'hxq get', 'Grep JSON reach');
+			for (input in denied) deny(grep(root, input), 'apq', JsonNative.stringify(input));
+			deny(grep(root, { pattern: 'foo', path: 'data' }), 'apq get', 'Grep JSON reach');
 			final passed: Array<DynamicAccess<String>> = [
 				{ pattern: 'foo', path: 'fixture-docs' },
 				{ pattern: 'foo', glob: '*.md' },
@@ -603,14 +604,14 @@ final class GateHookCliTest extends Test {
 						Assert.equals('', BatchRun.answer({ argv: ['gate-hook'], cwd: root, stdin: request }).out);
 						final active: String = JsonNative.stringify({ tool_name: 'Bash', tool_input: { command: 'cat src/A.hx' } });
 						deny(
-							BatchRun.answer({ argv: ['gate-hook'], cwd: root, stdin: active }).out, 'hxq show',
+							BatchRun.answer({ argv: ['gate-hook'], cwd: root, stdin: active }).out, 'apq show',
 							'availability disables rebuilding'
 						);
 					});
 					File.saveContent(executable, '#!/bin/sh\nexit 0\n');
 					final implicitCwd: String = JsonNative.stringify({ tool_name: 'Bash', tool_input: { command: 'cat src/A.hx' } });
 					deny(
-						BatchRun.answer({ argv: ['gate-hook'], cwd: root, stdin: implicitCwd }).out, 'hxq show',
+						BatchRun.answer({ argv: ['gate-hook'], cwd: root, stdin: implicitCwd }).out, 'apq show',
 						'missing cwd uses the launch directory'
 					);
 					final outside: String = CliFixture.write('gate_external', 'class External {}');
@@ -661,7 +662,7 @@ final class GateHookCliTest extends Test {
 		withProject(root -> {
 			final event: Null<JValue> = hook(respond(root, '', {}, 'SubagentStart'));
 			Assert.equals('SubagentStart', JValueTools.stringAt(event, 'hookEventName'));
-			Assert.isTrue((JValueTools.stringAt(event, 'additionalContext') ?? '').contains('load Skill hxq first'));
+			Assert.isTrue((JValueTools.stringAt(event, 'additionalContext') ?? '').contains('load Skill apq first'));
 			Assert.equals(null, JValueTools.stringAt(event, 'permissionDecision'));
 			Assert.equals('', respond(root, '', {}, 'SubagentStart', false));
 		});
@@ -730,7 +731,7 @@ final class GateHookCliTest extends Test {
 				'find src/A.hx | xargs cat',
 				"find src \\( -name '*.hx' \\) -exec cat {} +",
 				"find src ! -name '*.hx' -exec cat {} +"
-			]) deny(bash(root, command), 'hxq refs', command);
+			]) deny(bash(root, command), 'apq refs', command);
 			deny(bash(root, 'echo src/A.hx | xargs cat'), 'viewing a parseable .hx', 'xargs viewer of a directly named file');
 			deny(
 				bash(root, "find data -path 'data/*.json' | xargs grep foo"), 'project JSON document', 'xargs search of a find path pattern'
@@ -763,7 +764,7 @@ final class GateHookCliTest extends Test {
 				'MODE=1 cat src/A.hx',
 				'env MODE=1 cat src/A.hx',
 				"echo $(printf '%s' $(cat src/A.hx))"
-			]) deny(bash(root, command), 'hxq show', command);
+			]) deny(bash(root, command), 'apq show', command);
 			for (command in [
 				"echo -c 'cat src/A.hx'",
 				"find src -name '*.hx' -exec echo 'cat src/A.hx' {} +",
@@ -793,7 +794,7 @@ final class GateHookCliTest extends Test {
 			]) {
 				var nested: String = sample.body;
 				for (_ in 0...sample.enclosing) nested = ["echo $(", nested, ')'].join('');
-				deny(bash(root, nested), 'hxq show', 'nested viewer at the inspection limit for ${sample.body}');
+				deny(bash(root, nested), 'apq show', 'nested viewer at the inspection limit for ${sample.body}');
 				Assert.equals('', bash(root, ["echo $(", nested, ')'].join('')), 'viewer beyond the inspection limit for ${sample.body}');
 			}
 		});
@@ -810,7 +811,7 @@ final class GateHookCliTest extends Test {
 				'for choice in src/A.hx; do cat "$$unbound"; done',
 				'for ((i=0;i<1;i++)); do cat "$$file"; done < src/A.hx',
 				'echo src/A.hx | while read f; do cat "$$f"; done; echo $$(true)'
-			]) deny(bash(root, command), 'hxq show', command);
+			]) deny(bash(root, command), 'apq show', command);
 			for (command in [
 				"echo src/A.hx | while read f; do echo $f; done",
 				'echo src/A.hx | while read f; do cat fixture-docs/notes.md; done',
@@ -858,7 +859,7 @@ final class GateHookCliTest extends Test {
 			final fifo: String = Path.join([root, 'src/Pipe.hx']);
 			Assert.equals(0, Sys.command('mkfifo', [fifo]));
 			Assert.equals('', bash(root, 'cat src/Pipe.hx'));
-			deny(bash(root, 'cat src/A.hx'), 'hxq show', 'regular source in the same project');
+			deny(bash(root, 'cat src/A.hx'), 'apq show', 'regular source in the same project');
 		});
 		#else
 		Assert.pass();
@@ -886,6 +887,38 @@ final class GateHookCliTest extends Test {
 				payload.type
 			]);
 		}
+	}
+
+	/** Every text the gate can answer with names `apq`: a refusal naming the retired `hxq` would send the agent to a stub. */
+	@:pin('control')
+	@:killer('M-GATE-HOOK-RETIRED-NAME')
+	@:killer('M-GATE-HOOK-RETIRED-WARNING')
+	public function testEveryAnswerNamesApqAlone(): Void {
+		final retired: EReg = ~/\bhxq\b/;
+		withProject(root -> {
+			final answers: Array<String> = [
+				for (command in [
+					'grep foo src/A.hx',
+					'cat src/A.hx',
+					"find src -name '*.hx' -exec cat {} +",
+					'apq refs Foo src/A.hx | head',
+					'apq ast src/A.hx | tail',
+					'cat src/A.hx # HXQ_OK:prose',
+					'grep foo data/conf.json',
+					'cat src/A.hx # HXQ_OK',
+					'printf text > src/New.hx',
+					'apq new src/New.hx --raw - < fixture-docs/notes.md'
+				]) bash(root, command)
+			];
+			answers.push(respond(root, '', {}, 'SubagentStart'));
+			final distinct: Array<String> = [];
+			for (answer in answers) {
+				Assert.isTrue(answer.contains('apq '), answer);
+				Assert.isFalse(retired.match(answer), answer);
+				distinct.pushUnique(answer);
+			}
+			Assert.equals(answers.length, distinct.length, 'each call reaches a text of its own');
+		});
 	}
 
 	private static function withProject(run: String -> Void): Void {

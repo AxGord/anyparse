@@ -1,6 +1,6 @@
 name: task-lint-cleanup
 description: "Three-phase lint-debt cleanup: config policy + delete-subset
-  fixes, parallel hxq autofix development, parallel residual cleanup, verified
+  fixes, parallel apq autofix development, parallel residual cleanup, verified
   by full JS suite between phases"
 initial: phase0
 states:
@@ -9,11 +9,11 @@ states:
       Phase 0 — policy + free wins (sequential, main tree):
 
       1. Create test/apqlint.json disabling magic-number for the test/ scope
-      (walk-up config discovery makes it apply to test files only). Verify: `hxq
+      (walk-up config discovery makes it apply to test files only). Verify: `apq
       lint test/ --format json | jq length` drops by ~830.
 
       2. Apply the delete-subset autofix with WIDE scope (cross-file resolution
-      needs src/+test/ together — see feedback memory): run `hxq lint` --fix
+      needs src/+test/ together — see feedback memory): run `apq lint` --fix
       scoped per rule (unused-import first). Verify lint accepts multiple paths;
       if not, use project root as scope.
 
@@ -41,20 +41,20 @@ states:
   fix0:
     prompt: "Suite failed after phase 0. Diagnose from the output. Likely cause: a
       false-flagged import was removed (cross-file resolution) — restore via
-      `hxq add-import`. Fix, then transition verify0."
+      `apq add-import`. Fix, then transition verify0."
     transitions:
       verify0: verify0
       abort: failed
     max_visits: 3
   phase1:
     prompt: >-
-      Phase 1 — develop three hxq autofixes with PARALLEL agents (worktree
+      Phase 1 — develop three apq autofixes with PARALLEL agents (worktree
       isolation, model per user preference Opus/Sonnet, never Haiku). Spawn all
       three in ONE message, run_in_background. Each agent prompt must include:
       the analytical-subagent workflow preamble (task-delegation skill),
       verify-then-complete discipline, worktree rules (build BOTH binaries
-      inside the worktree: `haxe bin/apq-js.hxml` and `haxe test-js.hxml`; hxq
-      shim keys off git toplevel — CWD inside worktree), hxq-ops-only editing,
+      inside the worktree: `haxe bin/apq-js.hxml` and `haxe test-js.hxml`; apq
+      shim keys off git toplevel — CWD inside worktree), apq-ops-only editing,
       register new test classes in test/RunTests.hx (import + addCase via the
       two name-addressed ops recipe), run APQ_TEST-filtered tests then full JS
       suite in the worktree.
@@ -75,7 +75,7 @@ states:
 
       After all three complete: collect each worktree's `git diff`, apply
       sequentially to the main tree (RunTests.hx registration conflicts resolved
-      via hxq ops), rebuild both binaries in main. Then transition verify1.
+      via apq ops), rebuild both binaries in main. Then transition verify1.
     transitions:
       verify1: verify1
       abort: failed
@@ -105,7 +105,7 @@ states:
     max_visits: 4
   phase1_apply:
     prompt: "Apply the new autofixes mechanically over test/ (and src/ only if
-      findings exist there): `hxq lint test/ --fix --rule missing-visibility`,
+      findings exist there): `apq lint --lang haxe test/ --fix --rule missing-visibility`,
       then `--rule naming`, then `--rule explicit-type` — one rule at a time,
       `git diff --stat` spot-check between each, re-lint counts after each.
       Rebuild binaries if the fixes touched src/. Then transition verify2."
@@ -140,14 +140,14 @@ states:
     prompt: >-
       Phase 2 — residual cleanup with parallel batch agents:
 
-      1. Re-measure: `hxq lint src/ test/ --format json` → group remaining
+      1. Re-measure: `apq lint --lang haxe src/ test/ --format json` → group remaining
       warnings by file.
 
       2. Partition into batches (~8 files each, NO file in two batches). src/
       residual (magic-number 38 / complexity 26 irreducible floors) is OUT of
       scope unless trivially fixable.
 
-      3. Spawn parallel agents (worktree isolation, one per batch): fix via hxq
+      3. Spawn parallel agents (worktree isolation, one per batch): fix via apq
       ops only (patch/replace-node/set-modifier), judgment allowed (naming
       constants for real magic numbers, splitting complex fns), noqa only with
       justification. Each agent: APQ_TEST=<touched test classes> for the fast

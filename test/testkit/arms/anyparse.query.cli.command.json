@@ -1779,7 +1779,7 @@
 			"name": "M-GATE-HOOK-FAIL-OPEN",
 			"type": "anyparse.query.cli.command.GateHookCommand",
 			"method": "run",
-			"find": "CliIo.stderr('hxq-gate: ' + ~/[\\r\\n]+/g.replace(exception.message, ' ') + ' — the call passes as is\\n');",
+			"find": "CliIo.stderr('apq-gate: ' + ~/[\\r\\n]+/g.replace(exception.message, ' ') + ' — the call passes as is\\n');",
 			"replace": "",
 			"note": "The failing hook emits a diagnostic."
 		},
@@ -2046,6 +2046,15 @@
 			"find": "if (depth >= NESTING_LIMIT) return;",
 			"replace": "return;",
 			"note": "Selected find and xargs command bodies use the shell projection."
+		},
+		{
+			"name": "M-GATE-HOOK-RETIRED-NAME",
+			"type": "anyparse.query.cli.command.GateHookCommand",
+			"method": "SEARCH_REASON",
+			"kind": "FinalMember",
+			"find": "declared, read or written: `apq refs",
+			"replace": "declared, read or written: `hxq refs",
+			"note": "a refusal sends the agent to the retired hxq, a stub that runs no query"
 		}
 	]
 }
