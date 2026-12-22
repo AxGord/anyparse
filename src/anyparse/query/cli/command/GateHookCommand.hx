@@ -214,12 +214,12 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 
 	private static function available(root: String): Bool {
 		if ((Sys.getEnv('PATH') ?? '') == '' || !projectHasHx(root)) return false;
-		final proc: ProcessRun = runProbe('hxq', ['probe', 'class C{}'], Sys.getCwd(), true);
+		final proc: ProcessRun = runProbe('apq', ['probe', '--lang', 'haxe', 'class C{}'], Sys.getCwd(), true);
 		return proc.status == 0;
 	}
 
 	private static function skipParse(file: String): Bool {
-		final result: ProcessRun = runProbe('hxq', ['ast', file, '--depth', '0'], Sys.getCwd());
+		final result: ProcessRun = runProbe('apq', ['ast', '--lang-default', 'haxe', file, '--depth', '0'], Sys.getCwd());
 		final output: String = result.out + result.err;
 		return !output.startsWith('(') && !output.contains('(module') && ~/expected|parse error|Unexpected|skip-parse/.match(output);
 	}

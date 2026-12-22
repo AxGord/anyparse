@@ -549,7 +549,7 @@ final class GateHookCliTest extends Test {
 				CliFixture.always(() -> Sys.putEnv('PATH', oldPath), () -> {
 					Sys.putEnv('PATH', bin);
 					Assert.equals('', probe(root));
-					final executable: String = Path.join([bin, 'hxq']);
+					final executable: String = Path.join([bin, 'apq']);
 					final ownerExecutable: Int = 0x1C0;
 					File.saveContent(executable, '#!/bin/sh\nexit 0\n');
 					NodeFs.chmodSync(executable, ownerExecutable);

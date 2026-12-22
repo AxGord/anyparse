@@ -453,7 +453,9 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 	public static function schemaPlan(
 		repo: String, rendered: Array<String>, targets: Map<String, ArmTarget>, gen: String, workroot: String
 	): SchemaPlan {
-		final meta: Result = cmd('sh ${Path.join([repo, 'bin/hxq'])} meta @:build src tools/src --flat --limit 100000').at(gen).run();
+		final meta: Result = Command.of(LauncherEnv.haxeCall(repo, ['meta', '@:build', 'src', 'tools/src', '--flat', '--limit', '100000']))
+			.at(gen)
+			.run();
 		final built: Array<String> = builtFiles(meta.out);
 		final plan: SchemaPlan = { rows: [], names: [], candidates: [] };
 		for (name in rendered) {
@@ -775,10 +777,9 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 		final forced: Array<String> = [
 			for (name in job.names) if (targets[name]?.failure == null && cuts[name]?.match(Force(_, _, _, _)) == true) name
 		];
-		final hxq: String = Path.join([job.repo, 'bin/hxq']);
 		final shown: Array<Result> = Pool.of(cores).map(forced, name -> {
 			final t: Null<ArmTarget> = targets[name];
-			cmd('sh $hxq show ${t?.file ?? ''} --select ${t?.selector ?? ''} --full').at(gen);
+			Command.of(LauncherEnv.haxeCall(job.repo, ['show', t?.file ?? '', '--select', t?.selector ?? '', '--full'])).at(gen);
 		});
 		for (i => name in forced) {
 			final t: Null<ArmTarget> = targets[name];

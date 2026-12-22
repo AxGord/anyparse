@@ -32,7 +32,7 @@ typedef Suite = {
 
 }
 
-/** One CLI call of a suite: its program (`apq` or `hxq`) and arguments, its standard input, and the files it starts from. */
+/** One CLI call of a suite: its program (`apq`) and arguments, its standard input, and the files it starts from. */
 typedef Invocation = {
 
 	var name: String;
@@ -67,7 +67,7 @@ typedef Comparison = {
  * [--repo <tree>]` — a declared list of CLI invocations run on two engines, and only the invocations whose exit status,
  * standard output, standard error or written files differ printed, then one
  * count line. Each invocation runs in a fresh copy of its fixture files at the
- * same path on both sides, through the `bin/apq` / `bin/hxq` shim of the tree this tool sits in, so the engine is the only
+ * same path on both sides, through the `bin/apq` launcher of the tree this tool sits in, so the engine is the only
  * thing that differs. A base given as a commit is built by `dev base-engine`. `--one-process` runs each side's invocations in
  * `--threads` engine processes (`apq --batch`) when its engine has that entry, else one process each. Exits 1 when an invocation differs.
  */
@@ -90,11 +90,16 @@ typedef Comparison = {
 	/** How much of a differing line a report row quotes. */
 	private static inline final QUOTE_WIDTH: Int = 120;
 
-	/** The shims an invocation may name as its program: both run the engine `APQ_BIN` pins. */
-	private static final SHIMS: Array<String> = ['apq', 'hxq'];
+	/** The launcher an invocation names as its program: it runs the engine `APQ_BIN` pins and passes the argv on unchanged. */
+	private static final SHIM: String = 'apq';
 
 	private static final GIT_DIR: String = '.git';
 	private static final FIXTURE_DATE: String = '2020-01-01T00:00:00Z';
+
+	/** The engine argv a shim invocation `argv` runs: `bin/apq` passes everything after its own name on unchanged. */
+	public static inline function engineArgv(argv: Array<String>): Array<String> {
+		return argv.slice(1);
+	}
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -206,8 +211,8 @@ typedef Comparison = {
 		final files: Map<String, String> = filesOf(parsed.files);
 		final invocations: Array<Invocation> = [];
 		if (parsed.invocations != null) for (given in parsed.invocations) {
-			if (given.argv.length == 0 || !SHIMS.contains(given.argv[0]))
-				throw new UsageError('invocation ${given.name} of $file runs `${given.argv.join(' ')}`, not `apq|hxq …`');
+			if (given.argv.length == 0 || given.argv[0] != SHIM)
+				throw new UsageError('invocation ${given.name} of $file runs `${given.argv.join(' ')}`, not `$SHIM …`');
 			final commits: Array<Map<String, String>> = (given.commits ?? []).map(filesOf);
 			invocations.push({
 				name: given.name,
@@ -272,16 +277,6 @@ typedef Comparison = {
 	}
 
 	/**
-	 * The engine argv a shim invocation `argv` runs: what the tree's `bin/hxq` puts after the command (its `set -- "$cmd" …
-	 * "$@"` line, the Haxe default grammar), and what `bin/apq` passes on unchanged.
-	 */
-	public static function engineArgv(shimTree: String, argv: Array<String>): Array<String> {
-		final rest: Array<String> = argv.slice(1);
-		return argv[0] == 'hxq' && rest.length > 0
-			? [rest[0]].concat(shimWords(shimTree, 'hxq', ~/set -- "\$cmd" ([^"]*)"\$@"/)).concat(rest.slice(1)) : rest;
-	}
-
-	/**
 	 * The flags `node` runs the engine with: what the tree's `bin/apq` answers to `--node-flags`, so a batch
 	 * process runs as a call through the shim does, `APQ_NODE_FLAGS` included. A shim that cannot answer is a failure.
 	 */
@@ -306,15 +301,6 @@ typedef Comparison = {
 		return probe.err.startsWith('usage: apq ${BatchRun.FLAG} ');
 	}
 
-	/**
-	 * The words the first group of `row` captures in the shim `bin/<shim>` of `shimTree`; a shim with no such line is a failure.
-	 */
-	private static function shimWords(shimTree: String, shim: String, row: EReg): Array<String> {
-		final file: String = Path.join([shimTree, 'bin', shim]);
-		if (!row.match(File.getContent(file))) throw new Exception('$file has no line matching ${row}');
-		return row.matched(1).split(' ').filter(word -> word != '');
-	}
-
 	/** `apq <command> --help` for every command the engine `engine` lists, each over `files`. */
 	private static function helpInvocations(shimTree: String, engine: String, files: Map<String, String>): Array<Invocation> {
 		final help: Result = shim(shimTree, engine, ['apq', '--help']).at(shimTree).run();
@@ -329,7 +315,7 @@ typedef Comparison = {
 		});
 	}
 
-	/** `argv` (`apq|hxq <command> …`) run by the shim of `shimTree` on `engine`, the code cache off on both sides alike. */
+	/** `argv` (`apq <command> …`) run by the shim of `shimTree` on `engine`, the code cache off on both sides alike. */
 	private static function shim(shimTree: String, engine: String, argv: Array<String>): Command {
 		return Command.of(['sh', Path.join([shimTree, 'bin', argv[0]])].concat(argv.slice(1)))
 			.env('APQ_BIN', engine)
@@ -393,7 +379,7 @@ typedef Comparison = {
 		}
 		final commands: Array<Command> = [ for (s => share in shares) {
 			final calls: BatchCalls = {
-				calls: share.map(i -> { argv: engineArgv(shimTree, invocations[i].argv), cwd: dirs[i], stdin: invocations[i].stdin })
+				calls: share.map(i -> { argv: engineArgv(invocations[i].argv), cwd: dirs[i], stdin: invocations[i].stdin })
 			};
 			final callsFile: String = work.file('batch-$s.json');
 			File.saveContent(callsFile, BatchCallsWriter.write(calls, JsonFormat.instance.compactWriteOptions));

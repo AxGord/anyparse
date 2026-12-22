@@ -173,7 +173,9 @@ import sys.io.File;
 		});
 	}
 
-	/** A tree whose `bin/hxq` is the stand-in engine. */
+	/**
+	 * A tree whose `bin/apq` is the stand-in engine.
+	 */
 	private static inline function standIn(tree: String): String {
 		return LintStandIn.engine(tree, STUB);
 	}

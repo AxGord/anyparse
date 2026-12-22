@@ -127,7 +127,7 @@ using StringTools;
 
 	public static function lintWarn(argv: Array<String>): Int {
 		final repo: String = Repo.resolve(new Args(argv).option('--repo'));
-		final found: Null<String> = hookOf(argv, 'APQ_LINT_WARN_HOOK', 'tools/hooks/hxq-lint-warn.sh');
+		final found: Null<String> = hookOf(argv, 'APQ_LINT_WARN_HOOK', 'tools/hooks/apq-lint-warn.sh');
 		if (found == null) return NO_HOOK;
 		final hook: String = found;
 		final matrix: Matrix = new Matrix(LINT_WARN_WIDTH);

@@ -137,10 +137,10 @@ using StringTools;
 	}
 
 	private function astCommand(file: String): Command {
-		return cmd('hxq ast $file --json').at(_root);
+		return cmd('apq ast $file --json').at(_root);
 	}
 
-	/** Keep the `hxq ast --json` output `result` of `file`, and cache it when a cache is kept. */
+	/** Keep the `apq ast --json` output `result` of `file`, and cache it when a cache is kept. */
 	private function store(file: String, result: Result): Void {
 		final parsed: Null<AstDumpJson> = try AstDumpJsonParser.parse(result.out) catch (exception: Exception) null;
 		if (parsed == null)

@@ -699,24 +699,24 @@ states:
       git add -A; before=$(git write-tree)
       files=$( { git diff --name-only --cached "$base" -- '*.hx'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
       if [ -n "$files" ]; then
-        hxq fmt $files --write --lang haxe > "$logs/fmt-1.txt" 2>&1 || { echo "fmt failed:"; tail -15 "$logs/fmt-1.txt"; exit 3; }
+        apq fmt $files --write --lang haxe > "$logs/fmt-1.txt" 2>&1 || { echo "fmt failed:"; tail -15 "$logs/fmt-1.txt"; exit 3; }
         # A file whose change against the base is layout only (a format sweep the line asked for) is not the slice's code:
-        # no autofix on it. `hxq changed` runs without paths (a long path list answers 0 files).
-        hxq changed "$base" > "$logs/changed.txt" 2>&1 || : > "$logs/changed.txt"
+        # no autofix on it. `apq changed` runs without paths (a long path list answers 0 files).
+        apq changed --lang-default haxe "$base" > "$logs/changed.txt" 2>&1 || : > "$logs/changed.txt"
         awk '$1=="M" && $NF=="layout" {print $2}' "$logs/changed.txt" > "$logs/layout.txt"
         own=$(printf '%s\n' $files | grep -vxF -f "$logs/layout.txt")
         echo "commit: $(printf '%s\n' $files | wc -l | tr -d ' ') file(s), $(wc -l < "$logs/layout.txt" | tr -d ' ') layout-only left to the writer" > "$logs/own.txt"
         # The safe autofix touches only the lines the slice changed against the base (a standing finding on an untouched
         # member stays: LINT-FIX-CHANGED-LINES); an engine older than the flag fixes whole files as before.
-        narrow=""; hxq lint --help 2>&1 | grep -q -- '--changed-since' && narrow="--changed-since $base"
-        frc=0; [ -z "$own" ] || { hxq lint $own --fix --no-oracle $narrow > "$logs/fix.txt" 2>&1; frc=$?; }
+        narrow=""; apq lint --help 2>&1 | grep -q -- '--changed-since' && narrow="--changed-since $base"
+        frc=0; [ -z "$own" ] || { apq lint --lang-default haxe $own --fix --no-oracle $narrow > "$logs/fix.txt" 2>&1; frc=$?; }
         [ "$frc" -ne 3 ] || { echo "refused: lint --fix left findings on lines its own writes changed (exit 3, EXIT_RESIDUE) — fix each by hand, then commit again:"; tail -15 "$logs/fix.txt"; exit 3; }
         [ "$frc" -le 1 ] || { echo "lint --fix failed (exit $frc):"; tail -15 "$logs/fix.txt"; exit 3; }
         # A RiskyFix stays report-only under --no-oracle, and the gate's lint row refuses it: the oracle run only when one is there.
-        if [ -n "$own" ] && hxq lint $own --rule redundant-import --no-oracle 2>&1 | grep -q '(redundant-import)$'; then
-          hxq lint $own --rule redundant-import --fix $narrow > "$logs/fix-imports.txt" 2>&1
+        if [ -n "$own" ] && apq lint --lang-default haxe $own --rule redundant-import --no-oracle 2>&1 | grep -q '(redundant-import)$'; then
+          apq lint --lang-default haxe $own --rule redundant-import --fix $narrow > "$logs/fix-imports.txt" 2>&1
         fi
-        hxq fmt $files --write --lang haxe > "$logs/fmt-2.txt" 2>&1 || { echo "fmt failed:"; tail -15 "$logs/fmt-2.txt"; exit 3; }
+        apq fmt $files --write --lang haxe > "$logs/fmt-2.txt" 2>&1 || { echo "fmt failed:"; tail -15 "$logs/fmt-2.txt"; exit 3; }
         if [ -n "$LINT_REFUSE" ] && [ -n "$own" ]; then
           # The gate's own lint row, alone and without the oracle (dev lint-new): findings new against the base by its
           # rename-aware multiset, info included — a finding the base already held is never refused here.
@@ -740,8 +740,8 @@ states:
         git diff --stat "$before" "$after" | tail -25
         grep -E '^[0-9]+ edit|fixed|applied' "$logs/fix.txt" | head -5
       else echo "--- fmt and the safe autofixes changed nothing"; fi
-      echo "--- the slice by meaning (hxq changed; full: $logs/changed.txt)"
-      hxq changed "$base..HEAD" > "$logs/changed.txt" 2>&1
+      echo "--- the slice by meaning (apq changed; full: $logs/changed.txt)"
+      apq changed --lang-default haxe "$base..HEAD" > "$logs/changed.txt" 2>&1
       awk -f "$WF_PROJECT_ROOT/.claude/workflows/lib/changed-compact.awk" "$logs/changed.txt" | head -80
     env:
       COMMIT_MESSAGE: "{{context.commit_message}}"

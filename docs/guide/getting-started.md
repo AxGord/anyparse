@@ -12,14 +12,15 @@ cd anyparse
 haxe bin/apq-js.hxml          # builds bin/apq.js — the query/refactor CLI
 ```
 
-`bin/hxq` is a thin launcher that runs `apq` with the Haxe grammar preselected. Put it
-on your `PATH` for a global `hxq`:
+`bin/apq` is the launcher of the engine. Put it on your `PATH` for a global `apq`:
 
 ```sh
-ln -s "$PWD/bin/hxq" ~/.local/bin/hxq
+ln -s "$PWD/bin/apq" ~/.local/bin/apq
 ```
 
-After that, `hxq <cmd> …` == `node bin/apq.js <cmd> --lang haxe …`. The launcher
+After that, `apq <cmd> …` runs `bin/apq.js`; a `.hx` argument picks the Haxe grammar, and
+`--lang haxe` names it where no argument does. (`bin/hxq`, the old Haxe preset, is being
+retired in favour of `apq`.) The launcher
 auto-rebuilds the shared `bin/apq.js` when `src/` changes, but only when run from inside this
 repository's main tree; from any other directory a stale engine runs with a one-line warning
 (rebuild with `haxe bin/apq-js.hxml` or pin `APQ_BIN`). `APQ_SHARED_REBUILD=0` disables the

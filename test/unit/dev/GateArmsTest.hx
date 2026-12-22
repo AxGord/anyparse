@@ -49,7 +49,8 @@ using StringTools;
 	 * Stands in for `hxq`, which the row runs from the tree: every call is logged, `changed` answers `knobs/changed`, the two graph
 	 * calls answer `knobs/diff` and `knobs/focus`, or fail when `knobs/fail-diff` or `knobs/fail-focus` is there.
 	 */
-	private static final FAKE_HXQ: String = 'echo "$$*" >> hxq.log\n[ "$$1" = changed ] && { cat knobs/changed 2>/dev/null; exit 0; }\n'
+	private static final FAKE_HXQ: String = LintStandIn.HAXE_DEFAULT_DROPPED
+		+ 'echo "$$*" >> hxq.log\n[ "$$1" = changed ] && { cat knobs/changed 2>/dev/null; exit 0; }\n'
 		+ '[ "$$1" = graph ] || exit 0\nif [ "$$2" = --diff ]; then k=diff; else k=focus; fi\n'
 		+ '[ -e knobs/fail-$$k ] && exit 1\ncat knobs/$$k 2>/dev/null || echo \'{"nodes": [], "edges": []}\'\n';
 
@@ -748,7 +749,7 @@ using StringTools;
 			);
 			File.saveContent(Path.join([tree, 'bin/dev.js']), FAKE_DEV);
 			File.saveContent(Path.join([tree, 'bin/test.js']), '');
-			File.saveContent(Path.join([tree, 'bin/hxq']), FAKE_HXQ);
+			File.saveContent(Path.join([tree, 'bin/apq']), FAKE_HXQ);
 			File.saveContent(Path.join([tree, 'src/pkg/A.hx']), 'base');
 			File.saveContent(Path.join([tree, ArmRegistry.DIRECTORY, 'pkg.json']), registry(BASE_ARMS));
 			final git: Array<String> = ['-c', 'user.name=t', '-c', 'user.email=t@t'];

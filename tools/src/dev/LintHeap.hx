@@ -29,7 +29,9 @@ enum HeapVerdict {
 	/** The share of the budget above which a peak is a warning. */
 	public static inline final WARN_SHARE: Float = 0.7;
 
-	/** The environment variable the `hxq` shim reads its node flags from (`node_flags` in `bin/apq`). */
+	/**
+	 * The environment variable the launcher reads its node flags from (`node_flags` in `bin/apq`).
+	 */
 	public static final NODE_FLAGS_VAR: String = 'APQ_NODE_FLAGS';
 
 	/** The node flags the shim gives a run naming none (`node_flags` in `bin/apq`): node's own old space, a user's run's limit. */

@@ -35,7 +35,7 @@ typedef Scratch = {
 		'fs.appendFileSync(process.env.LINT_NEW_ARGS, a.join(" ") + "\\n");',
 		'if (a[0] === "lint") {',
 		'  const out = [];',
-		'  for (const f of a.slice(1).filter(x => !x.startsWith("--") && x !== "json")) {',
+		'  for (const f of a.slice(1).filter(x => !x.startsWith("--") && x !== "json" && x !== "haxe")) {',
 		'    fs.readFileSync(f, "utf8").split("\\n").forEach((l, i) => {',
 		'      const m = /FIXME (.*)/.exec(l);',
 		'      if (m) out.push({ file: f, line: i + 1, col: 1, severity: "info", rule: "fake", message: "fixme " + m[1] });',
@@ -160,7 +160,7 @@ typedef Scratch = {
 		File.saveContent(Path.join([tree, 'tools/dev.hxml']), '');
 		for (hxml in ['bin/apq-js-common.hxml', 'bin/apq-js.hxml']) File.saveContent(Path.join([tree, hxml]), '');
 		File.saveContent(Path.join([tree, 'src/A.hx']), MODULE);
-		File.saveContent(Path.join([tree, 'bin/hxq']), 'LINT_NEW_ARGS=$argsLog exec node $fake "$$@"\n');
+		File.saveContent(Path.join([tree, 'bin/apq']), 'LINT_NEW_ARGS=$argsLog exec node $fake "$$@"\n');
 		cmd('git init -q -b main').at(tree).check();
 		cmd('git add -A').at(tree).check();
 		cmd('git -c user.name=t -c user.email=t@t commit -q -m base').at(tree).check();

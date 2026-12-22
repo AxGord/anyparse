@@ -17,15 +17,10 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 @:nullSafety(Strict) final class Dev {
 
 	/**
-	 * The knobs `dev` reads (`RetiredEnv`): a retired `HXQ_` spelling of one, still set, stops every subcommand.
+	 * The knobs `dev` reads (`RetiredEnv`), the engine pin it hands the launchers it runs included: a retired `HXQ_` spelling of
+	 * one, still set, stops every subcommand.
 	 */
-	public static final RETIRED_KNOBS: Array<String> = ['GATE_HOOK', 'LINT_WARN_HOOK'];
-
-	/**
-	 * The engine pin, whose retired `HXQ_` spelling warns and is still taken when the `APQ_` one is unset: the tools of
-	 * a tree from before the rename set it on every command they run in a tree they drive, this one's included.
-	 */
-	public static final RETIRED_PINS: Array<String> = ['BIN'];
+	public static final RETIRED_KNOBS: Array<String> = ['GATE_HOOK', 'LINT_WARN_HOOK', 'BIN'];
 
 	/** Each subcommand with its entry and its usage line, in the order `--help` lists them. */
 	private static final COMMANDS: Array<Subcommand> = [
@@ -102,7 +97,6 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 			Sys.stderr().writeString('dev: $retired\n');
 			return 2;
 		}
-		for (warning in RetiredEnv.handOver(RETIRED_PINS, Sys.getEnv, Sys.putEnv)) Sys.stderr().writeString('dev: warning: $warning\n');
 		final name: Null<String> = argv[0];
 		if (name == null || name == '--help' || name == '-h') {
 			Sys.println(usage());

@@ -80,12 +80,14 @@ using StringTools;
 		Assert.isTrue(PostLand.runVerdict(Passed, Skipped('no src')).match(Skipped(_)));
 	}
 
-	/** A tree whose `bin/hxq` runs `script` for the lint. */
+	/**
+	 * A tree whose `bin/apq` runs `script` for the lint.
+	 */
 	public static function tree(dir: TempDir, script: String): String {
 		final root: String = dir.file('tree');
 		sys.FileSystem.createDirectory(root);
 		sys.FileSystem.createDirectory('$root/bin');
-		File.saveContent('$root/bin/hxq', '$script\n');
+		File.saveContent('$root/bin/apq', '$script\n');
 		return root;
 	}
 

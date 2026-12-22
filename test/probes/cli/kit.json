@@ -85,8 +85,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --depth 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--depth",
 				"1"
@@ -120,8 +122,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --select FnMember:bump --source",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -156,8 +160,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --json --depth 0",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--json",
 				"--depth",
@@ -193,8 +199,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --select FnMember --min-children 2",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember",
@@ -231,8 +239,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --at 16:3 --depth 0",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--at",
 				"16:3",
@@ -268,8 +278,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --count --select FnMember",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--count",
 				"--select",
@@ -302,8 +314,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --writer-output",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--writer-output"
 			],
@@ -334,8 +348,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --type-refs",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type-refs"
 			],
@@ -368,8 +384,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --spans --depth 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--spans",
 				"--depth",
@@ -402,8 +420,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --limit",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--limit"
 			],
@@ -435,8 +455,10 @@
 		{
 			"name": "hxq probe class C { function f() { return 1; } } --depth 2",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"class C { function f() { return 1; } }",
 				"--depth",
 				"2"
@@ -468,8 +490,10 @@
 		{
 			"name": "hxq probe --count class C {}",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"--count",
 				"class C {}"
 			],
@@ -500,8 +524,10 @@
 		{
 			"name": "hxq probe class C {} --writer-probe",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"class C {}",
 				"--writer-probe"
 			],
@@ -534,8 +560,10 @@
 		{
 			"name": "hxq probe class C {} --select ClassDecl --json",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"class C {}",
 				"--select",
 				"ClassDecl",
@@ -568,8 +596,10 @@
 		{
 			"name": "hxq probe class C {} --writer-output",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"class C {}",
 				"--writer-output"
 			],
@@ -599,8 +629,10 @@
 		{
 			"name": "hxq probe --i;",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"--i;"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -630,8 +662,10 @@
 		{
 			"name": "hxq probe a b",
 			"argv": [
-				"hxq",
+				"apq",
 				"probe",
+				"--lang-default",
+				"haxe",
 				"a",
 				"b"
 			],
@@ -662,8 +696,10 @@
 		{
 			"name": "hxq search trace($x) pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"trace($x)",
 				"pkg"
 			],
@@ -697,8 +733,10 @@
 		{
 			"name": "hxq search trace($x) pkg --flat --limit 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"trace($x)",
 				"pkg",
 				"--flat",
@@ -734,8 +772,10 @@
 		{
 			"name": "hxq search --kind CallExpr trace($x) pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"--kind",
 				"CallExpr",
 				"trace($x)",
@@ -769,8 +809,10 @@
 		{
 			"name": "hxq search -- --$x pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"--",
 				"--$x",
 				"pkg"
@@ -803,8 +845,10 @@
 		{
 			"name": "hxq search --json trace($x) pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"--json",
 				"trace($x)",
 				"pkg/Foo.hx"
@@ -836,8 +880,10 @@
 		{
 			"name": "hxq refs count pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"pkg"
 			],
@@ -869,8 +915,10 @@
 		{
 			"name": "hxq refs count pkg --decls",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"pkg",
 				"--decls"
@@ -905,8 +953,10 @@
 		{
 			"name": "hxq refs count bump -- pkg --flat",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"bump",
 				"--",
@@ -943,8 +993,10 @@
 		{
 			"name": "hxq refs count pkg --limit 1 --json",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"pkg",
 				"--limit",
@@ -982,8 +1034,10 @@
 		{
 			"name": "hxq refs count pkg --reads --writes --doc --source",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"pkg",
 				"--reads",
@@ -1019,8 +1073,10 @@
 		{
 			"name": "hxq refs count pkg --limit",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"pkg",
 				"--limit"
@@ -1054,8 +1110,10 @@
 		{
 			"name": "hxq refs count pkg --limit x",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"count",
 				"pkg",
 				"--limit",
@@ -1088,8 +1146,10 @@
 		{
 			"name": "hxq uses StringMap pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"uses",
+				"--lang-default",
+				"haxe",
 				"StringMap",
 				"pkg"
 			],
@@ -1123,8 +1183,10 @@
 		{
 			"name": "hxq uses Foo pkg --flat --limit 2",
 			"argv": [
-				"hxq",
+				"apq",
 				"uses",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg",
 				"--flat",
@@ -1159,8 +1221,10 @@
 		{
 			"name": "hxq uses Foo pkg --json",
 			"argv": [
-				"hxq",
+				"apq",
 				"uses",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg",
 				"--json"
@@ -1192,8 +1256,10 @@
 		{
 			"name": "hxq meta @:keep pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"meta",
+				"--lang-default",
+				"haxe",
 				"@:keep",
 				"pkg"
 			],
@@ -1227,8 +1293,10 @@
 		{
 			"name": "hxq meta @:keep pkg --on ClassDecl --flat",
 			"argv": [
-				"hxq",
+				"apq",
 				"meta",
+				"--lang-default",
+				"haxe",
 				"@:keep",
 				"pkg",
 				"--on",
@@ -1265,8 +1333,10 @@
 		{
 			"name": "hxq meta @:keep pkg --json --limit 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"meta",
+				"--lang-default",
+				"haxe",
 				"@:keep",
 				"pkg",
 				"--json",
@@ -1300,8 +1370,10 @@
 		{
 			"name": "hxq blast Foo pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"blast",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg"
 			],
@@ -1335,8 +1407,10 @@
 		{
 			"name": "hxq blast Foo pkg --flat --limit 3",
 			"argv": [
-				"hxq",
+				"apq",
 				"blast",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg",
 				"--flat",
@@ -1370,8 +1444,10 @@
 		{
 			"name": "hxq lit bump pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"bump",
 				"pkg"
 			],
@@ -1404,8 +1480,10 @@
 		{
 			"name": "hxq lit bump pkg --exact --flat",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"bump",
 				"pkg",
 				"--exact",
@@ -1442,8 +1520,10 @@
 		{
 			"name": "hxq lit k pkg --kind Literal --limit 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"k",
 				"pkg",
 				"--kind",
@@ -1481,8 +1561,10 @@
 		{
 			"name": "hxq lit a b -- pkg --any-kind",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"a",
 				"b",
 				"--",
@@ -1517,8 +1599,10 @@
 		{
 			"name": "hxq lit debug pkg --include-directives",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg",
 				"--include-directives"
@@ -1551,8 +1635,10 @@
 		{
 			"name": "hxq lit fixture pkg --include-comments",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"fixture",
 				"pkg",
 				"--include-comments"
@@ -1584,8 +1670,10 @@
 		{
 			"name": "hxq mentions bump pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"mentions",
+				"--lang-default",
+				"haxe",
 				"bump",
 				"pkg"
 			],
@@ -1621,8 +1709,10 @@
 		{
 			"name": "hxq mentions bump count -- pkg --flat --limit 1000",
 			"argv": [
-				"hxq",
+				"apq",
 				"mentions",
+				"--lang-default",
+				"haxe",
 				"bump",
 				"count",
 				"--",
@@ -1658,8 +1748,10 @@
 		{
 			"name": "hxq cases _ pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"cases",
+				"--lang-default",
+				"haxe",
 				"_",
 				"pkg"
 			],
@@ -1693,8 +1785,10 @@
 		{
 			"name": "hxq cases _ pkg --flat --limit 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"cases",
+				"--lang-default",
+				"haxe",
 				"_",
 				"pkg",
 				"--flat",
@@ -1728,8 +1822,10 @@
 		{
 			"name": "hxq cond debug pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"cond",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg"
 			],
@@ -1764,8 +1860,10 @@
 		{
 			"name": "hxq cond debug pkg --limit 1 --max-body 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"cond",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg",
 				"--limit",
@@ -1800,8 +1898,10 @@
 		{
 			"name": "hxq cond sys cond/Br.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"cond",
+				"--lang-default",
+				"haxe",
 				"sys",
 				"cond/Br.hx"
 			],
@@ -1832,8 +1932,10 @@
 		{
 			"name": "hxq callees Foo.bump pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"callees",
+				"--lang-default",
+				"haxe",
 				"Foo.bump",
 				"pkg"
 			],
@@ -1866,8 +1968,10 @@
 		{
 			"name": "hxq callers Foo.helper pkg --depth 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"callers",
+				"--lang-default",
+				"haxe",
 				"Foo.helper",
 				"pkg",
 				"--depth",
@@ -1903,8 +2007,10 @@
 		{
 			"name": "hxq reach --from Bar.run --to Foo.helper pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"reach",
+				"--lang-default",
+				"haxe",
 				"--from",
 				"Bar.run",
 				"--to",
@@ -1938,8 +2044,10 @@
 		{
 			"name": "hxq clusters Foo pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"clusters",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg"
 			],
@@ -1969,8 +2077,10 @@
 		{
 			"name": "hxq graph pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"pkg"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -2001,8 +2111,10 @@
 		{
 			"name": "hxq graph pkg --by type",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"pkg",
 				"--by",
 				"type"
@@ -2035,8 +2147,10 @@
 		{
 			"name": "hxq graph pkg --format mermaid",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"pkg",
 				"--format",
 				"mermaid"
@@ -2067,8 +2181,10 @@
 		{
 			"name": "hxq symbols pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"symbols",
+				"--lang-default",
+				"haxe",
 				"pkg"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -2099,8 +2215,10 @@
 		{
 			"name": "hxq symbols pkg --kind ClassDecl",
 			"argv": [
-				"hxq",
+				"apq",
 				"symbols",
+				"--lang-default",
+				"haxe",
 				"pkg",
 				"--kind",
 				"ClassDecl"
@@ -2132,8 +2250,10 @@
 		{
 			"name": "hxq importers haxe.ds.StringMap pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"importers",
+				"--lang-default",
+				"haxe",
 				"haxe.ds.StringMap",
 				"pkg"
 			],
@@ -2164,8 +2284,10 @@
 		{
 			"name": "hxq declares Foo pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"declares",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg"
 			],
@@ -2196,8 +2318,10 @@
 		{
 			"name": "hxq diff pkg/Foo.hx pkg/Bar.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"diff",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"pkg/Bar.hx"
 			],
@@ -2228,8 +2352,10 @@
 		{
 			"name": "hxq changed HEAD pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"changed",
+				"--lang-default",
+				"haxe",
 				"HEAD",
 				"pkg"
 			],
@@ -2260,8 +2386,10 @@
 		{
 			"name": "hxq strip pkg/Foo.hx trace",
 			"argv": [
-				"hxq",
+				"apq",
 				"strip",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"trace"
 			],
@@ -2293,8 +2421,10 @@
 		{
 			"name": "hxq source pkg/Foo.hx --range 3:6",
 			"argv": [
-				"hxq",
+				"apq",
 				"source",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--range",
 				"3:6"
@@ -2327,8 +2457,10 @@
 		{
 			"name": "hxq source pkg/Foo.hx --select FnMember:helper",
 			"argv": [
-				"hxq",
+				"apq",
 				"source",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper"
@@ -2362,8 +2494,10 @@
 		{
 			"name": "hxq source pkg/Foo.hx -n --range 1:2",
 			"argv": [
-				"hxq",
+				"apq",
 				"source",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"-n",
 				"--range",
@@ -2398,8 +2532,10 @@
 		{
 			"name": "hxq show pkg/Foo.hx --range 1:3 --number",
 			"argv": [
-				"hxq",
+				"apq",
 				"show",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--range",
 				"1:3",
@@ -2432,8 +2568,10 @@
 		{
 			"name": "hxq get data.json a.0",
 			"argv": [
-				"hxq",
+				"apq",
 				"get",
+				"--lang-default",
+				"haxe",
 				"data.json",
 				"a.0"
 			],
@@ -2465,8 +2603,10 @@
 		{
 			"name": "hxq get data.json --select Member:a",
 			"argv": [
-				"hxq",
+				"apq",
 				"get",
+				"--lang-default",
+				"haxe",
 				"data.json",
 				"--select",
 				"Member:a"
@@ -2498,8 +2638,10 @@
 		{
 			"name": "hxq get - a",
 			"argv": [
-				"hxq",
+				"apq",
 				"get",
+				"--lang-default",
+				"haxe",
 				"-",
 				"a"
 			],
@@ -2529,8 +2671,10 @@
 		{
 			"name": "hxq fmt pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -2561,8 +2705,10 @@
 		{
 			"name": "hxq fmt --list pkg/Foo.hx data.json",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--list",
 				"pkg/Foo.hx",
 				"data.json"
@@ -2594,8 +2740,10 @@
 		{
 			"name": "hxq fmt pkg/Foo.hx -l",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"-l"
 			],
@@ -2626,8 +2774,10 @@
 		{
 			"name": "hxq fmt -l pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"-l",
 				"pkg/Foo.hx"
 			],
@@ -2658,8 +2808,10 @@
 		{
 			"name": "hxq fmt --verify pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--verify",
 				"pkg/Foo.hx"
 			],
@@ -2691,8 +2843,10 @@
 		{
 			"name": "hxq fmt --one-pass --list pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--one-pass",
 				"--list",
 				"pkg"
@@ -2725,8 +2879,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle --flat",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"--flat"
@@ -2762,8 +2918,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle --rule unused-import --format json",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"--rule",
@@ -2800,8 +2958,10 @@
 			"outShape": "^[a-z][a-z0-9-]* +\\S",
 			"outMinLines": 200,
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"--list-rules"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -2834,8 +2994,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle --all --flat --full",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"--all",
@@ -2871,8 +3033,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle --range 15:20",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"--range",
@@ -2906,8 +3070,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle --baseline",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"--baseline"
@@ -2940,8 +3106,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle --summary",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"--summary"
@@ -2975,8 +3143,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --no-oracle -a --flat",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--no-oracle",
 				"-a",
@@ -3011,8 +3181,10 @@
 		{
 			"name": "hxq lint-diff --old data.json --new data.json",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint-diff",
+				"--lang-default",
+				"haxe",
 				"--old",
 				"data.json",
 				"--new",
@@ -3044,8 +3216,10 @@
 		{
 			"name": "hxq self-status pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"self-status",
+				"--lang-default",
+				"haxe",
 				"pkg"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -3075,8 +3249,10 @@
 		{
 			"name": "hxq resolve-define debug pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg/Foo.hx"
 			],
@@ -3108,8 +3284,10 @@
 		{
 			"name": "hxq resolve-define debug pkg/Foo.hx --undefined",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg/Foo.hx",
 				"--undefined"
@@ -3142,8 +3320,10 @@
 		{
 			"name": "hxq resolve-define debug pkg/Foo.hx -l",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg/Foo.hx",
 				"-l"
@@ -3176,8 +3356,10 @@
 		{
 			"name": "hxq comment-rewrite fixture sample pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"fixture",
 				"sample",
 				"pkg/Foo.hx"
@@ -3211,8 +3393,10 @@
 		{
 			"name": "hxq comment-rewrite fix(ture) x pkg/Foo.hx --regex",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"fix(ture)",
 				"x",
 				"pkg/Foo.hx",
@@ -3247,8 +3431,10 @@
 		{
 			"name": "hxq comment-rewrite fixture x pkg/Foo.hx -l",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"fixture",
 				"x",
 				"pkg/Foo.hx",
@@ -3283,8 +3469,10 @@
 		{
 			"name": "hxq rename pkg/Foo.hx --select VarMember:count total",
 			"argv": [
-				"hxq",
+				"apq",
 				"rename",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"VarMember:count",
@@ -3318,8 +3506,10 @@
 		{
 			"name": "hxq rename pkg/Foo.hx 10:6 total",
 			"argv": [
-				"hxq",
+				"apq",
 				"rename",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"10:6",
 				"total"
@@ -3352,8 +3542,10 @@
 		{
 			"name": "hxq inline pkg/Foo.hx --select FinalMember:LIMIT",
 			"argv": [
-				"hxq",
+				"apq",
 				"inline",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FinalMember:LIMIT"
@@ -3386,8 +3578,10 @@
 		{
 			"name": "hxq inline-method pkg/Foo.hx --select FnMember:helper",
 			"argv": [
-				"hxq",
+				"apq",
 				"inline-method",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper"
@@ -3420,8 +3614,10 @@
 		{
 			"name": "hxq extract-var pkg/Foo.hx 17:3 v",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-var",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"17:3",
 				"v"
@@ -3458,8 +3654,10 @@
 		{
 			"name": "hxq extract-constant pkg/Foo.hx --type Foo --name K --literal 'k'",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type",
 				"Foo",
@@ -3498,8 +3696,10 @@
 		{
 			"name": "hxq extract-constant pkg/Foo.hx --select Literal:'k' --name K",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"Literal:'k'",
@@ -3538,8 +3738,10 @@
 		{
 			"name": "hxq extract-constant pkg/Foo.hx --match 'k' --name K --to Foo",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--match",
 				"'k'",
@@ -3578,8 +3780,10 @@
 		{
 			"name": "hxq extract-method pkg/Foo.hx --range 16:17 --name f2",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-method",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--range",
 				"16:17",
@@ -3615,8 +3819,10 @@
 		{
 			"name": "hxq add-param pkg/Foo.hx --select FnMember:helper y: Int = 0",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-param",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -3651,8 +3857,10 @@
 		{
 			"name": "hxq change-sig pkg/Foo.hx --select FnMember:bump 1,0",
 			"argv": [
-				"hxq",
+				"apq",
 				"change-sig",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -3687,8 +3895,10 @@
 		{
 			"name": "hxq remove-param pkg/Foo.hx --select FnMember:bump label",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-param",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -3723,8 +3933,10 @@
 		{
 			"name": "hxq add-member pkg/Foo.hx --type Foo var extra: Int = 0;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type",
 				"Foo",
@@ -3757,8 +3969,10 @@
 		{
 			"name": "hxq add-import pkg/Foo.hx haxe.ds.IntMap",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-import",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"haxe.ds.IntMap"
 			],
@@ -3791,8 +4005,10 @@
 		{
 			"name": "hxq add-meta pkg/Foo.hx --select FnMember:bump @:noCompletion",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-meta",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -3827,8 +4043,10 @@
 		{
 			"name": "hxq add-meta pkg/Foo.hx --at 15 @:noCompletion",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-meta",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--at",
 				"15",
@@ -3863,8 +4081,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after 17 count++;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after",
 				"17",
@@ -3900,8 +4120,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after --select ExprStmt count++;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after",
 				"--select",
@@ -3937,8 +4159,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --before 17:3 count++;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--before",
 				"17:3",
@@ -3974,8 +4198,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --append --select ArrayExpr 'c'",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--append",
 				"--select",
@@ -4012,8 +4238,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --sorted --select ArrayExpr 'c'",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--sorted",
 				"--select",
@@ -4049,8 +4277,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after 17 --i;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after",
 				"17",
@@ -4085,8 +4315,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after 17 -",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after",
 				"17",
@@ -4119,8 +4351,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after"
 			],
@@ -4153,8 +4387,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --append 11 'c'",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--append",
 				"11",
@@ -4192,8 +4428,10 @@
 		{
 			"name": "hxq move-elements pkg/Foo.hx --select ArrayExpr --range 0:1 --append ArrayExpr",
 			"argv": [
-				"hxq",
+				"apq",
 				"move-elements",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"ArrayExpr",
@@ -4231,8 +4469,10 @@
 		{
 			"name": "hxq replace-node pkg/Foo.hx --select FnMember:helper function helper(x: Int): Int return x;",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -4267,8 +4507,10 @@
 		{
 			"name": "hxq replace-node pkg/Foo.hx --at 17:3 count--;",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--at",
 				"17:3",
@@ -4301,8 +4543,10 @@
 		{
 			"name": "hxq remove-element pkg/Foo.hx 17",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"17"
 			],
@@ -4336,8 +4580,10 @@
 		{
 			"name": "hxq remove-element pkg/Foo.hx --select ExprStmt --nth 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"ExprStmt",
@@ -4371,8 +4617,10 @@
 		{
 			"name": "hxq remove-import pkg/Foo.hx haxe.ds.StringMap",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-import",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"haxe.ds.StringMap"
 			],
@@ -4405,8 +4653,10 @@
 		{
 			"name": "hxq remove-member pkg/Foo.hx --type Foo helper",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type",
 				"Foo",
@@ -4440,8 +4690,10 @@
 		{
 			"name": "hxq remove-member pkg/Foo.hx --select FnMember:helper",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper"
@@ -4475,8 +4727,10 @@
 		{
 			"name": "hxq set-modifier pkg/Foo.hx --select FnMember:helper +inline",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-modifier",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -4511,8 +4765,10 @@
 		{
 			"name": "hxq set-doc pkg/Foo.hx --select FnMember:helper Doc.",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-doc",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -4546,8 +4802,10 @@
 		{
 			"name": "hxq set-comment pkg/Foo.hx 1:1 // x",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-comment",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"1:1",
 				"// x"
@@ -4580,8 +4838,10 @@
 		{
 			"name": "hxq rewrite trace($x) log($x) pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"rewrite",
+				"--lang-default",
+				"haxe",
 				"trace($x)",
 				"log($x)",
 				"pkg/Foo.hx"
@@ -4614,8 +4874,10 @@
 		{
 			"name": "hxq encapsulate-field pkg/Foo.hx --select VarMember:count",
 			"argv": [
-				"hxq",
+				"apq",
 				"encapsulate-field",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"VarMember:count"
@@ -4648,8 +4910,10 @@
 		{
 			"name": "hxq make-final pkg/Foo.hx --select VarMember:count",
 			"argv": [
-				"hxq",
+				"apq",
 				"make-final",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"VarMember:count"
@@ -4684,8 +4948,10 @@
 		{
 			"name": "hxq safe-delete pkg/Foo.hx --select FnMember:helper --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"safe-delete",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -4724,8 +4990,10 @@
 		{
 			"name": "hxq introduce-parameter-object pkg/Foo.hx --select FnMember:bump --params by,label --name P",
 			"argv": [
-				"hxq",
+				"apq",
 				"introduce-parameter-object",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -4761,8 +5029,10 @@
 		{
 			"name": "hxq extract-interface pkg/Foo.hx IFoo",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-interface",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"IFoo"
 			],
@@ -4795,8 +5065,10 @@
 		{
 			"name": "hxq extract-superclass pkg/Foo.hx FooBase --members helper",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-superclass",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"FooBase",
 				"--members",
@@ -4829,8 +5101,10 @@
 		{
 			"name": "hxq pull-up pkg/Bar.hx Bar.run",
 			"argv": [
-				"hxq",
+				"apq",
 				"pull-up",
+				"--lang-default",
+				"haxe",
 				"pkg/Bar.hx",
 				"Bar.run"
 			],
@@ -4863,8 +5137,10 @@
 		{
 			"name": "hxq push-down pkg/Bar.hx Base.inherited --to Bar",
 			"argv": [
-				"hxq",
+				"apq",
 				"push-down",
+				"--lang-default",
+				"haxe",
 				"pkg/Bar.hx",
 				"Base.inherited",
 				"--to",
@@ -4899,8 +5175,10 @@
 		{
 			"name": "hxq move-member pkg/Foo.hx Foo.LIMIT --to pkg/Bar.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"move-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"Foo.LIMIT",
 				"--to",
@@ -4935,8 +5213,10 @@
 		{
 			"name": "hxq move-to-helper pkg/Foo.hx Foo.helper --into FooHelper",
 			"argv": [
-				"hxq",
+				"apq",
 				"move-to-helper",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"Foo.helper",
 				"--into",
@@ -4972,8 +5252,10 @@
 		{
 			"name": "hxq move pkg/Foo.hx --select ClassDecl:Foo --to pkg/Other.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"move",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"ClassDecl:Foo",
@@ -5007,8 +5289,10 @@
 		{
 			"name": "hxq new pkg/N.hx --class",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"pkg/N.hx",
 				"--class"
 			],
@@ -5040,8 +5324,10 @@
 		{
 			"name": "hxq new pkg/N.hx --kind interface",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"pkg/N.hx",
 				"--kind",
 				"interface"
@@ -5076,8 +5362,10 @@
 		{
 			"name": "hxq new pkg/N.hx --implements IFoo --field x",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"pkg/N.hx",
 				"--implements",
 				"IFoo",
@@ -5113,8 +5401,10 @@
 		{
 			"name": "hxq patch pkg/Foo.hx --select FnMember:helper --help",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -5146,8 +5436,10 @@
 		{
 			"name": "hxq sweep --help",
 			"argv": [
-				"hxq",
+				"apq",
 				"sweep",
+				"--lang-default",
+				"haxe",
 				"--help"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -5176,8 +5468,10 @@
 		{
 			"name": "hxq recon --help",
 			"argv": [
-				"hxq",
+				"apq",
 				"recon",
+				"--lang-default",
+				"haxe",
 				"--help"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -5206,8 +5500,10 @@
 		{
 			"name": "hxq oracle --help",
 			"argv": [
-				"hxq",
+				"apq",
 				"oracle",
+				"--lang-default",
+				"haxe",
 				"--help"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -5237,8 +5533,10 @@
 		{
 			"name": "hxq merge-file a b",
 			"argv": [
-				"hxq",
+				"apq",
 				"merge-file",
+				"--lang-default",
+				"haxe",
 				"a",
 				"b"
 			],
@@ -5269,8 +5567,10 @@
 		{
 			"name": "hxq encapsulate-field pkg/Foo.hx count",
 			"argv": [
-				"hxq",
+				"apq",
 				"encapsulate-field",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"count"
 			],
@@ -5303,8 +5603,10 @@
 		{
 			"name": "hxq make-final pkg/Foo.hx count --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"make-final",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"count",
 				"--scope",
@@ -5339,8 +5641,10 @@
 		{
 			"name": "hxq safe-delete pkg/Foo.hx useMap --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"safe-delete",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"useMap",
 				"--scope",
@@ -5374,8 +5678,10 @@
 		{
 			"name": "hxq rewrite pkg/Foo.hx trace($x) log($x)",
 			"argv": [
-				"hxq",
+				"apq",
 				"rewrite",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"trace($x)",
 				"log($x)"
@@ -5409,8 +5715,10 @@
 		{
 			"name": "hxq rewrite pkg/Foo.hx trace($x) log($x) --reformat",
 			"argv": [
-				"hxq",
+				"apq",
 				"rewrite",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"trace($x)",
 				"log($x)",
@@ -5447,8 +5755,10 @@
 		{
 			"name": "hxq move-to-helper pkg/Foo.hx helper --to FooHelper --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"move-to-helper",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"helper",
 				"--to",
@@ -5487,8 +5797,10 @@
 		{
 			"name": "hxq pull-up pkg/Bar.hx run --to Base --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"pull-up",
+				"--lang-default",
+				"haxe",
 				"pkg/Bar.hx",
 				"run",
 				"--to",
@@ -5527,8 +5839,10 @@
 		{
 			"name": "hxq push-down pkg/Bar.hx inherited --to Bar --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"push-down",
+				"--lang-default",
+				"haxe",
 				"pkg/Bar.hx",
 				"inherited",
 				"--to",
@@ -5567,8 +5881,10 @@
 		{
 			"name": "hxq move-member pkg/Foo.hx LIMIT --to Bar --scope pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"move-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"LIMIT",
 				"--to",
@@ -5605,8 +5921,10 @@
 		{
 			"name": "hxq extract-interface pkg/Foo.hx IFoo --members bump",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-interface",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"IFoo",
 				"--members",
@@ -5644,8 +5962,10 @@
 		{
 			"name": "hxq introduce-parameter-object pkg/Foo.hx --select FnMember:bump --params by,label --as P",
 			"argv": [
-				"hxq",
+				"apq",
 				"introduce-parameter-object",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -5683,8 +6003,10 @@
 		{
 			"name": "hxq remove-param pkg/Foo.hx --select FnMember:bump 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-param",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -5719,8 +6041,10 @@
 		{
 			"name": "hxq extract-method pkg/Foo.hx 16:3 17:3 f2",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-method",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"16:3",
 				"17:3",
@@ -5754,8 +6078,10 @@
 		{
 			"name": "hxq strip pkg/Foo.hx --delete trace",
 			"argv": [
-				"hxq",
+				"apq",
 				"strip",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--delete",
 				"trace"
@@ -5790,8 +6116,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --append --select ArrayExpr 'c'",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--append",
 				"--select",
@@ -5830,8 +6158,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after --select ExprStmt --nth 1 count++;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after",
 				"--select",
@@ -5869,8 +6199,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --sorted 11 'c'",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--sorted",
 				"11",
@@ -5905,8 +6237,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx --after - 17:3",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--after",
 				"-",
@@ -5941,8 +6275,10 @@
 		{
 			"name": "hxq add-member pkg/Foo.hx --type Foo var extra:Int = 0;",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type",
 				"Foo",
@@ -5975,8 +6311,10 @@
 		{
 			"name": "hxq add-import pkg/Foo.hx haxe.ds.IntMap",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-import",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"haxe.ds.IntMap"
 			],
@@ -6009,8 +6347,10 @@
 		{
 			"name": "hxq add-meta pkg/Foo.hx --select FnMember:bump @:noCompletion",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-meta",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:bump",
@@ -6043,8 +6383,10 @@
 		{
 			"name": "hxq remove-import pkg/Foo.hx haxe.ds.StringMap",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-import",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"haxe.ds.StringMap"
 			],
@@ -6077,8 +6419,10 @@
 		{
 			"name": "hxq remove-member pkg/Foo.hx --type Foo helper",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-member",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type",
 				"Foo",
@@ -6113,8 +6457,10 @@
 		{
 			"name": "hxq set-modifier pkg/Foo.hx --select FnMember:helper +inline",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-modifier",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -6149,8 +6495,10 @@
 		{
 			"name": "hxq set-doc pkg/Foo.hx --select FnMember:helper Doc.",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-doc",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -6185,8 +6533,10 @@
 		{
 			"name": "hxq replace-node pkg/Foo.hx --select FnMember:helper function helper(x:Int):Int return x;",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -6222,8 +6572,10 @@
 		{
 			"name": "hxq remove-element pkg/Foo.hx --select ExprStmt --nth 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"ExprStmt",
@@ -6257,8 +6609,10 @@
 		{
 			"name": "hxq resolve-define debug pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg/Foo.hx"
 			],
@@ -6290,8 +6644,10 @@
 		{
 			"name": "hxq resolve-define debug pkg/Foo.hx --undefined",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg/Foo.hx",
 				"--undefined"
@@ -6324,8 +6680,10 @@
 		{
 			"name": "hxq resolve-define debug pkg/Foo.hx -l",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"pkg/Foo.hx",
 				"-l"
@@ -6358,8 +6716,10 @@
 		{
 			"name": "hxq comment-rewrite fixture sample pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"fixture",
 				"sample",
 				"pkg/Foo.hx"
@@ -6393,8 +6753,10 @@
 		{
 			"name": "hxq comment-rewrite fix(ture) x pkg/Foo.hx --regex",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"fix(ture)",
 				"x",
 				"pkg/Foo.hx",
@@ -6429,8 +6791,10 @@
 		{
 			"name": "hxq comment-rewrite fixture x pkg/Foo.hx -l",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"fixture",
 				"x",
 				"pkg/Foo.hx",
@@ -6465,8 +6829,10 @@
 		{
 			"name": "hxq comment-rewrite -- fixture x pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"--",
 				"fixture",
 				"x",
@@ -6501,8 +6867,10 @@
 		{
 			"name": "hxq patch pkg/Foo.hx --select FnMember:helper --batch",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -6538,8 +6906,10 @@
 		{
 			"name": "hxq source pkg/Foo.hx --select FnMember:helper --select FnMember:bump",
 			"argv": [
-				"hxq",
+				"apq",
 				"source",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember:helper",
@@ -6574,8 +6944,10 @@
 		{
 			"name": "hxq set-comment pkg/Foo.hx 22:3 // x",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-comment",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"22:3",
 				"// x"
@@ -6612,8 +6984,10 @@
 		{
 			"name": "hxq extract-constant pkg/Foo.hx --type Foo --name K --literal k",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--type",
 				"Foo",
@@ -6651,8 +7025,10 @@
 		{
 			"name": "hxq extract-constant pkg/Foo.hx 34:9 --name K",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"34:9",
 				"--name",
@@ -6690,8 +7066,10 @@
 		{
 			"name": "hxq extract-constant pkg/Foo.hx --match 'bump ' + $x --name K --to Foo",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--match",
 				"'bump ' + $x",
@@ -6729,8 +7107,10 @@
 		{
 			"name": "hxq extract-var pkg/Foo.hx --match 'bump ' + $x v",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-var",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--match",
 				"'bump ' + $x",
@@ -6764,8 +7144,10 @@
 		{
 			"name": "hxq graph pkg --level type",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"pkg",
 				"--level",
 				"type"
@@ -6799,8 +7181,10 @@
 		{
 			"name": "hxq graph pkg --diff pkg pkg",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"pkg",
 				"--diff",
 				"pkg",
@@ -6834,8 +7218,10 @@
 		{
 			"name": "hxq graph pkg --focus Foo",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"pkg",
 				"--focus",
 				"Foo"
@@ -6868,8 +7254,10 @@
 		{
 			"name": "hxq uses Foo pkg --decls",
 			"argv": [
-				"hxq",
+				"apq",
 				"uses",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg",
 				"--decls"
@@ -6906,8 +7294,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --select FnMember --max-children 1 --depth 0",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"FnMember",
@@ -6945,8 +7335,10 @@
 		{
 			"name": "hxq ast --code class C {} --depth 1",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"--code",
 				"class C {}",
 				"--depth",
@@ -6980,8 +7372,10 @@
 		{
 			"name": "hxq ast --stdin --depth 0",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"--stdin",
 				"--depth",
 				"0"
@@ -7011,8 +7405,10 @@
 		{
 			"name": "hxq refs",
 			"argv": [
-				"hxq",
-				"refs"
+				"apq",
+				"refs",
+				"--lang-default",
+				"haxe"
 			],
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
@@ -7039,8 +7435,10 @@
 		{
 			"name": "hxq search",
 			"argv": [
-				"hxq",
-				"search"
+				"apq",
+				"search",
+				"--lang-default",
+				"haxe"
 			],
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
@@ -7067,8 +7465,10 @@
 		{
 			"name": "hxq ast",
 			"argv": [
-				"hxq",
-				"ast"
+				"apq",
+				"ast",
+				"--lang-default",
+				"haxe"
 			],
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
@@ -7097,8 +7497,10 @@
 		{
 			"name": "hxq fmt --bogus pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--bogus",
 				"pkg/Foo.hx"
 			],
@@ -7129,8 +7531,10 @@
 		{
 			"name": "hxq lint pkg/Foo.hx --rule",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--rule"
 			],
@@ -7161,8 +7565,10 @@
 		{
 			"name": "hxq source pkg/Foo.hx --range",
 			"argv": [
-				"hxq",
+				"apq",
 				"source",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--range"
 			],
@@ -7192,8 +7598,10 @@
 		{
 			"name": "hxq get data.json",
 			"argv": [
-				"hxq",
+				"apq",
 				"get",
+				"--lang-default",
+				"haxe",
 				"data.json"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -7222,8 +7630,10 @@
 		{
 			"name": "hxq add-element pkg/Foo.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx"
 			],
 			"stdin": "{\"a\": [1, 2]}",
@@ -7238,8 +7648,10 @@
 			"name": "verify: new of a module no build main reaches",
 			"note": "an ill-typed created module is refused or rolled back, never reported as verified",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/zz/Bad.hx",
 				"--kind",
 				"class",
@@ -7263,8 +7675,10 @@
 			"name": "verify: breaking signature edit is put back",
 			"note": "under --verify, a breaking first step of a two-step refactor is rolled back: every file as it was",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"src/pkg/A.hx",
 				"--select",
 				"FnMember:f",
@@ -7292,8 +7706,10 @@
 			"name": "verify: created module red only in a non-js build is kept",
 			"note": "a created module that is red only in a non-js named build must not be put back",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/zz/JsOnly.hx",
 				"--kind",
 				"class",
@@ -7317,8 +7733,10 @@
 		{
 			"name": "hxq lint . --rule unresolved-type-name --no-oracle (type-name scopes)",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				".",
 				"--rule",
 				"unresolved-type-name",
@@ -7345,8 +7763,10 @@
 			"name": "verify: created module shadowing a std module another build uses is put back",
 			"note": "both builds hold src; only the larger one reaches haxe.Json, so the shadow must be compiled by it: rc=1, file removed, big.hxml still green",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/haxe/Json.hx",
 				"--kind",
 				"class",
@@ -7380,8 +7800,10 @@
 			"name": "verify: created module a sub-package file binds by parent lookup is put back",
 			"note": "app.sub.User reads Date, which the created app/Date.hx now binds from the parent package: only the larger build reaches User; rc=1, file removed, big.hxml still green",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/app/Date.hx",
 				"--kind",
 				"class",
@@ -7416,8 +7838,10 @@
 			"name": "verify: created module read only by a folder-walking build macro is put back",
 			"note": "no source spells the module; big.hxml runs a macro over src/walk that rejects a file without the marker: rc=1, file removed, big.hxml still green",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/walk/Zz.hx",
 				"--kind",
 				"class",
@@ -7453,8 +7877,10 @@
 			"name": "verify: created test module only the test build holds is kept",
 			"note": "the real-repo shape: a src build and a test build, the new module under test/ reads src; only the test build can vouch for it: rc=0, file kept, stderr has no -v lines",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"test/unit/cli/ZzProbe.hx",
 				"--kind",
 				"class",
@@ -7523,8 +7949,10 @@
 			"name": "hxq rename src/p/Base.hx --select FnMember:walk step --scope src --write (member registry)",
 			"note": "the arm records follow the edits: a foreign call and an override move, a same-named local and a secondary type stay, a force value is named",
 			"argv": [
-				"hxq",
+				"apq",
 				"rename",
+				"--lang-default",
+				"haxe",
 				"src/p/Base.hx",
 				"--select",
 				"FnMember:walk",
@@ -7583,8 +8011,10 @@
 		{
 			"name": "hxq lit .last-sweep.json walk",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				".last-sweep.json",
 				"walk"
 			],
@@ -7599,8 +8029,10 @@
 		{
 			"name": "hxq importers haxe.Json walk",
 			"argv": [
-				"hxq",
+				"apq",
 				"importers",
+				"--lang-default",
+				"haxe",
 				"haxe.Json",
 				"walk"
 			],
@@ -7644,8 +8076,10 @@
 		{
 			"name": "hxq owner who reads .last-sweep.json walk",
 			"argv": [
-				"hxq",
+				"apq",
 				"owner",
+				"--lang-default",
+				"haxe",
 				"who reads .last-sweep.json",
 				"walk"
 			],
@@ -7660,8 +8094,10 @@
 		{
 			"name": "hxq comment-rewrite .last-sweep.json x.json walk",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				".last-sweep.json",
 				"x.json",
 				"walk"
@@ -7677,8 +8113,10 @@
 		{
 			"name": "hxq meta @:keep.json walk",
 			"argv": [
-				"hxq",
+				"apq",
 				"meta",
+				"--lang-default",
+				"haxe",
 				"@:keep.json",
 				"walk"
 			],
@@ -7793,8 +8231,10 @@
 			"name": "hxq cond lime cond/Binop.hx",
 			"note": "an unparenthesised condition ends after its first operand, so a same-line binary operator opens the region body; a parenthesised group stays one condition",
 			"argv": [
-				"hxq",
+				"apq",
 				"cond",
+				"--lang-default",
+				"haxe",
 				"lime",
 				"cond/Binop.hx"
 			],
@@ -7810,8 +8250,10 @@
 			"name": "hxq cond sys cond/Binop.hx",
 			"note": "an unparenthesised condition ends after its first operand, so a same-line binary operator opens the region body; a parenthesised group stays one condition",
 			"argv": [
-				"hxq",
+				"apq",
 				"cond",
+				"--lang-default",
+				"haxe",
 				"sys",
 				"cond/Binop.hx"
 			],
@@ -7908,8 +8350,10 @@
 		{
 			"name": "hxq lint-diff --old identity/a.json --new identity/b.json",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint-diff",
+				"--lang-default",
+				"haxe",
 				"--old",
 				"identity/a.json",
 				"--new",
@@ -8072,8 +8516,10 @@
 		{
 			"name": "hxq replace-node arms/c.json --at 3 {\"name\": \"Z\"}",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"arms/c.json",
 				"--at",
 				"3",
@@ -8090,8 +8536,10 @@
 		{
 			"name": "hxq replace-node arms/c.json --at 5 {\"name\": \"Z\"}",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"arms/c.json",
 				"--at",
 				"5",
@@ -8126,8 +8574,10 @@
 		{
 			"name": "hxq replace-node brace/c.hx --at 2 x",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"brace/c.hx",
 				"--at",
 				"2",
@@ -8164,8 +8614,10 @@
 		{
 			"name": "hxq replace-node arms/c.json --at 5 --kind JObject {\"name\": \"Z\"}",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"arms/c.json",
 				"--at",
 				"5",
@@ -8202,8 +8654,10 @@
 		{
 			"name": "hxq replace-node canon/e.hx --at 4 {alpha: 1}",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"canon/e.hx",
 				"--at",
 				"4",
@@ -8238,8 +8692,10 @@
 		{
 			"name": "hxq replace-node canon/e.hx --at 16 {alpha: 1}",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"canon/e.hx",
 				"--at",
 				"16",
@@ -8292,8 +8748,10 @@
 		{
 			"name": "hxq changed HEAD after classes C and D swap, x y z reverse and g is edited",
 			"argv": [
-				"hxq",
+				"apq",
 				"changed",
+				"--lang-default",
+				"haxe",
 				"HEAD"
 			],
 			"commits": [
@@ -8314,8 +8772,10 @@
 		{
 			"name": "hxq changed HEAD --diff C.hx after classes C and D swap, x y z reverse and g is edited",
 			"argv": [
-				"hxq",
+				"apq",
 				"changed",
+				"--lang-default",
+				"haxe",
 				"HEAD",
 				"--diff",
 				"C.hx"
@@ -8395,8 +8855,10 @@
 		{
 			"name": "hxq mentions Zq comments",
 			"argv": [
-				"hxq",
+				"apq",
 				"mentions",
+				"--lang-default",
+				"haxe",
 				"Zq",
 				"comments"
 			],
@@ -8429,8 +8891,10 @@
 		{
 			"name": "hxq get --where n=1 --nth abc one.json",
 			"argv": [
-				"hxq",
+				"apq",
 				"get",
+				"--lang-default",
+				"haxe",
 				"--where",
 				"n=1",
 				"--nth",
@@ -8464,8 +8928,10 @@
 		{
 			"name": "hxq refs Foo pkg/Foo.hx --limit 1x",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"pkg/Foo.hx",
 				"--limit",
@@ -8497,8 +8963,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --depth 1x",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--depth",
 				"1x"
@@ -8513,8 +8981,10 @@
 		{
 			"name": "hxq search $xs.map($p -> $p) search/Lambda.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"$xs.map($p -> $p)",
 				"search/Lambda.hx"
 			],
@@ -8548,8 +9018,10 @@
 			"name": "fmt --list under a config with an unknown key and an unreadable indentation.character",
 			"note": "one report line names the config with both clauses, once for two files in two directories",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--list",
 				"A.hx",
 				"sub/B.hx"
@@ -8593,8 +9065,10 @@
 			"name": "remove-element takes the trailing comment of the removed statement",
 			"note": "the comment closing the statement's line leaves with it; base left `// t2` over c()",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-element",
+				"--lang-default",
+				"haxe",
 				"r2.hx",
 				"--match",
 				"b()",
@@ -8615,8 +9089,10 @@
 			"name": "typed-options rewrites a kit strictJson call and a loader call of one literal into the kit's forkWith",
 			"note": "the base has no such subcommand; the tip rewrites both calls and adds the kit and BodyPolicy imports",
 			"argv": [
-				"hxq",
+				"apq",
 				"typed-options",
+				"--lang-default",
+				"haxe",
 				"--kit",
 				"unit.grammar.haxe.HxWriteOptionsKit",
 				"T.hx"
@@ -8635,8 +9111,10 @@
 			"name": "typed-options rewrites a fixture call nested in a fixture call's source argument in one run",
 			"note": "the base left both configurations as JSON; the tip turns the outer and the inner configuration into the kit's forkWith",
 			"argv": [
-				"hxq",
+				"apq",
 				"typed-options",
+				"--lang-default",
+				"haxe",
 				"--kit",
 				"unit.grammar.haxe.HxWriteOptionsKit",
 				"NestedProbe.hx"
@@ -8655,8 +9133,10 @@
 			"name": "typed-options retypes a private static inline final of a final class that only configuration calls read",
 			"note": "the base refuses the non-literal argument; the tip retypes the final (a concatenation of literals), drops its inline, turns the loader and ofJson readers into the name, and leaves the CFG parameter of testB alone",
 			"argv": [
-				"hxq",
+				"apq",
 				"typed-options",
+				"--lang-default",
+				"haxe",
 				"--kit",
 				"unit.grammar.haxe.HxWriteOptionsKit",
 				"Shadow.hx"
@@ -8710,8 +9190,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --at 1x:2",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--at",
 				"1x:2"
@@ -8726,8 +9208,10 @@
 		{
 			"name": "hxq move-elements specpieces/M.hx 2 --range 1x..2 --append match:[9] --dry-run",
 			"argv": [
-				"hxq",
+				"apq",
 				"move-elements",
+				"--lang-default",
+				"haxe",
 				"specpieces/M.hx",
 				"2",
 				"--range",
@@ -8747,8 +9231,10 @@
 			"name": "typed-options reads a listsKeepSource wrapper around a literal as the kit's edit headed by the wrapper's typed counterpart",
 			"note": "the base refuses the wrapped call as no constant string; the tip rewrites it to the kit's forkWith with HxListsKeepSource.keep and the document's own knob, and imports HxListsKeepSource",
 			"argv": [
-				"hxq",
+				"apq",
 				"typed-options",
+				"--lang-default",
+				"haxe",
 				"--kit",
 				"unit.grammar.haxe.HxWriteOptionsKit",
 				"--reformat",
@@ -8768,8 +9254,10 @@
 			"name": "typed-options leaves a loader call on its document when its options are read by field under an Assert call and also reach a writer",
 			"note": "the base rewrites the call onto forkWith and the test asserts its own edit; the tip reports `loader subject: <method>` on stderr and rewrites no call",
 			"argv": [
-				"hxq",
+				"apq",
 				"typed-options",
+				"--lang-default",
+				"haxe",
 				"--kit",
 				"unit.grammar.haxe.HxWriteOptionsKit",
 				"--reformat",
@@ -8834,8 +9322,10 @@
 			"name": "hxq patch src/p/C.hx --select FnMember:f --from-file payload.txt --write --no-registry-follow",
 			"note": "the patch lands and the arm record that targets the patched code is left byte-identical; without the flag the find is re-spelled",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"src/p/C.hx",
 				"--select",
 				"FnMember:f",
@@ -8889,8 +9379,10 @@
 			"name": "hxq patch src/p/C.hx --select FnMember:f --from-file payload.txt --write --fix --no-registry-follow",
 			"note": "the --fix lint pass of the write op honours the opt-out too: the rename it makes inside an arm find leaves arms/p.json byte-identical",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"src/p/C.hx",
 				"--select",
 				"FnMember:f",
@@ -8931,8 +9423,10 @@
 		{
 			"name": "hxq mentions Foo tlit",
 			"argv": [
-				"hxq",
+				"apq",
 				"mentions",
+				"--lang-default",
+				"haxe",
 				"Foo",
 				"tlit"
 			],
@@ -8970,8 +9464,10 @@
 			"name": "hxq patch K.hx --select FnMember:main --from-file k-pay.txt",
 			"note": "a payload whose string literal carries an escape haxe rejects is refused by the parse gate, not previewed or written",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"K.hx",
 				"--select",
 				"FnMember:main",
@@ -9008,8 +9504,10 @@
 		{
 			"name": "hxq remove-element zq/Zq.hx --select FnMember:zq",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-element",
+				"--lang-default",
+				"haxe",
 				"zq/Zq.hx",
 				"--select",
 				"FnMember:zq"
@@ -9038,8 +9536,10 @@
 		{
 			"name": "hxq ast cond/ClosedMember.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"cond/ClosedMember.hx"
 			],
 			"expect": {
@@ -9070,8 +9570,10 @@
 		{
 			"name": "hxq replace-node pkg/Notes.hx --match b(); (empty)",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"pkg/Notes.hx",
 				"--match",
 				"b();",
@@ -9143,8 +9645,10 @@
 		{
 			"name": "hxq safe-delete a/pkg/M.hx --scope a --type Color",
 			"argv": [
-				"hxq",
+				"apq",
 				"safe-delete",
+				"--lang-default",
+				"haxe",
 				"a/pkg/M.hx",
 				"--scope",
 				"a",
@@ -9161,8 +9665,10 @@
 		{
 			"name": "hxq safe-delete b/pkg/M.hx --scope b --type MTools --reformat",
 			"argv": [
-				"hxq",
+				"apq",
 				"safe-delete",
+				"--lang-default",
+				"haxe",
 				"b/pkg/M.hx",
 				"--scope",
 				"b",
@@ -9197,8 +9703,10 @@
 		{
 			"name": "hxq extract-typedef xtd/src/a/A.hx:4 a.Point --scope xtd/src",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-typedef",
+				"--lang-default",
+				"haxe",
 				"xtd/src/a/A.hx:4",
 				"a.Point",
 				"--scope",
@@ -9231,8 +9739,10 @@
 		{
 			"name": "hxq extract-typedef xtd/src/a/A.hx:8 a.P --scope xtd/src",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-typedef",
+				"--lang-default",
+				"haxe",
 				"xtd/src/a/A.hx:8",
 				"a.P",
 				"--scope",
@@ -9288,8 +9798,10 @@
 		{
 			"name": "hxq extract-var extractvar/P1.hx --match b.c.n --nth 2 p",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-var",
+				"--lang-default",
+				"haxe",
 				"extractvar/P1.hx",
 				"--match",
 				"b.c.n",
@@ -9308,8 +9820,10 @@
 		{
 			"name": "hxq extract-var extractvar/P3b.hx --match b.c.n --nth 1 p",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-var",
+				"--lang-default",
+				"haxe",
 				"extractvar/P3b.hx",
 				"--match",
 				"b.c.n",
@@ -9344,8 +9858,10 @@
 		{
 			"name": "hxq ast pkg/Foo.hx --writer-probe",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--writer-probe"
 			],
@@ -9360,8 +9876,10 @@
 		{
 			"name": "hxq show pkg/Foo.hx --select 'ClassDecl:Foo > FnMember:nope'",
 			"argv": [
-				"hxq",
+				"apq",
 				"show",
+				"--lang-default",
+				"haxe",
 				"pkg/Foo.hx",
 				"--select",
 				"ClassDecl:Foo > FnMember:nope"
@@ -9377,8 +9895,10 @@
 		{
 			"name": "hxq search 'printf yes' query-sample.bash --require-match",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"printf yes",
 				"query-sample.bash",
 				"--require-match"

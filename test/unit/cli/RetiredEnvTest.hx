@@ -39,40 +39,25 @@ import haxe.io.Path;
 	}
 
 	/**
-	 * `bin/apq` names the replacement of a retired name the launcher reads, an empty value included, and runs on: the
-	 * tools of a tree from before the rename still hand those names to it.
+	 * `bin/apq` refuses to run while a retired name of a knob it reads is set, an empty value included, and names the
+	 * replacement; the new spelling alone says nothing.
 	 */
 	@:pin('guard')
-	public function testTheLauncherWarnsOfARetiredKnob(): Void {
+	public function testTheLauncherRefusesARetiredKnob(): Void {
 		final shim: String = Path.join([CliFixture.repoRoot(), 'bin', 'apq']);
-		for (name in ['HXQ_BIN', 'HXQ_QUIET', 'HXQ_NODE_FLAGS']) {
+		for (name in [
+			'HXQ_BIN',
+			'HXQ_QUIET',
+			'HXQ_AUTO_REBUILD',
+			'HXQ_SHARED_REBUILD',
+			'HXQ_NODE_FLAGS',
+			'HXQ_CODE_CACHE'
+		]) {
 			final run: Result = Command.of(['sh', shim, '--node-flags']).env(name, '').run();
-			Assert.equals(0, run.status, '$name warns and runs');
-			Assert.stringContains('$name is retired; set APQ_${name.substr(4)} instead', run.err);
+			Assert.equals(2, run.status, '$name is refused');
+			Assert.stringContains('$name is no longer read; set APQ_${name.substr(4)} instead', run.err);
 		}
 		Assert.equals('', Command.of(['sh', shim, '--node-flags']).env('APQ_NODE_FLAGS', '').run().err, 'the new spelling says nothing');
-	}
-
-	/**
-	 * The bridge for a retired name the tools of an older tree still set: a warning naming the replacement, the value taken
-	 * under the new name only when that one is unset.
-	 */
-	@:pin('control')
-	@:killer('M-RETIRED-ENV-NOT-HANDED-OVER')
-	public function testARetiredPinIsHandedOverOnlyWhenTheNewNameIsUnset(): Void {
-		final adopted: Map<String, String> = [];
-		final lone: Array<String> = RetiredEnv.handOver(
-			['BIN'], name -> ['HXQ_BIN' => '/a.js'][name], (name, value) -> adopted[name] = value
-		);
-		Assert.same(['HXQ_BIN is retired; set APQ_BIN instead'], lone);
-		Assert.equals('/a.js', adopted['APQ_BIN']);
-		adopted.clear();
-		final both: Array<String> = RetiredEnv.handOver(
-			['BIN'], name -> ['HXQ_BIN' => '/a.js', 'APQ_BIN' => '/b.js'][name], (name, value) -> adopted[name] = value
-		);
-		Assert.equals(1, both.length, 'still warned');
-		Assert.isFalse(adopted.exists('APQ_BIN'), 'the new name wins');
-		Assert.same([], RetiredEnv.handOver(['BIN'], name -> null, (name, value) -> adopted[name] = value));
 	}
 
 }

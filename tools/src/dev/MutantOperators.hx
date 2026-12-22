@@ -486,16 +486,16 @@ private typedef OperatorKinds = {
 
 	/**
 	 * The mutants of the range `base`..`tip` of `repo` and its unmapped members, the changed members read off the report of
-	 * `hxq changed` run as `hxq` (`ChangedMembers.of`) and planned as `MutationReach.plan` plans a recording; Left names a report
-	 * that failed.
+	 * `apq changed` run through the launcher of `launcherTree` (`ChangedMembers.of`) and planned as `MutationReach.plan` plans a
+	 * recording; Left names a report that failed.
 	 */
 	public static function planOf(
-		repo: String, hxq: String, base: String, tip: String, ?controls: Array<AutoKiller>
+		repo: String, launcherTree: String, base: String, tip: String, ?controls: Array<AutoKiller>
 	): Either<String, MutantPlan> {
 		final files: Array<String> = changedFiles(repo, base, tip).filter(f -> f.endsWith('.hx'));
 		final shown: Array<String> = [ for (file in files) for (arg in ['--diff', file]) arg ];
-		final report: Result = Command.of(['sh', hxq, 'changed', '$base..$tip'].concat(shown)).at(repo).run();
-		if (!report.ok) return Left('hxq changed $base..$tip failed: ${MutationSlot.oneLine(report.err + report.failure)}');
+		final report: Result = Command.of(LauncherEnv.haxeCall(launcherTree, ['changed', '$base..$tip'].concat(shown))).at(repo).run();
+		if (!report.ok) return Left('apq changed $base..$tip failed: ${MutationSlot.oneLine(report.err + report.failure)}');
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final after: Map<String, Null<String>> = [ for (file in files) file => blob(repo, tip, file) ];
 		final pinned: Array<AutoKiller> = controls ?? [];
@@ -569,7 +569,7 @@ private typedef OperatorKinds = {
 		final base: Null<String> = ends.length == 2 ? revision(repo, ends[0]) : null;
 		final tip: Null<String> = ends.length == 2 ? revision(repo, ends[1]) : null;
 		if (base == null || tip == null) return refuse('"$range" is no <base>..<tip> of two commits');
-		final plan: MutantPlan = switch planOf(repo, Path.join([repo, 'bin/hxq']), base, tip) {
+		final plan: MutantPlan = switch planOf(repo, repo, base, tip) {
 			case Left(why): return refuse(why);
 			case Right(made): made;
 		}

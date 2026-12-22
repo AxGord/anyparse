@@ -9,6 +9,7 @@ import anyparse.query.Selector;
 import anyparse.query.SymbolIndex;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
+import dev.LauncherEnv;
 import dev.MutantOperators;
 import dev.MutationArm;
 import dev.MutationReach;
@@ -445,6 +446,19 @@ using Lambda;
 		);
 	}
 
+	/** A launcher whose `changed` report fails gives no plan: the refusal names the range and quotes what the launcher said. */
+	public function testAFailedChangedReportIsRefusedNamingTheRange(): Void {
+		withRange((repo, shim) -> {
+			File.saveContent(Path.join([shim, LauncherEnv.LAUNCHER]), 'echo "no such revision" >&2\nexit 3\n');
+			switch MutantOperators.planOf(repo, shim, 'HEAD~1', 'HEAD') {
+				case Left(why):
+					Assert.stringContains('changed HEAD~1..HEAD failed', why);
+					Assert.stringContains('no such revision', why);
+				case Right(_): Assert.fail('a failed report planned mutants');
+			}
+		});
+	}
+
 	/** `lines` as the body of the class `A` of the module `pkg.A`, which starts on line 4. */
 	private static function wrap(lines: Array<String>): String {
 		return ['package pkg;', '', 'class A {'].concat(lines).concat(['}', '']).join('\n');
@@ -544,9 +558,10 @@ using Lambda;
 				git(repo, ['add', '.']);
 				git(repo, ['commit', '-q', '-m', 'commit $commit']);
 			}
-			final hxq: String = dir.file('hxq');
-			File.saveContent(hxq, 'cat <<\'REPORT\'\n${report}REPORT\n');
-			body(repo, hxq);
+			final shim: String = dir.file('shim');
+			FileSystem.createDirectory(Path.join([shim, 'bin']));
+			File.saveContent(Path.join([shim, LauncherEnv.LAUNCHER]), 'cat <<\'REPORT\'\n${report}REPORT\n');
+			body(repo, shim);
 		});
 	}
 

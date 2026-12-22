@@ -290,7 +290,7 @@ private typedef AutoJob = {
 			controls.push(target);
 			pins['${target.type}.${target.member}'] = fixtures;
 		}
-		final plan: MutantPlan = switch MutantOperators.planOf(job.repo, Path.join([job.repo, 'bin/hxq']), job.base, job.tip, controls) {
+		final plan: MutantPlan = switch MutantOperators.planOf(job.repo, job.repo, job.base, job.tip, controls) {
 			case Left(why): return refuse(why);
 			case Right(made): made;
 		};

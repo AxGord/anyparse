@@ -220,7 +220,7 @@ using StringTools;
 			FileSystem.createDirectory(Path.join([repo, 'bin']));
 			FileSystem.createDirectory(Path.join([repo, 'test/testkit/arms']));
 			// the `hxq` a run starts out of the repo it cuts: the engine the run pins
-			File.saveContent(Path.join([repo, 'bin/hxq']), 'cmd=$$1; shift; exec node "$$APQ_BIN" "$$cmd" --lang-default haxe "$$@"\n');
+			File.saveContent(Path.join([repo, 'bin/apq']), 'cmd=$$1; shift; exec node "$$APQ_BIN" "$$cmd" --lang-default haxe "$$@"\n');
 			final body: String = [ for (i in 0...200) '\t\tfinal s$i:String = "{";' ].join('\n');
 			File.saveContent(
 				Path.join([repo, 'src/a/B.hx']),

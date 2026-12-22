@@ -65,13 +65,15 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	private static inline final GROWN_REGISTRY: String = '{"arms": [{"name": "M-SAME", "type": "a.Untouched", "method": "f", "force": "1"},'
 		+ '{"name": "M-NEW", "type": "a.Other", "method": "f", "force": "1"}]}';
 
-	/** A `bin/hxq` that answers every graph call with an empty graph. */
+	/**
+	 * A `bin/apq` that answers every graph call with an empty graph.
+	 */
 	private static inline final GRAPH_HXQ: String = 'echo \'{"nodes": [], "edges": []}\'\n';
 
 	/**
-	 * A `bin/hxq` whose graph of two versions holds one changed member, and every other call an empty graph.
+	 * A `bin/apq` whose graph of two versions holds one changed member, and every other call an empty graph.
 	 */
-	private static inline final SEEDING_HXQ: String = 'case "$$*" in\n*"graph --diff"*) echo \'{"nodes": [{"id": "m", "level": "member", "name": "a.Other.f", '
+	private static inline final SEEDING_HXQ: String = 'case "$$*" in\n*"graph "*"--diff"*) echo \'{"nodes": [{"id": "m", "level": "member", "name": "a.Other.f", '
 		+ '"label": "f", "external": false, "focus": false, "change": "changed"}], "edges": []}\';;\n'
 		+ '*) echo \'{"nodes": [], "edges": []}\';;\nesac\n';
 
@@ -729,9 +731,9 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		for (command in [
 			'changed',
 			'test.js --list-pins',
-			'graph --diff',
+			'graph --lang-default haxe --diff',
 			'--focus a.Other.f',
-			'meta @:build'
+			'meta --lang-default haxe @:build'
 		]) Assert.equals(1, planned.count(line -> line.contains(command)), '$command in: ${ran.leases}');
 		Assert.isTrue(planned.foreach(line -> line.contains('--threads 1 ') && line.contains('--priority=')), planned.join('\n'));
 	}
@@ -918,7 +920,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		// the tree's own path makes its base commit unique: the baseline cache is keyed by the base,
 		// and two trees made in one second would share one entry
 		File.saveContent(Path.join([tree, 'src/keep']), tree);
-		File.saveContent(Path.join([tree, 'bin/hxq']), hxq);
+		File.saveContent(Path.join([tree, 'bin/apq']), hxq);
 
 		File.saveContent(registryFile, BASE_REGISTRY);
 		final git: Array<String> = ['-c', 'user.name=t', '-c', 'user.email=t@t'];

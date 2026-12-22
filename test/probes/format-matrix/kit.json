@@ -52,8 +52,10 @@
 			"note": "hxq fmt of the class host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/ClassHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/ClassHost.hx"
 			],
 			"compile": {
@@ -84,8 +86,10 @@
 			"note": "hxq fmt of the macro class expression host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/MacroClassHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/MacroClassHost.hx"
 			],
 			"compile": {
@@ -116,8 +120,10 @@
 			"note": "hxq fmt of the abstract host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/AbstractHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/AbstractHost.hx"
 			],
 			"compile": {
@@ -148,8 +154,10 @@
 			"note": "hxq fmt of the enum abstract host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/EnumAbstractHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/EnumAbstractHost.hx"
 			],
 			"compile": {
@@ -180,8 +188,10 @@
 			"note": "hxq fmt of the interface host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/InterfaceHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/InterfaceHost.hx"
 			],
 			"compile": {
@@ -212,8 +222,10 @@
 			"note": "hxq fmt of the typedef host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/TypedefHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/TypedefHost.hx"
 			],
 			"compile": {
@@ -244,8 +256,10 @@
 			"note": "hxq fmt of the enum host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the repo config; the output compiles",
 			"fixpoint": "repo/EnumHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"repo/EnumHost.hx"
 			],
 			"compile": {
@@ -276,8 +290,10 @@
 			"note": "hxq fmt of the class host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/ClassHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/ClassHost.hx"
 			],
 			"compile": {
@@ -308,8 +324,10 @@
 			"note": "hxq fmt of the macro class expression host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/MacroClassHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/MacroClassHost.hx"
 			],
 			"compile": {
@@ -340,8 +358,10 @@
 			"note": "hxq fmt of the abstract host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/AbstractHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/AbstractHost.hx"
 			],
 			"compile": {
@@ -372,8 +392,10 @@
 			"note": "hxq fmt of the enum abstract host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/EnumAbstractHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/EnumAbstractHost.hx"
 			],
 			"compile": {
@@ -404,8 +426,10 @@
 			"note": "hxq fmt of the interface host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/InterfaceHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/InterfaceHost.hx"
 			],
 			"compile": {
@@ -436,8 +460,10 @@
 			"note": "hxq fmt of the typedef host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/TypedefHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/TypedefHost.hx"
 			],
 			"compile": {
@@ -468,8 +494,10 @@
 			"note": "hxq fmt of the enum host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the sibling config; the output compiles",
 			"fixpoint": "sibling/EnumHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"sibling/EnumHost.hx"
 			],
 			"compile": {
@@ -500,8 +528,10 @@
 			"note": "hxq fmt of the class host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/ClassHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/ClassHost.hx"
 			],
 			"compile": {
@@ -532,8 +562,10 @@
 			"note": "hxq fmt of the macro class expression host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/MacroClassHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/MacroClassHost.hx"
 			],
 			"compile": {
@@ -564,8 +596,10 @@
 			"note": "hxq fmt of the abstract host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/AbstractHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/AbstractHost.hx"
 			],
 			"compile": {
@@ -596,8 +630,10 @@
 			"note": "hxq fmt of the enum abstract host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/EnumAbstractHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/EnumAbstractHost.hx"
 			],
 			"compile": {
@@ -628,8 +664,10 @@
 			"note": "hxq fmt of the interface host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/InterfaceHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/InterfaceHost.hx"
 			],
 			"compile": {
@@ -660,8 +698,10 @@
 			"note": "hxq fmt of the typedef host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/TypedefHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/TypedefHost.hx"
 			],
 			"compile": {
@@ -692,8 +732,10 @@
 			"note": "hxq fmt of the enum host program (member blanks, metadata line ends, wraps, brace policy, comment runs) under the default config; the output compiles",
 			"fixpoint": "default/EnumHost.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"default/EnumHost.hx"
 			],
 			"compile": {
@@ -724,8 +766,10 @@
 			"note": "hxq fmt of a program holding an arrow-lambda return and a return switch under whitespace.returnSemicolon never: both `;` are dropped and the case body keeps its own; the output compiles",
 			"fixpoint": "returnsemicolon/C.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"returnsemicolon/C.hx"
 			],
 			"compile": {
@@ -756,8 +800,10 @@
 			"note": "hxq fmt under lineEnds.metadata* fit of a lone metadata before a conditional modifier region: the negated compound `!(sys || js)` takes its own line, the nested-parenthesised `((sys))` rides the metadata's line; the output compiles",
 			"fixpoint": "condmodifier/C.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"condmodifier/C.hx"
 			],
 			"compile": {
@@ -788,8 +834,10 @@
 			"note": "hxq fmt under lineEnds.metadata* fit with metadataInlineMaxLength 20 of a call-bearing metadata followed by nine short ones wider together than the line: the call-bearing one stands alone, the short ones go one per line within the width and the last keeps the declaration's line; the output compiles",
 			"fixpoint": "metarun/S.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"metarun/S.hx"
 			],
 			"compile": {
@@ -820,8 +868,10 @@
 			"note": "hxq fmt under wrapping.ternarySimpleHead: oneLine of plain heads before a multi-line else that is no call or new (a nested ternary broken by a line comment, a switch): each keeps the ladder, the nested ternary's branches deeper than the outer's; the output compiles",
 			"fixpoint": "headelse/HeadElse.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"headelse/HeadElse.hx"
 			],
 			"compile": {
@@ -852,8 +902,10 @@
 			"note": "hxq fmt under lineEnds.metadata* fit with metadataInlineMaxWeight 5: a pair of expression metadata before a function with an expression body (a module-level one and a member) joins one row above the function from a joined and from a split source alike, a call pair breaks, six atoms break one per line from one line and from six; an engine that keeps an overweight run as the source has it differs; the output compiles",
 			"fixpoint": "metaweight/W.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"metaweight/W.hx"
 			],
 			"compile": {
@@ -884,8 +936,10 @@
 			"note": "hxq fmt under lineEnds.metadata* fit with metadataRunMaxWeight 2 and metadataInlineMaxWeight 5: a run weighing more than 2 on its own goes one metadata per line whatever the declaration (three atoms before a var, a call metadata with an atom before a class, an expression metadata with an atom before a one-liner), a run within it stays on its line; a local var's run is not weighed and a run holding a comment is not fit; an engine without the key keeps the overweight runs joined; the output compiles",
 			"fixpoint": "metaruncap/R.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"metaruncap/R.hx"
 			],
 			"compile": {
@@ -916,8 +970,10 @@
 			"note": "hxq fmt under sameLine.ternaryTailBlockMaxThenLength 20 with object and array literals re-laid by width alone (defaultWrap ignore, exceedsMaxLineLength onePerLine): an else literal too wide for the joined head and for its own `: ` line hugs `cond ? x : {` / `[` in a var, a call argument and a return; an engine that keeps the `?` / `:` ladder differs; the output compiles",
 			"fixpoint": "widetail/WideTail.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"widetail/WideTail.hx"
 			],
 			"compile": {
@@ -948,8 +1004,10 @@
 			"note": "hxq fmt under wrapping.ternarySimpleBranchesMaxWeight 5 with ternarySimpleBranches and ternarySimpleHead oneLine: a plain then over an object-literal else (1 + 2) or a nested-call else (1 + 3) joins `? a : b`, a block-lambda else and a parenthesised nested-ternary then keep the ladder, and the output is its own fixpoint; an engine that ignores the key breaks the two joined ones",
 			"fixpoint": "ternarycap/T.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"ternarycap/T.hx"
 			],
 			"expect": {
@@ -966,8 +1024,10 @@
 			"note": "hxq fmt under lineEnds.metadata* fit: a metadata whose argument holds a non-empty block, a switch, an if or a macro block (at the top, under an operator, a ternary or a call) keeps a line of its own with the argument's inner lines indented, while a call on a non-path callee rides the declaration's line; an engine that joins such a metadata writes the inner lines at column 0; the output compiles",
 			"fixpoint": "metablock/B.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"metablock/B.hx"
 			],
 			"compile": {
@@ -998,8 +1058,10 @@
 			"note": "hxq fmt under this repo hxformat.json with wrapping.opNullCoalChain (the opBoolChain rules): an over-long `return a ?? Std.int(...)` whose last operand fits its continuation line breaks before `??` with the head on the `return` line (no bare `return`, no break inside `Std.int(`), and `return a ?? f(<args wider than a line>)` keeps `a ?? f(` on the head line and opens the call (sameLine.chainHeadLift), each the shape its `&&` twin takes; an engine without the key leaves `return` bare, one without the lift breaks before `??` and opens the call too",
 			"fixpoint": "nullcoal/P.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"nullcoal/P.hx"
 			],
 			"expect": {

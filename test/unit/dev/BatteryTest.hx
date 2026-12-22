@@ -160,7 +160,7 @@ using StringTools;
 			FileSystem.createDirectory(work);
 			File.saveContent(dir.file('tree/bin/test.js'), GREEN_RUNNER);
 			final engine: String = Sys.getEnv('APQ_BIN') ?? FileSystem.fullPath('bin/apq.js');
-			File.saveContent(dir.file('tree/bin/hxq'), 'cmd="$$1"; shift; exec node "$engine" "$$cmd" --lang haxe "$$@"\n');
+			File.saveContent(dir.file('tree/bin/apq'), 'exec node "$engine" "$$@"\n');
 			File.saveContent(dir.file('tree/bin/.last-sweep.json'), '{"stale":1}');
 			final plan: BatteryPlan = {
 				repo: tree,
@@ -233,7 +233,7 @@ using StringTools;
 			FileSystem.createDirectory(work);
 			// no bin/test.js: a suite that ran would fail
 			final engine: String = Sys.getEnv('APQ_BIN') ?? FileSystem.fullPath('bin/apq.js');
-			File.saveContent(dir.file('tree/bin/hxq'), 'cmd="$$1"; shift; exec node "$engine" "$$cmd" --lang haxe "$$@"\n');
+			File.saveContent(dir.file('tree/bin/apq'), 'exec node "$engine" "$$@"\n');
 			File.saveContent(dir.file('gate-sweep.json'), '{"pass":3,"fail":1,"skipParse":0,"fixtures":[]}');
 			final plan: BatteryPlan = {
 				repo: tree,
@@ -403,7 +403,7 @@ using StringTools;
 		FileSystem.createDirectory(work);
 		File.saveContent(dir.file('tree/bin/test.js'), GREEN_RUNNER);
 		final engine: String = Sys.getEnv('APQ_BIN') ?? FileSystem.fullPath('bin/apq.js');
-		File.saveContent(dir.file('tree/bin/hxq'), 'cmd="$$1"; shift; exec node "$engine" "$$cmd" --lang haxe "$$@"\n');
+		File.saveContent(dir.file('tree/bin/apq'), 'exec node "$engine" "$$@"\n');
 		final plan: BatteryPlan = {
 			repo: tree,
 			work: work,

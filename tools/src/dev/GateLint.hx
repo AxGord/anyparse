@@ -298,7 +298,8 @@ typedef LintMove = {
 	private function lintCommand(
 		dir: String, scope: Array<String>, oracle: Bool, out: String, ?rules: Array<String>, pairedWithBase: Bool = false
 	): Command {
-		return LintHeap.spawn(_gate.hxqLogged(dir, lintArgs(scope, oracle, rules, pairedWithBase), errLogOf(out))).timeout(LINT_TIMEOUT_MS);
+		return LintHeap.spawn(_gate.haxeLogged(dir, lintArgs(scope, oracle, rules, pairedWithBase), errLogOf(out)))
+			.timeout(LINT_TIMEOUT_MS);
 	}
 
 	/**

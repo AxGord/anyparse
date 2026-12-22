@@ -254,7 +254,7 @@ private typedef Edits = { final seen: Array<String>; final refusal: Null<String>
 		for (made in ['wt', 'wt-logs', 'engine/bin']) if (!FileSystem.exists(dir.file(made))) FileSystem.createDirectory(dir.file(made));
 		File.saveContent(dir.file('cli.sh'), '#!/bin/sh\necho "$$@" > ${dir.file('seen')}\n');
 		Sys.command('chmod', ['+x', dir.file('cli.sh')]);
-		File.saveContent(dir.file('engine/bin/hxq'), 'touch ${dir.file('listed')}\necho \'unknown rule "r"\' >&2\nexit 1\n');
+		File.saveContent(dir.file('engine/bin/apq'), 'touch ${dir.file('listed')}\necho \'unknown rule "r"\' >&2\nexit 1\n');
 	}
 
 	private static function argv(dir: TempDir, modes: Array<String>): Array<String> {

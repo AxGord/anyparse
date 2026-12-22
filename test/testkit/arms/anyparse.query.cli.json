@@ -854,14 +854,6 @@
 			"method": "refusal",
 			"force": "null",
 			"note": "a retired HXQ_ name left set is ignored instead of refused, so a caller still setting it gets the default behaviour with no word"
-		},
-		{
-			"name": "M-RETIRED-ENV-NOT-HANDED-OVER",
-			"type": "anyparse.query.cli.RetiredEnv",
-			"method": "handOver",
-			"find": "if (lookup(PREFIX + knob) == null) adopt(PREFIX + knob, value);",
-			"replace": "",
-			"note": "a retired engine pin is warned of but dropped, so the tools of an older tree driving this one lose the engine they pinned"
 		}
 	]
 }

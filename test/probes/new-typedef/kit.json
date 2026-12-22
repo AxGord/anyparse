@@ -7,8 +7,10 @@
 		{
 			"name": "T1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T1.hx",
 				"--kind",
 				"typedef",
@@ -39,8 +41,10 @@
 		{
 			"name": "T2",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T2.hx",
 				"--kind",
 				"typedef",
@@ -71,8 +75,10 @@
 		{
 			"name": "T3",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T3.hx",
 				"--kind",
 				"typedef",
@@ -103,8 +109,10 @@
 		{
 			"name": "T3b",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T3b.hx",
 				"--kind",
 				"typedef",
@@ -135,8 +143,10 @@
 		{
 			"name": "T4",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T4.hx",
 				"--kind",
 				"typedef",
@@ -167,8 +177,10 @@
 		{
 			"name": "T5",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T5.hx",
 				"--kind",
 				"typedef",
@@ -199,8 +211,10 @@
 		{
 			"name": "T6",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T6.hx",
 				"--kind",
 				"typedef",
@@ -231,8 +245,10 @@
 		{
 			"name": "T7",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T7.hx",
 				"--kind",
 				"typedef",
@@ -263,8 +279,10 @@
 		{
 			"name": "T8",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T8.hx",
 				"--kind",
 				"typedef",
@@ -295,8 +313,10 @@
 		{
 			"name": "T9",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T9.hx",
 				"--kind",
 				"typedef",
@@ -327,8 +347,10 @@
 		{
 			"name": "T10",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T10.hx",
 				"--kind",
 				"typedef",
@@ -359,8 +381,10 @@
 		{
 			"name": "T11",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T11.hx",
 				"--kind",
 				"typedef",
@@ -389,8 +413,10 @@
 		{
 			"name": "T12",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/T12.hx",
 				"--kind",
 				"typedef",
@@ -419,8 +445,10 @@
 		{
 			"name": "Y1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Y1.hx",
 				"--kind",
 				"typedef",
@@ -451,8 +479,10 @@
 		{
 			"name": "Y2",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Y2.hx",
 				"--kind",
 				"typedef",
@@ -483,8 +513,10 @@
 		{
 			"name": "Y3",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Y3.hx",
 				"--kind",
 				"typedef",
@@ -513,8 +545,10 @@
 		{
 			"name": "Y4",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Y4.hx",
 				"--kind",
 				"typedef",
@@ -545,8 +579,10 @@
 		{
 			"name": "Y5",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Y5.hx",
 				"--kind",
 				"typedef",
@@ -577,8 +613,10 @@
 		{
 			"name": "K1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/K1.hx",
 				"--kind",
 				"typedef",
@@ -611,8 +649,10 @@
 		{
 			"name": "M1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/M1.hx",
 				"--kind",
 				"typedef",
@@ -645,8 +685,10 @@
 		{
 			"name": "M2",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/M2.hx",
 				"--kind",
 				"typedef",
@@ -677,8 +719,10 @@
 		{
 			"name": "M3",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/M3.hx",
 				"--kind",
 				"typedef",
@@ -709,8 +753,10 @@
 		{
 			"name": "E1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/E1.hx",
 				"--kind",
 				"typedef",
@@ -741,8 +787,10 @@
 		{
 			"name": "E2",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/E2.hx",
 				"--kind",
 				"typedef",
@@ -773,8 +821,10 @@
 		{
 			"name": "X1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/X1.hx",
 				"--kind",
 				"typedef",
@@ -803,8 +853,10 @@
 		{
 			"name": "X2",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/X2.hx",
 				"--kind",
 				"typedef",
@@ -833,8 +885,10 @@
 		{
 			"name": "X3",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/X3.hx",
 				"--kind",
 				"typedef",
@@ -865,8 +919,10 @@
 		{
 			"name": "X4",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/X4.hx",
 				"--kind",
 				"typedef",
@@ -895,8 +951,10 @@
 		{
 			"name": "X5",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/X5.hx",
 				"--kind",
 				"typedef",
@@ -927,8 +985,10 @@
 		{
 			"name": "X6",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/X6.hx",
 				"--kind",
 				"typedef",
@@ -957,8 +1017,10 @@
 		{
 			"name": "Z1",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z1.hx",
 				"--kind",
 				"typedef",
@@ -989,8 +1051,10 @@
 		{
 			"name": "Z2",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z2.hx",
 				"--kind",
 				"typedef",
@@ -1021,8 +1085,10 @@
 		{
 			"name": "Z3",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z3.hx",
 				"--kind",
 				"typedef",
@@ -1054,8 +1120,10 @@
 			"name": "Z4",
 			"knownDefect": "refuses a doc-led `public var` field that haxe compiles",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z4.hx",
 				"--kind",
 				"typedef",
@@ -1084,8 +1152,10 @@
 		{
 			"name": "Z5",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z5.hx",
 				"--kind",
 				"typedef",
@@ -1116,8 +1186,10 @@
 		{
 			"name": "Z6",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z6.hx",
 				"--kind",
 				"typedef",
@@ -1146,8 +1218,10 @@
 		{
 			"name": "Z7",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z7.hx",
 				"--kind",
 				"typedef",
@@ -1176,8 +1250,10 @@
 		{
 			"name": "Z8",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/Z8.hx",
 				"--kind",
 				"typedef",
@@ -1208,8 +1284,10 @@
 		{
 			"name": "E-DOC-CASE",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/EC1.hx",
 				"--kind",
 				"enum",
@@ -1240,8 +1318,10 @@
 		{
 			"name": "E-LINE-COMMENT-CASE",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/EC2.hx",
 				"--kind",
 				"enum",
@@ -1272,8 +1352,10 @@
 		{
 			"name": "E-MEMBERS-BLOCK",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/EC3.hx",
 				"--kind",
 				"enum",
@@ -1305,8 +1387,10 @@
 		{
 			"name": "E-CASES-IN-ONE-FIELD",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/EC4.hx",
 				"--kind",
 				"enum",
@@ -1335,8 +1419,10 @@
 		{
 			"name": "C-EMPTY-FIELD",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"p/CE1.hx",
 				"--field",
 				"",

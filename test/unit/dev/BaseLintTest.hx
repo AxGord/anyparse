@@ -170,7 +170,7 @@ using StringTools;
 			final landed: String = dir.file('landed');
 			cmd('git -C ${gate.tree} worktree add -q --detach $landed ${gate.base}').check();
 			FileSystem.createDirectory(Path.join([landed, 'bin']));
-			File.saveContent(Path.join([landed, 'bin/hxq']), "echo '[]'\n");
+			File.saveContent(Path.join([landed, 'bin/apq']), "echo '[]'\n");
 			File.saveContent(Path.join([landed, 'bin/apq.js']), '');
 			final work: String = dir.file('work');
 			FileSystem.createDirectory(work);

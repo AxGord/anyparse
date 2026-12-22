@@ -67,7 +67,9 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 	/** The environment variable that names the corpus the suite's harness reads. */
 	public static final FORK_VAR: String = 'ANYPARSE_HXFORMAT_FORK';
 
-	/** The environment variable that pins which `apq.js` the `hxq` shim runs. */
+	/**
+	 * The environment variable that pins which `apq.js` the launcher `bin/apq` runs.
+	 */
 	public static final ENGINE_VAR: String = 'APQ_BIN';
 
 	/** The scope of a whole-tree lint of this project. */
@@ -155,7 +157,9 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 		return gitIn(tree, args);
 	}
 
-	/** `hxq <args>` in `dir` on the worktree's engine, whatever tree it reads. */
+	/**
+	 * The Haxe query `args` in `dir` on the worktree's engine, whatever tree it reads.
+	 */
 	public inline function hxq(dir: String, args: Array<String>): Command {
 		return shim(tree, dir, args);
 	}
@@ -176,13 +180,12 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 	}
 
 	/**
-	 * `hxq <args>` as `hxq` runs it, its standard error written to the file `errLog` (truncated first) instead of a pipe.
-	 * A command that is chatty on stderr — a lint whose oracle reports every configuration unavailable — would otherwise fill
-	 * the pipe, and a writer that meets a full pipe has nowhere to put the rest.
+	 * The Haxe query `args` as the launcher of the tree runs it, its standard error written to the file `errLog` (truncated first)
+	 * instead of a pipe. A command that is chatty on stderr — a lint whose oracle reports every configuration unavailable — would
+	 * otherwise fill the pipe, and a writer that meets a full pipe has nowhere to put the rest.
 	 */
-	public function hxqLogged(dir: String, args: Array<String>, errLog: String): Command {
-		final shim: String = Path.join([tree, 'bin/hxq']);
-		return logged(['sh', shim].concat(args), errLog).at(dir).env(ENGINE_VAR, apq());
+	public function haxeLogged(dir: String, args: Array<String>, errLog: String): Command {
+		return logged(LauncherEnv.haxeCall(tree, args), errLog).at(dir).env(ENGINE_VAR, apq());
 	}
 
 	/** The path the touched file `file` had at the base. */
@@ -267,10 +270,12 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 		return { paths: paths, moved: changed.moved };
 	}
 
-	/** The `hxq` shim of `tree` run in `dir` with `args`, pinned to the engine `tree` built: no staleness probe, no rebuild. */
+	/**
+	 * The Haxe query `args` through the launcher of `tree`, run in `dir` and pinned to the engine `tree` built: no staleness
+	 * probe, no rebuild.
+	 */
 	public static function shim(tree: String, dir: String, args: Array<String>): Command {
-		final shim: String = Path.join([tree, 'bin/hxq']);
-		return cmd('sh $shim $args').at(dir).env(ENGINE_VAR, Path.join([tree, 'bin/apq.js']));
+		return Command.of(LauncherEnv.haxeCall(tree, args)).at(dir).env(ENGINE_VAR, Path.join([tree, 'bin/apq.js']));
 	}
 
 	/** `argv` run with its standard error written to the file `errLog` (truncated first) and nothing on the error pipe. */

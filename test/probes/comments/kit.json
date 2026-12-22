@@ -153,8 +153,10 @@
 			"name": "w2/p01.hx",
 			"fixpoint": "w2/p01.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p01.hx"
 			],
 			"expect": {
@@ -170,8 +172,10 @@
 			"name": "w2/p02.hx",
 			"fixpoint": "w2/p02.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p02.hx"
 			],
 			"expect": {
@@ -187,8 +191,10 @@
 			"name": "w2/p03.hx",
 			"fixpoint": "w2/p03.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p03.hx"
 			],
 			"expect": {
@@ -204,8 +210,10 @@
 			"name": "w2/p04.hx",
 			"fixpoint": "w2/p04.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p04.hx"
 			],
 			"expect": {
@@ -221,8 +229,10 @@
 			"name": "w2/p05.hx",
 			"fixpoint": "w2/p05.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p05.hx"
 			],
 			"expect": {
@@ -238,8 +248,10 @@
 			"name": "w2/p06.hx",
 			"fixpoint": "w2/p06.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p06.hx"
 			],
 			"expect": {
@@ -255,8 +267,10 @@
 			"name": "w2/p07.hx",
 			"fixpoint": "w2/p07.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p07.hx"
 			],
 			"expect": {
@@ -272,8 +286,10 @@
 			"name": "w2/p08.hx",
 			"fixpoint": "w2/p08.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p08.hx"
 			],
 			"expect": {
@@ -289,8 +305,10 @@
 			"name": "w2/p09.hx",
 			"fixpoint": "w2/p09.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p09.hx"
 			],
 			"expect": {
@@ -306,8 +324,10 @@
 			"name": "w2/p10.hx",
 			"fixpoint": "w2/p10.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p10.hx"
 			],
 			"expect": {
@@ -323,8 +343,10 @@
 			"name": "w2/p11.hx",
 			"fixpoint": "w2/p11.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p11.hx"
 			],
 			"expect": {
@@ -340,8 +362,10 @@
 			"name": "w2/p12.hx",
 			"fixpoint": "w2/p12.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p12.hx"
 			],
 			"expect": {
@@ -357,8 +381,10 @@
 			"name": "w2/p13.hx",
 			"fixpoint": "w2/p13.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p13.hx"
 			],
 			"expect": {
@@ -374,8 +400,10 @@
 			"name": "w2/p14.hx",
 			"fixpoint": "w2/p14.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p14.hx"
 			],
 			"expect": {
@@ -391,8 +419,10 @@
 			"name": "w2/p15.hx",
 			"fixpoint": "w2/p15.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p15.hx"
 			],
 			"expect": {
@@ -408,8 +438,10 @@
 			"name": "w2/p16.hx",
 			"fixpoint": "w2/p16.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p16.hx"
 			],
 			"expect": {
@@ -425,8 +457,10 @@
 			"name": "w2/p17.hx",
 			"fixpoint": "w2/p17.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p17.hx"
 			],
 			"expect": {
@@ -442,8 +476,10 @@
 			"name": "w2/p18.hx",
 			"fixpoint": "w2/p18.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p18.hx"
 			],
 			"expect": {
@@ -459,8 +495,10 @@
 			"name": "w2/p19.hx",
 			"fixpoint": "w2/p19.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p19.hx"
 			],
 			"expect": {
@@ -476,8 +514,10 @@
 			"name": "w2/p20.hx",
 			"fixpoint": "w2/p20.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p20.hx"
 			],
 			"expect": {
@@ -493,8 +533,10 @@
 			"name": "w2/p21.hx",
 			"fixpoint": "w2/p21.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p21.hx"
 			],
 			"expect": {
@@ -510,8 +552,10 @@
 			"name": "w2/p22.hx",
 			"fixpoint": "w2/p22.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p22.hx"
 			],
 			"expect": {
@@ -527,8 +571,10 @@
 			"name": "w2/p23.hx",
 			"fixpoint": "w2/p23.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p23.hx"
 			],
 			"expect": {
@@ -544,8 +590,10 @@
 			"name": "w2/p24.hx",
 			"fixpoint": "w2/p24.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p24.hx"
 			],
 			"expect": {
@@ -562,8 +610,10 @@
 			"note": "a line comment before the intersection operator rides its operand, the operator opens the next line",
 			"fixpoint": "w2/p25.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p25.hx"
 			],
 			"expect": {
@@ -580,8 +630,10 @@
 			"note": "a block comment before the intersection operator stays inline on its operand",
 			"fixpoint": "w2/p26.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/p26.hx"
 			],
 			"expect": {
@@ -597,8 +649,10 @@
 			"name": "w2/q02.hx",
 			"fixpoint": "w2/q02.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/q02.hx"
 			],
 			"expect": {
@@ -614,8 +668,10 @@
 			"name": "w2/q10.hx",
 			"fixpoint": "w2/q10.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/q10.hx"
 			],
 			"expect": {
@@ -631,8 +687,10 @@
 			"name": "w2/q22.hx",
 			"fixpoint": "w2/q22.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/q22.hx"
 			],
 			"expect": {
@@ -648,8 +706,10 @@
 			"name": "w2/r1.hx",
 			"fixpoint": "w2/r1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/r1.hx"
 			],
 			"expect": {
@@ -665,8 +725,10 @@
 			"name": "w2/r2.hx",
 			"fixpoint": "w2/r2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/r2.hx"
 			],
 			"expect": {
@@ -682,8 +744,10 @@
 			"name": "w2/r3.hx",
 			"fixpoint": "w2/r3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/r3.hx"
 			],
 			"expect": {
@@ -699,8 +763,10 @@
 			"name": "w2/r4.hx",
 			"fixpoint": "w2/r4.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/r4.hx"
 			],
 			"expect": {
@@ -716,8 +782,10 @@
 			"name": "w2/r5.hx",
 			"fixpoint": "w2/r5.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/r5.hx"
 			],
 			"expect": {
@@ -733,8 +801,10 @@
 			"name": "w2/s1.hx",
 			"fixpoint": "w2/s1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/s1.hx"
 			],
 			"expect": {
@@ -750,8 +820,10 @@
 			"name": "w2/s2.hx",
 			"fixpoint": "w2/s2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/s2.hx"
 			],
 			"expect": {
@@ -767,8 +839,10 @@
 			"name": "w2/s3.hx",
 			"fixpoint": "w2/s3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/s3.hx"
 			],
 			"expect": {
@@ -784,8 +858,10 @@
 			"name": "w2/t1.hx",
 			"fixpoint": "w2/t1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/t1.hx"
 			],
 			"expect": {
@@ -801,8 +877,10 @@
 			"name": "w2/t2.hx",
 			"fixpoint": "w2/t2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/t2.hx"
 			],
 			"expect": {
@@ -818,8 +896,10 @@
 			"name": "w2/t3.hx",
 			"fixpoint": "w2/t3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/t3.hx"
 			],
 			"expect": {
@@ -835,8 +915,10 @@
 			"name": "w2/t4.hx",
 			"fixpoint": "w2/t4.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/t4.hx"
 			],
 			"expect": {
@@ -852,8 +934,10 @@
 			"name": "w2/u1.hx",
 			"fixpoint": "w2/u1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/u1.hx"
 			],
 			"expect": {
@@ -869,8 +953,10 @@
 			"name": "w2/v1.hx",
 			"fixpoint": "w2/v1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/v1.hx"
 			],
 			"expect": {
@@ -886,8 +972,10 @@
 			"name": "w2/v2.hx",
 			"fixpoint": "w2/v2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/v2.hx"
 			],
 			"expect": {
@@ -903,8 +991,10 @@
 			"name": "w2/v3.hx",
 			"fixpoint": "w2/v3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2/v3.hx"
 			],
 			"expect": {
@@ -920,8 +1010,10 @@
 			"name": "w2b/g01.hx",
 			"fixpoint": "w2b/g01.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g01.hx"
 			],
 			"expect": {
@@ -937,8 +1029,10 @@
 			"name": "w2b/g02.hx",
 			"fixpoint": "w2b/g02.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g02.hx"
 			],
 			"expect": {
@@ -954,8 +1048,10 @@
 			"name": "w2b/g03.hx",
 			"fixpoint": "w2b/g03.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g03.hx"
 			],
 			"expect": {
@@ -971,8 +1067,10 @@
 			"name": "w2b/g04.hx",
 			"fixpoint": "w2b/g04.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g04.hx"
 			],
 			"expect": {
@@ -988,8 +1086,10 @@
 			"name": "w2b/g05.hx",
 			"fixpoint": "w2b/g05.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g05.hx"
 			],
 			"expect": {
@@ -1005,8 +1105,10 @@
 			"name": "w2b/g06.hx",
 			"fixpoint": "w2b/g06.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g06.hx"
 			],
 			"expect": {
@@ -1022,8 +1124,10 @@
 			"name": "w2b/g07.hx",
 			"fixpoint": "w2b/g07.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g07.hx"
 			],
 			"expect": {
@@ -1037,8 +1141,10 @@
 			"name": "w2b/g08.hx",
 			"fixpoint": "w2b/g08.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g08.hx"
 			],
 			"expect": {
@@ -1054,8 +1160,10 @@
 			"name": "w2b/g09.hx",
 			"fixpoint": "w2b/g09.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g09.hx"
 			],
 			"expect": {
@@ -1071,8 +1179,10 @@
 			"name": "w2b/g10.hx",
 			"fixpoint": "w2b/g10.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g10.hx"
 			],
 			"expect": {
@@ -1088,8 +1198,10 @@
 			"name": "w2b/g11.hx",
 			"fixpoint": "w2b/g11.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g11.hx"
 			],
 			"expect": {
@@ -1105,8 +1217,10 @@
 			"name": "w2b/g12.hx",
 			"fixpoint": "w2b/g12.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g12.hx"
 			],
 			"expect": {
@@ -1122,8 +1236,10 @@
 			"name": "w2b/g13.hx",
 			"fixpoint": "w2b/g13.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g13.hx"
 			],
 			"expect": {
@@ -1139,8 +1255,10 @@
 			"name": "w2b/g14.hx",
 			"fixpoint": "w2b/g14.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g14.hx"
 			],
 			"expect": {
@@ -1154,8 +1272,10 @@
 			"name": "w2b/g15.hx",
 			"fixpoint": "w2b/g15.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g15.hx"
 			],
 			"expect": {
@@ -1171,8 +1291,10 @@
 			"name": "w2b/g16.hx",
 			"fixpoint": "w2b/g16.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g16.hx"
 			],
 			"expect": {
@@ -1186,8 +1308,10 @@
 			"name": "w2b/g17.hx",
 			"fixpoint": "w2b/g17.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g17.hx"
 			],
 			"expect": {
@@ -1203,8 +1327,10 @@
 			"name": "w2b/g18.hx",
 			"fixpoint": "w2b/g18.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/g18.hx"
 			],
 			"expect": {
@@ -1220,8 +1346,10 @@
 			"name": "w2b/h01.hx",
 			"fixpoint": "w2b/h01.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h01.hx"
 			],
 			"expect": {
@@ -1237,8 +1365,10 @@
 			"name": "w2b/h02.hx",
 			"fixpoint": "w2b/h02.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h02.hx"
 			],
 			"expect": {
@@ -1254,8 +1384,10 @@
 			"name": "w2b/h03.hx",
 			"fixpoint": "w2b/h03.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h03.hx"
 			],
 			"expect": {
@@ -1269,8 +1401,10 @@
 			"name": "w2b/h04.hx",
 			"fixpoint": "w2b/h04.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h04.hx"
 			],
 			"expect": {
@@ -1286,8 +1420,10 @@
 			"name": "w2b/h05.hx",
 			"fixpoint": "w2b/h05.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h05.hx"
 			],
 			"expect": {
@@ -1303,8 +1439,10 @@
 			"name": "w2b/h06.hx",
 			"fixpoint": "w2b/h06.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h06.hx"
 			],
 			"expect": {
@@ -1320,8 +1458,10 @@
 			"name": "w2b/h07.hx",
 			"fixpoint": "w2b/h07.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h07.hx"
 			],
 			"expect": {
@@ -1337,8 +1477,10 @@
 			"name": "w2b/h08.hx",
 			"fixpoint": "w2b/h08.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h08.hx"
 			],
 			"expect": {
@@ -1354,8 +1496,10 @@
 			"name": "w2b/h09.hx",
 			"fixpoint": "w2b/h09.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/h09.hx"
 			],
 			"expect": {
@@ -1369,8 +1513,10 @@
 			"name": "w2b/k01.hx",
 			"fixpoint": "w2b/k01.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/k01.hx"
 			],
 			"expect": {
@@ -1384,8 +1530,10 @@
 			"name": "w2b/k02.hx",
 			"fixpoint": "w2b/k02.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/k02.hx"
 			],
 			"expect": {
@@ -1399,8 +1547,10 @@
 			"name": "w2b/k03.hx",
 			"fixpoint": "w2b/k03.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/k03.hx"
 			],
 			"expect": {
@@ -1416,8 +1566,10 @@
 			"name": "w2b/m01.hx",
 			"fixpoint": "w2b/m01.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/m01.hx"
 			],
 			"expect": {
@@ -1433,8 +1585,10 @@
 			"name": "w2b/m02.hx",
 			"fixpoint": "w2b/m02.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2b/m02.hx"
 			],
 			"expect": {
@@ -1450,8 +1604,10 @@
 			"name": "bwd/c1.hx",
 			"fixpoint": "bwd/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bwd/c1.hx"
 			],
 			"expect": {
@@ -1467,8 +1623,10 @@
 			"name": "bwd/c2.hx",
 			"fixpoint": "bwd/c2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bwd/c2.hx"
 			],
 			"expect": {
@@ -1484,8 +1642,10 @@
 			"name": "bwd/c3.hx",
 			"fixpoint": "bwd/c3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bwd/c3.hx"
 			],
 			"expect": {
@@ -1501,8 +1661,10 @@
 			"name": "bwd/c4.hx",
 			"fixpoint": "bwd/c4.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bwd/c4.hx"
 			],
 			"expect": {
@@ -1518,8 +1680,10 @@
 			"name": "bwd/C5.hx",
 			"fixpoint": "bwd/C5.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bwd/C5.hx",
 				"--write"
 			],
@@ -1547,8 +1711,10 @@
 			"name": "bwd/C6.hx",
 			"fixpoint": "bwd/C6.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bwd/C6.hx",
 				"--write"
 			],
@@ -1577,8 +1743,10 @@
 			"note": "symmetric braces: a line comment leading a bare then-branch of a value if/else must stay inside the inserted brace",
 			"fixpoint": "Main.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"Main.hx"
 			],
 			"files": {
@@ -1598,8 +1766,10 @@
 			"name": "bw2/v1.hx",
 			"fixpoint": "bw2/v1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/v1.hx"
 			],
 			"expect": {
@@ -1615,8 +1785,10 @@
 			"name": "bw2/v2.hx",
 			"fixpoint": "bw2/v2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/v2.hx"
 			],
 			"expect": {
@@ -1632,8 +1804,10 @@
 			"name": "bw2/v3.hx",
 			"fixpoint": "bw2/v3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/v3.hx"
 			],
 			"expect": {
@@ -1649,8 +1823,10 @@
 			"name": "bw2/c1.hx",
 			"fixpoint": "bw2/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/c1.hx"
 			],
 			"expect": {
@@ -1666,8 +1842,10 @@
 			"name": "bw2/c2.hx",
 			"fixpoint": "bw2/c2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/c2.hx"
 			],
 			"expect": {
@@ -1683,8 +1861,10 @@
 			"name": "bw2/k1.hx",
 			"fixpoint": "bw2/k1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/k1.hx"
 			],
 			"expect": {
@@ -1700,8 +1880,10 @@
 			"name": "bw2/e1.hx",
 			"fixpoint": "bw2/e1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/e1.hx"
 			],
 			"expect": {
@@ -1717,8 +1899,10 @@
 			"name": "bw2/s1.hx",
 			"fixpoint": "bw2/s1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/s1.hx"
 			],
 			"expect": {
@@ -1734,8 +1918,10 @@
 			"name": "bw2k/v1.hx",
 			"fixpoint": "bw2k/v1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2k/v1.hx"
 			],
 			"expect": {
@@ -1751,8 +1937,10 @@
 			"name": "bw2k/c1.hx",
 			"fixpoint": "bw2k/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2k/c1.hx"
 			],
 			"expect": {
@@ -1768,8 +1956,10 @@
 			"name": "bw2k/c2.hx",
 			"fixpoint": "bw2k/c2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2k/c2.hx"
 			],
 			"expect": {
@@ -1785,8 +1975,10 @@
 			"name": "bw2k/k1.hx",
 			"fixpoint": "bw2k/k1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2k/k1.hx"
 			],
 			"expect": {
@@ -1802,8 +1994,10 @@
 			"name": "bw2k/e1.hx",
 			"fixpoint": "bw2k/e1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2k/e1.hx"
 			],
 			"expect": {
@@ -1820,8 +2014,10 @@
 			"knownDefect": "a blank line between two own-line comments is dropped, here as in every leading-comment run (the trivia model keeps no gap between comments)",
 			"fixpoint": "bw2/b1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"bw2/b1.hx"
 			],
 			"expect": {
@@ -1837,8 +2033,10 @@
 			"name": "w2c/r1a.hx",
 			"fixpoint": "w2c/r1a.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2c/r1a.hx"
 			],
 			"expect": {
@@ -1854,8 +2052,10 @@
 			"name": "w2c/r1b.hx",
 			"fixpoint": "w2c/r1b.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2c/r1b.hx"
 			],
 			"expect": {
@@ -1871,8 +2071,10 @@
 			"name": "w2c/r4a.hx",
 			"fixpoint": "w2c/r4a.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2c/r4a.hx"
 			],
 			"expect": {
@@ -1888,8 +2090,10 @@
 			"name": "w2c/r4b.hx",
 			"fixpoint": "w2c/r4b.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2c/r4b.hx"
 			],
 			"expect": {
@@ -1905,8 +2109,10 @@
 			"name": "w2d/q1.hx",
 			"fixpoint": "w2d/q1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2d/q1.hx"
 			],
 			"expect": {
@@ -1922,8 +2128,10 @@
 			"name": "w2d/q2.hx",
 			"fixpoint": "w2d/q2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2d/q2.hx"
 			],
 			"expect": {
@@ -1939,8 +2147,10 @@
 			"name": "w2e/n2.hx",
 			"fixpoint": "w2e/n2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/n2.hx"
 			],
 			"expect": {
@@ -1956,8 +2166,10 @@
 			"name": "w2e/n3.hx",
 			"fixpoint": "w2e/n3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/n3.hx"
 			],
 			"expect": {
@@ -1973,8 +2185,10 @@
 			"name": "w2e/n4.hx",
 			"fixpoint": "w2e/n4.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/n4.hx"
 			],
 			"expect": {
@@ -1990,8 +2204,10 @@
 			"name": "w2e/n6.hx",
 			"fixpoint": "w2e/n6.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/n6.hx"
 			],
 			"expect": {
@@ -2007,8 +2223,10 @@
 			"name": "w2e/n8.hx",
 			"fixpoint": "w2e/n8.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/n8.hx"
 			],
 			"expect": {
@@ -2024,8 +2242,10 @@
 			"name": "w2e/t1.hx",
 			"fixpoint": "w2e/t1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/t1.hx"
 			],
 			"expect": {
@@ -2041,8 +2261,10 @@
 			"name": "w2e/t2.hx",
 			"fixpoint": "w2e/t2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/t2.hx"
 			],
 			"expect": {
@@ -2058,8 +2280,10 @@
 			"name": "w2e/t3.hx",
 			"fixpoint": "w2e/t3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/t3.hx"
 			],
 			"expect": {
@@ -2075,8 +2299,10 @@
 			"name": "w2e/t4.hx",
 			"fixpoint": "w2e/t4.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/t4.hx"
 			],
 			"expect": {
@@ -2093,8 +2319,10 @@
 			"knownDefect": "a block comment between a statement's last operand and its `;` has no slot: it is moved below the statement",
 			"fixpoint": "w2e/t5.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/t5.hx"
 			],
 			"expect": {
@@ -2110,8 +2338,10 @@
 			"name": "w2e/t6.hx",
 			"fixpoint": "w2e/t6.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/t6.hx"
 			],
 			"expect": {
@@ -2127,8 +2357,10 @@
 			"name": "w2e/p3.hx",
 			"fixpoint": "w2e/p3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/p3.hx"
 			],
 			"expect": {
@@ -2144,8 +2376,10 @@
 			"name": "w2e/p8.hx",
 			"fixpoint": "w2e/p8.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"w2e/p8.hx"
 			],
 			"expect": {
@@ -2161,8 +2395,10 @@
 			"name": "trailcomma-add/A.hx",
 			"fixpoint": "trailcomma-add/A.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"trailcomma-add/A.hx"
 			],
 			"expect": {
@@ -2178,8 +2414,10 @@
 			"name": "tce-keep/c1.hx",
 			"fixpoint": "tce-keep/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"tce-keep/c1.hx",
 				"--one-pass"
 			],
@@ -2196,8 +2434,10 @@
 			"name": "tce-remove/c1.hx",
 			"fixpoint": "tce-remove/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"tce-remove/c1.hx",
 				"--one-pass"
 			],
@@ -2214,8 +2454,10 @@
 			"name": "tce-add/c1.hx",
 			"fixpoint": "tce-add/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"tce-add/c1.hx",
 				"--one-pass"
 			],
@@ -2232,8 +2474,10 @@
 			"name": "anon-comment/v11.hx",
 			"fixpoint": "anon-comment/v11.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"anon-comment/v11.hx"
 			],
 			"expect": {
@@ -2249,8 +2493,10 @@
 			"name": "lead/A.hx",
 			"fixpoint": "lead/A.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"lead/A.hx"
 			],
 			"note": "a block comment leading every field of a typedef body, the first included, stays before its field in one rewrite",
@@ -2267,8 +2513,10 @@
 			"name": "lead/G.hx",
 			"fixpoint": "lead/G.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"lead/G.hx"
 			],
 			"note": "a block comment leading only the first typedef field stays before it in one rewrite",
@@ -2285,8 +2533,10 @@
 			"name": "lead/C.hx",
 			"fixpoint": "lead/C.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"lead/C.hx"
 			],
 			"note": "an inline anon type whose first field has a block lead is laid out in one rewrite, each comment before its field",
@@ -2303,8 +2553,10 @@
 			"name": "kwv/o2.hx",
 			"fixpoint": "kwv/o2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"kwv/o2.hx"
 			],
 			"expect": {
@@ -2320,8 +2572,10 @@
 			"name": "kwv/m.hx",
 			"fixpoint": "kwv/m.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"kwv/m.hx"
 			],
 			"expect": {
@@ -2337,8 +2591,10 @@
 			"name": "kwv-trypolicy/b.hx",
 			"fixpoint": "kwv-trypolicy/b.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"kwv-trypolicy/b.hx"
 			],
 			"expect": {
@@ -2354,8 +2610,10 @@
 			"name": "kwv-objlit/o.hx",
 			"fixpoint": "kwv-objlit/o.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"kwv-objlit/o.hx"
 			],
 			"expect": {
@@ -2371,8 +2629,10 @@
 			"name": "vmg/c1.hx",
 			"fixpoint": "vmg/c1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"vmg/c1.hx",
 				"--one-pass"
 			],
@@ -2389,8 +2649,10 @@
 			"name": "vmg/c3.hx",
 			"fixpoint": "vmg/c3.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"vmg/c3.hx",
 				"--one-pass"
 			],
@@ -2407,8 +2669,10 @@
 			"name": "vmg/c4.hx",
 			"fixpoint": "vmg/c4.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"vmg/c4.hx",
 				"--one-pass"
 			],
@@ -2426,8 +2690,10 @@
 			"note": "a comment between `->` and the arrow body: base drops it and refuses (exit 1); kept, the body nested one indent under a line comment",
 			"fixpoint": "arrow/a1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"arrow/a1.hx",
 				"--one-pass"
 			],
@@ -2445,8 +2711,10 @@
 			"note": "a comment between `->` and the arrow body: base drops it and refuses (exit 1); kept, the body nested one indent under a line comment",
 			"fixpoint": "arrow/a2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"arrow/a2.hx",
 				"--one-pass"
 			],
@@ -2464,8 +2732,10 @@
 			"note": "a comment between a var initializer's `=` and its value: base drops it and refuses (exit 1); kept, a value below a line comment nested one indent under it",
 			"fixpoint": "varinit/v1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"varinit/v1.hx",
 				"--one-pass"
 			],
@@ -2483,8 +2753,10 @@
 			"note": "a comment between a var initializer's `=` and its value: base drops it and refuses (exit 1); kept, a value below a line comment nested one indent under it",
 			"fixpoint": "varinit/v2.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"varinit/v2.hx",
 				"--one-pass"
 			],
@@ -2500,8 +2772,10 @@
 		{
 			"name": "delete/t1.hx",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-member",
+				"--lang-default",
+				"haxe",
 				"delete/t1.hx",
 				"--type",
 				"T",

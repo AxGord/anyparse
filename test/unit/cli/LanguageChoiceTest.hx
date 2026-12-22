@@ -156,7 +156,10 @@ import sys.FileSystem;
 		Assert.raises(() -> choose(new LintCommand(), ['A.hx', '--lang-default']), UsageFailure);
 	}
 
-	/** The argv `bin/hxq` builds formats a `.json` file as `apq` does, and a `.hx` file as Haxe — never a parse error. */
+	/**
+	 * The argv a Haxe call of the dev tools builds (`--lang-default haxe`) formats a `.json` file as `apq` does, and a `.hx` file
+	 * as Haxe — never a parse error.
+	 */
 	public function testHxqFormatsJsonAsApqDoes(): Void {
 		final json: String = CliFixture.writeAs('hxqlang', 'json', '{"a": [1, 2]}\n');
 		final hx: String = CliFixture.write('hxqlang', 'class A {}\n');

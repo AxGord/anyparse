@@ -116,7 +116,7 @@ using StringTools;
 		return TempDir.with(dir -> {
 			final tree: String = dir.file('tree');
 			FileSystem.createDirectory(Path.join([tree, 'bin']));
-			File.saveContent(Path.join([tree, 'bin/hxq']), '$script\n');
+			File.saveContent(Path.join([tree, 'bin/apq']), '${LintStandIn.HAXE_DEFAULT_DROPPED}$script\n');
 			File.saveContent(Path.join([tree, 'bin/apq.js']), '');
 			return body(tree);
 		});

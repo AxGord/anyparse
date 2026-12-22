@@ -4,6 +4,7 @@ import anyparse.util.Compare;
 import dev.LintHeap;
 import dev.Parity;
 import dev.Repo;
+import devkit.Args.UsageError;
 import devkit.Command;
 import haxe.Exception;
 import haxe.io.Path;
@@ -63,7 +64,7 @@ using StringTools;
 				},
 				{
 					name: 'writes',
-					argv: ['hxq', 'write'],
+					argv: ['apq', 'write', '--lang-default', 'haxe'],
 					stdin: null,
 					files: files
 				}
@@ -71,20 +72,15 @@ using StringTools;
 			Assert.same([], runs[0].differences, 'each side appends to a fresh log');
 			Assert.equals('echo x in\n', runs[0].tip.out);
 			Assert.equals('start\necho x in\n', runs[0].tip.files['log']);
-			Assert.equals('write --lang-default haxe \n', runs[1].base.out, 'the hxq shim adds its language');
+			Assert.equals('write --lang-default haxe \n', runs[1].base.out, 'the shim passes the argv on');
 			Assert.same(['files differ: out.txt'], runs[1].differences);
 		});
 	}
 
 	public function testTheEngineArgvIsWhatTheShimPassesOn(): Void {
-		final tree: Null<String> = Repo.ofScript();
-		if (tree == null) {
-			Assert.fail('the suite runs from a tree\'s bin/');
-			return;
-		}
-		Assert.same(['fmt', '--lang-default', 'haxe', 'A.hx'], Parity.engineArgv(tree, ['hxq', 'fmt', 'A.hx']));
-		Assert.same(['get', 'a.json', 'x'], Parity.engineArgv(tree, ['apq', 'get', 'a.json', 'x']));
-		Assert.same([], Parity.engineArgv(tree, ['hxq']));
+		Assert.same(['fmt', '--lang-default', 'haxe', 'A.hx'], Parity.engineArgv(['apq', 'fmt', '--lang-default', 'haxe', 'A.hx']));
+		Assert.same(['get', 'a.json', 'x'], Parity.engineArgv(['apq', 'get', 'a.json', 'x']));
+		Assert.same([], Parity.engineArgv(['apq']));
 	}
 
 	public function testAnEngineWithNoBatchEntryFailsEveryInvocationOfItsShare(): Void {
@@ -142,28 +138,8 @@ using StringTools;
 	@:killer('M-PARITY-NODE-FLAGS-RESPELT')
 	public function testTheNodeFlagsAreWhatTheApqShimAnswers(): Void {
 		TempDir.with(dir -> {
-			final tree: String = shimTree(dir.file('flags'), 'echo --max-old-space-size=7; echo --trace-gc', '');
+			final tree: String = shimTree(dir.file('flags'), 'echo --max-old-space-size=7; echo --trace-gc');
 			Assert.same(['--max-old-space-size=7', '--trace-gc'], Parity.nodeFlags(tree));
-		});
-	}
-
-	@:pin('control')
-	@:killer('M-PARITY-PRESET-RESPELT')
-	public function testTheHxqPresetIsWhatTheHxqShimInserts(): Void {
-		TempDir.with(dir -> {
-			final tree: String = shimTree(dir.file('preset'), '', '    set -- "$$cmd" --lang-default kotlin "$$@"');
-			Assert.same(['fmt', '--lang-default', 'kotlin', 'A.kt'], Parity.engineArgv(tree, ['hxq', 'fmt', 'A.kt']));
-			Assert.same(['fmt', 'A.kt'], Parity.engineArgv(tree, ['apq', 'fmt', 'A.kt']));
-		});
-	}
-
-	@:pin('control')
-	@:killer('M-PARITY-SHIM-LINE-SILENT')
-	public function testAShimWithoutTheReadLineFailsInsteadOfDefaulting(): Void {
-		TempDir.with(dir -> {
-			final bare: String = shimTree(dir.file('bare'), 'echo none', 'echo none');
-			Assert.raises(() -> Parity.engineArgv(bare, ['hxq', 'fmt', 'A.hx']), Exception);
-			Assert.same(['fmt', 'A.hx'], Parity.engineArgv(bare, ['apq', 'fmt', 'A.hx']), 'the apq shim adds nothing, so it reads nothing');
 		});
 	}
 
@@ -198,7 +174,7 @@ using StringTools;
 		TempDir.with(dir -> {
 			final invocation: Invocation = {
 				name: 'writes',
-				argv: ['hxq', 'write'],
+				argv: ['apq', 'write'],
 				stdin: null,
 				files: ['a.hx' => 'two'],
 				commits: [['a.hx' => 'one']]
@@ -218,9 +194,9 @@ using StringTools;
 		TempDir.with(dir -> {
 			final suite: String = dir.file('suite.json');
 			File.saveContent(suite, '{"files": {"s.hx": "shared"}, "invocations": [
-			{"name": "bare", "argv": ["hxq", "x"]},
-			{"name": "committed", "argv": ["hxq", "x"], "commits": [{"a.hx": "1"}, {"a.hx": "2"}]},
-			{"name": "edited", "argv": ["hxq", "x"], "commits": [{"a.hx": "1"}], "files": {"a.hx": "3"}}
+			{"name": "bare", "argv": ["apq", "x"]},
+			{"name": "committed", "argv": ["apq", "x"], "commits": [{"a.hx": "1"}, {"a.hx": "2"}]},
+			{"name": "edited", "argv": ["apq", "x"], "commits": [{"a.hx": "1"}], "files": {"a.hx": "3"}}
 		]}');
 			final runs: Array<Invocation> = Parity.load(suite).invocations;
 			Assert.same([], runs[0].commits ?? []);
@@ -263,8 +239,21 @@ using StringTools;
 	@:killer('M-PARITY-NODE-FLAGS-UNCHECKED')
 	public function testAShimThatCannotAnswerTheNodeFlagsFails(): Void {
 		TempDir.with(dir -> {
-			final bare: String = shimTree(dir.file('mute'), 'exit 2', '');
+			final bare: String = shimTree(dir.file('mute'), 'exit 2');
 			Assert.raises(Parity.nodeFlags.bind(bare), Exception);
+		});
+	}
+
+	/**
+	 * A suite invocation that names the retired `hxq` preset is refused at load: parity runs the engine through `bin/apq` alone.
+	 */
+	@:pin('control')
+	@:killer('M-PARITY-RETIRED-PRESET-RUN')
+	public function testASuiteInvocationNamingHxqIsRefused(): Void {
+		TempDir.with(dir -> {
+			final suite: String = dir.file('suite.json');
+			File.saveContent(suite, '{"files": {}, "invocations": [{"name": "old", "argv": ["hxq", "fmt", "A.hx"]}]}');
+			Assert.raises(Parity.load.bind(suite), UsageError);
 		});
 	}
 
@@ -294,11 +283,12 @@ using StringTools;
 		};
 	}
 
-	/** A tree at `root` whose `bin/apq` holds the line `apqLine` and whose `bin/hxq` holds `hxqLine`. */
-	private static function shimTree(root: String, apqLine: String, hxqLine: String): String {
+	/**
+	 * A tree at `root` whose `bin/apq` holds the line `apqLine`.
+	 */
+	private static function shimTree(root: String, apqLine: String): String {
 		FileSystem.createDirectory(Path.join([root, 'bin']));
 		File.saveContent(Path.join([root, 'bin', 'apq']), '#!/usr/bin/env sh\n$apqLine\n');
-		File.saveContent(Path.join([root, 'bin', 'hxq']), '#!/usr/bin/env sh\n$hxqLine\n');
 		return root;
 	}
 

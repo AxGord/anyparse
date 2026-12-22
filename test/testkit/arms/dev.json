@@ -1372,22 +1372,6 @@
 			"note": "the batch process runs node with a constant instead of the flags bin/apq carries, so a changed shim flag leaves parity and probe on the old one"
 		},
 		{
-			"name": "M-PARITY-PRESET-RESPELT",
-			"type": "dev.Parity",
-			"method": "engineArgv",
-			"find": "shimWords(shimTree, 'hxq', ~/set -- \"\\$cmd\" ([^\"]*)\"\\$@\"/)",
-			"replace": "['--lang-default', 'haxe']",
-			"note": "the hxq argv prefix is spelled in the tool instead of read from bin/hxq, so a changed preset reaches a batch process only after a hand edit"
-		},
-		{
-			"name": "M-PARITY-SHIM-LINE-SILENT",
-			"type": "dev.Parity",
-			"method": "shimWords",
-			"find": "if (!row.match(File.getContent(file))) throw new Exception('$file has no line matching ${row}');",
-			"replace": "if (!row.match(File.getContent(file))) return [];",
-			"note": "a shim without the line parity reads answers no words instead of failing, so a batch process runs without the hxq preset while a call through the shim keeps it"
-		},
-		{
 			"name": "M-LINT-NEW-BASE-BLIND",
 			"type": "dev.GateLint",
 			"method": "lintOutcome",
@@ -5531,8 +5515,8 @@
 			"name": "M-LINT-HEAP-GATELINT-SITE",
 			"type": "dev.GateLint",
 			"method": "lintCommand",
-			"find": "return LintHeap.spawn(_gate.hxqLogged(",
-			"replace": "return (_gate.hxqLogged(",
+			"find": "return LintHeap.spawn(_gate.haxeLogged(",
+			"replace": "return (_gate.haxeLogged(",
 			"note": "the slice gate lint runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
 		},
 		{
@@ -6938,8 +6922,8 @@
 			"name": "M-DEV-RETIRED-PIN-SILENT",
 			"type": "dev.Dev",
 			"method": "run",
-			"find": "RetiredEnv.handOver(RETIRED_PINS, Sys.getEnv, Sys.putEnv)",
-			"replace": "[]",
+			"find": "RetiredEnv.refusal(RETIRED_KNOBS, Sys.getEnv)",
+			"replace": "RetiredEnv.refusal(RETIRED_KNOBS.filter(knob -> knob != 'BIN'), Sys.getEnv)",
 			"note": "a retired HXQ_BIN left set is dropped without a word, so a caller pinning an engine by the old name runs another one unawares"
 		},
 		{
@@ -7029,6 +7013,29 @@
 			"find": "probe.out == '$SENTINEL\\n'",
 			"replace": "StringTools.contains(probe.out, SENTINEL)",
 			"note": "a launcher whose output merely contains the sentinel counts as renamed, so a checkout that answers with anything more loses the retired spellings its tools read"
+		},
+		{
+			"name": "M-PARITY-RETIRED-PRESET-RUN",
+			"type": "dev.Parity",
+			"method": "load",
+			"find": "given.argv.length == 0 || given.argv[0] != SHIM",
+			"replace": "given.argv.length == 0",
+			"note": "a suite invocation naming the retired hxq preset loads, so parity keeps running bin/hxq, which is about to stop running the engine"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-HAXE-DEFAULT-DROPPED",
+			"type": "dev.LauncherEnv",
+			"method": "haxeCall",
+			"find": "launcher.concat([args[0]]).concat(HAXE_DEFAULT).concat(args.slice(1))",
+			"replace": "launcher.concat(args)",
+			"note": "a dev tool's Haxe call loses the Haxe default the retired hxq preset added, so a walk over a directory reads its JSON files too and a call with no file argument names no grammar"
+		},
+		{
+			"name": "M-LAUNCHER-ENV-CHECKOUT-PRESET-DROPPED",
+			"type": "dev.LauncherEnv",
+			"method": "checkoutCall",
+			"force": "haxeCall(tree, args)",
+			"note": "the base lint of a checkout from before the rename runs its bin/apq with the Haxe default instead of its own hxq preset, so a checkout with no bin/apq fails and an engine older than the Haxe default refuses it"
 		}
 	]
 }

@@ -403,12 +403,13 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	): Int {
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $tip').run();
 		if (!added.ok) return refuse('worktree of $tip failed: ${MutationSlot.oneLine(added.err + added.failure)}');
-		final hxq: String = Path.join([repo, 'bin/hxq']);
 		final files: Array<String> = cmd('git -C $tree diff --name-only $base $tip').run().out.split('\n').filter(f -> f.endsWith('.hx'));
 		final shown: Array<String> = [ for (file in files) for (arg in ['--diff', file]) arg ];
-		final report: Result = Command.of(['sh', hxq, 'changed', base].concat(shown)).at(tree).run();
-		if (!report.ok) return refuse('hxq changed $base failed: ${MutationSlot.oneLine(report.err + report.failure)}');
-		final meta: Result = cmd('sh $hxq meta @:build src tools/src --flat --limit 100000').at(tree).run();
+		final report: Result = Command.of(LauncherEnv.haxeCall(repo, ['changed', base].concat(shown))).at(tree).run();
+		if (!report.ok) return refuse('apq changed $base failed: ${MutationSlot.oneLine(report.err + report.failure)}');
+		final meta: Result = Command.of(LauncherEnv.haxeCall(repo, ['meta', '@:build', 'src', 'tools/src', '--flat', '--limit', '100000']))
+			.at(tree)
+			.run();
 		final plan: ReachPlan = plan(ChangedMembers.of(report.out), file -> {
 			final path: String = Path.join([tree, file]);
 			FileSystem.exists(path) ? File.getContent(path) : null;

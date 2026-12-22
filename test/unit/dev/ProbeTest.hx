@@ -69,8 +69,8 @@ import sys.io.File;
 			File.saveContent(
 				kitFile,
 				'{"compile":{"args":["-cp",".","-main","Main","--interp"],"defines":[[]],"run":true},"invocations":['
-				+ '{"name":"same","argv":["hxq","keep"],"files":{"Main.hx":${JsonText.quote(program)}}},'
-				+ '{"name":"changes","argv":["hxq","change"],"files":{"Main.hx":${JsonText.quote(program)}}}]}'
+				+ '{"name":"same","argv":["apq","keep"],"files":{"Main.hx":${JsonText.quote(program)}}},'
+				+ '{"name":"changes","argv":["apq","change"],"files":{"Main.hx":${JsonText.quote(program)}}}]}'
 			);
 			final engineFile: String = dir.file('e.js');
 			File.saveContent(engineFile, [
@@ -117,7 +117,7 @@ import sys.io.File;
 			File.saveContent(
 				kitFile,
 				'{"files":{"in.txt":"x\\n"},"compile":{"args":["--version"],"defines":[[],["--no-such-haxe-flag"]]},"invocations":['
-				+ '{"name":"writes","argv":["hxq","write"]},{"name":"echoes","argv":["apq","echo","y"],"stdin":"in"},'
+				+ '{"name":"writes","argv":["apq","write"]},{"name":"echoes","argv":["apq","echo","y"],"stdin":"in"},'
 				+ '{"name":"formats","argv":["apq","fmt","in.txt"],"fixpoint":"in.txt"}]}'
 			);
 			final a: String = engine(dir.file('a.js'), 'A');
@@ -292,8 +292,8 @@ import sys.io.File;
 			File.saveContent(
 				kitFile,
 				'{"files":{"A.hx":"class A {\\n  var x:Int;\\n}\\n","hxformat.json":"{\\"noSuchKnobAtAll\\": 1}"},"invocations":['
-				+ '{"name":"formats","argv":["hxq","fmt","A.hx"]},{"name":"writes","argv":["hxq","fmt","--write","A.hx"]},'
-				+ '{"name":"probes","argv":["hxq","probe","-"],"stdin":"var x = 1;"},{"name":"unknown","argv":["apq","no-such-command"]}]}'
+				+ '{"name":"formats","argv":["apq","fmt","A.hx"]},{"name":"writes","argv":["apq","fmt","--write","A.hx"]},{"name":"probes",'
+				+ '"argv":["apq","probe","--lang","haxe","-"],"stdin":"var x = 1;"},{"name":"unknown","argv":["apq","no-such-command"]}]}'
 			);
 			Assert.same([], Probe.processParity(tree, Path.join([tree, 'bin', 'apq.js']), Probe.load(kitFile), 2));
 		});

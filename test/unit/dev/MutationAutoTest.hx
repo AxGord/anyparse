@@ -696,11 +696,11 @@ using StringTools;
 			''
 		].join('\n');
 		File.saveContent(score, program.replace('VALUE', '1'));
-		cmd('sh bin/hxq fmt --write $score').at(repo).check();
+		cmd('sh bin/apq fmt --write $score').at(repo).check();
 		LiveGitTree.commit(repo, 'add the fixture');
 		final base: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
 		File.saveContent(score, program.replace('VALUE', '2'));
-		cmd('sh bin/hxq fmt --write $score').at(repo).check();
+		cmd('sh bin/apq fmt --write $score').at(repo).check();
 		LiveGitTree.commit(repo, 'raise the score');
 		return base;
 	}

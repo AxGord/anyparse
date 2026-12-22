@@ -26,8 +26,10 @@
 		{
 			"name": "ast depth",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"src/demo/Named.hx",
 				"--depth",
 				"1"
@@ -36,8 +38,10 @@
 		{
 			"name": "ast select source",
 			"argv": [
-				"hxq",
+				"apq",
 				"ast",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet",
@@ -47,8 +51,10 @@
 		{
 			"name": "refs decls",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"greet",
 				"src",
 				"--decls"
@@ -57,8 +63,10 @@
 		{
 			"name": "refs several names",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"greet",
 				"name",
 				"--",
@@ -68,8 +76,10 @@
 		{
 			"name": "refs json",
 			"argv": [
-				"hxq",
+				"apq",
 				"refs",
+				"--lang-default",
+				"haxe",
 				"greet",
 				"src",
 				"--json"
@@ -78,8 +88,10 @@
 		{
 			"name": "uses",
 			"argv": [
-				"hxq",
+				"apq",
 				"uses",
+				"--lang-default",
+				"haxe",
 				"Shape",
 				"src"
 			]
@@ -87,8 +99,10 @@
 		{
 			"name": "blast",
 			"argv": [
-				"hxq",
+				"apq",
 				"blast",
+				"--lang-default",
+				"haxe",
 				"Greeter",
 				"src"
 			]
@@ -96,8 +110,10 @@
 		{
 			"name": "mentions flat",
 			"argv": [
-				"hxq",
+				"apq",
 				"mentions",
+				"--lang-default",
+				"haxe",
 				"name",
 				"src",
 				"--flat",
@@ -108,8 +124,10 @@
 		{
 			"name": "lit",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"Hello",
 				"src"
 			]
@@ -117,8 +135,10 @@
 		{
 			"name": "lit comments",
 			"argv": [
-				"hxq",
+				"apq",
 				"lit",
+				"--lang-default",
+				"haxe",
 				"Greets",
 				"src",
 				"--include-comments"
@@ -127,8 +147,10 @@
 		{
 			"name": "meta",
 			"argv": [
-				"hxq",
+				"apq",
 				"meta",
+				"--lang-default",
+				"haxe",
 				"@:keep",
 				"src"
 			]
@@ -136,8 +158,10 @@
 		{
 			"name": "search",
 			"argv": [
-				"hxq",
+				"apq",
 				"search",
+				"--lang-default",
+				"haxe",
 				"greet($x)",
 				"src"
 			]
@@ -145,16 +169,20 @@
 		{
 			"name": "symbols",
 			"argv": [
-				"hxq",
+				"apq",
 				"symbols",
+				"--lang-default",
+				"haxe",
 				"src"
 			]
 		},
 		{
 			"name": "importers",
 			"argv": [
-				"hxq",
+				"apq",
 				"importers",
+				"--lang-default",
+				"haxe",
 				"demo.Shape",
 				"src"
 			]
@@ -162,8 +190,10 @@
 		{
 			"name": "declares",
 			"argv": [
-				"hxq",
+				"apq",
 				"declares",
+				"--lang-default",
+				"haxe",
 				"Greeter",
 				"src"
 			]
@@ -171,8 +201,10 @@
 		{
 			"name": "cases",
 			"argv": [
-				"hxq",
+				"apq",
 				"cases",
+				"--lang-default",
+				"haxe",
 				"Circle",
 				"src"
 			]
@@ -180,8 +212,10 @@
 		{
 			"name": "cond",
 			"argv": [
-				"hxq",
+				"apq",
 				"cond",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"src"
 			]
@@ -189,8 +223,10 @@
 		{
 			"name": "callers",
 			"argv": [
-				"hxq",
+				"apq",
 				"callers",
+				"--lang-default",
+				"haxe",
 				"Greeter.greet",
 				"src"
 			]
@@ -198,8 +234,10 @@
 		{
 			"name": "callees",
 			"argv": [
-				"hxq",
+				"apq",
 				"callees",
+				"--lang-default",
+				"haxe",
 				"Greeter.main",
 				"src",
 				"--depth",
@@ -209,8 +247,10 @@
 		{
 			"name": "reach",
 			"argv": [
-				"hxq",
+				"apq",
 				"reach",
+				"--lang-default",
+				"haxe",
 				"--from",
 				"Greeter.main",
 				"--to",
@@ -221,8 +261,10 @@
 		{
 			"name": "clusters",
 			"argv": [
-				"hxq",
+				"apq",
 				"clusters",
+				"--lang-default",
+				"haxe",
 				"Greeter",
 				"src"
 			]
@@ -230,16 +272,20 @@
 		{
 			"name": "graph",
 			"argv": [
-				"hxq",
+				"apq",
 				"graph",
+				"--lang-default",
+				"haxe",
 				"src"
 			]
 		},
 		{
 			"name": "show select",
 			"argv": [
-				"hxq",
+				"apq",
 				"show",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet"
@@ -248,8 +294,10 @@
 		{
 			"name": "show range",
 			"argv": [
-				"hxq",
+				"apq",
 				"show",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--range",
 				"1:5"
@@ -258,8 +306,10 @@
 		{
 			"name": "recon probe",
 			"argv": [
-				"hxq",
+				"apq",
 				"recon",
+				"--lang-default",
+				"haxe",
 				"--lang",
 				"haxe",
 				"--probe",
@@ -269,16 +319,20 @@
 		{
 			"name": "self-status",
 			"argv": [
-				"hxq",
+				"apq",
 				"self-status",
+				"--lang-default",
+				"haxe",
 				"src"
 			]
 		},
 		{
 			"name": "diff",
 			"argv": [
-				"hxq",
+				"apq",
 				"diff",
+				"--lang-default",
+				"haxe",
 				"src/demo/Named.hx",
 				"src/demo/Shape.hx"
 			]
@@ -286,24 +340,30 @@
 		{
 			"name": "gates",
 			"argv": [
-				"hxq",
+				"apq",
 				"gates",
+				"--lang-default",
+				"haxe",
 				"src"
 			]
 		},
 		{
 			"name": "fmt one file",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"src/demo/Messy.hx"
 			]
 		},
 		{
 			"name": "fmt list hook",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--lang",
 				"haxe",
 				"src/demo/Messy.hx",
@@ -313,8 +373,10 @@
 		{
 			"name": "fmt list one-pass",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"--list",
 				"--one-pass",
 				"src"
@@ -323,8 +385,10 @@
 		{
 			"name": "fmt write",
 			"argv": [
-				"hxq",
+				"apq",
 				"fmt",
+				"--lang-default",
+				"haxe",
 				"src",
 				"--write"
 			]
@@ -332,8 +396,10 @@
 		{
 			"name": "lint all no-oracle",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"src",
 				"--all",
 				"--no-oracle"
@@ -342,8 +408,10 @@
 		{
 			"name": "lint json",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"--format",
 				"json",
 				"--all",
@@ -353,8 +421,10 @@
 		{
 			"name": "lint one rule",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"src",
 				"--rule",
 				"unused-import",
@@ -364,8 +434,10 @@
 		{
 			"name": "lint duplicate-code",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"src",
 				"--rule",
 				"duplicate-code",
@@ -379,16 +451,20 @@
 		{
 			"name": "lint list-rules",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"--list-rules"
 			]
 		},
 		{
 			"name": "lint list-rules scoped",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"--list-rules",
 				"src"
 			]
@@ -396,8 +472,10 @@
 		{
 			"name": "lint fix",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint",
+				"--lang-default",
+				"haxe",
 				"src",
 				"--fix",
 				"--no-oracle",
@@ -408,8 +486,10 @@
 		{
 			"name": "lint-diff",
 			"argv": [
-				"hxq",
+				"apq",
 				"lint-diff",
+				"--lang-default",
+				"haxe",
 				"--old",
 				"lint-old.json",
 				"--new",
@@ -428,8 +508,10 @@
 		{
 			"name": "patch write",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet",
@@ -441,8 +523,10 @@
 		{
 			"name": "patch preview",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet",
@@ -453,8 +537,10 @@
 		{
 			"name": "patch missing fragment",
 			"argv": [
-				"hxq",
+				"apq",
 				"patch",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet",
@@ -466,8 +552,10 @@
 		{
 			"name": "rename local",
 			"argv": [
-				"hxq",
+				"apq",
 				"rename",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"19:9",
 				"message",
@@ -477,8 +565,10 @@
 		{
 			"name": "rename member scope",
 			"argv": [
-				"hxq",
+				"apq",
 				"rename",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet",
@@ -491,8 +581,10 @@
 		{
 			"name": "inline refused",
 			"argv": [
-				"hxq",
+				"apq",
 				"inline",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"19:9",
 				"--write"
@@ -501,8 +593,10 @@
 		{
 			"name": "extract-var",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-var",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--match",
 				"'Hello, ' + other",
@@ -513,8 +607,10 @@
 		{
 			"name": "extract-constant",
 			"argv": [
-				"hxq",
+				"apq",
 				"extract-constant",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--type",
 				"Greeter",
@@ -528,8 +624,10 @@
 		{
 			"name": "add-import",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-import",
+				"--lang-default",
+				"haxe",
 				"src/demo/Named.hx",
 				"haxe.ds.StringMap",
 				"--write"
@@ -538,8 +636,10 @@
 		{
 			"name": "remove-import",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-import",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"haxe.ds.StringMap",
 				"--write"
@@ -548,8 +648,10 @@
 		{
 			"name": "set-doc",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-doc",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:twice",
@@ -560,8 +662,10 @@
 		{
 			"name": "set-modifier",
 			"argv": [
-				"hxq",
+				"apq",
 				"set-modifier",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:twice",
@@ -572,8 +676,10 @@
 		{
 			"name": "add-meta",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-meta",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:twice",
@@ -584,8 +690,10 @@
 		{
 			"name": "add-member",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-member",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--type",
 				"Greeter",
@@ -596,8 +704,10 @@
 		{
 			"name": "replace-node",
 			"argv": [
-				"hxq",
+				"apq",
 				"replace-node",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:twice",
@@ -608,8 +718,10 @@
 		{
 			"name": "remove-member",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-member",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--type",
 				"Greeter",
@@ -620,8 +732,10 @@
 		{
 			"name": "add-element",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-element",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--after",
 				"--select",
@@ -633,8 +747,10 @@
 		{
 			"name": "remove-element",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-element",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--match",
 				"count++",
@@ -646,8 +762,10 @@
 		{
 			"name": "safe-delete refused",
 			"argv": [
-				"hxq",
+				"apq",
 				"safe-delete",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"twice",
 				"--scope",
@@ -658,8 +776,10 @@
 		{
 			"name": "make-final",
 			"argv": [
-				"hxq",
+				"apq",
 				"make-final",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"name",
 				"--scope",
@@ -670,8 +790,10 @@
 		{
 			"name": "encapsulate-field",
 			"argv": [
-				"hxq",
+				"apq",
 				"encapsulate-field",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"name",
 				"--write"
@@ -680,8 +802,10 @@
 		{
 			"name": "add-param",
 			"argv": [
-				"hxq",
+				"apq",
 				"add-param",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:twice",
@@ -692,8 +816,10 @@
 		{
 			"name": "remove-param refused",
 			"argv": [
-				"hxq",
+				"apq",
 				"remove-param",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"--select",
 				"FnMember:greet",
@@ -704,8 +830,10 @@
 		{
 			"name": "rewrite",
 			"argv": [
-				"hxq",
+				"apq",
 				"rewrite",
+				"--lang-default",
+				"haxe",
 				"src/demo/Greeter.hx",
 				"greet($x)",
 				"greet($x + \"!\")",
@@ -715,8 +843,10 @@
 		{
 			"name": "comment-rewrite",
 			"argv": [
-				"hxq",
+				"apq",
 				"comment-rewrite",
+				"--lang-default",
+				"haxe",
 				"Greets by name",
 				"Says hello",
 				"src/demo/Greeter.hx",
@@ -726,8 +856,10 @@
 		{
 			"name": "resolve-define",
 			"argv": [
-				"hxq",
+				"apq",
 				"resolve-define",
+				"--lang-default",
+				"haxe",
 				"debug",
 				"src",
 				"--write"
@@ -736,8 +868,10 @@
 		{
 			"name": "new class",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/demo/Extra.hx",
 				"--kind",
 				"class",
@@ -747,8 +881,10 @@
 		{
 			"name": "new raw",
 			"argv": [
-				"hxq",
+				"apq",
 				"new",
+				"--lang-default",
+				"haxe",
 				"src/demo/Raw.hx",
 				"--raw",
 				"-",
@@ -759,8 +895,10 @@
 		{
 			"name": "owner ranking: doc words reach the declaration",
 			"argv": [
-				"hxq",
+				"apq",
 				"owner",
+				"--lang-default",
+				"haxe",
 				"who greets someone by name",
 				"src",
 				"--lang",
@@ -772,8 +910,10 @@
 		{
 			"name": "owner ranking: a query sharing no word answers the empty verdict",
 			"argv": [
-				"hxq",
+				"apq",
 				"owner",
+				"--lang-default",
+				"haxe",
 				"modify variable reading",
 				"src",
 				"--lang",
@@ -785,8 +925,10 @@
 		{
 			"name": "owner ranking: --limit truncates",
 			"argv": [
-				"hxq",
+				"apq",
 				"owner",
+				"--lang-default",
+				"haxe",
 				"greets name",
 				"src",
 				"--lang",
@@ -798,8 +940,10 @@
 		{
 			"name": "owner list",
 			"argv": [
-				"hxq",
+				"apq",
 				"owner",
+				"--lang-default",
+				"haxe",
 				"--list",
 				"src",
 				"--lang",

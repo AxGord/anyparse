@@ -89,7 +89,7 @@ import unit.cli.CliFixture;
 					''
 				].join('\n');
 				File.saveContent(fixture, fixtureText(0));
-				devkit.Cmd.cmd('sh bin/hxq fmt --write $score').at(repo).check();
+				devkit.Cmd.cmd('sh bin/apq fmt --write $score').at(repo).check();
 				LiveGitTree.commit(repo, 'add a second track');
 				final range: String = twoTracks(repo, base);
 				final first: String = CliFixture.captureStdout(() ->
