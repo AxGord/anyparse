@@ -1,0 +1,8 @@
+# The run script of the haxelib package (`haxelib run anyparse install`). `dev haxelib-pack` builds it into the package; a
+# checkout registered with `haxelib dev` needs one `haxe run.hxml` from the repo root. The output is gitignored.
+# Without full DCE the neko generator overflows its stack on the modules the JSON reader's package reaches.
+-cp src
+-cp tools/src
+-main run.Run
+-dce full
+-neko run.n

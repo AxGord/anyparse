@@ -7073,10 +7073,26 @@
 		{
 			"name": "M-HAXELIB-PACK-WHOLE-TREE",
 			"type": "dev.HaxelibPack",
-			"method": "pack",
+			"method": "archive",
 			"find": "HEAD -- $paths",
 			"replace": "HEAD",
 			"note": "the package carries every file of the commit, tests and developer tools included"
+		},
+		{
+			"name": "M-HAXELIB-PACK-RUN-SCRIPT-OF-THE-TREE",
+			"type": "dev.HaxelibPack",
+			"method": "pack",
+			"find": "archive(repo, zip, paths, ['--add-file=${Path.join([root, RUN_SCRIPT])}']);",
+			"replace": "archive(repo, zip, paths, ['--add-file=${Path.join([repo, RUN_SCRIPT])}']);",
+			"note": "the package carries whatever run script stands in the working tree"
+		},
+		{
+			"name": "M-HAXELIB-PACK-RUN-SCRIPT-UNLISTED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "PATHS.concat([RUN_SCRIPT])",
+			"replace": "PATHS",
+			"note": "a package that haxelib cannot run passes the check"
 		},
 		{
 			"name": "M-HAXELIB-PACK-MISSING-UNNAMED",
@@ -7129,7 +7145,7 @@
 		{
 			"name": "M-HAXELIB-PACK-MACHINE-LINE-ENDINGS",
 			"type": "dev.HaxelibPack",
-			"method": "pack",
+			"method": "archive",
 			"find": "-c core.autocrlf=false ",
 			"replace": "",
 			"note": "git converts the line endings of the packed files the way the machine is configured"

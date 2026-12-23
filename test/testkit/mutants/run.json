@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package run. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "run.Run",
+			"member": "main",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "b36580b431c1a5bd180a54695dae084c",
+			"reason": "the entry of the neko build, which no in-process test can reach: RunTest.testTheCompiledScriptInstalls compiles it and runs it as a process, and fails when it installs nothing"
+		}
+	]
+}

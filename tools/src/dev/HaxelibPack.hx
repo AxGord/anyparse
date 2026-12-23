@@ -48,14 +48,21 @@ typedef PackVerdict = { final ok: Bool; final text: String; }
 		'bin/apq-launch-common.hxml',
 		'bin/apq-npm-common.hxml',
 		'tools/npm-shebang.txt',
+		'tools/src/run/apq.cmd',
 		'tools/vendor/mermaid-11.17.2/LICENSE',
 		'tools/vendor/mermaid-11.17.2/mermaid.zz'
 	];
 
+	/** The file of the package no commit holds, at its root: the script `haxelib run` starts, which `pack` builds with `RUN_BUILD`. */
+	public static final RUN_SCRIPT: String = 'run.n';
+
+	/** The build of `RUN_SCRIPT`. */
+	private static final RUN_BUILD: String = 'run.hxml';
+
 	/** The library the build needs beside the package: haxelib installs it, the package does not carry it. */
 	private static final BUILD_LIBRARY: String = 'hxnodejs';
 
-	/** The file the build makes and the check runs. The package lists no built file, so one standing here is of this build. */
+	/** The file the build makes and the check runs. The package lists no built engine, so one standing here is of this build. */
 	private static final ENTRY: String = 'bin/apq-npm.js';
 
 	public static function main(argv: Array<String>): Int {
@@ -82,11 +89,19 @@ typedef PackVerdict = { final ok: Bool; final text: String; }
 	}
 
 	/**
-	 * Write `paths` of the commit `repo` stands on into the archive `zip`: an uncommitted or untracked file never ships, and a
-	 * path the commit does not hold fails the call. Line endings are the committed ones on every machine.
+	 * Write `paths` of the commit `repo` stands on into the archive `zip`, with the `RUN_SCRIPT` built from that same commit:
+	 * an uncommitted or untracked file never ships, and a path the commit does not hold fails the call. Line endings are the
+	 * committed ones on every machine.
 	 */
 	public static function pack(repo: String, zip: String, paths: Array<String>): Void {
-		cmd('git -C $repo -c core.autocrlf=false archive --format=zip -o ${FileSystem.absolutePath(zip)} HEAD -- $paths').check();
+		TempDir.with(dir -> {
+			final sources: String = dir.file('sources.zip');
+			final root: String = dir.file('sources');
+			archive(repo, sources, [RUN_BUILD, 'src/', 'tools/src/'], []);
+			unpack(sources, root);
+			cmd('haxe $RUN_BUILD').at(root).check();
+			archive(repo, zip, paths, ['--add-file=${Path.join([root, RUN_SCRIPT])}']);
+		});
 	}
 
 	/**
@@ -109,13 +124,20 @@ typedef PackVerdict = { final ok: Bool; final text: String; }
 		}
 	}
 
+	/** Write `paths` of the commit `repo` stands on into the archive `zip`, with the options `more`. */
+	private static function archive(repo: String, zip: String, paths: Array<String>, more: Array<String>): Void {
+		final out: String = FileSystem.absolutePath(zip);
+		cmd('git -C $repo -c core.autocrlf=false archive --format=zip $more -o $out HEAD -- $paths').check();
+	}
+
 	/** `check` with the package unpacked at `root`, a directory that does not exist yet. */
 	private static function checkIn(root: String, zip: String, compiler: String): PackVerdict {
 		unpack(zip, root);
 		final files: Array<String> = TreeFiles.below(root, '', _ -> true);
-		final missing: Array<String> = PATHS.filter(path -> !files.exists(covers.bind(path)));
+		final listed: Array<String> = PATHS.concat([RUN_SCRIPT]);
+		final missing: Array<String> = listed.filter(path -> !files.exists(covers.bind(path)));
 		if (missing.length > 0) return { ok: false, text: '$zip lacks ${missing.join(', ')}' };
-		final unlisted: Array<String> = files.filter(file -> !PATHS.exists(path -> covers(path, file)));
+		final unlisted: Array<String> = files.filter(file -> !listed.exists(path -> covers(path, file)));
 		if (unlisted.length > 0)
 			return { ok: false, text: '$zip holds ${unlisted[0]}, which the package does not list (${unlisted.length} such in all)' };
 		if (!cmd('haxelib libpath $BUILD_LIBRARY').at(root).run().ok)

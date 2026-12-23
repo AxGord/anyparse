@@ -15,6 +15,30 @@ The first call saves a compile cache for the later ones, in the install director
 no write, in your user cache directory. A command that asks the Haxe compiler or git (`lint` with a
 `compilerOracle` configured, `changed`, `graph --diff`) still needs that program on your `PATH`.
 
+## Install from haxelib
+
+```sh
+haxelib install anyparse
+haxelib run anyparse install
+```
+
+The second command builds `apq` from the sources of the package and installs it for your user. It needs
+[Haxe](https://haxe.org) 4.3.4 or later and Node.js 18 or later on your `PATH`; the `hxnodejs` haxelib the build needs is
+installed when it is missing. (`install --build` names the build from source and does the same.)
+
+| system | the engine | the `apq` command |
+|---|---|---|
+| macOS, Linux | `~/.local/share/anyparse` (`$XDG_DATA_HOME/anyparse` when that is set) | `~/.local/bin/apq`, a link |
+| Windows | `%LOCALAPPDATA%\anyparse` | `%LOCALAPPDATA%\anyparse\apq.cmd` |
+
+The command does not go through haxelib and stays when the library is updated or removed; run
+`haxelib run anyparse install` again to bring it to a new version. When the directory of the command is not on your
+`PATH`, the installer says how to add it and changes nothing itself. It does not overwrite an `apq` it did not put there,
+such as the link of a source checkout below: it names the file and stops.
+
+In a checkout registered with `haxelib dev anyparse <dir>`, run `haxe run.hxml` there once before the first
+`haxelib run`: the compiled run script comes with the package and is not in git.
+
 ## Build from source
 
 Requires [Haxe](https://haxe.org) 4.3.4 or later, Node.js and the `hxnodejs` haxelib (for the JS-based CLI).

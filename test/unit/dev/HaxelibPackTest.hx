@@ -32,12 +32,16 @@ private typedef PackRun = { final status: Int; final out: String; final err: Str
 	/** A file of the stand-in repository the package does not list. */
 	private static final UNLISTED_BUILD: String = 'bin/extra.hxml';
 
+	/** The main class of the stand-in repository's run script. */
+	private static final RUN_SOURCE: String = 'tools/src/run/Run.hx';
+
 	/** A build that succeeds and writes nothing. */
 	private static final NO_OUTPUT_LINES: String = '-cp src\n-main Main\n-js bin/unused.js\n--no-output\n';
 
 	@:pin('guard')
 	public function testEveryListedPathStandsInThisRepository(): Void {
 		for (path in HaxelibPack.PATHS) Assert.isTrue(FileSystem.exists(Path.join([CliFixture.repoRoot(), path])), path);
+		Assert.contains(run.Run.WINDOWS_COMMAND, HaxelibPack.PATHS);
 	}
 
 	/** Tests, developer tools, generated files and an uncommitted file stay out of the package. */
@@ -49,10 +53,34 @@ private typedef PackRun = { final status: Int; final out: String; final err: Str
 			File.saveContent('$repo/src/Uncommitted.hx', '');
 			final root: String = dir.file('unpacked');
 			HaxelibPack.unpack(packed(dir, repo), root);
-			final expected: Array<String> = HaxelibPack.PATHS.map(path -> path == 'src/' ? 'src/Main.hx' : path);
+			final committed: Array<String> = HaxelibPack.PATHS.map(path -> path == 'src/' ? 'src/Main.hx' : path);
+			final expected: Array<String> = committed.concat([HaxelibPack.RUN_SCRIPT]);
 			expected.sort(anyparse.util.Compare.compareString);
 			Assert.same(expected, TreeFiles.below(root, '', _ -> true));
-			for (path in expected) Assert.equals(File.getContent('$repo/$path'), File.getContent('$root/$path'), path);
+			for (path in committed) Assert.equals(File.getContent('$repo/$path'), File.getContent('$root/$path'), path);
+		});
+	}
+
+	/** The run script comes of the committed source, whatever stands in the tree: an edit of it, or one built earlier. */
+	@:pin('control')
+	@:killer('M-HAXELIB-PACK-RUN-SCRIPT-OF-THE-TREE')
+	public function testTheRunScriptIsBuiltFromTheCommit(): Void {
+		TempDir.with(dir -> {
+			final repo: String = library(dir);
+			File.saveContent('$repo/$RUN_SOURCE', script('edited'));
+			File.saveContent('$repo/${HaxelibPack.RUN_SCRIPT}', 'built earlier');
+			final root: String = dir.file('unpacked');
+			HaxelibPack.unpack(packed(dir, repo), root);
+			Assert.equals('committed\n', cmd('neko ${HaxelibPack.RUN_SCRIPT}').at(root).check().out);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-HAXELIB-PACK-RUN-SCRIPT-UNLISTED')
+	public function testACheckNamesAMissingRunScript(): Void {
+		TempDir.with(dir -> {
+			final zip: String = archive(dir, [ for (path in HaxelibPack.PATHS) path == 'src/' ? 'src/Main.hx' : path ]);
+			Assert.equals('haxelib-pack: $zip lacks run.n\n', checked([zip]).err);
 		});
 	}
 
@@ -224,7 +252,7 @@ private typedef PackRun = { final status: Int; final out: String; final err: Str
 						case _: path;
 					}
 			]);
-			Assert.equals('haxelib-pack: $zip lacks LICENSE, src/\n', checked([zip]).err);
+			Assert.equals('haxelib-pack: $zip lacks LICENSE, src/, run.n\n', checked([zip]).err);
 		});
 	}
 
@@ -282,6 +310,8 @@ private typedef PackRun = { final status: Int; final out: String; final err: Str
 		final files: Map<String, String> = [ for (path in HaxelibPack.PATHS) if (path != 'src/') path => '$path\n' ];
 		files['haxelib.json'] = '{"name": "library", "version": "1.2.3"}\n';
 		files['src/Main.hx'] = engine('console.log("1.2.3")');
+		files['run.hxml'] = '-cp tools/src\n-main run.Run\n-neko run.n\n';
+		files[RUN_SOURCE] = script('committed');
 		// long enough that the archive deflates it, where it stores the short files as they are
 		files['README.md'] = ''.rpad('a readme line\n', 1000);
 		files[BUILD] = BUILD_LINES;
@@ -297,6 +327,11 @@ private typedef PackRun = { final status: Int; final out: String; final err: Str
 		cmd('git add -A').at(repo).check();
 		cmd('git -c user.name=t -c user.email=t@t commit -q -m base').at(repo).check();
 		return repo;
+	}
+
+	/** The source of a run script that prints `text`. */
+	private static function script(text: String): String {
+		return 'package run;\nclass Run { static function main() Sys.println("$text"); }\n';
 	}
 
 	/** The source of an engine that runs the JavaScript `code`. */
