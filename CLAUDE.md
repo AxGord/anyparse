@@ -21,7 +21,7 @@ Every code decision must respect these; the motivating pain point behind each li
 
 ## Deeper reference (in docs/)
 
-[README.md](docs/README.md) maps every doc and where a new sentence goes. Most read: [testing.md](docs/testing.md) (test layers, registries, battery, slice gate), [cli-query-tool.md](docs/cli-query-tool.md) (apq/hxq contract), [design-principles.md](docs/design-principles.md) (each invariant), [architecture.md](docs/architecture.md), [strategies.md](docs/strategies.md), [formats.md](docs/formats.md), [cross-family-contract.md](docs/cross-family-contract.md), [roadmap.md](docs/roadmap.md), [guide/](docs/guide/README.md) (user reference; a feature is documented there). Readings: [journal/testing-log.md](docs/journal/testing-log.md), [journal/cli-query-log.md](docs/journal/cli-query-log.md). [decisions.md](docs/decisions.md): append only via `node bin/dev.js decision`, `grep -n`, never read whole.
+[README.md](docs/README.md) maps every doc and where a new sentence goes. Most read: [testing.md](docs/testing.md) (test layers, registries, battery, slice gate), [cli-query-tool.md](docs/cli-query-tool.md) (apq contract), [design-principles.md](docs/design-principles.md) (each invariant), [architecture.md](docs/architecture.md), [strategies.md](docs/strategies.md), [formats.md](docs/formats.md), [cross-family-contract.md](docs/cross-family-contract.md), [roadmap.md](docs/roadmap.md), [guide/](docs/guide/README.md) (user reference; a feature is documented there). Readings: [journal/testing-log.md](docs/journal/testing-log.md), [journal/cli-query-log.md](docs/journal/cli-query-log.md). [decisions.md](docs/decisions.md): append only via `node bin/dev.js decision`, `grep -n`, never read whole.
 
 Placement: where a new piece of knowledge goes (docs, memory, skills, workflows) — [docs/README.md](docs/README.md) § Where a new sentence goes.
 
@@ -34,26 +34,26 @@ Placement: where a new piece of knowledge goes (docs, memory, skills, workflows)
 ```sh
 haxe test-js.hxml && node bin/test.js   # build + run the whole suite (~10 min as one process; `dev shard` / the gate ~2–3 min); js/node is the ONLY runner
 node bin/dev.js shard -n 4              # same suite across 4 processes, parity-gated; mid-slice only (build: haxe tools/dev.hxml)
-haxe bin/apq-js.hxml                    # rebuild the apq/hxq CLI engine (bin/apq.js) + its code-cache launcher, then warm bin/apq.js.v8cache; APQ_CODE_CACHE=0 bypasses it
+haxe bin/apq-js.hxml                    # rebuild the apq CLI engine (bin/apq.js) + its code-cache launcher, then warm bin/apq.js.v8cache; APQ_CODE_CACHE=0 bypasses it
 node bin/dev.js jvm-portability          # static-target probe: BUILD + RUN, exits 1 unless its gate holds
 node bin/dev.js worker-build <dir>       # private apq.js + test.js
 node bin/dev.js tmp-lifecycle --list     # the tools' scratch directories (or --sweep)
 node bin/dev.js slice-gate <worktree> [--baseline]   # a wave worker's ONLY gate: every check in one <=15-line table (docs/testing.md § "The slice gate")
-hxq owner "<question>" src               # find the component that already answers a question
+apq owner "<question>" src               # find the component that already answers a question
 node bin/dev.js decision --slice <ID> "<text>"   # the ONLY way to add a docs/decisions.md line (appends, never reads the file)
 APQ_CENSUS_RECORD=1 APQ_TEST=unit.check.BuiltinFixClassCensusTest node bin/test.js   # record an ADDED builtin rule
 haxe tools/dev.hxml && node bin/dev.js --help   # developer CLI (tools/src/dev on tools/src/devkit): scrub-guard, clone-census
 node bin/dev.js battery [--allow-blast] [--snapshot]   # end-of-slice gate; needs ANYPARSE_HXFORMAT_FORK
-hxq lint <file> --all --no-oracle       # edit-loop lint (~5s); NEVER for a gate
-hxq patch F.hx --select … --write --fix # write, then safe-fix the lines the write changed
-hxq changed <base>..<tip> [paths]       # a change classed by meaning per file: layout / imports / renamed / declarations (+/−/~ by name)
+apq lint <file> --all --no-oracle       # edit-loop lint (~5s); NEVER for a gate
+apq patch F.hx --select … --write --fix # write, then safe-fix the lines the write changed
+apq changed <base>..<tip> [paths]       # a change classed by meaning per file: layout / imports / renamed / declarations (+/−/~ by name)
 apq get <file|-> <path>                 # value at a dotted path of a JSON document (`a.0.b`; `\.` a dot in a key)
 ```
 
 Rules behind the commands (detail and measurements: `docs/testing.md`):
 
 - Both hxml files pass `-D analyzer-optimize`; after editing macro-driven `src/`, rebuild **both** `bin/apq.js` and `bin/test.js` — a stale one makes probes lie.
-- hxq runs the engine through `bin/apq-launch.js` and a V8 code cache beside the binary (worker builds too). The cache is keyed by the engine's bytes, real path, node build and flags, and checksummed, so a stale or damaged one is never used. A typecheck (`--no-output`) of `bin/apq-js.hxml` runs no warm step and writes nothing. Detail: `docs/cli-query-tool.md` § "Launch and the code cache".
+- apq runs the engine through `bin/apq-launch.js` and a V8 code cache beside the binary (worker builds too). The cache is keyed by the engine's bytes, real path, node build and flags, and checksummed, so a stale or damaged one is never used. A typecheck (`--no-output`) of `bin/apq-js.hxml` runs no warm step and writes nothing. Detail: `docs/cli-query-tool.md` § "Launch and the code cache".
 - `--no-oracle` is for iteration only: with a `compilerOracle` configured every lint runs a project-wide build (~18s of ~24s). A gate (battery, pre-commit lint, anything whose output is a verdict) always runs with the oracle. `--fix` on a write op forces `--no-oracle` and applies only the SAFE half of the fixer.
 - `apq.json` declares `"resolutionRoots": ["src", "test"]` so a narrow lint still answers over the whole project (the reflection guards need it; without it a one-file `--fix` erased a name a sibling read reflectively). Nested configs inherit the root's keys and declare only what changes.
 - Developer scripts are Haxe on `tools/src/devkit`: `cmd('git log $range')` reads its template into argv at compile time — no shell, no quoting; every process goes through `HaxeSpawn`. python/jq/awk are leaving `tools/` (queue track TOOLS). A tool's tests are ordinary suite tests in `test/unit/devkit` / `test/unit/dev`.
@@ -81,10 +81,10 @@ enabled in this project's `apq.json`) — see `docs/cli-query-tool.md`.
 
 ### Test framework
 
-utest 1.13.x. Tests live in `test/unit/<pkg>/`, one package per `src/anyparse/*` package — and inside `check` one per subpackage (`test/unit/check/<sub>/` mirrors `src/anyparse/check/<sub>/`, so `APQ_TEST=unit.check.scan.` selects it; rules live in `check/common/<category>/`, their tests in `test/unit/check/common/<category>/`, so `APQ_TEST=unit.check.common.imports.` selects one category); a test's package is that of the SUBJECT it exercises, and `hxq move` carries a module's own test along (`apq.json` `move.mirrors`). Runner: `test/RunTests.hx`.
+utest 1.13.x. Tests live in `test/unit/<pkg>/`, one package per `src/anyparse/*` package — and inside `check` one per subpackage (`test/unit/check/<sub>/` mirrors `src/anyparse/check/<sub>/`, so `APQ_TEST=unit.check.scan.` selects it; rules live in `check/common/<category>/`, their tests in `test/unit/check/common/<category>/`, so `APQ_TEST=unit.check.common.imports.` selects one category); a test's package is that of the SUBJECT it exercises, and `apq move` carries a module's own test along (`apq.json` `move.mirrors`). Runner: `test/RunTests.hx`.
 
 - **Registration is GENERATED**: `testkit.TestDiscovery` registers every `utest.ITest` class with a `test*`/`spec*` method — a new test needs NO runner edit and NO list: it is a file `*Test.hx` holding exactly one test class (its main type). Every `*Test.hx` must register a class and every registered class must live in its `*Test.hx`, else a BUILD ERROR naming the file; a helper or base never ends in `Test`. A private / abstract / sub-module / ctor-taking test class is a BUILD ERROR, never a silent skip. `--list-classes|--list-dead|--list-bases|--list-pins|--list-arms` print the registries.
-- **Pins and arms**: `@:pin('control')` MUST carry a `@:killer('<ARM>')` naming a record in `test/testkit/arms/<package>.json` (one document per package of the arm's type) that kills it (`guard`/`seam` need not); a `control` naming no arm, a `@:killer` naming no declared arm, or an arm whose member is gone fails the build. An arm = type + member + cut (`force` or `find`/`replace`, both `hxq patch` payloads). `node bin/dev.js mutation-arm <NAME> | --all [--fast | --check-apply]`; a slice's gate runs its own arms plus every arm on a type it touched (`--fast`, chosen by `dev slice-gate`), `--all` is a release or overnight run. `find`/`replace` arms rot invisibly — only a RUN finds it. Details: `docs/testing.md` § "Declared arms".
+- **Pins and arms**: `@:pin('control')` MUST carry a `@:killer('<ARM>')` naming a record in `test/testkit/arms/<package>.json` (one document per package of the arm's type) that kills it (`guard`/`seam` need not); a `control` naming no arm, a `@:killer` naming no declared arm, or an arm whose member is gone fails the build. An arm = type + member + cut (`force` or `find`/`replace`, both `apq patch` payloads). `node bin/dev.js mutation-arm <NAME> | --all [--fast | --check-apply]`; a slice's gate runs its own arms plus every arm on a type it touched (`--fast`, chosen by `dev slice-gate`), `--all` is a release or overnight run. `find`/`replace` arms rot invisibly — only a RUN finds it. Details: `docs/testing.md` § "Declared arms".
 - **Fast inner loop**: `APQ_TEST=<substring[,…]>` filters by fully-qualified class name (`APQ_TEST=unit.check.` runs a whole family, ~4s). Always run unfiltered before committing. The corpus harness runs only with `ANYPARSE_HXFORMAT_FORK` set and is not the bottleneck.
 - **Parallel workers**: `docs/testing.md` § "Parallel tracks" — a worktree per worker, `node bin/dev.js worker-build` / private `bin/`, `APQ_BIN` pinned (else the lint harness runs the main tree's engine and shows phantom findings).
 
