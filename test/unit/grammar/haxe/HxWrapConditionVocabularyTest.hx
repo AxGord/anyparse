@@ -156,7 +156,7 @@ import utest.Test;
 	 * agree on the final bytes either way, so an output-only assertion
 	 * passes with the fix reverted.
 	 */
-	public function testDefaultBreakModeTakesTheOnePerLineAxis(): Void {
+	public function testDefaultBreakModeSettlesInOneWriterPass(): Void {
 		final config: String = '{"wrapping": {"maxLineLength": 60, "objectLiteral": {"defaultWrap": "fillLineWithLeadingBreak",'
 			+ ' "rules": [{"type": "noWrap", "conditions": [{"cond": "hasMultilineItems", "value": 0}]}]}}}';
 		final src: String =
