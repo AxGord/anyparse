@@ -46,7 +46,8 @@ import sys.io.File;
 			allowBlast: false,
 			allow: [],
 			client: null,
-			jvmSkip: '--no-jvm',
+			jvmOff: true,
+			jvmFull: false,
 			run: 'r',
 			ownLease: false
 		};

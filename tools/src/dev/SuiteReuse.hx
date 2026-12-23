@@ -106,7 +106,7 @@ typedef SuiteSplit = {
 	public static function ofGate(gate: GateTree, only: Null<Array<String>>, scopeOf: Array<String> -> SuiteScope): SuiteSplit {
 		return only == null
 			? { run: null, kept: [], from: null }
-			: plan(gate.tree, gate.options.logs, GateReuse.factsOf(gate.tree, false), only, scopeOf);
+			: plan(gate.tree, gate.options.logs, GateReuse.factsOf(gate.tree, false, false), only, scopeOf);
 	}
 
 	/**

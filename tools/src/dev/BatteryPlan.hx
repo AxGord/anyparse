@@ -34,9 +34,15 @@ package dev;
 	@:optional
 	var client: Null<String>;
 
-	/** Why the jvm probe does not apply, or null when it runs. */
+	/** Whether the jvm probe is off (`--no-jvm`). */
+	var jvmOff: Bool;
+
+	/** Whether the jvm probe also runs its round trip and lint, not its compile alone. */
+	var jvmFull: Bool;
+
+	/** The queue document a red full jvm probe is filed in (`--queue`, a land's), or null: the red then fails the run. */
 	@:optional
-	var jvmSkip: Null<String>;
+	var queue: Null<String>;
 
 	/**
 	 * The files of the lint roots this landing re-lints, the base snapshot standing for the rest (`LintScope`), or null for the whole tree.

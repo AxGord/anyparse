@@ -5,6 +5,8 @@ import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JsonFormat;
 import dev.ForkFmt.ForkVerdict;
 import dev.GateReuse.GateOffer;
+import dev.JvmProbeRow.ProbeRun;
+import dev.JvmProbeRow.RedFiling;
 import dev.LintScope.WholeReport;
 import dev.Shard.Tally;
 import dev.ShardPlan;
@@ -47,7 +49,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 @:nullSafety(Strict) final class Battery {
 
 	public static inline final USAGE: String = 'usage: dev battery [-n <N>] [--quick] [--snapshot] [--allow <row>]... [--base <key> | --no-base] [--cache <dir>] [--allow-blast] [--keep] '
-		+ '[--client <tree> | --no-client] [--jvm | --no-jvm] [--reuse <gate-record.json>] [--only <class-list-file>] [--repo <tree>]';
+		+ '[--client <tree> | --no-client] [--jvm | --no-jvm] [--queue <queue.yaml>] [--reuse <gate-record.json>] [--only <class-list-file>] [--repo <tree>]';
 
 	/** The characters of HEAD a snapshot is keyed by. */
 	public static inline final KEY_LENGTH: Int = 8;
@@ -353,16 +355,20 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		return Failed(failure.line);
 	}
 
-	/** `dev jvm-portability` — its build and its gate line — when the core moved since the base (or `--jvm`). */
+	/**
+	 * The static-target probe (`JvmProbeRow`): its compile when the core moved since the base, the whole probe in a full battery.
+	 */
 	private function jvmProbe(): Outcome {
-		final skip: Null<String> = _plan.jvmSkip;
+		final spawn: ProbeRun = command -> command.run();
+		final skip: Null<String> = JvmProbeRow.skip(_plan.repo, _plan.base, _plan.jvmFull, _plan.jvmOff, spawn);
 		if (skip != null) return Skipped(skip);
-		final probe: Result = cmd('node bin/dev.js jvm-portability --repo ${_plan.repo}').at(_plan.repo).run();
-		Sys.print(probe.out + probe.err);
-		_summary.detail(probe.lines().find(l -> l.startsWith('gate:')) ?? '');
-		if (probe.ok) return Passed;
-		final refusal: Null<String> = probe.err.split('\n').find(l -> l.startsWith('dev jvm-portability: '));
-		return Failed(refusal == null ? probe.firstError() : refusal.substr('dev jvm-portability: '.length));
+		final run: ProbeRun = JvmProbeRow.keeping(spawn, Sys.print);
+		if (!_plan.jvmFull) return JvmProbeRow.compiled(_plan.repo, run, _summary.detail);
+		final queue: Null<String> = _plan.queue;
+		final filing: Null<RedFiling> = queue == null
+			? null
+			: { queue: queue, sink: LandProbeFold.filing(LessonsFile.queueCli(), queue), head: _plan.head };
+		return JvmProbeRow.full(_plan.repo, run, filing, _summary.detail);
 	}
 
 	/**
@@ -587,22 +593,18 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		final noBase: Bool = args.flag('--no-base');
 		final cacheOption: Null<String> = args.option('--cache');
 		final clientOption: Null<String> = args.option('--client');
-		final quick: Bool = args.flag('--quick');
 		final snapshot: Bool = args.flag('--snapshot');
 		final noClient: Bool = args.flag('--no-client');
 		final allowBlast: Bool = args.flag('--allow-blast');
 		final allow: Array<String> = args.options('--allow');
 		final keep: Bool = args.flag('--keep');
-		final jvm: Bool = args.flag('--jvm');
-		final noJvm: Bool = args.flag('--no-jvm');
-		final reuse: Null<String> = args.option('--reuse');
+		final ask: BatteryAsk = new BatteryAsk(args);
 		final onlyFile: Null<String> = args.option('--only');
 		final ledger: Null<String> = BatteryBranch.ledgerOf(args);
 		final repo: String = Repo.resolve(args.option('--repo'));
 		args.done();
 		for (name in allow) if (!rowNames().contains(name))
 			throw new UsageError('--allow names no battery row: \'$name\' (rows: ${rowNames().join(', ')})');
-		if (jvm && noJvm) throw new UsageError('pass --jvm or --no-jvm, not both');
 
 		if ((Sys.getEnv('ANYPARSE_HXFORMAT_FORK') ?? '') == '') {
 			// the corpus layer skips in silence without it, and "corpus clean" must never read like "corpus not run"
@@ -617,7 +619,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final work: String = dirs.claimAfterSweep(WORK_PREFIX, repo);
 		final mode: LeaseMode = Lease.ofEnvironment();
-		final offer: GateOffer = GateReuse.offer(reuse, repo, quick, Sys.println);
+		final offer: GateOffer = GateReuse.offer(ask, repo, Sys.println);
 		final plan: BatteryPlan = {
 			repo: repo,
 			work: work,
@@ -627,12 +629,14 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			baseSuite: base == null ? null : suiteCounts(Path.join([cache, '$base-suite.txt'])),
 			only: onlyFile == null ? null : File.getContent(onlyFile).split('\n').filter(line -> line != ''),
 			shards: shards,
-			quick: quick,
+			quick: ask.quick,
 			snapshot: snapshot,
 			allowBlast: allowBlast,
 			allow: allow,
 			client: clientTree(clientOption, noClient),
-			jvmSkip: jvmSkip(repo, base, jvm ? true : noJvm ? false : null),
+			jvmOff: ask.jvmOff,
+			jvmFull: ask.jvmFull,
+			queue: ask.queue,
 			lintScope: LintScope.ofImpact(repo, base, onlyFile != null),
 			run: Branches.newRunId(),
 			ownLease: mode.match(Own(_, _)),
@@ -691,21 +695,6 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		final tests: Null<Int> = Std.parseInt(words[0] ?? '');
 		final assertions: Null<Int> = Std.parseInt(words[1] ?? '');
 		return tests == null || assertions == null ? null : [tests, assertions];
-	}
-
-	/**
-	 * Why the jvm probe does not apply, or null when it runs: `forced` true is `--jvm`, false `--no-jvm`; unforced, it runs
-	 * when anything it compiles moved since `base`. A probe that should run without `java` on the machine is a skip.
-	 */
-	public static function jvmSkip(repo: String, base: Null<String>, forced: Null<Bool>): Null<String> {
-		if (forced == false) return '--no-jvm';
-		if (forced == null) {
-			if (base == null || !cmd('git -C $repo cat-file -e $base^{commit}').run().ok)
-				return 'no baseline commit to diff the core against';
-			final moved: Result = cmd('git -C $repo diff --name-only --no-renames $base').run();
-			if (moved.ok && !moved.lines().exists(GateTree.isJvmInput)) return 'neither src/ nor the probe moved since $base';
-		}
-		return cmd('java -version').run().ok ? null : 'src/ moved but java is absent';
 	}
 
 	/** The pass, fail and skip-parse counts of a sweep's summary line in `text`; zeros when it has none. */

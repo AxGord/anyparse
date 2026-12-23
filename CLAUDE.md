@@ -35,7 +35,7 @@ Placement: where a new piece of knowledge goes (docs, memory, skills, workflows)
 haxe test-js.hxml && node bin/test.js   # build + run the whole suite (~10 min as one process; `dev shard` / the gate ~2–3 min); js/node is the ONLY runner
 node bin/dev.js shard -n 4              # same suite across 4 processes, parity-gated; mid-slice only (build: haxe tools/dev.hxml)
 haxe bin/apq-js.hxml                    # rebuild the apq CLI engine (bin/apq.js) + its code-cache launcher, then warm bin/apq.js.v8cache; APQ_CODE_CACHE=0 bypasses it
-node bin/dev.js jvm-portability          # static-target probe: BUILD + RUN, exits 1 unless its gate holds
+node bin/dev.js jvm-portability [--compile-only]   # static-target probe: BUILD + RUN, or the BUILD alone
 node bin/dev.js worker-build <dir>       # private apq.js + test.js
 node bin/dev.js tmp-lifecycle --list     # the tools' scratch directories (or --sweep)
 node bin/dev.js slice-gate <worktree> [--baseline]   # a wave worker's ONLY gate: every check in one <=15-line table (docs/testing.md § "The slice gate")
@@ -57,7 +57,7 @@ Rules behind the commands (detail and measurements: `docs/testing.md`):
 - `--no-oracle` is for iteration only: with a `compilerOracle` configured every lint runs a project-wide build (~18s of ~24s). A gate (battery, pre-commit lint, anything whose output is a verdict) always runs with the oracle. `--fix` on a write op forces `--no-oracle` and applies only the SAFE half of the fixer.
 - `apq.json` declares `"resolutionRoots": ["src", "test"]` so a narrow lint still answers over the whole project (the reflection guards need it; without it a one-file `--fix` erased a name a sibling read reflectively). Nested configs inherit the root's keys and declare only what changes.
 - Developer scripts are Haxe on `tools/src/devkit`: `cmd('git log $range')` reads its template into argv at compile time — no shell, no quoting; every process goes through `HaxeSpawn`. python/jq/awk are leaving `tools/` (queue track TOOLS). A tool's tests are ordinary suite tests in `test/unit/devkit` / `test/unit/dev`.
-- The core stays target-independent: run the `--jvm` probe after any slice touching `src/`. The probe **compiles** what `-main JvmPortability` reaches (`src/anyparse/query/cli` contributes nothing — a green probe after a `cli` slice proves it compiles for js only) and **lints** `src/anyparse/query` + `src/anyparse/check`. Its `gate:` line is the verdict (`wrote == files`, `threw == 0`; `lintdiff=1+0-` is its own self-test); its `census @ <commit>` line is a reading of THAT tree — measure it on your own base, never quote one.
+- The core stays target-independent: a slice touching `src/` needs the probe's `--compile-only` (its gate runs it); the RUN (round trip + lint) belongs to the full battery. The probe **compiles** what `-main JvmPortability` reaches (nothing of `src/anyparse/query/cli`, so it proves nothing about a `cli` slice) and **lints** `src/anyparse/query` + `src/anyparse/check`. Its `gate:` line is the verdict (`wrote == files`, `threw == 0`); its `census @ <commit>` line reads THAT tree, never quote one.
 - Prefer `node bin/dev.js shard` mid-slice; keep a plain `node bin/test.js` for the final pre-commit run (shards change class order and add concurrency).
 
 ### Code rules

@@ -7,6 +7,7 @@ import dev.Land;
 import dev.LandFmtRace;
 import dev.LandFormat;
 import dev.LandRedOwner;
+import dev.LandSweep;
 import dev.SuiteImpact.SuiteScope;
 import devkit.Args.UsageError;
 import devkit.Cmd.cmd;
@@ -438,17 +439,18 @@ private typedef Setup = {
 	public function testAPathWhereShardsDivergeRunsTheFullBattery(): Void {
 		final run: Landing = landing(() -> Passed, 'test/testkit/Extra.hx', { full: false, landed: 0 });
 		Assert.equals(0, run.status);
-		Assert.same([['--base', run.base]], run.flags);
+		Assert.same([['--base', run.base, '--queue', LandSweep.QUEUE]], run.flags);
 		Assert.isTrue(run.output.indexOf('battery full: touches test/testkit/Extra.hx') >= 0, run.output);
 	}
 
 	@:pin('control')
 	@:killer('M-LAND-TENTH-LANDING-STAYS-QUICK')
+	@:killer('M-LAND-RED-PROBE-FILED-IN-CANDIDATE')
 	public function testTheTenthLandingRunsTheFullBattery(): Void {
 		final ninth: Landing = landing(() -> Passed, 'docs/note.md', { full: false, landed: 8 });
 		Assert.same([['--quick', '--base', ninth.base]], ninth.flags);
 		final tenth: Landing = landing(() -> Passed, 'docs/note.md', { full: false, landed: 9 });
-		Assert.same([['--base', tenth.base]], tenth.flags);
+		Assert.same([['--base', tenth.base, '--queue', LandSweep.QUEUE]], tenth.flags, 'a full battery files in main\'s queue');
 		Assert.isTrue(tenth.output.indexOf('battery full: landing 10') >= 0, tenth.output);
 	}
 
@@ -457,7 +459,7 @@ private typedef Setup = {
 	@:killer('M-LAND-NO-LEDGER-FLAG')
 	public function testAskedForFullTheBatteryIsFullWhateverTheMergeBrings(): Void {
 		final run: Landing = landing(() -> Passed, 'docs/note.md', { full: true, landed: 0 });
-		Assert.same([['--base', run.base]], run.flags);
+		Assert.same([['--base', run.base, '--queue', LandSweep.QUEUE]], run.flags);
 		Assert.isTrue(run.output.indexOf('battery full: --full') >= 0, run.output);
 		Assert.isTrue(run.output.indexOf('ledger\tspan\tbattery\t400') >= 0, run.output);
 	}
@@ -511,13 +513,13 @@ private typedef Setup = {
 
 	public function testMergedPathsNobodyCanReadRunTheFullBattery(): Void {
 		final run: Landing = landing(() -> Passed, 'docs/note.md', { full: false, landed: 0, unreadable: true });
-		Assert.same([['--base', run.base]], run.flags);
+		Assert.same([['--base', run.base, '--queue', LandSweep.QUEUE]], run.flags);
 		Assert.isTrue(run.output.indexOf('battery full: the merged paths are unknown') >= 0, run.output);
 	}
 
 	public function testAFileRenamedOutOfTheTestKitAsksForFull(): Void {
 		final run: Landing = landing(() -> Passed, 'docs/moved.md', { full: false, landed: 0 }, 'test/testkit/Old.hx');
-		Assert.same([['--base', run.base]], run.flags);
+		Assert.same([['--base', run.base, '--queue', LandSweep.QUEUE]], run.flags);
 		Assert.isTrue(run.output.indexOf('battery full: touches test/testkit/Old.hx') >= 0, run.output);
 	}
 
@@ -1216,7 +1218,7 @@ private typedef Setup = {
 				format: shape.format ?? idle(),
 				exec: (words, tree, log) -> {
 					// the battery's own ledger file is per land, so the recorded flags leave it out
-					flags.push(words.filter(word -> !word.endsWith('ledger')));
+					flags.push(words.filter(word -> !word.endsWith('ledger')).map(word -> word.replace('$repo/', '')));
 					LandLedgerSeam.fill(words);
 					final at: Int = words.indexOf('--repo');
 					if (at >= 0) {

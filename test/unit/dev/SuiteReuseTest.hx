@@ -209,7 +209,8 @@ import sys.io.File;
 			toolchain: 'Haxe 4',
 			node: 'v20.1.0',
 			fork: '',
-			quick: true
+			quick: true,
+			jvmFull: false
 		};
 	}
 

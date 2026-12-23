@@ -23,6 +23,9 @@ typedef GateFacts = {
 	/** Whether the battery's suite skips verifying the shard plan, as the gate's does. */
 	var quick: Bool;
 
+	/** Whether the battery runs the whole jvm probe, of which the gate ran the compile alone. */
+	var jvmFull: Bool;
+
 }
 
 /** A record a battery was offered and the battery rows it stands for. */
@@ -125,13 +128,14 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	}
 
 	/** What a battery run over `repo` is: its tree, its inputs and its options. */
-	public static function factsOf(repo: String, quick: Bool): GateFacts {
+	public static function factsOf(repo: String, quick: Bool, jvmFull: Bool): GateFacts {
 		return {
 			tree: treeOf(repo),
 			toolchain: BaseEngine.toolchain(),
 			node: nodeVersion(),
 			fork: forkState(),
-			quick: quick
+			quick: quick,
+			jvmFull: jvmFull
 		};
 	}
 
@@ -155,7 +159,8 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	/**
 	 * The battery rows `record` stands for. A row the gate waived is never taken: it passed
 	 * only by its waiver, which the land must show and judge itself; the gate's suite
-	 * never verifies the shard plan, so a full battery runs its own; a suite the gate ran on the classes its change reaches
+	 * never verifies the shard plan, so a full battery runs its own; its jvm row is the probe's compile, so a battery that
+	 * runs the whole probe takes none; a suite the gate ran on the classes its change reaches
 	 * is no whole suite, so the land runs its own; the corpus row reads the suite's snapshot, so it is taken over only with
 	 * the suite.
 	 */
@@ -168,6 +173,7 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 			if (!record.rows.contains(gateRow)) continue;
 			if (record.allow.contains(gateRow)) continue;
 			if (gateRow == 'suite' && (!facts.quick || record.impact != null)) continue;
+			if (gateRow == 'jvm' && facts.jvmFull) continue;
 			if (gateRow == 'corpus' && (record.sweep == null || !taken.contains('suite'))) continue;
 			taken.push(batteryRow);
 		}
@@ -220,13 +226,14 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	}
 
 	/**
-	 * The record in `file` and the battery rows it stands for over `repo`, said on `print`; with no file offered, nothing and
+	 * The record `ask` offers and the battery rows it stands for over `repo`, said on `print`; with no file offered, nothing and
 	 * no line. The record is kept only when it stands for a row.
 	 */
-	public static function offer(file: Null<String>, repo: String, quick: Bool, print: String -> Void): GateOffer {
+	public static function offer(ask: BatteryAsk, repo: String, print: String -> Void): GateOffer {
+		final file: Null<String> = ask.reuse;
 		if (file == null) return { gate: null, rows: [] };
 		final gate: Null<GateRecord> = read(file);
-		final facts: GateFacts = factsOf(repo, quick);
+		final facts: GateFacts = factsOf(repo, ask.quick, ask.jvmFull);
 		final taken: Array<String> = gate == null ? [] : rows(gate, facts);
 		print(report(gate, facts, taken));
 		return { gate: taken.length == 0 ? null : gate, rows: taken };

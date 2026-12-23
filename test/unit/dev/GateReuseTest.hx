@@ -1,7 +1,9 @@
 package unit.dev;
 
+import dev.BatteryAsk;
 import dev.GateRecord;
 import dev.GateReuse;
+import devkit.Args;
 import devkit.Cmd.cmd;
 import devkit.Summary.Outcome;
 import devkit.Summary.Step;
@@ -85,10 +87,20 @@ using StringTools;
 		Assert.same(['suite', 'jvm probe', 'kit probes', 'typer probes'], GateReuse.rows(record, facts('t1')));
 	}
 
+	/** The gate's jvm row is the probe's compile alone, so a battery that runs the whole probe never takes it. */
+	@:pin('control')
+	@:killer('M-GATE-REUSE-COMPILE-STANDS-FOR-PROBE')
+	public function testABatteryThatRunsTheWholeJvmProbeTakesNoCompileForIt(): Void {
+		final whole: GateFacts = facts('t1');
+		whole.jvmFull = true;
+		Assert.same(['suite', 'corpus', 'kit probes', 'typer probes'], GateReuse.rows(passing('t1'), whole));
+	}
+
 	public function testAFullBatteryRunsItsOwnSuiteAndTheCorpusOverIt(): Void {
 		final full: GateFacts = facts('t1');
 		full.quick = false;
-		Assert.same(['jvm probe', 'kit probes', 'typer probes'], GateReuse.rows(passing('t1'), full));
+		full.jvmFull = true;
+		Assert.same(['kit probes', 'typer probes'], GateReuse.rows(passing('t1'), full));
 		final noSweep: GateRecord = passing('t1');
 		noSweep.sweep = null;
 		Assert.same(['suite', 'jvm probe', 'kit probes', 'typer probes'], GateReuse.rows(noSweep, facts('t1')));
@@ -180,6 +192,35 @@ using StringTools;
 		});
 	}
 
+	/** A battery offered the record of its very tree takes the gate's compile over when quick, and never when it runs the whole probe. */
+	@:pin('control')
+	@:killer('M-GATE-REUSE-COMPILE-STANDS-FOR-PROBE')
+	public function testAnOfferedRecordStandsForTheCompileInAQuickBatteryOnly(): Void {
+		TempDir.with(dir -> {
+			final repo: String = dir.file('repo');
+			FileSystem.createDirectory(repo);
+			git(repo, ['init', '-q', '-b', 'main']);
+			git(repo, ['commit', '-q', '--allow-empty', '-m', 'base']);
+			final here: GateFacts = GateReuse.factsOf(repo, true, false);
+			final record: GateRecord = passing(here.tree);
+			record.toolchain = here.toolchain;
+			record.node = here.node;
+			record.fork = here.fork;
+			final file: String = dir.file(GateReuse.FILE);
+			GateReuse.write(file, record);
+			final said: Array<String> = [];
+			final quick: GateOffer = GateReuse.offer(new BatteryAsk(new Args(['--quick', '--reuse', file])), repo, said.push);
+			Assert.isTrue(quick.rows.contains('jvm probe'), said.join('\n'));
+			Assert.equals(here.tree, quick.gate?.tree);
+			Assert.stringContains('jvm probe', said[0]);
+			final whole: GateOffer = GateReuse.offer(new BatteryAsk(new Args(['--quick', '--jvm', '--reuse', file])), repo, said.push);
+			Assert.isFalse(whole.rows.contains('jvm probe'), 'a battery that runs the whole probe');
+			Assert.isTrue(whole.rows.contains('kit probes'));
+			Assert.isNull(GateReuse.offer(new BatteryAsk(new Args(['--quick'])), repo, said.push).gate, 'nothing offered');
+			Assert.equals(2, said.length, 'and nothing said');
+		});
+	}
+
 	/** The tree a gate judged on the slice's tip, then the tree a land of it onto `main` commits, `main` moved one commit or not. */
 	private static function landed(moved: Bool): Array<String> {
 		return TempDir.with(dir -> {
@@ -229,7 +270,8 @@ using StringTools;
 			toolchain: 'Haxe 4',
 			node: 'v20.1.0',
 			fork: '',
-			quick: true
+			quick: true,
+			jvmFull: false
 		};
 	}
 

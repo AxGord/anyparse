@@ -93,11 +93,6 @@ using StringTools;
 		], Battery.totalsLines(readings, 'abc', [10, 41]));
 	}
 
-	public function testNoJvmSkipsTheProbeWithoutAskingGit(): Void {
-		Assert.equals('--no-jvm', Battery.jvmSkip('/nonexistent', null, false));
-		Assert.equals('no baseline commit to diff the core against', Battery.jvmSkip('/nonexistent', null, null));
-	}
-
 	public function testTheDefaultBaseIsTheFirstParentWhateverElseTheCacheHolds(): Void {
 		TempDir.with(dir -> {
 			final repo: String = dir.file('repo');
@@ -175,7 +170,8 @@ using StringTools;
 				allowBlast: false,
 				allow: [],
 				client: null,
-				jvmSkip: '--no-jvm',
+				jvmOff: true,
+				jvmFull: false,
 				run: 'r',
 				ownLease: false
 			};
@@ -248,7 +244,8 @@ using StringTools;
 				allowBlast: false,
 				allow: [],
 				client: null,
-				jvmSkip: '--no-jvm',
+				jvmOff: true,
+				jvmFull: false,
 				run: 'r',
 				ownLease: false,
 				gate: {
@@ -274,30 +271,6 @@ using StringTools;
 			final readings: Map<String, Int> = [ for (r in report.readings) r.name => r.value ];
 			Assert.equals(7, readings['tests'], 'the next base\'s suite counts are the gate\'s');
 			Assert.equals(3, readings['sweep-pass'], 'and its corpus counts are read off the gate\'s snapshot');
-		});
-	}
-
-	/**
-	 * The battery skips the jvm probe only when no jvm input moved since
-	 * the base: the probe's build file alone, or a launch shim, runs it.
-	 */
-	@:pin('guard')
-	public function testTheBatteryJvmSkipReadsTheGatesJvmInputs(): Void {
-		final skipped: String = 'neither src/ nor the probe moved since ';
-		TempDir.with(dir -> {
-			final repo: String = dir.file('repo');
-			FileSystem.createDirectory(repo);
-			FileSystem.createDirectory('$repo/tools');
-			git(repo, ['init', '-q', '-b', 'main']);
-			File.saveContent('$repo/tools/jvm-portability.hxml', 'a');
-			File.saveContent('$repo/notes.txt', 'a');
-			git(repo, ['add', '.']);
-			git(repo, ['commit', '-q', '-m', 'base']);
-			final base: String = cmd('git -C $repo rev-parse HEAD').run().out.trim();
-			File.saveContent('$repo/notes.txt', 'b');
-			Assert.equals(skipped + base, Battery.jvmSkip(repo, base, null), 'a change outside the jvm inputs');
-			File.saveContent('$repo/tools/jvm-portability.hxml', 'b');
-			Assert.notEquals(skipped + base, Battery.jvmSkip(repo, base, null), 'the probe build file moved');
 		});
 	}
 
@@ -391,6 +364,20 @@ using StringTools;
 		Assert.isTrue(holding('kit probes').contains('jvm probe'), 'the kits join the probes\' branch');
 	}
 
+	/**
+	 * The jvm row over a tree whose build writes no jar: a quick battery's passes on the compile, a full one's runs the probe,
+	 * which is red there and fails a battery no land runs, but passes on the open line of the queue a land names.
+	 */
+	@:pin('control')
+	@:killer('M-BATTERY-QUICK-RUNS-WHOLE-PROBE')
+	@:killer('M-BATTERY-QUEUE-UNREAD')
+	public function testTheJvmRowCompilesAndOnlyAFullBatteryRunsTheProbe(): Void {
+		Assert.equals('passed', jvmRow(false, false));
+		Assert.equals('failed', jvmRow(true, false));
+		Assert.equals('passed', jvmRow(true, true));
+		Assert.equals('skipped', jvmRow(true, false, true), 'with --no-jvm');
+	}
+
 	private static function git(repo: String, words: Array<String>): Void {
 		cmd('git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -C $repo $words').run().check();
 	}
@@ -418,13 +405,49 @@ using StringTools;
 			allowBlast: false,
 			allow: [],
 			client: null,
-			jvmSkip: '--no-jvm',
+			jvmOff: true,
+			jvmFull: false,
 			run: 'r',
 			ownLease: false
 		};
 		File.saveContent(dir.file('work/plan.json'), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
 		Assert.equals(0, Battery.main(['--rows', 'suite,corpus', '--plan', dir.file('work/plan.json')]));
 		return BranchReportJsonParser.parse(File.getContent(dir.file('work/branch-suite.json')));
+	}
+
+	/** The outcome of the jvm row of a battery that runs the whole probe or not, `queued` naming a queue with an open red line. */
+	private static function jvmRow(whole: Bool, queued: Bool, off: Bool = false): String {
+		return TempDir.with(dir -> {
+			final tree: String = dir.file('tree');
+			final work: String = dir.file('work');
+			FileSystem.createDirectory('$tree/tools');
+			FileSystem.createDirectory(work);
+			git(tree, ['init', '-q', '-b', 'main']);
+			git(tree, ['commit', '-q', '--allow-empty', '-m', 'base']);
+			File.saveContent('$tree/tools/jvm-portability.hxml', '--version\n');
+			git(tree, ['add', '.']);
+			File.saveContent(dir.file('queue.yaml'), 'tasks:\n  - id: JVM-PROBE-RED-OLD\n    status: pending\n');
+			final plan: BatteryPlan = {
+				repo: tree,
+				work: work,
+				cache: dir.file('cache'),
+				head: 'h1',
+				base: cmd('git -C $tree rev-parse HEAD').run().out.trim(),
+				shards: 1,
+				quick: !whole,
+				snapshot: false,
+				allowBlast: false,
+				allow: [],
+				jvmOff: off,
+				jvmFull: whole,
+				queue: queued ? dir.file('queue.yaml') : null,
+				run: 'r',
+				ownLease: false
+			};
+			File.saveContent('$work/plan.json', BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
+			Assert.equals(0, Battery.main(['--rows', 'jvm probe', '--plan', '$work/plan.json']));
+			return BranchReportJsonParser.parse(File.getContent('$work/branch-jvm-probe.json')).steps[0].outcome;
+		});
 	}
 
 }

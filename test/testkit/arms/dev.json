@@ -7205,6 +7205,110 @@
 			"find": "if (!FileSystem.exists(Path.join([root, ENTRY])))",
 			"replace": "if (false)",
 			"note": "a build that writes no engine is not reported as one"
+		},
+		{
+			"name": "M-JVM-PROBE-COMPILE-ONLY-RUNS",
+			"type": "dev.JvmProbe",
+			"method": "main",
+			"find": "if (compileOnly) return 0;",
+			"replace": "",
+			"note": "--compile-only runs the probe after the build, so a slice gate pays the whole round trip and lint again"
+		},
+		{
+			"name": "M-JVM-ROW-COMPILE-RUNS-PROBE",
+			"type": "dev.JvmProbeRow",
+			"method": "compiled",
+			"find": "run(commands().build.at(tree))",
+			"replace": "run(commands().run.at(tree))",
+			"note": "the gate's jvm row runs the probe instead of compiling it, so a core that no longer compiles is judged on an old jar"
+		},
+		{
+			"name": "M-JVM-ROW-RED-COMPILE-PASSES",
+			"type": "dev.JvmProbeRow",
+			"method": "compiled",
+			"find": "if (!build.ok) return Failed('the core no longer compiles for --jvm: ${GateTree.quote(build)}');",
+			"replace": "",
+			"note": "a core that no longer compiles for a static target passes the slice gate"
+		},
+		{
+			"name": "M-JVM-ROW-RED-NOT-FILED",
+			"type": "dev.JvmProbeRow",
+			"method": "full",
+			"find": "filing == null ? Failed(why) : filed(why, filing, note)",
+			"replace": "Failed(why)",
+			"note": "a red full probe refuses the land that happens to run it, for a defect any landing since the last full battery may have brought, and no queue line says so"
+		},
+		{
+			"name": "M-JVM-ROW-FILED-TWICE",
+			"type": "dev.JvmProbeRow",
+			"method": "filed",
+			"find": "if (open != null) {",
+			"replace": "if (false && open != null) {",
+			"note": "every full battery files one more line of the same red probe while the first is still open"
+		},
+		{
+			"name": "M-JVM-ROW-REFUSED-FILING-PASSES",
+			"type": "dev.JvmProbeRow",
+			"method": "filed",
+			"find": "if (refused != null) return Failed('$why; not filed: $refused');",
+			"replace": "",
+			"note": "a red full probe the queue refused passes the land with no line anywhere"
+		},
+		{
+			"name": "M-BATTERY-ASK-QUICK-RUNS-WHOLE",
+			"type": "dev.BatteryAsk",
+			"method": "new",
+			"find": "jvm || !quick",
+			"replace": "true",
+			"note": "every quick land battery runs the round trip and the lint of the probe, which belong to the periodic full one"
+		},
+		{
+			"name": "M-GATE-REUSE-COMPILE-STANDS-FOR-PROBE",
+			"type": "dev.GateReuse",
+			"method": "rows",
+			"find": "if (gateRow == 'jvm' && facts.jvmFull) continue;",
+			"replace": "",
+			"note": "the gate's compile-only jvm row stands for the full battery's whole probe, which then never runs anywhere"
+		},
+		{
+			"name": "M-JVM-ROW-WHOLE-SKIPPED-UNMOVED",
+			"type": "dev.JvmProbeRow",
+			"method": "skip",
+			"find": "if (whole)",
+			"replace": "if (false)",
+			"note": "a full battery skips the whole probe when its own landing moved nothing the probe reads, so the landings before it, which only compiled it, are never probed"
+		},
+		{
+			"name": "M-BATTERY-QUICK-RUNS-WHOLE-PROBE",
+			"type": "dev.Battery",
+			"method": "jvmProbe",
+			"find": "if (!_plan.jvmFull)",
+			"replace": "if (false)",
+			"note": "the battery's jvm row runs the whole probe whatever its plan says"
+		},
+		{
+			"name": "M-BATTERY-QUEUE-UNREAD",
+			"type": "dev.Battery",
+			"method": "jvmProbe",
+			"find": "queue == null",
+			"replace": "queue == null || true",
+			"note": "the queue a land names is not read, so a red full probe refuses the land instead of being filed"
+		},
+		{
+			"name": "M-LAND-RED-PROBE-FILED-IN-CANDIDATE",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "flags.push(Path.join([_repo, LandSweep.QUEUE]));",
+			"replace": "flags.push(Path.join([_candidate.tree, LandSweep.QUEUE]));",
+			"note": "a red full probe is filed in the queue of the candidate tree, which is removed when the land ends"
+		},
+		{
+			"name": "M-JVM-ROW-GATE-TRANSCRIPT-LOST",
+			"type": "dev.JvmProbeRow",
+			"method": "keeping",
+			"find": "keep(result.out + result.err);",
+			"replace": "",
+			"note": "a red compile leaves no transcript in the gate logs and none in the battery log, so its row names an error nobody can read in context"
 		}
 	]
 }

@@ -25,6 +25,8 @@ import sys.FileSystem;
 			snapshot: false,
 			allowBlast: false,
 			allow: [],
+			jvmOff: true,
+			jvmFull: false,
 			run: 'r',
 			ownLease: false
 		};

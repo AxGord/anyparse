@@ -56,12 +56,13 @@ import sys.io.File;
 	public function testABatteryPlanReadsWithNullsForTheKeysItLeavesUnsetAndRoundTripsOnOneLine(): Void {
 		final text: String = '{\n\t"repo": "/r",\n\t"work": "/w",\n\t"cache": "/c",\n\t"head": "abc",\n\t"base": null,\n'
 			+ '\t"baseSuite": [3, 9],\n\t"shards": 4,\n\t"quick": false,\n\t"snapshot": true,\n\t"allowBlast": false,\n'
-			+ '\t"allow": ["corpus"],\n\t"client": null,\n\t"jvmSkip": "no jvm",\n\t"run": "r1",\n\t"ownLease": true\n}';
+			+ '\t"allow": ["corpus"],\n\t"client": null,\n\t"jvmOff": false,\n\t"jvmFull": true,\n\t"run": "r1",\n'
+			+ '\t"ownLease": true\n}';
 		final plan: BatteryPlan = BatteryPlanParser.parse(text);
 		Assert.isNull(plan.base);
 		Assert.isNull(plan.client);
 		Assert.same([3, 9], plan.baseSuite);
-		Assert.equals('no jvm', plan.jvmSkip);
+		Assert.isFalse(plan.jvmOff);
 		Assert.same(['corpus'], plan.allow);
 		final line: String = BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions);
 		Assert.equals(-1, line.indexOf('\n'));
@@ -69,6 +70,7 @@ import sys.io.File;
 		final again: BatteryPlan = BatteryPlanParser.parse(line);
 		Assert.equals(4, again.shards);
 		Assert.isTrue(again.ownLease);
+		Assert.isTrue(again.jvmFull);
 		Assert.same([3, 9], again.baseSuite);
 	}
 

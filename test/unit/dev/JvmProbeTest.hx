@@ -3,6 +3,8 @@ package unit.dev;
 import dev.JvmProbe;
 import devkit.Args;
 import devkit.Result;
+import sys.FileSystem;
+import sys.io.File;
 
 /**
  * `dev jvm-portability`'s verdict over a probe run: the gate line holds only when every file was written and none threw,
@@ -35,6 +37,23 @@ import devkit.Result;
 	@:killer('M-JVM-PROBE-CPP-DROPS-PATHS')
 	public function testCppKeepsThePaths(): Void {
 		Assert.equals('bin/hxcpp-portability/JvmPortability a.hx', JvmProbe.commands(new Args(['--cpp', 'a.hx'])).run.argv.join(' '));
+	}
+
+	/** The tree's build writes no jar, so a run of the probe after it could only fail. */
+	@:pin('control')
+	@:killer('M-JVM-PROBE-COMPILE-ONLY-RUNS')
+	public function testCompileOnlyStopsAfterTheBuild(): Void {
+		TempDir.with(dir -> {
+			final tree: String = dir.file('tree');
+			FileSystem.createDirectory('$tree/tools');
+			File.saveContent('$tree/tools/jvm-portability.hxml', '--version\n');
+			Assert.equals(0, JvmProbe.main(['--compile-only', '--repo', tree]));
+			Assert.equals(1, JvmProbe.main(['--repo', tree]), 'the whole probe also runs what it built');
+			Assert.equals(1, JvmProbe.main(['--no-build', '--repo', tree]));
+			File.saveContent('$tree/tools/jvm-portability.hxml', '-main Absent\n--no-output\n');
+			Assert.equals(1, JvmProbe.main(['--compile-only', '--repo', tree]), 'a red compile');
+			Assert.raises(() -> JvmProbe.main(['--compile-only', '--no-build', '--repo', tree]), UsageError);
+		});
 	}
 
 	private static function run(status: Int, out: String): Result {

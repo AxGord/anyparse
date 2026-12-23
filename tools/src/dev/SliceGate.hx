@@ -589,16 +589,11 @@ typedef GateDemand = {
 			: listed;
 	}
 
-	/** The jvm row, for a slice that touched `src/`: `dev jvm-portability` and its gate line. */
+	/**
+	 * The jvm row, for a slice that touched `src/`: the compile of the static-target probe; a full battery runs the rest (`JvmProbeRow`).
+	 */
 	private function jvmOutcome(): Outcome {
-		if (!_gate.jvmMoved()) return Skipped('neither src/ nor the probe changed');
-		final probe: Result = _gate.inTree(cmd('node bin/dev.js jvm-portability --repo ${_gate.tree}'));
-		File.saveContent(_gate.log('jvm.log'), probe.out + probe.err);
-		final line: String = probe.lines().find(l -> l.startsWith('gate:')) ?? '';
-		_gate.summary.detail(line);
-		if (probe.ok) return Passed;
-		_gate.summary.excerpt(Excerpt.errors(probe.out + probe.err));
-		return Failed(line == '' ? GateTree.quote(probe) : GateTree.clip(line));
+		return JvmProbeRow.gated(_gate.jvmMoved(), _gate.tree, _gate.inTree, _gate.summary, _gate.log('jvm.log'));
 	}
 
 	/** The scrub row: `dev scrub-guard` over the tree and over what the slice's commits add. */

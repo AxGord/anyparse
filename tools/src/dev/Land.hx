@@ -498,6 +498,11 @@ typedef LandOptions = {
 		// the battery's rows come back through a file of this land's own, never by position in the shared ledger
 		flags.push('--ledger');
 		flags.push(ledger);
+		// main's queue, not the candidate's copy, which goes with the candidate tree
+		if (why != null) {
+			flags.push('--queue');
+			flags.push(Path.join([_repo, LandSweep.QUEUE]));
+		}
 		final log: String = Path.join([_logs, 'battery.log']);
 		return switch _exec(flags, _candidate.tree, log) {
 			case Failed(failure):

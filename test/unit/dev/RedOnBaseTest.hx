@@ -189,6 +189,8 @@ using StringTools;
 			snapshot: false,
 			allowBlast: false,
 			allow: [],
+			jvmOff: false,
+			jvmFull: true,
 			run: '1',
 			ownLease: false
 		};
