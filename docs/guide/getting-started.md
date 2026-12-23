@@ -17,11 +17,12 @@ no write, in your user cache directory. A command that asks the Haxe compiler or
 
 ## Build from source
 
-Requires [Haxe](https://haxe.org) 4.x and Node.js (for the JS-based CLI).
+Requires [Haxe](https://haxe.org) 4.3.4 or later, Node.js and the `hxnodejs` haxelib (for the JS-based CLI).
 
 ```sh
 git clone https://github.com/AxGord/anyparse
 cd anyparse
+haxelib install hxnodejs
 haxe bin/apq-js.hxml          # builds bin/apq.js — the query/refactor CLI
 ```
 

@@ -7069,6 +7069,126 @@
 			"find": "if (body != null) Sys.println(answer(body));",
 			"replace": "if (body == '') Sys.println(answer(body));",
 			"note": "the hook entry computes the nudge and prints nothing, so no agent ever sees a finding its edit added"
+		},
+		{
+			"name": "M-HAXELIB-PACK-WHOLE-TREE",
+			"type": "dev.HaxelibPack",
+			"method": "pack",
+			"find": "HEAD -- $paths",
+			"replace": "HEAD",
+			"note": "the package carries every file of the commit, tests and developer tools included"
+		},
+		{
+			"name": "M-HAXELIB-PACK-MISSING-UNNAMED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "if (missing.length > 0)",
+			"replace": "if (false)",
+			"note": "a package without its readme or a license passes the check, because no build reads them"
+		},
+		{
+			"name": "M-HAXELIB-PACK-LIBRARY-UNCHECKED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "if (!cmd('haxelib libpath $BUILD_LIBRARY').at(root).run().ok)",
+			"replace": "if (false)",
+			"note": "an absent hxnodejs is not named, so the check blames the package"
+		},
+		{
+			"name": "M-HAXELIB-PACK-BUILD-FAILURE-IGNORED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "if (!build.ok)",
+			"replace": "if (false)",
+			"note": "a build that fails is not reported as one: the check goes on to run an engine that was never built"
+		},
+		{
+			"name": "M-HAXELIB-PACK-VERSION-UNCOMPARED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "run.ok && answer == expected",
+			"replace": "run.ok",
+			"note": "an engine answering any version passes the check"
+		},
+		{
+			"name": "M-HAXELIB-PACK-COMPILER-IGNORED",
+			"type": "dev.HaxelibPack",
+			"method": "main",
+			"find": "compiler ?? 'haxe'",
+			"replace": "'haxe'",
+			"note": "--haxe is read and dropped, so the check proves the compiler on PATH instead of the one named"
+		},
+		{
+			"name": "M-HAXELIB-PACK-CHECK-ALWAYS-ZERO",
+			"type": "dev.HaxelibPack",
+			"method": "main",
+			"find": "return 1;",
+			"replace": "return 0;",
+			"note": "a failed check exits 0, so a release job goes on with a broken package"
+		},
+		{
+			"name": "M-HAXELIB-PACK-MACHINE-LINE-ENDINGS",
+			"type": "dev.HaxelibPack",
+			"method": "pack",
+			"find": "-c core.autocrlf=false ",
+			"replace": "",
+			"note": "git converts the line endings of the packed files the way the machine is configured"
+		},
+		{
+			"name": "M-HAXELIB-PACK-OPTION-DROPPED",
+			"type": "dev.HaxelibPack",
+			"method": "main",
+			"find": "if (compiler != null)",
+			"replace": "if (false)",
+			"note": "--haxe without --check is dropped without a word, so a caller believes the package was built"
+		},
+		{
+			"name": "M-HAXELIB-PACK-ENGINE-STATUS-IGNORED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "run.ok && answer == expected",
+			"replace": "answer == expected",
+			"note": "an engine that prints its version and then fails passes the check"
+		},
+		{
+			"name": "M-HAXELIB-PACK-COMPILER-PATH-UNRESOLVED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "FileSystem.absolutePath(compiler)",
+			"replace": "compiler",
+			"note": "a compiler named by a path relative to the caller is looked for inside the unpacked package"
+		},
+		{
+			"name": "M-HAXELIB-PACK-ENTRY-ESCAPES",
+			"type": "dev.HaxelibPack",
+			"method": "unpack",
+			"find": "if (!path.startsWith(Path.addTrailingSlash(Path.normalize(root))))",
+			"replace": "if (false)",
+			"note": "an archive entry with .. in its name is written outside the directory the check unpacks into"
+		},
+		{
+			"name": "M-HAXELIB-PACK-KIND-BLIND",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "!files.exists(covers.bind(path))",
+			"replace": "!FileSystem.exists(Path.join([root, path]))",
+			"note": "a directory named LICENSE counts as the license, so an incomplete package passes"
+		},
+		{
+			"name": "M-HAXELIB-PACK-UNLISTED-ACCEPTED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "if (unlisted.length > 0)",
+			"replace": "if (false)",
+			"note": "an engine carried in the archive answers in place of the one the build should have written"
+		},
+		{
+			"name": "M-HAXELIB-PACK-OUTPUT-UNCHECKED",
+			"type": "dev.HaxelibPack",
+			"method": "checkIn",
+			"find": "if (!FileSystem.exists(Path.join([root, ENTRY])))",
+			"replace": "if (false)",
+			"note": "a build that writes no engine is not reported as one"
 		}
 	]
 }
