@@ -147,7 +147,15 @@ binary archive. → [The grammar platform](docs/guide/grammar.md) · [Architectu
 npm install -g anyparse   # the prebuilt apq; needs only Node.js 18+, on macOS, Linux and Windows
 ```
 
-Or build it from source. That requires [Haxe](https://haxe.org) 4.3.4 or later, Node.js and the `hxnodejs` haxelib.
+Or through haxelib. It installs the same prebuilt package, and builds `apq` from the library's sources (that needs Haxe
+4.3.4 or later) when npm cannot get it.
+
+```sh
+haxelib install anyparse
+haxelib run anyparse install
+```
+
+Or build it from a checkout. That requires [Haxe](https://haxe.org) 4.3.4 or later, Node.js and the `hxnodejs` haxelib.
 
 ```sh
 git clone https://github.com/AxGord/anyparse

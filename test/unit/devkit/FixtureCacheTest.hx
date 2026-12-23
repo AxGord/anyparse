@@ -5,6 +5,7 @@ import devkit.FixtureCache;
 import js.node.Fs.Fs;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 /**
  * `FixtureCache` upkeep: the tally a run prints, and which store entries a prune takes — only the store's own kinds of
@@ -55,6 +56,27 @@ import sys.io.File;
 			expected.sort(Compare.compareString);
 			Assert.same(expected, left);
 			Assert.isTrue(FileSystem.exists('$store/sub/old.json.gz'), 'a prune never descends');
+		});
+	}
+
+	/** The shim's stamp names the compiler a link leads to, so another install behind the same link is another compiler. */
+	@:pin('control')
+	@:killer('M-FIXTURE-CACHE-HAXE-LINK-UNRESOLVED')
+	public function testTheCompilerIsTheFileALinkOnPathLeadsTo(): Void {
+		if (js.Node.process.platform == 'win32') {
+			Assert.isNull(FixtureCache.realHaxe());
+			return;
+		}
+		TempDir.with(dir -> {
+			File.saveContent(dir.file('compiler'), '');
+			Fs.chmodSync(dir.file('compiler'), '755');
+			FileSystem.createDirectory(dir.file('bin'));
+			Fs.symlinkSync(dir.file('compiler'), dir.file('bin/haxe'));
+			final path: Null<String> = Sys.getEnv('PATH');
+			Sys.putEnv('PATH', dir.file('bin'));
+			CliFixture.always(
+				() -> Sys.putEnv('PATH', path), () -> Assert.equals(Fs.realpathSync(dir.file('compiler')), FixtureCache.realHaxe())
+			);
 		});
 	}
 

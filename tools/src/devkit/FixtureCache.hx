@@ -41,11 +41,9 @@ using StringTools;
 
 	/** The `haxe` on `PATH`, every symlink resolved to the binary it names; null when there is none. */
 	public static function realHaxe(): Null<String> {
-		for (dir in (Sys.getEnv('PATH') ?? '').split(':')) if (dir != '') {
-			final candidate: String = Path.join([dir, 'haxe']);
-			if (isExecutable(candidate)) return FileSystem.fullPath(candidate);
-		}
-		return null;
+		// the shim is a bash script, so the haxe.exe of Windows is none it can stand before
+		final haxe: Null<String> = ProgramPath.find('haxe', false, Sys.getEnv);
+		return haxe == null ? null : FileSystem.fullPath(haxe);
 	}
 
 	/**
@@ -156,15 +154,6 @@ using StringTools;
 			|| (name.startsWith('fixture-cache-') && name.endsWith('.js'))
 			|| (name.startsWith('build-') && name.endsWith('.log'))
 			|| name.endsWith('.tmp');
-	}
-
-	private static function isExecutable(path: String): Bool {
-		return try {
-			Fs.accessSync(path, Fs.X_OK);
-			!FileSystem.isDirectory(path);
-		} catch (exception: Exception) {
-			false;
-		};
 	}
 
 	private static function touch(path: String): Void {

@@ -22,19 +22,32 @@ haxelib install anyparse
 haxelib run anyparse install
 ```
 
-The second command builds `apq` from the sources of the package and installs it for your user. It needs
-[Haxe](https://haxe.org) 4.3.4 or later and Node.js 18 or later on your `PATH`; the `hxnodejs` haxelib the build needs is
-installed when it is missing. (`install --build` names the build from source and does the same.)
+The second command installs the prebuilt `apq` of the library's own version, `anyparse@<version>` from npm, with
+`npm install --global`. That needs only Node.js 18 or later, which brings npm; npm puts the `apq` command into its global
+directory (`npm prefix --global`; on macOS and Linux, `bin` in it).
+
+| call | where `apq` comes from |
+|---|---|
+| `install` | npm; the build from source when there is no npm, its registry does not answer, or that version is not published |
+| `install --build` | the build from source; npm is not asked |
+| `install --from <tgz>` | an npm package packed as that file, for a machine without a network; it never falls back to the build |
+
+When the build takes the place of npm, a line of the output says why. When npm itself refuses (it may not write its global
+directory, or an `apq` it did not install stands there), the install stops with npm's message.
+
+The build from source needs [Haxe](https://haxe.org) 4.3.4 or later and Node.js 18 or later on your `PATH`; the `hxnodejs`
+haxelib it needs is installed when it is missing. It installs for your user and does not overwrite an `apq` it did not put
+there, such as the link of a source checkout below: it names the file and stops.
 
 | system | the engine | the `apq` command |
 |---|---|---|
 | macOS, Linux | `~/.local/share/anyparse` (`$XDG_DATA_HOME/anyparse` when that is set) | `~/.local/bin/apq`, a link |
 | Windows | `%LOCALAPPDATA%\anyparse` | `%LOCALAPPDATA%\anyparse\apq.cmd` |
 
-The command does not go through haxelib and stays when the library is updated or removed; run
-`haxelib run anyparse install` again to bring it to a new version. When the directory of the command is not on your
-`PATH`, the installer says how to add it and changes nothing itself. It does not overwrite an `apq` it did not put there,
-such as the link of a source checkout below: it names the file and stops.
+Every install ends by running the new command, and fails when its version is not the library's. The command does not go
+through haxelib and stays when the library is updated or removed; run `haxelib run anyparse install` again to bring it to a
+new version. When the directory of the command is not on your `PATH`, or another `apq` comes first there, the installer says
+so and what to do, and changes nothing itself.
 
 In a checkout registered with `haxelib dev anyparse <dir>`, run `haxe run.hxml` there once before the first
 `haxelib run`: the compiled run script comes with the package and is not in git.
