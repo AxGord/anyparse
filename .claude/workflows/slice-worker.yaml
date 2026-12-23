@@ -29,7 +29,8 @@ states:
       never the other tasks or the header (the parent's dispatch history).
 
       If the parent's message is a REVIEW FIX LIST, this is a fix round: the list is your task, the
-      baseline already exists, amend the slice commit.
+      baseline already exists, amend the slice commit. When EVERY item of the list is tagged `[report]`, change no file of the
+      tree: take `gate` with no `commit_message` (the commit stays as it is) and answer the list in `report_text`.
 
       Never `git stash`, push, or `pkill -f` in any step (the full Safety list is in `implement`).
 
@@ -689,6 +690,11 @@ states:
     command: &commit_slice |-
       tree=$(pwd -P); logs="$tree-logs/commit"; mkdir -p "$logs"
       case "$tree" in /private/tmp/hxqb-*|/tmp/hxqb-*|*/.wt/anyparse/*) ;; *) echo "refused: $tree is not a slice worktree"; exit 2;; esac
+      # A fix round that only rewrites the report changes no file: the slice's finished commit stays, unamended.
+      if [ -z "$COMMIT_MESSAGE" ] && [ -z "$(git status --porcelain)" ] && [ "$(git rev-list --count main..HEAD)" = 1 ] &&
+         [ -n "$(git log -1 --format='%(trailers:key=Co-Authored-By,valueonly)')" ]; then
+        echo "KEPT $(git log --oneline -1 | cut -c1-120)"; exit 0
+      fi
       [ -n "$COMMIT_MESSAGE" ] || { echo "refused: context_set commit_message first"; exit 2; }
       printf '%s\n' "$COMMIT_MESSAGE" > "$logs/message.txt"
       tail -1 "$logs/message.txt" | grep -q '^Co-Authored-By: ' || { echo "refused: the message's last line must be your Co-Authored-By line"; exit 2; }

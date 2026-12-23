@@ -213,8 +213,54 @@ states:
     timeout: 10000
     cases:
       "0": recon_route
-      "10": review
+      "10": fix_scope
     default: recon_route
+
+  fix_scope:
+    station: false
+    type: exec
+    # The fix round of a FIXES list whose every item is tagged `[docs]` or `[report]` lands on its green gate with no new
+    # review when nothing but prose changed since the reviewed tip. The engine's own batch-task `fix_scope` judges the tags,
+    # the prose paths and a moved base, run by `wf-validate --exec-state`; this state hands it the list from the review
+    # session's record. The scratch links stand in for the `<wt>.log/report.md` that state reads.
+    # A review's list counts once: the skip records its session, so a round the land or the owner opens after it is reviewed.
+    # So is a round that passed through `blocked` since the verdict (a parent call), and every failure here.
+    command: |-
+      case "$R" in ''|*[!0-9a-f]*) exit 10;; esac
+      [ "$R" != "$SKIPPED" ] && [ "${BLOCKED:-0}" -eq "${BLOCKED_BEFORE:-0}" ] || { echo "not the round a FIXES verdict opened: review" >&2; exit 10; }
+      d=$(mktemp -d) || exit 10
+      trap 'rm -rf "$d"' EXIT
+      node -e '
+        const fs = require("fs"), { execFileSync } = require("child_process"), { env } = process, [, session, d] = process.argv;
+        const review = why => { console.error(why + ": review"); process.exit(10); };
+        const s = require(session), c = s.context || {}, logs = env.WT + "-logs", list = d + "/review.md";
+        if (s.outcome !== "completed" || c.verdict !== "FIXES" || typeof c.fixes !== "string" || !c.review_tip) review("no recorded FIXES list");
+        fs.writeFileSync(list, "FIXES:\n" + c.fixes + "\n");
+        const filed = fs.statSync(logs + "/review.md");
+        fs.utimesSync(list, filed.atime, filed.mtime);
+        fs.symlinkSync(env.WT, d + "/tree");
+        fs.mkdirSync(d + "/tree.log");
+        fs.symlinkSync(logs + "/report.md", d + "/tree.log/report.md");
+        const tip = execFileSync("git", ["-C", env.WT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+        const context = { wt: d + "/tree", review_file: list, fix_reviewed_sha: c.review_tip, reviewed_sha: tip };
+        fs.writeFileSync(d + "/fixture.json", JSON.stringify({ cwd: env.WF_PROJECT_ROOT, vars: { context } }));
+        const engine = env.WF_PLUGIN_ROOT;
+        const out = execFileSync(engine + "/scripts/wf-validate", ["--exec-state", engine + "/templates/batch-task.yaml", "fix_scope", "--fixture", d + "/fixture.json"], { encoding: "utf8" });
+        if (JSON.parse(out).target !== "look_route") review("the fix list holds an untagged item, or the fix changed more than prose");
+        process.stdout.write("FIXES answered in prose, no re-review");' "${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json" "$d"
+    env:
+      R: "{{context.review_session}}"
+      WT: "{{context.wt}}"
+      SKIPPED: "{{context.skipped_review}}"
+      BLOCKED: "{{visits.blocked}}"
+      BLOCKED_BEFORE: "{{context.blocked_before}}"
+    timeout: 120000
+    context_set:
+      skipped_review: "{{context.review_session}}"
+      verdict: "{{stdout}}"
+    cases:
+      "0": look_route
+    default: review
 
   recon_route:
     station: false
@@ -1264,6 +1310,7 @@ states:
     timeout: 30000
     context_set:
       verdict: "{{stdout}}"
+      blocked_before: "{{visits.blocked}}"
     cases:
       "0": review_branch
       "3": review_running
@@ -1289,7 +1336,7 @@ states:
   look_route:
     station: false
     type: exec
-    # A MERGE verdict reaches `land` only through this check: a line whose `human_gate:` is not yet passed (exit 10) waits for
+    # A MERGE verdict, or a FIXES list answered in prose (fix_scope), reaches `land` only through this check: a line whose `human_gate:` is not yet passed (exit 10) waits for
     # its owner first, as the engine's batch-task does. The engine refuses the `done` mark of such a line only after the merge.
     command: '"$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --gate "$SLICE"'
     env:
@@ -1328,7 +1375,7 @@ states:
       answer_key: owner_words
       passes: [go]
     prompt: |-
-      A slice driver: {{context.slice}} is reviewed (MERGE) and waits for its owner (`human_gate:` on its line), its slot free.
+      A slice driver: {{context.slice}} is reviewed ({{context.verdict}}) and waits for its owner (`human_gate:` on its line), its slot free.
       Hand back ONE line, the question's own `AWAITING task=<ID> session=<P> question=…`, and stop; take NO transition.
       A fresh driver is spawned once the answer is recorded: its `status` shows `HUMAN-ANSWER route=<r>`. Take that route:
       `go` (the land), `fix` (the owner's words are `{{context.owner_words}}`), or `close`.

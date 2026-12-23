@@ -65,6 +65,11 @@ using StringTools;
 		'slice-pipeline.yaml:review_lock/lock_mode/sweep_lock' => LOCK_MODE_KEPT,
 		'slice-pipeline.yaml:review_lock/lock_mode/sweep_next' => LOCK_MODE_KEPT,
 		'slice-pipeline.yaml:review_end/verdict/review_route' => DESIGN_MARKER_ONLY,
+		'slice-pipeline.yaml:review_end/blocked_before/fix_scope' => 'fix_scope compares the count only for a review session that '
+			+ 'recorded a FIXES verdict, which review_end read together with it',
+		'slice-pipeline.yaml:fix_scope/verdict/review_route' => DESIGN_MARKER_ONLY,
+		'slice-pipeline.yaml:fix_scope/verdict/mark_landed' => 'the round fix_scope sends to review meets review_end, which records a '
+			+ 'new verdict, before any land',
 		'slice-pipeline.yaml:review_end/verdict/mark_landed' => 'the shared Codex result and fallback states route a review by its stage, '
 			+ 'so the review cannot reach the worker-only fmt-race path to land',
 		'slice-pipeline.yaml:worker_end/gate_flags/decided' => FLAGS_ACCUMULATE,
@@ -130,8 +135,9 @@ using StringTools;
 			'review_lock',
 			'sweep_probe',
 			'sweep_next',
+			'fix_scope',
 			'review'
-		], follow(WorkflowRoutes.statesOf(PIPELINE), 'worker_end', ['fmt_race_skip' => 10]));
+		], follow(WorkflowRoutes.statesOf(PIPELINE), 'worker_end', ['fmt_race_skip' => 10, 'fix_scope' => 10]));
 	}
 
 	public function testTheSweepLockNoteReachesTheParentOnEveryRefusalExit(): Void {
