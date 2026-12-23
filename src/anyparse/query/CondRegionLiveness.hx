@@ -246,12 +246,9 @@ private typedef Frame = {
 		return { live: andOf(guard, value), guard: andOf(guard, notOf(value)) };
 	}
 
-	/** One directive's condition evaluated, or unknown when it carries none the reader could delimit. */
-	public static function conditionValue(source: String, directive: CondDirective, shape: RefShape, defines: Array<String>): Null<Bool> {
-		return conditionValueFacts(source, directive, shape, { defined: defines, undefined: [] });
-	}
-
-	/** `conditionValue` under a define set stated in both directions — the `evaluateFacts` entry for one directive. */
+	/**
+	 * One directive's condition evaluated by `evaluateFacts`, or unknown when it carries none the reader could delimit.
+	 */
 	public static function conditionValueFacts(source: String, directive: CondDirective, shape: RefShape, facts: DefineFacts): Null<Bool> {
 		final span: Null<Span> = directive.condition;
 		return span == null ? null : evaluateFacts(source.substring(span.from, span.to), shape, facts);
@@ -367,7 +364,7 @@ private typedef Frame = {
 			frame.elseGuard = elseStep.guard;
 			return;
 		}
-		// Unknown when the condition could not be delimited, which `conditionValue` answers for a
+		// Unknown when the condition could not be delimited, which `conditionValueFacts` answers for a
 		// null span — the conservative half of the pair above.
 		final step: CondBranchStep = branchStep(frame.elseGuard, conditionValueFacts(source, directive, shape, facts));
 		frame.live = step.live;
