@@ -190,16 +190,16 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 		// confirming pass is not skipped there: `run` short-cuts only when its input is ALREADY canonical,
 		// and the spliced text never is — that is what makes it spliced. (With an EMPTY edit set it can be:
 		// `applyEdits` hands back `source` unchanged, so a canonical source takes the short-cut and answers
-		// `rewrites: 0`. That is the shape the unit tests drive.) On a large file `apq add-member` pays a
-		// whole extra writer pass for it. No cheap early-out exists, because the second pass IS the proof
-		// and the gate's own round trip above says nothing about the splice.
+		// `rewrites: 0`. That is the shape the unit tests drive.) The second pass IS the proof, and the gate's
+		// own round trip above says nothing about the splice; what it does say something about is every body
+		// the edits did not reach, and `settle` leaves those out of both passes.
 		//
 		// The `!reformat` gate above stays ONE pass, and the reason is cost, not
 		// disagreement: a source that passes it is by definition a fixed point
 		// (`writeRoundTrip(source) == source` is exactly `run`'s pass-1 short-cut),
 		// so looping there would answer the same and buy a round trip.
 		final fixedPoint: FormatFixedPointResult = try
-			FormatFixedPoint.run(text -> plugin.writeRoundTrip(text, optsJson), spliced)
+			settle(source, edits, spliced, !reformat, plugin, optsJson)
 		catch (exception: ParseError)
 			return Err(unparseable(exception))
 		catch (exception: CommentLossException)
@@ -207,9 +207,13 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 		catch (exception: Exception)
 			return Err('result does not parse: ${exception.message}');
 		final settled: Null<String> = fixedPoint.text;
-		// the run's journal of rewrites, when it keeps one: the one record of where a declaration of `source` now stands
-		if (settled != null && fixedPoint.converged && plugin is CachingGrammarPlugin)
-			(cast plugin: CachingGrammarPlugin).editJournal?.record(source, edits, settled);
+		if (settled != null && fixedPoint.converged && plugin is CachingGrammarPlugin) {
+			final run: CachingGrammarPlugin = cast plugin;
+			// the next edit of this text meets the gate again with its answer known; and the run's journal of rewrites, when it
+			// keeps one, is the one record of where a declaration of `source` now stands
+			run.writerMemo.noteFixedPoint(settled, optsJson);
+			run.editJournal?.record(source, edits, settled);
+		}
 		return if (settled == null)
 			Err('the "${plugin.langName()}" grammar has no writer — cannot writer-format the result')
 		else if (fixedPoint.converged)
@@ -563,6 +567,20 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 		if (text == null) return 'result does not parse: $exception';
 		final at: Int = exception.span.from;
 		return 'result does not parse: $exception — emitted: ${text.substring(text.lineStart(at), text.lineEnd(at))}';
+	}
+
+	/**
+	 * The writer's fixed point of `spliced`. When `source` is `canonical` — a proven fixed point itself — a function body no
+	 * edit reached is not laid out again: `UntouchedBodies` gives the same text for less work, or null, and then the whole
+	 * text is written.
+	 */
+	private static function settle(
+		source: String, edits: Array<{ span: Span, text: String }>, spliced: String, canonical: Bool, plugin: GrammarPlugin,
+		optsJson: Null<String>
+	): FormatFixedPointResult {
+		final roundTrip: (String) -> Null<String> = text -> plugin.writeRoundTrip(text, optsJson);
+		return (canonical ? UntouchedBodies.settle(source, edits, spliced, roundTrip, plugin) : null)
+			?? FormatFixedPoint.run(roundTrip, spliced);
 	}
 
 }

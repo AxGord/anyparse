@@ -864,6 +864,14 @@ import anyparse.runtime.Span;
 	public var functionBodyKinds: Null<Array<String>>;
 
 	/**
+	 * The declaration kinds whose block body (`blockBodyKind`) the grammar's writer lays out from the body's own text and its
+	 * indentation alone, reading nothing around it, while the text around it reads of the body only that it is a non-empty
+	 * block over several lines. `UntouchedBodies` then keeps the bodies an edit did not reach instead of printing them again.
+	 * Optional: a grammar that cannot promise both leaves it unset, and every edit re-emits the whole file.
+	 */
+	public var selfLaidBodyHostKinds: Null<Array<String>>;
+
+	/**
 	 * The subset of `functionBodyKinds` whose SINGLE child IS the expression the function
 	 * evaluates to (Haxe `ExprBody`, the wrapper around `function f() return e` and
 	 * `function f() { … }`'s expression-bodied sibling). A block body is deliberately NOT

@@ -965,6 +965,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 		// to tell a body child from a return-type child, so a missing ctor reads as a return type
 		// (or, for a boundary scan, as no body at all).
 		table.functionBodyKinds = ['BlockBody', 'UntypedBlockBody', 'ExprBody', 'NoBody', 'CondBody'];
+		table.selfLaidBodyHostKinds = ['FnMember', 'FinalModifiedMember', 'FnDecl'];
 		table.expressionBodyKinds = ['ExprBody'];
 		table.enumAbstractDeclKind = 'EnumAbstractDecl';
 		table.abstractFromClauseKind = 'FromClause';

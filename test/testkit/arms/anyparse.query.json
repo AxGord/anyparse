@@ -5700,7 +5700,7 @@
 			"name": "M-JOURNAL-RECORD",
 			"type": "anyparse.query.CanonicalEdit",
 			"method": "canonicalize",
-			"find": "(cast plugin: CachingGrammarPlugin).editJournal?.record(source, edits, settled);",
+			"find": "run.editJournal?.record(source, edits, settled);",
 			"replace": "{}",
 			"note": "the fix driver's rewrites are not recorded, so no file it touched can be placed"
 		},
@@ -18684,6 +18684,93 @@
 			"find": "if (args[0] != '--version') return run(args, true);",
 			"replace": "if (args[0] != '--no-such-flag') return run(args, true);",
 			"note": "apq --version is looked up as a command and refused as an unknown one"
+		},
+		{
+			"name": "M-UNTOUCHED-BODIES-ALL-REACHED",
+			"type": "anyparse.query.UntouchedBodies",
+			"method": "standInsFor",
+			"find": "final reached: Bool = editedTo >= previousTo;",
+			"replace": "final reached: Bool = true;",
+			"note": "every declaration counts as edited, so the writer lays out every body of the file again"
+		},
+		{
+			"name": "M-UNTOUCHED-BODIES-NONE-REACHED",
+			"type": "anyparse.query.UntouchedBodies",
+			"method": "standInsFor",
+			"find": "final reached: Bool = editedTo >= previousTo;",
+			"replace": "final reached: Bool = false;",
+			"note": "an edited declaration goes to the writer around a body that is not its own"
+		},
+		{
+			"name": "M-UNTOUCHED-BODIES-TRUST-PRINTED",
+			"type": "anyparse.query.UntouchedBodies",
+			"method": "restored",
+			"find": "if (printed.substring(hosts[i].from, hosts[i].to) != expected) return null;",
+			"replace": "if (expected.length == 0) return null;",
+			"note": "a declaration the writer moved gets its old body back, laid out for where it used to stand"
+		},
+		{
+			"name": "M-UNTOUCHED-BODIES-FENCE-IGNORED",
+			"type": "anyparse.query.UntouchedBodies",
+			"method": "fenced",
+			"force": "false",
+			"note": "a body holding one end of a region the writer copies is taken out, and the region moves"
+		},
+		{
+			"name": "M-CANONICALIZE-FORGETS-FIXED-POINT",
+			"type": "anyparse.query.CanonicalEdit",
+			"method": "canonicalize",
+			"find": "run.writerMemo.noteFixedPoint(settled, optsJson);",
+			"replace": "{}",
+			"note": "the next edit of a settled text pays the canonical gate for it again"
+		},
+		{
+			"name": "M-WRITER-MEMO-FIXED-POINT-OFF",
+			"type": "anyparse.query.WriterMemo",
+			"method": "written",
+			"find": "if (_fixedPoints[keyOf(optsJson)]?.exists(source) == true) return source;",
+			"replace": "",
+			"note": "a text known to be the writer's fixed point is laid out again on every ask"
+		},
+		{
+			"name": "M-WRITER-MEMO-TEXTS-KEPT",
+			"type": "anyparse.query.WriterMemo",
+			"method": "retainTexts",
+			"find": "for (known in _fixedPoints) for (text in [ for (text in known.keys()) if (!keep.exists(text)) text ]) known.remove(text);",
+			"replace": "",
+			"note": "the memo keeps every text a run ever settled"
+		},
+		{
+			"name": "M-CANONICALIZE-WRITES-WHOLE-TEXT",
+			"type": "anyparse.query.CanonicalEdit",
+			"method": "settle",
+			"find": "(canonical ? UntouchedBodies.settle(source, edits, spliced, roundTrip, plugin) : null)",
+			"replace": "(null: Null<FormatFixedPointResult>)",
+			"note": "every edit of a canonical file has the writer lay out the whole file again"
+		},
+		{
+			"name": "M-CANONICALIZE-TRUSTS-DRIFTED-SOURCE",
+			"type": "anyparse.query.CanonicalEdit",
+			"method": "settle",
+			"find": "(canonical ? UntouchedBodies.settle(source, edits, spliced, roundTrip, plugin) : null)",
+			"replace": "UntouchedBodies.settle(source, edits, spliced, roundTrip, plugin)",
+			"note": "a body no edit reached keeps its drift, though the caller asked for the whole file to be reformatted"
+		},
+		{
+			"name": "M-UNTOUCHED-BODIES-OPENING-LINE-IGNORED",
+			"type": "anyparse.query.UntouchedBodies",
+			"method": "frameOf",
+			"find": "body.substring(0, body.indexOf('\\n')) + body",
+			"replace": "body",
+			"note": "a body that opens with a longer first line goes to the writer behind another one, so the signature is fitted to the wrong width"
+		},
+		{
+			"name": "M-UNTOUCHED-BODIES-CLOSING-LINE-IGNORED",
+			"type": "anyparse.query.UntouchedBodies",
+			"method": "frameOf",
+			"find": " + body.substring(body.lastIndexOf('\\n'))",
+			"replace": "",
+			"note": "a module-level body stands in for a member's, though it closes at another indentation"
 		}
 	]
 }

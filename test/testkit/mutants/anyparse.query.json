@@ -146,6 +146,46 @@
 			"site": "And:0",
 			"hash": "bc035a150aa8bdca089f8c66a2553bbc",
 			"reason": "the hits of one name in a file are disjoint spans of the tree, so two of them share neither a start nor an end: either offset alone finds the use own hit"
+		},
+		{
+			"type": "anyparse.query.UntouchedBodies",
+			"member": "settle",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "d778f1742573ae1640fed71689adffe1",
+			"reason": "equivalent: when the writer hands the reduced text back unchanged, restored() puts the same bodies back and answers spliced itself; the branch only saves parsing the reduced text"
+		},
+		{
+			"type": "anyparse.query.UntouchedBodies",
+			"member": "shortestBodies",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "33eca6982519fb8562b9e2350e66ae4c",
+			"reason": "equivalent: of two bodies of one length and one frame either stands in, and restored() takes whichever it was out again, so the answer is the same text"
+		},
+		{
+			"type": "anyparse.query.UntouchedBodies",
+			"member": "restored",
+			"operator": "condition-false",
+			"site": "IfStmt:0",
+			"hash": "2dd46400fa679c5669bf61b5ecca2565",
+			"reason": "defensive: the writer adds or drops no function, so both trees list the same declarations; were the counts to differ, the text comparison below refuses the first declaration out of step, and a missing one throws into the same null"
+		},
+		{
+			"type": "anyparse.query.UntouchedBodies",
+			"member": "restored",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "2dd46400fa679c5669bf61b5ecca2565",
+			"reason": "defensive: the writer adds or drops no function, so both trees list the same declarations; were the counts to differ, the text comparison below refuses the first declaration out of step, and a missing one throws into the same null"
+		},
+		{
+			"type": "anyparse.query.UntouchedBodies",
+			"member": "restored",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "defensive: the writer adds or drops no function, so both trees list the same declarations; were the counts to differ, the text comparison below refuses the first declaration out of step, and a missing one throws into the same null"
 		}
 	]
 }

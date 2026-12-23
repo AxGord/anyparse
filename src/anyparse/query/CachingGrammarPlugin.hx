@@ -208,6 +208,9 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	/** Roots parsed by this wrapper — one per distinct source once the projections share it. */
 	public var rootParses(default, null): Int = 0;
 
+	/** What this run already knows of the grammar's writer: the texts it hands back unchanged, and its layout facts. */
+	public final writerMemo: WriterMemo = new WriterMemo();
+
 	/**
 	 * The run's record of every rewrite `CanonicalEdit.canonicalize` settled through this plugin, or null — the default, for a
 	 * run that asks no question of an earlier text of a file. A `--fix` run that reads compiler facts sets one.
@@ -227,10 +230,6 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	// type-info costs a single span-parse instead of one per accessor.
 	private final _spanInfoCache: Map<String, SpanTypeInfo> = [];
 	private final _importMapCache: Map<String, Map<String, String>> = [];
-
-	// Layout metrics per config JSON — one entry per distinct `hxformat.json` in a run.
-	private final _layoutMetricsCache: Map<String, Null<LayoutMetrics>> = [];
-	private final _memberGapPolicyCache: Map<String, Null<MemberGapPolicy>> = [];
 
 	/**
 	 * The inner grammar's `typeSyntax` answers per type text. A pure function of the text, so
@@ -738,42 +737,23 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 
 	public function typeRefShape(): TypeRefShape return _inner.typeRefShape();
 
-	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> return _inner.writeRoundTrip(source, optsJson);
+	/** A text already seen to be the writer's fixed point is its own answer; everything else is written by the grammar. */
+	public function writeRoundTrip(source: String, ?optsJson: String): Null<String>
+		return writerMemo.written(source, optsJson, () -> _inner.writeRoundTrip(source, optsJson));
 
 	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String>
 		return _inner.layoutSplice(source, edits);
 
-	/**
-	 * Memoised by `optsJson` — a width-aware check asks per FILE, and a lint run
-	 * over one project resolves the same `hxformat.json` for every file in it, so
-	 * without the memo the config JSON would be re-parsed into full write options
-	 * once per candidate.
-	 */
-	public function layoutMetrics(?optsJson: String): Null<LayoutMetrics> {
-		// A BLANK payload keys as NO CONFIG — the reading every hop agrees on
-		// (`FormatConfigDiscovery.normalize`), since a 0-byte `hxformat.json` states no
-		// settings. Normalising here rather than only inside the grammar keeps the two
-		// spellings on ONE entry. The prefix keeps a JSON payload off the no-config key.
-		final stated: Null<String> = FormatConfigDiscovery.normalize(optsJson);
-		final key: String = stated == null ? 'none' : 'json:$stated';
-		if (_layoutMetricsCache.exists(key)) return _layoutMetricsCache[key];
-		final metrics: Null<LayoutMetrics> = _inner.layoutMetrics(stated);
-		_layoutMetricsCache[key] = metrics;
-		return metrics;
-	}
+	/** Memoised by `optsJson` (`WriterMemo.layoutMetrics`), so the config is read into write options once per run. */
+	public function layoutMetrics(?optsJson: String): Null<LayoutMetrics>
+		return writerMemo.layoutMetrics(optsJson, stated -> _inner.layoutMetrics(stated));
 
 	/**
 	 * Memoised by `optsJson`, under the same key `layoutMetrics` uses: `member-order` asks per FILE, and the policy
 	 * carries its own per-slot measurement memo, which then serves every file sharing the config.
 	 */
-	public function memberGapPolicy(?optsJson: String): Null<MemberGapPolicy> {
-		final stated: Null<String> = FormatConfigDiscovery.normalize(optsJson);
-		final key: String = stated == null ? 'none' : 'json:$stated';
-		if (_memberGapPolicyCache.exists(key)) return _memberGapPolicyCache[key];
-		final policy: Null<MemberGapPolicy> = _inner.memberGapPolicy(stated);
-		_memberGapPolicyCache[key] = policy;
-		return policy;
-	}
+	public function memberGapPolicy(?optsJson: String): Null<MemberGapPolicy>
+		return writerMemo.memberGapPolicy(optsJson, stated -> _inner.memberGapPolicy(stated));
 
 	public function writeRoundTripPlain(source: String, ?optsJson: String): Null<String>
 		return _inner.writeRoundTripPlain(source, optsJson);
@@ -912,6 +892,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		for (source in staleKeys(_rootCache, keep)) _rootCache.remove(source);
 		for (source in staleKeys(_spanInfoCache, keep)) _spanInfoCache.remove(source);
 		for (source in staleKeys(_lexicalRegionsCache, keep)) _lexicalRegionsCache.remove(source);
+		writerMemo.retainTexts(keep);
 		_refsCache.forget(dropped);
 	}
 
