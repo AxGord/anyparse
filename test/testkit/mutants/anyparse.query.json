@@ -186,6 +186,14 @@
 			"site": "ReturnStmt:0",
 			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
 			"reason": "defensive: the writer adds or drops no function, so both trees list the same declarations; were the counts to differ, the text comparison below refuses the first declaration out of step, and a missing one throws into the same null"
+		},
+		{
+			"type": "anyparse.query.StdResolver",
+			"member": "onWindows",
+			"operator": "return-false",
+			"site": "ReturnStmt:0",
+			"hash": "f3c351939c3401a9756393f171b1dc07",
+			"reason": "equivalent off Windows, where the suite runs: Sys.systemName() is never Windows there, so the member already answers false; the Windows reading is taken on a Windows machine"
 		}
 	]
 }

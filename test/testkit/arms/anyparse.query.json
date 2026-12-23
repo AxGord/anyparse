@@ -18771,6 +18771,22 @@
 			"find": " + body.substring(body.lastIndexOf('\\n'))",
 			"replace": "",
 			"note": "a module-level body stands in for a member's, though it closes at another indentation"
+		},
+		{
+			"name": "M-STD-PATH-UNREAD",
+			"type": "anyparse.query.StdResolver",
+			"method": "stdDir",
+			"find": "firstSiblingStd(bins, FileIdentity.realPath, dirExists)",
+			"replace": "null",
+			"note": "the haxe on PATH is not asked, so its std is missed and another install's is indexed, or none"
+		},
+		{
+			"name": "M-STD-HAXEPATH-UNREAD",
+			"type": "anyparse.query.StdResolver",
+			"method": "stdDir",
+			"find": "install == null ? null : Path.join([install, 'std'])",
+			"replace": "null",
+			"note": "the variable the Windows installer sets is not read, so the std of the compiler it names is missed"
 		}
 	]
 }

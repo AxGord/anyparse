@@ -2063,6 +2063,22 @@
 			"find": "FileSystem.exists(shipped) ? shipped : BUILT_FROM",
 			"replace": "BUILT_FROM",
 			"note": "an installed engine looks for the Mermaid library on the machine it was built on"
+		},
+		{
+			"name": "M-LINT-MISSING-STD-SILENT",
+			"type": "anyparse.query.cli.command.LintCommand",
+			"method": "resolutionThunk",
+			"find": "if (missing != null && ledger.first(MISSING_STD_TOPIC, lang)) CliIo.stderr(missing);",
+			"replace": "",
+			"note": "a run whose std was not found degrades with no word about it"
+		},
+		{
+			"name": "M-LINT-MISSING-STD-ANY-GRAMMAR",
+			"type": "anyparse.query.cli.command.LintCommand",
+			"method": "resolutionThunk",
+			"find": "if (stdEnabled && CliArgs.langOfFile(StdResolver.STD_MARKER) == lang) {",
+			"replace": "if (stdEnabled) {",
+			"note": "a lint of a diagram or a JSON document complains of a missing Haxe std it never reads"
 		}
 	]
 }

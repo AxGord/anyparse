@@ -1,6 +1,7 @@
-package unit.devkit;
+package unit.proc;
 
-import devkit.ProgramPath;
+import anyparse.proc.ProgramPath;
+import devkit.TempDir;
 import js.Node;
 import js.node.Fs.Fs;
 import sys.FileSystem;
@@ -48,6 +49,32 @@ import sys.io.File;
 			final path: String = '${dir.file('b')};${dir.file('c')}';
 			Assert.equals('$early.bat', ProgramPath.find('tool', true, env(path)));
 			Assert.equals('$early.cmd', ProgramPath.find('tool', true, env(path, '.EXE;.CMD')));
+		});
+	}
+
+	/** The programs behind the first one are answered too: the first may be a wrapper that hands its work to the next. */
+	@:pin('control')
+	@:killer('M-PROGRAM-PATH-FIRST-ONLY')
+	public function testEveryProgramOfTheNameIsAnsweredInPathOrder(): Void {
+		looking(dir -> {
+			for (sub in ['a', 'b', 'c']) FileSystem.createDirectory(dir.file(sub));
+			for (name => mode in ['a/tool' => '755', 'b/tool' => '644', 'c/tool' => '755']) file(dir.file(name), mode);
+			final path: String = [ for (sub in ['a', 'b', 'c']) dir.file(sub) ].join(':');
+			Assert.same([dir.file('a/tool'), dir.file('c/tool')], ProgramPath.all('tool', false, env(path)));
+			Assert.same([], ProgramPath.all('other', false, env(path)));
+		});
+	}
+
+	/** Windows never runs a file with no ending: a blank entry of PATHEXT is no ending, and a blank PATHEXT is an unset one. */
+	@:pin('control')
+	@:killer('M-PROGRAM-PATH-BLANK-ENDING')
+	public function testABlankEndingOfPathextRunsNothing(): Void {
+		looking(dir -> {
+			final tool: String = '${dir.file('b')}\\tool';
+			FileSystem.createDirectory(dir.file('b'));
+			for (name in [tool, '$tool.exe', '$tool.cmd']) file(name, '644');
+			Assert.same(['$tool.cmd'], ProgramPath.all('tool', true, env(dir.file('b'), '.CMD;')));
+			Assert.same(['$tool.exe', '$tool.cmd'], ProgramPath.all('tool', true, env(dir.file('b'), ' ')));
 		});
 	}
 

@@ -108,13 +108,17 @@ with the discriminating probe, are in its `docs/testing.md` § "The project
 declares its own sources as `resolutionRoots`".
 
 The installed Haxe **std** joins that same scope IMPLICITLY, with no key at all
-— discovered through `HAXE_STD_PATH`, the `which haxe` sibling, or a known
-install prefix, and contributed as its target-agnostic core (toplevel `*.hx`
-plus `haxe/` and `sys/`). Whether `haxe.io.Bytes` resolves must not depend on
-the project happening to declare an unrelated library, so a project with
-NEITHER resolution key still gets it. That makes the resolution scope no longer
-opt-in: a config-less run is inert only in the sense that it spawns no
-`haxelib` and pays at most one memoised `which haxe` probe per process.
+— discovered through `HAXE_STD_PATH`, then `<HAXEPATH>/std` (the variable the
+official Windows installer sets), then the std beside the first `haxe` on `PATH`
+that has one, then a known install prefix, and contributed as its
+target-agnostic core (toplevel `*.hx` plus `haxe/` and `sys/`). When none of
+them holds a std, the run says so once on stderr (`no Haxe std found`): checks
+that resolve std types then report less, or at a lower severity. Whether
+`haxe.io.Bytes` resolves must not depend on the project happening to declare an
+unrelated library, so a project with NEITHER resolution key still gets it. That
+makes the resolution scope no longer opt-in: a config-less run is inert only in
+the sense that it spawns nothing, `haxelib` included, and looks the std up at
+most once per process.
 
 Decline the std with a top-level `"resolutionStd": false` (per project) or the
 `APQ_NO_STD` environment variable, any value but empty or `0` (per process, and

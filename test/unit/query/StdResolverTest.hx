@@ -12,7 +12,7 @@ using Lambda;
 
 /**
  * Coverage of `StdResolver`: the PURE `discover` priority logic (env override →
- * `which haxe` sibling → known locations) exercised with an injected `exists`
+ * `HAXEPATH` → the std beside a `haxe` on PATH → known locations) exercised with an injected `exists`
  * predicate and a fixture dir, plus the pure `resolutionSpecs` shape and a live
  * smoke of `stdDir` / the toplevel-only glob against the real installed std
  * (skipped gracefully when no std is on the machine).
@@ -21,12 +21,12 @@ class StdResolverTest extends Test {
 
 	/** `HAXE_STD_PATH` wins over every later candidate when it exists. */
 	public function testEnvWins(): Void {
-		Assert.equals('/fix/std', StdResolver.discover('/fix/std', '/w/std', ['/k/std'], _ -> true));
+		Assert.equals('/fix/std', StdResolver.discover('/fix/std', '/i/std', '/w/std', ['/k/std'], _ -> true));
 	}
 
 	/** A set-but-nonexistent `HAXE_STD_PATH` is skipped, not fatal — the next candidate answers. */
 	public function testEnvNonexistentFallsThrough(): Void {
-		Assert.equals('/w/std', StdResolver.discover('/bad/std', '/w/std', ['/k/std'], p -> p == '/w/std'));
+		Assert.equals('/w/std', StdResolver.discover('/bad/std', '/bad/install/std', '/w/std', ['/k/std'], p -> p == '/w/std'));
 	}
 
 	/**
@@ -42,29 +42,29 @@ class StdResolverTest extends Test {
 		Assert.isNull(StdResolver.stdEntryOf('/x/a:/x/b', ':', _ -> false));
 	}
 
-	/** The `which haxe` sibling wins over the known locations. */
-	public function testWhichWinsOverKnown(): Void {
-		Assert.equals('/w/std', StdResolver.discover(null, '/w/std', ['/k/std'], _ -> true));
+	/** The std beside a `haxe` on PATH wins over the known locations. */
+	public function testPathSiblingWinsOverKnown(): Void {
+		Assert.equals('/w/std', StdResolver.discover(null, null, '/w/std', ['/k/std'], _ -> true));
 	}
 
-	/** With no env and no `which` sibling, the FIRST existing known location answers. */
+	/** With no env and no `haxe` on PATH, the FIRST existing known location answers. */
 	public function testKnownFallbackFirstExisting(): Void {
-		Assert.equals('/k2/std', StdResolver.discover(null, null, ['/k1/std', '/k2/std'], p -> p == '/k2/std'));
+		Assert.equals('/k2/std', StdResolver.discover(null, null, null, ['/k1/std', '/k2/std'], p -> p == '/k2/std'));
 	}
 
 	/** Among several existing known locations the first wins. */
 	public function testKnownFirstWins(): Void {
-		Assert.equals('/k1/std', StdResolver.discover(null, null, ['/k1/std', '/k2/std'], _ -> true));
+		Assert.equals('/k1/std', StdResolver.discover(null, null, null, ['/k1/std', '/k2/std'], _ -> true));
 	}
 
 	/** Nothing exists anywhere → null (every consumer then degrades to pre-existing behaviour). */
 	public function testNoneFoundIsNull(): Void {
-		Assert.isNull(StdResolver.discover(null, null, ['/k/std'], _ -> false));
+		Assert.isNull(StdResolver.discover(null, null, null, ['/k/std'], _ -> false));
 	}
 
 	/** A trailing slash on a candidate is normalised away. */
 	public function testNormalisesTrailingSlash(): Void {
-		Assert.equals('/fix/std', StdResolver.discover('/fix/std/', null, [], p -> p == '/fix/std'));
+		Assert.equals('/fix/std', StdResolver.discover('/fix/std/', null, null, [], p -> p == '/fix/std'));
 	}
 
 	/**
@@ -75,7 +75,8 @@ class StdResolverTest extends Test {
 	public function testEnvOverrideFixtureDir(): Void {
 		#if (sys || nodejs)
 		final fixture: String = CliFixture.writeDir('stdfix', [{ name: 'Std.hx', source: 'class Std {}' }]);
-		final resolved: Null<String> = StdResolver.discover(fixture, null, [], p -> FileSystem.exists(p) && FileSystem.isDirectory(p));
+		final resolved: Null<String> =
+			StdResolver.discover(fixture, null, null, [], p -> FileSystem.exists(p) && FileSystem.isDirectory(p));
 		Assert.equals(haxe.io.Path.normalize(fixture), resolved);
 		CliFixture.removeDir(fixture);
 		#else
@@ -309,7 +310,7 @@ class StdResolverTest extends Test {
 	/** Homebrew's std is probed before `/usr/local`'s, where a second, older install may sit. */
 	@:pin('guard')
 	public function testHomebrewIsProbedBeforeUsrLocal(): Void {
-		Assert.equals('/opt/homebrew/lib/haxe/std', StdResolver.discover(null, null, StdResolver.KNOWN_LOCATIONS, _ -> true));
+		Assert.equals('/opt/homebrew/lib/haxe/std', StdResolver.discover(null, null, null, StdResolver.KNOWN_LOCATIONS, _ -> true));
 	}
 
 	#if (sys || nodejs)

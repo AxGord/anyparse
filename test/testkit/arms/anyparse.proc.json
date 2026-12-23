@@ -410,6 +410,62 @@
 			"find": "if (!_supervised) return false;",
 			"replace": "",
 			"note": "An ordinary batch keeps its own wall bound and does not send driver heartbeats."
+		},
+		{
+			"name": "M-RUN-PATHEXT-UNREAD",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "all",
+			"find": "endingsOf(env('PATHEXT') ?? '')",
+			"replace": "DEFAULT_ENDINGS",
+			"note": "Windows is asked for endings the user's system does not run"
+		},
+		{
+			"name": "M-RUN-DIRECTORY-AS-PROGRAM",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "isProgram",
+			"find": "!FileSystem.isDirectory(file) && ",
+			"replace": "",
+			"note": "a directory of the name counts as the program"
+		},
+		{
+			"name": "M-PROGRAM-PATH-EMPTY-ENTRY",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "all",
+			"find": "if (dir != '') for",
+			"replace": "for",
+			"note": "an empty PATH entry names the root of the disk"
+		},
+		{
+			"name": "M-PROGRAM-PATH-MODE-UNREAD",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "isProgram",
+			"find": "(windows || (mode & EXECUTE) != 0)",
+			"replace": "true",
+			"note": "a file a shell passes over hides the program behind it"
+		},
+		{
+			"name": "M-PROGRAM-PATH-MODE-ON-WINDOWS",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "isProgram",
+			"find": "windows || ",
+			"replace": "",
+			"note": "a Windows program is asked for a mode Windows does not keep"
+		},
+		{
+			"name": "M-PROGRAM-PATH-FIRST-ONLY",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "all",
+			"find": "programs.push(file);",
+			"replace": "return [file];",
+			"note": "a wrapper first on PATH hides the program it hands the work to"
+		},
+		{
+			"name": "M-PROGRAM-PATH-BLANK-ENDING",
+			"type": "anyparse.proc.ProgramPath",
+			"method": "endingsOf",
+			"find": "if (ending.trim() != '') ending.trim()",
+			"replace": "ending.trim()",
+			"note": "a blank PATHEXT, or one ending in a separator, runs a file with no ending, which Windows does not"
 		}
 	]
 }

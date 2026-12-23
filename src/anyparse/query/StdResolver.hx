@@ -1,10 +1,8 @@
 package anyparse.query;
 
 import anyparse.core.EnvFlag;
+import anyparse.proc.ProgramPath;
 import haxe.io.Path;
-#if nodejs
-import js.node.ChildProcess.ChildProcessSpawnSyncResult;
-#end
 #if (sys || nodejs)
 import sys.FileSystem;
 #end
@@ -15,20 +13,25 @@ import sys.FileSystem;
  * instead of hardcoded, machine-specific paths. Priority, first existing hit wins:
  *
  *  1. the `HAXE_STD_PATH` environment variable — the entry holding the std when it lists several (`stdEntryOf`);
- *  2. the std beside the first `haxe` on PATH that has one (`which -a haxe`, `firstSiblingStd`): `../std` or
+ *  2. `<HAXEPATH>/std` — the variable the official Windows installer sets to the compiler's own directory;
+ *  3. the std beside the first `haxe` on PATH that has one (`ProgramPath.all`, `firstSiblingStd`): `../std` or
  *     Homebrew's `../lib/haxe/std` of its symlinks resolved, then the compiler's own search from its spelling;
- *  3. the known install locations (`/opt/homebrew/lib/haxe/std`, then `/usr/local/lib/haxe/std`).
+ *  4. the known install locations (`/opt/homebrew/lib/haxe/std`, then `/usr/local/lib/haxe/std`).
+ *
+ * PATH is walked in this process, never through a `which`: Windows has none, and a lookup that needs one leaves the std
+ * missing there with `haxe` in plain sight.
  *
  * `APQ_NO_STD` (any value but empty or `0`) DECLINES the whole channel before any of
  * that runs — the process-wide opt-out for a project targeting a different Haxe
  * version, mirrored per-project by the `apq.json` `resolutionStd: false` key.
- * Without one of the two there is NO way to refuse: step 3 finds a std on any
+ * Without one of the two there is NO way to refuse: step 4 finds a std on any
  * Haxe-equipped machine however `HAXE_STD_PATH` and `PATH` are set.
  *
  * The result is CACHED per process (`stdDir` computes once; `resetCache` is the
  * test-only seam) and null when nothing is found or the std was declined — every
  * consumer then degrades to its pre-existing behaviour: the resolution scope stays
- * inert, and the derivable tables fall back to their hardcoded constants.
+ * inert, and the derivable tables fall back to their hardcoded constants. `missingNote` is
+ * the line a run says about a std that was not found, so the degradation is never silent.
  *
  * Beyond discovery, `isStdFile` answers the ORIGIN question for an already-indexed path
  * ("did the std contribute this file?") off the same cached root, so a consumer that must
@@ -36,28 +39,28 @@ import sys.FileSystem;
  * It is STRICTER than `stdDir` by one check (`isStdRoot`): attribution is the only direction
  * in which a wrongly discovered root could shrink a consumer's scan rather than widen it.
  *
- * The impure edges (env read, `which haxe` spawn, symlink + existence checks) live in
+ * The impure edges (env reads, symlink + existence checks) live in
  * `stdDir`; the priority logic is the PURE `discover`, unit-tested with a fixture
  * `exists` predicate and no real std. Mirrors `HaxelibResolver`'s pure-assembly split.
  */
 @:nullSafety(Strict) final class StdResolver {
 
 	/**
-	 * Known Haxe install prefixes whose `std` is probed last — after `HAXE_STD_PATH` and the std beside a `haxe` on PATH
-	 * (`firstSiblingStd`). Homebrew's (Apple Silicon) ahead of `/usr/local`, where an older installer or an Intel
+	 * Known Haxe install prefixes whose `std` is probed last — after `HAXE_STD_PATH`, `HAXEPATH` and the std beside a `haxe`
+	 * on PATH (`firstSiblingStd`). Homebrew's (Apple Silicon) ahead of `/usr/local`, where an older installer or an Intel
 	 * Homebrew may have left a second Haxe: this machine carries one, and a run that reached this list — any `haxe`
 	 * wrapper first on PATH did — indexed its std, not the one the compiler reads.
 	 */
 	public static final KNOWN_LOCATIONS: Array<String> = ['/opt/homebrew/lib/haxe/std', '/usr/local/lib/haxe/std'];
 
-	/** Impure discoveries that actually ran the lookup — a cached hit leaves this untouched (the caching-invariant tests read it). */
-	public static var discoveries(default, null): Int = 0;
-
 	/**
 	 * The toplevel file every Haxe std ships — the marker `isStdFile` checks before ATTRIBUTING a
 	 * path to std, so a `HAXE_STD_PATH` aimed at something else cannot lend its name to a tree.
 	 */
-	private static final STD_MARKER: String = 'Std.hx';
+	public static final STD_MARKER: String = 'Std.hx';
+
+	/** Impure discoveries that actually ran the lookup — a cached hit leaves this untouched (the caching-invariant tests read it). */
+	public static var discoveries(default, null): Int = 0;
 
 	/** The memoised `stdDir` result; `_computed` distinguishes a cached null from "not yet computed". */
 	private static var _cached: Null<String> = null;
@@ -72,18 +75,36 @@ import sys.FileSystem;
 	/**
 	 * The absolute Haxe `std` directory, discovered ONCE and cached, or null when it cannot
 	 * be found OR this process DECLINED it via `APQ_NO_STD` — every consumer then keeps its
-	 * pre-existing behaviour. Reads `HAXE_STD_PATH`, the `which haxe` sibling and the known
-	 * locations through the real filesystem, then defers the priority decision to the pure
+	 * pre-existing behaviour. Reads `HAXE_STD_PATH`, `HAXEPATH`, the std beside a `haxe` on PATH and
+	 * the known locations through the real filesystem, then defers the priority decision to the pure
 	 * `discover`.
 	 */
 	public static function stdDir(): Null<String> {
 		if (_computed) return _cached;
 		_computed = true;
 		discoveries++;
-		final env: Null<String> = envStd();
-		final entry: Null<String> = env == null ? null : stdEntryOf(env, Sys.systemName() == 'Windows' ? ';' : ':', holdsStdMarker);
-		_cached = declined() ? null : discover(entry, whichHaxeSiblingStd(), KNOWN_LOCATIONS, dirExists);
+		if (declined()) return _cached;
+		final windows: Bool = onWindows();
+		final env: Null<String> = envValue('HAXE_STD_PATH');
+		final entry: Null<String> = env == null ? null : stdEntryOf(env, listSeparator(windows), holdsStdMarker);
+		final install: Null<String> = envValue('HAXEPATH');
+		final bins: Array<String> = ProgramPath.all('haxe', windows, envValue);
+		_cached = discover(
+			entry, install == null ? null : Path.join([install, 'std']), firstSiblingStd(bins, FileIdentity.realPath, dirExists),
+			KNOWN_LOCATIONS, dirExists
+		);
 		return _cached;
+	}
+
+	/**
+	 * The line a run says when no std was found, or null when one was or the process DECLINED it (`APQ_NO_STD`). A check that
+	 * needs a std type then answers less, or at a lower severity, and nothing else in the output tells.
+	 */
+	public static function missingNote(): Null<String> {
+		return declined() || stdDir() != null
+			? null
+			: 'apq: no Haxe std found (asked HAXE_STD_PATH, HAXEPATH, the haxe on PATH and the known install locations): checks that '
+				+ 'resolve std types report less; set HAXE_STD_PATH to the std directory, or decline it with "resolutionStd": false\n';
 	}
 
 	/**
@@ -100,16 +121,16 @@ import sys.FileSystem;
 	}
 
 	/**
-	 * PURE priority resolution: the first of `env`, `whichSiblingStd`, then each `known`
+	 * PURE priority resolution: the first of `env`, `haxePathStd`, `siblingStd`, then each `known`
 	 * location that `exists` as a directory — normalised — or null when none does. No
 	 * I/O (the `exists` predicate is injected), so the fallback order is unit-testable
 	 * against a fixture tree without a real std. A set-but-nonexistent hint (a stale
 	 * `HAXE_STD_PATH`) is skipped, not fatal — the next candidate answers.
 	 */
 	public static function discover(
-		env: Null<String>, whichSiblingStd: Null<String>, known: Array<String>, exists: (String) -> Bool
+		env: Null<String>, haxePathStd: Null<String>, siblingStd: Null<String>, known: Array<String>, exists: (String) -> Bool
 	): Null<String> {
-		final candidates: Array<Null<String>> = [env, whichSiblingStd];
+		final candidates: Array<Null<String>> = [env, haxePathStd, siblingStd];
 		for (k in known) candidates.push(k);
 		for (c in candidates) if (c != null) {
 			final path: String = Path.normalize(c);
@@ -214,6 +235,9 @@ import sys.FileSystem;
 	 */
 	private static inline function declined(): Bool return EnvFlag.isSet('APQ_NO_STD');
 
+	/** What joins the directories of a list-valued variable (`PATH`, `HAXE_STD_PATH`). */
+	private static inline function listSeparator(windows: Bool): String return windows ? ';' : ':';
+
 	/**
 	 * Whether `dir` really IS a Haxe std — it carries the toplevel `Std.hx` every std ships —
 	 * rather than merely whatever `HAXE_STD_PATH` happened to name. Memoised per root, so the
@@ -234,10 +258,10 @@ import sys.FileSystem;
 		return _markerVerdict;
 	}
 
-	/** The `HAXE_STD_PATH` environment variable, trimmed, or null when unset/blank. */
-	private static function envStd(): Null<String> {
+	/** The environment variable `name`, trimmed, or null when unset/blank. */
+	private static function envValue(name: String): Null<String> {
 		#if (sys || nodejs)
-		final v: Null<String> = Sys.getEnv('HAXE_STD_PATH');
+		final v: Null<String> = Sys.getEnv(name);
 		if (v == null) return null;
 		final trimmed: String = v.trim();
 		return trimmed == '' ? null : trimmed;
@@ -246,50 +270,8 @@ import sys.FileSystem;
 		#end
 	}
 
-	/**
-	 * The std that ships beside the compiler on PATH: `firstSiblingStd` over every `haxe` `which -a`
-	 * names. Null on any failure (no `haxe` on PATH, a non-zero exit, none with a std beside it).
-	 */
-	private static function whichHaxeSiblingStd(): Null<String> {
-		return firstSiblingStd(whichHaxe(), FileIdentity.realPath, dirExists);
-	}
-
-	/**
-	 * Spawn `which -a haxe` and return every `haxe` on PATH, in PATH order, on a zero exit — none on any failure (mirrors
-	 * `HaxelibResolver.runLibpath`).
-	 */
-	private static function whichHaxe(): Array<String> {
-		final out: Null<String> = whichAll();
-		return out == null ? [] : [ for (line in out.split('\n')) if (line.trim() != '') line.trim() ];
-	}
-
-	private static function whichAll(): Null<String> {
-		#if nodejs
-		final res: ChildProcessSpawnSyncResult = js.node.ChildProcess.spawnSync('which', ['-a', 'haxe'], { encoding: 'utf8' });
-		final launchError: Null<Dynamic> = (res.error: Dynamic);
-		if (launchError != null) return null;
-		final status: Null<Int> = (res.status: Null<Int>);
-		if (status == null || status != 0) return null;
-		final out: Dynamic = res.stdout;
-		final s: Null<String> = out == null ? null : '$out'.trim();
-		return s == null || s == '' ? null : s;
-		#elseif sys
-		try {
-			final process: sys.io.Process = new sys.io.Process('which', ['-a', 'haxe']);
-			final out: String = process.stdout.readAll().toString();
-			// `exitCode()` is `Null<Int>`: null only in the non-blocking form, which this
-			// call is not; a null still means "no status", so it falls through to null like
-			// the nodejs branch's `status == null` arm.
-			final code: Null<Int> = process.exitCode();
-			process.close();
-			final s: String = out.trim();
-			return code == 0 && s != '' ? s : null;
-		} catch (exception: haxe.Exception) {
-			return null;
-		}
-		#else
-		return null;
-		#end
+	private static function onWindows(): Bool {
+		return #if (sys || nodejs) Sys.systemName() == 'Windows' #else false #end;
 	}
 
 	/** Whether the directory `path` carries the toplevel file every std ships. */

@@ -516,46 +516,6 @@
 			"note": "An automatic target selects a method without qualifying its declaring class."
 		},
 		{
-			"name": "M-RUN-PATHEXT-UNREAD",
-			"type": "devkit.ProgramPath",
-			"method": "find",
-			"find": "(env('PATHEXT') ?? '.COM;.EXE;.BAT;.CMD')",
-			"replace": "'.COM;.EXE;.BAT;.CMD'",
-			"note": "Windows is asked for endings the user's system does not run"
-		},
-		{
-			"name": "M-RUN-DIRECTORY-AS-PROGRAM",
-			"type": "devkit.ProgramPath",
-			"method": "isProgram",
-			"find": " && !FileSystem.isDirectory(file)",
-			"replace": "",
-			"note": "a directory of the name counts as the program"
-		},
-		{
-			"name": "M-PROGRAM-PATH-EMPTY-ENTRY",
-			"type": "devkit.ProgramPath",
-			"method": "find",
-			"find": "if (dir != '') for",
-			"replace": "for",
-			"note": "an empty PATH entry names the root of the disk"
-		},
-		{
-			"name": "M-PROGRAM-PATH-MODE-UNREAD",
-			"type": "devkit.ProgramPath",
-			"method": "isProgram",
-			"find": "(windows || (FileSystem.stat(file).mode & EXECUTE) != 0)",
-			"replace": "true",
-			"note": "a file a shell passes over hides the program behind it"
-		},
-		{
-			"name": "M-PROGRAM-PATH-MODE-ON-WINDOWS",
-			"type": "devkit.ProgramPath",
-			"method": "isProgram",
-			"find": "windows || ",
-			"replace": "",
-			"note": "a Windows program is asked for a mode Windows does not keep"
-		},
-		{
 			"name": "M-FIXTURE-CACHE-HAXE-LINK-UNRESOLVED",
 			"type": "devkit.FixtureCache",
 			"method": "realHaxe",

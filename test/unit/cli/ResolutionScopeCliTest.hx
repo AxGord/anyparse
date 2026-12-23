@@ -401,9 +401,9 @@ class ResolutionScopeCliTest extends Test {
 
 	/**
 	 * The NARROWED inertness guarantee for a project declaring neither resolution key: the
-	 * null-decision now probes for a std, so "spawns nothing" no longer holds — but "spawns no
-	 * haxelib, and one `which haxe` at most for the whole process" must. `StdResolver.stdDir`
-	 * memoises, so two config-less runs of a check that builds no index move neither counter by
+	 * null-decision now looks for a std, but "spawns no haxelib, and one std lookup at most for the
+	 * whole process" must hold. `StdResolver.stdDir` memoises, so two
+	 * config-less runs of a check that builds no index move neither counter by
 	 * more than that.
 	 */
 	public function testConfigLessRunSpawnsNoHaxelibAndProbesStdAtMostOnce(): Void {
@@ -421,9 +421,7 @@ class ResolutionScopeCliTest extends Test {
 		Assert.equals(0, Cli.run(['lint', '--rule', 'prefer-single-quotes', '$proj/Z.hx']), 'the first run succeeds');
 		Assert.equals(0, Cli.run(['lint', '--rule', 'prefer-single-quotes', '$proj/Z.hx']), 'the second run succeeds');
 		Assert.equals(haxelibBefore, HaxelibResolver.invocations, 'a config-less run never spawns haxelib');
-		Assert.isTrue(
-			StdResolver.discoveries - stdBefore <= 1, 'the std probe is memoised — one `which haxe` at most for the whole process'
-		);
+		Assert.isTrue(StdResolver.discoveries - stdBefore <= 1, 'the std lookup is memoised — one at most for the whole process');
 		CliFixture.removeDir(proj);
 		#else
 		Assert.pass('non-sys target');

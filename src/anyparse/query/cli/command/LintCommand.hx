@@ -151,6 +151,9 @@ typedef LineWindow = { final from: Int; final to: Int; };
  */
 @:nullSafety(Strict) final class LintCommand implements CliCommand {
 
+	/** The `RunLedger` topic a std that was not found is said under. */
+	private static final MISSING_STD_TOPIC: String = 'missing-std';
+
 	public function new() {}
 
 	public function name(): String {
@@ -302,8 +305,7 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		// So the scope is NOT opt-in any more: it is null only when the project declares neither key
 		// AND no std is discoverable — a machine without Haxe, or one that declined the std via
 		// `APQ_NO_STD` / a config `"resolutionStd": false`. A project with neither key still spawns
-		// no haxelib; it pays one memoised `which haxe` probe for the whole process, which is what
-		// its inertness guarantee now amounts to. `declared` records which of the two ways the scope
+		// no haxelib. `declared` records which of the two ways the scope
 		// came to exist, for the consumers that must tell them apart.
 		final resolutionRoots: Array<String> = unionConfigStrings(paths, resolveConfig, c -> c.resolutionRoots());
 		final resolutionLibs: Array<String> = unionConfigStrings(paths, resolveConfig, c -> c.resolutionLibs());
@@ -413,11 +415,10 @@ typedef LineWindow = { final from: Int; final to: Int; };
 	 *
 	 * Null only when `roots` and `libNames` are BOTH empty AND no std joins: either `stdEnabled` is
 	 * false (an `apq.json` `"resolutionStd": false`) or `StdResolver.stdDir()` finds none (no Haxe
-	 * on the machine, or `APQ_NO_STD` declining it). The short-circuit order matters: with either key
-	 * declared, `StdResolver.stdDir()` is never reached, so those projects stay byte-identical. A
-	 * project declaring NEITHER key pays one memoised `which haxe` probe (`StdResolver.stdDir` computes
-	 * once per process) — so its inertness guarantee is "spawns no haxelib; one `which haxe` at most",
-	 * not "spawns nothing".
+	 * on the machine, or `APQ_NO_STD` declining it). A std that was wanted and not found is said once
+	 * per run through `ledger` (`StdResolver.missingNote`), whichever keys the project declares, for the
+	 * grammar the std is written in alone. Asking costs a few file lookups, memoised per process, and no
+	 * spawn, so a project declaring NEITHER key spawns nothing.
 	 *
 	 * Reading the `files` array live keeps the report portion current across `--fix` passes; the
 	 * library portion is immutable. Every root is walked for the files of grammar `lang` — the
@@ -428,6 +429,10 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		ledger: RunLedger
 	): Null<ResolutionScope> {
 		final declared: Bool = roots.length > 0 || libNames.length > 0;
+		if (stdEnabled && CliArgs.langOfFile(StdResolver.STD_MARKER) == lang) {
+			final missing: Null<String> = StdResolver.missingNote();
+			if (missing != null && ledger.first(MISSING_STD_TOPIC, lang)) CliIo.stderr(missing);
+		}
 		if (!declared && !(stdEnabled && StdResolver.stdDir() != null)) return null;
 		// Dedup by the SYMLINK-RESOLVED absolute path: a library glob path is always absolute, a report
 		// path keeps the CLI-arg spelling (often relative), so a raw-string compare misses an overlap and
@@ -648,8 +653,8 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		// null-decision admits a std-only scope. `stdEnabled` false is the project declining it
 		// (`"resolutionStd": false`); a null `stdDir` is no std on the machine, or `APQ_NO_STD`
 		// declining it process-wide. Either way the scope stays exactly as declared.
-		// `StdResolver.stdDir` memoises, so the `which haxe` probe runs at most once per process
-		// whichever side reaches it first.
+		// `StdResolver.stdDir` memoises, so the lookup runs at most once per process whichever side
+		// reaches it first.
 		// The std is read as a half of its own, after the declared libraries and without what they already hold, so a consumer
 		// can ask the project's code apart from the std it calls into (`ResolutionSources.declared`).
 		final stdDir: Null<String> = stdEnabled ? StdResolver.stdDir() : null;
