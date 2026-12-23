@@ -179,7 +179,11 @@ import unit.dev.WorkflowRoutes.WorkflowState;
 			final root: Null<String> = Sys.getEnv('WF_PLUGIN_ROOT');
 			final gate: String = '$root/hooks/codex-gate.mjs';
 			if (root == null || !FileSystem.exists(gate)) {
-				utest.Assert.warn('no workflow plugin under WF_PLUGIN_ROOT: the Codex gate decision is not checked');
+				Sys.stderr().writeString(
+					'ResearchTaskCodexRouteTest.testBothBriefsReadTheLineAndTheCodeThroughReadersTheCodexGateAllows skipped its Codex '
+					+ 'gate check: WF_PLUGIN_ROOT names no workflow plugin (a workflow exec sets it)\n'
+				);
+				utest.Assert.pass();
 				return;
 			}
 			FileSystem.createDirectory(dir.file('.claude'));
