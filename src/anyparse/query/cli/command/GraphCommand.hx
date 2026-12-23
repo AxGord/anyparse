@@ -18,6 +18,7 @@ import anyparse.query.graph.GraphView;
 import anyparse.query.graph.ImportGraph;
 import anyparse.query.graph.MemberGraphBuilder;
 import haxe.io.BytesInput;
+import haxe.io.Path;
 import haxe.zip.InflateImpl;
 import sys.FileSystem;
 import sys.io.File;
@@ -75,11 +76,14 @@ typedef GraphRequest = {
 
 	/**
 	 * The Mermaid library a page inlines: the npm package's `dist/mermaid.min.js`, vendored with its version in the
-	 * directory's name and located in the tree the engine is built from, so a page reads with no network. It is kept
+	 * directory's name, so a page reads with no network (`mermaidFile` finds it). It is kept
 	 * zlib-deflated, a binary file, so a text rewrite of the repository's history cannot alter the published bytes; its
 	 * name holds no `.js.`, which a js build's class path lookup reads as a platform-specific file and does not find.
 	 */
-	private static final MERMAID: String = EmbeddedSource.located('../tools/vendor/mermaid-11.17.2/mermaid.zz');
+	private static final MERMAID: String = 'tools/vendor/mermaid-11.17.2/mermaid.zz';
+
+	/** `MERMAID` in the tree the engine is built from. */
+	private static final BUILT_FROM: String = EmbeddedSource.located('../tools/vendor/mermaid-11.17.2/mermaid.zz');
 
 	public function new() {}
 
@@ -117,6 +121,16 @@ typedef GraphRequest = {
 		return flow == null ? drawScope(request, ctx) : GraphFlow.run(COMMAND, flow, request.inputSpecs, request.lang, request.output, ctx);
 	}
 
+	/**
+	 * The Mermaid library for the engine file `engine`: the copy an installed package ships at the same place relative to the
+	 * engine as the source tree does, else the one in the tree the engine was built from, which an engine built into a
+	 * directory of its own reads.
+	 */
+	public static function mermaidFile(engine: String): String {
+		final shipped: String = Path.join([Path.directory(engine), '..', MERMAID]);
+		return FileSystem.exists(shipped) ? shipped : BUILT_FROM;
+	}
+
 	/** The graph of the whole scope `request` asks for, or its comparison of two revisions, as a report or a page. */
 	private static function drawScope(request: GraphRequest, ctx: CliContext): Int {
 		final kindsSpec: Null<String> = request.kinds;
@@ -124,8 +138,9 @@ typedef GraphRequest = {
 		if (kindsSpec != null && kinds == null) return EXIT_USAGE;
 		final page: Null<String> = request.html;
 		// the page cannot be written without the library, so the scope is not read for it
-		if (page != null && !FileSystem.exists(MERMAID)) {
-			CliIo.stderr('apq $COMMAND: no Mermaid library at $MERMAID — rebuild the engine from a tree that vendors it\n');
+		final mermaid: String = mermaidFile(Sys.programPath());
+		if (page != null && !FileSystem.exists(mermaid)) {
+			CliIo.stderr('apq $COMMAND: no Mermaid library at $mermaid — rebuild the engine from a tree that vendors it\n');
 			return EXIT_RUNTIME;
 		}
 		final revisions: Null<Array<String>> = request.diff;
@@ -381,7 +396,9 @@ typedef GraphRequest = {
 			mutualOnly: request.mutualOnly,
 			external: request.external
 		}, title);
-		CliIo.writeFile(file, GraphHtml.page(data, InflateImpl.run(new BytesInput(File.getBytes(MERMAID))).toString()));
+		CliIo.writeFile(
+			file, GraphHtml.page(data, InflateImpl.run(new BytesInput(File.getBytes(mermaidFile(Sys.programPath())))).toString())
+		);
 		CliIo.sysPrint('apq $COMMAND: wrote $file, ${data.views.length} view${CliIo.plural(data.views.length)}\n');
 		return ctx.emptyExit(empty);
 	}

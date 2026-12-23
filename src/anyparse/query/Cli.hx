@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.check.Check;
+import anyparse.macro.EmbeddedSource;
 import anyparse.query.CanonicalEdit.CarriedEdit;
 import anyparse.query.ExitCode.*;
 import anyparse.query.cli.BatchRun;
@@ -18,6 +19,7 @@ import anyparse.query.cli.WriteJournal;
 import anyparse.query.cli.WriteVerification;
 import anyparse.query.cli.command.GateHookCommand;
 import anyparse.query.cli.command.RegistryFollowCommand;
+import anyparse.query.format.json.HaxelibJsonParser;
 import anyparse.runtime.Span;
 
 #if (sys || nodejs)
@@ -218,14 +220,24 @@ typedef RuleFixOutcome = {
 	}
 
 	/**
-	 * The process entry's dispatch: `apq --batch` runs the calls it names, any other argv is one command; a retired
-	 * `HXQ_` name the engine reads, still set, stops the process before either (`RetiredEnv`).
+	 * The process entry's dispatch: `apq --batch` runs the calls it names, `apq --version` prints `version`, any other argv is
+	 * one command; a retired `HXQ_` name the engine reads, still set, stops the process before any (`RetiredEnv`).
 	 */
 	public static function entry(args: Array<String>): Int {
 		final retired: Null<String> = RetiredEnv.refusal(RetiredEnv.ENGINE, Sys.getEnv);
-		if (retired == null) return args[0] == BatchRun.FLAG ? BatchRun.main(args) : run(args, true);
-		CliIo.stderr('apq: $retired\n');
-		return EXIT_USAGE;
+		if (retired != null) {
+			CliIo.stderr('apq: $retired\n');
+			return EXIT_USAGE;
+		}
+		if (args[0] == BatchRun.FLAG) return BatchRun.main(args);
+		if (args[0] != '--version') return run(args, true);
+		CliIo.sysPrint('${version()}\n');
+		return EXIT_OK;
+	}
+
+	/** The version `apq --version` prints: the one of the `haxelib.json` this engine was compiled beside. */
+	public static function version(): String {
+		return HaxelibJsonParser.parse(EmbeddedSource.ownText('haxelib.json')).version ?? 'unknown';
 	}
 
 	/**
@@ -306,6 +318,7 @@ typedef RuleFixOutcome = {
 		CliIo.sysPrint('Global options:\n');
 		CliIo.sysPrint('  --lang <name>   Pick grammar plugin (default: the one the file extensions, or stdin, name)\n');
 		CliIo.sysPrint('  -h, --help      Show help\n');
+		CliIo.sysPrint('  --version       Print the version\n');
 		CliIo.sysPrint(
 			'  --verify        A --write that only edits files is typechecked too (one that creates or deletes one always is)\n'
 		);

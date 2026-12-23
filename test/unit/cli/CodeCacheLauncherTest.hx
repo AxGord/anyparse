@@ -2,10 +2,12 @@ package unit.cli;
 
 import anyparse.query.cli.CodeCacheLauncher;
 import devkit.TempDir;
+import haxe.io.Path;
 import js.Node;
 import js.node.Buffer;
 import js.node.ChildProcess;
 import js.node.Fs.Fs;
+import js.node.Process;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -239,6 +241,134 @@ private typedef Run = { final status: Null<Int>; final stdout: String; final std
 		});
 	}
 
+	/**
+	 * Where nothing can be written beside the engine, the run saves its cache under the user's cache directory and the next one
+	 * reads it there: a package installed by another user is still compiled once. A directory stands in the cache's place, which
+	 * refuses a write for every user, root included.
+	 */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-NO-USER-WRITE')
+	@:killer('M-CODE-CACHE-NO-USER-READ')
+	@:killer('M-CODE-CACHE-UNREADABLE-THROWS')
+	public function testAnEngineInAnUnwritableDirectoryIsCachedForTheUser(): Void {
+		withUserCache(dir -> {
+			final binary: String = dir.file('apq.js');
+			File.saveContent(binary, probeSource(dir.path, 'U'));
+			FileSystem.createDirectory(CodeCacheLauncher.cachePath(binary));
+			final first: CompiledEngine = CodeCacheLauncher.compile(binary, true);
+			CodeCacheLauncher.run(first.script, binary);
+			Assert.equals(CacheUse.Miss, first.cache);
+			Assert.isTrue(CodeCacheLauncher.persistForCalls(first, binary));
+			final second: CompiledEngine = CodeCacheLauncher.compile(binary, true);
+			Assert.equals(CacheUse.Hit, second.cache);
+			Assert.equals(CodeCacheLauncher.userCachePath(binary), second.cacheFile);
+		});
+	}
+
+	/** A writable engine directory keeps the cache beside the engine, and two engines never share one of the user's files. */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-USER-FILE-SHARED')
+	public function testTheUserCacheIsTheFallbackAndOnePerEngine(): Void {
+		withUserCache(dir -> {
+			final binary: String = dir.file('apq.js');
+			File.saveContent(binary, probeSource(dir.path, 'W'));
+			final engine: CompiledEngine = CodeCacheLauncher.compile(binary, true);
+			CodeCacheLauncher.run(engine.script, binary);
+			Assert.isTrue(CodeCacheLauncher.persistForCalls(engine, binary));
+			Assert.isTrue(FileSystem.exists(CodeCacheLauncher.cachePath(binary)));
+			final own: String = CodeCacheLauncher.userCachePath(binary);
+			Assert.isFalse(FileSystem.exists(own));
+			Assert.isTrue(own.contains(dir.file('user-cache')), own);
+			Assert.notEquals(own, CodeCacheLauncher.userCachePath(dir.file('other.js')));
+		});
+	}
+
+	/** The user's caches stay in the place the platform and the user name, an empty variable naming none. */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-WINDOWS-ROOT-ANYWHERE')
+	public function testTheUserCacheRootFollowsThePlatform(): Void {
+		final root: (platform: String, vars: Map<String, String>) -> String = (platform, vars) ->
+			Path.normalize(CodeCacheLauncher.userCacheRoot(platform, name -> vars[name], 'home'));
+		Assert.equals('local', root('win32', ['LOCALAPPDATA' => 'local', 'XDG_CACHE_HOME' => 'xdg']));
+		Assert.equals('xdg', root('win32', ['LOCALAPPDATA' => '', 'XDG_CACHE_HOME' => 'xdg']));
+		Assert.equals('xdg', root('linux', ['LOCALAPPDATA' => 'local', 'XDG_CACHE_HOME' => 'xdg']));
+		Assert.equals('home/.cache', root('linux', ['LOCALAPPDATA' => 'local', 'XDG_CACHE_HOME' => '']));
+		Assert.equals('home/.cache', root('darwin', []));
+	}
+
+	/** A run told to use no cache compiles from source though a valid one lies beside the engine: a warm run grows its own. */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-READ-WHEN-REFUSED')
+	public function testARunToldToUseNoCacheReadsNone(): Void {
+		withUserCache(dir -> {
+			final binary: String = dir.file('apq.js');
+			File.saveContent(binary, probeSource(dir.path, 'N'));
+			final engine: CompiledEngine = CodeCacheLauncher.compile(binary, true);
+			CodeCacheLauncher.run(engine.script, binary);
+			Assert.isTrue(CodeCacheLauncher.persist(engine, binary));
+			Assert.equals(CacheUse.Hit, CodeCacheLauncher.compile(binary, true).cache);
+			Assert.equals(CacheUse.Miss, CodeCacheLauncher.compile(binary, false).cache);
+		});
+	}
+
+	/**
+	 * A call through the launcher's own entry saves the cache it missed when the process ends, the next call reads it and saves
+	 * nothing, and the trace names the file each time — silent unless asked for.
+	 */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-CALL-SAVES-NONE')
+	@:killer('M-CODE-CACHE-MISS-LEAVES-NO-HOOK')
+	@:killer('M-CODE-CACHE-TRACE-UNASKED')
+	public function testACallSavesTheCacheItMissedAndTheNextReadsIt(): Void {
+		withUserCache(dir -> {
+			final binary: String = dir.file('apq.js');
+			File.saveContent(binary, probeSource(dir.path, 'E'));
+			final cache: String = CodeCacheLauncher.cachePath(FileSystem.fullPath(binary));
+			Assert.equals('apq-launch: code cache miss ($cache)\n', launch(binary, '1'));
+			Assert.isTrue(FileSystem.exists(cache));
+			Assert.equals('apq-launch: code cache hit ($cache)\n', launch(binary, '1'));
+			FileSystem.deleteFile(cache);
+			Assert.equals('', launch(binary, null));
+			Assert.isTrue(FileSystem.exists(cache), 'saved without a word');
+		});
+	}
+
+	/**
+	 * A cache V8 refuses is no hit: the engine runs from its source, and the end of the call replaces the refused cache. The key
+	 * is taken without compiling, since V8 answers a source this process already compiled from memory and reads no cache.
+	 */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-REFUSED-READS-AS-HIT')
+	public function testACacheV8RefusesIsReplaced(): Void {
+		withUserCache(dir -> {
+			final binary: String = '${FileSystem.fullPath(dir.path)}/apq.js';
+			File.saveContent(binary, probeSource(dir.path, 'R'));
+			final cache: String = CodeCacheLauncher.cachePath(binary);
+			final key: Buffer = CodeCacheLauncher.cacheKey(Fs.readFileSync(binary), '${CodeCacheLauncher.runtimeTag()}\n$binary');
+			final refused: Buffer = Buffer.from('no bytecode of any V8');
+			CodeCacheLauncher.writeCache(cache, key, refused);
+			Assert.equals('apq-launch: code cache rejected ($cache)\n', launch(binary, '1'));
+			Assert.equals('${dir.path}R', probe(), 'the engine ran');
+			final saved: Null<Buffer> = CodeCacheLauncher.readCache(cache, key);
+			Assert.isTrue(saved != null && !saved.equals(refused), 'a cache of this run stands in its place');
+		});
+	}
+
+	/** Where neither place takes a write the call runs all the same, and only the trace says that nothing was saved. */
+	@:pin('control')
+	@:killer('M-CODE-CACHE-UNSAVED-UNSAID')
+	public function testACallThatCanSaveNoCacheRunsAllTheSame(): Void {
+		withUserCache(dir -> {
+			final binary: String = dir.file('apq.js');
+			File.saveContent(binary, probeSource(dir.path, 'Q'));
+			FileSystem.createDirectory(CodeCacheLauncher.cachePath(binary));
+			File.saveContent(dir.file('user-cache'), 'a file where the directory would go');
+			Assert.stringContains('apq-launch: code cache not saved: ', launch(binary, '1'));
+			Assert.equals('${dir.path}Q', probe(), 'the engine ran');
+			Assert.equals('', launch(binary, null));
+		});
+	}
+
 	/** A probe engine of `token` and `tail`: two tails of one length give two sources of one length. */
 	private static function probeSource(token: String, tail: String): String {
 		return '// probe\nglobalThis.$PROBE = "$token$tail";\n';
@@ -268,6 +398,39 @@ private typedef Run = { final status: Null<Int>; final stdout: String; final std
 		}
 		final launcher: String = FileSystem.fullPath(LAUNCHER);
 		TempDir.with(dir -> body(launcher, dir));
+	}
+
+	/** `body` over a scratch directory whose `user-cache` is the user's cache directory while it runs, on every platform. */
+	private static function withUserCache(body: (dir: TempDir) -> Void): Void {
+		final names: Array<String> = ['XDG_CACHE_HOME', 'LOCALAPPDATA'];
+		final before: Array<Null<String>> = names.map(Sys.getEnv);
+		TempDir.with(dir -> CliFixture.always(() -> for (i => name in names) Sys.putEnv(name, before[i]), () -> {
+			for (name in names) Sys.putEnv(name, dir.file('user-cache'));
+			body(dir);
+		}));
+	}
+
+	/**
+	 * What one call of `CodeCacheLauncher.main` over `binary` says on stderr with the trace variable at `trace`: the entry run in
+	 * this process, then the exit hooks it left run and taken off, as the end of its own process would.
+	 */
+	private static function launch(binary: String, trace: Null<String>): String {
+		final process: Process = Node.process;
+		final argv: Array<String> = process.argv;
+		final asked: Null<String> = Sys.getEnv(CodeCacheLauncher.TRACE_ENV);
+		final standing: Array<Int -> Void> = process.listeners(ProcessEvent.Exit);
+		return CliFixture.captureStderr(() -> CliFixture.always(() -> {
+			process.argv = argv;
+			Sys.putEnv(CodeCacheLauncher.TRACE_ENV, asked);
+		}, () -> {
+			Sys.putEnv(CodeCacheLauncher.TRACE_ENV, trace);
+			process.argv = [argv[0], 'apq-launch.js', binary];
+			CodeCacheLauncher.main();
+			for (hook in process.listeners(ProcessEvent.Exit)) if (!standing.contains(hook)) {
+				process.removeListener(ProcessEvent.Exit, hook);
+				hook(0);
+			}
+		}));
 	}
 
 }

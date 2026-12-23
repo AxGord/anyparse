@@ -2,7 +2,20 @@
 
 Installing `apq` and a first query and rewrite. Every flag of a command: `apq <command> --help`.
 
-## Install and build
+## Install from npm
+
+```sh
+npm install -g anyparse
+apq --version
+```
+
+The package carries the built engine, so it needs Node.js 18 or later and nothing else: no Haxe, no
+git, no shell — on Windows npm makes an `apq` command that `cmd.exe` and PowerShell run as it stands.
+The first call saves a compile cache for the later ones, in the install directory or, when that takes
+no write, in your user cache directory. A command that asks the Haxe compiler or git (`lint` with a
+`compilerOracle` configured, `changed`, `graph --diff`) still needs that program on your `PATH`.
+
+## Build from source
 
 Requires [Haxe](https://haxe.org) 4.x and Node.js (for the JS-based CLI).
 

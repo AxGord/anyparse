@@ -854,6 +854,102 @@
 			"method": "refusal",
 			"force": "null",
 			"note": "a retired HXQ_ name left set is ignored instead of refused, so a caller still setting it gets the default behaviour with no word"
+		},
+		{
+			"name": "M-NPM-ENTRY-DROPS-ARGUMENTS",
+			"type": "anyparse.query.cli.NpmEntry",
+			"method": "launcherArgv",
+			"find": ".concat(argv.slice(2))",
+			"replace": ".concat(argv.slice(3))",
+			"note": "the installed command loses the first argument of every call"
+		},
+		{
+			"name": "M-CODE-CACHE-NO-USER-WRITE",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "persistForCalls",
+			"find": "persist(engine, binary, own);",
+			"replace": "false;",
+			"note": "an engine in a directory that takes no write saves no cache, so every call compiles it"
+		},
+		{
+			"name": "M-CODE-CACHE-NO-USER-READ",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "storedCache",
+			"find": "[cachePath(binary), userCachePath(binary)]",
+			"replace": "[cachePath(binary)]",
+			"note": "the cache saved for the user is never read back"
+		},
+		{
+			"name": "M-CODE-CACHE-UNREADABLE-THROWS",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "readCache",
+			"find": "try Fs.readFileSync(path) catch (exception: Exception) return null",
+			"replace": "Fs.readFileSync(path)",
+			"note": "a cache file the user cannot read ends the call instead of counting as a miss"
+		},
+		{
+			"name": "M-CODE-CACHE-USER-FILE-SHARED",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "userCachePath",
+			"find": "Buffer.from(binary)",
+			"replace": "Buffer.from(SUFFIX)",
+			"note": "every installed engine files its cache under one name, so two of them rewrite it in turn"
+		},
+		{
+			"name": "M-CODE-CACHE-WINDOWS-ROOT-ANYWHERE",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "userCacheRoot",
+			"find": "platform == 'win32' ? env('LOCALAPPDATA') ?? '' : ''",
+			"replace": "env('LOCALAPPDATA') ?? ''",
+			"note": "a system that inherited LOCALAPPDATA from a Windows host files its caches under a Windows path"
+		},
+		{
+			"name": "M-CODE-CACHE-READ-WHEN-REFUSED",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "compile",
+			"find": "useCache ? storedCache(binary, key) : null",
+			"replace": "storedCache(binary, key)",
+			"note": "a warm run reads the cache it is there to replace"
+		},
+		{
+			"name": "M-CODE-CACHE-CALL-SAVES-NONE",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "persistQuietly",
+			"find": "persistForCalls(engine, binary);",
+			"replace": "",
+			"note": "a call that missed its cache saves none, so an installed engine is compiled from source for ever"
+		},
+		{
+			"name": "M-CODE-CACHE-TRACE-UNASKED",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "traced",
+			"find": "if (Sys.getEnv(TRACE_ENV) == '1')",
+			"replace": "",
+			"note": "every call writes the cache trace on stderr"
+		},
+		{
+			"name": "M-CODE-CACHE-MISS-LEAVES-NO-HOOK",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "main",
+			"find": "if (engine.cache != Hit) process.once(ProcessEvent.Exit, (_: Int) -> persistQuietly(engine, binary));",
+			"replace": "",
+			"note": "a call that missed its cache never comes to save one when it ends"
+		},
+		{
+			"name": "M-CODE-CACHE-REFUSED-READS-AS-HIT",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "compile",
+			"find": "if (script.cachedDataRejected == false) Hit else Rejected",
+			"replace": "Hit",
+			"note": "a cache V8 refuses counts as taken, so it is never replaced"
+		},
+		{
+			"name": "M-CODE-CACHE-UNSAVED-UNSAID",
+			"type": "anyparse.query.cli.CodeCacheLauncher",
+			"method": "persistQuietly",
+			"find": "traced('not saved: ${exception.message}');",
+			"replace": "",
+			"note": "a cache that can be saved nowhere is missed on every call and the trace does not say why"
 		}
 	]
 }

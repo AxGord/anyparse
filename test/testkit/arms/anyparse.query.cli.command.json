@@ -2055,6 +2055,14 @@
 			"find": "declared, read or written: `apq refs",
 			"replace": "declared, read or written: `hxq refs",
 			"note": "a refusal sends the agent to the retired hxq, a stub that runs no query"
+		},
+		{
+			"name": "M-MERMAID-ONLY-IN-THE-BUILD-TREE",
+			"type": "anyparse.query.cli.command.GraphCommand",
+			"method": "mermaidFile",
+			"find": "FileSystem.exists(shipped) ? shipped : BUILT_FROM",
+			"replace": "BUILT_FROM",
+			"note": "an installed engine looks for the Mermaid library on the machine it was built on"
 		}
 	]
 }

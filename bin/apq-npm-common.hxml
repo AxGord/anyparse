@@ -1,0 +1,11 @@
+# The `bin` entry of the npm package (anyparse.query.cli.NpmEntry), which runs `apq.js` through `apq-launch.js` beside it.
+# As in bin/apq-launch-common.hxml the output line lives in each leaf. A `#!` line counts only as the first bytes of the
+# file, so the compiler's own header comment is emptied.
+-cp src
+-main anyparse.query.cli.NpmEntry
+-lib hxnodejs
+-D js-es=6
+-D analyzer-optimize
+-dce full
+-D source-header=
+--macro includeFile('tools/npm-shebang.txt', 'top')

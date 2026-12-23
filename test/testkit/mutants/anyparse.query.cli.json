@@ -1,0 +1,23 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.query.cli. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.query.cli.NpmEntry",
+			"member": "main",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "f317518bc87156efba3c5fafedfe1946",
+			"reason": "runs only as the main of the installed command's own process, where NpmPackageTest installs and calls it; the test compiles the entry from disk, out of the mutated build's reach"
+		},
+		{
+			"type": "anyparse.query.cli.NpmEntry",
+			"member": "main",
+			"operator": "delete-statement",
+			"site": "ExprStmt:1",
+			"hash": "30c3bd03dabc2fa93f79917afc13f2d0",
+			"reason": "runs only as the main of the installed command's own process, where NpmPackageTest installs and calls it; the test compiles the entry from disk, out of the mutated build's reach"
+		}
+	]
+}

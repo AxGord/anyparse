@@ -12,6 +12,7 @@ import js.node.Os;
 import js.node.Path;
 import js.node.Process;
 import js.node.fs.Stats;
+import sys.FileSystem;
 
 /** What became of an engine's cache in one call. */
 enum abstract CacheUse(String) to String {
@@ -40,7 +41,13 @@ typedef CompiledEngine = {
 
 	final cache: CacheUse;
 
+	/** The file the cache was read from; the one beside the binary when none was. */
+	final cacheFile: String;
+
 };
+
+/** A valid cache found on disk. */
+typedef StoredCache = { final file: String; final payload: Buffer; };
 
 /** `vm.Script` with the code-cache members the hxnodejs extern leaves out. */
 @:jsRequire('vm', 'Script')
@@ -73,7 +80,8 @@ typedef CachedScriptOptions = {
  * The launcher a build writes beside `apq.js` as `apq-launch.js`: it compiles the engine through a V8 code cache kept in
  * a file beside the binary, so a call deserializes bytecode instead of parsing the engine's source. A cache that is
  * missing, stale, foreign or damaged is never offered to V8 — the engine then compiles from source as plain `node`
- * would, and the cache is rewritten when that run ends.
+ * would, and the cache is rewritten when that run ends. Where the binary's directory takes no write, the cache is kept per
+ * user (`userCachePath`).
  *
  * `apq-launch.js <apq.js> <args…>` runs the engine; `apq-launch.js --warm <apq.js>` writes its cache from one run of each
  * command family over a bundled fixture, which is what a build does so the first call is already fast.
@@ -153,7 +161,7 @@ typedef CachedScriptOptions = {
 		// the real path, as node's own loader names a main module: V8 keeps it in the cache and in every stack
 		final binary: String = Fs.realpathSync(resolved);
 		final engine: CompiledEngine = compile(binary, true);
-		if (Sys.getEnv(TRACE_ENV) == '1') process.stderr.write('apq-launch: code cache ${engine.cache} (${cachePath(binary)})\n');
+		traced('${engine.cache} (${engine.cacheFile})');
 		if (engine.cache != Hit) process.once(ProcessEvent.Exit, (_: Int) -> persistQuietly(engine, binary));
 		run(engine.script, binary);
 	}
@@ -185,13 +193,12 @@ typedef CachedScriptOptions = {
 	}
 
 	/**
-	 * The payload of the cache at `path` when it is filed under `key` and intact, else null — missing, foreign, stale,
-	 * truncated and corrupt alike. The checksum is load-bearing: V8 does not verify a payload, and a damaged one can abort
+	 * The payload of the cache at `path` when it is filed under `key` and intact, else null — missing, unreadable, foreign,
+	 * stale, truncated and corrupt alike. The checksum is load-bearing: V8 does not verify a payload, and a damaged one can abort
 	 * the process.
 	 */
 	public static function readCache(path: String, key: Buffer): Null<Buffer> {
-		if (!Fs.existsSync(path)) return null;
-		final data: Buffer = Fs.readFileSync(path);
+		final data: Buffer = try Fs.readFileSync(path) catch (exception: Exception) return null;
 		final head: Int = MAGIC.length + DIGEST_LENGTH * 2;
 		if (data.length < head || data.toString('latin1', 0, MAGIC.length) != MAGIC) return null;
 		if (!data.slice(MAGIC.length, MAGIC.length + DIGEST_LENGTH).equals(key)) return null;
@@ -223,16 +230,17 @@ typedef CachedScriptOptions = {
 		final stamp: String = stampOf(binary);
 		final source: Buffer = Fs.readFileSync(binary);
 		final key: Buffer = cacheKey(source, '${runtimeTag()}\n$binary');
-		final cached: Null<Buffer> = useCache ? readCache(cachePath(binary), key) : null;
+		final stored: Null<StoredCache> = useCache ? storedCache(binary, key) : null;
 		final options: CachedScriptOptions = { filename: binary };
-		if (cached != null) options.cachedData = cached;
+		if (stored != null) options.cachedData = stored.payload;
 		final script: CachedScript = new CachedScript(WRAP_HEAD + source.toString('utf8') + WRAP_TAIL, options);
-		final cache: CacheUse = if (cached == null) Miss else if (script.cachedDataRejected == true) Rejected else Hit;
+		final cache: CacheUse = if (stored == null) Miss else if (script.cachedDataRejected == false) Hit else Rejected;
 		return {
 			script: script,
 			key: key,
 			stamp: stamp,
-			cache: cache
+			cache: cache,
+			cacheFile: stored?.file ?? cachePath(binary)
 		};
 	}
 
@@ -250,13 +258,53 @@ typedef CachedScriptOptions = {
 	}
 
 	/**
-	 * Saves the cache of `engine` beside `binary` and answers true, unless the binary changed on disk since it was read:
-	 * an old engine's run must not replace the cache a fresh build just warmed.
+	 * Saves the cache of `engine` in `file`, beside `binary` when none is given, and answers true, unless the binary changed on
+	 * disk since it was read: an old engine's run must not replace the cache a fresh build just warmed.
 	 */
-	public static function persist(engine: CompiledEngine, binary: String): Bool {
+	public static function persist(engine: CompiledEngine, binary: String, ?file: String): Bool {
 		if (stampOf(binary) != engine.stamp) return false;
-		writeCache(cachePath(binary), engine.key, engine.script.createCachedData());
+		writeCache(file ?? cachePath(binary), engine.key, engine.script.createCachedData());
 		return true;
+	}
+
+	/**
+	 * The cache file of the engine at `binary` where its own directory takes no write (an engine installed by another user):
+	 * under the user's cache directory, named by the path, so each installed engine keeps one of its own.
+	 */
+	public static function userCachePath(binary: String): String {
+		final root: String = userCacheRoot(Node.process.platform, Sys.getEnv, Os.homedir());
+		return Path.join(root, 'apq', sha256(Buffer.from(binary)).toString('hex') + SUFFIX);
+	}
+
+	/** `persist` where a call finds it again: beside `binary`, or at `userCachePath` when that directory takes no write. */
+	public static function persistForCalls(engine: CompiledEngine, binary: String): Bool {
+		return try {
+			persist(engine, binary);
+		} catch (exception: Exception) {
+			final own: String = userCachePath(binary);
+			FileSystem.createDirectory(Path.dirname(own));
+			persist(engine, binary, own);
+		};
+	}
+
+	/** The valid cache of the engine at `binary` filed under `key`: the one beside it, else the user's, else null. */
+	public static function storedCache(binary: String, key: Buffer): Null<StoredCache> {
+		for (file in [cachePath(binary), userCachePath(binary)]) {
+			final payload: Null<Buffer> = readCache(file, key);
+			if (payload != null) return { file: file, payload: payload };
+		}
+		return null;
+	}
+
+	/**
+	 * The directory a user's caches live in: `%LOCALAPPDATA%` on Windows alone (another system can inherit the variable from a
+	 * Windows host), else `$XDG_CACHE_HOME`, else `.cache` in `home`; an empty variable counts as unset.
+	 */
+	public static function userCacheRoot(platform: String, env: (name: String) -> Null<String>, home: String): String {
+		final local: String = platform == 'win32' ? env('LOCALAPPDATA') ?? '' : '';
+		if (local != '') return local;
+		final xdg: String = env('XDG_CACHE_HOME') ?? '';
+		return xdg == '' ? Path.join(home, '.cache') : xdg;
 	}
 
 	private static inline function sha256(data: Buffer): Buffer {
@@ -266,9 +314,9 @@ typedef CachedScriptOptions = {
 	/** `persist` at the end of a call, whose own outcome a cache that could not be saved must not change. */
 	private static function persistQuietly(engine: CompiledEngine, binary: String): Void {
 		try {
-			persist(engine, binary);
+			persistForCalls(engine, binary);
 		} catch (exception: Exception) {
-			if (Sys.getEnv(TRACE_ENV) == '1') Node.process.stderr.write('apq-launch: code cache not saved: ${exception.message}\n');
+			traced('not saved: ${exception.message}');
 		}
 	}
 
@@ -335,6 +383,11 @@ typedef CachedScriptOptions = {
 			for (line in WARM_RUNS) [line[0], '--lang', 'haxe'].concat(line.slice(1).map(arg -> arg == FIXTURE ? fixture : arg))
 		];
 		warmNext(engine, binary, runs);
+	}
+
+	/** `message` on stderr when the call asks for the cache trace: written at once, since the exit hook has no later turn. */
+	private static function traced(message: String): Void {
+		if (Sys.getEnv(TRACE_ENV) == '1') Fs.writeSync(2, 'apq-launch: code cache $message\n');
 	}
 
 }

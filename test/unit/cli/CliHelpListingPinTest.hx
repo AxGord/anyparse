@@ -192,6 +192,7 @@ using StringTools;
 		'Global options:',
 		'  --lang <name>   Pick grammar plugin (default: the one the file extensions, or stdin, name)',
 		'  -h, --help      Show help',
+		'  --version       Print the version',
 		'  --verify        A --write that only edits files is typechecked too (one that creates or deletes one always is)',
 		'  --no-verify     A --write is never typechecked'
 	];

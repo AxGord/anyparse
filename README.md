@@ -143,7 +143,11 @@ binary archive. → [The grammar platform](docs/guide/grammar.md) · [Architectu
 
 ## Install
 
-Requires [Haxe](https://haxe.org) 4.3, Node.js and the `hxnodejs` haxelib.
+```sh
+npm install -g anyparse   # the prebuilt apq; needs only Node.js 18+, on macOS, Linux and Windows
+```
+
+Or build it from source. That requires [Haxe](https://haxe.org) 4.3, Node.js and the `hxnodejs` haxelib.
 
 ```sh
 git clone https://github.com/AxGord/anyparse

@@ -1,0 +1,12 @@
+# Every generated file of the npm package (package.json `files`), built by its `prepack` step; build from the repo root.
+# Unlike bin/apq-js.hxml it runs no shell and warms no cache, and a failed launcher build fails the whole of it: npm packs
+# without a word when a listed file is missing.
+bin/apq-js-common.hxml
+-D analyzer-optimize
+-js bin/apq.js
+--next
+bin/apq-launch-common.hxml
+-js bin/apq-launch.js
+--next
+bin/apq-npm-common.hxml
+-js bin/apq-npm.js

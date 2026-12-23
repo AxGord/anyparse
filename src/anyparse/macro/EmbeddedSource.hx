@@ -27,4 +27,15 @@ import haxe.macro.Expr.ExprOf;
 		return macro $v{sys.FileSystem.fullPath(resolved)};
 	}
 
+	/**
+	 * The content of `path` under the root of THIS library, the directory holding its `src`: resolved against the class path, a
+	 * `../<name>` finds the file of whichever library comes first there.
+	 */
+	public static macro function ownText(path: String): ExprOf<String> {
+		final own: String = Context.resolvePath('anyparse/macro/EmbeddedSource.hx');
+		final resolved: String = haxe.io.Path.join([haxe.io.Path.directory(own), '../../..', path]);
+		Context.registerModuleDependency(Context.getLocalModule(), resolved);
+		return macro $v{sys.io.File.getContent(resolved)};
+	}
+
 }

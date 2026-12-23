@@ -23,3 +23,4 @@ bin/hxcpp-portability/
 bin/.suite-timings.tsv
 __pycache__/
 bin/json-prof-cpp/
+anyparse-*.tgz

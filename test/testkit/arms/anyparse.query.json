@@ -18668,6 +18668,22 @@
 			"find": "RetiredEnv.refusal(RetiredEnv.ENGINE, Sys.getEnv)",
 			"replace": "null",
 			"note": "the engine process runs a command while a retired HXQ_ knob it reads is still set, so the knob is silently ignored"
+		},
+		{
+			"name": "M-VERSION-FROM-ANOTHER-LIBRARY",
+			"type": "anyparse.query.Cli",
+			"method": "version",
+			"find": "EmbeddedSource.ownText('haxelib.json')",
+			"replace": "EmbeddedSource.text('../haxelib.json')",
+			"note": "the version is read from the first haxelib.json beside a class path entry, which is the one of a library the build uses"
+		},
+		{
+			"name": "M-VERSION-FLAG-IS-NO-COMMAND",
+			"type": "anyparse.query.Cli",
+			"method": "entry",
+			"find": "if (args[0] != '--version') return run(args, true);",
+			"replace": "if (args[0] != '--no-such-flag') return run(args, true);",
+			"note": "apq --version is looked up as a command and refused as an unknown one"
 		}
 	]
 }

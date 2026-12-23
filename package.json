@@ -1,0 +1,29 @@
+{
+  "name": "anyparse",
+  "version": "0.0.1",
+  "description": "apq: structural search, lint, formatting and refactoring from the command line, on the anyparse grammar platform.",
+  "license": "MIT",
+  "author": "AxGord",
+  "homepage": "https://github.com/AxGord/anyparse#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AxGord/anyparse.git"
+  },
+  "bugs": "https://github.com/AxGord/anyparse/issues",
+  "keywords": ["haxe", "parser", "formatter", "linter", "refactoring", "ast", "cli"],
+  "bin": {
+    "apq": "bin/apq-npm.js"
+  },
+  "files": [
+    "bin/apq.js",
+    "bin/apq-launch.js",
+    "bin/apq-npm.js",
+    "tools/vendor/mermaid-11.17.2"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "prepack": "haxe bin/apq-npm.hxml"
+  }
+}
