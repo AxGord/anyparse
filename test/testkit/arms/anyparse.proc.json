@@ -388,6 +388,15 @@
 			"note": "Periodic stdout and stderr cannot keep an automatic branch alive without verdicts."
 		},
 		{
+			"name": "M-PROGRESS-MARK-AFTER-SPAWN",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "c.mark = mark;",
+			"replace": "try { c.mark = fs.statSync(j.progress).mtimeMs; } catch (err) {}",
+			"note": "the progress file is marked after the spawn, so a job that wrote it at once never counts as moved and its silence is never cut"
+		},
+		{
 			"name": "M-PENDING-FAIL-ORDINARY-LAUNCH",
 			"type": "anyparse.proc.PendingRuns",
 			"method": "await",

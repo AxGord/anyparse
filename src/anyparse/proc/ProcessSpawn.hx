@@ -190,7 +190,8 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * job names and kills what its group still runs at its exit (`orphan left running: …`), listing the
 	 * processes only when a signal 0 to the group says one is left. A job with `idle` is killed once neither its
 	 * streams nor the file `progress` names moved for that long, and answers a `failure` quoting
-	 * that file; with `awaitProgress` the silence counts only from the first change of that file. A `leased` job's
+	 * that file; with `awaitProgress` the silence counts only from the first change of that file. A change
+	 * is read against the file as it stood before the spawn, since a job may write it at once. A `leased` job's
 	 * `timeout` and its silence count from the moment the file `GRANT_ENV` names exists: a wait for the pool is queueing, never silence.
 	 */
 	private static inline final PARALLEL_DRIVER: String = "const cp = require('child_process');"
@@ -281,6 +282,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ ' env: j.env == null && grant == null ? undefined : Object.assign({}, process.env, j.env || {}, grant == null ? {} : { '
 		+ GRANT_ENV
 		+ ': grant }), detached: group };'
+		+ ' let mark; if ((j.timeout === '
+		+ IDLE_ONLY
+		+ ' || j.awaitProgress) && j.progress) try { mark = fs.statSync(j.progress).mtimeMs; } catch (err) {}'
 		+ " const c = j.tethered ? cp.spawn(process.execPath, ['-e', TETHER, '--', group ? '1' : '0', JSON.stringify(j.shell == null"
 		+ ' ? { cmd: prog, args: j.args } : { cmd: j.shell, args: [], shell: true })], opts)'
 		+ ' : j.shell == null ? cp.spawn(prog, j.args, opts) : cp.spawn(j.shell, Object.assign({ shell: true }, opts));'
@@ -297,7 +301,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ ' c.streamActivity = j.timeout !== '
 		+ IDLE_ONLY
 		+ ';'
-		+ ' if ((!c.streamActivity || j.awaitProgress) && j.progress) try { c.mark = fs.statSync(j.progress).mtimeMs; } catch (err) {}'
+		+ ' c.mark = mark;'
 		+ " c.beat = Date.now(); c.stdout.on('data', d => { if (c.streamActivity) c.beat = Date.now(); size += d.length;"
 		+ ' if (size > max) { over = true; kill(c); } else o.push(d); });'
 		+ " c.stderr.on('data', d => { if (c.streamActivity) c.beat = Date.now(); e.push(d); });"
