@@ -433,6 +433,13 @@
 			"note": "a probe kit no longer compares exit statuses, so an engine that starts refusing an invocation with the same streams and no write reads as matching its recording"
 		},
 		{
+			"name": "M-PROBE-RUN-DIRECTORY-UNMASKED",
+			"type": "dev.Probe",
+			"method": "normalize",
+			"force": "masked(text, dir, FIXTURE_MARK)",
+			"note": "a kit answer keeps the path of the run's own directory, whose name is new on every run"
+		},
+		{
 			"name": "M-PROBE-KNOWN-DEFECT-COUNTED",
 			"type": "dev.Probe",
 			"method": "judge",
@@ -1370,6 +1377,13 @@
 			"method": "nodeFlags",
 			"force": "['--max-semi-space-size=64']",
 			"note": "the batch process runs node with a constant instead of the flags bin/apq carries, so a changed shim flag leaves parity and probe on the old one"
+		},
+		{
+			"name": "M-PARITY-PROBE-STAGES-IN-THE-TEMP-ROOT",
+			"type": "dev.Parity",
+			"method": "staging",
+			"force": "command",
+			"note": "a run leaves `apq probe` its default slot, so a kit row's answer names the temp root and the pid of the machine that recorded it and deviates on every other"
 		},
 		{
 			"name": "M-LINT-NEW-BASE-BLIND",

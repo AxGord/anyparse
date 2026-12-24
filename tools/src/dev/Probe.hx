@@ -116,6 +116,9 @@ typedef KitsReport = {
 	/** What stands in a recorded stream or file for the directory the invocation ran in, which differs on every run. */
 	public static final FIXTURE_MARK: String = '<fixture>';
 
+	/** What stands there for the directory that holds every invocation's, where `Parity.side` has `apq probe` stage its source. */
+	public static final RUN_MARK: String = '<run>';
+
 	/** How long one haxe compile may run before it is killed and answers a failure. */
 	private static inline final COMPILE_TIMEOUT_MS: Int = 120000;
 
@@ -306,16 +309,11 @@ typedef KitsReport = {
 	}
 
 	/**
-	 * `text` with every spelling of the run's directory `dir` replaced by
-	 * `FIXTURE_MARK`, and the pid `probe` stages its source under by `N`.
+	 * `text` with every spelling of the invocation's directory `dir` replaced by `FIXTURE_MARK`, and of the run's directory that
+	 * holds it by `RUN_MARK`: what stands under the machine's temp root is spelled the same on every machine.
 	 */
 	public static function normalize(text: String, dir: String): String {
-		final real: String = FileSystem.exists(dir) ? FileSystem.fullPath(dir) : dir;
-		final spellings: Array<String> = real == dir ? [dir] : [real, dir];
-		spellings.sort((a, b) -> Compare.compareInt(b.length, a.length));
-		var result: String = text;
-		for (spelling in spellings) result = result.replace(spelling, FIXTURE_MARK);
-		return ~/anyparse-last-probe\.[0-9]+\./g.replace(result, 'anyparse-last-probe.N.');
+		return masked(masked(text, dir, FIXTURE_MARK), Path.directory(dir), RUN_MARK);
 	}
 
 	public static function digest(text: String): String {
@@ -398,7 +396,7 @@ typedef KitsReport = {
 
 	/**
 	 * The invocations of `kit` whose one-process answer (`apq --batch`) differs from the answer of a process of their own — exit
-	 * status, either stream with the fixture path and the probe pid normalized, or a written file — each as a `DIFF` line and its
+	 * status, either stream with the invocation's and the run's directory masked, or a written file — each as a `DIFF` line and its
 	 * differences; empty when all agree. A difference is a process-scoped state one call leaked into the next.
 	 */
 	public static function processParity(shimTree: String, engine: String, kit: Kit, threads: Int): Array<String> {
@@ -549,6 +547,16 @@ typedef KitsReport = {
 			failure: outcome.failure,
 			files: outcome.files
 		} ];
+	}
+
+	/** `text` with `dir`, as it is given and with its links resolved, replaced by `mark`. */
+	private static function masked(text: String, dir: String, mark: String): String {
+		final real: String = FileSystem.exists(dir) ? FileSystem.fullPath(dir) : dir;
+		final spellings: Array<String> = real == dir ? [dir] : [real, dir];
+		spellings.sort((a, b) -> Compare.compareInt(b.length, a.length));
+		var result: String = text;
+		for (spelling in spellings) result = result.replace(spelling, mark);
+		return result;
 	}
 
 }

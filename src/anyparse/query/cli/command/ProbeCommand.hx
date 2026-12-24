@@ -12,14 +12,14 @@ import anyparse.query.ExitCode.*;
  */
 @:nullSafety(Strict) final class ProbeCommand implements CliCommand implements StdinDocument {
 
+	/** Env var naming the staging path outright, overriding the resolved one. */
+	public static final STAGE_PROBE_ENV: String = 'APQ_PROBE_PATH';
+
 	/**
 	 * Basename stem of the probe scratch slot. The temp root and this
 	 * process's own id complete it — see `stageProbePath`.
 	 */
 	private static final STAGE_PROBE_STEM: String = 'anyparse-last-probe';
-
-	/** Env var naming the staging path outright, overriding the resolved one. */
-	private static final STAGE_PROBE_ENV: String = 'APQ_PROBE_PATH';
 
 	public function new() {}
 

@@ -9,7 +9,7 @@ import haxe.io.Path;
 import sys.io.File;
 
 /**
- * `dev.Probe`: what deviates between a recorded answer and a new one, the run directory and the staged-probe pid normalized out
+ * `dev.Probe`: what deviates between a recorded answer and a new one, the invocation's and the run's directory masked out
  * of a stream, and a tiny kit recorded on one stand-in engine that holds on it and deviates on another.
  */
 @:nullSafety(Strict) final class ProbeTest extends Test {
@@ -97,10 +97,12 @@ import sys.io.File;
 		});
 	}
 
-	public function testTheRunDirectoryAndTheProbePidAreNormalized(): Void {
+	@:pin('control')
+	@:killer('M-PROBE-RUN-DIRECTORY-UNMASKED')
+	public function testTheInvocationsDirectoryAndTheRunsAroundItAreMasked(): Void {
 		Assert.equals(
-			'<fixture>/a.hx and /t/anyparse-last-probe.N.hx',
-			Probe.normalize('/no/such/run/a.hx and /t/anyparse-last-probe.4242.hx', '/no/such/run')
+			'<fixture>/a.hx and <run>/probe-source.hx',
+			Probe.normalize('/no/such/run/0/a.hx and /no/such/run/probe-source.hx', '/no/such/run/0')
 		);
 	}
 

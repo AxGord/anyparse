@@ -10,6 +10,7 @@ import anyparse.query.cli.BatchAnswersParser;
 import anyparse.query.cli.BatchCalls;
 import anyparse.query.cli.BatchCallsWriter;
 import anyparse.query.cli.BatchRun;
+import anyparse.query.cli.command.ProbeCommand;
 import devkit.Args;
 import devkit.Command;
 import devkit.Pool;
@@ -96,6 +97,9 @@ typedef Comparison = {
 
 	private static final GIT_DIR: String = '.git';
 	private static final FIXTURE_DATE: String = '2020-01-01T00:00:00Z';
+
+	/** The file of a run's directory `apq probe` stages its source in, beside the fixtures: no invocation has written it. */
+	private static final STAGED_PROBE: String = 'probe-source.hx';
 
 	/** The engine argv a shim invocation `argv` runs: `bin/apq` passes everything after its own name on unchanged. */
 	public static inline function engineArgv(argv: Array<String>): Array<String> {
@@ -239,7 +243,7 @@ typedef Comparison = {
 			batched(shimTree, engine, invocations, dirs, work, threads);
 		} else {
 			final commands: Array<Command> = [ for (i => invocation in invocations) {
-				final command: Command = shim(shimTree, engine, invocation.argv).at(dirs[i]).timeout(TIMEOUT_MS);
+				final command: Command = staging(shim(shimTree, engine, invocation.argv), work).at(dirs[i]).timeout(TIMEOUT_MS);
 				final stdin: Null<String> = invocation.stdin;
 				stdin == null ? command : command.input(stdin);
 			} ];
@@ -389,10 +393,10 @@ typedef Comparison = {
 			};
 			final callsFile: String = work.file('batch-$s.json');
 			File.saveContent(callsFile, BatchCallsWriter.write(calls, JsonFormat.instance.compactWriteOptions));
-			Command.of(['node'].concat(nodeFlags(shimTree)).concat([engine, BatchRun.FLAG, callsFile, work.file('batch-$s-answers.json')]))
-				.env('APQ_BIN', engine)
-				.at(work.file(''))
-				.timeout(TIMEOUT_MS * share.length);
+			final command: Command = Command.of(
+				['node'].concat(nodeFlags(shimTree)).concat([engine, BatchRun.FLAG, callsFile, work.file('batch-$s-answers.json')])
+			);
+			staging(command, work).env('APQ_BIN', engine).at(work.file('')).timeout(TIMEOUT_MS * share.length);
 		} ];
 		final results: Array<Result> = [];
 		for (s => run in Pool.of(threads).run(commands)) {
@@ -452,6 +456,11 @@ typedef Comparison = {
 			.env('GIT_AUTHOR_DATE', FIXTURE_DATE)
 			.env('GIT_COMMITTER_DATE', FIXTURE_DATE)
 			.check();
+	}
+
+	/** `command` with `apq probe` told to stage its source in `work`: the answer then names no temp root and no pid of the machine. */
+	private static function staging(command: Command, work: TempDir): Command {
+		return command.env(ProbeCommand.STAGE_PROBE_ENV, work.file(STAGED_PROBE));
 	}
 
 }
