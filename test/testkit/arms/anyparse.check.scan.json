@@ -416,21 +416,6 @@
 			"note": "an unqualified call to the file's own macro or overloaded member is typed by its written return"
 		},
 		{
-			"name": "M-SWITCH-BARE-BODY-VERBATIM",
-			"type": "anyparse.check.scan.SwitchChain",
-			"method": "terminatedBody",
-			"force": "spanText(source, span)",
-			"note": "a case body is taken verbatim, so a branch whose `;` was elided before `else` arrives bare"
-		},
-		{
-			"name": "M-SWITCH-TERMINATED-BODY-DOUBLED",
-			"type": "anyparse.check.scan.SwitchChain",
-			"method": "terminatedBody",
-			"find": "seams.selfTerminatingEndings.exists(ending -> text.endsWith(ending))",
-			"replace": "false",
-			"note": "the terminator is appended even after a body that already ends in `;` or `}`"
-		},
-		{
 			"name": "M-NULLFLOW-VALUE-FACT-BLIND",
 			"type": "anyparse.check.scan.NullFlow",
 			"method": "indexFact",
@@ -2020,6 +2005,30 @@
 			"find": "from -> getters[from] == true || setters[from] == true",
 			"replace": "from -> setters[from] == true",
 			"note": "the field proof forgets the read accessor, so a (get, default) property reads as a plain field and the guard that ran get_x is deleted"
+		},
+		{
+			"name": "M-PREFER-SWITCH-FIX-SPELLED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "editsOf",
+			"find": "? built(scanned, source, plugin.constructs())?.text",
+			"replace": "? render(scanned, source, ';', seams)",
+			"note": "the switch statement is spelled by the rule instead of built by the grammar, so a grammar with no constructs gets an edit too"
+		},
+		{
+			"name": "M-PREFER-SWITCH-EXPRESSION-AS-STATEMENT",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "editsOf",
+			"find": "final text: Null<String> = terminator == null",
+			"replace": "final text: Null<String> = true",
+			"note": "a switch expression is built as a switch statement too, so a grammar with no constructs loses its fix"
+		},
+		{
+			"name": "M-SWITCH-REFUSED-ELSE-DROPPED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "built",
+			"find": "subject == null || (elseBody != null && otherwise == null) ? null",
+			"replace": "subject == null ? null",
+			"note": "an else body the grammar refuses to copy becomes an empty wildcard, so the fix deletes it"
 		}
 	]
 }

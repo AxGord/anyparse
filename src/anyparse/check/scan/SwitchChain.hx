@@ -4,6 +4,7 @@ import anyparse.check.common.control.BranchChain;
 import anyparse.check.scan.CaseValueKey.CaseValueSeams;
 import anyparse.query.BoolExprShape;
 import anyparse.query.CondRegionScan;
+import anyparse.query.Constructs;
 import anyparse.query.IndexScope;
 import anyparse.query.MemberKinds;
 import anyparse.query.MemberLookup.MemberDeclaration;
@@ -14,10 +15,10 @@ import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeResolver;
 
-/** One rung of a scanned chain: the `case`-pattern text per discriminant position, and the branch body's source range. */
+/** One rung of a scanned chain: the `case`-pattern's source range per discriminant position, and the branch body's. */
 private typedef ChainRung = {
 
-	final patterns: Array<String>;
+	final patterns: Array<Span>;
 
 	/** The value key of each pattern, parallel to `patterns` (null = unknown). */
 	final values: Array<Null<String>>;
@@ -27,12 +28,12 @@ private typedef ChainRung = {
 };
 
 /**
- * A scanned chain ready to render: the discriminant source texts (one entry = a plain
+ * A scanned chain ready to render: the discriminant source ranges (one entry = a plain
  * subject, several = a tuple), the rungs in source order, and the trailing else-slot's body
- * range, which is rendered as `case _` — null for an else-less chain, which `render` closes with
+ * range, which is rendered as `case _` — null for an else-less chain, which closes with
  * an EMPTY `case _:` (gate 7).
  */
-private typedef ChainScan = { final discTexts: Array<String>; final rungs: Array<ChainRung>; final elseBody: Null<Span>; };
+private typedef ChainScan = { final discs: Array<Span>; final rungs: Array<ChainRung>; final elseBody: Null<Span>; };
 
 /**
  * The statement lists an else-less chain may stand in and still close with an empty `case _:`:
@@ -71,10 +72,9 @@ typedef ChainScope = {
 
 /**
  * The per-rule configuration a switch chain is scanned and rendered against, resolved once
- * per run by `SwitchChain.seamsOf`. The first two fields are the CALLER's policy:
+ * per run by `SwitchChain.seamsOf`. Two fields are the CALLER's policy:
  * `chainKinds` (the statement rule passes `ifStatementKinds`, the expression rule `ternaryKind`
- * plus `ifExpressionKinds`), `bodyTerminator` (appended after each rendered branch body) and
- * `selfTerminatingEndings` (the endings that make that append unnecessary). The
+ * plus `ifExpressionKinds`) and `bodyTerminator`. The
  * rest are `RefShape` seams, each degrading on its own when the grammar leaves it unset.
  */
 typedef ChainSeams = {
@@ -87,14 +87,12 @@ typedef ChainSeams = {
 	final shape: RefShape;
 
 	final chainKinds: Array<String>;
-	final bodyTerminator: String;
 
 	/**
-	 * Trailing texts that mean a rendered body already terminates itself, so
-	 * `bodyTerminator` is not appended — empty for the expression rule, whose bodies are bare
-	 * values.
+	 * What `render` appends after each branch value of a switch EXPRESSION, or null when the chain becomes a switch
+	 * STATEMENT, which the grammar's `Constructs.matching` builds whole.
 	 */
-	final selfTerminatingEndings: Array<String>;
+	final bodyTerminator: Null<String>;
 
 	final eqKind: String;
 	final litKinds: Array<String>;
@@ -130,12 +128,12 @@ typedef ChainSeams = {
 };
 
 /**
- * One equality of a rung condition, split into the constant text a `case` pattern is
+ * One equality of a rung condition, split into the source range of the constant a `case` pattern is
  * written from and the discriminant it tests.
  */
 private typedef EqPair = {
 
-	final pattern: String;
+	final pattern: Span;
 	final disc: QueryNode;
 
 	/** The pattern's `CaseValueKey`, or null when its value is not provably known — gate 9 then refuses the chain. */
@@ -146,10 +144,10 @@ private typedef EqPair = {
 
 };
 
-/** A pattern-valid operand: its verbatim `case`-pattern source and its `CaseValueKey` (null = unknown). */
+/** A pattern-valid operand: the source range of its `case` pattern and its `CaseValueKey` (null = unknown). */
 private typedef CasePattern = {
 
-	final text: String;
+	final span: Span;
 	final value: Null<String>;
 
 	/** Whether the pattern's own type leaves the language's `==` selected (`selectsBuiltinEq`). */
@@ -161,8 +159,8 @@ private typedef CasePattern = {
  * The shared scanner / renderer behind BOTH switch checks: `prefer-switch` (an `if` /
  * `else if` chain in STATEMENT position) and `prefer-switch-expression` (a ternary /
  * if-expression chain in VALUE position). The two rules differ only in which node kinds
- * head a chain, which parents may host the result, and whether a rendered branch body needs
- * a terminator — the first and third are `ChainSeams` fields the rule supplies, the host
+ * head a chain, which parents may host the result, and whether the result is a statement the
+ * grammar builds or an expression — the first and third are `ChainSeams` fields the rule supplies, the host
  * gate a predicate it passes in. Everything else (what a rung's condition may look like,
  * which constants are valid `case` patterns, how the discriminants must line up, how the
  * switch is spelled, and the whole of each rule's `run` / `fix` body) is one body of rules
@@ -304,17 +302,14 @@ private typedef CasePattern = {
  *
  * ## Rendering
  *
- * With one discriminant: `switch (D) { case P: BODY … case _: ELSE }` — byte-identical to
- * what `prefer-switch` emitted before this module existed. With several:
- * `switch [D1, D2] { case [P1, P2]: … }`, written with `tuplePatternDelimiters` and NO
+ * With one discriminant: `switch (D) { case P: BODY … case _: ELSE }`. With several:
+ * `switch [D1, D2] { case [P1, P2]: … }`, with NO
  * outer parentheses (a parenthesised tuple subject would draw a `redundant-parens` finding
  * on the result). The `case _` line is unconditional — the else-slot's body, or nothing for an else-less
- * chain (gate 7). `seams.bodyTerminator` (`;` for both rules) is appended after each
- * branch body unless it already ends with one of `seams.selfTerminatingEndings` — `;` or `}` for the
- * statement rule, whose bodies mostly carry their own terminator but lose it before an `else` (`if (c) a
- * else b;`), and nothing for the expression rule, whose bodies are bare expressions. Bodies and patterns are
- * taken VERBATIM from the source; the emitted text is tabs and newlines only, and the
- * canonical pipeline reformats it.
+ * chain (gate 7). The STATEMENT rule's switch is the grammar's own (`Constructs.matching`), its subject,
+ * patterns and bodies copied from the source; a grammar that builds none leaves the chain report-only. The
+ * EXPRESSION rule's is still written here, `seams.bodyTerminator` after each branch value. The canonical
+ * pipeline reformats either.
  *
  * ## Two documented behaviour deltas, both deliberate
  *
@@ -346,8 +341,8 @@ private typedef CasePattern = {
 @:nullSafety(Strict) final class SwitchChain {
 
 	/**
-	 * Resolve the configuration both switch checks scan and render against: the caller's `chainKinds`,
-	 * `bodyTerminator` and `selfTerminatingEndings`, and the `RefShape` seams. Null when a REQUIRED seam
+	 * Resolve the configuration both switch checks scan and render against: the caller's `chainKinds`
+	 * and `bodyTerminator`, and the `RefShape` seams. Null when a REQUIRED seam
 	 * is unset — no `eqKind` (without `==` nothing maps to a `case` pattern) or no
 	 * `caseLiteralKinds`. An empty `chainKinds` heads no chain, so such seams serve
 	 * `caseEquality` alone. The optional seams degrade individually: no
@@ -358,8 +353,7 @@ private typedef CasePattern = {
 	 * rather than per rung — gate 5 tests it on every discriminant of every rung.
 	 */
 	public static function seamsOf(
-		plugin: GrammarPlugin, chainKinds: Array<String>, bodyTerminator: String, selfTerminatingEndings: Array<String>,
-		closesElseless: Bool = false
+		plugin: GrammarPlugin, chainKinds: Array<String>, bodyTerminator: Null<String>, closesElseless: Bool = false
 	): Null<ChainSeams> {
 		final shape: RefShape = plugin.refShape();
 		final eqKind: Null<String> = shape.eqKind;
@@ -368,7 +362,6 @@ private typedef CasePattern = {
 			shape: shape,
 			chainKinds: chainKinds,
 			bodyTerminator: bodyTerminator,
-			selfTerminatingEndings: selfTerminatingEndings,
 			eqKind: eqKind,
 			litKinds: litKinds,
 			fieldKinds: shape.fieldDeclKinds ?? [],
@@ -407,7 +400,7 @@ private typedef CasePattern = {
 				final span: Null<Span> = head.span;
 				final scanned: Null<ChainScan> = span == null ? null : scan(source, head, elseless, seams, scope);
 				if (span == null || scanned == null) return;
-				final subject: Null<String> = subjectText(scanned, seams);
+				final subject: Null<String> = subjectText(scanned, source, seams);
 				if (subject == null) return;
 				out.push({
 					file: file,
@@ -452,7 +445,10 @@ private typedef CasePattern = {
 			if (span == null || !flagged.contains(span.from) || carriesComment(comments, span.from, span.to)) return;
 			final scanned: Null<ChainScan> = scan(source, head, elseless, seams, scope);
 			if (scanned == null) return;
-			final text: Null<String> = render(scanned, source, seams);
+			final terminator: Null<String> = seams.bodyTerminator;
+			final text: Null<String> = terminator == null
+				? built(scanned, source, plugin.constructs())?.text
+				: render(scanned, source, terminator, seams);
 			if (text != null) edits.push({ span: span, text: text });
 		});
 		return edits;
@@ -478,7 +474,7 @@ private typedef CasePattern = {
 	public static function claims(source: String, head: QueryNode, seams: ChainSeams, scope: ChainScope): Bool {
 		// No caller hands the head's siblings in, so an else-less chain is never claimed: the narrower answer.
 		final scanned: Null<ChainScan> = scan(source, head, false, seams, scope);
-		return scanned != null && subjectText(scanned, seams) != null;
+		return scanned != null && subjectText(scanned, source, seams) != null;
 	}
 
 	/**
@@ -566,8 +562,8 @@ private typedef CasePattern = {
 	 * none. Both checks build their violation message from it, so the message names the
 	 * same subject the fix would emit.
 	 */
-	private static inline function subjectText(scan: ChainScan, seams: ChainSeams): Null<String> {
-		return groupText(scan.discTexts, seams);
+	private static inline function subjectText(scan: ChainScan, source: String, seams: ChainSeams): Null<String> {
+		return groupText(scan.discs, source, seams);
 	}
 
 	/** The trimmed source text of `span`. */
@@ -584,7 +580,7 @@ private typedef CasePattern = {
 	 */
 	private static function scan(source: String, head: QueryNode, elseless: Bool, seams: ChainSeams, scope: ChainScope): Null<ChainScan> {
 		var discs: Null<Array<QueryNode>> = null;
-		var discTexts: Null<Array<String>> = null;
+		var discSpans: Null<Array<Span>> = null;
 		final rungs: Array<ChainRung> = [];
 		var elseBody: Null<Span> = null;
 		var cur: QueryNode = head;
@@ -606,10 +602,10 @@ private typedef CasePattern = {
 			final bodySpan: Span = nullableBody;
 			final known: Null<Array<QueryNode>> = discs;
 			if (known == null) {
-				final texts: Null<Array<String>> = discriminantTexts(pairs, source);
-				if (texts == null) return null;
+				final spans: Null<Array<Span>> = discriminantSpans(pairs);
+				if (spans == null) return null;
 				discs = pairs.map(p -> p.disc);
-				discTexts = texts;
+				discSpans = spans;
 			} else if (!sameDiscriminants(known, pairs, source)) {
 				return null;
 			}
@@ -624,46 +620,33 @@ private typedef CasePattern = {
 			if (elseBody == null) return null;
 			break;
 		}
-		return completeScan(discTexts, rungs, elseBody, elseless);
+		return completeScan(discSpans, rungs, elseBody, elseless);
 	}
 
 	/**
-	 * The switch source for `scan`, with `seams.bodyTerminator` appended after each branch
-	 * body and a trailing `case _` — unconditional, its body the else-slot's or nothing for an
+	 * The switch EXPRESSION source for `scan`, with `terminator` appended after each branch
+	 * value and a trailing `case _` — unconditional, its body the else-slot's or nothing for an
 	 * else-less chain (gate 7). Null only for a multi-discriminant scan with no
 	 * `tuplePatternDelimiters` — unreachable by construction (`scan` refuses that chain), kept
 	 * as a skip rather than a throw so a grammar seam gap can never fail a lint run.
 	 */
-	private static function render(scan: ChainScan, source: String, seams: ChainSeams): Null<String> {
-		final subject: Null<String> = subjectText(scan, seams);
+	private static function render(scan: ChainScan, source: String, terminator: String, seams: ChainSeams): Null<String> {
+		final subject: Null<String> = subjectText(scan, source, seams);
 		if (subject == null) return null;
 		// A lone discriminant is parenthesised (`switch (x)`); a tuple carries its own
 		// delimiters and adding parens would only draw a `redundant-parens` finding.
-		final head: String = scan.discTexts.length == 1 ? '($subject)' : subject;
+		final head: String = scan.discs.length == 1 ? '($subject)' : subject;
 		final lines: Array<String> = ['switch $head {'];
 		for (rung in scan.rungs) {
-			final pattern: Null<String> = groupText(rung.patterns, seams);
+			final pattern: Null<String> = groupText(rung.patterns, source, seams);
 			if (pattern == null) return null;
-			lines.push('\tcase $pattern: ${terminatedBody(source, rung.body, seams)}');
+			lines.push('\tcase $pattern: ${spanText(source, rung.body)}$terminator');
 		}
 		// An else-less chain does nothing when no rung matches, and neither does an EMPTY wildcard arm.
 		final elseBody: Null<Span> = scan.elseBody;
-		lines.push(elseBody == null ? '\tcase _:' : '\tcase _: ${terminatedBody(source, elseBody, seams)}');
+		lines.push(elseBody == null ? '\tcase _:' : '\tcase _: ${spanText(source, elseBody)}$terminator');
 		lines.push('}');
 		return lines.join('\n');
-	}
-
-	/**
-	 * The branch body at `span` as a `case` body: its trimmed source followed by
-	 * `seams.bodyTerminator`, unless the body already ends with one of
-	 * `seams.selfTerminatingEndings`. A statement-position branch body does not always carry its
-	 * own terminator: in `if (c) a else b;` the `;` before `else` is elided and the one after `b`
-	 * belongs to the whole chain, so `a` arrives bare and a `case` body built from it verbatim
-	 * would not compile.
-	 */
-	private static function terminatedBody(source: String, span: Span, seams: ChainSeams): String {
-		final text: String = spanText(source, span);
-		return seams.selfTerminatingEndings.exists(ending -> text.endsWith(ending)) ? text : '$text${seams.bodyTerminator}';
 	}
 
 	/**
@@ -686,13 +669,15 @@ private typedef CasePattern = {
 	 * on a chain the caller did not let close with an empty wildcard (`elseless`, gate 7).
 	 */
 	private static function completeScan(
-		discTexts: Null<Array<String>>, rungs: Array<ChainRung>, elseBody: Null<Span>, elseless: Bool
+		discs: Null<Array<Span>>, rungs: Array<ChainRung>, elseBody: Null<Span>, elseless: Bool
 	): Null<ChainScan> {
-		return discTexts == null || rungs.length < 2 || (elseBody == null && !elseless) || !distinctValues(rungs)
-			? null : { discTexts: discTexts, rungs: rungs, elseBody: elseBody };
+		return discs == null || rungs.length < 2 || (elseBody == null && !elseless) || !distinctValues(rungs)
+			? null : { discs: discs, rungs: rungs, elseBody: elseBody };
 	}
 
-	private static function groupText(parts: Array<String>, seams: ChainSeams): Null<String> {
+	/** The parts at `spans` as one operand — a lone one verbatim, several as the delimited tuple; null when the grammar spells none. */
+	private static function groupText(spans: Array<Span>, source: String, seams: ChainSeams): Null<String> {
+		final parts: Array<String> = spans.map(spanText.bind(source));
 		if (parts.length == 1) return parts[0];
 		final tuple: Null<{ open: String, close: String }> = seams.tuple;
 		return tuple == null ? null : '${tuple.open}${parts.join(', ')}${tuple.close}';
@@ -715,15 +700,15 @@ private typedef CasePattern = {
 		return seams.callKind == null || pairs.exists(p -> seams.mutationKinds.exists(k -> MemberKinds.subtreeContainsKind(p.disc, k)));
 	}
 
-	/** The verbatim source of each discriminant of `pairs`, or null when one lacks a coordinate. */
-	private static function discriminantTexts(pairs: Array<EqPair>, source: String): Null<Array<String>> {
-		final texts: Array<String> = [];
+	/** The source range of each discriminant of `pairs`, or null when one lacks a coordinate. */
+	private static function discriminantSpans(pairs: Array<EqPair>): Null<Array<Span>> {
+		final spans: Array<Span> = [];
 		for (p in pairs) {
 			final sp: Null<Span> = p.disc.span;
 			if (sp == null) return null;
-			texts.push(spanText(source, sp));
+			spans.push(sp);
 		}
-		return texts;
+		return spans;
 	}
 
 	/** Whether `pairs` tests exactly the `known` discriminants, positionally — the uniform-tuple gate. */
@@ -773,7 +758,7 @@ private typedef CasePattern = {
 	}
 
 	/**
-	 * `node` read as `D == C` (either operand order): the constant's `case`-pattern text
+	 * `node` read as `D == C` (either operand order): the constant's `case`-pattern range
 	 * paired with the discriminant node, or null when `node` is not an equality or its
 	 * operands are both / neither pattern-valid constants.
 	 */
@@ -785,14 +770,14 @@ private typedef CasePattern = {
 		final bPattern: Null<CasePattern> = patternOf(b, seams, scope, source);
 		return if (aPattern != null && bPattern == null)
 			{
-				pattern: aPattern.text,
+				pattern: aPattern.span,
 				value: aPattern.value,
 				disc: b,
 				patternBuiltin: aPattern.builtinEq
 			}
 		else if (bPattern != null && aPattern == null)
 			{
-				pattern: bPattern.text,
+				pattern: bPattern.span,
 				value: bPattern.value,
 				disc: a,
 				patternBuiltin: bPattern.builtinEq
@@ -803,7 +788,7 @@ private typedef CasePattern = {
 
 	/**
 	 * `node` as a `case` pattern when it is a pattern-valid constant (gate 6 of the type doc): its
-	 * verbatim source and its `CaseValueKey` (gate 9), else null. A constant MEMBER's value is read off
+	 * source range and its `CaseValueKey` (gate 9), else null. A constant MEMBER's value is read off
 	 * every declaration the index resolves it to, and is known only when they all agree.
 	 */
 	private static function patternOf(node: QueryNode, seams: ChainSeams, scope: ChainScope, source: String): Null<CasePattern> {
@@ -811,12 +796,12 @@ private typedef CasePattern = {
 		if (span == null) return null;
 		final text: String = spanText(source, span);
 		if (seams.stringFold?.literalOf(node, source) != null || seams.litKinds.contains(node.kind))
-			return { text: text, value: CaseValueKey.of(node.kind, text, seams.values), builtinEq: true };
+			return { span: span, value: CaseValueKey.of(node.kind, text, seams.values), builtinEq: true };
 		final decls: Null<Array<MemberDeclaration>> = constantReferenceDecls(node, seams, scope)
 			?? bareConstantDecls(node, span, seams, scope);
 		return decls == null
 			? null
-			: { text: text, value: agreedValue(decls, seams), builtinEq: decls.foreach(d -> selectsBuiltinEq(d, seams)) };
+			: { span: span, value: agreedValue(decls, seams), builtinEq: decls.foreach(d -> selectsBuiltinEq(d, seams)) };
 	}
 
 	/**
@@ -967,6 +952,45 @@ private typedef CasePattern = {
 	private static function elselessHostsOf(plugin: GrammarPlugin): ElselessHosts {
 		final body: Null<String> = plugin.refShape().blockBodyKind;
 		return { anywhere: body == null ? [] : [body], beforeAnother: plugin.controlFlowSupport()?.blockKinds() ?? [] };
+	}
+
+	/**
+	 * The switch STATEMENT for `scan`, built by the grammar of the discriminants, patterns and bodies copied from the source,
+	 * its wildcard running the else-slot's body or nothing for an else-less chain (gate 7). Null when the grammar builds no
+	 * such construct or refuses a part.
+	 */
+	private static function built(scan: ChainScan, source: String, constructs: Null<Constructs>): Null<Built> {
+		if (constructs == null) return null;
+		final build: Constructs = constructs;
+		final subject: Null<Built> = groupBuilt(scan.discs, source, build);
+		final arms: Array<MatchArm> = [];
+		for (rung in scan.rungs) {
+			final pattern: Null<Built> = groupBuilt(rung.patterns, source, build);
+			final part: Null<Built> = copied(rung.body, source, Statements, build);
+			if (pattern == null || part == null) return null;
+			final body: Built = part;
+			arms.push({ patterns: [pattern], body: body });
+		}
+		final elseBody: Null<Span> = scan.elseBody;
+		final otherwise: Null<Built> = elseBody == null ? null : copied(elseBody, source, Statements, build);
+		return subject == null || (elseBody != null && otherwise == null) ? null : build.matching(subject, arms, otherwise);
+	}
+
+	/** The expressions at `spans` as one operand — a lone one as it stands, several as a tuple. */
+	private static function groupBuilt(spans: Array<Span>, source: String, build: Constructs): Null<Built> {
+		final parts: Array<Built> = [];
+		for (span in spans) {
+			final part: Null<Built> = copied(span, source, Expression, build);
+			if (part == null) return null;
+			parts.push(part);
+		}
+		return parts.length == 1 ? parts[0] : build.arrayOf(parts);
+	}
+
+	/** The trimmed fragment at `span` as a construct of `kind`: a node's own span may reach over the layout after it. */
+	private static function copied(span: Span, source: String, kind: ConstructKind, build: Constructs): Null<Built> {
+		final text: String = spanText(source, span);
+		return build.copied(text, new Span(0, text.length), kind);
 	}
 
 }

@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.grammar.haxe.query. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"member": "caseBodyOf",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "1b474c9e8657befa6f2e56ab33abb661",
+			"reason": "a copied run is never blank and one of comments alone keeps them in the block tail the pattern refuses, so no empty list reaches it"
+		}
+	]
+}

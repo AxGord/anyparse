@@ -133,7 +133,7 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
 		final kinds: Array<String> = (shape.ifExpressionKinds ?? []).copy();
 		final ternary: Null<String> = shape.ternaryKind;
 		if (ternary != null && !kinds.contains(ternary)) kinds.push(ternary);
-		final seams: Null<ChainSeams> = SwitchChain.seamsOf(plugin, kinds, BODY_TERMINATOR, []);
+		final seams: Null<ChainSeams> = SwitchChain.seamsOf(plugin, kinds, BODY_TERMINATOR);
 		return seams == null ? null : { seams: seams, hosts: hostKinds };
 	}
 

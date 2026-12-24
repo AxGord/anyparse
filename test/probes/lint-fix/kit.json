@@ -4334,6 +4334,105 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "prefer-switch-spliced-body-terminator",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "a branch body opened by an unbalanced #if (CondSpliceStmt) and copied from before an else: the case body must end in `;`. Base 891c82845 writes `case 1: #if js @:privateAccess #end g();` and the result compiles; tip f7fbe8c2d writes it without the `;`, and haxe says `Missing ;`.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tf(1);\n\t\tf(2);\n\t}\n\n\tstatic function f(x:Int):Void {\n\t\tif (x == 1)\n\t\t\t#if js @:privateAccess #end g()\n\t\telse if (x == 2)\n\t\t\th();\n\t}\n\n\tstatic function g():Void {}\n\n\tstatic function h():Void {}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5786f7c1541fd7ad",
+				"files": "f6d90706e406bcf3",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-bare-value-region-terminator",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "an assignment of a region of bare values copied from before an else needs its `;` after `#end`. Base 891c82845 writes `case 1: z = #if js 1 #else 2 #end;` and it compiles; tip 95bb5e0c3 drops the `;`, and haxe says `Missing ;`.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tf(1);\n\t}\n\n\tstatic function f(x:Int):Void {\n\t\tvar z = 0;\n\t\tif (x == 1)\n\t\t\tz = #if js 1 #else 2 #end\n\t\telse if (x == 2)\n\t\t\tz = 3;\n\t\telse\n\t\t\tz = 4;\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5786f7c1541fd7ad",
+				"files": "093240dcd88bde33",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-mixed-value-region-declined",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "one branch of the region ends in `;`, the other is bare: no place for one terminator suits both. Base 891c82845 declines the fix; tip 95bb5e0c3 writes `case 1: z = #if js 1; #else 2 #end`, which lacks a `;` where js is unset.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tf(1);\n\t}\n\n\tstatic function f(x:Int):Void {\n\t\tvar z = 0;\n\t\tif (x == 1)\n\t\t\tz = #if js 1; #else 2 #end\n\t\telse if (x == 2)\n\t\t\tz = 3;\n\t\telse\n\t\t\tz = 4;\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

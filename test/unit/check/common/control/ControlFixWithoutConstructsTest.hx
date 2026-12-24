@@ -4,12 +4,13 @@ import anyparse.check.Check;
 import anyparse.check.common.control.ComparisonToBoolean;
 import anyparse.check.common.control.ConstantCondition;
 import anyparse.check.common.control.PreferIfExpressionAssignment;
+import anyparse.check.common.control.PreferSwitch;
 import anyparse.check.common.control.PreferTryExpressionReturn;
 import anyparse.check.common.control.SimplifyBooleanReturnChain;
 import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
- * The control fixes that write a return, a declaration, an empty block or a folded boolean ask the grammar's `Constructs`
+ * The control fixes that write a return, a declaration, an empty block, a switch or a folded boolean ask the grammar's `Constructs`
  * for it; a grammar that builds none gets no edit from them instead of text the rule spelled itself.
  */
 @:nullSafety(Strict) class ControlFixWithoutConstructsTest extends Test {
@@ -42,6 +43,11 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 			name: 'constant-condition',
 			rule: new ConstantCondition(),
 			source: 'class C {\n\tfunction f(c:Bool):Void {\n\t\tif (c) if (false) ;\n\t\tg();\n\t}\n}\n'
+		},
+		{
+			name: 'prefer-switch',
+			rule: new PreferSwitch(),
+			source: 'class C {\n\tfunction f(x:Int):Void {\n\t\tif (x == 1) g(); else if (x == 2) h();\n\t}\n}\n'
 		}
 	];
 
@@ -52,6 +58,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 	@:killer('M-COMPARISON-TO-BOOLEAN-FOLD-SPELLED')
 	@:killer('M-DECL-CHAIN-FIX-SPELLED')
 	@:killer('M-CONSTANT-CONDITION-EMPTY-BLOCK-SPELLED')
+	@:killer('M-PREFER-SWITCH-FIX-SPELLED')
 	public function testAControlFixWritesNothingWhereTheGrammarBuildsNoConstruct(): Void {
 		for (entry in CASES) {
 			final found: Array<Violation> = CheckFixture.violations(entry.rule, entry.source);

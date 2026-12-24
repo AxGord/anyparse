@@ -12,6 +12,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin.RefusingConstructs;
 import utest.Assert;
 import utest.Test;
 
+using StringTools;
 using anyparse.util.Arrays;
 
 /**
@@ -1250,6 +1251,181 @@ using anyparse.util.Arrays;
 		);
 	}
 
+	/**
+	 * A switch runs the body of the first arm one of whose patterns matches: a lone subject stands in parentheses and a tuple
+	 * bare, and with nothing left to run the wildcard is empty.
+	 */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-MATCHING-TUPLE-PARENS')
+	@:killer('M-CONSTRUCTS-MATCHING-PATTERNLESS-ARM')
+	public function testASwitchRunsTheBodyOfTheFirstMatchingArm(): Void {
+		final build: Constructs = constructs();
+		final x: Built = copied(build, 'x');
+		final f: Built = statement(build, 'f();');
+		final one: MatchArm = { patterns: [copied(build, '1')], body: f };
+		Assert.equals(
+			'switch (x) {\n\tcase 1: f();\n\tcase _: g();\n}', build.matching(x, [one], statement(build, 'g();'))?.text, 'one subject'
+		);
+		Assert.equals('switch (x) {\n\tcase 1: f();\n\tcase _:\n}', build.matching(x, [one], null)?.text, 'an empty wildcard');
+		Assert.equals(Statement, build.matching(x, [one], null)?.kind);
+		Assert.equals(
+			'switch (x) {\n\tcase 1, 2: f();\n\tcase _:\n}',
+			build.matching(x, [{ patterns: [copied(build, '1'), copied(build, '2')], body: f }], null)?.text, 'two patterns of one arm'
+		);
+		final tuple: Built = sure(build.arrayOf([x, copied(build, 'y')]));
+		final pair: Built = sure(build.arrayOf([copied(build, '1'), copied(build, '2')]));
+		Assert.equals(
+			'switch [x, y] {\n\tcase [1, 2]: f();\n\tcase _:\n}', build.matching(tuple, [{ patterns: [pair], body: f }], null)?.text,
+			'a tuple'
+		);
+		Assert.equals(
+			'switch (x) { case 1: { f(); g(); } case _: }', spaced(matchingOne(build, statement(build, '{ f(); g(); }'))?.text), 'a block'
+		);
+		Assert.equals('switch (x) { case 1: f(); g(); case _: }', spaced(matchingOne(build, run(build, 'f(); g();'))?.text), 'a run');
+		Assert.isNull(matchingOne(build, x), 'an expression as a body');
+		Assert.isNull(build.matching(x, [one], x), 'an expression as the wildcard body');
+		Assert.isNull(build.matching(f, [one], null), 'a statement as the subject');
+		Assert.isNull(build.matching(x, [{ patterns: [f], body: f }], null), 'a statement as a pattern');
+		Assert.isNull(build.matching(x, [{ patterns: [], body: f }], null), 'an arm with no pattern');
+		Assert.isNull(build.matching(x, [], f), 'no arm');
+	}
+
+	/**
+	 * A body copied from before an `else` lacks the terminator its last statement needs in a case, whatever that statement ends
+	 * in; one that ends a statement of its own accord gains none.
+	 */
+	@:pin('control')
+	@:killer('M-SWITCH-BARE-BODY-VERBATIM')
+	@:killer('M-SWITCH-TERMINATED-BODY-DOUBLED')
+	@:killer('M-SWITCH-REGION-BODY-UNTERMINATED')
+	@:killer('M-SWITCH-SPLICED-BODY-UNTERMINATED')
+	public function testABodyOfASwitchArmIsTerminated(): Void {
+		final build: Constructs = constructs();
+		final bare: Array<String> = [
+			'f()',
+			'return 1',
+			'return',
+			"throw 'b'",
+			'y = 4',
+			'[1, 2]',
+			'var q = 1',
+			'final q = 1',
+			'f(); g()',
+			'if (c) f()',
+			'if (c) f(); else g()',
+			'for (i in s) f(i)',
+			'while (c) f()',
+			'try { f(); } catch (e: E) g()',
+			'@:m if (c) { f(); } else g()',
+			'function h() return 1',
+			'#if js f() #else g() #end',
+			'if (c) #if js f() #end',
+			'if (c) f(); else #if js f() #end',
+			'for (i in s) #if js f() #end',
+			'while (c) #if js f() #end',
+			'try { f(); } catch (e: E) #if js f() #end',
+			'f(); static var q = 1',
+			'f(); static final q = 1',
+			'@:m static var q = 1',
+			'#if js throw #end f()',
+			'#if js @:privateAccess #end static var q = 1',
+			'for (i in s) #if js if (c) #end f()',
+			'#if js if (c) #end #if q f() #end',
+			'for (i in s) #if js if (c) #end #if q f() #end',
+			'#if a if (c) #else if (d) #end f(); else g()',
+			'#if a if (c) #else if (d) #end f(); else #if q g() #end',
+			'y = #if q 1 #else 2 #end',
+			'y = #if q 1 #elseif r 3 #else 2 #end',
+			'for (i in s) y = #if q 1 #else 2 #end',
+			'if (c) f(); else y = #if q 1 #else 2 #end',
+			'#if js @:m #end y = #if q 1 #else 2 #end'
+		];
+		for (body in bare) Assert.equals(armOf('$body;'), tight(matchingOne(build, run(build, body))?.text), body);
+		final ended: Array<String> = [
+			'f();',
+			'{ f(); }',
+			'{ a: 1 }',
+			'x << if (c) f();',
+			'y = #if q 1; #else 2; #end',
+			'y = #if q 1; #elseif r 3; #else 2; #end',
+			'if (c) y = #if q 1; #else 2; #end',
+			'return #if q 1; #else 2; #end',
+			'@:m if (c) f();',
+			'return switch y { case _: 1; }',
+			"f(';') /* ; */;"
+		];
+		for (body in ended) Assert.equals(armOf(body), tight(matchingOne(build, run(build, body))?.text), body);
+	}
+
+	/** A comment of a body stands in the switch, or the switch is not built. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-MATCHING-COMMENT-LOST')
+	public function testASwitchKeepsTheCommentsOfItsBodies(): Void {
+		final build: Constructs = constructs();
+		Assert.equals(
+			'switch (x) {\n\tcase 1: f(); // why\n\tcase _:\n}', matchingOne(build, run(build, 'f(); // why'))?.text, 'after a statement'
+		);
+		final x: Built = copied(build, 'x');
+		final one: MatchArm = { patterns: [copied(build, '1')], body: statement(build, 'f();') };
+		Assert.equals(
+			'switch (x) {\n\tcase 1: f();\n\tcase _: g(); // else\n}', build.matching(x, [one], run(build, 'g(); // else'))?.text,
+			'in the wildcard'
+		);
+		Assert.isNull(build.matching(x, [one], run(build, 'if (c) a // else')), 'nor in the wildcard');
+		Assert.isNull(matchingOne(build, run(build, 'if (c) a // why')), 'the grammar holds no comment there');
+	}
+
+	/**
+	 * A region whose every branch ends in its own terminator takes none after it, whatever statement a branch ends in; one bare
+	 * branch among them leaves no place for a terminator, so an assignment of such a region refuses the switch.
+	 */
+	@:pin('control')
+	@:killer('M-SWITCH-CLOSED-REGION-TERMINATED')
+	@:killer('M-SWITCH-OPEN-REGION-UNTERMINATED')
+	public function testARegionIsTerminatedOnlyWhenABranchIsOpen(): Void {
+		final build: Constructs = constructs();
+		final bare: Array<String> = [
+			'f()',
+			'return 1',
+			'var q = 1',
+			'final q = 1',
+			'static var q = 1',
+			'static final q = 1',
+			'function h() return 1',
+			'inline function h() return 1',
+			'if (c) f()',
+			'if (c) f(); else g()',
+			'for (i in s) f()',
+			'while (c) f()',
+			'try { f(); } catch (e: E) g()',
+			'#if r throw #end f()',
+			'#if r if (c) #else if (d) #end f(); else g()',
+			'@:m static var q = 1',
+			'#if r f() #end',
+			'#if r f(); #elseif t g() #else g(); #end',
+			'z = #if r 1 #else 2 #end'
+		];
+		function built(body: String): String {
+			return tight(matchingOne(build, run(build, body))?.text);
+		}
+		for (tail in bare) {
+			final open: String = '#if q g(); #else $tail #end';
+			Assert.equals(armOf('$open;'), built(open), open);
+		}
+		for (tail in bare.filter(tail -> !tail.endsWith('#end'))) {
+			final ended: String = '#if q g(); #else $tail; #end';
+			Assert.equals(armOf(ended), built(ended), ended);
+			final value: String = 'y = #if q 1; #else 2; $tail; #end';
+			Assert.equals(armOf(value), built(value), value);
+		}
+		for (body in ['#if q { f(); } #end', '#if q f(); #if r g(); #end #end']) Assert.equals(armOf(body), built(body), body);
+		for (body in [
+			'y = #if q 1; #else 2 #end',
+			'y = #if q 1 #else 2; #end',
+			'y = #if q 1; #elseif r 3 #else 2; #end'
+		]) Assert.equals('', built(body), body);
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}
@@ -1323,6 +1499,20 @@ using anyparse.util.Arrays;
 	/** The Haxe builder refusing every fragment it would respell. */
 	private static function refusingFragments(): Constructs {
 		return RefusingConstructs.withoutFragments(constructs());
+	}
+
+	/** The switch over `x` running `body` for `1` and nothing otherwise. */
+	private static function matchingOne(build: Constructs, body: Built): Null<Built> {
+		return build.matching(copied(build, 'x'), [{ patterns: [copied(build, '1')], body: body }], null);
+	}
+
+	/** The switch `matchingOne` builds around `body`, with no whitespace. */
+	private static function armOf(body: String): String {
+		return tight('switch (x) { case 1: $body case _: }');
+	}
+
+	private static function tight(text: Null<String>): String {
+		return ~/\s+/g.replace(text ?? '', '');
 	}
 
 }

@@ -19,6 +19,7 @@ package anyparse.grammar.haxe.query;
 	public static final CONTINUE: Array<String> = ['ContinueStmt'];
 	public static final IF: Array<String> = ['IfStmt'];
 	public static final FOR: Array<String> = ['ForStmt'];
+	public static final SWITCH: Array<String> = ['SwitchStmt', 'SwitchStmtBare'];
 	public static final BLOCK: Array<String> = ['BlockStmt'];
 	public static final EXPRESSION_STATEMENT: Array<String> = ['ExprStmt'];
 	public static final ASSIGN: Array<String> = ['Assign'];

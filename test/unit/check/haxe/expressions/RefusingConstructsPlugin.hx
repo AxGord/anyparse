@@ -26,7 +26,8 @@ import anyparse.runtime.Span;
  * and, when `references`, every qualifier,
  * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator and, when
  * `fragments`, every parenthesized fragment, unchecked cast, catch head, plain access, variable type, initial or default value,
- * accessor bypass, assignment head, leading type argument and applied type, the rest delegating.
+ * accessor bypass, assignment head, leading type argument and applied type and, when `uncopied`, the copy of the part spelled
+ * so, the rest delegating.
  */
 @:nullSafety(Strict) final class RefusingConstructs implements Constructs {
 
@@ -41,11 +42,12 @@ import anyparse.runtime.Span;
 	private final _references: Bool;
 	private final _lists: Bool;
 	private final _fragments: Bool;
+	private final _uncopied: Null<String>;
 
 	public function new(
 		inner: Constructs, types: Array<String>, members: Array<String>, modifiers: Bool = false, statements: Bool = false,
 		runs: Bool = false, declarations: Bool = false, fields: Bool = false, references: Bool = false, lists: Bool = false,
-		fragments: Bool = false
+		fragments: Bool = false, ?uncopied: String
 	) {
 		_inner = inner;
 		_types = types;
@@ -58,10 +60,12 @@ import anyparse.runtime.Span;
 		_references = references;
 		_lists = lists;
 		_fragments = fragments;
+		_uncopied = uncopied;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
-		return _runs && kind == Statements ? null : _inner.copied(source, span, kind);
+		final refused: Bool = (_runs && kind == Statements) || source.substring(span.from, span.to) == _uncopied;
+		return refused ? null : _inner.copied(source, span, kind);
 	}
 
 	public function substituted(source: String, span: Span, part: Span, by: Built, kind: ConstructKind): Null<Built> {
@@ -364,6 +368,10 @@ import anyparse.runtime.Span;
 		return _fragments ? null : _inner.catchHead(name, type);
 	}
 
+	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>): Null<Built> {
+		return _statements ? null : _inner.matching(subject, arms, otherwise);
+	}
+
 	/**
 	 * `inner` refusing every fragment it would respell: a parenthesized one, a plain access, a variable, parameter or return
 	 * type, an initial or default value, an accessor bypass, an assignment head, a type argument, a type applied to its
@@ -371,6 +379,11 @@ import anyparse.runtime.Span;
 	 */
 	public static function withoutFragments(inner: Constructs): Constructs {
 		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, true);
+	}
+
+	/** `inner` refusing to copy the one part spelled `text`. */
+	public static function withoutCopyOf(inner: Constructs, text: String): Constructs {
+		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, false, text);
 	}
 
 	public static function withoutReferences(inner: Constructs): Constructs {

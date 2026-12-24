@@ -1,6 +1,7 @@
 package anyparse.grammar.haxe.query;
 
 import anyparse.check.Check.FixEdit;
+import anyparse.grammar.haxe.query.HaxeSwitchNodes.CaseArm;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
 import anyparse.grammar.haxe.trivia.Pairs.HxAnonMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxClassMemberT;
@@ -17,6 +18,7 @@ import anyparse.query.GrammarPlugin;
 import anyparse.query.ListLayout;
 import anyparse.query.MemberKinds;
 import anyparse.query.SourceComments;
+import anyparse.query.TokenSpans.TokenSpan;
 import anyparse.query.TypeSyntax;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Trivial;
@@ -624,7 +626,7 @@ using Lambda;
 		final named: Bool = binders.length > 0
 			&& !binders.exists(binder -> !isName(binder) || binder == wildcard || binders.indexOf(binder) != binders.lastIndexOf(binder));
 		return wildcard == null || nodes == null || !named
-			? null : expressed(HaxeNodes.listMatchExpr(nodes[0], binders, nodes[1], nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
+			? null : expressed(HaxeSwitchNodes.listMatchExpr(nodes[0], binders, nodes[1], nodes[2]), ['SwitchExprBare', 'SwitchExpr']);
 	}
 
 	public function integer(value: Int): Null<Built> {
@@ -881,6 +883,23 @@ using Lambda;
 			? null : ListLayout.appendedFrom(source, literal, probe.text, base, root, fields.length);
 	}
 
+	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>): Null<Built> {
+		final on: Null<HxExprT> = expression(subject);
+		final cases: Array<CaseArm> = [];
+		for (arm in arms) {
+			final patterns: Null<Array<HxExprT>> = expressions(arm.patterns);
+			final made: Null<CaseArm> = patterns == null || patterns.length == 0 ? null : caseArm(patterns, arm.body);
+			if (made == null) return null;
+			cases.push(made);
+		}
+		final wildcard: Null<CaseArm> = otherwise == null ? { patterns: [], body: [] } : caseArm([], otherwise);
+		if (on == null || cases.length == 0 || wildcard == null) return null;
+		cases.push(wildcard);
+		final parts: Array<Built> = arms.flatMap(arm -> arm.patterns.concat([arm.body])).concat([subject]);
+		if (otherwise != null) parts.push(otherwise);
+		return keepingComments(statement(HaxeSwitchNodes.switchStmt(on, cases), HaxeParseBackKinds.SWITCH), parts);
+	}
+
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
 	private function accessorOf(
 		name: String, params: Array<{ name: String, type: HxTypeT }>, type: HxTypeT, result: Null<HxExprT>, kinds: Array<String>
@@ -1063,6 +1082,30 @@ using Lambda;
 		final first: Null<Span> = fields.length == 0 ? null : fields[0].span;
 		final last: Null<Span> = fields.length == 0 ? null : fields[fields.length - 1].span;
 		return first == null || last == null ? null : text.substring(first.from, last.to);
+	}
+
+	/** The case of `patterns` running `part`, a statement or a run of them. */
+	private function caseArm(patterns: Array<HxExprT>, part: Built): Null<CaseArm> {
+		final read: Null<Array<Trivial<HxStatementT>>> = isStatement(part)
+			? HaxeSwitchNodes.caseBodyOf(part.text, endsTerminated(part.text)) : null;
+		if (read == null) return null;
+		final body: Array<Trivial<HxStatementT>> = read;
+		return { patterns: patterns, body: body };
+	}
+
+	/** Whether the last token of `text`, its comments aside, ends a statement: the terminator, or the closer that needs none after it. */
+	private function endsTerminated(text: String): Bool {
+		final comments: Array<CommentTok> = SourceComments.collectCommentTokens(_plugin.lexicalRegions(text));
+		final end: Int = SourceComments.trimTrivia(text, new Span(0, text.length), comments).to;
+		final last: Null<TokenSpan> = _plugin.tokenSpans(text, 0, text.length).find(token -> token.to == end);
+		final shape: RefShape = _plugin.refShape();
+		return last != null && [shape.statementTerminator, shape.exprEndingCloser].contains(text.substring(last.from, last.to));
+	}
+
+	/** `built` when it carries every comment of the `parts` it was built of; null when the grammar holds one nowhere. */
+	private function keepingComments(built: Null<Built>, parts: Array<Built>): Null<Built> {
+		inline function commentsIn(part: Built): Int return SourceComments.collectCommentTokens(_plugin.lexicalRegions(part.text)).length;
+		return built != null && commentsIn(built) == parts.fold((part, sum) -> sum + commentsIn(part), 0) ? built : null;
 	}
 
 	private static inline function isStatement(part: Built): Bool {

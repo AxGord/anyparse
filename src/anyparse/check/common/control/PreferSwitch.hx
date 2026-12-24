@@ -31,19 +31,19 @@ import anyparse.query.SymbolIndex;
  * ## Autofix
  *
  * `--fix` replaces the chain span with `switch (D) { case P1: B1; …; case _: E }`
- * — the discriminant, each rung's constant and its then-branch body taken
- * verbatim, and the trailing `else` body as `case _`. A chain with NO trailing
+ * — a switch the grammar builds (`Constructs.matching`) of the discriminant, each rung's constant and its then-branch body
+ * copied from the source, and the trailing `else` body as `case _`. A chain with NO trailing
  * `else` closes with an EMPTY `case _:` (it does nothing when no rung matches,
  * and neither does that arm) when it stands in a statement list and no
  * conditional region follows it — this rule is the one that hands `SwitchChain`
  * those hosts. The wildcard is never omitted: a waiver that left it out for an
  * open-looking subject type leaked non-compiling output (`SwitchChain` gate 7
- * carries the cases). A body is taken with its own terminator, and a `;` is appended to
- * one that has none: the `;` before an `else` is elided, so `if (c) a else b;` hands over a bare
+ * carries the cases). A body copied without its terminator is given one by the construct: the
+ * `;` before an `else` is elided, so `if (c) a else b;` hands over a bare
  * `a`, and the `;` after `b` belonged to the whole chain. The generated source is re-parsed and
  * reformatted by the canonical pipeline; a chain whose pieces resist a clean
- * rebuild, or one carrying a comment (whose trivia the verbatim-body rebuild
- * would drop), is report-only.
+ * rebuild, one carrying a comment (whose trivia the rebuild
+ * would drop), or one in a grammar that builds no switch statement is report-only.
  *
  * ## Grammar-agnostic
  *
@@ -51,18 +51,6 @@ import anyparse.query.SymbolIndex;
  * through `SwitchChain.seamsOf`. No language-specific kinds are named here.
  */
 @:nullSafety(Strict) final class PreferSwitch extends RuleBase {
-
-	/**
-	 * Appended after a branch body that does not end in one of `SELF_TERMINATING_ENDINGS`: the
-	 * `;` before an `else` is elided (`if (c) a else b;`), so a then-branch can arrive bare.
-	 */
-	private static final BODY_TERMINATOR: String = ';';
-
-	/**
-	 * A body ending in `;` carries its own terminator, and one ending in `}` needs none — the
-	 * language makes the `;` after a closing brace optional.
-	 */
-	private static final SELF_TERMINATING_ENDINGS: Array<String> = [';', '}'];
 
 	public function new() {
 		super(
@@ -81,9 +69,9 @@ import anyparse.query.SymbolIndex;
 		return seams == null ? [] : SwitchChain.editsOf(source, violations, plugin, seams, anyHost, index);
 	}
 
-	/** This rule's chain configuration: statement-position `if` kinds, a bare body given a `;`. */
+	/** This rule's chain configuration: statement-position `if` kinds, the switch a statement the grammar builds. */
 	private static function seamsOf(plugin: GrammarPlugin): Null<ChainSeams> {
-		return SwitchChain.seamsOf(plugin, plugin.refShape().ifStatementKinds ?? [], BODY_TERMINATOR, SELF_TERMINATING_ENDINGS, true);
+		return SwitchChain.seamsOf(plugin, plugin.refShape().ifStatementKinds ?? [], null, true);
 	}
 
 	/** A statement chain reads well as a switch wherever it stands, so every host is accepted. */

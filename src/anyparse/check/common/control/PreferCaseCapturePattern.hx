@@ -103,7 +103,7 @@ private typedef Scan = {
 	/** The scan of one file, or null when the grammar leaves a seam unset or offers no type info. */
 	private static function scanOf(file: String, source: String, tree: QueryNode, plugin: GrammarPlugin, index: SymbolIndex): Null<Scan> {
 		final seams: Null<CaseSeams> = CasePatternScan.seamsOf(plugin);
-		final chain: Null<ChainSeams> = SwitchChain.seamsOf(plugin, [], '', []);
+		final chain: Null<ChainSeams> = SwitchChain.seamsOf(plugin, [], null);
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		if (seams == null || chain == null || provider == null) return null;
 		final caseSeams: CaseSeams = seams;

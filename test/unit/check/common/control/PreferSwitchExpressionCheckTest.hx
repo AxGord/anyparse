@@ -1,9 +1,11 @@
 package unit.check.common.control;
 
+import anyparse.check.Check.FixEdit;
 import anyparse.check.Linter;
 import anyparse.check.Severity;
 import anyparse.check.common.control.PreferSwitchExpression;
 import anyparse.query.CanonicalEdit;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `prefer-switch-expression` check: a VALUE-position ternary / if-expression
@@ -28,7 +30,6 @@ class PreferSwitchExpressionCheckTest extends Test {
 	private static inline final QUOTED_THEN_RUNTIME: String = 'class C {\n\tfunction f(x:Int):Int {\n\t\tfinal e = macro {\n'
 		+ '\t\t\tfinal q = if (x == 1) 1; else if (x == 2) 2; else if (x == 3) 3; else 0;\n\t\t};\n'
 		+ '\t\treturn if (x == 1) 1; else if (x == 2) 2; else if (x == 3) 3; else 0;\n\t}\n}\n';
-
 
 	/** The anonymized constants module the cross-file fixtures resolve against. */
 	private static final CONSTANTS: String = 'class NodeMeta {\n\tpublic static inline final KIND_RECTANGLE_SOLID:String = \'rs\';\n'
@@ -452,6 +453,21 @@ class PreferSwitchExpressionCheckTest extends Test {
 		Assert.equals(0, violations(wrap('return k == Mode.A ? 1 : k == Mode.B ? 2 : 3;'), overloading).length);
 	}
 
+	/**
+	 * The arms of a switch expression are values, so its fix does not go through the grammar's switch STATEMENT: it stands where
+	 * the grammar builds no construct.
+	 */
+	@:pin('control')
+	@:killer('M-PREFER-SWITCH-EXPRESSION-AS-STATEMENT')
+	public function testFixAsksForNoSwitchStatement(): Void {
+		final src: String = wrap("return x == 'a' ? 1 : x == 'b' ? 2 : 0;");
+		final edits: Array<FixEdit> = CheckFixture.fixOf(
+			new PreferSwitchExpression(), src, violations(src), new RefusingConstructsPlugin(_ -> null)
+		);
+		Assert.equals(1, edits.length);
+		Assert.equals("switch (x) {\n\tcase 'a': 1;\n\tcase 'b': 2;\n\tcase _: 0;\n}", edits[0]?.text);
+	}
+
 	private function wrap(body: String): String {
 		return 'class C {\n\tfunction f():Void {\n\t\t$body\n\t}\n}';
 	}
@@ -467,7 +483,6 @@ class PreferSwitchExpressionCheckTest extends Test {
 	private function mainFileOf(src: String): String {
 		return src.indexOf('class BoardView') >= 0 ? 'BoardView.hx' : 'C.hx';
 	}
-
 
 	private function violations(src: String, ?constants: String): Array<Violation> {
 		return CheckFixture.violationsIn(new PreferSwitchExpression(), entries(src, constants));

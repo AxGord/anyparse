@@ -6,6 +6,7 @@ import anyparse.check.common.control.PreferSwitch;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.SymbolIndex;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `prefer-switch` check: a STATEMENT-position `if` / `else if` chain testing one
@@ -34,7 +35,6 @@ class PreferSwitchCheckTest extends Test {
 	private static inline final QUOTED_THEN_RUNTIME: String = 'class C {\n\tfunction f(x:Int):Void {\n\t\tfinal e = macro {\n'
 		+ '\t\t\tif (x == 1) f();\n\t\t\telse if (x == 2) g();\n\t\t\telse if (x == 3) i();\n\t\t\telse h();\n\t\t};\n'
 		+ '\t\tif (x == 1) f();\n\t\telse if (x == 2) g();\n\t\telse if (x == 3) i();\n\t\telse h();\n\t}\n}\n';
-
 
 	/**
 	 * An enum-abstract module: its values are exhaustiveness-checked by the compiler, and
@@ -178,7 +178,7 @@ class PreferSwitchCheckTest extends Test {
 	@:pin('control')
 	@:killer('M-SWITCH-TERMINATED-BODY-DOUBLED')
 	public function testTerminatedBranchBodiesAreNotDoubled(): Void {
-		final fixed: String = fixedSource(wrap('if (x == 1) { a(); } else if (x == 2) b(); else c();'));
+		final fixed: String = fixedSource(wrap('if (x == 1) { a(); } else if (x == 2) b(); else y << if (e) c();'));
 		Assert.isTrue(fixed.indexOf('switch (x)') >= 0, fixed);
 		Assert.equals(-1, fixed.indexOf(';;'), fixed);
 		Assert.equals(-1, fixed.indexOf('};'), fixed);
@@ -521,6 +521,20 @@ class PreferSwitchCheckTest extends Test {
 		Assert.equals(1, check.fix(src, own, plugin, reportScoped).length);
 	}
 
+	/** A grammar that cannot copy one body leaves the chain alone: an `else` it refused must not become an empty wildcard. */
+	@:pin('control')
+	@:killer('M-SWITCH-REFUSED-ELSE-DROPPED')
+	public function testARefusedElseBodyKeepsTheChain(): Void {
+		final src: String = wrap('if (x == 1) a(); else if (x == 2) b(); else c();');
+		function editsWithout(text: String): Int {
+			final plugin: RefusingConstructsPlugin = new RefusingConstructsPlugin(build -> RefusingConstructs.withoutCopyOf(build, text));
+			return CheckFixture.fixOf(new PreferSwitch(), src, violations(src), plugin).length;
+		}
+		Assert.equals(1, editsWithout('d();'), 'nothing refused');
+		Assert.equals(0, editsWithout('b();'), 'a rung');
+		Assert.equals(0, editsWithout('c();'), 'the else');
+	}
+
 	private inline function wrap(body: String): String {
 		return wrapWithParams('', body);
 	}
@@ -536,7 +550,6 @@ class PreferSwitchCheckTest extends Test {
 		final types: Array<String> = constants == null ? [] : ~/\n\n(?=(enum|class|abstract|typedef|interface)\b)/g.split(constants);
 		return [{ file: 'C.hx', source: src }].concat(QueryTestHelpers.rootModules(types));
 	}
-
 
 	private function violations(src: String, ?constants: String): Array<Violation> {
 		return CheckFixture.violationsIn(new PreferSwitch(), entries(src, constants));

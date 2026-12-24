@@ -199,8 +199,8 @@ using Lambda;
 		return field != null && field.trailingComment == null && text.trim() == text && accepted(field.node) ? field : null;
 	}
 
-	/** `member` as a structure field that carries no comment, for a field built from its parts rather than copied from a source. */
-	public static function bare(member: HxAnonMemberT): Trivial<HxAnonMemberT> {
+	/** `node` as an element of a list that carries no comment, for one built from its parts rather than copied from a source. */
+	public static function bare<T>(node: T): Trivial<T> {
 		return {
 			blankBefore: false,
 			blankAfterLeadingComments: false,
@@ -209,7 +209,7 @@ using Lambda;
 			trailingComment: null,
 			trailingBeforeSep: false,
 			sepAfter: true,
-			node: member
+			node: node
 		};
 	}
 

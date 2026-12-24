@@ -1198,6 +1198,73 @@
 			"find": "base, root, fields.length)",
 			"replace": "base, root, fields.length * 2)",
 			"note": "the doubled probe is taken whole, so no element is left to show the separator and the field is refused"
+		},
+		{
+			"name": "M-SWITCH-BARE-BODY-VERBATIM",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "terminated",
+			"force": "statement",
+			"note": "a case body is taken as copied, so a branch whose `;` was elided before `else` arrives bare"
+		},
+		{
+			"name": "M-SWITCH-TERMINATED-BODY-DOUBLED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "endsTerminated",
+			"force": "false",
+			"note": "the terminator is written even after a body that already ends in `;` or `}`"
+		},
+		{
+			"name": "M-SWITCH-REGION-BODY-UNTERMINATED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "isRegion",
+			"force": "false",
+			"note": "the terminator after a conditional-compilation region that ends a case body is not written, so the next case follows an open statement"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-TUPLE-PARENS",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "switchStmt",
+			"find": "HxStatement.SwitchStmtBare({ expr: placeholder, cases: cases });",
+			"replace": "HxStatement.SwitchStmt({ expr: placeholder, cases: cases });",
+			"note": "a tuple subject is put in parentheses it does not need"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-PATTERNLESS-ARM",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "matching",
+			"find": "patterns == null || patterns.length == 0 ?",
+			"replace": "patterns == null ?",
+			"note": "an arm given no pattern becomes a wildcard ahead of the others instead of refusing the switch"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-COMMENT-LOST",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "keepingComments",
+			"force": "built",
+			"note": "a switch is built though a comment of a body has no place in it"
+		},
+		{
+			"name": "M-SWITCH-SPLICED-BODY-UNTERMINATED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "terminated",
+			"find": "inner.tail = terminated(inner.tail);",
+			"replace": "",
+			"note": "a body opened by an unbalanced conditional-compilation region keeps the terminator its shared tail lacks missing"
+		},
+		{
+			"name": "M-SWITCH-CLOSED-REGION-TERMINATED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "isRegion",
+			"find": "isOpen(statement)",
+			"replace": "true",
+			"note": "a region whose every branch ends in its own terminator gets one more after it"
+		},
+		{
+			"name": "M-SWITCH-OPEN-REGION-UNTERMINATED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "anyOpen",
+			"force": "false",
+			"note": "a region with a bare branch counts as closed, so the case body ends without its terminator"
 		}
 	]
 }
