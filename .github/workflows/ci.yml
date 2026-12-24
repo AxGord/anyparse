@@ -1,0 +1,210 @@
+name: CI
+
+# On a push or a pull request it tests the commit as it stands. release.yml calls it with a tag and a version: then the
+# packages carry that version, and the files tested here are the files published there.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: The git ref to test and pack
+        type: string
+        required: true
+      version:
+        description: The version both packages get
+        type: string
+        required: true
+    outputs:
+      version:
+        description: The version of the packages in the artifact `packages`
+        value: ${{ jobs.package.outputs.version }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  HXNODEJS: '12.2.0'
+  UTEST: '1.13.2'
+
+jobs:
+  # On Windows only the families that pass there; others fail or hang until the suite is ported to it.
+  suite:
+    name: tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            tests: ''
+          - os: windows-latest
+            tests: unit.core.,unit.ds.,unit.util.,unit.runtime.,unit.lowering.,unit.format.,unit.grammar.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      # git on the Windows runner writes CRLF, which would reach the fixtures and the strings built here. Tests commit in
+      # repositories they make, and a runner has no git identity.
+      - name: Configure git
+        run: |
+          git config --global core.autocrlf false
+          git config --global user.name ci
+          git config --global user.email ci@localhost
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          # the suite reads old commits of this repository
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # not an action of GitHub's own: pinned by commit
+      - uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
+        with:
+          haxe-version: '4.3.7'
+      - name: Install the build libraries
+        run: |
+          haxelib install utest "$UTEST" --quiet
+          haxelib install hxnodejs "$HXNODEJS" --quiet
+      - name: Build
+        run: |
+          haxe bin/apq-npm.hxml
+          haxe tools/dev.hxml
+          haxe test-js.hxml
+      - name: Test
+        env:
+          APQ_TEST: ${{ matrix.tests }}
+        run: node bin/test.js
+
+  package:
+    name: pack npm and haxelib
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
+        with:
+          haxe-version: '4.3.7'
+      # Before any build, because apq embeds the version when it is compiled; committed, because the haxelib package is
+      # packed from the commit and not from the files. The commit stays on this runner.
+      - name: Write the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            for (const file of ["package.json", "haxelib.json"]) {
+              const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+              manifest.version = process.env.VERSION;
+              fs.writeFileSync(file, JSON.stringify(manifest, null, "\t") + "\n");
+            }
+          '
+          git -c user.name=ci -c user.email=ci@localhost commit --allow-empty -m "version $VERSION" -- package.json haxelib.json
+      - name: Read the version
+        id: version
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          haxelib install hxnodejs "$HXNODEJS" --quiet
+          haxe tools/dev.hxml
+          mkdir dist
+          npm pack --pack-destination dist
+          node bin/dev.js haxelib-pack "dist/anyparse-$VERSION.zip"
+          ls -l "dist/anyparse-$VERSION.tgz" "dist/anyparse-$VERSION.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  npm-package:
+    name: npm package on ${{ matrix.os }}
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - name: Install
+        run: npm install --global "./anyparse-$VERSION.tgz"
+      - name: The command answers the version
+        run: |
+          answer=$(apq --version)
+          echo "apq --version: $answer"
+          [ "$answer" = "$VERSION" ]
+      - name: Lint and format a file
+        run: |
+          printf 'class   Sample {}\n' > Sample.hx
+          apq lint Sample.hx --all --no-oracle
+          [ "$(apq fmt -l Sample.hx)" = Sample.hx ]
+          apq fmt --write Sample.hx
+          [ -z "$(apq fmt -l Sample.hx)" ]
+      # npm makes a separate command file for cmd.exe
+      - name: The command runs from cmd.exe
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: apq --version
+
+  # 4.3.4 is the minimum haxelib.json and the guide name.
+  haxelib-package:
+    name: haxelib package with Haxe 4.3.4 on ${{ matrix.os }}
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      # git on the Windows runner writes CRLF, which would reach the strings of the tools built here
+      - name: Check out the committed line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
+        with:
+          haxe-version: '4.3.4'
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: The package builds apq from its own files alone
+        run: |
+          haxelib install hxnodejs "$HXNODEJS" --quiet
+          haxe tools/dev.hxml
+          node bin/dev.js haxelib-pack --check "dist/anyparse-$VERSION.zip"
+      # The installer runs the new command and fails unless it answers the version of the package.
+      - name: haxelib installs the package and its run script builds apq
+        run: |
+          haxelib install "dist/anyparse-$VERSION.zip"
+          haxelib run anyparse install --build

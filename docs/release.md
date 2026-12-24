@@ -1,0 +1,86 @@
+# Releasing anyparse
+
+A release puts one version on two registries: `anyparse` on [npm](https://www.npmjs.com/package/anyparse), the built `apq`,
+and `anyparse` on [haxelib](https://lib.haxe.org/p/anyparse/), the library and the installer of `apq`. Pushing the tag
+`v<version>` does it, through [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+
+## Cut a release
+
+1. Pick a version of the form `1.2.3` that npm never had, unpublished versions included. Prereleases are refused.
+2. Optional: write what is new into `releasenote` of `haxelib.json`, which haxelib shows beside the version, and land it on
+   `main`. Leave the `version` fields alone: the workflow writes the tag's version into both manifests of its own copy and
+   commits nothing back.
+3. Tag the commit and push the tag:
+
+   ```sh
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+4. Watch the run (`gh run watch`). It is done when both routes of `clean-install` are green.
+
+## The first release
+
+npm accepts a publish from the workflow only for a package that already exists, so the first version is published by hand, from
+the files the workflow built and tested:
+
+1. Push the tag as above. The run tests and packs, then its `npm` job fails: npm does not know the workflow yet.
+2. Publish the packed file of that run:
+
+   ```sh
+   gh run download <run-id> --name packages
+   npm login
+   npm publish ./anyparse-1.2.3.tgz --access public
+   ```
+
+3. Release the same version to haxelib, without npm:
+
+   ```sh
+   gh workflow run release.yml -f version=1.2.3 -f skip_npm=true
+   ```
+
+4. Register the workflow as the trusted publisher of the package, once: on npmjs.com, package `anyparse` → Settings → Trusted
+   Publisher → GitHub Actions, with user `AxGord`, repository `anyparse`, workflow `release.yml`, no environment, and
+   `npm publish` allowed. The same from a terminal, with npm 11.15 or later:
+
+   ```sh
+   npm trust github anyparse --file release.yml --repository AxGord/anyparse --allow-publish
+   ```
+
+   npm drops a new registration whose first publish does not follow within two days. Do this step just before the second
+   release, not right after the first.
+
+Versions npm will not take, used before the package was unpublished in 2021: 0.0.1, 0.0.2, 0.1.0 to 0.1.5, 1.0.0.
+
+haxelib needs the password of the haxelib user `AxGord` in the repository secret `HAXELIB_PASSWORD`. npm needs no secret.
+
+## What the run does
+
+| job | what it does |
+|---|---|
+| `version` | takes the version from the tag; stops when npm already has it |
+| `test` | calls [`ci.yml`](../.github/workflows/ci.yml) on the tag: the tests, both packages under the release's version, and each package installed and run on Linux and Windows; the haxelib package also builds with Haxe 4.3.4, the minimum |
+| `npm` | publishes the packed file `test` made, by OIDC |
+| `haxelib` | waits until npm shows the version, then submits the packed file; a version haxelib already has is left as it is |
+| `clean-install` | on Linux and Windows, installs from npm and, on another machine, from haxelib, and runs `apq --version` |
+
+npm comes first because `haxelib run anyparse install` takes the prebuilt `apq` of its own version from npm. Each of these jobs
+runs only in `AxGord/anyparse`, so a fork releases nothing.
+
+`ci.yml` also runs on every push to `main` and every pull request.
+
+On Linux the whole test suite runs, except what needs a checkout of the formatter's own corpus (`ANYPARSE_HXFORMAT_FORK`). On
+Windows it is the families named in `ci.yml`, the grammars, the writer and the runtime among them: the tests of the `apq`
+commands, the queries and the lint rules do not all pass there yet. What Windows does prove of `apq` is that both packages
+install, that the command answers its version from bash and from `cmd.exe`, and that it lints and formats a file.
+
+## When a run fails
+
+| what failed | what to do |
+|---|---|
+| anything before `npm` | nothing is published. Rerun the failed jobs, or fix it, move the tag and push it again |
+| `npm`, and npm does not show the version | rerun the failed jobs |
+| `npm`, but npm shows the version | run by hand with `skip_npm`, as in step 3 of the first release |
+| `haxelib` or `clean-install` | rerun the failed jobs; a rerun does not publish to npm again. When the run is too old to rerun, run by hand with `skip_npm` |
+
+A run by hand takes the code of the tag `v<version>`, whatever branch it is started from, and tests it again.
