@@ -5388,7 +5388,7 @@ using Lambda;
 		return table -> {
 			for (id => lines in table._nodeLines) for (i in 0...lines.length) lines[i] = {
 				dump: lines[i].dump,
-				text: rewrite(id, lines[i].text),
+				text: table._texts.add(rewrite(id, table._texts.text(lines[i].text))),
 				home: lines[i].home,
 				builds: lines[i].builds
 			};

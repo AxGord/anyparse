@@ -5,8 +5,8 @@ import anyparse.query.CompilerFacts;
 using StringTools;
 
 /**
- * `CompilerFacts` keeps a node line in the memory its text needs: a dump holding one character outside Latin-1 is
- * read as a two-byte string, and a line cut from it must not keep that width.
+ * A table of `CompilerFacts` holds nothing of the text its dump was read from: a line cut from a string is a view of the
+ * whole of it, and a dump holding one character outside Latin-1 is a two-byte string.
  */
 @:nullSafety(Strict) class CompilerFactsLineMemoryTest extends Test {
 
@@ -20,8 +20,8 @@ using StringTools;
 	private static inline final MAX_BYTES_PER_CHAR: Float = 1.5;
 
 	@:pin('control')
-	@:killer('M-FACT-LINE-NARROWED')
-	public function testANodeLineCutFromATwoByteDumpIsKeptAtOneBytePerCharacter(): Void {
+	@:killer('M-FACT-LINE-DETACHED')
+	public function testATableHoldsNothingOfTheDumpItsNodeLinesWereCutFrom(): Void {
 		#if nodejs
 		final gc: () -> Void = js.Syntax.code("(require('v8').setFlagsFromString('--expose-gc'), require('vm').runInNewContext('gc'))");
 		gc();
@@ -39,21 +39,6 @@ using StringTools;
 		#else
 		Assert.pass();
 		#end
-	}
-
-	@:pin('control')
-	@:killer('M-FACT-LINE-LATIN1-KEPT')
-	public function testANodeLineHoldingLatin1CharactersAboveAsciiReadsBackUnchanged(): Void {
-		// the narrowed copy is a byte per character: a character in 0x80-0xff must come back as itself, never re-decoded
-		final source: String = 'class A { function f() g(); }';
-		final latin: String = '{"k":"node","id":"A.f","f":"A.hx","p":[10,27],"kind":"method","owner":"A","t":"(café:Ä)->Void"}';
-		final wide: String = '{"k":"node","id":"A.g","f":"A.hx","p":[10,27],"kind":"method","owner":"A","t":"()->Void —"}';
-		final text: String = '{"k":"facts","v":1,"inline":true}\n$latin\n$wide\n{"k":"end","nodes":2,"types":0}\n';
-		final facts: CompilerFacts = CompilerFacts.build(
-			[{ name: 'one', text: text, file: path -> path }], file -> file == 'A.hx' ? source : null, file -> file
-		);
-		Assert.equals('(café:Ä)->Void', facts.node('A.f')?.signature);
-		Assert.equals('()->Void —', facts.node('A.g')?.signature);
 	}
 
 	/** A table over one dump of `LINES` node lines, one of them holding a character outside Latin-1; `chars[0]` counts their characters. */

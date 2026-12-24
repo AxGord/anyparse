@@ -87,15 +87,11 @@ typedef NodeHead = {
 	}
 
 	/**
-	 * A line the table keeps, detached from the dump it was cut from so the dump's text can be freed, and no wider than
-	 * its own characters: one character outside Latin-1 makes a whole dump a two-byte string, and every plain copy of
-	 * a line cut from it keeps that width.
+	 * A line cut free of the dump it is read from: what still names the line — the last match of a regular expression, a
+	 * packed block being filled — holds the line's text and not the dump's.
 	 */
 	public static function detached(line: String): String {
-		return #if nodejs js.Syntax.code('/[^\\x00-\\xff]/.test({0})', line)
-			? js.Syntax.code('(" " + {0}).slice(1)', line)
-			: js.node.Buffer.from(line, 'latin1')
-				.toString('latin1') #elseif js js.Syntax.code('(" " + {0}).slice(1)', line) #else line #end;
+		return #if js js.Syntax.code('(" " + {0}).slice(1)', line) #else line #end;
 	}
 
 	/** Whether `text` is a bare identifier. */

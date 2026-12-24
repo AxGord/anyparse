@@ -7667,8 +7667,8 @@
 			"name": "M-FACTS-COPY-LINE-HOME",
 			"type": "anyparse.query.CompilerFacts",
 			"method": "addNode",
-			"find": "v.text == line && v.home == home &&",
-			"replace": "v.text == line &&",
+			"find": "v.home == home &&",
+			"replace": "",
 			"note": "a line two builds wrote alike is one although it names a file relative to each build's own directory, so the second build's copy holds none of its code"
 		},
 		{
@@ -17300,20 +17300,28 @@
 			"note": "a constructor spelled bare in the own module counts as a use from outside it"
 		},
 		{
-			"name": "M-FACT-LINE-NARROWED",
+			"name": "M-FACT-LINE-DETACHED",
 			"type": "anyparse.query.FactText",
 			"method": "detached",
-			"find": ".test({0})', line)",
-			"replace": ".test({0}) || true', line)",
-			"note": "a node line cut from a two-byte dump is kept two bytes per character"
+			"find": "js.Syntax.code('(\" \" + {0}).slice(1)', line)",
+			"replace": "line",
+			"note": "a node line is read as a view of its dump, so the last line a regular expression matched holds the dump's whole text"
 		},
 		{
-			"name": "M-FACT-LINE-LATIN1-KEPT",
-			"type": "anyparse.query.FactText",
-			"method": "detached",
-			"find": ".toString('latin1')",
-			"replace": ".toString('utf8')",
-			"note": "a narrowed node line is re-decoded as UTF-8, so a Latin-1 character above ASCII comes back as a replacement character"
+			"name": "M-FACTS-TWIN-TEXTS",
+			"type": "anyparse.query.CompilerFacts",
+			"method": "asCompiled",
+			"find": "_key, _texts)",
+			"replace": "_key, new PackedTexts())",
+			"note": "the table read at the original texts shares its twin's node lines but not the store their text lies in, so it can make no node"
+		},
+		{
+			"name": "M-FACTS-FOREIGN-LINE-SHARED",
+			"type": "anyparse.query.CompilerFacts",
+			"method": "addNode",
+			"find": "(!head.foreign || v.dump == index) &&",
+			"replace": "",
+			"note": "a line holding a position in another file is shared by the dumps that wrote it alike, so the second dump's position is placed in the file the first one's table names"
 		},
 		{
 			"name": "M-GENERATED-WRITE-UNMARKED",

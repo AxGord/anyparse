@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.core.PackedTexts;
 import anyparse.query.FactText.NodeHead;
 import anyparse.query.format.json.FactFileRecord;
 import anyparse.query.format.json.FactFileRecordParser;
@@ -485,7 +486,7 @@ typedef TypeFact = {
  */
 private typedef NodeLine = {
 	final dump: Int;
-	final text: String;
+	final text: PackedText;
 	final home: String;
 	final builds: Array<Int>;
 }
@@ -506,8 +507,8 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
  * not read — is ABSENT, and every lookup answers null or empty for it. Absence means "no facts", never "no code": the
  * caller falls back to what it knew without the table. Where configurations disagree, every answer is kept.
  *
- * Lines are kept as text and parsed on first demand, and a node line the same in two configurations is kept once, so
- * a run's cost is the lines its questions read.
+ * Node lines are kept packed (`PackedTexts`) and parsed on first demand, and one the same in two configurations is kept
+ * once, so a run's cost is the lines its questions read.
  */
 @:nullSafety(Strict) final class CompilerFacts {
 
@@ -566,6 +567,10 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
 	private final _originals: Map<String, String> = [];
 
 	private final _dumps: Array<DumpFiles> = [];
+
+	/** The text of every line of `_nodeLines`. */
+	private final _texts: PackedTexts;
+
 	private final _read: (String) -> Null<String>;
 	private final _key: (String) -> String;
 
@@ -575,9 +580,10 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
 	/** Typed type id -> the ids of its field nodes (`nodeIdsOf`), built on first need and dropped by `add`. */
 	private var _byOwner: Null<Map<String, Array<String>>> = null;
 
-	private function new(read: (String) -> Null<String>, key: (String) -> String) {
+	private function new(read: (String) -> Null<String>, key: (String) -> String, texts: PackedTexts) {
 		_read = read;
 		_key = key;
+		_texts = texts;
 	}
 
 	/** The table key of `file`: what a fact's `FactPos.file` spells it as. */
@@ -667,7 +673,7 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
 		if (!_originals.keys().hasNext()) return this;
 		final originals: Map<String, String> = _originals;
 		final read: (String) -> Null<String> = _read;
-		final twin: CompilerFacts = new CompilerFacts(file -> originals[file] ?? read(file), _key);
+		final twin: CompilerFacts = new CompilerFacts(file -> originals[file] ?? read(file), _key, _texts);
 		for (d in dropped) twin.dropped.push(d);
 		for (c in configurations) twin.configurations.push(c);
 		for (t in targets) twin.targets.push(t);
@@ -1006,11 +1012,13 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
 		// a line two configurations wrote alike is one, when it names the same file in both: a path relative to each build's
 		// own directory names that build's copy
 		final home: String = dump.file(head.file);
-		final same: Null<NodeLine> = variants.find(v -> v.text == line && v.home == home && (!head.foreign || v.dump == index));
+		final same: Null<NodeLine> = variants.find(v ->
+			v.home == home && (!head.foreign || v.dump == index) && _texts.spells(v.text, line)
+		);
 		if (same == null)
 			variants.push({
 				dump: index,
-				text: line,
+				text: _texts.add(line),
 				home: home,
 				builds: [index]
 			})
@@ -1133,7 +1141,7 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
 		var made: Null<FactNode> = null;
 		final seen: Map<String, Bool> = [];
 		for (line in lines) {
-			final record: FactNodeRecord = FactNodeRecords.parseLine(line.text);
+			final record: FactNodeRecord = FactNodeRecords.parseLine(_texts.text(line.text));
 			final files: DumpFiles = _dumps[line.dump];
 			final home: String = files.file(record.f);
 			final at: Null<FactPos> = position(home, record.p, files.paths);
@@ -1193,7 +1201,7 @@ private typedef DumpFiles = { final paths: Array<Null<String>>; final file: (Str
 
 	/** An empty table, which `add` fills one dump at a time: each dump's text can then be freed before the next is read. */
 	public static function create(read: (String) -> Null<String>, key: (String) -> String): CompilerFacts {
-		return new CompilerFacts(read, key);
+		return new CompilerFacts(read, key, new PackedTexts());
 	}
 
 	/** The id of type string `type` without its type arguments. */

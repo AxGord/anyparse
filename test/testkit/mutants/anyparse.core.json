@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.core. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.core.PackedTexts",
+			"member": "add",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "66fce759eed5d326100e9bc3b4e4c89a",
+			"reason": "only moves where a block is cut: a block holding exactly BLOCK characters is packed one text later, and every text reads back the same from either"
+		}
+	]
+}

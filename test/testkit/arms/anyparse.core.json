@@ -1243,6 +1243,62 @@
 			"find": "case Text(' && ' | ' || ' | ' ?? ' | ' + ' | ' - '): true;",
 			"replace": "case Text(' && ' | ' || ' | ' + ' | ' - '): true;",
 			"note": "a glued `??` chain is not committed by the rest-aware glue, so `return a ?? (<ternary wider than a line>)` breaks before `??` and opens the paren on the continuation line where `|| (` stays on the head line"
+		},
+		{
+			"name": "M-PACKED-TEXTS-CHUNK-KEPT",
+			"type": "anyparse.core.PackedTexts",
+			"method": "pack",
+			"find": "bytes: Buffer.from(deflated)",
+			"replace": "bytes: deflated",
+			"note": "a sealed block keeps the whole output chunk zlib filled a part of, so the packed texts take the memory of the texts themselves"
+		},
+		{
+			"name": "M-PACKED-TEXTS-WIDE",
+			"type": "anyparse.core.PackedTexts",
+			"method": "pack",
+			"find": "final wide: Bool = WIDE.match(text);",
+			"replace": "final wide: Bool = false;",
+			"note": "a block is packed a byte a character whatever it holds, so a character outside Latin-1 comes back as another one"
+		},
+		{
+			"name": "M-PACKED-TEXTS-LATIN1",
+			"type": "anyparse.core.PackedTexts",
+			"method": "unpack",
+			"find": "'latin1'",
+			"replace": "'utf8'",
+			"note": "a block packed a byte a character is read back as UTF-8, so a Latin-1 character above ASCII comes back as a replacement character"
+		},
+		{
+			"name": "M-PACKED-TEXTS-SLOT",
+			"type": "anyparse.core.PackedTexts",
+			"method": "blockText",
+			"find": "kept != null && kept.block == block",
+			"replace": "kept != null",
+			"note": "the block last read back into a slot answers for every block that shares the slot"
+		},
+		{
+			"name": "M-PACKED-TEXTS-SPELLS",
+			"type": "anyparse.core.PackedTexts",
+			"method": "spells",
+			"find": " && this.text(at) == text",
+			"replace": "",
+			"note": "a text spells any other of its length, so two node lines of one length are taken for one"
+		},
+		{
+			"name": "M-PACKED-TEXTS-REREAD",
+			"type": "anyparse.core.PackedTexts",
+			"method": "blockText",
+			"find": "_read[slot] = { block: block, text: text };",
+			"replace": "",
+			"note": "no block stays read back, so every text of a block unpacks it again"
+		},
+		{
+			"name": "M-PACKED-TEXTS-UNBOUNDED",
+			"type": "anyparse.core.PackedTexts",
+			"method": "blockText",
+			"find": "block % KEPT",
+			"replace": "block",
+			"note": "every block read once stays read back, so the heap the packing saved is given back as the texts are read"
 		}
 	]
 }
