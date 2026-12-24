@@ -29,6 +29,18 @@ are READ-ONLY on the source: no edits, no commits, no `--fix`, no `git stash`, n
 5. Prose: comments without measurements; `docs/decisions.md` lines end `→ <SLICE-ID>`, never a SHA, and were
    added by `node bin/dev.js decision` (one line, its text ≤ 300 characters — the `decisions` row of the gate). Check them
    with `git diff main..<branch> -- docs/decisions.md`; never `Read` that file whole (hundreds of KB).
+6. Design of the new code: load the `preferences` and `preferences-haxe` skills and judge every ADDED or REWRITTEN
+   member, tests included, against them and CLAUDE.md § Code rules. Read each one and ask how you would write it; a
+   green gate says nothing here. Lint owns what its rules report: never re-check a rule that is on. Ask of each member:
+   - types: is a value walked by `Reflect` / `Type` / `Any` / `Dynamic` where an enum switch, typed hook or interface fits?
+   - text: is a config, JSON or source text spliced by hand, a test fixture too, where the project has a grammar or writer?
+   - basics: is a small check (an ASCII range, a path join) spelled out again where a shared helper exists or is due?
+   - construct: would a switch, one deep pattern or a comprehension say it more simply than the ifs, nesting or loop?
+   - owner: does it work out again what a component beside it already answers (axis 2)?
+   A finding axis 2 covers is routed by axis 2, whatever its size; the rest by size:
+   in the slice's own new code and ≤30 lines to put right → a `MERGE after` fix. Anything else → a follow-up line you
+   name for the parent (id + one sentence), never passed in silence. A smell a rule COULD report and none does → also
+   name a lint-rule line. Untouched old code is out of scope.
 
 ## Verdict
 

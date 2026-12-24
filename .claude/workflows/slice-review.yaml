@@ -92,9 +92,10 @@ states:
       {{stdout}}
       FIRST read the digest file named above, whole (Read tool): commits, diff stat, decisions lines, `apq changed`
       by meaning, who mentions each changed declaration, clones the slice introduced, baseline and gate tables.
-      First load two skills (Skill tool): `lang-haxe` (Haxe semantic traps — read the index; open a reference only
-      when the diff touches its topic) and `architecture` (simplicity thresholds for the reuse/design axis).
-      In Codex CLI, load them by reading `~/.claude/skills/lang-haxe/SKILL.md` and `~/.claude/skills/architecture/SKILL.md`.
+      First load four skills (Skill tool): `lang-haxe` (Haxe semantic traps — read the index; open a reference only
+      when the diff touches its topic), `architecture` (simplicity thresholds for the reuse/design axes), `preferences` and
+      `preferences-haxe` (what the design axis judges by).
+      In Codex CLI, load each by reading `~/.claude/skills/<name>/SKILL.md`.
 
       You are READ-ONLY: no edits, commits, `--fix`, `git stash`, `pkill -f` (a process you start, e.g. a
       `haxe --wait` probe server, you stop by the pid you recorded: `kill <pid>`). Keep probe files under {{context.cwd}}-logs/review-probe/ and delete only there.
@@ -181,7 +182,14 @@ states:
          arm's `@:killer` check distinct.
       4. Waivers — every `allowed:` row carries a reason the slice line names.
       5. Prose — comments without measurements; decisions lines end `→ <SLICE-ID>`, added by `dev decision`.
-      6. Report — a rule or check the report says shipped carries its exclusions in the form `does Y, does NOT do Z (reason)`
+      6. Design of the new code — read axis 6 of the brief and put its questions to every added or rewritten member, tests
+         included; the gate has no row for it.
+         A finding axis 2 covers is routed by axis 2, whatever its size; the rest by size:
+         own new code, ≤30 lines to put right → a FIXES item. Anything else → under
+         `follow-up:` in review_text (id + one sentence) and as a `review_lessons` record (kind reproduced-on-real-tree, repro =
+         file and selector); a smell a lint rule could report and none does → such a record for the rule too, dest tool.
+         The axis line in review_text names the members you judged, also when nothing was found.
+      7. Report — a rule or check the report says shipped carries its exclusions in the form `does Y, does NOT do Z (reason)`
          (what it leaves silent and why); a rule summary with no `does NOT` part, or one that hides a gate or exemption the diff
          holds, is a FIXES finding (the user's call: otherwise each hidden gate is found by his own sighting).
       Pre-existing: before a defect becomes a fix item, re-run its probe on the slice's base (`dev base-engine <base-sha>` gives

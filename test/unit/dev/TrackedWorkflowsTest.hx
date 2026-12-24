@@ -179,6 +179,26 @@ using StringTools;
 		utest.Assert.isTrue(stateBlock(pipeline, 'reject').contains('-logs/review.md'), 'reject reads its reasons from review.md');
 	}
 
+	/**
+	 * The design axis has no gate row, so the review session itself must
+	 * load what it judges by, ask for it and give its finding a way out.
+	 */
+	@:pin('guard')
+	public function testTheReviewerJudgesTheDesignOfTheNewCodeByThePreferenceSkills(): Void {
+		final review: String = File.getContent('$ROOT/slice-review.yaml');
+		final read: String = stateBlock(review, 'read');
+		for (skill in ['`preferences`', '`preferences-haxe`']) utest.Assert.isTrue(read.contains(skill), 'the reviewer loads $skill');
+		final axes: String = stateBlock(review, 'axes');
+		utest.Assert.isTrue(axes.contains('6. Design of the new code'), 'the axes prompt asks for the design axis');
+		utest.Assert.isTrue(axes.contains('`follow-up:` in review_text'), 'a finding that is no fix item is named for the parent');
+		final brief: String = File.getContent('$ROOT/lib/reviewer-brief.md');
+		utest.Assert.isTrue(brief.contains('\n6. Design of the new code'), 'the axis the prompt refers to is axis 6 of the brief');
+		for (text in [axes, brief])
+			utest.Assert.isTrue(
+				text.contains('A finding axis 2 covers is routed by axis 2, whatever its size'), 'axis 6 never downgrades axis 2'
+			);
+	}
+
 	private static function filesUnder(dir: String): Array<String> {
 		final out: Array<String> = [];
 		if (!FileSystem.exists(dir)) return out;
