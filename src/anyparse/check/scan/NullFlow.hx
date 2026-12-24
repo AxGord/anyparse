@@ -47,7 +47,7 @@ typedef NullFacts = {
 
 /**
  * One consumer visit of a seedless `NullFlow.analyze` walk, kept for replay: the node, and the facts that held at its
- * entry, frozen. `RefsCache.nullFlowVisits` holds a tree's list for the run.
+ * entry, frozen. `RefsCache.nullFlowVisits` holds a tree's list until the run has no check left that reads it.
  */
 typedef NullFlowVisit = { node: QueryNode, facts: NullFacts };
 

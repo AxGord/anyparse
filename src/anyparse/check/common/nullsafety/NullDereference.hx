@@ -1,7 +1,9 @@
 package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.NoAutofix;
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.common.nullsafety.NullFlowScan.IdentOperand;
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -28,7 +30,7 @@ import anyparse.query.SymbolIndex;
  * `Severity.Warning` — a real bug, not a style issue. Report-only: a null
  * dereference has no mechanical fix (the surrounding logic is wrong).
  */
-@:nullSafety(Strict) final class NullDereference extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class NullDereference extends RuleBase implements NoAutofix implements RunMemoReader {
 
 	public function new() {
 		super(
@@ -72,6 +74,10 @@ import anyparse.query.SymbolIndex;
 	public function noAutofixReason(): String {
 		return 'the access is not the defect — the surrounding logic that lets the receiver be null on every path is, and it is not'
 			+ ' in the reported span';
+	}
+
+	public function readsRunMemos(): Array<RunMemo> {
+		return [NullFlowVisits];
 	}
 
 }

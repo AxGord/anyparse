@@ -1,9 +1,11 @@
 package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.ConfigAware;
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.common.nullsafety.NullFlowScan.IdentOperand;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.OracleProviders;
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -25,7 +27,7 @@ import anyparse.query.SymbolIndex;
  * in scope, or an oracle build that may enable it) the compiler must see the proof too, so a receiver whose
  * proof it does not follow — only `NullFacts.nonNullVisible` ones count — is not reported at all.
  */
-@:nullSafety(Strict) final class DeadSafeNav extends RuleBase implements ConfigAware {
+@:nullSafety(Strict) final class DeadSafeNav extends RuleBase implements ConfigAware implements RunMemoReader {
 
 	/** The linter's memoised per-file config resolver; null when run outside it (falls back to `LintConfig.discover`). */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
@@ -74,6 +76,10 @@ import anyparse.query.SymbolIndex;
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return UnnecessarySafeNav.plainAccessEdits(source, violations, plugin);
+	}
+
+	public function readsRunMemos(): Array<RunMemo> {
+		return [NullFlowVisits];
 	}
 
 }

@@ -1411,8 +1411,8 @@
 			"name": "M-FIX-RESIDUE-NOTES-DROPPED",
 			"type": "anyparse.query.cli.command.LintFixDriver",
 			"method": "residueOnChangedLines",
-			"find": "Linter.run(set, cached, rules, resolveConfig, applyEnablement, null, notes)",
-			"replace": "Linter.run(set, cached, rules, resolveConfig, applyEnablement)",
+			"find": "Linter.run(set, cached, rules, resolveConfig, applyEnablement, null, notes, true)",
+			"replace": "Linter.run(set, cached, rules, resolveConfig, applyEnablement, null, null, true)",
 			"note": "the residue lints of a fix run hand their rules no notes: a config diagnostic the run already said is said again on stderr"
 		},
 		{
@@ -2095,6 +2095,22 @@
 			"find": "if (stdEnabled && CliArgs.langOfFile(StdResolver.STD_MARKER) == lang) {",
 			"replace": "if (stdEnabled) {",
 			"note": "a lint of a diagram or a JSON document complains of a missing Haxe std it never reads"
+		},
+		{
+			"name": "M-LINTFIX-ACTIVE-MEMO-RELEASED",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "applyLintPass",
+			"find": "Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)",
+			"replace": "Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, false)",
+			"note": "a fix pass releases the memos of its active-scope rules, so each verifier after it records them again"
+		},
+		{
+			"name": "M-LINTFIX-FULL-MEMO-RELEASED",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "applyLintPass",
+			"find": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)",
+			"replace": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, false)",
+			"note": "a fix pass releases the memos of its full-scope rules, so each verifier after it records them again"
 		}
 	]
 }

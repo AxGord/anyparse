@@ -1,7 +1,9 @@
 package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.NoAutofix;
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.common.nullsafety.NullableSource.NullableSourceCfg;
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 
@@ -66,7 +68,7 @@ private typedef Ctx = {
  * `this.f()` stays a safe miss. Macro-reification subtrees (`RefShape.opaqueKinds`) are
  * not descended into.
  */
-@:nullSafety(Strict) final class PossibleNullDereference extends RuleBase implements NoAutofix {
+@:nullSafety(Strict) final class PossibleNullDereference extends RuleBase implements NoAutofix implements RunMemoReader {
 
 	public function new() {
 		super(
@@ -113,6 +115,10 @@ private typedef Ctx = {
 	public function noAutofixReason(): String {
 		return 'a nullable value needs a guard, a default or a different API, and whether that belongs at the access or where the'
 			+ ' value is produced restructures different code each time';
+	}
+
+	public function readsRunMemos(): Array<RunMemo> {
+		return [NullFlowVisits];
 	}
 
 	/**

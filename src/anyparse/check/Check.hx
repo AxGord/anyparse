@@ -1,5 +1,6 @@
 package anyparse.check;
 
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 import anyparse.runtime.Span;
 
@@ -839,6 +840,18 @@ interface Supersedes {
 
 	/** The rule ids whose same-span findings this check's findings replace. */
 	function supersedes(): Array<String>;
+
+}
+
+/**
+ * A check that reads run memos of the plugin's `RefsCache`. `Linter.collect` releases such a memo once the last of its checks
+ * that names it here has run, so the memo is not held through the rest of a whole-tree run. A check that reads a memo and does not
+ * name it still gets its answer, but fills the memo again after the release and keeps it to the end of the run.
+ */
+interface RunMemoReader {
+
+	/** The memos this check's `run` reads. */
+	function readsRunMemos(): Array<RunMemo>;
 
 }
 

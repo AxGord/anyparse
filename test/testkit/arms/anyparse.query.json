@@ -18811,6 +18811,14 @@
 			"find": "install == null ? null : Path.join([install, 'std'])",
 			"replace": "null",
 			"note": "the variable the Windows installer sets is not read, so the std of the compiler it names is missed"
+		},
+		{
+			"name": "M-NULLFLOW-MEMO-NOT-RELEASED",
+			"type": "anyparse.query.RefsCache",
+			"method": "release",
+			"find": "_nullFlowVisits.clear()",
+			"replace": "{}",
+			"note": "a release keeps the recordings, so a whole-tree lint holds them through every rule after the last that reads them"
 		}
 	]
 }

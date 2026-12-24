@@ -1,9 +1,11 @@
 package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.ConfigAware;
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.common.nullsafety.NullFlowScan.IdentOperand;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.OracleProviders;
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -26,7 +28,7 @@ import anyparse.query.SymbolIndex;
  * only through a Bool local, an alias or a lone surviving `if` arm leaves `Cannot return nullable value`, so such a
  * finding keeps a `declineReason` and gets no edit (`NullFacts.nonNullVisible`).
  */
-@:nullSafety(Strict) final class DeadNullCoalescing extends RuleBase implements ConfigAware {
+@:nullSafety(Strict) final class DeadNullCoalescing extends RuleBase implements ConfigAware implements RunMemoReader {
 
 	/** What dropping a fallback whose proof the compiler's null-safety does not share would do (`NullSafetyGate`). */
 	private static final UNSEEN_CONSEQUENCE: String = ', so dropping the fallback would not compile';
@@ -86,6 +88,10 @@ import anyparse.query.SymbolIndex;
 			final leftSpan: Null<Span> = left.span;
 			return leftSpan == null ? null : { span: span, text: source.substring(leftSpan.from, leftSpan.to) };
 		});
+	}
+
+	public function readsRunMemos(): Array<RunMemo> {
+		return [NullFlowVisits];
 	}
 
 }

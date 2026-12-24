@@ -354,12 +354,13 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 		final ruleNotes: Array<ConfigNote> = [];
 		final found: Array<Violation> = LintReport.withinRange(
 			PhaseTimings.measure(
-				'pass lint active', Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes)
+				'pass lint active',
+				Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)
 			),
 			sourceOf, windowOf
 		);
 		final whole: Array<Violation> = PhaseTimings.measure(
-			'pass lint full-scope', Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes)
+			'pass lint full-scope', Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)
 		);
 		// Said now, kept attached: the pass's `fix` calls below read config too, and say theirs at the end of the pass.
 		ConfigNotes.say(said, ruleNotes, CliIo.stderr);
@@ -1525,7 +1526,7 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 		final lint: (Array<{ file: String, source: String }>, Array<Check>) -> Array<Violation> = (set, rules) -> {
 			// The residue lints say their config notes through the run's ledger, as a pass does: a key the run said stays quiet.
 			final notes: Array<ConfigNote> = [];
-			final found: Array<Violation> = Linter.run(set, cached, rules, resolveConfig, applyEnablement, null, notes);
+			final found: Array<Violation> = Linter.run(set, cached, rules, resolveConfig, applyEnablement, null, notes, true);
 			Linter.sayConfigNotes(rules, notes, said, CliIo.stderr);
 			found;
 		};

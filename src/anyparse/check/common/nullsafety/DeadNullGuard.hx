@@ -2,9 +2,11 @@ package anyparse.check.common.nullsafety;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.RiskyFix;
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.common.nullsafety.NullFlowScan.IdentOperand;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.OracleProviders;
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 
@@ -38,7 +40,7 @@ import anyparse.query.TypeInfoProvider;
  * proof is FLOW-based (`NullFlow`), never declared-type trust, so a default-null parameter
  * — which the declared prover now exempts too — reaches this check only when flow narrows it.
  */
-@:nullSafety(Strict) final class DeadNullGuard extends RuleBase implements RiskyFix implements ConfigAware {
+@:nullSafety(Strict) final class DeadNullGuard extends RuleBase implements RiskyFix implements ConfigAware implements RunMemoReader {
 
 	/** What removing a guard whose proof the compiler's null-safety does not share would do (`NullSafetyGate`). */
 	private static final UNSEEN_CONSEQUENCE: String = ', so removing the guard would not compile';
@@ -83,6 +85,10 @@ import anyparse.query.TypeInfoProvider;
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return CheckScan.simplifyNullComparisonFixes(plugin, source, violations.filter(v -> v.declineReason == null));
+	}
+
+	public function readsRunMemos(): Array<RunMemo> {
+		return [NullFlowVisits];
 	}
 
 }

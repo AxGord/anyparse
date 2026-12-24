@@ -608,6 +608,13 @@
 			"find": "if (shape.wildcardPatternKind == null) return null;",
 			"replace": "if (shape.wildcardPatternName == null) return null;",
 			"note": "the rule gates on the wildcard NAME while checkSwitch decides the catch-all by the wildcard KIND, so a grammar with the name set and the kind unset runs it and flags every switch whose only catch-all is a wildcard"
+		},
+		{
+			"name": "M-LINT-MEMO-READER-UNDECLARED",
+			"type": "anyparse.check.common.nullsafety.PossibleNullDereference",
+			"method": "readsRunMemos",
+			"force": "[]",
+			"note": "the last reader of the recordings does not say so, so it records them again after the release and holds them to the end of the run"
 		}
 	]
 }

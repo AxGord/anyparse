@@ -1,6 +1,8 @@
 package anyparse.check.common.nullsafety;
 
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.common.nullsafety.NullFlowScan.IdentOperand;
+import anyparse.query.RunMemo;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -23,7 +25,7 @@ import anyparse.query.SymbolIndex;
  * `Severity.Info`; report-only — the correct rewrite (drop the dead branch,
  * keep the live one) is context-dependent, mirroring `dead-null-guard`.
  */
-@:nullSafety(Strict) final class AlwaysNullComparison extends RuleBase {
+@:nullSafety(Strict) final class AlwaysNullComparison extends RuleBase implements RunMemoReader {
 
 	public function new() {
 		super(
@@ -76,6 +78,10 @@ import anyparse.query.SymbolIndex;
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return [];
+	}
+
+	public function readsRunMemos(): Array<RunMemo> {
+		return [NullFlowVisits];
 	}
 
 }

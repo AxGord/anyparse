@@ -949,6 +949,22 @@
 			"find": "if (!ahead.foreach(config -> confirmed.contains(config)))",
 			"replace": "if (false)",
 			"note": "a sole blamed file takes the batch rejection though a configuration it lists first went unasked in the batch, so its diagnostic misses the partner that configuration names and the coupled pair stays reverted"
+		},
+		{
+			"name": "M-LINT-MEMO-RELEASED-BEFORE-LAST-READER",
+			"type": "anyparse.check.Linter",
+			"method": "lastReadBy",
+			"find": "!later.exists(check -> readBy(check).contains(memo))",
+			"replace": "later != null",
+			"note": "a memo is released after its first reader, so every later one records the whole tree again"
+		},
+		{
+			"name": "M-LINT-COLLECT-RELEASES-BY-DEFAULT",
+			"type": "anyparse.check.Linter",
+			"method": "collect",
+			"find": "keepMemos: Bool = true",
+			"replace": "keepMemos: Bool = false",
+			"note": "a caller of collect that says nothing loses the memos, so each fix verifier records again what the pass before it recorded"
 		}
 	]
 }

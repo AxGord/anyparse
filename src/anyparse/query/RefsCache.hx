@@ -95,7 +95,7 @@ import anyparse.query.TypeResolver.NullSafetyScope;
 
 	/**
 	 * The recorded visits of the seedless `NullFlow.analyze` walk over `tree`, built by `record` on the first question
-	 * and kept for the run. A tree asked about with a different `source` than it was recorded over is not memoised:
+	 * and kept until `release` or `forget`. A tree asked about with a different `source` than it was recorded over is not memoised:
 	 * that answer is built and handed back, and the first recording stays.
 	 */
 	public function nullFlowVisits(tree: QueryNode, source: String, record: () -> Array<NullFlowVisit>): Array<NullFlowVisit> {
@@ -104,6 +104,17 @@ import anyparse.query.TypeResolver.NullSafetyScope;
 		final visits: Array<NullFlowVisit> = record();
 		_nullFlowVisits[tree] = { source: source, visits: visits };
 		return visits;
+	}
+
+	/**
+	 * Drop `memo` for every tree, once no check of the run reads it any more. A question asked after that is
+	 * answered by building the entry again, so a release can only cost time.
+	 */
+	public function release(memo: RunMemo): Void {
+		switch memo {
+			case NullFlowVisits:
+				_nullFlowVisits.clear();
+		}
 	}
 
 	/**

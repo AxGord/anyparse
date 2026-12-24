@@ -10,6 +10,7 @@ import anyparse.check.Check.LanguageBound;
 import anyparse.check.Check.OptionConstrained;
 import anyparse.check.Check.OptionConstraint;
 import anyparse.check.Check.OptionKeyed;
+import anyparse.check.Check.RunMemoReader;
 import anyparse.check.Check.Supersedes;
 import anyparse.check.Check.VersionGated;
 import anyparse.check.Check.VolatileMessage;
@@ -18,6 +19,7 @@ import anyparse.core.PhaseTimings;
 import anyparse.macro.RuleDiscovery;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.RunLedger;
+import anyparse.query.RunMemo;
 import anyparse.runtime.Span;
 
 using Lambda;
@@ -129,15 +131,22 @@ using Lambda;
 	 * turns off for the report and every fix alike. A `CrossFileAnchored` check is handed the same per-file answer
 	 * before it runs, so it anchors each finding where the finding survives. `narrow`, when given, withholds findings after
 	 * those gates and BEFORE supersession: a finding the caller withholds must not take the finding it supersedes with it.
+	 *
+	 * `keepMemos` false releases each run memo of `plugin` after the last of `checks` that reads it (`RunMemoReader`). It
+	 * defaults to true, the inverse of `run`'s, because the fix verifiers that call this ask the same checks again.
 	 */
 	public static function collect(
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, checks: Array<Check>, ?resolveConfig: (String) -> LintConfig,
-		applyEnablement: Bool = true, ?narrow: (Array<Violation>) -> Array<Violation>
+		applyEnablement: Bool = true, ?narrow: (Array<Violation>) -> Array<Violation>, keepMemos: Bool = true
 	): Array<Violation> {
 		final resolve: Null<(String) -> LintConfig> = resolveConfig;
 		for (check in checks) if (check is CrossFileAnchored)
 			(cast check: CrossFileAnchored).setReportable(resolve == null ? null : reportableFor.bind(check, resolve, applyEnablement));
-		final raw: Array<Violation> = [ for (check in checks) for (violation in runGated(check, files, plugin, resolveConfig)) violation ];
+		final raw: Array<Violation> = [];
+		for (at => check in checks) {
+			for (violation in runGated(check, files, plugin, resolveConfig)) raw.push(violation);
+			if (!keepMemos) for (memo in lastReadBy(at, checks)) plugin.refShape().refsCache?.release(memo);
+		}
 		final unquoted: Array<Violation> = ReificationScan.withoutQuoted(raw, files, plugin, ReificationScan.exemptIdsOf(checks));
 		final kept: Array<Violation> = Suppression.apply(unquoted, files, plugin.lexicalRegions);
 		final enabled: Array<Violation> = resolveConfig == null ? kept : gatedPerFile(kept, checks, resolveConfig, applyEnablement);
@@ -164,11 +173,14 @@ using Lambda;
 	 * `--rule` semantics, where an explicitly selected check runs regardless
 	 * of `enabled`. The CLI's non-`--rule` path passes true explicitly to keep config-disabled rules
 	 * out of a full report. `narrow` is `collect`'s: it withholds findings before supersession.
+	 *
+	 * A run memo leaves the heap after the last of the checks that reads it, unless `keepMemos`: a caller that asks the same
+	 * checks of the same `plugin` again (`--fix`, pass after pass) passes true and drops them itself (`retainSources`).
 	 */
 	public static function run(
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?checks: Array<Check>,
 		?resolveConfig: (String) -> LintConfig, applyEnablement: Bool = false, ?narrow: (Array<Violation>) -> Array<Violation>,
-		?configNotes: Array<ConfigNote>
+		?configNotes: Array<ConfigNote>, keepMemos: Bool = false
 	): Array<Violation> {
 		final active: Array<Check> = checks ?? builtins();
 		// Parse each file once and share the trees across all checks — each check
@@ -182,7 +194,7 @@ using Lambda;
 		for (check in active) if (check is ConfigNoting) (cast check: ConfigNoting).setConfigNotes(configNotes);
 		// `collect` has already applied the reification, inline-suppression and (unless an explicit
 		// --rule selection bypasses it) per-file enablement gates.
-		final out: Array<Violation> = collect(files, cached, active, resolveConfig, applyEnablement, narrow);
+		final out: Array<Violation> = collect(files, cached, active, resolveConfig, applyEnablement, narrow, keepMemos);
 		if (resolveConfig == null) return out;
 		for (violation in out) {
 			final sev: Null<Severity> = resolveConfig(violation.file).severityFor(violation.rule);
@@ -317,6 +329,17 @@ using Lambda;
 		if (!(check is GraphScoped)) return found;
 		final gated: GraphScoped = cast check;
 		return found.filter(v -> v.file == '' || gated.skipReason(v.file, LintConfig.resolveWith(resolveConfig, v.file)) == null);
+	}
+
+	/** The run memos the check at `at` reads and no later one of `checks` does. */
+	private static function lastReadBy(at: Int, checks: Array<Check>): Array<RunMemo> {
+		final later: Array<Check> = checks.slice(at + 1);
+		return readBy(checks[at]).filter(memo -> !later.exists(check -> readBy(check).contains(memo)));
+	}
+
+	/** The run memos `check` declares it reads, none for a check that is no `RunMemoReader`. */
+	private static function readBy(check: Check): Array<RunMemo> {
+		return check is RunMemoReader ? (cast check: RunMemoReader).readsRunMemos() : [];
 	}
 
 }
