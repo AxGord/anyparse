@@ -318,6 +318,9 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	/** File path -> the source its declarations were read from and what `declarationsOf` read. */
 	private final _declarations: Map<String, { source: String, info: Null<FileInfo> }> = [];
 
+	/** The declaration records every symbol index of the run is built around, so a file two indexes cover is held once. */
+	private final _records: DeclarationRecords = new DeclarationRecords();
+
 	/**
 	 * The wrapped grammar. `OracleProviders` reads it: the compiler oracle is the grammar's capability, never the wrapper's.
 	 */
@@ -494,7 +497,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	 * same construction; it bypasses `indexOver`'s memo on purpose, since every pass replaces it.
 	 */
 	public function rebuildResolutionIndex(files: Array<{ file: String, source: String }>): Void {
-		setResolutionIndex(SymbolIndex.build(files, this, thirdPartyFiles()));
+		setResolutionIndex(SymbolIndex.build(files, this, thirdPartyFiles(), null, _records));
 	}
 
 	/**
@@ -507,7 +510,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		if (_projectIndexBuilt) return _projectIndex;
 		final files: Null<Array<{ file: String, source: String }>> = resolutionProjectFiles();
 		_projectIndexBuilt = true;
-		if (files != null) _projectIndex = SymbolIndex.build(files, this, null, new ProjectParseStore(_inner.langName()));
+		if (files != null) _projectIndex = SymbolIndex.build(files, this, null, new ProjectParseStore(_inner.langName()), _records);
 		return _projectIndex;
 	}
 
@@ -540,7 +543,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		final key: String = fileSetKey(files, thirdPartyFiles ?? []);
 		final memo: Null<{ sources: Array<String>, index: SymbolIndex }> = _indexMemo[key];
 		if (memo != null && sameSources(memo.sources, files)) return memo.index;
-		final index: SymbolIndex = SymbolIndex.build(files, this, thirdPartyFiles, new ProjectParseStore(_inner.langName()));
+		final index: SymbolIndex = SymbolIndex.build(files, this, thirdPartyFiles, new ProjectParseStore(_inner.langName()), _records);
 
 		_indexMemo[key] = { sources: files.map(entry -> entry.source), index: index };
 		return index;
@@ -657,7 +660,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		if (files == null) return null;
 		_resolutionIndexBuilt = true;
 		_resolutionIndex = SymbolIndex.build(
-			files, this, thirdPartyFiles(), new ProjectParseStore(_inner.langName(), Math.POSITIVE_INFINITY)
+			files, this, thirdPartyFiles(), new ProjectParseStore(_inner.langName(), Math.POSITIVE_INFINITY), _records
 		);
 		return _resolutionIndex;
 	}

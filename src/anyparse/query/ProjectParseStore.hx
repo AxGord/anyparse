@@ -86,9 +86,11 @@ import haxe.Timer;
 		}
 	}
 
-	/** Keep `info`, extracted from `source`, as its file's `declarations`, under the same budget as `keep`. */
-	public function keepDeclarations(info: FileInfo, source: String): Void {
+	/** Keep `info`, extracted from `source`, as its file's `declarations`, under the same budget as `keep`; whether the store took it. */
+	public function keepDeclarations(info: FileInfo, source: String): Bool {
+		final before: Int = _written;
 		keepRecord(info.file, source, DECLARATIONS_KIND, () -> haxe.Serializer.run(info));
+		return _written > before;
 	}
 
 	private inline function withinBudget(now: Float): Bool {

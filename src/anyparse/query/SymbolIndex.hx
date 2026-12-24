@@ -56,16 +56,16 @@ enum abstract ImportKind(Int) {
  */
 typedef ImportInfo = {
 
-	var raw: String;
-	var kind: ImportKind;
-	var alias: Null<String>;
-	var aliasTarget: Null<String>;
+	final raw: String;
+	final kind: ImportKind;
+	final alias: Null<String>;
+	final aliasTarget: Null<String>;
 
 	/** The keyword an alias import writes before its alias (`GrammarPlugin.importAliasKeywords`); null for every other kind. */
-	var aliasKeyword: Null<String>;
+	final aliasKeyword: Null<String>;
 
-	var span: Span;
-	var guarded: Bool;
+	final span: Span;
+	final guarded: Bool;
 
 }
 
@@ -89,25 +89,25 @@ typedef AmbientImportGroup = { var file: String; var imports: Array<ImportInfo>;
 typedef MemberInfo = {
 
 	/** The member's name. */
-	var name: String;
+	final name: String;
 
 	/**
 	 * True when the member is a property whose READ accessor is a getter (`get`
 	 * / `dynamic`) — reading it runs code. A plain field / method is false.
 	 */
-	var hasGetter: Bool;
+	final hasGetter: Bool;
 
 	/**
 	 * True when the member is a property whose WRITE accessor is a setter (`set` / `dynamic`) - writing
 	 * it runs code. A plain field / final / `(default|null|never)` write slot is false (no set-accessor).
 	 */
-	var hasSetter: Bool;
+	final hasSetter: Bool;
 
 	/**
 	 * The member's return type OUTER nominal (last `.` segment, `Null<T>` → `Null`), or null for a field
 	 * / `Void` / unannotated return. Drives cross-file `Null<T>`-return nullable-source resolution.
 	 */
-	var returnNominal: Null<String>;
+	final returnNominal: Null<String>;
 
 	/**
 	 * The member's VERBATIM declared RETURN type source (`Null<T>` and a dotted path preserved), or null
@@ -116,14 +116,14 @@ typedef MemberInfo = {
 	 * info (`SpanTypeInfo.returnTypeSources`), so a type parameter's bound, which the query tree flattens
 	 * beside the return (`function f<T:Int>(x:T) {}`), is never taken for one.
 	 */
-	var returnSource: Null<String>;
+	final returnSource: Null<String>;
 
 	/**
 	 * True when the member carries the grammar's signature-overload annotation
 	 * (`RefShape.signatureOverloadMetaName`, Haxe `@:overload`): a call may select another signature,
 	 * so `returnSource` is not the only return type a call to it can have.
 	 */
-	var hasOverloadMeta: Bool;
+	final hasOverloadMeta: Bool;
 
 	/**
 	 * The signatures a call to the member may select, in the order the compiler tries them (`callUnification.ml`,
@@ -131,14 +131,14 @@ typedef MemberInfo = {
 	 * the member's own, then the one each signature-overload annotation on it writes. Empty for a member that is no function.
 	 * What `OverloadSelection` picks from, the return type of each read off the span info (`SpanTypeInfo.returnTypeSources`).
 	 */
-	var signatures: Array<CallSignature>;
+	final signatures: Array<CallSignature>;
 
 	/**
 	 * The member's VERBATIM declared type SOURCE — the written `:Type` text (`Null<T>`
 	 * preserved), or null for an unannotated / inference-typed / function member (whose annotation
 	 * is a `returnType`, not a `type`). Drives cross-file `Type.staticField` read-type resolution.
 	 */
-	var typeSource: Null<String>;
+	final typeSource: Null<String>;
 
 	/**
 	 * The VERBATIM declared type SOURCE of the member's FIRST parameter (`static function
@@ -150,7 +150,7 @@ typedef MemberInfo = {
 	 * accepts, so nothing may take `returnNominal` as such a call's type without matching the
 	 * receiver against THIS source first — `StructuralTypes.receiverFitsParameter` is that join.
 	 */
-	var firstParamTypeSource: Null<String>;
+	final firstParamTypeSource: Null<String>;
 
 	/**
 	 * The written types of ALL the member's parameters, in order — `null` for one written without a type;
@@ -158,34 +158,34 @@ typedef MemberInfo = {
 	 * whether a call can run user code through an argument (a function-typed parameter, or one of a type
 	 * whose implicitly-called methods a call may run).
 	 */
-	var paramTypeSources: Array<Null<String>>;
+	final paramTypeSources: Array<Null<String>>;
 
 	/**
 	 * The position of the first parameter a call may leave out — `?p`, or one carrying a default value — the count for none
 	 * (`CallGraphNames.DeclaredParams.skippableFrom`): where a call's arguments stop binding by position alone.
 	 */
-	var paramSkippableFrom: Int;
+	final paramSkippableFrom: Int;
 
 	/** True when the member's last parameter is a rest parameter, which takes every argument from its position on. */
-	var paramRest: Bool;
+	final paramRest: Bool;
 
 	/**
 	 * The member's EXPLICIT visibility keyword as WRITTEN (`public` / `private`), or null
 	 * when its modifier run carries none. Drives cross-file override-visibility resolution.
 	 */
-	var visibility: Null<String>;
+	final visibility: Null<String>;
 
 	/**
 	 * True when the member's modifier run carries the grammar's override modifier — an unmarked
 	 * override's effective visibility comes from the supertype, not the container default.
 	 */
-	var isOverride: Bool;
+	final isOverride: Bool;
 
 	/**
 	 * The grammar member-decl kind the member projected as (`VarMember` / `FinalMember` / `FnMember` / `SimpleCtor`
 	 * / …) — lets a consumer tell a FIELD from a method or an enum constructor without re-walking the tree.
 	 */
-	var kind: String;
+	final kind: String;
 
 	/**
 	 * Byte offset where the member's DECLARATION node starts, in its own file's source. The
@@ -193,7 +193,7 @@ typedef MemberInfo = {
 	 * member declaration in a file it has not walked — `overrideFamilyOf` hands it out so an
 	 * override in another file can be renamed with its base.
 	 */
-	var declFrom: Int;
+	final declFrom: Int;
 
 	/**
 	 * True when the member's modifier run carries the grammar's `static` modifier. A
@@ -201,13 +201,13 @@ typedef MemberInfo = {
 	 * with one exception a consumer must handle itself: an enum-abstract VALUE is written
 	 * without `static`, yet `Ea.VALUE` is exactly how it is referenced.
 	 */
-	var isStatic: Bool;
+	final isStatic: Bool;
 
 	/**
 	 * True when the member's modifier run carries the grammar's `inline` modifier
 	 * — an inlined field's value is a compile-time constant at every use site.
 	 */
-	var isInline: Bool;
+	final isInline: Bool;
 
 	/**
 	 * True when the member's modifier run carries the grammar's MACRO modifier
@@ -217,7 +217,7 @@ typedef MemberInfo = {
 	 * constant, an identifier) sees the rewrite, and no structural check can tell whether
 	 * it tolerates one. False for a grammar declaring no macro modifier.
 	 */
-	var isMacro: Bool;
+	final isMacro: Bool;
 
 	/**
 	 * The node KIND the argument of every operator-overload annotation
@@ -235,7 +235,7 @@ typedef MemberInfo = {
 	 * to rewrite is string concatenation or an operator a type declares for itself is a question
 	 * about a DECLARATION that usually lives in another file.
 	 */
-	var operatorOverloads: Array<String>;
+	final operatorOverloads: Array<String>;
 
 	/**
 	 * The node KIND of a FIELD member's initializer (`final A = 1;` → the grammar's integer-literal
@@ -248,10 +248,10 @@ typedef MemberInfo = {
 	 * enum-abstract value or a `static inline` field equals — without re-parsing the declaring file:
 	 * `prefer-switch` reads it to prove that no two `case` patterns it would emit denote one value.
 	 */
-	var initializerKind: Null<String>;
+	final initializerKind: Null<String>;
 
 	/** The VERBATIM source of the initializer `initializerKind` describes; null exactly when that is. */
-	var initializerSource: Null<String>;
+	final initializerSource: Null<String>;
 
 	/**
 	 * True when the member carries the grammar's implicit-conversion annotation
@@ -261,50 +261,50 @@ typedef MemberInfo = {
 	 * binding's declared type from a top type to such an abstract compiles and silently
 	 * gains that call. A header `from X` clause generates no code and is not recorded here.
 	 */
-	var isImplicitConversion: Bool;
+	final isImplicitConversion: Bool;
 
 	/**
 	 * True when the member carries an annotation under which the language calls it IMPLICITLY
 	 * (`ExecutionShape.implicitCallMetaNames`: an operator, an index access, a conversion, a field-name
 	 * fallback) — code no call site names.
 	 */
-	var isImplicitCall: Bool;
+	final isImplicitCall: Bool;
 
 	/**
 	 * The implicit-call annotations (`ExecutionShape.implicitCallMetaNames`) the member carries, by name — which of the
 	 * language's implicit channels runs it: an operator, an index access, a conversion, a field-name fallback.
 	 */
-	var implicitCallMetas: Array<String>;
+	final implicitCallMetas: Array<String>;
 
 	/**
 	 * True when the member's modifier run carries the grammar's `dynamic` modifier (`RefShape.dynamicModifierKind`):
 	 * the program may REASSIGN the method, so a call to it runs whatever function value it holds.
 	 */
-	var isDynamic: Bool;
+	final isDynamic: Bool;
 
 	/** True when the member's modifier run carries the grammar's extern modifier (`RefShape.externModifierKind`). */
-	var isExtern: Bool;
+	final isExtern: Bool;
 
 	/**
 	 * True when the member's modifier run carries the grammar's overload modifier (`RefShape.overloadModifierKind`):
 	 * it is one of several same-named signatures, so its name alone does not pick a function.
 	 */
-	var isOverload: Bool;
+	final isOverload: Bool;
 
 	/**
 	 * The type parameters a METHOD declares on its own header (`function f<T, U:B>()` → `['T', 'U']`),
 	 * in order; empty for any other member and for a method that declares none.
 	 */
-	var typeParamNames: Array<String>;
+	final typeParamNames: Array<String>;
 
 	/** The names of the annotations on the member, in source order (`@:generic`, `@:keep`, …). */
-	var metaNames: Array<String>;
+	final metaNames: Array<String>;
 
 	/**
 	 * True when the member carries an annotation that keeps it out of the extension channel
 	 * (`ExecutionShape.extensionExcludingMetaNames`, Haxe `@:noUsing`): `using` never binds it.
 	 */
-	var excludedFromExtensions: Bool;
+	final excludedFromExtensions: Bool;
 
 	/**
 	 * True when the member is an OPTIONAL field of a structure: written `?name: T`, `var ?name: T` / `final ?name: T` (a node
@@ -312,7 +312,7 @@ typedef MemberInfo = {
 	 * (`RefShape.optionalFieldMetaName`, `@:optional`). A read of it carries the language's optional-value type
 	 * (`MemberLookup.memberRead`, 4.3.7: `Null<T>`). False for a member of any host but a structure.
 	 */
-	var optional: Bool;
+	final optional: Bool;
 
 	/**
 	 * True when the member's DECLARATION sits under a `conditionalMemberKind` host — the
@@ -324,7 +324,7 @@ typedef MemberInfo = {
 	 * (`static inline final A:Int = #if js 1 #else 2 #end;`): that member is a direct
 	 * child of the type body, so `guarded` is false.
 	 */
-	var guarded: Bool;
+	final guarded: Bool;
 
 };
 
@@ -334,10 +334,10 @@ typedef MemberInfo = {
  */
 typedef TypeDeclInfo = {
 
-	var name: String;
-	var kind: String;
-	var span: Span;
-	var isMain: Bool;
+	final name: String;
+	final kind: String;
+	final span: Span;
+	final isMain: Bool;
 
 	/**
 	 * Whether the declaration carries a NON-PUBLIC visibility modifier — Haxe's module-`private`
@@ -351,7 +351,7 @@ typedef TypeDeclInfo = {
 	 * the run never reaches this record. That direction keeps the phantom rather than inventing an
 	 * invisibility, which is the conservative half.
 	 */
-	var isPrivate: Bool;
+	final isPrivate: Bool;
 
 	/**
 	 * Whether the declaration carries the language's EXTERN modifier — a type whose runtime
@@ -362,21 +362,21 @@ typedef TypeDeclInfo = {
 	 * `toString` the runtime's string coercion also calls from an `extern class Date` /
 	 * `extern class Array` whose coercion goes native and diverges.
 	 */
-	var isExtern: Bool;
+	final isExtern: Bool;
 
 	/**
 	 * Whether the declaration is a FINAL class — no type can extend it, so a method it declares has no
 	 * override anywhere. Read from the grammar's final-class declaration kind (`RefShape.finalClassDeclKind`);
 	 * false for every other kind of declaration.
 	 */
-	var isFinal: Bool;
+	final isFinal: Bool;
 
 	/**
 	 * The number of type parameters written on the declaration header
 	 * (`class Box<T, U>` → 2; 0 = non-generic). Drives bare-`new` local-type
 	 * annotation: an arity-0 type's written name IS its complete type.
 	 */
-	var typeParamArity: Int;
+	final typeParamArity: Int;
 
 	/**
 	 * The WRITTEN names of the declaration header's type parameters, in header order
@@ -388,21 +388,21 @@ typedef TypeDeclInfo = {
 	 * length is `typeParamArity`. The list is POSITIONAL: its index IS the argument index a consumer
 	 * substitutes through.
 	 */
-	var typeParamNames: Array<String>;
+	final typeParamNames: Array<String>;
 
 	/**
 	 * The default type each type parameter of the header writes (`class Box<T = Int>` -> `['Int']`), positional to
 	 * `typeParamNames` and null for a parameter without one: verbatim, in the declaring file's terms. A reference that
 	 * leaves trailing arguments out names the type applied to these (4.3.7: `Box` is `Box<Int>`, inside `Box` too).
 	 */
-	var typeParamDefaults: Array<Null<String>>;
+	final typeParamDefaults: Array<Null<String>>;
 
 	/**
 	 * Simple names (last `.` segment) of this type's `extends` / `implements`
 	 * targets — its direct supertypes. Drives `hasSubtype`, the first gate of a
 	 * cross-file-safe private-member rename (a subtype could access the member).
 	 */
-	var supertypes: Array<String>;
+	final supertypes: Array<String>;
 
 	/**
 	 * The VERBATIM written names of this type's `extends` / `implements` targets
@@ -412,13 +412,13 @@ typedef TypeDeclInfo = {
 	 * than unioned across every same-simple-name decl. Drives
 	 * `inheritsMemberUnambiguously`.
 	 */
-	var supertypesRaw: Array<String>;
+	final supertypesRaw: Array<String>;
 
 	/**
 	 * The `extends` / `implements` targets as the source writes them, type arguments included
 	 * (`Box<W>`) — what binds a supertype's type parameters for a member it declares with one.
 	 */
-	var supertypesWritten: Array<String>;
+	final supertypesWritten: Array<String>;
 
 	/**
 	 * Simple names (last `.` segment) of the type's `implements` targets ONLY — the
@@ -427,13 +427,13 @@ typedef TypeDeclInfo = {
 	 * field whose name an implemented interface declares as a member is pinned to that
 	 * interface's property access and cannot become `final`.
 	 */
-	var interfaces: Array<String>;
+	final interfaces: Array<String>;
 
 	/**
 	 * True when this is a `typedef X = {…}` anonymous struct — its fields
 	 * can never be properties, so field access on it is side-effect-free.
 	 */
-	var isAnonStruct: Bool;
+	final isAnonStruct: Bool;
 
 	/**
 	 * The SIMPLE outer nominal a plain `typedef T = <Target>;` re-points at (`Widget`,
@@ -443,7 +443,7 @@ typedef TypeDeclInfo = {
 	 * naming another type has NO children. Null must be read as "not resolvable", never as
 	 * "aliases nothing" — an alias whose target is unknown hosts unknown members.
 	 */
-	var aliasTargetNominal: Null<String>;
+	final aliasTargetNominal: Null<String>;
 
 	/**
 	 * The VERBATIM head path of the same alias target — qualified when written qualified, type
@@ -458,14 +458,14 @@ typedef TypeDeclInfo = {
 	 * dead. Read this wherever an alias link is FOLLOWED; read `aliasTargetNominal` only where the
 	 * answer is compared against another simple name.
 	 */
-	var aliasTargetRaw: Null<String>;
+	final aliasTargetRaw: Null<String>;
 
 	/**
 	 * The type a plain `typedef` aliases as written, its type arguments included (`typedef P = E<String, Int>` ->
 	 * `E<String, Int>`); null exactly when `aliasTargetRaw` is. What the alias stands for when the arguments decide it (a
 	 * generic abstract's casts, `AbstractCasts.appliedAlias`).
 	 */
-	var aliasTargetWritten: Null<String>;
+	final aliasTargetWritten: Null<String>;
 
 	/**
 	 * True when the type declaration carries `@:rtti` metadata directly. Such a
@@ -473,13 +473,13 @@ typedef TypeDeclInfo = {
 	 * Node), so a naming autofix must not rename its fields. Feeds
 	 * `transitivelyCarriesRtti` for the subtype-ward serialization guard.
 	 */
-	var hasRtti: Bool;
+	final hasRtti: Bool;
 
 	/**
 	 * True when the declaration carries a `@:build` macro directly — the macro may add members
 	 * this index never sees, so a check reasoning about the type's member set must bail.
 	 */
-	var hasBuild: Bool;
+	final hasBuild: Bool;
 
 	/**
 	 * True when the declaration carries `@:autoBuild`. Unlike `hasBuild` this says nothing about
@@ -487,47 +487,47 @@ typedef TypeDeclInfo = {
 	 * flag must be read while walking a chain UPWARD — a type whose ancestor carries it has an
 	 * invisible generated member set of its own.
 	 */
-	var hasAutoBuild: Bool;
+	final hasAutoBuild: Bool;
 
 	/**
 	 * The callee path of every build-macro call the declaration's metadata writes (`RefShape.typeBuildMacroMetaNames`, Haxe
 	 * `@:autoBuild(pkg.Mod.fn())` -> `pkg.Mod.fn`), read off the metadata's argument nodes in source order; an argument that is
 	 * not a call of a dotted path adds nothing. What names the builder MODULE a reader of the macro's own source looks up.
 	 */
-	var buildMacroPaths: Array<String>;
+	final buildMacroPaths: Array<String>;
 
 	/**
 	 * True when the declaration carries a tag the grammar names in `RefShape.macroMadeTypeMetaNames` (Haxe
 	 * `@:genericBuild`): every instantiation is a type the macro makes, so the written kind says nothing about what a binding
 	 * of it is. Read by `TypeTraits.abstractRebindsThis`, which must answer "may rebind" for it.
 	 */
-	var isMacroMade: Bool;
+	final isMacroMade: Bool;
 
 	/**
 	 * True when the declaration carries `@:keep` — its members are reached by machinery no source
 	 * scan models (reflection, a framework's runtime lookup), so none of them is provably dead.
 	 */
-	var hasKeep: Bool;
+	final hasKeep: Bool;
 
 	/**
 	 * True when the declaration is an enum abstract however it is spelled: the grammar's own kind, or a plain abstract kind
 	 * carrying the legacy annotation (`RefShape.enumAbstractMetaName`). Only such a type's values are bare names.
 	 */
-	var isEnumAbstract: Bool;
+	final isEnumAbstract: Bool;
 
 	/**
 	 * True when the declaration carries a metadata under which the language constructs an instance from a
 	 * literal (`ExecutionShape.implicitConstructionTypeMetaNames`, Haxe `@:structInit`) — a constructor run no `new`
 	 * names, which a call graph must find without loading the declaring file.
 	 */
-	var constructsFromLiteral: Bool;
+	final constructsFromLiteral: Bool;
 
 	/**
 	 * True when the declaration carries a metadata that brings static extensions in wherever a value of the type is
 	 * (`ExecutionShape.extensionTypeMetaNames`, Haxe `@:using`) — whether or not it sits in a conditional region, which
 	 * the index lifts — so a call no member of the type declares may run an extension no import names.
 	 */
-	var bringsExtensions: Bool;
+	final bringsExtensions: Bool;
 
 	/**
 	 * The paths the declaration's extension metadata writes (`ExecutionShape.extensionTypeMetaNames`, Haxe `@:using(a.B,
@@ -535,10 +535,10 @@ typedef TypeDeclInfo = {
 	 * reads ABSOLUTELY, never against the declaring package. Null when an argument is not a dotted path, and for a
 	 * declaration two `#if` branches of which write different lists.
 	 */
-	var extensionTypesRaw: Null<Array<String>>;
+	final extensionTypesRaw: Null<Array<String>>;
 
 	/** This type's directly-declared members (name + getter-property flag), for type-aware purity. */
-	var members: Array<MemberInfo>;
+	final members: Array<MemberInfo>;
 
 	/**
 	 * True for an `abstract` declaration that may REBIND its underlying `this` — it either writes
@@ -548,7 +548,7 @@ typedef TypeDeclInfo = {
 	 * (conservative). Always false for a non-abstract kind — its methods mutate the instance, never
 	 * the binding.
 	 */
-	var abstractSelfRebind: Bool;
+	final abstractSelfRebind: Bool;
 
 	/**
 	 * The SIMPLE name of a `@:forward` abstract's underlying type (its first `Named` child), or null
@@ -557,7 +557,7 @@ typedef TypeDeclInfo = {
 	 * mutates the object (final-safe), an abstract underlying recurses. Null for every non-forward or
 	 * non-abstract decl.
 	 */
-	var abstractForwardUnderlying: Null<String>;
+	final abstractForwardUnderlying: Null<String>;
 
 	/**
 	 * The WRITTEN head path of an abstract's underlying type — the `(…)` after its header, type
@@ -567,27 +567,27 @@ typedef TypeDeclInfo = {
 	 * `aliasTargetRaw`'s reason. Read from source: the projection cannot tell the underlying's
 	 * `Named` child from a type-parameter constraint's. Null reads as "not resolvable".
 	 */
-	var underlyingRaw: Null<String>;
+	final underlyingRaw: Null<String>;
 
 	/**
 	 * Every `#if` branch declaring the type, in source order — one for a declaration written once (`DeclBranch`): its kind,
 	 * its range and, for an abstract, the casts its header writes. What one build of the type declares is one branch; which
 	 * branches a run's builds compile is `BuildBranches`'.
 	 */
-	var branches: Array<DeclBranch>;
+	final branches: Array<DeclBranch>;
 
 	/**
 	 * True when the declaration sits inside a `#if` region. The index keeps ONE declaration per name
 	 * and the other branches may declare that name differently, so a proof about what the name
 	 * denotes must refuse a guarded one.
 	 */
-	var guarded: Bool;
+	final guarded: Bool;
 
 	/**
 	 * The members a `@:forward(a, b)` abstract forwards to its underlying type, or null when its `@:forward`
 	 * names none (it forwards every member) or it is not a forwarding abstract.
 	 */
-	var forwardedMembers: Null<Array<String>>;
+	final forwardedMembers: Null<Array<String>>;
 
 };
 
@@ -629,14 +629,17 @@ typedef DeclBranch = {
 /**
  * A cross-file index entry for one source file: its `file` path, `pkg` / `module`, `imports`, declared `types`, and
  * `accessGrants` (types it `@:access(...)`-grants itself private reach into). The unit `SymbolIndex` aggregates.
+ *
+ * Everything but the two ambient fields is shared by the run's indexes (`DeclarationRecords`), so nothing writes it after
+ * the extraction; the ambient ones are this record's own.
  */
 typedef FileInfo = {
 
-	var file: String;
-	var pkg: String;
-	var module: String;
-	var imports: Array<ImportInfo>;
-	var types: Array<TypeDeclInfo>;
+	final file: String;
+	final pkg: String;
+	final module: String;
+	final imports: Array<ImportInfo>;
+	final types: Array<TypeDeclInfo>;
 
 	/**
 	 * The imports this file receives from an AMBIENT source it does not spell — a per-directory
@@ -662,14 +665,14 @@ typedef FileInfo = {
 	 * type, an enclosing package or a single member this file grants itself private access to.
 	 * `RawSourceScan.grantsAccessTo` is the one reading of them.
 	 */
-	var accessGrants: Array<String>;
+	final accessGrants: Array<String>;
 
 	/**
 	 * Per type holding a reification (`RefShape.opaqueKinds`, Haxe `macro …`), every name the reification spells: code its
 	 * macros emit into a caller — directly, through a helper, a chain or a build macro — where it is access-checked as the
 	 * caller's own. A name computed into the tree (`$i{…}`) is not spelled, so not here.
 	 */
-	var reifications: Array<Reification>;
+	final reifications: Array<Reification>;
 
 	/**
 	 * The module's module-level value declarations (`RefShape.moduleValueDeclKinds`: a function, a `var`, a `final`), each
@@ -677,7 +680,7 @@ typedef FileInfo = {
 	 * it, before any static an import brings in under it (`ValueNameBinding.moduleValuesAt`) — and
 	 * the one reading of the module-level fields an import of the module brings (`ImportBindings`).
 	 */
-	var moduleFields: Array<ModuleField>;
+	final moduleFields: Array<ModuleField>;
 
 }
 
@@ -1160,12 +1163,16 @@ final class SymbolIndex {
 	 * the project depends ON, never the other way round, so a per-owner question can drop them
 	 * (`RawSourceScan.admits`). Omit it for an index over project sources alone — every file then
 	 * counts for every owner, which is what an unpartitioned index has always answered.
+	 *
+	 * `records` are the declaration records the run already holds, which its indexes share; without them the index
+	 * holds its own.
 	 */
 	public static function build(
-		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?thirdPartyFiles: Array<String>, ?store: ProjectParseStore
+		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?thirdPartyFiles: Array<String>, ?store: ProjectParseStore,
+		?records: DeclarationRecords
 	): SymbolIndex {
 		final extracted: { files: Array<FileInfo>, skipped: Array<String>, sources: Map<String, String> } = SymbolIndexBuilder.extract(
-			files, plugin, store
+			files, plugin, store, records
 		);
 		final thirdParty: Map<String, Bool> = [ for (file in thirdPartyFiles ?? []) file => true ];
 		return new SymbolIndex(extracted.files, extracted.skipped, extracted.sources, plugin, thirdParty);

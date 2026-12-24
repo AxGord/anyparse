@@ -646,7 +646,16 @@ class AvoidReflectionTest extends Test {
 		Assert.isTrue(index.values.mayImportValueBesideType(usesQualified, 'Reflect'));
 		Assert.isTrue(index.values.mayImportValueBesideType(usesUnknown, 'Reflect', 0, 'Reflect'));
 		final usesAlias: FileInfo = index.fileInfo('UseAlias.hx') ?? throw 'missing alias importer';
-		usesAlias.imports[0].aliasTarget = null;
+		final statement: ImportInfo = usesAlias.imports[0];
+		usesAlias.imports[0] = {
+			raw: statement.raw,
+			kind: statement.kind,
+			alias: statement.alias,
+			aliasTarget: null,
+			aliasKeyword: statement.aliasKeyword,
+			span: statement.span,
+			guarded: statement.guarded
+		};
 		Assert.isTrue(index.values.mayImportValueBesideType(usesAlias, 'findIt'));
 	}
 

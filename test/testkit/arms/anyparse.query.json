@@ -18819,6 +18819,69 @@
 			"find": "_nullFlowVisits.clear()",
 			"replace": "{}",
 			"note": "a release keeps the recordings, so a whole-tree lint holds them through every rule after the last that reads them"
+		},
+		{
+			"name": "M-DECLARATION-RECORDS-NOT-HELD",
+			"type": "anyparse.query.DeclarationRecords",
+			"method": "take",
+			"find": "known != null && known.source == source",
+			"replace": "known != null && known.source == ''",
+			"note": "a run never finds the records it holds, so every index extracts its own copy of every file again"
+		},
+		{
+			"name": "M-DECLARATION-RECORDS-ONE-WRAPPER",
+			"type": "anyparse.query.DeclarationRecords",
+			"method": "forIndex",
+			"force": "info",
+			"note": "two indexes hold one FileInfo, so the ambient imports one fills in are read by the other"
+		},
+		{
+			"name": "M-DECLARATION-RECORDS-IGNORE-TEXT",
+			"type": "anyparse.query.DeclarationRecords",
+			"method": "take",
+			"find": "known != null && known.source == source",
+			"replace": "known != null",
+			"note": "a held record answers for whatever text its path has now, so an edited file keeps its old declarations"
+		},
+		{
+			"name": "M-DECLARATION-RECORDS-NEVER-OFFERED",
+			"type": "anyparse.query.DeclarationRecords",
+			"method": "take",
+			"find": "known.stored = store.keepDeclarations(known.info, source);",
+			"replace": "known.stored = true;",
+			"note": "a record a write budget refused is never offered to a later store, so the next process parses its file again"
+		},
+		{
+			"name": "M-DECLARATION-RECORDS-HELD-AS-DECODED",
+			"type": "anyparse.query.DeclarationRecords",
+			"method": "hold",
+			"find": "final compact: FileInfo = compactFile(info);",
+			"replace": "final compact: FileInfo = info;",
+			"note": "records are held as the store decoded them, with the spare room of fields added and lists pushed one at a time"
+		},
+		{
+			"name": "M-DECLARATION-RECORDS-DROP-A-LIST",
+			"type": "anyparse.query.DeclarationRecords",
+			"method": "compactMember",
+			"find": "metaNames: member.metaNames.copy()",
+			"replace": "metaNames: []",
+			"note": "the held record loses the metadata names of every member"
+		},
+		{
+			"name": "M-PROJECT-INDEX-OWN-RECORDS",
+			"type": "anyparse.query.CachingGrammarPlugin",
+			"method": "projectIndex",
+			"find": "new ProjectParseStore(_inner.langName()), _records",
+			"replace": "new ProjectParseStore(_inner.langName())",
+			"note": "the project index extracts records of its own beside the ones the run holds"
+		},
+		{
+			"name": "M-REBUILT-INDEX-OWN-RECORDS",
+			"type": "anyparse.query.CachingGrammarPlugin",
+			"method": "rebuildResolutionIndex",
+			"find": "thirdPartyFiles(), null, _records",
+			"replace": "thirdPartyFiles()",
+			"note": "every --fix pass extracts every file of the scope again, the unchanged ones included"
 		}
 	]
 }

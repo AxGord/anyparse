@@ -133,9 +133,10 @@ typedef MemberSeams = {
 	 * `sources` so a later body scan can inspect a declaration's raw span. The three results are
 	 * exactly the state `SymbolIndex`'s constructor takes. With a `store`, a file whose `FileInfo` it holds for these bytes
 	 * is neither parsed nor walked, and one it misses is kept: the record is file-local, the ambient pass runs over both.
+	 * With `records`, neither is a file an earlier build of the run extracted from these bytes.
 	 */
 	public static function extract(
-		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?store: ProjectParseStore
+		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?store: ProjectParseStore, ?records: DeclarationRecords
 	): { files: Array<FileInfo>, skipped: Array<String>, sources: Map<String, String> } {
 		final infos: Array<FileInfo> = [];
 		final skipped: Array<String> = [];
@@ -144,13 +145,14 @@ typedef MemberSeams = {
 		final shape: RefShape = plugin.refShape();
 		final abstractKinds: Array<String> = shape.underlyingThisTypeKinds ?? [];
 		final memberSeams: MemberSeams = SymbolIndexMembers.memberSeamsOf(shape);
+		final held: DeclarationRecords = records ?? new DeclarationRecords();
 		for (entry in files) {
 			// The SOURCE is retained for a skipped file too. Nothing structural can be read from
 			// it, but its raw text still answers the one question every confinement gate asks —
 			// could this file reference the member at all — and that turns a whole-project veto
 			// into a per-member one (`RawSourceScan.skippedMayReference`).
 			sources[entry.file] = entry.source;
-			final kept: Null<FileInfo> = store?.declarations(entry.file, entry.source);
+			final kept: Null<FileInfo> = held.take(entry.file, entry.source, store);
 			if (kept != null) {
 				infos.push(kept);
 				continue;
@@ -167,8 +169,7 @@ typedef MemberSeams = {
 			final info: FileInfo = extractFileInfo(
 				entry.file, entry.source, tree, spans, shape, memberSeams, abstractKinds, plugin.typeSyntax
 			);
-			store?.keepDeclarations(info, entry.source);
-			infos.push(info);
+			infos.push(held.hold(info, entry.source, store?.keepDeclarations(info, entry.source) == true));
 		}
 		attachAmbientImports(infos, plugin, shape, memberSeams, abstractKinds, provider);
 		return { files: infos, skipped: skipped, sources: sources };
