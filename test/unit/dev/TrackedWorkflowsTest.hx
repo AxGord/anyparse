@@ -16,7 +16,7 @@ using StringTools;
 
 	private static final ROOT: String = '.claude/workflows';
 	private static final MACHINE_PATHS: Array<String> = ['/Users/', '/home/', 'C:\\', '$$HOME/dev', 'mcp-workflow-engine/'];
-	private static final NO_BACKGROUND_FLOWS: Array<String> = ['research-task', 'slice-pipeline', 'slice-worker'];
+	private static final NO_BACKGROUND_FLOWS: Array<String> = ['research-task', 'sibling-apply', 'slice-pipeline', 'slice-worker'];
 
 	public function testNoTrackedWorkflowFileNamesAPathOfOneMachine(): Void {
 		final files: Array<String> = filesUnder(ROOT);
@@ -197,6 +197,27 @@ using StringTools;
 			utest.Assert.isTrue(
 				text.contains('A finding axis 2 covers is routed by axis 2, whatever its size'), 'axis 6 never downgrades axis 2'
 			);
+	}
+
+	/**
+	 * A sibling apply runs a writing command in a tree this project never commits to: a run that did not end by itself is
+	 * restored from the backup and run once more, the restore after the retry hands the logs to the analysis, and no state
+	 * commits, lands or makes a worktree.
+	 */
+	public function testASiblingApplyRestoresAKilledRunOnceAndNeverCommitsInTheTree(): Void {
+		final flow: String = File.getContent('$ROOT/sibling-apply.yaml');
+		final apply: String = stateBlock(flow, 'apply');
+		for (route in ['"0": analyse', '"11": restore', '"75": no_lease', 'on_timeout: restore'])
+			utest.Assert.isTrue(apply.contains('    $route'), 'apply routes $route');
+		utest.Assert.isTrue(
+			stateBlock(flow, 'no_lease').contains('      retry: apply'), 'no lease asks the parent and runs again without a restore'
+		);
+		utest.Assert.isTrue(stateBlock(flow, 'run_failed').contains('      retry: apply'), 'a failed run may run again without a restore');
+		utest.Assert.isTrue(apply.contains('\n    resource:'), 'the command runs under a pool lease');
+		final restore: String = stateBlock(flow, 'restore');
+		for (route in ['"0": apply', '"12": analyse']) utest.Assert.isTrue(restore.contains('    $route'), 'restore routes $route');
+		for (step in ['git commit', 'git push', 'worktree add', 'dev.js" land', 'dev.js land'])
+			utest.Assert.isFalse(flow.contains(step), 'sibling-apply runs $step');
 	}
 
 	private static function filesUnder(dir: String): Array<String> {

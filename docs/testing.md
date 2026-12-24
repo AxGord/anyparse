@@ -289,6 +289,40 @@ The `workflows` row of the slice gate and the `workflows` step of the battery lo
 `unit.dev.TrackedWorkflowsTest` holds that no file of the folder names a machine path and that no exec command interpolates `{{project_root}}` unquoted.
 `unit.dev.TrackedWorkflowRoutesTest` holds the routes as data (`unit.dev.WorkflowRoutes` reads each `states:` block): the engine applies an exec state's `context_set` only on exit 0, so no state reachable from a non-zero exit may read a key that state sets (`context.<key>`) unless another state on the route sets it first, and the two entries of the lock chain — a finished round `worker_end → fmt_race_skip → review_lock → sweep_probe → sweep_next → fix_scope → review`, a fresh line `prepare → sweep_probe → sweep_next → recon_route` — are followed with that same rule. It cannot see a key an agent sets through `transition set:`, a key preloaded at `start`, a read through `{{stdout}}`, or an earlier successful visit that left the key; a read that is by design (an accumulator, an informational print) is an entry of its `TOLERATED` map with the reason.
 
+## Applying a tool to a sibling tree
+
+A writing anyparse command (`apq lint --fix`, `apq fmt --write`, …) applied to an external tree the project does not own runs
+as a queue line on the `sibling-apply` workflow (`.claude/workflows/sibling-apply.yaml`), never by hand: the user, 2026-12-04,
+asked for such runs to be queued like other work and for crashes, leaks and timeouts to be read from their logs. The line
+names the tree as its one absolute `touches:` entry, the command as its `sweep:` (run by `sh` in the tree with `APQ_BIN`
+pinned to the checkout's `bin/apq.js`) and an `owner:` naming the tree. A directory in `touches:` conflicts with nothing under
+`overlap: files`, so the `owner:` is what keeps two lines on one tree from running together (a restore of one would undo the
+other); `prepare` refuses a line without it:
+
+```yaml
+  - id: TREE-LINT-APPLY
+    workflow: sibling-apply
+    owner: the-tree
+    touches: [ /abs/path/of/the/tree ]
+    sweep: apq lint src --fix
+```
+
+Each exec state is one mode of `dev sibling-apply <mode> <ID>` (`dev.SiblingApply`, held by `unit.dev.SiblingApplyTest`):
+
+| state | does | exits |
+|---|---|---|
+| `prepare` | refuses a line with no `owner:`, a tree that is not a git root and a backup an earlier apply left (its `tree` or an `aside-<n>`: the whole directory goes); moves the logs of an earlier apply of the line into `earlier/apply-<n>`; copies the whole tree but its top `.git` into `.claude/backups/sibling-apply/<ID>/tree.partial`, renamed `tree` only once the copy is whole, and records its HEAD | 0 → `apply`; else the parent |
+| `apply` | on a pool lease of one to three threads (`APQ_ORACLE_PARALLEL` = the grant), runs the command with `APQ_TIMINGS`, time(1)'s usage, a no-output watchdog and a wall cap; keeps `run-<n>/` and `changed.txt` (a symlink compared by its target, never followed) in `.claude/backups/slice-logs/<ID>/` | the command ended by itself, whatever its status → `analyse`; killed by the watchdog, the cap or a signal (a status of 128 plus 1 to 31), or the exec timeout → `restore`; no lease → the parent (`retry`, no retry spent) |
+| `restore` | keeps the half-applied tree aside (`aside-<n>`), puts the backup back | the first restore → `apply` once more; the one after the retry → `analyse`, with `infrastructure.txt` |
+| `analyse` | one agent, read-only on the tree: the report (files changed, fixes by rule, time and memory, failures, for the user) and lessons, each tool defect reproduced on a scratch copy | → `check` |
+| `check` | the report holds its five sections; the tree's HEAD is the recorded one | a missing section → `analyse`; a moved HEAD → the parent |
+| `close`, `present` | files the lessons, marks the line done; the parent relays the report | |
+
+Nothing is committed, landed or made a worktree of: the changes stay in the tree, the backup stays until the user removes
+it, and both a restore and its retry assume nobody edits the tree while the line runs (a restore cannot tell an edit from
+the command's). The watchdog reads only the command's output, and `lint --fix` prints little until it ends, so its idle limit
+is generous (`--idle`, `--cap` set both bounds in whole seconds, a unit refused).
+
 ## Mutation checks: testing the tests
 
 The six layers all answer the same question from different angles: does the code do what it is supposed to do? A mutation check asks the inverted question: if the code *stopped* doing it, would anything go red? A green suite is not evidence that the suite covers anything — a mechanism can be exercised by no fixture at all and still sit inside a passing run, and the only reliable way to find such a vacuum is to break the mechanism on purpose and watch what the suite does.

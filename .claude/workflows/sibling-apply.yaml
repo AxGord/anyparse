@@ -1,0 +1,321 @@
+name: sibling-apply
+description: >-
+  One line that APPLIES a writing anyparse command (`apq lint --fix`, `apq fmt --write`, …) to an external tree this
+  project does not own and never commits to (`workflow: sibling-apply`, a child session of the dispatcher driven by a
+  driver agent). The line names the tree as its one absolute `touches:` entry, the command as its `sweep:`, and an
+  `owner:` that names the tree, so two lines on one tree are picked one after the other.
+  claim → prepare [exec: the tree but its .git copied into .claude/backups/sibling-apply/<ID>/, its HEAD recorded] →
+  apply [exec under a pool lease: the command with APQ_TIMINGS, time(1) usage, a no-output watchdog and a wall cap,
+  logs in .claude/backups/slice-logs/<ID>/] → analyse (one agent, read-only on the tree: report + lessons) → check
+  [exec: the report's sections, the tree's HEAD unchanged] → close [exec: lessons filed, the line marked done] →
+  present (the parent relays the report). A run that did not end by itself is restored from the backup (the half-applied
+  tree kept aside) and run once more; a killed retry is restored too and goes to the analysis as an infrastructure
+  failure. No commit, no land, no worktree: the command's changes stay in the tree. Detail: docs/testing.md
+  § "Applying a tool to a sibling tree".
+initial: claim
+max_transitions: 60
+model_table:
+  stages:
+    # `execute` is required by the loader; here it only sets the fallback `model` / `effort` (a line without a difficulty).
+    execute:
+      1-6: sonnet high
+      7-10: opus high
+    analyse:
+      1-6: sonnet high
+      7-10: opus high
+
+# The line's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call.
+driver:
+  model: haiku
+  effort: medium
+  prompt_ref: task-driver
+
+states:
+  claim:
+    prompt: |-
+      Sibling-apply line {{session_id}} (dispatcher {{parent_session_id}}). The picker already marked the line `[>]`.
+      context_set on THIS session (session_id {{session_id}}), each its own call:
+        slice  — the ID from the picker's line (`{{context.task}}`)
+        difficulty — the line's difficulty (1..10) when it has one: the engine then sets the analysis agent's model from
+                 this workflow's model_table — do NOT set it yourself
+      Then transition `prepare`.
+    transitions:
+      prepare: prepare
+
+  prepare:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # The backup is taken before anything runs and a standing backup is never overwritten: it is the only way back for a
+    # tree nobody can regenerate (the user, 2026-12-24: the whole tree but its .git). stdout is the tree's path alone.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" sibling-apply prepare "$SLICE" --queue "$QUEUE"
+    env:
+      SLICE: "{{context.slice}}"
+      QUEUE: "{{context.queue_file}}"
+    timeout: 600000
+    context_set:
+      target: "{{stdout_lines.0}}"
+      logs: "{{project_root}}/.claude/backups/slice-logs/{{context.slice}}"
+    on_success: apply
+    on_error: prepare_failed
+
+  prepare_failed:
+    ask: parent
+    prompt: |-
+      The apply of {{context.slice}} did not start (exit {{exit_code}}), nothing ran in its tree:
+      {{stdout}}
+      {{stderr}}
+      Hand back NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=sibling apply not prepared see=this session, and take NO transition.
+      The parent fixes the line (its one absolute `touches:` entry, its `sweep:`) or the standing backup the refusal names and messages `retry`;
+      or `queue_mark({file: "{{context.queue_file}}", id: "{{context.slice}}", to: "released"})` (back to `[ ]`), then `release`.
+    transitions:
+      retry: prepare
+      release: released
+
+  apply:
+    type: exec
+    cwd: "{{project_root}}"
+    # The command's own exit status (lint --fix answers 1 or 3 for a normal end) is a reading for the analysis; only a run
+    # that did not end by itself (a watchdog, the cap or a signal ended it) is restored and retried. No lease (75) ran
+    # nothing, so it asks the parent and spends no retry. The exec timeout is a backstop above
+    # dev's own wall cap, which writes the logs before it ends.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" sibling-apply run "$SLICE" --queue "$QUEUE"
+    env:
+      SLICE: "{{context.slice}}"
+      QUEUE: "{{context.queue_file}}"
+    timeout: 15000000
+    resource: { threads: { min: 1, max: 3 }, wait_timeout: 3600 }
+    cases:
+      "0": analyse
+      "11": restore
+      "75": no_lease
+    default: run_failed
+    on_timeout: restore
+
+  no_lease:
+    ask: parent
+    prompt: |-
+      dev sibling-apply run of {{context.slice}} never started: no pool lease came within the wait (exit {{exit_code}}).
+      The tree is untouched and the one retry after a kill is not spent.
+      Hand back NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=sibling apply found no lease see=this session and take NO transition.
+      The parent messages `retry` (the run waits for a lease again) or `stop`.
+    transitions:
+      retry: apply
+      stop: mark_stopped
+
+  run_failed:
+    ask: parent
+    prompt: |-
+      dev sibling-apply run of {{context.slice}} failed before or around the command (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      Hand back NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=sibling apply run failed see={{context.logs}} and take NO transition.
+      The parent messages `restore` (the tree is put back from the backup, then the command runs once more as after a kill),
+      `retry` (the run starts again on the tree as it stands, for a failure that wrote nothing),
+      `analyse` (the logs are read as they stand) or `stop`.
+    transitions:
+      restore: restore
+      retry: apply
+      analyse: analyse
+      stop: mark_stopped
+
+  restore:
+    type: exec
+    cwd: "{{project_root}}"
+    # The half-applied tree is kept aside before the backup is put back, so nothing a run wrote is lost; dev counts the
+    # restores itself, so the retry bound holds across a restart of the session.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" sibling-apply restore "$SLICE" --queue "$QUEUE"
+    env:
+      SLICE: "{{context.slice}}"
+      QUEUE: "{{context.queue_file}}"
+    timeout: 1800000
+    cases:
+      "0": apply
+      "12": analyse
+    default: restore_failed
+
+  restore_failed:
+    ask: parent
+    prompt: |-
+      The restore of {{context.slice}}'s tree from its backup did not finish (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      Hand back NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=the sibling tree was not restored see=this session, and take NO transition.
+      The tree may be half-applied: the backup is {{project_root}}/.claude/backups/sibling-apply/{{context.slice}}/tree, each kept half-applied tree an `aside-<n>` beside it.
+      The parent messages `retry`, `analyse` (the logs are read as they stand, the tree left as it is) or `stop`.
+    transitions:
+      retry: restore
+      analyse: analyse
+      stop: mark_stopped
+
+  analyse:
+    full_on_revisit: true
+    max_visits: 3
+    on_exhausted: blocked
+    delivers: { key: report_text, tokens: tokens_worker, agent: analyst_agent }
+    prompt: |-
+      Sibling-apply line {{context.slice}}: the command ran in {{context.target}}; one analyst reads the logs and writes the report.
+      1. Spawn ONE analyst: Agent (plain, no `subagent_type`), model {{context.model_analyse}}, effort {{context.effort_analyse}} (both empty → {{context.model}}, {{context.effort}}), prompt exactly:
+
+      You are the ANALYST of anyparse line {{context.slice}}: an anyparse command was applied to the external tree {{context.target}}, which this project does not own. The deliverable is a report, no code.
+      READ-ONLY on that tree by rule (nothing stops you but this rule, so keep it): no file of {{context.target}} is written, moved or deleted, no git command that writes runs there, no `--fix` or `--write` there; no tracked file of anyparse changes, no commit, no sub-agent, no workflow tool beyond your delivery below. Scratch files go ONLY under {{context.logs}}/scratch/ (absolute paths).
+      Your line: `rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - |\S).*)*' "{{context.queue_file}}"` — read only that; its `sweep:` is the command, its text says what the user wants reported.
+      The logs, {{context.logs}}: `run-<n>/` per run (`run.txt` the command, its exit or how it was killed, wall seconds, threads; `out.log` / `err.log` its streams, APQ_TIMINGS rows in err.log; `run.time` time(1)'s usage with the peak resident memory, absent off macOS); `changed.txt` what the tree holds against the backup after the last run; `aside-<n>.txt` what a killed run had changed before the restore; `infrastructure.txt` when the retry was killed too (the tree is then restored, and the report says the apply did not happen); `earlier/` the logs of an earlier apply of the line, not of this one. The backup, as the tree stood before the first run: {{project_root}}/.claude/backups/sibling-apply/{{context.slice}}/tree.
+      Read: the crash, the timeout or kill, a leak (peak memory, time per oracle round), the fixes applied and declined or reverted by rule, the rule errors. Each tool defect you name is REPRODUCED before it is a lesson: on a scratch copy (`cp -R` of the backup tree or of the files involved into {{context.logs}}/scratch/, then `git init` there when the command needs a git root), never on {{context.target}}; run apq as `APQ_BIN={{project_root}}/bin/apq.js apq …`. Before your last message you own no live background shell: a long command waits in ONE foreground call (`timeout` up to 600000), re-issued until it ends.
+      Your report, in English, holds exactly these sections, each heading an exact line, in this order: `## Files changed` (the count and the list from changed.txt, grouped by directory when long), `## Fixes by rule` (a table: rule | applied | declined or reverted | why declined), `## Time and memory` (wall seconds, peak resident memory, oracle rounds and their time, threads), `## Failures` (each crash, kill, timeout, rule error with its cause and the log line that shows it; `none` when there was none), `## For the user` (last: what changed in the tree, what was declined and why, what failed, in plain words for a reader who has not seen the logs).
+      Lessons: one record per tool defect, in a JSON document {"lessons": [{"id": "UPPER-CASE-ID", "kind": "<class>", "dest": "tool", "touches": ["anyparse file that exists on main"], "repro": "the command on the scratch copy and what it printed", "text": "the brief"}]}; kind `reproduced-on-real-tree` for one you reproduced on the scratch copy, `unverified` for one seen only in the logs. None seen → no lessons key.
+      Deliver: ToolSearch query `select:mcp__plugin_workflow_wf__context_set` (max_results 1); when you have lessons, first `context_set({session_id: "{{session_id}}", key: "lessons", value: <the JSON document as a string>, force: true})`; then ONE call `context_set({session_id: "{{session_id}}", key: "report_text", value: <the whole report>, force: true})`. A later fix sets it again, whole. The report itself is never a file you write.
+      Your LAST message is exactly `REPORT context report_text`.
+
+      2. context_set `analyst_agent` = the id Agent returned. END your turn with the WAITING line. Its `context_set` of report_text is the delivery: on a `DELIVERY:` line naming report_text, or on its notification, whichever comes first, transition `reported`.
+      A later visit of this state with {{context.logs}}/check.txt starting `REPORT SHAPE:`: SendMessage `{{context.analyst_agent}}` "Your report lacks sections: <that file's line>. Add them, do not redo the reading; set report_text again, whole, and reply REPORT context report_text." (an agent that no longer answers: spawn a fresh analyst as in 1.). Any other later visit: the analyst is gone, spawn it again as in 1.
+    transitions:
+      reported: check
+
+  check:
+    type: exec
+    cwd: "{{project_root}}"
+    # The analyst delivers through the context (a sub-agent may not write report files); this writes the files close reads.
+    command: |-
+      mkdir -p "$LOGS" || exit 1
+      case "$REPORT_TEXT" in ''|'{{'*) ;; *) printf '%s\n' "$REPORT_TEXT" > "$LOGS/report.md";; esac
+      case "$LESSONS" in ''|'{{'*) ;; *) printf '%s\n' "$LESSONS" > "$LOGS/lessons.json";; esac
+      node "$WF_PROJECT_ROOT/bin/dev.js" sibling-apply check "$SLICE" --queue "$QUEUE" > "$LOGS/check.txt"
+      rc=$?
+      cat "$LOGS/check.txt"
+      exit "$rc"
+    env:
+      SLICE: "{{context.slice}}"
+      QUEUE: "{{context.queue_file}}"
+      LOGS: "{{context.logs}}"
+      REPORT_TEXT: "{{context.report_text}}"
+      LESSONS: "{{context.lessons}}"
+    timeout: 60000
+    cases:
+      "0": close
+      "13": analyse
+    default: check_failed
+
+  check_failed:
+    ask: parent
+    prompt: |-
+      The check of {{context.slice}} failed (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      `HEAD MOVED` means a commit was made in a tree this project never commits to during the apply. Hand back NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=sibling apply check failed see={{context.logs}}/check.txt and take NO transition.
+      The parent messages `close` (the report stands as it is) or `stop`.
+    transitions:
+      close: close
+      stop: mark_stopped
+
+  close:
+    type: exec
+    cwd: "{{project_root}}"
+    # The logs already live in .claude/backups/slice-logs/<ID>/ and the backup stays: the parent relays the report, the user
+    # decides about the tree. Lessons first, then the mark: a failure leaves the line unmarked, never the reverse.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      [ -s "$LOGS/report.md" ] || { echo "no report in $LOGS: nothing closed"; exit 2; }
+      node "$WF_PROJECT_ROOT/bin/dev.js" lessons-file "$LOGS" --slice "$SLICE" --queue "$QUEUE" || exit 1
+      {
+        printf '# Sibling-apply line %s: what the parent does\n\n' "$SLICE"
+        printf 'Report: %s/report.md (logs beside it). Tree: %s. Backup of the tree before the apply: %s/.claude/backups/sibling-apply/%s/tree.\n\n' "$LOGS" "$TARGET" "$WF_PROJECT_ROOT" "$SLICE"
+        printf '1. The line is done and the slot is free: `slot_free`.\n\n'
+        printf '2. Relay to the user, in Russian, from the report'"'"'s `## For the user`, with the numbers of `## Files changed`, `## Fixes by rule` and `## Time and memory`. The changes stay in the tree uncommitted; the backup is removed only when the user says so. Say too that the apply assumed nobody edited the tree while it ran: a restore cannot tell such an edit from the command'"'"'s.\n\n'
+        printf '3. Lessons the script did not file are in the triage file it named; each is a reproduced tool defect for the backlog.\n'
+      } > "$LOGS/present.md"
+      "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "SIBLING-APPLY report $(date +%F); read $LOGS/report.md" || { echo "the line was not marked done"; exit 3; }
+      echo "closed $SLICE, report in $LOGS"
+    env:
+      SLICE: "{{context.slice}}"
+      QUEUE: "{{context.queue_file}}"
+      LOGS: "{{context.logs}}"
+      TARGET: "{{context.target}}"
+    timeout: 120000
+    on_success: present
+    on_error: close_failed
+
+  close_failed:
+    ask: parent
+    prompt: |-
+      Closing {{context.slice}} failed (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      Hand back NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=the sibling apply did not close see=this session, and take NO transition: the parent reads {{context.logs}} and the queue line, then messages you `retry`, or `close` after it marked the line by hand (`queue_mark` to "failed" or "done").
+    transitions:
+      retry: close
+      close: closed
+
+  present:
+    prompt: |-
+      Sibling-apply line {{context.slice}} is closed and its report is kept:
+      {{stdout}}
+      Do this in order, each its own call: `context_set({session_id: "{{session_id}}", key: "ask_parent", value: "sibling-apply report of {{context.slice}} ready for the user"})`, then transition `done`, then SubagentHandback with EXACTLY this one line (the parent reads the named file and relays it; nothing landed):
+      NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=sibling-apply report ready, the line is closed and its slot is free see={{context.logs}}/present.md
+    transitions:
+      done: presented
+
+  blocked:
+    ask: parent
+    prompt: |-
+      A driver: context_set `fail_note` on THIS session (one line, the reason: no `|`, no `⏸`, no leading `word:`), then hand back NEEDS-PARENT and take NO transition: the parent picks it.
+      Sibling-apply line {{context.slice}} could not produce a checked report (a stage ran out of tries). The tree, its backup and {{context.logs}} stay as they are. The parent messages you `close` (`[!]` with your note) or `stop`.
+    transitions:
+      close: mark_closed
+      stop: mark_stopped
+
+  mark_closed:
+    type: exec
+    command: &mark_failed |-
+      "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --failed "$SLICE" --note "${NOTE:-sibling apply blocked}"
+    env:
+      QUEUE: "{{context.queue_file}}"
+      SLICE: "{{context.slice}}"
+      NOTE: "{{context.fail_note}}"
+    timeout: 60000
+    on_success: closed
+    on_error: mark_by_hand
+
+  mark_stopped:
+    type: exec
+    command: *mark_failed
+    env:
+      QUEUE: "{{context.queue_file}}"
+      SLICE: "{{context.slice}}"
+      NOTE: "{{context.fail_note}}"
+    timeout: 60000
+    on_success: stopped
+    on_error: mark_by_hand
+
+  mark_by_hand:
+    prompt: |-
+      wf-queue refused to mark {{context.slice}} failed (exit {{exit_code}}): {{stderr}}
+      `queue_mark({file: "{{context.queue_file}}", id: "{{context.slice}}", to: "failed", note: "<the reason, one line>"})`, then `close`, or `stop` if the parent said stop.
+    transitions:
+      close: closed
+      stop: stopped
+
+  presented:
+    terminal: true
+    outcome: complete
+    prompt: "Sibling-apply line {{context.slice}} presented: hand back the NEEDS-PARENT line from the previous step and stop; its slot is the parent's to free."
+
+  closed:
+    terminal: true
+    outcome: complete
+    prompt: "Sibling-apply line {{context.slice}} closed without a report (`[!]`): its slot is free — in the dispatcher session {{parent_session_id}} transition `slot_free`."
+
+  released:
+    terminal: true
+    outcome: complete
+    prompt: "Sibling-apply line {{context.slice}} released before anything ran: in the dispatcher session {{parent_session_id}} transition `slot_free`."
+
+  stopped:
+    terminal: true
+    outcome: fail
+    prompt: |-
+      Sibling-apply line {{context.slice}} STOPPED: report to the user the line, the reason, and that its tree, the backup
+      ({{project_root}}/.claude/backups/sibling-apply/{{context.slice}}/) and the logs stay as they are. In the dispatcher session {{parent_session_id}} transition `stop`.

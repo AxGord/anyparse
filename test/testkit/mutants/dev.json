@@ -26,6 +26,46 @@
 			"site": "Gt:1",
 			"hash": "abb359a20fa0aa4e1515ee0460ca45e2",
 			"reason": "defensive: an outline prints a method row (FnMember, FinalModifiedMember) only indented under the type that declares it, and every type that declares one is a method host, so owners.length is never 0 at a method row and > 0 equals >= 0 on every reachable outline"
+		},
+		{
+			"type": "dev.SiblingApply",
+			"member": "main",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "1d162a04e0c04b65c276f41feccded4f",
+			"reason": "main only prints the StepEnd text step() returns, and every test pins that text through step(); the printed copy is the process stdout, which no in-process test reads"
+		},
+		{
+			"type": "dev.SiblingApply",
+			"member": "mirror",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "15ff3b56da832ec30b5bdc64ec1645bb",
+			"reason": "macOS openrsync makes a missing destination with its parents itself, so dropping the createDirectory is equivalent on this host; it stays for GNU rsync, which makes only the last component"
+		},
+		{
+			"type": "dev.SiblingApply",
+			"member": "prepare",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "b5e2b3ede49b80b3369fc1b7b9d5383d",
+			"reason": "FileSystem.isDirectory of a missing path answers false, so without the exists test the same refusal follows"
+		},
+		{
+			"type": "dev.SiblingApply",
+			"member": "prepare",
+			"operator": "drop-left-operand",
+			"site": "Or:1",
+			"hash": "e19420a22421a71cef948e4efdb5015f",
+			"reason": "a failed rev-parse prints nothing on stdout, and the full path of an empty string is the process cwd, never the tree, so without the ok test the same refusal follows"
+		},
+		{
+			"type": "dev.SiblingApply",
+			"member": "run",
+			"operator": "condition-false",
+			"site": "Ternary:1",
+			"hash": "d0a1d67b6b855469a9c78afd97241f21",
+			"reason": "a null status with an empty failure comes only from a process a signal ended outside the watchdog with no time(1) between; under time(1) and the outer shell every such end is a status, so no test can reach the empty-cause branch on macOS"
 		}
 	]
 }

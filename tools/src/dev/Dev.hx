@@ -62,6 +62,7 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 		{ name: 'recon-facts', main: ReconFacts.main, usage: ReconFacts.USAGE },
 		{ name: 'split-apply', main: SplitApply.main, usage: SplitApply.USAGE },
 		{ name: 'sweep-lock', main: SweepLock.main, usage: SweepLock.USAGE },
+		{ name: 'sibling-apply', main: SiblingApply.main, usage: SiblingApply.USAGE },
 		{ name: 'tmp-lifecycle', main: Tmp.main, usage: Tmp.USAGE },
 		{ name: 'fixture-cache', main: FixtureCacheCli.main, usage: FixtureCacheCli.USAGE },
 		{ name: 'jvm-portability', main: JvmProbe.main, usage: JvmProbe.USAGE },

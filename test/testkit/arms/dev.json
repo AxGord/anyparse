@@ -7317,6 +7317,181 @@
 			"find": "keep(result.out + result.err);",
 			"replace": "",
 			"note": "a red compile leaves no transcript in the gate logs and none in the battery log, so its row names an error nobody can read in context"
+		},
+		{
+			"name": "M-SIBLING-APPLY-HEAD-UNRECORDED",
+			"type": "dev.SiblingApply",
+			"method": "prepare",
+			"find": "File.saveContent(Path.join([places.logs, HEAD]), head.out);",
+			"replace": "{}",
+			"note": "prepare keeps no HEAD, so the check cannot tell a commit made in the tree during the apply"
+		},
+		{
+			"name": "M-SIBLING-APPLY-BACKUP-OVERWRITTEN",
+			"type": "dev.SiblingApply",
+			"method": "prepare",
+			"find": "if (FileSystem.exists(tree) ||",
+			"replace": "if (",
+			"note": "a second prepare overwrites the backup of the tree as it stood with a half-applied tree"
+		},
+		{
+			"name": "M-SIBLING-APPLY-ANY-GIT-DIR",
+			"type": "dev.SiblingApply",
+			"method": "prepare",
+			"find": " || FileSystem.fullPath(top.out.trim()) != FileSystem.fullPath(target)",
+			"replace": "",
+			"note": "a directory below a git root is taken for the tree, so the backup and the HEAD check cover the wrong tree"
+		},
+		{
+			"name": "M-SIBLING-APPLY-UNBACKED-RUN",
+			"type": "dev.SiblingApply",
+			"method": "run",
+			"find": "if (!FileSystem.exists(tree)) return refuse(",
+			"replace": "if (false) return refuse(",
+			"note": "the command runs in a tree no backup covers, so a killed run cannot be undone"
+		},
+		{
+			"name": "M-SIBLING-APPLY-EXIT-AS-KILL",
+			"type": "dev.SiblingApply",
+			"method": "run",
+			"find": "final signalled: Bool = status != null && status > SIGNALLED && status <= SIGNALLED + LAST_SIGNAL;",
+			"replace": "final signalled: Bool = status != 0;",
+			"note": "a command that ended by itself with a nonzero status (lint --fix residue) is restored and run again as if killed"
+		},
+		{
+			"name": "M-SIBLING-APPLY-KILL-AS-END",
+			"type": "dev.SiblingApply",
+			"method": "run",
+			"find": "exit: killed ? Killed : Done,",
+			"replace": "exit: Done,",
+			"note": "a run the watchdog or the cap ended goes to the analysis as a finished run, its half-applied tree kept"
+		},
+		{
+			"name": "M-SIBLING-APPLY-CHANGES-BLIND",
+			"type": "dev.SiblingApply",
+			"method": "changes",
+			"force": "[]",
+			"note": "the logs list no changed file, so the report cannot say what the command changed"
+		},
+		{
+			"name": "M-SIBLING-APPLY-RESTORE-SKIPPED",
+			"type": "dev.SiblingApply",
+			"method": "restore",
+			"find": "mirror(tree, places.target).check();",
+			"replace": "{}",
+			"note": "a restore keeps the half-applied tree in place, so the retry runs on top of unverified edits"
+		},
+		{
+			"name": "M-SIBLING-APPLY-ENDLESS-RETRY",
+			"type": "dev.SiblingApply",
+			"method": "restore",
+			"find": "if (round <= RETRIES)",
+			"replace": "if (true)",
+			"note": "a killed retry is restored and run again without end"
+		},
+		{
+			"name": "M-SIBLING-APPLY-SHAPE-BLIND",
+			"type": "dev.SiblingApply",
+			"method": "check",
+			"find": "if (missing.length > 0)",
+			"replace": "if (false)",
+			"note": "a report without a section the parent relays passes the check"
+		},
+		{
+			"name": "M-SIBLING-APPLY-HEAD-BLIND",
+			"type": "dev.SiblingApply",
+			"method": "check",
+			"find": "if (head.ok && head.out.trim() == recorded)",
+			"replace": "if (head.ok)",
+			"note": "a commit made in the tree during the apply passes the check"
+		},
+		{
+			"name": "M-SIBLING-APPLY-TWO-TREES",
+			"type": "dev.SiblingApply",
+			"method": "placesOf",
+			"find": "if (absolute.length != 1)",
+			"replace": "if (absolute.length == 0)",
+			"note": "a line naming two absolute paths applies to the first, a tree it did not mean"
+		},
+		{
+			"name": "M-SIBLING-APPLY-MAIN-EXIT-LOST",
+			"type": "dev.SiblingApply",
+			"method": "main",
+			"find": "return end.exit;",
+			"replace": "return 0;",
+			"note": "dev sibling-apply exits 0 whatever the step answered, so the workflow takes a refusal, a kill or a give-up for a finished step"
+		},
+		{
+			"name": "M-SIBLING-APPLY-SIGNAL-AS-END",
+			"type": "dev.SiblingApply",
+			"method": "run",
+			"find": "status <= SIGNALLED + LAST_SIGNAL;",
+			"replace": "false;",
+			"note": "a sweep a signal ended goes to the analysis as a finished run, its half-applied tree kept"
+		},
+		{
+			"name": "M-SIBLING-APPLY-OWNERLESS-LINE",
+			"type": "dev.SiblingApply",
+			"method": "placesOf",
+			"find": "if (line.owner.trim() == '')",
+			"replace": "if (false)",
+			"note": "a line with no owner is fit, so two lines on one tree may run together and one restore undoes the other"
+		},
+		{
+			"name": "M-SIBLING-APPLY-PARTIAL-TRUSTED",
+			"type": "dev.SiblingApply",
+			"method": "prepare",
+			"find": "final partial: String = Path.join([places.backup, PARTIAL]);",
+			"replace": "final partial: String = tree;",
+			"note": "a copy that failed halfway stands as the backup, so a later restore deletes what it never copied"
+		},
+		{
+			"name": "M-SIBLING-APPLY-STALE-LOGS",
+			"type": "dev.SiblingApply",
+			"method": "prepare",
+			"find": "setAside(places.logs);",
+			"replace": "FileSystem.createDirectory(places.logs);",
+			"note": "the give-up note of an earlier apply of the line stays, so a finished apply is reported as one that never happened"
+		},
+		{
+			"name": "M-SIBLING-APPLY-LINK-FOLLOWED",
+			"type": "dev.SiblingApply",
+			"method": "same",
+			"find": "return oneLinks || otherLinks",
+			"replace": "return false",
+			"note": "a symlink is read through, so a dangling or looping link throws after the command ended and no changes are kept"
+		},
+		{
+			"name": "M-SIBLING-APPLY-LIMIT-PREFIX",
+			"type": "dev.SiblingApply",
+			"method": "seconds",
+			"find": " || Std.string(parsed) != value",
+			"replace": "",
+			"note": "a limit with a unit (45m) is read as its number of seconds, so a healthy run is killed early"
+		},
+		{
+			"name": "M-SIBLING-APPLY-SIGNAL-RANGE",
+			"type": "dev.SiblingApply",
+			"method": "run",
+			"find": " && status <= SIGNALLED + LAST_SIGNAL",
+			"replace": "",
+			"note": "a sweep that ends by itself with a status past the signal range (exit 255) is taken for a kill, restored and run again"
+		},
+		{
+			"name": "M-SIBLING-APPLY-ASIDE-IGNORED",
+			"type": "dev.SiblingApply",
+			"method": "prepare",
+			"find": " || FileSystem.exists(aside)",
+			"replace": "",
+			"note": "a backup directory whose tree was removed but whose aside trees stay is reused, so the first restore of the new apply gives up"
+		},
+		{
+			"name": "M-SIBLING-APPLY-THREADS-INHERITED",
+			"type": "dev.SiblingApply",
+			"method": "run",
+			"find": "? plain.under([\u0027env\u0027, \u0027-u\u0027, ORACLE_THREADS])",
+			"replace": "? plain",
+			"note": "a run with no lease grant keeps the thread count this process inherited, so the battery environment sizes the oracle"
 		}
 	]
 }
