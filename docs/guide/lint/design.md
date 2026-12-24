@@ -403,8 +403,10 @@ typedef declared elsewhere. `anon-type-dup` counts the repeats of a structure no
 
 A typedef of an anonymous structure whose fields nothing writes, rewritten to the class notation with `final` fields.
 `Info`, DEFAULT OFF, a risky fix: with a `compilerOracle` the edit is applied, the project typechecked and a file the
-compiler rejects reverted (the finding stays report-only there); with none the rule only reports. Run it over the whole
-project: a write in a file that is not linted reads as absent, and only the oracle can catch it. Key `mode`:
+compiler rejects reverted (the finding stays report-only there); with none the rule only reports. Writes are read over the
+declared `resolutionRoots` as well as the linted files, so linting one file reports of it what linting the project does.
+With no roots declared, run the rule over the whole project: a write in a file that is not linted then reads as absent,
+and only the oracle can catch it. Key `mode`:
 `"wholeType"` (default) flags a typedef only when ALL its non-final fields can become final; `"perField"` finalizes the
 ones that can and leaves the others writable in the class notation.
 

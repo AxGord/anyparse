@@ -3327,6 +3327,46 @@
 			"find": "StdResolver.isStdFile(r.file.file) && r.type.name == standard;",
 			"replace": "StdResolver.isStdFile(r.file.file);",
 			"note": "any standard declaration bound under the literal type's name counts as that type, so another standard type imported as String makes a constant or set count as its literal"
+		},
+		{
+			"name": "M-PFTF-EVIDENCE-OF-THE-RUN",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "run",
+			"find": "evidenceOf(project, plugin, seams)",
+			"replace": "evidenceOf(files, plugin, seams)",
+			"note": "the evidence is read over the linted files only, so a run over one file flags a typedef another file of the project writes"
+		},
+		{
+			"name": "M-PFTF-EVIDENCE-COMPLETE-ONLY",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin)",
+			"replace": "RefactorSupport.completeProjectSourcesOf(plugin)",
+			"note": "a project one of whose roots matched nothing is not read at all, so a write in a root that did match is missed"
+		},
+		{
+			"name": "M-PFTF-READS-PROJECT-FOR-NOTHING",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "run",
+			"find": "if (candidates.length == 0) return [];",
+			"replace": "",
+			"note": "a run that holds no typedef to judge still reads every source of the project"
+		},
+		{
+			"name": "M-PFTF-ANY-DECL",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "hasOpenField",
+			"find": "decl.kind != seams.aliasKind || ",
+			"replace": "",
+			"note": "an abstract over a structure is taken for a typedef to judge, so a run that holds no typedef reads the whole project"
+		},
+		{
+			"name": "M-PFTF-NOTE-NEEDS-A-CANDIDATE",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "run",
+			"find": "final perField: Bool = perFieldOf(entry.file);",
+			"replace": "final perField: Bool = tree.children.exists(kid -> hasOpenField(kid, seams)) && perFieldOf(entry.file);",
+			"note": "the mode is read only for a file with a typedef to judge, so an unknown one goes unsaid in a run that holds none"
 		}
 	]
 }

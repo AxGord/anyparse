@@ -266,6 +266,14 @@
 			"site": "ExprStmt:5",
 			"hash": "398ad327cde72a4eaeb5c0c18d1527c8",
 			"reason": "equivalent: the statement only stores the answer for this spelling in the file-scoped memo; without it each later site of the file computes the same answer again"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"member": "hasOpenField",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "388f65d289ff1f1c130f31db9e13f61d",
+			"reason": "equivalent: the children of a typedef node are only structures and metadata, and bodyOf answers null for a metadata node (it holds no field), so a single child of another kind is refused with or without the test"
 		}
 	]
 }

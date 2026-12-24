@@ -10,7 +10,7 @@ import anyparse.query.CanonicalEdit;
 import anyparse.query.ReachLiveness.ReachConfiguration;
 
 /**
- * The `prefer-final-typedef-fields` check: a typedef of a structure whose fields no file of the run writes is flagged `Info` and
+ * The `prefer-final-typedef-fields` check: a typedef of a structure whose fields no file of the project writes is flagged `Info` and
  * rewritten to the class notation with `final` fields. A write of the name (assignment, compound assignment, `++`, an
  * index or reflective write with a literal key) keeps the field; in `wholeType` mode the whole typedef, in `perField` mode only
  * that field, which stays a `var`. A typedef with metadata, under `#if`, extending a structure or mixing the two forms is left
@@ -233,6 +233,20 @@ class PreferFinalTypedefFieldsCheckTest extends Test {
 			final files: Array<SourceEntry> = [pt(PT), region];
 			Assert.same(['Pt'], violationsOver(files, QueryTestHelpers.projectPlugin(files, null, true, true, [web])), region.source);
 		}
+	}
+
+	/** An unknown `mode` is said of a file with no typedef too: the note is about the config, not about a finding. */
+	@:pin('control')
+	@:killer('M-PFTF-NOTE-NEEDS-A-CANDIDATE')
+	public function testAnUnknownModeIsNotedInAFileWithNoTypedef(): Void {
+		final notes: Array<ConfigNote> = [];
+		final check: PreferFinalTypedefFields = new PreferFinalTypedefFields();
+		check.setConfigNotes(notes);
+		final config: LintConfig = LintConfig.parse('{"rules": {"prefer-final-typedef-fields": {"mode": "bogus"}}}');
+		check.setConfigResolver(_ -> config);
+		CheckFixture.violationsIn(check, [pt('package pkg;\n\nclass A {}\n')], null, _ -> config);
+		final said: String = notes.map(n -> n.message).join('');
+		Assert.isTrue(said.contains('unknown mode "bogus"'), said);
 	}
 
 	private function violations(files: Array<SourceEntry>, ?json: String): Array<Violation> {

@@ -9,6 +9,7 @@ import anyparse.check.scan.CheckScan;
 import anyparse.query.LexicalRegions;
 import anyparse.query.ParseGate;
 import anyparse.query.ReachLiveness;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
@@ -62,12 +63,18 @@ private typedef Field = {
 	final edit: Null<FixEdit>;
 }
 
+/**
+ * What the project says of field names, whichever typedef they belong to: those written, those in conditional code no build
+ * is known to compile, and the mutable names of each inline structure type.
+ */
+private typedef Evidence = { final written: Map<String, Bool>; final unverified: Map<String, Bool>; final shapes: Array<Array<String>>; }
+
 /** The field members of a structure body and whether they are written in the short form. */
 private typedef Body = { final fields: Array<QueryNode>; final short: Bool; }
 
 /**
  * The one answer to "which fields of a typedef's structure does nothing write, so that they may be `final`": a typedef of an
- * anonymous structure, `{ x:Int, y:Int }` or `{ var x:Int; }`, whose fields no write in the run names is flagged and rewritten
+ * anonymous structure, `{ x:Int, y:Int }` or `{ var x:Int; }`, whose fields no write in the project names is flagged and rewritten
  * to the class notation, `{ final x:Int; final y:Int; }`. `Severity.Info`, DEFAULT OFF, a `RiskyFix`: the edit lands only
  * through the compiler oracle, which is the proof that no write, no `++` and no unification with a writable structure was
  * missed — a file the compiler rejects keeps its form and the finding stays report-only.
@@ -87,12 +94,12 @@ private typedef Body = { final fields: Array<QueryNode>; final short: Bool; }
  *
  * ## The syntactic pre-filter
  *
- * A field is not a candidate when any file of the run writes a field of its NAME: an assignment, a compound assignment,
- * `++` / `--` on `<expr>.<name>`, an index write with that string literal, or a `Reflect.setField` / `setProperty` /
- * `deleteField` with that literal key. A write the pre-filter cannot see (a computed reflective key, a write in a file
- * outside the run) is the oracle's to reject when it is compile-visible and nobody's when it is not. A `this.<name>`
- * write inside a CLASS writes that class's own field and is no write of a typedef's. Every branch of an `#if` is read, so
- * a write no oracle configuration compiles still keeps the field a `var`. So does a use-site structure type naming it (`heldBy`).
+ * A field is not a candidate when any file of the PROJECT — the run's files and the declared `resolutionRoots`, so a run over one
+ * file judges it as a whole run does — writes a field of its NAME: an assignment, a compound assignment, `++` / `--` on
+ * `<expr>.<name>`, an index write with that string literal, or a `Reflect.setField` / `setProperty` / `deleteField` with that
+ * literal key. A write the pre-filter cannot see (a computed reflective key, a file outside the project) is the oracle's to
+ * reject when it is compile-visible. A `this.<name>` write inside a CLASS writes that class's own field, no typedef's. Every
+ * branch of an `#if` counts, compiled or not. A use-site structure type naming the field keeps it a `var` too (`heldBy`).
  *
  * ## Code no configuration compiles
  *
@@ -151,30 +158,31 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 		_plans.clear();
 		final seams: Null<Seams> = seamsOf(plugin);
 		if (seams == null) return [];
-		final parsed: Array<{ entry: { file: String, source: String }, tree: QueryNode }> = [];
+		final candidates: Array<{ entry: SourceEntry, tree: QueryNode, perField: Bool }> = [];
 		for (entry in files) {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
-			if (tree != null) parsed.push({ entry: entry, tree: tree });
+			if (tree == null) continue;
+			// asked of every file: an unknown mode is noted also where there is no typedef to judge
+			final perField: Bool = perFieldOf(entry.file);
+			if (tree.children.exists(kid -> hasOpenField(kid, seams))) candidates.push({ entry: entry, tree: tree, perField: perField });
 		}
-		final written: Map<String, Bool> = [];
-		for (item in parsed) collectWrites(item.tree, item.entry.source, false, seams, written);
-		final unverified: Map<String, Bool> = [];
-		final live: () -> Null<ReachLiveness> = ReachLiveness.ofRun(plugin);
-		for (item in parsed) ReachLiveness.collectUnverified(item.tree, item.entry, false, seams.conditionalKinds, live, unverified);
-		final shapes: Array<Array<String>> = [];
-		for (item in parsed) collectShapes(item.tree, seams, shapes);
+		// a run that holds no candidate never reads the project
+		if (candidates.length == 0) return [];
+		final project: Array<SourceEntry> = RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
+		final evidence: Evidence = evidenceOf(project, plugin, seams);
 		final out: Array<Violation> = [];
-		for (item in parsed) {
+		for (item in candidates) {
 			final ctx: FileCtx = {
 				file: item.entry.file,
 				source: item.entry.source,
 				regions: LexicalRegions.lazyOf(item.entry.source, plugin),
 				accessors: TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), item.entry.source),
-				perField: perFieldOf(item.entry.file),
-				unverified: unverified,
-				shapes: shapes
+				perField: item.perField,
+				unverified: evidence.unverified,
+				shapes: evidence.shapes
 			};
-			for (i => kid in item.tree.children) if (kid.kind == seams.aliasKind) judge(item.tree.children, i, ctx, seams, written, out);
+			for (i => kid in item.tree.children) if (hasOpenField(kid, seams))
+				judge(item.tree.children, i, ctx, seams, evidence.written, out);
 		}
 		return out;
 	}
@@ -204,7 +212,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 		final decl: QueryNode = siblings[at];
 		final name: Null<String> = decl.name;
 		final span: Null<Span> = decl.span;
-		if (name == null || span == null || decl.children.length != 1 || decl.children[0].kind != seams.anonKind) return;
+		if (name == null || span == null) return;
 		if (carriesMetaOrCondition(siblings, at, seams)) return;
 		if (ctx.unverified.exists(name) || decl.children[0].children.exists(m -> ctx.unverified.exists(m.name ?? ''))) return;
 		final planned: Null<Rewrite> = rewrite(decl.children[0], ctx, seams, written);
@@ -470,6 +478,27 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			if (span != null && span.to > end) end = span.to;
 		}
 		return end;
+	}
+
+	/** Whether `decl` is a typedef of a structure with a field left to make `final`, whatever the sources write. */
+	private static function hasOpenField(decl: QueryNode, seams: Seams): Bool {
+		if (decl.kind != seams.aliasKind || decl.children.length != 1 || decl.children[0].kind != seams.anonKind) return false;
+		final body: Null<Body> = bodyOf(decl.children[0], seams);
+		return body != null && body.fields.exists(f -> f.kind != seams.finalKind);
+	}
+
+	/** The evidence of `sources`, which are the project's whether or not the run lints them. */
+	private static function evidenceOf(sources: Array<SourceEntry>, plugin: GrammarPlugin, seams: Seams): Evidence {
+		final evidence: Evidence = { written: [], unverified: [], shapes: [] };
+		final live: () -> Null<ReachLiveness> = ReachLiveness.ofRun(plugin);
+		for (entry in sources) {
+			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
+			if (tree == null) continue;
+			collectWrites(tree, entry.source, false, seams, evidence.written);
+			ReachLiveness.collectUnverified(tree, entry, false, seams.conditionalKinds, live, evidence.unverified);
+			collectShapes(tree, seams, evidence.shapes);
+		}
+		return evidence;
 	}
 
 }
