@@ -115,7 +115,7 @@ private typedef ShardEntry = {
 	public static final STICKY_CLASSES: Array<String> = [CORPUS_CLASS, 'unit.cli.ApqDxTier5CliTest'];
 
 	/** What a class not in `CLASS_WEIGHTS` costs — the tail is flat, so one number covers it. */
-	private static inline final DEFAULT_WEIGHT: Int = 30;
+	private static inline final DEFAULT_WEIGHT: Int = 250;
 
 	/** Longest source fragment quoted back for a registration that cannot be named. */
 	private static inline final QUOTE_LIMIT: Int = 120;
@@ -136,10 +136,12 @@ private typedef ShardEntry = {
 
 	/**
 	 * In-suite self-times from a suite profile, in milliseconds, with the number of tests each class ran — the
-	 * heaviest classes of a `tools/suite-shard.sh --timings` profile; every other class is light. In-suite
+	 * heaviest classes of a `dev shard --timings` profile; every other class is light. In-suite
 	 * rather than isolated: an isolated run re-pays the resolution warm-up that the monolith pays once,
 	 * which overstates every class touching the resolution library and produces a worse split. A run's own measurement
-	 * (`--weights`, which `dev shard` refreshes after every green run) overrides a row here.
+	 * (`--weights`, which `dev shard` refreshes after every green run) overrides a row here; the parts of a plan run on separate
+	 * machines (`dev shard --part`) are dealt by this table alone, so it is taken from a run with an empty fixture cache, as
+	 * theirs is.
 	 *
 	 * Stale weights cost BALANCE, never correctness — no gate reads them, so
 	 * a class whose cost has drifted lands on a busier shard and nothing else.
@@ -148,30 +150,66 @@ private typedef ShardEntry = {
 	 * balanced, never that a particular class count vector comes out.
 	 */
 	private static final CLASS_WEIGHTS: Map<String, ClassWeight> = [
-		'unit.query.MemberReachFactsTest' => { ms: 271163, tests: 229 },
-		'unit.check.CrossScopeSoundnessTest' => { ms: 29086, tests: 8 },
-		'unit.check.haxe.oracle.OracleGenerationTest' => { ms: 16137, tests: 45 },
-		'unit.check.haxe.facts.TypedFactsProbeTest' => { ms: 14707, tests: 30 },
-		'unit.check.FactsFixGateE2ETest' => { ms: 14493, tests: 10 },
-		'unit.check.haxe.expressions.PreferStaticExtensionFactsTest' => { ms: 13904, tests: 22 },
-		'unit.query.ApqAstIntegrationTest' => { ms: 10632, tests: 1 },
-		'unit.check.haxe.facts.FactsTypeOracleE2ETest' => { ms: 10521, tests: 3 },
-		'unit.proc.PendingRunsTest' => { ms: 7064, tests: 3 },
-		'unit.check.haxe.oracle.OracleConfigListE2ETest' => { ms: 6472, tests: 13 },
-		'unit.proc.ProcessSpawnTest' => { ms: 5261, tests: 9 },
-		'unit.LexicalRegionAgreementTest' => { ms: 4402, tests: 12 },
-		'unit.check.haxe.oracle.OracleParallelVerdictTest' => { ms: 4355, tests: 1 },
-		'unit.check.haxe.oracle.CompilerOracleE2ETest' => { ms: 4132, tests: 13 },
-		'unit.MutationArmAddressTest' => { ms: 3153, tests: 4 },
-		'unit.check.haxe.oracle.OracleRunMemoTest' => { ms: 3084, tests: 7 },
-		'unit.check.common.types.ExplicitLocalTypeOracleAbstainTest' => { ms: 3012, tests: 14 },
-		'unit.check.common.types.ExplicitLocalTypeOracleE2ETest' => { ms: 2864, tests: 4 },
-		'unit.check.common.types.AvoidDynamicRiskyFixE2ETest' => { ms: 2726, tests: 7 },
-		'unit.check.common.types.ExplicitTypeReturnOracleTest' => { ms: 2183, tests: 11 },
-		'unit.check.haxe.oracle.OracleRunWiringTest' => { ms: 2030, tests: 5 },
-		'unit.check.haxe.oracle.OracleCacheTest' => { ms: 1980, tests: 11 },
-		'unit.check.common.types.AvoidDynamicBagOracleE2ETest' => { ms: 1918, tests: 2 },
-		'unit.check.common.members.PreferInlineOracleTest' => { ms: 1772, tests: 7 }
+		'unit.query.MemberReachFactsTest' => { ms: 563468, tests: 279 },
+		'unit.dev.MutationAutoTest' => { ms: 121092, tests: 14 },
+		'unit.dev.LintWarnTest' => { ms: 87245, tests: 7 },
+		'unit.dev.MutationAutoResumeTest' => { ms: 52734, tests: 4 },
+		'unit.check.FactsFixGateE2ETest' => { ms: 48646, tests: 15 },
+		'unit.proc.PendingRunsTest' => { ms: 44290, tests: 9 },
+		'unit.dev.MutationReachTest' => { ms: 43849, tests: 11 },
+		'unit.macro.SpaceFlagTest' => { ms: 41218, tests: 8 },
+		'unit.dev.LandTest' => { ms: 38175, tests: 80 },
+		'unit.TestDiscoveryMutantsTest' => { ms: 38171, tests: 2 },
+		'unit.query.ApqAstIntegrationTest' => { ms: 32349, tests: 1 },
+		'unit.macro.OptionsRecordTest' => { ms: 31018, tests: 7 },
+		'unit.check.haxe.facts.TypedFactsProbeTest' => { ms: 28422, tests: 31 },
+		'unit.TestDiscoveryNarrowTest' => { ms: 28374, tests: 2 },
+		'unit.dev.SliceGateTest' => { ms: 28167, tests: 40 },
+		'unit.check.haxe.expressions.PreferStaticExtensionFactsTest' => { ms: 25407, tests: 25 },
+		'unit.check.haxe.oracle.OracleServerPortTest' => { ms: 24723, tests: 17 },
+		'unit.macro.ElemChainFlagTest' => { ms: 23926, tests: 11 },
+		'unit.TestDiscoveryAutoKillerTest' => { ms: 22418, tests: 1 },
+		'unit.macro.SiblingScopeTest' => { ms: 21719, tests: 8 },
+		'unit.dev.GateArmsTest' => { ms: 21193, tests: 45 },
+		'unit.check.haxe.oracle.RiddenProbeTest' => { ms: 20616, tests: 6 },
+		'unit.check.haxe.oracle.OracleGenerationTest' => { ms: 20424, tests: 46 },
+		'unit.proc.ProcessSpawnTest' => { ms: 20317, tests: 20 },
+		'unit.devkit.DevkitAmbientImportsTest' => { ms: 19814, tests: 1 },
+		'unit.run.RunTest' => { ms: 19728, tests: 34 },
+		'unit.devkit.CommandTest' => { ms: 19463, tests: 26 },
+		'unit.check.haxe.oracle.OracleRunMemoTest' => { ms: 17171, tests: 25 },
+		'unit.query.CompilerFactsPackedLineTest' => { ms: 17075, tests: 4 },
+		'unit.check.common.unused.PrivateAccessFormParityTest' => { ms: 16785, tests: 9 },
+		'unit.check.haxe.facts.FactsTypeOracleE2ETest' => { ms: 16497, tests: 3 },
+		'unit.dev.ShardTest' => { ms: 15176, tests: 23 },
+		'unit.MutationArmAddressTest' => { ms: 15000, tests: 4 },
+		'unit.cli.ApqOracleServerLifetimeCliTest' => { ms: 14845, tests: 5 },
+		'unit.check.CrossScopeSoundnessTest' => { ms: 14622, tests: 9 },
+		'unit.check.haxe.oracle.ReachBuildsCacheTest' => { ms: 13056, tests: 10 },
+		'unit.check.haxe.oracle.OracleConfigListE2ETest' => { ms: 12935, tests: 13 },
+		'unit.grammar.JsonWriteMetaCompileTest' => { ms: 12735, tests: 3 },
+		'unit.grammar.JsonKeyMetaCompileTest' => { ms: 12733, tests: 4 },
+		'unit.check.haxe.oracle.GenerateStepsRunTest' => { ms: 12063, tests: 34 },
+		'unit.dev.RedOnBaseRerunTest' => { ms: 11759, tests: 5 },
+		'unit.check.RuleOptionKeysCensusTest' => { ms: 11678, tests: 4 },
+		'unit.dev.MutationArmRenderBatchTest' => { ms: 11515, tests: 8 },
+		'unit.devkit.LeaseWaitTest' => { ms: 11499, tests: 6 },
+		'unit.dev.BaseBranchBudgetTest' => { ms: 11482, tests: 4 },
+		'unit.dev.TolerantPathsHonestyTest' => { ms: 11116, tests: 3 },
+		'unit.dev.TyperConformanceTest' => { ms: 10660, tests: 7 },
+		'unit.cli.ChangedCommandPathsTest' => { ms: 10506, tests: 3 },
+		'unit.check.haxe.facts.TypedFactsCacheTest' => { ms: 10451, tests: 8 },
+		'unit.macro.FormatReaderDisplayTest' => { ms: 10446, tests: 4 },
+		'unit.grammar.haxe.HxComprehensionAllmanFixedPointTest' => { ms: 9584, tests: 12 },
+		'unit.check.haxe.members.UnusedEnumAbstractValueCheckTest' => { ms: 9310, tests: 7 },
+		'unit.macro.TriviaTypeSynthTest' => { ms: 9130, tests: 3 },
+		'unit.LexicalRegionAgreementTest' => { ms: 8177, tests: 12 },
+		'unit.query.OwnerParaphraseTest' => { ms: 8025, tests: 1 },
+		'unit.dev.MutantOperatorsTest' => { ms: 8006, tests: 22 },
+		'unit.check.common.types.ExplicitTypeReturnOracleTest' => { ms: 7310, tests: 12 },
+		'unit.dev.LandSweepTest' => { ms: 7240, tests: 20 },
+		'unit.JvmStructureWidthTest' => { ms: 7166, tests: 2 },
+		'unit.query.OwnerIndexTest' => { ms: 6995, tests: 10 }
 	];
 
 	/**

@@ -74,7 +74,7 @@ jobs:
     needs: [version, test]
     if: github.repository == 'AxGord/anyparse' && !inputs.skip_npm
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       id-token: write
     env:
@@ -97,7 +97,8 @@ jobs:
       ${{ !cancelled() && github.repository == 'AxGord/anyparse' && needs.test.result == 'success'
       && (needs.npm.result == 'success' || (inputs.skip_npm && needs.npm.result == 'skipped')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # the wait for npm below is up to 15 minutes, the submit up to 5
+    timeout-minutes: 25
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -150,7 +151,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         route: [npm, haxelib]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 5
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:

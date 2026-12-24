@@ -29,61 +29,109 @@ defaults:
     shell: bash
 
 env:
+  HXJAVA: '4.2.0'
   HXNODEJS: '12.2.0'
   UTEST: '1.13.2'
 
+# timeout-minutes is about twice what a job takes, and no less than 5: a runner can be slow to start.
 jobs:
-  # On Windows only the families that pass there; others fail or hang until the suite is ported to it.
+  # The whole suite on Linux, one shard of one plan a job. `dev shard` refuses a plan that does not place every registered
+  # class exactly once, and the number of shards is the number of these jobs, so no class can be left out. To change it,
+  # change the list.
   suite:
-    name: tests on ${{ matrix.os }}
+    name: tests on Linux, shard ${{ matrix.shard }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        include:
-          - os: ubuntu-latest
-            tests: ''
-          - os: windows-latest
-            tests: unit.core.,unit.ds.,unit.util.,unit.runtime.,unit.lowering.,unit.format.,unit.grammar.
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       # git on the Windows runner writes CRLF, which would reach the fixtures and the strings built here. Tests commit in
       # repositories they make, and a runner has no git identity.
-      - name: Configure git
+      - &configure-git
+        name: Configure git
         run: |
           git config --global core.autocrlf false
           git config --global user.name ci
           git config --global user.email ci@localhost
-      - uses: actions/checkout@v7
+      - &checkout-history
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           # the suite reads old commits of this repository
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - &setup-node
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
       # not an action of GitHub's own: pinned by commit
-      - uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
+      - &setup-haxe
+        uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
         with:
           haxe-version: '4.3.7'
-      - name: Install the build libraries
+      - &install-libraries
+        name: Install the build libraries
         run: |
           haxelib install utest "$UTEST" --quiet
           haxelib install hxnodejs "$HXNODEJS" --quiet
-      - name: Build
+          # the tests that compile a fixture for the JVM
+          haxelib install hxjava "$HXJAVA" --quiet
+      - &build
+        name: Build
         run: |
           haxe bin/apq-npm.hxml
           haxe tools/dev.hxml
           haxe test-js.hxml
+      # a test runs a workflow's own `rg` command, and the runner has none
+      - name: Install ripgrep
+        run: sudo apt-get update --quiet && sudo apt-get install --yes --quiet ripgrep
+      # A shard that starts no new test for five minutes is killed, and its last line names the test it stood in.
       - name: Test
+        id: test
         env:
-          APQ_TEST: ${{ matrix.tests }}
+          APQ_TEST_FAIL_FAST: '1'
+        run: node bin/dev.js shard -n ${{ strategy.job-total }} --part ${{ strategy.job-index }} --idle 300
+      - name: Show the failed test
+        if: failure() && steps.test.outcome == 'failure'
+        run: |
+          for log in /tmp/apq-suite-shard.*/shard*.log; do
+            sed -n '/^results: /,$p' "$log" | sed -n '1,100p'
+          done
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.test.outcome == 'failure'
+        with:
+          name: shard-${{ matrix.shard }}-log
+          path: /tmp/apq-suite-shard.*/
+
+  # Only the families that pass on Windows; others fail or hang until the suite is ported to it.
+  suite-windows:
+    name: tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - *configure-git
+      - *checkout-history
+      - *setup-node
+      - *setup-haxe
+      - *install-libraries
+      - *build
+      - name: Test
+        id: test
+        timeout-minutes: 4
+        env:
+          APQ_TEST: unit.core.,unit.ds.,unit.util.,unit.runtime.,unit.lowering.,unit.format.,unit.grammar.
+          APQ_TEST_FAIL_FAST: '1'
+          APQ_TEST_PROGRESS: ${{ runner.temp }}/started-last.txt
         run: node bin/test.js
+      - name: Name the test that started last
+        if: failure() && steps.test.outcome == 'failure'
+        run: cat "$RUNNER_TEMP/started-last.txt"
 
   package:
     name: pack npm and haxelib
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -139,7 +187,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 5
     env:
       VERSION: ${{ needs.package.outputs.version }}
     steps:
@@ -178,7 +226,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 6
     env:
       VERSION: ${{ needs.package.outputs.version }}
     steps:

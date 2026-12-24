@@ -77,8 +77,11 @@ private typedef ReadBlock = { final block: Int; final text: String; }
 		#if nodejs
 		final wide: Bool = WIDE.match(text);
 		final deflated: Buffer = Zlib.deflateRawSync(Buffer.from(text, wide ? 'utf16le' : 'latin1'), { level: 1 });
-		// a copy: what zlib answers is a view of its whole output chunk, however few bytes it filled
-		return { wide: wide, bytes: Buffer.from(deflated) };
+		// a copy: what zlib answers is a view of its whole output chunk, however few bytes it filled; outside node's buffer pool,
+		// whose slab a small copy would keep whole
+		final bytes: Buffer = Buffer.allocUnsafeSlow(deflated.length);
+		deflated.copy(bytes);
+		return { wide: wide, bytes: bytes };
 		#else
 		return text;
 		#end

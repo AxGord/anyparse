@@ -258,7 +258,7 @@ typedef Target = { var root: String; var engine: String; }
 
 	/** `/tmp/…` as git prints it, `/private/tmp/…`. */
 	private static function normalised(path: String): String {
-		return path.startsWith('/tmp/') ? '/private$path' : path;
+		return Sys.systemName() == 'Mac' && path.startsWith('/tmp/') ? '/private$path' : path;
 	}
 
 	/** `word` without one leading and one trailing quote. */

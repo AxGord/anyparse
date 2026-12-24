@@ -890,8 +890,8 @@
 			"name": "M-SHARD-SUBSET-REFRESHES-WEIGHTS",
 			"type": "dev.Shard",
 			"method": "refreshTimings",
-			"find": " || job.only != null) return;",
-			"replace": ") return;",
+			"find": " || job.only != null || job.part != null) return;",
+			"replace": " || job.part != null) return;",
 			"note": "a subset run rewrites the class weights with its own few classes, so the next whole run deals every other class by the default weight"
 		},
 		{
@@ -7506,6 +7506,46 @@
 			"find": "? plain.under([\u0027env\u0027, \u0027-u\u0027, ORACLE_THREADS])",
 			"replace": "? plain",
 			"note": "a run with no lease grant keeps the thread count this process inherited, so the battery environment sizes the oracle"
+		},
+		{
+			"name": "M-SHARD-PART-IGNORED",
+			"type": "dev.Shard",
+			"method": "execute",
+			"find": "part == null ? [ for (s in 0...shards) s ] : [part]",
+			"replace": "[ for (s in 0...shards) s ]",
+			"note": "a run asked for one part starts every shard, so each CI job runs the whole suite"
+		},
+		{
+			"name": "M-SHARD-PART-READS-WEIGHTS",
+			"type": "dev.Shard",
+			"method": "split",
+			"find": "job.part == null && FileSystem.exists(weights)",
+			"replace": "FileSystem.exists(weights)",
+			"note": "a part deals by the weights its own machine measured, so the machines plan differently and a class can land in no part"
+		},
+		{
+			"name": "M-SHARD-PART-REFRESHES-WEIGHTS",
+			"type": "dev.Shard",
+			"method": "refreshTimings",
+			"find": " || job.part != null) return;",
+			"replace": ") return;",
+			"note": "a part rewrites the class weights with its own classes, so the next whole run deals every other class by the default weight"
+		},
+		{
+			"name": "M-SHARD-PART-OUT-OF-RANGE",
+			"type": "dev.Shard",
+			"method": "partOf",
+			"find": "if (part >= shards)",
+			"replace": "if (false)",
+			"note": "a part outside the plan is taken, so a CI job that names one runs no shard of it"
+		},
+		{
+			"name": "M-SHARD-IDLE-ZERO",
+			"type": "dev.Shard",
+			"method": "idleOf",
+			"find": "if (seconds < 1)",
+			"replace": "if (false)",
+			"note": "a silence limit of no seconds is taken and switches the watchdog off"
 		}
 	]
 }

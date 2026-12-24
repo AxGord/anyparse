@@ -14,6 +14,9 @@ using Lambda;
 /** `devkit.Branches`: a branch report survives its round trip, a lease is shared, and a branch that left no report fails its steps. */
 @:nullSafety(Strict) final class BranchesTest extends Test {
 
+	/** Ends a branch the silence cut missed: a test of that cut must fail, never wait. */
+	private static inline final CUT_BY_MS: Int = 60000;
+
 	public function testAReportRoundTripsEveryOutcome(): Void {
 		final summary: Summary = new Summary();
 		summary.add('a', Passed, 1, 'note');
@@ -141,7 +144,8 @@ using Lambda;
 			final summary: Summary = new Summary();
 			final readings: Map<String, Int> = Branches.run(
 				'r1', [['lint']], ['lint'],
-				names -> Command.of([wrapper, progress]).watched(1000, progress, true), names -> dir.file('lint.json'), summary
+				names -> Command.of([wrapper, progress]).timeout(CUT_BY_MS).watched(1000, progress, true), names -> dir.file('lint.json'),
+				summary
 			);
 			Assert.isFalse(readings.keys().hasNext(), 'a cut branch read nothing');
 			final outcome: Outcome = summary.steps()[0].outcome;
@@ -250,7 +254,8 @@ using Lambda;
 			final summary: Summary = new Summary();
 			final readings: Map<String, Int> = Branches.run(
 				'r1', [['a', 'b']], ['a', 'b'],
-				names -> Command.of(['node', '-e', script, report, left, progress]).watched(1000, progress, true), names -> report, summary
+				names -> Command.of(['node', '-e', script, report, left, progress]).timeout(CUT_BY_MS).watched(1000, progress, true),
+				names -> report, summary
 			);
 			Assert.isFalse(readings.keys().hasNext());
 			Assert.same(['a', 'b'], summary.steps().map(step -> step.name));

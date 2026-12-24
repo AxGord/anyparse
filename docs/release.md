@@ -69,7 +69,8 @@ runs only in `AxGord/anyparse`, so a fork releases nothing.
 
 `ci.yml` also runs on every push to `main` and every pull request.
 
-On Linux the whole test suite runs, except what needs a checkout of the formatter's own corpus (`ANYPARSE_HXFORMAT_FORK`). On
+On Linux the whole test suite runs, except what needs a checkout of the formatter's own corpus (`ANYPARSE_HXFORMAT_FORK`), dealt
+over parallel jobs of one shard each; a job stops at its first failing test and stops the other shards. On
 Windows it is the families named in `ci.yml`, the grammars, the writer and the runtime among them: the tests of the `apq`
 commands, the queries and the lint rules do not all pass there yet. What Windows does prove of `apq` is that both packages
 install, that the command answers its version from bash and from `cmd.exe`, and that it lints and formats a file.

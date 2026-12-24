@@ -3,6 +3,7 @@ package unit.query;
 import anyparse.query.CompilerFacts;
 import anyparse.query.FactNodeRecords;
 import anyparse.query.format.json.FactCallRecord;
+import unit.cli.CliFixture;
 
 using anyparse.util.Groups;
 using StringTools;
@@ -13,6 +14,11 @@ using StringTools;
  * what its lines record.
  */
 @:nullSafety(Strict) class CompilerFactsPackedLineTest extends Test {
+
+	#if nodejs
+	/** The buffer pool of the newer node versions, in bytes. */
+	private static inline final LARGE_POOL: Int = 1 << 16;
+	#end
 
 	/** How many node lines each dump holds. */
 	private static inline final LINES: Int = 6000;
@@ -27,18 +33,7 @@ using StringTools;
 	@:killer('M-PACKED-TEXTS-CHUNK-KEPT')
 	public function testTheNodeLinesOfATableTakeLessThanHalfAByteACharacter(): Void {
 		#if nodejs
-		final gc: () -> Void = js.Syntax.code("(require('v8').setFlagsFromString('--expose-gc'), require('vm').runInNewContext('gc'))");
-		gc();
-		gc();
-		final before: Float = held();
-		final facts: CompilerFacts = table([0]);
-		gc();
-		gc();
-		final grown: Float = held() - before;
-		var chars: Int = 0;
-		for (i in 0...LINES) chars += lineOf(i, 0).length;
-		Assert.equals(CALLS, facts.node('pack.Owner.f7')?.calls.length);
-		Assert.isTrue(grown < chars * MAX_BYTES_PER_CHAR, 'the table holds ${Math.round(grown)} bytes for $chars characters of node lines');
+		assertPacked();
 		#else
 		Assert.pass();
 		#end
@@ -85,6 +80,21 @@ using StringTools;
 		Assert.equals(1, linesKept(facts, 'pack.Owner.f2'));
 		Assert.equals(2, linesKept(facts, 'pack.Owner.f3'));
 		Assert.same([0, 1], facts.buildsTyping('pack.Owner.f2'));
+	}
+
+	/** Nor does a packed block pin the slab of node's buffer pool it was cut from, which newer node versions make larger. */
+	@:pin('control')
+	@:killer('M-PACKED-TEXTS-POOLED')
+	public function testAPackedLineKeepsNoSlabOfALargeBufferPool(): Void {
+		#if nodejs
+		final size: Int = js.node.Buffer.poolSize;
+		CliFixture.always(() -> js.node.Buffer.poolSize = size, () -> {
+			js.node.Buffer.poolSize = LARGE_POOL;
+			assertPacked();
+		});
+		#else
+		Assert.pass();
+		#end
 	}
 
 	/** Whether the node `i` of a table over the dumps 0 and 1 answers the facts of its lines, read here without the table. */
@@ -150,6 +160,22 @@ using StringTools;
 	/** The memory this process holds, on the live heap and in the buffers outside it, in bytes. */
 	private static function held(): Float {
 		return js.Syntax.code('process.memoryUsage().heapUsed + process.memoryUsage().external');
+	}
+
+	/** Assert that a table grows this process by less than `MAX_BYTES_PER_CHAR` for each character of its node lines. */
+	private static function assertPacked(): Void {
+		final gc: () -> Void = js.Syntax.code("(require('v8').setFlagsFromString('--expose-gc'), require('vm').runInNewContext('gc'))");
+		gc();
+		gc();
+		final before: Float = held();
+		final facts: CompilerFacts = table([0]);
+		gc();
+		gc();
+		final grown: Float = held() - before;
+		var chars: Int = 0;
+		for (i in 0...LINES) chars += lineOf(i, 0).length;
+		Assert.equals(CALLS, facts.node('pack.Owner.f7')?.calls.length);
+		Assert.isTrue(grown < chars * MAX_BYTES_PER_CHAR, 'the table holds ${Math.round(grown)} bytes for $chars characters of node lines');
 	}
 	#end
 

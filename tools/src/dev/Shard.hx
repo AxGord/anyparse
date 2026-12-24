@@ -97,6 +97,12 @@ typedef ShardJob = {
 	/** Variables every shard runs with over this process's environment, or none when absent. */
 	final ?env: Map<String, String>;
 
+	/**
+	 * The one shard of the plan this run starts, the others being runs on other machines, or every shard when absent. Such a
+	 * run reads no class weights of its tree: the machines agree on the plan only because each computes it from the commit alone.
+	 */
+	final ?part: Int;
+
 }
 
 /** A shard plan as the run uses it: each shard's `APQ_TEST` value and its tokens, the class total, the producer check. */
@@ -139,7 +145,7 @@ typedef Summarised = {
  */
 @:nullSafety(Strict) final class Shard {
 
-	public static inline final USAGE: String = 'usage: dev shard [-n <N>] [--verify | --expect <tests>/<assertions>] [--plan-only] [--bin <test.js>] [--keep] '
+	public static inline final USAGE: String = 'usage: dev shard [-n <N> [--part <i>]] [--idle <seconds>] [--verify | --expect <tests>/<assertions>] [--plan-only] [--bin <test.js>] [--keep] '
 		+ '[--timings <tsv>] [--repo <tree>]';
 
 	/** The shard count when `-n` names none. */
@@ -206,6 +212,8 @@ typedef Summarised = {
 		final long: Null<String> = args.option('--shards');
 		final verify: Bool = args.flag('--verify');
 		final expectText: Null<String> = args.option('--expect');
+		final partText: Null<String> = args.option('--part');
+		final idleText: Null<String> = args.option('--idle');
 		final planOnly: Bool = args.flag('--plan-only');
 		final keep: Bool = args.flag('--keep');
 		final bin: Null<String> = args.option('--bin');
@@ -215,6 +223,9 @@ typedef Summarised = {
 		final shards: Int = shardCount(short ?? long, PoolLease.threads());
 		if (verify && expectText != null)
 			throw new UsageError('pass --verify or --expect, not both — --verify measures the pair --expect asserts');
+		final part: Null<Int> = partText == null ? null : partOf(partText, shards);
+		if (part != null && (verify || expectText != null))
+			throw new UsageError('--part runs one shard: its counts are no whole suite for --verify or --expect to compare');
 		final own: String = Path.join([repo, 'bin/test.js']);
 		// a relative --bin names a file in the tree, whatever the working directory
 		final testJs: String = if (bin == null)
@@ -234,6 +245,8 @@ typedef Summarised = {
 			shards: shards,
 			verify: verify,
 			expect: expectText == null ? null : parseExpect(expectText),
+			part: part,
+			idleMs: idleText == null ? null : idleOf(idleText),
 			planOnly: planOnly,
 			keep: keep,
 			timings: timings,
@@ -333,6 +346,20 @@ typedef Summarised = {
 		return 'failing: ${names.slice(0, FAILING_SHOWN).join(', ')}$more';
 	}
 
+	/** The shard `text` (`--part`) names out of `shards`, or a `UsageError`: a part outside the plan would run nothing. */
+	public static function partOf(text: String, shards: Int): Int {
+		final part: Int = isCount(text) ? Std.parseInt(text) ?? shards : shards;
+		if (part >= shards) throw new UsageError('--part expects a shard from 0 to ${shards - 1}, got \'$text\'');
+		return part;
+	}
+
+	/** The seconds `text` (`--idle`) names, as milliseconds, or a `UsageError`: a limit of 0 would switch the watchdog off. */
+	public static function idleOf(text: String): Int {
+		final seconds: Int = isCount(text) ? Std.parseInt(text) ?? 0 : 0;
+		if (seconds < 1) throw new UsageError('--idle expects a positive number of seconds, got \'$text\'');
+		return seconds * MS_PER_SECOND;
+	}
+
 	/** How long a shard of `job` may be silent before it is cut. */
 	private static inline function idleLimit(job: ShardJob): Int {
 		return job.idleMs ?? IDLE_MS;
@@ -344,42 +371,30 @@ typedef Summarised = {
 		if (split == null) return 1;
 		final shards: Int = split.lists.length;
 		if (job.planOnly) {
-			job.print('dev shard: ${split.classes} classes over $shards shards (class parity OK)');
-			job.print('  plan: ${Path.join([work, 'assigned.txt'])}');
-			for (s => list in split.lists) job.print('  shard $s: ${list.length} classes -> ${Path.join([work, 'shard$s.list'])}');
+			printPlan(job, work, split);
 			return 0;
 		}
 		final tally: String = Path.join([work, 'fixture-cache.tally']);
 		final shim: Null<String> = job.fixtureCache == null ? null : fixtureShim(job, work, tally);
-		final path: String = Sys.getEnv('PATH') ?? '';
 		final verdict: Verdict = new Verdict();
-		final started: Float = Timer.stamp();
-		final runs: Array<Result> = Pool.of(shards).map(
-			[ for (s in 0...shards) s ],
-			s -> callerGc(
-				overlaid(cmd('node ${job.testJs}'), job.env)
-					.at(job.repo)
-					.env('PATH', shim == null ? path : '$shim:$path')
-					.env(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(shim))
-					.env('APQ_TEST', split.filters[s])
-					.env('APQ_TEST_TIMING', Path.join([work, 'shard$s.timing']))
-					.env('APQ_TEST_PROGRESS', progressFile(work, s))
-					.timeout(SHARD_TIMEOUT_MS)
-					.watched(idleLimit(job), progressFile(work, s))
-			)
-		);
-		final elapsed: Int = Math.round((Timer.stamp() - started) * MS_PER_SECOND);
+		final since: Float = Timer.stamp();
+		final part: Null<Int> = job.part;
+		final own: Array<Int> = part == null ? [ for (s in 0...shards) s ] : [part];
+		final classes: Int = part == null ? split.classes : split.lists[part].length;
+		final where: String = part == null ? '$shards shards' : 'shard $part of $shards';
+		final runs: Array<Result> = started(job, work, split.filters, own, shim);
+		final elapsed: Int = Math.round((Timer.stamp() - since) * MS_PER_SECOND);
 		final sum: Tally = {
 			tests: 0,
 			assertions: 0,
 			failures: 0,
 			errors: 0
 		};
-		for (s => result in runs) add(sum, reportShard(job, work, s, split.lists[s].length, result, verdict));
+		for (i => result in runs) add(sum, reportShard(job, work, own[i], split.lists[own[i]].length, result, verdict));
 		job.print(
-			'--- suite-shard: ${split.classes} classes / ${sum.tests} tests / ${sum.assertions} assertions / ${sum.failures} failures / '
+			'--- suite-shard: $classes classes / ${sum.tests} tests / ${sum.assertions} assertions / ${sum.failures} failures / '
 			+ '${sum.errors} errors in ${Std.int(elapsed / MS_PER_SECOND)}.${pad(elapsed % MS_PER_SECOND, MILLIS_WIDTH, '0')}s '
-			+ 'across $shards shards ---'
+			+ 'across $where ---'
 		);
 		job.print(
 			if (job.fixtureCache == null)
@@ -402,7 +417,7 @@ typedef Summarised = {
 		job.print(
 			verdict.red
 				? 'suite-shard: FAILED — ${verdict.reasons.length == 0 ? 'see the messages above' : verdict.reasons.join('; ')}'
-				: 'suite-shard: PASS — ${split.classes} classes / ${sum.tests} tests / ${sum.assertions} assertions over $shards shards'
+				: 'suite-shard: PASS — $classes classes / ${sum.tests} tests / ${sum.assertions} assertions over $where'
 		);
 		return verdict.red ? 1 : 0;
 	}
@@ -431,7 +446,7 @@ typedef Summarised = {
 		// a subset deals over no more shards than it has classes
 		final shards: Int = only == null ? job.shards : Std.int(Math.min(job.shards, classes.length));
 		final weights: String = Path.join([job.repo, WEIGHTS]);
-		final measured: Null<Map<String, ClassWeight>> = FileSystem.exists(weights) && FileSystem.stat(weights).size > 0
+		final measured: Null<Map<String, ClassWeight>> = job.part == null && FileSystem.exists(weights) && FileSystem.stat(weights).size > 0
 			? ShardPlan.parseWeights(File.getContent(weights)) : null;
 		final placements: Array<ShardPlacement> = switch ShardPlan.planClasses(classes, shards, classesFile, measured, only != null) {
 			case Planned(placements): placements;
@@ -598,7 +613,7 @@ typedef Summarised = {
 		} ].join('\n'));
 		final timings: Null<String> = job.timings;
 		if (timings != null) File.saveContent(timings, merged);
-		if (verdict.red || verdict.partial || merged == '' || job.only != null) return;
+		if (verdict.red || verdict.partial || merged == '' || job.only != null || job.part != null) return;
 		// staged beside the target: a rename never crosses a filesystem, and a reader never sees half a file
 		final target: String = Path.join([job.repo, WEIGHTS]);
 		final staged: String = '$target.${js.Node.process.pid}.tmp';
@@ -714,6 +729,34 @@ typedef Summarised = {
 		var out: Command = command;
 		if (env != null) for (name => value in env) out = out.env(name, value);
 		return out;
+	}
+
+	/** Run the shards `own` of the plan at once, each on its filter, and answer their results in that order. */
+	private static function started(
+		job: ShardJob, work: String, filters: Array<String>, own: Array<Int>, shim: Null<String>
+	): Array<Result> {
+		final path: String = Sys.getEnv('PATH') ?? '';
+		return Pool.of(own.length).map(
+			own,
+			s -> callerGc(
+				overlaid(cmd('node ${job.testJs}'), job.env)
+					.at(job.repo)
+					.env('PATH', shim == null ? path : '$shim:$path')
+					.env(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(shim))
+					.env('APQ_TEST', filters[s])
+					.env('APQ_TEST_TIMING', Path.join([work, 'shard$s.timing']))
+					.env('APQ_TEST_PROGRESS', progressFile(work, s))
+					.timeout(SHARD_TIMEOUT_MS)
+					.watched(idleLimit(job), progressFile(work, s))
+			)
+		);
+	}
+
+	/** What `--plan-only` answers: the plan's file and each shard's class count and list. */
+	private static function printPlan(job: ShardJob, work: String, split: ShardSplit): Void {
+		job.print('dev shard: ${split.classes} classes over ${split.lists.length} shards (class parity OK)');
+		job.print('  plan: ${Path.join([work, 'assigned.txt'])}');
+		for (s => list in split.lists) job.print('  shard $s: ${list.length} classes -> ${Path.join([work, 'shard$s.list'])}');
 	}
 
 }

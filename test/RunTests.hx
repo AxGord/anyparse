@@ -166,6 +166,8 @@ class RunTests {
 		// reapable; the report is not reproducible.
 		runner.onComplete.add(_ -> try ScratchRoot.removeScratchRoot(scratch) catch (_exception: haxe.Exception) {});
 		utest.ui.Report.create(runner, verbose ? AlwaysShowSuccessResults : NeverShowSuccessResults, AlwaysShowHeader);
+		// after the report: the test that ends the run is counted by it first
+		stopAtFirstFailure(runner);
 		runner.run();
 	}
 
@@ -244,6 +246,23 @@ class RunTests {
 		runner.onTestStart.add(
 			h -> sys.io.File.saveContent(path, '${Type.getClassName(Type.getClass(h.fixture.target))}.${h.fixture.method}')
 		);
+	}
+
+	/**
+	 * `APQ_TEST_FAIL_FAST=1`: end the run at the first test that does not pass, with the report of what ran — the report's own
+	 * handler ends the process. The variable is cleared for this process's children: a runner a test starts runs whole.
+	 */
+	private static function stopAtFirstFailure(runner: Runner): Void {
+		final asked: Null<String> = Sys.getEnv('APQ_TEST_FAIL_FAST');
+		if (asked == null || asked == '') return;
+		Sys.putEnv('APQ_TEST_FAIL_FAST', '');
+		runner.onProgress.add(progress -> for (assertation in progress.result.assertations)
+			switch assertation {
+				case Success(_), Ignore(_):
+				case _:
+					runner.onComplete.dispatch(runner);
+					return;
+			});
 	}
 
 }

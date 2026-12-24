@@ -1248,8 +1248,8 @@
 			"name": "M-PACKED-TEXTS-CHUNK-KEPT",
 			"type": "anyparse.core.PackedTexts",
 			"method": "pack",
-			"find": "bytes: Buffer.from(deflated)",
-			"replace": "bytes: deflated",
+			"find": "bytes: bytes }",
+			"replace": "bytes: deflated }",
 			"note": "a sealed block keeps the whole output chunk zlib filled a part of, so the packed texts take the memory of the texts themselves"
 		},
 		{
@@ -1299,6 +1299,14 @@
 			"find": "block % KEPT",
 			"replace": "block",
 			"note": "every block read once stays read back, so the heap the packing saved is given back as the texts are read"
+		},
+		{
+			"name": "M-PACKED-TEXTS-POOLED",
+			"type": "anyparse.core.PackedTexts",
+			"method": "pack",
+			"find": "Buffer.allocUnsafeSlow(deflated.length)",
+			"replace": "Buffer.allocUnsafe(deflated.length)",
+			"note": "a sealed block is cut from the buffer pool and keeps its whole slab, so the packed texts take the memory of the texts themselves"
 		}
 	]
 }

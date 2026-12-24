@@ -3,6 +3,7 @@ package unit.dev;
 import anyparse.util.Compare;
 import dev.GateTree;
 import dev.Shard;
+import dev.ShardFilter;
 import dev.ShardPlan;
 import devkit.Args.UsageError;
 import devkit.Cmd.cmd;
@@ -38,6 +39,7 @@ const classes = fs.readFileSync(path.join(__dirname, 'classes.txt'), 'utf8').spl
 (function () {
 if (process.argv.includes('--list-classes')) return process.stdout.write(classes.join('\\n') + '\\n');
 fs.appendFileSync(path.join(__dirname, 'runs'), (process.env.APQ_TEST ? 'shard' : 'mono') + '\\n');
+if (process.env.APQ_TEST) fs.writeFileSync(path.join(__dirname, 'tokens'), process.env.APQ_TEST);
 if (process.env.FAKE_SHARD_ENV) fs.appendFileSync(path.join(__dirname, 'env'), process.env.FAKE_SHARD_ENV + '\\n');
 const mode = fs.readFileSync(path.join(__dirname, 'mode'), 'utf8').trim();
 const tokens = (process.env.APQ_TEST || '').split(',').filter(t => t);
@@ -61,6 +63,9 @@ process.stdout.write((failed ? classes[0] + '\\n  testBroken: FAIL\\n    line: 1
 process.exitCode = failed;
 })();
 ";
+
+	/** The variable that keeps a run of the command line off the user's own fixture cache. */
+	private static final NO_FIXTURE_CACHE: String = 'APQ_SUITE_NO_FIXTURE_CACHE';
 
 	public function testExpectIsTwoCountsAndOneSlash(): Void {
 		Assert.same({ tests: 12, assertions: 34 }, Shard.parseExpect('12/34'));
@@ -335,15 +340,105 @@ process.exitCode = failed;
 		});
 	}
 
+	/**
+	 * The runs of every part of one plan, each on a machine of its own, together start each registered class exactly once, and
+	 * each says which shard it was; no class weights of the tree are read, which would deal the machines different plans.
+	 */
+	@:pin('control')
+	@:killer('M-SHARD-PART-IGNORED')
+	@:killer('M-SHARD-PART-READS-WEIGHTS')
+	public function testThePartsOfAPlanTogetherRunEveryClassOnce(): Void {
+		final started: Array<String> = [];
+		for (part in 0...3) TempDir.with(dir -> {
+			FileSystem.createDirectory(dir.file('bin'));
+			// weights that differ by machine, as each machine's own last run would leave them
+			final heavy: String = TestRegistry.classNames()[part + 5];
+			File.saveContent(dir.file('bin/.suite-timings.tsv'), '900000\t1\t$heavy\n');
+			final run: Ran = runFake(dir, 'green', 3, false, null, null, null, null, null, null, part);
+			Assert.equals(0, run.status, run.warned.join('\n'));
+			Assert.stringContains(' over shard $part of 3', run.printed[run.printed.length - 1]);
+			Assert.same(['shard'], runsOf(dir), 'one process for the one part');
+			for (token in File.getContent(dir.file('tokens')).split(',')) started.push(token);
+		});
+		final owed: Map<String, Int> = [ for (name in TestRegistry.classNames()) name => 1 ];
+		for (token in started) {
+			final read: ShardToken = ShardFilter.parse(token);
+			// a slice names how many there are, so the first one seen says what the class still owes
+			if (read.parts > 1 && owed[read.cls] == 1 && !started.exists(t -> t == read.cls)) owed[read.cls] = read.parts;
+		}
+		for (token in started) {
+			final cls: String = ShardFilter.parse(token).cls;
+			owed[cls] = (owed[cls] ?? 0) - 1;
+		}
+		Assert.equals(started.length, [ for (token in started) token => true ].count(), 'no token runs twice');
+		Assert.same([], [ for (name => left in owed) if (left != 0) '$name: $left' ], 'every class ran whole, once');
+	}
+
+	/** A green part is one shard of the suite: the weights a whole run deals by stay as they are. */
+	@:pin('control')
+	@:killer('M-SHARD-PART-REFRESHES-WEIGHTS')
+	public function testAPartLeavesTheWeights(): Void {
+		TempDir.with(dir -> {
+			final run: Ran = runFake(dir, 'green', 2, false, null, null, null, null, null, null, 1);
+			Assert.equals(0, run.status, run.warned.join('\n'));
+			Assert.isFalse(FileSystem.exists(dir.file('bin/.suite-timings.tsv')));
+		});
+	}
+
+	/** A part outside the plan is refused, never a green run of nothing; so is a silence limit of no seconds. */
+	@:pin('control')
+	@:killer('M-SHARD-PART-OUT-OF-RANGE')
+	@:killer('M-SHARD-IDLE-ZERO')
+	public function testAPartOutsideThePlanAndASilenceOfNothingAreRefused(): Void {
+		Assert.equals(0, Shard.partOf('0', 8));
+		Assert.equals(7, Shard.partOf('7', 8));
+		for (bad in ['8', '-1', '', 'x', '1/8']) Assert.raises(Shard.partOf.bind(bad, 8), UsageError, bad);
+		Assert.equals(300000, Shard.idleOf('300'));
+		Assert.equals(1000, Shard.idleOf('1'));
+		for (bad in ['0', '-5', '', 'x', '5m']) Assert.raises(Shard.idleOf.bind(bad), UsageError, bad);
+	}
+
+	/** `--part` and `--idle` as a CI job types them: one shard of the plan runs, and a silent one is cut after those seconds. */
+	public function testTheCommandLineRunsOnePartAndCutsItAtTheSilenceItNames(): Void {
+		TempDir.with(dir -> {
+			Assert.stringContains(' over shard 1 of 3', commandLine(dir, 'green', ['-n', '3', '--part', '1']));
+			Assert.same(['shard'], runsOf(dir));
+		});
+		TempDir.with(dir -> {
+			final cut: String = commandLine(dir, 'stall', ['-n', '1', '--part', '0', '--idle', '1']);
+			Assert.stringContains('made no progress for 1 s', cut);
+			Assert.stringContains('last started: unit.Fake.testStuck', cut);
+		});
+	}
+
+	/** The counts of one part are no whole suite, so a comparison with one is refused before a shard starts; without it neither is. */
+	public function testAPartRefusesTheWholeSuiteComparisons(): Void {
+		TempDir.with(dir -> {
+			for (compared in [['--verify'], ['--expect', '1/2']])
+				Assert.raises(commandLine.bind(dir, 'green', ['-n', '2', '--part', '0'].concat(compared)), UsageError, compared.join(' '));
+			Assert.isFalse(FileSystem.exists(dir.file('runs')));
+			Assert.stringContains('the one shard is the monolith run', commandLine(dir, 'green', ['-n', '1', '--verify']));
+			Assert.stringContains('DIVERGED from --expect 1/2', commandLine(dir, 'green', ['-n', '1', '--expect', '1/2']));
+		});
+	}
+
+	/** `--plan-only` names the plan's file and every shard's class list, and starts no shard. */
+	public function testThePlanAloneNamesEveryShardsList(): Void {
+		TempDir.with(dir -> {
+			final printed: String = commandLine(dir, 'green', ['-n', '2', '--plan-only']);
+			Assert.stringContains('dev shard: ${TestRegistry.classNames().length} classes over 2 shards (class parity OK)', printed);
+			Assert.stringContains('/assigned.txt', printed);
+			for (s in 0...2) Assert.stringContains('/shard$s.list', printed);
+			Assert.isFalse(FileSystem.exists(dir.file('runs')));
+		});
+	}
+
 	/** `dev shard` over the fake runner in `dir` in `mode`; a kept work directory is removed again. */
 	private static function runFake(
 		dir: TempDir, mode: String, shards: Int, verify: Bool, ?expect: SuiteCounts, ?idleMs: Int, ?only: Array<String>,
-		?failing: Array<String> -> Void, ?wholeRed: Bool -> Void, ?env: Map<String, String>
+		?failing: Array<String> -> Void, ?wholeRed: Bool -> Void, ?env: Map<String, String>, ?part: Int
 	): Ran {
-		File.saveContent(dir.file('fake.js'), RUNNER);
-		File.saveContent(dir.file('classes.txt'), TestRegistry.classNames().join('\n') + '\n');
-		File.saveContent(dir.file('mode'), mode);
-		FileSystem.createDirectory(dir.file('bin'));
+		writeFake(dir, mode);
 		final printed: Array<String> = [];
 		final warned: Array<String> = [];
 		final status: Int = Shard.run({
@@ -362,7 +457,8 @@ process.exitCode = failed;
 			failing: failing,
 			wholeRed: wholeRed,
 			only: only,
-			env: env
+			env: env,
+			part: part
 		});
 		for (line in warned) if (line.startsWith('dev shard: work files kept in '))
 			js.Syntax.code(
@@ -382,6 +478,30 @@ process.exitCode = failed;
 		if (pid != null) try js.Node.process.kill(pid) catch (exception: haxe.Exception) { // noqa: swallowed-exception
 			// the sleeper may be gone already
 		}
+	}
+
+	/** Write the fake runner into `dir`, to run in `mode`. */
+	private static function writeFake(dir: TempDir, mode: String): Void {
+		File.saveContent(dir.file('fake.js'), RUNNER);
+		File.saveContent(dir.file('classes.txt'), TestRegistry.classNames().join('\n') + '\n');
+		File.saveContent(dir.file('mode'), mode);
+		FileSystem.createDirectory(dir.file('bin'));
+	}
+
+	/** What `dev shard <args>` said on stdout, then on stderr, run over the fake runner in `dir` in `mode`. */
+	private static function commandLine(dir: TempDir, mode: String, args: Array<String>): String {
+		writeFake(dir, mode);
+		final saved: Null<String> = Sys.getEnv(NO_FIXTURE_CACHE);
+		// a list, not a string added to: the analyzer reads the string before the call that fills it
+		final said: Array<String> = [];
+		CliFixture.always(() -> Sys.putEnv(NO_FIXTURE_CACHE, saved), () -> {
+			Sys.putEnv(NO_FIXTURE_CACHE, '1');
+			final warned: String = CliFixture.captureStderr(
+				() -> said.push(CliFixture.captureStdout(() -> Shard.main(['--repo', dir.path, '--bin', 'fake.js'].concat(args))))
+			);
+			said.push(warned);
+		});
+		return said.join('');
 	}
 
 }

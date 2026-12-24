@@ -18,6 +18,22 @@
 			"find": "final scratch: String = ScratchRoot.isolateTempDir();",
 			"replace": "unit.cli.CliFixture.repoRoot(); final scratch: String = ScratchRoot.isolateTempDir();",
 			"note": "the runner names CliFixture again, so every narrow build types the whole query engine and the small build is gone"
+		},
+		{
+			"name": "M-RUNNER-FAIL-FAST-IGNORED",
+			"type": "RunTests",
+			"method": "stopAtFirstFailure",
+			"find": "if (asked == null || asked == '') return;",
+			"replace": "if (true) return;",
+			"note": "a run asked to stop at its first red test runs to the end"
+		},
+		{
+			"name": "M-RUNNER-FAIL-FAST-INHERITED",
+			"type": "RunTests",
+			"method": "stopAtFirstFailure",
+			"find": "Sys.putEnv('APQ_TEST_FAIL_FAST', '');",
+			"replace": "",
+			"note": "a runner a test starts inherits the switch and stops early too"
 		}
 	]
 }
