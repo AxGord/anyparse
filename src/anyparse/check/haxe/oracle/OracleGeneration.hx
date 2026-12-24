@@ -15,6 +15,7 @@ import anyparse.proc.SpawnJob;
 import anyparse.query.ConfigFinder;
 import anyparse.query.FileIdentity;
 import anyparse.query.OracleProvider.PreparedOracles;
+import anyparse.query.ProjectState;
 import haxe.Exception;
 import haxe.io.Path;
 
@@ -95,9 +96,6 @@ typedef GenerationGroup = {
  * and only a regeneration takes it exclusively, after every other live reader is done (`holdShared`, `holdExclusive`).
  */
 @:nullSafety(Strict) final class OracleGeneration {
-
-	/** The per-project directory, directly under a generation's root, that holds hxq's generation state. */
-	public static final STATE_DIR: String = '.apq';
 
 	/** Files read (not answered from a memo) by `hashOf` in this process — tests read it to prove a file is read once per step. */
 	public static var hashReads(default, null): Int = 0;
@@ -181,20 +179,13 @@ typedef GenerationGroup = {
 				run.observed[group.key] = observe(group, seen);
 			OracleGenerationLock.dropShared(lock, run.me);
 		}
-		// Every state directory the judging created ignores ITSELF — a `.gitignore` of `*`, the pytest / ruff / mypy
-		// cache shape — so no project lists it in its own ignore file. Written only when missing; a failed write costs one
-		// note per root, never the run.
-		#if (sys || nodejs)
+		// a failed write of the state directory's own ignore file costs one note per root, never the run
 		final stateRoots: Array<String> = [];
 		for (group in judged) addOnce(stateRoots, Path.directory(Path.directory(stateDir(group))));
 		for (root in stateRoots) {
-			final ignore: String = Path.join([root, '.gitignore']);
-			if (sys.FileSystem.exists(root) && !sys.FileSystem.exists(ignore)) try
-				sys.io.File.saveContent(ignore, '*\n')
-			catch (exception: Exception)
-				notes.push('could NOT write $ignore (${exception.message}) — list $STATE_DIR/ in the project\'s ignore file instead');
+			final unwritten: Null<String> = ProjectState.ignoreItself(root);
+			if (unwritten != null) notes.push(unwritten);
 		}
-		#end
 		var attempts: Int = 0;
 		while (true) {
 			regenerate(run, candidates, groups);
@@ -327,7 +318,7 @@ typedef GenerationGroup = {
 		hxmls.sort(anyparse.util.Compare.compareString);
 		final declaring: String = FileIdentity.realPath(absolute(Sys.getCwd(), group.generate.root));
 		final home: String = ConfigFinder.projectRoot(declaring) ?? declaring;
-		return Path.join([home, STATE_DIR, 'oracle-generate', ContentHash.md5(hxmls.join('\n'))]);
+		return Path.join([ProjectState.dirOf(home), 'oracle-generate', ContentHash.md5(hxmls.join('\n'))]);
 		#else
 		return '';
 		#end
@@ -760,7 +751,7 @@ typedef GenerationGroup = {
 		if (depth > MAX_TREE_DEPTH) return;
 		final entries: Array<String> = try sys.FileSystem.readDirectory(dir) catch (exception: haxe.Exception) [];
 		// hxq's own generation state is never an input: every generation writes it
-		for (entry in entries) if (entry != STATE_DIR) {
+		for (entry in entries) if (entry != ProjectState.STATE_DIR) {
 			final full: String = Path.join([dir, entry]);
 			final rel: String = relative == '' ? entry : '$relative/$entry';
 			if (sys.FileSystem.isDirectory(full))

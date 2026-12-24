@@ -304,33 +304,25 @@
 			"name": "M-GENERATE-STATE-IN-TMPDIR",
 			"type": "anyparse.check.haxe.oracle.OracleGeneration",
 			"method": "stateDir",
-			"find": "return Path.join([home, STATE_DIR, 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
-			"replace": "return Path.join([Sys.getEnv('TMPDIR') ?? '/tmp', STATE_DIR, 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
+			"find": "return Path.join([ProjectState.dirOf(home), 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
+			"replace": "return Path.join([ProjectState.dirOf(Sys.getEnv('TMPDIR') ?? '/tmp'), 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
 			"note": "the generation record and lock live under TMPDIR, so runs with different TMPDIRs share no lock and rm -rf the same tree concurrently"
 		},
 		{
 			"name": "M-GENERATE-STATE-DIR-HASHED",
 			"type": "anyparse.check.haxe.oracle.OracleGeneration",
 			"method": "listTree",
-			"find": "for (entry in entries) if (entry != STATE_DIR) {",
+			"find": "for (entry in entries) if (entry != ProjectState.STATE_DIR) {",
 			"replace": "for (entry in entries) if (true) {",
 			"note": "a directory input that holds the generation root hashes hxq's own state, which every generation rewrites, so it never reads as current"
 		},
 		{
-			"name": "M-GENERATE-STATE-NOT-IGNORED",
+			"name": "M-GENERATE-IGNORE-FAILURE-UNSAID",
 			"type": "anyparse.check.haxe.oracle.OracleGeneration",
 			"method": "prepare",
-			"find": "sys.io.File.saveContent(ignore, '*\\n')",
-			"replace": "sys.io.File.saveContent(ignore, '')",
-			"note": "the state directory's .gitignore matches nothing, so every project has to list .apq/ in its own ignore file again"
-		},
-		{
-			"name": "M-GENERATE-IGNORE-OVERWRITTEN",
-			"type": "anyparse.check.haxe.oracle.OracleGeneration",
-			"method": "prepare",
-			"find": " && !sys.FileSystem.exists(ignore)",
+			"find": "if (unwritten != null) notes.push(unwritten);",
 			"replace": "",
-			"note": "an ignore file already inside the state directory is rewritten on every run, discarding whatever the project put there"
+			"note": "a state directory that could not ignore itself shows up as untracked files with nothing said about why"
 		},
 		{
 			"name": "M-GENERATE-ORDER-BY-KEY",
@@ -376,8 +368,8 @@
 			"name": "M-GENERATE-STATE-BY-CONFIG-ROOT",
 			"type": "anyparse.check.haxe.oracle.OracleGeneration",
 			"method": "stateDir",
-			"find": "return Path.join([home, STATE_DIR, 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
-			"replace": "return Path.join([absolute(Sys.getCwd(), group.generate.root), STATE_DIR, 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
+			"find": "return Path.join([ProjectState.dirOf(home), 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
+			"replace": "return Path.join([ProjectState.dirOf(absolute(Sys.getCwd(), group.generate.root)), 'oracle-generate', ContentHash.md5(hxmls.join('\\n'))]);",
 			"note": "the generation state lives beside the declaring config, so two configs over one tree take two locks and delete the tree under each other"
 		},
 		{
@@ -1009,9 +1001,89 @@
 			"name": "M-FIXREJECT-KEY-IGNORES-INPUTS",
 			"type": "anyparse.check.haxe.oracle.RejectedFixes",
 			"method": "keyOf",
-			"find": "builds.push('${OracleDeclaration.oracleKey(oracle)}\\n$inputs');",
+			"find": "builds.push('${OracleDeclaration.oracleKey({ hxml: hxml, dir: dir, defines: oracle.defines })}\\n$inputs');",
 			"replace": "builds.push(OracleDeclaration.oracleKey(oracle));",
 			"note": "a changed hxml, define, library or compiler leaves a recorded rejection standing, so a fix the new inputs would accept stays withheld"
+		},
+		{
+			"name": "M-FIXREJECT-KEY-FILE-AS-SPELLED",
+			"type": "anyparse.check.haxe.oracle.RejectedFixes",
+			"method": "keyOf",
+			"find": "final path: String = FileIdentity.realPath(file);",
+			"replace": "final path: String = file;",
+			"note": "a run that spells the scope another way misses every rejection recorded for the same files"
+		},
+		{
+			"name": "M-FIXREJECT-KEY-BUILD-DIR-AS-SPELLED",
+			"type": "anyparse.check.haxe.oracle.RejectedFixes",
+			"method": "keyOf",
+			"find": "FileIdentity.realPath(oracle.dir ?? Sys.getCwd())",
+			"replace": "oracle.dir ?? Sys.getCwd()",
+			"note": "a project entered through a link asks under another build directory and misses every recorded rejection"
+		},
+		{
+			"name": "M-FIXREJECT-KEY-HXML-AS-SPELLED",
+			"type": "anyparse.check.haxe.oracle.RejectedFixes",
+			"method": "keyOf",
+			"find": "FileIdentity.canonical(dir, oracle.hxml)",
+			"replace": "oracle.hxml",
+			"note": "one hxml named relative and absolute is two builds, so a rejection recorded under one is compiled again under the other"
+		},
+		{
+			"name": "M-FIXREJECT-KEY-IGNORES-SOURCE",
+			"type": "anyparse.check.haxe.oracle.RejectedFixes",
+			"method": "keyOf",
+			"find": "ContentHash.md5(before)",
+			"replace": "''",
+			"note": "a rejection recorded for one state of a file answers for another state of it"
+		},
+		{
+			"name": "M-FIXREJECT-LEDGER-IN-TMPDIR",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "rejectsFile",
+			"find": "ProjectState.dirOf(home)",
+			"replace": "ProjectState.dirOf(Sys.getEnv('TMPDIR') ?? '/tmp')",
+			"note": "the ledger goes with the temp dir, so a reboot or a shell naming another one makes every recorded rejection compile again"
+		},
+		{
+			"name": "M-FIXREJECT-LEDGER-BY-LINK",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "rejectsFile",
+			"find": "FileIdentity.realPath(compileDir(oracle))",
+			"replace": "compileDir(oracle)",
+			"note": "a build directory entered through a link outside its project keeps its ledger beside the link, so a run through the project never meets it"
+		},
+		{
+			"name": "M-FIXREJECT-LEDGER-NOT-IGNORED",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "storeRejectedKeys",
+			"find": "ProjectState.ignoreItself(dir);",
+			"replace": "",
+			"note": "a fix run leaves an untracked .apq directory in every project that has no line for it in its own ignore file"
+		},
+		{
+			"name": "M-FIXREJECT-LEDGER-IN-DRY-RUN-JOURNAL",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "storeRejectedKeys",
+			"find": "sys.io.File.saveContent(path, text);",
+			"replace": "anyparse.query.cli.WriteJournal.note(path);\nsys.io.File.saveContent(path, text);",
+			"note": "a dry run puts the ledger back with the sources, so the real run after it compiles every rejection the preview already met"
+		},
+		{
+			"name": "M-FIXREJECT-LEDGER-WRITE-FAILURE-ESCAPES",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "storeRejectedKeys",
+			"find": "// Swallowed on purpose: see the doc comment above.",
+			"replace": "throw _exception;",
+			"note": "a project whose state directory cannot be made ends every fix run at its first rejection instead of paying one compile for it"
+		},
+		{
+			"name": "M-FIXREJECT-KEY-INPUTS-BY-PROCESS-CWD",
+			"type": "anyparse.check.haxe.oracle.RejectedFixes",
+			"method": "keyOf",
+			"find": "OracleCache.inputsFingerprint(hxml, dir, oracle.defines)",
+			"replace": "OracleCache.inputsFingerprint(hxml, null, oracle.defines)",
+			"note": "an hxml the build includes is looked for in the directory the process runs in, so a change to it leaves the recorded rejection standing"
 		},
 		{
 			"name": "M-FIXREJECT-KEY-IGNORES-RESULT",

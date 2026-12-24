@@ -1600,12 +1600,28 @@
 			"note": "a path holding a file outside the scope is refused by the staging with no word on why, instead of naming the taken name"
 		},
 		{
+			"name": "M-ORACLE-HELP-FORGETS-REJECTS-FLAG",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "printOracleUsage",
+			"find": "CliIo.sysPrint('  --forget-rejects  Drop the recorded fix rejections of this project first\\n');",
+			"replace": "",
+			"note": "the one way to drop a recorded rejection is accepted and never shown"
+		},
+		{
 			"name": "M-FIXREJECT-ORACLE-COMMAND-KEEPS",
 			"type": "anyparse.query.cli.command.OracleCommand",
-			"method": "recordOracleVerdicts",
-			"find": "compiler.forgetRejects(oracles);",
-			"replace": "{}",
-			"note": "a cold `apq oracle` leaves the recorded fix rejections standing, so the one command meant to re-observe the build cannot clear a stale one"
+			"method": "runOracle",
+			"find": "if (forget) compiler.forgetRejects(oracles);",
+			"replace": "",
+			"note": "`apq oracle --forget-rejects` leaves the recorded fix rejections standing, so nothing clears one whose cause the errors never named"
+		},
+		{
+			"name": "M-FIXREJECT-ORACLE-COMMAND-ALWAYS-FORGETS",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "runOracle",
+			"find": "if (forget) compiler.forgetRejects(oracles);",
+			"replace": "compiler.forgetRejects(oracles);",
+			"note": "a plain `apq oracle` drops the ledger, so a loop that closes with a typecheck compiles every known rejection again"
 		},
 		{
 			"name": "M-OPTKEYS-NOT-HANDED",

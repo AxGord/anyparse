@@ -65,7 +65,7 @@ import sys.io.File;
 /**
  * End-to-end coverage of the ledger of rejected fix candidates: a risky edit the compiler refused is not compiled again
  * by a later `FixVerifier.verify` on the same bytes, and anything that changes what the compiler would answer — the
- * edit's result, an hxml, an explicit forget, `apq oracle` — makes it ask again. Every scenario drives the real compiler,
+ * edit's result, an hxml, an explicit forget — makes it ask again. Every scenario drives the real compiler,
  * so each probes availability first and skips when the host has no `haxe`; `rounds` is the verifier's own count of the
  * typechecks it spent, so an empty one is a run that compiled nothing.
  */
@@ -217,7 +217,7 @@ import sys.io.File;
 		#end
 	}
 
-	/** `apq oracle` observes the build cold, so what a fix run remembered the compiler rejecting is dropped. */
+	/** `apq oracle --forget-rejects` drops what a fix run remembered the compiler rejecting. */
 	@:pin('control')
 	@:killer('M-FIXREJECT-ORACLE-COMMAND-KEEPS')
 	public function testTheOracleCommandForgetsRecordedRejections(): Void {
@@ -235,8 +235,8 @@ import sys.io.File;
 		final config: OracleConfig = { hxml: 'check.hxml', dir: dir, defines: [] };
 		final edited: String = BAD.replace('= 1', '= "x"');
 		Assert.isTrue(RejectedFixes.recorded([config], '$dir/A.hx', BAD, edited), 'the first run recorded this very edit');
-		CliFixture.captureStderr(() -> Cli.run(['oracle', '$dir/Main.hx']));
-		Assert.isFalse(RejectedFixes.recorded([config], '$dir/A.hx', BAD, edited), 'the cold typecheck dropped it');
+		CliFixture.captureStderr(() -> Cli.run(['oracle', '--forget-rejects', '$dir/Main.hx']));
+		Assert.isFalse(RejectedFixes.recorded([config], '$dir/A.hx', BAD, edited), 'the flag dropped it');
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
@@ -275,7 +275,7 @@ import sys.io.File;
 
 	/**
 	 * A rejection belongs to the project of the build that judged it, not to the directory the process runs in: two fixture
-	 * projects keep two ledgers, and `apq oracle` on one drops only its own.
+	 * projects keep two ledgers, and `apq oracle --forget-rejects` on one drops only its own.
 	 */
 	@:pin('control')
 	@:killer('M-FIXREJECT-LEDGER-BY-PROCESS-CWD')
@@ -297,7 +297,7 @@ import sys.io.File;
 		final otherConfig: OracleConfig = { hxml: 'check.hxml', dir: other, defines: [] };
 		Assert.notEquals(OracleCache.rejectsFile(mineConfig), OracleCache.rejectsFile(otherConfig), 'one ledger per project');
 		File.saveContent('$mine/apq.json', '{"compilerOracle":"check.hxml"}');
-		CliFixture.captureStderr(() -> Cli.run(['oracle', '$mine/Main.hx']));
+		CliFixture.captureStderr(() -> Cli.run(['oracle', '--forget-rejects', '$mine/Main.hx']));
 		Assert.isFalse(RejectedFixes.recorded([mineConfig], '$mine/A.hx', BAD, edited), 'the project it ran for is forgotten');
 		Assert.isTrue(RejectedFixes.recorded([otherConfig], '$other/A.hx', BAD, edited), 'another project keeps its rejection');
 		CliFixture.removeDir(mine);

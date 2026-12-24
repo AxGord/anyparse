@@ -9,6 +9,7 @@ import anyparse.proc.ProcessSpawn;
 import anyparse.query.ConfigFinder;
 import anyparse.query.FileIdentity;
 import anyparse.query.OracleProvider.OracleOutcome;
+import anyparse.query.ProjectState;
 import anyparse.util.Compare;
 import haxe.io.Path;
 
@@ -286,11 +287,19 @@ private typedef HxmlChain = { var lines: Array<String>; var classPaths: Array<St
 		#end
 	}
 
-	/** Replace the project's ledger with `keys`; a write failure is swallowed, since it costs a later run a compile, never a verdict. */
+	/**
+	 * Replace the project's ledger with `keys`, making the project's state directory when it has none; a write failure is
+	 * swallowed, since it costs a later run a compile, never a verdict.
+	 */
 	public static function storeRejectedKeys(path: String, keys: Array<String>): Void {
 		#if (sys || nodejs)
 		final text: String = RejectedFixRecordWriter.write({ rejects: keys }, JsonFormat.instance.compactWriteOptions);
-		try sys.io.File.saveContent(path, text) catch (_exception: haxe.Exception) {
+		final dir: String = Path.directory(path);
+		try {
+			sys.FileSystem.createDirectory(dir);
+			sys.io.File.saveContent(path, text);
+			ProjectState.ignoreItself(dir);
+		} catch (_exception: haxe.Exception) {
 			// Swallowed on purpose: see the doc comment above.
 		}
 		#end
@@ -307,14 +316,15 @@ private typedef HxmlChain = { var lines: Array<String>; var classPaths: Array<St
 
 	/**
 	 * The ledger of rejected fix candidates of the PROJECT one build belongs to, `''` on a target with no filesystem: a file
-	 * in the OS temp dir named by the nearest directory at or above the build's compile directory holding `.git`,
-	 * `haxelib.json` or `apq.json` — never by the process's working directory, so a run started elsewhere meets the same one.
+	 * in the state directory (`ProjectState`) of the nearest directory at or above the build's compile directory holding `.git`,
+	 * `haxelib.json` or `apq.json` — never of the process's working directory, so a run started elsewhere meets the same one,
+	 * and not in the OS temp dir, which a reboot empties while the project's sources stand unchanged.
 	 */
 	public static function rejectsFile(oracle: OracleConfig): String {
 		#if (sys || nodejs)
-		final base: String = compileDir(oracle);
+		final base: String = FileIdentity.realPath(compileDir(oracle));
 		final home: String = ConfigFinder.projectRoot(base, ConfigFinder.PROJECT_ROOT_MARKERS.concat(['apq.json'])) ?? base;
-		return Path.join([TempScratch.root(), 'apq-oracle-rejects-${ContentHash.md5(home)}.json']);
+		return Path.join([ProjectState.dirOf(home), 'oracle-rejects.json']);
 		#else
 		return '';
 		#end

@@ -25,7 +25,7 @@ import haxe.io.Path;
 	}
 
 	public function flags(): CliFlags {
-		return new CliFlags([], []);
+		return new CliFlags(['--forget-rejects'], []);
 	}
 
 	public function run(args: Array<String>, ctx: CliContext): Int {
@@ -48,6 +48,7 @@ import haxe.io.Path;
 	 */
 	private static function runOracle(args: Array<String>, ledger: RunLedger): Int {
 		var lang: String = 'haxe';
+		var forget: Bool = false;
 		final specs: Array<String> = [];
 		for (arg in new OracleCommand().flags().walk(args)) {
 			final a: String = arg.token;
@@ -56,6 +57,8 @@ import haxe.io.Path;
 					// hxq shim auto-injects --lang haxe; the scope is resolved through the same
 					// helper `lint` uses, so accept + consume the value to keep shim invariance.
 					lang = arg.value();
+				case '--forget-rejects':
+					forget = true;
 				case '-h', '--help':
 					printOracleUsage();
 					return EXIT_OK;
@@ -94,6 +97,8 @@ import haxe.io.Path;
 		ConfigDisagreement.warnOracle(compiler, resolveConfig, paths, notes);
 		final oracles: Array<OracleConfig> = resolveConfig(paths[0]).compilerOracles(compiler, notes);
 		ConfigNotes.say(ledger, notes, CliIo.stderr);
+		// asked for, never implied: a typecheck of the tree changes no input of a recorded rejection
+		if (forget) compiler.forgetRejects(oracles);
 		if (oracles.length > 0) return recordOracleVerdicts(compiler, oracles);
 		CliIo.stderr('apq oracle: no compilerOracle configured for ${specs.join(', ')} — nothing to typecheck\n');
 		return EXIT_OK;
@@ -109,8 +114,6 @@ import haxe.io.Path;
 	 * read. A configuration whose `generate` command failed is reported unavailable and records nothing.
 	 */
 	private static function recordOracleVerdicts(compiler: OracleProvider, oracles: Array<OracleConfig>): Int {
-		// a cold, observed typecheck supersedes what `lint --fix` remembered the compiler rejecting
-		compiler.forgetRejects(oracles);
 		final prepared: PreparedOracles = compiler.prepareBuilds(oracles);
 		for (note in prepared.notes) CliIo.stderr('apq oracle: compilerOracle $note\n');
 		final ready: Array<OracleConfig> = prepared.oracles;
@@ -163,7 +166,7 @@ import haxe.io.Path;
 	}
 
 	private static function printOracleUsage(): Void {
-		CliIo.sysPrint('Usage: apq oracle <scope>\n');
+		CliIo.sysPrint('Usage: apq oracle [options] <scope>\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('Typecheck the project ONCE, cold, and record the verdict under a content\n');
 		CliIo.sysPrint('fingerprint of the whole compile input — every hxml in the include chain and\n');
@@ -178,15 +181,17 @@ import haxe.io.Path;
 		CliIo.sysPrint('last stderr line counts both: `N of M configuration(s) typecheck, R do NOT,\n');
 		CliIo.sysPrint('U UNAVAILABLE` — read it, not the status, to know every one was confirmed.\n');
 		CliIo.sysPrint('\n');
-		CliIo.sysPrint('It also forgets the rejections `apq lint --fix` recorded for this project\n');
-		CliIo.sysPrint('(a candidate fix the compiler refused is skipped on later runs while the\n');
-		CliIo.sysPrint('compile input is unchanged); run it after repairing code a fix depended on.\n');
+		CliIo.sysPrint('The rejections `apq lint --fix` recorded for this project stand (a candidate\n');
+		CliIo.sysPrint('fix the compiler refused is skipped on later runs while its file, the files\n');
+		CliIo.sysPrint('the errors named and the build inputs are unchanged). --forget-rejects drops\n');
+		CliIo.sysPrint('them: use it after repairing a cause the compiler errors did not name.\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('A configuration with a `generate` command has it run first when its hxml is\n');
 		CliIo.sysPrint('stale; the configurations then compile concurrently (APQ_ORACLE_PARALLEL=<n>).\n');
 		CliIo.sysPrint('\n');
 		CliIo.sysPrint('Options:\n');
-		CliIo.sysPrint('  -h, --help      Show this help\n');
+		CliIo.sysPrint('  --forget-rejects  Drop the recorded fix rejections of this project first\n');
+		CliIo.sysPrint('  -h, --help        Show this help\n');
 	}
 
 	/**

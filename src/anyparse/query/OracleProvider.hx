@@ -287,7 +287,7 @@ typedef PreparedOracles = { var oracles: Array<OracleConfig>; var notes: Array<S
 		oracles: Array<OracleConfig>, file: String, before: String, after: String, errors: String, whole: Bool
 	): Void;
 
-	/** Drops every recorded rejection of the projects `oracles` belong to: a cold typecheck replaces what was remembered. */
+	/** Drops every recorded rejection of the projects `oracles` belong to, on the user's request alone. */
 	public function forgetRejects(oracles: Array<OracleConfig>): Void;
 
 	/** The class paths one build spells explicitly. */

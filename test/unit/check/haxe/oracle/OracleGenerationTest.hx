@@ -18,6 +18,7 @@ import anyparse.query.Cli;
 import anyparse.query.FileIdentity;
 import anyparse.query.OracleProvider.OracleOutcome;
 import anyparse.query.OracleProvider.PreparedOracles;
+import anyparse.query.ProjectState;
 import anyparse.query.cli.command.LintFixVerify;
 import haxe.io.Path;
 import testkit.TestConfigs;
@@ -853,7 +854,7 @@ using StringTools;
 		final config: OracleConfig = entry(dir, WRITE, ['$dir/input.txt']);
 		final ignore: String =
 			'${Path.directory(Path.directory(OracleGeneration.stateDir(OracleGeneration.groupsOf([config])[0])))}/.gitignore';
-		Assert.isTrue(ignore.endsWith('/${OracleGeneration.STATE_DIR}/.gitignore'), 'directly inside the state directory: $ignore');
+		Assert.isTrue(ignore.endsWith('/${ProjectState.STATE_DIR}/.gitignore'), 'directly inside the state directory: $ignore');
 		final notes: Array<String> = OracleGeneration.prepare([config]).notes;
 		OracleGeneration.release([config]);
 		Assert.equals('*\n', FileSystem.exists(ignore) ? File.getContent(ignore) : 'missing', 'the first run ignores the state directory');
@@ -1309,6 +1310,27 @@ using StringTools;
 		};
 		final state: String = OracleGeneration.stateDir(OracleGeneration.groupsOf([config])[0]);
 		Assert.isTrue(state.startsWith('$dir/proj/.apq/'), 'in its own project, not the enclosing one: $state');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** An ignore file that cannot be written (a dangling link stands in its place) costs one note, never the generation. */
+	@:pin('control')
+	@:killer('M-GENERATE-IGNORE-FAILURE-UNSAID')
+	public function testAnIgnoreFileThatCannotBeWrittenIsSaidAndTheGenerationStands(): Void {
+		#if (sys || nodejs)
+		final dir: String = fixture();
+		final config: OracleConfig = entry(dir, WRITE, ['$dir/input.txt']);
+		final state: String = ProjectState.dirOf(dir);
+		FileSystem.createDirectory(state);
+		js.node.Fs.symlinkSync('$dir/absent/ignore', '$state/.gitignore');
+		final prepared: PreparedOracles = OracleGeneration.prepare([config]);
+		OracleGeneration.release([config]);
+		Assert.equals(1, runs(dir), 'the generation ran');
+		Assert.isNull(prepared.oracles[0].unavailable);
+		Assert.equals(1, prepared.notes.count(note -> note.startsWith('could NOT write ')), 'one note: ${prepared.notes}');
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');

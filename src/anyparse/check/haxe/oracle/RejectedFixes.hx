@@ -16,19 +16,21 @@ import sys.io.File;
  * The one answer to "did the compiler already reject exactly this edit of this file, under these builds' current
  * inputs, in an earlier run": a persisted, CONTENT-KEYED ledger of rejected `--fix` candidates, one file per project.
  *
- * A key is the file's path, the hash of its bytes before the edit and of its bytes after it, and — per build that
- * judged it — the build's identity and `OracleCache.inputsFingerprint`. A candidate that no build rejected, a changed
+ * A key is the file's real path, the hash of its bytes before the edit and of its bytes after it, and — per build that
+ * judged it — the build's identity and `OracleCache.inputsFingerprint`; every path in it is resolved, so a run that spells
+ * the project another way asks for the same key. A candidate that no build rejected, a changed
  * byte, a changed hxml, define, library or compiler is a miss, so a stale record can only withhold a fix, never apply
  * one. A record also holds the hash of every other file the compiler's errors named, and stops holding once one of
  * them changes: an edit rejected because of a caller elsewhere is asked again after that caller is repaired. Every
- * doubt answers "not recorded", and an unwritable temp dir costs a compile, never a verdict.
+ * doubt answers "not recorded", and an unwritable state directory costs a compile, never a verdict.
  *
- * It lives beside `OracleCache`'s verdict records in the OS temp dir, and is bounded: the oldest key goes past `MAX_RECORDED`.
+ * It lives in the project (`OracleCache.rejectsFile`), so only a changed input or an explicit `forget` ends a record, and is
+ * bounded: the oldest key goes past `MAX_RECORDED`.
  */
 @:nullSafety(Strict) final class RejectedFixes {
 
 	private static inline final MAX_RECORDED: Int = 4096;
-	private static final FORMAT_TAG: String = 'apq-rejected-fixes v2';
+	private static final FORMAT_TAG: String = 'apq-rejected-fixes v3';
 
 	/**
 	 * Whether `oracles` rejected the edit that turns `before` into `after` in an earlier run, under their current inputs, with
@@ -63,7 +65,10 @@ import sys.io.File;
 		#end
 	}
 
-	/** Drop every recorded rejection of this project — what a cold, observed typecheck makes of a remembered "no". */
+	/**
+	 * Drop every recorded rejection of this project: the way out for one whose cause was repaired in a file the compiler's
+	 * errors never named, which no input of its key can show.
+	 */
 	public static function forget(oracles: Array<OracleConfig>): Void {
 		#if (sys || nodejs)
 		for (path in ledgers(oracles)) OracleCache.dropRejectedKeys(path);
@@ -117,13 +122,16 @@ import sys.io.File;
 		if (oracles.length == 0) return null;
 		final builds: Array<String> = [];
 		for (oracle in oracles) {
-			final inputs: Null<String> = OracleCache.inputsFingerprint(oracle.hxml, oracle.dir, oracle.defines);
+			final dir: String = FileIdentity.realPath(oracle.dir ?? Sys.getCwd());
+			final hxml: String = FileIdentity.canonical(dir, oracle.hxml);
+			final inputs: Null<String> = OracleCache.inputsFingerprint(hxml, dir, oracle.defines);
 			if (inputs == null) return null;
-			builds.push('${OracleDeclaration.oracleKey(oracle)}\n$inputs');
+			builds.push('${OracleDeclaration.oracleKey({ hxml: hxml, dir: dir, defines: oracle.defines })}\n$inputs');
 		}
 		builds.sort(Compare.compareString);
 		final scope: String = whole ? 'whole' : 'edit';
-		return ContentHash.md5([FORMAT_TAG, scope, file, ContentHash.md5(before), ContentHash.md5(after)].concat(builds).join('\n'));
+		final path: String = FileIdentity.realPath(file);
+		return ContentHash.md5([FORMAT_TAG, scope, path, ContentHash.md5(before), ContentHash.md5(after)].concat(builds).join('\n'));
 	}
 	#end
 

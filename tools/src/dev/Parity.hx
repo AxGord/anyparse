@@ -4,6 +4,7 @@ import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JValueTools;
 import anyparse.grammar.json.JsonFormat;
 import anyparse.proc.ProcessRun;
+import anyparse.query.ProjectState;
 import anyparse.query.cli.BatchAnswer;
 import anyparse.query.cli.BatchAnswersParser;
 import anyparse.query.cli.BatchCalls;
@@ -322,10 +323,15 @@ typedef Comparison = {
 			.env('APQ_CODE_CACHE', '0');
 	}
 
-	/** Every file below `dir/prefix`, by its path relative to `dir`, with its content. */
+	/**
+	 * Every file below `dir/prefix`, by its path relative to `dir`, with its content. Neither the fixture's repository nor the
+	 * engine's own project state (`ProjectState`) is one: the state is keyed by the absolute path of the run's directory.
+	 */
 	private static function snapshot(dir: String, prefix: String): Map<String, String> {
 		final files: Map<String, String> = [];
-		for (name in FileSystem.readDirectory(Path.join([dir, prefix]))) if (prefix != '' || name != GIT_DIR) {
+		for (name in FileSystem.readDirectory(Path.join([dir, prefix]))) if (
+			(prefix != '' || name != GIT_DIR) && name != ProjectState.STATE_DIR
+		) {
 			final path: String = prefix == '' ? name : '$prefix/$name';
 			final full: String = Path.join([dir, path]);
 			if (FileSystem.isDirectory(full))

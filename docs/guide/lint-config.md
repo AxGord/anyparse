@@ -148,9 +148,12 @@ holds the bytes it held then, a later `--fix` skips that exact edit as
 bisects; a bisect that kept nothing is recorded whole, so not even the probes
 of it that compiled are compiled again. A loop of `lint --fix` runs stops
 re-proving the same rejections, and an edit rejected because of a caller
-elsewhere is asked again once that caller changes. The record lives in the OS
-temp dir, one file per project of the build: `apq oracle <scope>` (a cold
-typecheck) drops every recorded rejection of the projects its builds belong to.
+elsewhere is asked again once that caller changes. The record lives in the
+project of the build, in `.apq/oracle-rejects.json` (the directory ignores
+itself), so it outlives a reboot, another spelling of the scope and any
+`apq oracle` run; `apq oracle --forget-rejects <scope>` drops every recorded
+rejection of the projects its builds belong to, for a cause repaired in a file
+the errors never named.
 One rule's edits in two files that build only together (a return type and the
 local receiving it) are judged together again: a file rejected alone whose
 errors name another file of the run, one kept after it or one rejected as well,

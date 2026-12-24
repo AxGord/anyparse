@@ -2271,9 +2271,17 @@
 			"name": "M-PARITY-SNAPSHOT-READS-REPO",
 			"type": "dev.Parity",
 			"method": "snapshot",
-			"find": "prefix != '' || name != GIT_DIR",
+			"find": "(prefix != '' || name != GIT_DIR)",
 			"replace": "true",
 			"note": "the repository of a fixture is read as files the invocation wrote, so every git row deviates by the repository's own bookkeeping"
+		},
+		{
+			"name": "M-PARITY-SNAPSHOT-READS-STATE",
+			"type": "dev.Parity",
+			"method": "snapshot",
+			"find": " && name != ProjectState.STATE_DIR",
+			"replace": "",
+			"note": "the engine's own state is read as a file the invocation wrote, so a fix row whose rejection was recorded deviates on every run"
 		},
 		{
 			"name": "M-PARITY-COMMITS-DROPPED",

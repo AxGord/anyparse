@@ -257,6 +257,31 @@ using StringTools;
 		});
 	}
 
+	/** What the engine remembers about the project is keyed by the run's own directory, so it is no file a row records. */
+	@:pin('control')
+	@:killer('M-PARITY-SNAPSHOT-READS-STATE')
+	public function testTheEnginesOwnStateIsNotAFileTheInvocationWrote(): Void {
+		final tree: Null<String> = Repo.ofScript();
+		if (tree == null) {
+			Assert.fail('the suite runs from a tree\'s bin/');
+			return;
+		}
+		TempDir.with(dir -> {
+			final invocation: Invocation = {
+				name: 'remembers',
+				argv: ['apq', 'state'],
+				stdin: null,
+				files: ['a.hx' => 'one']
+			};
+			final outcomes: Array<Outcome> = TempDir.with(work ->
+				Parity.side(tree, engine(dir.file('e.js'), 'A'), [invocation], work, 1, false)
+			);
+			final names: Array<String> = [ for (name in outcomes[0].files.keys()) name ];
+			names.sort(Compare.compareString);
+			Assert.same(['a.hx', 'log'], names);
+		});
+	}
+
 	/** A stand-in engine at `file`: echoes its arguments and standard input, logs them, and writes `mark` on `write`. */
 	private static function engine(file: String, mark: String): String {
 		File.saveContent(file, [
@@ -268,6 +293,7 @@ using StringTools;
 			"const line = a.join(' ') + ' ' + input + '\\n';",
 			"fs.appendFileSync('log', line);",
 			'if (a[0] === "write") fs.writeFileSync("out.txt", "$mark");',
+			"if (a[0] === 'state') { fs.mkdirSync('sub/.apq', { recursive: true }); fs.writeFileSync('sub/.apq/kept', process.cwd()); }",
 			'process.stdout.write(line);'
 		].join('\n'));
 		return Path.normalize(file);

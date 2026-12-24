@@ -4,6 +4,30 @@
 	],
 	"arms": [
 		{
+			"name": "M-GENERATE-STATE-NOT-IGNORED",
+			"type": "anyparse.query.ProjectState",
+			"method": "ignoreItself",
+			"find": "sys.io.File.saveContent(ignore, '*\\n')",
+			"replace": "sys.io.File.saveContent(ignore, '')",
+			"note": "the state directory's .gitignore matches nothing, so every project has to list .apq/ in its own ignore file again"
+		},
+		{
+			"name": "M-GENERATE-IGNORE-OVERWRITTEN",
+			"type": "anyparse.query.ProjectState",
+			"method": "ignoreItself",
+			"find": " || sys.FileSystem.exists(ignore)",
+			"replace": "",
+			"note": "an ignore file already inside the state directory is rewritten on every run, discarding whatever the project put there"
+		},
+		{
+			"name": "M-PROJECT-STATE-IGNORES-WHAT-IS-ABSENT",
+			"type": "anyparse.query.ProjectState",
+			"method": "ignoreItself",
+			"find": "!sys.FileSystem.exists(dir) || ",
+			"replace": "",
+			"note": "a project whose state directory could not be created is told that its ignore file could not be written, a second complaint about one cause"
+		},
+		{
 			"name": "M-REGISTRY-FOLLOW-RESPELL-KEEPS-EDIT",
 			"type": "anyparse.query.ReplaceEdit",
 			"method": "mirrors",
