@@ -31,8 +31,8 @@ typedef TypedFactsStored = { var digest: String; var ridden: TypedFactsRidden; }
  * under the OS temp root as the dump the hook wrote and a record naming the dump's md5 beside the `-v` typecheck and the build the
  * same compile answered, under the content fingerprint of its input (`OracleCache.scanned`) joined with a hash of the code that
  * wrote it. Stored only when the input hashed alike before and after the compile and every file the compile parsed is one the
- * fingerprint hashed; read only under the fingerprint the input hashes to now. A report-mode fast path with the verdict cache's
- * holes (`OracleCache`), never asked by a `--fix` run; nothing is kept in the process.
+ * fingerprint hashed; read only under the fingerprint the input hashes to now. It has the verdict cache's holes (`OracleCache`),
+ * so a `--fix` run asks it only of the tree it began on (`OracleRunMemo.readsStored`); nothing is kept in the process.
  */
 @:nullSafety(Strict) final class TypedFactsCache {
 

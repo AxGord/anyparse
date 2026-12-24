@@ -240,4 +240,11 @@ typedef CliRun = { final code: Int; final out: String; }
 		return { code: code, out: out };
 	}
 
+	/** Run `body` with the environment variable `name` set to `value`, restored whatever `body` does. */
+	public static function withEnv(name: String, value: String, body: () -> Void): Void {
+		final declared: Null<String> = Sys.getEnv(name);
+		Sys.putEnv(name, value);
+		always(() -> Sys.putEnv(name, declared ?? ''), body);
+	}
+
 }

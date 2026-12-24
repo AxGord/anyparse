@@ -609,7 +609,7 @@ typedef CompiledArm = {
 	private static function rememberedTimed(asked: Array<OracleConfig>): Array<ProcessRun> {
 		final memo: Null<OracleRunMemo> = OracleRunMemo.of(asked);
 		final before: Array<Null<String>> = memo == null ? [ for (_ in asked) null ] : memo.fingerprints(asked);
-		final held: Array<Null<ProcessRun>> = [ for (i in 0...asked.length) memo?.run(asked[i], true, before[i]) ];
+		final held: Array<Null<ProcessRun>> = [ for (i in 0...asked.length) memo?.coverageRun(asked[i], before[i]) ];
 		final spawned: Array<Int> = [ for (i in 0...asked.length) if (held[i] == null) i ];
 		final runs: Array<ProcessRun> = ProcessSpawn.runAll(
 			[ for (i in spawned) { args: probeArgs(asked[i].hxml, asked[i].defines), cwd: asked[i].dir ?? Sys.getCwd() } ],

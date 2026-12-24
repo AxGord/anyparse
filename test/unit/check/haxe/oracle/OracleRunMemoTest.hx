@@ -11,6 +11,7 @@ import anyparse.query.OracleProvider.OracleBaseline;
 import anyparse.query.OracleProvider.OracleOutcome;
 import anyparse.query.cli.command.LintFixDriver;
 import anyparse.query.cli.command.LintFixSafeTrail;
+import sys.io.File;
 
 /**
  * `OracleRunMemo`: inside one run, a compile of a tree the run already compiled is answered from the memo — and only a
@@ -616,6 +617,82 @@ import anyparse.query.cli.command.LintFixSafeTrail;
 		final plain: OracleConfig = { hxml: 'build.hxml', dir: null, defines: [] };
 		Assert.isNull(OracleRunMemo.of([plain]), 'a configuration prepared for no run carries none');
 		Assert.equals(memo, OracleRunMemo.of(OracleRunMemo.attach([plain], memo)), 'the attached memo is the one found');
+	}
+
+	/** A plain compile prints no parsed files, so until a `-v` compile showed what the configuration reads it answers nothing. */
+	public function testAPlainCompileAloneIsNotReused(): Void {
+		#if (sys || nodejs)
+		final dir: Null<String> = scratch(GOOD, BUILD);
+		if (dir == null) return;
+		final oracles: Array<OracleConfig> = remembering(dir);
+		Assert.isTrue(CompilerOracle.typecheckAll(oracles).match(Confirmed), 'the build confirms');
+		Assert.isTrue(CompilerOracle.typecheckAll(oracles).match(Confirmed), 'and again');
+		Assert.equals(2, CompileCounter.count(dir), 'by a compile each time');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A configuration that comes to read a file outside every directory its fingerprint walks is answered from the memo no
+	 * more, not even for the content it was compiled with before: what it reads can no longer be told from the fingerprint.
+	 */
+	public function testAConfigurationTurnedBlindIsNoLongerAnswered(): Void {
+		#if (sys || nodejs)
+		final extra: String = CliFixture.writeDir('runmemoturned', [{
+			name: 'Extra.hx',
+			source: 'class Extra {\n\tpublic static function go():Void {}\n}\n'
+		}]);
+		final dir: Null<String> = scratch(GOOD, '$BUILD--macro addClassPath(\'$extra\')\n');
+		if (dir != null) {
+			final oracles: Array<OracleConfig> = remembering(dir);
+			Assert.isTrue(CompilerOracle.judging(oracles).verdict.match(Confirmed), 'the first content reads the project alone');
+			File.saveContent('$dir/Main.hx', 'class Main {\n\tstatic function main() {\n\t\tExtra.go();\n\t}\n}\n');
+			Assert.isTrue(CompilerOracle.judging(oracles).verdict.match(Confirmed), 'the second reads outside it');
+			File.saveContent('$dir/Main.hx', GOOD);
+			Assert.isTrue(CompilerOracle.judging(oracles).verdict.match(Confirmed), 'the first content again');
+			Assert.equals(3, CompileCounter.count(dir), 'is compiled again');
+			CliFixture.removeDir(dir);
+		}
+		CliFixture.removeDir(extra);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** An unavailable configuration has no fingerprint, though its hxml can be read: a stale one would answer for the real one. */
+	public function testAnUnavailableConfigurationIsNotFingerprinted(): Void {
+		#if (sys || nodejs)
+		final dir: Null<String> = scratch(GOOD, BUILD);
+		if (dir == null) return;
+		final memo: OracleRunMemo = new OracleRunMemo(false, () -> ['$dir/Main.hx']);
+		final fingerprints: Array<Null<String>> = memo.fingerprints([
+			{ hxml: 'build.hxml', dir: dir, defines: [] },
+			{
+				hxml: 'build.hxml',
+				dir: dir,
+				defines: [],
+				unavailable: 'its generate failed'
+			}
+		]);
+		Assert.notNull(fingerprints[0]);
+		Assert.isNull(fingerprints[1]);
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A `--fix` run of a project that configures no compiler oracle does not read the files it may write for one. */
+	public function testARunWithNoConfigurationReadsNothingItMayWrite(): Void {
+		var asked: Bool = false;
+		final written: () -> Array<String> = () -> {
+			asked = true;
+			return [];
+		};
+		Assert.equals(0, new HaxeQueryPlugin().attachRun([], false, written, new HaxeQueryPlugin()).length);
+		Assert.isFalse(asked);
 	}
 
 	private static function errorsOf(outcome: OracleOutcome): String {

@@ -235,7 +235,7 @@ using Lambda;
 			if (start != null) start();
 			// ended before anything reads it, so what follows does not race the compile
 			final running: Null<ReachBuildsRun> = Std.downcast(ahead.probe, ReachBuildsRun);
-			running?.probe.runs?.await();
+			running?.probe?.runs?.await();
 		}
 		final read: AheadBuilds = { probe: null };
 		final first: ResolutionScope = scopeOf(read);
@@ -291,6 +291,20 @@ using Lambda;
 			false, LintOracleRun.withReachConfigurations(new HaxeQueryPlugin(), base, oracles, false, true, onDemand)
 		);
 		Assert.isNull(onDemand.probe, 'the builds started ahead of a run that asks for the facts on demand');
+		remove(dir);
+	}
+
+	/** A run that never asks for the builds it started leaves none of the directories their compiles were given. */
+	public function testAbandonedBuildsLeaveNoProbeDirectory(): Void {
+		final dir: String = scratchDir();
+		write(dir, 'src/Main.hx', 'class Main { static function main() {} }');
+		write(dir, 'build.hxml', '-cp src\n-main Main\n--interp\n');
+		final started: ReachBuildsRun = new ReachBuildsRun([{ hxml: 'build.hxml', dir: dir, defines: [] }]);
+		final given: Array<String> = [ for (p in started.probe?.ready ?? []) p.dir ];
+		Assert.equals(1, given.length);
+		for (probe in given) Assert.isTrue(FileSystem.exists(probe), 'the compile was given its directory');
+		started.abandon();
+		for (probe in given) Assert.isFalse(FileSystem.exists(probe), 'and it is gone');
 		remove(dir);
 	}
 

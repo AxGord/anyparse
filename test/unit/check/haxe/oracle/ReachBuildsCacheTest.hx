@@ -3,6 +3,7 @@ package unit.check.haxe.oracle;
 #if (sys || nodejs)
 import sys.io.File;
 #end
+import anyparse.check.haxe.oracle.OracleRunMemo;
 import anyparse.check.haxe.oracle.ReachBuildsCache;
 import anyparse.check.haxe.oracle.ReachBuildsRun;
 import anyparse.grammar.json.JValue;
@@ -237,6 +238,65 @@ class ReachBuildsCacheTest extends Test {
 		Assert.isNull(ReachBuildsCache.load(oracles), 'nothing is stored yet for the changed input');
 		Assert.notNull(ReachBuildsRun.probeNow(oracles), 'the compiles on the spot answered');
 		Assert.notNull(ReachBuildsCache.load(oracles), 'what the compiles on the spot found is stored');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A `--fix` process reads the builds an earlier one stored for the tree it begins on, asked on the spot or started ahead, and
+	 * compiles them once it has written.
+	 */
+	@:pin('control')
+	@:killer('M-BUILDS-RUN-COMPILES-STORED')
+	@:killer('M-BUILDS-RUN-READS-AFTER-A-WRITE')
+	public function testAFixRunReadsTheStoredBuildsOfTheTreeItBeganOnOnly(): Void {
+		#if (sys || nodejs)
+		final dir: Null<String> = tree(
+			'fixreads', '{"compilerOracle":[{"hxml":"check.hxml"}],$RULES}', '$HXML${CompileCounter.MACRO}',
+			[{ name: 'Counter.hx', source: CompileCounter.SOURCE }]
+		);
+		if (dir == null) return;
+		final main: String = '$dir/Main.hx';
+		final fixing: () -> Array<OracleConfig> = () ->
+			OracleRunMemo.attach([{ hxml: '$dir/check.hxml', dir: dir, defines: [] }], new OracleRunMemo(false, () -> [main]));
+		Assert.notNull(ReachBuildsRun.probeNow(fixing()));
+		final compiled: Int = CompileCounter.count(dir);
+		Assert.notNull(ReachBuildsRun.probeNow(fixing()), 'asked on the spot');
+		Assert.notNull(new ReachBuildsRun(fixing()).finish(), 'started ahead');
+		Assert.equals(compiled, CompileCounter.count(dir), 'the stored builds cost no compile');
+		final oracles: Array<OracleConfig> = fixing();
+		File.saveContent(main, '$MAIN\n// moved\n');
+		Assert.notNull(ReachBuildsRun.probeNow(oracles));
+		Assert.notNull(ReachBuildsRun.probeNow(oracles));
+		Assert.equals(compiled + 2, CompileCounter.count(dir), 'a tree the run wrote is compiled, stored or not');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** `APQ_NO_ORACLE_CACHE` makes a report compile its builds, stored or not. */
+	@:pin('control')
+	@:killer('M-RUNMEMO-REPORT-IGNORES-THE-SWITCH')
+	public function testTheCacheSwitchMakesAReportCompileItsBuilds(): Void {
+		#if (sys || nodejs)
+		final dir: Null<String> = tree(
+			'switch', '{"compilerOracle":[{"hxml":"check.hxml"}],$RULES}', '$HXML${CompileCounter.MACRO}',
+			[{ name: 'Counter.hx', source: CompileCounter.SOURCE }]
+		);
+		if (dir == null) return;
+		final probe: () -> Void = () ->
+			Assert.notNull(ReachBuildsRun.probeNow(
+				OracleRunMemo.attach([{ hxml: '$dir/check.hxml', dir: dir, defines: [] }], new OracleRunMemo(true, () -> []))
+			));
+		probe();
+		final compiled: Int = CompileCounter.count(dir);
+		probe();
+		Assert.equals(compiled, CompileCounter.count(dir), 'the stored builds answer a report');
+		CliFixture.withEnv('APQ_NO_ORACLE_CACHE', '1', probe);
+		Assert.equals(compiled + 1, CompileCounter.count(dir), 'but not one that declines the stores');
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');

@@ -65,9 +65,9 @@ typedef FactsProbe = {
 /**
  * What the compiler typed, for every configured compiler oracle: one compile of the configuration's own hxml with the
  * `TypedFactsMacro` hook, which writes the typed tree's facts to a file once typing ended, read into one
- * `CompilerFacts` table. A `--fix` run compiles them itself; a report whose compiles carry the builds' probe answers a
- * configuration whose input an earlier run compiled from what that run stored (`TypedFactsCache`), under the verdict
- * cache's content fingerprint. The compiles overlap (`ProcessSpawn.parallelism`).
+ * `CompilerFacts` table. A run whose compiles carry the builds' probe answers a configuration whose input an earlier run
+ * compiled from what that run stored (`TypedFactsCache`), under the verdict cache's content fingerprint — a `--fix` run
+ * only before it has written anything (`OracleRunMemo.readsStored`). The compiles overlap (`ProcessSpawn.parallelism`).
  * A configuration that cannot be asked, fails to compile, or leaves no
  * complete file contributes no facts and is named in the table's `dropped`.
  *
@@ -467,11 +467,10 @@ typedef FactsProbe = {
 
 	/**
 	 * The key of each configuration of `oracles` and the record an earlier run stored under it, both null for every one in a run
-	 * that reads no stored facts: only a report (`OracleRunMemo.persisted`) whose compiles carry the builds' probe, since that
-	 * compile's `-v` typecheck is what says the compile read only what the key hashed.
+	 * that reads no stored facts: only one standing where it began does (`OracleRunMemo.readsStored`).
 	 */
 	private static function lookup(memo: Null<OracleRunMemo>, oracles: Array<OracleConfig>): StoreLookup {
-		final keys: Array<Null<TypedFactsKey>> = memo != null && memo.grammar != null && memo.persisted
+		final keys: Array<Null<TypedFactsKey>> = memo != null && memo.readsStored()
 			? TypedFactsCache.keys(oracles, engine())
 			: [ for (_ in oracles) null ];
 		return {
@@ -485,14 +484,14 @@ typedef FactsProbe = {
 
 	/**
 	 * File in the run's `memo` what each compile of `stored` answered besides the facts — its `-v` typecheck and its build —
-	 * under the input each configuration reads now, the one its stored key was just read for: the baseline, the coverage and
-	 * the builds of that input then compile nothing either.
+	 * under the input each configuration reads now, the one its stored key was just read for: the baseline and the builds of
+	 * that input then compile nothing either, nor does the coverage in a report (`OracleRunMemo.coverageRun`).
 	 */
 	private static function fileStored(memo: OracleRunMemo, stored: Array<StoredCompile>): Void {
 		if (stored.length == 0) return;
 		final now: Array<Null<String>> = memo.fingerprints(stored.map(s -> s.oracle));
 		for (k => s in stored) {
-			memo.file(s.oracle, true, now[k], now[k], s.stored.ridden.verbose);
+			memo.fileRecalled(s.oracle, now[k], () -> s.stored.ridden.verbose);
 			memo.fileBuild(s.oracle, now[k], now[k], s.stored.ridden.configuration);
 		}
 	}

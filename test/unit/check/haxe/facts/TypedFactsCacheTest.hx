@@ -1,6 +1,9 @@
 package unit.check.haxe.facts;
 
 import anyparse.check.haxe.facts.TypedFactsCache;
+import anyparse.check.haxe.oracle.CompilerOracle;
+import anyparse.check.haxe.oracle.OracleBaselineCache;
+import anyparse.check.haxe.oracle.OracleCoverage;
 import anyparse.check.haxe.oracle.OracleRunMemo;
 import anyparse.core.FileLines;
 import anyparse.query.ReachLiveness.ReachConfiguration;
@@ -9,8 +12,8 @@ import anyparse.query.ReachLiveness.ReachConfiguration;
 private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 
 /**
- * `TypedFactsCache` - a report whose facts compile carries the builds' probe answers an input an earlier report compiled from
- * what that report stored, and a `--fix` run never does. Compiles are counted by the compiler itself (`CompileCounter`); each
+ * `TypedFactsCache` - a run whose facts compile carries the builds' probe answers an input an earlier run compiled from what
+ * that run stored, a `--fix` run only for the tree it began on. Compiles are counted by the compiler itself (`CompileCounter`); each
  * fixture names its hxml uniquely, since a record is named by the hxml's file name, and removes its record when done.
  */
 @:nullSafety(Strict) final class TypedFactsCacheTest extends Test {
@@ -58,16 +61,38 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 		#end
 	}
 
-	/** A `--fix` run compiles its facts itself and stores nothing. */
+	/** The processes one `--fix` of a project is split into compile the facts of the tree they begin on once between them. */
 	@:pin('control')
-	@:killer('M-FACTSCACHE-FIX-READS')
-	public function testAFixRunNeitherReadsNorStores(): Void {
+	@:killer('M-FACTSCACHE-REPORT-ONLY')
+	public function testASecondFixRunReadsTheFactsOfTheTreeItBeganOn(): Void {
 		#if (sys || nodejs)
 		final fixture: Fixture = project();
+		final first: Null<CompilerFacts> = TypedFactsProbe.probeAll(configured(fixture, false));
+		final again: Array<OracleConfig> = configured(fixture, false);
+		final read: Null<CompilerFacts> = TypedFactsProbe.probeAll(again);
+		Assert.same(first?.configurations, read?.configurations);
+		Assert.isTrue(CompilerOracle.judging(again).verdict.match(Confirmed), 'the stored typecheck answers the baseline');
+		Assert.equals(1, CompileCounter.count(fixture.dir), 'the second run compiled nothing');
+		remove(fixture);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** Once a `--fix` run has written, it compiles the facts it asks for, though an earlier run stored those of the very tree it wrote. */
+	@:pin('control')
+	@:killer('M-FACTSCACHE-FIX-READS')
+	public function testAFixRunThatHasWrittenCompilesItsFacts(): Void {
+		#if (sys || nodejs)
+		final fixture: Fixture = project();
+		final main: String = '${fixture.dir}/Main.hx';
+		sys.io.File.saveContent(main, EDITED);
 		Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, false)));
-		Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, false)));
+		sys.io.File.saveContent(main, MAIN);
+		final oracles: Array<OracleConfig> = configured(fixture, false);
+		sys.io.File.saveContent(main, EDITED);
+		Assert.notNull(TypedFactsProbe.probeAll(oracles));
 		Assert.equals(2, CompileCounter.count(fixture.dir));
-		Assert.isFalse(sys.FileSystem.exists(TypedFactsCache.recordFile(fixture.oracle)));
 		remove(fixture);
 		#else
 		Assert.pass('non-sys target');
@@ -143,6 +168,41 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 		#end
 	}
 
+	/** The typecheck stored beside the facts answers a `--fix` run's baseline but not what its build reads: that takes a compile. */
+	@:pin('control')
+	@:killer('M-RUNMEMO-COVERAGE-RECALLED')
+	public function testStoredFactsDoNotSayWhatAFixRunsBuildReads(): Void {
+		#if (sys || nodejs)
+		final fixture: Fixture = project();
+		Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, false)));
+		sys.FileSystem.deleteFile(OracleBaselineCache.recordFile(fixture.oracle));
+		final again: Array<OracleConfig> = configured(fixture, false);
+		Assert.notNull(TypedFactsProbe.probeAll(again));
+		Assert.isTrue(CompilerOracle.judging(again).verdict.match(Confirmed));
+		Assert.equals(1, CompileCounter.count(fixture.dir), 'the store answered the facts and the baseline');
+		Assert.isTrue(OracleCoverage.probeAll(again)[0].covers('${fixture.dir}/Main.hx'));
+		Assert.equals(2, CompileCounter.count(fixture.dir), 'the coverage compiled');
+		remove(fixture);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** `APQ_NO_ORACLE_CACHE` makes a report compile its facts, stored or not. */
+	@:pin('control')
+	@:killer('M-RUNMEMO-REPORT-IGNORES-THE-SWITCH')
+	public function testTheCacheSwitchMakesAReportCompileItsFacts(): Void {
+		#if (sys || nodejs)
+		final fixture: Fixture = project();
+		Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, true)));
+		CliFixture.withEnv('APQ_NO_ORACLE_CACHE', '1', () -> Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, true))));
+		Assert.equals(2, CompileCounter.count(fixture.dir));
+		remove(fixture);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	#if (sys || nodejs)
 	/** A build of `MAIN` that counts its compiles, under an hxml named for this fixture alone. */
 	private static function project(): Fixture {
@@ -157,14 +217,17 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 
 	/** The fixture's configuration as a run carries it: a report (`persisted`) or a `--fix` run, its compiles riding the builds' probe. */
 	private static function configured(fixture: Fixture, persisted: Bool): Array<OracleConfig> {
-		return OracleRunMemo.attach([fixture.oracle], new OracleRunMemo(persisted, () -> [], new HaxeQueryPlugin()));
+		return OracleRunMemo.attach(
+			[fixture.oracle], new OracleRunMemo(persisted, () -> ['${fixture.dir}/Main.hx'], new HaxeQueryPlugin())
+		);
 	}
 
-	/** Delete the fixture and the record its runs stored. */
+	/** Delete the fixture and the records its runs stored. */
 	private static function remove(fixture: Fixture): Void {
 		for (path in [
 			TypedFactsCache.recordFile(fixture.oracle),
-			TypedFactsCache.dumpFile(fixture.oracle)
+			TypedFactsCache.dumpFile(fixture.oracle),
+			OracleBaselineCache.recordFile(fixture.oracle)
 		]) if (sys.FileSystem.exists(path)) sys.FileSystem.deleteFile(path);
 		CliFixture.removeDir(fixture.dir);
 	}

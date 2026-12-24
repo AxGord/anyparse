@@ -879,7 +879,8 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 	public function attachRun(
 		oracles: Array<OracleConfig>, persisted: Bool, written: () -> Array<String>, grammar: GrammarPlugin
 	): Array<OracleConfig> {
-		return OracleRunMemo.attach(oracles, new OracleRunMemo(persisted, written, grammar));
+		// no configuration, no memo: one reads every path the run may write when it is made
+		return oracles.length == 0 ? oracles : OracleRunMemo.attach(oracles, new OracleRunMemo(persisted, written, grammar));
 	}
 
 	public function startServers(oracles: Array<OracleConfig>): Void {

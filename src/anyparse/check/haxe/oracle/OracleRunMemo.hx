@@ -1,7 +1,9 @@
 package anyparse.check.haxe.oracle;
 
 import anyparse.check.LintConfig.OracleConfig;
+import anyparse.check.haxe.oracle.OracleCache.OracleScan;
 import anyparse.core.ContentHash;
+import anyparse.core.EnvFlag;
 import anyparse.proc.ProcessRun;
 import anyparse.query.FileIdentity;
 import anyparse.query.ReachLiveness.ReachConfiguration;
@@ -9,6 +11,9 @@ import anyparse.util.Compare;
 
 using anyparse.util.Groups;
 using anyparse.util.Arrays;
+
+/** What a configuration's last fingerprint read, the memo's fingerprint of it, and whether the run had written nothing by then. */
+private typedef MemoScan = { final fingerprint: String; final scan: OracleScan; final opening: Bool; }
 
 /**
  * What the compiler already answered in THIS run, so a compile of a tree the run has already compiled is not paid twice.
@@ -22,8 +27,12 @@ using anyparse.util.Arrays;
  * compile showed it reads nothing outside the directories that fingerprint walks. A run is filed only when its input
  * hashed the same before and after the compile — the build a `-v` compile carrying the define probe reported is filed
  * beside it (`fileBuild`) — and the memo never outlives the run: it hangs off the configurations the
- * lint command prepared for one run (`OracleConfig.runs`), since a verdict kept across runs is not sound for `--fix`
- * (`docs/decisions.md`).
+ * lint command prepared for one run (`OracleConfig.runs`).
+ *
+ * What does outlive it is on disk, and speaks for the tree the run STARTED from alone (`readsStored`): the green baseline
+ * each `-v` compile leaves for the next process (`OracleBaselineCache`), and the facts and builds stored beside it. Once a
+ * run has written, whether the project still compiles is answered by its own compiles only, and what a build reads, which
+ * admits an edit, by them alone from the start (`coverageRun`).
  */
 @:nullSafety(Strict) final class OracleRunMemo implements OracleRunScope {
 
@@ -47,8 +56,11 @@ using anyparse.util.Arrays;
 	/** The build each `-v` compile of `_runs` reported (`ReachDefinesProbe.readRidden`), under that compile's key. */
 	private final _builds: Map<String, ReachConfiguration> = [];
 
-	/** The directories each configuration's fingerprint walked (`OracleCache.scanned`), by `OracleDeclaration.oracleKey`. */
-	private final _roots: Map<String, Array<String>> = [];
+	/** The keys of `_runs` whose compile an earlier run made (`fileRecalled`). */
+	private final _recalled: Array<String> = [];
+
+	/** What each configuration's last fingerprint read (`fingerprints`), by `OracleDeclaration.oracleKey`. */
+	private final _scans: Map<String, MemoScan> = [];
 
 	/** The configurations a `-v` compile of this run showed to read nothing outside the directories their fingerprint walked. */
 	private final _seen: Array<String> = [];
@@ -59,9 +71,13 @@ using anyparse.util.Arrays;
 	/** Every path this run may write — its lint scope and every file it created — read afresh at each fingerprint. */
 	private final _written: () -> Array<String>;
 
+	/** The digest of what the run may write (`writtenDigest`) before it wrote anything; null for a report, which writes nothing. */
+	private final _opened: Null<String>;
+
 	public function new(persisted: Bool, written: () -> Array<String>, ?grammar: GrammarPlugin) {
 		this.persisted = persisted;
 		_written = written;
+		_opened = persisted ? null : writtenDigest(written());
 		servers = new OracleServerPool(written);
 		this.grammar = grammar;
 	}
@@ -72,8 +88,19 @@ using anyparse.util.Arrays;
 	 * the fingerprint cannot see can change with no fingerprint changing.
 	 */
 	public function run(oracle: OracleConfig, verbose: Bool, fingerprint: Null<String>): Null<ProcessRun> {
+		if (fingerprint == null) return null;
+		recall(oracle);
 		final config: String = OracleDeclaration.oracleKey(oracle);
-		return fingerprint == null || !_seen.contains(config) || _blind.contains(config) ? null : _runs[key(oracle, verbose, fingerprint)];
+		return !_seen.contains(config) || _blind.contains(config) ? null : _runs[key(oracle, verbose, fingerprint)];
+	}
+
+	/**
+	 * Whether what an earlier run stored on disk may answer this run now: always in a report, and in a `--fix` run only while the
+	 * files it may write stand as they stood when it began. The stores share the verdict cache's holes (`OracleCache`), so they
+	 * may say what the run STARTED from; whether the project still compiles after a write is the compiler's to say.
+	 */
+	public function readsStored(): Bool {
+		return standsAsOpened(() -> writtenDigest(_written()));
 	}
 
 	/**
@@ -91,8 +118,38 @@ using anyparse.util.Arrays;
 	 */
 	public function file(oracle: OracleConfig, verbose: Bool, before: Null<String>, after: Null<String>, run: ProcessRun): Void {
 		if (before == null || before != after || run.failure != '' || run.status == null || run.cancelled == true) return;
-		if (verbose) judgeReads(oracle, run);
-		_runs[key(oracle, verbose, before)] = run;
+		if (verbose) {
+			judgeReads(oracle, run);
+			keep(oracle, before, run);
+		}
+		final id: String = key(oracle, verbose, before);
+		_runs[id] = run;
+		_recalled.remove(id);
+	}
+
+	/**
+	 * File the `-v` compile of `oracle` an earlier run `stored` for the input `fingerprint` names, unless this run compiled that
+	 * input itself. It answers the baseline as `file`'s does, and what the build reads only in a report (`coverageRun`).
+	 */
+	public function fileRecalled(oracle: OracleConfig, fingerprint: Null<String>, stored: () -> Null<ProcessRun>): Void {
+		if (fingerprint == null) return;
+		final id: String = key(oracle, true, fingerprint);
+		if (_runs.exists(id)) return;
+		final run: Null<ProcessRun> = stored();
+		if (run == null) return;
+		judgeReads(oracle, run);
+		_runs[id] = run;
+		_recalled.push(id);
+	}
+
+	/**
+	 * The `-v` compile that may say which files `oracle`'s build reads: `run`'s, but in a `--fix` run never an earlier run's. A
+	 * build can come to read other files with no fingerprint changing (`OracleCache`'s holes), and an edit in a file it no longer
+	 * reads would pass as verified by a compile that never saw it.
+	 */
+	public function coverageRun(oracle: OracleConfig, fingerprint: Null<String>): Null<ProcessRun> {
+		final held: Null<ProcessRun> = run(oracle, true, fingerprint);
+		return fingerprint == null || (!persisted && _recalled.contains(key(oracle, true, fingerprint))) ? null : held;
 	}
 
 	/**
@@ -127,18 +184,60 @@ using anyparse.util.Arrays;
 	public function fingerprints(oracles: Array<OracleConfig>): Array<Null<String>> {
 		final contents: Map<String, String> = [];
 		final walks: Map<String, Map<String, String>> = [];
-		var written: Null<String> = null;
+		final digest: String = writtenDigest(_written());
 		return [ for (oracle in oracles) {
-			final scan: Null<{ fingerprint: String, roots: Array<String> }> = oracle.unavailable == null
+			final scan: Null<OracleScan> = oracle.unavailable == null
 				? OracleCache.scanned(oracle.hxml, oracle.dir, oracle.defines, contents, walks) : null;
 			if (scan == null) {
 				null;
 			} else {
-				_roots[OracleDeclaration.oracleKey(oracle)] = scan.roots;
-				written = written ?? writtenDigest(_written());
-				ContentHash.md5('${scan.fingerprint}\n$written');
+				final taken: OracleScan = scan;
+				final read: MemoScan = {
+					fingerprint: ContentHash.md5('${taken.fingerprint}\n$digest'),
+					scan: taken,
+					opening: standsAsOpened(() -> digest)
+				};
+				_scans[OracleDeclaration.oracleKey(oracle)] = read;
+				read.fingerprint;
 			}
 		} ];
+	}
+
+	/** `readsStored` for the `digest` of what the run may write; `APQ_NO_ORACLE_CACHE` makes it false, in a report too. */
+	private function standsAsOpened(digest: () -> String): Bool {
+		return !EnvFlag.isSet('APQ_NO_ORACLE_CACHE') && (persisted || digest() == _opened);
+	}
+
+	/**
+	 * File the `-v` compile of `oracle` an earlier run stored for the input it was last fingerprinted at (`OracleBaselineCache`),
+	 * only where a stored answer may speak (`readsStored`) and never over a compile of this run's own.
+	 */
+	private function recall(oracle: OracleConfig): Void {
+		final taken: Null<MemoScan> = _scans[OracleDeclaration.oracleKey(oracle)];
+		if (taken == null || !taken.opening || !storable(oracle)) return;
+		final input: String = taken.scan.fingerprint;
+		fileRecalled(oracle, taken.fingerprint, OracleBaselineCache.load.bind(oracle, input));
+	}
+
+	/**
+	 * Store the `-v` compile `run` of `oracle` at `fingerprint` for a later run (`OracleBaselineCache`). A tree this run already
+	 * wrote is stored too — it is what the next process starts from — unless the write reached a directory hashed once per
+	 * process (`OracleScan.libraries`), whose files the fingerprint would still name at their old text.
+	 */
+	private function keep(oracle: OracleConfig, fingerprint: String, run: ProcessRun): Void {
+		final taken: Null<MemoScan> = _scans[OracleDeclaration.oracleKey(oracle)];
+		if (taken == null || taken.fingerprint != fingerprint || !storable(oracle)) return;
+		if (taken.opening || !writesLibrary(taken.scan)) OracleBaselineCache.store(oracle, taken.scan, run);
+	}
+
+	/** Whether a path the run may write lies in a directory `scan` hashed once per process. */
+	private function writesLibrary(scan: OracleScan): Bool {
+		final cwd: String = Sys.getCwd();
+		final libraries: Array<String> = scan.libraries.map(dir -> OracleCoverage.directoryPrefix(FileIdentity.canonical(cwd, dir)));
+		return _written().exists(path -> {
+			final file: String = FileIdentity.canonical(cwd, path);
+			libraries.exists(dir -> file.startsWith(dir));
+		});
 	}
 
 	/**
@@ -150,7 +249,7 @@ using anyparse.util.Arrays;
 		if (run.status != 0 || _blind.contains(config)) return;
 		final base: String = oracle.dir ?? Sys.getCwd();
 		final roots: Array<String> = [
-			for (dir in _roots[config] ?? []) OracleCoverage.directoryPrefix(FileIdentity.canonical(base, dir))
+			for (dir in _scans[config]?.scan.roots ?? []) OracleCoverage.directoryPrefix(FileIdentity.canonical(base, dir))
 		];
 		final read: Array<String> = OracleCoverage.parsedPaths(run.out);
 		final inside: Bool = read.length > 0 && read.foreach(path -> {
@@ -176,6 +275,11 @@ using anyparse.util.Arrays;
 			carried.runs = memo;
 			carried;
 		} ];
+	}
+
+	/** Whether `oracle`'s compile is its hxml's own: neither raced by its generation nor given modules beside it. */
+	private static function storable(oracle: OracleConfig): Bool {
+		return oracle.raced == null && (oracle.modules ?? []).length == 0;
 	}
 
 	private static function key(oracle: OracleConfig, verbose: Bool, fingerprint: String): String {

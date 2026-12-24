@@ -22,13 +22,19 @@ using anyparse.util.Groups;
  * job, because a bare hxml-include line and a `-cp` entry both resolve against the
  * process CWD rather than the including file's directory.
  */
-typedef HxmlRefs = { var classPaths: Array<String>; var libs: Array<String>; var includes: Array<String>; }
+typedef HxmlRefs = { final classPaths: Array<String>; final libs: Array<String>; final includes: Array<String>; }
 
 /**
- * What one fingerprint (`OracleCache.scanned`) read: the fingerprint, the directories it walked, and every source it
- * hashed, by its absolute path, with the hash.
+ * What one fingerprint (`OracleCache.scanned`) read: the fingerprint, the directories it walked, every source it
+ * hashed, by its absolute path, with the hash, and the directories among them whose hashes are taken once per process
+ * (`libraries`): a file written there since is still hashed at its old text.
  */
-typedef OracleScan = { var fingerprint: String; var roots: Array<String>; var hashed: Map<String, String>; }
+typedef OracleScan = {
+	final fingerprint: String;
+	final roots: Array<String>;
+	final hashed: Map<String, String>;
+	final libraries: Array<String>;
+}
 
 /**
  * What one `haxe -v … --interp` probe reported about the toolchain: the classpath
@@ -37,14 +43,14 @@ typedef OracleScan = { var fingerprint: String; var roots: Array<String>; var ha
  * line) — a failed probe is memoised exactly like a successful one, so a machine
  * without a compiler pays the spawn once per process instead of once per lookup.
  */
-private typedef CompilerProbe = { var ok: Bool; var dirs: Array<String>; var defines: String; }
+private typedef CompilerProbe = { final ok: Bool; final dirs: Array<String>; final defines: String; }
 
 /**
  * The hxml include chain of one compile input: a manifest line per hxml visited (in
  * discovery order) plus the union of the classpath roots and library names the chain
  * declares. Roots are absolute and normalised; library names are bare.
  */
-private typedef HxmlChain = { var lines: Array<String>; var classPaths: Array<String>; var libs: Array<String>; }
+private typedef HxmlChain = { final lines: Array<String>; final classPaths: Array<String>; final libs: Array<String>; }
 
 /**
  * A CONTENT-ADDRESSED verdict cache for the report-mode compiler oracle: one
@@ -94,7 +100,8 @@ private typedef HxmlChain = { var lines: Array<String>; var classPaths: Array<St
  * Each of those is a hole that would make a hit stale, and together they are the whole
  * reason this cache is a REPORT-MODE fast path and nothing more. `--fix` never consults
  * it for an ACCEPTANCE: `FixVerifier` writes files and then asks whether the project still compiles, a
- * question only a real compiler run may answer, so it calls `CompilerOracle` directly.
+ * question only a real compiler run may answer, so it calls `CompilerOracle` directly. What it may read from disk is about the
+ * tree it began on, before any write (`OracleRunMemo.readsStored`).
  * What it may remember is a REJECTION of one exact edit (`RejectedFixes`), keyed on `inputsFingerprint`.
  *
  * ## Why mtime is banned here
@@ -184,13 +191,12 @@ private typedef HxmlChain = { var lines: Array<String>; var classPaths: Array<St
 		if (chain == null) return null;
 		final probe: CompilerProbe = compilerProbe(root, chain.libs);
 		final hashed: Map<String, String> = [];
-		return probe.ok
-			? {
-				fingerprint: ContentHash.md5(buildManifest(root, chain, probe, defines ?? [], memo, walks, hashed).join('\n')),
-				roots: [root].concat(rootsOf(root, chain, probe)),
-				hashed: hashed
-			}
-			: null;
+		return probe.ok ? {
+			fingerprint: ContentHash.md5(buildManifest(root, chain, probe, defines ?? [], memo, walks, hashed).join('\n')),
+			roots: [root].concat(rootsOf(root, chain, probe)),
+			hashed: hashed,
+			libraries: probe.dirs.map(dir -> absolute(root, dir))
+		} : null;
 		#else
 		return null;
 		#end

@@ -1298,9 +1298,9 @@
 			"name": "M-FACTSCACHE-FIX-READS",
 			"type": "anyparse.check.haxe.facts.TypedFactsProbe",
 			"method": "lookup",
-			"find": "memo.persisted",
+			"find": "memo.readsStored()",
 			"replace": "true",
-			"note": "a --fix run reads and stores facts across runs, a verdict the fix gates must take from a compile of their own"
+			"note": "a --fix run that has written reads the facts an earlier run stored of that tree, a verdict the fix gates must take from a compile of their own"
 		},
 		{
 			"name": "M-FACTSCACHE-STORES-MOVED",
@@ -1397,6 +1397,14 @@
 				"return t.targets.length == 0"
 			],
 			"note": "a typedef two builds alias to different types answers the first build's target"
+		},
+		{
+			"name": "M-FACTSCACHE-REPORT-ONLY",
+			"type": "anyparse.check.haxe.facts.TypedFactsProbe",
+			"method": "lookup",
+			"find": "memo.readsStored()",
+			"replace": "memo.persisted",
+			"note": "a --fix run never reads or stores the facts, so each process of one project run compiles every configuration again"
 		}
 	]
 }

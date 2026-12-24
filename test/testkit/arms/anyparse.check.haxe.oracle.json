@@ -448,7 +448,7 @@
 			"name": "M-RUNMEMO-PROBE-RECOMPILES",
 			"type": "anyparse.check.haxe.oracle.OracleCoverage",
 			"method": "rememberedTimed",
-			"find": "final held: Array<Null<ProcessRun>> = [ for (i in 0...asked.length) memo?.run(asked[i], true, before[i]) ];",
+			"find": "final held: Array<Null<ProcessRun>> = [ for (i in 0...asked.length) memo?.coverageRun(asked[i], before[i]) ];",
 			"replace": "final held: Array<Null<ProcessRun>> = [ for (i in 0...asked.length) null];",
 			"note": "the coverage probe compiles the tree its baseline just compiled with -v, paying a second compile per configuration"
 		},
@@ -480,8 +480,8 @@
 			"name": "M-RUNMEMO-WRITTEN-UNHASHED",
 			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
 			"method": "fingerprints",
-			"find": "written = written ?? writtenDigest(_written());",
-			"replace": "written = '';",
+			"find": "final digest: String = writtenDigest(_written());",
+			"replace": "final digest: String = '';",
 			"note": "the run's fingerprint rests on the library directories hashed earlier in the process, so an edit to a project whose sources arrive through -lib leaves it unchanged and the verification is answered from the baseline"
 		},
 		{
@@ -1428,6 +1428,110 @@
 			"find": "if (inode(root) != inode(joined))",
 			"replace": "if (root != joined)",
 			"note": "a config directory spelled with .. after a link whose target lies in that same directory is refused, although both spellings reach one directory"
+		},
+		{
+			"name": "M-BASELINECACHE-NEVER-LOADS",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "recall",
+			"find": "OracleBaselineCache.load.bind(oracle, input)",
+			"replace": "() -> null",
+			"note": "a --fix process never reads the baseline an earlier one stored, so each process of one project run compiles every configuration again"
+		},
+		{
+			"name": "M-RUNMEMO-COVERAGE-RECALLED",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "coverageRun",
+			"find": "(!persisted && _recalled.contains(key(oracle, true, fingerprint)))",
+			"replace": "false",
+			"note": "what an earlier process's compile read admits a --fix run's edit, so one in a file the build stopped reading is written and called verified"
+		},
+		{
+			"name": "M-RUNMEMO-REPORT-IGNORES-THE-SWITCH",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "standsAsOpened",
+			"find": "!EnvFlag.isSet('APQ_NO_ORACLE_CACHE') && (persisted || digest() == _opened)",
+			"replace": "persisted || (!EnvFlag.isSet('APQ_NO_ORACLE_CACHE') && digest() == _opened)",
+			"note": "a report answers its facts and builds from the stores though APQ_NO_ORACLE_CACHE declines them"
+		},
+		{
+			"name": "M-BASELINECACHE-ANSWERS-A-WRITE",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "standsAsOpened",
+			"find": "persisted || digest() == _opened",
+			"replace": "true",
+			"note": "a tree the run wrote is judged by what an earlier process stored of it, so an edit is accepted with no compile of its own"
+		},
+		{
+			"name": "M-BASELINECACHE-IGNORES-THE-SWITCH",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "standsAsOpened",
+			"find": "!EnvFlag.isSet('APQ_NO_ORACLE_CACHE') && ",
+			"replace": "",
+			"note": "APQ_NO_ORACLE_CACHE no longer makes a --fix run compile its own baseline"
+		},
+		{
+			"name": "M-BASELINECACHE-WRITTEN-TREE-UNSTORED",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "keep",
+			"find": "taken.opening || !writesLibrary(taken.scan)",
+			"replace": "taken.opening",
+			"note": "the green compile of a tree the run wrote is not kept, so the next process compiles the tree it starts from again"
+		},
+		{
+			"name": "M-BASELINECACHE-STORES-A-STALE-LIBRARY",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "writesLibrary",
+			"find": "libraries.exists(dir -> file.startsWith(dir))",
+			"replace": "false",
+			"note": "a compile of an edited library file is stored under the fingerprint of its text before the edit, so a later run over the old text reads what the new one compiled"
+		},
+		{
+			"name": "M-BASELINECACHE-STORES-A-RACED-BUILD",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "storable",
+			"find": "oracle.raced == null && (oracle.modules ?? []).length == 0",
+			"replace": "true",
+			"note": "a compile that is not its hxml alone - raced by its generation, or typing modules named beside it - is kept as the baseline of the hxml"
+		},
+		{
+			"name": "M-BASELINECACHE-KEEPS-A-RED",
+			"type": "anyparse.check.haxe.oracle.OracleBaselineCache",
+			"method": "green",
+			"find": "run.status == 0 && ",
+			"replace": "",
+			"note": "a failing baseline is kept and read back as a green one"
+		},
+		{
+			"name": "M-BASELINECACHE-STORES-UNHASHED",
+			"type": "anyparse.check.haxe.oracle.OracleBaselineCache",
+			"method": "store",
+			"find": " || !OracleCache.readsHashed(oracle.dir ?? Sys.getCwd(), OracleCoverage.parsedPaths(run.out), scan.hashed)",
+			"replace": "",
+			"note": "a compile that read a file the fingerprint never hashed is kept, so an edit of that file still reads the old answer"
+		},
+		{
+			"name": "M-BASELINECACHE-KEY-BLIND",
+			"type": "anyparse.check.haxe.oracle.OracleBaselineCache",
+			"method": "load",
+			"find": " && record.key == keyOf(oracle, fingerprint)",
+			"replace": "",
+			"note": "the stored baseline answers whatever the input reads now, so an edited tree is judged by the compile of the old one"
+		},
+		{
+			"name": "M-BUILDS-RUN-COMPILES-STORED",
+			"type": "anyparse.check.haxe.oracle.ReachBuildsRun",
+			"method": "stored",
+			"find": "ReachBuildsCache.load(oracles)",
+			"replace": "null",
+			"note": "a run with the oracle never reads the builds an earlier one stored, so each process of one project run probes every configuration again"
+		},
+		{
+			"name": "M-BUILDS-RUN-READS-AFTER-A-WRITE",
+			"type": "anyparse.check.haxe.oracle.ReachBuildsRun",
+			"method": "stored",
+			"find": "OracleRunMemo.of(oracles)?.readsStored() == true",
+			"replace": "true",
+			"note": "the builds of a tree the run wrote are read from disk instead of compiled"
 		}
 	]
 }
