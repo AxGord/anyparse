@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.LoopBinders.LoopBinding;
 import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.MemberLookup.MemberDeclaration;
 import anyparse.query.NodeShape;
@@ -13,7 +14,6 @@ import anyparse.query.TypeSyntax;
 import anyparse.query.TypingService.TypingHost;
 import anyparse.runtime.Span;
 
-using anyparse.util.Arrays;
 using Lambda;
 
 /**
@@ -24,14 +24,6 @@ using Lambda;
  * answers null rather than an all-null record when the root resolves to neither.
  */
 private typedef PathRoot = { final selfTypeName: Null<String>; final bindingFrom: Null<Int>; };
-
-/**
- * Which binder of an iteration node a binding offset landed on: the loop node itself (its own
- * key-or-element binder, sharing the loop's start offset) or the VALUE binder it carries as a
- * separate child in a key-value iteration. The two type DIFFERENTLY, so the answer cannot be a
- * bare node — see `NominalTypes.loopBinderAt`.
- */
-private typedef LoopBinderHit = { final loop: QueryNode; final isValueBinder: Bool; };
 
 /**
  * The extra per-file context `NominalTypes.expressionTypeNominal` needs for its DEEP
@@ -122,8 +114,7 @@ typedef IndexTyping = {
  *   the receiver provably lacks the member, through a `using` STATIC EXTENSION
  *   (`staticExtensionNominal`); a tabled `Type.method` static call; a literal, a construction, and
  *   `this` inside an abstract (its underlying type); and the loop binder whose
- *   type is the ELEMENT type of what it iterates (`iterationValueBinder` / `iterationIterable` /
- *   `forBindingElementTypeSource`).
+ *   type is the element or the key type of what it iterates (`LoopBinders`).
  *
  * Every resolution entry point answers null for "unknown" rather than guessing, so a consumer that
  * needs a proof reads null as a refusal and keeps its conservative branch.
@@ -134,7 +125,7 @@ typedef IndexTyping = {
 	 * The index's resolution for `typeWalk` (`TypingHost`): a written type source, resolved in the file that wrote it — the
 	 * deep walk's arcs, each answering what it always did. An identifier's annotation (`declaredTypeSources`, then the
 	 * `declaredTypes` nominal, so the deep walk never resolves less than the shallow one), a `for` binder's element
-	 * (`forBindingElementTypeSource`), a field PATH walked from its root as one (`indexAccess`), a tabled static call, the self reference
+	 * (`forBinderTypeSource`), a field PATH walked from its root as one (`indexAccess`), a tabled static call, the self reference
 	 * (`indexSelf`), a local written with no type by its initializer (`localInitializer`), a lambda's parameter written
 	 * with none by the function type the lambda is expected to be (`LambdaParameters`), an element read by index
 	 * (`indexElement`), a construction (`indexConstruction`) and an operator over typed operands (`indexArithmetic`).
@@ -152,7 +143,7 @@ typedef IndexTyping = {
 			written == null ? boundType(from, c.declaredTypes[from], c, false) : boundType(from, written, c, true);
 		},
 		initializer: (_, use, c) -> localInitializer(use, c.root, c.shape, c.chain.declaredTypeSources),
-		loopElement: forBindingElementTypeSource,
+		loopElement: forBinderTypeSource,
 		parameter: LambdaParameters.indexParameter,
 		unbound: (_, _) -> null,
 		access: indexAccess,
@@ -1048,69 +1039,20 @@ typedef IndexTyping = {
 	}
 
 	/**
-	 * The written ELEMENT type source a `for` binder carries, for a binding `declaredTypes` has no
-	 * entry for: the loop header declares no `:Type`, so the element type can only be read off the
-	 * ITERABLE's own declared type through `RefShape.iterationElementTypeParams`.
+	 * The written type source a `for` binder carries, for a binding `declaredTypes` has no entry for: the loop header declares
+	 * no `:Type`, so it is read off the ITERABLE's own type (`LoopBinders`), an interval's off its bounds. Null = unknown.
 	 *
-	 * Every gate here fails closed (null = the caller keeps its conservative branch):
-	 *
-	 *  - The walk's cycle guard (`TypingHost.reading`, `c.seen` here) stops the recursion. The iterable is
-	 *    a CHILD of the loop node, so in `for (x in x)` the iterable's `x` resolves right back to the
-	 *    binder and the walk would never terminate.
-	 *  - The loop node is found by a kind-FILTERED walk for an exact `span.from` match, not by
-	 *    "first node starting here" — the binding offset is the loop's own start, which several
-	 *    co-starting nodes share. A key-value loop's VALUE binder is its own node, so the same
-	 *    walk also matches a binder child's start (`loopBinderAt` reports which of the two hit).
-	 *  - The KEY binder of a key-value loop is refused. `for (k => v in m)` binds `k` to the
-	 *    container's KEY, not to what iteration yields: for a map that is the key type, and for
-	 *    `for (i => v in arr)` it is a plain `Int` index no type parameter of `Array` names at
-	 *    all. `iterationElementTypeParams` answers only the ELEMENT question, so the key binder
-	 *    stays unresolved. Its VALUE binder is the element and resolves normally — the same
-	 *    parameter a single-binder `for (v in m)` reads.
+	 * The walk's cycle guard (`TypingHost.reading`) stops the recursion of `for (x in x)`, whose iterable resolves right back to
+	 * the binder. A KEY is read only off the std's own container (`keyedAsWritten`): a namesake may key its iteration by anything.
 	 */
-	private static function forBindingElementTypeSource(bindingFrom: Int, c: IndexTyping): Null<String> {
-		final shape: RefShape = c.shape;
-		final kinds: Null<Array<String>> = shape.iterationBindingKinds;
-		final elementParams: Null<Map<String, Int>> = shape.iterationElementTypeParams;
-		if (kinds == null || elementParams == null) return null;
-		final valueBinderKinds: Array<String> = shape.iterationValueBinderKinds ?? [];
-		final hit: Null<LoopBinderHit> = loopBinderAt(c.root, bindingFrom, kinds, valueBinderKinds);
-		if (hit == null) return null;
-		final loop: QueryNode = hit.loop;
-		if (!hit.isValueBinder && hasIterationValueBinder(loop, valueBinderKinds)) return null;
-		final iterable: Null<QueryNode> = iterationIterable(loop, valueBinderKinds);
-		if (iterable == null) return null;
-		if (iterable.kind == shape.intervalKind) return ComposedValues.intervalElement(iterable, c);
-		final iterableSource: Null<String> = TypingService.typeWalk(iterable, shape, INDEX_HOST, c);
-		return iterableSource == null ? null : elementTypeSourceOf(iterableSource, elementParams, [], c.chain.typeSyntax);
-	}
-
-	/**
-	 * The iteration binder starting at `from` in pre-order: the `kinds` loop node itself (its own
-	 * key-or-element binder, which shares the loop's start offset) or a `valueBinderKinds` child of
-	 * one (a key-value loop's VALUE binder, which starts at its own identifier). Null when neither
-	 * matches.
-	 *
-	 * A spanned subtree that does not CONTAIN `from` is pruned rather than descended: the offset is
-	 * a node's own start, so every node starting there is an ancestor-chain descendant of every
-	 * spanned node covering it. Without the prune this is a whole-tree walk on every call, and it
-	 * is called for every unannotated root binding — a plain `var x = 5;` in a guard operand, not
-	 * just a `for` binder. A node with NO span states nothing about containment and is descended
-	 * into normally.
-	 */
-	private static function loopBinderAt(
-		node: QueryNode, from: Int, kinds: Array<String>, valueBinderKinds: Array<String>
-	): Null<LoopBinderHit> {
-		final span: Null<Span> = node.span;
-		if (span != null && (from < span.from || from >= span.to)) return null;
-		if (kinds.contains(node.kind)) {
-			if (span != null && span.from == from) return { loop: node, isValueBinder: false };
-			for (child in node.children) if (valueBinderKinds.contains(child.kind)) {
-				final binderSpan: Null<Span> = child.span;
-				if (binderSpan != null && binderSpan.from == from) return { loop: node, isValueBinder: true };
-			}
-		}
-		return node.children.findMap(child -> loopBinderAt(child, from, kinds, valueBinderKinds));
+	private static function forBinderTypeSource(bindingFrom: Int, c: IndexTyping): Null<String> {
+		final binding: Null<LoopBinding> = LoopBinders.bindingAt(c.root, bindingFrom, c.shape);
+		if (binding == null) return null;
+		final iterable: QueryNode = binding.iterable;
+		if (iterable.kind == c.shape.intervalKind) return ComposedValues.intervalElement(iterable, c);
+		final container: Null<String> = TypingService.typeWalk(iterable, c.shape, INDEX_HOST, c);
+		return container == null || (binding.isKey && !keyedAsWritten(container, c))
+			? null : LoopBinders.typeSource(container, binding.isKey, c.shape, c.chain.typeSyntax);
 	}
 
 	/**
@@ -1219,6 +1161,15 @@ typedef IndexTyping = {
 	): Null<String> {
 		final returned: Null<String> = typing == null ? null : CallReturns.selectedReturn(node, starts, method, onType, typing);
 		return returned == null || typing == null ? null : outerNominalOf(returned, typing.chain.typeSyntax);
+	}
+
+	/**
+	 * Whether the container written `container` iterates by the key its annotation says, being the std's
+	 * (`SymbolIndex.denotesStdType`). The walk answers a type written in another file only where this file reads it alike.
+	 */
+	private static function keyedAsWritten(container: String, c: IndexTyping): Bool {
+		final path: Null<String> = outerPathOf(container, [], c.chain.typeSyntax);
+		return path != null && c.index?.denotesStdType(path, c.file) == true;
 	}
 
 }

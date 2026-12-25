@@ -1297,6 +1297,14 @@
 			"find": "HxExpr.SwitchExprBare({ expr: placeholder, cases: cases });",
 			"replace": "HxExpr.SwitchExpr({ expr: placeholder, cases: cases });",
 			"note": "a tuple subject of a switch expression is put in parentheses it does not need"
+		},
+		{
+			"name": "M-LOOP-LIST-KEY-OFF",
+			"type": "anyparse.grammar.haxe.query.HaxeRefShape",
+			"method": "shape",
+			"find": "LIST_TYPE => Position, ",
+			"replace": "",
+			"note": "the index a List iteration binds as its key has no type"
 		}
 	]
 }

@@ -356,11 +356,8 @@ class SimplifyNegatedCompoundCheckTest extends Test {
 		// `(ForStmt kk (KeyValueBinder vv) (IdentExpr m) …)` — the node's own name is the KEY.
 		// Reading the ELEMENT parameter off `Map<Fl, Cnt>` would type `kk` as `Cnt` (an `Int`
 		// field) and license the flip, but `kk` is really an `Fl` whose field is a `Float`, where
-		// `!(a < b)` and `a >= b` differ under NaN. `iterationElementTypeParams` answers the
-		// element question only, so the key binder must stay unresolved — this fixture is what
-		// fails if that refusal is dropped along with the old header `=>` scan. It pins the MAP
-		// half of the refusal only; the array-index half the arm doc also names is not
-		// expressible as a fixture (a wrongly-typed `Int` index reads the same as a right one).
+		// `!(a < b)` and `a >= b` differ under NaN: the key reads `iterationKeyTypes`, never the
+		// element's parameter.
 		final model: String = 'class Fl {\n\tpublic var v:Float;\n}\nclass Cnt {\n\tpublic var v:Int;\n}';
 		final params: String = 'q:Bool, m:Map<Fl, Cnt>';
 		final source: String = wrapTyped('for (kk => vv in m) {\n\t\t\tvar b = !(!q || kk.v < 0);\n\t\t}', params);

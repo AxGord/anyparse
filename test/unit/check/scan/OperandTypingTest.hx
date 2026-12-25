@@ -552,12 +552,14 @@ class OperandTypingTest extends Test {
 	/**
 	 * Whether `invert-negated-if-else` inverts the negated ternary of `Use.hx` (under `prefix`) over `files` and the
 	 * overloading abstracts — the probe every refusal test reads, since the inversion is accepted exactly when the operand
-	 * proves the built-in `!`. A `DECLS` file `files` redeclares is left out.
+	 * proves the built-in `!`. A `DECLS` file `files` redeclares is left out;
+	 * `wholeProject` makes the run one that knows it read every file of the project.
 	 */
-	private static function inverts(files: Array<{ file: String, source: String }>, prefix: String = ''): Bool {
+	private static function inverts(files: Array<{ file: String, source: String }>, prefix: String = '', wholeProject: Bool = false): Bool {
 		final run: Array<{ file: String, source: String }> = files.copy();
 		for (d in DECLS) if (!run.exists(f -> f.file == '$prefix${d.file}')) run.push({ file: '$prefix${d.file}', source: d.source });
-		return CheckFixture.violationsIn(new InvertNegatedIfElse(), run, new HaxeQueryPlugin()).exists(v -> v.file == '${prefix}Use.hx');
+		final plugin: GrammarPlugin = wholeProject ? QueryTestHelpers.projectPlugin(run) : new HaxeQueryPlugin();
+		return CheckFixture.violationsIn(new InvertNegatedIfElse(), run, plugin).exists(v -> v.file == '${prefix}Use.hx');
 	}
 
 	/** `Use.hx`: `head` above the class, `parent` after its name, and one function returning `cond ? 1 : 2`. */
@@ -757,6 +759,24 @@ class OperandTypingTest extends Test {
 		Assert.isFalse(inverts(std.concat([
 			lambdaFile('final v:haxe.ds.Vector<Use> = new haxe.ds.Vector(1);\n\t\tLambda.iter(v, c -> trace(!c.on ? 1 : 2));')
 		])), 'a Vector is no Iterable');
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** The binder of a loop over a std container is typed as the element the container's annotation writes. */
+	@:pin('control')
+	@:killer('M-LOOP-TIER-OFF', 'M-LOOP-TIER-BUILTIN')
+	public function testALoopBinderTakesTheElementsType(): Void {
+		#if (sys || nodejs)
+		if (anyparse.query.StdResolver.stdDir() == null) {
+			Assert.pass('no installed Haxe std on this machine');
+			return;
+		}
+		for (element => accepted in ['Bool' => true, 'Flag' => false]) Assert.equals(accepted, inverts([
+			{ file: QueryTestHelpers.stdPath('Array.hx'), source: 'extern class Array<T> {}\n' },
+			lambdaUse('', 'final xs:Array<$element> = [];\n\t\tfor (b in xs) trace(!b ? 1 : 2);')
+		], true), element);
 		#else
 		Assert.pass('non-sys target');
 		#end

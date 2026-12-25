@@ -8,15 +8,15 @@
 			"member": "soleInGroup",
 			"operator": "drop-right-operand",
 			"site": "And:2",
-			"hash": "1d2bb692995af2af4803256ce37fe0d7",
+			"hash": "1cb136a1e5af956c18dc89ab2755d132",
 			"reason": "an anchor encloses itself, and the index keeps one anchor per line, so the only anchor starting at self.from is self: !encloses(other, self) refuses it already"
 		},
 		{
 			"type": "anyparse.check.common.docs.PreferDocComment",
 			"member": "soleInGroup",
 			"operator": "boundary-flip",
-			"site": "GtEq:0",
-			"hash": "7a1c0e00118edfc24d1b4671100ffcaa",
+			"site": "Lt:0",
+			"hash": "2a2de409f2d8ada8fa64fd24df3061cf",
 			"reason": "groupEnd answers the start of a blank line or the end of the source, and an anchor is keyed by the start of a line holding its declaration, so no key equals it"
 		}
 	]

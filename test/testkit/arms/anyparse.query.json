@@ -19041,6 +19041,61 @@
 			"find": "statics.unknown || statics.statics.length > 0",
 			"replace": "false",
 			"note": "a static the file imports under the name takes nothing, so a left operand reading it becomes a constructor pattern"
+		},
+		{
+			"name": "M-LOOP-KEY-AS-ELEMENT",
+			"type": "anyparse.query.LoopBinders",
+			"method": "bindingAt",
+			"find": "isKey: own && valueBinder != null",
+			"replace": "isKey: false",
+			"note": "the key of a key-value loop is typed as the element"
+		},
+		{
+			"name": "M-LOOP-KEY-ARGUMENT-OFF",
+			"type": "anyparse.query.LoopBinders",
+			"method": "typeSource",
+			"find": "case Argument(at): NominalTypes.elementTypeSourceOf(container, [nominal => at], [], typeSyntax);",
+			"replace": "case Argument(_): null;",
+			"note": "the key of a map has no type"
+		},
+		{
+			"name": "M-LOOP-KEY-POSITION-OFF",
+			"type": "anyparse.query.LoopBinders",
+			"method": "typeSource",
+			"find": "case Position: shape.coreValueTypes?.integer;",
+			"replace": "case Position: null;",
+			"note": "the index an array iteration binds as its key has no type"
+		},
+		{
+			"name": "M-LOOP-KEY-OF-NAMESAKE",
+			"type": "anyparse.query.NominalTypes",
+			"method": "keyedAsWritten",
+			"force": "true",
+			"note": "a project type bearing a std container name is keyed as the std one is"
+		},
+		{
+			"name": "M-LOOP-ANY-NODE",
+			"type": "anyparse.query.LoopBinders",
+			"method": "bindingAt",
+			"find": "if (kinds.contains(node.kind))",
+			"replace": "if (true)",
+			"note": "any node starting at the offset is read as the iteration binding it"
+		},
+		{
+			"name": "M-LOOP-ELEMENT-OF-NAMESAKE-OFF",
+			"type": "anyparse.query.NominalTypes",
+			"method": "forBinderTypeSource",
+			"find": "binding.isKey && !keyedAsWritten(container, c)",
+			"replace": "!keyedAsWritten(container, c)",
+			"note": "the element of a project container is refused as its key is"
+		},
+		{
+			"name": "M-STD-NAME-UNREAD-PROJECT",
+			"type": "anyparse.query.SymbolIndex",
+			"method": "denotesStdType",
+			"find": " && RefactorSupport.projectIsComplete(_plugin)",
+			"replace": "",
+			"note": "a run that did not read the whole project proves a std name, though an unread file may declare the namesake"
 		}
 	]
 }

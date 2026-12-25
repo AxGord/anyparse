@@ -423,7 +423,7 @@ private typedef Seams = { final decls: Array<String>; final isRunEntry: (QueryNo
 		final to: Int = groupEnd(source, declLine);
 		final siblings: Array<Anchor> = [
 			for (line => other in anchors)
-				if (!(line < from) && !(line >= to) && other.from != self.from && !encloses(other, self) && !encloses(self, other)) other
+				if (line >= from && line < to && other.from != self.from && !encloses(other, self) && !encloses(self, other)) other
 		];
 		if (siblings.length == 0) return true;
 		final others: Array<Anchor> = siblings.filter(other -> documented.exists(source.lineStart(other.from)));

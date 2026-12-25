@@ -3812,14 +3812,14 @@
 				"--fix"
 			],
 			"files": {
-				"E.hx": "package;\n\nclass E {\n\n\tpublic static function join(items:Array<String>, ?sep:String):String {\n\t\tif (sep == null) {\n\t\t\tvar r:String = '';\n\t\t\tvar f:Bool = true;\n\n\t\t\tfor (e in items)\n\t\t\t\tif (f) {\n\t\t\t\t\tf = false;\n\t\t\t\t\tr += e;\n\t\t\t\t} else {\n\t\t\t\t\tr += ' ' + e;\n\t\t\t\t}\n\t\t\treturn r;\n\t\t} else {\n\t\t\tvar r:String = '';\n\t\t\tvar f:Bool = true;\n\t\t\tfor (e in items)\n\t\t\t\tif (f) {\n\t\t\t\t\tf = false;\n\t\t\t\t\tr += e;\n\t\t\t\t} else {\n\t\t\t\t\tr += sep + e;\n\t\t\t\t}\n\t\t\treturn r;\n\t\t}\n\t}\n\n\tpublic static function pick(name:String, token:String, flag:Bool):String {\n\t\tif (name == 'ready') {\n\t\t\tfinal t = token;\n\t\t\tif (flag) {\n\t\t\t\tif (t == null)\n\t\t\t\t\treturn pad(name);\n\t\t\t\telse\n\t\t\t\t\treturn '';\n\t\t\t} else {\n\t\t\t\tif (t == null)\n\t\t\t\t\treturn '';\n\t\t\t\telse\n\t\t\t\t\treturn pad(name);\n\t\t\t}\n\t\t} else {\n\t\t\treturn pad(token);\n\t\t}\n\t}\n\n\tpublic static function pad(s:String):String {\n\t\treturn s + ' ';\n\t}\n\n}\n",
+				"E.hx": "package;\n\nclass E {\n\n\tpublic static function join(items:Array<String>, ?sep:String):String {\n\t\tif (sep == null) {\n\t\t\tvar r:String = '';\n\t\t\tvar f:Bool = true;\n\n\t\t\tfor (e in items)\n\t\t\t\tif (f) {\n\t\t\t\t\tf = false;\n\t\t\t\t\tr += e;\n\t\t\t\t} else {\n\t\t\t\t\tr += ' $e';\n\t\t\t\t}\n\t\t\treturn r;\n\t\t} else {\n\t\t\tvar r:String = '';\n\t\t\tvar f:Bool = true;\n\t\t\tfor (e in items)\n\t\t\t\tif (f) {\n\t\t\t\t\tf = false;\n\t\t\t\t\tr += e;\n\t\t\t\t} else {\n\t\t\t\t\tr += sep + e;\n\t\t\t\t}\n\t\t\treturn r;\n\t\t}\n\t}\n\n\tpublic static function pick(name:String, token:String, flag:Bool):String {\n\t\tif (name == 'ready') {\n\t\t\tfinal t = token;\n\t\t\tif (flag) {\n\t\t\t\tif (t == null)\n\t\t\t\t\treturn pad(name);\n\t\t\t\telse\n\t\t\t\t\treturn '';\n\t\t\t} else {\n\t\t\t\tif (t == null)\n\t\t\t\t\treturn '';\n\t\t\t\telse\n\t\t\t\t\treturn pad(name);\n\t\t\t}\n\t\t} else {\n\t\t\treturn pad(token);\n\t\t}\n\t}\n\n\tpublic static function pad(s:String):String {\n\t\treturn s + ' ';\n\t}\n\n}\n",
 				"apq.json": "{}\n"
 			},
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "9984d1f6c5d023e8",
-				"files": "12ac10f37b42d453",
+				"err": "dd2d9f5f095564c3",
+				"files": "a6c39517dc80ef01",
 				"compiles": [
 					false,
 					false
@@ -4530,6 +4530,75 @@
 				"sameRun": [
 					true,
 					true
+				]
+			}
+		},
+		{
+			"name": "unread-namesake-element",
+			"argv": [
+				"apq",
+				"lint",
+				"p/Use.hx",
+				"--lang",
+				"haxe",
+				"--rule",
+				"simplify-negated-compound",
+				"--all",
+				"--no-oracle",
+				"--flat"
+			],
+			"note": "a same-package List the run does not read iterates an overloading type, and the project declares no resolutionRoots: the negation stays",
+			"files": {
+				"p/List.hx": "package p;\n\nclass List<T> {\n\tpublic function new() {}\n\n\tpublic function iterator():Iterator<Ord>\n\t\treturn [new Ord(1)].iterator();\n}\n",
+				"p/Ord.hx": "package p;\n\nabstract Ord(Int) {\n\tpublic function new(v:Int)\n\t\tthis = v;\n\n\t@:op(A == B)\n\tstatic function eq(a:Ord, b:Int):Bool\n\t\treturn true;\n\n\t@:op(A != B)\n\tstatic function neq(a:Ord, b:Int):Bool\n\t\treturn true;\n}\n",
+				"p/Use.hx": "package p;\n\nclass Use {\n\tstatic function f(c:List<Int>, n:Int)\n\t\treturn [for (x in c) if (!(x == n)) x].length;\n\n\tstatic function main()\n\t\ttrace(f(new List(), 5));\n}\n\nabstract Own(Int) {\n\t@:op(A == B)\n\tstatic function eq(a:Own, b:Int):Bool\n\t\treturn true;\n\n\t@:op(A != B)\n\tstatic function neq(a:Own, b:Int):Bool\n\t\treturn true;\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "fbbbe43aac9861ec",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					false,
+					false
+				],
+				"sameRun": [
+					false,
+					false
+				]
+			}
+		},
+		{
+			"name": "unread-namesake-key",
+			"argv": [
+				"apq",
+				"lint",
+				"p/Use.hx",
+				"--lang",
+				"haxe",
+				"--rule",
+				"simplify-negated-compound",
+				"--all",
+				"--no-oracle",
+				"--flat"
+			],
+			"note": "a same-package List the run does not read keys its iteration by Float, and the project declares no resolutionRoots: the negation stays",
+			"files": {
+				"p/List.hx": "package p;\n\nclass List<T> {\n\tpublic function new() {}\n\n\tpublic function keyValueIterator():KeyValueIterator<Float, T>\n\t\treturn [Math.NaN => null].keyValueIterator();\n}\n",
+				"p/Use.hx": "package p;\n\nclass Use {\n\tstatic function f(c:List<Int>, n:Int)\n\t\treturn [for (k => v in c) if (!(k < n)) v].length;\n\n\tstatic function main()\n\t\ttrace(f(new List(), 5));\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "fbbbe43aac9861ec",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					false,
+					false
+				],
+				"sameRun": [
+					false,
+					false
 				]
 			}
 		}

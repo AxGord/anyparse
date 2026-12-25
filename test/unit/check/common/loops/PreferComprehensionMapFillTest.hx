@@ -129,6 +129,25 @@ import anyparse.check.common.loops.PreferComprehension;
 		Assert.equals(0, count(fn('final out:Map<Int, Int> = [];\n\t\tfor (a => b in other) out[a] = b;')));
 	}
 
+	/** The key of a map is typed once the run read the whole project, where no unread `Map` can stand behind the name. */
+	@:pin('control')
+	@:killer('M-LOOP-KEY-ARGUMENT-OFF')
+	public function testAKeyBinderOfTheDeclaredTypeFolds(): Void {
+		if (anyparse.query.StdResolver.stdDir() == null) {
+			Assert.pass('no installed Haxe std on this machine');
+			return;
+		}
+		final source: String = fn('final out:Map<Int, Int> = [];\n\t\tfor (a => b in other) out[a] = b;');
+		final project: Array<{ file: String, source: String }> = [
+			{ file: 'C.hx', source: source },
+			{ file: QueryTestHelpers.stdPath('Map.hx'), source: 'typedef Map<K, V> = haxe.ds.Map<K, V>;\n' }
+		];
+		Assert.equals(
+			fn('final out:Map<Int, Int> = [for (a => b in other) a => b];'),
+			CheckFixture.fixedSource(new PreferComprehension(), source, QueryTestHelpers.projectPlugin(project))
+		);
+	}
+
 	@:pin('control')
 	@:killer('M-COMPR-MAPFILL-MESSAGE-ARRAY')
 	public function testAMapSiteHasItsOwnMessage(): Void {

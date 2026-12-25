@@ -2856,9 +2856,9 @@ import anyparse.runtime.Span;
 	 * Optional; unset means the grammar has no separate value binder. OBLIGATION on a grammar that
 	 * DOES have key-value iteration: publish the kind here. Consumers read an unset field as "no
 	 * loop binds two names", so a grammar that binds two and names neither kind here leaves them
-	 * unable to tell a KEY binder from a VALUE one — and the element-type arm
-	 * (`iterationElementTypeParams`) would then type a key as the element and license a rewrite on
-	 * it. Unset is only safe when no loop in the grammar binds a second name.
+	 * unable to tell a KEY binder (`iterationKeyTypes`) from a VALUE one
+	 * (`iterationElementTypeParams`) and would type a key as the element. Unset is only safe when
+	 * no loop in the grammar binds a second name.
 	 */
 	public var iterationValueBinderKinds: Null<Array<String>>;
 
@@ -2881,6 +2881,14 @@ import anyparse.runtime.Span;
 	 * arm a no-op.
 	 */
 	public var iterationElementTypeParams: Null<Map<String, Int>>;
+
+	/**
+	 * What the KEY binder of a key-value iteration over a container is typed as, keyed by the container's SIMPLE name
+	 * (Haxe `Map<K, V>` → its argument 0; `Array<T>` → the integer position, which no argument names). A container whose
+	 * key type is not one of the two stays out, as does one with no key-value iteration. Optional; unset leaves every key
+	 * binder untyped.
+	 */
+	public var iterationKeyTypes: Null<Map<String, IterationKey>>;
 
 	/**
 	 * The paths a container name of `indexedElementTypeParams` / `iterationElementTypeParams` denotes as the STANDARD type
@@ -3516,6 +3524,17 @@ typedef CoreValueTypes = {
 	 * takes depends on which side is an abstract.
 	 */
 	final classNames: Array<String>;
+
+}
+
+/** Where the type of a container's iteration KEY is read from (`RefShape.iterationKeyTypes`). */
+enum IterationKey {
+
+	/** The container's type argument at `at`. */
+	Argument(at: Int);
+
+	/** The position in the container: the integer type (`CoreValueTypes.integer`). */
+	Position;
 
 }
 

@@ -86,7 +86,7 @@ typedef CalleeParams = {
 		binding: (ident, b) -> b.hitOf(ident)?.bindingSpan?.from,
 		bound: (from, b) -> b._annotations.exists(from) ? b._declared.writtenHeadTier(from, b._wrappers, b._builtins) : null,
 		initializer: (_, use, b) -> b.initializerOf(use),
-		loopElement: (_, _) -> null,
+		loopElement: OperandLoops.binderTier,
 		parameter: (_, use, b) -> b.lambdaParamTier(use),
 		unbound: (ident, b) -> b.inheritedTier(ident, false),
 		access: (node, b) -> b.accessTier(node),

@@ -2083,6 +2083,42 @@
 			"find": "nullPatterns(scan, build, seams) ?? return null",
 			"replace": "nullPatterns(scan, build, seams) ?? []",
 			"note": "a null pattern the grammar refuses is left out, so the fix writes a switch that throws at that null"
+		},
+		{
+			"name": "M-LOOP-TIER-OFF",
+			"type": "anyparse.check.scan.OperandLoops",
+			"method": "binderTier",
+			"force": "null",
+			"note": "no loop binder has a tier, so beside an overload every comparison of one is unproven"
+		},
+		{
+			"name": "M-LOOP-TIER-BUILTIN",
+			"type": "anyparse.check.scan.OperandLoops",
+			"method": "binderTier",
+			"force": "Free",
+			"note": "every loop binder is a built-in, one of an overloading type included"
+		},
+		{
+			"name": "M-LOOP-ANY-CONTAINER",
+			"type": "anyparse.check.scan.OperandLoops",
+			"method": "binderTier",
+			"find": "if (!binder._index.denotesStdType(path, binder._file)) return null;",
+			"replace": "",
+			"note": "a project type bearing a std container name iterates as the std one does"
+		},
+		{
+			"name": "M-LOOP-INTERVAL-OFF",
+			"type": "anyparse.check.scan.OperandLoops",
+			"method": "intervalTier",
+			"force": "null",
+			"note": "the binder of an interval has no tier"
+		},
+		{
+			"name": "M-LOOP-INTERVAL-ANY-OPERAND",
+			"type": "anyparse.check.scan.OperandLoops",
+			"method": "isBuiltinValue",
+			"force": "true",
+			"note": "an interval of overloading operands binds the integer"
 		}
 	]
 }

@@ -1125,6 +1125,14 @@ final class SymbolIndex {
 	}
 
 	/**
+	 * Whether the written type reference `path` PROVABLY denotes, as `fromFile` resolves it, the std type its last segment
+	 * names: `stdDeclarationOf` under its precondition, so a run that does not index the whole project proves nothing.
+	 */
+	public function denotesStdType(path: String, fromFile: String): Bool {
+		return stdDeclarationOf(path, fromFile)?.type.name == SourceText.lastSegment(path) && RefactorSupport.projectIsComplete(_plugin);
+	}
+
+	/**
 	 * The dotted MODULE PATH an import statement names — `imp.raw` for every kind except
 	 * `Alias`, whose `raw` is the ALIAS the statement binds and whose path lives in
 	 * `aliasTarget`, the node's `target` slot. Null only for an alias node that carries no target. Distinct from

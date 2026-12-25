@@ -3,6 +3,7 @@ package anyparse.grammar.haxe.query;
 import anyparse.grammar.haxe.cond.HxCondExprReader;
 import anyparse.query.FactKinds;
 import anyparse.query.GrammarPlugin.EmptyAnswer;
+import anyparse.query.GrammarPlugin.IterationKey;
 import anyparse.query.GrammarPlugin.RefShape;
 
 /**
@@ -91,6 +92,10 @@ import anyparse.query.GrammarPlugin.RefShape;
 
 	/** The annotation that keeps a static out of `using`: calling it as an extension does not compile. */
 	private static inline final NO_USING_META: String = '@:noUsing';
+
+	private static final VECTOR_TYPE: String = 'Vector';
+	private static final LIST_TYPE: String = 'List';
+	private static final ITERABLE_TYPE: String = 'Iterable';
 
 	/**
 	 * The assignment-operator kinds — plain `=` plus every compound form, in
@@ -221,6 +226,9 @@ import anyparse.query.GrammarPlugin.RefShape;
 		'FinalMember',
 		'Assign'
 	];
+
+	/** The std array type, whose tables below are keyed by its name. */
+	private static final ARRAY_TYPE: String = 'Array';
 
 	/** The table itself — see the type doc; every list carries the reason for its members beside it. */
 	public static function shape(): RefShape {
@@ -607,7 +615,10 @@ import anyparse.query.GrammarPlugin.RefShape;
 				'StringBuf.addChar',
 				'StringBuf.addSub'
 			],
-			freshReturningMethods: ['Array' => ['copy', 'concat', 'map', 'filter', 'slice'], 'String' => ['split']],
+			freshReturningMethods: [
+				ARRAY_TYPE => ['copy', 'concat', 'map', 'filter', 'slice'],
+				'String' => ['split']
+			],
 			modelledKinds: [
 				'Abstract',
 				'AbstractClassDecl',
@@ -1114,10 +1125,10 @@ import anyparse.query.GrammarPlugin.RefShape;
 		table.booleanOperatorKinds = ['Eq', 'NotEq', 'Lt', 'LtEq', 'Gt', 'GtEq', 'And', 'Or'];
 		table.plainStructureFieldKinds = ['Required', 'Optional'];
 		table.stringAffixTests = { module: 'StringTools', suffix: 'endsWith', prefix: 'startsWith' };
-		table.iterableTypeName = 'Iterable';
-		table.iterableElementTypeParams = ['Array' => 0, 'List' => 0, 'Iterable' => 0, 'Map' => 1];
+		table.iterableTypeName = ITERABLE_TYPE;
+		table.iterableElementTypeParams = [ARRAY_TYPE => 0, LIST_TYPE => 0, ITERABLE_TYPE => 0, 'Map' => 1];
 		table.arrayLiteralKind = 'ArrayExpr';
-		table.arrayTypeNames = ['Array'];
+		table.arrayTypeNames = [ARRAY_TYPE];
 		table.objectLiteralKind = 'ObjectLit';
 		table.trailingCommaHostKinds = ['ArrayExpr', 'ObjectLit', 'Anon', 'Call', 'NewExpr', 'MetaCall'];
 		table.commaContainerKinds = ['ArrayExpr', 'ObjectLit', 'Call', 'NewExpr'];
@@ -1343,38 +1354,40 @@ import anyparse.query.GrammarPlugin.RefShape;
 			'AbstractDecl' => 'abstract',
 			'TypedefDecl' => 'typedef'
 		];
-		table.indexedElementTypeParams = ['Map' => 1, 'Array' => 0, 'Vector' => 0];
+		table.indexedElementTypeParams = ['Map' => 1, ARRAY_TYPE => 0, VECTOR_TYPE => 0];
 		// Haxe iteration semantics: `Array<T>` / `haxe.ds.Vector<T>` / `List<T>` yield `T`;
 		// `Iterable<T>` yields `T` through the `iterator():Iterator<T>` it declares, and an
 		// `Iterator<T>` is itself iterable yielding `T`. `Map<K, V>` is the odd one: its
 		// `iterator()` yields the VALUES, so the element parameter is 1, not 0 (the keys need
-		// the explicit `for (k => v in m)` form, whose KEY binder the element-type arm refuses).
+		// the explicit `for (k => v in m)` form, whose KEY binder `iterationKeyTypes` types).
 		// OBLIGATION: this map answers the ELEMENT question, and the same entry now also types a
 		// key-value loop's VALUE binder — so every name here must have `iterator()` element type
 		// == `keyValueIterator()` value type. All six do; a container where they diverge does not
 		// belong here, since the arm licenses NaN-unsound ordered-comparison rewrites.
+		// `iterationKeyTypes` leaves `Vector` out: it declares no `keyValueIterator()`.
 		table.iterationElementTypeParams = [
-			'Array' => 0,
-			'Vector' => 0,
-			'List' => 0,
-			'Iterable' => 0,
+			ARRAY_TYPE => 0,
+			VECTOR_TYPE => 0,
+			LIST_TYPE => 0,
+			ITERABLE_TYPE => 0,
 			'Iterator' => 0,
 			'Map' => 1
 		];
+		table.iterationKeyTypes = [ARRAY_TYPE => Position, LIST_TYPE => Position, 'Map' => Argument(0)];
 		// the std types the two element maps describe, as an import or a toplevel name spells each (`Iterable` and
 		// `Iterator` live in the `StdTypes` module, `List` and `Map` have a toplevel typedef beside their `haxe.ds` type)
 		table.standardContainerPaths = [
-			'Array' => ['Array'],
-			'Vector' => ['haxe.ds.Vector'],
-			'List' => ['List', 'haxe.ds.List'],
-			'Iterable' => ['Iterable', 'StdTypes.Iterable'],
+			ARRAY_TYPE => [ARRAY_TYPE],
+			VECTOR_TYPE => ['haxe.ds.Vector'],
+			LIST_TYPE => [LIST_TYPE, 'haxe.ds.List'],
+			ITERABLE_TYPE => [ITERABLE_TYPE, 'StdTypes.Iterable'],
 			'Iterator' => ['Iterator', 'StdTypes.Iterator'],
 			'Map' => ['Map', 'haxe.ds.Map']
 		];
 		// `Array` and `haxe.ds.List` walk one index / node chain in both iterators; a map's
 		// key-value iterator re-reads by key, so it diverges once the body removes an entry.
-		table.valueIterationTypes = ['Array' => 'Array', 'List' => 'haxe.ds.List'];
-		table.emptyLiteralTypes = ['Array'];
+		table.valueIterationTypes = [ARRAY_TYPE => ARRAY_TYPE, LIST_TYPE => 'haxe.ds.List'];
+		table.emptyLiteralTypes = [ARRAY_TYPE];
 		// equal to the value iteration — in values and order — on --interp, js and hxcpp for a map the
 		// loop leaves unchanged (docs/decisions.md); `WeakMap` is not, its iterators are null off hxcpp
 		table.keyedIterationTypes = [
