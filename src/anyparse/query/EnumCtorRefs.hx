@@ -136,6 +136,19 @@ typedef CtorOffsets = { final offsets: Array<Int>; final error: Null<String>; }
 		return 'the renamed "$newName" at ${at.line}:${at.col} is captured by a binding that shadows the constructor';
 	}
 
+	/**
+	 * Whether the bare `name` at `span` of `entry`, met where an enum declaring a constructor of it is the expected type, reads as that
+	 * constructor — the one answer to "does something outrank this bare constructor name here": the file's scope binds it to no
+	 * local, parameter or member, and neither an inherited member nor a module-level value takes the name. An imported static of
+	 * the name refuses too, mostly as caution: it wins only where the name is typed before the enum is expected, as the left
+	 * operand of an `==`, in a file not importing the enum.
+	 */
+	public static function readsConstructor(entry: ParsedFile, name: String, span: Span, index: SymbolIndex, refShape: RefShape): Bool {
+		final hit: Null<RefHit> = TypeResolver.resolveBindingHit(name, span, entry.tree, refShape);
+		final host: Null<String> = TypeResolver.enclosingTypeName(entry.tree, span);
+		return hit != null && hit.bindingSpan == null && !outranked(entry, index.fileInfo(entry.file), host, name, index, refShape);
+	}
+
 	private static inline function refused(error: String): CtorOffsets {
 		return { offsets: [], error: error };
 	}

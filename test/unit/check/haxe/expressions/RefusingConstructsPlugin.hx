@@ -26,8 +26,8 @@ import anyparse.runtime.Span;
  * and, when `references`, every qualifier,
  * string splice, access grant, leading parameter, call frame and case capture and, when `lists`, the list separator and, when
  * `fragments`, every parenthesized fragment, unchecked cast, catch head, plain access, variable type, initial or default value,
- * accessor bypass, assignment head, leading type argument and applied type and, when `uncopied`, the copy of the part spelled
- * so, the rest delegating.
+ * accessor bypass, assignment head, leading type argument and applied type and, when `uncopied`, the part spelled
+ * so where it is copied, a null, a name or a list, the rest delegating.
  */
 @:nullSafety(Strict) final class RefusingConstructs implements Constructs {
 
@@ -64,8 +64,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built> {
-		final refused: Bool = (_runs && kind == Statements) || source.substring(span.from, span.to) == _uncopied;
-		return refused ? null : _inner.copied(source, span, kind);
+		return _runs && kind == Statements ? null : unlessRefused(_inner.copied(source, span, kind));
 	}
 
 	public function substituted(source: String, span: Span, part: Span, by: Built, kind: ConstructKind): Null<Built> {
@@ -89,7 +88,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function reference(name: String): Null<Built> {
-		return _inner.reference(name);
+		return unlessRefused(_inner.reference(name));
 	}
 
 	public function call(callee: Built, args: Array<Built>): Null<Built> {
@@ -157,7 +156,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function arrayOf(items: Array<Built>): Null<Built> {
-		return _statements ? null : _inner.arrayOf(items);
+		return _statements ? null : unlessRefused(_inner.arrayOf(items));
 	}
 
 	public function boolean(value: Bool): Null<Built> {
@@ -353,7 +352,7 @@ import anyparse.runtime.Span;
 	}
 
 	public function absent(): Null<Built> {
-		return _statements ? null : _inner.absent();
+		return _statements ? null : unlessRefused(_inner.absent());
 	}
 
 	public function appliedType(type: Built, args: Array<Built>): Null<Built> {
@@ -368,8 +367,13 @@ import anyparse.runtime.Span;
 		return _fragments ? null : _inner.catchHead(name, type);
 	}
 
-	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>): Null<Built> {
-		return _statements ? null : _inner.matching(subject, arms, otherwise);
+	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>, ?beside: Array<Built>): Null<Built> {
+		return _statements ? null : _inner.matching(subject, arms, otherwise, beside);
+	}
+
+	/** `part` unless it is spelled as the one refused. */
+	private function unlessRefused(part: Null<Built>): Null<Built> {
+		return part?.text == _uncopied ? null : part;
 	}
 
 	/**
@@ -381,7 +385,7 @@ import anyparse.runtime.Span;
 		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, true);
 	}
 
-	/** `inner` refusing to copy the one part spelled `text`. */
+	/** `inner` refusing the one part spelled `text`: a copy, a null, a name or a list. */
 	public static function withoutCopyOf(inner: Constructs, text: String): Constructs {
 		return new RefusingConstructs(inner, [], [], false, false, false, false, false, false, false, false, text);
 	}

@@ -194,6 +194,22 @@
 			"site": "ReturnStmt:0",
 			"hash": "f3c351939c3401a9756393f171b1dc07",
 			"reason": "equivalent off Windows, where the suite runs: Sys.systemName() is never Windows there, so the member already answers false; the Windows reading is taken on a Windows machine"
+		},
+		{
+			"type": "anyparse.query.CaseSlotTypes",
+			"member": "namesConstructor",
+			"operator": "return-true",
+			"site": "ReturnExpr:0",
+			"hash": "89e1c799c7d4c681b66ede4c5e8f9d1d",
+			"reason": "unreachable: the one caller, SwitchChain.constructorPattern, returns before the call for an operand with no name"
+		},
+		{
+			"type": "anyparse.query.CaseSlotTypes",
+			"member": "namesConstructor",
+			"operator": "return-true",
+			"site": "ReturnExpr:1",
+			"hash": "89e1c799c7d4c681b66ede4c5e8f9d1d",
+			"reason": "unreachable: the one caller, SwitchChain.constructorPattern, returns before the call for an operand with no span"
 		}
 	]
 }

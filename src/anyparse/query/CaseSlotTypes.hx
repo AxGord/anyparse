@@ -5,6 +5,7 @@ import anyparse.query.CasePatterns.PatternIdent;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.NominalTypes.ChainTypeContext;
+import anyparse.query.ScopeFiles.ParsedFile;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.MemberInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
@@ -150,7 +151,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 	 * argument a wildcard or a proven capture.
 	 */
 	public function covers(type: SlotType, arms: Array<QueryNode>, scope: PatternNameScope): Bool {
-		if (type.optional || unwrapped(type) != type.source) return false;
+		if (admitsNull(type)) return false;
 		final ctors: Array<EnumConstructor> = constructorsOf(type) ?? [];
 		if (ctors.length == 0) return false;
 		final matched: Array<String> = [];
@@ -170,7 +171,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 	 * required one. An unresolved type reads as no proof.
 	 */
 	public function readsFieldDirectly(type: SlotType, name: String): Bool {
-		if (type.optional || unwrapped(type) != type.source) return false;
+		if (admitsNull(type)) return false;
 		final syntax: Null<TypeSyntax> = _typeSyntax(type.source);
 		if (syntax == null) return false;
 		return switch syntax.shape {
@@ -191,6 +192,38 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 	public function compiledCapture(switchNode: QueryNode, pattern: QueryNode, target: QueryNode): Bool {
 		final slot: Null<SlotType> = slotAt(switchNode, pattern, target);
 		return slot != null && declaredLocal(target, slot);
+	}
+
+	/**
+	 * Whether `value`, an operand compared with a value of `type`, is a constructor without arguments of the enum that value is
+	 * one of, and a `case` pattern spelled the same means it too: `E.X` whose `E` names that enum here, or a bare `X` nothing
+	 * outranks. `expected` tells that the compiler types the operand against `type`; without it a bare name another type hosts
+	 * a value under may be that value, where the pattern is always the constructor.
+	 */
+	public function namesConstructor(type: SlotType, value: QueryNode, expected: Bool): Bool {
+		final name: String = value.name ?? return false;
+		final span: Span = value.span ?? return false;
+		final fi: FileInfo = _index.fileInfo(_file) ?? return false;
+		final declared: ResolvedType = enumOf(type) ?? return false;
+		if (!arglessConstructor(type, name)) return false;
+		if (value.kind == _shape.identKind) {
+			final entry: ParsedFile = { file: _file, source: _source, tree: _root };
+			return (expected || _index.values.hostsOfValue(name).length == 1)
+				&& EnumCtorRefs.readsConstructor(entry, name, span, _index, _shape);
+		}
+		if (value.kind != _shape.fieldAccessKind) return false;
+		final qualifier: QueryNode = value.children[0];
+		final path: String = qualifier.name ?? return false;
+		if (qualifier.kind != _shape.identKind || !TypeResolver.receiverRootIsUnboundType(qualifier, _root, _shape)) return false;
+		return switch _index.typing.resolve(fi, path, span.from) {
+			case Declared(decl): decl.type == declared.type;
+			case Unknown: false;
+		};
+	}
+
+	/** Whether `type` says its slot may hold null: written behind the nullable wrapper, or the type of an optional parameter. */
+	public function admitsNull(type: SlotType): Bool {
+		return type.optional || unwrapped(type) != type.source;
 	}
 
 	private inline function wrappers(): Array<String> {

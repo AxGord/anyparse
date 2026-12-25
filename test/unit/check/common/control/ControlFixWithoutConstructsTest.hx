@@ -5,6 +5,7 @@ import anyparse.check.common.control.ComparisonToBoolean;
 import anyparse.check.common.control.ConstantCondition;
 import anyparse.check.common.control.PreferIfExpressionAssignment;
 import anyparse.check.common.control.PreferSwitch;
+import anyparse.check.common.control.PreferSwitchExpression;
 import anyparse.check.common.control.PreferTryExpressionReturn;
 import anyparse.check.common.control.SimplifyBooleanReturnChain;
 import unit.check.haxe.expressions.RefusingConstructsPlugin;
@@ -48,6 +49,11 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 			name: 'prefer-switch',
 			rule: new PreferSwitch(),
 			source: 'class C {\n\tfunction f(x:Int):Void {\n\t\tif (x == 1) g(); else if (x == 2) h();\n\t}\n}\n'
+		},
+		{
+			name: 'prefer-switch-expression',
+			rule: new PreferSwitchExpression(),
+			source: 'class C {\n\tfunction f(x:Int):Int {\n\t\treturn x == 1 ? 3 : x == 2 ? 4 : 5;\n\t}\n}\n'
 		}
 	];
 

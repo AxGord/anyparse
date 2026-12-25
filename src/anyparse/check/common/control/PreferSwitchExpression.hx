@@ -52,10 +52,11 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
  *
  * `--fix` replaces the chain's span — and only that span — with
  * `switch (D) { case P: V; … case _: E }`, or `switch [D1, D2] { case [P1, P2]: V; … }`
- * for a tuple of discriminants. Branch values are taken verbatim and terminated
- * with `;`, being bare expressions rather than statements. The result is re-parsed
- * and reformatted by the canonical pipeline. A chain carrying a comment is
- * report-only: the comment lives in trivia the verbatim rebuild would drop.
+ * for a tuple of discriminants — a switch the grammar builds (`Constructs.matching`)
+ * of the discriminants, constants and branch values copied from the source. The result
+ * is re-parsed and reformatted by the canonical pipeline. A chain carrying a comment,
+ * whose trivia the rebuild would drop, or one in a grammar that builds no switch
+ * expression is report-only.
  *
  * The cross-file constant proof needs a `SymbolIndex`. `lint --fix` hands one in;
  * a direct `fix` call without one falls back to a single-file index, under which a
@@ -72,12 +73,6 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
  * named here.
  */
 @:nullSafety(Strict) final class PreferSwitchExpression extends RuleBase {
-
-	/**
-	 * A branch value of an expression chain is a bare expression, so each rendered `case`
-	 * body needs its own terminator, whatever it ends with.
-	 */
-	private static final BODY_TERMINATOR: String = ';';
 
 	public function new() {
 		super(
@@ -121,8 +116,8 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
 	}
 
 	/**
-	 * This rule's chain configuration — the value-position chain kinds and `;`-terminated
-	 * bodies — paired with the host kinds its head gate whitelists. Null
+	 * This rule's chain configuration — the value-position chain kinds, their bodies
+	 * values — paired with the host kinds its head gate whitelists. Null
 	 * when the grammar declares no host kind or `SwitchChain` finds a required seam unset,
 	 * either of which makes the check a no-op.
 	 */
@@ -133,7 +128,7 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
 		final kinds: Array<String> = (shape.ifExpressionKinds ?? []).copy();
 		final ternary: Null<String> = shape.ternaryKind;
 		if (ternary != null && !kinds.contains(ternary)) kinds.push(ternary);
-		final seams: Null<ChainSeams> = SwitchChain.seamsOf(plugin, kinds, BODY_TERMINATOR);
+		final seams: Null<ChainSeams> = SwitchChain.seamsOf(plugin, kinds, true);
 		return seams == null ? null : { seams: seams, hosts: hostKinds };
 	}
 

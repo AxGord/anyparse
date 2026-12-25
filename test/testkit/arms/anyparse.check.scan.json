@@ -496,8 +496,8 @@
 			"name": "M-SWITCH-DISC-EQ-OVERLOAD-IGNORED",
 			"type": "anyparse.check.scan.SwitchChain",
 			"method": "scopeOf",
-			"find": "operandBuiltin: builtin }",
-			"replace": "operandBuiltin: _ -> true }",
+			"find": "operandBuiltin: builtin\n\t\t}",
+			"replace": "operandBuiltin: _ -> true\n\t\t}",
 			"note": "a discriminant declared as an abstract overloading == passes gate 10, and the switch bypasses the overload the chain called"
 		},
 		{
@@ -2010,25 +2010,79 @@
 			"name": "M-PREFER-SWITCH-FIX-SPELLED",
 			"type": "anyparse.check.scan.SwitchChain",
 			"method": "editsOf",
-			"find": "? built(scanned, source, plugin.constructs())?.text",
-			"replace": "? render(scanned, source, ';', seams)",
-			"note": "the switch statement is spelled by the rule instead of built by the grammar, so a grammar with no constructs gets an edit too"
+			"find": "plugin.constructs() ?? return []",
+			"replace": "plugin.constructs() ?? new anyparse.grammar.haxe.query.HaxeQueryPlugin().constructs() ?? return []",
+			"note": "the switch is spelled in one language whatever the grammar, so a grammar with no constructs gets an edit too"
 		},
 		{
 			"name": "M-PREFER-SWITCH-EXPRESSION-AS-STATEMENT",
 			"type": "anyparse.check.scan.SwitchChain",
-			"method": "editsOf",
-			"find": "final text: Null<String> = terminator == null",
-			"replace": "final text: Null<String> = true",
-			"note": "a switch expression is built as a switch statement too, so a grammar with no constructs loses its fix"
+			"method": "built",
+			"find": "seams.valued ? Expression : Statements",
+			"replace": "Statements",
+			"note": "the values of a switch expression are copied as statements and the switch built as one"
 		},
 		{
 			"name": "M-SWITCH-REFUSED-ELSE-DROPPED",
 			"type": "anyparse.check.scan.SwitchChain",
 			"method": "built",
-			"find": "subject == null || (elseBody != null && otherwise == null) ? null",
-			"replace": "subject == null ? null",
+			"find": "copied(elseBody, source, bodyKind, build) ?? return null",
+			"replace": "copied(elseBody, source, bodyKind, build)",
 			"note": "an else body the grammar refuses to copy becomes an empty wildcard, so the fix deletes it"
+		},
+		{
+			"name": "M-SWITCH-CONSTRUCTOR-REFUSED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "constructorPattern",
+			"force": "null",
+			"note": "no enum constructor is a case pattern, so a chain over a plain enum is never converted"
+		},
+		{
+			"name": "M-SWITCH-CONSTRUCTOR-UNPROVED-TYPE",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "constructorPattern",
+			"find": "slots.subjectType(tested)",
+			"replace": "{ source: scope.resolveIndex()?.values.hostsOfValue(name)[0] ?? '', scope: null, argsUnread: false, optional: false }",
+			"note": "the discriminant is taken to hold whatever enum declares the constructor, with no proof of its type"
+		},
+		{
+			"name": "M-SWITCH-CONSTRUCTOR-NULL-UNNAMED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "nullSlotsOf",
+			"force": "[]",
+			"note": "the closing arm names no null, so a null held by a discriminant declared a non-null enum throws where the chain ran its else"
+		},
+		{
+			"name": "M-SWITCH-CONSTRUCTOR-NULL-DECLARED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "constructorPattern",
+			"find": "!slots.admitsNull(type)",
+			"replace": "true",
+			"note": "the closing arm names the null of a discriminant declared nullable, which reaches the wildcard by itself"
+		},
+		{
+			"name": "M-SWITCH-CONSTRUCTOR-NULL-TESTED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "nullSlotsOf",
+			"find": "width == 1 && rungs.exists(rung -> rung.values[0] == CaseValueKey.NULL_KEY)",
+			"replace": "false",
+			"note": "the closing arm repeats the null a rung of a lone discriminant already matches"
+		},
+		{
+			"name": "M-SWITCH-CONSTRUCTOR-NULL-TESTED-TUPLE",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "nullSlotsOf",
+			"find": "width == 1 && ",
+			"replace": "",
+			"note": "a tuple rung testing null counts as taking every null of its position, so one it does not match throws"
+		},
+		{
+			"name": "M-SWITCH-REFUSED-NULL-DROPPED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "built",
+			"find": "nullPatterns(scan, build, seams) ?? return null",
+			"replace": "nullPatterns(scan, build, seams) ?? []",
+			"note": "a null pattern the grammar refuses is left out, so the fix writes a switch that throws at that null"
 		}
 	]
 }

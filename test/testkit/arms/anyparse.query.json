@@ -15187,7 +15187,7 @@
 		{
 			"name": "M-COLLAPSE-TYPED-NULLABLE",
 			"type": "anyparse.query.CaseSlotTypes",
-			"method": "covers",
+			"method": "admitsNull",
 			"find": " || unwrapped(type) != type.source",
 			"replace": "",
 			"note": "a nullable subject counts as covered though no constructor arm matches null"
@@ -15226,7 +15226,7 @@
 		{
 			"name": "M-COLLAPSE-TYPED-OPTIONAL-SLOT",
 			"type": "anyparse.query.CaseSlotTypes",
-			"method": "covers",
+			"method": "admitsNull",
 			"find": "type.optional || ",
 			"replace": "",
 			"note": "an optional constructor parameter counts as covered though no constructor arm matches its null"
@@ -18346,7 +18346,7 @@
 			"name": "M-COLLAPSE-FIELD-NULLABLE",
 			"type": "anyparse.query.CaseSlotTypes",
 			"method": "readsFieldDirectly",
-			"find": "type.optional || ",
+			"find": "if (admitsNull(type)) return false;",
 			"replace": "",
 			"note": "a slot that admits null is matched by a structure pattern that no longer throws where the field read did"
 		},
@@ -18961,6 +18961,86 @@
 			"find": "if (root != null && spent(source)) source",
 			"replace": "if (root != null) source",
 			"note": "a root goes while a projection is still to be taken of it, so a plain lint parses every file again for each projection a later check asks first"
+		},
+		{
+			"name": "M-CTOR-VALUE-WITH-ARGUMENTS",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": "if (!arglessConstructor(type, name)) return false;",
+			"replace": "",
+			"note": "a constructor taking arguments reads as a value of the enum, so a comparison with it becomes a pattern that does not compile"
+		},
+		{
+			"name": "M-CTOR-VALUE-UNEXPECTED-RIVAL",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": "(expected || _index.values.hostsOfValue(name).length == 1)",
+			"replace": "true",
+			"note": "a bare left operand another type hosts a value under is taken for the constructor of the enum the right operand holds"
+		},
+		{
+			"name": "M-CTOR-VALUE-ANY-QUALIFIER",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": "decl.type == declared.type",
+			"replace": "true",
+			"note": "a member of any type reads as the constructor of its name, so a static of another type becomes a pattern"
+		},
+		{
+			"name": "M-CTOR-VALUE-VALUE-QUALIFIER",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": " || !TypeResolver.receiverRootIsUnboundType(qualifier, _root, _shape)",
+			"replace": "",
+			"note": "a qualifier the file binds to a value reads as the enum of its name, so a field read becomes a constructor pattern"
+		},
+		{
+			"name": "M-CTOR-VALUE-BOUND-NAME",
+			"type": "anyparse.query.EnumCtorRefs",
+			"method": "readsConstructor",
+			"find": "hit.bindingSpan == null && ",
+			"replace": "",
+			"note": "a bare name a local or a parameter binds reads as the constructor it shadows"
+		},
+		{
+			"name": "M-CTOR-VALUE-OUTRANKED-NAME",
+			"type": "anyparse.query.EnumCtorRefs",
+			"method": "readsConstructor",
+			"find": " && !outranked(entry, index.fileInfo(entry.file), host, name, index, refShape)",
+			"replace": "",
+			"note": "a bare name an inherited field, a module-level value or an imported static takes reads as the constructor"
+		},
+		{
+			"name": "M-CTOR-VALUE-ANY-NODE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": "if (value.kind != _shape.fieldAccessKind) return false;",
+			"replace": "",
+			"note": "any node named as a constructor over a type name reads as the qualified constructor, a construction included"
+		},
+		{
+			"name": "M-CTOR-VALUE-OF-ANY-TYPE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": "enumOf(type) ?? return false",
+			"replace": "enumOf(type) ?? return true",
+			"note": "an operand compared with a value of a type that is no enum reads as a constructor, so two names of one enum-abstract value become two cases"
+		},
+		{
+			"name": "M-CTOR-VALUE-UNINDEXED-FILE",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "namesConstructor",
+			"find": "_index.fileInfo(_file) ?? return false",
+			"replace": "_index.fileInfo(_file) ?? return true",
+			"note": "a qualified name of a file the index does not hold reads as the constructor, with no proof of what its qualifier names there"
+		},
+		{
+			"name": "M-CTOR-VALUE-IMPORTED-STATIC",
+			"type": "anyparse.query.EnumCtorRefs",
+			"method": "outranked",
+			"find": "statics.unknown || statics.statics.length > 0",
+			"replace": "false",
+			"note": "a static the file imports under the name takes nothing, so a left operand reading it becomes a constructor pattern"
 		}
 	]
 }

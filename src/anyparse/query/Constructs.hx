@@ -165,7 +165,10 @@ typedef Parameter = { final name: String; final type: Built; }
 /** A field of a structure value: its name and the expression it holds. */
 typedef FieldValue = { final name: String; final value: Built; }
 
-/** One arm of a choice among patterns: `body`, a statement or a run of them, runs where one of `patterns`, each an expression, matches. */
+/**
+ * One arm of a choice among patterns: `body` runs, a statement or a run of them, or is the value, an expression, where one of
+ * `patterns`, each an expression, matches.
+ */
 typedef MatchArm = { final patterns: Array<Built>; final body: Built; }
 
 /** A call's text around its arguments: what opens it up to the first argument, and what stands between two. */
@@ -266,12 +269,14 @@ typedef TypeHeader = {
 
 	/**
 	 * The statement running the body of the first of `arms` a pattern of which `subject`, an expression evaluated once,
-	 * matches, and `otherwise`, a statement or a run of them, when none does: nothing when it is null. A tuple of subjects is
-	 * matched as an `arrayOf` them, its patterns alike. A body whose last statement was copied without its terminator (as the
-	 * branch before an else is written) is given one. Null when there is no arm, an arm has no pattern, or a part is of
-	 * another kind.
+	 * matches, and `otherwise`, a statement or a run of them, when none does: nothing when it is null. Where the bodies are
+	 * expressions it is the expression whose value is the matching one, or `otherwise`, then an expression that is never null. A
+	 * tuple of subjects is matched as an `arrayOf` them, its patterns alike. `beside` holds the patterns, each an expression, the
+	 * wildcard arm names ahead of its wildcard, for a value the wildcard alone does not take. A body whose last statement was
+	 * copied without its terminator (as the branch before an else is written) is given one. Null when there is no arm, an arm has
+	 * no pattern, a part is of another kind, or statements and values are mixed.
 	 */
-	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>): Null<Built>;
+	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>, ?beside: Array<Built>): Null<Built>;
 
 	/** The statement giving `target` the value `value`. */
 	public function assignment(target: Built, value: Built): Null<Built>;

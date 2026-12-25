@@ -455,17 +455,49 @@ class PreferSwitchExpressionCheckTest extends Test {
 
 	/**
 	 * The arms of a switch expression are values, so its fix does not go through the grammar's switch STATEMENT: it stands where
-	 * the grammar builds no construct.
+	 * the grammar copies no run of statements.
 	 */
 	@:pin('control')
 	@:killer('M-PREFER-SWITCH-EXPRESSION-AS-STATEMENT')
 	public function testFixAsksForNoSwitchStatement(): Void {
 		final src: String = wrap("return x == 'a' ? 1 : x == 'b' ? 2 : 0;");
 		final edits: Array<FixEdit> = CheckFixture.fixOf(
-			new PreferSwitchExpression(), src, violations(src), new RefusingConstructsPlugin(_ -> null)
+			new PreferSwitchExpression(), src, violations(src),
+			new RefusingConstructsPlugin(build -> new RefusingConstructs(build, [], [], false, false, true))
 		);
 		Assert.equals(1, edits.length);
 		Assert.equals("switch (x) {\n\tcase 'a': 1;\n\tcase 'b': 2;\n\tcase _: 0;\n}", edits[0]?.text);
+	}
+
+	/**
+	 * A value chain over a plain enum becomes a switch expression too: the scanner is the one `prefer-switch` runs.
+	 */
+	@:pin('control')
+	@:killer('M-SWITCH-CONSTRUCTOR-REFUSED')
+	public function testPlainEnumConstructorChainFixed(): Void {
+		final src: String = 'class C {\n\tfunction f(k:NodeMeta):String {\n'
+			+ "\t\treturn if (k == Alpha) 'a' else if (k == NodeMeta.Beta) 'b' else 'c';\n\t}\n}";
+		final fixed: String = fixedSource(src, 'enum NodeMeta {\n\tAlpha;\n\tBeta;\n\tGamma;\n}');
+		Assert.isTrue(fixed.indexOf('switch (k)') >= 0);
+		Assert.isTrue(fixed.indexOf("case Alpha: 'a'") >= 0);
+		Assert.isTrue(fixed.indexOf("case NodeMeta.Beta: 'b'") >= 0);
+		Assert.isTrue(fixed.indexOf("case null, _: 'c'") >= 0);
+	}
+
+	/** A grammar that refuses the null pattern the closing arm needs leaves the chain alone: the switch would throw at that null. */
+	@:pin('control')
+	@:killer('M-SWITCH-REFUSED-NULL-DROPPED')
+	public function testARefusedNullPatternKeepsTheChain(): Void {
+		final src: String = "class C {\n\tfunction f(k:Kind):String {\n\t\treturn k == Alpha ? 'a' : k == Beta ? 'b' : 'c';\n\t}\n}\n\n"
+			+ 'enum Kind {\n\tAlpha;\n\tBeta;\n}';
+		function editsWithout(text: String): Int {
+			final plugin: RefusingConstructsPlugin = new RefusingConstructsPlugin(build -> RefusingConstructs.withoutCopyOf(build, text));
+			return CheckFixture.fixOf(new PreferSwitchExpression(), src, violations(src), plugin).length;
+		}
+		Assert.equals(1, editsWithout('d'), 'nothing refused');
+		Assert.equals(0, editsWithout('null'), 'the null');
+		Assert.equals(0, editsWithout("'b'"), 'a value');
+		Assert.equals(0, editsWithout("'c'"), 'the else');
 	}
 
 	private function wrap(body: String): String {

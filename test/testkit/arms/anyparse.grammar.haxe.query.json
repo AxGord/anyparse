@@ -1232,9 +1232,9 @@
 			"name": "M-CONSTRUCTS-MATCHING-PATTERNLESS-ARM",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
 			"method": "matching",
-			"find": "patterns == null || patterns.length == 0 ?",
-			"replace": "patterns == null ?",
-			"note": "an arm given no pattern becomes a wildcard ahead of the others instead of refusing the switch"
+			"find": " || arms.exists(arm -> arm.patterns.length == 0)",
+			"replace": "",
+			"note": "an arm given no pattern becomes a case with none instead of refusing the switch"
 		},
 		{
 			"name": "M-CONSTRUCTS-MATCHING-COMMENT-LOST",
@@ -1265,6 +1265,38 @@
 			"method": "anyOpen",
 			"force": "false",
 			"note": "a region with a bare branch counts as closed, so the case body ends without its terminator"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-BESIDE-DROPPED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "matching",
+			"find": "beside ?? []",
+			"replace": "[]",
+			"note": "the patterns given beside the wildcard are left out of its arm"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-VALUES-AS-STATEMENTS",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "matching",
+			"find": "arms[0].body.kind == Expression",
+			"replace": "false",
+			"note": "arms holding values are read as statements, so no switch expression is built"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-VALUE-WITHOUT-ELSE",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "matching",
+			"find": "if (valued && otherwise == null) return null;",
+			"replace": "",
+			"note": "a switch expression with nothing to answer where no arm matches gets an empty wildcard, which has no value"
+		},
+		{
+			"name": "M-CONSTRUCTS-MATCHING-VALUE-TUPLE-PARENS",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "switchExpr",
+			"find": "HxExpr.SwitchExprBare({ expr: placeholder, cases: cases });",
+			"replace": "HxExpr.SwitchExpr({ expr: placeholder, cases: cases });",
+			"note": "a tuple subject of a switch expression is put in parentheses it does not need"
 		}
 	]
 }

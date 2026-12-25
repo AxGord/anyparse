@@ -883,21 +883,24 @@ using Lambda;
 			? null : ListLayout.appendedFrom(source, literal, probe.text, base, root, fields.length);
 	}
 
-	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>): Null<Built> {
-		final on: Null<HxExprT> = expression(subject);
-		final cases: Array<CaseArm> = [];
-		for (arm in arms) {
-			final patterns: Null<Array<HxExprT>> = expressions(arm.patterns);
-			final made: Null<CaseArm> = patterns == null || patterns.length == 0 ? null : caseArm(patterns, arm.body);
-			if (made == null) return null;
-			cases.push(made);
-		}
-		final wildcard: Null<CaseArm> = otherwise == null ? { patterns: [], body: [] } : caseArm([], otherwise);
-		if (on == null || cases.length == 0 || wildcard == null) return null;
-		cases.push(wildcard);
-		final parts: Array<Built> = arms.flatMap(arm -> arm.patterns.concat([arm.body])).concat([subject]);
-		if (otherwise != null) parts.push(otherwise);
-		return keepingComments(statement(HaxeSwitchNodes.switchStmt(on, cases), HaxeParseBackKinds.SWITCH), parts);
+	public function matching(subject: Built, arms: Array<MatchArm>, otherwise: Null<Built>, ?beside: Array<Built>): Null<Built> {
+		if (arms.length == 0 || arms.exists(arm -> arm.patterns.length == 0)) return null;
+		final valued: Bool = arms[0].body.kind == Expression;
+		if (valued && otherwise == null) return null;
+		final on: HxExprT = expression(subject) ?? return null;
+		final named: Array<Built> = beside ?? [];
+		final wildcard: CaseArm = caseArm(named, otherwise, valued, true) ?? return null;
+		final cases: Array<CaseArm> =
+			[ for (arm in arms) caseArm(arm.patterns, arm.body, valued, false) ?? return null ].concat([wildcard]);
+		final parts: Array<Built> = arms.flatMap(arm -> arm.patterns.concat([arm.body]))
+			.concat(named)
+			.concat(otherwise == null ? [subject] : [otherwise, subject]);
+		return keepingComments(
+			valued
+				? expressed(HaxeSwitchNodes.switchExpr(on, cases), HaxeParseBackKinds.VALUE_SWITCH)
+				: statement(HaxeSwitchNodes.switchStmt(on, cases), HaxeParseBackKinds.SWITCH),
+			parts
+		);
 	}
 
 	/** The accessor method `name` taking `params` and answering `result`, read back as one of `kinds`, in its body. */
@@ -1084,13 +1087,11 @@ using Lambda;
 		return first == null || last == null ? null : text.substring(first.from, last.to);
 	}
 
-	/** The case of `patterns` running `part`, a statement or a run of them. */
-	private function caseArm(patterns: Array<HxExprT>, part: Built): Null<CaseArm> {
-		final read: Null<Array<Trivial<HxStatementT>>> = isStatement(part)
-			? HaxeSwitchNodes.caseBodyOf(part.text, endsTerminated(part.text)) : null;
-		if (read == null) return null;
-		final body: Array<Trivial<HxStatementT>> = read;
-		return { patterns: patterns, body: body };
+	/** The case of `patterns` holding `part`: a value when `valued`, else a statement or a run of them, none when it is null. */
+	private function caseArm(patterns: Array<Built>, part: Null<Built>, valued: Bool, closing: Bool): Null<CaseArm> {
+		final matched: Array<HxExprT> = expressions(patterns) ?? return null;
+		final body: Array<Trivial<HxStatementT>> = part == null ? [] : caseBody(part, valued) ?? return null;
+		return { patterns: matched, body: body, closing: closing };
 	}
 
 	/** Whether the last token of `text`, its comments aside, ends a statement: the terminator, or the closer that needs none after it. */
@@ -1106,6 +1107,13 @@ using Lambda;
 	private function keepingComments(built: Null<Built>, parts: Array<Built>): Null<Built> {
 		inline function commentsIn(part: Built): Int return SourceComments.collectCommentTokens(_plugin.lexicalRegions(part.text)).length;
 		return built != null && commentsIn(built) == parts.fold((part, sum) -> sum + commentsIn(part), 0) ? built : null;
+	}
+
+	/** The statements a case holding `part` is written of; a value is one statement of its own. */
+	private function caseBody(part: Built, valued: Bool): Null<Array<Trivial<HxStatementT>>> {
+		if (!valued) return isStatement(part) ? HaxeSwitchNodes.caseBodyOf(part.text, endsTerminated(part.text)) : null;
+		final value: HxExprT = expression(part) ?? return null;
+		return [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(value))];
 	}
 
 	private static inline function isStatement(part: Built): Bool {

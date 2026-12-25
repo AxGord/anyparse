@@ -15,8 +15,8 @@ import anyparse.runtime.Trivial;
 
 using Lambda;
 
-/** One case of a switch: its patterns, none for the wildcard, and the statements it runs. */
-typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<HxStatementT>>; }
+/** One case of a switch: its patterns, the wildcard after them where it is the `closing` one, and the statements it runs. */
+typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<HxStatementT>>; final closing: Bool; }
 
 /**
  * Typed trivia-mode Haxe `switch` nodes, statement and expression alike, made from their parts as `HaxeNodes` makes the
@@ -28,17 +28,10 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 	public static function listMatchExpr(subject: HxExprT, binders: Array<String>, matched: HxExprT, otherwise: HxExprT): HxExprT {
 		final shape: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.ArrayExpr(binders.map(binder -> HxExpr.IdentExpr(binder))));
 		final arms: Array<CaseArm> = [
-			{ patterns: [shape], body: [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(matched))] },
-			{ patterns: [], body: [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(otherwise))] }
+			{ patterns: [shape], body: [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(matched))], closing: false },
+			{ patterns: [], body: [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(otherwise))], closing: true }
 		];
-		final made: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.SwitchExprBare({ expr: HxExpr.BoolLit(true), cases: rawCases(arms) }));
-		switch made {
-			case SwitchExprBare(stmt):
-				stmt.expr = subject;
-				fillCases(stmt.cases, arms);
-			case _:
-		}
-		return made;
+		return filledExpr(HxExpr.SwitchExprBare({ expr: HxExpr.BoolLit(true), cases: rawCases(arms) }), subject, arms);
 	}
 
 	/**
@@ -75,6 +68,19 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 			case BlockStmt(stmts, null, _, _, [], _) if (stmts.length > 0): terminated ? stmts : closed(stmts);
 			case _: null;
 		};
+	}
+
+	/** `switchStmt` as a value: the one the body of the matching arm ends in. */
+	public static function switchExpr(subject: HxExprT, arms: Array<CaseArm>): HxExprT {
+		final placeholder: HxExpr = HxExpr.BoolLit(true);
+		final cases: Array<HxSwitchCase> = rawCases(arms);
+		return filledExpr(
+			switch subject {
+				case ArrayExpr(_, _, _, _, _, _): HxExpr.SwitchExprBare({ expr: placeholder, cases: cases });
+				case _: HxExpr.SwitchExpr({ expr: placeholder, cases: cases });
+			},
+			subject, arms
+		);
 	}
 
 	/** `statement` with the terminator its tail may lack written: its own, or the one of the branch or the body it ends in. */
@@ -146,13 +152,13 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 
 	/** One plain case per arm, its patterns placeholders and its body empty, for `fillCases` to fill once lifted. */
 	private static function rawCases(arms: Array<CaseArm>): Array<HxSwitchCase> {
-		final wildcard: Array<HxCasePattern> = [{ expr: HxCasePatternBody.Wildcard, guard: null }];
+		final wildcard: HxCasePattern = { expr: HxCasePatternBody.Wildcard, guard: null };
 		return [
 			for (arm in arms)
 				HxSwitchCase.CaseBranch({
-					patterns: arm.patterns.length == 0
-						? wildcard
-						: [ for (_ in arm.patterns) { expr: HxCasePatternBody.Plain(HxExpr.BoolLit(true)), guard: null } ],
+					patterns: [ for (_ in arm.patterns) { expr: HxCasePatternBody.Plain(HxExpr.BoolLit(true)), guard: null } ].concat(
+						arm.closing ? [wildcard] : []
+					),
 					body: []
 				})
 		];
@@ -202,6 +208,21 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 	/** Whether the last statement of any of `branches` stands without its terminator. */
 	private static function anyOpen(branches: Array<Array<Trivial<HxStatementT>>>): Bool {
 		return branches.exists(branch -> branch.slice(-1).exists(last -> isOpen(last.node)));
+	}
+
+	/** The switch expression `raw`, its cases made by `rawCases`, over `subject` and with `arms` in them. */
+	private static function filledExpr(raw: HxExpr, subject: HxExprT, arms: Array<CaseArm>): HxExprT {
+		final made: HxExprT = Converters.rawToPaired_HxExpr(raw);
+		switch made {
+			case SwitchExpr(stmt):
+				stmt.expr = subject;
+				fillCases(stmt.cases, arms);
+			case SwitchExprBare(stmt):
+				stmt.expr = subject;
+				fillCases(stmt.cases, arms);
+			case _:
+		}
+		return made;
 	}
 
 }

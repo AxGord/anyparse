@@ -1426,6 +1426,50 @@ using anyparse.util.Arrays;
 		]) Assert.equals('', built(body), body);
 	}
 
+	/** The wildcard arm names the patterns given beside it ahead of its wildcard, whether or not it runs anything. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-MATCHING-BESIDE-DROPPED')
+	public function testAWildcardArmNamesThePatternsBesideIt(): Void {
+		final build: Constructs = constructs();
+		final x: Built = copied(build, 'x');
+		final f: Built = statement(build, 'f();');
+		final one: MatchArm = { patterns: [copied(build, '1')], body: f };
+		final absent: Built = sure(build.absent());
+		Assert.equals('switch (x) {\n\tcase 1: f();\n\tcase null, _:\n}', build.matching(x, [one], null, [absent])?.text, 'an empty arm');
+		Assert.equals(
+			'switch (x) {\n\tcase 1: f();\n\tcase null, 2, _: g();\n}',
+			build.matching(x, [one], statement(build, 'g();'), [absent, copied(build, '2')])?.text, 'two patterns'
+		);
+		Assert.equals('switch (x) {\n\tcase 1: f();\n\tcase _:\n}', build.matching(x, [one], null, [])?.text, 'none');
+		Assert.isNull(build.matching(x, [one], null, [f]), 'a statement as a pattern');
+	}
+
+	/** Arms holding values make a switch expression, which needs a value for every subject, and mix with no statement. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-MATCHING-VALUES-AS-STATEMENTS')
+	@:killer('M-CONSTRUCTS-MATCHING-VALUE-WITHOUT-ELSE')
+	@:killer('M-CONSTRUCTS-MATCHING-VALUE-TUPLE-PARENS')
+	public function testASwitchOfValuesIsAnExpression(): Void {
+		final build: Constructs = constructs();
+		final x: Built = copied(build, 'x');
+		final a: Built = copied(build, 'a');
+		final b: Built = copied(build, 'b');
+		final f: Built = statement(build, 'f();');
+		final one: MatchArm = { patterns: [copied(build, '1')], body: a };
+		final made: Null<Built> = build.matching(x, [one], b, [sure(build.absent())]);
+		Assert.equals('switch (x) {\n\tcase 1: a;\n\tcase null, _: b;\n}', made?.text, 'one subject');
+		Assert.equals(Expression, made?.kind);
+		final tuple: Built = sure(build.arrayOf([x, copied(build, 'y')]));
+		final pair: Built = sure(build.arrayOf([copied(build, '1'), copied(build, '2')]));
+		Assert.equals(
+			'switch [x, y] {\n\tcase [1, 2]: a;\n\tcase _: b;\n}', build.matching(tuple, [{ patterns: [pair], body: a }], b)?.text,
+			'a tuple'
+		);
+		Assert.isNull(build.matching(x, [one], null), 'no value where no arm matches');
+		Assert.isNull(build.matching(x, [one], f), 'a statement as the wildcard value');
+		Assert.isNull(build.matching(x, [one, { patterns: [copied(build, '2')], body: f }], b), 'a statement among the values');
+	}
+
 	private static function constructs(): Constructs {
 		return sure(new HaxeQueryPlugin().constructs());
 	}

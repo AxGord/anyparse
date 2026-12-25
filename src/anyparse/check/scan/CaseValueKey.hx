@@ -56,6 +56,9 @@ typedef CaseValueSeams = {
  */
 @:nullSafety(Strict) final class CaseValueKey {
 
+	/** The key of the null literal. */
+	public static final NULL_KEY: String = 'null';
+
 	/** The largest hexadecimal literal that is its own value: one more wraps to a negative `Int`. */
 	private static inline final MAX_HEX_VALUE: Float = 2147483647;
 
@@ -68,9 +71,6 @@ typedef CaseValueSeams = {
 	/** The key prefix of a bool value. */
 	private static final BOOL_PREFIX: String = 'b:';
 
-	/** The key of the null literal. */
-	private static final NULL_KEY: String = 'null';
-
 	/** A decimal integer literal. */
 	private static final DECIMAL: EReg = ~/^[0-9]+$/;
 
@@ -79,6 +79,14 @@ typedef CaseValueSeams = {
 
 	/** A decimal float literal, with or without fraction digits and exponent. */
 	private static final FLOAT: EReg = ~/^(?:[0-9]+\.[0-9]*|\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
+
+	/** The key prefix of an enum constructor. */
+	private static final CONSTRUCTOR_PREFIX: String = 'c:';
+
+	/** The value key of the argument-less constructor `name` of the enum a pattern's subject is one of: its name, unique in that enum. */
+	public static inline function ofConstructor(name: String): String {
+		return CONSTRUCTOR_PREFIX + name;
+	}
 
 	/**
 	 * The seams `of` and `ofMember` read; an unset seam leaves the values it would describe unknown.

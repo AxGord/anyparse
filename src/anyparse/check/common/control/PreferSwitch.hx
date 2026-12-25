@@ -71,7 +71,7 @@ import anyparse.query.SymbolIndex;
 
 	/** This rule's chain configuration: statement-position `if` kinds, the switch a statement the grammar builds. */
 	private static function seamsOf(plugin: GrammarPlugin): Null<ChainSeams> {
-		return SwitchChain.seamsOf(plugin, plugin.refShape().ifStatementKinds ?? [], null, true);
+		return SwitchChain.seamsOf(plugin, plugin.refShape().ifStatementKinds ?? [], false, true);
 	}
 
 	/** A statement chain reads well as a switch wherever it stands, so every host is accepted. */

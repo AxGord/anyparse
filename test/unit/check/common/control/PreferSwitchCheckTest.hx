@@ -5,6 +5,7 @@ import anyparse.check.Severity;
 import anyparse.check.common.control.PreferSwitch;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CanonicalEdit;
+import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.SymbolIndex;
 import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
@@ -48,6 +49,12 @@ class PreferSwitchCheckTest extends Test {
 	/** An enum abstract overloading `==` — gate 10's fixture. */
 	private static final OVERLOADING: String = 'enum abstract Mode(Int) from Int to Int {\n\tvar A = 1;\n\tvar B = 2;\n\n'
 		+ '\t@:op(A == B) static function eq(a:Mode, b:Mode):Bool {\n\t\treturn true;\n\t}\n}';
+
+	/** A plain enum: two argument-less constructors and one taking a value. */
+	private static final PLAIN_ENUM: String = 'enum Kind {\n\tAlpha;\n\tBeta;\n\tHeld(n:Int);\n}';
+
+	/** The chain over a plain enum's bare constructors every shadowing row varies. */
+	private static final BARE_CONSTRUCTORS: String = 'if (k == Alpha) p(); else if (k == Beta) q(); else r();';
 
 	/** Rewriting a chain inside a REIFICATION subtree changes the `EIf` tree the macro emits into an `ESwitch`. */
 	public function testMacroQuotationNotFlagged(): Void {
@@ -533,6 +540,208 @@ class PreferSwitchCheckTest extends Test {
 		Assert.equals(1, editsWithout('d();'), 'nothing refused');
 		Assert.equals(0, editsWithout('b();'), 'a rung');
 		Assert.equals(0, editsWithout('c();'), 'the else');
+	}
+
+	/**
+	 * Gate 6d: an argument-less constructor of the plain enum the discriminant is declared of is a pattern, written bare or
+	 * behind its enum, on either side, alone or in a tuple — with an `==` overload elsewhere in the scope too (gate 10).
+	 */
+	@:pin('control')
+	@:killer('M-SWITCH-CONSTRUCTOR-REFUSED')
+	public function testPlainEnumConstructorChainFlaggedAndFixed(): Void {
+		final bare: String = fixedSource(wrapWithParams('k:Kind', BARE_CONSTRUCTORS), PLAIN_ENUM);
+		Assert.isTrue(bare.indexOf('switch (k)') >= 0);
+		Assert.isTrue(bare.indexOf('case Alpha: p();') >= 0);
+		Assert.isTrue(bare.indexOf('case Beta: q();') >= 0);
+		Assert.isTrue(bare.indexOf('case null, _: r();') >= 0);
+		final qualified: String = fixedSource(
+			wrapWithParams('k:Kind', 'if (k == Kind.Alpha) p(); else if (Kind.Beta == k) q(); else r();'), '$OVERLOADING\n\n$PLAIN_ENUM'
+		);
+		Assert.isTrue(qualified.indexOf('case Kind.Alpha: p();') >= 0);
+		Assert.isTrue(qualified.indexOf('case Kind.Beta: q();') >= 0);
+		final tuple: String = fixedSource(
+			wrapWithParams('k:Kind, n:Int', 'if (k == Alpha && n == 1) p(); else if (k == Alpha && n == 2) q(); else r();'), PLAIN_ENUM
+		);
+		Assert.isTrue(tuple.indexOf('switch [k, n]') >= 0);
+		Assert.isTrue(tuple.indexOf('case [Alpha, 2]: q();') >= 0);
+	}
+
+	/** A constructor taking arguments is a function where it is named alone, never a value a pattern matches. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-WITH-ARGUMENTS')
+	public function testConstructorWithArgumentsNotFlagged(): Void {
+		final src: String = wrapWithParams('k:Kind', 'if (k == Alpha) p(); else if (k == Held) q(); else r();');
+		Assert.equals(0, violations(src, PLAIN_ENUM).length);
+	}
+
+	/** A bare name the file binds to a parameter, a local or a field is compared by the chain, where a pattern is the constructor. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-BOUND-NAME')
+	public function testShadowedConstructorNotFlagged(): Void {
+		Assert.equals(0, violations(wrapWithParams('k:Kind, Alpha:Kind', BARE_CONSTRUCTORS), PLAIN_ENUM).length);
+		Assert.equals(0, violations(wrapWithParams('k:Kind', 'final Beta:Kind = k; $BARE_CONSTRUCTORS'), PLAIN_ENUM).length);
+	}
+
+	/** …and so is a name an inherited field or a module-level value takes, which no binding of the file shows. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-OUTRANKED-NAME')
+	public function testConstructorOutrankedByAFieldNotFlagged(): Void {
+		final chain: String = 'function f(k:Kind):Void {\n\t\t$BARE_CONSTRUCTORS\n\t}\n}';
+		final base: String = '$PLAIN_ENUM\n\nclass Base {\n\tpublic var Alpha:Kind;\n}\n\nclass Plain {\n\tpublic var other:Kind;\n}';
+		Assert.equals(0, violations('class C extends Base {\n\t$chain', base).length);
+		Assert.equals(1, violations('class C extends Plain {\n\t$chain', base).length);
+		Assert.equals(0, violations('final Alpha:Kind = Kind.Beta;\n\nclass C {\n\t$chain', PLAIN_ENUM).length);
+	}
+
+	/**
+	 * The discriminant must be proved to hold the enum: an unannotated parameter proves nothing.
+	 */
+	@:pin('control')
+	@:killer('M-SWITCH-CONSTRUCTOR-UNPROVED-TYPE')
+	public function testConstructorOfUnprovedTypeNotFlagged(): Void {
+		Assert.equals(0, violations(wrapWithParams('k', BARE_CONSTRUCTORS), PLAIN_ENUM).length);
+	}
+
+	/** A left operand is typed before the enum is expected, so a bare name another type hosts a value under may be that value. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-UNEXPECTED-RIVAL')
+	public function testLeftConstructorARivalHostsNotFlagged(): Void {
+		final rival: String = '$PLAIN_ENUM\n\nenum abstract Rival(Kind) to Kind {\n\tvar Alpha = Kind.Beta;\n}';
+		final left: String = wrapWithParams('k:Kind', 'if (Alpha == k) p(); else if (Beta == k) q(); else r();');
+		Assert.equals(0, violations(left, rival).length);
+		Assert.equals(1, violations(left, PLAIN_ENUM).length);
+		Assert.equals(1, violations(wrapWithParams('k:Kind', BARE_CONSTRUCTORS), rival).length);
+	}
+
+	/** `Other.Alpha` is a static of `Other`, whatever constructor the enum declares under the name. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-ANY-QUALIFIER')
+	public function testConstructorNameBehindAnotherTypeNotFlagged(): Void {
+		final other: String = '$PLAIN_ENUM\n\nclass Other {\n\tpublic static var Alpha:Kind;\n}';
+		final src: String = wrapWithParams('k:Kind', 'if (k == Other.Alpha) p(); else if (k == Kind.Beta) q(); else r();');
+		Assert.equals(0, violations(src, other).length);
+	}
+
+	/**
+	 * `Kind.Alpha` over a parameter named as the enum reads that value's field, and so does it over a static of another type named so or a
+	 * call's result.
+	 */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-VALUE-QUALIFIER')
+	public function testConstructorNameBehindAValueNotFlagged(): Void {
+		final src: String = wrapWithParams('k:Kind, Kind:Holder', 'if (k == Kind.Alpha) p(); else if (k == Kind.Beta) q(); else r();');
+		final holder: String = '$PLAIN_ENUM\n\nclass Holder {\n\tpublic var Alpha:Kind;\n\n\tpublic var Beta:Kind;\n}';
+		Assert.equals(0, violations(src, holder).length);
+		final nested: String = wrapWithParams('k:Kind', 'if (k == Host.Kind.Alpha) p(); else if (k == Kind.Beta) q(); else r();');
+		Assert.equals(0, violations(nested, '$holder\n\nclass Host {\n\tpublic static var Kind:Holder;\n}').length);
+		final returned: String = wrapWithParams('k:Kind', 'if (k == held().Alpha) p(); else if (k == Kind.Beta) q(); else r();');
+		Assert.equals(0, violations(returned, holder).length);
+	}
+
+	/** Gate 9 keys a constructor by its name, so its bare and its qualified spelling are one value. */
+	@:pin('control')
+	@:killer('M-SWITCH-VALUES-NOT-DISTINCT')
+	public function testRepeatedConstructorNotFlagged(): Void {
+		final src: String = wrapWithParams('k:Kind', 'if (k == Alpha) p(); else if (k == Kind.Alpha) q(); else r();');
+		Assert.equals(0, violations(src, PLAIN_ENUM).length);
+	}
+
+	/** `new Alpha(Kind)` names a class spelled as the constructor, and builds an object no pattern compares with. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-ANY-NODE')
+	public function testConstructionNamedAsAConstructorNotFlagged(): Void {
+		final src: String = wrapWithParams('k:Kind', 'if (k == new Alpha(Kind)) p(); else if (k == Kind.Beta) q(); else r();');
+		Assert.equals(0, violations(src, PLAIN_ENUM).length);
+	}
+
+	/** Two bare values of an enum abstract may be one value, so neither is taken for a constructor, distinct by its name. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-OF-ANY-TYPE')
+	public function testBareEnumAbstractValueIsNoConstructor(): Void {
+		final src: String = wrapWithParams('m:Mode', 'if (m == DEFAULT) p(); else if (m == AUTO) q(); else r();');
+		Assert.equals(0, violations(src, MODES).length);
+	}
+
+	/**
+	 * What `Kind` names in a file the resolution index does not hold is
+	 * unknown, so its constructors are not proved; a file it holds converts.
+	 */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-UNINDEXED-FILE')
+	public function testConstructorInAnUnindexedFileNotFlagged(): Void {
+		final src: String = wrapWithParams('k:Kind', 'if (k == Kind.Alpha) p(); else if (k == Kind.Beta) q(); else r();');
+		final all: Array<{ file: String, source: String }> = entries(src, PLAIN_ENUM);
+		function found(indexed: Array<{ file: String, source: String }>): Int {
+			final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+			plugin.setResolutionScope(
+				{ declared: true, sources: () -> { report: indexed, projectRoots: [], library: new LibrarySources([]) } }
+			);
+			return CheckFixture.violationsIn(new PreferSwitch(), all, plugin).length;
+		}
+		Assert.equals(1, found(all));
+		Assert.equals(0, found(all.slice(1)));
+	}
+
+	/**
+	 * A constructor pattern reads the subject, so a null of one not declared nullable throws ahead of `case _`: the closing arm
+	 * names null at each such position, but for a lone discriminant some rung already tests.
+	 */
+	@:pin('control')
+	@:killer('M-SWITCH-CONSTRUCTOR-NULL-UNNAMED')
+	@:killer('M-SWITCH-CONSTRUCTOR-NULL-DECLARED')
+	@:killer('M-SWITCH-CONSTRUCTOR-NULL-TESTED')
+	@:killer('M-SWITCH-CONSTRUCTOR-NULL-TESTED-TUPLE')
+	public function testClosingArmNamesTheNullAConstructorPatternThrowsAt(): Void {
+		function closes(expected: String, params: String, body: String): Void {
+			final fixed: String = fixedSource(wrapWithParams(params, body), PLAIN_ENUM);
+			Assert.isTrue(fixed.indexOf('\tcase $expected\n}') >= 0, fixed);
+		}
+		closes('null, _: r();', 'k:Kind', BARE_CONSTRUCTORS);
+		closes('_: r();', 'k:Null<Kind>', BARE_CONSTRUCTORS);
+		closes('null, _:', 'k:Kind', 'if (k == Alpha) p(); else if (k == Beta) q();');
+		closes('_: r();', 'k:Kind', 'if (k == null) p(); else if (k == Beta) q(); else r();');
+		closes('[null, _], _: r();', 'k:Kind, n:Int', 'if (k == Alpha && n == 1) p(); else if (k == Beta && n == 2) q(); else r();');
+		closes('[null, _], _: r();', 'k:Kind, n:Int', 'if (k == null && n == 1) p(); else if (k == Beta && n == 2) q(); else r();');
+		closes('_: r();', 'k:Null<Kind>, n:Int', 'if (k == Alpha && n == 1) p(); else if (k == Beta && n == 2) q(); else r();');
+		closes(
+			'[_, null, _], [_, _, null], _:', 'n:Int, k:Kind, m:Kind',
+			'if (n == 1 && k == Alpha && m == Beta) p(); else if (n == 2 && k == Beta && m == Alpha) q();'
+		);
+	}
+
+	/** A grammar that cannot spell a null pattern the closing arm needs leaves the chain alone: the switch would throw at that null. */
+	@:pin('control')
+	@:killer('M-SWITCH-REFUSED-NULL-DROPPED')
+	public function testARefusedNullPatternKeepsTheChain(): Void {
+		final lone: String = '${wrapWithParams('k:Kind', BARE_CONSTRUCTORS)}\n\n$PLAIN_ENUM';
+		final chain: String = 'if (k == Alpha && n == 1) p(); else if (k == Beta && n == 2) q(); else r();';
+		final tuple: String = '${wrapWithParams('k:Kind, n:Int', chain)}\n\n$PLAIN_ENUM';
+		function editsWithout(src: String, text: String, ?shape: (RefShape) -> RefShape): Int {
+			final plugin: RefusingConstructsPlugin = new RefusingConstructsPlugin(
+				build -> RefusingConstructs.withoutCopyOf(build, text), shape
+			);
+			return CheckFixture.fixOf(new PreferSwitch(), src, violations(src), plugin).length;
+		}
+		Assert.equals(1, editsWithout(lone, '_'), 'a lone null needs no wildcard inside');
+		Assert.equals(0, editsWithout(lone, 'null'), 'the null');
+		Assert.equals(1, editsWithout(tuple, 'd();'), 'nothing refused');
+		Assert.equals(0, editsWithout(tuple, '_'), 'the wildcard inside');
+		Assert.equals(0, editsWithout(tuple, '[null, _]'), 'the tuple');
+		final unnamed: Int = editsWithout(tuple, 'd();', shape -> {
+			shape.wildcardPatternName = null;
+			return shape;
+		});
+		Assert.equals(0, unnamed, 'a grammar naming no wildcard');
+	}
+
+	/** A static the file imports under the constructor's name is what a left operand reads, typed before the enum is expected. */
+	@:pin('control')
+	@:killer('M-CTOR-VALUE-IMPORTED-STATIC')
+	public function testLeftConstructorAnImportedStaticTakesNotFlagged(): Void {
+		final statics: String = '$PLAIN_ENUM\n\nclass Stat {\n\tpublic static var Alpha:Kind;\n}';
+		final src: String = wrapWithParams('k:Kind', 'if (Alpha == k) p(); else if (k == Kind.Beta) q(); else r();');
+		Assert.equals(0, violations('import Stat.Alpha;\n\n$src', statics).length);
+		Assert.equals(1, violations(src, statics).length);
 	}
 
 	private inline function wrap(body: String): String {

@@ -4466,6 +4466,72 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "prefer-switch-null-of-a-constructor-subject",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "a null held by a discriminant declared a non-null enum runs the chain's else: the closing arm names it, alone and in a tuple, or the switch throws. A discriminant declared Null<E> keeps the plain wildcard.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tvar stored:Low;\n\n\tfunction new() {}\n\n\tstatic function main():Void {\n\t\tnew Main().field();\n\t\tfor (k in ALL) {\n\t\t\tfor (n in 1...3) plain(k, n);\n\t\t\tsilent(k);\n\t\t\tnullable(k);\n\t\t}\n\t}\n\n\tstatic final ALL:Array<Low> = [null, alpha, beta, gamma(1)];\n\n\tfunction field():Void {\n\t\tif (stored == alpha)\n\t\t\tSys.println('field a');\n\t\telse if (stored == beta)\n\t\t\tSys.println('field b');\n\t\telse\n\t\t\tSys.println('field else');\n\t}\n\n\tstatic function silent(k:Low):Void {\n\t\tif (k == alpha)\n\t\t\tSys.println('silent a');\n\t\telse if (Low.beta == k)\n\t\t\tSys.println('silent b');\n\t\tSys.println('end');\n\t}\n\n\tstatic function nullable(k:Null<Low>):Void {\n\t\tif (k == alpha)\n\t\t\tSys.println('nullable a');\n\t\telse if (k == beta)\n\t\t\tSys.println('nullable b');\n\t\telse\n\t\t\tSys.println('nullable else');\n\t}\n\n\tstatic function plain(k:Low, n:Int):Void {\n\t\tif (k == alpha && n == 1)\n\t\t\tSys.println('plain a1');\n\t\telse if (k == beta && n == 2)\n\t\t\tSys.println('plain b2');\n\t\telse\n\t\t\tSys.println('plain else');\n\t}\n\n}\n\nenum Low {\n\talpha;\n\tbeta;\n\tgamma(n:Int);\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "0e88b5e692a3a6cf",
+				"files": "a4425e679d734bf5",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-expression-null-of-a-constructor-subject",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch-expression",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "the same in value position: a null in either slot of the tuple reaches the final else value.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic final ALL:Array<Low> = [null, alpha, beta];\n\n\tstatic function main():Void {\n\t\tfor (k in ALL) {\n\t\t\tSys.println(one(k));\n\t\t\tfor (m in ALL) Sys.println(two(k, m));\n\t\t}\n\t}\n\n\tstatic function one(k:Low):String {\n\t\treturn k == alpha ? 'a' : k == beta ? 'b' : 'else';\n\t}\n\n\tstatic function two(k:Low, m:Low):String {\n\t\treturn k == alpha && m == beta ? 'ab' : k == beta && m == alpha ? 'ba' : 'else';\n\t}\n\n}\n\nenum Low {\n\talpha;\n\tbeta;\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "0d4314bc785667f6",
+				"files": "7465759683497a69",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }
