@@ -32,6 +32,44 @@ uploaded copy of the repository may arrive after the setup, so `setup.sh` reads 
 It runs again safely: what has its version is kept, the two clones are taken anew. It refuses to run anywhere but on
 Linux as root, because it replaces directories under `/opt` and the pool config.
 
+## Keeping the engine at master
+
+The snapshot keeps the workflow engine of the day it was taken. `engine-fresh.sh` is a `SessionStart` hook for that: it
+compares the installed commit with the public `master`, builds a newer one beside the installed copy, swaps it in and
+prints the commit either way. It exits at once unless `CLAUDE_CODE_REMOTE` is `true`, which Claude Code sets only in a
+cloud session. It never stops a session: a failed refresh prints `STALE`, both commits and the cause, and leaves the
+installed engine as it was. No plugin update is needed after it, because a plugin of a local marketplace is loaded from
+its own directory.
+
+It runs when `.claude/settings.json` of this repository holds this entry (the file is ignored by git, so it is added
+with `git add -f`):
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = true ]; then bash \"$CLAUDE_PROJECT_DIR/tools/cloud/engine-fresh.sh\"; fi",
+            "timeout": 420
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**The session that refreshed the engine runs a mix of both versions.** Claude Code starts the plugin's server and reads
+its agents and skills without waiting for the hook, so the server keeps the old code until it is started again. What is
+read from the plugin's directory later is new: its hook commands and the scripts its workflows run at once, the bundled
+workflow templates when the server next reloads them. A new cloud session starts from the snapshot again, so the refresh
+does not reach it. The new engine is loaded whole when Claude Code starts again on the same machine. The printed message
+says which engine the session started with, and whether it was behind.
+
 ## What stays in the environment settings
 
 - The workflow engine's trust record for the repository's directory. The user writes it in the dialog; it never enters this
