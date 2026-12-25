@@ -18906,6 +18906,29 @@
 			"find": "_bindings.clear();",
 			"replace": "",
 			"note": "the binding tables of every tree any check asked about stay on the heap to the end of a plain lint"
+		},
+		{
+			"name": "M-DECLARATION-LINES-BLANK-COUNTED",
+			"type": "anyparse.query.DeclarationLines",
+			"method": "layoutBlanks",
+			"force": "[for (_ in text) false]",
+			"note": "no blank line counts as layout, so one added or removed where the writer keeps the source's blanks reports the declaration below it as changed"
+		},
+		{
+			"name": "M-DECLARATION-LINES-REGION-BLANK-DROPPED",
+			"type": "anyparse.query.DeclarationLines",
+			"method": "layoutBlanks",
+			"find": "for (region in regions) keep(region.from, region.to);",
+			"replace": "",
+			"note": "a blank line inside a comment counts as layout, so an edit of the comment's text reads as no change"
+		},
+		{
+			"name": "M-DECLARATION-LINES-LEAF-BLANK-DROPPED",
+			"type": "anyparse.query.DeclarationLines",
+			"method": "layoutBlanks",
+			"find": "for (span in LeafSpans.collect(tree, [])) keep(span.from, span.to);",
+			"replace": "",
+			"note": "a blank line inside a heredoc body, for which the shell grammar reports no lexical region, counts as layout, so an edit of the data the script writes reads as no change"
 		}
 	]
 }

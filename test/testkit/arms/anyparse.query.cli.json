@@ -204,9 +204,40 @@
 			"name": "M-DECLARATION-DELTA-RECORDS-IN-ORDER",
 			"type": "anyparse.query.cli.DeclarationDelta",
 			"method": "matchUnits",
-			"find": "for (identical in [true, false])",
-			"replace": "for (identical in [false])",
+			"find": "for (pairs in passes)",
+			"replace": "for (pairs in passes.slice(2))",
 			"note": "records sharing a name path pair up in order without first matching identical ones, so a record inserted first reports every record after it as changed"
+		},
+		{
+			"name": "M-DECLARATION-DELTA-OWNED-LINES-UNPAIRED",
+			"type": "anyparse.query.cli.DeclarationDelta",
+			"method": "matchUnits",
+			"find": "for (pairs in passes)",
+			"replace": "for (pairs in passes.slice(1))",
+			"note": "declarations sharing a name path are matched without their layout blanks at once, so the one owning a file's last empty line pairs with another of its kind and reads as moved"
+		},
+		{
+			"name": "M-DECLARATION-DELTA-CONTENT-UNPAIRED",
+			"type": "anyparse.query.cli.DeclarationDelta",
+			"method": "matchUnits",
+			"find": "(j, i) -> sameLines(contentBefore[j], contentAfter[i]),",
+			"replace": "",
+			"note": "a declaration differing from its counterpart by a layout blank alone pairs in order, so a branch inserted before it reports it and its siblings as moved or changed"
+		},
+		{
+			"name": "M-DECLARATION-DELTA-HEADER-BLANKS-KEPT",
+			"type": "anyparse.query.cli.DeclarationDelta",
+			"method": "headerLines",
+			"force": "[ for (line => text in version.lines) if (!inBody(version, line)) text ]",
+			"note": "the header is compared with its layout blanks, so a blank that passes to a declaration put between the imports prints as an empty line the header lost"
+		},
+		{
+			"name": "M-DECLARATION-DELTA-REST-BLANKS-KEPT",
+			"type": "anyparse.query.cli.DeclarationDelta",
+			"method": "declarationChanges",
+			"find": "if (!sameRest || out.length == 0)",
+			"replace": "if (!sameLines(before.rest, after.rest) || out.length == 0)",
+			"note": "the lines no declaration owns are compared with their layout blanks, so a file added whole also reports a change of the module for its last, empty line"
 		},
 		{
 			"name": "M-DECLARATION-DELTA-BODY-FILTERED",
@@ -226,8 +257,8 @@
 			"name": "M-DECLARATION-DELTA-BODY-TRIMMED",
 			"type": "anyparse.query.cli.DeclarationDelta",
 			"method": "bodyLines",
-			"find": "if (inBody(version, line)) version.lines[line]",
-			"replace": "if (inBody(version, line) && DeclarationLines.carriesWords(version.lines[line])) version.lines[line].trim()",
+			"find": "contentLines(version, line -> inBody(version, line))",
+			"replace": "[ for (text in contentLines(version, line -> inBody(version, line))) if (DeclarationLines.carriesWords(text)) text.trim() ]",
 			"note": "body lines are compared trimmed and without punctuation-only lines, so a closing brace moved past a statement beside an added import reads as an imports-only change"
 		},
 		{

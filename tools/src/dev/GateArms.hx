@@ -144,9 +144,9 @@ private typedef ArmReading = { var notes: Array<String>; var rows: Array<ArmRow>
 	 * cutting a member of a `touches` module that the slice changed, asked for (`extra`), pinned by a touched test (`killers`), or cutting
 	 * a member in `near`, a direct call neighbour of a member the slice changed: such a change can make the arm's own pin stop
 	 * telling the cut from the original while no file of the arm's or its pin's is touched.
-	 * `applyOnly` are the other arms on a `layout` file, whose cut only has to still apply: the writer emits the same text
-	 * for both versions of that file, so no test can see it. A `fast` longer than `floor` (default `KILL_FLOOR`) keeps the kill run
-	 * for the first three families only; the last two, `demoted`, join `applyOnly`.
+	 * `applyOnly` are the other arms on a `layout` file, whose cut only has to still apply: nothing but layout
+	 * differs between the versions of that file, so no test can see it. A `fast` longer than `floor` (default `KILL_FLOOR`)
+	 * keeps the kill run for the first three families only; the last two, `demoted`, join `applyOnly`.
 	 */
 	public static function select(
 		now: Array<ArmRecord>, old: Null<Array<ArmRecord>>, touches: Array<ModuleTouch>, layout: Array<String>, killers: Array<String>,

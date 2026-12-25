@@ -8764,7 +8764,7 @@
 			},
 			"expect": {
 				"exit": 0,
-				"out": "3f1d4f8fd1de7153",
+				"out": "a9326d2e114dd43d",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -8790,7 +8790,7 @@
 			},
 			"expect": {
 				"exit": 0,
-				"out": "bcfc613c7aca98be",
+				"out": "e17eb9a1c605bbe8",
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -9960,6 +9960,50 @@
 				"exit": 0,
 				"out": "346b25ba0c0c40dd",
 				"err": "679d8136abdd93d5",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "apq changed HEAD~1..HEAD after the blank line between two typedefs goes",
+			"argv": [
+				"apq",
+				"changed",
+				"HEAD~1..HEAD"
+			],
+			"commits": [
+				{
+					"A.hx": "typedef A = { x: Int }\n\ntypedef B = { y: Int }\n"
+				},
+				{
+					"A.hx": "typedef A = { x: Int }\ntypedef B = { y: Int }\n"
+				}
+			],
+			"expect": {
+				"exit": 0,
+				"out": "a450152a8c6a11c0",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "apq changed HEAD~1..HEAD after a shell command goes in between two others",
+			"argv": [
+				"apq",
+				"changed",
+				"HEAD~1..HEAD"
+			],
+			"commits": [
+				{
+					"s.sh": "a\nb\n"
+				},
+				{
+					"s.sh": "a\nz\nb\n"
+				}
+			],
+			"expect": {
+				"exit": 0,
+				"out": "dc888ef7c02457ad",
+				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
 		}

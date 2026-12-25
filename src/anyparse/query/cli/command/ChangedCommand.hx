@@ -123,7 +123,9 @@ private typedef FileReading = { final names: Array<String>; final ?delta: FileDe
 		CliIo.sysPrint('Every file `git diff <base-ref>` reports (the working tree against the revision, or\n');
 		CliIo.sysPrint('<tip-ref> against it, or for `...` their merge base against <tip-ref>; paths relative to the current\n');
 		CliIo.sysPrint('directory), classed by what it changed:\n');
-		CliIo.sysPrint('  layout        the writer emits the same text for both versions\n');
+		CliIo.sysPrint('  layout        the writer emits the same text for both versions, blank lines aside unless a\n');
+		CliIo.sysPrint('                comment, a literal or another leaf node holds them (the separator between\n');
+		CliIo.sysPrint('                two shell commands is such a leaf)\n');
 		CliIo.sysPrint('  imports       only the package / import header differs, its order included\n');
 		CliIo.sysPrint('  renamed       one consistent identifier substitution, every spelling of it bound to a\n');
 		CliIo.sysPrint('                declaration in the file, printed as old -> new\n');

@@ -19,6 +19,9 @@ typedef FileVersion = {
 
 	final units: Array<OwnerUnit>;
 
+	/** Per line, whether it is a blank that carries no text of the file: one outside every comment, literal and leaf node. */
+	final layoutBlank: Array<Bool>;
+
 	/** Per line, the index of the unit owning it, or -1. */
 	final owner: Array<Int>;
 
@@ -79,7 +82,8 @@ typedef UnitScan = {
 			starts.push(offset);
 			offset += line.length + 1;
 		}
-		final comment: Array<Bool> = commentLines(plugin.lexicalRegions(source), text, starts, index);
+		final regions: Array<LexRegion> = plugin.lexicalRegions(source);
+		final comment: Array<Bool> = commentLines(regions, text, starts, index);
 		final owner: Array<Int> = [ for (_ in text) -1 ];
 		for (i => unit in units) for (line in unit.first ... unit.last + 1) if (owner[line] == unit.parent) owner[line] = i;
 		// a line above a declaration that nothing else holds is the declaration's while it is a blank, a comment or an
@@ -105,6 +109,7 @@ typedef UnitScan = {
 			lines: text,
 			starts: starts,
 			units: units,
+			layoutBlank: layoutBlanks(regions, tree, text, starts, index),
 			owner: owner,
 			owned: owned,
 			rest: rest
@@ -165,6 +170,23 @@ typedef UnitScan = {
 			});
 			if (depth < NAMED_DEPTH && !scan.valueKinds.contains(child.kind)) collectUnits(child, index, key, scan);
 		}
+	}
+
+	/**
+	 * For each line, whether it is a blank no text of the file runs over. A leaf node keeps its blanks as a lexical region
+	 * does: a grammar may report no region for a literal it holds, a heredoc body among them.
+	 */
+	private static function layoutBlanks(
+		regions: Array<LexRegion>, tree: QueryNode, text: Array<String>, starts: Array<Int>, index: LineIndex
+	): Array<Bool> {
+		final out: Array<Bool> = text.map(line -> line.isBlank());
+		function keep(from: Int, to: Int): Void {
+			for (line in index.lineColAt(from).line - 1...index.lineColAt(to).line) if (starts[line] >= from && starts[line] < to)
+				out[line] = false;
+		}
+		for (region in regions) keep(region.from, region.to);
+		for (span in LeafSpans.collect(tree, [])) keep(span.from, span.to);
+		return out;
 	}
 
 }

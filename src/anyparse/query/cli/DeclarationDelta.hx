@@ -22,7 +22,10 @@ enum abstract ChangeClass(String) to String {
 
 	final Unchanged = 'unchanged';
 
-	/** The writer emits the same text for both versions: only layout moved. */
+	/**
+	 * The writer emits the same text for both versions, blank lines aside unless a comment, a literal or another leaf node
+	 * holds them: a blank between two shell commands lies in the separator leaf and is no layout.
+	 */
 	final Layout = 'layout';
 
 	/** Every declaration owns the same lines in both versions; only the module header (package, imports) differs. */
@@ -132,8 +135,9 @@ private typedef BodyToken = { final text: String; final at: Int; }
  * `source`'s selector menu offers), except below a module-level VALUE declaration, whose named descendants are its
  * locals. Every line of the file belongs to one: the innermost declaration spanning it, else the next declaration
  * below it in the same parent when nothing but blank, comment or annotation lines lie between. Lines are compared
- * as the writer emits them, never trimmed or filtered, so two versions whose writer output differs are never
- * `Layout`. Grammar-agnostic but for the module header, whose kinds are `ModuleScan`'s.
+ * as the writer emits them, never trimmed; the one line left out is a blank that is layout (`FileVersion.layoutBlank`),
+ * which the writer keeps from the source where its configuration sets no count. Grammar-agnostic but for the module
+ * header, whose kinds are `ModuleScan`'s.
  */
 @:nullSafety(Strict) final class DeclarationDelta {
 
@@ -162,6 +166,7 @@ private typedef BodyToken = { final text: String; final at: Int; }
 		final before: Null<FileVersion> = DeclarationLines.versionOf(plugin, canonBase);
 		final after: Null<FileVersion> = DeclarationLines.versionOf(plugin, canonNow);
 		if (before == null || after == null) return textDelta(Text, DeclarationLines.lines(base), DeclarationLines.lines(now));
+		if (sameLines(contentLines(before, line -> true), contentLines(after, line -> true))) return textDelta(Layout, [], []);
 		final counts: LineCounts = lineCounts(before.lines, after.lines);
 		final headerBefore: Array<String> = headerLines(before);
 		final headerAfter: Array<String> = headerLines(after);
@@ -183,7 +188,7 @@ private typedef BodyToken = { final text: String; final at: Int; }
 		}
 		final bodyBefore: Array<BodyToken> = bodyTokens(before);
 		final bodyAfter: Array<BodyToken> = bodyTokens(after);
-		// the writer's outputs differ, so an unchanged body and header still leave a change of placement to name
+		// the lines that are no layout differ, so an unchanged body and header still leave a change of placement to name
 		if (headerMoved && sameLines(bodyLines(before), bodyLines(after))) return delta(Imports, [], []);
 		final renames: Null<Array<Renaming>> = renamingsOf(bodyBefore, bodyAfter);
 		if (renames == null || renames.length == 0) return delta(Declarations, [], declarationChanges(plugin, before, after));
@@ -297,7 +302,9 @@ private typedef BodyToken = { final text: String; final at: Int; }
 	private static function declarationChanges(plugin: GrammarPlugin, before: FileVersion, after: FileVersion): Array<DeclarationChange> {
 		final out: Array<DeclarationChange> = [];
 		var edits: Int = 0;
-		final partner: Array<Int> = matchUnits(before, after);
+		final contentBefore: Array<Array<String>> = ownedContent(before);
+		final contentAfter: Array<Array<String>> = ownedContent(after);
+		final partner: Array<Int> = matchUnits(before, after, contentBefore, contentAfter);
 		final matched: Array<Bool> = [ for (_ in before.units) false ];
 		final moved: Array<Bool> = movedUnits(after, partner);
 		final nowAddress: AddressIndex = Address.describerFor(after.tree, plugin.selectKindEquivalence());
@@ -308,7 +315,7 @@ private typedef BodyToken = { final text: String; final at: Int; }
 			final mine: Array<String> = after.owned[i];
 			if (unit.header) continue;
 			final selector: String = nowAddress.describe(after.source, unit.node);
-			if (known >= 0 && sameLines(before.owned[known], mine)) {
+			if (known >= 0 && sameLines(contentBefore[known], contentAfter[i])) {
 				if (moved[i]) out.push(changeOf(Changed, unit, selector, { added: 0, removed: 0 }, mine, mine, true));
 				continue;
 			}
@@ -325,7 +332,10 @@ private typedef BodyToken = { final text: String; final at: Int; }
 		}
 		// a reorder alone is the `(module)` row's; beside another change no other row would show it
 		if (edits == 0) out.resize(0);
-		if (!sameLines(before.rest, after.rest) || out.length == 0) out.push(restChange(before, after, out.length == 0));
+		final sameRest: Bool = sameLines(
+			contentLines(before, line -> before.owner[line] < 0), contentLines(after, line -> after.owner[line] < 0)
+		);
+		if (!sameRest || out.length == 0) out.push(restChange(before, after, out.length == 0));
 		return out;
 	}
 
@@ -367,10 +377,13 @@ private typedef BodyToken = { final text: String; final at: Int; }
 
 	/**
 	 * For each declaration of `after`, the index of its counterpart in `before`, or -1. Counterparts share a name path;
-	 * among several of one path — the records of a list, the branches of a conditional — an identical one is taken first
-	 * and the rest pair up in order, so one inserted record leaves every other matched to itself.
+	 * among several of one path — the records of a list, the branches of a conditional — one owning the same lines is taken
+	 * first, then one equal but for its layout blanks, and the rest pair up in order, so one inserted record leaves every other
+	 * matched to itself. The first pass is no part of the second: a unit owning only a layout blank equals every other such one.
 	 */
-	private static function matchUnits(before: FileVersion, after: FileVersion): Array<Int> {
+	private static function matchUnits(
+		before: FileVersion, after: FileVersion, contentBefore: Array<Array<String>>, contentAfter: Array<Array<String>>
+	): Array<Int> {
 		final partner: Array<Int> = [ for (_ in after.units) -1 ];
 		final taken: Array<Bool> = [ for (_ in before.units) false ];
 		final byKey: Map<String, Array<Int>> = [];
@@ -381,8 +394,13 @@ private typedef BodyToken = { final text: String; final at: Int; }
 			else
 				bucket.push(i);
 		}
-		for (identical in [true, false]) for (i => unit in after.units) if (partner[i] < 0) for (j in byKey[unit.key] ?? []) if (
-			!taken[j] && (!identical || sameLines(before.owned[j], after.owned[i]))
+		final passes: Array<(Int, Int) -> Bool> = [
+			(j, i) -> sameLines(before.owned[j], after.owned[i]),
+			(j, i) -> sameLines(contentBefore[j], contentAfter[i]),
+			(j, i) -> true
+		];
+		for (pairs in passes) for (i => unit in after.units) if (partner[i] < 0) for (j in byKey[unit.key] ?? []) if (
+			!taken[j] && pairs(j, i)
 		) {
 			partner[i] = j;
 			taken[j] = true;
@@ -427,14 +445,14 @@ private typedef BodyToken = { final text: String; final at: Int; }
 		return out;
 	}
 
-	/** The header's lines in order, as the writer emits them. */
+	/** The header's lines in order, as the writer emits them, without the blanks that are layout. */
 	private static function headerLines(version: FileVersion): Array<String> {
-		return [ for (line => holder in version.owner) if (holder >= 0 && version.units[holder].header) version.lines[line] ];
+		return contentLines(version, line -> !inBody(version, line));
 	}
 
-	/** Every line outside the header, as the writer emits it. */
+	/** Every line outside the header, as the writer emits it, without the blanks that are layout. */
 	private static function bodyLines(version: FileVersion): Array<String> {
-		return [ for (line in 0...version.lines.length) if (inBody(version, line)) version.lines[line] ];
+		return contentLines(version, line -> inBody(version, line));
 	}
 
 	/** The tokens of every line outside the header, at their offsets in the version's text — what a rename must explain. */
@@ -491,6 +509,18 @@ private typedef BodyToken = { final text: String; final at: Int; }
 		if (a.length != b.length) return false;
 		for (i => line in a) if (line != b[i]) return false;
 		return true;
+	}
+
+	/** The lines of `version` that `among` holds for, in order, without the blanks that are layout. */
+	private static function contentLines(version: FileVersion, among: Int -> Bool): Array<String> {
+		return [ for (line => text in version.lines) if (!version.layoutBlank[line] && among(line)) text ];
+	}
+
+	/** Per unit, the lines it owns without the blanks that are layout: what two versions of a declaration are compared by. */
+	private static function ownedContent(version: FileVersion): Array<Array<String>> {
+		final out: Array<Array<String>> = [ for (_ in version.units) [] ];
+		for (line => holder in version.owner) if (holder >= 0 && !version.layoutBlank[line]) out[holder].push(version.lines[line]);
+		return out;
 	}
 
 }
