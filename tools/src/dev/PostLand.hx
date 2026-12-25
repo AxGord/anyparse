@@ -47,7 +47,6 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	private static inline final RUNNING: String = 'running';
 	private static inline final RED: String = 'red';
 	private static inline final SHARD_TIMEOUT_MS: Int = 3 * 60 * 60 * 1000;
-	private static inline final PHASE_TIMEOUT_MS: Int = 30 * 60 * 1000;
 	private static inline final MS_PER_SECOND: Float = 1000;
 
 	/**
@@ -113,10 +112,11 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 
 	/**
 	 * `body` as the phase `name` of a post-land run, recorded in the ledger with its wall, the cpu of the processes it started and
-	 * the threads it reports through the function it is given (none when it holds none the pool granted).
+	 * the threads it reports through the function it is given (none when it holds none the pool granted). A phase that ended with
+	 * no verdict runs once more (`PhaseEnd.twice`), a row of its own.
 	 */
 	public static inline function timed(cache: String, name: String, body: (Null<Int> -> Void) -> Outcome): Outcome {
-		return DetachedRow.record(cache, DIRECTORY, name, body);
+		return PhaseEnd.twice(DetachedRow.record.bind(cache, DIRECTORY, name, body), Sys.println);
 	}
 
 	/** The commits whose whole suite was started, has not ended and whose process is still there. */
@@ -177,7 +177,11 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 			.map(sha -> 'red      $sha  ${File.getContent(recordOf(cache, sha)).trim()}')
 			.concat(running(cache).map(sha -> 'running  $sha'))
 			.concat(
-				lost(cache).map(sha -> 'LOST     $sha  no process, no verdict — the next land runs it again, or `post-land clear $sha`')
+				lost(cache)
+					.map(sha ->
+						'LOST     $sha  no process, no verdict (${File.getContent(recordOf(cache, sha, RUNNING)).trim()}) — the next '
+						+ 'land runs it again, or `post-land clear $sha`'
+					)
 			);
 		return lines.length == 0 ? ['post-land: no record'] : lines;
 	}
@@ -286,17 +290,18 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	}
 
 	/**
-	 * Ends the record of a run: the `running` mark and the run's copy of the tool always go, and the log goes with a green run —
-	 * a red run keeps it, since the `red` record names it.
+	 * Ends the record of a run: the run's copy of the tool always goes, and the log goes with a green run — the record a red run
+	 * leaves names it. A run that gave no verdict is not red: it leaves its `running` mark with why, and no process, so it reads as lost.
 	 */
 	public static function settle(cache: String, sha: String, verdict: Outcome): Void {
-		final unrun: Bool = verdict.match(NotRun(_));
-		if (!unrun) remove(recordOf(cache, sha, RUNNING));
+		remove(recordOf(cache, sha, RUNNING));
 		remove(fileOf(cache, sha, PID));
-		release(directory(cache), sha, unrun || verdict.match(Failed(_)));
+		release(directory(cache), sha, verdict.match(NotRun(_) | Failed(_)));
 		switch verdict {
 			case Failed(why):
 				File.saveContent(recordOf(cache, sha), '$why — ${fileOf(cache, sha, LOG)}\n');
+			case NotRun(why):
+				File.saveContent(recordOf(cache, sha, RUNNING), '$why — ${fileOf(cache, sha, LOG)}\n');
 			case _:
 		}
 	}
@@ -343,10 +348,10 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	 * `command`, the whole lint, behind a lease of one process on the node engine's cpus (`Lease.NODE_CORES`). The lint is not one
 	 * single-threaded process: its compiler-oracle builds fan out by the processes the lease hands it (`WF_THREADS`), so the lease
 	 * caps that fan-out at one compile at a time. The lint
-	 * is bounded from its grant by `PHASE_TIMEOUT_MS`: the driver's default bound for a leased job sits at what an honest whole lint takes.
+	 * is bounded from its grant by `limitMs`: the driver's default bound for a leased job sits at what an honest whole lint takes.
 	 */
-	public static function lintLeased(mode: LeaseMode, command: Command, label: String): Command {
-		return Lease.take(mode, command.timeout(PHASE_TIMEOUT_MS), LINT_ASK, label);
+	public static function lintLeased(mode: LeaseMode, command: Command, label: String, limitMs: Int = PhaseEnd.TIMEOUT_MS): Command {
+		return Lease.take(mode, command.timeout(limitMs), LINT_ASK, label);
 	}
 
 	/** What `launch` left in `dir` for `sha`: the script copy always, the log unless `keepLog`. */
@@ -385,9 +390,12 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	 * the snapshot either way, so the next landing compares with what the tree really holds.
 	 */
 	public static function wholeLint(
-		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled, ?note: String -> Void
+		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled, ?note: String -> Void, ?limitMs: Int
 	): Outcome {
 		final heap: String = fileOf(cache, sha, HEAP);
+		final limit: Int = limitMs ?? PhaseEnd.lintLimit(cache);
+		final say: String -> Void = note ?? Sys.println;
+		say('post-land: the whole lint has ${limit / MS_PER_SECOND} s from its grant');
 		final began: Float = Sys.time();
 		final lint: Result = lintLeased(
 			mode,
@@ -395,14 +403,19 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 				LintHeap.spawn(GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS))), tree, heap
 			)
 				.under(['sh', '-c', LINT_START, 'sh']),
-			'post-land-lint $sha'
+			'post-land-lint $sha', limit
 		).run();
 		final peak: Null<Float> = LintHeap.peakIn(heap);
 		final wallMs: Float = (Sys.time() - began) * MS_PER_SECOND;
 		final own: Null<Result> = afterStart(lint);
 		if (own == null) return NotRun('the whole lint of $sha never started: ${LintHeap.endOf(lint)}');
-		if (!lint.out.trim().startsWith('['))
-			return Failed('the whole lint of $sha printed no report (${LintHeap.endOf(lint)}): ${own.firstError()}');
+		final ended: Outcome = PhaseEnd.verdict(
+			lint, 'the whole lint of $sha',
+			() ->
+				lint.out.trim().startsWith('[')
+					? Passed : Failed('the whole lint of $sha printed no report (${LintHeap.endOf(lint)}): ${own.firstError()}')
+		);
+		if (!ended.match(Passed)) return ended;
 		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-anyparse.json']);
 		final truth: String = '$snapshot.truth';
 		File.saveContent(truth, lint.out);
@@ -411,7 +424,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		FileSystem.rename(truth, snapshot);
 		final overBudget: Null<String> = heapVerdict(
 			{ tree: tree, sha: sha, wallMs: wallMs },
-			cache, peak, LandProbeFold.filing(LessonsFile.queueCli(), Path.join([repo, LandSweep.QUEUE])), note ?? Sys.println
+			cache, peak, LandProbeFold.filing(LessonsFile.queueCli(), Path.join([repo, LandSweep.QUEUE])), say
 		);
 		return if (refusal != null)
 			Failed(refusal)
@@ -439,7 +452,9 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		Sys.println(text);
 		final held: Null<Int> = hxcppGrantOf(text);
 		if (mode.match(Own(_, _)) && held != null) granted(held);
-		return built.ok ? Passed : Failed('the hxcpp build failed: ${built.firstError()}');
+		return PhaseEnd.verdict(
+			built, 'the hxcpp build', () -> built.ok ? Passed : Failed('the hxcpp build failed: ${built.firstError()}')
+		);
 	}
 
 	/**
@@ -452,7 +467,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		final build: Command = Command.of(['sh', '-c', script, 'sh'])
 			.at(tree)
 			.env('HXCPP_COMPILE_CACHE', Path.join([cache, HXCPP_CACHE]))
-			.timeout(PHASE_TIMEOUT_MS);
+			.timeout(PhaseEnd.TIMEOUT_MS);
 		return Lease.take(mode, build, { min: Lease.HEAVY_MIN, max: Shard.DEFAULT_SHARDS, priority: 0 }, 'post-land-hxcpp');
 	}
 
@@ -507,6 +522,41 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		}
 		note('lint-heap: the whole lint ${LintHeap.line(peak, reading.budgetMiB)}');
 		return LintHeapLedger.under(cache).judge(reading, sink, note);
+	}
+
+	/**
+	 * The whole suite of `tree` as `dev shard`, behind a lease of its own that it sizes its shards by (`WF_THREADS`). A green run
+	 * leaves its time on that many threads in the lease history of its label, which is what the next lease asks the pool with.
+	 */
+	public static function shardRun(
+		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode, granted: Int -> Void
+	): Outcome {
+		final history: LeaseHistory = LeaseHistory.under(cache);
+		final label: String = 'post-land-shard $sha';
+		final shard: Command = cmd('node bin/dev.js shard')
+			.at(tree)
+			.env('APQ_BIN', Path.join([tree, 'bin/apq.js']))
+			.timeout(SHARD_TIMEOUT_MS);
+		final ran: Result = leased(mode, shard, label, history).run();
+		final text: String = ran.out + ran.err;
+		Sys.println(text);
+		final counts: Null<Array<Int>> = countsOf(text);
+		if (counts != null)
+			File.saveContent(Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-suite.txt']), '${counts[0]} ${counts[1]}\n');
+		final span: Null<ShardSpan> = spanOf(text);
+		if (span != null && mode.match(Own(_, _))) {
+			granted(span.shards);
+			if (ran.ok) history.record(LeaseHistory.keyOf(label), span.shards, span.ms);
+		}
+		return PhaseEnd.verdict(
+			ran, 'the whole suite of $sha', () -> if (ran.ok) {
+				Passed;
+			} else {
+				// `dev shard` prints its verdict last, once it has printed its totals
+				final said: Null<String> = counts == null ? null : ran.lines().pop();
+				Failed(said ?? ran.firstError());
+			}
+		);
 	}
 
 	private static inline function recordOf(cache: String, sha: String, state: String = RED): String {
@@ -576,7 +626,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 			case _:
 		}
 		final ran: Outcome = timed(cache, SHARD_ROW, granted -> shardRun(repo, sha, cache, tree, mode, granted));
-		if (ran.match(Failed(_))) return ran;
+		if (!ran.match(Passed)) return ran;
 		final linted: Outcome = timed(cache, LINT_ROW, granted -> {
 			final held: Null<Int> = Lease.threadsOf(mode, LINT_ASK);
 			if (held != null) granted(held);
@@ -587,33 +637,6 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 			Land.mergedPaths(tree), () -> timed(cache, HXCPP_ROW, granted -> hxcppBuild(tree, cache, mode, granted))
 		);
 		return runVerdict(linted, compiled);
-	}
-
-	/**
-	 * The whole suite of `tree` as `dev shard`, behind a lease of its own that it sizes its shards by (`WF_THREADS`). A green run
-	 * leaves its time on that many threads in the lease history of its label, which is what the next lease asks the pool with.
-	 */
-	private static function shardRun(
-		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode, granted: Int -> Void
-	): Outcome {
-		final history: LeaseHistory = LeaseHistory.under(cache);
-		final label: String = 'post-land-shard $sha';
-		final shard: Command = cmd('node bin/dev.js shard')
-			.at(tree)
-			.env('APQ_BIN', Path.join([tree, 'bin/apq.js']))
-			.timeout(SHARD_TIMEOUT_MS);
-		final ran: Result = leased(mode, shard, label, history).run();
-		final text: String = ran.out + ran.err;
-		Sys.println(text);
-		final counts: Null<Array<Int>> = countsOf(text);
-		if (counts != null)
-			File.saveContent(Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-suite.txt']), '${counts[0]} ${counts[1]}\n');
-		final span: Null<ShardSpan> = spanOf(text);
-		if (span != null && mode.match(Own(_, _))) {
-			granted(span.shards);
-			if (ran.ok) history.record(LeaseHistory.keyOf(label), span.shards, span.ms);
-		}
-		return ran.ok ? Passed : Failed(text.split('\n').find(l -> l.startsWith('suite-shard: FAILED')) ?? ran.firstError());
 	}
 
 	private static function directory(cache: String): String {
@@ -637,6 +660,9 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 			case Failed(why):
 				Sys.println('post-land: hxcpp $sha RED — $why');
 				return 1;
+			case NotRun(why):
+				Sys.println('post-land: hxcpp $sha NOT RUN — $why');
+				return 1;
 			case Skipped(why):
 				Sys.println('post-land: hxcpp $sha skipped — $why');
 				return 0;
@@ -648,7 +674,9 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 
 	/** The hxcpp row of a run that holds a lease of its own, or whose caller does. */
 	private static function hxcppHeld(tree: String, cache: String): Outcome {
-		return hxcppRow(Land.mergedPaths(tree), () -> hxcppBuild(tree, cache, Lease.ofEnvironment(), _ -> {}));
+		return hxcppRow(
+			Land.mergedPaths(tree), () -> PhaseEnd.twice(hxcppBuild.bind(tree, cache, Lease.ofEnvironment(), _ -> {}), Sys.println)
+		);
 	}
 
 	/**

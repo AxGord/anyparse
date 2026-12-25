@@ -319,6 +319,14 @@
 			"note": "a short program under the meter loses the bound it would have had in this process, so a wedged git is never killed"
 		},
 		{
+			"name": "M-CPUMETER-SIGNAL-LOST",
+			"type": "devkit.CpuMeter",
+			"method": "wrap",
+			"find": "file, 'sh', '-c', KEEP_SIGNAL, 'sh', cmd",
+			"replace": "file, cmd",
+			"note": "time(1) runs the program itself and answers a program SIGKILL ended with a failure status of its own, so a phase killed from outside is red and refuses every later land"
+		},
+		{
 			"name": "M-COMMAND-RUNS-METERED",
 			"type": "devkit.Command",
 			"method": "one",
@@ -577,6 +585,22 @@
 			"find": "failure == '' && (status == null || status == KILLED_STATUS)",
 			"replace": "false",
 			"note": "a process the kernel killed reads as one that printed nothing, and its row quotes what it left running"
+		},
+		{
+			"name": "M-PHASE-SIGNAL-STATUS-IS-JUDGED",
+			"type": "devkit.Result",
+			"method": "get_cut",
+			"find": "ended == null || OUTSIDE_SIGNALS.contains(ended - SIGNALLED)",
+			"replace": "ended == null",
+			"note": "a phase killed from outside behind its lease wrapper, which answers with an exit status, is red"
+		},
+		{
+			"name": "M-PHASE-CRASH-IS-NO-VERDICT",
+			"type": "devkit.Result",
+			"method": "get_cut",
+			"find": "OUTSIDE_SIGNALS.contains(ended - SIGNALLED)",
+			"replace": "ended > SIGNALLED",
+			"note": "an engine that crashed by a signal of its own reads as a phase that was not run"
 		},
 		{
 			"name": "M-BRANCHES-KILLED-UNNAMED",

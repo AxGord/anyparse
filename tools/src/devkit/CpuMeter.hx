@@ -18,6 +18,12 @@ typedef CpuStamp = { var used: Float; var lost: Int; }
  */
 @:nullSafety(Strict) final class CpuMeter {
 
+	/**
+	 * The shell text that runs its arguments and outlives them: time(1) answers a program SIGKILL ended with a failure status of
+	 * its own, while a shell between the two turns the signal into its exit status, which time(1) passes on (`Result.cut`).
+	 */
+	private static final KEEP_SIGNAL: String = '"$$@"; exit $$?';
+
 	/** The meter the running tool has begun, which `wrap` and `reading` answer for; null outside a metered run. */
 	private static var _active: Null<CpuMeter> = null;
 
@@ -109,7 +115,7 @@ typedef CpuStamp = { var used: Float; var lost: Int; }
 		if (cmd == Branches.TIME || job.args.contains(Branches.TIME)) return job;
 		final bound: Int = ProcessSpawn.boundOf(job);
 		final file: String = meter.usageFile();
-		final prefix: Array<String> = ['-l', '-o', file, cmd];
+		final prefix: Array<String> = ['-l', '-o', file, 'sh', '-c', KEEP_SIGNAL, 'sh', cmd];
 		job.args = prefix.concat(job.args);
 		job.cmd = program;
 		if (bound > 0 && (job.timeout ?? 0) <= 0) job.timeout = bound;

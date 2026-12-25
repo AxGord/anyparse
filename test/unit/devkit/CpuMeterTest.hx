@@ -43,7 +43,8 @@ import sys.io.File;
 			final job: SpawnJob = CpuMeter.wrap({ cmd: 'tool', args: ['one', 'two'] });
 			CpuMeter.end();
 			Assert.equals(TIME, job.cmd);
-			Assert.same(['-l', '-o', usageOf(job), 'tool', 'one', 'two'], job.args);
+			Assert.same(['-l', '-o', usageOf(job)], job.args.slice(0, 3));
+			Assert.same(['tool', 'one', 'two'], job.args.slice(-3));
 		});
 	}
 

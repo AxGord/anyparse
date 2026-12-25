@@ -188,7 +188,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * group still runs held them — the driver names it (`orphan held output: <pid> <command>` appended to the job's stderr),
 	 * kills the group, and answers; a holder outside the group costs one more second and is named so. A `reap`
 	 * job names and kills what its group still runs at its exit (`orphan left running: …`), listing the
-	 * processes only when a signal 0 to the group says one is left. A job with `idle` is killed once neither its
+	 * processes only when a signal 0 to the group says one is left. A job the driver KILLS answers once its whole group is
+	 * gone: what outlives the leader keeps the grace it needs to pass the signal on (a lease wrapper runs its command in a
+	 * group of its own, which no signal to this one reaches), then is named and killed. A job with `idle` is killed once neither its
 	 * streams nor the file `progress` names moved for that long, and answers a `failure` quoting
 	 * that file; with `awaitProgress` the silence counts only from the first change of that file. A change
 	 * is read against the file as it stood before the spawn, since a job may write it at once. A `leased` job's
@@ -218,7 +220,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ "function kill(c) { if (c.tethered && !group) { c.stdin.destroy(); return; } signal(c, 'SIGTERM');"
 		+ ' if (c.reaper) return; reaping++; const until = Date.now() + GRACE;'
 		+ ' c.reaper = setInterval(() => { const left = grouped(c); if (left && Date.now() < until) return;'
-		+ " if (left) signal(c, 'SIGKILL'); clearInterval(c.reaper); reaping--; settle(); }, 100); }"
+		+ " if (left) { if (c.held) reap(c, 'orphan left running'); signal(c, 'SIGKILL'); }"
+		+ ' clearInterval(c.reaper); c.reaped = true; reaping--; for (const f of c.held || []) f(); settle(); }, 100); }'
+		+ 'function afterKill(c, f) { if (c.reaper && !c.reaped && grouped(c)) (c.held = c.held || []).push(f); else f(); }'
 		+ 'function settle() { if (dying && running === 0 && reaping === 0) process.exit(1); }'
 		+ 'function killAll() { for (const c of kids) if (c) kill(c); }'
 		+ 'function die() { if (dying) return; dying = true; clearInterval(pulse); next = jobs.length; killAll(); drop(); settle();'
@@ -315,7 +319,8 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ " failure: c.cancelled ? 'cancelled — an earlier job failed' : c.timedOut ? what + ' timed out after ' + bound + ' ms'"
 		+ " : c.stalled ? what + ' made ' + c.stalled : over ? what + ' out-wrote its ' + max + ' byte output buffer' : '',"
 		+ ' overflowed: over, cancelled: c.cancelled === true }); };'
-		+ " c.on('close', code => answer(code)); c.on('exit', () => lingering(i, c, j.reap === true, answer)); }"
+		+ " c.on('close', code => afterKill(c, () => answer(code)));"
+		+ " c.on('exit', () => afterKill(c, () => lingering(i, c, j.reap === true, answer))); }"
 		+ ' if (!dying && done === jobs.length) flush(); }'
 		+ "if (jobs.length === 0) emit('{\"runs\":[]}'); else start();";
 

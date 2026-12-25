@@ -132,6 +132,14 @@ typedef LintRun = { final tree: String; final sha: String; final wallMs: Float; 
 		return over;
 	}
 
+	/**
+	 * The usual wall of the lints of `source`, the median of the latest records, 0 when there is none. A wall counts the wait for
+	 * the lint's lease, so a few runs queued for long must not move the answer.
+	 */
+	public function usualWallMs(source: String): Float {
+		return SliceStats.median([ for (entry in records()) if (entry.source == source) entry.wallMs ].slice(-SHOWN));
+	}
+
 	/** The ledger under the cache directory `cache`. */
 	public static inline function under(cache: String): LintHeapLedger {
 		return new LintHeapLedger(Path.join([cache, FILE]));

@@ -14,6 +14,12 @@ using Lambda;
 	/** The status a shell gives for a child that SIGKILL ended. */
 	private static inline final KILLED_STATUS: Int = 137;
 
+	/** What a shell adds to the number of the signal that ended a command to make its exit status. */
+	private static inline final SIGNALLED: Int = 128;
+
+	/** The signals that end a run from outside: hang-up, interrupt, kill, terminate. A program that crashes raises another one. */
+	private static final OUTSIDE_SIGNALS: Array<Int> = [1, 2, 9, 15];
+
 	/** Whether the command ran and exited 0. */
 	public var ok(get, never): Bool;
 
@@ -22,6 +28,12 @@ using Lambda;
 	 * status and the run knows no failure of its own, or a shell passed on the status of a killed child.
 	 */
 	public var killed(get, never): Bool;
+
+	/**
+	 * Whether the command did not end by itself: it gave no status (our own time limit, a signal), or a shell passed on the status
+	 * of a child that one of `OUTSIDE_SIGNALS` ended. Wider than `killed`, which speaks of a kill this run did not make.
+	 */
+	public var cut(get, never): Bool;
 
 	/** The command as `Command.toString` shows it, for messages. */
 	public final command: String;
@@ -41,6 +53,11 @@ using Lambda;
 
 	private inline function get_ok(): Bool {
 		return status == 0;
+	}
+
+	private function get_cut(): Bool {
+		final ended: Null<Int> = status;
+		return ended == null || OUTSIDE_SIGNALS.contains(ended - SIGNALLED);
 	}
 
 	private inline function get_killed(): Bool {

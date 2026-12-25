@@ -3342,7 +3342,7 @@
 			"name": "M-POSTLAND-LINT-UNBOUNDED-BY-DEFAULT",
 			"type": "dev.PostLand",
 			"method": "lintLeased",
-			"find": "command.timeout(PHASE_TIMEOUT_MS)",
+			"find": "command.timeout(limitMs)",
 			"replace": "command",
 			"note": "the whole lint names no limit, so a leased job falls back to the driver default of ten minutes from its grant, which an honest whole lint under load reaches"
 		},
@@ -3366,9 +3366,9 @@
 			"name": "M-POSTLAND-SETTLE-NOT-RUN",
 			"type": "dev.PostLand",
 			"method": "settle",
-			"find": "if (!unrun) remove(recordOf(cache, sha, RUNNING));",
-			"replace": "remove(recordOf(cache, sha, RUNNING));",
-			"note": "a run whose lint never started drops its running record, so no later land runs it again and nothing shows it was never judged"
+			"find": "File.saveContent(recordOf(cache, sha, RUNNING), '$why — ${fileOf(cache, sha, LOG)}\\n');",
+			"replace": "{}",
+			"note": "a run whose phase was not run drops its running record, so no later land runs it again and nothing shows it was never judged"
 		},
 		{
 			"name": "M-POSTLAND-RUN-VERDICT",
@@ -7608,6 +7608,124 @@
 			"find": "MachineMemory.bound() == null ? OLD_SPACE_MIB : BOUNDED_OLD_SPACE_MIB",
 			"replace": "OLD_SPACE_MIB",
 			"note": "a lint's collector may put collections off past what the machine's memory holds"
+		},
+		{
+			"name": "M-PHASE-CUT-IS-JUDGED",
+			"type": "dev.PhaseEnd",
+			"method": "verdict",
+			"find": "run.cut && !LintHeap.diedOnHeap(run.err)",
+			"replace": "false",
+			"note": "a phase cut at our own time limit or by a signal from outside is judged by what it had printed, so a healthy tree on a loaded machine gets a red record that refuses every later land"
+		},
+		{
+			"name": "M-PHASE-HEAP-DEATH-IS-NO-VERDICT",
+			"type": "dev.PhaseEnd",
+			"method": "verdict",
+			"find": "run.cut && !LintHeap.diedOnHeap(run.err)",
+			"replace": "run.cut",
+			"note": "an engine that died on its heap limit reads as a phase that was not run, so a real regression refuses nothing"
+		},
+		{
+			"name": "M-PHASE-NEVER-TWICE",
+			"type": "dev.PhaseEnd",
+			"method": "twice",
+			"force": "phase()",
+			"note": "a phase that was not run is left at that, so the whole lint of the landed commit stays unchecked after one unlucky lease"
+		},
+		{
+			"name": "M-PHASE-LINT-LIMIT-FIXED",
+			"type": "dev.PhaseEnd",
+			"method": "lintLimit",
+			"force": "TIMEOUT_MS",
+			"note": "the limit of the whole lint does not follow what the lint takes, so it cuts healthy lints once they grow or the machine is loaded"
+		},
+		{
+			"name": "M-PHASE-LINT-LIMIT-NO-FLOOR",
+			"type": "dev.PhaseEnd",
+			"method": "lintLimit",
+			"find": "Math.max(TIMEOUT_MS, LINT_MARGIN * usual)",
+			"replace": "LINT_MARGIN * usual",
+			"note": "with no recorded lint the whole lint gets no limit of its own, and with short ones a limit a loaded machine overruns"
+		},
+		{
+			"name": "M-LINT-HEAP-USUAL-WALL-ANY-SOURCE",
+			"type": "dev.LintHeapLedger",
+			"method": "usualWallMs",
+			"find": "if (entry.source == source) entry.wallMs",
+			"replace": "entry.wallMs",
+			"note": "the usual wall of the whole lint is read off the scoped lints of the batteries too, which end far sooner"
+		},
+		{
+			"name": "M-POSTLAND-LINT-LIMIT-IGNORES-LEDGER",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "limitMs ?? PhaseEnd.lintLimit(cache)",
+			"replace": "limitMs ?? PhaseEnd.TIMEOUT_MS",
+			"note": "the whole lint of a landed commit runs under the fixed limit whatever the ledger says a healthy one takes"
+		},
+		{
+			"name": "M-POSTLAND-PHASE-NOT-RETRIED",
+			"type": "dev.PostLand",
+			"method": "timed",
+			"find": "PhaseEnd.twice(DetachedRow.record.bind(cache, DIRECTORY, name, body), Sys.println)",
+			"replace": "DetachedRow.record(cache, DIRECTORY, name, body)",
+			"note": "a phase cut before its verdict is not run again, so main stays without its whole lint until the next land"
+		},
+		{
+			"name": "M-POSTLAND-LOST-WITHOUT-REASON",
+			"type": "dev.PostLand",
+			"method": "statusLines",
+			"find": "(${File.getContent(recordOf(cache, sha, RUNNING)).trim()})",
+			"replace": "",
+			"note": "post-land status names a commit without a verdict and not what ended its phase"
+		},
+		{
+			"name": "M-POSTLAND-GREEN-SUITE-IS-RED",
+			"type": "dev.PostLand",
+			"method": "shardRun",
+			"find": "if (ran.ok) {",
+			"replace": "if (false) {",
+			"note": "a green whole suite is recorded red"
+		},
+		{
+			"name": "M-POSTLAND-SUITE-REASON",
+			"type": "dev.PostLand",
+			"method": "shardRun",
+			"find": "said ?? ran.firstError()",
+			"replace": "ran.firstError()",
+			"note": "a red whole suite is explained by the first line that holds the word failures, a shard row, and not by the verdict line"
+		},
+		{
+			"name": "M-POSTLAND-HXCPP-CUT-IS-RED",
+			"type": "dev.PostLand",
+			"method": "hxcppBuild",
+			"find": "built.ok ? Passed : Failed(",
+			"replace": "false ? Passed : Failed(",
+			"note": "a hxcpp build that ended well is recorded red"
+		},
+		{
+			"name": "M-POSTLAND-CUT-SUITE-GOES-ON",
+			"type": "dev.PostLand",
+			"method": "judge",
+			"find": "if (!ran.match(Passed)) return ran;",
+			"replace": "{}",
+			"note": "a run whose whole suite failed or was cut goes on to its lint, whose green verdict then stands for the commit"
+		},
+		{
+			"name": "M-POSTLAND-PROBE-CUT-IS-GREEN",
+			"type": "dev.PostLand",
+			"method": "hxcppProbe",
+			"find": "case NotRun(why):",
+			"replace": "case NotRun(why) if (why == null):",
+			"note": "the manual hxcpp probe calls a build that was cut green"
+		},
+		{
+			"name": "M-POSTLAND-SUITE-GRANT-UNPOOLED",
+			"type": "dev.PostLand",
+			"method": "shardRun",
+			"find": "span != null && mode.match(Own(_, _))",
+			"replace": "span != null",
+			"note": "a whole suite that held no lease records the shards it ran on as threads the pool granted"
 		}
 	]
 }

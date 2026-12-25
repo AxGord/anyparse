@@ -88,7 +88,7 @@
 			"type": "anyparse.proc.ProcessSpawn",
 			"method": "PARALLEL_DRIVER",
 			"kind": "FinalMember",
-			"find": "if (left) signal(c, 'SIGKILL'); ",
+			"find": "if (c.held) reap(c, 'orphan left running'); signal(c, 'SIGKILL');",
 			"replace": "",
 			"note": "a job group that ignores the SIGTERM is never SIGKILLed after the grace, so a stubborn tool keeps running until the driver's last-resort exit or forever"
 		},
@@ -475,6 +475,24 @@
 			"find": "if (ending.trim() != '') ending.trim()",
 			"replace": "ending.trim()",
 			"note": "a blank PATHEXT, or one ending in a separator, runs a file with no ending, which Windows does not"
+		},
+		{
+			"name": "M-DRIVER-REAPS-BEFORE-ITS-GRACE",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "if (c.reaper && !c.reaped && grouped(c)) (c.held = c.held || []).push(f); else f();",
+			"replace": "f();",
+			"note": "a job cut at its timeout whose leader dies at once has the rest of its group SIGKILLed on the spot, so a lease wrapper never passes the signal on and the command it leased runs on, holding its memory, with no lease"
+		},
+		{
+			"name": "M-DRIVER-GRACE-END-UNNAMED",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "if (c.held) reap(c, 'orphan left running');",
+			"replace": "",
+			"note": "a process that sat out the grace of a cut job is killed without a word, so the run does not say what ignored its signal"
 		}
 	]
 }
