@@ -4123,15 +4123,14 @@ using Lambda;
 
 	@:pin('control')
 	@:killer('M-TOUCH-TYPED-VALUE')
-	@:killer('M-TOUCH-TYPED-UNTRUE')
 	public function testAMethodClosureOfTheMemberEscapesUnderTheTruth(): Void {
-		// `items.push` read as a value holds `items` for whoever calls it later: the facts use the read as a value, where the
-		// syntax sees a harmless field read. With no list of builds the syntax answers, as it did
+		// `items.push` read as a value holds `items` for whoever calls it later: the facts use the read as a value, and with no
+		// list of builds the syntax names the method of the array nobody calls there
 		final main: String = LOOP_HEAD
 			+ '\tstatic function main() {\n\t\tfor (i in 0...items.length) { /*<*/ calm(); /*>*/ }\n\t\tkeep();\n\t}\n'
 			+ '\tstatic function calm():Void {}\n\tstatic function keep():Void {\n\t\tvar p = items.push;\n\t\tp(1);\n\t}\n}\n';
 		assertMatch(truthAsk(['Main.hx' => growing(main)]), sharedValue);
-		assertMatch(ask(['Main.hx' => growing(main)]), r -> r.match(Proven));
+		assertMatch(ask(['Main.hx' => growing(main)]), sharedValue);
 	}
 
 	@:pin('control')
@@ -4483,6 +4482,7 @@ using Lambda;
 	@:pin('control')
 	@:killer('M-TOUCH-TYPED-FRESH')
 	@:killer('M-TOUCH-TYPED-SYNTAX-TOO')
+	@:killer('M-TOUCH-TYPED-UNTRUE')
 	public function testAWriteTheCompilerSeesStoringOnlyFreshValuesLetsNothingEscape(): Void {
 		// every value `reset` stores is built right there, which the syntax cannot see through the conditional
 		final main: String = '$LOOP_HEAD\tstatic function main() {\n\t\tfor (i in 0...items.length) { /*<*/ calm(); /*>*/ }\n'
@@ -5872,6 +5872,46 @@ using Lambda;
 	public function teardownClass(): Void {
 		final counts: Null<String> = FixtureCacheRun.release();
 		if (counts != null) Sys.println('fixture cache: $counts');
+	}
+
+	public function testAReturnedCallIsFollowedByTheTruthAndNeverPastAMarkerItDoesNotKnow(): Void {
+		// the classpath is not known to be whole, and no further builds are left to ask: the listed builds' own facts say `made`
+		// is overridden nowhere. A marker no reader names may stand for code no text holds, so `made` answers for nothing then
+		final main: String = '$LOOP_HEAD\tstatic function main() {\n\t\ttrace(pair().length);\n\t}\n\n\tstatic function made():Array<Int> {'
+			+ '\n\t\treturn [1];\n\t}\n\n\tstatic function pair():Array<Int> {\n\t\treturn made();\n\t}\n}\n';
+		function fresh(name: String): Bool {
+			return withReach(['Main.hx' => main], null, true, false, null, null, null, true, (reach, dir) -> {
+				final from: Int = main.indexOf('function $name');
+				reach.freshReturns(Path.join([dir, 'Main.hx']), new Span(from, main.indexOf('}', from) + 1)) != null;
+			});
+		}
+		Assert.isTrue(fresh('made'));
+		Assert.isTrue(fresh('pair'));
+		Assert.isFalse(rewritten(marking('Main.made'), fresh.bind('made')));
+	}
+
+	public function testAQuestionThatReadSyntaxLeavesTheNextOneToItsFacts(): Void {
+		// `other` carries a marker no reader names, so it is read by its syntax, where a conversion may run anywhere: that of
+		// `Loud`, which changes `items`, is in play for a question entering `other` and for no question after it
+		final main: String = '$LOOP_HEAD\tstatic function main() {\n\t\tvar l:Loud = 1;\n'
+			+ '\t\tfor (i in 0...items.length) { /*<*/ calm(); /*>*/ }\n\t\touter();\n\t}\n\n\tstatic function calm():Void '
+			+ '{}\n\n\tstatic function outer():Void {\n\t\tother();\n\t}\n\n\tstatic function other():Void {}\n}\nabstract '
+			+ 'Loud(Int) {\n\t@:from static function of(i:Int):Loud {\n\t\tMain.items.push(i);\n\t\treturn cast i;\n\t}\n}\n';
+		final items: MemberRef = { owner: 'Main', name: 'items' };
+		rewritten(
+			marking('Main.other'), () -> withReach(['Main.hx' => main], null, true, false, null, null, null, true, (reach, dir) -> {
+				final file: String = Path.join([dir, 'Main.hx']);
+				final calm: Span = regionOf(main);
+				final from: Int = main.indexOf('other();');
+				final other: ReachEntry = Region(file, new Span(from, from + 8));
+				assertMatch(reach.mayReach(Region(file, calm), items, Mutate), r -> r.match(Proven));
+				Assert.isTrue(reach.freshOnlyReads(file, calm).match(Confined(_)));
+				assertMatch(reach.mayReach(other, items, Mutate), r -> !r.match(Proven));
+				assertMatch(reach.mayReach(Region(file, calm), items, Mutate), r -> r.match(Proven));
+				assertMatch(reach.mayReach(other, items, Mutate), r -> !r.match(Proven));
+				Assert.isTrue(reach.freshOnlyReads(file, calm).match(Confined(_)));
+			})
+		);
 	}
 
 }

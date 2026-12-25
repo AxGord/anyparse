@@ -174,13 +174,8 @@ typedef BinderChoice = { var name: Null<String>; var refusal: Null<String>; }
 	public static function gateFor(
 		plugin: GrammarPlugin, file: String, source: String, violations: Array<Violation>, rule: String
 	): ReachGate {
-		var reach: Null<MemberReach> = null;
 		return {
-			reachOf: () -> {
-				final built: MemberReach = reach ?? MemberReach.forRun(plugin, file, source);
-				reach = built;
-				built;
-			},
+			reachOf: MemberReach.onDemand(plugin, file, source),
 			file: file,
 			violations: violations,
 			rule: rule

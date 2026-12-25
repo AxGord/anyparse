@@ -619,6 +619,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 				ARRAY_TYPE => ['copy', 'concat', 'map', 'filter', 'slice'],
 				'String' => ['split']
 			],
+			freshReturningStatics: ['haxe.Json' => ['parse']],
 			modelledKinds: [
 				'Abstract',
 				'AbstractClassDecl',

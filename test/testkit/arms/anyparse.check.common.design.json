@@ -1875,8 +1875,8 @@
 			"name": "M-PROA-NO-IMPORT",
 			"type": "anyparse.check.common.design.PreferReadOnlyArray",
 			"method": "fixGrouped",
-			"find": "return imports == null || ordered.length == 0 ? ordered : ordered.concat(imports.edits);",
-			"replace": "return ordered;",
+			"find": "imports == null || ordered.length == 0 ? ordered : ordered.concat(imports.edits);",
+			"replace": "ordered;",
 			"note": "the short name is written with no import, so the retyped file does not compile"
 		},
 		{
@@ -3399,6 +3399,75 @@
 			"find": " && name != seams.constructorName",
 			"replace": "",
 			"note": "a constructor parameter is withheld by any outside file that builds any object, as its name is the keyword of a construction"
+		},
+		{
+			"name": "M-PROA-RETURN-CALLER-HISTORY",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "freshReturns",
+			"force": "null",
+			"note": "a return type follows its callers alone, so a function handing over a fresh array is flagged and one narrowed before never goes back"
+		},
+		{
+			"name": "M-PROA-NULL-IS-NO-ARRAY",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "freshReturns",
+			"find": "return fresh?.exists(r -> r.value.kind != seams.nullKind) == true ? fresh : null;",
+			"replace": "return fresh;",
+			"note": "a function returning null alone passes for one handing over a fresh array"
+		},
+		{
+			"name": "M-PROA-NO-WIDENING",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "widenedHeads",
+			"force": "null",
+			"note": "a read-only return type of a fresh array is left as it is"
+		},
+		{
+			"name": "M-PROA-WIDENED-LOCAL",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "widenedHeads",
+			"find": "if (!heads.exists(h -> h.from == at.from)) heads.push(at);",
+			"replace": "{}",
+			"note": "the returned local typed as the view keeps it, so the reverted return type does not compile"
+		},
+		{
+			"name": "M-PROA-WIDENED-CALL",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "returnsView",
+			"force": "false",
+			"note": "a function handing on the call of one still typed as the view is reverted without waiting for it"
+		},
+		{
+			"name": "M-PROA-WIDENED-SHADOW",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "viewHead",
+			"find": "return index != null && info != null && index.typing.bareBinding(info, name, seams.readOnly) == BareBinding.Same ? head : null;",
+			"replace": "return head;",
+			"note": "a project type sharing the view's short name is rewritten as the view"
+		},
+		{
+			"name": "M-PROA-WIDENED-GROUP",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.ReturnOwnership",
+			"method": "widenings",
+			"find": "group: firstGroup + i",
+			"replace": "group: null",
+			"note": "a bisect may keep the reverted return type without the local it returns"
+		},
+		{
+			"name": "M-PROA-WIDENED-SLOT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "judgeReturn",
+			"find": "_slots.push(ArrayFlows.returnSlot(name), FIXED + CheckScan.spanKey(ctx.file, span));",
+			"replace": "{}",
+			"note": "an array returned by a reverted function is flagged as if the return type still took the view"
+		},
+		{
+			"name": "M-PROA-WIDENED-INFERRED",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "judgeReturn",
+			"find": "slots?.contains(ArrayFlows.UNDECLARED) == true",
+			"replace": "false",
+			"note": "a return type whose call fixes an inferred element type is reverted, changing that type"
 		}
 	]
 }

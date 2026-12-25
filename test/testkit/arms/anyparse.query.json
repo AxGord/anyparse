@@ -1645,6 +1645,22 @@
 			"note": "a mutating method call (items.pop()) on the member is not a touch"
 		},
 		{
+			"name": "M-REACH-BOUND-METHOD",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "classify",
+			"find": "escape: container && !(shape.sizeFieldNames ?? []).contains(method) };",
+			"replace": "escape: false };",
+			"note": "a method of the array read as a value (on(out.push)) is not an escape, though the closure keeps the array and may change it"
+		},
+		{
+			"name": "M-REACH-ON-DEMAND-REBUILT",
+			"type": "anyparse.query.MemberReach",
+			"method": "onDemand",
+			"find": "built = built ?? forRun(plugin, file, source)",
+			"replace": "forRun(plugin, file, source)",
+			"note": "every ask of the put-off reach builds the analysis again"
+		},
+		{
 			"name": "M-REACH-SLOT-WRITE",
 			"type": "anyparse.query.MemberTouchScan",
 			"method": "classify",
@@ -19136,6 +19152,51 @@
 			"find": "files ?? read()",
 			"replace": "read()",
 			"note": "the project walk runs again for every asked name instead of once per run"
+		},
+		{
+			"name": "M-REACH-FRESH-VIEW",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "isReadOnlyView",
+			"force": "false",
+			"note": "a copy made off the read-only view of an array is not fresh"
+		},
+		{
+			"name": "M-REACH-RETURN-LEAVES",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "leavesWithCall",
+			"force": "false",
+			"note": "an early return of a local counts as a leak for the later one"
+		},
+		{
+			"name": "M-REACH-FRESH-STATIC",
+			"type": "anyparse.query.MemberReach",
+			"method": "listedFreshCall",
+			"force": "false",
+			"note": "a library function listed as returning a new object is not fresh"
+		},
+		{
+			"name": "M-REACH-FRESH-STATIC-BOUND",
+			"type": "anyparse.query.MemberReach",
+			"method": "listedFreshCall",
+			"find": "if (TypeResolver.bindingNodeFrom(root, at, tree, _shape) != null) return false;",
+			"replace": "{}",
+			"note": "a method of a local spelled like a library path passes for the library function"
+		},
+		{
+			"name": "M-REACH-FRESH-OPERANDS",
+			"type": "anyparse.query.MemberReach",
+			"method": "operandValues",
+			"find": "value.children.slice(1).flatMap(operandValues)",
+			"replace": "[value]",
+			"note": "a conditional picking between two fresh values is not fresh"
+		},
+		{
+			"name": "M-REACH-FRESH-ESCALATES",
+			"type": "anyparse.query.MemberReach",
+			"method": "freshReturns",
+			"find": "escalation(Unknown(OutOfScope('only the builds say which code a call runs')))?.freshReturns(file, span)",
+			"replace": "null",
+			"note": "the call of a project function whose overrides only the builds rule out is never fresh"
 		}
 	]
 }

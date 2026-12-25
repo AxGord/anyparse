@@ -274,6 +274,38 @@
 			"site": "Or:0",
 			"hash": "388f65d289ff1f1c130f31db9e13f61d",
 			"reason": "equivalent: the children of a typedef node are only structures and metadata, and bodyOf answers null for a metadata node (it holds no field), so a single child of another kind is refused with or without the test"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.TypeHeads",
+			"member": "headAt",
+			"operator": "drop-right-operand",
+			"site": "And:2",
+			"hash": "a7d9ac4245383329964d572572c49bb9",
+			"reason": "the grammar refuses a type path split by a space or a comment, so the source at a type node always starts with the name the node carries"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.TypeHeads",
+			"member": "typeHead",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "a46a48c2b0eabd58c777de18e5fddb92",
+			"reason": "both names head a type taking exactly one parameter: compiling code never writes either with another count"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferReadOnlyArray.TypeHeads",
+			"member": "typeHead",
+			"operator": "drop-right-operand",
+			"site": "Or:1",
+			"hash": "41fdf3da7916d9be32554f2dab296fd8",
+			"reason": "every caller hands over the type child of a declaration, which is of one of these kinds or null; the kinds left out carry no type name"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"member": "judgeReturn",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "4b82a51871668e3c57734657bcbde52b",
+			"reason": "the guard only spares the proof for a type that is neither the array nor its view: flagType and widenedHeads each find no head on such a type and report nothing"
 		}
 	]
 }

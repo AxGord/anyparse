@@ -512,8 +512,8 @@
 			"name": "M-ULB-KEYED-UNPROVED-DROPPED",
 			"type": "anyparse.check.common.loops.UnusedLoopBinder",
 			"method": "fix",
-			"find": "ValueIterationProof.keyedDecline(built, file, keyed.iterable, keyed.body, s.shape) == null;",
-			"replace": "true;",
+			"find": "ValueIterationProof.keyedDecline(reachOf(), file, keyed.iterable, keyed.body, s.shape) == null",
+			"replace": "true",
 			"note": "an unread key over a map is dropped without the reach, so a loop that removes an entry switches to the iterator that yields its stale value"
 		},
 		{

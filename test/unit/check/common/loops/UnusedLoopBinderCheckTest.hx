@@ -6,6 +6,8 @@ import anyparse.check.Severity;
 import anyparse.check.common.loops.UnusedLoopBinder;
 import anyparse.query.CanonicalEdit;
 
+using StringTools;
+
 /**
  * The `unused-loop-binder` check: a `for` binder the body never reads becomes `_`, and an unread key
  * over an `Array` / `List`, or a map the loop provably leaves unchanged, is
@@ -63,6 +65,16 @@ import anyparse.query.CanonicalEdit;
 	public function testUnreadKeyOverMapOrUnknownRenamed(): Void {
 		Assert.equals(wrap('for (_ => v in m) { m.remove(\'a\'); g(v); }'), applyFix(wrap('for (k => v in m) { m.remove(\'a\'); g(v); }')));
 		Assert.equals(wrap('for (_ => v in f()) g(v);'), applyFix(wrap('for (k => v in f()) g(v);')));
+	}
+
+	public function testAKeyTheReportDidNotProveIsRenamedThoughTheFixNowCould(): Void {
+		// the iterable got its `List` type after the report: the finding still promises the rename
+		final src: String = wrap('for (k => v in l) g(v);');
+		final found: Array<Violation> = violations(src.replace('List', 'Pile'));
+		Assert.equals(1, found.length);
+		final edits: Array<FixEdit> = CheckFixture.fixOf(rule(), src, found);
+		Assert.equals(wrap('for (_ => v in l) g(v);'), CanonicalEdit.applyEdits(src, edits));
+		Assert.equals(wrap('for (v in l) g(v);'), applyFix(src));
 	}
 
 	/**

@@ -8,15 +8,19 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.LintConfig;
 import anyparse.check.scan.CheckScan;
+import anyparse.query.IndexScope;
 import anyparse.query.MemberKinds;
+import anyparse.query.MemberReach;
 import anyparse.query.ParseGate;
 import anyparse.query.ReachLiveness;
+import anyparse.query.SourceText;
 import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
 import anyparse.query.TypeSyntax;
+import anyparse.query.TypingService.BareBinding;
 
 using StringTools;
 using anyparse.util.Groups;
@@ -25,6 +29,7 @@ using anyparse.util.Groups;
 private typedef Seams = {
 	final arrayNames: Array<String>;
 	final readOnly: String;
+	final readOnlyNames: Array<String>;
 	final mutators: Array<String>;
 	final classKinds: Array<String>;
 	final finalClassKind: Null<String>;
@@ -66,6 +71,7 @@ private typedef Seams = {
 	final returnKinds: Array<String>;
 	final typedCastKinds: Array<String>;
 	final arrayLiteralKind: Null<String>;
+	final nullKind: Null<String>;
 	final mapEntryKind: Null<String>;
 	final objectFieldKind: Null<String>;
 	final noBodyKind: Null<String>;
@@ -96,19 +102,25 @@ private typedef Mutations = {
 /** What the whole run says of a name: an array it changes, a member a sibling declaration must match, code no build compiles. */
 private typedef RunFacts = { final mutated: Mutations; final contracts: Map<String, Bool>; final unverified: Map<String, Bool>; }
 
-/** One file of the run as the walk of its declarations reads it. */
+/**
+ * One file of the run as the walk of its declarations reads it: `reach` proves what its functions hand out, `symbols`
+ * resolves the names it writes, each built when a return type first asks.
+ */
 private typedef FileCtx = {
 	final file: String;
 	final source: String;
 	final closedWorld: Bool;
 	final facts: RunFacts;
+	final reach: () -> MemberReach;
+	final symbols: () -> Null<SymbolIndex>;
 }
 
 /**
- * The array head a flagged declaration's type is written with, and
- * whether the declaration RECEIVES a value (a parameter, a return type).
+ * The heads a finding rewrites — the array type's name in a flagged declaration, or, when it `widens`, the read-only
+ * type's in a return type and in every local it returns — and whether the declaration RECEIVES a value (a parameter, a
+ * return type).
  */
-private typedef Plan = { final head: Span; final sink: Bool; }
+private typedef Plan = { final heads: Array<Span>; final sink: Bool; final widens: Bool; }
 
 /** A parameter of a function type that is the array type: its position, its name when written, its type's span and its head. */
 private typedef CallbackParam = {
@@ -366,6 +378,101 @@ private typedef CallbackParam = {
 
 }
 
+/** The one answer to "which type name heads this written type, and where", for the array type and its read-only view. */
+@:nullSafety(Strict) private final class TypeHeads {
+
+	/** The span of `node`'s name where its source starts with it and the name is one of `names`. */
+	public static function headAt(node: QueryNode, names: Array<String>, source: String): Null<Span> {
+		final name: Null<String> = node.name;
+		final span: Null<Span> = node.span;
+		return name != null && span != null && (names.contains(name) && source.substr(span.from, name.length) == name)
+			? new Span(span.from, span.from + name.length) : null;
+	}
+
+	/** The span of the name heading `type` when it is one of `names` over one element type, else null. */
+	public static function typeHead(type: Null<QueryNode>, names: Array<String>, source: String, seams: Seams): Null<Span> {
+		return type == null || !seams.typeKinds.contains(type.kind) || type.children.length != 1 ? null : headAt(type, names, source);
+	}
+
+	/** Whether `type` is the read-only array type itself, so a slot of it takes the view as it is. */
+	public static function readOnlyTyped(type: QueryNode, seams: Seams): Bool {
+		return seams.readOnlyNames.contains(type.name ?? '');
+	}
+
+}
+
+/**
+ * The one answer to "does a function hand its caller an array only the caller holds, and what does typing its return with
+ * the array type rewrite": the ownership half of `PreferReadOnlyArray`, over the proof `MemberReach.freshReturns` gives. A
+ * return that proof cannot follow counts as storage something keeps, so its function is judged by its callers alone.
+ */
+@:nullSafety(Strict) private final class ReturnOwnership {
+
+	/**
+	 * What the `return`s of `fn` hand out when nothing else holds any of it, or null when one of them hands out an array
+	 * something may keep. A function returning `null` alone hands out no array, so it is none.
+	 */
+	public static function freshReturns(fn: QueryNode, ctx: FileCtx, seams: Seams): Null<Array<FreshReturn>> {
+		final span: Null<Span> = fn.span;
+		final fresh: Null<Array<FreshReturn>> = span == null ? null : ctx.reach().freshReturns(ctx.file, span);
+		return fresh?.exists(r -> r.value.kind != seams.nullKind) == true ? fresh : null;
+	}
+
+	/**
+	 * The heads to rewrite so that a function returning `fresh` is typed with the array: its return type `type`'s and that of
+	 * each local it returns typed as the view. Null when one of them cannot be read, or when a value is a call of a function
+	 * itself typed as the view: it waits until that function goes back to the array.
+	 */
+	public static function widenedHeads(type: QueryNode, fresh: Array<FreshReturn>, ctx: FileCtx, seams: Seams): Null<Array<Span>> {
+		final own: Null<Span> = viewHead(type, ctx, seams);
+		if (own == null) return null;
+		final heads: Array<Span> = [own];
+		for (handed in fresh) {
+			final written: Null<QueryNode> = handed.local?.type;
+			if (written != null && !TypeHeads.readOnlyTyped(written, seams)) continue;
+			if (returnsView(handed.value, ctx, seams)) return null;
+			if (written == null) continue;
+			final head: Null<Span> = viewHead(written, ctx, seams);
+			if (head == null) return null;
+			final at: Span = head;
+			if (!heads.exists(h -> h.from == at.from)) heads.push(at);
+		}
+		return heads;
+	}
+
+	/**
+	 * The edits writing the array type back over every head of each of `plans` still reading as the view. The heads of one
+	 * plan share a group, numbered from `firstGroup`: a return type and the local it returns compile only together.
+	 */
+	public static function widenings(plans: Array<Plan>, source: String, seams: Seams, firstGroup: Int): Array<GroupedEdit> {
+		return [
+			for (i => plan in plans)
+				if (plan.heads.foreach(h -> seams.readOnlyNames.contains(source.substring(h.from, h.to))))
+					for (head in plan.heads) { span: head, text: seams.arrayNames[0], group: firstGroup + i }
+		];
+	}
+
+	/** The span of the read-only type's name heading `type`, where the file binds that name to it and to no type of its own. */
+	private static function viewHead(type: QueryNode, ctx: FileCtx, seams: Seams): Null<Span> {
+		final head: Null<Span> = TypeHeads.typeHead(type, seams.readOnlyNames, ctx.source, seams);
+		final name: String = type.name ?? '';
+		if (name == seams.readOnly) return head;
+		final index: Null<SymbolIndex> = ctx.symbols();
+		final info: Null<FileInfo> = index?.fileInfo(ctx.file);
+		return index != null && info != null && index.typing.bareBinding(info, name, seams.readOnly) == BareBinding.Same ? head : null;
+	}
+
+	/** Whether `value` is a call of a function written as returning the read-only type. */
+	private static function returnsView(value: QueryNode, ctx: FileCtx, seams: Seams): Bool {
+		final written: Null<String> = ctx.reach().declaredReturnOf(ctx.file, value);
+		return switch written == null ? null : seams.typeSyntax(written)?.shape {
+			case Nominal(path, _): seams.readOnlyNames.contains(path);
+			case _: false;
+		};
+	}
+
+}
+
 /**
  * The one answer to "which declarations typed with the built-in array type change nothing through it, so that they may be its
  * read-only view": a class field, a typedef field, a parameter, a return type or an annotated local of type `Array<T>` that no
@@ -373,6 +480,7 @@ private typedef CallbackParam = {
  * `haxe.ds.ReadOnlyArray<T>`. `Severity.Info`, DEFAULT OFF, a `RiskyFix`: an edit the compiler oracle rejects is reverted.
  *
  * The read-only type is a VIEW, not a copy: an `Array<T>` holder may still change it, it is no snapshot, its elements mutate.
+ * So a RETURN type follows ownership (`ReturnOwnership`): the array when every `return` hands over one nothing else holds.
  *
  * ## The syntactic pre-filter
  *
@@ -389,10 +497,9 @@ private typedef CallbackParam = {
  * overrides, is overridden by name, is abstract, or is a member of an interface of the run, since its siblings would have to
  * change with it, and every member of an interface; a property and its accessors, whose types the compiler matches. A
  * PUBLIC position — a public member of a type that is not private, any member of a class that is neither private nor final
- * (Haxe `private` is visible to subclasses, which may mutate the
- * field or override the method with an `Array<T>` parameter), a field of a typedef that is not private — has users the
- * oracle only sees when every one of them is compiled by a configured build: it is refused unless the rule's option
- * `closedWorld` is `true`.
+ * (Haxe `private` is visible to subclasses, which may mutate the field or override the method with an `Array<T>`
+ * parameter), a field of a typedef that is not private — has users the oracle only sees when a configured build compiles
+ * every one of them: it is refused unless the rule's option `closedWorld` is `true`.
  *
  * ## Order and passes
  *
@@ -480,14 +587,20 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		final group: Null<Int> = imports == null || printed == null ? null : imports.groupOf(printed.importPath);
 		final sinks: Array<GroupedEdit> = [];
 		final sources: Array<GroupedEdit> = [];
+		final widened: Array<Plan> = [];
 		for (v in violations) {
 			final at: Null<Span> = v.span;
 			final plan: Null<Plan> = at == null || v.declineReason != null ? null : _plans[CheckScan.spanKey(v.file, at)];
-			if (plan != null && seams.arrayNames.contains(source.substring(plan.head.from, plan.head.to)))
-				(plan.sink ? sinks : sources).push({ span: plan.head, text: text, group: group });
+			if (plan == null) continue;
+			if (plan.widens)
+				widened.push(plan);
+			else
+				for (head in plan.heads) if (seams.arrayNames.contains(source.substring(head.from, head.to)))
+					(plan.sink ? sinks : sources).push({ span: head, text: text, group: group });
 		}
 		final ordered: Array<GroupedEdit> = sinks.concat(sources);
-		return imports == null || ordered.length == 0 ? ordered : ordered.concat(imports.edits);
+		final narrowing: Array<GroupedEdit> = imports == null || ordered.length == 0 ? ordered : ordered.concat(imports.edits);
+		return narrowing.concat(ReturnOwnership.widenings(widened, source, seams, imports?.edits.length ?? 0));
 	}
 
 	/** Read what the whole run mutates and shares, then judge the declarations of each file against it. */
@@ -502,13 +615,16 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			declareSlots(item.tree, item.file, item.source, seams);
 			ReachLiveness.collectUnverified(item.tree, item, false, seams.conditionalKinds, live, facts.unverified);
 		}
+		final symbols: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(parsed, plugin);
 		final out: Array<Violation> = [];
 		for (item in parsed) {
 			final ctx: FileCtx = {
 				file: item.file,
 				source: item.source,
 				closedWorld: LintConfig.resolveWith(_resolveConfig, item.file).boolOption(RULE_ID, CLOSED_WORLD_KEY) == true,
-				facts: facts
+				facts: facts,
+				reach: MemberReach.onDemand(plugin, item.file, item.source),
+				symbols: symbols
 			};
 			for (decl in item.tree.children) judgeType(decl, item.tree, ctx, seams, out);
 		}
@@ -582,7 +698,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			} else if (!returned && seams.typeKinds.contains(child.kind)) {
 				returned = true;
 				if (!refused(name, results.calls, exposed, ctx) && !unseen(name, exposed, ctx))
-					flagType(child, 'return type', name, true, results.returns[name], ctx, seams, out);
+					judgeReturn(fn, child, name, results.returns[name], ctx, seams, out);
 			}
 		}
 	}
@@ -625,18 +741,56 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		at: Span, head: Span, what: String, name: String, sink: Bool, slots: Null<Array<String>>, ctx: FileCtx, seams: Seams,
 		out: Array<Violation>
 	): Void {
-		final plan: Plan = { head: head, sink: sink };
-		final key: String = CheckScan.spanKey(ctx.file, at);
-		_plans[key] = plan;
-		if (slots != null) _flows[key] = slots;
+		if (slots != null) _flows[CheckScan.spanKey(ctx.file, at)] = slots;
+		flag(
+			at, { heads: [head], sink: sink, widens: false },
+			'\'$name\' ($what): nothing mutates the array through it — declare it ${seams.readOnly}, a read-only VIEW and not '
+			+ 'a copy: whoever holds the array may still change it, it is no snapshot between threads, and its elements stay mutable',
+			ctx, out
+		);
+	}
+
+	/** Record the finding at `at` with the edit `plan` its fix makes. */
+	private function flag(at: Span, plan: Plan, message: String, ctx: FileCtx, out: Array<Violation>): Void {
+		_plans[CheckScan.spanKey(ctx.file, at)] = plan;
 		out.push({
 			file: ctx.file,
 			span: at,
 			rule: RULE_ID,
 			severity: Severity.Info,
-			message: '\'$name\' ($what): nothing mutates the array through it — declare it ${seams.readOnly}, a read-only VIEW and not '
-			+ 'a copy: whoever holds the array may still change it, it is no snapshot between threads, and its elements stay mutable'
+			message: message
 		});
+	}
+
+	/**
+	 * Judge the return type `type` of the function `fn` named `name`, whose calls hand their array to `slots`, by where the
+	 * array comes from. One handing out storage something may keep is flagged when it is the array type, like any other
+	 * declaration. One whose every `return` hands over an array nothing else holds is the caller's: the array type stays, and
+	 * the read-only type goes back to it — unless a call's array lands where its type is inferred (an array element, what a
+	 * lambda evaluates to), which may be typed by the view.
+	 */
+	private function judgeReturn(
+		fn: QueryNode, type: QueryNode, name: String, slots: Null<Array<String>>, ctx: FileCtx, seams: Seams, out: Array<Violation>
+	): Void {
+		final span: Null<Span> = type.span;
+		if (span == null || (!TypeHeads.readOnlyTyped(type, seams) && arrayHead(type, ctx.source, seams) == null)) return;
+		final fresh: Null<Array<FreshReturn>> = ReturnOwnership.freshReturns(fn, ctx, seams);
+		if (fresh == null) {
+			flagType(type, 'return type', name, true, slots, ctx, seams, out);
+			return;
+		}
+		final heads: Null<Array<Span>> = slots?.contains(ArrayFlows.UNDECLARED) == true
+			? null : ReturnOwnership.widenedHeads(type, fresh, ctx, seams);
+		if (heads == null) return;
+		final rewritten: Array<Span> = heads;
+		// the slot is an array again, so nothing typed as the view may be handed to it
+		_slots.push(ArrayFlows.returnSlot(name), FIXED + CheckScan.spanKey(ctx.file, span));
+		flag(
+			span, { heads: rewritten, sink: true, widens: true },
+			'\'$name\' (return type): every return hands over an array nothing else holds — declare it ${seams.arrayNames[0]}: '
+			+ 'the caller owns it, and ${seams.readOnly} says somebody else does',
+			ctx, out
+		);
 	}
 
 	/** Records the array-typed slots the types of `tree` declare, whether or not the rule can retype them. */
@@ -702,7 +856,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		final key: String = CheckScan.spanKey(file, span);
 		if (arrayHead(type, source, seams) != null)
 			_slots.push(slot, key);
-		else if (readOnlyTyped(type, seams))
+		else if (TypeHeads.readOnlyTyped(type, seams))
 			_slots[slot] = _slots[slot] ?? [];
 		else
 			_slots.push(slot, FIXED + key);
@@ -803,6 +957,11 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		for (child in node.children) declareLocals(child, file, source, seams);
 	}
 
+	/** The span of the array type's name heading `type`, or null when `type` is not the array type over one element type. */
+	private static inline function arrayHead(type: Null<QueryNode>, source: String, seams: Seams): Null<Span> {
+		return TypeHeads.typeHead(type, seams.arrayNames, source, seams);
+	}
+
 	/**
 	 * Whether the declaration `name` must stay as written: `mutated` changes it,
 	 * conditional code no build compiles names it, or it is public in an open world.
@@ -816,23 +975,10 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		return lead.exists(m -> m.kind == seams.externKind || seams.pinningMetaNames.contains(m.name ?? ''));
 	}
 
-	/** The span of the array type's name heading `type`, or null when `type` is not the array type over one element type. */
-	private static function arrayHead(type: Null<QueryNode>, source: String, seams: Seams): Null<Span> {
-		return type == null || !seams.typeKinds.contains(type.kind) || type.children.length != 1 ? null : headAt(type, source, seams);
-	}
-
 	/** The head of a short structure field, whose type projects as a flat run of references: only `Array<E>` with a nominal `E`. */
 	private static function shortHead(field: QueryNode, source: String, seams: Seams): Null<Span> {
 		final refs: Array<QueryNode> = field.children.filter(c -> seams.typeRefKinds.contains(c.kind));
-		return refs.length == 2 ? headAt(refs[0], source, seams) : null;
-	}
-
-	/** The span of `node`'s name where its source starts with it and the name is the array type's. */
-	private static function headAt(node: QueryNode, source: String, seams: Seams): Null<Span> {
-		final name: Null<String> = node.name;
-		final span: Null<Span> = node.span;
-		return name != null && span != null && (seams.arrayNames.contains(name) && source.substr(span.from, name.length) == name)
-			? new Span(span.from, span.from + name.length) : null;
+		return refs.length == 2 ? TypeHeads.headAt(refs[0], seams.arrayNames, source) : null;
 	}
 
 	/**
@@ -884,6 +1030,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		return {
 			arrayNames: arrays,
 			readOnly: readOnly,
+			readOnlyNames: [readOnly, SourceText.lastSegment(readOnly)],
 			mutators: kindsOf(shape.execution?.mutatingArrayMethods),
 			classKinds: kindsOf(shape.classDeclKinds),
 			finalClassKind: shape.finalClassDeclKind,
@@ -925,6 +1072,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			returnKinds: MemberKinds.withSetKinds([], [shape.returnStatementKind, shape.returnExpressionKind]),
 			typedCastKinds: kindsOf(shape.typedCastKinds),
 			arrayLiteralKind: shape.arrayLiteralKind,
+			nullKind: shape.nullLiteralKind,
 			mapEntryKind: shape.mapLiteralEntryKind,
 			objectFieldKind: shape.objectFieldKind,
 			noBodyKind: shape.noBodyKind,
@@ -992,12 +1140,6 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			case _:
 		}
 		return found;
-	}
-
-	/** Whether `type` is the read-only array type itself, so a slot of it takes the view as it is. */
-	private static function readOnlyTyped(type: QueryNode, seams: Seams): Bool {
-		final name: Null<String> = type.name;
-		return name != null && (name == seams.readOnly || seams.readOnly.endsWith('.$name'));
 	}
 
 	/** The return type `fn` is written with: its first type child, the parameters' types being theirs. */

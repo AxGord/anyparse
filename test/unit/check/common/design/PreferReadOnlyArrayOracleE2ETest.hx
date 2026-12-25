@@ -87,4 +87,37 @@ class PreferReadOnlyArrayOracleE2ETest extends Test {
 		#end
 	}
 
+	@:pin('control')
+	@:killer('M-REACH-FRESH-ESCALATES')
+	@:killer('M-PROA-WIDENED-CALL')
+	public function testAFunctionHandingOnAnothersFreshArrayGoesBackAfterIt(): Void {
+		#if (sys || nodejs)
+		final main: String = 'import haxe.ds.ReadOnlyArray;\n\nfinal class Main {\n\tstatic function pair():ReadOnlyArray<Int> {\n'
+			+ '\t\treturn [1, 2];\n\t}\n\n\tstatic function chained():ReadOnlyArray<Int> {\n\t\treturn pair();\n\t}\n\n'
+			+ '\tstatic function main() {\n\t\tSys.println(chained().length);\n\t}\n}\n';
+		final dir: String = CliFixture.writeTree('proa-chained', [
+			{ name: 'Main.hx', source: main },
+			{ name: 'check.hxml', source: HXML },
+			{ name: 'apq.json', source: APQ.replace('{"compilerOracle"', '{"reachConfigurationsComplete":true,"compilerOracle"') }
+		]);
+		if (!CompilerOracle.typecheck('check.hxml', dir).match(Confirmed)) {
+			CliFixture.removeDir(dir);
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final fix: () -> String = () -> {
+			CliFixture.captureStderr(() -> Cli.run(['lint', '--fix', '--rule', 'prefer-read-only-array', dir]));
+			return File.getContent('$dir/Main.hx');
+		};
+		final first: String = fix();
+		Assert.isTrue(first.contains('pair():Array<Int>') && first.contains('chained():ReadOnlyArray<Int>'), first);
+		final second: String = fix();
+		Assert.isTrue(second.contains('pair():Array<Int>') && second.contains('chained():Array<Int>'), second);
+		Assert.same(Confirmed, CompilerOracle.typecheck('check.hxml', dir));
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 }

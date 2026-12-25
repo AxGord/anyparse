@@ -3904,6 +3904,14 @@ typedef ExecutionShape = {
 	var freshReturningMethods: Map<String, Array<String>>;
 
 	/**
+	 * Per library type, by its full path, the STATIC functions it declares as returning a NEW object (Haxe `haxe.Json` =>
+	 * `parse`): what a call of one returns, no other code holds. The counterpart of `freshReturningMethods` for a call with
+	 * no receiver value. Optional; unset lists none.
+	 */
+	@:optional
+	var freshReturningStatics: Map<String, Array<String>>;
+
+	/**
 	 * The ANNOTATION name a MEMBER carries to declare an IMPLICIT CONVERSION into its
 	 * enclosing type — Haxe `@:from`, whose body is ordinary code the compiler inserts at
 	 * every seam where a value of the source type is expected as this one.

@@ -84,12 +84,7 @@ private typedef Seams = { var forStmtKind: String; var valueBinderKinds: Array<S
 				tree, source, file, plugin,
 				IndexScope.lazySymbolIndex([{ file: file, source: source }], plugin, IndexScope.resolutionIndexOf(plugin) ?? index)
 			);
-			var reach: Null<MemberReach> = null;
-			final reachOf: () -> MemberReach = () -> {
-				final built: MemberReach = reach ?? MemberReach.forRun(plugin, file, source);
-				reach = built;
-				built;
-			};
+			final reachOf: () -> MemberReach = MemberReach.onDemand(plugin, file, source);
 			final edits: Array<{ span: Span, text: String }> = [];
 			for (v in violations) {
 				final span: Null<Span> = v.span;

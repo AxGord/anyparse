@@ -196,6 +196,16 @@ typedef MemberSeams = {
 		return info;
 	}
 
+	/** The dotted path an identifier / field-access chain `node` spells, or null for any other shape. */
+	public static function dottedPathOf(node: QueryNode, shape: RefShape): Null<String> {
+		if (node.kind == shape.identKind) return node.name;
+		final head: Null<QueryNode> = node.children[0];
+		final name: Null<String> = node.name;
+		if (node.kind != shape.fieldAccessKind || head == null || name == null) return null;
+		final prefix: Null<String> = dottedPathOf(head, shape);
+		return prefix == null ? null : '$prefix.$name';
+	}
+
 	/** Whether `kind` is a metadata node — a bare `@:x` (`Meta`) or an argument-bearing `@:x(...)` (`MetaCall`). */
 	private static inline function isMetaNodeKind(kind: String): Bool {
 		return kind == 'Meta' || kind == 'MetaCall';
@@ -1158,16 +1168,6 @@ typedef MemberSeams = {
 			typeParamDefaults: [],
 			returnTypeSources: []
 		};
-	}
-
-	/** The dotted path an identifier / field-access chain `node` spells, or null for any other shape. */
-	private static function dottedPathOf(node: QueryNode, shape: RefShape): Null<String> {
-		if (node.kind == shape.identKind) return node.name;
-		final head: Null<QueryNode> = node.children[0];
-		final name: Null<String> = node.name;
-		if (node.kind != shape.fieldAccessKind || head == null || name == null) return null;
-		final prefix: Null<String> = dottedPathOf(head, shape);
-		return prefix == null ? null : '$prefix.$name';
 	}
 
 	/**

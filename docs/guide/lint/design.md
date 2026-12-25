@@ -569,7 +569,7 @@ that reason. A class or an interface is always reported and never rewritten.
 ## `prefer-read-only-array`
 
 A declaration of type `Array<T>` that nothing mutates through, retyped `haxe.ds.ReadOnlyArray<T>`: a class field (instance or
-static), a typedef field, a function parameter, a return type or an annotated local. `Info`, DEFAULT OFF, a risky fix: with
+static), a typedef field, a function parameter, a return type (of a function handing out storage something keeps, below) or an annotated local. `Info`, DEFAULT OFF, a risky fix: with
 a `compilerOracle` each edit is typechecked and one the compiler rejects (a mutation the scan missed, a pass into an
 `Array<T>` parameter, a unification with an `Array<T>` declaration) is reverted while the file's others stay; with none the
 rule only reports. `ReadOnlyArray` is a VIEW, not a copy: whoever holds the array as `Array<T>` may still change it, it is no
@@ -596,6 +596,23 @@ Not a candidate (the syntactic pre-filter): a declaration whose name has a mutat
 call (`Reflect.setField(o, "xs", v)`); a return type when the same is done to a call of its function (`all().push(x)`).
 Fields and return types are judged against every file of the run, by name; parameters and locals against the member function
 holding them.
+
+A RETURN type follows ownership, not only its callers. `ReadOnlyArray` there means "this storage is somebody else's", so a
+function whose EVERY `return` hands over an array nothing else holds keeps `Array<T>`, and one already typed `ReadOnlyArray<T>`
+is a finding whose fix goes back to `Array<T>`, together with a returned local typed as the view (one atomic group; the
+`ReadOnlyArray` import, when nothing uses it any more, is `unused-import`'s). No option turns this off. Fresh: an array literal
+or comprehension, `new Array()`, `copy` / `concat` / `map` / `filter` / `slice` of an array or of a `ReadOnlyArray`,
+`String.split`, `haxe.Json.parse`, and a local initialised with one of those that is not stored, passed on or captured by a
+closure before it is returned; either operand of `??` and either branch of a ternary must be fresh. Everything else is storage
+something may keep and is judged by its callers as before: a field, a parameter, an element (`byId[id] ?? []`), a `switch` or
+`if` expression, a `cast`. A call of a project function is followed only when `resolutionRoots` cover the project and the
+configured builds are declared complete (`reachConfigurationsComplete`); a function returning such a call goes back to `Array<T>`
+in the run after the one that took the called function back.
+
+```haxe
+public function pair(a:String, b:String):ReadOnlyArray<String> return [a, b];   // -> Array<String>: the caller owns it
+public function itemsOf(id:Int):ReadOnlyArray<String> return byId[id] ?? [];    // stays: the map keeps the array
+```
 
 Refused: an `extern` type or member; one carrying `@:keep` or `@:rtti`; a declaration under `#if`, and a name occurring in
 conditional code no declared build compiles (as for `prefer-final-typedef-fields`); every member of an interface, and the

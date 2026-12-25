@@ -89,8 +89,9 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	@:killer('M-PROA-IGNORE-CALL-MUTATIONS')
 	public function testAMutationOfWhatACallReturnsKeepsTheReturnType(): Void {
 		final source: String = 'package app;\n\nfinal class Holder {\n\tvar xs:Array<Int> = [];\n\n'
-			+ '\tfunction all():Array<Int>\n\t\treturn xs.copy();\n\n\tfunction f():Void {\n\t\tall().push(1);\n\t}\n}\n';
-		Assert.same(['xs'], reported([at(source)]));
+			+ '\tfunction all():Array<Int>\n\t\treturn xs;\n\n\tfunction f():Void {\n\t\tall().push(1);\n\t}\n}\n';
+		Assert.same([], reported([at(source)]));
+		Assert.same(['xs', 'all'], reported([at(source.replace('all().push(1)', 'trace(all().length)'))]));
 	}
 
 	@:pin('control')

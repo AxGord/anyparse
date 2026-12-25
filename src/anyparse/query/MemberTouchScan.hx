@@ -204,8 +204,8 @@ private typedef TouchWalk = {
 	 * The first site at which the local `name` stops being provably unshared before the region can run for the
 	 * last time, or null when it never does. The scan runs to the end of `region` — or, when a loop of `fn`
 	 * encloses it and so re-runs it, to the end of the OUTERMOST such loop: an escape later in one iteration
-	 * precedes the region in the next. A declaration that is not a local, or whose initializer is not freshly
-	 * built, escapes at once.
+	 * precedes the region in the next. What `fn` itself returns is no escape: it leaves with the call. A declaration that is
+	 * not a local, or whose initializer is not freshly built, escapes at once.
 	 */
 	public function localEscape(
 		tree: QueryNode, source: String, fn: QueryNode, declaration: QueryNode, name: String, region: Span, ?freshCall: QueryNode -> Bool,
@@ -231,7 +231,7 @@ private typedef TouchWalk = {
 			final span: Span = at;
 			if (span.from >= end) return;
 			final closure: Bool = inClosure || closures.contains(node.kind);
-			if (node.kind == shape.identKind && node.name == name && span.from > declFrom) {
+			if (node.kind == shape.identKind && node.name == name && span.from > declFrom && !leavesWithCall(parent, closure)) {
 				final verdict: Verdict = classify(node, parent, grand, lineage, index, parentIndex, Mutate, methods);
 				if (closure || verdict.escape) found = span;
 			}
@@ -726,11 +726,14 @@ private typedef TouchWalk = {
 			classify(parent, grand, null, lineage.slice(0, lineage.length - 1), parentIndex, 0, access, owns)
 		else
 			{ touch: false, escape: true };
-		if (grand == null || grand.kind != shape.callKind || parentIndex != 0) return { touch: writes(grand, parentIndex), escape: false };
 		final method: String = parent.name ?? '';
 		final reads: Bool = owns.reads.contains(method);
 		final own: Bool = reads || owns.changes.contains(method);
-		return { touch: !reads, escape: !own };
+		if (grand != null && grand.kind == shape.callKind && parentIndex == 0) return { touch: !reads, escape: !own };
+		// all a built-in container has but its size is a method, its own or an extension: read as a value, a closure that keeps
+		// the container and may change it whenever it is called
+		final container: Bool = owns.reads.length > 0;
+		return { touch: writes(grand, parentIndex), escape: container && !(shape.sizeFieldNames ?? []).contains(method) };
 	}
 
 	/**
@@ -841,6 +844,8 @@ private typedef TouchWalk = {
 			node, ctx.tree, _scope.shape, provider.declaredTypes(ctx.source), null, '', chain
 		);
 		final outer: Null<String> = written == null ? null : NominalTypes.outerNominalOf(written, _scope.plugin.typeSyntax);
+		// the read-only view hands on its array's own methods, which build a new array as they do on the array
+		if (outer != null && isReadOnlyView(outer)) return arrays[0];
 		return outer != null && (arrays.contains(outer) || strings.contains(outer)) ? outer : null;
 	}
 
@@ -894,6 +899,20 @@ private typedef TouchWalk = {
 				reads.push(method);
 		}
 		return { reads: reads, changes: owns.changes };
+	}
+
+	/** Whether the simple type name `name` is the grammar's read-only view of the array type, and no project type's. */
+	private function isReadOnlyView(name: String): Bool {
+		final view: Null<String> = _scope.shape.execution?.readOnlyArrayType;
+		return view != null && SourceText.lastSegment(view) == name && !NominalTypes.shadowedByNonStdType(_scope.index, name);
+	}
+
+	/**
+	 * Whether a value read directly under `parent` is what the function itself returns, no `closure` of it: it leaves with
+	 * the call, and no code of that run of the function follows it.
+	 */
+	private function leavesWithCall(parent: Null<QueryNode>, closure: Bool): Bool {
+		return !closure && parent != null && (_scope.shape.valueReturnKinds ?? []).contains(parent.kind);
 	}
 
 	/** The own methods of the grammar's built-in array type (`RefShape.arrayTypeNames`). */

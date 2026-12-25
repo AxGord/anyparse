@@ -36,6 +36,27 @@ class MemberReachTest extends Test {
 	private static inline final REGION_OPEN: String = '/*<*/';
 	private static inline final REGION_CLOSE: String = '/*>*/';
 
+	/** A method handing its fresh array to `keep` in raw `#if js` code, which the grammar keeps as text. */
+	private static inline final RAW_KEEPER: String = 'static function raw():Array<Int> { final out:Array<Int> = [1]; '
+		+ 'trace(1 #if js , out) + keep(out #end); return out; } static function keep(a:Array<Int>):Int return 1;';
+
+	/** A build that leaves `js` undefined. */
+	private static final CPP: ReachConfiguration = {
+		name: 'cpp',
+		defined: ['cpp', 'sys'],
+		everDefined: ['cpp', 'sys'],
+		values: [],
+		compiled: [],
+		types: []
+	};
+
+	@:pin('control')
+	@:killer('M-REACH-ON-DEMAND-REBUILT')
+	public function testTheReachPutOffIsBuiltOnce(): Void {
+		final reachOf: () -> MemberReach = MemberReach.onDemand(new HaxeQueryPlugin(), 'C.hx', 'class C {}');
+		Assert.isTrue(reachOf() == reachOf());
+	}
+
 	@:pin('control')
 	@:killer('M-REACH-OUT-OF-SCOPE')
 	public function testFieldWithoutTheWholeProjectIsUnknown(): Void {
@@ -1352,6 +1373,15 @@ class MemberReachTest extends Test {
 		assertMatch(ask([src, keeper]), r -> r.match(Unknown(Escape(_, _))));
 	}
 
+	public function testAFieldReadOffAMemberOfAnotherTypeIsNoEscape(): Void {
+		// only a built-in container has nothing but methods beside its size: the value of `items.n` holds no `Opt`
+		final opt: String = 'class Opt { public var n:Int = 0; }';
+		final src: String = 'class C { var items:Opt = null; function new() see(items.n); static function see(v:Int):Void {} '
+			+ 'function f():Void { /*<*/ helper(); /*>*/ } function helper():Void {} }';
+		assertMatch(ask([src, opt]), r -> r.match(Proven));
+		assertMatch(ask([src.replace('see(items.n)', 'keep(items)'), opt]), r -> r.match(Unknown(Escape(_, _))));
+	}
+
 	@:pin('control')
 	@:killer('M-SHARED-MEMBER-CALLS-ENTRY')
 	public function testASharedArrayMemberStaysAnEscapeThroughACallsEntry(): Void {
@@ -2375,21 +2405,96 @@ class MemberReachTest extends Test {
 		proven(askFor(calling('items = [2]'), Read), 'a plain write reads nothing');
 	}
 
+	public function testWhatAFunctionHandsOutIsAskedOfAWholeFunctionReturningAValue(): Void {
+		final src: String = 'class C { static function made():Array<Int> { return [1]; } static function held():Array<Int> { '
+			+ 'final out:Array<Int> = made(); return out; } static function none():Array<Int> { throw "x"; } }';
+		final reach: MemberReach = reachOf([src], null, true);
+		Assert.equals(1, reach.freshReturns('F0.hx', functionSpan(src, 'made'))?.length);
+		Assert.equals(1, reach.freshReturns('F0.hx', functionSpan(src, 'held'))?.length, 'a local holding what `made` returns');
+		Assert.isNull(reach.freshReturns('F0.hx', functionSpan(src, 'none')), 'no `return` hands out anything');
+		final inside: Int = src.indexOf('return [1]');
+		Assert.isNull(reach.freshReturns('F0.hx', new Span(inside, inside + 10)), 'code inside a function is no function');
+	}
+
+	@:access(anyparse.query.MemberReach)
+	public function testAnArrayRawCodeMayKeepIsFreshOnlyUnderTheBuildsLeavingThatCodeOut(): Void {
+		// the raw `#if js` tail hands `out` to `keep`: no reading of the text says so, only the builds say the code is never there
+		final src: String = 'class C { $RAW_KEEPER }';
+		final span: Span = functionSpan(src, 'raw');
+		final alone: MemberReach = reachOf([src], null, true);
+		Assert.isNull(alone.freshReturns('F0.hx', span));
+		final asked: MemberReach = reachOf([src], null, true);
+		asked._configure = () -> configuredReach([src], null, [CPP]);
+		Assert.equals(1, asked.freshReturns('F0.hx', span)?.length);
+	}
+
+	@:access(anyparse.query.MemberReach)
+	public function testAReturnOfStorageTheTextShowsConsultsNoBuild(): Void {
+		// learning the builds costs a compile of each, and none of them can make the storage `shared` hands out a fresh array
+		final src: String =
+			'class C { static var items:Array<Int> = []; $RAW_KEEPER static function shared():Array<Int> { return items; } }';
+		final reach: MemberReach = configuredReach([src], null);
+		var asked: Int = 0;
+		reach._factsTruthAvailable = true;
+		reach._configure = () -> {
+			asked++;
+			configuredReach([src], null, [CPP]);
+		};
+		Assert.isNull(reach.freshReturns('F0.hx', functionSpan(src, 'shared')));
+		Assert.equals(0, asked);
+		Assert.equals(1, reach.freshReturns('F0.hx', functionSpan(src, 'raw'))?.length);
+		Assert.equals(1, asked, 'raw code does consult them');
+	}
+
+	@:access(anyparse.query.MemberReach)
+	public function testAQuestionIsAnsweredAsIfItWereTheFirst(): Void {
+		// `raw` needs the builds for its raw code, `called` for the classpath: neither sends the next question to them, whose
+		// plain `#if js` branch every reading walks and only the builds drop
+		final src: String = 'class C { static var items:Array<Int> = []; $RAW_KEEPER static function made():Array<Int> { return [1]; } '
+			+ 'static function called():Array<Int> { return made(); } '
+			+ 'static function dead():Array<Int> { #if js untyped __js__("x"); #end return [1]; } '
+			+ 'static function grow(a:Array<Int>):Void { #if js a.push(1); #end } static function h():Void { #if js items.push(1); #end } '
+			+ 'static function f():Void { final xs:Array<Int> = [1]; /*<*/ grow(xs); /*>*/ } static function g():Void { h(); } }';
+		final call: Int = src.indexOf('h(); }');
+		final questions: Map<String, MemberReach -> Bool> = [
+			'freshReturns' => reach -> reach.freshReturns('F0.hx', functionSpan(src, 'dead')) != null,
+			'localMutation' => reach -> mutatesNamed(reach, src, 'xs') == Proven,
+			'mayReach' => reach ->
+				reach.mayReach(Region('F0.hx', new Span(call, call + 4)), { owner: 'C', name: 'items' }, Mutate) == Proven
+		];
+		for (name => holds in questions) {
+			Assert.isTrue(holds(configuredReach([src], null, [CPP])), '$name under the builds');
+			for (first in ['raw', 'called']) {
+				final reach: MemberReach = configuredReach([src], null);
+				reach._configure = () -> configuredReach([src], null, [CPP]);
+				Assert.isTrue(reach.freshReturns('F0.hx', functionSpan(src, first)) != null, '$first is answered by the builds');
+				Assert.isFalse(holds(reach), '$name after $first');
+			}
+		}
+	}
+
 	/** `ask` under the builds `configurations`. */
 	private function configuredAsk(
 		project: Array<String>, library: Null<Array<String>>, configurations: Array<ReachConfiguration>
 	): ReachResult {
+		return configuredReach(project, library, configurations)
+			.mayReach(Region('F0.hx', regionOf(project[0])), { owner: 'C', name: 'items' }, Mutate);
+	}
+
+	/** The analysis of `project` and `library` under the builds `configurations`; with none, one knowing no whole classpath. */
+	private function configuredReach(
+		project: Array<String>, library: Null<Array<String>>, ?configurations: Array<ReachConfiguration>
+	): MemberReach {
 		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
 		final files: Array<{ file: String, source: String }> = [ for (i in 0...project.length) { file: 'F$i.hx', source: project[i] } ];
 		final libs: Array<{ file: String, source: String }> = [
 			for (i in 0...(library ?? []).length) { file: 'L$i.hx', source: (library ?? [])[i] }
 		];
 		libs.push({ file: QueryTestHelpers.stdPath('Array.hx'), source: STD_ARRAY });
-		final reach: MemberReach = new MemberReach(
+		return new MemberReach(
 			plugin, files, CheckFixture.index(files.concat(libs), plugin), true, MemberReach.MAX_LIBRARY_FILES, MemberReach.MAX_VISITED,
-			configurations, () -> true
+			configurations, () -> configurations != null
 		);
-		return reach.mayReach(Region('F0.hx', regionOf(project[0])), { owner: 'C', name: 'items' }, Mutate);
 	}
 
 	/** Ask whether the region of `project[0]` may mutate `C.items`. */
@@ -2495,6 +2600,17 @@ class MemberReachTest extends Test {
 		return src.replace(
 			'function helper():Void {}', 'static var spare:Array<Int> = []; function helper():Void spare[spare.length] = 0;'
 		);
+	}
+
+	/** The span of the method `name` that `src` declares. */
+	private static function functionSpan(src: String, name: String): Span {
+		var found: Null<Span> = null;
+		function walk(n: QueryNode): Void {
+			if (n.kind == 'FnMember' && n.name == name) found = n.span;
+			for (c in n.children) walk(c);
+		}
+		walk(new HaxeQueryPlugin().parseFile(src));
+		return found ?? new Span(0, 0);
 	}
 
 }

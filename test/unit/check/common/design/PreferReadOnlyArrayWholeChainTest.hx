@@ -47,8 +47,10 @@ abstract class Base {
 }
 
 class Impl extends Base {
+	final own:Array<Int> = [1];
+
 	function items():Array<Int> {
-		return [1];
+		return own;
 	}
 }
 
@@ -64,8 +66,10 @@ class Picker {
 }
 
 class Parts {
+	static final few:Array<Int> = [1];
+
 	static function parts():Array<Int> {
-		return [1];
+		return few;
 	}
 
 	static function back(xs:Array<Int>):Array<Int> {
@@ -85,6 +89,8 @@ class Parts {
 }
 
 class Shelf {
+	static final stock:Array<Int> = [1, 2];
+
 	static function total(xs:Array<Int>):Int {
 		var n:Int = 0;
 		for (x in xs) n += x;
@@ -92,7 +98,7 @@ class Shelf {
 	}
 
 	static function make():Array<Int> {
-		final made:Array<Int> = [1, 2];
+		final made:Array<Int> = stock;
 		return made;
 	}
 
@@ -161,8 +167,10 @@ class Index {
 }
 
 class Maker {
+	static final stored:Array<Int> = [1];
+
 	static function produce():Array<Int> {
-		return [1];
+		return stored;
 	}
 
 	public static function run():Int {
@@ -312,6 +320,7 @@ class Main {
 	@:killer('M-PROA-RETURN-SLOT-DECL')
 	public function testTheFixtureFlagsOnlyWhatItsFixCompiles(): Void {
 		Assert.same([
+			'stock (field)',
 			'xs (parameter)',
 			'make (return type)',
 			'made (local)',

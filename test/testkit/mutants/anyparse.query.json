@@ -266,6 +266,14 @@
 			"site": "Ternary:0",
 			"hash": "3ae6882d0adc78118cda3c803a5baff4",
 			"reason": "every iteration node of the grammar holds its iterable, so the null arm answers a tree no parse gives"
+		},
+		{
+			"type": "anyparse.query.MemberTouchScan",
+			"member": "localEscape",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "db2776d99e60eea51fe8c8dc290a0b43",
+			"reason": "a declaration starts with its keyword, so no identifier read starts where the declaration does"
 		}
 	]
 }

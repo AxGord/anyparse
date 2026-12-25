@@ -72,6 +72,12 @@ typedef ReachStep = {
 	var span: Null<Span>;
 }
 
+/**
+ * An array one `return` hands out that nothing else holds: `value`, the expression that builds it, and `local`, the
+ * declaration it was returned through, when the `return` names one.
+ */
+typedef FreshReturn = { final value: QueryNode; final local: Null<QueryNode>; }
+
 /** Why `Proven` could not be reached although no path to the member was found either. Every variant names where it was met. */
 enum ReachUnknown {
 
@@ -461,9 +467,7 @@ private typedef ReflectedNames = {
 	 * asked again under the configured builds (`escalation`).
 	 */
 	public function mayReach(entry: ReachEntry, member: MemberRef, access: ReachAccess): ReachResult {
-		_metRawRegion = false;
-		_syntaxEntered = false;
-		_carriers.startQuestion();
+		startQuestion();
 		final answer: ReachResult = PhaseTimings.measure('reach answer', answerReach.bind(entry, member, access));
 		final configured: Null<MemberReach> = PhaseTimings.measure('reach escalation', escalation.bind(answer));
 		return configured == null ? answer : configured.mayReach(entry, member, access);
@@ -476,9 +480,7 @@ private typedef ReflectedNames = {
 	 * an array (`answerLocal`); null keeps the array question.
 	 */
 	public function localMutation(file: String, fn: QueryNode, declaration: QueryNode, region: Span, ?owns: OwnMethods): ReachResult {
-		_metRawRegion = false;
-		_syntaxEntered = false;
-		_carriers.startQuestion();
+		startQuestion();
 		final answer: ReachResult = answerLocal(file, fn, declaration, region, owns);
 		final configured: Null<MemberReach> = escalation(answer);
 		return configured == null ? answer : configured.localMutation(file, fn, declaration, region, owns);
@@ -556,9 +558,7 @@ private typedef ReflectedNames = {
 		final found: Null<FactsView> = _scope.facts;
 		if (found == null || !found.truth) return Unconfined(file, span, 'the compiler facts are not the truth');
 		final view: FactsView = found;
-		_metRawRegion = false;
-		_syntaxEntered = false;
-		_carriers.startQuestion();
+		startQuestion();
 		_g.startQuestion();
 		final idle: Null<ReachUnknown> = idleEntry(file);
 		if (idle != null) return Unconfined(file, span, blindText(idle));
@@ -590,6 +590,32 @@ private typedef ReflectedNames = {
 			case Reached(path): 'a call can reach code that changes it: ${pathText(path)}';
 			case Unknown(reason): blindText(reason);
 		};
+	}
+
+	/**
+	 * What each `return` of the function at `span` of `file` hands out, when nothing else holds any of it; null when some
+	 * `return` hands out a value something may keep, when there is no value `return`, or when the function holds code the
+	 * analysis is blind to. The one answer to "does this function hand its caller a value only the caller holds". A call of
+	 * a project function is followed only when the run holds its whole project; one whose overrides only the builds can rule
+	 * out is asked again under them (`escalation`).
+	 */
+	public function freshReturns(file: String, span: Span): Null<Array<FreshReturn>> {
+		startQuestion();
+		final answer: Null<Array<FreshReturn>> = freshReturnsAt(file, span, 0);
+		return answer != null || !(_metRawRegion || _carriers.metIncomplete)
+			? answer : escalation(Unknown(OutOfScope('only the builds say which code a call runs')))?.freshReturns(file, span);
+	}
+
+	/**
+	 * The return type, as written, of the one project or library function the call `call` of `file` runs (`soleTarget`); null
+	 * when it runs no such one, or one written with no return type.
+	 */
+	public function declaredReturnOf(file: String, call: QueryNode): Null<String> {
+		final at: Null<Span> = call.span;
+		final target: Null<FnNode> = at == null ? null : soleTarget(file, at);
+		final type: Null<String> = target?.typeName;
+		final name: Null<String> = target?.name;
+		return type == null || name == null ? null : graph().types.memberOnChain(type, name)?.returnSource;
 	}
 
 	/**
@@ -697,7 +723,7 @@ private typedef ReflectedNames = {
 	 * declared by `declaration` in `fn` holds, under this analysis alone? Target-language code, untyped code, a raw conditional region or
 	 * an unmodelled construct in `fn` from the declaration on refuses at once — any of them can name a local.
 	 * Then `Proven` without the graph when the local has a FRESH initializer and nothing up to the last point
-	 * the region can run lets the value escape (no argument, store, `return`, reassignment or closure capture):
+	 * the region can run lets the value escape (no argument, store, reassignment or closure capture; a `return` ends the call):
 	 * no other code holds a reference. A shared value — a parameter, an escaped local — is `Proven` only when
 	 * the run declares its whole project and the region runs nothing that could change it: every array change
 	 * there must be confined to a fresh local of `fn`, and nothing the region runs — a function it calls, constructs
@@ -734,7 +760,8 @@ private typedef ReflectedNames = {
 			};
 			return Reached([step]);
 		}
-		final escape: Null<Span> = _touches.localEscape(tree, source, fn, declaration, name, region, freshCall.bind(file, _, 0), owns);
+		final escape: Null<Span> =
+			_touches.localEscape(tree, source, fn, declaration, name, region, freshCall.bind(file, tree, _, 0), owns);
 		if (escape == null) return Proven;
 		// what follows asks how an ARRAY shared through another name is changed, which says nothing of another container
 		if (owns != null) return Unknown(Escape(file, escape));
@@ -759,7 +786,8 @@ private typedef ReflectedNames = {
 	 * every `return` hands out a fresh value (`returnsFresh`). The run must hold its whole project, every file of it
 	 * parsed: a file it does not read may declare an override the graph cannot see. `depth` bounds a chain of such calls.
 	 */
-	private function freshCall(file: String, call: QueryNode, depth: Int): Bool {
+	private function freshCall(file: String, tree: QueryNode, call: QueryNode, depth: Int): Bool {
+		if (listedFreshCall(file, tree, call)) return true;
 		final at: Null<Span> = call.span;
 		if (at == null || depth >= MAX_FRESH_DEPTH || !_scopeKnown) return false;
 		if (graph().skippedFiles.exists(f -> _projectSources.exists(f))) return false;
@@ -825,27 +853,11 @@ private typedef ReflectedNames = {
 	}
 
 	/**
-	 * Whether every `return` of the project function `target` hands out a fresh value (`returnHandsOutFresh`). A function
-	 * with no value `return`, or holding code the analysis is blind to, answers false.
+	 * Whether every `return` of the project function `target` hands out a fresh value (`freshReturnsAt`).
 	 */
 	private function returnsFresh(target: FnNode, depth: Int): Bool {
-		final tree: Null<QueryNode> = _g.treeOf(target.file);
-		final source: Null<String> = _projectSources[target.file];
 		final span: Null<Span> = target.span;
-		if (tree == null || source == null || span == null) return false;
-		final fn: Null<QueryNode> = enclosingFunctionNode(tree, span);
-		if (fn == null || !sameSpan(fn.span, span)) return false;
-		if (
-			firstBlind(target.file, liveHazards(target.file, tree, source, span)) != null
-			|| _scope.facts?.blindIn(target.file, span) != null
-		)
-			return false;
-		final returns: Array<QueryNode> = valueReturns(fn);
-		final read: QueryNode = tree;
-		final text: String = source;
-		final ctx: FreshContext = { tree: read, source: text, call: freshCall.bind(target.file, _, depth + 1) };
-		final fnSpan: Span = span;
-		return returns.length > 0 && returns.foreach(r -> returnHandsOutFresh(r, ctx, fn, fnSpan));
+		return span != null && freshReturnsAt(target.file, span, depth) != null;
 	}
 
 	/** The value `return`s of the function `fn`, outside the functions and lambdas nested in it: those return their own. */
@@ -864,22 +876,21 @@ private typedef ReflectedNames = {
 	}
 
 	/**
-	 * Whether the `return` `r` of the function `fn` (at `fnSpan`) hands out a fresh value: one `isFresh` accepts — a further
-	 * call through `ctx.call` included — or a local of `fn` whose initializer is fresh and which nothing lets go before
-	 * that `return` runs (`MemberTouchScan.localEscape`).
+	 * What `value`, a value a `return` of the function `fn` (at `fnSpan`) hands out, is built by when nothing else holds it:
+	 * itself when `isFresh` accepts it — a further call through `ctx.call` included — or the initializer of a local of `fn`
+	 * whose initializer is fresh and which nothing lets go before that `return` reads it (`MemberTouchScan.localEscape`).
+	 * Null otherwise.
 	 */
-	private function returnHandsOutFresh(r: QueryNode, ctx: FreshContext, fn: QueryNode, fnSpan: Span): Bool {
-		final at: Null<Span> = r.span;
-		final raw: Null<QueryNode> = r.children.length > 0 ? r.children[0] : null;
-		if (at == null || raw == null) return false;
-		final value: QueryNode = BoolExprShape.unwrapParens(raw, _shape.parenKind);
-		if (_touches.isFresh(value, ctx)) return true;
+	private function freshValue(value: QueryNode, ctx: FreshContext, fn: QueryNode, fnSpan: Span): Null<FreshReturn> {
+		if (_touches.isFresh(value, ctx)) return { value: value, local: null };
 		final local: Null<String> = value.kind == _shape.identKind ? value.name : null;
-		final valueSpan: Null<Span> = value.span;
-		if (local == null || valueSpan == null) return false;
-		final decl: Null<QueryNode> = TypeResolver.bindingNodeFrom(local, valueSpan, ctx.tree, _shape);
-		if (decl == null || !within(decl.span, fnSpan)) return false;
-		return _touches.localEscape(ctx.tree, ctx.source, fn, decl, local, new Span(at.from, at.from), ctx.call) == null;
+		final at: Null<Span> = value.span;
+		if (local == null || at == null) return null;
+		final decl: Null<QueryNode> = TypeResolver.bindingNodeFrom(local, at, ctx.tree, _shape);
+		final init: Null<QueryNode> = decl == null ? null : CtorFieldFold.declInitializer(decl, _shape);
+		if (decl == null || init == null || !within(decl.span, fnSpan)) return null;
+		final escape: Null<Span> = _touches.localEscape(ctx.tree, ctx.source, fn, decl, local, new Span(at.from, at.from), ctx.call);
+		return escape == null ? { value: BoolExprShape.unwrapParens(init, _shape.parenKind), local: decl } : null;
 	}
 
 	/** The innermost function or lambda node of `tree` whose span contains `span`. */
@@ -3079,6 +3090,72 @@ private typedef ReflectedNames = {
 	}
 
 	/**
+	 * What each `return` of the function at `span` of `file` hands out (`freshValue`), or null when one of them is not fresh.
+	 * A function with no value `return`, or holding code the analysis is blind to, answers null.
+	 */
+	private function freshReturnsAt(file: String, span: Span, depth: Int): Null<Array<FreshReturn>> {
+		final tree: Null<QueryNode> = _g.treeOf(file);
+		final source: Null<String> = _projectSources[file];
+		if (tree == null || source == null) return null;
+		final fn: Null<QueryNode> = enclosingFunctionNode(tree, span);
+		if (fn == null || !sameSpan(fn.span, span)) return null;
+		if (firstBlind(file, liveHazards(file, tree, source, span)) != null || _scope.facts?.blindIn(file, span) != null) return null;
+		final read: QueryNode = tree;
+		final text: String = source;
+		final ctx: FreshContext = { tree: read, source: text, call: freshCall.bind(file, read, _, depth + 1) };
+		final out: Array<FreshReturn> = [];
+		for (r in valueReturns(fn)) for (value in r.children.slice(0, 1).flatMap(operandValues)) {
+			final fresh: Null<FreshReturn> = freshValue(value, ctx, fn, span);
+			if (fresh == null) return null;
+			out.push(fresh);
+		}
+		return out.length > 0 ? out : null;
+	}
+
+	/** The values `node` may evaluate to: itself, or whichever operand a null coalescing or a conditional picks. */
+	private function operandValues(node: QueryNode): Array<QueryNode> {
+		final value: QueryNode = BoolExprShape.unwrapParens(node, _shape.parenKind);
+		return if (value.kind == _shape.nullCoalesceKind)
+			value.children.flatMap(operandValues)
+		else if (value.kind == _shape.ternaryKind)
+			value.children.slice(1).flatMap(operandValues)
+		else
+			[value];
+	}
+
+	/**
+	 * Whether the call `call` of `file` names, by its full path or by a name the file binds to it, a library function listed
+	 * as returning a new object (`ExecutionShape.freshReturningStatics`). A path whose head binds a value is none.
+	 */
+	private function listedFreshCall(file: String, tree: QueryNode, call: QueryNode): Bool {
+		final listed: Null<Map<String, Array<String>>> = _shape.execution?.freshReturningStatics;
+		final callee: Null<QueryNode> = call.children[0];
+		final owner: Null<QueryNode> = callee?.children[0];
+		final method: Null<String> = callee?.name;
+		if (listed == null || owner == null || method == null) return false;
+		final path: Null<String> = SymbolIndexBuilder.dottedPathOf(owner, _shape);
+		var head: QueryNode = owner;
+		while (head.children.length > 0) head = head.children[0];
+		final root: Null<String> = head.name;
+		final at: Null<Span> = head.span;
+		if (path == null || root == null || at == null) return false;
+		if (TypeResolver.bindingNodeFrom(root, at, tree, _shape) != null) return false;
+		final info: Null<FileInfo> = _index.fileInfo(file);
+		final written: String = path;
+		for (type => methods in listed)
+			if (methods.contains(method) && (written == type || (info != null && _index.typing.bareBinding(info, written, type) == Same)))
+				return true;
+		return false;
+	}
+
+	/** Start a new question: nothing met yet that would send it to the configured builds (`escalation`). */
+	private function startQuestion(): Void {
+		_metRawRegion = false;
+		_syntaxEntered = false;
+		_carriers.startQuestion();
+	}
+
+	/**
 	 * The analysis for one lint run over `file` (whose current text is `source`): the project is the
 	 * report UNION the declared `resolutionRoots` when the run's host declared roots that ALL matched, else
 	 * `file` alone with the scope marked unknown; types resolve through the host's resolution index
@@ -3114,6 +3191,15 @@ private typedef ReflectedNames = {
 			if (scoped != null) host.setMemberReach(built);
 		}
 		return built;
+	}
+
+	/**
+	 * `forRun` put off to the first ask, the one answer to "this file's reach, built only if somebody needs it": a caller whose
+	 * cheaper gates settle everything never builds the call graph, and every ask after the first gets the same analysis.
+	 */
+	public static function onDemand(plugin: GrammarPlugin, file: String, source: String): () -> MemberReach {
+		var built: Null<MemberReach> = null;
+		return () -> built = built ?? forRun(plugin, file, source);
 	}
 
 	/** Whether `inner` lies within `outer`. */

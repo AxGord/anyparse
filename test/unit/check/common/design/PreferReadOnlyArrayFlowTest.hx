@@ -20,10 +20,11 @@ class PreferReadOnlyArrayFlowTest extends Test {
 		+ '\tpublic static function fill(out:Array<Int>):Void {\n\t\tout.push(1);\n\t}\n\n'
 		+ '\tpublic static function size(a:Array<Int>):Int {\n\t\treturn a.length;\n\t}\n\n'
 		+ '\tpublic var items:Array<Int> = [];\n\n\tpublic function new() {}\n}\n\n';
-	private static final MAIN: String = 'class Main {\n\t@:describe("x")\n\tpublic function produced():Array<String> {\n\t\treturn [];\n'
-		+ '\t}\n\n\tstatic function main():Void {\n\t\tfinal a:Array<Int> = [];\n\t\tHolder.fill(a);\n'
-		+ '\t\ttrace(a.length);\n\t\tfinal b:Array<Int> = [1, 2];\n\t\ttrace(Holder.size(b));\n'
-		+ '\t\tfinal c:Array<Int> = [3];\n\t\tfinal h:Holder = new Holder();\n\t\th.items = c;\n\t\ttrace(h.items.length);\n\t}\n}\n';
+	private static final MAIN: String = 'class Main {\n\tfinal said:Array<String> = [];\n\n\t@:describe("x")\n'
+		+ '\tpublic function produced():Array<String> {\n\t\treturn said;\n\t}\n\n\tstatic function main():Void {\n'
+		+ '\t\tfinal a:Array<Int> = [];\n\t\tHolder.fill(a);\n\t\ttrace(a.length);\n\t\tfinal b:Array<Int> = [1, 2];\n'
+		+ '\t\ttrace(Holder.size(b));\n\t\tfinal c:Array<Int> = [3];\n\t\tfinal h:Holder = new Holder();\n'
+		+ '\t\th.items = c;\n\t\ttrace(h.items.length);\n\t}\n}\n';
 
 	/**
 	 * A typedef field handed to a callback whose function type an interface
@@ -35,9 +36,11 @@ class PreferReadOnlyArrayFlowTest extends Test {
 		+ '\tfunction load():Resp {\n\t\treturn {Items: [1, 2]};\n\t}\n}\n\nclass Consumer {\n'
 		+ '\tpublic static function use(b:Backend):Void {\n\t\tb.list(l -> if (l != null) trace(l.filter(x -> x > 0)));\n\t}\n}\n\n';
 
-	/** A field initialised with what a function returns. */
+	/**
+	 * A field initialised with what a function returns: storage another field keeps.
+	 */
 	private static final INITIALISED: String = 'class C {\n\tfinal items:Array<Int> = make();\n\n\tpublic function new() {}\n\n'
-		+ '\tstatic function make():Array<Int> {\n\t\treturn [1, 2];\n\t}\n}\n\n';
+		+ '\tstatic final seed:Array<Int> = [1, 2];\n\n\tstatic function make():Array<Int> {\n\t\treturn seed;\n\t}\n}\n\n';
 
 	private static final RUNNER: String =
 		'class Main {\n\tstatic function main():Void {\n\t\tConsumer.use(new Impl());\n\t\ttrace(new C());\n\t}\n}\n';
@@ -124,7 +127,7 @@ class PreferReadOnlyArrayFlowTest extends Test {
 	@:killer('M-PROA-INIT-FLOW')
 	@:pin('control')
 	public function testAReturnValueFollowsTheFieldItInitialises(): Void {
-		Assert.same(['items (field)', 'make (return type)'], labels(INITIALISED));
+		Assert.same(['items (field)', 'seed (field)', 'make (return type)'], labels(INITIALISED));
 		Assert.same([], labels(INITIALISED.replace('\tpublic function new() {}', '\tpublic function new() {\n\t\titems.push(3);\n\t}')));
 	}
 
@@ -152,8 +155,9 @@ class PreferReadOnlyArrayFlowTest extends Test {
 	@:pin('control')
 	@:killer('M-PROA-RETURN-FLOW')
 	public function testAReturnValueHandedToAParameterTheCalleeMutatesKeepsItsType(): Void {
-		final source: String = 'class D {\n\tstatic function fill(xs:Array<Int>):Void {\n\t\txs.push(1);\n\t}\n\n\tstatic function '
-			+ 'make():Array<Int> {\n\t\treturn [1];\n\t}\n\n\tpublic static function go():Void {\n\t\tfill(make());\n\t}\n}\n';
+		final source: String = 'class D {\n\tstatic final seed:Array<Int> = [1];\n\n\tstatic function fill(xs:Array<Int>):Void {\n'
+			+ '\t\txs.push(1);\n\t}\n\n\tstatic function make():Array<Int> {\n\t\treturn seed;\n\t}\n\n'
+			+ '\tpublic static function go():Void {\n\t\tfill(make());\n\t}\n}\n';
 		Assert.same([], labels(source));
 	}
 
