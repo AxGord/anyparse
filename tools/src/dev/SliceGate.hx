@@ -293,7 +293,7 @@ typedef GateDemand = {
 			case 'jvm': jvmOutcome;
 			case 'arms': GateArms.outcome.bind(_gate);
 			case AUTO_ROW: GateArms.autoOutcome.bind(_gate);
-			case 'scrub': scrubOutcome;
+			case 'scrub': ScrubRow.outcome.bind(_gate);
 			case 'artifacts': artifactsOutcome;
 			case 'claude-md': () -> ClaudeMdRow.outcome(_gate.tree, _gate.base, _gate.touched, _gate.summary);
 			case 'reach': () -> ReachRow.outcome(_gate);
@@ -424,14 +424,7 @@ typedef GateDemand = {
 
 	/** Run the step `name` as `Summary.time` does; a failure of a gate named by `--allow` passes, saying so. */
 	private function gate(name: String, step: () -> Outcome): Void {
-		_gate.summary.time(
-			name, () -> switch step() {
-				case Failed(why) if (name != AUTO_ROW && _gate.options.allow.contains(name)):
-					_gate.summary.detail('allowed: $why');
-					Passed;
-				case other: other;
-			}
-		);
+		_gate.summary.time(name, () -> name == AUTO_ROW ? step() : Battery.waive(name, _gate.options.allow, step(), _gate.summary.detail));
 	}
 
 	/** Print the title, the table and the verdict with the run's wall time; answers the exit status. */
@@ -594,26 +587,6 @@ typedef GateDemand = {
 	 */
 	private function jvmOutcome(): Outcome {
 		return JvmProbeRow.gated(_gate.jvmMoved(), _gate.tree, _gate.inTree, _gate.summary, _gate.log('jvm.log'));
-	}
-
-	/** The scrub row: `dev scrub-guard` over the tree and over what the slice's commits add. */
-	private function scrubOutcome(): Outcome {
-		final stale: Null<String> = ScrubRow.staleBase(_gate.tree, _gate.base);
-		if (stale != null) return Failed(stale);
-		final start: String = ScrubRow.rangeStart(_gate.tree);
-		final tree: Result = _gate.inTree(cmd('node bin/dev.js scrub-guard'));
-		final range: Result = _gate.inTree(cmd('node bin/dev.js scrub-guard --range $start..HEAD'));
-		final verdict: Outcome = ScrubRow.verdict(tree, range);
-		switch verdict {
-			case Failed(_):
-				final failing: Result = tree.ok ? range : tree;
-				_gate.summary.excerpt(Excerpt.linesOf(failing.out + failing.err));
-			case NotRun(_), Skipped(_):
-				_gate.summary.detail('${GateTree.short(start)}..HEAD clean of home paths only');
-			case _:
-				_gate.summary.detail('tree and ${GateTree.short(start)}..HEAD clean');
-		}
-		return verdict;
 	}
 
 	/** The artifacts row: no touched file is build output or over 1 MB, unless `--allow` names its path. */

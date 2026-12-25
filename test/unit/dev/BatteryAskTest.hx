@@ -20,17 +20,21 @@ import devkit.Args;
 			'--no-jvm',
 			'--reuse',
 			'/logs/record.json',
+			'--reuse-impact',
+			'/logs/only.txt',
 			'--queue',
 			'/repo/queue.yaml'
 		]);
 		Assert.isTrue(land.quick);
 		Assert.isTrue(land.jvmOff);
 		Assert.equals('/logs/record.json', land.reuse);
+		Assert.equals('/logs/only.txt', land.reuseImpact);
 		Assert.equals('/repo/queue.yaml', land.queue);
 		final bare: BatteryAsk = ask([]);
 		Assert.isFalse(bare.quick);
 		Assert.isFalse(bare.jvmOff);
 		Assert.isNull(bare.reuse);
+		Assert.isNull(bare.reuseImpact);
 		Assert.isNull(bare.queue);
 	}
 

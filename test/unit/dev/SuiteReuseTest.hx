@@ -142,7 +142,6 @@ import sys.io.File;
 			final repo: String = committed(dir.file('repo'));
 			final logs: String = dir.file('logs');
 			FileSystem.createDirectory(logs);
-			SuiteReuse.ran(logs, ['a.A']);
 			final vouching: GateRecord = record(null);
 			vouching.tree = GateReuse.treeOf(repo);
 			SuiteReuse.keep(repo, logs, vouching, true);
@@ -150,7 +149,22 @@ import sys.io.File;
 			failed.rows = ['porcelain'];
 			failed.tree = TREE;
 			SuiteReuse.keep(repo, logs, failed, true);
+			final unnamed: GateRecord = record(null);
+			unnamed.impact = 1;
+			unnamed.tree = TREE;
+			SuiteReuse.keep(repo, logs, unnamed, true);
 			Assert.equals(GateReuse.treeOf(repo), GateReuse.read(Path.join([logs, SuiteReuse.FILE]))?.tree);
+		});
+	}
+
+	public function testAListOfClassesThatWasNeverLeftIsNoList(): Void {
+		TempDir.with(dir -> {
+			final logs: String = dir.file('logs');
+			FileSystem.createDirectory(logs);
+			final list: String = Path.join([logs, SuiteReuse.CLASSES]);
+			Assert.isNull(SuiteReuse.classesIn(list));
+			SuiteReuse.ran(logs, ['a.A', 'a.B']);
+			Assert.same(['a.A', 'a.B'], SuiteReuse.classesIn(list));
 		});
 	}
 
@@ -166,6 +180,7 @@ import sys.io.File;
 		vouching.impact = 2;
 		vouching.tree = GateReuse.treeOf(repo);
 		SuiteReuse.ran(logs, ['a.A', ShardPlan.CORPUS_CLASS]);
+		vouching.vouched = SuiteReuse.classesIn(Path.join([logs, SuiteReuse.CLASSES]));
 		SuiteReuse.keep(repo, logs, vouching, true);
 		GateTree.clearSnapshotIn(repo);
 		File.saveContent('$repo/a.txt', 'moved\n');

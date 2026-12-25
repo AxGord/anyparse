@@ -32,6 +32,7 @@ import devkit.Args.UsageError;
 		Assert.equals('q', parsed.queue);
 		Assert.same(['b'], parsed.recipe.infra);
 		Assert.isTrue(parsed.noBattery);
+		Assert.isNull(parsed.cloud, 'a slice gated on this machine');
 	}
 
 	public function testEveryOptionOfTheUsageIsReadWhereverTheBranchStands(): Void {
@@ -61,7 +62,9 @@ import devkit.Args.UsageError;
 			'--warm-infra',
 			'i',
 			'--probe-additions',
-			'p.json'
+			'p.json',
+			'--cloud',
+			'c'
 		]);
 		Assert.equals('B', parsed.branch);
 		Assert.equals('msg', parsed.message);
@@ -71,6 +74,7 @@ import devkit.Args.UsageError;
 		Assert.same(['f'], parsed.recipe.frozen);
 		Assert.same(['i'], parsed.recipe.infra);
 		Assert.equals('p.json', parsed.probeAdditions);
+		Assert.same({ dir: 'c', infra: ['i'], allow: ['x'] }, parsed.cloud);
 		Assert.equals(2, parsed.trailers.length);
 	}
 

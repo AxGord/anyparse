@@ -48,6 +48,11 @@ using StringTools;
 		return BRANCH.cache();
 	}
 
+	/** Forget in the logs of `gate` why an earlier run found no report, and its announcement; a run whose logs outlive it starts here. */
+	public static inline function reset(gate: GateTree): Void {
+		BRANCH.reset(gate);
+	}
+
 	/** Whether `gate`'s `infra4` row will compare with the base lint: rule code moved, and the baseline names an infra tree. */
 	public static function needed(gate: GateTree): Bool {
 		final baseline: Null<Baseline> = gate.baseline;
@@ -59,7 +64,7 @@ using StringTools;
 	 * compare, or whose base lint is kept (in its logs or in the shared cache), starts none.
 	 */
 	public static function plan(gate: GateTree): Bool {
-		BRANCH.reset(gate);
+		reset(gate);
 		if (!needed(gate) || kept(gate, stampOf(gate.base, BaseEngine.toolchain())) != null) return false;
 		BRANCH.announce(gate);
 		return true;

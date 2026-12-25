@@ -591,8 +591,8 @@
 			"name": "M-GATE-ALLOW-IGNORED",
 			"type": "dev.SliceGate",
 			"method": "gate",
-			"find": "case Failed(why) if (name != AUTO_ROW && _gate.options.allow.contains(name)):",
-			"replace": "case Failed(why) if (name != AUTO_ROW && false):",
+			"find": "_gate.options.allow, step()",
+			"replace": "[], step()",
 			"note": "a row named by --allow still fails, so a slice that must carry an offending file cannot pass its gate"
 		},
 		{
@@ -882,7 +882,7 @@
 			"name": "M-GATE-REUSE-IMPACT-SUITE-TAKEN",
 			"type": "dev.GateReuse",
 			"method": "rows",
-			"find": "(!facts.quick || record.impact != null)",
+			"find": "(!facts.quick || (record.impact != null && !impactStands(record, facts)))",
 			"replace": "!facts.quick",
 			"note": "a land takes over the suite a gate ran on the classes its change reaches, so a slice lands with most of the suite never run on its tree"
 		},
@@ -6369,8 +6369,8 @@
 			"name": "M-GATE-AUTO-ALLOW-ROW",
 			"type": "dev.SliceGate",
 			"method": "gate",
-			"find": "name != AUTO_ROW && _gate.options.allow.contains(name)",
-			"replace": "_gate.options.allow.contains(name)",
+			"find": "name == AUTO_ROW ? step() : ",
+			"replace": "",
 			"note": "Applying the generic row waiver to generated mutants admits an unaccepted survivor."
 		},
 		{
@@ -7726,6 +7726,141 @@
 			"find": "span != null && mode.match(Own(_, _))",
 			"replace": "span != null",
 			"note": "a whole suite that held no lease records the shards it ran on as threads the pool granted"
+		},
+		{
+			"name": "M-LAND-CLOUD-RECORD-NOT-OFFERED",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "cloud?.record ?? ",
+			"replace": "",
+			"note": "a land of a commit gated on another machine never offers that gate's record, so this machine runs the suite, the kits and the probes again"
+		},
+		{
+			"name": "M-LAND-CLOUD-SWEEP-LEFT-THERE",
+			"type": "dev.LandCloud",
+			"method": "take",
+			"find": "FileSystem.exists(sweep) ? sweep : null",
+			"replace": "FileSystem.exists(sweep) ? gate.sweep : null",
+			"note": "the record offered to the battery names the corpus snapshot by its path on the machine that gated it, which no corpus row here can read"
+		},
+		{
+			"name": "M-LAND-CLOUD-BASE-BLIND",
+			"type": "dev.LandCloud",
+			"method": "refusal",
+			"find": "if (base != head)\n\t\t\t",
+			"replace": "if (false)\n\t\t\t",
+			"note": "a commit gated over one base lands on a main that moved since, so nothing judged the two together"
+		},
+		{
+			"name": "M-LAND-CLOUD-TREE-BLIND",
+			"type": "dev.LandCloud",
+			"method": "admit",
+			"find": "if (refused != null) return Failed('$refused — $remedy');",
+			"replace": "",
+			"note": "a branch or a patch that is not the tree the other machine gated is admitted on its record, and the land builds and judges it here"
+		},
+		{
+			"name": "M-LAND-CLOUD-DECLARED-LANDS",
+			"type": "dev.LandCloud",
+			"method": "refusal",
+			"find": "if (declared)\n\t\t\t",
+			"replace": "if (false)\n\t\t\t",
+			"note": "a machine that declares nothing private lands a cloud-gated commit, so its scrub and infra rows are skipped on both machines"
+		},
+		{
+			"name": "M-LAND-CLOUD-PRIVATE-ROWS-SKIPPED",
+			"type": "dev.LandCloud",
+			"method": "ownRows",
+			"force": "[]",
+			"note": "the rows the cloud skipped because the private data is not there run nowhere, so a client name reaches main"
+		},
+		{
+			"name": "M-LAND-CLOUD-BASELINE-NEVER",
+			"type": "dev.LandCloud",
+			"method": "infra",
+			"find": "if (gateOf(candidate.tree).ruleCodeMoved())",
+			"replace": "if (false)",
+			"note": "a slice of rule code gated in the cloud reaches the infra row with no baseline of the private trees recorded"
+		},
+		{
+			"name": "M-LAND-CLOUD-WAIVER-TO-BATTERY",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "cloud == null ? request.allow : request.allow.filter(row -> !LandCloud.ROWS.contains(row))",
+			"replace": "request.allow",
+			"note": "a waiver of a private row reaches the battery, which refuses a row it does not have, so an explained infra movement can never land"
+		},
+		{
+			"name": "M-LAND-CLOUD-UNWIRED",
+			"type": "dev.Land",
+			"method": "main",
+			"find": "cloud: args.cloud,",
+			"replace": "",
+			"note": "dev land drops the --cloud it was given, so a cloud-gated commit lands as one gated here and its private rows run nowhere"
+		},
+		{
+			"name": "M-LAND-CLOUD-OLD-BASE-LINT-WHY",
+			"type": "dev.LandCloud",
+			"method": "infra",
+			"find": "BaseLint.reset(compared);",
+			"replace": "",
+			"note": "a base lint that failed once makes every later land of the branch fail on the old reason, with nothing measured"
+		},
+		{
+			"name": "M-LAND-CLOUD-STALE-BRANCH-REGATES",
+			"type": "dev.LandCloud",
+			"method": "admit",
+			"find": "known && facts.tree != gate.tree",
+			"replace": "false",
+			"note": "a branch an earlier red land made refuses the patch of the next round with the advice to gate again, which can never help"
+		},
+		{
+			"name": "M-LAND-LOCAL-IMPACT-REUSED",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "if (cloud != null && impact != null)",
+			"replace": "if (impact != null)",
+			"note": "a land of a slice gated on this machine takes the gate's impact suite over, so nothing runs the classes under the lock"
+		},
+		{
+			"name": "M-GATE-REUSE-IMPACT-UNVOUCHED",
+			"type": "dev.GateReuse",
+			"method": "impactStands",
+			"find": "held.contains(name) && ",
+			"replace": "",
+			"note": "an impact suite gated elsewhere stands for a class it never ran nor kept, which then runs before no landing"
+		},
+		{
+			"name": "M-GATE-REUSE-IMPACT-UNASKED",
+			"type": "dev.GateReuse",
+			"method": "offer",
+			"find": "listed == null ? null : SuiteReuse.classesIn(listed)",
+			"replace": "gate?.vouched",
+			"note": "a land of a slice gated on this machine takes the gate's impact suite over instead of running the classes its merge reaches"
+		},
+		{
+			"name": "M-GATE-REUSE-RECORD-UNNAMED",
+			"type": "dev.GateReuse",
+			"method": "keep",
+			"find": "base: gate.base,",
+			"replace": "base: null,",
+			"note": "a gate's record names no base, so a land on another machine cannot tell the main it was judged against"
+		},
+		{
+			"name": "M-BATTERY-IMPACT-COUNTS-AS-WHOLE",
+			"type": "dev.Battery",
+			"method": "takeCounts",
+			"find": "gate.impact == null",
+			"replace": "true",
+			"note": "the counts of an impact suite taken over are kept as the whole suite's, so the next land compares its totals with a part"
+		},
+		{
+			"name": "M-BATTERY-ROW-WAIVER-IGNORED",
+			"type": "dev.Battery",
+			"method": "runBranch",
+			"find": "_plan.allow",
+			"replace": "[]",
+			"note": "a branch of the battery drops the --allow it was given, so a movement the slice explained blocks the landing"
 		}
 	]
 }

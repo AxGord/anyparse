@@ -1,6 +1,7 @@
 package dev;
 
 import devkit.Cmd.cmd;
+import devkit.Excerpt;
 import devkit.Result;
 import devkit.Summary.Outcome;
 
@@ -42,6 +43,26 @@ using StringTools;
 			)
 		else
 			Passed;
+	}
+
+	/** The row over the tree of `gate`: its files, and every commit since the one it shares with main, messages included. */
+	public static function outcome(gate: GateTree): Outcome {
+		final stale: Null<String> = staleBase(gate.tree, gate.base);
+		if (stale != null) return Failed(stale);
+		final start: String = rangeStart(gate.tree);
+		final tree: Result = gate.inTree(cmd('node bin/dev.js scrub-guard'));
+		final range: Result = gate.inTree(cmd('node bin/dev.js scrub-guard --range $start..HEAD'));
+		final said: Outcome = verdict(tree, range);
+		switch said {
+			case Failed(_):
+				final failing: Result = tree.ok ? range : tree;
+				gate.summary.excerpt(Excerpt.linesOf(failing.out + failing.err));
+			case NotRun(_), Skipped(_):
+				gate.summary.detail('${GateTree.short(start)}..HEAD clean of home paths only');
+			case _:
+				gate.summary.detail('tree and ${GateTree.short(start)}..HEAD clean');
+		}
+		return said;
 	}
 
 }

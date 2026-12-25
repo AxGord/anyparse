@@ -49,7 +49,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 @:nullSafety(Strict) final class Battery {
 
 	public static inline final USAGE: String = 'usage: dev battery [-n <N>] [--quick] [--snapshot] [--allow <row>]... [--base <key> | --no-base] [--cache <dir>] [--allow-blast] [--keep] '
-		+ '[--client <tree> | --no-client] [--jvm | --no-jvm] [--queue <queue.yaml>] [--reuse <gate-record.json>] [--only <class-list-file>] [--repo <tree>]';
+		+ '[--client <tree> | --no-client] [--jvm | --no-jvm] [--queue <queue.yaml>] [--reuse <gate-record.json> [--reuse-impact <class-list-file>]] [--only <class-list-file>] [--repo <tree>]';
 
 	/** The characters of HEAD a snapshot is keyed by. */
 	public static inline final KEY_LENGTH: Int = 8;
@@ -157,13 +157,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		for (name in rows) {
 			Sys.println('\n=== $name ===');
 			final run: () -> Outcome = step(name);
-			_summary.time(name, () -> {
-				final outcome: Outcome = run();
-				final waived: Null<String> = waiver(name, _plan.allow, outcome);
-				if (waived == null) return outcome;
-				_summary.detail('allowed: $waived');
-				return Passed;
-			});
+			_summary.time(name, () -> waive(name, _plan.allow, run(), _summary.detail));
 		}
 		BatteryBranch.carryThreads(_summary.steps(), rows, BatteryBranch.branchHeld(_plan.ownLease, PoolLease.threads()));
 		Branches.leave(branchReport(rows), _plan.run, _summary, _readings);
@@ -484,8 +478,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	private function reusedRow(name: String, gate: GateRecord): Outcome {
 		final judged: String = 'reused gate ${GateTree.short(gate.tree)}';
 		if (name != SUITE_ROW) return Skipped(judged);
-		_readings[TESTS] = gate.tests;
-		_readings[ASSERTIONS] = gate.assertions;
+		takeCounts(_readings, gate, _plan.only);
 		_suiteGreen = true;
 		return Skipped('$judged: ${gate.tests} tests / ${gate.assertions} assertions');
 	}
@@ -660,17 +653,6 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	}
 
 	/**
-	 * Why the failed `outcome` of the row `name` does not fail the verdict, or null: the row is named by `allow` (a slice the
-	 * gate already sanctioned for it) and it failed. A row that did not run, and a row not named, keep their outcome.
-	 */
-	public static function waiver(name: String, allow: Array<String>, outcome: Outcome): Null<String> {
-		return switch outcome {
-			case Failed(why) if (allow.contains(name)): why;
-			case _: null;
-		};
-	}
-
-	/**
 	 * The snapshot key of `rev` in `repo`, or null when it names no commit. Whatever else the cache holds — a run of another
 	 * tree, a worker's gate — is never a baseline: a snapshot compares the tree it was taken of.
 	 */
@@ -833,6 +815,30 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	public static function clientTree(given: Null<String>, none: Bool): Null<String> {
 		final named: Null<String> = none ? null : given ?? Sys.getEnv('ANYPARSE_CLIENT_TREE');
 		return named != null && named != '' && FileSystem.isDirectory(Path.join([named, 'src'])) ? FileSystem.fullPath(named) : null;
+	}
+
+	/**
+	 * The suite counts of `gate` as this run's `readings`: the whole suite's, or those of the classes `only` of an impact run,
+	 * which a snapshot must never keep as the whole suite's.
+	 */
+	public static function takeCounts(readings: Map<String, Int>, gate: GateRecord, only: Null<Array<String>>): Void {
+		final whole: Bool = gate.impact == null;
+		readings[whole ? TESTS : IMPACT_TESTS] = gate.tests;
+		readings[whole ? ASSERTIONS : IMPACT_ASSERTIONS] = gate.assertions;
+		if (!whole) readings[IMPACT] = only?.length ?? 0;
+	}
+
+	/**
+	 * `outcome` of the gate or battery row `name`, passed when it failed and `allow` names the row, which is then said on `note`; a
+	 * row that did not run is never waived.
+	 */
+	public static function waive(name: String, allow: Array<String>, outcome: Outcome, note: String -> Void): Outcome {
+		return switch outcome {
+			case Failed(why) if (allow.contains(name)):
+				note('allowed: $why');
+				Passed;
+			case other: other;
+		};
 	}
 
 	/** The shard count `text` names; anything but a positive integer is a usage error. */

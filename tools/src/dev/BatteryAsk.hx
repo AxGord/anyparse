@@ -13,6 +13,12 @@ import devkit.Args;
 	/** The gate record offered (`--reuse`), or null. */
 	public final reuse: Null<String>;
 
+	/**
+	 * The file listing the classes the offered record's impact suite may stand for (`--reuse-impact`, given beside `--only` by a
+	 * land of a commit gated on another machine), or null: the run then measures its own.
+	 */
+	public final reuseImpact: Null<String>;
+
 	/** Whether the whole jvm probe runs, not its compile alone: in a full battery, or in a quick one asked with `--jvm`. */
 	public final jvmFull: Bool;
 
@@ -26,6 +32,7 @@ import devkit.Args;
 		final jvm: Bool = args.flag('--jvm');
 		quick = args.flag('--quick');
 		reuse = args.option('--reuse');
+		reuseImpact = args.option('--reuse-impact');
 		jvmFull = jvm || !quick;
 		jvmOff = args.flag('--no-jvm');
 		queue = args.option('--queue');

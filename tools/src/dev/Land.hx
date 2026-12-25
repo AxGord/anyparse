@@ -5,6 +5,7 @@ import anyparse.query.ExitCode;
 import dev.ArmSweep.SweepStart;
 import dev.BaselineWarm.WarmRecipe;
 import dev.BaselineWarm.WarmStart;
+import dev.LandCloud.CloudAsk;
 import dev.LandFormat.FormatTools;
 import dev.LandProbeFold.FoldStep;
 import dev.LandRedOwner.RedOwnership;
@@ -60,6 +61,9 @@ typedef BatteryExec = (flags: Array<String>, tree: String, log: String) -> Outco
 
 /** The scope of the suite a merge needs: the tree and the commit it is compared with. */
 typedef ImpactScope = (tree: String, base: String) -> SuiteScope;
+
+/** One step of a landing: its row in the table and what it runs. */
+typedef LandStep = { var name: String; var step: () -> Outcome; }
 
 /** What a run of `Land` is given: what to merge into where, and the two seams a test replaces (the build and the output). */
 typedef LandOptions = {
@@ -123,6 +127,10 @@ typedef LandOptions = {
 	@:optional
 	var probeFold: Null<FoldStep>;
 
+	/** What a cloud session returned for a commit its slice gate judged there (`LandCloud`); absent for a slice gated on this machine. */
+	@:optional
+	var cloud: Null<CloudAsk>;
+
 	var exec: BatteryExec;
 	var merged: MergedPaths;
 	var print: String -> Void;
@@ -152,7 +160,8 @@ typedef LandOptions = {
 
 	public static inline final USAGE: String = 'usage: dev land <branch> [-m <message>] [--no-battery] [--full] [--allow-blast] '
 		+ '[--allow <row>]... [--snapshot] [--rounds <n>] [--tokens <n>] [--resolve <path>#<key>=<ours|theirs|both>]... '
-		+ '[--queue <file>] [--warm-frozen <dir>]... [--warm-infra <dir>]... [--logs <dir>] [--probe-additions <file>] [--repo <tree>]';
+		+ '[--queue <file>] [--warm-frozen <dir>]... [--warm-infra <dir>]... [--logs <dir>] [--probe-additions <file>] '
+		+ '[--cloud <dir>] [--repo <tree>]';
 
 	/** Every this-many-th landing runs the battery in full, whatever it touched. */
 	public static inline final FULL_EVERY: Int = 10;
@@ -287,14 +296,17 @@ typedef LandOptions = {
 		final fixes: String = Path.join([_logs, LandRedOwner.FIXES_FILE]);
 		// the logs outlive an attempt: an earlier land's battery rows and fix list are never this one's
 		for (file in [batteryRows, baseRows, fixes]) if (FileSystem.exists(file)) FileSystem.deleteFile(file);
-		final steps: Array<{ name: String, step: () -> Outcome }> = [
+		// the gate of another machine this landing stands on, or null when the slice was gated here
+		final cloud: Null<LandCloud> = LandCloud.of(options, _summary);
+		final steps: Array<LandStep> = [
 			{ name: 'post-red', step: () -> PostLand.unsettled(cache, _postLand, _repo, _summary.detail) },
-			{ name: 'clean', step: clean },
+			{ name: 'clean', step: clean }
+		].concat(LandCloud.admission(cloud)).concat([
 			{ name: 'branch', step: shape },
 			{ name: 'base', step: ensureBase.bind(battery, baseRows) },
 			{ name: 'pick', step: pick.bind(reapply) },
 			{ name: 'build', step: build }
-		];
+		]);
 		// the first build read the tree before the footprint was taken back and rewritten, so a passed re-apply builds again
 		if (reapply != null) {
 			final again: LandSweep = reapply;
@@ -305,10 +317,11 @@ typedef LandOptions = {
 			final fold: FoldStep = probeFold;
 			foldNow = () -> fold(_repo, sliceId(_branch), _summary.detail);
 		}
-		final rest: Array<{ name: String, step: () -> Outcome }> = [
+		final rest: Array<LandStep> = [
 			{ name: 'fmt', step: _format.run },
-			{ name: 'commit', step: commit.bind(message, reapply) },
-			{ name: 'battery', step: () -> runBattery(battery, claimed -> landing = claimed, batteryRows, fixes) },
+			{ name: 'commit', step: commit.bind(message, reapply) }
+		].concat(LandCloud.ownRows(cloud, _candidate)).concat([
+			{ name: 'battery', step: () -> runBattery(battery, claimed -> landing = claimed, batteryRows, fixes, cloud) },
 			{ name: 'advance', step: () -> _candidate.advance(_summary.detail) },
 			{ name: 'binaries', step: install },
 			{ name: 'prose-refs', step: _prose.run },
@@ -326,7 +339,7 @@ typedef LandOptions = {
 				step: () ->
 					ArmSweep.afterwards(sweep, landing, ArmSweep.EVERY, _repo, git(['rev-parse', 'HEAD']).out.trim(), _summary.detail)
 			}
-		];
+		]);
 		for (step in rest) steps.push(step);
 		final ledger: Null<ExecLedger> = cache == null ? null : ExecLedger.under(cache);
 
@@ -335,6 +348,7 @@ typedef LandOptions = {
 		CpuMeter.end();
 		final left: Null<String> = _candidate.drop();
 		_print(_summary.table());
+
 		final inner: Array<LedgerRow> = FileSystem.exists(batteryRows) ? new ExecLedger(batteryRows).rows() : [];
 		final snapshot: Array<LedgerRow> = FileSystem.exists(baseRows) ? new ExecLedger(baseRows).rows() : [];
 		for (row in ExecLedger.ofLand(ExecLedger.ofSteps(LAND_PHASE, _summary.steps(), Date.now().getTime()), inner, snapshot)) {
@@ -482,19 +496,30 @@ typedef LandOptions = {
 	 * `dev battery` over the candidate tree, or a skip when there is no `request` (`--no-battery`). Quick or full is
 	 * decided here, from what the commit brought in and the count of landings, and the row names why; the number this landing
 	 * claimed from that count goes to `claimed`. A red battery whose every red row the branch owns leaves its fix list in `fixes`.
+	 * A commit gated on another machine is offered that gate's record, `cloud`'s, in place of the one beside the branch's worktree.
 	 */
-	private function runBattery(request: Null<BatteryRequest>, claimed: Int -> Void, ledger: String, fixes: String): Outcome {
+	private function runBattery(
+		request: Null<BatteryRequest>, claimed: Int -> Void, ledger: String, fixes: String, cloud: Null<LandCloud>
+	): Outcome {
 		if (request == null) return Skipped(NO_BATTERY);
 		final landing: Int = Tally.next(Path.join([request.cache, TALLY_DIR]));
 		claimed(landing);
 		final why: Null<String> = fullReason(_merged(_candidate.tree), landing, request.full, request.every);
-		final record: Null<String> = GateReuse.locate(_repo, _branch);
+		final record: Null<String> = cloud?.record ?? GateReuse.locate(_repo, _branch);
 		final mode: String = why == null ? 'battery quick' : 'battery full: $why';
-		_summary.detail(record == null ? mode : '$mode, offered the gate record of the branch\'s worktree');
+		final gated: String = cloud == null ? 'gate record of the branch\'s worktree' : 'cloud\'s gate record';
+		_summary.detail(record == null ? mode : '$mode, offered the $gated');
+		// the rows this machine ran itself are no rows of the battery, which refuses a waiver it cannot place
+		final allow: Array<String> = cloud == null ? request.allow : request.allow.filter(row -> !LandCloud.ROWS.contains(row));
+		final impact: Null<String> = why == null ? impactFile() : null;
 		final flags: Array<String> = batteryFlags(
-			request.allowBlast, request.snapshot, why != null, request.leased, Battery.clientTree(null, false) != null, request.allow,
-			_base, record, why == null ? impactFile() : null
+			request.allowBlast, request.snapshot, why != null, request.leased, Battery.clientTree(null, false) != null, allow, _base,
+			record, impact
 		);
+		if (cloud != null && impact != null) {
+			flags.push('--reuse-impact');
+			flags.push(impact);
+		}
 		// the battery's rows come back through a file of this land's own, never by position in the shared ledger
 		flags.push('--ledger');
 		flags.push(ledger);
@@ -643,6 +668,7 @@ typedef LandOptions = {
 		final mode: LeaseMode = Lease.ofEnvironment();
 		final queued: String = Path.join([repo, LandSweep.QUEUE]);
 		final probed: Null<String> = args.probeAdditions;
+
 		return land({
 			repo: repo,
 			branch: branch,
@@ -660,6 +686,7 @@ typedef LandOptions = {
 			postLand: PostLand.start,
 			warm: warming ? (tree, sha) -> BaselineWarm.start(tree, sha, request.cache, recipe) : null,
 			sweep: noBattery ? null : (tree, sha) -> ArmSweep.start(tree, sha, request.cache),
+			cloud: args.cloud,
 			probeFold: probed == null
 				? null
 				: (tree, slice, note) ->

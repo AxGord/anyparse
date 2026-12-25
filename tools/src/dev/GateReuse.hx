@@ -10,6 +10,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using Lambda;
 using StringTools;
 
 /** What a battery run is, compared with a `GateRecord`. */
@@ -25,6 +26,10 @@ typedef GateFacts = {
 
 	/** Whether the battery runs the whole jvm probe, of which the gate ran the compile alone. */
 	var jvmFull: Bool;
+
+	/** The classes the battery's suite runs when the gate's impact suite may stand for them (`--reuse-impact`); absent otherwise. */
+	@:optional
+	var only: Null<Array<String>>;
 
 }
 
@@ -50,13 +55,15 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	/** The gate's logs beside its worktree, the only place a record is ever read from. */
 	public static final LOGS_SUFFIX: String = '-logs/slice-gate';
 
+	private static inline final CORPUS_ROW: String = 'corpus';
+
 	/**
 	 * Each gate row a battery row may take over, as the pair `[gate row, battery row]`. A row missing
 	 * here — fmt, oracle, lint, blast — measures more than its gate namesake, so it always runs.
 	 */
 	private static final COVERS: Array<Array<String>> = [
 		['suite', 'suite'],
-		['corpus', 'corpus'],
+		[CORPUS_ROW, CORPUS_ROW],
 		['jvm', 'jvm probe'],
 		['kits', 'kit probes'],
 		['typer probes', 'typer probes']
@@ -127,15 +134,16 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 			'$fork missing';
 	}
 
-	/** What a battery run over `repo` is: its tree, its inputs and its options. */
-	public static function factsOf(repo: String, quick: Bool, jvmFull: Bool): GateFacts {
+	/** What a battery run over `rev` of `repo` is: its tree, its inputs and its options. */
+	public static function factsOf(repo: String, quick: Bool, jvmFull: Bool, ?only: Array<String>, rev: String = 'HEAD'): GateFacts {
 		return {
-			tree: treeOf(repo),
+			tree: treeOf(repo, rev),
 			toolchain: BaseEngine.toolchain(),
 			node: nodeVersion(),
 			fork: forkState(),
 			quick: quick,
-			jvmFull: jvmFull
+			jvmFull: jvmFull,
+			only: only
 		};
 	}
 
@@ -161,8 +169,8 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	 * only by its waiver, which the land must show and judge itself; the gate's suite
 	 * never verifies the shard plan, so a full battery runs its own; its jvm row is the probe's compile, so a battery that
 	 * runs the whole probe takes none; a suite the gate ran on the classes its change reaches
-	 * is no whole suite, so the land runs its own; the corpus row reads the suite's snapshot, so it is taken over only with
-	 * the suite.
+	 * is no whole suite, so the land runs its own unless `impactStands`; the corpus row reads the suite's snapshot, so it is
+	 * taken over only with the suite.
 	 */
 	public static function rows(record: GateRecord, facts: GateFacts): Array<String> {
 		if (refusal(record, facts) != null) return [];
@@ -172,9 +180,9 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 			final batteryRow: String = pair[1];
 			if (!record.rows.contains(gateRow)) continue;
 			if (record.allow.contains(gateRow)) continue;
-			if (gateRow == 'suite' && (!facts.quick || record.impact != null)) continue;
+			if (gateRow == 'suite' && (!facts.quick || (record.impact != null && !impactStands(record, facts)))) continue;
 			if (gateRow == 'jvm' && facts.jvmFull) continue;
-			if (gateRow == 'corpus' && (record.sweep == null || !taken.contains('suite'))) continue;
+			if (gateRow == CORPUS_ROW && (record.sweep == null || !taken.contains('suite'))) continue;
 			taken.push(batteryRow);
 		}
 		return taken;
@@ -209,6 +217,8 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 		final ended: String = treeOf(gate.tree);
 		final record: GateRecord = {
 			tree: started,
+			base: gate.base,
+			tip: cmd('git -C ${gate.tree} rev-parse HEAD').text().trim(),
 			passed: heldTree(gate.summary.passed(), started, ended),
 			toolchain: BaseEngine.toolchain(),
 			node: nodeVersion(),
@@ -218,6 +228,7 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 			tests: readings['tests'] ?? 0,
 			assertions: readings['assertions'] ?? 0,
 			impact: readings[IMPACT],
+			vouched: SuiteReuse.classesIn(gate.log(SuiteReuse.CLASSES)),
 			sweep: FileSystem.exists(sweep) ? sweep : null,
 			timings: timingsOf(gate.summary.ledgerSteps(), Date.now().getTime())
 		};
@@ -233,7 +244,8 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 		final file: Null<String> = ask.reuse;
 		if (file == null) return { gate: null, rows: [] };
 		final gate: Null<GateRecord> = read(file);
-		final facts: GateFacts = factsOf(repo, ask.quick, ask.jvmFull);
+		final listed: Null<String> = ask.reuseImpact;
+		final facts: GateFacts = factsOf(repo, ask.quick, ask.jvmFull, listed == null ? null : SuiteReuse.classesIn(listed));
 		final taken: Array<String> = gate == null ? [] : rows(gate, facts);
 		print(report(gate, facts, taken));
 		return { gate: taken.length == 0 ? null : gate, rows: taken };
@@ -242,6 +254,19 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	/** The gate's `steps` as the `ExecLedger` lines of its `gate` phase, recorded at `at`. */
 	public static function timingsOf(steps: Array<Step>, at: Float): Array<String> {
 		return ExecLedger.ofSteps('gate', steps, at, SliceGate.GATE_BRANCHES).map(ExecLedger.encode);
+	}
+
+	/**
+	 * Whether the impact suite of `record` holds the pass of every class the battery's suite would run: the battery names them,
+	 * the gate vouched for each, and a corpus class among them left the snapshot and the row the battery's corpus row stands on.
+	 */
+	public static function impactStands(record: GateRecord, facts: GateFacts): Bool {
+		final only: Null<Array<String>> = facts.only;
+		final vouched: Null<Array<String>> = record.vouched;
+		if (only == null || vouched == null) return false;
+		final held: Array<String> = vouched;
+		final corpusHeld: Bool = record.sweep != null && record.rows.contains(CORPUS_ROW) && !record.allow.contains(CORPUS_ROW);
+		return only.foreach(name -> held.contains(name) && (name != ShardPlan.CORPUS_CLASS || corpusHeld));
 	}
 
 }

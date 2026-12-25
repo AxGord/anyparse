@@ -142,18 +142,21 @@ typedef SuiteSplit = {
 	}
 
 	/**
-	 * Leave `record`, the check's own, as the one a later check keeps classes from when its suite vouches, with the classes it
-	 * vouched for and the corpus snapshot of `tree`; a check that does not vouch leaves the earlier record standing.
+	 * Leave `record`, the check's own, as the one a later check keeps classes from when its suite vouches, with the corpus
+	 * snapshot of `tree`; a check that does not vouch, or whose impact suite names no class, leaves the earlier record standing.
 	 */
 	public static function keep(tree: String, logs: String, record: GateRecord, held: Bool): Void {
-		final classes: String = Path.join([logs, CLASSES]);
-		if (!vouches(record, held) || (record.impact != null && !FileSystem.exists(classes))) return;
-		record.vouched = record.impact == null ? null : File.getContent(classes).split('\n').filter(name -> name != '');
+		if (!vouches(record, held) || (record.impact != null && record.vouched == null)) return;
 		final snapshot: String = Path.join([tree, GateTree.SWEEP_SNAPSHOT]);
 		final copy: String = Path.join([logs, SWEEP]);
 		record.sweep = FileSystem.exists(snapshot) ? copy : null;
 		if (FileSystem.exists(snapshot)) File.copy(snapshot, copy);
 		GateReuse.write(Path.join([logs, FILE]), record);
+	}
+
+	/** The test classes `file` lists, one per line, or null when there is no such file. */
+	public static function classesIn(file: String): Null<Array<String>> {
+		return FileSystem.exists(file) ? File.getContent(file).split('\n').filter(name -> name != '') : null;
 	}
 
 	/** Whether `record` keeps the pass of `name` when the change since its tree reaches only `reached`. */

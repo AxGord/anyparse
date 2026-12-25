@@ -3,6 +3,9 @@ package unit.dev;
 import dev.BatteryAsk;
 import dev.GateRecord;
 import dev.GateReuse;
+import dev.GateTree;
+import dev.ShardPlan;
+import dev.SuiteReuse;
 import devkit.Args;
 import devkit.Cmd.cmd;
 import devkit.Summary.Outcome;
@@ -197,17 +200,10 @@ using StringTools;
 	@:killer('M-GATE-REUSE-COMPILE-STANDS-FOR-PROBE')
 	public function testAnOfferedRecordStandsForTheCompileInAQuickBatteryOnly(): Void {
 		TempDir.with(dir -> {
-			final repo: String = dir.file('repo');
-			FileSystem.createDirectory(repo);
-			git(repo, ['init', '-q', '-b', 'main']);
-			git(repo, ['commit', '-q', '--allow-empty', '-m', 'base']);
+			final repo: String = committed(dir.file('repo'));
 			final here: GateFacts = GateReuse.factsOf(repo, true, false);
-			final record: GateRecord = passing(here.tree);
-			record.toolchain = here.toolchain;
-			record.node = here.node;
-			record.fork = here.fork;
 			final file: String = dir.file(GateReuse.FILE);
-			GateReuse.write(file, record);
+			GateReuse.write(file, passingHere(here));
 			final said: Array<String> = [];
 			final quick: GateOffer = GateReuse.offer(new BatteryAsk(new Args(['--quick', '--reuse', file])), repo, said.push);
 			Assert.isTrue(quick.rows.contains('jvm probe'), said.join('\n'));
@@ -218,6 +214,89 @@ using StringTools;
 			Assert.isTrue(whole.rows.contains('kit probes'));
 			Assert.isNull(GateReuse.offer(new BatteryAsk(new Args(['--quick'])), repo, said.push).gate, 'nothing offered');
 			Assert.equals(2, said.length, 'and nothing said');
+		});
+	}
+
+	/** The impact suite of a gate on another machine stands for a land that runs no class the gate did not vouch for. */
+	@:pin('control')
+	@:killer('M-GATE-REUSE-IMPACT-UNVOUCHED')
+	public function testAnImpactSuiteStandsForTheClassesItVouchedForAndNoOther(): Void {
+		final impact: GateRecord = passing('t1');
+		impact.impact = 2;
+		impact.vouched = ['a.A', ShardPlan.CORPUS_CLASS];
+		final land: GateFacts = facts('t1');
+		land.only = ['a.A', ShardPlan.CORPUS_CLASS];
+		Assert.same(['suite', 'corpus', 'jvm probe', 'kit probes', 'typer probes'], GateReuse.rows(impact, land));
+		land.only = ['a.A', 'a.B'];
+		Assert.isFalse(GateReuse.impactStands(impact, land), 'a class the gate did not vouch for');
+		land.only = ['a.A', ShardPlan.CORPUS_CLASS];
+		impact.sweep = null;
+		Assert.isFalse(GateReuse.impactStands(impact, land), 'the corpus class without the snapshot the corpus row reads');
+		impact.sweep = passing('t1').sweep;
+		impact.allow = ['corpus'];
+		Assert.isFalse(GateReuse.impactStands(impact, land), 'nor with a corpus row that passed by a waiver');
+		impact.allow = [];
+		impact.rows = ['suite'];
+		Assert.isFalse(GateReuse.impactStands(impact, land), 'nor with one that did not pass');
+		land.only = ['a.A'];
+		Assert.isTrue(GateReuse.impactStands(impact, land));
+		impact.vouched = null;
+		Assert.isFalse(GateReuse.impactStands(impact, land), 'a record that names no class');
+	}
+
+	/** A battery takes an impact suite over only when it is asked to: a land of a slice gated on this machine is not. */
+	@:pin('control')
+	@:killer('M-GATE-REUSE-IMPACT-UNASKED')
+	public function testAnImpactSuiteIsTakenOverOnlyWhenTheBatteryIsAskedTo(): Void {
+		TempDir.with(dir -> {
+			final repo: String = committed(dir.file('repo'));
+			final record: GateRecord = passingHere(GateReuse.factsOf(repo, true, false));
+			record.impact = 1;
+			record.vouched = ['a.A'];
+			final file: String = dir.file(GateReuse.FILE);
+			GateReuse.write(file, record);
+			final list: String = dir.file('only.txt');
+			File.saveContent(list, 'a.A\n');
+			final offer: Array<String> -> Array<String> = words ->
+				GateReuse.offer(new BatteryAsk(new Args(['--quick', '--reuse', file].concat(words))), repo, line -> {}).rows;
+			Assert.isTrue(offer(['--reuse-impact', list]).contains('suite'));
+			Assert.isFalse(offer([]).contains('suite'));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-REUSE-RECORD-UNNAMED')
+	public function testACheckLeavesTheBaseTheTipAndTheClassesItVouchedForInItsRecord(): Void {
+		TempDir.with(dir -> {
+			final repo: String = committed(dir.file('repo'));
+			final base: String = cmd('git -C $repo rev-parse HEAD').text().trim();
+			git(repo, ['commit', '-q', '--allow-empty', '-m', 'slice']);
+			final logs: String = dir.file('logs');
+			FileSystem.createDirectory(logs);
+			final gate: GateTree = new GateTree({
+				tree: repo,
+				logs: logs,
+				baseline: false,
+				base: base,
+				frozen: [],
+				infra: [],
+				arms: [],
+				allow: [],
+				allowArms: [],
+				noArms: false,
+				threads: null,
+				run: 'r'
+			});
+			gate.summary.add('suite', Passed);
+			SuiteReuse.ran(logs, ['a.A']);
+			File.saveContent(gate.log(GateReuse.SWEEP), '{}');
+			GateReuse.keep(gate, [GateReuse.IMPACT => 1], GateReuse.treeOf(repo));
+			final left: Null<GateRecord> = GateReuse.read(gate.log(GateReuse.FILE));
+			Assert.equals(base, left?.base);
+			Assert.equals(cmd('git -C $repo rev-parse HEAD').text().trim(), left?.tip);
+			Assert.same(['a.A'], left?.vouched);
+			Assert.equals(true, left?.passed);
+			Assert.equals(gate.log(GateReuse.SWEEP), left?.sweep);
 		});
 	}
 
@@ -249,6 +328,8 @@ using StringTools;
 	private static function passing(tree: String): GateRecord {
 		return {
 			tree: tree,
+			base: 'b1',
+			tip: 'c1',
 			passed: true,
 			toolchain: 'Haxe 4',
 			node: 'v20.1.0',
@@ -287,6 +368,23 @@ using StringTools;
 
 	private static function git(repo: String, words: Array<String>): Void {
 		cmd('git -c user.name=gate -c user.email=gate@example.com -c commit.gpgsign=false -C $repo $words').run().check();
+	}
+
+	/** A repository at `repo` whose `main` holds one empty commit. */
+	private static function committed(repo: String): String {
+		FileSystem.createDirectory(repo);
+		git(repo, ['init', '-q', '-b', 'main']);
+		git(repo, ['commit', '-q', '--allow-empty', '-m', 'base']);
+		return repo;
+	}
+
+	/** A passed record of a gate that ran on the very tree and inputs `here`. */
+	private static function passingHere(here: GateFacts): GateRecord {
+		final record: GateRecord = passing(here.tree);
+		record.toolchain = here.toolchain;
+		record.node = here.node;
+		record.fork = here.fork;
+		return record;
 	}
 
 }

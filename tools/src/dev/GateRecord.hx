@@ -9,6 +9,14 @@ package dev;
 	/** The gated tip's tree id (`git rev-parse HEAD^{tree}`), the one thing a land compares its merge with. */
 	var tree: String;
 
+	/** The commit the slice was measured against (`GateTree.base`); absent in an older record, which `dev land --cloud` refuses. */
+	@:optional
+	var base: Null<String>;
+
+	/** The gated commit; a land of the same change makes another one, so `tree` is what is compared and this only names it. */
+	@:optional
+	var tip: Null<String>;
+
 	var passed: Bool;
 
 	/** The compiler that built the binaries the rows ran (`BaseEngine.toolchain`). */

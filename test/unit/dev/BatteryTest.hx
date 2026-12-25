@@ -4,6 +4,7 @@ import anyparse.grammar.json.JsonFormat;
 import dev.Battery;
 import dev.BatteryPlan;
 import dev.BatteryPlanWriter;
+import dev.GateRecord;
 import devkit.Args.UsageError;
 import devkit.BranchReportJson;
 import devkit.BranchReportJsonParser;
@@ -71,12 +72,16 @@ using StringTools;
 
 	@:pin('guard')
 	public function testAFailedRowNamedByAllowIsWaivedAndNoOtherIs(): Void {
+		final said: Array<String> = [];
 		final red: Outcome = Failed('8 fixtures changed');
-		Assert.equals('8 fixtures changed', Battery.waiver('corpus', ['corpus'], red));
-		Assert.isNull(Battery.waiver('lint', ['corpus'], red), 'a row not named keeps its failure');
-		Assert.isNull(Battery.waiver('corpus', [], red));
-		Assert.isNull(Battery.waiver('corpus', ['corpus'], NotRun('the suite was red')), 'a row that did not run is not waived');
-		Assert.isNull(Battery.waiver('corpus', ['corpus'], Passed));
+		Assert.same(Passed, Battery.waive('corpus', ['corpus'], red, said.push));
+		Assert.same(['allowed: 8 fixtures changed'], said);
+		Assert.same(red, Battery.waive('lint', ['corpus'], red, said.push), 'a row not named keeps its failure');
+		Assert.same(red, Battery.waive('corpus', [], red, said.push));
+		final idle: Outcome = NotRun('the suite was red');
+		Assert.same(idle, Battery.waive('corpus', ['corpus'], idle, said.push), 'a row that did not run is not waived');
+		Assert.same(Passed, Battery.waive('corpus', ['corpus'], Passed, said.push));
+		Assert.equals(1, said.length);
 		Assert.isTrue(Battery.rowNames().contains('corpus') && Battery.rowNames().contains('fmt xconfig'));
 		Assert.isTrue(Battery.rowNames().contains('fmt squash'));
 	}
@@ -378,12 +383,68 @@ using StringTools;
 		Assert.equals('skipped', jvmRow(true, false, true), 'with --no-jvm');
 	}
 
+	@:pin('control')
+	@:killer('M-BATTERY-IMPACT-COUNTS-AS-WHOLE')
+	public function testTheCountsOfAnImpactSuiteTakenOverAreNeverTheWholeSuites(): Void {
+		final gate: GateRecord = {
+			tree: 't1',
+			passed: true,
+			toolchain: 'Haxe 4',
+			fork: '',
+			allow: [],
+			rows: ['suite'],
+			tests: 7,
+			assertions: 9,
+			impact: 3
+		};
+		final impact: Map<String, Int> = [];
+		Battery.takeCounts(impact, gate, ['a.A', 'a.B']);
+		Assert.isFalse(impact.exists('tests'), 'a snapshot would keep them as the whole suite\'s');
+		Assert.stringContains('impact — 2 class(es), 7 tests / 9 assertions', Battery.totalsLines(impact, null, null)[0]);
+		gate.impact = null;
+		final whole: Map<String, Int> = [];
+		Battery.takeCounts(whole, gate, null);
+		Assert.equals('suite  7 tests / 9 assertions', Battery.totalsLines(whole, null, null)[0]);
+	}
+
+	@:pin('control')
+	@:killer('M-BATTERY-ROW-WAIVER-IGNORED')
+	public function testARedRowTheBatteryIsToldToAllowPassesInItsBranch(): Void {
+		final corpus: Array<String> -> StepRecord = allow -> TempDir.with(dir -> impactRun(dir, null, allow).steps[1]);
+		Assert.equals('failed', corpus([]).outcome);
+		Assert.equals('passed', corpus(['corpus']).outcome);
+	}
+
+	public function testAnImpactSuiteTakenOverCountsTheClassesThisRunWouldHaveRun(): Void {
+		TempDir.with(dir -> {
+			final report: BranchReportJson = impactRun(dir, ['a.A', 'a.B'], [], {
+				tree: 't1',
+				passed: true,
+				toolchain: 'Haxe 4',
+				fork: '',
+				allow: [],
+				rows: ['suite'],
+				tests: 7,
+				assertions: 9,
+				impact: 3
+			});
+			Assert.equals('skipped', report.steps[0].outcome);
+			final readings: Map<String, Int> = [ for (r in report.readings) r.name => r.value ];
+			Assert.equals(2, readings['impact-classes']);
+			Assert.equals(7, readings['impact-tests']);
+			Assert.isFalse(readings.exists('tests'));
+		});
+	}
+
 	private static function git(repo: String, words: Array<String>): Void {
 		cmd('git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -C $repo $words').run().check();
 	}
 
-	/** The steps of the suite and corpus rows over a fake runner, for a plan whose suite is limited to `only`. */
-	private static function impactRun(dir: TempDir, only: Array<String>): BranchReportJson {
+	/**
+	 * The steps of the suite and corpus rows over a fake runner, for a plan whose suite is limited to `only`, whose waivers are
+	 * `allow` and whose rows the record `gate` stands for.
+	 */
+	private static function impactRun(dir: TempDir, only: Null<Array<String>>, ?allow: Array<String>, ?gate: GateRecord): BranchReportJson {
 		final tree: String = dir.file('tree');
 		final work: String = dir.file('work');
 		FileSystem.createDirectory(dir.file('tree/bin'));
@@ -403,12 +464,14 @@ using StringTools;
 			quick: true,
 			snapshot: false,
 			allowBlast: false,
-			allow: [],
+			allow: allow ?? [],
 			client: null,
 			jvmOff: true,
 			jvmFull: false,
 			run: 'r',
-			ownLease: false
+			ownLease: false,
+			gate: gate,
+			reused: gate?.rows
 		};
 		File.saveContent(dir.file('work/plan.json'), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
 		Assert.equals(0, Battery.main(['--rows', 'suite,corpus', '--plan', dir.file('work/plan.json')]));

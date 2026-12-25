@@ -1,6 +1,7 @@
 package dev;
 
 import dev.BaselineWarm.WarmRecipe;
+import dev.LandCloud.CloudAsk;
 import devkit.Args;
 
 /**
@@ -25,6 +26,9 @@ import devkit.Args;
 	public final probeAdditions: Null<String>;
 	public final recipe: WarmRecipe;
 
+	/** What a cloud session returned and the rows this machine runs need (`--cloud`), or null for a slice gated here. */
+	public final cloud: Null<CloudAsk>;
+
 	public function new(argv: Array<String>) {
 		final args: Args = new Args(argv);
 		message = args.option('-m');
@@ -40,6 +44,8 @@ import devkit.Args;
 		queue = args.option('--queue');
 		probeAdditions = args.option('--probe-additions');
 		recipe = { frozen: args.options('--warm-frozen'), infra: args.options('--warm-infra') };
+		final returned: Null<String> = args.option('--cloud');
+		cloud = returned == null ? null : { dir: returned, infra: recipe.infra, allow: allow };
 		branch = args.positionals(['<branch>'])[0];
 	}
 
