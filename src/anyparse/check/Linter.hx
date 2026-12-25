@@ -134,7 +134,8 @@ using Lambda;
 	 * those gates and BEFORE supersession: a finding the caller withholds must not take the finding it supersedes with it.
 	 *
 	 * `keepMemos` false releases each run memo of `plugin` after the last of `checks` that reads it (`RunMemoReader`), and the
-	 * reference indexes, which checks read to the end of the registry, after every one of `checks`. It
+	 * reference indexes, which checks read to the end of the registry, after every one of `checks`, with the parsed roots
+	 * that have no projection left to give (`ParsedRootMemo.release`). It
 	 * defaults to true, the inverse of `run`'s, because the fix verifiers that call this ask the same checks again.
 	 */
 	public static function collect(
@@ -148,6 +149,7 @@ using Lambda;
 		for (at => check in checks) {
 			for (violation in runGated(check, files, plugin, resolveConfig)) raw.push(violation);
 			if (keepMemos) continue;
+			if (plugin is CachingGrammarPlugin) (cast plugin: CachingGrammarPlugin).parsedRoots.release();
 			final cache: Null<RefsCache> = plugin.refShape().refsCache;
 			if (cache == null) continue;
 			cache.releaseReferences();
@@ -180,9 +182,9 @@ using Lambda;
 	 * of `enabled`. The CLI's non-`--rule` path passes true explicitly to keep config-disabled rules
 	 * out of a full report. `narrow` is `collect`'s: it withholds findings before supersession.
 	 *
-	 * A run memo leaves the heap after the last of the checks that reads it, and the reference indexes after every check, unless
-	 * `keepMemos`: a caller that asks the same checks of the same `plugin` again (`--fix`, pass after pass) passes true and
-	 * drops them itself (`retainSources`).
+	 * A run memo leaves the heap after the last of the checks that reads it, the reference indexes after every check and a
+	 * parsed root once every projection was taken of it, unless `keepMemos`: a caller that asks the same checks of the same
+	 * `plugin` again (`--fix`, pass after pass) passes true and drops them itself (`retainSources`).
 	 */
 	public static function run(
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?checks: Array<Check>,

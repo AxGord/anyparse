@@ -4,6 +4,7 @@ import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.GrammarPlugin.LayoutMetrics;
 import anyparse.query.QueryNode;
 import anyparse.query.SpanTypeInfoProvider.SpanTypeInfo;
+import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.runtime.Span;
 import haxe.Exception;
 import sys.io.File;
@@ -97,11 +98,10 @@ class CachingGrammarPluginTest extends Test {
 		final cached: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
 		final first: String = 'class OneParseProbeA<T> {\n\tvar x: Int;\n\tfunction f(): Void {}\n}';
 		final second: String = 'class OneParseProbeB {\n\tvar y: String;\n}';
-		final before: Int = cached.rootParses;
 		projectEveryWay(cached, first);
-		Assert.equals(1, cached.rootParses - before, 'four projections of one source cost ONE parse');
+		Assert.equals(1, cached.parsedRoots.parses, 'four projections of one source cost ONE parse');
 		projectEveryWay(cached, second);
-		Assert.equals(2, cached.rootParses - before, 'a second distinct source costs exactly one more');
+		Assert.equals(2, cached.parsedRoots.parses, 'a second distinct source costs exactly one more');
 	}
 
 	/**
@@ -118,12 +118,11 @@ class CachingGrammarPluginTest extends Test {
 		final superseded: String = 'class RetainProbeB {\n\tvar y: String;\n}';
 		final kept: QueryNode = cached.parseFile(current);
 		Assert.notNull(cached.parseFile(superseded));
-		final before: Int = cached.rootParses;
 		cached.retainSources([current]);
 		Assert.isTrue(cached.parseFile(current) == kept, 'a live source keeps its tree, identity included');
-		Assert.equals(0, cached.rootParses - before, 'and costs no parse');
+		Assert.equals(2, cached.parsedRoots.parses, 'and costs no parse beside the first of each');
 		Assert.notNull(cached.parseFile(superseded));
-		Assert.equals(1, cached.rootParses - before, 'a dropped source is parsed again when it is asked for');
+		Assert.equals(3, cached.parsedRoots.parses, 'a dropped source is parsed again when it is asked for');
 	}
 
 	/**
@@ -168,12 +167,12 @@ class CachingGrammarPluginTest extends Test {
 	public function testSkipParseSourceStillThrowsAndIsNotCached(): Void {
 		final cached: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
 		final src: String = 'class SkipParseProbe { function (';
-		final before: Int = cached.rootParses;
+		final before: Int = cached.parsedRoots.parses;
 		Assert.raises(cached.parseFile.bind(src), Exception);
 		Assert.raises(cached.parseFile.bind(src), Exception);
 		Assert.isFalse(cached.spanTypeInfo(src).declaredTypes.keys().hasNext(), 'a failed parse yields the empty bundle');
 		Assert.isFalse(cached.importMap(src).keys().hasNext(), 'a failed parse yields the empty import map');
-		Assert.equals(1, cached.rootParses - before, 'the failed parse is memoised too - one attempt, not four');
+		Assert.equals(1, cached.parsedRoots.parses - before, 'the failed parse is memoised too - one attempt, not four');
 	}
 
 	/**
@@ -200,7 +199,7 @@ class CachingGrammarPluginTest extends Test {
 		Assert.equals(types, mapDigest(reverse.spanTypeInfo(src).declaredTypes), 'spanTypeInfo second');
 		Assert.equals(refs, shapeOf(reverse.parseFileTypeRefs(src)), 'parseFileTypeRefs third');
 		Assert.equals(tree, shapeOf(reverse.parseFile(src)), 'parseFile last');
-		Assert.equals(1, reverse.rootParses, 'the reverse wrapper parsed that source exactly once');
+		Assert.equals(1, reverse.parsedRoots.parses, 'the reverse wrapper parsed that source exactly once');
 	}
 
 	/**
@@ -247,10 +246,31 @@ class CachingGrammarPluginTest extends Test {
 		Assert.same([], consumedFromWrapped.filter(n -> !plugin.contains(n)));
 	}
 
+	/**
+	 * The declarations of a file are the same whether its root is still
+	 * held or was released and only its declarations are parsed again.
+	 */
+	@:pin('guard')
+	public function testDeclarationsAreTheSameAfterTheRootWasReleased(): Void {
+		final file: String = 'p/ReleasedProbe.hx';
+		final source: String = 'package p;\n\nimport haxe.io.Bytes;\n\nclass ReleasedProbe<T> extends Base implements Face {\n\n'
+			+ '\tpublic var raw(default, null): Bytes;\n\n\tpublic static function pick(v: Int): Int {\n\t\treturn v + 1;\n\t}\n\n}\n\n'
+			+ 'typedef Side = { final a: Int; };\n';
+		final holding: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+		final released: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+		for (plugin in [holding, released]) projectEveryWay(plugin, source);
+		released.parsedRoots.release();
+		Assert.notNull(holding.parsedRoots.held(source));
+		Assert.isNull(released.parsedRoots.held(source));
+		final expected: Null<FileInfo> = holding.declarationsOf(file, source);
+		Assert.equals('ReleasedProbe,Side', expected == null ? 'null' : expected.types.map(t -> t.name).join(','));
+		Assert.same(expected, released.declarationsOf(file, source));
+	}
+
 	/** Every source-taking projection of one source, in the order a lint run demands them. */
 	private static function projectEveryWay(cached: CachingGrammarPlugin, source: String): Void {
 		// The four results are deliberately discarded: this helper exists to DEMAND each
-		// projection, and what the callers assert on is `rootParses` — how many times that
+		// projection, and what the callers assert on is `parsedRoots.parses` — how many times that
 		// demand reached a real parse. Suppressed per line rather than worked around,
 		// because the discard IS the point; a sink local would make the values read as if
 		// they mattered.

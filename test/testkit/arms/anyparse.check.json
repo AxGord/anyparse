@@ -973,6 +973,14 @@
 			"find": "if (keepMemos) continue;",
 			"replace": "",
 			"note": "a run told to keep its memos drops them all the same, so each pass of --fix builds the reference index of every tree again for every check"
+		},
+		{
+			"name": "M-LINT-ROOTS-NOT-RELEASED",
+			"type": "anyparse.check.Linter",
+			"method": "collect",
+			"find": "if (plugin is CachingGrammarPlugin) (cast plugin: CachingGrammarPlugin).parsedRoots.release();",
+			"replace": "",
+			"note": "the parsed root of every file any check asked about stays on the heap to the end of a plain lint"
 		}
 	]
 }

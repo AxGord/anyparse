@@ -197,16 +197,16 @@ typedef ResolutionScope = {
  * caches above could not share: `parseFile`, `parseFileTypeRefs`, `spanTypeInfo` and
  * `importMap` each memoise a DIFFERENT projection, so each used to begin by parsing the
  * source again. When the wrapped grammar offers `ParsedRootProvider` the four go through
- * ONE memoised root instead, and a source is parsed once per run however many
- * projections that run demands (`rootParses` counts them). Instance state like every
- * cache here, run-scoped for the same reason, and never shared across threads.
+ * ONE memoised root instead, and a source is parsed once however many projections are
+ * asked for while `parsedRoots` holds its root. Instance state like every cache here,
+ * run-scoped for the same reason, and never shared across threads.
  */
 @:nullSafety(Strict)
 final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoProvider implements SpanTypeInfoProvider
 		implements SymbolIndexHost {
 
-	/** Roots parsed by this wrapper — one per distinct source once the projections share it. */
-	public var rootParses(default, null): Int = 0;
+	/** The ONE parse per source the projections of `ParsedRootProvider` share; a plain lint drops the roots that gave all of them. */
+	public final parsedRoots: ParsedRootMemo<Any> = new ParsedRootMemo();
 
 	/** What this run already knows of the grammar's writer: the texts it hands back unchanged, and its layout facts. */
 	public final writerMemo: WriterMemo = new WriterMemo();
@@ -217,10 +217,6 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	 */
 	public var editJournal: Null<EditJournal> = null;
 
-	// The parsed ROOT per source — the one thing the projection caches below could not
-	// share, so each of them re-parsed. Values may be null (a source that does not parse
-	// memoises its failure too), so reads go through `exists`, not a null test.
-	private final _rootCache: Map<String, Null<Any>> = [];
 	private final _parseCache: Map<String, QueryNode> = [];
 	private final _typeRefCache: Map<String, QueryNode> = [];
 	private final _branchAwareCache: Map<String, QueryNode> = [];
@@ -436,7 +432,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		// and holding their roots buys no parses — it costs only peak memory, which is the whole of
 		// what dropping them saves. A later demand the shared tier does not cover simply
 		// re-parses, which is correct, just slower.
-		for (entry in sources.library.entries()) _rootCache.remove(entry.source);
+		for (entry in sources.library.entries()) parsedRoots.forget(entry.source);
 		return sources.report.concat(sources.library.entries());
 	}
 
@@ -673,7 +669,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		SharedParseTier.noteInnerParse();
 		final provider: Null<ParsedRootProvider> = _rootProvider;
 		final tree: QueryNode = provider != null
-			? provider.treeFromRoot(rootOf(provider, source), source, false)
+			? provider.treeFromRoot(parsedRoots.of(source, Tree, provider.parseRoot), source, false)
 			: _inner.parseFile(source);
 		_parseCache[source] = tree;
 		return tree;
@@ -684,7 +680,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		if (cached != null) return cached;
 		final provider: Null<ParsedRootProvider> = _rootProvider;
 		final tree: QueryNode = provider != null
-			? provider.treeFromRoot(rootOf(provider, source), source, true)
+			? provider.treeFromRoot(parsedRoots.of(source, TypeRefTree, provider.parseRoot), source, true)
 			: _inner.parseFileTypeRefs(source);
 		_typeRefCache[source] = tree;
 		return tree;
@@ -892,7 +888,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 			if (tree != null) dropped.push(tree);
 			cache.remove(source);
 		}
-		for (source in staleKeys(_rootCache, keep)) _rootCache.remove(source);
+		parsedRoots.retain(keep);
 		for (source in staleKeys(_spanInfoCache, keep)) _spanInfoCache.remove(source);
 		for (source in staleKeys(_lexicalRegionsCache, keep)) _lexicalRegionsCache.remove(source);
 		writerMemo.retainTexts(keep);
@@ -915,7 +911,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		final provider: Null<ParsedRootProvider> = _rootProvider;
 		final batched: Null<SpanTypeInfoProvider> = _inner is SpanTypeInfoProvider ? cast _inner : null;
 		final result: SpanTypeInfo = if (provider != null)
-			provider.spanTypeInfoFromRoot(rootOf(provider, source), source);
+			provider.spanTypeInfoFromRoot(parsedRoots.of(source, SpanInfo, provider.parseRoot), source);
 		else if (batched != null)
 			batched.spanTypeInfo(source);
 		else
@@ -965,7 +961,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		final provider: Null<ParsedRootProvider> = _rootProvider;
 		final inner: Null<TypeInfoProvider> = _inner is TypeInfoProvider ? cast _inner : null;
 		final result: Map<String, String> = if (provider != null)
-			provider.importMapFromRoot(rootOf(provider, source), source, path);
+			provider.importMapFromRoot(parsedRoots.of(source, ImportMap, provider.parseRoot), source, path);
 		else if (inner != null)
 			inner.importMap(source, path);
 		else
@@ -1040,7 +1036,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		final info: Null<FileInfo> = if (provider == null) {
 			IndexScope.over([{ file: file, source: source }], this).fileInfo(file);
 		} else {
-			final full: Null<Any> = _rootCache[source];
+			final full: Null<Any> = parsedRoots.held(source);
 			SymbolIndexBuilder.declarationsFromRoot(file, source, full ?? provider.parseDeclarationsRoot(source), provider, this);
 		};
 		_declarations[file] = { source: source, info: info };
@@ -1058,21 +1054,6 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	/** The injected scope's two-and-a-half views, forced (the library read happens here), or null when none was injected. */
 	private inline function scopeSources(): Null<ResolutionSources> {
 		return _resolutionScope?.sources();
-	}
-
-	/**
-	 * The parsed root of `source`, memoised for the whole run — the ONE parse the four
-	 * projections above share. `exists` is the read rather than a null test because a
-	 * source that does not parse memoises a NULL root, so a skip-parse file is not
-	 * re-parsed once per projection either. Called only where `provider` is in hand, so
-	 * the capability check stays at the call site instead of being re-tested here.
-	 */
-	private function rootOf(provider: ParsedRootProvider, source: String): Null<Any> {
-		if (_rootCache.exists(source)) return _rootCache[source];
-		final root: Null<Any> = provider.parseRoot(source);
-		_rootCache[source] = root;
-		rootParses++;
-		return root;
 	}
 
 	/**

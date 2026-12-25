@@ -18929,6 +18929,38 @@
 			"find": "for (span in LeafSpans.collect(tree, [])) keep(span.from, span.to);",
 			"replace": "",
 			"note": "a blank line inside a heredoc body, for which the shell grammar reports no lexical region, counts as layout, so an edit of the data the script writes reads as no change"
+		},
+		{
+			"name": "M-ROOTS-RELEASE-FORGETS-FAILURES",
+			"type": "anyparse.query.ParsedRootMemo",
+			"method": "release",
+			"find": "if (root != null && spent(source)) source",
+			"replace": "if (spent(source)) source",
+			"note": "a release drops the record of a file that does not parse too, so every later check of a plain lint tries the file again"
+		},
+		{
+			"name": "M-ROOTS-HELD-PARSED-AGAIN",
+			"type": "anyparse.query.ParsedRootMemo",
+			"method": "of",
+			"find": "if (!_roots.exists(source)) {",
+			"replace": "{",
+			"note": "each projection of one source parses it again"
+		},
+		{
+			"name": "M-ROOTS-RETAIN-KEEPS-STALE",
+			"type": "anyparse.query.ParsedRootMemo",
+			"method": "retain",
+			"find": "forget(source);",
+			"replace": "{}",
+			"note": "the root of every text a --fix run ever parsed stays on the heap to its end"
+		},
+		{
+			"name": "M-ROOTS-RELEASED-UNSPENT",
+			"type": "anyparse.query.ParsedRootMemo",
+			"method": "release",
+			"find": "if (root != null && spent(source)) source",
+			"replace": "if (root != null) source",
+			"note": "a root goes while a projection is still to be taken of it, so a plain lint parses every file again for each projection a later check asks first"
 		}
 	]
 }
