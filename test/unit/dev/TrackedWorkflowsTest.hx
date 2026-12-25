@@ -191,12 +191,28 @@ using StringTools;
 		final axes: String = stateBlock(review, 'axes');
 		utest.Assert.isTrue(axes.contains('6. Design of the new code'), 'the axes prompt asks for the design axis');
 		utest.Assert.isTrue(axes.contains('`follow-up:` in review_text'), 'a finding that is no fix item is named for the parent');
+		utest.Assert.isTrue(axes.contains('Pre-existing (behaviour'), 'a design defect the base had too is no pre-existing line');
+		final fixes: String = stateBlock(File.getContent('$ROOT/slice-pipeline.yaml'), 'fixes');
+		utest.Assert.isTrue(
+			fixes.contains('A behaviour finding that fails on the'), 'only a behaviour finding leaves the round as pre-existing'
+		);
+		utest.Assert.isTrue(
+			fixes.contains('in a function the slice changed stays on the fix list'), 'a listed shape the base had too stays in the round'
+		);
 		final brief: String = File.getContent('$ROOT/lib/reviewer-brief.md');
 		utest.Assert.isTrue(brief.contains('\n6. Design of the new code'), 'the axis the prompt refers to is axis 6 of the brief');
-		for (text in [axes, brief])
+		for (text in [axes, brief]) {
 			utest.Assert.isTrue(
 				text.contains('A finding axis 2 covers is routed by axis 2, whatever its size'), 'axis 6 never downgrades axis 2'
 			);
+			utest.Assert.isTrue(text.contains('read WHOLE'), 'a changed function is judged whole, not by its hunk');
+			utest.Assert.isTrue(text.contains('is a FIXES item, whatever its size'), 'a listed shape is never left as a follow-up');
+			utest.Assert.isTrue(text.contains('A comment justifying the shape is no'), 'a comment does not excuse a listed shape');
+			utest.Assert.isTrue(
+				text.contains('A listed defect in untouched code the slice only reads → a `review_lessons` record'),
+				'a defect outside the slice goes to the parent, not into a round'
+			);
+		}
 	}
 
 	/**
@@ -218,6 +234,33 @@ using StringTools;
 		for (route in ['"0": apply', '"12": analyse']) utest.Assert.isTrue(restore.contains('    $route'), 'restore routes $route');
 		for (step in ['git commit', 'git push', 'worktree add', 'dev.js" land', 'dev.js land'])
 			utest.Assert.isFalse(flow.contains(step), 'sibling-apply runs $step');
+	}
+
+	/**
+	 * The worker and the reviewer read one list of design defects, so a shape the review returns is one the worker was
+	 * told to avoid; each item names the lint rule that takes it over.
+	 */
+	@:pin('guard')
+	public function testTheWorkerAndTheReviewerReadOneListOfDesignDefects(): Void {
+		final principles: String = File.getContent('$ROOT/lib/principles.md');
+		utest.Assert.isTrue(principles.contains('\n10. **Design of new code**'), 'the list is item 10 of the principles');
+		for (rule in [
+			'avoid-reflection',
+			'node-kind-literal',
+			'avoid-any',
+			'avoid-dynamic',
+			'hand-source-scanner',
+			'prefer-helper',
+			'max-parameters',
+			'prefer-comprehension'
+		]) utest.Assert.isTrue(principles.contains('`$rule`'), 'the list names $rule');
+		final axes: String = stateBlock(File.getContent('$ROOT/slice-review.yaml'), 'axes');
+		utest.Assert.isTrue(axes.contains('item 10 of the principles'), 'the reviewer judges by the list');
+		utest.Assert.isTrue(
+			File.getContent('$ROOT/lib/reviewer-brief.md').contains('`lib/principles.md` item 10'), 'the brief names the list'
+		);
+		final implement: String = stateBlock(File.getContent('$ROOT/slice-worker.yaml'), 'implement');
+		utest.Assert.isTrue(implement.contains('against item 10 of'), 'the worker checks its functions against the list before the gate');
 	}
 
 	private static function filesUnder(dir: String): Array<String> {

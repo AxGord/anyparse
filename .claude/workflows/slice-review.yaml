@@ -156,19 +156,13 @@ states:
          result (base reports, tip silent) such an item. On a security or allow-list line, a bypass outside the
          families the line names is an open item for a follow-up line, not a FIXES item. Where tip = base, a
          difference from the fork is no finding and no acceptance criterion: one line in the report's open items.
+         A reader moved from one RefShape seam to another: check that the rule's seam gate (the null checks of its
+         `readSeams` / `seamsOf`) and the docs naming the old seam moved with it — else a grammar with only the old seam
+         gets a wrong answer instead of a no-op.
       2. Reuse — the `reuse:` section: the question each new piece answers; does an existing component
          (docs/architecture.md, TypingService, devkit) already answer it? A re-derivation beside an owner, or a new
          mechanism an owner could take: a FIXES item per copy (file, selector, the owner's call); a false `no owner`
          in the report is an item too; design=yes when the swap needs a choice between designs.
-         New or moved code that reads text with a syntax (source code, a shell command line, a config, a DSL — with or
-         without a grammar in anyparse yet; a queue line's exception does not count), to find what a construct is
-         or where it ends (a char loop, indexOf or split over syntax, a keyword test on runs of text), is parsing outside
-         the engine: name the AST node or grammar declaration that already knows it. Known: a FIXES item (read the node,
-         or generate the reader from the declaration), also when the diff only merges earlier scanners into one. None:
-         a FIXES item to declare the construct in a grammar (a new grammar package for a language with none), design=yes.
-         A hand-written writer for a grammar (a switch over its AST re-spelling leads, trails or literals the grammar
-         declares) instead of a `Build.buildWriter` marker class: a FIXES item (generate it; a form the macro cannot
-         emit is a macro addition), design=yes.
       3. Tests — each new pin RED on the unfixed code (its `@:killer` arm KILLED in arms.log); no assertion
          the unchanged input already satisfies. Every concrete yes/no property you verified by READING
          (a flag disables only X, a rollback leaves Y, a sum stays under Z) — name the test that holds it; none
@@ -182,9 +176,23 @@ states:
          arm's `@:killer` check distinct.
       4. Waivers — every `allowed:` row carries a reason the slice line names.
       5. Prose — comments without measurements; decisions lines end `→ <SLICE-ID>`, added by `dev decision`.
-      6. Design of the new code — read axis 6 of the brief and put its questions to every added or rewritten member, tests
-         included; the gate has no row for it.
-         A finding axis 2 covers is routed by axis 2, whatever its size; the rest by size:
+      6. Design of the new code — read axis 6 of the brief; judge every function the diff adds or changes, tests included,
+         read WHOLE (`apq show --select`, not its hunk), plus the shape of a module the slice adds to; the gate has no row for it.
+         Each shape listed in item 10 of the principles is a FIXES item, whatever its size, also when the function had it on
+         the base; design=yes when the swap needs a choice. A comment justifying the shape is no defence: it stands unless the
+         queue line names it as accepted.
+         New or moved code that reads text with a syntax (source code, a shell command line, a config, a DSL — with or
+         without a grammar in anyparse yet; a queue line's exception does not count), to find what a construct is
+         or where it ends (a char loop, indexOf or split over syntax, a keyword test on runs of text), is parsing outside
+         the engine: name the AST node or grammar declaration that already knows it. Known: a FIXES item (read the node,
+         or generate the reader from the declaration), also when the diff only merges earlier scanners into one. None:
+         a FIXES item to declare the construct in a grammar (a new grammar package for a language with none), design=yes.
+         A hand-written writer for a grammar (a switch over its AST re-spelling leads, trails or literals the grammar
+         declares) instead of a `Build.buildWriter` marker class: a FIXES item (generate it; a form the macro cannot
+         emit is a macro addition), design=yes.
+         A listed defect in untouched code the slice only reads → a `review_lessons` record (kind reproduced-on-real-tree,
+         repro = file and selector), never a round.
+         A finding axis 2 covers is routed by axis 2, whatever its size; one beyond the list by size:
          own new code, ≤30 lines to put right → a FIXES item. Anything else → under
          `follow-up:` in review_text (id + one sentence) and as a `review_lessons` record (kind reproduced-on-real-tree, repro =
          file and selector); a smell a lint rule could report and none does → such a record for the rule too, dest tool.
@@ -192,7 +200,7 @@ states:
       7. Report — a rule or check the report says shipped carries its exclusions in the form `does Y, does NOT do Z (reason)`
          (what it leaves silent and why); a rule summary with no `does NOT` part, or one that hides a gate or exemption the diff
          holds, is a FIXES finding (the user's call: otherwise each hidden gate is found by his own sighting).
-      Pre-existing: before a defect becomes a fix item, re-run its probe on the slice's base (`dev base-engine <base-sha>` gives
+      Pre-existing (behaviour; axis 6 routes design defects itself): before a defect becomes a fix item, re-run its probe on the slice's base (`dev base-engine <base-sha>` gives
       the engine). It fails there too → it is NOT a fix item and not a round: list it in review_text under `pre-existing:` and as a
       `review_lessons` record (kind reproduced-on-real-tree, repro = the probe) for the parent to queue; the verdict is then
       decided by the slice's own findings alone (MERGE when none). Only a defect the slice introduced or worsened is a fix item.
@@ -206,7 +214,7 @@ states:
         verdict —MERGE | FIXES | REJECT. A list you can write item by item is FIXES, whatever its length. REJECT only
                   when no such list exists: the line's premise is false, an owner already answers its whole question,
                   or the change has to be redone from its design.
-        fixes   — FIXES: the exact fix list (each item: file, selector, what and why; never a defect that fails on the base too: that goes to `pre-existing:` in review_text), a
+        fixes   — FIXES: the exact fix list (each item: file, selector, what and why; never a behaviour defect that fails on the base too: that goes to `pre-existing:` in review_text), a
                   numbered list with each item starting on its own line and no heading. Start an item with `[docs] ` only when all it asks for
                   is a text change in CHANGELOG.md, README.md or docs/**/*.md, or with `[report] ` only when all it asks for is a
                   text change in the worker's report.md, no file of the tree. A pin or test (its strength too), an evidence run

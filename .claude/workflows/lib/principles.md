@@ -19,3 +19,17 @@
    on `src` + `test` and on a sibling tree identical by name, fmt 0); a `control` pin carries a `@:killer` arm; NEVER PUSH; trees outside
    the repo are read-only; do not edit `~/.claude/skills/**`, `.claude/hooks/*` or the root `CLAUDE.md` (put the text in the report).
 9. **Text with a syntax is not parsed by hand** (the maintainer, 2026-11-08: "if the agents do not start using this idea, we will write parsers forever"; 2026-12-14: any language can be described, and quickly): a char loop, indexOf/split or keyword test over source code, a shell command line, a config or a DSL to find what a construct is or where it ends is parsing outside the engine, whether or not anyparse has a grammar for that language yet. Read the AST node or grammar declaration that knows it; when none does, declare the construct in a grammar (a language with no grammar gets a new grammar package) and generate the reader. The writer of a grammar is generated too (`Build.buildWriter`): a hand switch re-spelling the grammar's leads, trails and literals is the same defect; a form the writer macro cannot emit yet is a macro addition. A queue line or brief cannot grant an exception; if one seems to, stop and ask.
+10. **Design of new code** (the maintainer, 2026-12-04: a design defect found by reading landed code means the work is done twice). None of
+   these in a function you add or change; read it whole before you hand it over. The reviewer returns each as a FIXES item (axis 6 of
+   `reviewer-brief.md`). In brackets the lint rule that holds the item: once it is on (`apq lint --list-rules <file>`) it owns what it
+   reports, and the item keeps only what the rule leaves silent.
+   - runtime reflection (`Reflect` / `Type`) [`avoid-reflection`], or a constructor or kind name held as a string outside its owner [`node-kind-literal`];
+   - `Any` / `Dynamic` / `cast` where the type is knowable [`avoid-any`, `avoid-dynamic`; `cast`: no rule];
+   - text with a syntax read or written by hand (item 9): a char diff, a regex over code, hand tokenizing [`hand-source-scanner`];
+   - a hand predicate (a character class, a path test) that a shared helper answers [`prefer-helper`];
+   - a function past 7 parameters that a context type would carry [`max-parameters`];
+   - accumulate-then-return where an expression (a switch, a comprehension) is the value [`prefer-comprehension`, `join-array-pushes`];
+   - a copy of an existing defect pattern: code already in the tree is no precedent for it [no rule].
+
+   A comment that justifies such a shape ("reflective by design") is no defence: the defect stands unless the queue line names it as
+   accepted, and item 9 takes no exception at all.

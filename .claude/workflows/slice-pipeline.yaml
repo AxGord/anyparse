@@ -1445,8 +1445,9 @@ states:
       steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
       send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, its fix-list slot filled for this round's route, W2 written as its id>"}`;
       the engine runs the round and routes on its end. Otherwise follow the steps as written.
-      Review round {{visits.fixes}} of 3 (a fourth FIXES verdict lands in `reject`). The fix list holds only defects the slice
-      introduced: a finding that fails on the base too is the reviewer's `pre-existing:` line, queued by the parent, not a round.
+      Review round {{visits.fixes}} of 3 (a fourth FIXES verdict lands in `reject`). A behaviour finding that fails on the
+      base too is the reviewer's `pre-existing:` line, queued by the parent, not a round; a design defect of item 10 of
+      lib/principles.md in a function the slice changed stays on the fix list, also when the base had it.
       The fix list depends on the state that entered this round (this session's history):
       - a review FIXES verdict (`review_branch`, the review ran on an agent or on Codex): the review session wrote the verdict and
         full fix list to {{context.wt}}-logs/review.md, also when there is no reviewer agent; the worker reads that file whole —
