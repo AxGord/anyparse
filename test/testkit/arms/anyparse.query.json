@@ -18890,6 +18890,22 @@
 			"find": "thirdPartyFiles(), null, _records",
 			"replace": "thirdPartyFiles()",
 			"note": "every --fix pass extracts every file of the scope again, the unchanged ones included"
+		},
+		{
+			"name": "M-REFS-INDEX-NOT-RELEASED",
+			"type": "anyparse.query.RefsCache",
+			"method": "releaseReferences",
+			"find": "_byTree.clear();",
+			"replace": "",
+			"note": "the reference index of every tree any check asked about stays on the heap to the end of a plain lint"
+		},
+		{
+			"name": "M-REFS-BINDINGS-NOT-RELEASED",
+			"type": "anyparse.query.RefsCache",
+			"method": "releaseReferences",
+			"find": "_bindings.clear();",
+			"replace": "",
+			"note": "the binding tables of every tree any check asked about stay on the heap to the end of a plain lint"
 		}
 	]
 }

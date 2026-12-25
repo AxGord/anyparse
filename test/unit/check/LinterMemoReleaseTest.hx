@@ -9,6 +9,7 @@ import anyparse.check.common.nullsafety.DeadNullGuard;
 import anyparse.check.common.nullsafety.DeadSafeNav;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.GrammarPlugin;
+import anyparse.query.QueryNode;
 import anyparse.query.RefsCache;
 import anyparse.query.RunLedger;
 import anyparse.query.SymbolIndex;
@@ -117,6 +118,20 @@ private final class TurnProbeRule extends RuleBase {
 		Assert.isTrue(holdsRecording(plugin), 'collect released a memo its caller did not give up');
 	}
 
+	/** A plain run drops the reference index and the binding tables of a tree between two checks, whichever check asked for them. */
+	@:pin('control')
+	@:killer('M-REFS-INDEX-NOT-RELEASED', 'M-REFS-BINDINGS-NOT-RELEASED')
+	public function testAPlainRunDropsTheReferenceIndexesAfterEachCheck(): Void {
+		Assert.isFalse(holdsReferencesIntoTheNextCheck(false));
+	}
+
+	/** A run told to keep its memos keeps both: the passes of `--fix` ask the same checks of the same trees again. */
+	@:pin('control')
+	@:killer('M-LINT-KEEP-MEMOS-IGNORED')
+	public function testARunThatKeepsItsMemosKeepsTheReferenceIndexes(): Void {
+		Assert.isTrue(holdsReferencesIntoTheNextCheck(true));
+	}
+
 	/** Whether the recording is held after one `--fix` pass whose active-scope and full-scope rules are these. */
 	private static function heldAfterPass(active: Array<Check>, full: Array<Check>): Bool {
 		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
@@ -141,6 +156,32 @@ private final class TurnProbeRule extends RuleBase {
 		// a miss has just stored the empty answer above, which no walk made
 		if (recorded) cache.release(NullFlowVisits);
 		return !recorded;
+	}
+
+	/**
+	 * Whether the second of two checks is still answered from what the first asked about the tree of `SOURCE`. The tree is emptied
+	 * between the two questions, so an answer built again finds nothing.
+	 */
+	private static function holdsReferencesIntoTheNextCheck(keepMemos: Bool): Bool {
+		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+		final shape: RefShape = plugin.refShape();
+		final cache: RefsCache = shape.refsCache ?? new RefsCache();
+		final tree: QueryNode = plugin.parseFile(SOURCE);
+		final at: Int = SOURCE.indexOf('a: Foo');
+		var asked: Bool = false;
+		var tableHeld: Bool = false;
+		var indexHeld: Bool = false;
+		final first: Check = new TurnProbeRule(() -> asked = cache.bindingAt('a', at, tree, shape) == at);
+		final second: Check = new TurnProbeRule(() -> {
+			tree.children.resize(0);
+			tableHeld = cache.bindingAt('a', at, tree, shape) != null;
+			indexHeld = cache.find('a', tree, shape).length > 0;
+		});
+		final files: Array<{ file: String, source: String }> = [{ file: 'C.hx', source: SOURCE }];
+		Assert.same([], Linter.run(files, plugin, [first, second], null, false, null, null, keepMemos));
+		Assert.isTrue(asked, 'the first check must find the binding the second asks about');
+		Assert.equals(indexHeld, tableHeld, 'the two memos are dropped or kept together');
+		return tableHeld;
 	}
 
 }

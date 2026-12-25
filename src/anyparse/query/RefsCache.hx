@@ -80,7 +80,7 @@ import anyparse.query.TypeResolver.NullSafetyScope;
 
 	/**
 	 * The `@:nullSafety` scopes of `tree` under `key` (the meta name and its disable argument), built by `build` on the
-	 * first question and kept for the run like every index here. The array is never handed to a caller that writes it:
+	 * first question and kept until `forget`. The array is never handed to a caller that writes it:
 	 * `TypeResolver` only iterates it.
 	 */
 	public function nullSafetyScopes(tree: QueryNode, key: String, build: () -> Array<NullSafetyScope>): Array<NullSafetyScope> {
@@ -115,6 +115,16 @@ import anyparse.query.TypeResolver.NullSafetyScope;
 			case NullFlowVisits:
 				_nullFlowVisits.clear();
 		}
+	}
+
+	/**
+	 * Drop the reference index and the binding tables of every tree, between two checks of a run that asks each check once.
+	 * There is no last reader to wait for, as checks ask to the end of the registry, and a later question builds only the trees
+	 * it is about again, so the heap holds the trees of one check instead of every tree any check asked about.
+	 */
+	public function releaseReferences(): Void {
+		_byTree.clear();
+		_bindings.clear();
 	}
 
 	/**

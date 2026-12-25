@@ -965,6 +965,14 @@
 			"find": "keepMemos: Bool = true",
 			"replace": "keepMemos: Bool = false",
 			"note": "a caller of collect that says nothing loses the memos, so each fix verifier records again what the pass before it recorded"
+		},
+		{
+			"name": "M-LINT-KEEP-MEMOS-IGNORED",
+			"type": "anyparse.check.Linter",
+			"method": "collect",
+			"find": "if (keepMemos) continue;",
+			"replace": "",
+			"note": "a run told to keep its memos drops them all the same, so each pass of --fix builds the reference index of every tree again for every check"
 		}
 	]
 }
