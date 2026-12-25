@@ -23,7 +23,7 @@ import anyparse.query.CanonicalEdit;
 	}
 
 	@:pin('control')
-	@:killer('M-REGION-TERM-OFF')
+	@:killer('M-COLLAPSIBLE-IF-TERMINATOR-DROPPED')
 	public function testCollapsibleIfCarriesTheTerminator(): Void {
 		final out: String = fixed(new CollapsibleIf(), wrap('if (a) {\n\t\t\tif (b) $REGION;\n\t\t}'));
 		Assert.equals(wrap('if (a && b) $REGION;'), out);

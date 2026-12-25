@@ -24,12 +24,6 @@ package anyparse.check.scan;
 		return at < 0 ? span : new Span(span.from, at + (shape.statementTerminator ?? '').length);
 	}
 
-	/** The source of `ownedSpan`, or null when `node` has no span. */
-	public static function ownedText(node: QueryNode, source: String, shape: RefShape): Null<String> {
-		final span: Null<Span> = ownedSpan(node, source, shape);
-		return span == null ? null : source.substring(span.from, span.to);
-	}
-
 	/**
 	 * Whether `node` is a region that owns NO terminator in the source: moved from a slot some
 	 * following token closes (`if (c) #if … #end else …`) into one nothing closes, it may need a

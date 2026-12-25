@@ -420,6 +420,11 @@ class PreferDocCommentCheckTest extends Test {
 		);
 	}
 
+	/** GATE 10 — the undocumented sibling above the label counts where it OPENS the group, a blank line above it. */
+	public function testGroupLabelBelowAnUndocumentedSiblingOpeningTheGroupKept(): Void {
+		Assert.equals(0, violations('class C {\n\n\tvar a:Int = 1;\n\t// Slider\n\tvar b:Int = 2;\n\n}').length);
+	}
+
 	/** GATE 10 — a declaration alone in its group and its section is documented, not labelled. */
 	public function testLoneDeclarationInGroupFlagged(): Void {
 		Assert.equals(1, violations('class C {\n\n\t// The count.\n\tvar x:Int;\n\n}').length);

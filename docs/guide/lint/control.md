@@ -48,7 +48,7 @@ an `else` whose body is a block holding exactly one statement, and that statemen
 
 ## `collapsible-if`
 
-an `if` whose sole then-branch is another `if`, neither carrying an `else` (`if (a) { if (b) … }`) — the two conditions merge with `&&`; `Warning`, `--fix` rewrites to `if (a && b) …` (behaviour-preserving via short-circuit), parenthesizing a lower-precedence operand (`if (a || c) if (b)` → `if ((a || c) && b)`). Read and fixed inside a `macro` quotation as well (`QuotationAware`): the merge builds one `EIf` on an `&&` where the quotation built two nested ones, and a spliced condition stays one operand
+an `if` whose sole then-branch is another `if`, neither carrying an `else` (`if (a) { if (b) … }`) — the two conditions merge with `&&`; `Warning`, `--fix` rewrites to `if (a && b) …` (behaviour-preserving via short-circuit), parenthesizing a lower-precedence operand (`if (a || c) if (b)` → `if ((a || c) && b)`). A value-position `if` counts too: the filter of an array or map comprehension, over a `for` or a `while` (`[for (x in xs) if (a) if (b) x]` → `[for (x in xs) if (a && b) x]`), and a lambda body; a comprehension filter whose body is a braced block is not reported. A comment in the text the merge drops (between the braces and the inner `if`, or beside the inner condition or body) makes the finding report-only. Read and fixed inside a `macro` quotation as well (`QuotationAware`): the merge builds one `EIf` on an `&&` where the quotation built two nested ones, and a spliced condition stays one operand
 
 ## `comparison-to-boolean`
 

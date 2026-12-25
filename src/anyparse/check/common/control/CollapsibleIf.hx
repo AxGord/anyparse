@@ -1,14 +1,18 @@
 package anyparse.check.common.control;
 
 import anyparse.check.Check.QuotationAware;
-import anyparse.check.scan.RegionTerminator;
+import anyparse.query.LexicalRegions.LexRegion;
+import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 
 /**
  * Flags a collapsible `if` — an `if` whose sole then-branch is another `if`, neither
  * carrying an `else` (`if (a) { if (b) … }`). The two conditions can be merged with `&&`
  * (`if (a && b) …`), behaviour-preserving because `&&` short-circuits exactly as the
- * nested `if`s do. `Severity.Warning`; `fix` performs the merge.
+ * nested `if`s do. `Severity.Warning`; `fix` performs the merge, except where a comment stands in the text it drops
+ * (beside the inner condition or body): that finding is report-only. A VALUE-position `if` reads the same: a
+ * comprehension's filter (`[for (x in xs) if (a) if (b) x]`) and a lambda body yield nothing under either spelling
+ * when a condition fails.
  *
  * Inside a `macro` quotation (`QuotationAware`) it declines the central reification drop: the merge builds one
  * `EIf(EBinop(OpBoolAnd, a, b), …)` where the quotation built two nested `EIf`s, which the typer runs the same, and a
@@ -16,11 +20,11 @@ import anyparse.query.SymbolIndex;
  *
  * ## Grammar-agnostic
  *
- * `if` kinds come from `RefShape.ifStatementKinds`; a brace-wrapped single-statement
+ * `if` kinds come from `ShapeVocab.ifKinds`; a brace-wrapped single-statement
  * then-branch is unwrapped via `RefShape.blockStmtKind`. The merge joins the conditions
  * with `RefShape.andOperatorText` and parenthesizes an operand whose kind is in
  * `RefShape.andLowerPrecedenceKinds` (so `if (a || c) if (b)` collapses to
- * `if ((a || c) && b)`, not the mis-precedenced `a || c && b`). Unset `ifStatementKinds`
+ * `if ((a || c) && b)`, not the mis-precedenced `a || c && b`). No `if` kind
  * makes the check a no-op; unset `andOperatorText` disables only the autofix.
  */
 @:nullSafety(Strict) final class CollapsibleIf extends RuleBase implements QuotationAware {
@@ -31,7 +35,7 @@ import anyparse.query.SymbolIndex;
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
-		final ifKinds: Array<String> = shape.ifStatementKinds ?? [];
+		final ifKinds: Array<String> = ShapeVocab.ifKinds(shape);
 		if (ifKinds.length == 0) return [];
 		final blockStmtKind: Null<String> = shape.blockStmtKind;
 		return RunScan.collect(files, plugin, (entry, tree, violations) -> walk(violations, entry.file, tree, ifKinds, blockStmtKind));
@@ -40,7 +44,7 @@ import anyparse.query.SymbolIndex;
 	/** Merge each flagged outer `if` with its nested `if` via `&&`. */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
-		final ifKinds: Array<String> = shape.ifStatementKinds ?? [];
+		final ifKinds: Array<String> = ShapeVocab.ifKinds(shape);
 		final andOp: Null<String> = shape.andOperatorText;
 		if (ifKinds.length == 0 || andOp == null) return [];
 		final blockStmtKind: Null<String> = shape.blockStmtKind;
@@ -50,6 +54,7 @@ import anyparse.query.SymbolIndex;
 			final nodeByKey: Map<String, QueryNode> = [];
 			indexIfs(tree, ifKinds, nodeByKey);
 
+			final regions: Array<LexRegion> = plugin.lexicalRegions(source);
 			final edits: Array<{ span: Span, text: String }> = [];
 			for (v in violations) {
 				final vspan: Null<Span> = v.span;
@@ -66,12 +71,17 @@ import anyparse.query.SymbolIndex;
 				final ts: Null<Span> = thenBranch.span;
 				final ics: Null<Span> = innerCond.span;
 				final its: Null<Span> = innerThen.span;
-				if (cs == null || ts == null || ics == null || its == null) continue;
+				final inner: Null<Span> = innerIf.span;
+				if (cs == null || ts == null || ics == null || its == null || inner == null) continue;
+				// The inner `if`'s slot may hold a terminator after its body, of the statement a value-position `if` ends or of a
+				// region body: it travels with the body.
+				final body: Span = new Span(its.from, inner.to);
+				// Only the inner condition and body are kept of the outer then-branch: a comment beside them would be lost.
+				if (CheckScan.regionHoldsComment(() -> regions, ts, [ics, body])) continue;
 				final merged: String = '${wrap(source.substring(cs.from, cs.to), outerCond, wrapKinds)} $andOp '
 					+ wrap(source.substring(ics.from, ics.to), innerCond, wrapKinds);
 				edits.push({ span: cs, text: merged });
-				// The inner then-body travels with the terminator a region body parks in its `if`'s slot.
-				edits.push({ span: ts, text: RegionTerminator.ownedText(innerThen, source, shape) ?? source.substring(its.from, its.to) });
+				edits.push({ span: ts, text: source.substring(body.from, body.to) });
 			}
 			return edits;
 		});

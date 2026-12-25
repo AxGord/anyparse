@@ -1733,6 +1733,37 @@
 			"find": "OracleProviders.of(plugin).factsForFix(plugin, file, source)",
 			"replace": "null",
 			"note": "the fix rebuilds the candidates without the compiler facts the finding rested on"
+		},
+		{
+			"name": "M-COLLAPSIBLE-IF-STATEMENT-ONLY",
+			"type": "anyparse.check.common.control.CollapsibleIf",
+			"method": "run",
+			"find": "ShapeVocab.ifKinds(shape)",
+			"replace": "shape.ifStatementKinds ?? []",
+			"note": "the rule reads statement ifs only again, so a comprehension filter split over two ifs is not reported"
+		},
+		{
+			"name": "M-COLLAPSIBLE-IF-NO-PARENS",
+			"type": "anyparse.check.common.control.CollapsibleIf",
+			"method": "wrap",
+			"force": "src",
+			"note": "an operand binding looser than && joins bare, so the merged condition regroups"
+		},
+		{
+			"name": "M-COLLAPSIBLE-IF-COMMENT-BLIND",
+			"type": "anyparse.check.common.control.CollapsibleIf",
+			"method": "fix",
+			"find": "if (CheckScan.regionHoldsComment(() -> regions, ts, [ics, body])) continue;",
+			"replace": "",
+			"note": "the merge no longer declines a comment beside the inner condition or body, so the comment is lost"
+		},
+		{
+			"name": "M-COLLAPSIBLE-IF-TERMINATOR-DROPPED",
+			"type": "anyparse.check.common.control.CollapsibleIf",
+			"method": "fix",
+			"find": "new Span(its.from, inner.to)",
+			"replace": "its",
+			"note": "the merge keeps the body alone, so a value-position if that ends its statement loses the terminator it holds"
 		}
 	]
 }

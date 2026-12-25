@@ -4433,6 +4433,39 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "collapsible-if-value-position-terminator",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"collapsible-if",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "a value-position if that ends its statement (a lambda, an anonymous function, a returned lambda) holds the statement terminator after its body: a merge that keeps the body alone drops it, and haxe says `Missing ;`. The comprehension filters beside them merge too.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tfinal show = (x:Int) -> if (x > 1) if (x > 2) Sys.println('lambda $x');\n\t\tfinal anon = function(x:Int) if (x > 1) if (x > 2) Sys.println('anon $x');\n\t\tfor (x in 0...5) {\n\t\t\tshow(x);\n\t\t\tanon(x);\n\t\t\tpick()(x);\n\t\t}\n\t\tSys.println([for (x in 0...9) if (x > 2 || x == 0) if (x < 7) x].join(','));\n\t\tSys.println([for (x in 0...9) if (x > 3) if (x < 5) x => x * 2].toString());\n\t\tif (show != null) {\n\t\t\tif (anon != null) Sys.println('tail'); // why\n\t\t}\n\t}\n\n\tstatic function pick():Int->Void {\n\t\treturn x -> if (x > 1) if (x > 2) Sys.println('returned $x');\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "17352e23ebb330b4",
+				"files": "0217f17532c3ee30",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }
