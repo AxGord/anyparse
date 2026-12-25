@@ -144,7 +144,7 @@ binary archive. → [The grammar platform](docs/guide/grammar.md) · [Architectu
 ## Install
 
 ```sh
-npm install -g anyparse   # the prebuilt apq; needs only Node.js 18+, on macOS, Linux and Windows
+npm install -g anyparse-cli   # the prebuilt apq; needs only Node.js 18+, on macOS, Linux and Windows
 ```
 
 Or through haxelib. It installs the same prebuilt package, and builds `apq` from the library's sources (that needs Haxe

@@ -39,6 +39,9 @@ final class InstallFailure extends Exception {}
 
 	public static inline final USAGE: String = 'usage: haxelib run anyparse install [--build | --from <tgz>]';
 
+	/** The package of npm that carries `apq`. It is not the name of the haxelib package, which npm refuses as too similar to `argparse`. */
+	public static inline final NPM_PACKAGE: String = 'anyparse-cli';
+
 	/** The file of the package that is the command on Windows: it starts `ENTRY` below its own directory. */
 	public static final WINDOWS_COMMAND: String = 'tools/src/run/apq.cmd';
 
@@ -273,7 +276,7 @@ final class InstallFailure extends Exception {}
 	/** Installs the npm package of this `version`, or builds from source when npm cannot get it; answers the command. */
 	private static function prebuilt(version: String, system: String, env: (name: String) -> Null<String>): String {
 		final npm: Null<String> = ProgramPath.find('npm', system == WINDOWS, env);
-		final what: String = 'anyparse@$version';
+		final what: String = '$NPM_PACKAGE@$version';
 		if (npm != null) {
 			Sys.println('Installing $what from npm.');
 			final error: Null<NpmError> = npmInstall(npm, what);

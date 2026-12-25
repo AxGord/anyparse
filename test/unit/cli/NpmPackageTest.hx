@@ -11,6 +11,7 @@ import devkit.TempDir;
 import haxe.io.Path;
 import js.Node;
 import js.node.Fs.Fs;
+import run.Run;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -104,6 +105,10 @@ using StringTools;
 			final pkg: String = dir.file('pkg');
 			stage(pkg);
 			final packed: Result = npm(dir, ['pack', '--ignore-scripts', '--pack-destination', dir.path]).at(pkg).check();
+			Assert.equals(
+				'${Run.NPM_PACKAGE}-${versionIn('package.json')}.tgz', packed.out.trim(),
+				'a haxelib install asks npm for the package shipped here'
+			);
 			final tarball: String = dir.file(packed.out.trim());
 			final listed: Array<String> = Command.of(['tar', '-tzf', tarball]).lines().map(line -> line.substr('package/'.length));
 			listed.sort(Compare.compareString);
@@ -111,7 +116,7 @@ using StringTools;
 
 			final prefix: String = dir.file('prefix');
 			npm(dir, ['install', '-g', '--prefix', prefix, tarball]).check();
-			final bin: String = FileSystem.fullPath('$prefix/lib/node_modules/anyparse/bin');
+			final bin: String = FileSystem.fullPath('$prefix/lib/node_modules/${Run.NPM_PACKAGE}/bin');
 			final call: Command = Command.of(['$prefix/bin/apq', 'fmt', 'a b.hx'])
 				.env('APQ_CODE_CACHE_TRACE', '1')
 				.env('XDG_CACHE_HOME', dir.file('user-cache'));

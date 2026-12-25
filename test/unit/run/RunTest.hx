@@ -308,14 +308,15 @@ private typedef ScriptRun = { final status: Int; final out: String; final err: S
 	}
 
 	@:pin('control')
-	@:killer('M-RUN-NPM-LATEST', 'M-RUN-NPM-PATIENT')
+	@:killer('M-RUN-NPM-LATEST', 'M-RUN-NPM-BY-THE-HAXELIB-NAME', 'M-RUN-NPM-PATIENT')
 	public function testAnInstallFetchesThePackageOfItsOwnVersionFromNpm(): Void {
 		installing(dir -> {
 			final npm: String = npm(dir);
 			final run: ScriptRun = installed(dir, library(dir), ['install']);
 			Assert.equals(0, run.status, run.err);
 			Assert.equals(
-				'install --global --json --silent --fetch-retries 1 --fetch-retry-mintimeout 1000 anyparse@1.2.3\nprefix --global\n',
+				'install --global --json --silent --fetch-retries 1 --fetch-retry-mintimeout 1000 ${Run.NPM_PACKAGE}@1.2.3\n'
+				+ 'prefix --global\n',
 				File.getContent('$npm.log')
 			);
 			Assert.stringContains('apq 1.2.3 is installed: ${npmCommand(dir)}\n', run.out);
@@ -336,7 +337,9 @@ private typedef ScriptRun = { final status: Int; final out: String; final err: S
 			File.saveContent('${npm(dir)}.out', npmError(code, 'said of $code'));
 			final run: ScriptRun = installed(dir, library(dir), ['install']);
 			Assert.equals(0, run.status, run.err);
-			Assert.stringContains('\nnpm cannot get anyparse@1.2.3 (said of $code), so apq is built from source instead.\n', run.out);
+			Assert.stringContains(
+				'\nnpm cannot get ${Run.NPM_PACKAGE}@1.2.3 (said of $code), so apq is built from source instead.\n', run.out
+			);
 			Assert.stringContains('apq 1.2.3 is installed: ${command(dir)}\n', run.out);
 			Assert.equals('1.2.3\n', Command.of([command(dir)]).check().out);
 		});
@@ -357,7 +360,7 @@ private typedef ScriptRun = { final status: Int; final out: String; final err: S
 	@:pin('control')
 	@:killer('M-RUN-NPM-FAILURE-HIDDEN')
 	public function testAFailureOfTheMachinesNpmStopsWithItsMessage(): Void {
-		final refusal: String = 'npm did not install anyparse@1.2.3 (`haxelib run anyparse install --build` needs no npm)';
+		final refusal: String = 'npm did not install ${Run.NPM_PACKAGE}@1.2.3 (`haxelib run anyparse install --build` needs no npm)';
 		for (code in ['EACCES', 'EEXIST', null]) installing(dir -> {
 			File.saveContent('${npm(dir)}.out', npmError(code, 'said of $code'));
 			final run: ScriptRun = installed(dir, library(dir), ['install']);

@@ -32,6 +32,8 @@ env:
   HXJAVA: '4.2.0'
   HXNODEJS: '12.2.0'
   UTEST: '1.13.2'
+  # the npm package, `name` of package.json
+  NPM_PACKAGE: anyparse-cli
 
 # timeout-minutes is about twice what a job takes, and no less than 5: a runner can be slow to start.
 jobs:
@@ -172,7 +174,7 @@ jobs:
           mkdir dist
           npm pack --pack-destination dist
           node bin/dev.js haxelib-pack "dist/anyparse-$VERSION.zip"
-          ls -l "dist/anyparse-$VERSION.tgz" "dist/anyparse-$VERSION.zip"
+          ls -l "dist/$NPM_PACKAGE-$VERSION.tgz" "dist/anyparse-$VERSION.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: packages
@@ -198,7 +200,7 @@ jobs:
         with:
           name: packages
       - name: Install
-        run: npm install --global "./anyparse-$VERSION.tgz"
+        run: npm install --global "./$NPM_PACKAGE-$VERSION.tgz"
       - name: The command answers the version
         run: |
           answer=$(apq --version)

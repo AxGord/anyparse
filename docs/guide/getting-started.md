@@ -5,7 +5,7 @@ Installing `apq` and a first query and rewrite. Every flag of a command: `apq <c
 ## Install from npm
 
 ```sh
-npm install -g anyparse
+npm install -g anyparse-cli
 apq --version
 ```
 
@@ -22,7 +22,7 @@ haxelib install anyparse
 haxelib run anyparse install
 ```
 
-The second command installs the prebuilt `apq` of the library's own version, `anyparse@<version>` from npm, with
+The second command installs the prebuilt `apq` of the library's own version, `anyparse-cli@<version>` from npm, with
 `npm install --global`. That needs only Node.js 18 or later, which brings npm; npm puts the `apq` command into its global
 directory (`npm prefix --global`; on macOS and Linux, `bin` in it).
 

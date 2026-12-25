@@ -26,6 +26,10 @@ defaults:
   run:
     shell: bash
 
+env:
+  # the npm package, `name` of package.json; the haxelib package is `anyparse`
+  NPM_PACKAGE: anyparse-cli
+
 jobs:
   version:
     if: github.repository == 'AxGord/anyparse'
@@ -52,13 +56,13 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           SKIP_NPM: ${{ inputs.skip_npm }}
         run: |
-          found=$(npm view "anyparse@$VERSION" version || true)
+          found=$(npm view "$NPM_PACKAGE@$VERSION" version || true)
           if [ "$SKIP_NPM" = true ] && [ "$found" != "$VERSION" ]; then
-            echo "::error::skip_npm is set, but npm has no anyparse@$VERSION"
+            echo "::error::skip_npm is set, but npm has no $NPM_PACKAGE@$VERSION"
             exit 1
           fi
           if [ "$SKIP_NPM" != true ] && [ "$found" = "$VERSION" ]; then
-            echo "::error::npm already has anyparse@$VERSION: run this workflow by hand with skip_npm to release it to haxelib"
+            echo "::error::npm already has $NPM_PACKAGE@$VERSION: run this workflow by hand with skip_npm to release it to haxelib"
             exit 1
           fi
 
@@ -88,7 +92,7 @@ jobs:
         with:
           name: packages
       - name: Publish to npm
-        run: npm publish "./anyparse-$VERSION.tgz" --access public
+        run: npm publish "./$NPM_PACKAGE-$VERSION.tgz" --access public
 
   # A skipped npm job would skip this one too, hence the explicit condition; the same holds for clean-install.
   haxelib:
@@ -116,10 +120,10 @@ jobs:
       - name: Wait until npm shows the version
         run: |
           for _ in $(seq 60); do
-            if [ "$(npm view "anyparse@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then exit 0; fi
+            if [ "$(npm view "$NPM_PACKAGE@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then exit 0; fi
             sleep 15
           done
-          echo "::error::npm does not show anyparse@$VERSION yet: run the failed jobs again"
+          echo "::error::npm does not show $NPM_PACKAGE@$VERSION yet: run the failed jobs again"
           exit 1
       # haxelib asks on the terminal about a wrong password and about a version it already has; no one answers here.
       - name: Submit to haxelib
@@ -160,7 +164,7 @@ jobs:
           node-version: '24'
       - name: Install from npm
         if: matrix.route == 'npm'
-        run: npm install --global "anyparse@$VERSION"
+        run: npm install --global "$NPM_PACKAGE@$VERSION"
       - uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
         if: matrix.route == 'haxelib'
         with:
@@ -173,7 +177,7 @@ jobs:
       # Without npm's package the installer falls back to a build and succeeds, so npm is asked what it installed.
       - name: The command is npm's and answers the version
         run: |
-          npm ls --global "anyparse@$VERSION"
+          npm ls --global "$NPM_PACKAGE@$VERSION"
           answer=$(apq --version)
           echo "apq --version: $answer"
           [ "$answer" = "$VERSION" ]

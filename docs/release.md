@@ -1,8 +1,12 @@
 # Releasing anyparse
 
-A release puts one version on two registries: `anyparse` on [npm](https://www.npmjs.com/package/anyparse), the built `apq`,
-and `anyparse` on [haxelib](https://lib.haxe.org/p/anyparse/), the library and the installer of `apq`. Pushing the tag
+A release puts one version on two registries: `anyparse-cli` on [npm](https://www.npmjs.com/package/anyparse-cli), the built
+`apq`, and `anyparse` on [haxelib](https://lib.haxe.org/p/anyparse/), the library and the installer of `apq`. Pushing the tag
 `v<version>` does it, through [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+
+The names differ because npm refuses to publish `anyparse`: it finds the name too similar to the package `argparse`. npm makes
+that check only at a real publish of a new name. The npm name stands in `name` of `package.json`, in `NPM_PACKAGE` of
+`tools/src/run/Run.hx`, which `haxelib run anyparse install` asks npm for, and in the `NPM_PACKAGE` of `release.yml` and `ci.yml`.
 
 ## Cut a release
 
@@ -30,7 +34,7 @@ the files the workflow built and tested:
    ```sh
    gh run download <run-id> --name packages
    npm login
-   npm publish ./anyparse-1.2.3.tgz --access public
+   npm publish ./anyparse-cli-1.2.3.tgz --access public
    ```
 
 3. Release the same version to haxelib, without npm:
@@ -39,18 +43,16 @@ the files the workflow built and tested:
    gh workflow run release.yml -f version=1.2.3 -f skip_npm=true
    ```
 
-4. Register the workflow as the trusted publisher of the package, once: on npmjs.com, package `anyparse` → Settings → Trusted
+4. Register the workflow as the trusted publisher of the package, once: on npmjs.com, package `anyparse-cli` → Settings → Trusted
    Publisher → GitHub Actions, with user `AxGord`, repository `anyparse`, workflow `release.yml`, no environment, and
    `npm publish` allowed. The same from a terminal, with npm 11.15 or later:
 
    ```sh
-   npm trust github anyparse --file release.yml --repository AxGord/anyparse --allow-publish
+   npm trust github anyparse-cli --file release.yml --repository AxGord/anyparse --allow-publish
    ```
 
    npm drops a new registration whose first publish does not follow within two days. Do this step just before the second
    release, not right after the first.
-
-Versions npm will not take, used before the package was unpublished in 2021: 0.0.1, 0.0.2, 0.1.0 to 0.1.5, 1.0.0.
 
 haxelib needs the password of the haxelib user `AxGord` in the repository secret `HAXELIB_PASSWORD`. npm needs no secret.
 

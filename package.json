@@ -1,5 +1,5 @@
 {
-  "name": "anyparse",
+  "name": "anyparse-cli",
   "version": "0.0.1",
   "description": "apq: structural search, lint, formatting and refactoring from the command line, on the anyparse grammar platform.",
   "license": "MIT",
