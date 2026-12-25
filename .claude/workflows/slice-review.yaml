@@ -27,7 +27,7 @@ states:
       echo "branch $(git symbolic-ref --short HEAD)  base $(git rev-parse --short "$base")  tip $(git rev-parse --short "$tip")"
       echo "porcelain: $(git status --porcelain | wc -l | tr -d ' ') entr(ies)"
       git log --format='%h %s' "$base..$tip"
-      echo "--- diff --stat main...HEAD (first 40 files)"
+      echo "--- diff --stat $base...$tip (first 40 files)"
       git diff --stat=160 "$base..$tip" | awk -v n="$(git diff --name-only "$base..$tip" | wc -l | tr -d ' ')" 'NR<=40 || /files? changed/{print} END{if(n>40) print " … " n-40 " more file(s): git diff --stat"}'
       echo "--- decisions lines added"
       git diff "$base..$tip" -- docs/decisions.md | grep '^+[^+]' || echo "(none)"
@@ -70,7 +70,7 @@ states:
       echo "--- gate table ($logs/table.txt; logs beside it)"
       cat "$logs/table.txt" 2>/dev/null || echo "(missing — the gate never ran)"
       } > "$logs/review-digest.txt" 2>&1 || exit 1
-      printf '%s\n' "$tip"
+      printf '%s\n' "$tip" "$base"
       head -n 3 "$logs/review-digest.txt"
       tail -n 1 "$logs/table.txt" 2>/dev/null || echo "(gate table missing — the gate never ran)"
       echo "digest: $logs/review-digest.txt ($(wc -l < "$logs/review-digest.txt" | tr -d ' ') lines)"
@@ -78,6 +78,7 @@ states:
     max_output: 49152
     context_set:
       review_tip: "{{stdout_lines.0}}"
+      review_base: "{{stdout_lines.1}}"
     on_success: read
     on_error: write_failed
     on_timeout: write_failed
@@ -90,6 +91,8 @@ states:
       arms, apqlint.json) → `apq get <file> <path>`. Never grep/sed/cat/head/tail a .hx or project json, never a whole-file Read of a .hx,
       never pipe apq into head/grep (use `--limit N` / `--select`).
       {{stdout}}
+      The slice is exactly `git diff {{context.review_base}}...{{context.review_tip}}`, in every round: a commit or hunk outside that
+      diff came from main (a merge or a rebase brought it) and is never a finding of this slice.
       FIRST read the digest file named above, whole (Read tool): commits, diff stat, decisions lines, `apq changed`
       by meaning, who mentions each changed declaration, clones the slice introduced, baseline and gate tables.
       First load four skills (Skill tool): `lang-haxe` (Haxe semantic traps — read the index; open a reference only
@@ -113,8 +116,8 @@ states:
       Add no synthetic load (no CPU burners): other slices' gates share this machine.
       When the report holds a `moved files` section (the files the slice's writer or config change formats otherwise than the base engine; the gate's `fmt` row refused the slice until each was named), check each entry's reason against the diff: a file moved with no change that explains it, or a reason that says only "formatting", is a FIXES finding.
       When the report holds a `reach exempt` section (functions the gate's `reach` row found no test, arm or pinned caller for, and the worker opted out), check each reason against the code: a function that holds a branch or a decision, or a reason that says only "trivial" or "covered elsewhere" without naming the caller, is a FIXES finding: it needs a pin.
-      CLAUDE.md is already in your context (do not open it). When the diff touches it (`git diff <base>..HEAD -- CLAUDE.md` in Codex,
-      `rtk proxy git diff <base>..HEAD -- CLAUDE.md` in Claude),
+      CLAUDE.md is already in your context (do not open it). When the diff touches it (`git diff {{context.review_base}}...{{context.review_tip}} -- CLAUDE.md` in Codex,
+      `rtk proxy git diff {{context.review_base}}...{{context.review_tip}} -- CLAUDE.md` in Claude),
       classify each hunk as move, cut, stale fix or RULE CHANGE and check the hunks match the reason the worker's report gives
       (`touches_add`); a RULE CHANGE — a rule or invariant added, dropped or reworded in meaning — without the user's quote in the
       queue line's text is a FIXES finding, and so is a hunk the reason does not cover. Read: the principles ({{project_root}}/.claude/workflows/lib/principles.md, whole)

@@ -1148,7 +1148,36 @@ states:
       `start({workflow: "slice-review", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}"})` (its first state, a
       light exec, runs inside that call); then ONE `transition` `started` with `set: {review_session: <its id>}` (the start reply's prompt is the reviewer's, not yours).
     transitions:
-      started: review_route
+      started: review_range
+
+  review_range:
+    station: false
+    type: exec
+    # The slice's range as the review session's first state measured it, so every brief and the reviewer's digest name
+    # one base and one tip. The merge base is main's newest commit the branch holds: whatever main brought is outside.
+    command: |-
+      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json"
+      if [ ! -f "$f" ] || node -e 'process.exit(require(process.argv[1]).outcome?0:1)' "$f"; then
+        echo "review_session $R has already ended: start a NEW slice-review session as below." >&2; exit 20
+      fi
+      node -e '
+        const { review_base: base, review_tip: tip } = require(process.argv[1]).context ?? {};
+        const sha = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
+        if (!sha.test(base ?? "") || !sha.test(tip ?? "")) {
+          console.error("the review session recorded no base and tip of the slice");
+          process.exit(1);
+        }
+        console.log("The slice is exactly `git diff " + base + "..." + tip + "`: a commit or hunk outside that diff came from main and is never a finding.");
+      ' "$f"
+    env:
+      R: "{{context.review_session}}"
+    timeout: 10000
+    context_set:
+      review_scope: "{{stdout_lines.0}}"
+    cases:
+      "0": review_route
+      "20": review
+    default: codex_setup_failed
 
   review_route:
     type: exec
@@ -1169,10 +1198,6 @@ states:
           printf 'review_route: %s was not created: %s\n' "$d" "${err:-no reason given}" >&2; exit 1
         fi
       fi
-      f="${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json"
-      if [ ! -f "$f" ] || node -e 'process.exit(require(process.argv[1]).outcome?0:1)' "$f"; then
-        echo "review_session $R has already ended: start a NEW slice-review session as below." >&2; exit 20
-      fi
       case "$ROUND" in
         1) case "$MODEL" in codex:*) exit 12;; esac;;
         *) case "$VERIFY_MODEL" in codex:*) exit 13;; esac;;
@@ -1184,7 +1209,6 @@ states:
       WT: "{{context.wt}}"
       VERDICT: "{{context.verdict}}"
       REVIEWER: "{{context.reviewer_agent}}"
-      R: "{{context.review_session}}"
       ROUND: "{{visits.review}}"
       MODEL: "{{context.model_review}}"
       VERIFY_MODEL: "{{context.model_review_verify}}"
@@ -1194,7 +1218,6 @@ states:
       "10": review_warm
       "13": review_verify_codex
       "12": review_codex
-      "20": review
     default: codex_setup_failed
 
   review_codex:
@@ -1208,6 +1231,7 @@ states:
         You review anyparse slice {{context.slice}}, read-only. Your workflow session is {{context.review_session}} (already started — do NOT
         call start()): first `status({session_id: "{{context.review_session}}"})`; drive it to its terminal, passing that session_id in
         every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md holds the parent's binding calls; `no parent rulings` there, or no file, is not a finding.
+        {{context.review_scope}}
         You run under Codex CLI. Record the verdict and findings through the session's `done` transition and end the run after the session reaches its terminal.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -1239,6 +1263,7 @@ states:
         You verify anyparse slice {{context.slice}}, read-only. Drive the existing slice-review session {{context.review_session}}
         from status to its terminal with the wf tools. {{stdout}}
         Decisions in {{context.wt}}-logs/decisions.md bind the verdict; `no parent rulings` there, or no file, is not a finding.
+        {{context.review_scope}} After a sync the fix diff also carries main's commits; a hunk they brought is not the slice's.
         Record your verdict and findings in English through the review session's done transition.
     on_success: codex_inputs
     on_error: codex_setup_failed
@@ -1255,6 +1280,7 @@ states:
            You review anyparse slice {{context.slice}}, read-only. Your workflow session is {{context.review_session}} (already started — do NOT
            call start()): first `status({session_id: "{{context.review_session}}"})`; drive it to its terminal, passing that session_id in
            every call. Write your verdict in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. The worker's report: read {{context.wt}}-logs/report.md whole; {{context.wt}}-logs/decisions.md holds the parent's binding calls; `no parent rulings` there, or no file, is not a finding.
+           {{context.review_scope}}
 
       Then `link_agent({session_id: "{{context.review_session}}", agent_id: <the id Agent returned>})`; context_set
       `reviewer_agent` = that id. END your turn on this pipeline.
@@ -1275,6 +1301,7 @@ states:
            YOUR earlier fix list against the fix diff only (`git diff <your reviewed tip>..<sha>`), then anything
            that diff newly touches; do not re-read the unchanged slice. A parent call in {{context.wt}}-logs/decisions.md binds your verdict;
            `no parent rulings` there, or no file, is not a finding.
+           {{context.review_scope}} After a sync the fix diff also carries main's commits; a hunk they brought is not the slice's.
 
       and `link_agent({session_id: "{{context.review_session}}", agent_id: "{{context.reviewer_agent}}"})`. END your turn on this
       pipeline. `no_verdict` (a fresh spawn) only for a reviewer that no longer answers.

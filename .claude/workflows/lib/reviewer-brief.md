@@ -6,7 +6,8 @@ are READ-ONLY on the source: no edits, no commits, no `--fix`, no `git stash`, n
 
 ## What you read
 
-- The diff: `git diff main...batch/hxqb-SNNN` — read the working-tree SOURCE of
+- The diff: `git diff <base>...<tip>`, the base and tip the review session names; a commit or hunk outside it came from
+  main and is never a finding — read the working-tree SOURCE of
   every touched file (`apq show --select`), never an RTK-compressed diff (`rtk proxy git diff` for verbatim).
 - The gate: the worker's `slice-gate` table and `<worktree>-logs/slice-gate/` (suite.log, lint-touched.txt,
   arms.log, jvm.log, infra-*.txt). To re-verify, run the SAME command yourself —
@@ -30,7 +31,7 @@ are READ-ONLY on the source: no edits, no commits, no `--fix`, no `git stash`, n
 4. Waivers: every `allowed:` row of the table carries a reason the brief names.
 5. Prose: comments without measurements; `docs/decisions.md` lines end `→ <SLICE-ID>`, never a SHA, and were
    added by `node bin/dev.js decision` (one line, its text ≤ 300 characters — the `decisions` row of the gate). Check them
-   with `git diff main..<branch> -- docs/decisions.md`; never `Read` that file whole (hundreds of KB).
+   with `git diff <base>...<tip> -- docs/decisions.md`; never `Read` that file whole (hundreds of KB).
 6. Design of the new code: load the `preferences` and `preferences-haxe` skills and judge every function the diff ADDS
    or CHANGES, tests included, read WHOLE and not by its hunk, plus the shape of a module the slice adds to. A green
    gate says nothing here. Lint owns what its rules report: never re-check a rule that is on.

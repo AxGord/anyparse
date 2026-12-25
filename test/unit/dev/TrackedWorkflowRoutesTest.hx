@@ -404,24 +404,19 @@ using StringTools;
 		}
 		final reviewRoute: WorkflowState = route;
 		final command: String = WorkflowRoutes.blockOf(reviewRoute, 'command');
-		TempDir.with(dir -> {
-			File.saveContent(dir.file('abc123.json'), '{}');
-			function target(model: String, round: String): Null<String> {
-				final result: Result = Command.of(['sh', '-c', command])
-					.env('STATE_DIR', dir.path)
-					.env('R', 'abc123')
-					.env('REVIEWER', '')
-					.env('VERDICT', '')
-					.env('MODEL', model)
-					.env('VERIFY_MODEL', 'opus')
-					.env('ROUND', round)
-					.run();
-				return WorkflowRoutes.nextOf(reviewRoute, result.status ?? -1);
-			}
-			utest.Assert.equals('review_codex', target('codex:gpt-6.2-sol', '1'));
-			utest.Assert.equals('review_spawn', target('opus', '1'));
-			utest.Assert.equals('review_spawn', target('codex:gpt-6.2-sol', '2'));
-		});
+		function target(model: String, round: String): Null<String> {
+			final result: Result = Command.of(['sh', '-c', command])
+				.env('REVIEWER', '')
+				.env('VERDICT', '')
+				.env('MODEL', model)
+				.env('VERIFY_MODEL', 'opus')
+				.env('ROUND', round)
+				.run();
+			return WorkflowRoutes.nextOf(reviewRoute, result.status ?? -1);
+		}
+		utest.Assert.equals('review_codex', target('codex:gpt-6.2-sol', '1'));
+		utest.Assert.equals('review_spawn', target('opus', '1'));
+		utest.Assert.equals('review_spawn', target('codex:gpt-6.2-sol', '2'));
 	}
 
 	@:pin('guard')

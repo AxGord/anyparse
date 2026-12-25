@@ -136,19 +136,17 @@ try {
 			case _: [];
 		};
 		TempDir.with(dir -> {
-			File.saveContent(dir.file('abc123.json'), '{}');
 			final tree: String = dir.file('tree');
 			FileSystem.createDirectory(tree);
 			FileSystem.createDirectory('$tree-logs');
 			body(route, tree, round -> {
 				final values: Map<String, String> = [
 					'{{context.wt}}' => tree,
-					'{{context.review_session}}' => 'abc123',
 					'{{context.model_review}}' => 'opus',
 					'{{context.model_review_verify}}' => 'opus',
 					'{{visits.review}}' => round
 				];
-				var run: Command = Command.of(['sh', '-c', script]).at(tree).env('STATE_DIR', dir.path).timeout(ROUTE_TIMEOUT_MS);
+				var run: Command = Command.of(['sh', '-c', script]).at(tree).timeout(ROUTE_TIMEOUT_MS);
 				for (binding in bindings) run = run.env(binding.key, values[JValueTools.string(binding.value) ?? ''] ?? '');
 				return run.run();
 			});

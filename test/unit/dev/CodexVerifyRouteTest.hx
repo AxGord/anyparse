@@ -13,8 +13,8 @@ using StringTools;
 	@:pin('guard')
 	public function testReviewPromptNamesVerbatimDiffCommandsForBothExecutors(): Void {
 		final prompt: String = WorkflowRoutes.statesOf('.claude/workflows/slice-review.yaml')['read']?.text ?? '';
-		utest.Assert.stringContains('`git diff <base>..HEAD -- CLAUDE.md` in Codex', prompt);
-		utest.Assert.stringContains('`rtk proxy git diff <base>..HEAD -- CLAUDE.md` in Claude', prompt);
+		utest.Assert.stringContains('`git diff {{context.review_base}}...{{context.review_tip}} -- CLAUDE.md` in Codex', prompt);
+		utest.Assert.stringContains('`rtk proxy git diff {{context.review_base}}...{{context.review_tip}} -- CLAUDE.md` in Claude', prompt);
 		utest.Assert.stringContains('For verbatim diffs of non-.hx files', prompt);
 		utest.Assert.stringContains('`git diff` in Codex and `rtk proxy git diff` in Claude', prompt);
 	}
@@ -27,19 +27,14 @@ using StringTools;
 			return;
 		}
 		final review: WorkflowState = route;
-		TempDir.with(dir -> {
-			File.saveContent(dir.file('abc123.json'), '{}');
-			final result: Result = Command.of(['sh', '-c', WorkflowRoutes.blockOf(review, 'command')])
-				.env('STATE_DIR', dir.path)
-				.env('R', 'abc123')
-				.env('ROUND', '2')
-				.env('MODEL', 'opus')
-				.env('VERIFY_MODEL', 'codex:test')
-				.env('REVIEWER', 'previous-reviewer')
-				.env('VERDICT', 'FIXES')
-				.run();
-			utest.Assert.equals('review_verify_codex', WorkflowRoutes.nextOf(review, result.status ?? -1));
-		});
+		final result: Result = Command.of(['sh', '-c', WorkflowRoutes.blockOf(review, 'command')])
+			.env('ROUND', '2')
+			.env('MODEL', 'opus')
+			.env('VERIFY_MODEL', 'codex:test')
+			.env('REVIEWER', 'previous-reviewer')
+			.env('VERDICT', 'FIXES')
+			.run();
+		utest.Assert.equals('review_verify_codex', WorkflowRoutes.nextOf(review, result.status ?? -1));
 	}
 
 	@:pin('guard')
