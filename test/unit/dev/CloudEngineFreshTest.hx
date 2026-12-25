@@ -160,12 +160,17 @@ using StringTools;
 		return cmd('git rev-parse HEAD').at(tree).text().trim();
 	}
 
+	/**
+	 * Runs the script without the machine's git config: a `safe.directory` set there lifts the refusal `foreignOwner` asks for.
+	 */
 	private function refresh(dir: TempDir, marker: String, foreignOwner: Bool = false): Result {
 		final path: String = Sys.getEnv('PATH') ?? '';
 		return Command.of(['bash', '${Repo.ofScript() ?? '.'}/$SCRIPT'])
 			.env('PATH', '${dir.file('bin')}:$path')
 			.env('CLAUDE_CODE_REMOTE', marker)
 			.env('ENGINE_MARKET', dir.file('market'))
+			.env('GIT_CONFIG_NOSYSTEM', '1')
+			.env('GIT_CONFIG_GLOBAL', '/dev/null')
 			.env('GIT_TEST_ASSUME_DIFFERENT_OWNER', foreignOwner ? '1' : '0')
 			.run();
 	}
