@@ -2,6 +2,7 @@ package dev;
 
 import dev.BaseBranch.BaseGot;
 import devkit.Command;
+import devkit.MachineMemory;
 import devkit.Result;
 import devkit.Summary.Outcome;
 import haxe.Exception;
@@ -102,6 +103,7 @@ using StringTools;
 		if (run.failure != '' || !GateLint.complete(run.out)) {
 			if (LintHeap.diedOnHeapIn(Path.withExtension(report, 'err')))
 				return GateTree.clip('the base lint was killed by the node heap limit: ${GateTree.quote(run)}');
+			if (run.killed) return GateTree.clip('the base lint was ${MachineMemory.killed()}');
 			final what: String = run.out.trim() == '' ? 'no report' : 'an incomplete report';
 			return GateTree.clip('the base lint printed $what: ${GateTree.quote(run)}');
 		}
@@ -139,6 +141,8 @@ using StringTools;
 
 	/** The base linted by its own engine in a checkout of the base, kept in the gate's logs and in the shared cache: null, else why not. */
 	private static function measured(gate: GateTree, stamp: String): Null<String> {
+		final refused: Null<String> = LintHeap.refusal();
+		if (refused != null) return refused;
 		final report: String = gate.log(FILE);
 		final outcome: Outcome = GateTree.withCheckout(gate.tree, gate.base, checkout -> {
 			final engine: String = BaseEngine.forCommit(gate.tree, gate.base, BaseEngine.defaultCache());

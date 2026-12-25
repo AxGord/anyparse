@@ -81,13 +81,13 @@ import unit.cli.CliFixture;
 			final engine: String = '/base/bin/apq.js';
 			inherited(versionPrinting(), () -> {
 				final old: String = BaseLint.command(tree(dir.file('old'), oldLauncher()), engine, dir.file('old.err')).run().out;
-				Assert.equals('$engine|${LintHeap.FLAGS}|$engine|${LintHeap.FLAGS}', old);
+				Assert.equals('$engine|${LintHeap.flags()}|$engine|${LintHeap.flags()}', old);
 			});
 			inherited([], () -> {
 				final renamed: String = BaseLint.command(tree(dir.file('renamed'), renamedLauncher()), engine, dir.file('renamed.err'))
 					.run()
 					.out;
-				Assert.equals('$engine|${LintHeap.FLAGS}||', renamed);
+				Assert.equals('$engine|${LintHeap.flags()}||', renamed);
 			});
 		});
 	}

@@ -10,7 +10,7 @@ import devkit.Lease.LeaseMode;
 /** The heavy branch of a slice gate (the suite) asks the pool for threads by the budget, not by what the light branches leave. */
 @:nullSafety(Strict) final class BranchesHeavyShareTest extends Test {
 
-	/** A gate whose every light row runs, on a pool of fourteen: its light branches lease more than the budget. */
+	/** A gate whose every light row runs. */
 	private static final BUSY: GateDemand = {
 		recording: false,
 		infra: 0,
@@ -24,7 +24,8 @@ import devkit.Lease.LeaseMode;
 	@:pin('control')
 	@:killer('M-BRANCHES-HEAVY-SHARE-UNCAPPED')
 	public function testTheSuiteAsksUpToTheFanOutKneeBesideBusyLightBranches(): Void {
-		Assert.equals('2-4', suiteAsk(14), 'the suite takes up to the knee whatever the light branches lease');
+		// a pool whose part per heavy branch is past the knee, or the cap would hold nothing
+		Assert.equals('2-4', suiteAsk(18), 'the suite takes up to the knee whatever the light branches lease');
 	}
 
 	@:pin('control')

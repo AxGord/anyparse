@@ -342,7 +342,7 @@ typedef GateDemand = {
 			case _: null;
 		};
 		final command: Array<String> -> Command = branchCommand(self, threads);
-		final leased: Array<String> -> Command = Branches.leased(
+		final leased: Array<String> -> Command = GateMemory.leased(
 			_mode, branches, demand, command, 'slice-gate ${Path.withoutDirectory(_gate.tree)}',
 			LeaseHistory.under(Land.cacheDir(Sys.getEnv))
 		);
@@ -837,7 +837,7 @@ typedef GateDemand = {
 	 * labelled `label`, which goes back to the pool as the arms end; under `Held` and `Unpooled` as it is.
 	 */
 	public static function armsCommand(mode: LeaseMode, command: Command, label: String, tracks: Int): Command {
-		return Lease.take(mode, command, { min: 1, max: GateArms.armsAsk(tracks) }, label);
+		return Lease.take(mode, command, { min: 1, max: GateArms.armsAsk(tracks), processMemory: MutationCheck.JOB_MEMORY_MIB }, label);
 	}
 
 	/**

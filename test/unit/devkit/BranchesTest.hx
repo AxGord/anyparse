@@ -526,4 +526,47 @@ using Lambda;
 		});
 	}
 
+	/** Where memory is bounded a heavy branch leases what holds each of its processes, a light one what holds it whole. */
+	@:pin('control')
+	@:killer('M-BRANCHES-HEAVY-MEMORY-DROPPED')
+	@:killer('M-BRANCHES-LIGHT-MEMORY-DROPPED')
+	public function testABranchLeasesTheThreadsThatHoldItsMemory(): Void {
+		final branches: Array<Array<String>> = [['heavy'], ['light']];
+		final threadsAt: (Int, Int, String) -> String = (mib, budget, row) -> {
+			final argv: Array<String> = DeclaredMemory.with(mib, () -> {
+				return Branches.leased(
+					Own('/p/scripts/wf-run', budget), branches, rows -> rows[0] == 'heavy' ? null : 1,
+					rows -> Command.of(['node', rows[0]]), 'gate', null, null, _ -> 5000
+				)([row]).argv;
+			});
+			return argv[argv.indexOf('--threads') + 1];
+		};
+		Assert.equals('4', threadsAt(15360, 4, 'heavy'), 'two processes of two threads each');
+		Assert.equals('2', threadsAt(15360, 4, 'light'));
+		Assert.equals('2-4', threadsAt(0, 4, 'heavy'));
+		Assert.equals('1', threadsAt(0, 4, 'light'));
+	}
+
+	/** A branch the kernel killed gives that as its reason, not what it left running. */
+	@:pin('control')
+	@:killer('M-BRANCHES-KILLED-UNNAMED')
+	public function testAKilledBranchSaysSo(): Void {
+		final why: String = Branches.reasonOf(new Result('node', {
+			status: null,
+			out: '',
+			err: 'orphan left running: 7 haxe',
+			failure: '',
+			overflowed: false
+		}));
+		Assert.isTrue(why.startsWith('killed by a signal'), why);
+		final failed: Result = new Result('node', {
+			status: 1,
+			out: '',
+			err: 'error: no such row',
+			failure: '',
+			overflowed: false
+		});
+		Assert.equals('error: no such row', Branches.reasonOf(failed), 'a branch that exited by itself is quoted');
+	}
+
 }

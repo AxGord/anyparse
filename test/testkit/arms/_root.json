@@ -34,6 +34,14 @@
 			"find": "Sys.putEnv('APQ_TEST_FAIL_FAST', '');",
 			"replace": "",
 			"note": "a runner a test starts inherits the switch and stops early too"
+		},
+		{
+			"name": "M-RUNNER-MEMORY-UNDECLARED",
+			"type": "RunTests",
+			"method": "main",
+			"find": "Sys.putEnv(MachineMemory.VAR, '0');",
+			"replace": "",
+			"note": "the suite reads the memory of its host or its caller's declaration, so tests that declare none go red on a small Linux machine"
 		}
 	]
 }

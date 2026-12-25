@@ -37,8 +37,8 @@
 			"name": "M-BRANCHES-LIGHT-NOT-AHEAD",
 			"type": "devkit.Branches",
 			"method": "leased",
-			"find": "{\n\t\t\t\t\t\t\tmin: threads,\n\t\t\t\t\t\t\tmax: threads,\n\t\t\t\t\t\t\tpriority: ahead,\n\t\t\t\t\t\t\tcores: coresOf(rows)\n\t\t\t\t\t\t}",
-			"replace": "{\n\t\t\t\t\t\t\tmin: threads,\n\t\t\t\t\t\t\tmax: threads,\n\t\t\t\t\t\t\tcores: coresOf(rows)\n\t\t\t\t\t\t}",
+			"find": "{\n\t\t\t\t\t\t\tmin: threads,\n\t\t\t\t\t\t\tmax: threads,\n\t\t\t\t\t\t\tpriority: ahead,\n\t\t\t\t\t\t\tcores: coresOf(rows),\n\t\t\t\t\t\t\tmemory: memoryOf(rows)\n\t\t\t\t\t\t}",
+			"replace": "{\n\t\t\t\t\t\t\tmin: threads,\n\t\t\t\t\t\t\tmax: threads,\n\t\t\t\t\t\t\tcores: coresOf(rows),\n\t\t\t\t\t\t\tmemory: memoryOf(rows)\n\t\t\t\t\t\t}",
 			"note": "the light branches queue at the heavy one's priority, so on a busy pool the heavy one's whole-share wait closes the free threads to its own siblings and the lint and the probes wait for the pool to drain"
 		},
 		{
@@ -91,8 +91,8 @@
 			"name": "M-BRANCHES-HISTORY-ASK",
 			"type": "devkit.Branches",
 			"method": "leased",
-			"find": "rest, history, timingKey(label, rows))",
-			"replace": "rest, null, timingKey(label, rows))",
+			"find": "rows), history, timingKey(label, rows))",
+			"replace": "rows), null, timingKey(label, rows))",
 			"note": "the heavy branch never reads its history, so the pool keeps waiting for its whole share"
 		},
 		{
@@ -464,7 +464,7 @@
 			"name": "M-LEASE-THREADS-OF-CORES",
 			"type": "devkit.Lease",
 			"method": "threadsOf",
-			"find": "scaled(ask, coresOf(ask), budget).max",
+			"find": "leasedAsk(ask, budget).max",
 			"replace": "ask.max",
 			"note": "a lease taker that runs a process on several cpus is recorded as holding one thread per process, not the cpus it leased"
 		},
@@ -522,6 +522,85 @@
 			"find": "FileSystem.fullPath(haxe)",
 			"replace": "haxe",
 			"note": "an upgrade of the compiler behind its link keeps the entries of the old one"
+		},
+		{
+			"name": "M-MEMORY-BOUND-ANYWHERE",
+			"type": "devkit.MachineMemory",
+			"method": "boundOf",
+			"find": "(system == 'Linux' ? total : 0)",
+			"replace": "total",
+			"note": "a system that swaps instead of killing gets a bound too, so every gate on such a machine runs its lints in turn"
+		},
+		{
+			"name": "M-MEMORY-RESERVE-DROPPED",
+			"type": "devkit.MachineMemory",
+			"method": "boundOf",
+			"find": "memory - RESERVE_MIB",
+			"replace": "memory",
+			"note": "the bound is the whole machine, so the processes of a gate leave the system and the session none of it"
+		},
+		{
+			"name": "M-MEMORY-THREADS-ROUNDED-DOWN",
+			"type": "devkit.MachineMemory",
+			"method": "threadsOf",
+			"find": "Math.ceil(",
+			"replace": "Math.floor(",
+			"note": "a process takes the threads whose part of the memory is just short of it, so the pool admits more than the machine holds"
+		},
+		{
+			"name": "M-MEMORY-THREADS-UNCAPPED",
+			"type": "devkit.MachineMemory",
+			"method": "threadsOf",
+			"find": "Math.min(budget, Math.ceil(mib * budget / most))",
+			"replace": "Math.ceil(mib * budget / most)",
+			"note": "a process larger than the machine asks more threads than the pool has, so its lease is never granted"
+		},
+		{
+			"name": "M-LEASE-PROCESS-MEMORY-IGNORED",
+			"type": "devkit.Lease",
+			"method": "perProcessThreads",
+			"force": "coresOf(ask)",
+			"note": "a process leases one thread however much memory it holds, so the pool admits by the cpu alone"
+		},
+		{
+			"name": "M-LEASE-MEMORY-IGNORED",
+			"type": "devkit.Lease",
+			"method": "leasedAsk",
+			"find": "MachineMemory.threads(ask.memory, budget)",
+			"replace": "0",
+			"note": "a command leases its own threads however much memory it holds, so the pool admits another beside it that the machine cannot hold"
+		},
+		{
+			"name": "M-RESULT-KILLED-UNSEEN",
+			"type": "devkit.Result",
+			"method": "get_killed",
+			"find": "failure == '' && (status == null || status == KILLED_STATUS)",
+			"replace": "false",
+			"note": "a process the kernel killed reads as one that printed nothing, and its row quotes what it left running"
+		},
+		{
+			"name": "M-BRANCHES-KILLED-UNNAMED",
+			"type": "devkit.Branches",
+			"method": "reasonOf",
+			"find": "if (ran.killed) return MachineMemory.killed();",
+			"replace": "",
+			"note": "a branch the kernel killed gives as its reason the first line of its standard error, the processes it left running"
+		},
+		{
+			"name": "M-BRANCHES-HEAVY-MEMORY-DROPPED",
+			"type": "devkit.Branches",
+			"method": "heavyWithin",
+			"find": "ask.processMemory = memory;",
+			"replace": "",
+			"note": "a heavy branch leases one thread per process however much memory each holds"
+		},
+		{
+			"name": "M-BRANCHES-LIGHT-MEMORY-DROPPED",
+			"type": "devkit.Branches",
+			"method": "leased",
+			"find": "memory: memoryOf(rows)\n",
+			"replace": "memory: null\n",
+			"note": "a light branch leases its threads whatever memory it holds, so the lint row runs beside branches the machine cannot hold with it"
 		}
 	]
 }

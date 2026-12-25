@@ -1,4 +1,5 @@
 import dev.ShardFilter;
+import devkit.MachineMemory;
 import testkit.MutationFixtureRecording;
 import testkit.ReachRecorder;
 import testkit.TestRegistry;
@@ -46,6 +47,9 @@ class RunTests {
 		// holding whatever fixtures were live, and `devkit.TmpLifecycle` reaps that once this pid
 		// is gone. The same call switches git signing off for every fixture's `git` child.
 		final scratch: String = ScratchRoot.isolateTempDir();
+		// A test answers the same on every host: the machine's memory bounds only a test that declares one (`DeclaredMemory`).
+		// After the child roles: a child keeps the declaration of the test that started it.
+		Sys.putEnv(MachineMemory.VAR, '0');
 		final runner: Runner = new Runner();
 
 		// Optional test-class filter for a fast dev inner-loop: APQ_TEST is a

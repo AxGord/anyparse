@@ -122,6 +122,7 @@ typedef BranchReport = {
 	public static function reasonOf(ran: Result): String {
 		final failure: String = ran.failure;
 		if (failure != '') return failure.length > WHY_WIDTH ? '…${failure.substr(failure.length - WHY_WIDTH)}' : failure;
+		if (ran.killed) return MachineMemory.killed();
 		final first: String = ran.firstError();
 		return first.length > WHY_WIDTH ? '${first.substr(0, WHY_WIDTH)}…' : first;
 	}
@@ -196,29 +197,32 @@ typedef BranchReport = {
 	 * hold when it starts is no size for its whole run. The light ones queue a priority step ahead of the
 	 * heavy one (`Lease.ahead`): on a busy pool the heavy one waits for its whole share with every free thread closed
 	 * behind it, and its own siblings must not wait behind it. A branch's threads go back to the pool as it ends. `cores` names
-	 * the cpus each process of a light branch runs on (`Ask.cores`, one without it). Under
+	 * the cpus each process of a light branch runs on (`Ask.cores`, one without it), and `memory` the MiB a branch holds at its
+	 * peak: a light one as a whole (`Ask.memory`), a heavy one per process (`heavyWithin`). Under
 	 * `Held` and `Unpooled` the command is as it was: the caller splits a held lease with
 	 * `share` and `light`.
 	 */
 	public static function leased(
 		mode: LeaseMode, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>, command: Array<String> -> Command,
-		label: String, ?history: LeaseHistory, ?cores: Array<String> -> Int
+		label: String, ?history: LeaseHistory, ?cores: Array<String> -> Int, ?memory: Array<String> -> Null<Int>
 	): Array<String> -> Command {
 		return switch mode {
 			case Own(_, budget):
 				final coresOf: Array<String> -> Int = cores ?? (_ -> 1);
+				final memoryOf: Array<String> -> Null<Int> = memory ?? (_ -> null);
 				final rest: Int = heavyShare(budget, branches, demand);
 				final ahead: Int = Lease.ahead();
 				rows -> {
 					final threads: Null<Int> = demand(rows);
 					final ask: Null<Ask> = if (threads == null)
-						heavyAsk(Std.int(Math.min(Lease.HEAVY_MIN, rest)), rest, history, timingKey(label, rows))
+						heavyWithin(rest, budget, memoryOf(rows), history, timingKey(label, rows))
 					else if (threads > 0)
 						{
 							min: threads,
 							max: threads,
 							priority: ahead,
-							cores: coresOf(rows)
+							cores: coresOf(rows),
+							memory: memoryOf(rows)
 						}
 					else
 						null;
@@ -295,6 +299,17 @@ typedef BranchReport = {
 	public static function heavyShare(budget: Int, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>): Int {
 		final heavy: Int = branches.count(rows -> demand(rows) == null);
 		return Std.int(Math.min(Lease.FAN_OUT_KNEE, Math.max(1, Math.floor(budget / Math.max(1, heavy)))));
+	}
+
+	/**
+	 * The ask of a heavy branch whose part of a pool of `budget` threads is `rest`: as many processes as hold `memory` MiB each in that
+	 * part of the machine's memory (one per thread where nothing bounds it, or it names none), and at least one.
+	 */
+	public static function heavyWithin(rest: Int, budget: Int, memory: Null<Int>, history: Null<LeaseHistory>, key: String): Ask {
+		final most: Int = Std.int(Math.max(1, Math.floor(rest / MachineMemory.threads(memory, budget))));
+		final ask: Ask = heavyAsk(Std.int(Math.min(Lease.HEAVY_MIN, most)), most, history, key);
+		ask.processMemory = memory;
+		return ask;
 	}
 
 	/** The step a report row records; a reading the row has none of stays absent on the step, as on a step nothing measured. */

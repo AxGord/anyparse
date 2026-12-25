@@ -229,6 +229,35 @@ using Lambda;
 		Assert.isNull(Lease.threadsOf(Held(4), { min: 1, max: 1 }));
 	}
 
+	/**
+	 * Where memory is bounded an ask leases the threads whose part of it
+	 * holds its processes, or the whole command, and none more elsewhere.
+	 */
+	@:pin('control')
+	@:killer('M-LEASE-PROCESS-MEMORY-IGNORED')
+	@:killer('M-LEASE-MEMORY-IGNORED')
+	public function testAnAskLeasesTheThreadsThatHoldItsMemory(): Void {
+		final own: LeaseMode = Own('/p/scripts/wf-run', 4);
+		final threadsAt: (Int, Ask) -> Null<Int> = (mib, ask) -> DeclaredMemory.with(mib, Lease.threadsOf.bind(own, ask));
+		final each: Ask = { min: 1, max: 1, processMemory: 5000 };
+		final whole: Ask = { min: 1, max: 1, memory: 9000 };
+		Assert.equals(2, threadsAt(15360, each));
+		Assert.equals(3, threadsAt(15360, whole));
+		Assert.equals(1, threadsAt(0, each));
+		Assert.equals(1, threadsAt(0, whole));
+		Assert.equals(3, threadsAt(15360, { min: 3, max: 3, memory: 9000 }), 'threads already asked count');
+		final argv: Array<String> = DeclaredMemory.with(15360, () -> Lease.take(own, Command.of(['node']), whole, 'lint').argv);
+		Assert.isFalse(argv.contains(Lease.perProcess(3)), 'a command that holds the memory as a whole is told all its threads');
+		final fits: Ask = {
+			min: 1,
+			max: 2,
+			memory: 3000,
+			estSeconds: [1 => 60, 2 => 40]
+		};
+		final curve: Array<String> = DeclaredMemory.with(15360, () -> Lease.take(own, Command.of(['node']), fits, 'lint').argv);
+		Assert.contains('--est-by-threads=1:60,2:40', curve, 'an ask its memory does not raise keeps its curve');
+	}
+
 	/** A workflow plugin root in `dir` whose `scripts/wf-run` is the fake one. */
 	private static function pluginRoot(dir: TempDir): String {
 		final root: String = dir.file('plugin');

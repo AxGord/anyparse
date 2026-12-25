@@ -4,6 +4,8 @@ import anyparse.grammar.json.JsonFormat;
 import dev.Battery;
 import dev.BatteryPlan;
 import dev.BatteryPlanWriter;
+import dev.GateTree;
+import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -53,6 +55,34 @@ import sys.io.File;
 		};
 		File.saveContent(Path.join([work, 'plan.json']), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
 		return Battery.main(['--rows', 'lint', '--plan', Path.join([work, 'plan.json'])]);
+	}
+
+	/** A slice gate's tree: a git repository with one commit, its logs beside it, and `stub` as its engine. */
+	public static function gate(dir: TempDir, stub: String): GateTree {
+		final tree: String = engine(dir.file('tree'), stub);
+		final logs: String = dir.file('logs');
+		FileSystem.createDirectory(logs);
+		FileSystem.createDirectory(Path.join([tree, 'src']));
+		File.saveContent(Path.join([tree, 'src/Main.hx']), 'class Main {}\n');
+		File.saveContent(Path.join([tree, 'bin/apq-js.hxml']), '');
+		File.saveContent(Path.join([tree, 'bin/apq-js-common.hxml']), '');
+		final git: Array<String> = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+		cmd('git init -q -b main').at(tree).check();
+		cmd('git add -A').at(tree).check();
+		cmd('git $git commit -q -m base').at(tree).check();
+		return new GateTree({
+			tree: tree,
+			logs: logs,
+			baseline: false,
+			frozen: [],
+			infra: [],
+			arms: [],
+			allow: [],
+			allowArms: [],
+			noArms: false,
+			threads: null,
+			run: 'r'
+		});
 	}
 
 }

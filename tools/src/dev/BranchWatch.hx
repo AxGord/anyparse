@@ -31,7 +31,7 @@ import devkit.Command;
 		'base' => 40,
 		'corpus' => 45,
 		'fmt' => 10,
-		'lint' => 75,
+		'lint' => 120,
 		'jvm' => 40,
 		'infra4' => 120,
 		'base-lint' => 60,

@@ -40,10 +40,10 @@ import dev.GateLint;
 		Assert.isTrue(BranchWatch.idleOf(['infra4']) >= needed, 'infra4: ${BranchWatch.idleOf(['infra4'])} ms, needs $needed');
 	}
 
-	/** The lint row's limit covers one lint at its own limit: a lint killed there ends the row, it is not the branch's stall. */
+	/** The lint row's limit covers its two lints in turn, each at its own limit: a lint killed there is no stall of the branch. */
 	@:pin('guard')
 	public function testTheLintRowsLimitCoversALintAtItsOwnLimit(): Void {
-		Assert.isTrue(BranchWatch.idleOf(['lint']) > GateLint.LINT_TIMEOUT_MS);
+		Assert.isTrue(BranchWatch.idleOf(['lint']) >= 2 * GateLint.LINT_TIMEOUT_MS);
 	}
 
 }

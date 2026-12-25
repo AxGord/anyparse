@@ -5,7 +5,6 @@ import dev.GateLint;
 import dev.GateTree;
 import dev.LintHeap;
 import dev.PostLand;
-import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;
 import devkit.Summary.Outcome;
@@ -81,7 +80,7 @@ import sys.io.File;
 	@:killer('M-LINT-HEAP-GATELINT-SITE')
 	public function testTheGateLintRunsItsEngineWithTheOldSpaceFlag(): Void {
 		TempDir.with(dir -> {
-			final gate: GateTree = gateAt(dir);
+			final gate: GateTree = LintStandIn.gate(dir, STUB);
 			final out: String = new GateLint(gate).lintCommand(gate.tree, ['src'], false, dir.file('lint.json')).run().out;
 			Assert.isTrue(out.indexOf('--max-old-space-size=') >= 0, 'the gate lint runs its engine without an old-space flag: $out');
 		});
@@ -153,7 +152,7 @@ import sys.io.File;
 	@:killer('M-LINT-HEAP-GATELINT-ROW')
 	public function testAGateLintKilledOnTheHeapNamesIt(): Void {
 		TempDir.with(dir -> {
-			final gate: GateTree = gateAt(dir);
+			final gate: GateTree = LintStandIn.gate(dir, STUB);
 			final out: String = dir.file('lint.json');
 			File.saveContent(Path.withExtension(out, 'err'), HEAP_TEXT);
 			final outcome: Outcome = new GateLint(gate).saveLint(
@@ -178,34 +177,6 @@ import sys.io.File;
 	 */
 	private static inline function standIn(tree: String): String {
 		return LintStandIn.engine(tree, STUB);
-	}
-
-	/** A slice gate's tree: a git repository with one commit, its logs beside it, and the stand-in engine. */
-	private static function gateAt(dir: TempDir): GateTree {
-		final tree: String = standIn(dir.file('tree'));
-		final logs: String = dir.file('logs');
-		FileSystem.createDirectory(logs);
-		FileSystem.createDirectory(Path.join([tree, 'src']));
-		File.saveContent(Path.join([tree, 'src/Main.hx']), 'class Main {}\n');
-		File.saveContent(Path.join([tree, 'bin/apq-js.hxml']), '');
-		File.saveContent(Path.join([tree, 'bin/apq-js-common.hxml']), '');
-		final git: Array<String> = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
-		cmd('git init -q -b main').at(tree).check();
-		cmd('git add -A').at(tree).check();
-		cmd('git $git commit -q -m base').at(tree).check();
-		return new GateTree({
-			tree: tree,
-			logs: logs,
-			baseline: false,
-			frozen: [],
-			infra: [],
-			arms: [],
-			allow: [],
-			allowArms: [],
-			noArms: false,
-			threads: null,
-			run: 'r'
-		});
 	}
 
 }

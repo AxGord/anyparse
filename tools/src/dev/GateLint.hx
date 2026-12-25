@@ -11,6 +11,7 @@ import dev.BaseBranch.BaseGot;
 import devkit.Command;
 import devkit.Excerpt;
 import devkit.Lease;
+import devkit.MachineMemory;
 import devkit.Pool;
 import devkit.Result;
 import devkit.Summary;
@@ -64,6 +65,9 @@ typedef LintMove = {
 
 	/** The threads one lint of the infra4 row is leased: a process per tree, as `SliceGate.demandOf` counts the row. */
 	private static inline final INFRA_LINT_THREADS: Int = 1;
+
+	/** The MiB the two lints of the lint row hold when they run at once. */
+	private static inline final PAIR_MEMORY_MIB: Int = 2 * LintHeap.MEMORY_MIB;
 
 	/** The report of the lint row's touched files in the tree, and of the same files at the base, in the logs. */
 	private static final TOUCHED_REPORT: String = 'lint-touched.json';
@@ -190,9 +194,11 @@ typedef LintMove = {
 	private function lintPair(
 		files: Array<String>, checkout: Null<String>, scope: Array<String>, key: Null<String>, cached: Null<String>
 	): Outcome {
+		final refused: Null<String> = LintHeap.refusal();
+		if (refused != null) return NotRun(refused);
 		final commands: Array<Command> = [lintCommand(_gate.tree, files, _oracle, _gate.log(TOUCHED_REPORT), null, true)];
 		if (checkout != null) commands.push(lintCommand(checkout, scope, _oracle, _gate.log(TOUCHED_BASE_REPORT), null, true));
-		final runs: Array<Result> = Pool.of(commands.length).run(commands);
+		final runs: Array<Result> = Pool.of(pairFits() ? commands.length : 1).run(commands);
 		final now: Outcome = saveLint(runs[0], _gate.tree, _gate.log(TOUCHED_REPORT));
 		if (!now.match(Passed)) return now;
 		final tipLog: String = errLogOf(_gate.log(TOUCHED_REPORT));
@@ -277,13 +283,16 @@ typedef LintMove = {
 			_gate.summary.excerpt(Excerpt.errors(run.out + (FileSystem.exists(errors) ? File.getContent(errors) : '')));
 			final why: String = if (LintHeap.diedOnHeapIn(errors))
 				'lint of $tree was killed by the node heap limit'
+			else if (run.killed)
+				'lint of $tree was ${MachineMemory.killed()}'
 			else if (run.failure.indexOf('timed out') >= 0)
 				'timeout at load ${hostLoad()}: lint of $tree outlived its limit'
 			else if (run.out.trim() == '')
 				'lint of $tree printed no report'
 			else
 				'lint of $tree printed an incomplete report';
-			return NotRun('$why: ${GateTree.quote(run)} — stderr in $errors');
+			final said: String = run.killed ? '' : ': ${GateTree.quote(run)}';
+			return NotRun('$why$said — stderr in $errors');
 		}
 		replace(out, run.out);
 		return Passed;
@@ -307,7 +316,12 @@ typedef LintMove = {
 	 * runs unleased (`leasesItsOwn`), so only the lints hold threads, each from its grant to its end.
 	 */
 	private function infraLint(command: Command, name: String): Command {
-		final ask: Ask = { min: INFRA_LINT_THREADS, max: INFRA_LINT_THREADS, priority: Lease.ahead() };
+		final ask: Ask = {
+			min: INFRA_LINT_THREADS,
+			max: INFRA_LINT_THREADS,
+			priority: Lease.ahead(),
+			memory: LintHeap.MEMORY_MIB
+		};
 		return Lease.take(_mode, command, ask, 'slice-gate ${Path.withoutDirectory(_gate.tree)} infra4 $name');
 	}
 
@@ -503,9 +517,19 @@ typedef LintMove = {
 		return files;
 	}
 
+	/** The MiB the lint row holds at its peak: its two lints at once where the machine holds both, else one after the other. */
+	public static function rowMemory(): Int {
+		return pairFits() ? PAIR_MEMORY_MIB : LintHeap.MEMORY_MIB;
+	}
+
 	/** The file the standard error of the lint reporting to `out` goes to. */
 	private static inline function errLogOf(out: String): String {
 		return Path.withExtension(out, 'err');
+	}
+
+	/** Whether this machine holds the two lints of the lint row at once. */
+	private static inline function pairFits(): Bool {
+		return MachineMemory.holds(PAIR_MEMORY_MIB);
 	}
 
 	/** `text` as the file `file`, staged beside it and renamed over it, so a reader — or a run killed mid-write — never sees half of it. */

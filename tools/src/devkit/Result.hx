@@ -11,8 +11,17 @@ using Lambda;
  */
 @:nullSafety(Strict) final class Result {
 
+	/** The status a shell gives for a child that SIGKILL ended. */
+	private static inline final KILLED_STATUS: Int = 137;
+
 	/** Whether the command ran and exited 0. */
 	public var ok(get, never): Bool;
+
+	/**
+	 * Whether something outside this run ended the command by a signal, as the kernel does when memory runs out: it gave no
+	 * status and the run knows no failure of its own, or a shell passed on the status of a killed child.
+	 */
+	public var killed(get, never): Bool;
 
 	/** The command as `Command.toString` shows it, for messages. */
 	public final command: String;
@@ -32,6 +41,10 @@ using Lambda;
 
 	private inline function get_ok(): Bool {
 		return status == 0;
+	}
+
+	private inline function get_killed(): Bool {
+		return failure == '' && (status == null || status == KILLED_STATUS);
 	}
 
 	/** The lines of `out` without their `\n`; a final line break ends the last line rather than starting an empty one. */

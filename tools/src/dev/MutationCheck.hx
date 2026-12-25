@@ -100,13 +100,16 @@ enum ManifestParse {
 	public static inline final USAGE: String = 'usage: dev mutation-check <manifest> [--jobs N] [--keep] [--build-only] [--killer-first] '
 		+ '[--schema <dir>] [--base <ref>] [--repo <tree>]';
 
+	/** The memory one default job is budgeted, in MiB: a warm compiler server and a suite process. */
+	public static inline final JOB_MEMORY_MIB: Int = GIB_PER_JOB * 1024;
+
 	/**
 	 * The mark opening a generated mutant's expectations field: no failure is expected by name, any failure kills, and the
 	 * tests named after it are the killers a killer-first run starts with.
 	 */
 	public static final REACH_MARK: String = 'reach:';
 
-	/** The memory one default job is budgeted, in GiB: a warm compiler server and a suite process. */
+	/** `JOB_MEMORY_MIB` in GiB. */
 	private static inline final GIB_PER_JOB: Int = 5;
 
 	/** The cores a default job count leaves to this process, git and the machine's other work. */

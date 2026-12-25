@@ -1,0 +1,42 @@
+package dev;
+
+import devkit.Branches;
+import devkit.Command;
+import devkit.Lease.LeaseMode;
+import devkit.LeaseHistory;
+
+/**
+ * The one answer to "how much memory does each branch of a slice gate hold": what a branch leases its threads by where the
+ * machine's memory is bounded (`devkit.MachineMemory`), so the branches the pool lets run at once fit it together.
+ */
+@:nullSafety(Strict) final class GateMemory {
+
+	/** The MiB one process of a suite run holds at its peak, the compiles its tests start included. */
+	private static inline final SUITE_PROCESS_MIB: Int = 3 * 1024;
+
+	/**
+	 * The MiB the branch running `rows` holds at its peak: a heavy branch's per process, a light one's as a whole; null for one
+	 * that fits the part of any thread.
+	 */
+	public static function of(rows: Array<String>): Null<Int> {
+		return switch rows[0] {
+			case 'suite', BaseSuite.ROW: SUITE_PROCESS_MIB;
+			case SliceGate.AUTO_ROW: MutationCheck.JOB_MEMORY_MIB;
+			case 'lint': GateLint.rowMemory();
+			case BaseLint.ROW: LintHeap.MEMORY_MIB;
+			case _: null;
+		};
+	}
+
+	/**
+	 * `command` of each of the gate's `branches` under the lease `mode` gives it (`Branches.leased`): the threads `demand` names, and
+	 * on a machine whose memory is bounded those that hold the branch's memory.
+	 */
+	public static function leased(
+		mode: LeaseMode, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>, command: Array<String> -> Command,
+		label: String, ?history: LeaseHistory
+	): Array<String> -> Command {
+		return Branches.leased(mode, branches, demand, command, label, history, null, of);
+	}
+
+}

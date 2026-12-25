@@ -3412,8 +3412,8 @@
 			"name": "M-GATE-INFRA4-LINT-PRIORITY-DROPPED",
 			"type": "dev.GateLint",
 			"method": "infraLint",
-			"find": ", priority: Lease.ahead() }",
-			"replace": " }",
+			"find": ",\n\t\t\tpriority: Lease.ahead(),\n\t\t\tmemory: LintHeap.MEMORY_MIB\n\t\t}",
+			"replace": ",\n\t\t\tmemory: LintHeap.MEMORY_MIB\n\t\t}",
 			"note": "the infra4 row's lints queue at the gate's own priority instead of one step ahead, so they wait behind the leases of the run that started the gate"
 		},
 		{
@@ -5521,7 +5521,7 @@
 			"name": "M-LINT-HEAP-SPAWN-DROPPED",
 			"type": "dev.LintHeap",
 			"method": "spawn",
-			"find": "return LauncherEnv.pin(lint, NODE_FLAGS_VAR, FLAGS, renamed);",
+			"find": "return LauncherEnv.pin(held, NODE_FLAGS_VAR, flags(), renamed);",
 			"replace": "return lint;",
 			"note": "the whole-tree lint is spawned without the shim node flags, so node runs on its default old space and a lint of src and test dies on the heap"
 		},
@@ -7546,6 +7546,68 @@
 			"find": "if (seconds < 1)",
 			"replace": "if (false)",
 			"note": "a silence limit of no seconds is taken and switches the watchdog off"
+		},
+		{
+			"name": "M-GATE-MEMORY-UNDECLARED",
+			"type": "dev.GateMemory",
+			"method": "of",
+			"force": "null",
+			"note": "no branch of the gate declares its memory, so the pool admits them by threads alone and the kernel kills one"
+		},
+		{
+			"name": "M-GATE-LINT-PAIR-ALWAYS-AT-ONCE",
+			"type": "dev.GateLint",
+			"method": "pairFits",
+			"find": "MachineMemory.holds(PAIR_MEMORY_MIB)",
+			"replace": "true",
+			"note": "the two lints of the lint row run at once on a machine that holds one, and the kernel kills one of them"
+		},
+		{
+			"name": "M-GATE-LINT-REFUSAL-DROPPED",
+			"type": "dev.LintHeap",
+			"method": "refusal",
+			"force": "null",
+			"note": "a lint larger than the machine is started and killed instead of a row that says it cannot run"
+		},
+		{
+			"name": "M-GATE-INFRA4-LINT-MEMORY-DROPPED",
+			"type": "dev.GateLint",
+			"method": "infraLint",
+			"find": "memory: LintHeap.MEMORY_MIB",
+			"replace": "memory: null",
+			"note": "each lint of the infra4 row leases one thread whatever memory it holds, so several run at once on a machine that holds one"
+		},
+		{
+			"name": "M-GATE-ARMS-MEMORY-DROPPED",
+			"type": "dev.SliceGate",
+			"method": "armsCommand",
+			"find": "processMemory: MutationCheck.JOB_MEMORY_MIB",
+			"replace": "processMemory: 0",
+			"note": "the arms phase starts a kill job per thread whatever memory each holds"
+		},
+		{
+			"name": "M-BASE-LINT-KILLED-UNNAMED",
+			"type": "dev.BaseLint",
+			"method": "keep",
+			"find": "if (run.killed) return GateTree.clip('the base lint was ${MachineMemory.killed()}');",
+			"replace": "",
+			"note": "a base lint the kernel killed reads as one that printed no report"
+		},
+		{
+			"name": "M-LINT-HEAP-COMPILES-UNBOUNDED",
+			"type": "dev.LintHeap",
+			"method": "spawn",
+			"find": "MachineMemory.bound() == null || (Sys.getEnv(COMPILES_VAR) ?? '') != ''",
+			"replace": "true",
+			"note": "a lint starts a compile per thread on a machine whose memory holds fewer"
+		},
+		{
+			"name": "M-LINT-HEAP-OLD-SPACE-UNBOUNDED",
+			"type": "dev.LintHeap",
+			"method": "flags",
+			"find": "MachineMemory.bound() == null ? OLD_SPACE_MIB : BOUNDED_OLD_SPACE_MIB",
+			"replace": "OLD_SPACE_MIB",
+			"note": "a lint's collector may put collections off past what the machine's memory holds"
 		}
 	]
 }

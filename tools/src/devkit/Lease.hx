@@ -45,6 +45,20 @@ typedef Ask = {
 	@:optional
 	var cores: Int;
 
+	/**
+	 * The MiB each process of the command holds at its peak: on a machine whose memory is bounded (`MachineMemory`) a process
+	 * leases the threads whose part of it holds that much, as one of several `cores` does.
+	 */
+	@:optional
+	var processMemory: Int;
+
+	/**
+	 * The MiB the whole command holds at its peak, however many threads it has: on a machine whose memory is bounded it leases
+	 * at least the threads whose part of it holds that much, and is told all of them.
+	 */
+	@:optional
+	var memory: Int;
+
 }
 
 /**
@@ -120,8 +134,8 @@ typedef Ask = {
 	public static function take(mode: LeaseMode, command: Command, ask: Null<Ask>, label: String): Command {
 		return switch [mode, ask] {
 			case [Own(wfRun, budget), ask] if (ask != null):
-				final cores: Int = coresOf(ask);
-				final threads: Ask = cores > 1 ? scaled(ask, cores, budget) : ask;
+				final cores: Int = perProcessThreads(ask, budget);
+				final threads: Ask = leasedAsk(ask, budget);
 				final flexible: Bool = threads.min < threads.max;
 				final prefix: Array<String> = [
 					wfRun,
@@ -193,9 +207,28 @@ typedef Ask = {
 	 */
 	public static function threadsOf(mode: LeaseMode, ask: Ask): Null<Int> {
 		return switch mode {
-			case Own(_, budget): coresOf(ask) > 1 ? scaled(ask, coresOf(ask), budget).max : ask.max;
+			case Own(_, budget): leasedAsk(ask, budget).max;
 			case _: null;
 		};
+	}
+
+	/**
+	 * The threads each process of `ask` holds: the cpus it runs on, or
+	 * those whose part of the machine's memory holds it when that is more.
+	 */
+	public static function perProcessThreads(ask: Ask, budget: Int): Int {
+		return Std.int(Math.max(coresOf(ask), MachineMemory.threads(ask.processMemory, budget)));
+	}
+
+	/**
+	 * What `ask` asks a pool of `budget` threads for: its range `scaled` by what each process holds (`perProcessThreads`), and never less
+	 * than the threads whose part of the machine's memory holds the whole command (`Ask.memory`); a range raised so names no curve.
+	 */
+	public static function leasedAsk(ask: Ask, budget: Int): Ask {
+		final each: Int = perProcessThreads(ask, budget);
+		final threads: Ask = each > 1 ? scaled(ask, each, budget) : ask;
+		final held: Int = MachineMemory.threads(ask.memory, budget);
+		return held <= threads.min ? threads : { min: held, max: Std.int(Math.max(threads.max, held)), priority: threads.priority };
 	}
 
 	/** The pool's budget as `wf-run --status` names it, or null when the status does not come. */
