@@ -836,7 +836,8 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	 * short metadata after the last one that takes a line of its own (wider than `metadataInlineMaxLength`, complex, or
 	 * inside a `#if` region), are summed, what the declaration carries on its line not counted, and a run whose joining
 	 * part weighs more goes one metadata per line, a lone one to a line of its own, whatever the declaration is.
-	 * `metadataInlineMaxWeight` still caps each line the run joins. `0` (default) is no limit.
+	 * Short metadata above that part go one per line, whatever they weigh. `metadataInlineMaxWeight` still caps the line
+	 * the run joins. `0` (default) is no limit.
 	 */
 	public var metadataRunMaxWeight: Int = 0;
 

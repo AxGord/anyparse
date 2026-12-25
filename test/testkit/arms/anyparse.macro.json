@@ -4421,6 +4421,14 @@
 			"note": "a run over its own weight cap keeps its short rows on the declaration's line"
 		},
 		{
+			"name": "M-META-RUN-CAP-LEADING-ROW",
+			"type": "anyparse.macro.WriterMetaLineEndLowering",
+			"method": "fitDecls",
+			"find": "anyparse.format.MetadataLineEndPolicy.tailShort(_metaRunShort, _metaRunMax)",
+			"replace": "_metaRunShort",
+			"note": "under a run cap short metadata before a long one are packed onto a row that joins nothing"
+		},
+		{
 			"name": "M-META-RUN-CAP-WHOLE-RUN",
 			"type": "anyparse.macro.WriterMetaLineEndLowering",
 			"method": "weighVars",

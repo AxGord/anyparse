@@ -863,6 +863,22 @@
 			"note": "a weight cap of 0 caps every segment instead of none"
 		},
 		{
+			"name": "M-META-TAIL-SHORT-ZERO-CAPS",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "tailShort",
+			"find": "if (runMax <= 0) return short;",
+			"replace": "if (runMax < 0) return short;",
+			"note": "a run cap of 0 breaks a row before a long metadata instead of leaving it"
+		},
+		{
+			"name": "M-META-TAIL-SHORT-DROPS-TAIL",
+			"type": "anyparse.format.MetadataLineEndPolicy",
+			"method": "tailShort",
+			"find": "i > lastLong",
+			"replace": "lastLong < 0",
+			"note": "under a run cap the short metadata after a long one no longer share the row that joins the declaration"
+		},
+		{
 			"name": "M-META-WEIGHT-ZERO-CAPS-ROW",
 			"type": "anyparse.format.MetadataLineEndPolicy",
 			"method": "rowCarries",

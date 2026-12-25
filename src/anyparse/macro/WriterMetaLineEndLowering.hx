@@ -61,7 +61,7 @@ typedef FitWeigh = {
  * `@:fmt(metaLineEndRunMax('<optField>'))` beside it names the Int knob that caps the weight of what the run joins to the
  * declaration's line, the trailing short annotations or a lone one, the declaration's own tail not counted (`0` is no
  * cap, and so is a site that names none): a run whose joining part weighs more goes one annotation per line, a lone
- * one to its own.
+ * one to its own, and the short annotations above that part, which join nothing, go one per line whatever they weigh.
  */
 @:access(anyparse.macro.WriterCtorPatternLowering, anyparse.macro.WriterLoweringSupport)
 final class WriterMetaLineEndLowering {
@@ -86,7 +86,7 @@ final class WriterMetaLineEndLowering {
 	 * a segment that weighs over it is not short, and a lone element or a last row that would weigh over it with the
 	 * declaration's tail leaves the declaration's line, so the layout is read off the weights and never off the source;
 	 * a run whose lone element or trailing short elements weigh over the run cap on their own has no short element and
-	 * no lone element on the declaration's line.
+	 * no lone element on the declaration's line, and under that cap an element before the last long one is never short.
 	 * `pred` is `simplePred`'s answer. `_metaFit` stays assignable for `fitInlineCapExpr`, which reads the element once it is
 	 * written.
 	 */
@@ -127,7 +127,8 @@ final class WriterMetaLineEndLowering {
 				type: macro : Array<Bool>,
 				expr: macro _metaFitRaw == 2
 					? anyparse.format.MetadataLineEndPolicy.weighShort(
-						[ for (_s in _metaRunShort) _metaRunFits && _s ], _metaWeights, _metaMax
+						[ for (_s in anyparse.format.MetadataLineEndPolicy.tailShort(_metaRunShort, _metaRunMax)) _metaRunFits && _s ],
+						_metaWeights, _metaMax
 					)
 					: [],
 				isFinal: true

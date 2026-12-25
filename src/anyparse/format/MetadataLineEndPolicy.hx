@@ -27,10 +27,10 @@ package anyparse.format;
  * fit; anything else is one per line. A grammar may name predicates over what
  * follows the run that send the lone or the last element to its own line all the same.
  * Under a weight cap a segment of short neighbours that weighs more breaks one
- * per line (`weighShort`), and a lone element or a last row keeps the
- * declaration's line only while it weighs no more with what the declaration
- * carries (`rowCarries`). Under a cap on the run alone, a run whose lone or
- * trailing short elements weigh more on their own goes one element per line.
+ * per line (`weighShort`), and a lone element or a last row keeps the declaration's
+ * line only while it weighs no more with what that carries (`rowCarries`). Under a
+ * cap on the run alone only the trailing short elements share a line (`tailShort`),
+ * and a run whose lone or trailing ones weigh more goes one element per line.
  *
  * Consumed by `@:fmt(metaLineEndPolicy('<optField>'))` and its
  * `metaLineEndIfCtor` / `metaLineEndChain` refinements, which name a
@@ -87,6 +87,17 @@ enum abstract MetadataLineEndPolicy(Int) from Int to Int {
 			i--;
 		}
 		return line <= max;
+	}
+
+	/**
+	 * The `short` answers of a `Fit` run of several under the run cap `runMax`: only the elements after the last one that is
+	 * not short, the row the run joins to the declaration's line, may share a line. A row before that one is joined to
+	 * nothing, so its elements go one per line whatever they weigh. `0` is no cap, and `short` stands as it is.
+	 */
+	public static function tailShort(short: Array<Bool>, runMax: Int): Array<Bool> {
+		if (runMax <= 0) return short;
+		final lastLong: Int = short.lastIndexOf(false);
+		return [ for (i in 0...short.length) i > lastLong ];
 	}
 
 }

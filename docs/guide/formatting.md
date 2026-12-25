@@ -704,9 +704,10 @@ haxe-formatter's schema. It is decided by width and never reads the source layou
   (below). The head ends where the body or the initializer may break: at a var's `=`, before a body
   `sameLine.functionBody: fitLine` may move. A body or initializer that does not fit breaks first, and the metadata stays;
 - in a run of several, a long metadata stands on a line of its own and the short ones share a line with their short
-  neighbours; the last one, when short, stays on the declaration's line as one simple metadata does. Each row of short
-  neighbours, a run of short metadata only or the ones beside a long metadata, goes one per line when it does not fit;
-  its last stays on the declaration's line all the same;
+  neighbours (above the last long one only while `lineEnds.metadataRunMaxWeight` is unset, below); the last one, when
+  short, stays on the declaration's line as one simple metadata does. Each row of short neighbours, a run of short
+  metadata only or the ones beside a long metadata, goes one per line when it does not fit; its last stays on the
+  declaration's line all the same;
 - otherwise — a lone complex metadata, a comment between metadata or after the last one (on its own line or on the
   metadata's, `@:pin('g') // c` included), a `#if` in the run — one per line, as `after`, the comment where the source
   has it.
@@ -806,10 +807,11 @@ carries on its line is not counted. What a run joins is a lone metadata, or the 
 that takes a line of its own (wider than `metadataInlineMaxLength`, complex, or inside a `#if` region); with every
 metadata short that is the whole run. A run whose joining part weighs more than the limit goes one metadata per line,
 and a lone metadata that does takes a line of its own, whatever the declaration is. The metadata above that tail are
-not weighed by this key: rows of short metadata before a long one are capped by `metadataInlineMaxWeight` only. A run
-within the limit is placed as `fit` and `metadataInlineMaxWeight` place it, so the two keys combine: this one caps
-what joins the declaration, that one each line the run joins. A run holding a comment is not `fit`, so it is not
-weighed either. Unset or `0` is no limit; a local `var` is not weighed, and nothing changes for a key that is not `fit`.
+not weighed: they join nothing, so with this key set they go one per line whatever they weigh, short neighbours
+included. A run within the limit is placed as `fit` and `metadataInlineMaxWeight` place it, so the two keys combine:
+this one caps what joins the declaration, that one each line the run joins. A run holding a comment is not `fit`, so
+it is not weighed either. Unset or `0` is no limit; a local `var` is not weighed, and nothing changes for a key that is
+not `fit`.
 
 ```json
 { "lineEnds": { "metadataType": "fit", "metadataFunction": "fit", "metadataInlineMaxLength": 32, "metadataInlineMaxWeight": 5, "metadataRunMaxWeight": 2 } }
@@ -825,6 +827,8 @@ weighed either. Unset or `0` is no limit; a local `var` is not weighed, and noth
 @:native('ns::x')
 extern class X {
 
+@:keep // above the long one: joins nothing, one per line
+@:pure
 @:access(openfl.events.UncaughtErrorEvents) // wider than 32: its own line
 @:nullSafety final class A { // tail 1: joined
 
