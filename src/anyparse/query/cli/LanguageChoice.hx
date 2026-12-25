@@ -123,9 +123,13 @@ typedef LanguageChoiceResult = { final runs: Array<Array<String>>; final stdin: 
 		final reading: Array<String> = command is PatternQuery
 			? langs.filter(lang -> cast(command, PatternQuery).queryParsesIn(args, CliArgs.pickPlugin(lang)))
 			: langs;
-		if (reading.length == 0)
-			throw new UsageFailure('the query parses in none of the grammars tried (${langs.join(', ')}) — pass --lang <name>');
-		if (reading.length == 1) return named(reading[0], args);
+		switch reading.length {
+			case 0:
+				throw new UsageFailure('the query parses in none of the grammars tried (${langs.join(', ')}) — pass --lang <name>');
+			case 1:
+				return named(reading[0], args);
+			case _:
+		}
 		if (asksForJson(args))
 			throw new UsageFailure(
 				'the files are of several languages (${reading.join(', ')}) and a JSON report is one document — pass --lang <name>'

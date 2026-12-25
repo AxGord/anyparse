@@ -1,6 +1,8 @@
 package anyparse.check.common.control;
 
+import anyparse.check.scan.LeaveScan;
 import anyparse.check.scan.SwitchChain;
+import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -21,6 +23,13 @@ import anyparse.query.SymbolIndex;
  * value, and the language's own `==`. The full gate catalogue, with the reason
  * for each gate and the two documented behaviour deltas, lives on `SwitchChain`
  * — this rule contributes the chain kinds, the else-less hosts and the report.
+ *
+ * A RUN of early-exit guards is flagged too: consecutive else-less `if (x == 'a') return …;`
+ * statements over one discriminant, each body returning or throwing on every path. The tail after the
+ * run stays where it is, behind an empty `case _:`. A run `prefer-if-expression-return` owns whole, guards
+ * and one final `return` alone, is left to that rule, which is asked (`claimsCascade`); so is one whose
+ * last guards it rewrites (`rewritesCascade`). Where it owns the last guards and leaves them as they are,
+ * the run is flagged here.
  *
  * VALUE-position chains are NOT matched here: a value-position `if`
  * (`var y = if (…) …`) and a ternary are different node kinds, and rewriting
@@ -43,7 +52,8 @@ import anyparse.query.SymbolIndex;
  * `a`, and the `;` after `b` belonged to the whole chain. The generated source is re-parsed and
  * reformatted by the canonical pipeline; a chain whose pieces resist a clean
  * rebuild, one carrying a comment (whose trivia the rebuild
- * would drop), or one in a grammar that builds no switch statement is report-only.
+ * would drop), a guard run whose switch would drop a null narrowing (`SwitchChain` gate 11), or one in a
+ * grammar that builds no switch statement is report-only.
  *
  * ## Grammar-agnostic
  *
@@ -54,7 +64,8 @@ import anyparse.query.SymbolIndex;
 
 	public function new() {
 		super(
-			'prefer-switch', 'an if/else-if chain testing one or more expressions against constants — clearer as a switch',
+			'prefer-switch',
+			'an if/else-if chain or a run of early-exit guards testing one or more expressions against constants — clearer as a switch',
 			RuleCategory.Control
 		);
 	}
@@ -71,7 +82,32 @@ import anyparse.query.SymbolIndex;
 
 	/** This rule's chain configuration: statement-position `if` kinds, the switch a statement the grammar builds. */
 	private static function seamsOf(plugin: GrammarPlugin): Null<ChainSeams> {
-		return SwitchChain.seamsOf(plugin, plugin.refShape().ifStatementKinds ?? [], false, true);
+		return SwitchChain.seamsOf(plugin, plugin.refShape().ifStatementKinds ?? [], false, true, guardRunsOf(plugin));
+	}
+
+	/** How this rule reads a run of guards; null when the grammar cannot prove that a body leaves the function. */
+	private static function guardRunsOf(plugin: GrammarPlugin): Null<GuardRunSeams> {
+		final leaves: Null<LeaveSeams> = LeaveScan.seamsOf(plugin);
+		return leaves == null
+			? null
+			: {
+				leaves: leaves,
+				claimed: returnRunClaims.bind(_, _, _, _, plugin),
+				message: subject -> 'run of early-exit guards testing `$subject` against constants — clearer as a switch'
+			};
+	}
+
+	/**
+	 * Whether `prefer-if-expression-return` decides the guards `list[first]` through `list[last]`: it owns them all, or it
+	 * rewrites the last of them. Owning only the last ones and leaving them as statements decides nothing for the first.
+	 */
+	private static function returnRunClaims(list: Array<QueryNode>, first: Int, last: Int, source: String, plugin: GrammarPlugin): Bool {
+		final shape: RefShape = plugin.refShape();
+		final comments: Array<{ from: Int, to: Int, isLine: Bool }> = SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
+		final head: Int = PreferIfExpressionReturn.returnRunHead(list, last, shape);
+		return head <= first
+			? PreferIfExpressionReturn.claimsCascade(list, head, source, comments, shape)
+			: PreferIfExpressionReturn.rewritesCascade(list, head, source, comments, shape);
 	}
 
 	/** A statement chain reads well as a switch wherever it stands, so every host is accepted. */

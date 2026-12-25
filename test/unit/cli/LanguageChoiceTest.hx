@@ -395,6 +395,17 @@ import sys.FileSystem;
 		Assert.raises(() -> choose(new LintCommand(), ['src/A.hx:6']), UsageFailure);
 	}
 
+	/** A query only one grammar of the files can read is one run, so its JSON report is one document and is not refused. */
+	@:killer('M-LANG-ONE-READING-REFUSED')
+	@:pin('control')
+	public function testAJsonReportOfTheOneGrammarThatReadsTheQueryRuns(): Void {
+		final dir: String = mixedTree([]);
+		CliFixture.always(CliFixture.removeDir.bind(dir), () -> {
+			final args: Array<String> = ['foo($$x)', dir, '--json'];
+			Assert.same(['--lang', 'haxe'].concat(args), one(choose(new SearchCommand(), args)));
+		});
+	}
+
 	private static function choose(command: CliCommand, args: Array<String>): LanguageChoiceResult {
 		return LanguageChoice.choose(args, command, () -> throw 'stdin must not be read');
 	}

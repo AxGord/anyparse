@@ -224,6 +224,7 @@ using anyparse.util.Arrays;
 		Assert.equals('// only', build.copied('// only', new Span(0, 7), Statements)?.text, 'a run of comments alone');
 		Assert.isNull(build.sequence([run(build, 'x = 1'), statement(build, '-y;')]), 'a join that regroups two statements into one');
 		Assert.isNull(build.copied(' \n ', new Span(0, 3), Statements), 'an empty run');
+		Assert.isNull(build.copied('f(', new Span(0, 2), Statements), 'a run that does not parse');
 		Assert.isNull(build.sequence([]), 'a run of nothing');
 	}
 

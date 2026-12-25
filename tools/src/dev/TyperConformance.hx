@@ -962,23 +962,26 @@ typedef FactsRun = {
 	/** A primary type, or — for a parenthesised list — its elements (a new-style function's arguments). */
 	private function primary(): Array<String> {
 		final t: String = next();
-		if (t == '(') {
-			final items: Array<String> = [];
-			var plain: Bool = true;
-			while (peek() != ')') {
-				plain = plain && peek() != '?' && !(_at + 1 < _tokens.length && _tokens[_at + 1] == ':');
-				items.push(argument());
-				if (peek() == ',') _at++;
-			}
-			_at++;
-			// one unnamed type in parentheses before an arrow groups an argument of an old-style chain (4.3.7:
-			// `(A -> B) -> C -> D` takes two arguments), any other list is a new-style function's
-			if (peek() != '->' || (plain && items.length == 1)) return items;
-			_at++;
-			return ['(${items.join(',')})->${type()}'];
+		switch t {
+			case '(':
+				final items: Array<String> = [];
+				var plain: Bool = true;
+				while (peek() != ')') {
+					plain = plain && peek() != '?' && !(_at + 1 < _tokens.length && _tokens[_at + 1] == ':');
+					items.push(argument());
+					if (peek() == ',') _at++;
+				}
+				_at++;
+				// one unnamed type in parentheses before an arrow groups an argument of an old-style chain (4.3.7:
+				// `(A -> B) -> C -> D` takes two arguments), any other list is a new-style function's
+				if (peek() != '->' || (plain && items.length == 1)) return items;
+				_at++;
+				return ['(${items.join(',')})->${type()}'];
+			case '{':
+				return [structure()];
+			case '?':
+				return ['?' + primary().join(',')];
 		}
-		if (t == '{') return [structure()];
-		if (t == '?') return ['?' + primary().join(',')];
 		var named: String = SourceText.lastSegment(t);
 		if (peek() == '<') {
 			_at++;

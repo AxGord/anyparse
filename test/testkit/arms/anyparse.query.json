@@ -11444,8 +11444,8 @@
 			"name": "M-HELPER-SUPER-ALLOWED",
 			"type": "anyparse.query.MoveToHelperRefs",
 			"method": "rewriteMovedRef",
-			"find": "if (name == 'super')",
-			"replace": "if (false)",
+			"find": "case 'super':",
+			"replace": "case 'super' if (false):",
 			"note": "a `super` access is not refused for what it is"
 		},
 		{
@@ -19096,6 +19096,22 @@
 			"find": " && RefactorSupport.projectIsComplete(_plugin)",
 			"replace": "",
 			"note": "a run that did not read the whole project proves a std name, though an unread file may declare the namesake"
+		},
+		{
+			"name": "M-REACH-WRITE-ASKS-THE-VALUE",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "classify",
+			"find": "case Write:\n",
+			"replace": "case Write if (false):\n",
+			"note": "a question about writing the member is answered by a change of the value it holds"
+		},
+		{
+			"name": "M-REACH-READ-ASKS-THE-CHANGE",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "classify",
+			"find": "case Read:\n",
+			"replace": "case Read if (false):\n",
+			"note": "a question about reading the member is answered by what changes its value, so a comparison reads nothing"
 		}
 	]
 }

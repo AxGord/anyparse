@@ -711,19 +711,20 @@ private typedef Head = {
 		if (iterSpan == null || condSpan == null || forSpan == null) return null;
 		final findExpr: Null<Built> = findBuilt(build, source, cand, iterSpan, condSpan);
 		if (findExpr == null) return null;
-		if (cand.form == FindForm.GuardedBreak) {
-			// The declaration is NOT rewritten: its `null` is what the guard's false path must
-			// still observe. Only the loop — the guard's whole body — collapses to the assignment.
-			final assigned: Null<Built> = !declTypeTolerable(cand.sibling, source)
-				|| CheckScan.regionHoldsComment(regions, forSpan, [iterSpan, condSpan])
-				? null : assignmentOf(build, cand.declName, findExpr);
-			return assigned == null ? null : [{ span: forSpan, text: assigned.text }];
-		}
-		if (cand.form == FindForm.Break) {
-			final decl: QueryNode = cand.sibling;
-			if (!declTypeTolerable(decl, source) || decl.children.length < 1) return null;
-			final nullSpan: Null<Span> = decl.children[0].span;
-			return nullSpan == null ? null : [{ span: nullSpan, text: findExpr.text }, { span: forSpan, text: '' }];
+		switch cand.form {
+			case FindForm.GuardedBreak:
+				// The declaration is NOT rewritten: its `null` is what the guard's false path must
+				// still observe. Only the loop — the guard's whole body — collapses to the assignment.
+				final assigned: Null<Built> = !declTypeTolerable(cand.sibling, source)
+					|| CheckScan.regionHoldsComment(regions, forSpan, [iterSpan, condSpan])
+					? null : assignmentOf(build, cand.declName, findExpr);
+				return assigned == null ? null : [{ span: forSpan, text: assigned.text }];
+			case FindForm.Break:
+				final decl: QueryNode = cand.sibling;
+				if (!declTypeTolerable(decl, source) || decl.children.length < 1) return null;
+				final nullSpan: Null<Span> = decl.children[0].span;
+				return nullSpan == null ? null : [{ span: nullSpan, text: findExpr.text }, { span: forSpan, text: '' }];
+			case _:
 		}
 		final ret: QueryNode = cand.sibling;
 		final retSpan: Null<Span> = ret.span;

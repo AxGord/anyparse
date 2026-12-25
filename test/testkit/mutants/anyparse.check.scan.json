@@ -13,35 +13,35 @@
 		},
 		{
 			"type": "anyparse.check.scan.SwitchChain",
-			"member": "scan",
+			"member": "rungOf",
 			"operator": "condition-false",
-			"site": "IfStmt:5",
-			"hash": "fd2fc4b1609932a80880dbefa852fe73",
-			"reason": "a discriminant is an operand of a parsed equality and every parsed node carries a span, so discriminantSpans is never null here"
+			"site": "IfStmt:0",
+			"hash": "84512396ee157a1a4541af8d0a3a459f",
+			"reason": "an if or a ternary the grammar parses always projects its condition and its branch, so no caller passes a node without a then"
 		},
 		{
 			"type": "anyparse.check.scan.SwitchChain",
-			"member": "scan",
+			"member": "rungOf",
 			"operator": "delete-statement",
-			"site": "IfStmt:5",
-			"hash": "fd2fc4b1609932a80880dbefa852fe73",
-			"reason": "a discriminant is an operand of a parsed equality and every parsed node carries a span, so discriminantSpans is never null here"
+			"site": "IfStmt:0",
+			"hash": "84512396ee157a1a4541af8d0a3a459f",
+			"reason": "an if or a ternary the grammar parses always projects its condition and its branch, so no caller passes a node without a then"
 		},
 		{
 			"type": "anyparse.check.scan.SwitchChain",
-			"member": "scan",
+			"member": "rungOf",
 			"operator": "delete-statement",
-			"site": "ReturnStmt:4",
+			"site": "ReturnStmt:0",
 			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
-			"reason": "a discriminant is an operand of a parsed equality and every parsed node carries a span, so discriminantSpans is never null here"
+			"reason": "an if or a ternary the grammar parses always projects its condition and its branch, so no caller passes a node without a then"
 		},
 		{
 			"type": "anyparse.check.scan.SwitchChain",
-			"member": "completeScan",
+			"member": "rungOf",
 			"operator": "drop-left-operand",
-			"site": "Or:2",
-			"hash": "a7985a4dd9fe3dbc38dec4fe551d81e5",
-			"reason": "discs is bound on the first rung, so a scan of two rungs always holds them and a null one fails the rung count"
+			"site": "Or:0",
+			"hash": "62cc623d9b443bf8468029301d61eb52",
+			"reason": "a tuple no delimiters are spelled for has no subject text, so violationsOf and claims drop the scan this operand refuses earlier"
 		}
 	]
 }

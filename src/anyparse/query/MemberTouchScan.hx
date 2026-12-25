@@ -709,8 +709,13 @@ private typedef TouchWalk = {
 				case Mutate: { touch: true, escape: !storesFreshValue(lineage) };
 			};
 		}
-		if (access == Write) return { touch: false, escape: false };
-		if (access == Read) return { touch: true, escape: false };
+		switch access {
+			case Write:
+				return { touch: false, escape: false };
+			case Read:
+				return { touch: true, escape: false };
+			case null, _:
+		}
 		final writes: Null<QueryNode> -> Int -> Bool = (n, i) -> n != null && shape.writeParentKinds.contains(n.kind) && i == 0;
 		if (pk == shape.indexAccessKind && index == 0) return { touch: writes(grand, parentIndex), escape: false };
 		if (!_hazards.isAccess(pk) || index != 0) return if (pk == shape.forStmtKind && isIterableOf(parent, node))

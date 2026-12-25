@@ -1764,6 +1764,29 @@
 			"find": "new Span(its.from, inner.to)",
 			"replace": "its",
 			"note": "the merge keeps the body alone, so a value-position if that ends its statement loses the terminator it holds"
+		},
+		{
+			"name": "M-GUARD-RUN-CLAIM-IGNORED",
+			"type": "anyparse.check.common.control.PreferSwitch",
+			"method": "returnRunClaims",
+			"force": "false",
+			"note": "a return run prefer-if-expression-return owns is reported by both rules"
+		},
+		{
+			"name": "M-GUARD-RUN-PART-OWNED-SILENT",
+			"type": "anyparse.check.common.control.PreferSwitch",
+			"method": "returnRunClaims",
+			"find": "head <= first",
+			"replace": "true",
+			"note": "a run is dropped when the return rule owns only its last guards and leaves them as statements"
+		},
+		{
+			"name": "M-RETURN-RULE-UNREAD-GRAMMAR-OWNS",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "rewritesCascade",
+			"find": "?? return false",
+			"replace": "?? return true",
+			"note": "a grammar the return rule cannot read has every guard run handed to that rule, which reports nothing there"
 		}
 	]
 }

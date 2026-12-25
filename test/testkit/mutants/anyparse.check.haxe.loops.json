@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.haxe.loops. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.haxe.loops.PreferFind",
+			"member": "buildEdits",
+			"operator": "drop-right-operand",
+			"site": "Or:3",
+			"hash": "bf1b7542db45736b05a237ee60fa6fc5",
+			"reason": "the Break form is matched through nullInitLocalName, which reads the null initializer off the declaration, so it always has a child"
+		}
+	]
+}

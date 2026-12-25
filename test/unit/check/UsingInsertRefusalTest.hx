@@ -145,12 +145,25 @@ import anyparse.runtime.Span;
 		Assert.isTrue(edits[1].text.indexOf('using StringTools;') >= 0);
 	}
 
-	/** The header of `SRC`, built the way every rule sharing the seam builds it. */
-	private function headerOf(): UsingHeader {
+	/** A file whose own `using Lambda;` stands in a `#if` region the call is outside of keeps its loops, and every finding says why. */
+	@:pin('control')
+	@:killer('M-BOOL-LOOP-GUARDED-USING-IGNORED')
+	@:access(anyparse.check.haxe.loops.LambdaLoopScan)
+	public function testBoolLoopOutsideAGuardedUsingIsDeclined(): Void {
+		final source: String = 'package p;\n\n#if js\nusing Lambda;\n#end\n\nclass C {\n\tfunction f() {}\n}\n';
+		final rewrites: Array<{ span: Span, text: String }> = [{ span: new Span(source.length - 4, source.length - 2), text: 'ZZ' }];
+		final found: Array<Violation> = [violation(source.length - 4, source.length - 2)];
+		Assert.equals(0, LambdaLoopScan.withUsingInsert(rewrites, [true], headerOf(source), found).length);
+		Assert.isTrue((found[0].declineReason ?? '').indexOf('declares `using Lambda` only inside a `#if` region') >= 0);
+	}
+
+	/** The header of `text`, by default `SRC`, built the way every rule sharing the seam builds it. */
+	private function headerOf(?text: String): UsingHeader {
+		final source: String = text ?? SRC;
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
-		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, SRC);
+		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		if (tree == null) throw 'the fixture must parse';
-		return UsingScan.headerOf(tree, SRC, plugin, null);
+		return UsingScan.headerOf(tree, source, plugin, null);
 	}
 
 	/** The zero-width byte the insert would go at — derived, never spelled, so a header change cannot make the fixture lie. */

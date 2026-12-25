@@ -41,13 +41,18 @@ private typedef Host = {
 
 	/** `text` as a construct of `kind` when it parses to exactly one: a type the grammar reads whole, else one node covering it. */
 	public function whole(text: String, kind: ConstructKind): Null<Built> {
-		if (kind == TypeExpr) return _plugin.typeSyntax(text) == null ? null : new Built(text, kind);
-		if (kind == Statements) {
-			final run: String = text.rtrim();
-			return run.trim() != '' && HaxeNodes.countOf(run) != null ? new Built(run, kind) : null;
+		switch kind {
+			case TypeExpr:
+				return _plugin.typeSyntax(text) == null ? null : new Built(text, kind);
+			case Statements:
+				final run: String = text.rtrim();
+				return run.trim() != '' && HaxeNodes.countOf(run) != null ? new Built(run, kind) : null;
+			case Members:
+				return fills(text, kind) != null ? new Built(text, kind) : null;
+			case StructureField:
+				return HaxeDeclarationNodes.structureFieldOf(text) == null ? null : new Built(text, kind);
+			case null, _:
 		}
-		if (kind == Members) return fills(text, kind) != null ? new Built(text, kind) : null;
-		if (kind == StructureField) return HaxeDeclarationNodes.structureFieldOf(text) == null ? null : new Built(text, kind);
 		final host: Host = hostOf(kind);
 		final roots: Null<Array<String>> = host.roots;
 		if (roots != null) {

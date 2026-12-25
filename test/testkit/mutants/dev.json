@@ -66,6 +66,30 @@
 			"site": "Ternary:1",
 			"hash": "d0a1d67b6b855469a9c78afd97241f21",
 			"reason": "a null status with an empty failure comes only from a process a signal ended outside the watchdog with no time(1) between; under time(1) and the outer shell every such end is a status, so no test can reach the empty-cause branch on macOS"
+		},
+		{
+			"type": "dev.TyperConformance.TypeText",
+			"member": "primary",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "2516d212588c2593bcc7239916083287",
+			"reason": "plain is read for a list of one item alone, and the first item always finds it true"
+		},
+		{
+			"type": "dev.TyperConformance.TypeText",
+			"member": "primary",
+			"operator": "drop-left-operand",
+			"site": "And:2",
+			"hash": "ac4b9fbcd6d3502fa31946cfb499b048",
+			"reason": "a token read past the end is null and never the colon it is compared with, so the bound repeats the answer"
+		},
+		{
+			"type": "dev.TyperConformance.TypeText",
+			"member": "primary",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "c634c04398bef5613f1c25b5748785cd",
+			"reason": "at the bound the token read is past the end, null and never a colon, so both comparisons answer alike"
 		}
 	]
 }

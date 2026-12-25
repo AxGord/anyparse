@@ -264,8 +264,13 @@ typedef OrderSeams = {
 		if (op != null && kids.length == 2) {
 			final a: LinearTerm = linear(kids[0], ctx);
 			final b: LinearTerm = linear(kids[1], ctx);
-			if (op == 'add') return difference(a, scaled(b, -1));
-			if (op == 'subtract') return difference(a, b);
+			switch op {
+				case 'add':
+					return difference(a, scaled(b, -1));
+				case 'subtract':
+					return difference(a, b);
+				case _:
+			}
 			if (op == 'multiply' && a.terms.empty()) return scaled(b, a.constant);
 			if (op == 'multiply' && b.terms.empty()) return scaled(a, b.constant);
 		}

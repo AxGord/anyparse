@@ -2119,6 +2119,155 @@
 			"method": "isBuiltinValue",
 			"force": "true",
 			"note": "an interval of overloading operands binds the integer"
+		},
+		{
+			"name": "M-SWITCH-ONE-RUNG",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "completeScan",
+			"find": "rungs.length < 2 || ",
+			"replace": "",
+			"note": "a lone conditional or a lone guard becomes a one-arm switch"
+		},
+		{
+			"name": "M-SWITCH-COMMENT-DROPPED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "carriesComment",
+			"force": "false",
+			"note": "a chain or a guard run carrying a comment is rewritten, and a comment between its rungs is lost"
+		},
+		{
+			"name": "M-GUARD-RUN-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "guardRungs",
+			"force": "[]",
+			"note": "consecutive early-exit guards are never read as one chain"
+		},
+		{
+			"name": "M-GUARD-RUN-ELSE-LOST",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "guardRungs",
+			"find": "\t\t\t\t&& !BranchChain.hasElse(guard)\n",
+			"replace": "",
+			"note": "a conditional with an else counts as a guard, and the switch drops that else"
+		},
+		{
+			"name": "M-GUARD-RUN-OTHER-DISCRIMINANT",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "rungOf",
+			"find": "earlier.length != 0 && !sameDiscriminants(earlier[0].discs, pairs, source)",
+			"replace": "false",
+			"note": "a rung over another discriminant joins the chain, and the switch tests the first one's instead"
+		},
+		{
+			"name": "M-GUARD-RUN-RETRIED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "visitGuardRuns",
+			"find": "at += rungs.length == 0 ? 1 : rungs.length;",
+			"replace": "at++;",
+			"note": "the guards of a run already taken or refused are tried again as a shorter run"
+		},
+		{
+			"name": "M-GUARD-RUN-WILDCARD-AT-HEAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "visitGuardRuns",
+			"find": "closesWithWildcard(list, last, walk.seams)",
+			"replace": "closesWithWildcard(list, at, walk.seams)",
+			"note": "the empty wildcard is judged at the first guard, so a run ending a nested block or standing before a guarded else is taken"
+		},
+		{
+			"name": "M-GUARD-RUN-HEAD-SPAN",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "completeScan",
+			"find": "new Span(from.from, to.to)",
+			"replace": "new Span(from.from, from.to)",
+			"note": "the switch replaces the first guard alone, and the others stay behind it"
+		},
+		{
+			"name": "M-LEAVE-FALL-THROUGH",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "exits",
+			"force": "true",
+			"note": "every statement counts as leaving the function, so a guard whose body falls through joins a run"
+		},
+		{
+			"name": "M-LEAVE-LOOP-JUMP",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "leaves",
+			"find": " && !LoopScan.escapesIteration(statement, seams.jumps, false)",
+			"replace": "",
+			"note": "a body that may break out of a loop around it counts as leaving the function"
+		},
+		{
+			"name": "M-LEAVE-BLOCK-REFUSED",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "exits",
+			"find": "(seams.blockKinds.contains(statement.kind) && statement.children.exists(exits.bind(_, seams)))",
+			"replace": "false",
+			"note": "a block is never read, so a guard with a block body ends a run"
+		},
+		{
+			"name": "M-LEAVE-ONE-BRANCH",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "exits",
+			"find": "\t\t\t\t&& exits(BranchChain.elseBranch(statement), seams)\n",
+			"replace": "",
+			"note": "an if whose else falls through counts as leaving the function"
+		},
+		{
+			"name": "M-LEAVE-THROW-UNREAD",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "seamsOf",
+			"find": ".concat(shape.throwKinds ?? [])",
+			"replace": "",
+			"note": "a throw is no exit, so a guard that throws ends a run"
+		},
+		{
+			"name": "M-SWITCH-TUPLELESS-GRAMMAR-REFUSED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "rungOf",
+			"find": "pairs.length > 1 && seams.tuple == null",
+			"replace": "seams.tuple == null",
+			"note": "a grammar spelling no tuple loses its one-discriminant chains too"
+		},
+		{
+			"name": "M-SWITCH-FIX-UNFLAGGED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "editsOf",
+			"find": "!flagged.contains(span.from) || ",
+			"replace": "",
+			"note": "the fix rewrites every chain of the file, whichever were reported"
+		},
+		{
+			"name": "M-GUARD-RUN-NARROWING-DROPPED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "editsOf",
+			"find": "scanned.guardRun && dropsNarrowing(scanned.rungs, tree, seams)",
+			"replace": "false",
+			"note": "a guard run over a nullable field becomes a switch after which the field is nullable again"
+		},
+		{
+			"name": "M-GUARD-RUN-NARROWING-NULL-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "dropsNarrowing",
+			"find": "nullTested || ",
+			"replace": "",
+			"note": "a null guard over a field no body names counts as narrowing nothing"
+		},
+		{
+			"name": "M-GUARD-RUN-NARROWING-BODY-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "dropsNarrowing",
+			"find": "nullTested || (name != null && rungs.exists(rung -> MemberKinds.subtreeContainsName(rung.branch, name)))",
+			"replace": "nullTested",
+			"note": "a guard body reading the field its own test narrowed is moved into a case where it is nullable"
+		},
+		{
+			"name": "M-LEAVE-REGION-AS-IF",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "exits",
+			"find": "seams.ifKinds.contains(statement.kind)",
+			"replace": "true",
+			"note": "a conditional region whose second and third branch leave reads as an if both of whose branches do"
 		}
 	]
 }

@@ -2,6 +2,7 @@ package unit.check.common.control;
 
 import anyparse.check.Linter;
 import anyparse.check.Severity;
+import anyparse.check.common.control.PreferIfExpressionReturn;
 import anyparse.check.common.control.PreferSwitch;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CanonicalEdit;
@@ -742,6 +743,218 @@ class PreferSwitchCheckTest extends Test {
 		final src: String = wrapWithParams('k:Kind', 'if (Alpha == k) p(); else if (k == Kind.Beta) q(); else r();');
 		Assert.equals(0, violations('import Stat.Alpha;\n\n$src', statics).length);
 		Assert.equals(1, violations(src, statics).length);
+	}
+
+	/** Consecutive early exits over one discriminant are one chain: the switch takes the place of them all and the tail stays behind it. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-UNREAD')
+	@:killer('M-GUARD-RUN-HEAD-SPAN')
+	public function testGuardRunFlaggedAndFixed(): Void {
+		final src: String = wrap('if (x == 1) return a();\n\t\tif (x == 2) return b();\n\t\tif (3 == x) return c();\n\t\tg();');
+		final found: Array<Violation> = violations(src);
+		Assert.equals(1, found.length);
+		Assert.isTrue(found[0].message.indexOf('run of early-exit guards testing `x`') == 0, found[0].message);
+		final fixed: String = fixedSource(src);
+		Assert.isTrue(fixed.indexOf('case 3: return c();\n\tcase _:\n}\n\t\tg();') >= 0, fixed);
+		Assert.equals(-1, fixed.indexOf('if ('), fixed);
+	}
+
+	/** A throw leaves the function as a return does, and so does a bare `return;`. */
+	@:pin('control')
+	@:killer('M-LEAVE-THROW-UNREAD')
+	public function testGuardRunWithAThrowFlagged(): Void {
+		Assert.equals(1, violations(wrap('if (x == 1) throw e;\n\t\tif (x == 2) return;\n\t\tg();')).length);
+	}
+
+	/** A block body leaves when a statement of it does on every path: an exit of its own, or an `if` whose two branches both exit. */
+	@:pin('control')
+	@:killer('M-LEAVE-BLOCK-REFUSED')
+	@:killer('M-LEAVE-ONE-BRANCH')
+	@:killer('M-LEAVE-REGION-AS-IF')
+	public function testGuardRunBlockBodyLeavingOnEveryPath(): Void {
+		function runs(expected: Int, block: String): Void {
+			final src: String = wrap('if (x == 1) {\n\t\t\t$block\n\t\t}\n\t\tif (x == 2) return b();\n\t\tg();');
+			Assert.equals(expected, violations(src).length, block);
+		}
+		runs(1, 'a(); return b();');
+		runs(1, 'if (c) return a(); else throw e;');
+		runs(1, 'if (c) { a(); return; } else { return b(); }');
+		runs(0, 'if (c) return a(); else b();');
+		runs(0, 'if (c) a(); else return b();');
+		runs(0, 'if (c) return a();');
+		runs(0, '#if js a(); #elseif cpp return b(); #else return a(); #end');
+	}
+
+	/** A body that can fall through reaches the next guard, which may match what it changed; a `try` may keep the throw to itself. */
+	@:pin('control')
+	@:killer('M-LEAVE-FALL-THROUGH')
+	public function testGuardBodyFallingThroughNotFlagged(): Void {
+		Assert.equals(0, violations(wrap('if (x == 1) a();\n\t\tif (x == 2) return b();\n\t\tg();')).length);
+		Assert.equals(0, violations(wrap('if (x == 1) x = 2;\n\t\tif (x == 2) b();\n\t\tg();')).length);
+		Assert.equals(
+			0, violations(wrap('if (x == 1) try { throw a(); } catch (e:String) {}\n\t\tif (x == 2) return b();\n\t\tg();')).length
+		);
+	}
+
+	/** A `break` or a `continue` of the loop around the run leaves the body but not the function; one of a loop inside it does neither. */
+	@:pin('control')
+	@:killer('M-LEAVE-LOOP-JUMP')
+	public function testGuardBodyBreakingOutOfALoopNotFlagged(): Void {
+		function inLoop(block: String): Int {
+			final run: String = 'if (x == 1) {\n\t\t\t\t$block\n\t\t\t\treturn a();\n\t\t\t}\n\t\t\tif (x == 2) return b();\n\t\t\tg();';
+			return violations(wrap('for (i in xs) {\n\t\t\t$run\n\t\t}')).length;
+		}
+		Assert.equals(0, inLoop('if (c) break;'));
+		Assert.equals(0, inLoop('if (c) continue;'));
+		Assert.equals(1, inLoop('while (c) if (d) break;'));
+	}
+
+	/** A guard over another discriminant ends the run: alone on either side of it, the guards are no chain. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-OTHER-DISCRIMINANT')
+	public function testGuardOverAnotherDiscriminantNotFlagged(): Void {
+		Assert.equals(0, violations(wrap('if (x == 1) return a();\n\t\tif (y == 2) return b();\n\t\tg();')).length);
+		Assert.equals(
+			1, violations(wrap('if (x == 1) return a();\n\t\tif (x == 2) return b();\n\t\tif (y == 2) return c();\n\t\tg();')).length
+		);
+	}
+
+	/** One guard is no chain, and a statement between two guards parts them. */
+	@:pin('control')
+	@:killer('M-SWITCH-ONE-RUNG')
+	public function testSingleGuardNotFlagged(): Void {
+		Assert.equals(0, violations(wrap('if (x == 1) return a();\n\t\tg();')).length);
+		Assert.equals(0, violations(wrap('if (x == 1) return a();\n\t\th();\n\t\tif (x == 2) return b();\n\t\tg();')).length);
+	}
+
+	/** A conditional with an else is no guard: its else runs for every other value, the later guards' included. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-ELSE-LOST')
+	public function testConditionalWithAnElseIsNoGuard(): Void {
+		Assert.equals(0, violations(wrap('if (x == 1) return a(); else h();\n\t\tif (x == 2) return b();\n\t\tg();')).length);
+	}
+
+	/** A run is taken whole or not at all: one testing a value twice is refused, and no shorter run of its guards is tried. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-RETRIED')
+	public function testGuardRunTestingAValueTwiceNotFlagged(): Void {
+		Assert.equals(
+			0, violations(wrap('if (x == 1) return a();\n\t\tif (x == 2) return b();\n\t\tif (x == 1) return c();\n\t\tg();')).length
+		);
+	}
+
+	/** Gate 7 is read at the run's last guard: a run ending a nested block is refused there, as is one before a guarded else. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-WILDCARD-AT-HEAD')
+	public function testGuardRunClosesWhereItsLastGuardStands(): Void {
+		final run: String = 'if (x == 1) return a();\n\t\tif (x == 2) return b();';
+		Assert.equals(0, violations(wrap('for (i in xs) {\n\t\t$run\n\t\t}')).length);
+		Assert.equals(0, violations(wrap('$run\n\t\t#if js else c(); #end')).length);
+		Assert.equals(1, violations(wrap('for (i in xs) {\n\t\t$run\n\t\tg();\n\t\t}')).length);
+		Assert.equals(1, violations(wrap(run)).length);
+	}
+
+	/** A comment between two guards would be lost, so the run stays report-only; one after the run is no part of it. */
+	@:pin('control')
+	@:killer('M-SWITCH-COMMENT-DROPPED')
+	public function testCommentedGuardRunReportedNotFixed(): Void {
+		final between: String = wrap('if (x == 1) return a();\n\t\t// two\n\t\tif (x == 2) return b();\n\t\tg();');
+		Assert.equals(1, violations(between).length);
+		Assert.equals(-1, fixedSource(between).indexOf('switch'));
+		final after: String = fixedSource(wrap('if (x == 1) return a();\n\t\tif (x == 2) return b();\n\t\t// tail\n\t\tg();'));
+		Assert.isTrue(after.indexOf('switch') >= 0 && after.indexOf('// tail') >= 0, after);
+	}
+
+	/** A run of returned values closed by one final return is `prefer-if-expression-return`'s, which decides it whole. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-CLAIM-IGNORED')
+	public function testReturnRunAnotherRuleOwnsNotFlagged(): Void {
+		final run: String = 'if (x == 1) return 5;\n\t\tif (x == 2) return 7;\n\t\tif (x == 3) return 9;';
+		Assert.equals(0, violations(wrap('$run\n\t\treturn x * 2;')).length, 'owned whole and left as statements');
+		Assert.equals(0, violations(wrap('$run\n\t\treturn 11;')).length);
+		Assert.equals(0, violations(wrap('if (x == 0) throw e;\n\t\t$run\n\t\treturn 11;')).length);
+		Assert.equals(1, violations(wrap('$run\n\t\tg();\n\t\treturn 11;')).length);
+	}
+
+	/** A grammar that spells no tuple still has its one-discriminant chains; a chain over several is refused there. */
+	@:pin('control')
+	@:killer('M-SWITCH-TUPLELESS-GRAMMAR-REFUSED')
+	public function testAGrammarWithoutTuplesKeepsItsLoneDiscriminantChains(): Void {
+		final plugin: RefusingConstructsPlugin = new RefusingConstructsPlugin(build -> build, shape -> {
+			shape.tuplePatternDelimiters = null;
+			return shape;
+		});
+		function found(body: String): Int {
+			return CheckFixture.violationsIn(new PreferSwitch(), entries(wrap(body)), plugin).length;
+		}
+		Assert.equals(1, found('if (x == 1) p(); else if (x == 2) q(); else r();'));
+		Assert.equals(1, found('if (x == 1) return p();\n\t\tif (x == 2) return q();\n\t\tr();'));
+		Assert.equals(0, found('if (x == 1 && y == 1) p(); else if (x == 2 && y == 2) q(); else r();'));
+	}
+
+	/** The fix rewrites the chains it is handed and no other: a finding a reader suppressed keeps its code. */
+	@:pin('control')
+	@:killer('M-SWITCH-FIX-UNFLAGGED')
+	public function testFixRewritesTheFlaggedChainAlone(): Void {
+		final src: String = wrap(
+			'if (x == 1) p(); else if (x == 2) q(); else r();\n\t\tif (y == 1) return p();\n\t\tif (y == 2) return q();\n\t\tr();'
+		);
+		final both: Array<Violation> = violations(src);
+		Assert.equals(2, both.length);
+		for (one in both) {
+			final edits: Array<{ span: Span, text: String }> = CheckFixture.fixOf(new PreferSwitch(), src, [one], new HaxeQueryPlugin());
+			Assert.same([one.span?.from], edits.map(edit -> edit.span.from));
+		}
+	}
+
+	/** The other rule owns the last two guards alone and keeps them as statements, so it decides nothing for the run. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-PART-OWNED-SILENT')
+	public function testRunWhoseLastGuardsAnotherRuleKeepsIsFlagged(): Void {
+		final src: String = wrap(
+			'if (x == 1) {\n\t\t\ta();\n\t\t\treturn 1;\n\t\t}\n\t\tif (x == 2) {\n\t\t\tb();\n\t\t\treturn 2;\n\t\t}\n'
+			+ '\t\tif (x == 3) return 3;\n\t\tif (x == 4) return 4;\n\t\treturn x * 2;'
+		);
+		Assert.equals(0, CheckFixture.violationsIn(new PreferIfExpressionReturn(), entries(src)).length);
+		Assert.equals(1, violations(src).length);
+		final fixed: String = fixedSource(src);
+		Assert.isTrue(fixed.indexOf('case 4: return 4;') >= 0 && fixed.indexOf('if (') < 0, fixed);
+	}
+
+	/** Null safety narrows a field across guards and not across a switch, so a run code may read that narrowing past is not rewritten. */
+	@:pin('control')
+	@:killer('M-GUARD-RUN-NARROWING-DROPPED')
+	@:killer('M-GUARD-RUN-NARROWING-NULL-UNREAD')
+	@:killer('M-GUARD-RUN-NARROWING-BODY-UNREAD')
+	public function testGuardRunNarrowingAFieldReportedNotFixed(): Void {
+		function rewritten(expected: Bool, params: String, body: String): Void {
+			final src: String = 'class C {\n\tfinal f:Null<String>;\n\tfunction g($params):Int {\n\t\t$body\n\t\treturn n();\n\t}\n}';
+			Assert.equals(1, violations(src).length, body);
+			Assert.equals(expected, fixedSource(src).indexOf('switch') >= 0, body);
+		}
+		final nullFirst: String = 'if (f == null) return 0;\n\t\tif (f == \'x\') return 1;\n\t\tn();';
+		rewritten(false, '', nullFirst);
+		rewritten(true, 'f:Null<String>', nullFirst);
+		rewritten(true, 'f:Null<String>', 'if ((f) == null) return 0;\n\t\tif ((f) == \'x\') return 1;\n\t\tn();');
+		final readBack: String = 'if (f == \'x\') return f.length;\n\t\tif (f == \'y\') return 1;\n\t\tn();';
+		rewritten(false, '', readBack);
+		rewritten(true, 'f:Null<String>', readBack);
+		rewritten(false, 'y:Int', 'if (f == \'x\' && y == 1) return f.length;\n\t\tif (f == \'y\' && y == 2) return 1;\n\t\tn();');
+		rewritten(true, 'y:Int', 'if (f == null && y == 1) return 0;\n\t\tif (f == \'x\' && y == 2) return 1;\n\t\tn();');
+		rewritten(false, 'f:Null<String>', 'final clear = () -> f = null;\n\t\t$nullFirst');
+		rewritten(true, '', 'if (f == \'x\') return 0;\n\t\tif (f == \'y\') return 1;\n\t\tn();');
+	}
+
+	/** In a grammar `prefer-if-expression-return` cannot read, that rule owns no guard, so the runs stay this rule's. */
+	@:pin('control')
+	@:killer('M-RETURN-RULE-UNREAD-GRAMMAR-OWNS')
+	public function testGuardRunOfAGrammarTheReturnRuleCannotReadIsFlagged(): Void {
+		final plugin: RefusingConstructsPlugin = new RefusingConstructsPlugin(build -> build, shape -> {
+			shape.blockStmtKind = null;
+			return shape;
+		});
+		final src: String = wrap('if (x == 1) return a();\n\t\tif (x == 2) return b();\n\t\tg();');
+		Assert.equals(1, CheckFixture.violationsIn(new PreferSwitch(), entries(src), plugin).length);
 	}
 
 	private inline function wrap(body: String): String {

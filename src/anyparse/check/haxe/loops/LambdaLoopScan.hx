@@ -475,11 +475,14 @@ private typedef Masks = { var comments: Array<Span>; var inert: Array<Span>; }
 		final scope: UsingScope = UsingScan.usingScopeAt(
 			header, LAMBDA_MODULE, [ for (i in 0...rewrites.length) if (extensionForm[i]) rewrites[i].span.from ]
 		);
-		if (scope == UsingScope.Guarded) {
-			for (violation in violations) violation.declineReason = UsingScan.guardedUsingDecline(LAMBDA_MODULE);
-			return [];
+		switch scope {
+			case UsingScope.Guarded:
+				for (violation in violations) violation.declineReason = UsingScan.guardedUsingDecline(LAMBDA_MODULE);
+				return [];
+			case UsingScope.InScope:
+				return flat;
+			case _:
 		}
-		if (scope == UsingScope.InScope) return flat;
 		// Returning `flat` on a covered anchor shipped exactly the output the `Guarded` branch above
 		// refuses: every extension-form rewrite, and no `using Lambda;` to bind it. An insert that
 		// cannot be spliced is a refusal of the whole set, not a reason to emit the calls without it.

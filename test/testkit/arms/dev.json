@@ -7877,6 +7877,14 @@
 			"find": "_plan.allow",
 			"replace": "[]",
 			"note": "a branch of the battery drops the --allow it was given, so a movement the slice explained blocks the landing"
+		},
+		{
+			"name": "M-TYPER-NAMED-ARGUMENT-GROUPED",
+			"type": "dev.TyperConformance.TypeText",
+			"method": "primary",
+			"find": "plain && items.length == 1",
+			"replace": "items.length == 1",
+			"note": "a parenthesised single argument with a name reads as a grouped type, so a new-style function spells as an old-style chain"
 		}
 	]
 }

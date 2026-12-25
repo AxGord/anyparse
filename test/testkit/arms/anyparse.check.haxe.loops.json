@@ -581,6 +581,14 @@
 			"find": "if (eqNoFix != null) return eqNoFix;",
 			"replace": "{}",
 			"note": "an exists guard whose key type overloads == gets the distinctBy fix, which compares keys without the overload"
+		},
+		{
+			"name": "M-BOOL-LOOP-GUARDED-USING-IGNORED",
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"method": "withUsingInsert",
+			"find": "case UsingScope.Guarded:",
+			"replace": "case UsingScope.Guarded if (false):",
+			"note": "a using standing in a region the call is outside of counts as absent, so a second one is inserted beside it"
 		}
 	]
 }

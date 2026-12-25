@@ -339,6 +339,18 @@ private typedef Emit = {
 		return head;
 	}
 
+	/**
+	 * Whether this check REWRITES the cascade starting at `kids[at]`,
+	 * where `claimsCascade` is also true for one it leaves as statements.
+	 */
+	public static function rewritesCascade(
+		kids: Array<QueryNode>, at: Int, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>, shape: RefShape
+	): Bool {
+		final seams: Seams = readSeams(shape) ?? return false;
+		final m: Null<Match> = cascadeMatch(kids, at, source, comments, seams);
+		return m != null && rewritesRun(m);
+	}
+
 	/** The source text `span` covers. */
 	private static inline function text(source: String, span: Span): String {
 		return source.substring(span.from, span.to);

@@ -115,6 +115,30 @@ import haxe.Exception;
 		Assert.equals('F.hx:0:1 boom 0 | F.hx:1:1 boom 1 | F.hx:2:1 boom 2', fields[3]);
 	}
 
+	/**
+	 * Two spellings of one type read as one text: a parenthesised list before
+	 * an arrow is a new-style argument list unless it groups one unnamed type.
+	 */
+	@:pin('control')
+	@:killer('M-TYPER-NAMED-ARGUMENT-GROUPED')
+	@:access(dev.TyperConformance)
+	public function testATypeIsSpelledOneWayWhicheverSyntaxWroteIt(): Void {
+		function reads(expected: String, written: String): Void {
+			Assert.equals(expected, TyperConformance.normalized(written), written);
+		}
+		reads('Int', '(Int)');
+		reads('(Int,String)', '(Int, String)');
+		reads('(Int,String)->Void', 'Int -> String -> Void');
+		reads('(Int,String)->Void', '(a : Int, b : String) -> Void');
+		reads('(Int,A)->B', '(Int) -> A -> B');
+		reads('((Int)->Void,A)->B', '(Int -> Void) -> A -> B');
+		reads('(Int)->(A)->B', '(a : Int) -> A -> B');
+		reads('(?Int)->(A)->B', '(?Int) -> A -> B');
+		reads('(Int,String)->(A)->B', '(Int, String) -> A -> B');
+		reads('(?Int)->Void', '?Int -> Void');
+		reads('{?a:Null<String>,b:Int}', '{ b : Int, ?a : String }');
+	}
+
 	private static function run(dropped: Array<String>, configurations: Int, compiled: Int, cases: Int): FactsRun {
 		return {
 			configurations: configurations,

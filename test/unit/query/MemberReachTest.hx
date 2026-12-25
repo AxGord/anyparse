@@ -2359,6 +2359,22 @@ class MemberReachTest extends Test {
 		assertMatch(ask([plain(src)], [plain(lib)]), r -> !r.match(Proven));
 	}
 
+	/** Writing the member is replacing what it holds: a slot written through it changes the value alone, which only `Mutate` asks about. */
+	@:pin('control')
+	@:killer('M-REACH-WRITE-ASKS-THE-VALUE')
+	public function testSlotWriteIsNoWriteOfTheMember(): Void {
+		proven(askFor(calling('items[0] = 2'), Write), 'a slot of the value');
+		assertReachedAt(askFor(calling('items = [2]'), Write), 'C.g');
+	}
+
+	/** Reading the member is every use of its value, a comparison included, though none of them changes it. */
+	@:pin('control')
+	@:killer('M-REACH-READ-ASKS-THE-CHANGE')
+	public function testComparisonIsAReadOfTheMember(): Void {
+		assertReachedAt(askFor(calling('trace(items == null)'), Read), 'C.g');
+		proven(askFor(calling('items = [2]'), Read), 'a plain write reads nothing');
+	}
+
 	/** `ask` under the builds `configurations`. */
 	private function configuredAsk(
 		project: Array<String>, library: Null<Array<String>>, configurations: Array<ReachConfiguration>
@@ -2400,6 +2416,16 @@ class MemberReachTest extends Test {
 			plugin, files, CheckFixture.index(files.concat(libs), plugin), scopeKnown, MemberReach.MAX_LIBRARY_FILES,
 			MemberReach.MAX_VISITED, null, () -> true
 		);
+	}
+
+	/** A project whose region calls `g`, which runs `statement`. */
+	private function calling(statement: String): String {
+		return 'class C { var items:Array<Int> = []; function f():Void { /*<*/ g(); /*>*/ } function g():Void $statement; }';
+	}
+
+	/** Ask whether the region of `src` may do `access` to `C.items`. */
+	private function askFor(src: String, access: ReachAccess): ReachResult {
+		return reachOf([src], null, true).mayReach(Region('F0.hx', regionOf(src)), { owner: 'C', name: 'items' }, access);
 	}
 
 	/** Every call node of `tree` whose callee is the bare name `name`. */

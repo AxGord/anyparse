@@ -252,10 +252,13 @@ private typedef MovedScan = {
 				+ 'declaration of ${prep.srcFile} the helper module cannot see bare';
 		}
 		final name: String = hit.name;
-		if (name == 'this') return selfRewrite(edits, hit);
-		if (name == 'super')
-			return 'the moved code reaches `super` at ${where(prep.srcFile, prep.srcSource, hit.span.from)} — a static helper has '
-				+ 'no superclass to call';
+		switch name {
+			case 'this':
+				return selfRewrite(edits, hit);
+			case 'super':
+				return 'the moved code reaches `super` at ${where(prep.srcFile, prep.srcSource, hit.span.from)} — a static helper has '
+					+ 'no superclass to call';
+		}
 		if (SourceText.isUpperInitial(name) || scan.pathRoots.contains(hit.span.from) || AMBIENT_VALUES.contains(name)) return null;
 		// An ancestor's STATIC is no inherited member: the bare name binds elsewhere (an import of the field), and
 		// `param.name` would name nothing.

@@ -328,8 +328,13 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0, headLift: Bool = false,
 		blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off, simpleShape: TernarySimpleShape = TernarySimpleShape.Off
 	): Doc {
-		if (items.length == 0) return WrapBoundary(Empty);
-		if (items.length == 1) return WrapBoundary(items[0]);
+		switch items.length {
+			case 0:
+				return WrapBoundary(Empty);
+			case 1:
+				return WrapBoundary(items[0]);
+			case _:
+		}
 
 		// Decoupled measurement (mirror ω-flatlength-decouple-tokenwidth
 		// in `WrapList.emit`):

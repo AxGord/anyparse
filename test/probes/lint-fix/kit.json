@@ -3768,7 +3768,7 @@
 		},
 		{
 			"name": "RO2",
-			"note": "registry order: redundant-else-after-return runs before prefer-switch, so an if / else-if chain of guard blocks on one length settles as flat guards, not a switch with an empty default",
+			"note": "an if / else-if chain of guard blocks on one length settles as one switch with an empty default: redundant-else-after-return flattens it into guards, a run prefer-switch takes whole",
 			"argv": [
 				"apq",
 				"lint",
@@ -3786,8 +3786,8 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "427a2f2e008da838",
-				"files": "a12790452d759eb9",
+				"err": "d78c9904571d3193",
+				"files": "30b4ebb515165d96",
 				"compiles": [
 					false,
 					false
