@@ -366,10 +366,46 @@
 			]
 		},
     "avoid-haxe-json": true,
-    "avoid-reflection": {
-      "enabled": false,
-      "allow": []
-    },
+		"avoid-reflection": {
+			"enabled": true,
+			"allow": [
+				{
+					"path": "test/RunTests.hx",
+					"member": "Reflect.field",
+					"reason": "The test runner reads a fixture method by its discovered name."
+				},
+				{
+					"path": "test/RunTests.hx",
+					"member": "Reflect.isFunction",
+					"reason": "The test runner checks whether a discovered fixture member is callable."
+				},
+				{
+					"path": "test/RunTests.hx",
+					"member": "Type.getClass",
+					"reason": "Discovery and reporting use the concrete class of an arbitrary utest fixture."
+				},
+				{
+					"path": "test/RunTests.hx",
+					"member": "Type.getClassName",
+					"reason": "Timing and progress output identify arbitrary fixture classes."
+				},
+				{
+					"path": "test/RunTests.hx",
+					"member": "Type.getInstanceFields",
+					"reason": "Discovery enumerates fixture members by the runner's naming convention."
+				},
+				{
+					"path": "tools/src/dev/TyperConformance.hx",
+					"member": "Type.getClassName",
+					"reason": "The conformance probe groups caught native exceptions by their concrete runtime class."
+				},
+				{
+					"path": "tools/src/dev/TyperConformance.hx",
+					"member": "Type.typeof",
+					"reason": "The conformance probe tells class-backed native exceptions from other native values."
+				}
+			]
+		},
 		"case-pattern-separator": true,
 		"collapse-nested-switch": true,
 		"comment-width": true,
