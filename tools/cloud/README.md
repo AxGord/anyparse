@@ -21,6 +21,7 @@ uploaded copy of the repository may arrive after the setup, so `setup.sh` reads 
 
 | Step | Result |
 |---|---|
+| node | the exact version `NODE_VERSION` of `setup.sh` names, checked against the checksums of nodejs.org, in place of the binary `/opt/node22/bin/node`; npm and the global packages beside it stay |
 | Haxe, neko | `/opt/haxe`, `/opt/neko`, linked into `/usr/local/bin` |
 | haxelibs | utest, hxnodejs and hxjava in `/opt/haxelib`; all three at the versions of `.github/workflows/ci.yml`, kept equal by hand (no test compares the two files) |
 | formatter fork | `/opt/haxe-formatter`, the corpus the battery reads |
@@ -31,6 +32,16 @@ uploaded copy of the repository may arrive after the setup, so `setup.sh` reads 
 
 It runs again safely: what has its version is kept, the two clones are taken anew. It refuses to run anywhere but on
 Linux as root, because it replaces directories under `/opt` and the pool config.
+
+## The node version
+
+`dev land --cloud` takes a gate only when it ran under the node of the machine that lands. `NODE_VERSION` in `setup.sh`
+is the one place that names the version. After a node update on the landing machine the land refuses the next cloud gate
+and prints both versions: set `NODE_VERSION` to the one it calls this machine's, push `main`, and have the snapshot
+rebuilt (§ Caching and the log).
+
+A session's `PATH` finds `/opt/node22/bin` first and the setup cannot change it, so the pinned binary replaces the one
+there. On an image without that file nothing is replaced: the setup prints it, writes it to the log and goes on.
 
 ## Keeping the engine at master
 
@@ -76,7 +87,8 @@ says which engine the session started with, and whether it was behind.
   repository, where an agent could edit it.
 - The environment variables, which the setup script does not see: `ANYPARSE_HXFORMAT_FORK=/opt/haxe-formatter`,
   `ANYPARSE_PRIVATE=none`, `HAXE_STD_PATH=/opt/haxe/std`, `NEKOPATH=/opt/neko`, `MCP_TOOL_TIMEOUT`.
-- The allowed hosts. The setup needs `lib.haxe.org` and `haxelib-files.haxe.org` beside the package managers and GitHub.
+- The allowed hosts. The setup needs `lib.haxe.org` and `haxelib-files.haxe.org` beside the package managers, GitHub and
+  `nodejs.org`, which the default list holds.
 
 ## Caching and the log
 
@@ -86,5 +98,5 @@ change to the dialog text or to the allowed hosts rebuilds it, and so does its a
 ([docs](https://code.claude.com/docs/en/cloud-environments#environment-caching)).
 
 `/opt/cloud-setup.log` holds, for each run, which file ran, the start and end epoch, the elapsed seconds, whether the
-repository was on disk and at which commit, and the step a failed run stopped at. Its times are older than the session
+repository was on disk and at which commit, the node a session will find, and the step a failed run stopped at. Its times are older than the session
 when the session started from a snapshot.

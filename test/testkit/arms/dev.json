@@ -847,6 +847,14 @@
 			"note": "a gate record stands for a land under another node, or for an older record that names none, so a node upgrade between the gate and the land takes rows measured by the old runtime"
 		},
 		{
+			"name": "M-GATE-REUSE-NODE-UNNAMED",
+			"type": "dev.GateReuse",
+			"method": "refusal",
+			"find": ": ${record.node ?? 'none recorded'}, this machine has ${facts.node}",
+			"replace": "",
+			"note": "a refusal over the node names neither version, so the reader cannot tell which machine to change"
+		},
+		{
 			"name": "M-ARM-COMPOSABLE-TOOLS-REFUSED",
 			"type": "dev.MutationArm",
 			"method": "composable",
@@ -7758,6 +7766,14 @@
 			"find": "if (refused != null) return Failed('$refused — $remedy');",
 			"replace": "",
 			"note": "a branch or a patch that is not the tree the other machine gated is admitted on its record, and the land builds and judges it here"
+		},
+		{
+			"name": "M-LAND-CLOUD-NODE-PIN-UNNAMED",
+			"type": "dev.LandCloud",
+			"method": "admit",
+			"find": "gate.node == facts.node",
+			"replace": "true",
+			"note": "a cloud land refused over the node only asks for another gate, which runs under the same wrong node again"
 		},
 		{
 			"name": "M-LAND-CLOUD-DECLARED-LANDS",

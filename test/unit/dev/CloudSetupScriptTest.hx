@@ -1,5 +1,6 @@
 package unit.dev;
 
+import dev.LandCloud;
 import dev.Repo;
 import devkit.Command;
 import devkit.Result;
@@ -12,8 +13,6 @@ import sys.io.File;
  */
 @:nullSafety(Strict) final class CloudSetupScriptTest extends Test {
 
-	private static inline final SCRIPT: String = 'tools/cloud/setup.sh';
-
 	@:pin('guard')
 	public function testBashReadsTheWholeScript(): Void {
 		final run: Result = Command.of(['bash', '-n', script()]).run();
@@ -25,6 +24,12 @@ import sys.io.File;
 	public function testItRefusesAMachineThatIsNotLinuxUnderRoot(): Void {
 		refuses('Darwin', '0');
 		refuses('Linux', '1000');
+	}
+
+	/** A land that refuses a gate of another node sends the reader to this one line. */
+	@:pin('guard')
+	public function testTheNodeVersionIsPinnedUnderTheNameALandGives(): Void {
+		Assert.stringContains('\nreadonly ${LandCloud.NODE_PIN}=v', File.getContent(script()));
 	}
 
 	private function refuses(system: String, user: String): Void {
@@ -49,7 +54,7 @@ import sys.io.File;
 	}
 
 	private function script(): String {
-		return '${Repo.ofScript() ?? '.'}/$SCRIPT';
+		return '${Repo.ofScript() ?? '.'}/${LandCloud.SETUP}';
 	}
 
 }

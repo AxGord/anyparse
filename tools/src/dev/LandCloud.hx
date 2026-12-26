@@ -39,6 +39,14 @@ typedef CloudAsk = {
 	/** The gated commit as `git format-patch -1 --stdout --binary` prints it; unread when the branch exists. */
 	public static final PATCH: String = 'slice.patch';
 
+	/**
+	 * The script that installs what a cloud machine gates with; a refusal over the node names it.
+	 */
+	public static final SETUP: String = 'tools/cloud/setup.sh';
+
+	/** The constant of `SETUP` that names the node version of a cloud machine. */
+	public static final NODE_PIN: String = 'NODE_VERSION';
+
 	/** What recording the baseline of the `infra4` row (a build and a lint of every infra tree) may take before it is killed. */
 	private static inline final BASELINE_TIMEOUT_MS: Int = 2 * 60 * 60 * 1000;
 
@@ -87,9 +95,12 @@ typedef CloudAsk = {
 				final facts: GateFacts = GateReuse.factsOf(_repo, true, false, null, rev);
 				final refused: Null<String> = GateReuse.refusal(gate, facts);
 				// a red land leaves the branch it made, so the patch of a later round finds an older one here
-				final remedy: String = known && facts.tree != gate.tree
-					? '`$_branch` holds another tree: `git branch -D $_branch`, and the returned patch makes it anew'
-					: 'gate the slice again';
+				final remedy: String = if (known && facts.tree != gate.tree)
+					'`$_branch` holds another tree: `git branch -D $_branch`, and the returned patch makes it anew'
+				else if (gate.node == facts.node)
+					'gate the slice again'
+				else
+					'set $NODE_PIN in $SETUP to ${facts.node}, have the cloud environment rebuilt, and gate the slice again';
 				if (refused != null) return Failed('$refused — $remedy');
 				if (!known) {
 					final made: Result = git(['branch', _branch, rev]);

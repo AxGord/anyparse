@@ -263,11 +263,9 @@ private typedef Setup = {
 		Assert.equals(1, run.status);
 		Assert.stringContains('the gate judged deadbeefd', run.output);
 		Assert.stringContains('gate the slice again', run.output);
+		Assert.isFalse(run.output.contains(LandCloud.NODE_PIN), 'the node is the same, so its pin is not to blame');
 		Assert.equals(0, run.builds);
 		Assert.isFalse(run.branch || run.landed);
-		final node: Landing = land({ record: record -> record.node = 'v0.0.1' });
-		Assert.equals(1, node.status);
-		Assert.stringContains('another node', node.output);
 	}
 
 	@:pin('control')
@@ -357,6 +355,9 @@ private typedef Setup = {
 		Assert.isTrue(run.branch, 'what is on it is not this land\'s to drop');
 		final node: Landing = land({ branch: true, record: record -> record.node = 'v0.0.1' });
 		Assert.stringContains('gate the slice again', node.output, 'a branch of the gated tree is not the reason');
+		final both: Landing = land({ stale: true, record: record -> record.node = 'v0.0.1' });
+		Assert.stringContains('git branch -D $BRANCH', both.output, 'the refusal is over the tree, so its remedy comes first');
+		Assert.isFalse(both.output.contains(LandCloud.NODE_PIN), both.output);
 	}
 
 	@:pin('control')
@@ -366,6 +367,19 @@ private typedef Setup = {
 		Assert.equals(1, run.status, 'the scratch base has no engine to lint with');
 		Assert.stringContains('no base lint to compare with', run.output);
 		Assert.isFalse(run.output.contains(EARLIER), run.output);
+	}
+
+	/** A gate under another node costs a whole cloud session, so the refusal says which version to pin and where. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-NODE-PIN-UNNAMED')
+	public function testARecordOfAnotherNodeIsRefusedWithBothVersionsAndThePinToChange(): Void {
+		final here: String = GateReuse.nodeVersion();
+		final run: Landing = land({ record: record -> record.node = 'v0.0.1' });
+		Assert.equals(1, run.status);
+		Assert.stringContains('another node: v0.0.1, this machine has $here', run.output);
+		Assert.stringContains('set NODE_VERSION in tools/cloud/setup.sh to $here,', run.output);
+		Assert.equals(0, run.builds);
+		Assert.isFalse(run.branch || run.landed);
 	}
 
 	/** A `dev land --cloud` of a one-file slice another machine gated on main's head, as `shape` departs from it. */

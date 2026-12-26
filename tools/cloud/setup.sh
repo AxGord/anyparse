@@ -6,6 +6,10 @@
 set -eu -o pipefail
 
 readonly LOG=/opt/cloud-setup.log
+# As `node --version` prints it on the machine that lands: `dev land --cloud` refuses a gate that ran under another node.
+readonly NODE_VERSION=v22.16.0
+# The node a session's PATH finds first. The setup cannot change that PATH, so the pinned binary goes to this very place.
+readonly SESSION_NODE=/opt/node22/bin/node
 readonly HAXE_VERSION=4.3.7
 readonly NEKO_VERSION=2.4.0
 readonly HAXELIBS='utest:1.13.2 hxnodejs:12.2.0 hxjava:4.2.0'
@@ -54,6 +58,31 @@ record_start() {
 	fi
 	record "start epoch=$started script=$(realpath "$0") repo=$repo head=$head"
 	say "repository at $REPO: $repo, HEAD $head"
+}
+
+# Only the binary is replaced, never the tree around it: npm finds its global packages, Claude Code possibly among them,
+# from where the node binary really lies. A rename puts it in place, because a running binary cannot be written over.
+install_node() {
+	local name=node-$NODE_VERSION-linux-x64 target found
+	if [ ! -x "$SESSION_NODE" ]; then
+		record "node: no $SESSION_NODE, $NODE_VERSION not installed"
+		echo "cloud-setup: node: no $SESSION_NODE on this image, $NODE_VERSION not installed; land refuses gates of another node" >&2
+		return
+	fi
+	if [ "$("$SESSION_NODE" --version 2>/dev/null || true)" = "$NODE_VERSION" ]; then
+		say "node $NODE_VERSION: already there"
+	else
+		fetch "https://nodejs.org/dist/$NODE_VERSION/$name.tar.gz" "$downloads/$name.tar.gz"
+		fetch "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt" "$downloads/SHASUMS256.txt"
+		(cd "$downloads" && grep -F "  $name.tar.gz" SHASUMS256.txt | sha256sum -c --quiet -)
+		tar xzf "$downloads/$name.tar.gz" -C "$downloads" "$name/bin/node"
+		target=$(realpath "$SESSION_NODE")
+		install -m 755 "$downloads/$name/bin/node" "$target.new"
+		mv -f "$target.new" "$target"
+		say "node $NODE_VERSION: installed as $target"
+	fi
+	found=$(command -v node || true)
+	record "node: $SESSION_NODE is $("$SESSION_NODE" --version), PATH of the setup finds ${found:-none}"
 }
 
 install_haxe() {
@@ -151,6 +180,6 @@ install_engine() {
 }
 
 record_start
-for step in install_haxe install_neko install_haxelibs clone_formatter configure_pool link_apq install_time install_engine; do
+for step in install_node install_haxe install_neko install_haxelibs clone_formatter configure_pool link_apq install_time install_engine; do
 	"$step"
 done

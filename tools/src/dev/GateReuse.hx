@@ -157,7 +157,7 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 		else if (record.toolchain != facts.toolchain)
 			'the gate of $judged built with another compiler'
 		else if (record.node != facts.node)
-			'the gate of $judged ran under another node, or recorded none'
+			'the gate of $judged ran under another node: ${record.node ?? 'none recorded'}, this machine has ${facts.node}'
 		else if (record.fork != facts.fork)
 			'the corpus fork moved since the gate of $judged'
 		else

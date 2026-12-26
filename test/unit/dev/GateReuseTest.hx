@@ -175,7 +175,7 @@ using StringTools;
 		final upgraded: GateFacts = facts('t1');
 		upgraded.node = 'v22.0.0';
 		Assert.same([], GateReuse.rows(passing('t1'), upgraded), 'another node runs the battery');
-		Assert.stringContains('another node', GateReuse.report(passing('t1'), upgraded, []));
+
 		final older: GateRecord = passing('t1');
 		older.node = null;
 		Assert.same([], GateReuse.rows(older, facts('t1')), 'a record without the node is an older one');
@@ -298,6 +298,18 @@ using StringTools;
 			Assert.equals(true, left?.passed);
 			Assert.equals(gate.log(GateReuse.SWEEP), left?.sweep);
 		});
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-REUSE-NODE-UNNAMED')
+	public function testARefusalOverTheNodeNamesBothVersions(): Void {
+		final record: GateRecord = passing('t1');
+		record.node = 'v22.24.0';
+		final here: GateFacts = facts('t1');
+		here.node = 'v22.16.0';
+		Assert.stringContains('another node: v22.24.0, this machine has v22.16.0', GateReuse.refusal(record, here) ?? '');
+		record.node = null;
+		Assert.stringContains('another node: none recorded, this machine has v22.16.0', GateReuse.refusal(record, here) ?? '');
 	}
 
 	/** The tree a gate judged on the slice's tip, then the tree a land of it onto `main` commits, `main` moved one commit or not. */
