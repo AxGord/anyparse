@@ -78,6 +78,13 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	public var tabWidth: Int = 4;
 	public var lineWidth: Int = 160;
 	public var lineEnd: String = '\n';
+
+	/**
+	 * Whether a config named `lineEnd`: false leaves the choice to whoever holds the source, which keeps the ending the
+	 * file has. Read by the round trip, never by the writer.
+	 */
+	public var lineEndStated: Bool = false;
+
 	public var finalNewline: Bool = true;
 	public var keyValueSpace: Bool = false;
 	public var entrySpace: Bool = true;

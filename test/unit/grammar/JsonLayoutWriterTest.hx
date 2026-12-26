@@ -108,7 +108,7 @@ import utest.Test;
 	}
 
 	/** A document whose lines end in CRLF gets CRLF on every line an edit adds. */
-	@:killer('M-JSON-LINE-END-LF')
+	@:killer('M-LINE-ENDING-NEVER-CRLF')
 	@:pin('control')
 	public function testACrlfDocumentGetsCrlfLines(): Void {
 		Assert.equals('[\r\n\t"a",\r\n\t"b"\r\n]\r\n', insertAfter('[\r\n\t"a"\r\n]\r\n', '"a"', ', "b"'));

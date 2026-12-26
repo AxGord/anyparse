@@ -59,6 +59,7 @@ import anyparse.query.TypeSyntax;
 import anyparse.query.merge.StructuralMerge.MergeShape;
 import anyparse.runtime.BodySkip;
 import anyparse.runtime.ByteOrderMark;
+import anyparse.runtime.LineEnding;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Parser;
 import anyparse.runtime.StringInput;
@@ -283,7 +284,9 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 	 * `hxformat.json`-shaped payload via `HaxeFormatConfigLoader` so a
 	 * `.hxtest` fixture's section-1 config (or any inline JSON) drives the
 	 * writer for this one call. `loadHxFormatJson('{}')` is byte-identical
-	 * to the defaults, so an empty config is a true no-op. Used by `apq ast
+	 * to the defaults, so an empty config is a true no-op. The output keeps
+	 * the source's own line ending (`LineEnding`) unless the config names one
+	 * in `lineEnds.lineEndCharacter`. Used by `apq ast
 	 * --writer-output` for writer-bug probes without going through the full
 	 * test runner.
 	 *
@@ -304,17 +307,10 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 	 * because it re-arms the data loss on the WRITE paths too.
 	 */
 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
-		final tree: Dynamic = HaxeModuleTriviaParser.parse(source);
-		final emitted: Null<String> = HaxeModuleTriviaWriter.write(tree, writeOptionsOf(optsJson));
-		if (emitted == null) return null;
-		// Before the guard, not after: restoring an `@formatter:off` region
-		// puts the source bytes back, so a comment living only inside one is
-		// present again by the time the inventory compares the two sides.
-		final written: String = ByteOrderMark.carry(source, FormatterOff.restore(source, emitted, HaxeLexicalRegions.scanComments));
-		if (written == source || CommentInventory.guardDeclined()) return written;
-		final lost: Null<String> = CommentInventory.firstMissing(source, written, HaxeLexicalRegions.scanComments);
-		if (lost != null) throw new CommentLossException(lost);
-		return written;
+		final stated: HxModuleWriteOptions = writeOptionsOf(optsJson);
+		final options: HxModuleWriteOptions = new HxModuleWriteOptions(stated);
+		options.lineEnd = LineEnding.LF;
+		return LineEnding.rewrite(source, stated.lineEndStated ? stated.lineEnd : null, lf -> reEmitted(lf, options));
 	}
 
 	/** Null: the Haxe writer re-emits the whole file, so `CanonicalEdit.canonicalize` formats the raw splice itself. */
@@ -952,6 +948,22 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 		final names: Array<String> = [];
 		collectStaticMethodsWithParam(tree, names);
 		return names;
+	}
+
+	/**
+	 * LF `source` as the writer lays it out under `options`; throws `CommentLossException` when that would drop a comment.
+	 */
+	private static function reEmitted(source: String, options: HxModuleWriteOptions): Null<String> {
+		final emitted: Null<String> = HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(source), options);
+		if (emitted == null) return null;
+		// Before the guard, not after: restoring an `@formatter:off` region
+		// puts the source bytes back, so a comment living only inside one is
+		// present again by the time the inventory compares the two sides.
+		final written: String = ByteOrderMark.carry(source, FormatterOff.restore(source, emitted, HaxeLexicalRegions.scanComments));
+		if (written == source || CommentInventory.guardDeclined()) return written;
+		final lost: Null<String> = CommentInventory.firstMissing(source, written, HaxeLexicalRegions.scanComments);
+		if (lost != null) throw new CommentLossException(lost);
+		return written;
 	}
 
 	/** The grammar root a `parseRoot` / `parseDeclarationsRoot` handle holds; null for a null handle. */

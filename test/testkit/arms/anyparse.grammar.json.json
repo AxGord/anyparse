@@ -71,13 +71,6 @@
 			"note": "the indent unit is always a tab, so a line an edit adds to a two-space document is indented by a tab"
 		},
 		{
-			"name": "M-JSON-LINE-END-LF",
-			"type": "anyparse.grammar.json.JsonLayoutWriter",
-			"method": "lineEndOf",
-			"force": "'\\n'",
-			"note": "every line an edit adds ends in LF, so a CRLF document gains mixed line ends"
-		},
-		{
 			"name": "M-JSON-MARKS-UNSHIFTED",
 			"type": "anyparse.grammar.json.JsonLayoutWriter",
 			"method": "marksOf",

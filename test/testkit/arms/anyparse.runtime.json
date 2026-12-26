@@ -347,6 +347,53 @@
 			"find": "while (cursor < input.length && continuation != null && input.matchAt(continuation, cursor))",
 			"replace": "while (continuation != null && input.matchAt(continuation, cursor))",
 			"note": "a continued record ending at EOF attempts an extra fragment"
+		},
+		{
+			"name": "M-LINE-ENDING-ANY-CRLF",
+			"type": "anyparse.runtime.LineEnding",
+			"method": "of",
+			"find": "> breaks ? CRLF : LF",
+			"replace": "> 0 ? CRLF : LF",
+			"note": "one CRLF line makes the whole text CRLF, so an LF file with a stray CRLF is rewritten line by line"
+		},
+		{
+			"name": "M-LINE-ENDING-CARRY-MIXED",
+			"type": "anyparse.runtime.LineEnding",
+			"method": "carry",
+			"find": "ending == null || convert(source, ending) != source",
+			"replace": "ending == null",
+			"note": "a raw splice into a file of mixed endings rewrites every line of it"
+		},
+		{
+			"name": "M-LINE-ENDING-WRITER-SEES-CR",
+			"type": "anyparse.runtime.LineEnding",
+			"method": "rewrite",
+			"find": "write(toLf(source, own))",
+			"replace": "write(source)",
+			"note": "the writer reads the source with its carriage returns, which survive in comments and strings only"
+		},
+		{
+			"name": "M-LINE-ENDING-NOT-RESTORED",
+			"type": "anyparse.runtime.LineEnding",
+			"method": "rewrite",
+			"find": "stated ?? own ?? LF",
+			"replace": "stated ?? LF",
+			"note": "every whole-file write ends its lines in LF, so a canonical CRLF file is listed as drift and written without its carriage returns"
+		},
+		{
+			"name": "M-LINE-ENDING-NEVER-CRLF",
+			"type": "anyparse.runtime.LineEnding",
+			"method": "of",
+			"force": "LF",
+			"note": "every text reads as LF, so a line an edit adds to a CRLF document ends in LF"
+		},
+		{
+			"name": "M-LINE-ENDING-LONE-CR-GUESSED",
+			"type": "anyparse.runtime.LineEnding",
+			"method": "toLf",
+			"find": "own == CR",
+			"replace": "lf.indexOf(LF) < 0",
+			"note": "a text with no line break of its own has its lone carriage return read as one, so a fix rewrites the character inside a string of an LF file"
 		}
 	]
 }

@@ -45,8 +45,9 @@ typedef WriteOptions = {
 	 * `Line` / `OptHardline` (and as the trailing newline when
 	 * `finalNewline` is true). Honored by `Renderer.render` directly.
 	 * For Haxe grammar, fed by `lineEnds.lineEndCharacter` config:
-	 * `"LF"` → `\n`, `"CRLF"` → `\r\n`, `"CR"` → `\r`, `"auto"` falls
-	 * back to `\n` (no source-detection plumbing).
+	 * `"LF"` → `\n`, `"CRLF"` → `\r\n`, `"CR"` → `\r`; `"auto"` names
+	 * none and leaves `\n`, the round trip then keeping the source's own
+	 * ending (`anyparse.runtime.LineEnding`).
 	 */
 	lineEnd: String,
 

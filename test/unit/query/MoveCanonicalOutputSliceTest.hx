@@ -149,6 +149,37 @@ import unit.cli.CliFixture;
 		#end
 	}
 
+	/**
+	 * Whether the destination is canonical, and the layout the moved
+	 * declaration gets there, are both read under the project's own config.
+	 */
+	public function testTheDestinationIsReEmittedUnderItsOwnConfig(): Void {
+		#if (sys || nodejs)
+		final dir: String = CliFixture.writeDir('movedestconfig', [
+			{ name: 'hxformat.json', source: '{"indentation": {"character": "  "}}' },
+			{ name: 'Src.hx', source: 'class Keep {}\n\nclass Gone {\n\tpublic static function n(v: Int): Int {\n\t\treturn v;\n\t}\n}\n' },
+			{ name: 'Dest.hx', source: DEST }
+		]);
+		Assert.equals(0, Cli.run(['fmt', '$dir/Dest.hx', '--write']));
+		Assert.equals(0, Cli.run([
+			'move',
+			'$dir/Src.hx',
+			'--select',
+			'ClassDecl:Gone',
+			'$dir/Dest.hx',
+			'--scope',
+			dir,
+			'--write'
+		]));
+		Assert.stringContains(
+			'class Gone {\n  public static function n(v:Int):Int {\n    return v;\n  }\n}\n', File.getContent('$dir/Dest.hx')
+		);
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	#if (sys || nodejs)
 	/**
 	 * Move `Gone` out of `source` and require BOTH halves: the declaration really left the file,

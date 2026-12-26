@@ -14,6 +14,7 @@ import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.TokenSpans.TokenSpan;
 import anyparse.query.TypeSyntax;
 import anyparse.query.merge.StructuralMerge.MergeShape;
+import anyparse.runtime.LineEnding;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
@@ -101,7 +102,7 @@ using StringTools;
 
 	/** The canonical form of `source` (`MermaidWriter` over the Fast parse). */
 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
-		return MermaidWriter.write(MermaidParser.parse(source));
+		return LineEnding.rewrite(source, null, lf -> MermaidWriter.write(MermaidParser.parse(lf)));
 	}
 
 	/** Null: the writer re-emits the whole document, so `CanonicalEdit` finishes the splice itself. */

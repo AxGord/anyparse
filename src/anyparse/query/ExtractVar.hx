@@ -5,6 +5,7 @@ import anyparse.check.Severity;
 import anyparse.check.common.design.ExtractRepeatedExpression;
 import anyparse.check.common.types.ExplicitLocalType;
 import anyparse.query.Constructs;
+import anyparse.runtime.LineEnding;
 import anyparse.runtime.Span;
 
 using anyparse.util.Strings;
@@ -191,7 +192,10 @@ enum ExtractResult {
 		final unparsed: Null<String> = ParseGate.refusal(plugin, rewritten, 'rewritten source');
 		return unparsed != null
 			? Err(unparsed)
-			: Ok(annotate(rewritten, lineStart + indent.length, plugin, file), run.length, hoist.equal, hoist.guarded);
+			: Ok(
+				LineEnding.carry(source, annotate(rewritten, lineStart + indent.length, plugin, file)), run.length, hoist.equal,
+				hoist.guarded
+			);
 	}
 
 	/** Is `kind` a statement node (its kind ends with `Stmt`)? */

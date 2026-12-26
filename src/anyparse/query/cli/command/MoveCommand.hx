@@ -7,6 +7,7 @@ import anyparse.query.GrammarPlugin.TypeRefShape;
 import anyparse.query.MoveSymbol;
 import anyparse.runtime.Span;
 import anyparse.query.ExitCode.*;
+import anyparse.runtime.LineEnding;
 
 /**
  * Parsed options for `apq move` — `lang`, `write`, the `scope` to search, the source address
@@ -345,7 +346,9 @@ import anyparse.query.ExitCode.*;
 		final original: Null<String> = try CliIo.readSourceForParse(change.file) catch (exception: Exception) null;
 		if (original == null) return change;
 		final opts: Null<String> = CliArgs.discoverFormatConfig(change.file, ledger);
-		return CanonicalEdit.isWriterCanonical(original, plugin, opts) ? fixedPointChange(cmd, change, plugin, opts) : change;
+		// Text carried in from another file, and the statements the op spells, take the ending of the file they land in.
+		final landed: MoveChange = { file: change.file, newSource: LineEnding.carry(original, change.newSource) };
+		return CanonicalEdit.isWriterCanonical(original, plugin, opts) ? fixedPointChange(cmd, landed, plugin, opts) : landed;
 	}
 
 }

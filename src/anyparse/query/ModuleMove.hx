@@ -19,6 +19,7 @@ import anyparse.query.SymbolIndex.ImportInfo;
 import anyparse.query.SymbolIndex.ImportKind;
 import anyparse.query.TypePathRegistries.TypePathMove;
 import anyparse.query.TypePathRegistries.TypePathRegistry;
+import anyparse.runtime.LineEnding;
 import anyparse.runtime.Span;
 import anyparse.util.Compare;
 import haxe.Exception;
@@ -709,7 +710,7 @@ private typedef PlannedSet = { final modules: Array<PlannedMove>; final sources:
 		final reasons: Array<String> = [];
 		final changes: Array<MoveChange> = [];
 		for (e in request.scopeFiles) {
-			final text: String = texts[e.file] ?? e.source;
+			final text: String = LineEnding.carry(e.source, texts[e.file] ?? e.source);
 			final target: String = newPathOf[e.file] ?? e.file;
 			if (text == e.source && target == e.file) continue;
 			final refusal: Null<String> = ParseGate.refusal(plugin, text, 'rewritten $target');

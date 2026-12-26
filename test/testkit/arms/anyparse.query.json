@@ -19197,6 +19197,38 @@
 			"find": "escalation(Unknown(OutOfScope('only the builds say which code a call runs')))?.freshReturns(file, span)",
 			"replace": "null",
 			"note": "the call of a project function whose overrides only the builds rule out is never fresh"
+		},
+		{
+			"name": "M-SPLICE-ENDING-NOT-CARRIED",
+			"type": "anyparse.query.CanonicalEdit",
+			"method": "canonicalize",
+			"find": "text: inEnding(edit.text)",
+			"replace": "text: edit.text",
+			"note": "LF text spliced into a CRLF file keeps its LF, so a payload longer than the file turns the whole file to LF"
+		},
+		{
+			"name": "M-EXTRACT-VAR-ENDING-NOT-CARRIED",
+			"type": "anyparse.query.ExtractVar",
+			"method": "extractVar",
+			"find": "LineEnding.carry(source, annotate(rewritten, lineStart + indent.length, plugin, file))",
+			"replace": "annotate(rewritten, lineStart + indent.length, plugin, file)",
+			"note": "the hoisted declaration ends in LF inside a CRLF file"
+		},
+		{
+			"name": "M-MODULE-MOVE-ENDING-NOT-CARRIED",
+			"type": "anyparse.query.ModuleMove",
+			"method": "changesOf",
+			"find": "LineEnding.carry(e.source, texts[e.file] ?? e.source)",
+			"replace": "texts[e.file] ?? e.source",
+			"note": "an import a module move adds to a CRLF file ends in LF"
+		},
+		{
+			"name": "M-GUARDED-SPLICE-ENDING-NOT-CARRIED",
+			"type": "anyparse.query.CanonicalEdit",
+			"method": "guardedSplice",
+			"find": "text: inEnding(edit.text)",
+			"replace": "text: edit.text",
+			"note": "LF text spliced into a CRLF file the writer would lay out otherwise leaves the file with mixed endings"
 		}
 	]
 }

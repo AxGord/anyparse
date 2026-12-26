@@ -8,7 +8,7 @@ package anyparse.grammar.haxe.format;
  * land with the slice that introduces the matching writer knob.
  *
  * `lineEndCharacter` drives the base `WriteOptions.lineEnd` — `"LF"` / `"CRLF"` / `"CR"` map
- * to `\n` / `\r\n` / `\r`, `"Auto"` falls back to `\n` (no source detection). `leftCurly`,
+ * to `\n` / `\r\n` / `\r`, and `"auto"` names none, so a file keeps its own ending. `leftCurly`,
  * `emptyCurly` and `rightCurly` are the global values the loader cascades into every
  * per-construct knob; the per-construct sub-sections (`objectLiteralCurly`,
  * `anonFunctionCurly`, `blockCurly`, `anonTypeCurly`) override the cascade for their own

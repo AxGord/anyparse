@@ -86,7 +86,7 @@
 			"name": "M-MOVE-CANONICALISE-ALWAYS",
 			"type": "anyparse.query.cli.command.MoveCommand",
 			"method": "canonicalMoveChange",
-			"find": "return CanonicalEdit.isWriterCanonical(original, plugin, opts) ? fixedPointChange(cmd, change, plugin, opts) : change;",
+			"find": "return CanonicalEdit.isWriterCanonical(original, plugin, opts) ? fixedPointChange(cmd, landed, plugin, opts) : landed;",
 			"replace": "return fixedPointChange(cmd, change, plugin, opts);",
 			"note": "a move canonicalises every file it writes, so a source that was already non-canonical on disk is reformatted by an edit that asked only for a splice"
 		},
@@ -2151,6 +2151,14 @@
 			"find": "if (document != '') ",
 			"replace": "",
 			"note": "a linted file under no project adds the empty directory, which is the working directory, so the project standing there reads as walked already and withholds nothing"
+		},
+		{
+			"name": "M-MOVE-ENDING-NOT-CARRIED",
+			"type": "anyparse.query.cli.command.MoveCommand",
+			"method": "canonicalMoveChange",
+			"find": "LineEnding.carry(original, change.newSource)",
+			"replace": "change.newSource",
+			"note": "a type moved between files of different endings leaves the destination mixed, or turned to the ending of the moved text"
 		}
 	]
 }

@@ -24,6 +24,7 @@ import anyparse.format.wrap.WrappingLocation;
 import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 import anyparse.grammar.haxe.format.HxFormatBodyPolicy;
 import anyparse.grammar.haxe.format.HxFormatCommentEmptyLinesPolicy;
+import anyparse.grammar.haxe.format.HxFormatLineEndCharacter;
 import anyparse.grammar.haxe.format.HxFormatOptionalSemicolonPolicy;
 import anyparse.grammar.haxe.format.HxFormatSingleStatementBracesPolicy;
 import anyparse.grammar.haxe.format.HxFormatSwitchSubjectParensPolicy;
@@ -444,12 +445,9 @@ import anyparse.grammar.haxe.format.HxFormatWhitespacePolicy;
 		if (section.metadataInlineMaxLength != null) opt.metadataInlineMaxLength = section.metadataInlineMaxLength;
 		if (section.metadataInlineMaxWeight != null) opt.metadataInlineMaxWeight = section.metadataInlineMaxWeight;
 		if (section.metadataRunMaxWeight != null) opt.metadataRunMaxWeight = section.metadataRunMaxWeight;
-		// ω-lineend-character: `lineEnds.lineEndCharacter` → `opt.lineEnd`
-		// (base WriteOptions String). `"LF"` / `"CRLF"` / `"CR"` map to
-		// `\n` / `\r\n` / `\r`; `"Auto"` falls back to `\n` because the
-		// writer is decoupled from the source byte stream (no
-		// `parsedCode.lineSeparator` equivalent).
+		// `"auto"` names no ending, as an absent key does: the round trip, which holds the source, keeps the file's own.
 		if (section.lineEndCharacter != null) opt.lineEnd = HaxeFormatValues.lineEndCharacterToRuntime(section.lineEndCharacter);
+		opt.lineEndStated = section.lineEndCharacter != null && section.lineEndCharacter != HxFormatLineEndCharacter.Auto;
 	}
 
 	private static function applyWhitespace(section: HxFormatWhitespaceSection, opt: HxModuleWriteOptions): Void {

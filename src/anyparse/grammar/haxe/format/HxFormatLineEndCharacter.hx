@@ -2,18 +2,15 @@ package anyparse.grammar.haxe.format;
 
 /**
  * Closed set of values the haxe-formatter `lineEnds.lineEndCharacter`
- * field accepts. Mapped by `HaxeFormatConfigLoader` to the runtime
- * `WriteOptions.lineEnd` String emitted by the renderer for every
- * break-mode `Line` / `OptHardline`:
+ * field accepts. `HaxeFormatConfigLoader` maps them to the runtime
+ * `WriteOptions.lineEnd` String:
  *
  * - `"LF"` → `"\n"` (Unix)
  * - `"CRLF"` → `"\r\n"` (Windows)
  * - `"CR"` → `"\r"` (legacy Mac)
- * - `"auto"` → `"\n"` (default — no source-detection plumbing yet;
- *   fork uses `parsedCode.lineSeparator` here, we fall back to LF
- *   because the writer is decoupled from the source byte stream)
- *
- * Slice ω-lineend-character.
+ * - `"auto"` (the default) names none: a file keeps its own ending
+ *   (`anyparse.runtime.LineEnding`), and text written from no source
+ *   ends its lines in `"\n"`
  */
 enum abstract HxFormatLineEndCharacter(String) to String {
 	final Auto = 'auto';

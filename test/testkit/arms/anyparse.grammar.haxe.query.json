@@ -361,7 +361,7 @@
 		{
 			"name": "M-BOM-HAXE-SEAT",
 			"type": "anyparse.grammar.haxe.query.HaxeQueryPlugin",
-			"method": "writeRoundTrip",
+			"method": "reEmitted",
 			"find": "ByteOrderMark.carry(source, FormatterOff.restore(source, emitted, HaxeLexicalRegions.scanComments))",
 			"replace": "FormatterOff.restore(source, emitted, HaxeLexicalRegions.scanComments)",
 			"note": "the Haxe whole-file write drops the carry, so fmt and every canonicalising op strip a file byte-order mark"
@@ -1305,6 +1305,14 @@
 			"find": "LIST_TYPE => Position, ",
 			"replace": "",
 			"note": "the index a List iteration binds as its key has no type"
+		},
+		{
+			"name": "M-FMT-STATED-ENDING-IGNORED",
+			"type": "anyparse.grammar.haxe.query.HaxeQueryPlugin",
+			"method": "writeRoundTrip",
+			"find": "stated.lineEndStated ? stated.lineEnd : null",
+			"replace": "null",
+			"note": "the ending a config names in lineEnds.lineEndCharacter no longer wins over the one the file has"
 		}
 	]
 }

@@ -3,6 +3,7 @@ package anyparse.grammar.json;
 import anyparse.format.IndentChar;
 import anyparse.format.WriteOptions;
 import anyparse.query.QueryNode;
+import anyparse.runtime.LineEnding;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
@@ -81,7 +82,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
  *
  * The indent unit is the document's own — the leading whitespace of its first indented line —
  * else the format default (`JsonFormat.defaultWriteOptions`), and a new line ends the way the
- * document's lines do (`\r\n` when the document holds one).
+ * document's lines do (`LineEnding.of`).
  */
 @:nullSafety(Strict) final class JsonLayoutWriter {
 
@@ -98,7 +99,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
 		_marks = marks;
 		_root = root;
 		_unit = indentUnit(text);
-		_lineEnd = lineEndOf(text);
+		_lineEnd = LineEnding.of(text) ?? LineEnding.LF;
 	}
 
 	private inline function slice(span: Span): String {
@@ -489,11 +490,6 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
 		}
 		final options: WriteOptions = JsonFormat.instance.defaultWriteOptions;
 		return options.indentChar == IndentChar.Tab ? '\t' : ''.lpad(' ', options.indentSize);
-	}
-
-	/** The line end a line an edit adds takes: `\r\n` when the document holds one, else `\n`. */
-	private static function lineEndOf(text: String): String {
-		return text.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
 	}
 
 }

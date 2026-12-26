@@ -3,6 +3,7 @@ package anyparse.query;
 import anyparse.format.comment.CommentLossException;
 import anyparse.query.FormatFixedPoint.FormatFixedPointResult;
 import anyparse.query.LexicalRegions.LexRegion;
+import anyparse.runtime.LineEnding;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Span;
 import haxe.Exception;
@@ -132,7 +133,7 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 	 * compiled defaults.
 	 */
 	public static function canonicalize(
-		source: String, edits: Array<{ span: Span, text: String }>, reformat: Bool, plugin: GrammarPlugin, ?optsJson: String,
+		source: String, asked: Array<{ span: Span, text: String }>, reformat: Bool, plugin: GrammarPlugin, ?optsJson: String,
 		?carried: Array<CarriedEdit>
 	): EditResult {
 		if (!reformat) {
@@ -155,6 +156,9 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 					+ '`apq fmt --write <file>`); a command that accepts `--reformat` can canonicalise the whole file in place instead'
 				);
 		}
+
+		final inEnding: (text: String) -> String = LineEnding.splicer(source);
+		final edits: Array<{ span: Span, text: String }> = asked.map(edit -> { span: edit.span, text: inEnding(edit.text) });
 
 		// A FORMAT-PRESERVING grammar lays the edits in itself (`GrammarPlugin.layoutSplice`): its writer hands every source
 		// back unchanged, so the fixed point below would keep the raw splice, layout and all. A re-emitting grammar answers
@@ -477,7 +481,9 @@ typedef CarriedEdit = { final edit: Span; final spans: Array<Span>; }
 	}
 
 	/** The fallback of `editKeepingCanonical`: the raw splice, refused on every question `editRefusal` asks. */
-	private static function guardedSplice(source: String, edits: Array<{ span: Span, text: String }>, plugin: GrammarPlugin): EditResult {
+	private static function guardedSplice(source: String, asked: Array<{ span: Span, text: String }>, plugin: GrammarPlugin): EditResult {
+		final inEnding: (text: String) -> String = LineEnding.splicer(source);
+		final edits: Array<{ span: Span, text: String }> = asked.map(edit -> { span: edit.span, text: inEnding(edit.text) });
 		final spliced: String = applyEdits(source, edits);
 		final refused: Null<String> = editRefusal(source, edits, spliced, plugin, null);
 		return refused == null ? Ok(spliced) : Err(refused);

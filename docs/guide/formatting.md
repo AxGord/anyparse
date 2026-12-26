@@ -11,6 +11,14 @@ guarantees: it parses or is rejected, comes out byte-canonical, and is written a
 Because raw text editing has no such guarantee, `new` is the way to create a file and
 `fmt` the way to bring one back to canonical form.
 
+**A line ending is never drift.** A file is compared and written in its own ending, so a canonical
+file checked out with CRLF (`core.autocrlf=true`) is not listed, and `--write` keeps CRLF on every
+line, those inside a comment or a multi-line string included. A file that mixes endings is written in
+the one most of its lines use, LF on a tie. The write ops (`patch`, `add-member`, `move`, `lint --fix`, …)
+end the text they splice in the way the file ends its lines. `lineEnds.lineEndCharacter` in
+`hxformat.json` overrides this for Haxe: `"LF"`, `"CRLF"` or `"CR"` makes any other ending drift, and
+`"auto"`, the default, keeps the file's own.
+
 **The round trip is fail-closed on COMMENT LOSS — this governs every rewrite in the tool,
 not just `fmt`.** The Trivia parser captures a comment only where a capture slot exists, so
 an inline comment in a slot-less seam — `if (/* c */ x)`, `return /* r */ x;`, a type

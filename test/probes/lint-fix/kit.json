@@ -4685,6 +4685,39 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "lone-cr-in-a-string",
+			"note": "a carriage return inside a string of an LF file is its value, not a line break: the joined return prints 13 as before",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-ternary-return",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "class Main {\n\tstatic function f(c:Bool):String {\n\t\tif (c) {\n\t\t\treturn \"a\rb\";\n\t\t}\n\t\treturn \"q\";\n\t}\n\n\tstatic function main() {\n\t\tSys.println(f(true).charCodeAt(1));\n\t}\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "cb6485d79370b9da",
+				"files": "98cfe3de402f5b41",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

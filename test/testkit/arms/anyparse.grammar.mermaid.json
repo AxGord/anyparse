@@ -68,6 +68,14 @@
 			"find": "\\\\.(?!\\\\.*-)",
 			"replace": "\\\\.(?!-)",
 			"note": "a bare dotted-edge label takes every dot but the one before the `-`, so `-. text ..->` reads the label `text .` where Mermaid's lexer closes the link at `..->`"
+		},
+		{
+			"name": "M-MERMAID-ENDING-NOT-KEPT",
+			"type": "anyparse.grammar.mermaid.MermaidQueryPlugin",
+			"method": "writeRoundTrip",
+			"find": "LineEnding.rewrite(source, null, lf -> MermaidWriter.write(MermaidParser.parse(lf)))",
+			"replace": "MermaidWriter.write(MermaidParser.parse(source))",
+			"note": "a CRLF diagram is listed as drift and written back in LF"
 		}
 	]
 }
