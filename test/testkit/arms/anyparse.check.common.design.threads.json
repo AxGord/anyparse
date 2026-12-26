@@ -3619,7 +3619,7 @@
 		{
 			"name": "M-TS-NEW-UNBOUND",
 			"type": "anyparse.check.common.design.threads.ArgumentValues",
-			"method": "bindOnce",
+			"method": "readCall",
 			"find": "edge.kind != Call && edge.kind != Virtual && edge.kind != New",
 			"replace": "edge.kind != Call && edge.kind != Virtual",
 			"note": "a construction hands its constructor nothing known, so `new W(false)` runs the branch `false` rules out"
@@ -3643,10 +3643,18 @@
 		{
 			"name": "M-TS-ARG-SETS-UNKNOWN",
 			"type": "anyparse.check.common.design.threads.ArgumentValues",
-			"method": "bindOnce",
-			"find": "if (runs == null || runs.length == 0) return unknownValuation;",
-			"replace": "if (runs == null || runs.length != 1) return unknownValuation;",
+			"method": "readCall",
+			"find": "if (runs == null) return null;",
+			"replace": "if (runs == null || runs.length != 1) return null;",
 			"note": "a call that may bind two ways hands nothing known, though every way decides the guard alike"
+		},
+		{
+			"name": "M-TS-SITE-KIND-UNREAD",
+			"type": "anyparse.check.common.design.threads.ArgumentValues",
+			"method": "readCall",
+			"find": "if ((edge.kind != Call && edge.kind != Virtual && edge.kind != New) || edge.spliced != null) return null;",
+			"replace": "",
+			"note": "a method handed on bound to its arguments, and a call spliced out of an inlined body, bind arguments at the site"
 		},
 		{
 			"name": "M-TS-AFFIX-UNREAD",

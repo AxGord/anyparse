@@ -383,6 +383,11 @@ private typedef ArmScan = {
 		);
 	}
 
+	/** Whether `node`'s subtree holds a `#if…#end` region of any projection (`isConditionalKind`). */
+	public static function holdsConditionalRegion(node: QueryNode, shape: RefShape): Bool {
+		return isConditionalKind(node.kind, shape) || node.children.exists(child -> holdsConditionalRegion(child, shape));
+	}
+
 	/**
 	 * The non-code mask `CondDirectives.scan` is given here: NONE, deliberately, and this is the one
 	 * consumer for which that is the more precise read rather than a shortcut.

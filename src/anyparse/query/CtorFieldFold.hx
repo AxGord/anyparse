@@ -3,6 +3,7 @@ package anyparse.query;
 import anyparse.check.Check.FixEdit;
 import anyparse.check.Check.Violation;
 import anyparse.check.Severity;
+import anyparse.query.CondRegionScan.holdsConditionalRegion;
 import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
@@ -776,11 +777,6 @@ typedef CtorDefaultSite = {
 			}
 		else
 			null;
-	}
-
-	/** Whether `node`'s subtree holds a `#if…#end` region of any projection (`isConditionalKind`). */
-	private static function holdsConditionalRegion(node: QueryNode, shape: RefShape): Bool {
-		return CondRegionScan.isConditionalKind(node.kind, shape) || node.children.exists(child -> holdsConditionalRegion(child, shape));
 	}
 
 	/** `text` replacing `span`, with the source fragment at `hole` inside it parenthesised by `ParenGuard` exactly where it needs it. */

@@ -2271,7 +2271,7 @@
 			"name": "M-COP-NAMESAKE-UNASKED",
 			"type": "anyparse.check.common.design.CallbackScan",
 			"method": "fieldOf",
-			"find": "index.refs.mayDenote(typeName, index.fileInfo(callee.unit.file), spanOf(param).from)",
+			"find": "index.refs.mayDenote(typeName, index.fileInfo(unit.file), spanOf(type).from)",
 			"replace": "index.refs.mayDenote(typeName, null)",
 			"note": "the options type is looked up by its simple name alone, so a namesake typedef in another package makes it ambiguous and stops the fold"
 		},
@@ -3001,8 +3001,8 @@
 			"name": "M-COP-SINK-FORWARD-AS-SINK",
 			"type": "anyparse.check.common.design.CallbackOutParam",
 			"method": "bindsSink",
-			"find": "CallbackScan.declaresParam(site, value.name, seams)",
-			"replace": "false",
+			"find": "!handsOn(site, passed.value, judging.seams)",
+			"replace": "true",
 			"note": "a caller handing its own optional callback on counts as a sink, so the handed-on callback never follows the fold"
 		},
 		{
@@ -3028,6 +3028,128 @@
 			"find": "case Function([only], _, _): only.type;",
 			"replace": "case Function(params, _, _): params.length == 0 ? fn : params[0].type;",
 			"note": "a method reference for a callback of two parameters reads as an accumulating setter, which no lambda of one parameter abbreviates"
+		},
+		{
+			"name": "M-COP-FACTORY-UNREAD",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "factoryOf",
+			"force": "null",
+			"note": "no function is read as building options, so options one builds are a value the fold cannot read"
+		},
+		{
+			"name": "M-COP-FACTORY-UNEDITED",
+			"type": "anyparse.check.common.design.CallbackFold",
+			"method": "editsOf",
+			"find": "factoryEdits(everyPlan(plans).flatMap(p -> p.factories), edits, seams);",
+			"replace": "",
+			"note": "the function building the options keeps the folded field and its parameter, and its other callers their argument"
+		},
+		{
+			"name": "M-COP-FACTORY-UNHELD",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "holding",
+			"find": "for (tied in CallbackFactory.tiedTo(parsed, names, seams)) hold(tied);",
+			"replace": "",
+			"note": "the graph is not grown by the function building the options, so its callers or the function its value reaches are missing from it"
+		},
+		{
+			"name": "M-COP-FACTORY-OWN-UNBOUND",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "routeOf",
+			"find": "return Left(Bound);",
+			"replace": "return Left(Omitted);",
+			"note": "a field the factory fills with its own value counts as omitted, so a real sink folds away"
+		},
+		{
+			"name": "M-COP-FACTORY-IDLE-REFUSED",
+			"type": "anyparse.check.common.design.CallbackLambda",
+			"method": "isIdle",
+			"force": "false",
+			"note": "a caller of the factory handing it a lambda that does nothing keeps the fold from being written"
+		},
+		{
+			"name": "M-COP-FACTORY-EXPRESSION-RETURN",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "structuresOf",
+			"find": ", ShapeVocab.returnKinds(seams.shape)",
+			"replace": "",
+			"note": "a function whose body is one return expression is no factory"
+		},
+		{
+			"name": "M-COP-FACTORY-SHAPE-LOST",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "shapeOf",
+			"force": "''",
+			"note": "the reason no longer says what the options the fold cannot read are"
+		},
+		{
+			"name": "M-COP-FACTORY-USE-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "usedElsewhere",
+			"force": "false",
+			"note": "the parameter leaves a factory that also uses it for something else"
+		},
+		{
+			"name": "M-COP-FACTORY-TYPE-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "buildsOptions",
+			"force": "true",
+			"note": "a function returning a structure of another type counts as building the options"
+		},
+		{
+			"name": "M-COP-FACTORY-PARAM-UNTYPED",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "isCallback",
+			"force": "true",
+			"note": "a parameter whose written type is no function of one parameter is taken for a callback"
+		},
+		{
+			"name": "M-COP-FACTORY-MIXED-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackFactory",
+			"method": "routeOf",
+			"find": "if (filled.length != 1 || elements.length != factory.values.length)",
+			"replace": "if (filled.length != 1)",
+			"note": "a factory filling the field in some of its returns only folds, so a caller stores a value the callback never got"
+		},
+		{
+			"name": "M-COP-FACTORY-CENSUS-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "factoriesOf",
+			"find": "censusReason(route.factory.fn, census, judging.indexed)",
+			"replace": "null",
+			"note": "a factory named where its caller cannot be seen loses its parameter"
+		},
+		{
+			"name": "M-COP-FACTORY-USER-UNCHECKED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "userOf",
+			"find": "arg != null && !CallbackLambda.isIdle(arg, seams)",
+			"replace": "false",
+			"note": "a callback another caller of the factory hands it for other options is dropped"
+		},
+		{
+			"name": "M-COP-FACTORY-UNPROVED-USER-FOLDED",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "userOf",
+			"find": "handed.match(Unproved)",
+			"replace": "false",
+			"note": "a caller of the factory whose callback argument the call may bind elsewhere is read as handing none"
+		},
+		{
+			"name": "M-COP-FACTORY-ARGUMENT-BY-POSITION",
+			"type": "anyparse.check.common.design.CallbackArguments",
+			"method": "at",
+			"find": "(runs ?? []).map(run -> run.indexOf(param)).distinct()",
+			"replace": "[param < site.call.children.length - 1 ? param : -1]",
+			"note": "the argument at the parameter's position is taken for its own, though the call may skip an optional parameter"
+		},
+		{
+			"name": "M-COP-FACTORY-REGION-COUNTED",
+			"type": "anyparse.check.common.design.CallbackArguments",
+			"method": "at",
+			"find": "if (CondRegionScan.holdsConditionalRegion(site.call, _shape)) return Unproved;",
+			"replace": "",
+			"note": "a conditional region of an argument list counts as one argument"
 		},
 		{
 			"name": "M-NODE-KIND-LITERAL-COMPARE-BLIND",

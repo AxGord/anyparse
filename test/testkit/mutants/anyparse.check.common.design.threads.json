@@ -1,0 +1,31 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.design.threads. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.design.threads.ArgumentValues",
+			"member": "callOf",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "a1b329b553607334363e78fba7dfc315",
+			"reason": "callOf only remembers what readCall answers for an edge, and readCall is a pure reading of an unchanged graph: without the memo the same answer is read again, slower, never a different one"
+		},
+		{
+			"type": "anyparse.check.common.design.threads.ArgumentValues",
+			"member": "callOf",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "2b404eaed19aca5c7266f95f8a265e67",
+			"reason": "callOf only remembers what readCall answers for an edge, and readCall is a pure reading of an unchanged graph: without the memo the same answer is read again, slower, never a different one"
+		},
+		{
+			"type": "anyparse.check.common.design.threads.ArgumentValues",
+			"member": "callOf",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "2029a1dd857dcb552e1d05bcd3d34cf1",
+			"reason": "callOf only remembers what readCall answers for an edge, and readCall is a pure reading of an unchanged graph: without the memo the same answer is read again, slower, never a different one"
+		}
+	]
+}

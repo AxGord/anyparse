@@ -80,6 +80,11 @@ private typedef LambdaParts = { final param: String; final body: QueryNode; };
 		return declared;
 	}
 
+	/** Whether `node` is a lambda whose body holds nothing to run: calling it does nothing. */
+	public static function isIdle(node: QueryNode, seams: CallbackSeams): Bool {
+		return seams.lambdas.contains(node.kind) && node.children[node.children.length - 1].children.length == 0;
+	}
+
 	/** Whether `node` only wraps its one child: an expression body, a block or a statement of one. */
 	private static function wraps(node: QueryNode, seams: CallbackSeams): Bool {
 		return node.children.length == 1

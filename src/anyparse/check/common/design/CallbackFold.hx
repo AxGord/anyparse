@@ -1,6 +1,8 @@
 package anyparse.check.common.design;
 
 import anyparse.check.Check.CrossFileEdits;
+import anyparse.check.common.design.CallbackFactory.FactoryPlan;
+import anyparse.check.common.design.CallbackFactory.FactoryRoute;
 import anyparse.check.common.design.CallbackScan.Accumulation;
 import anyparse.check.common.design.CallbackScan.CallSite;
 import anyparse.check.common.design.CallbackScan.CallbackSeams;
@@ -16,6 +18,7 @@ import anyparse.query.CanonicalEdit;
 import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
 import anyparse.query.LexicalRegions.LexRegion;
+import anyparse.query.ShapeVocab;
 import anyparse.query.SourceText;
 import anyparse.query.TreePath;
 import anyparse.query.TypeSyntax;
@@ -26,13 +29,15 @@ using anyparse.util.Arrays;
 
 /**
  * A caller of the folded function: the setters it passes, or the forwarder it is when it hands its own callbacks on, and
- * the call its value leaves through when it is the body of a lambda that call returns the result of.
+ * the call its value leaves through when it is the body of a lambda that call returns the result of, and what the fold takes
+ * out of the factory building its options, per callback.
  */
 typedef CallerPlan = {
 	final site: CallSite;
 	final setters: Array<StoringSetter>;
 	final forward: Null<ForwardPlan>;
 	final carrier: Null<CallSite>;
+	final factories: Array<FactoryPlan>;
 };
 
 /** A caller that only hands its own callback parameters on to the folded function: itself, what it hands on, and its callers. */
@@ -82,6 +87,20 @@ typedef FoldRecord = {
 			case Left(why): Left(why);
 			case Right(record): editsOf(callee, returned, body, record, handoffs, plans, reserved, seams);
 		};
+	}
+
+	/** Every return of `body`'s own function, nested functions left out: a return statement, or a node of `kinds` when given. */
+	public static function returnsOf(body: QueryNode, seams: CallbackSeams, ?kinds: Array<String>): Array<QueryNode> {
+		final out: Array<QueryNode> = [];
+		final ends: Array<String> = kinds ?? ShapeVocab.returnStatementKinds(seams.shape);
+		function visit(node: QueryNode): Void {
+			if (ends.contains(node.kind))
+				out.push(node)
+			else if (!seams.nested.contains(node.kind))
+				for (child in node.children) visit(child);
+		}
+		visit(body);
+		return out;
 	}
 
 	/** What the record of the fold holds, or why the code or the grammar refuses it. */
@@ -156,6 +175,7 @@ typedef FoldRecord = {
 		final spelled: String = CallbackScan.textOf(callee.unit.source, returned);
 		final refused: Null<String> = plansEdits(plans, spelled, home, record, edits, reserved, seams);
 		if (refused != null) return Left(refused);
+		factoryEdits(everyPlan(plans).flatMap(p -> p.factories), edits, seams);
 		final files: Array<String> = [ for (file in edits.keys()) file ];
 		files.sort(Compare.compareString);
 		return Right(files.map(file -> sliceOf(file, edits)));
@@ -349,7 +369,7 @@ typedef FoldRecord = {
 		if (forward != null) for (h in forward.handed) gone.push({ element: h.element, holder: h.holder });
 		final holders: Array<QueryNode> = gone.map(g -> g.holder).distinct();
 		for (holder in holders) {
-			final elements: Array<QueryNode> = holder == site.call
+			final elements: Array<QueryNode> = holder.kind == seams.call
 				? holder.children.slice(1)
 				: holder.children.filter(c -> c.kind == seams.objectField);
 			final removed: Array<QueryNode> = [ for (g in gone) if (g.holder == holder) g.element ];
@@ -534,21 +554,6 @@ typedef FoldRecord = {
 			text: stripped.text
 		}]);
 		return seams.build.copied(text, new Span(0, text.length), Expression);
-	}
-
-	/** Every return of `body`'s own function, nested functions left out. */
-	private static function returnsOf(body: QueryNode, seams: CallbackSeams): Array<QueryNode> {
-		final out: Array<QueryNode> = [];
-		function visit(node: QueryNode): Void {
-			if (node.kind == seams.returnValue || node.kind == seams.returnNothing) {
-				out.push(node);
-				return;
-			}
-			if (node != body && seams.nested.contains(node.kind)) return;
-			for (child in node.children) visit(child);
-		}
-		visit(body);
-		return out;
 	}
 
 	/**
@@ -763,6 +768,33 @@ typedef FoldRecord = {
 			values.push({ name: field.name, value: value });
 		}
 		return values;
+	}
+
+	/**
+	 * Push the edits taking the callbacks of `plans` out of each factory once: the field of every value it returns, the parameter
+	 * filling it, and the argument at each call of it that builds options for no caller of the folded function.
+	 */
+	private static function factoryEdits(plans: Array<FactoryPlan>, edits: Map<String, Array<FixEdit>>, seams: CallbackSeams): Void {
+		final done: Array<String> = [];
+		for (plan in plans) {
+			final fn: Callee = plan.route.factory.fn;
+			if (done.contains(fn.id)) continue;
+			done.push(fn.id);
+			final own: Array<FactoryPlan> = plans.filter(p -> p.route.factory.fn.id == fn.id);
+			final routes: Array<FactoryRoute> = own.map(p -> p.route);
+			final source: String = fn.unit.source;
+			final into: Array<FixEdit> = editsIn(edits, fn.unit.file);
+			final removed: Array<QueryNode> = routes.flatMap(r -> r.elements).distinct();
+			for (value in plan.route.factory.values)
+				for (cut in cutsOf(source, value, value.children.filter(c -> c.kind == seams.objectField), removed, seams)) into.push(cut);
+			for (cut in cutsOf(source, fn.fn, CallbackScan.paramsOf(fn.fn, seams), routes.map(r -> r.param), seams)) into.push(cut);
+			for (user in plan.users) {
+				final site: CallSite = user.site;
+				final args: Array<QueryNode> = site.call.children.slice(1);
+				final gone: Array<QueryNode> = args.filter(a -> own.exists(p -> p.users.exists(u -> u.handed == a)));
+				for (cut in cutsOf(site.unit.source, site.call, args, gone, seams)) editsIn(edits, site.unit.file).push(cut);
+			}
+		}
 	}
 
 }

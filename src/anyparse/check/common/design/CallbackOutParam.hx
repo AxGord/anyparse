@@ -4,6 +4,10 @@ import anyparse.check.Check.CrossFileEdits;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.RiskyArm;
 import anyparse.check.Check.RiskyCrossFileEdit;
+import anyparse.check.common.design.CallbackArguments.ParameterArgument;
+import anyparse.check.common.design.CallbackFactory.FactoryPlan;
+import anyparse.check.common.design.CallbackFactory.FactoryRoute;
+import anyparse.check.common.design.CallbackFactory.FactoryUser;
 import anyparse.check.common.design.CallbackFold.CallerPlan;
 import anyparse.check.common.design.CallbackFold.ForwardPlan;
 import anyparse.check.common.design.CallbackScan.CallCensus;
@@ -42,6 +46,7 @@ private typedef Verdict = {
 /** What one run judges its callees with, and the verdicts it has reached. */
 private typedef Judging = {
 	final graph: CallGraph;
+	final bindings: CallbackArguments;
 	final inRun: Set<String>;
 	final indexed: Bool;
 	final symbols: () -> Null<SymbolIndex>;
@@ -83,7 +88,9 @@ private typedef Uses = {
  * its old result off the call. A caller that only hands its own callback parameter on whole to the function is a
  * forwarder, folded with it: it loses the parameter and returns the record, when that call is its one return, it
  * declares the function's return type in the module declaring the record, and its own callers admit the fold by
- * the same rules, at every level of the chain. A callback that hands its argument (each element of it, under a loop over
+ * the same rules, at every level of the chain. Options built by a factory (`CallbackFactory`) are read as the structure the
+ * factory returns: the fold takes the callback out of that structure, the factory's parameter
+ * and every call of it. A callback that hands its argument (each element of it, under a loop over
  * it) to a method of a local the caller declares before the call, or is a reference
  * to that method, is an accumulator: its field takes the type the function
  * declares for the callback's parameter, and the caller re-issues the same call on the field after the hoisted call —
@@ -126,6 +133,7 @@ private typedef Uses = {
 		final shape: CallbackSeams = seams;
 		final judging: Judging = {
 			graph: graph,
+			bindings: new CallbackArguments(graph, plugin),
 			inRun: inRun,
 			indexed: complete != null,
 			symbols: IndexScope.lazySymbolIndex(files, plugin),
@@ -137,7 +145,7 @@ private typedef Uses = {
 		final reported: Set<String> = new Set();
 		final out: Array<Violation> = [];
 		for (site in CallbackScan.candidatesIn(graph, files, seams)) {
-			final found: Array<StoringSetter> = CallbackScan.settersOf(site, graph, seams);
+			final found: Array<StoringSetter> = CallbackScan.settersOf(site, graph, judging.bindings, seams);
 			if (found.length == 0) continue;
 			final verdict: Verdict = verdictOf(site.callee, judging);
 			final kept: Array<StoringSetter> = found.filter(s -> !verdict.streaming.contains(s.slot.slot));
@@ -222,7 +230,7 @@ private typedef Uses = {
 		final setters: Map<QueryNode, Array<StoringSetter>> = [];
 		final slots: Array<CallbackSlot> = [];
 		for (site in census.sites) {
-			final found: Array<StoringSetter> = CallbackScan.settersOf(site, judging.graph, seams);
+			final found: Array<StoringSetter> = CallbackScan.settersOf(site, judging.graph, judging.bindings, seams);
 			setters[site.call] = found;
 			for (s in found) if (!slots.exists(o -> o.slot == s.slot.slot)) slots.push(s.slot);
 		}
@@ -232,7 +240,7 @@ private typedef Uses = {
 				if (!slots.concat(passed).exists(o -> o.slot == slot.slot)) passed.push(slot);
 		final bound: Array<String> = [
 			for (slot in slots.concat(passed))
-				if (census.sites.exists(site -> bindsSink(site, slot, setters[site.call] ?? [], seams))) slot.slot
+				if (census.sites.exists(site -> bindsSink(site, slot, setters[site.call] ?? [], judging))) slot.slot
 		];
 		final uses: Uses = usesIn(callee, slots.filter(s -> !bound.contains(s.slot)), passed.filter(s -> !bound.contains(s.slot)), judging);
 		final streaming: Array<String> = uses.streaming.concat(bound);
@@ -366,7 +374,7 @@ private typedef Uses = {
 			final handed: Array<Forwarded> = [];
 			for (slot in slots) {
 				final on: Null<Forwarded> = CallbackScan.forwardedOf(site, slot, seams);
-				final why: Null<String> = on == null ? argumentReason(site, slot, mine, label, seams) : null;
+				final why: Null<String> = on == null ? argumentReason(site, slot, mine, label, judging) : null;
 				if (why != null) return Left(why);
 				if (on != null) handed.push(on);
 			}
@@ -375,6 +383,10 @@ private typedef Uses = {
 				? null : CallbackScan.carrierOf(judging.graph, site, seams);
 			final hoist: Null<String> = mine.length == 0 ? null : hoistReason(carrier ?? site, mine, label, seams);
 			if (hoist != null) return Left(hoist);
+			final factories: Array<FactoryPlan> = switch factoriesOf(site, sites, slots, judging) {
+				case Left(why): return Left(why);
+				case Right(found): found;
+			};
 			final forward: Either<String, Null<ForwardPlan>> = handed.length == 0 ? Right(null) : forwardOf(site, handed, chain, judging);
 			switch forward {
 				case Left(why):
@@ -384,7 +396,8 @@ private typedef Uses = {
 						site: site,
 						setters: mine,
 						forward: up,
-						carrier: carrier
+						carrier: carrier,
+						factories: factories
 					});
 			}
 		}
@@ -419,7 +432,7 @@ private typedef Uses = {
 		final why: Null<String> = censusReason(fn, census, judging.indexed);
 		if (why != null) return Left('the caller $label forwards \'$name\', and $why');
 		final setters: Map<QueryNode, Array<StoringSetter>> = [
-			for (s in census.sites) s.call => CallbackScan.settersOf(s, judging.graph, seams)
+			for (s in census.sites) s.call => CallbackScan.settersOf(s, judging.graph, judging.bindings, seams)
 		];
 		return switch plansOf(fn, census.sites, setters, handed.map(h -> h.own), chain.concat([fn.id]), judging) {
 			case Left(refused): Left(refused);
@@ -429,17 +442,21 @@ private typedef Uses = {
 
 	/** Why what `site` passes for `slot` keeps the fold from being written: anything but a clean setter, or the callback omitted. */
 	private static function argumentReason(
-		site: CallSite, slot: CallbackSlot, mine: Array<StoringSetter>, label: String, seams: CallbackSeams
+		site: CallSite, slot: CallbackSlot, mine: Array<StoringSetter>, label: String, judging: Judging
 	): Null<String> {
-		final arg: Null<QueryNode> = CallbackScan.argumentOf(site.call, slot, seams);
-		if (arg == null) return null;
-		if (slot.field && arg.kind != seams.objectField) return 'the caller $label passes the options as a value';
-		final setter: Null<StoringSetter> = mine.find(s -> s.element == arg);
-		if (setter != null) return setterReason(site, setter, label, seams);
-		final value: Null<QueryNode> = slot.field ? arg.children[0] : arg;
-		return value != null && value.kind == seams.ident && CallbackScan.declaresParam(site, value.name, seams)
-			? 'the caller $label forwards \'${slot.slot}\''
-			: 'the caller $label passes \'${slot.slot}\' as something other than a setter of a local';
+		final seams: CallbackSeams = judging.seams;
+		final other: String = 'the caller $label passes \'${slot.slot}\' as something other than a setter of a local';
+		return switch CallbackFactory.passingOf(site, slot, judging.graph, judging.bindings, seams) {
+			case Omitted: null;
+			case Bound: other;
+			case Opaque(shape):
+				final place: String = CallbackScan.placeOf(judging.graph, site.unit.file, site.call.span);
+				'the caller $label passes the options at $place as $shape';
+			case Given(passed):
+				final setter: Null<StoringSetter> = mine.find(s -> s.element == passed.element);
+				final foreign: String = handsOn(site, passed.value, seams) ? 'the caller $label forwards \'${slot.slot}\'' : other;
+				setter == null ? foreign : setterReason(site, setter, label, seams);
+		};
 	}
 
 	/** Why the call of `site` cannot be hoisted into a local the setters' reads see, or null. */
@@ -503,11 +520,79 @@ private typedef Uses = {
 	 * Whether `site` binds `slot` to a real sink: it passes a value that is none of its setters (`found`) and no callback
 	 * parameter of its own handed on, so the callee's call of it does more than hand a result back to a local.
 	 */
-	private static function bindsSink(site: CallSite, slot: CallbackSlot, found: Array<StoringSetter>, seams: CallbackSeams): Bool {
-		final arg: Null<QueryNode> = CallbackScan.argumentOf(site.call, slot, seams);
-		if (arg == null || (slot.field && arg.kind != seams.objectField) || found.exists(s -> s.element == arg)) return false;
-		final value: Null<QueryNode> = slot.field ? arg.children[0] : arg;
-		return value != null && !(value.kind == seams.ident && CallbackScan.declaresParam(site, value.name, seams));
+	private static function bindsSink(site: CallSite, slot: CallbackSlot, found: Array<StoringSetter>, judging: Judging): Bool {
+		return switch CallbackFactory.passingOf(site, slot, judging.graph, judging.bindings, judging.seams) {
+			case Omitted, Opaque(_): false;
+			case Bound: true;
+			case Given(passed):
+				!found.exists(s -> s.element == passed.element) && !handsOn(site, passed.value, judging.seams);
+		};
+	}
+
+	/** Whether `value`, passed at `site`, is a parameter of a function holding the call. */
+	private static function handsOn(site: CallSite, value: QueryNode, seams: CallbackSeams): Bool {
+		return value.kind == seams.ident && CallbackScan.declaresParam(site, value.name, seams);
+	}
+
+	/**
+	 * What the fold of `slots` takes out of the factories building the options `site`'s call passes, `sites` being every call of
+	 * the folded function; or why a factory keeps it from being written: its own callers are not all known, or one that builds
+	 * options for none of `sites` hands it a callback that does something.
+	 */
+	private static function factoriesOf(
+		site: CallSite, sites: Array<CallSite>, slots: Array<CallbackSlot>, judging: Judging
+	): Either<String, Array<FactoryPlan>> {
+		final seams: CallbackSeams = judging.seams;
+		final graph: CallGraph = judging.graph;
+		final plans: Array<FactoryPlan> = [];
+		for (slot in slots) switch CallbackFactory.routeOf(site, slot, graph, seams) {
+			case Left(_):
+			case Right(route):
+				final label: String = CallbackFactory.labelOf(route.factory);
+				final census: CallCensus = CallbackScan.censusOf(graph, route.factory.fn, seams);
+				final why: Null<String> = censusReason(route.factory.fn, census, judging.indexed);
+				if (why != null) return Left('\'$label\' builds the options of the caller ${CallbackScan.callerOf(site, seams)}, and $why');
+				final users: Array<FactoryUser> = [];
+				final others: Array<CallSite> = census.sites.filter(u -> !sites.exists(o -> o.call.children[slot.index + 1] == u.call));
+				for (other in others) switch userOf(other, route, label, sites, judging) {
+					case Left(refused):
+						return Left(refused);
+					case Right(found):
+						users.push(found);
+				}
+				plans.push({ route: route, users: users });
+		}
+		return Right(plans);
+	}
+
+	/**
+	 * What the fold takes out of the call `user` of the factory of `route`, which builds options for none of `sites`; or why that call
+	 * keeps the parameter in place.
+	 */
+	private static function userOf(
+		user: CallSite, route: FactoryRoute, factory: String, sites: Array<CallSite>, judging: Judging
+	): Either<String, FactoryUser> {
+		final seams: CallbackSeams = judging.seams;
+		final label: String = CallbackScan.callerOf(user, seams);
+		final param: Null<String> = route.param.name;
+		final handed: ParameterArgument = judging.bindings.at(user, route.index);
+		final arg: Null<QueryNode> = switch handed {
+			case Filled(argument): argument;
+			case Unfilled, Unproved: null;
+		};
+		final reason: Null<String> = if (!judging.inRun.has(user.unit.file))
+			'the caller $label of \'$factory\' in ${ModuleScan.classpathPath(user.unit.tree, user.unit.file)} is outside the lint run'
+		else if (handed.match(Unproved))
+			'the caller $label calls \'$factory\', and which argument fills \'$param\' there is not known'
+		else if (arg != null && !CallbackLambda.isIdle(arg, seams))
+			'the caller $label hands \'$param\' to \'$factory\' for options no call of the function takes there'
+		else if (sites.exists(s ->
+			s.unit.file == user.unit.file && TreePath.covers((CallbackScan.carrierOf(judging.graph, s, seams) ?? s).call, user.call.span)
+		))
+			'the caller $label calls \'$factory\' inside a call the fold rewrites'
+		else
+			null;
+		return reason == null ? Right({ site: user, handed: arg }) : Left(reason);
 	}
 
 }

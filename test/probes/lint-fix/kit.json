@@ -4641,6 +4641,50 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "callback-out-param-factory-options",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"callback-out-param",
+				"--all",
+				"--no-oracle"
+			],
+			"note": "Lib.run(Made.make(3, n -> seen = n)): the callback is read through the function building the options, so Lib.run is reported with no report-only reason",
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"pkg.Main",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"files": {
+				"apq.json": "{\"resolutionRoots\":[\"src\"]}\n",
+				"src/pkg/Lib.hx": "package pkg;\n\ntypedef Job = {\n\tfinal id:Int;\n\tfinal print:String->Void;\n\t@:optional\n\tfinal counted:Null<Int->Void>;\n}\n\nclass Lib {\n\tpublic static function run(job:Job):Int {\n\t\tjob.print(\"started\");\n\t\tif (job.counted != null) job.counted(job.id * 2);\n\t\treturn job.id;\n\t}\n}\n",
+				"src/pkg/Made.hx": "package pkg;\n\nimport pkg.Lib.Job;\n\nclass Made {\n\tpublic static function make(id:Int, whole:Int->Void):Job {\n\t\treturn {id: id, print: s -> trace(s), counted: whole};\n\t}\n}\n",
+				"src/pkg/Main.hx": "package pkg;\n\nclass Main {\n\tpublic static function main():Void {\n\t\tvar seen:Null<Int> = null;\n\t\tfinal status:Int = Lib.run(Made.make(3, n -> seen = n));\n\t\ttrace(status, seen);\n\t\tfinal job = Made.make(4, _ -> {});\n\t\ttrace(job.id);\n\t}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "c40fe874f42efd65",
+				"err": "c8950c44edaeb05b",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
 		}
 	]
 }

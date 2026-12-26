@@ -25,6 +25,14 @@ using StringTools;
  */
 typedef AffixTest = { final param: Int; final suffix: Bool; final text: String; }
 
+/** A call as `ArgumentValues.readCall` reads it: its arguments, the callee's parameters, and every way the one binds the other. */
+private typedef BoundCall = {
+	final args: Array<QueryNode>;
+	final params: Array<QueryNode>;
+	final calleeFile: String;
+	final runs: Array<Array<Int>>;
+}
+
 /** One call `ArgumentValues.bind` reads: its edge, arguments, the callee's parameters, and what the caller knows. */
 private typedef CallBinding = {
 	final edge: CallEdge;
@@ -95,8 +103,8 @@ private typedef CallBinding = {
 	/** Each edge `bind` was asked of -> the valuation it hands under each caller valuation asked. */
 	private final _bound: IdentityMap<CallEdge, Map<String, String>> = new IdentityMap();
 
-	/** Each edge bound -> the ways it binds its arguments (`bindings`), boxed: its arguments are typed once, whatever the valuation. */
-	private final _runs: IdentityMap<CallEdge, { final runs: Null<Array<Array<Int>>>; }> = new IdentityMap();
+	/** Each edge bound -> its call as read (`readCall`), boxed: its arguments are typed once, whatever the valuation. */
+	private final _calls: IdentityMap<CallEdge, { final read: Null<BoundCall>; }> = new IdentityMap();
 
 	private final _graph: CallGraph;
 	private final _trees: FunctionTrees;
@@ -203,31 +211,59 @@ private typedef CallBinding = {
 			: { param: at, suffix: method == affix.suffix, text: text };
 	}
 
+	/**
+	 * Every way the call of `edge` may bind its arguments (`ArgumentSlots`): per run, the parameter each argument binds, in
+	 * argument order. Empty where none compiles, and null where which parameter an argument fills is not known: a static
+	 * extension's call, one that may select a signature overload, one with too many ways.
+	 */
+	public function runsOf(edge: CallEdge): Null<Array<Array<Int>>> {
+		return callOf(edge)?.runs;
+	}
+
 	/** `bind` of `edge` under `valuation`, `names` the callee's tracked parameters (never empty): what it reads anew. */
 	private function bindOnce(edge: CallEdge, valuation: String, names: Array<String>): String {
-		final unknownValuation: String = unknown(edge.to);
-		if ((edge.kind != Call && edge.kind != Virtual && edge.kind != New) || edge.spliced != null) return unknownValuation;
-		final args: Null<Array<QueryNode>> = argumentsAt(edge);
-		final callee: Null<QueryNode> = _trees.ofId(edge.to);
-		if (args == null || callee == null) return unknownValuation;
-		final params: Array<QueryNode> = [ for (c in callee.children) if ((_shape.paramKinds ?? []).contains(c.kind)) c ];
-		final calleeFile: String = _graph.node(edge.to)?.file ?? '';
-		final known: Null<{ final runs: Null<Array<Array<Int>>>; }> = _runs.get(edge);
-		final runs: Null<Array<Array<Int>>> = known != null ? known.runs : bindings(edge, args, callee, params, calleeFile);
-		if (known == null) _runs.set(edge, { runs: runs });
-		if (runs == null || runs.length == 0) return unknownValuation;
-		final callerNames: Array<String> = tracked(edge.from);
+		final read: Null<BoundCall> = callOf(edge);
+		if (read == null) return unknown(edge.to);
+		final bound: BoundCall = read;
 		final tested: Array<String> = stringTested(edge.to);
-		final passed: Array<QueryNode> = args;
 		final call: CallBinding = {
 			edge: edge,
+			args: bound.args,
+			params: bound.params,
+			calleeFile: bound.calleeFile,
+			callerNames: tracked(edge.from),
+			valuation: valuation
+		};
+		return names.map(name -> valueOver(bound.runs, bound.params.findIndex(p -> p.name == name), call, tested.contains(name))).join('');
+	}
+
+	/** `readCall` of `edge`, read once. */
+	private function callOf(edge: CallEdge): Null<BoundCall> {
+		final known: Null<{ final read: Null<BoundCall>; }> = _calls.get(edge);
+		if (known != null) return known.read;
+		final read: Null<BoundCall> = readCall(edge);
+		_calls.set(edge, { read: read });
+		return read;
+	}
+
+	/** The call or construction of `edge` with the ways it binds its arguments; null where they are not known (`runsOf`). */
+	private function readCall(edge: CallEdge): Null<BoundCall> {
+		if ((edge.kind != Call && edge.kind != Virtual && edge.kind != New) || edge.spliced != null) return null;
+		final args: Null<Array<QueryNode>> = argumentsAt(edge);
+		final callee: Null<QueryNode> = _trees.ofId(edge.to);
+		if (args == null || callee == null) return null;
+		final passed: Array<QueryNode> = args;
+		final params: Array<QueryNode> = [ for (c in callee.children) if ((_shape.paramKinds ?? []).contains(c.kind)) c ];
+		final calleeFile: String = _graph.node(edge.to)?.file ?? '';
+		final runs: Null<Array<Array<Int>>> = bindings(edge, passed, callee, params, calleeFile);
+		if (runs == null) return null;
+		final ways: Array<Array<Int>> = runs;
+		return {
 			args: passed,
 			params: params,
 			calleeFile: calleeFile,
-			callerNames: callerNames,
-			valuation: valuation
+			runs: ways
 		};
-		return names.map(name -> valueOver(runs, params.findIndex(p -> p.name == name), call, tested.contains(name))).join('');
 	}
 
 	/**

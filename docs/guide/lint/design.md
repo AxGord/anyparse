@@ -95,6 +95,17 @@ every level of the chain. A forwarder must have a block body with that call as i
 return type, and sit in the module declaring the record. A callback the fold leaves alone — one the forwarder keeps for
 itself, or one the function stores — stays a parameter, and a caller's setter for it stays at the call.
 
+A caller may pass options another function builds: `Lib.run(make(3, n -> seen = n))`, where every return of `make` is a
+structure value of the options type it declares and the field holds a parameter of `make`, written as a function of one
+parameter and used for nothing else. The fold then takes the field out of each returned structure, the parameter out of
+`make`, and its argument out of every call of `make`; the caller reads the record as any other. `make` must be static or
+private with every caller known and in the lint run, and a call of it that builds options for anything else may hand it only
+a lambda that does nothing (`_ -> {}`) or omit the callback. Which argument of a call fills the parameter must be known: a
+call that may skip an optional parameter before it, a static extension's call, and one with a conditional region among its
+arguments keep the function as written. A field `make` fills with a value of its own is a real sink. Options that are any
+other value (a local, a parameter, a conditional) keep the function as written too, and the reason names the call and what
+it passes.
+
 A forwarder that does more with the call than return it, but returns a record of its own — a typedef of a structure type
 declared in its module, returned at every exit as a structure value after the call, in the call's block — extends that
 record instead: the callback it hands on becomes a field of the typedef (stated the way its fields are) and of every value

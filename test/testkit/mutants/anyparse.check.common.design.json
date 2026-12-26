@@ -306,6 +306,14 @@
 			"site": "Or:0",
 			"hash": "4b82a51871668e3c57734657bcbde52b",
 			"reason": "the guard only spares the proof for a type that is neither the array nor its view: flagType and widenedHeads each find no head on such a type and report nothing"
+		},
+		{
+			"type": "anyparse.check.common.design.CallbackScan",
+			"member": "useIn",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "30dfdb2b5e9230104b6464efea1448d7",
+			"reason": "a positional callback parameter is written with a function type, which names no structure typedef, so fieldOf answers null for it as the untaken branch does; only a parameter typed by a structure would differ, and that one cannot be called"
 		}
 	]
 }

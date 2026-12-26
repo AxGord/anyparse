@@ -57,7 +57,6 @@ typedef CallbackSeams = {
 	final equality: Array<String>;
 	final nullLiteral: Null<String>;
 	final returnValue: Null<String>;
-	final returnNothing: Null<String>;
 	final voidName: Null<String>;
 	final containers: Array<String>;
 	final alias: Null<String>;
@@ -159,6 +158,23 @@ typedef Forwarded = {
 	final own: CallbackSlot;
 };
 
+/** A callback a call passes: the argument or structure field carrying it, the call or structure holding that, and its value. */
+typedef PassedCallback = { final element: QueryNode; final holder: QueryNode; final value: QueryNode; };
+
+/** What a call passes for one callback of the function it names. */
+enum CallbackPassing {
+
+	Omitted;
+	Given(passed: PassedCallback);
+
+	/** The function building the options fills the field with a value of its own, which no caller sets. */
+	Bound;
+
+	/** The options are a value whose fields are not known; `shape` says what they are, for a reason. */
+	Opaque(shape: String);
+
+}
+
 /** How the callee uses one callback. */
 enum CallbackUse {
 
@@ -213,7 +229,10 @@ enum CallbackUse {
 		return names;
 	}
 
-	/** The calls in `files` that pass a storing setter, each with the project function the graph resolves it to. */
+	/**
+	 * The calls in `files` the graph resolves to one project function each, with that function: any may pass a storing setter,
+	 * itself or through the function building its options.
+	 */
 	public static function candidatesIn(
 		graph: CallGraph, files: Array<{ file: String, source: String }>, seams: CallbackSeams
 	): Array<CallSite> {
@@ -223,7 +242,6 @@ enum CallbackUse {
 			if (held == null) continue;
 			final unit: ParsedUnit = held;
 			walk(unit.tree, node -> {
-				if (node.kind != seams.call || !passesSetter(node, unit.tree, seams)) return;
 				final resolved: Null<Callee> = calleeOf(graph, unit, node, seams);
 				if (resolved == null) return;
 				final callee: Callee = resolved;
@@ -272,25 +290,23 @@ enum CallbackUse {
 	}
 
 	/**
-	 * The setters `site`'s call passes, as arguments or as fields of a structure argument. A method reference of a local is
-	 * one only for a callback the function declares with a function type: a field of a local passed as data is no setter.
+	 * The setters `site`'s call passes, as arguments or as fields of a structure argument, written there or built by a function
+	 * the argument calls. A method reference of a local is one only for a callback the function declares with a function type: a
+	 * field of a local passed as data is no setter.
 	 */
-	public static function settersOf(site: CallSite, graph: CallGraph, seams: CallbackSeams): Array<StoringSetter> {
+	public static function settersOf(
+		site: CallSite, graph: CallGraph, bindings: CallbackArguments, seams: CallbackSeams
+	): Array<StoringSetter> {
 		final out: Array<StoringSetter> = [];
 		final params: Array<QueryNode> = paramsOf(site.callee.fn, seams);
 		for (i => arg in site.call.children.slice(1)) {
+			final slots: Array<CallbackSlot> = CallbackFactory.fieldsOf(site.unit, arg, graph, seams).map(key -> slotOf(key, i, true));
 			final name: Null<String> = params[i]?.name;
-			if (arg.kind == seams.objectLiteral) {
-				for (field in arg.children) {
-					final key: Null<String> = field.name;
-					final value: Null<QueryNode> = field.children[0];
-					if (field.kind != seams.objectField || key == null || value == null) continue;
-					final slot: CallbackSlot = slotOf(key, i, true);
-					if (handsSetter(value, site, slot, graph, seams)) addSetter(out, slot, field, arg, value, site, seams);
-				}
-			} else if (name != null) {
-				final slot: CallbackSlot = slotOf(name, i, false);
-				if (handsSetter(arg, site, slot, graph, seams)) addSetter(out, slot, arg, site.call, arg, site, seams);
+			if (name != null) slots.push(slotOf(name, i, false));
+			for (slot in slots) switch CallbackFactory.passingOf(site, slot, graph, bindings, seams) {
+				case Given(passed) if (handsSetter(passed.value, site, slot, graph, seams)):
+					addSetter(out, slot, passed.element, passed.holder, passed.value, site, seams);
+				case _:
 			}
 		}
 		return out;
@@ -493,7 +509,6 @@ enum CallbackUse {
 			equality: kindsOf(shape.equalityKinds),
 			nullLiteral: shape.nullLiteralKind,
 			returnValue: shape.returnStatementKind,
-			returnNothing: shape.voidReturnKind,
 			voidName: shape.voidTypeName,
 			containers: kindsOf(shape.visibilityContainerKinds),
 			alias: shape.typeAliasDeclKind,
@@ -518,16 +533,24 @@ enum CallbackUse {
 	/**
 	 * The files of `project` naming `names`, `names` grown by every forwarding chain through them: a function that hands one of
 	 * its parameters on whole to a call, when it or the call is named in `names`, adds both names and the fields handed on, so
-	 * the callers of a forwarder and the function it forwards to are held too.
+	 * the callers of a forwarder and the function it forwards to are held too; and so does a function that builds an options
+	 * structure around a callback parameter of its own, with the function its value is passed to.
 	 */
 	public static function holding(
 		project: Array<SourceEntry>, names: Set<String>, plugin: GrammarPlugin, seams: CallbackSeams
 	): Array<SourceEntry> {
 		var held: Array<SourceEntry> = naming(project, names, plugin);
 		var grew: Bool = true;
+		function hold(name: String): Void {
+			if (name == '' || names.has(name)) return;
+			names.add(name);
+			grew = true;
+		}
 		while (grew) {
 			grew = false;
-			for (item in CheckScan.parseAll(plugin, held)) walk(item.tree, node -> {
+			final parsed: Array<ParsedUnit> = CheckScan.parseAll(plugin, held);
+			for (tied in CallbackFactory.tiedTo(parsed, names, seams)) hold(tied);
+			for (item in parsed) walk(item.tree, node -> {
 				final fnName: String = node.name ?? '';
 				if (!seams.functions.contains(node.kind) || fnName == '') return;
 				final params: Array<String> = [ for (p in paramsOf(node, seams)) if (p.name != null) p.name ?? '' ];
@@ -535,10 +558,7 @@ enum CallbackUse {
 					final head: String = (inner.kind == seams.call ? inner.children[0]?.name : null) ?? '';
 					final keys: Array<String> = head == '' ? [] : forwardedKeys(inner, params, seams);
 					if (keys.length == 0 || !(names.has(fnName) || names.has(head))) return;
-					for (name in [fnName, head].concat(keys.filter(k -> k != ''))) if (!names.has(name)) {
-						names.add(name);
-						grew = true;
-					}
+					for (name in [fnName, head].concat(keys)) hold(name);
 				});
 			});
 			if (grew) held = naming(project, names, plugin);
@@ -592,6 +612,53 @@ enum CallbackUse {
 		return switch fn?.shape {
 			case Function([only], _, _): only.type;
 			case _: null;
+		};
+	}
+
+	/** The project function the graph resolves `call` to, when it is a call resolving to exactly one with a body. */
+	public static function calleeOf(graph: CallGraph, unit: ParsedUnit, call: QueryNode, seams: CallbackSeams): Null<Callee> {
+		// an expression starting with a call shares its start, and the graph would answer for that call
+		final head: Null<QueryNode> = call.kind == seams.call ? call.children[0] : null;
+		final targets: Array<String> = head == null ? [] : graph.callTargetsAt(unit.file, spanOf(call), spanOf(head));
+		return targets.length == 1 ? calleeById(graph, targets[0], seams) : null;
+	}
+
+	/** `<file>:<line>` of `at`, for a reason. */
+	public static function placeOf(graph: CallGraph, file: String, at: Null<Span>): String {
+		final source: String = graph.sourceOf(file) ?? '';
+		final named: String = ModuleScan.classpathPath(graph.treeOf(file), file);
+		return at == null ? named : '$named:${source.lineOf(at.from)}';
+	}
+
+	/**
+	 * The field `field` of the structure typedef `type`, written in `unit`, names, when the project declares exactly one so named.
+	 */
+	public static function fieldOf(
+		type: Null<QueryNode>, field: String, unit: ParsedUnit, graph: CallGraph, seams: CallbackSeams
+	): Null<DeclaredCallback> {
+		final typeName: Null<String> = type?.name;
+		final index: Null<SymbolIndex> = graph.index;
+		if (type == null || typeName == null || index == null) return null;
+		// the graph holds only the files naming the run's callees, so the declaration the written type binds is the index's answer
+		final denoted: Array<ResolvedType> = index.refs.mayDenote(typeName, index.fileInfo(unit.file), spanOf(type).from);
+		// a run scope may hold one file as a project and a library file at once: one declaring file is one declaration
+		final files: Array<String> = [];
+		for (d in denoted) files.pushUnique(d.file.file);
+		final declaring: Null<ParsedUnit> = files.length == 1 ? unitOf(graph, files[0]) : null;
+		if (declaring == null) return null;
+		final held: ParsedUnit = declaring;
+		final declared: Null<QueryNode> = held.tree.children.find(top -> top.name == SourceText.lastSegment(typeName));
+		final anon: Null<QueryNode> = declared?.children.find(c -> c.kind == seams.anon);
+		final member: Null<QueryNode> = anon?.children.find(c -> seams.fields.contains(c.kind) && c.name == field);
+		if (anon == null || member == null) return null;
+		final structure: QueryNode = anon;
+		final declaration: QueryNode = member;
+		// a field in the long form (`final f:T;`) holds its type on its binder, one in the short form (`f:T`) on itself
+		return {
+			unit: held,
+			anon: structure,
+			field: declaration,
+			type: declaration.type ?? declaration.children[0]?.type
 		};
 	}
 
@@ -718,13 +785,6 @@ enum CallbackUse {
 		));
 	}
 
-	/** The project function the graph resolves `call` to, when it resolves to exactly one with a body. */
-	private static function calleeOf(graph: CallGraph, unit: ParsedUnit, call: QueryNode, seams: CallbackSeams): Null<Callee> {
-		final head: Null<QueryNode> = call.children[0];
-		final targets: Array<String> = head == null ? [] : graph.callTargetsAt(unit.file, spanOf(call), spanOf(head));
-		return targets.length == 1 ? calleeById(graph, targets[0], seams) : null;
-	}
-
 	/** The callee the graph node `id` stands for, when it is one declaration with a body in a type of the project. */
 	private static function calleeById(graph: CallGraph, id: String, seams: CallbackSeams): Null<Callee> {
 		final node: Null<FnNode> = graph.node(id);
@@ -765,49 +825,8 @@ enum CallbackUse {
 		return parent != null && parent.kind == seams.call && parent.children[0] == head ? parent : null;
 	}
 
-	/** `<file>:<line>` of `at`, for a reason. */
-	private static function placeOf(graph: CallGraph, file: String, at: Null<Span>): String {
-		final source: String = graph.sourceOf(file) ?? '';
-		final named: String = ModuleScan.classpathPath(graph.treeOf(file), file);
-		return at == null ? named : '$named:${source.lineOf(at.from)}';
-	}
-
 	private static function slotOf(slot: String, index: Int, field: Bool): CallbackSlot {
 		return { slot: slot, index: index, field: field };
-	}
-
-	/** The typedef field `field` of the structure typedef `typeName`, when the project declares exactly one typedef so named. */
-	private static function fieldOf(
-		param: QueryNode, field: String, callee: Callee, graph: CallGraph, seams: CallbackSeams
-	): Null<DeclaredCallback> {
-		final typeName: Null<String> = param.type?.name;
-		final index: Null<SymbolIndex> = graph.index;
-		if (typeName == null || index == null) return null;
-		// the graph holds only the files naming the run's callees, so the declaration the parameter's type binds is the index's answer
-		final denoted: Array<ResolvedType> = index.refs.mayDenote(typeName, index.fileInfo(callee.unit.file), spanOf(param).from);
-		// a run scope may hold one file as a project and a library file at once: one declaring file is one declaration
-		final files: Array<String> = [];
-		for (d in denoted) files.pushUnique(d.file.file);
-		final unit: Null<ParsedUnit> = files.length == 1 ? unitOf(graph, files[0]) : null;
-		if (unit == null) return null;
-		final held: ParsedUnit = unit;
-		final declared: Array<QueryNode> = held.tree.children.filter(top ->
-			top.kind == seams.alias && top.name == SourceText.lastSegment(typeName)
-		);
-		final anon: Null<QueryNode> = declared.length == 1 && declared[0].children.length == 1 ? declared[0].children[0] : null;
-		final member: Null<QueryNode> = anon != null && anon.kind == seams.anon
-			? anon.children.find(c -> seams.fields.contains(c.kind) && c.name == field)
-			: null;
-		if (anon == null || member == null) return null;
-		final structure: QueryNode = anon;
-		final declaration: QueryNode = member;
-		// a field in the long form (`final f:T;`) holds its type on its binder, one in the short form (`f:T`) on itself
-		return {
-			unit: held,
-			anon: structure,
-			field: declaration,
-			type: declaration.type ?? declaration.children[0]?.type
-		};
 	}
 
 	/**
@@ -842,7 +861,7 @@ enum CallbackUse {
 		final paramName: Null<String> = param?.name;
 		final body: Null<QueryNode> = bodyOf(callee.fn, seams);
 		if (param == null || paramName == null || body == null) return Refused('it has no parameter for \'${slot.slot}\' or no block body');
-		final declared: Null<DeclaredCallback> = slot.field ? fieldOf(param, slot.slot, callee, graph, seams) : null;
+		final declared: Null<DeclaredCallback> = slot.field ? fieldOf(param.type, slot.slot, callee.unit, graph, seams) : null;
 		if (slot.field && declared == null)
 			return Refused('the type of its parameter \'$paramName\' declares no field \'${slot.slot}\' the run can see');
 		final tree: QueryNode = callee.unit.tree;
@@ -1004,7 +1023,7 @@ enum CallbackUse {
 			? null : paramsOf(site.callee.fn, seams)[slot.index];
 		if (param == null) return false;
 		if (!slot.field) return handedTypeOf(site.callee.unit.source, param.type, seams) != null;
-		final declared: Null<DeclaredCallback> = fieldOf(param, slot.slot, site.callee, graph, seams);
+		final declared: Null<DeclaredCallback> = fieldOf(param.type, slot.slot, site.callee.unit, graph, seams);
 		return declared != null && handedTypeOf(declared.unit.source, declared.type, seams) != null;
 	}
 
