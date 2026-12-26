@@ -24,6 +24,23 @@ typedef BranchReport = {
 
 }
 
+/** What the branches of a run need of a lease beside their threads, each answered for a branch's rows. */
+typedef BranchNeeds = {
+
+	/** The cpus each process of a light branch runs on (`Ask.cores`); one without it. */
+	final ?cores: Array<String> -> Int;
+
+	/**
+	 * The MiB a branch holds at its peak, a light one as a whole (`Ask.memory`)
+	 * and a heavy one per process (`heavyWithin`); null for one nothing bounds.
+	 */
+	final ?memory: Array<String> -> Null<Int>;
+
+	/** The most threads a heavy branch asks for, whatever its part of the budget; `Lease.FAN_OUT_KNEE` without it. */
+	final ?knee: Array<String> -> Int;
+
+}
+
 /**
  * The steps of a tool's run split into branches that run at once, each a process of the tool: a branch records its steps
  * in a `Summary` of its own and leaves them, with any counts it read, as a report file (`leave`); `run` starts every
@@ -193,29 +210,29 @@ typedef BranchReport = {
 	/**
 	 * `command` of each of `branches` as `mode` runs it. Under `Own` each branch takes a lease of its own: the threads
 	 * `demand` names for its rows (none at 0), and the one branch it answers null for, the heavy one, from `Lease.HEAVY_MIN`
-	 * up to its part of the budget at most `Lease.FAN_OUT_KNEE` (`heavyShare`): the light ones end long before it, so what they
-	 * hold when it starts is no size for its whole run. The light ones queue a priority step ahead of the
+	 * up to its part of the budget at most its knee (`BranchNeeds.knee`, `heavyShare`): the light ones end long before it, so what
+	 * they hold when it starts is no size for its whole run. The light ones queue a priority step ahead of the
 	 * heavy one (`Lease.ahead`): on a busy pool the heavy one waits for its whole share with every free thread closed
-	 * behind it, and its own siblings must not wait behind it. A branch's threads go back to the pool as it ends. `cores` names
-	 * the cpus each process of a light branch runs on (`Ask.cores`, one without it), and `memory` the MiB a branch holds at its
-	 * peak: a light one as a whole (`Ask.memory`), a heavy one per process (`heavyWithin`). Under
+	 * behind it, and its own siblings must not wait behind it. A branch's threads go back to the pool as it ends. Under
 	 * `Held` and `Unpooled` the command is as it was: the caller splits a held lease with
 	 * `share` and `light`.
 	 */
 	public static function leased(
 		mode: LeaseMode, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>, command: Array<String> -> Command,
-		label: String, ?history: LeaseHistory, ?cores: Array<String> -> Int, ?memory: Array<String> -> Null<Int>
+		label: String, ?history: LeaseHistory, ?needs: BranchNeeds
 	): Array<String> -> Command {
 		return switch mode {
 			case Own(_, budget):
-				final coresOf: Array<String> -> Int = cores ?? (_ -> 1);
-				final memoryOf: Array<String> -> Null<Int> = memory ?? (_ -> null);
-				final rest: Int = heavyShare(budget, branches, demand);
+				final coresOf: Array<String> -> Int = needs?.cores ?? (_ -> 1);
+				final memoryOf: Array<String> -> Null<Int> = needs?.memory ?? (_ -> null);
+				final kneeOf: Array<String> -> Int = needs?.knee ?? (_ -> Lease.FAN_OUT_KNEE);
 				final ahead: Int = Lease.ahead();
 				rows -> {
 					final threads: Null<Int> = demand(rows);
 					final ask: Null<Ask> = if (threads == null)
-						heavyWithin(rest, budget, memoryOf(rows), history, timingKey(label, rows))
+						heavyWithin(
+							heavyShare(budget, branches, demand, kneeOf(rows)), budget, memoryOf(rows), history, timingKey(label, rows)
+						)
 					else if (threads > 0)
 						{
 							min: threads,
@@ -292,13 +309,13 @@ typedef BranchReport = {
 	}
 
 	/**
-	 * The most threads each heavy branch of `branches` (those `demand` answers null for) asks an own lease of `budget`: its
-	 * part of the whole budget, at least one and at most `Lease.FAN_OUT_KNEE`. The light branches' threads are not taken
+	 * The most threads a heavy branch of `branches` (those `demand` answers null for) asks an own lease of `budget`: its
+	 * part of the whole budget, at least one and at most its `knee`. The light branches' threads are not taken
 	 * off it: they end long before the heavy one, whose share would otherwise be sized by a moment of its run.
 	 */
-	public static function heavyShare(budget: Int, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>): Int {
+	public static function heavyShare(budget: Int, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>, knee: Int): Int {
 		final heavy: Int = branches.count(rows -> demand(rows) == null);
-		return Std.int(Math.min(Lease.FAN_OUT_KNEE, Math.max(1, Math.floor(budget / Math.max(1, heavy)))));
+		return Std.int(Math.min(knee, Math.max(1, Math.floor(budget / Math.max(1, heavy)))));
 	}
 
 	/**

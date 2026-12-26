@@ -30,13 +30,13 @@ import devkit.LeaseHistory;
 
 	/**
 	 * `command` of each of the gate's `branches` under the lease `mode` gives it (`Branches.leased`): the threads `demand` names, and
-	 * on a machine whose memory is bounded those that hold the branch's memory.
+	 * on a machine whose memory is bounded those that hold the branch's memory; a heavy branch at most its knee (`SliceGate.kneeOf`).
 	 */
 	public static function leased(
 		mode: LeaseMode, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>, command: Array<String> -> Command,
 		label: String, ?history: LeaseHistory
 	): Array<String> -> Command {
-		return Branches.leased(mode, branches, demand, command, label, history, null, of);
+		return Branches.leased(mode, branches, demand, command, label, history, { memory: of, knee: SliceGate.kneeOf });
 	}
 
 }

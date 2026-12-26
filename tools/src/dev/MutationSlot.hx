@@ -9,6 +9,7 @@ import dev.MutationVerdict;
 import dev.TestTranscript;
 import devkit.Cmd.cmd;
 import devkit.Command;
+import devkit.CpuMeter;
 import devkit.FixtureCache;
 import devkit.NarrowBuild;
 import devkit.Pool;
@@ -176,6 +177,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			{ // noqa: swallowed-exception
 				// another slot made it first
 			}
+		CpuMeter.begin(Path.join([workroot, 'cpu-$slot']));
 		for (name in order) {
 			if (owner != null && !alive(owner)) break;
 			if (!claim(workroot, name)) continue;
@@ -191,6 +193,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			}
 		}
 		slotCtx.server?.stop();
+		CpuMeter.end();
 		return 0;
 	}
 
@@ -425,31 +428,47 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		final workroot: String = ctx.workroot;
 		final name: String = row.name;
 		signOfLife(name, 'started');
+		final claimed: Float = Sys.time();
+		final cpu: Null<CpuStamp> = CpuMeter.stamp();
 		if (!prepare(ctx, row)) return;
 		final started: Float = Sys.time();
+		final reset: Int = TrackTiming.ms(started - claimed);
 		final mutant: Null<String> = schemaArm(ctx, name);
-		if (mutant == null && narrowTrack(ctx, row)) return;
+		if (mutant == null && narrowTrack(ctx, row, reset, cpu)) return;
 		final buildLog: String = Path.join([workroot, '$name.build.log']);
 		final own: String = Path.join([workroot, 'build-$name']);
-		final answer: Built = mutant != null ? { kind: 'schema', cut: null } : buildTrack(ctx, name, own, buildLog);
-		final kind: Null<String> = answer.kind;
-		if (kind == null) {
+		final answer: Built = mutant != null ? { kind: TrackTiming.SCHEMA, cut: null } : buildTrack(ctx, name, own, buildLog);
+		final made: Null<String> = answer.kind;
+		if (made == null) {
 			writeVerdict(workroot, name, 'BUILD-FAIL', buildDetail(buildLog, keptFailure(ctx, row, own, buildLog), answer.cut));
 			return;
 		}
+		final kind: String = made;
 		// candidates are dealt last, so a slot that reaches one is done building: its server's memory goes back
 		if (mutant != null) ctx.server?.stop();
 		final built: Float = Sys.time();
-		final timing: String = Path.join([workroot, '$name.timing']);
+		final build: Int = TrackTiming.ms(built - started);
 		if (ctx.buildOnly) {
-			File.saveContent(timing, '$kind ${seconds(started, built)}\n');
+			TrackTiming.save(workroot, name, {
+				kind: kind,
+				reset: reset,
+				build: build,
+				cpu: TrackTiming.cpuOf(kind, cpu)
+			});
 			writeVerdict(workroot, name, 'APPLIES', 'the patched tree compiles');
 			return;
 		}
 		final log: String = Path.join([workroot, '$name.log']);
 		final testJs: String = Path.join([mutant != null ? ctx.schema ?? own : own, TEST_JS]);
 		final ran: SuiteRun = runTests(ctx, row, suiteCommand(ctx, testJs, mutant), log);
-		File.saveContent(timing, '$kind ${seconds(started, built)} ${seconds(built, Sys.time())} ${ran.phase}\n');
+		TrackTiming.save(workroot, name, {
+			kind: kind,
+			reset: reset,
+			build: build,
+			run: TrackTiming.ms(Sys.time() - built),
+			phase: ran.phase,
+			cpu: TrackTiming.cpuOf(kind, cpu)
+		});
 		final reading: Null<Classified> = ran.reading;
 		if (reading == null) {
 			writeVerdict(workroot, name, RUN_FAIL, 'classifier aborted on ${ran.read}');
@@ -467,7 +486,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		FileSystem.createDirectory(build);
 		final out: String = Path.join([build, TEST_JS]);
 		final server: Null<SlotServer> = ctx.server;
-		if (server != null) for (attempt in ['warm', 'restarted']) {
+		if (server != null) for (attempt in TrackTiming.SERVER_KINDS) {
 			final port: Null<Int> = server.port(ctx.wt);
 			if (port == null) break;
 			signOfLife(name, 'building $attempt');
@@ -489,7 +508,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		final cut: Null<String> = cold.status == null
 			? 'build timed out after ${Std.int(buildTimeoutMs() / MS_PER_SECOND)}s: ${oneLine(cold.failure)}'
 			: null;
-		return { kind: cold.ok ? 'cold' : null, cut: cut };
+		return { kind: cold.ok ? TrackTiming.COLD : null, cut: cut };
 	}
 
 	/**
@@ -525,11 +544,6 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 
 	private static function transcript(result: Result): String {
 		return result.out + result.err + (result.failure == '' ? '' : '${result.failure}\n');
-	}
-
-	/** Whole seconds from `from` to `to`. */
-	private static function seconds(from: Float, to: Float): Int {
-		return Std.int(to - from);
 	}
 
 	/** The positive integer the environment variable `name` holds, else `fallback`. */
@@ -573,7 +587,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			final reading: Null<Classified> = hungOf(row.expected, run, killers) ?? classifyOrNull(row.expected, [killers]);
 			if (reading != null && (reading.verdict == HUNG || matchedAny(reading, row.expected))) {
 				moveSuiteLog(killers, log);
-				return { phase: 'killers', reading: reading, read: log };
+				return { phase: TrackTiming.KILLERS, reading: reading, read: log };
 			}
 			final slices: Null<Array<String>> = fallbackTokens(row.filter, envInt('APQ_MUTATION_FALLBACK_SLICES', FALLBACK_SLICES));
 			if (slices != null) {
@@ -643,7 +657,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	 * Settle `row` from a narrow build of its expectations' classes alone, the rest of the suite left untyped. False when
 	 * the track still needs the full build, with the slot's tree mutated as `prepare` left it.
 	 */
-	private static function narrowTrack(ctx: SlotContext, row: TrackRow): Bool {
+	private static function narrowTrack(ctx: SlotContext, row: TrackRow, reset: Int, cpu: Null<CpuStamp>): Bool {
 		if (!narrows(ctx.killerFirst, ctx.buildOnly, Sys.getEnv(NO_NARROW))) return false;
 		final classes: Null<Array<String>> = narrowClasses(
 			row.expected, name -> FileSystem.exists(Path.join([ctx.wt, 'test', '${name.split('.').join('/')}.hx']))
@@ -679,9 +693,14 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		}
 		if (!takesNarrowKill(reading, row.expected, File.getContent(baseVerdict))) return false;
 		moveSuiteLog('$log.narrow', log);
-		File.saveContent(
-			Path.join([workroot, '${row.name}.timing']), 'narrow ${seconds(0, clock.build)} ${seconds(0, clock.run)} killers\n'
-		);
+		TrackTiming.save(workroot, row.name, {
+			kind: TrackTiming.NARROW,
+			reset: reset,
+			build: TrackTiming.ms(clock.build),
+			run: TrackTiming.ms(clock.run),
+			phase: TrackTiming.KILLERS,
+			cpu: TrackTiming.cpuOf(TrackTiming.NARROW, cpu)
+		});
 		settle(workroot, row.name, log, reading);
 		return true;
 	}
@@ -736,7 +755,9 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			'cwd: ${ctx.wt}',
 			'copy: $own'
 		];
-		return keepFailure(dir, row.name, header, [row.patch, '$buildLog.warm', '$buildLog.restarted', buildLog]);
+		return keepFailure(
+			dir, row.name, header, [row.patch].concat(TrackTiming.SERVER_KINDS.map(kind -> '$buildLog.$kind')).concat([buildLog])
+		);
 	}
 
 	/** The stall limit of one suite run: `STALL_S` unless `APQ_MUTATION_STALL_TIMEOUT` says otherwise. */

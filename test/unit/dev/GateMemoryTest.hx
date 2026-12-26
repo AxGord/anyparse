@@ -6,9 +6,10 @@ import dev.GateLint;
 import dev.GateMemory;
 import dev.GateTree;
 import dev.LintHeap;
+import dev.MutationCheck;
 import dev.SliceGate;
 import devkit.Command;
-import devkit.Lease.LeaseMode;
+import devkit.Lease;
 import devkit.MachineMemory;
 import devkit.Result;
 import devkit.Summary.Outcome;
@@ -163,6 +164,20 @@ import unit.devkit.DeclaredMemory;
 		Assert.equals(LintHeap.MEMORY_MIB, DeclaredMemory.with(CLOUD_MIB, GateLint.rowMemory));
 	}
 
+	/**
+	 * On a workstation's pool the generated mutants run on more slots than
+	 * the suite has shards, and no more than their part of the budget.
+	 */
+	@:pin('control')
+	@:killer('M-GATE-KNEE-SHARED')
+	public function testTheMutationRowLeasesUpToItsOwnKnee(): Void {
+		final asked: (Int, String) -> String = (budget, row) ->
+			DeclaredMemory.with(0, threadsOf.bind([row], Own('/p/scripts/wf-run', budget)));
+		Assert.equals('2-${MutationCheck.SLOT_KNEE}', asked(64, SliceGate.AUTO_ROW));
+		Assert.equals('2-4', asked(64, 'suite'));
+		Assert.isTrue(MutationCheck.SLOT_KNEE > Lease.FAN_OUT_KNEE);
+	}
+
 	/** The order in which the lints of a pair started and ended. */
 	private static function lintOrder(): String {
 		var order: String = '';
@@ -184,8 +199,8 @@ import unit.devkit.DeclaredMemory;
 		return command.argv[command.argv.indexOf('--threads') + 1];
 	}
 
-	/** The threads the gate's branch running `rows` asks the cloud's pool for. */
-	private static function threadsOf(rows: Array<String>): String {
+	/** The threads the gate's branch running `rows` asks the pool of `mode` for, the cloud's by default. */
+	private static function threadsOf(rows: Array<String>, ?mode: LeaseMode): String {
 		final facts: GateDemand = {
 			recording: false,
 			infra: 0,
@@ -196,7 +211,7 @@ import unit.devkit.DeclaredMemory;
 			ruleInfra: null
 		};
 		final demand: Array<String> -> Null<Int> = SliceGate.demandOf.bind(facts);
-		return threadsIn(GateMemory.leased(pool(), SliceGate.GATE_BRANCHES, demand, r -> Command.of(['node', r[0]]), 'gate')(rows));
+		return threadsIn(GateMemory.leased(mode ?? pool(), SliceGate.GATE_BRANCHES, demand, r -> Command.of(['node', r[0]]), 'gate')(rows));
 	}
 
 	/** The pool of a cloud session. */

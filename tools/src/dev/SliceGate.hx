@@ -829,4 +829,11 @@ typedef GateDemand = {
 		};
 	}
 
+	/**
+	 * The most threads the heavy branch running `rows` asks for: a mutation slot runs suites and a shard parses, so their knees differ.
+	 */
+	public static function kneeOf(rows: Array<String>): Int {
+		return rows[0] == AUTO_ROW ? MutationCheck.SLOT_KNEE : Lease.FAN_OUT_KNEE;
+	}
+
 }

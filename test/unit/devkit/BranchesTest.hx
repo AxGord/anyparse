@@ -477,8 +477,9 @@ using Lambda;
 		final cores: Array<String> -> Int = rows -> rows[0] == 'lint' ? 2 : 1;
 		final command: Array<String> -> Command = rows -> Command.of(['node', 'dev.js', rows.join(',')]);
 		final threadsOf: Array<String> -> String = rows -> {
-			final argv: Array<String> = Branches.leased(Own('/p/scripts/wf-run', 10), branches, demand, command, 'gate', null, cores)(rows)
-				.argv;
+			final argv: Array<String> = Branches.leased(
+				Own('/p/scripts/wf-run', 10), branches, demand, command, 'gate', null, { cores: cores }
+			)(rows).argv;
 			return argv[argv.indexOf('--threads') + 1];
 		};
 		Assert.equals('4', threadsOf(['lint']));
@@ -536,7 +537,7 @@ using Lambda;
 			final argv: Array<String> = DeclaredMemory.with(mib, () -> {
 				return Branches.leased(
 					Own('/p/scripts/wf-run', budget), branches, rows -> rows[0] == 'heavy' ? null : 1,
-					rows -> Command.of(['node', rows[0]]), 'gate', null, null, _ -> 5000
+					rows -> Command.of(['node', rows[0]]), 'gate', null, { memory: _ -> 5000 }
 				)([row]).argv;
 			});
 			return argv[argv.indexOf('--threads') + 1];
@@ -567,6 +568,22 @@ using Lambda;
 			overflowed: false
 		});
 		Assert.equals('error: no such row', Branches.reasonOf(failed), 'a branch that exited by itself is quoted');
+	}
+
+	/** A heavy branch that names its knee asks up to it, and never past its part of the budget. */
+	@:pin('control')
+	@:killer('M-BRANCHES-KNEE-UNREAD')
+	public function testAHeavyBranchAsksUpToItsOwnKnee(): Void {
+		final asked: (Int, String) -> String = (budget, row) -> {
+			final argv: Array<String> = Branches.leased(
+				Own('/p/scripts/wf-run', budget), [['slots'], ['parses']],
+				_ -> null, rows -> Command.of(['node', rows[0]]), 'gate', null, { knee: rows -> rows[0] == 'slots' ? 6 : 4 }
+			)([row]).argv;
+			return argv[argv.indexOf('--threads') + 1];
+		};
+		Assert.equals('2-6', asked(18, 'slots'));
+		Assert.equals('2-4', asked(18, 'parses'));
+		Assert.equals('2-5', asked(10, 'slots'), 'its part of a budget smaller than both knees');
 	}
 
 }

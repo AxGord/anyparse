@@ -91,8 +91,8 @@
 			"name": "M-BRANCHES-HISTORY-ASK",
 			"type": "devkit.Branches",
 			"method": "leased",
-			"find": "rows), history, timingKey(label, rows))",
-			"replace": "rows), null, timingKey(label, rows))",
+			"find": "rows), history, timingKey(label, rows)\n\t\t\t\t\t\t)",
+			"replace": "rows), null, timingKey(label, rows)\n\t\t\t\t\t\t)",
 			"note": "the heavy branch never reads its history, so the pool keeps waiting for its whole share"
 		},
 		{
@@ -480,7 +480,7 @@
 			"name": "M-BRANCHES-HEAVY-SHARE-UNCAPPED",
 			"type": "devkit.Branches",
 			"method": "heavyShare",
-			"find": "Math.min(Lease.FAN_OUT_KNEE, Math.max(1, Math.floor(budget / Math.max(1, heavy))))",
+			"find": "Math.min(knee, Math.max(1, Math.floor(budget / Math.max(1, heavy))))",
 			"replace": "Math.max(1, Math.floor(budget / Math.max(1, heavy)))",
 			"note": "the heavy branch asks past the fan-out knee and holds threads its shards never use"
 		},
@@ -625,6 +625,14 @@
 			"find": "memory: memoryOf(rows)\n",
 			"replace": "memory: null\n",
 			"note": "a light branch leases its threads whatever memory it holds, so the lint row runs beside branches the machine cannot hold with it"
+		},
+		{
+			"name": "M-BRANCHES-KNEE-UNREAD",
+			"type": "devkit.Branches",
+			"method": "leased",
+			"find": "needs?.knee ?? (_ -> Lease.FAN_OUT_KNEE)",
+			"replace": "_ -> Lease.FAN_OUT_KNEE",
+			"note": "every heavy branch is held to the parse knee, so the mutation row never gets the slots it scales to"
 		}
 	]
 }

@@ -5,6 +5,8 @@ import dev.MutationFixtureFailure;
 import dev.MutationFixtureFile;
 import dev.MutationFixtureReport;
 import dev.MutationSlot;
+import dev.TrackTiming;
+import devkit.Branches;
 import devkit.Cmd.cmd;
 import devkit.Result;
 import haxe.Exception;
@@ -50,8 +52,10 @@ using StringTools;
 			final workroot: String = runFixtureSlot(dir, fixture, '$fixture.testSame', '', [
 				fixture => 'unit.chatter.SampleTest\n  testSame: FAILURE F\n    line: 50, printed by a test\n$report'
 			], null, null, stale);
-			Assert.stringContains('schema ', File.getContent('$workroot/F.timing'));
-			Assert.stringContains(' filtered', File.getContent('$workroot/F.timing'));
+			final cost: Null<TrackCost> = TrackTiming.read(workroot, 'F');
+			Assert.equals('schema', cost?.kind);
+			Assert.equals('filtered', cost?.phase);
+
 			final verdict: Array<String> = MutationSlot.readVerdict(workroot, 'F');
 			Assert.equals('KILLED', verdict[0]);
 			Assert.isFalse(verdict[1].contains('$fixture.testSame'));
@@ -87,7 +91,7 @@ using StringTools;
 				]
 			);
 			final detail: String = '2 tests failed / 24 assertions: $left.testSame, $right.testSame';
-			Assert.stringContains(' sliced', File.getContent('$workroot/F.timing'));
+			Assert.equals('sliced', TrackTiming.read(workroot, 'F')?.phase);
 			Assert.same(['SURVIVED', '0 tests failed / 12 assertions'], dev.MutationVerdict.report(['$workroot/F.log.killers']));
 			Assert.same(['KILLED', detail, '$second\n$first'], MutationSlot.readVerdict(workroot, 'F'));
 			Assert.same(['KILLED', detail, second, first], dev.MutationVerdict.report(['$workroot/F.log.slice0', '$workroot/F.log.slice1']));
@@ -443,7 +447,7 @@ using StringTools;
 			final wanted: String = '$first,$second';
 			final killer: String = MutationSlot.killerTokens(first);
 			final workroot: String = runFixtureSlot(dir, group, wanted, first, [killer => report], [killer => current], stderr);
-			Assert.stringContains(' killers', File.getContent('$workroot/F.timing'));
+			Assert.equals('killers', TrackTiming.read(workroot, 'F')?.phase);
 			final log: String = '$workroot/F.log';
 			final detail: String = '2 tests failed / 2 assertions: $first, $second';
 			Assert.equals(report, File.getContent(log));
@@ -490,7 +494,9 @@ using StringTools;
 			runWithNarrowCompiler(dir, root, runner);
 			final log: String = '$root/F.log';
 			final detail: String = '1 tests failed / 1 assertions: $fixture';
-			Assert.stringContains('narrow ', File.getContent('$root/F.timing'));
+			final cost: Null<TrackCost> = TrackTiming.read(root, 'F');
+			Assert.equals('narrow', cost?.kind);
+			Assert.equals(meterReads(), cost?.cpu != null, 'the cpu of its build and its runs');
 			Assert.equals('', File.getContent(log));
 			Assert.equals('narrow stderr\n', File.getContent('$log.stderr'));
 			Assert.same(['KILLED', detail, '$fixture\n$evidence'], MutationSlot.readVerdict(root, 'F'));
@@ -514,7 +520,7 @@ using StringTools;
 				null, stale
 			);
 			final log: String = '$workroot/F.log';
-			Assert.stringContains(' sliced', File.getContent('$workroot/F.timing'));
+			Assert.equals('sliced', TrackTiming.read(workroot, 'F')?.phase);
 			Assert.isFalse(FileSystem.exists(log + MutationFixtureFile.SUFFIX));
 			Assert.same(
 				['KILLED', '1 tests failed / 12 assertions: $fresh', '$fresh\n$diagnostic'],
@@ -539,13 +545,96 @@ using StringTools;
 				null, stale, '$filter#1/2'
 			);
 			final log: String = '$workroot/F.log';
-			Assert.stringContains(' sliced', File.getContent('$workroot/F.timing'));
+			Assert.equals('sliced', TrackTiming.read(workroot, 'F')?.phase);
 			Assert.raises(() -> MutationFixtureFile.read('$log.slice1'));
 			Assert.isFalse(FileSystem.exists(log + MutationFixtureFile.SUFFIX));
 			Assert.same(
 				['KILLED', '1 tests failed / 12 assertions: $fresh', '$fresh\n$diagnostic'],
 				dev.MutationVerdict.report([log, '--expect', fresh])
 			);
+		});
+	}
+
+	/** A track says what its processes computed, so the time its slot waited shows. */
+	@:pin('control')
+	@:killer('M-SLOT-TRACK-UNMETERED')
+	public function testATrackRecordsTheCpuOfItsRunWhereAMeterReadsIt(): Void {
+		TempDir.with(dir -> {
+			final workroot: String = runFixtureSlot(dir, 'unit.SampleTest', '', '', []);
+			final cost: Null<TrackCost> = TrackTiming.read(workroot, 'F');
+			Assert.notNull(cost?.run);
+			Assert.equals(meterReads(), cost?.cpu != null);
+			Assert.isFalse(FileSystem.exists('$workroot/cpu-1'), 'the meter ends with its slot');
+		});
+	}
+
+	/** A run that only builds leaves the same record as one that tests, without the run it never made. */
+	@:pin('control')
+	@:killer('M-SLOT-BUILD-ONLY-COST')
+	public function testABuildOnlyTrackLeavesItsCost(): Void {
+		TempDir.with(dir -> {
+			final root: String = dir.file('work');
+			SlotWorkroot.oneTrack(root, 'F');
+			composed(root, dir.file('schema'));
+			File.saveContent('$root/${MutationSlot.BUILD_ONLY}', '');
+			Assert.equals(0, MutationSlot.run(1, root));
+			Assert.equals('APPLIES', MutationSlot.readVerdict(root, 'F')[0]);
+			final cost: Null<TrackCost> = TrackTiming.read(root, 'F');
+			Assert.equals(TrackTiming.SCHEMA, cost?.kind);
+			Assert.isNull(cost?.run);
+			Assert.equals(meterReads(), cost?.cpu != null);
+		});
+	}
+
+	/** A track whose arm is in the composed build compiles nothing, though its expectation names a class a narrow build could take. */
+	@:pin('control')
+	@:killer('M-SLOT-COMPOSED-NARROWED')
+	public function testAComposedTrackMakesNoNarrowBuild(): Void {
+		TempDir.with(dir -> {
+			final root: String = dir.file('work');
+			final schema: String = dir.file('schema');
+			SlotWorkroot.oneTrack(root, 'F');
+			final slot: String = MutationSlot.slotDir(root, 1);
+			FileSystem.createDirectory('$slot/test/unit');
+			File.saveContent('$slot/test/unit/SampleTest.hx', 'package unit;\nclass SampleTest {}\n');
+			cmd('git -C $slot add test').check();
+			cmd('git -C $slot -c user.name=t -c user.email=t@t commit -q -m fixture').check();
+			SlotWorkroot.slotFiles(root, [{
+				name: 'F',
+				patch: '$root/F.patch',
+				filter: 'unit.SampleTest',
+				expected: 'unit.SampleTest.testOne',
+				killers: ''
+			}], '${js.Node.process.pid}');
+			File.saveContent('$root/${MutationSlot.KILLER_FIRST}', '');
+			composed(root, schema);
+			File.saveContent('$schema/green.log', transcript(true, []));
+			File.saveContent('$schema/test.js', 'process.stdout.write(require("node:fs").readFileSync(__dirname + "/green.log"));');
+			Assert.equals(0, MutationSlot.run(1, root));
+			Assert.equals('SURVIVED', MutationSlot.readVerdict(root, 'F')[0]);
+			Assert.isFalse(FileSystem.exists('$root/narrow-F'));
+		});
+	}
+
+	/** A slot that has a compiler server builds its track there, and the record names a server kind, whose cpu nobody can read. */
+	@:pin('control')
+	@:killer('M-SLOT-SERVER-BUILD-AS-COLD')
+	public function testATrackOfASlotWithAServerIsRecordedAsBuiltThere(): Void {
+		TempDir.with(dir -> {
+			final root: String = dir.file('work');
+			SlotWorkroot.oneTrack(root, 'F');
+			final slot: String = MutationSlot.slotDir(root, 1);
+			File.saveContent('$slot/Main.hx', 'class Main {\n\tstatic function main() {}\n}\n');
+			File.saveContent('$slot/test-js-common.hxml', '-cp .\n-main Main\n');
+			cmd('git -C $slot add Main.hx test-js-common.hxml').check();
+			cmd('git -C $slot -c user.name=t -c user.email=t@t commit -q -m fixture').check();
+			File.saveContent('$root/${MutationSlot.SERVERS}', '');
+			File.saveContent('$root/${MutationSlot.BUILD_ONLY}', '');
+			Assert.equals(0, MutationSlot.run(1, root));
+			Assert.equals('APPLIES', MutationSlot.readVerdict(root, 'F')[0]);
+			final cost: Null<TrackCost> = TrackTiming.read(root, 'F');
+			Assert.equals(TrackTiming.WARM, cost?.kind);
+			Assert.isNull(cost?.cpu, 'the server outlives the track');
 		});
 	}
 
@@ -563,11 +652,7 @@ using StringTools;
 			expected: expected,
 			killers: killers
 		}], '${js.Node.process.pid}');
-		FileSystem.createDirectory(schema);
-		File.saveContent('$root/${MutationSlot.SCHEMA}', schema);
-		File.saveContent('$schema/candidates', 'F\n');
-		File.saveContent('$schema/state', 'ready\n');
-		File.saveContent('$schema/map', 'F 1\n');
+		composed(root, schema);
 		File.saveContent('$root/${MutationSlot.KILLER_FIRST}', '');
 		if (stale != null) {
 			File.saveContent('$root/F.log', 'Previous run output\n');
@@ -718,6 +803,20 @@ using StringTools;
 			throw exception;
 		}
 		for (name => value in saved) Sys.putEnv(name, value);
+	}
+
+	/** Whether this platform has a time(1) that reports a process tree's cpu: elsewhere a track has no reading rather than a zero. */
+	private static function meterReads(): Bool {
+		return Sys.systemName() == 'Mac' && FileSystem.exists(Branches.TIME);
+	}
+
+	/** The composed build `schema` of the workroot `root`, which holds the arm of its track `F`. */
+	private static function composed(root: String, schema: String): Void {
+		FileSystem.createDirectory(schema);
+		File.saveContent('$root/${MutationSlot.SCHEMA}', schema);
+		File.saveContent('$schema/candidates', 'F\n');
+		File.saveContent('$schema/state', 'ready\n');
+		File.saveContent('$schema/map', 'F 1\n');
 	}
 
 }

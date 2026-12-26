@@ -2,6 +2,7 @@ package dev;
 
 import anyparse.core.PoolLease;
 import anyparse.util.Compare;
+import dev.TrackTiming.TrackCost;
 import devkit.Args;
 import devkit.Cmd.cmd;
 import devkit.Command;
@@ -104,6 +105,12 @@ enum ManifestParse {
 	public static inline final JOB_MEMORY_MIB: Int = GIB_PER_JOB * 1024;
 
 	/**
+	 * The most slots a run beside a gate's other rows asks for: past it a further slot shortens the run little and takes its cores
+	 * from those rows (`docs/testing.md` § "Mutation runs: slots, servers and the fixture cache").
+	 */
+	public static inline final SLOT_KNEE: Int = 6;
+
+	/**
 	 * The mark opening a generated mutant's expectations field: no failure is expected by name, any failure kills, and the
 	 * tests named after it are the killers a killer-first run starts with.
 	 */
@@ -126,21 +133,11 @@ enum ManifestParse {
 	private static inline final NAME_WIDTH: Int = 20;
 	private static inline final FILTER_WIDTH: Int = 14;
 
-	/** The cells of a timing record: the build kind, its seconds, the suite run's seconds, the run that answered. */
-	private static inline final KIND_CELL: Int = 0;
-
-	private static inline final BUILD_CELL: Int = 1;
-	private static inline final RUN_CELL: Int = 2;
-	private static inline final PHASE_CELL: Int = 3;
-
 	/** A manifest line's fields: name, patch, filter and expectations — the last one keeps any further `|`. */
 	private static inline final MANIFEST_FIELDS: Int = 4;
 
 	/** The prefix `devkit.TmpLifecycle` claims this tool's work directory under, and sweeps it by. */
 	private static final WORK_PREFIX: String = 'anyparse-mutcheck';
-
-	/** The order a timing line names the build kinds in (`MutationSlot`). */
-	private static final BUILD_KINDS: Array<String> = ['narrow', 'warm', 'restarted', 'cold', 'schema'];
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -279,38 +276,6 @@ enum ManifestParse {
 	}
 
 	/**
-	 * Where a run's time went, out of each track's timing record (`MutationSlot`: `<build kind> <build s>` and, once its
-	 * suite ran, `<run s> <phase>`): per build kind the tracks and their mean build seconds, then the suite runs, their
-	 * mean, and how many the killer-first run answered. Null when no track recorded any.
-	 */
-	public static function timingLine(records: Array<String>): Null<String> {
-		final count: Map<String, Int> = [];
-		final seconds: Map<String, Float> = [];
-		var runs: Int = 0;
-		var runSeconds: Float = 0;
-		var killers: Int = 0;
-		for (record in records) {
-			final cells: Array<String> = [ for (cell in ~/\s+/g.split(record.trim())) if (cell != '') cell ];
-			if (cells.length <= BUILD_CELL) continue;
-			final kind: String = cells[KIND_CELL];
-			count[kind] = (count[kind] ?? 0) + 1;
-			seconds[kind] = (seconds[kind] ?? 0) + (Std.parseFloat(cells[BUILD_CELL]) ?? 0);
-			if (cells.length > RUN_CELL) {
-				runs++;
-				runSeconds += Std.parseFloat(cells[RUN_CELL]) ?? 0;
-			}
-			if (cells.length > PHASE_CELL && cells[PHASE_CELL] == 'killers') killers++;
-		}
-		if (!count.keys().hasNext()) return null;
-		final kinds: Array<String> = BUILD_KINDS.filter(k -> count.exists(k))
-			.concat([ for (k in count.keys()) if (!BUILD_KINDS.contains(k)) k ]);
-		final builds: String = kinds.map(k -> ' $k builds ${count[k]} (mean ${Math.round((seconds[k] ?? 0) / (count[k] ?? 1))}s),')
-			.join('');
-		final killerNote: String = killers > 0 ? ', $killers answered killer-first' : '';
-		return 'timing:$builds suite runs $runs (mean ${runs == 0 ? 0 : Math.round(runSeconds / runs)}s)$killerNote';
-	}
-
-	/**
 	 * The process that runs slot `slot` of the run in `workroot`, by the script `devJs`: the corpus fork is blanked for it, since
 	 * the corpus harness is not what an arm measures and a verdict must not depend on the caller's shell; the caller's own
 	 * environment is left alone.
@@ -387,6 +352,7 @@ enum ManifestParse {
 		if (!isSet('APQ_MUTATION_NO_SERVER')) File.saveContent(Path.join([workroot, MutationSlot.SERVERS]), '');
 		if (!isSet('APQ_MUTATION_NO_FIXTURE_CACHE') && !job.buildOnly) fixtureCache(job, workroot);
 		File.saveContent(Path.join([workroot, MutationSlot.ORDER]), dealOrder(rows, schema).join('\n') + '\n');
+		final started: Float = Sys.time();
 		if (slots.length > 0) {
 			final devJs: String = FileSystem.fullPath(slotExecutable);
 			final ran: Array<Result> = Pool.of(slots.length).map(slots, s -> Shard.callerGc(slotCommand(devJs, s, workroot)));
@@ -399,10 +365,12 @@ enum ManifestParse {
 					);
 			}
 		}
-		final timing: Null<String> = timingLine([ for (row in rows) {
-			final file: String = Path.join([workroot, '${row.name}.timing']);
-			if (FileSystem.exists(file)) File.getContent(file);
-		} ]);
+		final wall: Int = TrackTiming.ms(Sys.time() - started);
+		final costs: Array<TrackCost> = [ for (row in rows) {
+			final cost: Null<TrackCost> = TrackTiming.read(workroot, row.name);
+			if (cost != null) cost;
+		} ];
+		final timing: Null<String> = TrackTiming.line(costs, slots.length, wall);
 		if (timing != null) Sys.println(timing);
 		final tally: Null<String> = FixtureCache.tally(Path.join([workroot, 'fixture-cache/tally']));
 		if (tally != null) Sys.println('fixture cache: $tally');

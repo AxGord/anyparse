@@ -77,17 +77,6 @@ import unit.cli.CliFixture;
 		);
 	}
 
-	public function testTheTimingLineSumsEachBuildKind(): Void {
-		Assert.isNull(MutationCheck.timingLine([]));
-		Assert.equals(
-			'timing: warm builds 2 (mean 15s), schema builds 1 (mean 0s), suite runs 3 (mean 4s), 2 answered killer-first',
-			MutationCheck.timingLine(['schema 0 3 killers\n', 'warm 10 2 killers\n', 'warm 20 7 sliced\n'])
-		);
-		Assert.equals(
-			'timing: cold builds 1 (mean 30s), suite runs 0 (mean 0s)', MutationCheck.timingLine(['cold 30\n']), 'a build-only record'
-		);
-	}
-
 	public function testALeaseBoundsTheDefaultJobsAndAnExplicitAsk(): Void {
 		final gib: Float = 1024 * 1024 * 1024;
 		Assert.equals(4, MutationCheck.defaultJobs(16, 64 * gib, 4), 'a lease replaces the cores');

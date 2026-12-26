@@ -7933,6 +7933,93 @@
 			"find": "final got: BaseGot<String> = body(tree);",
 			"replace": "tree.git(['checkout', '--quiet', '--detach', GateReuse.read(record)?.base ?? 'HEAD']);\n\t\t\t\tfinal got: BaseGot<String> = body(tree);",
 			"note": "the infra baseline is recorded over the gate's base, so the rule changes main took since the gate are charged to the slice"
+		},
+		{
+			"name": "M-TRACKTIMING-RUN-NOT-HELD",
+			"type": "dev.TrackTiming",
+			"method": "heldOf",
+			"find": " + (cost.run ?? 0)",
+			"replace": "",
+			"note": "a track holds its slot for its reset and build only, so a run whose slots were full reads as idle and invites more slots"
+		},
+		{
+			"name": "M-TRACKTIMING-UNMETERED-COUNTED",
+			"type": "dev.TrackTiming",
+			"method": "line",
+			"find": "costs.filter(cost -> cost.cpu != null)",
+			"replace": "costs",
+			"note": "a track no meter read counts as one that used no cpu, so the line reports waiting nobody measured"
+		},
+		{
+			"name": "M-TRACKTIMING-KIND-ORDER",
+			"type": "dev.TrackTiming",
+			"method": "line",
+			"find": "BUILD_KINDS.filter(k -> present.contains(k)).concat(present.filter(k -> !BUILD_KINDS.contains(k)))",
+			"replace": "present",
+			"note": "the build kinds of the line follow the order the tracks ran in, so two runs of one manifest print different lines"
+		},
+		{
+			"name": "M-SLOT-TRACK-UNMETERED",
+			"type": "dev.MutationSlot",
+			"method": "run",
+			"find": "CpuMeter.begin(Path.join([workroot, 'cpu-$slot']));",
+			"replace": "",
+			"note": "a slot runs its tracks unmetered, so no run can say whether its slots computed or waited"
+		},
+		{
+			"name": "M-TRACKTIMING-SERVER-CPU",
+			"type": "dev.TrackTiming",
+			"method": "cpuOf",
+			"find": "SERVER_KINDS.contains(kind) ? null : CpuMeter.since(from)",
+			"replace": "CpuMeter.since(from)",
+			"note": "a track a compiler server built reads as nearly no cpu, so a slot that compiled all along is reported as waiting"
+		},
+		{
+			"name": "M-GATE-KNEE-SHARED",
+			"type": "dev.SliceGate",
+			"method": "kneeOf",
+			"force": "Lease.FAN_OUT_KNEE",
+			"note": "the gate holds its mutation row to the knee of a parse fan-out, though a slot is no parse"
+		},
+		{
+			"name": "M-SLOT-BUILD-ONLY-COST",
+			"type": "dev.MutationSlot",
+			"method": "track",
+			"find": "build: build,\n\t\t\t\tcpu: TrackTiming.cpuOf(kind, cpu)",
+			"replace": "build: 0,\n\t\t\t\tcpu: null",
+			"note": "a build-only run records neither the time of its builds nor their cpu, so its timing line reads as free builds"
+		},
+		{
+			"name": "M-SLOT-COMPOSED-NARROWED",
+			"type": "dev.MutationSlot",
+			"method": "track",
+			"find": "mutant == null && narrowTrack(ctx, row, reset, cpu)",
+			"replace": "narrowTrack(ctx, row, reset, cpu)",
+			"note": "a track the composed build stands for compiles its pinned classes first, so a run pays a build per track again"
+		},
+		{
+			"name": "M-TRACKTIMING-UNREADABLE-THROWS",
+			"type": "dev.TrackTiming",
+			"method": "read",
+			"find": "try TrackCostParser.parse(File.getContent(fileOf(workroot, name))) catch (_: Exception) null",
+			"replace": "TrackCostParser.parse(File.getContent(fileOf(workroot, name)))",
+			"note": "the empty or cut record of a slot that died while writing it throws out of the run, which then reports no verdict at all"
+		},
+		{
+			"name": "M-TRACKTIMING-ONE-FILE",
+			"type": "dev.TrackTiming",
+			"method": "fileOf",
+			"find": "'$name.timing'",
+			"replace": "'track.timing'",
+			"note": "every track of a run writes one file, so the run's line counts the last track once for each of them"
+		},
+		{
+			"name": "M-SLOT-SERVER-BUILD-AS-COLD",
+			"type": "dev.MutationSlot",
+			"method": "buildTrack",
+			"find": "for (attempt in TrackTiming.SERVER_KINDS)",
+			"replace": "for (attempt in [TrackTiming.COLD])",
+			"note": "a build the slot's compiler server made is recorded as a cold one, so the cpu line counts it as a track that waited all along"
 		}
 	]
 }
