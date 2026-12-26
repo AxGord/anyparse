@@ -755,7 +755,8 @@ states:
       COMMIT_MESSAGE: "{{context.commit_message}}"
       LINT_REFUSE: "1"
       GATE_FLAGS: "{{context.gate_flags}}"
-    timeout: 900000
+    # dev lint-new inside it takes over a quarter of an hour on a loaded machine.
+    timeout: 2700000
     resource: { threads: { min: 1, max: 2 } }
     max_output: 12288
     cases:
