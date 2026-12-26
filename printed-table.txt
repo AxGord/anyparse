@@ -1,0 +1,5 @@
+build     passed    130.7s
+lists     passed      2.4s  classes 1924 pins 9228 arms 9152 claims 280 dead 0 bases 6
+infra4    skipped     0.0s  no --infra-tree
+frozen    skipped     0.0s  no --frozen
+baseline  passed      0.0s

@@ -1,0 +1,150 @@
+diff --git a/docs/guide/lint/control.md b/docs/guide/lint/control.md
+index ef39cae3c..652660e71 100644
+--- a/docs/guide/lint/control.md
++++ b/docs/guide/lint/control.md
+@@ -155,7 +155,9 @@ A pattern matches by the language's own equality, so the guard must be exactly t
+ prove a pattern (a literal, an enum-abstract value or a `static inline` field whose type overloads
+ no `==`) or an enum constructor without arguments, and the binder's slot must be declared with the
+ very type the constant names (the literal's type, or `T` of `T.M`). Refused: a `Float` slot, a slot
+-the index cannot type, a binder bound twice or not bound by this arm, a comment in the label.
++the index cannot type, a binder bound twice or not bound by this arm, a comment in the label, and an
++enum constructor in a slot that is neither `Null<T>` nor an optional parameter: a null there fails the
++guard's `==` and the switch goes on, while the constructor pattern reads it and throws.
+ Never meets `prefer-case-guard`, which takes only arms binding nothing and leaves a guarded one.
+ 
+ ```haxe
+diff --git a/src/anyparse/check/common/control/PreferCaseCapturePattern.hx b/src/anyparse/check/common/control/PreferCaseCapturePattern.hx
+index a1d2feb4b..a4222b62a 100644
+--- a/src/anyparse/check/common/control/PreferCaseCapturePattern.hx
++++ b/src/anyparse/check/common/control/PreferCaseCapturePattern.hx
+@@ -52,8 +52,9 @@ private typedef Scan = {
+  * a literal, an enum-abstract value or a static inline field whose type overloads no `==`), or a constructor without
+  * arguments of the enum the binder's slot holds (`CaseSlotTypes`). The slot's declared type must be the one the constant
+  * names — the literal's type or the qualifier of `T.M` — so the binder's `==` is the constant's, and never the real type,
+- * whose equality this rule leaves to the guard. An unresolved slot, a binder bound twice or not bound by this arm, a second
+- * conjunct, a comment in the label: each refuses.
++ * whose equality this rule leaves to the guard. A constructor needs a slot whose type admits null: in any other a null, which
++ * the guard's `==` passes over, makes the pattern throw. An unresolved slot, a binder bound twice or not bound by this arm, a
++ * second conjunct, a comment in the label: each refuses.
+  *
+  * It never meets `prefer-case-guard`: that rule takes only arms whose patterns bind nothing and refuses a guarded one,
+  * and this one takes only a guarded arm binding the compared name; its output carries no guard to take back.
+@@ -186,7 +187,8 @@ private typedef Scan = {
+ 
+ 	/**
+ 	 * Whether the pattern `equality.constant` matches exactly the values of `slot` the guard's `==` accepts: the constant
+-	 * names the slot's own type, which is not the real type, and is a proven pattern or an argument-less constructor of it.
++	 * names the slot's own type, which is not the real type, and is a proven pattern, or an argument-less constructor of it in
++	 * a slot that admits null. The compiler null-checks a constructor pattern only there; in any other slot it reads the null.
+ 	 */
+ 	private static function comparesAsPattern(scan: Scan, slot: SlotType, equality: Equality): Bool {
+ 		final shape: RefShape = scan.seams.shape;
+@@ -197,7 +199,9 @@ private typedef Scan = {
+ 		final literal: Null<String> = (shape.literalTypeNames ?? [])[constant.kind];
+ 		if (literal != null) return equality.proven && literal == type;
+ 		final member: Null<String> = constant.name;
+-		return qualifierOf(scan, constant) == type && member != null && (equality.proven || scan.slots.arglessConstructor(slot, member));
++		return member != null
++			&& qualifierOf(scan, constant) == type
++			&& (scan.slots.arglessConstructor(slot, member) ? scan.slots.admitsNull(slot) : equality.proven);
+ 	}
+ 
+ 	/** The bare qualifier of `node` when it is a `T.M` reference, else null. */
+diff --git a/test/testkit/arms/anyparse.check.common.control.json b/test/testkit/arms/anyparse.check.common.control.json
+index c120f030e..1914ba1ed 100644
+--- a/test/testkit/arms/anyparse.check.common.control.json
++++ b/test/testkit/arms/anyparse.check.common.control.json
+@@ -1610,6 +1610,22 @@
+ 			"replace": "if (type == null || real == null) return false;",
+ 			"note": "a real-typed slot moves its literal into the pattern, where the guard was meant to stay"
+ 		},
++		{
++			"name": "M-CAPTURE-NULL-SLOT-UNASKED",
++			"type": "anyparse.check.common.control.PreferCaseCapturePattern",
++			"method": "comparesAsPattern",
++			"find": "? scan.slots.admitsNull(slot) :",
++			"replace": "? true :",
++			"note": "a constructor moves into a slot whose type admits no null, where a null the guard passed over makes the pattern throw"
++		},
++		{
++			"name": "M-CAPTURE-CONSTRUCTOR-REFUSED",
++			"type": "anyparse.check.common.control.PreferCaseCapturePattern",
++			"method": "comparesAsPattern",
++			"find": "? scan.slots.admitsNull(slot) :",
++			"replace": "? false :",
++			"note": "no constructor moves into the pattern, not even in a slot whose null the compiler checks"
++		},
+ 		{
+ 			"name": "M-APAT-NO-REWRITE",
+ 			"type": "anyparse.check.common.control.PreferArrayPattern",
+diff --git a/test/unit/check/common/control/PreferCaseCapturePatternCheckTest.hx b/test/unit/check/common/control/PreferCaseCapturePatternCheckTest.hx
+index 35973166b..187f1047a 100644
+--- a/test/unit/check/common/control/PreferCaseCapturePatternCheckTest.hx
++++ b/test/unit/check/common/control/PreferCaseCapturePatternCheckTest.hx
+@@ -14,7 +14,8 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
+ 
+ 	private static inline final TYPES: String = 'enum abstract Kind(Int) {\n\tvar Purchases;\n\tvar Other;\n}\n\n'
+ 		+ 'enum Color {\n\tRed;\n\tGreen;\n}\n\n'
+-		+ 'enum Item {\n\tVIRTUAL(k:Kind);\n\tPAINT(c:Color);\n\tNAMED(s:String);\n\tSIZED(f:Float);\n\tMAYBE(k:Null<Kind>);\n\tLOCAL;\n}\n\n';
++		+ 'enum Item {\n\tVIRTUAL(k:Kind);\n\tPAINT(c:Color);\n\tTINT(c:Null<Color>);\n\tSHADE(?c:Color);\n'
++		+ '\tNAMED(s:String);\n\tSIZED(f:Float);\n\tMAYBE(k:Null<Kind>);\n\tLOCAL;\n}\n\n';
+ 
+ 	/** The body reads the binder, so the capture stays and the guard goes. */
+ 	@:pin('control')
+@@ -37,10 +38,16 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
+ 		Assert.isTrue(fixed.indexOf('case VIRTUAL(Kind.Other): trace(1);') != -1, fixed);
+ 	}
+ 
+-	/** An enum's constructor without arguments compares as its pattern matches. */
++	/**
++	 * An enum constructor without arguments moves into a slot admitting null, by its type or as an optional parameter.
++	 */
++	@:pin('control')
++	@:killer('M-CAPTURE-CONSTRUCTOR-REFUSED')
+ 	public function testAnArglessEnumConstructorMovesIntoThePattern(): Void {
+-		final fixed: String = fixed(sw('case PAINT(c) if (c == Color.Red): trace(c);'));
+-		Assert.isTrue(fixed.indexOf('case PAINT(c = Color.Red): trace(c);') != -1, fixed);
++		final nullable: String = fixed(sw('case TINT(c) if (c == Color.Red): trace(c);'));
++		Assert.isTrue(nullable.indexOf('case TINT(c = Color.Red): trace(c);') != -1, nullable);
++		final optional: String = fixed(sw('case SHADE(c) if (c == Color.Red): trace(1);'));
++		Assert.isTrue(optional.indexOf('case SHADE(Color.Red): trace(1);') != -1, optional);
+ 	}
+ 
+ 	/** A literal of the slot's own type is a pattern too. */
+@@ -71,7 +78,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
+ 	@:killer('M-CAPTURE-ARGLESS-ANY')
+ 	public function testAFieldThatIsNoPatternConstantStays(): Void {
+ 		final source: String = 'class Slot {\n\tpublic static var DEFAULT: Slot = new Slot();\n\n\tpublic function new() {}\n}\n\n'
+-			+ 'enum Held {\n\tHELD(s:Slot);\n}\n\nclass C {\n\tfunction f(h:Held):Void {\n\t\tswitch h {\n'
++			+ 'enum Held {\n\tHELD(s:Null<Slot>);\n}\n\nclass C {\n\tfunction f(h:Held):Void {\n\t\tswitch h {\n'
+ 			+ '\t\t\tcase HELD(s) if (s == Slot.DEFAULT): trace(s);\n\t\t\tcase _:\n\t\t}\n\t}\n}\n';
+ 		Assert.equals(0, violations(source).length);
+ 	}
+@@ -175,6 +182,27 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
+ 		CheckFixture.assertRegistered('prefer-case-capture-pattern');
+ 	}
+ 
++	/** A null in a slot whose type admits none makes a constructor pattern throw where the guard's `==` passes it over. */
++	@:pin('control')
++	@:killer('M-CAPTURE-NULL-SLOT-UNASKED')
++	public function testAConstructorInASlotAdmittingNoNullStays(): Void {
++		Assert.equals(0, violations(sw('case PAINT(c) if (c == Color.Red): trace(c);')).length);
++		Assert.equals(0, violations(sw('case PAINT(c) if (Color.Red == c): trace(1);')).length);
++	}
++
++	/** A binder standing for the whole subject is held to the subject's own type: a constructor needs it to admit null. */
++	@:pin('control')
++	@:killer('M-CAPTURE-NULL-SLOT-UNASKED')
++	@:killer('M-CAPTURE-CONSTRUCTOR-REFUSED')
++	public function testAConstructorAsTheWholePatternNeedsANullableSubject(): Void {
++		final arm: String = 'case t if (t == Color.Red): trace(t);';
++		final over: (String) -> String = type ->
++			'${TYPES}class C {\n\tfunction f(c:$type):Void {\n\t\tswitch c {\n\t\t\t$arm\n\t\t\tcase _:\n\t\t}\n\t}\n}\n';
++		Assert.equals(0, violations(over('Color')).length);
++		final fixed: String = fixed(over('Null<Color>'));
++		Assert.isTrue(fixed.indexOf('case t = Color.Red: trace(t);') != -1, fixed);
++	}
++
+ 	/** `arms` in a switch over an `Item`, the fixture types declared beside it. */
+ 	private function sw(arms: String): String {
+ 		return '${TYPES}class C {\n\tfunction f(it:Item, other:Kind, names:Map<Kind, String>):Void {\n\t\tswitch it {\n\t\t\t$arms\n'
