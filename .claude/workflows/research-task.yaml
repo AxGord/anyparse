@@ -4,9 +4,9 @@ description: >-
   dispatcher driven by a driver agent): claim → prepare [exec: a worktree detached at a pinned commit, no
   build] → investigate (one read-only agent: report.md, the question check first) → check [exec: the
   report's shape and asked-for counts] → verify (one independent agent; one fix round at most) → close
-  [exec: the line is marked done, the slot frees, logs copied to .claude/backups/slice-logs/<ID>/,
-  worktree removed] → present (hand-back: the parent relays `## For the user` in Russian; nothing is queued
-  before the user answers). No code, no arms, no battery, no land. A stage whose row is a Codex one
+  [exec: the report is kept in .claude/backups/slice-logs/<ID>/, the line is marked done] → drop_dirs
+  [detached exec: the other logs kept too when small, worktree and logs removed] → present (hand-back:
+  the parent relays `## For the user` in Russian; nothing is queued before the user answers). No code, no arms, no battery, no land. A stage whose row is a Codex one
   (`codex:<id>`) runs investigate or verify as an exec through the engine's wf-codex runner, read-only, its
   final message written to the same report.md / verify.md; a failed run falls back to the Claude spawn.
 initial: claim
@@ -402,16 +402,14 @@ states:
   close:
     type: exec
     cwd: "{{project_root}}"
-    # The line closes before the user answers; what is proposed stays in the report. Logs first, then the mark, then the worktree:
-    # a failure leaves the report kept and the line unmarked, never the reverse. present.md is the parent's instruction sheet.
+    # The line closes before the user answers; what is proposed stays in the report. The report first, then the mark: a failure
+    # leaves the report kept and the line unmarked, never the reverse. Nothing here grows with the size of the logs: that is
+    # drop_dirs. closed-by.txt lets the same session close again. present.md is the parent's instruction sheet.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
       case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
       keep="$WF_PROJECT_ROOT/.claude/backups/slice-logs/$SLICE"; mkdir -p "$keep" || exit 1
-      if [ -d "$WT-logs" ]; then
-        if [ "$(du -sk "$WT-logs" | cut -f1)" -le 40000 ]; then cp -Rp "$WT-logs/." "$keep/" || exit 1
-        else for n in report.md verify.md pinned.txt; do [ -f "$WT-logs/$n" ] && cp -p "$WT-logs/$n" "$keep/"; done; fi
-      fi
+      for n in report.md verify.md pinned.txt; do [ ! -f "$WT-logs/$n" ] || cp -p "$WT-logs/$n" "$keep/" || exit 1; done
       [ -s "$keep/report.md" ] || { echo "no report in $keep: nothing closed"; exit 2; }
       verdict=$(head -2 "$keep/verify.md" 2>/dev/null | tr '\n' ' ')
       deps=$(awk -v id="$SLICE" '$0 ~ /^  - id: /{cur=$3} /^    after:/{ if ($0 ~ "(^|[^A-Za-z0-9-])" id "([^A-Za-z0-9-]|$)") print cur}' "$QUEUE" | sed 's/^/  - /')
@@ -428,20 +426,50 @@ states:
         printf '4. The report'"'"'s `## For the parent`: the docs/decisions.md line (only when the report refutes a hypothesis, through `node bin/dev.js decision --commit --slice %s "<text>"`) and any CLAUDE.md edit the line names are yours, on main. Commit on main only through those two commands, never `git commit` by hand: both wait for a landing in flight (the `anyparse-land` lock), a by-hand commit fails that landing at its advance. A CLAUDE.md edit: make it, then `node bin/dev.js main-commit -m "<message>" CLAUDE.md`.\n' "$SLICE" ;;
         esac
       } > "$keep/present.md"
-      "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "RESEARCH report $(date +%F): ${verdict:-no verifier verdict}; read $keep/report.md" || { echo "the line was not marked done: $keep kept"; exit 3; }
-      if [ -d "$WT" ]; then
-        dirty=$(git -C "$WT" status --porcelain)
-        if [ -z "$dirty" ]; then git worktree remove --force "$WT" || echo "worktree $WT not removed"; rm -rf "$WT-logs"
-        else echo "kept $WT: not clean"; echo "$dirty" | head -5; fi
+      if [ -n "$WF_SESSION_ID" ] && [ "$(cat "$keep/closed-by.txt" 2>/dev/null)" = "$WF_SESSION_ID" ]; then echo "$SLICE was marked done by this session before"
+      else
+        "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "RESEARCH report $(date +%F): ${verdict:-no verifier verdict}; read $keep/report.md" || { echo "the line was not marked done: $keep kept"; exit 3; }
+        printf '%s\n' "$WF_SESSION_ID" > "$keep/closed-by.txt"
       fi
-      echo "closed $SLICE, logs in $keep"
+      echo "closed $SLICE, report in $keep"
     env:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
       QUEUE: "{{context.queue_file}}"
     timeout: 120000
-    on_success: present
+    context_set:
+      closed_note: "{{stdout}}"
+    on_success: drop_dirs
     on_error: close_failed
+
+  drop_dirs:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # The line is closed by now, so nothing waits for this and no exit of it is a failure: the folders may hold gigabytes. The
+    # rename comes after the copy, so a copy cut short finds the logs under their own name, and before the removal, so what a
+    # cut removal leaves is known by its name and a second run finishes it. An edited tree stays with its logs.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
+      keep="$WF_PROJECT_ROOT/.claude/backups/slice-logs/$SLICE"
+      rm -rf "$WT.removing" "$WT-logs.removing"
+      if [ -d "$WT" ]; then
+        dirty=$(git -C "$WT" status --porcelain) || { echo "kept $WT: its status is not readable"; exit 1; }
+        [ -z "$dirty" ] || { echo "kept $WT and its logs: not clean"; exit 0; }
+      fi
+      if [ -d "$WT-logs" ] && [ "$(du -sk "$WT-logs" | cut -f1)" -le 40000 ]; then cp -Rp "$WT-logs/." "$keep/" || { echo "kept $WT-logs: not copied to $keep"; exit 1; }; fi
+      for d in "$WT" "$WT-logs"; do [ ! -e "$d" ] || mv "$d" "$d.removing" || exit 1; done
+      git worktree prune
+      rm -rf "$WT.removing" "$WT-logs.removing" || { echo "not all of $WT.removing and $WT-logs.removing was removed"; exit 1; }
+      echo "removed $WT and its logs"
+    env:
+      SLICE: "{{context.slice}}"
+      WT: "{{context.wt}}"
+    detach: { result_key: dirs_dropped }
+    timeout: 3600000
+    on_success: present
+    on_error: present
 
   close_failed:
     ask: parent
@@ -457,7 +485,7 @@ states:
   present:
     prompt: |-
       Research line {{context.slice}} is closed and its report is kept:
-      {{stdout}}
+      {{context.closed_note}}
       Do this in order, each its own call: `context_set({session_id: "{{session_id}}", key: "ask_parent", value: "research report of {{context.slice}} ready for the user"})`, then transition `done`, then SubagentHandback with EXACTLY this one line (the parent reads the named file and relays it; a research line has no landed sha):
       NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=research report ready, the line is closed and its slot is free see={{project_root}}/.claude/backups/slice-logs/{{context.slice}}/present.md
     transitions:

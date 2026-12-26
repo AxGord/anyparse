@@ -3,8 +3,9 @@ description: >-
   One anyparse slice, a child session of slice-dispatch driven by the dispatcher
   agent itself: claim → prepare [exec worktree] → work (slice-worker agent) →
   review (slice-review) → land [exec dev land under the anyparse-land lock] →
-  bookkeeping → cleanup [exec] → done. The worker's and reviewer's sessions are
-  started here. Claude agents are linked to their sessions, so a resume names who to wake.
+  bookkeeping → cleanup [exec] → drop_logs [detached exec] → done. The worker's and
+  reviewer's sessions are started here. Claude agents are linked to their sessions, so
+  a resume names who to wake.
 initial: claim
 max_transitions: 160
 # difficulty (the queue line's, 1..10) → model/effort per stage; a line without one keeps its own columns.
@@ -1738,15 +1739,34 @@ states:
       [ -f "$keep/battery-table.txt" ] || printf '%s\n' "$LAND_TABLE" > "$keep/land-table.txt"
       [ -f "$WT-logs/probe-additions.json" ] && [ -d "$WT-logs/review-probe" ] && [ "$(du -sk "$WT-logs/review-probe" | cut -f1)" -le 20000 ] && cp -Rp "$WT-logs/review-probe" "$keep/"
       { echo "== $SLICE"; cat "$keep/open-items.txt" 2>/dev/null; if [ -f "$keep/probe-additions.json" ]; then echo "probe-additions: $keep/probe-additions.json"; fi; sed -n '/^Open for the parent/p;/Notes (non-blocking)/,/^$/p' "$keep/review.md" 2>/dev/null; } >> .claude/backups/slice-logs/lessons-pending.txt
-      rm -rf "$WT-logs" "/tmp/pony-$SLICE"
-      echo "removed $WT, batch/hxqb-$SLICE, its logs"
+      echo "removed $WT, batch/hxqb-$SLICE; its logs go in drop_logs"
     env:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
       LAND_TABLE: "{{context.land_table}}"
     timeout: 120000
-    on_success: done
+    on_success: drop_logs
     on_error: cleanup_failed
+
+  drop_logs:
+    station: false
+    type: exec
+    # The slice is landed and its records are kept, so nothing waits for this and no exit of it is a failure: the folders may
+    # hold gigabytes. The rename frees the slice's path at once and marks what is left to remove.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
+      rm -rf "$WT-logs.removing"
+      [ ! -e "$WT-logs" ] || mv "$WT-logs" "$WT-logs.removing" || exit 1
+      rm -rf "$WT-logs.removing" "/tmp/pony-$SLICE" || { echo "not all of $WT-logs.removing was removed"; exit 1; }
+      echo "removed the logs of $SLICE"
+    env:
+      SLICE: "{{context.slice}}"
+      WT: "{{context.wt}}"
+    detach: { result_key: logs_dropped }
+    timeout: 3600000
+    on_success: done
+    on_error: done
 
   cleanup_failed:
     prompt: |-
