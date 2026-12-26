@@ -1,12 +1,15 @@
 package unit.dev;
 
+import dev.BaseBranch.BaseGot;
 import dev.BaseLint;
+import dev.BatteryAsk;
 import dev.GateRecord;
 import dev.GateReuse;
 import dev.Land;
 import dev.LandCloud;
 import dev.LandFormat.FormatTools;
 import dev.SuiteImpact.SuiteScope;
+import devkit.Args;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -23,6 +26,9 @@ private typedef Landing = {
 	/** The flags of the landing's battery; empty when none ran. */
 	var flags: Array<String>;
 
+	/** The rows that battery takes from the record it is offered. */
+	var taken: Array<String>;
+
 	/** What this machine's `dev.js` was asked, one call a line, the scratch directory cut from it. */
 	var calls: String;
 
@@ -30,7 +36,15 @@ private typedef Landing = {
 	var offered: Null<GateRecord>;
 
 	var builds: Int;
+
+	/** Whether main's head is the slice. */
 	var landed: Bool;
+
+	/** The slice's file as main's checkout holds it, or null. */
+	var file: Null<String>;
+
+	/** Whether a brief of a conflict was left. */
+	var brief: Bool;
 
 	/** Whether the branch exists after the run. */
 	var branch: Bool;
@@ -68,9 +82,21 @@ private typedef Setup = {
 	@:optional
 	var nothing: Bool;
 
-	/** Whether main took a commit after the gate. */
+	/** The text of that path in the slice; `b` when absent. */
 	@:optional
-	var moved: Bool;
+	var text: String;
+
+	/** What a commit main took after the gate writes, by path. */
+	@:optional
+	var moved: Map<String, String>;
+
+	/** Whether the commit the gate ran on was taken off main and made anew. */
+	@:optional
+	var rewound: Bool;
+
+	/** Whether the branch here holds the gated tree over main's head, whatever main took since the gate. */
+	@:optional
+	var uprooted: Bool;
 
 	/** What the record says other than it should. */
 	@:optional
@@ -122,7 +148,8 @@ private typedef Setup = {
 
 /**
  * `dev land --cloud`: a commit a slice gate judged on another machine lands on that gate's record when it is the very tree over
- * the very base, and only after this machine ran the rows a checkout with nothing private skips.
+ * the very base and main still holds that base, wherever main moved since, and only after this machine ran the rows a checkout
+ * with nothing private skips.
  */
 @:nullSafety(Strict) final class LandCloudTest extends Test {
 
@@ -131,6 +158,12 @@ private typedef Setup = {
 
 	/** Why an earlier land found no base lint. */
 	private static final EARLIER: String = 'the machine was out of memory';
+
+	/** The file of the base both sides may change, a line apart or the same one. */
+	private static final SHARED: String = 'shared.txt';
+
+	/** A file main takes after the gate. */
+	private static final TOOK: String = 'c.txt';
 
 	private var _declared: String = '';
 
@@ -247,16 +280,6 @@ private typedef Setup = {
 	}
 
 	@:pin('control')
-	@:killer('M-LAND-CLOUD-BASE-BLIND')
-	public function testAMainThatMovedSinceTheGateIsRefusedBeforeAnythingIsMade(): Void {
-		final run: Landing = land({ moved: true });
-		Assert.equals(1, run.status);
-		Assert.stringContains('gate the slice again on it', run.output);
-		Assert.equals(0, run.builds);
-		Assert.isFalse(run.branch || run.landed);
-	}
-
-	@:pin('control')
 	@:killer('M-LAND-CLOUD-TREE-BLIND')
 	public function testAChangeOtherThanTheGatedTreeIsRefusedAndLeavesNoBranch(): Void {
 		final run: Landing = land({ record: record -> record.tree = 'deadbeefdeadbeef' });
@@ -266,22 +289,26 @@ private typedef Setup = {
 		Assert.isFalse(run.output.contains(LandCloud.NODE_PIN), 'the node is the same, so its pin is not to blame');
 		Assert.equals(0, run.builds);
 		Assert.isFalse(run.branch || run.landed);
+		final moved: Landing = land({ moved: [TOOK => 'c\n'], record: record -> record.tree = 'deadbeefdeadbeef' });
+		Assert.equals(1, moved.status, 'nor over a main that moved');
+		Assert.stringContains('the gate judged deadbeefd', moved.output);
+		Assert.isFalse(moved.branch || moved.landed);
 	}
 
 	@:pin('control')
 	@:killer('M-LAND-CLOUD-DECLARED-LANDS')
 	public function testARecordThatCannotStandIsRefusedWhateverItsBranchHolds(): Void {
 		final record: GateRecord = gated('t1', 'b1', 't0');
-		Assert.isNull(LandCloud.refusal(record, 'b1', false));
-		Assert.stringContains('cannot run the rows', LandCloud.refusal(record, 'b1', true) ?? '', 'a machine with nothing private');
+		Assert.isNull(whyNot(record, false));
+		Assert.stringContains('cannot run the rows', whyNot(record, true) ?? '', 'a machine with nothing private');
 		record.passed = false;
-		Assert.stringContains('failed', LandCloud.refusal(record, 'b1', false) ?? '');
+		Assert.stringContains('failed', whyNot(record, false) ?? '');
 		record.passed = true;
 		record.base = null;
-		Assert.stringContains('older gate', LandCloud.refusal(record, 'b1', false) ?? '');
+		Assert.stringContains('older gate', whyNot(record, false) ?? '');
 		record.base = 'b1';
 		record.tip = null;
-		Assert.stringContains('older gate', LandCloud.refusal(record, 'b1', false) ?? '');
+		Assert.stringContains('older gate', whyNot(record, false) ?? '');
 	}
 
 	@:pin('control')
@@ -382,6 +409,101 @@ private typedef Setup = {
 		Assert.isFalse(run.branch || run.landed);
 	}
 
+	/** Main took another file since the gate: the slice lands beside it, and no row of the record stands for the two together. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-PATCH-ON-HEAD')
+	@:killer('M-GATE-REUSE-ANY-MOVE-TOLERATED')
+	public function testAMainThatTookAnotherFileSinceTheGateTakesTheSliceAndTheBatteryRunsEveryRow(): Void {
+		final still: Landing = land({});
+		Assert.same(['suite', 'corpus', 'kit probes'], still.taken, 'a main that did not move takes what the gate passed');
+		Assert.isFalse(still.output.contains('main moved on to'), still.output);
+		final run: Landing = land({ moved: [TOOK => 'c\n'] });
+		Assert.equals(0, run.status, run.output);
+		Assert.isTrue(run.landed && run.file == 'b\n');
+		Assert.isTrue(run.flags.contains('--reuse'), 'the record is offered, as a local one is');
+		Assert.same([], run.taken);
+		Assert.stringContains('main moved on to', run.output);
+		Assert.stringContains('logs/candidate scrub-guard\n', run.calls);
+	}
+
+	public function testAMainThatChangedAnotherLineOfTheSlicesFileIsMergedAndJudgedHere(): Void {
+		final run: Landing = land({ added: SHARED, text: shared([1 => 'slice']), moved: [SHARED => shared([7 => 'main'])] });
+		Assert.equals(0, run.status, run.output);
+		Assert.isTrue(run.landed);
+		Assert.equals(shared([1 => 'slice', 7 => 'main']), run.file);
+		Assert.same([], run.taken);
+	}
+
+	/**
+	 * A conflict leaves main as it was and sends the slice back to its
+	 * session, with no `--resolve` line that lands it without its record.
+	 */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-CONFLICT-BRIEFED')
+	public function testAConflictWithAMovedMainAsksForARebaseAndAnotherGate(): Void {
+		final run: Landing = land({ added: SHARED, text: shared([4 => 'slice']), moved: [SHARED => shared([4 => 'main'])] });
+		Assert.equals(1, run.status);
+		Assert.stringContains('git could not merge $SHARED — rebase the slice on main and gate it again', run.output);
+		Assert.stringContains('main untouched', run.output);
+		Assert.isFalse(run.landed || run.brief);
+		Assert.equals(shared([4 => 'main']), run.file);
+		Assert.equals(0, run.builds);
+	}
+
+	@:pin('control')
+	@:killer('M-GATE-REUSE-TOLERATED-REFUSED')
+	public function testAMainThatTookOnlyPathsNoTestReadsKeepsTheWholeRecord(): Void {
+		final run: Landing = land({ moved: ['docs/journal/x.md' => 'x\n'] });
+		Assert.equals(0, run.status, run.output);
+		Assert.isTrue(run.landed);
+		Assert.same(['suite', 'corpus', 'kit probes'], run.taken);
+		final both: Landing = land({ moved: ['docs/journal/x.md' => 'x\n', TOOK => 'c\n'] });
+		Assert.equals(0, both.status, both.output);
+		Assert.same([], both.taken, 'a tolerated path beside another changes nothing');
+	}
+
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-BASE-BLIND')
+	public function testABaseMainDoesNotHoldIsRefusedBeforeAnythingIsMade(): Void {
+		final rewound: Landing = land({ rewound: true });
+		final unknown: Landing = land({ record: record -> record.base = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' });
+		for (run in [rewound, unknown]) {
+			Assert.equals(1, run.status);
+			Assert.stringContains('does not hold — gate the slice again on it', run.output);
+			Assert.equals(0, run.builds);
+			Assert.isFalse(run.branch || run.landed);
+		}
+	}
+
+	/** The gated tree committed over what main took since reads as the revert of it, which no gate judged. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-PARENT-BLIND')
+	public function testABranchOfTheGatedTreeOverAnotherParentIsRefusedAndKept(): Void {
+		final run: Landing = land({ moved: [TOOK => 'c\n'], uprooted: true });
+		Assert.equals(1, run.status);
+		Assert.stringContains('the gate ran on base', run.output);
+		Assert.stringContains('git branch -D $BRANCH', run.output);
+		Assert.equals(0, run.builds);
+		Assert.isTrue(run.branch);
+		Assert.isFalse(run.landed);
+		final both: Landing = land({ moved: [TOOK => 'c\n'], uprooted: true, record: record -> record.node = 'v0.0.1' });
+		Assert.stringContains('the gate ran on base', both.output, 'the reason is the one the remedy is for');
+		Assert.stringContains('git branch -D $BRANCH', both.output);
+		Assert.isFalse(both.output.contains('another node'), both.output);
+	}
+
+	/**
+	 * The base of the infra comparison is the commit the candidate grew from:
+	 * over the gate's own, main's rule changes since would be the slice's.
+	 */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-BASELINE-ON-GATE-BASE')
+	public function testTheInfraBaselineOfAMovedMainIsTakenAtItsHeadAndNotAtTheGatesBase(): Void {
+		final run: Landing = land({ added: 'src/anyparse/check/X.txt', infra: ['/infra/one'], moved: [TOOK => 'c\n'] });
+		Assert.stringContains('--infra-tree=/infra/one without the slice over $TOOK', run.calls);
+		Assert.isFalse(run.baseLeft);
+	}
+
 	/** A `dev land --cloud` of a one-file slice another machine gated on main's head, as `shape` departs from it. */
 	private static function land(shape: Setup): Landing {
 		return TempDir.with(scratch -> {
@@ -392,6 +514,7 @@ private typedef Setup = {
 			for (path in ['$repo/bin', cloud, logs]) FileSystem.createDirectory(path);
 			scaffold(dir, shape);
 			final flags: Array<String> = [];
+			final taken: Array<String> = [];
 			final printed: Array<String> = [];
 			var builds: Int = 0;
 			final status: Int = Land.land({
@@ -421,6 +544,7 @@ private typedef Setup = {
 						File.saveContent('$dir/cache/${dev.Battery.keyOf(repo, 'HEAD')}-suite.txt', '1 2\n');
 					} else {
 						for (word in words) flags.push(word);
+						for (row in GateReuse.offer(new BatteryAsk(new Args(words)), tree, line -> {}).rows) taken.push(row);
 					}
 					return Passed;
 				},
@@ -434,7 +558,10 @@ private typedef Setup = {
 				calls: FileSystem.exists('$dir/calls') ? File.getContent('$dir/calls').replace('$dir/', '') : '',
 				offered: GateReuse.read('$logs/cloud/${GateReuse.FILE}'),
 				builds: builds,
-				landed: FileSystem.exists('$repo/${shape.added ?? 'b.txt'}'),
+				taken: taken,
+				landed: cmd('git -C $repo log -1 --format=%s').run().out.trim() == 'slice',
+				file: textOf('$repo/${shape.added ?? 'b.txt'}'),
+				brief: FileSystem.exists('$logs/merge-brief.md'),
 				branch: hasBranch(repo),
 				baseline: textOf('$logs/cloud/baseline.log'),
 				excerpt: textOf('$logs/cloud/scrub-excerpt.txt'),
@@ -458,12 +585,13 @@ private typedef Setup = {
 		// what the infra row reads an engine's identity from
 		FileSystem.createDirectory('$repo/src');
 		for (path in ['src/a.txt', 'bin/apq-js-common.hxml', 'bin/apq-js.hxml']) File.saveContent('$repo/$path', '\n');
+		File.saveContent('$repo/$SHARED', shared([]));
 		git(repo, ['add', '.']);
 		git(repo, ['commit', '-q', '-m', 'base']);
 		final base: String = revision(repo, 'HEAD');
 		git(repo, ['checkout', '-q', '-b', BRANCH]);
 		FileSystem.createDirectory(Path.directory('$repo/$added'));
-		File.saveContent('$repo/$added', 'b\n');
+		File.saveContent('$repo/$added', shape.text ?? 'b\n');
 		git(repo, ['add', '.']);
 		git(repo, ['commit', '-q', '-m', 'slice', '--author', 'cloud <cloud@example.com>']);
 		final record: GateRecord = gated(GateReuse.treeOf(repo), base, revision(repo, 'HEAD'));
@@ -477,8 +605,19 @@ private typedef Setup = {
 			);
 		git(repo, ['checkout', '-q', 'main']);
 		if (!here) git(repo, ['branch', '-q', '-D', BRANCH]);
-		if (shape.stale == true) git(repo, ['branch', '-q', BRANCH, 'main']);
-		if (shape.moved == true) git(repo, ['commit', '-q', '--allow-empty', '-m', 'main moved']);
+		// an earlier round's commit over the same base: its parent is right and its tree is not
+		if (shape.stale == true) branchOf(repo, GateReuse.treeOf(repo));
+		if (shape.rewound == true) git(repo, ['commit', '-q', '--amend', '-m', 'base made anew']);
+		final moved: Null<Map<String, String>> = shape.moved;
+		if (moved != null) {
+			for (path => text in moved) {
+				FileSystem.createDirectory(Path.directory('$repo/$path'));
+				File.saveContent('$repo/$path', text);
+			}
+			git(repo, ['add', '.']);
+			git(repo, ['commit', '-q', '-m', 'main moved']);
+		}
+		if (shape.uprooted == true) branchOf(repo, record.tree);
 		if (shape.taken == true) git(repo, ['branch', '-q', 'cloud']);
 		if (shape.scrub != null) File.saveContent('$dir/scrub-${shape.scrub}', '');
 		if (shape.baselineRed == true) File.saveContent('$dir/baseline-red', '');
@@ -490,7 +629,7 @@ private typedef Setup = {
 
 	/**
 	 * This machine's `dev.js`: notes each call in `<dir>/calls`, a `slice-gate --baseline` with whether its tree holds the slice's
-	 * file `added`, and answers `scrub-guard` as the scenario's marker file says.
+	 * file `added` and `TOOK`, and answers `scrub-guard` as the scenario's marker file says.
 	 */
 	private static function standIn(dir: String, added: String): String {
 		return 'const fs = require("fs"), a = process.argv.slice(2), dir = "$dir";
@@ -498,7 +637,8 @@ const guard = marker => a[0] === "scrub-guard" && fs.existsSync(dir + "/scrub-" 
 let line = process.cwd() + " " + a.join(" ");
 if (a[0] === "slice-gate") {
   if (fs.existsSync(dir + "/baseline-red")) { process.stderr.write("no such tree\\n"); process.exit(1); }
-  line = dir + "/repo " + a.join(" ") + (fs.existsSync(a[1] + "/$added") ? " with the slice" : " without the slice");
+  line = dir + "/repo " + a.join(" ") + (fs.existsSync(a[1] + "/$added") ? " with the slice" : " without the slice")
+    + (fs.existsSync(a[1] + "/$TOOK") ? " over $TOOK" : "");
   const infra = fs.existsSync(dir + "/baseline-named") ? [{ tree: "/infra/one", snapshot: "none" }] : [];
   const base = require("child_process").execFileSync("git", ["-C", a[1], "rev-parse", "HEAD"]).toString().trim();
   fs.writeFileSync(a[a.indexOf("--logs") + 1] + "/baseline.json", JSON.stringify({ base, lists: {}, infra, frozen: [] }));
@@ -549,6 +689,29 @@ if (guard("red")) { process.stderr.write("scrub-guard: a name\\n"); process.exit
 
 	private static function git(repo: String, words: Array<String>): Void {
 		cmd('git -C $repo $words').run().check();
+	}
+
+	/** The lines of `SHARED`, those `changed` names by index in its words. */
+	private static function shared(changed: Map<Int, String>): String {
+		return [ for (i in 0...9) (changed[i] ?? 'line $i') + '\n' ].join('');
+	}
+
+	/** Why the record `gate` admits no landing onto a main that holds its base, or null when it admits one. */
+	private static function whyNot(gate: GateRecord, declared: Bool): Null<String> {
+		return switch LandCloud.rootOf(gate, 'b2', declared, base -> true) {
+			case NotGot(why): why;
+			case Got(_): null;
+		};
+	}
+
+	/** The slice's branch made of one commit of `tree` over main's head. */
+	private static function branchOf(repo: String, tree: String): Void {
+		git(repo, [
+			'branch',
+			'-q',
+			BRANCH,
+			cmd('git -C $repo commit-tree $tree -p HEAD -m slice').run().check().out.trim()
+		]);
 	}
 
 }

@@ -31,6 +31,10 @@ typedef GateFacts = {
 	@:optional
 	var only: Null<Array<String>>;
 
+	/** The tree of the offered record when `tree` differs from it in `TolerantPaths` alone; absent otherwise. */
+	@:optional
+	var tolerated: Null<String>;
+
 }
 
 /** A record a battery was offered and the battery rows it stands for. */
@@ -39,7 +43,8 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 /**
  * The one answer to "which battery rows a slice gate already passed for the exact tree a land is about to verify": the gate
  * leaves a `GateRecord` in its own logs, a land finds it beside the worktree that holds its branch, and the battery takes a
- * row over only when the land's merge has the record's very tree, the record passed and every input the row read is the same.
+ * row over only when the land's merge has the record's very tree, or one that differs from it in `TolerantPaths` alone, the
+ * record passed and every input the row read is the same. The rule is one for a gate of this machine and of another.
  */
 @:nullSafety(Strict) final class GateReuse {
 
@@ -152,7 +157,7 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 		final judged: String = GateTree.short(record.tree);
 		return if (!record.passed)
 			'the gate of $judged failed'
-		else if (record.tree != facts.tree)
+		else if (record.tree != facts.tree && record.tree != facts.tolerated)
 			'the gate judged $judged, the land verifies ${GateTree.short(facts.tree)}'
 		else if (record.toolchain != facts.toolchain)
 			'the gate of $judged built with another compiler'
@@ -192,12 +197,13 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 	public static function report(record: Null<GateRecord>, facts: GateFacts, taken: Array<String>): String {
 		if (record == null) return 'battery: the gate record could not be read — every row runs';
 		final refused: Null<String> = refusal(record, facts);
+		final beside: String = facts.tolerated == null ? '' : ', the land differs from it only in paths no test reads';
 		return if (refused != null)
 			'battery: gate record not reused — $refused'
 		else if (taken.length == 0)
 			'battery: the gate record covers no row this battery runs'
 		else
-			'battery: reused gate ${GateTree.short(record.tree)} for ${taken.join(', ')}';
+			'battery: reused gate ${GateTree.short(record.tree)} for ${taken.join(', ')}$beside';
 	}
 
 	/**
@@ -246,6 +252,7 @@ typedef GateOffer = { var gate: Null<GateRecord>; var rows: Array<String>; }
 		final gate: Null<GateRecord> = read(file);
 		final listed: Null<String> = ask.reuseImpact;
 		final facts: GateFacts = factsOf(repo, ask.quick, ask.jvmFull, listed == null ? null : SuiteReuse.classesIn(listed));
+		if (gate != null && TolerantPaths.onlyBetween(repo, gate.tree, facts.tree)) facts.tolerated = gate.tree;
 		final taken: Array<String> = gate == null ? [] : rows(gate, facts);
 		print(report(gate, facts, taken));
 		return { gate: taken.length == 0 ? null : gate, rows: taken };

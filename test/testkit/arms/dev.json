@@ -750,8 +750,8 @@
 			"name": "M-GATE-REUSE-TREE-BLIND",
 			"type": "dev.GateReuse",
 			"method": "refusal",
-			"find": "if (record.tree != facts.tree)\n\t\t\t",
-			"replace": "if (false)\n\t\t\t",
+			"find": "if (record.tree != facts.tree && record.tree != facts.tolerated)\n\t\t\t",
+			"replace": "if (false && record.tree != facts.tolerated)\n\t\t\t",
 			"note": "a gate record stands for a land whatever tree it merged, so a slice landed onto a main that moved since its gate skips the rows that never saw main's new commit"
 		},
 		{
@@ -7754,15 +7754,15 @@
 		{
 			"name": "M-LAND-CLOUD-BASE-BLIND",
 			"type": "dev.LandCloud",
-			"method": "refusal",
-			"find": "if (base != head)\n\t\t\t",
-			"replace": "if (false)\n\t\t\t",
-			"note": "a commit gated over one base lands on a main that moved since, so nothing judged the two together"
+			"method": "rootOf",
+			"find": "if (holds(base))",
+			"replace": "if (true)",
+			"note": "a commit gated over a base main does not hold, one taken off it since, lands on the gate's record"
 		},
 		{
 			"name": "M-LAND-CLOUD-TREE-BLIND",
 			"type": "dev.LandCloud",
-			"method": "admit",
+			"method": "admitOn",
 			"find": "if (refused != null) return Failed('$refused — $remedy');",
 			"replace": "",
 			"note": "a branch or a patch that is not the tree the other machine gated is admitted on its record, and the land builds and judges it here"
@@ -7770,7 +7770,7 @@
 		{
 			"name": "M-LAND-CLOUD-NODE-PIN-UNNAMED",
 			"type": "dev.LandCloud",
-			"method": "admit",
+			"method": "admitOn",
 			"find": "gate.node == facts.node",
 			"replace": "true",
 			"note": "a cloud land refused over the node only asks for another gate, which runs under the same wrong node again"
@@ -7778,7 +7778,7 @@
 		{
 			"name": "M-LAND-CLOUD-DECLARED-LANDS",
 			"type": "dev.LandCloud",
-			"method": "refusal",
+			"method": "rootOf",
 			"find": "if (declared)\n\t\t\t",
 			"replace": "if (false)\n\t\t\t",
 			"note": "a machine that declares nothing private lands a cloud-gated commit, so its scrub and infra rows are skipped on both machines"
@@ -7825,8 +7825,8 @@
 		{
 			"name": "M-LAND-CLOUD-STALE-BRANCH-REGATES",
 			"type": "dev.LandCloud",
-			"method": "admit",
-			"find": "known && facts.tree != gate.tree",
+			"method": "admitOn",
+			"find": "known && (facts.tree != gate.tree || uprooted != null)",
 			"replace": "false",
 			"note": "a branch an earlier red land made refuses the patch of the next round with the advice to gate again, which can never help"
 		},
@@ -7885,6 +7885,54 @@
 			"find": "plain && items.length == 1",
 			"replace": "items.length == 1",
 			"note": "a parenthesised single argument with a name reads as a grouped type, so a new-style function spells as an old-style chain"
+		},
+		{
+			"name": "M-LAND-CLOUD-PATCH-ON-HEAD",
+			"type": "dev.LandCloud",
+			"method": "applied",
+			"find": "['checkout', '--quiet', '--detach', base],",
+			"replace": "",
+			"note": "the returned patch is applied on main's head, so once main moved its tree is never the gated one and every cloud gate is thrown away"
+		},
+		{
+			"name": "M-LAND-CLOUD-PARENT-BLIND",
+			"type": "dev.LandCloud",
+			"method": "admitOn",
+			"find": "uprooted ?? GateReuse",
+			"replace": "GateReuse",
+			"note": "a branch of the gated tree over another parent lands, so the pick carries a change no gate saw, such as the revert of what main took since"
+		},
+		{
+			"name": "M-LAND-CLOUD-CONFLICT-BRIEFED",
+			"type": "dev.Land",
+			"method": "pick",
+			"find": "if (cloud != null) return Failed('git could not merge ${unmerged.join(', ')} — rebase the slice on main and gate it again');",
+			"replace": "",
+			"note": "a cloud slice that conflicts with a moved main is offered re-landing lines without its record, which skip the scrub and infra rows"
+		},
+		{
+			"name": "M-GATE-REUSE-TOLERATED-REFUSED",
+			"type": "dev.GateReuse",
+			"method": "offer",
+			"find": "facts.tolerated = gate.tree",
+			"replace": "facts.tolerated = null",
+			"note": "a main that took a journal line since the gate makes the land run every row the gate already passed"
+		},
+		{
+			"name": "M-GATE-REUSE-ANY-MOVE-TOLERATED",
+			"type": "dev.GateReuse",
+			"method": "offer",
+			"find": "TolerantPaths.onlyBetween(repo, gate.tree, facts.tree)",
+			"replace": "true",
+			"note": "a gate record stands for a land over a main that took source since, so no suite ever sees the two together"
+		},
+		{
+			"name": "M-LAND-CLOUD-BASELINE-ON-GATE-BASE",
+			"type": "dev.LandCloud",
+			"method": "inBase",
+			"find": "final got: BaseGot<String> = body(tree);",
+			"replace": "tree.git(['checkout', '--quiet', '--detach', GateReuse.read(record)?.base ?? 'HEAD']);\n\t\t\t\tfinal got: BaseGot<String> = body(tree);",
+			"note": "the infra baseline is recorded over the gate's base, so the rule changes main took since the gate are charged to the slice"
 		}
 	]
 }

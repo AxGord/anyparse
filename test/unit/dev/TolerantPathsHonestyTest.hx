@@ -23,7 +23,9 @@ using StringTools;
 
 	/** The test files that spell a tolerated path, each as a fixture of a scratch repository. */
 	private static final FIXTURES: Array<String> = [
+		'test/unit/dev/GateReuseTest.hx',
 		'test/unit/dev/LandCandidateTest.hx',
+		'test/unit/dev/LandCloudTest.hx',
 		'test/unit/dev/LandProseTest.hx',
 		'test/unit/dev/LandTolerantMainTest.hx',
 		'test/unit/dev/TolerantPathsTest.hx'

@@ -30,9 +30,11 @@ typedef CloudAsk = {
 
 /**
  * The one answer to "may this machine land a commit a slice gate judged on another machine, and which rows does it run itself":
- * it may when the record names the commit main is at as its base and holds the very tree of the branch, under the same compiler,
- * node and corpus fork; it runs the rows a checkout with nothing private skips (`PrivateDeclaration`), over the candidate and
- * before main moves. The record is taken from the directory the caller names, never from the change it stands for.
+ * it may when main holds the commit the record names as its base and the branch is the very tree the record judged over that
+ * base, under the same compiler, node and corpus fork; it runs the rows a checkout with nothing private skips
+ * (`PrivateDeclaration`), over the candidate and before main moves. Which battery rows the record stands for once main moved
+ * is `GateReuse`'s to say, as for any land. The record is taken from the directory the caller names, never from the change it
+ * stands for.
  */
 @:nullSafety(Strict) final class LandCloud {
 
@@ -79,54 +81,42 @@ typedef CloudAsk = {
 		record = Path.join([_logs, GateReuse.FILE]);
 	}
 
-	/** The record refused or taken, and the branch made from the patch when there is none; a refusal leaves no branch. */
+	/**
+	 * The record refused or taken, and the branch made from the patch when there is none; a refusal leaves no branch of its
+	 * making.
+	 */
 	private function admit(): Outcome {
 		final offered: String = Path.join([_ask.dir, GateReuse.FILE]);
 		final read: Null<GateRecord> = GateReuse.read(offered);
 		if (read == null) return Failed('no gate record at $offered');
 		final gate: GateRecord = read;
-		final early: Null<String> = refusal(gate, head(), PrivateDeclaration.declared());
-		if (early != null) return Failed(early);
-		final known: Bool = git(['rev-parse', '-q', '--verify', 'refs/heads/$_branch']).ok;
-		final tip: BaseGot<String> = known ? Got(_branch) : applied();
-		return switch tip {
+		return switch rootOf(gate, head(), PrivateDeclaration.declared(), base -> TolerantPaths.ancestor(_repo, base, 'HEAD')) {
 			case NotGot(why): Failed(why);
-			case Got(rev):
-				final facts: GateFacts = GateReuse.factsOf(_repo, true, false, null, rev);
-				final refused: Null<String> = GateReuse.refusal(gate, facts);
-				// a red land leaves the branch it made, so the patch of a later round finds an older one here
-				final remedy: String = if (known && facts.tree != gate.tree)
-					'`$_branch` holds another tree: `git branch -D $_branch`, and the returned patch makes it anew'
-				else if (gate.node == facts.node)
-					'gate the slice again'
-				else
-					'set $NODE_PIN in $SETUP to ${facts.node}, have the cloud environment rebuilt, and gate the slice again';
-				if (refused != null) return Failed('$refused — $remedy');
-				if (!known) {
-					final made: Result = git(['branch', _branch, rev]);
-					if (!made.ok) return Failed(made.firstError());
-				}
-				take(gate);
-				Passed;
+			case Got(base): admitOn(gate, base);
 		};
 	}
 
 	/** Leaves the record for the battery, its snapshot the one lying beside it here or none, and says what it stands for. */
-	private function take(gate: GateRecord): Void {
+	private function take(gate: GateRecord, base: String): Void {
 		final sweep: String = Path.join([FileSystem.fullPath(_ask.dir), GateReuse.SWEEP]);
 		gate.sweep = gate.sweep != null && FileSystem.exists(sweep) ? sweep : null;
 		FileSystem.createDirectory(_logs);
 		GateReuse.write(record, gate);
 		final waived: String = gate.allow.length == 0 ? '' : ', waived there: ${gate.allow.join(', ')}';
-		_summary.detail('gated elsewhere as ${GateTree.short(gate.tip ?? '')} on ${GateTree.short(gate.base ?? '')}$waived');
+		final now: String = head();
+		final moved: String = now == base ? '' : ', main moved on to ${GateTree.short(now)} since';
+		_summary.detail('gated elsewhere as ${GateTree.short(gate.tip ?? '')} on ${GateTree.short(base)}$moved$waived');
 	}
 
-	/** The commit the patch makes on main's HEAD, by this machine's git user, in a tree of its own that is dropped again. */
-	private function applied(): BaseGot<String> {
+	/**
+	 * The commit the patch makes on `base`, the gate's own, by this machine's git user, in a tree of its own that is dropped again.
+	 */
+	private function applied(base: String): BaseGot<String> {
 		final patch: String = Path.join([_ask.dir, PATCH]);
 		return FileSystem.exists(patch)
 			? inBase(tree -> {
 				for (words in [
+					['checkout', '--quiet', '--detach', base],
 					['am', '--keep-cr', FileSystem.fullPath(patch)],
 					['commit', '--quiet', '--amend', '--no-edit', '--reset-author']
 				]) {
@@ -226,6 +216,39 @@ typedef CloudAsk = {
 		return cmd('git -C $_repo $words').run();
 	}
 
+	/**
+	 * The branch, or the commit the patch makes, held to the record `gate`: the very tree over the very `base` it judged. What main
+	 * took since is no part of this; the pick joins the two and the battery judges them.
+	 */
+	private function admitOn(gate: GateRecord, base: String): Outcome {
+		final known: Bool = git(['rev-parse', '-q', '--verify', 'refs/heads/$_branch']).ok;
+		final tip: BaseGot<String> = known ? Got(_branch) : applied(base);
+		return switch tip {
+			case NotGot(why): Failed(why);
+			case Got(rev):
+				final facts: GateFacts = GateReuse.factsOf(_repo, true, false, null, rev);
+				final parent: String = git(['rev-parse', '$rev^']).out.trim();
+				// the pick takes the branch's change, so the gated tree over another parent would land a change no gate saw
+				final uprooted: Null<String> = parent == base
+					? null : '`$_branch` grew from ${GateTree.short(parent)}, the gate ran on base ${GateTree.short(base)}';
+				final refused: Null<String> = uprooted ?? GateReuse.refusal(gate, facts);
+				// a red land leaves the branch it made, so the patch of a later round finds an older one here
+				final remedy: String = if (known && (facts.tree != gate.tree || uprooted != null))
+					'`$_branch` is not the gated commit: `git branch -D $_branch`, and the returned patch makes it anew'
+				else if (gate.node == facts.node)
+					'gate the slice again'
+				else
+					'set $NODE_PIN in $SETUP to ${facts.node}, have the cloud environment rebuilt, and gate the slice again';
+				if (refused != null) return Failed('$refused — $remedy');
+				if (!known) {
+					final made: Result = git(['branch', _branch, rev]);
+					if (!made.ok) return Failed(made.firstError());
+				}
+				take(gate, base);
+				Passed;
+		};
+	}
+
 	/** The gate of another machine the landing of `options` stands on, or null when the slice was gated here. */
 	public static function of(options: LandOptions, summary: Summary): Null<LandCloud> {
 		final ask: Null<CloudAsk> = options.cloud;
@@ -248,21 +271,24 @@ typedef CloudAsk = {
 	}
 
 	/**
-	 * Why the record `gate` admits no landing onto `head` whatever its branch holds, or null; `declared` is whether this machine
-	 * has nothing private.
+	 * The commit the gate of `gate` ran on, or why its record admits no landing onto main at `head` whatever its branch holds:
+	 * `declared` is whether this machine has nothing private, `holds` whether main's history has a commit.
 	 */
-	public static function refusal(gate: GateRecord, head: String, declared: Bool): Null<String> {
+	public static function rootOf(gate: GateRecord, head: String, declared: Bool, holds: String -> Bool): BaseGot<String> {
 		final base: Null<String> = gate.base;
 		return if (declared)
-			'${PrivateDeclaration.VAR}=none: this machine cannot run the rows the cloud skipped'
+			NotGot('${PrivateDeclaration.VAR}=none: this machine cannot run the rows the cloud skipped')
 		else if (!gate.passed)
-			'the gate of ${GateTree.short(gate.tree)} failed'
+			NotGot('the gate of ${GateTree.short(gate.tree)} failed')
 		else if (base == null || gate.tip == null)
-			'the gate record names no base and tip — an older gate wrote it'
-		else if (base != head)
-			'the gate ran on base ${GateTree.short(base)}, main is at ${GateTree.short(head)} — gate the slice again on it'
+			NotGot('the gate record names no base and tip — an older gate wrote it')
+		else if (holds(base))
+			Got(base)
 		else
-			null;
+			NotGot(
+				'the gate ran on base ${GateTree.short(base)}, which main at ${GateTree.short(head)}'
+				+ ' does not hold — gate the slice again on it'
+			);
 	}
 
 }

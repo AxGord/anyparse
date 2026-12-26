@@ -10,14 +10,16 @@ import devkit.Args;
 import devkit.Cmd.cmd;
 import devkit.Summary.Outcome;
 import devkit.Summary.Step;
+import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
 using StringTools;
 
 /**
- * `GateReuse`: a land takes a gate's rows over only for the very tree the gate judged, only rows the gate passed, never from
- * a failed gate, and only from the gate's logs beside the worktree that holds the branch.
+ * `GateReuse`: a land takes a gate's rows over only for the very tree the gate judged, or one that differs from it in paths no
+ * test reads, only rows the gate passed, never from a failed gate, and only from the gate's logs beside the worktree that
+ * holds the branch.
  */
 @:nullSafety(Strict) final class GateReuseTest extends Test {
 
@@ -310,6 +312,31 @@ using StringTools;
 		Assert.stringContains('another node: v22.24.0, this machine has v22.16.0', GateReuse.refusal(record, here) ?? '');
 		record.node = null;
 		Assert.stringContains('another node: none recorded, this machine has v22.16.0', GateReuse.refusal(record, here) ?? '');
+	}
+
+	/** A land of a slice gated here reads the record by the same rule: main's journal commit keeps it, any other path drops it. */
+	@:pin('control')
+	@:killer('M-GATE-REUSE-TOLERATED-REFUSED')
+	@:killer('M-GATE-REUSE-ANY-MOVE-TOLERATED')
+	public function testAnOfferedRecordStandsOverAMainThatTookOnlyPathsNoTestReads(): Void {
+		TempDir.with(dir -> {
+			final repo: String = committed(dir.file('repo'));
+			final record: GateRecord = passingHere(GateReuse.factsOf(repo, true, false));
+			final file: String = dir.file(GateReuse.FILE);
+			GateReuse.write(file, record);
+			final said: Array<String> = [];
+			final rowsAfter: String -> Array<String> = path -> {
+				FileSystem.createDirectory(Path.directory('$repo/$path'));
+				File.saveContent('$repo/$path', 'x\n');
+				git(repo, ['add', '.']);
+				git(repo, ['commit', '-q', '-m', 'main moved']);
+				return GateReuse.offer(new BatteryAsk(new Args(['--quick', '--reuse', file])), repo, said.push).rows;
+			};
+			Assert.same(['suite', 'corpus', 'jvm probe', 'kit probes', 'typer probes'], rowsAfter('docs/decisions.md'));
+			Assert.stringContains('the land differs from it only in paths no test reads', said[0]);
+			Assert.same([], rowsAfter('src/A.txt'));
+			Assert.stringContains('the gate judged', said[1]);
+		});
 	}
 
 	/** The tree a gate judged on the slice's tip, then the tree a land of it onto `main` commits, `main` moved one commit or not. */
