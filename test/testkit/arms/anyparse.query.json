@@ -19112,6 +19112,30 @@
 			"find": "case Read:\n",
 			"replace": "case Read if (false):\n",
 			"note": "a question about reading the member is answered by what changes its value, so a comparison reads nothing"
+		},
+		{
+			"name": "M-NARROW-FINAL-FIELD-UNMARKED",
+			"type": "anyparse.query.CtorFieldFold",
+			"method": "finalFinding",
+			"find": "narrows: [name]",
+			"replace": "narrows: null",
+			"note": "a field an unread project file writes becomes final, through prefer-final-field and prefer-final-public-field alike"
+		},
+		{
+			"name": "M-UNREAD-SUBSTRING-MENTION",
+			"type": "anyparse.query.UnreadSources",
+			"method": "naming",
+			"find": "RawSourceScan.mentionsWord(entry.source, name)",
+			"replace": "entry.source.indexOf(name) >= 0",
+			"note": "a longer identifier holding the name counts as naming it, so an outside file withholds fixes of declarations it never spells"
+		},
+		{
+			"name": "M-UNREAD-READ-PER-NAME",
+			"type": "anyparse.query.UnreadSources",
+			"method": "new",
+			"find": "files ?? read()",
+			"replace": "read()",
+			"note": "the project walk runs again for every asked name instead of once per run"
 		}
 	]
 }

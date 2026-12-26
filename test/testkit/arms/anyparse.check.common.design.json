@@ -3367,6 +3367,38 @@
 			"find": "final perField: Bool = perFieldOf(entry.file);",
 			"replace": "final perField: Bool = tree.children.exists(kid -> hasOpenField(kid, seams)) && perFieldOf(entry.file);",
 			"note": "the mode is read only for a file with a typedef to judge, so an unknown one goes unsaid in a run that holds none"
+		},
+		{
+			"name": "M-NARROW-TYPEDEF-UNMARKED",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "judge",
+			"find": "narrows: planned.names",
+			"replace": "narrows: null",
+			"note": "a typedef field an unread project file writes becomes final"
+		},
+		{
+			"name": "M-NARROW-PRIVATE-TYPE-UNMARKED",
+			"type": "anyparse.check.common.design.PreferPrivateSecondaryType",
+			"method": "run",
+			"find": "narrows: [declared.name]",
+			"replace": "narrows: null",
+			"note": "a secondary type an unread project file names becomes private"
+		},
+		{
+			"name": "M-NARROW-ARRAY-UNMARKED",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "keepNarrowing",
+			"find": "v.narrows = [name];",
+			"replace": "v.narrows = null;",
+			"note": "an array an unread project file pushes into is declared read-only"
+		},
+		{
+			"name": "M-NARROW-CONSTRUCTOR-MARKED",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "keepNarrowing",
+			"find": " && name != seams.constructorName",
+			"replace": "",
+			"note": "a constructor parameter is withheld by any outside file that builds any object, as its name is the keyword of a construction"
 		}
 	]
 }

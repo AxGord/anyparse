@@ -2111,6 +2111,46 @@
 			"find": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)",
 			"replace": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, false)",
 			"note": "a fix pass releases the memos of its full-scope rules, so each verifier after it records them again"
+		},
+		{
+			"name": "M-NARROW-CROSS-FILE-UNGATED",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "applyLintPass",
+			"find": "NarrowingGate.fixable(reported, cached)",
+			"replace": "reported",
+			"note": "the cross-file edit sets of the safe pass skip the gate, so a collapse spanning two files deletes the accessor an unread file overrides"
+		},
+		{
+			"name": "M-NARROW-NO-BOUNDARY-IGNORED",
+			"type": "anyparse.query.cli.command.LintCommand",
+			"method": "projectDirsOf",
+			"find": "if (document != '') out.pushUnique(Path.directory(document));",
+			"replace": "out.pushUnique(document == '' ? Path.directory(Path.directory(path)) : Path.directory(document));",
+			"note": "a project declaring no resolutionRoots is given a boundary nobody declared, so files beside the lint scope withhold its fixes"
+		},
+		{
+			"name": "M-NARROW-CROSS-FILE-SILENT",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "applyLintPass",
+			"find": "ledgerWithheld(ledger, withheld.filter(v -> touchedThisPass.contains(v.file)), passes == 1, checks);",
+			"replace": "",
+			"note": "a finding held back in a file a cross-file fix wrote is left out of the ledger, so the run never says which file to add"
+		},
+		{
+			"name": "M-NARROW-SAFE-PASS-UNGATED",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "ruleEditsFor",
+			"find": "NarrowingGate.fixable(own, cached)",
+			"replace": "own",
+			"note": "the safe pass asks a check for the edits of a finding an unread project file spells"
+		},
+		{
+			"name": "M-NARROW-LOOSE-FILE-CLAIMS-CWD",
+			"type": "anyparse.query.cli.command.LintCommand",
+			"method": "projectDirsOf",
+			"find": "if (document != '') ",
+			"replace": "",
+			"note": "a linted file under no project adds the empty directory, which is the working directory, so the project standing there reads as walked already and withholds nothing"
 		}
 	]
 }

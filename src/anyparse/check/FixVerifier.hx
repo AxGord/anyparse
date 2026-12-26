@@ -492,12 +492,7 @@ private typedef PendingEntry = {
 			for (entry in files) {
 				final own: Array<Violation> = all.filter(v -> v.file == entry.file);
 				if (own.length == 0) continue;
-				// A GROUPED check names which of its edits are inseparable — an `import` and the
-				// rewrites that need it. Every other check keeps the flat contract, and the
-				// all-null group array it yields bisects per edit exactly as it did before.
-				final edits: Array<GroupedEdit> = check is GroupedFix
-					? (cast check: GroupedFix).fixGrouped(entry.source, own, plugin, index)
-					: flatFix(check, entry.source, own, plugin, index).map(e -> { span: e.span, text: e.text, group: null });
+				final edits: Array<GroupedEdit> = editsFor(check, entry.source, own, plugin, index);
 				if (edits.length == 0) {
 					pending.push({
 						entry: entry,
@@ -1155,11 +1150,20 @@ private typedef PendingEntry = {
 		return flat.map(i -> { span: edits[i].span, text: edits[i].text });
 	}
 
-	/** The flat edits `check` proposes for `own` in `source`: a `RiskyArm`'s risky arm, every other check's `fix`. */
-	private static function flatFix(
+	/**
+	 * The edits `check` proposes for the findings of `own` a fix may act on (`NarrowingGate`) in `source`: a `GroupedFix` names which
+	 * of its edits are inseparable, an `import` and the rewrites that need it; every other check, a `RiskyArm` through its risky arm,
+	 * keeps the flat contract, and its all-null groups bisect per edit.
+	 */
+	private static function editsFor(
 		check: Check, source: String, own: Array<Violation>, plugin: GrammarPlugin, index: SymbolIndex
-	): Array<FixEdit> {
-		return check is RiskyArm ? (cast check: RiskyArm).riskyFix(source, own, plugin, index) : check.fix(source, own, plugin, index);
+	): Array<GroupedEdit> {
+		final asked: Array<Violation> = NarrowingGate.fixable(own, plugin);
+		if (check is GroupedFix) return (cast check: GroupedFix).fixGrouped(source, asked, plugin, index);
+		final flat: Array<FixEdit> = check is RiskyArm
+			? (cast check: RiskyArm).riskyFix(source, asked, plugin, index)
+			: check.fix(source, asked, plugin, index);
+		return flat.map(e -> { span: e.span, text: e.text, group: null });
 	}
 
 	/** The compiler's errors when `outcome` is a rejection; null for anything that says nothing about the candidate. */

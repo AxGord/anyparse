@@ -546,15 +546,18 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			if (pinned(lead, seams)) continue;
 			final exposed: Bool = open && (!sealed || lead.exists(m -> m.kind == seams.publicKind));
 			final contract: Bool = ctx.facts.contracts.exists(name) || lead.exists(m -> m.kind == seams.overrideKind);
+			final found: Array<Violation> = [];
 			if (field) {
 				if (!contract && !refused(name, run.names, exposed, ctx))
-					flagType(member.type, 'field', name, false, run.flows[name], ctx, seams, out);
+					flagType(member.type, 'field', name, false, run.flows[name], ctx, seams, found);
+				keepNarrowing(found, name, seams, out);
 				continue;
 			}
 			final scope: Mutations = ArrayFlows.noMutations();
 			ArrayFlows.collectMutations(member, ctx.source, seams, scope);
-			if (!contract) signature(member, name, exposed, run, scope, ctx, seams, out);
-			callbacks(member, exposed, scope, ctx, seams, out);
+			if (!contract) signature(member, name, exposed, run, scope, ctx, seams, found);
+			callbacks(member, exposed, scope, ctx, seams, found);
+			keepNarrowing(found, name, seams, out);
 			for (child in member.children) locals(child, scope, ctx, seams, out);
 		}
 	}
@@ -601,7 +604,10 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			final span: Null<Span> = field.span;
 			if (name == null || span == null || refused(name, ctx.facts.mutated.names, open, ctx)) continue;
 			final head: Null<Span> = typedefFieldHead(field, ctx.source, seams);
-			if (head != null) report(span, head, 'typedef field', name, false, ctx.facts.mutated.flows[name], ctx, seams, out);
+			if (head == null) continue;
+			final found: Array<Violation> = [];
+			report(span, head, 'typedef field', name, false, ctx.facts.mutated.flows[name], ctx, seams, found);
+			keepNarrowing(found, name, seams, out);
 		}
 	}
 
@@ -744,7 +750,9 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		) {
 			final scope: Mutations = ArrayFlows.noMutations();
 			ArrayFlows.collectMutations(member, ctx.source, seams, scope);
-			callbacks(member, open, scope, ctx, seams, out);
+			final found: Array<Violation> = [];
+			callbacks(member, open, scope, ctx, seams, found);
+			keepNarrowing(found, member.name, seams, out);
 		}
 	}
 
@@ -995,6 +1003,17 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 	/** The return type `fn` is written with: its first type child, the parameters' types being theirs. */
 	private static function returnTypeOf(fn: QueryNode, seams: Seams): Null<QueryNode> {
 		return fn.children.find(c -> seams.typeKinds.contains(c.kind));
+	}
+
+	/**
+	 * Moves `found`, the findings on the declaration of the member `name`, to `out`, each with the name a file outside the run
+	 * would spell to change the array through it or to override its signature. A constructor is overridden by nothing.
+	 */
+	private static function keepNarrowing(found: Array<Violation>, name: Null<String>, seams: Seams, out: Array<Violation>): Void {
+		for (v in found) {
+			if (name != null && name != seams.constructorName) v.narrows = [name];
+			out.push(v);
+		}
 	}
 
 }

@@ -227,7 +227,8 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			severity: Severity.Info,
 			message: 'typedef \'$name\': ${one ? 'field' : 'fields'} ${planned.names.join(', ')} never written — declare '
 			+ (one ? 'it' : 'them')
-			+ ' final'
+			+ ' final',
+			narrows: planned.names
 		});
 	}
 

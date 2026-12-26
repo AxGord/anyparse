@@ -256,8 +256,9 @@
 		{
 			"name": "M-FIXVERIFY-RISKYARM-FIX",
 			"type": "anyparse.check.FixVerifier",
-			"method": "flatFix",
-			"force": "check.fix(source, own, plugin, index)",
+			"method": "editsFor",
+			"find": "(cast check: RiskyArm).riskyFix(source, asked, plugin, index)",
+			"replace": "check.fix(source, asked, plugin, index)",
 			"note": "the verifier asks a RiskyArm check for its SAFE fix, which declines the arm's findings"
 		},
 		{
@@ -981,6 +982,14 @@
 			"find": "if (plugin is CachingGrammarPlugin) (cast plugin: CachingGrammarPlugin).parsedRoots.release();",
 			"replace": "",
 			"note": "the parsed root of every file any check asked about stays on the heap to the end of a plain lint"
+		},
+		{
+			"name": "M-NARROW-RISKY-UNGATED",
+			"type": "anyparse.check.FixVerifier",
+			"method": "editsFor",
+			"find": "NarrowingGate.fixable(own, plugin)",
+			"replace": "own",
+			"note": "the oracle-verified pass asks a check for the edits of a finding an unread project file spells, and the build that never compiles the file confirms them"
 		}
 	]
 }

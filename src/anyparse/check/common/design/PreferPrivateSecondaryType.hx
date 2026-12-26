@@ -79,7 +79,8 @@ import anyparse.query.SymbolIndex;
 					message: decline == null
 						? 'type ${declared.name} is used only inside its module — make it private'
 						: 'type ${declared.name} is used only inside its module and could be private, not rewritten: $decline',
-					declineReason: decline
+					declineReason: decline,
+					narrows: [declared.name]
 				});
 			});
 		});

@@ -475,12 +475,18 @@ private typedef MemberTables = {
 				&& BackingFieldRefs.crossFileReadRewrite(owner, c.field, prop.name, file, subtypeIndex, sourceByFile, plugin) == null
 			)
 				continue;
+			final narrowed: Array<QueryNode> = c.inlineGetter != null ? touched : deletions;
 			out.push({
 				file: file,
 				span: prop.span,
 				rule: 'trivial-getter',
 				severity: Severity.Info,
-				message: c.message
+				message: c.message,
+				// an outside subclass overriding an accessor, or reading the backing field, names what the edit takes away
+				narrows: [ for (node in narrowed) {
+					final taken: Null<String> = node.name;
+					if (taken != null) taken;
+				} ]
 			});
 		}
 	}

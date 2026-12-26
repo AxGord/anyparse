@@ -4601,6 +4601,46 @@
 					false
 				]
 			}
+		},
+		{
+			"name": "narrowing-outside-read-scope",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--fix",
+				"--rule",
+				"static-constant",
+				"--no-oracle"
+			],
+			"note": "tools/Outer.hx lies outside the only resolution root and reads `_limit` through an instance: `_limit` stays, `_free` becomes static",
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-cp",
+					"tools",
+					"Outer",
+					"--no-output"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"files": {
+				"src/Base.hx": "class Base {\n\n\tprivate final _limit:Int = 5;\n\n\tprivate final _free:Int = 6;\n\n\tpublic function new() {\n\t\ttrace(_limit + _free);\n\t}\n\n}\n",
+				"tools/Outer.hx": "class Outer extends Base {\n\tfunction read(o:Outer)\n\t\treturn o._limit;\n}\n",
+				"apq.json": "{\"resolutionRoots\": [\"src\"]}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "3edf8fc215edb4f3",
+				"files": "d9343a33f363af4b",
+				"compiles": [
+					true
+				]
+			}
 		}
 	]
 }

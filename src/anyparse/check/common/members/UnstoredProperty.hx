@@ -195,6 +195,7 @@ private typedef RunState = {
 			rule: RULE_ID,
 			severity: Severity.Info,
 			message: '$where, and nothing reads it — its read access can be never',
+			narrows: [name],
 			declineReason: carriesMetadata(property, cls, r.runKinds, r.metaKinds)
 				? 'the property carries metadata, which may reach its field in a way no text here shows'
 				: enumerates(r)

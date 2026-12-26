@@ -187,7 +187,8 @@ import anyparse.query.TokenSpans;
 			span: span,
 			rule: 'prefer-read-only-field',
 			severity: Severity.Info,
-			message: 'public field \'$name\' is written only internally; restrict writes with (default, null)'
+			message: 'public field \'$name\' is written only internally; restrict writes with (default, null)',
+			narrows: [name]
 		});
 	}
 

@@ -273,7 +273,8 @@ private typedef Ctx = {
 			span: span,
 			rule: 'static-constant',
 			severity: Severity.Info,
-			message: 'field \'$name\' is a compile-time literal, identical in every instance; use static'
+			message: 'field \'$name\' is a compile-time literal, identical in every instance; use static',
+			narrows: [name]
 		});
 	}
 

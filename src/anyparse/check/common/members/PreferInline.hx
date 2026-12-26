@@ -19,6 +19,14 @@ import anyparse.query.RawSourceScan;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 
+/** A method of the class under judgement that passed every gate its own file answers. */
+private typedef LocalMethod = {
+	final name: String;
+	final fn: QueryNode;
+	final span: Span;
+	final isStatic: Bool;
+}
+
 /**
  * Flags a method whose inlining BUYS something and that can therefore be marked `inline`, per the user's rule: use
  * `inline` on trivial getters / setters, thin delegation wrappers and no-op stubs. `Severity.Info`; `--fix` inserts
@@ -533,15 +541,16 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		// widest index — the whole declared scope read and indexed. A class offering no locally-eligible
 		// method must not pay for it, which is what makes a lint of a file with no candidate cost the
 		// harness floor instead of the index build.
-		final locals: Array<{ name: String, fn: QueryNode, span: Span, isStatic: Bool }> = [];
+		final locals: Array<LocalMethod> = [];
 		forEachMethod(cls, branch, shape, plugin.metaShape().metaKinds, (name, fn, mods, metas) -> {
 			final span: Null<Span> = fn.span;
-			if (
-				span != null && !valueBlocked.contains(name) && isCandidateMethod(name, fn, mods, metas, relaxed, retained, shape)
-			) locals.push({
+			if (span == null || valueBlocked.contains(name) || !isCandidateMethod(name, fn, mods, metas, relaxed, retained, shape)) return;
+			// Re-bound: strict null-safety does not narrow inside a struct literal.
+			final at: Span = span;
+			locals.push({
 				name: name,
 				fn: fn,
-				span: span,
+				span: at,
 				isStatic: mods.contains(staticKind)
 			});
 		});
@@ -561,7 +570,9 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		// silently and rejects it at the GENERATED override site ("Field <m> is inlined and cannot be
 		// overridden") — another file, possibly another project.
 		if (index.traits.transitivelyCarriesBuildMacro(owner, file)) return;
-		final subtypeMembers: Array<String> = index.subtypes.hasSubtype(owner, file) ? index.subtypes.subtypeMemberNames(owner, file) : [];
+		final open: Array<String> = openToSubtypes(
+			emptyHooks(cls, branch, plugin.metaShape().metaKinds, staticKind, shape), owner, file, index
+		);
 		final ifaces: Array<String> = implementedInterfaces(cls, shape.implementsClauseKind);
 		var binder: Null<OperandBinder> = null;
 		var binderBuilt: Bool = false;
@@ -574,7 +585,7 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		}
 		for (candidate in locals) {
 			final name: String = candidate.name;
-			if (subtypeMembers.contains(name)) continue;
+			if (open.contains(name)) continue;
 			// An abstract-superclass implementation carries no `override` (Haxe does
 			// not require it), so the modifier gate misses it — a resolvable
 			// supertype declaring the member means this method fills a base slot and
@@ -619,7 +630,9 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 				severity: Severity.Info,
 				message: isEmptyBody(candidate.fn, shape)
 					? 'method \'$name\' has an empty body and no value references; mark it inline — the call compiles away'
-					: 'method \'$name\' is a single-expression method with no value references; mark it inline'
+					: 'method \'$name\' is a single-expression method with no value references; mark it inline',
+				// a static method has no override for `inline` to refuse
+				narrows: candidate.isStatic ? null : [name]
 			});
 		}
 	}
@@ -901,6 +914,30 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		if (root == null || root.kind != shape.callKind || root.children.length == 0) return false;
 		final members: Null<Array<MemberInfo>> = binder()?.callees().calleeMembers(root.children[0]);
 		return members != null && members.exists(m -> m.isMacro);
+	}
+
+	/**
+	 * The methods a subtype of `owner` overrides or may be meant to: the members its subtypes declare, and all of `hooks`, the
+	 * class's empty instance methods, when one of those is among them. A subtype overriding one empty method makes the class a
+	 * template-method base, whose other empty methods are hooks as well, and `inline` on one refuses the next subclass its override.
+	 */
+	private static function openToSubtypes(hooks: Array<String>, owner: String, file: String, index: SymbolIndex): Array<String> {
+		final overridden: Array<String> = index.subtypes.subtypeMemberNames(owner, file);
+		return hooks.exists(name -> overridden.contains(name)) ? overridden.concat(hooks) : overridden;
+	}
+
+	/**
+	 * The empty instance methods of `cls`, a constructor aside. Whether one could be inlined itself is not asked: an overridden
+	 * empty method that is no candidate still makes the class a template-method base.
+	 */
+	private static function emptyHooks(
+		cls: QueryNode, branch: MemberBranchSeams, metaKinds: Array<String>, staticKind: String, shape: RefShape
+	): Array<String> {
+		final hooks: Array<String> = [];
+		forEachMethod(cls, branch, shape, metaKinds, (name, fn, mods, metas) -> {
+			if (!mods.contains(staticKind) && !isReservedMemberName(name) && isEmptyBody(fn, shape)) hooks.push(name);
+		});
+		return hooks;
 	}
 
 }

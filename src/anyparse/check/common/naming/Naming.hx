@@ -140,7 +140,9 @@ final class Naming extends RuleBase implements CrossFileFix implements RiskyArm 
 		_crossRenamed = crossRenamed;
 		for (v in out) {
 			final arm: Null<Privatized> = privatizedOf(v);
-			if (arm != null) v.message += ' — nothing outside ${arm.owner} reads it, so the fix makes it private';
+			if (arm == null) continue;
+			v.message += ' — nothing outside ${arm.owner} reads it, so the fix makes it private';
+			v.narrows = [arm.name];
 		}
 		return out;
 	}

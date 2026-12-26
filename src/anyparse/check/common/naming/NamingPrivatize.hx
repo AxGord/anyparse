@@ -25,7 +25,7 @@ typedef PrivatizeCandidate = {
 };
 
 /** One proven privatization: the `public` keyword the edit replaces, and the type nothing outside of reads the member. */
-typedef Privatized = { final keywordSpan: Span; final owner: String; };
+typedef Privatized = { final keywordSpan: Span; final owner: String; final name: String; };
 
 /** The whole-run reference evidence, gathered once where the entire file set is in hand. */
 private typedef Evidence = {
@@ -141,7 +141,7 @@ private typedef FoundMember = { final run: Array<QueryNode>; final certain: Bool
 			// Re-bound: strict null-safety does not narrow inside a struct literal.
 			final keywordAt: Span = keywordSpan;
 			final ownerName: String = owner;
-			final proven: Privatized = { keywordSpan: keywordAt, owner: ownerName };
+			final proven: Privatized = { keywordSpan: keywordAt, owner: ownerName, name: c.decl.name };
 			out[CheckScan.spanKey(c.file, declSpan)] = proven;
 		}
 		return out;

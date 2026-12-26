@@ -171,7 +171,7 @@ import anyparse.query.TypeInfoProvider;
 	private static inline function flag(
 		out: Array<Violation>, file: String, span: Span, name: String, reason: String, decline: Null<String>
 	): Void {
-		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-field', 'field \'$name\' $reason; use final', decline));
+		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-field', name, 'field \'$name\' $reason; use final', decline));
 	}
 
 	/**

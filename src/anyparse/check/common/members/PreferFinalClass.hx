@@ -205,7 +205,8 @@ private typedef ClassHead = { final file: String; final name: String; final keyw
 				span: h.keyword,
 				rule: RULE_ID,
 				severity: Severity.Info,
-				message: 'class \'${h.name}\' is extended by nothing in the declared closed world — use the final class modifier'
+				message: 'class \'${h.name}\' is extended by nothing in the declared closed world — use the final class modifier',
+				narrows: [h.name]
 			});
 		}
 		return out;

@@ -1714,6 +1714,86 @@
 			"find": "build?.withDefaultValue(plan.paramEnd, constant)",
 			"replace": "{ span: new Span(plan.paramEnd, plan.paramEnd), text: constant.text }",
 			"note": "the default value is written without asking the grammar, so a grammar that gives none still gets an edit"
+		},
+		{
+			"name": "M-NARROW-INLINE-UNMARKED",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "considerClass",
+			"find": "narrows: candidate.isStatic ? null : [name]",
+			"replace": "narrows: null",
+			"note": "prefer-inline names nothing its edit narrows, so a method an unread project file overrides is made inline and the oracle confirms it"
+		},
+		{
+			"name": "M-INLINE-SIBLING-HOOK-IGNORED",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "openToSubtypes",
+			"find": "return hooks.exists(name -> overridden.contains(name)) ? overridden.concat(hooks) : overridden;",
+			"replace": "return overridden;",
+			"note": "only the overridden empty method is kept, so its sibling hooks in a template-method base are made inline and refuse the next subclass"
+		},
+		{
+			"name": "M-NARROW-READ-ONLY-UNMARKED",
+			"type": "anyparse.check.common.members.PreferReadOnlyField",
+			"method": "considerField",
+			"find": "narrows: [name]",
+			"replace": "narrows: null",
+			"note": "a field an unread project file writes becomes (default, null)"
+		},
+		{
+			"name": "M-NARROW-FINAL-CLASS-UNMARKED",
+			"type": "anyparse.check.common.members.PreferFinalClass",
+			"method": "unextendedFindings",
+			"find": "narrows: [h.name]",
+			"replace": "narrows: null",
+			"note": "a class an unread project file extends becomes final"
+		},
+		{
+			"name": "M-NARROW-UNSTORED-UNMARKED",
+			"type": "anyparse.check.common.members.UnstoredProperty",
+			"method": "considerSetter",
+			"find": "narrows: [name],",
+			"replace": "narrows: null,",
+			"note": "the read access of a property an unread project file reads becomes never"
+		},
+		{
+			"name": "M-NARROW-GETTER-UNMARKED",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "considerClass",
+			"find": "if (taken != null) taken;",
+			"replace": "if (taken != null && taken == \"\") taken;",
+			"note": "an accessor an unread project file overrides is deleted with the collapse of its property"
+		},
+		{
+			"name": "M-NARROW-STATIC-UNMARKED",
+			"type": "anyparse.check.common.members.StaticConstant",
+			"method": "consider",
+			"find": "narrows: [name]",
+			"replace": "narrows: null",
+			"note": "a field an unread subclass reads through an instance becomes static"
+		},
+		{
+			"name": "M-INLINE-STATIC-HOOK",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "emptyHooks",
+			"find": "!mods.contains(staticKind) && ",
+			"replace": "",
+			"note": "an empty static method counts as a hook of the template-method base, though no subclass can override it"
+		},
+		{
+			"name": "M-INLINE-HOOK-FILTERED",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "considerClass",
+			"find": "emptyHooks(cls, branch, plugin.metaShape().metaKinds, staticKind, shape)",
+			"replace": "[ for (l in locals) if (!l.isStatic && isEmptyBody(l.fn, shape)) l.name ]",
+			"note": "only a method that is itself an inline candidate marks the class as a template-method base, so the empty sibling of an overridden hook that is no candidate is made inline"
+		},
+		{
+			"name": "M-INLINE-CONSTRUCTOR-HOOK",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "emptyHooks",
+			"find": "!isReservedMemberName(name) && ",
+			"replace": "",
+			"note": "an empty constructor counts as a hook a subclass overrides, so every empty method beside it is left alone"
 		}
 	]
 }

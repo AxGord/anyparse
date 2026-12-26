@@ -69,6 +69,27 @@ never reported and never edited by `--fix`; only the files named on the command
 line are. The roots are read lazily — a run whose checks demand no cross-file
 resolution never touches them.
 
+A fix that NARROWS what other code may do with a declaration (`inline`, `final`, `static`, a narrower access, a
+removed accessor, a read-only type) is withheld when a source of the project that the run did not read spells the
+declaration's name: that file may override, write or extend it, and no configured `compilerOracle` build has to
+compile it, so the oracle could confirm the break. The project is the directory of the outermost `apq.json` declaring
+`resolutionRoots` (or a `thread-safety` closed world) above a linted file; its sources are read by name only, on the
+first such finding a `--fix` reaches, and hidden directories, `node_modules` and a nested repository are left out.
+A project that declares only the closed world is covered while the standard library is in the resolution scope: with
+`"resolutionStd": false` (or no standard library found) and no `resolutionRoots` or `resolutionLibs`, the run has no
+resolution scope to hang the question on and the fix is applied, so declare `resolutionRoots` there.
+The finding is still reported, and the decline names the file and the remedy (a run that wrote nothing prints its
+declines under `--verbose`):
+
+```text
+the project file tools/Outer.hx names `cfg` and this run did not read it — add its folder to "resolutionRoots" in apq.json
+```
+
+The rules under this gate: `prefer-inline`, `prefer-final-field`, `prefer-final-public-field`,
+`prefer-read-only-field`, `prefer-final-class` (closed world), `prefer-final-typedef-fields`,
+`prefer-read-only-array`, `prefer-private-secondary-type`, `static-constant`, `trivial-getter`, `unstored-property`
+and the arm of `naming` that makes a member private.
+
 A top-level `"resolutionLibs"` (array of haxelib NAMES) is the preferred form
 for a library that is installed through haxelib: each name is resolved to that
 library's actual source directory via `haxelib libpath <name>` (honouring a

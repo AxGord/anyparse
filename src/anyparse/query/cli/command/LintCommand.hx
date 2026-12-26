@@ -8,12 +8,14 @@ import anyparse.check.LintDocuments;
 import anyparse.check.Linter;
 import anyparse.check.Severity;
 import anyparse.check.common.design.ThreadSafety;
+import anyparse.check.common.design.threads.ProjectCoverage;
 import anyparse.check.common.members.MemberOrderOptions;
 import anyparse.core.PhaseTimings;
 import anyparse.query.CachingGrammarPlugin.LibrarySources;
 import anyparse.query.CachingGrammarPlugin.ResolutionScope;
 import anyparse.query.ExitCode.*;
 import anyparse.query.OracleProvider;
+import anyparse.query.UnreadSources;
 import anyparse.query.cli.CliArgs.ResolvedInputs;
 import haxe.io.Path;
 
@@ -310,7 +312,8 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		final resolutionRoots: Array<String> = unionConfigStrings(paths, resolveConfig, c -> c.resolutionRoots());
 		final resolutionLibs: Array<String> = unionConfigStrings(paths, resolveConfig, c -> c.resolutionLibs());
 		final unconfigured: Null<ResolutionScope> = resolutionThunk(
-			plugin.langName(), files, resolutionRoots, resolutionLibs, paths.foreach(p -> resolveConfig(p).resolutionStd()), ledger
+			plugin.langName(), files, resolutionRoots, resolutionLibs, paths.foreach(p -> resolveConfig(p).resolutionStd()), ledger,
+			projectDirsOf.bind(paths)
 		);
 		// Compiler oracle (opt-in via apq.json `compilerOracle`): a project-level
 		// setting, so the config resolved for the first linted file carries it for the
@@ -423,10 +426,13 @@ typedef LineWindow = { final from: Int; final to: Int; };
 	 * Reading the `files` array live keeps the report portion current across `--fix` passes; the
 	 * library portion is immutable. Every root is walked for the files of grammar `lang` — the
 	 * grammar the scope is parsed by — never by an extension of its own.
+	 *
+	 * `projectDirs` names the directories of the linted projects, whose files neither half holds `ResolutionSources.unread`
+	 * answers for; without it no file is known to be missing.
 	 */
 	public static function resolutionThunk(
 		lang: String, files: Array<{ file: String, source: String }>, roots: Array<String>, libNames: Array<String>, stdEnabled: Bool,
-		ledger: RunLedger
+		ledger: RunLedger, ?projectDirs: () -> Array<String>
 	): Null<ResolutionScope> {
 		final declared: Bool = roots.length > 0 || libNames.length > 0;
 		if (stdEnabled && CliArgs.langOfFile(StdResolver.STD_MARKER) == lang) {
@@ -454,6 +460,13 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		var declaredLibrary: Null<Array<{ file: String, source: String }>> = null;
 		var rootsMatched: Bool = false;
 		var rootsAllMatched: Bool = false;
+		final dirsOf: () -> Array<String> = projectDirs ?? () -> [];
+		final unread: UnreadSources = new UnreadSources(() -> {
+			final held: Map<String, Bool> = reportPaths.copy();
+			final beside: Array<{ file: String, source: String }> = library ?? [];
+			for (entry in beside) held[identity(entry.file)] = true;
+			return UnreadProjectFiles.read(lang, dirsOf(), held.exists, identity);
+		});
 		return {
 			declared: declared,
 			sources: () -> {
@@ -483,7 +496,8 @@ typedef LineWindow = { final from: Int; final to: Int; };
 					library: new LibrarySources(libFiles),
 					declaredLibrary: new LibrarySources(declaredLibrary ?? []),
 					rootsMatched: rootsMatched,
-					rootsAllMatched: rootsAllMatched
+					rootsAllMatched: rootsAllMatched,
+					unread: unread
 				};
 			}
 		};
@@ -692,6 +706,20 @@ typedef LineWindow = { final from: Int; final to: Int; };
 	 */
 	private static function withReviewBudget(config: LintConfig, budget: Null<Int>): LintConfig {
 		return budget == null ? config : MemberOrderOptions.withBudget(config, budget);
+	}
+
+	/**
+	 * The directories of the projects `paths` belong to: of the outermost `apq.json` over each that says where the project's sources
+	 * are (`ProjectCoverage.projectOf`). A path under none has no project boundary, so no file beside it is one the run missed.
+	 */
+	private static function projectDirsOf(paths: Array<String>): Array<String> {
+		final out: Array<String> = [];
+		final coverage: ProjectCoverage = new ProjectCoverage([], null);
+		for (path in paths) {
+			final document: String = coverage.projectOf(path);
+			if (document != '') out.pushUnique(Path.directory(document));
+		}
+		return out;
 	}
 
 }

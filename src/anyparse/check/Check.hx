@@ -54,6 +54,14 @@ typedef Violation = {
 	@:optional
 	var remedy: Null<String>;
 
+	/**
+	 * The names other code spells to override, write, extend or read what this finding's edit takes from it (`inline`, `final`,
+	 * a narrower access, a read-only type), or null when the edit narrows nothing. `NarrowingGate.fixable` withholds the edit
+	 * while a project source the run did not read spells one.
+	 */
+	@:optional
+	var narrows: Null<Array<String>>;
+
 }
 
 /**

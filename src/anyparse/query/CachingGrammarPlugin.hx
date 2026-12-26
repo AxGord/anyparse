@@ -22,6 +22,7 @@ import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.TypeDeclInfo;
 import anyparse.query.TokenSpans.TokenSpan;
+import anyparse.query.UnreadSources.UnreadMention;
 import anyparse.runtime.Span;
 import haxe.io.Path;
 
@@ -67,6 +68,10 @@ typedef ResolutionSources = {
 	 */
 	@:optional
 	final rootsAllMatched: Bool;
+
+	/** The project's sources none of the views above holds, asked by name. Absent when the run knows no project directory. */
+	@:optional
+	final unread: UnreadSources;
 
 };
 
@@ -1050,6 +1055,11 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 	}
 
 	public function constructs(): Null<Constructs> return _inner.constructs();
+
+	/** `SymbolIndexHost`: asked of the injected scope's `ResolutionSources.unread`. */
+	public function unreadNaming(names: Array<String>): Null<UnreadMention> {
+		return scopeSources()?.unread?.naming(names);
+	}
 
 	/** The injected scope's two-and-a-half views, forced (the library read happens here), or null when none was injected. */
 	private inline function scopeSources(): Null<ResolutionSources> {

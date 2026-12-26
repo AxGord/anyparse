@@ -267,7 +267,7 @@ import anyparse.query.SymbolIndex;
 		// A macro-built type's fields are not what the declaration says (`prefer-final-field`'s class
 		// doc): the finding is kept, and whether its edit is admitted is `macroFinalDecline`'s to say.
 		final decline: Null<String> = CtorFieldFold.macroFinalDecline(index, index, owner, file, folded, oracleRelaxed);
-		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-public-field', messageOf(name, folded, initialized), decline));
+		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-public-field', name, messageOf(name, folded, initialized), decline));
 	}
 
 }

@@ -512,6 +512,14 @@
 			"find": "build?.selfMember(newName)",
 			"replace": "build?.copied(newName, new Span(0, newName.length), Expression)",
 			"note": "the captured name is repaired without asking the grammar to reach the member through the instance, so a grammar that reaches none still gets the rename"
+		},
+		{
+			"name": "M-NARROW-PRIVATIZE-UNMARKED",
+			"type": "anyparse.check.common.naming.Naming",
+			"method": "run",
+			"find": "v.narrows = [arm.name];",
+			"replace": "v.narrows = null;",
+			"note": "a member an unread project file reads is made private"
 		}
 	]
 }

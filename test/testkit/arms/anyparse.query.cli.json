@@ -989,6 +989,60 @@
 			"find": "case 1:",
 			"replace": "case 1 if (false):",
 			"note": "a query one grammar alone reads is judged as several runs, so its JSON report is refused"
+		},
+		{
+			"name": "M-UNREAD-HIDDEN-WALKED",
+			"type": "anyparse.query.cli.UnreadProjectFiles",
+			"method": "filesUnder",
+			"find": "!name.startsWith('.') && !SKIPPED_DIRECTORIES.contains(name)",
+			"replace": "true",
+			"note": "tool state, backups and installed packages count as project sources, so nearly every common name reads as used and no fix is left"
+		},
+		{
+			"name": "M-UNREAD-NESTED-REPO-WALKED",
+			"type": "anyparse.query.cli.UnreadProjectFiles",
+			"method": "filesUnder",
+			"find": "(dir != '' && names.exists(name -> ConfigFinder.REPOSITORY_MARKERS.contains(name)))",
+			"replace": "false",
+			"note": "a repository checked out inside the project counts as part of it"
+		},
+		{
+			"name": "M-UNREAD-HELD-FILES-KEPT",
+			"type": "anyparse.query.cli.UnreadProjectFiles",
+			"method": "read",
+			"find": "isRead(identity(path))",
+			"replace": "false",
+			"note": "the files the run did read count as unread, so every declaration names itself and every narrowing fix is withheld"
+		},
+		{
+			"name": "M-UNREAD-LINK-CYCLE-WALKED",
+			"type": "anyparse.query.cli.UnreadProjectFiles",
+			"method": "filesUnder",
+			"find": "walked.has(id) || ",
+			"replace": "",
+			"note": "a link back up the tree is walked again and again, so one outside file is read once per turn"
+		},
+		{
+			"name": "M-UNREAD-UNREADABLE-KEPT",
+			"type": "anyparse.query.cli.UnreadProjectFiles",
+			"method": "read",
+			"find": [
+				"if (source == null) continue;",
+				"final text: String = source;"
+			],
+			"replace": [
+				"",
+				"final text: String = source ?? '';"
+			],
+			"note": "an entry that cannot be read as a source still counts as one"
+		},
+		{
+			"name": "M-UNREAD-UNORDERED",
+			"type": "anyparse.query.cli.UnreadProjectFiles",
+			"method": "read",
+			"find": "files.sort(Compare.compareString);",
+			"replace": "",
+			"note": "which file a decline names follows the order the walk reached the directories in"
 		}
 	]
 }

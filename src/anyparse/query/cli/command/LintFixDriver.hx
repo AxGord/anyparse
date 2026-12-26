@@ -5,6 +5,7 @@ import anyparse.check.ConfigNotes;
 import anyparse.check.FixVerifier;
 import anyparse.check.LintConfig;
 import anyparse.check.Linter;
+import anyparse.check.NarrowingGate;
 import anyparse.check.OracleRounds;
 import anyparse.check.scan.DefiniteAssignmentGuard;
 import anyparse.core.PhaseTimings;
@@ -387,8 +388,11 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 		final touchedThisPass: Array<String> = [];
 		final crossRenames: Array<Array<CrossFileEdits>> = [];
 		final crossRules: Array<String> = [];
+		var withheld: Array<Violation> = [];
 		for (check in checks) if (check is CrossFileFix) {
-			final own: Array<Violation> = violations.filter(v -> v.rule == check.id());
+			final reported: Array<Violation> = violations.filter(v -> v.rule == check.id());
+			final own: Array<Violation> = NarrowingGate.fixable(reported, cached);
+			withheld = withheld.concat(reported.filter(v -> !own.contains(v)));
 			// A cross-file fix is offered nowhere a revert banned its rule: its finding sits in one file, its edits in others.
 			for (rename in LintFixSafeTrail.unbanned(
 				trail, (cast check: CrossFileFix).crossFileFix(files, own, cached, index), check.id()
@@ -409,6 +413,7 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 			crossRenames, files, optsByFile, cached, touchedThisPass, changedFiles, nextActive, coupled, created ?? [],
 			baselineBeforeCreate, editsOf, said, rename -> crossRules[crossRenames.indexOf(rename)]
 		);
+		ledgerWithheld(ledger, withheld.filter(v -> touchedThisPass.contains(v.file)), passes == 1, checks);
 		for (entry in active) if (!touchedThisPass.contains(entry.file)) {
 			final fileViolations: Array<Violation> = violations.filter(v -> v.file == entry.file);
 			if (fileViolations.length == 0) continue;
@@ -783,13 +788,17 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 		// A `CarryingFix` is asked ONCE, through the richer seam, and its `fix` is the pure
 		// projection of what comes back — asking both would run the same analysis twice and let
 		// the two answers disagree, which is exactly what that interface's contract forbids.
-		final carrying: Array<CarryingEdit> = check is CarryingFix ? (cast check: CarryingFix).fixCarrying(source, own, cached, index) : [];
-		final checkEdits: Array<{ span: Span, text: String }> = if (check is CarryingFix)
+		final asked: Array<Violation> = NarrowingGate.fixable(own, cached);
+		final carrying: Array<CarryingEdit> = check is CarryingFix
+			? (cast check: CarryingFix).fixCarrying(source, asked, cached, index) : [];
+		final checkEdits: Array<{ span: Span, text: String }> = if (asked.length == 0)
+			[]
+		else if (check is CarryingFix)
 			carrying.map(edit -> { span: edit.span, text: edit.text })
 		else if (check is NotedFix)
-			askNoted(cast check, check.id(), source, own, cached, index, said)
+			askNoted(cast check, check.id(), source, asked, cached, index, said)
 		else
-			check.fix(source, own, cached, index);
+			check.fix(source, asked, cached, index);
 		// The guard runs BEFORE the ledger, because the ledger's subject is what the check
 		// ACHIEVED and a refused edit set achieves nothing. Counting it as `edits` claimed the rule
 		// had fixed these findings, so the run reported no decline for them at all — and the one
@@ -1634,5 +1643,23 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 
 	/** The unchanged lines `--dry-run` keeps on each side of an edit. */
 	private static inline final DIFF_CONTEXT: Int = 3;
+
+	/**
+	 * Record the findings `NarrowingGate` held back in a file a cross-file fix wrote: the per-file loop passes over that file, so
+	 * nothing else would say why they got no edit.
+	 */
+	private static function ledgerWithheld(
+		ledger: Map<String, RuleFixOutcome>, withheld: Array<Violation>, countDeclines: Bool, checks: Array<Check>
+	): Void {
+		final groups: Array<RuleEdits> = [ for (v in withheld) {
+			rule: v.rule,
+			findings: [v],
+			edits: [],
+			carried: [],
+			overlapped: false,
+			refusal: null
+		} ];
+		ledgerFileLintEdits(ledger, groups, countDeclines, checks);
+	}
 
 }

@@ -5,6 +5,7 @@ import anyparse.query.CachingGrammarPlugin.LibrarySources;
 import anyparse.query.ReachLiveness.ReachBuilds;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.TypeDeclInfo;
+import anyparse.query.UnreadSources.UnreadMention;
 
 /**
  * A run-scoped host that can supply a resolution-scoped `SymbolIndex` — the
@@ -102,6 +103,13 @@ import anyparse.query.SymbolIndex.TypeDeclInfo;
 	 * A file of the project that lies under no declared root is outside it by construction.
 	 */
 	function completeProjectFiles(): Null<Array<{ file: String, source: String }>>;
+
+	/**
+	 * The first of `names` a project source outside the lint scope and the resolution scope spells, with that source
+	 * (`UnreadSources`) — the files `completeProjectFiles` leaves out by construction; null when none does or the run knows
+	 * no project directory.
+	 */
+	function unreadNaming(names: Array<String>): Null<UnreadMention>;
 
 	/** The `MemberReach` memoised for the current pass, or null — dropped whenever the pass's index is. */
 	function memberReach(): Null<MemberReach>;
