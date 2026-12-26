@@ -188,8 +188,18 @@ On a door target, a by-name schema's `XParser.parse(text)` parses through the do
 
 ## Not shipping everything
 
-Shipped: `JsonFormat` (the reference `TextFormat`), `SExprFormat` (the `apq ast` output format), `HaxeFormat` (the Haxe grammar's, with its write options), `ArFormat` (`BinaryFormat`, with the `ar` archive grammar under `anyparse.grammar.ar`), and `MermaidFormat` (the Mermaid flowchart grammar under `anyparse.grammar.mermaid`, a line-oriented DSL whose labels decode through a codec rather than an escape table). The other families are interface-only stubs. Real format implementations for XML, YAML, TOML, MessagePack, CBOR, etc. come later, driven by the phase roadmap and real needs.
+Shipped: `JsonFormat` (the reference `TextFormat`), `SExprFormat` (the `apq ast` output format), `HaxeFormat` (the Haxe grammar's, with its write options), `ArFormat` (`BinaryFormat`, with the `ar` archive grammar under `anyparse.grammar.ar`), `MermaidFormat` (the Mermaid flowchart grammar under `anyparse.grammar.mermaid`, a line-oriented DSL whose labels decode through a codec rather than an escape table), and `MarkdownFormat` (the block-level Markdown grammar under `anyparse.grammar.markdown`). The other families are interface-only stubs. Real format implementations for XML, YAML, TOML, MessagePack, CBOR, etc. come later, driven by the phase roadmap and real needs.
 
 The shell grammar uses `ShellWordFormat` for lexical and writer options. `ShellQueryPlugin` registers `.sh` and `.bash` and uses the generated `ShellList` parser, query walker and writer for complete scripts. See the [shell guide](guide/shell.md) for query examples.
+
+`MarkdownFormat` declares no whitespace, so every blank and line break is part of a node and the writer gives a document back byte for byte. `MdDocument` is a list of line-based blocks: a blank line, an ATX heading (`marker.level`, `text`), a thematic break, a fenced code block (its language and its body, each with a span in `MarkdownSpanParser`), and a paragraph, which keeps its lines as written. No document fails to parse: a line that opens no other block is a paragraph line, and an unclosed fence runs to the end.
+
+The Markdown grammar is not CommonMark-complete. Out of scope today:
+
+- Lists, block quotes, tables, HTML blocks, indented code and link definitions are paragraph lines. A heading or a fence inside one is read only when its own line is indented by at most three spaces, and then as a block of the document.
+- A setext heading is a paragraph. A run of three or more `-` under it is its `underline`; a shorter one, or a `=` one, is a text line and does not end the paragraph. A run right under a list, a table, a block quote or indented code is taken as an underline too.
+- Inline markup (emphasis, links, code spans) is text. A heading's `text` and a fence's language are the source spelling, escapes and entities included, and the body of an indented fence keeps its indent.
+- A fence whose marker is longer than four characters is one `LongFence` block, closed by the right line but with no language or body of its own.
+- A byte order mark is skipped, as in every text grammar, so it is not written back.
 
 The philosophy is to ship interfaces and one validated reference implementation per family, then let grammars drive what other formats get written. We do not pre-build formats that nobody is asking for.

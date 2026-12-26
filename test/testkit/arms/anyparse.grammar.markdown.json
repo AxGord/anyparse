@@ -1,0 +1,186 @@
+{
+	"$comment": [
+		"Mutation arms cutting the types of package anyparse.grammar.markdown. Format and rules: docs/testing.md, Declared arms."
+	],
+	"arms": [
+		{
+			"name": "M-MARKDOWN-HEADING-KEEPS-CLOSING-RUN",
+			"type": "anyparse.grammar.markdown.MdHeadingText",
+			"method": "MdHeadingText",
+			"kind": "AbstractDecl",
+			"find": "(?:[ \\\\t]+#+)?",
+			"replace": "",
+			"note": "the closing run of a heading becomes part of its text"
+		},
+		{
+			"name": "M-MARKDOWN-HEADING-NEEDS-NO-BLANK",
+			"type": "anyparse.grammar.markdown.MdHeadingMarker",
+			"method": "MdHeadingMarker",
+			"kind": "AbstractDecl",
+			"find": "(?=[ \\\\t]|(?:\\\\r\\\\n?|\\\\n|(?![\\\\s\\\\S])))",
+			"replace": "",
+			"note": "a hash run glued to a word opens a heading"
+		},
+		{
+			"name": "M-MARKDOWN-INDENT-UNBOUNDED",
+			"type": "anyparse.grammar.markdown.MdIndent",
+			"method": "MdIndent",
+			"kind": "AbstractDecl",
+			"find": " {0,3}",
+			"replace": " *",
+			"note": "a line indented as code opens a heading"
+		},
+		{
+			"name": "M-MARKDOWN-HEADING-JOINS-PARAGRAPH",
+			"type": "anyparse.grammar.markdown.MdTextLine",
+			"method": "MdTextLine",
+			"kind": "AbstractDecl",
+			"find": "+ anyparse.grammar.markdown.MdHeadingMarker",
+			"replace": "+ '(?!)'",
+			"note": "a paragraph runs over the heading right under it"
+		},
+		{
+			"name": "M-MARKDOWN-FENCE-LOST",
+			"type": "anyparse.grammar.markdown.MdFenceCode",
+			"method": "MdFenceCode",
+			"kind": "EnumDecl",
+			"find": "Backtick3(code: MdBacktick3Code);",
+			"replace": "@:lead('unreachable') Backtick3(code: MdBacktick3Code);",
+			"note": "a fence of three backticks is no longer read, so its body has no block to belong to"
+		},
+		{
+			"name": "M-MARKDOWN-FENCE-CLOSED-BY-SHORTER",
+			"type": "anyparse.grammar.markdown.MdBacktick4Close",
+			"method": "MdBacktick4Close",
+			"kind": "AbstractDecl",
+			"find": "`{4,}",
+			"replace": "`{3,}",
+			"note": "a fence of three nested in one of four closes the outer one"
+		},
+		{
+			"name": "M-MARKDOWN-TILDE-CLOSED-BY-BACKTICKS",
+			"type": "anyparse.grammar.markdown.MdTilde3Close",
+			"method": "MdTilde3Close",
+			"kind": "AbstractDecl",
+			"find": "~{3,}",
+			"replace": "[`~]{3,}",
+			"note": "a line of backticks closes a tilde fence"
+		},
+		{
+			"name": "M-MARKDOWN-FENCE-CLOSE-WITH-INFO",
+			"type": "anyparse.grammar.markdown.MdBacktick3Close",
+			"method": "MdBacktick3Close",
+			"kind": "AbstractDecl",
+			"find": "[ \\\\t]*",
+			"replace": "[^\\\\r\\\\n]*",
+			"note": "a line with text after the marker closes a fence"
+		},
+		{
+			"name": "M-MARKDOWN-FENCE-NEEDS-CLOSE",
+			"type": "anyparse.grammar.markdown.MdBacktick3Text",
+			"method": "MdBacktick3Text",
+			"kind": "AbstractDecl",
+			"find": "+ ')|[\\\\s\\\\S]*')",
+			"replace": "+ ')')",
+			"note": "an unclosed fence fails the whole document"
+		},
+		{
+			"name": "M-MARKDOWN-INFO-TAKES-BACKTICK",
+			"type": "anyparse.grammar.markdown.MdBacktick3Marker",
+			"method": "MdBacktick3Marker",
+			"kind": "AbstractDecl",
+			"find": "[^`\\\\r\\\\n]*",
+			"replace": "[^\\\\r\\\\n]*",
+			"note": "a line opening with inline code of three backticks starts a fence"
+		},
+		{
+			"name": "M-MARKDOWN-LONG-FENCE-CLOSED-BY-SHORTER",
+			"type": "anyparse.grammar.markdown.MdLongFence",
+			"method": "MdLongFence",
+			"kind": "AbstractDecl",
+			"find": "(?:\\\\r\\\\n?|\\\\n) {0,3}\\\\1`*",
+			"replace": "(?:\\\\r\\\\n?|\\\\n) {0,3}`{5,}",
+			"note": "a run shorter than a long fence's marker closes it"
+		},
+		{
+			"name": "M-MARKDOWN-UNDERLINE-IS-BREAK",
+			"type": "anyparse.grammar.markdown.MdSetextUnderline",
+			"method": "MdSetextUnderline",
+			"kind": "AbstractDecl",
+			"find": "-{3,}",
+			"replace": "={3,}",
+			"note": "the dash run that underlines a setext heading is read as a thematic break"
+		},
+		{
+			"name": "M-MARKDOWN-WRITER-ADDS-FINAL-NEWLINE",
+			"type": "anyparse.grammar.markdown.MarkdownFormat",
+			"method": "WRITE_OPTIONS",
+			"kind": "FinalMember",
+			"find": "finalNewline: false",
+			"replace": "finalNewline: true",
+			"note": "a document that ends without a line break gains one"
+		},
+		{
+			"name": "M-MARKDOWN-LANGUAGE-TAKES-INFO",
+			"type": "anyparse.grammar.markdown.MdLanguageName",
+			"method": "MdLanguageName",
+			"kind": "AbstractDecl",
+			"find": "[^ \\\\t\\\\r\\\\n]*",
+			"replace": "[^\\\\r\\\\n]*",
+			"note": "the language of a fence is its whole info string"
+		},
+		{
+			"name": "M-MARKDOWN-HEADING-LOST",
+			"type": "anyparse.grammar.markdown.MdBlock",
+			"method": "MdBlock",
+			"kind": "EnumDecl",
+			"find": "Heading(heading: MdHeading);",
+			"replace": "@:lead('unreachable') Heading(heading: MdHeading);",
+			"note": "no heading of a document is read"
+		},
+		{
+			"name": "M-MARKDOWN-SKIPS-BLANKS",
+			"type": "anyparse.grammar.markdown.MarkdownFormat",
+			"method": "whitespace",
+			"kind": "VarMember",
+			"find": "String = ''",
+			"replace": "String = ' '",
+			"note": "the reader skips the indent of a line, and the writer has nothing to give back"
+		},
+		{
+			"name": "M-MARKDOWN-HEADING-LEVEL-FIXED",
+			"type": "anyparse.grammar.markdown.MdHeadingMarker",
+			"method": "get_level",
+			"find": "this.length",
+			"replace": "1",
+			"note": "every heading reports the first level"
+		},
+		{
+			"name": "M-MARKDOWN-BREAK-OF-TWO",
+			"type": "anyparse.grammar.markdown.MdThematicBreak",
+			"method": "MdThematicBreak",
+			"kind": "AbstractDecl",
+			"find": "-[ \\\\t]*-[ \\\\t]*-[- \\\\t]*",
+			"replace": "-[ \\\\t]*-[- \\\\t]*",
+			"note": "two dashes make a thematic break and end the paragraph above them"
+		},
+		{
+			"name": "M-MARKDOWN-BREAK-LOSES-UNDERSCORES",
+			"type": "anyparse.grammar.markdown.MdThematicBreak",
+			"method": "MdThematicBreak",
+			"kind": "AbstractDecl",
+			"find": "|_[ \\\\t]*_[ \\\\t]*_[_ \\\\t]*",
+			"replace": "",
+			"note": "a line of underscores is text"
+		},
+		{
+			"name": "M-MARKDOWN-LONE-CR-ENDS-NO-LINE",
+			"type": "anyparse.grammar.markdown.MdLineEnd",
+			"method": "MdLineEnd",
+			"kind": "AbstractDecl",
+			"find": "\\\\r\\\\n?",
+			"replace": "\\\\r\\\\n",
+			"note": "a line ended by a lone carriage return no longer ends, so the blocks on it are lost"
+		}
+	]
+}

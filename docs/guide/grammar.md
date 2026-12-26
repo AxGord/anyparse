@@ -34,6 +34,10 @@ Parsing strategies are plugins (`Pratt`, `Kw`, `Lit`, `Prefix`/`Postfix`/`Ternar
 - **ar** — a binary archive (Unix `ar`): byte-perfect parser + writer through the same
   pipeline.
 - **sexpr** — S-expression writer, used for the `ast` dump output.
+- **markdown** — the blocks of a Markdown document (ATX headings, fenced code, thematic
+  breaks, blank lines, and paragraphs that keep every other line as text): fast and span
+  parsers + a byte-exact writer. It is a library package with no `--lang`; its limits are in
+  [formats.md](../formats.md).
 
 ## Registering a grammar with the CLI
 
