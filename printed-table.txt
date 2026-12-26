@@ -1,0 +1,20 @@
+build          passed    128.7s
+suite          FAILED    666.2s  suite-shard: FAILED — shard 0 is red (1 failures / 0 errors) — shard 0 first failure: testAFailedCopyLeavesNoBackupSoRunAndRestoreRefuseAndASecondPre…
+lists          passed      3.3s  classes 1924 pins 9231 (+3) arms 9154 (+2) claims 280 dead 0 bases 6
+corpus         skipped     0.0s  the impact suite ran no corpus case — the land runs it
+mutation-auto  passed   2563.5s  total: 8 mutant(s), 6 killed (0 hung), 0 survived, 0 accepted, 0 equivalent, 2 not run, 0 error — wall 2563s (plan 5s, reach 2315s, render 5s, build 227s, runs 11s), thread-seconds 2563 — resumed: 0 verdict(s)  waited 1392s
+fmt            passed    191.4s  0 of 4383 file(s) would be rewritten
+lint           passed    723.6s  0 new on 1128 file(s), base lint reused  waited 667s
+jvm            passed     37.0s  compiled for --jvm; the round trip and the lint run in a full battery  waited 667s
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.0s  none configured, declared
+artifacts      passed      0.0s  4 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     15.1s  1 functions, 0 unreached
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     72.2s  7 kit(s), 1038 invocations  waited 1392s
+typer probes   passed     53.9s
+arms           skipped     0.0s  7 arms killed at the last gate, untouched since
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
