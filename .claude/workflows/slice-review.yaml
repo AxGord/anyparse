@@ -246,8 +246,9 @@ states:
       [ ! -d "$report" ] || { echo "cannot publish review to directory $report" >&2; exit 1; }
       tmp=$(mktemp "$logs/.review.XXXXXXXX") || exit 1
       trap 'rm -f "$tmp"' EXIT
-      # The report and the tip are one checkpoint, so readers see the entire previous or current delivery.
-      printf '%s\n\n<!-- reviewed-tip %s -->\n' "$REVIEW_TEXT" "$REVIEW_TIP" > "$tmp" || exit 1
+      # The report, its verdict and the tip are one checkpoint, so readers see the entire previous or current delivery. The two
+      # last lines are the engine's own words: the text above is prose, and slice-pipeline `cloud_result` reads only them.
+      printf '%s\n\n<!-- verdict %s -->\n<!-- reviewed-tip %s -->\n' "$REVIEW_TEXT" "${VERDICT%% *}" "$REVIEW_TIP" > "$tmp" || exit 1
       case "$REVIEW_LESSONS" in ''|*context.review_lessons*) ;; *) printf '%s\n' "$REVIEW_LESSONS" > "$logs/review-lessons.json" || exit 1;; esac
       mv -f "$tmp" "$report" || exit 1
       echo "wrote $report"
@@ -255,6 +256,7 @@ states:
       REVIEW_LESSONS: "{{context.review_lessons}}"
       REVIEW_TEXT: "{{context.review_text}}"
       REVIEW_TIP: "{{context.review_tip}}"
+      VERDICT: "{{context.verdict}}"
     timeout: 30000
     on_success: finish
     on_error: write_failed

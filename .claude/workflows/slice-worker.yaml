@@ -224,12 +224,13 @@ states:
   baseline_kept:
     station: false
     type: exec
-    # No lease: a recorded baseline (fix rounds, re-entry) needs no threads — only a new one waits for the pool.
+    # No lease: a recorded baseline (fix rounds, re-entry) needs no threads — only a new one waits for the pool. A branch that
+    # holds the slice and has no baseline here (gated in a cloud session) takes one on its base: `isolate` measures HEAD.
     command: |-
       tree=$(pwd -P)
       f="$tree-logs/slice-gate/baseline.json"
-      [ -f "$f" ] || exit 10
       want=$(git merge-base HEAD main)
+      if [ ! -f "$f" ]; then [ "$(git rev-parse HEAD)" = "$want" ] && exit 10; echo "no baseline for a branch that holds commits — taking it on the base"; exit 11; fi
       have=$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).base||"")}catch(e){console.log("")}' "$f")
       if [ "$have" = "$want" ]; then echo "baseline kept: $f"; git log --oneline -1; exit 0; fi
       mv "$f" "$tree-logs/slice-gate/baseline-${have:-unknown}.json"

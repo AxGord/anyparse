@@ -1,7 +1,8 @@
 name: slice-pipeline
 description: >-
   One anyparse slice, a child session of slice-dispatch driven by the dispatcher
-  agent itself: claim → prepare [exec worktree] → work (slice-worker agent) →
+  agent itself: claim → cloud_route [a result a cloud session returned goes
+  straight to the land] → prepare [exec worktree] → work (slice-worker agent) →
   review (slice-review) → land [exec dev land under the anyparse-land lock] →
   bookkeeping → cleanup [exec] → drop_logs [detached exec] → done. The worker's and
   reviewer's sessions are started here. Claude agents are linked to their sessions, so
@@ -59,13 +60,100 @@ states:
       Then `transition({session_id: "{{session_id}}", transition: "prepare", set: {<those keys>}})` (an exec: the
       worktree is made before any agent starts; `set` is written first, so the exec reads the keys).
     transitions:
-      prepare: prepare
+      prepare: cloud_route
+
+  cloud_route:
+    station: false
+    type: exec
+    # The parent says "this line was sent to a cloud session" by making the directory `<worktree>-cloud`; nothing else does,
+    # and every later step asks the same directory. No directory: the line is worked here, and origin is never asked.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'" >&2; exit 2;; esac
+      root=${WT_ROOT:-$(dirname "$WF_PROJECT_ROOT")/.wt/anyparse}
+      [ -d "$root/$SLICE-cloud" ] || exit 10
+      printf %s "$root/$SLICE"
+    env:
+      SLICE: "{{context.slice}}"
+      WT_ROOT: "{{context.wt_root}}"
+    timeout: 10000
+    context_set:
+      wt: "{{stdout}}"
+      lock_mode: ""
+    cases:
+      "0": cloud_result
+      "10": prepare
+    default: prepare_failed
+
+  cloud_result:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # A result is data from another machine: the named files are read as blobs of the fetched branch, never checked out or
+    # run. What they say of the commit is judged by `dev land --cloud`; here only that there is a reviewed result to land.
+    command: |-
+      branch="cloud/$SLICE-result"; ref="refs/cloud-results/$SLICE"
+      refuse() { printf '%s: %s\n' "$branch" "$1" | cut -c1-600; exit 1; }
+      take() { git cat-file blob "$ref:$1" > "$WT-cloud/$1" 2>/dev/null || { rm -f "$WT-cloud/$1"; return 1; }; }
+      field() { node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] ?? ""' "$WT-cloud/gate-record.json" "$1"; }
+      count() { n=$(sed -n "s/^$1: \([1-9][0-9]*\)\$/\1/p" "$WT-cloud/run.md" | tail -n 1); printf '%s\n' "${n:--}"; }
+      mark() { sed -n "s/^<!-- $1 \([0-9A-Za-z]*\) -->\$/\1/p" "$WT-cloud/review.md" | tail -n 1; }
+      git fetch -q --no-tags --refmap= --no-auto-maintenance --no-write-fetch-head origin "+refs/heads/$branch:$ref" || {
+        echo "$branch was not fetched from origin, which holds of this line:"; git ls-remote --heads origin "refs/heads/cloud/$SLICE*"; exit 1; }
+      trap 'git update-ref -d "$ref"' EXIT
+      take run.md || refuse "it holds no run.md"
+      first=$(head -n 1 "$WT-cloud/run.md")
+      [ "$first" = "RESULT: READY" ] || refuse "$first"
+      missing=
+      for f in slice.patch gate-record.json report.md review.md printed-table.txt; do take "$f" || missing="$missing $f"; done
+      [ -z "$missing" ] || refuse "READY, but it holds no$missing"
+      tip=$(field tip) && [ -n "$tip" ] || refuse "gate-record.json names no tip"
+      # A gate whose suite ran no corpus case leaves no snapshot, and its record names none.
+      take gate-sweep.json || [ -z "$(field sweep)" ] || refuse "READY, but it holds no gate-sweep.json, which its gate record names"
+      said="$(mark verdict) $(mark reviewed-tip)"
+      [ "${CLOUD_REVIEW:-$said}" = "MERGE $tip" ] || refuse "the gate judged $tip, review.md says '$said', not 'MERGE $tip'"
+      # Where every later step reads a slice's records, whoever wrote them.
+      mkdir -p "$WT-logs/slice-gate" && cp "$WT-cloud/report.md" "$WT-cloud/review.md" "$WT-logs/" && cp "$WT-cloud/printed-table.txt" "$WT-logs/slice-gate/" || exit 1
+      rm -f "$WT-logs/lessons.json"
+      if take lessons.json; then cp "$WT-cloud/lessons.json" "$WT-logs/" || exit 1; fi
+      count review-rounds; count tokens-worker; count tokens-review
+    env:
+      SLICE: "{{context.slice}}"
+      WT: "{{context.wt}}"
+      CLOUD_REVIEW: "{{context.cloud_review}}"
+      GIT_TERMINAL_PROMPT: "0"
+    timeout: 300000
+    context_set:
+      verdict: MERGE
+      cloud_rounds: "{{stdout_lines.0}}"
+      tokens_worker: "{{stdout_lines.1}}"
+      tokens_review: "{{stdout_lines.2}}"
+    on_success: look_route
+    on_error: cloud_ask
+
+  cloud_ask:
+    ask: parent
+    prompt: |-
+      A slice driver: reply NEEDS-PARENT with the reason below and take NO transition — the parent picks it.
+      The cloud result of {{context.slice}} cannot be landed (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      The directory {{context.wt}}-cloud says the line was sent to a cloud session; what was read of its result is there. Nothing was made here: no worktree, no branch.
+      - no such branch: the session has not pushed yet, or under another name. `retry` once `cloud/{{context.slice}}-result` is on origin.
+      - `RESULT: STOPPED …`, or a file is missing: a new cloud run (its result replaces the branch), then `retry`; or `release` / `close`.
+      - review.md does not say MERGE of the gated tip in its last lines (an older slice-review, a prose-only round after the verdict):
+        read {{context.wt}}-cloud/review.md; only when it does approve that commit, `retry` with `set: {cloud_review: "MERGE <the tip the gate judged>"}`.
+      To work the line here instead: remove {{context.wt}}-cloud, `queue_mark` the line `released`, then `release`.
+      `close`: context_set `fail_note` (one line) first; the engine marks the line failed. The directory and the remote branch stay.
+    transitions:
+      retry: cloud_result
+      release: released
+      close: mark_closed
 
   prepare:
     station: false
     type: exec
     cwd: "{{project_root}}"
-    # stdout is the worktree path alone (no newline) — it becomes context.wt; the messages go to stderr.
+    # stdout is the worktree path alone (no newline) — it becomes the key `wt`; the messages go to stderr.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'" >&2; exit 2;; esac
       # The queue file must sit in the repo this pipeline runs in: a line whose repo column names another repo gets no
@@ -129,7 +217,7 @@ states:
       "{{context.slice}}", to: "released"})` (back to `[ ]`, nothing was made) or `to: "failed", note: "<reason>"`,
       then `release`.
     transitions:
-      retry: prepare
+      retry: cloud_route
       release: released
 
   sweep_probe:
@@ -1395,7 +1483,7 @@ states:
     max_visits: 5
     on_exhausted: stopped
     human:
-      question: "Look at {{context.slice}} before it lands (`git -C {{context.wt}} show HEAD`, worktree {{context.wt}}). go = land it, fix = send your words to the worker, close = do not land."
+      question: "Look at {{context.slice}} before it lands (`git -C {{context.wt}} show HEAD`, worktree {{context.wt}}; gated in a cloud session: {{context.wt}}-cloud/slice.patch). go = land it, fix = send your words to the worker, close = do not land."
       show:
         - "{{context.wt}}-logs/review.md"
         - "{{context.wt}}-logs/report.md"
@@ -1409,7 +1497,7 @@ states:
       `go` (the land), `fix` (the owner's words are `{{context.owner_words}}`), or `close`.
     transitions:
       go: land
-      fix: owner_fix
+      fix: owner_tree
       close: mark_closed
 
   owner_fix:
@@ -1423,13 +1511,13 @@ states:
       steps below WITHOUT any link_agent, SendMessage or Agent spawn, and after `start` and the `context_set` of `worker_session`
       send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
       the engine runs the round and routes on its end. Otherwise follow the steps as written.
-      Owner round {{visits.owner_fix}} of 3 (entered from `owner_look`: the owner's words are `{{context.owner_words}}`).
+      Owner round {{visits.owner_fix}} of 3 (opened at `owner_look`: the owner's words are `{{context.owner_words}}`).
       1. Append to {{context.wt}}-logs/decisions.md: `## owner call (supersedes any earlier ruling on this choice)` /
          `decision: <the words verbatim>` / `why: user` (it replaces a lone `no parent rulings` line). The reviewer and the worker read that file.
       2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
-      3. `tokens_worker` is {{context.tokens_worker}}. Above 250000, or a worker that no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
+      3. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty (then no link_agent in 2 either), above 250000, or a worker that no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
 
            Owner fix round: the owner's words are in {{context.wt}}-logs/decisions.md — read it whole. Your NEW session is W2 (already
            started — do NOT call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.
@@ -1476,7 +1564,7 @@ states:
       Review round {{visits.fixes}} of 3 (a fourth FIXES verdict lands in `reject`). A behaviour finding that fails on the
       base too is the reviewer's `pre-existing:` line, queued by the parent, not a round; a design defect of item 10 of
       lib/principles.md in a function the slice changed stays on the fix list, also when the base had it.
-      The fix list depends on the state that entered this round (this session's history):
+      The fix list depends on the state that entered this round (this session's history; `fix_tree` in it only made the worktree, read the one before):
       - a review FIXES verdict (`review_branch`, the review ran on an agent or on Codex): the review session wrote the verdict and
         full fix list to {{context.wt}}-logs/review.md, also when there is no reviewer agent; the worker reads that file whole —
         do not ask the parent for the list.
@@ -1528,6 +1616,8 @@ states:
       # Review rounds and tokens go on the landed commit as trailers (dev slice-stats reads them); a value
       # that is not a count, or a 0 token reading (set from a hand-back, never a context size), is left out.
       metrics=""
+      # Rounds reviewed in a cloud session count too; when its run.md named none, the sum is unknown.
+      case "$CLOUD_ROUNDS" in '') ;; *[!0-9]*) ROUNDS="";; *) ROUNDS=$((ROUNDS + CLOUD_ROUNDS));; esac
       case "$ROUNDS" in ''|*[!0-9]*) ;; *) metrics="--rounds $ROUNDS";; esac
       case "$TOKENS_WORKER$TOKENS_REVIEW" in *[!0-9]*) ;; *) [ "${TOKENS_WORKER:-0}" -gt 0 ] && [ "${TOKENS_REVIEW:-0}" -gt 0 ] && metrics="$metrics --tokens $((TOKENS_WORKER + TOKENS_REVIEW))";; esac
       # Places the merge driver left, decided by the parent from the brief: one `<path>#<key>=<choice>` per
@@ -1536,6 +1626,11 @@ states:
       while IFS= read -r r; do [ -n "$r" ] && set -- "$@" --resolve "$r"; done <<RESOLVE_EOF
       $LAND_RESOLVE
       RESOLVE_EOF
+      # A commit gated in a cloud session: the land reads its gate record and patch, and lints the private trees that gate had not.
+      if [ -d "$WT-cloud" ]; then
+        set -- "$@" --cloud "$WT-cloud"
+        for t in $ANYPARSE_INFRA_TREES; do set -- "$@" --warm-infra "$t"; done
+      fi
       # The review's probe rows run on the engine this land installs (dev land's probe-fold step).
       [ -f "$WT-logs/probe-additions.json" ] && set -- "$@" --probe-additions "$WT-logs/probe-additions.json"
       node bin/dev.js land "batch/hxqb-$SLICE" --allow-blast --snapshot $allow $metrics "$@"
@@ -1545,6 +1640,7 @@ states:
       SLICE: "{{context.slice}}"
       GATE_FLAGS: "{{context.gate_flags}}"
       ROUNDS: "{{visits.review}}"
+      CLOUD_ROUNDS: "{{context.cloud_rounds}}"
       TOKENS_WORKER: "{{context.tokens_worker}}"
       TOKENS_REVIEW: "{{context.tokens_review}}"
     timeout: 5400000
@@ -1581,8 +1677,65 @@ states:
       fmt_race_files: ""
       red_owner_fix: "{{stdout}}"
     cases:
-      "0": fixes
+      "0": fix_tree
     default: triage
+
+  fix_tree:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # Every fix round after a land passes here. A slice worked here has its worktree already. One gated in a cloud session gets
+    # it now, from the branch the land left or, when no land made one, from the returned patch on the base of its gate; its
+    # result moves into the logs, so from here on it is a slice of this machine: its own gate, review and land.
+    command: &fix_tree |-
+      [ -d "$WT-cloud" ] || exit 0
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
+      b="batch/hxqb-$SLICE"
+      if [ -d "$WT" ]; then :
+      elif git rev-parse -q --verify "refs/heads/$b" > /dev/null; then git worktree add -q "$WT" "$b" || exit 1
+      else
+        base=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).base' "$WT-cloud/gate-record.json") || exit 1
+        git worktree add -q -b "$b" "$WT" "$base" || exit 1
+        git -C "$WT" am -q --keep-cr "$WT-cloud/slice.patch" && git -C "$WT" commit -q --amend --no-edit --reset-author || {
+          git worktree remove --force "$WT"; git branch -q -D "$b"; echo "the returned patch does not apply on $base"; exit 1; }
+      fi
+      mkdir -p "$WT-logs" || exit 1
+      readers=.claude/read-only-commands.yaml
+      if [ -f "$readers" ]; then ln -sfn "$WF_PROJECT_ROOT/$readers" "$WT/$readers" || exit 1; fi
+      (cd "$WT" && haxe tools/dev.hxml) > "$WT-logs/dev-build.log" 2>&1 || { echo "bin/dev.js build failed: $WT-logs/dev-build.log"; tail -5 "$WT-logs/dev-build.log"; exit 1; }
+      rm -rf "$WT-logs/cloud" && mv "$WT-cloud" "$WT-logs/cloud" || exit 1
+      echo "made $WT on $b @ $(git -C "$WT" rev-parse --short HEAD)"
+    env: &fix_tree_env
+      SLICE: "{{context.slice}}"
+      WT: "{{context.wt}}"
+    timeout: 600000
+    on_success: fixes
+    on_error: fix_tree_failed
+
+  owner_tree:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    command: *fix_tree
+    env: *fix_tree_env
+    timeout: 600000
+    on_success: owner_fix
+    on_error: fix_tree_failed
+
+  fix_tree_failed:
+    ask: parent
+    prompt: |-
+      A slice driver: reply NEEDS-PARENT and take NO transition — the parent picks it.
+      {{context.slice}} was gated in a cloud session and its fix round has no worktree here (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      Its result is in {{context.wt}}-cloud. Clear the cause, then `fixes` (the round a land or its triage opened) or `owner_fix`
+      (the owner's words) tries again; `close` ends it (context_set `fail_note` first).
+    transitions:
+      fixes: fix_tree
+      owner_fix: owner_tree
+      close: mark_closed
 
   land_stray:
     prompt: |-
@@ -1642,7 +1795,7 @@ states:
         nothing skip the re-review).
     transitions:
       land: land
-      fixes: fixes
+      fixes: fix_tree
       reject: reject
       bookkeeping: mark_landed
       stop: stopped
@@ -1664,6 +1817,7 @@ states:
         total=$(sed -n 's/.* tokens=\([0-9]*\) .*/\1/p' "$RUNS" | awk '{ t += $1 } END { print t + 0 }')
         codex="; codex: tokens $total; $(tr '|\n' '/;' < "$RUNS" | sed 's/;$//; s/;/; /g')"
       fi
+      case "$CLOUD_ROUNDS" in '') ;; *[!0-9]*) ROUNDS="?";; *) ROUNDS=$((ROUNDS + CLOUD_ROUNDS));; esac
       "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$SLICE" --note "LANDED $sha $(date +%F); ${battery:-battery row not read}; ${reuse:-gate reuse not read}; review $VERDICT, $ROUNDS review(s); tokens: worker $TOKENS_WORKER, review $TOKENS_REVIEW$codex"
       rc=$?; cat "$WT-logs/open-items.txt" 2>/dev/null; sed -n '/Notes (non-blocking)/,/^$/p' "$WT-logs/review.md" 2>/dev/null | head -12; if [ -f "$WT-logs/probe-additions.json" ]; then echo "probe-additions: $WT-logs/probe-additions.json (row i: apq get <file> invocations.i.argv)"; fi; node bin/dev.js lessons-file "$WT-logs" --slice "$SLICE" --queue "$QUEUE" 2>&1 || echo "lessons=not run (exit $?)"; exit $rc
     env:
@@ -1672,6 +1826,7 @@ states:
       LAND_TABLE: "{{context.land_table}}"
       VERDICT: "{{context.verdict}}"
       ROUNDS: "{{visits.review}}"
+      CLOUD_ROUNDS: "{{context.cloud_rounds}}"
       TOKENS_WORKER: "{{context.tokens_worker}}"
       TOKENS_REVIEW: "{{context.tokens_review}}"
       WT: "{{context.wt}}"
@@ -1694,7 +1849,8 @@ states:
     prompt: |-
       Landed {{context.slice}}, and the engine marked its queue line:
       {{context.land_table}}
-      Your LANDED line's rounds= is {{visits.review}} (the commit's Review-Rounds); never count it yourself.
+      Your LANDED line's rounds= is {{visits.review}} (the commit's Review-Rounds); never count it yourself. A slice gated in a cloud
+      session adds the rounds reviewed there: `{{context.cloud_rounds}}` (empty = none, `-` = not known: then rounds=?).
 
       - hxq-bugs.md: out-of-slice findings only → § `⛔ COLD LIST` (the commit body and the queue note are the record).
       - FB-* slice (client feedback): SendMessage to the session named `ready-made-download-by-practice-id`
@@ -1751,11 +1907,17 @@ states:
   drop_logs:
     station: false
     type: exec
+    cwd: "{{project_root}}"
     # The slice is landed and its records are kept, so nothing waits for this and no exit of it is a failure: the folders may
     # hold gigabytes. The rename frees the slice's path at once and marks what is left to remove.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
       case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
+      # The result a cloud session returned is on main now: its branch goes from origin, and the parent is told when it could not.
+      if [ -d "$WT-cloud" ] || [ -d "$WT-logs/cloud" ]; then
+        git push -q origin --delete "refs/heads/cloud/$SLICE-result" || printf '== %s\nremote branch cloud/%s-result was not removed: git push origin --delete cloud/%s-result\n' "$SLICE" "$SLICE" "$SLICE" >> .claude/backups/slice-logs/lessons-pending.txt
+        rm -rf "$WT-cloud"
+      fi
       rm -rf "$WT-logs.removing"
       [ ! -e "$WT-logs" ] || mv "$WT-logs" "$WT-logs.removing" || exit 1
       rm -rf "$WT-logs.removing" "/tmp/pony-$SLICE" || { echo "not all of $WT-logs.removing was removed"; exit 1; }
@@ -1763,6 +1925,7 @@ states:
     env:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
+      GIT_TERMINAL_PROMPT: "0"
     detach: { result_key: logs_dropped }
     timeout: 3600000
     on_success: done

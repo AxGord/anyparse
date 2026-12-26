@@ -209,7 +209,8 @@ using StringTools;
 		}
 		utest.Assert.equals('land_red_owner', WorkflowRoutes.nextOf(land, 1));
 		utest.Assert.equals('exec', owner.fields['type']);
-		utest.Assert.equals('fixes', WorkflowRoutes.nextOf(owner, 0));
+		utest.Assert.equals('fix_tree', WorkflowRoutes.nextOf(owner, 0));
+		utest.Assert.equals('fixes', states['fix_tree']?.fields['on_success']);
 		utest.Assert.equals('triage', WorkflowRoutes.nextOf(owner, 1));
 		utest.Assert.equals('', owner.contextSet['fmt_race_files']);
 		utest.Assert.isTrue(WorkflowRoutes.reads(states['fixes'] ?? owner, 'red_owner_fix'), 'the fix round reads the land\'s fix list');

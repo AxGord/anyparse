@@ -134,7 +134,7 @@ using StringTools;
 		final owner: String = stateBlock(pipeline, 'owner_look');
 		utest.Assert.isTrue(owner.contains('\n    human:'), 'owner_look is a human wait');
 		utest.Assert.isTrue(owner.contains('passes: [go]'), 'only go passes the gate');
-		for (route in ['go: land', 'fix: owner_fix', 'close: mark_closed'])
+		for (route in ['go: land', 'fix: owner_tree', 'close: mark_closed'])
 			utest.Assert.isTrue(owner.contains('      $route'), 'owner_look routes $route');
 		utest.Assert.isTrue(
 			stateBlock(pipeline, 'owner_fix').contains('      worker_done: worker_end'), 'an owner fix returns through review'
