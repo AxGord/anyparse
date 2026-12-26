@@ -1,8 +1,10 @@
 # anyparse
 
+[![npm](https://img.shields.io/npm/v/anyparse-cli)](https://www.npmjs.com/package/anyparse-cli) [![haxelib](https://badgen.net/haxelib/v/anyparse)](https://lib.haxe.org/p/anyparse/) [![CI](https://github.com/AxGord/anyparse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AxGord/anyparse/actions/workflows/ci.yml) [![Haxe 4.3.4+](https://img.shields.io/badge/Haxe-4.3.4%2B-EA8220)](https://haxe.org) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/AxGord/anyparse/blob/main/LICENSE)
+
 **Structural tooling for source code: query, refactor, format and lint through typed ASTs, not text.**
 
-[User guide](docs/guide/README.md) · [Lint rules](docs/lint-rules.md) · [Roadmap](docs/roadmap.md)
+[User guide](https://github.com/AxGord/anyparse/blob/main/docs/guide/README.md) · [Lint rules](https://github.com/AxGord/anyparse/blob/main/docs/lint-rules.md) · [Roadmap](https://github.com/AxGord/anyparse/blob/main/docs/roadmap.md)
 
 anyparse parses source into a typed AST and builds tools on top of it:
 
@@ -51,7 +53,7 @@ Sample.hx:
 
 Also: type uses (`uses`), change impact of a type (`blast`), every mention of a name
 (`mentions`), string and comment text (`lit`), `#if` branches under a define (`cond`),
-an approximate call graph (`callers`, `callees`, `reach`). → [Querying](docs/guide/query.md)
+an approximate call graph (`callers`, `callees`, `reach`). → [Querying](https://github.com/AxGord/anyparse/blob/main/docs/guide/query.md)
 
 ### Refactor with scope awareness
 
@@ -62,7 +64,7 @@ $ apq change-sig Sample.hx --select 'FnMember:area' 1,0 --write   # reorder para
 
 Rename (in a file or across a project), inline, extract variable / method / constant /
 interface / superclass, move a type or a member, pull up / push down, safe delete,
-encapsulate a field, introduce a parameter object. → [Refactoring](docs/guide/refactoring.md)
+encapsulate a field, introduce a parameter object. → [Refactoring](https://github.com/AxGord/anyparse/blob/main/docs/guide/refactoring.md)
 
 ### Edit at an AST address
 
@@ -76,7 +78,7 @@ EOF
 
 Insert, replace and remove members, statements, imports, metadata and doc comments; each
 edit is re-emitted through the writer and checked before it is written. The same ops edit
-JSON files in place, keeping their layout. → [Editing](docs/guide/editing.md)
+JSON files in place, keeping their layout. → [Editing](https://github.com/AxGord/anyparse/blob/main/docs/guide/editing.md)
 
 ### Format
 
@@ -86,7 +88,7 @@ $ apq fmt src/ --write       # rewrite them
 ```
 
 Reads the project's `hxformat.json`. A file whose comment would be lost is left untouched
-and reported. → [Formatting](docs/guide/formatting.md) · [hxformat.json values](docs/haxe-format-config.md)
+and reported. → [Formatting](https://github.com/AxGord/anyparse/blob/main/docs/guide/formatting.md) · [hxformat.json values](https://github.com/AxGord/anyparse/blob/main/docs/haxe-format-config.md)
 
 ### Lint and fix
 
@@ -113,7 +115,7 @@ Close to two hundred rules: unused code, imports, null flow, redundant casts and
 conditions, loop and branch simplifications, naming, member order, documentation,
 thread-context analysis. Configured per directory with `apq.json`; can use the Haxe
 compiler as an oracle that checks every risky fix before keeping it.
-→ [Lint](docs/guide/lint.md) · [Rules](docs/lint-rules.md) · [Configuration](docs/guide/lint-config.md)
+→ [Lint](https://github.com/AxGord/anyparse/blob/main/docs/guide/lint.md) · [Rules](https://github.com/AxGord/anyparse/blob/main/docs/lint-rules.md) · [Configuration](https://github.com/AxGord/anyparse/blob/main/docs/guide/lint-config.md)
 
 ### Describe a grammar, get a parser and a writer
 
@@ -139,7 +141,7 @@ class JValueWriter {}
 Wadler-style document IR. Each grammar can be built in two modes from one source: **Fast**
 (plain types, throws on error) and **Tolerant** (spans, error collection, for tools).
 Grammars shipped: Haxe (the one behind `apq`), JSON, S-expressions, Mermaid and the `ar`
-binary archive. → [The grammar platform](docs/guide/grammar.md) · [Architecture](docs/architecture.md)
+binary archive. → [The grammar platform](https://github.com/AxGord/anyparse/blob/main/docs/guide/grammar.md) · [Architecture](https://github.com/AxGord/anyparse/blob/main/docs/architecture.md)
 
 ## Install
 
@@ -166,7 +168,7 @@ ln -s "$PWD/bin/apq" ~/.local/bin/apq # put apq on PATH
 ```
 
 A file argument's extension picks the grammar; inside this repository `apq` rebuilds the
-engine when `src/` changes. → [Getting started](docs/guide/getting-started.md)
+engine when `src/` changes. → [Getting started](https://github.com/AxGord/anyparse/blob/main/docs/guide/getting-started.md)
 
 ## Quickstart
 
@@ -180,21 +182,21 @@ apq <command> --help                         # the flags of one
 
 ## Status
 
-Phase 3 of the [roadmap](docs/roadmap.md): the Haxe grammar, writer and tooling are in daily
+Phase 3 of the [roadmap](https://github.com/AxGord/anyparse/blob/main/docs/roadmap.md): the Haxe grammar, writer and tooling are in daily
 use on this repository's own source. Query and refactoring commands work on Haxe (and the
 edit ops on JSON); other languages arrive as grammar plugins. The Haxe writer is gated
 against the haxe-formatter test corpus with a no-regression rule.
 
 Not goals: an automatic cross-language translator, a native code backend, a
-background-incremental parser. → [Design principles](docs/design-principles.md)
+background-incremental parser. → [Design principles](https://github.com/AxGord/anyparse/blob/main/docs/design-principles.md)
 
 ## Contributing
 
 Build and run the suite with `haxe test-js.hxml && node bin/test.js` (js/node is the only
-runner); the test layers, gates and tooling are in [docs/testing.md](docs/testing.md).
-Where each document lives and what may go into it: [docs/README.md](docs/README.md). A new
-feature is documented in [docs/guide/](docs/guide/README.md), never in this file.
+runner); the test layers, gates and tooling are in [docs/testing.md](https://github.com/AxGord/anyparse/blob/main/docs/testing.md).
+Where each document lives and what may go into it: [docs/README.md](https://github.com/AxGord/anyparse/blob/main/docs/README.md). A new
+feature is documented in [docs/guide/](https://github.com/AxGord/anyparse/blob/main/docs/guide/README.md), never in this file.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/AxGord/anyparse/blob/main/LICENSE).
