@@ -4,14 +4,16 @@ package unit.check;
 import sys.io.File;
 #end
 import anyparse.check.FixVerifier;
+import anyparse.check.OracleRounds.OracleRoundSource;
 import anyparse.check.haxe.oracle.CompilerOracle;
 import anyparse.query.Cli;
 import anyparse.query.OracleProvider.OracleOutcome;
 import unit.cli.CliFixture;
 
 /**
- * Edits in two files that compile only together, through `apq lint --fix` against the real compiler: a return type in
- * `A` and the local in `B` that receives it, both made `ReadOnlyArray` by `prefer-read-only-array`.
+ * Edits in two files that compile only together, against the real compiler: a return type in `A` and the local in `B` that
+ * receives it, through `apq lint --fix` of `prefer-read-only-array`, and a test check's blind rewrites through the
+ * verifier, where a pair is accepted only after its batch split.
  */
 @:nullSafety(Strict) final class FixVerifierCoupledFilesE2ETest extends Test {
 
@@ -20,21 +22,6 @@ import unit.cli.CliFixture;
 		+ '\t\treturn _c;\n\n\tfinal _c:Array<Int> = [];\n}\n';
 	private static final B_SOURCE: String =
 		'class B {\n\tpublic static function f(a:A) {\n\t\tfinal xs:Array<Int> = a.checked();\n\t\tfor (x in xs) trace(x);\n\t}\n}\n';
-
-	/** `A` with a parameter `B` hands its local to: each file's edits alone break the other, together they build. */
-	private static final A_MUTUAL: String = 'class A {\n\tpublic function new() {}\n\n\tpublic function checked():Array<Int>\n'
-		+ '\t\treturn _c;\n\n\tpublic function take(ys:Array<Int>):Int\n\t\treturn ys.length;\n\n'
-		+ '\tfinal _c:Array<Int> = [];\n}\n';
-
-	private static final B_MUTUAL: String =
-		'class B {\n\tpublic static function f(a:A) {\n\t\tfinal xs:Array<Int> = a.checked();\n\t\ttrace(a.take(xs));\n\t}\n}\n';
-
-	/** A return type whose caller hands it to a library `Array` parameter: its retype breaks `Main`, a file nobody edits. */
-	private static final C_SOURCE: String = 'class C {\n\tpublic function new() {}\n\n\tpublic function items():Array<Int>\n'
-		+ '\t\treturn _i;\n\n\tfinal _i:Array<Int> = [1];\n}\n';
-
-	private static final MAIN_SOURCE: String =
-		'class Main {\n\tstatic function main() {\n\t\tB.f(new A());\n\t\ttrace([0].concat(new C().items()));\n\t}\n}\n';
 	private static final CONFIG: String =
 		'{"compilerOracle":[{"hxml":"check.hxml"}],"resolutionRoots":["."],"rules":{"prefer-read-only-array":{"closedWorld":true}}}';
 	private static final HXML: String = '-cp .\n-main Main\n';
@@ -42,23 +29,41 @@ import unit.cli.CliFixture;
 
 	/**
 	 * Two files whose edits each break the other alone land together although a rejected sibling splits the batch, in one
-	 * round of their own; a second run on the same tree compiles nothing for the sibling the compiler rejected.
+	 * round of their own; a second run on the same tree compiles nothing for the sibling the compiler rejected. The
+	 * rewrite is a test check's, blind to types: a real rule that proves the sibling's edit wrong never offers it, and a
+	 * batch of the pair alone lands without a coupled round.
 	 */
 	@:pin('control')
 	@:killer('M-FIXCOUPLED-NEVER-REJUDGED')
 	public function testAMutuallyCoupledPairLandsBesideARejectedSibling(): Void {
 		#if (sys || nodejs)
-		final dir: Null<String> = tree(A_MUTUAL, B_MUTUAL);
+		final dir: Null<String> = tree([
+			{ name: 'A.hx', source: 'class A {\n\n\tpublic static var v = 1;\n\n\tpublic static function f() {}\n\n}\n' },
+			{
+				name: 'B.hx',
+				source: 'class B {\n\n\tpublic static var w = 1;\n\n\tpublic static function f() {\n\t\ttrace(A.v == w);\n\t}\n\n}\n'
+			},
+			{ name: 'C.hx', source: 'class C {\n\n\tpublic static var u = 1;\n\n\tpublic static function f() {}\n\n}\n' },
+			{
+				name: 'Main.hx',
+				source: 'class Main {\n\n\tstatic function main() {\n\t\tfinal n:Int = C.u;\n\t\tA.f();\n\t\tB.f();\n\t\ttrace(n);\n\t}\n\n'
+				+ '}\n'
+			},
+			{ name: 'apq.json', source: '{}' }
+		]);
 		if (dir == null) return;
-		final first: String = fix(dir, ['A.hx', 'B.hx', 'C.hx', 'Main.hx']);
-		final a: String = File.getContent('$dir/A.hx');
-		final b: String = File.getContent('$dir/B.hx');
-		Assert.isTrue(a.indexOf('checked():ReadOnlyArray<Int>') >= 0, '$first\n$a');
-		Assert.isTrue(a.indexOf('take(ys:ReadOnlyArray<Int>)') >= 0, a);
-		Assert.isTrue(b.indexOf('final xs:ReadOnlyArray<Int> = a.checked();') >= 0, b);
-		Assert.equals(C_SOURCE, File.getContent('$dir/C.hx'), 'the retype that breaks Main is reverted');
-		final second: String = fix(dir, ['A.hx', 'B.hx', 'C.hx', 'Main.hx']);
-		Assert.equals(-1, second.indexOf('oracle round(s)'), 'the recorded rejection is not compiled again: $second');
+		final first: FixVerifyResult = rewriteLiterals(dir);
+		final spent: String = Std.string(first.rounds.map(round -> '${round.source}:${round.files}'));
+		Assert.equals(3, first.rounds[0].files, 'all three stand in one batch: $spent');
+		Assert.same(
+			[2], [ for (round in first.rounds) if (round.source == OracleRoundSource.Coupled) round.files ],
+			'the pair is judged coupled once: $spent'
+		);
+		Assert.same(['$dir/A.hx', '$dir/B.hx'], first.applied, 'the pair lands: $spent');
+		Assert.same(['$dir/C.hx'], first.reverted.map(revert -> revert.file), 'the sibling that breaks Main is reverted: $spent');
+		final second: FixVerifyResult = rewriteLiterals(dir);
+		Assert.equals(0, second.rounds.length, 'the recorded rejection is not compiled again');
+		Assert.isTrue(second.reverted[0].cause.match(OracleRecordedReject));
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
@@ -68,7 +73,12 @@ import unit.cli.CliFixture;
 	/** The return type and the local receiving it, alone in the run, are one batch accepted in one round. */
 	public function testTheReturnTypeAndItsReceivingLocalLandInOneRound(): Void {
 		#if (sys || nodejs)
-		final dir: Null<String> = tree(A_SOURCE, B_SOURCE);
+		final dir: Null<String> = tree([
+			{ name: 'A.hx', source: A_SOURCE },
+			{ name: 'B.hx', source: B_SOURCE },
+			{ name: 'Main.hx', source: 'class Main {\n\tstatic function main() {\n\t\tB.f(new A());\n\t}\n}\n' },
+			{ name: 'apq.json', source: CONFIG }
+		]);
 		if (dir == null) return;
 		final log: String = fix(dir, ['A.hx', 'B.hx', 'Main.hx']);
 		Assert.isTrue(log.indexOf(' 1 oracle round(s)') >= 0, log);
@@ -89,7 +99,7 @@ import unit.cli.CliFixture;
 	@:killer('M-ROUND-SOURCE-COUPLED-AS-BATCH')
 	public function testASecondFileNamingAnAlreadyTriedFileIsNotJudgedAgain(): Void {
 		#if (sys || nodejs)
-		final dir: String = CliFixture.writeDir('fixverifcoupled', [
+		final dir: Null<String> = tree([
 			{ name: 'A.hx', source: 'class A {\n\n\tpublic static var v = 1;\n\n\tpublic static function f() {}\n\n}\n' },
 			{
 				name: 'B.hx',
@@ -98,21 +108,10 @@ import unit.cli.CliFixture;
 			},
 			{ name: 'C.hx', source: 'class C {\n\n\tpublic static var u = 1;\n\n\tpublic static function f() {}\n\n}\n' },
 			{ name: 'Main.hx', source: 'class Main {\n\n\tstatic function main() {\n\t\tA.f();\n\t\tB.f();\n\t\tC.f();\n\t}\n\n}\n' },
-			{ name: 'check.hxml', source: HXML },
 			{ name: 'apq.json', source: '{}' }
 		]);
-		if (!CompilerOracle.typecheck('check.hxml', dir).match(Confirmed)) {
-			CliFixture.removeDir(dir);
-			Assert.pass('haxe unavailable — skipped');
-			return;
-		}
-		final files: Array<FileText> = [
-			for (name in ['A', 'B', 'C']) { file: '$dir/$name.hx', source: File.getContent('$dir/$name.hx') }
-		];
-		final result: FixVerifyResult = FixVerifier.verify(
-			files, [new TestRiskyLiteralRewrite('"x"')],
-			new HaxeQueryPlugin(), [{ hxml: 'check.hxml', dir: dir, defines: [] }], File.saveContent
-		);
+		if (dir == null) return;
+		final result: FixVerifyResult = rewriteLiterals(dir);
 		Assert.equals(3, result.reverted.length);
 		Assert.equals(
 			'[3,2,1,1,1,2]', Std.string(result.rounds.map(round -> round.files)),
@@ -129,16 +128,9 @@ import unit.cli.CliFixture;
 	}
 
 	#if (sys || nodejs)
-	/** The fixture tree, or null — with the scenario passed — when no compiler typechecks it. */
-	private static function tree(a: String, b: String): Null<String> {
-		final dir: String = CliFixture.writeTree('fixverifcoupled', [
-			{ name: 'A.hx', source: a },
-			{ name: 'B.hx', source: b },
-			{ name: 'C.hx', source: C_SOURCE },
-			{ name: 'Main.hx', source: MAIN_SOURCE },
-			{ name: 'apq.json', source: CONFIG },
-			{ name: 'check.hxml', source: HXML }
-		]);
+	/** The files and their `check.hxml` as a tree, or null — with the scenario passed — when no compiler typechecks it. */
+	private static function tree(files: Array<{ name: String, source: String }>): Null<String> {
+		final dir: String = CliFixture.writeDir('fixverifcoupled', files.concat([{ name: 'check.hxml', source: HXML }]));
 		if (CompilerOracle.typecheck('check.hxml', dir).match(Confirmed)) return dir;
 		CliFixture.removeDir(dir);
 		Assert.pass('haxe unavailable — skipped');
@@ -149,6 +141,17 @@ import unit.cli.CliFixture;
 	private static function fix(dir: String, names: Array<String>): String {
 		return CliFixture.captureStderr(
 			() -> Cli.run(['lint', '--fix', '--rule', 'prefer-read-only-array'].concat(names.map(name -> '$dir/$name')))
+		);
+	}
+
+	/** The verifier's answer to the first literal `1` of `A`, `B` and `C` rewritten to a string, over the tree as it stands. */
+	private static function rewriteLiterals(dir: String): FixVerifyResult {
+		final files: Array<FileText> = [
+			for (name in ['A', 'B', 'C']) { file: '$dir/$name.hx', source: File.getContent('$dir/$name.hx') }
+		];
+		return FixVerifier.verify(
+			files, [new TestRiskyLiteralRewrite('"x"')],
+			new HaxeQueryPlugin(), [{ hxml: 'check.hxml', dir: dir, defines: [] }], File.saveContent
 		);
 	}
 	#end
