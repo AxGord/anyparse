@@ -27,6 +27,7 @@ uploaded copy of the repository may arrive after the setup, so `setup.sh` reads 
 | formatter fork | `/opt/haxe-formatter`, the corpus the battery reads |
 | workflow pool | the budget in `$HOME/.claude/workflow-pool/config.yaml` |
 | `apq` | `/usr/local/bin/apq`, a link to the repository's `bin/apq`; it works once the session has built the engine |
+| rsync | `/usr/bin/rsync`; required, a failure stops the setup at the step `install_rsync` |
 | GNU time | `/usr/bin/time`; optional, a failure is only reported |
 | workflow plugin | the engine's `master`, built in `/opt/wf-market` and installed as `workflow@cloud-wf`; a failed plugin install is only reported, a failed clone or build stops the setup |
 

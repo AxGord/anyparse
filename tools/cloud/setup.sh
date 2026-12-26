@@ -153,11 +153,27 @@ link_apq() {
 	say "apq: /usr/local/bin/apq -> $REPO/bin/apq"
 }
 
+# The one update for the packages below. A failed update stops nothing by itself: the lists of the image may do.
+update_packages() {
+	if [ -x /usr/bin/rsync ] && [ -x /usr/bin/time ]; then return; fi
+	apt-get update -qq || echo 'cloud-setup: apt-get update failed, going on with the lists of the image' >&2
+}
+
+# Required: `dev sibling-apply` copies a tree with it, so no gate of a session is green without it.
+install_rsync() {
+	if [ -x /usr/bin/rsync ]; then
+		say 'rsync: already there'
+	else
+		apt-get install -y -qq rsync > /dev/null
+		say 'rsync: installed'
+	fi
+}
+
 # Optional: only the measurements of a probe need GNU time.
 install_time() {
 	if [ -x /usr/bin/time ]; then
 		say 'GNU time: already there'
-	elif apt-get update -qq && apt-get install -y -qq time > /dev/null; then
+	elif apt-get install -y -qq time > /dev/null; then
 		say 'GNU time: installed'
 	else
 		echo 'cloud-setup: GNU time: not installed' >&2
@@ -180,6 +196,7 @@ install_engine() {
 }
 
 record_start
-for step in install_node install_haxe install_neko install_haxelibs clone_formatter configure_pool link_apq install_time install_engine; do
+for step in install_node install_haxe install_neko install_haxelibs clone_formatter configure_pool link_apq \
+	update_packages install_rsync install_time install_engine; do
 	"$step"
 done

@@ -5,6 +5,7 @@ import devkit.Cmd.cmd;
 import haxe.DynamicAccess;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 using StringTools;
 
@@ -16,6 +17,7 @@ using StringTools;
 
 	private static final REPORT: String = '## Files changed\n\n## Fixes by rule\n\n## Time and memory\n\n## Failures\n\n## For the user\n';
 	private static final BOUNDS: RunBounds = { idle: 0, cap: 10000 };
+	private static final COPY_ERROR: String = 'no space left on device';
 
 	@:pin('control')
 	@:killer('M-SIBLING-APPLY-HEAD-UNRECORDED')
@@ -294,17 +296,14 @@ using StringTools;
 	public function testAFailedCopyLeavesNoBackupSoRunAndRestoreRefuseAndASecondPrepareWorks(): Void {
 		TempDir.with(dir -> {
 			final places: ApplyPlaces = scene(dir, 'true');
-			final locked: String = '${places.target}/locked.txt';
-			File.saveContent(locked, 'secret');
-			cmd('chmod 000 $locked').check();
-			refused(SiblingApply.prepare(places), 'so no backup stands');
+			whileCopiesFail(dir, () -> refused(SiblingApply.prepare(places), 'so no backup stands: $COPY_ERROR'));
 			utest.Assert.isFalse(FileSystem.exists('${places.backup}/${SiblingApply.TREE}'));
 			refused(SiblingApply.run(places, BOUNDS, null), 'a run never starts unbacked');
 			refused(SiblingApply.restore(places), 'nothing to restore from');
 			utest.Assert.equals('old', File.getContent('${places.target}/a.txt'));
-			cmd('chmod 644 $locked').check();
 			utest.Assert.equals(SiblingExit.Done, SiblingApply.prepare(places).exit);
-			utest.Assert.equals('secret', File.getContent('${places.backup}/${SiblingApply.TREE}/locked.txt'));
+			utest.Assert.equals('old', File.getContent('${places.backup}/${SiblingApply.TREE}/a.txt'));
+			utest.Assert.equals('kept', File.getContent('${places.backup}/${SiblingApply.TREE}/c.txt'));
 		});
 	}
 
@@ -519,6 +518,19 @@ using StringTools;
 	private static function sorted(names: Array<String>): Array<String> {
 		names.sort(anyparse.util.Compare.compareString);
 		return names;
+	}
+
+	/**
+	 * `body` with an `rsync` first on PATH that writes a half of `a.txt` and fails: a file the copy may not read stops no copy
+	 * of a root user, and this suite runs as root too.
+	 */
+	private static function whileCopiesFail(dir: TempDir, body: () -> Void): Void {
+		final bin: String = dir.file('bin');
+		final rsync: String = '$bin/rsync';
+		FileSystem.createDirectory(bin);
+		File.saveContent(rsync, '#!/bin/sh\nfor dest; do :; done\nprintf ol > "$$dest/a.txt"\necho "$COPY_ERROR" >&2\nexit 23\n');
+		cmd('chmod +x $rsync').check();
+		CliFixture.withEnv('PATH', '$bin:${Sys.getEnv('PATH') ?? ''}', body);
 	}
 
 }
