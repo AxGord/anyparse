@@ -7,6 +7,7 @@ import anyparse.check.Check.RiskyFix;
 import anyparse.check.LintConfig;
 import anyparse.check.scan.CheckScan;
 import anyparse.query.LexicalRegions;
+import anyparse.query.MemberKinds;
 import anyparse.query.ParseGate;
 import anyparse.query.ReachLiveness;
 import anyparse.query.RefactorSupport;
@@ -25,6 +26,7 @@ private typedef Seams = {
 	final finalKind: String;
 	final metaKinds: Array<String>;
 	final publicKind: Null<String>;
+	final visibilityKinds: Array<String>;
 	final conditionalKinds: Array<String>;
 	final classKinds: Array<String>;
 	final finalClassKind: Null<String>;
@@ -42,6 +44,7 @@ private typedef Seams = {
 private typedef FileCtx = {
 	final file: String;
 	final source: String;
+	final root: QueryNode;
 	final regions: () -> Array<LexRegion>;
 	final accessors: () -> Map<Int, Bool>;
 	final perField: Bool;
@@ -151,7 +154,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	}
 
 	public function acceptedOptions(): Array<String> {
-		return [MODE_KEY];
+		return [MODE_KEY, LibrarySurface.CLOSED_WORLD_KEY];
 	}
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
@@ -175,6 +178,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			final ctx: FileCtx = {
 				file: item.entry.file,
 				source: item.entry.source,
+				root: item.tree,
 				regions: LexicalRegions.lazyOf(item.entry.source, plugin),
 				accessors: TypeInfoMemo.propertyAccessors(RunScan.typeInfoOf(plugin), item.entry.source),
 				perField: item.perField,
@@ -228,7 +232,8 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			message: 'typedef \'$name\': ${one ? 'field' : 'fields'} ${planned.names.join(', ')} never written — declare '
 			+ (one ? 'it' : 'them')
 			+ ' final',
-			narrows: planned.names
+			narrows: planned.names,
+			exposed: !MemberKinds.precedingModifiers(decl, ctx.root, seams.visibilityKinds).exists(m -> m.kind != seams.publicKind)
 		});
 	}
 
@@ -259,6 +264,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			finalKind: finalField,
 			metaKinds: plugin.metaShape().metaKinds,
 			publicKind: shape.publicModifierKind,
+			visibilityKinds: shape.visibilityModifierKinds ?? [],
 			conditionalKinds: (shape.conditionalRegionKinds ?? []).concat(member == null ? [] : [member]),
 			classKinds: shape.classDeclKinds ?? [],
 			finalClassKind: shape.finalClassDeclKind,

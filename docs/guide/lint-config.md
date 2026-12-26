@@ -90,6 +90,28 @@ The rules under this gate: `prefer-inline`, `prefer-final-field`, `prefer-final-
 `prefer-read-only-array`, `prefer-private-secondary-type`, `static-constant`, `trivial-getter`, `unstored-property`
 and the arm of `naming` that makes a member private.
 
+A project that publishes a library (its root, the nearest directory holding a `.git` or a `haxelib.json`, holds a
+`haxelib.json`) has users no run can read, so a fix that narrows a PUBLIC declaration of it is withheld whatever the
+sources say. The finding stays, and both the report and the `--fix` run say why:
+
+```text
+src/HttpServer.hx:38:9: [info] public field 'verbose' is never reassigned; use final (prefer-final-public-field) — not fixed: the project publishes a library, whose users may rely on this public declaration — if it has none outside the project, set "closedWorld": true for prefer-final-public-field in apq.json
+```
+
+The json report carries the reason as `withheld`. A project whose library has no user outside it says so per rule:
+
+```json
+{ "rules": { "prefer-final-public-field": { "closedWorld": true }, "prefer-read-only-field": { "closedWorld": true } } }
+```
+
+The key is read by `prefer-final-public-field`, `prefer-read-only-field`, `prefer-inline` (a public instance method of a
+class that is neither `final` nor private), `prefer-final-typedef-fields` (a typedef that is not `private`),
+`prefer-private-secondary-type`, `trivial-getter` (a public accessor), `unstored-property` (a public property) and the arm
+of `naming` that makes a member private. The `closedWorld` of another rule, `thread-safety` included, does not count. A
+member without a modifier is public when its own type is `extern` or carries `@:publicFields` (a `@:publicFields` on a
+superclass is not read). A private member keeps its fix, and so does every project without a `haxelib.json`. `prefer-final-class` and
+`prefer-read-only-array` do not report such a declaration at all until their own `closedWorld` is set.
+
 A top-level `"resolutionLibs"` (array of haxelib NAMES) is the preferred form
 for a library that is installed through haxelib: each name is resolved to that
 library's actual source directory via `haxelib libpath <name>` (honouring a

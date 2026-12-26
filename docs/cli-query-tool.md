@@ -726,6 +726,7 @@ JSON (`CodeGraphJson`, written by the JSON grammar's writer; nodes ordered by id
 ```
 [ { "file": "path/to/input", "line": 12, "col": 3, "endLine": 14, "endCol": 2,
     "severity": "error" | "warning" | "info", "rule": "unused-import", "message": "…",
+    "withheld": "…" /* optional: why no fix may act on the finding */,
     "address": "FnMember:f" /* optional */,
     "data": { "family": "B", "function": "Type.member", "subject": "Owner._lock",
               "chain": ["Type.member", "Callee.f", "sys.io.File.saveContent"] } /* optional */ }, ... ]

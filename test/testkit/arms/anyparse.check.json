@@ -990,6 +990,38 @@
 			"find": "NarrowingGate.fixable(own, plugin)",
 			"replace": "own",
 			"note": "the oracle-verified pass asks a check for the edits of a finding an unread project file spells, and the build that never compiles the file confirms them"
+		},
+		{
+			"name": "M-LIBRARY-USERS-IGNORED",
+			"type": "anyparse.check.LibrarySurface",
+			"method": "withhold",
+			"find": "if (open)",
+			"replace": "if (open && v.rule == \"\")",
+			"note": "a public declaration of a published library is narrowed on the evidence of the project alone"
+		},
+		{
+			"name": "M-LIBRARY-PRIVATE-WITHHELD",
+			"type": "anyparse.check.LibrarySurface",
+			"method": "withhold",
+			"find": "v.exposed == true && ",
+			"replace": "",
+			"note": "a private member of a library loses its fix too"
+		},
+		{
+			"name": "M-LIBRARY-CLOSED-WORLD-IGNORED",
+			"type": "anyparse.check.LibrarySurface",
+			"method": "withhold",
+			"find": "CLOSED_WORLD_KEY) != true",
+			"replace": "CLOSED_WORLD_KEY) != false",
+			"note": "a project declaring a closed world for the rule still gets no fix"
+		},
+		{
+			"name": "M-LIBRARY-GATE-DEAF",
+			"type": "anyparse.check.NarrowingGate",
+			"method": "withheld",
+			"find": "if (reason != null) {",
+			"replace": "if (reason != null && reason == \"\") {",
+			"note": "the report says why no fix comes and the fix is applied all the same"
 		}
 	]
 }

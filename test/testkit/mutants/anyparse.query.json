@@ -274,6 +274,14 @@
 			"site": "Gt:0",
 			"hash": "db2776d99e60eea51fe8c8dc290a0b43",
 			"reason": "a declaration starts with its keyword, so no identifier read starts where the declaration does"
+		},
+		{
+			"type": "anyparse.query.ConfigFinder",
+			"member": "publishesLibrary",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "bc328577a8aa4452a48b2805b341a6a6",
+			"reason": "equivalent: without a project root the path spelled is \"null/haxelib.json\", relative to the directory of the run, a file no project holds, so the answer is false either way; the operand states the contract for null safety"
 		}
 	]
 }

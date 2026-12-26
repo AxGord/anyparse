@@ -1,6 +1,7 @@
 package anyparse.check.common.design;
 
 import anyparse.check.Check.DefaultOff;
+import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.naming.NamingCrossRename;
 import anyparse.check.common.unused.BuildNamedTypes;
 import anyparse.check.scan.PublicReach;
@@ -35,7 +36,7 @@ import anyparse.query.SymbolIndex;
  * while no identifier of those APIs occurs in scope, a class or an interface is reported and left alone. A private type
  * in a public signature of the module's main type compiles, so that is no gate.
  */
-@:nullSafety(Strict) final class PreferPrivateSecondaryType extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferPrivateSecondaryType extends RuleBase implements DefaultOff implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'prefer-private-secondary-type';
 
@@ -80,7 +81,8 @@ import anyparse.query.SymbolIndex;
 						? 'type ${declared.name} is used only inside its module — make it private'
 						: 'type ${declared.name} is used only inside its module and could be private, not rewritten: $decline',
 					declineReason: decline,
-					narrows: [declared.name]
+					narrows: [declared.name],
+					exposed: true
 				});
 			});
 		});
@@ -93,6 +95,10 @@ import anyparse.query.SymbolIndex;
 			if (at != null && v.declineReason == null) edits.push({ span: new Span(at.from, at.from), text: PRIVATE_KEYWORD });
 		}
 		return edits;
+	}
+
+	public function acceptedOptions(): Array<String> {
+		return [LibrarySurface.CLOSED_WORLD_KEY];
 	}
 
 	/** Why `declared` is reported but not rewritten, or null when `private` is inserted. */

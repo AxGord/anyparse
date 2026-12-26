@@ -143,6 +143,7 @@ final class Naming extends RuleBase implements CrossFileFix implements RiskyArm 
 			if (arm == null) continue;
 			v.message += ' — nothing outside ${arm.owner} reads it, so the fix makes it private';
 			v.narrows = [arm.name];
+			v.exposed = true;
 		}
 		return out;
 	}
@@ -354,7 +355,11 @@ final class Naming extends RuleBase implements CrossFileFix implements RiskyArm 
 	}
 
 	public function acceptedOptions(): Array<String> {
-		return [NamingOptions.HANDLER_OPTION, NamingOptions.CATCH_VAR_OPTION];
+		return [
+			NamingOptions.HANDLER_OPTION,
+			NamingOptions.CATCH_VAR_OPTION,
+			LibrarySurface.CLOSED_WORLD_KEY
+		];
 	}
 
 	/**

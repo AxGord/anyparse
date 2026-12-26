@@ -51,6 +51,9 @@ typedef UnresolvedWrite = {
 
 }
 
+/** What a whole-project write proof of a field reads: the declarations and the writes of one resolution scope. */
+typedef FieldWriteProof = { final index: SymbolIndex; final writes: FieldWriteIndex; final plugin: GrammarPlugin; };
+
 /** A parsed nominal type source: the simple `name`, the written `path` it came from, and its type arguments as written. */
 private typedef NominalParts = { var name: String; var path: String; var args: Array<String>; }
 

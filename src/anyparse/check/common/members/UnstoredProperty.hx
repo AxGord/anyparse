@@ -1,5 +1,6 @@
 package anyparse.check.common.members;
 
+import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.scan.CheckScan;
 import anyparse.check.scan.PropertyStorage;
@@ -40,6 +41,18 @@ private typedef RunState = {
 
 };
 
+/** The file whose set accessors are judged. */
+private typedef JudgedFile = {
+
+	final file: String;
+	final source: String;
+	final tree: QueryNode;
+
+	/** The index that knows the file: the resolution scope's, else the report one. */
+	final index: SymbolIndex;
+
+};
+
 /**
  * Flags a property whose physical field nothing ever stores. Its read slot is `default` / `null`, so a plain read
  * returns the field, but its write slot is `set` and its own set accessor never names it: the value a write hands
@@ -70,7 +83,7 @@ private typedef RunState = {
  * Warning, never the Info fix; a build macro or a library writing the field by name stores it where no text shows; an
  * object printed without a call naming it — `trace(o)`, a `$o` interpolation — still shows the field the fix removes.
  */
-@:nullSafety(Strict) final class UnstoredProperty extends RuleBase implements RiskyFix {
+@:nullSafety(Strict) final class UnstoredProperty extends RuleBase implements RiskyFix implements OptionKeyed {
 
 	/** This check's stable id, spelled once. */
 	private static inline final RULE_ID: String = 'unstored-property';
@@ -107,11 +120,17 @@ private typedef RunState = {
 		return RunScan.collect(files, plugin, (entry, tree, out) -> {
 			if (MemberWriteScan.coreApiPinsMemberShape(tree, plugin)) return;
 			final scopeIndex: SymbolIndex = wide.fileInfo(entry.file) == null ? index : wide;
+			final judged: JudgedFile = {
+				file: entry.file,
+				source: entry.source,
+				tree: tree,
+				index: scopeIndex
+			};
 			for (cls in CheckScan.classBodies(tree)) {
 				// an extern's storage lives on the native side, which no text here shows writing it
 				final declared: Null<TypeDeclInfo> = scopeIndex.fileInfo(entry.file)?.types.find(t -> t.name == cls.name);
 				if (declared != null && declared.isExtern) continue;
-				for (method in cls.children) considerSetter(r, method, cls, entry.file, entry.source, scopeIndex, out);
+				for (method in cls.children) considerSetter(r, judged, method, cls, out);
 			}
 		});
 	}
@@ -128,6 +147,10 @@ private typedef RunState = {
 					{ span: clause.readSpan(), text: AccessorClause.NEVER_ACCESSOR };
 			}
 		} ];
+	}
+
+	public function acceptedOptions(): Array<String> {
+		return [LibrarySurface.CLOSED_WORLD_KEY];
 	}
 
 	/**
@@ -150,16 +173,19 @@ private typedef RunState = {
 	}
 
 	/**
-	 * Report the property `method` is the set accessor of, in `cls` of `file`, when it clears every storage gate: a
+	 * Report the property `method` is the set accessor of, in `cls` of the file `judged`, when it clears every storage gate: a
 	 * Warning when anything may read it, else an Info finding whose fix is declined when a fix gate fails.
 	 */
 	private static function considerSetter(
-		r: RunState, method: QueryNode, cls: QueryNode, file: String, source: String, scopeIndex: SymbolIndex, out: Array<Violation>
+		r: RunState, judged: JudgedFile, method: QueryNode, cls: QueryNode, out: Array<Violation>
 	): Void {
+		final file: String = judged.file;
+		final source: String = judged.source;
 		final shape: RefShape = r.storage.shape;
+		final plugin: GrammarPlugin = r.storage.plugin;
 		final reflection: ReflectionSurface = r.reflection;
 		final found: Null<QueryNode> = PropertyStorage.unstoredBy(
-			method, cls, source, RunScan.accessorClausesOf(r.storage.plugin, source), r.propertyKinds, shape.noBodyKind
+			method, cls, source, RunScan.accessorClausesOf(plugin, source), r.propertyKinds, shape.noBodyKind
 		);
 		final named: Null<String> = found?.name;
 		final at: Null<Span> = found?.span;
@@ -174,7 +200,7 @@ private typedef RunState = {
 		)
 			return;
 		// a write the index cannot place on a type — through `Dynamic`, say — may land in the field past the setter
-		final writes: FieldWriteIndex = r.writes ?? IndexScope.resolutionWrites(r.files, r.storage.plugin);
+		final writes: FieldWriteIndex = r.writes ?? IndexScope.resolutionWrites(r.files, plugin);
 		r.writes = writes;
 		if (writes.hasUnresolvedWrite(name, file)) return;
 		final where: String = 'property `$name` is never stored: `${CheckScan.SET_PREFIX}$name` does not assign it and nothing else in '
@@ -196,11 +222,12 @@ private typedef RunState = {
 			severity: Severity.Info,
 			message: '$where, and nothing reads it — its read access can be never',
 			narrows: [name],
+			exposed: MemberKinds.fieldExposed(judged.tree, property, cls, plugin, shape),
 			declineReason: carriesMetadata(property, cls, r.runKinds, r.metaKinds)
 				? 'the property carries metadata, which may reach its field in a way no text here shows'
 				: enumerates(r)
 					? 'code in scope may list or render an object\'s fields, which sees the field this fix removes'
-					: ownerDecline(cls.name, file, scopeIndex)
+					: ownerDecline(cls.name, file, judged.index)
 		});
 	}
 

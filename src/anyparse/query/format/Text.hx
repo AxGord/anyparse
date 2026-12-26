@@ -145,7 +145,8 @@ using Lambda;
 	 * `renderRefs` / `renderUses` / `renderMeta`. Each line is
 	 * `  <line>:<col>: [<severity>] <message> (<rule>)`; a violation with
 	 * no span (the check could not resolve one) renders `(no-span)` in the
-	 * coordinate slot, matching `renderMeta`. The caller groups violations
+	 * coordinate slot, matching `renderMeta`, and one no fix may act on ends
+	 * with why (`Violation.withheld`). The caller groups violations
 	 * per file and passes the matching source for coordinate resolution.
 	 */
 	public static function renderViolations(file: String, source: String, violations: Array<Violation>, flat: Bool = false): String {
@@ -170,7 +171,8 @@ using Lambda;
 				buf.add('  (no-span): ');
 			}
 			final severity: Severity = v.severity;
-			buf.add('[${severity.label()}] ${v.message} (${v.rule})\n');
+			final withheld: Null<String> = v.withheld;
+			buf.add('[${severity.label()}] ${v.message} (${v.rule})${withheld == null ? '' : ' — not fixed: $withheld'}\n');
 		}
 		return buf.toString();
 	}

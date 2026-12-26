@@ -159,6 +159,7 @@ using Lambda;
 		final kept: Array<Violation> = Suppression.apply(unquoted, files, plugin.lexicalRegions);
 		final enabled: Array<Violation> = resolveConfig == null ? kept : gatedPerFile(kept, checks, resolveConfig, applyEnablement);
 		final gated: Array<Violation> = resolveConfig == null ? enabled : ExcludedScope.without(enabled, files, plugin, resolveConfig);
+		if (resolveConfig != null) LibrarySurface.withhold(gated, resolveConfig);
 		return withoutSuperseded(narrow == null ? gated : narrow(gated), checks);
 	}
 

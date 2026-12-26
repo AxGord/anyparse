@@ -1794,6 +1794,93 @@
 			"find": "!isReservedMemberName(name) && ",
 			"replace": "",
 			"note": "an empty constructor counts as a hook a subclass overrides, so every empty method beside it is left alone"
+		},
+		{
+			"name": "M-LIBRARY-FINAL-PUBLIC-UNMARKED",
+			"type": "anyparse.check.common.members.PreferFinalPublicField",
+			"method": "considerField",
+			"find": "decline, true)",
+			"replace": "decline, false)",
+			"note": "a public field a user of the library writes becomes final"
+		},
+		{
+			"name": "M-LIBRARY-FINAL-PRIVATE-MARKED",
+			"type": "anyparse.check.common.members.PreferFinalField",
+			"method": "flag",
+			"find": "decline, false)",
+			"replace": "decline, true)",
+			"note": "a private field of a library reads as public and loses its fix"
+		},
+		{
+			"name": "M-LIBRARY-READ-ONLY-UNMARKED",
+			"type": "anyparse.check.common.members.PreferReadOnlyField",
+			"method": "considerField",
+			"find": "exposed: true",
+			"replace": "exposed: false",
+			"note": "a public field a user of the library writes becomes (default, null)"
+		},
+		{
+			"name": "M-LIBRARY-INLINE-UNMARKED",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "considerClass",
+			"find": "exposed: overridableByUsers(candidate, cls, tree, file, index, plugin)",
+			"replace": "exposed: false",
+			"note": "a public method a user of the library overrides becomes inline"
+		},
+		{
+			"name": "M-LIBRARY-INLINE-STATIC",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "overridableByUsers",
+			"find": "!method.isStatic && ",
+			"replace": "",
+			"note": "a public static method, which nothing overrides, loses its fix"
+		},
+		{
+			"name": "M-LIBRARY-GETTER-UNMARKED",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "considerClass",
+			"find": "exposed: narrowed.exists(node -> MemberKinds.fieldExposed(judged.tree, node, cls, plugin, shape))",
+			"replace": "exposed: false",
+			"note": "a public accessor a user of the library calls is deleted"
+		},
+		{
+			"name": "M-LIBRARY-UNSTORED-UNMARKED",
+			"type": "anyparse.check.common.members.UnstoredProperty",
+			"method": "considerSetter",
+			"find": "exposed: MemberKinds.fieldExposed(judged.tree, property, cls, plugin, shape)",
+			"replace": "exposed: false",
+			"note": "a public property a user of the library reads becomes unreadable"
+		},
+		{
+			"name": "M-LIBRARY-INLINE-FINAL-CLASS",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "overridableByUsers",
+			"find": "declared?.isFinal != true && ",
+			"replace": "",
+			"note": "a method of a final class counts as overridable and loses its fix"
+		},
+		{
+			"name": "M-LIBRARY-INLINE-PRIVATE-CLASS",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "overridableByUsers",
+			"find": "declared?.isPrivate != true",
+			"replace": "declared != null",
+			"note": "a method of a private class counts as overridable and loses its fix"
+		},
+		{
+			"name": "M-LIBRARY-GETTER-KEY-UNDECLARED",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "acceptedOptions",
+			"find": ", LibrarySurface.CLOSED_WORLD_KEY",
+			"replace": "",
+			"note": "the key the gate reads for trivial-getter is said to be unknown"
+		},
+		{
+			"name": "M-INLINE-PUBLISHING-CLASS-JUDGED",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "metaBlockedClasses",
+			"force": "[]",
+			"note": "a class under an annotation that may change what its members mean is judged like any other"
 		}
 	]
 }

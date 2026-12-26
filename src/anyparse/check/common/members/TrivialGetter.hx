@@ -49,6 +49,29 @@ private typedef MemberTables = {
 	}>
 };
 
+/** The file whose classes are judged, and the run-wide evidence they are judged by. */
+private typedef JudgedFile = {
+
+	final file: String;
+	final source: String;
+	final tree: QueryNode;
+	final branch: MemberBranchSeams;
+	final plugin: GrammarPlugin;
+	final shape: RefShape;
+
+	/** The report index. */
+	final index: SymbolIndex;
+
+	/** The index the subtype questions read: the resolution scope's, the report one when none is configured. */
+	final subtypeIndex: SymbolIndex;
+
+	/** The most writes past the setter a collapse may leave (the rule's `maxBypassWrites`). */
+	final maxBypass: Int;
+
+	final sourceByFile: Map<String, String>;
+
+};
+
 /**
  * Flags a property that only bridges a backing field through trivial accessors, and collapses it
  * to a plainer form. The user's rule: don't hand-write a trivial getter/setter over a backing
@@ -246,7 +269,19 @@ private typedef MemberTables = {
 			// Resolved ONCE per file, not per class: `refShape()` builds its struct — several
 			// `concat`ed arrays among them — on every call.
 			final shape: RefShape = plugin.refShape();
-			final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, entry.source, plugin.lexicalRegions.bind(entry.source));
+			final root: QueryNode = tree;
+			final judged: JudgedFile = {
+				file: entry.file,
+				source: entry.source,
+				tree: root,
+				branch: MemberBranchScan.seamsOf(shape, entry.source, plugin.lexicalRegions.bind(entry.source)),
+				plugin: plugin,
+				shape: shape,
+				index: index,
+				subtypeIndex: subtypeIndex,
+				maxBypass: maxBypass,
+				sourceByFile: sourceByFile
+			};
 			for (cls in CheckScan.classBodies(tree)) {
 				// Build-macro bail. This rule DELETES the getter and the backing field, so a member a
 				// builder generates around them loses its referent: a `@:build` macro adding
@@ -257,7 +292,7 @@ private typedef MemberTables = {
 				// beside the `@:coreApi` bail above.
 				final owner: Null<String> = cls.name;
 				if (owner != null && index.traits.transitivelyCarriesBuildMacro(owner, entry.file)) continue;
-				considerClass(out, cls, entry.source, entry.file, index, subtypeIndex, maxBypass, sourceByFile, plugin, branch, shape);
+				considerClass(out, cls, judged);
 			}
 		}
 		return out;
@@ -327,7 +362,7 @@ private typedef MemberTables = {
 	}
 
 	public function acceptedOptions(): Array<String> {
-		return [MAX_BYPASS_WRITES_KEY];
+		return [MAX_BYPASS_WRITES_KEY, LibrarySurface.CLOSED_WORLD_KEY];
 	}
 
 	/**
@@ -440,16 +475,21 @@ private typedef MemberTables = {
 	 * index is skipped — a subclass could override an accessor, so the suggested rewrite would
 	 * break that override.
 	 */
-	private static function considerClass(
-		out: Array<Violation>, cls: QueryNode, source: String, file: String, index: SymbolIndex, subtypeIndex: SymbolIndex, maxBypass: Int,
-		sourceByFile: Map<String, String>, plugin: GrammarPlugin, branch: MemberBranchSeams, shape: RefShape
-	): Void {
+	private static function considerClass(out: Array<Violation>, cls: QueryNode, judged: JudgedFile): Void {
+		final file: String = judged.file;
+		final source: String = judged.source;
+		final plugin: GrammarPlugin = judged.plugin;
+		final shape: RefShape = judged.shape;
+		final branch: MemberBranchSeams = judged.branch;
+		final subtypeIndex: SymbolIndex = judged.subtypeIndex;
 		final className: Null<String> = cls.name;
 		if (className == null) return;
 		final owner: String = className;
 		final t: MemberTables = memberTables(cls, RunScan.accessorClausesOf(plugin, source), branch, shape);
 		for (prop in t.properties) if (!subtypeBlocks(subtypeIndex, className, prop.name)) {
-			final c = classifyProperty(cls, source, file, index, prop, t.getters, t.setters, t.privateFieldNodes, maxBypass, shape, plugin);
+			final c = classifyProperty(
+				cls, source, file, judged.index, prop, t.getters, t.setters, t.privateFieldNodes, judged.maxBypass, shape, plugin
+			);
 			if (c == null) continue;
 			// Every member the collapse DELETES: the accessors, plus the backing field on the bridged
 			// arm. The self-backed arm deletes no field — the property IS the storage — so its
@@ -472,7 +512,7 @@ private typedef MemberTables = {
 			// occurrence is a provable READ (the cross-file collapse rewrites them), else stay blocked.
 			if (
 				backingFieldReachedOutside(subtypeIndex, className, c.field, c.selfBacked, c.inlineGetter, plugin)
-				&& BackingFieldRefs.crossFileReadRewrite(owner, c.field, prop.name, file, subtypeIndex, sourceByFile, plugin) == null
+				&& BackingFieldRefs.crossFileReadRewrite(owner, c.field, prop.name, file, subtypeIndex, judged.sourceByFile, plugin) == null
 			)
 				continue;
 			final narrowed: Array<QueryNode> = c.inlineGetter != null ? touched : deletions;
@@ -486,7 +526,8 @@ private typedef MemberTables = {
 				narrows: [ for (node in narrowed) {
 					final taken: Null<String> = node.name;
 					if (taken != null) taken;
-				} ]
+				} ],
+				exposed: narrowed.exists(node -> MemberKinds.fieldExposed(judged.tree, node, cls, plugin, shape))
 			});
 		}
 	}
@@ -692,6 +733,7 @@ private typedef MemberTables = {
 		cls: QueryNode, clauses: Map<Int, AccessorClause>, branch: MemberBranchSeams, shape: RefShape
 	): MemberTables {
 		final privateFieldNodes: Map<String, QueryNode> = [];
+
 		final getters: Map<String, {
 			node: QueryNode,
 			dyn: Bool,
@@ -770,6 +812,7 @@ private typedef MemberTables = {
 		});
 		return {
 			privateFieldNodes: privateFieldNodes,
+
 			getters: getters,
 			setters: setters,
 			properties: properties

@@ -480,8 +480,8 @@ class PreferFinalFieldCheckTest extends Test {
 	}
 
 	/**
-	 * `@:publicFields` publishes an unmarked member, and `eachFieldMember` does not model that
-	 * meta — so the field arrives at this PRIVATE-field rule while the compiler treats it as
+	 * A supertype's `@:publicFields` publishes an unmarked member, and `eachFieldMember` does not
+	 * read that meta — so the field arrives at this PRIVATE-field rule while the compiler treats it as
 	 * public: `var` unifies with the structure, `final` is "Inconsistent setter for field x :
 	 * ctor should be default". The shared structural-conformance gate is what covers it.
 	 */
@@ -489,7 +489,8 @@ class PreferFinalFieldCheckTest extends Test {
 		Assert.equals(
 			0,
 			ownerViolations([
-				{ file: 'C.hx', source: '@:publicFields\nclass C { var x:Int = 0; }' },
+				{ file: 'P.hx', source: '@:publicFields\nclass P {}' },
+				{ file: 'C.hx', source: 'class C extends P { var x:Int = 0; }' },
 				{ file: 'S.hx', source: 'typedef S = { var x:Int; }' }
 			]).length
 		);
@@ -500,7 +501,8 @@ class PreferFinalFieldCheckTest extends Test {
 		Assert.equals(
 			1,
 			ownerViolations([
-				{ file: 'C.hx', source: '@:publicFields\nclass C { var x:Int = 0; }' },
+				{ file: 'P.hx', source: '@:publicFields\nclass P {}' },
+				{ file: 'C.hx', source: 'class C extends P { var x:Int = 0; }' },
 				{ file: 'S.hx', source: 'typedef S = { var x:Int; var y:Int; }' }
 			]).length
 		);

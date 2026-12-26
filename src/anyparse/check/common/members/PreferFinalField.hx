@@ -27,8 +27,8 @@ import anyparse.query.TypeInfoProvider;
  *    no-initializer case below).
  * 2. It is private and every write to it is confined to this file (`writesConfined`) —
  *    no skip-parsed file, no `@:access` grant, no `@:allow`, and no subtype writing the
- *    inherited member. A non-default visibility (public) is excluded: a public field
- *    is writable from another file regardless of confinement.
+ *    inherited member. A public field, by its modifier or by its type's annotation, is excluded:
+ *    it is writable from another file regardless of confinement.
  * 3. No other write to the field name appears in the file. The scan
  *    (`MemberWriteScan.writtenInRange`) reads the name's word tokens in the code, holes of
  *    interpolating literals included, and is conservative and COMPLETE: it treats the name followed by any
@@ -50,10 +50,10 @@ import anyparse.query.TypeInfoProvider;
  * type and `@:access` on the reader both leave `var` failing with "The field x is not public",
  * with `final` only changing which error prints first. What DOES expose the field is
  * `@:publicFields`, which publishes an unmarked member: there `var` unifies and `final` is
- * "Inconsistent setter for field x : ctor should be default" (all four measured). That meta is
- * not modelled by `RefactorSupport.eachFieldMember`, so such a field is routed to this rule as
- * non-exported — hence the gate runs unconditionally, at the cost of over-declining an
- * ordinary private field whose owner happens to declare a conforming member set.
+ * "Inconsistent setter for field x : ctor should be default" (all four measured). A field its own
+ * type publishes that way is `prefer-final-public-field`'s (`CtorFieldWrite.eachFieldMember`); one a
+ * SUPERTYPE publishes arrives here as non-exported — hence the gate runs unconditionally, at the cost
+ * of over-declining an ordinary private field whose owner happens to declare a conforming member set.
  *
  * ## Macro-built owners — `RiskyFix` + `OracleRelaxable`
  *
@@ -171,7 +171,7 @@ import anyparse.query.TypeInfoProvider;
 	private static inline function flag(
 		out: Array<Violation>, file: String, span: Span, name: String, reason: String, decline: Null<String>
 	): Void {
-		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-field', name, 'field \'$name\' $reason; use final', decline));
+		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-field', name, 'field \'$name\' $reason; use final', decline, false));
 	}
 
 	/**
@@ -213,9 +213,9 @@ import anyparse.query.TypeInfoProvider;
 		// Structural-conformance gate, the same shared predicate `prefer-final-public-field` and
 		// `make-final` use.
 		// Unconditional, though a PRIVATE member normally takes no part in structural unification
-		// at all: `@:publicFields` publishes an unmarked field, and `eachFieldMember` does not
-		// model that meta, so such a field arrives HERE as non-exported and `final` on it is a
-		// hard error the write gates cannot see. See the class doc for the measured matrix.
+		// at all: a supertype's `@:publicFields` publishes an unmarked field, and `eachFieldMember`
+		// does not read that meta, so such a field arrives HERE as non-exported and `final` on it is
+		// a hard error the write gates cannot see. See the class doc for the measured matrix.
 		if (index.typing.structural.structuralConformanceForbidsFinal(owner, name)) return;
 		// The conditional-default arm, checked FIRST: an initialized field whose only other
 		// write is one `if (p != null) x = p;` constructor statement folds to `final` plus

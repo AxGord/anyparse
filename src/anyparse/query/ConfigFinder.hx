@@ -30,7 +30,7 @@ typedef ConfigChain = { var documents: Array<ConfigFile>; var unreadable: Array<
 	 * calling layer because it is a fact about the WALK, and any future chain-folding
 	 * config must stop at the same place this one does.
 	 */
-	public static final PROJECT_ROOT_MARKERS: Array<String> = ['.git', 'haxelib.json'];
+	public static final PROJECT_ROOT_MARKERS: Array<String> = ['.git', LIBRARY_MANIFEST];
 
 	/** The project config's file name — the one answer to "what is the config called"; every reader goes through it. */
 	public static final PROJECT_CONFIG: String = 'apq.json';
@@ -40,6 +40,9 @@ typedef ConfigChain = { var documents: Array<ConfigFile>; var unreadable: Array<
 
 	/** The marker of a git work tree alone — a `projectRoot` that must stop at the repository, not at a nested library. */
 	public static final REPOSITORY_MARKERS: Array<String> = ['.git'];
+
+	/** The manifest a published library keeps at its project root. */
+	private static inline final LIBRARY_MANIFEST: String = 'haxelib.json';
 
 	/**
 	 * EVERY project config on the way up from `path`'s directory, NEAREST FIRST — the chain a config that
@@ -128,6 +131,15 @@ typedef ConfigChain = { var documents: Array<ConfigFile>; var unreadable: Array<
 		}
 		#end
 		return null;
+	}
+
+	/**
+	 * Whether the project `dir` belongs to publishes a library: its root (`projectRoot`) holds the library manifest. A manifest
+	 * of an enclosing directory past that root is another project's.
+	 */
+	public static function publishesLibrary(dir: String): Bool {
+		final root: Null<String> = projectRoot(dir);
+		return root != null && fileExists('$root/$LIBRARY_MANIFEST');
 	}
 
 	/** Whether `dir` lies strictly beneath `bound` — the walk may climb while it does, and stops AT `bound`. */

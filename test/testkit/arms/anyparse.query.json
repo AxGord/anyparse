@@ -10163,7 +10163,7 @@
 		{
 			"name": "M-EXPOSED-WRAPPER-IGNORED",
 			"type": "anyparse.query.MemberKinds",
-			"method": "fieldExposed",
+			"method": "publishesUnmarked",
 			"find": "RefactorSupport.typeDeclOf(wrapper)?.nameNode == container ? wrapper : container",
 			"replace": "false ? wrapper : container",
 			"note": "a `@:publicFields final class` exposes nothing, its meta sitting on the `final` wrapper"
@@ -19229,6 +19229,85 @@
 			"find": "text: inEnding(edit.text)",
 			"replace": "text: edit.text",
 			"note": "LF text spliced into a CRLF file the writer would lay out otherwise leaves the file with mixed endings"
+		},
+		{
+			"name": "M-LIBRARY-MANIFEST-UNREAD",
+			"type": "anyparse.query.ConfigFinder",
+			"method": "publishesLibrary",
+			"find": "root != null && fileExists('$root/$LIBRARY_MANIFEST')",
+			"replace": "root != null",
+			"note": "every project counts as a published library, so an application loses the fixes of its public members"
+		},
+		{
+			"name": "M-LIBRARY-ROOT-PASSED",
+			"type": "anyparse.query.ConfigFinder",
+			"method": "publishesLibrary",
+			"find": "projectRoot(dir)",
+			"replace": "projectRoot(dir, [LIBRARY_MANIFEST])",
+			"note": "the walk passes the project root, so the manifest of an enclosing directory makes an application a library"
+		},
+		{
+			"name": "M-DECLARED-PUBLIC-BLIND",
+			"type": "anyparse.query.MemberKinds",
+			"method": "fieldExposed",
+			"find": "m.kind == shape.publicModifierKind",
+			"replace": "m.kind == \"\"",
+			"note": "no member reads as written public, so a public accessor or property of a library is narrowed"
+		},
+		{
+			"name": "M-EXPOSED-PRIVATE-IGNORED",
+			"type": "anyparse.query.MemberKinds",
+			"method": "fieldExposed",
+			"find": "written.length == 0",
+			"replace": "!written.exists(m -> m.kind == shape.publicModifierKind)",
+			"note": "a member written private in a type that publishes its members reads as public, so its fix is withheld"
+		},
+		{
+			"name": "M-FIELD-WALK-TYPE-BLIND",
+			"type": "anyparse.query.CtorFieldWrite",
+			"method": "walkFieldContainers",
+			"find": "exported ?? unmarked",
+			"replace": "exported ?? false",
+			"note": "an unmarked field of a @:publicFields class reads as private, so prefer-final-field narrows what a user of the library writes"
+		},
+		{
+			"name": "M-FIELD-WALK-PRIVATE-IGNORED",
+			"type": "anyparse.query.CtorFieldWrite",
+			"method": "walkFieldContainers",
+			"find": "exported ?? unmarked",
+			"replace": "exported == true || unmarked",
+			"note": "a field written private in a @:publicFields class reads as public"
+		},
+		{
+			"name": "M-FIELD-WALK-JOIN-TYPE-BLIND",
+			"type": "anyparse.query.CtorFieldWrite",
+			"method": "walkFieldContainers",
+			"find": "|| b == true || unmarked",
+			"replace": "|| b == true",
+			"note": "a build that compiles no modifier is not read as the type publishing the field"
+		},
+		{
+			"name": "M-FIELD-WALK-JOIN-LEAKS",
+			"type": "anyparse.query.CtorFieldWrite",
+			"method": "walkFieldContainers",
+			"find": "a == b ? a : a == true",
+			"replace": "a == true",
+			"note": "a region whose field ended its run calls the next private field exported"
+		},
+		{
+			"name": "M-EXPOSED-PUBLISHED-BLIND",
+			"type": "anyparse.query.MemberKinds",
+			"method": "publishesUnmarked",
+			"force": "false",
+			"note": "no type publishes its unmarked members, so the fix narrows a member a user of the library names"
+		},
+		{
+			"name": "M-EXPOSED-FAILS-OPEN",
+			"type": "anyparse.query.MemberKinds",
+			"method": "fieldExposed",
+			"find": "if (shape.publicModifierKind == null || host == null) return true;",
+			"replace": "if (shape.publicModifierKind == null || host == null) return false;",
+			"note": "a member no answer is found for reads as private, so the fix narrows it"
 		}
 	]
 }

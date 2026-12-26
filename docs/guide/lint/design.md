@@ -550,7 +550,7 @@ another `using` of the file could supply the name, the file's only `using` of th
 
 ## `prefer-private-secondary-type`
 
-A secondary type that nothing outside its module refers to, marked `private`. `Info` and DEFAULT OFF; no keys. Run it
+A secondary type that nothing outside its module refers to, marked `private`. `Info` and DEFAULT OFF; one key, `closedWorld` (a published library, [configuration](../lint-config.md)). Run it
 over the whole project: a reference in a file that is not linted reads as absent. `lint --fix` inserts `private` before
 the declaration.
 

@@ -520,6 +520,22 @@
 			"find": "v.narrows = [arm.name];",
 			"replace": "v.narrows = null;",
 			"note": "a member an unread project file reads is made private"
+		},
+		{
+			"name": "M-LIBRARY-PRIVATIZE-UNMARKED",
+			"type": "anyparse.check.common.naming.Naming",
+			"method": "run",
+			"find": "v.exposed = true;",
+			"replace": "v.exposed = false;",
+			"note": "an underscored member a user of the library reads becomes private"
+		},
+		{
+			"name": "M-LIBRARY-NAMING-KEY-UNDECLARED",
+			"type": "anyparse.check.common.naming.Naming",
+			"method": "acceptedOptions",
+			"find": "LibrarySurface.CLOSED_WORLD_KEY",
+			"replace": "NamingOptions.CATCH_VAR_OPTION",
+			"note": "the key the gate reads for naming is said to be unknown"
 		}
 	]
 }

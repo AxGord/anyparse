@@ -1,5 +1,6 @@
 package anyparse.check.common.members;
 
+import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.OracleRelaxable;
 import anyparse.check.Check.RiskyFix;
 import anyparse.query.CtorFieldFold;
@@ -132,7 +133,8 @@ import anyparse.query.SymbolIndex;
  * annotation from the candidate's own file (`FieldWriteIndex.plainClassInScope`), so
  * it answers the same in both scopes instead of by accident in one.
  */
-@:nullSafety(Strict) final class PreferFinalPublicField extends RuleBase implements RiskyFix implements OracleRelaxable {
+@:nullSafety(Strict)
+final class PreferFinalPublicField extends RuleBase implements RiskyFix implements OracleRelaxable implements OptionKeyed {
 
 	/** Whether a compiler oracle verifies the fix, which is what admits a macro-built owner's edit. */
 	private var _oracleRelaxed: Bool = false;
@@ -168,12 +170,13 @@ import anyparse.query.SymbolIndex;
 		final abstractKinds: Array<String> = plugin.refShape().underlyingThisTypeKinds ?? [];
 		final declaredTypesByFile: Map<String, Map<Int, String>> = [];
 		final violations: Array<Violation> = [];
+		final proof: FieldWriteProof = { index: index, writes: writeIndex, plugin: plugin };
 		CtorFieldWrite.eachFieldMember(files, plugin, (owner, field, source, file, exported) -> {
 			if (!exported) return;
 			final declaredTypes: Map<Int, String> = declaredTypesByFile[file] ?? RunScan.declaredTypesOf(plugin, source);
 			declaredTypesByFile[file] = declaredTypes;
 			if (CtorFieldWrite.fieldTypeRebindsThis(field, declaredTypes, index, abstractKinds)) return;
-			considerField(violations, file, source, field, owner, index, writeIndex, plugin, _oracleRelaxed);
+			considerField(violations, file, source, field, owner, proof, _oracleRelaxed);
 		});
 		return violations;
 	}
@@ -189,6 +192,10 @@ import anyparse.query.SymbolIndex;
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		return CtorFieldFold.finalizeFieldEdits(source, [ for (v in violations) if (v.declineReason == null) v.span ], plugin);
+	}
+
+	public function acceptedOptions(): Array<String> {
+		return [LibrarySurface.CLOSED_WORLD_KEY];
 	}
 
 	/** The finding's message for the arm that proved the public field `name` single-assignment. */
@@ -212,18 +219,20 @@ import anyparse.query.SymbolIndex;
 	 * targets it outside that single assignment.
 	 */
 	private static function considerField(
-		out: Array<Violation>, file: String, source: String, field: QueryNode, owner: String, index: SymbolIndex,
-		writeIndex: FieldWriteIndex, plugin: GrammarPlugin, oracleRelaxed: Bool
+		out: Array<Violation>, file: String, source: String, field: QueryNode, owner: String, proof: FieldWriteProof, oracleRelaxed: Bool
 	): Void {
 		final name: Null<String> = field.name;
 		final span: Null<Span> = field.span;
 		if (name == null || span == null) return;
+		final index: SymbolIndex = proof.index;
 		// A file the grammar could not read can hold any write, so no single-assignment proof
 		// survives it — but only when it can reach this MEMBER, which it can only do by
 		// spelling the name. A whole-project veto here silenced the rule for every file in a
 		// scope holding one unparseable file. The candidate's own file narrows the scan back off
 		// the library half: a skip-parsing haxelib source cannot name a project type.
 		if (index.text.skippedMayReference(name, file)) return;
+		final plugin: GrammarPlugin = proof.plugin;
+		final writeIndex: FieldWriteIndex = proof.writes;
 		final initialized: Bool = CtorFieldWrite.isInitializedNonPropertyField(source, field);
 		// The conditional-default arm: an initialized field (a `(default, null)` property
 		// included) whose only other write is one `if (p != null) x = p;` constructor
@@ -267,7 +276,9 @@ import anyparse.query.SymbolIndex;
 		// A macro-built type's fields are not what the declaration says (`prefer-final-field`'s class
 		// doc): the finding is kept, and whether its edit is admitted is `macroFinalDecline`'s to say.
 		final decline: Null<String> = CtorFieldFold.macroFinalDecline(index, index, owner, file, folded, oracleRelaxed);
-		out.push(CtorFieldFold.finalFinding(file, span, 'prefer-final-public-field', name, messageOf(name, folded, initialized), decline));
+		out.push(
+			CtorFieldFold.finalFinding(file, span, 'prefer-final-public-field', name, messageOf(name, folded, initialized), decline, true)
+		);
 	}
 
 }

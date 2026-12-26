@@ -738,24 +738,35 @@ import anyparse.runtime.Span;
 	}
 
 	/**
-	 * Whether code outside the project may name `member` of `container`: the member carries the public
-	 * modifier, or its container (the type declaration, a `final` wrapper
-	 * included) is declared under a public-by-default annotation or modifier
-	 * (`publicDefaultMetaNames`, `extern`). Fails closed — a grammar with no public modifier kind, or a
-	 * member or container whose parent cannot be found in `tree`, reads as exposed.
+	 * Whether code outside the project may name `member` of `container`: by the visibility modifier the member carries, and
+	 * without one by what the type declaration gives an unmarked member (`publishesUnmarked`). Fails closed — a grammar with no
+	 * public modifier kind, or a member whose parent cannot be found in `tree`, reads as exposed.
 	 */
 	public static function fieldExposed(
 		tree: QueryNode, member: QueryNode, container: QueryNode, plugin: GrammarPlugin, shape: RefShape
 	): Bool {
-		final publicKind: Null<String> = shape.publicModifierKind;
 		final host: Null<QueryNode> = TreePath.parentOf(tree, member);
+		if (shape.publicModifierKind == null || host == null) return true;
+		final visibility: Array<String> = shape.visibilityModifierKinds ?? [];
+		final runKinds: Array<String> = CheckScan.modifierKinds(shape).concat(plugin.metaShape().metaKinds);
+		final written: Array<QueryNode> = precedingModifiers(member, host, runKinds).filter(m -> visibility.contains(m.kind));
+		return written.length == 0
+			? publishesUnmarked(tree, container, plugin, shape)
+			: written.exists(m -> m.kind == shape.publicModifierKind);
+	}
+
+	/**
+	 * Whether the type declaration `container` (a `final` wrapper included) makes a member without a visibility modifier
+	 * public: it is declared under a public-by-default annotation or modifier (`publicDefaultMetaNames`, `extern`). An
+	 * annotation a supertype carries is not read. Fails closed — a container whose parent cannot be found in `tree` publishes.
+	 */
+	public static function publishesUnmarked(tree: QueryNode, container: QueryNode, plugin: GrammarPlugin, shape: RefShape): Bool {
 		// A type declared through a wrapper (`final class`) carries its modifiers on the wrapper.
 		final wrapper: Null<QueryNode> = TreePath.parentOf(tree, container);
 		final declared: QueryNode = wrapper != null && RefactorSupport.typeDeclOf(wrapper)?.nameNode == container ? wrapper : container;
 		final outer: Null<QueryNode> = declared == container ? wrapper : TreePath.parentOf(tree, declared);
-		if (publicKind == null || host == null || outer == null) return true;
+		if (outer == null) return true;
 		final runKinds: Array<String> = CheckScan.modifierKinds(shape).concat(plugin.metaShape().metaKinds);
-		if (precedingModifiers(member, host, runKinds).exists(m -> m.kind == publicKind)) return true;
 		final publicMetaNames: Array<String> = shape.publicDefaultMetaNames ?? [];
 		final externKind: Null<String> = shape.externModifierKind;
 		return precedingModifiers(declared, outer, runKinds)

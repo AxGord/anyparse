@@ -81,6 +81,22 @@
 			"find": "case Decision, Switch: Diamond(id, label);",
 			"replace": "case Decision, Switch: Rect(id, label);",
 			"note": "a decision is drawn as a box like a statement, so a branch no longer reads as a question in the chart"
+		},
+		{
+			"name": "M-LIBRARY-REPORT-SILENT",
+			"type": "anyparse.query.format.Text",
+			"method": "renderViolations",
+			"find": "withheld == null ?",
+			"replace": "withheld != \"\" ?",
+			"note": "the text report shows the finding and not why its fix never comes"
+		},
+		{
+			"name": "M-LIBRARY-JSON-SILENT",
+			"type": "anyparse.query.format.LintFormat",
+			"method": "recordOf",
+			"find": "withheld: v.withheld",
+			"replace": "withheld: null",
+			"note": "the json report loses the reason a fix is withheld"
 		}
 	]
 }

@@ -30,6 +30,10 @@ package anyparse.query.format.json;
 	var rule: String;
 	var message: String;
 
+	/** Why no fix may act on the finding (`Violation.withheld`); absent when one may. */
+	@:optional
+	var withheld: Null<String>;
+
 	@:optional
 	var data: Null<LintFindingDataRecord>;
 

@@ -428,10 +428,10 @@ typedef CtorDefaultSite = {
 
 	/**
 	 * A `var` -> `final` finding of rule `rule`, the one shape both final-field rules report; a `decline`
-	 * makes it report-only, and each rule's `fix` then withholds its edit.
+	 * makes it report-only, and each rule's `fix` then withholds its edit. `exposed`: the field is public.
 	 */
 	public static function finalFinding(
-		file: String, span: Span, rule: String, name: String, message: String, decline: Null<String>
+		file: String, span: Span, rule: String, name: String, message: String, decline: Null<String>, exposed: Bool
 	): Violation {
 		final finding: Violation = {
 			file: file,
@@ -439,7 +439,8 @@ typedef CtorDefaultSite = {
 			rule: rule,
 			severity: Severity.Info,
 			message: message,
-			narrows: [name]
+			narrows: [name],
+			exposed: exposed
 		};
 		if (decline != null) finding.declineReason = decline;
 		return finding;

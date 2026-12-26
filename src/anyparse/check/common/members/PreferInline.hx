@@ -2,6 +2,7 @@ package anyparse.check.common.members;
 
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.FrameworkAware;
+import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.OracleRelaxable;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.scan.CheckScan;
@@ -25,6 +26,38 @@ private typedef LocalMethod = {
 	final fn: QueryNode;
 	final span: Span;
 	final isStatic: Bool;
+}
+
+/** One parsed file of the report set. */
+private typedef ParsedFile = {
+	final file: String;
+	final source: String;
+	final tree: QueryNode;
+	final branch: MemberBranchSeams;
+}
+
+/** The run-wide evidence a class is judged by. */
+private typedef InlineEvidence = {
+
+	/** The report index united with the declared resolution scope, built on first demand. */
+	final widest: () -> SymbolIndex;
+
+	/** The candidate names something in the report reads as a value. */
+	final valueBlocked: Array<String>;
+
+	/** The candidate names a reflective string in scope spells, scanned on first demand. */
+	final reflectNames: () -> Array<String>;
+
+	/** Whether a compiler oracle verifies the fix. */
+	final relaxed: Bool;
+
+	/** The annotation that keeps a declaration reachable by name, if the grammar has one. */
+	final retained: Null<String>;
+
+	final naming: Null<NamingSupport>;
+	final contracts: Array<FrameworkContract>;
+	final plugin: GrammarPlugin;
+
 }
 
 /**
@@ -109,7 +142,8 @@ private typedef LocalMethod = {
  * methods are skipped (nothing to do). The gates mirror `trivial-getter`'s soundness model.
  */
 @:nullSafety(Strict)
-final class PreferInline extends RuleBase implements RiskyFix implements OracleRelaxable implements ConfigAware implements FrameworkAware {
+final class PreferInline extends RuleBase implements RiskyFix implements OracleRelaxable implements ConfigAware implements FrameworkAware
+		implements OptionKeyed {
 
 	/**
 	 * The inline-candidate body budget in AST nodes. Calibrated on a large real tree: trivial getters
@@ -118,7 +152,6 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 	 * duplicate at every call site for no gain.
 	 */
 	private static inline final MAX_BODY_NODES: Int = 32;
-
 
 	/**
 	 * Metadata that provably does not change what a method's BODY means, so `inline` stays
@@ -235,21 +268,18 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		// The grammar's RETAINED tag (Haxe `@:keep`). Asked separately from the inline-neutral
 		// whitelist below it: that set is about what a body MEANS, this is about reachability.
 		final retained: Null<String> = shape.retainedDeclMetaName;
-		final trees: Array<{
-			file: String,
-			source: String,
-			tree: QueryNode,
-			branch: MemberBranchSeams
-		}> = [];
-		for (entry in files) {
+		final trees: Array<ParsedFile> = [ for (entry in files) {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
-			if (tree != null) trees.push({
-				file: entry.file,
-				source: entry.source,
-				tree: tree,
-				branch: MemberBranchScan.seamsOf(shape, entry.source, plugin.lexicalRegions.bind(entry.source))
-			});
-		}
+			if (tree != null) {
+				final root: QueryNode = tree;
+				{
+					file: entry.file,
+					source: entry.source,
+					tree: root,
+					branch: MemberBranchScan.seamsOf(shape, entry.source, plugin.lexicalRegions.bind(entry.source))
+				};
+			}
+		} ];
 		// Pass A: the names of every LOCALLY-eligible method (single-expression / empty, and not
 		// inline / dynamic / macro / override / @:keep / constructor / self-recursive) — the only
 		// names the reference-kind scan below must resolve, keeping its blocked sets small.
@@ -306,14 +336,20 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		}
 		// Pass C: emit a finding for each candidate the cross-file gates leave standing. A class whose
 		// own TYPE-level annotation is not inline-neutral is skipped whole (see `metaBlockedClasses`).
+		final evidence: InlineEvidence = {
+			widest: widest,
+			valueBlocked: valueBlocked,
+			reflectNames: reflectNames,
+			relaxed: _oracleRelaxed,
+			retained: retained,
+			naming: naming,
+			contracts: contracts,
+			plugin: plugin
+		};
 		final out: Array<Violation> = [];
 		for (t in trees) {
 			final metaBlocked: Array<QueryNode> = metaBlockedClasses(t.tree, t.branch, shape, metaKinds);
-			for (cls in CheckScan.classBodies(t.tree)) if (!metaBlocked.contains(cls))
-				considerClass(
-					out, cls, t.file, t.source, t.tree, widest, valueBlocked, reflectNames, _oracleRelaxed, t.branch, retained, naming,
-					contracts, plugin
-				);
+			for (cls in CheckScan.classBodies(t.tree)) if (!metaBlocked.contains(cls)) considerClass(out, cls, t, evidence);
 		}
 		return out;
 	}
@@ -341,6 +377,10 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 			);
 			return edits;
 		});
+	}
+
+	public function acceptedOptions(): Array<String> {
+		return [LibrarySurface.CLOSED_WORLD_KEY];
 	}
 
 	/** `node` with a wrapping value-return peeled (an arrow `return EXPR` body projects the wrapper). */
@@ -523,11 +563,12 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 	 * measurement). The reflection scan stays LAST for the same reason: it walks the scope a second
 	 * time.
 	 */
-	private static function considerClass(
-		out: Array<Violation>, cls: QueryNode, file: String, source: String, tree: QueryNode, widest: () -> SymbolIndex,
-		valueBlocked: Array<String>, reflectNames: () -> Array<String>, relaxed: Bool, branch: MemberBranchSeams, retained: Null<String>,
-		naming: Null<NamingSupport>, contracts: Array<FrameworkContract>, plugin: GrammarPlugin
-	): Void {
+	private static function considerClass(out: Array<Violation>, cls: QueryNode, parsed: ParsedFile, evidence: InlineEvidence): Void {
+		final file: String = parsed.file;
+		final source: String = parsed.source;
+		final tree: QueryNode = parsed.tree;
+		final branch: MemberBranchSeams = parsed.branch;
+		final plugin: GrammarPlugin = evidence.plugin;
 		final className: Null<String> = cls.name;
 		if (className == null) return;
 		// Re-bound to a non-null local: the narrowing does not reach into the nested callback below.
@@ -544,7 +585,12 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		final locals: Array<LocalMethod> = [];
 		forEachMethod(cls, branch, shape, plugin.metaShape().metaKinds, (name, fn, mods, metas) -> {
 			final span: Null<Span> = fn.span;
-			if (span == null || valueBlocked.contains(name) || !isCandidateMethod(name, fn, mods, metas, relaxed, retained, shape)) return;
+			if (
+				span == null
+				|| evidence.valueBlocked.contains(name)
+				|| !isCandidateMethod(name, fn, mods, metas, evidence.relaxed, evidence.retained, shape)
+			)
+				return;
 			// Re-bound: strict null-safety does not narrow inside a struct literal.
 			final at: Span = span;
 			locals.push({
@@ -562,7 +608,7 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		// index at all. Only the INHERITED grant — a supertype or interface carrying `@:autoBuild` — needs
 		// the index, and that is what the call below still asks.
 		if (MemberWriteScan.sourceCarriesBuildMacro(source, plugin)) return;
-		final index: SymbolIndex = widest();
+		final index: SymbolIndex = evidence.widest();
 		// A build macro on the owner — or granted by a supertype / interface through `@:autoBuild` —
 		// writes members no scan of this source can see, an `override` of this very method in every
 		// subclass included, with no `override` keyword anywhere for the modifier gate to read and no
@@ -618,11 +664,12 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 			// `nominated` an EMPTY modifier list, so this rule and `unused-public-member` exempted every
 			// such method while `unused-private` — which passes the projected declaration — did not.
 			if (CheckScan.frameworkReachableMethod(
-				naming, name, owner, candidate.span, () -> IndexScope.resolutionIndexOf(plugin) ?? index, contracts, candidate.isStatic
+				evidence.naming, name, owner, candidate.span, () -> IndexScope.resolutionIndexOf(plugin) ?? index, evidence.contracts,
+				candidate.isStatic
 			))
 				continue;
 			// LAST, because it is the one gate that walks the whole scope a second time (`run`'s Pass B2).
-			if (reflectNames().contains(name)) continue;
+			if (evidence.reflectNames().contains(name)) continue;
 			out.push({
 				file: file,
 				span: candidate.span,
@@ -632,7 +679,8 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 					? 'method \'$name\' has an empty body and no value references; mark it inline — the call compiles away'
 					: 'method \'$name\' is a single-expression method with no value references; mark it inline',
 				// a static method has no override for `inline` to refuse
-				narrows: candidate.isStatic ? null : [name]
+				narrows: candidate.isStatic ? null : [name],
+				exposed: overridableByUsers(candidate, cls, tree, file, index, plugin)
 			});
 		}
 	}
@@ -757,7 +805,6 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		);
 	}
 
-
 	/** Whether every element of `nodes` from `start` on is a simple operand. */
 	private static function allSimpleOperands(nodes: Array<QueryNode>, start: Int, shape: RefShape): Bool {
 		for (i in start ... nodes.length) if (!isSimpleOperand(nodes[i], shape)) return false;
@@ -876,7 +923,6 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		return ifaces.exists(iface -> !index.typing.members.typeProvablyLacksMember(iface, name, file));
 	}
 
-
 	/**
 	 * Whether `fn`'s body contains a construct whose null-safety validity is CONTEXT-SENSITIVE, so
 	 * inlining could break a caller: a `null` literal in a VALUE slot — a call argument, assignment
@@ -938,6 +984,18 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 			if (!mods.contains(staticKind) && !isReservedMemberName(name) && isEmptyBody(fn, shape)) hooks.push(name);
 		});
 		return hooks;
+	}
+
+	/**
+	 * Whether code outside the project may override `method` of the class `cls` of `file`: a public instance method, of a class that
+	 * is neither final nor private to its module.
+	 */
+	private static function overridableByUsers(
+		method: LocalMethod, cls: QueryNode, tree: QueryNode, file: String, index: SymbolIndex, plugin: GrammarPlugin
+	): Bool {
+		final declared: Null<TypeDeclInfo> = index.fileInfo(file)?.types.find(t -> t.name == cls.name);
+		return !method.isStatic && declared?.isFinal != true && declared?.isPrivate != true
+			&& MemberKinds.fieldExposed(tree, method.fn, cls, plugin, plugin.refShape());
 	}
 
 }

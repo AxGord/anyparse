@@ -232,6 +232,7 @@ typedef ExplainedLocks = { final report: Null<LongLockReport>; }
 			severity: v.severity.label(),
 			rule: v.rule,
 			message: v.message,
+			withheld: v.withheld,
 			data: data == null ? null : dataRecord(data),
 			address: address
 		};

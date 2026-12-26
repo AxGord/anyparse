@@ -1,6 +1,7 @@
 package unit.check;
 
 import anyparse.check.Check;
+import anyparse.check.LibrarySurface;
 import anyparse.check.LintConfig;
 import anyparse.check.Linter;
 import anyparse.util.Compare;
@@ -15,7 +16,8 @@ import unit.cli.CliFixture;
 	/**
 	 * One source holding the shapes whose option reads real code does not reach: a caught `Dynamic`, a `Map` used as a set
 	 * that grows, a `split` cut of a `String`, an untyped local, a construction copying the fields of one value, and a
-	 * loop pushing only what its fresh array lacks, an `Int` enum abstract, and a node kind compared as a string.
+	 * loop pushing only what its fresh array lacks, an `Int` enum abstract, a node kind compared as a string, and the public
+	 * members a fix narrows.
 	 */
 	private static final FIXTURES: Array<{ file: String, source: String }> = [
 		{
@@ -30,6 +32,12 @@ import unit.cli.CliFixture;
 			file: 'fixture/B.hx',
 			source: 'typedef Pair = {a:Int, b:Int};\nclass B {\n\tpublic function g(): {b:Int, a:Int} return null;\n}\nenum abstract '
 				+ 'Flag(Int) {\n\tfinal A = 1;\n}\nclass C {\n\tfunction h(n: Dynamic): Bool return n.kind == "IdentExpr";\n}\n'
+		},
+		{
+			file: 'fixture/L.hx',
+			source: 'class L {\n\tpublic static var current: Int = 0;\n\tpublic var verbose: Bool = true;\n'
+				+ '\tpublic var shownLevel(default, set): Int;\n\tpublic function new() {\n\t\tcurrent++;\n\t}\n'
+				+ '\tpublic function ready(): Void {}\n\tfunction set_shownLevel(v: Int): Int {\n\t\ttrace(v);\n\t\treturn v;\n\t}\n}\n'
 		}
 	];
 
@@ -139,6 +147,8 @@ import unit.cli.CliFixture;
 		for (check in checks) {
 			final violations: Array<Violation> = CheckFixture.violationsIn(check, files, null, _ -> recorder.config());
 			found += violations.length;
+			// The run, not the rule, asks whether a public declaration is a library's, under the rule's own key.
+			LibrarySurface.withhold(violations, _ -> recorder.config());
 			// A fix reads options of its own (where a rule edits, how it spells the edit), so each file's findings go through it too.
 			for (entry in files) {
 				final here: Array<Violation> = violations.filter(v -> v.file == entry.file);

@@ -62,6 +62,20 @@ typedef Violation = {
 	@:optional
 	var narrows: Null<Array<String>>;
 
+	/**
+	 * Whether what `narrows` lists is PUBLIC, so code outside the project may spell it too; null or false for a private
+	 * declaration and for one the language gives outside code no way to override. Only the rule knows; `LibrarySurface` reads it.
+	 */
+	@:optional
+	var exposed: Null<Bool>;
+
+	/**
+	 * Why no fix may act on this finding whatever the rule would answer, or null. `LibrarySurface` sets it on the run's findings,
+	 * `NarrowingGate` obeys it, and unlike `declineReason` the text and json reports say it.
+	 */
+	@:optional
+	var withheld: Null<String>;
+
 }
 
 /**

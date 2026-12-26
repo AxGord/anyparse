@@ -22,7 +22,7 @@ regenerate it instead of editing it.
 | `shorten-type-ref` | `imports` | `importMinUses` `valuePositions` |
 | `doc-coverage` | `docs` | `requireTypeDoc` `requireMemberDoc` `includeConstructor` |
 | `doc-length` | `docs` | `max` |
-| `naming` | `naming` | `handlerSuffix` `catchVarName` |
+| `naming` | `naming` | `handlerSuffix` `catchVarName` `closedWorld` |
 | `no-underscore-prefix` | `naming` | `allowInheritedShadow` `params` `locals` |
 | `avoid-any` | `types` | `excludeMeta` |
 | `avoid-dynamic` | `types` | `excludeMeta` `boundaryCalls` |
@@ -34,7 +34,11 @@ regenerate it instead of editing it.
 | `member-order` | `members` | `maxRelocatedLines` `movableArglessNew` `separateInlineSubgroup` `separateDocumentedSubgroup` |
 | `module-type-order` | `members` | `mainType` `kindOrder` `afterMainKinds` |
 | `prefer-final-class` | `members` | `closedWorld` |
-| `trivial-getter` | `members` | `maxBypassWrites` |
+| `prefer-final-public-field` | `members` | `closedWorld` |
+| `prefer-inline` | `members` | `closedWorld` |
+| `prefer-read-only-field` | `members` | `closedWorld` |
+| `trivial-getter` | `members` | `maxBypassWrites` `closedWorld` |
+| `unstored-property` | `members` | `closedWorld` |
 | `unused-enum-abstract-value` | `members` | `fix` |
 | `unused-parameter` | `unused` | `renameSilence` |
 | `unused-return-value` | `unused` | `allow` |
@@ -60,8 +64,9 @@ regenerate it instead of editing it.
 | `oversized-type` | `design` | `maxMembers` `maxLines` `grants` |
 | `prefer-api-idiom` | `design` | `idioms` |
 | `prefer-existing-typedef` | `design` | `acrossModules` |
-| `prefer-final-typedef-fields` | `design` | `mode` |
+| `prefer-final-typedef-fields` | `design` | `mode` `closedWorld` |
 | `prefer-helper` | `design` | `marker` |
+| `prefer-private-secondary-type` | `design` | `closedWorld` |
 | `prefer-read-only-array` | `design` | `closedWorld` |
 | `refusal-assert-ignores-message` | `design` | `refusalConstructors` `passCalls` |
 | `repeated-cast` | `design` | `minChecked` `minUnchecked` |

@@ -17,6 +17,7 @@ using Lambda;
  * visitor. Resolved once per file.
  */
 private typedef FieldMemberCtx = {
+
 	final source: String;
 	final file: String;
 	final containers: Array<String>;
@@ -24,8 +25,13 @@ private typedef FieldMemberCtx = {
 	final mutableFields: Array<String>;
 	final visibility: Array<String>;
 	final defaultVis: String;
+
+	/** Whether an unmarked field of the container `node` of the file `root` is public (`MemberKinds.publishesUnmarked`). */
+	final publishes: (root: QueryNode, node: QueryNode) -> Bool;
+
 	final branch: MemberBranchSeams;
 	final visit: (owner: String, field: QueryNode, source: String, file: String, exported: Bool) -> Void;
+
 };
 
 /**
@@ -81,7 +87,8 @@ private typedef FieldMemberCtx = {
 	/**
 	 * Visit every mutable `var` field member of every visibility-bearing type in
 	 * `files`, with the enclosing type's simple name, the field node, its source, file,
-	 * and whether its preceding modifier run marks it exported (non-default visibility).
+	 * and whether it is exported: by the visibility modifier of its preceding run, and without one by what its type
+	 * gives an unmarked member (`MemberKinds.publishesUnmarked`; a supertype's annotation is not read).
 	 * The shared container walk behind the field-immutability checks
 	 * (`prefer-final-field` private path, `prefer-final-public-field`,
 	 * `prefer-read-only-field`) — each filters by `exported` and applies its own proof.
@@ -112,7 +119,7 @@ private typedef FieldMemberCtx = {
 		final vis: String = defaultVis;
 		for (entry in files) {
 			final tree: Null<QueryNode> = try plugin.parseFile(entry.source) catch (_: Exception) null;
-			if (tree != null) walkFieldContainers(tree, {
+			if (tree != null) walkFieldContainers(tree, tree, {
 				source: entry.source,
 				file: entry.file,
 				containers: containers,
@@ -120,6 +127,7 @@ private typedef FieldMemberCtx = {
 				mutableFields: mutableFields,
 				visibility: visibility,
 				defaultVis: vis,
+				publishes: MemberKinds.publishesUnmarked.bind(_, _, plugin, shape),
 				branch: MemberBranchScan.seamsOf(shape, entry.source, plugin.lexicalRegions.bind(entry.source)),
 				visit: visit
 			});
@@ -801,25 +809,29 @@ private typedef FieldMemberCtx = {
 		return i < n && source.fastCodeAt(i) == '('.code;
 	}
 
-	/** Recursive worker for `eachFieldMember`: visit a container's mutable fields, tracking exported state. */
-	private static function walkFieldContainers(node: QueryNode, ctx: FieldMemberCtx): Void {
+	/**
+	 * Recursive worker for `eachFieldMember` over the file `root`: visit a container's mutable fields, tracking exported state.
+	 */
+	private static function walkFieldContainers(node: QueryNode, root: QueryNode, ctx: FieldMemberCtx): Void {
 		if (ctx.containers.contains(node.kind)) {
 			final name: Null<String> = node.name;
 			// Re-bound to a non-null local: a narrowing does not survive into the closure below.
 			if (name != null) {
 				final owner: String = name;
-				MemberBranchScan.fold(ctx.branch, node.children, false, (exported, child) -> {
+				final unmarked: Bool = ctx.publishes(root, node);
+				// null while the run carries no visibility modifier: the type then decides
+				MemberBranchScan.fold(ctx.branch, node.children, (null: Null<Bool>), (exported, child) -> {
 					if (ctx.visibility.contains(child.kind)) {
 						final span: Null<Span> = child.span;
-						return exported || (span != null && ctx.source.substring(span.from, span.to).trim() != ctx.defaultVis);
+						return exported == true || (span != null && ctx.source.substring(span.from, span.to).trim() != ctx.defaultVis);
 					}
 					if (!ctx.members.contains(child.kind)) return exported;
-					if (ctx.mutableFields.contains(child.kind)) ctx.visit(owner, child, ctx.source, ctx.file, exported);
-					return false;
-				}, (a, b) -> a || b);
+					if (ctx.mutableFields.contains(child.kind)) ctx.visit(owner, child, ctx.source, ctx.file, exported ?? unmarked);
+					return null;
+				}, (a, b) -> a == b ? a : a == true || b == true || unmarked);
 			}
 		}
-		for (child in node.children) walkFieldContainers(child, ctx);
+		for (child in node.children) walkFieldContainers(child, root, ctx);
 	}
 
 }

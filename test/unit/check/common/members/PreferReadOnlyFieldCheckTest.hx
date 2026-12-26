@@ -311,6 +311,20 @@ class PreferReadOnlyFieldCheckTest extends Test {
 		Assert.equals(1, violations('@:nativeGen class C { public var x:Int = 0; function s():Void { x = 5; } }').length);
 	}
 
+	/** The conditional-default twin of the cession seam: `final` is pinned by the structural method, so the fold is not ceded either. */
+	public function testCededConditionalDefaultReclaimedWhenFinalIsPinned(): Void {
+		Assert.equals(
+			1,
+			ownerViolations([
+				{ file: 'S.hx', source: 'typedef S = { function x():Bool; }' },
+				{
+					file: 'C.hx',
+					source: 'class C { public var x:Void->Bool = null; public function new(?p:Void->Bool) { if (p != null) x = p; } }'
+				}
+			]).length
+		);
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new PreferReadOnlyField(), src);
 	}

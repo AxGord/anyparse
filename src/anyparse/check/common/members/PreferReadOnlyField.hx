@@ -1,5 +1,6 @@
 package anyparse.check.common.members;
 
+import anyparse.check.Check.OptionKeyed;
 import anyparse.query.CtorFieldFold;
 import anyparse.query.CtorFieldWrite;
 import anyparse.query.FieldWriteIndex;
@@ -86,7 +87,7 @@ import anyparse.query.TokenSpans;
  * The name-keyed scans (the skipped-file scan, structural conformance, the supertype lookup) keep
  * the project-scoped `SymbolIndex`: see that check's note for the measurement.
  */
-@:nullSafety(Strict) final class PreferReadOnlyField extends RuleBase {
+@:nullSafety(Strict) final class PreferReadOnlyField extends RuleBase implements OptionKeyed {
 
 	public function new() {
 		super(
@@ -103,8 +104,9 @@ import anyparse.query.TokenSpans;
 		final index: SymbolIndex = IndexScope.resolution(scope, plugin);
 		final writeIndex: FieldWriteIndex = IndexScope.resolutionWrites(scope, plugin);
 		final violations: Array<Violation> = [];
+		final proof: FieldWriteProof = { index: index, writes: writeIndex, plugin: plugin };
 		CtorFieldWrite.eachFieldMember(files, plugin, (owner, field, source, file, exported) -> {
-			if (exported) considerField(violations, file, source, field, owner, index, writeIndex, plugin);
+			if (exported) considerField(violations, file, source, field, owner, proof);
 		});
 		return violations;
 	}
@@ -123,20 +125,26 @@ import anyparse.query.TokenSpans;
 		} ];
 	}
 
+	public function acceptedOptions(): Array<String> {
+		return [LibrarySurface.CLOSED_WORLD_KEY];
+	}
+
 	/**
 	 * Flag `field` when it is a plain `var` (not already a property), its enclosing
 	 * type has no subtype, no write to its name is unresolved, it IS written somewhere
 	 * (else it is `prefer-final-public-field`'s job), and no write is external.
 	 */
 	private static function considerField(
-		out: Array<Violation>, file: String, source: String, field: QueryNode, owner: String, index: SymbolIndex,
-		writeIndex: FieldWriteIndex, plugin: GrammarPlugin
+		out: Array<Violation>, file: String, source: String, field: QueryNode, owner: String, proof: FieldWriteProof
 	): Void {
 		final name: Null<String> = field.name;
 		final span: Null<Span> = field.span;
 		if (name == null || span == null) return;
+		final plugin: GrammarPlugin = proof.plugin;
 		final nameEnd: Int = nameEndOffset(source, span, plugin);
 		if (nameEnd < 0 || SourceText.isProperty(source, nameEnd)) return;
+		final writeIndex: FieldWriteIndex = proof.writes;
+		final index: SymbolIndex = proof.index;
 		// A file the grammar could not read can hold any write, so no internal-only proof
 		// survives it — but only when it can reach this MEMBER, which it can only do by
 		// spelling the name. A whole-project veto here silenced the rule for every file in a
@@ -188,7 +196,8 @@ import anyparse.query.TokenSpans;
 			rule: 'prefer-read-only-field',
 			severity: Severity.Info,
 			message: 'public field \'$name\' is written only internally; restrict writes with (default, null)',
-			narrows: [name]
+			narrows: [name],
+			exposed: true
 		});
 	}
 

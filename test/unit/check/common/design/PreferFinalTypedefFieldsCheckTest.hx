@@ -192,8 +192,8 @@ class PreferFinalTypedefFieldsCheckTest extends Test {
 		Assert.equals(1, found.filter(v -> v.rule == ID).length);
 	}
 
-	public function testTheModeIsTheOnlyAcceptedKeyAndAnUnknownValueReadsAsTheDefault(): Void {
-		Assert.same(['mode'], new PreferFinalTypedefFields().acceptedOptions());
+	public function testTheModeAndTheClosedWorldAreAcceptedAndAnUnknownModeReadsAsTheDefault(): Void {
+		Assert.same(['mode', 'closedWorld'], new PreferFinalTypedefFields().acceptedOptions());
 		Assert.same(['Pt'], reported([pt(PT)], '{"rules": {"$ID": {"mode": "bogus"}}}'));
 		Assert.same([], reported([pt(PT), user('p:Pt', 'p.y = 3;')], '{"rules": {"$ID": {"mode": "bogus"}}}'));
 	}

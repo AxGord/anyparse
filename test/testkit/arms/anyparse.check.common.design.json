@@ -3590,6 +3590,30 @@
 			"find": "slots?.contains(ArrayFlows.UNDECLARED) == true",
 			"replace": "false",
 			"note": "a return type whose call fixes an inferred element type is reverted, changing that type"
+		},
+		{
+			"name": "M-LIBRARY-SECONDARY-UNMARKED",
+			"type": "anyparse.check.common.design.PreferPrivateSecondaryType",
+			"method": "run",
+			"find": "exposed: true",
+			"replace": "exposed: false",
+			"note": "a secondary type a user of the library names becomes private"
+		},
+		{
+			"name": "M-LIBRARY-TYPEDEF-UNMARKED",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "judge",
+			"find": "exposed: !MemberKinds",
+			"replace": "exposed: planned.names.length == 0 && !MemberKinds",
+			"note": "the fields of a public typedef a user of the library writes become final"
+		},
+		{
+			"name": "M-LIBRARY-PRIVATE-TYPEDEF",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "judge",
+			"find": "m.kind != seams.publicKind)",
+			"replace": "m.kind == \"\")",
+			"note": "a private typedef, which no user of a library can name, loses its fix"
 		}
 	]
 }
