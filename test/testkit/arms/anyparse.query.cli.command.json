@@ -2159,6 +2159,30 @@
 			"find": "LineEnding.carry(original, change.newSource)",
 			"replace": "change.newSource",
 			"note": "a type moved between files of different endings leaves the destination mixed, or turned to the ending of the moved text"
+		},
+		{
+			"name": "M-REPLACE-NODE-NOTE-UNPRINTED",
+			"type": "anyparse.query.cli.command.ReplaceNodeCommand",
+			"method": "runReplaceNode",
+			"find": "fix, outcome.note)",
+			"replace": "fix)",
+			"note": "the op keeps or drops a prefix and prints only `wrote <file>`"
+		},
+		{
+			"name": "M-REPLACE-NODE-HELP-OMITS-NOTE",
+			"type": "anyparse.query.cli.command.ReplaceNodeCommand",
+			"method": "printReplaceNodeUsage",
+			"find": "CliIo.sysPrint('line names what was kept and what went.\\n');",
+			"replace": "",
+			"note": "the help does not say that the answer names what was kept and what went"
+		},
+		{
+			"name": "M-SET-MODIFIER-HELP-FINAL-UNSENT",
+			"type": "anyparse.query.cli.command.SetModifierCommand",
+			"method": "printSetModifierUsage",
+			"find": "use patch",
+			"replace": "use replace-node",
+			"note": "the help sends a `final` to an op that keeps it"
 		}
 	]
 }

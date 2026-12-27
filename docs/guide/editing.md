@@ -15,7 +15,9 @@ fresh `using` lands ABOVE the file's first `using`, the lowest static-extension 
 replaces a declaration's doc-comment (the block directly above it; a further doc block over that one is kept and
 named in the report), and `set-modifier` flips its visibility / adds or
 removes modifiers (`public`, `+static`, `-inline`, …) — both at a cursor, without
-retyping the declaration (the safe replacement for editing a modifier via `replace-node`).
+retyping the declaration. `replace-node` keeps the metas, or the modifiers, its new source spells none
+of, and names on its `wrote` line what it kept and what went, so taking a modifier off is `set-modifier`
+(or `patch`, for a `final` and the other words that are part of the declaration's kind).
 `set-comment` is the comment counterpart of `set-doc`: it replaces the comment at a
 cursor — a block comment whole, a contiguous run of full-line `//` comments as one unit,
 or a trailing `//` — reaching inline comments that aren't declaration doc-blocks.

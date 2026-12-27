@@ -167,10 +167,9 @@ import anyparse.runtime.Span;
 	 * `ModifierKindSeamTest.testEveryCondDeclPrefixKeywordIsADeclPrefixSibling`, which asks the
 	 * predicate over the live `RefShape` rather than comparing two lists.
 	 *
-	 * The widening reaches every `declGroupSpan` consumer, and for one of them it is a behaviour
-	 * CHANGE rather than a repair: `replace-node --select 'AbstractDecl:E'` overwrites the region
-	 * too. That is the documented `replace-node` contract — its span covers the whole declaration
-	 * including its leading modifiers — applied to one more shape, and the read now agrees with it:
+	 * The widening reaches every `declGroupSpan` consumer: `replace-node --select 'AbstractDecl:E'`
+	 * takes the region into its span too, and `DeclarationPrefix` answers whether the new source
+	 * leaves it standing. The read agrees with that span:
 	 * `Cli.resolveNodeLineBounds` folds the printed window through `declGroupSpan` in `Patch`'s own
 	 * order, so a replacement copied out of `source --select` carries the `enum` of `enum abstract`
 	 * instead of silently dropping it. `ast --select` / `ast --at` fold the same way now: their

@@ -81,7 +81,7 @@ private typedef DeclarationAt = { final siblings: Array<QueryNode>; final index:
  * the visibility / a modifier OF a `final` declaration works (the `final` is
  * part of the declaration node); adding or removing `final` itself does NOT —
  * it wraps the declaration, changing its node kind, so a `final` change is an
- * `Err` (use `replace-node`).
+ * `Err` naming `apq patch`, which edits the keyword as text of the declaration.
  *
  * The source is never mutated; the caller decides whether to write the result.
  */
@@ -303,7 +303,7 @@ private typedef DeclarationAt = { final siblings: Array<QueryNode>; final index:
 		for (change in changes) {
 			final prefixed: Bool = change.startsWith('+') || change.startsWith('-');
 			final name: String = prefixed ? change.substr(1) : change;
-			if (name == 'final') return 'cannot set-modifier `final` — it wraps the declaration; use replace-node';
+			if (name == 'final') return 'cannot set-modifier `final` — it is part of the declaration; add or cut it with `apq patch`';
 			if (!vocabulary.contains(name))
 				return 'unknown modifier "$name" (use ${visibility.join('/')}, or +/- on ${booleans.join('/')})';
 			if (!prefixed && !visibility.contains(name)) return 'a bare change must be ${visibility.join('/')}; use +$name / -$name';

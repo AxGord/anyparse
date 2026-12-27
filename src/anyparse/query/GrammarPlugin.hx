@@ -2624,6 +2624,14 @@ import anyparse.runtime.Span;
 	public var finalModifierRankKind: Null<String>;
 
 	/**
+	 * The declaration kinds that fold a modifier in, each to the kind the declaration has without it (Haxe
+	 * `AbstractClassDecl` to `ClassDecl`, `LocalInlineFnStmt` to `LocalFnStmt`; the class inside a `final` wrapper to
+	 * `ClassDecl`). The modifier is the first token the kind, or its wrapper, matches itself. Optional; an op that replaces
+	 * a declaration then answers for no folded modifier.
+	 */
+	public var foldedModifierPlainKinds: Null<Map<String, String>>;
+
+	/**
 	 * The `break` statement node kind — lets `prefer-find` confirm the second statement
 	 * of a `{ r = x; break; }` first-match loop body is a `break` (not a `continue`,
 	 * which finds the last match). Optional; unset disables `prefer-find`'s break form.

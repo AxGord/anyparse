@@ -972,6 +972,15 @@ import anyparse.query.GrammarPlugin.RefShape;
 		table.modifierKinds = HaxeNamingSupport.MODIFIER_KINDS;
 		table.finalModifierMemberKind = 'FinalModifiedMember';
 		table.finalModifierRankKind = 'Final';
+		table.foldedModifierPlainKinds = [
+			'FinalModifiedMember' => 'FnMember',
+			'ClassForm' => 'ClassDecl',
+			'AbstractClassDecl' => 'ClassDecl',
+			'EnumAbstractDecl' => 'AbstractDecl',
+			'LocalInlineFnStmt' => 'LocalFnStmt',
+			'StaticVarStmt' => 'VarStmt',
+			'StaticFinalStmt' => 'FinalStmt'
+		];
 		table.fieldDeclKinds = ['VarMember', 'FinalMember'];
 		// Every `HxFnBody` ctor, `UntypedBlockBody` and `CondBody` included: a consumer reads this
 		// to tell a body child from a return-type child, so a missing ctor reads as a return type

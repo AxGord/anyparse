@@ -16826,7 +16826,7 @@
 		{
 			"name": "M-REPLACE-EMPTY-BYPASSES-CUT",
 			"type": "anyparse.query.ReplaceNode",
-			"method": "replaceNode",
+			"method": "replace",
 			"find": "trimmedNew == '') {\n\t\t\tfinal element: Null<QueryNode> = ElementSpan.wholeLines",
 			"replace": "false) {\n\t\t\tfinal element: Null<QueryNode> = ElementSpan.wholeLines",
 			"note": "an empty replacement splices nothing over the span, so the previous line gains a `;` and the removed statement's trailing note is left over the next sibling"
@@ -19394,6 +19394,286 @@
 			"find": "Math.ffloor(moment / unit) * unit",
 			"replace": "(whole ? Math.ffloor(moment / unit) * unit : moment)",
 			"note": "a stamp its file system rounded down to a unit finer than a second passes for one before the moment"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-TAKES-NOTHING",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "replaced.annotatesOperand || written.length != 1",
+			"replace": "written.length >= 0",
+			"note": "a declaration spelled bare loses everything in front of its keyword"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-TO-FIRST-OF-SEVERAL",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "written.length != 1",
+			"replace": "written.length == 0",
+			"note": "the first of several written declarations takes over the prefix of the one replaced"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-KEPT-ON-OPERAND",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "replaced.annotatesOperand || ",
+			"replace": "",
+			"note": "an expression's annotation is written back over a new operand it may bind only the left edge of"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-LOSS-UNNAMED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "!spelled.remove(name)",
+			"replace": "false",
+			"note": "what the new source leaves out is lost without a word"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-RESPELLED-NAMED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "!spelled.remove(name)",
+			"replace": "true",
+			"note": "an entry the new source spells again is named as lost"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-AHEAD-OF-DOC",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "new Span(taken.at - span.from, taken.at - span.from)",
+			"replace": "new Span(0, 0)",
+			"note": "the kept prefix lands ahead of the new source's own doc"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-ON-DELETION",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "newSource.trim() == '' ? null : ",
+			"replace": "",
+			"note": "a deletion reports the prefix of what it deleted"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-OF-ADDRESSED-ANNOTATION",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "prefixReplaced",
+			"find": "prefix == null || prefix.declarationFrom >= span.to",
+			"replace": "prefix == null",
+			"note": "replacing one annotation reports the modifiers that never moved"
+		},
+		{
+			"name": "M-PREFIX-ANNOTATION-HALF-LOST",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "carriedInto",
+			"find": "noAnnotation && _separable",
+			"replace": "false",
+			"note": "modifiers spelled without annotations drop the annotations"
+		},
+		{
+			"name": "M-PREFIX-MODIFIER-HALF-LOST",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "carriedInto",
+			"find": "noModifier && _separable",
+			"replace": "false",
+			"note": "annotations spelled without modifiers drop the modifiers"
+		},
+		{
+			"name": "M-PREFIX-CUT-THROUGH-INTERLEAVED",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "carriedInto",
+			"find": "noAnnotation && _separable",
+			"replace": "noAnnotation",
+			"note": "an annotation standing among modifiers is named as kept while its text is not"
+		},
+		{
+			"name": "M-PREFIX-WRITTEN-FOLD-UNCOUNTED",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "carriedInto",
+			"find": "written.modifiers.length + written.folded.length == 0",
+			"replace": "written.modifiers.length == 0",
+			"note": "a spelled `final class` reads as spelling no modifier"
+		},
+		{
+			"name": "M-PREFIX-FOLD-CROSSES-KINDS",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "carriedInto",
+			"find": "sameKind ? keywordFrom : declarationFrom",
+			"replace": "keywordFrom",
+			"note": "`final` follows a class into an interface"
+		},
+		{
+			"name": "M-PREFIX-KIND-REGION-CROSSES-KINDS",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "carriedInto",
+			"find": "_makesKind && !sameKind",
+			"replace": "false",
+			"note": "a region that spells `enum` is written ahead of an `enum abstract`"
+		},
+		{
+			"name": "M-PREFIX-FOLDED-CLASS-MODIFIER-UNREAD",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "new",
+			"find": "shape.foldedModifierPlainKinds?.get(wrapped?.kind ?? decl.kind)",
+			"replace": "shape.foldedModifierPlainKinds?.get(decl.kind)",
+			"note": "the `final` of a class is not seen as a modifier, so it is lost unnamed"
+		},
+		{
+			"name": "M-PREFIX-NESTED-MODIFIERS-UNREAD",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "new",
+			"find": "word == null ? [] : decl.children.filter(ElementSpan.isDeclPrefixSibling)",
+			"replace": "[]",
+			"note": "modifiers written after a method's `final` are lost unnamed"
+		},
+		{
+			"name": "M-PREFIX-REGION-READ-AS-DECLARATION",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "allIn",
+			"find": "starts && child.kind != MemberKinds.CONDITIONAL_REGION_KIND",
+			"replace": "starts",
+			"note": "the prefix lands ahead of the `#if` around the declaration it belongs to"
+		},
+		{
+			"name": "M-PREFIX-READS-PAST-NEIGHBOUR",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "of",
+			"find": "first > 0 && ElementSpan.isDeclPrefixSibling(siblings[first - 1])",
+			"replace": "first > 0",
+			"note": "the run ahead of a member takes in every member above it"
+		},
+		{
+			"name": "M-PREFIX-WINDOW-END-INCLUSIVE",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "allIn",
+			"find": "span.from < window.to",
+			"replace": "span.from <= window.to",
+			"note": "a member that touches the new source counts as one it wrote"
+		},
+		{
+			"name": "M-PREFIX-REGION-UNREAD-BESIDE-ANOTHER",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "allIn",
+			"find": "for (prefix in allIn(source, child, window, shape)) found.push(prefix);",
+			"replace": "if (TreePath.covers(child, window)) for (prefix in allIn(source, child, window, shape)) found.push(prefix);",
+			"note": "a declaration inside a region is missed when another stands beside the region, and that one takes the whole prefix"
+		},
+		{
+			"name": "M-PREFIX-DECLARATION-KEYWORD-FOLDED",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "new",
+			"find": "plain == null ? null : decl.tokenSpans()[0]",
+			"replace": "decl.tokenSpans()[0]",
+			"note": "the `final` that declares a field reads as a modifier of it"
+		},
+		{
+			"name": "M-PREFIX-FOLDED-KEYWORD-AS-OWN",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "keywordAfter",
+			"find": "token.from > modifierFrom",
+			"replace": "token.from >= modifierFrom",
+			"note": "a method's `final` reads as its own keyword, so it is named as kept and lost"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-OF-TOUCHING-ANNOTATION",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "prefixReplaced",
+			"find": "prefix.declarationFrom >= span.to",
+			"replace": "prefix.declarationFrom > span.to",
+			"note": "replacing an annotation written against its declaration reports the annotation as lost"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-DOC-BEHIND-META-DOUBLED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "withDoc || ownDoc ? carried.filter(SourceComments.isDocBlock.bind(source)) : []",
+			"replace": "[]",
+			"note": "the old doc behind a meta is carried below the new one"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-WITH-DOC-UNHEARD",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "withDoc || ownDoc",
+			"replace": "ownDoc",
+			"note": "`--with-doc` leaves the doc that stands behind a meta"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-DOC-IN-BODY-AS-OWN",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "tok.to <= prefix.keywordFrom && ",
+			"replace": "",
+			"note": "a doc inside the new body takes the declaration's own doc away"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-LOST-DOC-UNNAMED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "docs, lost.length - docs",
+			"replace": "0, lost.length - docs",
+			"note": "a doc goes with its half without a word"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-LOST-NOTE-UNNAMED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "docs, lost.length - docs",
+			"replace": "docs, 0",
+			"note": "a line comment goes with its half without a word"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-CARRIED-NOTE-NAMED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "(!carried.contains(tok) || cut.contains(tok))",
+			"replace": "true",
+			"note": "a comment that stays is named as lost"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-RESPELLED-NOTE-NAMED",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "!respelled.remove(commentWords(source, tok))",
+			"replace": "true",
+			"note": "a comment the new source spells again is named as lost"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-BANNER-AS-OLD-DOC",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "!(ownDoc && SourceComments.isDocBlock(source, tok))",
+			"replace": "!ownDoc",
+			"note": "a banner the new doc replaces goes without a word"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-OWN-KEYWORD-LOST",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "prefix.names().concat([prefix.keyword])",
+			"replace": "prefix.names()",
+			"note": "the word that names the new kind reads as a lost modifier"
+		},
+		{
+			"name": "M-PREFIX-FOLDED-MODIFIER-UNREAD",
+			"type": "anyparse.query.DeclarationPrefix",
+			"method": "new",
+			"find": "shape.foldedModifierPlainKinds?.get(wrapped?.kind ?? decl.kind)",
+			"replace": "wrapped == null ? null : shape.foldedModifierPlainKinds?.get(wrapped.kind)",
+			"note": "the `abstract`, `enum`, `inline` or `static` a kind folds in is lost without a word"
+		},
+		{
+			"name": "M-SET-MODIFIER-FINAL-HINT-UNNAMED",
+			"type": "anyparse.query.SetModifier",
+			"method": "validate",
+			"find": "add or cut it with `apq patch`",
+			"replace": "use replace-node",
+			"note": "a refused `final` change points at an op that keeps the `final`"
+		},
+		{
+			"name": "M-REPLACE-PREFIX-NOTE-AS-OWN-DOC",
+			"type": "anyparse.query.ReplaceNode",
+			"method": "withPrefix",
+			"find": "tok.to <= prefix.keywordFrom && SourceComments.isDocBlock(spliced, tok)",
+			"replace": "tok.to <= prefix.keywordFrom",
+			"note": "a line comment ahead of the new source takes the declaration's doc away"
 		}
 	]
 }

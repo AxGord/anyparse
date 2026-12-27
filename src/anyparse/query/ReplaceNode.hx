@@ -2,10 +2,14 @@ package anyparse.query;
 
 import anyparse.check.scan.CheckScan;
 import anyparse.query.CanonicalEdit.EditResult;
+import anyparse.query.DeclarationPrefix.CarriedPrefix;
 import anyparse.query.ElementSpan.ElementHit;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.SourceComments.CommentTok;
 import anyparse.runtime.Span;
 import haxe.Exception;
+
+using Lambda;
 
 /**
  * How the node to replace is addressed. Modelled as a sum type so the
@@ -35,9 +39,18 @@ enum ReplaceTarget {
 
 }
 
+/** A replacement's result, and what became of the prefix the new source spells otherwise; the note is null when nothing differs. */
+typedef ReplaceOutcome = { final result: EditResult; final note: Null<String>; }
+
+/** The prefix a replacement takes away, and whether it annotates an expression rather than prefixes a declaration. */
+private typedef ReplacedPrefix = { final prefix: DeclarationPrefix; final annotatesOperand: Bool; }
+
+/** The new source with the prefix it takes over, and the note on it. */
+private typedef PrefixedSource = { final text: String; final note: Null<String>; }
+
 /**
  * Outcome of resolving a `ReplaceTarget` to one node — shared by
- * `ReplaceNode.replaceNode` and `Patch.patchNode` so the four addressing
+ * `ReplaceNode.replace` and `Patch.patchNode` so the four addressing
  * modes behave identically in both ops.
  */
 enum ResolvedTarget {
@@ -68,11 +81,16 @@ enum ResolvedTarget {
 	 * not already writer-canonical. `plugin` is the caller-owned grammar
 	 * plugin. Returns `Ok(rewritten)` or an `Err` describing why the node
 	 * could not be replaced.
+	 *
+	 * A declaration goes with the annotations and modifiers in front of its keyword, and `newSource` answers for them by
+	 * halves: a half it spells nothing of stays as it stood, a half it spells is taken as written. The note names what
+	 * stayed and what went, comments included, so nothing in front of the
+	 * keyword is lost without a word; `set-modifier` takes a modifier off.
 	 */
-	public static function replaceNode(
+	public static function replace(
 		source: String, target: ReplaceTarget, newSource: String, reformat: Bool, plugin: GrammarPlugin, withDoc: Bool = false,
 		?optsJson: String
-	): EditResult {
+	): ReplaceOutcome {
 		// A bare modifier keyword is never a valid whole-node replacement: the
 		// resolved target is the co-starting wrapper spanning the ENTIRE
 		// declaration, so `'public'` would silently drop the declaration body
@@ -87,31 +105,31 @@ enum ResolvedTarget {
 		if (foldedKeyword != null) bareKeywords.push(foldedKeyword.toLowerCase());
 		final trimmedNew: String = newSource.trim();
 		if (bareKeywords.contains(trimmedNew))
-			return Err(
+			return unnoted(Err(
 				'newSource is the bare modifier keyword "$trimmedNew" — this would replace the WHOLE resolved node with it, '
 				+ 'silently dropping the declaration body. Flip modifiers with `apq set-modifier`, '
 				+ 'or pass the complete corrected declaration as newSource.'
-			);
+			));
 		final tree: QueryNode = switch ParseGate.parse(plugin, source, 'source') {
-			case Unparsed(message): return Err(message);
+			case Unparsed(message): return unnoted(Err(message));
 			case Parsed(parsed): parsed;
 		};
 
 		final node: QueryNode = switch resolveTarget(source, tree, target, plugin) {
 			case Resolved(n): n;
-			case Failed(message): return Err(message);
+			case Failed(message): return unnoted(Err(message));
 		};
 
 		final span: Null<Span> = node.span;
-		if (span == null) return Err('the resolved ${node.kind} node has no source span to replace');
+		if (span == null) return unnoted(Err('the resolved ${node.kind} node has no source span to replace'));
 
 		// Fold a modifier-decorated declaration into one unit: `private static
 		// function f` projects to `(Private)(Static)(FnMember)`, and a
 		// `--select FnMember` / `--at` cursor resolves only the `function …`
 		// node. Expand the replaced range to the whole `[@:meta modifiers…
-		// decl]` group so the replacement is the full declaration as written
-		// (modifiers included), not a fragment that would duplicate the
-		// surviving modifier siblings. A non-decl node (expression, statement,
+		// decl]` group so the replacement answers for the full declaration
+		// (`withPrefix` fills in the half it leaves out), not a fragment that would
+		// duplicate the surviving modifier siblings. A non-decl node (expression, statement,
 		// package) has no modifier run, so `declGroupSpan` returns it intact.
 		final groupSpan: Span = ElementSpan.declEditSpan(source, tree, node, span, plugin.lexicalRegions.bind(source));
 		// Replacing an element that fills its own lines by nothing is a deletion, so it takes the element
@@ -121,7 +139,7 @@ enum ResolvedTarget {
 			final element: Null<QueryNode> = ElementSpan.wholeLinesElement(source, tree, node, plugin.lexicalRegions.bind(source));
 			if (element != null) {
 				final hit: ElementHit = ElementSpan.liftedElement(tree, element);
-				return ElementSpan.deleteNode(source, hit.node, hit.parent, reformat, plugin, true, optsJson);
+				return unnoted(ElementSpan.deleteNode(source, hit.node, hit.parent, reformat, plugin, true, optsJson));
 			}
 		}
 		// `--with-doc` extends the replaced range back over the leading doc / block
@@ -132,8 +150,9 @@ enum ResolvedTarget {
 		// so the existing leading doc is absorbed rather than duplicated.
 		final carriesDoc: Bool = withDoc || startsWithBlockComment(newSource);
 		final finalSpan: Span = carriesDoc ? ElementSpan.docExtendedSpan(source, groupSpan, plugin.lexicalRegions(source)) : groupSpan;
-		final edit: { span: Span, text: String } = { span: finalSpan, text: newSource };
-		return CanonicalEdit.canonicalize(source, [edit], reformat, plugin, optsJson);
+		final filled: PrefixedSource = withPrefix(source, tree, node, finalSpan, newSource, plugin, withDoc);
+		final edit: { span: Span, text: String } = { span: finalSpan, text: filled.text };
+		return { result: CanonicalEdit.canonicalize(source, [edit], reformat, plugin, optsJson), note: filled.note };
 	}
 
 	/**
@@ -175,9 +194,120 @@ enum ResolvedTarget {
 		};
 	}
 
+	/** `replace` without its note, for a caller that reads only the text. */
+	public static function replaceNode(
+		source: String, target: ReplaceTarget, newSource: String, reformat: Bool, plugin: GrammarPlugin, withDoc: Bool = false,
+		?optsJson: String
+	): EditResult {
+		return replace(source, target, newSource, reformat, plugin, withDoc, optsJson).result;
+	}
+
+	/** `result` with nothing to say about a prefix. */
+	private static inline function unnoted(result: EditResult): ReplaceOutcome {
+		return { result: result, note: null };
+	}
+
 	/** Whether `source`, ignoring leading whitespace, opens with a block comment (`/*`, including the `/**` doc form). */
 	private static function startsWithBlockComment(source: String): Bool {
 		return source.ltrim().startsWith('/*');
+	}
+
+	/**
+	 * `newSource`, written over `span`, with what it takes over from the prefix of the declaration it replaces. What it
+	 * spells itself is read off the tree of the spliced source, since a member is no source of its own. Several
+	 * declarations take over nothing: none of them is the one replaced. So does the operand of an annotated expression,
+	 * whose annotation could come to bind only the new source's left edge. A doc inside the prefix goes when `newSource`
+	 * answers for the doc, by `withDoc` or by a doc of its own.
+	 */
+	private static function withPrefix(
+		source: String, tree: QueryNode, node: QueryNode, span: Span, newSource: String, plugin: GrammarPlugin, withDoc: Bool
+	): PrefixedSource {
+		final untouched: PrefixedSource = { text: newSource, note: null };
+		final shape: RefShape = plugin.refShape();
+		// Nothing written is a deletion, which has no prefix to answer for.
+		final replaced: Null<ReplacedPrefix> = newSource.trim() == '' ? null : prefixReplaced(source, tree, node, span, shape);
+		if (replaced == null) return untouched;
+		final old: DeclarationPrefix = replaced.prefix;
+		final comments: Array<CommentTok> = commentsIn(source, new Span(span.from, old.keywordFrom), plugin);
+		final spliced: String = CanonicalEdit.applyEdits(source, [{ span: span, text: newSource }]);
+		final splicedTree: Null<QueryNode> = ParseGate.parseOrNull(plugin, spliced);
+		if (splicedTree == null) return untouched;
+		final window: Span = new Span(span.from, span.from + newSource.length);
+		final written: Array<DeclarationPrefix> = DeclarationPrefix.allIn(spliced, splicedTree, window, shape);
+		final brought: Array<CommentTok> = commentsIn(spliced, window, plugin);
+		final ownDoc: Bool = written.exists(
+			prefix -> brought.exists(tok -> tok.to <= prefix.keywordFrom && SourceComments.isDocBlock(spliced, tok))
+		);
+		final taken: Null<CarriedPrefix> = replaced.annotatesOperand || written.length != 1
+			? null : old.carriedInto(written[0], plugin.selectKindEquivalence().equivalent(old.kind, written[0].kind));
+		final carried: Array<CommentTok> = taken == null
+			? []
+			: comments.filter(tok -> tok.from >= taken.span.from && tok.to <= taken.span.to);
+		final cut: Array<CommentTok> = withDoc || ownDoc ? carried.filter(SourceComments.isDocBlock.bind(source)) : [];
+		final kept: Array<String> = taken?.names ?? [];
+		final spelled: Array<String> = kept.concat(written.flatMap(prefix -> prefix.names().concat([prefix.keyword])));
+		final respelled: Array<String> = brought.map(commentWords.bind(spliced));
+		final lost: Array<CommentTok> = comments.filter(tok ->
+			(!carried.contains(tok) || cut.contains(tok))
+			&& !respelled.remove(commentWords(source, tok))
+			&& !(ownDoc && SourceComments.isDocBlock(source, tok))
+		);
+		final docs: Int = lost.count(SourceComments.isDocBlock.bind(source));
+		return {
+			text: taken == null ? newSource : CanonicalEdit.applyEdits(newSource, [{
+				span: new Span(taken.at - span.from, taken.at - span.from),
+				text: withoutComments(source, taken.span, cut)
+			}]),
+			note: prefixNote(kept, old.names().filter(name -> !spelled.remove(name)), docs, lost.length - docs)
+		};
+	}
+
+	/** The prefix `span` replaces together with `node`'s declaration, empty or not; null when `span` ends before the declaration. */
+	private static function prefixReplaced(
+		source: String, tree: QueryNode, node: QueryNode, span: Span, shape: RefShape
+	): Null<ReplacedPrefix> {
+		final parent: Null<QueryNode> = TreePath.parentOf(tree, node);
+		if (parent == null) return null;
+		final element: QueryNode = ElementSpan.foldingWrapperOf(node, parent) ?? node;
+		final host: Null<QueryNode> = TreePath.parentOf(tree, element);
+		if (host == null) return null;
+		final decl: Null<QueryNode> = ElementSpan.declAfterPrefixRun(element, host);
+		if (decl == null) return null;
+		final prefix: Null<DeclarationPrefix> = DeclarationPrefix.of(source, host.children, host.children.indexOf(decl), shape);
+		// An annotation addressed by itself is replaced alone: the declaration behind it lies past the span.
+		return prefix == null || prefix.declarationFrom >= span.to
+			? null
+			: { prefix: prefix, annotatesOperand: shape.prefixAnnotationKinds?.contains(host.kind) ?? false };
+	}
+
+	/** The comments of `source` inside `window`, a run of line comments as one. */
+	private static function commentsIn(source: String, window: Span, plugin: GrammarPlugin): Array<CommentTok> {
+		return SourceComments.collectCommentUnits(source, plugin.lexicalRegions(source))
+			.filter(tok -> tok.from >= window.from && tok.to <= window.to);
+	}
+
+	/** What `tok` says, whatever its indentation, so that a comment written again is known by its words. */
+	private static function commentWords(source: String, tok: CommentTok): String {
+		return SourceComments.normalizeCommentBody(SourceComments.commentText(source, tok), tok.isLine).text;
+	}
+
+	/** The text of `span` with the comments `cut` taken out, each with the line it fills. */
+	private static function withoutComments(source: String, span: Span, cut: Array<CommentTok>): String {
+		final edits: Array<{ span: Span, text: String }> = [ for (tok in cut) {
+			final gone: Span = ElementSpan.lineDeletionSpan(source, new Span(tok.from, tok.to));
+			{ span: new Span(gone.from - span.from, gone.to - span.from), text: '' };
+		} ];
+		return CanonicalEdit.applyEdits(source.substring(span.from, span.to), edits);
+	}
+
+	/** One line on the names that stayed, the names that went and the comments that went, docs apart; null when there is nothing to say. */
+	private static function prefixNote(kept: Array<String>, dropped: Array<String>, docs: Int, notes: Int): Null<String> {
+		final gone: Array<String> = dropped.length == 0 ? [] : [dropped.join(' ')];
+		if (docs > 0) gone.push(ElementSpan.counted(docs, 'doc comment'));
+		if (notes > 0) gone.push(ElementSpan.counted(notes, 'comment'));
+		final parts: Array<String> = kept.length == 0 ? [] : ['kept ${kept.join(' ')}'];
+		if (gone.length > 0) parts.push('dropped ${gone.join(' and ')}');
+		return parts.length == 0 ? null : parts.join(', ');
 	}
 
 }

@@ -10006,6 +10006,90 @@
 				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
+		},
+		{
+			"name": "replace-node modifiers and meta left out",
+			"argv": [
+				"apq",
+				"replace-node",
+				"F.hx",
+				"--select",
+				"FnMember:f",
+				"function f() { x(); }",
+				"--reformat"
+			],
+			"files": {
+				"F.hx": "class A {\n\t@:keep\n\tpublic static function f() {}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "4c84d7fa1626cbfb",
+				"err": "f59ee161c8f723e6",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "replace-node doc behind meta, new doc",
+			"argv": [
+				"apq",
+				"replace-node",
+				"DocBehindMeta.hx",
+				"--select",
+				"FnMember:f",
+				"/** N. */ function f() { x(); }",
+				"--reformat"
+			],
+			"files": {
+				"DocBehindMeta.hx": "class A {\n\t@:keep\n\t/** Doc. */\n\tpublic function f() {}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e23cb129e56741b7",
+				"err": "2fd232e7edc356f7",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "replace-node doc behind meta, meta respelled",
+			"argv": [
+				"apq",
+				"replace-node",
+				"DocBehindMeta.hx",
+				"--select",
+				"FnMember:f",
+				"@:keep public function f() { x(); }",
+				"--reformat"
+			],
+			"files": {
+				"DocBehindMeta.hx": "class A {\n\t@:keep\n\t/** Doc. */\n\tpublic function f() {}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "9201820559cae3fa",
+				"err": "88f9669a5e449e9b",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "replace-node abstract class spelled bare",
+			"argv": [
+				"apq",
+				"replace-node",
+				"AbstractClass.hx",
+				"--select",
+				"AbstractClassDecl:C",
+				"class C {}",
+				"--reformat"
+			],
+			"files": {
+				"AbstractClass.hx": "@:keep\nprivate abstract class C {}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "cf19d3e165aa9236",
+				"err": "54598c67017ef642",
+				"files": "e3b0c44298fc1c14"
+			}
 		}
 	]
 }

@@ -121,10 +121,8 @@ import anyparse.query.ReplaceNode;
 		if (target == null) return EXIT_RUNTIME;
 
 		final optsJson: Null<String> = CliArgs.discoverFormatConfig(filePath, ledger);
-		return CliEdit.finishEdit(
-			'replace-node', filePath, o.write, ReplaceNode.replaceNode(source, target, newSrc, o.reformat, plugin, o.withDoc, optsJson),
-			ledger, plugin, fix
-		);
+		final outcome: ReplaceOutcome = ReplaceNode.replace(source, target, newSrc, o.reformat, plugin, o.withDoc, optsJson);
+		return CliEdit.finishEdit('replace-node', filePath, o.write, outcome.result, ledger, plugin, fix, outcome.note);
 	}
 
 	private static function printReplaceNodeUsage(): Void {
@@ -152,6 +150,9 @@ import anyparse.query.ReplaceNode;
 		CliIo.sysPrint('spaces. A target that resolves to no / multiple nodes, a non-canonical\n');
 		CliIo.sysPrint('file without --reformat, or an unparseable result, exits non-zero with\n');
 		CliIo.sysPrint('the file untouched.\n');
+		CliIo.sysPrint('The metas, or the modifiers, in front of a declaration stay when the new\n');
+		CliIo.sysPrint('source spells none of them; spelled, they are taken as written. The answer\n');
+		CliIo.sysPrint('line names what was kept and what went.\n');
 		CliUsage.printPostWriteFixTail();
 	}
 

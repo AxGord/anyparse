@@ -3,6 +3,8 @@ package unit.query;
 import anyparse.check.scan.CheckScan;
 import anyparse.query.CanonicalEdit.EditResult;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.Patch;
+import anyparse.query.ReplaceNode.ReplaceTarget;
 import anyparse.query.SetModifier;
 import haxe.Exception;
 
@@ -70,9 +72,15 @@ class SetModifierSliceTest extends Test {
 		Assert.isTrue(text.contains('public function f'));
 	}
 
-	/** A `final` change is rejected (it wraps the declaration). */
+	/** A `final` change is rejected (it is part of the declaration), and the op the refusal names does make it. */
+	@:pin('control')
+	@:killer('M-SET-MODIFIER-FINAL-HINT-UNNAMED')
 	public function testFinalChangeRejected(): Void {
-		Assert.isTrue(isErr(SetModifier.setModifier(PRIVATE_FN, 3, 2, ['+final'], true, new HaxeQueryPlugin())));
+		assertErrContains(SetModifier.setModifier(PRIVATE_FN, 3, 2, ['+final'], true, new HaxeQueryPlugin()), 'apq patch');
+		final text: String = okText(
+			Patch.patchNode('final class X {}\n', BySelector('ClassDecl:X'), 'final class', 'class', false, new HaxeQueryPlugin())
+		);
+		Assert.equals('class X {}\n', text);
 	}
 
 	/** An unknown modifier is rejected. */

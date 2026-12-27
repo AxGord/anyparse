@@ -140,7 +140,7 @@ import anyparse.runtime.Span;
 		CliUsage.printWriteLangHelp();
 		CliIo.sysPrint('Flip the visibility / add or remove modifiers of the addressed declaration\n');
 		CliIo.sysPrint('without retyping it — the safe replacement for replace-node on a modifier.\n');
-		CliIo.sysPrint('`final` is not handled (it wraps the declaration; use replace-node).\n');
+		CliIo.sysPrint('`final` is not handled (it is part of the declaration; use patch).\n');
 		CliIo.sysPrint('The result is WRITER-FORMATTED + re-parse-validated.\n');
 	}
 

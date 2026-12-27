@@ -290,6 +290,14 @@
 			"site": "And:0",
 			"hash": "e751aee92f0101df9a12a100fff771b8",
 			"reason": "A declaration outside fn is an outer function's local only when fn is a nested function, and localEscape counts every mention inside a nested fn as an escape, the receiver itself among them; any other declaration outside fn is no local and escapes at once. The answer is false either way."
+		},
+		{
+			"type": "anyparse.query.ReplaceNode",
+			"member": "withPrefix",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "ecfef62d9a5544674b4310e160ba2cf0",
+			"reason": "Equivalent: the span taken over starts with an annotation or a modifier, or is empty, so no comment starts where it does."
 		}
 	]
 }

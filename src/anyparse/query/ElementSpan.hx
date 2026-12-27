@@ -26,6 +26,11 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
  */
 @:nullSafety(Strict) final class ElementSpan {
 
+	/** `n` with its noun, singular or plural — the one place the report's `s` is decided. */
+	public static inline function counted(n: Int, noun: String): String {
+		return n == 1 ? '$n $noun' : '$n ${noun}s';
+	}
+
 	/**
 	 * The source span of the LOGICAL declaration at `node` — a decl together
 	 * with the modifier / metadata sibling nodes that precede it. Modifiers
@@ -828,9 +833,29 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 		return { modifiers: [], start: start };
 	}
 
-	/** `n` with its noun, singular or plural — the one place the report's `s` is decided. */
-	private static inline function counted(n: Int, noun: String): String {
-		return n == 1 ? '$n $noun' : '$n ${noun}s';
+	/**
+	 * Is `node` an ANNOTATION — an element a caller addresses in its own right, as
+	 * opposed to a bare modifier keyword whose only meaning is the declaration it
+	 * precedes? A `@:meta` is one, and so is a `#if … #end` region holding nothing
+	 * but annotations: the grammar's own `HxMetadata` enum counts `Conditional`
+	 * among its FOUR metadata forms, and `remove-element --select 'Conditional'` on
+	 * `#if debug @:access(foo.Bar) #end` above a class emptied the whole file at
+	 * rc 0. A region holding a MODIFIER is deliberately NOT one — `#if debug public
+	 * #end` reads as the declaration's first token exactly like a bare `public`.
+	 *
+	 * `META_KINDS`'s third member, `PlainMeta`, is UNPINNED and unpinnable: it is
+	 * the enum's declared fallthrough for spellings the structural branches cannot
+	 * claim, and every spelling `HxMetaRaw`'s own doc names as its reason to exist
+	 * — a string embedding parens, four levels of nesting, a dotted name, a
+	 * colon-less `@name` — parses as `MetaCall` or `Meta` today. Dropping it
+	 * from the set flips no test; dropping `MetaCall` flips several. It stays
+	 * for grammar-completeness, not for coverage.
+	 */
+	public static function isAnnotationElement(node: QueryNode): Bool {
+		return MemberKinds.META_KINDS.contains(node.kind) || (
+			node.kind == MemberKinds.CONDITIONAL_REGION_KIND && node.children.length > 0
+			&& node.children.foreach(c -> MemberKinds.META_KINDS.contains(c.kind))
+		);
 	}
 
 	/** Whitespace inside a line — a line break is the edge `ownedLinesSpan` scans up to, never skipped. */
@@ -888,31 +913,6 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 			if (isAnnotationElement(siblings[i])) count++;
 		}
 		return count;
-	}
-
-	/**
-	 * Is `node` an ANNOTATION — an element a caller addresses in its own right, as
-	 * opposed to a bare modifier keyword whose only meaning is the declaration it
-	 * precedes? A `@:meta` is one, and so is a `#if … #end` region holding nothing
-	 * but annotations: the grammar's own `HxMetadata` enum counts `Conditional`
-	 * among its FOUR metadata forms, and `remove-element --select 'Conditional'` on
-	 * `#if debug @:access(foo.Bar) #end` above a class emptied the whole file at
-	 * rc 0. A region holding a MODIFIER is deliberately NOT one — `#if debug public
-	 * #end` reads as the declaration's first token exactly like a bare `public`.
-	 *
-	 * `META_KINDS`'s third member, `PlainMeta`, is UNPINNED and unpinnable: it is
-	 * the enum's declared fallthrough for spellings the structural branches cannot
-	 * claim, and every spelling `HxMetaRaw`'s own doc names as its reason to exist
-	 * — a string embedding parens, four levels of nesting, a dotted name, a
-	 * colon-less `@name` — parses as `MetaCall` or `Meta` today. Dropping it
-	 * from the set flips no test; dropping `MetaCall` flips several. It stays
-	 * for grammar-completeness, not for coverage.
-	 */
-	private static function isAnnotationElement(node: QueryNode): Bool {
-		return MemberKinds.META_KINDS.contains(node.kind) || (
-			node.kind == MemberKinds.CONDITIONAL_REGION_KIND && node.children.length > 0
-			&& node.children.foreach(c -> MemberKinds.META_KINDS.contains(c.kind))
-		);
 	}
 
 	/**
