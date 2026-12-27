@@ -14,9 +14,9 @@ import anyparse.query.RemoveMember;
  * them; with ONE there is no stack, nothing reports, and the next declaration
  * simply acquires a wrong doc — the case these tests pin first.
  *
- * The doc region is `RefactorSupport.docExtendedSpan`, the same one `set-doc`
- * replaces and `move-member` carries; the fix is that the remove ops now use
- * it by default instead of only under an opt-in flag.
+ * The doc region is `RefactorSupport.docExtendedSpan`, the same one `move-member`
+ * carries; the fix is that the remove ops now use it by default instead of only
+ * under an opt-in flag.
  */
 class RemoveMemberDocSliceTest extends Test {
 

@@ -19308,6 +19308,45 @@
 			"find": "if (shape.publicModifierKind == null || host == null) return true;",
 			"replace": "if (shape.publicModifierKind == null || host == null) return false;",
 			"note": "a member no answer is found for reads as private, so the fix narrows it"
+		},
+		{
+			"name": "M-SET-DOC-EVERY-BLOCK",
+			"type": "anyparse.query.SetDoc",
+			"method": "slotAt",
+			"find": "final from: Int = own < 0 ? runStart : own;",
+			"replace": "final from: Int = ElementSpan.docExtendedSpan(source, new Span(runStart, span.to), plugin.lexicalRegions(source)).from;",
+			"note": "set-doc writes over every doc block in a row above the declaration, so the doc of a declaration that moved away is lost"
+		},
+		{
+			"name": "M-SET-DOC-FURTHER-SILENT",
+			"type": "anyparse.query.SetDoc",
+			"method": "furtherDocNote",
+			"force": "null",
+			"note": "set-doc keeps the further doc block and says nothing of it"
+		},
+		{
+			"name": "M-SET-DOC-OWN-REPORTED",
+			"type": "anyparse.query.SetDoc",
+			"method": "slotAt",
+			"find": "t.from == above && ",
+			"replace": "",
+			"note": "set-doc reports the declaration's own doc as a further block that stands above it"
+		},
+		{
+			"name": "M-SET-DOC-BANNER-REPORTED",
+			"type": "anyparse.query.SetDoc",
+			"method": "slotAt",
+			"find": " && SourceComments.isDocBlock(source, t)",
+			"replace": "",
+			"note": "set-doc reports a plain block comment above the doc as a further doc block"
+		},
+		{
+			"name": "M-SET-DOC-NOTE-UNCUT",
+			"type": "anyparse.query.SetDoc",
+			"method": "furtherDocNote",
+			"find": "SourceText.REGION_EXCERPT_CHARS",
+			"replace": "prose.length",
+			"note": "set-doc quotes the whole text of a further doc block, so its report line grows with that block"
 		}
 	]
 }

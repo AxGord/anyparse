@@ -12,7 +12,8 @@ statement the call sits in), the lift `replace-node` / `patch` already had. `add
 `remove-import` take a module path or the whole statement (`add-import F.hx 'using Lambda;'`,
 `remove-import F.hx 'using a.B;'`; `--using` is the flag spelling), the keyword picking the kind; a
 fresh `using` lands ABOVE the file's first `using`, the lowest static-extension priority. `set-doc` adds or
-replaces a declaration's doc-comment, and `set-modifier` flips its visibility / adds or
+replaces a declaration's doc-comment (the block directly above it; a further doc block over that one is kept and
+named in the report), and `set-modifier` flips its visibility / adds or
 removes modifiers (`public`, `+static`, `-inline`, …) — both at a cursor, without
 retyping the declaration (the safe replacement for editing a modifier via `replace-node`).
 `set-comment` is the comment counterpart of `set-doc`: it replaces the comment at a

@@ -135,8 +135,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 	 * never from scanning the text for an opener sequence. A block comment does not nest, so
 	 * an opener written INSIDE a doc's text (a backticked example, say) is content; a scan
 	 * that searched backwards for one used to cut the doc there, leaving an unterminated
-	 * fragment that swallowed the next member's doc, and the same defect made `set-doc`
-	 * splice its replacement mid-comment and never converge.
+	 * fragment that swallowed the next member's doc.
 	 */
 	public static function docExtendedSpan(source: String, span: Span, regions: Array<LexRegion>, docOnly: Bool = false): Span {
 		final tokens: Array<{ from: Int, to: Int, isLine: Bool }> = SourceComments.collectCommentTokens(regions);
@@ -154,9 +153,9 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 			// A caller that DELETES what it absorbs passes `docOnly` and gets `/**` as the
 			// proof, because the block directly above a declaration is a licence header or a
 			// section banner at least as often as it is documentation, and deleting one of
-			// those is unrecoverable. A caller that CARRIES the region (`move-member`) or
-			// REPLACES it (`set-doc`) loses nothing by the generous reading and keeps it: for
-			// them the first block is the declaration's own comment whatever its opener.
+			// those is unrecoverable. A caller that CARRIES the region (`move-member`) loses
+			// nothing by the generous reading and keeps it: for it the first block is the
+			// declaration's own comment whatever its opener.
 			// Further back the rule is `/**` for everyone — that arm exists to sweep up a
 			// stacked duplicate, and a distinct block above the doc is somebody else's.
 			if ((docOnly || !first) && !SourceComments.isDocOpener(source, open)) break;

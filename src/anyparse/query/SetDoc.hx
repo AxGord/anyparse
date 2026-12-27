@@ -2,7 +2,20 @@ package anyparse.query;
 
 import anyparse.query.CanonicalEdit.EditResult;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
+import anyparse.query.SourceComments.CommentTok;
 import anyparse.runtime.Span;
+
+using Lambda;
+
+/** Where a declaration's doc goes, or why the address has no such place. */
+private enum DocSlot {
+
+	/** `region` is what the new doc replaces; `further` the doc block directly above it, if one stands there. */
+	Slot(region: Span, further: Null<CommentTok>);
+
+	Refused(message: String);
+
+}
 
 /**
  * Add or replace the doc-comment of the declaration at a cursor — the
@@ -10,9 +23,10 @@ import anyparse.runtime.Span;
  * rewrites a declaration AND its doc together (the whole declaration has to be
  * retyped); this edits ONLY the doc region, leaving the declaration untouched.
  *
- * The doc region is `[docExtendedSpan.from, declGroupSpan.from)`: the leading
- * block comment if one exists (replaced), else empty (the new doc is inserted
- * before the declaration). `text` is PLAIN prose: a continuation gutter the caller
+ * The doc region is the block comment directly above the declaration if one exists
+ * (replaced), else empty (the new doc is inserted before the declaration). A doc block
+ * above that one documents something else: it stays, and `furtherDocNote` says so.
+ * `text` is PLAIN prose: a continuation gutter the caller
  * wrote themselves is stripped (`RefactorSupport.ungutter`) rather than doubled, since this
  * op owns the gutter — supplying one produced ` * \t * text`, which the writer re-emits
  * verbatim, so no gate in this project could see it. It is then formatted into a
@@ -37,16 +51,70 @@ import anyparse.runtime.Span;
 	public static function setDoc(
 		source: String, line: Int, col: Int, docText: String, reformat: Bool, plugin: GrammarPlugin, ?optsJson: String
 	): EditResult {
+		final docRegion: Span = switch slotAt(source, line, col, plugin) {
+			case Refused(message): return Err(message);
+			case Slot(region, _): region;
+		};
+		final edit: { span: Span, text: String } = { span: docRegion, text: '${SourceComments.docComment(docText)}\n' };
+		final result: EditResult = CanonicalEdit.canonicalize(source, [edit], reformat, plugin, optsJson);
+		// A result byte-identical to the NO-EDIT baseline is a silent no-op —
+		// either the doc already matches verbatim or the splice position cannot
+		// carry a doc (the writer dropped it). The baseline is the source as the
+		// writer lays it out, so under `reformat` unrelated reflow noise cannot mask
+		// a drop; without it the canonical gate has made the two one text.
+		// Surface the no-op instead of reporting a successful write.
+		return switch result {
+			case Ok(text) if (text == canonicalBaseline(source, plugin, optsJson)):
+				Err('the edit produced no change — the doc already matches, or this position cannot carry a doc');
+			case _: result;
+		}
+	}
+
+	/**
+	 * The one-line note `set-doc` owes when a further doc block stands above the one it replaces:
+	 * that block documents something else, so it is kept, and its first words say which it is.
+	 * Null when none stands there or the position resolves to no declaration.
+	 */
+	public static function furtherDocNote(source: String, line: Int, col: Int, plugin: GrammarPlugin): Null<String> {
+		return switch slotAt(source, line, col, plugin) {
+			case Slot(_, further) if (further != null):
+				final prose: String = SourceSlice.docProse(source, new Span(further.from, further.to));
+				final words: String = SourceComments.excerptLine(prose, 0, prose.length, SourceText.REGION_EXCERPT_CHARS);
+				'a further doc block stands above it, kept: "$words"';
+			case _: null;
+		};
+	}
+
+	/**
+	 * The writer-canonical form of `source` with NO edit applied — the comparison
+	 * baseline of the no-op guard: under `reformat` the edited result differs from
+	 * the raw source by reflow noise alone even when the doc itself was
+	 * dropped. An unparseable / un-canonicalizable source falls back to the
+	 * raw source (the guard then degrades to plain byte-equality).
+	 */
+	private static function canonicalBaseline(source: String, plugin: GrammarPlugin, ?optsJson: String): String {
+		return switch CanonicalEdit.canonicalize(source, [], true, plugin, optsJson) {
+			case Ok(text): text;
+			case Err(_): source;
+		}
+	}
+
+	/**
+	 * The doc slot of the declaration at `line:col`: from the block comment directly above it (the
+	 * declaration's own) to its first annotation or modifier, empty when it has none. Only that
+	 * nearest block is in the slot — a doc block above it documents something else.
+	 */
+	private static function slotAt(source: String, line: Int, col: Int, plugin: GrammarPlugin): DocSlot {
 		final tree: QueryNode = switch ParseGate.parse(plugin, source, 'source') {
-			case Unparsed(message): return Err(message);
+			case Unparsed(message): return Refused(message);
 			case Parsed(parsed): parsed;
 		};
 
 		final cursor: Int = Span.offsetOf(source, line, col);
 		final resolved: Null<QueryNode> = Engine.at(tree, cursor);
-		if (resolved == null) return Err('position $line:$col is not on a node');
+		if (resolved == null) return Refused('position $line:$col is not on a node');
 		final resolvedSpan: Null<Span> = resolved.span;
-		if (resolvedSpan == null) return Err('the resolved ${resolved.kind} node has no source span');
+		if (resolvedSpan == null) return Refused('the resolved ${resolved.kind} node has no source span');
 
 		// A DECL WRAPPER whose identity is carried by the cursor node itself (a
 		// `final class`'s FinalDecl around its ClassForm — `typeDeclOf(wrapper)`
@@ -68,45 +136,16 @@ import anyparse.runtime.Span;
 			span = wrapperSpan;
 		}
 
-		// Fold modifiers / `@:meta` into the declaration unit, then extend back
-		// over any existing leading doc — the region between is exactly the
-		// declaration's documentation slot (empty when it has none → insert).
-		//
-		// The slot opens at the RUN start, which is what `declRunStart` answers and
-		// `declGroupSpan` no longer does for an annotation: addressed at the SECOND
-		// annotation of a run, the group span begins between the two, and the block
-		// landed THERE — a second doc under the first, the stacked pair
-		// `fragmented-doc-comment` reports, instead of replacing it.
+		// The slot ends at the RUN start, which is what `declRunStart` answers and
+		// `declGroupSpan` does not for an annotation: addressed at the SECOND annotation of a
+		// run, the group span begins between the two, and the block would land THERE — a second
+		// doc under the first instead of its replacement.
 		final runStart: Int = ElementSpan.declRunStart(node, TreePath.parentOf(tree, node), span);
-		final groupSpan: Span = new Span(runStart, span.to);
-		final docExtended: Span = ElementSpan.docExtendedSpan(source, groupSpan, plugin.lexicalRegions(source));
-		final docRegion: Span = new Span(docExtended.from, runStart);
-		final edit: { span: Span, text: String } = { span: docRegion, text: '${SourceComments.docComment(docText)}\n' };
-		final result: EditResult = CanonicalEdit.canonicalize(source, [edit], reformat, plugin, optsJson);
-		// A result byte-identical to the NO-EDIT baseline is a silent no-op —
-		// either the doc already matches verbatim or the splice position cannot
-		// carry a doc (the writer dropped it). Under `reformat` the baseline is
-		// the reformatted source, so unrelated reflow noise cannot mask a drop.
-		// Surface the no-op instead of reporting a successful write.
-		return switch result {
-			case Ok(text) if (text == source || (reformat && text == reformatBaseline(source, plugin, optsJson))):
-				Err('the edit produced no change — the doc already matches, or this position cannot carry a doc');
-			case _: result;
-		}
-	}
-
-	/**
-	 * The writer-canonical form of `source` with NO edit applied — the comparison
-	 * baseline the no-op guard uses under `reformat`, where the edited result
-	 * differs from the raw source by reflow noise alone even when the doc itself
-	 * was dropped. An unparseable / un-canonicalizable source falls back to the
-	 * raw source (the guard then degrades to plain byte-equality).
-	 */
-	private static function reformatBaseline(source: String, plugin: GrammarPlugin, ?optsJson: String): String {
-		return switch CanonicalEdit.canonicalize(source, [], true, plugin, optsJson) {
-			case Ok(text): text;
-			case Err(_): source;
-		}
+		final tokens: Array<CommentTok> = SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
+		final own: Int = SourceComments.ownLineCommentAbove(source, tokens, runStart, true);
+		final from: Int = own < 0 ? runStart : own;
+		final above: Int = SourceComments.ownLineCommentAbove(source, tokens, from, true);
+		return Slot(new Span(from, runStart), tokens.find(t -> t.from == above && SourceComments.isDocBlock(source, t)));
 	}
 
 }

@@ -36,8 +36,8 @@ using Lambda;
  *
  * A leading doc block is trivia OUTSIDE the member node span, so removing only the
  * declaration left it behind — where it silently became the documentation of the next
- * one. It goes too, through `RefactorSupport.docExtendedSpan`: the same region `set-doc`
- * replaces and `move-member` carries, not a second notion of it. Pass `withDoc = false`
+ * one. It goes too, through `RefactorSupport.docExtendedSpan`: the same region
+ * `move-member` carries, not a second notion of it. Pass `withDoc = false`
  * (`--keep-doc`) to opt out. Four boundaries, decided:
  *
  * - NO doc: only code or whitespace precedes, the span comes back unchanged, and the

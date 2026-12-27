@@ -74,17 +74,17 @@ class SetDocSliceTest extends Test {
 	}
 
 	/**
-	 * Two stacked leading doc blocks (e.g. a duplicate left by an earlier edit) are
-	 * BOTH replaced by the single new doc — `docExtendedSpan` spans the whole run, so
-	 * neither stale block nor an orphan ` * ` line survives (exactly one `/**` remains).
+	 * Of two stacked leading doc blocks only the nearest is the declaration's: the one above
+	 * it usually documents a declaration that moved away, and its text exists nowhere else.
 	 */
-	public function testReplacesStackedDocRun(): Void {
+	@:pin('control')
+	@:killer('M-SET-DOC-EVERY-BLOCK')
+	public function testKeepsAFurtherDocBlock(): Void {
 		final src: String = 'package p;\nclass C {\n\t/** first */\n\t/** second */\n\tpublic function f(): Int return 1;\n}';
 		final text: String = okText(SetDoc.setDoc(src, 5, 2, 'fresh', true, new HaxeQueryPlugin()));
 		Assert.isTrue(text.contains('fresh'));
-		Assert.isFalse(text.contains('first'));
+		Assert.isTrue(text.contains('/** first */'));
 		Assert.isFalse(text.contains('second'));
-		Assert.equals(text.indexOf('/**'), text.lastIndexOf('/**'));
 	}
 
 	/**
@@ -162,6 +162,18 @@ class SetDocSliceTest extends Test {
 		final fnLine: Int = [ for (i in 0...lines.length) if (lines[i].contains('function f')) i + 1 ][0];
 		final res: EditResult = SetDoc.setDoc(once, fnLine, 2, 'Returns one.', true, new HaxeQueryPlugin());
 		Assert.isTrue(errMessage(res).contains('no change'));
+	}
+
+	/** The same no-op without `reformat`, where the source itself is the baseline. */
+	public function testIdenticalDocInACanonicalFileIsNoChangeErr(): Void {
+		final src: String = 'package p;\n\nclass C {\n\n\t/**\n\t * Returns one.\n\t */\n\tfunction f():Int\n\t\treturn 1;\n\n}\n';
+		Assert.isTrue(errMessage(SetDoc.setDoc(src, 8, 2, 'Returns one.', false, new HaxeQueryPlugin())).contains('no change'));
+	}
+
+	/** Under `reformat` the reflow of a drifted file is no change to the doc: an identical one is still a no-op. */
+	public function testIdenticalDocInADriftedFileIsNoChangeErr(): Void {
+		final src: String = 'package p;\nclass C {\n\t/**\n\t * Returns one.\n\t */\n\tpublic function f(): Int return 1;\n}';
+		Assert.isTrue(errMessage(SetDoc.setDoc(src, 6, 2, 'Returns one.', true, new HaxeQueryPlugin())).contains('no change'));
 	}
 
 	/**

@@ -109,7 +109,9 @@ import anyparse.runtime.Span;
 		if (loc == null) return EXIT_RUNTIME;
 		final optsJson: Null<String> = CliArgs.discoverFormatConfig(filePath, ledger);
 		final result: EditResult = SetDoc.setDoc(source, loc.line, loc.col, docStr, o.reformat, plugin, optsJson);
-		return CliEdit.finishEdit('set-doc', filePath, o.write, result, ledger, plugin, fix);
+		return CliEdit.finishEdit(
+			'set-doc', filePath, o.write, result, ledger, plugin, fix, SetDoc.furtherDocNote(source, loc.line, loc.col, plugin)
+		);
 	}
 
 	private static function printSetDocUsage(): Void {
