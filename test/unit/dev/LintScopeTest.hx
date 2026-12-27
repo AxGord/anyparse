@@ -47,6 +47,7 @@ using StringTools;
 	public function testAnEngineInputOrALintConfigLintsTheWholeTree(): Void {
 		for (path in [
 			'src/anyparse/query/Cli.hx',
+			'src/anyparse/check/common/imports/HoistCommonImport.hx',
 			'apq.json',
 			'bin/apq-js.hxml',
 			'apqlint.json',

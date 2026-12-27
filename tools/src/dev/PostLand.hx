@@ -1,6 +1,7 @@
 package dev;
 
 import anyparse.proc.ProcessLiveness;
+import dev.GateLint.LintMove;
 import dev.LandProbeFold.QueueSink;
 import dev.LintHeapLedger.HeapRecord;
 import dev.LintHeapLedger.LintRun;
@@ -36,7 +37,8 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
  * starts `dev post-land run <sha>` once the land has passed, a process that outlives the land and its lock, checks the commit
  * out into a worktree of its own, builds it and runs the whole suite there and then the whole lint (the check of the lint
  * snapshot a land carried from its base, `LintScope`). It holds no lease through all that: the build, the suite, the whole
- * lint and the hxcpp build each take a lease sized to what that phase runs. A green run leaves nothing; a red one leaves
+ * lint and the hxcpp build each take a lease sized to what that phase runs. A green run
+ * leaves at most the record of the findings that went away (`VANISHED`); a red one leaves
  * `<sha>.red` in the snapshot cache, which the next land refuses on until `dev post-land clear <sha>`. The run never holds
  * the land lock, so it never delays the next land.
  */
@@ -49,6 +51,11 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	private static inline final RED: String = 'red';
 	private static inline final SHARD_TIMEOUT_MS: Int = 3 * 60 * 60 * 1000;
 	private static inline final MS_PER_SECOND: Float = 1000;
+
+	/**
+	 * The suffix of the record that names the findings a land carried and the whole lint no longer holds: neither red nor lost, only kept.
+	 */
+	private static final VANISHED: String = 'vanished';
 
 	/**
 	 * What the whole lint is leased: a cap on its compile fan-out, one process on the node engine's cpus, not the size of a process.
@@ -367,28 +374,35 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	}
 
 	/**
-	 * Why the report `recorded` is not the whole lint `truth` of its tree, or null when `lint-diff` finds them the same. `scope` is what
-	 * the land re-linted (null or empty: nothing was carried); the findings of a rule it carried there (`LintScope.carriedRules`) are
-	 * left out of both, since the land carried them unjudged.
+	 * Why the whole lint `truth` of a tree holds a finding its report
+	 * `recorded` does not, or null when `lint-diff` finds none new; findings
+	 * that only went away are no refusal and go to `gone`, as `LintScope.vanished` names them. `scope` is what the land re-linted (null or
+	 * empty: nothing was carried); the findings of a rule it carried there (`LintScope.carriedRules`) are left out of both, since the land
+	 * carried them unjudged.
 	 */
-	public static function snapshotRefusal(tree: String, recorded: String, truth: String, scope: Null<Array<String>>): Null<String> {
+	public static function snapshotRefusal(
+		tree: String, recorded: String, truth: String, scope: Null<Array<String>>, ?gone: String -> Void
+	): Null<String> {
 		final linted: Array<String> = scope ?? [];
 		final dependent: Null<Array<String>> = linted.length == 0
 			? [] : LintScope.carriedRules(GateTree.shim(tree, tree, LintScope.RULE_LISTING).run().out);
 		if (dependent == null) return 'the engine\'s rule listing printed no report, so the backstop cannot tell what the land carried';
 		final old: String = judgedCopy(recorded, linted, dependent);
 		final now: String = judgedCopy(truth, linted, dependent);
-		final diff: Result = GateTree.shim(tree, tree, ['lint-diff', '--old', old, '--new', now]).run();
+		final diff: Result = GateTree.shim(tree, tree, ['lint-diff', '--old', old, '--new', now, '--limit', '-1']).run();
 		for (copy in [old, now]) FileSystem.deleteFile(copy);
-		return (diff.status ?? 2) > 1
-			? 'lint-diff could not compare $recorded with the whole lint: ${diff.firstError()}'
-			: LintScope.backstop(GateLint.moveOf(diff));
+		if ((diff.status ?? 2) > 1) return 'lint-diff could not compare $recorded with the whole lint: ${diff.firstError()}';
+		final moved: LintMove = GateLint.moveOf(diff);
+		final vanished: Null<String> = LintScope.vanished(moved);
+		if (vanished != null && gone != null) gone(vanished);
+		return LintScope.backstop(moved);
 	}
 
 	/**
 	 * The whole lint of the landed tree, the truth of the landing's lint snapshot: a battery that re-linted only the files its change
-	 * reaches (`LintScope`) carried the rest from its base, and a finding that moved elsewhere makes this run red. The truth replaces
-	 * the snapshot either way, so the next landing compares with what the tree really holds.
+	 * reaches (`LintScope`) carried the rest from its base. A finding that appeared elsewhere makes this run red; one that only went away
+	 * leaves it green, said in the log and kept in the record `VANISHED`, since a green run deletes its log. The truth replaces the
+	 * snapshot either way, so the next landing compares with what the tree really holds.
 	 */
 	public static function wholeLint(
 		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled, ?note: String -> Void, ?limitMs: Int
@@ -420,8 +434,13 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-anyparse.json']);
 		final truth: String = '$snapshot.truth';
 		File.saveContent(truth, lint.out);
+		final gone: String -> Void = line -> {
+			say(line);
+			FileSystem.createDirectory(directory(cache));
+			File.saveContent(recordOf(cache, sha, VANISHED), '$line\n');
+		};
 		final refusal: Null<String> = FileSystem.exists(snapshot)
-			? snapshotRefusal(tree, snapshot, truth, LintScope.ofImpact(tree, '$sha^', true)) : null;
+			? snapshotRefusal(tree, snapshot, truth, LintScope.ofImpact(tree, '$sha^', true), gone) : null;
 		FileSystem.rename(truth, snapshot);
 		final overBudget: Null<String> = heapVerdict(
 			{ tree: tree, sha: sha, wallMs: wallMs },

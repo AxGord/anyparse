@@ -38,7 +38,9 @@ final class LintScope {
 	/** The engine's rule listing, read by `carriedRules`. */
 	public static final RULE_LISTING: Array<String> = ['lint', '--list-rules', '--format', 'json'];
 
-	/** How many moved findings a backstop refusal names. */
+	/**
+	 * How many findings a backstop refusal names from each end of the moved rows.
+	 */
 	private static inline final NAMED: Int = 3;
 
 	private static final FILE_KEY: String = 'file';
@@ -131,14 +133,18 @@ final class LintScope {
 	}
 
 	/**
-	 * Why the whole lint of a landed commit is not the report recorded for it — `moved`, their `lint-diff` — or null when they hold
-	 * the same findings by that compare's identity, which leaves out positions and masks a message's measurements: a finding `carried`
-	 * kept from the base has its base-time line and its base-time count. Names the first few, by file and rule.
+	 * Why the whole lint of a landed commit holds a finding the report recorded for it does not — `moved`, their `lint-diff` — or null
+	 * when it holds none, by that compare's identity, which leaves out positions and masks a message's measurements: a finding `carried`
+	 * kept from the base has its base-time line and its base-time count. A finding that only went away is no fault of the tree (an
+	 * untouched file loses one when a change elsewhere writes the name its rule asks about) and is `vanished`'s to name. Names the first
+	 * and the last few rows: `lint-diff` prints the added ones first, so both kinds are named when both moved.
 	 */
 	public static function backstop(moved: LintMove): Null<String> {
-		if (moved.added + moved.removed == 0) return null;
-		final shown: String = moved.rows.slice(0, NAMED).join('; ');
-		return 'the whole lint moved ${moved.added + moved.removed} finding(s) the scoped lint did not re-lint — $shown';
+		if (moved.added == 0) return null;
+		final rows: Array<String> = moved.rows;
+		final shown: Array<String> = [ for (i => row in rows) if (i < NAMED || i >= rows.length - NAMED) row ];
+		return 'the whole lint moved ${moved.added + moved.removed} finding(s) the scoped lint did not re-lint, '
+			+ '${moved.added} of them new — ${shown.join('; ')}';
 	}
 
 	/**
@@ -225,6 +231,15 @@ final class LintScope {
 	 */
 	public static function hxFilesBelow(repo: String, dir: String): Array<String> {
 		return TreeFiles.below(repo, dir, _ -> true).filter(file -> file.endsWith('.hx'));
+	}
+
+	/**
+	 * The findings the report recorded for a landed commit holds and its whole lint does not, one to a line under a headline, or null when
+	 * there is none or a new one stands beside them: `backstop` names both then.
+	 */
+	public static function vanished(moved: LintMove): Null<String> {
+		return moved.added > 0 || moved.removed == 0
+			? null : ['the whole lint no longer holds ${moved.removed} finding(s) the land carried:'].concat(moved.rows).join('\n  ');
 	}
 
 	private static function recordsOf(report: String): Null<Array<JValue>> {

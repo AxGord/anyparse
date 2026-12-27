@@ -1974,7 +1974,7 @@
 			"name": "M-POSTLAND-COMPARE-ALWAYS-REFUSES",
 			"type": "dev.PostLand",
 			"method": "snapshotRefusal",
-			"find": "LintScope.backstop(GateLint.moveOf(diff))",
+			"find": "LintScope.backstop(moved)",
 			"replace": "'moved'",
 			"note": "the backstop refuses whatever lint-diff says, so same findings at other lines turn a land red"
 		},
@@ -1982,7 +1982,7 @@
 			"name": "M-POSTLAND-COMPARE-NEVER-REFUSES",
 			"type": "dev.PostLand",
 			"method": "snapshotRefusal",
-			"find": "LintScope.backstop(GateLint.moveOf(diff))",
+			"find": "LintScope.backstop(moved)",
 			"replace": "null",
 			"note": "the backstop never refuses, so a finding the whole lint moved outside what the land judged passes silently"
 		},
@@ -8667,6 +8667,70 @@
 			"find": "if (texts(head) == null)",
 			"replace": "if (texts(head) == null || landed('$REMOTE/$BRANCH..$head').length > 0)",
 			"note": "a commit that lands while the text is written stops the release"
+		},
+		{
+			"name": "M-LINTSCOPE-BACKSTOP-REFUSES-VANISHED",
+			"type": "dev.LintScope",
+			"method": "backstop",
+			"find": "moved.added == 0",
+			"replace": "moved.added + moved.removed == 0",
+			"note": "a finding that only went away turns main red and refuses the next land, though nothing is wrong in the tree"
+		},
+		{
+			"name": "M-LINTSCOPE-BACKSTOP-NAMES-ONE-END",
+			"type": "dev.LintScope",
+			"method": "backstop",
+			"find": "i < NAMED || i >= rows.length - NAMED",
+			"replace": "i < NAMED",
+			"note": "the added rows push every removed one out of the refusal, so a red with both kinds names one"
+		},
+		{
+			"name": "M-LINTSCOPE-VANISHED-BESIDE-NEW",
+			"type": "dev.LintScope",
+			"method": "vanished",
+			"find": "moved.added > 0 || moved.removed == 0",
+			"replace": "moved.removed == 0",
+			"note": "a report with a new finding is also kept as a vanished-only one, naming the new finding as gone"
+		},
+		{
+			"name": "M-LINTSCOPE-LINT-INPUT-IS-SCOPED",
+			"type": "dev.LintScope",
+			"method": "ofChange",
+			"find": "changed.exists(isLintInput) ? null : governed(changed, filesIn, below)",
+			"replace": "governed(changed, filesIn, below)",
+			"note": "a land that changes a rule or a lint config is linted by its own files alone, so a rule gone blind reaches the post-land compare as vanished findings"
+		},
+		{
+			"name": "M-POSTLAND-VANISHED-UNSAID",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "say(line);",
+			"replace": "",
+			"note": "the findings that went away are not in the log of the run"
+		},
+		{
+			"name": "M-POSTLAND-VANISHED-UNKEPT",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "File.saveContent(recordOf(cache, sha, VANISHED), '$line\\n');",
+			"replace": "",
+			"note": "the findings that went away are named only in the log, which a green run deletes"
+		},
+		{
+			"name": "M-POSTLAND-VANISHED-CAPPED",
+			"type": "dev.PostLand",
+			"method": "snapshotRefusal",
+			"find": "'--new', now, '--limit', '-1'",
+			"replace": "'--new', now",
+			"note": "lint-diff prints its default number of rows, so the record leaves findings that went away unnamed"
+		},
+		{
+			"name": "M-POSTLAND-GREEN-KEEPS-CARRIED-SNAPSHOT",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "FileSystem.rename(truth, snapshot);",
+			"replace": "if (refusal != null) FileSystem.rename(truth, snapshot);",
+			"note": "a green whole lint leaves the carried report in place, so the next land is compared with findings the tree no longer holds"
 		}
 	]
 }

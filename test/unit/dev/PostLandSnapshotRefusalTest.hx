@@ -29,11 +29,33 @@ import unit.cli.CliFixture;
 	}
 
 	@:pin('guard')
-	public function testAFindingGoneIsRefusedNamingItsFileAndRule(): Void {
+	public function testAFindingThatAppearedIsRefusedNamingItsFileAndRule(): Void {
 		if (CliFixture.engineOrSkip() == null) return;
-		final refusal: String = refusalOf([finding('b.hx', PLAIN, 'doc block')], [], null) ?? '';
+		final refusal: String = refusalOf([], [finding('b.hx', PLAIN, 'doc block')], null) ?? '';
 		Assert.stringContains('b.hx', refusal);
 		Assert.stringContains(PLAIN, refusal);
+	}
+
+	@:pin('guard')
+	public function testFindingsThatOnlyWentAwayAreNoRefusalAndAreAllNamed(): Void {
+		if (CliFixture.engineOrSkip() == null) return;
+		final recorded: Array<String> = [ for (i in 0...30) finding('gone$i.hx', PLAIN, 'doc block') ];
+		final named: Array<String> = [];
+		Assert.isNull(refusalOf(recorded, [], null, named.push));
+		Assert.equals(1, named.length);
+		for (i in 0...30) Assert.stringContains('gone$i.hx', named.join(''));
+	}
+
+	/** The refusal names the ends of `lint-diff`'s rows, so it holds both kinds only while the engine prints the added ones first. */
+	@:pin('guard')
+	public function testAMoveOfBothKindsIsRefusedNamingBoth(): Void {
+		if (CliFixture.engineOrSkip() == null) return;
+		final appeared: Array<String> = [ for (i in 0...9) finding('new$i.hx', PLAIN, 'doc block') ];
+		final named: Array<String> = [];
+		final refusal: String = refusalOf([finding('a.hx', PLAIN, 'doc block')], appeared, null, named.push) ?? '';
+		Assert.stringContains('+ new', refusal);
+		Assert.stringContains('- a.hx', refusal);
+		Assert.same([], named);
 	}
 
 	@:pin('guard')
@@ -66,7 +88,7 @@ import unit.cli.CliFixture;
 	@:pin('guard')
 	public function testAnUnmarkedRulesMovementOnARelintedFileIsRefused(): Void {
 		if (CliFixture.engineOrSkip() == null) return;
-		final refusal: String = refusalOf([finding('t.hx', PLAIN, 'doc block')], [], ['t.hx']) ?? '';
+		final refusal: String = refusalOf([], [finding('t.hx', PLAIN, 'doc block')], ['t.hx']) ?? '';
 		Assert.stringContains(PLAIN, refusal);
 	}
 
@@ -80,24 +102,26 @@ import unit.cli.CliFixture;
 	@:pin('guard')
 	public function testAMarkedRulesMovementOutsideTheScopeIsRefused(): Void {
 		if (CliFixture.engineOrSkip() == null) return;
-		final refusal: String = refusalOf([finding('elsewhere.hx', MARKED, 'gone')], [], ['t.hx']) ?? '';
+		final refusal: String = refusalOf([], [finding('elsewhere.hx', MARKED, 'new')], ['t.hx']) ?? '';
 		Assert.stringContains('elsewhere.hx', refusal);
 	}
 
 	@:pin('guard')
 	public function testNoScopeComparesEveryRule(): Void {
 		if (CliFixture.engineOrSkip() == null) return;
-		Assert.stringContains(MARKED, refusalOf([finding('t.hx', MARKED, 'gone')], [], null) ?? '');
-		Assert.stringContains(MARKED, refusalOf([finding('t.hx', MARKED, 'gone')], [], []) ?? '');
+		Assert.stringContains(MARKED, refusalOf([], [finding('t.hx', MARKED, 'new')], null) ?? '');
+		Assert.stringContains(MARKED, refusalOf([], [finding('t.hx', MARKED, 'new')], []) ?? '');
 	}
 
-	private static function refusalOf(recorded: Array<String>, truth: Array<String>, scope: Null<Array<String>>): Null<String> {
+	private static function refusalOf(
+		recorded: Array<String>, truth: Array<String>, scope: Null<Array<String>>, ?gone: String -> Void
+	): Null<String> {
 		return TempDir.with(dir -> {
 			final recordedFile: String = dir.file('recorded.json');
 			final truthFile: String = dir.file('truth.json');
 			File.saveContent(recordedFile, '[${recorded.join(',')}]');
 			File.saveContent(truthFile, '[${truth.join(',')}]');
-			return PostLand.snapshotRefusal(tree(), recordedFile, truthFile, scope);
+			return PostLand.snapshotRefusal(tree(), recordedFile, truthFile, scope, gone);
 		});
 	}
 
