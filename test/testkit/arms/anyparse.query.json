@@ -19674,6 +19674,30 @@
 			"find": "tok.to <= prefix.keywordFrom && SourceComments.isDocBlock(spliced, tok)",
 			"replace": "tok.to <= prefix.keywordFrom",
 			"note": "a line comment ahead of the new source takes the declaration's doc away"
+		},
+		{
+			"name": "M-SAFE-DELETE-SCOPE-KEEPS-NOTHING",
+			"type": "anyparse.query.SafeDeleteScope",
+			"method": "once",
+			"find": "kept = held;",
+			"replace": "",
+			"note": "the parse and the reflection reach of a scope are read again for every type a run proves, so each candidate pays a walk of the whole project"
+		},
+		{
+			"name": "M-SAFE-DELETE-TYPE-OPTIONS",
+			"type": "anyparse.query.SafeDeleteType",
+			"method": "safeDeleteType",
+			"find": "companions, optsJson)",
+			"replace": "companions, null)",
+			"note": "the format options are dropped, so the file the type is cut out of is laid out by the defaults"
+		},
+		{
+			"name": "M-SAFE-DELETE-TYPE-OPAQUE",
+			"type": "anyparse.query.SafeDeleteType",
+			"method": "prove",
+			"find": "if (opaque != null) reasons.push(opaque);",
+			"replace": "",
+			"note": "an unparsed conditional region naming the type is no longer a reason of its own"
 		}
 	]
 }

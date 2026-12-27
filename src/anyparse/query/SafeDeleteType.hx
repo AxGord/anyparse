@@ -3,7 +3,6 @@ package anyparse.query;
 import anyparse.check.common.unused.AnnotatedDeclScan;
 import anyparse.check.common.unused.StaticReflectionReach;
 import anyparse.check.scan.CheckScan;
-import anyparse.check.scan.ReflectionScan;
 import anyparse.query.GrammarPlugin.AmbientImports;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.OccurrenceScan.ClassifiedOccurrence;
@@ -57,18 +56,17 @@ private enum Proof {
 @:nullSafety(Strict) final class SafeDeleteType {
 
 	/**
-	 * Decide the removal of `typeName` from `srcFile` under `scopeFiles`. `scopeLabel` is the scope as the caller spells it
-	 * (for the `mentions` call a note suggests) and `companions` the test files its layout declares for the module. PURE;
-	 * `plugin` must be the run's caching plugin, so the declaration found here is the node the removal cuts.
+	 * Decide the removal of `typeName` from `srcFile` under `scope`. `scopeLabel` is the scope as the caller spells it
+	 * (for the `mentions` call a note suggests) and `companions` the test files its layout declares for the module. PURE.
 	 */
 	public static function safeDeleteType(
-		srcFile: String, typeName: String, reformat: Bool, scopeFiles: Array<{ file: String, source: String }>, plugin: GrammarPlugin,
-		scopeLabel: String, companions: Array<String>, ?optsJson: String
+		srcFile: String, typeName: String, reformat: Bool, scope: SafeDeleteScope, scopeLabel: String, companions: Array<String>,
+		?optsJson: String
 	): SafeDeleteTypeResult {
-		return switch prove(srcFile, typeName, scopeFiles, plugin, false, 'delete of "$typeName"') {
+		return switch prove(srcFile, typeName, scope, false, 'delete of "$typeName"') {
 			case Stopped(reasons): Refused(reasons);
 			case Standing(parse, src, decl, shape):
-				removal(srcFile, parse, src, decl, shape, reformat, plugin, scopeLabel, companions, optsJson);
+				removal(srcFile, parse, src, decl, shape, reformat, scope.plugin, scopeLabel, companions, optsJson);
 		}
 	}
 
@@ -77,27 +75,25 @@ private enum Proof {
 	 * nothing does, so the type may become module-private. The same proof as the deletion, with the whole of the
 	 * module (not only the declaration) counted as inside. PURE.
 	 */
-	public static function moduleExternalReasons(
-		srcFile: String, typeName: String, scopeFiles: Array<{ file: String, source: String }>, plugin: GrammarPlugin
-	): Array<String> {
-		return switch prove(srcFile, typeName, scopeFiles, plugin, true, 'making "$typeName" private') {
+	public static function moduleExternalReasons(srcFile: String, typeName: String, scope: SafeDeleteScope): Array<String> {
+		return switch prove(srcFile, typeName, scope, true, 'making "$typeName" private') {
 			case Stopped(reasons): reasons;
 			case Standing(_, _, _, _): [];
 		}
 	}
 
 	/** The reasons the type is still reached, or what the rest of the decision reads; `moduleWide` counts the whole module as inside. */
-	private static function prove(
-		srcFile: String, typeName: String, scopeFiles: Array<{ file: String, source: String }>, plugin: GrammarPlugin, moduleWide: Bool,
-		action: String
-	): Proof {
-		final parse: ScopeParse = ScopeFiles.parseScope(scopeFiles, plugin, 'safe-delete');
+	private static function prove(srcFile: String, typeName: String, scope: SafeDeleteScope, moduleWide: Bool, action: String): Proof {
+		final plugin: GrammarPlugin = scope.plugin;
+		final parse: ScopeParse = scope.parse();
 		final parseError: Null<String> = parse.error;
 		if (parseError != null) return Stopped([parseError]);
 		final srcEntry: Null<ParsedFile> = parse.parsed.find(p -> p.file == srcFile);
 		if (srcEntry == null) return Stopped(['source file $srcFile is not in the scope file set']);
 		final src: ParsedFile = srcEntry;
-		final uniqueness: Null<String> = ScopeFiles.uniquenessRefusal(parse.parsed, srcFile, typeName);
+		// A declaration, a reference and a raw region all spell the name, so a file without it has none of them.
+		final spelling: Array<ParsedFile> = parse.parsed.filter(p -> p.source.contains(typeName));
+		final uniqueness: Null<String> = ScopeFiles.uniquenessRefusal(spelling, srcFile, typeName);
 		if (uniqueness != null) return Stopped([uniqueness]);
 		final declOrNull: Null<TypeDeclMatch> = RefactorSupport.uniqueTypeDeclNamed(src.tree, typeName);
 		if (declOrNull == null) return Stopped(['no type "$typeName" in $srcFile']);
@@ -105,12 +101,12 @@ private enum Proof {
 		final shape: RefShape = plugin.refShape();
 
 		final reasons: Array<String> = [];
-		final opaque: Null<String> = CondRegionScan.opaqueCondRegionInAny(parse.parsed, typeName, shape, action);
+		final opaque: Null<String> = CondRegionScan.opaqueCondRegionInAny(spelling, typeName, shape, action);
 		if (opaque != null) reasons.push(opaque);
-		for (reference in references(parse.parsed, src, decl, plugin, shape, moduleWide))
+		for (reference in references(spelling, src, decl, plugin, shape, moduleWide))
 			reasons.push('"$typeName" is referenced at $reference');
-		final index: Null<SymbolIndex> = IndexScope.lazySymbolIndex(scopeFiles, plugin)();
-		reflectiveReasons(src, decl, typeName, scopeFiles, plugin, index, reasons);
+		final index: Null<SymbolIndex> = scope.index();
+		reflectiveReasons(src, decl, typeName, scope, index, reasons);
 		if (index != null) reachThroughScope(index, parse.parsed, src, decl, plugin, shape, moduleWide, reasons);
 		return reasons.length > 0 ? Stopped(reasons) : Standing(parse, src, decl, shape);
 	}
@@ -194,7 +190,7 @@ private enum Proof {
 		parsed: Array<ParsedFile>, src: ParsedFile, decl: TypeDeclMatch, names: Array<String>, plugin: GrammarPlugin, moduleWide: Bool
 	): Array<String> {
 		final out: Array<String> = [];
-		for (entry in parsed) {
+		for (entry in parsed) if (names.exists(name -> entry.source.contains(name))) {
 			final lines: LineIndex = new LineIndex(entry.source);
 			final comments: Array<Span> = SourceComments.collectCommentRegions(plugin.lexicalRegions(entry.source));
 			final own: Array<Span> = entry.file == src.file ? [moduleWide ? new Span(0, entry.source.length) : decl.fullSpan] : [];
@@ -219,16 +215,14 @@ private enum Proof {
 
 	/** Push to `out` the reasons a string, a macro or an annotation may reach the type without naming it in a position. */
 	private static function reflectiveReasons(
-		src: ParsedFile, decl: TypeDeclMatch, typeName: String, scopeFiles: Array<{ file: String, source: String }>, plugin: GrammarPlugin,
-		index: Null<SymbolIndex>, out: Array<String>
+		src: ParsedFile, decl: TypeDeclMatch, typeName: String, scope: SafeDeleteScope, index: Null<SymbolIndex>, out: Array<String>
 	): Void {
+		final plugin: GrammarPlugin = scope.plugin;
 		final shape: RefShape = plugin.refShape();
 		final kept: Array<String> = [ for (name in [shape.retainedDeclMetaName, shape.exportedDeclMetaName]) if (name != null) name ];
 		if (AnnotatedDeclScan.typeStartsAny(plugin, src.tree, kept).contains(decl.declNode.span?.from ?? -1))
 			out.push('"$typeName" carries ${kept.join(' / ')} — its readers are outside the scope');
-		final surface: ReflectionSurface = ReflectionScan.reflectionSurface(scopeFiles, plugin);
-
-		final reach: Null<StaticReflectionReach> = index == null ? null : StaticReflectionReach.build(scopeFiles, plugin, surface);
+		final reach: Null<StaticReflectionReach> = scope.reflectionReach();
 		final reflective: String = '"$typeName" may be reached at run time: a string naming it, a class value or a macro the scope builds';
 		if (index == null || reach == null)
 			out.push(reflective);

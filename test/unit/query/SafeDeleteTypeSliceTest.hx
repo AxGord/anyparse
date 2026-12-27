@@ -1,6 +1,7 @@
 package unit.query;
 
 import anyparse.query.CachingGrammarPlugin;
+import anyparse.query.SafeDeleteScope;
 import anyparse.query.SafeDeleteType;
 import unit.cli.CliFixture;
 
@@ -41,6 +42,32 @@ class SafeDeleteTypeSliceTest extends Test {
 			case other:
 				Assert.fail('expected RemoveDeclaration, got $other');
 		}
+	}
+
+	/** The file a dead sub-type is cut out of is laid out by the format options the caller hands over. */
+	@:pin('control')
+	@:killer('M-SAFE-DELETE-TYPE-OPTIONS')
+	public function testRemovalIsLaidOutByTheGivenOptions(): Void {
+		final result: SafeDeleteTypeResult = SafeDeleteType.safeDeleteType(
+			'pkg/Host.hx', 'Sub', true, scope([file('pkg/Host.hx', HOST)]), 'src', [], '{"indentation": {"character": "  "}}'
+		);
+		switch result {
+			case RemoveDeclaration(_, source, _):
+				Assert.isTrue(source.contains('\n  public function new'), source);
+			case other:
+				Assert.fail('expected RemoveDeclaration, got $other');
+		}
+	}
+
+	/** A conditional region the parser kept as raw text and that names the type refuses, by its own reason. */
+	@:pin('control')
+	@:killer('M-SAFE-DELETE-TYPE-OPAQUE')
+	public function testAnUnparsedRegionNamingTheTypeRefuses(): Void {
+		final user: String = 'package pkg;\n\nclass User {\n\tstatic function f(): Int {\n'
+			+ '\t\treturn 2 + 3 #if flash + Dead.x #else - Dead.x #end;\n\t}\n}\n';
+		assertRefused(
+			'unparsed conditional-compilation region', run('pkg/Dead.hx', 'Dead', [file('pkg/Dead.hx', DEAD), file('pkg/User.hx', user)])
+		);
 	}
 
 	/** What the cut leaves is the rest of the module and nothing of the removed type. */
@@ -189,7 +216,7 @@ class SafeDeleteTypeSliceTest extends Test {
 	@:killer('M-SAFE-DELETE-TYPE-COMPANION-NOTE')
 	public function testTestCompanionIsNamed(): Void {
 		final result: SafeDeleteTypeResult = SafeDeleteType.safeDeleteType(
-			'pkg/Dead.hx', 'Dead', true, [file('pkg/Dead.hx', DEAD)], plugin(), 'src', ['test/pkg/DeadTest.hx']
+			'pkg/Dead.hx', 'Dead', true, scope([file('pkg/Dead.hx', DEAD)]), 'src', ['test/pkg/DeadTest.hx']
 		);
 		assertNote('test/pkg/DeadTest.hx', result);
 	}
@@ -282,21 +309,21 @@ class SafeDeleteTypeSliceTest extends Test {
 	}
 
 	private static function run(srcFile: String, typeName: String, files: Array<{ file: String, source: String }>): SafeDeleteTypeResult {
-		return SafeDeleteType.safeDeleteType(srcFile, typeName, true, files, plugin(), 'src', []);
+		return SafeDeleteType.safeDeleteType(srcFile, typeName, true, scope(files), 'src', []);
 	}
 
 	private static function file(path: String, source: String): { file: String, source: String } {
 		return { file: path, source: source };
 	}
 
-	private static function plugin(): CachingGrammarPlugin {
-		return new CachingGrammarPlugin(new HaxeQueryPlugin());
+	private static function scope(files: Array<{ file: String, source: String }>): SafeDeleteScope {
+		return new SafeDeleteScope(files, new CachingGrammarPlugin(new HaxeQueryPlugin()));
 	}
 
 	private static function moduleReasons(
 		srcFile: String, typeName: String, files: Array<{ file: String, source: String }>
 	): Array<String> {
-		return SafeDeleteType.moduleExternalReasons(srcFile, typeName, files, plugin());
+		return SafeDeleteType.moduleExternalReasons(srcFile, typeName, scope(files));
 	}
 
 }

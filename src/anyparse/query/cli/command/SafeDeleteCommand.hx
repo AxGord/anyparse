@@ -150,7 +150,8 @@ import anyparse.query.ModuleMove.TestMirror;
 			case Right(declaration): declaration.mirrors;
 		};
 		final companions: Array<String> = ModuleMove.companionsOf(ConfigFinder.absolute(srcFile), mirrors, ConfigFinder.fileExists);
-		switch SafeDeleteType.safeDeleteType(srcFile, typeName, reformat, scopeFiles, plugin, scopeDir, companions, optsJson) {
+		final scope: SafeDeleteScope = new SafeDeleteScope(scopeFiles, plugin);
+		switch SafeDeleteType.safeDeleteType(srcFile, typeName, reformat, scope, scopeDir, companions, optsJson) {
 			case Refused(reasons):
 				for (r in reasons) CliIo.stderr('apq $op: $r\n');
 				CliIo.stderr('apq $op: refusing to delete "$typeName" — ${reasons.length} reason(s), nothing written\n');

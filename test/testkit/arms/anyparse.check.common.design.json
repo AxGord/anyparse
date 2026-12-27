@@ -1467,7 +1467,7 @@
 			"name": "M-PPST-NO-PROOF",
 			"type": "anyparse.check.common.design.PreferPrivateSecondaryType",
 			"method": "run",
-			"find": "SafeDeleteType.moduleExternalReasons(entry.file, declared.name, files, plugin).length > 0",
+			"find": "SafeDeleteType.moduleExternalReasons(entry.file, declared.name, proofs).length > 0",
 			"replace": "false",
 			"note": "the whole-scope proof is skipped, so an enum constructor another file spells bare no longer keeps its type public"
 		},

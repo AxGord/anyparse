@@ -397,9 +397,10 @@ import anyparse.runtime.Span;
 }
 
 /**
- * The Haxe plugin whose `constructs()` answers what `wrap` makes of the Haxe builder, and whose `refShape()` what `shape`
- * makes of the Haxe shape, every other method delegating — the way a fix is driven against a grammar that refuses a
- * construct, builds none, or leaves a seam unset, which the real Haxe plugin never does.
+ * The Haxe plugin whose `constructs()` answers what `wrap` makes of the Haxe builder, whose `refShape()` what `shape` makes
+ * of the Haxe shape, and whose string support is `fold` when one is given, every other method delegating — the way a rule is
+ * driven against a grammar that refuses a construct, builds none, leaves a seam unset or counts what it is asked, which the
+ * real Haxe plugin never does.
  */
 @:nullSafety(Strict)
 final class RefusingConstructsPlugin implements GrammarPlugin implements TypeInfoProvider implements SpanTypeInfoProvider {
@@ -407,10 +408,12 @@ final class RefusingConstructsPlugin implements GrammarPlugin implements TypeInf
 	private final _inner: HaxeQueryPlugin = new HaxeQueryPlugin();
 	private final _wrap: (Constructs) -> Null<Constructs>;
 	private final _shape: Null<(RefShape) -> RefShape>;
+	private final _fold: Null<StringFoldSupport>;
 
-	public function new(wrap: (Constructs) -> Null<Constructs>, ?shape: (RefShape) -> RefShape) {
+	public function new(wrap: (Constructs) -> Null<Constructs>, ?shape: (RefShape) -> RefShape, ?fold: StringFoldSupport) {
 		_wrap = wrap;
 		_shape = shape;
+		_fold = fold;
 	}
 
 	public function constructs(): Null<Constructs> {
@@ -493,7 +496,7 @@ final class RefusingConstructsPlugin implements GrammarPlugin implements TypeInf
 	}
 
 	public function stringFoldSupport(): Null<StringFoldSupport> {
-		return _inner.stringFoldSupport();
+		return _fold ?? _inner.stringFoldSupport();
 	}
 
 	public function maxComplexity(path: String): Null<Int> {

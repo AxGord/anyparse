@@ -7,6 +7,7 @@ import anyparse.check.Check.NoAutofix;
 import anyparse.check.scan.PublicReach;
 import anyparse.query.NamingPolicy.FrameworkContract;
 import anyparse.query.NamingPolicy.NamingSupport;
+import anyparse.query.SafeDeleteScope;
 import anyparse.query.SafeDeleteType;
 import anyparse.query.SymbolIndex;
 
@@ -74,6 +75,7 @@ final class UnusedType extends RuleBase implements DefaultOff implements ConfigA
 		final naming: Null<NamingSupport> = plugin.namingSupport();
 		final contracts: Array<FrameworkContract> = LintConfig.frameworksFor(_resolveConfig, files);
 		final build: BuildNamedTypes = BuildNamedTypes.read(files);
+		final proofs: SafeDeleteScope = new SafeDeleteScope(files, plugin);
 		return RunScan.collect(
 			files, plugin, (entry, tree, out) -> PublicReach.eachType(reach, entry.file, (scope, host, declared) -> {
 				if (PublicReach.typeOutOfReach(declared)) return;
@@ -81,9 +83,7 @@ final class UnusedType extends RuleBase implements DefaultOff implements ConfigA
 				if (!occursOnlyInOwnDeclaration(declared, entry.source, reach.tokens, reach.index, entry.file)) return;
 				if (PublicReach.chainOutOfReach(scope, host, declared, true)) return;
 				if (drivenWithoutReference(tree, declared.name, naming, contracts, scope)) return;
-				final verdict: SafeDeleteTypeResult = SafeDeleteType.safeDeleteType(
-					entry.file, declared.name, false, files, plugin, '.', []
-				);
+				final verdict: SafeDeleteTypeResult = SafeDeleteType.safeDeleteType(entry.file, declared.name, false, proofs, '.', []);
 				if (verdict.match(Refused(_))) return;
 				out.push({
 					file: entry.file,

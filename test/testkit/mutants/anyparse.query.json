@@ -298,6 +298,14 @@
 			"site": "GtEq:0",
 			"hash": "ecfef62d9a5544674b4310e160ba2cf0",
 			"reason": "Equivalent: the span taken over starts with an annotation or a modifier, or is empty, so no comment starts where it does."
+		},
+		{
+			"type": "anyparse.query.SafeDeleteType",
+			"member": "bareValueUses",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "baebbd9b95f790c6c6312ed11547dcbd",
+			"reason": "equivalent: the filter only skips a file whose text holds none of the names, and classifyOccurrences finds a name by its text, so such a file yields no hit either way"
 		}
 	]
 }

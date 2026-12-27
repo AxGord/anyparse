@@ -5,6 +5,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.naming.NamingCrossRename;
 import anyparse.check.common.unused.BuildNamedTypes;
 import anyparse.check.scan.PublicReach;
+import anyparse.query.SafeDeleteScope;
 import anyparse.query.SafeDeleteType;
 import anyparse.query.SymbolIndex;
 
@@ -58,6 +59,7 @@ import anyparse.query.SymbolIndex;
 		final build: BuildNamedTypes = BuildNamedTypes.read(files);
 		final runtimeNames: Bool = usesRuntimeNames(files, reach.wide);
 		final shape: RefShape = plugin.refShape();
+		final proofs: SafeDeleteScope = new SafeDeleteScope(files, plugin);
 		return RunScan.collect(files, plugin, (entry, tree, out) -> {
 			final module: Array<ReachRegion> = [{
 				file: entry.file,
@@ -70,7 +72,7 @@ import anyparse.query.SymbolIndex;
 				if (NamingCrossRename.unsafeTypeMeta(tree, entry.source, declared, plugin)) return;
 				if (!PublicReach.occursOnlyWithin(declared.name, reach.tokens, module, reach.index)) return;
 				if (PublicReach.chainOutOfReach(scope, host, declared, true)) return;
-				if (SafeDeleteType.moduleExternalReasons(entry.file, declared.name, files, plugin).length > 0) return;
+				if (SafeDeleteType.moduleExternalReasons(entry.file, declared.name, proofs).length > 0) return;
 				final decline: Null<String> = declineOf(declared, shape, runtimeNames);
 				out.push({
 					file: entry.file,
