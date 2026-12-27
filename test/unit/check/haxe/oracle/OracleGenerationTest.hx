@@ -1045,32 +1045,16 @@ using StringTools;
 
 	/**
 	 * A generation root where hxq cannot create its state (a read-only checkout) makes the configuration unavailable with
-	 * the reason, never a crash: with no record and no lock nothing can show the hxml current.
+	 * the reason, never a crash: with no record and no lock nothing can show the hxml current. A file stands where the state
+	 * directory would go, which stops its creation for every user, root included.
 	 */
 	@:pin('control')
 	@:killer('M-GENERATE-READ-ONLY-ROOT-THROWS')
-	public function testAReadOnlyRootIsUnavailableNotACrash(): Void {
+	public function testARootThatTakesNoStateIsUnavailableNotACrash(): Void {
 		#if nodejs
 		final dir: String = fixture();
-		js.node.Fs.chmodSync(dir, 365);
-		final writable: Bool = try {
-			File.saveContent('$dir/probe.txt', '');
-			true;
-		} catch (exception: haxe.Exception) {
-			false;
-		};
-		var ready: Array<OracleConfig> = [];
-		if (!writable)
-			CliFixture.always(
-				() -> js.node.Fs.chmodSync(dir, 493),
-				() -> ready = OracleGeneration.prepare([entry(dir, WRITE, ['$dir/input.txt'])]).oracles
-			);
-		js.node.Fs.chmodSync(dir, 493);
-		if (writable) {
-			CliFixture.removeDir(dir);
-			Assert.pass('a read-only directory is writable for this user — skipped');
-			return;
-		}
+		File.saveContent('$dir/.apq', '');
+		final ready: Array<OracleConfig> = OracleGeneration.prepare([entry(dir, WRITE, ['$dir/input.txt'])]).oracles;
 		Assert.isTrue(
 			(ready[0]?.unavailable ?? '').contains('cannot create its generation state under ${FileIdentity.realPath(dir)}/.apq'),
 			'the reason is given: ${ready[0]?.unavailable}'

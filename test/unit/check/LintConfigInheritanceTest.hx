@@ -204,16 +204,8 @@ import unit.cli.CliFixture;
 		//   apq: <path> could not be read — ignored, the rest of the chain still applies
 		final root: String = tree('{"resolutionLibs": ["utest"]}', '{"resolutionLibs": ["nested"]}');
 		Assert.same(['nested'], TestConfigs.discover('$root/nested/Probe.hx').resolutionLibs(), 'readable, the nested answer wins');
-		Sys.command('chmod', ['000', '$root/nested/apq.json']);
-		// Skipped rather than asserted when the chmod does not bite (a root-owned CI runner
-		// reads it anyway) — a probe that cannot create the condition must not claim it did.
-		if (readable('$root/nested/apq.json')) {
-			Assert.pass('chmod 000 did not make the file unreadable for this user');
-		} else {
-			final config: LintConfig = TestConfigs.discover('$root/nested/Probe.hx');
-			Assert.same(['utest'], config.resolutionLibs(), 'unreadable, the ancestor applies');
-		}
-		Sys.command('chmod', ['644', '$root/nested/apq.json']);
+		CliFixture.unopenable('$root/nested/apq.json');
+		Assert.same(['utest'], TestConfigs.discover('$root/nested/Probe.hx').resolutionLibs(), 'unreadable, the ancestor applies');
 		CliFixture.removeDir(root);
 		#else
 		Assert.pass('non-sys target');
@@ -283,19 +275,6 @@ import unit.cli.CliFixture;
 	}
 
 	#if (sys || nodejs)
-	/**
-	 * A two-level fixture: `rootConfig` at the top, `nestedConfig` in a `nested/`
-	 * subdirectory holding the probe file. Returns the top directory.
-	 */
-	private function readable(path: String): Bool {
-		return try {
-			File.getContent(path);
-			true;
-		} catch (exception: haxe.Exception) {
-			false;
-		};
-	}
-
 	private function tree(rootConfig: String, nestedConfig: String): String {
 		final root: String = CliFixture.writeDir('lintinherit', [{ name: 'apq.json', source: rootConfig }]);
 		FileSystem.createDirectory('$root/nested');

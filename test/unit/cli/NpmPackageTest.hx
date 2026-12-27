@@ -10,7 +10,6 @@ import devkit.Result;
 import devkit.TempDir;
 import haxe.io.Path;
 import js.Node;
-import js.node.Fs.Fs;
 import run.Run;
 import sys.FileSystem;
 import sys.io.File;
@@ -93,7 +92,7 @@ using StringTools;
 	/**
 	 * The package holds the generated files and what they read at run time — no shell launcher, no code cache, no source — and
 	 * the command npm makes of it runs the engine through its code cache: written by the first call beside the engine, or for
-	 * the user where the install directory takes no write, and read by the next.
+	 * the user where the cache cannot stand there, and read by the next.
 	 */
 	@:pin('guard')
 	public function testAnInstalledPackageRunsAndWarmsItsOwnCache(): Void {
@@ -127,11 +126,11 @@ using StringTools;
 				Assert.equals('apq-launch: code cache $expected ($bin/apq.js.v8cache)\n', run.err);
 			}
 
+			// a directory in the cache's place refuses the save for every user, root included
 			FileSystem.deleteFile('$bin/apq.js.v8cache');
-			Fs.chmodSync(bin, '555');
+			FileSystem.createDirectory('$bin/apq.js.v8cache');
 			final first: Result = call.run();
 			final second: Result = call.run();
-			Fs.chmodSync(bin, '755');
 			Assert.stringContains('code cache miss', first.err);
 			Assert.stringContains('code cache hit (${dir.file('user-cache')}/apq/', second.err);
 			Assert.equals(first.out, second.out);

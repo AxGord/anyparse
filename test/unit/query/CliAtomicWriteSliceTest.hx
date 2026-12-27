@@ -36,10 +36,9 @@ using StringTools;
  * mode, wrote THROUGH a symlink, and refused a read-only file for free, and a rename does none of
  * the three — so each is proved by MUTATION instead. Dropping the mode copy flips exactly the mode
  * pin; dropping the `fullPath` resolution flips exactly the symlink pin; removing the writability
- * probe flips the read-only pin AND both run-level pins, because `chmod 444` is the unwritable
- * condition all three are built on. Collapsing `writeFiles` to a loop of `writeFile` flips exactly
- * the change-set pin and leaves the run-level one green, which is what tells the batch staging
- * apart from the catch it rides on.
+ * probe flips the pins of a file that does not open for writing. Collapsing `writeFiles` to a loop
+ * of `writeFile` flips exactly the change-set pin and leaves the run-level one green, which is what
+ * tells the batch staging apart from the catch it rides on.
  */
 @:nullSafety(Strict) final class CliAtomicWriteSliceTest extends Test {
 
@@ -65,9 +64,9 @@ using StringTools;
 	public function testAnUnwritableFileNoLongerTakesTheRunDown(): Void {
 		#if (sys || nodejs)
 		final dir: String = fixtureTree();
-		if (skipWithoutWriteBarrier(dir, '$dir/B.hx')) return;
+		CliFixture.unwritable('$dir/B.hx');
 		Assert.notEquals(0, Cli.run(['lint', dir, '--rule', 'unused-local', '--fix', '--no-oracle']));
-		unlockAndRemove(dir);
+		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
 		#end
@@ -76,11 +75,11 @@ using StringTools;
 	/**
 	 * A change set is written whole, or not at all.
 	 *
-	 * The same three files twice. Locked, the run writes NONE of them; unlocked, it writes ALL three
+	 * The same three files twice. With one blocked, the run writes NONE of them; with none, it writes ALL three
 	 * — and the second half is what stops the first from being a statement about a tree nothing ever
 	 * touched. At base neither half is reached: the uncaught `EACCES` escapes `Cli.run` and the test
 	 * ERRORS before any assertion runs. The discriminating measurement is the MUTATION — collapse
-	 * `writeFiles` to a loop of `writeFile` and the locked run rewrites A, fails on B and never sees
+	 * `writeFiles` to a loop of `writeFile` and the blocked run rewrites A, fails on B and never sees
 	 * C, so `changedSince` answers 1 where this asserts 0, while the run-level pin beside it stays
 	 * green. That is what tells the batch staging apart from the central catch it rides on.
 	 *
@@ -90,17 +89,17 @@ using StringTools;
 	 */
 	public function testAChangeSetIsWrittenWholeOrNotAtAll(): Void {
 		#if (sys || nodejs)
-		final locked: String = fixtureTree();
-		if (skipWithoutWriteBarrier(locked, '$locked/B.hx')) return;
-		final before: Map<String, String> = snapshot(locked);
-		Assert.notEquals(0, Cli.run(['lint', locked, '--rule', 'unused-local', '--fix', '--no-oracle']));
+		final blocked: String = fixtureTree();
+		CliFixture.unwritable('$blocked/B.hx');
+		final before: Map<String, String> = snapshot(blocked);
+		Assert.notEquals(0, Cli.run(['lint', blocked, '--rule', 'unused-local', '--fix', '--no-oracle']));
 		Assert.equals(0, changedSince(before), 'one unwritable member leaves the whole set unwritten');
-		Assert.equals(0, stagedLeftovers(locked), 'and no staging temporary is left behind');
-		unlockAndRemove(locked);
+		Assert.equals(0, stagedLeftovers(blocked), 'and no staging temporary is left behind');
+		CliFixture.removeDir(blocked);
 		final open: String = fixtureTree();
 		final openBefore: Map<String, String> = snapshot(open);
 		Assert.equals(0, Cli.run(['lint', open, '--rule', 'unused-local', '--fix', '--no-oracle']));
-		Assert.equals(3, changedSince(openBefore), 'with nothing locked the identical run writes every one of them');
+		Assert.equals(3, changedSince(openBefore), 'with nothing blocked the identical run writes every one of them');
 		Assert.equals(0, stagedLeftovers(open), 'a successful write leaves no staging temporary either');
 		CliFixture.removeDir(open);
 		#else
@@ -123,7 +122,7 @@ using StringTools;
 	public function testAStagingFailureLeavesTheTargetUntouched(): Void {
 		#if (sys || nodejs)
 		final dir: String = CliFixture.writeDir('apq_stage_block', [{ name: 'D.hx', source: DRIFTED }]);
-		FileSystem.createDirectory('$dir/D.hx.apq-tmp');
+		CliFixture.unwritable('$dir/D.hx');
 		Assert.notEquals(0, Cli.run(['fmt', '$dir/D.hx', '--write']));
 		Assert.equals(DRIFTED, File.getContent('$dir/D.hx'), 'the target keeps every byte it had');
 		CliFixture.removeDir(dir);
@@ -169,7 +168,7 @@ using StringTools;
 	public function testAFailedChangeSetRemovesTheDirectoriesItCreated(): Void {
 		#if (sys || nodejs)
 		final dir: String = CliFixture.writeDir('apq_stage_mkdir_undo', [{ name: 'D.hx', source: DRIFTED }]);
-		FileSystem.createDirectory('$dir/D.hx.apq-tmp');
+		CliFixture.unwritable('$dir/D.hx');
 		final failed: Bool = try {
 			CliIo.writeFiles([
 				{ path: '$dir/n1/n2/A.hx', content: 'class A {}\n' },
@@ -251,7 +250,8 @@ using StringTools;
 	}
 
 	/**
-	 * `chmod 444` still stops a write, which a bare stage-and-rename would not have.
+	 * `chmod 444` still stops the write of every user it stops in place, which a bare stage-and-rename would not have; root
+	 * writes such a file in place, so root's run rewrites it.
 	 *
 	 * `rename(2)` needs write permission on the DIRECTORY, not on the file, so a naked
 	 * stage-and-rename silently replaces a read-only file that `File.saveContent` refuses — on node
@@ -263,20 +263,49 @@ using StringTools;
 	 * already caught its write, so the base run reports the same refusal for a different reason. Its
 	 * whole job is to stop the rename from taking that refusal away, and the only proof of that is
 	 * the MUTATION — with the append probe removed the run exits 0 and the locked file comes back
-	 * rewritten and 0644. That mutation flips the two run-level pins with it, because `chmod 444` is
-	 * the unwritable condition all three are built on; it is the class doc that carries the full
-	 * mutation table.
+	 * rewritten and 0644. The pin below holds the same probe where the user is root.
 	 */
 	public function testAReadOnlyFileIsStillRefused(): Void {
 		#if (sys || nodejs)
 		final dir: String = CliFixture.writeDir('apq_stage_ro', [{ name: 'D.hx', source: DRIFTED }]);
 		final target: String = '$dir/D.hx';
-		if (skipWithoutWriteBarrier(dir, target)) return;
-		Assert.notEquals(0, Cli.run(['fmt', target, '--write']));
-		Assert.equals(DRIFTED, File.getContent(target), 'the read-only file keeps every byte it had');
-		unlockAndRemove(dir);
+		Sys.command('chmod', ['444', target]);
+		final refused: Bool = try {
+			File.append(target, true).close();
+			false;
+		} catch (exception: haxe.Exception) {
+			true;
+		};
+		Assert.equals(refused, Cli.run(['fmt', target, '--write']) != 0, 'the run fails exactly where an in-place write does');
+		Assert.equals(refused, File.getContent(target) == DRIFTED, 'a refused file keeps every byte it had');
+		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A target the kernel does not open for writing is refused, though a rename would replace it. A socket is one for every
+	 * user, root included, where a read-only file stops everyone but root.
+	 */
+	@:pin('control')
+	@:killer('M-WRITE-UNOPENABLE-REPLACED')
+	public function testATargetNoUserCanOpenIsRefusedNotReplaced(): Void {
+		#if nodejs
+		final dir: String = CliFixture.writeDir('apq_stage_unopenable', [{ name: 'D.hx', source: DRIFTED }]);
+		final target: String = '$dir/D.hx';
+		CliFixture.unopenable(target);
+		final refused: Bool = try {
+			CliIo.writeFiles([{ path: target, content: 'class D {}\n' }]);
+			false;
+		} catch (exception: WriteFailure) {
+			true;
+		};
+		Assert.isTrue(refused, 'the write fails');
+		Assert.isTrue(js.node.Fs.lstatSync(target).isSocket(), 'and what stood there still does');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('needs nodejs');
 		#end
 	}
 
@@ -382,24 +411,6 @@ using StringTools;
 		return FileSystem.stat(path).mode & PERMISSION_BITS;
 	}
 
-	/**
-	 * Make `path` read-only, or tear the fixture down and pass — a run as root has no write
-	 * barrier to test against, which is the same guard the `fmt` count pins carry.
-	 */
-	private static function skipWithoutWriteBarrier(dir: String, path: String): Bool {
-		Sys.command('chmod', ['444', path]);
-		if (Sys.command('test', ['-w', path]) != 0) return false;
-		unlockAndRemove(dir);
-		Assert.pass('chmod 444 is not a write barrier here (running as root?) — skipped');
-		return true;
-	}
-
-	/** Unlock everything under `dir` so the recursive delete can remove it, then delete it. */
-	private static function unlockAndRemove(dir: String): Void {
-		if (FileSystem.exists(dir)) for (entry in FileSystem.readDirectory(dir)) Sys.command('chmod', ['644', '$dir/$entry']);
-		CliFixture.removeDir(dir);
-	}
-
 	/** Every `.hx` under `dir`, by path. */
 	private static function snapshot(dir: String): Map<String, String> {
 		return [ for (entry in FileSystem.readDirectory(dir)) if (entry.endsWith('.hx')) '$dir/$entry' => File.getContent('$dir/$entry') ];
@@ -412,9 +423,9 @@ using StringTools;
 		return changed;
 	}
 
-	/** Staging temporaries still sitting in `dir` — every write path is supposed to remove its own. */
+	/** Staging temporaries still in `dir`, the directories `CliFixture.unwritable` made apart — every write path removes its own. */
 	private static function stagedLeftovers(dir: String): Int {
-		return FileSystem.readDirectory(dir).count(entry -> entry.endsWith('.apq-tmp'));
+		return FileSystem.readDirectory(dir).count(entry -> entry.endsWith('.apq-tmp') && !FileSystem.isDirectory('$dir/$entry'));
 	}
 	#end
 

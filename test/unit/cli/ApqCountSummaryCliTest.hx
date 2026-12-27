@@ -123,11 +123,9 @@ import unit.CheckFixture;
 	public function testUnwritableFileIsAFailureAndTheRunStillReports(): Void {
 		#if (sys || nodejs)
 		final dir: String = fixtureDir('apq_count_write_ro', 2, 0, 0);
-		final locked: Array<String> = ['$dir/D1.hx'];
-		if (!lockedOrSkipped(dir, locked)) return;
+		CliFixture.unwritable('$dir/D1.hx');
 		final before: Map<String, String> = snapshot(dir);
 		final run: FmtRunResult = FmtCommand.fmtRun([dir, '--write'], new RunLedger());
-		unlock(locked);
 		Assert.notEquals(0, run.exit);
 		Assert.equals('apq fmt: rewrote 1 of 2 file(s), 1 could not be written\n', run.summary);
 		Assert.equals(1, changedSince(dir, before), 'the file that could not be written is not a rewrite');
@@ -153,11 +151,9 @@ import unit.CheckFixture;
 	public function testAWhollyUnwritableTreeSaysSoInsteadOfReadingAsInert(): Void {
 		#if (sys || nodejs)
 		final dir: String = fixtureDir('apq_count_write_allro', 2, 0, 0);
-		final locked: Array<String> = ['$dir/D0.hx', '$dir/D1.hx'];
-		if (!lockedOrSkipped(dir, locked)) return;
+		for (name in ['D0', 'D1']) CliFixture.unwritable('$dir/$name.hx');
 		final before: Map<String, String> = snapshot(dir);
 		final run: FmtRunResult = FmtCommand.fmtRun([dir, '--write'], new RunLedger());
-		unlock(locked);
 		Assert.notEquals(0, run.exit, 'a run that could write nothing did not leave the tree canonical');
 		Assert.equals('apq fmt: rewrote 0 of 2 file(s), 2 could not be written\n', run.summary);
 		Assert.equals(0, changedSince(dir, before), 'nothing was written, which is the whole point');
@@ -175,11 +171,9 @@ import unit.CheckFixture;
 	public function testAParseFailureAndAnUnwritableFileAreCountedApart(): Void {
 		#if (sys || nodejs)
 		final dir: String = fixtureDir('apq_count_write_mixed', 2, 0, 1);
-		final locked: Array<String> = ['$dir/D1.hx'];
-		if (!lockedOrSkipped(dir, locked)) return;
+		CliFixture.unwritable('$dir/D1.hx');
 		final before: Map<String, String> = snapshot(dir);
 		final run: FmtRunResult = FmtCommand.fmtRun([dir, '--write'], new RunLedger());
-		unlock(locked);
 		Assert.notEquals(0, run.exit);
 		Assert.equals('apq fmt: rewrote 1 of 3 file(s), 1 failed, 1 could not be written\n', run.summary);
 		Assert.equals(1, changedSince(dir, before), 'only the writable drifted file moved');
@@ -241,31 +235,6 @@ import unit.CheckFixture;
 		for (i in 0...canonical) files.push({ name: 'C$i.hx', source: CANONICAL });
 		for (i in 0...unparseable) files.push({ name: 'U$i.hx', source: UNPARSEABLE });
 		return CliFixture.writeDir(prefix, files);
-	}
-
-	/**
-	 * `chmod 444` every path, or clean up and skip. Root ignores the mode bits, and a fixture
-	 * that quietly asserted the WRITABLE outcome there would pass for the one reason these
-	 * three exist to rule out.
-	 */
-	private static function lockedOrSkipped(dir: String, paths: Array<String>): Bool {
-		for (path in paths) Sys.command('chmod', ['444', path]);
-		for (path in paths) if (Sys.command('test', ['-w', path]) == 0) {
-			unlock(paths);
-			CliFixture.removeDir(dir);
-			Assert.pass('chmod 444 is not a write barrier here (running as root?) — skipped');
-			return false;
-		}
-		return true;
-	}
-
-	/**
-	 * The restore half, extracted WITH the lock rather than left hand-written at each call
-	 * site: three tests lock a fixture and every one of them must put the mode bits back
-	 * before `changedSince` reads the file and `removeDir` unlinks it.
-	 */
-	private static function unlock(paths: Array<String>): Void {
-		for (path in paths) Sys.command('chmod', ['644', path]);
 	}
 
 	/** Every `.hx` directly under `dir`, by name — the ground truth a count line is checked against. */

@@ -202,7 +202,7 @@ private typedef Run = { final status: Null<Int>; final stdout: String; final std
 
 	/**
 	 * A warm run that cannot run, or cannot save its cache, still exits 0 — a build never fails on its cache — and says it
-	 * did not warm rather than that it did.
+	 * did not warm rather than that it did. A directory stands in the cache's place, so the save fails for every user.
 	 */
 	@:pin('guard')
 	public function testAWarmRunThatCannotRunStillExitsZero(): Void {
@@ -210,12 +210,10 @@ private typedef Run = { final status: Null<Int>; final stdout: String; final std
 			final missing: Run = node([launcher, CodeCacheLauncher.WARM, dir.file('missing.js')]);
 			Assert.equals(0, missing.status);
 			Assert.isTrue(missing.stdout.contains('not warmed'), missing.stdout);
-			final locked: String = dir.file('locked');
-			FileSystem.createDirectory(locked);
-			File.saveContent('$locked/apq.js', '// engine\n');
-			Fs.chmodSync(locked, '555');
-			final unsaved: Run = node([launcher, CodeCacheLauncher.WARM, '$locked/apq.js']);
-			Fs.chmodSync(locked, '755');
+			final binary: String = dir.file('apq.js');
+			File.saveContent(binary, '// engine\n');
+			FileSystem.createDirectory(CodeCacheLauncher.cachePath(binary));
+			final unsaved: Run = node([launcher, CodeCacheLauncher.WARM, binary]);
 			Assert.equals(0, unsaved.status);
 			Assert.isTrue(unsaved.stdout.contains('not warmed'), unsaved.stdout);
 		});

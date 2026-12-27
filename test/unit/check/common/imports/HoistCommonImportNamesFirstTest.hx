@@ -29,11 +29,8 @@ import unit.cli.CliFixture;
 		CliFixture.always(CliFixture.removeDir.bind(root), () -> {
 			final files: Array<{ file: String, source: String }> = TREE.map(entry -> { file: '$root/${entry.name}', source: entry.source });
 			final readable: Int = CheckFixture.violationsIn(new HoistCommonImport(), files).length;
-			final locked: String = '$root/src/aqq/FourQq.hx';
-			Sys.command('chmod', ['000', locked]);
-			final refused: Int = CheckFixture.violationsIn(new HoistCommonImport(), files).length;
-			Sys.command('chmod', ['644', locked]);
-			out = '$readable:$refused';
+			CliFixture.unopenable('$root/src/aqq/FourQq.hx');
+			out = '$readable:${CheckFixture.violationsIn(new HoistCommonImport(), files).length}';
 		});
 		Assert.equals('3:3', out);
 		#else

@@ -9,6 +9,7 @@ import devkit.Result;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 import unit.dev.WorkflowRoutes.WorkflowState;
 
 /**
@@ -84,11 +85,16 @@ try {
 		withRoute((route, tree, run) -> {
 			final logs: String = '$tree-logs';
 			final decisions: String = '$logs/decisions.md';
-			Command.of(['chmod', '555', logs]).check();
-			final refused: Result = run('1');
-			Command.of(['chmod', '755', logs]).check();
-			utest.Assert.equals('codex_setup_failed', WorkflowRoutes.nextOf(route, refused.status ?? -1));
-			utest.Assert.stringContains('decisions.md was not created', refused.err);
+			// a stand-in for the program that makes the private file refuses every user, root included
+			final shims: String = '$tree-shims';
+			FileSystem.createDirectory(shims);
+			File.saveContent('$shims/mktemp', '#!/bin/sh\necho "mktemp: refused" >&2\nexit 1\n');
+			Command.of(['chmod', '+x', '$shims/mktemp']).check();
+			CliFixture.withEnv('PATH', '$shims:${Sys.getEnv('PATH')}', () -> {
+				final refused: Result = run('1');
+				utest.Assert.equals('codex_setup_failed', WorkflowRoutes.nextOf(route, refused.status ?? -1));
+				utest.Assert.stringContains('decisions.md was not created: mktemp: refused', refused.err);
+			});
 			final retried: Result = run('1');
 			utest.Assert.equals('review_spawn', WorkflowRoutes.nextOf(route, retried.status ?? -1));
 			utest.Assert.same([Path.withoutDirectory(decisions)], FileSystem.readDirectory(logs));

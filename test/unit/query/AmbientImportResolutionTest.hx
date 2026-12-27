@@ -241,29 +241,16 @@ import unit.cli.CliFixture;
 			{ name: 'src/lib/import.hx', source: 'import a.T;\n' },
 			{ name: 'src/lib/Plain.hx', source: 'package lib;\n\nclass Plain {}\n' }
 		]);
-		CliFixture.always(() -> {
-			js.node.Fs.chmodSync('$root/src/lib/import.hx', 384);
-			CliFixture.removeDir(root);
-		}, () -> {
-			js.node.Fs.chmodSync('$root/src/lib/import.hx', 0);
-			final readable: Bool = try {
-				sys.io.File.getContent('$root/src/lib/import.hx');
-				true;
-			} catch (_: haxe.Exception) {
-				false;
-			};
-			if (readable) {
-				Assert.pass('this runner reads a mode-0 file — nothing to withhold');
-			} else {
-				final index: SymbolIndex = indexOfTree(root, ['src/lib/Plain.hx']);
-				Assert.isFalse(
-					boundedAt(index, '$root/src/lib/Plain.hx', 'Plain'),
-					'a source that EXISTS and could not be read leaves the chain short, so the reader is not pinnable'
-				);
-			}
+		CliFixture.always(CliFixture.removeDir.bind(root), () -> {
+			CliFixture.unopenable('$root/src/lib/import.hx');
+			final index: SymbolIndex = indexOfTree(root, ['src/lib/Plain.hx']);
+			Assert.isFalse(
+				boundedAt(index, '$root/src/lib/Plain.hx', 'Plain'),
+				'a source that EXISTS and could not be read leaves the chain short, so the reader is not pinnable'
+			);
 		});
 		#else
-		Assert.pass('node-only: the mode change has no portable spelling');
+		Assert.pass('node-only: the socket no user can open needs node');
 		#end
 	}
 

@@ -247,4 +247,31 @@ typedef CliRun = { final code: Int; final out: String; }
 		always(() -> Sys.putEnv(name, declared ?? ''), body);
 	}
 
+	/**
+	 * Puts at `path`, in place of a file standing there, a file that exists and that no user can open: a unix socket, whose
+	 * open the kernel refuses whatever its mode bits say. A mode of 0 would stop everyone but root. POSIX hosts only.
+	 */
+	public static function unopenable(path: String): Void {
+		#if nodejs
+		// a socket's path has a small limit, so it is bound by a name relative to its directory, then moved: the close unlinks
+		// the name it bound
+		final bound: String = '.sock';
+		final caller: String = Sys.getCwd();
+		Sys.setCwd(Path.directory(path));
+		always(() -> Sys.setCwd(caller), () -> {
+			final server: js.node.net.Server = js.node.Net.createServer();
+			server.listen(bound);
+			FileSystem.rename(bound, Path.withoutDirectory(path));
+			server.close();
+		});
+		#else
+		throw new Exception('a socket needs node');
+		#end
+	}
+
+	/** Makes every apq write of `path` fail for any user, root included, by a directory where the write stages its text. */
+	public static function unwritable(path: String): Void {
+		FileSystem.createDirectory('$path.apq-tmp');
+	}
+
 }

@@ -107,6 +107,14 @@
 			"note": "a change set that is not written keeps the directories it created"
 		},
 		{
+			"name": "M-WRITE-UNOPENABLE-REPLACED",
+			"type": "anyparse.query.cli.CliIo",
+			"method": "stageWrite",
+			"find": "\t\t\t\tFile.append(target, true).close();\n",
+			"replace": "",
+			"note": "a target that does not open for writing is staged and renamed over, so a file the in-place write refuses is replaced"
+		},
+		{
 			"name": "M-PICK-PLUGIN-FOR-IGNORES-PATH",
 			"type": "anyparse.query.cli.CliArgs",
 			"method": "pickPluginFor",

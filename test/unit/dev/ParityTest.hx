@@ -155,9 +155,10 @@ using StringTools;
 			final status: Array<String> = Command.of(['git', '-C', dir, 'status', '--porcelain']).text().rtrim().split('\n');
 			status.sort(Compare.compareString);
 			Assert.same([' D b.hx', ' D gone.hx', ' M a.hx', '?? new.hx'], status);
+			// 2020-01-01T00:00:00Z in seconds: git versions differ in the zone of an ISO date in UTC, never here
 			Assert.equals(
-				'probe|probe@example.invalid|2020-01-01T00:00:00Z|2020-01-01T00:00:00Z',
-				Command.of(['git', '-C', dir, 'log', '-1', '--format=%an|%ae|%aI|%cI']).text().rtrim()
+				'probe|probe@example.invalid|1577836800|1577836800',
+				Command.of(['git', '-C', dir, 'log', '-1', '--format=%an|%ae|%at|%ct']).text().rtrim()
 			);
 			Assert.isFalse(FileSystem.exists(Path.join([Parity.fixture(work.file('plain'), ['a.hx' => 'x']), '.git'])));
 		});

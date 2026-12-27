@@ -26,9 +26,8 @@ import unit.cli.CliFixture;
 		var out: String = '';
 		CliFixture.always(CliFixture.removeDir.bind(root), () -> {
 			final locked: String = '$root/src/gnn/Bnn.hx';
-			Sys.command('chmod', ['000', locked]);
+			CliFixture.unopenable(locked);
 			final names: Null<AmbientImportGovernedFiles> = new HaxeQueryPlugin().ambientImportGovernedFiles('$root/src/gnn/import.hx');
-			Sys.command('chmod', ['644', locked]);
 			out = names == null ? 'NONE' : '${names.bounded}:${names.files.contains(locked)}';
 		});
 		Assert.equals('true:true', out);
