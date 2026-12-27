@@ -6496,7 +6496,7 @@
 			"name": "M-REACH-STALE-LOG-KEPT",
 			"type": "dev.MutationReach",
 			"method": "recordIn",
-			"find": "if (FileSystem.exists(log)) FileSystem.deleteFile(log);",
+			"find": "for (stale in [logOf(out), timesOf(out)]) if (FileSystem.exists(stale)) FileSystem.deleteFile(stale);",
 			"replace": "",
 			"note": "the log of an earlier red recording stays beside the map of a green one"
 		},
@@ -8731,6 +8731,154 @@
 			"find": "FileSystem.rename(truth, snapshot);",
 			"replace": "if (refusal != null) FileSystem.rename(truth, snapshot);",
 			"note": "a green whole lint leaves the carried report in place, so the next land is compared with findings the tree no longer holds"
+		},
+		{
+			"name": "M-SLOT-FIRST-RED-RUNS-ON",
+			"type": "dev.MutationSlot",
+			"method": "stoppedRun",
+			"find": "log).env(ShardFilter.FAIL_FAST_VAR, '1')",
+			"replace": "log)",
+			"note": "a generated mutant's killer-first run goes on past its first red fixture, through the costliest ones"
+		},
+		{
+			"name": "M-SLOT-CLASS-TIMES-UNREAD",
+			"type": "dev.MutationSlot",
+			"method": "stoppedRun",
+			"find": "ShardPlan.parseWeights(readOr(Path.join([ctx.workroot, CLASS_TIMES])))",
+			"replace": "[]",
+			"note": "the slot orders a run without what its classes took, so a costly class runs before the cheap red one"
+		},
+		{
+			"name": "M-SLOT-PRIOR-KILLER-UNREAD",
+			"type": "dev.MutationSlot",
+			"method": "stoppedRun",
+			"find": "readOr(firstOf(ctx.workroot, row.name))",
+			"replace": "''",
+			"note": "the fixture an earlier run of the mutant ended at is not put first"
+		},
+		{
+			"name": "M-SLOT-STOPS-ON-KNOWN-RED",
+			"type": "dev.MutationSlot",
+			"method": "stoppedRun",
+			"find": "if (last.contains(cls)) return null;",
+			"replace": "if (last.contains(cls)) return run;",
+			"note": "a run ends at a class that is known not to be green without the mutant"
+		},
+		{
+			"name": "M-SLOT-NAMED-TRACK-STOPS",
+			"type": "dev.MutationSlot",
+			"method": "track",
+			"find": "mutant != null && row.expected == ''",
+			"replace": "mutant != null",
+			"note": "a track that has to prove a named fixture ends at its first red one"
+		},
+		{
+			"name": "M-SLOT-RED-WITHOUT-UNASKED",
+			"type": "dev.MutationSlot",
+			"method": "verdictWithout",
+			"force": "'SURVIVED'",
+			"note": "a fixture red without the mutant ends the run as a kill"
+		},
+		{
+			"name": "M-SLOT-RED-WITHOUT-ON-PATCHED-TREE",
+			"type": "dev.MutationSlot",
+			"method": "verdictWithout",
+			"find": "apply -R -- ",
+			"replace": "apply -R --check -- ",
+			"note": "the run without the mutant reads the patched sources, so a test that reads them as text answers for the mutant"
+		},
+		{
+			"name": "M-KILLER-ORDER-NO-COST",
+			"type": "dev.KillerOrder",
+			"method": "costOf",
+			"force": "0",
+			"note": "classes run in the order the track names them, costly ones first"
+		},
+		{
+			"name": "M-KILLER-ORDER-CLASS-TOTAL",
+			"type": "dev.KillerOrder",
+			"method": "costOf",
+			"find": "weight.ms / weight.tests * tests",
+			"replace": "weight.ms",
+			"note": "a wide class whose reached tests are cheap is placed by everything it holds"
+		},
+		{
+			"name": "M-KILLER-ORDER-UNKNOWN-FIRST",
+			"type": "dev.KillerOrder",
+			"method": "costOf",
+			"find": "Math.POSITIVE_INFINITY",
+			"replace": "0",
+			"note": "a class nobody timed runs before the ones known to be cheap"
+		},
+		{
+			"name": "M-KILLER-ORDER-PRIOR-UNPLACED",
+			"type": "dev.KillerOrder",
+			"method": "of",
+			"find": "cls == leading",
+			"replace": "false",
+			"note": "the class of the fixture that killed the mutant before waits for its cost"
+		},
+		{
+			"name": "M-KILLER-ORDER-RED-NOT-LAST",
+			"type": "dev.KillerOrder",
+			"method": "of",
+			"find": "facts.last.contains(cls)",
+			"replace": "false",
+			"note": "a class red without the mutant keeps ending runs it cannot answer"
+		},
+		{
+			"name": "M-KILLER-ORDER-THROUGH-WHOLE",
+			"type": "dev.KillerOrder",
+			"method": "through",
+			"force": "ordered",
+			"note": "the run without the mutant takes every fixture, the costly ones that never started included"
+		},
+		{
+			"name": "M-RUNNER-FAIL-FAST-UNORDERED",
+			"type": "dev.ShardFilter",
+			"method": "rank",
+			"force": "0",
+			"note": "a run that ends at its first red takes its classes in the registry's order, whatever its filter asks first"
+		},
+		{
+			"name": "M-CHECK-PRIOR-KILLER-DROPPED",
+			"type": "dev.MutationCheck",
+			"method": "check",
+			"find": "MutationResume.priorKiller(path)",
+			"replace": "null",
+			"note": "no slot learns which fixture killed the mutant in the gate before"
+		},
+		{
+			"name": "M-RESUME-PRIOR-KILLER-OLDEST",
+			"type": "dev.MutationResume",
+			"method": "priorKiller",
+			"find": "Compare.desc",
+			"replace": "Compare.asc",
+			"note": "the killer comes from the oldest tree in the store"
+		},
+		{
+			"name": "M-RESUME-PRIOR-KILLER-OF-SURVIVOR",
+			"type": "dev.MutationResume",
+			"method": "priorKiller",
+			"find": "record?.verdict == MutationAuto.KILLED",
+			"replace": "true",
+			"note": "a fixture recorded beside a verdict that is no kill is taken for the killer"
+		},
+		{
+			"name": "M-AUTO-CLASS-TIMES-DROPPED",
+			"type": "dev.MutationAuto",
+			"method": "check",
+			"find": "MutationReach.recordedTimes(job.repo, job.tip)",
+			"replace": "''",
+			"note": "the slots never get what the recording says each class took"
+		},
+		{
+			"name": "M-REACH-CLASS-TIMES-UNKEPT",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "job.timings = timesOf(out);",
+			"replace": "",
+			"note": "a recording keeps no class times beside its map"
 		}
 	]
 }

@@ -1,5 +1,6 @@
 package dev;
 
+using Lambda;
 using StringTools;
 
 /** One `APQ_TEST` token: the class substring it selects, and which slice of that class's tests it runs. */
@@ -31,6 +32,9 @@ typedef ShardToken = {
  * runs exactly the tests that can answer them (`tools/mutation-check.sh --killer-first`).
  */
 @:nullSafety(Strict) final class ShardFilter {
+
+	/** The variable that ends a run at its first test that does not pass, its classes taken in the order of the tokens (`rank`). */
+	public static final FAIL_FAST_VAR: String = 'APQ_TEST_FAIL_FAST';
 
 	/** Separates a token's class substring from its slice. */
 	private static final SLICE_MARK: String = '#';
@@ -104,6 +108,15 @@ typedef ShardToken = {
 	/** The token running only the fixture with this fully qualified identity. */
 	public static function exactTest(fixture: String): String {
 		return '$EXACT_TEST_MARK$fixture';
+	}
+
+	/**
+	 * The place of the class `className`, whose test methods are `names`, in a run that takes its classes in the order of `tokens`:
+	 * the index of the first token that selects any of its tests. The order of the tests inside a class is the runner's own whatever
+	 * the tokens say.
+	 */
+	public static function rank(className: String, names: Array<String>, tokens: Array<ShardToken>): Int {
+		return tokens.findIndex(token -> selected(className, names, [token])?.length != 0);
 	}
 
 	/** `text` as a non-negative decimal integer, or null. */

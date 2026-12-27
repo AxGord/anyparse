@@ -31,7 +31,7 @@
 			"name": "M-RUNNER-FAIL-FAST-INHERITED",
 			"type": "RunTests",
 			"method": "stopAtFirstFailure",
-			"find": "Sys.putEnv('APQ_TEST_FAIL_FAST', '');",
+			"find": "Sys.putEnv(ShardFilter.FAIL_FAST_VAR, '');",
 			"replace": "",
 			"note": "a runner a test starts inherits the switch and stops early too"
 		},
@@ -42,6 +42,14 @@
 			"find": "Sys.putEnv(MachineMemory.VAR, '0');",
 			"replace": "",
 			"note": "the suite reads the memory of its host or its caller's declaration, so tests that declare none go red on a small Linux machine"
+		},
+		{
+			"name": "M-RUNNER-ORDERED-WITHOUT-FAIL-FAST",
+			"type": "RunTests",
+			"method": "registerCases",
+			"find": "failFast ? ShardFilter.rank(className, all, filters) : 0",
+			"replace": "ShardFilter.rank(className, all, filters)",
+			"note": "every filtered run, a shard among them, takes its classes in the order of its filter"
 		}
 	]
 }

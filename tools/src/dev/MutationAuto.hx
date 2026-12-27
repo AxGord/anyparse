@@ -412,6 +412,7 @@ private typedef AutoJob = {
 			verdictPath: verdictPath,
 			verdictProgress: job.resumeOptions?.progress,
 			verdictResult: job.resumeOptions?.result,
+			classTimes: MutationReach.recordedTimes(job.repo, job.tip),
 			base: job.tip
 		}, job.slotExecutable);
 		job.phases.push({ name: 'runs', seconds: Sys.time() - checking, threads: checked.slots });

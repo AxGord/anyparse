@@ -184,7 +184,8 @@ using StringTools;
 	}
 
 	@:pin('control')
-	@:killer('M-AUTO-COMPOSED-SLOT', 'M-AUTO-COMPOSED-STATUS', 'M-AUTO-COMPOSED-BUILD-REFUSAL', 'M-CHECK-SLOT-EXECUTABLE')
+	@:killer('M-AUTO-COMPOSED-SLOT', 'M-AUTO-COMPOSED-STATUS', 'M-AUTO-COMPOSED-BUILD-REFUSAL', 'M-CHECK-SLOT-EXECUTABLE',
+		'M-AUTO-CLASS-TIMES-DROPPED')
 	public function testTheComposedRunReportsTheSlotVerdictAndReturnsItsStatus(): Void {
 		TempDir.with(dir -> {
 			final source: String = CliFixture.repoRoot();
@@ -225,8 +226,16 @@ using StringTools;
 				assertComposed(repo, range, slot, 1, '0 killed (0 hung), 1 survived');
 
 				final failed: String = dir.file('failed-slot.js');
-				File.saveContent(failed, 'process.exitCode = 1;\n');
+				File.saveContent(
+					failed,
+					'require("fs").copyFileSync(process.argv.pop() + "/${MutationSlot.CLASS_TIMES}", __dirname + "/seen");\n'
+					+ 'process.exitCode = 1;\n'
+				);
+				final timed: String = MutationReach.treeOf(repo, 'HEAD') ?? throw new Exception('missing fixture tree');
+				File.saveContent(MutationReach.timesOf(MutationReach.defaultOut(repo, timed)), '7\t1\tautoexample.ScoreTest\n');
 				assertComposed(repo, range, failed, 1, 'RUN-FAIL');
+				Assert.equals('7\t1\tautoexample.ScoreTest', File.getContent(dir.file('seen'))
+					.trim(), 'the slots get what each class took');
 				File.saveContent(Path.join([repo, 'test-js-common.hxml']), '-main MissingFixture\n');
 				LiveGitTree.commit(repo, 'break the fixture build');
 				final broken: String = fixtureRange(repo, base);

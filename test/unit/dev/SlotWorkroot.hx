@@ -5,6 +5,7 @@ import dev.MutationSlot;
 import devkit.Cmd.cmd;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 /** The workroot a `MutationSlot` test runs a track in: slot 1's git tree and the files a parent writes for its slots. */
 final class SlotWorkroot {
@@ -39,6 +40,27 @@ final class SlotWorkroot {
 			expected: '',
 			killers: ''
 		}], '${js.Node.process.pid}');
+	}
+
+	/**
+	 * Run slot 1 of `root` with a `haxe` that answers every build with a copy of the script `runner`.
+	 */
+	public static function runWithNarrowCompiler(dir: TempDir, root: String, runner: String): Void {
+		final bin: String = dir.file('bin');
+		FileSystem.createDirectory(bin);
+		File.saveContent(
+			'$bin/haxe', "#!/bin/sh\nwhile [ \"$#\" -gt 1 ] && [ \"$1\" != -js ]; do shift; done\ncp \"$APQ_TEST_NARROW_RUNNER\" \"$2\"\n"
+		);
+		cmd('chmod +x $bin/haxe').check();
+		final path: String = Sys.getEnv('PATH') ?? '';
+		final values: Map<String, Null<String>> = [
+			'PATH' => '$bin:$path',
+			'APQ_MUTATION_NO_NARROW' => null,
+			'APQ_TEST_NARROW_RUNNER' => runner
+		];
+		final saved: Map<String, Null<String>> = [ for (name in values.keys()) name => Sys.getEnv(name) ];
+		for (name => value in values) Sys.putEnv(name, value);
+		CliFixture.always(() -> for (name => value in saved) Sys.putEnv(name, value), () -> Assert.equals(0, MutationSlot.run(1, root)));
 	}
 
 }

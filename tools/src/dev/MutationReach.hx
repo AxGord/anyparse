@@ -335,6 +335,17 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 		return '${Path.withoutExtension(out)}.suite.log';
 	}
 
+	/** Where a recording leaves what each class it ran took (`ShardPlan.parseWeights`): beside the map `out`. */
+	public static function timesOf(out: String): String {
+		return '${Path.withoutExtension(out)}.class-times';
+	}
+
+	/** What each class took in the recording kept for the tree of `tip`, as text; empty when none was kept. */
+	public static function recordedTimes(repo: String, tip: String): String {
+		final content: Null<String> = treeOf(repo, tip);
+		return content == null ? '' : readOr(timesOf(defaultOut(repo, content)));
+	}
+
 	/** Add to `reach` the methods of `file` named in `names` (every method when null), or why each cannot be switched. */
 	private static function planFile(
 		reach: ReachPlan, file: String, names: Null<Array<String>>, source: Null<String>, built: Array<String>
@@ -446,10 +457,9 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 		writePlan(plan, tree, dir, Path.join([workroot, 'original']));
 		FileSystem.createDirectory(reachDir);
 		final switched: Int = plan.targets.length;
-		// what an earlier red run left beside the map says nothing about this one
-		final log: String = logOf(out);
-		if (FileSystem.exists(log)) FileSystem.deleteFile(log);
-		final suite: ReachSuite = switched == 0 ? unrun('no method to switch') : suiteOf(repo, tree, base, dir, reachDir, log);
+		// what an earlier run left beside the map says nothing about this one
+		for (stale in [logOf(out), timesOf(out)]) if (FileSystem.exists(stale)) FileSystem.deleteFile(stale);
+		final suite: ReachSuite = switched == 0 ? unrun('no method to switch') : suiteOf(repo, tree, base, dir, reachDir, out);
 		final rows: Array<String> = [
 			for (file in FileSystem.readDirectory(reachDir)) for (line in File.getContent(Path.join([reachDir, file])).split('\n')) line
 		];
@@ -505,9 +515,10 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 
 	/**
 	 * Build the plan in `dir` composed into `tree`, a fresh checkout, and run the classes a change since `base` can reach
-	 * against it, their rows in `reachDir`; a red run leaves its transcript in `log`. Throws when the build fails.
+	 * against it, their rows in `reachDir` and what each class took in `timesOf(out)`; a red run leaves its transcript in
+	 * `logOf(out)`. Throws when the build fails.
 	 */
-	private static function suiteOf(repo: String, tree: String, base: String, dir: String, reachDir: String, log: String): ReachSuite {
+	private static function suiteOf(repo: String, tree: String, base: String, dir: String, reachDir: String, out: String): ReachSuite {
 		// asked before the build writes its switches into the tree, where they would read as part of the change
 		final only: Null<Array<String>> = classesOf(SuiteImpact.ofTree(tree, base));
 		if (MutationSchemaBuild.buildIn(dir, tree) != 'ready') throw new Exception('the composed build failed: see $dir');
@@ -529,11 +540,14 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 		final count: Int = shards();
 		var finished: Bool = false;
 		var red: Array<String> = [];
-		final status: Int = Shard.run(reachJob(tree, reachDir, count, only, transcript, names -> red = names, whole -> finished = whole));
+		final job: ShardJob = reachJob(tree, reachDir, count, only, transcript, names -> red = names, whole -> finished = whole);
+		job.timings = timesOf(out);
+		FileSystem.createDirectory(Path.directory(out));
+		final status: Int = Shard.run(job);
+		final log: String = logOf(out);
 		if (status != 0) {
 			final said: Array<String> = transcript.concat(red.map(name -> 'red: $name'));
 			if (!engine.ok) said.push('the engine did not build:\n$engineLog');
-			FileSystem.createDirectory(Path.directory(log));
 			File.saveContent(log, said.join('\n') + '\n');
 		}
 		final verdict: String = status == 0 ? 'passed' : 'FAILED (${red.length == 0 ? '' : '${Shard.failingLine(red)}; '}see $log)';

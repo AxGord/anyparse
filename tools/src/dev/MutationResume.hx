@@ -1,6 +1,7 @@
 package dev;
 
 import anyparse.grammar.json.JsonFormat;
+import anyparse.util.Compare;
 import dev.MutantOperators.Mutant;
 import dev.MutationCheck.TrackRow;
 import dev.MutationCheck.TrackVerdict;
@@ -169,6 +170,22 @@ typedef ResumeTracks = {
 	/** The automatic command can leave no result if it failed before it could report. */
 	public static function readResult(path: String): Null<ResumeResult> {
 		return FileSystem.exists(path) ? ResumeResultParser.parse(File.getContent(path)) : null;
+	}
+
+	/**
+	 * The fixture that killed the mutant whose verdict goes to `path` in the store's newest other tree, or null: the store keeps a
+	 * directory per tree a gate tested, and a mutant whose cut, filter and killers did not change has the same file name in each.
+	 */
+	public static function priorKiller(path: String): Null<String> {
+		final own: String = Path.directory(path);
+		final root: String = Path.directory(own);
+		final found: Array<String> = [ for (scope in FileSystem.readDirectory(root)) {
+			final file: String = Path.join([root, scope, Path.withoutDirectory(path)]);
+			if (scope != Path.withoutDirectory(own) && FileSystem.exists(file)) file;
+		} ];
+		found.sort(Compare.desc((file: String) -> FileSystem.stat(file).mtime.getTime()));
+		final record: Null<TrackVerdict> = found.length == 0 ? null : read(found[0]);
+		return record?.verdict == MutationAuto.KILLED ? (record?.failedFixtures ?? [])[0] : null;
 	}
 
 	private static function reusable(verdict: String): Bool {

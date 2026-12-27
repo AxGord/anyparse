@@ -7,6 +7,7 @@ import anyparse.util.Compare;
 import dev.BuildFailure;
 import dev.MutationCheck.TrackRow;
 import dev.MutationVerdict;
+import dev.ShardPlan.ClassWeight;
 import dev.TestTranscript;
 import devkit.Cmd.cmd;
 import devkit.Command;
@@ -109,6 +110,9 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/** The environment variable a suite run's runner rewrites with each test it starts (`RunTests`): the run's sign of life. */
 	public static final TEST_PROGRESS_VAR: String = 'APQ_TEST_PROGRESS';
 
+	/** The workroot's file of what each class of the suite took, as `ShardPlan.parseWeights` reads it. */
+	public static final CLASS_TIMES: String = 'class-times';
+
 	/** Seconds a warm build may take before its server counts as hung, unless `APQ_MUTATION_BUILD_TIMEOUT` says otherwise. */
 	private static inline final BUILD_TIMEOUT_S: Int = 300;
 
@@ -147,6 +151,11 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	private static final NO_NARROW: String = 'APQ_MUTATION_NO_NARROW';
 
 	private static final TEST_JS: String = 'test.js';
+
+	/**
+	 * The workroot's file of the classes a run without a mutant did not see green, one a line, which every slot reads.
+	 */
+	private static final NOT_GREEN: String = 'not-green';
 
 	/**
 	 * Whether a track may try a narrow build: only under killer-first, never in a build-only run — `--check-apply` asks
@@ -414,6 +423,11 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		return ['${buildTimeoutMs()}', '${suiteTimeoutMs()}', '${stallMs()}'];
 	}
 
+	/** The workroot's file naming the fixture an earlier run of track `name`'s mutant ended at. */
+	public static function firstOf(workroot: String, name: String): String {
+		return Path.join([workroot, '$name.first']);
+	}
+
 	/** One track in this slot, its verdict left in the workroot. */
 	private static function track(ctx: SlotContext, row: TrackRow): Void {
 		final workroot: String = ctx.workroot;
@@ -451,7 +465,9 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		}
 		final log: String = Path.join([workroot, '$name.log']);
 		final testJs: String = Path.join([mutant != null ? ctx.schema ?? own : own, TEST_JS]);
-		final ran: SuiteRun = runTests(ctx, row, suiteCommand(ctx, testJs, mutant), log);
+		// one red fixture is all a generated mutant needs, and only the composed build can run its fixtures without it
+		final stops: Bool = mutant != null && row.expected == '';
+		final ran: SuiteRun = runTests(ctx, row, suiteCommand(ctx, testJs, mutant), log, stops);
 		TrackTiming.save(workroot, name, {
 			kind: kind,
 			reset: reset,
@@ -567,14 +583,17 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	/**
 	 * The tests of `row`, their transcript at `log`, classified. Under killer-first the pinned tests run alone first, and
 	 * their reading is the verdict whenever it matched an expectation (`matchedAny`) or the run hung (`hungOf`); otherwise the
-	 * filtered run answers — dealt into slices run at once when the filter is a plain class list, whose union it is.
+	 * filtered run answers — dealt into slices run at once when the filter is a plain class list, whose union it is. A track
+	 * that `stops` ends its killer-first run at its first red fixture (`stoppedRun`).
 	 */
-	private static function runTests(ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, log: String): SuiteRun {
+	private static function runTests(
+		ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, log: String, stops: Bool
+	): SuiteRun {
 		if (ctx.killerFirst && row.killers != '') {
 			final killers: String = '$log.killers';
 			signOfLife(row.name, 'running killers');
-			final run: Result = suite(killerTokens(row.killers), killers).run();
-			saveSuiteLog(killers, run);
+			final run: Result = (stops ? stoppedRun(ctx, row, suite, killers) : null)
+				?? savedRun(suite(killerTokens(row.killers), killers), killers);
 			final reading: Null<Classified> = hungOf(row.expected, run, killers) ?? classifyOrNull(row.expected, [killers]);
 			if (reading != null && (reading.verdict == HUNG || matchedAny(reading, row.expected))) {
 				moveSuiteLog(killers, log);
@@ -616,7 +635,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 				.env(PATH, path)
 				.env(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(shimmed ? shim : null))
 				.env('APQ_TEST', filter == 'ALL' ? '' : filter)
-				.env('APQ_MUTANT', mutant ?? '')
+				.env(MutationSchema.ACTIVE_VAR, mutant ?? '')
+				.env(ShardFilter.FAIL_FAST_VAR, '')
 				.env(MutationFixtureFile.ENV, MutationFixtureFile.destination(log))
 				.timeout(suiteTimeoutMs()),
 			log
@@ -663,26 +683,13 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			return false;
 		final reading: Null<Classified> = classifyOrNull(row.expected, ['$log.narrow']);
 		if (reading == null || !matchedAny(reading, row.expected)) return false;
-		// one base run per class set and run: the set's verdict is a file of the workroot, which every slot reads
-		final key: String = Md5.encode(classes.join(','));
-		final baseVerdict: String = Path.join([workroot, 'narrow-base-$key.verdict']);
-		if (!FileSystem.exists(baseVerdict)) {
-			if (!cmd('git -C ${ctx.wt} apply -R -- ${row.patch}').run().ok) return false;
-			final baseLog: String = Path.join([workroot, 'narrow-base-$key.log']);
-			final base: Null<Classified> = narrowRun(
-				ctx, row.name, classes, Path.join([workroot, 'narrow-base-$key']), 'ALL', baseLog, clock
-			)
-				? classifyOrNull('', [baseLog]) : null;
-			File.saveContent(baseVerdict, base?.verdict ?? RUN_FAIL);
-			final reapplied: Result = cmd('git -C ${ctx.wt} apply -- ${row.patch}').run();
-			if (!reapplied.ok) {
-				writeVerdict(
-					workroot, row.name, 'PATCH-FAIL', 'not re-applied after the narrow base: ${oneLine(reapplied.err + reapplied.failure)}'
-				);
-				return true;
-			}
-		}
-		if (!takesNarrowKill(reading, row.expected, File.getContent(baseVerdict))) return false;
+		// one base run per class set and run
+		final baseDir: String = Path.join([workroot, 'narrow-base-${Md5.encode(classes.join(','))}']);
+		final base: String = verdictWithout(
+			ctx, row, '$baseDir.verdict',
+			() -> narrowRun(ctx, row.name, classes, baseDir, 'ALL', '$baseDir.log', clock) ? classifyOrNull('', ['$baseDir.log']) : null
+		);
+		if (!takesNarrowKill(reading, row.expected, base)) return false;
 		moveSuiteLog('$log.narrow', log);
 		TrackTiming.save(workroot, row.name, {
 			kind: TrackTiming.NARROW,
@@ -766,6 +773,72 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		FileSystem.rename(from, to);
 		FileSystem.rename('$from.stderr', '$to.stderr');
 		MutationFixtureFile.move(from, to);
+	}
+
+	/**
+	 * The killer-first run of the generated mutant `row` in the order of `KillerOrder`, ended at its first red fixture: its
+	 * result, the transcript at `log`. A red one ends the run only when every fixture up to its class is green in that order
+	 * without the mutant and its patch, so neither a fixture red by itself in a slot nor one the order alone turns red is taken for
+	 * a kill; a class not seen green so goes last, for every later track too, and the run is repeated. Null when only the whole
+	 * run can answer: the red class is one of those, or the run does not name its red fixture.
+	 */
+	private static function stoppedRun(ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, log: String): Null<Result> {
+		final times: Map<String, ClassWeight> = ShardPlan.parseWeights(readOr(Path.join([ctx.workroot, CLASS_TIMES])));
+		final first: String = readOr(firstOf(ctx.workroot, row.name));
+		final notGreen: String = Path.join([ctx.workroot, NOT_GREEN]);
+		while (true) {
+			final last: Array<String> = readOr(notGreen).split('\n');
+			final ordered: Array<String> = KillerOrder.of(row.killers, { times: times, first: first, last: last });
+			final run: Result = savedRun(suite(killerTokens(ordered.join(',')), log).env(ShardFilter.FAIL_FAST_VAR, '1'), log);
+			if (classifyOrNull(row.expected, [log])?.verdict != MutationAuto.KILLED) return run;
+			final red: Null<String> = MutationResume.failuresOf(log)[0];
+			if (red == null) return null;
+			final cls: String = KillerOrder.classOf(red);
+			if (last.contains(cls)) return null;
+			final tokens: String = killerTokens(KillerOrder.through(ordered, red).join(','));
+			final without: String = verdictWithout(ctx, row, Path.join([ctx.workroot, 'without-${Md5.encode(tokens)}']), () -> {
+				final base: String = '$log.without';
+				final green: Result = savedRun(
+					suite(tokens, base).env(MutationSchema.ACTIVE_VAR, '').env(ShardFilter.FAIL_FAST_VAR, '1'), base
+				);
+				hungOf('', green, base) ?? classifyOrNull('', [base]);
+			});
+			if (without == MutationAuto.SURVIVED) return run;
+			js.node.Fs.appendFileSync(notGreen, '$cls\n');
+		}
+	}
+
+	/** `suite` run, its output kept at `log`. */
+	private static function savedRun(suite: Command, log: String): Result {
+		final run: Result = suite.run();
+		saveSuiteLog(log, run);
+		return run;
+	}
+
+	/** The text of `file`, trimmed; empty when there is none. */
+	private static function readOr(file: String): String {
+		return FileSystem.exists(file) ? File.getContent(file).trim() : '';
+	}
+
+	/**
+	 * The verdict of `run`, made in the slot's tree with `row`'s patch taken off and the patch put back after. It is kept as the
+	 * workroot's file `kept`, which every slot reads: one run answers for every track that asks the same, or one a slot where
+	 * several ask at once. `RUN_FAIL`, nothing kept, when the patch does not come off. Throws when it does not go back on: the tree
+	 * is no longer the track's.
+	 */
+	private static function verdictWithout(ctx: SlotContext, row: TrackRow, kept: String, run: () -> Null<Classified>): String {
+		if (!FileSystem.exists(kept)) {
+			if (!cmd('git -C ${ctx.wt} apply -R -- ${row.patch}').run().ok) return RUN_FAIL;
+			signOfLife(row.name, 'running without its cut');
+			final verdict: String = run()?.verdict ?? RUN_FAIL;
+			final reapplied: Result = cmd('git -C ${ctx.wt} apply -- ${row.patch}').run();
+			if (!reapplied.ok) throw new Exception('its patch was not re-applied: ${reapplied.err + reapplied.failure}');
+			// renamed into place: another slot never reads half an answer
+			final staged: String = '$kept.${ctx.slot}';
+			File.saveContent(staged, verdict);
+			FileSystem.rename(staged, kept);
+		}
+		return File.getContent(kept);
 	}
 
 }

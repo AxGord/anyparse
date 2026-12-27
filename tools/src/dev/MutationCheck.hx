@@ -46,6 +46,9 @@ typedef CheckJob = {
 	/** The automatic command's structured result for the gate. */
 	var ?verdictResult: String;
 
+	/** What each test class took when it last ran, as `ShardPlan.parseWeights` reads it: the order of a run that may stop early. */
+	var ?classTimes: String;
+
 	/** The commit every slot worktree is made from. */
 	var base: String;
 
@@ -199,7 +202,11 @@ enum ManifestParse {
 		Sys.println('workroot: $workroot');
 		final slots: Array<Int> = [];
 		final outcome: CheckOutcome = try {
-			for (name => path in resumed.destinations) File.saveContent(MutationResume.bindingOf(workroot, name), path);
+			for (name => path in resumed.destinations) {
+				File.saveContent(MutationResume.bindingOf(workroot, name), path);
+				final killer: Null<String> = MutationResume.priorKiller(path);
+				if (killer != null) File.saveContent(MutationSlot.firstOf(workroot, name), killer);
+			}
 			final progress: String = job.verdictProgress ?? '';
 			if (progress != '') File.saveContent(Path.join([workroot, MutationSlot.VERDICT_PROGRESS]), progress);
 			execute(
@@ -346,6 +353,7 @@ enum ManifestParse {
 		File.saveContent(Path.join([workroot, MutationSlot.ROWS]), rows.map(row -> '${MutationSlot.encodeRow(row)}\n').join(''));
 		File.saveContent(Path.join([workroot, MutationSlot.OWNER]), '${js.Node.process.pid}\n');
 		if (job.killerFirst) File.saveContent(Path.join([workroot, MutationSlot.KILLER_FIRST]), '');
+		File.saveContent(Path.join([workroot, MutationSlot.CLASS_TIMES]), job.classTimes ?? '');
 		if (job.buildOnly) File.saveContent(Path.join([workroot, MutationSlot.BUILD_ONLY]), '');
 		final schema: Null<String> = job.schema;
 		if (schema != null) File.saveContent(Path.join([workroot, MutationSlot.SCHEMA]), '$schema\n');

@@ -92,6 +92,23 @@ using StringTools;
 		});
 	}
 
+	/**
+	 * A recording leaves what each class it ran took beside the map of
+	 * its tree, and one that ran nothing leaves none of an earlier one.
+	 */
+	@:pin('control')
+	@:killer('M-REACH-CLASS-TIMES-UNKEPT', 'M-REACH-STALE-LOG-KEPT')
+	public function testARecordingKeepsWhatEachClassTook(): Void {
+		withRepo((repo, base, _) -> {
+			change(repo, 'src/p/Probe.hx', module('Probe', 2));
+			Assert.equals('', MutationReach.recordedTimes(repo, 'HEAD'));
+			Assert.equals(0, MutationReach.run(repo, 'HEAD', base, null, false));
+			Assert.same({ ms: 12, tests: 2 }, ShardPlan.parseWeights(MutationReach.recordedTimes(repo, 'HEAD'))['p.ProbeFixtureTest']);
+			Assert.equals(0, MutationReach.run(repo, 'HEAD', 'HEAD', null, false));
+			Assert.equals('', MutationReach.recordedTimes(repo, 'HEAD'));
+		});
+	}
+
 	/** Run `body` over a repository with one reached member, its base commit and a map path, the run's variables put back after. */
 	private static function withRepo(body: (repo: String, base: String, out: String) -> Void): Void {
 		TempDir.with(dir -> {
@@ -149,6 +166,9 @@ using StringTools;
 				'        final recorder = testkit.ReachRecorder.install();',
 				'        if (recorder != null) recorder.follow(runner);',
 				'        runner.onComplete.add(_ -> Sys.println("tests executed: " + runner.length));',
+				'        final timing = Sys.getEnv("APQ_TEST_TIMING") ?? "";',
+				'        if (timing != "" && asked.contains("p.ProbeFixtureTest"))',
+				'            runner.onComplete.add(_ -> sys.io.File.saveContent(timing, "12\\t2\\tp.ProbeFixtureTest\\n"));',
 				'        utest.ui.Report.create(runner);',
 				'        runner.run();',
 				'    }',

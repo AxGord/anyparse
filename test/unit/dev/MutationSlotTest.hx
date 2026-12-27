@@ -462,22 +462,8 @@ using StringTools;
 	@:killer('M-SLOT-NARROW-EVIDENCE')
 	public function testAcceptedNarrowKillKeepsReplayableEvidence(): Void {
 		TempDir.with(dir -> {
-			final root: String = dir.file('work');
-			SlotWorkroot.oneTrack(root, 'F');
-			final slot: String = MutationSlot.slotDir(root, 1);
 			final fixture: String = 'unit.sample.SampleTest.testOne';
-			FileSystem.createDirectory('$slot/test/unit/sample');
-			File.saveContent('$slot/test/unit/sample/SampleTest.hx', 'package unit.sample;\nclass SampleTest {}\n');
-			cmd('git -C $slot add test').check();
-			cmd('git -C $slot -c user.name=t -c user.email=t@t commit -q -m fixture').check();
-			SlotWorkroot.slotFiles(root, [{
-				name: 'F',
-				patch: '$root/F.patch',
-				filter: 'ALL',
-				expected: fixture,
-				killers: fixture
-			}], '${js.Node.process.pid}');
-			File.saveContent('$root/${MutationSlot.KILLER_FIRST}', '');
+			final root: String = narrowRoot(dir, fixture);
 			final evidence: String = '    line: 42, narrow failure';
 			final record: String = dir.file('fixture-report');
 			MutationFixtureFile.save(record, fixtureReport(1, [{ name: fixture, diagnostics: [evidence] }]));
@@ -492,7 +478,7 @@ using StringTools;
 				'if (!mutated) process.stdout.write(fs.readFileSync(source + "/green.log"));',
 				'process.exitCode = mutated ? 1 : 0;'
 			].join('\n'));
-			runWithNarrowCompiler(dir, root, runner);
+			SlotWorkroot.runWithNarrowCompiler(dir, root, runner);
 			final log: String = '$root/F.log';
 			final detail: String = '1 tests failed / 1 assertions: $fixture';
 			final cost: Null<TrackCost> = TrackTiming.read(root, 'F');
@@ -639,6 +625,25 @@ using StringTools;
 		});
 	}
 
+	/** A narrow build red without the patch as well proves nothing of the cut, so the full build answers for the track. */
+	public function testANarrowKillOverARedBaseGoesToTheFullBuild(): Void {
+		TempDir.with(dir -> {
+			final fixture: String = 'unit.sample.SampleTest.testOne';
+			final root: String = narrowRoot(dir, fixture);
+			MutationFixtureFile.save(dir.file('fixture-report'), fixtureReport(1, [{ name: fixture, diagnostics: ['    line: 42, red'] }]));
+			final runner: String = dir.file('runner.js');
+			File.saveContent(runner, [
+				'const fs = require("node:fs");',
+				'const source = require("node:path").dirname(process.env.APQ_TEST_NARROW_RUNNER);',
+				'fs.copyFileSync(source + "/fixture-report", process.env.APQ_MUTATION_FIXTURE_REPORT);',
+				'process.exitCode = 1;'
+			].join('\n'));
+			SlotWorkroot.runWithNarrowCompiler(dir, root, runner);
+			Assert.equals('KILLED', MutationSlot.readVerdict(root, 'F')[0]);
+			Assert.equals(TrackTiming.COLD, TrackTiming.read(root, 'F')?.kind);
+		});
+	}
+
 	private static function runFixtureSlot(
 		dir: TempDir, filter: String, expected: String, killers: String, reports: Map<String, String>,
 		?fixtures: Map<String, MutationFixtureReport>, ?stderr: String, ?stale: MutationFixtureReport, ?corruptFixture: String
@@ -782,30 +787,6 @@ using StringTools;
 		return result;
 	}
 
-	private static function runWithNarrowCompiler(dir: TempDir, root: String, runner: String): Void {
-		final bin: String = dir.file('bin');
-		FileSystem.createDirectory(bin);
-		File.saveContent(
-			'$bin/haxe', "#!/bin/sh\nwhile [ \"$#\" -gt 1 ] && [ \"$1\" != -js ]; do shift; done\ncp \"$APQ_TEST_NARROW_RUNNER\" \"$2\"\n"
-		);
-		cmd('chmod +x $bin/haxe').check();
-		final path: String = Sys.getEnv('PATH') ?? '';
-		final values: Map<String, Null<String>> = [
-			'PATH' => '$bin:$path',
-			'APQ_MUTATION_NO_NARROW' => null,
-			'APQ_TEST_NARROW_RUNNER' => runner
-		];
-		final saved: Map<String, Null<String>> = [ for (name in values.keys()) name => Sys.getEnv(name) ];
-		for (name => value in values) Sys.putEnv(name, value);
-		try {
-			Assert.equals(0, MutationSlot.run(1, root));
-		} catch (exception: Exception) {
-			for (name => value in saved) Sys.putEnv(name, value);
-			throw exception;
-		}
-		for (name => value in saved) Sys.putEnv(name, value);
-	}
-
 	/** Whether this platform has a time(1) that reports a process tree's cpu: elsewhere a track has no reading rather than a zero. */
 	private static function meterReads(): Bool {
 		return Sys.systemName() == 'Mac' && FileSystem.exists(Branches.TIME);
@@ -818,6 +799,29 @@ using StringTools;
 		File.saveContent('$schema/candidates', 'F\n');
 		File.saveContent('$schema/state', 'ready\n');
 		File.saveContent('$schema/map', 'F 1\n');
+	}
+
+	/**
+	 * The workroot of the one track `F` that expects `fixture` red under killer-first, its class a file of the slot's tree, so the
+	 * track is tried in a narrow build first.
+	 */
+	private static function narrowRoot(dir: TempDir, fixture: String): String {
+		final root: String = dir.file('work');
+		SlotWorkroot.oneTrack(root, 'F');
+		final slot: String = MutationSlot.slotDir(root, 1);
+		FileSystem.createDirectory('$slot/test/unit/sample');
+		File.saveContent('$slot/test/unit/sample/SampleTest.hx', 'package unit.sample;\nclass SampleTest {}\n');
+		cmd('git -C $slot add test').check();
+		cmd('git -C $slot -c user.name=t -c user.email=t@t commit -q -m fixture').check();
+		SlotWorkroot.slotFiles(root, [{
+			name: 'F',
+			patch: '$root/F.patch',
+			filter: 'ALL',
+			expected: fixture,
+			killers: fixture
+		}], '${js.Node.process.pid}');
+		File.saveContent('$root/${MutationSlot.KILLER_FIRST}', '');
+		return root;
 	}
 
 }

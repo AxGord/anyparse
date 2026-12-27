@@ -309,6 +309,70 @@ import unit.cli.CliFixture;
 		});
 	}
 
+	/** The store keeps a directory per tested tree: a track with no verdict for this one starts with the killer the newest other names. */
+	@:pin('control')
+	@:killer('M-CHECK-PRIOR-KILLER-DROPPED', 'M-RESUME-PRIOR-KILLER-OLDEST', 'M-RESUME-PRIOR-KILLER-OF-SURVIVOR')
+	public function testTheCheckHandsItsSlotTheFixtureThatKilledTheMutantBefore(): Void {
+		TempDir.with(dir -> {
+			final store: String = dir.file('store');
+			for (tree in ['now', 'older', 'newer']) FileSystem.createDirectory('$store/$tree');
+			final record: (String, String, String, Float) -> Void = (tree, verdict, fixture, at) -> {
+				final path: String = '$store/$tree/key.json';
+				final log: String = dir.file('$tree.log');
+				dev.MutationFixtureFile.save(dev.MutationFixtureFile.destination(log), {
+					runs: [{
+						executed: 1,
+						assertions: 1,
+						successes: 0,
+						failures: 1,
+						errors: 0,
+						warnings: 0,
+						ok: false,
+						noTests: false,
+						fixtures: [{ name: fixture, diagnostics: [] }]
+					}]
+				});
+				File.saveContent(MutationResume.bindingOf(dir.path, tree), path);
+				MutationResume.publish(dir.path, tree, log, { verdict: verdict, detail: '' });
+				js.node.Fs.utimesSync(path, Date.fromTime(at), Date.fromTime(at));
+			};
+			record('older', MutationAuto.KILLED, 'p.OldTest.testA', 1000000);
+			record('newer', MutationAuto.KILLED, 'p.NewTest.testA', 2000000);
+			final path: String = '$store/now/key.json';
+			Assert.equals('p.NewTest.testA', MutationResume.priorKiller(path));
+			final slot: String = dir.file('slot.js');
+			File.saveContent(slot, [
+				'const fs = require("fs"), root = process.argv[process.argv.length - 1];',
+				'fs.copyFileSync(root + "/track.first", __dirname + "/first");',
+				'fs.writeFileSync(root + "/track.verdict", "KILLED\\nrecorded\\n");'
+			].join('\n'));
+			File.saveContent(dir.file('track.patch'), '');
+			File.saveContent(dir.file('manifest'), 'track | track.patch | ALL | reach:p.NewTest.testA\n');
+			final previous: Null<String> = Sys.getEnv('APQ_MUTATION_NO_FIXTURE_CACHE');
+			CliFixture.always(() -> Sys.putEnv('APQ_MUTATION_NO_FIXTURE_CACHE', previous), () -> {
+				Sys.putEnv('APQ_MUTATION_NO_FIXTURE_CACHE', '1');
+				Assert.equals(
+					0,
+					dev.MutationCheck.check({
+						repo: LiveGitTree.make(dir),
+						manifest: dir.file('manifest'),
+						jobs: '1',
+						keep: false,
+						buildOnly: false,
+						killerFirst: true,
+						schema: null,
+						verdictPath: _ -> path,
+						base: 'HEAD'
+					}, slot)
+						.status
+				);
+			});
+			Assert.equals('p.NewTest.testA', File.getContent(dir.file('first')));
+			record('newer', MutationAuto.SURVIVED, 'p.NewTest.testA', 2000000);
+			Assert.isNull(MutationResume.priorKiller(path), 'a mutant the last run left standing has no killer');
+		});
+	}
+
 	private static function twoTracks(repo: String, base: String): String {
 		final range: String = MutationAutoTest.fixtureRange(repo, base);
 		final tip: String = range.split('..')[1];

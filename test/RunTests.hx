@@ -52,36 +52,7 @@ class RunTests {
 		Sys.putEnv(MachineMemory.VAR, '0');
 		final runner: Runner = new Runner();
 
-		// Optional test-class filter for a fast dev inner-loop: APQ_TEST is a
-		// comma-separated list of substrings; only test classes whose fully
-		// qualified name contains one of them are run. Unset / empty → run
-		// every case (the full suite, e.g. before a commit). Substring match,
-		// so `APQ_TEST=RemoveParam` runs RemoveParamSliceTest and `APQ_TEST=Apq`
-		// runs all `Apq*` tests; comma-separated to run a slice + its siblings.
-		// A token `<class>#<i>/<k>` runs one slice of a class's tests (`ShardFilter`):
-		// `dev shard` deals a class heavier than a shard as several. A token
-		// `test:<text>` runs the tests whose `<class>.<method>` contains `<text>`
-		// (`dev mutation-check --killer-first`).
-		final filterEnv: Null<String> = Sys.getEnv('APQ_TEST');
-		final filters: Array<ShardToken> = filterEnv == null
-			? []
-			: [ for (f in filterEnv.split(',')) if (f.trim() != '') ShardFilter.parse(f.trim()) ];
-		function addCase(testCase: utest.Test): Void {
-			if (filters.length == 0) {
-				runner.addCase(testCase);
-				return;
-			}
-			final className: String = Type.getClassName(Type.getClass(testCase));
-			final names: Null<Array<String>> = ShardFilter.selected(className, testNames(testCase), filters);
-			if (names == null)
-				runner.addCase(testCase)
-			else if (names.length > 0)
-				runner.addCase(
-					testCase, 'setup', 'teardown', 'test',
-					new EReg('^${EReg.escape(className)}\\.(${names.map(EReg.escape).join('|')})$', '')
-				);
-		}
-		TestRegistry.addAll(addCase);
+		registerCases(runner);
 		// Quiet by DEFAULT. utest's own default is `ShowSuccessResultsWithNoErrors`,
 		// which prints one line per passing method: on this suite that is thousands of
 		// lines against the six-line summary every gate actually reads. For a delegated
@@ -257,9 +228,9 @@ class RunTests {
 	 * handler ends the process. The variable is cleared for this process's children: a runner a test starts runs whole.
 	 */
 	private static function stopAtFirstFailure(runner: Runner): Void {
-		final asked: Null<String> = Sys.getEnv('APQ_TEST_FAIL_FAST');
+		final asked: Null<String> = Sys.getEnv(ShardFilter.FAIL_FAST_VAR);
 		if (asked == null || asked == '') return;
-		Sys.putEnv('APQ_TEST_FAIL_FAST', '');
+		Sys.putEnv(ShardFilter.FAIL_FAST_VAR, '');
 		runner.onProgress.add(progress -> for (assertation in progress.result.assertations)
 			switch assertation {
 				case Success(_), Ignore(_):
@@ -267,6 +238,45 @@ class RunTests {
 					runner.onComplete.dispatch(runner);
 					return;
 			});
+	}
+
+	/**
+	 * Register the cases of the suite with `runner`. `APQ_TEST` is a comma-separated filter for a fast inner loop: a token is a
+	 * substring of a test class's fully qualified name, `<class>#<i>/<k>` one slice of a class's tests (`dev shard` deals a class
+	 * heavier than a shard as several), and `test:<text>` the tests whose `<class>.<method>` contains `<text>` (`dev
+	 * mutation-check --killer-first`); unset or empty, every case runs. A run that ends at its first red takes its classes in the
+	 * order the filter names them, so the caller says which answer first; the tests of a class keep their order.
+	 */
+	private static function registerCases(runner: Runner): Void {
+		final filterEnv: Null<String> = Sys.getEnv('APQ_TEST');
+		final filters: Array<ShardToken> = filterEnv == null
+			? []
+			: [ for (f in filterEnv.split(',')) if (f.trim() != '') ShardFilter.parse(f.trim()) ];
+		if (filters.length == 0) {
+			TestRegistry.addAll(testCase -> runner.addCase(testCase));
+			return;
+		}
+		final failFast: Bool = (Sys.getEnv(ShardFilter.FAIL_FAST_VAR) ?? '') != '';
+		final cases: Array<{ rank: Int, add: () -> Void }> = [];
+		TestRegistry.addAll(testCase -> {
+			final className: String = Type.getClassName(Type.getClass(testCase));
+			final all: Array<String> = testNames(testCase);
+			final names: Null<Array<String>> = ShardFilter.selected(className, all, filters);
+			if (names != null && names.length == 0) return;
+			cases.push({
+				rank: failFast ? ShardFilter.rank(className, all, filters) : 0,
+				add: names == null
+					? () -> runner.addCase(testCase)
+					: () ->
+						runner.addCase(
+							testCase, 'setup', 'teardown', 'test',
+							new EReg('^${EReg.escape(className)}\\.(${names.map(EReg.escape).join('|')})$', '')
+						)
+			});
+		});
+		// stable: a class keeps the registry's place among those of its rank
+		cases.sort((a, b) -> a.rank - b.rank);
+		for (entry in cases) entry.add();
 	}
 
 }
