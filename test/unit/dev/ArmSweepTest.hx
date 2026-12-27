@@ -8,6 +8,7 @@ import devkit.Summary.Outcome;
 import haxe.Exception;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 /**
  * `dev arm-sweep`: which landings a sweep follows, the land step that starts one and never fails the land, the record that
@@ -165,6 +166,16 @@ import sys.io.File;
 			'--cache',
 			'/cache'
 		], argv.slice(argv.indexOf('--') + 5));
+	}
+
+	/** Without a `ps` to ask, a pid that is gone is no sweep, while one that runs is taken as the sweep. */
+	@:pin('control')
+	@:killer('M-SWEEP-GONE-PID-RUNS-WITHOUT-PS')
+	public function testWithoutPsAGoneProcessIsNoSweep(): Void {
+		CliFixture.withEnv('PATH', '/nonexistent', () -> {
+			Assert.isFalse(ArmSweep.runs(GONE_PID, 'abc12345'));
+			Assert.isTrue(ArmSweep.runs(js.Node.process.pid, 'abc12345'));
+		});
 	}
 
 	private static function seam(started: Array<String>): SweepStart {

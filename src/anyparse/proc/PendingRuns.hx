@@ -5,7 +5,6 @@ import anyparse.proc.ProcessSpawn;
 import haxe.Exception;
 
 using Lambda;
-using StringTools;
 
 #if nodejs
 import haxe.io.Path;
@@ -139,7 +138,7 @@ import haxe.io.Path;
 	public function running(): Bool {
 		#if nodejs
 		final pid: Null<Int> = _pid;
-		return _answer == null && pid != null && !sys.FileSystem.exists(_result) && living(pid);
+		return _answer == null && pid != null && !sys.FileSystem.exists(_result) && ProcessLiveness.alive(pid);
 		#else
 		return false;
 		#end
@@ -165,7 +164,7 @@ import haxe.io.Path;
 					_jobs.length, 'the background process driver did not answer within $_bound ms and was killed', '', false
 				);
 			}
-			if (++polls % POLLS_PER_PROBE == 0 && !living(pid)) break;
+			if (++polls % POLLS_PER_PROBE == 0 && !ProcessLiveness.alive(pid)) break;
 			if (driverStalled()) {
 				try js.Node.process.kill(pid, 'SIGKILL') catch (exception: Exception) { // noqa: swallowed-exception
 					// A driver gone meanwhile has nothing left to end.
@@ -192,24 +191,6 @@ import haxe.io.Path;
 	/** Delete the batch's directory and what is left in it. */
 	private function forget(): Void {
 		if (_dir != '') ProcessSpawn.dropBatch(_dir);
-	}
-
-	/**
-	 * Whether `pid` still runs. A child this process never reaped stays a zombie that a signal probe still finds, so
-	 * off Windows `ps` is asked for its state as well.
-	 */
-	private static function living(pid: Int): Bool {
-		// signal 0 delivers nothing: it only asks whether the pid exists
-		try
-			js.Syntax.code('process.kill({0}, 0)', pid)
-		catch (exception: Exception)
-			return false;
-		if (js.Node.process.platform == 'win32') return true;
-		final res: Dynamic = js.node.ChildProcess.spawnSync('ps', ['-o', 'stat=', '-p', '$pid'], { encoding: 'utf8' });
-		// no `ps` to ask: the signal probe's answer stands
-		if (res.error != null) return true;
-		final state: String = StringTools.trim(res.stdout == null ? '' : '${res.stdout}');
-		return state != '' && !state.startsWith('Z');
 	}
 	#end
 

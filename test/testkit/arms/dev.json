@@ -4342,6 +4342,14 @@
 			"note": "a live sweep reads as another program, so begin reaps its record and starts a second sweep of the whole registry beside it"
 		},
 		{
+			"name": "M-SWEEP-GONE-PID-RUNS-WITHOUT-PS",
+			"type": "dev.ArmSweep",
+			"method": "runs",
+			"find": "if (!ProcessLiveness.alive(pid)) return false;",
+			"replace": "",
+			"note": "where ps cannot run, a sweep whose process is gone reads as running, so its record is never cleared and every later sweep is held back"
+		},
+		{
 			"name": "M-MODELTABLE-BAND-FROM",
 			"type": "dev.ModelTable",
 			"method": "read",

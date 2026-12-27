@@ -5,6 +5,7 @@ import devkit.Cmd.cmd;
 import devkit.Summary.Outcome;
 import sys.FileSystem;
 import sys.io.File;
+import unit.check.ProcessProbe;
 
 using StringTools;
 
@@ -163,11 +164,13 @@ final class PostLandTest extends Test {
 			record(dir, 'abc12345.running', 'log');
 			record(dir, 'abc12345.pid', '${deadPid()}');
 			record(dir, 'def67890.running', 'log');
+			record(dir, 'fed09876.running', 'log');
+			record(dir, 'fed09876.pid', '${ProcessProbe.zombie()}');
 			Assert.same([], PostLand.running(dir.path));
-			Assert.same(['abc12345', 'def67890'], sorted(PostLand.lost(dir.path)));
+			Assert.same(['abc12345', 'def67890', 'fed09876'], sorted(PostLand.lost(dir.path)));
 			Assert.isNull(PostLand.refusal(dir.path));
 			final lines: Array<String> = PostLand.statusLines(dir.path);
-			Assert.equals(2, lines.length);
+			Assert.equals(3, lines.length);
 			Assert.stringContains('LOST     abc12345', lines.filter(line -> line.indexOf('abc12345') >= 0)[0]);
 			Assert.equals(1, lines.filter(line -> line.indexOf('def67890') >= 0).length);
 		});

@@ -6,6 +6,7 @@ import js.Node;
 import js.node.Fs.Fs;
 import sys.FileSystem;
 import sys.io.File;
+import unit.check.ProcessProbe;
 
 /**
  * `TmpLifecycle` — which scratch directories a sweep may take: a claimed name directly under the root, no keep marker,
@@ -97,6 +98,13 @@ import sys.io.File;
 					idle: PAST_LEGACY,
 					kept: false,
 					orphan: true
+				},
+				{
+					name: 'apq-x.zombi8',
+					owner: '${ProcessProbe.zombie()}',
+					idle: PAST_GRACE,
+					kept: false,
+					orphan: true
 				}
 			];
 			for (c in cases) {
@@ -111,7 +119,7 @@ import sys.io.File;
 				final path: String = '${dir.path}/${c.name}';
 				Assert.equals(c.orphan, dirs.isOrphan(path, now), c.name);
 			}
-			Assert.equals(3, dirs.sweep(now));
+			Assert.equals(4, dirs.sweep(now));
 			Assert.same(
 				['apq-x.keep03', 'apq-x.live02', 'apq-x.young4', 'apq-y.legcy6'],
 				dirs.claimed().map(Path.withoutDirectory), 'the sweep takes the orphans and nothing else'

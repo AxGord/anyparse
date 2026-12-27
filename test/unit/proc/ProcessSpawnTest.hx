@@ -161,14 +161,7 @@ using StringTools;
 		final child: Null<Int> = waitForPid('$dir/child.txt');
 		Assert.notNull(child, 'the job started its child');
 		driver.kill('SIGTERM');
-		var gone: Bool = false;
-		for (_ in 0...50) {
-			if (!signalable(child)) {
-				gone = true;
-				break;
-			}
-			Sleep.pause(100);
-		}
+		final gone: Bool = child != null && ProcessProbe.awaitGone([child], 5000).length == 0;
 		if (!gone && child != null) js.Syntax.code('process.kill({0}, "SIGKILL")', child);
 		Assert.isTrue(gone, 'the job\'s child died with the driver');
 		CliFixture.removeDir(dir);
@@ -199,14 +192,7 @@ using StringTools;
 		final child: Null<Int> = waitForPid('$dir/child.txt');
 		Assert.notNull(child, 'the job started its child');
 		parent.kill('SIGKILL');
-		var gone: Bool = false;
-		for (_ in 0...30) {
-			if (!signalable(child)) {
-				gone = true;
-				break;
-			}
-			Sleep.pause(100);
-		}
+		final gone: Bool = child != null && ProcessProbe.awaitGone([child], 3000).length == 0;
 		if (!gone && child != null) js.Syntax.code('process.kill({0}, "SIGKILL")', child);
 		Assert.isTrue(gone, 'the job\'s child died once its apq was gone');
 		CliFixture.removeDir(dir);
@@ -494,16 +480,6 @@ using StringTools;
 			if (Date.now().getTime() >= deadline) return null;
 			Sleep.pause(50);
 		}
-	}
-
-	/** Whether `pid` answers a signal-0 probe. */
-	private static function signalable(pid: Null<Int>): Bool {
-		return pid != null && try {
-			js.Syntax.code('process.kill({0}, 0)', pid);
-			true;
-		} catch (exception: haxe.Exception) {
-			false;
-		};
 	}
 	#end
 

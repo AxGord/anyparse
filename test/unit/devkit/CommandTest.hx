@@ -2,13 +2,13 @@ package unit.devkit;
 
 import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
-import anyparse.proc.Sleep;
 import devkit.Cmd.cmd;
 import devkit.CommandFailed;
 import devkit.Pool;
 import devkit.Result;
 import haxe.Exception;
 import haxe.Timer;
+import unit.check.ProcessProbe;
 
 /**
  * `Command.run` — one process through the `ProcessSpawn` driver, its argument vector handed over with no shell in between. The
@@ -361,17 +361,9 @@ import haxe.Timer;
 		return parentCommand.toLowerCase().contains('-e const cp = require("child_process");const lead');
 	}
 
+	/** Whether `pid` still runs once it had a few seconds to end. */
 	private static function alive(pid: Null<Int>): Bool {
-		if (pid == null) return false;
-		for (_ in 0...30) {
-			try {
-				js.Syntax.code('process.kill({0}, 0)', pid);
-			} catch (exception: Exception) {
-				return false;
-			}
-			Sleep.pause(100);
-		}
-		return true;
+		return pid != null && ProcessProbe.awaitGone([pid], 3000).length > 0;
 	}
 
 	private static function killQuietly(pid: Null<Int>): Void {

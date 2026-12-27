@@ -186,8 +186,8 @@
 			"name": "M-GENERATE-PID-ALONE",
 			"type": "anyparse.check.haxe.oracle.OracleGenerationLock",
 			"method": "living",
-			"find": "return signalable && (start == '' || startTime(pid) == start);",
-			"replace": "return signalable;",
+			"find": "return ProcessLiveness.alive(pid) && (start == '' || startTime(pid) == start);",
+			"replace": "return ProcessLiveness.alive(pid);",
 			"note": "a lock owner is judged by its pid alone, so a pid the system reused keeps a dead run's lock for hours"
 		},
 		{

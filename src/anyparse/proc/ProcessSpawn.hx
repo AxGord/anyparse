@@ -188,7 +188,8 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * group still runs held them — the driver names it (`orphan held output: <pid> <command>` appended to the job's stderr),
 	 * kills the group, and answers; a holder outside the group costs one more second and is named so. A `reap`
 	 * job names and kills what its group still runs at its exit (`orphan left running: …`), listing the
-	 * processes only when a signal 0 to the group says one is left. A job the driver KILLS answers once its whole group is
+	 * processes only when a signal 0 to the group says one is left; a zombie is none of
+	 * them (`ProcessLiveness`). A job the driver KILLS answers once its whole group is
 	 * gone: what outlives the leader keeps the grace it needs to pass the signal on (a lease wrapper runs its command in a
 	 * group of its own, which no signal to this one reaches), then is named and killed. A job with `idle` is killed once neither its
 	 * streams nor the file `progress` names moved for that long, and answers a `failure` quoting
@@ -215,8 +216,15 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ 'let dying = false, flushed = false, reaping = 0; const GRACE = 3000, PIPE_GRACE = 2000;'
 		+ 'function signal(c, s) { try { if (group) process.kill(-c.pid, s); else c.kill(s); }'
 		+ ' catch (err) { try { c.kill(s); } catch (ignored) {} } }'
-		+ 'function grouped(c) { if (!group) return false; try { process.kill(-c.pid, 0); return true; }'
+		+ 'function signalable(c) { if (!group) return false; try { process.kill(-c.pid, 0); return true; }'
 		+ " catch (err) { return err.code === 'EPERM'; } }"
+		+ 'function remaining(c) { try {'
+		+ " return cp.execFileSync('ps', ['-A', '-o', 'pid=,pgid=,stat=,command='], { encoding: 'utf8' }).split('\\n')"
+		+ " .map(l => /^\\s*(\\d+)\\s+(\\d+)\\s+(\\S+)\\s+(.*)$/.exec(l))"
+		+ " .filter(m => m && Number(m[2]) === c.pid && !m[3].startsWith('"
+		+ ProcessLiveness.ENDED
+		+ "')); } catch (err) { return null; } }"
+		+ 'function grouped(c) { if (!signalable(c)) return false; const left = remaining(c); return left === null || left.length > 0; }'
 		+ "function kill(c) { if (c.tethered && !group) { c.stdin.destroy(); return; } signal(c, 'SIGTERM');"
 		+ ' if (c.reaper) return; reaping++; const until = Date.now() + GRACE;'
 		+ ' c.reaper = setInterval(() => { const left = grouped(c); if (left && Date.now() < until) return;'
@@ -233,11 +241,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ "function recordGroup(j, c) { if (j.groupFile == null || c.pid == null) return; let st = '';"
 		+ " try { if (group) st = cp.execFileSync('ps', ['-o', 'lstart=', '-p', String(c.pid)], { encoding: 'utf8' }).trim(); } catch (err) {}"
 		+ " try { require('fs').writeFileSync(j.groupFile, c.pid + '\\n' + st); } catch (err) {} }"
-		+ 'function members(c) { if (!group) return []; try {'
-		+ " return cp.execFileSync('ps', ['-A', '-o', 'pid=,pgid=,command='], { encoding: 'utf8' }).split('\\n')"
-		+ " .map(l => /^\\s*(\\d+)\\s+(\\d+)\\s+(.*)$/.exec(l)).filter(m => m && Number(m[2]) === c.pid && Number(m[1]) !== c.pid)"
-		+ " .map(m => m[1] + ' ' + m[3]); } catch (err) { return []; } }"
-		+ 'function reap(c, how) { if (!grouped(c)) return; const left = members(c); if (left.length === 0) return;'
+		+ 'function reap(c, how) { if (!signalable(c)) return;'
+		+ " const left = (remaining(c) || []).filter(m => Number(m[1]) !== c.pid).map(m => m[1] + ' ' + m[4]);"
+		+ ' if (left.length === 0) return;'
 		+ " c.orphans = (c.orphans || '') + left.map(m => how + ': ' + m).join('\\n') + '\\n'; signal(c, 'SIGKILL'); }"
 		+ "function lingering(i, c, now, answer) { if (now) reap(c, 'orphan left running');"
 		+ " c.grace = setTimeout(() => { if (out[i]) return; reap(c, 'orphan held output');"

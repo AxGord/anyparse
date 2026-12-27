@@ -408,7 +408,7 @@
 			"name": "M-PENDING-IGNORE-DRIVER-EXIT",
 			"type": "anyparse.proc.PendingRuns",
 			"method": "collectTimed",
-			"find": "if (++polls % POLLS_PER_PROBE == 0 && !living(pid)) break;",
+			"find": "if (++polls % POLLS_PER_PROBE == 0 && !ProcessLiveness.alive(pid)) break;",
 			"replace": "if (false) break;",
 			"note": "A driver that exited without a result must be detected before the batch deadline."
 		},
@@ -493,6 +493,64 @@
 			"find": "if (c.held) reap(c, 'orphan left running');",
 			"replace": "",
 			"note": "a process that sat out the grace of a cut job is killed without a word, so the run does not say what ignored its signal"
+		},
+		{
+			"name": "M-DRIVER-ZOMBIE-NAMED-AS-ORPHAN",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "!m[3].startsWith('",
+			"replace": "!m[3].startsWith('no state",
+			"note": "a zombie of the job group is named as an orphan left running, so where process 1 reaps nothing every job that had a child ends with a line about a process that is gone"
+		},
+		{
+			"name": "M-DRIVER-GRACE-FOR-ZOMBIES",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "return left === null || left.length > 0;",
+			"replace": "return true;",
+			"note": "a killed job whose group holds only zombies waits its whole grace out, for processes that have ended already"
+		},
+		{
+			"name": "M-LIVENESS-ZOMBIE-READS-ALIVE",
+			"type": "anyparse.proc.ProcessLiveness",
+			"method": "alive",
+			"find": "!ended(",
+			"replace": "true || !ended(",
+			"note": "a process that ended and was never reaped counts as running, so a lock it held is waited for to the deadline by every later run"
+		},
+		{
+			"name": "M-LIVENESS-GROUP-PID-READS-ALIVE",
+			"type": "anyparse.proc.ProcessLiveness",
+			"method": "alive",
+			"find": "pid <= 0 || ",
+			"replace": "",
+			"note": "pid 0 signals the own process group, which always answers, so a record holding it reads as a running process"
+		},
+		{
+			"name": "M-LIVENESS-STRANGER-READS-GONE",
+			"type": "anyparse.proc.ProcessLiveness",
+			"method": "signalable",
+			"find": "error.code == 'EPERM'",
+			"replace": "false",
+			"note": "a process of another user refuses the signal and reads as gone, so its lock is taken from under it"
+		},
+		{
+			"name": "M-LIVENESS-NO-ANSWER-READS-ENDED",
+			"type": "anyparse.proc.ProcessLiveness",
+			"method": "ended",
+			"find": "stat.ltrim().startsWith(ENDED)",
+			"replace": "stat.trim() == '' || stat.ltrim().startsWith(ENDED)",
+			"note": "where ps cannot answer for a pid every running process reads as ended, so each live lock is taken over"
+		},
+		{
+			"name": "M-PENDING-DEAD-DRIVER-READS-RUNNING",
+			"type": "anyparse.proc.PendingRuns",
+			"method": "running",
+			"find": " && ProcessLiveness.alive(pid)",
+			"replace": "",
+			"note": "a batch whose driver died reads as running, so a compilation server that ended with it is still asked for compiles"
 		}
 	]
 }

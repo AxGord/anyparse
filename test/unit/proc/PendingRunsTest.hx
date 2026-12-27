@@ -239,6 +239,57 @@ using StringTools;
 		#end
 	}
 
+	/** A batch runs until its answer is there or its driver is gone, a driver that died and was never reaped included. */
+	@:pin('control')
+	@:killer('M-PENDING-DEAD-DRIVER-READS-RUNNING')
+	@:access(anyparse.proc.PendingRuns)
+	public function testABatchRunsUntilItsAnswerOrTheEndOfItsDriver(): Void {
+		#if nodejs
+		final dir: String = CliFixture.writeDir('pendingrunning', []);
+		final pending: PendingRuns = ProcessSpawn.startAll([{
+			args: [],
+			cwd: dir,
+			shell: 'echo $$$$ > job.pid && exec sleep $TETHERED_S',
+			tethered: true
+		}], BUFFER, 1);
+		Assert.notNull(awaitPid('$dir/job.pid'), 'the job started');
+		Assert.isTrue(pending.running(), 'the driver works on the job');
+		sys.io.File.saveContent(pending._result, '');
+		Assert.isFalse(pending.running(), 'the answer is there, though its driver has not exited yet');
+		sys.FileSystem.deleteFile(pending._result);
+		final driver: Null<Int> = pending._pid;
+		if (driver != null) {
+			ProcessProbe.killAll([driver]);
+			Assert.same([], ProcessProbe.awaitGone([driver]));
+		}
+		Assert.isFalse(pending.running(), 'the driver died');
+		pending.cancel();
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('no asynchronous process API on this target');
+		#end
+	}
+
+	/** A cancelled batch runs no more from that moment, though its driver still grants a job that ignores the signal its grace. */
+	@:access(anyparse.proc.PendingRuns)
+	public function testACancelledBatchIsNotRunningWhileItsDriverWindsDown(): Void {
+		#if nodejs
+		final dir: String = CliFixture.writeDir('pendingwinddown', []);
+		final pending: PendingRuns = ProcessSpawn.startAll(
+			[{ args: [], cwd: dir, shell: "trap '' TERM; echo $$ > job.pid; sleep 30" }], BUFFER, 1
+		);
+		Assert.notNull(awaitPid('$dir/job.pid'), 'the job started');
+		final driver: Int = pending._pid ?? 0;
+		pending.cancel();
+		Assert.isTrue(ProcessProbe.alive(driver), 'the driver waits the grace out');
+		Assert.isFalse(pending.running());
+		Assert.same([], ProcessProbe.awaitGone([driver]));
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('no asynchronous process API on this target');
+		#end
+	}
+
 	#if nodejs
 	/** The pid written to `path`, waiting for the file to appear and fill; null when it never does. */
 	private static function awaitPid(path: String): Null<Int> {

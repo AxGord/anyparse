@@ -1,5 +1,6 @@
 package dev;
 
+import anyparse.proc.ProcessLiveness;
 import anyparse.proc.ProcessSpawn;
 import anyparse.proc.Sleep;
 import anyparse.util.Compare;
@@ -179,7 +180,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			}
 		CpuMeter.begin(Path.join([workroot, 'cpu-$slot']));
 		for (name in order) {
-			if (owner != null && !alive(owner)) break;
+			if (owner != null && !ProcessLiveness.alive(owner)) break;
 			if (!claim(workroot, name)) continue;
 			final row: Null<TrackRow> = rows.find(r -> r.name == name);
 			if (row == null) {
@@ -342,16 +343,6 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		];
 		File.saveContent(kept, header.join('\n') + '\n\n' + sections.join('\n'));
 		return kept;
-	}
-
-	/** Whether the process `pid` exists; one this process may not signal still does. */
-	public static function alive(pid: Int): Bool {
-		return try {
-			js.Syntax.code('process.kill({0}, 0)', pid);
-			true;
-		} catch (exception: Exception) {
-			Reflect.field(exception.native, 'code') == 'EPERM';
-		};
 	}
 
 	/**

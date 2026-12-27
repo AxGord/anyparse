@@ -2,6 +2,7 @@ package dev;
 
 import anyparse.check.haxe.oracle.CompilerServer;
 import anyparse.proc.PendingRuns;
+import anyparse.proc.ProcessLiveness;
 import anyparse.proc.ProcessSpawn;
 import anyparse.proc.Sleep;
 import devkit.Cmd.cmd;
@@ -48,7 +49,7 @@ using StringTools;
 	public function port(wt: String): Null<Int> {
 		final live: Null<Int> = _port;
 		final tether: Null<Int> = tetherPid();
-		if (live != null && tether != null && MutationSlot.alive(tether)) return live;
+		if (live != null && tether != null && ProcessLiveness.alive(tether)) return live;
 		stop();
 		for (_ in 0...PORT_ATTEMPTS) {
 			final free: Null<Int> = CompilerServer.freePort([], _candidate);

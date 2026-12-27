@@ -1,5 +1,6 @@
 package anyparse.check.haxe.oracle;
 
+import anyparse.proc.ProcessLiveness;
 import anyparse.proc.Sleep;
 import haxe.io.Path;
 
@@ -224,15 +225,11 @@ typedef LockOwner = {
 		return same;
 	}
 
-	/** Whether the holder `pid` / `start` still runs: the pid answers a signal-0 probe, and started when it says it did. */
+	/**
+	 * Whether the holder `pid` / `start` still runs: the process is alive, and started when it says it did.
+	 */
 	private static function living(pid: Int, start: String): Bool {
-		final signalable: Bool = try {
-			js.Syntax.code('process.kill({0}, 0)', pid);
-			true;
-		} catch (exception: haxe.Exception) {
-			'${Reflect.field(exception.native, 'code')}' == 'EPERM';
-		};
-		return signalable && (start == '' || startTime(pid) == start);
+		return ProcessLiveness.alive(pid) && (start == '' || startTime(pid) == start);
 	}
 
 	/** The pids of every live run other than `me` holding `dir` shared; a dead one's file is removed on the way. */

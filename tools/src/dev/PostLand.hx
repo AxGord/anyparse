@@ -1,5 +1,6 @@
 package dev;
 
+import anyparse.proc.ProcessLiveness;
 import dev.LandProbeFold.QueueSink;
 import dev.LintHeapLedger.HeapRecord;
 import dev.LintHeapLedger.LintRun;
@@ -574,13 +575,13 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		return child.pid;
 	}
 
-	/** Whether the process of the run of `sha` still exists: a run with no pid recorded has none. */
+	/**
+	 * Whether the process of the run of `sha` still runs: a run with no pid recorded has none.
+	 */
 	private static function alive(cache: String, sha: String): Bool {
 		final file: String = fileOf(cache, sha, PID);
 		final pid: Null<Int> = FileSystem.exists(file) ? Std.parseInt(File.getContent(file)) : null;
-		return pid != null && js.Syntax.code(
-			"(function (p) { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } })({0})", pid
-		);
+		return pid != null && ProcessLiveness.alive(pid);
 	}
 
 	private static function run(repo: String, sha: String, cache: String, suite: Bool): Int {

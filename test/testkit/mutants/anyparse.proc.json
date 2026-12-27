@@ -18,6 +18,14 @@
 			"site": "Gt:0",
 			"hash": "a084226ea27f4c343e7663b42142d59b",
 			"reason": "At exact equality, either this poll or the next kills the stalled driver and returns the same verdict. The watchdog promise is bounded by the polling resolution."
+		},
+		{
+			"type": "anyparse.proc.PendingRuns",
+			"member": "collectTimed",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "dfa39587c499f5699a1f6c31da17ab34",
+			"reason": "The dropped operand only spaces the probes out: without it every look asks whether the driver lives, and the loop ends on the same facts at the cost of a ps each time."
 		}
 	]
 }

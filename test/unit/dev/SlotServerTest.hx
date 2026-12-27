@@ -1,6 +1,8 @@
 package unit.dev;
 
 import dev.SlotServer;
+import sys.io.File;
+import unit.check.ProcessProbe;
 import unit.check.haxe.oracle.PortHolder.unusedPort;
 import unit.check.haxe.oracle.PortHolder.watching;
 import unit.cli.CliFixture;
@@ -40,6 +42,38 @@ final class SlotServerTest extends Test {
 			Assert.isNull(server.port(wt), 'no port to bind: no server');
 			Assert.equals(0, connections(), 'and nothing ever connected to the held port');
 		}));
+	}
+
+	/** A server whose tether ended serves nobody, though nothing reaped the tether: the slot starts another. */
+	@:pin('control')
+	@:killer('M-LIVENESS-ZOMBIE-READS-ALIVE')
+	public function testASlotServerWhoseTetherIsAZombieIsReplaced(): Void {
+		final first: Int = unusedPort();
+		final next: Int = unusedPort();
+		final wt: String = slotTree();
+		final candidates: Array<Int> = [first, next];
+		final server: SlotServer = new SlotServer(wt, 0, () -> candidates.shift() ?? next);
+		CliFixture.always(() -> {
+			server.stop();
+			CliFixture.removeDir(wt);
+		}, () -> {
+			Assert.equals(first, server.port(wt), 'the slot has a server');
+			Assert.equals(first, server.port(wt), 'and keeps it while the tether runs');
+			File.saveContent('$wt/slot-0.server', '${ProcessProbe.zombie()}\n');
+			Assert.equals(next, server.port(wt), 'a fresh one');
+		});
+	}
+
+	/** The record of an earlier server, its tether still running, is no server of a slot that has started none. */
+	public function testARecordLeftByAnEarlierServerIsNotTheSlots(): Void {
+		final next: Int = unusedPort();
+		final wt: String = slotTree();
+		File.saveContent('$wt/slot-0.server', '${js.Node.process.pid}\n');
+		final server: SlotServer = new SlotServer(wt, 0, () -> next);
+		CliFixture.always(() -> {
+			server.stop();
+			CliFixture.removeDir(wt);
+		}, () -> Assert.equals(next, server.port(wt)));
 	}
 
 	/** A tree of one module and the build file a slot's readiness poll names. */

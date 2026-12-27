@@ -110,6 +110,17 @@ using StringTools;
 		#end
 	}
 
+	/** The pid of a process that ended and stays a zombie: a child of this process, which reaps none while a test blocks it. */
+	public static function zombie(): Int {
+		#if nodejs
+		final pid: Int = js.node.ChildProcess.spawn('sleep', ['0'], { stdio: 'ignore' }).pid;
+		if (awaitGone([pid]).length > 0) throw new haxe.Exception('the child $pid did not end');
+		return pid;
+		#else
+		return 0;
+		#end
+	}
+
 	/** The whole process table `ps` prints with `args`, or a throw when it could not run or print all of it. */
 	private static function table(args: Array<String>): String {
 		#if nodejs

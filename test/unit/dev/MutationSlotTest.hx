@@ -13,6 +13,7 @@ import haxe.Exception;
 import sys.FileSystem;
 import sys.io.File;
 import testkit.MutationFixtureRecording;
+import unit.check.ProcessProbe;
 import utest.TestResult;
 import utest.ui.common.PackageResult;
 
@@ -274,19 +275,19 @@ using StringTools;
 	}
 
 	public function testASlotWhoseParentIsGoneTakesNoTrack(): Void {
-		TempDir.with(dir -> {
+		// a pid no process holds, past the largest one the system hands out, and one whose process ended unreaped
+		for (parent in [2147483646, ProcessProbe.zombie()]) TempDir.with(dir -> {
 			final workroot: String = dir.file('work');
 			FileSystem.createDirectory(workroot);
-			// a pid no process holds: past the largest one the system hands out
 			SlotWorkroot.slotFiles(workroot, [{
 				name: 'P',
 				patch: dir.file('none.patch'),
 				filter: 'ALL',
 				expected: '',
 				killers: ''
-			}], '2147483646');
+			}], '$parent');
 			Assert.equals(0, MutationSlot.run(1, workroot));
-			Assert.isFalse(FileSystem.exists('$workroot/claims/P'), 'no track claimed');
+			Assert.isFalse(FileSystem.exists('$workroot/claims/P'), 'no track claimed under the parent $parent');
 		});
 	}
 

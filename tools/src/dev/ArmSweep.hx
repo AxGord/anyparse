@@ -1,5 +1,6 @@
 package dev;
 
+import anyparse.proc.ProcessLiveness;
 import dev.ArmRegistry.ArmRecord;
 import devkit.Args;
 import devkit.Cmd.cmd;
@@ -141,10 +142,10 @@ typedef SweepStart = (repo: String, sha: String) -> Outcome;
 
 	/**
 	 * Whether `pid` is the process of the sweep of `sha`, not a program that took the pid after it: alive, and its command
-	 * line names `arm-sweep` and `sha`. A process `ps` cannot answer for is taken as the sweep.
+	 * line names `arm-sweep` and `sha`. A live process `ps` cannot answer for is taken as the sweep.
 	 */
 	public static function runs(pid: Int, sha: String): Bool {
-		if (!MutationSlot.alive(pid)) return false;
+		if (!ProcessLiveness.alive(pid)) return false;
 		final id: String = '$pid';
 		final listed: Result = cmd('ps -o command= -p $id').run();
 		return switch listed.status {

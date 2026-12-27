@@ -585,7 +585,7 @@ using StringTools;
 		final config: OracleConfig = entry(dir, declared, []);
 		Assert.isNull(OracleGeneration.prepare([config]).oracles[0].unavailable, 'the first generation stands');
 		final lock: String = OracleGeneration.lockDir(OracleGeneration.groupsOf([config])[0]);
-		// the holder is no child of this process: a child that exits stays a zombie, alive to a signal, until this blocked process reaps it
+		// the holder is no child of this process, as the holder of a lock another run took never is
 		final launch: String = "const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'],"
 			+ " { detached: true, stdio: 'ignore' }); c.unref(); console.log(c.pid);";
 		final other: Int = Std.parseInt(Std.string(js.node.ChildProcess.execFileSync(node(), ['-e', launch], { encoding: 'utf8' })).trim())

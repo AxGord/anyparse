@@ -1,5 +1,6 @@
 package devkit;
 
+import anyparse.proc.ProcessLiveness;
 import haxe.Exception;
 import haxe.io.Path;
 import js.node.Fs.Fs;
@@ -203,16 +204,12 @@ using StringTools;
 		return base.length == prefix.length + 1 + TEMPLATE_LENGTH && base.startsWith('$prefix.');
 	}
 
-	/** Whether the process `pid` exists; a pid this process may not signal still exists, so it counts as alive. */
+	/**
+	 * Whether the process the stamp `pid` names still runs; a stamp that is no number names none.
+	 */
 	private static function isAlive(pid: String): Bool {
 		final id: Null<Int> = Std.parseInt(pid);
-		if (id == null || '$id' != pid) return false;
-		return try {
-			js.Syntax.code('process.kill({0}, 0)', id);
-			true;
-		} catch (exception: Exception) {
-			Reflect.field(exception.native, 'code') == 'EPERM';
-		};
+		return id != null && '$id' == pid && ProcessLiveness.alive(id);
 	}
 
 	/** The mtime of `path` itself (a symlink's own), in whole seconds; null when it cannot be read. */

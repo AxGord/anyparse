@@ -683,7 +683,7 @@ using StringTools;
 		Sleep.pause(200);
 		File.saveContent('$lock/writer/job', '$job\n${job == null ? '' : OracleGenerationLock.startTime(job)}');
 		OracleGeneration.prepare([config], 5000);
-		final alive: Bool = job != null && OracleGenerationLock.startTime(job) != '';
+		final alive: Bool = job != null && ProcessProbe.alive(job);
 		if (alive && job != null) js.Syntax.code('process.kill({0}, "SIGKILL")', job);
 		Assert.isFalse(alive, 'the dead run\'s job was ended by the takeover');
 		CliFixture.removeDir(lock);
