@@ -4,13 +4,11 @@ import dev.MutationAuto;
 import dev.MutationReach;
 import dev.MutationSchema;
 import dev.Shard.ShardJob;
-import dev.ShardPlan;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import testkit.ReachRecorder;
-import unit.cli.CliFixture;
 
 using StringTools;
 
@@ -248,12 +246,13 @@ using StringTools;
 		], whole);
 	}
 
-	/** The reach run records in every shard with no mutant active, and replays no probe compile, whose process would record nothing. */
+	/** The reach run records in every shard with no mutant active, and replays no probe compile, which would start no process to credit. */
 	@:pin('control')
-	@:killer('M-REACH-JOB-REPLAYS-FIXTURES', 'M-REACH-JOB-NO-RECORDER')
+	@:killer('M-REACH-JOB-REPLAYS-FIXTURES', 'M-REACH-JOB-NO-RECORDER', 'M-REACH-JOB-EVERY-CLASS')
 	public function testTheReachRunRecordsInEveryShardAndReplaysNoCompile(): Void {
-		final job: ShardJob = MutationReach.reachJob('/t', '/t/reach', 3, [], _ -> {});
+		final job: ShardJob = MutationReach.reachJob('/t', '/t/reach', 3, ['p.ATest'], [], _ -> {}, _ -> {});
 		Assert.isNull(job.fixtureCache);
+		Assert.same(['p.ATest'], job.only);
 		Assert.same(['/t', '/t/bin/test.js'], [job.repo, job.testJs]);
 		Assert.equals(3, job.shards);
 		final env: Map<String, String> = job.env ?? [];
@@ -359,88 +358,13 @@ using StringTools;
 		}
 	}
 
+	/** Only a selection bounds the classes a recording runs: a trimmed scope leaves out classes that may still call the change. */
 	@:pin('control')
-	@:killer('M-REACH-FIXTURES-RECORD-NO-CERTIFICATE', 'M-REACH-FIXTURES-RECORD-IGNORES-SUITE', 'M-REACH-FIXTURES-RECORD-IGNORES-ENGINE')
-	public function testTheRecorderCertifiesFixtureReachOnlyWithAGreenSuiteAndEngine(): Void {
-		TempDir.with(dir -> {
-			final root: String = CliFixture.repoRoot();
-			final repo: String = LiveGitTree.make(dir);
-			final program: String = Path.join([repo, 'src/p/Probe.hx']);
-			final engineBuild: String = Path.join([repo, 'bin/apq-js.hxml']);
-			final classes: Array<String> = ShardPlan.STICKY_CLASSES.concat(['p.ProbeFixture']);
-			final listing: String = classes.map(name -> '            Sys.println("$name");').join('\n');
-			final source: String = [
-				'package p;',
-				'class Probe {',
-				'    public static function value(): Int { return VALUE; }',
-				'    static function main() {',
-				'        if (Sys.args().contains("--list-classes")) {',
-				listing,
-				'            return;',
-				'        }',
-				'        final runner = new utest.Runner();',
-				'        runner.addCase(new ProbeFixture());',
-				'        final recorder = testkit.ReachRecorder.install();',
-				'        if (recorder != null) recorder.follow(runner);',
-				'        runner.onComplete.add(_ -> Sys.println("tests executed: 1"));',
-				'        utest.ui.Report.create(runner);',
-				'        runner.run();',
-				'    }',
-				'}',
-				'class ProbeFixture extends utest.Test {',
-				'    public function testValue() {',
-				'        utest.Assert.equals(Sys.getEnv("APQ_REACH_FIXTURE_RED") == "1" ? 3 : 2, Probe.value());',
-				'    }',
-				'}'
-			].join('\n');
-			FileSystem.createDirectory(Path.directory(program));
-			FileSystem.createDirectory(Path.directory(engineBuild));
-			for (script in ['apq', 'hxq']) File.copy(Path.join([root, 'bin', script]), Path.join([repo, 'bin', script]));
-			File.saveContent(
-				Path.join([repo, 'test-js-common.hxml']),
-				'-cp src\n-cp $root/src\n-cp $root/test\n-cp $root/tools/src\n-lib utest\n-lib hxnodejs\n-main p.Probe\n'
-			);
-			File.saveContent(engineBuild, 'test-js-common.hxml\n-js bin/apq.js\n');
-			File.saveContent(program, source.replace('VALUE', '1'));
-			LiveGitTree.commit(repo, 'add a recording fixture');
-			final base: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
-			File.saveContent(program, source.replace('VALUE', '2'));
-			LiveGitTree.commit(repo, 'change the reached member');
-
-			final env: Map<String, Null<String>> = [
-				'APQ_BIN' => Path.join([root, 'bin/apq.js']),
-				'WF_THREADS' => '1',
-				ReachRecorder.TEST_VAR => null,
-				'APQ_REACH_FIXTURE_RED' => null
-			];
-			final previous: Map<String, Null<String>> = [ for (name in env.keys()) name => Sys.getEnv(name) ];
-			CliFixture.always(() -> for (name => value in previous) Sys.putEnv(name, value), () -> {
-				for (name => value in env) Sys.putEnv(name, value);
-				final out: String = dir.file('reach.tsv');
-				Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
-				final green: Null<MemberReach> = MutationReach.readMap(File.getContent(out))['p.Probe.value'];
-				Assert.same(Fixtures(['p.ProbeFixture.testValue']), MutationReach.fixturesOf(green, 'p.ProbeFixture', true));
-
-				Sys.putEnv('APQ_REACH_FIXTURE_RED', '1');
-				Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
-				final red: Null<MemberReach> = MutationReach.readMap(File.getContent(out))['p.Probe.value'];
-				Assert.same(
-					WholeClass('the fixture recording is incomplete or unverified'), MutationReach.fixturesOf(red, 'p.ProbeFixture', true)
-				);
-				Assert.same(Track('p.ProbeFixture', 'p.ProbeFixture.testValue'), MutationAuto.placeOf(red));
-
-				Sys.putEnv('APQ_REACH_FIXTURE_RED', null);
-				File.saveContent(engineBuild, '-main p.NoEngine\n-js bin/apq.js\n');
-				LiveGitTree.commit(repo, 'break the engine build');
-				Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
-				final engineFailed: Null<MemberReach> = MutationReach.readMap(File.getContent(out))['p.Probe.value'];
-				Assert.same(
-					WholeClass('the fixture recording is incomplete or unverified'),
-					MutationReach.fixturesOf(engineFailed, 'p.ProbeFixture', true)
-				);
-				Assert.same(Track('p.ProbeFixture', 'p.ProbeFixture.testValue'), MutationAuto.placeOf(engineFailed));
-			});
-		});
+	@:killer('M-REACH-SELECTION-IGNORED', 'M-REACH-TRIMMED-SCOPE-TRUSTED')
+	public function testOnlyASelectionNarrowsTheClassesARecordingRuns(): Void {
+		Assert.same(['p.ATest'], MutationReach.classesOf(Selected(['p.ATest'])));
+		Assert.isNull(MutationReach.classesOf(Trimmed('generated', ['p.ATest'], 1)));
+		Assert.isNull(MutationReach.classesOf(WholeSuite('a build file')));
 	}
 
 	/**

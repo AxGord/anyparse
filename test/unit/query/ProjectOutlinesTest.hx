@@ -7,6 +7,7 @@ import anyparse.query.OwnerIndex;
 import anyparse.query.ProjectOutlines;
 import anyparse.query.ProjectParseStore;
 import anyparse.query.SymbolIndex;
+import dev.MutationSchema;
 import unit.cli.CliFixture;
 
 using StringTools;
@@ -97,7 +98,11 @@ class ProjectOutlinesTest extends Test {
 		#if (sys || nodejs)
 		final root: String = '${CliFixture.repoRoot()}/src/anyparse';
 		final hashed: String = sources.map(path -> '$path\n${sys.io.File.getContent('$root/$path')}').join('\n');
-		Assert.equals(ContentHash.md5(hashed), ParseProjectionEngine.outlineDigest(), 'the key is the digest of every listed source');
+		// a composed mutation build digests the switches it compiled, which the plain tree its suite reads does not hold; an arm
+		// built on its own names no mutant and is compared
+		final composed: String = (Sys.getEnv(MutationSchema.ACTIVE_VAR) ?? '') + (Sys.getEnv(MutationSchema.REACH_VAR) ?? '');
+		if (composed == '')
+			Assert.equals(ContentHash.md5(hashed), ParseProjectionEngine.outlineDigest(), 'the key is the digest of every listed source');
 		#end
 	}
 

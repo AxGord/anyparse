@@ -6418,7 +6418,79 @@
 			"method": "reachJob",
 			"find": "fixtureCache: null,",
 			"replace": "fixtureCache: Shard.fixtureCacheOfEnv(),",
-			"note": "a probe compile of the reach run is replayed from the fixture cache, so the members its child process would call are never credited"
+			"note": "a probe compile of the reach run is answered from the fixture cache in place of a process start, so the process layer's own methods are credited to fewer tests"
+		},
+		{
+			"name": "M-REACH-JOB-EVERY-CLASS",
+			"type": "dev.MutationReach",
+			"method": "reachJob",
+			"find": "only: only",
+			"replace": "only: null",
+			"note": "the job drops the classes it was asked for, so every recording runs the whole suite"
+		},
+		{
+			"name": "M-REACH-SELECTION-IGNORED",
+			"type": "dev.MutationReach",
+			"method": "classesOf",
+			"find": "case Selected(classes): classes;",
+			"replace": "case Selected(_): null;",
+			"note": "a change whose dependents are known is recorded over every class"
+		},
+		{
+			"name": "M-REACH-TRIMMED-SCOPE-TRUSTED",
+			"type": "dev.MutationReach",
+			"method": "classesOf",
+			"find": "case WholeSuite(_), Trimmed(_, _, _): null;",
+			"replace": "case Trimmed(_, classes, _): classes;\n\t\t\tcase WholeSuite(_): null;",
+			"note": "a trimmed scope bounds the recording, so a tooling class that calls a changed method of generated code is never run and the method can read as unreached"
+		},
+		{
+			"name": "M-REACH-RUN-IGNORES-SELECTION",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "reachDir, count, only,",
+			"replace": "reachDir, count, null,",
+			"note": "the recording asks which classes the change reaches and runs every one all the same"
+		},
+		{
+			"name": "M-REACH-EMPTY-SELECTION-RUN",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "only != null && only.length == 0",
+			"replace": "false",
+			"note": "a change no class depends on starts a run of no class, which is refused, and its members read as unfinished instead of unreached"
+		},
+		{
+			"name": "M-REACH-SUITE-ON-COMPOSED-TREE",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "cmd('git -C $tree checkout -q -- .')",
+			"replace": "cmd('git -C $tree rev-parse HEAD')",
+			"note": "the suite runs in the composed tree, so a test that reads a source as text judges the inserted switches"
+		},
+		{
+			"name": "M-REACH-RED-LOG-GONE",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "if (status != 0) {",
+			"replace": "if (false) {",
+			"note": "a red recording leaves no transcript once its work directory is discarded"
+		},
+		{
+			"name": "M-REACH-RED-UNNAMED",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "names -> red = names",
+			"replace": "_ -> {}",
+			"note": "a red recording says only that it failed, never which tests did"
+		},
+		{
+			"name": "M-REACH-STALE-LOG-KEPT",
+			"type": "dev.MutationReach",
+			"method": "recordIn",
+			"find": "if (FileSystem.exists(log)) FileSystem.deleteFile(log);",
+			"replace": "",
+			"note": "the log of an earlier red recording stays beside the map of a green one"
 		},
 		{
 			"name": "M-REACH-JOB-NO-RECORDER",
@@ -6910,7 +6982,7 @@
 		{
 			"name": "M-REACH-FIXTURES-RECORD-NO-CERTIFICATE",
 			"type": "dev.MutationReach",
-			"method": "recordIn",
+			"method": "suiteOf",
 			"find": "status == 0 && engine.ok",
 			"replace": "false",
 			"note": "the recorder omits the fixture certificate even when the suite and engine pass"
@@ -6918,7 +6990,7 @@
 		{
 			"name": "M-REACH-FIXTURES-RECORD-IGNORES-SUITE",
 			"type": "dev.MutationReach",
-			"method": "recordIn",
+			"method": "suiteOf",
 			"find": "status == 0 && engine.ok",
 			"replace": "engine.ok",
 			"note": "a failed suite certifies fixture reach because its engine built"
@@ -6926,7 +6998,7 @@
 		{
 			"name": "M-REACH-FIXTURES-RECORD-IGNORES-ENGINE",
 			"type": "dev.MutationReach",
-			"method": "recordIn",
+			"method": "suiteOf",
 			"find": "status == 0 && engine.ok",
 			"replace": "status == 0",
 			"note": "a failed engine build certifies fixture reach because its suite passed"

@@ -8,6 +8,7 @@ import anyparse.query.QueryNode;
 import anyparse.util.Compare;
 import dev.MutationSchema;
 import dev.Shard.ShardJob;
+import dev.SuiteImpact.SuiteScope;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;
@@ -65,14 +66,17 @@ enum FixtureSelection {
 /** A method of a parsed file and the type that holds it. */
 private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
+/** What the suite of a recording came to: its reading for the map's header, whether every shard reported, whether all was green. */
+private typedef ReachSuite = { final line: String; final finished: Bool; final clean: Bool; }
+
 /**
  * The recording mode of the composed mutation build (`dev mutation-arm --reach <commit>`): the one answer to "which test
  * classes and methods call each member a commit changed". Every changed method under `src/` and `tools/src/` gets an
  * identity arm, a copy that is the method as it stands, so the composed build behaves as the commit does while each switch
- * hands its id to the suite's recorder (`testkit.ReachRecorder`). One whole-suite run of that build, dealt over shards as
- * `dev shard` deals it, its child processes included, gives the map, written as one record file per commit tree; a member
- * no switch stands for is listed as unmapped with the reason, never left out. The map feeds generated mutants only: no
- * gate or land reads it.
+ * hands its id to the suite's recorder (`testkit.ReachRecorder`). One run of that build over the commit's own sources, of
+ * the classes the change can reach (`classesOf`), dealt over shards as `dev shard` deals them, its child processes
+ * included, gives the map, written as one record file per commit tree; a member no switch stands for is listed as unmapped
+ * with the reason, never left out. The map feeds generated mutants only: no gate or land reads it.
  */
 @:nullSafety(Strict) final class MutationReach {
 
@@ -92,8 +96,8 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	/**
 	 * Record the reach of `commit`'s changed members against `base` (its first parent when null) into `out` (a file under
 	 * `.claude/backups/reach/` named by the commit's tree when null), the suite dealt over `shards()` processes. 0 once a
-	 * complete record is written, whatever the suite's tests said; 1 when a shard was cut before its report (the record is
-	 * written but incomplete); 2 on a refusal.
+	 * complete record is written, whatever the suite's tests said (a red one is named in the `reach:` line, its transcript in
+	 * `logOf`); 1 when a shard was cut before its report (the record is written but incomplete); 2 on a refusal.
 	 */
 	public static function run(repo: String, commit: String, base: Null<String>, out: Null<String>, keep: Bool): Int {
 		final resolved: Result = cmd('git -C $repo rev-parse --verify $commit^{commit}').run();
@@ -262,11 +266,16 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 	}
 
 	/**
-	 * The whole-suite run of the composed build in `tree`, dealt over `shards` processes as `dev shard` deals it, that records
-	 * into `reachDir` with no mutant active; its transcript goes to `lines`, and `whole` learns whether every shard reached
-	 * its report. No probe compile is replayed from the fixture cache: a child process that never runs records nothing.
+	 * The run of the composed build in `tree` that records into `reachDir` with no mutant active: the classes `only`, every one
+	 * when null, dealt over `shards` processes as `dev shard` deals them. Its transcript goes to `lines`, the red tests to
+	 * `failing`, and `whole` learns whether every shard reached its report. No probe compile is replayed from the fixture
+	 * cache: a replay answers in place of the start of the process, so the methods of `anyparse.proc.ProcessSpawn` that start
+	 * one would go uncredited.
 	 */
-	public static function reachJob(tree: String, reachDir: String, shards: Int, lines: Array<String>, whole: Bool -> Void): ShardJob {
+	public static function reachJob(
+		tree: String, reachDir: String, shards: Int, only: Null<Array<String>>, lines: Array<String>, failing: Array<String> -> Void,
+		whole: Bool -> Void
+	): ShardJob {
 		return {
 			repo: tree,
 			testJs: Path.join([tree, 'bin/test.js']),
@@ -279,7 +288,9 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			fixtureCache: null,
 			print: lines.push,
 			warn: lines.push,
+			failing: failing,
 			wholeRed: whole,
+			only: only,
 			env: [MutationSchema.ACTIVE_VAR => '', MutationSchema.REACH_VAR => reachDir]
 		};
 	}
@@ -306,6 +317,22 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			Fixtures(names.copy())
 		else
 			WholeClass('fixture independence and subprocess attribution are unverified');
+	}
+
+	/**
+	 * The classes a recording of a change of `scope` runs, or null for every one. Only a selection proves that no class outside
+	 * it reaches the change: a trimmed scope leaves out tooling classes, which may still call a changed method.
+	 */
+	public static function classesOf(scope: SuiteScope): Null<Array<String>> {
+		return switch scope {
+			case Selected(classes): classes;
+			case WholeSuite(_), Trimmed(_, _, _): null;
+		}
+	}
+
+	/** Where a red recording keeps its transcript: beside the map `out`, which lives as long; a run that is not red leaves none there. */
+	public static function logOf(out: String): String {
+		return '${Path.withoutExtension(out)}.suite.log';
 	}
 
 	/** Add to `reach` the methods of `file` named in `names` (every method when null), or why each cannot be switched. */
@@ -419,32 +446,10 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 		writePlan(plan, tree, dir, Path.join([workroot, 'original']));
 		FileSystem.createDirectory(reachDir);
 		final switched: Int = plan.targets.length;
-		var suiteLine: String = 'not run: no method to switch';
-		var finished: Bool = true;
-		var clean: Bool = false;
-		if (switched > 0) {
-			final state: String = MutationSchemaBuild.buildIn(dir, tree);
-			if (state != 'ready') return refuse('the composed build failed: see $dir');
-			// the suite runs from the tree's own bin/, beside an engine built from the same tree, as a plain run does; a
-			// tree whose engine does not build still runs it, its child-process fixtures failing as on a mutation track
-			final testJs: String = Path.join([tree, 'bin/test.js']);
-			File.copy(Path.join([dir, 'test.js']), testJs);
-			final engine: Result = cmd('haxe bin/apq-js.hxml').at(tree).run();
-			File.saveContent(Path.join([dir, 'engine.log']), engine.out + engine.err + engine.failure);
-			// the class weights of the repository deal the shards as evenly as its own gate's run
-			final weights: String = Path.join([repo, Shard.WEIGHTS]);
-			if (FileSystem.exists(weights)) File.copy(weights, Path.join([tree, Shard.WEIGHTS]));
-			final started: Float = Sys.time();
-			final transcript: Array<String> = [];
-			final count: Int = shards();
-			var whole: Bool = false;
-			final status: Int = Shard.run(reachJob(tree, reachDir, count, transcript, every -> whole = every));
-			File.saveContent(Path.join([dir, 'suite.log']), transcript.join('\n') + '\n');
-			finished = whole;
-			clean = status == 0 && engine.ok;
-			suiteLine = '${status == 0 ? 'passed' : 'FAILED (see $dir/suite.log)'} in ${Math.round(Sys.time() - started)}s over $count shard(s)'
-				+ (finished ? '' : ', cut before its report: the record is incomplete');
-		}
+		// what an earlier red run left beside the map says nothing about this one
+		final log: String = logOf(out);
+		if (FileSystem.exists(log)) FileSystem.deleteFile(log);
+		final suite: ReachSuite = switched == 0 ? unrun('no method to switch') : suiteOf(repo, tree, base, dir, reachDir, log);
 		final rows: Array<String> = [
 			for (file in FileSystem.readDirectory(reachDir)) for (line in File.getContent(Path.join([reachDir, file])).split('\n')) line
 		];
@@ -453,19 +458,19 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 			? [ for (line in File.getContent(macroLog).split('\n')) Std.parseInt(line.split('\t')[0]) ?? 0 ]
 			: [];
 		final lines: Array<String> = record(
-			plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, finished, clean
+			plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, suite.finished, suite.clean
 		);
 		final header: Array<String> = [
 			headerOf(content, base),
-			'# recorded at $tip: $switched method(s) switched; suite $suiteLine'
+			'# recorded at $tip: $switched method(s) switched; suite ${suite.line}'
 		];
 		FileSystem.createDirectory(Path.directory(out));
 		File.saveContent(out, header.concat(lines).map(line -> '$line\n').join(''));
 		Sys.println(
 			'reach: $out: $switched method(s) switched, '
-			+ '${lines.filter(l -> l.startsWith('unmapped\t')).length} unmapped row(s); suite $suiteLine'
+			+ '${lines.filter(l -> l.startsWith('unmapped\t')).length} unmapped row(s); suite ${suite.line}'
 		);
-		return finished ? 0 : 1;
+		return suite.finished ? 0 : 1;
 	}
 
 	/**
@@ -496,6 +501,54 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
 	private static function headerOf(content: String, base: String): String {
 		return '# mutation reach of tree $content against $base';
+	}
+
+	/**
+	 * Build the plan in `dir` composed into `tree`, a fresh checkout, and run the classes a change since `base` can reach
+	 * against it, their rows in `reachDir`; a red run leaves its transcript in `log`. Throws when the build fails.
+	 */
+	private static function suiteOf(repo: String, tree: String, base: String, dir: String, reachDir: String, log: String): ReachSuite {
+		// asked before the build writes its switches into the tree, where they would read as part of the change
+		final only: Null<Array<String>> = classesOf(SuiteImpact.ofTree(tree, base));
+		if (MutationSchemaBuild.buildIn(dir, tree) != 'ready') throw new Exception('the composed build failed: see $dir');
+		if (only != null && only.length == 0) return unrun('no test class depends on the change');
+		// only test.js holds the switches: a test that reads a source as text judges the commit's own
+		final plain: Result = cmd('git -C $tree checkout -q -- .').run();
+		if (!plain.ok) throw new Exception('the composed tree was not put back: ${MutationSlot.oneLine(plain.err + plain.failure)}');
+		// the suite runs from the tree's own bin/, beside an engine built from the same tree, as a plain run does; a tree whose
+		// engine does not build still runs it, its child-process fixtures failing as on a mutation track
+		File.copy(Path.join([dir, 'test.js']), Path.join([tree, 'bin/test.js']));
+		final engine: Result = cmd('haxe bin/apq-js.hxml').at(tree).run();
+		final engineLog: String = engine.out + engine.err + engine.failure;
+		File.saveContent(Path.join([dir, 'engine.log']), engineLog);
+		// the class weights of the repository deal the shards as evenly as its own gate's run
+		final weights: String = Path.join([repo, Shard.WEIGHTS]);
+		if (FileSystem.exists(weights)) File.copy(weights, Path.join([tree, Shard.WEIGHTS]));
+		final started: Float = Sys.time();
+		final transcript: Array<String> = [];
+		final count: Int = shards();
+		var finished: Bool = false;
+		var red: Array<String> = [];
+		final status: Int = Shard.run(reachJob(tree, reachDir, count, only, transcript, names -> red = names, whole -> finished = whole));
+		if (status != 0) {
+			final said: Array<String> = transcript.concat(red.map(name -> 'red: $name'));
+			if (!engine.ok) said.push('the engine did not build:\n$engineLog');
+			FileSystem.createDirectory(Path.directory(log));
+			File.saveContent(log, said.join('\n') + '\n');
+		}
+		final verdict: String = status == 0 ? 'passed' : 'FAILED (${red.length == 0 ? '' : '${Shard.failingLine(red)}; '}see $log)';
+		final ran: String = only == null ? 'every class' : 'the ${only.length} class(es) the change reaches';
+		return {
+			line: '$verdict in ${Math.round(Sys.time() - started)}s over $count shard(s), $ran'
+				+ (finished ? '' : ', cut before its report: the record is incomplete'),
+			finished: finished,
+			clean: status == 0 && engine.ok
+		};
+	}
+
+	/** A suite not run, for `why`: its record is whole, since no test could call a switched method, and certifies no fixture. */
+	private static function unrun(why: String): ReachSuite {
+		return { line: 'not run: $why', finished: true, clean: false };
 	}
 
 }
