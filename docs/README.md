@@ -53,6 +53,7 @@ A contract lives in ONE place. When a class doc owns it (a registry's record sha
 - A rule, a command, what a gate proves → the reference that owns the component; if a class doc already states it, link the class instead of restating. The split: an API's contract (what a class, field or handler does, its arguments, its refusals) lives in the code at the API; the architectural picture (how the pieces fit, the pipeline, the invariants, why) lives here. Where the two disagree, the code is the behaviour — fix the doc and put the refutation in `decisions.md`.
 - A number, a duration, a tree SHA, a "measured on …" → the commit message, and the journal under the reference section it was taken for (`## From § <heading>`).
 - "We tried X, measured Y, so no" → one line in `decisions.md`, appended by `node bin/dev.js decision --slice <ID> "<text>"` (never an edit of the file).
+- What a release brings to its users → a section of the root `CHANGELOG.md`, written once, from the commits since the last tag, when the release is prepared ([`release.md`](release.md) § Cut a release, step 2). A slice never edits that file; what it changed for a user goes in its commit message.
 - A phase boundary → `roadmap.md`.
 - A comment in code → an invariant, a contract, or a non-obvious "why", in one to three sentences; `doc-measurement-claim` and `doc-length` are the lint half of that rule (`cli-query-tool.md` § "The report-only rules that read comments").
 

@@ -11,9 +11,13 @@ that check only at a real publish of a new name. The npm name stands in `name` o
 ## Cut a release
 
 1. Pick a version of the form `1.2.3` that npm never had, unpublished versions included. Prereleases are refused.
-2. Optional: write what is new into `releasenote` of `haxelib.json`, which haxelib shows beside the version, and land it on
-   `main`. Leave the `version` fields alone: the workflow writes the tag's version into both manifests of its own copy and
-   commits nothing back.
+2. Write the version's section of [`CHANGELOG.md`](../CHANGELOG.md), above the older ones, and land it on `main`:
+   `## <version> (<date>)`, the date being the day of the tag. Read the commits since the last tag (`git log v<last>..`) and
+   write for a user of `apq` or the library: what is new, what changed for them, what broke. A heading inside a section is `###`
+   or deeper, so a second-level heading is always a version. This is the only time the file changes: a slice never edits it,
+   because every open line would then wait for the same file. Leave `haxelib.json` and `package.json` alone: `releasenote` is
+   true for every version, and the workflow writes the tag's version into both manifests of its own copy and commits nothing
+   back.
 3. Tag the commit and push the tag:
 
    ```sh
