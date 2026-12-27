@@ -2277,9 +2277,17 @@
 			"name": "M-REACH-LOCAL-FRESH",
 			"type": "anyparse.query.MemberTouchScan",
 			"method": "localEscape",
-			"find": "if (init == null || !isFresh(init, { tree: tree, source: source, call: freshCall })) return init?.span ?? declSpan;",
+			"find": "if (init == null || !isFresh(init, ctx)) return init?.span ?? declSpan;",
 			"replace": "return init?.span ?? declSpan;",
 			"note": "no local initializer counts as fresh, so every local collection whose loop calls anything is refused"
+		},
+		{
+			"name": "M-REACH-INHERITED-ARRAY-NOT-FRESH",
+			"type": "anyparse.query.MemberReach",
+			"method": "receiverIsFreshLocal",
+			"find": "if (decl == null || fnSpan == null) return false;",
+			"replace": "if (decl == null || fnSpan == null) return true;",
+			"note": "an array the file declares nowhere, an inherited field, counts as a fresh local, so a change to it is taken to change nothing shared"
 		},
 		{
 			"name": "M-REACH-LOCAL-ESCAPE",

@@ -282,6 +282,14 @@
 			"site": "And:0",
 			"hash": "bc328577a8aa4452a48b2805b341a6a6",
 			"reason": "equivalent: without a project root the path spelled is \"null/haxelib.json\", relative to the directory of the run, a file no project holds, so the answer is false either way; the operand states the contract for null safety"
+		},
+		{
+			"type": "anyparse.query.MemberReach",
+			"member": "receiverIsFreshLocal",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "e751aee92f0101df9a12a100fff771b8",
+			"reason": "A declaration outside fn is an outer function's local only when fn is a nested function, and localEscape counts every mention inside a nested fn as an escape, the receiver itself among them; any other declaration outside fn is no local and escapes at once. The answer is false either way."
 		}
 	]
 }

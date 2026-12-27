@@ -760,8 +760,10 @@ private typedef ReflectedNames = {
 			};
 			return Reached([step]);
 		}
-		final escape: Null<Span> =
-			_touches.localEscape(tree, source, fn, declaration, name, region, freshCall.bind(file, tree, _, 0), owns);
+		final root: QueryNode = tree;
+		final text: String = source;
+		final context: FreshContext = { tree: root, source: text, call: freshCall.bind(file, root, _, 0) };
+		final escape: Null<Span> = _touches.localEscape(context, fn, declaration, name, region, owns);
 		if (escape == null) return Proven;
 		// what follows asks how an ARRAY shared through another name is changed, which says nothing of another container
 		if (owns != null) return Unknown(Escape(file, escape));
@@ -889,7 +891,7 @@ private typedef ReflectedNames = {
 		final decl: Null<QueryNode> = TypeResolver.bindingNodeFrom(local, at, ctx.tree, _shape);
 		final init: Null<QueryNode> = decl == null ? null : CtorFieldFold.declInitializer(decl, _shape);
 		if (decl == null || init == null || !within(decl.span, fnSpan)) return null;
-		final escape: Null<Span> = _touches.localEscape(ctx.tree, ctx.source, fn, decl, local, new Span(at.from, at.from), ctx.call);
+		final escape: Null<Span> = _touches.localEscape(ctx, fn, decl, local, new Span(at.from, at.from));
 		return escape == null ? { value: BoolExprShape.unwrapParens(init, _shape.parenKind), local: decl } : null;
 	}
 
@@ -1323,12 +1325,10 @@ private typedef ReflectedNames = {
 		final span: Null<Span> = ident?.span;
 		if (ident == null || name == null || span == null || ident.kind != _shape.identKind) return false;
 		final decl: Null<QueryNode> = TypeResolver.bindingNodeFrom(name, span, tree, _shape);
-		final declSpan: Null<Span> = decl?.span;
 		final fnSpan: Null<Span> = fn.span;
-		if (decl == null || declSpan == null || fnSpan == null) return false;
-		final d: Span = declSpan;
-		final f: Span = fnSpan;
-		return d.from >= f.from && d.to <= f.to && _touches.localEscape(tree, source, fn, decl, name, region) == null;
+		if (decl == null || fnSpan == null) return false;
+		final context: FreshContext = { tree: tree, source: source };
+		return within(decl.span, fnSpan) && _touches.localEscape(context, fn, decl, name, region) == null;
 	}
 
 	/**

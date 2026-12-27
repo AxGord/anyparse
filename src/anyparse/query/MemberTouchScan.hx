@@ -208,8 +208,7 @@ private typedef TouchWalk = {
 	 * not a local, or whose initializer is not freshly built, escapes at once.
 	 */
 	public function localEscape(
-		tree: QueryNode, source: String, fn: QueryNode, declaration: QueryNode, name: String, region: Span, ?freshCall: QueryNode -> Bool,
-		?owns: OwnMethods
+		ctx: FreshContext, fn: QueryNode, declaration: QueryNode, name: String, region: Span, ?owns: OwnMethods
 	): Null<Span> {
 		final methods: OwnMethods = owns ?? arrayMethods(_scope.shape);
 		final shape: RefShape = _scope.shape;
@@ -217,7 +216,7 @@ private typedef TouchWalk = {
 		if (declSpan == null) return fn.span ?? region;
 		if (!(shape.localDeclKinds ?? []).contains(declaration.kind)) return declSpan;
 		final init: Null<QueryNode> = CtorFieldFold.declInitializer(declaration, shape);
-		if (init == null || !isFresh(init, { tree: tree, source: source, call: freshCall })) return init?.span ?? declSpan;
+		if (init == null || !isFresh(init, ctx)) return init?.span ?? declSpan;
 		final closures: Array<String> = ShapeVocab.nestedFunctionKinds(shape);
 		final end: Int = rerunEnd(fn, region);
 		var found: Null<Span> = null;

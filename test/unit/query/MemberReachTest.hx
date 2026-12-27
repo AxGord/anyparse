@@ -842,6 +842,17 @@ class MemberReachTest extends Test {
 		assertMatch(askLocal(src, 'xs'), r -> r.match(Unknown(Aliased(_, _, _, _))));
 	}
 
+	@:pin('control')
+	@:killer('M-REACH-INHERITED-ARRAY-NOT-FRESH')
+	public function testAnInheritedArrayTheRegionChangesMayBeTheOneAsked(): Void {
+		// `shared` is declared in another file, so nothing here says it is unshared: `xs` may be the same array
+		final base: String = 'class B { var shared:Array<Int> = []; }';
+		for (change in ['shared[0] = 1;', 'shared.push(1);']) {
+			final src: String = 'class C extends B { function f(xs:Array<Int>):Void { /*<*/ $change var y:Int = xs[0]; /*>*/ } }';
+			assertMatch(askLocalIn([src, base], 'xs'), r -> r.match(Unknown(Aliased(_, _, 'F0.hx', _))));
+		}
+	}
+
 	public function testLocalFromAFreshReturningMethodIsUnshared(): Void {
 		// `all` builds a new array and hands out nothing but that: a local it initialises is as unshared as a literal
 		final src: String =
