@@ -8155,6 +8155,14 @@
 			"find": "short ? texts.note : texts.body",
 			"replace": "texts.body",
 			"note": "haxelib is given the whole Markdown section"
+		},
+		{
+			"name": "M-FIXTURE-REPORT-DOC-WRITER",
+			"type": "dev.MutationFixtureFile",
+			"method": "save",
+			"find": "JsonFormat.instance.compactWriteOptions",
+			"replace": "JsonFormat.instance.defaultWriteOptions",
+			"note": "the runner writes its report through the Doc writer, whose strings go through JsonText.quote, so an arm cutting that member garbles the report its own verdict is read from"
 		}
 	]
 }

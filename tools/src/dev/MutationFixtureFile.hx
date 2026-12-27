@@ -16,8 +16,12 @@ import sys.io.File;
 	public static final ENV: String = 'APQ_MUTATION_FIXTURE_REPORT';
 	public static final SUFFIX: String = '.fixtures.json';
 
+	/**
+	 * The mutated runner writes this file itself, so it is written compact: the native door hands the whole report to the
+	 * engine, and a cut in the JSON string or layout code under test cannot garble the evidence of its own run.
+	 */
 	public static function save(path: String, report: MutationFixtureReport): Void {
-		File.saveContent(path, MutationFixtureWriter.write(report, JsonFormat.instance.defaultWriteOptions));
+		File.saveContent(path, MutationFixtureWriter.write(report, JsonFormat.instance.compactWriteOptions));
 	}
 
 	public static function read(log: String): Null<MutationFixtureReport> {
