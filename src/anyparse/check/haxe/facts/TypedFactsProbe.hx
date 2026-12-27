@@ -226,6 +226,7 @@ typedef FactsProbe = {
 		},
 		{ path: 'anyparse/query/FactKinds.hx', text: EmbeddedSource.text('anyparse/query/FactKinds.hx') },
 		{ path: 'anyparse/query/FactsTypeText.hx', text: EmbeddedSource.text('anyparse/query/FactsTypeText.hx') },
+		{ path: 'anyparse/query/FileClock.hx', text: EmbeddedSource.text('anyparse/query/FileClock.hx') },
 		{ path: 'anyparse/query/FileIdentity.hx', text: EmbeddedSource.text('anyparse/query/FileIdentity.hx') },
 		{ path: 'anyparse/grammar/json/JsonText.hx', text: EmbeddedSource.text('anyparse/grammar/json/JsonText.hx') }
 	];

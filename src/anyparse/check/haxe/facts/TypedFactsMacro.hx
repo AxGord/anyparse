@@ -4,6 +4,7 @@ package anyparse.check.haxe.facts;
 import anyparse.check.haxe.facts.TypedFactsTypeStrings.*;
 import anyparse.grammar.json.JsonText;
 import anyparse.query.FactKinds;
+import anyparse.query.FileClock;
 import anyparse.query.FileIdentity;
 import haxe.macro.Context;
 import haxe.macro.Expr.ComplexType;
@@ -58,15 +59,14 @@ typedef InlineMethod = {
 	/** This module: the probe itself is not the build's code. */
 	private static inline final OWN_MODULE: String = 'anyparse.check.haxe.facts.TypedFactsMacro';
 
-	/** Milliseconds in a second: `Date.getTime` counts the one, `Sys.time` the other. */
-	private static inline final MS_PER_SECOND: Float = 1000;
-
 	private static var installed: Bool = false;
 
 	/** The writer of the compile's facts once the hook first ran (`run`), which every later round of it continues. */
 	private static var current: Null<TypedFactsMacro> = null;
 
-	/** When the compile started, in `Sys.time` seconds (`run`). */
+	/**
+	 * When the compile started: the stamp its facts file got then (`FileClock.mark`, `run`).
+	 */
 	private static var started: Float = 0;
 
 	/** Nodes written, for the closing record. */
@@ -171,7 +171,7 @@ typedef InlineMethod = {
 		_homes[file] = true;
 		final bytes: Null<haxe.io.Bytes> = try File.getBytes(file) catch (exception: haxe.Exception) null;
 		if (bytes == null) return;
-		final changed: Bool = writtenSince(file, started);
+		final changed: Bool = FileClock.writtenSince(file, started);
 		line(
 			'{"k":"src","path":${JsonText.quote(file)},"len":${bytes.length},"md5":"${haxe.crypto.Md5.make(bytes).toHex()}"'
 			+ (changed ? ',"changed":true}' : '}')
@@ -476,7 +476,7 @@ typedef InlineMethod = {
 		if (installed) return;
 		installed = true;
 		// an init macro runs before any module is parsed: a file written after this was not the text the compile read
-		started = Sys.time();
+		started = FileClock.mark(path);
 		Context.onAfterTyping(moduleTypes -> {
 			// the compiler runs the hook again over the types defined since it last ran — by another hook, or by the
 			// `@:genericBuild` the walk asked again (`genericBuilt`): their records follow, each round closed by an `end`
@@ -496,12 +496,6 @@ typedef InlineMethod = {
 			writer.line('{"k":"end","nodes":${writer.nodes},"types":${writer._types}}');
 			writer._out.close();
 		});
-	}
-
-	/** Whether `file` was modified at or after `time` (`Sys.time` seconds); true when it cannot be told. */
-	public static function writtenSince(file: String, time: Float): Bool {
-		final mtime: Null<Float> = try sys.FileSystem.stat(file).mtime.getTime() / MS_PER_SECOND catch (exception: haxe.Exception) null;
-		return mtime == null || mtime >= time;
 	}
 
 	/** The file `p` lies in. */

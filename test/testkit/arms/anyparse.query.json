@@ -19347,6 +19347,45 @@
 			"find": "SourceText.REGION_EXCERPT_CHARS",
 			"replace": "prose.length",
 			"note": "set-doc quotes the whole text of a further doc block, so its report line grows with that block"
+		},
+		{
+			"name": "M-FACTS-WRITTEN-DURING",
+			"type": "anyparse.query.FileClock",
+			"method": "writtenSince",
+			"force": "false",
+			"note": "a file written while the facts compile ran is certified by a hash of the text it has now"
+		},
+		{
+			"name": "M-FILE-CLOCK-SAME-TICK",
+			"type": "anyparse.query.FileClock",
+			"method": "writtenSince",
+			"find": "stamp >= ",
+			"replace": "stamp > ",
+			"note": "a file written in the tick the moment was marked in passes for unchanged"
+		},
+		{
+			"name": "M-FILE-CLOCK-WHOLE-SECONDS",
+			"type": "anyparse.query.FileClock",
+			"method": "writtenSince",
+			"find": "stamp % MS_PER_SECOND == 0",
+			"replace": "false",
+			"note": "a stamp its file system rounded down to a whole second passes for one before the moment"
+		},
+		{
+			"name": "M-FILE-CLOCK-MARK-UNWRITTEN",
+			"type": "anyparse.query.FileClock",
+			"method": "mark",
+			"find": "sys.io.File.saveContent(path, '\\n');",
+			"replace": "",
+			"note": "the moment is the stamp of whatever last wrote the file"
+		},
+		{
+			"name": "M-FILE-CLOCK-FINE-UNIT",
+			"type": "anyparse.query.FileClock",
+			"method": "writtenSince",
+			"find": "Math.ffloor(moment / unit) * unit",
+			"replace": "(whole ? Math.ffloor(moment / unit) * unit : moment)",
+			"note": "a stamp its file system rounded down to a unit finer than a second passes for one before the moment"
 		}
 	]
 }

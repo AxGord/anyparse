@@ -603,13 +603,6 @@
 			"note": "a `final class` names no type, so every declaration in one reads as homeless and declines"
 		},
 		{
-			"name": "M-FACTS-WRITTEN-DURING",
-			"type": "anyparse.check.haxe.facts.TypedFactsMacro",
-			"method": "writtenSince",
-			"force": "false",
-			"note": "a file written while the facts compile ran is certified by a hash of the text it has now"
-		},
-		{
 			"name": "M-FACTS-VALUE-TYPE-FLOWS",
 			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
 			"method": "typeIdAt",
@@ -1405,6 +1398,14 @@
 			"find": "memo.readsStored()",
 			"replace": "memo.persisted",
 			"note": "a --fix run never reads or stores the facts, so each process of one project run compiles every configuration again"
+		},
+		{
+			"name": "M-FACTS-START-BY-CLOCK",
+			"type": "anyparse.check.haxe.facts.TypedFactsMacro",
+			"method": "run",
+			"find": "FileClock.mark(path)",
+			"replace": "Date.now().getTime()",
+			"note": "the start of a facts compile is read off the clock again, which a file written just after it may be stamped before"
 		}
 	]
 }
