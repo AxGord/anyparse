@@ -1,6 +1,7 @@
 package unit.dev;
 
 import anyparse.grammar.json.JsonFormat;
+import anyparse.query.FileIdentity;
 import dev.HookPayloadWriter;
 import dev.LintWarn;
 import dev.Repo;
@@ -50,7 +51,8 @@ import unit.cli.CliFixture;
 
 	public function testTheWrittenFilesOfTheTree(): Void {
 		TempDir.with(dir -> {
-			final root: String = dir.path;
+			// `written` takes the root as git spells it, and the temporary directory may stand behind a symlink.
+			final root: String = FileIdentity.realPath(dir.path);
 			FileSystem.createDirectory('$root/src');
 			for (name in ['A.hx', 'B.hx', 'C.hx']) File.saveContent('$root/src/$name', '');
 			final wrote: Array<String> = [

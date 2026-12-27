@@ -122,7 +122,10 @@ import sys.io.File;
 			Assert.isTrue(paths.isScratch('$root/linked/node_modules/package'));
 			Assert.isTrue(paths.isScratch('$root/linked/.git'));
 			Assert.isFalse(paths.isScratch('$root/linked/tool-logs-extra/output'));
-			Assert.isFalse(paths.isScratch(FileIdentity.realPath(Sys.getCwd())));
+			Assert.isFalse(paths.isScratch('/gate-paths-outside/file'));
+			// The suite may itself run under a scratch root or a `-logs` directory, so the working directory is only compared.
+			final cwd: String = FileIdentity.realPath(Sys.getCwd());
+			Assert.equals(new GatePaths(root, []).isScratch(cwd), new GatePaths(root, ['']).isScratch(cwd));
 			Assert.isTrue(new GatePaths(root, ['/']).isScratch('/gate-paths-scratch/file'));
 		});
 	}
