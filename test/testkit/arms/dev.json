@@ -8083,6 +8083,78 @@
 			"find": "for (attempt in TrackTiming.SERVER_KINDS)",
 			"replace": "for (attempt in [TrackTiming.COLD])",
 			"note": "a build the slot's compiler server made is recorded as a cold one, so the cpu line counts it as a track that waited all along"
+		},
+		{
+			"name": "M-RELEASE-NOTES-RUNS-ON",
+			"type": "dev.ReleaseNotes",
+			"method": "read",
+			"find": "if (inside) break;",
+			"replace": "if (inside) continue;",
+			"note": "the heading of the next version does not end the section, so the walk goes on past it"
+		},
+		{
+			"name": "M-RELEASE-NOTES-FENCE-ENDS",
+			"type": "dev.ReleaseNotes",
+			"method": "read",
+			"find": "case Blank(_, _):",
+			"replace": "case Blank(_, _):\n\t\t\tcase Fence(_, _): break;",
+			"note": "a fenced block ends the section, as a heading line in it would"
+		},
+		{
+			"name": "M-RELEASE-NOTES-FIRST-BLOCK-ALONE",
+			"type": "dev.ReleaseNotes",
+			"method": "read",
+			"find": "section[section.length - 1].to",
+			"replace": "section[0].to",
+			"note": "the body stops after the first block of the section"
+		},
+		{
+			"name": "M-RELEASE-NOTES-ANY-VERSION",
+			"type": "dev.ReleaseNotes",
+			"method": "read",
+			"find": "inside = versionOf(heading.text) == version;",
+			"replace": "inside = versionOf(heading.text) != null;",
+			"note": "the newest section answers for every version"
+		},
+		{
+			"name": "M-RELEASE-NOTES-EMPTY-PASSES",
+			"type": "dev.ReleaseNotes",
+			"method": "read",
+			"find": "if (lead == null) return null;",
+			"replace": "if (lead == null) return { body: \"\", note: \"\" };",
+			"note": "a missing or an empty section is released as an empty page"
+		},
+		{
+			"name": "M-RELEASE-NOTES-LAST-PARAGRAPH",
+			"type": "dev.ReleaseNotes",
+			"method": "read",
+			"find": "lead ??= span;",
+			"replace": "lead = span;",
+			"note": "the note is the last paragraph of the section"
+		},
+		{
+			"name": "M-RELEASE-NOTES-OTHER-HEADING-THROWS",
+			"type": "dev.ReleaseNotes",
+			"method": "versionOf",
+			"find": "try ReleaseHeadingParser.parse(text).version catch (_: ParseError) null",
+			"replace": "ReleaseHeadingParser.parse(text).version",
+			"note": "one heading that names no version fails every read of the changelog"
+		},
+		{
+			"name": "M-RELEASE-NOTES-EXIT-ZERO",
+			"type": "dev.ReleaseNotes",
+			"method": "main",
+			"find": "return 1;",
+			"replace": "return 0;",
+			"note": "the release goes on without a section in the changelog"
+		},
+		{
+			"name": "M-RELEASE-NOTES-NOTE-IGNORED",
+			"type": "dev.ReleaseNotes",
+			"method": "main",
+			"find": "short ? texts.note : texts.body",
+			"replace": "texts.body",
+			"note": "haxelib is given the whole Markdown section"
 		}
 	]
 }

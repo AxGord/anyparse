@@ -52,6 +52,7 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 		{ name: 'battery', main: Battery.main, usage: Battery.USAGE },
 		{ name: 'base-engine', main: BaseEngine.main, usage: BaseEngine.USAGE },
 		{ name: 'haxelib-pack', main: HaxelibPack.main, usage: HaxelibPack.USAGE },
+		{ name: 'release-notes', main: ReleaseNotes.main, usage: ReleaseNotes.USAGE },
 		{ name: 'parity', main: Parity.main, usage: Parity.USAGE },
 		{ name: 'probe', main: Probe.main, usage: Probe.USAGE },
 

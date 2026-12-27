@@ -11,7 +11,7 @@ on:
         type: string
         required: true
       skip_npm:
-        description: npm already has this version; release to haxelib only
+        description: npm already has this version; release to haxelib and GitHub only
         type: boolean
         default: false
 
@@ -27,6 +27,7 @@ defaults:
     shell: bash
 
 env:
+  HXNODEJS: '12.2.0'
   # the npm package, `name` of package.json; the haxelib package is `anyparse`
   NPM_PACKAGE: anyparse-cli
 
@@ -62,7 +63,27 @@ jobs:
             exit 1
           fi
           if [ "$SKIP_NPM" != true ] && [ "$found" = "$VERSION" ]; then
-            echo "::error::npm already has $NPM_PACKAGE@$VERSION: run this workflow by hand with skip_npm to release it to haxelib"
+            echo "::error::npm already has $NPM_PACKAGE@$VERSION: run this workflow by hand with skip_npm to release it to haxelib and GitHub"
+            exit 1
+          fi
+      # The section is the text of the GitHub release and of haxelib's note, so a tag without one stops before the tests.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ steps.version.outputs.version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb # v2.1.1
+        with:
+          haxe-version: '4.3.7'
+      - name: Find the version in CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          haxelib install hxnodejs "$HXNODEJS" --quiet
+          haxe tools/dev.hxml
+          if ! node bin/dev.js release-notes "$VERSION"; then
+            echo "::error::CHANGELOG.md of the tag v$VERSION has no text for $VERSION: write its section and move the tag"
             exit 1
           fi
 
@@ -94,7 +115,8 @@ jobs:
       - name: Publish to npm
         run: npm publish "./$NPM_PACKAGE-$VERSION.tgz" --access public
 
-  # A skipped npm job would skip this one too, hence the explicit condition; the same holds for clean-install.
+  # A skipped npm job would skip this one too, hence the explicit condition; the same holds for github-release and
+  # clean-install.
   haxelib:
     needs: [version, test, npm]
     if: >-
@@ -144,6 +166,30 @@ jobs:
               exit 1
               ;;
           esac
+
+  # A release that exists keeps its title and gets the text again, so a rerun and a run with skip_npm are safe.
+  github-release:
+    needs: [version, haxelib]
+    if: ${{ !cancelled() && github.repository == 'AxGord/anyparse' && needs.haxelib.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - name: Create the GitHub release or update its text
+        run: |
+          if gh release view "v$VERSION" > /dev/null; then
+            gh release edit "v$VERSION" --notes-file release-notes.md
+          else
+            gh release create "v$VERSION" --verify-tag --title "anyparse $VERSION" --notes-file release-notes.md
+          fi
 
   clean-install:
     name: clean install by ${{ matrix.route }} on ${{ matrix.os }}

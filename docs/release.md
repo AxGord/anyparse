@@ -1,8 +1,9 @@
 # Releasing anyparse
 
 A release puts one version on two registries: `anyparse-cli` on [npm](https://www.npmjs.com/package/anyparse-cli), the built
-`apq`, and `anyparse` on [haxelib](https://lib.haxe.org/p/anyparse/), the library and the installer of `apq`. Pushing the tag
-`v<version>` does it, through [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+`apq`, and `anyparse` on [haxelib](https://lib.haxe.org/p/anyparse/), the library and the installer of `apq`. It then makes the
+GitHub release of the tag, with the version's section of [`CHANGELOG.md`](../CHANGELOG.md) as its text. Pushing the tag
+`v<version>` does it all, through [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
 The names differ because npm refuses to publish `anyparse`: it finds the name too similar to the package `argparse`. npm makes
 that check only at a real publish of a new name. The npm name stands in `name` of `package.json`, in `NPM_PACKAGE` of
@@ -15,9 +16,18 @@ that check only at a real publish of a new name. The npm name stands in `name` o
    `## <version> (<date>)`, the date being the day of the tag. Read the commits since the last tag (`git log v<last>..`) and
    write for a user of `apq` or the library: what is new, what changed for them, what broke. A heading inside a section is `###`
    or deeper, so a second-level heading is always a version. This is the only time the file changes: a slice never edits it,
-   because every open line would then wait for the same file. Leave `haxelib.json` and `package.json` alone: `releasenote` is
-   true for every version, and the workflow writes the tag's version into both manifests of its own copy and commits nothing
-   back.
+   because every open line would then wait for the same file. The section is the text of the GitHub release, and its first
+   paragraph with a link to that release is the note haxelib shows, as plain text: open it with a paragraph that says in a
+   sentence or two what the release brings. Read both texts before the tag:
+
+   ```sh
+   haxe tools/dev.hxml
+   node bin/dev.js release-notes 1.2.3
+   node bin/dev.js release-notes 1.2.3 --note
+   ```
+
+   Leave `haxelib.json` and `package.json` alone: the workflow writes the tag's version into both manifests of its own copy,
+   and the note into `releasenote`, and commits nothing back. The committed `releasenote` stays true for every version.
 3. Tag the commit and push the tag:
 
    ```sh
@@ -25,7 +35,7 @@ that check only at a real publish of a new name. The npm name stands in `name` o
    git push origin v1.2.3
    ```
 
-4. Watch the run (`gh run watch`). It is done when both routes of `clean-install` are green.
+4. Watch the run (`gh run watch`). It is done when `github-release` and both routes of `clean-install` are green.
 
 ## The first release
 
@@ -41,7 +51,7 @@ the files the workflow built and tested:
    npm publish ./anyparse-cli-1.2.3.tgz --access public
    ```
 
-3. Release the same version to haxelib, without npm:
+3. Release the same version to haxelib and GitHub, without npm:
 
    ```sh
    gh workflow run release.yml -f version=1.2.3 -f skip_npm=true
@@ -64,10 +74,11 @@ haxelib needs the password of the haxelib user `AxGord` in the repository secret
 
 | job | what it does |
 |---|---|
-| `version` | takes the version from the tag; stops when npm already has it |
-| `test` | calls [`ci.yml`](../.github/workflows/ci.yml) on the tag: the tests, both packages under the release's version, and each package installed and run on Linux and Windows; the haxelib package also builds with Haxe 4.3.4, the minimum |
+| `version` | takes the version from the tag; stops when npm already has it, or when `CHANGELOG.md` of the tag has no section for it or an empty one (one without a paragraph of text) |
+| `test` | calls [`ci.yml`](../.github/workflows/ci.yml) on the tag: the tests, both packages under the release's version, the haxelib one with the release's note, and each package installed and run on Linux and Windows; the haxelib package also builds with Haxe 4.3.4, the minimum |
 | `npm` | publishes the packed file `test` made, by OIDC |
-| `haxelib` | waits until npm shows the version, then submits the packed file; a version haxelib already has is left as it is |
+| `haxelib` | waits until npm shows the version, then submits the packed file; a version haxelib already has is left as it is, its note too |
+| `github-release` | creates the GitHub release of the tag, `anyparse <version>`, with the section of `CHANGELOG.md` as its text; a release that exists gets the text again, over any edit made on GitHub |
 | `clean-install` | on Linux and Windows, installs from npm and, on another machine, from haxelib, and runs `apq --version` |
 
 npm comes first because `haxelib run anyparse install` takes the prebuilt `apq` of its own version from npm. Each of these jobs
@@ -88,6 +99,7 @@ install, that the command answers its version from bash and from `cmd.exe`, and 
 | anything before `npm` | nothing is published. Rerun the failed jobs, or fix it, move the tag and push it again |
 | `npm`, and npm does not show the version | rerun the failed jobs |
 | `npm`, but npm shows the version | run by hand with `skip_npm`, as in step 3 of the first release |
-| `haxelib` or `clean-install` | rerun the failed jobs; a rerun does not publish to npm again. When the run is too old to rerun, run by hand with `skip_npm` |
+| `haxelib`, `github-release` or `clean-install` | rerun the failed jobs; a rerun does not publish to npm again. When the run is too old to rerun, run by hand with `skip_npm` |
 
-A run by hand takes the code of the tag `v<version>`, whatever branch it is started from, and tests it again.
+A run by hand takes the code of the tag `v<version>`, whatever branch it is started from, and tests it again. The changelog is
+the tag's too, so a tag older than `CHANGELOG.md` (v0.2.0) stops in `version`; its release exists already.
