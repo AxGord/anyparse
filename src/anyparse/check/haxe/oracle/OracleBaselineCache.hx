@@ -71,6 +71,18 @@ import sys.io.File;
 		return #if (sys || nodejs) Path.join([TempScratch.root(), '${stem(oracle)}.json']) #else '' #end;
 	}
 
+	/**
+	 * Drop the baseline kept for `oracle`: its checkout has taken the answer for its present input from another one's compile, where
+	 * a compile of its own would have replaced the baseline, and the files the fingerprint cannot see may have changed since.
+	 */
+	public static function forget(oracle: OracleConfig): Void {
+		#if (sys || nodejs)
+		try sys.FileSystem.deleteFile(recordFile(oracle)) catch (exception: Exception) { // noqa: swallowed-exception
+			// there is none
+		}
+		#end
+	}
+
 	private static inline function green(run: ProcessRun): Bool {
 		return run.status == 0 && run.failure == '' && !run.overflowed;
 	}

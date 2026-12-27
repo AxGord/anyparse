@@ -292,7 +292,8 @@ import anyparse.query.Cli;
 			fingerprint: 'f',
 			roots: [dir],
 			hashed: [file => 'h'],
-			libraries: []
+			libraries: [],
+			outputs: []
 		};
 		OracleBaselineCache.store(oracle, hashed, transcript(1, file));
 		Assert.isNull(OracleBaselineCache.load(oracle, 'f'), 'a red compile is not kept');
@@ -308,7 +309,8 @@ import anyparse.query.Cli;
 			fingerprint: 'f',
 			roots: [dir],
 			hashed: [],
-			libraries: []
+			libraries: [],
+			outputs: []
 		}, transcript(0, file));
 		Assert.isNull(OracleBaselineCache.load(oracle, 'f'), 'nor one that read a file the fingerprint did not hash');
 		OracleBaselineCache.store(oracle, hashed, transcript(0, file));

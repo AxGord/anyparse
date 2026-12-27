@@ -7,14 +7,18 @@ import anyparse.check.haxe.oracle.OracleCoverage;
 import anyparse.check.haxe.oracle.OracleRunMemo;
 import anyparse.core.FileLines;
 import anyparse.query.ReachLiveness.ReachConfiguration;
+import haxe.io.Path;
+
+using Lambda;
 
 /** A fixture directory and its one configuration. */
 private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 
 /**
  * `TypedFactsCache` - a run whose facts compile carries the builds' probe answers an input an earlier run compiled from what
- * that run stored, a `--fix` run only for the tree it began on. Compiles are counted by the compiler itself (`CompileCounter`); each
- * fixture names its hxml uniquely, since a record is named by the hxml's file name, and removes its record when done.
+ * that run stored, in this checkout or another of the same content, a `--fix` run only for the tree it began on. Compiles are
+ * counted by the compiler itself (`CompileCounter`); each fixture names its hxml uniquely, since the store is named by the
+ * hxml's file name, and removes it when done.
  */
 @:nullSafety(Strict) final class TypedFactsCacheTest extends Test {
 
@@ -31,7 +35,7 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 		final fixture: Fixture = project();
 		final first: Null<CompilerFacts> = TypedFactsProbe.probeAll(configured(fixture, true));
 		Assert.equals(1, CompileCounter.count(fixture.dir), 'the first report compiled');
-		Assert.isTrue(sys.FileSystem.exists(TypedFactsCache.recordFile(fixture.oracle)), 'and stored what it compiled');
+		Assert.equals(1, kept(fixture, 'json').length, 'and stored what it compiled');
 		final again: Array<OracleConfig> = configured(fixture, true);
 		final read: Null<CompilerFacts> = TypedFactsProbe.probeAll(again);
 		Assert.equals(1, CompileCounter.count(fixture.dir), 'the second report compiled nothing');
@@ -110,40 +114,24 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 		#if (sys || nodejs)
 		final fixture: Fixture = project();
 		final file: String = '${fixture.dir}/Main.hx';
-		final ridden: TypedFactsRidden = {
-			verbose: {
-				status: 0,
-				out: 'Parsed $file\n',
-				err: '',
-				failure: '',
-				overflowed: false
-			},
-			configuration: {
-				name: 'build',
-				defined: [],
-				everDefined: [],
-				values: [],
-				compiled: [file],
-				types: []
-			}
-		};
-		final hashed: TypedFactsKey = { key: 'a', base: fixture.dir, hashed: [file => 'h'] };
+		final ridden: TypedFactsRidden = riddenOf(file, '');
+		function key(sources: String, hashed: Map<String, String>): TypedFactsKey {
+			return { slot: { bound: 'own', sources: sources, data: null }, base: fixture.dir, hashed: hashed };
+		}
+		final hashed: TypedFactsKey = key('a', [file => 'h']);
 		final facts: String = '${fixture.dir}/facts.jsonl';
 		sys.io.File.saveContent(facts, 'facts\n');
-		TypedFactsCache.store(fixture.oracle, hashed, { key: 'b', base: fixture.dir, hashed: [file => 'h'] }, facts, ridden);
-		Assert.isFalse(sys.FileSystem.exists(TypedFactsCache.recordFile(fixture.oracle)), 'the input moved during the compile');
-		TypedFactsCache.store(
-			fixture.oracle, { key: 'a', base: fixture.dir, hashed: [] }, { key: 'a', base: fixture.dir, hashed: [] },
-			facts, ridden
-		);
-		Assert.isFalse(sys.FileSystem.exists(TypedFactsCache.recordFile(fixture.oracle)), 'the compile parsed a file the key did not hash');
+		TypedFactsCache.store(fixture.oracle, hashed, key('b', [file => 'h']), facts, ridden);
+		Assert.equals(0, kept(fixture, 'json').length, 'the input moved during the compile');
+		TypedFactsCache.store(fixture.oracle, key('a', []), key('a', []), facts, ridden);
+		Assert.equals(0, kept(fixture, 'json').length, 'the compile parsed a file the key did not hash');
 		TypedFactsCache.store(fixture.oracle, hashed, hashed, facts, ridden);
 		final stored: Null<TypedFactsStored> = TypedFactsCache.load(fixture.oracle, hashed);
 		Assert.notNull(stored);
-		final lines: Null<FileLines> = stored == null ? null : TypedFactsCache.dump(fixture.oracle, stored);
+		final lines: Null<FileLines> = stored == null ? null : TypedFactsCache.dump(stored);
 		Assert.same(['facts'], lines == null ? null : [ for (line in lines) line ]);
 		lines?.close();
-		Assert.isNull(TypedFactsCache.load(fixture.oracle, { key: 'c', base: fixture.dir, hashed: [file => 'h'] }));
+		Assert.isNull(TypedFactsCache.load(fixture.oracle, key('c', [file => 'h'])));
 		remove(fixture);
 		#else
 		Assert.pass('non-sys target');
@@ -157,7 +145,7 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 		#if (sys || nodejs)
 		final fixture: Fixture = project();
 		final first: Null<CompilerFacts> = TypedFactsProbe.probeAll(configured(fixture, true));
-		sys.io.File.saveContent(TypedFactsCache.dumpFile(fixture.oracle), 'the facts of another tree\n');
+		for (dump in kept(fixture, 'jsonl')) sys.io.File.saveContent(dump, 'the facts of another tree\n');
 		final read: Null<CompilerFacts> = TypedFactsProbe.probeAll(configured(fixture, true));
 		Assert.equals(2, CompileCounter.count(fixture.dir), 'the replaced dump compiled again');
 		Assert.equals(0, read?.dropped.length);
@@ -203,15 +191,258 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 		#end
 	}
 
+	/**
+	 * A second checkout of the same content reads the facts, the typecheck and the build the first one compiled, each path in
+	 * them its own; an edit in it compiles.
+	 */
+	@:pin('control')
+	@:killer('M-FACTSCACHE-CHECKOUT-IN-KEY')
+	@:killer('M-FACTSCACHE-FOREIGN-PATHS')
+	public function testAnotherCheckoutOfTheSameContentCompilesNothing(): Void {
+		#if (sys || nodejs)
+		final first: Fixture = repository([]);
+		final second: Fixture = copyOf(first);
+		Assert.notNull(TypedFactsProbe.probeAll(configured(first, true)));
+		Assert.equals(1, CompileCounter.count(first.dir));
+		final asked: Array<OracleConfig> = configured(second, true);
+		final read: Null<CompilerFacts> = TypedFactsProbe.probeAll(asked);
+		Assert.equals(0, CompileCounter.count(second.dir), 'the second checkout compiled nothing');
+		Assert.equals(0, read?.dropped.length);
+		final build: Null<ReachConfiguration> = OracleRunMemo.of(asked)?.builds(asked)[0];
+		final compiled: Array<String> = build?.compiled ?? [];
+		Assert.isTrue(compiled.exists(path -> path.endsWith('${Path.withoutDirectory(second.dir)}/Main.hx')), 'the build names its files');
+		Assert.isFalse(compiled.exists(path -> path.contains(Path.withoutDirectory(first.dir))), 'and none of the first checkout');
+		sys.io.File.saveContent('${second.dir}/Main.hx', EDITED);
+		Assert.notNull(TypedFactsProbe.probeAll(configured(second, true)));
+		Assert.equals(1, CompileCounter.count(second.dir), 'an edit in it compiles');
+		remove(first);
+		remove(second);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * Facts homed in a library the project keeps under its own root name the checkout by its absolute path: they answer that
+	 * checkout again, and another one compiles its own.
+	 */
+	@:pin('control')
+	@:killer('M-FACTSCACHE-NAMED-CHECKOUT-SHARED')
+	public function testFactsThatNameTheirCheckoutAnswerItAlone(): Void {
+		#if (sys || nodejs)
+		final first: Fixture = repository([
+			{ name: '.haxelib/shelf/.current', source: '1.0.0' },
+			{ name: '.haxelib/shelf/1,0,0/Shelf.hx', source: 'class Shelf {\n\tpublic static function size():Int return 1;\n}\n' },
+			{
+				name: '.haxelib/shelf/1,0,0/haxelib.json',
+				source: '{"name":"shelf","version":"1.0.0","license":"MIT","releasenote":"-","contributors":["a"]}'
+			}
+		], '-lib shelf\nShelf\n');
+		final second: Fixture = copyOf(first);
+		Assert.notNull(TypedFactsProbe.probeAll(configured(first, true)));
+		Assert.notNull(TypedFactsProbe.probeAll(configured(first, true)));
+		Assert.equals(1, CompileCounter.count(first.dir), 'its own checkout reads them again');
+		Assert.notNull(TypedFactsProbe.probeAll(configured(second, true)));
+		Assert.equals(1, CompileCounter.count(second.dir), 'the other one compiled');
+		remove(first);
+		remove(second);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * Facts no other checkout may read, since the files beside the sources moved during the compile, could not be compared, or a
+	 * text spells the mark that stands for a root, are read back by their own checkout word for word.
+	 */
+	public function testUnsharedFactsAreReadBackWordForWord(): Void {
+		#if (sys || nodejs)
+		final fixture: Fixture = project();
+		final file: String = '${fixture.dir}/Main.hx';
+		final facts: String = '${fixture.dir}/facts.jsonl';
+		sys.io.File.saveContent(facts, 'facts\n');
+		function key(bound: String, data: Null<String>): TypedFactsKey {
+			return { slot: { bound: bound, sources: 'sources', data: data }, base: fixture.dir, hashed: [file => 'h'] };
+		}
+		final compiles: Array<{ before: Null<String>, after: Null<String>, err: String }> = [
+			{ before: 'then', after: 'now', err: '' },
+			{ before: null, after: null, err: '' },
+			{ before: 'marked', after: 'marked', err: '<<apq:checkout>>/Main.hx' }
+		];
+		for (taken in compiles) {
+			final ridden: TypedFactsRidden = riddenOf(file, taken.err);
+			TypedFactsCache.store(fixture.oracle, key('own', taken.before), key('own', taken.after), facts, ridden);
+			Assert.same(ridden, TypedFactsCache.load(fixture.oracle, key('own', null))?.ridden);
+			for (data in [taken.before, taken.after])
+				Assert.isNull(TypedFactsCache.load(fixture.oracle, key('other', data)), 'another checkout compiles');
+		}
+		remove(fixture);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A configuration keeps the facts of a few inputs and no more: a dump is large, and every edit is another input. */
+	public function testAConfigurationKeepsTheFactsOfAFewInputs(): Void {
+		#if (sys || nodejs)
+		final fixture: Fixture = project();
+		final file: String = '${fixture.dir}/Main.hx';
+		final facts: String = '${fixture.dir}/facts.jsonl';
+		sys.io.File.saveContent(facts, 'facts\n');
+		for (n in 0...8) {
+			final key: TypedFactsKey = {
+				slot: { bound: 'checkout$n', sources: 'sources', data: null },
+				base: fixture.dir,
+				hashed: [file => 'h']
+			};
+			TypedFactsCache.store(fixture.oracle, key, key, facts, riddenOf(file, ''));
+			Assert.notNull(TypedFactsCache.load(fixture.oracle, key));
+		}
+		Assert.equals(4, kept(fixture, 'jsonl').length);
+		Assert.equals(4, kept(fixture, 'json').length);
+		remove(fixture);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A checkout whose files beside the sources cannot be compared, one with a repository nested in it, asks for its own facts alone. */
+	public function testACheckoutThatCannotBeComparedSharesNoFacts(): Void {
+		#if (sys || nodejs)
+		final fixture: Fixture = repository([]);
+		function compared(): Null<String> {
+			return TypedFactsCache.keys(configured(fixture, true), 'engine')[0]?.slot.data;
+		}
+		Assert.notNull(compared());
+		sys.FileSystem.createDirectory('${fixture.dir}/nested');
+		sys.io.File.saveContent('${fixture.dir}/nested/table.json', '[1]');
+		CliFixture.git('${fixture.dir}/nested', ['init', '-q']);
+		Assert.notNull(TypedFactsCache.keys(configured(fixture, true), 'engine')[0]);
+		Assert.isNull(compared());
+		remove(fixture);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A checkout back at an earlier text of its sources compiles them again when a file a macro may read changed meanwhile, whether
+	 * other checkouts may read its facts or not: the facts it had last are of another text.
+	 */
+	@:pin('control')
+	@:killer('M-ORACLE-SLOTS-FIRST-NOTE-STANDS')
+	public function testAReturnToAnEarlierTextCompilesWhenAFileBesideItChanged(): Void {
+		#if (sys || nodejs)
+		for (shared in [true, false]) for (tables in [['one', 'two'], ['two', 'one']]) {
+			final fixture: Fixture = shared ? repository([]) : project();
+			final table: String = '${fixture.dir}/table.txt';
+			final main: String = '${fixture.dir}/Main.hx';
+			sys.io.File.saveContent(table, tables[0]);
+			Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, true)));
+			sys.io.File.saveContent(main, EDITED);
+			Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, true)));
+			Assert.equals(2, CompileCounter.count(fixture.dir));
+			sys.io.File.saveContent(main, MAIN);
+			sys.io.File.saveContent(table, tables[1]);
+			Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, true)));
+			Assert.equals(3, CompileCounter.count(fixture.dir), 'shared $shared, ${tables[0]} then ${tables[1]}');
+			remove(fixture);
+		}
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** The facts read from another checkout are the last ones of the checkout that read them, as if it had compiled. */
+	@:pin('control')
+	@:killer('M-ORACLE-SLOTS-HIT-NOT-LAST')
+	@:killer('M-ORACLE-SLOTS-HIT-KEEPS-THE-BASELINE')
+	public function testFactsReadFromAnotherCheckoutAreTheLastOnes(): Void {
+		#if (sys || nodejs)
+		final first: Fixture = repository([{ name: 'table.txt', source: 'one' }]);
+		final second: Fixture = copyOf(first);
+		Assert.notNull(TypedFactsProbe.probeAll(configured(first, true)));
+		for (fixture in [second, first]) {
+			sys.io.File.saveContent('${fixture.dir}/Main.hx', EDITED);
+			Assert.notNull(TypedFactsProbe.probeAll(configured(fixture, true)));
+			Assert.equals(1, CompileCounter.count(fixture.dir));
+		}
+		Assert.isFalse(sys.FileSystem.exists(OracleBaselineCache.recordFile(first.oracle)), 'its baseline is of the text before');
+		sys.io.File.saveContent('${first.dir}/Main.hx', MAIN);
+		sys.io.File.saveContent('${first.dir}/table.txt', 'two');
+		Assert.notNull(TypedFactsProbe.probeAll(configured(first, true)));
+		Assert.equals(2, CompileCounter.count(first.dir), 'its own facts of this text are no longer the last');
+		remove(first);
+		remove(second);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** The files of `extension` the store holds for the fixture. */
+	private static function kept(fixture: Fixture, extension: String): Array<String> {
+		final facts: String = TypedFactsCache.directory(fixture.oracle);
+		return sys.FileSystem.exists(facts)
+			? [ for (name in sys.FileSystem.readDirectory(facts)) if (Path.extension(name) == extension) '$facts/$name' ]
+			: [];
+	}
+
+	/** What a compile that parsed `file` alone and printed `err` answered besides its facts. */
+	private static function riddenOf(file: String, err: String): TypedFactsRidden {
+		return {
+			verbose: {
+				status: 0,
+				out: 'Parsed $file\n',
+				err: err,
+				failure: '',
+				overflowed: false
+			},
+			configuration: {
+				name: 'build',
+				defined: [],
+				everDefined: [],
+				values: [],
+				compiled: [file],
+				types: []
+			}
+		};
+	}
+
 	#if (sys || nodejs)
 	/** A build of `MAIN` that counts its compiles, under an hxml named for this fixture alone. */
 	private static function project(): Fixture {
-		final hxml: String = 'facts-cache-${Std.random(0x7fffffff)}.hxml';
+		return fixtureOf('facts-cache-${Std.random(0x7fffffff)}.hxml', [], '');
+	}
+
+	/** `project` with the files `more` and the hxml lines `lines`, in a git tree that ignores the count of its compiles. */
+	private static function repository(more: Array<{ name: String, source: String }>, lines: String = ''): Fixture {
+		final fixture: Fixture = fixtureOf(
+			'facts-cache-${Std.random(0x7fffffff)}.hxml', more.concat([{ name: '.gitignore', source: 'compiles.log\n' }]), lines
+		);
+		CliFixture.git(fixture.dir, ['init', '-q']);
+		CliFixture.git(fixture.dir, ['add', '-A']);
+		return fixture;
+	}
+
+	/** A second checkout of the content `fixture`'s git tree tracks. */
+	private static function copyOf(fixture: Fixture): Fixture {
+		final dir: String = CliFixture.writeTree('typed_facts_cache', []);
+		CliFixture.git(fixture.dir, ['checkout-index', '-a', '--prefix=$dir/']);
+		CliFixture.git(dir, ['init', '-q']);
+		CliFixture.git(dir, ['add', '-A']);
+		return { dir: dir, oracle: { hxml: fixture.oracle.hxml, dir: dir, defines: [] } };
+	}
+
+	/**
+	 * The build `hxml` of `MAIN` and the files `more`. Its output is named so that the count of its compiles, `compiles.log`, extends the
+	 * name: a file git ignores there is left out of what two checkouts are compared by.
+	 */
+	private static function fixtureOf(hxml: String, more: Array<{ name: String, source: String }>, lines: String): Fixture {
 		final dir: String = CliFixture.writeTree('typed_facts_cache', [
 			{ name: 'Main.hx', source: MAIN },
 			{ name: 'Counter.hx', source: CompileCounter.SOURCE },
-			{ name: hxml, source: '-cp .\n-main Main\n--js out.js\n${CompileCounter.MACRO}' }
-		]);
+			{ name: hxml, source: '-cp .\n-main Main\n--js compiles\n$lines${CompileCounter.MACRO}' }
+		].concat(more));
 		return { dir: dir, oracle: { hxml: hxml, dir: dir, defines: [] } };
 	}
 
@@ -224,11 +455,10 @@ private typedef Fixture = { final dir: String; final oracle: OracleConfig; }
 
 	/** Delete the fixture and the records its runs stored. */
 	private static function remove(fixture: Fixture): Void {
-		for (path in [
-			TypedFactsCache.recordFile(fixture.oracle),
-			TypedFactsCache.dumpFile(fixture.oracle),
-			OracleBaselineCache.recordFile(fixture.oracle)
-		]) if (sys.FileSystem.exists(path)) sys.FileSystem.deleteFile(path);
+		final baseline: String = OracleBaselineCache.recordFile(fixture.oracle);
+		if (sys.FileSystem.exists(baseline)) sys.FileSystem.deleteFile(baseline);
+		final facts: String = TypedFactsCache.directory(fixture.oracle);
+		if (sys.FileSystem.exists(facts)) CliFixture.removeDir(facts);
 		CliFixture.removeDir(fixture.dir);
 	}
 	#end

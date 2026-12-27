@@ -106,7 +106,7 @@ using StringTools;
 	}
 
 	@:pin('control')
-	@:killer('M-BUILD-STAMP-SPELLING-BLIND')
+	@:killer('M-ORACLE-MANIFEST-ABSOLUTE')
 	public function testABuildThroughASymlinkedSpellingIsTakenAtTheRealOne(): Void {
 		TempDir.with(dir -> {
 			final tree: Null<String> = project(dir);
@@ -132,6 +132,20 @@ using StringTools;
 			for (name in ['first.log', 'second.log'])
 				Assert.isTrue(Binaries.compileBuilds(tree, dir.file(name), [[HXML]], Held(4), reported.push.bind(_)).match(Passed));
 			Assert.same([4, null], reported, 'the compile held the lease, the stamped build held nothing');
+		});
+	}
+
+	/** A file git ignores is no input of a build: a note written there leaves the build held. */
+	@:pin('control')
+	@:killer('M-BUILD-STAMP-IGNORED-FILES-READ')
+	public function testAnIgnoredFileLeavesTheBuildHeld(): Void {
+		TempDir.with(dir -> {
+			final tree: Null<String> = project(dir);
+			if (tree == null) return;
+			File.saveContent(Path.join([tree, '.gitignore']), 'bin/*.js\n*.note\n');
+			Assert.isFalse(held(tree, dir.file('first.log')), 'the first build compiles');
+			File.saveContent(Path.join([tree, 'work.note']), 'text');
+			Assert.isTrue(held(tree, dir.file('second.log')), 'the note moved no input');
 		});
 	}
 

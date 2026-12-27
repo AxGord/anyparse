@@ -3395,14 +3395,6 @@
 			"note": "the reason a lint never started is picked from the waiting text, so it names another lease holder instead of how the lease wrapper ended"
 		},
 		{
-			"name": "M-BUILD-STAMP-SPELLING-BLIND",
-			"type": "dev.Binaries",
-			"method": "compileBuilds",
-			"find": "FileIdentity.realPath(tree)",
-			"replace": "tree",
-			"note": "the stamp keys the tree by the spelling the caller used, so a battery naming the candidate through its real path never takes the build its land made under the symlinked one"
-		},
-		{
 			"name": "M-GATE-INFRA4-BRANCH-LEASED",
 			"type": "dev.GateLint",
 			"method": "leasesItsOwn",
@@ -9004,6 +8996,14 @@
 			"find": "strings == null || root == null ? source",
 			"replace": "strings == null || root == null ? ''",
 			"note": "a source that does not parse counts as naming no document, so a change of the document it reads runs no test of it"
+		},
+		{
+			"name": "M-BUILD-STAMP-IGNORED-FILES-READ",
+			"type": "dev.Binaries",
+			"method": "compileBuilds",
+			"find": "OracleCache.scanned(hxml, tree, null, read)?.fingerprint",
+			"replace": "OracleCache.fingerprint(hxml, tree, null, read)",
+			"note": "a file git ignores is taken for an input of a build, so a note written in the tree compiles it again"
 		}
 	]
 }

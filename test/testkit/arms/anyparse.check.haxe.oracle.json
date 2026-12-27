@@ -139,7 +139,7 @@
 			"name": "M-ORACLE-CACHE-STORES-A-MOVED-FINGERPRINT",
 			"type": "anyparse.check.haxe.oracle.OracleCache",
 			"method": "storeIfUnchanged",
-			"find": "if (after == null || after.fingerprint != fingerprint || !readsHashed(",
+			"find": "if (after == null || after.fingerprint != sources || !readsHashed(",
 			"replace": "if (after == null || !readsHashed(",
 			"note": "a verdict is filed under the pre-compile fingerprint even when the tree moved during the compile, so a verdict about a half-regenerated tree is handed to the next run of the complete one"
 		},
@@ -1660,6 +1660,198 @@
 			"find": "end(_warmed[k]);",
 			"replace": "end(_warmed[0]);",
 			"note": "the first configuration loses its server for another one that held its first compile, and that one is asked again"
+		},
+		{
+			"name": "M-ORACLE-MANIFEST-ABSOLUTE",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "buildManifest",
+			"find": "${checkout.relative(path)} $hash",
+			"replace": "$path $hash",
+			"note": "the fingerprint lists absolute paths, so a second checkout of the same content is typechecked again"
+		},
+		{
+			"name": "M-ORACLE-VERDICT-DATA-UNSEEN",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "slotKey",
+			"find": "fingerprint.substr(DIGEST_LENGTH + 1)",
+			"replace": "sources",
+			"note": "a file a macro may read is left out of what two checkouts are compared by, so the verdict of another table answers"
+		},
+		{
+			"name": "M-ORACLE-VERDICT-FOREIGN-PATH",
+			"type": "anyparse.check.haxe.oracle.CheckoutRoot",
+			"method": "lower",
+			"find": "text.replace(MARK, OracleCoverage.directoryPrefix(_real))",
+			"replace": "text",
+			"note": "a rejection read in another checkout does not name that checkout"
+		},
+		{
+			"name": "M-ORACLE-VERDICT-MOVED-DATA-SHARED",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "storeIfUnchanged",
+			"find": "== fingerprint ? fingerprint : sources",
+			"replace": "== fingerprint ? fingerprint : fingerprint",
+			"note": "a verdict taken while a file beside the sources moved is handed to other checkouts of the content it began on"
+		},
+		{
+			"name": "M-ORACLE-VERDICT-WRITTEN-IN-PLACE",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "store",
+			"find": "sys.FileSystem.rename(staged, OracleSlots.recordOf(slots.place(key)));",
+			"replace": "sys.io.File.saveContent(OracleSlots.recordOf(slots.place(key)), sys.io.File.getContent(staged));",
+			"note": "a verdict is written over the one a concurrent run may be reading"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-PORTABLE-UNREAD",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "find",
+			"find": "[key.data == null ? null : nameOf(key), last]",
+			"replace": "[last]",
+			"note": "an answer another checkout left for the same content is never found"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-REPLACED-KEPT",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "remember",
+			"find": "if (last != null && !shared(last)) drop(last);",
+			"replace": "",
+			"note": "an answer no checkout can ask for again stays beside the one that replaces it"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-GROW",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "settle",
+			"find": "aged.slice(_keep - 1)",
+			"replace": "aged.slice(aged.length)",
+			"note": "the store never lets an answer go, so the temp directory grows without bound"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-USE-UNMARKED",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "find",
+			"find": "js.node.Fs.utimesSync(stem + RECORD, Date.now(), Date.now())",
+			"replace": "{}",
+			"note": "an answer read again counts as old as its writing, so the tree every gate reads is dropped first"
+		},
+		{
+			"name": "M-ORACLE-DATA-IGNORED-UNSEEN",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "listed",
+			"find": "gitFiles(root, ['--others', '--ignored'], memo)",
+			"replace": "[]",
+			"note": "a file git ignores that a macro reads is left out of the comparison, so the verdict of another text of it answers"
+		},
+		{
+			"name": "M-ORACLE-DATA-UNTRACKED-UNSEEN",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "listed",
+			"find": "['--cached', '--others']",
+			"replace": "['--cached']",
+			"note": "an untracked file a macro may read is left out of the comparison"
+		},
+		{
+			"name": "M-ORACLE-DATA-IGNORED-ROOT",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "listed",
+			"find": " || !kept.contains(new CheckoutRoot(root).relative(hxml))",
+			"replace": "",
+			"note": "a git tree that ignores the directory of the build is taken to describe it, so what lies there is left out like a build's output"
+		},
+		{
+			"name": "M-CHECKOUT-ROOT-BARE-NAME-LIFTED",
+			"type": "anyparse.check.haxe.oracle.CheckoutRoot",
+			"method": "lift",
+			"find": "names(lifted) ? null : lifted",
+			"replace": "lifted",
+			"note": "a text that still names its checkout is handed to another"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-STORE-NOT-LAST",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "settle",
+			"find": "remember(key.bound, own);",
+			"replace": "",
+			"note": "an answer stored for another state is not the last one, so an earlier one answers for files that changed since"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-HIT-NOT-LAST",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "find",
+			"find": "remember(key.bound, name);",
+			"replace": "",
+			"note": "an answer read from another checkout is not the last one, so an earlier one answers for files that changed since"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-LAST-SOURCES-BLIND",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "find",
+			"find": "name.startsWith('${key.sources}-') && ",
+			"replace": "",
+			"note": "the last answer of a checkout answers whatever its sources are now"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-OLDER-NOTE-STANDS",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "remember",
+			"find": "remove(bound + LAST);",
+			"replace": "",
+			"note": "an answer that could not be noted as the last leaves the note of the one before it, which answers for a state left since"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-NOTES-GROW",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "settle",
+			"find": "remove(bound + LAST);",
+			"replace": "{}",
+			"note": "the notes of answers that went stay, so the temp directory grows without bound"
+		},
+		{
+			"name": "M-ORACLE-DATA-OUTPUTS-COUNT",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "madeUnder",
+			"find": "for (start in starts) start;",
+			"replace": "for (start in starts) if (false) start;",
+			"note": "what a build wrote tells two checkouts of one content apart"
+		},
+		{
+			"name": "M-ORACLE-DATA-DUMP-COUNTS",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "madeUnder",
+			"find": "'dump/'",
+			"replace": "",
+			"note": "what the compiler itself writes tells two checkouts of one content apart"
+		},
+		{
+			"name": "M-ORACLE-DATA-STATE-COUNTS",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "listed",
+			"find": "!'/$file'.contains('/${ProjectState.STATE_DIR}/') && ",
+			"replace": "",
+			"note": "what apq keeps about the project tells two checkouts of one content apart"
+		},
+		{
+			"name": "M-ORACLE-DATA-OUTPUT-HIDES-ITS-SIBLINGS",
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"method": "madeUnder",
+			"find": "['$path/', '$path.']",
+			"replace": "['']",
+			"note": "an output beside the sources leaves every ignored file out of the comparison"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-HIT-KEEPS-THE-BASELINE",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "find",
+			"find": "if (name != last) moved();",
+			"replace": "",
+			"note": "a checkout answered from another one keeps the green baseline of the state it compiled last, which then stands for the verdict of a changed table"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-FIRST-NOTE-STANDS",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "remember",
+			"find": "if (last == name) return;",
+			"replace": "if (last != null) return;",
+			"note": "the first answer a checkout had passes for its last one, so back at that text it answers for files that changed since"
 		}
 	]
 }

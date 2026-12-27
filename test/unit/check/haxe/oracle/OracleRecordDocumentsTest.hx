@@ -107,23 +107,25 @@ class OracleRecordDocumentsTest extends Test {
 	}
 
 	#if (sys || nodejs)
-	/** An earlier engine's file answers the lookup as the verdict it recorded, and a store replaces it with a readable one. */
+	/**
+	 * An earlier engine's file answers the lookup as the verdict it recorded, and a store leaves a readable one beside it.
+	 */
 	public function testAnEarlierVerdictFileAnswersTheLookup(): Void {
 		final dir: String = '${TempScratch.root()}/oracle-record-documents-${Std.random(0x7FFFFFFF)}';
 		sys.FileSystem.createDirectory(dir);
 		final hxml: String = Path.join([dir, 'check.hxml']);
 		sys.io.File.saveContent(hxml, '-cp .\n');
-		final path: String = OracleCache.cacheFile(hxml, dir);
-		sys.io.File.saveContent(path, '{"fingerprint":"abc","verdict":"rejected","errors":"boom"}');
+		OracleCache.store(hxml, dir, 'abc', Confirmed);
+		sys.io.File.saveContent(OracleCache.cacheFile(hxml, dir, 'abc'), '{"fingerprint":"abc","verdict":"rejected","errors":"boom"}');
 		try {
 			Assert.isTrue(outcomeIs(OracleCache.lookup(hxml, dir, 'abc'), 'boom'));
 			Assert.isNull(OracleCache.lookup(hxml, dir, 'other'));
 			OracleCache.store(hxml, dir, 'new', Rejected('again'));
 			Assert.isTrue(outcomeIs(OracleCache.lookup(hxml, dir, 'new'), 'again'));
+			sys.FileSystem.deleteFile(OracleCache.cacheFile(hxml, dir, 'new'));
 		} catch (exception: Exception) {
 			Assert.fail(exception.message);
 		}
-		sys.FileSystem.deleteFile(path);
 		sys.FileSystem.deleteFile(hxml);
 		sys.FileSystem.deleteDirectory(dir);
 	}

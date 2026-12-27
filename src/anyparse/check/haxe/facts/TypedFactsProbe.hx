@@ -505,7 +505,7 @@ typedef FactsProbe = {
 	private static function addStored(facts: CompilerFacts, s: StoredCompile): Void {
 		#if (sys || nodejs)
 		final name: String = OracleDeclaration.describeOracle(s.oracle);
-		final lines: Null<FileLines> = TypedFactsCache.dump(s.oracle, s.stored);
+		final lines: Null<FileLines> = TypedFactsCache.dump(s.stored);
 		if (lines != null) {
 			facts.add({ name: name, text: lines, file: memoised(s.oracle.dir ?? Sys.getCwd()) });
 			lines.close();

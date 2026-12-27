@@ -1282,9 +1282,9 @@
 		{
 			"name": "M-FACTSCACHE-KEY-BLIND",
 			"type": "anyparse.check.haxe.facts.TypedFactsCache",
-			"method": "keysOf",
-			"find": "OracleDeclaration.oracleKey(oracle), scan.fingerprint]",
-			"replace": "OracleDeclaration.oracleKey(oracle)]",
+			"method": "slotOf",
+			"find": "engine, fingerprint]",
+			"replace": "engine]",
 			"note": "the key leaves out the content fingerprint, so an edited source is answered with the facts of its old text"
 		},
 		{
@@ -1299,7 +1299,7 @@
 			"name": "M-FACTSCACHE-STORES-MOVED",
 			"type": "anyparse.check.haxe.facts.TypedFactsCache",
 			"method": "store",
-			"find": "key.key == now.key && ",
+			"find": "key.slot.sources != now.sources\n\t\t\t|| ",
 			"replace": "",
 			"note": "a compile whose input moved while it ran is stored under the key of neither state"
 		},
@@ -1307,7 +1307,7 @@
 			"name": "M-FACTSCACHE-STORES-UNHASHED",
 			"type": "anyparse.check.haxe.facts.TypedFactsCache",
 			"method": "store",
-			"find": " && OracleCache.readsHashed(key.base, OracleCoverage.parsedPaths(ridden.verbose.out), key.hashed)",
+			"find": " || !OracleCache.readsHashed(key.base, OracleCoverage.parsedPaths(ridden.verbose.out), key.hashed)",
 			"replace": "",
 			"note": "a compile that parsed a file the key never hashed is stored, so an edit there is answered with stale facts"
 		},
@@ -1406,6 +1406,30 @@
 			"find": "FileClock.mark(path)",
 			"replace": "Date.now().getTime()",
 			"note": "the start of a facts compile is read off the clock again, which a file written just after it may be stamped before"
+		},
+		{
+			"name": "M-FACTSCACHE-CHECKOUT-IN-KEY",
+			"type": "anyparse.check.haxe.facts.TypedFactsCache",
+			"method": "slotOf",
+			"find": "engine, fingerprint]",
+			"replace": "engine, OracleDeclaration.oracleKey(oracle), fingerprint]",
+			"note": "the facts of one checkout never answer another of the same content"
+		},
+		{
+			"name": "M-FACTSCACHE-FOREIGN-PATHS",
+			"type": "anyparse.check.haxe.facts.TypedFactsCache",
+			"method": "loadFrom",
+			"find": "OracleSlots.shared(stem) ? new CheckoutRoot(base).lower(text) : text",
+			"replace": "text",
+			"note": "the build read from another checkout names no file of the one that asks"
+		},
+		{
+			"name": "M-FACTSCACHE-NAMED-CHECKOUT-SHARED",
+			"type": "anyparse.check.haxe.facts.TypedFactsCache",
+			"method": "write",
+			"find": " || checkout.namedIn(dump)",
+			"replace": "",
+			"note": "facts homed at an absolute path of one checkout answer another"
 		}
 	]
 }

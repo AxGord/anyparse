@@ -5,6 +5,7 @@ import sys.io.File;
 #end
 import anyparse.check.FixVerifier;
 import anyparse.check.haxe.oracle.OracleCache;
+import anyparse.core.ContentHash;
 import anyparse.core.EnvFlag;
 import anyparse.query.Cli;
 import anyparse.query.OracleProvider.OracleOutcome;
@@ -125,7 +126,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
 			skipNoFingerprint(dir);
 			return;
 		}
-		final record: String = OracleCache.cacheFile('check.hxml', dir);
+		final record: String = OracleCache.cacheFile('check.hxml', dir, print);
 		File.saveContent(record, 'not json at all');
 		Assert.isNull(OracleCache.lookup('check.hxml', dir, print), 'unparseable bytes are not a verdict');
 		File.saveContent(record, '{"fingerprint":"deadbeef","verdict":"confirmed","errors":""}');
@@ -151,20 +152,20 @@ import anyparse.query.OracleProvider.OracleOutcome;
 	public function testTwoConfigurationsSharingOneHxmlDoNotShareARecord(): Void {
 		#if (sys || nodejs)
 		final dir: String = writeLintDir(VALID);
-		Assert.notEquals(
-			OracleCache.cacheFile('check.hxml', dir), OracleCache.cacheFile('check.hxml', dir, ['GRID_MODE']),
-			'the record path carries the defines, so neither configuration overwrites the other'
-		);
 		final plain: Null<String> = OracleCache.fingerprint('check.hxml', dir);
 		if (plain == null) {
 			skipNoFingerprint(dir);
 			return;
 		}
-		Assert.notEquals(plain, OracleCache.fingerprint('check.hxml', dir, ['GRID_MODE']), 'and so does the fingerprint recorded under it');
+		final withDefine: Null<String> = OracleCache.fingerprint('check.hxml', dir, ['GRID_MODE']);
+		Assert.notEquals(plain, withDefine, 'the fingerprint carries the defines');
+		Assert.notEquals(
+			OracleCache.cacheFile('check.hxml', dir, plain), OracleCache.cacheFile('check.hxml', dir, withDefine ?? '', ['GRID_MODE']),
+			'and so does the record path, so neither configuration overwrites the other'
+		);
 		// The end-to-end direction: a verdict stored for the bare configuration must not be
 		// reused for the one that adds a define, whichever half of the key would have leaked.
 		OracleCache.store('check.hxml', dir, plain, Confirmed);
-		final withDefine: Null<String> = OracleCache.fingerprint('check.hxml', dir, ['GRID_MODE']);
 		Assert.isNull(
 			withDefine == null ? null : OracleCache.lookup('check.hxml', dir, withDefine, ['GRID_MODE']),
 			'the define-carrying configuration finds nothing recorded for itself'
@@ -227,6 +228,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
 		Assert.same(['src', 'test', 'lib -lib heaps'], refs.classPaths);
 		Assert.same(['utest', 'hxnodejs'], refs.libs);
 		Assert.same(['other.hxml'], refs.includes);
+		Assert.same(['bin/out.js'], refs.outputs);
 	}
 
 	/**
@@ -330,15 +332,20 @@ import anyparse.query.OracleProvider.OracleOutcome;
 		}
 		final dir: String = writeLintDir(VALID);
 		final hxml: String = '$dir/check.hxml';
-		final plain: Null<String> = OracleCache.fingerprint(hxml, dir);
+		final plain: Null<String> = OracleCache.scanned(hxml, dir)?.fingerprint;
 		if (plain == null) {
 			skipNoFingerprint(dir);
 			return;
 		}
 		final memo: Map<String, String> = [];
-		Assert.equals(plain, OracleCache.fingerprint(hxml, dir, null, memo), 'an empty memo changes nothing');
+		Assert.equals(plain, OracleCache.scanned(hxml, dir, null, memo)?.fingerprint, 'an empty memo changes nothing');
 		for (path in memo.keys()) memo[path] = 'not-the-content';
-		Assert.notEquals(plain, OracleCache.fingerprint(hxml, dir, null, memo), 'a filled memo is what the key is built from');
+		Assert.notEquals(plain, OracleCache.scanned(hxml, dir, null, memo)?.fingerprint, 'a filled memo is what the key is built from');
+		final held: Map<String, String> = [];
+		final whole: Null<String> = OracleCache.fingerprint(hxml, dir, null, held);
+		File.saveContent('$dir/only.txt', 'moved');
+		Assert.equals(whole, OracleCache.fingerprint(hxml, dir, null, held), 'the files beside the sources are read once as well');
+		Assert.notEquals(whole, OracleCache.fingerprint(hxml, dir));
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
@@ -360,7 +367,7 @@ import anyparse.query.OracleProvider.OracleOutcome;
 			{ name: 'a.hxml', source: '-cp .\n-cp $ext\n-main Good\n' },
 			{ name: 'b.hxml', source: '-cp .\n-cp sub\n-main Good\n' }
 		]);
-		final alone: Array<Null<String>> = [ for (h in ['b.hxml', 'a.hxml']) OracleCache.fingerprint(h, dir) ];
+		final alone: Array<Null<String>> = [ for (h in ['b.hxml', 'a.hxml']) OracleCache.scanned(h, dir)?.fingerprint ];
 		if (alone[0] == null) {
 			Assert.pass('no fingerprint on this host — skipped');
 		} else {
@@ -379,13 +386,165 @@ import anyparse.query.OracleProvider.OracleOutcome;
 		#end
 	}
 
+	/** A verdict whose sources stood while a file beside them moved during the compile is kept for its own checkout, and for no other. */
+	@:pin('control')
+	@:killer('M-ORACLE-VERDICT-MOVED-DATA-SHARED')
+	public function testAVerdictTakenWhileAFileBesideTheSourcesMovedIsNotShared(): Void {
+		#if (sys || nodejs)
+		final dir: String = writeLintDir(VALID);
+		final defines: Array<String> = ['MOVED'];
+		final before: Null<String> = OracleCache.fingerprint('check.hxml', dir, defines);
+		if (before == null) {
+			skipNoFingerprint(dir);
+			return;
+		}
+		final still: String = CliFixture.writeDir(
+			'oraclecache',
+			[ for (name in ['Good.hx', 'check.hxml', 'apq.json', 'only.txt']) { name: name, source: File.getContent('$dir/$name') } ]
+		);
+		Assert.equals(before, OracleCache.fingerprint('check.hxml', still, defines), 'the two checkouts hold one content');
+		File.saveContent('$dir/only.txt', 'moved');
+		Assert.isTrue(OracleCache.storeIfUnchanged('check.hxml', dir, before, Confirmed, defines, null, ['$dir/Good.hx']));
+		Assert.notNull(OracleCache.lookup('check.hxml', dir, before, defines), 'the checkout that compiled reads it back');
+		Assert.isNull(OracleCache.lookup('check.hxml', still, before, defines), 'the other one compiles');
+		CliFixture.removeDir(dir);
+		CliFixture.removeDir(still);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A stored verdict replaces the one before it by a rename, so a run reading that one at the same moment still reads it whole. */
+	@:pin('control')
+	@:killer('M-ORACLE-VERDICT-WRITTEN-IN-PLACE')
+	public function testAVerdictIsReplacedWhole(): Void {
+		#if (sys || nodejs)
+		final dir: String = writeLintDir(VALID);
+		final print: Null<String> = OracleCache.fingerprint('check.hxml', dir);
+		if (print == null) {
+			skipNoFingerprint(dir);
+			return;
+		}
+		OracleCache.store('check.hxml', dir, print, Rejected('first'));
+		final path: String = OracleCache.cacheFile('check.hxml', dir, print);
+		final reading: sys.io.FileInput = File.read(path);
+		OracleCache.store('check.hxml', dir, print, Rejected('second'));
+		Assert.stringContains('first', reading.readAll().toString(), 'the open file is still the first');
+		reading.close();
+		Assert.stringContains('second', File.getContent(path));
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A verdict no other checkout may read, its fingerprint naming the sources alone or its text the root itself, answers the one
+	 * configuration of the one checkout it was taken in, word for word.
+	 */
+	public function testAnUnsharedVerdictAnswersItsOwnCheckoutAlone(): Void {
+		#if (sys || nodejs)
+		final dir: String = writeLintDir(VALID);
+		final other: String = writeLintDir(VALID);
+		final defines: Array<String> = ['GRID_MODE'];
+		final sources: String = ContentHash.md5(dir);
+		final named: String = '$dir/Good.hx:1: characters 1-2 : refused';
+		OracleCache.store('check.hxml', dir, sources, Rejected(named), defines);
+		Assert.isTrue(rejects(OracleCache.lookup('check.hxml', dir, sources, defines), named));
+		Assert.isNull(OracleCache.lookup('check.hxml', dir, sources), 'another configuration of the hxml');
+		Assert.isTrue(sys.FileSystem.exists(OracleCache.cacheFile('check.hxml', dir, sources, defines)));
+		Assert.isFalse(sys.FileSystem.exists(OracleCache.cacheFile('check.hxml', dir, sources)));
+		Assert.isNull(OracleCache.lookup('check.hxml', other, sources, defines), 'another checkout');
+		final compared: String = '${ContentHash.md5(other)}-${ContentHash.md5('data')}';
+		final bare: String = 'no table in $dir';
+		OracleCache.store('check.hxml', dir, compared, Rejected(bare));
+		Assert.isTrue(rejects(OracleCache.lookup('check.hxml', dir, compared), bare));
+		Assert.isNull(OracleCache.lookup('check.hxml', other, compared), 'a text that names the root of its checkout');
+		CliFixture.removeDir(dir);
+		CliFixture.removeDir(other);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * A verdict answers its checkout whatever the files beside the sources hold now, until the checkout has another one: from then on
+	 * only for the files it was taken with.
+	 */
+	public function testAnEarlierVerdictAnswersOnlyForTheFilesItWasTakenWith(): Void {
+		#if (sys || nodejs)
+		final dir: String = writeLintDir(VALID);
+		final sources: String = ContentHash.md5(dir);
+		final first: String = '$sources-${ContentHash.md5('one')}';
+		final changed: String = '$sources-${ContentHash.md5('two')}';
+		OracleCache.store('check.hxml', dir, first, Rejected('first'));
+		Assert.isTrue(rejects(OracleCache.lookup('check.hxml', dir, changed), 'first'));
+		OracleCache.store('check.hxml', dir, '${ContentHash.md5('$dir edited')}-${ContentHash.md5('one')}', Confirmed);
+		Assert.isNull(OracleCache.lookup('check.hxml', dir, changed), 'the files may have changed since');
+		Assert.isTrue(rejects(OracleCache.lookup('check.hxml', dir, first), 'first'));
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * The paths an hxml has the compiler write are those of its target flags and of the two descriptions of the program,
+	 * with one dash or two.
+	 */
+	public function testHxmlRefsReadsTheOutputs(): Void {
+		final refs: HxmlRefs = OracleCache.hxmlRefs(
+			'-js bin/a.js\n--next\n--cpp\nout\n--jvm b.jar\n--xml t.xml\n--json t.json\n-D js\n-main js\n--cmd haxe -js c.js\n'
+		);
+		Assert.same(['bin/a.js', 'out', 'b.jar', 't.xml', 't.json'], refs.outputs);
+	}
+
+	/** A checkout whose files cannot be compared, one with a repository nested in it, answers no other, alike as their sources are. */
+	public function testACheckoutThatCannotBeComparedSharesNoVerdict(): Void {
+		#if (sys || nodejs)
+		final dirs: Array<String> = [
+			for (_ in 0...2)
+				CliFixture.writeTree('oraclecache_nested', [
+					{ name: 'Good.hx', source: VALID },
+					{ name: 'check.hxml', source: HXML },
+					{ name: 'nested/table.txt', source: '1' }
+				])
+		];
+		for (dir in dirs) for (root in [dir, '$dir/nested']) CliFixture.git(root, ['init', '-q']);
+		final print: Null<String> = OracleCache.fingerprint('check.hxml', dirs[0]);
+		if (print == null) {
+			Assert.pass('no fingerprint on this host — skipped');
+		} else {
+			Assert.equals(print, OracleCache.fingerprint('check.hxml', dirs[1]), 'their sources are alike');
+			OracleCache.store('check.hxml', dirs[0], print, Confirmed);
+			Assert.notNull(OracleCache.lookup('check.hxml', dirs[0], print));
+			Assert.isNull(OracleCache.lookup('check.hxml', dirs[1], print));
+		}
+		for (dir in dirs) CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** Whether `outcome` is the rejection that printed `errors`. */
+	private function rejects(outcome: Null<OracleOutcome>, errors: String): Bool {
+		return switch outcome {
+			case Rejected(printed): printed == errors;
+			case _: false;
+		};
+	}
+
 	#if (sys || nodejs)
-	/** A fixture project: one source, a `-cp .` hxml naming it, and an `apq.json` pointing the oracle at that hxml. */
+	/**
+	 * A fixture project: one source, a `-cp .` hxml naming it, and an `apq.json` pointing the oracle at that hxml. A file of a
+	 * random text beside them keeps the verdict of one fixture from answering another of the same sources.
+	 */
 	private function writeLintDir(main: String): String {
 		return CliFixture.writeDir('oraclecache', [
 			{ name: 'Good.hx', source: main },
 			{ name: 'check.hxml', source: HXML },
-			{ name: 'apq.json', source: CONFIG }
+			{ name: 'apq.json', source: CONFIG },
+			{ name: 'only.txt', source: '${Std.random(0x7fffffff)}' }
 		]);
 	}
 

@@ -91,9 +91,9 @@ import anyparse.query.OracleProvider.OracleOutcome;
 		#if (sys || nodejs)
 		final root: String = fixture();
 		final config: OracleConfig = at(root, []);
-		final before: Null<String> = OracleCache.fingerprint(config.hxml, config.dir, config.defines);
+		final before: Null<String> = OracleCache.scanned(config.hxml, config.dir, config.defines)?.fingerprint;
 		File.saveContent('$root/sub/src/Main.hx', '$MAIN// edited\n');
-		final after: Null<String> = OracleCache.fingerprint(config.hxml, config.dir, config.defines);
+		final after: Null<String> = OracleCache.scanned(config.hxml, config.dir, config.defines)?.fingerprint;
 		Assert.notNull(before, 'the fingerprint is taken');
 		Assert.notEquals(before, after, 'a module under dir/src is part of the compile input');
 		CliFixture.removeDir(root);

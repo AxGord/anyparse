@@ -26,6 +26,78 @@
 			"site": "And:0",
 			"hash": "01d0f6c819f35a7fd305849de57bc62b",
 			"reason": "defensive: on node sys.FileSystem.isDirectory answers false for a missing path, so dropping the exists operand changes nothing there; it spares a throwing stat on a sys target whose isDirectory throws for a missing path"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.CheckoutRoot",
+			"member": "namedIn",
+			"operator": "delete-statement",
+			"site": "ExprStmt:1",
+			"hash": "a2707bf94bf884888054c4e711b91fa6",
+			"reason": "equivalent: the file is closed after the search ended, so without it only a descriptor stays open until the process ends"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"member": "usedAt",
+			"operator": "return-default",
+			"site": "ReturnStmt:1",
+			"hash": "743f6f74ff874273dc88d17ba3a0824b",
+			"reason": "unreachable but in a race: a name read from the directory has a file unless another process deletes it between the listing and the stat"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"member": "storeIfUnchanged",
+			"operator": "argument-null",
+			"site": "IdentExpr:22",
+			"hash": "6981bd932b223ea172f01f84cff6ec0c",
+			"reason": "equivalent: the memo of file hashes only spares reading a file twice, so without it the same digest is taken from the same bytes"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"member": "walked",
+			"operator": "boundary-flip",
+			"site": "Gt:1",
+			"hash": "e81c90b74465c635c41f9d91ff90929c",
+			"reason": "defensive: the cap only has to exist; whether a tree of exactly that many entries is compared changes no answer, only what it costs"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"member": "settle",
+			"operator": "condition-true",
+			"site": "IfStmt:1",
+			"hash": "3bcfb53d6e5e0553d73de573eeb86b1f",
+			"reason": "equivalent: the condition only spares reading the notes when no entry went; a note whose entry is gone answers nobody either way, since find asks whether the entry stands"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"member": "settle",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "41e2e7d06c1c2b1ea1db8e2b4481baf5",
+			"reason": "equivalent: the condition only spares reading the notes when no entry went; a note whose entry is gone answers nobody either way, since find asks whether the entry stands"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"member": "stems",
+			"operator": "condition-true",
+			"site": "IfExpr:0",
+			"hash": "39a5121c990d662db8b0678807a481e4",
+			"reason": "equivalent: the name of a file of another extension, cut at the wrong place, names no file, so it counts as used longest ago, sorts after every entry, and dropping it deletes nothing"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"member": "digest",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "e6dbd8cde20668a697cb12e10ab45bf7",
+			"reason": "defensive: the cap only has to exist; whether a tree of exactly that many files is compared changes no answer, only what it costs"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
+			"member": "digest",
+			"operator": "boundary-flip",
+			"site": "Gt:1",
+			"hash": "6ee9a42bfab40425a94fba1b14e96353",
+			"reason": "defensive: the cap only has to exist; whether files of exactly that many bytes are compared changes no answer, only what it costs"
 		}
 	]
 }

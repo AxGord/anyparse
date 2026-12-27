@@ -1,6 +1,7 @@
 package anyparse.check.haxe.oracle;
 
 import anyparse.check.LintConfig.OracleConfig;
+import anyparse.check.haxe.oracle.OracleSlots.OracleSlotKey;
 import anyparse.core.ContentHash;
 import anyparse.core.TempScratch;
 import anyparse.grammar.json.JsonFormat;
@@ -17,23 +18,30 @@ using anyparse.util.Groups;
 
 /**
  * The compile-input tokens one hxml's TEXT declares: its `-cp` classpath roots, its
- * `-lib` library names (version suffix stripped) and the further hxml files it
- * includes. Paths are returned exactly as written — resolving them is the caller's
+ * `-lib` library names (version suffix stripped), the further hxml files it
+ * includes and the paths it has the compiler write. Paths are returned exactly as written — resolving them is the caller's
  * job, because a bare hxml-include line and a `-cp` entry both resolve against the
  * process CWD rather than the including file's directory.
  */
-typedef HxmlRefs = { final classPaths: Array<String>; final libs: Array<String>; final includes: Array<String>; }
+typedef HxmlRefs = {
+	final classPaths: Array<String>;
+	final libs: Array<String>;
+	final includes: Array<String>;
+	final outputs: Array<String>;
+}
 
 /**
- * What one fingerprint (`OracleCache.scanned`) read: the fingerprint, the directories it walked, every source it
- * hashed, by its absolute path, with the hash, and the directories among them whose hashes are taken once per process
- * (`libraries`): a file written there since is still hashed at its old text.
+ * What one fingerprint (`OracleCache.scanned`) read: the fingerprint of the sources, which names no path of the checkout, the
+ * directories it walked, every source it hashed, by its absolute path, with the hash, the directories among them whose hashes
+ * are taken once per process (`libraries`): a file written there since is still hashed at its old text; and the absolute paths
+ * the build declares it writes (`outputs`).
  */
 typedef OracleScan = {
 	final fingerprint: String;
 	final roots: Array<String>;
 	final hashed: Map<String, String>;
 	final libraries: Array<String>;
+	final outputs: Array<String>;
 }
 
 /**
@@ -47,81 +55,48 @@ private typedef CompilerProbe = { final ok: Bool; final dirs: Array<String>; fin
 
 /**
  * The hxml include chain of one compile input: a manifest line per hxml visited (in
- * discovery order) plus the union of the classpath roots and library names the chain
- * declares. Roots are absolute and normalised; library names are bare.
+ * discovery order) plus the union of the classpath roots, library names and outputs the chain
+ * declares. Roots and outputs are absolute and normalised; library names are bare.
  */
-private typedef HxmlChain = { final lines: Array<String>; final classPaths: Array<String>; final libs: Array<String>; }
+private typedef HxmlChain = {
+	final lines: Array<String>;
+	final classPaths: Array<String>;
+	final libs: Array<String>;
+	final outputs: Array<String>;
+}
 
 /**
- * A CONTENT-ADDRESSED verdict cache for the report-mode compiler oracle: one
- * fingerprint over everything `haxe <hxml> --no-output` would read, and one persisted
- * verdict per (hxml, cwd, defines) triple. On a hit no compiler is spawned at all.
+ * A CONTENT-ADDRESSED verdict cache for the report-mode compiler oracle, which is a project-wide typecheck however narrow the
+ * lint: one fingerprint over everything `haxe <hxml> --no-output` would read, and the verdict persisted under it
+ * (`OracleSlots`). A hit spawns no compiler, in the checkout that compiled or in another one of the same content.
  *
- * ## Why it exists
+ * The fingerprint of the SOURCES (`scanned`) covers the scheme tag, the configuration's defines, the compiler's own `Defines:`
+ * line (the Haxe version and each resolved library's), every hxml of the include chain, and every `.hx` file under every
+ * classpath directory: the chain's `-cp` roots and the entries of the `Classpath:` line the compiler reports for the chain's
+ * `-lib` set, so transitive dependencies, `extraLibs` and the std enter by content, named by the compiler rather than
+ * guessed. A path under the compile directory is spelled from there, any other as it stands (`CheckoutRoot`): two checkouts
+ * of one commit hash alike, and a class path outside them counts by its path too.
  *
- * The oracle is a PROJECT-WIDE typecheck on every invocation, regardless of how narrow
- * the lint scope is, and `tools/battery.sh` paid it twice, since its `build` step had
- * typechecked the same hxml a minute earlier. Deriving the whole fingerprint instead —
- * the compiler probe below plus a content hash of every source — costs orders of
- * magnitude less than the typecheck. That ratio is the entire argument for this class.
+ * A verdict crosses into another checkout only when the files BESIDE the sources agree as well (`OracleDataFiles`): a macro may
+ * read any of them, and the compiler does not say which. In a checkout whose last verdict was of the same sources, a changed one
+ * is a hole. What stays outside both, each of which would make a hit stale:
  *
- * ## What the fingerprint covers
+ *  - a file no source names that lies outside the compile directory and its git tree, or, git ignoring it, where the builds put
+ *    their outputs: beside a declared one, in the compiler's `dump` or in apq's own state directory;
+ *  - a classpath added at compile time by a `--macro` call, a dot directory, a tree past the walk's depth: none is hashed, so a
+ *    verdict whose compile PARSED a file there is never stored (`readsHashed`);
+ *  - environment-supplied defines: the `Defines:` line is the PROBE's environment, which need not be the lint run's.
  *
- *  - a format tag, so a change to the scheme itself invalidates every stored record;
- *  - the configuration's own extra defines, which decide which `#if` arms the compile even
- *    reads;
- *  - the compiler's own `Defines:` line, which carries the Haxe version and the
- *    resolved version of every library on the command line;
- *  - every hxml in the include chain, by path AND content hash;
- *  - every `.hx` file under every classpath directory, by path and content hash,
- *    sorted by path. The directory list is the chain's own `-cp` roots UNION the
- *    entries of the `Classpath:` line the compiler reports for the chain's `-lib` set.
+ * So this is a REPORT-MODE fast path and nothing more. `--fix` never consults it for an ACCEPTANCE: `FixVerifier` writes files
+ * and then asks whether the project still compiles, which only a real compiler run may answer. What it may read from disk is
+ * about the tree it began on, before any write (`OracleRunMemo.readsStored`), and what it may remember is a REJECTION of one
+ * exact edit (`RejectedFixes`), keyed on `inputsFingerprint`.
  *
- * That last union is what closes the haxelib hole: the library directories are not
- * guessed from a naming convention, the COMPILER names them, so transitive
- * dependencies, `extraLibs` and the Haxe std all enter the key by content. One
- * `haxe -v <-lib …> --interp Std` spawn buys it: `Std` only gives the compiler a
- * module to type, and with no `-main` nothing is ever executed.
+ * Only content is hashed, never a modification time or a size: a compilation server deciding staleness by an mtime of
+ * one-second granularity reports a broken build as clean (`CompilerServer`). An mtime says only which verdict to drop.
  *
- * ## What it does NOT cover — the residual holes, plainly
- *
- *  - NON-`.hx` inputs a macro reads at compile time: an `-resource` payload, a
- *    compile-time `File.getContent`, a JSON/table file a `@:build` macro parses. Their
- *    content is invisible to the key, so editing one leaves a hit stale.
- *  - a classpath added at compile time by a `--macro` call, a dot directory, a tree past the walk's
- *    depth: none is hashed, so a verdict whose compile PARSED a file there is never stored (`readsHashed`).
- *  - environment-supplied defines (a `-D` computed by the caller's shell, a define a
- *    macro sets from `Sys.getEnv`): the `Defines:` line is captured from the PROBE's
- *    environment, which need not be the lint run's.
- *  - a source tree nested deeper than 32 directories below a classpath root: the walk
- *    caps its recursion there so a symlink loop terminates, and anything past the cap is
- *    simply absent from the key.
- *
- * Each of those is a hole that would make a hit stale, and together they are the whole
- * reason this cache is a REPORT-MODE fast path and nothing more. `--fix` never consults
- * it for an ACCEPTANCE: `FixVerifier` writes files and then asks whether the project still compiles, a
- * question only a real compiler run may answer, so it calls `CompilerOracle` directly. What it may read from disk is about the
- * tree it began on, before any write (`OracleRunMemo.readsStored`).
- * What it may remember is a REJECTION of one exact edit (`RejectedFixes`), keyed on `inputsFingerprint`.
- *
- * ## Why mtime is banned here
- *
- * Only content is hashed — never a modification time, never a size. This project has
- * already paid for the alternative: the compilation server decides staleness by mtime
- * at ONE-SECOND granularity, so a write landing in the same second as the compile that
- * read the file is invisible and stays invisible, freezing a module at its previous
- * content indefinitely — a broken build reported as clean; see the `CompilerServer`
- * class doc, section "Why linted files are invalidated first". A content hash cannot
- * have that failure mode.
- *
- * ## Every doubt falls through
- *
- * `fingerprint` returns null and `lookup` returns null for EVERY condition they cannot
- * answer under: an unreadable hxml, a probe that did not run or did not report, a
- * missing or corrupt record, a fingerprint that does not match, a target with no
- * filesystem. The caller then runs the real oracle, so the cache can only ever change
- * what a verdict COSTS. `Unavailable` is never stored — it says the oracle could not
- * run, which is not a fact about the tree.
+ * `fingerprint` and `lookup` return null for EVERY condition they cannot answer under, and the caller then runs the real
+ * oracle, so the cache can only change what a verdict COSTS. `Unavailable` is never stored: it is no fact about the tree.
  */
 @:nullSafety(Strict) final class OracleCache {
 
@@ -141,8 +116,14 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 	/** Cap on classpath-walk recursion depth, so a symlink loop terminates instead of hanging the lint. */
 	private static inline final MAX_DIR_DEPTH: Int = 32;
 
+	/** How many verdicts the store holds: one is a small file, and every configuration of every tree state a day compiles takes one. */
+	private static inline final KEPT_VERDICTS: Int = 1024;
+
+	/** The length of one digest (`ContentHash`), the first of a fingerprint's two. */
+	private static inline final DIGEST_LENGTH: Int = 32;
+
 	/** The scheme tag in every manifest: bump it and every stored record misses, which is the point. */
-	private static final FORMAT_TAG: String = 'apq-oracle-cache v2';
+	private static final FORMAT_TAG: String = 'apq-oracle-cache v3';
 
 	/**
 	 * Per-process memo of the compiler probe, keyed by compile root + library
@@ -152,6 +133,13 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 
 	/** Per-process memo of a directory's `.hx` content hashes, populated ONLY for the compiler's own installation dirs — see `mergeDir`. */
 	private static final dirMemo: Map<String, Map<String, String>> = [];
+
+	/** The flags whose value is a path the compiler writes: every target's, and the two descriptions of the typed program. */
+	private static final OUTPUT_FLAGS: Array<String> = [
+		for (name in [
+			'js', 'lua', 'swf', 'neko', 'php', 'cpp', 'cppia', 'cs', 'java', 'jvm', 'python', 'hl', 'xml', 'json'
+		]) for (dashes in ['-', '--']) dashes + name
+	];
 
 	/**
 	 * The whole `Defines: …` line of a `haxe -v` stdout — one string carrying the
@@ -172,9 +160,13 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 	 * configurations sharing one hxml and differing only in a define are two different
 	 * typechecks with two different verdicts, and a key blind to them would answer one
 	 * configuration's question with the other's stored answer.
+	 *
+	 * It names no directory of the checkout: `scanned`'s fingerprint of the sources, then, where they could be read, the digest
+	 * of the files beside them (`OracleDataFiles`), which must agree as well before the verdict of another checkout is taken.
 	 */
 	public static function fingerprint(hxml: String, cwd: Null<String>, ?defines: Array<String>, ?memo: Map<String, String>): Null<String> {
-		return scanned(hxml, cwd, defines, memo)?.fingerprint;
+		final scan: Null<OracleScan> = scanned(hxml, cwd, defines, memo);
+		return scan == null ? null : withData(scan, hxml, cwd, memo);
 	}
 
 	/**
@@ -195,7 +187,8 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 			fingerprint: ContentHash.md5(buildManifest(root, chain, probe, defines ?? [], memo, walks, hashed).join('\n')),
 			roots: [root].concat(rootsOf(root, chain, probe)),
 			hashed: hashed,
-			libraries: probe.dirs.map(dir -> absolute(root, dir))
+			libraries: probe.dirs.map(dir -> absolute(root, dir)),
+			outputs: chain.outputs
 		} : null;
 		#else
 		return null;
@@ -221,24 +214,33 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 	}
 
 	/**
-	 * The verdict stored for this (hxml, cwd) pair, but ONLY when it was recorded under
-	 * the very fingerprint passed in. Null for a missing file, unparseable JSON, a
-	 * record missing a field, an unknown verdict word, or any fingerprint mismatch —
-	 * each of which means the caller must ask the compiler itself.
+	 * The verdict stored for the input `fingerprint` names: the one any checkout of that content recorded, a path in it given
+	 * back as this checkout's, else the last one this checkout had for this configuration, when it was of the same sources,
+	 * whatever the files beside them hold now. Null for a missing file, unparseable JSON, a record missing a field, an unknown
+	 * verdict word, or any fingerprint mismatch — each of which means the caller must ask the compiler itself.
 	 */
 	public static function lookup(hxml: String, cwd: Null<String>, fingerprint: String, ?defines: Array<String>): Null<OracleOutcome> {
 		#if (sys || nodejs)
-		final record: Null<OracleVerdictRecord> = readRecord(cacheFile(hxml, cwd, defines));
-		return record != null && record.fingerprint == fingerprint ? storedOutcome(record) : null;
+		final oracle: OracleConfig = { hxml: hxml, dir: cwd, defines: defines ?? [] };
+		final stem: Null<String> = verdicts().find(slotKey(hxml, cwd, fingerprint, defines), OracleBaselineCache.forget.bind(oracle));
+		if (stem == null) return null;
+		final record: Null<OracleVerdictRecord> = readRecord(OracleSlots.recordOf(stem));
+		if (record == null || sourcesOf(record.fingerprint ?? '') != sourcesOf(fingerprint)) return null;
+		final outcome: Null<OracleOutcome> = storedOutcome(record);
+		return switch outcome {
+			case Rejected(errors) if (OracleSlots.shared(stem)): Rejected(new CheckoutRoot(cwd ?? Sys.getCwd()).lower(errors));
+			case _: outcome;
+		};
 		#else
 		return null;
 		#end
 	}
 
 	/**
-	 * Persist an OBSERVED verdict under `fingerprint`, overwriting whatever this pair
-	 * held — one file per (hxml, cwd), so the temp dir cannot grow without bound.
-	 * `Unavailable` is never written: it reports that the oracle could not run, which
+	 * Persist an OBSERVED verdict under `fingerprint`, for every checkout of that content when the fingerprint covers the files
+	 * beside the sources and the error text can be given another root (`CheckoutRoot`), else for this one alone. The store holds
+	 * a bounded number of verdicts, so the temp dir cannot grow without bound; each is staged and renamed, so a concurrent
+	 * reader meets it whole or not at all. `Unavailable` is never written: it reports that the oracle could not run, which
 	 * says nothing about the tree. A write failure is swallowed, because an unwritable
 	 * temp dir may cost the next run a typecheck but must never cost it a verdict.
 	 */
@@ -246,35 +248,38 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 		hxml: String, cwd: Null<String>, fingerprint: String, outcome: OracleOutcome, ?defines: Array<String>
 	): Void {
 		#if (sys || nodejs)
-		final record: Null<OracleVerdictRecord> = switch outcome {
-			case Confirmed: { fingerprint: fingerprint, verdict: 'confirmed', errors: '' };
-			case Rejected(errors): { fingerprint: fingerprint, verdict: 'rejected', errors: errors };
-			case Unavailable(_): null;
+		final printed: String = switch outcome {
+			case Confirmed: '';
+			case Rejected(errors): errors;
+			case Unavailable(_): return;
 		};
-		if (record == null) return;
-		final path: String = cacheFile(hxml, cwd, defines);
-		if (path == '') return;
-		final text: String = OracleVerdictRecordWriter.write(record, JsonFormat.instance.compactWriteOptions);
-		try sys.io.File.saveContent(path, text) catch (_exception: haxe.Exception) {
+		final asked: OracleSlotKey = slotKey(hxml, cwd, fingerprint, defines);
+		final lifted: Null<String> = asked.data == null ? null : new CheckoutRoot(cwd ?? Sys.getCwd()).lift(printed);
+		final key: OracleSlotKey = lifted == null ? { bound: asked.bound, sources: asked.sources, data: null } : asked;
+		final record: OracleVerdictRecord = {
+			fingerprint: fingerprint,
+			verdict: outcome.match(Confirmed) ? 'confirmed' : 'rejected',
+			errors: lifted ?? printed
+		};
+		final slots: OracleSlots = verdicts();
+		final staged: String = TempScratch.slot('apq-oracle-verdict', '.staged');
+		try {
+			sys.io.File.saveContent(staged, OracleVerdictRecordWriter.write(record, JsonFormat.instance.compactWriteOptions));
+			sys.FileSystem.rename(staged, OracleSlots.recordOf(slots.place(key)));
+			slots.settle(key);
+		} catch (_exception: haxe.Exception) {
 			// Swallowed on purpose: see the doc comment above.
 		}
 		#end
 	}
 
 	/**
-	 * Where this (hxml, cwd, defines) triple's record lives — one file under the OS temp dir,
-	 * named by a hash of the triple. The defines are in the name and not only in the
-	 * fingerprint, so two configurations sharing an hxml hold two records instead of
-	 * overwriting one another's. Mirrors `CompilerServer.stateFile`; `''` on a target with
-	 * no filesystem, which every caller here reads as "no store".
+	 * Where the verdict of the input `fingerprint` names is written for this (hxml, cwd, defines) triple, its directory made. The
+	 * defines are part of the fingerprint, so two configurations sharing an hxml hold two records. `''` on a target with no
+	 * filesystem.
 	 */
-	public static function cacheFile(hxml: String, cwd: Null<String>, ?defines: Array<String>): String {
-		#if (sys || nodejs)
-		final key: String = '${absolute(cwd ?? Sys.getCwd(), hxml)}|${cwd ?? ''}|${(defines ?? []).join(' ')}';
-		return Path.join([TempScratch.root(), 'apq-oracle-verdict-${ContentHash.md5(key)}.json']);
-		#else
-		return '';
-		#end
+	public static function cacheFile(hxml: String, cwd: Null<String>, fingerprint: String, ?defines: Array<String>): String {
+		return #if (sys || nodejs) OracleSlots.recordOf(verdicts().place(slotKey(hxml, cwd, fingerprint, defines))) #else '' #end;
 	}
 
 	/**
@@ -337,13 +342,14 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 	}
 
 	/**
-	 * The `-cp` / `-lib` / hxml-include arguments of one hxml's text (`hxmlArgs`). Pure — no filesystem, no process — so
+	 * The `-cp` / `-lib` / hxml-include / output arguments of one hxml's text (`hxmlArgs`). Pure — no filesystem, no process — so
 	 * the grammar is unit-testable on its own. A flag's value is the argument after it, wherever the hxml wrote it.
 	 */
 	public static function hxmlRefs(text: String): HxmlRefs {
 		final classPaths: Array<String> = [];
 		final libs: Array<String> = [];
 		final includes: Array<String> = [];
+		final outputs: Array<String> = [];
 		final args: Array<String> = hxmlArgs(text);
 		var i: Int = 0;
 		while (i < args.length) {
@@ -356,12 +362,20 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 				case '-lib', '-L', '--library':
 					if (value != null) libs.push(libName(value));
 					i += 2;
+				case _ if (OUTPUT_FLAGS.contains(arg)):
+					if (value != null) outputs.push(value);
+					i += 2;
 				case _:
 					if (!arg.startsWith('-') && arg.endsWith('.hxml')) includes.push(arg);
 					i++;
 			}
 		}
-		return { classPaths: classPaths, libs: libs, includes: includes };
+		return {
+			classPaths: classPaths,
+			libs: libs,
+			includes: includes,
+			outputs: outputs
+		};
 	}
 
 	/**
@@ -404,16 +418,18 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 	 * `store`, but only when the compile input still hashes to `fingerprint` — the fingerprint taken BEFORE the compile.
 	 * A tree that moved while the compiler ran (an editor saving, another run regenerating an hxml) produced a verdict
 	 * about neither state, and filing it under the old fingerprint would hand it to the next run of
-	 * the old tree. Only, too, when every file the compile parsed (`parsed`, its `-v` lines) is one
-	 * the fingerprint hashed (`readsHashed`); null `parsed` stores nothing. Answers whether it stored.
+	 * the old tree; where only a file beside the sources moved, it is filed for this checkout alone. Only, too, when every file
+	 * the compile parsed (`parsed`, its `-v` lines) is one the fingerprint hashed (`readsHashed`); null `parsed` stores nothing.
+	 * Answers whether it stored.
 	 */
 	public static function storeIfUnchanged(
 		hxml: String, cwd: Null<String>, fingerprint: String, outcome: OracleOutcome, defines: Null<Array<String>>,
 		memo: Null<Map<String, String>>, parsed: Null<Array<String>>
 	): Bool {
+		final sources: String = sourcesOf(fingerprint);
 		final after: Null<OracleScan> = scanned(hxml, cwd, defines, memo);
-		if (after == null || after.fingerprint != fingerprint || !readsHashed(cwd ?? Sys.getCwd(), parsed, after.hashed)) return false;
-		store(hxml, cwd, fingerprint, outcome, defines);
+		if (after == null || after.fingerprint != sources || !readsHashed(cwd ?? Sys.getCwd(), parsed, after.hashed)) return false;
+		store(hxml, cwd, withData(after, hxml, cwd, memo) == fingerprint ? fingerprint : sources, outcome, defines);
 		return true;
 	}
 
@@ -469,6 +485,25 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 		#end
 	}
 
+	/** The digest of the files beside the sources `scan` hashed (`OracleDataFiles`), for the build it was taken of. */
+	public static function dataOf(scan: OracleScan, hxml: String, cwd: Null<String>, ?memo: Map<String, String>): Null<String> {
+		#if (sys || nodejs)
+		final root: String = cwd ?? Sys.getCwd();
+		return OracleDataFiles.digest(root, absolute(root, hxml), scan.hashed, scan.outputs, memo);
+		#else
+		return null;
+		#end
+	}
+
+	/** The part of `fingerprint` that names the sources alone. */
+	private static inline function sourcesOf(fingerprint: String): String {
+		return fingerprint.substr(0, DIGEST_LENGTH);
+	}
+
+	private static inline function verdicts(): OracleSlots {
+		return new OracleSlots('apq-oracle-verdicts', KEPT_VERDICTS);
+	}
+
 	/** The library name of a `-lib` token, with any `:version` suffix stripped. */
 	private static function libName(token: String): String {
 		final colon: Int = token.indexOf(':');
@@ -491,6 +526,22 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 
 	private static function rootsOf(root: String, chain: HxmlChain, probe: CompilerProbe): Array<String> {
 		return chain.classPaths.concat(probe.dirs.map(dir -> absolute(root, dir)));
+	}
+
+	/** `scan`'s fingerprint, followed by the digest of the files beside its sources where there is one. */
+	private static function withData(scan: OracleScan, hxml: String, cwd: Null<String>, memo: Null<Map<String, String>>): String {
+		final data: Null<String> = dataOf(scan, hxml, cwd, memo);
+		return data == null ? scan.fingerprint : '${scan.fingerprint}-$data';
+	}
+
+	/** The key the verdict of the input `fingerprint` names is stored under. */
+	private static function slotKey(hxml: String, cwd: Null<String>, fingerprint: String, defines: Null<Array<String>>): OracleSlotKey {
+		final sources: String = sourcesOf(fingerprint);
+		return {
+			bound: ContentHash.md5('${absolute(cwd ?? Sys.getCwd(), hxml)}|${cwd ?? ''}|${(defines ?? []).join(' ')}'),
+			sources: sources,
+			data: fingerprint == sources ? null : fingerprint.substr(DIGEST_LENGTH + 1)
+		};
 	}
 
 	#if (sys || nodejs)
@@ -531,10 +582,12 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 	 * problem to report, not the key's to guess at.
 	 */
 	private static function scanHxmlChain(root: String, hxml: String): Null<HxmlChain> {
+		final checkout: CheckoutRoot = new CheckoutRoot(root);
 		final queue: Array<String> = [absolute(root, hxml)];
 		final lines: Array<String> = [];
 		final classPaths: Array<String> = [];
 		final libs: Array<String> = [];
+		final outputs: Array<String> = [];
 		var i: Int = 0;
 		while (i < queue.length) {
 			// A truncated chain would key on only part of the compile input, which is a stale
@@ -548,10 +601,17 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 				if (lines.length == 0) return null;
 				continue;
 			}
-			lines.push('hxml $path ${ContentHash.md5(text)}');
-			mergeRefs(root, hxmlRefs(text), queue, classPaths, libs);
+			lines.push('hxml ${checkout.relative(path)} ${ContentHash.md5(text)}');
+			final refs: HxmlRefs = hxmlRefs(text);
+			mergeRefs(root, refs, queue, classPaths, libs);
+			outputs.pushAllUnique(refs.outputs.map(output -> absolute(root, output)));
 		}
-		return { lines: lines, classPaths: classPaths, libs: libs };
+		return {
+			lines: lines,
+			classPaths: classPaths,
+			libs: libs,
+			outputs: outputs
+		};
 	}
 
 	/**
@@ -587,7 +647,8 @@ private typedef HxmlChain = { final lines: Array<String>; final classPaths: Arra
 		mergeDir(files, root, false, memo, walks);
 		for (dir in chain.classPaths) mergeDir(files, dir, false, memo, walks);
 		for (dir in probe.dirs) mergeDir(files, absolute(root, dir), true, memo, walks);
-		final fileLines: Array<String> = [ for (path => hash in files) '$path $hash' ];
+		final checkout: CheckoutRoot = new CheckoutRoot(root);
+		final fileLines: Array<String> = [ for (path => hash in files) '${checkout.relative(path)} $hash' ];
 		fileLines.sort(Compare.compareString);
 		return inputLines(chain, probe, defines).concat(fileLines);
 	}

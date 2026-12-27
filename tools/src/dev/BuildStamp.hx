@@ -16,7 +16,7 @@ using StringTools;
  *
  * The content is the tree id of every file git does not ignore, uncommitted and untracked ones included (staged in an index
  * of the stamp's own, never the tree's), joined with the compile fingerprint of the build file the caller hands in
- * (`Binaries` hands `OracleCache.fingerprint`: the compiler, its defines, the library and std sources it names). An ignored
+ * (`Binaries` hands that of `OracleCache.scanned`: the compiler, its defines, the library and std sources it names). An ignored
  * file is never an input. The binaries are every ignored
  * `bin/*.js` by content, so a hand build, a mutant's build or a copy over one makes every marker stale.
  */

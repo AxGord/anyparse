@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.haxe.facts. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.haxe.facts.TypedFactsCache",
+			"member": "recordOf",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "40b6be0fce5c77f710aaf7b4f4e9bea7",
+			"reason": "equivalent: the read file is closed after its digest is taken, so without it only a descriptor stays open until the process ends"
+		}
+	]
+}

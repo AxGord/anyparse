@@ -412,7 +412,9 @@ import testkit.TestConfigs;
 		final files: Array<{ name: String, source: String }> = [
 			{ name: 'Good.hx', source: main },
 			{ name: 'check.hxml', source: HXML },
-			{ name: 'apq.json', source: withKey ? keyed : '{"rules":{}}' }
+			{ name: 'apq.json', source: withKey ? keyed : '{"rules":{}}' },
+			// what keeps the stored verdict of one fixture from answering another of the same sources
+			{ name: 'only.txt', source: '${Std.random(0x7fffffff)}' }
 		];
 		return CliFixture.writeDir('oracle', files);
 	}
