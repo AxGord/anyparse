@@ -9,7 +9,34 @@ The names differ because npm refuses to publish `anyparse`: it finds the name to
 that check only at a real publish of a new name. The npm name stands in `name` of `package.json`, in `NPM_PACKAGE` of
 `tools/src/run/Run.hx`, which `haxelib run anyparse install` asks npm for, and in the `NPM_PACKAGE` of `release.yml` and `ci.yml`.
 
-## Cut a release
+## With the workflow
+
+The usual way is the project's task workflow [`release`](../.claude/workflows/release.yaml) of the workflow engine. It runs in
+the main checkout and does the steps of the next section: scripts answer whatever a script can, one agent writes the changelog
+text, and you answer once.
+
+- Start it by hand with the version: `start({workflow: "release", context: {version: "1.2.3"}})`.
+- Or put a line into the queue, `id: RELEASE-1-2-3` with `workflow: release` and `touches: [CHANGELOG.md]`. The id is the one
+  place the line carries its version, and an id without one is refused. `after:` names the lines the release waits for.
+
+It checks that the version is new on npm, haxelib and origin, that `main` is clean and is what origin has, and that CI is green
+there. It lands the text, pushes `main` past the scrub guard and waits for CI again. That push takes `main` as it stands then,
+with whatever landed since the first check, and the release is of that commit. Then it asks: it shows the commit and both texts,
+lists what landed after the text was begun, and names the npm registration (step 4 of the first release) while npm has no
+version the workflow published. The answer is `release`, `text` with what to change, or `stop`. Before `release` nothing is
+tagged or published; after it the workflow pushes the tag, waits for the run, and checks npm, haxelib, the GitHub release and
+the clean installs from outside.
+
+A text written ahead goes into `.claude/backups/release-1.2.3.md`: its words are kept, what landed since is added, and the
+date is set. A refusal says in a line what to do. `retry`, or a new start with the same version, goes on from what the world
+shows and does nothing twice. A red run is answered with a row of [When a run fails](#when-a-run-fails).
+
+Each step is a command as well, `node bin/dev.js release <step> 1.2.3`. `preflight`, `ready`, `watch` and `prove` only read, so
+they serve a release by hand too. The push needs `ANYPARSE_SCRUB_LIST` in the environment of the engine's server.
+
+## Cut a release by hand
+
+For when the workflow cannot run.
 
 1. Pick a version of the form `1.2.3` that npm never had, unpublished versions included. Prereleases are refused.
 2. Write the version's section of [`CHANGELOG.md`](../CHANGELOG.md), above the older ones, and land it on `main`:

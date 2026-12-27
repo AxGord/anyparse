@@ -109,6 +109,40 @@ private typedef NotesRun = { final status: Int; final out: String; final err: St
 		Assert.equals('New.', body('## 1.2.0 (2026-02-03)\n\nNew.\n\n## 1.2.0 (2026-02-01)\n\nOld.\n', '1.2.0'));
 	}
 
+	@:pin('control')
+	@:killer('M-RELEASE-NOTES-PLACED-LAST')
+	public function testANewSectionIsPlacedAboveTheNewestRelease(): Void {
+		final section: String = '## 1.3.0 (2026-03-04)\n\nMore.\n';
+		final older: String = '## 1.2.0 (2026-02-03)\n\nFaster.\n';
+		Assert.equals('# Changelog\n\n$section\n$older', ReleaseNotes.placed('# Changelog\n\n$older', '1.3.0', section));
+		Assert.equals('# Changelog\n\n$section', ReleaseNotes.placed('# Changelog\n', '1.3.0', section));
+	}
+
+	@:pin('control')
+	@:killer('M-RELEASE-NOTES-PLACED-TWICE')
+	public function testAnotherTextOfAVersionReplacesItsSection(): Void {
+		final head: String = '# Changelog\n\n';
+		final newest: String = '## 1.2.0 (2026-02-03)\n\nFaster.\n\n### Fixed\n\n- a crash\n\n';
+		final older: String = '## 1.1.0 (2026-01-02)\n\nFirst.\n\n';
+		final oldest: String = '## 1.0.0 (2026-01-01)\n\nOldest.\n';
+		final changed: String = '## 1.2.0 (2026-02-04)\n\nSlower.\n\n';
+		Assert.equals('$head$changed$older$oldest', ReleaseNotes.placed('$head$newest$older$oldest', '1.2.0', changed));
+		final last: String = '## 1.0.0 (2026-01-01)\n\nOnly.\n';
+		Assert.equals('$head$newest$older$last', ReleaseNotes.placed('$head$newest$older$oldest', '1.0.0', last));
+	}
+
+	@:pin('control')
+	@:killer('M-RELEASE-NOTES-TWO-SECTIONS')
+	public function testOnlyOneSectionOfAReleaseHasAHeading(): Void {
+		Assert.equals('1.2.0', ReleaseNotes.headingOf('\n## 1.2.0 (2026-02-03)\n\nText.\n\n### New\n')?.version);
+		for (text in [
+			'Text.\n\n## 1.2.0 (2026-02-03)\n',
+			'## Soon\n\nText.\n',
+			'## 1.2.0 (2026-02-03)\n\nA.\n\n## 1.1.0 (2026-01-02)\n',
+			''
+		]) Assert.isNull(ReleaseNotes.headingOf(text), text);
+	}
+
 	private static function body(source: String, version: String): Null<String> {
 		return ReleaseNotes.read(source, version)?.body;
 	}

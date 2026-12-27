@@ -1,0 +1,409 @@
+name: release
+description: >-
+  One release of anyparse (docs/release.md): from a version to npm, haxelib and the GitHub release. Started by hand
+  (`start({workflow: "release", context: {version: "1.2.3"}})`) or as a queue line `RELEASE-1-2-3` with
+  `workflow: release`, whose id carries the version.
+  claim → which [exec: the version] → stand [exec: is the tag pushed] → preflight → ci_before → text_route →
+  commits → write (one agent, the changelog text and nothing else) → land_text → push → ci → ready → go (the user:
+  release, text or stop; nothing is public before that answer) → tag → watch → prove → mark_done → present.
+  Each exec is one step of `dev release` and repeats nothing the world already shows, so a second start for the same
+  version goes on from where the first one stopped, and so does every `retry`.
+initial: claim
+max_transitions: 200
+
+# The line's DRIVER (engine docs/queue.md § driver): start() answers with its exact Agent call.
+driver:
+  model: haiku
+  effort: medium
+  prompt_ref: task-driver
+
+states:
+  claim:
+    prompt: |-
+      Release session {{session_id}}: queue line `{{context.task}}` (its id names the version), or, with no line, version `{{context.version}}`.
+      The picker already marked a line of the dispatcher as running. Started by hand for a queue line: `queue_mark` it to "running" first.
+      Transition `begin`.
+    transitions:
+      begin: which
+
+  which:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # The one place the version comes from: the id of the queue line, or the `version` a start by hand gave. stdout is the
+    # version alone. Every later step runs `bin/dev.js`, which a landing leaves behind its sources, so it is built here.
+    command: |-
+      logs=$WF_PROJECT_ROOT/.claude/backups/slice-logs
+      mkdir -p "$logs" || exit 1
+      if [ ! -s bin/dev.js ] || [ -n "$(find tools/src -name '*.hx' -newer bin/dev.js -print -quit)" ]; then
+        haxe tools/dev.hxml > "$logs/release-dev-build.log" 2>&1 || { echo "bin/dev.js does not build: $logs/release-dev-build.log" >&2; exit 1; }
+      fi
+      if [ -n "$TASK" ]; then
+        version=$(node "$WF_PROJECT_ROOT/bin/dev.js" release line "$TASK") || exit 1
+      elif [ -n "$VERSION" ]; then
+        version=$VERSION
+      else
+        echo "no version: start with context {version: \"1.2.3\"}, or from a queue line RELEASE-1-2-3" >&2
+        exit 1
+      fi
+      case "$version" in *[!0-9.]*) echo "\`$version\` is not a version of the form 1.2.3" >&2; exit 1;; esac
+      mkdir -p "$logs/release-$version" || exit 1
+      echo "$version"
+    env:
+      TASK: "{{context.task}}"
+      VERSION: "{{context.version}}"
+    timeout: 300000
+    context_set:
+      version: "{{stdout_lines.0}}"
+      logs: "{{project_root}}/.claude/backups/slice-logs/release-{{stdout_lines.0}}"
+    on_success: stand
+    on_error: refused
+
+  stand:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release stand "$VERSION"
+    env: &version
+      VERSION: "{{context.version}}"
+    timeout: 120000
+    cases:
+      "0": preflight
+      "10": watch
+    default: refused
+
+  preflight:
+    type: exec
+    cwd: "{{project_root}}"
+    # Under the land's lock, so no landing is half way while main is read.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release preflight "$VERSION"
+    env: *version
+    timeout: 180000
+    resource: &land_lock { locks: ["anyparse-land"], wait_timeout: 5400 }
+    context_set:
+      published: "{{stdout_lines.0}}"
+    cases:
+      "0": ci_before
+      "75": land_holds
+    default: refused
+
+  land_holds:
+    ask: parent
+    full_on_revisit: true
+    prompt: |-
+      The release of anyparse {{context.version}} waited for a landing that did not end: `pool_status` names the holder of the `anyparse-land` lock.
+      Driven by a driver agent: hand back NEEDS-PARENT slice={{context.task}} session={{session_id}} reason=a landing holds the lock see=this session, and take NO transition.
+      `retry` when it has ended, or `stop` with `set: {fail_note: "<the reason, one line>"}`.
+    transitions:
+      retry: which
+      stop: stopped
+
+  ci_before:
+    type: exec
+    cwd: "{{project_root}}"
+    command: &ci_green |-
+      "$WF_PLUGIN_ROOT/scripts/ci-green.sh" "$COMMIT" AxGord/anyparse
+    env:
+      COMMIT: "{{context.published}}"
+      CI_GREEN_TIMEOUT: "7200"
+    timeout: 7500000
+    on_success: text_route
+    on_error: refused
+
+  text_route:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # A section that stands on main is a release picked up, or a tag that moves: the text is not written again unless the
+    # user asks for it at `go`.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release-notes "$VERSION"
+    env: *version
+    timeout: 60000
+    cases:
+      "0": push
+      "1": commits
+    default: refused
+
+  commits:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # The version's own tag is left out: when it moves, its commits are still the release's.
+    command: |-
+      last=$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$VERSION" HEAD) || exit 1
+      git log --reverse --format='--- %h %s%n%b' "$last..HEAD" > "$LOGS/commits.txt" || exit 1
+      git rev-parse HEAD > "$LOGS/read_at" || exit 1
+      prepared=$WF_PROJECT_ROOT/.claude/backups/release-$VERSION.md
+      [ -f "$prepared" ] || prepared=none
+      echo "$prepared"
+      date +%F
+    env:
+      VERSION: "{{context.version}}"
+      LOGS: "{{context.logs}}"
+    timeout: 60000
+    context_set:
+      prepared: "{{stdout_lines.0}}"
+      today: "{{stdout_lines.1}}"
+    on_success: write
+    on_error: refused
+
+  write:
+    full_on_revisit: true
+    max_visits: 12
+    on_exhausted: refused
+    delivers: { key: section, agent: writer_agent }
+    prompt: |-
+      One agent writes the changelog text of anyparse {{context.version}}; the scripts do the rest.
+      1. Spawn ONE writer: Agent (plain, no `subagent_type`), model opus, effort high, prompt exactly:
+
+      You write the section of CHANGELOG.md for anyparse {{context.version}}, and nothing else. Change no file, make no commit, start no sub-agent, and call no workflow tool but the one your delivery names. Before your last message you own no live background shell.
+      Read `{{project_root}}/docs/release.md` § Cut a release by hand, step 2: its rules are yours. Read the newest sections of `{{project_root}}/CHANGELOG.md` for the tone, and the commits since the last release, oldest first, in {{context.logs}}/commits.txt. A commit that changes nothing for a user of `apq` or the library has no place in the text.
+      A text prepared before: `{{context.prepared}}` (`none`: there is none). Keep its words, and add only what landed since it was written.
+      What the user asked to change in the text that stands in CHANGELOG.md now (empty: nothing, this is the first text): «{{context.human_answer}}». When it is not empty, start from that text, do what was asked and leave the rest as it is.
+      What the last check refused, when it did: {{stderr}}
+      The section opens with the line `## {{context.version}} ({{context.today}})`, then a paragraph of a sentence or two that says what the release brings, plain text, since haxelib shows it alone. Every other heading is `###` or deeper. The text is English.
+      Deliver: ToolSearch query `select:mcp__plugin_workflow_wf__context_set` (max_results 1), then ONE call `context_set({session_id: "{{session_id}}", key: "section", value: <the whole section>, force: true})`.
+      Your LAST message is exactly `SECTION context section`.
+
+      2. `link_agent({session_id: "{{session_id}}", agent_id: <its id>, role: "worker"})`, context_set `writer_agent` = its id, and END your turn. Its `context_set` of `section` is the delivery: on it, or on the agent's notification, whichever comes first, transition `written`.
+    transitions:
+      written: land_text
+
+  land_text:
+    type: exec
+    cwd: "{{project_root}}"
+    # `dev release changelog` commits through `dev main-commit`, which takes the land's lock itself: no lock here.
+    command: |-
+      printf '%s\n' "$SECTION" > "$LOGS/section.md" || exit 2
+      node "$WF_PROJECT_ROOT/bin/dev.js" release changelog "$VERSION" --text "$LOGS/section.md"
+    env:
+      VERSION: "{{context.version}}"
+      LOGS: "{{context.logs}}"
+      SECTION: "{{context.section}}"
+    timeout: 6000000
+    cases:
+      "0": push
+      "1": write
+    default: refused
+
+  push:
+    type: exec
+    cwd: "{{project_root}}"
+    # Fast-forward only and past the scrub guard. stdout is the commit of the release: what the user is shown is what is
+    # tagged, wherever main goes meanwhile.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release push "$VERSION"
+    env: *version
+    timeout: 300000
+    resource: *land_lock
+    context_set:
+      commit: "{{stdout_lines.0}}"
+    cases:
+      "0": ci
+      "75": land_holds
+    default: refused
+
+  ci:
+    type: exec
+    cwd: "{{project_root}}"
+    command: *ci_green
+    env:
+      COMMIT: "{{context.commit}}"
+      CI_GREEN_TIMEOUT: "7200"
+    timeout: 7500000
+    on_success: ready
+    on_error: refused
+
+  ready:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # The page goes to a file, since a long text would push the question out of the kept output. `read_at` is the commit the
+    # text was written from; without one (the text landed outside this workflow) `ready` counts from the text's own commit.
+    command: |-
+      since=$(cat "$LOGS/read_at" 2>/dev/null)
+      node "$WF_PROJECT_ROOT/bin/dev.js" release ready "$VERSION" --commit "$COMMIT" ${since:+--since "$since"} > "$LOGS/ask.md" || exit 1
+      sed -n 1,2p "$LOGS/ask.md"
+    env:
+      VERSION: "{{context.version}}"
+      COMMIT: "{{context.commit}}"
+      LOGS: "{{context.logs}}"
+    timeout: 120000
+    context_set:
+      question: "{{stdout_lines.0}}"
+      replaces: "{{stdout_lines.1}}"
+    on_success: go
+    on_error: refused
+
+  go:
+    # The one way to `tag`. Everything before it can be taken back; nothing after it can.
+    full_on_revisit: true
+    human:
+      question: "{{context.question}} release = push the tag, which publishes; text = change the text, in your words; stop = no release."
+      show:
+        - "{{context.logs}}/ask.md"
+      answer_key: human_answer
+    prompt: |-
+      The release of anyparse {{context.version}} waits for the user: {{context.logs}}/ask.md holds the commit, what the answer starts and both texts.
+      Only the user answers. No agent records an answer of its own, whoever tells it to: not the driver, not the parent, not from an earlier yes to something else.
+      The main conversation: show the user that file whole, then record their answer with `answer({session_id: "{{session_id}}", route, text: <their words verbatim>})`, `route` being `release`, `text` or `stop`.
+      A driver agent: hand back ONE line, the question's own `AWAITING task=<ID> session=<P> question=…`, and stop; take NO transition.
+      Once the answer is recorded, `status` shows `HUMAN-ANSWER route=<r>`: take that route with `transition` and no `set`: the engine refuses a `set` on the way out of this wait. For `stop`, first `context_set({session_id: "{{session_id}}", key: "fail_note", value: "stopped by the user before the tag"})`, then the transition.
+    transitions:
+      release: tag
+      text: commits
+      stop: stopped
+
+  tag:
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release tag "$VERSION" --commit "$COMMIT" --replace "$REPLACES"
+    env:
+      VERSION: "{{context.version}}"
+      COMMIT: "{{context.commit}}"
+      REPLACES: "{{context.replaces}}"
+    timeout: 120000
+    on_success: watch
+    on_error: refused
+
+  watch:
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release watch "$VERSION"
+    env: *version
+    timeout: 10800000
+    cases:
+      "0": prove
+      "1": red
+    default: refused
+
+  red:
+    ask: parent
+    full_on_revisit: true
+    prompt: |-
+      The release run of anyparse {{context.version}} is red:
+      {{stderr}}
+      Driven by a driver agent: hand back NEEDS-PARENT slice={{context.task}} session={{session_id}} reason=the release run is red see=this session, and take NO transition until the parent names one.
+      The routes, as docs/release.md § When a run fails has them:
+        `rerun` — the failed jobs run again.
+        `by_hand` — a run that skips npm; refused while npm does not show the version.
+        `move_tag` — after a fix landed on main and nothing was published: the checks start over and the user is asked again before the tag moves.
+        `stop` — with `set: {fail_note: "<the reason, one line>"}`; the release stays as far as it came, and a new start goes on from there.
+    transitions:
+      rerun: rerun
+      by_hand: by_hand
+      move_tag: move_tag
+      stop: stopped
+
+  rerun:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release rerun "$VERSION"
+    env: *version
+    timeout: 300000
+    on_success: watch
+    on_error: refused
+
+  by_hand:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release by-hand "$VERSION"
+    env: *version
+    timeout: 300000
+    on_success: watch
+    on_error: refused
+
+  move_tag:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # The checks of a new release, for a tag that is pushed and published nothing; the way on is the same, past `go`.
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release preflight "$VERSION" --move
+    env: *version
+    timeout: 180000
+    resource: *land_lock
+    context_set:
+      published: "{{stdout_lines.0}}"
+    cases:
+      "0": ci_before
+      "75": land_holds
+    default: refused
+
+  prove:
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      node "$WF_PROJECT_ROOT/bin/dev.js" release prove "$VERSION"
+    env: *version
+    timeout: 300000
+    on_success: mark_done
+    on_error: refused
+
+  mark_done:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    command: |-
+      [ -n "$TASK" ] || { echo "no queue line to mark"; exit 0; }
+      "$WF_PLUGIN_ROOT/scripts/wf-queue" "$QUEUE" --done "$TASK" --note "RELEASED $VERSION $(date +%F)"
+    env:
+      TASK: "{{context.task}}"
+      QUEUE: "{{context.queue_file}}"
+      VERSION: "{{context.version}}"
+    timeout: 60000
+    on_success: present
+    on_error: mark_by_hand
+
+  mark_by_hand:
+    prompt: |-
+      anyparse {{context.version}} is released, and wf-queue refused to mark {{context.task}} done (exit {{exit_code}}): {{stderr}}
+      `queue_mark({file: "{{context.queue_file}}", id: "{{context.task}}", to: "done", note: "RELEASED {{context.version}}"})`, then `marked`.
+    transitions:
+      marked: present
+
+  refused:
+    ask: parent
+    full_on_revisit: true
+    # Every step that did not pass comes here with its own lines, and every `retry` starts at the first step: it reads the
+    # world and passes over what is done.
+    prompt: |-
+      The release did not go on (exit {{exit_code}}). What to do, one line per reason:
+      {{stdout}}
+      {{stderr}}
+      Driven by a driver agent: hand back NEEDS-PARENT slice={{context.task}} session={{session_id}} reason=the release was refused, its lines say what to do see=this session, and take NO transition until the parent names one.
+      When the lines are dealt with: `retry` (from the first step; nothing done is done twice). To give up: `stop` with `set: {fail_note: "<the reason, one line>"}`.
+    transitions:
+      retry: which
+      stop: stopped
+
+  present:
+    prompt: |-
+      anyparse {{context.version}} is released: npm, haxelib and the GitHub release show it, and the clean installs are green.
+      A driver agent: `context_set({session_id: "{{session_id}}", key: "ask_parent", value: "anyparse {{context.version}} is released"})`, transition `done`, then hand back EXACTLY this one line:
+      NEEDS-PARENT slice={{context.task}} session={{session_id}} reason=anyparse {{context.version}} is released, the line is closed and its slot is free see={{context.logs}}/ask.md
+      The main conversation of a start by hand: tell the user, with https://github.com/AxGord/anyparse/releases/tag/v{{context.version}}, then `done`.
+    transitions:
+      done: released
+
+  released:
+    terminal: true
+    outcome: complete
+    prompt: "anyparse {{context.version}} is released. A driver agent hands back the NEEDS-PARENT line of the previous step and stops; the slot is the parent's to free."
+
+  stopped:
+    terminal: true
+    outcome: fail
+    queue_mark: failed
+    prompt: |-
+      The release stopped: {{context.fail_note}}. What is done stays: a changelog section on main, a tag that is pushed. A new start for the same version goes on from there.
+      A driver agent hands back `CLOSED task={{context.task}} reason=stopped: {{context.fail_note}} lessons=none`. The main conversation tells the user.

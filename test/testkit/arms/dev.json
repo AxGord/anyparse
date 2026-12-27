@@ -8160,8 +8160,8 @@
 			"name": "M-RELEASE-NOTES-RUNS-ON",
 			"type": "dev.ReleaseNotes",
 			"method": "read",
-			"find": "if (inside) break;",
-			"replace": "if (inside) continue;",
+			"find": "if (release != null) break;",
+			"replace": "if (release != null) continue;",
 			"note": "the heading of the next version does not end the section, so the walk goes on past it"
 		},
 		{
@@ -8184,16 +8184,16 @@
 			"name": "M-RELEASE-NOTES-ANY-VERSION",
 			"type": "dev.ReleaseNotes",
 			"method": "read",
-			"find": "inside = versionOf(heading.text) == version;",
-			"replace": "inside = versionOf(heading.text) != null;",
+			"find": "if (named?.version == version) release = named;",
+			"replace": "if (named != null) release = named;",
 			"note": "the newest section answers for every version"
 		},
 		{
 			"name": "M-RELEASE-NOTES-EMPTY-PASSES",
 			"type": "dev.ReleaseNotes",
 			"method": "read",
-			"find": "if (lead == null) return null;",
-			"replace": "if (lead == null) return { body: \"\", note: \"\" };",
+			"find": "if (lead == null || release == null) return null;",
+			"replace": "if (lead == null || release == null) return { date: \"\", body: \"\", note: \"\" };",
 			"note": "a missing or an empty section is released as an empty page"
 		},
 		{
@@ -8207,9 +8207,9 @@
 		{
 			"name": "M-RELEASE-NOTES-OTHER-HEADING-THROWS",
 			"type": "dev.ReleaseNotes",
-			"method": "versionOf",
-			"find": "try ReleaseHeadingParser.parse(text).version catch (_: ParseError) null",
-			"replace": "ReleaseHeadingParser.parse(text).version",
+			"method": "releaseOf",
+			"find": "try ReleaseHeadingParser.parse(text) catch (_: ParseError) null",
+			"replace": "ReleaseHeadingParser.parse(text)",
 			"note": "one heading that names no version fails every read of the changelog"
 		},
 		{
@@ -8235,6 +8235,430 @@
 			"find": "JsonFormat.instance.compactWriteOptions",
 			"replace": "JsonFormat.instance.defaultWriteOptions",
 			"note": "the runner writes its report through the Doc writer, whose strings go through JsonText.quote, so an arm cutting that member garbles the report its own verdict is read from"
+		},
+		{
+			"name": "M-RELEASE-LINE-ANY-ID",
+			"type": "dev.Release",
+			"method": "line",
+			"find": "return refuse([",
+			"replace": "return 0 * refuse([",
+			"note": "a queue line that names no version passes, and the release goes on without one"
+		},
+		{
+			"name": "M-RELEASE-VERSION-FORM",
+			"type": "dev.Release",
+			"method": "run",
+			"find": "if (versionOf('v$subject') == null)",
+			"replace": "if (false)",
+			"note": "a version the release workflow refuses goes through every check up to the tag"
+		},
+		{
+			"name": "M-RELEASE-STAND-ALWAYS-FRESH",
+			"type": "dev.Release",
+			"method": "stand",
+			"find": "return TAGGED;",
+			"replace": "return 0;",
+			"note": "a second start of a pushed release begins at the preflight, which refuses it"
+		},
+		{
+			"name": "M-RELEASE-NOT-NEWER",
+			"type": "dev.Release",
+			"method": "preflight",
+			"find": "if (last != null && !LandLock.newer(LandLock.versionOf(_version), LandLock.versionOf(last)))",
+			"replace": "if (false)",
+			"note": "a version older than the last release is released"
+		},
+		{
+			"name": "M-RELEASE-NPM-UNPUBLISHED",
+			"type": "dev.Release",
+			"method": "preflight",
+			"find": "npm.used.contains(_version)",
+			"replace": "npm.published.contains(_version)",
+			"note": "a version npm had and unpublished passes, and the publish fails after the tag is pushed"
+		},
+		{
+			"name": "M-RELEASE-HAXELIB-UNASKED",
+			"type": "dev.Release",
+			"method": "preflight",
+			"find": "if (ReleaseRegistries.haxelibHas(_world, _version))",
+			"replace": "if (false)",
+			"note": "a version haxelib has is released again"
+		},
+		{
+			"name": "M-RELEASE-TAG-EXISTS",
+			"type": "dev.Release",
+			"method": "preflight",
+			"find": "else if (tags.exists(_tag))",
+			"replace": "else if (false)",
+			"note": "a release whose tag is pushed starts over"
+		},
+		{
+			"name": "M-RELEASE-LOCAL-TAG",
+			"type": "dev.Release",
+			"method": "preflight",
+			"find": "git(['tag', '--list', _tag]).check().lines().length > 0",
+			"replace": "false",
+			"note": "a tag left in the checkout is passed over, though origin and the checkout then disagree on it"
+		},
+		{
+			"name": "M-RELEASE-MOVE-IN-PLACE",
+			"type": "dev.Release",
+			"method": "preflight",
+			"find": "if (tags[_tag] == published)",
+			"replace": "if (false)",
+			"note": "a tag moves to the commit its run failed on"
+		},
+		{
+			"name": "M-RELEASE-OTHER-BRANCH",
+			"type": "dev.Release",
+			"method": "mainReasons",
+			"find": "if (branch != BRANCH)",
+			"replace": "if (false)",
+			"note": "a release is prepared from a checkout that is not main"
+		},
+		{
+			"name": "M-RELEASE-DIRTY-TREE",
+			"type": "dev.Release",
+			"method": "mainReasons",
+			"find": "if (changed.length > 0)",
+			"replace": "if (false)",
+			"note": "a tree with uncommitted changes passes the preflight"
+		},
+		{
+			"name": "M-RELEASE-MAIN-BEHIND",
+			"type": "dev.Release",
+			"method": "mainReasons",
+			"find": "if (behind > 0)",
+			"replace": "if (false)",
+			"note": "a main that lacks commits of origin passes the preflight, and its push fails"
+		},
+		{
+			"name": "M-RELEASE-MAIN-AHEAD",
+			"type": "dev.Release",
+			"method": "mainReasons",
+			"find": "if (ahead.length > 0)",
+			"replace": "if (false)",
+			"note": "commits nobody pushed go into the release unseen"
+		},
+		{
+			"name": "M-RELEASE-CHANGELOG-COUNTS",
+			"type": "dev.Release",
+			"method": "landed",
+			"find": "':(exclude)${ReleaseNotes.CHANGELOG}'",
+			"replace": "'.'",
+			"note": "a changelog commit that is not pushed yet stops the second start of its own release"
+		},
+		{
+			"name": "M-RELEASE-REGISTRY-ERROR-IS-NO",
+			"type": "dev.ReleaseRegistries",
+			"method": "haxelibHas",
+			"find": "case _: throw new Exception('$page answers $status: try again when haxelib answers');",
+			"replace": "case _: false;",
+			"note": "a haxelib that does not answer reads as one without the version"
+		},
+		{
+			"name": "M-RELEASE-NPM-ERROR-IS-NO",
+			"type": "dev.ReleaseRegistries",
+			"method": "npm",
+			"find": "if (answer.status != FOUND)",
+			"replace": "if (false)",
+			"note": "an npm that does not answer reads as one without the version"
+		},
+		{
+			"name": "M-RELEASE-SECTION-UNCHECKED",
+			"type": "dev.Release",
+			"method": "changelog",
+			"find": "heading == null || heading.version != _version || heading.date != _world.today",
+			"replace": "false",
+			"note": "a text of another version or another day lands as this release's"
+		},
+		{
+			"name": "M-RELEASE-SECTION-WITHOUT-NOTE",
+			"type": "dev.Release",
+			"method": "changelog",
+			"find": "if (ReleaseNotes.read(placed, _version) == null)",
+			"replace": "if (false)",
+			"note": "a section without a paragraph lands, and the release run refuses its tag"
+		},
+		{
+			"name": "M-RELEASE-SECTION-TWICE",
+			"type": "dev.Release",
+			"method": "changelog",
+			"find": "if (placed != source) return",
+			"replace": "if (true) return",
+			"note": "a second start with the same text fails on an empty commit"
+		},
+		{
+			"name": "M-RELEASE-NOTES-PLACED-LAST",
+			"type": "dev.ReleaseNotes",
+			"method": "placed",
+			"find": "from ?? newest ?? source.length",
+			"replace": "from ?? source.length",
+			"note": "a new section is written below the older ones"
+		},
+		{
+			"name": "M-RELEASE-NOTES-PLACED-TWICE",
+			"type": "dev.ReleaseNotes",
+			"method": "placed",
+			"find": "if (named == version) from = span.from;",
+			"replace": "if (false) from = span.from;",
+			"note": "a changed text is added beside the one it replaces"
+		},
+		{
+			"name": "M-RELEASE-NOTES-TWO-SECTIONS",
+			"type": "dev.ReleaseNotes",
+			"method": "headingOf",
+			"find": "headings.length == 1",
+			"replace": "headings.length >= 1",
+			"note": "a text of two sections lands as one, and the release shows its first half"
+		},
+		{
+			"name": "M-RELEASE-PUSH-UNGUARDED",
+			"type": "dev.Release",
+			"method": "push",
+			"find": "if ((_world.env(SCRUB_LIST) ?? '') == '')",
+			"replace": "if (false)",
+			"note": "main is pushed with no list of the names to keep out"
+		},
+		{
+			"name": "M-RELEASE-PUSH-SCRUB-IGNORED",
+			"type": "dev.Release",
+			"method": "push",
+			"find": "ScrubGuard.run(['--range', '$REMOTE/$BRANCH..$head'], _world.repo, _world.env) != 0",
+			"replace": "false",
+			"note": "a name the scrub guard finds is published with main"
+		},
+		{
+			"name": "M-RELEASE-PUSH-WITHOUT-TEXT",
+			"type": "dev.Release",
+			"method": "push",
+			"find": "if (texts(head) == null)",
+			"replace": "if (false)",
+			"note": "a main without the section is pushed as the commit of the release"
+		},
+		{
+			"name": "M-RELEASE-READY-SINCE-IGNORED",
+			"type": "dev.Release",
+			"method": "ready",
+			"find": "since ?? git(",
+			"replace": "git(",
+			"note": "a commit that landed while the text was written is not shown to the user"
+		},
+		{
+			"name": "M-RELEASE-READY-NPM-STEP",
+			"type": "dev.Release",
+			"method": "ready",
+			"find": "if (!trusted)",
+			"replace": "if (false)",
+			"note": "the user is not told of the npm step only they can do"
+		},
+		{
+			"name": "M-RELEASE-READY-MOVE-UNSAID",
+			"type": "dev.Release",
+			"method": "ready",
+			"find": "Sys.println(tagged ?? NO_TAG);",
+			"replace": "Sys.println(NO_TAG);",
+			"note": "the user is not told where the tag stood, and its move is refused"
+		},
+		{
+			"name": "M-RELEASE-READY-OLD-DATE",
+			"type": "dev.Release",
+			"method": "ready",
+			"find": "said.date == _world.today",
+			"replace": "true",
+			"note": "a text dated another day is released without a word"
+		},
+		{
+			"name": "M-RELEASE-TAG-UNSHOWN",
+			"type": "dev.Release",
+			"method": "tag",
+			"find": "(tagged ?? NO_TAG) != replace",
+			"replace": "false",
+			"note": "a tag somebody pushed while the user was asked is moved without them"
+		},
+		{
+			"name": "M-RELEASE-TAG-AGAIN",
+			"type": "dev.Release",
+			"method": "tag",
+			"find": "if (tagged == commit)",
+			"replace": "if (false)",
+			"note": "a second start fails on the tag it pushed itself"
+		},
+		{
+			"name": "M-RELEASE-TAG-NPM-HAS",
+			"type": "dev.Release",
+			"method": "tag",
+			"find": "ReleaseRegistries.npm(_world).used.contains(_version)",
+			"replace": "false",
+			"note": "the tag of a published version is moved"
+		},
+		{
+			"name": "M-RELEASE-TAG-NPM-LATE",
+			"type": "dev.Release",
+			"method": "tag",
+			"find": "run != null && ReleaseRuns.published(ReleaseRuns.jobs(_world, run))",
+			"replace": "false",
+			"note": "the tag is moved in the minutes before npm shows the version its run published"
+		},
+		{
+			"name": "M-RELEASE-TAG-OFF-MAIN",
+			"type": "dev.Release",
+			"method": "tag",
+			"find": "if (!git(['merge-base', '--is-ancestor', commit, '$REMOTE/$BRANCH']).ok)",
+			"replace": "if (false)",
+			"note": "a commit that is not on the published main is released"
+		},
+		{
+			"name": "M-RELEASE-WATCH-UNFINISHED",
+			"type": "dev.Release",
+			"method": "watch",
+			"find": "run != null && run.finished",
+			"replace": "run != null",
+			"note": "a run still going is judged"
+		},
+		{
+			"name": "M-RELEASE-WATCH-ONE-ASK",
+			"type": "dev.Release",
+			"method": "watch",
+			"find": "while (unanswered < WATCH_PATIENCE)",
+			"replace": "while (unanswered < 1)",
+			"note": "one failed or empty answer of GitHub ends the watch"
+		},
+		{
+			"name": "M-RELEASE-RED-IS-GREEN",
+			"type": "dev.Release",
+			"method": "ended",
+			"find": "if (run.green)",
+			"replace": "if (true)",
+			"note": "a red release run passes"
+		},
+		{
+			"name": "M-RELEASE-RUN-OF-MOVED-TAG",
+			"type": "dev.ReleaseRuns",
+			"method": "current",
+			"find": "JValueTools.stringAt(run, 'head_sha') == commit",
+			"replace": "true",
+			"note": "the run of the tag's earlier place speaks for the moved tag"
+		},
+		{
+			"name": "M-RELEASE-RUN-HAND-UNSEEN",
+			"type": "dev.ReleaseRuns",
+			"method": "current",
+			"find": "read(byHand ?? run)",
+			"replace": "read(run)",
+			"note": "the run started by hand is never read, and the red one before it stands"
+		},
+		{
+			"name": "M-RELEASE-RUN-HAND-OF-OTHER",
+			"type": "dev.ReleaseRuns",
+			"method": "current",
+			"find": "byHand = null;",
+			"replace": "{}",
+			"note": "a run started by hand for a later tag speaks for this one"
+		},
+		{
+			"name": "M-RELEASE-ADVICE-LATE-NPM",
+			"type": "dev.ReleaseRuns",
+			"method": "advice",
+			"find": "if (!npmHas && !published(jobs))",
+			"replace": "if (!npmHas)",
+			"note": "a release npm does not show yet is called unpublished, and its tag may move"
+		},
+		{
+			"name": "M-RELEASE-ADVICE-BY-HAND",
+			"type": "dev.ReleaseRuns",
+			"method": "advice",
+			"find": "!run.byHand && !published(jobs)",
+			"replace": "false",
+			"note": "a run that would publish to npm again is advised"
+		},
+		{
+			"name": "M-RELEASE-RERUN-GOING",
+			"type": "dev.Release",
+			"method": "rerun",
+			"find": "if (!before.finished || before.green)",
+			"replace": "if (false)",
+			"note": "a run still going is started again"
+		},
+		{
+			"name": "M-RELEASE-RERUN-NOT-SEEN",
+			"type": "dev.Release",
+			"method": "rerun",
+			"find": "after.attempt > before.attempt || !after.finished",
+			"replace": "true",
+			"note": "the watch reads the ended attempt and calls the rerun red"
+		},
+		{
+			"name": "M-RELEASE-BY-HAND-WITHOUT-NPM",
+			"type": "dev.Release",
+			"method": "byHand",
+			"find": "if (!ReleaseRegistries.npm(_world).published.contains(_version))",
+			"replace": "if (false)",
+			"note": "a run that skips npm starts though npm lacks the version"
+		},
+		{
+			"name": "M-RELEASE-PROVE-NPM",
+			"type": "dev.Release",
+			"method": "prove",
+			"find": "if (!ReleaseRegistries.npm(_world).published.contains(_version))",
+			"replace": "if (false)",
+			"note": "a release npm does not show is called out"
+		},
+		{
+			"name": "M-RELEASE-PROVE-HAXELIB",
+			"type": "dev.Release",
+			"method": "prove",
+			"find": "if (!ReleaseRegistries.haxelibHas(_world, _version))",
+			"replace": "if (false)",
+			"note": "a release haxelib does not show is called out"
+		},
+		{
+			"name": "M-RELEASE-PROVE-TEXT",
+			"type": "dev.Release",
+			"method": "prove",
+			"find": "page != texts(commit)?.body",
+			"replace": "false",
+			"note": "a GitHub release with another text is called out"
+		},
+		{
+			"name": "M-RELEASE-PROVE-PAGE",
+			"type": "dev.ReleaseRuns",
+			"method": "page",
+			"find": "JValueTools.stringAt(release, 'tag_name') == tag",
+			"replace": "true",
+			"note": "the newest GitHub release answers for every tag"
+		},
+		{
+			"name": "M-RELEASE-PROVE-INSTALLS",
+			"type": "dev.ReleaseRuns",
+			"method": "installs",
+			"find": "routes.length > 0 && routes.foreach(job -> job.conclusion == SUCCESS)",
+			"replace": "true",
+			"note": "a release that does not install is called out"
+		},
+		{
+			"name": "M-RELEASE-GET-BODY",
+			"type": "dev.ReleaseNetwork",
+			"method": "get",
+			"find": "File.getContent(body)",
+			"replace": "''",
+			"note": "npm's answer is read as empty"
+		},
+		{
+			"name": "M-RELEASE-MAIN-OTHER-TREE",
+			"type": "dev.Release",
+			"method": "main",
+			"find": "args.option('--repo')",
+			"replace": "null",
+			"note": "a step reads the checkout it was started in and not the one it was given"
+		},
+		{
+			"name": "M-RELEASE-PUSH-REFUSES-LATE",
+			"type": "dev.Release",
+			"method": "push",
+			"find": "if (texts(head) == null)",
+			"replace": "if (texts(head) == null || landed('$REMOTE/$BRANCH..$head').length > 0)",
+			"note": "a commit that lands while the text is written stops the release"
 		}
 	]
 }

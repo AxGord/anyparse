@@ -526,6 +526,18 @@ using StringTools;
 		});
 	}
 
+	/** Everything `tag` starts is public and stays so: the only way there is the user's own answer. */
+	@:pin('guard')
+	public function testAReleaseIsTaggedOnlyPastTheUsersAnswer(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf('$ROOT/release.yaml');
+		final before: Array<String> = [ for (name => state in states) if (WorkflowRoutes.targetsOf(state).contains('tag')) name ];
+		utest.Assert.same(['go'], before);
+		utest.Assert.equals('tag', states['go']?.transitions['release']);
+		utest.Assert.equals(true, states['go']?.fields.exists('human'), 'go is a human wait');
+		for (name => state in states) if (name != 'tag')
+			utest.Assert.isFalse(WorkflowRoutes.blockOf(state, 'command').contains('release tag'), '$name pushes no tag');
+	}
+
 	/** The states a chain visits from `start`, each leaving by its scripted exit (0 when unscripted) until one of `ENDS`. */
 	private static function follow(states: Map<String, WorkflowState>, start: String, exits: Map<String, Int>): Array<String> {
 		final context: Map<String, String> = [];
