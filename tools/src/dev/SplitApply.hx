@@ -10,6 +10,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using Lambda;
 using StringTools;
 
 /**
@@ -18,10 +19,18 @@ using StringTools;
  * overlaps that do not refuse.
  */
 typedef SplitVerdict = {
+
 	final lines: Array<SplitLineJson>;
 	final problems: Array<String>;
 	final warnings: Array<String>;
 	final detail: Array<String>;
+
+	/** The parent's `on_end_tell_parent`, which one of `lines` now carries; empty when it had none. */
+	final duty: String;
+
+	/** Each new line that waits for an open line of a lower priority than its own, which can hold it for long. */
+	final waits: Array<String>;
+
 }
 
 /** An open line a new line overlaps, by owner or touched path; `hard` when the new line must name it. */
@@ -31,8 +40,9 @@ private typedef Overlap = { final other: QueueLine; final shared: String; final 
  * `dev split-apply <ID> --lines <file>` — the one answer to "may this delivered list of queue lines replace the running line
  * <ID>, and is it added": checks what the queue CLI does not (touched paths exist or are marked `(new)`, a difficulty on
  * every line, the parent's user quotes copied into every text, an open line on the same owner or touches named in `after:`
- * or in the text), then adds the whole list through the queue CLI's batch add with the split mark, which also refuses it
- * whole. A refused list writes nothing.
+ * or in the text), then adds the whole list where <ID> stands through the queue CLI's batch add with the split mark, which
+ * also refuses it whole. What <ID> owes its parent (`on_end_tell_parent`) moves to the last part no other waits for, unless a
+ * part names a duty itself. A refused list leaves the queue as it was.
  */
 final class SplitApply {
 
@@ -52,6 +62,12 @@ final class SplitApply {
 	private static final QUOTE: EReg = ~/«[^»]*»/;
 
 	private static final OPEN: Array<String> = ['pending', 'backlog', 'running'];
+
+	/** The queue's priority words, the highest first. */
+	private static final PRIORITIES: Array<String> = ['urgent', 'high', 'normal', 'low'];
+
+	/** A line whose session stands at a human wait: not ended, so what waits for it still waits. */
+	private static final AWAITING: String = 'awaiting';
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -81,19 +97,19 @@ final class SplitApply {
 			Sys.println(File.getContent(out).trim());
 			return 0;
 		}
-		final run: Result = cmd('$script $queue --add-batch $out --split $id').run();
-		if (!run.ok) {
+		final refusal: Null<String> = add(script, queue, id, out, verdict.duty);
+		if (refusal != null) {
 			FileSystem.deleteFile(out);
-			Sys.println('split of $id refused by the queue CLI: ${run.err.trim()}');
+			Sys.println('split of $id refused by the queue CLI: $refusal');
 			return EXIT_REFUSED;
 		}
-		Sys.println(summary(id, verdict.lines));
+		Sys.println(summary(id, verdict.lines, verdict.waits));
 		return 0;
 	}
 
-	/** The one line the parent reads for an applied split: `SPLIT <ID> -> <new ids>`. */
-	public static function summary(id: String, lines: Array<SplitLineJson>): String {
-		return 'SPLIT $id -> ${lines.map(line -> line.id).join(', ')}';
+	/** The one line the parent reads for an applied split: `SPLIT <ID> -> <new ids>`, then each wait for a line of a lower priority. */
+	public static function summary(id: String, lines: Array<SplitLineJson>, waits: Array<String>): String {
+		return ['SPLIT $id -> ${lines.map(line -> line.id).join(', ')}'].concat(waits).join('; ');
 	}
 
 	/** Every reason the delivered list (a JSON list of lines) may not replace line `id` of the queue text, or the lines to add. */
@@ -110,8 +126,8 @@ final class SplitApply {
 		if (parsed == null) return refused('split_lines is not a JSON list of lines in the queue task shape: $error');
 		if (parsed.tasks.length == 0) return refused('split_lines is an empty list');
 		final ids: Array<String> = parsed.tasks.map(line -> line.id);
-		final open: Array<QueueLine> = QueueFile.read(queue)
-			.filter(line -> OPEN.contains(line.status) && line.id != id && !ids.contains(line.id));
+		final known: Array<QueueLine> = QueueFile.read(queue);
+		final open: Array<QueueLine> = known.filter(line -> OPEN.contains(line.status) && line.id != id && !ids.contains(line.id));
 		final quotes: Array<String> = quotesOf(parent.text);
 		final hot: Array<String> = hotPaths(open);
 		final problems: Array<String> = [];
@@ -130,11 +146,18 @@ final class SplitApply {
 				detail.push('${line.id}: ${overlap.other.id} (${overlap.other.status}) is open on ${overlap.shared}$mark');
 			}
 		}
+		final duty: String = parent.onEndTellParent;
+		final carrier: Null<String> = duty == '' ? null : carrierOf(parsed.tasks);
+		final lines: Array<SplitLineJson> = problems.length > 0
+			? []
+			: parsed.tasks.map(line -> inherit(line, parent.priority, line.id == carrier ? duty : null));
 		return {
-			lines: problems.length > 0 ? [] : parsed.tasks.map(line -> inherit(line, parent.priority)),
+			lines: lines,
 			problems: problems,
 			warnings: warnings,
-			detail: detail
+			detail: detail,
+			duty: duty,
+			waits: waitsOf(lines, known)
 		};
 	}
 
@@ -147,6 +170,11 @@ final class SplitApply {
 		for (warning in verdict.warnings) out.push('warning: $warning');
 		for (pair in verdict.detail) out.push('  $pair');
 		return out.join('\n') + '\n';
+	}
+
+	/** The priority the queue gives a line that writes `priority`, or none. */
+	private static inline function named(priority: Null<String>): String {
+		return priority == null || priority == '' ? 'normal' : priority;
 	}
 
 	private static function lineProblems(line: SplitLineJson, id: String, quotes: Array<String>, repo: String): Array<String> {
@@ -210,15 +238,17 @@ final class SplitApply {
 		return 'overlaps ${overlaps.length} open line(s): ${shown.join(', ')}${rest > 0 ? ', +$rest more' : ''}';
 	}
 
-	private static function inherit(line: SplitLineJson, priority: String): SplitLineJson {
-		return line.priority != null || priority == '' ? line : {
+	/** The line with the parent's priority when it has none of its own, and with `duty` when it is the one to carry it. */
+	private static function inherit(line: SplitLineJson, priority: String, duty: Null<String>): SplitLineJson {
+		return {
 			id: line.id,
 			difficulty: line.difficulty,
 			kind: line.kind,
-			priority: priority,
+			priority: line.priority != null || priority == '' ? line.priority : priority,
 			touches: line.touches,
 			owner: line.owner,
 			after: line.after,
+			onEndTellParent: duty ?? ownDuty(line),
 			text: line.text
 		};
 	}
@@ -238,8 +268,61 @@ final class SplitApply {
 			lines: [],
 			problems: [problem],
 			warnings: [],
-			detail: []
+			detail: [],
+			duty: '',
+			waits: []
 		};
+	}
+
+	/**
+	 * Adds the recorded list where the split line stands, with the split mark; null when the queue CLI took it, else its refusal.
+	 * `duty` leaves the line before the mark ends it: an ended line that still has one is handed to the parent as owed. A refused
+	 * batch gives it back.
+	 */
+	private static function add(script: String, queue: String, id: String, list: String, duty: String): Null<String> {
+		if (duty != '') {
+			final cleared: Result = setDuty(script, queue, id, '');
+			if (!cleared.ok) return cleared.err.trim();
+		}
+		final run: Result = cmd('$script $queue --add-batch $list --after $id --split $id').run();
+		if (run.ok) return null;
+		final refusal: String = run.err.trim();
+		return duty == '' || setDuty(script, queue, id, duty).ok
+			? refusal : '$refusal; $id also lost its on_end_tell_parent, set it again: $duty';
+	}
+
+	private static function setDuty(script: String, queue: String, id: String, duty: String): Result {
+		final field: String = 'on_end_tell_parent=$duty';
+		return cmd('$script $queue --edit $id --set $field').run();
+	}
+
+	/** The new line that takes the parent's duty: the last one no other waits for; null when a line names a duty itself. */
+	private static function carrierOf(lines: Array<SplitLineJson>): Null<String> {
+		if (lines.exists(line -> ownDuty(line) != null)) return null;
+		final waited: Array<String> = [ for (line in lines) for (id in line.after ?? []) id ];
+		final free: Array<SplitLineJson> = lines.filter(line -> !waited.contains(line.id));
+		// Lines that wait for each other in a ring leave none free: the queue CLI refuses that list, by its own message.
+		final last: Array<SplitLineJson> = free.length > 0 ? free : lines;
+		return last[last.length - 1].id;
+	}
+
+	/** What `SplitVerdict.waits` says of `lines`, which wait for lines of the queue or for each other. */
+	private static function waitsOf(lines: Array<SplitLineJson>, known: Array<QueueLine>): Array<String> {
+		final priorities: Map<String, String> = [
+			for (line in known) if (line.status == AWAITING || OPEN.contains(line.status)) line.id => named(line.priority)
+		];
+		for (line in lines) priorities[line.id] = named(line.priority);
+		return [ for (line in lines) for (id in line.after ?? []) {
+			final mine: String = named(line.priority);
+			final theirs: String = priorities[id] ?? mine;
+			if (PRIORITIES.indexOf(theirs) > PRIORITIES.indexOf(mine)) '${line.id} ($mine) waits for $id ($theirs)';
+		} ];
+	}
+
+	/** The duty a new line names itself; null when it names none or a blank one, which the queue CLI takes for none. */
+	private static function ownDuty(line: SplitLineJson): Null<String> {
+		final duty: String = (line.onEndTellParent ?? '').trim();
+		return duty == '' ? null : duty;
 	}
 
 }

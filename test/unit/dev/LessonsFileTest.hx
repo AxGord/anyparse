@@ -280,7 +280,8 @@ using StringTools;
 			sweep: '',
 			after: [],
 			notes: [],
-			exclusive: false
+			exclusive: false,
+			onEndTellParent: ''
 		};
 	}
 

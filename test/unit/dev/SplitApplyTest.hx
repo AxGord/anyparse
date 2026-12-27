@@ -129,7 +129,7 @@ using StringTools;
 			File.saveContent(dir.file('lines.json'), '[${line('NEW-1', 4, 'src/A.hx')}, ${line('NEW-2', 5, 'src/A.hx')}]');
 			Assert.equals(0, SplitApply.main(argv(dir)));
 			final args: Array<String> = File.getContent(dir.file('added.txt')).trim().split('\n');
-			Assert.same(['--add-batch', dir.file('applied.json'), '--split', 'PAR-1'], args.slice(1));
+			Assert.same(['--add-batch', dir.file('applied.json'), '--after', 'PAR-1', '--split', 'PAR-1'], args.slice(1));
 			Assert.stringContains('"priority":"high"', File.getContent(dir.file('applied.json')));
 		});
 	}
@@ -141,7 +141,7 @@ using StringTools;
 			final verdict: SplitVerdict = SplitApply.check(
 				'PAR-1', '[${line('NEW-1', 4, 'src/A.hx')}, ${line('NEW-2', 5, 'src/A.hx')}]', QUEUE, tree(dir)
 			);
-			Assert.equals('SPLIT PAR-1 -> NEW-1, NEW-2', SplitApply.summary('PAR-1', verdict.lines));
+			Assert.equals('SPLIT PAR-1 -> NEW-1, NEW-2', SplitApply.summary('PAR-1', verdict.lines, verdict.waits));
 		});
 	}
 

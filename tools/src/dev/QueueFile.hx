@@ -27,6 +27,9 @@ typedef QueueLine = {
 	/** The line runs alone (`exclusive: true`). */
 	final exclusive: Bool;
 
+	/** The step the parent owes when the line ends (`on_end_tell_parent`). */
+	final onEndTellParent: String;
+
 }
 
 /**
@@ -87,7 +90,8 @@ typedef QueueLine = {
 			sweep: fields['sweep'] ?? '',
 			after: list(fields['after'] ?? ''),
 			notes: notes,
-			exclusive: fields['exclusive'] == 'true'
+			exclusive: fields['exclusive'] == 'true',
+			onEndTellParent: fields['on_end_tell_parent'] ?? ''
 		};
 	}
 

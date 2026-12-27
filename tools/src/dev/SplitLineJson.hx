@@ -25,6 +25,10 @@ package dev;
 	@:optional
 	var after: Array<String>;
 
+	@:key('on_end_tell_parent')
+	@:optional
+	var onEndTellParent: String;
+
 	var text: String;
 
 };

@@ -86,6 +86,15 @@ import sys.io.File;
 		});
 	}
 
+	public function testAnEndedLineAndALineOfThePartsOwnIdAreNoOverlap(): Void {
+		TempDir.with(dir -> {
+			final lines: Array<String> = [open('ENDED-1', 'done', 'src/A.hx'), open('NEW-1', 'pending', 'src/A.hx')];
+			final verdict: SplitVerdict = SplitApply.check('PAR-1', '[${line('NEW-1', 'src/A.hx')}]', queue(lines), tree(dir));
+			Assert.same([], verdict.problems);
+			Assert.same([], verdict.detail);
+		});
+	}
+
 	/** One pending line per distinct file under `src`: no path is shared widely, so every overlap refuses. */
 	private static function distinct(): Array<String> {
 		return [ for (index in 0...OPEN_LINES) open('OPEN-$index', 'pending', 'src/F$index.hx') ];
