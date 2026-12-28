@@ -10,7 +10,9 @@ import anyparse.check.scan.NullFlow;
 import anyparse.check.scan.OperandBinder;
 import anyparse.query.Constructs;
 import anyparse.query.MemberKinds;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
+import anyparse.util.Compare;
 
 using anyparse.util.Groups;
 
@@ -130,7 +132,7 @@ private typedef Seams = {
  *
  * ## Resolution — and why the gates are where they are
  *
- * A callee resolves three ways, all of which require the declaration to be IN the lint scope:
+ * A callee resolves three ways, all of which require the declaration to be in the project:
  * a bare name to a member of the enclosing type, `Type.member` to a `static` of a type declared
  * exactly once, and `receiver.member` through the receiver's own declared type. That last one is
  * what reaches the largest real group (a widget method called on a dozen differently-named
@@ -161,9 +163,9 @@ private typedef Seams = {
  *
  * ## Scope sensitivity
  *
- * The census is built from the files the check is HANDED. A narrow run sees few call sites and
- * therefore reports almost nothing — the safe direction, and the reason a per-file lint is not a
- * census. The threshold is TWO agreeing sites, so a single-caller parameter is never flagged even
+ * The census is built from the project (report UNION the declared `resolutionRoots`), so a lint of one
+ * file reports what the whole lint reports there; a finding with a call site the run does not cover is
+ * not fixed. The threshold is TWO agreeing sites, so a single-caller parameter is never flagged even
  * though it is the strongest case for a default; deciding that one needs to know whether the
  * caller is the only one that will ever exist, which the scope cannot say.
  */
@@ -186,17 +188,19 @@ private typedef Seams = {
 		_plans.clear();
 		final resolved: Null<Seams> = resolveSeams(plugin);
 		if (resolved == null) return [];
-		final parsed: Array<Parsed> = parseAll(plugin, files, resolved);
+		// The call sites, and a second declaration of the name, are looked for in the whole project: the run holds only some of them.
+		final project: Array<{ file: String, source: String }> = RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
+		final parsed: Array<Parsed> = parseAll(plugin, project, resolved);
 		final scope: Scope = collectDeclarations(parsed, resolved);
 		final census: Map<String, Map<String, Array<CallSite>>> = [];
 		final nullable: Map<String, Bool> = [];
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.over(project, plugin);
 		for (entry in parsed)
 			collectCalls(
 				census, nullable, entry, OperandBinder.forFile(plugin, entry.file, entry.source, entry.tree, index)?.callees(), scope,
 				resolved
 			);
-		return report(census, nullable, scope, resolved);
+		return report(census, nullable, scope, [ for (entry in files) entry.file => true ], resolved);
 	}
 
 	/** Every edit lands through `crossFileFix` — the argument sites are in other files. */
@@ -224,7 +228,7 @@ private typedef Seams = {
 
 	/** One finding per (member, parameter) whose agreeing sites clear every gate. */
 	private function report(
-		census: Map<String, Map<String, Array<CallSite>>>, nullable: Map<String, Bool>, scope: Scope, seams: Seams
+		census: Map<String, Map<String, Array<CallSite>>>, nullable: Map<String, Bool>, scope: Scope, inRun: Map<String, Bool>, seams: Seams
 	): Array<Violation> {
 		final out: Array<Violation> = [];
 		for (key => byConstant in census) {
@@ -234,7 +238,7 @@ private typedef Seams = {
 			if (index == null || found == null) continue;
 			final member: MemberInfo = found;
 			// A call of the name passing an argument there that may be null would take the default once there is one.
-			if (!eligible(member, scope, seams) || nullable['${member.name}#$index'] == true) continue;
+			if (!inRun.exists(member.file) || !eligible(member, scope, seams) || nullable['${member.name}#$index'] == true) continue;
 			final winner: Null<{ constant: String, sites: Array<CallSite> }> = agreed(byConstant);
 			if (winner == null) continue;
 			final param: Null<QueryNode> = index < member.params.length ? member.params[index] : null;
@@ -250,13 +254,16 @@ private typedef Seams = {
 				constant: winner.constant,
 				sites: winner.sites
 			};
-			_plans['${member.file}:${paramSpan.from}'] = plan;
+			// the driver writes only the files the run covers, and a site left passing the constant is no part of the default's plan
+			final beyond: Null<CallSite> = winner.sites.find(site -> !inRun.exists(site.file));
+			if (beyond == null) _plans['${member.file}:${paramSpan.from}'] = plan;
 			out.push({
 				file: member.file,
 				span: paramSpan,
 				rule: RULE_ID,
 				severity: Severity.Info,
-				message: '${winner.sites.length} call sites pass \'${winner.constant}\' here — make it the parameter\'s default'
+				message: '${winner.sites.length} call sites pass \'${winner.constant}\' here — make it the parameter\'s default',
+				declineReason: beyond == null ? null : 'one of the call sites is in ${beyond.file}, which this run does not cover'
 			});
 		}
 		return out;
@@ -342,10 +349,16 @@ private typedef Seams = {
 
 	/** The constant at least two sites agree on, or null when no single spelling reaches two. */
 	private static function agreed(byConstant: Map<String, Array<CallSite>>): Null<{ constant: String, sites: Array<CallSite> }> {
-		var best: Null<{ constant: String, sites: Array<CallSite> }> = null;
-		for (constant => sites in byConstant) if (sites.length >= 2 && (best == null || sites.length > best.sites.length))
-			best = { constant: constant, sites: sites };
-		return best;
+		final shared: Array<{ constant: String, sites: Array<CallSite> }> = [
+			for (constant => sites in byConstant) if (sites.length >= 2) { constant: constant, sites: sites }
+		];
+		// a tie goes to the first by name, as the order the files were read in is the run's and not the project's
+		shared.sort((a, b) ->
+			a.sites.length == b.sites.length
+				? Compare.compareString(a.constant, b.constant)
+				: Compare.compareInt(b.sites.length, a.sites.length)
+		);
+		return shared[0];
 	}
 
 	// ---- gates -----------------------------------------------------------------------------

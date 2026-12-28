@@ -314,6 +314,30 @@
 			"site": "Ternary:0",
 			"hash": "30dfdb2b5e9230104b6464efea1448d7",
 			"reason": "a positional callback parameter is written with a function type, which names no structure typedef, so fieldOf answers null for it as the untaken branch does; only a parameter typed by a structure would differ, and that one cannot be called"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"member": "run",
+			"operator": "condition-false",
+			"site": "IfStmt:2",
+			"hash": "7d2f791bb55d30e8269ad63d1adc8d35",
+			"reason": "equivalent: with no structure written out the loop over them reports nothing, so the early return only saves parsing the project"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"member": "run",
+			"operator": "delete-statement",
+			"site": "IfStmt:2",
+			"hash": "7d2f791bb55d30e8269ad63d1adc8d35",
+			"reason": "equivalent: with no structure written out the loop over them reports nothing, so the early return only saves parsing the project"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"member": "run",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:1",
+			"hash": "6b75c0215d1cb3c8c0dc55edb1b81cb6",
+			"reason": "equivalent: with no structure written out the loop over them reports nothing, so the early return only saves parsing the project"
 		}
 	]
 }

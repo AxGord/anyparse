@@ -483,6 +483,22 @@ class DuplicateComparatorTest extends Test {
 		assertRefused(body, BARE, new RefusingConstructsPlugin(_ -> null), 'the grammar builds no members');
 	}
 
+	/** A file of the roots gives its comparators as copies while its own options hold: one the rule stops on in a whole lint gives none. */
+	public function testARootFileWithABrokenConfigGivesNoCopy(): Void {
+		final files: Array<{ file: String, source: String }> = [{ file: 'q/A.hx', source: sorter('A') }];
+		final roots: Array<{ file: String, source: String }> = [{ file: 'q/B.hx', source: sorter('B') }];
+		final bare: LintConfig = LintConfig.parse(BARE);
+		final broken: LintConfig = LintConfig.parse(NAMED);
+		final counts: Array<Int> = [
+			for (config in [bare, broken])
+				CheckFixture.violationsIn(
+					new DuplicateComparator(), files, scoped(files, [], roots), file -> file == 'q/B.hx' ? config : bare
+				)
+					.length
+		];
+		Assert.same([1, 0], counts);
+	}
+
 	/** The rule's findings over `files` under the config `json` and each file after its cross-file fix. */
 	private static function run(
 		files: Array<{ file: String, source: String }>, ?notes: Array<ConfigNote>, ?json: String,
@@ -505,11 +521,13 @@ class DuplicateComparatorTest extends Test {
 
 	/** A run host whose resolution scope also holds `outside`: modules the run resolves against and does not lint. */
 	private static function scoped(
-		files: Array<{ file: String, source: String }>, outside: Array<{ file: String, source: String }>
+		files: Array<{ file: String, source: String }>, outside: Array<{ file: String, source: String }>,
+		?roots: Array<{ file: String, source: String }>
 	): GrammarPlugin {
 		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+		final rooted: Array<{ file: String, source: String }> = roots ?? [];
 		plugin.setResolutionScope(
-			{ declared: true, sources: () -> { report: files.concat(outside), projectRoots: [], library: new LibrarySources([]) } }
+			{ declared: true, sources: () -> { report: files.concat(outside), projectRoots: rooted, library: new LibrarySources(rooted) } }
 		);
 		return plugin;
 	}

@@ -229,7 +229,7 @@ private typedef ReceiverInfo = {
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null) return [];
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		final violations: Array<Violation> = [];
 		for (entry in files) {
 			final context: Null<Ctx> = contextFor(plugin, entry.file, entry.source, seams, index, null);
@@ -261,7 +261,7 @@ private typedef ReceiverInfo = {
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null) return [];
-		final scope: SymbolIndex = index ?? IndexScope.over([{ file: '', source: source }], plugin);
+		final scope: SymbolIndex = IndexScope.projectScopeIndex(plugin, index) ?? IndexScope.over([{ file: '', source: source }], plugin);
 		final file: String = violations.length == 0 ? '' : violations[0].file;
 		final context: Null<Ctx> = contextFor(
 			plugin, file, source, seams, scope, OracleProviders.of(plugin).factsForFix(plugin, file, source)

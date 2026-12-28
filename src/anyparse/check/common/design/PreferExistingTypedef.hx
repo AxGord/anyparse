@@ -5,15 +5,16 @@ import anyparse.check.Check.CrossFileEdits;
 import anyparse.check.Check.CrossFileFix;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.OptionKeyed;
-import anyparse.check.Check.ScopeDependent;
 import anyparse.check.LintConfig;
 import anyparse.check.common.design.AnonTypeDup.AnonCtx;
 import anyparse.check.common.design.AnonTypeDup.Occurrence;
 import anyparse.check.common.design.AnonTypeDup.RewriteSite;
+import anyparse.check.scan.CheckScan;
 import anyparse.ds.Set;
 import anyparse.query.IndexScope;
 import anyparse.query.ModuleScan;
 import anyparse.query.ParseGate;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeRefPrinter;
 import anyparse.query.Uses;
@@ -71,12 +72,12 @@ private typedef Seams = {
  * Two or more typedefs equal to the structure that the file may name (ambiguous: a typedef private to another module is
  * none of them, and the file's own typedef is the name over any twin); a typedef with metadata, under `#if`, with type parameters, or
  * private to another module, and one the file does not already see (its package, an import, a type its supertypes spell):
- * that match is by shape alone, and `acrossModules` restores the rewrite. The body of a typedef is never an occurrence. The
- * rule only sees the typedefs of the files of the run: lint the whole project.
+ * that match is by shape alone, and `acrossModules` restores the rewrite. The body of a typedef is never an
+ * occurrence. The typedefs are the project's (its declared `resolutionRoots`), whichever files the run holds.
  */
 @:nullSafety(Strict)
-final class PreferExistingTypedef extends RuleBase implements CrossFileFix implements DefaultOff implements ScopeDependent
-		implements ConfigAware implements OptionKeyed {
+final class PreferExistingTypedef extends RuleBase implements CrossFileFix implements DefaultOff implements ConfigAware
+		implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'prefer-existing-typedef';
 	private static final ACROSS_MODULES_KEY: String = 'acrossModules';
@@ -112,21 +113,21 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 		final seams: Null<Seams> = seamsOf(plugin);
 		if (seams == null || files.length == 0) return [];
 
-		for (entry in files) _sources[entry.file] = entry.source;
 		final groups: Map<String, Array<Occurrence>> = [];
 		final order: Array<String> = [];
-		final raws: Map<String, Array<RawAlias>> = [];
-		var any: Bool = false;
 		for (entry in files) {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
-			if (tree == null) continue;
-			AnonTypeDup.collect(tree, null, entry.file, entry.source, seams.ctx, 1, groups, order);
-			for (raw in aliasesOf(tree, false, entry, seams)) {
-				any = true;
-				raws.push(raw.key, raw);
-			}
+			if (tree != null) AnonTypeDup.collect(tree, null, entry.file, entry.source, seams.ctx, 1, groups, order);
 		}
-		if (!any) return [];
+		if (order.length == 0) return [];
+		// The typedefs come from the project, by path: which files the run holds decides neither whether a name exists nor which of
+		// two is named first.
+		final raws: Map<String, Array<RawAlias>> = [];
+		for (entry in CheckScan.sortedByPath(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files)) {
+			_sources[entry.file] = entry.source;
+			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
+			if (tree != null) for (raw in aliasesOf(tree, false, entry, seams)) raws.push(raw.key, raw);
+		}
 		final index: SymbolIndex = IndexScope.resolution(files, plugin);
 		final out: Array<Violation> = [];
 		final scopes: Map<String, Map<String, Array<Span>>> = [];
@@ -161,7 +162,7 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 			if (!sites.exists(v.file)) order.push(v.file);
 			sites.push(v.file, { span: at, path: path });
 		}
-		final known: SymbolIndex = index ?? IndexScope.report(files, plugin);
+		final known: SymbolIndex = IndexScope.projectScopeIndex(plugin, index) ?? IndexScope.report(files, plugin);
 		final out: Array<Array<CrossFileEdits>> = [];
 		for (file in order) {
 			final entry: Null<{ file: String, source: String }> = files.find(f -> f.file == file);
@@ -187,7 +188,7 @@ final class PreferExistingTypedef extends RuleBase implements CrossFileFix imple
 		final refusal: Null<String> = if (named.length > 1)
 			'ambiguous: ${named.map(a -> a.path).join(', ')} have this structure'
 		else if (only.moduleOnly && only.raw.file != hit.file)
-			'its typedef is private to ${only.raw.file}'
+			'its typedef is private to its module'
 		else
 			only.refusal;
 		final byShape: Bool = refusal == null && !acrossModules(hit.file) && !visibleFrom(only, hit, index, plugin);

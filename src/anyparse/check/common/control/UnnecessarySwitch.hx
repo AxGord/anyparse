@@ -134,7 +134,7 @@ final class UnnecessarySwitch extends RuleBase {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null) return [];
 		final resolved: Seams = seams;
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		return [ for (entry in files) for (candidate in candidates(resolved, plugin, entry.source, index, entry.file)) {
 			file: entry.file,
 			span: candidate.span,
@@ -145,16 +145,16 @@ final class UnnecessarySwitch extends RuleBase {
 	}
 
 	/**
-	 * Unwrap each flagged switch. The candidate set is re-derived from the re-parsed tree — with
-	 * the caller's report-scoped index when it supplied one, else one built over this file alone —
-	 * so a reported span that no longer names a degenerate switch produces no edit.
+	 * Unwrap each flagged switch. The candidate set is re-derived from the re-parsed tree — with the
+	 * index `run` judged by (`IndexScope.projectScopeIndex`), else one built over this file alone — so a
+	 * reported span that no longer names a degenerate switch produces no edit.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = resolveSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final resolved: Seams = seams;
 		final files: Array<{ file: String, source: String }> = [{ file: violations[0].file, source: source }];
-		final resolvedIndex: SymbolIndex = index ?? IndexScope.over(files, plugin);
+		final resolvedIndex: SymbolIndex = IndexScope.projectScopeIndex(plugin, index) ?? IndexScope.over(files, plugin);
 		final byKey: Map<String, Candidate> = [];
 		for (candidate in candidates(resolved, plugin, source, resolvedIndex, violations[0].file))
 			byKey['${candidate.span.from}:${candidate.span.to}'] = candidate;

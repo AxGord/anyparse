@@ -272,6 +272,22 @@
 			"find": "build?.interpolated(reference)",
 			"replace": "reference",
 			"note": "the receiver is written back without the splice the grammar builds, so a grammar that builds none still gets a splice edit"
+		},
+		{
+			"name": "M-TOSTRING-RUN-ONLY",
+			"type": "anyparse.check.common.literals.RedundantToString",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "the return type of a method declared outside the run is unread, so the finding says its receiver may be null"
+		},
+		{
+			"name": "M-TOSTRING-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.literals.RedundantToString",
+			"method": "fix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "a receiver typed by a file outside the run reads as nullable, so a fixable finding gets no edit"
 		}
 	]
 }

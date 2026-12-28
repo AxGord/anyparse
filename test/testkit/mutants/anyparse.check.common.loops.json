@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.loops. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.loops.RedundantMapExists",
+			"member": "run",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "a96bac50f513528f413ee93475836275",
+			"reason": "the statement only keeps the project index for the next site of the run: IndexScope.project answers an equal index on every call, so the findings are the same and only the lookup is repeated"
+		}
+	]
+}

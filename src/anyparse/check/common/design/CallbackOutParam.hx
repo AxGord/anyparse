@@ -18,6 +18,7 @@ import anyparse.check.common.design.CallbackScan.CallbackUse;
 import anyparse.check.common.design.CallbackScan.Callee;
 import anyparse.check.common.design.CallbackScan.Forwarded;
 import anyparse.check.common.design.CallbackScan.Handoff;
+import anyparse.check.common.design.CallbackScan.ParsedUnit;
 import anyparse.check.common.design.CallbackScan.StoringSetter;
 import anyparse.check.scan.CheckScan;
 import anyparse.ds.Set;
@@ -27,18 +28,19 @@ import anyparse.query.ModuleScan;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
-import anyparse.util.Compare;
 import haxe.ds.Either;
 
 using anyparse.util.Strings;
 
 /**
- * What the rule concluded about one callee: the callbacks it never flags, why it does not fold the rest, or the fold's edits,
- * and the function whose fold it is part of — itself, or the one its callbacks are handed on to.
+ * What the rule concluded about one callee: the callbacks it never flags, why it does not fold the rest, why the fold is not
+ * this run's to write (`outside`: it rewrites a file the run does not lint), the fold's edits, and the function whose fold it is
+ * part of — itself, or the one its callbacks are handed on to.
  */
 private typedef Verdict = {
 	final streaming: Array<String>;
 	final reason: Null<String>;
+	final outside: Null<String>;
 	final edits: Null<Array<CrossFileEdits>>;
 	final root: String;
 };
@@ -54,6 +56,9 @@ private typedef Judging = {
 	final verdicts: Map<String, Verdict>;
 	final seams: CallbackSeams;
 };
+
+/** A place a fold rewrites: what it is, as a reason names it, and the module holding it. */
+private typedef Place = { final what: String; final unit: ParsedUnit; };
 
 /**
  * How a callee uses its callbacks: the slots it streams or lets escape, its one call of each other, the calls it hands them
@@ -168,7 +173,8 @@ private typedef Uses = {
 				rule: RULE_ID,
 				severity: Severity.Info,
 				message: messageOf(site.callee, kept, verdict.reason),
-				declineReason: verdict.reason ?? (carrier == null ? null : 'folded by the fix at $carrier')
+				// what the run covers is no property of the finding, so it is said here and never in the message
+				declineReason: verdict.reason ?? verdict.outside ?? (carrier == null ? null : 'folded by the fix at $carrier')
 			});
 		}
 		return out;
@@ -254,6 +260,7 @@ private typedef Uses = {
 		if (folded.length == 0 || reason != null) return {
 			streaming: streaming,
 			reason: reason,
+			outside: null,
 			edits: null,
 			root: callee.id
 		};
@@ -265,6 +272,7 @@ private typedef Uses = {
 					case Right(edits): return {
 						streaming: streaming,
 						reason: null,
+						outside: outsideReason(callee, plans, judging),
 						edits: edits,
 						root: callee.id
 					};
@@ -274,6 +282,7 @@ private typedef Uses = {
 		return {
 			streaming: streaming,
 			reason: why,
+			outside: null,
 			edits: null,
 			root: callee.id
 		};
@@ -329,6 +338,7 @@ private typedef Uses = {
 		if (reason != null) return {
 			streaming: streaming,
 			reason: reason,
+			outside: null,
 			edits: null,
 			root: callee.id
 		};
@@ -336,6 +346,7 @@ private typedef Uses = {
 		return {
 			streaming: streaming,
 			reason: reached.reason,
+			outside: reached.outside,
 			edits: reached.edits,
 			root: reached.root
 		};
@@ -365,10 +376,7 @@ private typedef Uses = {
 		final plans: Array<CallerPlan> = [];
 		for (site in sites) {
 			final label: String = CallbackScan.callerOf(site, seams);
-			final file: String = site.unit.file;
-			if (file == callee.unit.file && TreePath.covers(callee.fn, site.call.span)) return Left('it calls itself');
-			if (!judging.inRun.has(file))
-				return Left('the caller $label in ${ModuleScan.classpathPath(site.unit.tree, file)} is outside the lint run');
+			if (site.unit.file == callee.unit.file && TreePath.covers(callee.fn, site.call.span)) return Left('it calls itself');
 			// a setter for a slot this fold leaves alone stays at the call: the function still takes that callback
 			final mine: Array<StoringSetter> = (setters[site.call] ?? []).filter(s -> slots.exists(o -> o.slot == s.slot.slot));
 			final handed: Array<Forwarded> = [];
@@ -484,9 +492,7 @@ private typedef Uses = {
 		final sources: Map<String, String> = [];
 		for (entry in project) sources[entry.file] = entry.source;
 		for (entry in files) sources[entry.file] = entry.source;
-		final paths: Array<String> = [ for (file in sources.keys()) file ];
-		paths.sort(Compare.compareString);
-		return [ for (file in paths) { file: file, source: sources[file] ?? '' } ];
+		return CheckScan.sortedByPath([ for (file => source in sources) { file: file, source: source } ]);
 	}
 
 	/** The finding's text: the function, its storing callbacks, and the reason the fold is not written. */
@@ -580,9 +586,7 @@ private typedef Uses = {
 			case Filled(argument): argument;
 			case Unfilled, Unproved: null;
 		};
-		final reason: Null<String> = if (!judging.inRun.has(user.unit.file))
-			'the caller $label of \'$factory\' in ${ModuleScan.classpathPath(user.unit.tree, user.unit.file)} is outside the lint run'
-		else if (handed.match(Unproved))
+		final reason: Null<String> = if (handed.match(Unproved))
 			'the caller $label calls \'$factory\', and which argument fills \'$param\' there is not known'
 		else if (arg != null && !CallbackLambda.isIdle(arg, seams))
 			'the caller $label hands \'$param\' to \'$factory\' for options no call of the function takes there'
@@ -593,6 +597,34 @@ private typedef Uses = {
 		else
 			null;
 		return reason == null ? Right({ site: user, handed: arg }) : Left(reason);
+	}
+
+	/** Why the fold of `callee` under `plans` is not this run's to write: the first place it rewrites in a file not linted, or null. */
+	private static function outsideReason(callee: Callee, plans: Array<CallerPlan>, judging: Judging): Null<String> {
+		final beyond: Null<Place> = rewrittenBy(callee, plans, judging.seams).find(place -> !judging.inRun.has(place.unit.file));
+		return beyond == null
+			? null : '${beyond.what} in ${ModuleScan.classpathPath(beyond.unit.tree, beyond.unit.file)} is outside the lint run';
+	}
+
+	/**
+	 * Every place the fold of `callee` under `plans` rewrites: its callers, the factories of their options with the calls of those,
+	 * and itself.
+	 */
+	private static function rewrittenBy(callee: Callee, plans: Array<CallerPlan>, seams: CallbackSeams): Array<Place> {
+		final out: Array<Place> = [];
+		for (plan in plans) {
+			out.push({ what: 'the caller ${CallbackScan.callerOf(plan.site, seams)}', unit: plan.site.unit });
+			for (built in plan.factories) {
+				final factory: String = CallbackFactory.labelOf(built.route.factory);
+				for (user in built.users)
+					out.push({ what: 'the caller ${CallbackScan.callerOf(user.site, seams)} of \'$factory\'', unit: user.site.unit });
+				out.push({ what: 'the factory \'$factory\'', unit: built.route.factory.fn.unit });
+			}
+			final forward: Null<ForwardPlan> = plan.forward;
+			if (forward != null) for (place in rewrittenBy(forward.fn, forward.plans, seams)) out.push(place);
+		}
+		out.push({ what: 'the function \'${callee.ownerName}.${callee.name}\'', unit: callee.unit });
+		return out;
 	}
 
 }

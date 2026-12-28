@@ -134,7 +134,7 @@ import anyparse.query.TypeInfoProvider;
 	}
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		final lazyIndex: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin, index);
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		final abstractKinds: Array<String> = plugin.refShape().underlyingThisTypeKinds ?? [];

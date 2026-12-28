@@ -53,14 +53,12 @@ private typedef Candidate = { final span: Span; final name: String; final edits:
  * them):
  *
  * 1. NO DECLARED CONSTANT of that name. `CasePatternScan.declaredConstantNames`
- *    collects, from every file in the lint scope, each member of an
+ *    collects, from every file of the project (the run and the declared `resolutionRoots`), each member of an
  *    exhaustiveness-checked type, each member of any abstract or alias declaration
  *    (which is what reaches a legacy `@:enum abstract`, projected as a plain
  *    abstract with no marker the scan can read), and each STATIC member of any
  *    type. A name in that set is refused. What survives is a constant declared
- *    OUTSIDE the lint scope — a library's lowercase enum value, or a static import
- *    from one — so a single-file run refuses LESS than a project-wide one, and
- *    project-wide is the intended scope for `--fix`.
+ *    OUTSIDE the project — a library's lowercase enum value, or a static import from one.
  * 2. A binder that IS the whole pattern must sit in the LAST arm of its switch, and
  *    be that arm's only pattern. Under the binder reading the arm is a catch-all
  *    and `_` is exactly equivalent: Haxe compiles a bare capture to a wildcard plus
@@ -77,7 +75,7 @@ private typedef Candidate = { final span: Span; final name: String; final edits:
  *
  * 3. NO SIBLING ARM IS A BARE LOWERCASE WHOLE PATTERN. A run of them is a switch
  *    listing CONSTANTS the run cannot see — a lowercase enum from a library outside
- *    the lint scope, which is exactly what gate 1 misses. Gate 2 proves such an arm
+ *    the project, which is exactly what gate 1 misses. Gate 2 proves such an arm
  *    still behaves like `_` TODAY, and that is all it proves: the rewrite quietly
  *    ends the exhaustiveness check, so a constructor added later lands in that arm
  *    instead of raising `Unmatched patterns`. The evidence is the SIBLINGS rather

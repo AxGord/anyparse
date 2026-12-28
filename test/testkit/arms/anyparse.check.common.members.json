@@ -2029,6 +2029,94 @@
 			"find": "keptBlocks(ranks, (_, _) -> false, m -> seat[m.index])",
 			"replace": "ranks",
 			"note": "an old offender inside a rank counts as standing right and blames a new member beside it"
+		},
+		{
+			"name": "M-DEFAULT-ARG-RUN-ONLY",
+			"type": "anyparse.check.common.members.DefaultRepeatedArgument",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files",
+			"replace": "files",
+			"note": "call sites outside the run are not counted, so a file linted alone answers from a part of them"
+		},
+		{
+			"name": "M-DEFAULT-ARG-OUTSIDE-FIXED",
+			"type": "anyparse.check.common.members.DefaultRepeatedArgument",
+			"method": "report",
+			"find": "winner.sites.find(site -> !inRun.exists(site.file))",
+			"replace": "winner.sites.find(site -> false)",
+			"note": "the default is offered though a site passing the constant sits in a file the run does not write"
+		},
+		{
+			"name": "M-DEFAULT-ARG-TIE-BY-ORDER",
+			"type": "anyparse.check.common.members.DefaultRepeatedArgument",
+			"method": "agreed",
+			"find": "Compare.compareString(a.constant, b.constant)",
+			"replace": "0",
+			"note": "two constants passed as often: the one named is whichever file the run read first"
+		},
+		{
+			"name": "M-INLINE-VALUES-RUN-ONLY",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "blockedAcrossScope",
+			"find": "evidence.valuesOutside().contains(name) || ",
+			"replace": "",
+			"note": "a method another file of the project reads as a value is offered `inline` when that file is not linted"
+		},
+		{
+			"name": "M-TRIVIAL-GETTER-SOURCES-RUN-ONLY",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files",
+			"replace": "files",
+			"note": "a subtype outside the run reading the backing field silences the finding the whole lint has"
+		},
+		{
+			"name": "M-TRIVIAL-GETTER-INDEX-RUN-ONLY",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "run",
+			"find": "IndexScope.resolution(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "an interface outside the run leaves every getter of the class unjudged, and a subtype there reads as absent"
+		},
+		{
+			"name": "M-TRIVIAL-GETTER-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.members.TrivialGetter",
+			"method": "fix",
+			"find": "IndexScope.resolutionIndexOf(plugin) ?? index",
+			"replace": "index",
+			"note": "the fix deletes a backing field a subtype outside the run reads"
+		},
+		{
+			"name": "M-FINAL-FIELD-INTERFACE-RUN-ONLY",
+			"type": "anyparse.check.common.members.PreferFinalField",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "every field of a class whose interface is not linted reads as pinned by it"
+		},
+		{
+			"name": "M-DEFAULT-ARG-PLAN-OUTSIDE",
+			"type": "anyparse.check.common.members.DefaultRepeatedArgument",
+			"method": "report",
+			"find": "if (beyond == null) _plans[",
+			"replace": "_plans[",
+			"note": "a default is written though a site passing the constant sits in a file the run does not write"
+		},
+		{
+			"name": "M-STATIC-CONSTANT-RUN-ONLY",
+			"type": "anyparse.check.common.members.StaticConstant",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a build macro on an interface outside the run no longer stops the promotion"
+		},
+		{
+			"name": "M-FIELD-INIT-WRITES-RUN-ONLY",
+			"type": "anyparse.check.common.members.FieldInitAtDeclaration",
+			"method": "run",
+			"find": "IndexScope.projectWrites",
+			"replace": "IndexScope.reportWrites",
+			"note": "a write in a file outside the run is not counted, so the constructor's reads as the only one"
 		}
 	]
 }

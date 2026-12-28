@@ -489,7 +489,6 @@ class CrossScopeSoundnessTest extends Test {
 		'report:scratch-field@subtype-backing-field',
 		'report:scratch-field@subtype-map-write',
 		'report:static-constant@subtype-constant',
-		'report:trivial-getter@subtype-backing-field',
 		'report:unused-parameter@access-grant',
 		'report:unused-parameter@access-grant-unread-in-file',
 		'report:unused-parameter@access-write',
@@ -527,8 +526,8 @@ class CrossScopeSoundnessTest extends Test {
 	@:killer('M-INLINE-SUBTYPE-REPORT-INDEX')
 	@:killer('M-INLINE-REFLECT-REPORT-SCOPE')
 	@:killer('M-ORPHAN-ACCESSOR-REPORT-SCOPE')
-	@:killer('M-MAPVALUE-SUBTYPE-REPORT-INDEX')
 	@:killer('M-TYPEDTHROW-CATCH-REPORT-ONLY')
+	@:killer('M-TRIVIAL-GETTER-FIX-RUN-ONLY')
 	public function testNarrowReportWritesNothingTheWideRunRefuses(): Void {
 		Assert.equals(KNOWN_EDIT_DIVERGENCES.join('\n'), narrowOnlyEdits().join('\n'));
 	}
@@ -747,6 +746,22 @@ class CrossScopeSoundnessTest extends Test {
 			throw exception;
 		}
 		Sys.putEnv(MutationSchema.REACH_VAR, original);
+	}
+
+	/** A subtype storing a null into the map refuses the rewrite from a library too, a file no project index holds. */
+	@:pin('control')
+	@:killer('M-MAPVALUE-SUBTYPE-REPORT-INDEX')
+	public function testALibrarySubtypeStoringANullRefusesTheMapRewrite(): Void {
+		final cell: Null<Cell> = CELLS.find(entry -> entry.name == 'subtype-map-write');
+		if (cell == null) {
+			Assert.fail('no subtype-map-write cell');
+			return;
+		}
+		final report: Array<SourceFile> = [{ file: DECL_FILE, source: cell.decl }];
+		final reach: Array<SourceFile> = [{ file: REACH_FILE, source: cell.grantee }];
+		final edits: Null<Array<String>> = editsByRule(report, reach, cell.decl, LIBRARY_ONLY)['redundant-map-exists'];
+		// the map no subtype writes is rewritten, the other is not
+		Assert.same(['_lonely[k] ?? My_Field'], edits?.map(edit -> edit.substr(edit.lastIndexOf(':') + 1)));
 	}
 
 	/**

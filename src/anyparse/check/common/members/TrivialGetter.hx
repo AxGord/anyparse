@@ -18,6 +18,7 @@ import anyparse.query.MemberWriteScan;
 import anyparse.query.NodeShape;
 import anyparse.query.OccurrenceScan;
 import anyparse.query.ParseGate;
+import anyparse.query.RefactorSupport;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
@@ -59,16 +60,16 @@ private typedef JudgedFile = {
 	final plugin: GrammarPlugin;
 	final shape: RefShape;
 
-	/** The report index. */
+	/** The resolution scope's index, the report one when none is configured. */
 	final index: SymbolIndex;
-
-	/** The index the subtype questions read: the resolution scope's, the report one when none is configured. */
-	final subtypeIndex: SymbolIndex;
 
 	/** The most writes past the setter a collapse may leave (the rule's `maxBypassWrites`). */
 	final maxBypass: Int;
 
 	final sourceByFile: Map<String, String>;
+
+	/** The files of the run, the only ones the fix may write. */
+	final inRun: Map<String, Bool>;
 
 };
 
@@ -250,12 +251,13 @@ private typedef JudgedFile = {
 	}
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
-		final index: SymbolIndex = IndexScope.report(files, plugin);
-		// The subtype-override gate resolves over report + resolution scope (a subtype declared
-		// in a configured resolution library reaches the index too), falling back to the report
-		// index when no resolution scope is configured.
-		final subtypeIndex: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? index;
-		final sourceByFile: Map<String, String> = [ for (f in files) f.file => f.source ];
+		// A subtype, an implemented interface or a build macro's grant may sit in a file the run does not cover, or in a library.
+		final index: SymbolIndex = IndexScope.resolution(files, plugin);
+		// a subtype reading the backing field may sit in a file the run does not cover, and its reads are judged all the same
+		final sourceByFile: Map<String, String> = [
+			for (f in RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files) f.file => f.source
+		];
+		final inRun: Map<String, Bool> = [ for (f in files) f.file => true ];
 		final out: Array<Violation> = [];
 		for (entry in files) {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
@@ -278,9 +280,9 @@ private typedef JudgedFile = {
 				plugin: plugin,
 				shape: shape,
 				index: index,
-				subtypeIndex: subtypeIndex,
 				maxBypass: maxBypass,
-				sourceByFile: sourceByFile
+				sourceByFile: sourceByFile,
+				inRun: inRun
 			};
 			for (cls in CheckScan.classBodies(tree)) {
 				// Build-macro bail. This rule DELETES the getter and the backing field, so a member a
@@ -327,10 +329,12 @@ private typedef JudgedFile = {
 				?? DEFAULT_MAX_BYPASS_WRITES;
 			final wanted: Array<String> = RunScan.spanKeys(violations);
 			final edits: Array<{ span: Span, text: String }> = [];
+			// the scope the report judged by: a subtype or an interface may sit in a file the run does not cover
+			final scope: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin) ?? index;
 			final shape: RefShape = plugin.refShape();
 			final branch: MemberBranchSeams = MemberBranchScan.seamsOf(shape, source, plugin.lexicalRegions.bind(source));
 			for (cls in CheckScan.classBodies(tree))
-				collectClassFixEdits(cls, source, file, wanted, index, edits, maxBypass, branch, shape, plugin);
+				collectClassFixEdits(cls, source, file, wanted, scope, edits, maxBypass, branch, shape, plugin);
 			return CanonicalEdit.dropContainedEdits(edits);
 		});
 	}
@@ -350,12 +354,11 @@ private typedef JudgedFile = {
 		files: Array<{ file: String, source: String }>, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
 	): Array<Array<CrossFileEdits>> {
 		if (violations.length == 0 || index == null) return [];
-		final idx: SymbolIndex = index;
-		final subtypeIndex: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? idx;
+		final scope: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? index;
 		final sourceByFile: Map<String, String> = [ for (f in files) f.file => f.source ];
 		final out: Array<Array<CrossFileEdits>> = [];
 		for (v in violations) {
-			final rename: Null<Array<CrossFileEdits>> = crossFileCollapseFor(v, sourceByFile, idx, subtypeIndex, plugin);
+			final rename: Null<Array<CrossFileEdits>> = crossFileCollapseFor(v, sourceByFile, scope, plugin);
 			if (rename != null) out.push(rename);
 		}
 		return out;
@@ -374,7 +377,7 @@ private typedef JudgedFile = {
 	 * owner slice and the subtype slices are returned as ONE rename the caller commits all-or-nothing.
 	 */
 	private function crossFileCollapseFor(
-		v: Violation, sourceByFile: Map<String, String>, index: SymbolIndex, subtypeIndex: SymbolIndex, plugin: GrammarPlugin
+		v: Violation, sourceByFile: Map<String, String>, index: SymbolIndex, plugin: GrammarPlugin
 	): Null<Array<CrossFileEdits>> {
 		final span: Null<Span> = v.span;
 		if (span == null) return null;
@@ -392,21 +395,21 @@ private typedef JudgedFile = {
 			final owner: String = className;
 			final t: MemberTables = memberTables(cls, RunScan.accessorClausesOf(plugin, source), branch, shape);
 			for (prop in t.properties) if (prop.span.from == span.from) {
-				if (subtypeBlocks(subtypeIndex, className, prop.name)) return null;
+				if (subtypeBlocks(index, className, prop.name)) return null;
 				final c = classifyProperty(
 					cls, source, v.file, index, prop, t.getters, t.setters, t.privateFieldNodes, maxBypass, shape, plugin
 				);
 				// The self-backed arm deletes nothing outside the owner, so no other file can need an edit.
 				if (c == null || c.inlineGetter != null || c.selfBacked) return null;
-				if (accessorReachedOutside(subtypeIndex, owner, c.deletedAccessors, plugin)) return null;
-				if (!backingFieldReachedOutside(subtypeIndex, owner, c.field, false, null, plugin)) return null;
+				if (accessorReachedOutside(index, owner, c.deletedAccessors, plugin)) return null;
+				if (!backingFieldReachedOutside(index, owner, c.field, false, null, plugin)) return null;
 				final ownerEdits: Null<Array<{ span: Span, text: String }>> = buildFix(
 					cls, source, prop.span, prop.name, prop.isStatic, c, shape, plugin
 				);
 				if (ownerEdits == null) return null;
 				final oe: Array<{ span: Span, text: String }> = ownerEdits;
 				final subtypeSlices: Null<Array<CrossFileEdits>> = BackingFieldRefs.crossFileReadRewrite(
-					owner, c.field, prop.name, v.file, subtypeIndex, sourceByFile, plugin
+					owner, c.field, prop.name, v.file, index, sourceByFile, plugin
 				);
 				if (subtypeSlices == null) return null;
 				final rename: Array<CrossFileEdits> = [{ file: v.file, edits: oe }];
@@ -481,14 +484,14 @@ private typedef JudgedFile = {
 		final plugin: GrammarPlugin = judged.plugin;
 		final shape: RefShape = judged.shape;
 		final branch: MemberBranchSeams = judged.branch;
-		final subtypeIndex: SymbolIndex = judged.subtypeIndex;
+		final index: SymbolIndex = judged.index;
 		final className: Null<String> = cls.name;
 		if (className == null) return;
 		final owner: String = className;
 		final t: MemberTables = memberTables(cls, RunScan.accessorClausesOf(plugin, source), branch, shape);
-		for (prop in t.properties) if (!subtypeBlocks(subtypeIndex, className, prop.name)) {
+		for (prop in t.properties) if (!subtypeBlocks(index, className, prop.name)) {
 			final c = classifyProperty(
-				cls, source, file, judged.index, prop, t.getters, t.setters, t.privateFieldNodes, judged.maxBypass, shape, plugin
+				cls, source, file, index, prop, t.getters, t.setters, t.privateFieldNodes, judged.maxBypass, shape, plugin
 			);
 			if (c == null) continue;
 			// Every member the collapse DELETES: the accessors, plus the backing field on the bridged
@@ -499,7 +502,7 @@ private typedef JudgedFile = {
 			// arm deletes the backing field and the accessors and rewrites the property head.
 			final touched: Array<QueryNode> = c.inlineGetter != null ? [c.inlineGetter] : [prop.node].concat(deletions);
 			if (!collapseConfinedToBranch(branch, cls, source, touched, c.field)) continue;
-			if (c.inlineGetter == null && accessorReachedOutside(subtypeIndex, className, c.deletedAccessors, plugin)) continue;
+			if (c.inlineGetter == null && accessorReachedOutside(index, className, c.deletedAccessors, plugin)) continue;
 			// Emptying a `#if` region of members leaves a shape the grammar does not model, and the
 			// re-parse gate would then drop EVERY edit the pass had for this file. The collapse arm
 			// removes the field and the accessors together, so it is judged as one set.
@@ -510,11 +513,12 @@ private typedef JudgedFile = {
 				continue;
 			// A subtype references the backing field the collapse deletes; still emit when every such
 			// occurrence is a provable READ (the cross-file collapse rewrites them), else stay blocked.
-			if (
-				backingFieldReachedOutside(subtypeIndex, className, c.field, c.selfBacked, c.inlineGetter, plugin)
-				&& BackingFieldRefs.crossFileReadRewrite(owner, c.field, prop.name, file, subtypeIndex, judged.sourceByFile, plugin) == null
+			final rewrites: Null<Array<CrossFileEdits>> = backingFieldReachedOutside(
+				index, className, c.field, c.selfBacked, c.inlineGetter, plugin
 			)
-				continue;
+				? BackingFieldRefs.crossFileReadRewrite(owner, c.field, prop.name, file, index, judged.sourceByFile, plugin) : [];
+			if (rewrites == null) continue;
+			final beyond: Null<CrossFileEdits> = rewrites.find(slice -> !judged.inRun.exists(slice.file));
 			final narrowed: Array<QueryNode> = c.inlineGetter != null ? touched : deletions;
 			out.push({
 				file: file,
@@ -522,6 +526,7 @@ private typedef JudgedFile = {
 				rule: 'trivial-getter',
 				severity: Severity.Info,
 				message: c.message,
+				declineReason: beyond == null ? null : 'the backing field is also read in ${beyond.file}, which this run does not cover',
 				// an outside subclass overriding an accessor, or reading the backing field, names what the edit takes away
 				narrows: [ for (node in narrowed) {
 					final taken: Null<String> = node.name;

@@ -4,6 +4,7 @@ import anyparse.query.CanonicalEdit;
 import anyparse.query.Constructs;
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.ElementSpan;
+import anyparse.query.FileIdentity;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberKinds;
@@ -21,6 +22,7 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoMemo;
 import anyparse.query.TypeInfoProvider;
 import anyparse.runtime.ParseError;
+import anyparse.util.Compare;
 import haxe.Exception;
 
 using anyparse.util.Groups;
@@ -881,6 +883,17 @@ typedef LeadingRun = {
 		return node ->
 			isLeadingAnnotation(node, modifiers)
 				|| (conditional != null && node.kind == conditional && node.children.length != 0 && node.children.foreach(prefixMaterial));
+	}
+
+	/**
+	 * The sources by path, for a rule whose answer names the first of several: the order a run was handed them in is no part of it.
+	 * A file the run does not cover is spelled from its root and a covered one as it was asked for, so the absolute spelling decides.
+	 */
+	public static function sortedByPath(entries: Array<SourceEntry>): Array<SourceEntry> {
+		final places: Map<String, String> = [ for (entry in entries) entry.file => FileIdentity.spelled(entry.file) ];
+		final ordered: Array<SourceEntry> = entries.copy();
+		ordered.sort((a, b) -> Compare.compareString(places[a.file] ?? a.file, places[b.file] ?? b.file));
+		return ordered;
 	}
 
 	/**

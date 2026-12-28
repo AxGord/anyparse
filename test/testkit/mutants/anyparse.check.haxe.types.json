@@ -130,6 +130,30 @@
 			"site": "And:0",
 			"hash": "ae89eb4902cbb53ae31950f6eb346671",
 			"reason": "The qualified caller checks the API-only member map, which rejects null and all other receiver paths."
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "run",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "34f48386693da0beeb3024adeb089238",
+			"reason": "equivalent: the assignment only memoises the macro graph for the run, and building it again gives the same modules"
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "run",
+			"operator": "drop-left-operand",
+			"site": "And:2",
+			"hash": "6cb8d676c091ab7686bc05d0d3b37c3d",
+			"reason": "equivalent: a file without a finding pushes nothing whatever the macro graph says, so the test only saves building the graph"
+		},
+		{
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"member": "run",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "8e3ad139978c5ef8b97ec0785803fd9b",
+			"reason": "equivalent: a file without a finding pushes nothing whatever the macro graph says, so the test only saves building the graph"
 		}
 	]
 }

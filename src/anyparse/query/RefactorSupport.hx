@@ -116,23 +116,16 @@ typedef ModulePath = { final path: String; final pkg: String; final base: String
 	}
 
 	/**
-	 * The PROJECT sources — report files UNION the declared `resolutionRoots` — when `plugin` hosts a
-	 * scope that has any, else null (the caller falls back to the report files it was handed). The
-	 * counterpart of `resolutionSourcesOf` for a proof that must widen past the LINT scope without
-	 * widening past the PROJECT: a write to a project type's field lives in a project file, never in a
-	 * haxelib or the std, and a scan keyed on a member NAME that admits those only loses findings to
-	 * the names they happen to share.
+	 * The PROJECT sources, report files UNION the declared `resolutionRoots`, when `plugin` hosts a scope that has any, else null
+	 * (the caller falls back to the report files it was handed). The seam of every check whose EVIDENCE is the project's: a narrow
+	 * run then answers for a file it covers what the whole lint answers. The report files come first, so an answer that depends on
+	 * order sorts them.
 	 *
-	 * Gated on `hasDeclaredResolutionScope`, like `unused-private`'s zero-occurrence scan and unlike
-	 * `resolutionIndexOf`: the implicit std-only scope declares no roots, so it can only ever answer
-	 * null here anyway, and asking the narrow predicate says why in the code.
+	 * It widens past the LINT scope without widening past the PROJECT: a write to a project type's field lives in a project file,
+	 * never in a haxelib or the std. A reflective string names no TYPE, so a name-keyed reflection scan reads
+	 * `check/ReflectionScan.scopeFiles` instead.
 	 *
-	 * TWO consumers left, and both are FIELD-WRITE proofs (`prefer-final-public-field`,
-	 * `prefer-read-only-field`). It is deliberately NOT the seam for `UnusedPrivate`'s reflection gate,
-	 * which asks a name-keyed question — which files could hold a `Reflect.field(x, 'name')` a deletion
-	 * would break. The argument above does not reach that question: a reflective string names no TYPE, so a
-	 * haxelib can spell a project member without spelling the project, and the exclusion a write proof
-	 * earns a reflection proof does not. Both name-keyed sites now read `check/ReflectionScan.scopeFiles`.
+	 * Gated on `hasDeclaredResolutionScope`, unlike `resolutionIndexOf`: the implicit std-only scope declares no roots.
 	 */
 	public static inline function resolutionProjectSourcesOf(plugin: GrammarPlugin): Null<Array<{ file: String, source: String }>> {
 		final host: Null<SymbolIndexHost> = plugin is SymbolIndexHost ? cast plugin : null;

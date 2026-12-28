@@ -13,6 +13,8 @@ import anyparse.query.SymbolIndex.FileInfo;
  *   std) when one reached the run, else `report`: what a name or a supertype MEANS.
  * - `widest(files, plugin)` — the resolution scope only when the project DECLARED it, else `report`
  *   (`widestScopeIndex` says why a std-only scope must not decide a name-keyed proof).
+ * - `project(files, plugin)` — the report UNION the declared `resolutionRoots`, no library: what a lint of the whole
+ *   project would hold; `projectScopeIndex(plugin, index)` is the same scope asked from a `fix`.
  * - `over(files, plugin, ?thirdPartyFiles)` — an explicitly different file set: an op's `--scope`, a
  *   scratch tree, a per-file rebuild, a set the caller assembled itself.
  *
@@ -158,6 +160,31 @@ import anyparse.query.SymbolIndex.FileInfo;
 		if (!(plugin is ParsedRootProvider)) return over([{ file: file, source: source }], plugin).fileInfo(file);
 		final provider: ParsedRootProvider = cast plugin;
 		return SymbolIndexBuilder.declarationsFromRoot(file, source, provider.parseDeclarationsRoot(source), provider, plugin);
+	}
+
+	/**
+	 * The PROJECT index: the report files UNION the declared `resolutionRoots`, no library — what the report index of a lint over the
+	 * whole project is, whichever part of it this run reports over. The scope of a check whose answer for a file it covers reads
+	 * other files of the project; `files` alone when the project declares no roots.
+	 */
+	public static function project(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): SymbolIndex {
+		return over(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin);
+	}
+
+	/** The write index over the files `project` indexes: a write in a file the run does not report over is a write all the same. */
+	public static function projectWrites(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): FieldWriteIndex {
+		return reportWrites(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin);
+	}
+
+	/**
+	 * The PROJECT index a `fix` judges by: what `project` answered the same rule's `run`, held for the whole `--fix` pass, so a
+	 * finding and its edit rest on one scope whichever files the run covers. A project that declares no roots leaves `index`,
+	 * the report index the fix was handed, which is then the scope of the run too.
+	 */
+	public static function projectScopeIndex(plugin: GrammarPlugin, ?index: SymbolIndex): Null<SymbolIndex> {
+		final host: Null<SymbolIndexHost> = hostOf(plugin);
+		final declared: Null<SymbolIndex> = host != null && host.hasDeclaredResolutionScope() ? host.projectIndex() : null;
+		return declared ?? index;
 	}
 
 	/** `plugin` as the run's index host, or null for a bare plugin. */

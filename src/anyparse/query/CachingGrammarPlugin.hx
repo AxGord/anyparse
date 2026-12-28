@@ -511,7 +511,7 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		if (_projectIndexBuilt) return _projectIndex;
 		final files: Null<Array<{ file: String, source: String }>> = resolutionProjectFiles();
 		_projectIndexBuilt = true;
-		if (files != null) _projectIndex = SymbolIndex.build(files, this, null, new ProjectParseStore(_inner.langName()), _records);
+		if (files != null) _projectIndex = indexOver(files);
 		return _projectIndex;
 	}
 

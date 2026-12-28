@@ -214,7 +214,7 @@
 			"method": "proven",
 			"find": "\t\tfinal scope: SymbolIndex = IndexScope.resolutionIndexOf(plugin) ?? report;",
 			"replace": "\t\tfinal scope: SymbolIndex = report;",
-			"note": "the no-null-value census asks the REPORT index for the access-grant and subtype doors, so `hxq lint <one file> --fix` with `resolutionRoots` declared collapses `m.exists(k) ? m[k] : d` into `m[k] ?? d` for a map an unlinted subtype stores a null into — the S177 shape in the redundant-map-exists rule, found by T918's `subtype-map-write` cell"
+			"note": "the no-null-value census asks the index it was handed, which holds the project alone, for the access-grant and subtype doors, so `m.exists(k) ? m[k] : d` collapses into `m[k] ?? d` for a map a subtype of a configured library stores a null into"
 		},
 		{
 			"name": "M-ULB-WILDCARD-KEY-ADMITTED",
@@ -1247,6 +1247,30 @@
 			"find": "type == FLOAT_TYPE && upperFirst &&",
 			"replace": "type == FLOAT_TYPE &&",
 			"note": "a Float wrapped lower loop first is fixed too, so a tiny negative ends on N where the loops ended on 0"
+		},
+		{
+			"name": "M-JOIN-PUSHES-WRITES-RUN-ONLY",
+			"type": "anyparse.check.common.loops.JoinArrayPushes",
+			"method": "lazyWriteIndex",
+			"find": "IndexScope.projectWrites",
+			"replace": "IndexScope.reportWrites",
+			"note": "a write of the field in a file outside the run is not seen, so its pushes are folded"
+		},
+		{
+			"name": "M-MAP-EXISTS-RUN-ONLY",
+			"type": "anyparse.check.common.loops.RedundantMapExists",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a file outside the run that does not parse hides nothing, so its map is reported as fixable"
+		},
+		{
+			"name": "M-MAP-EXISTS-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.loops.RedundantMapExists",
+			"method": "fix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "the fix rewrites a lookup its own finding calls unprovable"
 		}
 	]
 }

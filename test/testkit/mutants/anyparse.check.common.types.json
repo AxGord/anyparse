@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.types. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.types.MapAsSet",
+			"member": "run",
+			"operator": "delete-statement",
+			"site": "ExprStmt:1",
+			"hash": "782b304af64a5ed0d38357dcd151b81d",
+			"reason": "the statement only keeps the project index for the next declaration of the run: IndexScope.project answers an equal index on every call, so the findings are the same and only the lookup is repeated"
+		}
+	]
+}

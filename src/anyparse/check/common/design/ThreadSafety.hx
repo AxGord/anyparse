@@ -4,6 +4,7 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.GraphScoped;
 import anyparse.check.Check.NoAutofix;
 import anyparse.check.Check.OptionKeyed;
+import anyparse.check.Check.ScopeDependent;
 import anyparse.check.LintConfig.ConfigNote;
 import anyparse.check.common.design.threads.AllocationSets;
 import anyparse.check.common.design.threads.BoundedRepeats;
@@ -184,7 +185,8 @@ private typedef WarnedHold = {
  * are reported at `info`, the reason in the message: brief, never dropped.
  */
 @:nullSafety(Strict)
-final class ThreadSafety extends RuleBase implements ConfigAware implements NoAutofix implements GraphScoped implements OptionKeyed {
+final class ThreadSafety extends RuleBase implements ConfigAware implements NoAutofix implements GraphScoped implements OptionKeyed
+		implements ScopeDependent {
 
 	public static inline final CTX_MAIN: Int = 1;
 	public static inline final CTX_BG: Int = 2;

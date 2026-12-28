@@ -7,6 +7,7 @@ import anyparse.check.Check.NoAutofix;
 import anyparse.check.scan.PublicReach;
 import anyparse.query.NamingPolicy.FrameworkContract;
 import anyparse.query.NamingPolicy.NamingSupport;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SafeDeleteScope;
 import anyparse.query.SafeDeleteType;
 import anyparse.query.SymbolIndex;
@@ -75,7 +76,7 @@ final class UnusedType extends RuleBase implements DefaultOff implements ConfigA
 		final naming: Null<NamingSupport> = plugin.namingSupport();
 		final contracts: Array<FrameworkContract> = LintConfig.frameworksFor(_resolveConfig, files);
 		final build: BuildNamedTypes = BuildNamedTypes.read(files);
-		final proofs: SafeDeleteScope = new SafeDeleteScope(files, plugin);
+		final proofs: SafeDeleteScope = new SafeDeleteScope(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin);
 		return RunScan.collect(
 			files, plugin, (entry, tree, out) -> PublicReach.eachType(reach, entry.file, (scope, host, declared) -> {
 				if (PublicReach.typeOutOfReach(declared)) return;

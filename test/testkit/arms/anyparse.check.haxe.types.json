@@ -196,9 +196,17 @@
 			"name": "M-AVOID-REFLECTION-MACRO-REACH",
 			"type": "anyparse.check.haxe.types.AvoidReflection",
 			"method": "run",
-			"find": "if (macroModules.exists(entry.file)) return;",
-			"replace": "",
+			"find": "found.length > 0 && !reachedOnlyByMacros(entry.file)",
+			"replace": "found.length > 0",
 			"note": "report reflection in modules reached only in the macro context"
+		},
+		{
+			"name": "M-AVOID-REFLECTION-RUN-ONLY",
+			"type": "anyparse.check.haxe.types.AvoidReflection",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files",
+			"replace": "files",
+			"note": "a helper whose runtime caller is not linted reads as reached by macros alone and its reflection is not reported"
 		}
 	]
 }

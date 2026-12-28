@@ -401,14 +401,13 @@ of the type, or a typedef that a supertype of the file's types spells in its own
 interface a superclass implements, an interface an interface extends). A typedef of an
 unrelated module that agrees on shape by chance stays a finding without a fix, saying `matches <path> by shape; name it
 if it means the same thing` — naming it couples the two types, a decision for the author. `"acrossModules": true` (per
-file; default `false`) restores the rewrite to any typedef of the run.
+file; default `false`) restores the rewrite to any typedef of the project.
 
 Only a typedef the file may name is a candidate: one `private` to another module makes no public twin ambiguous, and
 the file's own typedef of the structure is the name over any twin declared elsewhere. Reported but not rewritten, the
 message naming why: two or more nameable typedefs have the structure (ambiguous), the typedef carries metadata
 (`@:structInit` included), is declared under `#if`, has type parameters, or is `private` to another module — also when
-every typedef of the structure is, which the message reports as `private`, not ambiguous. The rule sees only the typedefs among the files of the run, so lint the whole project: one file alone finds no
-typedef declared elsewhere. `anon-type-dup` counts the repeats of a structure no typedef names yet.
+every typedef of the structure is, which the message reports as `private`, not ambiguous. The typedefs come from the project — the run's files and the declared `resolutionRoots` — so one file linted alone gets the whole lint's answer; without roots the rule sees only the typedefs among the files of the run. `anon-type-dup` counts the repeats of a structure no typedef names yet.
 
 ## `prefer-final-typedef-fields`
 
@@ -608,7 +607,7 @@ Not a candidate (the syntactic pre-filter): a declaration whose name has a mutat
 `shift`, `unshift`, `splice`, `insert`, `remove`, `sort`, `reverse`, `resize`), is the target of an index or field write
 (`xs[i] = v`, `xs[i]++`, `xs.length = 0`), is cast (`cast xs`, `cast(xs, T)`), or is named by a literal key of a reflective
 call (`Reflect.setField(o, "xs", v)`); a return type when the same is done to a call of its function (`all().push(x)`).
-Fields and return types are judged against every file of the run, by name; parameters and locals against the member function
+Fields and return types are judged against every file of the project (the run's and the declared `resolutionRoots`), by name; a declaration whose array goes on into one in a file the run does not cover is reported and not fixed; parameters and locals against the member function
 holding them.
 
 A RETURN type follows ownership, not only its callers. `ReadOnlyArray` there means "this storage is somebody else's", so a

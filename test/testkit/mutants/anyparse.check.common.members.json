@@ -34,6 +34,14 @@
 			"site": "Lt:0",
 			"hash": "1c60f6cbc949fb409ef3b71a977949d2",
 			"reason": "equivalent: the trusted members of each group are in canonical order, so the rivals of a member stand on one side of it and no two are equally far; only a pair an initializer read exempts could straddle it, and either is then a right rival"
+		},
+		{
+			"type": "anyparse.check.common.members.PreferInline",
+			"member": "valueNamesOutside",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "b218ee2996eb4fefce9a3c96584fa972",
+			"reason": "equivalent: the names the files of the run read as values are refused before this list is asked, so adding them again changes no answer"
 		}
 	]
 }

@@ -367,7 +367,7 @@ private typedef EarlyReadScan = {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
-		final writeIndex: FieldWriteIndex = IndexScope.reportWrites(files, plugin);
+		final writeIndex: FieldWriteIndex = IndexScope.projectWrites(files, plugin);
 		final lazyIndex: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin);
 		final classLike: Array<String> = MemberKinds.classLikeContainerKinds(shape);
 		final violations: Array<Violation> = [];

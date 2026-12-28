@@ -3,7 +3,6 @@ package anyparse.check.common.imports;
 import anyparse.check.Check.ReferenceVerdict;
 import anyparse.check.Check.RiskyArm;
 import anyparse.check.Check.RiskyCrossFileEdit;
-import anyparse.check.Check.ScopeDependent;
 import anyparse.check.scan.UsingSites;
 import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.LexicalRegions.LexRegionKind;
@@ -33,17 +32,16 @@ private typedef FileScan = {
 
 /**
  * What one run knows about the modules its import statements name, built once and asked per statement.
- * `resolveIndex` is the resolution index, or the report index when the plugin has no resolution scope;
- * the two `report*` maps stay report-scoped because the arms reading them DELETE on a complete symbol
- * set, which a partially indexed library cannot vouch for; `membersByModule` is report UNION the project's own
- * `resolutionRoots`, which are complete, and never a library.
+ * `resolveIndex` is the resolution index, or the report index when the plugin has no resolution scope. The two maps the wildcard
+ * and `using` arms read hold the project's own files (report UNION the declared `resolutionRoots`) and never a library: those
+ * arms DELETE on a complete symbol set, which a partially indexed library cannot vouch for.
  */
 private typedef ImportEvidence = {
 	final resolveIndex: SymbolIndex;
 	final moduleTypes: Map<String, Array<String>>;
 	final bindings: ImportBindings;
 	final membersByPath: Map<String, Array<String>>;
-	final reportMembersByPath: Map<String, Array<String>>;
+	final projectMembersByPath: Map<String, Array<String>>;
 	final membersByModule: Map<String, Array<String>>;
 };
 
@@ -124,7 +122,7 @@ private typedef ImportEvidence = {
  * (the branch-blind scan cannot tell used-here from used-in-another-branch,
  * and a deletion inside a conditional region would be unsafe).
  */
-@:nullSafety(Strict) final class UnusedImport extends RuleBase implements ScopeDependent implements RiskyArm implements ReferenceVerdict {
+@:nullSafety(Strict) final class UnusedImport extends RuleBase implements RiskyArm implements ReferenceVerdict {
 
 	/**
 	 * The half of a `not in lint scope` message that is the GUARD's sentence rather than the
@@ -197,9 +195,7 @@ private typedef ImportEvidence = {
 		final sourceOf: Map<String, String> = [];
 		for (entry in files) sourceOf[entry.file] = entry.source;
 
-		// The report-scoped index drives the per-file violation loop and the
-		// report-scoped member set (kept report-scoped so a wildcard / `using`
-		// verdict never widens).
+		// The report-scoped index drives the per-file violation loop alone: what a verdict reads is the evidence's.
 		final index: SymbolIndex = IndexScope.report(files, plugin);
 		final evidence: ImportEvidence = evidenceOf(index, plugin);
 		final violations: Array<Violation> = [];
@@ -406,21 +402,18 @@ private typedef ImportEvidence = {
 		for (info in resolveIndex.allFiles()) moduleTypes[info.module] = [ for (t in info.types) t.name ];
 		final membersByPath: Map<String, Array<String>> = membersByImportPath(resolveIndex);
 		final projectFiles: Null<Array<{ file: String, source: String }>> = RefactorSupport.resolutionProjectSourcesOf(plugin);
-		final projectIndex: Null<SymbolIndex> = projectFiles == null ? null : IndexScope.over(projectFiles, plugin);
+		final known: SymbolIndex = projectFiles == null ? index : IndexScope.over(projectFiles, plugin);
 		return {
 			resolveIndex: resolveIndex,
 			moduleTypes: moduleTypes,
 			bindings: new ImportBindings(() -> resolveIndex, plugin),
 			membersByPath: membersByPath,
-			// A static wildcard and a `using` the std probe does not recognise must know their SYMBOL SET in
-			// full before they may warn, so neither verdict widens to the library: report-scoped, reusing the
-			// resolution map when there is no scope.
-			reportMembersByPath: resolveIndex == index ? membersByPath : membersByImportPath(index),
-			// Every top-level type of a module contributes static extensions, so the `using` arm reads a
-			// per-MODULE set; a module of the project's own `resolutionRoots` is a known set even outside the report set,
-			// so a narrow lint does not leave its `using` unverifiable. A library stays report-scoped: its extension
-			// surface is not its modules' statics alone (`@:using`).
-			membersByModule: UsingSites.membersByModule(projectIndex ?? index)
+			// A static wildcard and a `using` the std probe does not recognise must know their SYMBOL SET in full before they may
+			// warn, so neither verdict widens to the library, whose extension surface is not its modules' statics alone (`@:using`).
+			// Both read the project's own files, whichever of them the run reports over.
+			projectMembersByPath: resolveIndex == known ? membersByPath : membersByImportPath(known),
+			// every top-level type of a module contributes static extensions, so the `using` arm reads a per-MODULE set
+			membersByModule: UsingSites.membersByModule(known)
 		};
 	}
 
@@ -448,7 +441,7 @@ private typedef ImportEvidence = {
 		final membersByPath: Map<String, Array<String>> = evidence.membersByPath;
 		switch imp.kind {
 			case ImportKind.Wild:
-				addWildViolation(out, file, imp, scans, evidence.reportMembersByPath);
+				addWildViolation(out, file, imp, scans, evidence.projectMembersByPath);
 			case ImportKind.Using:
 				addUsingViolation(out, file, imp, scans, plugin, evidence);
 			case _:

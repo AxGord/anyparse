@@ -210,7 +210,7 @@ typedef HoistRun = {
 		final candidateKinds: Array<String> = [
 			for (k in [shape.fieldAccessKind, shape.callKind, shape.indexAccessKind]) if (k != null) k
 		];
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		return RunScan.collect(files, plugin, (entry, root, violations) -> {
 			final ctx: Null<Ctx> = contextOf(plugin, entry.file, entry.source, root, index, candidateKinds);
 			if (ctx == null) return;

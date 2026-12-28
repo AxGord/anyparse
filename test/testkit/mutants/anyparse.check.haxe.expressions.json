@@ -1,0 +1,23 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.haxe.expressions. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.haxe.expressions.DuplicateComparator",
+			"member": "run",
+			"operator": "condition-true",
+			"site": "IfStmt:3",
+			"hash": "d9a8605d19d003dbfa6565eb5b733766",
+			"reason": "equivalent: only the comparators the run holds are reported, so reading the project for a run holding none costs time and finds nothing"
+		},
+		{
+			"type": "anyparse.check.haxe.expressions.DuplicateComparator",
+			"member": "run",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "56d2da1677957056c227ec1a55d926f7",
+			"reason": "equivalent: only the comparators the run holds are reported, so reading the project for a run holding none costs time and finds nothing"
+		}
+	]
+}

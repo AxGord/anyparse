@@ -17,6 +17,7 @@ import anyparse.query.NamingPolicy.FrameworkContract;
 import anyparse.query.NamingPolicy.NamingSupport;
 import anyparse.query.ParseGate;
 import anyparse.query.RawSourceScan;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 
@@ -44,6 +45,9 @@ private typedef InlineEvidence = {
 
 	/** The candidate names something in the report reads as a value. */
 	final valueBlocked: Array<String>;
+
+	/** The candidate names something in a project file outside the report reads as a value, scanned on first demand. */
+	final valuesOutside: () -> Array<String>;
 
 	/** The candidate names a reflective string in scope spells, scanned on first demand. */
 	final reflectNames: () -> Array<String>;
@@ -82,9 +86,9 @@ private typedef InlineEvidence = {
  * - A method referenced anywhere in scope as a VALUE (callback registration, `.bind`,
  *   passed as an argument, stored in a var). A method-value reference cannot be inlined,
  *   so any value-position occurrence of the method's name — resolvable or not — skips it.
- *   Detected by a conservative name scan over the REPORT files: a name in value position (not a
+ *   Detected by a conservative name scan over the project's files: a name in value position (not a
  *   call callee) via `IdentExpr` / `FieldAccess` / `SafeFieldAccess` / `ForceFieldAccess`.
- *   Report-scoped deliberately, and NOT a soundness gate: a value
+ *   NOT a soundness gate: a value
  *   reference to an `inline` method compiles and returns its value under `--dce std` and
  *   `--dce full` alike, so this gate withholds findings rather than preventing breakage.
  * - An `override` method, and a method OVERRIDDEN by a subtype (`SubtypeGraph.hasSubtype`
@@ -289,15 +293,18 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 				if (isCandidateMethod(name, fn, mods, metas, _oracleRelaxed, retained, shape) && !candidateNames.contains(name))
 					candidateNames.push(name);
 			});
-		// Pass B: the value-reference gate, over the REPORT trees. It stays report-scoped on purpose
-		// and it is NOT a soundness gate: `final f: Void -> Int = h.m;` over an `inline` method
-		// compiles and returns the value under `--dce std` AND `--dce full` — the compiler keeps a
-		// physical copy for the closure. So a method-value reference in an unlinted file
-		// cannot break anything the widening would prevent; it would only cost a scope walk to
-		// withhold more findings. What the narrow scope costs is the reverse and it is fine: a value
-		// reference this run cannot see leaves the finding standing, and applying it is still legal.
+		// Pass B: the value-reference gate. It is NOT a soundness gate: `final f: Void -> Int = h.m;` over an `inline` method
+		// compiles and returns the value under `--dce std` AND `--dce full` — the compiler keeps a physical copy for the
+		// closure. The report trees are read first, as they refuse most candidates for free; the rest of the project is read
+		// only for a candidate every other gate let through, so a lint of one file reports what the whole lint reports there.
 		final valueBlocked: Array<String> = [];
 		for (t in trees) collectValueRefs(t.tree, false, candidateNames, valueBlocked, shape);
+		var outside: Null<Array<String>> = null;
+		function valuesOutside(): Array<String> {
+			final known: Array<String> = outside ?? valueNamesOutside(files, candidateNames, plugin);
+			outside = known;
+			return known;
+		}
 		// Pass B2: the REFLECTION gate, over the whole declared scope and demanded per candidate.
 		// Unlike the value gate this one IS soundness: under `--dce full`, a method that is
 		// statically called AND read by `Reflect.field(o, 'm')` answers FOUND while
@@ -339,6 +346,7 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		final evidence: InlineEvidence = {
 			widest: widest,
 			valueBlocked: valueBlocked,
+			valuesOutside: valuesOutside,
 			reflectNames: reflectNames,
 			relaxed: _oracleRelaxed,
 			retained: retained,
@@ -668,8 +676,8 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 				candidate.isStatic
 			))
 				continue;
-			// LAST, because it is the one gate that walks the whole scope a second time (`run`'s Pass B2).
-			if (evidence.reflectNames().contains(name)) continue;
+			// LAST, because these two walk the sources of the scope a second time (`run`'s Pass B and B2).
+			if (blockedAcrossScope(name, evidence)) continue;
 			out.push({
 				file: file,
 				span: candidate.span,
@@ -996,6 +1004,26 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		final declared: Null<TypeDeclInfo> = index.fileInfo(file)?.types.find(t -> t.name == cls.name);
 		return !method.isStatic && declared?.isFinal != true && declared?.isPrivate != true
 			&& MemberKinds.fieldExposed(tree, method.fn, cls, plugin, plugin.refShape());
+	}
+
+	/** The names of `candidateNames` a project file outside `files` reads as a value. */
+	private static function valueNamesOutside(
+		files: Array<{ file: String, source: String }>, candidateNames: Array<String>, plugin: GrammarPlugin
+	): Array<String> {
+		final out: Array<String> = [];
+		final project: Array<{ file: String, source: String }> = RefactorSupport.resolutionProjectSourcesOf(plugin) ?? [];
+		final reported: Map<String, Bool> = [ for (entry in files) entry.file => true ];
+		final shape: RefShape = plugin.refShape();
+		for (entry in project) if (!reported.exists(entry.file)) {
+			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
+			if (tree != null) collectValueRefs(tree, false, candidateNames, out, shape);
+		}
+		return out;
+	}
+
+	/** Whether a file of the project outside the report reads `name` as a value, or a reflective string anywhere in scope spells it. */
+	private static function blockedAcrossScope(name: String, evidence: InlineEvidence): Bool {
+		return evidence.valuesOutside().contains(name) || evidence.reflectNames().contains(name);
 	}
 
 }

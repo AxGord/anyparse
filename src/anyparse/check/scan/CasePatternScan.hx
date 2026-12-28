@@ -4,6 +4,7 @@ import anyparse.query.CasePatterns;
 import anyparse.query.IndexScope;
 import anyparse.query.MemberKinds;
 import anyparse.query.PatternNameScope;
+import anyparse.query.RefactorSupport;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
@@ -113,7 +114,7 @@ typedef CaseRunContext = {
 	/** Names a bare pattern identifier must avoid to read as a binder at all. */
 	final constants: Array<String>;
 
-	/** The index over the same file set — the resolution half of `shadowedDeclaration`. */
+	/** The project index (`IndexScope.project`), the resolution half of `shadowedDeclaration`. */
 	final index: SymbolIndex;
 
 };
@@ -433,21 +434,19 @@ typedef CaseRunContext = {
 	}
 
 	/**
-	 * The per-run context both case-binder rules open with: every file that parses, the
-	 * unqualified-resolvable CONSTANT names collected across all of them (a project-wide run
-	 * therefore refuses more bare identifiers than a single-file one), and one symbol index over the
-	 * same set. Built once here rather than twice, because a rule that computed the constant set from
-	 * a DIFFERENT file list than its sibling would disagree with it about what a bare identifier even
-	 * is.
+	 * The per-run context both case-binder rules open with: the files of the run that parse, and the unqualified-resolvable CONSTANT
+	 * names and the symbol index of the whole project, so a file linted alone refuses the bare identifiers a project-wide run refuses.
+	 * Built once here rather than twice, because a rule that computed the constant set from a DIFFERENT file list than its sibling
+	 * would disagree with it about what a bare identifier even is.
 	 */
 	public static function runContextOf(
 		seams: CaseSeams, files: Array<{ file: String, source: String }>, plugin: GrammarPlugin
 	): CaseRunContext {
-		final parsed: Array<{ file: String, source: String, tree: QueryNode }> = CheckScan.parseAll(plugin, files);
+		final project: Array<{ file: String, source: String }> = RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
 		return {
-			parsed: parsed,
-			constants: declaredConstantNames(seams, parsed.map(entry -> entry.tree)),
-			index: IndexScope.report(files, plugin)
+			parsed: CheckScan.parseAll(plugin, files),
+			constants: declaredConstantNames(seams, CheckScan.parseAll(plugin, project).map(entry -> entry.tree)),
+			index: IndexScope.project(files, plugin)
 		};
 	}
 

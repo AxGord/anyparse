@@ -3,7 +3,6 @@ package anyparse.check.common.unused;
 import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.NoAutofix;
 import anyparse.check.Check.OptionKeyed;
-import anyparse.check.Check.ScopeDependent;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeResolver;
@@ -47,27 +46,11 @@ private typedef Ctx = {
  * argument, a `return` value, or a condition keeps its result and is not flagged, and
  * only the OUTERMOST call of a chain (`a().b()`) is the discarded one.
  *
- * ## The index is the REPORT SCOPE, and the finding COUNT depends on it
+ * ## The index is the PROJECT
  *
- * `run` builds its `SymbolIndex` from the files it was HANDED, so "absent from the project
- * index" above is a statement about the lint's report scope, not about the project: a call
- * from a test file into a `src/` type (`Cli.run()`, `plugin.parseFile()`) resolves only when
- * both trees are in one run. Neither answer is wrong; the narrow one is blind, and every miss is a miss, never a false
- * positive.
- *
- * The obvious repair — resolve through `IndexScope.resolutionIndexOf`, the way
- * `prefer-static-extension` and the guard family do, so the project's declared
- * `resolutionRoots` are honoured at any scope — is REFUSED. That index is report UNION resolutionRoots UNION resolutionLibs UNION the Haxe
- * std, undivided, and wiring it in floods a test tree with `utest.Assert.*` calls whose `Bool`
- * result the framework's own idiom discards. The `unused-return-value.allow` list cannot express "the
- * `utest.Assert` type", only "anything named `equals`", which would silence the rule
- * everywhere.
- *
- * So the fix belongs one level up, in whoever owns `ResolutionScope`:
- * `Cli.readResolutionLibrary` folds the project's OWN `resolutionRoots` and the external
- * `resolutionLibs` into one undivided `library` array, so a check cannot ask for "my
- * project, wider than the report scope" without also getting every library. Split those two
- * and this check resolves against report UNION roots.
+ * A callee is resolved against report UNION the project's declared `resolutionRoots`, so a call from a test file into a `src/` type
+ * is judged alike whichever of the two trees the run lints. The libraries stay out: `utest.Assert.*` returns a `Bool` the
+ * framework's own idiom discards, and no `allow` name could spell that type alone.
  *
  * ## Side-effect idioms — a configurable allowlist
  *
@@ -76,8 +59,7 @@ private typedef Ctx = {
  * extends it through `apq.json` (`unused-return-value.allow`, a list of names ADDED
  * to the default). The match is on the called name for every receiver form.
  */
-@:nullSafety(Strict)
-final class UnusedReturnValue extends RuleBase implements ConfigAware implements NoAutofix implements ScopeDependent implements OptionKeyed {
+@:nullSafety(Strict) final class UnusedReturnValue extends RuleBase implements ConfigAware implements NoAutofix implements OptionKeyed {
 
 	private static final ALLOW_KEY: String = 'allow';
 
@@ -130,7 +112,7 @@ final class UnusedReturnValue extends RuleBase implements ConfigAware implements
 		final stmtK: String = exprStmtKind;
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		if (provider == null) return [];
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		final ctx: Ctx = {
 			shape: shape,
 			identKind: identKind,

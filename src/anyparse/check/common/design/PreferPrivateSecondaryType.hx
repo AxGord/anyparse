@@ -5,6 +5,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.naming.NamingCrossRename;
 import anyparse.check.common.unused.BuildNamedTypes;
 import anyparse.check.scan.PublicReach;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SafeDeleteScope;
 import anyparse.query.SafeDeleteType;
 import anyparse.query.SymbolIndex;
@@ -59,7 +60,7 @@ import anyparse.query.SymbolIndex;
 		final build: BuildNamedTypes = BuildNamedTypes.read(files);
 		final runtimeNames: Bool = usesRuntimeNames(files, reach.wide);
 		final shape: RefShape = plugin.refShape();
-		final proofs: SafeDeleteScope = new SafeDeleteScope(files, plugin);
+		final proofs: SafeDeleteScope = new SafeDeleteScope(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin);
 		return RunScan.collect(files, plugin, (entry, tree, out) -> {
 			final module: Array<ReachRegion> = [{
 				file: entry.file,

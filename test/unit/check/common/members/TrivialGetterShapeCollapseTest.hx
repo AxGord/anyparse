@@ -905,6 +905,34 @@ class TrivialGetterShapeCollapseTest extends TrivialGetterCheckTestBase {
 	}
 
 	/**
+	 * The cross-file collapse judges by the files it is handed, which may be more than the run that found the property read.
+	 */
+	public function testTheCrossFileCollapseIsRefusedByAFileTheFindingDidNotRead(): Void {
+		final files: Array<{ file: String, source: String }> = [
+			{
+				file: 'Base.hx',
+				source: 'class Base {\n\tpublic var active(get, never):Bool;\n\tprivate var _active:Bool = false;\n'
+					+ '\tfunction get_active():Bool return _active;\n}'
+			},
+			{ file: 'Sub.hx', source: 'class Sub extends Base {\n\tpublic function peek():Bool return _active;\n}' }
+		];
+		final setter: String = 'class Late extends Base {\n\tfunction set_active(v:Bool):Bool return v;\n}';
+		final caller: String = 'class Late extends Base {\n\tfunction ask():Bool return get_active();\n}';
+		Assert.equals(1, collapsesOver(files, []));
+		Assert.equals(0, collapsesOver(files, [{ file: 'Late.hx', source: setter }]));
+		Assert.equals(0, collapsesOver(files, [{ file: 'Late.hx', source: caller }]));
+	}
+
+	/** A collapse no other file reads through is the in-file fix's alone: a cross-file one beside it would write the owner twice. */
+	public function testACollapseWithinOneFileIsNoCrossFileFix(): Void {
+		Assert.equals(0, collapsesOver([{
+			file: 'Base.hx',
+			source: 'class Base {\n\tpublic var active(get, never):Bool;\n\tprivate var _active:Bool = false;\n'
+			+ '\tfunction get_active():Bool return _active;\n}'
+		}], []));
+	}
+
+	/**
 	 * Run the check + `crossFileFix` over `files`, apply every rename's per-file edits (unioned,
 	 * canonicalized), and return the resulting source per file — the in-test equivalent of `apq lint
 	 * --fix`'s cross-file commit. A file with no edits keeps its source.
@@ -966,6 +994,18 @@ class TrivialGetterShapeCollapseTest extends TrivialGetterCheckTestBase {
 		Assert.isTrue(
 			sub.indexOf('_active') < 0 || owner.indexOf('_active') >= 0, 'the subtype reads a backing field the owner no longer declares'
 		);
+	}
+
+	/**
+	 * How many cross-file collapses the findings over `files` yield when the fix is handed `later` too.
+	 */
+	private function collapsesOver(files: Array<{ file: String, source: String }>, later: Array<{ file: String, source: String }>): Int {
+		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+		final check: TrivialGetter = new TrivialGetter();
+		final found: Array<Violation> = CheckFixture.violationsIn(check, files, plugin);
+		Assert.equals(1, found.length);
+		final all: Array<{ file: String, source: String }> = files.concat(later);
+		return check.crossFileFix(all, found, plugin, CheckFixture.index(all, plugin)).length;
 	}
 
 }

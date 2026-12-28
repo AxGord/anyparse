@@ -13,6 +13,7 @@ import anyparse.query.MemberKinds;
 import anyparse.query.MemberReach;
 import anyparse.query.ParseGate;
 import anyparse.query.ReachLiveness;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
@@ -487,8 +488,8 @@ private typedef CallbackParam = {
  * A declaration is no candidate when a mutating method of the array type is read off its name (`items.push`,
  * `this.items.sort`), when its name is the target of an index or field write (`items[0] = v`, `items.length = 0`), when it
  * is cast (`cast items`, `cast(items, T)`), or when a reflective call names it with a literal key. A return type is no
- * candidate when the same is done to a call of its function (`all().push(x)`). Fields and return types are judged against
- * every file of the run, parameters and locals against the member function holding them.
+ * candidate when the same is done to a call of its function (`all().push(x)`). Fields and return types are judged against every file
+ * of the project (the run's and the declared `resolutionRoots`), parameters and locals against the member function holding them.
  *
  * ## What is refused
  *
@@ -565,7 +566,10 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		_groups.clear();
 		_groupOf.clear();
 		final seams: Null<Seams> = seamsOf(plugin);
-		return seams == null ? [] : judgeRun(CheckScan.parseAll(plugin, files), plugin, seams);
+		if (seams == null) return [];
+		// what mutates an array, and what its declaration flows into, may sit in a file the run does not cover
+		final project: Array<{ file: String, source: String }> = RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
+		return ofRun(judgeRun(CheckScan.parseAll(plugin, project), plugin, seams), files);
 	}
 
 	/** The edits recorded for each flagged declaration while its head still reads so, the receiving declarations first. */
@@ -955,6 +959,41 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			for (i => param in params) declareTyped(ArrayFlows.paramSlot(name, i), param.type, file, source, seams);
 		}
 		for (child in node.children) declareLocals(child, file, source, seams);
+	}
+
+	/**
+	 * The findings among `found` on the files of the run. One whose array goes on into a declaration outside them is reported and
+	 * not fixed: the driver writes only the run's files, and the two are retyped together or not at all.
+	 */
+	private function ofRun(found: Array<Violation>, files: Array<{ file: String, source: String }>): Array<Violation> {
+		final inRun: Map<String, Bool> = [ for (entry in files) entry.file => true ];
+		final outside: Map<String, String> = [
+			for (v in found) if (v.span != null && !inRun.exists(v.file)) CheckScan.spanKey(v.file, v.span) => v.file
+		];
+		final out: Array<Violation> = found.filter(v -> inRun.exists(v.file));
+		for (v in out) {
+			final span: Null<Span> = v.span;
+			final beyond: Null<String> = span == null ? null : chainFrom(CheckScan.spanKey(v.file, span)).find(outside.exists);
+			if (beyond != null)
+				v.declineReason = 'its array goes on into a declaration in ${outside[beyond]}, which this run does not cover';
+		}
+		return out;
+	}
+
+	/**
+	 * The keys of the findings that must be retyped with the one at `key`: those its array flows into and its callback group, at any
+	 * depth.
+	 */
+	private function chainFrom(key: String): Array<String> {
+		final chain: Array<String> = [key];
+		// the loop reads what it appends, so the chain is followed to its end
+		for (at in chain) {
+			final slots: Null<Array<String>> = _flows[at];
+			if (slots != null) for (slot in slots) chain.pushAllUnique(_slots[slot] ?? []);
+			final group: Null<String> = _groupOf[at];
+			if (group != null) chain.pushAllUnique(_groups[group] ?? []);
+		}
+		return chain;
 	}
 
 	/** The span of the array type's name heading `type`, or null when `type` is not the array type over one element type. */

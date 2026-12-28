@@ -150,7 +150,7 @@ private typedef Ctx = {
 		final resolved: Null<ConstantFieldSeams> = ConstantFieldScan.seams(plugin);
 		if (resolved == null) return [];
 		final seams: ConstantFieldSeams = resolved;
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		final reflected: ReflectionSurface = ReflectionScan.reflectionSurface(files, plugin);
 		final violations: Array<Violation> = [];
 		for (entry in files) {

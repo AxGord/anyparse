@@ -190,15 +190,15 @@ private typedef Cfg = {
 		final cfg: Null<Cfg> = config(plugin);
 		if (cfg == null) return [];
 		final valueSeams: Null<ValueSeams> = MapValueScan.seamsOf(cfg.shape);
-		// The REPORT index deliberately, not `lazySymbolIndex` (which prefers the resolution
+		// The PROJECT index deliberately, not `lazySymbolIndex` (which prefers the resolution
 		// one): `MapValueScan` reads its `skippedFiles` as the "nothing is hidden from the
 		// scan" proof, and on any project with libraries configured the resolution index's
 		// skipped set is permanently non-empty — which silently refused every site. The
 		// subtype and access-grant lookups inside the census resolve their own wider scope.
-		var reportIndex: Null<SymbolIndex> = null;
+		var projectIndex: Null<SymbolIndex> = null;
 		final resolveSymbols: () -> SymbolIndex = () -> {
-			final built: SymbolIndex = reportIndex ?? IndexScope.report(files, plugin);
-			reportIndex = built;
+			final built: SymbolIndex = projectIndex ?? IndexScope.project(files, plugin);
+			projectIndex = built;
 			return built;
 		};
 		final proven: Map<String, Bool> = [];
@@ -242,18 +242,16 @@ private typedef Cfg = {
 		final cfg: Null<Cfg> = config(plugin);
 		if (cfg == null) return [];
 		final c: Cfg = cfg;
-		// The REPORT index, exactly as in `run`: the census reads its `skippedFiles` as the
-		// "nothing is hidden" proof and derives its own wider scope for the subtype and
-		// access-grant lookups. Handing it the RESOLUTION index instead makes that gate
-		// permanently false on any project with libraries configured, and every edit vanishes
-		// while the report still says the site is fixable.
-		if (index == null) return [];
-		final report: SymbolIndex = index;
+		// The index `run` judged by, never the RESOLUTION one: the census reads its `skippedFiles` as the "nothing is hidden"
+		// proof, which a library's unparsed file would make permanently false.
+		final judged: Null<SymbolIndex> = IndexScope.projectScopeIndex(plugin, index);
+		if (judged == null) return [];
+		final known: SymbolIndex = judged;
 		return RunScan.editsWith(plugin, source, MapValueScan.seamsOf(c.shape), (tree, valueSeams) -> {
 			final f: FileScan = fileScan(source, tree, ElementSpan.lazyRegions(source, plugin), c);
 			final proven: Map<String, Bool> = [];
 			final file: String = violations.length > 0 ? violations[0].file : '';
-			final proofOf: (String, Int) -> Bool = isProven.bind(_, _, file, source, tree, valueSeams, report, plugin, proven);
+			final proofOf: (String, Int) -> Bool = isProven.bind(_, _, file, source, tree, valueSeams, known, plugin, proven);
 			final guarded: Array<GuardedEdit> = [];
 			final plain: Array<{ span: Span, text: String }> = CheckScan.applyBySpan(
 				plugin, source, violations, [c.ternaryKind], (node, span) -> {

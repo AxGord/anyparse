@@ -847,9 +847,10 @@ interface WindowAnchored {
 typedef FindingWindow = (file: String, source: String) -> Null<(Span) -> Bool>;
 
 /**
- * A check whose findings in one file depend on which OTHER files the run reports over: a narrower run answers differently
- * for a file it does cover — it resolves less (a call into a type outside the report), counts less (the modules an ambient
- * import governs) or anchors elsewhere (a clone spread over several files).
+ * A check whose findings in one file depend on which OTHER files the run reports over, for no reason a wider index can undo: it
+ * counts the modules an ambient import governs, anchors one finding for a clone spread over several files, or states its roots
+ * and its closed world over the run. A check that only needs EVIDENCE from other files is not one: it reads them from the
+ * project (`RefactorSupport.resolutionProjectSourcesOf`) and reports on the run's own.
  *
  * `dev.LintScope` keeps the base's findings of such a rule for a re-linted file rather than replacing them with the narrower
  * answer of a scoped lint, unless it is `AmbientGoverned`; a tool learns these rules from the `scopeDependent` field of

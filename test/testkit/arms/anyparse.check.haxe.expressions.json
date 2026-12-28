@@ -802,7 +802,7 @@
 		{
 			"name": "M-DUPCMP-HOST-OUTSIDE-RUN",
 			"type": "anyparse.check.haxe.expressions.DuplicateComparator",
-			"method": "planOf",
+			"method": "uncoveredReason",
 			"find": "if (!inRun.exists(host.file))",
 			"replace": "if (false)",
 			"note": "an element class outside the run's files is promised as the host, and the fix driver drops the whole group without saying why"
@@ -1037,6 +1037,14 @@
 			"method": "fix",
 			"force": "[{ span: new Span(0, 0), text: '' }]",
 			"note": "a copy call spelled by the rule itself writes an edit where the grammar builds none"
+		},
+		{
+			"name": "M-DUPCMP-TWINS-RUN-ONLY",
+			"type": "anyparse.check.haxe.expressions.DuplicateComparator",
+			"method": "run",
+			"find": "if (own.length > 0) collectTwins(inRun, s, plugin, index, groups, order);",
+			"replace": "if (false) collectTwins(inRun, s, plugin, index, groups, order);",
+			"note": "a comparator whose copy sits outside the run reads as the only one"
 		}
 	]
 }

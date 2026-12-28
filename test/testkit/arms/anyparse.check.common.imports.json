@@ -470,7 +470,7 @@
 			"type": "anyparse.check.common.imports.UnusedImport",
 			"method": "evidenceOf",
 			"kind": "FnMember",
-			"find": "UsingSites.membersByModule(projectIndex ?? index)",
+			"find": "UsingSites.membersByModule(known)",
 			"replace": "UsingSites.membersByModule(index)",
 			"note": "the extension methods of a using module read off the report set alone leave a project module outside a narrow lint an unverifiable Info, and its unused using undeleted"
 		},
@@ -479,7 +479,7 @@
 			"type": "anyparse.check.common.imports.UnusedImport",
 			"method": "evidenceOf",
 			"kind": "FnMember",
-			"find": "UsingSites.membersByModule(projectIndex ?? index)",
+			"find": "UsingSites.membersByModule(known)",
 			"replace": "UsingSites.membersByModule(resolveIndex)",
 			"note": "a using on a library module read as its own statics alone is declared unused and deleted, though a library's extension surface reaches past them"
 		},
@@ -586,6 +586,14 @@
 			"find": "{ key: STD_THRESHOLD_KEY, fallback: null }",
 			"replace": "{ key: THRESHOLD_KEY, fallback: DEFAULT_THRESHOLD }",
 			"note": "a sinkThreshold at or above the stdThreshold it pairs with switches the std tier's sinking off with no word"
+		},
+		{
+			"name": "M-UNUSED-IMPORT-WILDCARD-RUN-ONLY",
+			"type": "anyparse.check.common.imports.UnusedImport",
+			"method": "evidenceOf",
+			"find": "resolveIndex == known ? membersByPath : membersByImportPath(known)",
+			"replace": "membersByImportPath(index)",
+			"note": "a static wildcard of a module outside the run is an unverifiable note instead of the whole lint's answer"
 		}
 	]
 }

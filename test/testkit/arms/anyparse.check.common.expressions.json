@@ -742,6 +742,22 @@
 			"find": "copy == null ? null : build?.parenthesized(copy)",
 			"replace": "copy",
 			"note": "the collapsed pair is written back bare instead of asked of the grammar, so a grammar that holds no fragment still gets an edit"
+		},
+		{
+			"name": "M-JOIN-OVERRIDE-RUN-ONLY",
+			"type": "anyparse.check.common.expressions.JoinOverrideChain",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a call of a project type named as a pure std one reads as pure when its file is outside the run"
+		},
+		{
+			"name": "M-JOIN-OVERRIDE-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.expressions.JoinOverrideChain",
+			"method": "fix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "the fix collapses a chain whose subject the project knows to run code"
 		}
 	]
 }

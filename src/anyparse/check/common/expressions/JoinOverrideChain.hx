@@ -128,7 +128,7 @@ typedef Grown = { var unit: UnitValue; var leafCount: Int; var span: Span; }
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null) return [];
 		final resolved: Seams = seams;
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		return [ for (entry in files) for (m in matches(entry.source, plugin, resolved, index, entry.file)) {
 			file: entry.file,
 			span: m.declSpan,
@@ -139,15 +139,15 @@ typedef Grown = { var unit: UnitValue; var leafCount: Int; var span: Span; }
 	}
 
 	/**
-	 * Collapse each flagged run. The match set is re-derived from the re-parsed tree -- with the
-	 * caller's report-scoped index when it supplied one -- so a reported span that no longer starts a
-	 * collapsible run produces no edit.
+	 * Collapse each flagged run. The match set is re-derived from the re-parsed tree -- with the index
+	 * `run` judged by (`IndexScope.projectScopeIndex`), else one over this file alone -- so a reported
+	 * span that no longer starts a collapsible run produces no edit.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null || violations.length == 0) return [];
 		final files: Array<{ file: String, source: String }> = [{ file: violations[0].file, source: source }];
-		final resolvedIndex: SymbolIndex = index ?? IndexScope.over(files, plugin);
+		final resolvedIndex: SymbolIndex = IndexScope.projectScopeIndex(plugin, index) ?? IndexScope.over(files, plugin);
 		final byKey: Map<String, Match> = [];
 		for (m in matches(source, plugin, seams, resolvedIndex, violations[0].file)) byKey['${m.declSpan.from}:${m.declSpan.to}'] = m;
 		return CanonicalEdit.dropContainedEdits(

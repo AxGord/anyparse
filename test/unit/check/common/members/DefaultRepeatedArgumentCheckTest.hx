@@ -312,6 +312,17 @@ class DefaultRepeatedArgumentCheckTest extends Test {
 		);
 	}
 
+	/** The constant most sites pass is the default, whatever its name and wherever its sites stand. */
+	public function testTheConstantMostSitesPassIsNamed(): Void {
+		final vs: Array<Violation> = violations(
+			'class K {\n\tpublic static inline final FEW:Int = 1;\n\tpublic static inline final MANY:Int = 2;\n}\nclass S {\n'
+			+ '\tpublic static function d(ms:Int):Bool return true;\n}\nclass U {\n\tfunction f():Void {\n\t\tS.d(K.FEW);\n'
+			+ '\t\tS.d(K.FEW);\n\t\tS.d(K.MANY);\n\t\tS.d(K.MANY);\n\t\tS.d(K.MANY);\n\t}\n}'
+		);
+		Assert.equals(1, vs.length);
+		Assert.stringContains('3 call sites pass \'K.MANY\'', vs[0].message);
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new DefaultRepeatedArgument(), src);
 	}

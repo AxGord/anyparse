@@ -78,7 +78,7 @@ typedef FixScope = {
 	): Array<Violation> {
 		final typed: Null<TypeInfoProvider> = typeInfoOf(plugin);
 		if (typed == null) return [];
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		final out: Array<Violation> = [];
 		for (entry in files) {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);

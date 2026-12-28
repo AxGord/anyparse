@@ -18927,8 +18927,8 @@
 			"name": "M-PROJECT-INDEX-OWN-RECORDS",
 			"type": "anyparse.query.CachingGrammarPlugin",
 			"method": "projectIndex",
-			"find": "new ProjectParseStore(_inner.langName()), _records",
-			"replace": "new ProjectParseStore(_inner.langName())",
+			"find": "indexOver(files)",
+			"replace": "SymbolIndex.build(files, this)",
 			"note": "the project index extracts records of its own beside the ones the run holds"
 		},
 		{
@@ -19778,6 +19778,14 @@
 			"find": "if (opaque != null) reasons.push(opaque);",
 			"replace": "",
 			"note": "an unparsed conditional region naming the type is no longer a reason of its own"
+		},
+		{
+			"name": "M-FIX-SCOPE-READS-UNDECLARED",
+			"type": "anyparse.query.IndexScope",
+			"method": "projectScopeIndex",
+			"find": "host != null && host.hasDeclaredResolutionScope() ? host.projectIndex() : null",
+			"replace": "host != null ? host.projectIndex() : null",
+			"note": "a fix of a project that declares no scope reads the std off disk to learn there is no project index"
 		}
 	]
 }

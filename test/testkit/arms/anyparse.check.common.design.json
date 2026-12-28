@@ -2192,8 +2192,8 @@
 			"name": "M-COP-CARRIER-SILENT",
 			"type": "anyparse.check.common.design.CallbackOutParam",
 			"method": "run",
-			"find": "declineReason: verdict.reason ?? (carrier == null ? null : 'folded by the fix at $carrier')",
-			"replace": "declineReason: verdict.reason",
+			"find": "declineReason: verdict.reason ?? verdict.outside ?? (carrier == null ? null : 'folded by the fix at $carrier')",
+			"replace": "declineReason: verdict.reason ?? verdict.outside",
 			"note": "a folded function's other findings carry neither an edit nor a reason"
 		},
 		{
@@ -2215,9 +2215,9 @@
 		{
 			"name": "M-COP-PATH-ROOTED",
 			"type": "anyparse.check.common.design.CallbackOutParam",
-			"method": "plansOf",
-			"find": "${ModuleScan.classpathPath(site.unit.tree, file)} is outside",
-			"replace": "$file is outside",
+			"method": "outsideReason",
+			"find": "${ModuleScan.classpathPath(beyond.unit.tree, beyond.unit.file)} is outside",
+			"replace": "${beyond.unit.file} is outside",
 			"note": "a caller outside the run is named by the root it was read under, so one finding reads differently in every tree"
 		},
 		{
@@ -3606,6 +3606,78 @@
 			"find": "m.kind != seams.publicKind)",
 			"replace": "m.kind == \"\")",
 			"note": "a private typedef, which no user of a library can name, loses its fix"
+		},
+		{
+			"name": "M-EXISTING-TYPEDEF-RUN-ONLY",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files",
+			"replace": "files",
+			"note": "a structure in a file linted alone matches no typedef declared outside the run"
+		},
+		{
+			"name": "M-READONLY-ARRAY-RUN-ONLY",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files",
+			"replace": "files",
+			"note": "an array another file of the project mutates reads as never changed when that file is not linted"
+		},
+		{
+			"name": "M-READONLY-ARRAY-BEYOND-SILENT",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "ofRun",
+			"find": "if (beyond != null)",
+			"replace": "if (false && beyond != null)",
+			"note": "a declaration whose array goes on into a file the run does not cover offers a fix that retypes half of the chain"
+		},
+		{
+			"name": "M-COP-OUTSIDE-SILENT",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "run",
+			"find": "verdict.reason ?? verdict.outside ??",
+			"replace": "verdict.reason ??",
+			"note": "a fold that would write a file outside the run no longer says why it is not offered"
+		},
+		{
+			"name": "M-CALLBACK-CENSUS-BY-READ-ORDER",
+			"type": "anyparse.check.common.design.CallbackOutParam",
+			"method": "overlaid",
+			"find": "CheckScan.sortedByPath([ for (file => source in sources) { file: file, source: source } ])",
+			"replace": "[ for (file => source in sources) { file: file, source: source } ]",
+			"note": "the caller a refusal names is whichever file the run read first, so a narrow lint words the finding otherwise than the whole one"
+		},
+		{
+			"name": "M-EXTRACT-REPEATED-RUN-ONLY",
+			"type": "anyparse.check.common.design.ExtractRepeatedExpression",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a repeated call of a project type named as a pure std one is reported when its file is outside the run"
+		},
+		{
+			"name": "M-PRIVATE-SECONDARY-PROOF-RUN-ONLY",
+			"type": "anyparse.check.common.design.PreferPrivateSecondaryType",
+			"method": "run",
+			"find": "RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files",
+			"replace": "files",
+			"note": "an enum whose constructor a file outside the run writes bare is reported"
+		},
+		{
+			"name": "M-EXISTING-TYPEDEF-FILE-IN-REASON",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "judge",
+			"find": "'its typedef is private to its module'",
+			"replace": "'its typedef is private to ${only.raw.file}'",
+			"note": "the reason names the typedef's file, which a root and a run spell differently"
+		},
+		{
+			"name": "M-EXISTING-TYPEDEF-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.design.PreferExistingTypedef",
+			"method": "crossFileFix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "the fix imports a typedef of its own package, whose file the run does not hold"
 		}
 	]
 }

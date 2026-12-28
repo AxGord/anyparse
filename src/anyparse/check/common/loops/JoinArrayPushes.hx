@@ -301,11 +301,10 @@ private typedef Match = { var span: Span; var edits: Array<{ span: Span, text: S
 
 	/**
 	 * Fold each flagged binding: replace its `[]` with the assembled literal and delete the push
-	 * lines. The candidate set is re-derived from the re-parsed source — with the caller's
-	 * report-scoped index when it supplied one, else one built over this file alone — so a
-	 * reported span that no longer names a foldable binding produces no edit. The single-file
-	 * index is the narrower one, which can only ADMIT more candidates than `run` saw, never fewer:
-	 * the extra ones match no violation and yield nothing.
+	 * lines. The candidate set is re-derived from the re-parsed source, by the indexes `run` judged by;
+	 * a project that declares no roots leaves the write sites to this file alone, which can only ADMIT
+	 * more candidates than `run` saw, and the extra ones match no violation. A reported span that no
+	 * longer names a foldable binding produces no edit.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final seams: Null<Seams> = readSeams(plugin);
@@ -802,7 +801,7 @@ private typedef Match = { var span: Span; var edits: Array<{ span: Span, text: S
 		return () -> {
 			final ready: Null<FieldWriteIndex> = index;
 			if (ready != null) return ready;
-			final built: FieldWriteIndex = IndexScope.reportWrites(files, plugin);
+			final built: FieldWriteIndex = IndexScope.projectWrites(files, plugin);
 			index = built;
 			return built;
 		};

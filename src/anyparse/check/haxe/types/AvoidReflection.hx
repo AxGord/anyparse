@@ -11,6 +11,7 @@ import anyparse.query.CondRegionLiveness;
 import anyparse.query.FileIdentity;
 import anyparse.query.ImportBindings;
 import anyparse.query.MemberKinds;
+import anyparse.query.RefactorSupport;
 import anyparse.query.StdResolver;
 import anyparse.query.ValueDoors;
 import anyparse.query.TypingService as Typing;
@@ -67,13 +68,19 @@ final class AvoidReflection extends HaxeRule implements ConfigAware implements D
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
 		final resolved: SymbolIndex = IndexScope.lazySymbolIndex(files, plugin)() ?? IndexScope.report(files, plugin);
-		final macroModules: Map<String, Bool> = HaxeMacroReach.onlyMacro(files, plugin, resolved);
+		var macroModules: Null<Map<String, Bool>> = null;
+		// The runtime caller of a macro's helper may sit outside the run, so the graph is the project's, built for a run holding a call.
+		function reachedOnlyByMacros(file: String): Bool {
+			final known: Map<String, Bool> = macroModules
+				?? HaxeMacroReach.onlyMacro(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin, resolved);
+			macroModules = known;
+			return known.exists(file);
+		}
 		final members: Map<String, Map<String, Bool>> = [
 			for (module in [REFLECT_API, TYPE_API])
 				module => [ for (member in Typing.standardModuleFunctions(plugin, module)) member => true ]
 		];
 		return RunScan.collect(files, plugin, (entry, tree, out) -> {
-			if (macroModules.exists(entry.file)) return;
 			final indexedInfo: Null<FileInfo> = resolved.fileInfo(entry.file);
 			if (indexedInfo == null) return;
 			final info: FileInfo = indexedInfo;
@@ -93,10 +100,11 @@ final class AvoidReflection extends HaxeRule implements ConfigAware implements D
 
 				mayImport: hasReflectionImport(info)
 			};
+			final found: Array<Violation> = [];
 			walkRuntime(tree, scope, (node, span) -> {
 				final callee: QueryNode = BoolExprShape.unwrapParens(node.children[0], shape.parenKind);
 				final name: Null<String> = callName(callee, scope);
-				if (name != null && !allow.contains(null) && !allow.contains(name)) out.push({
+				if (name != null && !allow.contains(null) && !allow.contains(name)) found.push({
 					file: entry.file,
 					span: span,
 					rule: RULE_ID,
@@ -104,6 +112,7 @@ final class AvoidReflection extends HaxeRule implements ConfigAware implements D
 					message: recommendation(name)
 				});
 			});
+			if (found.length > 0 && !reachedOnlyByMacros(entry.file)) for (v in found) out.push(v);
 		});
 	}
 

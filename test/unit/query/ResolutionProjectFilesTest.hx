@@ -2,6 +2,7 @@ package unit.query;
 
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.FieldWriteIndex;
+import anyparse.query.IndexScope;
 import anyparse.query.SymbolIndex;
 import unit.CheckFixture;
 
@@ -27,6 +28,7 @@ import unit.CheckFixture;
 class ResolutionProjectFilesTest extends Test {
 
 	private static final REPORT: Array<{ file: String, source: String }> = [{ file: 'proj/A.hx', source: 'package proj;\nclass A {}' }];
+	private static final EDITED: String = 'package proj;\nclass A { public function new() {} }';
 	private static final ROOT: { file: String, source: String } = { file: 'other/B.hx', source: 'package other;\nclass B {}' };
 	private static final LIB: { file: String, source: String } = { file: 'lib/C.hx', source: 'package lib;\nclass C {}' };
 
@@ -68,14 +70,16 @@ class ResolutionProjectFilesTest extends Test {
 	/**
 	 * The two derived indexes are memoised on the host, the way `resolutionIndex` is: both field
 	 * rules demand each of them, so without the memo a `--fix` pass built the project symbol index
-	 * and the resolution-scoped write index TWICE per pass.
+	 * and the resolution-scoped write index TWICE per pass. A file the pass commits in between leaves them standing.
 	 */
 	@:pin('control')
 	@:killer('M-MEMO-OFF')
 	public function testDerivedIndexesAreMemoised(): Void {
-		final plugin: CachingGrammarPlugin = scoped([ROOT], [ROOT, LIB]);
+		final report: Array<{ file: String, source: String }> = REPORT.map(entry -> { file: entry.file, source: entry.source });
+		final plugin: CachingGrammarPlugin = scoped([ROOT], [ROOT, LIB], report);
 		final index: Null<SymbolIndex> = plugin.projectIndex();
 		final writes: Null<FieldWriteIndex> = plugin.fieldWriteIndex();
+		report[0].source = EDITED;
 		// Leading assertions — both are really built, so an identity below is a memo and not two nulls.
 		Assert.notNull(index, 'a declared root gives a project index');
 		Assert.notNull(writes, 'an injected scope gives a write index');
@@ -90,14 +94,35 @@ class ResolutionProjectFilesTest extends Test {
 	@:pin('control')
 	@:killer('M-NO-INVALIDATE')
 	public function testSetResolutionIndexExpiresDerivedIndexes(): Void {
-		final plugin: CachingGrammarPlugin = scoped([ROOT], [ROOT, LIB]);
+		final report: Array<{ file: String, source: String }> = REPORT.map(entry -> { file: entry.file, source: entry.source });
+		final plugin: CachingGrammarPlugin = scoped([ROOT], [ROOT, LIB], report);
 		final index: Null<SymbolIndex> = plugin.projectIndex();
 		final writes: Null<FieldWriteIndex> = plugin.fieldWriteIndex();
 		Assert.notNull(index, 'a declared root gives a project index');
 		Assert.notNull(writes, 'an injected scope gives a write index');
+		report[0].source = EDITED;
 		plugin.setResolutionIndex(CheckFixture.index(REPORT, plugin));
 		Assert.isFalse(index == plugin.projectIndex(), 'a new pass rebuilds the project index');
 		Assert.isFalse(writes == plugin.fieldWriteIndex(), 'a new pass rebuilds the write index');
+	}
+
+	/** A project that declares no scope answers its fixes from the index they were handed, and the std beside it is not read for that. */
+	@:pin('control')
+	@:killer('M-FIX-SCOPE-READS-UNDECLARED')
+	public function testAnUndeclaredScopeIsNotReadForAFix(): Void {
+		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+		var reads: Int = 0;
+		plugin.setResolutionScope({
+			declared: false,
+			sources: () -> {
+				reads++;
+				return { report: REPORT, projectRoots: [], library: new LibrarySources([LIB]) };
+			}
+		});
+		final handed: SymbolIndex = CheckFixture.index(REPORT, plugin);
+		reads = 0;
+		Assert.isTrue(handed == IndexScope.projectScopeIndex(plugin, handed), 'the fix keeps the index it was handed');
+		Assert.equals(0, reads, 'and no source of the scope is read');
 	}
 
 	private static function files(v: Null<Array<{ file: String, source: String }>>): Array<{ file: String, source: String }> {
@@ -105,11 +130,12 @@ class ResolutionProjectFilesTest extends Test {
 	}
 
 	private static function scoped(
-		roots: Array<{ file: String, source: String }>, library: Array<{ file: String, source: String }>
+		roots: Array<{ file: String, source: String }>, library: Array<{ file: String, source: String }>,
+		?report: Array<{ file: String, source: String }>
 	): CachingGrammarPlugin {
 		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
 		plugin.setResolutionScope(
-			{ declared: true, sources: () -> { report: REPORT, projectRoots: roots, library: new LibrarySources(library) } }
+			{ declared: true, sources: () -> { report: report ?? REPORT, projectRoots: roots, library: new LibrarySources(library) } }
 		);
 		return plugin;
 	}

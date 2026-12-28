@@ -608,6 +608,22 @@
 			"find": "ctx.stores(target) && ctx.builtin(guard)",
 			"replace": "ctx.stores(target)",
 			"note": "an @:op(A == B) overload is no longer refused, so a guarded store behind an equality that runs code is deleted"
+		},
+		{
+			"name": "M-UNUSED-RETURN-RUN-ONLY",
+			"type": "anyparse.check.common.unused.UnusedReturnValue",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a call into a type outside the run resolves to nothing and its dropped value is not reported"
+		},
+		{
+			"name": "M-UNUSED-TYPE-PROOF-RUN-ONLY",
+			"type": "anyparse.check.common.unused.UnusedType",
+			"method": "run",
+			"find": "new SafeDeleteScope(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin)",
+			"replace": "new SafeDeleteScope(files, plugin)",
+			"note": "a use of the type's members in a file outside the run no longer refuses the deletion, so the type reads as unused"
 		}
 	]
 }

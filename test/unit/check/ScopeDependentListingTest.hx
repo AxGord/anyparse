@@ -5,6 +5,7 @@ import anyparse.check.RuleIndex;
 import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
+import anyparse.util.Compare;
 
 /**
  * The rule listing a tool reads to learn which rules answer differently on a narrower report scope: the rules that
@@ -16,23 +17,21 @@ class ScopeDependentListingTest extends Test {
 	@:killer('M-RULE-INDEX-JSON-DROPS-SCOPE-DEPENDENT')
 	public function testTheListingNamesTheScopeDependentRules(): Void {
 		final marked: Array<String> = markedIds('scopeDependent');
-		for (id in [
-			'unused-return-value',
-			'hoist-common-import',
-			'unused-import',
+		marked.sort(Compare.compareString);
+		// the whole set, as a mark takes a rule's findings on a re-linted file out of a scoped land's compare
+		Assert.same([
 			'anon-type-dup',
 			'duplicate-code',
-			'duplicate-code-renamed'
-		]) Assert.contains(id, marked, id);
-		Assert.notContains('unused-local', marked);
+			'duplicate-code-renamed',
+			'hoist-common-import',
+			'thread-safety'
+		], marked);
 	}
 
 	@:pin('control')
 	@:killer('M-RULE-INDEX-JSON-DROPS-AMBIENT-GOVERNED')
 	public function testTheListingNamesTheAmbientGovernedRules(): Void {
-		final governed: Array<String> = markedIds('ambientGoverned');
-		Assert.contains('hoist-common-import', governed);
-		for (id in ['unused-return-value', 'unused-import', 'anon-type-dup', 'duplicate-code']) Assert.notContains(id, governed, id);
+		Assert.same(['hoist-common-import'], markedIds('ambientGoverned'));
 	}
 
 	/** The ids of the listed rules whose record holds `field` true. */

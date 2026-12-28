@@ -1803,6 +1803,38 @@
 			"find": "?? return false",
 			"replace": "?? return true",
 			"note": "a grammar the return rule cannot read has every guard run handed to that rule, which reports nothing there"
+		},
+		{
+			"name": "M-EMPTY-ARM-RUN-ONLY",
+			"type": "anyparse.check.common.control.EmptyCaseArm",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a subject typed by a file outside the run is unproven, so its empty arm is not reported"
+		},
+		{
+			"name": "M-UNNECESSARY-SWITCH-RUN-ONLY",
+			"type": "anyparse.check.common.control.UnnecessarySwitch",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a call of a project type named as a pure std one reads as pure when its file is outside the run"
+		},
+		{
+			"name": "M-UNNECESSARY-SWITCH-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.control.UnnecessarySwitch",
+			"method": "fix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "the fix drops a subject the project knows to run code"
+		},
+		{
+			"name": "M-EMPTY-ARM-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.control.EmptyCaseArm",
+			"method": "fix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "a finding typed by a file outside the run gets no edit and no reason"
 		}
 	]
 }

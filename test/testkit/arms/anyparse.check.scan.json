@@ -2380,6 +2380,30 @@
 			"find": "hardExitKinds: ShapeVocab.returnKinds(shape).concat(throwKinds)",
 			"replace": "hardExitKinds: exitKinds",
 			"note": "a return written as a value counts as staying in the function"
+		},
+		{
+			"name": "M-SORTED-BY-PATH-UNSORTED",
+			"type": "anyparse.check.scan.CheckScan",
+			"method": "sortedByPath",
+			"find": "ordered.sort((a, b) -> Compare.compareString(places[a.file] ?? a.file, places[b.file] ?? b.file));",
+			"replace": "",
+			"note": "which of several typedefs or helpers is named first follows the order the run was handed its files in"
+		},
+		{
+			"name": "M-TYPED-RULES-RUN-ONLY",
+			"type": "anyparse.check.scan.RunScan",
+			"method": "collectTyped",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a cast, a type test, an upcast or a catch over types declared outside the run proves nothing, so a file linted alone is silent"
+		},
+		{
+			"name": "M-CASE-CONSTANTS-RUN-ONLY",
+			"type": "anyparse.check.scan.CasePatternScan",
+			"method": "runContextOf",
+			"find": "CheckScan.parseAll(plugin, project)",
+			"replace": "CheckScan.parseAll(plugin, files)",
+			"note": "a pattern naming a constant declared outside the run reads as an unused binder, and the fix widens it to the wildcard"
 		}
 	]
 }

@@ -12,7 +12,7 @@ import unit.cli.CliFixture;
  */
 @:nullSafety(Strict) final class PostLandSnapshotRefusalTest extends Test {
 
-	private static final MARKED: String = 'unused-return-value';
+	private static final MARKED: String = 'duplicate-code';
 	private static final PLAIN: String = 'doc-length';
 	private static final ANON: String = 'anon-type-dup';
 

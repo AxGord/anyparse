@@ -624,6 +624,22 @@
 			"find": "type.isEnumAbstract && type.underlyingRaw == integer",
 			"replace": "type.isEnumAbstract",
 			"note": "a type under #if, macro-only code among them, is read: its members are direct children of its body, so only the unread underlying type keeps it out"
+		},
+		{
+			"name": "M-MAP-AS-SET-RUN-ONLY",
+			"type": "anyparse.check.common.types.MapAsSet",
+			"method": "run",
+			"find": "IndexScope.project(files, plugin)",
+			"replace": "IndexScope.report(files, plugin)",
+			"note": "a key enum declared outside the run is no bit-set domain, so the finding advises an array"
+		},
+		{
+			"name": "M-MAP-AS-SET-FIX-RUN-ONLY",
+			"type": "anyparse.check.common.types.MapAsSet",
+			"method": "fix",
+			"find": "IndexScope.projectScopeIndex(plugin, index)",
+			"replace": "index",
+			"note": "a set of an enum declared outside the run is reported as a bit set and not rewritten"
 		}
 	]
 }

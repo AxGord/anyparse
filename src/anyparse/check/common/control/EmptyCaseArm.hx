@@ -114,8 +114,8 @@ private typedef Ctx = {
  * above; a required one unset makes the check a no-op, report and fix alike. `fix` re-derives
  * its candidates from the re-parsed tree, so a reported span that no longer names a deletable
  * arm produces no edit — and a subject resolved through ANOTHER file only re-derives when the
- * caller supplies the report-scoped index (`Cli.computeFileLintEdits` does; a direct `fix`
- * call without one falls back to an index over this file alone).
+ * project declares its roots or the caller supplies its index (`Cli.computeFileLintEdits` does; a
+ * direct `fix` call without either falls back to an index over this file alone).
  *
  * The edit region is the arm span with its trailing blanks TRIMMED and its own line leading
  * blanks added (`armDeletionSpan`). Deletions therefore never overlap: a candidate arm is EMPTY,
@@ -146,7 +146,7 @@ private typedef Ctx = {
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final scan: Null<Scan> = scanOf(plugin);
 		if (scan == null) return [];
-		final index: SymbolIndex = IndexScope.report(files, plugin);
+		final index: SymbolIndex = IndexScope.project(files, plugin);
 		final violations: Array<Violation> = [];
 		for (entry in files) {
 			final ctx: Null<Ctx> = contextOf(scan, plugin, entry.file, entry.source, index);
@@ -164,17 +164,18 @@ private typedef Ctx = {
 
 	/**
 	 * Delete each flagged arm together with its own line. The candidate set is re-derived from the
-	 * tree, so a reported span that no longer names a deletable arm produces no edit; a subject
-	 * resolved through ANOTHER file re-derives only when the caller supplies the report-scoped
-	 * `index` (`Cli.computeFileLintEdits` does), a direct call without one falling back to an index
-	 * over this file alone.
+	 * tree, so a reported span that no longer names a deletable arm produces no edit; the subject is
+	 * typed by the index `run` typed it by (`IndexScope.projectScopeIndex`), and a direct call that
+	 * hands no index and has no project falls back to an index over this file alone.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final file: String = RunScan.oneFile(violations, RULE_ID);
 		final scan: Null<Scan> = scanOf(plugin);
 		if (scan == null) return [];
-		final ctx: Null<Ctx> = contextOf(scan, plugin, file, source, index ?? IndexScope.over([{ file: file, source: source }], plugin));
+		final judged: SymbolIndex = IndexScope.projectScopeIndex(plugin, index)
+			?? IndexScope.over([{ file: file, source: source }], plugin);
+		final ctx: Null<Ctx> = contextOf(scan, plugin, file, source, judged);
 		if (ctx == null) return [];
 		final deletable: Array<String> = collect(ctx, source).map(span -> '${span.from}:${span.to}');
 		final edits: Array<{ span: Span, text: String }> = [];

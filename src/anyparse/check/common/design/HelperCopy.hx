@@ -6,13 +6,13 @@ import anyparse.check.Check.NoAutofix;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.design.DuplicateCode.DupBinders;
 import anyparse.check.common.design.DuplicateCode.DupCtx;
+import anyparse.check.scan.CheckScan;
 import anyparse.query.BinderScan;
 import anyparse.query.MemberKinds;
 import anyparse.query.ParseGate;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
-import anyparse.util.Compare;
 
 using anyparse.util.Groups;
 using anyparse.util.Strings;
@@ -92,11 +92,11 @@ final class HelperCopy extends RuleBase implements NoAutofix implements DefaultO
 		// The helpers come from the project, not from the report: a lint of one file still answers over the home it was not handed.
 		final project: Array<SourceEntry> = RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
 		final helpers: Map<String, String> = [];
-		for (entry in sortedByPath(project.filter(e -> isUnder(e.file, homes))))
+		for (entry in CheckScan.sortedByPath(project.filter(e -> isUnder(e.file, homes))))
 			for (found in keyedFunctions(entry, plugin, shape, binders))
 				if (!helpers.exists(found.key)) helpers[found.key] = found.label;
 		final out: Array<Violation> = [];
-		for (entry in sortedByPath(files)) if (
+		for (entry in CheckScan.sortedByPath(files)) if (
 			!isUnder(entry.file, homes) && (own[entry.file] ?? []).length != 0
 		) for (found in keyedFunctions(entry, plugin, shape, binders)) {
 			final helper: Null<String> = helpers[found.key];
@@ -207,15 +207,6 @@ final class HelperCopy extends RuleBase implements NoAutofix implements DefaultO
 		if (at < 0) return null;
 		order.push(name);
 		return param.kind + text.substring(0, at) + text.substring(at + name.length);
-	}
-
-	/**
-	 * `entries` ordered by path, so which helper a key names and the order of findings do not depend on the caller's listing.
-	 */
-	private static function sortedByPath(entries: Array<SourceEntry>): Array<SourceEntry> {
-		final ordered: Array<SourceEntry> = entries.copy();
-		ordered.sort((a, b) -> Compare.compareString(a.file, b.file));
-		return ordered;
 	}
 
 }

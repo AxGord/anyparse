@@ -136,12 +136,13 @@ private typedef SetProject = {
 		final bitsType: Null<String> = options?.stringOption(RULE_ID, BITS_OPTION);
 		if (first == null || root == null || seams == null || (setType == null && bitsType == null)) return [];
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
+		final judged: Null<SymbolIndex> = IndexScope.projectScopeIndex(plugin, index);
 		final printer: TypeRefPrinter = TypeRefPrinter.forFile(
-			first.file, source, root, provider == null ? [] : provider.importMap(source, first.file), plugin, index
+			first.file, source, root, provider == null ? [] : provider.importMap(source, first.file), plugin, judged
 		);
 		final project: SetProject = {
 			file: first.file,
-			index: index,
+			index: judged,
 			set: setType,
 			bits: bitsType,
 			spell: spelling -> printer.print(spelling).text,
@@ -176,17 +177,17 @@ private typedef SetProject = {
 		final config: (String) -> LintConfig = file -> LintConfig.resolveWith(_resolveConfig, file);
 		if (seams == null || provider == null || boolName == null || mapTypes.length == 0) return [];
 		final census: ValueSeams = seams;
-		// The REPORT index, as `redundant-map-exists` hands the census: it reads the report scope's skipped files as
+		// The PROJECT index, as `redundant-map-exists` hands the census: it reads the project's skipped files as
 		// the proof that nothing is hidden, and resolves the wider subtype and grant scope itself.
-		var reportIndex: Null<SymbolIndex> = null;
+		var projectIndex: Null<SymbolIndex> = null;
 		return RunScan.collect(files, plugin, (entry, root, out) -> {
 			final written: Map<Int, String> = provider.declaredTypeSources(entry.source);
 			eachDeclaration(root, seams.declKinds, (decl, name, from) -> {
 				final key: Null<String> = keyOfSet(written[from], plugin.typeSyntax, mapTypes, boolName);
 				final span: Null<Span> = decl.span;
 				if (key == null || span == null) return;
-				final index: SymbolIndex = reportIndex ?? IndexScope.report(files, plugin);
-				reportIndex = index;
+				final index: SymbolIndex = projectIndex ?? IndexScope.project(files, plugin);
+				projectIndex = index;
 				if (!MapValueScan.proven(name, from, entry.source, root, index, plugin, seams, KeySet)) return;
 				final ask: GrowthQuery = {
 					name: name,

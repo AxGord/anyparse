@@ -12,6 +12,7 @@ import anyparse.query.AddMember;
 import anyparse.query.Constructs;
 import anyparse.query.MemberEdit;
 import anyparse.query.ParseGate;
+import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeRefPrinter;
@@ -151,6 +152,10 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
 			if (tree != null) unresolved += collect(entry, tree, s, plugin, index, options, groups, order);
 		}
+		final inRun: Map<String, Bool> = [ for (entry in files) entry.file => true ];
+		// only a comparator of the run is reported, and a run that holds none never reads the project
+		final own: Array<String> = order.copy();
+		if (own.length > 0) collectTwins(inRun, s, plugin, index, groups, order);
 		if (unresolved > 0)
 			ConfigNotes.into(
 				_configNotes,
@@ -162,15 +167,14 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 			);
 		final out: Array<Violation> = [];
 		final taken: Map<String, Bool> = [];
-		final inRun: Map<String, Bool> = [ for (entry in files) entry.file => true ];
-		for (key in order) {
+		for (key in own) {
 			final sites: Array<Site> = groups[key] ?? [];
 			if (sites.length < 2) continue;
 			final plan: Plan = planOf(sites, s, plugin, index(), taken, inRun);
 			final named: String = plan.name == null ? 'one named static' : 'one named static ${plan.name}';
 			// A message depends on its own site only: a group's size and its refusal move with sites in files no edit touched, so the
 			// refusal travels in `declineReason`.
-			for (site in sites) {
+			for (site in sites) if (inRun.exists(site.file)) {
 				_plans['${site.file}:${site.span.from}'] = plan;
 				out.push({
 					file: site.file,
@@ -248,6 +252,22 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 			desc: macros[DESC],
 			problems: problems
 		};
+	}
+
+	/**
+	 * Adds the comparator sites of the project's files outside `inRun`: the twin of a comparator may sit in a file the run does
+	 * not cover. What such a file alone says (a broken option, an unresolved callback) is its own lint's to report.
+	 */
+	private function collectTwins(
+		inRun: Map<String, Bool>, s: Seams, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>, groups: Map<String, Array<Site>>,
+		order: Array<String>
+	): Void {
+		final project: Null<Array<{ file: String, source: String }>> = RefactorSupport.resolutionProjectSourcesOf(plugin);
+		if (project != null) for (entry in project) if (!inRun.exists(entry.file)) {
+			final options: Options = optionsOf(entry.file, s, plugin, index);
+			final tree: Null<QueryNode> = options.problems.length > 0 ? null : ParseGate.parseOrNull(plugin, entry.source);
+			if (tree != null) collect(entry, tree, s, plugin, index, options, groups, order);
+		}
 	}
 
 	private static inline function inside(site: Site, host: Host): Bool {
@@ -522,8 +542,8 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 		if (found == null) return refused(placed.why);
 		final host: Host = found;
 		final hostName: String = host.type.name;
-		// The fix driver writes only the files the run covers, so a host outside them would leave every site naming a missing member.
-		if (!inRun.exists(host.file)) return refused('$hostName is declared in ${host.file}, which this run does not cover');
+		final uncovered: Null<String> = uncoveredReason(sites, host, inRun);
+		if (uncovered != null) return refused(uncovered);
 		final hostKey: String = '${host.file}#$hostName.$name';
 		if (taken.exists(hostKey) || host.type.members.exists(m -> m.name == name)) return refused('$hostName already declares $name');
 		final printers: Map<String, TypeRefPrinter> = [];
@@ -794,6 +814,13 @@ final class DuplicateComparator extends HaxeRule implements DefaultOff implement
 			if (count > (counts[best] ?? 0)) best = site.file;
 		}
 		return best;
+	}
+
+	/** Why the fix cannot reach every site and the `host`: the driver writes only the files the run covers. */
+	private static function uncoveredReason(sites: Array<Site>, host: Host, inRun: Map<String, Bool>): Null<String> {
+		if (!inRun.exists(host.file)) return '${host.type.name} is declared in ${host.file}, which this run does not cover';
+		final beyond: Null<Site> = sites.find(site -> !inRun.exists(site.file));
+		return beyond == null ? null : 'another of its sites is in ${beyond.file}, which this run does not cover';
 	}
 
 }
