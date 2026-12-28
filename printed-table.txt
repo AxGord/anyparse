@@ -1,0 +1,20 @@
+build          passed    128.3s
+arms           passed    271.2s  89 not run: killed at the last gate, untouched since; 3 tracks: 3 killed, 0 survived, 0 mismatch, 0 error (M-INERTNS-EVERY-TYPE-KIND, M-INERTNS-ANY-ENTRY, M-INERTNS-BARE-ENTRY-CUT); kill run held 1 thread
+suite          not run     0.0s  its branch left no report: /opt/wf-market/workflow/scripts/wf-run made no progress for 3600 s — last started: suite — /home/user/.wt/anyparse/LINT-NULL-SAFETY-META-WITHOUT-EFFECT-logs/slice-gate/rows/suite.json.log
+lists          passed      3.1s  classes 1963 (+1) pins 9613 (+5) arms 9514 (+4) claims 280 dead 0 bases 6
+corpus         not run     0.0s  its branch left no report: /opt/wf-market/workflow/scripts/wf-run made no progress for 3600 s — last started: suite — /home/user/.wt/anyparse/LINT-NULL-SAFETY-META-WITHOUT-EFFECT-logs/slice-gate/rows/suite.json.log
+mutation-auto  passed   3073.0s  total: 36 mutant(s), 27 killed (0 hung), 0 survived, 0 accepted, 0 equivalent, 9 not run, 0 error — wall 3071s (plan 25s, reach 2730s, render 7s, build 228s, runs 82s), thread-seconds 3071 — resumed: 0 verdict(s)  waited 1794s
+fmt            passed    317.0s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed   1379.8s  0 new on 2050 file(s)  waited 373s
+jvm            passed     39.1s  compiled for --jvm; the round trip and the lint run in a full battery  waited 1753s
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.3s  none configured, declared
+artifacts      passed      0.4s  67 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     49.5s  6 functions, 0 unreached, 52 files whose changed functions the report cannot name unread
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     92.3s  7 kit(s), 1048 invocations
+typer probes   passed     58.6s  waited 94s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
