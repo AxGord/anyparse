@@ -1,0 +1,1584 @@
+From b573279c05f3bbb1fdcf29fc27762cdb9c8ccf5f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 14:40:10 +0000
+Subject: [PATCH] inert-null-safety-meta: a @:nullSafety entry on an interface,
+ an enum or a typedef is reported, and --fix deletes it; applied to this tree
+
+The compiler's null-safety pass reads expressions, and these three declarations hold none: Haxe 4.3.7 refuses a
+method body, an initializer and a static in an interface, and compiles the same output for every argument of the
+entry (none, bare, Loose, Strict, StrictThreaded, Off), alone and under --macro nullSafety(pkg, Strict). The entry
+reaches neither an implementer nor a user of the type.
+
+The new rule (Haxe, category nullsafety, Info, default off, a safe fix) reports each such entry and deletes it with
+the line or the space it leaves (ElementSpan.metaRemovalSpan); the doc, the other metadata and the modifiers stay.
+Abstracts are not asked. An enum abstract without methods is not inert either: its constants are checked, so
+`final A = 1 + null` is refused under the entry and compiles without it. An entry only one #if branch writes is left
+alone. No macro of this repository reads the entry: three write it on a class or a function they generate.
+
+Enabled in apq.json and applied: 83 entries go from src (44 interfaces, 37 typedefs, 2 enums), none stood in test or
+tools. The built apq.js differs only in its engine digests and in the order of two arms of one string switch.
+
+`apq new --kind interface` no longer writes the entry, which the new rule would report (two rows of the cli kit are
+re-recorded). Without their entry the typedefs MetaShape and TypeRefShape are no longer skipped by
+prefer-final-typedef-fields, so their fields are final. The predicate "is this node the metadata entry of this name"
+moves from null-safety-strict to AddMeta.isEntryNamed, which both rules call.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFgsgWUdWAKw74Khk49
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ apq.json                                      |   1 +
+ docs/guide/lint/nullsafety.md                 |   6 +-
+ docs/lint-rules.md                            |   3 +-
+ src/anyparse/check/Check.hx                   |  38 ++---
+ src/anyparse/check/FactsOracle.hx             |   2 +-
+ src/anyparse/check/OracleRunScope.hx          |   2 +-
+ .../haxe/nullsafety/InertNullSafetyMeta.hx    |  78 +++++++++
+ .../check/haxe/nullsafety/NullSafetyStrict.hx |  10 +-
+ src/anyparse/query/AddMeta.hx                 |   5 +
+ src/anyparse/query/BooleanLogic.hx            |   2 +-
+ src/anyparse/query/Constructs.hx              |   2 +-
+ src/anyparse/query/ControlFlow.hx             |   2 +-
+ src/anyparse/query/Diff.hx                    |   2 +-
+ src/anyparse/query/FormatFixedPoint.hx        |   2 +-
+ src/anyparse/query/GrammarPlugin.hx           |  16 +-
+ src/anyparse/query/NamingPolicy.hx            |   2 +-
+ src/anyparse/query/NewFile.hx                 |   6 +-
+ src/anyparse/query/OracleProvider.hx          |  10 +-
+ src/anyparse/query/ParsedRootProvider.hx      |   2 +-
+ src/anyparse/query/RootProjection.hx          |   2 +-
+ src/anyparse/query/SpanTypeInfoProvider.hx    |   2 +-
+ src/anyparse/query/StringFold.hx              |   2 +-
+ src/anyparse/query/SymbolIndexHost.hx         |   2 +-
+ src/anyparse/query/TypeInfoProvider.hx        |   2 +-
+ src/anyparse/query/cli/CliIo.hx               |   2 +-
+ src/anyparse/query/cli/LanguageFree.hx        |   2 +-
+ src/anyparse/query/cli/LanguageFreeWhen.hx    |   2 +-
+ src/anyparse/query/cli/LeadingQuery.hx        |   2 +-
+ src/anyparse/query/cli/LeadingQueryCount.hx   |   2 +-
+ src/anyparse/query/cli/PatternQuery.hx        |   2 +-
+ src/anyparse/query/cli/PositionAddressed.hx   |   2 +-
+ src/anyparse/query/cli/PostWriteFix.hx        |   2 +-
+ src/anyparse/query/cli/StdinDocument.hx       |   2 +-
+ .../query/cli/command/AddElementCommand.hx    |   2 +-
+ .../query/cli/command/AddMemberCommand.hx     |   2 +-
+ .../query/cli/command/AddMetaCommand.hx       |   2 +-
+ src/anyparse/query/cli/command/AstCommand.hx  |   2 +-
+ .../query/cli/command/BlastCommand.hx         |   2 +-
+ .../cli/command/CommentRewriteCommand.hx      |   2 +-
+ .../query/cli/command/ExtractMethodCommand.hx |   2 +-
+ src/anyparse/query/cli/command/FmtCommand.hx  |   4 +-
+ src/anyparse/query/cli/command/LintCommand.hx |   2 +-
+ .../query/cli/command/LintFixVerify.hx        |   2 +-
+ src/anyparse/query/cli/command/LitCommand.hx  |   2 +-
+ .../query/cli/command/MentionsCommand.hx      |   2 +-
+ src/anyparse/query/cli/command/MetaCommand.hx |   2 +-
+ src/anyparse/query/cli/command/MoveCommand.hx |   2 +-
+ .../query/cli/command/MoveElementsCommand.hx  |   2 +-
+ src/anyparse/query/cli/command/NewCommand.hx  |   2 +-
+ .../query/cli/command/PatchCommand.hx         |   2 +-
+ .../query/cli/command/ReconCommand.hx         |   2 +-
+ src/anyparse/query/cli/command/RefsCommand.hx |   4 +-
+ .../query/cli/command/ReplaceNodeCommand.hx   |   2 +-
+ .../query/cli/command/ResolveDefineCommand.hx |   2 +-
+ .../query/cli/command/SearchCommand.hx        |   2 +-
+ .../query/cli/command/SetCommentCommand.hx    |   2 +-
+ .../query/cli/command/SetDocCommand.hx        |   2 +-
+ .../query/cli/command/StripCommand.hx         |   2 +-
+ src/anyparse/query/cli/command/UsesCommand.hx |   2 +-
+ test/probes/cli/kit.json                      |   4 +-
+ .../arms/anyparse.check.haxe.nullsafety.json  |  24 +++
+ test/testkit/arms/anyparse.query.json         |   8 +
+ test/testkit/builtin-census.json              |   3 +-
+ .../InertNullSafetyMetaCheckTest.hx           | 148 ++++++++++++++++++
+ .../nullsafety/NullSafetyStrictCheckTest.hx   |   5 +
+ test/unit/query/AddMetaSliceTest.hx           |  14 ++
+ test/unit/query/NewFileSliceTest.hx           |  15 ++
+ 67 files changed, 396 insertions(+), 100 deletions(-)
+ create mode 100644 src/anyparse/check/haxe/nullsafety/InertNullSafetyMeta.hx
+ create mode 100644 test/unit/check/haxe/nullsafety/InertNullSafetyMetaCheckTest.hx
+
+diff --git a/apq.json b/apq.json
+index 3afbbd23e..d9a3361bb 100644
+--- a/apq.json
++++ b/apq.json
+@@ -473,6 +473,7 @@
+ 			"catchVarName": "exception",
+ 			"handlerSuffix": "Handler"
+ 		},
++		"inert-null-safety-meta": true,
+ 		"null-safety-strict": {
+ 			"enabled": true,
+ 			"excludePaths": [
+diff --git a/docs/guide/lint/nullsafety.md b/docs/guide/lint/nullsafety.md
+index 5f27a1e2a..2c011060e 100644
+--- a/docs/guide/lint/nullsafety.md
++++ b/docs/guide/lint/nullsafety.md
+@@ -24,13 +24,17 @@ a null-safe access `a?.b` whose receiver is already non-null **by flow** on ever
+ 
+ two or more CONSECUTIVE statements that each null-safe-navigate the same local — `r?.a(); r?.b();` — grouped under one guard, `if (r != null) { r.a(); r.b(); }`; `Info`, `--fix` writes the guard around the run's own text, each statement's ROOT `?.` turned into `.` (a later `?.` and a comment between the statements ride along). A single `r?.` stays `prefer-safe-nav`'s form, and that rule never collapses a multi-statement guard, so the two do not fight. A statement joins a run only when its whole expression is an access chain rooted at `r?.` — when `r` is null such a statement does nothing, its arguments included, which is exactly what the guard skips; `trace(r?.x)` still calls `trace` and breaks the run. Each `r?.` reads `r` anew and the guard once, so `r` must be a local or a parameter no write can change while the run executes (`UnchangedLocal`): no write in the run itself, and none in a function literal or local function that does not declare `r` (a callback the run calls may be one); a write that runs before the run is fine. A run that ENDS a block whose value is used — a block expression, an arrow's block body, an if-expression branch, a statement `if` ending such a body (`TailValueScan`) — is that value, and the `Void` guard would not compile in its place, so it is left alone; a function declaration's body and a block in statement position use no value. Not read: on an abstract overloading `!=` the guard calls the overload, where `?.` tests the raw null. A field is refused — any call of the run may change it. A receiver already proven non-null is left to `unnecessary-safe-nav`, whose fix drops the `?`. Grammar-agnostic over `nullSafeAccessKind` / `exprStatementKind` / `fieldAccessKind` / `callKind` (any unset → no-op), plus `indexAccessKind`, `ControlFlowSupport.blockKinds` and `opaqueKinds`
+ 
++## `inert-null-safety-meta`
++
++a `@:nullSafety` entry, bare or with any argument, on an interface, an enum or a typedef — `Info`, DEFAULT OFF, `--fix` deletes the entry and keeps the doc, the other metadata and the modifiers. The compiler's null-safety pass reads expressions, and these declarations hold none (it refuses a method body or an initializer in an interface), so the entry checks nothing: an implementer of a marked interface is not checked, and a user of a marked type gets the same errors as of an unmarked one. A class is `null-safety-strict`'s subject and keeps its entry. An abstract keeps it too: its methods and static initializers are checked, and so is the value an `enum abstract` constant is written with (`final A = 1 + null` is refused under the entry and compiles without it). An entry only one conditional branch writes (`#if js @:nullSafety #end interface I {}`) is not reported. The fix changes no compiled code; the one reader it cannot see is a macro that asks a type for this entry by name
++
+ ## `null-dereference`
+ 
+ a dereference whose receiver is provably **null** by flow on every path reaching it — a guaranteed runtime NPE; `Warning`, report-only. The headline bug-finder of the definite-null arc — the first check that reports an actual defect rather than a redundancy. Four receiver forms: a field / method access (`x.field` is a `FieldAccess` on `x`, and `x.method()` a `Call` whose callee is that same `FieldAccess` — one node kind covers both), a force-unwrap access (`x!.b` — forcing a known-null is exactly the crash the sigil promises away), an index access (`x[i]`), and a bare call (`x()` on a plain-identifier callee); the null-safe `x?.b` is a distinct kind that short-circuits and is never flagged. Null-ness comes purely from `NullFlow` (an `x = null` / `var x = null`, or the `== null` arm of a guard) and only a function unit's own names are narrowed, so a static access (`SomeClass.staticFn()`), `this`, or an enum is never reported. Same conservative `Unknown` collapse as the rest of the arc. Report-only — a null dereference has no mechanical fix (the surrounding logic is wrong)
+ 
+ ## `null-safety-strict`
+ 
+-a class (or abstract class) that does not declare STRICT null safety — no `@:nullSafety` entry, a bare (loose) one, `Loose` or `Off` — and any `@:nullSafety(Off)` written below type level (a member, an expression); `Warning`, DEFAULT OFF (a project that switches null safety on from its build with `--macro nullSafety(…)` would see every class flagged), `RiskyFix`. `--fix` writes `@:nullSafety(Strict)` on the class: a new entry below its doc and its other metadata, above its modifiers (the `add-meta` placement), or the existing entry rewritten; with a compiler oracle the edit stands only where the class still compiles strict, without one the rule is report-only. A below-type `Off` gets no edit — dropping it is a decision about the code it shields. `StrictThreaded` counts as strict; an `extern` class, an interface, an enum, a typedef and an abstract are not asked (an abstract's body is mostly forwarding, an enum abstract's a value list). A class compiled only under `#if macro` (no runtime arm: not in an `#else`, not under `#if (macro || x)`) is not asked, and a `@:nullSafety(Off)` inside such a block is not reported either, silently: Haxe runs no null-safety check in the macro context, so the Strict label there is unverifiable (the oracle declines its fix for the same reason); a class compiled in both contexts stays flagged. The macro flag is the grammar's `RefShape.macroContextFlag`; a grammar that names none keeps every class asked
++a class (or abstract class) that does not declare STRICT null safety — no `@:nullSafety` entry, a bare (loose) one, `Loose` or `Off` — and any `@:nullSafety(Off)` written below type level (a member, an expression); `Warning`, DEFAULT OFF (a project that switches null safety on from its build with `--macro nullSafety(…)` would see every class flagged), `RiskyFix`. `--fix` writes `@:nullSafety(Strict)` on the class: a new entry below its doc and its other metadata, above its modifiers (the `add-meta` placement), or the existing entry rewritten; with a compiler oracle the edit stands only where the class still compiles strict, without one the rule is report-only. A below-type `Off` gets no edit — dropping it is a decision about the code it shields. `StrictThreaded` counts as strict; an `extern` class, an interface, an enum, a typedef and an abstract are not asked (an abstract's body is mostly forwarding, an enum abstract's a value list; on an interface, an enum or a typedef the entry checks nothing, and `inert-null-safety-meta` deletes it). A class compiled only under `#if macro` (no runtime arm: not in an `#else`, not under `#if (macro || x)`) is not asked, and a `@:nullSafety(Off)` inside such a block is not reported either, silently: Haxe runs no null-safety check in the macro context, so the Strict label there is unverifiable (the oracle declines its fix for the same reason); a class compiled in both contexts stays flagged. The macro flag is the grammar's `RefShape.macroContextFlag`; a grammar that names none keeps every class asked
+ 
+ ## `nullable-switch-missing-null`
+ 
+diff --git a/docs/lint-rules.md b/docs/lint-rules.md
+index 7d30e6a41..cf0df9ecb 100644
+--- a/docs/lint-rules.md
++++ b/docs/lint-rules.md
+@@ -7,7 +7,7 @@ Generated by `apq lint --list-rules --format markdown` from the rule registry; a
+ | [`imports`](#imports) | 9 | imports, usings and the ambient sources that carry them |
+ | [`docs`](#docs) | 13 | comments and doc comments |
+ | [`naming`](#naming) | 5 | declaration names and shadowing |
+-| [`nullsafety`](#nullsafety) | 19 | null: flow-sensitive and declared proofs, safe navigation, null coalescing |
++| [`nullsafety`](#nullsafety) | 20 | null: flow-sensitive and declared proofs, safe navigation, null coalescing |
+ | [`types`](#types) | 25 | type positions, casts, is-checks, Dynamic, exception types |
+ | [`members`](#members) | 28 | fields, accessors, modifiers, visibility, member order, signatures |
+ | [`unused`](#unused) | 12 | dead declarations and dead code |
+@@ -76,6 +76,7 @@ null: flow-sensitive and declared proofs, safe navigation, null coalescing.
+ | [`dead-null-guard`](guide/lint/nullsafety.md#dead-null-guard) | any | on | a null comparison whose operand is already non-null on every path reaching it |
+ | [`dead-safe-nav`](guide/lint/nullsafety.md#dead-safe-nav) | any | on | a null-safe access (?.) whose receiver is already non-null on every path reaching it |
+ | [`group-safe-nav`](guide/lint/nullsafety.md#group-safe-nav) | any | on | consecutive statements null-safe-navigating one local (r?.a(); r?.b();), groupable under if (r != null) |
++| [`inert-null-safety-meta`](guide/lint/nullsafety.md#inert-null-safety-meta) | haxe | off | a @:nullSafety on an interface, an enum or a typedef, where it checks nothing |
+ | [`null-dereference`](guide/lint/nullsafety.md#null-dereference) | any | on | a dereference (field / index / force-unwrap access or call) whose receiver is provably null on every path reaching it — a guaranteed null dereference |
+ | [`null-safety-strict`](guide/lint/nullsafety.md#null-safety-strict) | haxe | off | a class without @:nullSafety(Strict), or a @:nullSafety(Off) anywhere |
+ | [`nullable-switch-missing-null`](guide/lint/nullsafety.md#nullable-switch-missing-null) | any | on | a wildcard-less switch over a nullable enum subject with no case null — the constructor-tag read dereferences null |
+diff --git a/src/anyparse/check/Check.hx b/src/anyparse/check/Check.hx
+index 4ea0837b7..fc3ce2000 100644
+--- a/src/anyparse/check/Check.hx
++++ b/src/anyparse/check/Check.hx
+@@ -115,7 +115,7 @@ typedef RepeatSite = { var member: String; var at: String; }
+  * invoked directly (a unit `check.run`) is never injected and falls back to its own
+  * `LintConfig.discover`, so it still resolves config correctly — just unmemoised.
+  */
+-@:nullSafety(Strict) interface ConfigAware {
++interface ConfigAware {
+ 
+ 	/** Inject the linter's per-file config resolver, or null to fall back to `discover`. */
+ 	public function setConfigResolver(resolve: Null<(String) -> LintConfig>): Void;
+@@ -127,7 +127,7 @@ typedef RepeatSite = { var member: String; var at: String; }
+  * run's notes: the linter hands it the array the command later says through its `RunLedger`, or null for a caller with
+  * no ledger, whose reads fall back to `ConfigNotes.warn`'s stderr line.
+  */
+-@:nullSafety(Strict) interface ConfigNoting {
++interface ConfigNoting {
+ 
+ 	public function setConfigNotes(notes: Null<Array<anyparse.check.LintConfig.ConfigNote>>): Void;
+ 
+@@ -154,7 +154,7 @@ typedef RepeatSite = { var member: String; var at: String; }
+  * it cannot see: a check that analyses quotations AS DATA — a macro-hygiene rule, a reification
+  * linter — would otherwise silently report nothing at all and give no hint why.
+  */
+-@:nullSafety(Strict) interface QuotationAware {}
++interface QuotationAware {}
+ 
+ /**
+  * Opt-in marker for a `Check` whose `fix()` edits are STRUCTURALLY RISKY — a
+@@ -247,7 +247,7 @@ interface FrameworkAware {}
+  * (no oracle, or a non-relaxable risky check) the gate stays on. The first consumer is
+  * `prefer-inline`, which drops its null-safety gate to reach object-literal / block-lambda bodies.
+  */
+-@:nullSafety(Strict) interface OracleRelaxable {
++interface OracleRelaxable {
+ 
+ 	/** Toggle the oracle-relaxed candidate set (see the type doc). */
+ 	public function setOracleRelaxed(relaxed: Bool): Void;
+@@ -265,7 +265,7 @@ interface FrameworkAware {}
+  * this marker is ON by default — the state of every other builtin. The first
+  * consumer is `explicit-local-type`, a per-project style preference.
+  */
+-@:nullSafety(Strict) interface DefaultOff {}
++interface DefaultOff {}
+ 
+ /**
+  * Opt-in MARKER of a `Check` whose fix deletes or narrows a declaration because nothing in the scope references it.
+@@ -274,7 +274,7 @@ interface FrameworkAware {}
+  * written: the new member's first caller is the op's NEXT edit, so the fix would delete what the op just wrote.
+  * `lint --keep-unreferenced` drops these checks from the run, and a write op's own `--fix` passes it.
+  */
+-@:nullSafety(Strict) interface ReferenceVerdict {}
++interface ReferenceVerdict {}
+ 
+ /**
+  * A check whose FIX emits syntax the language only gained at a given version.
+@@ -355,7 +355,7 @@ interface GraphScoped extends FileGated {
+  * rule takes) is said as a config note naming the rule, the key and the accepted keys, nearest first; an empty list says
+  * the rule takes no options. A check that does not implement it is not checked: its keys are silently ignored.
+  */
+-@:nullSafety(Strict) interface OptionKeyed {
++interface OptionKeyed {
+ 
+ 	/** Every option key the rule reads, besides `enabled` and `severity`. */
+ 	function acceptedOptions(): Array<String>;
+@@ -381,7 +381,7 @@ typedef OptionConstraint = { final key: String; final below: Array<OptionBound>;
+  * key's derived default (and the tier a statement reads it at) stays the check's own reading; only an explicit key is
+  * judged. A check that does not implement it declares no constraint.
+  */
+-@:nullSafety(Strict) interface OptionConstrained {
++interface OptionConstrained {
+ 
+ 	/** The constraints over the rule's option keys; each constrained key is also an `OptionKeyed` one. */
+ 	function optionConstraints(): Array<OptionConstraint>;
+@@ -401,7 +401,7 @@ typedef OptionConstraint = { final key: String; final below: Array<OptionBound>;
+  * `nameEnd` is the offset right after the declaration's name token, which is where a
+  * position-based oracle asks.
+  */
+-@:nullSafety(Strict) interface TypeOracle {
++interface TypeOracle {
+ 
+ 	/** The type of the local named `name` declared at `decl`. */
+ 	public function localType(file: String, decl: Span, name: String, nameEnd: Int): OracleType;
+@@ -438,7 +438,7 @@ enum OracleType {
+  * tail (generics / inference) only the compiler can name, `avoid-dynamic`, and
+  * `explicit-type`, whose non-Void return types have no structural evidence at all.
+  */
+-@:nullSafety(Strict) interface OracleAssisted {
++interface OracleAssisted {
+ 
+ 	/**
+ 	 * The oracle-assisted source edits for `violations` (this check's OWN, for ONE
+@@ -462,7 +462,7 @@ typedef NameSite = { before: Int, after: Int };
+  * disagreement and wherever no configuration answers — never a guess. Every site of one rewrite of a file is asked at once,
+  * so the compiler is asked in one round.
+  */
+-@:nullSafety(Strict) interface NameOracle {
++interface NameOracle {
+ 
+ 	public function sameDeclarations(
+ 		file: String, before: String, after: String, sites: Array<NameSite>, edits: Array<{ span: Span, text: String }>
+@@ -474,7 +474,7 @@ typedef NameSite = { before: Int, after: Int };
+  * A check whose fix asks a `NameOracle` while it computes its edits. `FixVerifier` installs one for the verified pass and
+  * removes it afterwards; a check left with none treats every such question as unanswered.
+  */
+-@:nullSafety(Strict) interface NameOracleAware {
++interface NameOracleAware {
+ 
+ 	public function setNameOracle(oracle: Null<NameOracle>): Void;
+ 
+@@ -533,7 +533,7 @@ typedef RiskyCrossFileEdit = { final violation: Violation; final slices: Array<C
+  * array. The first (and only) consumer is `naming`, for a non-confined private
+  * field whose references cross into its subtypes / `@:access`-grant files.
+  */
+-@:nullSafety(Strict) interface CrossFileFix {
++interface CrossFileFix {
+ 
+ 	/**
+ 	 * The cross-file renames fixing `violations` (this check's OWN, across ALL
+@@ -600,7 +600,7 @@ typedef GroupedEdit = { final span: Span; final text: String; final group: Null<
+  * they may be split. Nothing detects a divergence, so the obligation is on the
+  * implementor.
+  */
+-@:nullSafety(Strict) interface GroupedFix {
++interface GroupedFix {
+ 
+ 	/**
+ 	 * The same edits `Check.fix` returns for `violations` (this check's OWN, for ONE
+@@ -661,7 +661,7 @@ typedef CarryingEdit = { final span: Span; final text: String; final carried: Ar
+  * the two views can never disagree about WHICH edits the fix produces — only about what is known
+  * about them. Nothing detects a divergence; the obligation is on the implementor.
+  */
+-@:nullSafety(Strict) interface CarryingFix {
++interface CarryingFix {
+ 
+ 	/**
+ 	 * The same edits `Check.fix` returns for `violations` (this check's OWN, for ONE `source`),
+@@ -696,7 +696,7 @@ typedef NotedEdits = { var edits: Array<FixEdit>; var notes: Array<FixNote>; }
+  * `FixVerifier` for a risky check) never sees a note, and a check that is both `CarryingFix` and `NotedFix` is asked through
+  * `fixCarrying` only.
+  */
+-@:nullSafety(Strict) interface NotedFix {
++interface NotedFix {
+ 
+ 	/** The same edits `Check.fix` returns for `violations` (this check's OWN, for ONE `source`), with the notes to say. */
+ 	public function fixNoted(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): NotedEdits;
+@@ -724,7 +724,7 @@ typedef NotedEdits = { var edits: Array<FixEdit>; var notes: Array<FixNote>; }
+  * The other half of the same question — a check that HAS a fix and withheld it at one site —
+  * is `Violation.declineReason`, written where the decline happens.
+  */
+-@:nullSafety(Strict) interface NoAutofix {
++interface NoAutofix {
+ 
+ 	/**
+ 	 * Why the finding cannot be mechanised: a lower-case fragment the run prints after
+@@ -790,7 +790,7 @@ typedef NotedEdits = { var edits: Array<FixEdit>; var notes: Array<FixNote>; }
+  * number. `MessageMask`'s anchored primitives stay narrow so that only the intended quantity
+  * leaves.
+  */
+-@:nullSafety(Strict) interface VolatileMessage {
++interface VolatileMessage {
+ 
+ 	/**
+ 	 * `message` — one this check's own `run` produced — with every source MEASUREMENT in it
+@@ -909,7 +909,7 @@ interface RunMemoReader {
+  * `id` / `description` are metadata for the `lint` CLI's selection and
+  * usage output.
+  */
+-@:nullSafety(Strict) interface Check {
++interface Check {
+ 
+ 	/** Stable kebab-case identifier, e.g. `unused-import`. */
+ 	public function id(): String;
+diff --git a/src/anyparse/check/FactsOracle.hx b/src/anyparse/check/FactsOracle.hx
+index 91ff376af..e7a7177a0 100644
+--- a/src/anyparse/check/FactsOracle.hx
++++ b/src/anyparse/check/FactsOracle.hx
+@@ -45,7 +45,7 @@ enum CompiledDeclaration {
+  * what a grammar's `OracleProvider` hands a fix. Each answer holds what every configuration that compiled the code
+  * agrees on; code no configuration compiled answers nothing.
+  */
+-@:nullSafety(Strict) interface FactsOracle extends TypeOracle {
++interface FactsOracle extends TypeOracle {
+ 
+ 	/**
+ 	 * The simple name of `expr`'s type (or of the parentheses around it) when every configuration typed it with a type no
+diff --git a/src/anyparse/check/OracleRunScope.hx b/src/anyparse/check/OracleRunScope.hx
+index 17b0649ee..b809d1d44 100644
+--- a/src/anyparse/check/OracleRunScope.hx
++++ b/src/anyparse/check/OracleRunScope.hx
+@@ -5,4 +5,4 @@ package anyparse.check;
+  * already answered in a run": a marker the oracle's run memo (`OracleRunMemo`) implements,
+  * so `OracleConfig` names its run without `anyparse.check` importing `anyparse.check.haxe.oracle`.
+  */
+-@:nullSafety(Strict) interface OracleRunScope {}
++interface OracleRunScope {}
+diff --git a/src/anyparse/check/haxe/nullsafety/InertNullSafetyMeta.hx b/src/anyparse/check/haxe/nullsafety/InertNullSafetyMeta.hx
+new file mode 100644
+index 000000000..4e9e89a65
+--- /dev/null
++++ b/src/anyparse/check/haxe/nullsafety/InertNullSafetyMeta.hx
+@@ -0,0 +1,78 @@
++package anyparse.check.haxe.nullsafety;
++
++import anyparse.check.Check.DefaultOff;
++import anyparse.check.Check.FixEdit;
++import anyparse.check.scan.RunScan;
++import anyparse.query.AddMeta;
++import anyparse.query.ElementSpan;
++import anyparse.query.RefactorSupport;
++import anyparse.query.SymbolIndex;
++
++/** One entry `inert-null-safety-meta` reports: where it stands, which is also what its fix deletes, and what is said of it. */
++private typedef InertEntry = { var span: Span; final message: String; }
++
++/**
++ * Flags a `@:nullSafety` entry, with any argument or none, on a type whose declaration holds no code: an interface, an
++ * enum or a typedef. The compiler's null-safety pass reads expressions, so there the entry checks nothing, and it reaches
++ * neither an implementer nor a user of the type. The fix deletes the entry and keeps the doc, the other metadata and the
++ * modifiers.
++ *
++ * ## Why an abstract is not asked
++ *
++ * An abstract's methods and static initializers are checked, and so is the value an `enum abstract` constant is written
++ * with: `final A = 1 + null` is refused under the entry and compiles without it.
++ */
++@:nullSafety(Strict) final class InertNullSafetyMeta extends HaxeRule implements DefaultOff {
++
++	private static inline final RULE_ID: String = 'inert-null-safety-meta';
++
++	/** The type declarations the compiler finds no expression to check in: it refuses a body or an initializer written there. */
++	private static final CODE_FREE_TYPE_KINDS: Array<String> = ['InterfaceDecl', 'EnumDecl', 'TypedefDecl'];
++
++	public function new() {
++		super(RULE_ID, 'a @:nullSafety on an interface, an enum or a typedef, where it checks nothing', RuleCategory.NullSafety);
++	}
++
++	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
++		final shape: RefShape = plugin.refShape();
++		return RunScan.collectWith(files, plugin, shape.nullSafetyMetaName, (entry, tree, metaName, out) -> {
++			for (found in inertEntries(tree, metaName, shape)) out.push({
++				file: entry.file,
++				span: found.span,
++				rule: RULE_ID,
++				severity: Severity.Info,
++				message: found.message
++			});
++		});
++	}
++
++	/** Delete each flagged entry, with the line or the space it leaves behind (`ElementSpan.metaRemovalSpan`). */
++	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
++		final shape: RefShape = plugin.refShape();
++		return RunScan.matchedEdits(
++			plugin, source, shape.nullSafetyMetaName, violations, null, (tree, metaName, _, _) -> inertEntries(tree, metaName, shape),
++			found -> [{ span: ElementSpan.metaRemovalSpan(source, found.span), text: '' }]
++		);
++	}
++
++	/** Every `metaName` entry of `tree` written directly in front of a declaration of a `CODE_FREE_TYPE_KINDS` kind. */
++	private static function inertEntries(tree: QueryNode, metaName: String, shape: RefShape): Array<InertEntry> {
++		final out: Array<InertEntry> = [];
++		function visit(node: QueryNode): Void {
++			final decl: Null<TypeDeclMatch> = RefactorSupport.typeDeclOf(node);
++			final word: Null<String> = decl != null && CODE_FREE_TYPE_KINDS.contains(decl.kind)
++				? shape.typeDeclKindWords?.get(decl.kind) : null;
++			if (decl != null && word != null) for (entry in AddMeta.leadingRun(tree, decl.declNode)) {
++				final span: Null<Span> = AddMeta.isEntryNamed(entry, metaName) ? entry.span : null;
++				if (span != null)
++					out.push(
++						{ span: (span: Span), message: '$metaName on $word ${decl.name} checks nothing: no $word declaration holds code' }
++					);
++			}
++			for (c in node.children) visit(c);
++		}
++		visit(tree);
++		return out;
++	}
++
++}
+diff --git a/src/anyparse/check/haxe/nullsafety/NullSafetyStrict.hx b/src/anyparse/check/haxe/nullsafety/NullSafetyStrict.hx
+index 4dbcd56e5..ba9da864d 100644
+--- a/src/anyparse/check/haxe/nullsafety/NullSafetyStrict.hx
++++ b/src/anyparse/check/haxe/nullsafety/NullSafetyStrict.hx
+@@ -6,7 +6,6 @@ import anyparse.check.Check.RiskyFix;
+ import anyparse.check.scan.RunScan;
+ import anyparse.query.AddMeta;
+ import anyparse.query.CondRegionLiveness;
+-import anyparse.query.MemberKinds;
+ import anyparse.query.RefactorSupport;
+ import anyparse.query.SymbolIndex;
+ 
+@@ -73,11 +72,6 @@ private typedef StrictFinding = { final span: Span; final message: String; final
+ 		});
+ 	}
+ 
+-	/** Whether `node` is a `metaName` metadata entry. */
+-	private static inline function isEntry(node: QueryNode, metaName: String): Bool {
+-		return MemberKinds.META_KINDS.contains(node.kind) && node.name == metaName;
+-	}
+-
+ 	/** Whether `decl` is a type the rule asks for strictness: a checked kind that lies in no `unchecked` range. */
+ 	private static function isAsked(decl: TypeDeclMatch, unchecked: Array<Span>): Bool {
+ 		return CHECKED_TYPE_KINDS.contains(decl.kind) && !within(decl.fullSpan, unchecked);
+@@ -116,7 +110,7 @@ private typedef StrictFinding = { final span: Span; final message: String; final
+ 			final decl: Null<TypeDeclMatch> = RefactorSupport.typeDeclOf(node);
+ 			if (decl != null && isAsked(decl, unchecked)) {
+ 				final run: Array<QueryNode> = AddMeta.leadingRun(tree, decl.declNode);
+-				final meta: Null<QueryNode> = run.find(n -> isEntry(n, metaName));
++				final meta: Null<QueryNode> = run.find(n -> AddMeta.isEntryNamed(n, metaName));
+ 				final metaSpan: Null<Span> = meta?.span;
+ 				if (meta != null) typeEntries.push(meta);
+ 				final checked: Bool = !run.exists(n -> n.kind == externKind);
+@@ -135,7 +129,7 @@ private typedef StrictFinding = { final span: Span; final message: String; final
+ 			final span: Null<Span> = node.span;
+ 			if (
+ 				span != null
+-				&& isEntry(node, metaName)
++				&& AddMeta.isEntryNamed(node, metaName)
+ 				&& !typeEntries.contains(node)
+ 				&& argOf(node) == disableArg
+ 				&& !within(span, unchecked)
+diff --git a/src/anyparse/query/AddMeta.hx b/src/anyparse/query/AddMeta.hx
+index 6c5e23b60..34444b6e6 100644
+--- a/src/anyparse/query/AddMeta.hx
++++ b/src/anyparse/query/AddMeta.hx
+@@ -45,6 +45,11 @@ using anyparse.util.Strings;
+  */
+ @:nullSafety(Strict) final class AddMeta {
+ 
++	/** Whether `node` is a metadata entry named `name` (`@:name`), whatever arguments it is written with. */
++	public static inline function isEntryNamed(node: QueryNode, name: String): Bool {
++		return MemberKinds.META_KINDS.contains(node.kind) && node.name == name;
++	}
++
+ 	/**
+ 	 * Add `meta` (`@:name`, `@:name(args)` or `@name`) to the declaration
+ 	 * addressed by `target` in `source`. `reformat` opts into a whole-file
+diff --git a/src/anyparse/query/BooleanLogic.hx b/src/anyparse/query/BooleanLogic.hx
+index 1f0f47604..16479aa50 100644
+--- a/src/anyparse/query/BooleanLogic.hx
++++ b/src/anyparse/query/BooleanLogic.hx
+@@ -12,7 +12,7 @@ package anyparse.query;
+  * — lives behind this seam, so the check itself only locates ternary nodes and
+  * replaces their spans with the returned source.
+  */
+-@:nullSafety(Strict) interface BooleanLogicSupport {
++interface BooleanLogicSupport {
+ 
+ 	/**
+ 	 * If `ternary` (a `cond ? then : else`) has a boolean-literal branch, the
+diff --git a/src/anyparse/query/Constructs.hx b/src/anyparse/query/Constructs.hx
+index 46fd8cfb9..b4bdd3b78 100644
+--- a/src/anyparse/query/Constructs.hx
++++ b/src/anyparse/query/Constructs.hx
+@@ -200,7 +200,7 @@ typedef TypeHeader = {
+  * asked for, or when the grammar has no such construct; a grammar with none at all answers null from
+  * `GrammarPlugin.constructs`.
+  */
+-@:nullSafety(Strict) interface Constructs {
++interface Constructs {
+ 
+ 	/** The fragment `span` of `source`, copied verbatim, as a construct of `kind`. */
+ 	public function copied(source: String, span: Span, kind: ConstructKind): Null<Built>;
+diff --git a/src/anyparse/query/ControlFlow.hx b/src/anyparse/query/ControlFlow.hx
+index df44c061a..9d6d33fef 100644
+--- a/src/anyparse/query/ControlFlow.hx
++++ b/src/anyparse/query/ControlFlow.hx
+@@ -6,7 +6,7 @@ package anyparse.query;
+  * `StringFold.StringFoldSupport`). A grammar with no statement / block concept
+  * returns null from `GrammarPlugin.controlFlowSupport` and the checks no-op.
+  */
+-@:nullSafety(Strict) interface ControlFlowSupport {
++interface ControlFlowSupport {
+ 
+ 	/**
+ 	 * The `QueryNode.kind`s whose direct children form a sequential statement
+diff --git a/src/anyparse/query/Diff.hx b/src/anyparse/query/Diff.hx
+index 3eb9b9019..2d323229d 100644
+--- a/src/anyparse/query/Diff.hx
++++ b/src/anyparse/query/Diff.hx
+@@ -6,7 +6,7 @@ import anyparse.runtime.Span;
+  * How a `DiffHit` node pair relates across the two compared trees: `Differs` (present on both
+  * sides but not structurally equal), `Added` (only on the right), `Removed` (only on the left).
+  */
+-@:nullSafety(Strict) enum DiffKind {
++enum DiffKind {
+ 	Differs;
+ 	Added;
+ 	Removed;
+diff --git a/src/anyparse/query/FormatFixedPoint.hx b/src/anyparse/query/FormatFixedPoint.hx
+index c800661f3..5ad24baff 100644
+--- a/src/anyparse/query/FormatFixedPoint.hx
++++ b/src/anyparse/query/FormatFixedPoint.hx
+@@ -6,7 +6,7 @@ import haxe.Exception;
+  * Outcome of `FormatFixedPoint.run` — the fixed point plus what it cost to
+  * reach it.
+  */
+-@:nullSafety(Strict) typedef FormatFixedPointResult = {
++typedef FormatFixedPointResult = {
+ 
+ 	/**
+ 	 * The fixed point: the text every further round trip reproduces. `null`
+diff --git a/src/anyparse/query/GrammarPlugin.hx b/src/anyparse/query/GrammarPlugin.hx
+index e0ce01d3c..8fe45aac2 100644
+--- a/src/anyparse/query/GrammarPlugin.hx
++++ b/src/anyparse/query/GrammarPlugin.hx
+@@ -3991,7 +3991,7 @@ typedef ExecutionShape = {
+  * annotation carries, and `declHostKinds` the kinds that may host one. The meta walker reads these slots
+  * and never inspects grammar-specific node types.
+  */
+-@:nullSafety(Strict) typedef MetaShape = { var metaKinds: Array<String>; var declHostKinds: Array<String>; }
++typedef MetaShape = { final metaKinds: Array<String>; final declHostKinds: Array<String>; }
+ 
+ /**
+  * The writer's layout numbers for one config (`GrammarPlugin.layoutMetrics`).
+@@ -4000,14 +4000,14 @@ typedef ExecutionShape = {
+  * `tabWidth`, or the space-indent size), so a caller can convert a source
+  * position into a column without knowing the grammar's indent style.
+  */
+-@:nullSafety(Strict) typedef LayoutMetrics = { final lineWidth: Int; final indentWidth: Int; }
++typedef LayoutMetrics = { final lineWidth: Int; final indentWidth: Int; }
+ 
+ /**
+  * What `MemberGapPolicy` reads of one member: its leading comments in source order and whether its head carries
+  * metadata (`@:meta`, read from the nodes, never from text) on a line of its own above the declaration, as a formatted
+  * source stands where the writer puts it.
+  */
+-@:nullSafety(Strict) typedef MemberGapHead = { final leading: Array<String>; final metaOwnLine: Bool; }
++typedef MemberGapHead = { final leading: Array<String>; final metaOwnLine: Bool; }
+ 
+ /**
+  * The member-gap half of a writer's blank-line policy under one format config (`GrammarPlugin.memberGapPolicy`):
+@@ -4027,7 +4027,7 @@ typedef ExecutionShape = {
+  * member's slot (its leading comments plus its declaration): whether the writer renders it over several lines, null
+  * when the slot cannot be read as a member.
+  */
+-@:nullSafety(Strict) typedef MemberGapPolicy = {
++typedef MemberGapPolicy = {
+ 	final forKind: (containerKind: String) -> Null<MemberGapPolicy>;
+ 	final docBlanks: (prev: MemberGapHead, next: MemberGapHead) -> Null<Int>;
+ 	final multilineBlanks: (prev: MemberGapHead, next: MemberGapHead) -> Null<Int>;
+@@ -4050,7 +4050,7 @@ typedef ExecutionShape = {
+  * the template would drop — type parameters above all, since those do NOT project as tree
+  * children and are otherwise invisible to the check.
+  */
+-@:nullSafety(Strict) typedef EnumAbstractSyntax = { final head: String; final bodyOpen: String; }
++typedef EnumAbstractSyntax = { final head: String; final bodyOpen: String; }
+ 
+ /**
+  * Plugin-declared contract for `apq uses`. The walker reads this slot
+@@ -4065,13 +4065,13 @@ typedef ExecutionShape = {
+  * node whose kind is in this set and whose `name` slot matches the
+  * query target.
+  */
+-@:nullSafety(Strict) typedef TypeRefShape = { var typeRefKinds: Array<String>; }
++typedef TypeRefShape = { final typeRefKinds: Array<String>; }
+ 
+ /**
+  * One row of `RefShape.cPrecedenceDivergences`: a bare operand whose kind is in `operands`, sitting in one of `slots`
+  * (0 left, 1 right) of a `hosts` operator, is grouped here the way a C-family reader would not group it.
+  */
+-@:nullSafety(Strict) typedef PrecedenceDivergence = { var hosts: Array<String>; var operands: Array<String>; var slots: Array<Int>; }
++typedef PrecedenceDivergence = { var hosts: Array<String>; var operands: Array<String>; var slots: Array<Int>; }
+ 
+ /**
+  * Lint-check option overrides a grammar discovered from its native config — for
+@@ -4153,7 +4153,7 @@ typedef AmbientImportGovernedFiles = { var files: Array<String>; var bounded: Bo
+  * matter of writing a `GrammarPlugin` implementation in that grammar's
+  * package, never touching engine code.
+  */
+-@:nullSafety(Strict) interface GrammarPlugin {
++interface GrammarPlugin {
+ 
+ 	/** Short name used by `--lang`. */
+ 	public function langName(): String;
+diff --git a/src/anyparse/query/NamingPolicy.hx b/src/anyparse/query/NamingPolicy.hx
+index 03b99637a..fc63cfaa3 100644
+--- a/src/anyparse/query/NamingPolicy.hx
++++ b/src/anyparse/query/NamingPolicy.hx
+@@ -270,7 +270,7 @@ typedef FrameworkContract = {
+  * of a tree, and the policy lookup resolves each file to its effective `NamingPolicy` (discovered
+  * project config or built-in default). Keeps the check free of grammar-specific node types.
+  */
+-@:nullSafety(Strict) interface NamingSupport {
++interface NamingSupport {
+ 
+ 	/**
+ 	 * The declarations in `tree` worth name-checking, with their category / modifiers.
+diff --git a/src/anyparse/query/NewFile.hx b/src/anyparse/query/NewFile.hx
+index 3dc12cfae..435dc0871 100644
+--- a/src/anyparse/query/NewFile.hx
++++ b/src/anyparse/query/NewFile.hx
+@@ -131,8 +131,6 @@ typedef NewFileResult = { var result: EditResult; var stubbed: Array<String>; }
+ 
+ 	private static final INTERFACE_KIND: String = 'interface';
+ 
+-	/** Type kinds that carry a `@:nullSafety(Strict)` meta (class / interface). */
+-	private static final NULL_SAFE_KINDS: Array<String> = [CLASS_KIND, INTERFACE_KIND];
+ 
+ 	/** Type kinds for which `--extends` is meaningful (class superclass / interface + typedef structural extension). */
+ 	private static final EXTENDABLE_KINDS: Array<String> = [CLASS_KIND, INTERFACE_KIND, TYPEDEF_KIND];
+@@ -324,9 +322,9 @@ typedef NewFileResult = { var result: EditResult; var stubbed: Array<String>; }
+ 		};
+ 	}
+ 
+-	/** The `@:nullSafety(Strict)` a class or interface carries, none for another kind; null when the grammar refuses it. */
++	/** The `@:nullSafety(Strict)` a new class carries, none for another kind; null when the grammar refuses it. */
+ 	private static function annotationsOf(constructs: Constructs, kind: String): Null<Array<Built>> {
+-		if (!NULL_SAFE_KINDS.contains(kind)) return [];
++		if (kind != CLASS_KIND) return [];
+ 		final strict: Null<Built> = constructs.reference(STRICT);
+ 		final nullSafety: Null<Built> = strict == null ? null : constructs.annotation(NULL_SAFETY, [strict]);
+ 		return nullSafety == null ? null : [nullSafety];
+diff --git a/src/anyparse/query/OracleProvider.hx b/src/anyparse/query/OracleProvider.hx
+index b3e1707b8..a1393ac56 100644
+--- a/src/anyparse/query/OracleProvider.hx
++++ b/src/anyparse/query/OracleProvider.hx
+@@ -12,7 +12,7 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
+ import anyparse.runtime.Span;
+ 
+ /** Compiles a run started and has not read: exactly one of `finish` or `abandon` ends them. */
+-@:nullSafety(Strict) interface StartedProbe<T> {
++interface StartedProbe<T> {
+ 
+ 	/** Waits for the compiles and answers what they found, or null when they could not tell. */
+ 	public function finish(): Null<T>;
+@@ -29,7 +29,7 @@ import anyparse.runtime.Span;
+ typedef AheadBuilds = { probe: Null<StartedProbe<ReachBuilds>>, ?facts: () -> Void };
+ 
+ /** What one configuration's compile reads, as far as an edit's verifiability goes. */
+-@:nullSafety(Strict) interface CompiledSet {
++interface CompiledSet {
+ 
+ 	/** Whether the compiled set could be established at all. */
+ 	public var known(get, never): Bool;
+@@ -49,7 +49,7 @@ typedef AheadBuilds = { probe: Null<StartedProbe<ReachBuilds>>, ?facts: () -> Vo
+ }
+ 
+ /** A `NameOracle` a verified pass points at its judging configurations once it knows them. */
+-@:nullSafety(Strict) interface NameProof extends NameOracle {
++interface NameProof extends NameOracle {
+ 
+ 	/** Ask the configurations `judges` names from now on, reading conditional regions with `plugin`. */
+ 	public function answerFor(judges: () -> UsableCoverage, plugin: GrammarPlugin): Void;
+@@ -57,7 +57,7 @@ typedef AheadBuilds = { probe: Null<StartedProbe<ReachBuilds>>, ?facts: () -> Vo
+ }
+ 
+ /** A `TypeOracle` backed by a running server, which the phase that started it stops when it is done. */
+-@:nullSafety(Strict) interface DisplayTypeOracle extends TypeOracle {
++interface DisplayTypeOracle extends TypeOracle {
+ 
+ 	public function stop(): Void;
+ 
+@@ -194,7 +194,7 @@ typedef PreparedOracles = { var oracles: Array<OracleConfig>; var notes: Array<S
+  * answer to "how does a verified fix phase reach the compiler oracle" — an optional capability the grammar plugin
+  * implements and `OracleProviders.of` resolves; the phases ask only this surface, the language keeps the compiler.
+  */
+-@:nullSafety(Strict) interface OracleProvider {
++interface OracleProvider {
+ 
+ 	/** How many compiles the oracle has run so far; a phase reads the difference across a call to count its own. */
+ 	public function invocations(): Int;
+diff --git a/src/anyparse/query/ParsedRootProvider.hx b/src/anyparse/query/ParsedRootProvider.hx
+index f6953769b..3ac4f5396 100644
+--- a/src/anyparse/query/ParsedRootProvider.hx
++++ b/src/anyparse/query/ParsedRootProvider.hx
+@@ -23,7 +23,7 @@ import anyparse.query.SpanTypeInfoProvider.SpanTypeInfo;
+  * like its source-taking twin: `treeFromRoot` throws, `spanTypeInfoFromRoot` returns the
+  * empty bundle, `importMapFromRoot` the empty map.
+  */
+-@:nullSafety(Strict) interface ParsedRootProvider {
++interface ParsedRootProvider {
+ 
+ 	/** Parse `source` into the grammar's root value, or null when it does not parse. */
+ 	public function parseRoot(source: String): Null<Any>;
+diff --git a/src/anyparse/query/RootProjection.hx b/src/anyparse/query/RootProjection.hx
+index 498f50545..28013688b 100644
+--- a/src/anyparse/query/RootProjection.hx
++++ b/src/anyparse/query/RootProjection.hx
+@@ -6,7 +6,7 @@ package anyparse.query;
+  * `declarationsOf` has none: it reads a held root but does not need one, and a root kept until it asks would be held to the end of
+  * most runs.
+  */
+-@:nullSafety(Strict) enum RootProjection {
++enum RootProjection {
+ 
+ 	/** `parseFile`. */
+ 	Tree;
+diff --git a/src/anyparse/query/SpanTypeInfoProvider.hx b/src/anyparse/query/SpanTypeInfoProvider.hx
+index 5c8af270b..137474e5c 100644
+--- a/src/anyparse/query/SpanTypeInfoProvider.hx
++++ b/src/anyparse/query/SpanTypeInfoProvider.hx
+@@ -53,7 +53,7 @@ typedef SpanTypeInfo = {
+  * per-map accessors. Separated from `TypeInfoProvider` so the two capabilities are
+  * independently optional and a plugin can opt into the batched form on its own.
+  */
+-@:nullSafety(Strict) interface SpanTypeInfoProvider {
++interface SpanTypeInfoProvider {
+ 
+ 	/**
+ 	 * The six span-indexed maps (`declaredTypes` / `returnTypes` / `propertyAccessors` /
+diff --git a/src/anyparse/query/StringFold.hx b/src/anyparse/query/StringFold.hx
+index d5b830349..07a59026a 100644
+--- a/src/anyparse/query/StringFold.hx
++++ b/src/anyparse/query/StringFold.hx
+@@ -63,7 +63,7 @@ enum ConcatSegment {
+  * re-decomposing a rendered group has to yield the segments it came from — or the
+  * width-aware check built on it stops being idempotent.
+  */
+-@:nullSafety(Strict) interface StringFoldSupport {
++interface StringFoldSupport {
+ 
+ 	/** The `QueryNode.kind` of the binary string-concatenation operator. */
+ 	public function concatKind(): String;
+diff --git a/src/anyparse/query/SymbolIndexHost.hx b/src/anyparse/query/SymbolIndexHost.hx
+index 2a0f8d994..dba7d2a26 100644
+--- a/src/anyparse/query/SymbolIndexHost.hx
++++ b/src/anyparse/query/SymbolIndexHost.hx
+@@ -23,7 +23,7 @@ import anyparse.query.UnreadSources.UnreadMention;
+  * project-declared one. `resolutionIndex` returns the memoised resolution-scoped
+  * index, or null when no scope reached the run at all.
+  */
+-@:nullSafety(Strict) interface SymbolIndexHost {
++interface SymbolIndexHost {
+ 
+ 	/**
+ 	 * Whether ANY resolution scope was injected — checked WITHOUT building the index, so the
+diff --git a/src/anyparse/query/TypeInfoProvider.hx b/src/anyparse/query/TypeInfoProvider.hx
+index d136960cc..8e1c8cc0e 100644
+--- a/src/anyparse/query/TypeInfoProvider.hx
++++ b/src/anyparse/query/TypeInfoProvider.hx
+@@ -7,7 +7,7 @@ package anyparse.query;
+  * to it and fall back to their conservative default when it is absent — never
+  * required of a plugin.
+  */
+-@:nullSafety(Strict) interface TypeInfoProvider {
++interface TypeInfoProvider {
+ 
+ 	/**
+ 	 * Maps each declaration's binding-span start offset (the same `from` a
+diff --git a/src/anyparse/query/cli/CliIo.hx b/src/anyparse/query/cli/CliIo.hx
+index 50d18037d..c81461238 100644
+--- a/src/anyparse/query/cli/CliIo.hx
++++ b/src/anyparse/query/cli/CliIo.hx
+@@ -13,7 +13,7 @@ import sys.FileSystem;
+  * One file's pending write: `staged` holds the new bytes beside `target`, which is where
+  * `Cli.commitStagedWrite` renames them, and `asked` is the spelling any diagnostic quotes.
+  */
+-@:nullSafety(Strict) private typedef StagedWrite = {
++private typedef StagedWrite = {
+ 
+ 	var staged: String;
+ 	var target: String;
+diff --git a/src/anyparse/query/cli/LanguageFree.hx b/src/anyparse/query/cli/LanguageFree.hx
+index 5a73c99ff..53303fc69 100644
+--- a/src/anyparse/query/cli/LanguageFree.hx
++++ b/src/anyparse/query/cli/LanguageFree.hx
+@@ -5,4 +5,4 @@ package anyparse.query.cli;
+  * routes each file by its extension — so a process run with no `--lang` is not asked which language its arguments are in
+  * (`LanguageChoice`).
+  */
+-@:nullSafety(Strict) interface LanguageFree {}
++interface LanguageFree {}
+diff --git a/src/anyparse/query/cli/LanguageFreeWhen.hx b/src/anyparse/query/cli/LanguageFreeWhen.hx
+index e9c5b2fc4..34ae96f72 100644
+--- a/src/anyparse/query/cli/LanguageFreeWhen.hx
++++ b/src/anyparse/query/cli/LanguageFreeWhen.hx
+@@ -5,7 +5,7 @@ package anyparse.query.cli;
+  * while a plain `apq get` parses the one file it names — so a process run with no `--lang` asks the command (`LanguageChoice`)
+  * whether this call needs the language named at all.
+  */
+-@:nullSafety(Strict) interface LanguageFreeWhen {
++interface LanguageFreeWhen {
+ 
+ 	/** Whether the call `args` reads no grammar of its own choosing: each file it reaches is routed by its extension. */
+ 	public function languageFreeFor(args: Array<String>): Bool;
+diff --git a/src/anyparse/query/cli/LeadingQuery.hx b/src/anyparse/query/cli/LeadingQuery.hx
+index 007cee86f..c6b602ec9 100644
+--- a/src/anyparse/query/cli/LeadingQuery.hx
++++ b/src/anyparse/query/cli/LeadingQuery.hx
+@@ -5,4 +5,4 @@ package anyparse.query.cli;
+  * `lit '.last-sweep.json' src` — so `LanguageChoice` does not read its extension as a file naming a grammar. The one
+  * answer to "which positionals of this command are files" is `CliArgs.routePositional`.
+  */
+-@:nullSafety(Strict) interface LeadingQuery {}
++interface LeadingQuery {}
+diff --git a/src/anyparse/query/cli/LeadingQueryCount.hx b/src/anyparse/query/cli/LeadingQueryCount.hx
+index ff8ab1065..c5de09b60 100644
+--- a/src/anyparse/query/cli/LeadingQueryCount.hx
++++ b/src/anyparse/query/cli/LeadingQueryCount.hx
+@@ -5,7 +5,7 @@ package anyparse.query.cli;
+  * a find and a replace, `meta` an annotation only when one is written. `LanguageChoice` asks it, per call, how many leading
+  * positionals to leave out of its language decision. The sibling of the `LeadingQuery` marker, which is always exactly one.
+  */
+-@:nullSafety(Strict) interface LeadingQueryCount {
++interface LeadingQueryCount {
+ 
+ 	/**
+ 	 * How many of the leading positionals of `args` (flags and their values aside) are text.
+diff --git a/src/anyparse/query/cli/PatternQuery.hx b/src/anyparse/query/cli/PatternQuery.hx
+index 200194018..9dbabf27f 100644
+--- a/src/anyparse/query/cli/PatternQuery.hx
++++ b/src/anyparse/query/cli/PatternQuery.hx
+@@ -7,7 +7,7 @@ import anyparse.query.GrammarPlugin;
+  * files of several grammars, `LanguageChoice` runs it only for the grammars its query parses in. The one answer to
+  * "does this call's query read in grammar X".
+  */
+-@:nullSafety(Strict) interface PatternQuery {
++interface PatternQuery {
+ 
+ 	/** Whether `plugin` parses the query `args` carries; a call that carries none answers true. */
+ 	function queryParsesIn(args: Array<String>, plugin: GrammarPlugin): Bool;
+diff --git a/src/anyparse/query/cli/PositionAddressed.hx b/src/anyparse/query/cli/PositionAddressed.hx
+index e8bc49d0c..7f7e622f0 100644
+--- a/src/anyparse/query/cli/PositionAddressed.hx
++++ b/src/anyparse/query/cli/PositionAddressed.hx
+@@ -4,4 +4,4 @@ package anyparse.query.cli;
+  * Marker: this command's file argument is a `<file>:<line>[:<col>]` address, so `LanguageChoice` reads the grammar from the
+  * file part — the position suffix hides the extension that names it (`CliArgs.addressOf`).
+  */
+-@:nullSafety(Strict) interface PositionAddressed {}
++interface PositionAddressed {}
+diff --git a/src/anyparse/query/cli/PostWriteFix.hx b/src/anyparse/query/cli/PostWriteFix.hx
+index 7b99d84da..eedf43249 100644
+--- a/src/anyparse/query/cli/PostWriteFix.hx
++++ b/src/anyparse/query/cli/PostWriteFix.hx
+@@ -13,4 +13,4 @@ package anyparse.query.cli;
+  * its own, with entirely different semantics — the whole scope, its own fixed-point
+  * passes — and an unconditional strip in the dispatcher would eat it.
+  */
+-@:nullSafety(Strict) interface PostWriteFix {}
++interface PostWriteFix {}
+diff --git a/src/anyparse/query/cli/StdinDocument.hx b/src/anyparse/query/cli/StdinDocument.hx
+index 8491d3c49..5cb4652bb 100644
+--- a/src/anyparse/query/cli/StdinDocument.hx
++++ b/src/anyparse/query/cli/StdinDocument.hx
+@@ -5,4 +5,4 @@ package anyparse.query.cli;
+  * through `CliContext.readStdin`, so with no `--lang` the dispatcher may read stdin first and tell the grammar
+  * by its content (`LanguageChoice`).
+  */
+-@:nullSafety(Strict) interface StdinDocument {}
++interface StdinDocument {}
+diff --git a/src/anyparse/query/cli/command/AddElementCommand.hx b/src/anyparse/query/cli/command/AddElementCommand.hx
+index e8f8fd6ae..c058fd9ff 100644
+--- a/src/anyparse/query/cli/command/AddElementCommand.hx
++++ b/src/anyparse/query/cli/command/AddElementCommand.hx
+@@ -11,7 +11,7 @@ using Lambda;
+  * / `beforeSpec` / `appendSpec` / `sortedSpec`, plus `selectExpr` / `matchExpr` / `nth`), and the element source (`code`
+  * or `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef AddElementOpts = {
++typedef AddElementOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/AddMemberCommand.hx b/src/anyparse/query/cli/command/AddMemberCommand.hx
+index 5f502d471..0770b5ae9 100644
+--- a/src/anyparse/query/cli/command/AddMemberCommand.hx
++++ b/src/anyparse/query/cli/command/AddMemberCommand.hx
+@@ -7,7 +7,7 @@ import anyparse.query.ExitCode.*;
+  * Parsed options for `apq add-member` — `lang`, `write` / `reformat`, the target `typeName` and `file`, and the member body
+  * (`memberText` or `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef AddMemberOpts = {
++typedef AddMemberOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/AddMetaCommand.hx b/src/anyparse/query/cli/command/AddMetaCommand.hx
+index 3668ea287..9056fa3b6 100644
+--- a/src/anyparse/query/cli/command/AddMetaCommand.hx
++++ b/src/anyparse/query/cli/command/AddMetaCommand.hx
+@@ -11,7 +11,7 @@ import sys.io.File;
+  * (`selectExpr` / `atSpec` / `matchExpr` / `nth` / `kind`) and the `meta` entry to add.
+  * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef AddMetaOpts = {
++typedef AddMetaOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/AstCommand.hx b/src/anyparse/query/cli/command/AstCommand.hx
+index e5a550cda..1d36da6b2 100644
+--- a/src/anyparse/query/cli/command/AstCommand.hx
++++ b/src/anyparse/query/cli/command/AstCommand.hx
+@@ -19,7 +19,7 @@ using Lambda;
+  * `atExpr`), output toggles, child-count filters, and the inline-source channels (`codeArg` /
+  * `stdinFlag`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef AstOpts = {
++typedef AstOpts = {
+ 	var lang: String;
+ 	var json: Bool;
+ 	var depth: Int;
+diff --git a/src/anyparse/query/cli/command/BlastCommand.hx b/src/anyparse/query/cli/command/BlastCommand.hx
+index 40955eabb..81b1af763 100644
+--- a/src/anyparse/query/cli/command/BlastCommand.hx
++++ b/src/anyparse/query/cli/command/BlastCommand.hx
+@@ -16,7 +16,7 @@ using Lambda;
+  * Parsed options for `apq blast` — `lang`, `flat`, `limit`, `showAll`, the symbol `name`, and
+  * `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef BlastOpts = {
++typedef BlastOpts = {
+ 	var lang: String;
+ 	var flat: Bool;
+ 	var limit: Int;
+diff --git a/src/anyparse/query/cli/command/CommentRewriteCommand.hx b/src/anyparse/query/cli/command/CommentRewriteCommand.hx
+index 5616fc7b2..bb4c9ea10 100644
+--- a/src/anyparse/query/cli/command/CommentRewriteCommand.hx
++++ b/src/anyparse/query/cli/command/CommentRewriteCommand.hx
+@@ -10,7 +10,7 @@ import anyparse.query.format.Text;
+  * `allowWide`, the `find` / `replace` texts, and `inputSpecs`. `errExit` non-null means arg parsing
+  * hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef CommentRewriteOpts = {
++typedef CommentRewriteOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var list: Bool;
+diff --git a/src/anyparse/query/cli/command/ExtractMethodCommand.hx b/src/anyparse/query/cli/command/ExtractMethodCommand.hx
+index 8fef75991..c190dcc17 100644
+--- a/src/anyparse/query/cli/command/ExtractMethodCommand.hx
++++ b/src/anyparse/query/cli/command/ExtractMethodCommand.hx
+@@ -10,7 +10,7 @@ import anyparse.runtime.Span;
+  * statement-run bounds (`startPos` / `endPos`), and the new method `name`. `errExit` non-null means
+  * arg parsing hit a terminal case (incl. a malformed position) the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef ExtractMethodOpts = {
++typedef ExtractMethodOpts = {
+ 
+ 	var lang: String;
+ 	var write: Bool;
+diff --git a/src/anyparse/query/cli/command/FmtCommand.hx b/src/anyparse/query/cli/command/FmtCommand.hx
+index c8be5bdb9..be116f355 100644
+--- a/src/anyparse/query/cli/command/FmtCommand.hx
++++ b/src/anyparse/query/cli/command/FmtCommand.hx
+@@ -17,7 +17,7 @@ import anyparse.runtime.Span;
+  * Parsed options for `apq fmt` — `lang`, `write` (rewrite in place) vs `list` (name changed files only),
+  * and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef FmtOpts = {
++typedef FmtOpts = {
+ 
+ 	var lang: String;
+ 	var write: Bool;
+@@ -51,7 +51,7 @@ import anyparse.runtime.Span;
+  * Per-file outcome of `apq fmt`: whether the file `changed`, whether formatting `failed`, and `fatalExit` (non-null
+  * = an unrecoverable per-file outcome, e.g. no writer wired for the lang, that aborts the remaining files).
+  */
+-@:nullSafety(Strict) typedef FmtFileResult = {
++typedef FmtFileResult = {
+ 
+ 	var changed: Bool;
+ 	var failed: Bool;
+diff --git a/src/anyparse/query/cli/command/LintCommand.hx b/src/anyparse/query/cli/command/LintCommand.hx
+index 5f8f9c3de..8c13f91ef 100644
+--- a/src/anyparse/query/cli/command/LintCommand.hx
++++ b/src/anyparse/query/cli/command/LintCommand.hx
+@@ -67,7 +67,7 @@ typedef LineWindow = { final from: Int; final to: Int; };
+  * Parsed options for `apq lint` — `lang`, `flat`, `includeInfo`, `fix`, the `failOn` severity, output `format`,
+  * `ruleFilters`, and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef LintOpts = {
++typedef LintOpts = {
+ 
+ 	var lang: String;
+ 	var flat: Bool;
+diff --git a/src/anyparse/query/cli/command/LintFixVerify.hx b/src/anyparse/query/cli/command/LintFixVerify.hx
+index 5f97fe631..d65cf6b13 100644
+--- a/src/anyparse/query/cli/command/LintFixVerify.hx
++++ b/src/anyparse/query/cli/command/LintFixVerify.hx
+@@ -41,7 +41,7 @@ typedef OracleBatchResult = { final applied: Array<String>; final reverted: Arra
+  * genuinely never asked them — no oracle, an oracle that would not start, a tree that does not
+  * typecheck, or a compiled set that could not be established.
+  */
+-@:nullSafety(Strict) typedef RiskyFixOutcome = {
++typedef RiskyFixOutcome = {
+ 
+ 	var tail: String;
+ 	var appliedCount: Int;
+diff --git a/src/anyparse/query/cli/command/LitCommand.hx b/src/anyparse/query/cli/command/LitCommand.hx
+index a0250c7a3..e4274124a 100644
+--- a/src/anyparse/query/cli/command/LitCommand.hx
++++ b/src/anyparse/query/cli/command/LitCommand.hx
+@@ -21,7 +21,7 @@ using Lambda;
+  * `errExit` non-null means arg parsing hit a terminal case the caller returns
+  * immediately.
+  */
+-@:nullSafety(Strict) typedef LitOpts = {
++typedef LitOpts = {
+ 	var lang: String;
+ 	var exact: Bool;
+ 	var flat: Bool;
+diff --git a/src/anyparse/query/cli/command/MentionsCommand.hx b/src/anyparse/query/cli/command/MentionsCommand.hx
+index e99fd0424..485696731 100644
+--- a/src/anyparse/query/cli/command/MentionsCommand.hx
++++ b/src/anyparse/query/cli/command/MentionsCommand.hx
+@@ -19,7 +19,7 @@ using Lambda;
+  * `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller
+  * returns immediately.
+  */
+-@:nullSafety(Strict) typedef MentionsOpts = {
++typedef MentionsOpts = {
+ 	var lang: String;
+ 	var flat: Bool;
+ 	var limit: Int;
+diff --git a/src/anyparse/query/cli/command/MetaCommand.hx b/src/anyparse/query/cli/command/MetaCommand.hx
+index 49072abd4..9bc925dc6 100644
+--- a/src/anyparse/query/cli/command/MetaCommand.hx
++++ b/src/anyparse/query/cli/command/MetaCommand.hx
+@@ -14,7 +14,7 @@ using Lambda;
+  * Parsed options for `apq meta` — `lang`, `json`, the `argContains` / `onKind` filters, `flat`, `limit`, and
+  * input `positionals`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef MetaOpts = {
++typedef MetaOpts = {
+ 	var lang: String;
+ 	var json: Bool;
+ 	var argContains: Null<String>;
+diff --git a/src/anyparse/query/cli/command/MoveCommand.hx b/src/anyparse/query/cli/command/MoveCommand.hx
+index 693484fe7..7316dd825 100644
+--- a/src/anyparse/query/cli/command/MoveCommand.hx
++++ b/src/anyparse/query/cli/command/MoveCommand.hx
+@@ -14,7 +14,7 @@ import anyparse.runtime.LineEnding;
+  * (`posSpec` / `selectExpr` / `matchExpr` / `nth`), and the `destFile`. `errExit` non-null means
+  * arg parsing hit a terminal case (incl. missing --scope / address) the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef MoveOpts = {
++typedef MoveOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var scope: Null<String>;
+diff --git a/src/anyparse/query/cli/command/MoveElementsCommand.hx b/src/anyparse/query/cli/command/MoveElementsCommand.hx
+index 273a2cf14..7874d6ab6 100644
+--- a/src/anyparse/query/cli/command/MoveElementsCommand.hx
++++ b/src/anyparse/query/cli/command/MoveElementsCommand.hx
+@@ -6,7 +6,7 @@ import anyparse.query.MoveElements;
+ import haxe.ds.Either;
+ 
+ /** Parsed options of `apq move-elements`. */
+-@:nullSafety(Strict) typedef MoveElementsOpts = {
++typedef MoveElementsOpts = {
+ 	final lang: String;
+ 	final write: Bool;
+ 	final reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/NewCommand.hx b/src/anyparse/query/cli/command/NewCommand.hx
+index 0a062db6b..d440fd92c 100644
+--- a/src/anyparse/query/cli/command/NewCommand.hx
++++ b/src/anyparse/query/cli/command/NewCommand.hx
+@@ -21,7 +21,7 @@ import sys.FileSystem;
+  * / `iface` / `underlying` / `extendsList` / `fields` / bodies), the target `path`, and `write` /
+  * `open` flags. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef NewOpts = {
++typedef NewOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var asClass: Bool;
+diff --git a/src/anyparse/query/cli/command/PatchCommand.hx b/src/anyparse/query/cli/command/PatchCommand.hx
+index 55baf566f..24474c059 100644
+--- a/src/anyparse/query/cli/command/PatchCommand.hx
++++ b/src/anyparse/query/cli/command/PatchCommand.hx
+@@ -11,7 +11,7 @@ import sys.io.File;
+  * `atSpec` / `matchExpr` / `nth` / `kind`), the old/new `sep`, and the `payload` (or `fromFile`).
+  * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef PatchOpts = {
++typedef PatchOpts = {
+ 
+ 	var lang: String;
+ 	var write: Bool;
+diff --git a/src/anyparse/query/cli/command/ReconCommand.hx b/src/anyparse/query/cli/command/ReconCommand.hx
+index f92eff63a..029054198 100644
+--- a/src/anyparse/query/cli/command/ReconCommand.hx
++++ b/src/anyparse/query/cli/command/ReconCommand.hx
+@@ -51,7 +51,7 @@ typedef ReconWalkResult = { var wired: Bool; var records: Array<ReconRecord>; va
+  * analysis-mode flags (`predictStrip` / `regressionProbe` / `predictRelax` / `permissiveConstruct` /
+  * writer-equals). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef ReconOpts = {
++typedef ReconOpts = {
+ 	var lang: String;
+ 	var topN: Int;
+ 	var probePath: Null<String>;
+diff --git a/src/anyparse/query/cli/command/RefsCommand.hx b/src/anyparse/query/cli/command/RefsCommand.hx
+index 0cb64263b..a0d7aa1b8 100644
+--- a/src/anyparse/query/cli/command/RefsCommand.hx
++++ b/src/anyparse/query/cli/command/RefsCommand.hx
+@@ -16,7 +16,7 @@ import anyparse.query.format.Text;
+  * `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller
+  * returns immediately.
+  */
+-@:nullSafety(Strict) typedef RefsOpts = {
++typedef RefsOpts = {
+ 	var lang: String;
+ 	var json: Bool;
+ 	var wantDecls: Bool;
+@@ -47,7 +47,7 @@ import anyparse.query.format.Text;
+  * parses any file holding ANY of them, so a name's candidate set can be WIDER
+  * here. That only ever improves the suggestion in a nudge; no hit set moves.
+  */
+-@:nullSafety(Strict) typedef RefsBatch = {
++typedef RefsBatch = {
+ 	var name: String;
+ 	var entries: Array<{ file: String, source: String, hits: Array<RefHit> }>;
+ 	var memberAccesses: Int;
+diff --git a/src/anyparse/query/cli/command/ReplaceNodeCommand.hx b/src/anyparse/query/cli/command/ReplaceNodeCommand.hx
+index 40734e001..4ddb2896e 100644
+--- a/src/anyparse/query/cli/command/ReplaceNodeCommand.hx
++++ b/src/anyparse/query/cli/command/ReplaceNodeCommand.hx
+@@ -8,7 +8,7 @@ import anyparse.query.ReplaceNode;
+  * `atSpec` / `matchExpr` / `nth` / `kind`), `withDoc`, and the replacement source (`newSource` or
+  * `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef ReplaceNodeOpts = {
++typedef ReplaceNodeOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/ResolveDefineCommand.hx b/src/anyparse/query/cli/command/ResolveDefineCommand.hx
+index 60c2e3e74..96c371070 100644
+--- a/src/anyparse/query/cli/command/ResolveDefineCommand.hx
++++ b/src/anyparse/query/cli/command/ResolveDefineCommand.hx
+@@ -11,7 +11,7 @@ import anyparse.runtime.Span.Position;
+  * polarity, the queried `define` and `inputSpecs`. `errExit` non-null means arg parsing hit a
+  * terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef ResolveDefineOpts = {
++typedef ResolveDefineOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var list: Bool;
+diff --git a/src/anyparse/query/cli/command/SearchCommand.hx b/src/anyparse/query/cli/command/SearchCommand.hx
+index d53916e2c..8beeca95c 100644
+--- a/src/anyparse/query/cli/command/SearchCommand.hx
++++ b/src/anyparse/query/cli/command/SearchCommand.hx
+@@ -12,7 +12,7 @@ using Lambda;
+  * Parsed options for `apq search` — `lang`, `json`, the `kind` filter, `explain`, `flat`, `limit`, the structural
+  * `pattern`, and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef SearchOpts = {
++typedef SearchOpts = {
+ 	var lang: String;
+ 	var json: Bool;
+ 	var kind: Null<String>;
+diff --git a/src/anyparse/query/cli/command/SetCommentCommand.hx b/src/anyparse/query/cli/command/SetCommentCommand.hx
+index 0b16f7ecc..1ec90b792 100644
+--- a/src/anyparse/query/cli/command/SetCommentCommand.hx
++++ b/src/anyparse/query/cli/command/SetCommentCommand.hx
+@@ -7,7 +7,7 @@ import anyparse.runtime.Span;
+  * Parsed options for `apq set-comment` — `lang`, `write` / `reformat`, the target `file`, the `pos` address, and the comment
+  * body (`commentText` or `fromFile`). `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef SetCommentOpts = {
++typedef SetCommentOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/SetDocCommand.hx b/src/anyparse/query/cli/command/SetDocCommand.hx
+index 42c972c2f..61a0793f1 100644
+--- a/src/anyparse/query/cli/command/SetDocCommand.hx
++++ b/src/anyparse/query/cli/command/SetDocCommand.hx
+@@ -9,7 +9,7 @@ import anyparse.runtime.Span;
+  * (`pos` / `selectExpr` / `matchExpr` / `nth`), and the doc body (`docText` or `fromFile`).
+  * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef SetDocOpts = {
++typedef SetDocOpts = {
+ 	var lang: String;
+ 	var write: Bool;
+ 	var reformat: Bool;
+diff --git a/src/anyparse/query/cli/command/StripCommand.hx b/src/anyparse/query/cli/command/StripCommand.hx
+index 3472a8214..901c8cc05 100644
+--- a/src/anyparse/query/cli/command/StripCommand.hx
++++ b/src/anyparse/query/cli/command/StripCommand.hx
+@@ -11,7 +11,7 @@ using Lambda;
+ import sys.FileSystem;
+ #end
+ 
+-@:nullSafety(Strict) typedef StripOpts = {
++typedef StripOpts = {
+ 	var lang: String;
+ 	var showSource: Bool;
+ 	var dryRun: Bool;
+diff --git a/src/anyparse/query/cli/command/UsesCommand.hx b/src/anyparse/query/cli/command/UsesCommand.hx
+index 74ad094d8..3854ac6ce 100644
+--- a/src/anyparse/query/cli/command/UsesCommand.hx
++++ b/src/anyparse/query/cli/command/UsesCommand.hx
+@@ -13,7 +13,7 @@ using Lambda;
+  * Parsed options for `apq uses` — `lang`, the `wantDoc` / `wantSource` output toggles, `flat`, `limit`, the type
+  * `name`, and `inputSpecs`. `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+-@:nullSafety(Strict) typedef UsesOpts = {
++typedef UsesOpts = {
+ 	var lang: String;
+ 	var wantDoc: Bool;
+ 	var wantSource: Bool;
+diff --git a/test/probes/cli/kit.json b/test/probes/cli/kit.json
+index 517f72fc4..a398f0edc 100644
+--- a/test/probes/cli/kit.json
++++ b/test/probes/cli/kit.json
+@@ -5316,7 +5316,7 @@
+ 			"stdin": "{\"a\": [1, 2]}",
+ 			"expect": {
+ 				"exit": 0,
+-				"out": "d5206d6893288cb1",
++				"out": "10a37bc864afd1d2",
+ 				"err": "5be03f19e731dae1",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+@@ -5335,7 +5335,7 @@
+ 			"stdin": "{\"a\": [1, 2]}",
+ 			"expect": {
+ 				"exit": 0,
+-				"out": "d5206d6893288cb1",
++				"out": "10a37bc864afd1d2",
+ 				"err": "5be03f19e731dae1",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+diff --git a/test/testkit/arms/anyparse.check.haxe.nullsafety.json b/test/testkit/arms/anyparse.check.haxe.nullsafety.json
+index 7fc8f8b6d..5f9def2f9 100644
+--- a/test/testkit/arms/anyparse.check.haxe.nullsafety.json
++++ b/test/testkit/arms/anyparse.check.haxe.nullsafety.json
+@@ -18,6 +18,30 @@
+ 			"find": "!within(decl.fullSpan, unchecked)",
+ 			"replace": "true",
+ 			"note": "a type compiled only under the macro context is asked for strictness again"
++		},
++		{
++			"name": "M-INERTNS-EVERY-TYPE-KIND",
++			"type": "anyparse.check.haxe.nullsafety.InertNullSafetyMeta",
++			"method": "inertEntries",
++			"find": "CODE_FREE_TYPE_KINDS.contains(decl.kind)",
++			"replace": "true",
++			"note": "the entry of a class or an abstract, which the compiler checks under, is reported as inert and deleted"
++		},
++		{
++			"name": "M-INERTNS-ANY-ENTRY",
++			"type": "anyparse.check.haxe.nullsafety.InertNullSafetyMeta",
++			"method": "inertEntries",
++			"find": "AddMeta.isEntryNamed(entry, metaName) ? entry.span : null",
++			"replace": "entry.span",
++			"note": "every other metadata entry and modifier in front of an interface, an enum or a typedef is reported too"
++		},
++		{
++			"name": "M-INERTNS-BARE-ENTRY-CUT",
++			"type": "anyparse.check.haxe.nullsafety.InertNullSafetyMeta",
++			"method": "fix",
++			"find": "ElementSpan.metaRemovalSpan(source, found.span)",
++			"replace": "found.span",
++			"note": "the bare entry is cut, so an empty line or a doubled space stays where it stood"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 1d4b5fbd2..c5eeeba5b 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -18358,6 +18358,14 @@
+ 			"replace": "own.text.indexOf('function new(') >= 0",
+ 			"note": "whether the fields declare a constructor is guessed from their text, so a string spelling `function new(` leaves the class with none"
+ 		},
++		{
++			"name": "M-NEWFILE-INTERFACE-NULL-SAFETY",
++			"type": "anyparse.query.NewFile",
++			"method": "annotationsOf",
++			"find": "if (kind != CLASS_KIND) return [];",
++			"replace": "if (kind != CLASS_KIND && kind != INTERFACE_KIND) return [];",
++			"note": "a new interface is written with a null-safety entry the compiler checks nothing under"
++		},
+ 		{
+ 			"name": "M-WILDCARD-IGNORES-NAME",
+ 			"type": "anyparse.query.CasePatterns",
+diff --git a/test/testkit/builtin-census.json b/test/testkit/builtin-census.json
+index ad40cea23..c2ef04689 100644
+--- a/test/testkit/builtin-census.json
++++ b/test/testkit/builtin-census.json
+@@ -8,7 +8,7 @@
+ 	"avoid-any",
+ 	"avoid-dynamic",
+ 	"avoid-haxe-json",
+-    "avoid-reflection",
++	"avoid-reflection",
+ 	"c-precedence-trap",
+ 	"callback-out-param",
+ 	"case-pattern-separator",
+@@ -74,6 +74,7 @@
+ 	"import-outside-guard",
+ 	"impossible-cast",
+ 	"impossible-is-check",
++	"inert-null-safety-meta",
+ 	"inline-constant",
+ 	"invert-negated-if-else",
+ 	"join-array-pushes",
+diff --git a/test/unit/check/haxe/nullsafety/InertNullSafetyMetaCheckTest.hx b/test/unit/check/haxe/nullsafety/InertNullSafetyMetaCheckTest.hx
+new file mode 100644
+index 000000000..8fbd6d53d
+--- /dev/null
++++ b/test/unit/check/haxe/nullsafety/InertNullSafetyMetaCheckTest.hx
+@@ -0,0 +1,148 @@
++package unit.check.haxe.nullsafety;
++
++import anyparse.check.Check.DefaultOff;
++import anyparse.check.Check.RiskyFix;
++import anyparse.check.Severity;
++import anyparse.check.haxe.nullsafety.InertNullSafetyMeta;
++import anyparse.check.haxe.oracle.CompilerOracle;
++import anyparse.query.OracleProvider.OracleOutcome;
++import unit.cli.CliFixture;
++
++/**
++ * The `inert-null-safety-meta` check: a `@:nullSafety` entry on an interface, an enum or a typedef is flagged `Info`
++ * whatever its argument, and the fix deletes the entry alone. A class and every abstract keep theirs. Default-off, and
++ * its fix is safe: nothing the compiler reads changes.
++ */
++@:nullSafety(Strict) final class InertNullSafetyMetaCheckTest extends Test {
++
++	public function testEntryOnCodeFreeTypeFlagged(): Void {
++		for (decl => word in [
++			'interface T {}' => 'interface',
++			'enum T { A; }' => 'enum',
++			'typedef T = Int;' => 'typedef'
++		]) for (entry in [
++			'@:nullSafety',
++			'@:nullSafety(Loose)',
++			'@:nullSafety(Strict)',
++			'@:nullSafety(StrictThreaded)',
++			'@:nullSafety(Off)'
++		]) {
++			final vs: Array<Violation> = violations('$entry private $decl');
++			Assert.equals(1, vs.length, '$entry $decl');
++			if (vs.length != 1) continue;
++			Assert.equals('inert-null-safety-meta', vs[0].rule);
++			Assert.equals(Severity.Info, vs[0].severity);
++			Assert.equals('@:nullSafety on $word T checks nothing: no $word declaration holds code', vs[0].message);
++		}
++	}
++
++	/** A class, an abstract and an `enum abstract` hold code the compiler checks, so their entry works. */
++	@:pin('control')
++	@:killer('M-INERTNS-EVERY-TYPE-KIND')
++	public function testClassAndAbstractsNotFlagged(): Void {
++		for (decl in [
++			'class A {}',
++			'final class A {}',
++			'abstract class A {}',
++			'abstract A(Int) {}',
++			'enum abstract A(Int) { final B = 1; }',
++			'@:enum abstract A(Int) { var B = 1; }'
++		]) Assert.equals(0, violations('@:nullSafety(Strict) $decl').length, decl);
++	}
++
++	/** Another entry and a modifier of the same declaration are not the null-safety entry. */
++	@:pin('control')
++	@:killer('M-INERTNS-ANY-ENTRY')
++	public function testOtherEntriesNotFlagged(): Void {
++		Assert.equals(0, violations('@:keep @:using(p.Tools) private interface I {}').length);
++		Assert.equals(1, violations('@:keep @:nullSafety(Strict) @:using(p.Tools) private interface I {}').length);
++	}
++
++	/** The entry of a member, and the entry of the class after an inert type, are not the type's. */
++	public function testOnlyTheEntryOfTheTypeFlagged(): Void {
++		Assert.equals(0, violations('interface I {\n\t@:nullSafety(Off) function f():Void;\n}').length);
++		Assert.equals(0, violations('interface I {}\n@:nullSafety(Strict) class A {}').length);
++	}
++
++	/** A type inside a region carries its own entry; an entry only one branch writes is left alone, its region would stay empty. */
++	public function testConditionalRegions(): Void {
++		Assert.equals(1, violations('#if js\n@:nullSafety(Strict) interface I {}\n#end').length);
++		Assert.equals(0, violations('#if js @:nullSafety(Strict) #end interface I {}').length);
++	}
++
++	/** The doc, the other metadata and the modifiers stay as they are written, and no blank line or space is left behind. */
++	@:pin('control')
++	@:killer('M-INERTNS-BARE-ENTRY-CUT')
++	public function testFixDeletesTheEntryAlone(): Void {
++		Assert.equals('/** d */\ninterface I {}', fixed('/** d */\n@:nullSafety(Strict)\ninterface I {}'));
++		Assert.equals('/** d */\nprivate typedef T = Int;', fixed('/** d */\n@:nullSafety(Strict) private typedef T = Int;'));
++		Assert.equals('@:keep @:using(p.Tools) enum E { A; }', fixed('@:keep @:nullSafety @:using(p.Tools) enum E { A; }'));
++		Assert.equals('@:keep\ninterface I {}', fixed('@:keep @:nullSafety(Strict)\ninterface I {}'));
++		Assert.equals('// why\ninterface I {}', fixed('@:nullSafety(Off) // why\ninterface I {}'));
++	}
++
++	public function testFixLeavesTheNextTypeAlone(): Void {
++		Assert.equals(
++			'interface I {}\n\n@:nullSafety(Strict) class A {}',
++			fixed('@:nullSafety(Strict) interface I {}\n\n@:nullSafety(Strict) class A {}')
++		);
++	}
++
++	public function testRegisteredDefaultOffAndSafe(): Void {
++		final check: InertNullSafetyMeta = new InertNullSafetyMeta();
++		Assert.isTrue(Std.isOfType(check, DefaultOff));
++		Assert.isFalse(Std.isOfType(check, RiskyFix));
++		CheckFixture.assertRegistered('inert-null-safety-meta');
++	}
++
++	/**
++	 * The compiler's side of the rule: a strict interface, enum and typedef refuse nothing, in themselves or in the unsafe
++	 * class that uses them, while a strict `enum abstract` is refused for a value the unmarked one compiles.
++	 */
++	@:pin('guard')
++	public function testTheCompilerChecksNothingUnderTheEntry(): Void {
++		#if (sys || nodejs)
++		final unsafe: String = 'class K implements I {\n\tpublic var s:String = null;\n\n\tpublic function new() {}\n\n'
++			+ '\tpublic function f(?a:String):Int {\n\t\tfinal t:T = {s: null};\n\t\tfinal e:E = A(null);\n\t\t'
++			+ 'return e == null ? t.s.length : a.length;\n\t}\n}\n';
++		final inert: Array<String> = [
++			'interface I {\n\tvar s:String;\n\tfunction f(?a:String):Int;\n}\n',
++			'enum E { A(s:String); }\n',
++			'typedef T = { s:String };\n'
++		];
++		final unmarked: OracleOutcome = compiled('${inert.join('')}$unsafe');
++		if (unmarked.match(Unavailable(_))) {
++			Assert.pass('haxe unavailable — skipped');
++			return;
++		}
++		Assert.same(Confirmed, unmarked, 'unmarked');
++		Assert.same(Confirmed, compiled('${inert.map(decl -> '@:nullSafety(Strict) $decl').join('')}$unsafe'), 'marked');
++		final constants: String = 'enum abstract K(Int) { final A = 1 + null; }\n';
++		Assert.same(Confirmed, compiled(constants), 'unmarked enum abstract');
++		Assert.isTrue(compiled('@:nullSafety(Strict) $constants').match(Rejected(_)), 'marked enum abstract');
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	private function violations(src: String): Array<Violation> {
++		return CheckFixture.violations(new InertNullSafetyMeta(), src);
++	}
++
++	private function fixed(src: String): String {
++		return CheckFixture.fixedSource(new InertNullSafetyMeta(), src);
++	}
++
++	#if (sys || nodejs)
++	/** The compiler's answer over `source` as the module `K`. */
++	private static function compiled(source: String): OracleOutcome {
++		final dir: String = CliFixture.writeDir(
++			'inertnullsafety', [{ name: 'K.hx', source: source }, { name: 'check.hxml', source: '-cp .\nK\n' }]
++		);
++		final outcome: OracleOutcome = CompilerOracle.typecheck('check.hxml', dir);
++		CliFixture.removeDir(dir);
++		return outcome;
++	}
++	#end
++
++}
+diff --git a/test/unit/check/haxe/nullsafety/NullSafetyStrictCheckTest.hx b/test/unit/check/haxe/nullsafety/NullSafetyStrictCheckTest.hx
+index bab727e34..7a0cd9d89 100644
+--- a/test/unit/check/haxe/nullsafety/NullSafetyStrictCheckTest.hx
++++ b/test/unit/check/haxe/nullsafety/NullSafetyStrictCheckTest.hx
+@@ -34,6 +34,11 @@ class NullSafetyStrictCheckTest extends Test {
+ 		Assert.equals(1, violations('@:nullSafety(Strict) class A {\n\t@:nullSafety(Off) function f():Void {}\n}').length);
+ 	}
+ 
++	/** Another entry and an expression that merely name `Off` switch nothing off. */
++	public function testOffOutsideTheEntryNotFlagged(): Void {
++		Assert.equals(0, violations('@:nullSafety(Strict) class A {\n\t@:mode(Off) function f():Int return Off.code;\n}').length);
++	}
++
+ 	public function testStrictExternAndOtherKindsNotFlagged(): Void {
+ 		Assert.equals(0, violations('@:nullSafety(Strict) class A {}').length);
+ 		Assert.equals(0, violations('@:nullSafety(StrictThreaded) class A {}').length);
+diff --git a/test/unit/query/AddMetaSliceTest.hx b/test/unit/query/AddMetaSliceTest.hx
+index 22948e753..a8237dad3 100644
+--- a/test/unit/query/AddMetaSliceTest.hx
++++ b/test/unit/query/AddMetaSliceTest.hx
+@@ -6,6 +6,7 @@ import sys.io.File;
+ #end
+ import anyparse.query.AddMeta;
+ import anyparse.query.Cli;
++import anyparse.query.QueryNode;
+ import anyparse.query.ReplaceNode.ReplaceTarget;
+ import unit.cli.CliFixture;
+ 
+@@ -154,6 +155,19 @@ class AddMetaSliceTest extends Test {
+ 		assertMeta('typedef T = {var a:Int;}\n', BySelector('TypedefDecl:T'), '@:keep', '@:keep\ntypedef T = {var a:Int;}\n');
+ 	}
+ 
++	/** An entry is a metadata node of that name: with arguments or without, not another entry and not a string spelling it. */
++	public function testIsEntryNamedAnswersMetadataNodesOnly(): Void {
++		final named: Array<QueryNode> = [];
++		function collect(node: QueryNode): Void {
++			if (node.name == '@:keep') named.push(node);
++			for (child in node.children) collect(child);
++		}
++		collect(plugin().parseFile('@:keep class C {\n\t@:keep(a) var s:String = \'@:keep\';\n}'));
++		Assert.same(['Meta', 'MetaCall', 'Literal'], named.map(node -> node.kind));
++		Assert.same([true, true, false], named.map(node -> AddMeta.isEntryNamed(node, '@:keep')));
++		Assert.isFalse(AddMeta.isEntryNamed(named[0], '@:using'));
++	}
++
+ 	/** `Ok` with the exact canonical result. */
+ 	private function assertMeta(source: String, target: ReplaceTarget, meta: String, expected: String): Void {
+ 		switch AddMeta.addMeta(source, target, meta, false, plugin()) {
+diff --git a/test/unit/query/NewFileSliceTest.hx b/test/unit/query/NewFileSliceTest.hx
+index ae79dc597..f19c5f6ed 100644
+--- a/test/unit/query/NewFileSliceTest.hx
++++ b/test/unit/query/NewFileSliceTest.hx
+@@ -233,6 +233,21 @@ class NewFileSliceTest extends Test {
+ 		);
+ 	}
+ 
++	/** Only a class carries the null-safety entry: on an interface, an enum or a typedef the compiler checks nothing under it. */
++	@:pin('control')
++	@:killer('M-NEWFILE-INTERFACE-NULL-SAFETY')
++	public function testNullSafetyEntryOnClassOnly(): Void {
++		for (kind in ['class', 'interface', 'enum', 'typedef']) {
++			final text: String = okText(create({
++				className: 'X',
++				pkg: 'p',
++				kind: kind,
++				fields: []
++			}));
++			Assert.equals(kind == 'class', text.contains('@:nullSafety(Strict)'), text);
++		}
++	}
++
+ 	/** `--kind enum` emits an enum carrying the given constructors. */
+ 	public function testEnumKind(): Void {
+ 		final text: String = okText(create({
+-- 
+2.43.0
+
