@@ -3,14 +3,15 @@ package dev;
 import devkit.Command;
 
 /**
- * The one answer to "how long may a gate branch go without starting a row before it is cut": each row's limit is a few
- * times the slowest honest run of the row on a loaded pool, never at or below it (the pool's own history of a row, `wf pool_status`,
- * is the reading), since a row's own commands print nothing until they end (the base row
- * is a base checkout's build and whole suite, `BaseSuite`, and the suite and corpus rows may wait for it; the infra4 row may
- * wait for the base-lint row, `BaseLint`, before its own lints, one lint at most `GateLint.LINT_TIMEOUT_MS` each, and its own
- * leases' waits are invisible to its watch, so its limit is that of the whole branch run), and a
- * branch's limit is the longest of its rows'. The suite row is also watched shard by shard (`Shard.IDLE_MS`), and the
- * arms row rewrites the progress file as each track ends, so its limit bounds the gap between tracks, not the run.
+ * The one answer to "how long may a gate branch stay silent before it is cut": silence is no change of the branch's progress file, which
+ * names each row as it starts, each test of a suite a row runs (the suite, the base's, the one the reach recording runs), each look of a
+ * row that waits for a base branch (`BranchSign`), and each track of the arms row as it ends. A limit so bounds a step that says nothing,
+ * never the length of a run: a build, a lint, the corpus sweeps. Each row's limit is a few times the slowest honest run of such a step
+ * on a loaded pool, never at or below it (the pool's own history of a row, `wf pool_status`, is the reading); a lint is one step, at most
+ * `GateLint.LINT_TIMEOUT_MS`, and the infra4 row's own leases' waits are invisible to its watch, so its limit is that of the whole
+ * branch run. A branch's limit is the longest of its rows'. A suite is
+ * also watched shard by shard (`Shard.IDLE_MS`), so one that hangs ends
+ * there, sooner, with its test named.
  */
 @:nullSafety(Strict) final class BranchWatch {
 
@@ -42,7 +43,7 @@ import devkit.Command;
 		SliceGate.AUTO_ROW => 60
 	];
 
-	/** How long the branch running `rows` may go without starting a row before it is cut, in milliseconds. */
+	/** How long the branch running `rows` may leave its progress file unchanged before it is cut, in milliseconds. */
 	public static function idleOf(rows: Array<String>): Int {
 		final declared: Int = Std.parseInt(Sys.getEnv(IDLE_VAR) ?? '') ?? 0;
 		if (declared > 0) return declared;

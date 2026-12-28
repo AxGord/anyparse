@@ -17,6 +17,7 @@ import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Lease.LeaseMode;
 import devkit.LeaseHistory;
+import devkit.Summary.Outcome;
 import devkit.Summary.Step;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -857,7 +858,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 				);
 				Assert.equals(0, SliceGate.main(argv), 'the branch returns its row in the report');
 				final step: Null<Step> = Branches.reportOf(report, 'r')?.steps[0];
-				final outcome: devkit.Summary.Outcome = step?.outcome ?? NotRun('missing branch verdict');
+				final outcome: Outcome = step?.outcome ?? NotRun('missing branch verdict');
 				Assert.isTrue(status == 0 ? outcome.match(Passed) : outcome.match(Failed(_)), '$outcome on exit $status');
 				Assert.same([
 					'total: 2 mutant(s)',
@@ -898,6 +899,30 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		final listing: Array<String> = ['unit.ScoreTest#testScore :: control :: auto:pkg.Score.value,M-SCORE,,M-SCORE'];
 		Assert.same(['M-SCORE'], GateArms.killersOf(listing, [{ module: 'unit.ScoreTest', members: ['testScore'] }]));
 		Assert.same(['unit.ScoreTest.testScore'], dev.MutationArm.autoPins(listing.join('\n'))['auto:pkg.Score.value']);
+	}
+
+	/**
+	 * A green whole suite whose base left no reading is no pass: its row carries the reason the base left. The tests the suite
+	 * started stand in the branch's progress file, so its length is no silence.
+	 */
+	@:pin('control')
+	@:killer('M-GATE-SUITE-UNREAD-BASE-PASSES', 'M-GATE-BRANCH-HAS-NO-SIGN', 'M-GATE-SUITE-SHOWS-NO-SIGN')
+	public function testAGreenSuiteWithoutABaseReadingIsNoPass(): Void {
+		final why: String = 'the branch base made no progress for 2400 s';
+		suiteRow('apq.json', why, (steps, logs) -> {
+			Assert.same([NotRun('green, no base to compare with: $why')], steps.map(step -> step.outcome));
+			Assert.equals('suite: unit.Fake.testA', File.getContent('$logs/rows/suite.json.progress'));
+		});
+	}
+
+	/** A suite of the classes a change reaches has no counts to compare: it passes whatever became of the base. */
+	@:pin('control')
+	@:killer('M-GATE-IMPACT-SUITE-ASKS-BASE')
+	public function testAnImpactSuitePassesWithoutABaseReading(): Void {
+		suiteRow('notes.txt', 'the base suite did not build', (steps, logs) -> {
+			Assert.stringContains('impact', File.getContent('$logs/suite-scope.txt'));
+			Assert.same([Passed], steps.map(step -> step.outcome));
+		});
 	}
 
 	/**
@@ -1044,6 +1069,30 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	/** The line of `ran`'s table that holds the frozen row. */
 	private static function frozenRow(ran: GateRan): String {
 		return ran.table.split('\n').filter(line -> line.startsWith('frozen '))[0] ?? 'no frozen row in ${ran.table}';
+	}
+
+	/**
+	 * The suite row of a branch over a tree that changed `touched` and two test classes, its suite green and its base unread for `why`:
+	 * `check` is handed the steps the branch reported and its logs.
+	 */
+	private static function suiteRow(touched: String, why: String, check: (steps: Array<Step>, logs: String) -> Void): Void {
+		TempDir.with(dir -> CliFixture.withEnvironment([FORK_VAR => null], () -> {
+			final tree: String = scratchTree(dir, BASE_REGISTRY, GRAPH_HXQ, touched);
+			final logs: String = '$tree-logs';
+			FileSystem.createDirectory('$logs/rows');
+			for (name in ['unit/cli/ApqDxTier5CliTest', 'unit/grammar/haxe/HxFormatterCorpusTest']) {
+				final file: String = Path.join([tree, 'test', '$name.hx']);
+				FileSystem.createDirectory(Path.directory(file));
+				File.saveContent(file, 'package ${Path.directory(name).replace('/', '.')};\n\nclass ${Path.withoutDirectory(name)} {}\n');
+			}
+			File.saveContent(
+				Path.join([tree, 'bin/test.js']),
+				'const p=process.env.APQ_TEST_PROGRESS;if(p)require("fs").writeFileSync(p,"unit.Fake.testA");${BatteryTest.GREEN_RUNNER}'
+			);
+			File.saveContent(Path.join([logs, BaseSuite.UNREAD]), why);
+			Assert.equals(0, SliceGate.main([tree, '--rows', 'suite', '--logs', logs, '--run', 'r', '--threads', '1']));
+			check(Branches.reportOf('$logs/rows/suite.json', 'r')?.steps ?? [], logs);
+		}));
 	}
 
 }

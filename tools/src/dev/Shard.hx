@@ -88,6 +88,9 @@ typedef ShardJob = {
 	/** How long a shard may be silent before it is cut; `Shard.IDLE_MS` when absent. */
 	var ?idleMs: Int;
 
+	/** What the run shows its own watch by: every test a shard starts is passed on to it. */
+	var ?sign: BranchSign;
+
 	/**
 	 * The registered classes to run, or every one when absent. A subset skips the cross-checks that compare a run with the
 	 * whole suite and never refreshes the class weights the next whole run deals by.
@@ -748,7 +751,8 @@ typedef Summarised = {
 					.env('APQ_TEST_PROGRESS', progressFile(work, s))
 					.timeout(SHARD_TIMEOUT_MS)
 					.watched(idleLimit(job), progressFile(work, s))
-			)
+			),
+			job.sign?.follow(own.map(s -> progressFile(work, s)))
 		);
 	}
 

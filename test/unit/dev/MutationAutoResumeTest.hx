@@ -235,6 +235,7 @@ import unit.cli.CliFixture;
 				final taken: ResumeOptions = MutationResume.takeOptions();
 				Assert.equals(store, taken.store);
 				Assert.equals(progress, taken.progress);
+				Assert.isNull(MutationResume.signOf({ store: null, progress: null }), 'a run no gate watches shows nothing');
 				Assert.isNull(Sys.getEnv(variable));
 				Assert.isNull(Sys.getEnv(MutationResume.STORE_VAR));
 				final other: String = dir.file('unrelated-check');

@@ -67,7 +67,7 @@ typedef AutoTrack = {
 }
 
 /** One `--auto` run: the repository, the two commits, the work directory and what the run was asked. */
-private typedef AutoJob = {
+typedef AutoJob = {
 	final repo: String;
 	final range: String;
 	final base: String;
@@ -277,6 +277,14 @@ private typedef AutoJob = {
 		return missing;
 	}
 
+	/**
+	 * The reach map of the job's range, recorded unless it is kept; the
+	 * suite of a recording moves the progress file the job's gate watches.
+	 */
+	public static function reachMap(job: AutoJob): Null<String> {
+		return MutationReach.recorded(job.repo, job.tip, job.base, null, MutationResume.signOf(job.resumeOptions));
+	}
+
 	/** The plan of the job's range, its reach map, then the run. */
 	private static function planned(job: AutoJob, started: Float): Int {
 		final listing: Result = cmd('node ${job.bins.test} --list-pins').at(job.repo).run();
@@ -305,7 +313,7 @@ private typedef AutoJob = {
 		final reaching: Float = Sys.time();
 		final reach: Map<String, MemberReach> = [];
 		if (plan.mutants.length > 0) {
-			final map: Null<String> = MutationReach.recorded(job.repo, job.tip, job.base, null);
+			final map: Null<String> = reachMap(job);
 			if (map == null) return refuse('no reach map of ${job.tip} against ${job.base}');
 			job.phases.push({ name: 'reach', seconds: Sys.time() - reaching, threads: MutationReach.shards() });
 			for (member => reached in MutationReach.readMap(map)) reach[member] = reached;

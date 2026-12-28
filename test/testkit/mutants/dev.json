@@ -90,6 +90,22 @@
 			"site": "Lt:0",
 			"hash": "c634c04398bef5613f1c25b5748785cd",
 			"reason": "at the bound the token read is past the end, null and never a colon, so both comparisons answer alike"
+		},
+		{
+			"type": "dev.BaseBranch",
+			"member": "overWhy",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "5ec586b49bbc01ddc4974113ca8145bd",
+			"reason": "a clock reading equal to the bound: the two forms differ for one look a second apart, and end the same wait with the same reason"
+		},
+		{
+			"type": "dev.BaseBranch",
+			"member": "overWhy",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "20e15cb63bc31d2461d2d323762ac2ec",
+			"reason": "a clock reading equal to the bound: the two forms differ for one look a second apart, and end the same wait with the same reason"
 		}
 	]
 }

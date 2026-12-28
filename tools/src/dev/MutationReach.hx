@@ -97,9 +97,10 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 	 * Record the reach of `commit`'s changed members against `base` (its first parent when null) into `out` (a file under
 	 * `.claude/backups/reach/` named by the commit's tree when null), the suite dealt over `shards()` processes. 0 once a
 	 * complete record is written, whatever the suite's tests said (a red one is named in the `reach:` line, its transcript in
-	 * `logOf`); 1 when a shard was cut before its report (the record is written but incomplete); 2 on a refusal.
+	 * `logOf`); 1 when a shard was cut before its report (the record is written but incomplete); 2 on a refusal. `sign` is shown
+	 * each test the suite starts.
 	 */
-	public static function run(repo: String, commit: String, base: Null<String>, out: Null<String>, keep: Bool): Int {
+	public static function run(repo: String, commit: String, base: Null<String>, out: Null<String>, keep: Bool, ?sign: BranchSign): Int {
 		final resolved: Result = cmd('git -C $repo rev-parse --verify $commit^{commit}').run();
 		if (!resolved.ok) return refuse('no commit $commit');
 		final tip: String = resolved.out.trim();
@@ -111,7 +112,7 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 		final workroot: String = dirs.claimAfterSweep(MutationArm.WORK_PREFIX, repo);
 		final tree: String = Path.join([workroot, 'tree']);
 		final status: Int = try
-			recordIn(repo, workroot, tree, tip, content, from, out ?? defaultOut(repo, content))
+			recordIn(repo, workroot, tip, content, from, out ?? defaultOut(repo, content), sign)
 		catch (exception: Exception)
 			refuse(exception.message);
 		if (!keep) {
@@ -242,14 +243,14 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 	 * there when its header names the same tree and base, else one recorded now; null when the recording was refused. The
 	 * key is the whole tree, not the commit, since an amend that leaves every file as it was changes nothing a test can read.
 	 */
-	public static function recorded(repo: String, tip: String, base: String, out: Null<String>): Null<String> {
+	public static function recorded(repo: String, tip: String, base: String, out: Null<String>, ?sign: BranchSign): Null<String> {
 		final content: Null<String> = treeOf(repo, tip);
 		if (content == null) return null;
 		final file: String = out ?? defaultOut(repo, content);
 		final header: String = '${headerOf(content, base)}\n';
 		final kept: Null<String> = FileSystem.exists(file) ? File.getContent(file) : null;
 		if (kept != null && kept.startsWith(header)) return kept;
-		switch run(repo, tip, base, file, false) {
+		switch run(repo, tip, base, file, false, sign) {
 			case 0:
 			case 1:
 				Sys.stderr().writeString('dev mutation-arm: the reach run of $tip did not end cleanly; its map says what it left out\n');
@@ -437,8 +438,9 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 
 	/** Plan, build and run the suite once in a worktree of `tip` under `workroot`, then write the record to `out`. */
 	private static function recordIn(
-		repo: String, workroot: String, tree: String, tip: String, content: String, base: String, out: String
+		repo: String, workroot: String, tip: String, content: String, base: String, out: String, sign: Null<BranchSign>
 	): Int {
+		final tree: String = Path.join([workroot, 'tree']);
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $tip').run();
 		if (!added.ok) return refuse('worktree of $tip failed: ${MutationSlot.oneLine(added.err + added.failure)}');
 		final files: Array<String> = cmd('git -C $tree diff --name-only $base $tip').run().out.split('\n').filter(f -> f.endsWith('.hx'));
@@ -459,7 +461,7 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 		final switched: Int = plan.targets.length;
 		// what an earlier run left beside the map says nothing about this one
 		for (stale in [logOf(out), timesOf(out)]) if (FileSystem.exists(stale)) FileSystem.deleteFile(stale);
-		final suite: ReachSuite = switched == 0 ? unrun('no method to switch') : suiteOf(repo, tree, base, dir, reachDir, out);
+		final suite: ReachSuite = switched == 0 ? unrun('no method to switch') : suiteOf(repo, tree, base, dir, reachDir, out, sign);
 		final rows: Array<String> = [
 			for (file in FileSystem.readDirectory(reachDir)) for (line in File.getContent(Path.join([reachDir, file])).split('\n')) line
 		];
@@ -518,7 +520,9 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 	 * against it, their rows in `reachDir` and what each class took in `timesOf(out)`; a red run leaves its transcript in
 	 * `logOf(out)`. Throws when the build fails.
 	 */
-	private static function suiteOf(repo: String, tree: String, base: String, dir: String, reachDir: String, out: String): ReachSuite {
+	private static function suiteOf(
+		repo: String, tree: String, base: String, dir: String, reachDir: String, out: String, sign: Null<BranchSign>
+	): ReachSuite {
 		// asked before the build writes its switches into the tree, where they would read as part of the change
 		final only: Null<Array<String>> = classesOf(SuiteImpact.ofTree(tree, base));
 		if (MutationSchemaBuild.buildIn(dir, tree) != 'ready') throw new Exception('the composed build failed: see $dir');
@@ -542,6 +546,7 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 		var red: Array<String> = [];
 		final job: ShardJob = reachJob(tree, reachDir, count, only, transcript, names -> red = names, whole -> finished = whole);
 		job.timings = timesOf(out);
+		job.sign = sign;
 		FileSystem.createDirectory(Path.directory(out));
 		final status: Int = Shard.run(job);
 		final log: String = logOf(out);

@@ -1,6 +1,7 @@
 package unit.devkit;
 
 import devkit.Cmd.cmd;
+import devkit.Command;
 import devkit.Pool;
 import devkit.Result;
 
@@ -78,6 +79,17 @@ using Lambda;
 	public function testRefusals(): Void {
 		Assert.raises(Pool.of.bind(0));
 		Assert.raises(() -> Pool.of(2).run([cmd('a').pipe(cmd('b'))]), null, 'a pipeline runs one stage at a time, alone');
+	}
+
+	/** A caller that asks for it is called back while the commands run, and gets the same results in the same order. */
+	@:pin('control')
+	@:killer('M-POOL-NEVER-TICKS')
+	public function testATickIsCalledWhileTheCommandsRun(): Void {
+		var ticks: Int = 0;
+		final slow: String -> Command = text -> Command.of([_node, '-e', 'setTimeout(() => console.log(process.argv[1]), 1200)', text]);
+		final results: Array<Result> = Pool.of(2).run([slow('a'), slow('b')], () -> ticks++);
+		Assert.same(['a', 'b'], results.map(result -> result.out.trim()));
+		Assert.isTrue(ticks > 1, '$ticks');
 	}
 
 }

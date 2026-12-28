@@ -1202,7 +1202,7 @@
 		{
 			"name": "M-BASESUITE-IMPACT-READS-BASE",
 			"type": "dev.BaseSuite",
-			"method": "deltaNote",
+			"method": "delta",
 			"find": "|| only != null",
 			"replace": "|| false",
 			"note": "an impact gate builds and runs a whole base suite for a delta it never prints"
@@ -1210,7 +1210,7 @@
 		{
 			"name": "M-BASESUITE-RED-GATE-READS-BASE",
 			"type": "dev.BaseSuite",
-			"method": "deltaNote",
+			"method": "delta",
 			"find": "status != 0 ||",
 			"replace": "false ||",
 			"note": "a red gate suite still pays for a base suite"
@@ -1218,7 +1218,7 @@
 		{
 			"name": "M-BASESUITE-DELTA-DROPPED",
 			"type": "dev.BaseSuite",
-			"method": "deltaNote",
+			"method": "delta",
 			"find": "' (${GateTree.signed(sum.tests - base.tests)} / ${GateTree.signed(sum.assertions - base.assertions)})'",
 			"replace": "''",
 			"note": "a whole-suite gate with a readable base prints no counts beside the base's"
@@ -3301,18 +3301,18 @@
 		{
 			"name": "M-BASE-BRANCH-BUDGET-COUNTS-LEASE-WAIT",
 			"type": "dev.BaseBranch",
-			"method": "await",
-			"find": "if (!granted && FileSystem.exists(gate.branchProgress(row))) {",
-			"replace": "if (!granted) {",
+			"method": "overWhy",
+			"find": "return now < ceiling ? null",
+			"replace": "return now < ceiling - limit ? null",
 			"note": "the row's limit runs from its ask, so a branch queued for its pool lease past the limit is cut before it ran"
 		},
 		{
 			"name": "M-BASE-BRANCH-BUDGET-IGNORES-GRANT",
 			"type": "dev.BaseBranch",
-			"method": "await",
-			"find": "deadline = Math.min(ceiling, Timer.stamp() + limit);",
-			"replace": "deadline = ceiling;",
-			"note": "a granted branch has the whole ceiling instead of the row's own limit, so work over the limit is waited for"
+			"method": "overWhy",
+			"find": "silence >= limit",
+			"replace": "now >= ceiling",
+			"note": "a granted branch has the whole ceiling instead of the row's own limit of silence, so one that stands is waited for"
 		},
 		{
 			"name": "M-BASE-BRANCH-CEILING-LOOSE",
@@ -6831,8 +6831,8 @@
 			"name": "M-AUTO-VERDICT-NO-PROGRESS",
 			"type": "dev.MutationSlot",
 			"method": "writeVerdict",
-			"find": "'mutation-auto: $name $verdict'",
-			"replace": "'mutation-auto'",
+			"find": "at('$name $verdict')",
+			"replace": "at('')",
 			"note": "Each completed track must identify the verdict that advanced the watchdog."
 		},
 		{
@@ -9339,6 +9339,134 @@
 			"find": "ReleaseRuns.CANCELLED && at > 0) return Replaced(runs[at - 1].url)",
 			"replace": "ReleaseRuns.CANCELLED) return Replaced(run.url)",
 			"note": "a run stopped at its time limit, with no newer one, passes in silence"
+		},
+		{
+			"name": "M-BASE-BRANCH-BUDGET-MEASURES-LENGTH",
+			"type": "dev.BaseBranch",
+			"method": "overWhy",
+			"find": "silence >= limit",
+			"replace": "silence >= limit || now >= ceiling",
+			"note": "a base branch that keeps moving is given up on once it has taken longer than the ceiling of a queued one"
+		},
+		{
+			"name": "M-BASE-BRANCH-CUT-LEAVES-NO-WHY",
+			"type": "dev.BaseBranch",
+			"method": "await",
+			"find": "unread(gate, cause);",
+			"replace": "{}",
+			"note": "a row that gave a silent base branch up tells the next row nothing, which waits for the same branch again"
+		},
+		{
+			"name": "M-BASE-BRANCH-DEAD-WAITED-FOR",
+			"type": "dev.BaseBranch",
+			"method": "overWhy",
+			"find": "running(gate)",
+			"replace": "true",
+			"note": "a base branch whose process was killed is waited for until its silence reaches the limit"
+		},
+		{
+			"name": "M-BASE-BRANCH-LEAVES-NO-PID",
+			"type": "dev.BaseBranch",
+			"method": "settle",
+			"find": "File.saveContent(pidFile(gate), '${js.Node.process.pid}');",
+			"replace": "",
+			"note": "the base branch leaves no pid, so nothing tells a killed one from one that is busy"
+		},
+		{
+			"name": "M-BASE-BRANCH-WAITER-SILENT",
+			"type": "dev.BaseBranch",
+			"method": "await",
+			"find": "gate.options.sign?.at('waits for the branch $row');",
+			"replace": "",
+			"note": "a row waiting for a base branch that moves is cut by its own branch as silent"
+		},
+		{
+			"name": "M-GATE-SUITE-UNREAD-BASE-PASSES",
+			"type": "dev.SliceGate",
+			"method": "suiteOutcome",
+			"find": "case NotGot(why): NotRun(GateTree.clip('green, no base to compare with: $why'));",
+			"replace": "case NotGot(_): Passed;",
+			"note": "a whole suite whose base left no reading passes though nothing was compared"
+		},
+		{
+			"name": "M-GATE-BRANCH-HAS-NO-SIGN",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "_gate.options.sign = new BranchSign(branchProgress(rows), name);",
+			"replace": "",
+			"note": "no row of a branch can show that its long command moves"
+		},
+		{
+			"name": "M-GATE-SUITE-SHOWS-NO-SIGN",
+			"type": "dev.SliceGate",
+			"method": "suiteOutcome",
+			"find": "sign: _gate.options.sign,",
+			"replace": "",
+			"note": "the gate's own suite is cut once it takes longer than its row's limit"
+		},
+		{
+			"name": "M-BASESUITE-SHOWS-NO-SIGN",
+			"type": "dev.BaseSuite",
+			"method": "measure",
+			"find": "names -> failing = names, gate.options.sign",
+			"replace": "names -> failing = names",
+			"note": "the base branch is cut once its suite takes longer than the limit, though every shard moves"
+		},
+		{
+			"name": "M-SHARD-SIGN-IGNORED",
+			"type": "dev.Shard",
+			"method": "started",
+			"find": "job.sign?.follow(own.map(s -> progressFile(work, s)))",
+			"replace": "null",
+			"note": "the tests the shards start are not passed on to the watch of the run"
+		},
+		{
+			"name": "M-BRANCH-SIGN-REPEATS-OLD-NEWS",
+			"type": "dev.BranchSign",
+			"method": "follow",
+			"find": "seen = changed;",
+			"replace": "",
+			"note": "a followed file that no longer moves still counts as a sign of life, so a stalled command is never cut"
+		},
+		{
+			"name": "M-BRANCH-SIGN-DROPS-THE-ROW",
+			"type": "dev.BranchSign",
+			"method": "at",
+			"find": "'$_row: $step'",
+			"replace": "step",
+			"note": "a cut branch names the step it stood at and not the row"
+		},
+		{
+			"name": "M-REACH-SUITE-SHOWS-NO-SIGN",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "job.sign = sign;",
+			"replace": "",
+			"note": "the suite of a reach recording moves nothing its gate watches before the first verdict"
+		},
+		{
+			"name": "M-RESUME-SIGN-DROPPED",
+			"type": "dev.MutationResume",
+			"method": "signOf",
+			"find": "progress == null ? null : new BranchSign(progress, SliceGate.AUTO_ROW)",
+			"replace": "null",
+			"note": "an automatic mutation run a gate watches shows nothing before its first verdict"
+		},
+		{
+			"name": "M-BASE-BRANCH-CUT-HIDES-ITS-WHY",
+			"type": "dev.BaseBranch",
+			"method": "await",
+			"find": "if (unreadWhy(gate) == null) unread(gate, cause);",
+			"replace": "unread(gate, cause);",
+			"note": "the reason a base branch left itself is lost under the cut that ended it"
+		},
+		{
+			"name": "M-GATE-IMPACT-SUITE-ASKS-BASE",
+			"type": "dev.SliceGate",
+			"method": "suiteOutcome",
+			"find": "BaseSuite.delta(_gate, _mode, sum, status, only)",
+			"replace": "BaseSuite.delta(_gate, _mode, sum, status, null)",
+			"note": "an impact suite asks for the counts of the whole base suite and gets no pass when the base left none"
 		}
 	]
 }

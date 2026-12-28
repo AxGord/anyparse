@@ -1,5 +1,6 @@
 package dev;
 
+import anyparse.proc.ProcessLiveness;
 import anyparse.proc.Sleep;
 import devkit.Cmd.cmd;
 import devkit.Summary.Outcome;
@@ -8,6 +9,8 @@ import haxe.Timer;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
+
+using StringTools;
 
 /** A reading of the base, or why a gate has none. */
 enum BaseGot<T> {
@@ -29,7 +32,7 @@ enum BaseGot<T> {
 	private static inline final MS_PER_SECOND: Float = 1000;
 	private static inline final POLL_MS: Int = 1000;
 
-	/** How many of a row's limits the whole wait for its branch may take, the time queued for a lease included. */
+	/** How many of a row's limits a branch may stay queued for its lease before its rows give it up. */
 	private static inline final CEILING_FACTOR: Float = 2;
 
 	/** The gate row of the branch; it is no line of the gate's table. */
@@ -59,18 +62,20 @@ enum BaseGot<T> {
 		return cachePath(_cacheVar, _cacheName);
 	}
 
+	/** Where the branch leaves the pid of its process as its row starts: a killed one leaves nothing else to tell its end by. */
+	public inline function pidFile(gate: GateTree): String {
+		return gate.log('$pendingFile.pid');
+	}
+
 	/** Whether this run's branch is still to leave its reading: a reading is awaited then, never measured a second time beside it. */
 	public function pending(gate: GateTree): Bool {
 		final marker: String = gate.log(pendingFile);
 		return FileSystem.exists(marker) && File.getContent(marker) == gate.options.run;
 	}
 
-	/** Lift what an earlier run left — its announcement and its why — before this run decides whether it needs the branch. */
+	/** Lift what an earlier run left — its announcement, its process and its why — before this run decides whether it needs the branch. */
 	public function reset(gate: GateTree): Void {
-		for (name in [unreadFile, pendingFile]) {
-			final file: String = gate.log(name);
-			if (FileSystem.exists(file)) FileSystem.deleteFile(file);
-		}
+		for (file in [gate.log(unreadFile), gate.log(pendingFile), pidFile(gate)]) if (FileSystem.exists(file)) FileSystem.deleteFile(file);
 	}
 
 	/** Announce this run's branch: from now on a row asking for the reading waits for it. */
@@ -85,6 +90,7 @@ enum BaseGot<T> {
 	 * and only then the announcement lifted, so a row waiting on it never sees the marker gone before the outcome is written.
 	 */
 	public function settle(gate: GateTree, measure: () -> Null<String>): Outcome {
+		File.saveContent(pidFile(gate), '${js.Node.process.pid}');
 		final why: Null<String> = try {
 			measure();
 		} catch (exception: Exception) {
@@ -99,7 +105,7 @@ enum BaseGot<T> {
 	/**
 	 * The reading for a row: `kept()` when it stands, else why this run found none, else — while the branch is announced — what
 	 * it leaves once it lifts the announcement, else a measurement of the row's own (`measure`, as `settle` runs it); `missing`
-	 * is the why of a branch that ended and left neither.
+	 * is the why of a branch that ended and left neither. A branch that was cut, killed or never started has the why `await` leaves.
 	 */
 	public function read<T>(gate: GateTree, kept: () -> Null<T>, measure: () -> Null<String>, missing: String): BaseGot<T> {
 		final held: Null<T> = kept();
@@ -153,22 +159,50 @@ enum BaseGot<T> {
 	}
 
 	/**
-	 * Wait while the branch is announced: while it queues for its pool lease the row's budget does not run, and from the moment
-	 * it rewrites its progress file (`announce` removed the last run's) the branch has the row's own limit; the whole wait is
-	 * capped at `CEILING_FACTOR` limits so a dead pool still ends it.
+	 * Wait while the branch is announced and not over (`overWhy`), each look a sign of life of the waiting row; a branch that is over
+	 * without having settled gets its why written here, so the next row that asks is told at once.
 	 */
 	private function await(gate: GateTree): Void {
 		final limit: Float = BranchWatch.idleOf([row]) / MS_PER_SECOND;
 		final ceiling: Float = Timer.stamp() + limit * CEILING_FACTOR;
-		var deadline: Float = ceiling;
-		var granted: Bool = false;
-		while (pending(gate) && Timer.stamp() < deadline) {
-			if (!granted && FileSystem.exists(gate.branchProgress(row))) {
-				granted = true;
-				deadline = Math.min(ceiling, Timer.stamp() + limit);
+		while (pending(gate)) {
+			final cause: Null<String> = overWhy(gate, limit, ceiling);
+			if (cause != null) {
+				// a branch that left its own why before it ended knows better
+				if (unreadWhy(gate) == null) unread(gate, cause);
+				return;
 			}
+			gate.options.sign?.at('waits for the branch $row');
 			Sleep.pause(POLL_MS);
 		}
+	}
+
+	/**
+	 * Why nothing more is to come from the announced branch, or null while it may still settle: it stayed queued past `ceiling`, it
+	 * wrote nothing to its progress file for `limit` seconds, the silence its own watch cuts it for, or its process is gone. The
+	 * file is there from its row's start on (`announce` removed the last run's), so a wait for its lease is no silence.
+	 */
+	private function overWhy(gate: GateTree, limit: Float, ceiling: Float): Null<String> {
+		final progress: String = gate.branchProgress(row);
+		final now: Float = Timer.stamp();
+		if (!FileSystem.exists(progress))
+			return now < ceiling ? null : 'the branch $row got no threads for ${Math.round(limit * CEILING_FACTOR)} s';
+		final silence: Float = (Date.now().getTime() - FileSystem.stat(progress).mtime.getTime()) / MS_PER_SECOND;
+		final stood: String = ' — last started: ${File.getContent(progress).trim()}';
+		return if (silence >= limit)
+			'the branch $row made no progress for ${Math.round(limit)} s$stood'
+		else if (running(gate))
+			null
+		else
+			'the process of the branch $row ended without a result$stood';
+	}
+
+	/** Whether the branch's process still runs; one that has not left its pid yet does. */
+	private function running(gate: GateTree): Bool {
+		final file: String = pidFile(gate);
+		if (!FileSystem.exists(file)) return true;
+		final pid: Null<Int> = Std.parseInt(File.getContent(file));
+		return pid == null || ProcessLiveness.alive(pid);
 	}
 
 	/**

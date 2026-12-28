@@ -3,6 +3,7 @@ package unit.dev;
 import dev.MutationAuto;
 import dev.MutationReach;
 import dev.ShardPlan;
+import dev.SliceGate;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -109,6 +110,31 @@ using StringTools;
 		});
 	}
 
+	/** The recording's suite is one long step before the first verdict: each test it starts moves the progress file of the row. */
+	@:pin('control')
+	@:killer('M-REACH-SUITE-SHOWS-NO-SIGN', 'M-RESUME-SIGN-DROPPED')
+	public function testTheSuiteOfAReachRunMovesTheRowsProgress(): Void {
+		withRepo((repo, base, out) -> {
+			change(repo, 'src/p/Probe.hx', module('Probe', 2));
+			final progress: String = '$out.progress';
+			Assert.notNull(MutationAuto.reachMap({
+				repo: repo,
+				range: '$base..HEAD',
+				base: base,
+				tip: 'HEAD',
+				workroot: repo,
+				bins: { apq: '', test: '' },
+				jobs: '1',
+				keep: false,
+				slotExecutable: null,
+				resumeOptions: { store: null, progress: progress },
+				phases: []
+			}));
+			Assert.isTrue(FileSystem.exists(progress));
+			Assert.equals('${SliceGate.AUTO_ROW}: p.ProbeFixtureTest', File.getContent(progress));
+		});
+	}
+
 	/** Run `body` over a repository with one reached member, its base commit and a map path, the run's variables put back after. */
 	private static function withRepo(body: (repo: String, base: String, out: String) -> Void): Void {
 		TempDir.with(dir -> {
@@ -161,6 +187,8 @@ using StringTools;
 				'        }',
 				'        final asked = (Sys.getEnv("APQ_TEST") ?? "").split(",");',
 				'        final runner = new utest.Runner();',
+				'        final progress = Sys.getEnv("APQ_TEST_PROGRESS") ?? "";',
+				'        if (progress != "") sys.io.File.saveContent(progress, "p.ProbeFixtureTest");',
 				'        if (asked.contains("p.ProbeFixtureTest")) runner.addCase(new ProbeFixtureTest());',
 				'        if (asked.contains("p.OtherTest")) runner.addCase(new OtherTest());',
 				'        final recorder = testkit.ReachRecorder.install();',

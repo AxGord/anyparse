@@ -45,6 +45,9 @@ typedef GateOptions = {
 	/** The run a branch reports to: a gate's own, handed to its branches with `--run`. */
 	var run: String;
 
+	/** How the row this process runs shows its branch's watch that it moves (`SliceGate.runBranch`); none outside a branch. */
+	var ?sign: BranchSign;
+
 }
 
 /** What `git diff --name-status -M` names: the changed paths as they are now, and each renamed one's path at the base. */
@@ -145,8 +148,9 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 	}
 
 	/**
-	 * The file that branch rewrites as it makes progress: the name of each row as it starts, and the arms row's track as each
-	 * ends (`MutationSlot.PROGRESS_VAR`). A branch that stops rewriting it is stalled.
+	 * The file that branch rewrites as it makes progress: the name of each row as it starts, each test a suite it runs starts and
+	 * each look of a row that waits for the base (`BranchSign`), and the arms row's track as each ends
+	 * (`MutationSlot.PROGRESS_VAR`). A branch that stops rewriting it is stalled.
 	 */
 	public inline function branchProgress(first: String): String {
 		return '${branchReport(first)}.progress';

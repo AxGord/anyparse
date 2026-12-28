@@ -641,6 +641,14 @@
 			"find": "SHELL, '-c', KEEP_SIGNAL",
 			"replace": "'sh', '-c', KEEP_SIGNAL",
 			"note": "the shell a metered job runs in is looked up in the PATH the job itself was given, so a job with an empty PATH never starts under a meter and answers 127"
+		},
+		{
+			"name": "M-POOL-NEVER-TICKS",
+			"type": "devkit.Pool",
+			"method": "ticked",
+			"find": "batch.running() &&",
+			"replace": "false &&",
+			"note": "the caller of a pool is called back only once its commands have ended"
 		}
 	]
 }

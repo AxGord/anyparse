@@ -140,13 +140,14 @@ enum BaseRead {
 
 	/**
 	 * This gate's counts beside the base's, or empty. The base suite is read only for a gate whose own suite is green, ran every
-	 * class and has a baseline: an impact gate never runs one. A base that cannot be read is a note, not a failure.
+	 * class and has a baseline: an impact gate never runs one. A base that cannot be read answers why, and leaves the row
+	 * without a pass.
 	 */
-	public static function deltaNote(gate: GateTree, mode: LeaseMode, sum: Tally, status: Int, only: Null<Array<String>>): String {
-		if (status != 0 || only != null || gate.baseline == null) return '';
+	public static function delta(gate: GateTree, mode: LeaseMode, sum: Tally, status: Int, only: Null<Array<String>>): BaseGot<String> {
+		if (status != 0 || only != null || gate.baseline == null) return Got('');
 		return switch read(gate, mode) {
-			case Read(base): ' (${GateTree.signed(sum.tests - base.tests)} / ${GateTree.signed(sum.assertions - base.assertions)})';
-			case Unread(why): ' (no base counts: $why)';
+			case Read(base): Got(' (${GateTree.signed(sum.tests - base.tests)} / ${GateTree.signed(sum.assertions - base.assertions)})');
+			case Unread(why): NotGot(why);
 		};
 	}
 
@@ -214,10 +215,10 @@ enum BaseRead {
 
 	/**
 	 * The classes `only` (every one when null) of `checkout`'s suite run in `shards` shards under that checkout's own engine, the
-	 * transcript saved to `log`; `failing` is handed the tests that went red as `Class.method`.
+	 * transcript saved to `log`; `failing` is handed the tests that went red as `Class.method`, and `sign` each test that starts.
 	 */
 	public static function runIn(
-		checkout: String, shards: Int, only: Null<Array<String>>, log: String, ?failing: Array<String> -> Void
+		checkout: String, shards: Int, only: Null<Array<String>>, log: String, ?failing: Array<String> -> Void, ?sign: BranchSign
 	): BaseSuiteRun {
 		final lines: Array<String> = [];
 		var totals: Null<Tally> = null;
@@ -237,6 +238,7 @@ enum BaseRead {
 				warn: line -> lines.push(line),
 				counted: sum -> totals = sum,
 				failing: failing,
+				sign: sign,
 				only: only
 			})
 		);
@@ -316,7 +318,7 @@ enum BaseRead {
 		GateTree.clearSnapshotIn(checkout);
 		var failing: Array<String> = [];
 		final run: BaseSuiteRun = runIn(
-			checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG), names -> failing = names
+			checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG), names -> failing = names, gate.options.sign
 		);
 		final sum: Null<Tally> = run.totals;
 		if (sum == null || sum.tests == 0) return Unread(GateTree.clip('the base suite counted no tests — ${gate.log(SUITE_LOG)}'));

@@ -2,13 +2,19 @@ package unit.dev;
 
 import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JsonFormat;
+import anyparse.proc.PendingRuns;
+import dev.BaseBranch.BaseGot;
 import dev.BaseSuite;
 import dev.BaselineWriter;
+import dev.BranchSign;
+import dev.BranchWatch;
 import dev.GateReuse;
 import dev.GateTree;
 import dev.Shard.Tally;
 import devkit.Cmd.cmd;
+import devkit.Command;
 import devkit.Lease.LeaseMode;
+import devkit.Summary.Outcome;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -119,8 +125,9 @@ using StringTools;
 				failures: 0,
 				errors: 0
 			};
-			Assert.equals('', BaseSuite.deltaNote(gate, Unpooled, sum, 0, ['unit.dev.SomeTest']));
-			Assert.equals('', BaseSuite.deltaNote(gate, Unpooled, sum, 1, null));
+			Assert.same(Got(''), BaseSuite.delta(gate, Unpooled, sum, 0, ['unit.dev.SomeTest']));
+			Assert.same(Got(''), BaseSuite.delta(gate, Unpooled, sum, 1, null));
+			Assert.same(Got(''), BaseSuite.delta(gateOf(dir, 'bare', false), Unpooled, sum, 0, null), 'no baseline to compare with');
 			Assert.isFalse(FileSystem.exists(gate.log(BaseSuite.FILE)));
 			Assert.isFalse(FileSystem.exists(gate.log('suite-base-build.log')));
 		});
@@ -140,7 +147,7 @@ using StringTools;
 				failures: 0,
 				errors: 0
 			};
-			Assert.equals(' (+7 / -10)', BaseSuite.deltaNote(gate, Unpooled, sum, 0, null));
+			Assert.same(Got(' (+7 / -10)'), BaseSuite.delta(gate, Unpooled, sum, 0, null));
 		});
 	}
 
@@ -289,6 +296,46 @@ using StringTools;
 		Assert.isTrue(readOf(BatteryTest.GREEN_RUNNER).startsWith('read '));
 		Assert.stringContains('not green: failing: unit.cli.ApqDxTier5CliTest.testRed', readOf(RED_RUNNER));
 		Assert.stringContains('not green: dev shard exited', readOf('${BatteryTest.GREEN_RUNNER}process.exitCode=a.length?0:1;'));
+	}
+
+	/**
+	 * The base branch runs a whole suite in its one row: while that suite starts tests the watch of the branch lets it run past the
+	 * row's limit, and a suite that stands is cut with the test it stood in.
+	 */
+	@:pin('control')
+	@:killer('M-BASESUITE-SHOWS-NO-SIGN', 'M-SHARD-SIGN-IGNORED')
+	public function testTheWatchOfTheBaseBranchCutsASilentSuiteAndNoMovingOne(): Void {
+		final limitMs: Int = 2000;
+		final cutOf: (step: String) -> String = step -> {
+			var cut: String = '';
+			TempDir.with(dir -> withCache(dir.file('cache'), () -> {
+				CliFixture.withEnvironment([GateTree.FORK_VAR => null, BranchWatch.IDLE_VAR => '$limitMs'], () -> {
+					final gate: GateTree = gateOf(dir, '', true, [
+						'bin/apq-js.hxml' => '--version',
+						'test-js.hxml' => '--version',
+						'bin/apq.js' => '',
+						'bin/test.js' => 'if(process.argv.includes("--list-classes")){${BatteryTest.GREEN_RUNNER}}else{let n=0;const '
+						+ 'at=setInterval(()=>{if(++n===12){clearInterval(at);${BatteryTest.GREEN_RUNNER}}else{$step}},300);}'
+					]);
+					final progress: String = gate.branchProgress(BaseSuite.ROW);
+					FileSystem.createDirectory(Path.directory(progress));
+					gate.options.sign = new BranchSign(progress, BaseSuite.ROW);
+					final done: String = dir.file('done');
+					final waiting: String = 'setInterval(()=>{if(require("fs").existsSync(process.argv[1]))process.exit(0)},50)';
+					final process: Command = BranchWatch.watchBranch(Command.of(['node', '-e', waiting, done]), [BaseSuite.ROW], progress);
+					final batch: PendingRuns = process.background();
+					Assert.same(Passed, BaseSuite.branch(gate, Unpooled));
+					File.saveContent(done, '');
+					cut = process.answer(batch).failure;
+				});
+			}));
+			return cut;
+		};
+		final starts: String = 'require("fs").writeFileSync(process.env.APQ_TEST_PROGRESS,"unit.Fake.test"+n)';
+		Assert.equals('', cutOf(starts));
+		final stuck: String = cutOf('if(n===1)$starts');
+		Assert.stringContains('made no progress for 2 s', stuck);
+		Assert.stringContains('last started: base: unit.Fake.test1', stuck);
 	}
 
 	/**

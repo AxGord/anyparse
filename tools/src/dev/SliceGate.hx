@@ -4,6 +4,7 @@ import anyparse.core.PoolLease;
 import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JsonFormat;
 import dev.ArmRegistry.ArmRegistryError;
+import dev.BaseBranch.BaseGot;
 import dev.GateArms.ArmPlan;
 import dev.GateTree.GateOptions;
 import dev.Shard.Tally;
@@ -266,6 +267,7 @@ typedef GateDemand = {
 	private function runBranch(rows: Array<String>, pooled: Bool): Int {
 		for (name in rows) {
 			if (name != AUTO_ROW) File.saveContent(branchProgress(rows), name);
+			_gate.options.sign = new BranchSign(branchProgress(rows), name);
 			gate(name, rowStep(name));
 			final held: Null<Int> = _gate.options.threads;
 			if (held != null) for (step in _gate.summary.steps()) if (step.name == name) step.threads = held;
@@ -489,6 +491,7 @@ typedef GateDemand = {
 			print: line -> lines.push(line),
 			warn: line -> lines.push(line),
 			counted: sum -> totals = sum,
+			sign: _gate.options.sign,
 			only: split.run
 		});
 		File.saveContent(_gate.log('suite.log'), lines.join('\n') + '\n');
@@ -500,13 +503,20 @@ typedef GateDemand = {
 		// a check reads them too: its gate record hands them to a land of the same tree
 		_readings['tests'] = sum.tests;
 		_readings['assertions'] = sum.assertions;
-		final delta: String = BaseSuite.deltaNote(_gate, _mode, sum, status, only);
+		final delta: BaseGot<String> = BaseSuite.delta(_gate, _mode, sum, status, only);
+		final counts: String = switch delta {
+			case Got(note): note;
+			case NotGot(_): '';
+		};
 		_gate.summary.detail(GateTree.clip(
-			'${sum.tests} tests / ${sum.assertions} assertions / ${sum.failures}F / ${sum.errors}E$delta, $shards shard(s); $mode$kept'
+			'${sum.tests} tests / ${sum.assertions} assertions / ${sum.failures}F / ${sum.errors}E$counts, $shards shard(s); $mode$kept'
 		));
 		if (status == 0) {
 			SuiteReuse.ran(_gate.options.logs, only);
-			return Passed;
+			return switch delta {
+				case Got(_): Passed;
+				case NotGot(why): NotRun(GateTree.clip('green, no base to compare with: $why'));
+			};
 		}
 		_gate.summary.excerpt(GateExcerpt.suite(lines));
 		final verdict: String = lines.find(l -> l.startsWith('suite-shard: FAILED')) ?? 'dev shard exited $status';

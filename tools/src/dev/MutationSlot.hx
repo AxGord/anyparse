@@ -242,7 +242,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		File.saveContent(Path.join([workroot, '$name.verdict']), body);
 		signOfLife(name, verdict);
 		final progress: String = Path.join([workroot, VERDICT_PROGRESS]);
-		if (FileSystem.exists(progress)) File.saveContent(File.getContent(progress), 'mutation-auto: $name $verdict');
+		if (FileSystem.exists(progress)) new BranchSign(File.getContent(progress), SliceGate.AUTO_ROW).at('$name $verdict');
 	}
 
 	/**
@@ -251,7 +251,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	 */
 	public static function signOfLife(name: String, step: String): Void {
 		final progress: String = Sys.getEnv(PROGRESS_VAR) ?? '';
-		if (progress != '') File.saveContent(progress, 'arms: $name $step');
+		if (progress != '') new BranchSign(progress, SliceGate.ARMS_ROW).at('$name $step');
 	}
 
 	/** Track `name`'s verdict and detail; `RUN-FAIL` when it left none. */

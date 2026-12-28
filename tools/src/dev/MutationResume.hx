@@ -188,6 +188,12 @@ typedef ResumeTracks = {
 		return record?.verdict == MutationAuto.KILLED ? (record?.failedFixtures ?? [])[0] : null;
 	}
 
+	/** How a run under `options` shows its gate that a step before the first verdict moves; null when no gate watches it. */
+	public static function signOf(options: Null<ResumeOptions>): Null<BranchSign> {
+		final progress: Null<String> = options?.progress;
+		return progress == null ? null : new BranchSign(progress, SliceGate.AUTO_ROW);
+	}
+
 	private static function reusable(verdict: String): Bool {
 		return verdict == MutationAuto.KILLED || verdict == MutationAuto.SURVIVED || verdict == MutationSlot.HUNG;
 	}
