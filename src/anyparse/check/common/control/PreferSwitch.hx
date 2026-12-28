@@ -52,7 +52,8 @@ import anyparse.query.SymbolIndex;
  * `a`, and the `;` after `b` belonged to the whole chain. The generated source is re-parsed and
  * reformatted by the canonical pipeline; a chain whose pieces resist a clean
  * rebuild, one carrying a comment (whose trivia the rebuild
- * would drop), a guard run whose switch would drop a null narrowing (`SwitchChain` gate 11), or one in a
+ * would drop), a chain or a guard run whose switch
+ * would drop a null narrowing (`SwitchChain` gate 11), or one in a
  * grammar that builds no switch statement is report-only.
  *
  * ## Grammar-agnostic

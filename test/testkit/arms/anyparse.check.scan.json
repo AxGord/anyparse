@@ -2217,8 +2217,8 @@
 			"name": "M-LEAVE-THROW-UNREAD",
 			"type": "anyparse.check.scan.LeaveScan",
 			"method": "seamsOf",
-			"find": ".concat(shape.throwKinds ?? [])",
-			"replace": "",
+			"find": "ShapeVocab.returnStatementKinds(shape).concat(throwKinds)",
+			"replace": "ShapeVocab.returnStatementKinds(shape)",
 			"note": "a throw is no exit, so a guard that throws ends a run"
 		},
 		{
@@ -2241,25 +2241,25 @@
 			"name": "M-GUARD-RUN-NARROWING-DROPPED",
 			"type": "anyparse.check.scan.SwitchChain",
 			"method": "editsOf",
-			"find": "scanned.guardRun && dropsNarrowing(scanned.rungs, tree, seams)",
+			"find": "dropsNarrowing(scanned, tree, leaves, seams)",
 			"replace": "false",
-			"note": "a guard run over a nullable field becomes a switch after which the field is nullable again"
+			"note": "a chain or a guard run over a nullable field becomes a switch in and after which the field is nullable again"
 		},
 		{
 			"name": "M-GUARD-RUN-NARROWING-NULL-UNREAD",
 			"type": "anyparse.check.scan.SwitchChain",
-			"method": "dropsNarrowing",
-			"find": "nullTested || ",
-			"replace": "",
-			"note": "a null guard over a field no body names counts as narrowing nothing"
+			"method": "readsNarrowed",
+			"find": "onNull.foreach(rung -> mayLeave(rung.branch, leaves) || names(rung.branch))",
+			"replace": "false",
+			"note": "code past the chain reading a field a null test narrowed for it counts as reading nothing narrowed"
 		},
 		{
 			"name": "M-GUARD-RUN-NARROWING-BODY-UNREAD",
 			"type": "anyparse.check.scan.SwitchChain",
-			"method": "dropsNarrowing",
-			"find": "nullTested || (name != null && rungs.exists(rung -> MemberKinds.subtreeContainsName(rung.branch, name)))",
-			"replace": "nullTested",
-			"note": "a guard body reading the field its own test narrowed is moved into a case where it is nullable"
+			"method": "readsNarrowed",
+			"find": "!onNull.contains(rung) && names(rung.branch)",
+			"replace": "false",
+			"note": "a branch reading the field its own test narrowed is moved into a case where it is nullable"
 		},
 		{
 			"name": "M-LEAVE-REGION-AS-IF",
@@ -2268,6 +2268,118 @@
 			"find": "seams.ifKinds.contains(statement.kind)",
 			"replace": "true",
 			"note": "a conditional region whose second and third branch leave reads as an if both of whose branches do"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-NULL-BRANCH-READ",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "!onNull.contains(rung) && ",
+			"replace": "",
+			"note": "the branch of the null test, where the field is null, counts as reading it narrowed"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-ELSE-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "nullTaken && elseBranch != null && names(elseBranch)",
+			"replace": "false",
+			"note": "an else-slot reading the field the null test ahead of it narrowed becomes a wildcard arm where it is nullable"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-ELSE-ALWAYS",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "nullTaken && elseBranch != null && ",
+			"replace": "elseBranch != null && ",
+			"note": "an else-slot a null still reaches counts as reading the field narrowed"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-TUPLE-NULL",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "scan.discs.length == 1 && ",
+			"replace": "",
+			"note": "a null test beside other conditions counts as taking every null"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-CLOSING-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "elseBranch == null || !mayLeave(elseBranch, leaves)",
+			"replace": "true",
+			"note": "a chain whose else-slot alone takes a null and leaves counts as narrowing nothing past it"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-CLOSING-FALLS",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": " || !mayLeave(elseBranch, leaves)",
+			"replace": "",
+			"note": "an else-slot falling through with a null counts as narrowing the field past the chain"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-NULL-FALLS",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "mayLeave(rung.branch, leaves) || names(rung.branch)",
+			"replace": "true",
+			"note": "a null branch falling through counts as narrowing the field past the chain"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-FILL-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": " || names(rung.branch)",
+			"replace": "",
+			"note": "a null branch filling the field counts as leaving it nullable past the chain"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-PAST-UNREAD",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "namedFrom(BinderScan.enclosingFunctionSubtree(tree, scan.span.from, seams.shape), scan.span.to, name)",
+			"replace": "true",
+			"note": "a chain narrowing a field no later code reads is refused"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-PAST-FUNCTION",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "readsNarrowed",
+			"find": "BinderScan.enclosingFunctionSubtree(tree, scan.span.from, seams.shape)",
+			"replace": "tree",
+			"note": "a read in a later function counts as code past the chain"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-LOCAL-REFUSED",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "dropsNarrowing",
+			"find": "!locals.survivesCalls(disc) && ",
+			"replace": "",
+			"note": "a local or a parameter, which a switch narrows as the chain does, counts as losing its narrowing"
+		},
+		{
+			"name": "M-SWITCH-NARROWING-NO-EXITS",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "mayLeave",
+			"find": "leaves == null || LeaveScan.mayLeave(branch, leaves)",
+			"replace": "leaves != null && LeaveScan.mayLeave(branch, leaves)",
+			"note": "a grammar naming no exit is read as one where no branch leaves"
+		},
+		{
+			"name": "M-LEAVE-MAY-JUMP-UNREAD",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "mayLeave",
+			"find": "seams.departures, false",
+			"replace": "seams.departures, true",
+			"note": "a jump of the loop around a branch counts as staying in it"
+		},
+		{
+			"name": "M-LEAVE-MAY-VALUE-EXIT-UNREAD",
+			"type": "anyparse.check.scan.LeaveScan",
+			"method": "seamsOf",
+			"find": "hardExitKinds: ShapeVocab.returnKinds(shape).concat(throwKinds)",
+			"replace": "hardExitKinds: exitKinds",
+			"note": "a return written as a value counts as staying in the function"
 		}
 	]
 }

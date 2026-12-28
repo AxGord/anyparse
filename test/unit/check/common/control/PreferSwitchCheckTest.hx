@@ -932,7 +932,7 @@ class PreferSwitchCheckTest extends Test {
 			Assert.equals(1, violations(src).length, body);
 			Assert.equals(expected, fixedSource(src).indexOf('switch') >= 0, body);
 		}
-		final nullFirst: String = 'if (f == null) return 0;\n\t\tif (f == \'x\') return 1;\n\t\tn();';
+		final nullFirst: String = 'if (f == null) return 0;\n\t\tif (f == \'x\') return 1;\n\t\tn(f);';
 		rewritten(false, '', nullFirst);
 		rewritten(true, 'f:Null<String>', nullFirst);
 		rewritten(true, 'f:Null<String>', 'if ((f) == null) return 0;\n\t\tif ((f) == \'x\') return 1;\n\t\tn();');
@@ -942,7 +942,7 @@ class PreferSwitchCheckTest extends Test {
 		rewritten(false, 'y:Int', 'if (f == \'x\' && y == 1) return f.length;\n\t\tif (f == \'y\' && y == 2) return 1;\n\t\tn();');
 		rewritten(true, 'y:Int', 'if (f == null && y == 1) return 0;\n\t\tif (f == \'x\' && y == 2) return 1;\n\t\tn();');
 		rewritten(false, 'f:Null<String>', 'final clear = () -> f = null;\n\t\t$nullFirst');
-		rewritten(true, '', 'if (f == \'x\') return 0;\n\t\tif (f == \'y\') return 1;\n\t\tn();');
+		rewritten(true, '', 'if (f == \'x\') return 0;\n\t\tif (f == \'y\') return 1;\n\t\tn(f);');
 	}
 
 	/** In a grammar `prefer-if-expression-return` cannot read, that rule owns no guard, so the runs stay this rule's. */
@@ -955,6 +955,23 @@ class PreferSwitchCheckTest extends Test {
 		});
 		final src: String = wrap('if (x == 1) return a();\n\t\tif (x == 2) return b();\n\t\tg();');
 		Assert.equals(1, CheckFixture.violationsIn(new PreferSwitch(), entries(src), plugin).length);
+	}
+
+	/** Of a grammar naming no exit nothing is known of a branch leaving, so a null branch code reads the field past keeps the chain. */
+	@:pin('control')
+	@:killer('M-SWITCH-NARROWING-NO-EXITS')
+	public function testAGrammarWithoutExitsKeepsAChainANullTestMayNarrowPast(): Void {
+		final src: String = 'class C {\n\tfinal f:Null<String>;\n\tfunction g():Void {\n\t\tif (f == null) n(); else if (f == \'x\') n();\n'
+			+ '\t\tn(f);\n\t}\n}';
+		final exitless: RefusingConstructsPlugin = new RefusingConstructsPlugin(build -> build, shape -> {
+			shape.returnStatementKind = null;
+			shape.voidReturnKind = null;
+			shape.throwKinds = null;
+			return shape;
+		});
+		Assert.isTrue(fixedSource(src).indexOf('switch') >= 0, 'the null branch falls through');
+		Assert.equals(1, CheckFixture.violationsIn(new PreferSwitch(), entries(src), exitless).length);
+		Assert.equals(src, CheckFixture.fixedSource(new PreferSwitch(), src, exitless));
 	}
 
 	private inline function wrap(body: String): String {

@@ -55,8 +55,8 @@ private typedef Config = { final seams: ChainSeams; final hosts: Array<String>; 
  * for a tuple of discriminants — a switch the grammar builds (`Constructs.matching`)
  * of the discriminants, constants and branch values copied from the source. The result
  * is re-parsed and reformatted by the canonical pipeline. A chain carrying a comment,
- * whose trivia the rebuild would drop, or one in a grammar that builds no switch
- * expression is report-only.
+ * whose trivia the rebuild would drop, one whose switch would drop a null narrowing
+ * (`SwitchChain` gate 11), or one in a grammar that builds no switch expression is report-only.
  *
  * The cross-file constant proof needs a `SymbolIndex`. `lint --fix` hands one in;
  * a direct `fix` call without one falls back to a single-file index, under which a

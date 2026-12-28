@@ -3,6 +3,7 @@ package anyparse.check.scan;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.scan.CaseValueKey.CaseValueSeams;
 import anyparse.check.scan.LeaveScan.LeaveSeams;
+import anyparse.query.BinderScan;
 import anyparse.query.BoolExprShape;
 import anyparse.query.CaseSlotTypes;
 import anyparse.query.CondRegionScan;
@@ -56,7 +57,10 @@ private typedef ChainScan = {
 
 	final discs: Array<Span>;
 	final rungs: Array<ChainRung>;
-	final elseBody: Null<Span>;
+
+	/** The trailing else-slot, which has a coordinate. */
+	final elseBranch: Null<QueryNode>;
+
 	final nullSlots: Array<Int>;
 
 };
@@ -381,9 +385,11 @@ private typedef CasePattern = {
  *
  * 11. **A narrowing the switch would drop.** Null safety narrows a FIELD past `if (f == null) return …;` and inside
  *    `if (f == 'x') …`, but neither after nor inside a `switch (f)`, so code reading the field there stops compiling. A
- *    guard run is report-only when a discriminant is not proved a local or a parameter no nested function writes
- *    (`UnchangedLocal`) and either a lone null test narrows it for the code after the run or a guard's body names it.
- *    Asked of guard runs alone, in `editsOf`.
+ *    chain or a guard run is report-only when a discriminant is not proved a local or a parameter no nested function writes
+ *    (`UnchangedLocal`), which a switch narrows as the chain does, and code names it where the chain narrowed it: in the
+ *    branch of a rung testing it against a constant, in the else-slot behind a lone null test, or later in the function when
+ *    every branch a null takes may leave (`LeaveScan.mayLeave`) or names it, as one filling it does. Whether null safety is on
+ *    there, or the discriminant can hold a null at all, is not asked. Applied in `editsOf`, so the finding still reports.
  *
  * ## Rendering
  *
@@ -530,6 +536,7 @@ private typedef CasePattern = {
 			plugin, file, source, tree, lazyIndexOf(files, plugin, index), OperatorSelection.of(plugin, files)
 		);
 		final comments: Array<{ from: Int, to: Int, isLine: Bool }> = SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
+		final leaves: Null<LeaveSeams> = LeaveScan.seamsOf(plugin);
 		final edits: Array<{ span: Span, text: String }> = [];
 		eachChain(tree, {
 			source: source,
@@ -539,7 +546,7 @@ private typedef CasePattern = {
 			visit: scanned -> {
 				final span: Span = scanned.span;
 				if (!flagged.contains(span.from) || carriesComment(comments, span.from, span.to)) return;
-				if (scanned.guardRun && dropsNarrowing(scanned.rungs, tree, seams)) return;
+				if (dropsNarrowing(scanned, tree, leaves, seams)) return;
 				final made: Null<Built> = built(scanned, source, build, seams);
 				if (made != null) edits.push({ span: span, text: made.text });
 			}
@@ -679,6 +686,11 @@ private typedef CasePattern = {
 		return source.substring(span.from, span.to).trim();
 	}
 
+	/** Whether some path through `branch` may leave the statements around it; a grammar naming no exit cannot tell. */
+	private static inline function mayLeave(branch: QueryNode, leaves: Null<LeaveSeams>): Bool {
+		return leaves == null || LeaveScan.mayLeave(branch, leaves);
+	}
+
 	/**
 	 * Scan the chain at `head` into the pieces a switch is rendered from, or null when any
 	 * gate rejects it (see the type doc). `scope.resolveIndex` is consulted ONLY for a
@@ -688,12 +700,12 @@ private typedef CasePattern = {
 	 */
 	private static function scan(source: String, head: QueryNode, elseless: Bool, seams: ChainSeams, scope: ChainScope): Null<ChainScan> {
 		final rungs: Array<ChainRung> = [];
-		var elseBody: Null<Span> = null;
+		var elseBranch: Null<QueryNode> = null;
 		var cur: QueryNode = head;
 		// `head` is a chain node by construction and `cur` is only ever re-bound to one, so
 		// the loop condition can never turn false on re-entry: every exit is a `break` or a
 		// `return null`.
-		// A fall-out would in any case leave `elseBody` null, which `completeScan` rejects unless gate 7 lets the chain close else-less.
+		// A fall-out would in any case leave `elseBranch` null, which `completeScan` rejects unless gate 7 lets the chain close else-less.
 		while (seams.chainKinds.contains(cur.kind)) {
 			final rung: Null<ChainRung> = rungOf(cur, rungs, source, seams, scope);
 			if (rung == null) return null;
@@ -704,11 +716,11 @@ private typedef CasePattern = {
 				cur = elseChild;
 				continue;
 			}
-			elseBody = elseChild.span;
-			if (elseBody == null) return null;
+			if (elseChild.span == null) return null;
+			elseBranch = elseChild;
 			break;
 		}
-		return elseBody == null && !elseless ? null : completeScan(head, head, rungs, elseBody, false);
+		return elseBranch == null && !elseless ? null : completeScan(head, head, rungs, elseBranch, false);
 	}
 
 	/**
@@ -756,7 +768,7 @@ private typedef CasePattern = {
 	 * the outer guards of a run.
 	 */
 	private static function completeScan(
-		first: QueryNode, last: QueryNode, rungs: Array<ChainRung>, elseBody: Null<Span>, guardRun: Bool
+		first: QueryNode, last: QueryNode, rungs: Array<ChainRung>, elseBranch: Null<QueryNode>, guardRun: Bool
 	): Null<ChainScan> {
 		if (rungs.length < 2 || !distinctValues(rungs)) return null;
 		final from: Span = first.span ?? return null;
@@ -767,7 +779,7 @@ private typedef CasePattern = {
 			guardRun: guardRun,
 			discs: discs,
 			rungs: rungs,
-			elseBody: elseBody,
+			elseBranch: elseBranch,
 			nullSlots: nullSlotsOf(rungs)
 		};
 	}
@@ -1112,7 +1124,7 @@ private typedef CasePattern = {
 				body: copied(rung.body, source, bodyKind, build) ?? return null
 			}
 		];
-		final elseBody: Null<Span> = scan.elseBody;
+		final elseBody: Null<Span> = scan.elseBranch?.span;
 		final otherwise: Null<Built> = elseBody == null ? null : copied(elseBody, source, bodyKind, build) ?? return null;
 		final named: Array<Built> = nullPatterns(scan, build, seams) ?? return null;
 		return build.matching(subject, arms, otherwise, named);
@@ -1178,16 +1190,46 @@ private typedef CasePattern = {
 		]: Array<Built>);
 	}
 
-	/** Gate 11: whether a switch in the place of the guards `rungs` may drop a null narrowing that code of `tree` relies on. */
-	private static function dropsNarrowing(rungs: Array<ChainRung>, tree: QueryNode, seams: ChainSeams): Bool {
-		final nullTested: Bool = rungs.exists(rung -> rung.values.length == 1 && rung.values[0] == CaseValueKey.NULL_KEY);
-		final narrowed: Array<QueryNode> = [ for (written in rungs[0].discs) {
+	/**
+	 * Gate 11: whether a switch in the place of `scan` may drop a null narrowing that code of `tree` reads: one of a discriminant
+	 * not proved a local that keeps it (`UnchangedLocal`). The language narrows a named expression alone, so an unnamed one has none.
+	 */
+	private static function dropsNarrowing(scan: ChainScan, tree: QueryNode, leaves: Null<LeaveSeams>, seams: ChainSeams): Bool {
+		final locals: UnchangedLocal = new UnchangedLocal(tree, seams.shape);
+		for (at => written in scan.rungs[0].discs) {
 			final disc: QueryNode = BoolExprShape.unwrapParens(written, seams.parenKind);
 			final name: Null<String> = disc.name;
-			if (nullTested || (name != null && rungs.exists(rung -> MemberKinds.subtreeContainsName(rung.branch, name)))) disc;
-		} ];
-		final locals: UnchangedLocal = new UnchangedLocal(tree, seams.shape);
-		return !narrowed.foreach(locals.survivesCalls);
+			if (name != null && !locals.survivesCalls(disc) && readsNarrowed(scan, at, name, tree, leaves, seams)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Whether code names the discriminant `name`, at position `at` of `scan`, where the chain narrowed it: in the branch of a rung
+	 * testing it against a constant, in the else-slot behind a lone null test, or past the chain when every branch a null takes
+	 * leaves or fills the discriminant.
+	 */
+	private static function readsNarrowed(
+		scan: ChainScan, at: Int, name: String, tree: QueryNode, leaves: Null<LeaveSeams>, seams: ChainSeams
+	): Bool {
+		final names: QueryNode -> Bool = MemberKinds.subtreeContainsName.bind(_, name);
+		final onNull: Array<ChainRung> = scan.rungs.filter(rung -> rung.values[at] == CaseValueKey.NULL_KEY);
+		if (scan.rungs.exists(rung -> !onNull.contains(rung) && names(rung.branch))) return true;
+		final elseBranch: Null<QueryNode> = scan.elseBranch;
+		// Beside other conditions a null test lets some nulls past, so the else-slot takes one too.
+		final nullTaken: Bool = scan.discs.length == 1 && onNull.length != 0;
+		if (nullTaken && elseBranch != null && names(elseBranch)) return true;
+		if (!nullTaken && (elseBranch == null || !mayLeave(elseBranch, leaves))) return false;
+		return onNull.foreach(rung -> mayLeave(rung.branch, leaves) || names(rung.branch))
+			&& namedFrom(BinderScan.enclosingFunctionSubtree(tree, scan.span.from, seams.shape), scan.span.to, name);
+	}
+
+	/** Whether code of `node` standing at or after the offset `from` names `name`. */
+	private static function namedFrom(node: QueryNode, from: Int, name: String): Bool {
+		final span: Null<Span> = node.span;
+		return span != null && span.from >= from
+			? MemberKinds.subtreeContainsName(node, name)
+			: node.children.exists(namedFrom.bind(_, from, name));
 	}
 
 }
