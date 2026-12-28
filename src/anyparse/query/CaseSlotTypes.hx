@@ -28,8 +28,22 @@ typedef SlotType = {
 	/** True when `source` mentions type parameters of an enclosing enum, so its own arguments bind nothing here. */
 	final argsUnread: Bool;
 
-	/** True when the slot is an optional parameter, which holds null though `source` writes no wrapper. */
-	final optional: Bool;
+	/** Whether the slot is an optional parameter, which holds null though `source` writes no wrapper. */
+	final optional: SlotOption;
+
+}
+
+/** What a constructor's declaration proves of a parameter being optional (`?p`). */
+enum SlotOption {
+
+	/** A call binds it, so it holds null only where its written type does. */
+	Required;
+
+	/** It is optional, so the compiler types it behind the nullable wrapper. */
+	Optional;
+
+	/** It follows an optional one, which leaves open whether it is optional too. */
+	Unproven;
 
 }
 
@@ -92,7 +106,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 			source: source,
 			scope: null,
 			argsUnread: false,
-			optional: false
+			optional: Required
 		};
 	}
 
@@ -221,9 +235,21 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 		};
 	}
 
-	/** Whether `type` says its slot may hold null: written behind the nullable wrapper, or the type of an optional parameter. */
+	/**
+	 * Whether `type` says its slot may hold null: written behind the nullable wrapper, or the type of a parameter not
+	 * proved a required one.
+	 */
 	public function admitsNull(type: SlotType): Bool {
-		return type.optional || unwrapped(type) != type.source;
+		return type.optional != Required || unwrapped(type) != type.source;
+	}
+
+	/**
+	 * Whether a constructor pattern in a slot of `type` passes over a null, as an `==` with that constructor does: the compiler
+	 * tests for null first only behind the nullable wrapper, written or lent by an optional parameter; elsewhere the pattern
+	 * reads the null and throws.
+	 */
+	public function matchesPastNull(type: SlotType): Bool {
+		return type.optional == Optional || unwrapped(type) != type.source;
 	}
 
 	private inline function wrappers(): Array<String> {
@@ -301,7 +327,13 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 			|| CallGraphNames.mentionsTypeName(written, _provider.typeParamNames(enumSource)[info.declFrom] ?? [], _typeSyntax)
 		)
 			return null;
-		final optional: Bool = at >= info.paramSkippableFrom;
+		// the index keeps where the first optional parameter stands and nothing of those after it
+		final optional: SlotOption = if (at < info.paramSkippableFrom)
+			Required
+		else if (at == info.paramSkippableFrom)
+			Optional
+		else
+			Unproven;
 		final names: Array<String> = decl.type.typeParamNames;
 		final position: Int = names.indexOf(written);
 		if (position < 0) {
@@ -395,7 +427,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 			source: arg.type,
 			scope: null,
 			argsUnread: false,
-			optional: arg.optional
+			optional: arg.optional ? Optional : Required
 		};
 	}
 

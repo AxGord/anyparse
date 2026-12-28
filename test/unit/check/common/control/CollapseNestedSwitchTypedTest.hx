@@ -123,6 +123,17 @@ class CollapseNestedSwitchTypedTest extends Test {
 		Assert.equals(0, found(optional(plain, 'Opt', 'case Q: 1;\n\t\t\t\t\tcase A: 2;')).length);
 	}
 
+	/** The index keeps where the first optional parameter stands, so one after it is not proved required and stays uncovered. */
+	@:pin('control')
+	@:killer('M-COLLAPSE-TYPED-LATER-OPTIONAL')
+	public function testParameterAfterAnOptionalOneRefusedInCoverage(): Void {
+		final arms: String = 'case Q: 1;\n\t\t\t\t\tcase A: 2;';
+		final required: String = optional('enum Opt {\n\tSome(n: Int, v: QE);\n\tNone;\n}\n', 'Opt', arms);
+		final later: String = optional('enum Opt {\n\tSome(?n: Int, ?v: QE);\n\tNone;\n}\n', 'Opt', arms);
+		Assert.equals(1, found(required.replace('Some(b)', 'Some(_, b)')).length);
+		Assert.equals(0, found(later.replace('Some(b)', 'Some(_, b)')).length);
+	}
+
 	/** A capture at an optional slot takes the null too, so only coverage refuses it: a catch-all still collapses. */
 	public function testOptionalConstructorParameterStaysACapture(): Void {
 		final generic: String = 'enum Opt<R> {\n\tSome(?v: R);\n\tNone;\n}\n';

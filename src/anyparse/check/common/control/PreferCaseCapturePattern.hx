@@ -52,8 +52,9 @@ private typedef Scan = {
  * a literal, an enum-abstract value or a static inline field whose type overloads no `==`), or a constructor without
  * arguments of the enum the binder's slot holds (`CaseSlotTypes`). The slot's declared type must be the one the constant
  * names — the literal's type or the qualifier of `T.M` — so the binder's `==` is the constant's, and never the real type,
- * whose equality this rule leaves to the guard. An unresolved slot, a binder bound twice or not bound by this arm, a second
- * conjunct, a comment in the label: each refuses.
+ * whose equality this rule leaves to the guard. A constructor needs a slot declared to admit null: in any other a null, which
+ * the guard's `==` passes over, makes the pattern throw. An unresolved slot, a binder bound twice or not bound by this arm, a
+ * second conjunct, a comment in the label: each refuses.
  *
  * It never meets `prefer-case-guard`: that rule takes only arms whose patterns bind nothing and refuses a guarded one,
  * and this one takes only a guarded arm binding the compared name; its output carries no guard to take back.
@@ -186,7 +187,8 @@ private typedef Scan = {
 
 	/**
 	 * Whether the pattern `equality.constant` matches exactly the values of `slot` the guard's `==` accepts: the constant
-	 * names the slot's own type, which is not the real type, and is a proven pattern or an argument-less constructor of it.
+	 * names the slot's own type, which is not the real type, and is a proven pattern, or an argument-less constructor of it in
+	 * a slot whose null the compiler tests for ahead of the constructor (`CaseSlotTypes.matchesPastNull`).
 	 */
 	private static function comparesAsPattern(scan: Scan, slot: SlotType, equality: Equality): Bool {
 		final shape: RefShape = scan.seams.shape;
@@ -197,7 +199,9 @@ private typedef Scan = {
 		final literal: Null<String> = (shape.literalTypeNames ?? [])[constant.kind];
 		if (literal != null) return equality.proven && literal == type;
 		final member: Null<String> = constant.name;
-		return qualifierOf(scan, constant) == type && member != null && (equality.proven || scan.slots.arglessConstructor(slot, member));
+		return member != null
+			&& qualifierOf(scan, constant) == type
+			&& (scan.slots.arglessConstructor(slot, member) ? scan.slots.matchesPastNull(slot) : equality.proven);
 	}
 
 	/** The bare qualifier of `node` when it is a `T.M` reference, else null. */

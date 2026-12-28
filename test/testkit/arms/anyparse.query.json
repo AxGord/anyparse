@@ -15251,9 +15251,33 @@
 			"name": "M-COLLAPSE-TYPED-OPTIONAL-SLOT",
 			"type": "anyparse.query.CaseSlotTypes",
 			"method": "admitsNull",
-			"find": "type.optional || ",
+			"find": "type.optional != Required || ",
 			"replace": "",
 			"note": "an optional constructor parameter counts as covered though no constructor arm matches its null"
+		},
+		{
+			"name": "M-CAPTURE-OPTIONAL-SLOT",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "matchesPastNull",
+			"find": "type.optional == Optional || ",
+			"replace": "",
+			"note": "a constructor stays in the guard of an optional parameter, though the compiler checks that slot for null"
+		},
+		{
+			"name": "M-CAPTURE-LATER-SLOT-OPTIONAL",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "slotOf",
+			"find": "at == info.paramSkippableFrom",
+			"replace": "at >= info.paramSkippableFrom",
+			"note": "a required parameter after an optional one reads as optional, so a constructor moves into a slot where a null makes it throw"
+		},
+		{
+			"name": "M-COLLAPSE-TYPED-LATER-OPTIONAL",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "slotOf",
+			"find": "Unproven;",
+			"replace": "Required;",
+			"note": "an optional parameter after the first counts as covered though no constructor arm matches its null"
 		},
 		{
 			"name": "M-COLLAPSE-TYPED-ENUM-ABSTRACT",
@@ -18530,8 +18554,8 @@
 			"name": "M-COMPILED-SLOT-OPTIONAL",
 			"type": "anyparse.query.CaseSlotTypes",
 			"method": "compiledSlotOf",
-			"find": "optional: arg.optional",
-			"replace": "optional: false",
+			"find": "arg.optional ? Optional : Required",
+			"replace": "Required",
 			"note": "an optional compiled constructor parameter is read as one that never holds null"
 		},
 		{

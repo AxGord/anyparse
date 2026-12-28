@@ -1611,6 +1611,22 @@
 			"note": "a real-typed slot moves its literal into the pattern, where the guard was meant to stay"
 		},
 		{
+			"name": "M-CAPTURE-NULL-SLOT-UNASKED",
+			"type": "anyparse.check.common.control.PreferCaseCapturePattern",
+			"method": "comparesAsPattern",
+			"find": "? scan.slots.matchesPastNull(slot) :",
+			"replace": "? true :",
+			"note": "a constructor moves into a slot whose type admits no null, where a null the guard passed over makes the pattern throw"
+		},
+		{
+			"name": "M-CAPTURE-CONSTRUCTOR-REFUSED",
+			"type": "anyparse.check.common.control.PreferCaseCapturePattern",
+			"method": "comparesAsPattern",
+			"find": "? scan.slots.matchesPastNull(slot) :",
+			"replace": "? false :",
+			"note": "no constructor moves into the pattern, not even in a slot whose null the compiler checks"
+		},
+		{
 			"name": "M-APAT-NO-REWRITE",
 			"type": "anyparse.check.common.control.PreferArrayPattern",
 			"method": "rewrite",

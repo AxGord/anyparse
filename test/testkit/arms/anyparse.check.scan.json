@@ -2042,7 +2042,7 @@
 			"type": "anyparse.check.scan.SwitchChain",
 			"method": "constructorPattern",
 			"find": "slots.subjectType(tested)",
-			"replace": "{ source: scope.resolveIndex()?.values.hostsOfValue(name)[0] ?? '', scope: null, argsUnread: false, optional: false }",
+			"replace": "{ source: scope.resolveIndex()?.values.hostsOfValue(name)[0] ?? '', scope: null, argsUnread: false, optional: anyparse.query.CaseSlotTypes.SlotOption.Required }",
 			"note": "the discriminant is taken to hold whatever enum declares the constructor, with no proof of its type"
 		},
 		{

@@ -155,7 +155,10 @@ A pattern matches by the language's own equality, so the guard must be exactly t
 prove a pattern (a literal, an enum-abstract value or a `static inline` field whose type overloads
 no `==`) or an enum constructor without arguments, and the binder's slot must be declared with the
 very type the constant names (the literal's type, or `T` of `T.M`). Refused: a `Float` slot, a slot
-the index cannot type, a binder bound twice or not bound by this arm, a comment in the label.
+the index cannot type, a binder bound twice or not bound by this arm, a comment in the label, and an
+enum constructor in a slot that is neither `Null<T>` nor the first optional parameter: a null there fails
+the guard's `==` and the switch goes on, while the constructor pattern reads it and throws. (The index
+does not tell whether a parameter after the first optional one is optional too, so it counts as plain.)
 Never meets `prefer-case-guard`, which takes only arms binding nothing and leaves a guarded one.
 
 ```haxe

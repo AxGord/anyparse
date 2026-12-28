@@ -14,7 +14,8 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 	private static inline final TYPES: String = 'enum abstract Kind(Int) {\n\tvar Purchases;\n\tvar Other;\n}\n\n'
 		+ 'enum Color {\n\tRed;\n\tGreen;\n}\n\n'
-		+ 'enum Item {\n\tVIRTUAL(k:Kind);\n\tPAINT(c:Color);\n\tNAMED(s:String);\n\tSIZED(f:Float);\n\tMAYBE(k:Null<Kind>);\n\tLOCAL;\n}\n\n';
+		+ 'enum Item {\n\tVIRTUAL(k:Kind);\n\tPAINT(c:Color);\n\tTINT(c:Null<Color>);\n\tSHADE(?c:Color);\n'
+		+ '\tBLEND(?a:Color, b:Color);\n\tNAMED(s:String);\n\tSIZED(f:Float);\n\tMAYBE(k:Null<Kind>);\n\tLOCAL;\n}\n\n';
 
 	/** The body reads the binder, so the capture stays and the guard goes. */
 	@:pin('control')
@@ -37,10 +38,17 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 		Assert.isTrue(fixed.indexOf('case VIRTUAL(Kind.Other): trace(1);') != -1, fixed);
 	}
 
-	/** An enum's constructor without arguments compares as its pattern matches. */
+	/**
+	 * An enum constructor without arguments moves into a slot admitting null, by its type or as an optional parameter.
+	 */
+	@:pin('control')
+	@:killer('M-CAPTURE-CONSTRUCTOR-REFUSED')
+	@:killer('M-CAPTURE-OPTIONAL-SLOT')
 	public function testAnArglessEnumConstructorMovesIntoThePattern(): Void {
-		final fixed: String = fixed(sw('case PAINT(c) if (c == Color.Red): trace(c);'));
-		Assert.isTrue(fixed.indexOf('case PAINT(c = Color.Red): trace(c);') != -1, fixed);
+		final nullable: String = fixed(sw('case TINT(c) if (c == Color.Red): trace(c);'));
+		Assert.isTrue(nullable.indexOf('case TINT(c = Color.Red): trace(c);') != -1, nullable);
+		final optional: String = fixed(sw('case SHADE(c) if (c == Color.Red): trace(1);'));
+		Assert.isTrue(optional.indexOf('case SHADE(Color.Red): trace(1);') != -1, optional);
 	}
 
 	/** A literal of the slot's own type is a pattern too. */
@@ -71,9 +79,15 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 	@:killer('M-CAPTURE-ARGLESS-ANY')
 	public function testAFieldThatIsNoPatternConstantStays(): Void {
 		final source: String = 'class Slot {\n\tpublic static var DEFAULT: Slot = new Slot();\n\n\tpublic function new() {}\n}\n\n'
-			+ 'enum Held {\n\tHELD(s:Slot);\n}\n\nclass C {\n\tfunction f(h:Held):Void {\n\t\tswitch h {\n'
+			+ 'enum Held {\n\tHELD(s:Null<Slot>);\n}\n\nclass C {\n\tfunction f(h:Held):Void {\n\t\tswitch h {\n'
 			+ '\t\t\tcase HELD(s) if (s == Slot.DEFAULT): trace(s);\n\t\t\tcase _:\n\t\t}\n\t}\n}\n';
 		Assert.equals(0, violations(source).length);
+	}
+
+	/** Another type's field spelled as a constructor of the slot's enum holds whatever that type gave it. */
+	public function testAFieldOfAnotherTypeNamedLikeAConstructorStays(): Void {
+		final palette: String = 'class Palette {\n\tpublic static final Red: Color = Color.Green;\n}\n\n';
+		Assert.equals(0, violations(palette + sw('case TINT(c) if (c == Palette.Red): trace(c);')).length);
 	}
 
 	@:pin('guard')
@@ -165,7 +179,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 		Assert.equals(0, violations(sw('case VIRTUAL(t) | MAYBE(t) if (t == Kind.Purchases): trace(1);')).length);
 	}
 
-	/** A `Null<T>` slot compares as its `T`. */
+	/** A `Null<T>` slot compares as its `T`: a null fails the value's pattern as it fails the guard. */
 	public function testANullableSlotTakesTheConstant(): Void {
 		final fixed: String = fixed(sw('case MAYBE(m) if (m == Kind.Other): trace(1);'));
 		Assert.isTrue(fixed.indexOf('case MAYBE(Kind.Other): trace(1);') != -1, fixed);
@@ -173,6 +187,36 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 	public function testRegisteredInBuiltins(): Void {
 		CheckFixture.assertRegistered('prefer-case-capture-pattern');
+	}
+
+	/** A null in a slot whose type admits none makes a constructor pattern throw where the guard's `==` passes it over. */
+	@:pin('control')
+	@:killer('M-CAPTURE-NULL-SLOT-UNASKED')
+	public function testAConstructorInASlotAdmittingNoNullStays(): Void {
+		Assert.equals(0, violations(sw('case PAINT(c) if (c == Color.Red): trace(c);')).length);
+		Assert.equals(0, violations(sw('case PAINT(c) if (Color.Red == c): trace(1);')).length);
+	}
+
+	/** A required parameter after an optional one is as plain as any: only the optional one's null is tested for. */
+	@:pin('control')
+	@:killer('M-CAPTURE-LATER-SLOT-OPTIONAL')
+	public function testAConstructorInARequiredSlotAfterAnOptionalOneStays(): Void {
+		Assert.equals(0, violations(sw('case BLEND(_, c) if (c == Color.Red): trace(c);')).length);
+		Assert.equals(1, violations(sw('case BLEND(c, _) if (c == Color.Red): trace(c);')).length);
+	}
+
+
+	/** A binder standing for the whole subject is held to the subject's own type: a constructor needs it to admit null. */
+	@:pin('control')
+	@:killer('M-CAPTURE-NULL-SLOT-UNASKED')
+	@:killer('M-CAPTURE-CONSTRUCTOR-REFUSED')
+	public function testAConstructorAsTheWholePatternNeedsANullableSubject(): Void {
+		final arm: String = 'case t if (t == Color.Red): trace(t);';
+		final over: (String) -> String = type ->
+			'${TYPES}class C {\n\tfunction f(c:$type):Void {\n\t\tswitch c {\n\t\t\t$arm\n\t\t\tcase _:\n\t\t}\n\t}\n}\n';
+		Assert.equals(0, violations(over('Color')).length);
+		final fixed: String = fixed(over('Null<Color>'));
+		Assert.isTrue(fixed.indexOf('case t = Color.Red: trace(t);') != -1, fixed);
 	}
 
 	/** `arms` in a switch over an `Item`, the fixture types declared beside it. */
