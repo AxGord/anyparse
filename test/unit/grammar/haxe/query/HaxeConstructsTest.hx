@@ -1253,6 +1253,38 @@ using anyparse.util.Arrays;
 	}
 
 	/**
+	 * The fields of a short structure are restated as declarations by one edit, each ending past its whole type on its own
+	 * terminator, the comments among them kept and no separator left; a structure that states a field otherwise is refused.
+	 */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-DECLARED-FIELD-END')
+	@:killer('M-CONSTRUCTS-DECLARED-CONSTANTS', 'M-CONSTRUCTS-DECLARED-SEPARATORS', 'M-CONSTRUCTS-DECLARED-UNPARSED')
+	public function testTheFieldsOfAShortStructureAreRestatedAsDeclarations(): Void {
+		final build: Constructs = constructs();
+		function declared(source: String, constants: Array<String>): Null<String> {
+			final edit: Null<FixEdit> = build.withDeclaredFields(source, nodeOf(source, 'Anon'), constants);
+			return edit == null ? null : apply(source, edit);
+		}
+		Assert.equals(
+			'typedef A = { final probe: Null<S<R>>; final ?facts: () -> Void; };\n',
+			declared('typedef A = { probe: Null<S<R>>, ?facts: () -> Void };\n', ['probe', 'facts'])
+		);
+		Assert.equals(
+			'typedef B = { final f: Int -> (Void); var n: (Int); }\n', declared('typedef B = { f: Int -> (Void), n: (Int) }\n', ['f'])
+		);
+		Assert.equals(
+			'typedef C = {\n\t/** One. */\n\tfinal a: Int; // first\n\tfinal b: { x: Int }; /* why */\n\tfinal c: Int; // last\n}\n',
+			declared('typedef C = {\n\t/** One. */\n\ta: Int, // first\n\tb: { x: Int } /* why */,\n\tc: Int // last\n}\n', ['a', 'b', 'c'])
+		);
+		Assert.equals('typedef P = {final a:Int;final b:Int;}\n', declared('typedef P = {a:Int,b:Int,}\n', ['a', 'b']));
+		Assert.isNull(declared('typedef D = { var a: Int; }\n', ['a']), 'a field stated as a declaration already');
+		Assert.isNull(declared('typedef M = {\n\ta: Int,\n\tvar b: Int;\n}\n', ['a']), 'a short field beside a declaration');
+		Assert.isNull(declared('typedef X = { > Base, a: Int }\n', ['a']), 'a structure extending another');
+		final short: String = 'typedef E = { a: Int }\n';
+		Assert.isNull(refusing().withDeclaredFields(short, nodeOf(short, 'Anon'), ['a']), 'a grammar that declares no field');
+	}
+
+	/**
 	 * A switch runs the body of the first arm one of whose patterns matches: a lone subject stands in parentheses and a tuple
 	 * bare, and with nothing left to run the wildcard is empty.
 	 */

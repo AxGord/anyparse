@@ -872,6 +872,34 @@ using Lambda;
 			? null : ListLayout.appendedFrom(source, structure, written, base, probe, fields.length);
 	}
 
+	/**
+	 * Each field is copied as the source wrote it; the words around it are read off a declared field the writer spelled. A node
+	 * that is no structure of short fields gives a text that does not parse back.
+	 */
+	public function withDeclaredFields(source: String, structure: QueryNode, constants: Array<String>): Null<FixEdit> {
+		final fields: Array<QueryNode> = structure.children.filter(child -> !MemberKinds.META_KINDS.contains(child.kind));
+		final start: Span = fields[0]?.span ?? return null;
+		final separators: Array<Span> = structure.tokenSpans();
+		final open: Span = separators.shift() ?? return null;
+		final close: Span = separators.pop() ?? return null;
+		final constant: String = keywordOf(Constant) ?? return null;
+		final variable: String = keywordOf(Variable) ?? return null;
+		final terminator: String = fieldTerminator() ?? return null;
+		final text: StringBuf = new StringBuf();
+		var at: Int = start.from;
+		for (field in fields) {
+			final span: Span = field.span ?? return null;
+			final stated: String = codeOf(source, span);
+			final keyword: String = constants.contains(field.name ?? '') ? constant : variable;
+			text.add(without(source, new Span(at, span.from), separators) + keyword + GAP + stated + terminator);
+			at = span.from + stated.length;
+		}
+		text.add(without(source, new Span(at, close.from), separators));
+		final edit: FixEdit = { span: new Span(start.from, close.from), text: text.toString() };
+		final whole: String = source.substring(open.from, start.from) + edit.text + source.substring(close.from, close.to);
+		return _parseBack.whole(whole, TypeExpr) == null ? null : edit;
+	}
+
 	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit> {
 		if (!HaxeParseBackKinds.STRUCTURE_LITERAL.contains(literal.kind) || fields.length == 0) return null;
 		// The fields written twice over: the probe then shows the separator the grammar writes between two.
@@ -1087,6 +1115,17 @@ using Lambda;
 		return first == null || last == null ? null : text.substring(first.from, last.to);
 	}
 
+	/**
+	 * The token that ends a structure field stated as a declaration, read off one the writer spelled; null when it ends on none.
+	 */
+	private function fieldTerminator(): Null<String> {
+		final type: HxTypeT = HaxeNodes.typeOf(PROBE_NAME) ?? return null;
+		final field: HxAnonMemberT = HaxeDeclarationNodes.asDeclaration(HaxeDeclarationNodes.structureMember(PROBE_NAME, type, false));
+		final decl: HxDeclT = HaxeDeclarationNodes.aliasDecl(PROBE_NAME, [], [HaxeDeclarationNodes.bare(field)], false) ?? return null;
+		final written: String = fieldsOf(HaxeModuleTriviaWriter.writeHxDeclNode(decl)) ?? return null;
+		return _parseBack.closing(written, StructureField);
+	}
+
 	/** The case of `patterns` holding `part`: a value when `valued`, else a statement or a run of them, none when it is null. */
 	private function caseArm(patterns: Array<Built>, part: Null<Built>, valued: Bool, closing: Bool): Null<CaseArm> {
 		final matched: Array<HxExprT> = expressions(patterns) ?? return null;
@@ -1116,6 +1155,15 @@ using Lambda;
 		return [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(value))];
 	}
 
+	/**
+	 * The text of `span`, a node of `source`, without the layout and the comments its end runs on over.
+	 */
+	private function codeOf(source: String, span: Span): String {
+		final text: String = source.substring(span.from, span.to);
+		final comments: Array<CommentTok> = SourceComments.collectCommentTokens(_plugin.lexicalRegions(text));
+		return text.substring(0, SourceComments.trimTrivia(text, new Span(0, text.length), comments).to);
+	}
+
 	private static inline function isStatement(part: Built): Bool {
 		return part.kind == Statement || part.kind == Statements;
 	}
@@ -1123,6 +1171,18 @@ using Lambda;
 	/** Whether `mask` parenthesizes the operand at `i`. */
 	private static inline function isWrapped(mask: Int, i: Int): Bool {
 		return (mask & (1 << i)) != 0;
+	}
+
+	/** The text of `span` in `source` without the `tokens` standing in it. */
+	private static function without(source: String, span: Span, tokens: Array<Span>): String {
+		final text: StringBuf = new StringBuf();
+		var at: Int = span.from;
+		for (token in tokens) if (token.from >= span.from && token.to <= span.to) {
+			text.add(source.substring(at, token.from));
+			at = token.to;
+		}
+		text.add(source.substring(at, span.to));
+		return text.toString();
 	}
 
 	/** The text of `written` from `from` to `to`, offsets of its parse, whose node `first` starts at its first character. */

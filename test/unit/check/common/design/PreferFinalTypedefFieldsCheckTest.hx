@@ -138,7 +138,7 @@ class PreferFinalTypedefFieldsCheckTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-PFTF-MIXED-FORMS')
+	@:killer('M-CONSTRUCTS-DECLARED-UNPARSED')
 	public function testAMixOfShortAndLongFieldsKeepsTheTypedefAsWritten(): Void {
 		Assert.same([], reported([pt('package pkg;\n\ntypedef Pt = {\n\tx:Int,\n\tvar y:Int;\n}\n')]));
 	}

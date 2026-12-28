@@ -1184,6 +1184,46 @@
 			"note": "the instance reference is handed back without the member it was asked to reach"
 		},
 		{
+			"name": "M-CONSTRUCTS-DECLARED-FIELD-END",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "codeOf",
+			"find": "SourceComments.trimTrivia(text, new Span(0, text.length), comments).to",
+			"replace": "text.length",
+			"note": "a restated field runs on over the comment and the layout after it, so its terminator lands past them"
+		},
+		{
+			"name": "M-CONSTRUCTS-DECLARED-KEYWORD",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withDeclaredFields",
+			"find": "keyword + GAP + stated + terminator",
+			"replace": "stated + terminator",
+			"note": "a restated field keeps the short form and only gains the terminator, so no field of the structure becomes a constant"
+		},
+		{
+			"name": "M-CONSTRUCTS-DECLARED-UNPARSED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withDeclaredFields",
+			"find": "_parseBack.whole(whole, TypeExpr) == null ? null : edit",
+			"replace": "edit",
+			"note": "a restated structure that does not parse is answered as an edit, one mixing short fields with declarations too"
+		},
+		{
+			"name": "M-CONSTRUCTS-DECLARED-CONSTANTS",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "withDeclaredFields",
+			"find": "constants.contains(field.name ?? '') ? constant : variable",
+			"replace": "constant",
+			"note": "every field of a restated structure becomes a constant, the ones to stay writable too"
+		},
+		{
+			"name": "M-CONSTRUCTS-DECLARED-SEPARATORS",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "without",
+			"find": "at = token.to;",
+			"replace": "at = token.from;",
+			"note": "the separator of the short form stays beside the terminator of a restated field"
+		},
+		{
 			"name": "M-CONSTRUCTS-STRUCTURE-FIELDS-STYLE",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
 			"method": "withStructureFields",

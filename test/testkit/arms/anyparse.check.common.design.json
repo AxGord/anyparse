@@ -1667,12 +1667,12 @@
 			"note": "the check returns no edit, so a flagged typedef is reported and never rewritten"
 		},
 		{
-			"name": "M-PFTF-END-LAST-CHILD",
+			"name": "M-PFTF-SPLIT-BODY",
 			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
-			"method": "typeEnd",
-			"find": "if (span != null && span.to > end) end = span.to;",
-			"replace": "if (span != null) end = span.to;",
-			"note": "a short field ends where its last child node ends, which for a generic type is the type argument, so the `;` lands inside the angle brackets"
+			"method": "rewrite",
+			"find": "[seams.constructs?.withDeclaredFields(ctx.source, anon, names)]",
+			"replace": "[ for (whole in [seams.constructs?.withDeclaredFields(ctx.source, anon, names)]) for (half in [0, 1]) whole == null ? null : half == 0 ? { span: whole.span, text: '' } : { span: new Span(whole.span.to, whole.span.to), text: whole.text } ]",
+			"note": "a short body is restated by two edits, each droppable alone, so the bisect of a rejected file probes halves of a typedef and keeps nothing"
 		},
 		{
 			"name": "M-PFTF-IGNORE-WRITES",
@@ -1733,9 +1733,9 @@
 		{
 			"name": "M-PFTF-PER-FIELD-VAR",
 			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
-			"method": "shortEdits",
-			"find": "ready.exists(node.name ?? '') ? FINAL_KEYWORD : VAR_KEYWORD",
-			"replace": "FINAL_KEYWORD",
+			"method": "rewrite",
+			"find": "withDeclaredFields(ctx.source, anon, names)",
+			"replace": "withDeclaredFields(ctx.source, anon, body.fields.map(f -> f.name ?? ''))",
 			"note": "a short body rewritten in perField mode makes the written field final too, which the compiler rejects"
 		},
 		{
@@ -1752,14 +1752,6 @@
 			"find": "} else if (!(seams.metaKinds.contains(kind) || kind == seams.publicKind)) {",
 			"replace": "} else if (false) {",
 			"note": "an extension clause or a function member no longer keeps the typedef as written"
-		},
-		{
-			"name": "M-PFTF-MIXED-FORMS",
-			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
-			"method": "bodyOf",
-			"find": "(shortCount != 0 && shortCount != fields.length)",
-			"replace": "false",
-			"note": "a body mixing short and long fields is rewritten, splicing class-notation text into a short body"
 		},
 		{
 			"name": "M-PFTF-STALE-BODY",

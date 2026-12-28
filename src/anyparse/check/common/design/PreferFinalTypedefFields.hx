@@ -6,12 +6,12 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.LintConfig;
 import anyparse.check.scan.CheckScan;
+import anyparse.query.Constructs;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberKinds;
 import anyparse.query.ParseGate;
 import anyparse.query.ReachLiveness;
 import anyparse.query.RefactorSupport;
-import anyparse.query.SourceText;
 import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
@@ -38,6 +38,7 @@ private typedef Seams = {
 	final selfText: Null<String>;
 	final leadEntry: (QueryNode) -> Bool;
 	final fold: Null<StringFoldSupport>;
+	final constructs: Null<Constructs>;
 }
 
 /** One file of the run as the walk of its typedefs reads it. */
@@ -72,7 +73,9 @@ private typedef Field = {
  */
 private typedef Evidence = { final written: Map<String, Bool>; final unverified: Map<String, Bool>; final shapes: Array<Array<String>>; }
 
-/** The field members of a structure body and whether they are written in the short form. */
+/**
+ * The field members of a structure body and whether one is written in the short form, so that the body is restated whole.
+ */
 private typedef Body = { final fields: Array<QueryNode>; final short: Bool; }
 
 /**
@@ -84,8 +87,8 @@ private typedef Body = { final fields: Array<QueryNode>; final short: Bool; }
  *
  * ## Shape
  *
- * The short form cannot carry `final`, so the body is rewritten whole: each field gets `final ` (`final ?x:T;` for an
- * optional one), the `,` between short fields becomes `;`, and a long-form `var x:T;` has its keyword swapped. The
+ * The short form cannot carry `final`, so the body is rewritten whole by one edit (`Constructs.withDeclaredFields`): the oracle's
+ * bisect, which takes an edit or leaves it, never holds half a typedef. A long-form `var x:T;` has its keyword swapped. The
  * writer's typedef-body layout finishes the result. A class notation holding a `final` field is never re-shortened by
  * `anon-short-fields`, so the two rules settle on one form.
  *
@@ -126,11 +129,6 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 
 	private static final MODE_WHOLE: String = 'wholeType';
 	private static final MODE_PER_FIELD: String = 'perField';
-	private static final FINAL_KEYWORD: String = 'final ';
-	private static final VAR_KEYWORD: String = 'var ';
-	private static final VAR_TOKEN: String = 'var';
-	private static final FIELD_SEPARATOR: String = ',';
-	private static final FIELD_TERMINATOR: String = ';';
 	private static final REFLECT: String = 'Reflect';
 
 	/** The `Reflect` calls writing a field by name -> the position of the name among the call's children when called off `Reflect`. */
@@ -275,7 +273,8 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			identKind: shape.identKind,
 			selfText: shape.selfReferenceText,
 			leadEntry: CheckScan.leadingRunEntry(plugin),
-			fold: plugin.stringFoldSupport()
+			fold: plugin.stringFoldSupport(),
+			constructs: plugin.constructs()
 		};
 	}
 
@@ -380,30 +379,25 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 		if (open == null) return null;
 		final ready: Array<Field> = open.filter(f -> f.ready);
 		if (ready.length == 0 || (!ctx.perField && ready.length != open.length)) return null;
-		final edits: Array<FixEdit> = [];
-		if (body.short) {
-			final readyNames: Map<String, Bool> = [ for (f in ready) f.name => true ];
-			if (!shortEdits(body.fields, readyNames, ctx, edits)) return null;
-		} else {
-			for (f in ready) {
-				final edit: Null<FixEdit> = f.edit;
-				if (edit != null) edits.push(edit);
-			}
-		}
-		return { names: ready.map(f -> f.name), edits: edits };
+		final names: Array<String> = ready.map(f -> f.name);
+		final edits: Array<Null<FixEdit>> = body.short
+			? [seams.constructs?.withDeclaredFields(ctx.source, anon, names)]
+			: ready.map(f -> f.edit);
+		final made: Array<FixEdit> = [ for (edit in edits) if (edit != null) edit ];
+		return made.length == 0 ? null : { names: names, edits: made };
 	}
 
 	/**
-	 * The field members of `anon` and whether they are written short, or null when the body must stay as written: a member
-	 * that is neither a field, an annotation nor `public`, no field at all, or the two forms mixed.
+	 * The field members of `anon` and whether one is written short, or null when the body must stay as written: a member that is
+	 * neither a field, an annotation nor `public`.
 	 */
 	private static function bodyOf(anon: QueryNode, seams: Seams): Null<Body> {
 		final fields: Array<QueryNode> = [];
-		var shortCount: Int = 0;
+		var short: Bool = false;
 		for (member in anon.children) {
 			final kind: String = member.kind;
 			if (seams.shortKinds.contains(kind)) {
-				shortCount++;
+				short = true;
 				fields.push(member);
 			} else if (kind == seams.varKind || kind == seams.finalKind) {
 				fields.push(member);
@@ -411,7 +405,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 				return null;
 			}
 		}
-		return fields.length == 0 || (shortCount != 0 && shortCount != fields.length) ? null : { fields: fields, short: shortCount != 0 };
+		return { fields: fields, short: short };
 	}
 
 	/** The fields of `body` that are not final yet, each judged against `written`; null when one has no name. */
@@ -424,7 +418,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			if (named == null) return null;
 			final name: String = named;
 			if (node.kind == seams.finalKind) continue;
-			final edit: Null<FixEdit> = body.short ? null : longEdit(node, ctx);
+			final edit: Null<FixEdit> = longEdit(node, ctx, seams);
 			final field: Field = {
 				node: node,
 				name: name,
@@ -437,54 +431,16 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	}
 
 	/**
-	 * The edits of a short-form body written whole into the class notation: `final ` before each field in `ready`, `var ` before
-	 * the others, and the `;` each field then ends with in place of the `,` between short fields. False when a separator is not
-	 * where the grammar puts it.
-	 */
-	private static function shortEdits(fields: Array<QueryNode>, ready: Map<String, Bool>, ctx: FileCtx, edits: Array<FixEdit>): Bool {
-		for (i => node in fields) {
-			final span: Null<Span> = node.span;
-			final end: Int = typeEnd(node);
-			if (span == null || end < 0) return false;
-			edits.push({ span: new Span(span.from, span.from), text: ready.exists(node.name ?? '') ? FINAL_KEYWORD : VAR_KEYWORD });
-			final after: Int = LexicalRegions.skipTriviaLazy(ctx.source, end, ctx.regions);
-			if (ctx.source.substr(after, FIELD_SEPARATOR.length) == FIELD_SEPARATOR)
-				edits.push({ span: new Span(after, after + FIELD_SEPARATOR.length), text: FIELD_TERMINATOR });
-			else if (i == fields.length - 1)
-				edits.push({ span: new Span(end, end), text: FIELD_TERMINATOR });
-			else
-				return false;
-		}
-		return true;
-	}
-
-	/**
 	 * The edit swapping the `var` of a long-form field for `final`, or null when the field is not plain: it carries an accessor
 	 * clause, a comment between the keyword and the name, or anything beside one typed declaration.
 	 */
-	private static function longEdit(field: QueryNode, ctx: FileCtx): Null<FixEdit> {
+	private static function longEdit(field: QueryNode, ctx: FileCtx, seams: Seams): Null<FixEdit> {
 		final span: Null<Span> = field.span;
 		final decl: Null<QueryNode> = field.children[0];
 		final declSpan: Null<Span> = decl?.span;
 		if (span == null || decl == null || declSpan == null || field.children.length != 1 || decl.type == null) return null;
-		if (ctx.accessors().exists(declSpan.from) || LexicalRegions.commentIntersects(span.from, declSpan.from, ctx.regions())) return null;
-		return SourceText.withoutSpace(ctx.source.substring(span.from, declSpan.from)) == VAR_TOKEN
-			? { span: new Span(span.from, declSpan.from), text: FINAL_KEYWORD }
-			: null;
-	}
-
-	/**
-	 * Where the type of a short field ends, or -1 without one. The grammar
-	 * lists a generic or function type as sibling nodes (`Array<String>`
-	 * is the whole type and its argument), so the end is the furthest of them; the field's own span reaches past trailing trivia.
-	 */
-	private static function typeEnd(field: QueryNode): Int {
-		var end: Int = -1;
-		for (child in field.children) {
-			final span: Null<Span> = child.span;
-			if (span != null && span.to > end) end = span.to;
-		}
-		return end;
+		final commented: Bool = LexicalRegions.commentIntersects(span.from, declSpan.from, ctx.regions());
+		return commented || ctx.accessors().exists(declSpan.from) ? null : seams.constructs?.asConstant(ctx.source, span.from);
 	}
 
 	/** Whether `decl` is a typedef of a structure with a field left to make `final`, whatever the sources write. */

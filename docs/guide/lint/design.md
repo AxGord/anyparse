@@ -426,11 +426,14 @@ typedef Pt = { x:Int, ?y:Int }          // -> typedef Pt = { final x:Int; final 
 typedef Q = { var a:Int; var b:Int; }   // -> typedef Q = { final a:Int; final b:Int; }
 ```
 
-The short form cannot carry `final` and cannot be mixed with the class notation, so a short body is rewritten whole: `final `
-before each field (`var ` before one `perField` keeps writable), `,` between fields becomes `;`. A long-form field only swaps
-its `var` keyword. `anon-short-fields` keeps any body holding a `final` field as written, so the two rules never undo each
-other. A final field does not unify with a writable one in either direction, so a typedef compared with another structure of
-the same shape stays a `var` through the oracle's rejection.
+The short form cannot carry `final` and cannot be mixed with the class notation, so a short body is rewritten whole:
+`final ` before each field (`var ` before one `perField` keeps writable), `,` between fields becomes `;`. The body is one
+edit, kept or reverted whole, so one typedef the compiler rejects does not cost its neighbours theirs. The search for the
+rejected edits has a probe budget, though: when several scattered typedefs of a file are rejected it can run out, and the
+whole file then stays as written. A long-form field only swaps its `var` keyword. `anon-short-fields` keeps any body holding
+a `final` field as written, so the two rules never undo each other. A final field does not unify with a writable one in
+either direction, so a typedef compared with another structure of the same shape stays a `var` through the oracle's
+rejection.
 
 A field is not a candidate when any file of the run writes a field of its NAME: an assignment, a compound assignment, `++` /
 `--`, `??=`, an index write with that string literal (`o["x"] = …`), or `Reflect.setField` / `setProperty` / `deleteField`

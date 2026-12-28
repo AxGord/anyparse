@@ -235,6 +235,10 @@ import anyparse.runtime.Span;
 		return _declarations ? null : _inner.withStructureFields(source, structure, fields);
 	}
 
+	public function withDeclaredFields(source: String, structure: QueryNode, constants: Array<String>): Null<FixEdit> {
+		return _declarations ? null : _inner.withDeclaredFields(source, structure, constants);
+	}
+
 	public function withFieldValues(source: String, literal: QueryNode, fields: Array<FieldValue>): Null<FixEdit> {
 		return _statements ? null : _inner.withFieldValues(source, literal, fields);
 	}

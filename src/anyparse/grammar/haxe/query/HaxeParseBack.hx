@@ -121,6 +121,13 @@ private typedef Host = {
 		return tokens.length == 0 ? null : tokens[0];
 	}
 
+	/**
+	 * The last keyword or delimiter the one node `text` parses to matched, as `text` spells it; null when there is none.
+	 */
+	public function closing(text: String, kind: ConstructKind): Null<String> {
+		return tokensOf(text, kind).pop();
+	}
+
 	/** Where the last node of `kinds` named `name` stands in `text`, a `kind` that parses; null when it does not parse or holds none. */
 	public function namedSpan(text: String, kind: ConstructKind, name: String, kinds: Array<String>): Null<Span> {
 		final nodes: Null<Array<QueryNode>> = slot(text, kind);

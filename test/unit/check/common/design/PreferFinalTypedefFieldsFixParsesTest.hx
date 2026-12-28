@@ -16,14 +16,17 @@ class PreferFinalTypedefFieldsFixParsesTest extends Test {
 	private static final NEVER: String = '{"whitespace": {"typedefSemicolon": "never"}}';
 
 	@:pin('control')
-	@:killer('M-PFTF-END-LAST-CHILD')
+	@:killer('M-CONSTRUCTS-DECLARED-KEYWORD')
 	public function testTheFixOfAShortTypedefParsesWhateverTheLastFieldType(): Void {
 		final bodies: Array<String> = [
 			'typedef Params = { language:String, ageGroups:Array<String> }',
 			'private typedef Wait = { release:()->Void, timer:Timer, cloudId:Int }',
 			'typedef Tab = {\n\tdescriptor:Descriptor,\n\tbutton:Button,\n\tbox:Box,\n\tfooter:Null<Sprite>\n}',
 			'typedef Dict = { n:Int, t:haxe.ds.Map<String, Int> }',
-			'typedef Cb = { n:Int, f:(Int)->Void }'
+			'typedef Cb = { n:Int, f:(Int)->Void }',
+			'typedef Held = { probe:Null<Probe<Builds>>, ?facts:() -> Void };',
+			'typedef Paren = { n:Int, f:Int->(Void) }',
+			'typedef Noted = {\n\t/** One. */\n\tn:Int, // first\n\ts:String // last\n}'
 		];
 		final tails: Array<String> = ['\n\n/** Doc. */\nclass K {}\n', '\n\ntypedef Next = { y:Int }\n'];
 		for (opts in [null, NEVER]) for (body in bodies) for (tail in tails) {
@@ -34,13 +37,38 @@ class PreferFinalTypedefFieldsFixParsesTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-PFTF-END-LAST-CHILD')
+	@:killer('M-CONSTRUCTS-DECLARED-KEYWORD')
 	public function testTheTerminatorOfTheLastFieldFollowsTheWholeType(): Void {
 		Assert.isTrue(
 			canonical('package pkg;\n\ntypedef Params = { language:String, ageGroups:Array<String> }\n')
 				.contains('final ageGroups:Array<String>;'),
 			'`;` after the closing angle bracket'
 		);
+	}
+
+	/** A type ending in a bracket of its own does not hide the separator after a field that is not the last. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-DECLARED-KEYWORD')
+	public function testAFieldBeforeTheLastMayEndInABracketedType(): Void {
+		for (type in ['Int->(Void)', '(x:Int, ?y:String)->{ r:Int }']) {
+			final text: String = canonical('package pkg;\n\ntypedef Mid = { f:$type, n:Int }\n');
+			Assert.isTrue(text.contains('final f:') && text.contains('final n:Int;'), text);
+		}
+	}
+
+	/** A file's typedefs give one edit each, so whichever of them a bisect takes alone is a text that parses. */
+	@:pin('control')
+	@:killer('M-PFTF-SPLIT-BODY')
+	public function testEachTypedefIsOneEditThatParsesAlone(): Void {
+		final source: String =
+			'package pkg;\n\ntypedef Held = {probe:Null<Probe<Builds>>, ?facts:() -> Void};\n\ntypedef Pt = {x:Int, y:Int};\n';
+		final plugin: CachingGrammarPlugin = plugin();
+		final edits: Array<FixEdit> = CheckFixture.fixRun(
+			new PreferFinalTypedefFields(), [{ file: 'src/pkg/P.hx', source: source }], null, plugin
+		)
+			.edits;
+		Assert.equals(2, edits.length);
+		for (edit in edits) Assert.isTrue(CanonicalEdit.canonicalize(source, [edit], true, plugin).match(Ok(_)), edit.text);
 	}
 
 	@:pin('control')

@@ -238,19 +238,11 @@ using Lambda;
 		return method;
 	}
 
-	/** Whether `field` is stated in the short form, a name with its type. */
-	private static function isShort(field: HxAnonMemberT): Bool {
-		return switch field.field {
-			case Required(_), Optional(_): true;
-			case _: false;
-		};
-	}
-
 	/**
 	 * `field` stated as a variable declaration with the annotations and modifiers it carries, annotated as one a value may
 	 * lack when it was optional.
 	 */
-	private static function asDeclaration(field: HxAnonMemberT): HxAnonMemberT {
+	public static function asDeclaration(field: HxAnonMemberT): HxAnonMemberT {
 		final optional: Bool = field.field?.match(Optional(_)) == true;
 		final body: Null<HxAnonFieldBodyT> = switch field.field {
 			case Required(found), Optional(found): found;
@@ -286,6 +278,14 @@ using Lambda;
 			case _:
 		}
 		return member;
+	}
+
+	/** Whether `field` is stated in the short form, a name with its type. */
+	private static function isShort(field: HxAnonMemberT): Bool {
+		return switch field.field {
+			case Required(_), Optional(_): true;
+			case _: false;
+		};
 	}
 
 	private static function placeholderField(): HxAnonMember {

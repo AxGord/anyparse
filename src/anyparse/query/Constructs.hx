@@ -409,6 +409,14 @@ typedef TypeHeader = {
 	public function withStructureFields(source: String, structure: QueryNode, fields: Array<Parameter>): Null<FixEdit>;
 
 	/**
+	 * The edit stating each field of `structure`, a structure type of `source` whose fields are all in the short form, as a
+	 * declaration ending on its own terminator: of a constant when `constants` holds its name, else of a variable. It is ONE
+	 * edit, since a structure stating some of its fields each way does not parse; what stands between the fields stays. Null
+	 * when `structure` is no such structure type.
+	 */
+	public function withDeclaredFields(source: String, structure: QueryNode, constants: Array<String>): Null<FixEdit>;
+
+	/**
 	 * The edit putting `fields` last in `literal`, a structure value of `source` holding a field, each an expression, laid and
 	 * separated as its fields are. Null when `literal` is no such structure value, a value is no expression or a name is no
 	 * identifier.
