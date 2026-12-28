@@ -117,7 +117,6 @@ import sys.io.File;
 		});
 	}
 
-
 	public function testEndingTheMeterRemovesItsDirectoryWhateverItHolds(): Void {
 		TempDir.with(dir -> {
 			final usage: String = dir.file('usage');
@@ -145,6 +144,25 @@ import sys.io.File;
 			File.saveContent(usageOf(job), REPORT);
 			Assert.equals(1.25, CpuMeter.reading());
 			CpuMeter.end();
+		});
+	}
+
+	/**
+	 * The shell between time(1) and a job is found whatever `PATH` the job was given: a job with an empty one runs as it
+	 * would unmetered.
+	 */
+	@:pin('control')
+	@:killer('M-CPUMETER-SHELL-BY-PATH')
+	public function testAJobWithAnEmptyPathRunsUnderTheMeter(): Void {
+		TempDir.with(dir -> {
+			CpuMeter.begin(dir.file('usage'), TIME);
+			final job: SpawnJob = CpuMeter.wrap({ cmd: 'tool', args: [] });
+			CpuMeter.end();
+			Assert.equals('/bin/sh', job.args[3], 'the shell is named by its path');
+			CpuMeter.begin(dir.file('metered'));
+			final ran: Result = Command.of(['/bin/sh', '-c', 'echo ran']).env('PATH', dir.path).run();
+			CpuMeter.end();
+			Assert.equals('ran\n', ran.out);
 		});
 	}
 

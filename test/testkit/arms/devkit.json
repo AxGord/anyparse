@@ -322,7 +322,7 @@
 			"name": "M-CPUMETER-SIGNAL-LOST",
 			"type": "devkit.CpuMeter",
 			"method": "wrap",
-			"find": "file, 'sh', '-c', KEEP_SIGNAL, 'sh', cmd",
+			"find": "file, SHELL, '-c', KEEP_SIGNAL, SHELL, cmd",
 			"replace": "file, cmd",
 			"note": "time(1) runs the program itself and answers a program SIGKILL ended with a failure status of its own, so a phase killed from outside is red and refuses every later land"
 		},
@@ -633,6 +633,14 @@
 			"find": "needs?.knee ?? (_ -> Lease.FAN_OUT_KNEE)",
 			"replace": "_ -> Lease.FAN_OUT_KNEE",
 			"note": "every heavy branch is held to the parse knee, so the mutation row never gets the slots it scales to"
+		},
+		{
+			"name": "M-CPUMETER-SHELL-BY-PATH",
+			"type": "devkit.CpuMeter",
+			"method": "wrap",
+			"find": "SHELL, '-c', KEEP_SIGNAL",
+			"replace": "'sh', '-c', KEEP_SIGNAL",
+			"note": "the shell a metered job runs in is looked up in the PATH the job itself was given, so a job with an empty PATH never starts under a meter and answers 127"
 		}
 	]
 }

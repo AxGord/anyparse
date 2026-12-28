@@ -1187,7 +1187,7 @@
 			"name": "M-BASESUITE-ENGINE-UNPINNED",
 			"type": "dev.BaseSuite",
 			"method": "withEngine",
-			"find": "for (name in names) setEngine(Path.join([checkout, 'bin/apq.js']), name);",
+			"find": "setEngine(Path.join([checkout, 'bin/apq.js']));",
 			"replace": "",
 			"note": "the base suite's tests run the engine of the tree under gate, not the base's own"
 		},
@@ -5600,7 +5600,7 @@
 			"name": "M-LINT-HEAP-SPAWN-DROPPED",
 			"type": "dev.LintHeap",
 			"method": "spawn",
-			"find": "return LauncherEnv.pin(held, NODE_FLAGS_VAR, flags(), renamed);",
+			"find": "return held.env(NODE_FLAGS_VAR, flags());",
 			"replace": "return lint;",
 			"note": "the whole-tree lint is spawned without the shim node flags, so node runs on its default old space and a lint of src and test dies on the heap"
 		},
@@ -5608,8 +5608,8 @@
 			"name": "M-LINT-HEAP-BASELINT-SITE",
 			"type": "dev.BaseLint",
 			"method": "command",
-			"find": "return LintHeap.spawn(LauncherEnv.pin(lint, GateTree.ENGINE_VAR, engine, renamed), renamed);",
-			"replace": "return LauncherEnv.pin(lint, GateTree.ENGINE_VAR, engine, renamed);",
+			"find": "return LintHeap.spawn(GateTree.logged(argv, errLog).at(dir).env(GateTree.ENGINE_VAR, engine));",
+			"replace": "return GateTree.logged(argv, errLog).at(dir).env(GateTree.ENGINE_VAR, engine);",
 			"note": "the base lint runs without the shim node flags, so its engine is held to node's default old space and dies on the heap"
 		},
 		{
@@ -7108,86 +7108,6 @@
 			"note": "a private runner's shards fall back to the shared engine, so their own apq calls read another tree's binary"
 		},
 		{
-			"name": "M-LAUNCHER-ENV-RETIRED-DROPPED",
-			"type": "dev.LauncherEnv",
-			"method": "names",
-			"find": "renamed ? [name] : [name, RetiredEnv.RETIRED_PREFIX + name.substr(RetiredEnv.PREFIX.length)]",
-			"replace": "[name]",
-			"note": "a tree from before the rename is handed its engine pin and node flags only under the APQ_ names its tools never read"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-ALWAYS-RENAMED",
-			"type": "dev.LauncherEnv",
-			"method": "renamed",
-			"find": "probe.ok && probe.out",
-			"replace": "true || probe.ok && probe.out",
-			"note": "every launcher counts as renamed, so a tree from before the rename runs whatever engine and heap an inherited HXQ_ name selects"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-NEVER-RENAMED",
-			"type": "dev.LauncherEnv",
-			"method": "renamed",
-			"find": "probe.ok && probe.out",
-			"replace": "false && probe.ok && probe.out",
-			"note": "no launcher counts as renamed, so a renamed tree is handed the retired names too and the stub that retires them refuses its run"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-PIN-FIRST-ONLY",
-			"type": "dev.LauncherEnv",
-			"method": "pin",
-			"find": "for (spelling in names(name, renamed))",
-			"replace": "for (spelling in [name])",
-			"note": "a command for a tree from before the rename carries only the APQ_ spelling of a knob, so its launcher reads an inherited HXQ_ value instead"
-		},
-		{
-			"name": "M-BASELINT-PIN-NOT-PER-TREE",
-			"type": "dev.BaseLint",
-			"method": "command",
-			"find": "final renamed: Bool = LauncherEnv.renamed(dir);",
-			"replace": "final renamed: Bool = true;",
-			"note": "the base lint of a checkout from before the rename hands its old launcher the engine and the heap flags under names it does not read"
-		},
-		{
-			"name": "M-BASESUITE-PIN-NOT-PER-TREE",
-			"type": "dev.BaseSuite",
-			"method": "withEngine",
-			"find": "LauncherEnv.renamed(checkout)",
-			"replace": "true",
-			"note": "the base suite of a checkout from before the rename runs with an inherited HXQ_BIN instead of its own engine"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-PROBE-STATUS-ONLY",
-			"type": "dev.LauncherEnv",
-			"method": "renamed",
-			"find": "probe.ok && probe.out ==",
-			"replace": "probe.ok || probe.out ==",
-			"note": "a launcher that merely exits 0 counts as renamed, so an old one whose inherited node flags make node print and exit 0 keeps its inherited engine and heap"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-PROBE-INHERITS-PATH",
-			"type": "dev.LauncherEnv",
-			"method": "renamed",
-			"find": ".env('PATH', empty.path)",
-			"replace": "",
-			"note": "the probe keeps the inherited PATH, so an old launcher runs the engine an inherited HXQ_BIN pins (or rebuilds one) and its answer can pass for a renamed launcher's"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-PROBE-OUTPUT-ONLY",
-			"type": "dev.LauncherEnv",
-			"method": "renamed",
-			"find": "probe.ok && probe.out ==",
-			"replace": "probe.out ==",
-			"note": "a launcher that prints the sentinel and then fails counts as renamed, so its checkout loses the retired spellings its tools read"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-PROBE-SENTINEL-ANYWHERE",
-			"type": "dev.LauncherEnv",
-			"method": "renamed",
-			"find": "probe.out == '$SENTINEL\\n'",
-			"replace": "StringTools.contains(probe.out, SENTINEL)",
-			"note": "a launcher whose output merely contains the sentinel counts as renamed, so a checkout that answers with anything more loses the retired spellings its tools read"
-		},
-		{
 			"name": "M-PARITY-RETIRED-PRESET-RUN",
 			"type": "dev.Parity",
 			"method": "load",
@@ -7202,13 +7122,6 @@
 			"find": "launcher.concat([args[0]]).concat(HAXE_DEFAULT).concat(args.slice(1))",
 			"replace": "launcher.concat(args)",
 			"note": "a dev tool's Haxe call loses the Haxe default the retired hxq preset added, so a walk over a directory reads its JSON files too and a call with no file argument names no grammar"
-		},
-		{
-			"name": "M-LAUNCHER-ENV-CHECKOUT-PRESET-DROPPED",
-			"type": "dev.LauncherEnv",
-			"method": "checkoutCall",
-			"force": "haxeCall(tree, args)",
-			"note": "the base lint of a checkout from before the rename runs its bin/apq with the Haxe default instead of its own hxq preset, so a checkout with no bin/apq fails and an engine older than the Haxe default refuses it"
 		},
 		{
 			"name": "M-LINT-WARN-RETIRED-NAME",
@@ -8879,6 +8792,22 @@
 			"find": "job.timings = timesOf(out);",
 			"replace": "",
 			"note": "a recording keeps no class times beside its map"
+		},
+		{
+			"name": "M-BASELINT-RUNS-RETIRED-STUB",
+			"type": "dev.BaseLint",
+			"method": "command",
+			"find": "LauncherEnv.haxeCall(dir, GateLint.lintArgs(GateTree.TREE_SCOPE, true))",
+			"replace": "['sh', Path.join([dir, 'bin/hxq'])].concat(GateLint.lintArgs(GateTree.TREE_SCOPE, true))",
+			"note": "the base lint runs the retired bin/hxq of the checkout, a stub that fails every call, so the gate has no base report"
+		},
+		{
+			"name": "M-BASELINT-ENGINE-UNPINNED",
+			"type": "dev.BaseLint",
+			"method": "command",
+			"find": ".env(GateTree.ENGINE_VAR, engine)",
+			"replace": "",
+			"note": "the base lint runs the engine the gate process is pinned to, not the one the base commit builds"
 		}
 	]
 }

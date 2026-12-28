@@ -24,6 +24,12 @@ typedef CpuStamp = { var used: Float; var lost: Int; }
 	 */
 	private static final KEEP_SIGNAL: String = '"$$@"; exit $$?';
 
+	/**
+	 * The shell of `KEEP_SIGNAL`, named by its path: time(1) looks a bare name up in the `PATH` the job was given,
+	 * which may hold no shell.
+	 */
+	private static final SHELL: String = '/bin/sh';
+
 	/** The meter the running tool has begun, which `wrap` and `reading` answer for; null outside a metered run. */
 	private static var _active: Null<CpuMeter> = null;
 
@@ -115,7 +121,7 @@ typedef CpuStamp = { var used: Float; var lost: Int; }
 		if (cmd == Branches.TIME || job.args.contains(Branches.TIME)) return job;
 		final bound: Int = ProcessSpawn.boundOf(job);
 		final file: String = meter.usageFile();
-		final prefix: Array<String> = ['-l', '-o', file, 'sh', '-c', KEEP_SIGNAL, 'sh', cmd];
+		final prefix: Array<String> = ['-l', '-o', file, SHELL, '-c', KEEP_SIGNAL, SHELL, cmd];
 		job.args = prefix.concat(job.args);
 		job.cmd = program;
 		if (bound > 0 && (job.timeout ?? 0) <= 0) job.timeout = bound;

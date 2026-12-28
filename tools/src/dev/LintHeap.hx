@@ -89,12 +89,12 @@ enum HeapVerdict {
 
 	/**
 	 * `lint`, to run with `flags` as the shim's node flags and, where the machine's memory is bounded, `BOUNDED_COMPILES` compiles
-	 * at once unless the caller's environment names a count, under the names its tree reads them by (`LauncherEnv`).
+	 * at once unless the caller's environment names a count.
 	 */
-	public static function spawn(lint: Command, renamed: Bool = true): Command {
+	public static function spawn(lint: Command): Command {
 		final free: Bool = MachineMemory.bound() == null || (Sys.getEnv(COMPILES_VAR) ?? '') != '';
-		final held: Command = free ? lint : LauncherEnv.pin(lint, COMPILES_VAR, '$BOUNDED_COMPILES', renamed);
-		return LauncherEnv.pin(held, NODE_FLAGS_VAR, flags(), renamed);
+		final held: Command = free ? lint : lint.env(COMPILES_VAR, '$BOUNDED_COMPILES');
+		return held.env(NODE_FLAGS_VAR, flags());
 	}
 
 	/**
