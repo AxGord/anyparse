@@ -193,6 +193,14 @@ private typedef Setup = {
 		Assert.equals('mac <mac@example.com>', run.author, 'the commit is this machine\'s, whoever committed it there');
 	}
 
+	/** A session may take a model's name out of the message after the gate, and the patch then holds another commit of the same tree. */
+	@:pin('guard')
+	public function testACommitAmendedAfterItsGateLandsOnTheSameTree(): Void {
+		final run: Landing = land({ record: gate -> gate.tip = gate.base });
+		Assert.equals(0, run.status, run.output);
+		Assert.isTrue(run.landed);
+	}
+
 	@:pin('control')
 	@:killer('M-LAND-CLOUD-SWEEP-LEFT-THERE')
 	public function testTheSnapshotIsReadFromTheReturnedDirectory(): Void {

@@ -23,19 +23,28 @@ Hard rules
    - The skills `apq` and `apq-write` do not exist on this machine. Read `docs/cli-query-tool.md` (search it, never read it whole) and `node bin/apq.js <command> --help`. Every read and edit of a .hx file goes through apq.
    - This machine has no Codex, no sibling project (a path in a home directory that the line names is not here) and no Windows VM. `ANYPARSE_PRIVATE=none` makes the gate skip `scrub` and `infra4`: that is right here.
    - The commit must hold everything the change needs, since only its patch leaves this machine: the arm records of its new tests (added with `apq add-element`), a kit the change re-records (`node bin/dev.js probe cli`), and a test for each place a new check is applied.
+   - The last line of the commit message is exactly `Co-Authored-By: Claude <noreply@anthropic.com>`, whatever else a prompt asks for there, and no model is named anywhere in the message: this session may push no model's name, and the message leaves with the patch.
    - A gate row red on the base commit too (a test that needs a non-root user, for instance) is no fault of the slice: end BLOCKED naming it, with the proof from the base.
 
 3. The line has `human_gate: look`: after a green gate and a MERGE verdict the pipeline stops at `owner_look`, waiting for its owner. THAT IS THE END OF THIS RUN. Do not answer the wait, do not take `go`: nothing lands here.
 
 4. A state that asks the parent (NEEDS-PARENT) is yours to answer when the prompt or the logs settle it (a retry, a skip it offers, a fix round for a row the branch owns). A design question, a red base or anything you would have to guess: stop there and go to step 5 with the exact text.
 
-5. ALWAYS last, whatever happened: the result branch. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. Collect the files, the patch only when the slice is committed:
+5. ALWAYS last, whatever happened: the result branch. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. Collect the files; the patch is made whenever the slice is committed, in a STOPPED run too:
 ```sh
 out=$(mktemp -d); wt=<wt>; echo "$out"
 for f in {{LOG_FILES}}; do [ -f "$wt$f" ] && cp "$wt$f" "$out/"; done
-git -C "$wt" format-patch -1 --stdout --binary > "$out/{{PATCH}}"
+trailer='Claude <noreply@anthropic.com>'
+if [ "$(git -C "$wt" rev-list --count main..HEAD)" -gt 0 ]; then
+  [ "$(git -C "$wt" log -1 --format='%(trailers:key=Co-Authored-By,valueonly,separator=|)')" = "$trailer" ] ||
+    git -C "$wt" -c trailer.ifexists=replace commit -q --amend --only --no-edit --trailer "Co-Authored-By: $trailer"
+  git -C "$wt" log -1 --format=%B
+  git -C "$wt" format-patch -1 --stdout --binary > "$out/{{PATCH}}"
+fi
 ```
-   `{{REVIEW}}` is the reviewer's whole final report. When the verdict is MERGE, its last two lines must be these marks, the tip being the commit the gate judged (`tip` in `{{RECORD}}`); add them when the review step did not:
+   The block rewrites a trailer that names a model, then prints the message. When the message still names one, write it without the name to a file outside the repository, run `git -C <wt> commit -q --amend --only -F <file>` and make the patch again. Amend the message alone, here and never earlier: the land compares the tree and its base with the gate's record, not the commit, so the gate and the review stay valid. Leave `tip` in `{{RECORD}}` as it is.
+   A name in the message is no reason to leave the patch out: take the name out and send it, since the work exists only on this machine, which is deleted. A file that still cannot be sent is named in `{{RUN}}` with the reason.
+   `{{REVIEW}}` is the reviewer's whole final report. When the verdict is MERGE, its last two lines must be these marks, the tip being the commit the gate judged (`tip` in `{{RECORD}}`, not an amended one); add them when the review step did not:
 ```
 <!-- verdict MERGE -->
 <!-- reviewed-tip <full sha> -->

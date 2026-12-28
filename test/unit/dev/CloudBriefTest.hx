@@ -1,7 +1,6 @@
 package unit.dev;
 
 import anyparse.grammar.json.JValueParser;
-import anyparse.grammar.markdown.MarkdownParser;
 import dev.CloudBrief;
 import dev.GateReuse;
 import dev.LandCloud;
@@ -176,13 +175,7 @@ import unit.cli.CliFixture;
 
 	/** The task as the brief quotes it, the one fenced JSON document in it. */
 	private static function taskOf(brief: String): String {
-		final tasks: Array<String> = [
-			for (block in MarkdownParser.parse(brief).blocks)
-				switch block {
-					case Fence({ code: Backtick3(code) }) if (code.info.language.name == 'json'): code.body.text;
-					case _: continue;
-				}
-		];
+		final tasks: Array<String> = MarkdownFences.of(brief, 'json');
 		Assert.equals(1, tasks.length);
 		return tasks[0] ?? '';
 	}
