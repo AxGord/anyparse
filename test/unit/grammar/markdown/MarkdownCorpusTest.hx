@@ -15,7 +15,10 @@ import unit.grammar.markdown.MarkdownAssertions.roundTrip;
 	@:killer('M-MARKDOWN-SKIPS-BLANKS')
 	public function testEveryTrackedDocumentRoundTrips(): Void {
 		final paths: Array<String> = cmd('git ls-files docs/*.md README.md').run().lines().filter(path -> !TolerantPaths.covers(path));
-		Assert.isTrue(paths.contains('README.md') && paths.contains('docs/guide/grammar.md'), 'the list holds the tracked documents');
+		Assert.isTrue(
+			paths.contains('README.md') && paths.contains('docs/guide/grammar.md') && paths.contains('docs/cli-query-tool.md'),
+			'the list holds the tracked documents'
+		);
 		for (path in paths) {
 			final source: String = File.getContent(path);
 			final blocks: Int = roundTrip(source, path).length;

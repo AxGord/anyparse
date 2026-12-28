@@ -8948,6 +8948,62 @@
 			"find": "BaseSuite.offer(_plan.repo, corpus,",
 			"replace": "BaseSuite.offer(_plan.repo, BaseSuite.corpusState(),",
 			"note": "a sweep of a corpus fork that moved under the battery's suite is kept as the base reading"
+		},
+		{
+			"name": "M-DOC-POINTERS-READ-ALL",
+			"type": "dev.DocPointers",
+			"method": "without",
+			"find": "new DocPointers(source, root, plugin.refShape(), strings).cut()",
+			"replace": "source",
+			"note": "a message that points a reader at a document makes its module depend on it, so a docs-only change runs most of the suite"
+		},
+		{
+			"name": "M-DOC-POINTERS-ONE-LINE",
+			"type": "dev.DocPointers",
+			"method": "pointing",
+			"find": "texts.exists(span -> holds(span, '\\n'.code))",
+			"replace": "texts.length > 0",
+			"note": "a returned path or command counts as a message, so a change of the document it reads runs no test of it"
+		},
+		{
+			"name": "M-DOC-POINTERS-NAME-ALONE",
+			"type": "dev.DocPointers",
+			"method": "pointing",
+			"find": "texts.filter(span -> holds(span, ' '.code))",
+			"replace": "texts",
+			"note": "a returned list of paths counts as a message, so a change of a document on the list runs no test of its reader"
+		},
+		{
+			"name": "M-DOC-POINTERS-BUFFER-USED",
+			"type": "dev.DocPointers",
+			"method": "appendedTo",
+			"find": "else if (!_results.contains(hit.span.from))\n\t\t\t\treturn [];",
+			"replace": "else if (!_results.contains(hit.span.from))\n\t\t\t\tcontinue;",
+			"note": "a buffer handed to a call counts as a message, so what the call reads from it is lost"
+		},
+		{
+			"name": "M-DOC-POINTERS-ANY-FILE",
+			"type": "dev.DocPointers",
+			"method": "isDocument",
+			"find": "return Path.extension(path) == DOCUMENT;",
+			"replace": "return path != '';",
+			"note": "a data file a returned build text names counts as pointed at, so a change of it runs no test of its reader"
+		},
+		{
+			"name": "M-DOC-POINTERS-ANY-PIECE",
+			"type": "dev.DocPointers",
+			"method": "textsOf",
+			"find": "else\n\t\t\t[];",
+			"replace": "else\n\t\t\tnode.children.flatMap(textsOf);",
+			"note": "a command run inside a returned value counts as a message, so a change of the document it reads runs no test of it"
+		},
+		{
+			"name": "M-DOC-POINTERS-BROKEN-LOST",
+			"type": "dev.DocPointers",
+			"method": "without",
+			"find": "strings == null || root == null ? source",
+			"replace": "strings == null || root == null ? ''",
+			"note": "a source that does not parse counts as naming no document, so a change of the document it reads runs no test of it"
 		}
 	]
 }

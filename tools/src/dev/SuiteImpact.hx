@@ -109,7 +109,7 @@ using StringTools;
 		final at: Null<Int> = _at[path];
 		if (at != null) reach(at, TOUCHED);
 		if (module == null)
-			for (i in mentioning(SuiteImpact.needles(path))) reach(i, TOUCHED)
+			for (i in readersOf(path)) reach(i, TOUCHED)
 		else if (at == null)
 			queue(module, TOUCHED);
 	}
@@ -159,7 +159,7 @@ using StringTools;
 	}
 
 	private function mentioning(needles: Array<String>): Array<Int> {
-		return [ for (i => text in _texts) if (needles.exists(needle -> SuiteImpact.names(text, needle))) i ];
+		return [ for (i => text in _texts) if (spells(text, needles)) i ];
 	}
 
 	private function wordsOf(i: Int): Map<String, Bool> {
@@ -172,6 +172,13 @@ using StringTools;
 
 	private function queue(module: ImpactModule, at: Int): Void {
 		_pending.push({ module: module, at: at });
+	}
+
+	/** The files that name the module-less `path`, the ones that only point a reader at a document aside. */
+	private function readersOf(path: String): Array<Int> {
+		final needles: Array<String> = SuiteImpact.needles(path);
+		final named: Array<Int> = mentioning(needles);
+		return DocPointers.isDocument(path) ? named.filter(i -> spells(DocPointers.without(_texts[i]), needles)) : named;
 	}
 
 	private static function listed(index: Map<String, Array<Int>>, key: String, i: Int): Void {
@@ -188,6 +195,10 @@ using StringTools;
 			out.push(pattern.matched(group));
 		}
 		return out;
+	}
+
+	private static function spells(text: String, needles: Array<String>): Bool {
+		return needles.exists(needle -> SuiteImpact.names(text, needle));
 	}
 
 }
