@@ -1,0 +1,11 @@
+tests executed: 4
+utest/ui/text/PrintReport.hx:52: 
+assertations: 18
+successes: 18
+errors: 0
+failures: 0
+warnings: 0
+execution time: 1.815
+
+results: ALL TESTS OK (success: true)
+
