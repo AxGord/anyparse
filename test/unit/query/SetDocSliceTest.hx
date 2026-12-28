@@ -99,6 +99,41 @@ class SetDocSliceTest extends Test {
 		Assert.isFalse(text.contains('old doc'));
 	}
 
+	/** The doc of an undocumented declaration's neighbour is out of reach: the neighbour's own code stands between. */
+	@:pin('control')
+	@:killer('M-SET-DOC-NEIGHBOUR-DOC-TAKEN')
+	public function testKeepsTheDocOfTheDeclarationAbove(): Void {
+		final above: String = '/** about A */\nclass A {}\n\n';
+		Assert.equals(
+			'$above/**\n * fresh\n */\nclass G {}\n',
+			okText(SetDoc.setDoc('${above}class G {}\n', 4, 1, 'fresh', true, new HaxeQueryPlugin()))
+		);
+	}
+
+	/** A doc block glued to its declaration is its doc like any other. */
+	@:pin('control')
+	@:killer('M-SET-DOC-GLUED-DOC-MISSED')
+	public function testReplacesADocGluedToItsDeclaration(): Void {
+		Assert.equals(
+			'/**\n * fresh\n */\nclass G {}\n',
+			okText(SetDoc.setDoc('/** old doc */class G {}\n', 1, 15, 'fresh', true, new HaxeQueryPlugin()))
+		);
+	}
+
+	/**
+	 * A doc block on the line of the declaration above documents that one, whatever plain comment follows it:
+	 * the declaration below has no doc, and gets its own.
+	 */
+	@:pin('control')
+	@:killer('M-SET-DOC-TRAILING-DOC-TAKEN')
+	public function testKeepsATrailingDocOfTheDeclarationAbove(): Void {
+		final above: String = 'class A {} /** about A */ // note\n\n';
+		Assert.equals(
+			'$above/**\n * fresh\n */\nclass G {}\n',
+			okText(SetDoc.setDoc('${above}class G {}\n', 3, 1, 'fresh', true, new HaxeQueryPlugin()))
+		);
+	}
+
 	/**
 	 * A trailing newline in the doc text (the artifact every heredoc / stdin
 	 * payload carries) must not become a blank ` *` line before the comment

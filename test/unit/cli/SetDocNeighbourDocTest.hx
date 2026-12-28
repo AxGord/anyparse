@@ -7,9 +7,10 @@ import sys.io.File;
 import anyparse.query.Cli;
 
 /**
- * `apq set-doc` on a declaration with several doc blocks in a row above it: the nearest one is
- * the declaration's and is replaced, any other documents something else, so it stays and the
- * report says it is there. Driven through `Cli.run`, since the report line is half the contract.
+ * `apq set-doc` on a declaration with several comments in a row above it: the nearest doc block is
+ * the declaration's and is replaced where it stands, a plain comment stays, any other doc block
+ * documents something else, so it stays and the report says it is there. Driven through `Cli.run`,
+ * since the report line is half the contract.
  */
 class SetDocNeighbourDocTest extends Test {
 
@@ -43,6 +44,16 @@ class SetDocNeighbourDocTest extends Test {
 		assertWrites(
 			'$above\n\t/** Two. */', '$above\n\t/**\n\t * Three.\n\t */',
 			' (a further doc block stands above it, kept: "A further doc block whose own words run well past what the o")'
+		);
+	}
+
+	/** A plain comment between the two docs hides nothing: both blocks above the own doc stay, and the doc is named. */
+	@:pin('control')
+	@:killer('M-SET-DOC-FURTHER-HIDDEN')
+	public function testFurtherDocAbovePlainBlockIsReported(): Void {
+		assertWrites(
+			'/** Zero. */\n\t/* p */\n\t/** One. */', '/** Zero. */\n\t/* p */\n\t/**\n\t * Three.\n\t */',
+			' (a further doc block stands above it, kept: "Zero.")'
 		);
 	}
 
@@ -81,9 +92,37 @@ class SetDocNeighbourDocTest extends Test {
 
 	/** A plain block comment above the doc (a section banner) is kept too, and is no doc to report. */
 	@:pin('control')
-	@:killer('M-SET-DOC-BANNER-REPORTED')
+	@:killer('M-SET-DOC-PLAIN-IS-DOC')
 	public function testPlainBlockAboveIsNotReported(): Void {
 		assertWrites('/* section */\n\t/** Two. */', '/* section */\n\t/**\n\t * Three.\n\t */');
+	}
+
+	/** A plain block (a licence, a section banner) is no doc: it stays, and the new doc goes under it. */
+	@:pin('control')
+	@:killer('M-SET-DOC-PLAIN-IS-DOC')
+	public function testPlainBlockAloneIsKept(): Void {
+		assertWrites('/* Licence. */', '/* Licence. */\n\t/**\n\t * Three.\n\t */');
+	}
+
+	/** A doc parted from its declaration by plain comments alone is still its doc: replaced where it stands, they stay. */
+	@:pin('control')
+	@:killer('M-SET-DOC-PLAIN-HIDES-DOC')
+	public function testDocAbovePlainCommentsIsReplacedInPlace(): Void {
+		assertWrites('/** Two. */\n\t/* plain */\n\t//* note', '/**\n\t * Three.\n\t */\n\t/* plain */\n\t//* note');
+	}
+
+	/** An empty doc block is the declaration's doc like any other: the new text takes its place. */
+	@:pin('control')
+	@:killer('M-SET-DOC-BLANK-DOC-KEPT')
+	public function testBlankDocIsReplaced(): Void {
+		assertWrites('/** */', '/**\n\t * Three.\n\t */');
+	}
+
+	/** An empty further doc block has no words to quote, so nothing is said of it. */
+	@:pin('control')
+	@:killer('M-SET-DOC-BLANK-REPORTED')
+	public function testBlankFurtherDocIsNotReported(): Void {
+		assertWrites('/** */\n\t/** Two. */', '/** */\n\t/**\n\t * Three.\n\t */');
 	}
 
 	/**

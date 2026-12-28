@@ -10090,6 +10090,27 @@
 				"err": "54598c67017ef642",
 				"files": "e3b0c44298fc1c14"
 			}
+		},
+		{
+			"name": "apq set-doc SetDocComments.hx --select ClassDecl:G Three.",
+			"note": "the own doc stands above a plain comment and under a plain block: it is replaced in place, both stay, the doc above is named",
+			"argv": [
+				"apq",
+				"set-doc",
+				"SetDocComments.hx",
+				"--select",
+				"ClassDecl:G",
+				"Three."
+			],
+			"files": {
+				"SetDocComments.hx": "/** Zero. */\n\n/* Licence. */\n/** One. */\n// plain\nclass G {}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "a6fd0cdd713cd0ac",
+				"err": "4f903cb6155ae6b2",
+				"files": "e3b0c44298fc1c14"
+			}
 		}
 	]
 }

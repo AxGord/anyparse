@@ -19345,8 +19345,8 @@
 			"name": "M-SET-DOC-EVERY-BLOCK",
 			"type": "anyparse.query.SetDoc",
 			"method": "slotAt",
-			"find": "final from: Int = own < 0 ? runStart : own;",
-			"replace": "final from: Int = ElementSpan.docExtendedSpan(source, new Span(runStart, span.to), plugin.lexicalRegions(source)).from;",
+			"find": "docAbove(source, tokens, runStart) ?? new Span(runStart, runStart)",
+			"replace": "ElementSpan.docExtendedSpan(source, new Span(runStart, runStart), plugin.lexicalRegions(source))",
 			"note": "set-doc writes over every doc block in a row above the declaration, so the doc of a declaration that moved away is lost"
 		},
 		{
@@ -19360,17 +19360,73 @@
 			"name": "M-SET-DOC-OWN-REPORTED",
 			"type": "anyparse.query.SetDoc",
 			"method": "slotAt",
-			"find": "t.from == above && ",
+			"find": "t.from == further?.from && ",
 			"replace": "",
 			"note": "set-doc reports the declaration's own doc as a further block that stands above it"
 		},
 		{
-			"name": "M-SET-DOC-BANNER-REPORTED",
+			"name": "M-SET-DOC-BLANK-REPORTED",
 			"type": "anyparse.query.SetDoc",
 			"method": "slotAt",
-			"find": " && SourceComments.isDocBlock(source, t)",
+			"find": " && !SourceComments.blockCommentIsBlank(source, t)",
 			"replace": "",
-			"note": "set-doc reports a plain block comment above the doc as a further doc block"
+			"note": "set-doc reports a further doc block that holds no words, so its report quotes nothing"
+		},
+		{
+			"name": "M-SET-DOC-TRAILING-DOC-TAKEN",
+			"type": "anyparse.query.SetDoc",
+			"method": "docAbove",
+			"find": "SourceText.startsItsLine(source, above.from)",
+			"replace": "true",
+			"note": "a doc block that shares its line with the declaration above is taken from it and written over"
+		},
+		{
+			"name": "M-SET-DOC-FURTHER-HIDDEN",
+			"type": "anyparse.query.SetDoc",
+			"method": "slotAt",
+			"find": "docAbove(source, tokens, region.from)",
+			"replace": "docAbove(source, tokens.filter(t -> SourceComments.isDocBlock(source, t)), region.from)",
+			"note": "only a doc block directly above the replaced one is reported, so one kept above a plain comment goes unnamed"
+		},
+		{
+			"name": "M-SET-DOC-GLUED-DOC-MISSED",
+			"type": "anyparse.query.SetDoc",
+			"method": "docAbove",
+			"find": "t.to <= from",
+			"replace": "t.to < from",
+			"note": "a doc block with no space before its declaration is not found, so set-doc adds a second one"
+		},
+		{
+			"name": "M-SET-DOC-NEIGHBOUR-DOC-TAKEN",
+			"type": "anyparse.query.SetDoc",
+			"method": "docAbove",
+			"find": " || source.substring(above.to, from).trim() != ''",
+			"replace": "",
+			"note": "the doc of the declaration above is taken for the doc of an undocumented one, and that declaration goes with it"
+		},
+		{
+			"name": "M-SET-DOC-BLANK-DOC-KEPT",
+			"type": "anyparse.query.SetDoc",
+			"method": "docAbove",
+			"find": "!SourceComments.isDocOpener(source, above.from)",
+			"replace": "!SourceComments.isDocBlock(source, above)",
+			"note": "an empty doc block is no doc, so set-doc leaves it standing over the new one"
+		},
+		{
+			"name": "M-SET-DOC-PLAIN-HIDES-DOC",
+			"type": "anyparse.query.SetDoc",
+			"method": "docAbove",
+			"find": "docAbove(source, tokens, above.from)",
+			"replace": "null",
+			"note": "a plain comment under a doc hides it, so set-doc adds a second doc below instead of replacing the first"
+		},
+		{
+			"name": "M-SET-DOC-PLAIN-IS-DOC",
+			"type": "anyparse.query.SetDoc",
+			"method": "docAbove",
+			"find": "above.isLine || !SourceComments.isDocOpener(source, above.from)",
+			"replace": "above.isLine",
+			"note": "a plain block above a declaration is its doc, so set-doc writes over a licence header or reports a section banner"
 		},
 		{
 			"name": "M-SET-DOC-NOTE-UNCUT",

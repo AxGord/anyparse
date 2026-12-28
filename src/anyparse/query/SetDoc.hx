@@ -10,7 +10,7 @@ using Lambda;
 /** Where a declaration's doc goes, or why the address has no such place. */
 private enum DocSlot {
 
-	/** `region` is what the new doc replaces; `further` the doc block directly above it, if one stands there. */
+	/** `region` is what the new doc replaces; `further` the next doc block above it, if one stands there. */
 	Slot(region: Span, further: Null<CommentTok>);
 
 	Refused(message: String);
@@ -23,9 +23,13 @@ private enum DocSlot {
  * rewrites a declaration AND its doc together (the whole declaration has to be
  * retyped); this edits ONLY the doc region, leaving the declaration untouched.
  *
- * The doc region is the block comment directly above the declaration if one exists
- * (replaced), else empty (the new doc is inserted before the declaration). A doc block
- * above that one documents something else: it stays, and `furtherDocNote` says so.
+ * The one answer to "which comment above a declaration is its doc": the nearest `/**` block that opens its own
+ * line, with nothing but plain comments between the two (replaced where it stands), the proof the deleting ops
+ * ask for as well. With none the doc region is empty and the new doc goes directly above the declaration, under
+ * any comment there: a licence header or a section banner is never replaced, nor is a doc block that shares its
+ * line with something before it. A doc block above the declaration's own documents something else: it stays, and
+ * `furtherDocNote` says so.
+ *
  * `text` is PLAIN prose: a continuation gutter the caller
  * wrote themselves is stripped (`RefactorSupport.ungutter`) rather than doubled, since this
  * op owns the gutter — supplying one produced ` * \t * text`, which the writer re-emits
@@ -100,9 +104,9 @@ private enum DocSlot {
 	}
 
 	/**
-	 * The doc slot of the declaration at `line:col`: from the block comment directly above it (the
-	 * declaration's own) to its first annotation or modifier, empty when it has none. Only that
-	 * nearest block is in the slot — a doc block above it documents something else.
+	 * The doc slot of the declaration at `line:col`: its own doc block (`docAbove`), or the empty place directly
+	 * above its first annotation or modifier when it has none. Only that nearest block is in the slot — a doc
+	 * block above it documents something else.
 	 */
 	private static function slotAt(source: String, line: Int, col: Int, plugin: GrammarPlugin): DocSlot {
 		final tree: QueryNode = switch ParseGate.parse(plugin, source, 'source') {
@@ -142,10 +146,26 @@ private enum DocSlot {
 		// doc under the first instead of its replacement.
 		final runStart: Int = ElementSpan.declRunStart(node, TreePath.parentOf(tree, node), span);
 		final tokens: Array<CommentTok> = SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
-		final own: Int = SourceComments.ownLineCommentAbove(source, tokens, runStart, true);
-		final from: Int = own < 0 ? runStart : own;
-		final above: Int = SourceComments.ownLineCommentAbove(source, tokens, from, true);
-		return Slot(new Span(from, runStart), tokens.find(t -> t.from == above && SourceComments.isDocBlock(source, t)));
+		final region: Span = docAbove(source, tokens, runStart) ?? new Span(runStart, runStart);
+		final further: Null<Span> = docAbove(source, tokens, region.from);
+		return Slot(region, tokens.find(t -> t.from == further?.from && !SourceComments.blockCommentIsBlank(source, t)));
+	}
+
+	/**
+	 * The doc block of what starts at `from`, with the whitespace under it: the nearest `/**` block that opens its
+	 * own line and has nothing but plain comments between it and `from`. A plain comment is never a doc (a licence
+	 * header, a section banner); a block sharing its line with code before it documents that code.
+	 */
+	private static function docAbove(source: String, tokens: Array<CommentTok>, from: Int): Null<Span> {
+		final above: Null<CommentTok> = tokens.filter(t -> t.to <= from).pop();
+		return if (above == null || source.substring(above.to, from).trim() != '')
+			null
+		else if (above.isLine || !SourceComments.isDocOpener(source, above.from))
+			docAbove(source, tokens, above.from)
+		else if (SourceText.startsItsLine(source, above.from))
+			new Span(above.from, from)
+		else
+			null;
 	}
 
 }
