@@ -124,6 +124,9 @@ typedef PushRange = { final local: String; final remote: String; final range: Nu
 	public static inline final USAGE: String =
 		'usage: dev scrub-guard [--list PATH] [--private-root DIR]... [--range A..B | --pre-push] [--quiet]';
 
+	/** The environment variable that names the token list. */
+	public static final LIST: String = 'ANYPARSE_SCRUB_LIST';
+
 	/** How many leading bytes of a file are looked at for a NUL before it counts as binary. */
 	private static inline final BINARY_PROBE: Int = 8192;
 
@@ -177,7 +180,7 @@ typedef PushRange = { final local: String; final remote: String; final range: Nu
 	public static function run(argv: Array<String>, tree: String, env: String -> Null<String>): Int {
 		final args: Args = new Args(argv);
 		final quiet: Bool = args.flag('--quiet');
-		final list: Null<String> = args.option('--list') ?? env('ANYPARSE_SCRUB_LIST');
+		final list: Null<String> = args.option('--list') ?? env(LIST);
 		final given: Array<String> = args.options('--private-root');
 		final roots: Array<String> = given.length > 0
 			? given

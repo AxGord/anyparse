@@ -50,7 +50,7 @@ using StringTools;
 		final repo: String = Repo.resolve(null);
 		final queue: String = args.option('--queue') ?? ReconFacts.queueOf(repo);
 		final out: Null<String> = args.option('--out');
-		final names: Null<String> = args.option('--private-names') ?? Sys.getEnv('ANYPARSE_SCRUB_LIST');
+		final names: Null<String> = args.option('--private-names') ?? Sys.getEnv(ScrubGuard.LIST);
 		final id: String = args.positionals(['<ID>'])[0];
 		final line: Null<QueueLine> = QueueFile.find(File.getContent(queue), id);
 		if (line == null) return refused('$queue has no line $id');
@@ -58,7 +58,7 @@ using StringTools;
 		if (why != null) return refused('$id: $why');
 		final brief: String = compose(File.getContent(Path.join([repo, TEMPLATE])), line);
 		final rules: Null<Array<Rule>> = LessonsFile.privateRules(names);
-		if (rules == null) say('no private-names list (--private-names, or ANYPARSE_SCRUB_LIST), that check was skipped');
+		if (rules == null) say('no private-names list (--private-names, or ${ScrubGuard.LIST}), that check was skipped');
 		final hits: Array<String> = ScrubGuard.scan('brief', brief, rules ?? []);
 		if (hits.length > 0)
 			return refused('$id: the private-names list matches (${hits.join(', ')}), and a result is pushed to a public branch');

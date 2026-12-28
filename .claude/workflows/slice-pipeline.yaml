@@ -1650,7 +1650,7 @@ states:
       land_table: "{{stdout}}"
     on_timeout: land_timeout
     cases:
-      "0": mark_landed
+      "0": main_push
       "77": land_stray
     default: land_red_owner
 
@@ -1797,8 +1797,29 @@ states:
       land: land
       fixes: fix_tree
       reject: reject
-      bookkeeping: mark_landed
+      bookkeeping: main_push
       stop: stopped
+
+  main_push:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # Cloud sessions clone GitHub, so main goes there after every land. Nothing here waits for it: the job pushes, waits for the
+    # CI and files a red one in the queue (`dev main-push`), and no end of it makes the land less good. The parent is told of a
+    # push that did not go out or a CI that is not green where it reads the lessons.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      out=$(node bin/dev.js main-push --watch 2>&1); rc=$?
+      printf '%s\n' "$out"
+      [ "$rc" -eq 0 ] || printf '== %s\nmain-push after the land (exit %s):\n%s\n' "$SLICE" "$rc" "$out" >> .claude/backups/slice-logs/lessons-pending.txt
+      exit "$rc"
+    env:
+      SLICE: "{{context.slice}}"
+      GIT_TERMINAL_PROMPT: "0"
+    detach: { result_key: main_pushed, stdout: all }
+    timeout: 5400000
+    on_success: mark_landed
+    on_error: mark_landed
 
   mark_landed:
     station: false
@@ -1856,7 +1877,7 @@ states:
       - FB-* slice (client feedback): SendMessage to the session named `ready-made-download-by-practice-id`
         (ListAgents shows it): slice id, merge SHA, one line of what changed for them. Never name the
         client project in anything committed to anyparse.
-      - Do not commit the batch files; never push.
+      - Do not commit the batch files; never push: the engine publishes main (state `main_push`).
       The worker's open items and the review's notes (cleanup files them in lessons-pending.txt; copy nothing). Its `lessons=filed N, triage M` line goes into your LANDED line verbatim; the filed lines need no read:
       {{stdout}}
       Then transition `cleanup`.

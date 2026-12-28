@@ -19,18 +19,28 @@ typedef ReleaseRun = {
 	final attempt: Int;
 	final finished: Bool;
 	final green: Bool;
+
+	/** How GitHub says it ended; empty while it runs. */
+	final conclusion: String;
+
+	/** The commit it runs on. */
+	final commit: String;
+
 	final url: String;
 
 }
 
 /** One job of a run and how it ended; `conclusion` is empty while it runs. */
-typedef ReleaseJob = { final name: String; final conclusion: String; }
+typedef ReleaseJob = { final id: String; final name: String; final conclusion: String; }
 
 /**
  * The one answer to "what became of the release run of a tag": the run that counts for it, its jobs, and which row of
- * docs/release.md § When a run fails a red one falls under.
+ * docs/release.md § When a run fails a red one falls under. `ofBranch`, `jobs` and `red` read the runs of any workflow.
  */
 @:nullSafety(Strict) final class ReleaseRuns {
+
+	/** What GitHub calls a run or a job that was stopped before its end. */
+	public static final CANCELLED: String = 'cancelled';
 
 	/** The repository on GitHub. */
 	public static final SLUG: String = 'AxGord/anyparse';
@@ -67,12 +77,16 @@ typedef ReleaseJob = { final name: String; final conclusion: String; }
 	/** The jobs of `run`, its latest attempt. */
 	public static function jobs(world: ReleaseWorld, run: ReleaseRun): Array<ReleaseJob> {
 		return listed(world, 'actions/runs/${run.id}/jobs?per_page=100', 'jobs')
-			.map(job -> { name: JValueTools.stringAt(job, 'name') ?? '', conclusion: JValueTools.stringAt(job, 'conclusion') ?? '' });
+			.map(job -> {
+				id: JValueTools.text(JValueTools.field(job, 'id')) ?? '',
+				name: JValueTools.stringAt(job, 'name') ?? '',
+				conclusion: JValueTools.stringAt(job, 'conclusion') ?? ''
+			});
 	}
 
 	/** The names of the `jobs` that ended neither green nor skipped. */
 	public static function failed(jobs: Array<ReleaseJob>): Array<String> {
-		return [ for (job in jobs) if (!SILENT.contains(job.conclusion)) job.name ];
+		return red(jobs).map(job -> job.name);
 	}
 
 	/** Whether every clean install ran and was green. */
@@ -106,15 +120,27 @@ typedef ReleaseJob = { final name: String; final conclusion: String; }
 		return jobs.exists(job -> job.name == NPM_JOB && job.conclusion == SUCCESS);
 	}
 
+	/** The runs of `workflow` that the pushes of `branch` started, the newest first. */
+	public static function ofBranch(world: ReleaseWorld, workflow: String, branch: String): Array<ReleaseRun> {
+		return listed(world, 'actions/workflows/$workflow/runs?branch=$branch&event=push&per_page=50', 'workflow_runs').map(read);
+	}
+
+	/** The `jobs` that ended neither green nor skipped. */
+	public static function red(jobs: Array<ReleaseJob>): Array<ReleaseJob> {
+		return jobs.filter(job -> !SILENT.contains(job.conclusion));
+	}
+
 	private static function read(run: JValue): ReleaseRun {
-		final id: String = JValueTools.text(JValueTools.field(run, 'id'))
-			?? throw new Exception('gh lists a run of $WORKFLOW without an id');
+		final id: String = JValueTools.text(JValueTools.field(run, 'id')) ?? throw new Exception('gh lists a run without an id');
+		final conclusion: String = JValueTools.stringAt(run, 'conclusion') ?? '';
 		return {
 			id: id,
 			byHand: JValueTools.stringAt(run, 'event') != 'push',
 			attempt: Std.parseInt(JValueTools.text(JValueTools.field(run, 'run_attempt')) ?? '') ?? 1,
 			finished: JValueTools.stringAt(run, 'status') == 'completed',
-			green: JValueTools.stringAt(run, 'conclusion') == SUCCESS,
+			green: conclusion == SUCCESS,
+			conclusion: conclusion,
+			commit: JValueTools.stringAt(run, 'head_sha') ?? '',
 			url: JValueTools.stringAt(run, 'html_url') ?? ''
 		};
 	}

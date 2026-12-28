@@ -53,6 +53,9 @@ typedef StandInRun = {
 	/** The versions of haxelib, and the status its page of any other one answers. */
 	public final haxelib: Array<String> = ['1.0.0'];
 
+	/** What `gh` prints for the log of a failed job, by the job's place in `jobs`, the first being 1. */
+	public final logs: Map<String, String> = [];
+
 	public final repo: String;
 	public final origin: String;
 
@@ -105,11 +108,14 @@ typedef StandInRun = {
 
 	/** One step of the release, `words` as `dev release` takes them. */
 	public function step(words: Array<String>): StepRun {
+		return captured(() -> Release.run(new Args(words), world()));
+	}
+
+	/** What `use` answers and prints. */
+	public function captured(use: () -> Int): StepRun {
 		var status: Int = -1;
 		var out: String = '';
-		final err: String = CliFixture.captureStderr(() ->
-			out = CliFixture.captureStdout(() -> status = Release.run(new Args(words), world()))
-		);
+		final err: String = CliFixture.captureStderr(() -> out = CliFixture.captureStdout(() -> status = use()));
 		return { status: status, out: out, err: err };
 	}
 
@@ -137,6 +143,19 @@ typedef StandInRun = {
 			status: status,
 			conclusion: conclusion,
 			attempt: attempt
+		};
+	}
+
+	/** A run of the CI that the push of main at `sha` started. */
+	public function mainRun(id: Int, sha: String, status: String, ?conclusion: String): StandInRun {
+		return {
+			id: id,
+			event: 'push',
+			branch: 'main',
+			sha: sha,
+			status: status,
+			conclusion: conclusion,
+			attempt: 1
 		};
 	}
 
@@ -193,9 +212,23 @@ typedef StandInRun = {
 		cmd('git -C $origin config receive.hideRefs $refs').run().check();
 	}
 
+	/** Has origin take every push again. */
+	public function open(): Void {
+		cmd('git -C $origin config --unset receive.hideRefs').run().check();
+	}
+
 	/** Pushes main as another checkout would: git moves `origin/main` here for a push to origin by its name or its own URL only. */
 	public function pushUnseen(): Void {
 		git(['push', '--quiet', 'file://$origin', 'main']);
+	}
+
+	/** Has origin take every push of the checkout and end its call as a failure, as a connection lost right after the update does. */
+	public function loseAnswers(): Void {
+		git([
+			'config',
+			'remote.origin.receivepack',
+			'taken() { git receive-pack "$$@"; return 1; }; taken'
+		]);
 	}
 
 	private function get(url: String): HttpAnswer {
@@ -217,27 +250,30 @@ typedef StandInRun = {
 
 	private function gh(words: Array<String>): String {
 		if (ghFails) throw new Exception('gh failed');
+		if (words[1] == 'view') return logs[words[3]] ?? throw new Exception('gh has no log of ${words[3]}');
 		if (words[0] != 'api') {
 			started.push(words.join(' '));
 			return '';
 		}
 		final path: String = words[1];
-		return JValueWriter.write(
-			if (path.contains('/workflows/release.yml/runs'))
-				JObject([JValueTools.entry('workflow_runs', JArray(runs.map(run)))])
-			else if (path.contains('/jobs'))
-				JObject([JValueTools.entry('jobs', JArray(jobs.map(job)))])
-			else if (path.contains('/releases'))
-				JArray([
-					for (tag => body in pages)
-						JObject([
-							JValueTools.entry('tag_name', JString(tag)),
-							JValueTools.entry('body', JString(body))
-						])
-				])
-			else
-				throw new Exception('gh was asked $path')
-		);
+		return JValueWriter.write(if (
+			path.contains('/workflows/release.yml/runs') || path.contains('/workflows/ci.yml/runs?branch=main&event=push&')
+		)
+			JObject([JValueTools.entry('workflow_runs', JArray(runs.map(run)))])
+		else if (path.contains('/jobs'))
+			JObject([
+				JValueTools.entry('jobs', JArray([ for (n => entry in jobs) job(n + 1, entry) ]))
+			])
+		else if (path.contains('/releases'))
+			JArray([
+				for (tag => body in pages)
+					JObject([
+						JValueTools.entry('tag_name', JString(tag)),
+						JValueTools.entry('body', JString(body))
+					])
+			])
+		else
+			throw new Exception('gh was asked $path'));
 	}
 
 	private static function run(run: StandInRun): JValue {
@@ -253,9 +289,10 @@ typedef StandInRun = {
 		]);
 	}
 
-	private static function job(entry: String): JValue {
+	private static function job(id: Int, entry: String): JValue {
 		final cut: Int = entry.lastIndexOf('=');
 		return JObject([
+			JValueTools.entry('id', JNumber(id)),
 			JValueTools.entry('name', JString(entry.substr(0, cut))),
 			JValueTools.entry('conclusion', JString(entry.substr(cut + 1)))
 		]);

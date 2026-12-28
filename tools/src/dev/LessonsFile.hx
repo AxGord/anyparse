@@ -90,6 +90,11 @@ enum LessonVerdict {
 	/** The classes of a lesson, as `slice-dispatch.yaml` `collect` words them. */
 	public static final CLASSES: Array<String> = [UNVERIFIED, REPRODUCED, 'loss', ARM_ROT, 'process'];
 
+	/**
+	 * The statuses of a line that still has its work ahead.
+	 */
+	public static final OPEN: Array<String> = ['pending', 'backlog', 'running'];
+
 	/** A pending line needs a difficulty; the repair of a rotted arm is a small one. */
 	private static inline final ARM_ROT_DIFFICULTY: Int = 4;
 
@@ -101,7 +106,6 @@ enum LessonVerdict {
 	private static final NEW_MARK: String = ' (new)';
 	private static final ID: EReg = ~/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$/;
 	private static final GLOB: EReg = ~/[*?\[]/;
-	private static final OPEN: Array<String> = ['pending', 'backlog', 'running'];
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -112,14 +116,14 @@ enum LessonVerdict {
 			queue: args.option('--queue') ?? Path.join([repo, '.claude/batch/queue.yaml']),
 			triage: args.option('--triage') ?? Path.join([repo, '.claude/backups/slice-logs/lessons-triage.txt']),
 			script: args.option('--queue-cli') ?? queueCli(),
-			names: args.option('--private-names') ?? Sys.getEnv('ANYPARSE_SCRUB_LIST')
+			names: args.option('--private-names') ?? Sys.getEnv(ScrubGuard.LIST)
 		};
 		final dir: String = args.positionals(['<logs dir>'])[0];
 		if (slice == null) throw new UsageError('missing --slice <ID>');
 		final report: LessonReport = file(dir, slice, paths);
 		if (!report.namesChecked)
 			Sys.stderr()
-				.writeString('lessons-file: no private-names list (--private-names, or ANYPARSE_SCRUB_LIST), that check was skipped\n');
+				.writeString('lessons-file: no private-names list (--private-names, or ${ScrubGuard.LIST}), that check was skipped\n');
 		Sys.println(summary(report));
 		return 0;
 	}
@@ -227,9 +231,7 @@ enum LessonVerdict {
 
 	/** Files `lesson` as a line of `queue` through the queue CLI `script`; null when it took it, else why it refused. */
 	public static function add(script: String, queue: String, lesson: Lesson): Null<String> {
-		final row: String = mapping(lesson);
-		final run: Result = cmd('$script $queue --add $row').run();
-		return run.ok ? null : 'the queue CLI refused it: ${oneLine(run.firstError())}';
+		return addRow(script, queue, mapping(lesson));
 	}
 
 	/**
@@ -247,6 +249,12 @@ enum LessonVerdict {
 
 	public static function touched(entry: String): String {
 		return (entry.endsWith(NEW_MARK) ? entry.substr(0, entry.length - NEW_MARK.length) : entry).trim();
+	}
+
+	/** Adds `row`, a line as `LessonRowJsonWriter` writes it, to `queue` through the queue CLI `script`; null, or why it refused. */
+	public static function addRow(script: String, queue: String, row: String): Null<String> {
+		final run: Result = cmd('$script $queue --add $row').run();
+		return run.ok ? null : 'the queue CLI refused it: ${oneLine(run.firstError())}';
 	}
 
 	/**

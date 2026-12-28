@@ -3808,7 +3808,7 @@
 		{
 			"name": "M-LESSONS-CLI-REFUSAL",
 			"type": "dev.LessonsFile",
-			"method": "add",
+			"method": "addRow",
 			"find": "return run.ok ? null : 'the queue CLI refused it: ${oneLine(run.firstError())}';",
 			"replace": "return null;",
 			"note": "a record the queue CLI refused counts as filed and is in neither the queue nor the triage file"
@@ -3953,7 +3953,7 @@
 			"name": "M-LESSONS-MAIN-ENV-LIST",
 			"type": "dev.LessonsFile",
 			"method": "main",
-			"find": "?? Sys.getEnv('ANYPARSE_SCRUB_LIST')",
+			"find": "?? Sys.getEnv(ScrubGuard.LIST)",
 			"replace": "?? null",
 			"note": "the pipeline's scrub list is not read, so the private-names check is skipped at every land"
 		},
@@ -8329,7 +8329,7 @@
 			"name": "M-RELEASE-PUSH-UNGUARDED",
 			"type": "dev.Release",
 			"method": "push",
-			"find": "if ((_world.env(SCRUB_LIST) ?? '') == '')",
+			"find": "if ((_world.env(ScrubGuard.LIST) ?? '') == '')",
 			"replace": "if (false)",
 			"note": "main is pushed with no list of the names to keep out"
 		},
@@ -9187,6 +9187,158 @@
 			"find": "[tree, mainOf(tree)]",
 			"replace": "[tree]",
 			"note": "a worktree that has no engine yet gets a recon without the owner and mention answers"
+		},
+		{
+			"name": "M-MAIN-PUSH-ALWAYS-WATCHES",
+			"type": "dev.MainPush",
+			"method": "run",
+			"find": "watch ? MainCi.follow(world, commit, queue) : 0",
+			"replace": "MainCi.follow(world, commit, queue)",
+			"note": "a push by hand waits for the CI nobody asked it about"
+		},
+		{
+			"name": "M-MAIN-PUSH-CARRIED-PUSHED",
+			"type": "dev.MainPush",
+			"method": "attempt",
+			"find": "holds(world, from, to)",
+			"replace": "from == to",
+			"note": "a main that another push carried counts as one that parted from it"
+		},
+		{
+			"name": "M-MAIN-PUSH-DIVERGED-TRIED",
+			"type": "dev.MainPush",
+			"method": "attempt",
+			"find": "!holds(world, to, from)",
+			"replace": "false",
+			"note": "a main that does not hold the published one is handed to git, whose refusal reads as a push to try again"
+		},
+		{
+			"name": "M-MAIN-PUSH-ONE-TRY",
+			"type": "dev.MainPush",
+			"method": "push",
+			"find": "case Failed(_, sent):",
+			"replace": "case Failed(_, sent) if (false):",
+			"note": "a push that lost the race against another one is reported as failed"
+		},
+		{
+			"name": "M-MAIN-PUSH-TAKEN-UNWATCHED",
+			"type": "dev.MainPush",
+			"method": "run",
+			"find": "watch && sent",
+			"replace": "false",
+			"note": "nobody waits for the CI of a push that origin took and whose call failed"
+		},
+		{
+			"name": "M-MAIN-PUSH-SENT-FORGOTTEN",
+			"type": "dev.MainPush",
+			"method": "attempt",
+			"find": "${fetched.firstError()}', sent)",
+			"replace": "${fetched.firstError()}', null)",
+			"note": "a try that did not reach origin forgets the commit an earlier one sent"
+		},
+		{
+			"name": "M-MAIN-PUSH-LATER-WATCHED",
+			"type": "dev.MainPush",
+			"method": "attempt",
+			"find": "from == sent",
+			"replace": "sent != null",
+			"note": "a commit that a later push of another process carried is watched here as well"
+		},
+		{
+			"name": "M-MAIN-PUSH-SCRUB-IGNORED",
+			"type": "dev.MainPush",
+			"method": "uncleanIn",
+			"find": "ScrubGuard.run(['--range', '$commit^..$commit'], world.repo, world.env) != 0",
+			"replace": "false",
+			"note": "a name the scrub guard finds, or a list it cannot read, does not stop the push"
+		},
+		{
+			"name": "M-MAIN-PUSH-TAKES-TAGS",
+			"type": "dev.MainPush",
+			"method": "attempt",
+			"find": "'--no-follow-tags', ",
+			"replace": "",
+			"note": "a push of main takes its tags along where git is set to follow them"
+		},
+		{
+			"name": "M-MAIN-PUSH-WITHOUT-LIST",
+			"type": "dev.MainPush",
+			"method": "uncleanIn",
+			"find": "(world.env(ScrubGuard.LIST) ?? '') == ''",
+			"replace": "false",
+			"note": "main is pushed from a machine that names no list of private names"
+		},
+		{
+			"name": "M-MAIN-PUSH-RANGE-AS-ONE-DIFF",
+			"type": "dev.MainPush",
+			"method": "uncleanIn",
+			"find": "'$commit^..$commit'",
+			"replace": "'$from..$to'",
+			"note": "a name one commit adds and a later one takes out is published in the history"
+		},
+		{
+			"name": "M-MAIN-CI-FILED-TWICE",
+			"type": "dev.MainCi",
+			"method": "filed",
+			"find": "open != null",
+			"replace": "open != null && open.id == ''",
+			"note": "a second red run adds a second line while the first is open"
+		},
+		{
+			"name": "M-MAIN-CI-GIVES-UP-AT-ONCE",
+			"type": "dev.MainCi",
+			"method": "ended",
+			"find": "++unread < PATIENCE",
+			"replace": "false",
+			"note": "a run GitHub does not show yet, or one unanswered ask, ends the wait"
+		},
+		{
+			"name": "M-MAIN-CI-INFORMATION-COUNTS",
+			"type": "dev.MainCi",
+			"method": "read",
+			"find": "!job.name.contains(INFORMATIONAL)",
+			"replace": "true",
+			"note": "the failure of a job known as informational makes main red"
+		},
+		{
+			"name": "M-MAIN-CI-LOG-TO-THE-END",
+			"type": "dev.MainCi",
+			"method": "logEnd",
+			"find": "end == 0 ? lines.length : end",
+			"replace": "lines.length",
+			"note": "the queue line shows the cleanup of the job and not its error"
+		},
+		{
+			"name": "M-MAIN-CI-NAMES-A-STOPPED-JOB",
+			"type": "dev.MainCi",
+			"method": "cause",
+			"find": "jobs.find(job -> job.conclusion != ReleaseRuns.CANCELLED) ?? jobs[0]",
+			"replace": "jobs[0]",
+			"note": "the line names a job GitHub stopped and not the one that failed"
+		},
+		{
+			"name": "M-MAIN-CI-NOT-URGENT",
+			"type": "dev.MainCi",
+			"method": "filed",
+			"find": "priority: 'urgent'",
+			"replace": "priority: 'high'",
+			"note": "the line of a red main waits behind the window"
+		},
+		{
+			"name": "M-MAIN-CI-REPLACED-IS-RED",
+			"type": "dev.MainCi",
+			"method": "read",
+			"find": "run.conclusion == ReleaseRuns.CANCELLED && at > 0",
+			"replace": "false",
+			"note": "a run that a newer push replaced is filed as red"
+		},
+		{
+			"name": "M-MAIN-CI-STOPPED-PASSES",
+			"type": "dev.MainCi",
+			"method": "read",
+			"find": "ReleaseRuns.CANCELLED && at > 0) return Replaced(runs[at - 1].url)",
+			"replace": "ReleaseRuns.CANCELLED) return Replaced(run.url)",
+			"note": "a run stopped at its time limit, with no newer one, passes in silence"
 		}
 	]
 }

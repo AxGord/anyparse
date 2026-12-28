@@ -60,6 +60,7 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 		{ name: 'decision', main: Decision.main, usage: Decision.USAGE },
 		{ name: 'docs-gen', main: DocsGen.main, usage: DocsGen.USAGE },
 		{ name: 'main-commit', main: MainCommit.main, usage: MainCommit.USAGE },
+		{ name: 'main-push', main: MainPush.main, usage: MainPush.USAGE },
 		{ name: 'lessons-file', main: LessonsFile.main, usage: LessonsFile.USAGE },
 		{ name: 'recon-facts', main: ReconFacts.main, usage: ReconFacts.USAGE },
 		{ name: 'split-apply', main: SplitApply.main, usage: SplitApply.USAGE },

@@ -79,7 +79,7 @@ import dev.ReleaseRuns;
 	}
 
 	private static function job(name: String, conclusion: String): ReleaseJob {
-		return { name: name, conclusion: conclusion };
+		return { id: '1', name: name, conclusion: conclusion };
 	}
 
 	private static function run(byHand: Bool): ReleaseRun {
@@ -89,6 +89,8 @@ import dev.ReleaseRuns;
 			attempt: 1,
 			finished: true,
 			green: false,
+			conclusion: 'failure',
+			commit: 'here',
 			url: ''
 		};
 	}

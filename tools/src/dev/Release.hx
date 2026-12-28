@@ -64,7 +64,6 @@ typedef ReleaseOptions = {
 	private static inline final START_ASKS: Int = 40;
 	private static final REMOTE: String = 'origin';
 	private static final BRANCH: String = 'main';
-	private static final SCRUB_LIST: String = 'ANYPARSE_SCRUB_LIST';
 
 	/** What `git ls-remote` puts before the name of a tag, and after the one row that names an annotated tag's commit. */
 	private static final TAG_REF: String = 'refs/tags/';
@@ -166,8 +165,8 @@ typedef ReleaseOptions = {
 
 	/** Publishes main as it stands, fast-forward and past the scrub guard; prints its commit, the one the release is then of. */
 	private function push(): Int {
-		if ((_world.env(SCRUB_LIST) ?? '') == '') return refuse([
-			'$SCRUB_LIST is not set, so nothing says which names must stay out of a push: set it and start Claude again'
+		if ((_world.env(ScrubGuard.LIST) ?? '') == '') return refuse([
+			'${ScrubGuard.LIST} is not set, so nothing says which names must stay out of a push: set it and start Claude again'
 		]);
 		final head: String = commitOf(BRANCH);
 		if (texts(head) == null) return refuse(['${ReleaseNotes.CHANGELOG} of $BRANCH has no text for $_version']);
