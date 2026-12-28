@@ -288,7 +288,7 @@ final class OracleServerPortTest extends Test {
 		}], 1024, 1);
 		final replies: Array<Null<ConnectResult>> = [null, { status: 0, output: '{"jsonrpc":"2.0","id":1,"result":null}' }];
 		CliFixture.always(
-			server.cancel, () -> Assert.isTrue(OracleServerPool.answers(server, () -> replies.shift()), 'the second reply reads')
+			server.cancel, () -> Assert.isTrue(OracleServerPool.answers(server, 60000, _ -> replies.shift()), 'the second reply reads')
 		);
 		#else
 		Assert.pass('non-node target');
@@ -311,7 +311,7 @@ final class OracleServerPortTest extends Test {
 		Assert.isFalse(server.running(), 'and ended');
 		var asked: Int = 0;
 		Assert.isFalse(
-			OracleServerPool.answers(server, () -> {
+			OracleServerPool.answers(server, 60000, _ -> {
 				asked++;
 				return null;
 			}),
@@ -364,6 +364,14 @@ final class OracleServerPortTest extends Test {
 		#else
 		Assert.pass('non-node target');
 		#end
+	}
+
+	/** A client dialing a port its own system can hand it as an outgoing one connects to itself when nothing listens there yet. */
+	@:pin('control')
+	@:killer('M-SERVER-PORT-AMONG-THE-OUTGOING')
+	public function testAServerPortIsNeverAnOutgoingOne(): Void {
+		final linuxOutgoing: Int = 32768;
+		Assert.same([], [ for (_ in 0...1000) CompilerServer.randomPort() ].filter(port -> port >= linuxOutgoing));
 	}
 
 	#if nodejs

@@ -85,7 +85,7 @@
 			"name": "M-DISPLAY-IGNORES-DIR",
 			"type": "anyparse.check.haxe.oracle.CompilerServer",
 			"method": "connect",
-			"find": "if (cwd != null) Reflect.setField(opts, 'cwd', cwd);",
+			"find": "cwd: cwd,",
 			"replace": "",
 			"note": "the display server is warmed and queried from the process cwd, so a configuration with a dir never warms and the oracle-assisted phase is skipped"
 		},
@@ -1532,6 +1532,134 @@
 			"find": "OracleRunMemo.of(oracles)?.readsStored() == true",
 			"replace": "true",
 			"note": "the builds of a tree the run wrote are read from disk instead of compiled"
+		},
+		{
+			"name": "M-SERVER-CONNECT-UNBOUNDED",
+			"type": "anyparse.check.haxe.oracle.CompilerServer",
+			"method": "connect",
+			"find": "timeout: bound",
+			"replace": "timeout: null",
+			"note": "a client of a server that accepts and never answers stands, and the run with it"
+		},
+		{
+			"name": "M-SERVER-PORT-AMONG-THE-OUTGOING",
+			"type": "anyparse.check.haxe.oracle.CompilerServer",
+			"method": "randomPort",
+			"find": "Std.random(PORT_SPAN)",
+			"replace": "Std.random(2 * PORT_SPAN)",
+			"note": "a client polling an unbound port in the outgoing range can be given that port, connect to itself and wait forever"
+		},
+		{
+			"name": "M-POOL-POLL-OUTLIVES-ITS-BOUND",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "answers",
+			"find": "if (left <= 0) return false;",
+			"replace": "",
+			"note": "every ask of a mute server is waited for, not the poll as a whole"
+		},
+		{
+			"name": "M-POOL-INVALIDATION-UNBOUNDED",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "invalidation",
+			"find": "timeout: bound",
+			"replace": "timeout: 0",
+			"note": "a lone invalidation runs in this process, where nothing else ends it"
+		},
+		{
+			"name": "M-POOL-INVALIDATIONS-WAIT-IN-TURN",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "invalidate",
+			"find": "CompilerServer.batchBound(_bounds.answer)",
+			"replace": "null",
+			"note": "a mute server costs the bound of one invalidation once per round of the batch"
+		},
+		{
+			"name": "M-POOL-COMPILE-UNBOUNDED",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "compileJob",
+			"find": "timeout: _bounds.compile",
+			"replace": "timeout: 0",
+			"note": "a lone compile runs in this process, where nothing else ends it"
+		},
+		{
+			"name": "M-POOL-COMPILES-AFTER-A-HELD-WARMING",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "settle",
+			"find": "if (refused(run)) end(_warmed[k]);",
+			"replace": "{}",
+			"note": "a server that held its first compile is handed the next one too"
+		},
+		{
+			"name": "M-POOL-KEEPS-A-SERVER-MUTE-TO-POSITIONS",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "positionsIn",
+			"find": "if (!answers[k].heard)",
+			"replace": "if (false)",
+			"note": "a server that held a position request stays in the pool, and the next compile waits on it"
+		},
+		{
+			"name": "M-DISPLAY-POSITION-UNBOUNDED",
+			"type": "anyparse.check.haxe.oracle.CompilerDisplayOracle",
+			"method": "positionJob",
+			"find": "timeout: bound",
+			"replace": "timeout: 0",
+			"note": "a lone position request runs in this process, where nothing else ends it"
+		},
+		{
+			"name": "M-DISPLAY-POSITIONS-WAIT-IN-TURN",
+			"type": "anyparse.check.haxe.oracle.CompilerDisplayOracle",
+			"method": "positionsOver",
+			"find": "CompilerServer.batchBound(bound)",
+			"replace": "null",
+			"note": "a mute server costs the bound of one position request once per round of the batch"
+		},
+		{
+			"name": "M-SERVER-CONNECT-ANSWERS-FOR-NO-CLIENT",
+			"type": "anyparse.check.haxe.oracle.CompilerServer",
+			"method": "connect",
+			"find": "return res.error == null ?",
+			"replace": "return true ?",
+			"note": "a client that never ran reads as one that ran with no status, so a machine with no compiler burns the whole warm poll"
+		},
+		{
+			"name": "M-SERVER-CONNECT-DROPS-STDOUT",
+			"type": "anyparse.check.haxe.oracle.CompilerServer",
+			"method": "connect",
+			"find": "text(res.stdout) + text(res.stderr)",
+			"replace": "text(res.stderr)",
+			"note": "what a build prints is missing from a warm rejection"
+		},
+		{
+			"name": "M-POOL-HELD-COMPILE-ENDS-THE-FIRST",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "compileTimed",
+			"find": "if (refused(run)) {\n\t\t\tend(oracles[i]);",
+			"replace": "if (refused(run)) {\n\t\t\tend(oracles[0]);",
+			"note": "the first configuration loses its server for another one that went mute, and the mute one is asked again"
+		},
+		{
+			"name": "M-POOL-HELD-INVALIDATION-ENDS-THE-FIRST",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "compileTimed",
+			"find": "for (i in unheard) end(oracles[i]);",
+			"replace": "for (i in unheard) end(oracles[0]);",
+			"note": "the first configuration loses its server for another one that held an invalidation, and that one is asked again"
+		},
+		{
+			"name": "M-POOL-HELD-POSITION-ENDS-THE-FIRST",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "positionsIn",
+			"find": "end(oracles[owner.oracle]);",
+			"replace": "end(oracles[0]);",
+			"note": "the first configuration loses its server for another one that held a position request, and that one is asked again"
+		},
+		{
+			"name": "M-POOL-HELD-WARMING-ENDS-THE-FIRST",
+			"type": "anyparse.check.haxe.oracle.OracleServerPool",
+			"method": "settle",
+			"find": "end(_warmed[k]);",
+			"replace": "end(_warmed[0]);",
+			"note": "the first configuration loses its server for another one that held its first compile, and that one is asked again"
 		}
 	]
 }

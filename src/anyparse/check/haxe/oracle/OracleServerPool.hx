@@ -22,6 +22,12 @@ typedef PoolServer = { var port: Int; var seen: Map<String, Null<String>>; var r
 typedef PositionAsk = { content: String, at: Int };
 
 /**
+ * Milliseconds the pool waits on a server that says nothing: `answer` for the short requests (the whole readiness poll, an
+ * invalidation), `compile` for one that types code (a compile, a position request).
+ */
+typedef PoolBounds = { answer: Int, compile: Int };
+
+/**
  * The run's own `haxe --wait` servers, one per configuration, for the plain typechecks a `--fix` run repeats over trees
  * that differ by a file or two: the risky fix's covering compile, its bisect probes, the oracle-assisted batch. The one
  * answer to "which warm compiler server typechecks for this run".
@@ -49,6 +55,11 @@ typedef PositionAsk = { content: String, at: Int };
  * moved by a path no invalidation reaches: a file that appeared or vanished (an ambient import file) or one that is no
  * module (a file a macro reads).
  *
+ * ## A server that stops answering
+ *
+ * No wait on a server is open-ended (`PoolBounds`): one that leaves a request unanswered past its bound is ended like one
+ * that refused the connection, and its configuration is compiled cold from then on, with the same verdict.
+ *
  * Declined with the report-mode warm path by `APQ_NO_ORACLE_SERVER`. A server holds its compiled project while it waits,
  * so the machine's memory (`ProcessSpawn.resident`) bounds how many start, the first configurations first; the compile
  * budget (`ProcessSpawn.parallelism`) bounds only how many of them compile at once.
@@ -71,6 +82,12 @@ typedef PositionAsk = { content: String, at: Int };
 	/** The ending of a path the compiler loads as a module: the only files a `server/invalidate` of the path itself reaches. */
 	private static final MODULE_EXTENSION: String = '.hx';
 
+	/**
+	 * The bounds of a run. An invalidation waits its turn behind others at its server and a collection of what the server holds
+	 * may fall into it, so `answer` is a minute where a request alone takes a moment; `compile` is what any job of a batch gets.
+	 */
+	private static final BOUNDS: PoolBounds = { answer: 60 * 1000, compile: ProcessSpawn.JOB_BOUND };
+
 	private final _servers: Map<String, PoolServer> = [];
 
 	/** Each server's own batch, its one job the server, by configuration: ended by `stop`, or alone by `end`. */
@@ -79,11 +96,17 @@ typedef PositionAsk = { content: String, at: Int };
 	/** The configurations whose warm compile was red only in files the run cannot write: they are compiled cold from then on. */
 	private final _skipped: Array<String> = [];
 
+	/** The configurations `_warming` compiles, in its jobs' order. */
+	private final _warmed: Array<OracleConfig> = [];
+
 	/** Every path the run may write, read afresh at each compile (`OracleRunMemo`'s list). */
 	private final _written: () -> Array<String>;
 
 	/** The next port a server may be tried on: random unless a caller names them, which a test does to hold one. */
 	private final _candidate: () -> Int;
+
+	/** How long a server may leave a request unanswered: `BOUNDS` unless a caller names its own, which a test does. */
+	private final _bounds: PoolBounds;
 
 	/** Whether `start` started the servers: the pool starts once per run. */
 	private var _started: Bool = false;
@@ -91,9 +114,10 @@ typedef PositionAsk = { content: String, at: Int };
 	/** Each server's first compile, run in the background from `start`. */
 	private var _warming: Null<PendingRuns> = null;
 
-	public function new(written: () -> Array<String>, ?candidate: () -> Int) {
+	public function new(written: () -> Array<String>, ?candidate: () -> Int, ?bounds: PoolBounds) {
 		_written = written;
 		_candidate = candidate ?? CompilerServer.randomPort;
+		_bounds = bounds ?? BOUNDS;
 	}
 
 	/**
@@ -135,7 +159,7 @@ typedef PositionAsk = { content: String, at: Int };
 	/**
 	 * For each of `oracles`, where its server says the declaration of the name is written at each of its `asks`, an ask's
 	 * `content` read as the text of `file` in place of its bytes on disk (`CompilerDisplayOracle.positionsOver`); null for a
-	 * configuration the pool holds no server for or whose server did not take an invalidation, and a null answer where the
+	 * configuration the pool holds no server for or whose server left a request unanswered, and a null answer where the
 	 * compiler names none. As before a compile, every path the run may write whose text moved is dropped first, and then
 	 * `file` itself, whose cached module the server would answer from instead of a text handed in; one drop serves every
 	 * ask, since the compiler keeps no module it typed from a handed-in text. `file` then counts as moved, so the next
@@ -148,7 +172,7 @@ typedef PositionAsk = { content: String, at: Int };
 		#if nodejs
 		final held: Array<Int> = [ for (i in 0...oracles.length) if (_servers.exists(keyOf(oracles[i]))) i ];
 		if (held.length == 0) return out;
-		_warming?.await();
+		settle();
 		final now: Map<String, Null<String>> = texts();
 		for (i in held) renew(oracles[i], now);
 		final asked: Array<Int> = [ for (i in held) if (_servers.exists(keyOf(oracles[i]))) i ];
@@ -167,10 +191,14 @@ typedef PositionAsk = { content: String, at: Int };
 			owners.push(owner);
 			out[owner.oracle] ??= [ for (_ in asks[owner.oracle]) null ];
 		}
-		final answers: Array<Null<TypeReplyPosition>> = CompilerDisplayOracle.positionsOver(file, requests);
+		final answers: Array<PositionAnswer> = CompilerDisplayOracle.positionsOver(file, requests, _bounds.compile);
 		for (k => owner in owners) {
 			final row: Null<Array<Null<TypeReplyPosition>>> = out[owner.oracle];
-			if (row != null) row[owner.ask] = answers[k];
+			if (row != null) row[owner.ask] = answers[k].position;
+		}
+		for (k => owner in owners) if (!answers[k].heard) {
+			end(oracles[owner.oracle]);
+			out[owner.oracle] = null;
 		}
 		#end
 		return out;
@@ -207,7 +235,9 @@ typedef PositionAsk = { content: String, at: Int };
 			else
 				bringUp(o, ports, snapshot);
 			final up: Null<PoolServer> = _servers[keyOf(o)];
-			if (up != null) warm.push({ args: compileArgs(up.port, o), cwd: o.dir });
+			if (up == null) continue;
+			warm.push(compileJob(up.port, o));
+			_warmed.push(o);
 		}
 		_warming = ProcessSpawn.startAll(warm, BUFFER, ProcessSpawn.parallelism());
 		#end
@@ -218,7 +248,7 @@ typedef PositionAsk = { content: String, at: Int };
 		final out: Array<Null<ProcessRun>> = [ for (_ in oracles) null ];
 		#if nodejs
 		if (!_servers.keys().hasNext()) return out;
-		_warming?.await();
+		settle();
 		final now: Map<String, Null<String>> = texts();
 		// a skipped server is never compiled through, so its drift from `now` is no reason to replace it
 		for (oracle in oracles) if (!_skipped.contains(keyOf(oracle))) renew(oracle, now);
@@ -231,7 +261,7 @@ typedef PositionAsk = { content: String, at: Int };
 		final compiled: Array<Int> = [ for (i in asked) if (!unheard.contains(i)) i ];
 		final runs: Array<ProcessRun> = ProcessSpawn.runAll([ for (i in compiled) {
 			final server: Null<PoolServer> = _servers[keyOf(oracles[i])];
-			{ args: server == null ? [] : compileArgs(server.port, oracles[i]), cwd: oracles[i].dir };
+			server == null ? { args: [], cwd: oracles[i].dir } : compileJob(server.port, oracles[i]);
 		} ], BUFFER, ProcessSpawn.parallelism());
 		for (k in 0...compiled.length) {
 			final i: Int = compiled[k];
@@ -324,14 +354,45 @@ typedef PositionAsk = { content: String, at: Int };
 			final server: Null<PoolServer> = _servers[keyOf(oracle)];
 			if (server != null)
 				for (path in moved(server.seen, now).concat(dropped))
-					for (job in invalidation(server, oracle, path)) invalidations.push({ index: i, job: job });
+					for (job in invalidation(server, oracle, path, _bounds.answer)) invalidations.push({ index: i, job: job });
 		}
-		final replies: Array<ProcessRun> = ProcessSpawn.runAll(invalidations.map(v -> v.job), BUFFER, ProcessSpawn.parallelism());
+		final replies: Array<ProcessRun> = ProcessSpawn.runAll(
+			invalidations.map(v -> v.job), BUFFER, ProcessSpawn.parallelism(), false, CompilerServer.batchBound(_bounds.answer)
+		);
 		final unheard: Array<Int> = [];
 		for (k => asking in invalidations)
 			if (!CompilerServer.isServerReply(replies[k].out + replies[k].err) && !unheard.contains(asking.index))
 				unheard.push(asking.index);
 		return unheard;
+	}
+
+	/** Whether the server on `port` answers a display request, within `PoolBounds.answer` in all and a bounded number of tries. */
+	private function ready(port: Int, oracle: OracleConfig, server: PendingRuns): Bool {
+		return answers(
+			server, _bounds.answer,
+			left ->
+				CompilerServer.connect(
+					port, oracle.hxml, oracle.dir, ['--display', CompilerServer.invalidateRequest(oracle.hxml)], oracle.defines, null, left
+				)
+		);
+	}
+
+	/** The client run of a typecheck of `oracle` through the server on `port`. */
+	private function compileJob(port: Int, oracle: OracleConfig): SpawnJob {
+		return {
+			args: CompilerServer.connectArgs(port, oracle.hxml, ['--no-output'], oracle.defines),
+			cwd: oracle.dir,
+			timeout: _bounds.compile
+		};
+	}
+
+	/**
+	 * Waits for the servers' first compiles and ends each server whose compile brought no verdict: the next one would wait on
+	 * it as long again. Asked again it changes nothing: the batch keeps its answer, and an ended server never comes back.
+	 */
+	private function settle(): Void {
+		final warming: Null<PendingRuns> = _warming;
+		if (warming != null) for (k => run in warming.await()) if (refused(run)) end(_warmed[k]);
 	}
 
 	/**
@@ -357,30 +418,17 @@ typedef PositionAsk = { content: String, at: Int };
 		return out;
 	}
 
-	/** Whether the server on `port` answers a display request yet, given a bounded number of tries. */
-	private static function ready(port: Int, oracle: OracleConfig, server: PendingRuns): Bool {
-		return answers(
-			server,
-			() ->
-				CompilerServer.connect(
-					port, oracle.hxml, oracle.dir, ['--display', CompilerServer.invalidateRequest(oracle.hxml)], oracle.defines
-				)
-		);
-	}
-
-	/** The client arguments of a typecheck of `oracle` through the server on `port`. */
-	private static function compileArgs(port: Int, oracle: OracleConfig): Array<String> {
-		return CompilerServer.connectArgs(port, oracle.hxml, ['--no-output'], oracle.defines);
-	}
-
 	/**
 	 * The `server/invalidate` requests dropping `path` from `server`, the server of `oracle`: one per name the server may hold
 	 * the module by, so a file reached through a `-lib` dev path that spells a symlink is dropped as well.
 	 */
-	private static function invalidation(server: PoolServer, oracle: OracleConfig, path: String): Array<SpawnJob> {
+	private static function invalidation(server: PoolServer, oracle: OracleConfig, path: String, bound: Int): Array<SpawnJob> {
 		return [
-			for (request in CompilerServer.invalidateRequests(path))
-				{ args: CompilerServer.connectArgs(server.port, oracle.hxml, ['--display', request], oracle.defines), cwd: oracle.dir }
+			for (request in CompilerServer.invalidateRequests(path)) {
+				args: CompilerServer.connectArgs(server.port, oracle.hxml, ['--display', request], oracle.defines),
+				cwd: oracle.dir,
+				timeout: bound
+			}
 		];
 	}
 
@@ -419,14 +467,19 @@ typedef PositionAsk = { content: String, at: Int };
 	}
 
 	/**
-	 * Polls `ask` until a server reply, while `server` runs: one that exited never answers. A null is a client that did not run,
-	 * which says nothing about the server, so it does not end the poll.
+	 * Polls `ask` until a server reply, while `server` runs and for `bound` milliseconds in all, each ask given what is `left` of
+	 * them: a server that exited never answers, and one that holds an ask to the end has none left to give. A null is a client that
+	 * did not run, which says nothing about the server, so it does not end the poll.
 	 */
-	private static function answers(server: PendingRuns, ask: () -> Null<ConnectResult>): Bool {
+	private static function answers(server: PendingRuns, bound: Int, ask: (left: Int) -> Null<ConnectResult>): Bool {
 		#if nodejs
+		final until: Float = Date.now().getTime() + bound;
 		for (_ in 0...READY_ATTEMPTS) {
+			// an ask handed no time would have no limit at all: `spawnSync` reads a zero timeout as none
+			final left: Int = Math.ceil(until - Date.now().getTime());
+			if (left <= 0) return false;
 			if (!server.running()) return false;
-			final reply: Null<ConnectResult> = ask();
+			final reply: Null<ConnectResult> = ask(left);
 			if (reply != null && CompilerServer.isServerReply(reply.output)) return true;
 			js.node.ChildProcess.spawnSync('sleep', ['0.1']);
 		}

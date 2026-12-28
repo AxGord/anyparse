@@ -97,6 +97,12 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	public static inline final IDLE_ONLY: Int = -1;
 
 	/**
+	 * What one job that names no `timeout` of its own is granted in `driverBound`: ten minutes, some twenty times what a
+	 * large project's compile takes on a loaded machine.
+	 */
+	public static inline final JOB_BOUND: Int = 10 * 60 * 1000;
+
+	/**
 	 * The OCaml runtime parameters every `haxe` the oracle starts runs under unless `APQ_ORACLE_GC` names others: a
 	 * 16M-word minor heap and a `space_overhead` of 400, which collect a compile's short-lived allocations far less
 	 * often. The collector's settings change when memory is reclaimed, never what the compiler answers.
@@ -123,12 +129,6 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * and the later major collections of `DEFAULT_GC` raise a large project's peak by a few hundred megabytes.
 	 */
 	private static inline final GC_MEMORY: Float = 0.5 * 1024 * 1024 * 1024;
-
-	/**
-	 * What one job that names no `timeout` of its own is granted in `driverBound`: ten minutes, some twenty times what a
-	 * large project's compile takes on a loaded machine.
-	 */
-	private static inline final JOB_BOUND: Float = 10 * 60 * 1000;
 
 	/**
 	 * What a short program (`isShort`) run in this process is granted when its job names no `timeout`: git plumbing and

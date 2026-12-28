@@ -42,6 +42,12 @@ typedef PositionRequest = {
 };
 
 /**
+ * What one request of `CompilerDisplayOracle.positionsOver` came back with: the `position` the compiler names, null for none,
+ * and whether the request was `heard` — false when its client ended without an exit status, so the server may be a mute one.
+ */
+typedef PositionAnswer = { position: Null<TypeReplyPosition>, heard: Bool };
+
+/**
  * A `TypeOracle` backed by the Haxe DISPLAY protocol against a warm compilation
  * server — the compiler-oracle TAIL for a resolver-unreachable autofix (the
  * generics / inference locals `explicit-local-type`'s structural arm cannot pin).
@@ -175,14 +181,15 @@ typedef PositionRequest = {
 
 	/**
 	 * Where the compiler says the declaration of the name each of `requests` asks about is written, the request's `content`
-	 * read as the text of `file` in place of its bytes on disk (`-D display-stdin`); null for one it names none for. Asked at
-	 * once within the compile budget: requests to one server wait their turn there, requests to different servers overlap.
+	 * read as the text of `file` in place of its bytes on disk (`-D display-stdin`); a null position for one it names none for.
+	 * Asked at once within the compile budget: requests to one server wait their turn there, requests to different servers
+	 * overlap. A request still waiting after `bound` milliseconds is ended and answers `heard: false`.
 	 * The caller drops each server's cached module of `file` first: a module a compile cached is answered from instead of
 	 * the text handed in.
 	 */
-	public static function positionsOver(file: String, requests: Array<PositionRequest>): Array<Null<TypeReplyPosition>> {
+	public static function positionsOver(file: String, requests: Array<PositionRequest>, bound: Int): Array<PositionAnswer> {
 		invocations += requests.length;
-		final out: Array<Null<TypeReplyPosition>> = [ for (_ in requests) null ];
+		final out: Array<PositionAnswer> = [ for (_ in requests) { position: null, heard: true } ];
 		#if nodejs
 		if (requests.length == 0) return out;
 		final dir: Null<String> = try
@@ -200,14 +207,15 @@ typedef PositionRequest = {
 		var form: Int = 0;
 		while (asking.length > 0) {
 			final replies: Array<ProcessRun> = ProcessSpawn.runAll(
-				asking.map(i -> positionJob(requests[i], forms[i][form], inputs)), REPLY_OUTPUT, ProcessSpawn.parallelism()
+				asking.map(i -> positionJob(requests[i], forms[i][form], inputs, bound)), REPLY_OUTPUT, ProcessSpawn.parallelism(), false,
+				CompilerServer.batchBound(bound)
 			);
 			final next: Array<Int> = [];
 			for (k => i in asking) {
 				final reply: String = replies[k].out + replies[k].err;
 				// A path the compiler does not take for the display file's has it read the disk text, where the cursor names nothing.
 				if (reply.indexOf(NO_COMPLETION_POINT) == -1)
-					out[i] = parsePositionResponse(reply)
+					out[i] = { position: parsePositionResponse(reply), heard: replies[k].status != null }
 				else if (form + 1 < forms[i].length)
 					next.push(i);
 			}
@@ -399,14 +407,15 @@ typedef PositionRequest = {
 	}
 
 	/** The client process asking `request`'s server for a position, the display file spelled `form`, its text read from `inputs`. */
-	private static function positionJob(request: PositionRequest, form: String, inputs: Map<String, String>): SpawnJob {
+	private static function positionJob(request: PositionRequest, form: String, inputs: Map<String, String>, bound: Int): SpawnJob {
 		final bytePos: Int = haxe.io.Bytes.ofString(request.content.substring(0, request.at)).length;
 		return {
 			args: CompilerServer.connectArgs(
 				request.port, request.hxml, ['-D', 'display-stdin', DISPLAY, '$form@$bytePos@position'], request.defines
 			),
 			cwd: request.cwd,
-			stdin: inputs[request.content]
+			stdin: inputs[request.content],
+			timeout: bound
 		};
 	}
 

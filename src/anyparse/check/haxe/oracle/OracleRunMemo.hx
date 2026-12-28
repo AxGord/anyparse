@@ -2,6 +2,7 @@ package anyparse.check.haxe.oracle;
 
 import anyparse.check.LintConfig.OracleConfig;
 import anyparse.check.haxe.oracle.OracleCache.OracleScan;
+import anyparse.check.haxe.oracle.OracleServerPool.PoolBounds;
 import anyparse.core.ContentHash;
 import anyparse.core.EnvFlag;
 import anyparse.proc.ProcessRun;
@@ -74,11 +75,11 @@ private typedef MemoScan = { final fingerprint: String; final scan: OracleScan; 
 	/** The digest of what the run may write (`writtenDigest`) before it wrote anything; null for a report, which writes nothing. */
 	private final _opened: Null<String>;
 
-	public function new(persisted: Bool, written: () -> Array<String>, ?grammar: GrammarPlugin) {
+	public function new(persisted: Bool, written: () -> Array<String>, ?grammar: GrammarPlugin, ?bounds: PoolBounds) {
 		this.persisted = persisted;
 		_written = written;
 		_opened = persisted ? null : writtenDigest(written());
-		servers = new OracleServerPool(written);
+		servers = new OracleServerPool(written, null, bounds);
 		this.grammar = grammar;
 	}
 

@@ -432,7 +432,10 @@ the run may write whose TEXT moved since a server's last compile is
 `server/invalidate`d first, so the one-second granularity cannot freeze a file.
 Only a warm ACCEPTANCE is believed: a configuration a server rejects is
 compiled again cold, its first one beside the warm compiles, because a server
-can re-emit a stale null-safety diagnostic. The `-v` compiles (baselines,
+can re-emit a stale null-safety diagnostic. A server of these typechecks
+that leaves a request unanswered (a minute for a short one, ten for a compile)
+is ended, and its configuration is compiled cold from then on; the display
+server has no such bound. The `-v` compiles (baselines,
 coverage) stay cold; the risky phase of a full `--fix` run is what they shorten. `APQ_NO_ORACLE_SERVER`
 declines these too, as does a machine whose compile budget cannot hold one
 server per configuration.

@@ -105,10 +105,14 @@ typedef ConnectResult = { var status: Null<Int>; var output: String; }
 	/** Total warm typechecks this process — the counter tests read to prove the no-key gate. */
 	public static var invocations(default, null): Int = 0;
 
-	/** Random server port range: `[PORT_BASE, PORT_BASE + PORT_SPAN)`. */
+	/**
+	 * Random server port range: `[PORT_BASE, PORT_BASE + PORT_SPAN)`, below the ports Linux (from 32768) and macOS (from 49152)
+	 * hand to outgoing connections. A client polling a server that has not bound its port yet can be given that very port as its
+	 * own: TCP then connects the socket to itself, and the client reads its own request back and waits forever.
+	 */
 	private static inline final PORT_BASE: Int = 20000;
 
-	private static inline final PORT_SPAN: Int = 40000;
+	private static inline final PORT_SPAN: Int = 12000;
 
 	/** How many candidate ports `freePort` draws before it reports none. */
 	private static inline final PORT_PROBES: Int = 8;
@@ -137,6 +141,14 @@ typedef ConnectResult = { var status: Null<Int>; var output: String; }
 
 	/** Milliseconds per second — the compilation server compares modification times in whole seconds. */
 	private static inline final MS_PER_SECOND: Float = 1000;
+
+	/**
+	 * Milliseconds a batch of requests is granted as a whole when each is granted `bound`. Requests queue at the server they
+	 * go to, so without it a server that answers none would cost `bound` once per round of the batch.
+	 */
+	public static inline function batchBound(bound: Int): Int {
+		return 2 * bound;
+	}
 
 	/**
 	 * Typecheck `hxml` (compiled from `cwd`, under `defines`) through the project's shared warm
@@ -236,24 +248,28 @@ typedef ConnectResult = { var status: Null<Int>; var output: String; }
 	/**
 	 * One `haxe <connectArgs(port, hxml, extra, defines)>` round trip run from `cwd`, narrowed to a
 	 * `ConnectResult`, or null when the client could not be launched at all (no `haxe` on
-	 * PATH). The shared process primitive of every warm-server consumer.
+	 * PATH) or was still waiting after `bound` milliseconds and was ended; none is no limit.
+	 * The shared process primitive of every warm-server consumer.
 	 *
 	 * Where the defines go, and why, is `connectArgs`'s contract. A non-null `stdin` is handed to the
 	 * client as the display file's text (`displayStdin`); the caller adds `-D display-stdin` to `extra`.
 	 */
 	public static function connect(
-		port: Int, hxml: String, cwd: Null<String>, extra: Array<String>, ?defines: Array<String>, ?stdin: String
+		port: Int, hxml: String, cwd: Null<String>, extra: Array<String>, ?defines: Array<String>, ?stdin: String, ?bound: Int
 	): Null<ConnectResult> {
 		#if nodejs
 		try {
-			final args: Array<String> = connectArgs(port, hxml, extra, defines ?? []);
-			final opts: Dynamic = { encoding: UTF8, env: ProcessSpawn.childEnv() };
-			if (cwd != null) Reflect.setField(opts, 'cwd', cwd);
-			if (stdin != null) Reflect.setField(opts, 'input', displayStdin(stdin));
-			final res: Dynamic = js.node.ChildProcess.spawnSync('haxe', args, opts);
-			if (res.error != null) return null;
-			final status: Null<Int> = res.status;
-			return { status: status, output: text(res.stdout) + text(res.stderr) };
+			final res: js.node.ChildProcess.ChildProcessSpawnSyncResult = js.node.ChildProcess.spawnSync(
+				'haxe', connectArgs(port, hxml, extra, defines ?? []),
+				{
+					encoding: UTF8,
+					env: ProcessSpawn.childEnv(),
+					cwd: cwd,
+					input: stdin == null ? null : displayStdin(stdin),
+					timeout: bound
+				}
+			);
+			return res.error == null ? { status: res.status, output: text(res.stdout) + text(res.stderr) } : null;
 		} catch (exception: haxe.Exception) {
 			return null;
 		}
