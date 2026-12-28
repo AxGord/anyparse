@@ -413,8 +413,8 @@
 			"name": "M-LINTREACH-AFTER-SUPERSESSION",
 			"type": "anyparse.check.Linter",
 			"method": "collect",
-			"find": "return withoutSuperseded(narrow == null ? gated : narrow(gated), checks);",
-			"replace": "final superseded: Array<Violation> = withoutSuperseded(gated, checks); return narrow == null ? superseded : narrow(superseded);",
+			"find": "return withoutSuperseded(narrow == null ? gated : narrow.keep(gated), checks);",
+			"replace": "final superseded: Array<Violation> = withoutSuperseded(gated, checks); return narrow == null ? superseded : narrow.keep(superseded);",
 			"note": "the caller withholds findings after supersession, so a withheld finding has already taken the one it supersedes with it"
 		},
 		{
@@ -1022,6 +1022,14 @@
 			"find": "if (reason != null) {",
 			"replace": "if (reason != null && reason == \"\") {",
 			"note": "the report says why no fix comes and the fix is applied all the same"
+		},
+		{
+			"name": "M-LINT-WINDOW-NOT-HANDED",
+			"type": "anyparse.check.Linter",
+			"method": "collect",
+			"find": "setWindow(narrow?.window)",
+			"replace": "setWindow(null)",
+			"note": "no check hears of the run's window, so a rule that reports one finding per type anchors it outside the asked lines"
 		}
 	]
 }

@@ -5,6 +5,7 @@ import anyparse.check.Check.ConfigNoting;
 import anyparse.check.Check.CrossFileAnchored;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.FileGated;
+import anyparse.check.Check.FindingWindow;
 import anyparse.check.Check.GraphScoped;
 import anyparse.check.Check.LanguageBound;
 import anyparse.check.Check.OptionConstrained;
@@ -14,6 +15,7 @@ import anyparse.check.Check.RunMemoReader;
 import anyparse.check.Check.Supersedes;
 import anyparse.check.Check.VersionGated;
 import anyparse.check.Check.VolatileMessage;
+import anyparse.check.Check.WindowAnchored;
 import anyparse.check.LintConfig.ConfigNote;
 import anyparse.core.PhaseTimings;
 import anyparse.macro.RuleDiscovery;
@@ -24,6 +26,12 @@ import anyparse.query.RunMemo;
 import anyparse.runtime.Span;
 
 using Lambda;
+
+/**
+ * How a caller narrows a run: `window` is what a `WindowAnchored` check anchors its findings by, null when no line narrows
+ * the run, and `keep` answers which of the gated findings stay. The two must agree on the lines.
+ */
+typedef FindingNarrow = { final window: Null<FindingWindow>; final keep: (Array<Violation>) -> Array<Violation>; }
 
 /**
  * Runs a set of `Check`s over a file set and concatenates their
@@ -131,7 +139,8 @@ using Lambda;
 	 * off; `run` and the fix verifiers pass the run's own `applyEnablement`, which an explicit `--rule` selection
 	 * turns off for the report and every fix alike. A `CrossFileAnchored` check is handed the same per-file answer
 	 * before it runs, so it anchors each finding where the finding survives. `narrow`, when given, withholds findings after
-	 * those gates and BEFORE supersession: a finding the caller withholds must not take the finding it supersedes with it.
+	 * those gates and BEFORE supersession: a finding the caller withholds must not take the finding it supersedes with it;
+	 * its window reaches each `WindowAnchored` check before the check runs, and without one the check forgets an earlier run's.
 	 *
 	 * `keepMemos` false releases each run memo of `plugin` after the last of `checks` that reads it (`RunMemoReader`), and the
 	 * reference indexes, which checks read to the end of the registry, after every one of `checks`, with the parsed roots
@@ -140,11 +149,12 @@ using Lambda;
 	 */
 	public static function collect(
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, checks: Array<Check>, ?resolveConfig: (String) -> LintConfig,
-		applyEnablement: Bool = true, ?narrow: (Array<Violation>) -> Array<Violation>, keepMemos: Bool = true
+		applyEnablement: Bool = true, ?narrow: FindingNarrow, keepMemos: Bool = true
 	): Array<Violation> {
 		final resolve: Null<(String) -> LintConfig> = resolveConfig;
 		for (check in checks) if (check is CrossFileAnchored)
 			(cast check: CrossFileAnchored).setReportable(resolve == null ? null : reportableFor.bind(check, resolve, applyEnablement));
+		for (check in checks) if (check is WindowAnchored) (cast check: WindowAnchored).setWindow(narrow?.window);
 		final raw: Array<Violation> = [];
 		for (at => check in checks) {
 			for (violation in runGated(check, files, plugin, resolveConfig)) raw.push(violation);
@@ -160,7 +170,7 @@ using Lambda;
 		final enabled: Array<Violation> = resolveConfig == null ? kept : gatedPerFile(kept, checks, resolveConfig, applyEnablement);
 		final gated: Array<Violation> = resolveConfig == null ? enabled : ExcludedScope.without(enabled, files, plugin, resolveConfig);
 		if (resolveConfig != null) LibrarySurface.withhold(gated, resolveConfig);
-		return withoutSuperseded(narrow == null ? gated : narrow(gated), checks);
+		return withoutSuperseded(narrow == null ? gated : narrow.keep(gated), checks);
 	}
 
 	/**
@@ -189,8 +199,8 @@ using Lambda;
 	 */
 	public static function run(
 		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, ?checks: Array<Check>,
-		?resolveConfig: (String) -> LintConfig, applyEnablement: Bool = false, ?narrow: (Array<Violation>) -> Array<Violation>,
-		?configNotes: Array<ConfigNote>, keepMemos: Bool = false
+		?resolveConfig: (String) -> LintConfig, applyEnablement: Bool = false, ?narrow: FindingNarrow, ?configNotes: Array<ConfigNote>,
+		keepMemos: Bool = false
 	): Array<Violation> {
 		final active: Array<Check> = checks ?? builtins();
 		// Parse each file once and share the trees across all checks — each check

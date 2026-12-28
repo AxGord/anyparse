@@ -4718,6 +4718,123 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "member-order-range-first-offender",
+			"note": "new, then the fields a b c, the window on a: the member the whole-file run names is reported, however many fields follow it",
+			"argv": [
+				"apq",
+				"lint",
+				"pkg/C.hx",
+				"--all",
+				"--rule",
+				"member-order",
+				"--no-oracle",
+				"--range",
+				"7:7"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"pkg.C",
+					"--no-output"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"files": {
+				"pkg/C.hx": "package pkg;\n\nclass C {\n\n\tpublic function new() {}\n\n\tprivate var a:Int = 1;\n\tprivate var b:Int = 2;\n\tprivate var c:Int = 3;\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "b878e2f3b29b0829",
+				"err": "ded6b5879382d603",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
+			"name": "member-order-range-field-behind-old-fields",
+			"note": "new, run, then the fields a b c n, the window on n: a field below a method is reported behind three misplaced ones",
+			"argv": [
+				"apq",
+				"lint",
+				"pkg/C.hx",
+				"--all",
+				"--rule",
+				"member-order",
+				"--no-oracle",
+				"--range",
+				"13:13"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"pkg.C",
+					"--no-output"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"files": {
+				"pkg/C.hx": "package pkg;\n\nclass C {\n\n\tpublic function new() {}\n\n\tpublic function run():Int\n\t\treturn a + b + c;\n\n\tprivate var a:Int = 1;\n\tprivate var b:Int = 2;\n\tprivate var c:Int = 3;\n\tprivate var n:Int = 4;\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "4406dece4f92f7f4",
+				"err": "ded6b5879382d603",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				]
+			}
+		},
+		{
+			"name": "member-order-range-method-among-methods",
+			"note": "new, run, added, walk, then the fields a b c d, the window on added: a method among the methods is not reported for the fields below",
+			"argv": [
+				"apq",
+				"lint",
+				"pkg/C.hx",
+				"--all",
+				"--rule",
+				"member-order",
+				"--no-oracle",
+				"--range",
+				"10:10"
+			],
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"pkg.C",
+					"--no-output"
+				],
+				"defines": [
+					[]
+				]
+			},
+			"files": {
+				"pkg/C.hx": "package pkg;\n\nclass C {\n\n\tpublic function new() {}\n\n\tpublic function run():Int\n\t\treturn a + b + c + d;\n\n\tpublic function added():Int\n\t\treturn 5;\n\n\tpublic function walk():Int\n\t\treturn 1;\n\n\tprivate var a:Int = 1;\n\tprivate var b:Int = 2;\n\tprivate var c:Int = 3;\n\tprivate var d:Int = 4;\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "fbbbe43aac9861ec",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				]
+			}
 		}
 	]
 }

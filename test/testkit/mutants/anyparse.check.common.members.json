@@ -1,0 +1,39 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.members. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "emitReorder",
+			"operator": "delete-statement",
+			"site": "ExprStmt:12",
+			"hash": "116d73baf4220969022a8b29809605bb",
+			"reason": "reached only when buildConditionalRegion fails its own self-check (verifyRegion) on a region reorderRefusal already passed: a safety net no input is known to reach"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "orderIssue",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "a1bde2e3e4b51906c4073999bb6e305c",
+			"reason": "equivalent: bad and rival are two different members of one type, so their indexes are never equal"
+		},
+		{
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"member": "among",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "34b0bbcd8af00ddc54b98a9c0d4c95b7",
+			"reason": "equivalent: equal indexes mean one member compared with itself, and flipped(m, m) is the same call either way"
+		},
+		{
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"member": "nearest",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "1c60f6cbc949fb409ef3b71a977949d2",
+			"reason": "equivalent: the trusted members of each group are in canonical order, so the rivals of a member stand on one side of it and no two are equally far; only a pair an initializer read exempts could straddle it, and either is then a right rival"
+		}
+	]
+}

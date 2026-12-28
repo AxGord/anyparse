@@ -367,10 +367,10 @@ typedef LineWindow = { final from: Int; final to: Int; };
 		// The range and the reach both narrow BEFORE supersession: a finding either withholds must not take the one it supersedes with it,
 		// and a finding outside the range costs no probe.
 		final ruleNotes: Array<ConfigNote> = [];
-		final found: Array<Violation> = Linter.run(
-			files, cached, activeChecks, resolveConfig, applyEnablement,
-			all -> reach.reportable(LintReport.withinRange(all, f -> sourceOf[f], windowOf), files, cached), ruleNotes
-		);
+		final found: Array<Violation> = Linter.run(files, cached, activeChecks, resolveConfig, applyEnablement, {
+			window: LintReport.findingWindow(windowOf),
+			keep: all -> reach.reportable(LintReport.withinRange(all, f -> sourceOf[f], windowOf), files, cached)
+		}, ruleNotes);
 		Linter.sayConfigNotes(activeChecks, ruleNotes, ledger, CliIo.stderr);
 		// One narrowing, applied before everything downstream: the report, the severity summary and
 		// `--fail-on` all speak about the SAME set, so a caller can gate on "my edit introduced

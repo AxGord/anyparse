@@ -713,15 +713,15 @@
 			"name": "M-MO-INLINE-SPACING-ONLY-UNREAD",
 			"type": "anyparse.check.common.members.MemberOrder",
 			"method": "emitReorder",
-			"find": "reported.declineReason = pinned;\n\t\tMemberSpacing.emitSpacingOnly(edits, members, source, spacing);",
-			"replace": "reported.declineReason = pinned;\n\t\tMemberSpacing.emitSpacingOnly(edits, members, source, { separateInline: false, separateDocumented: false, writer: spacing.writer });",
+			"find": "decline(_ -> refusal);\n\t\t\tMemberSpacing.emitSpacingOnly(edits, members, source, spacing);",
+			"replace": "decline(_ -> refusal);\n\t\t\tMemberSpacing.emitSpacingOnly(edits, members, source, { separateInline: false, separateDocumented: false, writer: spacing.writer });",
 			"note": "the spacing-only fallback of a pinned container ignores the option, so its glued boundary is reported for ever and never fixed"
 		},
 		{
 			"name": "M-MO-WRITER-REPORT-UNREAD",
 			"type": "anyparse.check.common.members.MemberOrder",
 			"method": "run",
-			"find": "MemberSpacing.policyOf(\n\t\t\t\tentry.file, plugin, optionOn(entry.file, MemberOrderOptions.SEPARATE_INLINE_SUBGROUP),\n\t\t\t\toptionOn(entry.file, MemberOrderOptions.SEPARATE_DOCUMENTED_SUBGROUP), _configNotes\n\t\t\t),",
+			"find": "MemberSpacing.policyOf(\n\t\t\t\t\tentry.file, plugin, optionOn(entry.file, MemberOrderOptions.SEPARATE_INLINE_SUBGROUP),\n\t\t\t\t\toptionOn(entry.file, MemberOrderOptions.SEPARATE_DOCUMENTED_SUBGROUP), _configNotes\n\t\t\t\t),",
 			"replace": "{ separateInline: optionOn(entry.file, 'separateInlineSubgroup'), separateDocumented: optionOn(entry.file, 'separateDocumentedSubgroup'), writer: null },",
 			"note": "the REPORT path ignores the writer's member-gap policy, so it flags a blank the writer forces (the 44 client blanks around multi-line fields) while the fix path - reading the policy - finds nothing to do"
 		},
@@ -1186,8 +1186,8 @@
 		{
 			"name": "M-MO-ENUM-ABSTRACT-WALK-OFF",
 			"type": "anyparse.check.common.members.MemberOrder",
-			"method": "isOrderedContainer",
-			"find": " || kind == shape.enumAbstractDeclKind",
+			"method": "orderedContainers",
+			"find": " || tree.kind == shape.enumAbstractDeclKind",
 			"replace": "",
 			"note": "member-order stops walking an enum abstract, so its members are never reported or reordered"
 		},
@@ -1881,6 +1881,154 @@
 			"method": "metaBlockedClasses",
 			"force": "[]",
 			"note": "a class under an annotation that may change what its members mean is judged like any other"
+		},
+		{
+			"name": "M-MO-WINDOW-UNREAD",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "run",
+			"find": "window == null ? null : window(entry.file, entry.source)",
+			"replace": "null",
+			"note": "the report ignores the run's window, so a misplaced member on the asked lines hides behind an earlier one outside them"
+		},
+		{
+			"name": "M-MO-WINDOW-FIX-FIRST-ONLY",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "emitReorder",
+			"find": "members.filter(m -> flagged.exists(m.span.from))",
+			"replace": "flagged.exists(bad.member.span.from) ? [bad.member] : []",
+			"note": "the fix answers the type's first offender alone, so a finding on a later member is reported and never placed"
+		},
+		{
+			"name": "M-MO-WINDOW-WHOLE-LISTS",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "layoutIssues",
+			"find": "first == null ? [] : [first]",
+			"replace": "outOfOrder(members, source, plan).map(m -> orderIssue(m, members[m.index - 1], plan, false))",
+			"note": "a run nothing narrows reports every break of a type, so the counts and baselines of every project move"
+		},
+		{
+			"name": "M-MO-WINDOW-ELSE-PLACED",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "layoutIssues",
+			"find": "if (MemberSlots.hasUnmodelledElse(members))",
+			"replace": "if (false)",
+			"note": "a type whose branches have no model is judged by the whole order, which a whole run never asks of it"
+		},
+		{
+			"name": "M-MO-WINDOW-INIT-READ-FLIPPED",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "layoutIssues",
+			"find": "!MemberInitDeps.initReadsSibling(lower, upper, source)",
+			"replace": "true",
+			"note": "a narrowed run names a member whose initializer reads the one above it, which no order may put first"
+		},
+		{
+			"name": "M-MO-WINDOW-BRANCHES-COMPARED",
+			"type": "anyparse.check.common.members.MemberSlots",
+			"method": "areAlternatives",
+			"force": "false",
+			"note": "two members no build declares together are held to one order, so a member of one branch is named for one of the other"
+		},
+		{
+			"name": "M-MISPLACED-ABOVE-MISSED",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "among",
+			"find": "a.index > b.index ? flipped(a, b) : flipped(b, a)",
+			"replace": "a.index > b.index && flipped(a, b)",
+			"note": "a member put above the one it should follow is never found, as only the lower half of a pair is asked"
+		},
+		{
+			"name": "M-MISPLACED-OLD-BLAMES",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "among",
+			"find": "trusted(members.filter(m -> !questioned.contains(m)), seat, section)",
+			"replace": "members.filter(m -> !questioned.contains(m))",
+			"note": "an old offender counts as standing right, so a well-placed new member is named and the type reordered for it"
+		},
+		{
+			"name": "M-MO-WINDOW-ALL-ALTERNATIVES",
+			"type": "anyparse.check.common.members.MemberSlots",
+			"method": "areAlternatives",
+			"force": "true",
+			"note": "no two members are held to an order, so a narrowed run of an out-of-order type names nobody"
+		},
+		{
+			"name": "M-MISPLACED-FAR-RIVAL",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "nearest",
+			"force": "others[0]",
+			"note": "the message names the first member of the type the asked one contradicts, however far from it"
+		},
+		{
+			"name": "M-MO-PIN-OF-ANOTHER",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "emitReorder",
+			"find": "(initPin(canonical, sorted, m, constraints) ?? held).kind",
+			"replace": "held.kind",
+			"note": "every finding of a pinned type is told the pin of the first one, which may hold another member"
+		},
+		{
+			"name": "M-MO-MACRO-PIN-SILENT",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "emitReorder",
+			"find": "if (!macroBuiltMetaOrderKept(members, sorted, container, options.index, options.file)) {",
+			"replace": "if (!macroBuiltMetaOrderKept(members, sorted, container, options.index, options.file)) {\n\t\t\treturn;",
+			"note": "a type its build macro pins keeps its order and no finding says why"
+		},
+		{
+			"name": "M-MO-MACRO-ANY-HOMONYM",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "emitReorder",
+			"find": "container, options.index, options.file)",
+			"replace": "container, options.index, null)",
+			"note": "a build macro on a same-named type of another package pins this type's order"
+		},
+		{
+			"name": "M-MO-WINDOW-FIRST-LOST",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "layoutIssues",
+			"find": "!asked(first.span) || ",
+			"replace": "true || ",
+			"note": "a narrowed run is silent on a member the whole-file run names"
+		},
+		{
+			"name": "M-MO-WINDOW-FIRST-UNSORTED",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "layoutIssues",
+			"find": "Compare.compareInt(a.member.index, b.member.index)",
+			"replace": "0",
+			"note": "the whole run's first offender is listed after members standing below it"
+		},
+		{
+			"name": "M-MISPLACED-MEMBERS-COUNTED",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "trusted",
+			"force": "keptBlocks(run, (_, _) -> false, m -> seat[m.index])",
+			"note": "members are counted, not blocks, so a long misplaced run stands right: a new field behind it is not named and a method above it is"
+		},
+		{
+			"name": "M-MISPLACED-SECTIONS-UNWEIGHED",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "trusted",
+			"find": "section(a) == section(b)",
+			"replace": "a.rank == b.rank",
+			"note": "misplaced fields of several ranks weigh one block each and outvote the constructor and the methods"
+		},
+		{
+			"name": "M-MISPLACED-RANKS-UNWEIGHED",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "trusted",
+			"find": "(a, b) -> a.rank == b.rank",
+			"replace": "(_, _) -> false",
+			"note": "inside one section a long misplaced run of one rank outvotes a member of another rank by its size"
+		},
+		{
+			"name": "M-MISPLACED-BLOCK-TRUSTED-WHOLE",
+			"type": "anyparse.check.common.members.MisplacedMembers",
+			"method": "trusted",
+			"find": "keptBlocks(ranks, (_, _) -> false, m -> seat[m.index])",
+			"replace": "ranks",
+			"note": "an old offender inside a rank counts as standing right and blames a new member beside it"
 		}
 	]
 }

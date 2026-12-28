@@ -79,8 +79,7 @@ import sys.FileSystem;
 			final span: Null<Span> = v.span;
 			final source: Null<String> = sourceOf(v.file);
 			if (span == null || source == null) return false;
-			final line: Int = span.lineCol(source).line;
-			return windows.exists(window -> line >= window.from && line <= window.to);
+			return startsWithin(windows, source, span);
 		});
 	}
 
@@ -154,6 +153,16 @@ import sys.FileSystem;
 		#else
 		return found;
 		#end
+	}
+
+	/** The window of `withinRange` as a `WindowAnchored` check asks it while it runs, or null when nothing narrows the run. */
+	public static function findingWindow(windowOf: Null<LintWindowOf>): Null<FindingWindow> {
+		if (windowOf == null) return null;
+		final linesOf: LintWindowOf = windowOf;
+		return (file, source) -> {
+			final windows: Null<LintRange> = linesOf(file);
+			return windows == null ? null : startsWithin.bind(windows, source, _);
+		};
 	}
 
 	/** Source-offset sort key for a violation span; null spans sort last. */
@@ -275,6 +284,12 @@ import sys.FileSystem;
 			if (!reportedAll && infos > 0) CliIo.stderr('apq lint: $infos info advisory(ies) hidden — pass --all to show\n');
 		}
 		if (hint != null) CliIo.stderr(hint);
+	}
+
+	/** Whether `span` starts on a line inside one of `windows`, the lines measured in `source`. */
+	private static function startsWithin(windows: LintRange, source: String, span: Span): Bool {
+		final line: Int = span.lineCol(source).line;
+		return windows.exists(window -> line >= window.from && line <= window.to);
 	}
 
 }

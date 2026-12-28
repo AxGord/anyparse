@@ -1348,7 +1348,7 @@ class MemberOrderCheckTest extends Test {
 	 * the swapped-gate arm.
 	 *
 	 * The finding the container reports is a SPACING one, and that is not an accident. Since the report path skips a pair the language
-	 * pins (`initReadsSibling` in `firstOutOfOrder`), the `X` over `Y` misorder is never reported - the missing blank between the two
+	 * pins (`initReadsSibling` in `outOfOrder`), the `X` over `Y` misorder is never reported - the missing blank between the two
 	 * rank groups is what the check still says, so `fix` is asked, the pin is named on that finding, and this sentence stays reachable.
 	 */
 	public function testASiblingReadPinNamesTheDependency(): Void {
@@ -1394,7 +1394,7 @@ class MemberOrderCheckTest extends Test {
 	 * container's other findings with it.
 	 *
 	 * Same two pinned constants, plus a public field after a public method — an ordinary misorder
-	 * nothing pins. RED at base, where `firstOutOfOrder` returns the pinned `KEYS` and this
+	 * nothing pins. RED at base, where `outOfOrder` returns the pinned `KEYS` and this
 	 * container's real defect is never named at all.
 	 */
 	public function testSkippingThePinnedPairStillReportsTheContainersOtherMisorder(): Void {

@@ -2100,16 +2100,16 @@
 			"name": "M-LINTFIX-ACTIVE-MEMO-RELEASED",
 			"type": "anyparse.query.cli.command.LintFixDriver",
 			"method": "applyLintPass",
-			"find": "Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)",
-			"replace": "Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, false)",
+			"find": "Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, narrow, ruleNotes, true)",
+			"replace": "Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, narrow, ruleNotes, false)",
 			"note": "a fix pass releases the memos of its active-scope rules, so each verifier after it records them again"
 		},
 		{
 			"name": "M-LINTFIX-FULL-MEMO-RELEASED",
 			"type": "anyparse.query.cli.command.LintFixDriver",
 			"method": "applyLintPass",
-			"find": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)",
-			"replace": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, false)",
+			"find": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, narrow, ruleNotes, true)",
+			"replace": "Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, narrow, ruleNotes, false)",
 			"note": "a fix pass releases the memos of its full-scope rules, so each verifier after it records them again"
 		},
 		{

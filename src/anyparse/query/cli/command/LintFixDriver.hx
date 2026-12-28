@@ -351,21 +351,20 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 		// the fix path: one filter point is what keeps the flag from meaning different things to
 		// the report and to the fixer. Re-measured every pass, because a pass rewrites the file
 		// it reads — see `LintRange` for the drift that buys and why it is bounded.
-		final sourceOf: (String) -> Null<String> = f -> fileSourceOf(files, f);
+		final narrow: FindingNarrow = {
+			window: LintReport.findingWindow(windowOf),
+			keep: all -> LintReport.withinRange(all, f -> fileSourceOf(files, f), windowOf)
+		};
 		final ruleNotes: Array<ConfigNote> = [];
-		final found: Array<Violation> = LintReport.withinRange(
-			PhaseTimings.measure(
-				'pass lint active',
-				Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)
-			),
-			sourceOf, windowOf
+		final found: Array<Violation> = PhaseTimings.measure(
+			'pass lint active', Linter.run.bind(active, cached, activeScopeChecks, resolveConfig, applyEnablement, narrow, ruleNotes, true)
 		);
 		final whole: Array<Violation> = PhaseTimings.measure(
-			'pass lint full-scope', Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, null, ruleNotes, true)
+			'pass lint full-scope', Linter.run.bind(files, cached, fullScopeChecks, resolveConfig, applyEnablement, narrow, ruleNotes, true)
 		);
 		// Said now, kept attached: the pass's `fix` calls below read config too, and say theirs at the end of the pass.
 		ConfigNotes.say(said, ruleNotes, CliIo.stderr);
-		for (v in LintReport.withinRange(whole, sourceOf, windowOf)) found.push(v);
+		for (v in whole) found.push(v);
 		// The two scopes lint in two runs, so the cross-rule supersession `Linter.collect` applies inside each
 		// one is asked again over their union: an underscore-prefixed local is `no-underscore-prefix`'s in
 		// the active set and `naming`'s in the full one, and the fixer should see it once, as the report does.

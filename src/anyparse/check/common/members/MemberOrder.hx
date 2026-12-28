@@ -1,15 +1,17 @@
 package anyparse.check.common.members;
 
 import anyparse.check.Check.ConfigAware;
+import anyparse.check.Check.FindingWindow;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.VolatileMessage;
-import anyparse.check.common.members.MemberInitDeps.InitConstraintKind;
+import anyparse.check.Check.WindowAnchored;
 import anyparse.check.common.members.MemberInitDeps.InitOrderConstraint;
 import anyparse.check.common.members.MemberOrderReason.OrderKeys;
 import anyparse.check.common.members.MemberSlots.MemberRank;
 import anyparse.check.common.members.MemberSlots.OrderedMember;
 import anyparse.check.common.members.MemberSpacing.LayoutIssue;
 import anyparse.check.common.members.MemberSpacing.SpacingPolicy;
+import anyparse.check.common.members.MisplacedMembers.MisplacedMember;
 import anyparse.check.scan.EnumAbstractForms;
 import anyparse.ds.InOrder;
 import anyparse.query.CondDirectives;
@@ -17,6 +19,7 @@ import anyparse.query.LexicalRegions;
 import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
+import anyparse.util.Compare;
 import haxe.Exception;
 
 /**
@@ -38,13 +41,31 @@ typedef SortPlan = {
 }
 
 /**
- * What one fix pass reads off its file's configs: `movableArglessNew` relaxes the side-effecting
- * init constraint for a pure argless `new` (an ORDER option of `apq.json`, read by the fix
- * path only); `spacing` is the file's spacing context (`MemberSpacing.policyOf`: the spacing-only
- * `separateInlineSubgroup` option and the writer's member-gap policy), which the report path
- * resolves from the same file.
+ * What one fix pass knows of its file beside the text: `movableArglessNew` relaxes the side-effecting init constraint for a
+ * pure argless `new` (an ORDER option of `apq.json`, read by the fix path only), `budget` is the file's review budget, and
+ * `index` with `file` answers the build-macro gate.
  */
-private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var spacing: SpacingPolicy; }
+private typedef FixOptions = {
+	final movableArglessNew: Bool;
+	final budget: Int;
+	final index: Null<SymbolIndex>;
+	final file: Null<String>;
+}
+
+/**
+ * One file as a pass over its containers reads it, resolved the same way by the report and the fix. `spacing` is the file's
+ * spacing context (`MemberSpacing.policyOf`: the subgroup options and the writer's member-gap policy).
+ */
+private typedef LayoutScan = {
+	final source: String;
+	final shape: RefShape;
+	final metaKinds: Array<String>;
+	final accessors: Map<Int, Bool>;
+	final regions: Array<LexRegion>;
+	final directives: Array<CondDirective>;
+	final spacing: SpacingPolicy;
+	final valueStarts: Array<Int>;
+}
 
 /**
  * The `member-order` check and its reordering autofix: verifies a types members follow the canonical rank order (constants, properties,
@@ -53,7 +74,7 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
  * lead, then initialized fields lead init-less ones; the Accessor rank is exempt so a get/set pair keeps its source adjacency.
  * The side-effecting constraint pairs the side-effecting initializer only with another INITIALIZED same-phase field - an
  * init-less field runs no code in the init phase, so crossing it is unobservable. The REPORT path skips ONE pair the language itself pins:
- * a member whose initializer READS the sibling immediately above it cannot legally precede that sibling, so `firstOutOfOrder` passes over
+ * a member whose initializer READS the sibling immediately above it cannot legally precede that sibling, so `outOfOrder` passes over
  * that pair and keeps scanning. That is per PAIR, not per container - consulting the fix path whole-container `reorderRefusal` here would
  * take the other order findings in the same container with it - and it shares `initReadsSibling` with
  * the constraint set the fix path sorts under, so the two gates cannot disagree. A conditional block
@@ -76,7 +97,7 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
  * which the regenerated directive has nowhere to put; a note after the `#end`, which the rebuild drops or re-attaches to the wrong member)
  * would be lost or misplaced; (3) no field initializer may tie the block to its position, in EITHER direction - a field in the block whose
  * initializer has a side effect or reads another same-phase field, or a field outside it whose initializer reads one inside. Those gates
- * are deliberately INDEPENDENT of the `movableArglessNew` option below: `compareOrder` is shared by the REPORT path (`run` -> `walk` ->
+ * are deliberately INDEPENDENT of the `movableArglessNew` option below: `compareOrder` is shared by the REPORT path (`layoutIssues` ->
  * `firstLayoutIssue`) and the FIX path, and the report path reads no
  * ORDER option the fix does not read from the same file (the spacing-only
  * `separateInlineSubgroup` decides no rank and no sort; `separateDocumentedSubgroup` sorts the documented fields of one rank
@@ -107,7 +128,8 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
  * initializer (`x = new T()`), which the project accepts as order-movable - reordering two independent allocations only changes their
  * relative construction order, unobservable without cross-init data flow.
  */
-@:nullSafety(Strict) final class MemberOrder extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed {
+@:nullSafety(Strict)
+final class MemberOrder extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed implements WindowAnchored {
 
 	/**
 	 * The source lines a single reorder may MOVE before `fix` declines it and emits only the
@@ -129,6 +151,9 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	 */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
 
+	/** The window the next run's findings must start in (`setWindow`); null reports each type's first offender. */
+	private var _window: Null<FindingWindow> = null;
+
 	public function new() {
 		super(
 			MemberOrderOptions.RULE_ID,
@@ -145,6 +170,10 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		_resolveConfig = resolve;
 	}
 
+	public function setWindow(window: Null<FindingWindow>): Void {
+		_window = window;
+	}
+
 	public function messageIdentity(message: String): String {
 		return MessageMask.maskRestAfter(message, MemberOrderReason.REASON_LEAD);
 	}
@@ -153,25 +182,37 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		final shape: RefShape = plugin.refShape();
 		if (!applicable(shape)) return [];
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
+		final window: Null<FindingWindow> = _window;
 		return RunScan.collect(files, plugin, (entry, tree, violations) -> {
-			final accessors: Map<Int, Bool> = provider != null ? provider.propertyAccessors(entry.source) : [];
 			final regions: Array<LexRegion> = plugin.lexicalRegions(entry.source);
-			walk(
-				violations, entry.file, entry.source, tree, shape, plugin.metaShape().metaKinds, accessors, regions,
-				CondDirectives.scan(entry.source, shape, () -> regions),
-				MemberSpacing.policyOf(
+			final scan: LayoutScan = {
+				source: entry.source,
+				shape: shape,
+				metaKinds: plugin.metaShape().metaKinds,
+				accessors: provider != null ? provider.propertyAccessors(entry.source) : [],
+				regions: regions,
+				directives: CondDirectives.scan(entry.source, shape, () -> regions),
+				spacing: MemberSpacing.policyOf(
 					entry.file, plugin, optionOn(entry.file, MemberOrderOptions.SEPARATE_INLINE_SUBGROUP),
 					optionOn(entry.file, MemberOrderOptions.SEPARATE_DOCUMENTED_SUBGROUP), _configNotes
 				),
-				EnumAbstractForms.valueStarts(plugin, tree)
-			);
+				valueStarts: EnumAbstractForms.valueStarts(plugin, tree)
+			};
+			final asked: Null<(Span) -> Bool> = window == null ? null : window(entry.file, entry.source);
+			for (container in orderedContainers(tree, shape)) for (issue in layoutIssues(container, scan, asked)) violations.push({
+				file: entry.file,
+				span: issue.member.span,
+				rule: id(),
+				severity: Severity.Info,
+				message: issue.message
+			});
 		});
 	}
 
 	/**
 	 * Reorder each flagged container's members into canonical order and normalise the
 	 * blank lines between rank groups. Re-parses `source`, emits edits only for a
-	 * container whose first flagged member's slot matches a passed violation; a
+	 * container one of whose members a passed violation names; a
 	 * container whose field initializers make reordering unsafe degrades to
 	 * spacing-only edits - the blank-line normalisation still lands, the order
 	 * finding stays report-only (see the class doc).
@@ -181,7 +222,6 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		return applicable(shape)
 			? RunScan.edits(plugin, source, tree -> {
 				final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
-				final accessors: Map<Int, Bool> = provider != null ? provider.propertyAccessors(source) : [];
 				final movableArglessNew: Bool = violations.length > 0
 					&& optionOn(violations[0].file, MemberOrderOptions.MOVABLE_ARGLESS_NEW);
 				final spacing: SpacingPolicy = violations.length > 0
@@ -190,9 +230,8 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 						optionOn(violations[0].file, MemberOrderOptions.SEPARATE_DOCUMENTED_SUBGROUP), _configNotes
 					)
 					: { separateInline: false, separateDocumented: false, writer: null };
-				// Keyed by the flagged member's slot start, the same coordinate `firstLayoutIssue` re-derives
-				// on this path — so a container that declines can write its reason onto the very finding that
-				// reported it, rather than the caller inferring one from an empty edit list.
+				// Keyed by the flagged member's slot start — so a container that declines can write its reason onto the
+				// very findings that reported it, rather than the caller inferring one from an empty edit list.
 				final flagged: Map<Int, Violation> = [];
 				for (v in violations) {
 					final span: Null<Span> = v.span;
@@ -209,12 +248,23 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 						?? MAX_RELOCATED_LINES
 					: MAX_RELOCATED_LINES;
 				final regions: Array<LexRegion> = plugin.lexicalRegions(source);
-				fixWalk(
-					edits, source, tree, shape, plugin.metaShape().metaKinds, flagged, accessors,
-					{ movableArglessNew: movableArglessNew, budget: budget, spacing: spacing },
-					index, file, regions, CondDirectives.scan(source, shape, () -> regions), EnumAbstractForms.valueStarts(plugin, tree),
-					plugin
-				);
+				final scan: LayoutScan = {
+					source: source,
+					shape: shape,
+					metaKinds: plugin.metaShape().metaKinds,
+					accessors: provider != null ? provider.propertyAccessors(source) : [],
+					regions: regions,
+					directives: CondDirectives.scan(source, shape, () -> regions),
+					spacing: spacing,
+					valueStarts: EnumAbstractForms.valueStarts(plugin, tree)
+				};
+				final options: FixOptions = {
+					movableArglessNew: movableArglessNew,
+					budget: budget,
+					index: index,
+					file: file
+				};
+				for (container in orderedContainers(tree, shape)) emitReorder(edits, container, scan, flagged, options, plugin);
 				return edits;
 			})
 			: [];
@@ -303,6 +353,13 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		return if (ordinal == null) 0 else if (leadsRank(m, plan)) -1 else 1;
 	}
 
+	/** The members of `container` as `scan` ranks them. */
+	private static inline function membersOf(container: QueryNode, scan: LayoutScan): Array<OrderedMember> {
+		return MemberSlots.collectMembers(
+			container, scan.source, scan.shape, scan.metaKinds, scan.accessors, scan.regions, scan.valueStarts, scan.directives
+		);
+	}
+
 	/**
 	 * Total source lines the reorder genuinely MOVES: the extent of every member that falls
 	 * outside a longest common subsequence of the current and the sorted list, compared by node
@@ -341,51 +398,16 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 			&& shape.defaultVisibilityModifierText != null;
 	}
 
-	/** Walk `node`; flag each container whose members are out of canonical order or whose rank groups are not blank-line separated. */
-	private static function walk(
-		out: Array<Violation>, file: String, source: String, node: QueryNode, shape: RefShape, metaKinds: Array<String>,
-		accessors: Map<Int, Bool>, regions: Array<LexRegion>, directives: Array<CondDirective>, spacing: SpacingPolicy,
-		valueStarts: Array<Int>
-	): Void {
-		if (isOrderedContainer(node.kind, shape)) {
-			final members: Array<OrderedMember> = MemberSlots.collectMembers(
-				node, source, shape, metaKinds, accessors, regions, valueStarts, directives
-			);
-			final issue: Null<LayoutIssue> = firstLayoutIssue(
-				members, source, computePlan(members, source, regions, directives, shape, spacing.separateDocumented),
-				MemberSpacing.forContainer(spacing, node.kind)
-			);
-			if (issue != null) out.push({
-				file: file,
-				span: issue.member.span,
-				rule: 'member-order',
-				severity: Severity.Info,
-				message: issue.message
-			});
-		}
-		for (c in node.children) walk(out, file, source, c, shape, metaKinds, accessors, regions, directives, spacing, valueStarts);
+	/** Every container of `tree` whose members the rule orders, an outer one before those inside it. */
+	private static function orderedContainers(tree: QueryNode, shape: RefShape): Array<QueryNode> {
+		final ordered: Bool = (shape.visibilityContainerKinds ?? []).contains(tree.kind) || tree.kind == shape.enumAbstractDeclKind;
+		final found: Array<QueryNode> = ordered ? [tree] : [];
+		return found.concat(tree.children.flatMap(child -> orderedContainers(child, shape)));
 	}
 
 	/**
-	 * Walk `node`; reorder each flagged, reorder-safe container (a reorder-unsafe one
-	 * degrades to spacing-only fixes).
-	 */
-	private static function fixWalk(
-		edits: Array<{ span: Span, text: String }>, source: String, node: QueryNode, shape: RefShape, metaKinds: Array<String>,
-		flagged: Map<Int, Violation>, accessors: Map<Int, Bool>, options: FixOptions, index: Null<SymbolIndex>, file: Null<String>,
-		regions: Array<LexRegion>, directives: Array<CondDirective>, valueStarts: Array<Int>, plugin: GrammarPlugin
-	): Void {
-		if (isOrderedContainer(node.kind, shape))
-			emitReorder(
-				edits, source, node, shape, metaKinds, flagged, accessors, options, index, file, regions, directives, valueStarts, plugin
-			);
-		for (c in node.children)
-			fixWalk(edits, source, c, shape, metaKinds, flagged, accessors, options, index, file, regions, directives, valueStarts, plugin);
-	}
-
-	/**
-	 * Emit the reorder edits for `container` when its first layout issue (order or
-	 * spacing) is one of the passed violations and the rebuild can place its bytes: sort the members by rank within the init phase's
+	 * Emit the reorder edits for `container` when a passed violation names one of its members (the first offender in a whole run,
+	 * any in a narrowed one) and the rebuild can place its bytes: sort ALL the members by rank within the init phase's
 	 * constraints, then rebuild the member region as a single edit - blank-line separating rank groups and comment-led slots - or, for
 	 * `#if`-guarded members, a rebuilt region with regenerated `#if`/`#end`
 	 * directives. Falls back to in-place slot swaps when an inter-member gap holds
@@ -394,22 +416,27 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	 * to `emitSpacingOnly`, so the blank-line normalisation between rank groups still lands and the order stays untouched.
 	 */
 	private static function emitReorder(
-		edits: Array<{ span: Span, text: String }>, source: String, container: QueryNode, shape: RefShape, metaKinds: Array<String>,
-		flagged: Map<Int, Violation>, accessors: Map<Int, Bool>, options: FixOptions, index: Null<SymbolIndex>, file: Null<String>,
-		regions: Array<LexRegion>, directives: Array<CondDirective>, valueStarts: Array<Int>, plugin: GrammarPlugin
+		edits: Array<{ span: Span, text: String }>, container: QueryNode, scan: LayoutScan, flagged: Map<Int, Violation>,
+		options: FixOptions, plugin: GrammarPlugin
 	): Void {
-		final members: Array<OrderedMember> = MemberSlots.collectMembers(
-			container, source, shape, metaKinds, accessors, regions, valueStarts, directives
-		);
+		final source: String = scan.source;
+		final shape: RefShape = scan.shape;
+		final regions: Array<LexRegion> = scan.regions;
+		final directives: Array<CondDirective> = scan.directives;
+		final members: Array<OrderedMember> = membersOf(container, scan);
 		if (members.length < 2) return;
-		final plan: SortPlan = computePlan(members, source, regions, directives, shape, options.spacing.separateDocumented);
-		final spacing: SpacingPolicy = MemberSpacing.forContainer(options.spacing, container.kind);
+		final plan: SortPlan = computePlan(members, scan);
+		final spacing: SpacingPolicy = MemberSpacing.forContainer(scan.spacing, container.kind);
 		final bad: Null<LayoutIssue> = firstLayoutIssue(members, source, plan, spacing);
 		if (bad == null) return;
-		final reported: Null<Violation> = flagged[bad.member.span.from];
-		if (reported == null) return;
+		final reported: Array<OrderedMember> = members.filter(m -> flagged.exists(m.span.from));
+		if (reported.length == 0) return;
+		final decline: ((OrderedMember) -> String) -> Void = reasonOf -> for (m in reported) {
+			final finding: Null<Violation> = flagged[m.span.from];
+			if (finding != null) finding.declineReason = reasonOf(m);
+		};
 		if (bad.reportOnly == true) {
-			reported.declineReason = 'the finding asks for a human edit, so the fix has no change to make';
+			decline(_ -> 'the finding asks for a human edit, so the fix has no change to make');
 			return;
 		}
 		final constraints: Array<InitOrderConstraint> = MemberInitDeps.orderConstraints(members, shape, source, options.movableArglessNew);
@@ -421,19 +448,23 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		final sorted: Array<OrderedMember> = blocksContiguous(constrained) ? constrained : canonical;
 		final pinned: Null<String> = reorderRefusal(members, source, regions, directives);
 		if (pinned != null) {
-			reported.declineReason = pinned;
+			final refusal: String = pinned;
+			decline(_ -> refusal);
 			MemberSpacing.emitSpacingOnly(edits, members, source, spacing);
 			return;
 		}
-		final pin: Null<InitOrderConstraint> = initPin(canonical, sorted, bad.member, constraints);
+		final pin: Null<InitOrderConstraint> = initPin(canonical, sorted, reported[0], constraints);
 		if (pin != null) {
-			reported.declineReason = initPinReason(pin.kind);
+			final held: InitOrderConstraint = pin;
+			decline(m -> MemberInitDeps.initPinReason((initPin(canonical, sorted, m, constraints) ?? held).kind));
 			MemberSpacing.emitSpacingOnly(edits, members, source, spacing);
 			return;
 		}
-		if (!macroBuiltMetaOrderKept(members, sorted, container, index, file)) {
-			reported.declineReason = 'the order is pinned: this type is built by a MACRO that reads its field list in declaration '
-				+ 'order, so the relative order of its annotated members is what the macro dispatches on';
+		if (!macroBuiltMetaOrderKept(members, sorted, container, options.index, options.file)) {
+			decline(_ ->
+				'the order is pinned: this type is built by a MACRO that reads its field list in declaration '
+				+ 'order, so the relative order of its annotated members is what the macro dispatches on'
+			);
 			MemberSpacing.emitSpacingOnly(edits, members, source, spacing);
 			return;
 		}
@@ -442,9 +473,11 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 			// per-container measurement would make one row per file and bury the shared cause under
 			// its own detail. The budget IS the cause; the measurement is one `--rule member-order`
 			// run away.
-			reported.declineReason = 'the reorder is a whole-container permutation and this one would move more than ${options.budget}'
+			decline(_ ->
+				'the reorder is a whole-container permutation and this one would move more than ${options.budget}'
 				+ ' lines for a single reported member, over the review budget — split the type, move the member with `apq move-member`,'
-				+ ' or lift the budget for the run with `lint --fix --review-budget <lines>`';
+				+ ' or lift the budget for the run with `lint --fix --review-budget <lines>`'
+			);
 			MemberSpacing.emitSpacingOnly(edits, members, source, spacing);
 			return;
 		}
@@ -462,8 +495,9 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		if (rebuilt == null) {
 			// The only decline that emits NOTHING, spacing included: the rebuild owns the whole
 			// conditional region, so there is no sub-edit of it that is still safe to make.
-			reported.declineReason = 'the order is pinned: the `#if` region could not be regenerated from its member slots, so '
-				+ 'reordering it would lose bytes';
+			decline(_ ->
+				'the order is pinned: the `#if` region could not be regenerated from its member slots, so reordering it would lose bytes'
+			);
 			return;
 		}
 		edits.push({ span: new Span(members[0].regionFrom, members[members.length - 1].regionTo), text: rebuilt });
@@ -479,26 +513,17 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	 * inter-member gap only (never inside a member's own source, so fixture strings
 	 * mentioning `#else` cannot trip it).
 	 */
-	private static function firstOutOfOrder(members: Array<OrderedMember>, source: String, plan: SortPlan): Null<OrderedMember> {
+	private static function outOfOrder(members: Array<OrderedMember>, source: String, plan: SortPlan): Array<OrderedMember> {
 		final elseExempt: Bool = MemberSlots.hasUnmodelledElse(members);
-		var prev: Null<OrderedMember> = null;
-
-		for (m in members) {
-			if (m.branchBefore) prev = null;
+		return members.filter(m -> {
+			if (m.index == 0 || m.branchBefore) return false;
+			final prev: OrderedMember = members[m.index - 1];
 			// The one pair whose canonical order the LANGUAGE forbids: `m` is ranked above `prev` and
 			// its initializer reads `prev`, so putting it first would read a field before it is
 			// initialized. Skipping only THIS pair — rather than consulting the fix path's whole-type
-			// `reorderRefusal` here — is what keeps the container's other order findings reported;
-			// `prev` still advances, so every later member is compared as before.
-			if (
-				prev != null
-				&& (elseExempt ? m.rank < prev.rank : compareOrder(m, prev, plan) < 0)
-				&& !MemberInitDeps.initReadsSibling(m, prev, source)
-			)
-				return m;
-			prev = m;
-		}
-		return null;
+			// `reorderRefusal` here — is what keeps the container's other order findings reported.
+			return (elseExempt ? m.rank < prev.rank : compareOrder(m, prev, plan) < 0) && !MemberInitDeps.initReadsSibling(m, prev, source);
+		});
 	}
 
 	/**
@@ -623,21 +648,6 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 			null
 		else
 			constraints.find(c -> c.before.node == reported.node || c.after.node == reported.node) ?? constraints[0];
-	}
-
-	/**
-	 * The sentence a container declines with when the init phase pins it, one per constraint kind -
-	 * the same two the whole-container flip bails returned, since the reader's question is unchanged.
-	 */
-	private static function initPinReason(kind: InitConstraintKind): String {
-		return switch kind {
-			case SiblingRead:
-				'the order is pinned: a field initializer here reads a sibling field the reorder would move BELOW it, which '
-					+ 'would read it before it is initialized';
-			case SideEffect:
-				'the order is pinned: the reorder would flip a side-effecting field initializer past another initialized '
-					+ 'same-phase field, which runs the two in the other order';
-		}
 	}
 
 	/**
@@ -793,9 +803,9 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	}
 
 	/**
-	 * The first layout issue the check reports: the first out-of-order member, or -
+	 * The first layout issue of a type, the one a whole run reports: the first out-of-order member, or -
 	 * when the order is canonical - the first spacing offender. Shared by the check
-	 * and the fix so both agree on which member is flagged, and with which message.
+	 * and the fix so both agree on whether the type has one.
 	 */
 	private static function firstLayoutIssue(
 		members: Array<OrderedMember>, source: String, plan: SortPlan, spacing: SpacingPolicy
@@ -809,32 +819,12 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	/**
 	 * The first out-of-order member wrapped as a `LayoutIssue`, or null when the sequence is canonical.
 	 *
-	 * The message names the member AND the neighbour whose comparison it lost, because a rank
-	 * vocabulary alone cannot state the within-rank keys (`inline`, initializer) that decide most
-	 * findings. `members[bad.index - 1]` IS that neighbour: `index` is the position `pushMember`
-	 * assigned in this very array, and `firstOutOfOrder` reports nothing until it has a non-null
-	 * predecessor - so the flagged member is never the one at index 0.
+	 * `members[bad.index - 1]` IS the neighbour it lost to: `index` is the position `pushMember` assigned in this very
+	 * array, and `outOfOrder` never answers the member at index 0.
 	 */
 	private static function firstOrderIssue(members: Array<OrderedMember>, source: String, plan: SortPlan): Null<LayoutIssue> {
-		final bad: Null<OrderedMember> = firstOutOfOrder(members, source, plan);
-		if (bad == null) return null;
-		final prev: OrderedMember = members[bad.index - 1];
-		final section: Int = sectionOf(bad.rank);
-		final keys: OrderKeys = {
-			elseExempt: MemberSlots.hasUnmodelledElse(members),
-			section: section,
-			otherSection: sectionOf(prev.rank),
-			ranked: rankedOrdinalOf(bad, plan),
-			otherRanked: rankedOrdinalOf(prev, plan),
-			pinnedOrdinal: pinnedOrdinal(bad, plan.groupFirst, section),
-			otherPinnedOrdinal: pinnedOrdinal(prev, plan.groupFirst, section),
-			branch: compareBranch(bad, prev),
-			documentedFirst: plan.documentedFirst
-		};
-		return {
-			member: bad,
-			message: 'type member ${MemberOrderReason.nameOf(bad)}${MemberOrderReason.REASON_LEAD}${MemberOrderReason.of(bad, prev, keys)}'
-		};
+		final bad: Array<OrderedMember> = outOfOrder(members, source, plan);
+		return bad.length == 0 ? null : orderIssue(bad[0], members[bad[0].index - 1], plan, MemberSlots.hasUnmodelledElse(members));
 	}
 
 	/**
@@ -853,10 +843,7 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	 * condition already splits into one block per section, and keying without the section would
 	 * merge those two blocks and pin both on the mixed rank.
 	 */
-	private static function computePlan(
-		members: Array<OrderedMember>, source: String, regions: Array<LexRegion>, directives: Array<CondDirective>, shape: RefShape,
-		documentedFirst: Bool
-	): SortPlan {
+	private static function computePlan(members: Array<OrderedMember>, scan: LayoutScan): SortPlan {
 		final groupFirst: Map<String, Int> = [];
 		final buckets: Map<String, Array<OrderedMember>> = [];
 		final order: Array<String> = [];
@@ -878,38 +865,18 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 		for (key in order) {
 			final bucket: Null<Array<OrderedMember>> = buckets[key];
 			final ordinal: Null<Int> = groupFirst[key];
-			if (bucket == null || ordinal == null || !uniformRank(bucket)) continue;
-			if (!regionContentCovered(bucket, members, source, regions, directives)) continue;
-			if (!MemberInitDeps.blockInitInert(bucket, members, shape, source)) continue;
+			if (bucket == null || ordinal == null || !MemberSlots.uniformRank(bucket)) continue;
+			if (!regionContentCovered(bucket, members, scan.source, scan.regions, scan.directives)) continue;
+			if (!MemberInitDeps.blockInitInert(bucket, members, scan.shape, scan.source)) continue;
 			ranked[key] = ordinal;
-			if (uniformInline(bucket)) rankedInline.push(key);
+			if (MemberSlots.uniformInline(bucket)) rankedInline.push(key);
 		}
 		return {
 			groupFirst: groupFirst,
 			ranked: ranked,
 			rankedInline: rankedInline,
-			documentedFirst: documentedFirst
+			documentedFirst: scan.spacing.separateDocumented
 		};
-	}
-
-	/**
-	 * Whether every member of `bucket` carries the same rank - the first gate a conditional block passes to sort by its
-	 * content. A mixed-rank bucket stays pinned: the block moves as one unit or not at all, and atomicity beats ordering.
-	 */
-	private static function uniformRank(bucket: Array<OrderedMember>): Bool {
-		return bucket.foreach(m -> m.rank == bucket[0].rank);
-	}
-
-	/**
-	 * Whether every member of `bucket` is an `inline` FIELD - the block then holds nothing but
-	 * compile-time constants, and leads the plain members of its rank instead of trailing them.
-	 * A single non-inline member is enough to disqualify it: the block moves as one unit, so a
-	 * mixed block has no sub-order of its own. Methods and accessors are excluded even when
-	 * `inline`, so a guarded platform implementation keeps going to its section end and a get/set
-	 * pair keeps its source adjacency.
-	 */
-	private static function uniformInline(bucket: Array<OrderedMember>): Bool {
-		return bucket.foreach(m -> m.isField && m.isInline);
 	}
 
 	/**
@@ -1164,12 +1131,69 @@ private typedef FixOptions = { var movableArglessNew: Bool; var budget: Int; var
 	}
 
 	/**
-	 * Whether a node of `kind` has its members ordered: a visibility container, and an enum abstract, whose members are the
-	 * same declarations and whose values `MemberSlots` ranks apart. Kept apart from `visibilityContainerKinds`, which other
-	 * rules read for what a visibility container IS.
+	 * The issues the check reports for `container`: the first one, or, when `asked` narrows the file and the ORDER is broken,
+	 * every misplaced member it accepts. A type whose `#else` the branch model does not represent has no order to place a
+	 * member in, so there an asked member answers for its predecessor alone.
 	 */
-	private static function isOrderedContainer(kind: String, shape: RefShape): Bool {
-		return (shape.visibilityContainerKinds ?? []).contains(kind) || kind == shape.enumAbstractDeclKind;
+	private static function layoutIssues(container: QueryNode, scan: LayoutScan, asked: Null<(Span) -> Bool>): Array<LayoutIssue> {
+		final members: Array<OrderedMember> = membersOf(container, scan);
+		final source: String = scan.source;
+		final plan: SortPlan = computePlan(members, scan);
+		final broken: Array<OrderedMember> = asked == null ? [] : outOfOrder(members, source, plan);
+		if (asked == null || broken.length == 0) {
+			final first: Null<LayoutIssue> = firstLayoutIssue(
+				members, source, plan, MemberSpacing.forContainer(scan.spacing, container.kind)
+			);
+			return first == null ? [] : [first];
+		}
+		if (MemberSlots.hasUnmodelledElse(members))
+			return [ for (m in broken) if (asked(m.span)) orderIssue(m, members[m.index - 1], plan, true) ];
+		final misplaced: Array<MisplacedMember> = MisplacedMembers.among(
+			members, canonicalSort(members, plan), asked,
+			(lower, upper) ->
+				compareOrder(lower, upper, plan) < 0
+				&& !MemberSlots.areAlternatives(lower, upper)
+				&& !MemberInitDeps.initReadsSibling(lower, upper, source),
+			m -> sectionOf(m.rank)
+		);
+		// The member a whole-file run names is never lost when the window holds it, whichever members `among` trusts.
+		final first: OrderedMember = broken[0];
+		final named: Array<MisplacedMember> = !asked(first.span) || misplaced.exists(found -> found.member == first)
+			? misplaced
+			: misplaced.concat([{ member: first, rival: members[first.index - 1] }]);
+		named.sort((a, b) -> Compare.compareInt(a.member.index, b.member.index));
+		return named.map(found -> orderIssue(found.member, found.rival, plan, false));
+	}
+
+	/**
+	 * The finding on `bad`, which stands on the wrong side of `rival`.
+	 *
+	 * The message names the member AND the neighbour whose comparison it lost, because a rank
+	 * vocabulary alone cannot state the within-rank keys (`inline`, initializer) that decide most
+	 * findings.
+	 */
+	private static function orderIssue(bad: OrderedMember, rival: OrderedMember, plan: SortPlan, elseExempt: Bool): LayoutIssue {
+		final below: Bool = bad.index > rival.index;
+		final ahead: OrderedMember = below ? bad : rival;
+		final behind: OrderedMember = below ? rival : bad;
+		final section: Int = sectionOf(ahead.rank);
+		final keys: OrderKeys = {
+			elseExempt: elseExempt,
+			section: section,
+			otherSection: sectionOf(behind.rank),
+			ranked: rankedOrdinalOf(ahead, plan),
+			otherRanked: rankedOrdinalOf(behind, plan),
+			pinnedOrdinal: pinnedOrdinal(ahead, plan.groupFirst, section),
+			otherPinnedOrdinal: pinnedOrdinal(behind, plan.groupFirst, section),
+			branch: compareBranch(ahead, behind),
+			documentedFirst: plan.documentedFirst
+		};
+		final reason: String = MemberOrderReason.of(ahead, behind, keys);
+		return {
+			member: bad,
+			message: 'type member ${MemberOrderReason.nameOf(bad)}${MemberOrderReason.REASON_LEAD}'
+				+ (below ? reason : MemberOrderReason.standingAbove(ahead, reason))
+		};
 	}
 
 }

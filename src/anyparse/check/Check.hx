@@ -830,6 +830,23 @@ interface CrossFileAnchored extends ScopeDependent {
 }
 
 /**
+ * A check that reports ONE finding for a whole type or file, on its first offender.
+ *
+ * A run narrowed to lines (`--range`, `--changed-since`, a write op's `--fix`) keeps the findings that start on them, so an
+ * offender on the asked lines is lost behind an earlier one elsewhere. `Linter.collect` hands the check the run's window
+ * before each run (null: nothing is narrowed), and in a narrowed file the check reports the offenders inside it instead.
+ */
+interface WindowAnchored {
+
+	/** The window the next run's findings must start in, or null when the run is not narrowed. */
+	function setWindow(window: Null<FindingWindow>): Void;
+
+}
+
+/** What a narrowed run asks of one file, given its text: whether a finding on a span is wanted, or null for the whole file. */
+typedef FindingWindow = (file: String, source: String) -> Null<(Span) -> Bool>;
+
+/**
  * A check whose findings in one file depend on which OTHER files the run reports over: a narrower run answers differently
  * for a file it does cover — it resolves less (a call into a type outside the report), counts less (the modules an ambient
  * import governs) or anchors elsewhere (a clone spread over several files).

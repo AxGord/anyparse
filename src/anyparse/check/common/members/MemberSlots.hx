@@ -85,7 +85,7 @@ typedef BranchInfo = { var index: Int; var opens: Array<String>; }
  * order among the values, because that order is the abstract's auto-numbering. A
  * distinct type rather than a bare `Int` so a rank can never be confused with an unrelated
  * count; the two `@:op` forwards give it the `<` ordering and `-` difference that the sort
- * comparator and `firstOutOfOrder` need (Haxe otherwise forbids ordered comparison on an
+ * comparator and `MemberOrder.outOfOrder` need (Haxe otherwise forbids ordered comparison on an
  * abstract).
  */
 enum abstract MemberRank(Int) {
@@ -199,6 +199,31 @@ enum abstract MemberRank(Int) {
 			if (before.opens != after.opens || after.index <= before.index) return true;
 		}
 		return false;
+	}
+
+	/** Whether two members sit in different branches of one `#if` construct, so no build declares both and neither follows the other. */
+	public static function areAlternatives(a: OrderedMember, b: OrderedMember): Bool {
+		return a.regionFrom == b.regionFrom && branchIndexOf(a) != branchIndexOf(b);
+	}
+
+	/**
+	 * Whether every member of `bucket` carries the same rank - the first gate a conditional block passes to sort by its
+	 * content. A mixed-rank bucket stays pinned: the block moves as one unit or not at all, and atomicity beats ordering.
+	 */
+	public static function uniformRank(bucket: Array<OrderedMember>): Bool {
+		return bucket.foreach(m -> m.rank == bucket[0].rank);
+	}
+
+	/**
+	 * Whether every member of `bucket` is an `inline` FIELD - the block then holds nothing but
+	 * compile-time constants, and leads the plain members of its rank instead of trailing them.
+	 * A single non-inline member is enough to disqualify it: the block moves as one unit, so a
+	 * mixed block has no sub-order of its own. Methods and accessors are excluded even when
+	 * `inline`, so a guarded platform implementation keeps going to its section end and a get/set
+	 * pair keeps its source adjacency.
+	 */
+	public static function uniformInline(bucket: Array<OrderedMember>): Bool {
+		return bucket.foreach(m -> m.isField && m.isInline);
 	}
 
 	/**

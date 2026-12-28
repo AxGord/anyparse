@@ -71,6 +71,11 @@ typedef OrderKeys = {
 			subOrderReason(a, b, keys.documentedFirst);
 	}
 
+	/** `reason`, why `ahead` belongs first, told of a member that stands above it instead of below. */
+	public static function standingAbove(ahead: OrderedMember, reason: String): String {
+		return 'it stands above ${nameOf(ahead)}, which belongs first: $reason';
+	}
+
 	/** A rank named the way the user's own order spec names it - what the reader has to move the member past. */
 	private static function rankLabel(rank: MemberRank): String {
 		return switch rank {

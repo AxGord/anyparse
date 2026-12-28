@@ -124,7 +124,7 @@ enum abstract InitConstraintKind(Int) {
 	 *
 	 * The single answer to that question, asked from both paths: the fix path's
 	 * `orderConstraints` turns it into an EDGE the reorder must respect, and
-	 * `firstOutOfOrder` pairs it with adjacency to drop ONE report. Neither reads config, so the
+	 * `MemberOrder.outOfOrder` pairs it with adjacency to drop ONE report. Neither reads config, so the
 	 * two gates cannot disagree — the class doc's standing requirement.
 	 *
 	 * `target` must be an initialized, NON-inline field of the same static phase: an `inline`
@@ -179,6 +179,21 @@ enum abstract InitConstraintKind(Int) {
 			return kids.findMap(walk);
 		}
 		return walk(init);
+	}
+
+	/**
+	 * The sentence a container declines with when the init phase pins it, one per constraint kind -
+	 * the same two the whole-container flip bails returned, since the reader's question is unchanged.
+	 */
+	public static function initPinReason(kind: InitConstraintKind): String {
+		return switch kind {
+			case SiblingRead:
+				'the order is pinned: a field initializer here reads a sibling field the reorder would move BELOW it, which '
+					+ 'would read it before it is initialized';
+			case SideEffect:
+				'the order is pinned: the reorder would flip a side-effecting field initializer past another initialized '
+					+ 'same-phase field, which runs the two in the other order';
+		}
 	}
 
 	/** The pair as a constraint, oriented by CURRENT source position - the order the sort must keep. */
