@@ -16,6 +16,18 @@ typedef QueueLine = {
 	final status: String;
 	final owner: String;
 	final priority: String;
+
+	/** The number the line is scored by, as written. */
+	final difficulty: String;
+
+	final kind: String;
+
+	/** The workflow the line names instead of the queue's own. */
+	final workflow: String;
+
+	/** The other repository the line belongs to. */
+	final repo: String;
+
 	final text: String;
 	final ended: String;
 	final base: String;
@@ -35,7 +47,8 @@ typedef QueueLine = {
 /**
  * The one answer to "what does the queue file say about a line": reads the `tasks:` list of the queue (`.claude/batch/queue.yaml`)
  * into `QueueLine`s. The project has no YAML grammar; this reads only the shape the queue tools write — a two-space `- id:` entry,
- * four-space `key: value` fields, a `|-` block for `text`, a flow list for `touches` / `after`, `- from:` entries for `notes`.
+ * four-space `key: value` fields, a `|-` block for `text`, a flow list for `touches` / `after` (`QueueFlowList`), `- from:`
+ * entries for `notes`, each text on one line.
  */
 @:nullSafety(Strict) final class QueueFile {
 
@@ -83,12 +96,16 @@ typedef QueueLine = {
 			status: fields['status'] ?? '',
 			owner: fields['owner'] ?? '',
 			priority: fields['priority'] ?? '',
+			difficulty: fields['difficulty'] ?? '',
+			kind: fields['kind'] ?? '',
+			workflow: fields['workflow'] ?? '',
+			repo: fields['repo'] ?? '',
 			text: fields['text'] ?? '',
 			ended: fields['ended'] ?? '',
 			base: fields['base'] ?? '',
-			touches: list(fields['touches'] ?? ''),
+			touches: list(fields, 'touches'),
 			sweep: fields['sweep'] ?? '',
-			after: list(fields['after'] ?? ''),
+			after: list(fields, 'after'),
 			notes: notes,
 			exclusive: fields['exclusive'] == 'true',
 			onEndTellParent: fields['on_end_tell_parent'] ?? ''
@@ -116,10 +133,22 @@ typedef QueueLine = {
 		}
 	}
 
-	private static function list(value: String): Array<String> {
-		return !value.startsWith('[') || !value.endsWith(']')
-			? []
-			: [ for (item in value.substring(1, value.length - 1).split(',')) if (item.trim() != '') item.trim() ];
+	/** The items of the flow list under `key`, none when the line lacks it; any other value is refused with the line named. */
+	private static function list(fields: Map<String, String>, key: String): Array<String> {
+		final value: String = fields[key] ?? '';
+		if (value == '') return [];
+		final parsed: QueueFlowList = try {
+			QueueFlowListParser.parse(value);
+		} catch (exception: Exception) {
+			throw new Exception('the queue line ${fields['id'] ?? ''} has no flow list in $key: ${exception.message}');
+		}
+		return switch parsed {
+			case Items(items): items.map(item -> switch item {
+				case Quoted(text): (text: String);
+				case SingleQuoted(text): text.decoded();
+				case Plain(text): (text: String);
+			});
+		}
 	}
 
 	private static function unindent(row: String): String {

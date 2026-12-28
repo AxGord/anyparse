@@ -2356,9 +2356,9 @@
 			"name": "M-QUEUEFILE-LIST-ITEMS",
 			"type": "dev.QueueFile",
 			"method": "list",
-			"find": ".split(',')",
-			"replace": ".split(';')",
-			"note": "a flow list is read as one item, so a line with two touched paths has none of them"
+			"find": "items.map(",
+			"replace": "items.slice(0, 1).map(",
+			"note": "only the first item of a flow list is kept, so a line with two touched paths has one of them"
 		},
 		{
 			"name": "M-QUEUEFILE-TEXT-UNINDENT",
@@ -9004,6 +9004,189 @@
 			"find": "OracleCache.scanned(hxml, tree, null, read)?.fingerprint",
 			"replace": "OracleCache.fingerprint(hxml, tree, null, read)",
 			"note": "a file git ignores is taken for an input of a build, so a note written in the tree compiles it again"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-LOSES-NOTES",
+			"type": "dev.CloudBrief",
+			"method": "task",
+			"find": "noted(line.text, line.notes)",
+			"replace": "line.text",
+			"note": "a decision written as a note of the line does not reach the cloud session"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-RUNS-TO-THE-LAND",
+			"type": "dev.CloudBrief",
+			"method": "task",
+			"find": "'look'",
+			"replace": "''",
+			"note": "the cloud line has no gate before its land, so the session goes on to land it there"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-WITHOUT-FILES",
+			"type": "dev.CloudBrief",
+			"method": "marks",
+			"find": "LOG_FILES.join(' ')",
+			"replace": "LOG_FILES[0]",
+			"note": "the brief names one of the files a result needs, so the land refuses it as incomplete"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-TAKES-ANY-LINE",
+			"type": "dev.CloudBrief",
+			"method": "refusal",
+			"force": "null",
+			"note": "a line of another workflow or repository, or one the brief cannot carry whole, gets a brief all the same"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-OPEN-MARK",
+			"type": "dev.CloudBrief",
+			"method": "compose",
+			"find": "part.contains('{{')",
+			"replace": "false",
+			"note": "a mark of the template that nothing fills goes out to the session as it is"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-PRIVATE-NAME",
+			"type": "dev.CloudBrief",
+			"method": "main",
+			"find": "hits.length > 0",
+			"replace": "false",
+			"note": "a line that names a private project is sent out, and its result comes back on a public branch"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-OUT-IGNORED",
+			"type": "dev.CloudBrief",
+			"method": "main",
+			"find": "File.saveContent(out, brief)",
+			"replace": "Sys.print(brief)",
+			"note": "the brief is printed although a file was named for it"
+		},
+		{
+			"name": "M-QUEUEFILE-SINGLE-QUOTED",
+			"type": "dev.QueueFile",
+			"method": "list",
+			"find": "text.decoded()",
+			"replace": "(text: String)",
+			"note": "an item the queue tools quoted for the double quotes in it keeps its own quotes, so no path of it exists"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-REFUSES-THE-PIPELINE",
+			"type": "dev.CloudBrief",
+			"method": "refusal",
+			"find": "line.workflow != WORKFLOW",
+			"replace": "true",
+			"note": "a line that names the very workflow the brief drives is refused"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-NO-TASK",
+			"type": "dev.CloudBrief",
+			"method": "compose",
+			"find": "parts.length != 2",
+			"replace": "false",
+			"note": "a template that lost its task mark gives a brief with no task in it"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-PRINTS-MORE",
+			"type": "dev.CloudBrief",
+			"method": "main",
+			"find": "Sys.print(brief)",
+			"replace": "Sys.println(brief)",
+			"note": "what is printed is not the brief alone"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-REFUSAL-EXIT",
+			"type": "dev.CloudBrief",
+			"method": "refused",
+			"find": "return EXIT_REFUSED",
+			"replace": "return 0",
+			"note": "a refused line exits 0, so what starts the session goes on with an empty brief"
+		},
+		{
+			"name": "M-QUEUEFILE-BAD-LIST",
+			"type": "dev.QueueFile",
+			"method": "list",
+			"find": "throw new Exception('the queue line ${fields['id'] ?? ''} has no flow list in $key: ${exception.message}')",
+			"replace": "return []",
+			"note": "a list the reader cannot read is taken for an empty one, so the line touches nothing"
+		},
+		{
+			"name": "M-CLOUD-TAKE-NOTHING",
+			"type": "dev.CloudTake",
+			"method": "find",
+			"find": "CloudBrief.digest(task) == digest",
+			"replace": "false",
+			"note": "the task of an unchanged brief is not found, so no cloud session gets its line"
+		},
+		{
+			"name": "M-CLOUD-TAKE-ANY-TASK",
+			"type": "dev.CloudTake",
+			"method": "find",
+			"find": "CloudBrief.digest(task) == digest",
+			"replace": "true",
+			"note": "a task that lost a key on its way is added as it came"
+		},
+		{
+			"name": "M-CLOUD-TAKE-EMPTY-ROW",
+			"type": "dev.CloudTake",
+			"method": "add",
+			"find": "['--add', row]",
+			"replace": "['--add', '{}']",
+			"note": "the queue CLI is not handed the line itself"
+		},
+		{
+			"name": "M-CLOUD-TAKE-REFUSAL-LOST",
+			"type": "dev.CloudTake",
+			"method": "add",
+			"find": "!run.ok",
+			"replace": "false",
+			"note": "a line the queue CLI refused is reported as added"
+		},
+		{
+			"name": "M-CLOUD-TAKE-FIRST-PROJECT",
+			"type": "dev.CloudTake",
+			"method": "transcript",
+			"find": "files.find(FileSystem.exists)",
+			"replace": "files[0]",
+			"note": "the transcript is looked for under the first project only"
+		},
+		{
+			"name": "M-CLOUD-TAKE-NO-TRANSCRIPT",
+			"type": "dev.CloudTake",
+			"method": "transcript",
+			"find": "throw new Exception('$projects has no transcript of the session $session')",
+			"replace": "''",
+			"note": "a session with no transcript is answered with an empty path instead of the reason"
+		},
+		{
+			"name": "M-CLOUD-TAKE-GATE-UNTOLD",
+			"type": "dev.CloudTake",
+			"method": "main",
+			"find": ", human_gate ${task.humanGate}",
+			"replace": "",
+			"note": "the session is not told whether the line it took stops before the land"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-REFUSES-ITS-OWN-REPOSITORY",
+			"type": "dev.CloudBrief",
+			"method": "refusal",
+			"find": "Path.normalize(line.repo) != main",
+			"replace": "true",
+			"note": "a line whose `repo:` names this very repository is refused as another's"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-MAIN-CHECKOUT-UNKNOWN",
+			"type": "dev.CloudBrief",
+			"method": "main",
+			"find": "ReconFacts.mainOf(repo)",
+			"replace": "''",
+			"note": "the command does not say which repository is its own, so a line that names it is refused"
+		},
+		{
+			"name": "M-RECON-ENGINE-OF-THE-MAIN-CHECKOUT",
+			"type": "dev.ReconFacts",
+			"method": "engineOf",
+			"find": "[tree, mainOf(tree)]",
+			"replace": "[tree]",
+			"note": "a worktree that has no engine yet gets a recon without the owner and mention answers"
 		}
 	]
 }

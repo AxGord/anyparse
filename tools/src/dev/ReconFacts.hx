@@ -178,7 +178,12 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 
 	/** The queue file of the checkout `tree` belongs to: the worktrees share the main checkout's one. */
 	public static function queueOf(tree: String): String {
-		return Path.join([Path.directory(commonDir(tree)), '.claude/batch/queue.yaml']);
+		return Path.join([mainOf(tree), '.claude/batch/queue.yaml']);
+	}
+
+	/** The directory of the main checkout `tree` belongs to, `tree` itself when it is the main one. */
+	public static function mainOf(tree: String): String {
+		return Path.directory(commonDir(tree));
 	}
 
 	/** The line that names the route: first, and last when facts follow, because an exec keeps the tail of a long output. */
@@ -324,7 +329,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 		if (given != null) return given;
 		final env: Null<String> = Sys.getEnv('APQ_BIN');
 		if (env != null && FileSystem.exists(env)) return env;
-		for (dir in [tree, Path.directory(commonDir(tree))]) {
+		for (dir in [tree, mainOf(tree)]) {
 			final engine: String = Path.join([dir, 'bin/apq.js']);
 			if (FileSystem.exists(engine)) return engine;
 		}

@@ -63,6 +63,8 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 		{ name: 'lessons-file', main: LessonsFile.main, usage: LessonsFile.USAGE },
 		{ name: 'recon-facts', main: ReconFacts.main, usage: ReconFacts.USAGE },
 		{ name: 'split-apply', main: SplitApply.main, usage: SplitApply.USAGE },
+		{ name: 'cloud-brief', main: CloudBrief.main, usage: CloudBrief.USAGE },
+		{ name: 'cloud-take', main: CloudTake.main, usage: CloudTake.USAGE },
 		{ name: 'sweep-lock', main: SweepLock.main, usage: SweepLock.USAGE },
 		{ name: 'sibling-apply', main: SiblingApply.main, usage: SiblingApply.USAGE },
 		{ name: 'tmp-lifecycle', main: Tmp.main, usage: Tmp.USAGE },

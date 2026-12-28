@@ -1,6 +1,8 @@
 package unit.dev;
 
 import dev.QueueFile;
+import dev.QueueSingleQuotedLit;
+import haxe.Exception;
 
 /** `QueueFile`: the queue file's `tasks:` list read into lines, over a fixture in the shape the queue tools write. */
 @:nullSafety(Strict) final class QueueFileTest extends Test {
@@ -103,6 +105,33 @@ import dev.QueueFile;
 		final queue: String =
 			'tasks:\n  - id: K-1\n    status: running\n    sweep: hxq lint --rule k --fix src\n    text: |-\n      brief\n';
 		Assert.equals('hxq lint --rule k --fix src', QueueFile.find(queue, 'K-1')?.sweep);
+	}
+
+	/** A quoted item may hold what separates items; the queue tools quote one for a comma, a bracket or a `: ` in it. */
+	@:pin('control')
+	@:killer('M-QUEUEFILE-SINGLE-QUOTED')
+	public function testAQuotedItemIsOneItemWithoutItsQuotes(): Void {
+		final list: String = '[ src/a.hx (new), "docs/b.md § one, two: [x]", \'c "d" it\'\'s\', src/e ]';
+		final line: Null<QueueLine> = QueueFile.find('tasks:\n  - id: K-1\n    touches: $list\n    after: []\n', 'K-1');
+		Assert.same(['src/a.hx (new)', 'docs/b.md § one, two: [x]', 'c "d" it\'s', 'src/e'], line?.touches);
+		Assert.same([], line?.after);
+	}
+
+	@:pin('control')
+	@:killer('M-QUEUEFILE-BAD-LIST')
+	public function testAValueThatIsNoListIsRefusedWithTheLineAndTheFieldNamed(): Void {
+		try {
+			final lines: Array<QueueLine> = QueueFile.read('tasks:\n  - id: K-1\n    touches: [ src/a\n');
+			Assert.fail('a list that never closes was read as ${lines[0].touches}');
+		} catch (exception: Exception) {
+			Assert.stringContains('K-1 has no flow list in touches', exception.message);
+		}
+	}
+
+	@:pin('guard')
+	public function testASingleQuotedItemSpellsItsQuoteTwice(): Void {
+		final item: QueueSingleQuotedLit = "'the reader''s \"list\"'";
+		Assert.equals('the reader\'s "list"', item.decoded());
 	}
 
 }

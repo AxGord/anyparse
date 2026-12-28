@@ -8,6 +8,7 @@ import haxe.Exception;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 using StringTools;
 
@@ -472,6 +473,22 @@ using StringTools;
 			final failed: String = factsOf('console.error("boom"); process.exit(1);\n');
 			Assert.stringContains('\napq owner failed: boom\n', failed);
 			Assert.stringContains('\napq mentions failed: boom\n', failed);
+		});
+	}
+
+	/** A fresh worktree has no engine of its own yet, so its recon asks the main checkout's. */
+	@:pin('control')
+	@:killer('M-RECON-ENGINE-OF-THE-MAIN-CHECKOUT')
+	public function testAWorktreeWithoutAnEngineAsksTheMainCheckoutsOne(): Void {
+		TempDir.with(dir -> {
+			scaffold(dir);
+			final tree: String = dir.file('tree');
+			git(repoOf(dir), ['worktree', 'add', '-q', '--detach', tree]);
+			FileSystem.createDirectory(Path.join([tree, 'src']));
+			write(repoOf(dir), 'bin/apq.js', 'console.log("main-checkout-answer");\n');
+			CliFixture.withEnvironment(['APQ_BIN' => null], () -> {
+				Assert.stringContains('main-checkout-answer', ReconFacts.run(ID, tree, queueOf(dir), null, 'run-a').text);
+			});
 		});
 	}
 

@@ -1,5 +1,6 @@
 package unit.dev;
 
+import dev.CloudBrief;
 import dev.GateReuse;
 import dev.LandCloud;
 import devkit.Command;
@@ -119,6 +120,7 @@ private typedef CloudLine = {
 			TABLE,
 			RUN
 		]) {
+			Assert.contains(name, CloudBrief.returned(), 'a session is not told to return $name');
 			final text: String = line.files[name] ?? '';
 			line.files.remove(name);
 			line.publish(BRANCH);

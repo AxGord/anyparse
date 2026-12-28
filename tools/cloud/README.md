@@ -82,6 +82,30 @@ workflow templates when the server next reloads them. A new cloud session starts
 does not reach it. The new engine is loaded whole when Claude Code starts again on the same machine. The printed message
 says which engine the session started with, and whether it was behind.
 
+## The brief of a session
+
+`node bin/dev.js cloud-brief <ID>` prints what a cloud session is told for one line of the queue: `brief.md` of this
+directory with the line as the task the session adds to its own queue. The brief alone goes to stdout; `--out <file>`
+writes it there instead and prints the path. The queue is the main checkout's, from any worktree (`--queue <file>` names
+another).
+
+`brief.md` says only what is true of this project: the preparation, the workflow to run, what the machine lacks, and the
+result. Its marks are filled by `dev.CloudBrief`, which takes the names of the returned files from the code that reads
+them. A mark that nothing fills is refused.
+
+The task is the line with its notes, stopped before the land by `human_gate: look`. Its `after:` and
+`on_end_tell_parent:` stay behind: the session's queue holds that line alone. Exit 1, with the reason on stderr, for a
+line that is unknown, names another workflow or repository, has no difficulty, has a `sweep:` command or a note written
+as a text block, or matches the private-names list (`--private-names <file>`, or `ANYPARSE_SCRUB_LIST`), because the
+result comes back on a public branch. Without a list that check is skipped, and stderr says so.
+
+The session does not copy the task by hand: `node bin/dev.js cloud-take <digest>`, a step of the brief, reads the brief
+from the session's transcript (or from `--brief <file>`), takes the one task with the digest the brief names, and adds it
+through the queue CLI. A task that changed on the way has another digest and is refused, exit 1.
+
+Starting the session and waiting for `cloud/<ID>-result` belong to the workflow engine. What happens to the result:
+`docs/testing.md`, "A commit gated in a cloud session lands on that gate's record".
+
 ## What stays in the environment settings
 
 - The workflow engine's trust record for the repository's directory. The user writes it in the dialog; it never enters this

@@ -249,6 +249,14 @@ enum LessonVerdict {
 		return (entry.endsWith(NEW_MARK) ? entry.substr(0, entry.length - NEW_MARK.length) : entry).trim();
 	}
 
+	/**
+	 * The rules of the private-names list (`dev.ScrubGuard`'s own form), or null
+	 * when none is named or it is absent: the check is then skipped and said so.
+	 */
+	public static function privateRules(file: Null<String>): Null<Array<Rule>> {
+		return file == null || !FileSystem.exists(file) ? null : ScrubGuard.loadRules(File.getContent(file));
+	}
+
 	private static inline function fileable(kind: String): Bool {
 		return kind == UNVERIFIED || kind == ARM_ROT;
 	}
@@ -326,14 +334,6 @@ enum LessonVerdict {
 		if (!FileSystem.exists(file)) File.saveContent(file, '');
 		Decision.append(file, [header].concat(fresh).join('\n'));
 		return fresh;
-	}
-
-	/**
-	 * The rules of the private-names list (`dev.ScrubGuard`'s own form), or null
-	 * when none is named or it is absent: the check is then skipped and said so.
-	 */
-	private static function privateRules(file: Null<String>): Null<Array<Rule>> {
-		return file == null || !FileSystem.exists(file) ? null : ScrubGuard.loadRules(File.getContent(file));
 	}
 
 	private static function oneLine(text: String): String {
