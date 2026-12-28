@@ -3,6 +3,7 @@ package dev;
 import dev.BaseBranch.BaseGot;
 import dev.Shard.Tally;
 import devkit.Cmd.cmd;
+import devkit.Command;
 import devkit.Lease.LeaseMode;
 import devkit.Result;
 import devkit.Summary.Outcome;
@@ -30,9 +31,11 @@ enum BaseRead {
 /**
  * The one answer to "what did the base commit's whole suite read, for a gate that compares with it": the test and
  * assertion counts and the corpus sweep, measured in a detached checkout of the base, kept under the base, the corpus
- * tree's state and the compiler in the gate's logs and in a cache every worktree on this machine shares. A whole-suite gate
- * measures it as a branch of its own beside its suite (`plan`, `branch`), and its rows wait for that branch instead of
- * measuring it behind their own; a `--baseline` run measures none of it, so a gate that never compares with the suite never pays for it.
+ * tree's state, the compiler, the node and the workflow engine in the gate's
+ * logs and in a cache every worktree on this machine shares. A whole-suite
+ * gate measures it as a branch of its own beside its suite (`plan`, `branch`), and its rows wait for that branch instead of
+ * measuring it behind their own; the whole suite a land ran on the commit is the same reading (`offer`), and a `--baseline` run
+ * measures none of it, so a gate that never compares with the suite never pays for it.
  */
 @:nullSafety(Strict) final class BaseSuite {
 
@@ -71,7 +74,7 @@ enum BaseRead {
 
 	/** The reading for `gate`'s base: the kept one when it still stands for this base, fork and compiler, else a fresh run. */
 	public static function read(gate: GateTree, mode: LeaseMode): BaseRead {
-		final stamp: String = stampOf(gate.base, GateReuse.forkState(), BaseEngine.toolchain());
+		final stamp: String = stampOf(gate.base, GateReuse.forkState(), runtime());
 		return switch BRANCH.read(
 			gate, keptReading.bind(gate, stamp), measured.bind(gate, mode, stamp),
 			'the base suite branch left no reading — ${gate.log(SUITE_LOG)}'
@@ -88,7 +91,7 @@ enum BaseRead {
 	public static function plan(gate: GateTree, whole: Bool): Bool {
 		BRANCH.reset(gate);
 		if (!whole || gate.baseline == null) return false;
-		if (keptReading(gate, stampOf(gate.base, GateReuse.forkState(), BaseEngine.toolchain())) != null) return false;
+		if (keptReading(gate, stampOf(gate.base, GateReuse.forkState(), runtime())) != null) return false;
 		BRANCH.announce(gate);
 		return true;
 	}
@@ -98,13 +101,16 @@ enum BaseRead {
 	 * the announcement, so a gate waiting on it never sees the marker gone before the outcome is written.
 	 */
 	public static function branch(gate: GateTree, mode: LeaseMode): Outcome {
-		final stamp: String = stampOf(gate.base, GateReuse.forkState(), BaseEngine.toolchain());
+		final stamp: String = stampOf(gate.base, GateReuse.forkState(), runtime());
 		return BRANCH.settle(gate, () -> keptReading(gate, stamp) != null ? null : measured(gate, mode, stamp));
 	}
 
-	/** What a record is valid for: the base commit, the corpus tree's state and the compiler, hashed to one line. */
-	public static function stampOf(base: String, fork: String, toolchain: String): String {
-		return Sha1.encode([base.trim(), fork, toolchain].join('\n'));
+	/**
+	 * What a record is valid for: the base commit, the corpus tree's state and the programs it was read with (`runtime`),
+	 * hashed to one line.
+	 */
+	public static function stampOf(base: String, fork: String, runtime: String): String {
+		return Sha1.encode([base.trim(), fork, runtime].join('\n'));
 	}
 
 	/** The record of `reading` made under `stamp`. */
@@ -238,6 +244,38 @@ enum BaseRead {
 		return { status: status, totals: totals, lines: lines };
 	}
 
+	/** The state of the corpus tree, for a run that will `offer` its suite, or null when it cannot be told: a land is not judged by it. */
+	public static function corpusState(): Null<String> {
+		return try GateReuse.forkState() catch (_: Exception) null;
+	}
+
+	/**
+	 * Keep the counts of a green run of every class of the checkout `tree`, and the sweep it left there when a corpus ran, as the
+	 * reading of the commit `tree` stands at, in the cache under `root`: the next gate based on that commit runs no base suite.
+	 * `corpus` is the `corpusState` from before the run. Null, else why it is not kept.
+	 */
+	public static function offer(tree: String, corpus: Null<String>, tests: Int, assertions: Int, root: String): Null<String> {
+		if (tests == 0) return 'the suite counted no tests';
+		if (corpus == null || corpusState() != corpus) return 'the corpus tree moved while the suite ran';
+		final snapshot: String = Path.join([tree, GateTree.SWEEP_SNAPSHOT]);
+		final swept: Bool = GateTree.forkSet();
+		return swept && !FileSystem.exists(snapshot)
+			? 'the suite left no corpus snapshot under ${GateTree.FORK_VAR}'
+			: BRANCH.offer(tree, root, commit -> stampOf(commit, corpus, runtime()), (staging, stamp) -> {
+				final sweep: Null<String> = swept ? Path.join([staging, GateTree.SWEEP_BASE]) : null;
+				if (sweep != null) saveSweep(snapshot, sweep).at(tree).env(GateTree.ENGINE_VAR, Path.join([tree, 'bin/apq.js'])).check();
+				File.saveContent(Path.join([staging, FILE]), encode(stamp, { tests: tests, assertions: assertions, sweep: sweep }));
+			});
+	}
+
+	/**
+	 * The programs a suite reading depends on beside its commit and corpus: those of `BaseBranch.runtime`, and the workflow engine the
+	 * environment names, since the tests that drive it assert nothing without one.
+	 */
+	public static function runtime(): String {
+		return '${BaseBranch.runtime()}\n${Sys.getEnv('WF_PLUGIN_ROOT') ?? ''}';
+	}
+
 	/** The reading kept for `stamp` in the gate's logs, or else in the shared cache (copied into the logs), or null. */
 	private static function keptReading(gate: GateTree, stamp: String): Null<BaseReading> {
 		final record: String = gate.log(FILE);
@@ -276,21 +314,27 @@ enum BaseRead {
 			case _:
 		}
 		GateTree.clearSnapshotIn(checkout);
-		final run: BaseSuiteRun = runIn(checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG));
-		final status: Int = run.status;
-		final lines: Array<String> = run.lines;
+		var failing: Array<String> = [];
+		final run: BaseSuiteRun = runIn(
+			checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG), names -> failing = names
+		);
 		final sum: Null<Tally> = run.totals;
 		if (sum == null || sum.tests == 0) return Unread(GateTree.clip('the base suite counted no tests — ${gate.log(SUITE_LOG)}'));
-		if (status != 0) {
-			final verdict: String = lines.find(l -> l.startsWith('suite-shard: FAILED')) ?? 'dev shard exited $status';
+		if (run.status != 0) {
+			final verdict: String = failing.length > 0 ? Shard.failingLine(failing) : 'dev shard exited ${run.status}';
 			return Unread(GateTree.clip('the base suite is not green: $verdict'));
 		}
 		if (!GateTree.forkSet()) return Read({ tests: sum.tests, assertions: sum.assertions, sweep: null });
-		final snapshot: String = Path.join([checkout, 'bin/.last-sweep.json']);
+		final snapshot: String = Path.join([checkout, GateTree.SWEEP_SNAPSHOT]);
 		if (!FileSystem.exists(snapshot)) return Unread('the base suite left no corpus snapshot under ${GateTree.FORK_VAR}');
 		final sweep: String = gate.log(GateTree.SWEEP_BASE);
-		final saved: Result = gate.inTree(cmd('node bin/apq.js sweep --lang haxe --file $snapshot --save $sweep'));
+		final saved: Result = gate.inTree(saveSweep(snapshot, sweep));
 		return saved.ok ? Read({ tests: sum.tests, assertions: sum.assertions, sweep: sweep }) : Unread(GateTree.quote(saved));
+	}
+
+	/** The copy of the corpus snapshot `snapshot` to `sweep`, by the engine of the tree it runs in. */
+	private static function saveSweep(snapshot: String, sweep: String): Command {
+		return cmd('node bin/apq.js sweep --lang haxe --file $snapshot --save $sweep');
 	}
 
 }

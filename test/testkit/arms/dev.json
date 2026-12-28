@@ -5472,8 +5472,8 @@
 			"name": "M-BATTERY-CARRY-ROWS",
 			"type": "dev.Battery",
 			"method": "carryOver",
-			"find": ", LandRedOwner.ROWS_SUFFIX]",
-			"replace": "]",
+			"find": ",\n\t\t\t\tLandRedOwner.ROWS_SUFFIX",
+			"replace": "",
 			"note": "a carried snapshot loses the base's battery table, so every red row of a land on it reads undecided"
 		},
 		{
@@ -8808,6 +8808,146 @@
 			"find": ".env(GateTree.ENGINE_VAR, engine)",
 			"replace": "",
 			"note": "the base lint runs the engine the gate process is pinned to, not the one the base commit builds"
+		},
+		{
+			"name": "M-BASE-LINT-OFFER-DROPPED",
+			"type": "dev.BaseLint",
+			"method": "offer",
+			"force": "'dropped'",
+			"note": "a land's whole lint is no base lint of the next gate, which lints the commit again"
+		},
+		{
+			"name": "M-BASE-SUITE-OFFER-DROPPED",
+			"type": "dev.BaseSuite",
+			"method": "offer",
+			"force": "'dropped'",
+			"note": "a land's whole suite is no base suite of the next gate, which runs the commit's suite again"
+		},
+		{
+			"name": "M-BATTERY-WHOLE-LINT-NOT-OFFERED",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "if (scope == null)",
+			"replace": "if (false)",
+			"note": "a land whose battery linted the whole tree has no post-land lint, so the next gate lints that commit again"
+		},
+		{
+			"name": "M-BATTERY-WHOLE-SUITE-NOT-OFFERED",
+			"type": "dev.Battery",
+			"method": "suite",
+			"find": "if (_suiteGreen && sum != null) {",
+			"replace": "if (false && sum != null) {",
+			"note": "a land whose battery ran every class has no post-land suite, so the next gate runs that commit's suite again"
+		},
+		{
+			"name": "M-BATTERY-CARRIED-LINT-OFFERED",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "if (scope == null)",
+			"replace": "if (true)",
+			"note": "the lint of a few files is kept as the base lint of the whole tree, so infra4 reads every other finding as new"
+		},
+		{
+			"name": "M-BATTERY-IMPACT-SUITE-RUN-WHOLE",
+			"type": "dev.Battery",
+			"method": "suite",
+			"find": "if (only != null) return impactSuite(only);",
+			"replace": "",
+			"note": "an impact land runs every class under the lock and its suite is offered as the whole one"
+		},
+		{
+			"name": "M-LINTSCOPE-SNAPSHOT-NAMES-NO-SCOPE",
+			"type": "dev.LintScope",
+			"method": "snapshotName",
+			"find": "'anyparse-${GateTree.TREE_SCOPE.join('-')}.json'",
+			"replace": "'anyparse.json'",
+			"note": "a snapshot linted over fewer directories is carried as the base, so the whole lint after the land finds every finding of the added directory new"
+		},
+		{
+			"name": "M-LINTSCOPE-TOOLS-OUT-OF-ROOTS",
+			"type": "dev.LintScope",
+			"method": "inRoots",
+			"find": "GateTree.TREE_SCOPE.exists(",
+			"replace": "['src', 'test'].exists(",
+			"note": "a land that changes a tool lints none of it, so the post-land whole lint is red for the findings the change brought"
+		},
+		{
+			"name": "M-BASE-BRANCH-OFFER-DIRTY-TREE",
+			"type": "dev.BaseBranch",
+			"method": "committedAt",
+			"find": "moved == ''",
+			"replace": "true",
+			"note": "a reading of a tree with uncommitted changes is kept as the reading of its commit"
+		},
+		{
+			"name": "M-BASE-LINT-OFFER-CUT-KEPT",
+			"type": "dev.BaseLint",
+			"method": "offer",
+			"find": "run.failure != '' || !GateLint.complete(run.out)",
+			"replace": "false",
+			"note": "a lint cut while it printed is kept as the base lint"
+		},
+		{
+			"name": "M-POSTLAND-RED-SUITE-OFFERED",
+			"type": "dev.PostLand",
+			"method": "shardRun",
+			"find": "if (ran.ok)\n\t\t\t\tSys",
+			"replace": "Sys",
+			"note": "the counts of a red suite are kept as the base suite, so the next gate compares with a run that failed"
+		},
+		{
+			"name": "M-BASE-SUITE-OFFER-WITHOUT-SWEEP",
+			"type": "dev.BaseSuite",
+			"method": "offer",
+			"find": "swept && !FileSystem.exists(snapshot)",
+			"replace": "false",
+			"note": "a suite that left no corpus snapshot is not told apart from one that did"
+		},
+		{
+			"name": "M-BASE-SUITE-OFFER-MOVED-CORPUS",
+			"type": "dev.BaseSuite",
+			"method": "offer",
+			"find": "corpus == null || corpusState() != corpus",
+			"replace": "corpus == null",
+			"note": "a sweep taken while the corpus tree moved is kept under the state it had before"
+		},
+		{
+			"name": "M-BASE-BRANCH-OFFER-THROWS",
+			"type": "dev.BaseBranch",
+			"method": "offer",
+			"find": "GateTree.clip(exception.message);",
+			"replace": "throw exception;",
+			"note": "a cache that cannot be written ends the land's run with an exception, so a green commit reads red"
+		},
+		{
+			"name": "M-BASE-BRANCH-RUNTIME-WITHOUT-NODE",
+			"type": "dev.BaseBranch",
+			"method": "runtime",
+			"force": "BaseEngine.toolchain()",
+			"note": "a reading made under one node is served to a gate running another"
+		},
+		{
+			"name": "M-BASE-SUITE-STAMP-WITHOUT-ENGINE",
+			"type": "dev.BaseSuite",
+			"method": "runtime",
+			"force": "BaseBranch.runtime()",
+			"note": "a suite counted without the workflow engine is served to a gate that has one, whose delta then shows assertions no slice added"
+		},
+		{
+			"name": "M-POSTLAND-CORPUS-READ-AFTER-THE-SUITE",
+			"type": "dev.PostLand",
+			"method": "shardRun",
+			"find": "BaseSuite.offer(tree, corpus,",
+			"replace": "BaseSuite.offer(tree, BaseSuite.corpusState(),",
+			"note": "a sweep of a corpus fork that moved under the post-land suite is kept as the base reading"
+		},
+		{
+			"name": "M-BATTERY-CORPUS-READ-AFTER-THE-SUITE",
+			"type": "dev.Battery",
+			"method": "suite",
+			"find": "BaseSuite.offer(_plan.repo, corpus,",
+			"replace": "BaseSuite.offer(_plan.repo, BaseSuite.corpusState(),",
+			"note": "a sweep of a corpus fork that moved under the battery's suite is kept as the base reading"
 		}
 	]
 }

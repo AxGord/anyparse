@@ -17,9 +17,10 @@ using StringTools;
  * The one answer to "what did the base engine find linting the whole base tree, for INFRA gate 4 to compare the new engine
  * with": `lint --all --format json` with the oracle over `GateTree.TREE_SCOPE`, by the engine the base commit builds
  * (`BaseEngine`), in a detached checkout of the base, kept in the gate's logs and in a cache every worktree on this machine
- * shares, under the base and the compiler alone. A gate whose `infra4` row will compare starts it as a branch of its own beside
- * its rows (`plan`, `branch`) and the row waits for it; a `--baseline` run lints no base, and a land warms the next base's
- * entry (`BaselineWarm`), so a rule-code slice pays for it at most once per base.
+ * shares, under the base, the compiler and the node alone. A gate whose `infra4` row will compare starts it as a branch of its own beside
+ * its rows (`plan`, `branch`) and the row waits for it; a `--baseline` run lints no base, and a land leaves the next base's
+ * entry, from its own whole lint (`offer`) or its warm run (`BaselineWarm`), so a rule-code slice pays for it at most once per
+ * base.
  */
 @:nullSafety(Strict) final class BaseLint {
 
@@ -65,28 +66,28 @@ using StringTools;
 	 */
 	public static function plan(gate: GateTree): Bool {
 		reset(gate);
-		if (!needed(gate) || kept(gate, stampOf(gate.base, BaseEngine.toolchain())) != null) return false;
+		if (!needed(gate) || kept(gate, stampOf(gate.base, BaseBranch.runtime())) != null) return false;
 		BRANCH.announce(gate);
 		return true;
 	}
 
 	/** The branch's row: lint the base unless its report is kept, leave why when it cannot, then lift the announcement. */
 	public static function branch(gate: GateTree): Outcome {
-		final stamp: String = stampOf(gate.base, BaseEngine.toolchain());
+		final stamp: String = stampOf(gate.base, BaseBranch.runtime());
 		return BRANCH.settle(gate, () -> kept(gate, stamp) != null ? null : measured(gate, stamp));
 	}
 
 	/** The report of the base lint in the gate's logs, waited for while the branch runs; linted here only when no branch was started. */
 	public static function read(gate: GateTree): BaseGot<String> {
-		final stamp: String = stampOf(gate.base, BaseEngine.toolchain());
+		final stamp: String = stampOf(gate.base, BaseBranch.runtime());
 		return BRANCH.read(
 			gate, kept.bind(gate, stamp), measured.bind(gate, stamp), 'the base lint branch left no report — ${gate.log(FILE)}'
 		);
 	}
 
-	/** What a report is valid for: the base commit and the compiler, hashed to one line. */
-	public static function stampOf(base: String, toolchain: String): String {
-		return Sha1.encode(['lint', base.trim(), toolchain].join('\n'));
+	/** What a report is valid for: the base commit and the programs it was read with (`BaseBranch.runtime`), hashed to one line. */
+	public static function stampOf(base: String, runtime: String): String {
+		return Sha1.encode(['lint', base.trim(), runtime].join('\n'));
 	}
 
 	/**
@@ -132,6 +133,20 @@ using StringTools;
 		} catch (_: Exception) {
 			false;
 		};
+	}
+
+	/**
+	 * Keep the whole lint `run` a land made of the checkout `tree`, by the engine built there over `GateTree.TREE_SCOPE`, as the
+	 * report of the commit `tree` stands at, in the cache under `root`: the next gate based on that commit lints no base. Null, else
+	 * why it is not kept.
+	 */
+	public static function offer(tree: String, run: Result, root: String): Null<String> {
+		return run.failure != '' || !GateLint.complete(run.out)
+			? 'the lint printed no whole report'
+			: BRANCH.offer(
+				tree, root, commit -> stampOf(commit, BaseBranch.runtime()),
+				(staging, _) -> File.saveContent(Path.join([staging, FILE]), run.out)
+			);
 	}
 
 	/** The report kept for `stamp` in the gate's logs, or else in the shared cache (copied into the logs), or null. */

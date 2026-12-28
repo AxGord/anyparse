@@ -1,6 +1,7 @@
 package dev;
 
 import anyparse.proc.Sleep;
+import devkit.Cmd.cmd;
 import devkit.Summary.Outcome;
 import haxe.Exception;
 import haxe.Timer;
@@ -18,8 +19,10 @@ enum BaseGot<T> {
  * The one answer to "how does a gate row wait for a reading of the base that a branch of its own measures beside it": the
  * gate announces the branch in its logs before the branches start (`announce`); the branch leaves its reading or why there is
  * none, and only then lifts the announcement (`settle`); a row that asks while it stands waits for it (`read`) instead of
- * measuring the base a second time, and a row asking after a failed branch is told the same why. One instance per kind of
- * base reading (`BaseSuite`, `BaseLint`), each with its own markers and its own cache shared by every worktree on this machine.
+ * measuring the base a second time, and a row asking after a failed branch is told the same why. A land that has just read the
+ * whole of a clean checkout leaves that reading in the same cache (`offer`), and a gate based on the commit starts no branch. One
+ * instance per kind of base reading (`BaseSuite`, `BaseLint`), each with its own markers and its own cache shared by every
+ * worktree on this machine.
  */
 @:nullSafety(Strict) final class BaseBranch {
 
@@ -126,6 +129,30 @@ enum BaseGot<T> {
 	}
 
 	/**
+	 * Keep what a run over the checkout `tree` read as this row's entry for the commit `tree` stands at, in the cache under `root`:
+	 * `fill` writes it into a staging directory under the stamp `stampOf` gives that commit. Null, else why nothing is kept: the tree
+	 * holds more than its commit, or the entry could not be written. It never throws, since the run that offers a reading is judged
+	 * without it.
+	 */
+	public function offer(
+		tree: String, root: String, stampOf: (commit: String) -> String, fill: (staging: String, stamp: String) -> Void
+	): Null<String> {
+		return try {
+			final commit: Null<String> = committedAt(tree);
+			if (commit == null) {
+				'$tree is not a clean checkout of a commit';
+			} else {
+				final cache: String = cachePath(_cacheVar, _cacheName, root);
+				final stamp: String = stampOf(commit);
+				BaseEngine.keep(cache, stamp, fill.bind(_, stamp));
+				FileSystem.exists(Path.join([cache, stamp])) ? null : 'the entry of $commit was not written to $cache';
+			}
+		} catch (exception: Exception) {
+			GateTree.clip(exception.message);
+		};
+	}
+
+	/**
 	 * Wait while the branch is announced: while it queues for its pool lease the row's budget does not run, and from the moment
 	 * it rewrites its progress file (`announce` removed the last run's) the branch has the row's own limit; the whole wait is
 	 * capped at `CEILING_FACTOR` limits so a dead pool still ends it.
@@ -145,12 +172,31 @@ enum BaseGot<T> {
 	}
 
 	/**
-	 * The one rule of a shared cache's place: the environment variable `cacheVar` when set, else `name` under the tools'
-	 * persistent cache (`Land.cacheDir`), never the OS temp root, whose nightly purge empties an entry's files by age and
-	 * keeps its directories.
+	 * The one rule of a shared cache's place: the environment variable `cacheVar` when set, else `name` under `root`, by default
+	 * the tools' persistent cache (`Land.cacheDir`), never the OS temp root, whose nightly purge empties an entry's files by age
+	 * and keeps its directories.
 	 */
-	public static function cachePath(cacheVar: String, name: String): String {
-		return Sys.getEnv(cacheVar) ?? Path.join([Land.cacheDir(Sys.getEnv), name]);
+	public static function cachePath(cacheVar: String, name: String, ?root: String): String {
+		return Sys.getEnv(cacheVar) ?? Path.join([root ?? Land.cacheDir(Sys.getEnv), name]);
+	}
+
+	/** The programs a base reading depends on beside its commit: the compiler and the node on `PATH`, as each names its version. */
+	public static function runtime(): String {
+		return '${BaseEngine.toolchain()}\n${GateReuse.nodeVersion()}';
+	}
+
+	/** What a run's log says of the reading it offered as `row` of the next gate: kept, or `why` not. */
+	public static function offered(row: String, why: Null<String>): String {
+		return why == null ? '$row: kept for the next gate on this commit' : '$row: not kept for the next gate — $why';
+	}
+
+	/**
+	 * The full commit `tree` is a checkout of, or null when the tree holds a change or an untracked file: what a run over it reads is
+	 * then not the commit's. Throws when git cannot say.
+	 */
+	private static function committedAt(tree: String): Null<String> {
+		final moved: String = cmd('git --no-optional-locks -C $tree status --porcelain').check().out;
+		return moved == '' ? cmd('git -C $tree rev-parse HEAD').check().lines()[0] : null;
 	}
 
 }

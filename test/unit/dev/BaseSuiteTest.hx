@@ -2,7 +2,6 @@ package unit.dev;
 
 import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JsonFormat;
-import dev.BaseEngine;
 import dev.BaseSuite;
 import dev.BaselineWriter;
 import dev.GateReuse;
@@ -20,7 +19,13 @@ using StringTools;
 /** `dev.BaseSuite`: what a kept reading of the base suite stands for, and when it is read again instead. */
 @:nullSafety(Strict) final class BaseSuiteTest extends Test {
 
-	/** The stamp follows the base commit, the corpus tree's state and the compiler, and not a trailing newline. */
+	/** A `bin/test.js` that lists the two classes the shard plan pins and answers a run with a red utest report naming its test. */
+	public static final RED_RUNNER: String = "const a=process.argv.slice(2);if(a.includes('--list-classes'))"
+		+ "console.log('unit.grammar.haxe.HxFormatterCorpusTest\\nunit.cli.ApqDxTier5CliTest');else{console.log('tests executed: "
+		+ '1\\nassertations: 1\\nsuccesses: 0\\nerrors: 0\\nfailures: 1\\nwarnings: 0\\n\\nresults: SOME TESTS FAILURES ('
+		+ 'success: false)\\nunit.cli.ApqDxTier5CliTest\\n  testRed: FAILURE F\\n    line: 5, red\');process.exitCode=1;}';
+
+	/** The stamp follows the base commit, the corpus tree's state and the programs that read it, and not a trailing newline. */
 	@:pin('guard')
 	public function testTheStampFollowsTheBaseTheCorpusAndTheCompiler(): Void {
 		final stamp: String = BaseSuite.stampOf('abc', 'fork s1', 'haxe 4');
@@ -127,7 +132,7 @@ using StringTools;
 	public function testAWholeGreenGatePrintsItsDeltaAgainstTheKeptBaseReading(): Void {
 		TempDir.with(dir -> {
 			final gate: GateTree = gateOf(dir);
-			final stamp: String = BaseSuite.stampOf(gate.base, GateReuse.forkState(), BaseEngine.toolchain());
+			final stamp: String = BaseSuite.stampOf(gate.base, GateReuse.forkState(), BaseSuite.runtime());
 			File.saveContent(gate.log(BaseSuite.FILE), BaseSuite.encode(stamp, { tests: 100, assertions: 200, sweep: null }));
 			final sum: Tally = {
 				tests: 107,
@@ -261,13 +266,45 @@ using StringTools;
 		}));
 	}
 
-	/** A git tree with one commit and the baseline record of it in a logs directory beside, as a gate over it reads them. */
-	private static function gateOf(dir: TempDir, name: String = '', withBaseline: Bool = true): GateTree {
+	/** A base whose suite is green is a reading; a red one is none, and the why names its red tests, or the exit status without any. */
+	public function testARedBaseSuiteIsNoReadingAndNamesItsRedTests(): Void {
+		final readOf: (runner: String) -> String = runner -> {
+			var said: String = '';
+			TempDir.with(dir -> withCache(dir.file('cache'), () -> {
+				CliFixture.withEnvironment([GateTree.FORK_VAR => null], () -> {
+					final gate: GateTree = gateOf(dir, '', true, [
+						'bin/apq-js.hxml' => '--version',
+						'test-js.hxml' => '--version',
+						'bin/apq.js' => '',
+						'bin/test.js' => runner
+					]);
+					said = switch BaseSuite.read(gate, Unpooled) {
+						case Read(reading): 'read ${reading.tests}';
+						case Unread(why): why;
+					};
+				});
+			}));
+			return said;
+		};
+		Assert.isTrue(readOf(BatteryTest.GREEN_RUNNER).startsWith('read '));
+		Assert.stringContains('not green: failing: unit.cli.ApqDxTier5CliTest.testRed', readOf(RED_RUNNER));
+		Assert.stringContains('not green: dev shard exited', readOf('${BatteryTest.GREEN_RUNNER}process.exitCode=a.length?0:1;'));
+	}
+
+	/**
+	 * A git tree with one commit, which holds `files`, and the baseline record of it in a logs directory beside, as a gate over it
+	 * reads them. One shard, so a runner that lists two classes leaves none empty.
+	 */
+	private static function gateOf(dir: TempDir, name: String = '', withBaseline: Bool = true, ?files: Map<String, String>): GateTree {
 		final tree: String = dir.file('tree$name');
 		final logs: String = dir.file('logs$name');
 		FileSystem.createDirectory(tree);
 		FileSystem.createDirectory(logs);
 		File.saveContent(Path.join([tree, 'keep']), tree);
+		if (files != null) for (path => text in files) {
+			FileSystem.createDirectory(Path.directory(Path.join([tree, path])));
+			File.saveContent(Path.join([tree, path]), '$text\n');
+		}
 		final git: Array<String> = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
 		cmd('git init -q -b main').at(tree).check();
 		cmd('git add -A').at(tree).check();
@@ -292,7 +329,7 @@ using StringTools;
 			allow: [],
 			allowArms: [],
 			noArms: false,
-			threads: null,
+			threads: 1,
 			run: 'r'
 		});
 	}
@@ -314,7 +351,7 @@ using StringTools;
 
 	/** The stamp a reading of `gate`'s base is kept under. */
 	private static function stampOf(gate: GateTree): String {
-		return BaseSuite.stampOf(gate.base, GateReuse.forkState(), BaseEngine.toolchain());
+		return BaseSuite.stampOf(gate.base, GateReuse.forkState(), BaseSuite.runtime());
 	}
 
 	/** `command` started in the background, to end after the test's own wait has begun: what another process does to the gate's logs. */

@@ -4,6 +4,7 @@ import dev.BaseLint;
 import dev.GateLint;
 import dev.GateTree;
 import dev.LintHeap;
+import dev.LintScope;
 import dev.PostLand;
 import devkit.Command;
 import devkit.Result;
@@ -98,7 +99,7 @@ import sys.io.File;
 			FileSystem.createDirectory(cache);
 			final outcome: Outcome = PostLand.wholeLint(tree, 'abc', cache, tree);
 			Assert.isTrue(outcome == Passed, 'the whole lint did not pass: $outcome');
-			final snapshot: String = Path.join([cache, 'abc-anyparse.json']);
+			final snapshot: String = Path.join([cache, 'abc-${LintScope.snapshotName()}']);
 			Assert.isTrue(FileSystem.exists(snapshot), 'the whole lint left no report');
 			Assert.isTrue(
 				File.getContent(snapshot).indexOf('--max-old-space-size=') >= 0,

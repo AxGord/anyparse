@@ -137,7 +137,7 @@ typedef WarmStart = (repo: String, sha: String) -> Outcome;
 	 */
 	public static function baseLint(tree: String, work: String): Warming {
 		final report: String = Path.join([work, BaseLint.FILE]);
-		final stamp: String = BaseLint.stampOf(cmd('git rev-parse HEAD').at(tree).check().out, BaseEngine.toolchain());
+		final stamp: String = BaseLint.stampOf(cmd('git rev-parse HEAD').at(tree).check().out, BaseBranch.runtime());
 		final command: Command = BaseLint.command(tree, Path.join([tree, 'bin/apq.js']), Path.withExtension(report, 'err'));
 		final batch: PendingRuns = command.background();
 		return {

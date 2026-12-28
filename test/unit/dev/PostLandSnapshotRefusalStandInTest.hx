@@ -1,6 +1,7 @@
 package unit.dev;
 
 import dev.Battery;
+import dev.LintScope;
 import dev.PostLand;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
@@ -88,7 +89,7 @@ using StringTools;
 		final sha: String = landedCommit(tree);
 		final cache: String = Path.join([tree, 'cache']);
 		FileSystem.createDirectory(cache);
-		File.saveContent(Path.join([cache, '${Battery.keyOf(tree, sha) ?? sha}-anyparse.json']), '[]');
+		File.saveContent(Path.join([cache, '${Battery.keyOf(tree, sha) ?? sha}-${LintScope.snapshotName()}']), '[]');
 		return switch PostLand.wholeLint(tree, sha, cache, tree) {
 			case Passed: null;
 			case verdict: Std.string(verdict);

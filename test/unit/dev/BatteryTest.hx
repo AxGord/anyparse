@@ -5,6 +5,7 @@ import dev.Battery;
 import dev.BatteryPlan;
 import dev.BatteryPlanWriter;
 import dev.GateRecord;
+import dev.LintScope;
 import devkit.Args.UsageError;
 import devkit.BranchReportJson;
 import devkit.BranchReportJsonParser;
@@ -29,7 +30,7 @@ using StringTools;
 	 * A `bin/test.js` that lists the two classes the shard plan pins and answers every run with a green utest report, so the suite
 	 * step passes and the corpus class — which would write the sweep snapshot — never runs.
 	 */
-	private static final GREEN_RUNNER: String = "const a=process.argv.slice(2);if(a.includes('--list-classes'))"
+	public static final GREEN_RUNNER: String = "const a=process.argv.slice(2);if(a.includes('--list-classes'))"
 		+ "console.log('unit.grammar.haxe.HxFormatterCorpusTest\\nunit.cli.ApqDxTier5CliTest');else console.log('tests executed: 1\\n"
 		+ "assertations: 1\\nsuccesses: 1\\nerrors: 0\\nfailures: 0\\nwarnings: 0\\n\\nresults: ALL TESTS OK (success: true)');";
 
@@ -144,7 +145,7 @@ using StringTools;
 				});
 			}));
 			Assert.equals('12 34', File.getContent(dir.file('abc-suite.txt')).trim());
-			Assert.isTrue(FileSystem.exists(dir.file('abc-anyparse.json')));
+			Assert.isTrue(FileSystem.exists(dir.file('abc-${LintScope.snapshotName()}')));
 			Assert.same([], saved, 'a sweep nobody read is not saved');
 			Assert.equals('stale', File.getContent(dir.file('abc-sweep.json')), 'a row that read nothing keeps the earlier file');
 		});
@@ -216,10 +217,11 @@ using StringTools;
 			FileSystem.createDirectory(work);
 			File.saveContent('$work/lint-anyparse.json', '');
 			File.saveContent('$work/lint-client.json', 'garbage');
-			File.saveContent(dir.file('abc-anyparse.json'), '{"kept":1}');
+			final kept: String = dir.file('abc-${LintScope.snapshotName()}');
+			File.saveContent(kept, '{"kept":1}');
 			final readings: Map<String, Int> = ['tests' => 1, 'assertions' => 2];
 			Assert.isNull(Battery.keepSnapshot(dir.path, 'abc', work, readings, file -> throw 'no sweep to save'));
-			Assert.equals('{"kept":1}', File.getContent(dir.file('abc-anyparse.json')), 'an unread lint does not replace the kept one');
+			Assert.equals('{"kept":1}', File.getContent(kept), 'an unread lint does not replace the kept one');
 			Assert.isFalse(FileSystem.exists(dir.file('abc-client.json')));
 		});
 	}

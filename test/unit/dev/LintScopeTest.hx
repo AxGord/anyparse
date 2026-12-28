@@ -6,6 +6,7 @@ import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
 import anyparse.util.Compare;
+import dev.GateTree;
 import dev.LintScope;
 
 using StringTools;
@@ -18,7 +19,9 @@ using StringTools;
 		'test/unit' => ['test/unit/import.hx'],
 		'test/unit/dev' => ['test/unit/dev/ATest.hx', 'test/unit/dev/BTest.hx'],
 		'test/unit/other' => ['test/unit/other/CTest.hx'],
-		'src/anyparse' => ['src/anyparse/import.hx']
+		'src/anyparse' => ['src/anyparse/import.hx'],
+		'tools/src/dev' => ['tools/src/dev/Battery.hx', 'tools/src/dev/Land.hx'],
+		'bench' => ['bench/Main.hx']
 	];
 
 	@:pin('guard')
@@ -38,9 +41,19 @@ using StringTools;
 		Assert.notContains('test/RunTests.hx', scope ?? []);
 	}
 
+	/** The snapshot holds the findings of the tools too, so a land that changes one lints its folder. */
+	@:pin('control')
+	@:killer('M-LINTSCOPE-TOOLS-OUT-OF-ROOTS')
+	public function testAToolsOnlyLandLintsTheToolsFolder(): Void {
+		Assert.same(
+			['tools/src/dev/Battery.hx', 'tools/src/dev/Land.hx'],
+			LintScope.ofChange(['tools/src/dev/Battery.hx', 'docs/testing.md', 'tools/data/x.json'], filesIn, below)
+		);
+	}
+
 	@:pin('guard')
-	public function testAToolsOnlyLandLintsNothing(): Void {
-		Assert.same([], LintScope.ofChange(['tools/src/dev/Battery.hx', 'docs/testing.md', 'tools/data/x.json'], filesIn, below));
+	public function testAFileOutsideTheLintedDirectoriesIsNotLinted(): Void {
+		Assert.same([], LintScope.ofChange(['bench/Main.hx'], filesIn, below));
 	}
 
 	@:pin('guard')
@@ -91,7 +104,7 @@ using StringTools;
 	public function testAnEmptyScopeHasNoLintToRun(): Void {
 		Assert.isNull(LintScope.lintArgs([]));
 		Assert.same(['lint', '--format', 'json', '--all', 'a.hx'], LintScope.lintArgs(['a.hx']));
-		Assert.same(['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS), LintScope.lintArgs(null));
+		Assert.same(['lint', '--format', 'json', '--all'].concat(GateTree.TREE_SCOPE), LintScope.lintArgs(null));
 	}
 
 	@:pin('guard')

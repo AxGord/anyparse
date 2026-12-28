@@ -242,9 +242,16 @@ typedef CliRun = { final code: Int; final out: String; }
 
 	/** Run `body` with the environment variable `name` set to `value`, restored whatever `body` does. */
 	public static function withEnv(name: String, value: String, body: () -> Void): Void {
-		final declared: Null<String> = Sys.getEnv(name);
-		Sys.putEnv(name, value);
-		always(() -> Sys.putEnv(name, declared ?? ''), body);
+		withEnvironment([name => value], body);
+	}
+
+	/**
+	 * Run `body` with each variable of `vars` set, or unset when its value is null, every one restored whatever `body` does.
+	 */
+	public static function withEnvironment(vars: Map<String, Null<String>>, body: () -> Void): Void {
+		final declared: Map<String, Null<String>> = [ for (name in vars.keys()) name => Sys.getEnv(name) ];
+		for (name => value in vars) Sys.putEnv(name, value);
+		always(() -> for (name => value in declared) Sys.putEnv(name, value), body);
 	}
 
 	/**

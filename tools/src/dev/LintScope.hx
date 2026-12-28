@@ -32,11 +32,11 @@ typedef WholeReport = { report: Null<String>, why: Null<String> }
  */
 final class LintScope {
 
-	/** The directories the battery lints. */
-	public static final ROOTS: Array<String> = ['src', 'test'];
-
 	/** The engine's rule listing, read by `carriedRules`. */
 	public static final RULE_LISTING: Array<String> = ['lint', '--list-rules', '--format', 'json'];
+
+	/** The name after `<commit>-` of the client tree's lint snapshot in the battery's cache. */
+	public static final CLIENT_SNAPSHOT: String = 'client.json';
 
 	/**
 	 * How many findings a backstop refusal names from each end of the moved rows.
@@ -50,11 +50,19 @@ final class LintScope {
 	private static final INPUT_FILES: Array<String> = ['hxformat.json', 'haxelib.json'];
 
 	/**
+	 * The name after `<commit>-` of the lint snapshot in the battery's cache. It spells the directories the whole lint covers
+	 * (`GateTree.TREE_SCOPE`), so a snapshot of another scope is no base: carried, it would lack every finding of a directory added.
+	 */
+	public static inline function snapshotName(): String {
+		return 'anyparse-${GateTree.TREE_SCOPE.join('-')}.json';
+	}
+
+	/**
 	 * The files to re-lint for the paths `changed` — both sides of a rename and every deleted path included — or null for the
 	 * whole tree. `filesIn` answers the repository-relative paths of the `.hx` files directly in a directory, `below` those in it
 	 * and every directory under it (none for a directory that does not exist); a changed `import.hx` widens to `below` its
 	 * folder, since its imports are inherited by every folder under it, as does an `import.hx` above a changed file. Sorted, without
-	 * repeats, and only inside `ROOTS`.
+	 * repeats, and only inside `GateTree.TREE_SCOPE`.
 	 */
 	public static function ofChange(
 		changed: Array<String>, filesIn: String -> Array<String>, below: String -> Array<String>
@@ -152,7 +160,7 @@ final class LintScope {
 	 * `scope` is empty.
 	 */
 	public static function lintArgs(scope: Null<Array<String>>): Null<Array<String>> {
-		final files: Array<String> = scope ?? ROOTS;
+		final files: Array<String> = scope ?? GateTree.TREE_SCOPE;
 		return files.length == 0 ? null : ['lint', '--format', 'json', '--all'].concat(files);
 	}
 
@@ -257,7 +265,7 @@ final class LintScope {
 	}
 
 	private static function inRoots(path: String): Bool {
-		return ROOTS.exists(root -> path.startsWith('$root/'));
+		return GateTree.TREE_SCOPE.exists(root -> path.startsWith('$root/'));
 	}
 
 	private static function hxFilesIn(repo: String, dir: String): Array<String> {

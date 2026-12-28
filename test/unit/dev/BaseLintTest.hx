@@ -3,8 +3,7 @@ package unit.dev;
 import anyparse.grammar.json.JValue;
 import anyparse.grammar.json.JsonFormat;
 import anyparse.proc.Sleep;
-import dev.BaseBranch.BaseGot;
-import dev.BaseEngine;
+import dev.BaseBranch;
 import dev.BaseLint;
 import dev.BaselineWarm;
 import dev.BaselineWriter;
@@ -270,7 +269,7 @@ using StringTools;
 	 * A git tree whose slice commit touches rule code when `ruleCode`, and the baseline record of its base in a logs directory
 	 * beside, naming an infra tree when `infra`, as a gate over it reads them.
 	 */
-	private static function gateOf(dir: TempDir, name: String = '', ruleCode: Bool = true, infra: Bool = true): GateTree {
+	public static function gateOf(dir: TempDir, name: String = '', ruleCode: Bool = true, infra: Bool = true): GateTree {
 		final tree: String = dir.file('tree$name');
 		final logs: String = dir.file('logs$name');
 		FileSystem.createDirectory(tree);
@@ -328,7 +327,7 @@ using StringTools;
 
 	/** The stamp a report of `gate`'s base is kept under. */
 	private static function stampOf(gate: GateTree): String {
-		return BaseLint.stampOf(gate.base, BaseEngine.toolchain());
+		return BaseLint.stampOf(gate.base, BaseBranch.runtime());
 	}
 
 	/** `command` started in the background, to end after the test's own wait has begun: what another process does to the gate's logs. */

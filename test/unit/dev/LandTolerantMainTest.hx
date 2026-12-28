@@ -3,6 +3,7 @@ package unit.dev;
 import dev.Battery;
 import dev.Land;
 import dev.LandFormat.FormatTools;
+import dev.LintScope;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
@@ -78,7 +79,7 @@ private typedef Landing = {
 				FileSystem.createDirectory(cache);
 				final key: String = Battery.keyOf(repo, 'HEAD') ?? '';
 				File.saveContent('$cache/$key-suite.txt', '1 2\n');
-				File.saveContent('$cache/$key-anyparse.json', '{}');
+				File.saveContent('$cache/$key-${LintScope.snapshotName()}', '{}');
 			}
 			git(repo, ['checkout', '-q', '-b', BRANCH]);
 			File.saveContent('$repo/b.txt', 'b\n');
@@ -136,7 +137,7 @@ private typedef Landing = {
 				status: status,
 				output: printed.join('\n'),
 				batteries: batteries,
-				baseLint: FileSystem.exists('$cache/$base-anyparse.json'),
+				baseLint: FileSystem.exists('$cache/$base-${LintScope.snapshotName()}'),
 				landed: FileSystem.exists('$repo/b.txt'),
 				journal: FileSystem.exists('$repo/docs/journal/log.md'),
 				slices: cmd('git -C $repo log --format=%s').run().lines().filter(subject -> subject == 'side').length

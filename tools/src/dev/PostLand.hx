@@ -402,7 +402,8 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	 * The whole lint of the landed tree, the truth of the landing's lint snapshot: a battery that re-linted only the files its change
 	 * reaches (`LintScope`) carried the rest from its base. A finding that appeared elsewhere makes this run red; one that only went away
 	 * leaves it green, said in the log and kept in the record `VANISHED`, since a green run deletes its log. The truth replaces the
-	 * snapshot either way, so the next landing compares with what the tree really holds.
+	 * snapshot either way, so the next landing compares with what the tree really holds, and it is the base lint of the next gate
+	 * (`BaseLint.offer`) whatever the verdict.
 	 */
 	public static function wholeLint(
 		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled, ?note: String -> Void, ?limitMs: Int
@@ -415,7 +416,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		final lint: Result = lintLeased(
 			mode,
 			LintHeap.measured(
-				LintHeap.spawn(GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(LintScope.ROOTS))), tree, heap
+				LintHeap.spawn(GateTree.shim(tree, tree, ['lint', '--format', 'json', '--all'].concat(GateTree.TREE_SCOPE))), tree, heap
 			)
 				.under(['sh', '-c', LINT_START, 'sh']),
 			'post-land-lint $sha', limit
@@ -431,7 +432,8 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 					? Passed : Failed('the whole lint of $sha printed no report (${LintHeap.endOf(lint)}): ${own.firstError()}')
 		);
 		if (!ended.match(Passed)) return ended;
-		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-anyparse.json']);
+		say('post-land: ${BaseBranch.offered(BaseLint.ROW, BaseLint.offer(tree, lint, cache))}');
+		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-${LintScope.snapshotName()}']);
 		final truth: String = '$snapshot.truth';
 		File.saveContent(truth, lint.out);
 		final gone: String -> Void = line -> {
@@ -546,7 +548,8 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 
 	/**
 	 * The whole suite of `tree` as `dev shard`, behind a lease of its own that it sizes its shards by (`WF_THREADS`). A green run
-	 * leaves its time on that many threads in the lease history of its label, which is what the next lease asks the pool with.
+	 * leaves its time on that many threads in the lease history of its label, which is what the next lease asks the pool with, and its
+	 * counts and sweep as the base suite of the next gate (`BaseSuite.offer`).
 	 */
 	public static function shardRun(
 		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode, granted: Int -> Void
@@ -557,12 +560,16 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 			.at(tree)
 			.env('APQ_BIN', Path.join([tree, 'bin/apq.js']))
 			.timeout(SHARD_TIMEOUT_MS);
+		final corpus: Null<String> = BaseSuite.corpusState();
 		final ran: Result = leased(mode, shard, label, history).run();
 		final text: String = ran.out + ran.err;
 		Sys.println(text);
 		final counts: Null<Array<Int>> = countsOf(text);
-		if (counts != null)
+		if (counts != null) {
 			File.saveContent(Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-suite.txt']), '${counts[0]} ${counts[1]}\n');
+			if (ran.ok)
+				Sys.println('post-land: ${BaseBranch.offered(BaseSuite.ROW, BaseSuite.offer(tree, corpus, counts[0], counts[1], cache))}');
+		}
 		final span: Null<ShardSpan> = spanOf(text);
 		if (span != null && mode.match(Own(_, _))) {
 			granted(span.shards);

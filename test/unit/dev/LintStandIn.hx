@@ -5,10 +5,23 @@ import dev.Battery;
 import dev.BatteryPlan;
 import dev.BatteryPlanWriter;
 import dev.GateTree;
+import devkit.BranchReportJsonParser;
 import devkit.Cmd.cmd;
+import devkit.StepRecord;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
+
+/**
+ * The land a stand-in battery runs for: the classes of its impact suite (every one when absent), its base's snapshot, the files its
+ * lint is scoped to and the client tree.
+ */
+typedef StandInLand = {
+	final ?only: Array<String>;
+	final ?base: String;
+	final ?lintScope: Array<String>;
+	final ?client: String;
+}
 
 /** The stand-in trees the lint-heap tests run the whole-tree lint sites on: a tree whose engine is a shell stub. */
 @:nullSafety(Strict) final class LintStandIn {
@@ -31,30 +44,13 @@ import sys.io.File;
 
 	/** Run the battery's lint row on `tree`, its work and cache directories under `dir`: the branch's exit status. */
 	public static function batteryLint(dir: TempDir, tree: String): Int {
-		final work: String = dir.file('work');
-		FileSystem.createDirectory(work);
-		FileSystem.createDirectory(dir.file('cache'));
-		final plan: BatteryPlan = {
-			repo: tree,
-			work: work,
-			cache: dir.file('cache'),
-			head: 'h1',
-			base: null,
-			baseSuite: null,
-			only: [],
-			shards: 1,
-			quick: true,
-			snapshot: false,
-			allowBlast: false,
-			allow: [],
-			client: null,
-			jvmOff: true,
-			jvmFull: false,
-			run: 'r',
-			ownLease: false
-		};
-		File.saveContent(Path.join([work, 'plan.json']), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
-		return Battery.main(['--rows', 'lint', '--plan', Path.join([work, 'plan.json'])]);
+		return runBattery(dir, tree, 'lint', {});
+	}
+
+	/** Run the battery's row `row` on `tree` for `land`, its work and cache directories under `dir`: what the row left. */
+	public static function battery(dir: TempDir, tree: String, row: String, ?land: StandInLand): StepRecord {
+		Assert.equals(0, runBattery(dir, tree, row, land ?? {}));
+		return BranchReportJsonParser.parse(File.getContent(dir.file('work/branch-$row.json'))).steps[0];
 	}
 
 	/** A slice gate's tree: a git repository with one commit, its logs beside it, and `stub` as its engine. */
@@ -83,6 +79,34 @@ import sys.io.File;
 			threads: null,
 			run: 'r'
 		});
+	}
+
+	private static function runBattery(dir: TempDir, tree: String, row: String, land: StandInLand): Int {
+		final work: String = dir.file('work');
+		FileSystem.createDirectory(work);
+		FileSystem.createDirectory(dir.file('cache'));
+		final plan: BatteryPlan = {
+			repo: tree,
+			work: work,
+			cache: dir.file('cache'),
+			head: 'h1',
+			base: land.base,
+			baseSuite: null,
+			only: land.only,
+			shards: 1,
+			quick: true,
+			snapshot: false,
+			allowBlast: false,
+			allow: [],
+			client: land.client,
+			jvmOff: true,
+			jvmFull: false,
+			lintScope: land.lintScope,
+			run: 'r',
+			ownLease: false
+		};
+		File.saveContent(Path.join([work, 'plan.json']), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
+		return Battery.main(['--rows', row, '--plan', Path.join([work, 'plan.json'])]);
 	}
 
 }

@@ -127,7 +127,7 @@ using StringTools;
 	}
 
 	private static function snapshot(dir: TempDir): String {
-		return Path.join([dir.path, '$SHA-anyparse.json']);
+		return Path.join([dir.path, '$SHA-${LintScope.snapshotName()}']);
 	}
 
 }

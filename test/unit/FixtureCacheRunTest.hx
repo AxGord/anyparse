@@ -4,6 +4,7 @@ import anyparse.proc.ProcessSpawn;
 import devkit.TempDir;
 import sys.FileSystem;
 import testkit.FixtureCacheRun;
+import unit.cli.CliFixture;
 import utest.Assert;
 import utest.Test;
 
@@ -20,7 +21,7 @@ import utest.Test;
 	@:pin('control')
 	@:killer('M-FIXTURE-CACHE-RUN-NO-WIRING')
 	public function testAnEngagedRunHasTheShimAndTheAnswerModuleUntilItIsReleased(): Void {
-		TempDir.with(store -> inEnvironment([ProcessSpawn.ANSWER_ENV => null, OPT_OUT => null, STORE => store.path], () -> {
+		TempDir.with(store -> CliFixture.withEnvironment([ProcessSpawn.ANSWER_ENV => null, OPT_OUT => null, STORE => store.path], () -> {
 			final path: String = Sys.getEnv('PATH') ?? '';
 			Assert.isTrue(FixtureCacheRun.engage());
 			final shimDir: String = (Sys.getEnv('PATH') ?? '').split(':')[0];
@@ -36,37 +37,21 @@ import utest.Test;
 	}
 
 	public function testARunWiredAlreadyIsLeftAlone(): Void {
-		inEnvironment([ProcessSpawn.ANSWER_ENV => '/wired/answer.js', OPT_OUT => null], () -> {
+		CliFixture.withEnvironment([ProcessSpawn.ANSWER_ENV => '/wired/answer.js', OPT_OUT => null], () -> {
 			final path: String = Sys.getEnv('PATH') ?? '';
 			Assert.isFalse(FixtureCacheRun.engage());
+			Assert.isNull(FixtureCacheRun.release(), 'nothing was engaged');
 			Assert.equals(path, Sys.getEnv('PATH') ?? '');
 			Assert.equals('/wired/answer.js', Sys.getEnv(ProcessSpawn.ANSWER_ENV));
 		});
 	}
 
 	public function testARunThatOptedOutIsLeftAlone(): Void {
-		inEnvironment([ProcessSpawn.ANSWER_ENV => null, OPT_OUT => '1'], () -> {
+		CliFixture.withEnvironment([ProcessSpawn.ANSWER_ENV => null, OPT_OUT => '1'], () -> {
 			Assert.isFalse(FixtureCacheRun.engage());
+			Assert.isNull(FixtureCacheRun.release(), 'nothing was engaged');
 			Assert.isNull(Sys.getEnv(ProcessSpawn.ANSWER_ENV));
 		});
-	}
-
-	/** `body` with each variable of `set` put (null: taken away), and every one back as it was after. */
-	private static function inEnvironment(set: Map<String, Null<String>>, body: () -> Void): Void {
-		final before: Map<String, Null<String>> = [ for (name in set.keys()) name => Sys.getEnv(name) ];
-		for (name => value in set) Sys.putEnv(name, value);
-		try {
-			body();
-		} catch (exception: haxe.Exception) {
-			restore(before);
-			throw exception;
-		}
-		restore(before);
-	}
-
-	private static function restore(before: Map<String, Null<String>>): Void {
-		Assert.isNull(FixtureCacheRun.release(), 'the body released what it engaged');
-		for (name => value in before) Sys.putEnv(name, value);
 	}
 
 }

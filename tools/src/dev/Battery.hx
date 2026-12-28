@@ -34,8 +34,11 @@ import sys.io.File;
 using Lambda;
 using StringTools;
 
-/** One lint the blast step compares with its base snapshot: the snapshot's label and the tree its paths are under. */
-typedef BlastArm = { var label: String; var root: String; }
+/**
+ * One lint the blast step compares with its base snapshot: the snapshot's label, the tree its paths are under and the name of
+ * the base's file after `<commit>-`.
+ */
+typedef BlastArm = { var label: String; var root: String; var snapshot: String; }
 
 /** One `lint-diff` the blast step ran: the snapshot's label and the exit status, null when it gave none. */
 typedef BlastRun = { var label: String; var status: Null<Int>; }
@@ -72,6 +75,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	private static final SWEEP_SKIP: String = 'sweep-skip';
 	private static final CLIENT_LINTED: String = 'lint-client';
 	private static final LINTED: String = 'lint-anyparse';
+
 
 	/** The prefix `devkit.TmpLifecycle` claims the run's work directory under. */
 	private static final WORK_PREFIX: String = 'apq-battery';
@@ -254,7 +258,10 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		return refused;
 	}
 
-	/** The suite, sharded through `dev shard` (the monolith cross-check unless `--quick`), its counts kept. */
+	/**
+	 * The suite, sharded through `dev shard` (the monolith cross-check unless `--quick`), its counts kept, and offered as the base suite
+	 * of the next gate on this commit when every class ran green here: an impact run and a row the gate stands for are not.
+	 */
 	private function suite(): Outcome {
 		GateTree.clearSnapshotIn(_plan.repo);
 		final only: Null<Array<String>> = _plan.only;
@@ -262,6 +269,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		var totals: Null<Tally> = null;
 		var failing: Array<String> = [];
 		var whole: Bool = false;
+		final corpus: Null<String> = BaseSuite.corpusState();
 		final status: Int = Shard.run({
 			repo: _plan.repo,
 			testJs: Path.join([_plan.repo, 'bin/test.js']),
@@ -285,6 +293,10 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			_summary.detail('${sum.tests} tests / ${sum.assertions} assertions');
 		}
 		_suiteGreen = status == 0;
+		if (_suiteGreen && sum != null) {
+			final why: Null<String> = BaseSuite.offer(_plan.repo, corpus, sum.tests, sum.assertions, _plan.cache);
+			Sys.println('battery: ${BaseBranch.offered(BaseSuite.ROW, why)}');
+		}
 		if (!_suiteGreen) Sys.print(LandRedOwner.suiteFilesLine(failing, whole));
 		return RedOnBase.after(
 			_suiteGreen ? Passed : Failed('the suite is not green (dev shard keeps its own per-shard logs on failure)'),
@@ -376,12 +388,13 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	}
 
 	/**
-	 * The lint of the files `LintScope` names for this landing (the whole of `src` and `test` when the scope is null), with the base's
-	 * findings carried for every other file, and of the client tree, at once.
+	 * The lint of the files `LintScope` names for this landing (the whole of `GateTree.TREE_SCOPE` when the scope is null), with the
+	 * base's findings carried for every other file, and of the client tree, at once. A whole one is offered as the base lint of the next
+	 * gate on this commit; a carried report never is.
 	 */
 	private function lint(): Outcome {
 		final client: Null<String> = _plan.client;
-		final baseReport: Null<String> = baseFile('anyparse.json');
+		final baseReport: Null<String> = baseFile(LintScope.snapshotName());
 		final scope: Null<Array<String>> = baseReport == null ? null : _plan.lintScope;
 		final args: Null<Array<String>> = LintScope.lintArgs(scope);
 		final ownHeap: String = workFile('lint-heap');
@@ -410,12 +423,16 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		if (carriedReport.why != null) why.push(carriedReport.why);
 		File.saveContent(workFile('lint-anyparse.json'), whole ?? text);
 		if (whole != null && isJson(whole)) _readings[LINTED] = 1;
-		if (report != null && !report.ok) {
-			Sys.print(report.err);
-			why.push('lint of src+test ${LintHeap.endOf(report)}');
+		if (report != null) {
+			if (scope == null) Sys.println('battery: ${BaseBranch.offered(BaseLint.ROW, BaseLint.offer(_plan.repo, report, _plan.cache))}');
+			if (!report.ok) {
+				Sys.print(report.err);
+				why.push('lint of ${GateTree.TREE_SCOPE.join('+')} ${LintHeap.endOf(report)}');
+			}
 		}
+		// the client's lint is the job after the project's own, so there is none without a client
 		final clientRun: Null<Result> = runs[own];
-		if (client != null && clientRun != null) {
+		if (clientRun != null) {
 			File.saveContent(workFile('lint-client.json'), clientRun.out);
 			if (isJson(clientRun.out)) _readings[CLIENT_LINTED] = 1;
 			if (!clientRun.ok) {
@@ -432,14 +449,14 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	 */
 	private function blast(): Outcome {
 		final runs: Array<BlastRun> = [];
-		final arms: Array<BlastArm> = [{ label: 'anyparse', root: _plan.repo }];
+		final arms: Array<BlastArm> = [{ label: 'anyparse', root: _plan.repo, snapshot: LintScope.snapshotName() }];
 		final client: Null<String> = _plan.client;
 		if (client != null) {
 			final root: String = client;
-			arms.push({ label: 'client', root: root });
+			arms.push({ label: 'client', root: root, snapshot: LintScope.CLIENT_SNAPSHOT });
 		}
 		for (arm in arms) {
-			final old: Null<String> = baseFile('${arm.label}.json');
+			final old: Null<String> = baseFile(arm.snapshot);
 			if (old == null) {
 				Sys.println('blast ${arm.label}: no cached baseline at ${_plan.base ?? ''} — nothing to compare');
 				continue;
@@ -756,9 +773,9 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	): Null<String> {
 		final key: String = Path.join([cache, head]);
 		final lint: String = Path.join([work, 'lint-anyparse.json']);
-		if (readings.exists(LINTED) && FileSystem.exists(lint)) File.copy(lint, '$key-anyparse.json');
+		if (readings.exists(LINTED) && FileSystem.exists(lint)) File.copy(lint, '$key-${LintScope.snapshotName()}');
 		final client: String = Path.join([work, 'lint-client.json']);
-		if (readings.exists(CLIENT_LINTED) && FileSystem.exists(client)) File.copy(client, '$key-client.json');
+		if (readings.exists(CLIENT_LINTED) && FileSystem.exists(client)) File.copy(client, '$key-${LintScope.CLIENT_SNAPSHOT}');
 		if (readings.exists(SWEEP_PASS)) {
 			final save: Result = saveSweep('$key-sweep.json');
 			if (!save.ok) return 'the corpus sweep could not be saved: ${save.firstError()}';
@@ -801,9 +818,13 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	 * line does not exist for the next land, which would then measure its base in full.
 	 */
 	public static function carryOver(from: String, to: String, swept: Bool, whole: Bool = false): Void {
-		if (whole)
-			for (suffix in ['-anyparse.json', '-client.json', LandRedOwner.ROWS_SUFFIX])
-				if (FileSystem.exists('$from$suffix')) File.copy('$from$suffix', '$to$suffix');
+		if (whole) for (
+			suffix in [
+				'-${LintScope.snapshotName()}',
+				'-${LintScope.CLIENT_SNAPSHOT}',
+				LandRedOwner.ROWS_SUFFIX
+			]
+		) if (FileSystem.exists('$from$suffix')) File.copy('$from$suffix', '$to$suffix');
 		if (!swept && FileSystem.exists('$from-sweep.json')) File.copy('$from-sweep.json', '$to-sweep.json');
 		if (FileSystem.exists('$from-suite.txt')) File.copy('$from-suite.txt', '$to-suite.txt');
 	}

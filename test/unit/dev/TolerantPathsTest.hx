@@ -1,6 +1,7 @@
 package unit.dev;
 
 import dev.Battery;
+import dev.LintScope;
 import dev.TolerantPaths;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
@@ -107,7 +108,7 @@ using StringTools;
 		final key: String = Battery.keyOf(repo, at) ?? '';
 		FileSystem.createDirectory(cache);
 		File.saveContent(Path.join([cache, '$key-suite.txt']), '1 2\n');
-		File.saveContent(Path.join([cache, '$key-anyparse.json']), '{}');
+		File.saveContent(Path.join([cache, '$key-${LintScope.snapshotName()}']), '{}');
 	}
 
 	private static function scaffold(dir: TempDir, files: Array<String>): String {
