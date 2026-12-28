@@ -3963,6 +3963,30 @@
 			"find": "plugin.refShape().accessorMethodPrefixes ?? [], [], notes",
 			"replace": "plugin.refShape().accessorMethodPrefixes ?? [], [], null",
 			"note": "ThreadContexts.ofGraph drops the notes it is given: the chain walks of its lists say on stderr"
+		},
+		{
+			"name": "M-TS-PARAM-HANDED-IGNORED",
+			"type": "anyparse.check.common.design.threads.BareNames",
+			"method": "writes",
+			"find": "WriteSites.targets(node, shape)",
+			"replace": "(shape.writeParentKinds.contains(node.kind) ? WriteSites.targets(node, shape) : [])",
+			"note": "a parameter target code writes keeps the value a call hands it, so a branch the write opens reads as dead"
+		},
+		{
+			"name": "M-TS-PATH-HANDED",
+			"type": "anyparse.check.common.design.threads.FieldWrites",
+			"method": "collect",
+			"find": "for (target in WriteSites.targets(node, _shape))",
+			"replace": "if (_shape.writeParentKinds.contains(node.kind)) for (target in WriteSites.targets(node, _shape))",
+			"note": "a field target code writes names one object for good"
+		},
+		{
+			"name": "M-TS-STORED-WRITE-HANDED",
+			"type": "anyparse.check.common.design.threads.ReflectiveValues",
+			"method": "writesOf",
+			"find": "unknown || handsOver(node, tree, name, from)",
+			"replace": "unknown || false",
+			"note": "a parameter target code writes still holds only what the calls hand it"
 		}
 	]
 }

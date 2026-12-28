@@ -1518,7 +1518,7 @@
 		{
 			"name": "M-DEMAND-QUALIFIER-NAMES-ITS-TYPE",
 			"type": "anyparse.check.scan.ConstantDemandScan",
-			"method": "holds",
+			"method": "names",
 			"find": "qualifier == typeName || !_typeMembers.exists(qualifier);",
 			"replace": "true;",
 			"note": "a spelling qualified by another known type holds every constant of the name again"
@@ -1526,7 +1526,7 @@
 		{
 			"name": "M-DEMAND-QUALIFIER-UNKNOWN-HOLDS",
 			"type": "anyparse.check.scan.ConstantDemandScan",
-			"method": "holds",
+			"method": "names",
 			"find": "qualifier == typeName || !_typeMembers.exists(qualifier)",
 			"replace": "qualifier == typeName",
 			"note": "an unresolved qualifier no longer holds the constant"
@@ -1534,7 +1534,7 @@
 		{
 			"name": "M-DEMAND-QUALIFIER-OWN-HOLDS",
 			"type": "anyparse.check.scan.ConstantDemandScan",
-			"method": "holds",
+			"method": "names",
 			"find": "qualifier == typeName || !_typeMembers.exists(qualifier)",
 			"replace": "!_typeMembers.exists(qualifier)",
 			"note": "a spelling qualified by the constant own type no longer holds it"
@@ -1542,7 +1542,7 @@
 		{
 			"name": "M-DEMAND-BARE-OTHER-OWN-MEMBER",
 			"type": "anyparse.check.scan.ConstantDemandScan",
-			"method": "holds",
+			"method": "names",
 			"find": "!(_typeMembers[enclosing] ?? []).contains(name)",
 			"replace": "true",
 			"note": "a bare name inside another type declaring its own member holds every constant of the name again"
@@ -1550,7 +1550,7 @@
 		{
 			"name": "M-DEMAND-BARE-OWN-HOLDS",
 			"type": "anyparse.check.scan.ConstantDemandScan",
-			"method": "holds",
+			"method": "names",
 			"find": "enclosing == null || enclosing == typeName || ",
 			"replace": "enclosing == null || ",
 			"note": "a bare name inside the constant own type no longer holds it"
@@ -2404,6 +2404,30 @@
 			"find": "CheckScan.parseAll(plugin, project)",
 			"replace": "CheckScan.parseAll(plugin, files)",
 			"note": "a pattern naming a constant declared outside the run reads as an unused binder, and the fix widens it to the wildcard"
+		},
+		{
+			"name": "M-UNSEEN-LOOP-COUNT",
+			"type": "anyparse.check.scan.LoopScan",
+			"method": "countWrites",
+			"find": "WriteSites.targets(node, s.shape).count(",
+			"replace": "(s.shape.writeParentKinds.contains(node.kind) ? WriteSites.targets(node, s.shape) : []).count(",
+			"note": "target code in a loop body writes no counter, so the while loop becomes a range the code can no longer steer"
+		},
+		{
+			"name": "M-UNSEEN-LOOP-TARGET",
+			"type": "anyparse.check.scan.LoopScan",
+			"method": "isWriteTarget",
+			"find": "parent != null &&",
+			"replace": "parent != null && s.shape.writeParentKinds.contains(parent.kind) &&",
+			"note": "an element target code writes is a read, so the loop is re-spelled over values and the write goes to a copy"
+		},
+		{
+			"name": "M-UNSEEN-NULL-FLOW",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "writtenNames",
+			"find": "WriteSites.targets(node, ctx.shape)",
+			"replace": "(ctx.shape.writeParentKinds.contains(node.kind) ? WriteSites.targets(node, ctx.shape) : [])",
+			"note": "a null fact outlives target code that may assign the name"
 		}
 	]
 }

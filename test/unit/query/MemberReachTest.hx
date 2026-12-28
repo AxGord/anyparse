@@ -2484,6 +2484,29 @@ class MemberReachTest extends Test {
 		}
 	}
 
+	/** Storage whose address a call takes is written there: a slot of the member changes its value, the member itself is replaced. */
+	@:pin('control')
+	@:killer('M-REACH-SLOT-HANDED', 'M-REACH-MEMBER-HANDED')
+	public function testStorageHandedToUnseenCodeIsATouch(): Void {
+		assertReachedAt(askFor(calling('cpp.Pointer.addressOf(items[0])'), Mutate), 'C.g');
+		assertReachedAt(askFor(calling('cpp.Pointer.addressOf(items)'), Write), 'C.g');
+	}
+
+	/** An implicit function that hands out the address of an array element may change the caller's array through it. */
+	@:pin('control')
+	@:killer('M-REACH-ARRAY-CHANGE-HANDED')
+	public function testAnElementHandedToUnseenCodeChangesAnArray(): Void {
+		final src: String = 'class C { function f(xs:Array<Int>, d:Deg):Void { /*<*/ var y:Int = xs[0]; var z:Deg = d + d; /*>*/ } }';
+		final changing: String =
+			'abstract Deg(Int) { @:op(A + B) function add(o:Deg):Deg { cpp.Pointer.addressOf(Store.all[0]); return o; } }';
+		final store: String = 'class Store { public static var all:Array<Int> = []; }';
+		final at: Int = src.lastIndexOf('xs', src.indexOf(REGION_CLOSE));
+		assertMatch(
+			reachOf([src, changing, store], null, true).mayMutateNamed('F0.hx', 'xs', new Span(at, at + 2), regionOf(src)),
+			r -> r.match(Unknown(Aliased(_, _, 'F1.hx', _)))
+		);
+	}
+
 	/** `ask` under the builds `configurations`. */
 	private function configuredAsk(
 		project: Array<String>, library: Null<Array<String>>, configurations: Array<ReachConfiguration>

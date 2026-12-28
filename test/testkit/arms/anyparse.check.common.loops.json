@@ -1158,7 +1158,7 @@
 			"name": "M-RME-STMT-WRITE-TARGET",
 			"type": "anyparse.check.common.loops.RedundantMapExists",
 			"method": "gatherReads",
-			"find": "if (deferred || (parent != null && cfg.writeParentKinds.contains(parent.kind) && parent.children[0] == node)) return false;",
+			"find": "if (deferred || (parent != null && WriteSites.targets(parent, cfg.shape).contains(node))) return false;",
 			"replace": "if (deferred) return false;",
 			"note": "an index write m[k] = … is counted as a read, so the rewrite assigns to the local and the map is never written"
 		},
@@ -1271,6 +1271,38 @@
 			"find": "IndexScope.projectScopeIndex(plugin, index)",
 			"replace": "index",
 			"note": "the fix rewrites a lookup its own finding calls unprovable"
+		},
+		{
+			"name": "M-UNSEEN-MAP-KEYS",
+			"type": "anyparse.check.common.loops.MapKeysLookup",
+			"method": "writesMap",
+			"find": "for (target in WriteSites.targets(node, cfg.shape)) {",
+			"replace": "if (cfg.shape.writeParentKinds.contains(node.kind)) for (target in WriteSites.targets(node, cfg.shape)) {",
+			"note": "an entry target code writes is read from the pair bound before the write"
+		},
+		{
+			"name": "M-UNSEEN-MAP-EXISTS",
+			"type": "anyparse.check.common.loops.RedundantMapExists",
+			"method": "gatherReads",
+			"find": "(parent != null && WriteSites",
+			"replace": "(parent != null && cfg.shape.writeParentKinds.contains(parent.kind) && WriteSites",
+			"note": "an entry handed over is a read, so the code is given a local instead of the entry"
+		},
+		{
+			"name": "M-UNSEEN-MAP-VALUE",
+			"type": "anyparse.check.common.loops.MapValueScan",
+			"method": "indexSlotSafe",
+			"find": " && !UnseenCode.handed(g, seams.shape).contains(g.children[grandSlot])",
+			"replace": "",
+			"note": "an entry target code may set to null leaves the map proven null-free"
+		},
+		{
+			"name": "M-UNSEEN-LOOP-BOUND",
+			"type": "anyparse.check.common.loops.LoopBoundLengthMismatch",
+			"method": "isWriteTarget",
+			"find": "parent != null &&",
+			"replace": "parent != null && s.core.shape.writeParentKinds.contains(parent.kind) &&",
+			"note": "an array target code writes past its end keeps the length its filling loop gave it"
 		}
 	]
 }

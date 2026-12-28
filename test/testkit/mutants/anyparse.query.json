@@ -110,22 +110,6 @@
 		{
 			"type": "anyparse.query.NominalTypes",
 			"member": "reassignedLocal",
-			"operator": "drop-right-operand",
-			"site": "And:2",
-			"hash": "f72ed53c3ae43d4bc55b4fe9fff52716",
-			"reason": "a binding span is the declared name own span, so two bindings share neither its start nor its end: either offset alone names the binding a write reaches"
-		},
-		{
-			"type": "anyparse.query.NominalTypes",
-			"member": "reassignedLocal",
-			"operator": "drop-right-operand",
-			"site": "And:3",
-			"hash": "e51e1db320a1cfcd2293b85ebbbe79f8",
-			"reason": "a binding span is the declared name own span, so two bindings share neither its start nor its end: either offset alone names the binding a write reaches"
-		},
-		{
-			"type": "anyparse.query.NominalTypes",
-			"member": "reassignedLocal",
 			"operator": "drop-left-operand",
 			"site": "Or:1",
 			"hash": "54f2bc57f253e18c1a816fd30e6010ea",
@@ -306,6 +290,54 @@
 			"site": "IfStmt:0",
 			"hash": "baebbd9b95f790c6c6312ed11547dcbd",
 			"reason": "equivalent: the filter only skips a file whose text holds none of the names, and classifyOccurrences finds a name by its text, so such a file yields no hit either way"
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-right-operand",
+			"site": "And:2",
+			"hash": "47867eef07b3bb1ba33163464ce303f0",
+			"reason": "a binding span is the declared name own span, so two bindings share neither its start nor its end: either offset alone names the binding a write reaches"
+		},
+		{
+			"type": "anyparse.query.NominalTypes",
+			"member": "reassignedLocal",
+			"operator": "drop-right-operand",
+			"site": "And:3",
+			"hash": "ab40f47dd6a356dcd40bc339f1970f59",
+			"reason": "a binding span is the declared name own span, so two bindings share neither its start nor its end: either offset alone names the binding a write reaches"
+		},
+		{
+			"type": "anyparse.query.MemberWriteScan",
+			"member": "writtenInRange",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "c55d7968ad3cb24f0fcf7f95752a341b",
+			"reason": "the shortcut spares a parse: with no occurrence of the name the exists over the empty list answers false whatever the tree is"
+		},
+		{
+			"type": "anyparse.query.MemberWriteScan",
+			"member": "writtenInRange",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "13ab6deab80994ec3a832927545c4681",
+			"reason": "the excluded span is a declaration or an assignment target, followed by punctuation, a blank or a keyword, so no occurrence of the name starts at its very end"
+		},
+		{
+			"type": "anyparse.query.CtorFieldWrite",
+			"member": "reassignedInScope",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "d9d3f3cc623e821902fe1661ed828d70",
+			"reason": "a scope opens with its brace or its keyword, so no occurrence of a name starts at its first offset"
+		},
+		{
+			"type": "anyparse.query.CtorFieldWrite",
+			"member": "reassignedInScope",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "d60bfacd9454b9346c708c9e9c985340",
+			"reason": "the scope of a comprehension or a local ends with the brace that closes it: only a name written against that brace with no blank starts there, and counting it keeps the var, the answer that is always sound"
 		}
 	]
 }

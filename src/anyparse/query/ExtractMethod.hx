@@ -372,7 +372,7 @@ private typedef MemberHost = { var node: QueryNode; var run: Array<QueryNode>; v
 
 	/** Does a Write hit bound to `declFrom` fall at or after `toOffset`? */
 	private static function writtenAfterBinding(hits: Array<RefHit>, declFrom: Int, toOffset: Int): Bool {
-		return hits.exists(h -> h.kind == RefKind.Write && bindFrom(h) == declFrom && h.span.from >= toOffset);
+		return hits.exists(h -> h.writes && bindFrom(h) == declFrom && h.span.from >= toOffset);
 	}
 
 	/**
@@ -388,9 +388,7 @@ private typedef MemberHost = { var node: QueryNode; var run: Array<QueryNode>; v
 	): Null<String> {
 		for (nm in distinctIdentNames(sel.stmts)) if (!declNames.contains(nm)) {
 			final hits: Array<RefHit> = Refs.find(nm, tree, shape);
-			final writeIn: Null<RefHit> = hits.find(h ->
-				h.kind == RefKind.Write && h.span.from >= sel.fromOffset && h.span.from < sel.toOffset
-			);
+			final writeIn: Null<RefHit> = hits.find(h -> h.writes && h.span.from >= sel.fromOffset && h.span.from < sel.toOffset);
 			if (writeIn == null) continue;
 			final bindingSpan: Null<Span> = writeIn.bindingSpan;
 			if (bindingSpan == null) continue;
@@ -624,7 +622,7 @@ private typedef MemberHost = { var node: QueryNode; var run: Array<QueryNode>; v
 			for (h in hits) if (h.kind != RefKind.Decl && h.span.from >= sel.fromOffset && h.span.from < sel.toOffset) {
 				final b: Int = bindFrom(h);
 				if (b < hostSpan.from || b >= sel.fromOffset || params.exists(p -> p.from == b)) continue;
-				if (hits.exists(w -> w.kind == RefKind.Write && bindFrom(w) == b))
+				if (hits.exists(w -> w.writes && bindFrom(w) == b))
 					return 'local "$nm" is assigned in this function, and the new member would receive a COPY of it — a write the range '
 						+ 'makes, or one a closure makes while the range calls it, would no longer reach the local; extract without '
 						+ '--member, or make it final first';

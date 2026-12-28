@@ -2117,6 +2117,38 @@
 			"find": "IndexScope.projectWrites",
 			"replace": "IndexScope.reportWrites",
 			"note": "a write in a file outside the run is not counted, so the constructor's reads as the only one"
+		},
+		{
+			"name": "M-UNSEEN-INLINE-CONSTANT",
+			"type": "anyparse.check.common.members.InlineConstant",
+			"method": "consider",
+			"find": "if (facts.demand.needsStorage(name, containerName)) return;",
+			"replace": "",
+			"note": "a constant target code takes the address of becomes inline, a literal with none"
+		},
+		{
+			"name": "M-UNSEEN-PREFER-INLINE",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "isBaseCandidateMethod",
+			"find": "if (handsParameterOver(fn, fn, shape)) return false;",
+			"replace": "",
+			"note": "a function handing its parameter to target code is inlined, and the caller's own variable is written"
+		},
+		{
+			"name": "M-UNSEEN-PREFER-INLINE-ANY-NAME",
+			"type": "anyparse.check.common.members.PreferInline",
+			"method": "handsParameterOver",
+			"find": " && p.name == storage.name",
+			"replace": "",
+			"note": "a function handing a field over is refused although its parameters stay where they are"
+		},
+		{
+			"name": "M-UNSEEN-SCRATCH-FIELD",
+			"type": "anyparse.check.common.members.ScratchField",
+			"method": "occurrencesOf",
+			"find": "if (UnseenCode.keepsAddress(node, s.shape) &&",
+			"replace": "if (false && UnseenCode.keepsAddress(node, s.shape) &&",
+			"note": "a field whose address is kept becomes a local, and the address dangles when the method returns"
 		}
 	]
 }

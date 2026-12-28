@@ -1,5 +1,7 @@
 package anyparse.check.common.design.threads;
 
+import anyparse.query.WriteSites;
+
 /**
  * Which declaration a bare name read in a function body means, as far as the body's own text decides it. A positive
  * whitelist: a name means a declaration of the body only where nothing else in the body declares it, and a parameter
@@ -71,9 +73,8 @@ package anyparse.check.common.design.threads;
 
 	/** Whether something in `node`'s subtree writes the identifier `name`: an assignment to it, an increment. */
 	public static function writes(node: QueryNode, name: String, shape: RefShape): Bool {
-		final kids: Array<QueryNode> = node.children;
-		return (shape.writeParentKinds.contains(node.kind) && kids.length > 0 && kids[0].kind == shape.identKind && kids[0].name == name)
-			|| kids.exists(k -> writes(k, name, shape));
+		return WriteSites.targets(node, shape).exists(t -> t.kind == shape.identKind && t.name == name)
+			|| node.children.exists(k -> writes(k, name, shape));
 	}
 
 	private static inline function isAccess(kind: String, shape: RefShape): Bool {

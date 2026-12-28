@@ -710,12 +710,12 @@ private typedef TouchWalk = {
 		}
 		switch access {
 			case Write:
-				return { touch: false, escape: false };
+				return { touch: UnseenCode.handed(parent, shape).contains(node), escape: false };
 			case Read:
 				return { touch: true, escape: false };
 			case null, _:
 		}
-		final writes: Null<QueryNode> -> Int -> Bool = (n, i) -> n != null && shape.writeParentKinds.contains(n.kind) && i == 0;
+		final writes: Null<QueryNode> -> Int -> Bool = (n, i) -> n != null && WriteSites.targets(n, shape).contains(n.children[i]);
 		if (pk == shape.indexAccessKind && index == 0) return { touch: writes(grand, parentIndex), escape: false };
 		if (!_hazards.isAccess(pk) || index != 0) return if (pk == shape.forStmtKind && isIterableOf(parent, node))
 			{ touch: false, escape: false }

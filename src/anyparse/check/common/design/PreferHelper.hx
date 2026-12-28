@@ -22,6 +22,7 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
+import anyparse.query.WriteSites;
 import anyparse.util.Compare;
 import haxe.Exception;
 
@@ -175,8 +176,8 @@ private typedef Seams = {
 	/** The kinds whose children after the first may go unevaluated: a branch, `&&`, `||`, `??`, a ternary. */
 	final conditionalKinds: Array<String>;
 
-	/** The kinds whose first child is written, not read: an assignment, a compound one, an increment. */
-	final writeParentKinds: Array<String>;
+	/** What `WriteSites.targets` reads: which child of a node is written, so a call cannot stand there. */
+	final shape: RefShape;
 
 	final casePatternKind: Null<String>;
 	final localDeclKinds: Array<String>;
@@ -809,7 +810,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			blockBodyKind: blockBodyKind,
 			expressionBodyKinds: shape.expressionBodyKinds ?? [],
 			conditionalKinds: conditionalKindsOf(shape),
-			writeParentKinds: shape.writeParentKinds,
+			shape: shape,
 			casePatternKind: shape.plainCasePatternKind,
 			localDeclKinds: shape.localDeclKinds ?? [],
 			localContinuationKinds: shape.localDeclContinuationKinds ?? [],
@@ -967,10 +968,8 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 	 */
 	private static function isValuePosition(node: QueryNode, ctx: SiteCtx): Bool {
 		final path: Null<Array<QueryNode>> = TreePath.pathAround(ctx.root, node);
-		if (path == null || path.length < 2) return path != null;
-		final parent: QueryNode = path[path.length - 2];
-		return (!ctx.seams.writeParentKinds.contains(parent.kind) || parent.children[0] != node)
-			&& !path.exists(a -> a.kind == ctx.seams.casePatternKind);
+		return path != null
+			&& !path.exists(a -> a.kind == ctx.seams.casePatternKind || WriteSites.targets(a, ctx.seams.shape).contains(node));
 	}
 
 	/** The kinds whose children after the first may go unevaluated: `shape`'s branch kinds and its short-circuit and ternary operators. */

@@ -104,14 +104,6 @@ import anyparse.query.format.Text;
 		walk(root);
 	}
 
-	private static inline function kindAllowed(k: RefKind, decls: Bool, reads: Bool, writes: Bool): Bool {
-		return switch k {
-			case Decl: decls;
-			case Read: reads;
-			case Write: writes;
-		}
-	}
-
 	private static inline function refsParseExit(code: Int): RefsOpts {
 		return {
 			lang: '',
@@ -127,6 +119,15 @@ import anyparse.query.format.Text;
 			inputSpecs: [],
 			errExit: code
 		};
+	}
+
+	/** Whether the filters show `hit`: a read handed to code the engine cannot read (`RefHit.writes`) is a write as well. */
+	private static function hitAllowed(hit: RefHit, decls: Bool, reads: Bool, writes: Bool): Bool {
+		return (writes && hit.writes) || switch hit.kind {
+			case Decl: decls;
+			case Read: reads;
+			case Write: false;
+		}
 	}
 
 	private static function runRefs(args: Array<String>, ctx: CliContext): Int {
@@ -219,7 +220,9 @@ import anyparse.query.format.Text;
 		CliIo.sysPrint('  --json              Emit JSON instead of text\n');
 		CliIo.sysPrint('  --decls             Filter to declarations\n');
 		CliIo.sysPrint('  --reads             Filter to read references\n');
-		CliIo.sysPrint('  --writes            Filter to write references (Phase 3.3)\n');
+		CliIo.sysPrint('  --writes            Filter to writes: assignments, increments, and reads whose\n');
+		CliIo.sysPrint('                      storage is handed to target code or to a call taking its\n');
+		CliIo.sysPrint('                      address (printed as [read])\n');
 		CliUsage.printDocSourceFlatLimitLangHelp();
 		CliIo.sysPrint('Phase 3.1: name-only matching, no lexical scope. Filters combine\n');
 		CliIo.sysPrint('inclusively — passing `--decls --reads` keeps both kinds.\n');
@@ -332,7 +335,7 @@ import anyparse.query.format.Text;
 				batch.memberAccesses += found.skipped;
 				for (h in raw) if (h.kind != RefKind.Decl) batch.bindings++;
 				final filtered: Array<RefHit> = filter.anyFilter
-					? raw.filter(h -> kindAllowed(h.kind, filter.wantDecls, filter.wantReads, filter.wantWrites))
+					? raw.filter(h -> hitAllowed(h, filter.wantDecls, filter.wantReads, filter.wantWrites))
 					: raw;
 				if (filtered.length == 0) {
 					collectNames(parsed, batch.candidateNames);

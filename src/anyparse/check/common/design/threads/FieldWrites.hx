@@ -12,6 +12,7 @@ import anyparse.query.IndexScope;
 import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
+import anyparse.query.WriteSites;
 
 using anyparse.util.Groups;
 
@@ -334,7 +335,7 @@ typedef FieldWriteSite = {
 	 * reflective function handed on as a value (`recordHanded`) included, `callee` saying `node` is a call's callee.
 	 */
 	private function collect(file: String, source: String, node: QueryNode, callee: Bool): Void {
-		if (_shape.writeParentKinds.contains(node.kind) && node.children.length > 0) record(file, source, node, node.children[0]);
+		for (target in WriteSites.targets(node, _shape)) record(file, source, node, target);
 		if (node.kind == _shape.callKind)
 			recordReflective(file, source, node);
 		else if (!callee)

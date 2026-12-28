@@ -7,7 +7,6 @@ import anyparse.query.MemberLookup.MemberDeclaration;
 import anyparse.query.NodeShape;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
 import anyparse.query.Refs.RefHit;
-import anyparse.query.Refs.RefKind;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.TypeSyntax;
@@ -716,8 +715,7 @@ typedef IndexTyping = {
 		final hits: Array<RefHit> = Refs.find(name, root, shape);
 		final own: Null<RefHit> = hits.find(h -> h.span.from == span.from && h.span.to == span.to);
 		final bound: Null<Span> = own?.bindingSpan;
-		return bound != null
-			&& hits.exists(h -> h.kind == RefKind.Write && h.bindingSpan?.from == bound.from && h.bindingSpan?.to == bound.to);
+		return bound != null && hits.exists(h -> h.writes && h.bindingSpan?.from == bound.from && h.bindingSpan?.to == bound.to);
 	}
 
 	/**

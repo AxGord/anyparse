@@ -8,6 +8,7 @@ import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeResolver;
+import anyparse.query.UnseenCode;
 
 using anyparse.util.Groups;
 using anyparse.util.Strings;
@@ -304,7 +305,7 @@ private typedef FixCtx = {
 		final controlExitKinds: Array<String> = shape.controlExitKinds ?? [];
 		final returnKinds: Array<String> = ShapeVocab.returnKinds(shape);
 		final ownNames: Array<String> = paramNames.concat(NullFlow.collectDeclared(body, localDeclKinds, nestedFnKinds));
-		final excluded: Array<String> = collectExcluded(body, identKind, shape.stringInterpIdentKind, nestedFnKinds);
+		final excluded: Array<String> = collectExcluded(body, shape, nestedFnKinds);
 		for (i in 0...ownNames.length) {
 			final n: String = ownNames[i];
 			if (ownNames.indexOf(n) != i && !excluded.contains(n)) excluded.push(n);
@@ -602,24 +603,24 @@ private typedef FixCtx = {
 	}
 
 	/**
-	 * The names a nested function value reads or writes — excluded from
-	 * the whole unit's analysis (the closure may run at any later time).
+	 * The names a nested function value reads or writes, and the names whose address the unit takes
+	 * (`UnseenCode.keepsAddress`) — excluded from the whole unit's analysis (the closure, or code reading
+	 * through the address, may run at any later time).
 	 */
-	private static function collectExcluded(
-		body: QueryNode, identKind: String, interpIdentKind: Null<String>, nestedFnKinds: Array<String>
-	): Array<String> {
+	private static function collectExcluded(body: QueryNode, shape: RefShape, nestedFnKinds: Array<String>): Array<String> {
 		final out: Array<String> = [];
 		function collectNames(n: QueryNode): Void {
 			final name: Null<String> = n.name;
-			if (name != null && (n.kind == identKind || (interpIdentKind != null && n.kind == interpIdentKind)) && !out.contains(name))
-				out.push(name);
+			if (name != null && (n.kind == shape.identKind || n.kind == shape.stringInterpIdentKind)) out.pushUnique(name);
 			for (c in n.children) collectNames(c);
 		}
 		function walkB(n: QueryNode): Void {
-			if (nestedFnKinds.contains(n.kind))
+			if (nestedFnKinds.contains(n.kind)) {
 				collectNames(n);
-			else
+			} else {
+				if (UnseenCode.keepsAddress(n, shape)) for (storage in UnseenCode.handed(n, shape)) collectNames(storage);
 				for (c in n.children) walkB(c);
+			}
 		}
 		walkB(body);
 		return out;

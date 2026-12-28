@@ -8,6 +8,7 @@ import anyparse.query.ParseGate;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TokenSpans;
 import anyparse.query.TypeInfoProvider;
+import anyparse.query.WriteSites;
 
 using anyparse.util.Groups;
 
@@ -22,7 +23,6 @@ private typedef Cfg = {
 	var indexKind: String;
 	var blockKind: Null<String>;
 	var selfRef: Null<String>;
-	var writeParentKinds: Array<String>;
 	var localDeclKinds: Array<String>;
 	var immutableLocalDeclKinds: Array<String>;
 	var paramKinds: Array<String>;
@@ -60,7 +60,7 @@ private typedef Cfg = {
  *
  * - **No mutation, no re-binding of the iterable.** If the body writes the map in any
  *   form — `<path>[...] = …` (or a compound-assign / increment on it, via
- *   `RefShape.writeParentKinds`), or a `<path>.set(…)` / `.remove(…)` / `.clear(…)` call
+ *   `WriteSites.targets`), or a `<path>.set(…)` / `.remove(…)` / `.clear(…)` call
  *   — the loop is SKIPPED: iterating `keys()` while mutating the map may be deliberate,
  *   and key-value iteration during mutation is not equivalent. An ASSIGNMENT to the path
  *   itself (`m = other`, `o.files = other`) or to one of its PREFIXES (`o = p`) skips it
@@ -107,7 +107,7 @@ private typedef Cfg = {
  * ## Grammar-agnostic
  *
  * Driven by `RefShape.forStmtKind` / `identKind` / `callKind` / `fieldAccessKind` /
- * `indexAccessKind` (any unset → no-op), plus `writeParentKinds` + `selfReferenceText`
+ * `indexAccessKind` (any unset → no-op), plus `WriteSites.targets` + `selfReferenceText`
  * for the mutation and iterable-re-binding gate, `localDeclKinds` / `paramKinds` for the
  * name-re-binding gate, `blockStmtKind` + `localDeclKinds` minus `mutableLocalDeclKinds`
  * + `nonNullableTypeNames` / `literalTypeNames` for the fix's value-name reuse,
@@ -202,7 +202,6 @@ private typedef Cfg = {
 			indexKind: indexKind,
 			blockKind: shape.blockStmtKind,
 			selfRef: shape.selfReferenceText,
-			writeParentKinds: shape.writeParentKinds,
 			localDeclKinds: shape.localDeclKinds ?? [],
 			immutableLocalDeclKinds: immutableLocalDeclKinds(shape),
 			paramKinds: shape.paramKinds ?? [],
@@ -375,8 +374,7 @@ private typedef Cfg = {
 	 */
 	private static function writesMap(node: QueryNode, memberPath: Array<String>, cfg: Cfg): Bool {
 		if (cfg.opaqueKinds.contains(node.kind)) return false;
-		if (cfg.writeParentKinds.contains(node.kind) && node.children.length >= 1) {
-			final target: QueryNode = node.children[0];
+		for (target in WriteSites.targets(node, cfg.shape)) {
 			if (target.kind == cfg.indexKind && target.children.length >= 1 && isSameMemberPath(target.children[0], memberPath, cfg))
 				return true;
 			if (rebindsPath(target, memberPath, cfg)) return true;

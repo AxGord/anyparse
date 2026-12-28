@@ -11,7 +11,10 @@ import anyparse.query.ShapeVocab;
 import anyparse.query.SourceText;
 import anyparse.query.TypeResolver;
 import anyparse.query.UnchangedLocal;
+import anyparse.query.WriteSites;
 import anyparse.runtime.SameItems;
+
+using anyparse.util.Groups;
 
 /**
  * The null facts holding at one visited node's entry, queried by a consumer.
@@ -921,6 +924,7 @@ private typedef FlowCtx = {
 		} else if (ctx.callKind != null && kind == ctx.callKind) {
 			for (c in node.children) walk(c, state, ctx);
 			killValueFacts(state);
+			clearWritten(node, state, ctx);
 			handleNullAssertionCall(node, state, ctx);
 			handleRelationalAssertCall(node, state, ctx);
 		} else if (ctx.newExprKind != null && kind == ctx.newExprKind) {
@@ -1425,29 +1429,31 @@ private typedef FlowCtx = {
 		return declared != null && declared(decl);
 	}
 
-	/**
-	 * Clear every name written anywhere in `node`'s subtree (any write-kind
-	 * whose first child is a plain identifier) on both polarities.
-	 */
+	/** Clear every name written anywhere in `node`'s subtree on both polarities (`clearWritten`). */
 	private static function killWritten(node: QueryNode, state: FlowState, ctx: FlowCtx): Void {
-		if (ctx.writeKinds.contains(node.kind) && node.children.length >= 1) {
-			final target: QueryNode = node.children[0];
-			final name: Null<String> = target.name;
-			if (target.kind == ctx.identKind && name != null) clearName(state, name);
-		}
+		clearWritten(node, state, ctx);
 		for (c in node.children) killWritten(c, state, ctx);
 	}
 
+	/** Clear every name `node` itself writes (a plain identifier among its `WriteSites.targets`) on both polarities. */
+	private static function clearWritten(node: QueryNode, state: FlowState, ctx: FlowCtx): Void {
+		for (name in writtenNames(node, ctx)) clearName(state, name);
+	}
+
+	/** The plain identifiers among the storage `node` itself writes. */
+	private static function writtenNames(node: QueryNode, ctx: FlowCtx): Array<String> {
+		return [ for (target in WriteSites.targets(node, ctx.shape)) {
+			final name: Null<String> = target.name;
+			if (target.kind == ctx.identKind && name != null) name;
+		} ];
+	}
+
 	/**
-	 * Names assigned anywhere inside `node`'s subtree — the write-target idents of
-	 * every `writeKinds` node. The collect-only sibling of `killWritten`.
+	 * Names written anywhere inside `node`'s subtree (`writtenNames` of
+	 * every node). The collect-only sibling of `killWritten`.
 	 */
 	private static function collectWrites(node: QueryNode, out: Array<String>, ctx: FlowCtx): Void {
-		if (ctx.writeKinds.contains(node.kind) && node.children.length >= 1) {
-			final target: QueryNode = node.children[0];
-			final name: Null<String> = target.name;
-			if (target.kind == ctx.identKind && name != null && !out.contains(name)) out.push(name);
-		}
+		for (name in writtenNames(node, ctx)) out.pushUnique(name);
 		for (c in node.children) collectWrites(c, out, ctx);
 	}
 

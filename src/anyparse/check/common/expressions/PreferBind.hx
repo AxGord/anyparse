@@ -441,7 +441,7 @@ private typedef Bindable = { final call: QueryNode; final free: Array<Int>; fina
 				&& TypeResolver.bindingIsNullInitialised(ctx.root, from, TypeResolver.valueBinderDeclKinds(shape), nullKind)
 			);
 		return (!nullable || acceptsNull()) && (
-			!Refs.find(name, ctx.root, shape).exists(hit -> hit.kind == RefKind.Write && hit.bindingSpan?.from == from)
+			!Refs.find(name, ctx.root, shape).exists(hit -> hit.writes && hit.bindingSpan?.from == from)
 			|| writesSettled(ident, from, site, ctx)
 		);
 	}

@@ -31,11 +31,12 @@ private typedef Candidate = {
  *
  * A false negative here is dangerous: missing a reassignment would flag a
  * genuinely-mutable `var`, and the autofix would then produce a `final` the
- * compiler rejects. Reassignments are found with the scope-resolved write
- * walker `apq refs --writes` uses (`Refs.find` + `RefShape.writeParentKinds`),
- * which is COMPLETE for writes: every write is a structural assignment / `++`
- * / `--` node, and the only reference a source scan would miss — simple `'$x'`
- * interpolation — can only ever be a read.
+ * compiler rejects. Reassignments are found with the scope-resolved occurrence
+ * walker `apq refs --writes` uses (`Refs.find`, `RefHit.writes`): a write is a
+ * structural assignment / `++` / `--` node, or an argument handed to code the
+ * engine cannot read — target code, a call that takes its address — known by the
+ * callee's spelling (`UnseenCode`). The only reference a source scan would miss,
+ * simple `'$x'` interpolation, can only ever be a read.
  *
  * A write is attributed to this candidate by its POSITION (does the write fall
  * inside the candidate's enclosing scope?), NOT by the resolver's `bindingSpan`.
@@ -203,7 +204,7 @@ private typedef Candidate = {
 	 * within its scope (see `reassignedInScope`).
 	 */
 	private static function writeSpans(name: String, tree: QueryNode, shape: RefShape): Array<Span> {
-		return [ for (h in Refs.find(name, tree, shape)) if (h.kind == RefKind.Write) h.span ];
+		return [ for (h in Refs.find(name, tree, shape)) if (h.writes) h.span ];
 	}
 
 	/** Whether any reassignment position in `writes` falls within `scope`. */

@@ -361,7 +361,7 @@ private typedef Match = {
 			final bs: Null<Span> = h.bindingSpan;
 			if (bs == null || bs.from != b.from || bs.to != b.to) continue;
 			if (h.kind != RefKind.Decl && capturedByNestedFn(h.span, b, nestedFnSpans)) return false;
-			if (h.kind != RefKind.Write) continue;
+			if (!h.writes) continue;
 			final isLvalue: Bool = h.span.from == lhsSpan.from && h.span.to == lhsSpan.to;
 			if (!isLvalue && h.span.from >= ifSpan.from && h.span.to <= retSpan.to) return false;
 		}

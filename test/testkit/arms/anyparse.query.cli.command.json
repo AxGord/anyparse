@@ -2183,6 +2183,14 @@
 			"find": "use patch",
 			"replace": "use replace-node",
 			"note": "the help sends a `final` to an op that keeps it"
+		},
+		{
+			"name": "M-UNSEEN-REFS-COMMAND",
+			"type": "anyparse.query.cli.command.RefsCommand",
+			"method": "hitAllowed",
+			"find": "(writes && hit.writes)",
+			"replace": "(writes && hit.kind == RefKind.Write)",
+			"note": "`refs --writes` leaves out a name handed to target code"
 		}
 	]
 }

@@ -478,6 +478,7 @@ private typedef ModifierRun = {
 		if (ReflectionScan.runtimeName(facts.reflected, name)) return;
 		final containerName: Null<String> = container.name;
 		if (exported && containerName != null && facts.macroConsumed.contains(containerName)) return;
+		if (facts.demand.needsStorage(name, containerName)) return;
 		final init: Null<QueryNode> = ConstantFieldScan.initializerOf(field);
 		if (init == null || !facts.proof(container, init)) return;
 		final detail: String = ConstantFieldScan.isScalarLiteral(init, seams) ? 'is a scalar literal' : 'folds to an inline constant';

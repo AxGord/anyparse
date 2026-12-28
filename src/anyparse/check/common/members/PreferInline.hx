@@ -20,6 +20,7 @@ import anyparse.query.RawSourceScan;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
+import anyparse.query.UnseenCode;
 
 /** A method of the class under judgement that passed every gate its own file answers. */
 private typedef LocalMethod = {
@@ -758,6 +759,7 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 		if (retained != null && metas.contains(retained)) return false;
 		if (metas.exists(m -> !inlineNeutralMeta(m))) return false;
 		if (referencesSelf(fn, name, shape)) return false;
+		if (handsParameterOver(fn, fn, shape)) return false;
 		if (isEmptyBody(fn, shape)) return true;
 		final root: Null<QueryNode> = bodyRootExpr(fn, shape);
 		return root != null && (isAccessorOrForward(root, shape) || isConstExpr(root, shape)) && !bodyExceedsBudget(fn, shape);
@@ -1024,6 +1026,17 @@ final class PreferInline extends RuleBase implements RiskyFix implements OracleR
 	/** Whether a file of the project outside the report reads `name` as a value, or a reflective string anywhere in scope spells it. */
 	private static function blockedAcrossScope(name: String, evidence: InlineEvidence): Bool {
 		return evidence.valuesOutside().contains(name) || evidence.reflectNames().contains(name);
+	}
+
+	/**
+	 * Whether code under `node` hands a parameter of `fn` to code the engine cannot read. The parameter is a copy only while
+	 * the function stands: inlined, the caller's own variable stands in its place, and what the unseen code writes lands there.
+	 */
+	private static function handsParameterOver(node: QueryNode, fn: QueryNode, shape: RefShape): Bool {
+		return UnseenCode.handed(node, shape).exists(storage ->
+			storage.kind == shape.identKind && fn.children.exists(p -> (shape.paramKinds ?? []).contains(p.kind) && p.name == storage.name)
+		)
+			|| node.children.exists(child -> handsParameterOver(child, fn, shape));
 	}
 
 }

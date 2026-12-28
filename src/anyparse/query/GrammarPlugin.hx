@@ -3557,6 +3557,12 @@ enum EmptyAnswer {
 
 }
 
+/**
+ * A callee by its written name: `member` read off the type whose simple name is `host`, however far that type is qualified
+ * (`js.Syntax.code`), or the bare identifier `member` when `host` is null (`__js__`).
+ */
+typedef NamedCallee = { final host: Null<String>; final member: String; };
+
 /** The execution facts of `RefShape` (`RefShape.execution`): what runs code no call site names, and what reach may assume. */
 typedef ExecutionShape = {
 
@@ -3576,12 +3582,19 @@ typedef ExecutionShape = {
 	var compilerSuppliedParamTypes: Array<String>;
 
 	/**
-	 * The callee names (a bare intrinsic or the last segment of a qualified call) whose FIRST argument the compiler pastes
-	 * into the output as target code and so requires as a compile-time constant (Haxe `__js__`, `js.Syntax.code`).
-	 * Optional; unset means none.
+	 * The calls whose FIRST argument the compiler pastes into the output as target code and so requires as a compile-time
+	 * constant (Haxe `__js__`, `js.Syntax.code`); the text may write every argument after it (`UnseenCode`). Optional;
+	 * unset means none.
 	 */
 	@:optional
-	var targetCodeCallNames: Array<String>;
+	var targetCodeCalls: Array<NamedCallee>;
+
+	/**
+	 * The calls that take the ADDRESS of their argument (Haxe `cpp.Pointer.addressOf`): code running at any later time may
+	 * read and write it (`UnseenCode`). Optional; unset means none.
+	 */
+	@:optional
+	var addressTakingCalls: Array<NamedCallee>;
 
 	/**
 	 * The ABSTRACT types a value can have although no code writes their name, by the node kind whose syntax builds one:

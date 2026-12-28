@@ -143,8 +143,7 @@ private enum InlinePrep {
 			final nm: String = id.name;
 			final idSpan: Span = id.span;
 			final nmHits: Array<RefHit> = initHits[nm] ?? [];
-			if (nmHits.exists(h -> h.kind == RefKind.Write))
-				return '"$name" initializer depends on reassigned variable "$nm" — cannot inline';
+			if (nmHits.exists(h -> h.writes)) return '"$name" initializer depends on reassigned variable "$nm" — cannot inline';
 
 			final readHit: Null<RefHit> = nmHits.find(h -> h.span.from == idSpan.from);
 			final boundSpan: Null<Span> = readHit?.bindingSpan;
@@ -213,7 +212,7 @@ private enum InlinePrep {
 		final initRange: Span = initSpan;
 
 		// No reassignment: the binding must have zero Write hits.
-		final writes: Array<RefHit> = hits.filter(h -> h.kind == RefKind.Write && h.bindingSpan != null && bindingSpanFrom(h) == binding);
+		final writes: Array<RefHit> = hits.filter(h -> h.writes && bindingSpanFrom(h) == binding);
 		if (writes.length > 0) return PErr('"$name" is reassigned — cannot inline a mutable variable');
 
 		// Collect reads of this binding.

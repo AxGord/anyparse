@@ -11,6 +11,7 @@ import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeResolver;
 import anyparse.query.TypeSyntax;
+import anyparse.query.WriteSites;
 
 using anyparse.util.Groups;
 
@@ -60,8 +61,8 @@ typedef LoopSeams = {
  */
 typedef OpaqueSeams = { var opaqueKinds: Array<String>; }
 
-/** `OpaqueSeams` plus what `countWrites` reads: the write-parent kinds and the bare identifier kind. */
-typedef WriteScanSeams = { var opaqueKinds: Array<String>; var writeParentKinds: Array<String>; var identKind: String; }
+/** `OpaqueSeams` plus what `countWrites` reads: the shape `WriteSites.targets` answers from. */
+typedef WriteScanSeams = { var opaqueKinds: Array<String>; var shape: RefShape; }
 
 /** `OpaqueSeams` plus the local-declaration kinds `declares` reads. */
 typedef DeclScanSeams = { var opaqueKinds: Array<String>; var localDeclKinds: Array<String>; }
@@ -329,17 +330,13 @@ typedef LoopFileScan = {
 	}
 
 	/**
-	 * The number of DIRECT writes of `name` in `node`'s subtree — a `writeParentKinds` node whose
-	 * first child is the bare identifier `name`, so `arr[name] = v` / `obj.name = v` (whose target
+	 * The number of DIRECT writes of `name` in `node`'s subtree — a node one of whose `WriteSites.targets`
+	 * is the bare identifier `name`, so `arr[name] = v` / `obj.name = v` (whose target
 	 * is not that identifier) count as reads. Reification subtrees are not counted.
 	 */
 	public static function countWrites(node: QueryNode, name: String, s: WriteScanSeams): Int {
 		if (s.opaqueKinds.contains(node.kind)) return 0;
-		var count: Int = 0;
-		if (s.writeParentKinds.contains(node.kind) && node.children.length >= 1) {
-			final target: QueryNode = node.children[0];
-			if (target.kind == s.identKind && target.name == name) count++;
-		}
+		var count: Int = WriteSites.targets(node, s.shape).count(target -> target.kind == s.shape.identKind && target.name == name);
 		for (c in node.children) count += countWrites(c, name, s);
 		return count;
 	}
@@ -789,9 +786,9 @@ typedef LoopFileScan = {
 			: parent.kind == s.indexAccessKind && parent.children.length == INDEX_ACCESS_CHILD_COUNT && parent.children[0] == ident;
 	}
 
-	/** Whether `node` is the l-value of an assignment / increment — the first child of a `writeParentKinds` parent. */
+	/** Whether `parent` writes `node`: `node` is one of its `WriteSites.targets`. */
 	private static function isWriteTarget(node: QueryNode, parent: Null<QueryNode>, s: LoopSeams): Bool {
-		return parent != null && s.writeParentKinds.contains(parent.kind) && parent.children.length >= 1 && parent.children[0] == node;
+		return parent != null && WriteSites.targets(parent, s.shape).contains(node);
 	}
 
 }

@@ -29,7 +29,6 @@ private typedef Seams = {
 	var continueKind: String;
 	var mutableKinds: Array<String>;
 	var localDeclKinds: Array<String>;
-	var writeParentKinds: Array<String>;
 	var numericLiteralKinds: Array<String>;
 	var unaryMinusKinds: Array<String>;
 	var closureKinds: Array<String>;
@@ -118,7 +117,7 @@ private typedef RangeMatch = {
  *
  * Driven by `whileStmtKind`, `ltKind`, `postIncrKind`, `blockStmtKind`,
  * `exprStatementKind`, `continueStatementKind` and `mutableLocalDeclKinds` (any
- * unset → the check is a no-op), plus `identKind` / `writeParentKinds` (the write
+ * unset → the check is a no-op), plus `identKind` / `WriteSites.targets` (the write
  * scan), `numericLiteralKinds` (a literal bound), `localDeclKinds` (the shadow gate),
  * `lambdaKinds` / `localFunctionKinds` (the closure-capture gate) and `opaqueKinds`
  * to skip reification subtrees.
@@ -221,7 +220,6 @@ private typedef RangeMatch = {
 			continueKind: continueKind,
 			mutableKinds: mutableKinds,
 			localDeclKinds: shape.localDeclKinds ?? [],
-			writeParentKinds: shape.writeParentKinds,
 			numericLiteralKinds: shape.numericLiteralKinds ?? [],
 			unaryMinusKinds: shape.unaryMinusKinds ?? [],
 			closureKinds: closureKinds,

@@ -16,6 +16,7 @@ import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoMemo;
+import anyparse.query.WriteSites;
 
 /** What the grammar names that the rule reads, resolved once per run. */
 private typedef Seams = {
@@ -30,7 +31,7 @@ private typedef Seams = {
 	final conditionalKinds: Array<String>;
 	final classKinds: Array<String>;
 	final finalClassKind: Null<String>;
-	final writeKinds: Array<String>;
+	final shape: RefShape;
 	final accessKind: String;
 	final indexKind: Null<String>;
 	final callKind: String;
@@ -266,7 +267,7 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 			conditionalKinds: (shape.conditionalRegionKinds ?? []).concat(member == null ? [] : [member]),
 			classKinds: shape.classDeclKinds ?? [],
 			finalClassKind: shape.finalClassDeclKind,
-			writeKinds: shape.writeParentKinds,
+			shape: shape,
 			accessKind: access,
 			indexKind: shape.indexAccessKind,
 			callKind: call,
@@ -279,13 +280,13 @@ final class PreferFinalTypedefFields extends RuleBase implements RiskyFix implem
 	}
 
 	/**
-	 * Record every field NAME the subtree of `node` writes into `written`: the target of an assignment or an increment, an
+	 * Record every field NAME the subtree of `node` writes into `written`: each of its `WriteSites.targets`, an
 	 * index write with a plain literal key, a reflective write with a literal key. `inClass` says a class (not an abstract)
 	 * encloses `node`, where `this.<name> = …` writes the class's own field; a `final class` counts through its wrapper kind.
 	 */
 	private static function collectWrites(node: QueryNode, source: String, inClass: Bool, seams: Seams, written: Map<String, Bool>): Void {
 		final within: Bool = inClass || seams.classKinds.contains(node.kind) || node.kind == seams.finalClassKind;
-		if (seams.writeKinds.contains(node.kind) && node.children.length > 0) noteWrite(node.children[0], source, within, seams, written);
+		for (target in WriteSites.targets(node, seams.shape)) noteWrite(target, source, within, seams, written);
 		if (node.kind == seams.callKind) noteReflectiveWrite(node, source, seams, written);
 		for (child in node.children) collectWrites(child, source, within, seams, written);
 	}

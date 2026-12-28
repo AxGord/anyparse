@@ -60,8 +60,8 @@
 			"name": "M-EXTRACT-REPEAT-TARGET-COUNTED",
 			"type": "anyparse.check.common.design.ExtractRepeatedExpression",
 			"method": "collect",
-			"find": "(node.kind == ctx.callKind || ctx.shape.writeParentKinds.contains(node.kind))",
-			"replace": "node.kind == ctx.callKind",
+			"find": " || written.contains(child)",
+			"replace": "",
 			"note": "a write target counts as an occurrence, so two reads of `a.b.c` and the assignment that replaces it are reported as three readings of one value"
 		},
 		{
@@ -2740,15 +2740,15 @@
 			"name": "M-PREFER-HELPER-WRITE-TARGET",
 			"type": "anyparse.check.common.design.PreferHelper",
 			"method": "isValuePosition",
-			"find": "(!ctx.seams.writeParentKinds.contains(parent.kind) || parent.children[0] != node)",
-			"replace": "true",
+			"find": " || WriteSites.targets(a, ctx.seams.shape).contains(node)",
+			"replace": "",
 			"note": "an expression template matched as an assignment target or increment operand is reported, its fix a write to a call"
 		},
 		{
 			"name": "M-PREFER-HELPER-CASE-PATTERN",
 			"type": "anyparse.check.common.design.PreferHelper",
 			"method": "isValuePosition",
-			"find": "&& !path.exists(a -> a.kind == ctx.seams.casePatternKind)",
+			"find": "a.kind == ctx.seams.casePatternKind || ",
 			"replace": "",
 			"note": "an expression template matched inside a case pattern is reported, its fix an extractor pattern, not a value"
 		},
@@ -3678,6 +3678,30 @@
 			"find": "IndexScope.projectScopeIndex(plugin, index)",
 			"replace": "index",
 			"note": "the fix imports a typedef of its own package, whose file the run does not hold"
+		},
+		{
+			"name": "M-UNSEEN-READ-ONLY-ARRAY",
+			"type": "anyparse.check.common.design.PreferReadOnlyArray",
+			"method": "collectMutations",
+			"find": "if (receiver != null) mark(receiver, seams, into);\n\t\t}\n\t\tfor (child",
+			"replace": "}\n\t\tfor (child",
+			"note": "an array whose element target code writes is declared a read-only view"
+		},
+		{
+			"name": "M-UNSEEN-TYPEDEF-FIELDS",
+			"type": "anyparse.check.common.design.PreferFinalTypedefFields",
+			"method": "collectWrites",
+			"find": "for (target in WriteSites.targets(node, seams.shape))",
+			"replace": "if (seams.shape.writeParentKinds.contains(node.kind)) for (target in WriteSites.targets(node, seams.shape))",
+			"note": "a structure field target code writes is made final"
+		},
+		{
+			"name": "M-COP-HANDED-READ",
+			"type": "anyparse.check.common.design.CallbackScan",
+			"method": "localUsesOf",
+			"find": "parent != null && WriteSites",
+			"replace": "parent != null && seams.shape.writeParentKinds.contains(parent.kind) && WriteSites",
+			"note": "a local target code writes is folded away, and the code is given a field of the record"
 		}
 	]
 }

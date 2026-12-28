@@ -475,7 +475,7 @@ class ThreadSafetyReflectiveSealTest extends Test {
 	@:killer('M-TS-STORED-WRITTEN')
 	@:killer('M-TS-STORED-WRITE-VALUE')
 	@:killer('M-TS-STORED-WRITE-OPERATOR')
-	@:killer('M-TS-STORED-WRITE-OTHER')
+	@:killer('M-TS-STORED-WRITE-OTHER', 'M-TS-STORED-WRITE-HANDED')
 	public function testAParameterItsFunctionWritesHoldsWhatEveryWriteStores(): Void {
 		#if (sys || nodejs)
 		function takes(body: String, use: String): Int {
@@ -488,6 +488,7 @@ class ThreadSafetyReflectiveSealTest extends Test {
 		Assert.equals(1, takes('final f = () -> v = new Mutex(); f();', 'Help.re(d, "x", null);'), 'a closure assigns it');
 		Assert.equals(1, takes('if (v == null) v = new Mutex();', 'Help.re(d, "x");'), 'an optional parameter filled in the body');
 		Assert.equals(1, takes('v = #if sys new Mutex(); #else null; #end', 'Help.re(d, "x", 1);'), 'a write of another shape');
+		Assert.equals(1, takes("js.Syntax.code('{0} = null', v);", 'Help.re(d, "x", 1);'), 'target code writes it');
 		Assert.equals(
 			1,
 			helperTakes(
@@ -500,6 +501,10 @@ class ThreadSafetyReflectiveSealTest extends Test {
 		Assert.equals(0, takes('v++;', 'Help.re(d, "x", 1);'), 'an increment of a Dynamic');
 		Assert.equals(0, takes('v += 1;', 'Help.re(d, "x", 1);'), 'a compound assignment of a Dynamic');
 		Assert.equals(0, takes('final f = (v:Dynamic) -> v = new Mutex();', 'Help.re(d, "x", 1);'), 'a closure parameter shadowing it');
+		for (other in [
+			"js.Syntax.code('{0} = null', o)",
+			"final f = (v:Dynamic) -> js.Syntax.code('{0} = null', v)"
+		]) Assert.equals(0, takes('$other;', 'Help.re(d, "x", 1);'), 'other storage handed over: $other');
 		#else
 		Assert.pass('non-sys target');
 		#end

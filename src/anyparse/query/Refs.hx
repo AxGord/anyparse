@@ -30,6 +30,9 @@ enum abstract WalkFlags(Int) from Int to Int {
 	/** Inside a `RefShape.typeAnnotationKinds` subtree, where a decl-host ctor spells a field LABEL. */
 	final InTypeAnnotation = 4;
 
+	/** The node is an argument a call hands to unseen code (`UnseenCode.firstHanded`), through parentheses and casts. */
+	final HandedOver = 8;
+
 	public inline function has(flag: WalkFlags): Bool {
 		return (this & (flag: Int)) != 0;
 	}
@@ -57,6 +60,9 @@ enum abstract WalkFlags(Int) from Int to Int {
  *    `this` / grammar-gap on the binding's decl site).
  */
 @:nullSafety(Strict) final class RefHit {
+
+	/** Whether the occurrence may write its binding: a `Write`, or a read handed to code the engine cannot read. */
+	public var writes(get, never): Bool;
 
 	public final kind: RefKind;
 	public final name: String;
@@ -106,9 +112,15 @@ enum abstract WalkFlags(Int) from Int to Int {
 	 */
 	public final patternShadows: Null<Span>;
 
+	/**
+	 * Whether a call hands the occurrence to code the engine cannot read (`UnseenCode`): it is a `Read` whose storage that
+	 * code may write as well, so a question about writes asks `writes`, never `kind` alone.
+	 */
+	public final handedOver: Bool;
+
 	public function new(
-		kind: RefKind, name: String, span: Span, ?binding: RefBinding, interpolated: Bool = false, patternUndecided: Bool = false,
-		?patternShadows: Span
+		kind: RefKind, name: String, span: Span, ?binding: RefBinding, interpolated: Bool = false, handedOver: Bool = false,
+		?pattern: PatternHit
 	) {
 		this.kind = kind;
 		this.name = name;
@@ -116,8 +128,13 @@ enum abstract WalkFlags(Int) from Int to Int {
 		bindingSpan = binding?.span;
 		bindingNode = binding?.node;
 		this.interpolated = interpolated;
-		this.patternUndecided = patternUndecided;
-		this.patternShadows = patternShadows;
+		this.handedOver = handedOver;
+		patternUndecided = pattern?.undecided == true;
+		patternShadows = pattern?.shadows;
+	}
+
+	private inline function get_writes(): Bool {
+		return handedOver || kind == RefKind.Write;
 	}
 
 }
@@ -198,7 +215,9 @@ enum abstract RefKind(Int) {
  * intermediate non-ident wrappers — only a direct `IdentExpr` child
  * of a write-parent ctor reclassifies. `arr[i] = v` and `obj.x = 1`
  * therefore keep `arr`/`obj` as Reads, which matches the semantic
- * intent of the `--writes` filter.
+ * intent of the `--writes` filter. An argument handed to code the engine
+ * cannot read stays a `Read` marked `RefHit.handedOver`: `RefHit.writes`
+ * is the answer that counts both.
  *
  * Phase 3.2b-α scope: self-scoped declarations via
  * `RefShape.selfScopeDeclKinds`. A scope-introducer in that set binds
@@ -437,7 +456,7 @@ enum abstract RefKind(Int) {
 							else
 								scopes.resolveInnermost(nname, at.from);
 							hits.push(new RefHit(
-								kind, nname, at, binding, isInterpRead(node.kind, shape), pattern?.undecided == true, pattern?.shadows
+								kind, nname, at, binding, isInterpRead(node.kind, shape), flags.has(WalkFlags.HandedOver), pattern
 							));
 						} else if (skipped != null && isMemberAccess(node.kind, shape)) {
 							skipped[nname] = (skipped[nname] ?? 0) + 1;
@@ -447,10 +466,16 @@ enum abstract RefKind(Int) {
 			}
 		}
 		final isWriteParent: Bool = shape.writeParentKinds.contains(node.kind);
+		final firstHanded: Null<Int> = UnseenCode.firstHanded(node, shape);
+		// parentheses and a cast around a handed argument hand over what they hold
+		final handedThrough: Bool = flags.has(WalkFlags.HandedOver) && UnseenCode.isTransparent(node, shape);
 		final childFlags: WalkFlags = childContext(node, shape, flags);
 		final children: Array<QueryNode> = node.children;
-		for (i in 0...children.length)
-			walkMulti(children[i], shape, scopes, out, childFlags.with(WalkFlags.WriteTarget, isWriteParent && i == 0), captures, skipped);
+		for (i in 0...children.length) {
+			final here: WalkFlags = childFlags.with(WalkFlags.WriteTarget, isWriteParent && i == 0)
+				.with(WalkFlags.HandedOver, handedThrough || (firstHanded != null && i >= firstHanded));
+			walkMulti(children[i], shape, scopes, out, here, captures, skipped);
+		}
 		if (frame != null) scopes.pop();
 	}
 

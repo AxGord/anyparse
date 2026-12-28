@@ -9,6 +9,7 @@ import anyparse.query.LexicalRegions;
 import anyparse.query.MemberKinds;
 import anyparse.query.NominalTypes;
 import anyparse.query.SymbolIndex;
+import anyparse.query.WriteSites;
 import anyparse.util.Compare;
 
 using StringTools;
@@ -28,7 +29,6 @@ private typedef Seams = {
 	final declKinds: Array<String>;
 	final lambdaKinds: Array<String>;
 	final functionKinds: Array<String>;
-	final writeKinds: Array<String>;
 	final shape: RefShape;
 };
 
@@ -59,9 +59,10 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
  * the middle of a chain is left alone. The list is a pure access path (names and field reads, no call: the switch reads
  * it once where the source reads it several times) whose type the grammar names an array (`RefShape.arrayTypeNames`),
  * read by constant index inside the length at least twice in the rest, never by another index, and never so outside the
- * conjunction in its function. The rest writes nothing and binds no name the access path starts with: a lambda's own `p`
- * would make its `p[0]` another list's element under the same text. The element names (`only`; `first`, `second`) take a
- * number when the file already carries the name anywhere, so no binder shadows or captures a name the rest reads.
+ * conjunction in its function. The rest writes nothing, hands no storage to unseen code (`WriteSites`) and binds no
+ * name the access path starts with: a lambda's own `p` would make its `p[0]` another list's element under the same text.
+ * The element names (`only`; `first`, `second`) take a number when the file already carries the name anywhere, so no
+ * binder shadows or captures a name the rest reads.
  *
  * ## Grammar-agnostic
  *
@@ -179,11 +180,7 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
 		if (LexicalRegions.commentIntersects(span.from, restSpan.from, regions())) return null;
 		final reads: Array<ElementRead> = [];
 		for (operand in operands)
-			if (
-				MemberKinds.subtreeContainsAnyKind(operand, s.writeKinds)
-				|| rebinds(operand, test.subject, s)
-				|| !readsOf(operand, test, source, s, reads)
-			)
+			if (WriteSites.writesWithin(operand, s.shape) || rebinds(operand, test.subject, s) || !readsOf(operand, test, source, s, reads))
 				return null;
 		final binders: Null<Array<String>> = reads.length < MIN_READS || readOutside(scope, test.subject, span, source, s)
 			? null : freshBinders(BINDERS[test.count - 1], root);
@@ -298,7 +295,6 @@ private typedef LengthTest = { final subject: QueryNode; final count: Int; };
 				declKinds: (shape.localDeclKinds ?? []).concat(shape.fieldDeclKinds ?? []),
 				lambdaKinds: shape.lambdaKinds ?? [],
 				functionKinds: shape.functionKinds ?? [],
-				writeKinds: shape.writeParentKinds,
 				shape: shape
 			};
 	}

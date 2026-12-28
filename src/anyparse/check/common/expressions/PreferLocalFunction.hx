@@ -8,6 +8,7 @@ import anyparse.query.SourceComments;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeSyntax;
+import anyparse.query.WriteSites;
 
 using anyparse.util.Groups;
 using anyparse.util.Arrays;
@@ -24,7 +25,7 @@ private typedef Seams = {
 	var localDeclContinuationKinds: Array<String>;
 	var identKind: String;
 	var stringInterpKind: Null<String>;
-	var writeParentKinds: Array<String>;
+	var shape: RefShape;
 	var scopeKinds: Array<String>;
 	var branchKinds: Array<String>;
 	var opaqueKinds: Array<String>;
@@ -241,7 +242,7 @@ private typedef Refs = { var declarations: Int; var ok: Bool; }
 			localDeclContinuationKinds: shape.localDeclContinuationKinds ?? [],
 			identKind: shape.identKind,
 			stringInterpKind: shape.stringInterpIdentKind,
-			writeParentKinds: shape.writeParentKinds,
+			shape: shape,
 			scopeKinds: shape.scopeKinds,
 			branchKinds: shape.branchKinds ?? [],
 			opaqueKinds: shape.opaqueKinds ?? [],
@@ -517,7 +518,7 @@ private typedef Refs = { var declarations: Int; var ok: Bool; }
 				return;
 			}
 			final allowed: Bool = allowedWrite != null && allowedWrite.from == span.from && allowedWrite.to == span.to;
-			final written: Bool = parent != null && s.writeParentKinds.contains(parent.kind) && parent.children[0] == node;
+			final written: Bool = parent != null && WriteSites.targets(parent, s.shape).contains(node);
 			if (written && !allowed) {
 				out.ok = false;
 				return;

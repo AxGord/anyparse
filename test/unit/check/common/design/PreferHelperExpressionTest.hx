@@ -209,6 +209,18 @@ class PreferHelperExpressionTest extends Test {
 		Assert.isTrue(out.indexOf('\t\tfinal b:Bool = cast(Chars.isUpper(c));\n') != -1, out);
 	}
 
+	/** Storage handed to target code is no value a call can stand for; the read beside it stays a site. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-WRITE-TARGET')
+	public function testStorageHandedToUnseenCodeIsNoSite(): Void {
+		final source: Array<SourceEntry> = user(
+			"js.Syntax.code('{0} = 5', xs[i + 1]);\n\t\tcpp.Pointer.addressOf(xs[i + 1]);\n\t\treturn xs[i + 1];", ACCESS
+		);
+		Assert.equals(1, violationsOf(source).length);
+		final out: String = fixResultOf(source);
+		Assert.isTrue(out.indexOf('addressOf(xs[i + 1])') != -1 && out.indexOf('return Chars.at(xs, i);') != -1, out);
+	}
+
 	/** The fixture set: the user file first (its findings are the ones fixed), then the helpers. */
 	private function user(body: String, ?helpers: String): Array<SourceEntry> {
 		final source: String = 'package app;\n\nclass User {\n\tpublic function new() {}\n\n'

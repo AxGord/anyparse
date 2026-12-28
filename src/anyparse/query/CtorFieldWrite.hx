@@ -3,7 +3,6 @@ package anyparse.query;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions;
 import anyparse.query.MemberBranchScan;
-import anyparse.query.Refs.RefKind;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
@@ -613,8 +612,7 @@ private typedef FieldMemberCtx = {
 	 * direction (a sibling branch's write of the same name) only ever keeps the mutable spelling.
 	 */
 	public static function reassignedInScope(name: String, tree: QueryNode, shape: RefShape, scope: Span): Bool {
-		return Refs.find(name, tree, shape)
-			.exists(hit -> hit.kind == RefKind.Write && hit.span.from >= scope.from && hit.span.from < scope.to);
+		return Refs.find(name, tree, shape).exists(hit -> hit.writes && hit.span.from >= scope.from && hit.span.from < scope.to);
 	}
 
 	/** Whether `target` (a constructor assignment's left-hand side) writes the field at `fieldFrom`. */

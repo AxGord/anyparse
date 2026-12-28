@@ -434,8 +434,8 @@
 			"name": "M-EXTRACT-REPEAT-WRITE-EFFECT",
 			"type": "anyparse.query.WriteSites",
 			"method": "collect",
-			"find": "effect: span.to",
-			"replace": "effect: span.from",
+			"find": "final effect: Int = span.to;",
+			"replace": "final effect: Int = span.from;",
 			"note": "a write takes effect where its node STARTS, so `i = Std.int(i) + 1` followed by two more reads is one value although the read inside it precedes the write"
 		},
 		{
@@ -466,15 +466,15 @@
 			"name": "M-WRITE-SITES-PAREN-TARGET",
 			"type": "anyparse.query.WriteSites",
 			"method": "pathOf",
-			"find": "if (node.kind == shape.parenKind || isCast(node, shape))",
-			"replace": "if (isCast(node, shape))",
+			"find": "if (UnseenCode.isTransparent(node, shape))",
+			"replace": "if (UnseenCode.isTransparent(node, shape) && node.kind != shape.parenKind)",
 			"note": "a parenthesised target is not walked to its root, so `(j) -= 1` is a write no key names and kills an unrelated group"
 		},
 		{
 			"name": "M-WRITE-SITES-CAST-TARGET",
 			"type": "anyparse.query.WriteSites",
 			"method": "pathOf",
-			"find": "if (node.kind == shape.parenKind || isCast(node, shape))",
+			"find": "if (UnseenCode.isTransparent(node, shape))",
 			"replace": "if (node.kind == shape.parenKind)",
 			"note": "a cast target is not walked to its operand, so `cast(a, A).z = …` is a write no path names and kills an unrelated group"
 		},
@@ -10415,7 +10415,7 @@
 			"name": "M-EXTRACT-MEMBER-COPIES-ASSIGNED",
 			"type": "anyparse.query.ExtractMethod",
 			"method": "collectMemberParams",
-			"find": "if (hits.exists(w -> w.kind == RefKind.Write && bindFrom(w) == b))",
+			"find": "if (hits.exists(w -> w.writes && bindFrom(w) == b))",
 			"replace": "if (false)",
 			"note": "a local the function assigns is passed by value, so a write a closure makes while the run calls it no longer reaches the copy the extracted member reads"
 		},
@@ -14785,9 +14785,9 @@
 		{
 			"name": "M-ORDERGUARD-CAPTURE-IGNORED",
 			"type": "anyparse.query.UnchangedLocal",
-			"method": "writtenByLiteral",
+			"method": "writtenByCalls",
 			"force": "false",
-			"note": "a local a function literal writes reads as one no call changes, so calling that literal keeps a bound it voided"
+			"note": "a local a function literal writes, or whose address is kept, reads as one no call changes, so calling that literal keeps a bound it voided"
 		},
 		{
 			"name": "M-PRINTER-UNLISTED-VALUES-READ-AS-NONE",
@@ -14957,7 +14957,7 @@
 			"name": "M-UNCHANGED-LOCAL-CLOSURE-BLIND",
 			"type": "anyparse.query.UnchangedLocal",
 			"method": "holds",
-			"find": "if (local == null || writtenByLiteral(local)) return false;",
+			"find": "if (local == null || writtenByCalls(local)) return false;",
 			"replace": "if (local == null) return false;",
 			"note": "a function literal writing the local is called by the run and changes it between two reads"
 		},
@@ -14972,7 +14972,7 @@
 			"name": "M-UNCHANGED-LOCAL-REBIND-SHADOW",
 			"type": "anyparse.query.UnchangedLocal",
 			"method": "reboundByCalls",
-			"find": "if (isLocal(binding) && fromCall(at.from, binding, region) && !out.contains(name)) out.push(name);",
+			"find": "if (isLocal(binding) && (w.kept || fromCall(at.from, binding, region))) out.pushUnique(name);",
 			"replace": "if (!out.contains(name)) out.push(name);",
 			"note": "a closure writing its own same-named local reads as rebinding the outer one, which loses its facts"
 		},
@@ -14987,7 +14987,7 @@
 			"name": "M-UNCHANGED-LOCAL-CAPTURED-DECLARER-COUNTED",
 			"type": "anyparse.query.UnchangedLocal",
 			"method": "writesCaptured",
-			"find": "return isLocal(binding) && fromCall(at.from, binding, null);",
+			"find": "return isLocal(binding) && (w.kept || fromCall(at.from, binding, null));",
 			"replace": "return isLocal(binding);",
 			"note": "the declaring body writing its own local reads as a call-run write, dropping a lambda group no call changes"
 		},
@@ -19818,6 +19818,206 @@
 			"find": "node.kind == (negated ? shape.notEqKind : shape.eqKind)",
 			"replace": "node.kind == shape.eqKind || node.kind == shape.notEqKind",
 			"note": "a `!= null` operand counts as proving its name non-null when false"
+		},
+		{
+			"name": "M-UNSEEN-SPLICE-NOT-SEEN",
+			"type": "anyparse.query.UnseenCode",
+			"method": "firstHanded",
+			"find": "else if (isSplice(node, shape))",
+			"replace": "else if (false)",
+			"note": "what a target-code splice is given is only read, so `untyped __cpp__(\"{0} = 5\", n)` leaves `n` never reassigned"
+		},
+		{
+			"name": "M-UNSEEN-ADDRESS-NOT-SEEN",
+			"type": "anyparse.query.UnseenCode",
+			"method": "firstHanded",
+			"find": "else if (keepsAddress(node, shape))",
+			"replace": "else if (false)",
+			"note": "a call taking an address only reads its argument, so `cpp.Pointer.addressOf(n)` leaves `n` never reassigned"
+		},
+		{
+			"name": "M-UNSEEN-TEXT-WRITTEN",
+			"type": "anyparse.query.UnseenCode",
+			"method": "firstHanded",
+			"find": "2",
+			"replace": "1",
+			"note": "the text of a splice counts as storage it writes, so a finding on the variable holding the text is lost"
+		},
+		{
+			"name": "M-UNSEEN-STORAGE-WRAPPED",
+			"type": "anyparse.query.UnseenCode",
+			"method": "storageOf",
+			"find": "if (isTransparent(node, shape) && node.children.length > 0)",
+			"replace": "if (false)",
+			"note": "a field under parentheses is no storage, so `addressOf((n))` leaves the field never reassigned"
+		},
+		{
+			"name": "M-UNSEEN-HOST-IGNORED",
+			"type": "anyparse.query.UnseenCode",
+			"method": "callsOneOf",
+			"find": " && c.host == host",
+			"replace": "",
+			"note": "a method named `code` or `addressOf` on any receiver writes its arguments, so findings are lost where nothing is handed over"
+		},
+		{
+			"name": "M-UNSEEN-RECEIVER-WRITTEN",
+			"type": "anyparse.query.UnseenCode",
+			"method": "handsNameAt",
+			"find": "storage.name == name",
+			"replace": "true",
+			"note": "the receiver of a handed member is written with it, so `addressOf(_b.n)` keeps `_b` a var"
+		},
+		{
+			"name": "M-UNSEEN-REFS-WRAPPED",
+			"type": "anyparse.query.Refs",
+			"method": "walkMulti",
+			"find": "flags.has(WalkFlags.HandedOver) && UnseenCode.isTransparent(node, shape)",
+			"replace": "false",
+			"note": "a local under parentheses or a cast is not handed over, so `addressOf((n))` leaves it never reassigned"
+		},
+		{
+			"name": "M-UNSEEN-REFS-ANY-DEPTH",
+			"type": "anyparse.query.Refs",
+			"method": "walkMulti",
+			"find": " && UnseenCode.isTransparent(node, shape)",
+			"replace": "",
+			"note": "a name anywhere under a handed argument is written, so `addressOf(n + 1)` loses the finding on `n`"
+		},
+		{
+			"name": "M-UNSEEN-REFS-WRITES",
+			"type": "anyparse.query.Refs",
+			"method": "walkMulti",
+			"find": "flags.has(WalkFlags.HandedOver), pattern",
+			"replace": "false, pattern",
+			"note": "the occurrence a call hands over is a plain read, so no rule asking the binder sees the write"
+		},
+		{
+			"name": "M-WRITE-SITES-HANDED",
+			"type": "anyparse.query.WriteSites",
+			"method": "targets",
+			"find": "UnseenCode.handed(node, shape)",
+			"replace": "[]",
+			"note": "a node writes only what the language spells, so storage handed to unseen code is written by nothing"
+		},
+		{
+			"name": "M-WRITE-SITES-KEPT",
+			"type": "anyparse.query.WriteSites",
+			"method": "collect",
+			"find": "kept: UnseenCode.keepsAddress(node, shape)",
+			"replace": "kept: false",
+			"note": "a kept address reads as a write that is over, so a call after it leaves the storage alone"
+		},
+		{
+			"name": "M-UNSEEN-KEPT-REBOUND",
+			"type": "anyparse.query.UnchangedLocal",
+			"method": "reboundByCalls",
+			"find": "(w.kept || fromCall(at.from, binding, region))",
+			"replace": "fromCall(at.from, binding, region)",
+			"note": "a call after `addressOf(s)` keeps the null fact of `s`, so the guard behind it reads as dead"
+		},
+		{
+			"name": "M-UNSEEN-KEPT-CALLS",
+			"type": "anyparse.query.UnchangedLocal",
+			"method": "writtenByCalls",
+			"find": "(w.kept || fromCall(at.from, local.binding, null))",
+			"replace": "fromCall(at.from, local.binding, null)",
+			"note": "a value read before and after a call under a kept address is one value, so two casts of it are merged"
+		},
+		{
+			"name": "M-UNSEEN-MEMBER-SCAN",
+			"type": "anyparse.query.MemberWriteScan",
+			"method": "writtenInRange",
+			"find": "return tree != null && ",
+			"replace": "return false && tree != null && ",
+			"note": "a private field handed to target code has no write, so it is reported as never reassigned and made final"
+		},
+		{
+			"name": "M-UNSEEN-FIELD-INDEX",
+			"type": "anyparse.query.FieldWriteIndex",
+			"method": "scan",
+			"find": "for (target in WriteSites.targets(node, c.shape))",
+			"replace": "if (written) for (target in WriteSites.targets(node, c.shape))",
+			"note": "a public field handed to target code has no write in the index"
+		},
+		{
+			"name": "M-UNSEEN-FIELD-INDEX-UNTYPED",
+			"type": "anyparse.query.FieldWriteIndex",
+			"method": "scan",
+			"find": "written ? opaque : emitted",
+			"replace": "opaque",
+			"note": "a local handed over under `untyped` is an unresolved write of every field of its name"
+		},
+		{
+			"name": "M-UNSEEN-COMPREHENSION",
+			"type": "anyparse.query.CtorFieldWrite",
+			"method": "reassignedInScope",
+			"find": "hit.writes &&",
+			"replace": "hit.writes && !hit.handedOver &&",
+			"note": "the comprehension declares a final the target code after it assigns"
+		},
+		{
+			"name": "M-INLINE-HANDED-VARIABLE",
+			"type": "anyparse.query.Inline",
+			"method": "resolveInlineTarget",
+			"find": "h.writes &&",
+			"replace": "h.writes && !h.handedOver &&",
+			"note": "a variable target code assigns is inlined"
+		},
+		{
+			"name": "M-INLINE-HANDED-SOURCE",
+			"type": "anyparse.query.Inline",
+			"method": "checkFreeIdents",
+			"find": "h.writes",
+			"replace": "h.writes && !h.handedOver",
+			"note": "an initializer is moved past target code assigning a name it reads"
+		},
+		{
+			"name": "M-EXTRACT-HANDED-AFTER",
+			"type": "anyparse.query.ExtractMethod",
+			"method": "writtenAfterBinding",
+			"find": "h.writes &&",
+			"replace": "h.writes && !h.handedOver &&",
+			"note": "the extracted value is bound by a final the target code after the run assigns"
+		},
+		{
+			"name": "M-EXTRACT-HANDED-OUTER",
+			"type": "anyparse.query.ExtractMethod",
+			"method": "outerLocalMutatedAndUsedAfter",
+			"find": "h.writes &&",
+			"replace": "h.writes && !h.handedOver &&",
+			"note": "a run whose target code assigns an outer local is extracted"
+		},
+		{
+			"name": "M-EXTRACT-HANDED-MEMBER",
+			"type": "anyparse.query.ExtractMethod",
+			"method": "collectMemberParams",
+			"find": "w.writes &&",
+			"replace": "w.writes && !w.handedOver &&",
+			"note": "a local whose address the function hands out is copied into a parameter of the extracted member"
+		},
+		{
+			"name": "M-REACH-SLOT-HANDED",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "classify",
+			"find": "WriteSites.targets(n, shape).contains(n.children[i])",
+			"replace": "shape.writeParentKinds.contains(n.kind) && i == 0",
+			"note": "a slot whose address is taken is no touch of the member holding it"
+		},
+		{
+			"name": "M-REACH-MEMBER-HANDED",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "classify",
+			"find": "touch: UnseenCode.handed(parent, shape).contains(node)",
+			"replace": "touch: false",
+			"note": "a member whose address is taken is not written there"
+		},
+		{
+			"name": "M-REACH-ARRAY-CHANGE-HANDED",
+			"type": "anyparse.query.ReachHazards",
+			"method": "changesAnArray",
+			"find": "final written: Array<QueryNode> = WriteSites.targets(node, _shape);",
+			"replace": "final written: Array<QueryNode> = _shape.writeParentKinds.contains(node.kind) ? WriteSites.targets(node, _shape) : [];",
+			"note": "an element whose address is taken changes no array, so an implicit function handing one out reads as harmless"
 		}
 	]
 }

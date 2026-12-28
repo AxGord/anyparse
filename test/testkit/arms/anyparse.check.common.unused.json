@@ -624,6 +624,14 @@
 			"find": "new SafeDeleteScope(RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files, plugin)",
 			"replace": "new SafeDeleteScope(files, plugin)",
 			"note": "a use of the type's members in a file outside the run no longer refuses the deletion, so the type reads as unused"
+		},
+		{
+			"name": "M-UNSEEN-DEAD-STORE",
+			"type": "anyparse.check.common.unused.DeadStore",
+			"method": "collectExcluded",
+			"find": "if (UnseenCode.keepsAddress(n, shape))",
+			"replace": "if (false)",
+			"note": "a store a kept address reads later is dead"
 		}
 	]
 }

@@ -15,6 +15,7 @@ import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeResolver;
 import anyparse.query.TypeSyntax;
+import anyparse.query.WriteSites;
 
 using anyparse.util.Strings;
 
@@ -87,7 +88,6 @@ private typedef Cfg = {
 	final ifStatementKinds: Array<String>;
 
 	final blockKinds: Array<String>;
-	final writeParentKinds: Array<String>;
 	final reservedWords: Array<String>;
 
 	/** A declaration the new local is scoped to: a name spelled anywhere in one is taken. */
@@ -449,7 +449,7 @@ private typedef Cfg = {
 	): Bool {
 		if (cfg.opaqueKinds.contains(node.kind)) return false;
 		if (isRead(node, test, source, cfg)) {
-			if (deferred || (parent != null && cfg.writeParentKinds.contains(parent.kind) && parent.children[0] == node)) return false;
+			if (deferred || (parent != null && WriteSites.targets(parent, cfg.shape).contains(node))) return false;
 			out.push(node);
 			return true;
 		}
@@ -588,7 +588,6 @@ private typedef Cfg = {
 			mutationKinds: CheckScan.mutationKinds(shape),
 			ifStatementKinds: shape.ifStatementKinds ?? [],
 			blockKinds: [ for (k in [shape.blockStmtKind, shape.blockBodyKind]) if (k != null) k ],
-			writeParentKinds: shape.writeParentKinds,
 			reservedWords: shape.reservedWords ?? [],
 			functionKinds: functionKinds,
 			deferredKinds: functionKinds.concat(shape.lambdaKinds ?? [])

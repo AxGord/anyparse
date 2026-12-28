@@ -434,7 +434,9 @@ private typedef Match = {
 
 	/**
 	 * The single non-declaration Read of `name` bound at `declSpan`, or null when that one
-	 * reference is a write. `CheckScan.soleReferenceNameFrom` has already proven there is
+	 * reference is a write or is handed to code that may write it, where the source would be written instead.
+	 *
+	 * `CheckScan.soleReferenceNameFrom` has already proven there is
 	 * exactly one; an immutable local can never be written, but the kind is asserted rather
 	 * than assumed.
 	 */
@@ -443,7 +445,7 @@ private typedef Match = {
 			final bs: Null<Span> = h.bindingSpan;
 			if (bs == null || bs.from < declSpan.from || bs.to > declSpan.to) continue;
 			if (bs.from == h.span.from && bs.to == h.span.to) continue;
-			return h.kind == RefKind.Read ? h : null;
+			return h.writes ? null : h;
 		}
 		return null;
 	}
@@ -626,7 +628,7 @@ private typedef Match = {
 	 * straight-line code, but under a loop it precedes the next iteration's read, and pricing that is flow analysis.
 	 */
 	private static function sourceWritten(name: String, binding: Span, tree: QueryNode, s: Seams): Bool {
-		return Refs.find(name, tree, s.shape).exists(h -> h.kind == RefKind.Write && h.bindingSpan?.from == binding.from);
+		return Refs.find(name, tree, s.shape).exists(h -> h.writes && h.bindingSpan?.from == binding.from);
 	}
 
 	/**

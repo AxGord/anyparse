@@ -250,11 +250,18 @@ using Lambda;
 	 * follow, a guarded value with effects, a local whose initial value names something.
 	 */
 	@:pin('control')
-	@:killer('M-COP-ONCE-UNCHECKED', 'M-COP-PURITY-SKIPPED', 'M-COP-INIT-ANY')
+	@:killer('M-COP-ONCE-UNCHECKED', 'M-COP-PURITY-SKIPPED', 'M-COP-INIT-ANY', 'M-COP-HANDED-READ')
 	public function testEachRefusalIsReportedWithItsReason(): Void {
 		final guarded: String = 'if (job.counted != null) job.counted(job.id * 2);';
 		final setter: String = 'final status:Int = Lib.run({id: 1, counted: sum -> total = sum});';
 		final rows: Array<{ files: Array<{ file: String, source: String }>, reason: String }> = [
+			{
+				files: [{
+					file: 'pkg/User.hx',
+					source: USER.replace('trace(status, total);', "trace(status, total);\n\t\tjs.Syntax.code('{0} = 1', total);")
+				}],
+				reason: 'the caller User.main also reads or writes \'total\' away from the call'
+			},
 			{
 				files: [{
 					file: 'pkg/RunResult.hx',

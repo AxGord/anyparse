@@ -198,6 +198,26 @@ class InlineSliceTest extends Test {
 		}
 	}
 
+	/** A name handed to target code may be assigned there: neither the variable nor one its initializer reads can be inlined over it. */
+	@:pin('control')
+	@:killer('M-INLINE-HANDED-VARIABLE', 'M-INLINE-HANDED-SOURCE')
+	public function testRefuseANameHandedToUnseenCode(): Void {
+		final target: String = "class C {\n\tfunction f():Int {\n\t\tvar x = 1;\n\t\tjs.Syntax.code('{0} = 7', x);\n\t\treturn x;\n\t}\n}";
+		assertRefused('is reassigned', target, 3, 3);
+		final read: String =
+			"class C {\n\tfunction f(a:Int):Int {\n\t\tvar x = a + 1;\n\t\tjs.Syntax.code('{0} = 7', a);\n\t\treturn x;\n\t}\n}";
+		assertRefused('depends on reassigned variable', read, 3, 3);
+	}
+
+	/** Another function's variable of the same name is reassigned, not the inlined one. */
+	public function testInlinesPastAReassignmentOfAnotherVariableOfTheName(): Void {
+		final other: String = '\n\n\tfunction g(x:Int):Void {\n\t\tx = 2;\n\t}\n}';
+		assertInline(
+			'class C {\n\tfunction f():Int {\n\t\tvar x = 1;\n\t\treturn x;\n\t}$other', 3, 3,
+			'class C {\n\tfunction f():Int {\n\t\treturn 1;\n\t}$other'
+		);
+	}
+
 	private function assertInline(source: String, line: Int, col: Int, expected: String): Void {
 		final result: InlineResult = inlineOf(source, line, col);
 		switch result {

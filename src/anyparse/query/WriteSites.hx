@@ -5,10 +5,10 @@ import anyparse.runtime.Span;
 
 using Lambda;
 
-/** One write: its node, where it takes effect, and the key of what it writes. */
+/** One write: its node, where it takes effect, the key of what it writes, and whether later code may repeat it. */
 typedef WriteSite = {
 
-	/** The `RefShape.writeParentKinds` node. */
+	/** The `RefShape.writeParentKinds` node, or the call that hands the storage to unseen code (`UnseenCode`), one site per argument. */
 	final node: QueryNode;
 
 	/** Where the write takes effect: the END of its node, since the right-hand side is read before the target is written. */
@@ -17,12 +17,17 @@ typedef WriteSite = {
 	/** `WriteSites.targetPath` of its target — null when no path can name it, which a consumer reads as writing every operand. */
 	final path: Null<String>;
 
+	/** Whether the write keeps the ADDRESS of its target (`UnseenCode.keepsAddress`), so code running after it may write it again. */
+	final kept: Bool;
+
 };
 
 /**
  * Every WRITE in a tree — each `RefShape.writeParentKinds` node: an assignment in every operator spelling, an
- * increment, a decrement — with the storage it writes named the way `Refs` binds a name, so it is the one answer
+ * increment, a decrement; and each argument a call hands to code the engine cannot read (`UnseenCode`), which may
+ * write it — with the storage it writes named the way `Refs` binds a name, so it is the one answer
  * to "can this write change the value that expression reads", asked by comparing two PATHS (`mayOverlap`).
+ * `targets` is the same answer for one node, for a scan that walks the tree itself; `writesWithin` for a whole subtree.
  *
  * A path is a root key and the steps below it, joined by `.`: `<name>@<binding>` for the root identifier, binding
  * being `Refs.bindingAt`'s answer for it — the offset of the declaration it binds, a member declared in the file
@@ -51,6 +56,14 @@ typedef WriteSite = {
 	 */
 	public static inline function accessPath(node: QueryNode, tree: QueryNode, shape: RefShape): Null<String> {
 		return pathOf(node, tree, shape, null);
+	}
+
+	/**
+	 * The storage `node` itself writes, none for a node that writes nothing: the first child of a
+	 * `RefShape.writeParentKinds` node, or what a call hands to unseen code (`UnseenCode.handed`), which is READ there too.
+	 */
+	public static function targets(node: QueryNode, shape: RefShape): Array<QueryNode> {
+		return shape.writeParentKinds.contains(node.kind) && node.children.length > 0 ? [node.children[0]] : UnseenCode.handed(node, shape);
 	}
 
 	/** Every write in `tree`, in pre-order. */
@@ -98,14 +111,14 @@ typedef WriteSite = {
 		return true;
 	}
 
+	/** Whether `node` or anything under it writes storage: some node there has `targets`. */
+	public static function writesWithin(node: QueryNode, shape: RefShape): Bool {
+		return targets(node, shape).length > 0 || node.children.exists(c -> writesWithin(c, shape));
+	}
+
 	/** Whether `node` is a root a path can start at: an identifier, the self reference alone included, or a braceless `$name`. */
 	private static inline function isRoot(node: QueryNode, shape: RefShape): Bool {
 		return node.kind == shape.identKind || node.kind == shape.stringInterpIdentKind;
-	}
-
-	/** Whether `node` is a cast in either spelling — the same object under another type. */
-	private static inline function isCast(node: QueryNode, shape: RefShape): Bool {
-		return node.kind == shape.uncheckedCastKind || (shape.typedCastKinds ?? []).contains(node.kind);
 	}
 
 	private static inline function joined(step: String, below: Null<String>): String {
@@ -126,8 +139,15 @@ typedef WriteSite = {
 	 */
 	private static function collect(node: QueryNode, tree: QueryNode, shape: RefShape, emitted: Bool, out: Array<WriteSite>): Void {
 		final span: Null<Span> = node.span;
-		if (!emitted && span != null && node.children.length > 0 && shape.writeParentKinds.contains(node.kind))
-			out.push({ node: node, effect: span.to, path: accessPath(node.children[0], tree, shape) });
+		if (!emitted && span != null) {
+			final effect: Int = span.to;
+			for (target in targets(node, shape)) out.push({
+				node: node,
+				effect: effect,
+				path: accessPath(target, tree, shape),
+				kept: UnseenCode.keepsAddress(node, shape)
+			});
+		}
 		final childEmitted: Bool = (shape.opaqueKinds ?? []).contains(node.kind)
 			|| (emitted && !(shape.interpolationKinds ?? []).contains(node.kind));
 		for (c in node.children) collect(c, tree, shape, childEmitted, out);
@@ -166,7 +186,7 @@ typedef WriteSite = {
 		}
 		if (!isChainHead(node, shape) || node.children.length == 0) return null;
 		// Parentheses and a cast are the value they hold — the operand is the last child (`TypedCastExpr` leads with its type).
-		if (node.kind == shape.parenKind || isCast(node, shape)) return pathOf(node.children[node.children.length - 1], tree, shape, below);
+		if (UnseenCode.isTransparent(node, shape)) return pathOf(node.children[node.children.length - 1], tree, shape, below);
 		final inner: QueryNode = node.children[0];
 		final memberName: Null<String> = node.name;
 		return if (node.kind == shape.indexAccessKind)
@@ -182,8 +202,8 @@ typedef WriteSite = {
 	/** Whether `node` can head an access chain: a root, a member or index access, parentheses. */
 	private static function isChainHead(node: QueryNode, shape: RefShape): Bool {
 		return isRoot(node, shape)
-			|| node.kind == shape.indexAccessKind || node.kind == shape.parenKind
-			|| isCast(node, shape)
+			|| node.kind == shape.indexAccessKind
+			|| UnseenCode.isTransparent(node, shape)
 			|| ShapeVocab.memberAccessKinds(shape).contains(node.kind);
 	}
 

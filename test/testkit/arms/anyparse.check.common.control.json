@@ -1675,7 +1675,7 @@
 			"name": "M-APAT-WRITE-IN-REST",
 			"type": "anyparse.check.common.control.PreferArrayPattern",
 			"method": "siteAt",
-			"find": "MemberKinds.subtreeContainsAnyKind(operand, s.writeKinds)",
+			"find": "WriteSites.writesWithin(operand, s.shape)",
 			"replace": "false",
 			"note": "a rest that writes is folded, though the element it writes is bound once"
 		},
@@ -1859,6 +1859,30 @@
 			"find": "conds[merge.from], conds[merge.from + 1]",
 			"replace": "conds[0], conds[1]",
 			"note": "the lost-narrowing question is asked of the first two conditions of the run, not of the two the merge joins"
+		},
+		{
+			"name": "M-UNSEEN-SWITCH-EXPRESSION",
+			"type": "anyparse.check.common.control.PreferSwitchExpressionAssignment",
+			"method": "writeSpans",
+			"find": "if (h.writes)",
+			"replace": "if (h.writes && !h.handedOver)",
+			"note": "a declaration target code writes later is joined with its switch as if nothing did"
+		},
+		{
+			"name": "M-UNSEEN-RETURN-TERNARY",
+			"type": "anyparse.check.common.control.ReturnReassignTernary",
+			"method": "bindingIsSafeLocal",
+			"find": "if (!h.writes) continue;",
+			"replace": "if (!h.writes || h.handedOver) continue;",
+			"note": "a reassignment whose right side hands the local over is folded into the return"
+		},
+		{
+			"name": "M-UNSEEN-ARRAY-PATTERN",
+			"type": "anyparse.check.common.control.PreferArrayPattern",
+			"method": "siteAt",
+			"find": "WriteSites.writesWithin(operand, s.shape)",
+			"replace": "MemberKinds.subtreeContainsAnyKind(operand, s.shape.writeParentKinds)",
+			"note": "an element handed to target code in the rest is folded into a name bound before the write"
 		}
 	]
 }

@@ -134,10 +134,11 @@ typedef HoistRun = {
  *   VALUE elsewhere (an argument, a receiver, a right-hand side) still groups normally — and
  *   the callee's own RECEIVER is still a candidate, so a genuinely repeated value inside a
  *   repeated call surfaces in its own right (`a.b.c` out of `a.b.c.d(…)`).
- * - **Write target.** The target of an assignment, compound assignment or increment (`a.b.c` in `a.b.c = v`,
- *   `RefShape.writeParentKinds`' first child) is descended into but never counted either: it is the storage the
- *   write replaces, not a value a `final` could hold — and it would join the reads before its own write as one
- *   more "occurrence" of a value it is about to change. Its receiver (`a.b`) is still a read.
+ * - **Write target.** The target of an assignment, compound assignment or increment (`a.b.c` in `a.b.c = v`), and
+ *   storage handed to target code or to a call that takes its address (`WriteSites.targets`), is descended into but
+ *   never counted either: it is the storage the write replaces, not a value a `final` could hold — and it would join
+ *   the reads before its own write as one more "occurrence" of a value it is about to change. Its receiver (`a.b`)
+ *   is still a read.
  * - **Subsumed sub-expressions.** A repeated sub-expression whose every occurrence
  *   nests inside an occurrence of an equally- or more-frequent larger repeated
  *   expression is dropped, so a chain reports at its maximal form (`a.b.c()` once,
@@ -363,10 +364,11 @@ typedef HoistRun = {
 				path: path.copy()
 			});
 		}
+		final written: Array<QueryNode> = WriteSites.targets(node, ctx.shape);
 		final condKey: Null<String> = span != null && ctx.exclusiveConditionalKinds.contains(node.kind) ? '${span.from}:${span.to}' : null;
 		for (i in 0...node.children.length) {
 			final child: QueryNode = node.children[i];
-			final childUncounted: Bool = i == 0 && (node.kind == ctx.callKind || ctx.shape.writeParentKinds.contains(node.kind));
+			final childUncounted: Bool = (i == 0 && node.kind == ctx.callKind) || written.contains(child);
 			if (condKey != null && i >= 1) {
 				final k: String = condKey;
 				path.push({ key: k, idx: i });

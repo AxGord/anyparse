@@ -6,6 +6,7 @@ import anyparse.query.NodeShape;
 import anyparse.query.ParseGate;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SymbolIndex;
+import anyparse.query.UnseenCode;
 
 /**
  * Where a map binding was declared: its owning type when it is a member of one, and whether
@@ -17,6 +18,7 @@ typedef Decl = { final owner: Null<String>; final exported: Bool; }
  * The grammar seams the no-null-value census reads.
  */
 typedef ValueSeams = {
+	final shape: RefShape;
 	final identKind: String;
 	final fieldAccessKind: String;
 	final callKind: String;
@@ -157,6 +159,7 @@ enum MapClaim {
 			nonNullLiteralKinds.push(k);
 		nonNullLiteralKinds.push(arrayLiteralKind);
 		return {
+			shape: shape,
 			identKind: shape.identKind,
 			fieldAccessKind: fieldAccessKind,
 			callKind: callKind,
@@ -324,7 +327,7 @@ enum MapClaim {
 		final g: QueryNode = grand;
 		return g.kind == seams.assignKind && grandSlot == 0
 			? NodeShape.hasAssignShape(g) && provenValue(g.children[1], seams, claim)
-			: !seams.writeParentKinds.contains(g.kind);
+			: !seams.writeParentKinds.contains(g.kind) && !UnseenCode.handed(g, seams.shape).contains(g.children[grandSlot]);
 	}
 
 	/**

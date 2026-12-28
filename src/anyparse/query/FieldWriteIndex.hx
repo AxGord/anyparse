@@ -5,6 +5,7 @@ import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.SymbolIndex.TypeDeclInfo;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
+import anyparse.query.WriteSites;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
@@ -438,7 +439,7 @@ typedef ScanCtx = {
 				patternNames: null,
 				thirdParty: thirdParty.exists(entry.file)
 			};
-			scan(tree, null, false, ctx);
+			scan(tree, null, false, false, ctx);
 		}
 		return new FieldWriteIndex(
 			writes, unresolved, symbols, shape.classDeclKinds ?? [], builtinNames, unwrapNames, rejectNames, typeParams, thirdParty
@@ -458,12 +459,14 @@ typedef ScanCtx = {
 
 	/**
 	 * Walk `node`, threading the enclosing type context and collecting each type
-	 * header's type-parameter names; on a write-parent node, classify its target. A
+	 * header's type-parameter names; on a node that writes, classify each of its `WriteSites.targets`. A
 	 * macro-reification or `untyped` subtree is descended with `inOpaque` set,
-	 * marking every write target there unresolved with an unknown RHS.
+	 * marking every write target there unresolved with an unknown RHS — except what a call under `untyped` hands to target
+	 * code: the language's own spelling of that call is `untyped __cpp__(…)`, and its arguments are ordinary typed names.
 	 */
-	private static function scan(node: QueryNode, typeCtx: Null<WriteTypeCtx>, inOpaque: Bool, c: ScanCtx): Void {
-		final opaque: Bool = inOpaque || c.opaque.contains(node.kind) || c.untypedKinds.contains(node.kind);
+	private static function scan(node: QueryNode, typeCtx: Null<WriteTypeCtx>, inOpaque: Bool, inMacro: Bool, c: ScanCtx): Void {
+		final emitted: Bool = inMacro || c.opaque.contains(node.kind);
+		final opaque: Bool = inOpaque || emitted || c.untypedKinds.contains(node.kind);
 		var ctx: Null<WriteTypeCtx> = typeCtx;
 		if (c.containerKinds.contains(node.kind)) {
 			final nm: Null<String> = node.name;
@@ -473,13 +476,14 @@ typedef ScanCtx = {
 				if (sp != null) mergeTypeParams(c.typeParams, nm, c.headerTypeParams[sp.from] ?? []);
 			}
 		}
-		if (c.writeKinds.contains(node.kind)) classify(node, ctx, opaque, c);
+		final written: Bool = c.writeKinds.contains(node.kind);
+		for (target in WriteSites.targets(node, c.shape)) classify(node, target, ctx, written ? opaque : emitted, c);
 		if (c.metaKinds.contains(node.kind)) markGeneratedWrites(node, false, c);
-		for (child in node.children) scan(child, ctx, opaque, c);
+		for (child in node.children) scan(child, ctx, opaque, emitted, c);
 	}
 
 	/**
-	 * Record the write of `write`'s child-0 target: a `recv.field` field-access
+	 * Record the write of `target`, a storage `write` writes: a `recv.field` field-access
 	 * resolves the receiver's static type through `resolveReceiverTypeSource`
 	 * (identifier, `this`, chain, index-access, or static root), and a bare
 	 * identifier is a field write when its binding is one of the enclosing type's
@@ -488,9 +492,7 @@ typedef ScanCtx = {
 	 * Every unresolvable receiver marks the field name unresolved, carrying the RHS
 	 * literal type of a plain `=` write (`rhsTypeOf`).
 	 */
-	private static function classify(write: QueryNode, typeCtx: Null<WriteTypeCtx>, inOpaque: Bool, c: ScanCtx): Void {
-		if (write.children.length == 0) return;
-		final target: QueryNode = write.children[0];
+	private static function classify(write: QueryNode, target: QueryNode, typeCtx: Null<WriteTypeCtx>, inOpaque: Bool, c: ScanCtx): Void {
 		final tspan: Null<Span> = target.span;
 		if (tspan == null) return;
 		final span: Span = tspan;

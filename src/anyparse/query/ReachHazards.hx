@@ -276,7 +276,8 @@ typedef ReachHazard = {
 	 * method the built-in array type changes itself with (`ExecutionShape.mutatingArrayMethods`).
 	 */
 	private function changesAnArray(node: QueryNode): Bool {
-		if (_shape.writeParentKinds.contains(node.kind) && node.children.length > 0) return node.children[0].kind == _shape.indexAccessKind;
+		final written: Array<QueryNode> = WriteSites.targets(node, _shape);
+		if (written.length > 0) return written.exists(target -> target.kind == _shape.indexAccessKind);
 		if (node.kind != _shape.callKind || node.children.length == 0) return false;
 		final callee: QueryNode = node.children[0];
 		return isAccess(callee.kind) && (_shape.execution?.mutatingArrayMethods ?? []).contains(callee.name ?? '');

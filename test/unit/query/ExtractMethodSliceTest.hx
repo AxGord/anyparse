@@ -317,6 +317,57 @@ class ExtractMethodSliceTest extends Test {
 		assertMemberRefused(taken, 3, 3, 3, 3, 'g', '"g" already names a member');
 	}
 
+	/**
+	 * What the target code after the run may assign is bound by `var`; an outer local handed over inside the run, or copied
+	 * into a member the function hands over, is written there and refused.
+	 */
+	@:pin('control')
+	@:killer('M-EXTRACT-HANDED-AFTER', 'M-EXTRACT-HANDED-OUTER', 'M-EXTRACT-HANDED-MEMBER')
+	public function testALocalHandedToUnseenCodeIsWritten(): Void {
+		final after: String = 'class C {\n\tfunction f():Int {\n\t\tvar a = 1;\n\t\tvar b = a + 2;\n\t\ttrace(b);\n'
+			+ "\t\tjs.Syntax.code('{0} = 7', b);\n\t\treturn b;\n\t}\n}\n";
+		final expected: String = 'class C {\n\tfunction f():Int {\n\t\tvar a = 1;\n\t\tfunction helper() {\n\t\t\tvar b = a + 2;\n'
+			+ '\t\t\ttrace(b);\n\t\t\treturn b;\n\t\t}\n\t\tvar b = helper();\n\t\tjs.Syntax.code(\'{0} = 7\', b);\n'
+			+ '\t\treturn b;\n\t}\n}\n';
+		assertExtract(after, 4, 3, 5, 3, 'helper', true, expected);
+		final outer: String =
+			"class C {\n\tfunction f():Int {\n\t\tvar sum = 0;\n\t\tjs.Syntax.code('{0} = 7', sum);\n\t\treturn sum;\n\t}\n}\n";
+		assertRefused('is modified inside the range', outer, 4, 3, 4, 3, 'helper', true);
+		final member: String = 'class C {\n\tfunction f():Void {\n\t\tvar count:Int = 0;\n\t\tcpp.Pointer.addressOf(count);\n'
+			+ '\t\ttick();\n\t\ttrace(count);\n\t}\n}\n';
+		assertMemberRefused(member, 5, 3, 6, 3, 'run', 'local "count" is assigned in this function');
+	}
+
+	/** The extracted value is a `final` unless its own local is written after the run, from the first character behind it on. */
+	public function testOnlyAWriteOfTheReturnedLocalAfterTheRunMakesItAVar(): Void {
+		final head: String = 'class C {\n\tfunction f():Int {\n\t\tvar a = 1;\n';
+		final run: String = '\t\tvar b = a + 2;\n\t\ttrace(b);';
+		final helper: String = '\t\tfunction helper() {\n\t\t\tvar b = a + 2;\n\t\t\ttrace(b);\n\t\t\treturn b;\n\t\t}\n';
+		final other: String = '\n\t\treturn b;\n\t}\n\n\tfunction g(b:Int):Void {\n\t\tb = 3;\n\t}\n}\n';
+		assertExtract('$head$run$other', 4, 3, 5, 3, 'helper', false, '$head$helper\t\tfinal b = helper();$other');
+		final tail: String = 'b = 7;\n\t\treturn b;\n\t}\n}\n';
+		assertExtract('$head$run$tail', 4, 3, 5, 3, 'helper', true, '$head$helper\t\tvar b = helper();\n\t\t$tail');
+	}
+
+	/** An outer local the run only reads is extracted past, whatever writes it before the run or behind its last character. */
+	public function testAnOuterLocalWrittenOutsideTheRunExtracts(): Void {
+		final head: String = 'class C {\n\tfunction f():Int {\n\t\tvar sum = 0;\n\t\tsum = 1;\n';
+		final helper: String = '\t\tfunction helper() {\n\t\t\ttrace(sum);\n\t\t}\n\t\thelper();\n';
+		final tail: String = 'sum = 2;\n\t\treturn sum;\n\t}\n}\n';
+		assertExtract('$head\t\ttrace(sum);\n\t\t$tail', 5, 3, 5, 3, 'helper', false, '$head$helper\t\t$tail');
+		assertExtract('$head\t\ttrace(sum);$tail', 5, 3, 5, 3, 'helper', true, '$head$helper\t\t$tail');
+	}
+
+	/** A parameter carries the local's value although another function assigns a variable of the name. */
+	public function testMemberExtractPassesALocalAnotherFunctionAssignsTheNameOf(): Void {
+		final head: String = 'class C {\n\tfunction f():Void {\n\t\tvar count:Int = 0;\n';
+		final other: String = '\n\tfunction g(count:Int):Void {\n\t\tcount = 2;\n\t}\n}\n';
+		assertMember(
+			'$head\t\ttick();\n\t\ttrace(count);\n\t}\n$other', 4, 3, 5, 3, 'run',
+			'$head\t\trun(count);\n\t}\n\n\tprivate function run(count:Int):Void {\n\t\ttick();\n\t\ttrace(count);\n\t}\n$other'
+		);
+	}
+
 	private function assertExtract(
 		source: String, startLine: Int, startCol: Int, endLine: Int, endCol: Int, name: String, reformat: Bool, expected: String
 	): Void {

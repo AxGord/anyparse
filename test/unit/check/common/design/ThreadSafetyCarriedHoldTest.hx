@@ -113,7 +113,7 @@ class ThreadSafetyCarriedHoldTest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-TS-PATH-INTERFACE')
-	@:killer('M-TS-PATH-REFLECT')
+	@:killer('M-TS-PATH-REFLECT', 'M-TS-PATH-HANDED')
 	public function testAnImplementersOrAReflectiveWriteNamesNoObject(): Void {
 		#if (sys || nodejs)
 		inline function graded(fsDecl: String, fsType: String, swap: String): Array<String> {
@@ -131,6 +131,7 @@ class ThreadSafetyCarriedHoldTest extends Test {
 			'an implementer'
 		);
 		Assert.same(['warning'], graded(plain, 'Fs', 'Reflect.setField(f, "db", b);'), 'a reflective write');
+		Assert.same(['warning'], graded(plain, 'Fs', "js.Syntax.code('{0} = {1}', f.db, b);"), 'target code');
 		#else
 		Assert.pass('non-sys target');
 		#end

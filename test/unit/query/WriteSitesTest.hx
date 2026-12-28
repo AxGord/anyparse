@@ -68,6 +68,18 @@ class WriteSitesTest extends Test {
 		Assert.equals(-1, WriteSites.rootBinding('x@*.y'));
 	}
 
+	/** What a call hands to unseen code is a site per argument, at the path of its storage; one under a kept address says so. */
+	@:pin('control')
+	@:killer('M-WRITE-SITES-HANDED', 'M-WRITE-SITES-KEPT', 'M-UNSEEN-SPLICE-NOT-SEEN', 'M-UNSEEN-ADDRESS-NOT-SEEN')
+	public function testAHandedArgumentIsASiteOfItsRoot(): Void {
+		final source: String = "class C { var x:Int; function m(a:A, arr:Array<A>, k:Int) { js.Syntax.code('{0}{1}{2}', a.b, k + 1, (k)); "
+			+ "untyped __cpp__('{0}', arr[k]); cpp.Pointer.addressOf(this.x); cpp.Pointer.addressOf(k); } }";
+		Assert.same(['a@N.b', 'k@N', 'arr@N.[]', 'x@*', 'k@N'], writtenPaths(source));
+		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+		final kept: Array<Bool> = WriteSites.of(plugin.parseFile(source), plugin.refShape()).map(site -> site.kept);
+		Assert.same([false, false, false, true, true], kept);
+	}
+
 	private static function writtenPaths(source: String): Array<String> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		return WriteSites.of(plugin.parseFile(source), plugin.refShape()).map(site -> site.path == null ? 'null' : masked(site.path));

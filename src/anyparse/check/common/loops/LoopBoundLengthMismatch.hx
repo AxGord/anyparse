@@ -12,6 +12,7 @@ import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
+import anyparse.query.WriteSites;
 import anyparse.util.Strings;
 
 /** The `RefShape` kinds and names this check reads, bundled once by `seamsOf`. */
@@ -505,9 +506,12 @@ private typedef Constant = { var value: QueryNode; var source: String; var owner
 		return s.readMethods.contains(parent.name ?? '') || grand == src.push;
 	}
 
-	/** Whether `node` is the l-value of an assignment / increment — the first child of a `writeParentKinds` parent. */
+	/**
+	 * Whether `node` is storage `parent` writes: the l-value of an assignment or increment, or storage
+	 * handed to unseen code (`WriteSites.targets`).
+	 */
 	private static function isWriteTarget(node: QueryNode, parent: Null<QueryNode>, s: Seams): Bool {
-		return parent != null && s.core.writeParentKinds.contains(parent.kind) && parent.children.length >= 1 && parent.children[0] == node;
+		return parent != null && WriteSites.targets(parent, s.core.shape).contains(node);
 	}
 
 	/**

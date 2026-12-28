@@ -758,6 +758,62 @@
 			"find": "IndexScope.projectScopeIndex(plugin, index)",
 			"replace": "index",
 			"note": "the fix collapses a chain whose subject the project knows to run code"
+		},
+		{
+			"name": "M-UNSEEN-PREFER-FINAL",
+			"type": "anyparse.check.common.expressions.PreferFinal",
+			"method": "writeSpans",
+			"find": "if (h.writes)",
+			"replace": "if (h.writes && !h.handedOver)",
+			"note": "a local handed to target code is reported as never reassigned and made final although the code may assign it"
+		},
+		{
+			"name": "M-UNSEEN-PREFER-BIND",
+			"type": "anyparse.check.common.expressions.PreferBind",
+			"method": "unchangingBinding",
+			"find": "hit.writes &&",
+			"replace": "hit.writes && !hit.handedOver &&",
+			"note": "a bind captures the value of a local target code writes later"
+		},
+		{
+			"name": "M-UNSEEN-LAMBDA-WRAPPER",
+			"type": "anyparse.check.common.expressions.RedundantLambdaWrapper",
+			"method": "written",
+			"find": "h.writes",
+			"replace": "h.writes && !h.handedOver",
+			"note": "a wrapper over a function target code replaces is taken off"
+		},
+		{
+			"name": "M-UNSEEN-JOIN-READ",
+			"type": "anyparse.check.common.expressions.JoinSingleUseLocal",
+			"method": "soleReadHit",
+			"find": "h.writes ?",
+			"replace": "h.kind == RefKind.Write ?",
+			"note": "a copy target code writes is replaced by its source, which the code then writes"
+		},
+		{
+			"name": "M-UNSEEN-JOIN-SOURCE",
+			"type": "anyparse.check.common.expressions.JoinSingleUseLocal",
+			"method": "sourceWritten",
+			"find": "h.writes &&",
+			"replace": "h.writes && !h.handedOver &&",
+			"note": "a copy taken before target code writes its source is read after it"
+		},
+		{
+			"name": "M-UNSEEN-LOCAL-FUNCTION",
+			"type": "anyparse.check.common.expressions.PreferLocalFunction",
+			"method": "scanRefs",
+			"find": "parent != null && WriteSites",
+			"replace": "parent != null && s.shape.writeParentKinds.contains(parent.kind) && WriteSites",
+			"note": "a function value target code replaces becomes a declaration"
+		},
+		{
+			"name": "M-UNSEEN-OVERRIDE-CHAIN",
+			"type": "anyparse.check.common.expressions.JoinOverrideChain",
+			"method": "build",
+			"find": "if (h.writes)",
+			"replace": "if (h.writes && !h.handedOver)",
+			"note": "the joined declaration is a final the target code after it assigns"
 		}
 	]
 }

@@ -4,9 +4,13 @@ import anyparse.check.scan.ConstantFieldScan;
 import anyparse.check.scan.ReflectionScan.ScopeFile;
 import anyparse.query.MemberKinds;
 import anyparse.query.ParseGate;
+import anyparse.query.UnseenCode;
+
+using anyparse.util.Groups;
 
 /** The grammar seams `ConstantDemandScan.walk` reads, resolved once per run. */
 private typedef DemandSeams = {
+	final shape: RefShape;
 	final constants: ConstantFieldSeams;
 	final paramKinds: Array<String>;
 	final moduleValueKinds: Array<String>;
@@ -14,13 +18,22 @@ private typedef DemandSeams = {
 	final staticInitFunctionNames: Array<String>;
 	final constructorName: Null<String>;
 	final callKind: Null<String>;
-	final targetCodeCallNames: Array<String>;
+	final targetCodeNames: Array<String>;
 	final fieldAccessKind: Null<String>;
 	final bareNameKinds: Array<String>;
 };
 
 /** What `ConstantDemandScan.walk` collects over the run's scope. */
-private typedef DemandOut = { final spelled: Map<String, Array<DemandSpelling>>; final typeMembers: Map<String, Array<String>>; };
+private typedef DemandOut = {
+
+	final spelled: Map<String, Array<DemandSpelling>>;
+
+	/** Simple name -> every spelling of it as storage handed to code the engine cannot read (`UnseenCode`). */
+	final handed: Map<String, Array<DemandSpelling>>;
+
+	final typeMembers: Map<String, Array<String>>;
+
+};
 
 /** What qualifies one spelling of a name in a demanding position. */
 private enum DemandSpelling {
@@ -44,7 +57,7 @@ private enum DemandSpelling {
  *
  * Compile-time positions (the compiler refuses a non-inline read): a parameter default (a bare name or a qualified
  * one, in a member, lambda, constructor or another file), a `static inline` initializer, a field value of an abstract
- * (`implicitStaticFieldHostKinds`), the first argument of a `targetCodeCallNames` call.
+ * (`implicitStaticFieldHostKinds`), the first argument of a `targetCodeCalls` call.
  *
  * Init-order positions (a non-inline read compiles and sees an unset field on js, neko, interp and, by the order of the
  * classes' boot, hxcpp): any other static or module-level initializer, an instance field's initializer and a
@@ -63,18 +76,19 @@ private enum DemandSpelling {
 	/** Simple name -> every spelling of it in a demanding position, with what qualifies it. */
 	private final _spelled: Map<String, Array<DemandSpelling>>;
 
+	/** Simple name -> every spelling of it as storage handed to code the engine cannot read. */
+	private final _handed: Map<String, Array<DemandSpelling>>;
+
 	/** Simple type name -> the member names its declarations in the scope declare. */
 	private final _typeMembers: Map<String, Array<String>>;
 
 	private final _callKinds: Array<String>;
 	private final _staticInitFunctionNames: Array<String>;
 
-	private function new(
-		spelled: Map<String, Array<DemandSpelling>>, typeMembers: Map<String, Array<String>>, callKinds: Array<String>,
-		staticInitFunctionNames: Array<String>
-	) {
-		_spelled = spelled;
-		_typeMembers = typeMembers;
+	private function new(out: DemandOut, callKinds: Array<String>, staticInitFunctionNames: Array<String>) {
+		_spelled = out.spelled;
+		_handed = out.handed;
+		_typeMembers = out.typeMembers;
 		_callKinds = callKinds;
 		_staticInitFunctionNames = staticInitFunctionNames;
 	}
@@ -90,7 +104,24 @@ private enum DemandSpelling {
 	 * other spelling (an unknown qualifier, a value receiver, a module-level read) holds every constant of the name.
 	 */
 	public function holds(name: String, typeName: Null<String>): Bool {
-		final spellings: Null<Array<DemandSpelling>> = _spelled[name];
+		return names(_spelled[name], name, typeName);
+	}
+
+	/**
+	 * Whether code the engine cannot read may take the constant `name` of the type `typeName` as storage: a value inlined
+	 * there is a literal, which has no address and cannot be assigned. Reads its spellings as `holds` does.
+	 */
+	public function needsStorage(name: String, typeName: Null<String>): Bool {
+		return names(_handed[name], name, typeName);
+	}
+
+	/** Whether `member` is a static-init function holding a call or an allocation: it runs before every initializer. */
+	public function staticInitRunsCode(member: QueryNode): Bool {
+		return _staticInitFunctionNames.contains(member.name ?? '') && runsCode(member);
+	}
+
+	/** Whether one of `spellings` may name the constant `name` of the type `typeName`. */
+	private function names(spellings: Null<Array<DemandSpelling>>, name: String, typeName: Null<String>): Bool {
 		if (spellings == null) return false;
 		for (spelling in spellings) {
 			final held: Bool = switch spelling {
@@ -105,17 +136,13 @@ private enum DemandSpelling {
 		return false;
 	}
 
-	/** Whether `member` is a static-init function holding a call or an allocation: it runs before every initializer. */
-	public function staticInitRunsCode(member: QueryNode): Bool {
-		return _staticInitFunctionNames.contains(member.name ?? '') && runsCode(member);
-	}
-
 	/** Every spelling the demanding positions of the run's whole scope (`scopeFiles`, not only the linted files) hold. */
 	public static function of(files: Array<ScopeFile>, plugin: GrammarPlugin, constants: ConstantFieldSeams): ConstantDemandScan {
 		final shape: RefShape = plugin.refShape();
 		final functionKinds: Array<String> = shape.functionKinds ?? [];
 		final staticInitFunctionNames: Array<String> = shape.execution?.staticInitFunctionNames ?? [];
 		final seams: DemandSeams = {
+			shape: shape,
 			constants: constants,
 
 			paramKinds: shape.paramKinds ?? [],
@@ -124,20 +151,18 @@ private enum DemandSpelling {
 			staticInitFunctionNames: staticInitFunctionNames,
 			constructorName: shape.constructorName,
 			callKind: shape.callKind,
-			targetCodeCallNames: shape.execution?.targetCodeCallNames ?? [],
+			targetCodeNames: (shape.execution?.targetCodeCalls ?? []).map(c -> c.member),
 			fieldAccessKind: shape.fieldAccessKind,
 			bareNameKinds: [ for (k in [shape.identKind, shape.stringInterpIdentKind]) if (k != null) k ]
 		};
-		final out: DemandOut = { spelled: [], typeMembers: [] };
+		final out: DemandOut = { spelled: [], handed: [], typeMembers: [] };
 		for (entry in ReflectionScan.scopeFiles(files, plugin)) {
 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
 			if (tree != null) walk(tree, entry.source, seams, null, out);
 		}
 		final call: Null<String> = shape.callKind;
 		final alloc: Null<String> = shape.newExprKind;
-		return new ConstantDemandScan(
-			out.spelled, out.typeMembers, [ for (kind in [call, alloc]) if (kind != null) kind ], staticInitFunctionNames
-		);
+		return new ConstantDemandScan(out, [ for (kind in [call, alloc]) if (kind != null) kind ], staticInitFunctionNames);
 	}
 
 	/** Record the demanding positions under `node`, inside the type named `enclosing` (null at module level). */
@@ -163,6 +188,7 @@ private enum DemandSpelling {
 			} else if (isTargetCodeCall(child, seams)) {
 				demand(child.children[1], source, seams, enclosing, out);
 			}
+			for (storage in UnseenCode.handed(child, seams.shape)) spell(storage, seams, enclosing, out.handed);
 			walk(child, source, seams, inner, out);
 		}
 	}
@@ -180,7 +206,7 @@ private enum DemandSpelling {
 
 	/** Whether `node` is a call of a target-code name; the name alone answers, so an unrelated `x.code(a)` only over-keeps. */
 	private static function isTargetCodeCall(node: QueryNode, seams: DemandSeams): Bool {
-		return node.kind == seams.callKind && node.children.length > 1 && seams.targetCodeCallNames.contains(node.children[0].name ?? '');
+		return node.kind == seams.callKind && node.children.length > 1 && seams.targetCodeNames.contains(node.children[0].name ?? '');
 	}
 
 	/** Record the names `value` spells. A plain string literal is no read, whatever its content happens to be. */
@@ -196,13 +222,16 @@ private enum DemandSpelling {
 	 * their parts as nodes. A named node that is neither a bare name nor a field access holds every constant of its name.
 	 */
 	private static function spellNames(node: QueryNode, seams: DemandSeams, enclosing: Null<String>, out: DemandOut): Void {
-		final name: Null<String> = node.name;
-		if (name != null) {
-			final spellings: Array<DemandSpelling> = out.spelled[name] ?? [];
-			spellings.push(spellingOf(node, seams, enclosing));
-			out.spelled[name] = spellings;
-		}
+		spell(node, seams, enclosing, out.spelled);
 		for (child in node.children) spellNames(child, seams, enclosing, out);
+	}
+
+	/** Record the name of `node`, when it has one, with what qualifies it into `into`. */
+	private static function spell(
+		node: QueryNode, seams: DemandSeams, enclosing: Null<String>, into: Map<String, Array<DemandSpelling>>
+	): Void {
+		final name: Null<String> = node.name;
+		if (name != null) into.push(name, spellingOf(node, seams, enclosing));
 	}
 
 	/** What qualifies the named `node`: the receiver's last segment for a field access, the enclosing type for a bare name. */

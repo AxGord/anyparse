@@ -13,6 +13,7 @@ import anyparse.query.SourceText;
 import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeResolver;
+import anyparse.query.UnseenCode;
 
 using anyparse.util.Groups;
 
@@ -399,6 +400,7 @@ typedef Claims = { final bindings: Array<String>; final fields: Array<String>; }
 		var unknown: Bool = false;
 		function walk(node: QueryNode): Void {
 			for (c in node.children) walk(c);
+			unknown = unknown || handsOver(node, tree, name, from);
 			if (unknown || !writeKinds.contains(node.kind) || node.children.length == 0) return;
 			final target: QueryNode = BoolExprShape.unwrapParens(node.children[0], _shape.parenKind);
 			final at: Null<Span> = target.span;
@@ -521,6 +523,18 @@ typedef Claims = { final bindings: Array<String>; final fields: Array<String>; }
 		final out: Array<String> = literalsOf(_graph, _plugin);
 		_literals = out;
 		return out;
+	}
+
+	/**
+	 * Whether `node` hands the variable `name`, declared at `from` of
+	 * `tree`, to code the engine cannot read, which may store anything there.
+	 */
+	private function handsOver(node: QueryNode, tree: QueryNode, name: String, from: Int): Bool {
+		return UnseenCode.handed(node, _shape).exists(storage -> {
+			// only a reading of `name` at that very span resolves to a binding
+			final at: Null<Span> = storage.span;
+			at != null && TypeResolver.resolveBindingFrom(name, at, tree, _shape) == from;
+		});
 	}
 
 	/**

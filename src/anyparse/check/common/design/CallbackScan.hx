@@ -15,6 +15,7 @@ import anyparse.query.SpanTypeInfoProvider;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TreePath;
 import anyparse.query.TypeSyntax;
+import anyparse.query.WriteSites;
 import haxe.ds.Either;
 
 using anyparse.util.Groups;
@@ -30,7 +31,6 @@ typedef CallbackSeams = {
 	final ident: String;
 	final access: Null<String>;
 	final assign: Null<String>;
-	final writes: Array<String>;
 	final lambdas: Array<String>;
 	final nested: Array<String>;
 	final objectLiteral: Null<String>;
@@ -487,7 +487,6 @@ enum CallbackUse {
 			ident: shape.identKind,
 			access: shape.fieldAccessKind,
 			assign: shape.assignKind,
-			writes: shape.writeParentKinds,
 			lambdas: kindsOf(shape.lambdaKinds),
 			nested: ShapeVocab.nestedFunctionKinds(shape),
 			objectLiteral: shape.objectLiteralKind,
@@ -986,7 +985,7 @@ enum CallbackUse {
 				if (at.from < around.to && (at.from >= around.from || !member)) unclean++;
 				return;
 			}
-			final written: Bool = parent != null && seams.writes.contains(parent.kind) && parent.children[0] == node;
+			final written: Bool = parent != null && WriteSites.targets(parent, seams.shape).contains(node);
 			if (node.kind != seams.ident || written || at.from < callSpan.to)
 				unclean++
 			else

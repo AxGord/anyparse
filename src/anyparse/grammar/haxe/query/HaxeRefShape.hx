@@ -4,6 +4,7 @@ import anyparse.grammar.haxe.cond.HxCondExprReader;
 import anyparse.query.FactKinds;
 import anyparse.query.GrammarPlugin.EmptyAnswer;
 import anyparse.query.GrammarPlugin.IterationKey;
+import anyparse.query.GrammarPlugin.NamedCallee;
 import anyparse.query.GrammarPlugin.RefShape;
 
 /**
@@ -230,6 +231,17 @@ import anyparse.query.GrammarPlugin.RefShape;
 	/** The std array type, whose tables below are keyed by its name. */
 	private static final ARRAY_TYPE: String = 'Array';
 
+	/** `untyped __js__(…)` and its siblings, and the members of a target's own `Syntax` class. */
+	private static final TARGET_CODE_CALLS: Array<NamedCallee> = FactKinds.CODE_INTRINSICS.map(name ->
+		({ host: null, member: name }: NamedCallee)
+	)
+		.concat(FactKinds.SYNTAX_CODE_MEMBERS.map(name -> ({ host: 'Syntax', member: name }: NamedCallee)));
+
+	/** The std functions that hand out a pointer to the variable they are given: hxcpp's, C#'s and HashLink's. */
+	private static final ADDRESS_TAKING_CALLS: Array<NamedCallee> = [
+		for (host in ['Pointer', 'RawPointer', 'RawConstPointer', 'Native', 'Lib']) { host: host, member: 'addressOf' }
+	].concat([{ host: 'Ref', member: 'make' }]);
+
 	/** The table itself — see the type doc; every list carries the reason for its members beside it. */
 	public static function shape(): RefShape {
 		// Identifier references come exclusively through `HxExpr.IdentExpr(v)`
@@ -406,7 +418,8 @@ import anyparse.query.GrammarPlugin.RefShape;
 		table.execution = {
 			staticInitFunctionNames: ['__init__'],
 			compilerSuppliedParamTypes: ['haxe.PosInfos', 'PosInfos'],
-			targetCodeCallNames: FactKinds.SYNTAX_CODE_MEMBERS.concat(FactKinds.CODE_INTRINSICS),
+			targetCodeCalls: TARGET_CODE_CALLS,
+			addressTakingCalls: ADDRESS_TAKING_CALLS,
 			implicitConversionMetaName: '@:from',
 			implicitOutwardConversionMetaName: '@:to',
 			// what `thread-safety` counts as blocking with no configuration: each one waits on a file, a process, a socket, a

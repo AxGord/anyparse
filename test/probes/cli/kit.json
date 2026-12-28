@@ -7413,7 +7413,7 @@
 			"stdin": "{\"a\": [1, 2]}",
 			"expect": {
 				"exit": 2,
-				"out": "2d4ab9f3b02a58bb",
+				"out": "2f37b5b00dc2eb90",
 				"err": "267bf576f679eb6e",
 				"files": "e3b0c44298fc1c14"
 			}
@@ -10109,6 +10109,26 @@
 				"exit": 0,
 				"out": "a6fd0cdd713cd0ac",
 				"err": "4f903cb6155ae6b2",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "apq refs n RefsWrites.hx --writes",
+			"note": "a local handed to target code is listed as a write and printed as the read it stays",
+			"argv": [
+				"apq",
+				"refs",
+				"n",
+				"RefsWrites.hx",
+				"--writes"
+			],
+			"files": {
+				"RefsWrites.hx": "class RefsWrites {\n\tstatic function f():Int {\n\t\tvar n:Int = 0;\n\t\tjs.Syntax.code('{0} = 7', n);\n\t\treturn n;\n\t}\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "1c93169425a83994",
+				"err": "e3b0c44298fc1c14",
 				"files": "e3b0c44298fc1c14"
 			}
 		}

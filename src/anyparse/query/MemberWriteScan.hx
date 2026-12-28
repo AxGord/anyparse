@@ -4,6 +4,8 @@ import anyparse.query.GrammarPlugin;
 import anyparse.query.LexicalRegions;
 import anyparse.runtime.Span;
 
+using Lambda;
+
 /**
  * Conservative text scans for the cross-file questions a member-access rewrite has to answer:
  * "is this member NAME written here" (does a SUBTYPE write an inherited member, does an
@@ -239,11 +241,17 @@ import anyparse.runtime.Span;
 	): Bool {
 		// One lex per scan: every occurrence that starts a line asks for the regions.
 		final lexicalRegions: () -> Array<LexRegion> = LexicalRegions.lazyOf(source, plugin);
-		for (idx in TokenSpans.codeWordOffsets(source, from, to, name, plugin)) {
-			if (exclude != null && idx >= exclude.from && idx < exclude.to) continue;
-			if (precededByIncrDecr(source, idx, lexicalRegions) || followedByAssign(source, idx + name.length, lexicalRegions)) return true;
-		}
-		return false;
+		final offsets: Array<Int> = [
+			for (idx in TokenSpans.codeWordOffsets(source, from, to, name, plugin))
+				if (exclude == null || idx < exclude.from || idx >= exclude.to) idx
+		];
+		if (offsets.exists(
+			idx -> precededByIncrDecr(source, idx, lexicalRegions) || followedByAssign(source, idx + name.length, lexicalRegions)
+		))
+			return true;
+		// what a call hands to unseen code is no operator beside the name: only the tree tells it from a value passed on
+		final tree: Null<QueryNode> = offsets.length == 0 ? null : ParseGate.parseOrNull(plugin, source);
+		return tree != null && offsets.exists(idx -> UnseenCode.handsNameAt(tree, idx, name, plugin.refShape()));
 	}
 
 	/**

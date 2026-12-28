@@ -286,12 +286,21 @@ class ThreadSafetyConditionsTest extends Test {
 	/** A parameter the body writes holds what the write gave it, not the argument: the branch stays reachable. */
 	@:pin('control')
 	@:killer('M-TS-PARAM-WRITE-IGNORED')
+	@:killer('M-TS-PARAM-HANDED-IGNORED')
 	public function testAWrittenParameterIsNotTracked(): Void {
 		#if (sys || nodejs)
 		Assert.same(['main thread reaches blocking "Sys.sleep": A.main -> W.work -> Sys.sleep'], sleepFindings('', [
 			'class W { public static function work(sleep:Bool):Void { sleep = !sleep; if (sleep) Sys.sleep(1); } }',
 			'class A { public static function main():Void W.work(false); }'
 		]));
+		Assert.same(['main thread reaches blocking "Sys.sleep": A.main -> W.work -> Sys.sleep'], sleepFindings('', [
+			'class W { public static function work(sleep:Bool):Void { cpp.Pointer.addressOf(sleep); if (sleep) Sys.sleep(1); } }',
+			'class A { public static function main():Void W.work(false); }'
+		]), 'its address is taken');
+		for (other in ['o.sleep = true', 'var other:Bool = false; other = true']) Assert.same([], sleepFindings('', [
+			'class W { var sleep:Bool = false; public static function work(o:W, sleep:Bool):Void { $other; if (sleep) Sys.sleep(1); } }',
+			'class A { public static function main():Void W.work(null, false); }'
+		]), 'other storage written: $other');
 		#else
 		Assert.pass('non-sys target');
 		#end

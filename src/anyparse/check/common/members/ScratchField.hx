@@ -17,6 +17,7 @@ import anyparse.query.ParseGate;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
+import anyparse.query.UnseenCode;
 
 using anyparse.util.Groups;
 
@@ -121,6 +122,7 @@ using anyparse.util.Groups;
 
 /** The `RefShape` kinds and names `ScratchField` reads, bundled once by `seamsOf`. */
 private typedef Seams = {
+	var shape: RefShape;
 	var identKind: String;
 	var interpIdentKind: Null<String>;
 	var fieldAccessKind: String;
@@ -493,6 +495,9 @@ private enum NameUse {
 		var retained: Bool = false;
 		function visit(node: QueryNode, parent: Null<QueryNode>, grand: Null<QueryNode>, member: QueryNode, sheltered: Bool): Void {
 			final hidden: Bool = sheltered || s.shelterKinds.contains(node.kind);
+			// a kept address is good for as long as the object lives, which no local of one call is
+			if (UnseenCode.keepsAddress(node, s.shape) && UnseenCode.handed(node, s.shape).exists(storage -> storage.name == name))
+				ok = false;
 			switch useOf(node, name, s) {
 				case Foreign:
 					ok = false;
@@ -633,6 +638,7 @@ private enum NameUse {
 			return null;
 		final closureKinds: Array<String> = ShapeVocab.nestedFunctionKinds(shape);
 		return {
+			shape: shape,
 			identKind: shape.identKind,
 			interpIdentKind: shape.stringInterpIdentKind,
 			fieldAccessKind: fieldAccessKind,

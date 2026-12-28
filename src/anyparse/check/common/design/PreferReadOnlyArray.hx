@@ -22,15 +22,21 @@ import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
 import anyparse.query.TypeSyntax;
 import anyparse.query.TypingService.BareBinding;
+import anyparse.query.UnseenCode;
 
 using StringTools;
 using anyparse.util.Groups;
 
 /** What the grammar names that the rule reads, resolved once per run. */
 private typedef Seams = {
+
 	final arrayNames: Array<String>;
 	final readOnly: String;
 	final readOnlyNames: Array<String>;
+
+	/** What `UnseenCode.handed` reads: the storage a call hands to code that may change it. */
+	final shape: RefShape;
+
 	final mutators: Array<String>;
 	final classKinds: Array<String>;
 	final finalClassKind: Null<String>;
@@ -79,6 +85,7 @@ private typedef Seams = {
 	final accessorPrefixes: Array<String>;
 	final bindMethods: Array<String>;
 	final typeSyntax: TypeSyntaxReader;
+
 }
 
 /**
@@ -143,8 +150,8 @@ private typedef CallbackParam = {
 
 	/**
 	 * Record into `into` every name an array is changed through under `node`: the receiver of a mutating method, the target of
-	 * an index or field write, a cast or type-checked operand, a literal key of a reflective call, and a call whose result is
-	 * one of those.
+	 * an index or field write, the owner of an element or field handed to unseen code (`UnseenCode.handed`), a cast or
+	 * type-checked operand, a literal key of a reflective call, and a call whose result is one of those.
 	 * A `return` under `node` hands its value to `result`, unless a function under `node` encloses it.
 	 */
 	public static function collectMutations(node: QueryNode, source: String, seams: Seams, into: Mutations, ?result: String): Void {
@@ -164,6 +171,10 @@ private typedef CallbackParam = {
 				markReflected(node, source, seams, into);
 			}
 			collectFlows(node, source, seams, into, returns);
+		}
+		for (storage in UnseenCode.handed(node, seams.shape)) {
+			final receiver: Null<QueryNode> = storage.children[0];
+			if (receiver != null) mark(receiver, seams, into);
 		}
 		for (child in node.children) collectMutations(child, source, seams, into, returns);
 	}
@@ -1094,6 +1105,7 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 			externKind: shape.externModifierKind,
 			pinningMetaNames: MemberKinds.withSetKinds([], [shape.retainedDeclMetaName, shape.reflectedDeclMetaName]),
 			conditionalKinds: MemberKinds.withSetKinds(kindsOf(shape.conditionalRegionKinds), [shape.conditionalMemberKind]),
+			shape: shape,
 			writeKinds: shape.writeParentKinds,
 			accessKind: access,
 			indexKind: shape.indexAccessKind,

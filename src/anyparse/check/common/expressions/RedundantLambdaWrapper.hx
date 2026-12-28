@@ -535,7 +535,7 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 	private static function written(name: String, ctx: Ctx): Bool {
 		final known: Null<Bool> = ctx.written[name];
 		if (known != null) return known;
-		final any: Bool = Refs.find(name, ctx.tree, ctx.shape).exists(h -> h.kind == RefKind.Write);
+		final any: Bool = Refs.find(name, ctx.tree, ctx.shape).exists(h -> h.writes);
 		ctx.written[name] = any;
 		return any;
 	}
