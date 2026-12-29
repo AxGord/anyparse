@@ -36,7 +36,8 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
  * The one answer to "did the whole suite pass on a commit whose land ran only the classes its change reaches": `dev land`
  * starts `dev post-land run <sha>` once the land has passed, a process that outlives the land and its lock, checks the commit
  * out into a worktree of its own, builds it and runs the whole suite there and then the whole lint (the check of the lint
- * snapshot a land carried from its base, `LintScope`). It holds no lease through all that: the build, the suite, the whole
+ * snapshot a land carried from its base, `LintScope`), unless the land's battery ran that
+ * very lint green. It holds no lease through all that: the build, the suite, the whole
  * lint and the hxcpp build each take a lease sized to what that phase runs. A green run
  * leaves at most the record of the findings that went away (`VANISHED`); a red one leaves
  * `<sha>.red` in the snapshot cache, which the next land refuses on until `dev post-land clear <sha>`. The run never holds
@@ -279,7 +280,8 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 
 	/**
 	 * The land's last step: when only an `impacted` suite ran under the lock, the whole suite of `head` is started beside the next
-	 * land by `start`; a land whose battery ran every class has nothing left to start.
+	 * land by `start`; a land whose battery ran every class has nothing left to start. When that run will lint nothing (`wholeLint`),
+	 * `note` hears whose lint verdict stands.
 	 */
 	public static function afterwards(
 		start: Null<PostLandStart>, impacted: Bool, repo: String, head: String, cache: Null<String>, moved: Null<Array<String>>,
@@ -294,6 +296,7 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 			note(
 				'${impacted ? 'whole suite' : 'hxcpp build'} of $sha runs in the background, no lock held (`node bin/dev.js post-land status`)'
 			);
+		if (impacted && BaseLint.greenOf(head, cache) != null) note(BaseLint.sourceOf(sha));
 		return started;
 	}
 
@@ -404,13 +407,27 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 	 * leaves it green, said in the log and kept in the record `VANISHED`, since a green run deletes its log. The truth replaces the
 	 * snapshot either way, so the next landing compares with what the tree really holds, and it is the base lint of the next gate
 	 * (`BaseLint.offer`) whatever the verdict.
+	 *
+	 * When the battery of the land linted the whole tree of this very commit green (`BaseLint.greenAt`), its report is that truth already:
+	 * nothing is linted, the log names the battery as the source, and the row is skipped.
 	 */
 	public static function wholeLint(
 		repo: String, sha: String, cache: String, tree: String, mode: LeaseMode = Unpooled, ?note: String -> Void, ?limitMs: Int
 	): Outcome {
+		final say: String -> Void = note ?? Sys.println;
+		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-${LintScope.snapshotName()}']);
+		// the next land may read the snapshot at any moment, no lock held here: each report is written beside it and renamed over it
+		final truth: String = '$snapshot.truth';
+		final read: Null<String> = BaseLint.greenAt(tree, cache);
+		if (read != null) {
+			final source: String = BaseLint.sourceOf(sha);
+			say('post-land: $source — $read');
+			File.copy(read, truth);
+			FileSystem.rename(truth, snapshot);
+			return Skipped(source);
+		}
 		final heap: String = fileOf(cache, sha, HEAP);
 		final limit: Int = limitMs ?? PhaseEnd.lintLimit(cache);
-		final say: String -> Void = note ?? Sys.println;
 		say('post-land: the whole lint has ${limit / MS_PER_SECOND} s from its grant');
 		final began: Float = Sys.time();
 		final lint: Result = lintLeased(
@@ -433,8 +450,6 @@ typedef ShardSpan = { final shards: Int; final ms: Float; }
 		);
 		if (!ended.match(Passed)) return ended;
 		say('post-land: ${BaseBranch.offered(BaseLint.ROW, BaseLint.offer(tree, lint, cache))}');
-		final snapshot: String = Path.join([cache, '${Battery.keyOf(repo, sha) ?? sha}-${LintScope.snapshotName()}']);
-		final truth: String = '$snapshot.truth';
 		File.saveContent(truth, lint.out);
 		final gone: String -> Void = line -> {
 			say(line);

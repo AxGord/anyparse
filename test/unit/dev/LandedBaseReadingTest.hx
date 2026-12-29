@@ -73,7 +73,8 @@ import unit.cli.CliFixture;
 	@:killer('M-BATTERY-WHOLE-SUITE-NOT-OFFERED')
 	public function testTheBatterysOwnWholeLintAndSuiteAreBaseReadingsToo(): Void {
 		landed((dir, gate, tree) -> {
-			Assert.equals('passed', LintStandIn.battery(dir, tree, 'lint').outcome);
+			final linted: String = CliFixture.captureStdout(() -> Assert.equals('passed', LintStandIn.battery(dir, tree, 'lint').outcome));
+			Assert.stringContains('battery: base-lint: kept for the next gate', linted);
 			Assert.isFalse(BaseLint.plan(gate), 'the gate starts a base-lint branch');
 			File.saveContent(Path.join([tree, 'bin/test.js']), BatteryTest.GREEN_RUNNER);
 			final said: String = CliFixture.captureStdout(() -> Assert.equals('passed', LintStandIn.battery(dir, tree, 'suite').outcome));
@@ -115,6 +116,8 @@ import unit.cli.CliFixture;
 			File.saveContent(Path.join([tree, 'Stray.hx']), 'class Stray {}\n');
 			Assert.stringContains('not a clean checkout', offeredLint(dir, tree) ?? '');
 			Assert.notNull(offeredLint(dir, dir.path), 'a directory that is no checkout has no commit');
+			final linted: String = CliFixture.captureStdout(() -> Assert.equals('passed', LintStandIn.battery(dir, tree, 'lint').outcome));
+			Assert.stringContains('battery: base-lint: not kept for the next gate', linted);
 			Assert.isTrue(BaseLint.plan(gate));
 			File.saveContent(Path.join([tree, 'bin/test.js']), BatteryTest.GREEN_RUNNER);
 			final said: String = CliFixture.captureStdout(() -> Assert.equals('passed', LintStandIn.battery(dir, tree, 'suite').outcome));
@@ -249,20 +252,11 @@ import unit.cli.CliFixture;
 		});
 	}
 
-	/** What `BaseLint.offer` says of an empty whole report over `tree`. */
-	private static function offeredLint(dir: TempDir, tree: String): Null<String> {
-		return BaseLint.offer(tree, cmd('printf []').run(), dir.file('cache'));
-	}
-
-	private static function shortOf(gate: GateTree): String {
-		return gate.base.substr(0, 8);
-	}
-
 	/**
 	 * `body` with a rule-code gate and a checkout of its base as a land leaves it: a stand-in engine in the ignored `bin`, the
 	 * shared caches in the same directory, no corpus fork and no workflow engine.
 	 */
-	private static function landed(body: (dir: TempDir, gate: GateTree, tree: String) -> Void): Void {
+	public static function landed(body: (dir: TempDir, gate: GateTree, tree: String) -> Void): Void {
 		TempDir.with(dir -> CliFixture.withEnvironment([
 			BaseLint.CACHE_VAR => dir.file('base-lint'),
 			BaseSuite.CACHE_VAR => dir.file('base-suite'),
@@ -278,6 +272,15 @@ import unit.cli.CliFixture;
 			File.saveContent(Path.join([tree, 'bin/apq.js']), '');
 			body(dir, gate, tree);
 		}));
+	}
+
+	/** What `BaseLint.offer` says of an empty whole report over `tree`. */
+	private static function offeredLint(dir: TempDir, tree: String): Null<String> {
+		return BaseLint.offer(tree, cmd('printf []').run(), dir.file('cache'));
+	}
+
+	private static function shortOf(gate: GateTree): String {
+		return gate.base.substr(0, 8);
 	}
 
 }

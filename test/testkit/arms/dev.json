@@ -8633,8 +8633,8 @@
 			"name": "M-POSTLAND-GREEN-KEEPS-CARRIED-SNAPSHOT",
 			"type": "dev.PostLand",
 			"method": "wholeLint",
-			"find": "FileSystem.rename(truth, snapshot);",
-			"replace": "if (refusal != null) FileSystem.rename(truth, snapshot);",
+			"find": "FileSystem.rename(truth, snapshot);\n\tfinal overBudget: Null<String> = heapVerdict(",
+			"replace": "if (refusal != null) FileSystem.rename(truth, snapshot);\n\tfinal overBudget: Null<String> = heapVerdict(",
 			"note": "a green whole lint leaves the carried report in place, so the next land is compared with findings the tree no longer holds"
 		},
 		{
@@ -9467,6 +9467,85 @@
 			"find": "BaseSuite.delta(_gate, _mode, sum, status, only)",
 			"replace": "BaseSuite.delta(_gate, _mode, sum, status, null)",
 			"note": "an impact suite asks for the counts of the whole base suite and gets no pass when the base left none"
+		},
+		{
+			"name": "M-POSTLAND-GREEN-BATTERY-LINT-REPEATED",
+			"type": "dev.BaseLint",
+			"method": "greenOf",
+			"force": "null",
+			"note": "post-land lints a landed commit again though the battery of its land linted the whole tree of it green"
+		},
+		{
+			"name": "M-BASE-LINT-READING-IS-A-VERDICT",
+			"type": "dev.BaseLint",
+			"method": "greenOf",
+			"find": "FileSystem.exists(Path.join([entry, GREEN])) && whole(report)",
+			"replace": "whole(report)",
+			"note": "a base lint a gate or a warm run measured, or one a red battery left, stands for a green lint verdict, so post-land never checks the snapshot the land carried"
+		},
+		{
+			"name": "M-BASE-LINT-RED-RUN-MARKED-GREEN",
+			"type": "dev.BaseLint",
+			"method": "offer",
+			"find": "if (judged && run.ok)",
+			"replace": "if (judged)",
+			"note": "a battery lint that printed its report and ended badly is marked green, so a land that waived its lint row is linted by nobody"
+		},
+		{
+			"name": "M-BATTERY-LINT-OVER-BUDGET-MARKED-GREEN",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "BaseLint.offer(_plan.repo, report, _plan.cache, why.length == 0)",
+			"replace": "BaseLint.offer(_plan.repo, report, _plan.cache, true)",
+			"note": "a battery lint over the heap budget is marked green, so a land that waived its lint row hides the budget from post-land"
+		},
+		{
+			"name": "M-BASE-LINT-STAMP-WITHOUT-COMMIT",
+			"type": "dev.BaseLint",
+			"method": "stampOf",
+			"find": "['lint', base.trim(), runtime]",
+			"replace": "['lint', runtime]",
+			"note": "the lint of one commit is served as the reading and the verdict of every other"
+		},
+		{
+			"name": "M-POSTLAND-BATTERY-LINT-SOURCE-UNSAID",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "say('post-land: $source — $read');",
+			"replace": "",
+			"note": "a post-land run that lints nothing leaves no word of whose lint verdict stands"
+		},
+		{
+			"name": "M-POSTLAND-BATTERY-LINT-LEAVES-NO-SNAPSHOT",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "File.copy(read, truth);",
+			"replace": "if (!FileSystem.exists(snapshot)) return Skipped(source); File.copy(read, truth);",
+			"note": "a battery that wrote no snapshot and a post-land that lints nothing leave the next land no lint to carry"
+		},
+		{
+			"name": "M-LAND-BATTERY-LINT-SOURCE-UNSAID",
+			"type": "dev.PostLand",
+			"method": "afterwards",
+			"find": "note(BaseLint.sourceOf(sha));",
+			"replace": "{}",
+			"note": "the land does not say that the run after it lints nothing, and the log of that run goes with a green verdict"
+		},
+		{
+			"name": "M-BASE-LINT-GREEN-CUT-REPORT-TAKEN",
+			"type": "dev.BaseLint",
+			"method": "greenOf",
+			"find": "FileSystem.exists(Path.join([entry, GREEN])) && whole(report)",
+			"replace": "FileSystem.exists(Path.join([entry, GREEN]))",
+			"note": "a green verdict whose report was cut stands, and the cut report becomes the lint snapshot of the landed commit"
+		},
+		{
+			"name": "M-POSTLAND-BATTERY-LINT-REWRITES-SNAPSHOT",
+			"type": "dev.PostLand",
+			"method": "wholeLint",
+			"find": "File.copy(read, truth);",
+			"replace": "File.copy(read, snapshot); File.copy(read, truth);",
+			"note": "the snapshot of the landed commit is rewritten in place, so the next land's battery, which no lock keeps away, can read it cut"
 		}
 	]
 }

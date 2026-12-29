@@ -390,7 +390,8 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	/**
 	 * The lint of the files `LintScope` names for this landing (the whole of `GateTree.TREE_SCOPE` when the scope is null), with the
 	 * base's findings carried for every other file, and of the client tree, at once. A whole one is offered as the base lint of the next
-	 * gate on this commit; a carried report never is.
+	 * gate on this commit, and a green one as the commit's lint verdict, which `dev post-land` then does not read again; a carried
+	 * report never is.
 	 */
 	private function lint(): Outcome {
 		final client: Null<String> = _plan.client;
@@ -424,7 +425,10 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		File.saveContent(workFile('lint-anyparse.json'), whole ?? text);
 		if (whole != null && isJson(whole)) _readings[LINTED] = 1;
 		if (report != null) {
-			if (scope == null) Sys.println('battery: ${BaseBranch.offered(BaseLint.ROW, BaseLint.offer(_plan.repo, report, _plan.cache))}');
+			if (scope == null) {
+				final kept: Null<String> = BaseLint.offer(_plan.repo, report, _plan.cache, why.length == 0);
+				Sys.println('battery: ${BaseBranch.offered(BaseLint.ROW, kept)}');
+			}
 			if (!report.ok) {
 				Sys.print(report.err);
 				why.push('lint of ${GateTree.TREE_SCOPE.join('+')} ${LintHeap.endOf(report)}');

@@ -57,9 +57,9 @@ enum BaseGot<T> {
 		_cacheName = cacheName;
 	}
 
-	/** The cache the readings are kept in, one entry per stamp, for every gate on this machine. */
-	public inline function cache(): String {
-		return cachePath(_cacheVar, _cacheName);
+	/** The cache the readings are kept in, one entry per stamp, for every gate on this machine; `root` as `cachePath` takes it. */
+	public inline function cache(?root: String): String {
+		return cachePath(_cacheVar, _cacheName, root);
 	}
 
 	/** Where the branch leaves the pid of its process as its row starts: a killed one leaves nothing else to tell its end by. */
@@ -148,10 +148,10 @@ enum BaseGot<T> {
 			if (commit == null) {
 				'$tree is not a clean checkout of a commit';
 			} else {
-				final cache: String = cachePath(_cacheVar, _cacheName, root);
+				final kept: String = cache(root);
 				final stamp: String = stampOf(commit);
-				BaseEngine.keep(cache, stamp, fill.bind(_, stamp));
-				FileSystem.exists(Path.join([cache, stamp])) ? null : 'the entry of $commit was not written to $cache';
+				BaseEngine.keep(kept, stamp, fill.bind(_, stamp));
+				FileSystem.exists(Path.join([kept, stamp])) ? null : 'the entry of $commit was not written to $kept';
 			}
 		} catch (exception: Exception) {
 			GateTree.clip(exception.message);

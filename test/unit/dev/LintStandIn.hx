@@ -5,6 +5,7 @@ import dev.Battery;
 import dev.BatteryPlan;
 import dev.BatteryPlanWriter;
 import dev.GateTree;
+import dev.LintHeap;
 import devkit.BranchReportJsonParser;
 import devkit.Cmd.cmd;
 import devkit.StepRecord;
@@ -32,6 +33,11 @@ typedef StandInLand = {
 	 */
 	public static final HAXE_DEFAULT_DROPPED: String =
 		'cmd="$$1"; shift; if [ "$$1" = --lang-default ]; then shift 2; fi; set -- "$$cmd" "$$@"\n';
+
+	/** A stand-in heap probe: run as a script it reports a heap limit of 1000 MiB. */
+	public static final PROBE_1000: String = 'process.stdout.write("1048576000\\n");\n';
+
+	private static inline final BYTES_PER_MIB: Int = 1024 * 1024;
 
 	/**
 	 * `tree`, created with `stub` as its `bin/apq` launcher.
@@ -79,6 +85,18 @@ typedef StandInLand = {
 			threads: null,
 			run: 'r'
 		});
+	}
+
+	/** The lines of a stub that leave, on `--all`, a peak of `peakMiB` MiB where the heap probe of a real engine would. */
+	public static function heapStub(peakMiB: Int): String {
+		return 'case "$$*" in *--all*) mkdir -p "$$ANYPARSE_LINT_HEAP_OUT"; '
+			+ 'echo ${peakMiB * BYTES_PER_MIB} > "$$ANYPARSE_LINT_HEAP_OUT/1";; esac\n';
+	}
+
+	/** `engine` with a probe beside it, so the heap its lints leave is judged against a budget of 1000 MiB. */
+	public static function heapEngine(tree: String, stub: String): Void {
+		FileSystem.createDirectory(Path.join([engine(tree, stub), 'tools']));
+		File.saveContent(Path.join([tree, LintHeap.PROBE]), PROBE_1000);
 	}
 
 	private static function runBattery(dir: TempDir, tree: String, row: String, land: StandInLand): Int {

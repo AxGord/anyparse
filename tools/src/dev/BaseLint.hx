@@ -1,6 +1,7 @@
 package dev;
 
 import dev.BaseBranch.BaseGot;
+import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.MachineMemory;
 import devkit.Result;
@@ -44,6 +45,9 @@ using StringTools;
 	/** The announce-and-wait protocol of the branch, its markers and its shared cache. */
 	private static final BRANCH: BaseBranch = new BaseBranch(ROW, PENDING, UNREAD, CACHE_VAR, 'anyparse-slice-base-lint');
 
+	/** The mark, beside an entry's report, of a lint a battery judged green: an entry without it is a reading and no verdict. */
+	private static final GREEN: String = 'lint-base.green';
+
 	/** The cache the reports are kept in, one entry per stamp, for every gate on this machine. */
 	public static inline function defaultCache(): String {
 		return BRANCH.cache();
@@ -52,6 +56,11 @@ using StringTools;
 	/** Forget in the logs of `gate` why an earlier run found no report, and its announcement; a run whose logs outlive it starts here. */
 	public static inline function reset(gate: GateTree): Void {
 		BRANCH.reset(gate);
+	}
+
+	/** Where the lint verdict of `sha` came from when the run after its land lints nothing: said by the land and by that run's log. */
+	public static inline function sourceOf(sha: String): String {
+		return 'the lint verdict of $sha is its battery\'s, whole and green on this commit, and is not read again';
 	}
 
 	/** Whether `gate`'s `infra4` row will compare with the base lint: rule code moved, and the baseline names an infra tree. */
@@ -137,16 +146,36 @@ using StringTools;
 
 	/**
 	 * Keep the whole lint `run` a land made of the checkout `tree`, by the engine built there over `GateTree.TREE_SCOPE`, as the
-	 * report of the commit `tree` stands at, in the cache under `root`: the next gate based on that commit lints no base. Null, else
-	 * why it is not kept.
+	 * report of the commit `tree` stands at, in the cache under `root`: the next gate based on that commit lints no base. `judged` says
+	 * a battery found nothing else against the lint, so one that also ended well is marked as the lint verdict of the commit
+	 * (`greenOf`). Null, else why it is not kept.
 	 */
-	public static function offer(tree: String, run: Result, root: String): Null<String> {
+	public static function offer(tree: String, run: Result, root: String, judged: Bool = false): Null<String> {
 		return run.failure != '' || !GateLint.complete(run.out)
 			? 'the lint printed no whole report'
-			: BRANCH.offer(
-				tree, root, commit -> stampOf(commit, BaseBranch.runtime()),
-				(staging, _) -> File.saveContent(Path.join([staging, FILE]), run.out)
-			);
+			: BRANCH.offer(tree, root, commit -> stampOf(commit, BaseBranch.runtime()), (staging, _) -> {
+				File.saveContent(Path.join([staging, FILE]), run.out);
+				if (judged && run.ok) File.saveContent(Path.join([staging, GREEN]), '');
+			});
+	}
+
+	/**
+	 * The report of the whole lint a battery passed on the full commit `commit`, by the programs of this machine, in the cache under
+	 * `root`; null when there is none: the lint was scoped or red, it read another commit, or the entry was measured by a gate or a
+	 * warm run, which judge nothing.
+	 */
+	public static function greenOf(commit: String, root: String): Null<String> {
+		final entry: String = Path.join([BRANCH.cache(root), stampOf(commit, BaseBranch.runtime())]);
+		final report: String = Path.join([entry, FILE]);
+		return FileSystem.exists(Path.join([entry, GREEN])) && whole(report) ? report : null;
+	}
+
+	/**
+	 * `greenOf` the commit the checkout `tree` stands at; null too for a tree git cannot name the commit of, since no entry is kept
+	 * under an empty name.
+	 */
+	public static function greenAt(tree: String, root: String): Null<String> {
+		return greenOf(cmd('git -C $tree rev-parse HEAD').run().out.trim(), root);
 	}
 
 	/** The report kept for `stamp` in the gate's logs, or else in the shared cache (copied into the logs), or null. */

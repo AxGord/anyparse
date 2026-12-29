@@ -24,11 +24,7 @@ using Lambda;
 	private static inline final BUDGET: Float = 4000;
 
 	/** A stand-in engine: on `--all` it leaves a peak of 2000 MiB where the probe would, and prints an empty report. */
-	private static final STUB: String = 'case "$$*" in *--all*) mkdir -p "$$ANYPARSE_LINT_HEAP_OUT"; '
-		+ 'echo 2097152000 > "$$ANYPARSE_LINT_HEAP_OUT/1"; printf \'[]\';; *) printf \'[]\';; esac\n';
-
-	/** A stand-in probe: run as a script it reports a heap limit of 1000 MiB. */
-	private static final PROBE_1000: String = 'process.stdout.write("1048576000\\n");\n';
+	private static final STUB: String = '${LintStandIn.heapStub(2000)}printf \'[]\'\n';
 
 	/** The budget is what the probe reports of the node that runs it, read now: a limit of 1000 MiB is a budget of 1000. */
 	@:pin('control')
@@ -36,7 +32,7 @@ using Lambda;
 	public function testTheBudgetIsTheHeapLimitTheProbeReportsAtRunTime(): Void {
 		TempDir.with(dir -> {
 			final probe: String = dir.file('probe.cjs');
-			File.saveContent(probe, PROBE_1000);
+			File.saveContent(probe, LintStandIn.PROBE_1000);
 			Assert.equals(1000.0, LintHeap.budget(probe));
 		});
 	}
@@ -111,7 +107,8 @@ using Lambda;
 	@:killer('M-LINT-HEAP-POSTLAND-RED')
 	public function testAPeakOverTheBudgetMakesThePostLandRed(): Void {
 		TempDir.with(dir -> {
-			final tree: String = standIn(dir.file('tree'));
+			final tree: String = dir.file('tree');
+			LintStandIn.heapEngine(tree, STUB);
 			final cache: String = dir.file('cache');
 			FileSystem.createDirectory(cache);
 			final outcome: Outcome = PostLand.wholeLint(tree, 'abc', cache, tree);
@@ -133,7 +130,9 @@ using Lambda;
 	@:killer('M-LINT-HEAP-BATTERY-RED')
 	public function testAPeakOverTheBudgetMakesTheBatteryLintRowRed(): Void {
 		TempDir.with(dir -> {
-			Assert.equals(0, LintStandIn.batteryLint(dir, standIn(dir.file('tree'))), 'a branch run answers 0, its rows say red');
+			final tree: String = dir.file('tree');
+			LintStandIn.heapEngine(tree, STUB);
+			Assert.equals(0, LintStandIn.batteryLint(dir, tree), 'a branch run answers 0, its rows say red');
 			final row: Outcome = Branches.decode(File.getContent(Path.join([dir.file('work'), 'branch-lint.json']))).steps[0].outcome;
 			switch row {
 				case Failed(why):
@@ -169,7 +168,8 @@ using Lambda;
 	@:killer('M-LINT-HEAP-NO-READING-SILENT')
 	public function testAWholeLintWithoutAReadingSaysItIsNotJudged(): Void {
 		TempDir.with(dir -> {
-			final tree: String = standIn(dir.file('tree'), 'printf \'[]\'\n');
+			final tree: String = dir.file('tree');
+			LintStandIn.heapEngine(tree, 'printf \'[]\'\n');
 			final cache: String = dir.file('cache');
 			FileSystem.createDirectory(cache);
 			final notes: Array<String> = [];
@@ -190,13 +190,6 @@ using Lambda;
 			wallMs: 1,
 			filed: filed
 		};
-	}
-
-	/** A tree whose engine is `stub` (by default one that leaves a 2000 MiB peak) and whose probe reports a 1000 MiB limit. */
-	private static function standIn(tree: String, ?stub: String): String {
-		FileSystem.createDirectory(Path.join([LintStandIn.engine(tree, stub ?? STUB), 'tools']));
-		File.saveContent(Path.join([tree, LintHeap.PROBE]), PROBE_1000);
-		return tree;
 	}
 
 }
