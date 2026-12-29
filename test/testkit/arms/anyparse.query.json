@@ -20018,6 +20018,13 @@
 			"find": "final written: Array<QueryNode> = WriteSites.targets(node, _shape);",
 			"replace": "final written: Array<QueryNode> = _shape.writeParentKinds.contains(node.kind) ? WriteSites.targets(node, _shape) : [];",
 			"note": "an element whose address is taken changes no array, so an implicit function handing one out reads as harmless"
+		},
+		{
+			"name": "M-META-BARE-NAME-SIGNED",
+			"type": "anyparse.query.Meta",
+			"method": "bareName",
+			"force": "tag",
+			"note": "the two spellings of one annotation are two names, so listing one leaves the other unheld"
 		}
 	]
 }

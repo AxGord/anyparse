@@ -11,8 +11,8 @@ using anyparse.util.Strings;
 
 /**
  * One type-member paired with its canonical-order rank and its full source slot (leading doc +
- * modifier/`@:meta` run + decl), for the order check and the reordering autofix. `hasMeta` says
- * the slot carries an annotation, which is what pins a member's relative position inside a type
+ * modifier/`@:meta` run + decl), for the order check and the reordering autofix. `metaNames` names
+ * the annotations of the slot; having one is what pins a member's relative position inside a type
  * whose build macro reads the field list in declaration order (`macroBuiltMetaOrderKept`); `metaOwnLine` that the
  * annotation run ends its line, what the writer's metadata-as-doc blank-line rule reads.
  *
@@ -31,7 +31,13 @@ typedef OrderedMember = {
 	var isField: Bool;
 	var isStatic: Bool;
 	var isInline: Bool;
-	var hasMeta: Bool;
+
+	/** The names of the annotations in the member's leading run, as the source spells them: the `name` of each annotation node. */
+	var metaNames: Array<String>;
+
+	/** Whether the member keeps its source order among the members marked so (`FixedOrderMeta.mark`). */
+	var fixedOrder: Bool;
+
 	var metaOwnLine: Bool;
 	var initNode: Null<QueryNode>;
 	var condition: Null<String>;
@@ -60,6 +66,30 @@ typedef OrderedMember = {
 	/** Whether the member is headed by a doc-block comment that also names the next same-kind field, so it stays in its run. */
 	var docShared: Bool;
 
+}
+
+/**
+ * What `MemberSlots` reads of a file, resolved once for all its containers: the text, the grammar's kinds and the facts scanned
+ * off the text before the walk (`accessors` as `TypeInfoProvider.propertyAccessors`, `valueStarts` as
+ * `EnumAbstractForms.valueStarts` answer them).
+ */
+typedef SlotScan = {
+	final source: String;
+	final shape: RefShape;
+	final metas: MetaShape;
+	final comments: Array<{ from: Int, to: Int, isLine: Bool }>;
+	final directives: Array<CondDirective>;
+	final accessors: Map<Int, Bool>;
+	final valueStarts: Array<Int>;
+}
+
+/** What the modifiers and annotations above a member say of it (`OrderedMember` carries the same names). */
+private typedef MemberHead = {
+	final isStatic: Bool;
+	final isPublic: Bool;
+	final isInline: Bool;
+	final metaNames: Array<String>;
+	final metaOwnLine: Bool;
 }
 
 /**
@@ -152,23 +182,30 @@ enum abstract MemberRank(Int) {
 		return b == null ? [] : b.opens;
 	}
 
+	/** The scan of `source` for a caller that asks for no property accessor and no legacy enum-abstract value. */
+	public static function plainScan(source: String, shape: RefShape, metas: MetaShape, regions: Array<LexRegion>): SlotScan {
+		return {
+			source: source,
+			shape: shape,
+			metas: metas,
+			comments: SourceComments.collectCommentTokens(regions),
+			directives: CondDirectives.scan(source, shape, () -> regions),
+			accessors: [],
+			valueStarts: []
+		};
+	}
+
 	/**
 	 * Collect `container`'s members in source (pre-order) order with each member's
 	 * rank and full slot span, descending into `#if` conditional regions so a guarded
 	 * member is recorded with the condition it is declared under (see `collectInto`).
 	 */
-	public static function collectMembers(
-		container: QueryNode, source: String, shape: RefShape, metaKinds: Array<String>, accessors: Map<Int, Bool>,
-		regions: Array<LexRegion>, ?valueStarts: Array<Int>, ?scanned: Array<CondDirective>
-	): Array<OrderedMember> {
-		final comments: Array<{ from: Int, to: Int, isLine: Bool }> = SourceComments.collectCommentTokens(regions);
+	public static function collectMembers(container: QueryNode, scan: SlotScan): Array<OrderedMember> {
 		final out: Array<OrderedMember> = [];
-		final directives: Array<CondDirective> = scanned ?? CondDirectives.scan(source, shape, () -> regions);
-		collectInto(out, container, source, shape, metaKinds, comments, directives, [], null, accessors);
-		markGapDirectives(out, source, directives, shape);
-		final hosted: Bool = container.kind == shape.enumAbstractDeclKind;
-		final starts: Array<Int> = valueStarts ?? [];
-		for (m in out) if (isPlainValueRank(m) && (hosted || EnumAbstractForms.isValue(m.node.span, starts))) m.rank = EnumValue;
+		collectInto(out, container, scan, [], null);
+		markGapDirectives(out, scan.source, scan.directives, scan.shape);
+		final hosted: Bool = container.kind == scan.shape.enumAbstractDeclKind;
+		for (m in out) if (isPlainValueRank(m) && (hosted || EnumAbstractForms.isValue(m.node.span, scan.valueStarts))) m.rank = EnumValue;
 		MemberDocs.mark(out);
 		return out;
 	}
@@ -224,6 +261,20 @@ enum abstract MemberRank(Int) {
 	 */
 	public static function uniformInline(bucket: Array<OrderedMember>): Bool {
 		return bucket.foreach(m -> m.isField && m.isInline);
+	}
+
+	/**
+	 * Every byte range a rebuild re-emits verbatim - each member's own slot plus its absorbed
+	 * lead doc - from-sorted for the linear scan `uncoveredIsDirectiveOnly` does over it.
+	 */
+	public static function coveredSlotSpans(members: Array<OrderedMember>): Array<Span> {
+		final covered: Array<Span> = [];
+		for (m in members) {
+			covered.push(m.span);
+			if (m.leadTrivia.length > 0) covered.push(new Span(m.leadFrom, m.leadFrom + m.leadTrivia.length));
+		}
+		covered.sort(Span.byFrom);
+		return covered;
 	}
 
 	/**
@@ -297,27 +348,28 @@ enum abstract MemberRank(Int) {
 	 * each of its members sits in, since the parse tree carries no branch structure.
 	 */
 	private static function collectInto(
-		out: Array<OrderedMember>, parent: QueryNode, source: String, shape: RefShape, metaKinds: Array<String>,
-		comments: Array<{ from: Int, to: Int, isLine: Bool }>, directives: Array<CondDirective>, condStack: Array<String>,
-		outerCond: Null<Span>, accessors: Map<Int, Bool>
+		out: Array<OrderedMember>, parent: QueryNode, scan: SlotScan, condStack: Array<String>, outerCond: Null<Span>
 	): Void {
+		final source: String = scan.source;
+		final shape: RefShape = scan.shape;
 		final members: Array<String> = shape.memberDeclKinds ?? [];
 		final visibility: Array<String> = shape.visibilityModifierKinds ?? [];
 		final staticKind: Null<String> = shape.staticModifierKind;
 		final defaultVis: String = shape.defaultVisibilityModifierText ?? '';
 		final condKind: Null<String> = shape.conditionalMemberKind;
+		final metaKinds: Array<String> = scan.metas.metaKinds;
 		final inlineKind: Null<String> = shape.inlineModifierKind;
 		var isStatic: Bool = false;
 		var isPublic: Bool = false;
 		var isInline: Bool = false;
-		var hasMeta: Bool = false;
+		var metaNames: Array<String> = [];
 		var metaOwnLine: Bool = false;
 		var afterMeta: Bool = false;
 		inline function resetModifiers(): Void {
 			isStatic = false;
 			isPublic = false;
 			isInline = false;
-			hasMeta = false;
+			metaNames = [];
 			metaOwnLine = false;
 			afterMeta = false;
 		}
@@ -329,20 +381,26 @@ enum abstract MemberRank(Int) {
 		}
 		for (child in parent.children) {
 			if (condKind != null && child.kind == condKind) {
-				if (collectConditional(out, child, source, shape, metaKinds, comments, directives, condStack, outerCond, accessors))
+				if (collectConditional(out, child, scan, condStack, outerCond))
 					resetModifiers();
+				else
+					metaNames = metaNames.concat(tagsOf(child, metaKinds));
 			} else if (members.contains(child.kind)) {
 				noteBreak(child, false);
-				pushMember(
-					out, child, parent, source, shape, comments, condStack, outerCond, isStatic, isPublic, isInline, hasMeta, metaOwnLine,
-					accessors
-				);
+				final head: MemberHead = {
+					isStatic: isStatic,
+					isPublic: isPublic,
+					isInline: isInline,
+					metaNames: metaNames,
+					metaOwnLine: metaOwnLine
+				};
+				pushMember(out, child, parent, scan, head, condStack, outerCond);
 				resetModifiers();
 			} else {
 				if (staticKind != null && child.kind == staticKind) isStatic = true;
 				if (inlineKind != null && child.kind == inlineKind) isInline = true;
 				if (metaKinds.contains(child.kind)) {
-					hasMeta = true;
+					metaNames = metaNames.concat(tagsOf(child, metaKinds));
 					noteBreak(child, true);
 				} else {
 					noteBreak(child, false);
@@ -355,6 +413,12 @@ enum abstract MemberRank(Int) {
 		}
 	}
 
+	/** The names of the annotations `node` is or holds: a conditional prefix wraps each of its own in a nameless node. */
+	private static function tagsOf(node: QueryNode, metaKinds: Array<String>): Array<String> {
+		final name: Null<String> = node.name;
+		return name != null && metaKinds.contains(node.kind) ? [name] : node.children.flatMap(child -> tagsOf(child, metaKinds));
+	}
+
 	/**
 	 * Collect one conditional (`#if`) region's members into `out`, conjoining its condition onto
 	 * `condStack` (an identical conjunct is deduped, collapsing a redundant `#if X` nested in
@@ -364,19 +428,17 @@ enum abstract MemberRank(Int) {
 	 * `declGroupSpan` - so the caller's modifier flags, read before the guard, must survive it.
 	 */
 	private static function collectConditional(
-		out: Array<OrderedMember>, child: QueryNode, source: String, shape: RefShape, metaKinds: Array<String>,
-		comments: Array<{ from: Int, to: Int, isLine: Bool }>, directives: Array<CondDirective>, condStack: Array<String>,
-		outerCond: Null<Span>, accessors: Map<Int, Bool>
+		out: Array<OrderedMember>, child: QueryNode, scan: SlotScan, condStack: Array<String>, outerCond: Null<Span>
 	): Bool {
 		final span: Null<Span> = child.span;
-		final cond: Null<String> = extractConditionText(child, source, directives, shape);
+		final cond: Null<String> = extractConditionText(child, scan.source, scan.directives, scan.shape);
 		final nextStack: Array<String> = cond != null && !condStack.contains(cond) ? condStack.concat([cond]) : condStack;
 		final firstIdx: Int = out.length;
-		collectInto(out, child, source, shape, metaKinds, comments, directives, nextStack, outerCond ?? span, accessors);
+		collectInto(out, child, scan, nextStack, outerCond ?? span);
 		if (out.length == firstIdx) return false;
 		if (span != null) {
-			absorbLeadDoc(out, firstIdx, source, comments, span.from);
-			assignBranches(out, firstIdx, span, source, directives, shape);
+			absorbLeadDoc(out, firstIdx, scan.source, scan.comments, span.from);
+			assignBranches(out, firstIdx, span, scan.source, scan.directives, scan.shape);
 		}
 		return true;
 	}
@@ -435,12 +497,14 @@ enum abstract MemberRank(Int) {
 	 * (`ownSourceEnd`), never at wherever the parser left the node span.
 	 */
 	private static function pushMember(
-		out: Array<OrderedMember>, child: QueryNode, parent: QueryNode, source: String, shape: RefShape,
-		comments: Array<{ from: Int, to: Int, isLine: Bool }>, condStack: Array<String>, outerCond: Null<Span>, isStatic: Bool,
-		isPublic: Bool, isInline: Bool, hasMeta: Bool, metaOwnLine: Bool, accessors: Map<Int, Bool>
+		out: Array<OrderedMember>, child: QueryNode, parent: QueryNode, scan: SlotScan, head: MemberHead, condStack: Array<String>,
+		outerCond: Null<Span>
 	): Void {
 		final span: Null<Span> = child.span;
 		if (span == null) return;
+		final source: String = scan.source;
+		final shape: RefShape = scan.shape;
+		final comments: Array<{ from: Int, to: Int, isLine: Bool }> = scan.comments;
 		final group: Span = ElementSpan.declGroupSpan(child, parent, span);
 		final own: Span = new Span(group.from, ownSourceEnd(source, comments, group.from, group.to));
 		final full: Span = SourceComments.memberTriviaSpan(source, own, comments);
@@ -448,14 +512,15 @@ enum abstract MemberRank(Int) {
 		final region: Span = outerCond ?? full;
 		out.push({
 			node: child,
-			rank: rankOf(child, isStatic, isPublic, isField, accessors, shape),
+			rank: rankOf(child, head.isStatic, head.isPublic, isField, scan.accessors, shape),
 			index: out.length,
 			span: full,
 			isField: isField,
-			isStatic: isStatic,
-			isInline: isInline,
-			hasMeta: hasMeta,
-			metaOwnLine: metaOwnLine,
+			isStatic: head.isStatic,
+			isInline: head.isInline,
+			metaNames: head.metaNames,
+			fixedOrder: false,
+			metaOwnLine: head.metaOwnLine,
 			initNode: isField && child.children.length > 0 ? child.children[0] : null,
 			condition: condStack.length == 0 ? null : joinConds(condStack),
 			branch: null,

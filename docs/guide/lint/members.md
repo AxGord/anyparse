@@ -79,6 +79,34 @@ of one section: fields, constructor, methods; then of one rank): the longest run
 order stands right, whatever the size of a block, and of two equally long runs the upper one does.
 `--fix` on any of those findings sorts the whole type, under the same review budget.
 
+### `fixedOrderMeta`: a build macro that reads the field order
+
+A class whose build macro reads the ORDER of its fields needs this option. A macro that turns every `@:arg` field into a
+constructor parameter, or creates `@:own` and `@:share` services one after another, takes them as they are declared, so sorting
+them changes every `new` or the creation order, and nothing fails at the declaration. The option lists the metadata such macros
+read:
+
+```json
+{ "rules": { "member-order": { "fixedOrderMeta": ["@:arg", "@:use", "@:own", "@:share"] } } }
+```
+
+The members carrying a listed metadata keep their relative source order, whatever their visibility, initializer, `inline`, doc,
+`static` or `#if`; the other members sort around them, under the initializer guards above. No finding and no fix asks two listed
+members to pass each other, and a finding names a member the fix can move past. All listed names form ONE sequence: an `@:own`
+field does not pass a `@:share` one either, because one macro may create both in the order they are written. `@:arg` in the list
+also covers `@arg`, an annotation with arguments and one written inside a conditional prefix (`#if js @:arg #end`). Two listed
+fields of different ranks need no blank line between them. Where the kept order would split a `#if` block, the type gets no
+order finding.
+
+One form is not covered: an annotation written BEFORE a member-level `#if` (`@:arg` above `#if js var a: Int; #end`) is not read
+as belonging to the members inside. Such a field is not held, and `--fix` can leave the annotation on another member; write it
+inside the block.
+
+With and without the option the fix declines a reorder that changes the relative order of ANY annotated members, listed or not,
+when it can see that the type is built by a macro: it looks through the files of the run, the `resolutionRoots` and the
+`resolutionLibs`. The report has no such guard, so a finding whose reorder would pass two annotated members stays, unless the
+option lists both.
+
 ## `missing-visibility`
 
 a class / abstract member declared without an explicit `public` or `private` modifier; `Warning`. Interface members (implicitly public) and enum-abstract values are exempt. Haxe defaults an unmodified member to `private`, so the omission is not a bug — but stating visibility on every member is a documented project rule. Members written inside a member-position `#if … #else … #end` are scanned too, branch by branch (the grammar emits one node with every branch's members flattened; boundaries are recovered from the directive text, as `member-order` does), and a region holding nothing but a visibility keyword is treated as a modifier for the member after `#end`, not as a region of its own — which also means a keyword reaching into a branch EXEMPTS its member rather than proving it public. A `#if` splitting a member's own signature rather than listing whole members parses as a straddling `CondSplice*` form and stays uncovered. `--fix` inserts `private` (the Haxe default, so a behaviour-preserving change) at the canonical position, after any `override` / meta and before `static` / `inline` — inside the member's own branch when it is `#if`-guarded; an `override` member instead gets the overridden member's own keyword, resolved through the SymbolIndex supertype closure (unresolvable — unindexed / colliding / unmarked base — stays report-only). An **`extern` class is not reported at all**: its unmodified members are already `public`, so `private` would break every caller and `public` is noise on a bodyless foreign-API declaration — the finding could only be "fixed" wrongly. A `@:publicFields` class IS reported (an ordinary class where `private` on one member is a real opt-out) but skipped by `--fix`, which would otherwise lower visibility

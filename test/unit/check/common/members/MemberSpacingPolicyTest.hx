@@ -62,7 +62,7 @@ using Lambda;
 		final root: QueryNode = plugin.parseFile(src);
 		final container: QueryNode = root.children.find(c -> c.kind == 'ClassDecl') ?? root;
 		final members: Array<OrderedMember> = MemberSlots.collectMembers(
-			container, src, plugin.refShape(), plugin.metaShape().metaKinds, [], plugin.lexicalRegions(src)
+			container, MemberSlots.plainScan(src, plugin.refShape(), plugin.metaShape(), plugin.lexicalRegions(src))
 		);
 		return MemberSpacing.firstSpacingIssue(members, src, { separateInline: false, separateDocumented: false, writer: writer })?.message;
 	}

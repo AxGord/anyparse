@@ -31,7 +31,7 @@ regenerate it instead of editing it.
 | `explicit-local-type` | `types` | `maxInferredTypeLength` |
 | `hand-rolled-flag-set` | `types` | `bits` |
 | `map-as-set` | `types` | `set` `bits` |
-| `member-order` | `members` | `maxRelocatedLines` `movableArglessNew` `separateInlineSubgroup` `separateDocumentedSubgroup` |
+| `member-order` | `members` | `maxRelocatedLines` `movableArglessNew` `separateInlineSubgroup` `separateDocumentedSubgroup` `fixedOrderMeta` |
 | `module-type-order` | `members` | `mainType` `kindOrder` `afterMainKinds` |
 | `prefer-final-class` | `members` | `closedWorld` |
 | `prefer-final-public-field` | `members` | `closedWorld` |

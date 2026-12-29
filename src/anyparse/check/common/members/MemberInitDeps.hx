@@ -93,8 +93,8 @@ enum abstract InitConstraintKind(Int) {
 	 * source positions - which is what makes the answer permutation-independent, the sort's INPUT
 	 * rather than its judge.
 	 *
-	 * `SiblingRead` pairs are emitted FIRST because the caller names its decline after the first
-	 * constraint holding the reported member: a field that reads its sibling almost always also
+	 * `SiblingRead` pairs are emitted FIRST because `initPin` names the decline after the first
+	 * constraint of the direction it looks in: a field that reads its sibling almost always also
 	 * carries a call, so the coarser sentence would otherwise be told for a member whose real
 	 * constraint is a NAMED dependency on the field above it.
 	 */
@@ -196,9 +196,41 @@ enum abstract InitConstraintKind(Int) {
 		}
 	}
 
+	/**
+	 * The init-phase constraint that leaves this reorder nothing to do, or null when it can still move
+	 * something. Two shapes reach it and both are one fact to a reader: `sorted` VIOLATES a constraint
+	 * - only a container whose conditional blocks must stay atomic produces one, since that falls back
+	 * to the canonical order - or `sorted` IS the source order back again while the canonical order
+	 * wanted something else, so every improvement it wanted was pinned.
+	 *
+	 * It names the first constraint holding the REPORTED member below another one, or else the first
+	 * holding it above one (a narrowed run also reports a member standing above the one it should
+	 * follow), so the finding is told about its own pin; with none holding it the container's first
+	 * constraint still names the gate that closed, which beats a finding that says nothing.
+	 */
+	public static function initPin(
+		canonical: Array<OrderedMember>, sorted: Array<OrderedMember>, reported: OrderedMember, constraints: Array<InitOrderConstraint>
+	): Null<InitOrderConstraint> {
+		final at: Array<Int> = [ for (_ in sorted) 0 ];
+		for (i => m in sorted) at[m.index] = i;
+		final violated: Null<InitOrderConstraint> = constraints.find(c -> at[c.after.index] < at[c.before.index]);
+		return if (violated != null)
+			violated
+		else if (!orderUnchanged(sorted) || orderUnchanged(canonical))
+			null
+		else
+			constraints.find(c -> c.after.node == reported.node) ?? constraints.find(c -> c.before.node == reported.node) ?? constraints[0];
+	}
+
 	/** The pair as a constraint, oriented by CURRENT source position - the order the sort must keep. */
 	private static inline function constraintOf(a: OrderedMember, b: OrderedMember, kind: InitConstraintKind): InitOrderConstraint {
 		return a.index < b.index ? { before: a, after: b, kind: kind } : { before: b, after: a, kind: kind };
+	}
+
+	/** Whether `order` holds every member at its own source position - the sort moved nothing. */
+	private static function orderUnchanged(order: Array<OrderedMember>): Bool {
+		for (i => m in order) if (m.index != i) return false;
+		return true;
 	}
 
 	/**

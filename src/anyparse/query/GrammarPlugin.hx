@@ -4002,9 +4002,10 @@ typedef ExecutionShape = {
 /**
  * Plugin-declared contract for `apq meta`: `metaKinds` are the `QueryNode.kind` values a metadata
  * annotation carries, and `declHostKinds` the kinds that may host one. The meta walker reads these slots
- * and never inspects grammar-specific node types.
+ * and never inspects grammar-specific node types. `nameLeads` are the signs an annotation's name may open with, a longer one
+ * before its own prefix (Haxe `@:` and `@`): what is left without the sign is the name a reader of either spelling asks for.
  */
-@:nullSafety(Strict) typedef MetaShape = { var metaKinds: Array<String>; var declHostKinds: Array<String>; }
+@:nullSafety(Strict) typedef MetaShape = { var metaKinds: Array<String>; var declHostKinds: Array<String>; var ?nameLeads: Array<String>; }
 
 /**
  * The writer's layout numbers for one config (`GrammarPlugin.layoutMetrics`).

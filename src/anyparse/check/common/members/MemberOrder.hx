@@ -9,6 +9,7 @@ import anyparse.check.common.members.MemberInitDeps.InitOrderConstraint;
 import anyparse.check.common.members.MemberOrderReason.OrderKeys;
 import anyparse.check.common.members.MemberSlots.MemberRank;
 import anyparse.check.common.members.MemberSlots.OrderedMember;
+import anyparse.check.common.members.MemberSlots.SlotScan;
 import anyparse.check.common.members.MemberSpacing.LayoutIssue;
 import anyparse.check.common.members.MemberSpacing.SpacingPolicy;
 import anyparse.check.common.members.MisplacedMembers.MisplacedMember;
@@ -16,11 +17,11 @@ import anyparse.check.scan.EnumAbstractForms;
 import anyparse.ds.InOrder;
 import anyparse.query.CondDirectives;
 import anyparse.query.LexicalRegions;
+import anyparse.query.Meta;
 import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.util.Compare;
-import haxe.Exception;
 
 /**
  * One container's sort context, its maps keyed by `groupKey` (section, condition, branch
@@ -31,13 +32,15 @@ import haxe.Exception;
  * three content-ranking gates, and `rankedInline` names those of them that hold nothing but
  * `inline` fields - the blocks that LEAD the plain members of their rank instead of trailing
  * them. `documentedFirst` is the file's `separateDocumentedSubgroup` option: the documented fields of a rank (`MemberDocs`)
- * lead its plain members.
+ * lead its plain members. `seats` is the place of each member, by source index, in the order reached without letting two members of
+ * `FixedOrderMeta` pass each other, or null when the type has no such pair and `compareOrder` alone decides.
  */
 typedef SortPlan = {
 	final groupFirst: Map<String, Int>;
 	final ranked: Map<String, Int>;
 	final rankedInline: Array<String>;
 	final documentedFirst: Bool;
+	final seats: Null<Array<Int>>;
 }
 
 /**
@@ -48,23 +51,19 @@ typedef SortPlan = {
 private typedef FixOptions = {
 	final movableArglessNew: Bool;
 	final budget: Int;
-	final index: Null<SymbolIndex>;
+	final index: () -> Null<SymbolIndex>;
 	final file: Null<String>;
 }
 
 /**
  * One file as a pass over its containers reads it, resolved the same way by the report and the fix. `spacing` is the file's
- * spacing context (`MemberSpacing.policyOf`: the subgroup options and the writer's member-gap policy).
+ * spacing context (`MemberSpacing.policyOf`: the subgroup options and the writer's member-gap policy), `fixedOrderMeta` the names
+ * its option lists, without their sign.
  */
-private typedef LayoutScan = {
-	final source: String;
-	final shape: RefShape;
-	final metaKinds: Array<String>;
-	final accessors: Map<Int, Bool>;
+private typedef LayoutScan = SlotScan & {
+	final fixedOrderMeta: Array<String>;
 	final regions: Array<LexRegion>;
-	final directives: Array<CondDirective>;
 	final spacing: SpacingPolicy;
-	final valueStarts: Array<Int>;
 }
 
 /**
@@ -124,6 +123,8 @@ private typedef LayoutScan = {
  * type that transitively carries a BUILD MACRO is gated separately, and only on the FIX path (`macroBuiltMetaOrderKept`, which needs the
  * run`\s `SymbolIndex`): the relative order of its ANNOTATED members is preserved, because a build macro reads the field list in
  * declaration order and dispatches on metadata - Pony`\s `DeclaratorBuilder` turns `@:arg` fields into constructor PARAMETERS that way.
+ * The report has no such gate: a project names the metadata its builders read by order in `fixedOrderMeta`, and neither path then
+ * asks two such members to pass each other (`FixedOrderMeta`).
  * The opt-in `movableArglessNew` option (apq.json rule options, default OFF) relaxes that unsafe bail for a pure argless-`new`
  * initializer (`x = new T()`), which the project accepts as order-movable - reordering two independent allocations only changes their
  * relative construction order, unobservable without cross-init data flow.
@@ -188,7 +189,9 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			final scan: LayoutScan = {
 				source: entry.source,
 				shape: shape,
-				metaKinds: plugin.metaShape().metaKinds,
+				metas: plugin.metaShape(),
+				comments: SourceComments.collectCommentTokens(regions),
+				fixedOrderMeta: fixedOrderMetaOf(entry.file, plugin.metaShape()),
 				accessors: provider != null ? provider.propertyAccessors(entry.source) : [],
 				regions: regions,
 				directives: CondDirectives.scan(entry.source, shape, () -> regions),
@@ -251,7 +254,9 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 				final scan: LayoutScan = {
 					source: source,
 					shape: shape,
-					metaKinds: plugin.metaShape().metaKinds,
+					metas: plugin.metaShape(),
+					comments: SourceComments.collectCommentTokens(regions),
+					fixedOrderMeta: file == null ? [] : fixedOrderMetaOf(file, plugin.metaShape()),
 					accessors: provider != null ? provider.propertyAccessors(source) : [],
 					regions: regions,
 					directives: CondDirectives.scan(source, shape, () -> regions),
@@ -261,7 +266,8 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 				final options: FixOptions = {
 					movableArglessNew: movableArglessNew,
 					budget: budget,
-					index: index,
+					// The builder's interface may sit in a file the run does not cover, or in a library.
+					index: () -> IndexScope.resolutionIndexOf(plugin) ?? index,
 					file: file
 				};
 				for (container in orderedContainers(tree, shape)) emitReorder(edits, container, scan, flagged, options, plugin);
@@ -275,7 +281,8 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			MemberOrderOptions.BUDGET,
 			MemberOrderOptions.MOVABLE_ARGLESS_NEW,
 			MemberOrderOptions.SEPARATE_INLINE_SUBGROUP,
-			MemberOrderOptions.SEPARATE_DOCUMENTED_SUBGROUP
+			MemberOrderOptions.SEPARATE_DOCUMENTED_SUBGROUP,
+			MemberOrderOptions.FIXED_ORDER_META
 		];
 	}
 
@@ -287,6 +294,13 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	 */
 	private function optionOn(file: String, key: String): Bool {
 		return LintConfig.resolveWith(_resolveConfig, file).boolOption(id(), key) == true;
+	}
+
+	/** The metadata names `file`'s `fixedOrderMeta` option lists, without their sign: read by both paths from the same file. */
+	private function fixedOrderMetaOf(file: String, metas: MetaShape): Array<String> {
+		final listed: Null<Array<String>> = LintConfig.resolveWith(_resolveConfig, file)
+			.stringListOption(id(), MemberOrderOptions.FIXED_ORDER_META);
+		return (listed ?? []).map(name -> Meta.bareName(name, metas));
 	}
 
 	/**
@@ -354,10 +368,10 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	}
 
 	/** The members of `container` as `scan` ranks them. */
-	private static inline function membersOf(container: QueryNode, scan: LayoutScan): Array<OrderedMember> {
-		return MemberSlots.collectMembers(
-			container, scan.source, scan.shape, scan.metaKinds, scan.accessors, scan.regions, scan.valueStarts, scan.directives
-		);
+	private static function membersOf(container: QueryNode, scan: LayoutScan): Array<OrderedMember> {
+		final members: Array<OrderedMember> = MemberSlots.collectMembers(container, scan);
+		FixedOrderMeta.mark(members, scan.fixedOrderMeta, scan.metas);
+		return members;
 	}
 
 	/**
@@ -444,7 +458,12 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 		// A conditional block moves as ONE unit, which no pairwise edge can express, so a linear
 		// extension that interleaves a member into one is dropped for the canonical order - and the
 		// init phase then refuses that order whole, exactly as it did before constraints existed.
-		final constrained: Array<OrderedMember> = constraints.length == 0 ? canonical : constrainedSort(members, plan, constraints);
+		final constrained: Array<OrderedMember> = constraints.length == 0
+			? canonical
+			: MemberEdges.sorted(
+				members, FixedOrderMeta.edges(members).concat(constraints.map(c -> { before: c.before.index, after: c.after.index })),
+				comparePlaces.bind(_, _, plan)
+			);
 		final sorted: Array<OrderedMember> = blocksContiguous(constrained) ? constrained : canonical;
 		final pinned: Null<String> = reorderRefusal(members, source, regions, directives);
 		if (pinned != null) {
@@ -453,10 +472,10 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			MemberSpacing.emitSpacingOnly(edits, members, source, spacing);
 			return;
 		}
-		final pin: Null<InitOrderConstraint> = initPin(canonical, sorted, reported[0], constraints);
+		final pin: Null<InitOrderConstraint> = MemberInitDeps.initPin(canonical, sorted, reported[0], constraints);
 		if (pin != null) {
 			final held: InitOrderConstraint = pin;
-			decline(m -> MemberInitDeps.initPinReason((initPin(canonical, sorted, m, constraints) ?? held).kind));
+			decline(m -> MemberInitDeps.initPinReason((MemberInitDeps.initPin(canonical, sorted, m, constraints) ?? held).kind));
 			MemberSpacing.emitSpacingOnly(edits, members, source, spacing);
 			return;
 		}
@@ -504,26 +523,50 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	}
 
 	/**
-	 * The first member that sorts before its predecessor under `compareOrder` (a lower
-	 * section, an unconditional member after a PINNED conditional one, a lower sort rank), or
-	 * null when the sequence is canonical. Crossing a `#else` / `#elseif` directive RESETS the
+	 * Every member that stands below one it belongs above (`outrankedAbove`), with that one, in source order; empty when the
+	 * sequence is canonical.
+	 */
+	private static function outOfOrder(members: Array<OrderedMember>, source: String, plan: SortPlan): Array<MisplacedMember> {
+		final elseExempt: Bool = MemberSlots.hasUnmodelledElse(members);
+		return [ for (m in members) {
+			final rival: Null<OrderedMember> = outrankedAbove(m, members, source, plan, elseExempt);
+			if (rival != null) {
+				final against: OrderedMember = rival;
+				{ member: m, rival: against };
+			}
+		} ];
+	}
+
+	/**
+	 * The member `m` should stand above when it sorts before its predecessor under `comparePlaces` (a lower
+	 * section, an unconditional member after a PINNED conditional one, a lower sort rank), or null when it
+	 * follows it rightly. Crossing a `#else` / `#elseif` directive RESETS the
 	 * comparison: an alternative conditional-compilation branch is a sibling sequence, not a
 	 * successor of the branch before it - comparing across the boundary false-flags a
 	 * container whose every branch is itself canonical. The directive is detected in the
 	 * inter-member gap only (never inside a member's own source, so fixture strings
 	 * mentioning `#else` cannot trip it).
+	 *
+	 * That member is the predecessor itself, save where the predecessor stands low only because a `FixedOrderMeta` member
+	 * above holds it: then it is the nearest one `m` outranks, so the finding names a move the fix can make.
 	 */
-	private static function outOfOrder(members: Array<OrderedMember>, source: String, plan: SortPlan): Array<OrderedMember> {
-		final elseExempt: Bool = MemberSlots.hasUnmodelledElse(members);
-		return members.filter(m -> {
-			if (m.index == 0 || m.branchBefore) return false;
-			final prev: OrderedMember = members[m.index - 1];
-			// The one pair whose canonical order the LANGUAGE forbids: `m` is ranked above `prev` and
-			// its initializer reads `prev`, so putting it first would read a field before it is
-			// initialized. Skipping only THIS pair — rather than consulting the fix path's whole-type
-			// `reorderRefusal` here — is what keeps the container's other order findings reported.
-			return (elseExempt ? m.rank < prev.rank : compareOrder(m, prev, plan) < 0) && !MemberInitDeps.initReadsSibling(m, prev, source);
-		});
+	private static function outrankedAbove(
+		m: OrderedMember, members: Array<OrderedMember>, source: String, plan: SortPlan, elseExempt: Bool
+	): Null<OrderedMember> {
+		if (m.index == 0 || m.branchBefore) return null;
+		final prev: OrderedMember = members[m.index - 1];
+		// The one pair whose canonical order the LANGUAGE forbids: `m` is ranked above `prev` and
+		// its initializer reads `prev`, so putting it first would read a field before it is
+		// initialized. Skipping only THIS pair — rather than consulting the fix path's whole-type
+		// `reorderRefusal` here — is what keeps the container's other order findings reported.
+		if (MemberInitDeps.initReadsSibling(m, prev, source)) return null;
+		if (elseExempt) return m.rank < prev.rank && comparePlaces(m, prev, plan) < 0 ? prev : null;
+		if (comparePlaces(m, prev, plan) >= 0) return null;
+		for (back in 1...m.index + 1) {
+			final above: OrderedMember = members[m.index - back];
+			if (outranks(m, above, plan) && !MemberInitDeps.initReadsSibling(m, above, source)) return above;
+		}
+		return null;
 	}
 
 	/**
@@ -561,42 +604,8 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	/** `members` in canonical order - the permutation the fixer emits when the init phase constrains nothing. */
 	private static function canonicalSort(members: Array<OrderedMember>, plan: SortPlan): Array<OrderedMember> {
 		final sorted: Array<OrderedMember> = members.copy();
-		sorted.sort(compareOrder.bind(_, _, plan));
+		sorted.sort(comparePlaces.bind(_, _, plan));
 		return sorted;
-	}
-
-	/**
-	 * The canonical order restricted to the permutations the init phase allows: a linear extension of
-	 * the constraint edges that takes the canonically-smallest available member at each step, so a
-	 * pinned pair costs only that pair and every member no edge holds still reaches its canonical slot.
-	 *
-	 * Acyclic BY CONSTRUCTION: every edge runs from a lower source position to a higher one, so the
-	 * source order is itself a linear extension and no step can run out of candidates - a step that
-	 * does is a broken invariant, not bad input. Idempotent for the reason the edges are
-	 * permutation-independent: they are read off the pair's CURRENT relative order, which the result
-	 * preserves, and `compareOrder` breaks its last tie on source position.
-	 */
-	private static function constrainedSort(
-		members: Array<OrderedMember>, plan: SortPlan, constraints: Array<InitOrderConstraint>
-	): Array<OrderedMember> {
-		final indegree: Array<Int> = [ for (_ in members) 0 ];
-		for (c in constraints) indegree[c.after.index]++;
-		final taken: Array<Bool> = [ for (_ in members) false ];
-		final out: Array<OrderedMember> = [];
-		while (out.length < members.length) {
-			var best: Int = -1;
-			for (i in 0...members.length)
-				if (!taken[i] && indegree[i] == 0 && (best < 0 || compareOrder(members[i], members[best], plan) < 0)) best = i;
-			if (best < 0)
-				throw new Exception(
-					'member-order: the init-order constraints hold a cycle, which edges from a lower to a higher '
-						+ 'source position cannot form'
-				);
-			taken[best] = true;
-			out.push(members[best]);
-			for (c in constraints) if (c.before.index == best) indegree[c.after.index]--;
-		}
-		return out;
 	}
 
 	/**
@@ -617,37 +626,6 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			prev = key;
 		}
 		return true;
-	}
-
-	/** Whether `order` holds every member at its own source position - the sort moved nothing. */
-	private static function orderUnchanged(order: Array<OrderedMember>): Bool {
-		for (i in 0...order.length) if (order[i].index != i) return false;
-		return true;
-	}
-
-	/**
-	 * The init-phase constraint that leaves this reorder nothing to do, or null when it can still move
-	 * something. Two shapes reach it and both are one fact to a reader: `sorted` VIOLATES a constraint
-	 * - only a container whose conditional blocks must stay atomic produces one, since that falls back
-	 * to the canonical order - or `sorted` IS the source order back again while the canonical order
-	 * wanted something else, so every improvement it wanted was pinned.
-	 *
-	 * It names the first constraint holding the REPORTED member, so the finding is told about its own
-	 * pin; with none holding it the container's first constraint still names the gate that closed,
-	 * which beats a finding that says nothing.
-	 */
-	private static function initPin(
-		canonical: Array<OrderedMember>, sorted: Array<OrderedMember>, reported: OrderedMember, constraints: Array<InitOrderConstraint>
-	): Null<InitOrderConstraint> {
-		final at: Array<Int> = [ for (_ in sorted) 0 ];
-		for (i in 0...sorted.length) at[sorted[i].index] = i;
-		final violated: Null<InitOrderConstraint> = constraints.find(c -> at[c.after.index] < at[c.before.index]);
-		return if (violated != null)
-			violated
-		else if (!orderUnchanged(sorted) || orderUnchanged(canonical))
-			null
-		else
-			constraints.find(c -> c.before.node == reported.node || c.after.node == reported.node) ?? constraints[0];
 	}
 
 	/**
@@ -672,7 +650,8 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 		return conditional.length == 0 || (
 			regionContentCovered(conditional, members, source, regions, directives)
 			&& uncoveredIsDirectiveOnly(
-				source, regions, directives, members[0].regionFrom, members[members.length - 1].regionTo, coveredSlotSpans(members)
+				source, regions, directives, members[0].regionFrom, members[members.length - 1].regionTo,
+				MemberSlots.coveredSlotSpans(members)
 			)
 		);
 	}
@@ -823,8 +802,8 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	 * array, and `outOfOrder` never answers the member at index 0.
 	 */
 	private static function firstOrderIssue(members: Array<OrderedMember>, source: String, plan: SortPlan): Null<LayoutIssue> {
-		final bad: Array<OrderedMember> = outOfOrder(members, source, plan);
-		return bad.length == 0 ? null : orderIssue(bad[0], members[bad[0].index - 1], plan, MemberSlots.hasUnmodelledElse(members));
+		final bad: Array<MisplacedMember> = outOfOrder(members, source, plan);
+		return bad.length == 0 ? null : orderIssue(bad[0].member, bad[0].rival, plan, MemberSlots.hasUnmodelledElse(members));
 	}
 
 	/**
@@ -871,11 +850,20 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			ranked[key] = ordinal;
 			if (MemberSlots.uniformInline(bucket)) rankedInline.push(key);
 		}
+		final documentedFirst: Bool = scan.spacing.separateDocumented;
+		final free: SortPlan = {
+			groupFirst: groupFirst,
+			ranked: ranked,
+			rankedInline: rankedInline,
+			documentedFirst: documentedFirst,
+			seats: null
+		};
 		return {
 			groupFirst: groupFirst,
 			ranked: ranked,
 			rankedInline: rankedInline,
-			documentedFirst: scan.spacing.separateDocumented
+			documentedFirst: documentedFirst,
+			seats: FixedOrderMeta.seats(members, compareOrder.bind(_, _, free), blocksContiguous)
 		};
 	}
 
@@ -907,7 +895,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	private static function regionContentCovered(
 		block: Array<OrderedMember>, all: Array<OrderedMember>, source: String, regions: Array<LexRegion>, directives: Array<CondDirective>
 	): Bool {
-		final covered: Array<Span> = coveredSlotSpans(all);
+		final covered: Array<Span> = MemberSlots.coveredSlotSpans(all);
 		final seen: Array<String> = [];
 		for (m in block) {
 			final key: String = '${m.regionFrom} ${m.regionTo}';
@@ -964,6 +952,23 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			lineFrom = lineTo + 1;
 		}
 		return true;
+	}
+
+	/**
+	 * The order the report asks for and the fix writes: `compareOrder`,
+	 * unless the type's `FixedOrderMeta` members bend it (`SortPlan.seats`).
+	 */
+	private static function comparePlaces(a: OrderedMember, b: OrderedMember, plan: SortPlan): Int {
+		final seats: Null<Array<Int>> = plan.seats;
+		return seats == null ? compareOrder(a, b, plan) : seats[a.index] - seats[b.index];
+	}
+
+	/**
+	 * Whether `ahead` belongs above `behind` for a reason of its own: by its rank keys AND in the order the fix writes. The two
+	 * differ only beside a `FixedOrderMeta` member, which stands low because another one holds it there.
+	 */
+	private static function outranks(ahead: OrderedMember, behind: OrderedMember, plan: SortPlan): Bool {
+		return compareOrder(ahead, behind, plan) < 0 && comparePlaces(ahead, behind, plan) < 0;
 	}
 
 	/**
@@ -1099,35 +1104,22 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	 * violate the declarative-format invariant - so the relative order of ALL annotated members is
 	 * preserved and only unannotated ones move.
 	 *
-	 * Without an `index` (a check invoked directly, no lint scope) there is nothing to ask, and without
-	 * the type in scope the answer is no: same narrow-scope limitation the seven other consumers of
-	 * `transitivelyCarriesBuildMacro` carry. `file` is the source this fix pass is rewriting, and it is
+	 * `index` is asked only when that order would change, and answers over the run's resolution scope, since the interface carrying the
+	 * builder seldom stands in the file being fixed; where no scope holds it the
+	 * answer is no. `file` is the source this fix pass is rewriting, and it is
 	 * what makes the gate answer about THIS container rather than about a same-named type in another
 	 * package - see the predicate's own doc for the measured cost of not naming it.
 	 */
 	private static function macroBuiltMetaOrderKept(
-		members: Array<OrderedMember>, sorted: Array<OrderedMember>, container: QueryNode, index: Null<SymbolIndex>, file: Null<String>
+		members: Array<OrderedMember>, sorted: Array<OrderedMember>, container: QueryNode, index: () -> Null<SymbolIndex>,
+		file: Null<String>
 	): Bool {
-		if (index == null) return true;
+		final before: Array<Int> = [ for (m in members) if (m.metaNames.length > 0) m.index ];
+		final after: Array<Int> = [ for (m in sorted) if (m.metaNames.length > 0) m.index ];
 		final owner: Null<String> = container.name;
-		if (owner == null || !index.traits.transitivelyCarriesBuildMacro(owner, file)) return true;
-		final before: Array<Int> = [ for (m in members) if (m.hasMeta) m.index ];
-		final after: Array<Int> = [ for (m in sorted) if (m.hasMeta) m.index ];
-		return before.join(',') == after.join(',');
-	}
-
-	/**
-	 * Every byte range a rebuild re-emits verbatim - each member's own slot plus its absorbed
-	 * lead doc - from-sorted for the linear scan `uncoveredIsDirectiveOnly` does over it.
-	 */
-	private static function coveredSlotSpans(members: Array<OrderedMember>): Array<Span> {
-		final covered: Array<Span> = [];
-		for (m in members) {
-			covered.push(m.span);
-			if (m.leadTrivia.length > 0) covered.push(new Span(m.leadFrom, m.leadFrom + m.leadTrivia.length));
-		}
-		covered.sort(Span.byFrom);
-		return covered;
+		if (owner == null || before.join(',') == after.join(',')) return true;
+		final known: Null<SymbolIndex> = index();
+		return known == null || !known.traits.transitivelyCarriesBuildMacro(owner, file);
 	}
 
 	/**
@@ -1139,7 +1131,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 		final members: Array<OrderedMember> = membersOf(container, scan);
 		final source: String = scan.source;
 		final plan: SortPlan = computePlan(members, scan);
-		final broken: Array<OrderedMember> = asked == null ? [] : outOfOrder(members, source, plan);
+		final broken: Array<MisplacedMember> = asked == null ? [] : outOfOrder(members, source, plan);
 		if (asked == null || broken.length == 0) {
 			final first: Null<LayoutIssue> = firstLayoutIssue(
 				members, source, plan, MemberSpacing.forContainer(scan.spacing, container.kind)
@@ -1147,19 +1139,19 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			return first == null ? [] : [first];
 		}
 		if (MemberSlots.hasUnmodelledElse(members))
-			return [ for (m in broken) if (asked(m.span)) orderIssue(m, members[m.index - 1], plan, true) ];
+			return [ for (found in broken) if (asked(found.member.span)) orderIssue(found.member, found.rival, plan, true) ];
 		final misplaced: Array<MisplacedMember> = MisplacedMembers.among(
 			members, canonicalSort(members, plan), asked,
 			(lower, upper) ->
-				compareOrder(lower, upper, plan) < 0
+				outranks(lower, upper, plan)
 				&& !MemberSlots.areAlternatives(lower, upper)
 				&& !MemberInitDeps.initReadsSibling(lower, upper, source),
 			m -> sectionOf(m.rank)
 		);
 		// The member a whole-file run names is never lost when the window holds it, whichever members `among` trusts.
-		final first: OrderedMember = broken[0];
-		final named: Array<MisplacedMember> = !asked(first.span) || misplaced.exists(found -> found.member == first)
-			? misplaced : misplaced.concat([{ member: first, rival: members[first.index - 1] }]);
+		final first: MisplacedMember = broken[0];
+		final named: Array<MisplacedMember> = !asked(first.member.span) || misplaced.exists(found -> found.member == first.member)
+			? misplaced : misplaced.concat([first]);
 		named.sort((a, b) -> Compare.compareInt(a.member.index, b.member.index));
 		return named.map(found -> orderIssue(found.member, found.rival, plan, false));
 	}

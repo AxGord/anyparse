@@ -6,8 +6,6 @@ import anyparse.check.common.members.MemberInitDeps;
 import anyparse.check.common.members.MemberSlots;
 import anyparse.check.scan.RunScan;
 import anyparse.ds.Set;
-import anyparse.query.CondDirectives;
-import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -34,18 +32,16 @@ import anyparse.query.SymbolIndex;
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
-		final metaKinds: Array<String> = plugin.metaShape().metaKinds;
+		final metas: MetaShape = plugin.metaShape();
 		final containers: Array<String> = shape.visibilityContainerKinds ?? [];
 		final deferred: Array<String> = (shape.lambdaKinds ?? []).concat([ for (k in [shape.namedFnExprKind]) if (k != null) k ]);
 		return RunScan.collect(files, plugin, (entry, tree, out) -> {
 			final reported: Set<Int> = new Set<Int>();
-			final regions: Array<LexRegion> = plugin.lexicalRegions(entry.source);
-			final directives: Array<CondDirective> = CondDirectives.scan(entry.source, shape, () -> regions);
+			final scan: SlotScan = MemberSlots.plainScan(entry.source, shape, metas, plugin.lexicalRegions(entry.source));
 			function walk(node: QueryNode, typeName: Null<String>): Void {
 				final container: Bool = containers.contains(node.kind);
 				final owner: Null<String> = container ? node.name ?? typeName : typeName;
-				final members: Array<OrderedMember> = container
-					? MemberSlots.collectMembers(node, entry.source, shape, metaKinds, [], regions, null, directives) : [];
+				final members: Array<OrderedMember> = container ? MemberSlots.collectMembers(node, scan) : [];
 				for (m in members) {
 					final span: Null<Span> = m.initNode?.span;
 					if (span == null || !m.isStatic || reported.has(span.from)) continue;

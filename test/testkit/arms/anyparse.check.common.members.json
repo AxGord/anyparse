@@ -1903,7 +1903,7 @@
 			"type": "anyparse.check.common.members.MemberOrder",
 			"method": "layoutIssues",
 			"find": "first == null ? [] : [first]",
-			"replace": "outOfOrder(members, source, plan).map(m -> orderIssue(m, members[m.index - 1], plan, false))",
+			"replace": "outOfOrder(members, source, plan).map(found -> orderIssue(found.member, found.rival, plan, false))",
 			"note": "a run nothing narrows reports every break of a type, so the counts and baselines of every project move"
 		},
 		{
@@ -1963,7 +1963,7 @@
 			"name": "M-MO-PIN-OF-ANOTHER",
 			"type": "anyparse.check.common.members.MemberOrder",
 			"method": "emitReorder",
-			"find": "(initPin(canonical, sorted, m, constraints) ?? held).kind",
+			"find": "(MemberInitDeps.initPin(canonical, sorted, m, constraints) ?? held).kind",
 			"replace": "held.kind",
 			"note": "every finding of a pinned type is told the pin of the first one, which may hold another member"
 		},
@@ -1987,7 +1987,7 @@
 			"name": "M-MO-WINDOW-FIRST-LOST",
 			"type": "anyparse.check.common.members.MemberOrder",
 			"method": "layoutIssues",
-			"find": "!asked(first.span) || ",
+			"find": "!asked(first.member.span) || ",
 			"replace": "true || ",
 			"note": "a narrowed run is silent on a member the whole-file run names"
 		},
@@ -2149,6 +2149,117 @@
 			"find": "if (UnseenCode.keepsAddress(node, s.shape) &&",
 			"replace": "if (false && UnseenCode.keepsAddress(node, s.shape) &&",
 			"note": "a field whose address is kept becomes a local, and the address dangles when the method returns"
+		},
+		{
+			"name": "M-MO-FIXED-REPORT-UNREAD",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "run",
+			"find": "fixedOrderMetaOf(entry.file, plugin.metaShape())",
+			"replace": "[]",
+			"note": "the REPORT path ignores fixedOrderMeta, so it asks two constructor-argument fields to pass each other"
+		},
+		{
+			"name": "M-MO-FIXED-FIX-UNREAD",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "fix",
+			"find": "file == null ? [] : fixedOrderMetaOf(file, plugin.metaShape())",
+			"replace": "[]",
+			"note": "the FIX path ignores fixedOrderMeta, so sorting any other field reorders the constructor arguments with it"
+		},
+		{
+			"name": "M-MO-FIXED-RIVAL-PREDECESSOR",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "outrankedAbove",
+			"find": "if (outranks(m, above, plan) && !MemberInitDeps.initReadsSibling(m, above, source)) return above;",
+			"replace": "return above;",
+			"note": "a finding names the predecessor even where a listed member above holds it there, so its reason states an order the two do not have"
+		},
+		{
+			"name": "M-MO-FIXED-RIVAL-READ",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "outrankedAbove",
+			"find": " && !MemberInitDeps.initReadsSibling(m, above, source)) return above;",
+			"replace": ") return above;",
+			"note": "a member is asked to pass the listed one its initializer reads, which no order may do"
+		},
+		{
+			"name": "M-MO-FIXED-ELSE-RANK-ALONE",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "outrankedAbove",
+			"find": "comparePlaces(m, prev, plan) < 0",
+			"replace": "true",
+			"note": "a type whose branches have no model sets two listed members against each other by rank"
+		},
+		{
+			"name": "M-MO-FIXED-WINDOW-RANK-ALONE",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "outranks",
+			"find": " && comparePlaces(ahead, behind, plan) < 0",
+			"replace": "",
+			"note": "a narrowed run weighs members by rank alone, so it asks a listed one to pass another"
+		},
+		{
+			"name": "M-MO-FIXED-LOST-BESIDE-INIT",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "emitReorder",
+			"find": "FixedOrderMeta.edges(members).concat(constraints.map(c -> { before: c.before.index, after: c.after.index }))",
+			"replace": "constraints.map(c -> { before: c.before.index, after: c.after.index })",
+			"note": "a type with an initializer constraint sorts under it alone, so a listed member held by an initializer is passed by the next one"
+		},
+		{
+			"name": "M-MO-MACRO-REPORT-SCOPE",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "fix",
+			"find": "IndexScope.resolutionIndexOf(plugin) ?? index",
+			"replace": "index",
+			"note": "the build-macro gate asks the linted files alone, so a one-file fix reorders the annotated members of a type whose builder stands elsewhere"
+		},
+		{
+			"name": "M-FIXED-FIRST-NAME-ONLY",
+			"type": "anyparse.check.common.members.FixedOrderMeta",
+			"method": "mark",
+			"find": "listed.contains(Meta.bareName(tag, metas))",
+			"replace": "listed[0] == Meta.bareName(tag, metas)",
+			"note": "only the first listed metadata holds its members, so two services declared by different ones swap their creation order"
+		},
+		{
+			"name": "M-FIXED-STATIC-APART",
+			"type": "anyparse.check.common.members.FixedOrderMeta",
+			"method": "edges",
+			"find": "m -> m.fixedOrder",
+			"replace": "m -> m.fixedOrder && !m.isStatic",
+			"note": "a listed static field passes a listed instance one, though the builder walks both as one list"
+		},
+		{
+			"name": "M-FIXED-CONDITIONAL-APART",
+			"type": "anyparse.check.common.members.FixedOrderMeta",
+			"method": "edges",
+			"find": "m -> m.fixedOrder",
+			"replace": "m -> m.fixedOrder && m.condition == null",
+			"note": "a listed field inside a conditional region passes one outside it"
+		},
+		{
+			"name": "M-FIXED-SPLIT-BLOCK",
+			"type": "anyparse.check.common.members.FixedOrderMeta",
+			"method": "seats",
+			"find": "if (writable(reached)) for",
+			"replace": "for",
+			"note": "the report asks for an order that splits a conditional block, which the fix never writes"
+		},
+		{
+			"name": "M-MO-FIXED-GAP",
+			"type": "anyparse.check.common.members.MemberSpacing",
+			"method": "ownWant",
+			"find": "a.isField && b.isField && a.fixedOrder && b.fixedOrder ? null : { count: 1, atLeast: false, rule: RankBoundary }",
+			"replace": "{ count: 1, atLeast: false, rule: RankBoundary }",
+			"note": "a run of listed fields is cut by a blank line at every change of visibility"
+		},
+		{
+			"name": "M-MO-META-CONDITIONAL-UNREAD",
+			"type": "anyparse.check.common.members.MemberSlots",
+			"method": "tagsOf",
+			"force": "[]",
+			"note": "an annotation written inside a conditional prefix is not seen, so its field moves as an unlisted one"
 		}
 	]
 }

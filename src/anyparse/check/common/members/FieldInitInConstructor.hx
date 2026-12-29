@@ -226,7 +226,7 @@ using anyparse.util.Strings;
 		final annotation: Null<String> = site.typeAnnotation;
 		if (owner == null || annotation == null || index == null || !isBareLiteral(site.defaultNode, shape)) return null;
 		final reused: Null<String> = constantHoldingTheDefault(
-			site, source, shape, plugin.metaShape().metaKinds, annotation, plugin.lexicalRegions(source)
+			site, source, shape, plugin.metaShape(), annotation, plugin.lexicalRegions(source)
 		);
 		if (reused != null) return reused;
 		final ownerName: String = owner;
@@ -245,7 +245,7 @@ using anyparse.util.Strings;
 		if (!idx.typing.members.typeProvablyLacksMember(ownerName, newName, file)) return null;
 		if (_runClaims.defers(ownerName, newName, idx)) return null;
 		final at: Null<Int> = constantsRankSplice(
-			site.container, decl, source, shape, plugin.metaShape().metaKinds, ownerName, plugin.lexicalRegions(source)
+			site.container, decl, source, shape, plugin.metaShape(), ownerName, plugin.lexicalRegions(source)
 		);
 		if (at == null) return null;
 		_runClaims.claim(ownerName, newName, idx);
@@ -269,9 +269,9 @@ using anyparse.util.Strings;
 	 * than a reuse.
 	 */
 	private static function constantHoldingTheDefault(
-		site: CtorDefaultSite, source: String, shape: RefShape, metaKinds: Array<String>, annotation: String, regions: Array<LexRegion>
+		site: CtorDefaultSite, source: String, shape: RefShape, metas: MetaShape, annotation: String, regions: Array<LexRegion>
 	): Null<String> {
-		for (m in MemberSlots.collectMembers(site.container, source, shape, metaKinds, [], regions)) {
+		for (m in MemberSlots.collectMembers(site.container, MemberSlots.plainScan(source, shape, metas, regions))) {
 			final init: Null<QueryNode> = m.initNode;
 			final name: Null<String> = m.node.name;
 			final declSpan: Null<Span> = m.node.span;
@@ -293,11 +293,11 @@ using anyparse.util.Strings;
 	 * A member inside a `#if` region is no anchor: the splice must land in every build.
 	 */
 	private static function constantsRankSplice(
-		container: QueryNode, decl: TypeDeclMatch, source: String, shape: RefShape, metaKinds: Array<String>, ownerName: String,
+		container: QueryNode, decl: TypeDeclMatch, source: String, shape: RefShape, metas: MetaShape, ownerName: String,
 		regions: Array<LexRegion>
 	): Null<Int> {
 		var at: Int = -1;
-		for (m in MemberSlots.collectMembers(container, source, shape, metaKinds, [], regions))
+		for (m in MemberSlots.collectMembers(container, MemberSlots.plainScan(source, shape, metas, regions)))
 			if (m.condition == null && m.rank - MemberRank.StaticPrivateImmutableField <= 0) at = m.span.to;
 		if (at >= 0) return at;
 		final brace: Null<Int> = RefactorSupport.typeBodyBraceOffset(source, decl, ownerName, regions);

@@ -75,6 +75,13 @@ typedef MetaHit = {
 		return out;
 	}
 
+	/** `tag` without the sign its grammar opens it with (`MetaShape.nameLeads`), so the spellings of one annotation compare equal. */
+	public static function bareName(tag: String, shape: MetaShape): String {
+		final leads: Null<Array<String>> = shape.nameLeads;
+		if (leads != null) for (lead in leads) if (tag.startsWith(lead)) return tag.substring(lead.length);
+		return tag;
+	}
+
 	private static function walk(
 		node: QueryNode, shape: MetaShape, source: String, ancestorDecl: Null<QueryNode>, out: Array<MetaHit>
 	): Void {
@@ -112,6 +119,7 @@ typedef MetaHit = {
 		final rawName: String = metaNode.name ?? '';
 		final parenIdx: Int = rawName.indexOf('(');
 		final tag: String = StringTools.trim(parenIdx < 0 ? rawName : rawName.substring(0, parenIdx));
+
 		final args: Array<String> = if (metaNode.children.length > 0) {
 			metaNode.children.map(c -> sliceSpan(source, c.span).trim());
 		} else if (parenIdx >= 0) {

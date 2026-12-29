@@ -42,6 +42,110 @@
 			"site": "IfStmt:0",
 			"hash": "b218ee2996eb4fefce9a3c96584fa972",
 			"reason": "equivalent: the names the files of the run read as values are refused before this list is asked, so adding them again changes no answer"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberEdges",
+			"member": "sorted",
+			"operator": "boundary-flip",
+			"site": "Lt:2",
+			"hash": "e6e2211cab2e62c719f54613a38b14a9",
+			"reason": "two different members never compare equal: the last tie breaks on the source index"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberEdges",
+			"member": "sorted",
+			"operator": "condition-false",
+			"site": "IfStmt:1",
+			"hash": "2411861dce3497a57488d0250d34e7fd",
+			"reason": "every kept pair runs from a lower to a higher source position, so a step always has a candidate and the throw is unreachable"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberEdges",
+			"member": "sorted",
+			"operator": "delete-statement",
+			"site": "IfStmt:1",
+			"hash": "2411861dce3497a57488d0250d34e7fd",
+			"reason": "every kept pair runs from a lower to a higher source position, so a step always has a candidate and the throw is unreachable"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberEdges",
+			"member": "sorted",
+			"operator": "delete-statement",
+			"site": "ThrowStmt:0",
+			"hash": "0683725b421fbb98424612ba68f9e963",
+			"reason": "every kept pair runs from a lower to a higher source position, so a step always has a candidate and the throw is unreachable"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberInitDeps",
+			"member": "initPin",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "06d1185584fca256c200da3e73334b36",
+			"reason": "the two members of a constraint are different, so they never share a place"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "emitReorder",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "63fd9d046baa9bebef3de5a19063344d",
+			"reason": "with no initializer constraint the kept sort holds only the listed pairs, which the compared places already keep, so it returns the canonical order"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "outrankedAbove",
+			"operator": "boundary-flip",
+			"site": "Lt:1",
+			"hash": "7f5d75b17d4e795446e25a64012e9132",
+			"reason": "two different members never compare equal: the last tie breaks on the source index"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "outrankedAbove",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "1db645ff94ddbcd452157838732b5154",
+			"reason": "two different members never compare equal: the last tie breaks on the source index"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "outranks",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "cde99e5cf370ed1745759de53c7db569",
+			"reason": "two different members never compare equal: the last tie breaks on the source index"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberOrder",
+			"member": "outranks",
+			"operator": "boundary-flip",
+			"site": "Lt:1",
+			"hash": "e9faddde6b5e7b5bb84fe219dc80a166",
+			"reason": "two different members never compare equal: the last tie breaks on the source index"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberSlots",
+			"member": "coveredSlotSpans",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "899aa8baad9af874cebdfac35921530f",
+			"reason": "a slot without lead trivia would add an empty span, which covers no byte"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberSlots",
+			"member": "coveredSlotSpans",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "ee634b39e541a94402f22969cec7eb63",
+			"reason": "a slot without lead trivia would add an empty span, which covers no byte"
+		},
+		{
+			"type": "anyparse.check.common.members.MemberSlots",
+			"member": "tagsOf",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "598ca597df291434a44d0cbf2145efa6",
+			"reason": "a conditional prefix holds only annotations, nested regions and modifiers, and the last two have no name"
 		}
 	]
 }

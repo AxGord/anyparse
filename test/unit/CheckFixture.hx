@@ -73,6 +73,18 @@ typedef LintFixRun = { final files: Map<String, String>; final stderr: String; f
 	}
 
 	/**
+	 * The findings of a run narrowed to the elements whose text holds one of `asked`, under the config `json`: only the linter
+	 * hands a `WindowAnchored` check its window.
+	 */
+	public static function narrowed(check: Check, source: String, asked: Array<String>, json: String = '{}'): Array<Violation> {
+		final config: LintConfig = LintConfig.parse(json);
+		return Linter.run([{ file: 'C.hx', source: source }], new HaxeQueryPlugin(), [check], _ -> config, false, {
+			window: (_, text) -> span -> asked.exists(part -> text.substring(span.from, span.to).indexOf(part) >= 0),
+			keep: found -> found
+		});
+	}
+
+	/**
 	 * One `run` + `fix` pass the way `lint --fix` makes it: the findings `violationsIn` reads over `files`, and
 	 * `check.fix` over the findings in `file` (default: the first file) with the same host and the REPORT index
 	 * of `files` — the index `LintFixDriver` hands every fix.

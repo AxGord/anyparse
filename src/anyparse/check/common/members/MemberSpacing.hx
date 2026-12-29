@@ -301,7 +301,8 @@ private typedef DirectiveGap = { final ifEdit: Null<{ span: Span, text: String }
 
 	/**
 	 * The check's own spacing rule for the adjacent slots `a` and `b`, or null when it has no opinion: different-rank
-	 * neighbours want exactly one blank line; same-rank FIELD neighbours want none (a tight group) - save, under the
+	 * neighbours want exactly one blank line, save two fields `FixedOrderMeta` keeps in source order, whose run crosses ranks as it
+	 * pleases; same-rank FIELD neighbours want none (a tight group) - save, under the
 	 * opt-in `separateInlineSubgroup` option (`separateInline`), exactly one at the boundary between the rank's `inline`
 	 * subgroup and the rest of it (`inlineSubgroupBoundary`), and, under `separateDocumentedSubgroup`, exactly one at the boundary of
 	 * the documented subgroup (`documentedSubgroupBoundary`, asked first because a
@@ -310,7 +311,7 @@ private typedef DirectiveGap = { final ifEdit: Null<{ span: Span, text: String }
 	 */
 	private static function ownWant(a: OrderedMember, b: OrderedMember, source: String, spacing: SpacingPolicy): Null<GapWant> {
 		return if (a.rank != b.rank)
-			{ count: 1, atLeast: false, rule: RankBoundary }
+			(a.isField && b.isField && a.fixedOrder && b.fixedOrder ? null : { count: 1, atLeast: false, rule: RankBoundary })
 		else if (documentedSubgroupBoundary(a, b, spacing.separateDocumented))
 			{ count: 1, atLeast: false, rule: DocumentedBoundary }
 		else if (!b.isField || slotStartsWithComment(a, source) || slotStartsWithComment(b, source))

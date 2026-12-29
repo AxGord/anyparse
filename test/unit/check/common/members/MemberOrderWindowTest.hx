@@ -306,10 +306,7 @@ class MemberOrderWindowTest extends Test {
 
 	/** `narrowed` over a whole source text. */
 	private static function narrowedSource(source: String, asked: Array<String>): Array<Violation> {
-		return Linter.run([{ file: 'C.hx', source: source }], new HaxeQueryPlugin(), [new MemberOrder()], null, false, {
-			window: (_, text) -> span -> asked.exists(part -> text.substring(span.from, span.to).indexOf(part) >= 0),
-			keep: found -> found
-		});
+		return CheckFixture.narrowed(new MemberOrder(), source, asked);
 	}
 
 }

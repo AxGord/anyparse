@@ -21,6 +21,9 @@ package anyparse.check.common.members;
 	/** The rule's id, under which `apq.json` keeps these options. */
 	public static final RULE_ID: String = 'member-order';
 
+	/** The key that lists the metadata whose members keep their relative source order. */
+	public static final FIXED_ORDER_META: String = 'fixedOrderMeta';
+
 	/**
 	 * `config` with this rule's review budget set to `lines`: the one place that knows the rule id and the option key, so a
 	 * run-wide override never names either.
