@@ -1,10 +1,13 @@
 package dev;
 
 import anyparse.core.PoolLease;
+import anyparse.query.ArmTypePath;
 import anyparse.util.Compare;
+import dev.ArmRegistry.ArmRecord;
 import dev.MutantLedger.MutantEntry;
 import dev.MutantOperators.Mutant;
 import dev.MutantOperators.MutantPlan;
+import dev.MutantSite.MutantAddress;
 import dev.MutationArm.ArmBinaries;
 import dev.MutationArm.ArmCut;
 import dev.MutationArm.ArmJob;
@@ -13,11 +16,14 @@ import dev.MutationArm.SchemaPlan;
 import dev.MutationCheck.CheckOutcome;
 import dev.MutationCheck.TrackVerdict;
 import dev.MutationReach.MemberReach;
+import dev.MutationSchemaBuild.ComposedBuild;
+import dev.MutationSchemaBuild.CopyLoss;
 import devkit.AutoKiller;
 import devkit.Cmd.cmd;
 import devkit.Result;
 import devkit.TmpLifecycle;
 import haxe.Exception;
+import haxe.ds.Either;
 import haxe.io.Path;
 import js.node.Os;
 import sys.FileSystem;
@@ -99,8 +105,17 @@ typedef AutoJob = {
 	/** A mutant whose compiled copy is the unmutated member's: no test can tell it apart. */
 	public static final EQUIVALENT: String = 'EQUIVALENT';
 
-	/** A mutant the run could not judge: no copy of it in the composed build, or no record of its member's reach. */
+	/** A mutant whose own cut does not compile: no program holds it, so there is nothing to test. */
+	public static final NOT_COMPILED: String = 'NO-COMPILE';
+
+	/**
+	 * A mutant nothing checked: the composed build has no form for it, though its cut may well compile, or nobody recorded what
+	 * reaches its member. It fails the run until a declared arm cuts its member (`BY_ARM`).
+	 */
 	public static final NOT_RUN: String = 'NOT-RUN';
+
+	/** A mutant that did not run, of a member a declared arm cuts: the gate's arms row kills that arm with a build of its own. */
+	public static final BY_ARM: String = 'BY-ARM';
 
 	/** A submitted mutant the check gave no verdict, as a refused check leaves every track: an error, it fails the run. */
 	public static final NO_VERDICT: String = 'NO-VERDICT';
@@ -215,7 +230,7 @@ typedef AutoJob = {
 			'$op ${made.count(o -> o.verdict == EQUIVALENT)}/${made.length}';
 		});
 		lines.push('equivalent, dropped unrun: ${shares.join(', ')}');
-		lines.push('total: ${outcomes.length} mutant(s), ${tallyOf(totals)}');
+		lines.push('total: ${outcomes.length} mutant(s), ${tallyOf(totals)}${uncheckedNote(outcomes, controlMutants)}');
 		var wall: Float = 0;
 		var held: Float = 0;
 		for (phase in phases) {
@@ -233,20 +248,50 @@ typedef AutoJob = {
 
 	/**
 	 * The end of a mutant decided before any run, or null when it runs: its cut did not render, the composed build holds no
-	 * copy `id` of it, or its copy compiles to the identity copy's JS in `output`.
+	 * `copy` of it, for its own compile error or for another reason, or its copy compiles to the identity copy's JS in `output`.
 	 */
 	public static function unrun(
-		mutant: Mutant, target: Null<ArmTarget>, id: Null<Int>, identity: Null<Int>, output: String
+		mutant: Mutant, target: Null<ArmTarget>, copy: Either<CopyLoss, Int>, identity: Null<Int>, output: String
 	): Null<AutoOutcome> {
 		final failure: Null<String> = target == null ? 'no target' : target.failure;
-		return if (failure != null)
-			outcome(mutant, MutationArm.APPLY_FAIL, failure)
-		else if (id == null)
-			outcome(mutant, NOT_RUN, 'no copy of it in the composed build: see its placements')
-		else if (identity != null && equivalent(output, id, identity, mutant.address.member))
-			outcome(mutant, EQUIVALENT, '')
-		else
-			null;
+		return if (failure != null) outcome(mutant, MutationArm.APPLY_FAIL, failure) else switch copy {
+			case Left(NotCompiled(message)): outcome(mutant, NOT_COMPILED, 'does not compile: $message');
+			case Left(NoForm(why)): outcome(mutant, NOT_RUN, 'no composed form: $why');
+			case Right(id) if (identity != null && equivalent(output, id, identity, mutant.address.member)):
+				outcome(mutant, EQUIVALENT, '');
+			case Right(_): null;
+		};
+	}
+
+	/**
+	 * The copy the composed build holds of the mutant whose plan row is `row` (null when its file is not composed), as `ids`
+	 * names it, or why it holds none. An error in a copy speaks for the cut only while the member's identity copy `identity`
+	 * compiles: where that one fails too, the composed form is what does not compile.
+	 */
+	public static function copyIn(id: Null<Int>, row: Null<Int>, identity: Null<Int>, losses: Map<Int, CopyLoss>): Either<CopyLoss, Int> {
+		if (id != null) return Right(id);
+		if (row == null) return Left(NoForm(MutationReach.MACRO_CODE));
+		return Left( switch identity == null ? null : losses[identity] {
+			case NotCompiled(message): NoForm('the copy of its member without the cut does not compile either: $message');
+			case _: losses[row] ?? NoForm('the composed build names no reason');
+		});
+	}
+
+	/** `end`, or for a mutant that did not run the same end left to the arms `armed` lists for its member (`armsByMember`). */
+	public static function leftToArm(end: AutoOutcome, armed: Map<String, Array<String>>): AutoOutcome {
+		final address: MutantAddress = end.mutant.address;
+		final arms: Null<Array<String>> = end.verdict == NOT_RUN ? armed[ArmTypePath.graphMember(address.type, address.member)] : null;
+		return arms == null ? end : outcome(end.mutant, BY_ARM, '${end.detail}; cut by ${arms.join(', ')}');
+	}
+
+	/** The names of the declared arms `records` holds, by the member each cuts (`GateArms.cutOf`). */
+	public static function armsByMember(records: Array<ArmRecord>): Map<String, Array<String>> {
+		final armed: Map<String, Array<String>> = [];
+		for (record in records) {
+			final member: Null<String> = GateArms.cutOf(record);
+			if (member != null) armed.push(member, record.key);
+		}
+		return armed;
 	}
 
 	/**
@@ -356,7 +401,10 @@ typedef AutoJob = {
 		if (targets == null) return 2;
 		final rendered: Array<String> = MutationArm.splitRendered(names, cuts, targets).rendered;
 		final ledger: Array<MutantEntry> = MutantLedger.read(gen);
+		final registry: String = Path.join([gen, ArmRegistry.DIRECTORY]);
+		final armed: Map<String, Array<String>> = armsByMember(FileSystem.exists(registry) ? ArmRegistry.read(registry) : []);
 		final plan: SchemaPlan = MutationArm.schemaPlan(job.repo, rendered, targets, gen, job.workroot);
+		final rows: Map<String, Int> = [ for (i => name in plan.candidates) name => i + 1 ];
 		final identities: Map<String, Int> = addIdentities(plan, targets, gen, job.workroot);
 		final dir: String = Path.join([job.workroot, 'schema']);
 		MutationArm.savePlan(dir, plan);
@@ -364,10 +412,9 @@ typedef AutoJob = {
 		cmd('git -C ${job.repo} worktree prune').run();
 		job.phases.push({ name: 'render', seconds: Sys.time() - rendering, threads: cores });
 		final building: Float = Sys.time();
-		final built: Bool = MutationSchemaBuild.run(job.repo, dir, job.tip) == 0
-			&& File.getContent(Path.join([dir, 'state'])).trim() == 'ready';
+		final built: ComposedBuild = MutationSchemaBuild.build(job.repo, dir, job.tip);
 		job.phases.push({ name: 'build', seconds: Sys.time() - building, threads: 1 });
-		if (!built) return refuse('the composed build failed: see $dir');
+		if (!built.ready) return refuse('the composed build failed: see $dir');
 		final output: String = File.getContent(Path.join([dir, 'test.js']));
 		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])));
 		final tracks: Array<AutoTrack> = [ for (i => name in names) {
@@ -380,14 +427,14 @@ typedef AutoJob = {
 				mutant: mutant,
 				copy: id,
 				range: i < planned.mutants.length,
-				decided: unrun(mutant, target, id, identity, output),
+				decided: unrun(mutant, target, copyIn(id, rows[name], identity, built.losses), identity, output),
 				proofs: []
 			};
 		} ];
 		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, reach, pins);
 		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks);
 		final proofs: Array<AutoOutcome> = [];
-		final outcomes: Array<AutoOutcome> = outcomesOf(tracks, checked?.verdicts ?? [], proofs);
+		final outcomes: Array<AutoOutcome> = outcomesOf(tracks, checked?.verdicts ?? [], proofs).map(leftToArm.bind(_, armed));
 		final report: AutoReport = report(outcomes, ledger, job.phases, planned.controlMutants, pins, proofs);
 		for (line in report.lines) Sys.println(line);
 		return report.status;
@@ -466,16 +513,26 @@ typedef AutoJob = {
 	}
 
 	private static function tallyOf(counts: Map<String, Int>): String {
-		final known: Array<String> = [KILLED, MutationSlot.HUNG, SURVIVED, ACCEPTED, EQUIVALENT, NOT_RUN];
+		final known: Array<String> = [
+			KILLED,
+			MutationSlot.HUNG,
+			SURVIVED,
+			ACCEPTED,
+			EQUIVALENT,
+			NOT_COMPILED,
+			BY_ARM,
+			NOT_RUN
+		];
 		var errors: Int = 0;
 		for (verdict => n in counts) if (!known.contains(verdict)) errors += n;
 		final hung: Int = counts[MutationSlot.HUNG] ?? 0;
 		return '${(counts[KILLED] ?? 0) + hung} killed ($hung hung), ${counts[SURVIVED] ?? 0} survived, '
-			+ '${counts[ACCEPTED] ?? 0} accepted, ${counts[EQUIVALENT] ?? 0} equivalent, ${counts[NOT_RUN] ?? 0} not run, $errors error';
+			+ '${counts[ACCEPTED] ?? 0} accepted, ${counts[EQUIVALENT] ?? 0} equivalent, ${counts[NOT_COMPILED] ?? 0} not compiled, '
+			+ '${counts[BY_ARM] ?? 0} left to an arm, ${counts[NOT_RUN] ?? 0} unchecked, $errors error';
 	}
 
 	private static function fails(verdict: String): Bool {
-		return ![KILLED, MutationSlot.HUNG, ACCEPTED, EQUIVALENT, NOT_RUN].contains(verdict);
+		return ![KILLED, MutationSlot.HUNG, ACCEPTED, EQUIVALENT, NOT_COMPILED, BY_ARM].contains(verdict);
 	}
 
 	private static function release(job: AutoJob, dirs: TmpLifecycle, status: Int): Void {
@@ -544,6 +601,18 @@ typedef AutoJob = {
 			final single: Null<AutoOutcome> = track.range ? null : isolated.find(o -> o.verdict == KILLED) ?? isolated[0];
 			track.decided ?? single ?? tracked(mutant, verdicts[track.name]);
 		} ];
+	}
+
+	/**
+	 * What the totals line says of the mutants nothing ran though their cuts may compile: the members that still need a
+	 * declared arm, and, when they are most of `outcomes`, that the row's reading rests on arms; empty for none.
+	 */
+	private static function uncheckedNote(outcomes: Array<AutoOutcome>, controls: Null<Array<Mutant>>): String {
+		final open: Array<String> = [];
+		for (o in outcomes) if (o.verdict == NOT_RUN && !(controls ?? []).contains(o.mutant)) open.pushUnique(o.member);
+		final lost: Int = outcomes.count(o -> o.verdict == NOT_RUN || o.verdict == BY_ARM);
+		return (lost * 2 > outcomes.length ? '; MOST DID NOT RUN' : '')
+			+ (open.length == 0 ? '' : '; needs a declared arm: ${open.join(', ')}');
 	}
 
 }

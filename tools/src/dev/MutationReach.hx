@@ -157,7 +157,7 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 	public static function record(
 		plan: ReachPlan, placements: String, compileTime: Array<Int>, reach: Array<String>, finished: Bool, clean: Bool = false
 	): Array<String> {
-		final placed: Map<Int, String> = placedOf(placements);
+		final placed: Map<Int, String> = MutationSchemaBuild.placedOf(placements);
 		final tests: Map<Int, Map<String, Array<String>>> = testsOf(reach);
 		final rows: Array<String> = [];
 		final unmapped: Array<String> = [];
@@ -391,17 +391,6 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 			MACRO_CODE;
 	}
 
-	/** Each placed id's state out of `MutationSchemaBuild.composePlan` rows: empty when composed, else the reason it was left out. */
-	private static function placedOf(placements: String): Map<Int, String> {
-		final placed: Map<Int, String> = [];
-		for (line in placements.split('\n')) {
-			final cells: Array<String> = line.split('\t');
-			final id: Null<Int> = Std.parseInt(cells[0]);
-			if (id != null && cells.length >= 2) placed[id] = cells[1] == 'ok' ? '' : cells[3] ?? 'not composed';
-		}
-		return placed;
-	}
-
 	/** The recorder's lines grouped by id, then by test class, each class with the methods that called it. */
 	private static function testsOf(reach: Array<String>): Map<Int, Map<String, Array<String>>> {
 		final tests: Map<Int, Map<String, Array<String>>> = [];
@@ -525,7 +514,7 @@ private typedef ReachSuite = { final line: String; final finished: Bool; final c
 	): ReachSuite {
 		// asked before the build writes its switches into the tree, where they would read as part of the change
 		final only: Null<Array<String>> = classesOf(SuiteImpact.ofTree(tree, base));
-		if (MutationSchemaBuild.buildIn(dir, tree) != 'ready') throw new Exception('the composed build failed: see $dir');
+		if (!MutationSchemaBuild.buildIn(dir, tree).ready) throw new Exception('the composed build failed: see $dir');
 		if (only != null && only.length == 0) return unrun('no test class depends on the change');
 		// only test.js holds the switches: a test that reads a source as text judges the commit's own
 		final plain: Result = cmd('git -C $tree checkout -q -- .').run();

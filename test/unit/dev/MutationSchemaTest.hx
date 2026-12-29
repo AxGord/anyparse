@@ -63,12 +63,10 @@ using StringTools;
 	public function testWhatACopyCannotStandForIsLeftOut(): Void {
 		final composed: SchemaFile = compose([
 			arm(1, 'FnMember:new', '{}', '{ trace(1); }'),
-			arm(2, 'FnMember:g', 'return 1;', 'return 2;'),
 			arm(3, 'FnMember:m', 'return null;', 'return macro 1;')
 		]);
 		Assert.equals('a constructor', composed.placements[0].skip);
-		Assert.equals('its body is not a block', composed.placements[1].skip);
-		Assert.equals('a macro method', composed.placements[2].skip);
+		Assert.equals('a macro method', composed.placements[1].skip);
 		Assert.equals(SOURCE, composed.text);
 	}
 
@@ -130,6 +128,26 @@ using StringTools;
 		final handed: String = '\t\t#if (js && !macro)\n\t\tjs.Syntax.code("globalThis.${MutationSchema.REACH_HOOK}?.({0})", id);\n'
 			+ '\t\t#end\n\t\treturn active == id;';
 		Assert.isTrue(text.contains(handed), text);
+	}
+
+	/** An expression body gets one block round its switch lines, on the lines it had; the copy of an inline method is not inline. */
+	@:pin('control')
+	@:killer('M-SCHEMA-INLINE-KEPT', 'M-SCHEMA-EXPRESSION-BODY-REFUSED')
+	public function testAnExpressionBodyIsSwitchedInABlockAndNoCopyIsInline(): Void {
+		final source: String = 'class D {\n\tpublic static inline function f(a: Int): Int return a;\n}\n';
+		final composed: SchemaFile = MutationSchema.compose(source, tree(source), plugin(), [
+			{ id: 1, select: 'FnMember:f', mutated: source.replace('return a', 'return 0') },
+			{ id: 2, select: 'FnMember:f', mutated: source.replace('return a', 'return -a') }
+		]);
+		final after: Array<String> = composed.text.split('\n');
+		Assert.equals(
+			'\tpublic static inline function f(a: Int): Int { if (__mutOn(1)) return __mut1_f(a); if (__mutOn(2)) '
+			+ 'return __mut2_f(a);return a; }',
+			after[1]
+		);
+		Assert.same([2, 2], composed.placements.map(at -> at.dispatch));
+		Assert.isTrue(composed.text.contains('\n\tpublic static function __mut2_f(a: Int): Int return -a;'), composed.text);
+		Assert.notNull(new HaxeQueryPlugin().parseFile(composed.text));
 	}
 
 	private static function compose(arms: Array<SchemaArm>): SchemaFile {

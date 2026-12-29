@@ -3,6 +3,10 @@ package dev;
 using StringTools;
 using Lambda;
 
+import anyparse.runtime.ParseError;
+import dev.compiler.CompilerMessage;
+import dev.compiler.CompilerMessageParser;
+
 /**
  * Why a mutated tree refused to compile.
  *
@@ -145,6 +149,14 @@ typedef BuildFailureResult = {
 			if (line.startsWith('Error:') || positioned(line)) found.push(line);
 		}
 		return found;
+	}
+
+	/** The errors of the log that name a place in a source file, in log order, warnings left out; a line of another form is none. */
+	public static function errorsAt(log: String): Array<CompilerMessage> {
+		return [ for (line in errorLines(log)) {
+			final message: Null<CompilerMessage> = try CompilerMessageParser.parse(line) catch (_: ParseError) null;
+			if (message != null) message;
+		} ];
 	}
 
 	/**

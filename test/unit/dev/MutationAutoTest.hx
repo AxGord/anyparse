@@ -9,12 +9,14 @@ import dev.MutationCheck;
 import dev.MutationFixtureFile;
 import dev.MutationReach;
 import dev.MutationResume;
+import dev.MutationSchemaBuild;
 import dev.MutationSlot;
 import dev.ShardFilter;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;
 import haxe.Exception;
+import haxe.ds.Either;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -31,6 +33,9 @@ using StringTools;
 
 	/** The pin listing of a suite whose one control pin names a hand arm, so no automatic pin adds a mutant to the range's. */
 	private static final HAND_ARM_LISTING: String = 'console.log("unit.ScoreTest#testScore :: control :: M-SCORE");\n';
+
+	/** The end of a tally none of whose mutants stayed unrun. */
+	private static final NONE_UNRUN: String = '0 not compiled, 0 left to an arm, 0 unchecked, 0 error';
 
 	/** A mutant runs on the classes that reach its member, its reached tests first; one no test reaches survives unrun. */
 	@:pin('control')
@@ -97,9 +102,7 @@ using StringTools;
 		];
 		final failing: AutoReport = MutationAuto.report(outcomes, [], []);
 		Assert.equals(1, failing.status);
-		Assert.equals(
-			'member a.B.f: 2 mutant(s), 1 killed (0 hung), 1 survived, 0 accepted, 0 equivalent, 0 not run, 0 error', failing.lines[0]
-		);
+		Assert.equals('member a.B.f: 2 mutant(s), 1 killed (0 hung), 1 survived, 0 accepted, 0 equivalent, $NONE_UNRUN', failing.lines[0]);
 		Assert.equals('  SURVIVED   return-default       line 4  a.B#f@IfExpr:4', failing.lines[1]);
 		final accepted: AutoReport = MutationAuto.report(outcomes, [acceptance('a.B', 'f', 'IfExpr:4', 'return-default')], []);
 		Assert.equals(0, accepted.status);
@@ -111,18 +114,17 @@ using StringTools;
 		);
 	}
 
-	/** A mutant that hangs a reached test is a kill, counted and listed apart; one the run could not judge fails nothing. */
+	/** A mutant that hangs a reached test is a kill, counted and listed apart. */
 	@:pin('control')
 	@:killer('M-AUTO-HUNG-FAILS')
-	public function testAHungMutantIsAKillListedApartAndAnUnrunOneFailsNothing(): Void {
+	public function testAHungMutantIsAKillListedApart(): Void {
 		final report: AutoReport = MutationAuto.report([
-			outcome('a.B.f', 'condition-true', 3, MutationSlot.HUNG, 'hung in unit.XTest.testA'),
-			outcome('a.B.g', 'delete-statement', 9, MutationAuto.NOT_RUN, 'macro code')
+			outcome('a.B.f', 'condition-true', 3, MutationSlot.HUNG, 'hung in unit.XTest.testA')
 		], [], []);
 		Assert.equals(0, report.status);
 		Assert.stringContains('1 killed (1 hung)', report.lines[0]);
 		Assert.equals('  HUNG       condition-true       line 3  a.B#f@IfExpr:3  hung in unit.XTest.testA', report.lines[1]);
-		Assert.stringContains('1 not run', report.lines[2]);
+
 		Assert.equals(1, MutationAuto.report([outcome('a.B.f', 'x', 1, 'BUILD-FAIL')], [], []).status, 'an error fails the run');
 	}
 
@@ -143,9 +145,9 @@ using StringTools;
 			]
 		);
 		Assert.same([
-			'member a.B.f: 3 mutant(s), 2 killed (0 hung), 0 survived, 0 accepted, 1 equivalent, 0 not run, 0 error',
+			'member a.B.f: 3 mutant(s), 2 killed (0 hung), 0 survived, 0 accepted, 1 equivalent, $NONE_UNRUN',
 			'equivalent, dropped unrun: argument-null 0/1, boundary-flip 1/2',
-			'total: 3 mutant(s), 2 killed (0 hung), 0 survived, 0 accepted, 1 equivalent, 0 not run, 0 error',
+			'total: 3 mutant(s), 2 killed (0 hung), 0 survived, 0 accepted, 1 equivalent, $NONE_UNRUN',
 			'wall 12s (plan 2s, runs 10s), thread-seconds 42'
 		], report.lines);
 	}
@@ -163,10 +165,12 @@ using StringTools;
 			selector: 'ClassDecl:B >> FnMember:f',
 			failure: null
 		};
-		Assert.equals(MutationArm.APPLY_FAIL, MutationAuto.unrun(mutant, null, 1, 2, output)?.verdict, 'no target');
-		Assert.equals(MutationAuto.NOT_RUN, MutationAuto.unrun(mutant, target, null, 2, output)?.verdict, 'no copy');
-		Assert.equals(MutationAuto.EQUIVALENT, MutationAuto.unrun(mutant, target, 1, 2, output)?.verdict);
-		Assert.isNull(MutationAuto.unrun(mutant, target, 1, null, output), 'no identity copy: it runs');
+		Assert.equals(MutationArm.APPLY_FAIL, MutationAuto.unrun(mutant, null, Right(1), 2, output)?.verdict, 'no target');
+		Assert.equals(
+			MutationAuto.NOT_RUN, MutationAuto.unrun(mutant, target, Left(NoForm('a constructor')), 2, output)?.verdict, 'no copy'
+		);
+		Assert.equals(MutationAuto.EQUIVALENT, MutationAuto.unrun(mutant, target, Right(1), 2, output)?.verdict);
+		Assert.isNull(MutationAuto.unrun(mutant, target, Right(1), null, output), 'no identity copy: it runs');
 	}
 
 	/** A mutant submitted to the check that came back with no verdict, as a refused check leaves every track, fails the run. */
@@ -191,52 +195,77 @@ using StringTools;
 	@:killer('M-AUTO-COMPOSED-SLOT', 'M-AUTO-COMPOSED-STATUS', 'M-AUTO-COMPOSED-BUILD-REFUSAL', 'M-CHECK-SLOT-EXECUTABLE',
 		'M-AUTO-CLASS-TIMES-DROPPED')
 	public function testTheComposedRunReportsTheSlotVerdictAndReturnsItsStatus(): Void {
-		TempDir.with(dir -> {
-			final source: String = CliFixture.repoRoot();
-			final repo: String = LiveGitTree.make(dir);
-			final slot: String = slotExecutable(dir, source);
-			final pin: String = Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']);
-			overScratchProject(dir, ['APQ_BIN' => pin, 'APQ_AUTO_REBUILD' => '0'], () -> {
-				final base: String = setupFixture(repo, source);
-				final range: String = fixtureRange(repo, base);
-				// a run given no pin resolves the tree's own engine and pins it for every engine call the render starts
-				final engine: String = Path.join([repo, 'bin/apq.js']);
-				File.copy(pin, engine);
-				File.saveContent(Path.join([repo, 'bin/test.js']), HAND_ARM_LISTING);
-				FileSystem.createDirectory(Path.join([repo, '.git/info']));
-				File.saveContent(Path.join([repo, '.git/info/exclude']), 'bin/*.js\n');
-				Sys.putEnv('APQ_BIN', null);
-				assertComposed(repo, range, slot, 0, '1 killed (0 hung), 0 survived');
-				Assert.equals(engine, Sys.getEnv('APQ_BIN'), 'the resolved engine of the tree is pinned for the render');
-				final cli: Result = cmd('node $slot mutation-arm --auto $range --jobs 1 --repo $repo').at(source).run();
-				Assert.equals(0, cli.status, cli.out + cli.err);
-				Assert.isTrue(cli.out.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), cli.out);
+		TempDir.with(dir -> withEngineTree(dir, (repo, base, slot) -> {
+			final range: String = fixtureRange(repo, base);
+			// a run given no pin resolves the tree's own engine and pins it for every engine call the render starts
+			final engine: String = Path.join([repo, 'bin/apq.js']);
+			Sys.putEnv('APQ_BIN', null);
+			assertComposed(repo, range, slot, 0, '1 killed (0 hung), 0 survived');
+			Assert.equals(engine, Sys.getEnv('APQ_BIN'), 'the resolved engine of the tree is pinned for the render');
+			final cli: Result = cmd('node $slot mutation-arm --auto $range --jobs 1 --repo $repo').at(CliFixture.repoRoot()).run();
+			Assert.equals(0, cli.status, cli.out + cli.err);
+			Assert.isTrue(cli.out.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), cli.out);
 
-				Sys.putEnv('APQ_AUTO_FIXTURE_LOOSE', '1');
-				assertComposed(repo, range, slot, 1, '0 killed (0 hung), 1 survived');
+			Sys.putEnv('APQ_AUTO_FIXTURE_LOOSE', '1');
+			assertComposed(repo, range, slot, 1, '0 killed (0 hung), 1 survived');
 
-				final failed: String = dir.file('failed-slot.js');
-				File.saveContent(
-					failed,
-					'require("fs").copyFileSync(process.argv.pop() + "/${MutationSlot.CLASS_TIMES}", __dirname + "/seen");\n'
-					+ 'process.exitCode = 1;\n'
-				);
-				final timed: String = MutationReach.treeOf(repo, 'HEAD') ?? throw new Exception('missing fixture tree');
-				File.saveContent(MutationReach.timesOf(MutationReach.defaultOut(repo, timed)), '7\t1\tautoexample.ScoreTest\n');
-				assertComposed(repo, range, failed, 1, 'RUN-FAIL');
-				Assert.equals('7\t1\tautoexample.ScoreTest', File.getContent(dir.file('seen'))
-					.trim(), 'the slots get what each class took');
-				File.saveContent(Path.join([repo, 'test-js-common.hxml']), '-main MissingFixture\n');
-				LiveGitTree.commit(repo, 'break the fixture build');
-				final broken: String = fixtureRange(repo, base);
-				final err: String = CliFixture.captureStderr(() -> Assert.equals(2, MutationAuto.run(repo, broken, '1', false, slot)));
-				Assert.isTrue(err.contains('the composed build failed'), err);
-				final tree: String = MutationReach.treeOf(repo, 'HEAD') ?? throw new Exception('missing fixture tree');
-				FileSystem.deleteFile(MutationReach.defaultOut(repo, tree));
-				final noReach: String = CliFixture.captureStderr(() -> Assert.equals(2, MutationAuto.run(repo, broken, '1', false, slot)));
-				Assert.isTrue(noReach.contains('no reach map'), noReach);
-			});
-		});
+			final failed: String = dir.file('failed-slot.js');
+			File.saveContent(
+				failed,
+				'require("fs").copyFileSync(process.argv.pop() + "/${MutationSlot.CLASS_TIMES}", __dirname + "/seen");\n'
+				+ 'process.exitCode = 1;\n'
+			);
+			final timed: String = MutationReach.treeOf(repo, 'HEAD') ?? throw new Exception('missing fixture tree');
+			File.saveContent(MutationReach.timesOf(MutationReach.defaultOut(repo, timed)), '7\t1\tautoexample.ScoreTest\n');
+			assertComposed(repo, range, failed, 1, 'RUN-FAIL');
+			Assert.equals('7\t1\tautoexample.ScoreTest', File.getContent(dir.file('seen')).trim(), 'the slots get what each class took');
+			File.saveContent(Path.join([repo, 'test-js-common.hxml']), '-main MissingFixture\n');
+			LiveGitTree.commit(repo, 'break the fixture build');
+			final broken: String = fixtureRange(repo, base);
+			final err: String = CliFixture.captureStderr(() -> Assert.equals(2, MutationAuto.run(repo, broken, '1', false, slot)));
+			Assert.isTrue(err.contains('the composed build failed'), err);
+			final tree: String = MutationReach.treeOf(repo, 'HEAD') ?? throw new Exception('missing fixture tree');
+			FileSystem.deleteFile(MutationReach.defaultOut(repo, tree));
+			final noReach: String = CliFixture.captureStderr(() -> Assert.equals(2, MutationAuto.run(repo, broken, '1', false, slot)));
+			Assert.isTrue(noReach.contains('no reach map'), noReach);
+		}));
+	}
+
+	/**
+	 * The whole run says why a mutant of its range has no copy: its own cut does not compile, its member's copy does not compile
+	 * uncut either, or no copy stands for its member, which one declared arm of the tree answers for.
+	 */
+	@:pin('control')
+	@:killer('M-AUTO-RUN-REGISTRY-UNREAD')
+	public function testTheRunSaysWhyEachMutantOfItsRangeHasNoCopy(): Void {
+		TempDir.with(dir -> withEngineTree(dir, (repo, base, slot) -> {
+			final score: String = Path.join([repo, 'src/autoexample/Score.hx']);
+			File.saveContent(score, [
+				'package autoexample;',
+				'abstract Score(Int) {',
+				'public inline function new(from: Int) { this = from > 0 ? from : 0; }',
+				'public static function value(): Int { return 2; }',
+				'public static function late(): Int { var kept: Int; kept = 3; return kept; }',
+				// only an inline method may assign the value of its abstract, and no copy is inline
+				'public inline function raise(): Int { this = 3; return 4; }',
+				'}',
+				''
+			].join('\n'));
+			cmd('sh bin/apq fmt --write $score').at(repo).check();
+			FileSystem.createDirectory(Path.join([repo, 'test/testkit/arms']));
+			File.saveContent(
+				Path.join([repo, 'test/testkit/arms/autoexample.json']),
+				'{"arms":[{"name":"M-SCORE","type":"autoexample.Score","method":"new","find":"from > 0","replace":"true","note":"n"}]}'
+			);
+			LiveGitTree.commit(repo, 'add members of each kind');
+			final range: String = fixtureRange(repo, base);
+			final out: String = CliFixture.captureStdout(() -> Assert.equals(1, MutationAuto.run(repo, range, '1', false, slot)));
+			Assert.isTrue(~/BY-ARM .*Score#new@.*no composed form: a constructor; cut by M-SCORE/.match(out), out);
+			Assert.isTrue(~/NO-COMPILE .*Score#late@.*does not compile: Local variable kept used without/.match(out), out);
+			Assert.isTrue(~/NOT-RUN .*Score#raise@.*the copy of its member without the cut does not compile either/.match(out), out);
+			// the reach map names no test of `late`, so the mutant of it that compiles is unchecked as well
+			Assert.isTrue(~/; needs a declared arm: autoexample\.Score\.late, autoexample\.Score\.raise$/m.match(out), out);
+		}));
 	}
 
 	@:pin('control')
@@ -378,7 +407,7 @@ using StringTools;
 					Assert.isFalse(diagnostic.contains('has no tracks'), diagnostic);
 				});
 				Assert.isTrue(equivalent.contains('member autoexample.Score.SecondaryScore.zero: 1 mutant(s)'), equivalent);
-				Assert.isTrue(equivalent.contains('1 equivalent, 0 not run'), equivalent);
+				Assert.isTrue(equivalent.contains('1 equivalent, $NONE_UNRUN'), equivalent);
 				Assert.isTrue(equivalent.contains('auto control $fixture: auto:autoexample.Score.SecondaryScore.zero'), equivalent);
 
 				cmd('haxe test-js-common.hxml -D fixture_idle -js $listing').at(repo).check();
@@ -742,6 +771,25 @@ using StringTools;
 				CompileOnce.during(body);
 			})
 		);
+	}
+
+	/**
+	 * `body` run over the committed fixture project of `setupFixture`, with an engine and a hand-arm listing of its own in `bin`
+	 * that git ignores: it gets the repository, the commit before the fixture's change and the slot executable.
+	 */
+	private static function withEngineTree(dir: TempDir, body: (repo: String, base: String, slot: String) -> Void): Void {
+		final source: String = CliFixture.repoRoot();
+		final repo: String = LiveGitTree.make(dir);
+		final slot: String = slotExecutable(dir, source);
+		final pin: String = Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']);
+		overScratchProject(dir, ['APQ_BIN' => pin, 'APQ_AUTO_REBUILD' => '0'], () -> {
+			final base: String = setupFixture(repo, source);
+			File.copy(pin, Path.join([repo, 'bin/apq.js']));
+			File.saveContent(Path.join([repo, 'bin/test.js']), HAND_ARM_LISTING);
+			FileSystem.createDirectory(Path.join([repo, '.git/info']));
+			File.saveContent(Path.join([repo, '.git/info/exclude']), 'bin/*.js\n');
+			body(repo, base, slot);
+		});
 	}
 
 }

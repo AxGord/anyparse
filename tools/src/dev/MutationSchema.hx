@@ -36,7 +36,7 @@ typedef SchemaPlacement = {
 /** One composed file: its text, and one placement per arm. */
 typedef SchemaFile = { text: String, placements: Array<SchemaPlacement> };
 
-/** One text insertion into the original source, owned by one arm. */
+/** One text insertion into the original source, owned by one arm or by none. */
 private typedef SchemaInsert = {
 	at: Int,
 	text: String,
@@ -44,11 +44,15 @@ private typedef SchemaInsert = {
 	role: SchemaRole
 };
 
-/** What one insertion is: an arm's switch line, an arm's copy, or a type's switch fields (owned by no arm). */
+/**
+ * What one insertion is: an arm's switch line, its copy, or, owned by
+ * no arm, a type's switch fields or a brace round an expression body.
+ */
 private enum SchemaRole {
 	Dispatch;
 	Copy;
 	Switch;
+	Block;
 }
 
 /** A method a copy can stand for, as `MutationSchema.method` read it off the tree. */
@@ -56,7 +60,12 @@ private typedef SchemaMethod = {
 
 	name: String,
 	span: Span,
-	bodyOpen: Int,
+
+	/** Where the switch lines go: inside the block the body is, or before the expression it is. */
+	entry: Int,
+
+	/** The body when it is an expression, which only a block round it lets hold a switch line. */
+	expression: Null<Span>,
 
 	/** Where the `function` keyword opens: past every modifier, the ones a final method's own node holds included. */
 	keyword: Int,
@@ -78,6 +87,9 @@ private typedef SchemaMethod = {
 	owner: String
 
 };
+
+/** A method's body: where it opens, where its first statement goes, and its span when it is an expression and no block. */
+private typedef SchemaBody = { from: Int, entry: Int, expression: Null<Span> };
 
 /** A method a copy can stand for, or why not. */
 private enum SchemaShape {
@@ -101,8 +113,10 @@ private enum SchemaShape {
  * hands back for the original code is the one the per-arm build reports. A method inside a `#if` region is copied
  * right after itself instead, in the same region, which does move the lines below it.
  *
+ * An expression body is put into a block round itself and its switch lines, on the lines it had.
+ *
  * A method is left out, with the reason, where a copy cannot stand for it: a constructor, a `macro` / `extern` /
- * `overload` method, a body that is not a block, a cut of the signature (the switch forwards the arguments the
+ * `overload` method, a method with no body, a cut of the signature (the switch forwards the arguments the
  * original received, its defaults already applied), and a cut that reached outside the method's own text. Whatever is
  * left out is built per arm, as before. That the composed build still means the per-arm build in every other way —
  * nothing executes a switch at compile time, nothing reads the composed text — is the caller's to check: both are
@@ -157,8 +171,8 @@ private enum SchemaShape {
 		+ '\t\t\tout.close();\n\t\t}\n\t\t#end\n\t\t#if (js && !macro)\n'
 		+ '\t\tjs.Syntax.code("globalThis.$REACH_HOOK?.({0})", id);\n\t\t#end\n\t\treturn active == id;\n\t}\n';
 
-	/** The modifiers a copy keeps (`Override` is dropped: the copy overrides nothing). */
-	private static final KEPT_MODIFIERS: Array<String> = ['Public', 'Private', 'Static', 'Inline', 'Dynamic', 'Final'];
+	/** The modifiers a copy keeps. */
+	private static final KEPT_MODIFIERS: Array<String> = ['Public', 'Private', 'Static', 'Dynamic', 'Final'];
 
 	/** The modifiers that leave the arm out: a copy cannot stand for a macro, an extern or an overload. */
 	private static final REFUSED_MODIFIERS: Array<String> = ['Macro', 'Extern', 'Overload'];
@@ -177,6 +191,12 @@ private enum SchemaShape {
 
 	/** The kinds of a method's parameters, in the order the call forwards them; a `Rest` is spread. */
 	private static final PARAM_KINDS: Array<String> = ['Required', 'Optional', 'Rest'];
+
+	/**
+	 * The modifiers a copy drops. It overrides nothing, and it is never inlined: the compiler reports an error of an inlined
+	 * body at every place that calls it too, at lines no copy owns.
+	 */
+	private static final DROPPED_MODIFIERS: Array<String> = ['Override', 'Inline'];
 
 	/**
 	 * `source` with every arm of `arms` that a copy can stand for composed in, and one placement per arm in `arms`
@@ -226,7 +246,7 @@ private enum SchemaShape {
 					at.copyFrom = line + 1;
 					// the copy sits between the insert's leading and trailing line breaks
 					at.copyTo = line + lines(insert.text) - 1;
-				case Switch:
+				case Switch, Block:
 			}
 			spans[insert.id] = at;
 			out.add(insert.text);
@@ -273,16 +293,32 @@ private enum SchemaShape {
 		final mutated: String = arm.mutated.substring(m.span.from, arm.mutated.length - tail);
 		// The switch forwards the arguments as the ORIGINAL signature received them: a default the cut changes would be
 		// applied by the original and never reach the copy, so the copy stands for the arm only below an unchanged head.
-		if (!mutated.startsWith(source.substring(m.span.from, m.bodyOpen + 1)))
+		if (!mutated.startsWith(source.substring(m.span.from, m.entry)))
 			return 'the cut changes the signature, which the switch forwards the arguments through';
-		// Below an unchanged head the original's offsets hold in the mutated text: the copy is it from the keyword on, renamed.
 		final copyName: String = '$COPY_PREFIX${arm.id}_${m.name}';
+		// Below an unchanged head the original's offsets hold in the mutated text: the copy is it from the keyword on, renamed.
 		final copy: String = m.head
 			+ mutated.substring(m.keyword - m.span.from, m.nameAt - m.span.from)
 			+ copyName
 			+ mutated.substring(m.nameAt + m.name.length - m.span.from);
+		final expression: Null<Span> = m.expression;
+		// one block per method, whichever arms it gets
+		if (expression != null && !inserts.exists(insert -> insert.role == Block && insert.at == expression.from)) {
+			inserts.push({
+				at: expression.from,
+				text: '{',
+				id: 0,
+				role: Block
+			});
+			inserts.push({
+				at: expression.to,
+				text: ' }',
+				id: 0,
+				role: Block
+			});
+		}
 		inserts.push({
-			at: m.bodyOpen + 1,
+			at: m.entry,
 			text: ' if ($SWITCH(${arm.id})) return $copyName(${m.params.join(', ')});',
 			id: arm.id,
 			role: Dispatch
@@ -312,12 +348,12 @@ private enum SchemaShape {
 		final name: String = memberName;
 		final span: Span = memberSpan;
 		if (name == 'new') return Refused('a constructor');
-		final bodySpan: Null<Span> = blockOf(source, member);
-		if (bodySpan == null) return Refused('its body is not a block');
+		final body: Null<SchemaBody> = bodyOf(source, member);
+		if (body == null) return Refused('no body');
 		final parent: Null<QueryNode> = parentOf(tree, member);
 		if (parent == null) return Refused('no enclosing type');
 		final keyword: Null<Span> = member.tokenSpelled('function', source);
-		final nameAt: Null<Int> = nameAtOf(source, keyword, bodySpan.from, name, plugin);
+		final nameAt: Null<Int> = nameAtOf(source, keyword, body.from, name, plugin);
 		if (keyword == null || nameAt == null) return Refused('its `function ${name}` head is not read');
 		final modifiers: Array<QueryNode> = modifiersOf(parent, member, keyword.from);
 		final refused: Null<QueryNode> = modifiers.find(modifier -> REFUSED_MODIFIERS.contains(modifier.kind));
@@ -331,7 +367,8 @@ private enum SchemaShape {
 			: Method({
 				name: name,
 				span: span,
-				bodyOpen: bodySpan.from,
+				entry: body.entry,
+				expression: body.expression,
 				keyword: keyword.from,
 				nameAt: (nameAt: Int),
 				head: headOf(source, member, modifiers, keyword.from),
@@ -397,8 +434,9 @@ private enum SchemaShape {
 	 */
 	private static function isModifier(node: QueryNode): Bool {
 		return node.span != null && (
-			node.kind == 'Meta' || node.kind == 'MetaCall' || node.kind == 'Override'
+			node.kind == 'Meta' || node.kind == 'MetaCall'
 			|| KEPT_MODIFIERS.contains(node.kind)
+			|| DROPPED_MODIFIERS.contains(node.kind)
 			|| REFUSED_MODIFIERS.contains(node.kind)
 		);
 	}
@@ -417,11 +455,16 @@ private enum SchemaShape {
 		return spans.map(span -> '${source.substring(span.from, span.to)} ').join('');
 	}
 
-	/** The span of `member`'s body when it is a block its own brace opens; null for an expression body or none. */
-	private static function blockOf(source: String, member: QueryNode): Null<Span> {
-		final body: Null<QueryNode> = member.children.find(child -> child.kind == 'BlockBody');
-		final span: Null<Span> = body?.span;
-		return body != null && span != null && opensWithBrace(source, body, span) ? span : null;
+	/**
+	 * The body of `member`: a block its own brace opens, or an expression (`function f() return x;`); null when it has none.
+	 */
+	private static function bodyOf(source: String, member: QueryNode): Null<SchemaBody> {
+		final block: Null<QueryNode> = member.children.find(child -> child.kind == 'BlockBody');
+		final open: Null<Span> = block?.span;
+		if (block != null && open != null && opensWithBrace(source, block, open))
+			return { from: open.from, entry: open.from + 1, expression: null };
+		final expression: Null<Span> = member.children.find(child -> child.kind == 'ExprBody')?.span;
+		return expression == null ? null : { from: expression.from, entry: expression.from, expression: expression };
 	}
 
 	/**

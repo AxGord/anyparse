@@ -29,12 +29,29 @@ typedef Placement = {
 	var owner: String;
 }
 
+/** Why the composed build holds no copy of an arm. */
+enum CopyLoss {
+
+	/** The arm's own cut does not compile: what the compiler said inside its copy. */
+	NotCompiled(message: String);
+
+	/** The cut may well compile, but no composed copy stands for it, and why. */
+	NoForm(why: String);
+
+}
+
+/** An arm a failed compile names, and why it loses its copy. */
+typedef Culprit = { final id: Int; final loss: CopyLoss; }
+
+/** A composed build's end: whether it stands for the arms it holds a copy of, and why each other arm of its plan lost its own. */
+typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
+
 /**
  * The composed build of a `dev mutation-arm` run (`--schema-build <dir> <base>`, run in the background): every planned
  * arm's copy composed into one tree by `composePlan` and compiled ONCE, so such an arm costs a suite run and no
  * build. What may not be composed, and why, is `docs/testing.md` § "Mutation runs: killer-first, batched render,
  * schemata". The answer is `<dir>/state` (`ready` | `failed`) and, when ready, `<dir>/map` (`<arm> <id>` per arm the
- * build stands for); `MutationSlot` waits on it.
+ * build stands for); `MutationSlot` waits on it. `build` is the one answer to "why does the composed build hold no copy of an arm".
  */
 @:nullSafety(Strict) final class MutationSchemaBuild {
 
@@ -49,43 +66,59 @@ typedef Placement = {
 	/** How many times one round re-checks the embedded modules after leaving culprits out. */
 	private static inline final CHECKS: Int = 20;
 
-	/** The probe main the embedded modules are typed in the macro context under. */
-	private static inline final PROBE: String = 'class AnyparseSchemaCheck {\n\tstatic function main() {}\n}\n';
-
 	/** The state of a build that could not stand for any arm: every arm is built per arm. */
 	private static inline final FAILED: String = 'failed';
+
+	/** The probe main the embedded modules are typed in the macro context under. */
+	private static final PROBE: String = 'class AnyparseSchemaCheck {\n\tstatic function main() {}\n}\n';
 
 	/** The class paths a composed arm's file lives under, the suite build's own (`test-js-common.hxml`). */
 	private static final CLASS_PATHS: Array<String> = ['src', 'tools/src'];
 
-	/** Compose and build in a worktree of `base`, the answer left in `dir`; always answers 0 (the state file is the answer). */
+	/** The state of a build that stands for every arm its `map` names. */
+	private static final READY: String = 'ready';
+
+	/** Why an arm whose switch the build itself ran has no copy to run. */
+	private static final COMPILE_TIME: String = 'the build itself calls its member, so the cut could change what was compiled';
+
+	/** `build` as the command the arm sweep starts in the background; always answers 0 (the state file is the answer). */
 	public static function run(repo: String, dir: String, base: String): Int {
-		final tree: String = Path.join([dir, 'tree']);
-		// the answer first: every track waiting on it waits no longer than the build
-		File.saveContent(Path.join([dir, 'state']), '${composeAndBuild(repo, dir, tree, base)}\n');
-		cmd('git -C $repo worktree remove --force $tree').run();
+		if (!build(repo, dir, base).ready) Sys.println('the composed build failed: every arm builds its own');
 		return 0;
 	}
 
 	/**
-	 * The arm ids a failed compile's `log` names, out of the composed build's `placements` (`<id>\tok\t<file>\t<dispatch
-	 * line>\t<copy from>\t<copy to>\t<owner>` per composed arm): an error inside an arm's copy, or on its dispatch line,
-	 * names that arm; one anywhere else in a composed file names every arm of that file. Sorted.
+	 * The arms a failed compile's `log` names, out of the composed build's `placements` (`<id>\tok\t<file>\t<dispatch
+	 * line>\t<copy from>\t<copy to>\t<owner>` per composed arm), in the order placed. An error inside an arm's copy is that arm's
+	 * own; one on its dispatch line, which every arm of the method shares, or anywhere else in a composed file, which names
+	 * every arm of that file, says nothing about a cut.
 	 */
-	public static function culprits(placements: String, log: String): Array<Int> {
+	public static function culprits(placements: String, log: String): Array<Culprit> {
 		final placed: Array<Placement> = parsePlacements(placements);
-		final out: Array<Int> = [];
-		final at: EReg = ~/^([^:]+\.hx):([0-9]+):/;
-		for (line in log.split('\n')) if (at.match(line)) {
-			var file: String = at.matched(1);
-			if (file.startsWith('./')) file = file.substr(2);
-			final row: Int = Std.parseInt(at.matched(2)) ?? 0;
+		final losses: Map<Int, CopyLoss> = [];
+		for (error in BuildFailure.errorsAt(log)) {
+			final file: String = Path.normalize(error.file);
+			final row: Int = Std.parseInt(error.line) ?? 0;
 			final own: Array<Placement> = placed.filter(p -> p.file == file);
-			final hit: Array<Placement> = own.filter(p -> (row >= p.from && row <= p.to) || row == p.dispatch);
-			for (p in (hit.length > 0 ? hit : own)) if (!out.contains(p.id)) out.push(p.id);
+			final copies: Array<Placement> = own.filter(p -> row >= p.from && row <= p.to);
+			for (p in copies) switch losses[p.id] {
+				case NotCompiled(_):
+				case _:
+					losses[p.id] = NotCompiled(error.text);
+			}
+			if (copies.length > 0) continue;
+			final switched: Array<Placement> = own.filter(p -> row == p.dispatch);
+			final where: String = switched.length > 0 ? 'the switch line of its member' : 'line $row of its file, outside every copy,';
+			for (p in (switched.length > 0 ? switched : own)) if (!losses.exists(p.id))
+				losses[p.id] = NoForm('$where does not compile in the composed build: ${error.text}');
 		}
-		out.sort(Compare.compareInt);
-		return out;
+		return [ for (p in placed) {
+			final lost: Null<CopyLoss> = losses[p.id];
+			if (lost != null) {
+				final loss: CopyLoss = lost;
+				{ id: p.id, loss: loss };
+			}
+		} ];
 	}
 
 	/**
@@ -132,16 +165,18 @@ typedef Placement = {
 	}
 
 	/**
-	 * Compose the plan in `dir` into the worktree `tree` and compile it, leaving out the arms each failed round names: `ready`,
-	 * with `<dir>/test.js` and `<dir>/map` written, or `failed`. The tree is left composed.
+	 * Compose the plan in `dir` into the worktree `tree` and compile it, leaving out the arms each failed round names: ready,
+	 * with `<dir>/test.js` and `<dir>/map` written, or not. The tree is left composed.
 	 */
-	public static function buildIn(dir: String, tree: String): String {
+	public static function buildIn(dir: String, tree: String): ComposedBuild {
 		final rounds: Int = Std.parseInt(Sys.getEnv('APQ_MUTATION_SCHEMA_ROUNDS') ?? '') ?? ROUNDS;
 		final macroLog: String = Path.join([dir, 'macro-log']);
+		final losses: Map<Int, CopyLoss> = [];
+		final failed: ComposedBuild = { ready: false, losses: losses };
 		var round: Int = 0;
 		while (round < rounds) {
 			round++;
-			if (!compose(dir, tree)) return FAILED;
+			if (!compose(dir, tree)) return failed;
 			if (FileSystem.exists(macroLog)) FileSystem.deleteFile(macroLog);
 			final build: Result = cmd('haxe test-js-common.hxml ${Binaries.CODEGEN} -js ${Path.join([dir, 'test.js'])}')
 				.at(tree)
@@ -149,9 +184,9 @@ typedef Placement = {
 				.run();
 			File.saveContent(Path.join([dir, 'build-$round.log']), build.out + build.err + build.failure);
 			if (!build.ok) {
-				final named: Array<Int> = culprits(read(dir, PLACEMENTS), build.out + build.err);
-				if (named.length == 0) return FAILED;
-				drop(dir, named);
+				final named: Array<Culprit> = culprits(read(dir, PLACEMENTS), build.out + build.err);
+				if (named.length == 0) return failed;
+				drop(dir, named, losses);
 				continue;
 			}
 			final embeddedIds: Array<Int> = embedded(read(dir, PLAN), File.getContent(Path.join([dir, 'test.js'])));
@@ -159,13 +194,13 @@ typedef Placement = {
 			// a copy the build embeds as text is typed by no part of it, and one that does not compile there would break
 			// every child compile of every arm: the build is redone once the embedded modules type
 			if (embeddedIds.length > 0 && !checkEmbedded(dir, tree, round, embeddedIds)) {
-				clearEmbedded(dir, tree, round, embeddedIds);
+				clearEmbedded(dir, tree, round, embeddedIds, losses);
 				continue;
 			}
-			writeMap(dir, macroLog);
-			return 'ready';
+			writeMap(dir, macroLog, losses);
+			return { ready: true, losses: losses };
 		}
-		return FAILED;
+		return failed;
 	}
 
 	/**
@@ -213,12 +248,33 @@ typedef Placement = {
 		return ids;
 	}
 
-	/** Compose and build until a build compiles or no culprit is left to drop; answers `ready` or `failed`. */
-	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): String {
+	/** Each placed id's state out of `MutationSchemaBuild.composePlan` rows: empty when composed, else the reason it was left out. */
+	public static function placedOf(placements: String): Map<Int, String> {
+		final placed: Map<Int, String> = [];
+		for (line in placements.split('\n')) {
+			final cells: Array<String> = line.split('\t');
+			final id: Null<Int> = Std.parseInt(cells[0]);
+			if (id != null && cells.length >= 2) placed[id] = cells[1] == 'ok' ? '' : cells[3] ?? 'not composed';
+		}
+		return placed;
+	}
+
+	/** Compose and build in a worktree of `base`, the answer left in `dir` as well: `state`, then `map` when it is ready. */
+	public static function build(repo: String, dir: String, base: String): ComposedBuild {
+		final tree: String = Path.join([dir, 'tree']);
+		final built: ComposedBuild = composeAndBuild(repo, dir, tree, base);
+		// the answer first: every track waiting on it waits no longer than the build
+		File.saveContent(Path.join([dir, 'state']), '${built.ready ? READY : FAILED}\n');
+		cmd('git -C $repo worktree remove --force $tree').run();
+		return built;
+	}
+
+	/** Compose and build until a build compiles or no culprit is left to drop. */
+	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): ComposedBuild {
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $base').run();
 		if (added.ok) return buildIn(dir, tree);
 		File.saveContent(Path.join([dir, 'why']), added.err + added.failure);
-		return FAILED;
+		return { ready: false, losses: [] };
 	}
 
 	/** The tree reset and the plan composed into it (`composePlan`, its rows the placements); false on a failure. */
@@ -238,13 +294,11 @@ typedef Placement = {
 		}
 	}
 
-	/** Leave the arms `ids` out of the next round's plan. */
-	private static function drop(dir: String, ids: Array<Int>): Void {
-		final kept: Array<String> = [
-			for (line in read(dir, PLAN).split('\n')) if (line != '' && !ids.contains(Std.parseInt(line.split('\t')[0]) ?? 0)) '$line\n'
-		];
-		File.saveContent(Path.join([dir, PLAN]), kept.join(''));
-		append(dir, 'culprits', ids.map(id -> '$id\n').join(''));
+	/** Leave the arms `named` out of the next round's plan, each loss kept in `losses`. */
+	private static function drop(dir: String, named: Array<Culprit>, losses: Map<Int, CopyLoss>): Void {
+		for (culprit in named) losses[culprit.id] = culprit.loss;
+		final kept: Array<String> = read(dir, PLAN).split('\n').filter(line -> !losses.exists(Std.parseInt(line.split('\t')[0]) ?? 0));
+		File.saveContent(Path.join([dir, PLAN]), kept.join('\n'));
 	}
 
 	/** Type every module holding one of the embedded arms `ids` in the macro context over the composed tree. */
@@ -290,31 +344,44 @@ typedef Placement = {
 	/**
 	 * Leave out the embedded arms `ids` whose copies the macro-context check names (all of them when it names none),
 	 * recompose, and check again — the check takes seconds and the build minutes — until it passes or `CHECKS` ran out.
+	 * The build itself compiled each of them, so no loss here is a cut's own error.
 	 */
-	private static function clearEmbedded(dir: String, tree: String, round: Int, ids: Array<Int>): Void {
+	private static function clearEmbedded(dir: String, tree: String, round: Int, ids: Array<Int>, losses: Map<Int, CopyLoss>): Void {
 		var left: Array<Int> = ids;
 		for (_ in 0...CHECKS) {
-			final named: Array<Int> = culprits(read(dir, PLACEMENTS), read(dir, 'embedded-$round.log'));
+			final named: Array<Int> = culprits(read(dir, PLACEMENTS), read(dir, 'embedded-$round.log')).map(culprit -> culprit.id);
 			final dropped: Array<Int> = named.length > 0 ? named : left;
-			drop(dir, dropped);
+			drop(
+				dir, dropped.map(id -> { id: id, loss: NoForm('its module, which the build embeds as text, does not type as a macro') }),
+				losses
+			);
 			left = left.filter(id -> !dropped.contains(id));
 			save(dir, 'embedded', left);
 			if (!compose(dir, tree) || left.length == 0 || checkEmbedded(dir, tree, round, left)) return;
 		}
 	}
 
-	/** The answer of a build that compiled: `<arm> <id>` for every composed arm whose switch no compile-time code reached. */
-	private static function writeMap(dir: String, macroLog: String): Void {
+	/**
+	 * The answer of a build that compiled: `<arm> <id>` for every composed arm whose switch no compile-time code reached; why
+	 * each other arm of the plan is left out goes into `losses`.
+	 */
+	private static function writeMap(dir: String, macroLog: String, losses: Map<Int, CopyLoss>): Void {
 		final reached: Array<String> = FileSystem.exists(macroLog) ? File.getContent(macroLog).split('\n').map(l -> l.split('\t')[0]) : [];
 		final names: Map<String, String> = [];
 		for (line in read(dir, 'names').split('\n')) {
 			final space: Int = line.indexOf(' ');
 			if (space > 0) names[line.substr(0, space)] = line.substr(space + 1);
 		}
-		final map: Array<String> = [
-			for (p in parsePlacements(read(dir, PLACEMENTS))) if (!reached.contains('${p.id}')) '${names['${p.id}'] ?? ''} ${p.id}\n'
-		];
-		File.saveContent(Path.join([dir, 'map']), map.join(''));
+		final map: StringBuf = new StringBuf();
+		for (id => reason in placedOf(read(dir, PLACEMENTS))) {
+			if (reason != '')
+				losses[id] = NoForm(reason)
+			else if (reached.contains('$id'))
+				losses[id] = NoForm(COMPILE_TIME)
+			else
+				map.add('${names['$id'] ?? ''} $id\n');
+		}
+		File.saveContent(Path.join([dir, 'map']), map.toString());
 	}
 
 	/** The plan's rows, each arm's mutated file read; throws on a malformed row or an unreadable file. */

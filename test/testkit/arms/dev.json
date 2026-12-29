@@ -6370,8 +6370,8 @@
 			"type": "dev.MutationAuto",
 			"method": "tracked",
 			"find": "outcome(mutant, NO_VERDICT, ",
-			"replace": "outcome(mutant, NOT_RUN, ",
-			"note": "a mutant the check gave no verdict, as a refused check leaves them all, passes as not run: a false green"
+			"replace": "outcome(mutant, NOT_COMPILED, ",
+			"note": "a mutant the check gave no verdict, as a refused check leaves them all, passes as one that does not compile: a false green"
 		},
 		{
 			"name": "M-AUTO-JOBS-FIRST",
@@ -6615,8 +6615,8 @@
 			"name": "M-AUTO-COMPOSED-BUILD-REFUSAL",
 			"type": "dev.MutationAuto",
 			"method": "execute",
-			"find": "if (!built) return refuse('the composed build failed: see $dir');",
-			"replace": "if (!built) return 0;",
+			"find": "if (!built.ready) return refuse('the composed build failed: see $dir');",
+			"replace": "if (!built.ready) return 0;",
 			"note": "a failed composed build is treated as success"
 		},
 		{
@@ -9554,6 +9554,126 @@
 			"find": "File.copy(read, truth);",
 			"replace": "File.copy(read, snapshot); File.copy(read, truth);",
 			"note": "the snapshot of the landed commit is rewritten in place, so the next land's battery, which no lock keeps away, can read it cut"
+		},
+		{
+			"name": "M-SCHEMA-INLINE-KEPT",
+			"type": "dev.MutationSchema",
+			"method": "keeps",
+			"find": ": KEPT_MODIFIERS.contains(modifier.kind)",
+			"replace": ": KEPT_MODIFIERS.contains(modifier.kind) || modifier.kind == 'Inline'",
+			"note": "a copy of an inline member stays inline, so the error of one bad cut stands at every place that calls the member and the build drops every arm of those files"
+		},
+		{
+			"name": "M-SCHEMA-EXPRESSION-BODY-REFUSED",
+			"type": "dev.MutationSchema",
+			"method": "bodyOf",
+			"find": "child.kind == 'ExprBody'",
+			"replace": "false",
+			"note": "a method whose body is an expression is left out, so none of its mutants runs"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-OWN-ERROR-LOST",
+			"type": "dev.MutationSchemaBuild",
+			"method": "culprits",
+			"find": "losses[p.id] = NotCompiled(error.text);",
+			"replace": "losses[p.id] = NoForm(error.text);",
+			"note": "a cut that does not compile reads as one the composed build has no form for, so it asks for an arm nobody can write"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-LOST-AS-OWN",
+			"type": "dev.MutationSchemaBuild",
+			"method": "culprits",
+			"find": "losses[p.id] = NoForm('$where does not compile in the composed build: ${error.text}');",
+			"replace": "losses[p.id] = NotCompiled(error.text);",
+			"note": "an arm dropped with its file for an error outside its copy reads as a cut that does not compile, and passes unchecked"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-COMPILE-TIME-LOSS-UNSAID",
+			"type": "dev.MutationSchemaBuild",
+			"method": "writeMap",
+			"find": "losses[id] = NoForm(COMPILE_TIME)",
+			"replace": "{}",
+			"note": "an arm whose switch ran at compile time loses its copy without a reason"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-DROPPED-UNSAID",
+			"type": "dev.MutationSchemaBuild",
+			"method": "writeMap",
+			"find": "losses[id] = NoForm(reason)",
+			"replace": "{}",
+			"note": "an arm the composition skipped loses its copy without a reason"
+		},
+		{
+			"name": "M-BUILD-FAILURE-WARNING-AS-ERROR",
+			"type": "dev.BuildFailure",
+			"method": "errorsAt",
+			"find": "errorLines(log)",
+			"replace": "log.split('\\n')",
+			"note": "a warning in a composed file names every arm of it, so a standing warning drops them all once one arm does not compile"
+		},
+		{
+			"name": "M-AUTO-UNCHECKED-PASSES",
+			"type": "dev.MutationAuto",
+			"method": "fails",
+			"find": "NOT_COMPILED, BY_ARM]",
+			"replace": "NOT_COMPILED, BY_ARM, NOT_RUN]",
+			"note": "a range whose mutants never ran, though their cuts may compile, passes"
+		},
+		{
+			"name": "M-AUTO-NOT-COMPILED-AS-NOT-RUN",
+			"type": "dev.MutationAuto",
+			"method": "unrun",
+			"find": "outcome(mutant, NOT_COMPILED, ",
+			"replace": "outcome(mutant, NOT_RUN, ",
+			"note": "a cut that does not compile is counted as unchecked and fails the run"
+		},
+		{
+			"name": "M-AUTO-IDENTITY-LOSS-IGNORED",
+			"type": "dev.MutationAuto",
+			"method": "copyIn",
+			"find": "identity == null ? null : losses[identity]",
+			"replace": "identity == null ? losses[row] : null",
+			"note": "where the copy without the cut does not compile either, every cut of the member reads as its own compile error and passes unchecked"
+		},
+		{
+			"name": "M-AUTO-ARM-UNREAD",
+			"type": "dev.MutationAuto",
+			"method": "leftToArm",
+			"find": "end.verdict == NOT_RUN ?",
+			"replace": "end.verdict == NOT_COMPILED ?",
+			"note": "a mutant no build can run fails the row though a declared arm cuts its member, so a constructor can never pass"
+		},
+		{
+			"name": "M-AUTO-ARM-EXCUSES-SURVIVOR",
+			"type": "dev.MutationAuto",
+			"method": "leftToArm",
+			"find": "end.verdict == NOT_RUN ?",
+			"replace": "end.verdict != KILLED ?",
+			"note": "a survivor passes wherever some arm cuts its member"
+		},
+		{
+			"name": "M-AUTO-MOST-UNRUN-UNSAID",
+			"type": "dev.MutationAuto",
+			"method": "uncheckedNote",
+			"find": "lost * 2 > outcomes.length",
+			"replace": "false",
+			"note": "a range that rests on arms alone reads as an ordinary pass"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-EMBEDDED-LOSS-BLAMED",
+			"type": "dev.MutationSchemaBuild",
+			"method": "clearEmbedded",
+			"find": "loss: NoForm(",
+			"replace": "loss: NotCompiled(",
+			"note": "a copy lost in the macro check of an embedded module reads as a cut that does not compile"
+		},
+		{
+			"name": "M-AUTO-RUN-REGISTRY-UNREAD",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "FileSystem.exists(registry) ? ArmRegistry.read(registry) : []",
+			"replace": "[]",
+			"note": "the run never reads the declared arms, so a member one of them cuts still fails it"
 		}
 	]
 }

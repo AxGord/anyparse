@@ -25,18 +25,52 @@ using StringTools;
 		Assert.same(['--macro', 'dev.E.__mutOn(0)'], MutationSchemaBuild.embeddedMacros('5\tok\ttools/src/dev/E.hx\t5\t30\t40\tE\n', [5]));
 	}
 
-	public function testAnErrorInACopyOrOnItsDispatchNamesThatArm(): Void {
-		Assert.same([2], MutationSchemaBuild.culprits(PLACEMENTS, 'src/a/B.hx:65: characters 1-2 : Unknown identifier : x\n'));
-		Assert.same([1], MutationSchemaBuild.culprits(PLACEMENTS, './src/a/B.hx:10: characters 1-2 : Type not found\n'));
+	/** An error in a copy is its cut's own, whatever else the round says; one on a switch line says nothing about the cut. */
+	@:pin('control')
+	@:killer('M-SCHEMA-BUILD-OWN-ERROR-LOST')
+	public function testAnErrorInACopyIsItsCutsOwnAndOneOnItsSwitchLineIsNot(): Void {
+		Assert.same(
+			[{ id: 2, loss: NotCompiled('Unknown identifier : x') }],
+			MutationSchemaBuild.culprits(
+				PLACEMENTS,
+				'src/a/B.hx:65: characters 1-2 : Unknown identifier : x\nsrc/a/B.hx:65: characters 1-2 : ... For function argument \'a\'\n'
+			)
+		);
+		Assert.same([{
+			id: 1,
+			loss: NoForm('the switch line of its member does not compile in the composed build: Type not found')
+		}], MutationSchemaBuild.culprits(PLACEMENTS, './src/a/B.hx:10: characters 1-2 : Type not found\n'));
 	}
 
+	/** A copy owns its first and its last line, and an error outside it, whichever comes first, leaves its own standing. */
+	public function testACopyOwnsItsOuterLinesAndItsOwnErrorStands(): Void {
+		for (line in [61, 70])
+			Assert.same(
+				[{ id: 2, loss: NotCompiled('y') }], MutationSchemaBuild.culprits(PLACEMENTS, 'src/a/B.hx:$line: characters 1-2 : y\n')
+			);
+		Assert.same([
+			{ id: 1, loss: NoForm('line 3 of its file, outside every copy, does not compile in the composed build: x') },
+			{ id: 2, loss: NotCompiled('y') }
+		], MutationSchemaBuild.culprits(PLACEMENTS, 'src/a/B.hx:65: characters 1-2 : y\nsrc/a/B.hx:3: characters 1-2 : x\n'));
+	}
+
+	/** A standing warning of a composed file names none of its arms. */
+	@:pin('control')
+	@:killer('M-BUILD-FAILURE-WARNING-AS-ERROR')
+	public function testAWarningInAComposedFileNamesNoArm(): Void {
+		Assert.same([3], idsOf('src/a/B.hx:3: characters 1-2 : Warning : typo\nsrc/a/C.hx:35: lines 35-36 : y\n'));
+	}
+
+	/** An error outside every copy names every arm of its file, none of them for its own cut but the one that failed as well. */
+	@:pin('control')
+	@:killer('M-SCHEMA-BUILD-LOST-AS-OWN')
 	public function testAnErrorElsewhereInAComposedFileNamesEveryArmOfIt(): Void {
+		Assert.same([1, 2, 3], idsOf('src/a/B.hx:3: characters 1-2 : x\nsrc/a/C.hx:35: lines 35-36 : y\n'));
+		Assert.same([], idsOf('src/a/E.hx:3: characters 1-2 : x\nno position here\n'), 'a file no arm is composed into');
+		final outside: String = 'line 3 of its file, outside every copy, does not compile in the composed build: x';
 		Assert.same(
-			[1, 2, 3], MutationSchemaBuild.culprits(PLACEMENTS, 'src/a/B.hx:3: characters 1-2 : x\nsrc/a/C.hx:35: lines 35-36 : y\n')
-		);
-		Assert.same(
-			[], MutationSchemaBuild.culprits(PLACEMENTS, 'src/a/E.hx:3: characters 1-2 : x\nno position here\n'),
-			'a file no arm is composed into'
+			[{ id: 1, loss: NoForm(outside) }, { id: 2, loss: NotCompiled('y') }],
+			MutationSchemaBuild.culprits(PLACEMENTS, 'src/a/B.hx:3: characters 1-2 : x\nsrc/a/B.hx:65: characters 1-2 : y\n')
 		);
 	}
 
@@ -117,6 +151,11 @@ using StringTools;
 			{ name: 'A.hx', source: source },
 			{ name: 'A.new', source: source.replace('return 1;', 'return 2;') }
 		]);
+	}
+
+	/** The ids of the arms the compile log `log` names over `PLACEMENTS`. */
+	private static function idsOf(log: String): Array<Int> {
+		return MutationSchemaBuild.culprits(PLACEMENTS, log).map(culprit -> culprit.id);
 	}
 
 }
