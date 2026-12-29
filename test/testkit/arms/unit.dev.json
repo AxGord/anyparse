@@ -50,6 +50,38 @@
 			"find": "node.name == 'LEDGER'",
 			"replace": "node.name == 'NO-SUCH-NAME'",
 			"note": "the ledger named through its constant is not seen, so a test that reads docs/decisions.md that way goes unnoticed"
+		},
+		{
+			"name": "M-COMPILE-ONCE-IGNORES-CONTENT",
+			"type": "unit.dev.CompileOnce",
+			"method": "script",
+			"find": "hash.update(text);",
+			"replace": "",
+			"note": "a changed source of the same length is answered with the output of the older one"
+		},
+		{
+			"name": "M-COMPILE-ONCE-KEEPS-NOTHING",
+			"type": "unit.dev.CompileOnce",
+			"method": "script",
+			"find": "if (!fs.existsSync(part(\"output\"))) {",
+			"replace": "if (true) {",
+			"note": "every call reaches the compiler, so a repeated compile is paid for each time"
+		},
+		{
+			"name": "M-COMPILE-ONCE-DROPS-MACRO-LOG",
+			"type": "unit.dev.CompileOnce",
+			"method": "script",
+			"find": "if (log && fs.existsSync(log)) fs.copyFileSync(log, part(\"log\"));",
+			"replace": "",
+			"note": "a repeat leaves no macro log, so a composed build reads its embedded copies as unplaced"
+		},
+		{
+			"name": "M-COMPILE-ONCE-HIDES-FAILURE",
+			"type": "unit.dev.CompileOnce",
+			"method": "script",
+			"find": "if (ran.status !== 0) return answer(ran.stdout, ran.stderr, ran.status);",
+			"replace": "",
+			"note": "a refused compile is kept and answered as a green one"
 		}
 	]
 }

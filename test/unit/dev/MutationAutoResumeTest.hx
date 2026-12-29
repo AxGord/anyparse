@@ -1,5 +1,6 @@
 package unit.dev;
 
+import anyparse.proc.PendingRuns;
 import dev.MutationAuto;
 import dev.MutationCheck.TrackRow;
 import dev.MutationCheck.TrackVerdict;
@@ -18,18 +19,20 @@ import unit.cli.CliFixture;
 	@:killer('M-AUTO-RESUME-IGNORE-RECORD', 'M-AUTO-RESUME-IGNORE-TREE', 'M-AUTO-RESUME-DROP-PUBLISH')
 	@:killer('M-AUTO-RESUME-DROP-HUNG', 'M-AUTO-RESUME-IGNORE-TIMEOUTS')
 	public function testASecondRunReusesTheCompletedVerdict(): Void {
+		// each limit a hung track meets below is real time: it is whole seconds, and the change of it is one of the subjects
 		TempDir.with(dir -> {
 			final source: String = CliFixture.repoRoot();
 			final repo: String = LiveGitTree.make(dir);
 			final executable: String = MutationAutoTest.slotExecutable(dir, source);
 			final wrapper: String = dir.file('count-slot.js');
 			final calls: String = dir.file('calls');
-			final scratch: String = dir.file('scratch');
+			final engine: String = dir.file('apq.js');
 			final store: String = dir.file('verdicts');
 			final progress: String = dir.file('progress');
 			final result: String = dir.file('resume.json');
 			final options: ResumeOptions = { store: store, progress: progress, result: result };
-			FileSystem.createDirectory(scratch);
+			File.copy(Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']), engine);
+			File.saveContent(dir.file('test.js'), MutationAutoTest.HAND_ARM_LISTING);
 			File.saveContent(dir.file('slot-executable'), executable);
 			File.saveContent(wrapper, [
 				'const fs = require("fs");',
@@ -52,20 +55,11 @@ import unit.cli.CliFixture;
 				'}',
 				'process.exitCode = interrupted ? 9 : (child.status ?? 1);'
 			].join('\n'));
-			final env: Map<String, Null<String>> = [
-				'TMPDIR' => scratch,
-				'APQ_BIN' => Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']),
-				'APQ_NO_CONFIG_WARN' => '1',
-				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
-				'APQ_MUTATION_NO_SERVER' => '1',
+			MutationAutoTest.overScratchProject(dir, [
+				'APQ_BIN' => engine,
 				'APQ_MUTATION_SUITE_TIMEOUT' => '1',
-				'APQ_MUTATION_SCHEMA_ROUNDS' => null,
-				'APQ_AUTO_FIXTURE_LOOSE' => null,
 				MutationResume.STORE_VAR => null
-			];
-			final previous: Map<String, Null<String>> = [ for (name in env.keys()) name => Sys.getEnv(name) ];
-			CliFixture.always(() -> for (name => value in previous) Sys.putEnv(name, value), () -> {
-				for (name => value in env) Sys.putEnv(name, value);
+			], () -> {
 				final base: String = MutationAutoTest.setupFixture(repo, source);
 				final score: String = Path.join([repo, 'src/autoexample/Score.hx']);
 				final fixture: String = Path.join([repo, 'test/autoexample/ScoreTest.hx']);
@@ -158,25 +152,44 @@ import unit.cli.CliFixture;
 	@:killer('M-GATE-ORDINARY-WALL-CAP', 'M-AUTO-COUNT-STREAM-ACTIVITY', 'M-GATE-AUTO-UNTETHERED')
 	public function testMutationAutoBranchUsesVerdictIdleWindow(): Void {
 		TempDir.with(dir -> {
+			// silence is the subject, so its window is real time: the runs overlap, each on a progress file of its own
 			final progress: String = dir.file('progress');
+			final still: String -> String = mode -> {
+				final file: String = dir.file(mode);
+				File.saveContent(file, 'verdict 0');
+				file;
+			};
 			final worker: String = dir.file('worker.js');
 			File.saveContent(worker, [
 				'const fs = require("fs");',
-				'const [file, mode] = process.argv.slice(2);',
+				'const [file, mode, life] = process.argv.slice(2);',
 				'if (mode === "moving") fs.writeFileSync(file, "verdict 0");',
 				'let completed = 0;',
 				'const timer = setInterval(() => {',
 				'  if (mode === "moving") fs.writeFileSync(file, "verdict " + ++completed);',
 				'  if (mode === "noisy") { console.log("stdout pulse"); console.error("stderr pulse"); }',
 				'}, 40);',
-				'setTimeout(() => { clearInterval(timer); console.log("finished"); }, mode === "moving" ? 1400 : 3500);'
+				'setTimeout(() => { clearInterval(timer); console.log("finished"); }, Number(life));'
 			].join('\n'));
 			final name: String = dev.BranchWatch.IDLE_VAR;
 			final previous: Null<String> = Sys.getEnv(name);
 			CliFixture.always(() -> Sys.putEnv(name, previous), () -> {
 				Sys.putEnv(name, '1000');
 				final rows: Array<String> = [dev.SliceGate.AUTO_ROW];
-				final moving: Command = devkit.Command.of(['node', worker, progress, 'moving']);
+				final stuckAt: String = still('stuck');
+				final stuck: Command = devkit.Command.of(['node', worker, stuckAt, 'stuck', '3500']);
+				final stalled: Command = dev.BranchWatch.watchBranch(stuck, rows, stuckAt, 250);
+				final stalledRun: PendingRuns = stalled.background();
+				final noisyAt: String = still('noisy');
+				final noisy: Command = devkit.Command.of(['node', worker, noisyAt, 'noisy', '3500']);
+				final chatty: Command = dev.BranchWatch.watchBranch(noisy, rows, noisyAt, 250).leasedUnder(['env']);
+				final chattyRun: PendingRuns = chatty.background();
+				final ordinaryAt: String = still('ordinary');
+				final spoken: Command = devkit.Command.of(['node', worker, ordinaryAt, 'noisy', '1400'])
+					.timeout(5000)
+					.watched(1000, ordinaryAt);
+				final spokenRun: PendingRuns = spoken.background();
+				final moving: Command = devkit.Command.of(['node', worker, progress, 'moving', '1400']);
 				final watched: Command = dev.BranchWatch.watchBranch(moving, rows, progress, 250).leasedUnder(['env']);
 				Assert.isTrue(watched._tethered, 'an automatic branch must end when its driver dies');
 				final finished: Result = watched.run();
@@ -194,18 +207,14 @@ import unit.cli.CliFixture;
 					idle: 1000,
 					leased: true
 				}], 1));
-				final stuck: Command = devkit.Command.of(['node', worker, progress, 'stuck']);
-				final stalled: Command = dev.BranchWatch.watchBranch(stuck, rows, progress, 250);
-				final stopped: Result = stalled.answer(stalled.background());
+				final stopped: Result = stalled.answer(stalledRun);
 				Assert.isFalse(stopped.ok);
 				Assert.stringContains('made no progress for 1 s', stopped.failure);
-				final noisy: Command = devkit.Command.of(['node', worker, progress, 'noisy']);
-				final chatty: Command = dev.BranchWatch.watchBranch(noisy, rows, progress, 250).leasedUnder(['env']);
-				final quietVerdicts: Result = chatty.answer(chatty.background());
+				final quietVerdicts: Result = chatty.answer(chattyRun);
 				Assert.stringContains('stdout pulse', quietVerdicts.out);
 				Assert.stringContains('stderr pulse', quietVerdicts.err);
 				Assert.stringContains('made no progress for 1 s', quietVerdicts.failure);
-				final ordinaryNoise: Result = noisy.timeout(5000).watched(1000, progress).run();
+				final ordinaryNoise: Result = spoken.answer(spokenRun);
 				Assert.isTrue(ordinaryNoise.ok, ordinaryNoise.failure);
 			});
 		});

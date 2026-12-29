@@ -110,6 +110,15 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	private static final FAILING_LISTS_SELF: String = FAKE_SELF.replace("outcome:'passed'", "outcome:n==='lists'?'failed':'passed'");
 	private static final CACHE_VAR: String = 'ANYPARSE_BLAST_CACHE';
 
+	/** The programs `standIns` made for the class. */
+	private static var _standIns: Null<TempDir> = null;
+
+	/** What `plainGate` ran for the class. */
+	private static var _plain: Null<GateRan> = null;
+
+	/** What `grownGate` ran for the class. */
+	private static var _grown: Null<GateRan> = null;
+
 	/** Where the scratch gates' lease history goes: no gate under test may write the real one. */
 	private var _cache: Null<TempDir>;
 
@@ -259,7 +268,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:pin('control')
 	@:killer('M-GATE-CHECK-DROPS-ARMS-PHASE')
 	public function testCheckRunsTheArmsPhase(): Void {
-		final ran: GateRan = gateRun(GROWN_REGISTRY);
+		final ran: GateRan = grownGate();
 		Assert.isTrue(ran.branches.contains('arms'), 'branches: ${ran.branches}\n${ran.table}');
 		Assert.isTrue(ran.leases.contains(' arms -- '), 'leases: ${ran.leases}');
 	}
@@ -299,7 +308,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:pin('control')
 	@:killer('M-GATE-ARMS-LEASE-BEFORE-PLAN')
 	public function testAnEmptyArmsSelectionTakesNoLease(): Void {
-		final ran: GateRan = gateRun(BASE_REGISTRY);
+		final ran: GateRan = plainGate();
 		Assert.isTrue(ran.branches.contains('suite'), 'the other rows still run: ${ran.branches}');
 		Assert.isFalse(ran.branches.contains('arms'), 'branches: ${ran.branches}\n${ran.table}');
 		Assert.isFalse(ran.leases.contains(' arms -- '), 'leases: ${ran.leases}');
@@ -389,6 +398,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	 */
 	@:pin('guard')
 	public function testABranchThatStopsMovingIsCutAndNamesItsRow(): Void {
+		// silence is the subject, so each of the two gates waits its window out in real time
 		final armsOnly: GateRan = gateRun(GROWN_REGISTRY, [], GRAPH_HXQ, STALLED_SELF, 1000);
 		final all: GateRan = gateRun(BASE_REGISTRY, [], GRAPH_HXQ, STALLED_SELF, 1000);
 		for (first in ['suite', 'lists', 'lint', 'jvm', 'infra4', 'kits', 'arms']) {
@@ -529,7 +539,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:pin('control')
 	@:killer('M-GATE-ARMS-ASK-IGNORES-PLAN')
 	public function testTheArmsLeaseIsAskedForTheTracksThePlanSelected(): Void {
-		final ran: GateRan = gateRun(GROWN_REGISTRY);
+		final ran: GateRan = grownGate();
 		final asked: Array<String> = ran.leases.split('\n').filter(line -> line.contains(' arms -- '));
 		Assert.equals(1, asked.length, 'leases: ${ran.leases}');
 		final line: String = asked.join('\n');
@@ -549,7 +559,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		Assert.isTrue(ran.branches.split('\n').contains('suite,corpus'), 'branches: ${ran.branches}');
 		Assert.isTrue(ran.leases.contains(' base -- '), 'leases: ${ran.leases}');
 		Assert.isFalse(~/(^|\n)base /.match(ran.table), ran.table);
-		final impact: GateRan = gateRun(BASE_REGISTRY);
+		final impact: GateRan = plainGate();
 		Assert.isFalse(impact.branches.split('\n').contains('base'), 'an impact gate reads no base suite: ${impact.branches}');
 	}
 
@@ -615,7 +625,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:killer('M-GATE-ARMS-PHASE-ALWAYS-RED')
 	@:killer('M-GATE-AUTO-OUTSIDE-FANOUT')
 	public function testAGreenArmsRowIsFollowedByEveryOtherRow(): Void {
-		final ran: GateRan = gateRun(GROWN_REGISTRY);
+		final ran: GateRan = grownGate();
 		Assert.equals(0, ran.status, ran.table);
 		Assert.isTrue(ran.branches.contains('suite'), 'branches: ${ran.branches}');
 		Assert.contains('mutation-auto', ran.branches.split('\n'), 'generated mutants run in their own branch');
@@ -681,7 +691,7 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:pin('control')
 	@:killer('M-GATE-BRANCH-UNMETERED')
 	public function testABranchRunsUnderTimeInsideItsLease(): Void {
-		final ran: GateRan = gateRun(BASE_REGISTRY);
+		final ran: GateRan = plainGate();
 		final line: String = ran.leases.split('\n').find(lease -> lease.contains(' suite,corpus -- ')) ?? '';
 		final timed: Int = line.indexOf(' sh /usr/bin/time -l -o ');
 		if (Sys.systemName() == 'Mac') {
@@ -925,6 +935,13 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		});
 	}
 
+	public function teardownClass(): Void {
+		_standIns?.dispose();
+		_standIns = null;
+		_plain = null;
+		_grown = null;
+	}
+
 	/**
 	 * A scratch tree whose base commit holds the arm registry `BASE_REGISTRY` and whose slice commit holds `registry`, with the
 	 * stand-ins the gate's tools need; it answers the baseline record the gate reads.
@@ -993,13 +1010,10 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 			final tree: String = scratchTree(dir, registry, hxq, touched, infra, frozen);
 
 			final root: String = dir.file('plugin');
-			final fakeBin: String = dir.file('fakebin');
-			for (d in [Path.join([root, 'scripts']), fakeBin]) FileSystem.createDirectory(d);
-			File.saveContent(Path.join([fakeBin, 'haxe']), '#!/bin/sh\nexit 0\n');
-			File.saveContent(Path.join([root, 'scripts/wf-run']), LOGGING_WF_RUN);
+			final fakeBin: String = standIns();
+			FileSystem.createDirectory(Path.join([root, 'scripts']));
+			js.node.Fs.symlinkSync(Path.join([fakeBin, 'wf-run']), Path.join([root, 'scripts/wf-run']));
 			File.saveContent(dir.file('self.js'), self ?? FAKE_SELF);
-			for (script in [Path.join([fakeBin, 'haxe']), Path.join([root, 'scripts/wf-run'])])
-				js.Syntax.code("require('fs').chmodSync({0}, 0o755)", script);
 			var status: Int = -1;
 			final saved: Map<String, String> = [
 				for (v in [
@@ -1093,6 +1107,33 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 			Assert.equals(0, SliceGate.main([tree, '--rows', 'suite', '--logs', logs, '--run', 'r', '--threads', '1']));
 			check(Branches.reportOf('$logs/rows/suite.json', 'r')?.steps ?? [], logs);
 		}));
+	}
+
+	/** The whole gate of a slice that adds no arm, run once for the tests that only read what it left. */
+	private static function plainGate(): GateRan {
+		return _plain ??= gateRun(BASE_REGISTRY);
+	}
+
+	/** The whole gate of a slice that adds one arm, run once for the tests that only read what it left. */
+	private static function grownGate(): GateRan {
+		return _grown ??= gateRun(GROWN_REGISTRY);
+	}
+
+	/**
+	 * The directory of the compiler and the pool command every gate of this class runs. They are made once because macOS
+	 * assesses a new executable file on its first run, which costs more than the run; a gate links the pool command into a
+	 * directory of its own, where it logs its leases.
+	 */
+	private static function standIns(): String {
+		final had: Null<TempDir> = _standIns;
+		if (had != null) return had.path;
+		final made: TempDir = TempDir.create();
+		_standIns = made;
+		for (name => script in ['haxe' => '#!/bin/sh\nexit 0\n', 'wf-run' => LOGGING_WF_RUN]) {
+			File.saveContent(made.file(name), script);
+			js.node.Fs.chmodSync(made.file(name), '755');
+		}
+		return made.path;
 	}
 
 }

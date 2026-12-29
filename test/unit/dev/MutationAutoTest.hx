@@ -1,5 +1,6 @@
 package unit.dev;
 
+import anyparse.query.StdResolver;
 import dev.MutantLedger.MutantEntry;
 import dev.MutantOperators.Mutant;
 import dev.MutationArm;
@@ -27,6 +28,9 @@ using StringTools;
  * the equivalent share per operator and the wall.
  */
 @:nullSafety(Strict) final class MutationAutoTest extends Test {
+
+	/** The pin listing of a suite whose one control pin names a hand arm, so no automatic pin adds a mutant to the range's. */
+	private static final HAND_ARM_LISTING: String = 'console.log("unit.ScoreTest#testScore :: control :: M-SCORE");\n';
 
 	/** A mutant runs on the classes that reach its member, its reached tests first; one no test reaches survives unrun. */
 	@:pin('control')
@@ -191,28 +195,14 @@ using StringTools;
 			final source: String = CliFixture.repoRoot();
 			final repo: String = LiveGitTree.make(dir);
 			final slot: String = slotExecutable(dir, source);
-			final scratch: String = dir.file('auto-work');
-			FileSystem.createDirectory(scratch);
 			final pin: String = Sys.getEnv('APQ_BIN') ?? Path.join([source, 'bin/apq.js']);
-			final env: Map<String, Null<String>> = [
-				'TMPDIR' => scratch,
-				'APQ_BIN' => pin,
-				'APQ_AUTO_REBUILD' => '0',
-				'APQ_NO_CONFIG_WARN' => '1',
-				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
-				'APQ_MUTATION_NO_SERVER' => '1',
-				'APQ_MUTATION_SCHEMA_ROUNDS' => null,
-				'APQ_AUTO_FIXTURE_LOOSE' => null
-			];
-			final previous: Map<String, Null<String>> = [ for (name in env.keys()) name => Sys.getEnv(name) ];
-			CliFixture.always(() -> for (name => value in previous) Sys.putEnv(name, value), () -> {
-				for (name => value in env) Sys.putEnv(name, value);
+			overScratchProject(dir, ['APQ_BIN' => pin, 'APQ_AUTO_REBUILD' => '0'], () -> {
 				final base: String = setupFixture(repo, source);
 				final range: String = fixtureRange(repo, base);
 				// a run given no pin resolves the tree's own engine and pins it for every engine call the render starts
 				final engine: String = Path.join([repo, 'bin/apq.js']);
 				File.copy(pin, engine);
-				File.copy(Path.join([Path.directory(pin), 'test.js']), Path.join([repo, 'bin/test.js']));
+				File.saveContent(Path.join([repo, 'bin/test.js']), HAND_ARM_LISTING);
 				FileSystem.createDirectory(Path.join([repo, '.git/info']));
 				File.saveContent(Path.join([repo, '.git/info/exclude']), 'bin/*.js\n');
 				Sys.putEnv('APQ_BIN', null);
@@ -314,23 +304,13 @@ using StringTools;
 			final pinned: Null<String> = Sys.getEnv('APQ_BIN');
 			File.copy(pinned ?? Path.join([source, 'bin/apq.js']), engine);
 			final listing: String = dir.file('test.js');
-			final scratch: String = dir.file('auto-work');
-			FileSystem.createDirectory(scratch);
-			final env: Map<String, Null<String>> = [
-				'TMPDIR' => scratch,
+			overScratchProject(dir, [
 				'APQ_BIN' => engine,
-				'APQ_NO_CONFIG_WARN' => '1',
-				'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
-				'APQ_MUTATION_NO_SERVER' => '1',
-				'APQ_MUTATION_SCHEMA_ROUNDS' => null,
 				'APQ_MUTATION_SUITE_TIMEOUT' => '5',
 				'APQ_AUTO_FIXTURE_LOOSE' => '1',
 				'APQ_AUTO_FIXTURE_HANG' => null,
 				'APQ_AUTO_FIXTURE_MAIN' => null
-			];
-			final previous: Map<String, Null<String>> = [ for (name in env.keys()) name => Sys.getEnv(name) ];
-			CliFixture.always(() -> for (name => value in previous) Sys.putEnv(name, value), () -> {
-				for (name => value in env) Sys.putEnv(name, value);
+			], () -> {
 				setupFixture(repo, source, true); // noqa: unused-return-value
 				final target: String = 'auto:autoexample.Score.SecondaryScore.value';
 				cmd('haxe test-js-common.hxml -js $listing').at(repo).check();
@@ -356,9 +336,12 @@ using StringTools;
 				Assert.isTrue(cli.out.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), cli.out);
 
 				cmd('haxe test-js-common.hxml -D fixture_both -js $listing').at(repo).check();
+				// the hung track stands until the real limit cuts it: whole seconds, and room for the honest track of a loaded machine
+				Sys.putEnv('APQ_MUTATION_SUITE_TIMEOUT', '2');
 				final half: String = CliFixture.captureStdout(() ->
 					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
 				);
+				Sys.putEnv('APQ_MUTATION_SUITE_TIMEOUT', '5');
 				Assert.isTrue(half.contains('1 of the killed hung'), half);
 				Assert.isTrue(half.contains('auto control $other: $target killed no runnable non-equivalent mutant'), half);
 				Assert.isFalse(half.contains('auto control $fixture:'), half);
@@ -708,8 +691,7 @@ using StringTools;
 		cmd('sh bin/apq fmt --write $score').at(repo).check();
 		LiveGitTree.commit(repo, 'add the fixture');
 		final base: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
-		File.saveContent(score, program.replace('VALUE', '2'));
-		cmd('sh bin/apq fmt --write $score').at(repo).check();
+		File.saveContent(score, File.getContent(score).replace('return 1;', 'return 2;'));
 		LiveGitTree.commit(repo, 'raise the score');
 		return base;
 	}
@@ -734,6 +716,32 @@ using StringTools;
 		Assert.isTrue(out.contains(verdict), out);
 		Assert.isTrue(out.contains('total: 1 mutant(s)'), out);
 		Assert.isTrue(out.contains(', reach '), out);
+	}
+
+	/**
+	 * `body` run as a tool over a scratch project in `dir`, with `vars` set over the common ones: its scratch below `dir`, a
+	 * repeated compile answered once (`CompileOnce`), and no std in the index the planner types the mutated operands with,
+	 * because a fixture of `Int` constants names nothing of it.
+	 */
+	private static function overScratchProject(dir: TempDir, vars: Map<String, Null<String>>, body: () -> Void): Void {
+		final scratch: String = dir.file('auto-work');
+		FileSystem.createDirectory(scratch);
+		final env: Map<String, Null<String>> = [
+			'TMPDIR' => scratch,
+			'APQ_NO_CONFIG_WARN' => '1',
+			'APQ_NO_STD' => '1',
+			'APQ_MUTATION_NO_FIXTURE_CACHE' => '1',
+			'APQ_MUTATION_NO_SERVER' => '1',
+			'APQ_MUTATION_SCHEMA_ROUNDS' => null,
+			'APQ_AUTO_FIXTURE_LOOSE' => null
+		];
+		for (name => value in vars) env[name] = value;
+		CliFixture.always(
+			StdResolver.resetCache, () -> CliFixture.withEnvironment(env, () -> {
+				StdResolver.resetCache();
+				CompileOnce.during(body);
+			})
+		);
 	}
 
 }
