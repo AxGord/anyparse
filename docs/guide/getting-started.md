@@ -10,7 +10,11 @@ apq --version
 ```
 
 The package carries the built engine, so it needs Node.js 18 or later and nothing else: no Haxe, no
-git, no shell — on Windows npm makes an `apq` command that `cmd.exe` and PowerShell run as it stands.
+git, no shell — on Windows npm makes an `apq` command that `cmd.exe` runs as it stands. PowerShell picks
+npm's `apq.ps1` script instead, and the default execution policy of a Windows client (`Restricted`)
+refuses to load it. Either call `apq.cmd` there, or allow local scripts for your user with
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`; which one fits depends on the policy you keep.
+
 The first call saves a compile cache for the later ones, in the install directory or, when that takes
 no write, in your user cache directory. A command that asks the Haxe compiler or git (`lint` with a
 `compilerOracle` configured, `changed`, `graph --diff`) still needs that program on your `PATH`.
