@@ -112,7 +112,7 @@ private typedef Emit = {
  * Purely structural, so it holds without a type-checker. `Info` -- the code is correct,
  * this is a readability simplification. The `return` sibling of
  * `prefer-if-expression-assignment`; see it and `IfExpressionChain` for the chain shape,
- * the single-statement rule, the comment slots and why no null-narrowing guard is needed.
+ * the single-statement rule, the comment slots and why a chain needs no null-narrowing guard.
  *
  * ## Boundary with `prefer-ternary-return`
  *
@@ -125,7 +125,9 @@ private typedef Emit = {
  * Either spelling is REWRITTEN into one `return if … else if … else …;` by default. A run whose
  * three values MERGE into two (`mergeShape`) becomes a ternary instead: `if (m == null) return null;
  * return x ? p : null;` becomes `return m != null && x ? p : null;`, and a longer fall-through run
- * merges its LAST three (`mergeOf`). `plainRun` names the runs left as statements: a value spanning
+ * merges its LAST three (`mergeOf`). Two guards of one value do not merge where the `||` would lose a
+ * null narrowing the second one reads (`BoolExprShape.orJoinStrandsNarrowing`): the run is then judged
+ * without a merge. `plainRun` names the runs left as statements: a value spanning
  * several lines, and a GUARD - a constant early exit before a returned computation. A chain whose
  * author wrote two else-linked conditions is rewritten past those two refusals. An owned run that is
  * not rewritten is not reported: its statements are the canon, and owning it is what keeps the
@@ -631,6 +633,9 @@ private typedef Emit = {
 		if (carried == null) return null;
 		// Re-bound to a non-null local: the narrowing above does not reach into a structure literal.
 		final slots: Carried = carried;
+		final merge: Null<Merge> = mergeOf(values, chain, rungs, pairs, region, source, comments, s);
+		final stranded: Bool = merge != null && merge.shape == Leading
+			&& BoolExprShape.orJoinStrandsNarrowing(conds[merge.from], conds[merge.from + 1], s.shape);
 		return {
 			prefix: prefix,
 			pairs: pairs,
@@ -638,7 +643,7 @@ private typedef Emit = {
 			carried: slots,
 			conds: conds,
 			writtenRungs: chain.branches.length,
-			merge: mergeOf(values, chain, rungs, pairs, region, source, comments, s),
+			merge: stranded ? null : merge,
 			plain: plainRun(values, tail.pairs.length > 0, pairs.map(p -> p.value).concat([terminalValue]), source, s)
 		};
 	}

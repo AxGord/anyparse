@@ -1835,6 +1835,30 @@
 			"find": "IndexScope.projectScopeIndex(plugin, index)",
 			"replace": "index",
 			"note": "a finding typed by a file outside the run gets no edit and no reason"
+		},
+		{
+			"name": "M-PIER-MERGE-STRANDS",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "matchChain",
+			"find": "merge: stranded ? null : merge,",
+			"replace": "merge: merge,",
+			"note": "two guards of one value merge by `||` even where the join loses a null narrowing the second one reads"
+		},
+		{
+			"name": "M-PIER-STRANDS-ANY-SHAPE",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "matchChain",
+			"find": "merge != null && merge.shape == Leading",
+			"replace": "merge != null",
+			"note": "the lost-narrowing refusal also stops the `&&` merge, which carries every null fact"
+		},
+		{
+			"name": "M-PIER-STRANDS-FIRST-RUNGS",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "matchChain",
+			"find": "conds[merge.from], conds[merge.from + 1]",
+			"replace": "conds[0], conds[1]",
+			"note": "the lost-narrowing question is asked of the first two conditions of the run, not of the two the merge joins"
 		}
 	]
 }

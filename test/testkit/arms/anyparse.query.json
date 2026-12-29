@@ -19786,6 +19786,38 @@
 			"find": "host != null && host.hasDeclaredResolutionScope() ? host.projectIndex() : null",
 			"replace": "host != null ? host.projectIndex() : null",
 			"note": "a fix of a project that declares no scope reads the std off disk to learn there is no project index"
+		},
+		{
+			"name": "M-BES-JOIN-FIRST-OPERAND",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "orJoinStrandsNarrowing",
+			"find": "operandFacts(guard, false, shape).slice(1).exists",
+			"replace": "operandFacts(guard, false, shape).exists",
+			"note": "the first operand of a guard counts as stranded too, so a lone null guard no longer merges"
+		},
+		{
+			"name": "M-BES-JOIN-ANY-FACT",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "orJoinStrandsNarrowing",
+			"find": "name != null && MemberKinds.subtreeContainsName(later, name)",
+			"replace": "name != null",
+			"note": "a narrowed name the later condition never reads refuses the join"
+		},
+		{
+			"name": "M-BES-JOIN-NEGATION",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "operandFacts",
+			"find": "kids.flatMap(kid -> operandFacts(kid, !negated, shape))",
+			"replace": "[null]",
+			"note": "a null fact under a `!` is not seen, so a negated conjunction of null tests merges and breaks"
+		},
+		{
+			"name": "M-BES-JOIN-POLARITY",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "operandFacts",
+			"find": "node.kind == (negated ? shape.notEqKind : shape.eqKind)",
+			"replace": "node.kind == shape.eqKind || node.kind == shape.notEqKind",
+			"note": "a `!= null` operand counts as proving its name non-null when false"
 		}
 	]
 }

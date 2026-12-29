@@ -16,7 +16,7 @@ using Lambda;
  * reads the function's written RETURN TYPE, which is the proof an identifier or a call can
  * give and shape analysis cannot. `hasNullNarrowingGuard` is the refusal side: a condition that
  * null-narrows a binding cannot be collapsed away, because the narrowing is what makes the
- * branch type-check.
+ * branch type-check. `orJoinStrandsNarrowing` is the refusal of joining two conditions by `||`.
  */
 @:nullSafety(Strict) final class BoolExprShape {
 
@@ -174,6 +174,18 @@ using Lambda;
 		return n;
 	}
 
+	/**
+	 * The one answer to "does writing `guard || later` for two conditions tested one after the other lose a null narrowing":
+	 * `guard` proves a name non-null when false, past its first operand, and `later` spells that name. Haxe carries a null
+	 * fact into a later `||` operand from the chain's FIRST operand only, while the statement `if (guard) return` carries
+	 * every one of them. A name is compared by its last segment (`o.f` and `this.f` are `f`), and any mention in `later`
+	 * counts as a need, so the answer refuses more than the compiler does. `HaxeBooleanLogicSupport.narrowingOr` states the
+	 * same compiler rule for a chain the engine writes itself, where it can also regroup the operands.
+	 */
+	public static function orJoinStrandsNarrowing(guard: QueryNode, later: QueryNode, shape: RefShape): Bool {
+		return operandFacts(guard, false, shape).slice(1).exists(name -> name != null && MemberKinds.subtreeContainsName(later, name));
+	}
+
 	/** Increment the integer counter for `key`. */
 	private static inline function bumpCount(map: Map<String, Int>, key: String): Void {
 		final cur: Null<Int> = map[key];
@@ -194,6 +206,23 @@ using Lambda;
 			if (ident != null) bumpCount(checkCount, ident);
 		}
 		for (c in node.children) tallyGuardIdents(c, identKind, nullKind, eqKind, notEqKind, identCount, checkCount);
+	}
+
+	/**
+	 * One entry per operand of the `||` chain `cond` is when read for being FALSE: the name the operand then proves non-null,
+	 * or null when it proves none. Under `negated` the chain is the `&&` one and the proving test `!=` (De Morgan).
+	 */
+	private static function operandFacts(cond: QueryNode, negated: Bool, shape: RefShape): Array<Null<String>> {
+		final node: QueryNode = unwrapParens(cond, shape.parenKind);
+		final kids: Array<QueryNode> = node.children;
+		return if (node.kind == shape.notKind)
+			kids.flatMap(kid -> operandFacts(kid, !negated, shape))
+		else if (node.kind == (negated ? shape.logicalAndKind : shape.logicalOrKind))
+			kids.flatMap(kid -> operandFacts(kid, negated, shape))
+		else if (node.kind == (negated ? shape.notEqKind : shape.eqKind))
+			[NodeShape.nullComparedSide(node, shape.nullLiteralKind, shape.parenKind)?.name]
+		else
+			[null];
 	}
 
 }
