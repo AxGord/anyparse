@@ -851,8 +851,9 @@ anyparse-only, an Int, unset by default, in `classEmptyLines`, `abstractEmptyLin
 `interfaceEmptyLines`, `externClassEmptyLines`, `enumAbstractEmptyLines` and `macroClassEmptyLines`
 (knobs `betweenSingleLineFunctions`, `abstract…`, `interface…`, `externClass…`, `enumAbstract…`,
 `macroClass…`, each `Null<Int>`). Between two adjacent functions of one kind — both instance, or
-both `static` — that each render on one line (`MemberGap.singleLine`: no forced break, flat width
-plus one indent level inside the line), it takes the place of `betweenFunctions` /
+both `static` — that each render on one line (`MemberGap.singleLine`: no forced break, flat width,
+body included, plus one indent level inside the line, so a body `functionBody: fitLine` moves to its
+own line makes the function a multi-line one), it takes the place of `betweenFunctions` /
 `betweenStaticFunctions`. A static/instance pair keeps `betweenFunctions`, as a static/instance var
 pair keeps `afterStaticVars` rather than `betweenVars`. The doc-comment keys still add their blank
 line. Set, the count is authoritative between two such one-liners: a source blank there is replaced

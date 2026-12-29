@@ -180,12 +180,16 @@ typedef LeadingCommented = { var leadingComments: Array<String>; }
 
 	/**
 	 * Whether the member Doc `d` renders over several lines: it carries a forced break, or its flat width plus ONE
-	 * indent level overflows the line. One level is exact for a top-level type and under-counts for a nested one,
-	 * which can only cost a blank a stricter measure would have added - never a spurious one.
+	 * indent level overflows the line. Two widths are read, as each is blind to what the other counts: `flatTokenWidth` takes
+	 * a `BodyGroup` (a function body `functionBody: fitLine` may move to its own line) for zero, and the walk that counts it
+	 * stops at an `OptHardline`. One level is exact for a top-level type and under-counts for a nested one, which can only
+	 * cost a blank a stricter measure would have added - never a spurious one.
 	 */
 	public static function multiline(d: Doc, opt: WriteOptions): Bool {
 		final cols: Int = opt.indentChar == IndentChar.Space ? opt.indentSize : opt.tabWidth;
-		return DocMeasure.hasForcedBreak(d) || cols + DocMeasure.flatTokenWidth(d) > opt.lineWidth;
+		return DocMeasure.hasForcedBreak(d)
+			|| cols + DocMeasure.flatTokenWidth(d) > opt.lineWidth
+			|| cols + DocMeasure.flatFirstLineWidthThroughBodyGroup(d) > opt.lineWidth;
 	}
 
 	/**

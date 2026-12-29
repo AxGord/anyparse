@@ -923,6 +923,22 @@
 			"method": "singleLine",
 			"force": "d != null",
 			"note": "every member counts as one line, so a function too wide for the line joins a run of one-liners"
+		},
+		{
+			"name": "M-MEMBER-BODY-GROUP-WIDTH-OFF",
+			"type": "anyparse.format.MemberGap",
+			"method": "multiline",
+			"find": "cols + DocMeasure.flatFirstLineWidthThroughBodyGroup(d) > opt.lineWidth",
+			"replace": "false",
+			"note": "a function body that `functionBody: fitLine` may move to its own line is measured as zero again, so a function rendered on two lines counts as a one-liner and stands tight among them"
+		},
+		{
+			"name": "M-MEMBER-TOKEN-WIDTH-OFF",
+			"type": "anyparse.format.MemberGap",
+			"method": "multiline",
+			"find": "cols + DocMeasure.flatTokenWidth(d) > opt.lineWidth",
+			"replace": "false",
+			"note": "the width past an `OptHardline` is not counted, so a member whose Doc overflows only after one reads as a one-liner"
 		}
 	]
 }

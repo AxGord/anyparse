@@ -373,7 +373,8 @@ class Mouse {
 
 Every other gap keeps its own key:
 
-- a one-line function next to one that spans several lines takes `betweenFunctions` (`reset` above);
+- a one-line function next to one that spans several lines takes `betweenFunctions` (`reset` above), and a function with a one-expression
+  body counts as spanning several when `functionBody: fitLine` puts that body on a line of its own;
 - a `static` and an instance function take `betweenFunctions` even when both are one line, as a static and an instance
   var take `afterStaticVars`, not `betweenVars`;
 - a doc comment, or metadata on its own line under `metadataCountsAsDocComment`, keeps the blank line
