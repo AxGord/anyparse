@@ -333,6 +333,9 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	/** The spawn error code of a process whose output outgrew its cap. */
 	private static final OVERFLOW: String = 'ENOBUFS';
 
+	/** The command lines that only ask a tool for its version, as `invocation` spells them. */
+	private static final VERSION_QUESTIONS: Array<String> = ['haxe -version', 'node --version'];
+
 	/**
 	 * Whether this target's spawn honours the `cwd` argument. False on the native `sys`
 	 * branch, where `sys.io.Process` has no working directory — a caller whose answer
@@ -453,12 +456,13 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * driver then waits on a read that never ends. A driver still running
 	 * `bound` ms in (`driverBound` unless given) is wedged and is killed,
 	 * and every job answers that it produced no verdict; nothing is retried, since a killed driver may have run any of
-	 * its jobs.
+	 * its jobs. `silence` is what `PendingRuns` grants the driver of a batch with an `IDLE_ONLY` job between two heartbeats.
 	 */
 	public static function runAll(
-		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?stopAfterFailure: Bool, ?bound: Int
+		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?stopAfterFailure: Bool, ?bound: Int,
+		silence: Int = PendingRuns.DRIVER_IDLE_MS
 	): Array<ProcessRun> {
-		return PhaseTimings.measure('haxe runAll', runAllTimed.bind(jobs, maxBuffer, parallel, stopAfterFailure, bound, false));
+		return PhaseTimings.measure('haxe runAll', runAllTimed.bind(jobs, maxBuffer, parallel, stopAfterFailure, bound, false, silence));
 	}
 
 	/**
@@ -482,13 +486,14 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * `runAll`, untimed; with `driven` even a single job that needs no driver goes through it.
 	 */
 	private static function runAllTimed(
-		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, stopAfterFailure: Null<Bool>, bound: Null<Int>, driven: Bool
+		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, stopAfterFailure: Null<Bool>, bound: Null<Int>, driven: Bool,
+		silence: Int = PendingRuns.DRIVER_IDLE_MS
 	): Array<ProcessRun> {
 		final stop: Bool = stopAfterFailure ?? false;
 		#if nodejs
 		// a job that needs the driver always goes through it: only there does a kill reach its whole process group, and only
 		// there is a job tethered, reaped or watched for progress
-		if (jobs.exists(job -> job.timeout == IDLE_ONLY)) return new PendingRuns(jobs, maxBuffer, parallel, bound, stop).await();
+		if (jobs.exists(job -> job.timeout == IDLE_ONLY)) return new PendingRuns(jobs, maxBuffer, parallel, bound, stop, silence).await();
 		if (!driven && (jobs.length <= 1 || parallel <= 1) && !jobs.exists(needsDriver)) return runInOrder(jobs, maxBuffer, stop);
 		// the jobs go in through a FILE and the driver's stdin is the null device: an `input` piped to `spawnSync` can
 		// stall for good on macOS, the stdin socket drained while this process sleeps in `kevent` with bytes still to
@@ -528,10 +533,13 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 
 	/**
 	 * `runAll` over `jobs` started in the BACKGROUND: they run while the caller goes on, and `PendingRuns.await` answers
-	 * what `runAll` would have. On a target without an asynchronous process API nothing starts before `await`.
+	 * what `runAll` would have, `bound` and `silence` as there. On a target without an asynchronous process API nothing starts
+	 * before `await`.
 	 */
-	public static function startAll(jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?bound: Int): PendingRuns {
-		return new PendingRuns(jobs, maxBuffer, parallel, bound);
+	public static function startAll(
+		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?bound: Int, silence: Int = PendingRuns.DRIVER_IDLE_MS
+	): PendingRuns {
+		return new PendingRuns(jobs, maxBuffer, parallel, bound, false, silence);
 	}
 
 	/**
@@ -1028,12 +1036,14 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 
 	/**
 	 * Whether `job` names a program that ends within moments and starts nothing that outlives it (git plumbing, process
-	 * listings): one run in this process needs no process driver and is bounded by `boundOf` when it names no `timeout`.
+	 * listings, a tool asked only for its version): one run in this process needs no process driver and is bounded by
+	 * `boundOf` when it names no `timeout`.
 	 */
 	public static function isShort(job: SpawnJob): Bool {
 		return switch job.cmd {
+			case null: false;
 			case 'git', 'ps', 'pgrep': true;
-			case _: false;
+			case program: VERSION_QUESTIONS.contains(invocation(program, job.args));
 		};
 	}
 

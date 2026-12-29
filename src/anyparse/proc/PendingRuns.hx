@@ -26,14 +26,14 @@ import haxe.io.Path;
  */
 @:nullSafety(Strict) final class PendingRuns {
 
+	/** Silence of the driver itself, independent of how long a job or a lease takes, when the caller names none. */
+	public static inline final DRIVER_IDLE_MS: Int = 10000;
+
 	/** Milliseconds between two looks for the answer while `await` blocks. */
 	private static inline final POLL_MS: Int = 20;
 
 	/** Looks between two probes of whether the driver still lives. */
 	private static inline final POLLS_PER_PROBE: Int = 25;
-
-	/** Silence of the driver itself, independent of how long a job or a lease takes. */
-	private static inline final DRIVER_IDLE_MS: Int = 10000;
 
 	private final _jobs: Array<SpawnJob>;
 	private final _maxBuffer: Int;
@@ -43,6 +43,9 @@ import haxe.io.Path;
 
 	/** Milliseconds after the start past which a driver still without an answer counts as wedged (`ProcessSpawn.driverBound`). */
 	private final _bound: Int;
+
+	/** Milliseconds a supervised driver may go without a heartbeat before it counts as stopped. */
+	private final _silence: Int;
 
 	private var _answer: Null<Array<ProcessRun>> = null;
 
@@ -59,13 +62,16 @@ import haxe.io.Path;
 	private var _heartbeat: String = '';
 	#end
 
-	public function new(jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?bound: Int, stop: Bool = false) {
+	public function new(
+		jobs: Array<SpawnJob>, maxBuffer: Int, parallel: Int, ?bound: Int, stop: Bool = false, silence: Int = DRIVER_IDLE_MS
+	) {
 		_jobs = jobs;
 		_maxBuffer = maxBuffer;
 		_parallel = parallel;
 		_stop = stop;
 		final wall: Int = ProcessSpawn.driverBound(jobs, parallel);
 		_bound = bound ?? wall;
+		_silence = silence;
 		_supervised = wall == 0;
 		#if nodejs
 		if (jobs.length == 0) {
@@ -107,9 +113,9 @@ import haxe.io.Path;
 		else if (_supervised)
 			ProcessSpawn.unanswered(_jobs.length, 'the supervised process driver could not start', '', false)
 		else
-			ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, _stop, _bound);
+			ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, _stop, _bound, _silence);
 		#else
-		final answer: Array<ProcessRun> = ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, _stop, _bound);
+		final answer: Array<ProcessRun> = ProcessSpawn.runAll(_jobs, _maxBuffer, _parallel, _stop, _bound, _silence);
 		#end
 		_answer = answer;
 		return answer;
@@ -185,7 +191,7 @@ import haxe.io.Path;
 	private function driverStalled(): Bool {
 		if (!_supervised) return false;
 		final last: Float = try sys.FileSystem.stat(_heartbeat).mtime.getTime() catch (exception: Exception) _started;
-		return Date.now().getTime() - last > DRIVER_IDLE_MS;
+		return Date.now().getTime() - last > _silence;
 	}
 
 	/** Delete the batch's directory and what is left in it. */

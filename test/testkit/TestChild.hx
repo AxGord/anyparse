@@ -25,9 +25,12 @@ import anyparse.grammar.json.JsonFormat;
  *    each resulting configuration's `unavailable` reason (or null) as JSON to `APQ_TEST_CHILD_OUTPUT`;
  *  - `spawn`: `ProcessSpawn.runAll` over the jobs in the JSON file `APQ_TEST_CHILD_INPUT`, two at a time;
  *  - `bounded-run` / `bounded-pending`: the same jobs through `ProcessSpawn.runAll` / `ProcessSpawn.startAll` + `await`,
- *    the driver bounded by `APQ_TEST_CHILD_BOUND` ms, writing the runs as JSON to `APQ_TEST_CHILD_OUTPUT` - so a test
- *    can wedge a driver and still end, by killing this process, when the bound fails to;
- *  - `flood`: the content of `APQ_TEST_CHILD_INPUT` printed to stdout, then `Sys.exit` — the suite's own way out.
+ *    the driver bounded by `APQ_TEST_CHILD_BOUND` ms and granted `APQ_TEST_CHILD_SILENCE` ms between two heartbeats (the
+ *    batch's default when empty), writing the runs as JSON to `APQ_TEST_CHILD_OUTPUT` - so a test can wedge a driver and
+ *    still end, by killing this process, when the bound fails to;
+ *  - `flood`: the content of `APQ_TEST_CHILD_INPUT` printed to stdout, then `Sys.exit` — the suite's own way out;
+ *  - `lint-warn`: the hook entry `LintWarn.main` over this process's stdin - so a copy of this binary in the `bin/` of a
+ *    scratch tree is the installed hook of that tree.
  *
  * It is the CHILD's code that is under test, which is why it is this binary — a mutation arm's cut reaches it.
  */
@@ -41,10 +44,10 @@ class TestChild {
 		#if nodejs
 		final role: Null<String> = Sys.getEnv('APQ_TEST_CHILD');
 		if (role == null || role == '') return false;
-		final input: String = sys.io.File.getContent(Sys.getEnv('APQ_TEST_CHILD_INPUT') ?? '');
+		function input(): String return sys.io.File.getContent(Sys.getEnv('APQ_TEST_CHILD_INPUT') ?? '');
 		switch role {
 			case 'prepare':
-				final configs: Array<OracleConfig> = [ for (c in TestChildDocumentParser.parse(input).configs ?? []) oracleConfig(c) ];
+				final configs: Array<OracleConfig> = [ for (c in TestChildDocumentParser.parse(input()).configs ?? []) oracleConfig(c) ];
 				final ready: Array<OracleConfig> = OracleGeneration.prepare(configs).oracles;
 				OracleGeneration.release(ready);
 				final unavailable: Array<JValue> = [ for (c in ready) {
@@ -56,22 +59,24 @@ class TestChild {
 					JValueWriter.write(JArray(unavailable), JsonFormat.instance.compactWriteOptions)
 				);
 			case 'spawn':
-				ProcessSpawn.runAll(TestChildDocumentParser.parse(input).jobs ?? [], 1024 * 1024, 2);
+				ProcessSpawn.runAll(TestChildDocumentParser.parse(input()).jobs ?? [], 1024 * 1024, 2);
 			case 'bounded-run':
 				final runs: Array<ProcessRun> = ProcessSpawn.runAll(
-					TestChildDocumentParser.parse(input).jobs ?? [], 1024 * 1024, 2, false, childBound()
+					TestChildDocumentParser.parse(input()).jobs ?? [], 1024 * 1024, 2, false, childBound(), childSilence()
 				);
 				sys.io.File.saveContent(Sys.getEnv('APQ_TEST_CHILD_OUTPUT') ?? '', runsText(runs));
 			case 'flood':
 				// a transcript printed and the process ended straight after, as utest's report ends it
-				Sys.print(input);
+				Sys.print(input());
 				Sys.exit(0);
 			case 'bounded-pending':
 				final runs: Array<ProcessRun> = ProcessSpawn.startAll(
-					TestChildDocumentParser.parse(input).jobs ?? [], 1024 * 1024, 2, childBound()
+					TestChildDocumentParser.parse(input()).jobs ?? [], 1024 * 1024, 2, childBound(), childSilence()
 				)
 					.await();
 				sys.io.File.saveContent(Sys.getEnv('APQ_TEST_CHILD_OUTPUT') ?? '', runsText(runs));
+			case 'lint-warn':
+				dev.LintWarn.main([]);
 			case _:
 				throw new haxe.Exception('unknown APQ_TEST_CHILD role "$role"');
 		}
@@ -86,9 +91,10 @@ class TestChild {
 	 * Run the child `role` (`bounded-run` or `bounded-pending`) in `dir` over one job that stops its own driver — a
 	 * stopped process takes no signal but SIGKILL, the wedge a test can make on purpose — with the driver bounded by
 	 * `bound` ms, and answer the runs it wrote, or null when it wrote none before `WEDGE_DEADLINE` ms, when this process
-	 * kills it. A driver still stopped then is killed too, so nothing is left behind.
+	 * kills it. A driver still stopped then is killed too, so nothing is left behind. With `bound` 0 the batch also holds an
+	 * idle-only job, and only the driver's silence, past `silence` ms, ends it.
 	 */
-	public static function wedge(role: String, dir: String, bound: Int): Null<Array<ProcessRun>> {
+	public static function wedge(role: String, dir: String, bound: Int, ?silence: Int): Null<Array<ProcessRun>> {
 		final jobs: Array<SpawnJob> = [{ args: [], cwd: dir, shell: 'echo $$PPID > driver.txt; kill -STOP $$PPID' }];
 		if (bound == 0) {
 			jobs[0].timeout = ProcessSpawn.IDLE_ONLY;
@@ -104,6 +110,7 @@ class TestChild {
 		env.APQ_TEST_CHILD_INPUT = '$dir/jobs.json';
 		env.APQ_TEST_CHILD_OUTPUT = '$dir/runs.json';
 		env.APQ_TEST_CHILD_BOUND = '$bound';
+		env.APQ_TEST_CHILD_SILENCE = silence == null ? '' : '$silence';
 		js.node.ChildProcess.spawnSync(js.Node.process.execPath, [js.Syntax.code('process.argv[1]')], {
 			env: env,
 			stdio: 'ignore',
@@ -203,6 +210,11 @@ class TestChild {
 		final bound: Null<Int> = Std.parseInt(Sys.getEnv('APQ_TEST_CHILD_BOUND') ?? '');
 		if (bound == null) throw new haxe.Exception('APQ_TEST_CHILD_BOUND names no bound');
 		return bound;
+	}
+
+	/** The silence `APQ_TEST_CHILD_SILENCE` grants the driver, in milliseconds, or null for the batch's default. */
+	private static function childSilence(): Null<Int> {
+		return Std.parseInt(Sys.getEnv('APQ_TEST_CHILD_SILENCE') ?? '');
 	}
 
 	/** Whether `pid` is a stopped process — the wedged driver, never a process that took its pid over since. */

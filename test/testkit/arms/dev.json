@@ -7149,6 +7149,14 @@
 			"note": "the hook entry computes the nudge and prints nothing, so no agent ever sees a finding its edit added"
 		},
 		{
+			"name": "M-LINT-WARN-NO-TREE-OF-ITS-OWN",
+			"type": "dev.LintWarn",
+			"method": "main",
+			"find": "nudge(input, Repo.ofScript())",
+			"replace": "nudge(input, null)",
+			"note": "the installed hook names no tree and does not find its own, so it is silent for every write"
+		},
+		{
 			"name": "M-HAXELIB-PACK-WHOLE-TREE",
 			"type": "dev.HaxelibPack",
 			"method": "archive",

@@ -551,6 +551,23 @@
 			"find": " && ProcessLiveness.alive(pid)",
 			"replace": "",
 			"note": "a batch whose driver died reads as running, so a compilation server that ended with it is still asked for compiles"
+		},
+		{
+			"name": "M-VERSION-QUESTION-NOT-SHORT",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "isShort",
+			"find": "VERSION_QUESTIONS.contains(invocation(program, job.args))",
+			"replace": "false",
+			"note": "a tool asked only for its version goes through a process driver, a whole node start for each question"
+		},
+		{
+			"name": "M-PENDING-DEFAULT-SILENCE-LONG",
+			"type": "anyparse.proc.PendingRuns",
+			"method": "DRIVER_IDLE_MS",
+			"kind": "FinalMember",
+			"find": "10000",
+			"replace": "100000",
+			"note": "a stopped driver of a batch that names no silence is waited for far past the default"
 		}
 	]
 }

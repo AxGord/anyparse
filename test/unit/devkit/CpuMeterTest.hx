@@ -78,6 +78,19 @@ import sys.io.File;
 		Assert.isNull(CpuMeter.reading());
 	}
 
+	/** An unmetered run starts no meter and ends none: one that stands around it goes on, and none is left where none was. */
+	public function testAnUnmeteredRunLeavesTheMeterAroundItAlone(): Void {
+		TempDir.with(dir -> {
+			CpuMeter.begin(dir.file('usage'), TIME);
+			CpuMeter.during(dir.file('inner'), false, () -> Assert.isFalse(FileSystem.exists(dir.file('inner'))));
+			Assert.notNull(CpuMeter.reading(), 'the outer meter goes on');
+			CpuMeter.end();
+			Assert.isNull(CpuMeter.reading());
+			CpuMeter.during(dir.file('inner'), true, () -> {});
+			Assert.isNull(CpuMeter.reading(), 'a metered run ends its own');
+		});
+	}
+
 	/** On a platform whose time(1) reports a process tree, a command run by `Command` leaves a usage file the meter then reads. */
 	@:pin('control')
 	@:killer('M-COMMAND-RUNS-METERED')

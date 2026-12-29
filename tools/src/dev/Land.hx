@@ -131,6 +131,10 @@ typedef LandOptions = {
 	@:optional
 	var cloud: Null<CloudAsk>;
 
+	/** Whether the cpu of the landing's processes goes unread: read, every one of them is started under time(1). */
+	@:optional
+	var unmetered: Bool;
+
 	var exec: BatteryExec;
 	var merged: MergedPaths;
 	var print: String -> Void;
@@ -343,9 +347,12 @@ typedef LandOptions = {
 		for (step in rest) steps.push(step);
 		final ledger: Null<ExecLedger> = cache == null ? null : ExecLedger.under(cache);
 
-		CpuMeter.begin(Path.join([_logs, CPU_DIR]));
-		for (s in steps) if (_summary.passed()) _summary.time(s.name, s.step);
-		CpuMeter.end();
+		CpuMeter.during(
+			Path.join([_logs, CPU_DIR]), options.unmetered != true, () -> for (s in steps) {
+				if (!_summary.passed()) break;
+				_summary.time(s.name, s.step);
+			}
+		);
 		final left: Null<String> = _candidate.drop();
 		_print(_summary.table());
 

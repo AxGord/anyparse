@@ -97,6 +97,13 @@ typedef CpuStamp = { var used: Float; var lost: Int; }
 		_active = meter._outer;
 	}
 
+	/** Runs `body` between a `begin` under `dir` and its `end`, or as it is when not `metered`. */
+	public static function during(dir: String, metered: Bool, body: () -> Void): Void {
+		if (metered) begin(dir);
+		body();
+		if (metered) end();
+	}
+
 	/**
 	 * The cpu seconds the processes started since `begin` used, of those that have ended; null when no meter is active or
 	 * this platform has none to wrap with. A process still running counts in a later reading.

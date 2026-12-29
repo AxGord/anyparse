@@ -649,6 +649,14 @@
 			"find": "batch.running() &&",
 			"replace": "false &&",
 			"note": "the caller of a pool is called back only once its commands have ended"
+		},
+		{
+			"name": "M-CPU-METER-UNASKED",
+			"type": "devkit.CpuMeter",
+			"method": "during",
+			"find": "if (metered) begin(dir);",
+			"replace": "begin(dir);",
+			"note": "a landing told to leave the cpu of its processes unread still starts every one of them under time(1)"
 		}
 	]
 }

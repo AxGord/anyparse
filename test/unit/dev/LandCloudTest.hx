@@ -5,16 +5,19 @@ import dev.BaseLint;
 import dev.BatteryAsk;
 import dev.GateRecord;
 import dev.GateReuse;
+import dev.GateTree;
 import dev.Land;
 import dev.LandCloud;
 import dev.LandFormat.FormatTools;
 import dev.SuiteImpact.SuiteScope;
 import devkit.Args;
 import devkit.Cmd.cmd;
+import devkit.CpuMeter;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using Lambda;
 using StringTools;
 
 /** What a `dev land --cloud` run left behind. */
@@ -64,6 +67,22 @@ private typedef Landing = {
 
 	/** The scratch directory of the run, as the outputs spell it. */
 	var dir: String;
+
+	/** Whether the cpu of the landing's processes was being read while it built. */
+	var metered: Bool;
+
+}
+
+/** A repository holding a slice over its base, and what the other machine knows of it. */
+private typedef Slice = {
+
+	/** Its checkout: `main` at the base, and no branch of the slice. */
+	var repo: String;
+
+	var base: String;
+	var tip: String;
+	var tree: String;
+	var patch: String;
 
 }
 
@@ -138,6 +157,10 @@ private typedef Setup = {
 	@:optional
 	var full: Bool;
 
+	/** Whether the land reads the cpu of its processes, which no other scenario looks at and every git call pays for. */
+	@:optional
+	var metered: Bool;
+
 	@:optional
 	var infra: Array<String>;
 
@@ -165,21 +188,42 @@ private typedef Setup = {
 	/** A file main takes after the gate. */
 	private static final TOOK: String = 'c.txt';
 
+	/** The repositories made so far, by the slice's file and text: a landing works on a copy of one. */
+	private final _slices: Map<String, Slice> = [];
+
 	private var _declared: String = '';
+
+	/** The corpus fork this machine declares; a landing here runs with none, so no row reads the state of a real checkout. */
+	private var _fork: Null<String> = null;
+
+	/** The directory of `_slices`, there once one is made. */
+	private var _kit: Null<TempDir> = null;
+
+	/** The landing of `plain`, once a test asked for it. */
+	private var _plain: Null<Landing> = null;
 
 	public function setup(): Void {
 		_declared = Sys.getEnv(PRIVATE_VAR) ?? '';
+		_fork = Sys.getEnv(GateTree.FORK_VAR);
 		Sys.putEnv(PRIVATE_VAR, '');
+		Sys.putEnv(GateTree.FORK_VAR, '');
 	}
 
 	public function teardown(): Void {
 		Sys.putEnv(PRIVATE_VAR, _declared);
+		Sys.putEnv(GateTree.FORK_VAR, _fork);
+	}
+
+	public function teardownClass(): Void {
+		_kit?.dispose();
+		_kit = null;
+		_plain = null;
 	}
 
 	@:pin('control')
 	@:killer('M-LAND-CLOUD-RECORD-NOT-OFFERED')
 	public function testAPatchGatedElsewhereLandsAndTheBatteryIsOfferedItsRecord(): Void {
-		final run: Landing = land({});
+		final run: Landing = plain();
 		Assert.equals(0, run.status, run.output);
 		Assert.isTrue(run.landed && run.branch);
 		final at: Int = run.flags.indexOf('--reuse');
@@ -204,7 +248,7 @@ private typedef Setup = {
 	@:pin('control')
 	@:killer('M-LAND-CLOUD-SWEEP-LEFT-THERE')
 	public function testTheSnapshotIsReadFromTheReturnedDirectory(): Void {
-		final run: Landing = land({});
+		final run: Landing = plain();
 		Assert.equals('${run.dir}/cloud/${GateReuse.SWEEP}', run.offered?.sweep);
 		final without: Landing = land({ record: record -> record.sweep = null });
 		Assert.equals(0, without.status, without.output);
@@ -216,7 +260,7 @@ private typedef Setup = {
 
 	public function testARowTheOtherGateWaivedIsSaid(): Void {
 		Assert.stringContains('waived there: lint', land({ record: record -> record.allow = ['lint'] }).output);
-		Assert.isFalse(land({}).output.contains('waived there'));
+		Assert.isFalse(plain().output.contains('waived there'));
 	}
 
 	public function testAFullBatteryIsOfferedTheRecordButRunsItsOwnSuite(): Void {
@@ -322,7 +366,7 @@ private typedef Setup = {
 	@:pin('control')
 	@:killer('M-LAND-CLOUD-PRIVATE-ROWS-SKIPPED')
 	public function testTheScrubRunsOverTheCandidateBeforeTheBatteryAndARedOneLeavesMain(): Void {
-		final clean: Landing = land({});
+		final clean: Landing = plain();
 		Assert.stringContains('logs/candidate scrub-guard\n', clean.calls);
 		Assert.stringContains('logs/candidate scrub-guard --range ', clean.calls);
 		Assert.stringContains('HEAD clean', clean.output);
@@ -422,7 +466,7 @@ private typedef Setup = {
 	@:killer('M-LAND-CLOUD-PATCH-ON-HEAD')
 	@:killer('M-GATE-REUSE-ANY-MOVE-TOLERATED')
 	public function testAMainThatTookAnotherFileSinceTheGateTakesTheSliceAndTheBatteryRunsEveryRow(): Void {
-		final still: Landing = land({});
+		final still: Landing = plain();
 		Assert.same(['suite', 'corpus', 'kit probes'], still.taken, 'a main that did not move takes what the gate passed');
 		Assert.isFalse(still.output.contains('main moved on to'), still.output);
 		final run: Landing = land({ moved: [TOOK => 'c\n'] });
@@ -512,8 +556,24 @@ private typedef Setup = {
 		Assert.isFalse(run.baseLeft);
 	}
 
+	/** A landing starts every process under time(1) to read its cpu, unless it is told not to. */
+	@:pin('control')
+	@:killer('M-CPU-METER-UNASKED')
+	public function testALandingReadsTheCpuOfItsProcessesUnlessToldNotTo(): Void {
+		Assert.isTrue(land({ metered: true }).metered);
+		Assert.isFalse(plain().metered);
+	}
+
+	/** The landing of the slice as it comes, one run for every test that only reads what it left. */
+	private function plain(): Landing {
+		final held: Landing = _plain ?? land({});
+		_plain = held;
+		return held;
+	}
+
 	/** A `dev land --cloud` of a one-file slice another machine gated on main's head, as `shape` departs from it. */
-	private static function land(shape: Setup): Landing {
+	@:access(devkit.CpuMeter)
+	private function land(shape: Setup): Landing {
 		return TempDir.with(scratch -> {
 			final dir: String = FileSystem.fullPath(scratch.path);
 			final repo: String = '$dir/repo';
@@ -525,6 +585,7 @@ private typedef Setup = {
 			final taken: Array<String> = [];
 			final printed: Array<String> = [];
 			var builds: Int = 0;
+			var metered: Bool = false;
 			final status: Int = Land.land({
 				repo: repo,
 				branch: BRANCH,
@@ -541,8 +602,10 @@ private typedef Setup = {
 				},
 				cloud: shape.local == true ? null : { dir: cloud, infra: shape.infra ?? [], allow: shape.allow ?? [] },
 				impact: (tree, before) -> Selected(['unit.a.ATest']),
+				unmetered: shape.metered != true,
 				compile: (tree, log, _) -> {
 					builds++;
+					metered = CpuMeter._active != null;
 					return Passed;
 				},
 				format: idle(),
@@ -576,43 +639,25 @@ private typedef Setup = {
 				baseLeft: FileSystem.exists('$logs/cloud/base'),
 				author: cmd('git -C $repo log -1 --format=%an%x20<%ae>').run().out.trim(),
 				message: cmd('git -C $repo log -1 --format=%B').run().out.trim(),
-				dir: dir
+				dir: dir,
+				metered: metered
 			};
 		});
 	}
 
 	/** `main` with a stand-in `bin/dev.js`, and what the other machine returned for the slice it gated there. */
-	private static function scaffold(dir: String, shape: Setup): Void {
+	private function scaffold(dir: String, shape: Setup): Void {
 		final repo: String = '$dir/repo';
-		final added: String = shape.added ?? 'b.txt';
-		git(repo, ['init', '-q', '-b', 'main']);
-		git(repo, ['config', 'user.name', 'mac']);
-		git(repo, ['config', 'user.email', 'mac@example.com']);
-		git(repo, ['config', 'commit.gpgsign', 'false']);
-		File.saveContent('$repo/bin/dev.js', standIn(dir, added));
-		// what the infra row reads an engine's identity from
-		FileSystem.createDirectory('$repo/src');
-		for (path in ['src/a.txt', 'bin/apq-js-common.hxml', 'bin/apq-js.hxml']) File.saveContent('$repo/$path', '\n');
-		File.saveContent('$repo/$SHARED', shared([]));
-		git(repo, ['add', '.']);
-		git(repo, ['commit', '-q', '-m', 'base']);
-		final base: String = revision(repo, 'HEAD');
-		git(repo, ['checkout', '-q', '-b', BRANCH]);
-		FileSystem.createDirectory(Path.directory('$repo/$added'));
-		File.saveContent('$repo/$added', shape.text ?? 'b\n');
-		git(repo, ['add', '.']);
-		git(repo, ['commit', '-q', '-m', 'slice', '--author', 'cloud <cloud@example.com>']);
-		final record: GateRecord = gated(GateReuse.treeOf(repo), base, revision(repo, 'HEAD'));
+		final slice: Slice = sliceOf(shape.added ?? 'b.txt', shape.text ?? 'b\n');
+		js.Syntax.code('require("fs").cpSync({0}, {1}, { recursive: true })', slice.repo, repo);
+		final record: GateRecord = gated(slice.tree, slice.base, slice.tip);
 		if (shape.record != null) shape.record(record);
 		GateReuse.write('$dir/cloud/${GateReuse.FILE}', record);
 		if (shape.unswept != true) File.saveContent('$dir/cloud/${GateReuse.SWEEP}', '{}');
-		final here: Bool = shape.branch == true;
-		if (!here && shape.nothing != true)
-			File.saveContent(
-				'$dir/cloud/${LandCloud.PATCH}', shape.patch ?? cmd('git -C $repo format-patch -1 --stdout --binary').run().check().out
-			);
-		git(repo, ['checkout', '-q', 'main']);
-		if (!here) git(repo, ['branch', '-q', '-D', BRANCH]);
+		if (shape.branch == true)
+			git(repo, ['branch', '-q', BRANCH, slice.tip])
+		else if (shape.nothing != true)
+			File.saveContent('$dir/cloud/${LandCloud.PATCH}', shape.patch ?? slice.patch);
 		// an earlier round's commit over the same base: its parent is right and its tree is not
 		if (shape.stale == true) branchOf(repo, GateReuse.treeOf(repo));
 		if (shape.rewound == true) git(repo, ['commit', '-q', '--amend', '-m', 'base made anew']);
@@ -635,12 +680,59 @@ private typedef Setup = {
 		File.saveContent('$dir/logs/cloud/${BaseLint.UNREAD}', EARLIER);
 	}
 
+	/** The slice that writes `text` to `added`, over a `main` with a stand-in `bin/dev.js`: made once, every landing copies it. */
+	private function sliceOf(added: String, text: String): Slice {
+		final key: String = '$added\n$text';
+		final held: Null<Slice> = _slices[key];
+		if (held != null) return held;
+		final kit: TempDir = _kit ?? TempDir.create();
+		_kit = kit;
+		final made: Slice = sliceIn(kit.file('slice-${_slices.count()}'), added, text);
+		_slices[key] = made;
+		return made;
+	}
+
+	/** The slice of `sliceOf` made in the directory `repo`. */
+	private static function sliceIn(repo: String, added: String, text: String): Slice {
+		FileSystem.createDirectory('$repo/bin');
+		git(repo, ['init', '-q', '-b', 'main']);
+		git(repo, ['config', 'user.name', 'mac']);
+		git(repo, ['config', 'user.email', 'mac@example.com']);
+		git(repo, ['config', 'commit.gpgsign', 'false']);
+		File.saveContent('$repo/bin/dev.js', standIn(added));
+		// what the infra row reads an engine's identity from
+		FileSystem.createDirectory('$repo/src');
+		for (path in ['src/a.txt', 'bin/apq-js-common.hxml', 'bin/apq-js.hxml']) File.saveContent('$repo/$path', '\n');
+		File.saveContent('$repo/$SHARED', shared([]));
+		git(repo, ['add', '.']);
+		git(repo, ['commit', '-q', '-m', 'base']);
+		final base: String = revision(repo, 'HEAD');
+		git(repo, ['checkout', '-q', '-b', BRANCH]);
+		FileSystem.createDirectory(Path.directory('$repo/$added'));
+		File.saveContent('$repo/$added', text);
+		git(repo, ['add', '.']);
+		git(repo, ['commit', '-q', '-m', 'slice', '--author', 'cloud <cloud@example.com>']);
+		final slice: Slice = {
+			repo: repo,
+			base: base,
+			tip: revision(repo, 'HEAD'),
+			tree: GateReuse.treeOf(repo),
+			patch: cmd('git -C $repo format-patch -1 --stdout --binary').run().check().out
+		};
+		git(repo, ['checkout', '-q', 'main']);
+		git(repo, ['branch', '-q', '-D', BRANCH]);
+		return slice;
+	}
+
 	/**
 	 * This machine's `dev.js`: notes each call in `<dir>/calls`, a `slice-gate --baseline` with whether its tree holds the slice's
-	 * file `added` and `TOOK`, and answers `scrub-guard` as the scenario's marker file says.
+	 * file `added` and `TOOK`, and answers `scrub-guard` as the scenario's marker file says. `<dir>` is the directory
+	 * above the running script that holds `repo`, so every copy of a slice answers for its own landing.
 	 */
-	private static function standIn(dir: String, added: String): String {
-		return 'const fs = require("fs"), a = process.argv.slice(2), dir = "$dir";
+	private static function standIn(added: String): String {
+		return 'const fs = require("fs"), a = process.argv.slice(2);
+let dir = __dirname;
+while (dir !== "/" && !fs.existsSync(dir + "/repo")) dir = require("path").dirname(dir);
 const guard = marker => a[0] === "scrub-guard" && fs.existsSync(dir + "/scrub-" + marker);
 let line = process.cwd() + " " + a.join(" ");
 if (a[0] === "slice-gate") {
