@@ -1302,9 +1302,104 @@
 		{
 			"name": "M-SWITCH-OPEN-REGION-UNTERMINATED",
 			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
-			"method": "anyOpen",
+			"method": "endsOpen",
 			"force": "false",
 			"note": "a region with a bare branch counts as closed, so the case body ends without its terminator"
+		},
+		{
+			"name": "M-SWITCH-MIXED-REGION-TERMINATED-AFTER",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "hasClosedBranch",
+			"force": "false",
+			"note": "a region with a closed and a bare branch gets one terminator after it, a second one for the closed branch"
+		},
+		{
+			"name": "M-SWITCH-NESTED-REGION-UNSEPARATED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "closeLast",
+			"find": "last.sepAfter = true",
+			"replace": "last.sepAfter = false",
+			"note": "a region of bare branches ending the branch of another is left without the terminator after it"
+		},
+		{
+			"name": "M-SWITCH-LOOP-REGION-BODY-REOPENED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "isOpen",
+			"find": "case ForStmt(stmt):\n\t\t\t\tstmt.bodyTrailPresent != true && isOpen(stmt.body);",
+			"replace": "case ForStmt(stmt):\n\t\t\t\tisOpen(stmt.body);",
+			"note": "a loop over a region with its terminator after the `#end` counts as open"
+		},
+		{
+			"name": "M-SWITCH-SEPARATED-REGION-REOPENED",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "endsOpen",
+			"find": "!last.sepAfter && isOpen(last.node)",
+			"replace": "isOpen(last.node)",
+			"note": "a nested region with its terminator after the `#end` counts as open"
+		},
+		{
+			"name": "M-SWITCH-RAW-REGION-TERMINATED-TWICE",
+			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
+			"method": "caseBodyOf",
+			"find": "endsOpen(stmts) ? null : stmts",
+			"replace": "closed(stmts)",
+			"note": "an expression ending in a raw region of closed branches gets one more terminator after the region"
+		},
+		{
+			"name": "M-SWITCH-MIXED-RAW-REGION-ACCEPTED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "caseBodyEnd",
+			"find": "if (ended.contains(false)) return null;",
+			"replace": "",
+			"note": "a raw region only some of whose branches end their statement is copied into the case"
+		},
+		{
+			"name": "M-SWITCH-RAW-REGION-BEFORE-CODE-READ",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "caseBodyEnd",
+			"find": "if (rest.from < rest.to && CondDirectives.startingAt(directives, rest.from) == null) continue;",
+			"replace": "",
+			"note": "a raw region the last statement goes on after is taken for the end of the body"
+		},
+		{
+			"name": "M-SWITCH-BODY-COMMENT-IN-HOST",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "caseBodyEnd",
+			"find": "codeOf(text, new Span(0, text.length))",
+			"replace": "text",
+			"note": "a line comment closing the body swallows the end of the host its regions are read in"
+		},
+		{
+			"name": "M-SWITCH-ABSENT-ELSE-ENDED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "branchEnds",
+			"find": "ends.concat([false])",
+			"replace": "ends",
+			"note": "a raw region without `#else` counts as closed in the configuration that takes no branch"
+		},
+		{
+			"name": "M-SWITCH-RAW-REGION-OPENER-LOST",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "branchEnds",
+			"find": "new Span(opening.span.from, region.to)",
+			"replace": "region",
+			"note": "a region held raw from its condition on is read without its opening directive, so it is no region"
+		},
+		{
+			"name": "M-SWITCH-NESTED-RAW-REGION-READ-BY-LAST-TOKEN",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "branchEnds",
+			"find": "nested.directives[nested.directives.length - 1].span.to == end",
+			"replace": "false",
+			"note": "a raw branch ending in a nested region is read by its closing directive, so it counts as bare although every nested branch ends its statement"
+		},
+		{
+			"name": "M-SWITCH-NESTED-RAW-REGION-TAKEN-AS-CLOSED",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "branchEnds",
+			"find": "branchEnds(text, directives, new Span(last.directives[0].span.from, end))",
+			"replace": "[true]",
+			"note": "a raw branch ending in a nested region counts as closed although a nested branch is bare"
 		},
 		{
 			"name": "M-CONSTRUCTS-MATCHING-BESIDE-DROPPED",

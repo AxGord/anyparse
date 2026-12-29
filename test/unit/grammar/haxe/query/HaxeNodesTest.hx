@@ -5,8 +5,6 @@ import anyparse.grammar.haxe.query.HaxeNodes;
 import anyparse.grammar.haxe.trivia.Pairs.HxClassMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
-import utest.Assert;
-import utest.Test;
 
 /**
  * `HaxeNodes`: a member and a statement built as typed nodes and written alone through the generated writer's per-type

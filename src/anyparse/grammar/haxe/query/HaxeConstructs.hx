@@ -2,6 +2,7 @@ package anyparse.grammar.haxe.query;
 
 import anyparse.check.Check.FixEdit;
 import anyparse.grammar.haxe.query.HaxeSwitchNodes.CaseArm;
+import anyparse.grammar.haxe.query.HaxeSwitchNodes.CaseBodyEnd;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
 import anyparse.grammar.haxe.trivia.Pairs.HxAnonMemberT;
 import anyparse.grammar.haxe.trivia.Pairs.HxClassMemberT;
@@ -12,9 +13,11 @@ import anyparse.grammar.haxe.trivia.Pairs.HxHeritageClauseT;
 import anyparse.grammar.haxe.trivia.Pairs.HxMemberDeclT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
 import anyparse.grammar.haxe.trivia.Pairs.HxTypeT;
+import anyparse.query.CondDirectives;
 import anyparse.query.Constructs;
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.GrammarPlugin;
+import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.ListLayout;
 import anyparse.query.MemberKinds;
 import anyparse.query.SourceComments;
@@ -1142,7 +1145,7 @@ using Lambda;
 
 	/** The statements a case holding `part` is written of; a value is one statement of its own. */
 	private function caseBody(part: Built, valued: Bool): Null<Array<Trivial<HxStatementT>>> {
-		if (!valued) return isStatement(part) ? HaxeSwitchNodes.caseBodyOf(part.text, endsTerminated(part.text)) : null;
+		if (!valued) return isStatement(part) ? HaxeSwitchNodes.caseBodyOf(part.text, caseBodyEnd(part.text) ?? return null) : null;
 		final value: HxExprT = expression(part) ?? return null;
 		return [HaxeDeclarationNodes.bare(HaxeNodes.exprStmt(value))];
 	}
@@ -1154,6 +1157,62 @@ using Lambda;
 		final text: String = source.substring(span.from, span.to);
 		final comments: Array<CommentTok> = SourceComments.collectCommentTokens(_plugin.lexicalRegions(text));
 		return text.substring(0, SourceComments.trimTrivia(text, new Span(0, text.length), comments).to);
+	}
+
+	/**
+	 * Where `text`, the body of a case, has the terminator of its end; null when it ends in a region the grammar holds as raw
+	 * text and only some branches of it end their statement, so neither a terminator after the region nor none suits them all.
+	 */
+	private function caseBodyEnd(text: String): Null<CaseBodyEnd> {
+		if (endsTerminated(text)) return Terminated;
+		// A line comment closing the text would swallow the end of the host the regions are read in.
+		final code: String = codeOf(text, new Span(0, text.length));
+		final regions: Array<LexRegion> = _plugin.lexicalRegions(code);
+		final directives: Array<CondDirective> = CondDirectives.scan(code, _plugin.refShape(), () -> regions);
+		final comments: Array<CommentTok> = SourceComments.collectCommentTokens(regions);
+		var end: CaseBodyEnd = Open;
+		for (region in _parseBack.rawRegions(code, Statements) ?? return null) {
+			final rest: Span = SourceComments.trimTrivia(code, new Span(region.to, code.length), comments);
+			// Code after the region is what the terminator closes.
+			if (rest.from < rest.to && CondDirectives.startingAt(directives, rest.from) == null) continue;
+			final ended: Array<Bool> = branchEnds(code, directives, region) ?? return null;
+			if (!ended.contains(true)) continue;
+			if (ended.contains(false)) return null;
+			end = InBranches;
+		}
+		return end;
+	}
+
+	/**
+	 * Whether each branch of the conditional-compilation `region` of `text` ends its own statement, the empty branch an absent
+	 * `#else` stands for not; a branch whose code ends in a nested region gives the answers of that region's branches instead of
+	 * its own. Null when the directives in it are not those of one region.
+	 */
+	private function branchEnds(text: String, directives: Array<CondDirective>, region: Span): Null<Array<Bool>> {
+		final shape: RefShape = _plugin.refShape();
+		final opener: Null<String> = shape.conditionalIfKeyword;
+		final closer: Null<String> = shape.conditionalEndKeyword;
+		if (opener == null || closer == null) return null;
+		// A region may start at the code before its opening directive or inside it, at the condition.
+		final opening: CondDirective = directives.find(directive -> directive.span.to > region.from) ?? return null;
+		final elses: Array<String> = shape.conditionalElseKeywords ?? [];
+		final own: Array<CondDirective> = CondDirectives.ownDirectives(
+			directives, new Span(opening.span.from, region.to), opener, elses, closer
+		)
+			?? return null;
+		final ends: Array<Bool> = [ for (i in 1...own.length) {
+			final code: Span = new Span(own[i - 1].span.to, own[i].span.from);
+			final end: Int = code.from + codeOf(text, code).length;
+			final inner: Array<CondDirective> = CondDirectives.startingIn(directives, code.from, code.to);
+			final last: Null<OwnRegion> = CondDirectives.ownRegions(inner, opener, elses, closer)
+				.find(nested -> nested.directives[nested.directives.length - 1].span.to == end);
+			final read: Null<Array<Bool>> = last == null
+				? [endsTerminated(text.substring(code.from, end))]
+				: branchEnds(text, directives, new Span(last.directives[0].span.from, end));
+			for (ended in read ?? return null) ended;
+		} ];
+		final fallback: Null<String> = CondDirectives.bareBranchKeyword(shape);
+		return own.exists(directive -> directive.keyword == fallback) ? ends : ends.concat([false]);
 	}
 
 	private static inline function isStatement(part: Built): Bool {

@@ -1,16 +1,12 @@
 package unit.grammar.haxe.query;
 
 import anyparse.check.Check.FixEdit;
-import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.grammar.json.JsonQueryPlugin;
 import anyparse.grammar.mermaid.MermaidQueryPlugin;
 import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
 import anyparse.query.QueryNode;
-import anyparse.runtime.Span;
 import unit.check.haxe.expressions.RefusingConstructsPlugin.RefusingConstructs;
-import utest.Assert;
-import utest.Test;
 
 using StringTools;
 using anyparse.util.Arrays;
@@ -1409,8 +1405,9 @@ using anyparse.util.Arrays;
 	}
 
 	/**
-	 * A region whose every branch ends in its own terminator takes none after it, whatever statement a branch ends in; one bare
-	 * branch among them leaves no place for a terminator, so an assignment of such a region refuses the switch.
+	 * A region whose every branch ends in its own terminator takes none after it, whatever statement a branch ends in, one of bare
+	 * branches takes one after it, and a bare branch beside a closed one takes it in place; an assignment of such a mixed region
+	 * refuses the switch.
 	 */
 	@:pin('control')
 	@:killer('M-SWITCH-CLOSED-REGION-TERMINATED')
@@ -1435,14 +1432,16 @@ using anyparse.util.Arrays;
 			'#if r if (c) #else if (d) #end f(); else g()',
 			'@:m static var q = 1',
 			'#if r f() #end',
-			'#if r f(); #elseif t g() #else g(); #end',
+
 			'z = #if r 1 #else 2 #end'
 		];
 		function built(body: String): String {
 			return tight(matchingOne(build, run(build, body))?.text);
 		}
 		for (tail in bare) {
-			final open: String = '#if q g(); #else $tail #end';
+			final mixed: String = '#if q g(); #else $tail #end';
+			Assert.equals(armOf('#if q g(); #else $tail; #end'), built(mixed), mixed);
+			final open: String = '#if q g() #else $tail #end';
 			Assert.equals(armOf('$open;'), built(open), open);
 		}
 		for (tail in bare.filter(tail -> !tail.endsWith('#end'))) {

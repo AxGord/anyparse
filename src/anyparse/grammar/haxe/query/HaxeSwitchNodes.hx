@@ -7,6 +7,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
 import anyparse.grammar.haxe.stmt.HxSwitchCase;
 import anyparse.grammar.haxe.trivia.Pairs.Converters;
 import anyparse.grammar.haxe.trivia.Pairs.HxCasePatternBodyT;
+import anyparse.grammar.haxe.trivia.Pairs.HxConditionalStmtT;
 import anyparse.grammar.haxe.trivia.Pairs.HxExprT;
 import anyparse.grammar.haxe.trivia.Pairs.HxFnBodyT;
 import anyparse.grammar.haxe.trivia.Pairs.HxStatementT;
@@ -17,6 +18,20 @@ using Lambda;
 
 /** One case of a switch: its patterns, the wildcard after them where it is the `closing` one, and the statements it runs. */
 typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<HxStatementT>>; final closing: Bool; }
+
+/** Where the statement a case body copied from source ends in has its terminator. */
+enum CaseBodyEnd {
+
+	/** At the end of the body: nothing is left to close. */
+	Terminated;
+
+	/** Nowhere, or in the branches of a region the grammar reads as statements: what is open is closed. */
+	Open;
+
+	/** In every branch of a region the grammar holds as raw text: a terminator after the region would be one too many. */
+	InBranches;
+
+}
 
 /**
  * Typed trivia-mode Haxe `switch` nodes, statement and expression alike, made from their parts as `HaxeNodes` makes the
@@ -59,13 +74,18 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 	}
 
 	/**
-	 * The statements `text` spells, one or a run, as the body of a case: the last one, unless `text` ends `terminated`, closed
-	 * by its own terminator, which a branch copied from before an `else` lacks. Null when it holds none or closes on a comment
-	 * no statement carries.
+	 * The statements `text` spells, one or a run, as the body of a case: the last one closed where `end` leaves it open, as a
+	 * branch copied from before an `else` is. Null when it holds none, closes on a comment no statement carries, or needs a
+	 * terminator where the branches of a raw region already have theirs.
 	 */
-	public static function caseBodyOf(text: String, terminated: Bool): Null<Array<Trivial<HxStatementT>>> {
+	public static function caseBodyOf(text: String, end: CaseBodyEnd): Null<Array<Trivial<HxStatementT>>> {
 		return switch HaxeNodes.runOf(text) {
-			case BlockStmt(stmts, null, _, _, [], _) if (stmts.length > 0): terminated ? stmts : closed(stmts);
+			case BlockStmt(stmts, null, _, _, [], _) if (stmts.length > 0):
+				switch end {
+					case Terminated: stmts;
+					case Open: closed(stmts);
+					case InBranches: endsOpen(stmts) ? null : stmts;
+				}
 			case _: null;
 		};
 	}
@@ -98,6 +118,8 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 				return StaticVarStmt(decl, true);
 			case StaticFinalStmt(decl, _):
 				return StaticFinalStmt(decl, true);
+			case Conditional(inner) if (hasClosedBranch(inner)):
+				for (branch in branchesOf(inner)) closeLast(branch);
 			case CondSpliceStmt(inner):
 				inner.tail = terminated(inner.tail);
 			case OrphanElseStmt(stmt):
@@ -174,11 +196,13 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 		}
 	}
 
-	/** `stmts`, whose last one lacks its terminator, with it written: the one of a region is an empty statement after it. */
+	/**
+	 * The statements of a case body with the terminator the last one lacks written. A case body has no separator of its own, so
+	 * a region of bare branches is followed by an empty statement.
+	 */
 	private static function closed(stmts: Array<Trivial<HxStatementT>>): Array<Trivial<HxStatementT>> {
-		final last: Trivial<HxStatementT> = stmts[stmts.length - 1];
-		last.node = terminated(last.node);
-		return isRegion(last.node) ? stmts.concat([HaxeDeclarationNodes.bare(HxStatementT.EmptyStmt)]) : stmts;
+		closeLast(stmts);
+		return isRegion(stmts[stmts.length - 1].node) ? stmts.concat([HaxeDeclarationNodes.bare(HxStatementT.EmptyStmt)]) : stmts;
 	}
 
 	/** Whether the tail of `statement` stands without its terminator; a region does when the last statement of any branch does. */
@@ -188,26 +212,34 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 				StaticFinalStmt(_, present):
 				!present;
 			case LocalFnStmt(decl), LocalInlineFnStmt(decl): decl.body.match(ExprBody(_, false));
-			case IfStmt(stmt): isOpen(stmt.elseBody ?? stmt.thenBody);
-			case ForStmt(stmt): isOpen(stmt.body);
-			case WhileStmt(stmt): isOpen(stmt.body);
+			case IfStmt(stmt):
+				final otherwise: Null<HxStatementT> = stmt.elseBody;
+				otherwise == null
+					? stmt.thenBodyTrailPresent != true && isOpen(stmt.thenBody)
+					: stmt.elseBodyTrailPresent != true && isOpen(otherwise);
+			case ForStmt(stmt):
+				stmt.bodyTrailPresent != true && isOpen(stmt.body);
+			case WhileStmt(stmt):
+				stmt.bodyTrailPresent != true && isOpen(stmt.body);
 			case TryCatchStmt(stmt): stmt.catches.slice(-1).exists(clause -> {
 				final body: Null<HxStatementT> = clause.node.body;
-				return body != null && isOpen(body);
+				return body != null && clause.node.bodyTrailPresent != true && isOpen(body);
 			});
 			case CondSpliceStmt(inner): isOpen(inner.tail);
 			case OrphanElseStmt(stmt): isOpen(stmt);
 			case MetaStmt(inner): isOpen(inner.stmt);
-			case Conditional(inner): anyOpen([inner.body, inner.elseBody ?? []].concat(inner.elseifs.map(clause -> clause.node.body)));
+			case Conditional(inner): branchesOf(inner).exists(endsOpen);
 			case CondSemiAssignStmt({ value: CondSemiRegion(region) }):
-				anyOpen([region.body, region.elseBody].concat(region.elseifs.map(clause -> clause.node.body)));
+				[region.body, region.elseBody].concat(region.elseifs.map(clause -> clause.node.body)).exists(endsOpen);
 			case _: false;
 		};
 	}
 
-	/** Whether the last statement of any of `branches` stands without its terminator. */
-	private static function anyOpen(branches: Array<Array<Trivial<HxStatementT>>>): Bool {
-		return branches.exists(branch -> branch.slice(-1).exists(last -> isOpen(last.node)));
+	/**
+	 * Whether the last of `stmts` stands without its terminator; an empty run has none to lack.
+	 */
+	private static function endsOpen(stmts: Array<Trivial<HxStatementT>>): Bool {
+		return stmts.slice(-1).exists(last -> !last.sepAfter && isOpen(last.node));
 	}
 
 	/** The switch expression `raw`, its cases made by `rawCases`, over `subject` and with `arms` in them. */
@@ -223,6 +255,24 @@ typedef CaseArm = { final patterns: Array<HxExprT>; final body: Array<Trivial<Hx
 			case _:
 		}
 		return made;
+	}
+
+	/** The statements of each branch `region` spells. */
+	private static function branchesOf(region: HxConditionalStmtT): Array<Array<Trivial<HxStatementT>>> {
+		return [region.body, region.elseBody ?? []].concat(region.elseifs.map(clause -> clause.node.body));
+	}
+
+	/** Whether a branch of `region` ends its own statement: a terminator after the region would then be a second one for it. */
+	private static function hasClosedBranch(region: HxConditionalStmtT): Bool {
+		return branchesOf(region).exists(branch -> branch.length > 0 && !endsOpen(branch));
+	}
+
+	/** Closes the last of `stmts` when it lacks its terminator; a region of bare branches takes the separator after it. */
+	private static function closeLast(stmts: Array<Trivial<HxStatementT>>): Void {
+		if (!endsOpen(stmts)) return;
+		final last: Trivial<HxStatementT> = stmts[stmts.length - 1];
+		last.node = terminated(last.node);
+		if (isRegion(last.node)) last.sepAfter = true;
 	}
 
 }

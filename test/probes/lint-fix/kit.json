@@ -4435,6 +4435,204 @@
 			}
 		},
 		{
+			"name": "prefer-switch-mixed-region-closed-in-place",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "one branch of a statement region ends in `;`, the other is bare: the bare one is closed in place. A `;` after `#end` instead does not compile with dflag set.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tf(1);\n\t\tf(2);\n\t\tf(3);\n\t}\n\n\tstatic function f(x:Int):Void {\n\t\tif (x == 1)\n\t\t\t#if dflag g(); #else h() #end\n\t\telse if (x == 2)\n\t\t\th();\n\t\telse\n\t\t\th();\n\t}\n\n\tstatic function g():Void\n\t\tSys.println('g');\n\n\tstatic function h():Void\n\t\tSys.println('h');\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5786f7c1541fd7ad",
+				"files": "a962aa24ad328918",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-mixed-loop-region-closed-in-place",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "the same region as the body of a loop.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tf(1);\n\t\tf(2);\n\t\tf(3);\n\t}\n\n\tstatic function f(x:Int):Void {\n\t\tif (x == 1)\n\t\t\tfor (i in 0...2) #if dflag g() #else h(); #end\n\t\telse if (x == 2)\n\t\t\th();\n\t\telse\n\t\t\th();\n\t}\n\n\tstatic function g():Void\n\t\tSys.println('g');\n\n\tstatic function h():Void\n\t\tSys.println('h');\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5786f7c1541fd7ad",
+				"files": "4f8eae96fafc5de9",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-mixed-return-region-declined",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "the region of a `return` is raw text in the grammar, so its bare branch cannot be closed: the fix is declined.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tSys.println(f(1));\n\t\tSys.println(f(2));\n\t\tSys.println(f(3));\n\t}\n\n\tstatic function f(x:Int):Int {\n\t\tif (x == 1)\n\t\t\treturn #if dflag 1 #else 2; #end\n\t\telse if (x == 2)\n\t\t\treturn 3;\n\t\telse\n\t\t\treturn 3;\n\t}\n\n\tstatic function g():Void\n\t\tSys.println('g');\n\n\tstatic function h():Void\n\t\tSys.println('h');\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-mixed-return-region-last-bare-declined",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "the same with the bare branch last, which the grammar reads as another raw form.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tSys.println(f(1));\n\t\tSys.println(f(2));\n\t\tSys.println(f(3));\n\t}\n\n\tstatic function f(x:Int):Int {\n\t\tif (x == 1)\n\t\t\treturn #if dflag 1; #else 2 #end\n\t\telse if (x == 2)\n\t\t\treturn 3;\n\t\telse\n\t\t\treturn 3;\n\t}\n\n\tstatic function g():Void\n\t\tSys.println('g');\n\n\tstatic function h():Void\n\t\tSys.println('h');\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-closed-return-region",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "a raw region whose every branch ends in `;` takes none after `#end`.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tSys.println(f(1));\n\t\tSys.println(f(2));\n\t\tSys.println(f(3));\n\t}\n\n\tstatic function f(x:Int):Int {\n\t\tif (x == 1)\n\t\t\treturn #if dflag 1; #else 2; #end\n\t\telse if (x == 2)\n\t\t\treturn 3;\n\t\telse\n\t\t\treturn 3;\n\t}\n\n\tstatic function g():Void\n\t\tSys.println('g');\n\n\tstatic function h():Void\n\t\tSys.println('h');\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5786f7c1541fd7ad",
+				"files": "8463c4fc59c70ab2",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "prefer-switch-nested-closed-return-region",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"note": "a raw region whose one branch is itself a region: every branch at every depth ends in `;`, so the switch is written and nothing follows the last `#end`.",
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\tSys.println(f(1));\n\t\tSys.println(f(2));\n\t\tSys.println(f(3));\n\t}\n\n\tstatic function f(x:Int):Int {\n\t\tif (x == 1)\n\t\t\treturn #if dflag #if rflag 1; #else 2; #end #else 3; #end\n\t\telse if (x == 2)\n\t\t\treturn 4;\n\t\telse\n\t\t\treturn 4;\n\t}\n\n\tstatic function g():Void\n\t\tSys.println('g');\n\n\tstatic function h():Void\n\t\tSys.println('h');\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5786f7c1541fd7ad",
+				"files": "590b76b451c7d05d",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
 			"name": "collapsible-if-value-position-terminator",
 			"argv": [
 				"apq",

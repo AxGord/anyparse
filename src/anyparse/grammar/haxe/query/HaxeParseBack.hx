@@ -1,9 +1,9 @@
 package anyparse.grammar.haxe.query;
 
+import anyparse.query.CondRegionScan;
 import anyparse.query.Constructs;
 import anyparse.query.GrammarPlugin;
 import anyparse.query.MemberKinds;
-import anyparse.runtime.ParseError;
 import haxe.Exception;
 
 using StringTools;
@@ -19,6 +19,9 @@ private typedef Host = {
 	final ?roots: Array<String>;
 	final ?run: Bool;
 }
+
+/** A construct parsed inside its host: the whole file's `source` and `tree`, and where in it the construct stands. */
+private typedef Hosted = { final source: String; final tree: QueryNode; final at: Span; };
 
 /**
  * The parse-back check of a Haxe construct a `HaxeConstructs` method built: the one answer to "does this text parse back
@@ -92,16 +95,10 @@ private typedef Host = {
 	 * else the children of the deepest node holding it — null when the host does not parse or a node crosses its edge.
 	 */
 	public function slot(text: String, kind: ConstructKind): Null<Array<QueryNode>> {
-		final host: Host = hostOf(kind);
-		final tree: QueryNode = try
-			_plugin.parseFile(host.before + text + host.after)
-		catch (exception: ParseError)
-			return null
-		catch (exception: Exception)
-			return null;
-		final from: Int = host.before.length;
-		final to: Int = from + text.length;
-		var holder: QueryNode = tree;
+		final read: Hosted = hosted(text, kind) ?? return null;
+		final from: Int = read.at.from;
+		final to: Int = read.at.to;
+		var holder: QueryNode = read.tree;
 		while (true) {
 			final next: Null<QueryNode> = holder.children.find(child -> startOf(child) <= from && endOf(child) >= to);
 			if (next == null) break;
@@ -146,16 +143,23 @@ private typedef Host = {
 	}
 
 	/**
+	 * The conditional-compilation regions of `text`, a `kind`, whose branches the grammar holds as raw text; null when it does not parse.
+	 */
+	public function rawRegions(text: String, kind: ConstructKind): Null<Array<Span>> {
+		final read: Hosted = hosted(text, kind) ?? return null;
+		return CondRegionScan.opaqueCondRegions(read.tree, read.source, _plugin.refShape())
+			.map(found -> new Span(found.region.from - read.at.from, found.region.to - read.at.from));
+	}
+
+	/**
 	 * The nodes `text` holds inside the one declaration of its host, comments between them being trivia; null when it does
 	 * not parse there, holds none, or a node crosses its edge.
 	 */
 	private function fills(text: String, kind: ConstructKind): Null<Array<QueryNode>> {
-		final host: Host = hostOf(kind);
-		// A parse error is an exception like any other here: either way the text holds no run.
-		final tree: QueryNode = try _plugin.parseFile(host.before + text + host.after) catch (exception: Exception) return null;
-		final from: Int = host.before.length;
-		final to: Int = from + text.length;
-		final holder: Null<QueryNode> = tree.children.length == 1 ? tree.children[0] : null;
+		final read: Hosted = hosted(text, kind) ?? return null;
+		final holder: Null<QueryNode> = read.tree.children.length == 1 ? read.tree.children[0] : null;
+		final from: Int = read.at.from;
+		final to: Int = read.at.to;
 		final inside: Array<QueryNode> = holder == null ? [] : holder.children.filter(child -> endOf(child) > from && startOf(child) < to);
 		return inside.length != 0 && inside.foreach(child -> startOf(child) >= from && endOf(child) <= to) ? inside : null;
 	}
@@ -165,6 +169,19 @@ private typedef Host = {
 		final nodes: Null<Array<QueryNode>> = slot(text, kind);
 		final offset: Int = hostOf(kind).before.length;
 		return nodes != null && nodes.length == 1 ? nodes[0].tokenSpans().map(t -> text.substring(t.from - offset, t.to - offset)) : [];
+	}
+
+	/**
+	 * `text` parsed inside the host of its `kind`; null when it does not parse, a parse error being an exception like any other here.
+	 */
+	private function hosted(text: String, kind: ConstructKind): Null<Hosted> {
+		final host: Host = hostOf(kind);
+		final from: Int = host.before.length;
+		final source: String = host.before + text + host.after;
+		return try
+			{ source: source, tree: _plugin.parseFile(source), at: new Span(from, from + text.length) }
+		catch (exception: Exception)
+			null;
 	}
 
 	private static inline function startOf(node: QueryNode): Int {
