@@ -29,14 +29,6 @@
 		},
 		{
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"member": "searchReach",
-			"operator": "drop-right-operand",
-			"site": "Or:0",
-			"hash": "0846c2a94e885f3ba4019f90e632f20d",
-			"reason": "An implicit dot resolves to the working directory. With recursion off the directory branch never contributes any reach."
-		},
-		{
-			"type": "anyparse.query.cli.gate.GateSearch",
 			"member": "parseShortSearch",
 			"operator": "drop-left-operand",
 			"site": "And:0",

@@ -138,6 +138,15 @@ typedef HookStage = { final words: Array<String>; final inputs: Array<String>; f
 		return current.map(FileIdentity.realPath);
 	}
 
+	/**
+	 * Whether a path belongs to the project the gate answers for, in any of its checkouts.
+	 * Unlike `inRoots`, another repository the command changed into does not count.
+	 */
+	public function inProject(path: String): Bool {
+		final project: Array<String> = projectRoots(root());
+		return projectRoots(path).exists(checkout -> project.exists(root -> under(checkout, root)));
+	}
+
 	private function substitute(word: String, depth: Int, ?directory: String): Array<String> {
 		final withPwd: String = ~/\$\{PWD\}|\$PWD(?![A-Za-z0-9_])/g.map(word, _ -> directory ?? _current);
 		if (!withPwd.contains('$') || depth > SUBSTITUTION_DEPTH) return [withPwd];

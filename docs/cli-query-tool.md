@@ -84,7 +84,11 @@ A one-off migration is never a command. A queue line states the problem and the 
 
 A denial returns a JSON line with `hookSpecificOutput.permissionDecision` set to `deny` and an explanation in `permissionDecisionReason`. A truncation hint or subagent message returns `hookSpecificOutput.additionalContext`. A pass leaves stdout empty. Every response exits 0. An input or processing error adds one diagnostic line on stderr and passes the call.
 
-The Bash reader uses the shell grammar for pipelines, loops, substitutions, and scripts passed directly to a shell with `-c`. It interprets `find -exec` and `xargs` through the argument boundaries the grammar supplies. The gate uses the payload's working directory and linked checkout to classify paths. It respects search filters and exempts scratch output outside the checkout and in `-logs` directories. Source and project JSON decisions require a project with Haxe files and a working `apq` on `PATH`.
+The Bash reader uses the shell grammar for pipelines, loops, substitutions, and scripts passed directly to a shell with `-c`. It interprets `find -exec` and `xargs` through the argument boundaries the grammar supplies. The gate uses the payload's working directory and linked checkout to classify paths. It respects search filters and exempts scratch output outside the checkout and in `-logs` directories.
+
+A search is refused as a read of project JSON when one of its operands (the working directory when it names none) yields `.json` files and nothing else after the include, glob and type filters: a named document, or a directory or glob of documents alone. A brace list with no wildcard names each of its paths, so `{apq.json,README.md}` is refused. An operand that yields any other text file is a text search and passes, and so does a document outside the payload's project. The project is the payload's checkout with its linked worktrees; a repository the command only changes into is another project.
+
+Source and project JSON decisions require a project with Haxe files and a working `apq` on `PATH`.
 
 ### Read-only walkers
 

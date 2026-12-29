@@ -3,6 +3,7 @@ package anyparse.query.cli.gate;
 import sys.FileSystem;
 
 using anyparse.util.Arrays;
+using Lambda;
 
 /**
  * The path operands and file filters extracted from a search command.
@@ -88,6 +89,7 @@ typedef HookCommand = {
 		'ignore',
 		'depth'
 	];
+	private static final JSON_EXT: String = '.json';
 
 	public static function parseSearch(command: HookCommand, args: Array<String>): GateSearchSpec {
 		final rg: Bool = command.head == 'rg';
@@ -132,25 +134,14 @@ typedef HookCommand = {
 
 	public static function searchReach(spec: GateSearchSpec, ext: String, paths: GatePaths, stdinFed: Bool): GateReach {
 		final reach: GateReach = { files: [], broad: false };
-		if (spec.listOnly) return reach;
-		final operands: Array<String> = if (spec.operands.length > 0)
-			paths.substituteAll(spec.operands)
-		else if (stdinFed || !spec.recursive)
-			[]
-		else
-			['.'];
-		for (operand in operands) if (operand != '-') {
-			final abs: String = paths.resolve(operand);
-			final glob: Bool = GatePaths.isGlob(abs);
-			for (file in paths.expand(abs)) {
-				if (!FileSystem.exists(file) || paths.isScratch(file)) continue;
-				if (ext == '.json' && !paths.inRoots(file)) continue;
-				if (FileSystem.isDirectory(file)) {
-					final filters: GatePaths.GatePathSearch = { hidden: spec.hidden, excludeDirs: spec.excludeDirs };
-					if (spec.recursive && GatePaths.dirHolds(filters, file, ext, name -> allows(spec, name))) reach.broad = true;
-				} else if (file.endsWith(ext) && allows(spec, Path.withoutDirectory(file))) {
-					reach.files.push(file);
-					reach.broad = reach.broad || glob;
+		for (operand in searched(spec, paths, stdinFed)) {
+			final hits: Array<String> = reachable(operand, paths).filter(file -> holds(spec, file, ext, name -> allows(spec, name)));
+			for (hit in hits) {
+				if (FileSystem.isDirectory(hit)) {
+					reach.broad = true;
+				} else {
+					reach.files.push(hit);
+					reach.broad = reach.broad || GatePaths.isGlob(operand);
 				}
 			}
 		}
@@ -160,8 +151,7 @@ typedef HookCommand = {
 	public static function searchFinding(spec: GateSearchSpec, paths: GatePaths, stdinFed: Bool): Null<GateFinding> {
 		final hx: GateReach = searchReach(spec, '.hx', paths, stdinFed);
 		if (hx.broad || hx.files.length > 0) return SourceSearch(hx);
-		final json: GateReach = searchReach(spec, '.json', paths, stdinFed);
-		return json.broad || json.files.length > 0 ? ProjectJson : null;
+		return searched(spec, paths, stdinFed).exists(operand -> searchesJson(spec, operand, paths)) ? ProjectJson : null;
 	}
 
 	private static function newSearch(recursive: Bool, hidden: Bool): GateSearchSpec {
@@ -278,6 +268,51 @@ typedef HookCommand = {
 
 	private static function matchesGlob(globs: Array<String>, name: String): Bool {
 		return globs.findMap(glob -> GatePaths.matches(Path.withoutDirectory(glob), name) ? glob : null) != null;
+	}
+
+	/**
+	 * The operands whose content a search reads, never stdin.
+	 * A search that names none reads the working directory, unless it only lists files or a pipe feeds it.
+	 */
+	private static function searched(spec: GateSearchSpec, paths: GatePaths, stdinFed: Bool): Array<String> {
+		return if (spec.listOnly)
+			[]
+		else if (spec.operands.length > 0)
+			paths.substituteAll(spec.operands).filter(operand -> operand != '-')
+		else if (stdinFed)
+			[]
+		else
+			['.'];
+	}
+
+	private static function reachable(operand: String, paths: GatePaths): Array<String> {
+		return paths.expand(paths.resolve(operand)).filter(file -> FileSystem.exists(file) && !paths.isScratch(file));
+	}
+
+	/** Whether a path is a file with the extension and an allowed name, or a directory the search descends into that holds one. */
+	private static function holds(spec: GateSearchSpec, path: String, ext: String, allowed: String -> Bool): Bool {
+		if (!FileSystem.isDirectory(path)) return path.endsWith(ext) && allowed(Path.withoutDirectory(path));
+		final filters: GatePaths.GatePathSearch = { hidden: spec.hidden, excludeDirs: spec.excludeDirs };
+		return spec.recursive && GatePaths.dirHolds(filters, path, ext, allowed);
+	}
+
+	/**
+	 * A wildcard names a scope, so what it expands to is judged as a whole.
+	 * Any other operand names its paths one by one, a brace list included, so each is judged alone.
+	 */
+	private static function searchesJson(spec: GateSearchSpec, operand: String, paths: GatePaths): Bool {
+		final files: Array<String> = reachable(operand, paths).filter(paths.inProject);
+		return Glob.isGlob(operand) ? yieldsJsonAlone(spec, files) : files.exists(file -> yieldsJsonAlone(spec, [file]));
+	}
+
+	private static function isOtherText(spec: GateSearchSpec, name: String): Bool {
+		return !name.endsWith(JSON_EXT) && (spec.hidden || !name.startsWith('.'));
+	}
+
+	/** Whether documents are all these paths yield: one candidate of another kind makes them a text search. */
+	private static function yieldsJsonAlone(spec: GateSearchSpec, files: Array<String>): Bool {
+		return files.exists(file -> holds(spec, file, JSON_EXT, name -> allows(spec, name)))
+			&& !files.exists(file -> holds(spec, file, '', name -> isOtherText(spec, name) && allows(spec, name)));
 	}
 
 }

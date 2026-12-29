@@ -60,6 +60,38 @@
 			"note": "A path below a discovered checkout belongs to the project."
 		},
 		{
+			"name": "M-GATE-PATHS-PROJECT-CD",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "inProject",
+			"find": "projectRoots(root())",
+			"replace": "_roots",
+			"note": "A repository only a cd reached is not the gate's project."
+		},
+		{
+			"name": "M-GATE-PATHS-PROJECT-FIRST-CD",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "inProject",
+			"find": "projectRoots(root())",
+			"replace": "projectRoots(_cwd)",
+			"note": "A payload outside every repository takes the first project a cd enters."
+		},
+		{
+			"name": "M-GATE-PATHS-PROJECT-CHECKOUT",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "inProject",
+			"find": "projectRoots(path).exists(checkout -> project.exists(root -> under(checkout, root)))",
+			"replace": "project.exists(root -> under(path, root))",
+			"note": "A linked checkout beside the main one belongs to the same project."
+		},
+		{
+			"name": "M-GATE-PATHS-PROJECT-NESTED",
+			"type": "anyparse.query.cli.gate.GatePaths",
+			"method": "inProject",
+			"find": "under(checkout, root)",
+			"replace": "checkout == root",
+			"note": "A repository nested in the project stays in its scope."
+		},
+		{
 			"name": "M-GATE-PATHS-ROOT-BOUNDARY",
 			"type": "anyparse.query.cli.gate.GatePaths",
 			"method": "under",
@@ -598,47 +630,87 @@
 		{
 			"name": "M-GATE-SEARCH-STDIN",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
-			"find": "stdinFed || !spec.recursive",
-			"replace": "!spec.recursive",
+			"method": "searched",
+			"find": "else if (stdinFed)",
+			"replace": "else if (false)",
 			"note": "Pipeline input suppresses implicit directory traversal."
 		},
 		{
 			"name": "M-GATE-SEARCH-LIST-ONLY-REACH",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
-			"find": "if (spec.listOnly) return reach;",
-			"replace": "",
+			"method": "searched",
+			"find": "if (spec.listOnly)",
+			"replace": "if (false)",
 			"note": "Listing filenames never contributes content reach."
 		},
 		{
 			"name": "M-GATE-SEARCH-STDIN-OPERAND",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
-			"find": "if (operand != '-')",
-			"replace": "if (true)",
+			"method": "searched",
+			"find": ".filter(operand -> operand != '-')",
+			"replace": "",
 			"note": "A dash operand denotes stdin, even if a file with that name exists."
 		},
 		{
 			"name": "M-GATE-SEARCH-WORKTREE-JSON",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
-			"find": "if (ext == '.json' && !paths.inRoots(file)) continue;",
-			"replace": "{}",
-			"note": "JSON scope is limited to the project roots."
+			"method": "searchesJson",
+			"find": ".filter(paths.inProject)",
+			"replace": "",
+			"note": "A document outside the project is not a project document."
+		},
+		{
+			"name": "M-GATE-SEARCH-JSON-BRACE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "searchesJson",
+			"find": "Glob.isGlob(operand)",
+			"replace": "true",
+			"note": "A brace list names its documents, a wildcard names a scope."
+		},
+		{
+			"name": "M-GATE-SEARCH-JSON-MIXED",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "yieldsJsonAlone",
+			"find": "!files.exists(file -> holds(spec, file, '', name -> isOtherText(spec, name) && allows(spec, name)))",
+			"replace": "true",
+			"note": "A candidate of another kind makes the operand a text search."
+		},
+		{
+			"name": "M-GATE-SEARCH-JSON-FILTERED",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "yieldsJsonAlone",
+			"find": "isOtherText(spec, name) && allows(spec, name)",
+			"replace": "isOtherText(spec, name)",
+			"note": "A file the filters drop does not make the scope mixed."
+		},
+		{
+			"name": "M-GATE-SEARCH-JSON-DOTFILE",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "isOtherText",
+			"find": " && (spec.hidden || !name.startsWith('.'))",
+			"replace": "",
+			"note": "A dotfile the search skips does not make the scope mixed."
+		},
+		{
+			"name": "M-GATE-SEARCH-JSON-HIDDEN",
+			"type": "anyparse.query.cli.gate.GateSearch",
+			"method": "isOtherText",
+			"find": "spec.hidden || ",
+			"replace": "",
+			"note": "A dotfile the search reads makes the scope mixed."
 		},
 		{
 			"name": "M-GATE-SEARCH-SCRATCH",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
-			"find": " || paths.isScratch(file)",
+			"method": "reachable",
+			"find": " && !paths.isScratch(file)",
 			"replace": "",
 			"note": "Scratch paths do not count as project reads."
 		},
 		{
 			"name": "M-GATE-SEARCH-DIR-RECURSION",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
+			"method": "holds",
 			"find": "spec.recursive && GatePaths.dirHolds",
 			"replace": "GatePaths.dirHolds",
 			"note": "A directory operand needs recursive traversal."
@@ -647,7 +719,7 @@
 			"name": "M-GATE-SEARCH-GLOB-IS-BROAD",
 			"type": "anyparse.query.cli.gate.GateSearch",
 			"method": "searchReach",
-			"find": "reach.broad = reach.broad || glob;",
+			"find": "reach.broad = reach.broad || GatePaths.isGlob(operand);",
 			"replace": "{}",
 			"note": "Expanded glob hits count as a broad search."
 		},
@@ -655,8 +727,8 @@
 			"name": "M-GATE-SEARCH-BROAD-PERSISTS",
 			"type": "anyparse.query.cli.gate.GateSearch",
 			"method": "searchReach",
-			"find": "reach.broad = reach.broad || glob;",
-			"replace": "reach.broad = glob;",
+			"find": "reach.broad = reach.broad || GatePaths.isGlob(operand);",
+			"replace": "reach.broad = GatePaths.isGlob(operand);",
 			"note": "A later explicit operand preserves a broad result."
 		},
 		{
@@ -798,7 +870,7 @@
 		{
 			"name": "M-GATE-SEARCH-REACH-HIDDEN",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
+			"method": "holds",
 			"find": "hidden: spec.hidden",
 			"replace": "hidden: false",
 			"note": "Recursive reach passes hidden-directory visibility to the walker."
@@ -806,7 +878,7 @@
 		{
 			"name": "M-GATE-SEARCH-REACH-EXCLUDE-DIRS",
 			"type": "anyparse.query.cli.gate.GateSearch",
-			"method": "searchReach",
+			"method": "holds",
 			"find": "excludeDirs: spec.excludeDirs",
 			"replace": "excludeDirs: []",
 			"note": "Recursive reach passes directory exclusions to the walker."
