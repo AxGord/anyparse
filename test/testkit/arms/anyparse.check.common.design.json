@@ -3702,6 +3702,124 @@
 			"find": "parent != null && WriteSites",
 			"replace": "parent != null && seams.shape.writeParentKinds.contains(parent.kind) && WriteSites",
 			"note": "a local target code writes is folded away, and the code is given a field of the record"
+		},
+		{
+			"name": "M-MAX-PARAMS-BOUNDARY",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "walk",
+			"find": "count > scan.max",
+			"replace": "count >= scan.max",
+			"note": "a function declaring exactly the maximum is reported"
+		},
+		{
+			"name": "M-MAX-PARAMS-OPTION",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "run",
+			"find": "LintConfig.resolveWith(_resolveConfig, entry.file).intOption(RULE_ID, MAX_KEY) ?? DEFAULT_MAX",
+			"replace": "DEFAULT_MAX",
+			"note": "the project cannot declare its own maximum"
+		},
+		{
+			"name": "M-MAX-PARAMS-IDENTITY",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "messageIdentity",
+			"force": "message",
+			"note": "a function gaining a parameter reads as a new finding"
+		},
+		{
+			"name": "M-MAX-PARAMS-LOCALS",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "seamsOf",
+			"find": "ShapeVocab.functionLikeKinds(shape)",
+			"replace": "(shape.functionKinds ?? [])",
+			"note": "a local inline function and a named function expression are not judged"
+		},
+		{
+			"name": "M-MAX-PARAMS-LAMBDA",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "seamsOf",
+			"find": ".filter(k -> !lambdas.contains(k))",
+			"replace": "",
+			"note": "a lambda, whose arity its target type fixes, is reported"
+		},
+		{
+			"name": "M-MAX-PARAMS-BRANCHES-ADDED",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "parameterCount",
+			"find": "Std.int(Math.max(a, b))",
+			"replace": "a + b",
+			"note": "the parameters of two branches that exclude each other are added up"
+		},
+		{
+			"name": "M-MAX-PARAMS-OVERRIDE",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "signatureFixedElsewhere",
+			"find": "m.kind == shape.overrideModifierKind || ",
+			"replace": "",
+			"note": "an override is reported beside the method that fixes its signature"
+		},
+		{
+			"name": "M-MAX-PARAMS-EXTERN-MEMBER",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "signatureFixedElsewhere",
+			"find": " || m.kind == shape.externModifierKind)",
+			"replace": ")",
+			"note": "an extern member is reported"
+		},
+		{
+			"name": "M-MAX-PARAMS-EXTERN-TYPE",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "signatureFixedElsewhere",
+			"find": "for (i in 1...hosts.length)",
+			"replace": "for (i in 1...1)",
+			"note": "a member of an extern type is reported"
+		},
+		{
+			"name": "M-MAX-PARAMS-FINAL-HOLDS",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "signatureFixedElsewhere",
+			"find": ".concat(fn.children)",
+			"replace": "",
+			"note": "the override modifier a member opening with final holds is not seen"
+		},
+		{
+			"name": "M-MAX-PARAMS-REGION-HOST",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "walk",
+			"find": "node.kind == seams.shape.conditionalMemberKind ? hosts : hosts.concat([node])",
+			"replace": "hosts.concat([node])",
+			"note": "a member under a condition is read as a member of the region, so the interface its type implements is not asked"
+		},
+		{
+			"name": "M-MAX-PARAMS-STATIC",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "signatureFixedElsewhere",
+			"find": "!own.exists(m -> m.kind == shape.staticModifierKind) && ",
+			"replace": "",
+			"note": "a static function is silent beside an interface that cannot declare it"
+		},
+		{
+			"name": "M-MAX-PARAMS-CONSTRUCTOR",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "supertypeDeclares",
+			"find": "name != seams.shape.constructorName",
+			"replace": "name != null",
+			"note": "a constructor is silent because the superclass has one"
+		},
+		{
+			"name": "M-MAX-PARAMS-SUPERTYPE",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "supertypeDeclares",
+			"force": "false",
+			"note": "a method an interface or an abstract class dictates is reported beside its declaration"
+		},
+		{
+			"name": "M-MAX-PARAMS-RUN-ONLY",
+			"type": "anyparse.check.common.design.MaxParameters",
+			"method": "seamsOf",
+			"find": "IndexScope.project.bind(files, plugin)",
+			"replace": "IndexScope.report.bind(files, plugin)",
+			"note": "supertypes are read in the linted files alone, so linting one file misses what the whole lint reports"
 		}
 	]
 }

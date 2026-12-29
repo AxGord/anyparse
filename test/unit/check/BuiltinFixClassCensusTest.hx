@@ -183,6 +183,7 @@ class BuiltinFixClassCensusTest extends Test {
 			'loop-bound-length-mismatch',
 			'magic-number',
 			'malformed-noqa',
+			'max-parameters',
 			'never-passed-parameter',
 			'null-dereference',
 			'nullable-switch-missing-null',

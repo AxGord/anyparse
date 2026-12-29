@@ -60,6 +60,7 @@ regenerate it instead of editing it.
 | `guard-pin-arm-reach` | `design` | `pinMeta` `guardArgument` `killerMeta` `armRegistry` |
 | `hand-source-scanner` | `design` | `allow` `nameSearchAllow` `patternScope` |
 | `helper-copy` | `design` | `homes` |
+| `max-parameters` | `design` | `max` |
 | `node-kind-literal` | `design` | `owners` `nodeTypes` |
 | `oversized-type` | `design` | `maxMembers` `maxLines` `grants` |
 | `prefer-api-idiom` | `design` | `idioms` |

@@ -464,6 +464,7 @@
 			"enabled": true,
 			"bits": "anyparse.ds.Bits"
 		},
+		"max-parameters": true,
 		"misplaced-type-doc": true,
 		"mixed-logical-parens": true,
 		"module-type-order": {

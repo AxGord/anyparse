@@ -34,6 +34,9 @@ private typedef Project = {
  */
 @:nullSafety(Strict) @:access(unit.check.CrossScopeSoundnessTest) class ReportScopeAgreementTest extends Test {
 
+	/** One parameter more than `max-parameters` allows by default. */
+	private static inline final EIGHT: String = 'a:Int, b:Int, c:Int, d:Int, e:Int, f:Int, g:Int, h:Int';
+
 	/** The options a rule needs to judge a public declaration at all. */
 	private static final CONFIG: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}, "helper-copy": {'
 		+ '"homes": ["pkg/Home"]}, "map-as-set": {"bits": "pkg.Bits"}}}';
@@ -510,6 +513,14 @@ private typedef Project = {
 					+ '\t\tswitch v {\n\t\t\tcase lonely: trace(1);\n\t\t}\n\t}\n}'
 				)
 			]
+		},
+		{
+			// an interface the run does not hold still tells its method from the class's own
+			rule: 'max-parameters',
+			files: [
+				at('Wide', 'interface Wide {\n\tfunction f($EIGHT):Void;\n}'),
+				at('Impl', 'class Impl implements Wide {\n\tpublic function f($EIGHT):Void {}\n\n\tpublic function own($EIGHT):Void {}\n}')
+			]
 		}
 	];
 
@@ -750,6 +761,7 @@ private typedef Project = {
 	@:killer('M-MAP-AS-SET-RUN-ONLY')
 	@:killer('M-JOIN-PUSHES-WRITES-RUN-ONLY')
 	@:killer('M-MAP-EXISTS-RUN-ONLY')
+	@:killer('M-MAX-PARAMS-RUN-ONLY')
 	public function testALintOfAPartAnswersForItsFilesAsTheWholeLintDoes(): Void {
 		final apart: Array<String> = [];
 		for (project in PROJECTS) disagreements(project.files, project.rule, apart);

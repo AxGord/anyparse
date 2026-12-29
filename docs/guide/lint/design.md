@@ -296,6 +296,33 @@ class Button {
 }
 ```
 
+## `max-parameters`
+
+A named function — a method, a constructor, a module-level or a local function — declaring more parameters than the
+project allows. A long parameter list is a value nobody named: every caller repeats it in order, and two neighbours of
+one type can be swapped unseen. A structure type carries the same values by name. `Info`, report-only, DEFAULT OFF.
+
+```haxe
+function draw(x:Int, y:Int, w:Int, h:Int, color:Int, alpha:Float, layer:Int, clip:Bool):Void { … }
+// reported: 'draw' declares 8 parameters (max 7)
+```
+
+Every parameter counts, optional and rest ones too. Parameters under `#if` count as the widest single build takes them,
+so `#else` never adds to `#if`. A lambda is not judged: the type it is assigned to fixes its arity.
+
+A signature fixed elsewhere is not reported: an `override`, an `extern` function and every member of an extern type, and
+a method an interface or an abstract class declares. The declaration that fixes it is reported itself. Supertypes are
+read over the whole project; an interface outside it may declare any method, so in a type implementing one only the
+constructor and the static functions are judged.
+
+Types are asked by simple name: where two types share one, a method that a supertype of either declares is silent in
+both. So are the instance methods of a type whose supertype is declared twice under one full path, as a module kept in
+two source roots is: which copy is meant is not known. A local function inside an `extern inline` function is silent
+with it. A method without `override` under a superclass outside the project is reported.
+
+`"max-parameters": { "enabled": true, "max": 7 }` sets the most parameters a function may declare; 7 is the default, the
+one of checkstyle's `ParameterNumber`.
+
 ## `node-kind-literal`
 
 A node kind spelled as a string literal where code reads a node's `kind`. Four forms are flagged:
