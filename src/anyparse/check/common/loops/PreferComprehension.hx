@@ -216,12 +216,13 @@ private typedef Use = {
  * ## Kept statements
  *
  * What the chain refuses — a local read twice, a local off the eager spine, a leading or mid-body
- * `if (c) continue;` — is KEPT instead of inlined (`ComprehensionFills.keptBlock`):
- * `for (x in xs) { final y = f(x); if (y == null) continue; out.push(y); }` becomes
+ * `if (c) continue;`, an else-less `if (c) out.push(y);` as the ending — is KEPT instead of inlined
+ * (`ComprehensionFills.keptBlock`): `for (x in xs) { final y = f(x); if (y == null) continue; out.push(y); }` and
+ * `for (x in xs) { final y = f(x); if (y != null) out.push(y); }` both become
  * `for (x in xs) { final y = f(x); if (y != null) y; }`. The body is admitted only when every statement ahead of
- * the push is a single-assignment `final` local or a bare `if (c) continue;`, so nothing runs between them that the
+ * the ending is a single-assignment `final` local or a bare `if (c) continue;`, so nothing runs between them that the
  * comprehension would reorder; a `var`, a second push or any other statement declines. A guard turns into the
- * negated `if` around the statements after it, and the locals' initializers and the guards' conditions
+ * negated `if` around the statements after it, and the locals' initializers and the conditions
  * go through the self-reference gate below.
  *
  * ## Comment hoisting
@@ -257,10 +258,9 @@ private typedef Use = {
  *   the chain form or the kept-statement form above, and an `else`, a non-push call or an
  *   assignment breaks the match. A `break` and a `continue` other than the bare guard
  *   `if (c) continue;` decline.
- * - **The last statement IS the push.** A block ending in `if (a > 0) out.push(a);`
- *   is not a push statement and never matches — which is what refuses a local used
- *   across an `if`-guard boundary, where inlining would move the initializer inside
- *   the guard.
+ * - **Inlining stops at a guard.** The chain form needs the push itself as the last statement: a local
+ *   ahead of `if (a > 0) out.push(a);` would move inside the guard if inlined, so that ending goes to the
+ *   kept-statement form, which moves nothing.
  * - **Chain links are single-assignment.** A `var` link (reassignable between its
  *   declaration and the push) and a multi-variable list (`final a = 1, b = 2;`) are
  *   both refused — the latter by the declaration's single-child requirement, since

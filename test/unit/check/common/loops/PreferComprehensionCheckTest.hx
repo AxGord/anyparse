@@ -25,8 +25,9 @@ import anyparse.check.common.loops.PreferComprehension;
  * `?.` or an impure node in the host's value region, a `macro`, and a `$name` interpolation the plain
  * identifier scan cannot see.
  *
- * What the chain refuses — a local read twice, out of order, under a lambda or a `?.` — stays in a BLOCK body
- * instead (`assertKept`); the kept-statement arm itself is pinned in `PreferComprehensionKeptTest`.
+ * What the chain refuses — a local read twice, out of order, under a lambda or a `?.`, or ahead of a conditional
+ * push — stays in a BLOCK body instead (`assertKept`); the kept-statement arm itself is pinned in
+ * `PreferComprehensionKeptTest` and `PreferComprehensionTrailingIfTest`.
  *
  * An inlined link keeps its declaration's annotation as an ASCRIPTION unless the array declaration's
  * own ELEMENT type textually restates it at the whole-push-argument position — `Array<Cmd>` around a
@@ -282,20 +283,15 @@ class PreferComprehensionCheckTest extends Test {
 		);
 	}
 
-	public function testIfGuardBoundaryNotFlagged(): Void {
-		Assert.equals(
-			0,
-			violations(
-				fnRet('final out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal a = f(x);\n\t\t\tif (a > 0) out.push(a);\n\t\t}')
-			).length
+	public function testIfGuardBoundaryKept(): Void {
+		// Inlining would move the initializer inside the guard, so the local stays ahead of it, read twice or once.
+		assertKept(
+			'final out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal a = f(x);\n\t\t\tif (a > 0) out.push(a);\n\t\t}',
+			'final a = f(x); if (a > 0) a;'
 		);
-		// Single-use variant: only the "last statement is not a push" gate can reject this one, so
-		// it is what proves the guard boundary is refused rather than the multi-use count.
-		Assert.equals(
-			0,
-			violations(
-				fnRet('final out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal a = f(x);\n\t\t\tif (x > 0) out.push(a);\n\t\t}')
-			).length
+		assertKept(
+			'final out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal a = f(x);\n\t\t\tif (x > 0) out.push(a);\n\t\t}',
+			'final a = f(x); if (x > 0) a;'
 		);
 	}
 

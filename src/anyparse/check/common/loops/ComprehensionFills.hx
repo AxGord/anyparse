@@ -1,6 +1,7 @@
 package anyparse.check.common.loops;
 
 import anyparse.check.common.control.BranchChain;
+import anyparse.check.common.control.CollapsibleIf;
 import anyparse.check.common.loops.PreferComprehension.ComprehensionAcc;
 import anyparse.check.common.loops.PreferComprehension.ComprehensionCtx;
 import anyparse.check.common.loops.PreferComprehension.ComprehensionSeams;
@@ -140,17 +141,17 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 	}
 
 	/**
-	 * The produced element of a KEPT-STATEMENT body — locals and `if (c) continue;` guards ahead of the final
-	 * `name.push(e)` — as a block `{ final y = f(x); if (y != null) y; }`, or null when `kids` is anything else.
-	 * The one answer to "which loop bodies may keep their own statements inside a comprehension": the chain
-	 * form inlines single-use locals first, so this arm sees what the chain refuses (a local read twice, a
-	 * guard).
+	 * The produced element of a KEPT-STATEMENT body — locals and `if (c) continue;` guards ahead of a final
+	 * `name.push(e)` or `if (c) name.push(e);` — as a block `{ final y = f(x); if (y != null) y; }`, or null when `kids`
+	 * is anything else. The one answer to "which loop bodies may keep their own statements inside a comprehension": the
+	 * chain form inlines single-use locals first, so this arm sees what the chain refuses (a local read twice, a guard, a
+	 * conditional push).
 	 *
-	 * Statements keep their order and their evaluation, so the body is admitted only when every statement is a
-	 * single-assignment local with one initializer (a `var`, a list, a missing initializer refuse) or a bare
+	 * Statements keep their order and their evaluation, so the body is admitted only when every statement ahead of the
+	 * ending is a single-assignment local with one initializer (a `var`, a list, a missing initializer refuse) or a bare
 	 * else-less `if` whose branch is exactly `continue` — nothing else can run between the locals and the
 	 * element. A guard becomes the negated `if` around the rest, braced when a local follows it. The locals'
-	 * initializers and the guards' conditions join the self-reference gate like any element, and a local named
+	 * initializers and the conditions join the self-reference gate like any element, and a local named
 	 * after the array, or a comment inside a kept statement, refuses.
 	 */
 	public static function keptBlock(
@@ -165,11 +166,9 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 			if (text == null) return null;
 			texts.push(text);
 		}
-		final pushed: Null<QueryNode> = PreferComprehension.pushArgument(kids[last], name, ctx, acc);
-		final element: Null<Span> = pushed?.span;
-		if (element == null) return null;
+		final ending: String = keptEndingText(kids[last], name, ctx, acc) ?? return null;
 		for (c in checks) acc.checks.push(c);
-		var steps: Array<KeptStep> = [{ text: ctx.source.substring(element.from, element.to), terminated: false }];
+		var steps: Array<KeptStep> = [{ text: ending, terminated: false }];
 		var i: Int = last;
 		while (i-- > 0) steps = isGuard(kids[i], s) ? [guardStep(texts[i], steps)] : [{ text: texts[i], terminated: true }].concat(steps);
 		if (steps.length == 1) {
@@ -318,6 +317,20 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 	private static function isExactly(node: QueryNode, expected: String, ctx: ComprehensionCtx): Bool {
 		final known: Null<String> = ctx.typeOf(node);
 		return known != null && SourceText.withoutSpace(known) == SourceText.withoutSpace(expected);
+	}
+
+	/**
+	 * The text a kept-statement body ends in: the element `e` of a final `name.push(e)`, or `if (c) e` of an else-less
+	 * `if (c) name.push(e);`, or null when `stmt` is neither. The condition stays where it ran, so no local ahead of it
+	 * crosses the guard; like any kept statement, an `if` with a comment inside refuses.
+	 */
+	private static function keptEndingText(stmt: QueryNode, name: String, ctx: ComprehensionCtx, acc: ComprehensionAcc): Null<String> {
+		final s: ComprehensionSeams = ctx.seams;
+		final conditional: Bool = s.ifKinds.contains(stmt.kind);
+		final span: Null<Span> = stmt.span;
+		if (span == null || (conditional && LexicalRegions.commentIntersects(span.from, span.to, ctx.regions))) return null;
+		final push: QueryNode = conditional ? CollapsibleIf.unwrapBlock(BranchChain.thenOf(stmt), s.blockStmtKind) : stmt;
+		return PreferComprehension.pushCallArgument(push, name, s) == null ? null : PreferComprehension.buildInner(stmt, name, ctx, acc);
 	}
 
 }

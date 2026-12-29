@@ -1303,6 +1303,54 @@
 			"find": "parent != null &&",
 			"replace": "parent != null && s.core.shape.writeParentKinds.contains(parent.kind) &&",
 			"note": "an array target code writes past its end keeps the length its filling loop gave it"
+		},
+		{
+			"name": "M-KEPT-COND-PUSH-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "keptEndingText",
+			"find": "final conditional: Bool = s.ifKinds.contains(stmt.kind);",
+			"replace": "final conditional: Bool = false;",
+			"note": "a body ending in an else-less conditional push is declined, so the loop stays as it was"
+		},
+		{
+			"name": "M-KEPT-COND-PUSH-BRACED-BLIND",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "keptEndingText",
+			"find": "CollapsibleIf.unwrapBlock(BranchChain.thenOf(stmt), s.blockStmtKind)",
+			"replace": "BranchChain.thenOf(stmt)",
+			"note": "a conditional push written in braces is declined where the bare one folds"
+		},
+		{
+			"name": "M-KEPT-COND-PUSH-ANY-BRANCH",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "keptEndingText",
+			"find": "PreferComprehension.pushCallArgument(push, name, s) == null ? null : ",
+			"replace": "",
+			"note": "a kept body may end in any statement the push-only transcription accepts, so a nested condition folds"
+		},
+		{
+			"name": "M-KEPT-COND-PUSH-COMMENT",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "keptEndingText",
+			"find": " || (conditional && LexicalRegions.commentIntersects(span.from, span.to, ctx.regions))",
+			"replace": "",
+			"note": "a comment inside the trailing conditional push is moved out of it by the fold"
+		},
+		{
+			"name": "M-COMPR-GUARD-COND-UNGATED",
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"method": "buildHeaderLayer",
+			"find": "acc.checks.push(check);",
+			"replace": "",
+			"note": "a loop header or an if condition skips the self-reference gate, so one reading the array being built folds"
+		},
+		{
+			"name": "M-COMPR-IF-ELSE-ADMITTED",
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"method": "buildInner",
+			"find": "BranchChain.hasElse(node)",
+			"replace": "false",
+			"note": "an if with an else folds as if the else branch were not there, so its pushes are lost"
 		}
 	]
 }
