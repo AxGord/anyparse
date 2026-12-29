@@ -1,14 +1,15 @@
 package unit.dev;
 
+import anyparse.grammar.haxe.format.HaxeFormatConfigDiagnostics;
 import dev.MutationArm;
 import devkit.Cmd.cmd;
-import haxe.Exception;
 import haxe.io.Path;
 import sys.FileSystem;
+import unit.cli.CliFixture;
 
 /**
- * The one way a test asks `dev mutation-arm --apply-only` about a scratch repo: the fixture is committed, and the engine
- * beside the test binary is pinned in `APQ_BIN` for the run only.
+ * The one way a test runs `dev mutation-arm` on a scratch repo in the suite's own process: the fixture is committed, the engine
+ * beside the test binary is pinned in `APQ_BIN` for the run only, and every variable the run sets is put back after it.
  */
 @:nullSafety(Strict) final class ArmApply {
 
@@ -29,17 +30,14 @@ import sys.FileSystem;
 			cmd('git -C $repo add -A').check();
 			cmd('git -C $repo -c user.name=t -c user.email=t@t commit --quiet -m fixture').check();
 		}
-		// null puts the variable back UNSET: an empty value would name no engine for a later test in the same process
-		final pinned: Null<String> = Sys.getEnv('APQ_BIN');
-		Sys.putEnv('APQ_BIN', engine);
-		try {
-			final status: Int = MutationArm.main(args.concat(['--repo', repo]));
-			Sys.putEnv('APQ_BIN', pinned);
-			return status;
-		} catch (exception: Exception) {
-			Sys.putEnv('APQ_BIN', pinned);
-			throw exception;
-		}
+		// `mutation-arm` sets both for the engines it starts and leaves them set: its own process ends, the suite's does not
+		final vars: Map<String, Null<String>> = [
+			'APQ_BIN' => engine,
+			HaxeFormatConfigDiagnostics.SILENCE_VAR => Sys.getEnv(HaxeFormatConfigDiagnostics.SILENCE_VAR)
+		];
+		var status: Int = 0;
+		CliFixture.withEnvironment(vars, () -> status = MutationArm.main(args.concat(['--repo', repo])));
+		return status;
 	}
 
 }

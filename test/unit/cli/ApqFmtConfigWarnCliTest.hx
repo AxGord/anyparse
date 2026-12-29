@@ -74,7 +74,11 @@ using StringTools;
 		]);
 		sys.FileSystem.createDirectory('$dir/sub');
 		sys.io.File.saveContent('$dir/sub/B.hx', 'class B {}\n');
-		final stderr: String = CliFixture.captureStderr(() -> Cli.run(['fmt', '--list', '$dir/A.hx', '$dir/sub/B.hx']));
+		// the run's environment may silence the report, and this test is about its text
+		var stderr: String = '';
+		CliFixture.withEnvironment([HaxeFormatConfigDiagnostics.SILENCE_VAR => null], () -> {
+			stderr = CliFixture.captureStderr(() -> Cli.run(['fmt', '--list', '$dir/A.hx', '$dir/sub/B.hx']));
+		});
 		final lines: Array<String> = reportLines(stderr, dir);
 		Assert.equals(1, lines.length, 'expected one report line, got: $stderr');
 		Assert.stringContains('noSuchKnob', lines.join('\n'));

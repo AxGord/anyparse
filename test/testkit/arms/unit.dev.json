@@ -4,6 +4,14 @@
 	],
 	"arms": [
 		{
+			"name": "M-ARM-APPLY-SILENCE-LEAKS",
+			"type": "unit.dev.ArmApply",
+			"method": "runOn",
+			"find": "HaxeFormatConfigDiagnostics.SILENCE_VAR => Sys.getEnv(HaxeFormatConfigDiagnostics.SILENCE_VAR)",
+			"replace": "'APQ_FIXTURE_UNUSED' => null",
+			"note": "the variable a mutation-arm run sets to silence the config report stays set, so a later test of the same process reads no report"
+		},
+		{
 			"name": "M-GATE-ARMS-TREE-SHARES-BASE",
 			"type": "unit.dev.GateArmsTest",
 			"method": "withTree",
