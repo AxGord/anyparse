@@ -388,8 +388,7 @@ enum abstract UsingConflict(Int) {
 		final inserts: Array<Null<FixEdit>> = modules.map(module -> usingInsertEdit(header, module));
 		final first: Null<FixEdit> = inserts[0];
 		return first == null || !inserts.foreach(insert -> insert != null)
-			? null
-			: { span: first.span, text: inserts.map(insert -> insert?.text ?? '').join('') };
+			? null : { span: first.span, text: inserts.map(insert -> insert?.text ?? '').join('') };
 	}
 
 	/**

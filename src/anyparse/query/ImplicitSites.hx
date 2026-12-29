@@ -211,8 +211,7 @@ typedef ImplicitSite = {
 		// every `return` carrying a value — a statement and an expression body's alike (`function f():String return d;`)
 		if ((_shape.valueReturnKinds ?? []).contains(kind) && node.children.length > 0) {
 			final written: Null<QueryNode> = fn == null || (_shape.lambdaKinds ?? []).contains(fn.kind)
-				? null
-				: fn.children.find(c -> annotations.contains(c.kind));
+				? null : fn.children.find(c -> annotations.contains(c.kind));
 			if (fn == null || (_shape.lambdaKinds ?? []).contains(fn.kind))
 				land(node.children[0], null)
 			else if (written != null && written.name != null)

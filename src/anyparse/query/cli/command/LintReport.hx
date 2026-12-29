@@ -58,8 +58,7 @@ import sys.FileSystem;
 	 */
 	public static function reportedViolations(all: Array<Violation>, includeInfo: Bool, format: String): Array<Violation> {
 		return includeInfo || format == LintArgs.FORMAT_JSON || format == LintArgs.FORMAT_CHECKSTYLE
-			? all
-			: all.filter(v -> v.severity != Severity.Info);
+			? all : all.filter(v -> v.severity != Severity.Info);
 	}
 
 	/**

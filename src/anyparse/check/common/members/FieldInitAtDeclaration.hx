@@ -1001,8 +1001,7 @@ private typedef EarlyReadScan = {
 		// means the report already IS the project.
 		final host: Null<SymbolIndexHost> = plugin is SymbolIndexHost ? cast plugin : null;
 		final scope: Null<Array<{ file: String, source: String }>> = host == null || !host.projectRootsMatched()
-			? null
-			: RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
+			? null : RefactorSupport.resolutionProjectSourcesOf(plugin) ?? files;
 		if (name == null || span == null || host == null || scope == null) return false;
 		final annotation: Null<Span> = member.type?.span;
 		final declared: Null<TypeSyntax> = annotation == null ? null : plugin.typeSyntax(source.substring(annotation.from, annotation.to));

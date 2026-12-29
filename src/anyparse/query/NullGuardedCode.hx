@@ -215,8 +215,7 @@ private typedef FactsIndex = {
 	private function testedNotNull(condition: QueryNode): Null<QueryNode> {
 		final direct: Null<QueryNode> = comparedWithNull(condition, _shape.notEqKind);
 		return direct != null || condition.kind != _shape.logicalAndKind
-			? direct
-			: condition.children.findMap(c -> testedNotNull(unwrap(c)));
+			? direct : condition.children.findMap(c -> testedNotNull(unwrap(c)));
 	}
 
 	/** The identifier `condition`, a comparison of the kind `kind`, compares with the null literal, or null. */

@@ -4388,8 +4388,7 @@ private inline function writeIndent(buf: StringBuf, indent: Int, indentChar: Ind
 			? { ends: -1, cont: -1 }
 			: alternativeLineWidth(sides.brk, false, false, false, depth + 1);
 		return fl == null || brk == null
-			? null
-			: { ends: fl.ends > brk.ends ? fl.ends : brk.ends, cont: fl.cont > brk.cont ? fl.cont : brk.cont };
+			? null : { ends: fl.ends > brk.ends ? fl.ends : brk.ends, cont: fl.cont > brk.cont ? fl.cont : brk.cont };
 	}
 
 	/**

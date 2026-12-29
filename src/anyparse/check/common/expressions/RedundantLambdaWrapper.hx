@@ -925,8 +925,7 @@ final class RedundantLambdaWrapper extends RuleBase implements DefaultOff implem
 		final span: Null<Span> = node.span;
 		return seams.typeHostKinds.contains(node.kind)
 			&& node.name == type.name && span != null && span.from < type.span.to && type.span.from < span.to
-			? node
-			: node.children.findMap(c -> hostNode(c, type, seams));
+			? node : node.children.findMap(c -> hostNode(c, type, seams));
 	}
 
 	/**

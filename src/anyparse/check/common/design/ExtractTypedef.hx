@@ -148,8 +148,7 @@ enum Extraction {
 	private static function nodeAt(node: QueryNode, at: Span): Null<QueryNode> {
 		final span: Null<Span> = node.span;
 		return span != null && span.from == at.from && span.to == at.to && node.children.length > 0
-			? node
-			: node.children.findMap(child -> nodeAt(child, at));
+			? node : node.children.findMap(child -> nodeAt(child, at));
 	}
 
 }

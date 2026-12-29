@@ -1680,8 +1680,7 @@ class ThreadSafetyCheckTest extends Test {
 		// Through `Linter.run`, not `run`: the `sinks` / `exclude` gate is `FileGated`, applied where findings enter the tool.
 		// a `library` the resolution scope holds and the run does not (`QueryTestHelpers.projectPlugin`), under `lib/`
 		final libraryFiles: Null<Array<{ file: String, source: String }>> = library == null
-			? null
-			: QueryTestHelpers.rootModules(library).map(entry -> { file: '$dir/lib/${entry.file}', source: entry.source });
+			? null : QueryTestHelpers.rootModules(library).map(entry -> { file: '$dir/lib/${entry.file}', source: entry.source });
 		final plugin: GrammarPlugin = libraryFiles == null
 			? new HaxeQueryPlugin()
 			: QueryTestHelpers.projectPlugin(files, libraryFiles, true, false, defines);

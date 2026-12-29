@@ -82,8 +82,7 @@ using Lambda;
 
 	public function substituted(source: String, span: Span, part: Span, by: Built, kind: ConstructKind): Null<Built> {
 		return part.from < span.from || part.to > span.to
-			? null
-			: _parseBack.whole(source.substring(span.from, part.from) + by.text + source.substring(part.to, span.to), kind);
+			? null : _parseBack.whole(source.substring(span.from, part.from) + by.text + source.substring(part.to, span.to), kind);
 	}
 
 	public function typeRef(spelled: String): Null<Built> {
@@ -519,8 +518,7 @@ using Lambda;
 		final reference: Null<Built> = qualified(owner, name);
 		// The member's name closes the access it is reached by, so what stands before it is the qualifier.
 		return reference == null || !reference.text.endsWith(name)
-			? null
-			: { span: new Span(at, at), text: reference.text.substring(0, reference.text.length - name.length) };
+			? null : { span: new Span(at, at), text: reference.text.substring(0, reference.text.length - name.length) };
 	}
 
 	public function interpolated(value: Built): Null<Built> {
@@ -559,8 +557,7 @@ using Lambda;
 		);
 		final nodes: Null<Array<QueryNode>> = _parseBack.slot(written, Member);
 		final params: Array<QueryNode> = nodes == null || nodes.length != 1
-			? []
-			: nodes[0].children.filter(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
+			? [] : nodes[0].children.filter(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		final text: Null<String> = nodes == null || params.length != 2
 			? null : piece(written, nodes[0], params[0].span?.from, before == null ? params[0].span?.to : params[1].span?.from);
 		final at: Int = before ?? open;
@@ -651,8 +648,7 @@ using Lambda;
 		// What the parentheses hold is the probe name, so `inner` takes its place as written.
 		final held: Null<Span> = _parseBack.nameSpan(written, Expression, PROBE_NAME);
 		return held == null
-			? null
-			: _parseBack.rooted(written.substring(0, held.from) + inner.text + written.substring(held.to), Expression, [grouping]);
+			? null : _parseBack.rooted(written.substring(0, held.from) + inner.text + written.substring(held.to), Expression, [grouping]);
 	}
 
 	public function plainAccess(access: QueryNode): Null<FixEdit> {
@@ -705,8 +701,7 @@ using Lambda;
 			);
 		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
 		final param: Null<QueryNode> = nodes == null || nodes.length != 1
-			? null
-			: nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
+			? null : nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		final typed: Null<Span> = param?.type?.span;
 		return written == null || nodes == null || param == null || typed == null
 			? null : HaxeAscription.edit(this, written, Member, nodes[0], param, typed, type, at);
@@ -723,8 +718,7 @@ using Lambda;
 		final annotations: Array<String> = _plugin.refShape().typeAnnotationKinds ?? [];
 		// The method's result is its one child of the grammar's type kinds: the probe declares no parameter to stand among them.
 		final result: Null<QueryNode> = nodes == null || nodes.length != 1
-			? null
-			: nodes[0].children.find(child -> annotations.contains(child.kind));
+			? null : nodes[0].children.find(child -> annotations.contains(child.kind));
 		final typed: Null<Span> = result?.span;
 		return written == null || nodes == null || typed == null
 			? null : HaxeAscription.edit(this, written, Member, nodes[0], nodes[0], typed, type, at);
@@ -772,8 +766,7 @@ using Lambda;
 		// What the cast holds is the probe name, so `operand` takes its place as written.
 		final held: Null<Span> = _parseBack.nameSpan(written, Expression, PROBE_NAME);
 		return held == null
-			? null
-			: _parseBack.rooted(written.substring(0, held.from) + operand.text + written.substring(held.to), Expression, [castKind]);
+			? null : _parseBack.rooted(written.substring(0, held.from) + operand.text + written.substring(held.to), Expression, [castKind]);
 	}
 
 	public function withInitialValue(at: Int, value: Built): Null<FixEdit> {
@@ -798,8 +791,7 @@ using Lambda;
 			));
 		final nodes: Null<Array<QueryNode>> = written == null ? null : _parseBack.slot(written, Member);
 		final param: Null<QueryNode> = nodes == null || nodes.length != 1
-			? null
-			: nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
+			? null : nodes[0].children.find(child -> HaxeParseBackKinds.PARAMETER.contains(child.kind));
 		return written == null || nodes == null || param == null ? null : HaxeAscription.valued(this, written, nodes[0], param, value, at);
 	}
 

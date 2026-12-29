@@ -234,8 +234,7 @@ private enum Retyping {
 		}
 		final raw: Null<String> = rawOf(node);
 		return raw == null || HxStringEscape.carriesEscapedDollar(raw)
-			? null
-			: HxStringEscape.decode(raw).map(c -> String.fromCharCode(c.code)).join('');
+			? null : HxStringEscape.decode(raw).map(c -> String.fromCharCode(c.code)).join('');
 	}
 
 	private static function withImports(

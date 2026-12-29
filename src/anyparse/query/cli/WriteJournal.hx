@@ -88,8 +88,7 @@ typedef JournalState = { final path: String; final content: Null<String>; }
 		if (_entries.exists(entry -> entry.identity == identity)) return;
 		final original: Null<String> = read(absolute);
 		final mode: Null<Int> = #if (sys || nodejs) original == null
-			? null
-			: sys.FileSystem.stat(absolute).mode & CliIo.PERMISSION_BITS #else null #end;
+			? null : sys.FileSystem.stat(absolute).mode & CliIo.PERMISSION_BITS #else null #end;
 		_entries.push({
 			path: absolute,
 			identity: identity,

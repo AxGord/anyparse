@@ -117,8 +117,7 @@ private typedef Parsed = { final file: String; final source: String; final tree:
 			parsed, srcFile, memberName, memberSpan, refShape, plugin, index ?? IndexScope.lazySymbolIndex(scopeFiles, plugin)
 		);
 		return refs.length <= 0
-			? null
-			: '"$memberName" is referenced from another file: ' + refs.map(r -> '${r.file} (${r.count})').join(', ');
+			? null : '"$memberName" is referenced from another file: ' + refs.map(r -> '${r.file} (${r.count})').join(', ');
 	}
 
 	/**

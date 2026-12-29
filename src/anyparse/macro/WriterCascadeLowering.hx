@@ -733,8 +733,7 @@ using Lambda;
 			final arity: Int = branch.children.length;
 			final ctorIdent: Expr = { expr: EConst(CIdent(ctorName)), pos: pos };
 			return arity == 0
-				? ctorIdent
-				: { expr: ECall(ctorIdent, [ for (i in 0...arity) bindInner && i == 0 ? macro _inner : macro _ ]), pos: pos };
+				? ctorIdent : { expr: ECall(ctorIdent, [ for (i in 0...arity) bindInner && i == 0 ? macro _inner : macro _ ]), pos: pos };
 		}
 		// Nested classify cases for the look-through switch. The look-through
 		// is deliberately FUNCTION-ONLY: an inner `fnCtor` member yields kind

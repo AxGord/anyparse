@@ -589,8 +589,7 @@ private typedef CasePattern = {
 	): Null<{ constant: QueryNode, tested: QueryNode }> {
 		final pair: Null<EqPair> = eqPair(node, seams, scope, source);
 		return pair == null || !pair.patternBuiltin
-			? null
-			: { constant: node.children[0] == pair.disc ? node.children[1] : node.children[0], tested: pair.disc };
+			? null : { constant: node.children[0] == pair.disc ? node.children[1] : node.children[0], tested: pair.disc };
 	}
 
 	/**

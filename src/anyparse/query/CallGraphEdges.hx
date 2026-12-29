@@ -807,8 +807,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 			}
 			// a property with an accessor hands back whatever its getter returns, not one stored object
 			return owner == null || !g.types.fieldOnChain(owner, name) || g.types.propertyOnChain(owner, name) != null
-				? null
-				: '${g.types.declaringTypeOf(owner, name) ?? owner}.$name';
+				? null : '${g.types.declaringTypeOf(owner, name) ?? owner}.$name';
 		}
 
 		/**
@@ -846,8 +845,7 @@ private typedef CallTarget = { var target: String; var receiverSource: Null<Stri
 				: g.memberOnChain(innerRecv.typeName, innerName)
 					?? (g.types.declarationCount(innerRecv.typeName) == 0 ? g.externalNode(innerRecv.typeName, innerName) : null);
 			return target == null
-				? null
-				: { target: target, receiverSource: typeSourceOf(inner.children[0], currentType), onType: innerRecv?.typeName };
+				? null : { target: target, receiverSource: typeSourceOf(inner.children[0], currentType), onType: innerRecv?.typeName };
 		};
 
 		/**

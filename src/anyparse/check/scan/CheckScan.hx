@@ -936,8 +936,7 @@ typedef LeadingRun = {
 		if (alwaysTrue)
 			return LexicalRegions.commentIntersects(ns.from, bs.from, seams.regions())
 				|| LexicalRegions.commentIntersects(bs.to, ns.to, seams.regions())
-				? null
-				: { span: ns, text: keptBodyText(body, bs, ifParent, frames, source, seams) };
+				? null : { span: ns, text: keptBodyText(body, bs, ifParent, frames, source, seams) };
 		if (LexicalRegions.commentIntersects(ns.from, ns.to, seams.regions())) return null;
 		final inBlock: Bool = ifParent != null && seams.blockKinds.contains(ifParent.kind);
 		// A collapsed-away `if` is a PURE deletion like a member removal, so it gives back its

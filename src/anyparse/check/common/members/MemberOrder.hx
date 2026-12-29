@@ -1159,8 +1159,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 		// The member a whole-file run names is never lost when the window holds it, whichever members `among` trusts.
 		final first: OrderedMember = broken[0];
 		final named: Array<MisplacedMember> = !asked(first.span) || misplaced.exists(found -> found.member == first)
-			? misplaced
-			: misplaced.concat([{ member: first, rival: members[first.index - 1] }]);
+			? misplaced : misplaced.concat([{ member: first, rival: members[first.index - 1] }]);
 		named.sort((a, b) -> Compare.compareInt(a.member.index, b.member.index));
 		return named.map(found -> orderIssue(found.member, found.rival, plan, false));
 	}

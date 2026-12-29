@@ -273,8 +273,7 @@ typedef AncestorLink = {
 			final params: Array<String> = ancestor.type.typeParamNames;
 			final args: Null<Array<String>> = link.args;
 			return args == null || args.length < params.length
-				? null
-				: above.map(a -> CallGraphNames.substituteTypeParams(a, params, args, _typeSyntax));
+				? null : above.map(a -> CallGraphNames.substituteTypeParams(a, params, args, _typeSyntax));
 		}
 		return null;
 	}

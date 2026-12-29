@@ -327,8 +327,7 @@ private typedef Match = { var keySpan: Span; var editSpan: Span; var text: Strin
 		for (c in parts.catches) kept.push(c.headerSpan);
 		final region: Span = new Span(declSpan.from, guardSpan.to);
 		return IfExpressionChain.droppedComment(region, kept, comments)
-			? null
-			: { keySpan: declSpan, editSpan: region, text: build(prefix.text, valueSrc, parts, termText) };
+			? null : { keySpan: declSpan, editSpan: region, text: build(prefix.text, valueSrc, parts, termText) };
 	}
 
 	/**

@@ -608,8 +608,7 @@ final class WriterBodyPolicyLowering {
 		else if (singleLineFlagName != null)
 			offeringLiteralBreaks(
 				macro anyparse.format.wrap.WrapList.flatLength(_body) == -1
-					? $multilineGlue
-					: _dinfler(opt.lineWidth, _dn(_cols, _dc([_dhl(), _body])), _dc([_dop(' '), $gluedBody]))
+					? $multilineGlue : _dinfler(opt.lineWidth, _dn(_cols, _dc([_dhl(), _body])), _dc([_dop(' '), $gluedBody]))
 			);
 		else
 			// ω-case-body-fitline-shared: the plain FitLine shape now has ONE
@@ -1159,8 +1158,7 @@ final class WriterBodyPolicyLowering {
 		final afterKwExpr: Null<Expr> = opts.afterKwExpr;
 		final kwLeadingExpr: Null<Expr> = opts.kwLeadingExpr;
 		return !shared.hasKwSlots || afterKwExpr == null || kwLeadingExpr == null
-			? fitExpr
-			: macro $afterKwExpr == null && $kwLeadingExpr.length == 0 ? $fitExpr : $nextLayoutExpr;
+			? fitExpr : macro $afterKwExpr == null && $kwLeadingExpr.length == 0 ? $fitExpr : $nextLayoutExpr;
 	}
 
 	/**

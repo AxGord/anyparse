@@ -500,8 +500,7 @@ private typedef Reach = {
 		var at: Int = slot.to;
 		while (at < source.length && source.isSpace(at)) at++;
 		return at >= source.length || source.fastCodeAt(at) != close
-			? null
-			: { open: String.fromCharCode(open), close: String.fromCharCode(close) };
+			? null : { open: String.fromCharCode(open), close: String.fromCharCode(close) };
 	}
 
 	/**

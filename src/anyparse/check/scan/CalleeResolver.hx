@@ -105,8 +105,7 @@ typedef ResolvedCallee = { final members: Array<MemberInfo>; final host: Resolve
 			? null : _index.typing.extensions.bindingUsing(fi, name);
 		final hosts: Array<ResolvedType> = (binding?.hosts ?? []).filter(h -> h.type.members.exists(m -> m.name == name && m.isStatic));
 		return hosts.length != 1
-			? null
-			: { members: hosts[0].type.members.filter(m -> m.name == name && m.isStatic), host: hosts[0], extension: true };
+			? null : { members: hosts[0].type.members.filter(m -> m.name == name && m.isStatic), host: hosts[0], extension: true };
 	}
 
 	/** The declarations a receiver resolves to: its typed binding or type name, else a dotted type path. */

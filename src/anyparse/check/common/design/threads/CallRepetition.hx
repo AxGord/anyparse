@@ -136,8 +136,7 @@ typedef BoundedWay = { final turns: Float; final cost: Float; final entries: Arr
 		final loops: Null<Array<Span>> = loopsAround(edge);
 		final outer: Null<Array<Span>> = loopsAround(take);
 		return initializerRun(edge) || loops == null || outer == null
-			? way
-			: extend(edge, sourcesOf(edge, loops.filter(l -> !outer.exists(o -> o.from == l.from))), way);
+			? way : extend(edge, sourcesOf(edge, loops.filter(l -> !outer.exists(o -> o.from == l.from))), way);
 	}
 
 	/**

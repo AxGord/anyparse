@@ -375,6 +375,7 @@ final class HxAstPredLowering extends AstPredLowering {
 				macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b, n -> exprLayoutWeight(cast n)),
 				'True iff a ternary `c ? a : b` has a call or `new` b, a plain a and a plain c or one comparison of plain operands.'
 			),
+			ternaryBranchIsNestedTernaryField(),
 			fnBodyEmptyField('fnBodyEmpty', HX_FN_BODY, ['NoBody']),
 			fnBodyEmptyField('fnExprBodyEmpty', HX_FN_EXPR_BODY, []),
 			memberBeyondValueField(),
@@ -1488,6 +1489,22 @@ final class HxAstPredLowering extends AstPredLowering {
 					if (MetaInspect.fmtReadString(branch, 'itemKind') == kind) (branch.annotations.get(AnnotationKeys.BASE_CTOR): String)
 			];
 		return macro $v{{ call: ctorsOf('call'), container: ctorsOf('container'), lambda: ctorsOf('lambda') }};
+	}
+
+	/**
+	 * `ternaryBranchIsNestedTernary(e) → Bool` — true iff `e` is a ternary or parentheses that hold nothing else.
+	 * One deeper, inside an argument or a field, is not the branch's own shape.
+	 */
+	private function ternaryBranchIsNestedTernaryField(): Field {
+		final inner: Expr = { expr: ECall(ident('ternaryBranchIsNestedTernary'), [ident('_i')]), pos: Context.currentPos() };
+		final body: Expr = nullSwitch(ident('e'), macro false, [
+			caseOf(HX_EXPR, ['Ternary'], macro true),
+			caseBind(HX_EXPR, 'ParenExpr', [0 => '_i'], inner)
+		], macro false);
+		return predField(
+			'ternaryBranchIsNestedTernary', [valueArg('e', HX_EXPR)],
+			macro : Bool, body, 'True iff a ternary operand is itself a ternary, in parens or not.'
+		);
 	}
 
 }

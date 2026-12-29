@@ -162,8 +162,7 @@ private typedef ConstantMember = {
 	 */
 	public static function firstContextRead(node: QueryNode, shape: RefShape): Null<QueryNode> {
 		return node.kind == shape.identKind || node.kind == shape.stringInterpIdentKind
-			? node
-			: node.children.findMap(child -> firstContextRead(child, shape));
+			? node : node.children.findMap(child -> firstContextRead(child, shape));
 	}
 
 	/**

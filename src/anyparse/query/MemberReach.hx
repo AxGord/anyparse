@@ -1458,8 +1458,7 @@ private typedef ReflectedNames = {
 		final site: String = CallGraphNames.normalizePath(e.file);
 		// the declaration of the node the edge's site lies in: its locals are the ones the call may hold fresh
 		final body: Null<FnDeclaration> = at == null
-			? null
-			: g.declarationsOf(node.id).find(d -> CallGraphNames.normalizePath(d.file) == site && within(at, d.span));
+			? null : g.declarationsOf(node.id).find(d -> CallGraphNames.normalizePath(d.file) == site && within(at, d.span));
 		final tree: Null<QueryNode> = body == null ? null : g.treeOf(body.file);
 		final source: Null<String> = body == null ? null : g.sourceOf(body.file);
 		if (target == null || !target.isExternal || e.kind == Ref || tree == null || source == null || body == null || at == null)
@@ -1549,8 +1548,7 @@ private typedef ReflectedNames = {
 		final name: Null<String> = node.name;
 		final facts: Null<FactsView> = _scope.facts;
 		final sole: Null<String> = facts == null || g.types.declarationCount(type) <= 1
-			? null
-			: facts.soleType(type) ?? (name == null ? null : facts.soleMember(type, name));
+			? null : facts.soleType(type) ?? (name == null ? null : facts.soleMember(type, name));
 		final owner: Null<String> = read?.owner ?? sole;
 		if (owner != null) return _g.rewrittenAs(g, node.file, type, owner);
 		final own: Null<Array<String>> = g.types.declarationCount(type) <= 1 ? null : ownTypes(g, node);

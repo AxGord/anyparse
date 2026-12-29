@@ -356,8 +356,7 @@ private typedef WriteSite = {
 	private function getterHolds(decl: HeldDecl, owner: String, member: String, closed: ClosedAbstract): Bool {
 		final prefix: Null<String> = (_shape.accessorMethodPrefixes ?? [])[0];
 		final getter: Null<QueryNode> = prefix == null
-			? null
-			: decl.node.children.find(c -> (_shape.functionKinds ?? []).contains(c.kind) && c.name == prefix + member);
+			? null : decl.node.children.find(c -> (_shape.functionKinds ?? []).contains(c.kind) && c.name == prefix + member);
 		if (getter == null) return false;
 		final returns: Array<QueryNode> = [];
 		collectReturns(getter, returns, true);
@@ -473,8 +472,7 @@ private typedef WriteSite = {
 		if (param == null || declared == null) return false;
 		if (declared.name != closed.name || declared.children.length > 0) return false;
 		final shaped: Bool = param.kind == _shape.optionalParamKind
-			? optional
-			: (_shape.paramKinds ?? []).contains(param.kind) && param.kind != _shape.restParamKind && param.children.length == 0;
+			? optional : (_shape.paramKinds ?? []).contains(param.kind) && param.kind != _shape.restParamKind && param.children.length == 0;
 		return shaped && callersPassValues(fn, param, at.file, closed);
 	}
 

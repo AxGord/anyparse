@@ -475,8 +475,7 @@ private typedef WaivedConstruction = { final newKind: String; final name: String
 	): Array<String> {
 		final tag: Null<String> = plugin.refShape().waivesPrivacyMetaName;
 		final out: Array<String> = tag == null
-			? []
-			: [ for (file => src in sources) if (!thirdParty.exists(file) && writesTagInCode(src, tag, plugin)) file ];
+			? [] : [ for (file => src in sources) if (!thirdParty.exists(file) && writesTagInCode(src, tag, plugin)) file ];
 		out.sort(Compare.compareString);
 		return out;
 	}

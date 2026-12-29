@@ -760,6 +760,14 @@
 			"find": "opt.opNullCoalChainWrap = wrapRulesFromConfig(section.opNullCoalChain, opt.opNullCoalChainWrap, true);",
 			"replace": "opt.opNullCoalChainWrap = opt.opNullCoalChainWrap;",
 			"note": "wrapping.opNullCoalChain is parsed but never applied, so a `??` chain keeps the glued default under a config that asked it to break at the operator"
+		},
+		{
+			"name": "M-TERNARY-LIGHT-THEN-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrappingScalars",
+			"find": "opt.ternaryLightThenMaxWeight = section.ternaryLightThenMaxWeight",
+			"replace": "opt.ternaryLightThenMaxWeight = 0",
+			"note": "the config key is not read, so a light then branch never frees the else branch"
 		}
 	]
 }

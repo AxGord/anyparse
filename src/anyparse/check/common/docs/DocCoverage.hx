@@ -221,8 +221,7 @@ final class DocCoverage extends RuleBase implements ConfigAware implements NoAut
 	 */
 	private static function memberContainerOf(typeNode: QueryNode, seams: Seams): Null<QueryNode> {
 		return seams.containers.contains(typeNode.kind) || seams.interfaceDecls.contains(typeNode.kind)
-			? typeNode
-			: typeNode.children.find(c -> seams.containers.contains(c.kind) || seams.interfaceDecls.contains(c.kind));
+			? typeNode : typeNode.children.find(c -> seams.containers.contains(c.kind) || seams.interfaceDecls.contains(c.kind));
 	}
 
 	/** Build one `Info` finding on the declaration's HEADER line (so an inline `// noqa` on that line suppresses it). */

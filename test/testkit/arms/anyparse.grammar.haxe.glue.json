@@ -625,6 +625,14 @@
 			"find": "if (node == null) element",
 			"replace": "if (node == null) null",
 			"note": "an anonymous-type field held bare (no trivia wrapper) is not weighed, so it weighs zero beside its wrapped twin"
+		},
+		{
+			"name": "M-NESTED-TERNARY-PARENS-UNREAD",
+			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
+			"method": "ternaryBranchIsNestedTernaryField",
+			"find": "[0 => '_i'], inner)",
+			"replace": "[0 => '_i'], macro false)",
+			"note": "a ternary in parens is not read as nested, so it joins beside a light then branch"
 		}
 	]
 }

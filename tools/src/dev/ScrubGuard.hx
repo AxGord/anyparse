@@ -183,8 +183,7 @@ typedef PushRange = { final local: String; final remote: String; final range: Nu
 		final list: Null<String> = args.option('--list') ?? env(LIST);
 		final given: Array<String> = args.options('--private-root');
 		final roots: Array<String> = given.length > 0
-			? given
-			: (env('ANYPARSE_SCRUB_PRIVATE_ROOTS') ?? '').split(':').filter(root -> root != '');
+			? given : (env('ANYPARSE_SCRUB_PRIVATE_ROOTS') ?? '').split(':').filter(root -> root != '');
 		final range: Null<String> = args.option('--range');
 		final prePush: Bool = args.flag('--pre-push');
 		args.done();

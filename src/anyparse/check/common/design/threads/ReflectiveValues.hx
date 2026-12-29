@@ -440,8 +440,7 @@ typedef Claims = { final bindings: Array<String>; final fields: Array<String>; }
 		final fallback: Null<QueryNode> = param.children.find(c -> !annotations.contains(c.kind));
 		final own: String = _graph.node(id)?.file ?? '';
 		final sources: Array<{ file: String, fn: Null<String>, node: QueryNode }> = fallback == null
-			? []
-			: [{ file: own, fn: id, node: fallback }];
+			? [] : [{ file: own, fn: id, node: fallback }];
 		for (v in writes.values) sources.push({ file: own, fn: id, node: v });
 		for (e in _graph.inEdges(id)) if (e.kind.isInvocation()) {
 			final args: Null<Array<QueryNode>> = argumentsAt(e, id);

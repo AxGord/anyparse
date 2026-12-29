@@ -35,8 +35,7 @@ using StringTools;
 	public function literalOf(node: QueryNode, source: String): Null<StringLiteral> {
 		final span: Null<Span> = node.span;
 		return node.kind != JsonProjection.STRING || span == null
-			? null
-			: { quote: QUOTE, content: source.substring(span.from + 1, span.to - 1) };
+			? null : { quote: QUOTE, content: source.substring(span.from + 1, span.to - 1) };
 	}
 
 	public function requoteVerbatim(literal: StringLiteral, quote: String): Null<String> {

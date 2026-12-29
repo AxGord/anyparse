@@ -372,8 +372,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		if (!_plan.jvmFull) return JvmProbeRow.compiled(_plan.repo, run, _summary.detail);
 		final queue: Null<String> = _plan.queue;
 		final filing: Null<RedFiling> = queue == null
-			? null
-			: { queue: queue, sink: LandProbeFold.filing(LessonsFile.queueCli(), queue), head: _plan.head };
+			? null : { queue: queue, sink: LandProbeFold.filing(LessonsFile.queueCli(), queue), head: _plan.head };
 		return JvmProbeRow.full(_plan.repo, run, filing, _summary.detail);
 	}
 

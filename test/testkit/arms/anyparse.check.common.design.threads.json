@@ -3236,8 +3236,8 @@
 			"name": "M-TS-PLACE-FRESH-NEW",
 			"type": "anyparse.check.common.design.threads.ReflectiveReach",
 			"method": "freshPlacement",
-			"find": "\t: { reaches: index.subtypes.supertypeNamesClosure(made), by: 'a fresh $made' };",
-			"replace": "\t: { reaches: [], by: 'a fresh $made' };",
+			"find": " : { reaches: index.subtypes.supertypeNamesClosure(made), by: 'a fresh $made' };",
+			"replace": " : { reaches: [], by: 'a fresh $made' };",
 			"note": "a final local bound to a new object of a class declaring a lock member writes no lock member"
 		},
 		{

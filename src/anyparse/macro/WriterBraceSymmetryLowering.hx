@@ -98,8 +98,7 @@ final class WriterBraceSymmetryLowering {
 		);
 		final thenName: Null<String> = thenSibling?.annotations.get(AnnotationKeys.BASE_FIELD_NAME);
 		return thenSibling == null || thenName == null
-			? null
-			: { sibling: thenSibling, name: thenName, access: { expr: EField(macro value, thenName), pos: Context.currentPos() } };
+			? null : { sibling: thenSibling, name: thenName, access: { expr: EField(macro value, thenName), pos: Context.currentPos() } };
 	}
 
 	/**
@@ -173,8 +172,7 @@ final class WriterBraceSymmetryLowering {
 	private static function ctorBranch(bs: BraceSymmetryCtx, typePath: String, ctor: String): Null<ShapeNode> {
 		final rule: Null<ShapeNode> = bs.shape.rules[typePath];
 		return rule == null || rule.kind != Alt
-			? null
-			: rule.children.find(branch -> branch.annotations.get(AnnotationKeys.BASE_CTOR) == ctor);
+			? null : rule.children.find(branch -> branch.annotations.get(AnnotationKeys.BASE_CTOR) == ctor);
 	}
 
 	/**

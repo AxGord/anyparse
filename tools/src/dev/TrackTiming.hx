@@ -109,8 +109,7 @@ using Lambda;
 		final busy: Int = share(total(costs, heldOf), slots * wall);
 		final metered: Array<TrackCost> = costs.filter(cost -> cost.cpu != null);
 		final cpuNote: String = metered.length == 0
-			? ''
-			: ', cpu ${share(total(metered, cost -> cost.cpu ?? 0), total(metered, heldOf))}% of a core a track';
+			? '' : ', cpu ${share(total(metered, cost -> cost.cpu ?? 0), total(metered, heldOf))}% of a core a track';
 		return 'timing:$builds suite runs ${runs.length} (mean ${mean(runs, cost -> cost.run ?? 0)}s)$killerNote, '
 			+ 'resets (mean ${mean(costs, cost -> cost.reset)}s), slots busy $busy%$cpuNote';
 	}

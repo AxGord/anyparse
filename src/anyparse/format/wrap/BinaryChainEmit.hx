@@ -1385,8 +1385,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		final threshold: Null<Doc> = WrapList.renderPivotBreakArm(items[1]);
 		final arm: Null<Doc> = threshold ?? WrapList.renderPivotBreakArm(items[1], true);
 		return arm == null || DocMeasure.breakTailCloseNest(arm) != 0
-			? null
-			: { probeGated: true, closerWidth: DocMeasure.breakTailCloseRun(arm) };
+			? null : { probeGated: true, closerWidth: DocMeasure.breakTailCloseRun(arm) };
 	}
 
 	/**
@@ -1751,8 +1750,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 				lifted.push(HardFlatten(part));
 		}
 		final lastLine: Int = WrapList.flatLength(parts[last]) < 0
-			? -1
-			: DocMeasure.flatText(parts[last - 1]).ltrim().length + DocMeasure.flatTokenWidth(parts[last]);
+			? -1 : DocMeasure.flatText(parts[last - 1]).ltrim().length + DocMeasure.flatTokenWidth(parts[last]);
 		return { cond: Concat(lifted), lastLine: lastLine };
 	}
 

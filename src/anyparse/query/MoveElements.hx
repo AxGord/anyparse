@@ -289,8 +289,7 @@ private typedef MovePlan = {
 	/** The array literal starting at `from` in `tree`, or null. */
 	private static function arrayStartingAt(tree: QueryNode, from: Int, arrayKind: Null<String>): Null<QueryNode> {
 		return tree.kind == arrayKind && tree.span?.from == from
-			? tree
-			: tree.children.findMap(child -> arrayStartingAt(child, from, arrayKind));
+			? tree : tree.children.findMap(child -> arrayStartingAt(child, from, arrayKind));
 	}
 
 	/** Whether `a` and `b` hold the same strings in the same order. */

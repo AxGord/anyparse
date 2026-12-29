@@ -206,8 +206,7 @@ final class UnnecessarySwitch extends RuleBase {
 		final statement: Bool = seams.statementKinds.contains(node.kind);
 		if (body.length == 0)
 			return !statement || !inList || LexicalRegions.commentIntersects(at.from, at.to, regions())
-				? null
-				: { span: at, edit: { span: ElementSpan.lineDeletionSpan(source, at), text: '' } };
+				? null : { span: at, edit: { span: ElementSpan.lineDeletionSpan(source, at), text: '' } };
 		final first: Null<Span> = body[0].span;
 		final last: Null<Span> = body[body.length - 1].span;
 		if (first == null || last == null) return null;

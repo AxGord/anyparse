@@ -1215,8 +1215,7 @@ private typedef PendingEntry = {
 	private static function namedBy(candidate: EntryCandidate, candidates: Array<EntryCandidate>): Array<Int> {
 		final errors: Null<String> = candidate.rejection;
 		return errors == null
-			? []
-			: [ for (j => other in candidates) if (other != candidate && LintFixSafePass.blames(errors, other.entry.file)) j ];
+			? [] : [ for (j => other in candidates) if (other != candidate && LintFixSafePass.blames(errors, other.entry.file)) j ];
 	}
 
 	/** Whether a verdict left the file as it was: nothing of its candidate was kept. */

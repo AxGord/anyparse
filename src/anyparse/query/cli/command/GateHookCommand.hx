@@ -330,8 +330,7 @@ private typedef GateStatement = { final stages: Array<GateAstStage>; final depth
 			if (call == null) continue;
 			final inner: Null<HookCommand> = call.head == 'xargs' ? commandOf(ShellUtilityArguments.xargs(call.args)) : null;
 			final piped: Array<String> = inner == null
-				? []
-				: pipeline.upstream.filter(word -> hxPath(word) != null || GatePaths.isGlob(word));
+				? [] : pipeline.upstream.filter(word -> hxPath(word) != null || GatePaths.isGlob(word));
 			final args: Array<String> = inner == null ? call.args : inner.args.concat(piped);
 			final selected: HookCommand = inner ?? call;
 			analysis.writeReason ??= inspectWrite(selected, args, stage, paths);

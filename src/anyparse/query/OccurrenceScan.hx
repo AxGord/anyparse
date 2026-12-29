@@ -415,8 +415,7 @@ typedef ClassifiedOccurrence = { final span: Span; final kind: OccurrenceClass; 
 	 */
 	public static function unreadableInterpBlock(node: QueryNode, blockKind: String): Null<Span> {
 		return node.kind == blockKind && node.children.length == 0
-			? node.span
-			: node.children.findMap(c -> unreadableInterpBlock(c, blockKind));
+			? node.span : node.children.findMap(c -> unreadableInterpBlock(c, blockKind));
 	}
 
 	/**

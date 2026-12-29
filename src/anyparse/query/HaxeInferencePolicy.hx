@@ -175,8 +175,7 @@ import anyparse.query.TypeTerm.TypeEnd;
 			case [Declared(ancestor), Of(Declared(start), [], _)] if (start.type.typeParamArity == 0):
 				final passed: Null<Array<String>> = _ancestors.argumentsTo(start, ancestor);
 				passed == null || passed.length != arity || !_ancestors.chainReadsAlike(start, ancestor, reading)
-					? null
-					: Of(head, passed.map(p -> termOf(p, start.file, start.type.span.from, [])), text);
+					? null : Of(head, passed.map(p -> termOf(p, start.file, start.type.span.from, [])), text);
 			case _: null;
 		};
 	}

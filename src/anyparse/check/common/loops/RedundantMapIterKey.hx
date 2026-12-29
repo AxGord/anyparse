@@ -110,8 +110,7 @@ private typedef Seams = { var forStmtKind: String; var valueBinderKinds: Array<S
 	private static function readSeams(shape: RefShape): Null<Seams> {
 		final forStmtKind: Null<String> = shape.forStmtKind;
 		return forStmtKind == null
-			? null
-			: { forStmtKind: forStmtKind, valueBinderKinds: shape.iterationValueBinderKinds ?? [], shape: shape };
+			? null : { forStmtKind: forStmtKind, valueBinderKinds: shape.iterationValueBinderKinds ?? [], shape: shape };
 	}
 
 	/**

@@ -307,8 +307,7 @@ private typedef Occurrence = { name: String, at: Int }
 	/** The offsets of the heads of `text`'s qualified spellings that read by module path before the move (`headReading`). */
 	private static function modulePathSites(index: SymbolIndex, info: FileInfo, text: Null<String>, plugin: GrammarPlugin): Array<Int> {
 		return plugin.refShape().qualifiedSubTypeByModulePath != true
-			? []
-			: [ for (s in spellingsIn(text, plugin)) if (index.typing.headReading(info, s.head, s.sub, s.at) == ByModulePath) s.at ];
+			? [] : [ for (s in spellingsIn(text, plugin)) if (index.typing.headReading(info, s.head, s.sub, s.at) == ByModulePath) s.at ];
 	}
 
 	/**

@@ -28,8 +28,7 @@ using Lambda;
 		final first: Null<Span> = elements[0];
 		final last: Null<Span> = elements[elements.length - 1];
 		return separator == null || span == null || first == null || last == null
-			? null
-			: source.substring(span.from, first.from) + items.join(separator) + source.substring(last.to, span.to);
+			? null : source.substring(span.from, first.from) + items.join(separator) + source.substring(last.to, span.to);
 	}
 
 	/**
@@ -42,8 +41,7 @@ using Lambda;
 		final elements: Array<Span> = elementsOf(source, list) ?? [];
 		final last: Null<Span> = elements[elements.length - 1];
 		return separator == null || last == null
-			? null
-			: { span: new Span(last.to, last.to), text: items.map(item -> separator + item).join('') };
+			? null : { span: new Span(last.to, last.to), text: items.map(item -> separator + item).join('') };
 	}
 
 	/**

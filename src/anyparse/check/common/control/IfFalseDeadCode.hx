@@ -173,8 +173,7 @@ private typedef Branches = {
 		if (condition == null || own[own.length - 1].span.to != span.to) return null;
 		final isTrue: Bool = isLiteral(scan.source, condition, 'true');
 		return !isTrue && !isLiteral(scan.source, condition, 'false')
-			? null
-			: { span: span, isTrue: isTrue, eliminated: branchesOf(node, own, scan) };
+			? null : { span: span, isTrue: isTrue, eliminated: branchesOf(node, own, scan) };
 	}
 
 	/**
@@ -252,8 +251,7 @@ private typedef Branches = {
 		final otherwise: Null<Span> = branches.otherwise;
 		if (region.isTrue)
 			return otherwise != null && !branches.otherwiseTrivial
-				? null
-				: { span: region.span, text: source.substring(branches.then.from, branches.then.to).trim() };
+				? null : { span: region.span, text: source.substring(branches.then.from, branches.then.to).trim() };
 		return branches.thenTrivial
 			? { span: region.span, text: otherwise == null ? '' : source.substring(otherwise.from, otherwise.to).trim() }
 			: null;

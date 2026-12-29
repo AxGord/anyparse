@@ -1148,8 +1148,7 @@ typedef ImplicitMembers = {
 		for (t in bySimpleName()[type] ?? []) {
 			final root: Null<String> = rootOf(t);
 			final field: Null<FieldDeclFact> = root == null || !roots.contains(root)
-				? null
-				: _table.type(t)?.fields.find(f -> graphMember(t, f.name) == name);
+				? null : _table.type(t)?.fields.find(f -> graphMember(t, f.name) == name);
 			if (field == null) continue;
 			var overloads: Int = 0;
 			for (n in field.overloads) if (n > overloads) overloads = n;

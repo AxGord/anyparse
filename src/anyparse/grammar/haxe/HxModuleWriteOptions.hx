@@ -671,6 +671,12 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	// `0` (the default) keeps the plain-operand test. Fed by `wrapping.ternarySimpleBranchesMaxWeight`; read through the
 	// Ternary ctor's `@:fmt(simpleBranchesMaxWeight)`.
 	public var ternarySimpleBranchesMaxWeight: Int = 0;
+	// The heaviest then branch that frees the else branch of `ternarySimpleBranchesOneLine`: above zero, a then branch
+	// weighing no more than this (`exprAdditiveWeight`) joins an else branch of any weight, beside the pairs the option above
+	// accepts; an else branch that is a ternary, in parens or not (`ternaryBranchIsNestedTernary`), stays under that option.
+	// A light else branch frees nothing. `0` (the default) is off. Fed by `wrapping.ternaryLightThenMaxWeight`; read through
+	// the Ternary ctor's `@:fmt(simpleBranchesLightThen)`.
+	public var ternaryLightThenMaxWeight: Int = 0;
 	// A ternary whose condition and then branch are plain and whose else branch is a multi-line call or `new`
 	// (`HxTernaryBranchBlocks.isPlainHead`) keeps `cond ? a : ` and the else branch's head on one line when it fits and ends
 	// at the branch's opener, else `cond ? a` with `: else` below it. `false` (the default) is off. Fed by

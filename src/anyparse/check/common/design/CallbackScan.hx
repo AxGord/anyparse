@@ -316,8 +316,7 @@ enum CallbackUse {
 	public static function argumentOf(call: QueryNode, slot: CallbackSlot, seams: CallbackSeams): Null<QueryNode> {
 		final arg: Null<QueryNode> = call.children[slot.index + 1];
 		return arg == null || !slot.field || arg.kind != seams.objectLiteral
-			? arg
-			: arg.children.find(c -> c.kind == seams.objectField && c.name == slot.slot);
+			? arg : arg.children.find(c -> c.kind == seams.objectField && c.name == slot.slot);
 	}
 
 	/**

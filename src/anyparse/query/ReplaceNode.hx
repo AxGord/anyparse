@@ -241,8 +241,7 @@ enum ResolvedTarget {
 		final taken: Null<CarriedPrefix> = replaced.annotatesOperand || written.length != 1
 			? null : old.carriedInto(written[0], plugin.selectKindEquivalence().equivalent(old.kind, written[0].kind));
 		final carried: Array<CommentTok> = taken == null
-			? []
-			: comments.filter(tok -> tok.from >= taken.span.from && tok.to <= taken.span.to);
+			? [] : comments.filter(tok -> tok.from >= taken.span.from && tok.to <= taken.span.to);
 		final cut: Array<CommentTok> = withDoc || ownDoc ? carried.filter(SourceComments.isDocBlock.bind(source)) : [];
 		final kept: Array<String> = taken?.names ?? [];
 		final spelled: Array<String> = kept.concat(written.flatMap(prefix -> prefix.names().concat([prefix.keyword])));
@@ -276,8 +275,7 @@ enum ResolvedTarget {
 		final prefix: Null<DeclarationPrefix> = DeclarationPrefix.of(source, host.children, host.children.indexOf(decl), shape);
 		// An annotation addressed by itself is replaced alone: the declaration behind it lies past the span.
 		return prefix == null || prefix.declarationFrom >= span.to
-			? null
-			: { prefix: prefix, annotatesOperand: shape.prefixAnnotationKinds?.contains(host.kind) ?? false };
+			? null : { prefix: prefix, annotatesOperand: shape.prefixAnnotationKinds?.contains(host.kind) ?? false };
 	}
 
 	/** The comments of `source` inside `window`, a run of line comments as one. */

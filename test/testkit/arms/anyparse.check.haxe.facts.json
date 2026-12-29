@@ -693,8 +693,8 @@
 			"name": "M-FACTS-CALL-OPERAND",
 			"type": "anyparse.check.haxe.facts.TypedFactsWalk",
 			"method": "dynamicOperand",
-			"find": "\t: ',\"o\":${q(sourceType(first))}' + (exactObject(first) ? ',\"x\":true' : '');",
-			"replace": "\t: '';",
+			"find": " : ',\"o\":${q(sourceType(first))}' + (exactObject(first) ? ',\"x\":true' : '');",
+			"replace": " : '';",
 			"note": "a call handing a value to a `Dynamic` parameter records none of it, so a conversion an inlined body spliced in from another file converts a value of any type (the client's `StringBuf.add` in `EReg.replace`)"
 		},
 		{

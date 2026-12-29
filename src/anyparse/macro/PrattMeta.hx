@@ -44,8 +44,7 @@ final class PrattMeta {
 	 */
 	public static function operandChainBranch(rule: Null<ShapeNode>): Null<ShapeNode> {
 		return rule == null || rule.kind != Alt
-			? null
-			: rule.children.find(branch -> branch.children.length == 2 && MetaInspect.fmtHasFlag(branch, OPERAND_CHAIN));
+			? null : rule.children.find(branch -> branch.children.length == 2 && MetaInspect.fmtHasFlag(branch, OPERAND_CHAIN));
 	}
 
 }

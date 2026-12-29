@@ -24,8 +24,7 @@ import anyparse.query.Constructs;
 		for (token in own.tokenSpans()) if (token.to <= typed.from) lead = token.from - base;
 		final part: Span = new Span(typed.from - base, typed.to - base);
 		return base < 0 || lead < 0 || build.substituted(text, new Span(0, text.length), part, type, kind) == null
-			? null
-			: { span: new Span(at, at), text: text.substring(lead, part.from) + type.text };
+			? null : { span: new Span(at, at), text: text.substring(lead, part.from) + type.text };
 	}
 
 	/**
@@ -49,8 +48,7 @@ import anyparse.query.Constructs;
 		for (span in ahead) if (span != null && span.to <= lead && span.to > gap) gap = span.to;
 		final part: Span = new Span(held.from - base, held.to - base);
 		return lead < 0 || gap < 0 || build.substituted(text, new Span(0, text.length), part, value, Member) == null
-			? null
-			: { span: new Span(at, at), text: text.substring(gap - base, part.from) + value.text };
+			? null : { span: new Span(at, at), text: text.substring(gap - base, part.from) + value.text };
 	}
 
 }

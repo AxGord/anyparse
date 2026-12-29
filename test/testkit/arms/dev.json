@@ -5193,7 +5193,7 @@
 			"name": "M-SPLIT-WHOLE",
 			"type": "dev.SplitApply",
 			"method": "check",
-			"find": "lines: Array<SplitLineJson> = problems.length > 0\n\t\t\t? []\n\t\t\t: parsed.tasks",
+			"find": "lines: Array<SplitLineJson> = problems.length > 0\n\t\t\t? [] : parsed.tasks",
 			"replace": "lines: Array<SplitLineJson> = parsed.tasks",
 			"note": "a list with a refused line still hands its valid lines on to be added"
 		},

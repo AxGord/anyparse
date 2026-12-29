@@ -578,8 +578,7 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
 		final ownerName: Null<String> = decl.enclosingType;
 		// The owner half applies to members only; the index + file half applies to every declaration.
 		final ctx: Null<RenameContext> = resolutionIndex == null
-			? null
-			: { index: resolutionIndex, file: file, ownerName: bodyScoped ? null : ownerName };
+			? null : { index: resolutionIndex, file: file, ownerName: bodyScoped ? null : ownerName };
 		final renameSpans: Null<Array<Span>> = declaringFileRenameSpans(
 			source, tree, span.from, decl.name, shape, plugin, isDistinctiveName(decl.name), bodyScoped, ctx
 		);

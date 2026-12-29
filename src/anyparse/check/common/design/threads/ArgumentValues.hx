@@ -207,8 +207,7 @@ private typedef CallBinding = {
 		final written: Null<String> = param == null ? null : _types.annotationOf(param, file);
 		final core: Null<String> = written == null ? null : _types.coreName(written);
 		return core == null || core != stringTypeName() || !affixResolves(file, method, affix.module)
-			? null
-			: { param: at, suffix: method == affix.suffix, text: text };
+			? null : { param: at, suffix: method == affix.suffix, text: text };
 	}
 
 	/**
@@ -401,8 +400,7 @@ private typedef CallBinding = {
 	private function negated(value: String): String {
 		final atoms: Null<Array<String>> = atomsOf(value);
 		return atoms == null || atoms.exists(a -> a != TRUE && a != FALSE)
-			? UNKNOWN
-			: spell(atoms.map(a -> a == TRUE ? FALSE : TRUE), false);
+			? UNKNOWN : spell(atoms.map(a -> a == TRUE ? FALSE : TRUE), false);
 	}
 
 	/**

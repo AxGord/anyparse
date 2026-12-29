@@ -115,6 +115,7 @@
 		"ternaryMultilineBranch": "break",
 		"ternarySimpleBranches": "oneLine",
 		"ternarySimpleBranchesMaxWeight": 5,
+		"ternaryLightThenMaxWeight": 1,
 		"ternarySimpleHead": "oneLine",
 		"opBoolChain": {
 			"defaultWrap": "noWrap",

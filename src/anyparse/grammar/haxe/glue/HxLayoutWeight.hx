@@ -29,7 +29,8 @@ final class HxLayoutWeight {
 
 	/**
 	 * What a nested ternary or a non-empty block weighs as the weighed node itself (`@:weightAtRoot`): more than any branch
-	 * sum `wrapping.ternarySimpleBranchesMaxWeight` is meant to admit, so such a branch never joins `? a : b`.
+	 * sum `wrapping.ternarySimpleBranchesMaxWeight` is meant to admit, so no such sum joins `? a : b`.
+	 * `wrapping.ternaryLightThenMaxWeight` does not weigh the else branch: it reads a nested ternary by its kind.
 	 */
 	public static inline final UNJOINABLE: Int = 9;
 

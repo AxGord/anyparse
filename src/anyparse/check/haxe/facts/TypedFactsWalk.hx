@@ -784,8 +784,7 @@ private typedef FieldCall = { final fact: String; final to: Null<String>; final 
 		final at: { min: Int, max: Int, file: String } = Context.getPosInfos(p);
 		final around: { min: Int, max: Int, file: String } = Context.getPosInfos(block);
 		return at.file != around.file || at.min != around.min || at.max != around.max
-			? null
-			: method.id.substr(method.id.lastIndexOf('.') + 1);
+			? null : method.id.substr(method.id.lastIndexOf('.') + 1);
 	}
 
 	/** Walk the receiver of a field access, its value used as `use`; a type named as one is no value, so it is not walked. */
@@ -1172,8 +1171,7 @@ private typedef FieldCall = { final fact: String; final to: Null<String>; final 
 		final params: Null<Array<{ name: String, opt: Bool, t: Type }>> = parametersOf(fnType);
 		final first: Null<TypedExpr> = args.length > 0 ? args[0] : null;
 		return params == null || params.length == 0 || first == null || str(params[0].t) != 'Dynamic'
-			? ''
-			: ',"o":${q(sourceType(first))}' + (exactObject(first) ? ',"x":true' : '');
+			? '' : ',"o":${q(sourceType(first))}' + (exactObject(first) ? ',"x":true' : '');
 	}
 
 	/**

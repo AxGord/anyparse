@@ -263,8 +263,7 @@ typedef GuardedImport = { final decl: QueryNode; final region: Null<Span>; };
 		if (parts.length < 3) return path;
 		final module: String = parts[parts.length - 2];
 		return !SourceText.isUpperInitial(module) || module == parts[parts.length - 1]
-			? path
-			: parts.slice(0, parts.length - 2).concat([parts[parts.length - 1]]).join('.');
+			? path : parts.slice(0, parts.length - 2).concat([parts[parts.length - 1]]).join('.');
 	}
 
 	/**

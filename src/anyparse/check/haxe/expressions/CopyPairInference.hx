@@ -154,8 +154,7 @@ private typedef Shapes = {
 
 	private static function declAt(node: QueryNode, member: MemberInfo): Null<QueryNode> {
 		return node.kind == member.kind && node.name == member.name && node.span?.from == member.declFrom
-			? node
-			: node.children.findMap(c -> declAt(c, member));
+			? node : node.children.findMap(c -> declAt(c, member));
 	}
 
 	private static function shapesOf(shape: RefShape): Null<Shapes> {

@@ -201,8 +201,7 @@ private typedef Seams = { final ifKinds: Array<String>; final blockStmtKind: Str
 		final blockStmtKind: Null<String> = shape.blockStmtKind;
 		final support: Null<ControlFlowSupport> = plugin.controlFlowSupport();
 		return ifKinds.length == 0 || blockStmtKind == null || support == null
-			? null
-			: { ifKinds: ifKinds, blockStmtKind: blockStmtKind, blockKinds: support.blockKinds() };
+			? null : { ifKinds: ifKinds, blockStmtKind: blockStmtKind, blockKinds: support.blockKinds() };
 	}
 
 }

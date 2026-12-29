@@ -207,8 +207,7 @@ final class WriterTriviaStarEmitLowering {
 			final fallback: Expr = closeTrailingFirstOverride ?? sepExpr;
 			final blockBranch: Expr = blockShapeAware ? blockKeepsInlineBranch : fallback;
 			final bareFallback: Expr = softBareSep == null
-				? fallback
-				: (buildCloseTrailingFirstSepOverride(ctx, prevBareRefBody, softBareSep) ?? softBareSep);
+				? fallback : (buildCloseTrailingFirstSepOverride(ctx, prevBareRefBody, softBareSep) ?? softBareSep);
 			final bareBranch: Expr = blockShapeAware ? bareFallback : bareSepBreak(barePolicyFields[0], sepExpr, softSeam);
 			final cases: Array<Case> = shapeSepCases(blockPatterns, listPatterns, seamFlag, blockBranch, bareBranch);
 			{ expr: ESwitch(prevBareRefBody.access, cases, null), pos: Context.currentPos() };

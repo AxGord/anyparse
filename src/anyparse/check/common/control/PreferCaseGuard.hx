@@ -468,8 +468,7 @@ private typedef Seams = {
 		final guard: String = ' if (${source.substring(condSpan.from, condSpan.to)}):';
 		final label: String = source.substring(branchSpan.from, patternSpan.to) + guard;
 		return columnOf(scan, branchSpan.from) + collapsedWidth(label) > scan.metrics.lineWidth
-			? null
-			: { branch: branchSpan, edit: new Span(patternSpan.to, ifSpan.to), text: '$guard $body' };
+			? null : { branch: branchSpan, edit: new Span(patternSpan.to, ifSpan.to), text: '$guard $body' };
 	}
 
 	/**

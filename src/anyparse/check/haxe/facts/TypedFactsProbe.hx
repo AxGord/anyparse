@@ -277,8 +277,7 @@ typedef FactsProbe = {
 		if (memo != null) fileStored(memo, stored);
 		final inputs: Array<Null<String>> = memo == null ? [] : memo.fingerprints([ for (a in asked) a.oracle ]);
 		final ahead: Array<Int> = memo == null
-			? []
-			: [ for (k in 0...asked.length) if (asked[k].rider == null && wanted(memo, asked[k].oracle, inputs[k])) k ];
+			? [] : [ for (k in 0...asked.length) if (asked[k].rider == null && wanted(memo, asked[k].oracle, inputs[k])) k ];
 		final baselines: Array<OracleConfig> = [ for (k in ahead) asked[k].oracle ];
 		final runs: PendingRuns = ProcessSpawn.startAll([ for (a in asked) { args: a.args, cwd: a.oracle.dir } ].concat(
 			[ for (b in baselines) { args: OracleCoverage.probeArgs(b.hxml, b.defines), cwd: b.dir } ]
@@ -572,8 +571,7 @@ typedef FactsProbe = {
 		if (run.failure != '' || run.status != 0) return null;
 		final lines: Null<FileLines> = try FileLines.open(out) catch (exception: haxe.Exception) null;
 		return lines == null
-			? null
-			: { name: OracleDeclaration.describeOracle(oracle), text: lines, file: memoised(oracle.dir ?? Sys.getCwd()) };
+			? null : { name: OracleDeclaration.describeOracle(oracle), text: lines, file: memoised(oracle.dir ?? Sys.getCwd()) };
 	}
 
 	/** `FileIdentity.canonical` against `root`, each path resolved once: a facts file names one path on many lines. */

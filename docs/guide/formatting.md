@@ -631,9 +631,21 @@ final stored = node == null || prefixes.length != ACCESSORS.length || somethingE
 	? null : HaxeNodes.asProperty(node, prefixes, x);
 ```
 
+`"ternaryLightThenMaxWeight"` (an integer, `0` by default, which is off) adds a step beside that sum under `"oneLine"`:
+when the then branch weighs no more than it, the else branch may weigh anything, since there is only one branch to think
+about. At `1` a name, a literal, a field chain or an empty `[]` / `{}` frees the else branch; two calls still go to the sum:
+
+```haxe
+final comments = taken == null || taken.span == null || !taken.span.contains(position)
+	? [] : comments.filter(tok -> tok.from >= taken.span.from && tok.to <= taken.span.to);
+```
+
+Only the then branch frees the other: `? heavy(x -> a && b) : null` is still judged by the sum. An else branch that is
+itself a ternary, in parens or not, keeps the ladder; a ternary deeper in it, inside an argument or a field, does not count.
+
 A branch that renders on several lines (a lambda with a block body, say) never joins. When the else branch is a call
-that breaks on its own and `ternarySimpleHead` is `"oneLine"`, the head layout below takes over. `0` keeps the
-plain-operand test above.
+that breaks on its own and `ternarySimpleHead` is `"oneLine"`, the head layout below takes over. A
+`ternarySimpleBranchesMaxWeight` of `0` keeps the plain-operand test above.
 
 ## A plain head beside a multi-line else call: `wrapping.ternarySimpleHead`
 

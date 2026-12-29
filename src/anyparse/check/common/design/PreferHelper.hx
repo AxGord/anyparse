@@ -522,8 +522,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		final at: Null<Span> = last.span;
 		final value: Null<Span> = last.children.length == 1 ? last.children[0].span : null;
 		return last.kind != seams.returnKind || at == null || value == null
-			? null
-			: { head: source.substring(at.from, value.from), tail: source.substring(value.to, at.to) };
+			? null : { head: source.substring(at.from, value.from), tail: source.substring(value.to, at.to) };
 	}
 
 	/**
@@ -547,8 +546,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 	/** The declaration node `member` was indexed from. */
 	private static function declAt(node: QueryNode, member: MemberInfo): Null<QueryNode> {
 		return node.kind == member.kind && node.name == member.name && node.span?.from == member.declFrom
-			? node
-			: node.children.findMap(c -> declAt(c, member));
+			? node : node.children.findMap(c -> declAt(c, member));
 	}
 
 	/**

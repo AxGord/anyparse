@@ -373,8 +373,7 @@ private enum BraceFix {
 		final rewritten: Null<QueryNode> = ParseGate.parseOrNull(site.plugin, CanonicalEdit.applyEdits(site.source, edits));
 		final from: Null<Int> = node.span?.from;
 		final after: Null<QueryNode> = rewritten == null || from == null
-			? null
-			: TreePath.firstAround(rewritten, new Span(from, from), n -> n.span?.from == from && seams.tryKinds.contains(n.kind));
+			? null : TreePath.firstAround(rewritten, new Span(from, from), n -> n.span?.from == from && seams.tryKinds.contains(n.kind));
 		final now: Null<Array<QueryNode>> = after == null ? null : BranchChain.tryBodiesOf(after, seams.tryKinds, seams.catchKind);
 		if (now == null || now.length != bodies.length || bareBodies(now, seams).length > 0) return false;
 		return [

@@ -571,7 +571,9 @@ import anyparse.grammar.haxe.types.HxType;
 	// `simpleBranchesMaxWeight`: `wrapping.ternarySimpleBranchesMaxWeight` above zero takes the two branches' additive weights
 	// (`@:weightSum`: an operator sums its operands, a literal its values, an index access its non-plain index) summed against
 	// it in place of the plain test, and `@:weightAtRoot` makes a nested ternary or a non-empty block too heavy for it.
-	// `simpleHeadOneLine`: `wrapping.ternarySimpleHead` keeps a plain `cond ? a` on the line a multi-line call else branch opens.
+	// `simpleBranchesLightThen`: `wrapping.ternaryLightThenMaxWeight` above zero lets a then branch weighing no more than it join
+	// any else branch but a nested ternary, whatever that branch weighs. `simpleHeadOneLine`:
+	// `wrapping.ternarySimpleHead` keeps a plain `cond ? a` on the line a multi-line call else branch opens.
 	@:ternary('?', ':', 1)
 	@:fmt(captureTernaryTrail, captureAfterOp, multilineBranchInline('ternaryMultilineBranchInline', 'ternaryBranchHoldsMultilineBlock'),
 		tailBlockHug('ternaryTailBlockMaxThenLength', 'ternaryBranchEndsInTailBlock'),
@@ -579,6 +581,7 @@ import anyparse.grammar.haxe.types.HxType;
 		blockBranchGlue('ternaryBlockBranches', 'ternaryBranchIsBlock'),
 		simpleBranchesOneLine('ternarySimpleBranchesOneLine', 'exprIsAtom'),
 		simpleBranchesMaxWeight('ternarySimpleBranchesMaxWeight', 'exprAdditiveWeight'),
+		simpleBranchesLightThen('ternaryLightThenMaxWeight', 'ternaryBranchIsNestedTernary'),
 		simpleHeadOneLine('ternarySimpleHeadOneLine', 'ternaryHeadIsPlain'))
 	@:weightAtRoot(9)
 	Ternary(cond: HxExpr, thenExpr: HxExpr, elseExpr: HxExpr);

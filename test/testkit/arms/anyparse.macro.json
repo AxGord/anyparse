@@ -1732,7 +1732,7 @@
 			"name": "M-RETURN-LITERAL-OFFER",
 			"type": "anyparse.macro.WriterBodyPolicyLowering",
 			"method": "buildBodyFitExpr",
-			"find": "offeringLiteralBreaks(\n\tmacro anyparse.format.wrap.WrapList.flatLength(_body) == -1\n\t\t? $multilineGlue\n\t\t: _dinfler(opt.lineWidth, _dn(_cols, _dc([_dhl(), _body])), _dc([_dop(' '), $gluedBody]))\n);",
+			"find": "offeringLiteralBreaks(\n\t\t\t\tmacro anyparse.format.wrap.WrapList.flatLength(_body) == -1\n\t\t\t\t\t? $multilineGlue : _dinfler(opt.lineWidth, _dn(_cols, _dc([_dhl(), _body])), _dc([_dop(' '), $gluedBody]))\n\t\t\t);",
 			"replace": "macro anyparse.format.wrap.WrapList.flatLength(_body) == -1\n\t? $multilineGlue\n\t: _dinfler(opt.lineWidth, _dn(_cols, _dc([_dhl(), _body])), _dc([_dop(' '), $gluedBody]));",
 			"note": "a return reads its expression as flat under a literal that breaks, and drops the literal below the bare keyword on the first write"
 		},
@@ -4827,6 +4827,38 @@
 			"find": "node.hasMeta(anyparse.macro.strategy.Deferred.DRAIN_META)",
 			"replace": "false",
 			"note": "the kind inventory omits projected deferred bodies"
+		},
+		{
+			"name": "M-TERNARY-LIGHT-THEN-IGNORED",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "macro $capped || $freed",
+			"replace": "capped",
+			"note": "a light then branch frees nothing: the pair is judged by the weight sum alone and a heavy else keeps the ladder"
+		},
+		{
+			"name": "M-TERNARY-LIGHT-THEN-EXCLUSIVE",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "<= ${light.opt}",
+			"replace": "< ${light.opt}",
+			"note": "a then branch weighing exactly the option no longer frees the else branch"
+		},
+		{
+			"name": "M-TERNARY-LIGHT-ELSE-FREES",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": "${weights.pred}($thenArg) <= ${light.opt}",
+			"replace": "${weights.pred}($elseArg) <= ${light.opt}",
+			"note": "the else branch is weighed in place of the then branch, so a heavy then joins a light else"
+		},
+		{
+			"name": "M-TERNARY-LIGHT-THEN-NESTED-JOINS",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternarySimpleShapeExpr",
+			"find": " && !${light.pred}($elseArg)",
+			"replace": "",
+			"note": "a nested ternary else branch joins beside a light then branch"
 		}
 	]
 }

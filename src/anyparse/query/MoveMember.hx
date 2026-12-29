@@ -1322,8 +1322,7 @@ enum FindTypeResult {
 				&& names.contains(node.name ?? '')
 				&& !keptAt.contains(from)
 				&& !insideAnyCut(prep, from)
-				? node
-				: node.children.findMap(c -> walk(c));
+				? node : node.children.findMap(c -> walk(c));
 		}
 		return walk(prep.srcTree);
 	}

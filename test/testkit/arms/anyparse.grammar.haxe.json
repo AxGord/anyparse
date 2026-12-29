@@ -238,6 +238,15 @@
 			"find": "if (RECORD_TAILS.exists(ctor)) return recordTail(ctor, params[0]);",
 			"replace": "if (RECORD_TAILS.exists(ctor) && ctor != 'MetaExpr') return recordTail(ctor, params[0]);",
 			"note": "the expression a metadata prefixes is not read, so `@:m $x` loses its parens"
+		},
+		{
+			"name": "M-TERNARY-LIGHT-THEN-DEFAULT-ON",
+			"type": "anyparse.grammar.haxe.HxModuleWriteOptions",
+			"method": "ternaryLightThenMaxWeight",
+			"kind": "VarMember",
+			"find": "Int = 0",
+			"replace": "Int = 1",
+			"note": "a config without the key joins a heavy else branch, so the default is no longer today's layout"
 		}
 	]
 }

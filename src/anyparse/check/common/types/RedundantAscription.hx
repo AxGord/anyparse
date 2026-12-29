@@ -164,8 +164,7 @@ private typedef Seams = { final checkTypeKind: String; final newExprKind: String
 		final checkTypeKind: Null<String> = shape.checkTypeKind;
 		final newExprKind: Null<String> = shape.newExprKind;
 		return checkTypeKind == null || newExprKind == null
-			? null
-			: { checkTypeKind: checkTypeKind, newExprKind: newExprKind, opaqueKinds: shape.opaqueKinds ?? [] };
+			? null : { checkTypeKind: checkTypeKind, newExprKind: newExprKind, opaqueKinds: shape.opaqueKinds ?? [] };
 	}
 
 }

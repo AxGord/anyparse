@@ -361,8 +361,7 @@ private typedef Ctx = { var source: String; var regions: () -> Array<LexRegion>;
 		if (qualified == null) return null;
 		final simple: String = SourceText.lastSegment(qualified);
 		return simple.length == 0 || UNINFORMATIVE_TYPES.contains(simple)
-			? null
-			: simple.substring(0, 1).toLowerCase() + simple.substring(1);
+			? null : simple.substring(0, 1).toLowerCase() + simple.substring(1);
 	}
 
 	/**
@@ -385,8 +384,7 @@ private typedef Ctx = { var source: String; var regions: () -> Array<LexRegion>;
 		return LexicalRegions.commentIntersects(
 			initSpan.from + iterable.lastIndexOf('\n') + 1, initSpan.from + iterable.length, ctx.regions()
 		)
-			? null
-			: { span: new Span(declSpan.from, loopSpan.to), text: 'for ($binder in $iterable) $interior' };
+			? null : { span: new Span(declSpan.from, loopSpan.to), text: 'for ($binder in $iterable) $interior' };
 	}
 
 	/**

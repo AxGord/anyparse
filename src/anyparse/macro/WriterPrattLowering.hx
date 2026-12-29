@@ -1409,9 +1409,11 @@ final class WriterPrattLowering {
 	 * The ternary's `simpleShape` for `BinaryChainEmit.emit`, read off `@:fmt(simpleBranchesOneLine('<optField>',
 	 * '<predicate>'))`, whose predicate is asked of each branch, `@:fmt(simpleBranchesMaxWeight('<optField>', '<weight>'))`,
 	 * whose weight function replaces that predicate with a sum of the two branches' weights held against the option while
-	 * the option is above zero, and `@:fmt(simpleHeadOneLine('<optField>', '<predicate>'))`, whose predicate is asked of
-	 * the three operands together. The two verdicts are separate flags, so a ternary may hold both. Whether a branch
-	 * renders on several lines is the emit's reading.
+	 * the option is above zero, `@:fmt(simpleBranchesLightThen('<optField>', '<nestedPredicate>'))`, which also accepts any
+	 * else branch the predicate does not call nested beside a then branch weighing no more than the option (the weight
+	 * function is `simpleBranchesMaxWeight`'s), and `@:fmt(simpleHeadOneLine('<optField>', '<predicate>'))`, whose predicate
+	 * is asked of the three operands together. The two verdicts, one line and head, are separate flags, so a ternary may hold
+	 * both. Whether a branch renders on several lines is the emit's reading.
 	 */
 	private static function ternarySimpleShapeExpr(pc: PrattLoweringCtx, branch: ShapeNode, argNames: Array<String>): Expr {
 		final branches: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleBranchesOneLine', OPT_BOOL_FIELD);
@@ -1420,9 +1422,12 @@ final class WriterPrattLowering {
 		final thenArg: Expr = macro $i{argNames[1]};
 		final elseArg: Expr = macro $i{argNames[2]};
 		final plainPair: Null<Expr> = branches == null ? null : macro ${branches.pred}($thenArg) && ${branches.pred}($elseArg);
-		final pair: Null<Expr> = weights == null || plainPair == null
-			? plainPair
-			: macro ${weights.opt} > 0 ? ${weights.pred}($thenArg) + ${weights.pred}($elseArg) <= ${weights.opt} : $plainPair;
+		final capped: Null<Expr> = weights == null || plainPair == null
+			? plainPair : macro ${weights.opt} > 0 ? ${weights.pred}($thenArg) + ${weights.pred}($elseArg) <= ${weights.opt} : $plainPair;
+		final light: Null<{ opt: Expr, pred: Expr }> = optPredArgs(pc, branch, 'simpleBranchesLightThen', OPT_INT_FIELD);
+		final freed: Null<Expr> = light == null || weights == null
+			? null : macro ${light.opt} > 0 && ${weights.pred}($thenArg) <= ${light.opt} && !${light.pred}($elseArg);
+		final pair: Null<Expr> = capped == null || freed == null ? capped : macro $capped || $freed;
 		final oneLine: Expr = branches == null || pair == null ? macro false : macro ${branches.opt} && $pair;
 		final headed: Expr = head == null ? macro false : macro ${head.opt} && ${head.pred}($i{argNames[0]}, $thenArg, $elseArg);
 		return macro anyparse.format.wrap.TernarySimpleShape.of($oneLine, $headed);

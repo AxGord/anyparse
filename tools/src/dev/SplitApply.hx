@@ -149,8 +149,7 @@ final class SplitApply {
 		final duty: String = parent.onEndTellParent;
 		final carrier: Null<String> = duty == '' ? null : carrierOf(parsed.tasks);
 		final lines: Array<SplitLineJson> = problems.length > 0
-			? []
-			: parsed.tasks.map(line -> inherit(line, parent.priority, line.id == carrier ? duty : null));
+			? [] : parsed.tasks.map(line -> inherit(line, parent.priority, line.id == carrier ? duty : null));
 		return {
 			lines: lines,
 			problems: problems,

@@ -887,8 +887,7 @@ private typedef InheritedSeams = {
 	private static function memberNamed(node: QueryNode, typeSpan: Span, method: String, functions: Array<String>): Null<QueryNode> {
 		final span: Null<Span> = node.span;
 		return functions.contains(node.kind) && node.name == method && span != null && span.from >= typeSpan.from && span.to <= typeSpan.to
-			? node
-			: node.children.findMap(c -> memberNamed(c, typeSpan, method, functions));
+			? node : node.children.findMap(c -> memberNamed(c, typeSpan, method, functions));
 	}
 
 	/**

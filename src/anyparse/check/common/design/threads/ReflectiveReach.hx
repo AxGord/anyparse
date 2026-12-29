@@ -368,8 +368,7 @@ typedef Capture = {
 		return index == null || decl == null
 			|| !(_shape.classDeclKinds ?? []).contains(decl.type.kind)
 			|| (fn != null && _graph.typeParamBoundsOf(fn, made) != null)
-			? null
-			: { reaches: index.subtypes.supertypeNamesClosure(made), by: 'a fresh $made' };
+			? null : { reaches: index.subtypes.supertypeNamesClosure(made), by: 'a fresh $made' };
 	}
 
 	/** The initializer of the `final` local the identifier `node`, in `file`, names; null for any other value. */

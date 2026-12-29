@@ -109,8 +109,7 @@ typedef CallCandidates = { final kind: OverloadKind; final candidates: Array<Cal
 		}
 		// several members of one name are overloads only when every one is; a static's take in no supertype's
 		return !onType || members.exists(m -> !m.isOverload || !m.isStatic || m.signatures.length != 1)
-			? null
-			: { kind: Proper, candidates: members.map(m -> { signature: m.signatures[0], member: m, host: host }) };
+			? null : { kind: Proper, candidates: members.map(m -> { signature: m.signatures[0], member: m, host: host }) };
 	}
 
 	/**

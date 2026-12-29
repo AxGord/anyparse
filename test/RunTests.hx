@@ -250,8 +250,7 @@ class RunTests {
 	private static function registerCases(runner: Runner): Void {
 		final filterEnv: Null<String> = Sys.getEnv('APQ_TEST');
 		final filters: Array<ShardToken> = filterEnv == null
-			? []
-			: [ for (f in filterEnv.split(',')) if (f.trim() != '') ShardFilter.parse(f.trim()) ];
+			? [] : [ for (f in filterEnv.split(',')) if (f.trim() != '') ShardFilter.parse(f.trim()) ];
 		if (filters.length == 0) {
 			TestRegistry.addAll(testCase -> runner.addCase(testCase));
 			return;

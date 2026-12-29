@@ -314,8 +314,7 @@ enum ExtractResult {
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		final kinds: Array<String> = plugin.refShape().localDeclKinds ?? [];
 		final decl: Null<QueryNode> = tree == null
-			? null
-			: TreePath.ancestorsAt(tree, declFrom).find(n -> kinds.contains(n.kind) && n.span?.from == declFrom);
+			? null : TreePath.ancestorsAt(tree, declFrom).find(n -> kinds.contains(n.kind) && n.span?.from == declFrom);
 		final span: Null<Span> = decl?.span;
 		if (span == null) return source;
 		final finding: Violation = {

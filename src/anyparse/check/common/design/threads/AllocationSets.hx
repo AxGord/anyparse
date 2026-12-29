@@ -72,8 +72,7 @@ private typedef FileImports = { final aliases: Array<String>; final named: Array
 	 */
 	public function dispatches(edge: CallEdge, classes: Null<String>): Bool {
 		return classes == null || (edge.dispatchType == null && edge.kind != New)
-			? true
-			: classes.split(SEPARATOR).exists(c -> resolves(c, edge));
+			? true : classes.split(SEPARATOR).exists(c -> resolves(c, edge));
 	}
 
 	/** The classes of `classes` the dispatched call `edge` runs its target on: the target's own running object. */

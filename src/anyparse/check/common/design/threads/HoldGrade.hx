@@ -201,8 +201,7 @@ typedef HoldJudges = {
 		if (long.length > 0) {
 			// long only where a `catch` runs: no call of the hold blocks long over the normal paths
 			final error: Null<String> = judges.normal.blockingCalls(a, held).length > 0
-				? null
-				: judges.errors.placeOf(judges.long.blockingTrail(a, long[0].edge, held)?.edges ?? []);
+				? null : judges.errors.placeOf(judges.long.blockingTrail(a, long[0].edge, held)?.edges ?? []);
 			final note: String = if (error != null)
 				ErrorPaths.note(error)
 			else if (mainOnly)

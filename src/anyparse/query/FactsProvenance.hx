@@ -863,8 +863,7 @@ using Lambda;
 		final dot: Int = target.lastIndexOf('.');
 		final owner: Null<TypeFact> = dot <= 0 ? null : _view._table.type(target.substr(0, dot));
 		final field: Null<FieldDeclFact> = owner == null || owner.kind != FactKinds.IMPL
-			? null
-			: owner.fields.find(f -> f.name == target.substr(dot + 1));
+			? null : owner.fields.find(f -> f.name == target.substr(dot + 1));
 		return field != null && field.meta.exists(m -> IMPLICITLY_CALLED_META.contains(m));
 	}
 

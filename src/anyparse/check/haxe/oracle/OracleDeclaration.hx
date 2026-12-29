@@ -75,8 +75,7 @@ import haxe.io.Path;
 		#if (sys || nodejs)
 		final content: Null<String> = try sys.io.File.getContent(hxml) catch (exception: Exception) null;
 		return content == null
-			? []
-			: [ for (path in OracleCache.hxmlRefs(content).classPaths) if (path != '' && !Path.isAbsolute(path)) path ];
+			? [] : [ for (path in OracleCache.hxmlRefs(content).classPaths) if (path != '' && !Path.isAbsolute(path)) path ];
 		#else
 		return [];
 		#end

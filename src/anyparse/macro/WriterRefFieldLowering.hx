@@ -579,8 +579,7 @@ final class WriterRefFieldLowering {
 		// comment in `} catch (e:T) // c` + newline `{` was captured and
 		// then silently dropped.
 		final afterTrailExpr: Null<Expr> = site.prevTrailFieldName == null
-			? null
-			: { expr: EField(macro value, site.prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX), pos: Context.currentPos() };
+			? null : { expr: EField(macro value, site.prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX), pos: Context.currentPos() };
 		// The own-line run between the head and a present body: the `<field>BeforeLeading` slot a
 		// `@:fmt(bareRefSepWhenPresent)` field grows (`TriviaPairSlots.isBareNonFirstRef`).
 		final beforeLeadingExpr: Null<Expr> = ctx.ctx.trivia
