@@ -215,15 +215,19 @@ final class WriterBodyPolicyLowering {
 		final writeCall: Expr = macro _bpBody;
 		final optFlag: Expr = resolveBodyOptFlag(bp, opts);
 		final hasKwSlots: Bool = opts.afterKwExpr != null && opts.kwLeadingExpr != null;
-		final kwSep: { kwPolicyInlineSep: Null<Expr>, sameSepNb: Expr } = buildBodyKwSep(opts, hasKwSlots);
 		final blockSplit: { tagged: Array<Expr>, untagged: Array<Expr> } = collectBlockCtorPatternsByLeftCurly(bp, opts.bodyTypePath);
 		final blockPatterns: Array<Expr> = blockSplit.tagged.concat(blockSplit.untagged);
+		final isBlockBody: Expr = isOneOfCtors(opts.bodyValueExpr, blockPatterns);
+		// Ahead of every layout: they read the after-keyword slot through `opts`, and a comment moved into the body leaves it.
+		final kwSlot: Null<Expr> = blockPatterns.length == 0 || opts.kwLeadingExpr == null ? null : opts.afterKwExpr;
+		if (kwSlot != null) opts.afterKwExpr = macro _bpAfterKw;
+		final kwSep: { kwPolicyInlineSep: Null<Expr>, sameSepNb: Expr } = buildBodyKwSep(opts, hasKwSlots);
 		final shared: WriterLowering.BodyWrapShared = {
 			writeCall: writeCall,
 			sameSepNb: kwSep.sameSepNb,
 			kwPolicyInlineSep: kwSep.kwPolicyInlineSep,
 			hasKwSlots: hasKwSlots,
-			isBlockBody: isOneOfCtors(opts.bodyValueExpr, blockPatterns)
+			isBlockBody: isBlockBody
 		};
 		final sameLayoutExpr: Expr = buildBodySameLayout(bp, opts, shared);
 		final nextLayoutExpr: Expr = buildBodyNextLayout(bp, opts, shared);
@@ -244,11 +248,16 @@ final class WriterBodyPolicyLowering {
 		final glueLayoutExpr: Expr = wrapBodyAfterTrail(opts, sameLayoutExpr, writeCall, shared.isBlockBody);
 		final finalWrapExpr: Expr = wrapBodyAllman(opts, wrapExpr, writeCall, glueLayoutExpr, optFlag);
 		final mbgWrapExpr: Expr = wrapBodyMetaBlockGlue(opts, finalWrapExpr, sameLayoutExpr);
+		final bound: Expr = kwSlot == null
+			? macro {
+				final _bpBody: anyparse.core.Doc = $bodyDoc;
+				$mbgWrapExpr;
+			}
+			: bindHuggedKwComment(kwSlot, opts.kwLeadingExpr ?? macro [], bodyDoc, isBlockBody, mbgWrapExpr);
 		return macro {
 			final _cols: Int = opt.indentChar == anyparse.format.IndentChar.Space ? opt.indentSize : opt.tabWidth;
 			final _bpVal = $bodyValue;
-			final _bpBody: anyparse.core.Doc = $bodyDoc;
-			$mbgWrapExpr;
+			$bound;
 		};
 	}
 
@@ -884,7 +893,8 @@ final class WriterBodyPolicyLowering {
 	 * The head→body gap with its captured comments — the one cuddled to the head (`afterTrail`, verbatim) and the
 	 * own-line run (`beforeLeading`). With both empty it is `core`, the field's own layout; a comment forces the body
 	 * onto a line of its own, one indent step in unless it opens with `{` (`isBlockBody`), which keeps the head's column.
-	 * Needs a `_cols` binding in scope.
+	 * Under `opt.leftCurlyBeforeHeadComment` a line comment cuddled to the head of a block body goes into `core` after the
+	 * brace instead, where `HeadCommentIntoBody` finds a place for it. Needs a `_cols` binding in scope.
 	 */
 	private static function headGapCommentsWrap(
 		afterTrail: Expr, beforeLeading: Expr, isBlockBody: Expr, core: Expr, writeCall: Expr
@@ -892,9 +902,14 @@ final class WriterBodyPolicyLowering {
 		return macro {
 			final _at556: Null<String> = $afterTrail;
 			final _bl556: Array<String> = $beforeLeading;
-			if (_at556 == null && _bl556.length == 0)
-				$core;
-			else {
+			final _core556: Null<anyparse.core.Doc> = _bl556.length == 0
+				&& (_at556 == null || opt.leftCurlyBeforeHeadComment && $isBlockBody)
+				? $core : null;
+			final _glued556: Null<anyparse.core.Doc> = _core556 == null || _at556 == null
+				? _core556 : anyparse.format.HeadCommentIntoBody.insert(trailingCommentDocVerbatim(_at556, opt), _core556);
+			if (_glued556 != null) {
+				_glued556;
+			} else {
 				final _outer556: Array<anyparse.core.Doc> = [];
 				if (_at556 != null) _outer556.push(trailingCommentDocVerbatim(_at556, opt));
 				final _inner556: Array<anyparse.core.Doc> = [_dhl()];
@@ -1288,6 +1303,24 @@ final class WriterBodyPolicyLowering {
 		return wrapperCtor == null
 			? macro anyparse.format.LoopBodyShape.isIfWithElse($value, $v{ifCtor}, $v{elseField})
 			: macro anyparse.format.LoopBodyShape.isIfWithElse($value, $v{ifCtor}, $v{elseField}, $v{wrapperCtor});
+	}
+
+	/**
+	 * `layout` with `_bpBody` and `_bpAfterKw` bound for it at a kw-trivia site whose body can be a block: the line comment
+	 * the after-keyword slot `kwSlot` holds is written inside the body where `HeadCommentIntoBody` finds a place for it, and
+	 * `_bpAfterKw` then no longer holds it, so every layout writes the body as if the source had put the comment there.
+	 */
+	private static function bindHuggedKwComment(kwSlot: Expr, kwLeading: Expr, writtenBody: Expr, isBlockBody: Expr, layout: Expr): Expr {
+		return macro {
+			final _bpWritten: anyparse.core.Doc = $writtenBody;
+			final _bpKwSlot: Null<String> = $kwSlot;
+			final _bpHugged: Null<anyparse.core.Doc> = opt.leftCurlyBeforeHeadComment
+				&& opt.leftCurly != anyparse.format.BracePlacement.Next && $kwLeading.length == 0 && $isBlockBody && _bpKwSlot != null
+				? anyparse.format.HeadCommentIntoBody.insert(trailingCommentDocVerbatim(_bpKwSlot, opt), _bpWritten) : null;
+			final _bpBody: anyparse.core.Doc = _bpHugged ?? _bpWritten;
+			final _bpAfterKw: Null<String> = _bpHugged == null ? _bpKwSlot : null;
+			$layout;
+		};
 	}
 
 }

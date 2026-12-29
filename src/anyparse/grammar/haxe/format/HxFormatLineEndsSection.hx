@@ -23,6 +23,9 @@ package anyparse.grammar.haxe.format;
 	var leftCurly: HxFormatLeftCurlyPolicy;
 
 	@:optional
+	var leftCurlyBeforeHeadComment: Bool;
+
+	@:optional
 	var rightCurly: HxFormatRightCurlyPolicy;
 
 	@:optional

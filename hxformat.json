@@ -219,6 +219,7 @@
 	},
 	"lineEnds": {
 		"emptyCurly": "noBreak",
+		"leftCurlyBeforeHeadComment": true,
 		"metadataType": "fit",
 		"metadataInlineMaxWeight": 5
 	},

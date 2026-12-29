@@ -146,7 +146,9 @@
 		"varinit/hxformat.json": "{}\n",
 		"varinit/v1.hx": "class A {\n\tfunction f() {\n\t\tvar x = /* c */ 1;\n\t}\n}\n",
 		"varinit/v2.hx": "class A {\n\tvar f = /* c */ 1;\n\n\tfunction f() {\n\t\tvar y:Int = /* c */ 1;\n\t\tvar a = 1, b = /* d */ 2;\n\t\tvar z = // z\n\t\t\tsomeFunctionCall(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccccccccc, dddddddddddddddddddddddddddddd, eeeeeeeeeeeeeeeeeeee);\n\t\tvar p = // p\n\t\t\t{xxx: 1, yyyyyyyyyyyyyyyyyyyyyyyyyyyy: 2, zzzzzzzzzzzzzzzzzzzzzzzzzz: 3, wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: 4};\n\t\tvar q = // q\n\t\t\t[aaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccc, ddddddddddddddddddddddddddd];\n\t\tvar o = /* o */ {xxx: 1, yyyyyyyyyyyyyyyyyyyyyyyyyyyy: 2, zzzzzzzzzzzzzzzzzzzzzzzzzz: 3, wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: 4};\n\t}\n}\n",
-		"delete/t1.hx": "class T {\n\tpublic static inline final X = 1;\n\t// keep X in sync with Y\n\n\tpublic static inline final UNUSED = 2;\n\n\tpublic static inline final Y = 3;\n}\n"
+		"delete/t1.hx": "class T {\n\tpublic static inline final X = 1;\n\t// keep X in sync with Y\n\n\tpublic static inline final UNUSED = 2;\n\n\tpublic static inline final Y = 3;\n}\n",
+		"headc/hxformat.json": "{\"lineEnds\": {\"leftCurlyBeforeHeadComment\": true}}\n",
+		"headc/mixfn.hx": "class C {\n\tfunction f() {\nfunction g():Int /* a */ // b\n{\none();\ntwo();\n}\n\t}\n}\n"
 	},
 	"invocations": [
 		{
@@ -2786,6 +2788,26 @@
 				"out": "b009d5980f922949",
 				"err": "3b8a55ff0e9c787e",
 				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "headc/mixfn.hx",
+			"fixpoint": "headc/mixfn.hx",
+			"argv": [
+				"apq",
+				"fmt",
+				"--lang-default",
+				"haxe",
+				"headc/mixfn.hx"
+			],
+			"note": "a block comment and a line comment between a signature and its brace stay together above the brace under lineEnds.leftCurlyBeforeHeadComment",
+			"expect": {
+				"exit": 0,
+				"out": "c3c2cfcd9ef12f83",
+				"err": "e3b0c44298fc1c14",
+				"files": "e3b0c44298fc1c14",
+				"onePass": true,
+				"commentsKept": true
 			}
 		}
 	]

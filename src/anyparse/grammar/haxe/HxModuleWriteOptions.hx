@@ -149,6 +149,14 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	public var expressionIfWithBlocks: Bool = false;
 	public var expressionIfWithBrackets: Bool = false;
 	public var leftCurly: BracePlacement = BracePlacement.Same;
+
+	/**
+	 * Whether the line comment that closes a construct's head (`if (a) // c`, then `{` on the next line) is written after the
+	 * brace that opens the body, `if (a) { // c` (`HeadCommentIntoBody`). Default `false` (the brace stays below the comment);
+	 * a brace a `leftCurly` placement puts on its own line stays there. Fed by `lineEnds.leftCurlyBeforeHeadComment`.
+	 */
+	public var leftCurlyBeforeHeadComment: Bool = false;
+
 	public var emptyCurly: EmptyCurly = EmptyCurly.Same;
 	public var objectLiteralLeftCurly: BracePlacement = BracePlacement.Same;
 	public var anonTypeLeftCurly: BracePlacement = BracePlacement.Same;

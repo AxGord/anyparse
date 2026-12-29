@@ -434,6 +434,7 @@ import anyparse.grammar.haxe.format.HxFormatWhitespacePolicy;
 			// override.
 			opt.blockLeftCurly = placement;
 		}
+		if (section.leftCurlyBeforeHeadComment != null) opt.leftCurlyBeforeHeadComment = section.leftCurlyBeforeHeadComment;
 		applyLineEndsCurlySubKeys(section, opt);
 		applyLineEndsCascades(section, opt);
 		// `lineEnds.metadata*` → `opt.metadata*LineEnd`; the policy values are on `MetadataLineEndPolicy`.

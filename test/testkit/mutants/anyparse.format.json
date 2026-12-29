@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.format. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"member": "endsInComment",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "0bde640a296def293212302b01b6cfdb",
+			"reason": "equivalent: the loop then stops on item 0 of an all-blank list, and a blank item (Empty or containers of it) ends in no comment, the same false as an exhausted list"
+		}
+	]
+}

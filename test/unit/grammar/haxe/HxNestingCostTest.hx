@@ -61,6 +61,9 @@ class HxNestingCostTest extends Test {
 		+ '{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}, {"conditions": ['
 		+ '{"cond": "exceedsMaxLineLength", "value": 1}], "type": "packedOrOnePerLine"}]}}}';
 
+	/** The head comment of a `catch` moves into its body, and a body whose brace has a comment of its own refuses it. */
+	private static final HEAD_COMMENT_CFG: String = '{"lineEnds": {"leftCurlyBeforeHeadComment": true}}';
+
 	private static final COMPREHENSION: Shape = { name: 'comprehension', gen: n -> nest(n, '[for (i in a) ', ']', '0'), cfg: null };
 
 	/** At most three atoms per level (a ternary's condition, branch and alternative), in each of two parsers. */
@@ -110,13 +113,23 @@ class HxNestingCostTest extends Test {
 		}]
 	};
 
-	/** A constant number of reads of a `for` body or a call's arguments per level. */
+	/** A constant number of reads of a `for` body or a call's arguments per level; the catch nests hold one call, at the bottom. */
 	private static final BODY_WRITES: Meter = {
 		cost: bodyReads,
 		budget: n -> 3 * n + 8,
 		shapes: [
 			COMPREHENSION,
-			{ name: 'method-call-nest', gen: n -> nest(n, 'a.m(', ')', '1'), cfg: null }
+			{ name: 'method-call-nest', gen: n -> nest(n, 'a.m(', ')', '1'), cfg: null },
+			{
+				name: 'refused-value-catch',
+				gen: n -> nest(n, 'try a catch (e:Any) // c\n{ // d\nfinal v = ', ';\n}', 'f(1)'),
+				cfg: HEAD_COMMENT_CFG
+			},
+			{
+				name: 'refused-bare-catch',
+				gen: n -> '{\n${nest(n, 'try a catch (e:Any) // c\n{ // d\n', '\n};', 'f(1);')}\n}',
+				cfg: HEAD_COMMENT_CFG
+			}
 		]
 	};
 
@@ -145,6 +158,8 @@ class HxNestingCostTest extends Test {
 	@:killer('M-FOR-BODY-PROBE-EAGER')
 	@:killer('M-CHAIN-WALK-EAGER')
 	@:killer('M-ITEM-WEIGHT-ALWAYS-WEIGHED')
+	@:killer('M-HEADC-BREAK-BODY-RESPLICE')
+	@:killer('M-HEADC-BARE-BODY-RESPLICE')
 	public function testEachBodyIsWrittenOnce(): Void {
 		check(BODY_WRITES);
 	}

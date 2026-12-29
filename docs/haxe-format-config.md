@@ -745,6 +745,19 @@ bracket branch answers the fit question like any other value (only a CURLY previ
 the soft pre-`else` seam, for the `} else` glue it owns), so `if (a) [] else [2]` stays on one line
 when it fits whichever way it was typed (`unit.grammar.haxe.HxValueIfBracketElseBreakSliceTest`).
 
+## `lineEnds.leftCurlyBeforeHeadComment`
+
+anyparse-only, a Bool, `false` by default. A line comment that closes a construct's head is written after the `{` that
+opens the body instead of above it. The answer is taken from the body's finished Doc, so every brace policy and the
+single-statement brace verdict have decided before it: `HeadCommentIntoBody` refuses a brace on its own line, a dropped
+one and one with a comment behind it. Three seams feed it: `WriterBodyPolicyLowering.headGapCommentsWrap` (a head closed
+by a paren), `bindHuggedKwComment` (`else`, `do`, `try`) and `WriterLoweringSupport.joinHeadComment` (a function
+signature, a `switch`). User reference: [guide/formatting.md](guide/formatting.md).
+
+```json
+{"lineEnds": {"leftCurlyBeforeHeadComment": true}}
+```
+
 ## `emptyLines.<kind>.beginTypeIfDocComments` / `endTypeIfDocComments`
 
 In `enumEmptyLines`, `typedefEmptyLines` and `enumAbstractEmptyLines` (the fork's branch

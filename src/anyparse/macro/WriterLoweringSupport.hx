@@ -575,5 +575,19 @@ final class WriterLoweringSupport {
 		return child.fmtHasFlag('yieldsToRest') ? macro anyparse.core.D.yieldsToRest($e) : e;
 	}
 
+	/**
+	 * Folds `parts` from `start` into one Doc: the head up to `bodyStart` and the body after it, the line comment that closes
+	 * the head written after the brace that opens the body under `opt.leftCurlyBeforeHeadComment` (`HeadCommentIntoBody.join`).
+	 */
+	private static function joinHeadComment(parts: Array<Expr>, start: Int, bodyStart: Int): Void {
+		final body: Expr = dcCall(parts.splice(bodyStart, parts.length - bodyStart));
+		final head: Expr = dcCall(parts.splice(start, parts.length - start));
+		parts.push(macro {
+			final _headDoc: anyparse.core.Doc = $head;
+			final _bodyDoc: anyparse.core.Doc = $body;
+			opt.leftCurlyBeforeHeadComment ? anyparse.format.HeadCommentIntoBody.join(_headDoc, _bodyDoc) : _dc([_headDoc, _bodyDoc]);
+		});
+	}
+
 }
 #end

@@ -11,6 +11,22 @@
 			"note": "no branch ctor reads as a CURLY block, so the shape-aware separator sends every value-`if` branch to the hardline arm and the `} else` join stops firing"
 		},
 		{
+			"name": "M-HEADC-BARE-BODY-RESPLICE",
+			"type": "anyparse.macro.WriterRefFieldLowering",
+			"method": "bareBodyBreakWrap",
+			"find": "final writeCall: Expr = macro _bodyDoc;",
+			"replace": "final writeCall: Expr = writtenBody;",
+			"note": "the body of a bare try statement catch is written once for the layout that refuses its head comment and again for the one that keeps it, so nested catches write the innermost body 2^depth times"
+		},
+		{
+			"name": "M-HEADC-BREAK-BODY-RESPLICE",
+			"type": "anyparse.macro.WriterRefFieldLowering",
+			"method": "bodyBreakWrap",
+			"find": "final writeCall: Expr = macro _bodyDoc;",
+			"replace": "final writeCall: Expr = writtenBody;",
+			"note": "the body behind a sameLine break policy (a value catch) is written once for the layout that refuses its head comment and again for the one that keeps it, so nested catches write the innermost body 2^depth times"
+		},
+		{
 			"name": "M-META-EXPR-GAP-COMMENT-DROPPED",
 			"type": "anyparse.macro.WriterRefFieldLowering",
 			"method": "emitBareRefNonFirstBody",
@@ -4859,6 +4875,78 @@
 			"find": " && !${light.pred}($elseArg)",
 			"replace": "",
 			"note": "a nested ternary else branch joins beside a light then branch"
+		},
+		{
+			"name": "M-HEADC-GAP-OFF",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "headGapCommentsWrap",
+			"find": "opt.leftCurlyBeforeHeadComment && $isBlockBody",
+			"replace": "false && $isBlockBody",
+			"note": "a comment cuddled to the closing paren of a head (if, for, while, catch) never goes into the body, so the brace stays below it"
+		},
+		{
+			"name": "M-HEADC-GAP-KEY-IGNORED",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "headGapCommentsWrap",
+			"find": "opt.leftCurlyBeforeHeadComment && $isBlockBody",
+			"replace": "$isBlockBody",
+			"note": "the brace moves before the comment of an if, for, while or catch head without the key"
+		},
+		{
+			"name": "M-HEADC-GAP-ANY-BODY",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "headGapCommentsWrap",
+			"find": "opt.leftCurlyBeforeHeadComment && $isBlockBody",
+			"replace": "opt.leftCurlyBeforeHeadComment",
+			"note": "an object literal body takes the head comment after its brace as a block does"
+		},
+		{
+			"name": "M-HEADC-KW-OFF",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "bindHuggedKwComment",
+			"find": "final _bpHugged: Null<anyparse.core.Doc> = opt.leftCurlyBeforeHeadComment",
+			"replace": "final _bpHugged: Null<anyparse.core.Doc> = false",
+			"note": "a comment after a keyword head (else, do, try) never goes into the body, so the brace stays below it"
+		},
+		{
+			"name": "M-HEADC-KW-KEY-IGNORED",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "bindHuggedKwComment",
+			"find": "final _bpHugged: Null<anyparse.core.Doc> = opt.leftCurlyBeforeHeadComment",
+			"replace": "final _bpHugged: Null<anyparse.core.Doc> = true",
+			"note": "the brace moves before the comment of an else, do or try without the key"
+		},
+		{
+			"name": "M-HEADC-KW-ALLMAN",
+			"type": "anyparse.macro.WriterBodyPolicyLowering",
+			"method": "bindHuggedKwComment",
+			"find": "opt.leftCurly != anyparse.format.BracePlacement.Next && ",
+			"replace": "",
+			"note": "a keyword head comment goes into a body whose brace the config puts on its own line"
+		},
+		{
+			"name": "M-HEADC-JOIN-KEY-IGNORED",
+			"type": "anyparse.macro.WriterLoweringSupport",
+			"method": "joinHeadComment",
+			"find": "opt.leftCurlyBeforeHeadComment ?",
+			"replace": "true ?",
+			"note": "the brace moves before the comment of a function or switch head without the key"
+		},
+		{
+			"name": "M-HEADC-FN-SEAM-OFF",
+			"type": "anyparse.macro.WriterRefFieldLowering",
+			"method": "emitLeftCurlyBody",
+			"find": "if (hasBeforeLeadingSlot) joinHeadComment(parts, 0, bodyStart);",
+			"replace": "",
+			"note": "the comment of a function signature is never joined with its body, so the brace stays below it"
+		},
+		{
+			"name": "M-HEADC-SWITCH-SEAM-OFF",
+			"type": "anyparse.macro.WriterTriviaStarDispatch",
+			"method": "emitTriviaCloseStar",
+			"find": "if (bodyStart > headStart && starNode.fmtHasFlag('leftCurly')) joinHeadComment(parts, headStart, bodyStart);",
+			"replace": "",
+			"note": "the comment of a switch head is never joined with its case list, so the brace stays below it"
 		}
 	]
 }

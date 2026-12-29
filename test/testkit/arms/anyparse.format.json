@@ -12,6 +12,14 @@
 			"note": "expression-position FitLine goes back to placing a body by its FIRST line: a body that cannot render flat takes the plain glue, whose width gate measures only that line, so it glues to the head line again"
 		},
 		{
+			"name": "M-HEADC-MIXED-RUN-SPLIT",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "endsInComment",
+			"find": "DelimiterLeaf.isComment(tag)",
+			"replace": "tag == LineComment",
+			"note": "a line comment after a block comment moves into the body and leaves the block comment behind"
+		},
+		{
 			"name": "M-STRICT-HEAD-DELIM-OFF",
 			"type": "anyparse.format.BodyFit",
 			"method": "strictFitLineLayout",
@@ -939,6 +947,85 @@
 			"find": "cols + DocMeasure.flatTokenWidth(d) > opt.lineWidth",
 			"replace": "false",
 			"note": "the width past an `OptHardline` is not counted, so a member whose Doc overflows only after one reads as a one-liner"
+		},
+		{
+			"name": "M-HEADC-EMPTY-BODY-KEPT",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scanText",
+			"find": "Placed(Concat([DelimiterLeaf.leaf(s.charAt(0)), comment, D.hardline(), close]));",
+			"replace": "Refused;",
+			"note": "an empty body never opens for the head comment"
+		},
+		{
+			"name": "M-HEADC-ALLMAN-BRACE",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scan",
+			"find": "Placed(Concat([comment, d])) : Refused;",
+			"replace": "Placed(Concat([comment, d])) : Scanning(opened);",
+			"note": "a brace on a line of its own counts as one on the head line, so the comment moves below the head"
+		},
+		{
+			"name": "M-HEADC-RUN-SPLIT",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "endsInComment",
+			"force": "false",
+			"note": "the last comment of a run after a head moves into the body and leaves the others behind"
+		},
+		{
+			"name": "M-HEADC-ANY-COMMENT",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "insert",
+			"find": "case Text(_, _, LineComment):",
+			"replace": "case Text(_, _, _):",
+			"note": "a block comment moves into the body as a line comment does"
+		},
+		{
+			"name": "M-HEADC-SLOT-TAKEN",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scanText",
+			"find": "if (opened) return Refused;",
+			"replace": "if (opened) return Placed(Concat([comment, Text(s, null, tag)]));",
+			"note": "a body whose brace already has a comment takes the head comment in front of it on the same line"
+		},
+		{
+			"name": "M-HEADC-SOFT-BREAK",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scan",
+			"find": "opened && D.isHardline(flat) ?",
+			"replace": "opened ?",
+			"note": "a brace followed by a break that may stay flat takes the comment, which then swallows the rest of the line"
+		},
+		{
+			"name": "M-HEADC-LINE-BEFORE-BRACE",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scan",
+			"find": "opened && D.isHardline(flat) ?",
+			"replace": "D.isHardline(flat) ?",
+			"note": "the first line break takes the comment even when no brace has opened"
+		},
+		{
+			"name": "M-HEADC-SECOND-BRACE",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scanText",
+			"find": "if (opened) return Refused;",
+			"replace": "",
+			"note": "a leaf after the opening brace is read as if the brace were still ahead, so a nested empty body takes the comment"
+		},
+		{
+			"name": "M-HEADC-ANY-OPENER",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "scanText",
+			"find": "if (s.fastCodeAt(0) != '{'.code) return Refused;",
+			"replace": "",
+			"note": "a square bracket opens a body as a brace does"
+		},
+		{
+			"name": "M-HEADC-INNER-COMMENT",
+			"type": "anyparse.format.HeadCommentIntoBody",
+			"method": "tailOfItems",
+			"find": "return Other;",
+			"replace": "",
+			"note": "a comment with code of the head after it counts as the one that closes the head"
 		}
 	]
 }

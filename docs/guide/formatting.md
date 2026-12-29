@@ -717,6 +717,45 @@ last operand that is a parenthesised expression, a block operand whose head does
 chain inside an explicit paren. A condition whose paren opens on its own line (`conditionWrapping`) keeps that paren;
 the lift applies inside it. `false` (the default) is off.
 
+## The brace before a head's closing comment: `lineEnds.leftCurlyBeforeHeadComment`
+
+`true` / `false` (the default), not part of haxe-formatter's schema. A line comment between a construct's head and its
+`{` pushes the brace onto the next line, whatever `leftCurly` says. With `true` the brace goes back to the head's line
+and the comment follows it:
+
+```json
+{ "lineEnds": { "leftCurlyBeforeHeadComment": true } }
+```
+
+```haxe
+if (hasName(source)) // Dynamic TextField
+{
+	convert(source);
+	register(source);
+}
+```
+
+becomes
+
+```haxe
+if (hasName(source)) { // Dynamic TextField
+	convert(source);
+	register(source);
+}
+```
+
+It covers `if`, `else`, `for`, `while`, `do`, `try`, `catch` (as statements and as values), `switch (…)` and the
+signature of a named function or constructor. An empty body opens onto two lines, the comment on the first. The layout
+stays as it is without the key when
+
+- the brace is on a line of its own by config (`leftCurly: both`), or the body loses its braces (`singleStatementBraces`);
+- the brace already has a comment behind it;
+- the comment is a block comment, or one of several between the head and the brace;
+- a value `if` / `else` under `sameLine.expressionIfWithBlocks: true` (`final v = if (a) // c`, `return if (a) // c`, a
+  call argument).
+
+An anonymous function, an arrow function and a `switch` without parens are not covered.
+
 ## Metadata placed by width: `lineEnds.metadata*: fit`
 
 `fit` is a value of `lineEnds.metadataType`, `metadataFunction`, `metadataVar` and `metadataOther`, not part of

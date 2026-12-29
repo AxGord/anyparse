@@ -192,6 +192,7 @@ final class WriterTriviaStarDispatch {
 		// comment was captured and then dropped. Emitting it guarded turns
 		// the following `leftCurlySeparator` default (`_dossh`, drops after
 		// a hardline) into the Allman `{` placement the comment forces.
+		final headStart: Int = parts.length;
 		if (c.prevTrailFieldName != null) {
 			final afterTrailSlot: String = c.prevTrailFieldName + TriviaTypeSynth.AFTER_TRAIL_SUFFIX;
 			final afterTrailAccess: Expr = macro value.$afterTrailSlot;
@@ -200,6 +201,7 @@ final class WriterTriviaStarDispatch {
 				_atSeam != null ? trailingCommentDocGuarded(_atSeam, opt) : _de();
 			});
 		}
+		final bodyStart: Int = parts.length;
 		if (!leftCurlyOwnedBySep && (!isFirstField || hasKnobLeftCurly) && tc.isSpacedLead(openText))
 			parts.push(leftCurlySeparator(starNode, isFirstField && hasKnobLeftCurly));
 		// ω-trivia-sep: sep-Star with @:trivia routes to a
@@ -254,6 +256,7 @@ final class WriterTriviaStarDispatch {
 			return;
 		}
 		emitTriviaBlockStarDispatch(tc, c, parts);
+		if (bodyStart > headStart && starNode.fmtHasFlag('leftCurly')) joinHeadComment(parts, headStart, bodyStart);
 	}
 
 	/**

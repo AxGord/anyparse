@@ -1275,9 +1275,10 @@ final class WriterRefFieldLowering {
 	 * haxe-formatter contract).
 	 */
 	private static function bodyBreakWrap(
-		ctx: RefFieldCtx, flagName: String, writeCall: Expr, bodyAccess: Expr, bodyTypePath: String, shapeAware: Bool,
+		ctx: RefFieldCtx, flagName: String, writtenBody: Expr, bodyAccess: Expr, bodyTypePath: String, shapeAware: Bool,
 		headGap: Null<HeadGapSlots>, constructFitKnob: Null<String>
 	): Expr {
+		final writeCall: Expr = macro _bodyDoc;
 		final optFlag: Expr = optFieldAccess(flagName);
 		final sameLayoutExpr: Expr = macro _dc([_dt(' '), $writeCall]);
 		final nextLayoutExpr: Expr = macro _dn(_cols, _dc([_dhl(), $writeCall]));
@@ -1330,14 +1331,7 @@ final class WriterRefFieldLowering {
 				.concat([{ values: [macro _], expr: flagSwitch, guard: null }]);
 			{ expr: ESwitch(bodyAccess, shapeCases, null), pos: Context.currentPos() };
 		};
-		// `_dn(_cols, …)` in the Next branch needs a per-call `_cols` binding —
-		// mirrors `bodyPolicyWrap`'s tail block (line 1721) and the Star
-		// `_dn(_cols, _dc(_docs))` site at line 2337.
-		final gapped: Expr = withHeadGap(headGap, blockPatterns.concat(listPatterns), bodyAccess, wrapExpr, writeCall);
-		return macro {
-			final _cols: Int = opt.indentChar == anyparse.format.IndentChar.Space ? opt.indentSize : opt.tabWidth;
-			$gapped;
-		};
+		return bindBodyDoc(writtenBody, withHeadGap(headGap, blockPatterns.concat(listPatterns), bodyAccess, wrapExpr, writeCall));
 	}
 
 	/**
@@ -1371,9 +1365,10 @@ final class WriterRefFieldLowering {
 	 * future grammar that adds the flag without a block alternative.
 	 */
 	private static function bareBodyBreakWrap(
-		ctx: RefFieldCtx, writeCall: Expr, bodyAccess: Expr, bodyTypePath: String, policyField: Null<String>, constructFitBody: Bool,
+		ctx: RefFieldCtx, writtenBody: Expr, bodyAccess: Expr, bodyTypePath: String, policyField: Null<String>, constructFitBody: Bool,
 		headGap: Null<HeadGapSlots>
 	): Expr {
+		final writeCall: Expr = macro _bodyDoc;
 		final sameLayoutExpr: Expr = macro _dc([_dt(' '), $writeCall]);
 		final breakLayoutExpr: Expr = macro _dn(_cols, _dc([_dhl(), $writeCall]));
 		// omega-try-brace-symmetry: the hardline was unconditional, which is haxe-formatter's
@@ -1406,11 +1401,7 @@ final class WriterRefFieldLowering {
 			];
 			{ expr: ESwitch(bodyAccess, shapeCases, null), pos: Context.currentPos() };
 		};
-		final gapped: Expr = withHeadGap(headGap, blockPatterns, bodyAccess, wrapExpr, writeCall);
-		return macro {
-			final _cols: Int = opt.indentChar == anyparse.format.IndentChar.Space ? opt.indentSize : opt.tabWidth;
-			$gapped;
-		};
+		return bindBodyDoc(writtenBody, withHeadGap(headGap, blockPatterns, bodyAccess, wrapExpr, writeCall));
 	}
 
 	/**
@@ -1620,6 +1611,7 @@ final class WriterRefFieldLowering {
 				_gapCm.length == 0 ? _de() : _dc([ for (_c in _gapCm) trailingCommentDocGuarded(_c, opt) ]);
 			});
 		}
+		final bodyStart: Int = parts.length;
 		// ω-untyped-keep / ω-fnbody-keep: `@:fmt(bodyPolicyForCtor('<ctor>',
 		// '<flagName>'))` (repeatable) runtime-replaces the per-ctor
 		// `sep + writeCall` pair with a `bodyPolicyWrap` for each matched
@@ -1651,6 +1643,7 @@ final class WriterRefFieldLowering {
 			parts.push(sepExpr);
 			parts.push(writeCall);
 		}
+		if (hasBeforeLeadingSlot) joinHeadComment(parts, 0, bodyStart);
 	}
 
 	/**
@@ -2092,6 +2085,18 @@ final class WriterRefFieldLowering {
 			WriterBodyPolicyLowering.statementIfBodyTail(fieldAccess, args), args[0], args[2], null
 		);
 		return macro ($probe ? _setStatementFrame(_clearExprPosition($e, opt), opt) : $e);
+	}
+
+	/**
+	 * `layout` with the locals it reads: `_cols`, one indent step, and `_bodyDoc`, the body written once. A layout that spliced
+	 * the write itself into several arms would write a nested body once per arm at every level.
+	 */
+	private static function bindBodyDoc(writtenBody: Expr, layout: Expr): Expr {
+		return macro {
+			final _cols: Int = opt.indentChar == anyparse.format.IndentChar.Space ? opt.indentSize : opt.tabWidth;
+			final _bodyDoc: anyparse.core.Doc = $writtenBody;
+			$layout;
+		};
 	}
 
 }
