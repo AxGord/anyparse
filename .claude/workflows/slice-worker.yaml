@@ -6,7 +6,7 @@ description: >-
   dev slice-gate] → fix ×3 → report. The engine runs every heavy command; the
   agent writes code and transitions.
 initial: orient
-max_transitions: 60
+max_transitions: 120
 
 states:
   orient:
