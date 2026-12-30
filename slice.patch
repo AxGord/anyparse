@@ -1,0 +1,2736 @@
+From fe64943b6a577e107db9e1d5d6662f1cfab88af2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 14:39:03 +0000
+Subject: [PATCH] tsv grammar: a table of rows and cells read, addressed and
+ written byte for byte
+
+The user, 2026-12-27, asked for TSV as a grammar with its own parser and the query CLI on it. `anyparse.grammar.tsv`
+declares it: a document is rows, a row its first cell, the further cells each with the leading tab, and a line end
+(CRLF, LF, a lone CR or the end of the document). Fast and span parsers and the writer are generated; the writer refuses
+a cell that holds a tab or a line break, since plain TSV has no escape for one. A byte order mark that opens the document
+or a cell is the one thing not written back: every text grammar skips it.
+
+`TsvQueryPlugin` (`--lang tsv`, `.tsv`, merge by records) projects Document > Table > Row > Column > Cell. A row is a
+record keyed by column index, so `DataPath` and `RecordTree` work on it unchanged: `apq get f.tsv 3.1` is column 1 of
+row 3, `apq get --where 1=x` names the rows holding x there, `merge-file` matches rows by their first cell and `changed`
+names a change by row and column. An edit rewrites the text of one cell; one that would add or remove a row or a column
+is refused, because the element ops take the blanks around an element with it and a blank is data here. The exception is
+a last row of one cell that no line end follows: it is no row once its cell is emptied, so an op that empties the cell
+removes it. `remove-element` on a column past the first empties its cell and keeps the tab.
+
+A format that declares no whitespace has every blank matched by a rule, so its generated writer now renders the whole
+Doc as content (`WriterCodegen.ruleCall`, `D.verbatim`). Without it the renderer dropped the blanks that end a line, and
+a row lost its trailing empty cells.
+
+The JSON, Mermaid and shell plugins each spelled the same empty answers to the code questions of `GrammarPlugin`. They and
+the TSV plugin extend `CodelessGrammarPlugin`, which answers them once and holds the pattern metavariable walk JSON and
+Mermaid had copied. `VerbatimLayout` holds the write options the Markdown and shell formats had copied, and
+`QueryNode.requireSpan` the span check the JSON and Mermaid projections had.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFgnwW8LF7VXeVATbDf
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ README.md                                     |   2 +-
+ docs/cli-query-tool.md                        |   4 +-
+ docs/formats.md                               |   8 +-
+ docs/guide/commands.md                        |   2 +-
+ docs/guide/grammar.md                         |   9 +-
+ docs/guide/query.md                           |   2 +-
+ src/anyparse/core/Doc.hx                      |  14 +-
+ src/anyparse/format/VerbatimLayout.hx         |  33 ++++
+ src/anyparse/grammar/json/JsonLayoutWriter.hx |  24 ++-
+ src/anyparse/grammar/json/JsonProjection.hx   |   9 +-
+ src/anyparse/grammar/json/JsonQueryPlugin.hx  | 125 +-------------
+ .../grammar/markdown/MarkdownFormat.hx        |  26 +--
+ .../grammar/mermaid/MermaidProjection.hx      |  10 +-
+ .../grammar/mermaid/MermaidQueryPlugin.hx     | 141 +---------------
+ .../grammar/shell/ShellQueryPlugin.hx         | 119 +------------
+ src/anyparse/grammar/shell/ShellWordFormat.hx |  26 +--
+ src/anyparse/grammar/tsv/TsvCell.hx           |   9 +
+ src/anyparse/grammar/tsv/TsvCellText.hx       |   5 +
+ src/anyparse/grammar/tsv/TsvDocument.hx       |   7 +
+ src/anyparse/grammar/tsv/TsvFormat.hx         |  34 ++++
+ src/anyparse/grammar/tsv/TsvLineEnd.hx        |   4 +
+ src/anyparse/grammar/tsv/TsvNextCell.hx       |   9 +
+ src/anyparse/grammar/tsv/TsvParser.hx         |   5 +
+ src/anyparse/grammar/tsv/TsvProjection.hx     |  54 ++++++
+ src/anyparse/grammar/tsv/TsvQueryPlugin.hx    |  91 ++++++++++
+ src/anyparse/grammar/tsv/TsvQueryWalker.hx    |   5 +
+ src/anyparse/grammar/tsv/TsvRow.hx            |  13 ++
+ src/anyparse/grammar/tsv/TsvSpanParser.hx     |   5 +
+ src/anyparse/grammar/tsv/TsvText.hx           |  29 ++++
+ src/anyparse/grammar/tsv/TsvWriter.hx         |   7 +
+ src/anyparse/macro/WriterCodegen.hx           |  13 +-
+ src/anyparse/query/CodelessGrammarPlugin.hx   | 158 ++++++++++++++++++
+ src/anyparse/query/PackageDocumentCarry.hx    |   4 +-
+ src/anyparse/query/QueryNode.hx               |   8 +
+ src/anyparse/query/TypePathRegistries.hx      |   2 +-
+ src/anyparse/query/cli/command/GetCommand.hx  |   6 +-
+ test/probes/cli/kit.json                      |  22 +--
+ test/testkit/arms/anyparse.format.json        |   9 +
+ test/testkit/arms/anyparse.grammar.json.json  |  14 --
+ .../arms/anyparse.grammar.markdown.json       |   9 -
+ test/testkit/arms/anyparse.grammar.tsv.json   |  88 ++++++++++
+ test/testkit/arms/anyparse.macro.json         |   8 +
+ test/testkit/arms/anyparse.query.json         |  47 +++++-
+ .../mutants/anyparse.grammar.json.json        |  15 ++
+ .../testkit/mutants/anyparse.grammar.tsv.json |  15 ++
+ test/unit/cli/ApqGetCliTest.hx                |   2 +-
+ test/unit/cli/CliHelpListingPinTest.hx        |   4 +-
+ test/unit/cli/GrammarRegistryTest.hx          |   2 +
+ test/unit/grammar/tsv/TsvGetCliTest.hx        |  80 +++++++++
+ test/unit/grammar/tsv/TsvQueryPluginTest.hx   | 152 +++++++++++++++++
+ test/unit/grammar/tsv/TsvRoundTripTest.hx     | 136 +++++++++++++++
+ test/unit/grammar/tsv/import.hx               |   3 +
+ test/unit/query/CodelessGrammarPluginTest.hx  |  83 +++++++++
+ test/unit/query/QueryNodeTest.hx              |  25 +++
+ 54 files changed, 1226 insertions(+), 510 deletions(-)
+ create mode 100644 src/anyparse/format/VerbatimLayout.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvCell.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvCellText.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvDocument.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvFormat.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvLineEnd.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvNextCell.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvParser.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvProjection.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvQueryPlugin.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvQueryWalker.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvRow.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvSpanParser.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvText.hx
+ create mode 100644 src/anyparse/grammar/tsv/TsvWriter.hx
+ create mode 100644 src/anyparse/query/CodelessGrammarPlugin.hx
+ create mode 100644 test/testkit/arms/anyparse.grammar.tsv.json
+ create mode 100644 test/testkit/mutants/anyparse.grammar.json.json
+ create mode 100644 test/testkit/mutants/anyparse.grammar.tsv.json
+ create mode 100644 test/unit/grammar/tsv/TsvGetCliTest.hx
+ create mode 100644 test/unit/grammar/tsv/TsvQueryPluginTest.hx
+ create mode 100644 test/unit/grammar/tsv/TsvRoundTripTest.hx
+ create mode 100644 test/unit/grammar/tsv/import.hx
+ create mode 100644 test/unit/query/CodelessGrammarPluginTest.hx
+ create mode 100644 test/unit/query/QueryNodeTest.hx
+
+diff --git a/README.md b/README.md
+index dc7b84bc4..c3ef6f350 100644
+--- a/README.md
++++ b/README.md
+@@ -140,7 +140,7 @@ class JValueWriter {}
+ `JValueParser.parse(text)` returns a `JValue`; `JValueWriter` prints one back through a
+ Wadler-style document IR. Each grammar can be built in two modes from one source: **Fast**
+ (plain types, throws on error) and **Tolerant** (spans, error collection, for tools).
+-Grammars shipped: Haxe (the one behind `apq`), JSON, S-expressions, Mermaid and the `ar`
++Grammars shipped: Haxe (the one behind `apq`), JSON, S-expressions, Mermaid, TSV and the `ar`
+ binary archive. → [The grammar platform](https://github.com/AxGord/anyparse/blob/main/docs/guide/grammar.md) · [Architecture](https://github.com/AxGord/anyparse/blob/main/docs/architecture.md)
+ 
+ ## Install
+diff --git a/docs/cli-query-tool.md b/docs/cli-query-tool.md
+index ba63643ce..69a7c701b 100644
+--- a/docs/cli-query-tool.md
++++ b/docs/cli-query-tool.md
+@@ -207,12 +207,12 @@ The scope positionals of every walker accept a **file** (parsed directly), a **d
+ 
+ ### `apq get`
+ 
+-`DataPath` walks the grammar's projected tree with no grammar named, through the `RefShape` the plugin already declares: an object is `objectLiteralKind`, its children entries NAMED by their decoded key whose last child is the value; an array is `arrayLiteralKind`; a string is one of `stringLiteralKinds`, NAMED by its decoded value; any other leaf is a scalar printed as its source text. Every grammar that projects that way works; one whose `RefShape` declares neither an object nor an array kind (`mermaid`) is refused with one line (`DataPath.walkable`).
++`DataPath` walks the grammar's projected tree with no grammar named, through the `RefShape` the plugin already declares: an object is `objectLiteralKind`, its children entries NAMED by their decoded key whose last child is the value; an array is `arrayLiteralKind`; a string is one of `stringLiteralKinds`, NAMED by its decoded value; any other leaf is a scalar printed as its source text. A TSV document is an array of rows and a row an object keyed by column index, so a path is `<row>.<column>` and `--where 1=x` finds the rows holding `x` in column 1 (`docs/formats.md`). Every grammar that projects that way works; one whose `RefShape` declares neither an object nor an array kind (`mermaid`) is refused with one line (`DataPath.walkable`).
+ 
+ - **Path syntax.** Segments joined by `.`; a segment of digits indexes an array (`a.0.b`); `\.` is a dot inside a key and `\\` a backslash (a `\` before anything else is a usage error); the empty path and `.` name the whole document. A key that occurs twice resolves to its LAST occurrence, as a JSON reader keeps it.
+ - **`--select`** starts the walk at the node the selector names (`--nth` picks among several); a selected entry (`Member:k`) stands for its value, and a path, if given, continues from there.
+ - **Output** is the value and a newline: `apq get f.json name` → `plain`, `apq get f.json list` → `[1,"x\n",true]`. A missing path prints nothing on stdout and `apq get: <file>: "a.b" is an object with keys "x", "y" — no key "c"` on stderr, exit 1.
+-- **`--where <path>=<value> <spec>…`** answers "which record, in any of these documents, holds this value" — what `lit` cannot (it prints the leaf's line, not the record). Every spec is a file, a directory (its `.json` files) or a glob; a RECORD is any object, at any depth, whose `<path>` (the path syntax above, read from the record) prints as `<value>` the way a plain `get` prints it (a string decoded, a scalar as written, a container as compact JSON). One `<file> <record path>` line per record in document order, the path rooted at the document (`arms.3`; `.` the root itself); exit 1 when none matches, when a spec names no `.json` file, and when a document is refused (a code file's root is no object or array, or an explicit file no grammar claims — one stderr line each; the other documents still answer). It does not combine with `--select` or `--nth` (exit 2, as does a repeated `--where`), and a document on stdin is not searched.
++- **`--where <path>=<value> <spec>…`** answers "which record, in any of these documents, holds this value" — what `lit` cannot (it prints the leaf's line, not the record). Every spec is a file, a directory (its data documents: `.json`, `.tsv`) or a glob; a RECORD is any object, at any depth, whose `<path>` (the path syntax above, read from the record) prints as `<value>` the way a plain `get` prints it (a string decoded, a scalar as written, a container as compact JSON). One `<file> <record path>` line per record in document order, the path rooted at the document (`arms.3`; `.` the root itself); exit 1 when none matches, when a spec names no data document, and when a document is refused (a code file's root is no object or array, or an explicit file no grammar claims — one stderr line each; the other documents still answer). It does not combine with `--select` or `--nth` (exit 2, as does a repeated `--where`), and a document on stdin is not searched.
+ - **stdin.** `-` reads the document from stdin; with no `--lang` a document starting with `{` or `[` is JSON (§ "Which grammar a call names").
+ 
+ ### Several queries in one walk, the progress gate, and the whole-file read guard
+diff --git a/docs/formats.md b/docs/formats.md
+index 254ed08b6..62c8ed07a 100644
+--- a/docs/formats.md
++++ b/docs/formats.md
+@@ -60,7 +60,7 @@ Planned, not yet in Phase 1. For YAML block style, Python source, CoffeeScript.
+ 
+ ### `TabularFormat` — row-based text
+ 
+-Planned, not yet in Phase 1. For CSV, TSV, fixed-width. One record per line, no nesting.
++Planned, not yet in Phase 1. For CSV and fixed-width text. One record per line, no nesting. Plain TSV needs none of it and ships without the interface (`TsvFormat`, below).
+ 
+ ## Writing a format
+ 
+@@ -188,7 +188,7 @@ On a door target, a by-name schema's `XParser.parse(text)` parses through the do
+ 
+ ## Not shipping everything
+ 
+-Shipped: `JsonFormat` (the reference `TextFormat`), `SExprFormat` (the `apq ast` output format), `HaxeFormat` (the Haxe grammar's, with its write options), `ArFormat` (`BinaryFormat`, with the `ar` archive grammar under `anyparse.grammar.ar`), `MermaidFormat` (the Mermaid flowchart grammar under `anyparse.grammar.mermaid`, a line-oriented DSL whose labels decode through a codec rather than an escape table), and `MarkdownFormat` (the block-level Markdown grammar under `anyparse.grammar.markdown`). The other families are interface-only stubs. Real format implementations for XML, YAML, TOML, MessagePack, CBOR, etc. come later, driven by the phase roadmap and real needs.
++Shipped: `JsonFormat` (the reference `TextFormat`), `SExprFormat` (the `apq ast` output format), `HaxeFormat` (the Haxe grammar's, with its write options), `ArFormat` (`BinaryFormat`, with the `ar` archive grammar under `anyparse.grammar.ar`), `MermaidFormat` (the Mermaid flowchart grammar under `anyparse.grammar.mermaid`, a line-oriented DSL whose labels decode through a codec rather than an escape table), `MarkdownFormat` (the block-level Markdown grammar under `anyparse.grammar.markdown`), and `TsvFormat` (plain TSV under `anyparse.grammar.tsv`). The other families are interface-only stubs. Real format implementations for XML, YAML, TOML, MessagePack, CBOR, etc. come later, driven by the phase roadmap and real needs.
+ 
+ The shell grammar uses `ShellWordFormat` for lexical and writer options. `ShellQueryPlugin` registers `.sh` and `.bash` and uses the generated `ShellList` parser, query walker and writer for complete scripts. See the [shell guide](guide/shell.md) for query examples.
+ 
+@@ -203,3 +203,7 @@ The Markdown grammar is not CommonMark-complete. Out of scope today:
+ - A byte order mark is skipped, as in every text grammar, so it is not written back.
+ 
+ The philosophy is to ship interfaces and one validated reference implementation per family, then let grammars drive what other formats get written. We do not pre-build formats that nobody is asking for.
++
++`TsvFormat` declares no whitespace either: a blank belongs to its cell, and `TsvWriter` gives a document back byte for byte, but for a byte order mark. One that opens the document or a cell is skipped, as in every text grammar, so it is not written back: `apq fmt` drops it, and an edit op refuses such a file as not canonical. `TsvDocument` is a list of rows; a row is its first cell, the further cells each with the tab that leads it, and its line end (`\r\n`, `\n`, a lone `\r`, or the end of the document). An empty line is a row of one empty cell, a line end after the last row opens no further row, and an empty document has no rows. Rows may differ in length. Plain TSV has no quoting and no escape: a quote or a backslash is text, and the writer refuses a cell that holds a tab or a line break. Quoted cells are CSV, which would be a grammar of its own.
++
++`TsvQueryPlugin` (`--lang tsv`, `.tsv`) projects `Document > Table > Row > Column > Cell`: a `Column` is named by its index from 0, a `Cell` by its text. A row is a record keyed by column index, so `apq get f.tsv 3.1` prints column 1 of row 3 (both from 0), `apq get f.tsv 3` the row as an object, and `apq get --where 1=pin f.tsv` names each row whose column 1 is `pin`. No row is read as a header. An `apq search` pattern is one row, matched whole, or one cell; a cell `$x` is a metavariable. `apq merge-file` matches rows by their first cell and columns by index. An edit op rewrites the text of one cell (`apq replace-node f.tsv --select 'Cell:pin' guard`); one that would add or remove a row or a column is refused, with one exception at the end of the file: a last row of one cell that no line end follows is no row once its cell is emptied, so an op that empties that cell (`apq remove-element`, or `apq replace-node` with an empty text) removes the row, exit 0. `apq remove-element` on a column or a cell never moves another column: past the first column it empties the cell, exit 0, and keeps its tab; on the first one it is refused where it would take the tab or the line end too.
+diff --git a/docs/guide/commands.md b/docs/guide/commands.md
+index 06f5bc382..5563252c1 100644
+--- a/docs/guide/commands.md
++++ b/docs/guide/commands.md
+@@ -82,6 +82,6 @@ regenerate it instead of editing it.
+ | `self-status` | List .hx files the grammar plugin cannot parse (dogfood gap) | `--source` `--strict` |
+ | `new` | Create a new module — final class / implements <iface> (canonical) | `--class` `--open` `--write` `--arm` `--arm-file` `--arms-dir` `--bodies` `--extends` `--field` `--from` `--from-file` `--implements` `--kind` `--to` `--underlying` `--raw` |
+ | `show`, `source` | Emit RAW verbatim file lines (no parse; --range L:L2) | `--all` `--full` `--number` `--outline` `--raw` `-n` `--at` `--range` `--select` |
+-| `get` | Print the value at a dotted path of a data document (JSON) | `--nth` `--select` `--where` |
++| `get` | Print the value at a dotted path of a data document (JSON, TSV) | `--nth` `--select` `--where` |
+ | `fmt` | Canonicalise Haxe source (writer round-trip; --write / --list) | `--list` `--one-pass` `--verify` `--write` `-l` `-w` |
+ <!-- docs-gen:end commands -->
+diff --git a/docs/guide/grammar.md b/docs/guide/grammar.md
+index a9cdda81d..e9f4cae42 100644
+--- a/docs/guide/grammar.md
++++ b/docs/guide/grammar.md
+@@ -38,6 +38,9 @@ Parsing strategies are plugins (`Pratt`, `Kw`, `Lit`, `Prefix`/`Postfix`/`Ternar
+   breaks, blank lines, and paragraphs that keep every other line as text): fast and span
+   parsers + a byte-exact writer. It is a library package with no `--lang`; its limits are in
+   [formats.md](../formats.md).
++- **tsv** — plain TSV, rows of cells with no quoting: fast and span parsers, a byte-exact
++  writer and the query plugin behind `apq … f.tsv`. How a path names a row and a column is in
++  [formats.md](../formats.md).
+ 
+ ## Registering a grammar with the CLI
+ 
+@@ -46,13 +49,15 @@ is named `<Name>QueryPlugin.hx` becomes a `--lang`. Its class implements `Gramma
+ no constructor argument and declares the statics `LANG` (the `--lang` name), `EXTENSIONS`
+ (lower case, with the dot), `MERGE` (`Declarations` for source, `Records` for data — how
+ `merge-file` takes a file apart) and, optionally, `recognises(text): Bool`, which lets stdin
+-with no `--lang` be told by its content. A new grammar package needs no CLI edit; a module that
++with no `--lang` be told by its content. A grammar with no code notions (scopes, types, imports,
++control flow) extends `CodelessGrammarPlugin`, which answers empty for all of them, and declares
++its two parses, its kinds and its writer. A new grammar package needs no CLI edit; a module that
+ carries the name and breaks this contract fails the build with a message naming it.
+ 
+ ## Known limitations
+ 
+ - **Refactoring and typed analysis are Haxe-only.** The CLI parses every grammar that has a
+-  plugin (`--lang haxe | json | mermaid`), but the scope-correct refactorings, the type-aware
++  plugin (`--lang haxe | json | mermaid | shell | tsv`), but the scope-correct refactorings, the type-aware
+   lint rules and the binding-resolving queries are wired for the Haxe plugin alone. A JSON
+   file gets the read commands and the element edit ops ([editing.md](editing.md)); no other
+   grammar has a refactoring layer yet.
+diff --git a/docs/guide/query.md b/docs/guide/query.md
+index 317c18391..cfd031862 100644
+--- a/docs/guide/query.md
++++ b/docs/guide/query.md
+@@ -17,5 +17,5 @@ The read-only commands: each finds code by its shape or by its binding, never by
+ | `meta` | declarations carrying a given `@:metadata` |
+ | `owner` | which component answers a question asked in words: types and members ranked by their name and doc comment; `--list` prints every question a doc says its declaration is "the one answer to" |
+ | `diff` | structural AST diff between two files |
+-| `get` | a value in a JSON document by dotted path (`get f.json a.0.b`), or — `get --where <path>=<value> <file\|dir\|glob>…` — the RECORDS across several documents whose key prints as that value, one `<file> <record path>` line each (`.` = the document root), exit 1 on none; a code file is refused |
++| `get` | a value in a JSON or TSV document by dotted path (`get f.json a.0.b`; `get f.tsv 3.1` is row 3, column 1), or — `get --where <path>=<value> <file\|dir\|glob>…` — the RECORDS across several documents whose key prints as that value, one `<file> <record path>` line each (`.` = the document root), exit 1 on none; a code file is refused |
+ | `source` | raw verbatim lines — `--range`, or one node's source by name/position (`--select` / `--at`); no-parse mode reads files the grammar can't yet read |
+diff --git a/src/anyparse/core/Doc.hx b/src/anyparse/core/Doc.hx
+index a045329d8..e47a259b6 100644
+--- a/src/anyparse/core/Doc.hx
++++ b/src/anyparse/core/Doc.hx
+@@ -43,9 +43,10 @@ enum Doc {
+ 	 * Omitted means syntax, because syntax is what nearly every `Text` in the
+ 	 * tree is. The whole mark set is the comment emitters — `D.verbatim` over
+ 	 * what the Doc `BlockCommentNormalizer` hands back, and `WriterCodegen`'s
+-	 * comment helpers via `_dtv`; marking the syntax side instead would be an
+-	 * open-ended sweep over every `kwLead`, separator and delimiter, and
+-	 * splitting the producer sites was tried and refused.
++	 * comment helpers via `_dtv` — and the whole Doc of a format that declares
++	 * no whitespace (`WriterCodegen.ruleCall`); marking the syntax side instead
++	 * would be an open-ended sweep over every `kwLead`, separator and
++	 * delimiter, and splitting the producer sites was tried and refused.
+ 	 *
+ 	 * The `_dtv` half is INERT for the Haxe grammar and is not there for
+ 	 * Haxe: `LineCommentNormalizer` rtrims every `//` body before a Doc
+@@ -84,10 +85,11 @@ enum Doc {
+ 	 * nor drops it. Omitted means layout, because layout is what nearly
+ 	 * every `Line` in the tree is.
+ 	 *
+-	 * The whole mark set is again the comment path: `D.verbatim` over what the
+-	 * Doc `BlockCommentNormalizer` hands back. That covers every assembly shape
++	 * The whole mark set is again the comment path — `D.verbatim` over what the
++	 * Doc `BlockCommentNormalizer` hands back, which covers every assembly shape
+ 	 * at once, the macro-generated `BlockCommentWriter.writeDoc` included, whose
+-	 * `@:sep('\n')` join no hand edit can reach.
++	 * `@:sep('\n')` join no hand edit can reach — and the whole Doc of a format
++	 * that declares no whitespace (`WriterCodegen.ruleCall`).
+ 	 *
+ 	 * A GUTTER-LESS block comment is why the flag exists. Its lines are
+ 	 * re-indented, so the normalizer hands the renderer one `Text` PER LINE
+diff --git a/src/anyparse/format/VerbatimLayout.hx b/src/anyparse/format/VerbatimLayout.hx
+new file mode 100644
+index 000000000..9afecd77c
+--- /dev/null
++++ b/src/anyparse/format/VerbatimLayout.hx
+@@ -0,0 +1,33 @@
++package anyparse.format;
++
++/** The one answer to "which write options add nothing to a text whose grammar captured every byte of its layout". */
++@:nullSafety(Strict) final class VerbatimLayout {
++
++	/** No indent, wrap, blank or final line break of the writer's own. */
++	public static final WRITE_OPTIONS: WriteOptions = {
++		indentChar: Space,
++		indentSize: 2,
++		tabWidth: 2,
++		lineWidth: 100,
++		lineEnd: '\n',
++		finalNewline: false,
++		keyValueSpace: false,
++		entrySpace: false,
++		trailingWhitespace: false,
++		maxConsecutiveBlanks: -1,
++		commentStyle: Verbatim,
++		arrayMatrixWrap: NoMatrixWrap,
++		trailingComma: Keep,
++		conditionalPolicy: Aligned,
++		alignInlineSwitchCaseBody: false,
++		comprehensionCuddledOpen: false,
++		soleItemCuddledBrackets: false,
++		soleObjectCuddledBrackets: false,
++		methodChainCuddledLinks: false,
++		ternaryCuddledBraces: false,
++		addLineCommentSpace: false,
++		normalizeLineCommentIndent: false,
++		compressSuccessiveParenthesis: false
++	};
++
++}
+diff --git a/src/anyparse/grammar/json/JsonLayoutWriter.hx b/src/anyparse/grammar/json/JsonLayoutWriter.hx
+index f52524329..7c797a793 100644
+--- a/src/anyparse/grammar/json/JsonLayoutWriter.hx
++++ b/src/anyparse/grammar/json/JsonLayoutWriter.hx
+@@ -108,7 +108,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 
+ 	/** The document: its leading and trailing whitespace verbatim around its one value. */
+ 	private function writeDocument(value: QueryNode): String {
+-		final span: Span = spanOf(value);
++		final span: Span = value.requireSpan();
+ 		_out = _text.substring(0, span.from);
+ 		writeValue(value, null, documentSpansLines(span));
+ 		_out += _text.substring(span.to);
+@@ -122,7 +122,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 		else if (JsonProjection.isContainer(node))
+ 			writeContainer(node, parentExpanded)
+ 		else
+-			_out += slice(spanOf(node));
++			_out += slice(node.requireSpan());
+ 	}
+ 
+ 	/** An existing container: its delimiters from the format, each gap from the source unless a mark touched it. */
+@@ -154,7 +154,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 			return;
+ 		}
+ 		final gaps: MemberGaps = memberGaps(member);
+-		_out += slice(new Span(spanOf(member).from, gaps.before.from));
++		_out += slice(new Span(member.requireSpan().from, gaps.before.from));
+ 		final sep: Null<KeySep> = style?.keySep;
+ 		_out += (sep != null && isDirty(gaps.before) ? sep.before : slice(gaps.before))
+ 			+ keyValueSep()
+@@ -169,7 +169,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 	 */
+ 	private function writeNew(node: QueryNode, model: Null<QueryNode>, expandedDefault: Bool): Void {
+ 		if (!JsonProjection.isContainer(node)) {
+-			_out += slice(spanOf(node));
++			_out += slice(node.requireSpan());
+ 			return;
+ 		}
+ 		if (node.children.length == 0) {
+@@ -202,7 +202,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 	 * the gap before the closing delimiter.
+ 	 */
+ 	private function layoutOf(node: QueryNode): ContainerLayout {
+-		final span: Span = spanOf(node);
++		final span: Span = node.requireSpan();
+ 		final close: Int = span.to - 1;
+ 		expectAt(span.from, openOf(node));
+ 		expectAt(close, closeOf(node));
+@@ -211,7 +211,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 		var at: Int = span.from + 1;
+ 		final last: Int = node.children.length - 1;
+ 		for (i => item in node.children) {
+-			final itemSpan: Span = spanOf(item);
++			final itemSpan: Span = item.requireSpan();
+ 			leads.push(new Span(at, itemSpan.from));
+ 			final next: Int = skipSpace(itemSpan.to, close);
+ 			if (next < close && _text.charAt(next) == entrySep()) {
+@@ -363,13 +363,13 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 		final colon: Int = JsonProjection.colonOf(member, _text);
+ 		return {
+ 			before: new Span(JsonProjection.keyEndOf(member, _text), colon),
+-			after: new Span(colon + 1, spanOf(member.children[0]).from)
++			after: new Span(colon + 1, member.children[0].requireSpan().from)
+ 		};
+ 	}
+ 
+ 	/** A member's key as written — its quotes and escapes included. */
+ 	private function keyText(member: QueryNode): String {
+-		return slice(new Span(spanOf(member).from, memberGaps(member).before.from));
++		return slice(new Span(member.requireSpan().from, memberGaps(member).before.from));
+ 	}
+ 
+ 	/**
+@@ -386,7 +386,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 
+ 	/** Did an edit introduce `node` — does a non-empty mark cover its whole span? */
+ 	private function isNew(node: QueryNode): Bool {
+-		final span: Span = spanOf(node);
++		final span: Span = node.requireSpan();
+ 		return _marks.exists(mark -> mark.to > mark.from && mark.from <= span.from && span.to <= mark.to);
+ 	}
+ 
+@@ -405,7 +405,7 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 
+ 	/** Is `node` written across several lines? */
+ 	private function spansLines(node: QueryNode): Bool {
+-		return slice(spanOf(node)).indexOf('\n') >= 0;
++		return slice(node.requireSpan()).indexOf('\n') >= 0;
+ 	}
+ 
+ 	private function skipSpace(from: Int, limit: Int): Int {
+@@ -447,10 +447,6 @@ private typedef InlineGaps = { final first: String; final sep: String; final clo
+ 		return marks;
+ 	}
+ 
+-	private static inline function spanOf(node: QueryNode): Span {
+-		return JsonProjection.spanOf(node);
+-	}
+-
+ 	private static inline function isSpace(code: Int): Bool {
+ 		return JsonProjection.isSpace(code);
+ 	}
+diff --git a/src/anyparse/grammar/json/JsonProjection.hx b/src/anyparse/grammar/json/JsonProjection.hx
+index ab564afb1..803b1fff4 100644
+--- a/src/anyparse/grammar/json/JsonProjection.hx
++++ b/src/anyparse/grammar/json/JsonProjection.hx
+@@ -78,13 +78,6 @@ using StringTools;
+ 		return document;
+ 	}
+ 
+-	/** `node`'s span; every projected node but the synthetic root carries one. */
+-	public static function spanOf(node: QueryNode): Span {
+-		final span: Null<Span> = node.span;
+-		if (span == null) throw new Exception('json: a ${node.kind} node carries no span');
+-		return span;
+-	}
+-
+ 	/** The offset of `member`'s `:` — the token the member's own parse matched. */
+ 	public static function colonOf(member: QueryNode, source: String): Int {
+ 		final colon: Null<Span> = member.tokenSpelled(JsonFormat.instance.keyValueSep, source);
+@@ -101,7 +94,7 @@ using StringTools;
+ 
+ 	/** The root `value` with its span past the document's leading whitespace. */
+ 	private static function tight(value: QueryNode, source: String): QueryNode {
+-		final span: Span = spanOf(value);
++		final span: Span = value.requireSpan();
+ 		var from: Int = span.from;
+ 		while (from < span.to && isSpace(source.fastCodeAt(from))) from++;
+ 		return from == span.from ? value : new QueryNode(value.kind, value.name, value.children, new Span(from, span.to));
+diff --git a/src/anyparse/grammar/json/JsonQueryPlugin.hx b/src/anyparse/grammar/json/JsonQueryPlugin.hx
+index 52fd6a9e3..93c0d2933 100644
+--- a/src/anyparse/grammar/json/JsonQueryPlugin.hx
++++ b/src/anyparse/grammar/json/JsonQueryPlugin.hx
+@@ -1,18 +1,13 @@
+ package anyparse.grammar.json;
+ 
+-import anyparse.query.BooleanLogic.BooleanLogicSupport;
+ import anyparse.query.CanonicalEdit;
+-import anyparse.query.Constructs;
+-import anyparse.query.ControlFlow.ControlFlowSupport;
++import anyparse.query.CodelessGrammarPlugin;
+ import anyparse.query.GrammarPlugin;
+ import anyparse.query.LexicalRegions.LexRegion;
+ import anyparse.query.LexicalRegions.LexRegionKind;
+-import anyparse.query.NamingPolicy.NamingSupport;
+ import anyparse.query.Pattern;
+ import anyparse.query.QueryNode;
+ import anyparse.query.StringFold.StringFoldSupport;
+-import anyparse.query.TokenSpans.TokenSpan;
+-import anyparse.query.TypeSyntax;
+ import anyparse.query.merge.StructuralMerge.MergeShape;
+ import anyparse.runtime.Span;
+ import haxe.Exception;
+@@ -37,7 +32,7 @@ using StringTools;
+  * Everything a code grammar declares and a data grammar has no notion of — scopes, types, imports,
+  * control flow, naming — answers empty or null, and the checks that read it no-op.
+  */
+-@:nullSafety(Strict) final class JsonQueryPlugin implements GrammarPlugin {
++@:nullSafety(Strict) final class JsonQueryPlugin extends CodelessGrammarPlugin {
+ 
+ 	/** The `--lang` this plugin answers to. */
+ 	public static inline final LANG: String = 'json';
+@@ -48,13 +43,8 @@ using StringTools;
+ 	/** How `apq merge-file` takes this grammar's files apart — a data grammar: by records. */
+ 	public static final MERGE: MergeShape = Records;
+ 
+-	/** The metavariable sigil a pattern string opens with. */
+-	private static inline final METAVAR_SIGIL: String = '$';
+-
+ 	private static final STRING_FOLD: JsonStringFold = new JsonStringFold();
+ 
+-	public function new() {}
+-
+ 	public function langName(): String {
+ 		return LANG;
+ 	}
+@@ -66,12 +56,11 @@ using StringTools;
+ 	/** A JSON value; a string whose whole value is `$name` is the metavariable `name` (`$_` the wildcard). */
+ 	public function parsePattern(source: String): Pattern {
+ 		final value: QueryNode = JsonProjection.parse(source).children[0];
+-		return new Pattern(metavars(value), Expr, source);
++		return new Pattern(metavars(value, JsonProjection.STRING), Expr, source);
+ 	}
+ 
+-	public function refShape(): RefShape {
+-		// JSON binds no names: the six binding slots are empty.
+-		final shape: RefShape = new RefShape('', [], [], [], [], []);
++	override public function refShape(): RefShape {
++		final shape: RefShape = super.refShape();
+ 		shape.arrayLiteralKind = JsonProjection.ARRAY;
+ 		shape.objectLiteralKind = JsonProjection.OBJECT;
+ 		shape.stringLiteralKinds = [JsonProjection.STRING];
+@@ -86,47 +75,18 @@ using StringTools;
+ 		return JsonQueryWalker.projectedKinds();
+ 	}
+ 
+-	public function metaShape(): MetaShape {
+-		return { metaKinds: [], declHostKinds: [] };
+-	}
+-
+-	public function selectKindEquivalence(): KindEquivalence {
+-		return new KindEquivalence([]);
+-	}
+-
+-	/** JSON has no type positions: the type-reference projection is the plain one. */
+-	public function parseFileTypeRefs(source: String): QueryNode {
+-		return parseFile(source);
+-	}
+-
+-	public function projectBranchAware(tree: QueryNode, source: String): QueryNode {
+-		return tree;
+-	}
+-
+-	public function typeRefShape(): TypeRefShape {
+-		return { typeRefKinds: [] };
+-	}
+-
+ 	/** The document itself, byte for byte, when it parses — `JsonLayoutWriter` with no edit to lay out. */
+ 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
+ 		return JsonLayoutWriter.layout(source, []);
+ 	}
+ 
+ 	/** The splice of `edits`, what they introduced laid out like its siblings (`JsonLayoutWriter`). */
+-	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
++	override public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
+ 		return JsonLayoutWriter.layout(CanonicalEdit.applyEdits(source, edits), JsonLayoutWriter.marksOf(edits));
+ 	}
+ 
+-	public function layoutMetrics(?optsJson: String): Null<LayoutMetrics> {
+-		return null;
+-	}
+-
+-	public function memberGapPolicy(?optsJson: String): Null<MemberGapPolicy> {
+-		return null;
+-	}
+-
+ 	/** The grammar's Doc writer over the plain parse — the canonical JSON form, not the file's own. */
+-	public function writeRoundTripPlain(source: String, ?optsJson: String): Null<String> {
++	override public function writeRoundTripPlain(source: String, ?optsJson: String): Null<String> {
+ 		return JValueWriter.write(JValueParser.parse(source));
+ 	}
+ 
+@@ -135,81 +95,22 @@ using StringTools;
+ 		return true;
+ 	}
+ 
+-	public function typeSyntax(typeSource: String): Null<TypeSyntax> {
+-		return null;
+-	}
+-
+-	public function namingSupport(): Null<NamingSupport> {
+-		return null;
+-	}
+-
+-	public function stringFoldSupport(): Null<StringFoldSupport> {
++	override public function stringFoldSupport(): Null<StringFoldSupport> {
+ 		return STRING_FOLD;
+ 	}
+ 
+-	public function maxComplexity(path: String): Null<Int> {
+-		return null;
+-	}
+-
+-	public function controlFlowSupport(): Null<ControlFlowSupport> {
+-		return null;
+-	}
+-
+ 	/**
+ 	 * Every string literal of `source` — keys and values — read off its own parse, in source order;
+ 	 * JSON has no comment. A source that does not parse answers none (every byte code), the
+ 	 * conservative reading for the masking consumers; the ops parse first and refuse it anyway.
+ 	 */
+-	public function lexicalRegions(source: String): Array<LexRegion> {
++	override public function lexicalRegions(source: String): Array<LexRegion> {
+ 		final document: Null<QueryNode> = try JsonProjection.parse(source) catch (_: Exception) null;
+ 		final regions: Array<LexRegion> = [];
+ 		if (document != null) collectStrings(document, source, regions);
+ 		return regions;
+ 	}
+ 
+-	/** None yet: the JSON grammar has no generated lexical pass and tags no `@:token` terminal. */
+-	public function tokenSpans(source: String, from: Int, to: Int): Array<TokenSpan> {
+-		return [];
+-	}
+-
+-	public function booleanLogicSupport(): Null<BooleanLogicSupport> {
+-		return null;
+-	}
+-
+-	public function knownExtensionMethods(modulePath: String): Null<Array<String>> {
+-		return null;
+-	}
+-
+-	public function checkOverrides(path: String): Null<CheckOverrides> {
+-		return null;
+-	}
+-
+-	public function ambientImportSources(path: String, pkg: String): AmbientImports {
+-		return { sources: [], bounded: true };
+-	}
+-
+-	public function ambientImportGovernance(path: String): Null<AmbientImportGovernance> {
+-		return null;
+-	}
+-
+-	public function ambientImportGovernedFiles(path: String): Null<AmbientImportGovernedFiles> {
+-		return null;
+-	}
+-
+-	public function ambientImportSites(path: String, pkg: String): Array<String> {
+-		return [];
+-	}
+-
+-	public function typedOptionsRewrite(
+-		source: String, kit: String, reformat: Bool, ?optsJson: String, ?subjects: Array<String>
+-	): Null<EditResult> {
+-		return null;
+-	}
+-
+-	public function constructs(): Null<Constructs> {
+-		return null;
+-	}
+-
+ 	/**
+ 	 * Does `text` read as a JSON document by its first non-whitespace character — `{` or `[` — the content signal
+ 	 * the CLI goes by when a document arrives on stdin with no `--lang`. A scalar document is not recognised: a bare
+@@ -222,14 +123,6 @@ using StringTools;
+ 		return first == JsonFormat.instance.mappingOpen || first == JsonFormat.instance.sequenceOpen;
+ 	}
+ 
+-	/** `node` with every `"$name"` string turned into the metavariable `name`. */
+-	private static function metavars(node: QueryNode): QueryNode {
+-		final name: Null<String> = node.name;
+-		return node.kind == JsonProjection.STRING && name != null && name.startsWith(METAVAR_SIGIL) && name.length > 1
+-			? new QueryNode(Metavar.KIND, name.substr(1), [], node.span)
+-			: new QueryNode(node.kind, node.name, node.children.map(metavars), node.span);
+-	}
+-
+ 	/** Push the string-literal region of every `String` value and every `Member` key under `node`. */
+ 	private static function collectStrings(node: QueryNode, source: String, out: Array<LexRegion>): Void {
+ 		final span: Null<Span> = node.span;
+diff --git a/src/anyparse/grammar/markdown/MarkdownFormat.hx b/src/anyparse/grammar/markdown/MarkdownFormat.hx
+index 41d7aa823..c72e1d206 100644
+--- a/src/anyparse/grammar/markdown/MarkdownFormat.hx
++++ b/src/anyparse/grammar/markdown/MarkdownFormat.hx
+@@ -10,31 +10,7 @@ import anyparse.format.text.UnknownPolicy;
+ @:nullSafety(Strict) final class MarkdownFormat implements anyparse.format.Format {
+ 
+ 	/** Rendering preserves the layout already captured by the grammar, including the end of the source. */
+-	public static final WRITE_OPTIONS: anyparse.format.WriteOptions = {
+-		indentChar: Space,
+-		indentSize: 2,
+-		tabWidth: 2,
+-		lineWidth: 100,
+-		lineEnd: '\n',
+-		finalNewline: false,
+-		keyValueSpace: false,
+-		entrySpace: false,
+-		trailingWhitespace: false,
+-		maxConsecutiveBlanks: -1,
+-		commentStyle: Verbatim,
+-		arrayMatrixWrap: NoMatrixWrap,
+-		trailingComma: Keep,
+-		conditionalPolicy: Aligned,
+-		alignInlineSwitchCaseBody: false,
+-		comprehensionCuddledOpen: false,
+-		soleItemCuddledBrackets: false,
+-		soleObjectCuddledBrackets: false,
+-		methodChainCuddledLinks: false,
+-		ternaryCuddledBraces: false,
+-		addLineCommentSpace: false,
+-		normalizeLineCommentIndent: false,
+-		compressSuccessiveParenthesis: false
+-	};
++	public static final WRITE_OPTIONS: anyparse.format.WriteOptions = anyparse.format.VerbatimLayout.WRITE_OPTIONS;
+ 
+ 	public var name(default, null): String = 'Markdown';
+ 	public var version(default, null): String = '1';
+diff --git a/src/anyparse/grammar/mermaid/MermaidProjection.hx b/src/anyparse/grammar/mermaid/MermaidProjection.hx
+index 50f092976..8427bcb50 100644
+--- a/src/anyparse/grammar/mermaid/MermaidProjection.hx
++++ b/src/anyparse/grammar/mermaid/MermaidProjection.hx
+@@ -3,7 +3,6 @@ package anyparse.grammar.mermaid;
+ import anyparse.query.NodeTokens;
+ import anyparse.query.QueryNode;
+ import anyparse.runtime.Span;
+-import haxe.Exception;
+ 
+ using StringTools;
+ 
+@@ -33,16 +32,9 @@ using StringTools;
+ 		return document;
+ 	}
+ 
+-	/** `node`'s span; every projected node but the synthetic root carries one. */
+-	public static function spanOf(node: QueryNode): Span {
+-		final span: Null<Span> = node.span;
+-		if (span == null) throw new Exception('mermaid: a ${node.kind} node carries no span');
+-		return span;
+-	}
+-
+ 	/** The first statement with its span past the document's leading whitespace. */
+ 	private static function tight(statement: QueryNode, source: String): QueryNode {
+-		final span: Span = spanOf(statement);
++		final span: Span = statement.requireSpan();
+ 		var from: Int = span.from;
+ 		while (from < span.to && source.isSpace(from)) from++;
+ 		return from == span.from ? statement : new QueryNode(statement.kind, statement.name, statement.children, new Span(from, span.to));
+diff --git a/src/anyparse/grammar/mermaid/MermaidQueryPlugin.hx b/src/anyparse/grammar/mermaid/MermaidQueryPlugin.hx
+index f93cc9ed9..131f13632 100644
+--- a/src/anyparse/grammar/mermaid/MermaidQueryPlugin.hx
++++ b/src/anyparse/grammar/mermaid/MermaidQueryPlugin.hx
+@@ -1,25 +1,15 @@
+ package anyparse.grammar.mermaid;
+ 
+-import anyparse.query.BooleanLogic.BooleanLogicSupport;
+-import anyparse.query.CanonicalEdit.EditResult;
+-import anyparse.query.Constructs;
+-import anyparse.query.ControlFlow.ControlFlowSupport;
+-import anyparse.query.GrammarPlugin;
++import anyparse.query.CodelessGrammarPlugin;
+ import anyparse.query.LexicalRegions.LexRegion;
+ import anyparse.query.LexicalRegions.LexRegionKind;
+-import anyparse.query.NamingPolicy.NamingSupport;
+ import anyparse.query.Pattern;
+ import anyparse.query.QueryNode;
+-import anyparse.query.StringFold.StringFoldSupport;
+-import anyparse.query.TokenSpans.TokenSpan;
+-import anyparse.query.TypeSyntax;
+ import anyparse.query.merge.StructuralMerge.MergeShape;
+ import anyparse.runtime.LineEnding;
+ import anyparse.runtime.Span;
+ import haxe.Exception;
+ 
+-using StringTools;
+-
+ /**
+  * The Mermaid flowchart grammar binding for the query engine: what lets `ast`, `source` and the
+  * edit ops read a `.mmd` file through `MermaidProjection`'s tree, and `fmt` re-emit it in the
+@@ -34,7 +24,7 @@ using StringTools;
+  * Everything a code grammar declares and a diagram has no notion of — scopes, types, imports,
+  * control flow, naming — answers empty or null, and the checks that read it no-op.
+  */
+-@:nullSafety(Strict) final class MermaidQueryPlugin implements GrammarPlugin {
++@:nullSafety(Strict) final class MermaidQueryPlugin extends CodelessGrammarPlugin {
+ 
+ 	/** The `--lang` this plugin answers to. */
+ 	public static inline final LANG: String = 'mermaid';
+@@ -45,16 +35,11 @@ using StringTools;
+ 	/** How `apq merge-file` takes this grammar's files apart — by declarations. */
+ 	public static final MERGE: MergeShape = Declarations;
+ 
+-	/** The metavariable sigil a pattern node id opens with. */
+-	private static inline final METAVAR_SIGIL: String = '$';
+-
+ 	/** The kind of a node id, the one a pattern metavariable takes the place of. */
+-	private static inline final ID_KIND: String = 'Id';
++	private static final ID_KIND: String = 'Id';
+ 
+ 	/** The header a pattern statement is parsed under. */
+-	private static inline final PATTERN_HEADER: String = 'flowchart\n';
+-
+-	public function new() {}
++	private static final PATTERN_HEADER: String = 'flowchart\n';
+ 
+ 	public function langName(): String {
+ 		return LANG;
+@@ -68,149 +53,35 @@ using StringTools;
+ 	public function parsePattern(source: String): Pattern {
+ 		final statements: Array<QueryNode> = MermaidProjection.parse(PATTERN_HEADER + source).children;
+ 		if (statements.length < 2) throw new Exception('mermaid: a pattern is one statement, and "$source" holds none');
+-		return new Pattern(metavars(statements[1]), Stmt, source);
+-	}
+-
+-	public function refShape(): RefShape {
+-		return new RefShape('', [], [], [], [], []);
++		return new Pattern(metavars(statements[1], ID_KIND), Stmt, source);
+ 	}
+ 
+ 	public function projectedKinds(): Array<String> {
+ 		return MermaidQueryWalker.projectedKinds();
+ 	}
+ 
+-	public function metaShape(): MetaShape {
+-		return { metaKinds: [], declHostKinds: [] };
+-	}
+-
+-	public function selectKindEquivalence(): KindEquivalence {
+-		return new KindEquivalence([]);
+-	}
+-
+-	/** A flowchart has no type positions: the type-reference projection is the plain one. */
+-	public function parseFileTypeRefs(source: String): QueryNode {
+-		return parseFile(source);
+-	}
+-
+-	public function projectBranchAware(tree: QueryNode, source: String): QueryNode {
+-		return tree;
+-	}
+-
+-	public function typeRefShape(): TypeRefShape {
+-		return { typeRefKinds: [] };
+-	}
+-
+ 	/** The canonical form of `source` (`MermaidWriter` over the Fast parse). */
+ 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
+ 		return LineEnding.rewrite(source, null, lf -> MermaidWriter.write(MermaidParser.parse(lf)));
+ 	}
+ 
+-	/** Null: the writer re-emits the whole document, so `CanonicalEdit` finishes the splice itself. */
+-	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
+-		return null;
+-	}
+-
+-	public function layoutMetrics(?optsJson: String): Null<LayoutMetrics> {
+-		return null;
+-	}
+-
+-	public function memberGapPolicy(?optsJson: String): Null<MemberGapPolicy> {
+-		return null;
+-	}
+-
+-	/** The same canonical form: the grammar has one pipeline. */
+-	public function writeRoundTripPlain(source: String, ?optsJson: String): Null<String> {
+-		return writeRoundTrip(source, optsJson);
+-	}
+-
+ 	public function reconParse(source: String): Bool {
+ 		MermaidSpanParser.parse(source);
+ 		return true;
+ 	}
+ 
+-	public function typeSyntax(typeSource: String): Null<TypeSyntax> {
+-		return null;
+-	}
+-
+-	public function namingSupport(): Null<NamingSupport> {
+-		return null;
+-	}
+-
+-	public function stringFoldSupport(): Null<StringFoldSupport> {
+-		return null;
+-	}
+-
+-	public function maxComplexity(path: String): Null<Int> {
+-		return null;
+-	}
+-
+-	public function controlFlowSupport(): Null<ControlFlowSupport> {
+-		return null;
+-	}
+-
+ 	/**
+ 	 * Every `%%` comment statement of `source`, read off its own parse, in source order. A source
+ 	 * that does not parse answers none (every byte code), the conservative reading for the masking
+ 	 * consumers; the ops parse first and refuse it anyway.
+ 	 */
+-	public function lexicalRegions(source: String): Array<LexRegion> {
++	override public function lexicalRegions(source: String): Array<LexRegion> {
+ 		final document: Null<QueryNode> = try MermaidProjection.parse(source) catch (_: Exception) null;
+ 		final regions: Array<LexRegion> = [];
+ 		if (document != null) collectComments(document, regions);
+ 		return regions;
+ 	}
+ 
+-	/** None yet: the Mermaid grammar has no generated lexical pass and tags no `@:token` terminal. */
+-	public function tokenSpans(source: String, from: Int, to: Int): Array<TokenSpan> {
+-		return [];
+-	}
+-
+-	public function booleanLogicSupport(): Null<BooleanLogicSupport> {
+-		return null;
+-	}
+-
+-	public function knownExtensionMethods(modulePath: String): Null<Array<String>> {
+-		return null;
+-	}
+-
+-	public function checkOverrides(path: String): Null<CheckOverrides> {
+-		return null;
+-	}
+-
+-	public function ambientImportSources(path: String, pkg: String): AmbientImports {
+-		return { sources: [], bounded: true };
+-	}
+-
+-	public function ambientImportGovernance(path: String): Null<AmbientImportGovernance> {
+-		return null;
+-	}
+-
+-	public function ambientImportGovernedFiles(path: String): Null<AmbientImportGovernedFiles> {
+-		return null;
+-	}
+-
+-	public function ambientImportSites(path: String, pkg: String): Array<String> {
+-		return [];
+-	}
+-
+-	public function typedOptionsRewrite(
+-		source: String, kit: String, reformat: Bool, ?optsJson: String, ?subjects: Array<String>
+-	): Null<EditResult> {
+-		return null;
+-	}
+-
+-	public function constructs(): Null<Constructs> {
+-		return null;
+-	}
+-
+-	/** `node` with every node id `$name` turned into the metavariable `name`. */
+-	private static function metavars(node: QueryNode): QueryNode {
+-		final name: Null<String> = node.name;
+-		return node.kind == ID_KIND && name != null && name.startsWith(METAVAR_SIGIL) && name.length > 1
+-			? new QueryNode(Metavar.KIND, name.substr(1), [], node.span)
+-			: new QueryNode(node.kind, node.name, node.children.map(metavars), node.span);
+-	}
+-
+ 	/** Push the line-comment region of every `Comment` statement under `node`. */
+ 	private static function collectComments(node: QueryNode, out: Array<LexRegion>): Void {
+ 		final span: Null<Span> = node.span;
+diff --git a/src/anyparse/grammar/shell/ShellQueryPlugin.hx b/src/anyparse/grammar/shell/ShellQueryPlugin.hx
+index 3b70e0f75..b38f4e88b 100644
+--- a/src/anyparse/grammar/shell/ShellQueryPlugin.hx
++++ b/src/anyparse/grammar/shell/ShellQueryPlugin.hx
+@@ -1,16 +1,9 @@
+ package anyparse.grammar.shell;
+ 
+-import anyparse.query.BooleanLogic.BooleanLogicSupport;
+-import anyparse.query.CanonicalEdit.EditResult;
++import anyparse.query.CodelessGrammarPlugin;
+ import anyparse.query.Constructs;
+-import anyparse.query.ControlFlow.ControlFlowSupport;
+-import anyparse.query.GrammarPlugin;
+-import anyparse.query.LexicalRegions.LexRegion;
+-import anyparse.query.NamingPolicy.NamingSupport;
+ import anyparse.query.Pattern;
+ import anyparse.query.QueryNode;
+-import anyparse.query.StringFold.StringFoldSupport;
+-import anyparse.query.TokenSpans.TokenSpan;
+ import anyparse.query.merge.StructuralMerge.MergeShape;
+ import anyparse.runtime.ParseError;
+ import anyparse.runtime.Span;
+@@ -18,14 +11,12 @@ import anyparse.runtime.Span;
+ /**
+  * Projects complete shell scripts for structural queries.
+  */
+-@:nullSafety(Strict) final class ShellQueryPlugin implements GrammarPlugin {
++@:nullSafety(Strict) final class ShellQueryPlugin extends CodelessGrammarPlugin {
+ 
+ 	public static inline final LANG: String = 'shell';
+ 	public static final EXTENSIONS: Array<String> = ['.sh', '.bash'];
+ 	public static final MERGE: MergeShape = Declarations;
+ 
+-	public function new() {}
+-
+ 	public function langName(): String {
+ 		return LANG;
+ 	}
+@@ -44,123 +35,17 @@ import anyparse.runtime.Span;
+ 		return new Pattern(syntax.length == 1 ? syntax[0] : tree, Expr, source);
+ 	}
+ 
+-	public function refShape(): RefShape {
+-		return new RefShape('', [], [], [], [], []);
+-	}
+-
+ 	public function projectedKinds(): Array<String> {
+ 		return ['ShellList'].concat(ShellListQueryWalker.projectedKinds());
+ 	}
+ 
+-	public function metaShape(): MetaShape {
+-		return { metaKinds: [], declHostKinds: [] };
+-	}
+-
+-	public function selectKindEquivalence(): KindEquivalence {
+-		return new KindEquivalence([]);
+-	}
+-
+-	public function parseFileTypeRefs(source: String): QueryNode {
+-		return parseFile(source);
+-	}
+-
+-	public function projectBranchAware(tree: QueryNode, source: String): QueryNode {
+-		return tree;
+-	}
+-
+-	public function typeRefShape(): TypeRefShape {
+-		return { typeRefKinds: [] };
+-	}
+-
+ 	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
+ 		return try ShellListWriter.write(ShellListParser.parse(source), ShellWordFormat.WRITE_OPTIONS) catch (_: ParseError) null;
+ 	}
+ 
+-	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
+-		return null;
+-	}
+-
+-	public function layoutMetrics(?optsJson: String): Null<LayoutMetrics> {
+-		return null;
+-	}
+-
+-	public function memberGapPolicy(?optsJson: String): Null<MemberGapPolicy> {
+-		return null;
+-	}
+-
+-	public function writeRoundTripPlain(source: String, ?optsJson: String): Null<String> {
+-		return writeRoundTrip(source, optsJson);
+-	}
+-
+ 	public function reconParse(source: String): Bool {
+ 		ShellListParser.parse(source);
+ 		return true;
+ 	}
+ 
+-	public function typeSyntax(typeSource: String): Null<anyparse.query.TypeSyntax> {
+-		return null;
+-	}
+-
+-	public function namingSupport(): Null<NamingSupport> {
+-		return null;
+-	}
+-
+-	public function stringFoldSupport(): Null<StringFoldSupport> {
+-		return null;
+-	}
+-
+-	public function maxComplexity(path: String): Null<Int> {
+-		return null;
+-	}
+-
+-	public function controlFlowSupport(): Null<ControlFlowSupport> {
+-		return null;
+-	}
+-
+-	public function lexicalRegions(source: String): Array<LexRegion> {
+-		return [];
+-	}
+-
+-	public function tokenSpans(source: String, from: Int, to: Int): Array<TokenSpan> {
+-		return [];
+-	}
+-
+-	public function booleanLogicSupport(): Null<BooleanLogicSupport> {
+-		return null;
+-	}
+-
+-	public function constructs(): Null<Constructs> {
+-		return null;
+-	}
+-
+-	public function knownExtensionMethods(modulePath: String): Null<Array<String>> {
+-		return null;
+-	}
+-
+-	public function checkOverrides(path: String): Null<CheckOverrides> {
+-		return null;
+-	}
+-
+-	public function ambientImportSources(path: String, pkg: String): AmbientImports {
+-		return { sources: [], bounded: true };
+-	}
+-
+-	public function ambientImportGovernance(path: String): Null<AmbientImportGovernance> {
+-		return null;
+-	}
+-
+-	public function ambientImportGovernedFiles(path: String): Null<AmbientImportGovernedFiles> {
+-		return null;
+-	}
+-
+-	public function ambientImportSites(path: String, pkg: String): Array<String> {
+-		return [];
+-	}
+-
+-	public function typedOptionsRewrite(
+-		source: String, kit: String, reformat: Bool, ?optsJson: String, ?subjects: Array<String>
+-	): Null<EditResult> {
+-		return null;
+-	}
+-
+ }
+diff --git a/src/anyparse/grammar/shell/ShellWordFormat.hx b/src/anyparse/grammar/shell/ShellWordFormat.hx
+index 3faab0078..359a2d8f8 100644
+--- a/src/anyparse/grammar/shell/ShellWordFormat.hx
++++ b/src/anyparse/grammar/shell/ShellWordFormat.hx
+@@ -10,31 +10,7 @@ import anyparse.format.text.UnknownPolicy;
+ @:nullSafety(Strict) final class ShellWordFormat implements anyparse.format.Format {
+ 
+ 	/** Rendering preserves the layout already captured by the grammar, including the end of the source. */
+-	public static final WRITE_OPTIONS: anyparse.format.WriteOptions = {
+-		indentChar: Space,
+-		indentSize: 2,
+-		tabWidth: 2,
+-		lineWidth: 100,
+-		lineEnd: '\n',
+-		finalNewline: false,
+-		keyValueSpace: false,
+-		entrySpace: false,
+-		trailingWhitespace: false,
+-		maxConsecutiveBlanks: -1,
+-		commentStyle: Verbatim,
+-		arrayMatrixWrap: NoMatrixWrap,
+-		trailingComma: Keep,
+-		conditionalPolicy: Aligned,
+-		alignInlineSwitchCaseBody: false,
+-		comprehensionCuddledOpen: false,
+-		soleItemCuddledBrackets: false,
+-		soleObjectCuddledBrackets: false,
+-		methodChainCuddledLinks: false,
+-		ternaryCuddledBraces: false,
+-		addLineCommentSpace: false,
+-		normalizeLineCommentIndent: false,
+-		compressSuccessiveParenthesis: false
+-	};
++	public static final WRITE_OPTIONS: anyparse.format.WriteOptions = anyparse.format.VerbatimLayout.WRITE_OPTIONS;
+ 
+ 	public var name(default, null): String = 'Shell word';
+ 	public var version(default, null): String = '1';
+diff --git a/src/anyparse/grammar/tsv/TsvCell.hx b/src/anyparse/grammar/tsv/TsvCell.hx
+new file mode 100644
+index 000000000..4b49c9d4d
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvCell.hx
+@@ -0,0 +1,9 @@
++package anyparse.grammar.tsv;
++
++/** One cell. The query walker reads it as a `Cell` node named by its text. */
++@:peg @:spanned('Cell') typedef TsvCell = {
++
++	@:queryName
++	final text: TsvCellText;
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvCellText.hx b/src/anyparse/grammar/tsv/TsvCellText.hx
+new file mode 100644
+index 000000000..c434f541c
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvCellText.hx
+@@ -0,0 +1,5 @@
++package anyparse.grammar.tsv;
++
++/** The text of one cell: every byte up to the next tab or line break. Plain TSV has no quoting and no escape. */
++@:re('[^\\t\\r\\n]*') @:decode('anyparse.grammar.tsv.TsvText.decode') @:encode('anyparse.grammar.tsv.TsvText.encode')
++abstract TsvCellText(String) from String to String {}
+diff --git a/src/anyparse/grammar/tsv/TsvDocument.hx b/src/anyparse/grammar/tsv/TsvDocument.hx
+new file mode 100644
+index 000000000..c4325a879
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvDocument.hx
+@@ -0,0 +1,7 @@
++package anyparse.grammar.tsv;
++
++/**
++ * The one answer to "how is a TSV document read into rows": every byte belongs to a row, and a document of no bytes has none.
++ * The exception is a byte order mark that opens the document or a cell: skipped, as in every text grammar, so it is not written back.
++ */
++@:peg @:schema(anyparse.grammar.tsv.TsvFormat) typedef TsvDocument = { final rows: Array<TsvRow>; }
+diff --git a/src/anyparse/grammar/tsv/TsvFormat.hx b/src/anyparse/grammar/tsv/TsvFormat.hx
+new file mode 100644
+index 000000000..cc4f6b477
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvFormat.hx
+@@ -0,0 +1,34 @@
++package anyparse.grammar.tsv;
++
++import anyparse.format.Encoding;
++import anyparse.format.VerbatimLayout;
++import anyparse.format.WriteOptions;
++import anyparse.format.text.FieldLookup;
++import anyparse.format.text.KeySyntax;
++import anyparse.format.text.MissingPolicy;
++import anyparse.format.text.UnknownPolicy;
++
++/**
++ * A grammar rule matches every byte: a blank belongs to its cell. Only a byte order mark is skipped (`TsvDocument`).
++ */
++@:nullSafety(Strict) final class TsvFormat implements anyparse.format.Format {
++
++	/** Rendering adds nothing to the bytes the grammar captured, the end of the document included. */
++	public static final WRITE_OPTIONS: WriteOptions = VerbatimLayout.WRITE_OPTIONS;
++
++	public var name(default, null): String = 'TSV';
++	public var version(default, null): String = '1';
++	public var encoding(default, null): Encoding = Encoding.UTF8;
++	public var whitespace(default, null): String = '';
++	public var mappingOpen(default, null): String = '';
++	public var mappingClose(default, null): String = '';
++	public var keyValueSep(default, null): String = '';
++	public var entrySep(default, null): String = '';
++	public var fieldLookup(default, null): FieldLookup = FieldLookup.ByPosition;
++	public var keySyntax(default, null): KeySyntax = KeySyntax.Unquoted;
++	public var onUnknown(default, null): UnknownPolicy = UnknownPolicy.Error;
++	public var onMissing(default, null): MissingPolicy = MissingPolicy.Error;
++
++	public function new() {}
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvLineEnd.hx b/src/anyparse/grammar/tsv/TsvLineEnd.hx
+new file mode 100644
+index 000000000..8eb2e94dc
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvLineEnd.hx
+@@ -0,0 +1,4 @@
++package anyparse.grammar.tsv;
++
++/** What ends a row: `\r\n`, `\n`, a lone `\r`, or the end of the document. */
++@:re('(?:\\r\\n?|\\n|(?![\\s\\S]))') @:rawString abstract TsvLineEnd(String) from String to String {}
+diff --git a/src/anyparse/grammar/tsv/TsvNextCell.hx b/src/anyparse/grammar/tsv/TsvNextCell.hx
+new file mode 100644
+index 000000000..b6e72916f
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvNextCell.hx
+@@ -0,0 +1,9 @@
++package anyparse.grammar.tsv;
++
++/** A cell after the first one of its row, with the tab that leads it. */
++@:peg typedef TsvNextCell = {
++
++	@:lead('\t')
++	final cell: TsvCell;
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvParser.hx b/src/anyparse/grammar/tsv/TsvParser.hx
+new file mode 100644
+index 000000000..39abe066d
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvParser.hx
+@@ -0,0 +1,5 @@
++package anyparse.grammar.tsv;
++
++/** The Fast parser of a TSV document: `parse(source): TsvDocument`. */
++@:build(anyparse.macro.Build.buildParser(anyparse.grammar.tsv.TsvDocument))
++@:nullSafety(Strict) final class TsvParser {}
+diff --git a/src/anyparse/grammar/tsv/TsvProjection.hx b/src/anyparse/grammar/tsv/TsvProjection.hx
+new file mode 100644
+index 000000000..ca9ce72c2
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvProjection.hx
+@@ -0,0 +1,54 @@
++package anyparse.grammar.tsv;
++
++import anyparse.query.QueryNode;
++import anyparse.runtime.Span;
++
++/**
++ * The query tree of a TSV document, and so its `--select` vocabulary:
++ *
++ *  - `Document` — the synthetic root over the one table; no span.
++ *  - `Table` — every row, in source order.
++ *  - `Row` — a record of its columns; its span leaves out the line end.
++ *  - `Column` — one field of a row, NAMED by its index from 0 (`Column:2`), over its cell.
++ *  - `Cell` — named by its text (`Cell:done`).
++ *
++ * A row is a record keyed by column index, so a path reads `<row>.<column>` and `--where <column>=<value>` picks rows.
++ */
++@:nullSafety(Strict) final class TsvProjection {
++
++	/** The synthetic root kind. */
++	public static final DOCUMENT: String = 'Document';
++
++	/** The list of rows. */
++	public static final TABLE: String = 'Table';
++
++	/** One row (`TsvRow`'s `@:spanned` kind). */
++	public static final ROW: String = 'Row';
++
++	/** One field of a row. */
++	public static final COLUMN: String = 'Column';
++
++	/** The text of a field (`TsvCell`'s `@:spanned` kind). */
++	public static final CELL: String = 'Cell';
++
++	/** Parse `source` and project it. */
++	public static function parse(source: String): QueryNode {
++		return new QueryNode(DOCUMENT, null, [
++			new QueryNode(TABLE, null, TsvQueryWalker.walk(source, false).map(rowOf), new Span(0, source.length))
++		]);
++	}
++
++	/** The span of every cell of `source`, in source order. */
++	public static function cellSpans(source: String): Array<Span> {
++		return [ for (row in TsvQueryWalker.walk(source, false)) for (cell in row.children) cell.requireSpan() ];
++	}
++
++	/** `row` as the walker gives it, its cells each put under the column that holds it. */
++	private static function rowOf(row: QueryNode): QueryNode {
++		final columns: Array<QueryNode> = [
++			for (index => cell in row.children) new QueryNode(COLUMN, '$index', [cell], cell.requireSpan())
++		];
++		return new QueryNode(ROW, null, columns, new Span(columns[0].requireSpan().from, columns[columns.length - 1].requireSpan().to));
++	}
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvQueryPlugin.hx b/src/anyparse/grammar/tsv/TsvQueryPlugin.hx
+new file mode 100644
+index 000000000..41b6d41ee
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvQueryPlugin.hx
+@@ -0,0 +1,91 @@
++package anyparse.grammar.tsv;
++
++import anyparse.query.CodelessGrammarPlugin;
++import anyparse.query.GrammarPlugin;
++import anyparse.query.Pattern;
++import anyparse.query.QueryNode;
++import anyparse.query.merge.StructuralMerge.MergeShape;
++import anyparse.runtime.Span;
++import haxe.Exception;
++
++using Lambda;
++
++/**
++ * The TSV grammar binding for the query engine, over `TsvProjection`'s tree. The writer gives a document back byte for
++ * byte, so the canonical gate refuses one only for a byte order mark the parser skipped (`TsvDocument`). TSV has no
++ * quoting: a file with quoted cells is CSV's sister and reads here with its quotes as text.
++ *
++ * A pattern is one row, matched whole; a pattern of one cell is that cell, wherever it stands. A cell `$name` is a metavariable.
++ */
++@:nullSafety(Strict) final class TsvQueryPlugin extends CodelessGrammarPlugin {
++
++	/** The `--lang` this plugin answers to. */
++	public static inline final LANG: String = 'tsv';
++
++	/** The file extensions (lower case, with the dot) a file of this grammar carries; the CLI routes such a file here. */
++	public static final EXTENSIONS: Array<String> = ['.tsv'];
++
++	/** How `apq merge-file` takes this grammar's files apart: a row is a record keyed by its first cell. */
++	public static final MERGE: MergeShape = Records;
++
++	public function langName(): String {
++		return LANG;
++	}
++
++	public function parseFile(source: String): QueryNode {
++		return TsvProjection.parse(source);
++	}
++
++	public function parsePattern(source: String): Pattern {
++		final rows: Array<QueryNode> = TsvProjection.parse(source).children[0].children;
++		if (rows.length != 1) throw new Exception('tsv: a pattern is one row, and this one holds ${rows.length}');
++		final row: QueryNode = rows[0];
++		return new Pattern(metavars(row.children.length == 1 ? row.children[0].children[0] : row, TsvProjection.CELL), Expr, source);
++	}
++
++	override public function refShape(): RefShape {
++		final shape: RefShape = super.refShape();
++		shape.arrayLiteralKind = TsvProjection.TABLE;
++		shape.objectLiteralKind = TsvProjection.ROW;
++		shape.stringLiteralKinds = [TsvProjection.CELL];
++		shape.dataDocument = true;
++		return shape;
++	}
++
++	public function projectedKinds(): Array<String> {
++		return [
++			TsvProjection.DOCUMENT,
++			TsvProjection.TABLE,
++			TsvProjection.ROW,
++			TsvProjection.COLUMN,
++			TsvProjection.CELL
++		];
++	}
++
++	/**
++	 * The document byte for byte, but for a byte order mark the parser skipped (`TsvDocument`).
++	 */
++	public function writeRoundTrip(source: String, ?optsJson: String): Null<String> {
++		return TsvWriter.write(TsvParser.parse(source), TsvFormat.WRITE_OPTIONS);
++	}
++
++	public function reconParse(source: String): Bool {
++		TsvSpanParser.parse(source);
++		return true;
++	}
++
++	/**
++	 * Each edit must stay inside one cell and write a cell's text, else it throws: a blank is data here, so the element ops,
++	 * which take the blanks around an element with it, would move columns or join rows in a document that still parses.
++	 */
++	override public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
++		final cells: Array<Span> = TsvProjection.cellSpans(source);
++		for (edit in edits) {
++			final insideCell: Bool = cells.exists(cell -> cell.from <= edit.span.from && edit.span.to <= cell.to);
++			if (!insideCell || TsvText.holdsSeparator(edit.text))
++				throw new Exception('an edit of a TSV document rewrites the text of one cell; it adds or removes no row or column');
++		}
++		return null;
++	}
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvQueryWalker.hx b/src/anyparse/grammar/tsv/TsvQueryWalker.hx
+new file mode 100644
+index 000000000..4724e6865
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvQueryWalker.hx
+@@ -0,0 +1,5 @@
++package anyparse.grammar.tsv;
++
++/** The generated walk of the span parser's tree onto `QueryNode`; `TsvProjection` turns it into a table. */
++@:build(anyparse.macro.Build.buildQueryWalker(anyparse.grammar.tsv.TsvDocument, anyparse.grammar.tsv.TsvSpanParser))
++@:nullSafety(Strict) final class TsvQueryWalker {}
+diff --git a/src/anyparse/grammar/tsv/TsvRow.hx b/src/anyparse/grammar/tsv/TsvRow.hx
+new file mode 100644
+index 000000000..334a9d537
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvRow.hx
+@@ -0,0 +1,13 @@
++package anyparse.grammar.tsv;
++
++/** One line of a TSV document. It holds at least one cell: an empty line is a row of one empty cell. */
++@:peg @:spanned('Row') typedef TsvRow = {
++
++	final first: TsvCell;
++
++	@:tryparse
++	final rest: Array<TsvNextCell>;
++
++	final lineEnd: TsvLineEnd;
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvSpanParser.hx b/src/anyparse/grammar/tsv/TsvSpanParser.hx
+new file mode 100644
+index 000000000..e040b4006
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvSpanParser.hx
+@@ -0,0 +1,5 @@
++package anyparse.grammar.tsv;
++
++/** The span-bearing parser of a TSV document, which `TsvQueryWalker` reads. */
++@:build(anyparse.macro.Build.buildParser(anyparse.grammar.tsv.TsvDocument, { spans: true }))
++@:nullSafety(Strict) final class TsvSpanParser {}
+diff --git a/src/anyparse/grammar/tsv/TsvText.hx b/src/anyparse/grammar/tsv/TsvText.hx
+new file mode 100644
+index 000000000..4d4ee9fd3
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvText.hx
+@@ -0,0 +1,29 @@
++package anyparse.grammar.tsv;
++
++import haxe.Exception;
++
++using Lambda;
++using StringTools;
++
++/** The cell codec of the TSV grammar, named by `TsvCellText`: a cell is its own bytes, both ways. */
++@:nullSafety(Strict) final class TsvText {
++
++	/** What no cell can hold: a tab ends the cell, a line break its row. */
++	private static final SEPARATORS: Array<String> = ['\t', '\n', '\r'];
++
++	public static inline function decode(raw: String): String {
++		return raw;
++	}
++
++	/** `cell` as written; throws on one that holds a separator, which would read back as two cells or two rows. */
++	public static function encode(cell: String): String {
++		if (holdsSeparator(cell)) throw new Exception('a TSV cell cannot hold a tab or a line break: plain TSV has no escape for one');
++		return cell;
++	}
++
++	/** Whether `text` holds a tab or a line break, so that it is no one cell. */
++	public static function holdsSeparator(text: String): Bool {
++		return SEPARATORS.exists(separator -> text.contains(separator));
++	}
++
++}
+diff --git a/src/anyparse/grammar/tsv/TsvWriter.hx b/src/anyparse/grammar/tsv/TsvWriter.hx
+new file mode 100644
+index 000000000..b91d2a278
+--- /dev/null
++++ b/src/anyparse/grammar/tsv/TsvWriter.hx
+@@ -0,0 +1,7 @@
++package anyparse.grammar.tsv;
++
++/**
++ * The one answer to "how is a TSV document written": byte for byte as `TsvDocument` read it; a cell holding a separator is refused.
++ */
++@:build(anyparse.macro.Build.buildWriter(anyparse.grammar.tsv.TsvDocument, anyparse.format.WriteOptions))
++@:nullSafety(Strict) final class TsvWriter {}
+diff --git a/src/anyparse/macro/WriterCodegen.hx b/src/anyparse/macro/WriterCodegen.hx
+index eb21bdb80..43ed394c8 100644
+--- a/src/anyparse/macro/WriterCodegen.hx
++++ b/src/anyparse/macro/WriterCodegen.hx
+@@ -169,7 +169,7 @@ typedef NodeEntry = { name: String, ruleFn: String };
+ 	): Field {
+ 		final finalNewline: Expr = alone ? macro false : macro _opt.finalNewline;
+ 		final options: WriterEntryOptions = entryOptions(formatInfo, optionsCT);
+-		final writeCall: Expr = { expr: ECall(macro $i{ruleFn}, [macro value, macro _opt]), pos: Context.currentPos() };
++		final writeCall: Expr = ruleCall(ruleFn, formatInfo);
+ 		final body: Expr = macro {
+ 			final _opt: $optionsCT = $e{options.resolve};
+ 			return anyparse.core.Renderer.render(
+@@ -199,7 +199,7 @@ typedef NodeEntry = { name: String, ruleFn: String };
+ 		rootFn: String, rootReturnCT: ComplexType, formatInfo: FormatReader.FormatInfo, optionsCT: ComplexType
+ 	): Field {
+ 		final options: WriterEntryOptions = entryOptions(formatInfo, optionsCT);
+-		final writeCall: Expr = { expr: ECall(macro $i{rootFn}, [macro value, macro _opt]), pos: Context.currentPos() };
++		final writeCall: Expr = ruleCall(rootFn, formatInfo);
+ 		final body: Expr = macro {
+ 			final _opt: $optionsCT = $e{options.resolve};
+ 			return $writeCall;
+@@ -212,6 +212,15 @@ typedef NodeEntry = { name: String, ruleFn: String };
+ 		};
+ 	}
+ 
++	/**
++	 * The entry's call of the rule `ruleFn`. A format that declares no whitespace has every blank matched by a rule, so the
++	 * whole Doc is content (`D.verbatim`): the renderer would otherwise drop the blanks that end a line.
++	 */
++	private static function ruleCall(ruleFn: String, formatInfo: FormatReader.FormatInfo): Expr {
++		final call: Expr = { expr: ECall(macro $i{ruleFn}, [macro value, macro _opt]), pos: Context.currentPos() };
++		return formatInfo.whitespace == '' ? macro anyparse.core.D.verbatim($call) : call;
++	}
++
+ 	private static function optionsComplexType(optionsTypePath: String): ComplexType {
+ 		final simple: String = simpleName(optionsTypePath);
+ 		final pack: Array<String> = packOf(optionsTypePath);
+diff --git a/src/anyparse/query/CodelessGrammarPlugin.hx b/src/anyparse/query/CodelessGrammarPlugin.hx
+new file mode 100644
+index 000000000..9eb92c187
+--- /dev/null
++++ b/src/anyparse/query/CodelessGrammarPlugin.hx
+@@ -0,0 +1,158 @@
++package anyparse.query;
++
++import anyparse.query.BooleanLogic.BooleanLogicSupport;
++import anyparse.query.CanonicalEdit.EditResult;
++import anyparse.query.ControlFlow.ControlFlowSupport;
++import anyparse.query.GrammarPlugin;
++import anyparse.query.LexicalRegions.LexRegion;
++import anyparse.query.NamingPolicy.NamingSupport;
++import anyparse.query.Pattern;
++import anyparse.query.StringFold.StringFoldSupport;
++import anyparse.query.TokenSpans.TokenSpan;
++import anyparse.runtime.Span;
++
++/**
++ * The one answer to "what does a grammar with no code notions answer the query engine": no scope, type, import, control
++ * flow or naming, so every check that reads one no-ops. A plugin of a data or document grammar extends it and answers what
++ * is left abstract — its name, its two parses, its kinds and its writer — and overrides whatever its grammar does have.
++ */
++@:nullSafety(Strict) abstract class CodelessGrammarPlugin implements GrammarPlugin {
++
++	/** The sigil a pattern node named as a metavariable opens with. */
++	private static inline final METAVAR_SIGIL: String = '$';
++
++	public function new() {}
++
++	public abstract function langName(): String;
++
++	public abstract function parseFile(source: String): QueryNode;
++
++	public abstract function parsePattern(source: String): Pattern;
++
++	public abstract function projectedKinds(): Array<String>;
++
++	public abstract function writeRoundTrip(source: String, ?optsJson: String): Null<String>;
++
++	public abstract function reconParse(source: String): Bool;
++
++	/** The six binding slots empty: the grammar binds no names. */
++	public function refShape(): RefShape {
++		return new RefShape('', [], [], [], [], []);
++	}
++
++	public function metaShape(): MetaShape {
++		return { metaKinds: [], declHostKinds: [] };
++	}
++
++	public function selectKindEquivalence(): KindEquivalence {
++		return new KindEquivalence([]);
++	}
++
++	/** With no type positions the type-reference projection is the plain one. */
++	public function parseFileTypeRefs(source: String): QueryNode {
++		return parseFile(source);
++	}
++
++	public function projectBranchAware(tree: QueryNode, source: String): QueryNode {
++		return tree;
++	}
++
++	public function typeRefShape(): TypeRefShape {
++		return { typeRefKinds: [] };
++	}
++
++	/** Null: the writer re-emits the whole document, so `CanonicalEdit` finishes the splice itself. */
++	public function layoutSplice(source: String, edits: Array<{ span: Span, text: String }>): Null<String> {
++		return null;
++	}
++
++	public function layoutMetrics(?optsJson: String): Null<LayoutMetrics> {
++		return null;
++	}
++
++	public function memberGapPolicy(?optsJson: String): Null<MemberGapPolicy> {
++		return null;
++	}
++
++	/** The same text as `writeRoundTrip`: the grammar has one pipeline. */
++	public function writeRoundTripPlain(source: String, ?optsJson: String): Null<String> {
++		return writeRoundTrip(source, optsJson);
++	}
++
++	public function typeSyntax(typeSource: String): Null<TypeSyntax> {
++		return null;
++	}
++
++	public function namingSupport(): Null<NamingSupport> {
++		return null;
++	}
++
++	public function stringFoldSupport(): Null<StringFoldSupport> {
++		return null;
++	}
++
++	public function maxComplexity(path: String): Null<Int> {
++		return null;
++	}
++
++	public function controlFlowSupport(): Null<ControlFlowSupport> {
++		return null;
++	}
++
++	/** None: every byte reads as code, the conservative answer for the masking consumers. */
++	public function lexicalRegions(source: String): Array<LexRegion> {
++		return [];
++	}
++
++	/** None: the grammar has no generated lexical pass and tags no `@:token` terminal. */
++	public function tokenSpans(source: String, from: Int, to: Int): Array<TokenSpan> {
++		return [];
++	}
++
++	public function booleanLogicSupport(): Null<BooleanLogicSupport> {
++		return null;
++	}
++
++	public function constructs(): Null<Constructs> {
++		return null;
++	}
++
++	public function knownExtensionMethods(modulePath: String): Null<Array<String>> {
++		return null;
++	}
++
++	public function checkOverrides(path: String): Null<CheckOverrides> {
++		return null;
++	}
++
++	public function ambientImportSources(path: String, pkg: String): AmbientImports {
++		return { sources: [], bounded: true };
++	}
++
++	public function ambientImportGovernance(path: String): Null<AmbientImportGovernance> {
++		return null;
++	}
++
++	public function ambientImportGovernedFiles(path: String): Null<AmbientImportGovernedFiles> {
++		return null;
++	}
++
++	public function ambientImportSites(path: String, pkg: String): Array<String> {
++		return [];
++	}
++
++	public function typedOptionsRewrite(
++		source: String, kit: String, reformat: Bool, ?optsJson: String, ?subjects: Array<String>
++	): Null<EditResult> {
++		return null;
++	}
++
++	/** `node` with every `nameKind` node named `$name` turned into the metavariable `name` — how a grammar's pattern spells one. */
++	private function metavars(node: QueryNode, nameKind: String): QueryNode {
++		final name: Null<String> = node.name;
++		return node.kind == nameKind && name != null && name.startsWith(METAVAR_SIGIL) && name.length > 1
++			? new QueryNode(Metavar.KIND, name.substr(1), [], node.span)
++			: new QueryNode(node.kind, name, node.children.map(child -> metavars(child, nameKind)), node.span);
++	}
++
++}
+diff --git a/src/anyparse/query/PackageDocumentCarry.hx b/src/anyparse/query/PackageDocumentCarry.hx
+index fc304cdd7..cad892d91 100644
+--- a/src/anyparse/query/PackageDocumentCarry.hx
++++ b/src/anyparse/query/PackageDocumentCarry.hx
+@@ -113,10 +113,10 @@ private typedef ParsedDocument = {
+ 		final spans: Array<Span> = [];
+ 		for (element in array.children) {
+ 			if (element.kind != JsonProjection.OBJECT) break;
+-			spans.push(JsonProjection.spanOf(element));
++			spans.push(element.requireSpan());
+ 		}
+ 		final records: Array<String> = spans.map(span -> text.substring(span.from, span.to));
+-		final first: Int = spans.length > 0 ? spans[0].from : skipSpace(text, JsonProjection.spanOf(array).from + 1);
++		final first: Int = spans.length > 0 ? spans[0].from : skipSpace(text, array.requireSpan().from + 1);
+ 		return {
+ 			prefix: text.substring(0, first),
+ 			records: records,
+diff --git a/src/anyparse/query/QueryNode.hx b/src/anyparse/query/QueryNode.hx
+index 8c5ade130..e913ca0db 100644
+--- a/src/anyparse/query/QueryNode.hx
++++ b/src/anyparse/query/QueryNode.hx
+@@ -2,6 +2,7 @@ package anyparse.query;
+ 
+ import anyparse.runtime.Span;
+ import anyparse.runtime.TokenLog;
++import haxe.Exception;
+ 
+ /**
+  * Generic AST node view exposed by a `GrammarPlugin` to the query
+@@ -117,4 +118,11 @@ import anyparse.runtime.TokenLog;
+ 		return null;
+ 	}
+ 
++	/**
++	 * The one answer to "where does a node that must stand somewhere stand": its `span`, or a throw naming its kind.
++	 */
++	public function requireSpan(): Span {
++		return span ?? throw new Exception('a $kind node carries no span');
++	}
++
+ }
+diff --git a/src/anyparse/query/TypePathRegistries.hx b/src/anyparse/query/TypePathRegistries.hx
+index 3c2396b6d..73c9c7b41 100644
+--- a/src/anyparse/query/TypePathRegistries.hx
++++ b/src/anyparse/query/TypePathRegistries.hx
+@@ -162,7 +162,7 @@ typedef TypePathMove = { final oldPath: String; final newPath: String; }
+ 
+ 	/** The string node `value` decoded by the format's own `unescapeChar`; the parser has refused an escape JSON does not define. */
+ 	private static function slotOf(value: QueryNode, json: String): StringSlot {
+-		final span: Span = JsonProjection.spanOf(value);
++		final span: Span = value.requireSpan();
+ 		final inner: Span = new Span(span.from + 1, span.to - 1);
+ 		final decoded: StringBuf = new StringBuf();
+ 		final offsets: Array<Int> = [];
+diff --git a/src/anyparse/query/cli/command/GetCommand.hx b/src/anyparse/query/cli/command/GetCommand.hx
+index bcb8e5f61..17ee9bbd8 100644
+--- a/src/anyparse/query/cli/command/GetCommand.hx
++++ b/src/anyparse/query/cli/command/GetCommand.hx
+@@ -46,7 +46,7 @@ typedef LoadedDocument = {
+ 	}
+ 
+ 	public function summary(): String {
+-		return 'Print the value at a dotted path of a data document (JSON)';
++		return 'Print the value at a dotted path of a data document (JSON, TSV)';
+ 	}
+ 
+ 	/** Under `--where` every document is routed by its own extension, so the call names no language. */
+@@ -228,13 +228,15 @@ typedef LoadedDocument = {
+ 		CliIo.sysPrint("Usage: apq get <file|-> <path> | apq get <file|-> --select '<sel>' [<path>]\n");
+ 		CliIo.sysPrint('       apq get --where <path>=<value> <file|dir|glob>…\n');
+ 		CliIo.sysPrint('\n');
+-		CliIo.sysPrint('Print the value at <path> of a data document (JSON): a string decoded and unquoted,\n');
++		CliIo.sysPrint('Print the value at <path> of a data document (JSON, TSV): a string decoded and unquoted,\n');
+ 		CliIo.sysPrint('a number / boolean / null as written, an object or array as compact JSON.\n');
++		CliIo.sysPrint('A TSV document is an array of rows, a row an object keyed by column index (from 0).\n');
+ 		CliIo.sysPrint('A missing path exits 1 with the reason on stderr; a code file is refused.\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('Path:\n');
+ 		CliIo.sysPrint('  a.b.c         keys joined by "."; a digit segment indexes an array (a.0.b)\n');
+ 		CliIo.sysPrint('  a\\.b          "\\." is a dot inside a key, "\\\\" a backslash\n');
++		CliIo.sysPrint('  3.1           column 1 of row 3 of a TSV document; --where 1=x: its rows holding x there\n');
+ 		CliIo.sysPrint('  .             the whole document (also the empty path)\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('Options:\n');
+diff --git a/test/probes/cli/kit.json b/test/probes/cli/kit.json
+index 517f72fc4..39cedd89b 100644
+--- a/test/probes/cli/kit.json
++++ b/test/probes/cli/kit.json
+@@ -448,7 +448,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "a5292042fe7e484d",
++				"err": "6455a52d8ed26d36",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -483,7 +483,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "a5292042fe7e484d",
++				"err": "6455a52d8ed26d36",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -517,7 +517,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "a5292042fe7e484d",
++				"err": "6455a52d8ed26d36",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -553,7 +553,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "a5292042fe7e484d",
++				"err": "6455a52d8ed26d36",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -589,7 +589,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "a5292042fe7e484d",
++				"err": "6455a52d8ed26d36",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -2948,7 +2948,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "2349055e90b7cd14",
++				"err": "f39451d36a202725",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -7328,7 +7328,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "c9b79d87bd80d8b3",
++				"err": "34aa79ca0a654785",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -7398,7 +7398,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "96cb690586fe94ff",
++				"err": "13f8a493119382d8",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -7428,7 +7428,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "872d521bffcdf977",
++				"err": "9d5f0dd58d419309",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -7458,7 +7458,7 @@
+ 			"expect": {
+ 				"exit": 2,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "c9b79d87bd80d8b3",
++				"err": "34aa79ca0a654785",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+@@ -8309,7 +8309,7 @@
+ 			"expect": {
+ 				"exit": 1,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "d819807e5aa76d27",
++				"err": "78528f5e64bf2ff8",
+ 				"files": "e3b0c44298fc1c14"
+ 			}
+ 		},
+diff --git a/test/testkit/arms/anyparse.format.json b/test/testkit/arms/anyparse.format.json
+index 3c817161a..33bbf24b8 100644
+--- a/test/testkit/arms/anyparse.format.json
++++ b/test/testkit/arms/anyparse.format.json
+@@ -923,6 +923,15 @@
+ 			"method": "singleLine",
+ 			"force": "d != null",
+ 			"note": "every member counts as one line, so a function too wide for the line joins a run of one-liners"
++		},
++		{
++			"name": "M-MARKDOWN-WRITER-ADDS-FINAL-NEWLINE",
++			"type": "anyparse.format.VerbatimLayout",
++			"method": "WRITE_OPTIONS",
++			"kind": "FinalMember",
++			"find": "finalNewline: false",
++			"replace": "finalNewline: true",
++			"note": "a Markdown document that ends without a line break gains one"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.grammar.json.json b/test/testkit/arms/anyparse.grammar.json.json
+index a5ed310bf..b207de722 100644
+--- a/test/testkit/arms/anyparse.grammar.json.json
++++ b/test/testkit/arms/anyparse.grammar.json.json
+@@ -92,13 +92,6 @@
+ 			"force": "[]",
+ 			"note": "the JSON grammar reports no string region, so every byte of a key or a string value reads as code"
+ 		},
+-		{
+-			"name": "M-JSON-PATTERN-NO-METAVAR",
+-			"type": "anyparse.grammar.json.JsonQueryPlugin",
+-			"method": "metavars",
+-			"force": "node",
+-			"note": "a `\"$x\"` string in a pattern stays a string, so a JSON pattern can hold no metavariable"
+-		},
+ 		{
+ 			"name": "M-JSON-VALUE-RAW",
+ 			"type": "anyparse.grammar.json.JsonStringFold",
+@@ -154,13 +147,6 @@
+ 			"replace": "",
+ 			"note": "a JSON document is projected without its token log, so a member does not know its colon"
+ 		},
+-		{
+-			"name": "M-CONSTRUCTS-JSON",
+-			"type": "anyparse.grammar.json.JsonQueryPlugin",
+-			"method": "constructs",
+-			"force": "new anyparse.grammar.haxe.query.HaxeConstructs(this)",
+-			"note": "the JSON grammar answers the Haxe construct builder, so a fix would spell Haxe into a JSON document"
+-		},
+ 		{
+ 			"name": "M-JSON-LIST-SEPARATOR-HAND-SPELLED",
+ 			"type": "anyparse.grammar.json.JsonProjection",
+diff --git a/test/testkit/arms/anyparse.grammar.markdown.json b/test/testkit/arms/anyparse.grammar.markdown.json
+index 21d1391f6..3d16e87ed 100644
+--- a/test/testkit/arms/anyparse.grammar.markdown.json
++++ b/test/testkit/arms/anyparse.grammar.markdown.json
+@@ -111,15 +111,6 @@
+ 			"replace": "={3,}",
+ 			"note": "the dash run that underlines a setext heading is read as a thematic break"
+ 		},
+-		{
+-			"name": "M-MARKDOWN-WRITER-ADDS-FINAL-NEWLINE",
+-			"type": "anyparse.grammar.markdown.MarkdownFormat",
+-			"method": "WRITE_OPTIONS",
+-			"kind": "FinalMember",
+-			"find": "finalNewline: false",
+-			"replace": "finalNewline: true",
+-			"note": "a document that ends without a line break gains one"
+-		},
+ 		{
+ 			"name": "M-MARKDOWN-LANGUAGE-TAKES-INFO",
+ 			"type": "anyparse.grammar.markdown.MdLanguageName",
+diff --git a/test/testkit/arms/anyparse.grammar.tsv.json b/test/testkit/arms/anyparse.grammar.tsv.json
+new file mode 100644
+index 000000000..cc2a049ec
+--- /dev/null
++++ b/test/testkit/arms/anyparse.grammar.tsv.json
+@@ -0,0 +1,88 @@
++{
++	"$comment": [
++		"Mutation arms cutting the types of package anyparse.grammar.tsv. Format and rules: docs/testing.md, Declared arms."
++	],
++	"arms": [
++		{
++			"name": "M-TSV-BLANKS-SKIPPED",
++			"type": "anyparse.grammar.tsv.TsvFormat",
++			"method": "whitespace",
++			"kind": "VarMember",
++			"find": "String = ''",
++			"replace": "String = ' '",
++			"note": "the reader skips the blanks a cell opens with, and the writer has nothing to give back"
++		},
++		{
++			"name": "M-TSV-LONE-CR-IS-TEXT",
++			"type": "anyparse.grammar.tsv.TsvLineEnd",
++			"method": "TsvLineEnd",
++			"kind": "AbstractDecl",
++			"find": "\\\\r\\\\n?|",
++			"replace": "\\\\r\\\\n|",
++			"note": "a lone carriage return ends no row, so a document that has one does not parse"
++		},
++		{
++			"name": "M-TSV-SEPARATOR-WRITTEN",
++			"type": "anyparse.grammar.tsv.TsvText",
++			"method": "encode",
++			"force": "cell",
++			"note": "a cell holding a tab or a line break is written, and reads back as two cells or two rows"
++		},
++		{
++			"name": "M-TSV-COLUMN-UNNAMED",
++			"type": "anyparse.grammar.tsv.TsvProjection",
++			"method": "rowOf",
++			"find": "'$index'",
++			"replace": "null",
++			"note": "a column carries no index, so no path or merge key names it"
++		},
++		{
++			"name": "M-TSV-ROW-KEEPS-LINE-END",
++			"type": "anyparse.grammar.tsv.TsvProjection",
++			"method": "rowOf",
++			"find": "new Span(columns[0].requireSpan().from, columns[columns.length - 1].requireSpan().to)",
++			"replace": "row.requireSpan()",
++			"note": "a row's span takes in its line end"
++		},
++		{
++			"name": "M-TSV-PATTERN-ALWAYS-A-ROW",
++			"type": "anyparse.grammar.tsv.TsvQueryPlugin",
++			"method": "parsePattern",
++			"find": "row.children.length == 1 ? row.children[0].children[0] : row",
++			"replace": "row",
++			"note": "a one-cell pattern is a one-cell row, so it finds no cell of a wider one"
++		},
++		{
++			"name": "M-TSV-ROW-NO-RECORD",
++			"type": "anyparse.grammar.tsv.TsvQueryPlugin",
++			"method": "refShape",
++			"find": "shape.objectLiteralKind = TsvProjection.ROW;",
++			"replace": "",
++			"note": "a row is no record, so no path names a column and `--where` finds no row"
++		},
++		{
++			"name": "M-TSV-NO-DATA-DOCUMENT",
++			"type": "anyparse.grammar.tsv.TsvQueryPlugin",
++			"method": "refShape",
++			"find": "shape.dataDocument = true;",
++			"replace": "",
++			"note": "a change to a document is read by declaration and not by row and column"
++		},
++		{
++			"name": "M-TSV-EDIT-CROSSES-CELLS",
++			"type": "anyparse.grammar.tsv.TsvQueryPlugin",
++			"method": "layoutSplice",
++			"find": "!insideCell || ",
++			"replace": "",
++			"note": "an edit takes a tab or a line end with it, and joins two cells or rows"
++		},
++		{
++			"name": "M-TSV-EDIT-ADDS-A-CELL",
++			"type": "anyparse.grammar.tsv.TsvQueryPlugin",
++			"method": "layoutSplice",
++			"find": " || TsvText.holdsSeparator(edit.text)",
++			"replace": "",
++			"note": "the text of an edited cell brings a tab, and the row gains a column"
++		}
++	]
++}
+diff --git a/test/testkit/arms/anyparse.macro.json b/test/testkit/arms/anyparse.macro.json
+index 4b724aec1..847865cb8 100644
+--- a/test/testkit/arms/anyparse.macro.json
++++ b/test/testkit/arms/anyparse.macro.json
+@@ -4827,6 +4827,14 @@
+ 			"find": "node.hasMeta(anyparse.macro.strategy.Deferred.DRAIN_META)",
+ 			"replace": "false",
+ 			"note": "the kind inventory omits projected deferred bodies"
++		},
++		{
++			"name": "M-WRITER-TRIMS-CAPTURED-BLANKS",
++			"type": "anyparse.macro.WriterCodegen",
++			"method": "ruleCall",
++			"find": "formatInfo.whitespace == ''",
++			"replace": "false",
++			"note": "the writer of a format that declares no whitespace lets the renderer drop the blanks that end a line: a TSV row loses its trailing empty cells"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 1d4b5fbd2..0be5eb7b8 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -15834,8 +15834,8 @@
+ 			"name": "M-PACKAGEDOCUMENTS-EMPTY-ARRAY-PREFIX-STOPS-AT-BRACKET",
+ 			"type": "anyparse.query.PackageDocumentCarry",
+ 			"method": "cut",
+-			"find": "skipSpace(text, JsonProjection.spanOf(array).from + 1)",
+-			"replace": "JsonProjection.spanOf(array).from + 1",
++			"find": "skipSpace(text, array.requireSpan().from + 1)",
++			"replace": "array.requireSpan().from + 1",
+ 			"note": "the text before the records of an empty array ends at the bracket, so the white space inside it falls into the suffix and a record added later lands before it"
+ 		},
+ 		{
+@@ -19778,6 +19778,49 @@
+ 			"find": "if (opaque != null) reasons.push(opaque);",
+ 			"replace": "",
+ 			"note": "an unparsed conditional region naming the type is no longer a reason of its own"
++		},
++		{
++			"name": "M-CONSTRUCTS-JSON",
++			"type": "anyparse.query.CodelessGrammarPlugin",
++			"method": "constructs",
++			"force": "new anyparse.grammar.haxe.query.HaxeConstructs(this)",
++			"note": "a grammar with no code notions answers the Haxe construct builder, so a fix would spell Haxe into a JSON document"
++		},
++		{
++			"name": "M-JSON-PATTERN-NO-METAVAR",
++			"type": "anyparse.query.CodelessGrammarPlugin",
++			"method": "metavars",
++			"force": "node",
++			"note": "a `$x` leaf in a pattern stays a leaf, so a JSON, Mermaid or TSV pattern can hold no metavariable"
++		},
++		{
++			"name": "M-CODELESS-IMPORTS-UNBOUNDED",
++			"type": "anyparse.query.CodelessGrammarPlugin",
++			"method": "ambientImportSources",
++			"force": "{ sources: [], bounded: false }",
++			"note": "a grammar with no imports reports a chain of ambient imports it could not bound"
++		},
++		{
++			"name": "M-CODELESS-TYPE-REFS-NONE",
++			"type": "anyparse.query.CodelessGrammarPlugin",
++			"method": "parseFileTypeRefs",
++			"force": "new QueryNode('', null, [])",
++			"note": "the type-reference projection of a grammar with no types is an empty tree instead of the plain one"
++		},
++		{
++			"name": "M-CODELESS-NO-PLAIN-WRITER",
++			"type": "anyparse.query.CodelessGrammarPlugin",
++			"method": "writeRoundTripPlain",
++			"force": "null",
++			"note": "a grammar with one pipeline answers no plain writer"
++		},
++		{
++			"name": "M-NODE-SPAN-MADE-UP",
++			"type": "anyparse.query.QueryNode",
++			"method": "requireSpan",
++			"find": "span ?? throw new Exception('a $kind node carries no span')",
++			"replace": "span ?? new Span(0, 0)",
++			"note": "a node that has no span answers the start of the file, so an edit lands there instead of being refused"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/mutants/anyparse.grammar.json.json b/test/testkit/mutants/anyparse.grammar.json.json
+new file mode 100644
+index 000000000..3c09c5f12
+--- /dev/null
++++ b/test/testkit/mutants/anyparse.grammar.json.json
+@@ -0,0 +1,15 @@
++{
++	"$comment": [
++		"Accepted mutant survivors of package anyparse.grammar.json. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
++	],
++	"mutants": [
++		{
++			"type": "anyparse.grammar.json.JsonLayoutWriter",
++			"member": "spansLines",
++			"operator": "boundary-flip",
++			"site": "GtEq:0",
++			"hash": "9735cff85aaaea9b0c1098b56cbaed30",
++			"reason": "equivalent: both callers pass a container, whose text opens with its own bracket (layoutOf refuses any other), so a line break is never at index 0"
++		}
++	]
++}
+diff --git a/test/testkit/mutants/anyparse.grammar.tsv.json b/test/testkit/mutants/anyparse.grammar.tsv.json
+new file mode 100644
+index 000000000..afa1961a3
+--- /dev/null
++++ b/test/testkit/mutants/anyparse.grammar.tsv.json
+@@ -0,0 +1,15 @@
++{
++	"$comment": [
++		"Accepted mutant survivors of package anyparse.grammar.tsv. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
++	],
++	"mutants": [
++		{
++			"type": "anyparse.grammar.tsv.TsvQueryPlugin",
++			"member": "reconParse",
++			"operator": "delete-statement",
++			"site": "ExprStmt:0",
++			"hash": "95da33c3c37684f8f902359effaa7b64",
++			"reason": "every text is a TSV document, so the parse throws on no input; it stays because recon is there to run the parser"
++		}
++	]
++}
+diff --git a/test/unit/cli/ApqGetCliTest.hx b/test/unit/cli/ApqGetCliTest.hx
+index 91b20aeb3..e9bf14e99 100644
+--- a/test/unit/cli/ApqGetCliTest.hx
++++ b/test/unit/cli/ApqGetCliTest.hx
+@@ -245,7 +245,7 @@ import sys.FileSystem;
+ 			() -> CliFixture.captureStdout(() -> exit = Cli.run(['get', '--where', 'member=run', '$dir/a.json', '$dir/none.json']))
+ 		);
+ 		Assert.equals(1, exit, err);
+-		Assert.isTrue(err.indexOf('apq get: "$dir/none.json" matched no .json files') >= 0, err);
++		Assert.isTrue(err.indexOf('apq get: "$dir/none.json" matched no .json / .tsv files') >= 0, err);
+ 		CliFixture.removeDir(dir);
+ 		#else
+ 		Assert.pass('non-sys target');
+diff --git a/test/unit/cli/CliHelpListingPinTest.hx b/test/unit/cli/CliHelpListingPinTest.hx
+index f0a2ed362..f4690a4af 100644
+--- a/test/unit/cli/CliHelpListingPinTest.hx
++++ b/test/unit/cli/CliHelpListingPinTest.hx
+@@ -103,7 +103,7 @@ using StringTools;
+ 		'  self-status   List .hx files the grammar plugin cannot parse (dogfood gap)',
+ 		'  new           Create a new module — final class / implements <iface> (canonical)',
+ 		'  show, source  Emit RAW verbatim file lines (no parse; --range L:L2)',
+-		'  get           Print the value at a dotted path of a data document (JSON)',
++		'  get           Print the value at a dotted path of a data document (JSON, TSV)',
+ 		'  fmt           Canonicalise Haxe source (writer round-trip; --write / --list)'
+ 	];
+ 
+@@ -186,7 +186,7 @@ using StringTools;
+ 		'  self-status   List .hx files the grammar plugin cannot parse (dogfood gap)',
+ 		'  new           Create a new module — final class / implements <iface> (canonical)',
+ 		'  show, source  Emit RAW verbatim file lines (no parse; --range L:L2)',
+-		'  get           Print the value at a dotted path of a data document (JSON)',
++		'  get           Print the value at a dotted path of a data document (JSON, TSV)',
+ 		'  fmt           Canonicalise Haxe source (writer round-trip; --write / --list)',
+ 		'',
+ 		'Global options:',
+diff --git a/test/unit/cli/GrammarRegistryTest.hx b/test/unit/cli/GrammarRegistryTest.hx
+index e76fa137b..64e1599b2 100644
+--- a/test/unit/cli/GrammarRegistryTest.hx
++++ b/test/unit/cli/GrammarRegistryTest.hx
+@@ -4,6 +4,7 @@ import anyparse.grammar.haxe.query.HaxeQueryPlugin;
+ import anyparse.grammar.json.JsonQueryPlugin;
+ import anyparse.grammar.mermaid.MermaidQueryPlugin;
+ import anyparse.grammar.shell.ShellQueryPlugin;
++import anyparse.grammar.tsv.TsvQueryPlugin;
+ import anyparse.query.cli.CliArgs;
+ import anyparse.query.merge.StructuralMerge.MergeShape;
+ 
+@@ -22,6 +23,7 @@ import anyparse.query.merge.StructuralMerge.MergeShape;
+ 			JsonQueryPlugin.LANG,
+ 			MermaidQueryPlugin.LANG,
+ 			ShellQueryPlugin.LANG,
++			TsvQueryPlugin.LANG,
+ 			StubQueryPlugin.LANG
+ 		], CliArgs.grammars().map(entry -> entry.lang));
+ 	}
+diff --git a/test/unit/grammar/tsv/TsvGetCliTest.hx b/test/unit/grammar/tsv/TsvGetCliTest.hx
+new file mode 100644
+index 000000000..1b34c75ef
+--- /dev/null
++++ b/test/unit/grammar/tsv/TsvGetCliTest.hx
+@@ -0,0 +1,80 @@
++package unit.grammar.tsv;
++
++import anyparse.query.Cli;
++import unit.cli.CliFixture;
++
++/** The commands on a `.tsv` file through `Cli.run`: a path is `<row>.<column>`, and `--where <column>=<value>` picks rows. */
++@:nullSafety(Strict) final class TsvGetCliTest extends Test {
++
++	private static final DOCUMENT: String = 'name\tkind\nA.b\tpin\nB\t\nC\tpin\n';
++
++	/** A cell prints as its bytes, a row as an object of its columns, the document as an array of rows. */
++	@:pin('control')
++	@:killer('M-TSV-ROW-NO-RECORD')
++	public function testAPathIsRowThenColumn(): Void {
++		assertRun(['get'], ['1.0'], 0, 'A.b\n');
++		assertRun(['get'], ['2.1'], 0, '\n');
++		assertRun(['get'], ['1'], 0, '{"0":"A.b","1":"pin"}\n');
++		assertRun(['get'], ['.'], 0, '[{"0":"name","1":"kind"},{"0":"A.b","1":"pin"},{"0":"B","1":""},{"0":"C","1":"pin"}]\n');
++		assertRun(['get'], ['1.2'], 1, '');
++		assertRun(['get'], ['4'], 1, '');
++	}
++
++	/** `--where` names the rows whose column holds the value, a one-row document included. */
++	@:pin('control')
++	@:killer('M-TSV-ROW-NO-RECORD')
++	public function testWherePicksTheRowsHoldingAValue(): Void {
++		assertRun(['get', '--where', '1=pin'], [], 0, 'FILE 1\nFILE 3\n');
++		assertRun(['get', '--where', '1='], [], 0, 'FILE 2\n');
++		assertRun(['get', '--where', '0=pin'], [], 1, '');
++		assertRun(['get', '--where', '0=only'], [], 0, 'FILE 0\n', 'only');
++	}
++
++	/** `ast`, `show`, `lit` and `search` read the same tree. */
++	public function testTheOtherReadCommandsTakeATsvFile(): Void {
++		assertRun(['ast'], [], 0, '(Document (Table (Row (Column 0 (Cell a)) (Column 1 (Cell b)))))\n', 'a\tb\n');
++		assertRun(['show'], ['--select', 'Cell:A.b'], 0, 'A.b\tpin\n');
++		assertRun(['lit', 'pin'], [], 0, 'FILE:\n  2:5: Cell \'pin\'\n  4:3: Cell \'pin\'\n');
++		assertRun(['search', '$$name\tpin'], [], 0, 'FILE:\n  2:1: match (name=A.b)\n  4:1: match (name=C)\n');
++	}
++
++	/** `remove-element` never moves another column: it empties a later cell and keeps its tab, and refuses the first one. */
++	public function testRemoveElementEmptiesACell(): Void {
++		assertRun(['remove-element'], ['--select', 'Column:1'], 0, 'a\t\tc\n', 'a\tb\tc\n');
++		assertRun(['remove-element'], ['--select', 'Cell:c'], 0, 'a\tb\t\n', 'a\tb\tc\n');
++		assertRun(['remove-element'], ['--select', 'Column:0'], 1, '', 'a\tb\tc\n');
++		assertRun(['remove-element'], ['--select', 'Row', '--nth', '1'], 1, '', 'a\tb\nc\td\n');
++	}
++
++	/** The usage of `get` says how a path addresses a row and a column, and what `--where` picks. */
++	public function testTheUsageSaysHowAPathAddressesACell(): Void {
++		#if (sys || nodejs)
++		final usage: String = CliFixture.captureStdout(() -> Cli.run(['get', '--help'], true));
++		for (line in [
++			'Print the value at <path> of a data document (JSON, TSV): a string decoded and unquoted,',
++			'A TSV document is an array of rows, a row an object keyed by column index (from 0).',
++			'  3.1           column 1 of row 3 of a TSV document; --where 1=x: its rows holding x there'
++		]) Assert.isTrue(usage.split('\n').contains(line), line);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** `before`, the file and `after` run as one call at the process entry: its exit code, and its output with the file spelled `FILE`. */
++	private static function assertRun(before: Array<String>, after: Array<String>, exit: Int, out: String, ?source: String): Void {
++		#if (sys || nodejs)
++		final file: String = CliFixture.writeAs('apq_tsv', 'tsv', source ?? DOCUMENT);
++		var code: Int = -1;
++		var printed: String = '';
++		final err: String = CliFixture.captureStderr(
++			() -> printed = CliFixture.captureStdout(() -> code = Cli.run(before.concat([file]).concat(after), true))
++		);
++		Assert.equals(exit, code, '$before $after: $err');
++		Assert.equals(out, printed.split(file).join('FILE'), '$before $after');
++		sys.FileSystem.deleteFile(file);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++}
+diff --git a/test/unit/grammar/tsv/TsvQueryPluginTest.hx b/test/unit/grammar/tsv/TsvQueryPluginTest.hx
+new file mode 100644
+index 000000000..65c3baeed
+--- /dev/null
++++ b/test/unit/grammar/tsv/TsvQueryPluginTest.hx
+@@ -0,0 +1,152 @@
++package unit.grammar.tsv;
++
++import anyparse.grammar.tsv.TsvProjection;
++import anyparse.grammar.tsv.TsvQueryPlugin;
++import anyparse.query.CanonicalEdit;
++import anyparse.query.Engine;
++import anyparse.query.Matcher;
++import anyparse.query.Pattern;
++import anyparse.query.QueryNode;
++import anyparse.query.Selector;
++import anyparse.query.cli.CliArgs;
++import anyparse.query.cli.DataDelta;
++import anyparse.query.merge.StructuralMerge;
++import anyparse.runtime.Span;
++
++/** `TsvQueryPlugin`: the table projection and its selectors, the row pattern, the merge by record, and which edits are refused. */
++@:nullSafety(Strict) final class TsvQueryPluginTest extends Test {
++
++	private static final DOCUMENT: String = 'name\tkind\tcount\nA\tpin\t3\r\nB\t\t4\n\nC\tpin';
++
++	private final _plugin: TsvQueryPlugin = new TsvQueryPlugin();
++
++	/** Rows under the one table, each a record of its columns, every kind declared. */
++	@:pin('control')
++	@:killer('M-TSV-COLUMN-UNNAMED')
++	public function testTheProjectionIsATableOfRowsOfColumns(): Void {
++		final root: QueryNode = _plugin.parseFile('a\tb\n\tc');
++		Assert.equals('Document(Table(Row(Column:0(Cell:a)Column:1(Cell:b))Row(Column:0(Cell:)Column:1(Cell:c))))', outline(root));
++		Assert.equals('Document(Table)', outline(TsvProjection.parse('')));
++		Assert.same([
++			TsvProjection.DOCUMENT,
++			TsvProjection.TABLE,
++			TsvProjection.ROW,
++			TsvProjection.COLUMN,
++			TsvProjection.CELL
++		], _plugin.projectedKinds());
++	}
++
++	/** A row's span leaves out its line end, a cell's its tab. */
++	@:pin('control')
++	@:killer('M-TSV-ROW-KEEPS-LINE-END')
++	public function testSpansLeaveOutTheSeparators(): Void {
++		Assert.same(['name\tkind\tcount', 'A\tpin\t3', 'B\t\t4', '', 'C\tpin'], select('Row').map(textOf));
++		Assert.same(['kind', 'pin', '', 'pin'], select('Column:1 > Cell').map(textOf));
++	}
++
++	/** A pattern of several cells is a whole row, one of a single cell that cell; `$name` binds a cell. */
++	@:pin('control')
++	@:killer('M-TSV-PATTERN-ALWAYS-A-ROW')
++	public function testAPatternIsARowOrACell(): Void {
++		Assert.same(['pin', 'pin'], search('pin'));
++		Assert.same(['A\tpin\t3'], search('$$key\tpin\t$$count'));
++		Assert.same(['C\tpin'], search('$$key\tpin'));
++		Assert.equals('Cell:$$', outline(_plugin.parsePattern('$$').root), 'a lone sigil is text');
++		Assert.raises(() -> _plugin.parsePattern('a\nb'), Exception);
++		Assert.raises(() -> _plugin.parsePattern(''), Exception);
++	}
++
++	/** The `.tsv` extension reaches the plugin whatever `--lang` says. */
++	public function testTheExtensionSelectsThePlugin(): Void {
++		Assert.equals('tsv', CliArgs.pickPluginFor('haxe', 'reach/MAP.TSV').langName());
++		Assert.equals(Records, CliArgs.mergeShapeOf(TsvQueryPlugin.LANG));
++	}
++
++	/** The writer behind the ops gives the document back as it is, and a document of any text parses. */
++	public function testTheDocumentIsItsOwnCanonicalForm(): Void {
++		Assert.equals(DOCUMENT, _plugin.writeRoundTrip(DOCUMENT));
++		Assert.isTrue(_plugin.reconParse(DOCUMENT));
++	}
++
++	/** Two sides that change different columns of one row, and add a row each, merge; the same column changed twice conflicts. */
++	@:pin('control')
++	@:killer('M-TSV-COLUMN-UNNAMED')
++	public function testRowsMergeByTheirFirstCell(): Void {
++		final base: String = 'a\t1\tp\nb\t2\tq\n';
++		final merged: String = switch merge(base, 'a\t9\tp\nb\t2\tq\nc\t3\tr\n', 'a\t1\tz\nb\t2\tq\nd\t4\ts\n') {
++			case Merged(text, _): text;
++			case other: 'not merged: $other';
++		};
++		Assert.equals('a\t9\tz\nb\t2\tq\nc\t3\tr\nd\t4\ts\n', merged);
++		final conflicts: Array<String> = switch merge(base, 'a\t8\tp\nb\t2\tq\n', 'a\t9\tp\nb\t2\tq\n') {
++			case Conflicted(_, conflicts): conflicts.map(conflict -> conflict.key);
++			case other: ['not a conflict: $other'];
++		};
++		Assert.same(['[0=a].1'], conflicts);
++	}
++
++	/** A change is named by the row and the column it stands at. */
++	@:pin('control')
++	@:killer('M-TSV-NO-DATA-DOCUMENT')
++	public function testAChangeIsNamedByRowAndColumn(): Void {
++		Assert.isTrue(DataDelta.reads(_plugin.refShape()));
++		Assert.same(
++			['~ 1.1 "2" "3"'],
++			DataDelta.compare(_plugin, 'a\t1\nb\t2\n', 'a\t1\nb\t3\n')
++				.values.map(change -> '${change.status} ${change.path} ${change.before} ${change.after}')
++		);
++	}
++
++	/** An edit rewrites the text of a cell; one that crosses a cell, or whose text holds a separator, is refused. */
++	@:pin('control')
++	@:killer('M-TSV-EDIT-CROSSES-CELLS')
++	@:killer('M-TSV-EDIT-ADDS-A-CELL')
++	public function testAnEditStaysInsideOneCell(): Void {
++		Assert.equals('a\tx\nc\td\n', edited('a\tb\nc\td\n', new Span(2, 3), 'x'));
++		Assert.equals('a\t\nc\td\n', edited('a\tb\nc\td\n', new Span(2, 3), ''));
++		final refusal: String =
++			'result does not parse: an edit of a TSV document rewrites the text of one cell; it adds or removes no row or column';
++		Assert.equals(refusal, edited('a\tb\nc\td\n', new Span(0, 4), ''));
++		Assert.equals(refusal, edited('a\tb\nc\td\n', new Span(1, 3), 'x'));
++		Assert.equals(refusal, edited('a\tb\nc\td\n', new Span(2, 3), 'x\ty'));
++		Assert.equals(refusal, edited('a\tb\nc\td\n', new Span(3, 3), '\nx'));
++		Assert.same(
++			['0-1', '2-3', '4-4'], TsvProjection.cellSpans('a\tb\n').concat([new Span(4, 4)]).map(span -> '${span.from}-${span.to}')
++		);
++	}
++
++	private function edited(source: String, span: Span, text: String): String {
++		return switch CanonicalEdit.canonicalize(source, [{ span: span, text: text }], false, _plugin) {
++			case Ok(result, _): result;
++			case Err(message): message;
++		};
++	}
++
++	private function merge(base: String, ours: String, theirs: String): MergeResult {
++		return StructuralMerge.merge(_plugin, TsvQueryPlugin.MERGE, base, ours, theirs);
++	}
++
++	private function select(selector: String): Array<QueryNode> {
++		return Engine.select(_plugin.parseFile(DOCUMENT), Selector.parse(selector));
++	}
++
++	private function search(pattern: String): Array<String> {
++		final parsed: Pattern = _plugin.parsePattern(pattern);
++		return Matcher.search(parsed, _plugin.parseFile(DOCUMENT)).map(match -> textAt(match.span));
++	}
++
++	private static function textOf(node: QueryNode): String {
++		return textAt(node.span);
++	}
++
++	private static function textAt(span: Null<Span>): String {
++		return span == null ? 'no span' : DOCUMENT.substring(span.from, span.to);
++	}
++
++	private static function outline(node: QueryNode): String {
++		final name: Null<String> = node.name;
++		final label: String = name == null ? node.kind : '${node.kind}:$name';
++		return node.children.length == 0 ? label : '$label(${node.children.map(outline).join('')})';
++	}
++
++}
+diff --git a/test/unit/grammar/tsv/TsvRoundTripTest.hx b/test/unit/grammar/tsv/TsvRoundTripTest.hx
+new file mode 100644
+index 000000000..48e85dce1
+--- /dev/null
++++ b/test/unit/grammar/tsv/TsvRoundTripTest.hx
+@@ -0,0 +1,136 @@
++package unit.grammar.tsv;
++
++import anyparse.grammar.tsv.TsvCell;
++import anyparse.grammar.tsv.TsvDocument;
++import anyparse.grammar.tsv.TsvFormat;
++import anyparse.grammar.tsv.TsvNextCell;
++import anyparse.grammar.tsv.TsvParser;
++import anyparse.grammar.tsv.TsvRow;
++import anyparse.grammar.tsv.TsvSpanParser;
++import anyparse.grammar.tsv.TsvText;
++import anyparse.grammar.tsv.TsvWriter;
++import anyparse.runtime.ByteOrderMark;
++
++/** A TSV document is read into the cells it holds and written back byte for byte, and a cell holding a separator is refused. */
++@:nullSafety(Strict) final class TsvRoundTripTest extends Test {
++
++	/** What a random cell is spelled of: every blank, quote and escape character that is plain text in TSV. */
++	private static final ALPHABET: Array<String> = ['a', 'Z', '0', ' ', '"', "'", '\\', ',', '$', 'é', '…', '\x0B'];
++
++	private static final BREAKS: Array<String> = ['\n', '\r\n', '\r'];
++
++	/** Each source with the rows it reads as. */
++	@:pin('control')
++	@:killer('M-WRITER-TRIMS-CAPTURED-BLANKS')
++	@:killer('M-TSV-BLANKS-SKIPPED')
++	@:killer('M-TSV-LONE-CR-IS-TEXT')
++	public function testCuratedDocuments(): Void {
++		assertRows('', []);
++		assertRows('a', [['a']]);
++		assertRows('a\n', [['a']]);
++		assertRows('a\tb', [['a', 'b']]);
++		assertRows('a\tb\n', [['a', 'b']]);
++		assertRows('a\tb\nc\td\n', [['a', 'b'], ['c', 'd']]);
++		assertRows('a\tb\nc\td', [['a', 'b'], ['c', 'd']]);
++		assertRows('a\tb\r\nc\td\r\n', [['a', 'b'], ['c', 'd']]);
++		assertRows('a\rb\rc', [['a'], ['b'], ['c']]);
++		assertRows('a\nb\r\nc\rd', [['a'], ['b'], ['c'], ['d']]);
++		assertRows('\n', [['']]);
++		assertRows('\r\n', [['']]);
++		assertRows('\n\n', [[''], ['']]);
++		assertRows('a\n\nb\n', [['a'], [''], ['b']]);
++		assertRows('\t', [['', '']]);
++		assertRows('\t\t\n', [['', '', '']]);
++		assertRows('\ta', [['', 'a']]);
++		assertRows('a\t', [['a', '']]);
++		assertRows('a\t\tb\n', [['a', '', 'b']]);
++		assertRows('a\t\t\nb \t \r\n', [['a', '', ''], ['b ', ' ']]);
++		assertRows(' a \t  b\n c', [[' a ', '  b'], [' c']]);
++		assertRows(' \n', [[' ']]);
++		assertRows('"a\tb"\n', [['"a', 'b"']]);
++		assertRows('a\\tb\\n\t\\\n', [['a\\tb\\n', '\\']]);
++		assertRows('one\ntwo\tcells\nthree\tcells\there\n', [['one'], ['two', 'cells'], ['three', 'cells', 'here']]);
++		assertRows('naïve\tünï\t🙂\n', [['naïve', 'ünï', '🙂']]);
++	}
++
++	/** A byte order mark that opens the document or a cell is skipped, so it is not written back; one further into a cell is text. */
++	public function testAByteOrderMarkIsNotWrittenBack(): Void {
++		final mark: String = String.fromCharCode(ByteOrderMark.CODE);
++		for (source in ['${mark}a\tb\nc\t\t\n', 'a\t${mark}b\nc\t\t\n', 'a\tb\n${mark}c\t\t\n']) {
++			final document: TsvDocument = TsvParser.parse(source);
++			Assert.same([['a', 'b'], ['c', '', '']], document.rows.map(cellsOf), source);
++			Assert.equals('a\tb\nc\t\t\n', TsvWriter.write(document, TsvFormat.WRITE_OPTIONS));
++		}
++		assertRows('a$mark\tb\n', [['a$mark', 'b']]);
++	}
++
++	/** Random tables, written from their cells and read back, in every line end and with and without a last one. */
++	public function testRandomTables(): Void {
++		var seed: Int = 20261228;
++		inline function next(bound: Int): Int {
++			seed = (seed * 1103515245 + 12345) & 0x7fffffff;
++			return (seed >> 8) % bound;
++		}
++		for (_ in 0...400) {
++			final lineBreak: String = BREAKS[next(BREAKS.length)];
++			final rows: Array<Array<String>> = [
++				for (_ in 0...1 + next(6))
++					[ for (_ in 0...1 + next(5)) [ for (_ in 0...next(5)) ALPHABET[next(ALPHABET.length)] ].join('') ]
++			];
++			final last: Array<String> = rows[rows.length - 1];
++			// a last row of one empty cell and no line end is no row at all
++			final lastEnd: String = next(2) == 0 || (last.length == 1 && last[0] == '') ? lineBreak : '';
++			final source: String = TsvWriter.write(documentOf(rows, lineBreak, lastEnd), TsvFormat.WRITE_OPTIONS);
++			Assert.equals(rows.map(row -> row.join('\t')).join(lineBreak) + lastEnd, source);
++			assertRows(source, rows);
++		}
++	}
++
++	/** A tab or a line break in a cell is refused with a message, in the first cell of a row and in a later one. */
++	@:pin('control')
++	@:killer('M-TSV-SEPARATOR-WRITTEN')
++	public function testACellHoldingASeparatorIsRefused(): Void {
++		for (cell in ['a\tb', 'a\nb', 'a\rb', '\t', 'a\r\n']) {
++			assertRefused([[cell]]);
++			assertRefused([['ok'], ['ok', cell]]);
++		}
++		Assert.equals('a b', TsvText.encode('a b'));
++		Assert.equals('a\\tb', TsvText.decode('a\\tb'));
++	}
++
++	private static function assertRefused(rows: Array<Array<String>>): Void {
++		final message: String = try {
++			TsvWriter.write(documentOf(rows, '\n', '\n'), TsvFormat.WRITE_OPTIONS);
++		} catch (exception: Exception) {
++			exception.message;
++		};
++		Assert.equals('a TSV cell cannot hold a tab or a line break: plain TSV has no escape for one', message);
++	}
++
++	/** `source` reads as `rows` through the Fast parser, is written back as it was, and parses with spans. */
++	private static function assertRows(source: String, rows: Array<Array<String>>): Void {
++		final document: TsvDocument = TsvParser.parse(source);
++		Assert.same(rows, document.rows.map(cellsOf), source);
++		Assert.equals(source, TsvWriter.write(document, TsvFormat.WRITE_OPTIONS));
++		TsvSpanParser.parse(source);
++	}
++
++	private static function cellsOf(row: TsvRow): Array<String> {
++		return [(row.first.text: String)].concat(row.rest.map(next -> (next.cell.text: String)));
++	}
++
++	/** The document of `rows`, each ended by `lineBreak` but the last, which `lastEnd` ends. */
++	private static function documentOf(rows: Array<Array<String>>, lineBreak: String, lastEnd: String): TsvDocument {
++		return { rows: [ for (index => row in rows) rowOf(row, index == rows.length - 1 ? lastEnd : lineBreak) ] };
++	}
++
++	private static function rowOf(cells: Array<String>, lineEnd: String): TsvRow {
++		final rest: Array<TsvNextCell> = [ for (cell in cells.slice(1)) { cell: cellOf(cell) } ];
++		return { first: cellOf(cells[0]), rest: rest, lineEnd: lineEnd };
++	}
++
++	private static function cellOf(text: String): TsvCell {
++		return { text: text };
++	}
++
++}
+diff --git a/test/unit/grammar/tsv/import.hx b/test/unit/grammar/tsv/import.hx
+new file mode 100644
+index 000000000..3e2bb726f
+--- /dev/null
++++ b/test/unit/grammar/tsv/import.hx
+@@ -0,0 +1,3 @@
++import haxe.Exception;
++import utest.Assert;
++import utest.Test;
+diff --git a/test/unit/query/CodelessGrammarPluginTest.hx b/test/unit/query/CodelessGrammarPluginTest.hx
+new file mode 100644
+index 000000000..37a1c3e49
+--- /dev/null
++++ b/test/unit/query/CodelessGrammarPluginTest.hx
+@@ -0,0 +1,83 @@
++package unit.query;
++
++import anyparse.grammar.json.JsonQueryPlugin;
++import anyparse.grammar.mermaid.MermaidQueryPlugin;
++import anyparse.grammar.shell.ShellQueryPlugin;
++import anyparse.grammar.tsv.TsvQueryPlugin;
++import anyparse.query.CodelessGrammarPlugin;
++import anyparse.query.GrammarPlugin.RefShape;
++import anyparse.query.QueryNode;
++
++/** `CodelessGrammarPlugin`: what every grammar with no code notions answers the engine, whichever grammar it is. */
++@:nullSafety(Strict) final class CodelessGrammarPluginTest extends Test {
++
++	/** No code notion is answered: every optional support is null and every list empty. */
++	@:pin('control')
++	@:killer('M-CODELESS-IMPORTS-UNBOUNDED')
++	public function testNoCodeNotionIsAnswered(): Void {
++		for (plugin in plugins()) {
++			final lang: String = plugin.langName();
++			final shape: RefShape = plugin.refShape();
++			Assert.equals('', shape.identKind, lang);
++			Assert.isNull(shape.typeDeclKinds, lang);
++			Assert.same({ metaKinds: [], declHostKinds: [] }, plugin.metaShape(), lang);
++			Assert.same({ typeRefKinds: [] }, plugin.typeRefShape(), lang);
++			Assert.isFalse(plugin.selectKindEquivalence().equivalent('A', 'B'), lang);
++			Assert.isNull(plugin.layoutMetrics(), lang);
++			Assert.isNull(plugin.memberGapPolicy(), lang);
++			Assert.isNull(plugin.typeSyntax('Int'), lang);
++			Assert.isNull(plugin.namingSupport(), lang);
++			Assert.isNull(plugin.maxComplexity('a'), lang);
++			Assert.isNull(plugin.controlFlowSupport(), lang);
++			Assert.isNull(plugin.booleanLogicSupport(), lang);
++			Assert.isNull(plugin.constructs(), lang);
++			Assert.isNull(plugin.knownExtensionMethods('a.B'), lang);
++			Assert.isNull(plugin.checkOverrides('a'), lang);
++			Assert.isNull(plugin.ambientImportGovernance('a'), lang);
++			Assert.isNull(plugin.ambientImportGovernedFiles('a'), lang);
++			Assert.isNull(plugin.typedOptionsRewrite('', '', false), lang);
++			Assert.same([], plugin.tokenSpans('a', 0, 1), lang);
++			Assert.same([], plugin.ambientImportSites('a', ''), lang);
++			Assert.same({ sources: [], bounded: true }, plugin.ambientImportSources('a', ''), lang);
++		}
++	}
++
++	/** The type-reference and branch-aware projections are the plain tree. */
++	@:pin('control')
++	@:killer('M-CODELESS-TYPE-REFS-NONE')
++	public function testTheOtherProjectionsAreThePlainOne(): Void {
++		final plugin: TsvQueryPlugin = new TsvQueryPlugin();
++		final tree: QueryNode = plugin.parseFileTypeRefs('a\tb');
++		Assert.equals('Document', tree.kind);
++		Assert.equals(2, tree.children[0].children[0].children.length);
++		Assert.isTrue(plugin.projectBranchAware(tree, 'a\tb') == tree);
++	}
++
++	/** What a grammar does not answer itself: no string folding, no lexical region, no layout of its own, one pipeline. */
++	@:pin('control')
++	@:killer('M-CODELESS-NO-PLAIN-WRITER')
++	public function testTheDefaultsAGrammarMayOverride(): Void {
++		final plugin: ShellQueryPlugin = new ShellQueryPlugin();
++		Assert.isNull(plugin.stringFoldSupport());
++		Assert.same([], plugin.lexicalRegions('echo "a"'));
++		Assert.isNull(plugin.layoutSplice('echo a', []));
++		Assert.equals('echo a', plugin.writeRoundTripPlain('echo a'));
++	}
++
++	/** Only the leaf kind a grammar names holds a metavariable: a JSON key spelled like one stays a key. */
++	public function testAMetavariableIsOnlyTheNamedKind(): Void {
++		final entry: QueryNode = new JsonQueryPlugin().parsePattern('{"$$key": "$$value"}').root.children[0];
++		Assert.equals('Member:$$key', '${entry.kind}:${entry.name}');
++		Assert.equals('Metavar:value', '${entry.children[0].kind}:${entry.children[0].name}');
++	}
++
++	private static function plugins(): Array<CodelessGrammarPlugin> {
++		return [
++			new JsonQueryPlugin(),
++			new MermaidQueryPlugin(),
++			new ShellQueryPlugin(),
++			new TsvQueryPlugin()
++		];
++	}
++
++}
+diff --git a/test/unit/query/QueryNodeTest.hx b/test/unit/query/QueryNodeTest.hx
+new file mode 100644
+index 000000000..09ece7f55
+--- /dev/null
++++ b/test/unit/query/QueryNodeTest.hx
+@@ -0,0 +1,25 @@
++package unit.query;
++
++import anyparse.query.QueryNode;
++import anyparse.runtime.Span;
++import haxe.Exception;
++
++/** `QueryNode`: what a node says of itself. */
++@:nullSafety(Strict) final class QueryNodeTest extends Test {
++
++	/** A node with a span hands it over; one without throws and names its kind, never a made-up span. */
++	@:pin('control')
++	@:killer('M-NODE-SPAN-MADE-UP')
++	public function testRequireSpanThrowsWhereThereIsNone(): Void {
++		final span: Span = new Span(2, 5);
++		Assert.isTrue(new QueryNode('Cell', 'a', [], span).requireSpan() == span);
++		final message: String = try {
++			new QueryNode('Document', null, []).requireSpan();
++			'no throw';
++		} catch (exception: Exception) {
++			exception.message;
++		};
++		Assert.equals('a Document node carries no span', message);
++	}
++
++}
+-- 
+2.43.0
+

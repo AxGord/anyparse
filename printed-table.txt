@@ -1,0 +1,20 @@
+build          passed    133.0s
+arms           passed    183.5s  461 arms: 461 apply, 0 did not apply apply-checked (M-PTR-NO-ORIENT, M-RRT-NO-ORIENT, M-PTA-NO-ORIENT, M-PTE-NO-ORIENT, M-RETURN-CHAIN-COMMENT-ADMITTED, M-NEGCOND-DEFAULT-LAST-EQ-UNASKED, …); 461 reached only by a pin or a call neighbour, apply-checked alone: selection over the floor; 35 not run: killed at the last gate, untouched since
+suite          passed     10.5s  whole suite — src/anyparse/grammar/json/JsonLayoutWriter.hx is under src/anyparse/grammar/, 14 tooling class(es) left to post-land; 1953 kept from 861dd2df7  waited 418s
+lists          passed      3.8s  classes 1967 (+5) pins 9622 (+14) arms 9525 (+15) claims 280 dead 0 bases 6
+corpus         passed      1.3s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   3328.7s  total: 56 mutant(s), 50 killed (0 hung), 0 survived, 1 accepted, 0 equivalent, 5 not run, 0 error — wall 3323s (plan 14s, reach 2793s, render 8s, build 266s, runs 243s), thread-seconds 3323 — resumed: 0 verdict(s)
+fmt            passed    301.6s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed    165.8s  0 new on 1560 file(s), base lint reused  waited 3330s
+jvm            passed     47.8s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.3s  none configured, declared
+artifacts      passed      0.3s  54 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     35.3s  66 functions, 0 unreached, 3 files whose changed functions the report cannot name unread
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     73.9s  7 kit(s), 1048 invocations  waited 344s
+typer probes   passed     45.3s  waited 49s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
