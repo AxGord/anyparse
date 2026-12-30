@@ -248,8 +248,7 @@ typedef CalleeParams = {
 	 */
 	public function expectsResult(value: QueryNode, written: Located): Bool {
 		final expected: Null<Located> = ExpectedTypes.functionResult(expectedTypeOf(value), EXPECTATION, this);
-		return expected != null
-			&& new WrittenTypeIdentity(_index, writtenTier, _declared.typeParamOwnerAt, _wrappers, _builtins).same(written, expected);
+		return expected != null && WrittenTypeIdentity.of(this).same(written, expected);
 	}
 
 	/**

@@ -86,6 +86,7 @@
 				"anyparse.query.FactsInstances",
 				"anyparse.query.FactsMethodValues",
 				"anyparse.query.FactText",
+				"anyparse.query.FactsAppends",
 				"anyparse.query.FactsNativeReach",
 				"anyparse.query.FunctionValueTypes",
 				"anyparse.query.CachingGrammarPlugin",

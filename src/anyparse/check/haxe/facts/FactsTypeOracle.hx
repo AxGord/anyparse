@@ -2,6 +2,7 @@ package anyparse.check.haxe.facts;
 
 import anyparse.check.Check.OracleType;
 import anyparse.check.Check.TypeOracle;
+import anyparse.check.FactsOracle.AppendedValue;
 import anyparse.check.FactsOracle.CompiledArgument;
 import anyparse.check.FactsOracle.CompiledConstructor;
 import anyparse.check.FactsOracle.CompiledDeclaration;
@@ -13,6 +14,7 @@ import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CompilerFacts;
 import anyparse.query.EditJournal;
 import anyparse.query.FactKinds;
+import anyparse.query.FactsAppends;
 import anyparse.query.FactsTypeText;
 import anyparse.query.FactsTypeTree;
 import anyparse.query.LexicalRegions;
@@ -205,7 +207,10 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
 	}
 
 	public function expressionType(file: String, expr: Span): OracleType {
-		return resolve(file, expr, expr, o -> o.expressionType(file, expr), typedAt.bind(true));
+		return readAt(
+			file, expr, o -> o.expressionType(file, expr), (site, at) -> site.facts.valueTypesAt(site.file, at),
+			agreed.bind(_, _, FactsDecline.NoFact)
+		);
 	}
 
 	/**
@@ -232,7 +237,10 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
 	 * the type of the inner value, not of the expression.
 	 */
 	public function valueType(file: String, expr: Span): OracleType {
-		return resolve(file, expr, expr, o -> o.expressionType(file, expr), typedAt.bind(false));
+		return readAt(file, expr, o -> o.expressionType(file, expr), (site, at) -> {
+			final typed: Null<String> = site.facts.typeOfExpressionAt(site.file, at);
+			typed == null ? [] : [typed];
+		}, agreed.bind(_, _, FactsDecline.NoFact));
 	}
 
 	/**
@@ -241,13 +249,10 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
 	 * declines or the configurations disagree.
 	 */
 	public function factsTypeAt(file: String, expr: Span): Null<String> {
-		final answer: OracleType = resolve(file, expr, expr, _ -> Declined(FactsDecline.Rewritten), (site, at, here) -> {
-			final nodes: Array<FactNode> = site.facts.nodesAround(site.file, at);
-			final misplaced: Null<OracleType> = misplacedAt(site, at, here, nodes);
-			if (misplaced != null) return misplaced;
-			final types: Array<String> = site.facts.valueTypesAt(site.file, at);
-			return types.length == 1 ? Typed(types[0]) : Declined(FactsDecline.NoFact);
-		});
+		final answer: OracleType = readAt(
+			file, expr, _ -> Declined(FactsDecline.Rewritten), (site, at) -> site.facts.valueTypesAt(site.file, at),
+			(types, _) -> types.length == 1 ? Typed(types[0]) : Declined(FactsDecline.NoFact)
+		);
 		return switch answer {
 			case Typed(type): type;
 			case Declined(_): null;
@@ -374,38 +379,53 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
 		return Enumeration(constructors);
 	}
 
-	/**
-	 * The type the facts of `site` give the expression at `at`, held in the member and type `here` — with `flows`, also
-	 * the type a value flowing from that very range had (`expressionType`), else only the expression's own (`valueType`).
-	 */
-	private function typedAt(flows: Bool, site: FactsSite, at: Span, here: Home): OracleType {
-		final nodes: Array<FactNode> = site.facts.nodesAround(site.file, at);
-		final misplaced: Null<OracleType> = misplacedAt(site, at, here, nodes);
-		if (misplaced != null) return misplaced;
-		final typed: Null<String> = flows ? null : site.facts.typeOfExpressionAt(site.file, at);
-		final types: Array<String> = if (flows)
-			site.facts.valueTypesAt(site.file, at)
-		else if (typed == null)
-			[]
-		else
-			[typed];
-		return agreed(types, scopeOf(nodes[nodes.length - 1]), FactsDecline.NoFact);
+	public function appendedValue(file: String, comprehension: Span, body: Span, value: Span): AppendedValue {
+		// the type a name of a plain typedef stands for
+		function followed(type: String): String {
+			return switch compiledDeclaration(type) {
+				case Alias(target): followed(target);
+				case _: type;
+			};
+		}
+		function typed(key: Span, read: (FactsSite, Span) -> Array<String>): OracleType {
+			return readAt(file, key, _ -> Declined(FactsDecline.Rewritten), read, agreed.bind(_, _, FactsDecline.NoFact));
+		}
+		final own: OracleType = typed(value, (site, at) -> FactsAppends.valuesAt(site.facts, site.file, at));
+		final expected: OracleType = typed(body, (site, at) -> {
+			final shift: Int = at.from - body.from;
+			final whole: Span = new Span(comprehension.from + shift, comprehension.to + shift);
+			FactsAppends.arraysAt(site.facts, site.file, whole, at).map(array -> switch FactsTypeTree.read(array) {
+				case Named(_, [element]): FactsTypeTree.text(element);
+				case _: array;
+			});
+		});
+		return switch [own, expected] {
+			case [Typed(type), Typed(element)]: followed(type) == followed(element) ? AsElement : Unlike(type, element);
+			case [Declined(reason), _], [_, Declined(reason)]: Unproven(reason);
+		};
 	}
 
 	/**
-	 * Why the expression at `at` of the text `site` describes cannot be read off the facts held in the member and type
-	 * `here`, given the nodes around it: no build typed code there, the compiler shifted its range (`escapedBefore`), or the
-	 * facts place it in another member or type. Null when it can.
+	 * The answer `settle` makes of the types `read` takes from the facts of `file` at `expr`, given the scope of the code
+	 * there. Declined when the facts cannot be read there: `file` has none (`resolve`, which asks the fallback through `ask`),
+	 * no build typed code there, the compiler shifted its range (`escapedBefore`), or the facts place it in another member or
+	 * type.
 	 */
-	private function misplacedAt(site: FactsSite, at: Span, here: Home, nodes: Array<FactNode>): Null<OracleType> {
-		return if (nodes.length == 0)
-			Declined(FactsDecline.CodeNotCompiled)
-		else if (escapedBefore(site, at))
-			Declined(FactsDecline.Shifted)
-		else if (sameHome(site, nodes[nodes.length - 1], here))
-			null
-		else
-			Declined(FactsDecline.Elsewhere);
+	private function readAt(
+		file: String, expr: Span, ask: (TypeOracle) -> OracleType, read: (FactsSite, Span) -> Array<String>,
+		settle: (Array<String>, TypeScope) -> OracleType
+	): OracleType {
+		return resolve(file, expr, expr, ask, (site, at, here) -> {
+			final nodes: Array<FactNode> = site.facts.nodesAround(site.file, at);
+			return if (nodes.length == 0)
+				Declined(FactsDecline.CodeNotCompiled)
+			else if (escapedBefore(site, at))
+				Declined(FactsDecline.Shifted)
+			else if (sameHome(site, nodes[nodes.length - 1], here))
+				settle(read(site, at), scopeOf(nodes[nodes.length - 1]))
+			else
+				Declined(FactsDecline.Elsewhere);
+		});
 	}
 
 	/**

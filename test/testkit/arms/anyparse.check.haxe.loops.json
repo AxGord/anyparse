@@ -357,17 +357,17 @@
 		{
 			"name": "M-PM-EXPECTED-ELEMENT-ANY",
 			"type": "anyparse.check.haxe.loops.PreferMap",
-			"method": "elementCheck",
-			"find": "element != null && element == bodyType(body)",
-			"replace": "true",
+			"method": "matches",
+			"find": "case Other:",
+			"replace": "case Other:\nout.push({ span: at, body: at, text: mapped.text, unnamed: [] });\nreturn;",
 			"note": "a comprehension written where an element type is expected becomes the map whose lambda infers a narrower one"
 		},
 		{
 			"name": "M-PM-EXPECTED-ELEMENT-NONE",
 			"type": "anyparse.check.haxe.loops.PreferMap",
-			"method": "elementCheck",
-			"find": "element != null && element == bodyType(body)",
-			"replace": "false",
+			"method": "matches",
+			"find": "case Fits(unnamed):",
+			"replace": "case Fits([]):\ncase Fits(unnamed):",
 			"note": "a comprehension whose expected element is the type its body has is left as written"
 		},
 		{
@@ -589,6 +589,37 @@
 			"find": "case UsingScope.Guarded:",
 			"replace": "case UsingScope.Guarded if (false):",
 			"note": "a using standing in a region the call is outside of counts as absent, so a second one is inserted beside it"
+		},
+		{
+			"name": "M-PM-UNPROVEN-NONE",
+			"type": "anyparse.check.haxe.loops.PreferMap",
+			"method": "unprovenBodies",
+			"force": "[]",
+			"note": "a body no compiler fact proves is rewritten, and a loose element type takes an array of another one"
+		},
+		{
+			"name": "M-PM-FACTS-UNASKED",
+			"type": "anyparse.check.haxe.loops.PreferMap",
+			"method": "unprovenBodies",
+			"find": "if (found.foreach(m -> m.unnamed.length == 0)) return [];",
+			"replace": "",
+			"note": "a fix run asks for the compiler's facts where every body has a written type"
+		},
+		{
+			"name": "M-PM-NESTED-EDIT",
+			"type": "anyparse.check.haxe.loops.PreferMap",
+			"method": "matches",
+			"find": "return;\ncase Other:",
+			"replace": "case Other:",
+			"note": "a comprehension inside a rewritten one's iterable is rewritten in the same pass, and the two edits overlap"
+		},
+		{
+			"name": "M-PM-UNPROVEN-ALL",
+			"type": "anyparse.check.haxe.loops.PreferMap",
+			"method": "unprovenBodies",
+			"find": "case AsElement:",
+			"replace": "case AsElement: reasons[m.span.from] = '';",
+			"note": "a body the facts give the element type is declined too"
 		}
 	]
 }

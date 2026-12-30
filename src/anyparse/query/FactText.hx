@@ -108,7 +108,7 @@ typedef NodeHead = {
 	 */
 	public static function typedSites(n: FactNode, bare: Bool): Array<TypedSite> {
 		final out: Array<TypedSite> = [];
-		for (c in n.calls) {
+		for (c in n.calls) if (!onEnclosingReceiver(c)) {
 			final member: Null<String> = calledMember(c);
 			out.push({
 				at: c.at,
@@ -245,6 +245,16 @@ typedef NodeHead = {
 
 	private static function isWordChar(c: Int): Bool {
 		return c == '_'.code || c.isLower() || c.isUpper() || c.isDigit();
+	}
+
+	/**
+	 * Whether the compiler placed the receiver of `c` around the call, where no text writes one: the append of a
+	 * comprehension's body to the array it builds sits at the body, on a receiver at the whole comprehension. A call of an
+	 * inlined body sits at the callee, its receiver where the text calls it, before or after.
+	 */
+	private static function onEnclosingReceiver(c: CallFact): Bool {
+		final receiver: Null<FactPos> = c.receiverAt;
+		return receiver != null && receiver.file == c.at.file && receiver.span.from <= c.at.span.from && receiver.span.to > c.at.span.to;
 	}
 
 }

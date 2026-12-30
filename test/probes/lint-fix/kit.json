@@ -5538,6 +5538,74 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "PM-REFUSED-BESIDE",
+			"note": "two bodies of a subclass stand beside two of the element type: the two are declined before the build, which leaves the two proven ones rewritten",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-map",
+				"--all",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "class Base {\n\tpublic function new() {}\n}\n\nclass Sub extends Base {}\n\nclass Main {\n\tstatic function sub(i:Int)\n\t\treturn new Sub();\n\n\tstatic function str(i:Int):String\n\t\treturn 'n' + i;\n\n\tstatic function main():Void {\n\t\tfinal xs:Array<Int> = [1, 2];\n\t\tfinal g0:Array<String> = [for (x in xs) str(x)];\n\t\tfinal b0:Array<Base> = [for (x in xs) sub(x)];\n\t\tfinal g1:Array<String> = [for (x in xs) str(x + 1)];\n\t\tfinal b1:Array<Base> = [for (x in xs) sub(x + 1)];\n\t\ttrace(g0, g1, b0, b1);\n\t}\n}\n",
+				"build.hxml": "-cp .\n-main Main\n--interp\n",
+				"apq.json": "{\"compilerOracle\":\"build.hxml\",\"rules\":{\"prefer-map\":{\"enabled\":true}}}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "ea2e22ab690eb475",
+				"files": "b45136434a13dfab",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "PM-LOOSE-ELEMENT",
+			"note": "the array takes a Dynamic, Any, EitherType, nullable or typedef-of-Dynamic element and the body is an Int: every one compiles as map and none is rewritten",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-map",
+				"--all",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "import haxe.extern.EitherType;\n\ntypedef Loose = Dynamic;\n\nclass Main {\n\tstatic function inf(i:Int)\n\t\treturn i;\n\n\tstatic function flt(i:Int)\n\t\treturn i + 0.5;\n\n\tstatic function main():Void {\n\t\tfinal xs:Array<Int> = [1, 2];\n\t\tfinal a:Array<Dynamic> = [for (x in xs) inf(x)];\n\t\ta.push('s');\n\t\tSys.println('Dynamic ' + a.join(','));\n\t\tfinal b:Array<Any> = [for (x in xs) inf(x)];\n\t\tb.push('s');\n\t\tSys.println('Any ' + b.join(','));\n\t\tfinal c:Array<Null<Int>> = [for (x in xs) inf(x)];\n\t\tc.push(null);\n\t\tSys.println('Null<Int> ' + c.join(','));\n\t\tfinal d:Array<Null<Float>> = [for (x in xs) flt(x)];\n\t\td.push(null);\n\t\tSys.println('Null<Float> ' + d.join(','));\n\t\tfinal e:Array<EitherType<Int, String>> = [for (x in xs) inf(x)];\n\t\te.push('s');\n\t\tSys.println('Either ' + e.join(','));\n\t\tfinal f:Array<Loose> = [for (x in xs) inf(x)];\n\t\tf.push('s');\n\t\tSys.println('Loose ' + f.join(','));\n\t\tfinal g:Array<Null<Dynamic>> = [for (x in xs) inf(x)];\n\t\tg.push('s');\n\t\tSys.println('Null<Dynamic> ' + g.join(','));\n\t}\n}\n",
+				"build.hxml": "-cp .\n-main Main\n--interp\n",
+				"apq.json": "{\"compilerOracle\":\"build.hxml\",\"rules\":{\"prefer-map\":{\"enabled\":true}}}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "9267bdb8ddb9afbd",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

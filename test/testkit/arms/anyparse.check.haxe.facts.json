@@ -538,8 +538,8 @@
 			"name": "M-FACTS-ORACLE-RAW-AGREE",
 			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
 			"method": "factsTypeAt",
-			"find": "return types.length == 1 ? Typed(types[0]) : Declined(FactsDecline.NoFact);",
-			"replace": "return types.length > 0 ? Typed(types[0]) : Declined(FactsDecline.NoFact);",
+			"find": "types.length == 1 ? Typed(types[0]) : Declined(FactsDecline.NoFact)",
+			"replace": "types.length > 0 ? Typed(types[0]) : Declined(FactsDecline.NoFact)",
 			"note": "the first of the types the facts give a value at its range is its type, though the configurations disagree"
 		},
 		{
@@ -1430,6 +1430,30 @@
 			"find": " || checkout.namedIn(dump)",
 			"replace": "",
 			"note": "facts homed at an absolute path of one checkout answer another"
+		},
+		{
+			"name": "M-FTO-APPENDED-TYPEDEF",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "appendedValue",
+			"find": "case Alias(target): followed(target);",
+			"replace": "",
+			"note": "a value of the type a typedef names is another type than an element written by the typedef"
+		},
+		{
+			"name": "M-FTO-APPENDED-ANY",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "appendedValue",
+			"find": "followed(type) == followed(element) ? AsElement : Unlike(type, element)",
+			"replace": "AsElement",
+			"note": "a value of any type passes for the element of the array it is appended to"
+		},
+		{
+			"name": "M-FTO-APPENDED-UNMOVED",
+			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+			"method": "appendedValue",
+			"find": "at.from - body.from",
+			"replace": "0",
+			"note": "the array is looked for where the comprehension stands now, not where the compiler read it"
 		}
 	]
 }

@@ -2891,6 +2891,118 @@
 			"find": "index.typing.extensions.offers(module, decl, method) == ArgumentFit.Misfits",
 			"replace": "false",
 			"note": "a receiver every static of the name passes over is rewritten to an extension call that does not compile"
+		},
+		{
+			"name": "M-EF-LOCAL-RETURN",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "ownTypeOf",
+			"find": "_binder.returnOf(fn)",
+			"replace": "null",
+			"note": "a call of a local function has no type of its own, so one returning another type than the element is flagged"
+		},
+		{
+			"name": "M-EF-IDENTITY-NEVER",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "against",
+			"find": "_identity.same(own, expected) ? Fits([]) : Other",
+			"replace": "Other",
+			"note": "an element that is not one plain type name never fits"
+		},
+		{
+			"name": "M-EF-IDENTITY-ALWAYS",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "against",
+			"find": "_identity.same(own, expected) ? Fits([]) : Other",
+			"replace": "Fits([])",
+			"note": "a body written with another type passes as the element"
+		},
+		{
+			"name": "M-EF-BRANCHES",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "partsOf",
+			"find": "_conditionalKinds.contains(bare.kind)",
+			"replace": "false",
+			"note": "a conditional is judged as a whole, not by its branches"
+		},
+		{
+			"name": "M-EF-UNPROVEN",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "against",
+			"find": "_operandKinds.contains(value.kind) ? Fits([value]) : Other",
+			"replace": "Other",
+			"note": "a body whose type nothing written names is silent instead of handed to the oracle"
+		},
+		{
+			"name": "M-EF-NULLABLE-ARRAY",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "elementOf",
+			"find": "NominalTypes.unwrapNullable(bound.text.trim(), _binder._wrappers, _binder._index.typeSyntax)",
+			"replace": "bound.text.trim()",
+			"note": "the array under a nullable wrapper passes no element"
+		},
+		{
+			"name": "M-EF-ABSTRACT",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "elementOf",
+			"find": "case Bound([decl]): abstractElementOf(decl, type);",
+			"replace": "",
+			"note": "an abstract made from an array is no array, so its comprehension is never rewritten"
+		},
+		{
+			"name": "M-EF-ABSTRACT-ARGUMENTS",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "abstractElementOf",
+			"find": "bindings: bindings",
+			"replace": "bindings: []",
+			"note": "the type parameter of the abstract is read as a type of its own, not as the argument written"
+		},
+		{
+			"name": "M-EF-ABSTRACT-UNREAD",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "abstractElementOf",
+			"find": "case [element] if (element != null): Element(element);",
+			"replace": "",
+			"note": "the element of the array an abstract is made from is not read, so a subclass body is flagged"
+		},
+		{
+			"name": "M-EF-ABSTRACT-HOST",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "abstractElementOf",
+			"find": "decl.file.file == _binder._file ? null : { file: decl.file, params: params }",
+			"replace": "null",
+			"note": "the element an abstract of another file writes is resolved in the comprehension's file"
+		},
+		{
+			"name": "M-EF-SHADOWED-ARRAY",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "arrayElementOf",
+			"find": " && !NominalTypes.shadowedByNonStdType(_binder._index, path)",
+			"replace": "",
+			"note": "a project's own Array is read as the standard one"
+		},
+		{
+			"name": "M-EF-NO-ARRAY",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "of",
+			"find": "case NoArray: Other;",
+			"replace": "case NoArray: Fits([]);",
+			"note": "a comprehension written where no array is expected is flagged"
+		},
+		{
+			"name": "M-EF-UNREAD-EXPECTATION",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "of",
+			"find": "case Unread: Fits(parts);",
+			"replace": "case Unread: Other;",
+			"note": "a position whose abstract does not say its array is silent instead of handed to the oracle"
+		},
+		{
+			"name": "M-EF-CONDITIONAL-KINDS",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "new",
+			"find": "[shape.ternaryKind].concat(shape.ifExpressionKinds ?? [])",
+			"replace": "[shape.ternaryKind].slice(1)",
+			"note": "no kind is a conditional, so a ternary body is judged as a whole and kept"
 		}
 	]
 }

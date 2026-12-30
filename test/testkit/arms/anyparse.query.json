@@ -20212,6 +20212,42 @@
 			"find": "case Unresolved: true;",
 			"replace": "case Unresolved: false;",
 			"note": "a parameter type the index does not hold counts as one that converts nothing"
+		},
+		{
+			"name": "M-FACTTEXT-ENCLOSING-RECEIVER",
+			"type": "anyparse.query.FactText",
+			"method": "onEnclosingReceiver",
+			"force": "false",
+			"note": "the compiler's append of a comprehension's body leaves that body with no type of its own"
+		},
+		{
+			"name": "M-FACTTEXT-RECEIVER-ANY",
+			"type": "anyparse.query.FactText",
+			"method": "onEnclosingReceiver",
+			"force": "true",
+			"note": "a call on a receiver the text writes gives its expression no type"
+		},
+		{
+			"name": "M-FA-NO-ARRAY",
+			"type": "anyparse.query.FactsAppends",
+			"method": "arraysAt",
+			"force": "[]",
+			"note": "the array a comprehension builds has no recorded type, so no body is proven"
+		},
+		{
+			"name": "M-FA-NO-HANDS",
+			"type": "anyparse.query.FactsAppends",
+			"method": "valuesAt",
+			"find": "types.pushUnique(h.from)",
+			"replace": "types.contains(h.from)",
+			"note": "an indexed read, which the facts type only by the append it is handed to, has no type"
+		},
+		{
+			"name": "M-FA-CONVERTED",
+			"type": "anyparse.query.FactsAppends",
+			"method": "converts",
+			"force": "false",
+			"note": "a value handed over after a conversion the text does not write passes for the type it converts to"
 		}
 	]
 }

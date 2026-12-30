@@ -102,11 +102,15 @@ import anyparse.runtime.Span;
 	public function testFactsOfAnotherMemberDecline(): Void {
 		// same length, same place, another member: the facts name `f`, the file holds `h`
 		final renamed: String = SRC.replace('function f', 'function h');
-		final facts: CompilerFacts = CompilerFacts.build(
-			[{ name: 'one', text: dump('Int'), file: path -> path }], file -> file == 'A.hx' ? renamed : null, file -> file
-		);
+		final facts: CompilerFacts = CompilerFacts.build([{
+			name: 'one',
+			text: dump('Int', 0, 'Int', 'Int', 'Int', null, 'Int'),
+			file: path -> path
+		}], file -> file == 'A.hx' ? renamed : null, file -> file);
 		final oracle: FactsTypeOracle = new FactsTypeOracle(facts, file -> renamed, null, PLUGIN);
 		Assert.same(Declined(FactsDecline.Elsewhere), oracle.localType('A.hx', declOf(renamed), 'v', renamed.indexOf('var v') + 5));
+		final call: Int = renamed.indexOf('g();\n\t}');
+		Assert.same(Declined(FactsDecline.Elsewhere), oracle.expressionType('A.hx', new Span(call, call + 3)));
 	}
 
 	@:pin('control')

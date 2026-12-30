@@ -4,9 +4,9 @@ import anyparse.check.haxe.loops.PreferMap;
 
 /**
  * Where a comprehension sits where an element type is expected, it takes that type into its body, while the lambda of
- * `xs.map` infers its result alone and an invariant `Array` refuses it: the rule keeps the comprehension unless the
- * expected element is the one plain type the body has. A bare callee with a parameter more than the call passes keeps that
- * parameter in its function type, so the lambda is the spelling.
+ * `xs.map` infers its result alone and an invariant `Array` refuses it: the rule keeps the comprehension where the body has
+ * another type of its own. A bare callee with a parameter more than the call passes keeps that parameter in its function
+ * type, so the lambda is the spelling.
  */
 class PreferMapExpectedTypeTest extends Test {
 

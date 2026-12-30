@@ -1,19 +1,19 @@
 package anyparse.check.haxe.loops;
 
 import anyparse.check.Check.VolatileMessage;
+import anyparse.check.FactsOracle;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.common.expressions.PreferBind;
 import anyparse.check.haxe.loops.MappedComprehension.ComprehensionSeams;
 import anyparse.check.haxe.loops.MappedComprehension.Mapping;
-import anyparse.check.scan.OperandBinder;
+import anyparse.check.scan.ElementFit;
 import anyparse.query.BinderScan;
+import anyparse.query.BoolExprShape;
 import anyparse.query.Constructs;
 import anyparse.query.LexicalRegions;
-import anyparse.query.NominalTypes;
+import anyparse.query.OracleProviders;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
-
-using StringTools;
 
 /** The resolved seams `PreferMap` reads in both `run` and `fix`. */
 private typedef Seams = {
@@ -45,6 +45,14 @@ private typedef Seams = {
 
 };
 
+/** One rewrite: `span` replaced by `text`; `unnamed` holds the values of the body at `body` whose type nothing written names. */
+private typedef MapEdit = {
+	final span: Span;
+	final body: Span;
+	final text: String;
+	final unnamed: Array<QueryNode>;
+};
+
 /**
  * Flags an array comprehension that maps each element — `[for (x in xs) body]` where the body is ONE value
  * expression reading the loop binder — and rewrites it to `xs.map(…)`, keeping the binder's name. `Severity.Info`.
@@ -68,12 +76,11 @@ private typedef Seams = {
  *
  * A comprehension takes its element type from where it is written (`final ys: Array<Base> = [for (x in xs) new Sub()]`),
  * and `map` takes the body's own type, which an invariant `Array` then refuses. So a comprehension in a position that
- * writes an expected type is flagged only where that type is an `Array` of the one plain type name the body has
- * (`OperandBinder.expectedTypeOf`); an expectation the rule cannot prove equal, an object literal, a ternary or a
- * subclass included, is left alone with no finding. That includes a body whose type `CheckScan.typeNominalResolver`
- * cannot name (a call of a local function) and an expected element that is not one plain type name (`Null<T>`, a generic),
- * though `map` would compile there: a recall loss, never a wrong edit. A callee that declares a parameter the call leaves out is never
- * spelled bare or `bind`: the parameter stays in its function type.
+ * writes an expected type (`ElementFit`) stays where the body is written with another type or takes its type from the
+ * position (an object literal), and is flagged where the two are the same type. It is flagged too where nothing written
+ * names the body's type — a function that writes no return type —: such a site is rewritten only where the compiler's facts
+ * give the body the element type of the array (`unprovenBodies`), and reported with the reason elsewhere. A callee that
+ * declares a parameter the call leaves out is never spelled bare or `bind`: the parameter stays in its function type.
  *
  * `RiskyFix`: a closure also loses the null-safety narrowing of a mutable local it captures. With a compiler oracle the
  * rewrite stands where it compiles; without one the rule is report-only. `DefaultOff`: a style preference, opted in with
@@ -91,6 +98,9 @@ private typedef Seams = {
 
 	/** The method the rewrite calls on the array. */
 	private static final MAP_METHOD: String = 'map';
+
+	/** Why a run that read no compiler facts proves no type. */
+	private static final NO_FACTS: String = 'the run has none of this file';
 
 	public function new() {
 		super(
@@ -122,20 +132,26 @@ private typedef Seams = {
 		if (seams == null) return [];
 		final file: String = violations.length == 0 ? '' : violations[0].file;
 		final scope: String -> Null<SymbolIndex> = PreferBind.coveringIndex([{ file: file, source: source }], plugin, index);
-		return CheckScan.applyTextMatches(plugin, source, violations, (tree, text) -> matches(tree, file, text, seams, plugin, scope));
+		return CheckScan.applyTextMatches(plugin, source, violations, (tree, text) -> {
+			final found: Array<MapEdit> = matches(tree, file, text, seams, plugin, scope);
+			final unproven: Map<Int, String> = unprovenBodies(found, file, text, plugin);
+			// two rewrites never overlap, so the start names one
+			for (v in violations) v.declineReason = unproven[v.span?.from ?? continue];
+			[ for (m in found) if (!unproven.exists(m.span.from)) { span: m.span, text: m.text } ];
+		});
 	}
 
 	/** Every mappable comprehension under `tree` with its rewrite; a nested one is the next `--fix` pass. */
 	private static function matches(
 		tree: QueryNode, file: String, source: String, seams: Seams, plugin: GrammarPlugin, index: String -> Null<SymbolIndex>
-	): Array<FixEdit> {
-		final out: Array<FixEdit> = [];
+	): Array<MapEdit> {
+		final out: Array<MapEdit> = [];
 		final build: Null<Constructs> = plugin.constructs();
 		final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
 		var bind: Null<(QueryNode, Int) -> Null<String>> = null;
 		var nominal: Null<(QueryNode) -> Null<String>> = null;
 		var built: Bool = false;
-		var keeps: Null<(QueryNode, QueryNode) -> Bool> = null;
+		var typing: Null<(QueryNode, QueryNode) -> ElementVerdict> = null;
 		function walk(node: QueryNode): Void {
 			if (seams.opaqueKinds.contains(node.kind)) return;
 			final head: Null<Mapping> = MappedComprehension.of(node, seams);
@@ -152,10 +168,19 @@ private typedef Seams = {
 				final mapped: Null<Built> = type != null && seams.arrayTypeNames.contains(type) && gapsHoldNoComment(head, at, regions)
 					? mapCall(build, source, head, bind, regions, seams) : null;
 				if (mapped != null) {
-					final holds: (QueryNode, QueryNode) -> Bool = keeps ?? (keeps = elementProof(source, plugin, tree, file, index));
-					if (holds(node, head.body)) {
-						out.push({ span: at, text: mapped.text });
-						return;
+					final verdictOf: (QueryNode, QueryNode) -> ElementVerdict = typing
+						?? (typing = elementTyping(source, plugin, tree, file, index));
+					switch verdictOf(node, head.body) {
+						case Fits(unnamed):
+							out.push({
+								span: at,
+								// the compiler places the value inside its parentheses
+								body: BoolExprShape.unwrapParens(head.body, seams.parenKind).span ?? head.bodySpan,
+								text: mapped.text,
+								unnamed: unnamed
+							});
+							return;
+						case Other:
 					}
 				}
 			}
@@ -301,45 +326,40 @@ private typedef Seams = {
 	}
 
 	/**
-	 * Whether `xs.map(...)` types the elements as the comprehension does where it is written. A comprehension takes the type
-	 * expected of its position into its body (a subclass element, an object literal leaving out optional fields); the lambda of
-	 * `map` infers its result alone, and an invariant `Array` then refuses it. The answer is yes where nothing written fixes the
-	 * position's type, and where the expected `Array` holds one plain type name that is the body's own type; else no.
+	 * Per start of an edit of `found` a value of whose body no declaration types, why it is not made: the build that judges
+	 * the rewrite is no proof there, since it lets an `Array<Int>` into an `Array<Dynamic>`, whose elements a target stores
+	 * otherwise. Such an edit is made only where the compiler gave each of those values the element type of the array the
+	 * comprehension builds; a run that holds no facts of it makes none.
 	 */
-	private static function elementProof(
-		source: String, plugin: GrammarPlugin, tree: QueryNode, file: String, index: String -> Null<SymbolIndex>
-	): (QueryNode, QueryNode) -> Bool {
-		final scope: Null<SymbolIndex> = index(file);
-		final binder: Null<OperandBinder> = scope == null ? null : OperandBinder.forFile(plugin, file, source, tree, scope);
-		final bodyType: Null<(QueryNode) -> Null<String>> = scope == null
-			? null : CheckScan.typeNominalResolver(source, plugin, tree, file, scope);
-		if (scope == null || binder == null || bodyType == null) return (_, _) -> true;
-		final arrayNames: Array<String> = plugin.refShape().arrayTypeNames ?? [];
-		return elementCheck(binder, scope, bodyType, arrayNames);
-	}
-
-	/** The one plain type name `text` holds as the element of the standard `Array`; null for any other type. */
-	private static function arrayElementName(text: String, arrayNames: Array<String>, index: SymbolIndex): Null<String> {
-		return switch index.typeSyntax(text.trim())?.shape {
-			case Nominal(path, [element]) if (arrayNames.contains(path) && !NominalTypes.shadowedByNonStdType(index, path)):
-				switch element.shape {
-					case Nominal(name, []): name;
-					case _: null;
-				}
-			case _: null;
+	private static function unprovenBodies(found: Array<MapEdit>, file: String, source: String, plugin: GrammarPlugin): Map<Int, String> {
+		if (found.foreach(m -> m.unnamed.length == 0)) return [];
+		final facts: Null<FactsOracle> = OracleProviders.of(plugin).factsForFixRun(plugin, file, source);
+		final reasons: Map<Int, String> = [];
+		for (m in found) for (value in m.unnamed) {
+			final at: Null<Span> = value.span;
+			switch facts == null || at == null ? Unproven(NO_FACTS) : facts.appendedValue(file, m.span, m.body, at) {
+				case AsElement:
+				case Unlike(type, element):
+					reasons[m.span.from] = 'the body is $type and the array takes $element: map would make an Array<$type>';
+				case Unproven(reason):
+					reasons[m.span.from] = 'no compiler fact proves the type of the body: $reason';
+			}
 		}
+		return reasons;
 	}
 
-	/** `elementProof`'s answer once the binder and the index it asks are known. */
-	private static function elementCheck(
-		binder: OperandBinder, scope: SymbolIndex, bodyType: (QueryNode) -> Null<String>, arrayNames: Array<String>
-	): (QueryNode, QueryNode) -> Bool {
-		return (literal, body) -> {
-			final expected: Null<Located> = binder.expectedTypeOf(literal);
-			if (expected == null) return true;
-			final element: Null<String> = arrayElementName(expected.text, arrayNames, scope);
-			return element != null && element == bodyType(body);
-		};
+	/**
+	 * How `xs.map(...)` types the elements beside the comprehension where it is written. A comprehension takes the type expected
+	 * of its position into its body (a subclass element, an object literal leaving out optional fields); the lambda of `map`
+	 * infers its result alone, and an invariant `Array` then refuses it. `Fits([])` everywhere for a grammar with no type
+	 * information.
+	 */
+	private static function elementTyping(
+		source: String, plugin: GrammarPlugin, tree: QueryNode, file: String, index: String -> Null<SymbolIndex>
+	): (QueryNode, QueryNode) -> ElementVerdict {
+		final scope: Null<SymbolIndex> = index(file);
+		final fit: Null<ElementFit> = scope == null ? null : ElementFit.forFile(plugin, file, source, tree, scope);
+		return fit == null ? (_, _) -> Fits([]) : fit.of;
 	}
 
 }

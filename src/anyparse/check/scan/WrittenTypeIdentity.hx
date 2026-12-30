@@ -107,7 +107,7 @@ import anyparse.query.TypeSyntax;
 	 * The part `text` of the type `of`, written where `of` is. Not `inline`: inlined into the second operand of a `||`, the JVM
 	 * target leaves a string temporary the first operand never assigns, and its verifier refuses the whole class.
 	 */
-	private static function partOf(of: Located, text: String): Located {
+	public static function partOf(of: Located, text: String): Located {
 		return {
 			text: text,
 			at: of.at,
@@ -117,9 +117,17 @@ import anyparse.query.TypeSyntax;
 	}
 
 	/** `written` with a type parameter the call binds read as what binds it. */
-	private static function boundOf(written: Located): Located {
+	public static function boundOf(written: Located): Located {
 		final bound: Null<Located> = written.bindings?.get(written.text.trim());
 		return bound == null ? written : boundOf(bound);
+	}
+
+	/** The identity over the file `binder` reads. */
+	@:access(anyparse.check.scan.OperandBinder)
+	public static function of(binder: OperandBinder): WrittenTypeIdentity {
+		return new WrittenTypeIdentity(
+			binder._index, binder.writtenTier, binder._declared.typeParamOwnerAt, binder._wrappers, binder._builtins
+		);
 	}
 
 }

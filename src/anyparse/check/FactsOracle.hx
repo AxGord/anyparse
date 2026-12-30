@@ -40,6 +40,20 @@ enum CompiledDeclaration {
 
 }
 
+/** How the type of a value a comprehension appends stands to the elements of the array it builds (`FactsOracle.appendedValue`). */
+enum AppendedValue {
+
+	/** The value has the type of the elements. */
+	AsElement;
+
+	/** The value has the type `value`, which the compiler lets into an array of `element`, both spelled as source. */
+	Unlike(value: String, element: String);
+
+	/** The facts do not type the value or the array, for `reason`. */
+	Unproven(reason: String);
+
+}
+
 /**
  * The compiler's typed facts as a check reads them: the one answer to "how does a rule ask a run's compiler facts",
  * what a grammar's `OracleProvider` hands a fix. Each answer holds what every configuration that compiled the code
@@ -78,5 +92,11 @@ enum CompiledDeclaration {
 	 * takes no type parameters: how a type no source declares, as a macro defines one, is read. Null for any other kind.
 	 */
 	public function compiledDeclaration(id: String): Null<CompiledDeclaration>;
+
+	/**
+	 * How the type of the value at `value` — the `body` of the array comprehension at `comprehension`, or a branch of that
+	 * body — stands to the element type the compiler gave the array there, a plain typedef read as the type it names.
+	 */
+	public function appendedValue(file: String, comprehension: Span, body: Span, value: Span): AppendedValue;
 
 }
