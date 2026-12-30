@@ -1,1 +1,10 @@
-{}
+# The engine reads this only for a queue whose header sets `cloud_slots`. With no `cloud.lines`, a line goes to the
+# cloud only when it says `cloud: true`.
+cloud:
+  run:
+    brief: node bin/dev.js cloud-brief {{id}}
+    result_branch: cloud/{{id}}-result
+    status_branch: cloud/{{id}}-status
+    questions: true
+    model: haiku
+    permission_mode: auto
