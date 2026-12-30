@@ -133,8 +133,11 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	/** The branches of one `#if` region share their bodies' placement: one branch on lines of its own puts them all there. */
 	public var conditionalSiblings: SiblingPolicy = SiblingPolicy.AnyBreak;
 
-	/** The blank lines between a `#if` region's markers and its branch bodies (`emptyLines.conditionalsEmptyLines`); none by default. */
+	/** The blank lines between a member region's `#if` markers and its bodies (`emptyLines.conditionalsEmptyLines`); none by default. */
 	public var conditionalMarkerGaps: RegionMarkerGaps = new RegionMarkerGaps(); // noqa: prefer-final-public-field
+
+	/** `conditionalMarkerGaps` for a region of statements: the same counts, or none under `conditionalsEmptyLines.membersOnly`. */
+	public var conditionalStatementMarkerGaps: RegionMarkerGaps = new RegionMarkerGaps(); // noqa: prefer-final-public-field
 
 	public var expressionCase: BodyPolicy = BodyPolicy.FitLine;
 	public var functionBody: BodyPolicy = BodyPolicy.Next;

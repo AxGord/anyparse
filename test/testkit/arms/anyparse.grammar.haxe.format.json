@@ -768,6 +768,30 @@
 			"find": "opt.ternaryLightThenMaxWeight = section.ternaryLightThenMaxWeight",
 			"replace": "opt.ternaryLightThenMaxWeight = 0",
 			"note": "the config key is not read, so a light then branch never frees the else branch"
+		},
+		{
+			"name": "M-COND-EMPTY-LINES-MEMBERS-ONLY-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyConditionalsEmptyLines",
+			"find": "cond.membersOnly ?? false ? new RegionMarkerGaps() : gaps",
+			"replace": "gaps",
+			"note": "emptyLines.conditionalsEmptyLines.membersOnly is never read, so a statement region takes the counts too"
+		},
+		{
+			"name": "M-COND-EMPTY-LINES-MEMBERS-ONLY-DEFAULT",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyConditionalsEmptyLines",
+			"find": "cond.membersOnly ?? false",
+			"replace": "cond.membersOnly ?? true",
+			"note": "a config that leaves membersOnly out loses the counts of its statement regions"
+		},
+		{
+			"name": "M-COND-EMPTY-LINES-MEMBERS-ONLY-MEMBERS-LOST",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyConditionalsEmptyLines",
+			"find": "opt.conditionalMarkerGaps = gaps;",
+			"replace": "opt.conditionalMarkerGaps = cond.membersOnly ?? false ? new RegionMarkerGaps() : gaps;",
+			"note": "membersOnly silences a member region as well as a statement one"
 		}
 	]
 }

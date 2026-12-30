@@ -241,9 +241,11 @@ branch opens and closes on lines of its own. `off` lets each branch decide alone
 `#else`, after `#else` and before `#end`, in a region of members or statements. All `0` by default, so markers stay
 tight to the code beside them. `multilineOnly: true` (an apq extension) applies them only to a region with a branch
 that spans several lines (several members, or a method with a block body); a region of one-line branches stays tight.
+`membersOnly: true` (an apq extension) applies them only to a region of members; between statements inside a function
+the markers stay tight, and a blank line the source had beside one is dropped.
 
 ```json
-{ "emptyLines": { "conditionalsEmptyLines": { "beforeElse": 1, "afterElse": 1, "multilineOnly": true } } }
+{ "emptyLines": { "conditionalsEmptyLines": { "beforeElse": 1, "afterElse": 1, "multilineOnly": true, "membersOnly": true } } }
 ```
 
 ## Blank lines at the edges of a documented type: `emptyLines.<kind>.beginTypeIfDocComments`

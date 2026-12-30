@@ -18,8 +18,8 @@ package anyparse.grammar.haxe.format;
  * renders through the `@:sep`-Star writer path, not the class-body Star path (the fork's distinct
  * `TypedefFieldsEmptyLinesConfig`), all defaulting to the no-blank baseline. Every type-kind section's `beginType` / `endType`
  * feeds that kind's OWN knob pair (`HaxeFormatConfigLoader.applyTypeBodyEdges`); unset, the source decides. `importAndUsing` feeds
- * `beforeUsing` / `betweenImports` / `betweenImportsLevel` / `beforeType`. `conditionalsEmptyLines` feeds the one
- * `conditionalMarkerGaps` record (`HxFormatConditionalsEmptyLinesConfig`).
+ * `beforeUsing` / `betweenImports` / `betweenImportsLevel` / `beforeType`. `conditionalsEmptyLines` feeds
+ * `conditionalMarkerGaps` and `conditionalStatementMarkerGaps` (`HxFormatConditionalsEmptyLinesConfig`).
  *
  * `maxAnywhereInFile` feeds the base `WriteOptions.maxConsecutiveBlanks`, the writer's final-pass cap on
  * consecutive blank lines; the loader never produces the runtime `-1` ("unbounded") sentinel, which is

@@ -30,7 +30,7 @@ import anyparse.grammar.haxe.stmt.HxStatement;
 	@:trivia
 	@:tryparse
 	@:fmt(padLeading, padTrailing, conditionalBodyIndent, elementPerLine,
-		siblingPad('anyparse.format.SiblingShare.padSlot', 'conditionalSiblings'), markerGapSlots('conditionalMarkerGaps'))
+		siblingPad('anyparse.format.SiblingShare.padSlot', 'conditionalSiblings'), markerGapSlots('conditionalStatementMarkerGaps'))
 	@:sep(';', tailRelax, blockEnded('stmtNoSemi', sepStartsElement))
 	var body: Array<HxStatement>;
 

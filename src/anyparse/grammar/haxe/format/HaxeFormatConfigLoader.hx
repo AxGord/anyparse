@@ -1037,9 +1037,11 @@ import anyparse.grammar.haxe.format.HxFormatWhitespacePolicy;
 	private static function applyConditionalsEmptyLines(section: HxFormatEmptyLinesSection, opt: HxModuleWriteOptions): Void {
 		final cond: Null<HxFormatConditionalsEmptyLinesConfig> = section.conditionalsEmptyLines;
 		if (cond == null) return;
-		opt.conditionalMarkerGaps = new RegionMarkerGaps(
+		final gaps: RegionMarkerGaps = new RegionMarkerGaps(
 			cond.afterIf ?? 0, cond.beforeElse ?? 0, cond.afterElse ?? 0, cond.beforeEnd ?? 0, cond.multilineOnly ?? false
 		);
+		opt.conditionalMarkerGaps = gaps;
+		opt.conditionalStatementMarkerGaps = cond.membersOnly ?? false ? new RegionMarkerGaps() : gaps;
 	}
 
 	private static function applyImportAndUsingEmptyLines(section: HxFormatEmptyLinesSection, opt: HxModuleWriteOptions): Void {

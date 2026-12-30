@@ -9,6 +9,9 @@ package anyparse.grammar.haxe.format;
  * `multilineOnly` is an anyparse extension with no fork counterpart: when `true`, the counts apply only to a region one of
  * whose branches spans several lines (several members, or one written over several lines); a region whose branches are
  * each one line stays tight.
+ *
+ * `membersOnly` is one too: when `true`, the counts apply only to a region of type members, and every marker of a region
+ * of statements stays tight.
  */
 @:peg typedef HxFormatConditionalsEmptyLinesConfig = {
 
@@ -26,5 +29,8 @@ package anyparse.grammar.haxe.format;
 
 	@:optional
 	var multilineOnly: Bool;
+
+	@:optional
+	var membersOnly: Bool;
 
 };

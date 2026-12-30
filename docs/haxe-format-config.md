@@ -884,15 +884,24 @@ comment but no opening one (a blank between a marker and such a branch's first c
 survive the re-parse today). A member branch ending in an own-line comment takes its closing count
 after the comment; in a statement region that comment belongs to the next marker, so the blank
 lands in front of the comment instead. A nested region spaces its own markers. The fork's `beforeError` /
-`afterError` are not modelled; module-level regions, enum constructors and switch cases are not
-reached yet.
+`afterError` are not modelled; regions of imports, of module-level types and functions, of enum
+constructors, of typedef fields and of whole switch cases are not reached yet: their markers stay tight.
 
 `multilineOnly` (a Bool, `false`) is an anyparse extension: set, the counts apply only to a region
 one of whose branches spans several lines in the output (several members or statements, or one
 written over several lines, such as a method with a block body); a region whose branches are each
-one line stays tight. Runtime: `anyparse.format.RegionMarkerGaps`, its slots put by a body Star's
+one line stays tight.
+
+`membersOnly` (a Bool, `false`) is an anyparse extension too: set, the counts apply only to a region of
+class / abstract / interface / enum abstract members. A region of statements (a function body, a `case`
+body, a block) then keeps all its markers tight, and a blank the source had beside one is dropped, also
+when the function itself stands in a member region that takes the counts. It combines with
+`multilineOnly`.
+
+Runtime: `anyparse.format.RegionMarkerGaps`, its slots put by a body Star's
 `@:fmt(markerGapSlots('<knob>'[, 'else']))` and resolved by the region ctor's
-`@:fmt(markerGaps('<knob>'))`.
+`@:fmt(markerGaps('<knob>'))`. The grammar names the knob, so the two kinds of region read two records:
+members `opt.conditionalMarkerGaps`, statements `opt.conditionalStatementMarkerGaps`.
 
 ```json
 {"emptyLines": {"conditionalsEmptyLines": {"beforeElse": 1, "afterElse": 1, "multilineOnly": true}}}

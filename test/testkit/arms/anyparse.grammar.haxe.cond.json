@@ -267,6 +267,33 @@
 			"find": "case Not(operand): joinsTests(operand);",
 			"replace": "case Not(operand): false;",
 			"note": "a negation is not read through, so `!(a || b)` counts as one test"
+		},
+		{
+			"name": "M-COND-STMT-IF-BODY-MEMBER-GAPS",
+			"type": "anyparse.grammar.haxe.cond.HxConditionalStmt",
+			"method": "HxConditionalStmt",
+			"kind": "TypedefDecl",
+			"find": "markerGapSlots('conditionalStatementMarkerGaps'))",
+			"replace": "markerGapSlots('conditionalMarkerGaps'))",
+			"note": "the #if body of a statement region puts slots for the member counts, which an enclosing member region fills with its own"
+		},
+		{
+			"name": "M-COND-STMT-ELSE-BODY-MEMBER-GAPS",
+			"type": "anyparse.grammar.haxe.cond.HxConditionalStmt",
+			"method": "HxConditionalStmt",
+			"kind": "TypedefDecl",
+			"find": "markerGapSlots('conditionalStatementMarkerGaps', 'else')",
+			"replace": "markerGapSlots('conditionalMarkerGaps', 'else')",
+			"note": "the #else body of a statement region puts slots for the member counts, which an enclosing member region fills with its own"
+		},
+		{
+			"name": "M-COND-STMT-ELSEIF-BODY-MEMBER-GAPS",
+			"type": "anyparse.grammar.haxe.cond.HxElseifStmt",
+			"method": "HxElseifStmt",
+			"kind": "TypedefDecl",
+			"find": "markerGapSlots('conditionalStatementMarkerGaps')",
+			"replace": "markerGapSlots('conditionalMarkerGaps')",
+			"note": "the #elseif body of a statement region puts slots for the member counts, which an enclosing member region fills with its own"
 		}
 	]
 }

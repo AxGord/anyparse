@@ -180,7 +180,7 @@ import anyparse.grammar.haxe.meta.HxMetaStmt;
 	@:kw('#if')
 	@:trail('#end')
 	@:fmt(sharpCondParensGap, conditionalMarkerDedent, siblingShare('anyparse.format.SiblingShare.decidePads', 'conditionalSiblings'),
-		markerGaps('conditionalMarkerGaps'))
+		markerGaps('conditionalStatementMarkerGaps'))
 	Conditional(inner: HxConditionalStmt);
 
 	/**
