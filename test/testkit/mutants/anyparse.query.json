@@ -338,6 +338,14 @@
 			"site": "Lt:0",
 			"hash": "d60bfacd9454b9346c708c9e9c985340",
 			"reason": "the scope of a comprehension or a local ends with the brace that closes it: only a name written against that brace with no blank starts there, and counting it keeps the var, the answer that is always sound"
+		},
+		{
+			"type": "anyparse.query.ExpectedTypes",
+			"member": "levelAroundOperators",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "25e648fcfd9003c62425a1b52ebec834",
+			"reason": "level 0 is the root of the tree, a module: neither an operator nor a shape the expectation passes through, so the loop body breaks there and answers the same level"
 		}
 	]
 }

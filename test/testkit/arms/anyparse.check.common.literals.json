@@ -326,6 +326,38 @@
 			"find": "ModuleScan.opensConditionalRegion(value, source, seams.conditionalIfKeyword)",
 			"replace": "false",
 			"note": "the first operand of a branch is merged though an annotation in front of the region binds to it: `@await #if x f() + 'y' …`"
+		},
+		{
+			"name": "M-FOLD-REFUSED-OPERANDS-HIDDEN",
+			"type": "anyparse.check.common.literals.FoldStringLiterals",
+			"method": "openParts",
+			"find": "unproven ? ",
+			"replace": "false ? ",
+			"note": "a refused chain hides the chain inside one of its operands"
+		},
+		{
+			"name": "M-FOLD-NESTED-EDITS-OVERLAP",
+			"type": "anyparse.check.common.literals.FoldStringLiterals",
+			"method": "fix",
+			"find": "CheckScan.nonOverlappingEdits(edits)",
+			"replace": "edits",
+			"note": "an outer chain the fix proves and the chain inside its operand are both edited over the same source"
+		},
+		{
+			"name": "M-FOLD-PROVEN-OPERANDS-OPEN",
+			"type": "anyparse.check.common.literals.FoldStringLiterals",
+			"method": "openParts",
+			"find": "unproven ? ",
+			"replace": "true ? ",
+			"note": "a chain that merges and the chain inside its operand are reported in one pass, two edits over the same source"
+		},
+		{
+			"name": "M-FOLD-INTERPOLATED-CHAIN-WALKED",
+			"type": "anyparse.check.common.literals.FoldStringLiterals",
+			"method": "walk",
+			"find": "if (literal) return;",
+			"replace": "if (literal && planned != null) return;",
+			"note": "a chain inside a `${ … }` block of a literal is folded, an interpolation inside an interpolation"
 		}
 	]
 }

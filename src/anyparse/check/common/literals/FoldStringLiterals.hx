@@ -1131,7 +1131,7 @@ private enum abstract BoundaryClass(Int) {
 		final tree: Null<QueryNode> = unproven.keys().hasNext() ? ParseGate.parseOrNull(plugin, source) : null;
 		final operators: Null<OperatorGate> = tree == null
 			? null : new OperatorGate(OperatorSelection.of(plugin, [{ file: file, source: source }], index), seams, file, source, tree);
-		return CheckScan.applyBySpan(plugin, source, fixable, seams.candidateKinds, (node, span) -> {
+		final edits: Array<FixEdit> = CheckScan.applyBySpan(plugin, source, fixable, seams.candidateKinds, (node, span) -> {
 			final doubted: Null<Violation> = unproven['${span.from}:${span.to}'];
 			if (
 				doubted != null
@@ -1146,6 +1146,9 @@ private enum abstract BoundaryClass(Int) {
 			// (a trailing `// …`, the line break) is left where the author put it.
 			return planned == null ? null : { span: planned.editSpan, text: planned.text };
 		});
+		// A chain the run refused and this pass proves is edited whole; one the run found inside an operand of it waits for the
+		// next pass, since the outer edit copies that operand as it was written.
+		return CheckScan.nonOverlappingEdits(edits);
 	}
 
 	public function acceptedOptions(): Array<String> {
@@ -1196,7 +1199,8 @@ private enum abstract BoundaryClass(Int) {
 	/**
 	 * Walk `node`, planning the OUTERMOST candidate on each path. A concatenation
 	 * is planned as a whole and not descended into (its operands are already part
-	 * of the plan); a string literal is planned for the SPLIT direction and never
+	 * of the plan), unless an operand of it is not proven, which leaves the plan
+	 * unapplied; a string literal is planned for the SPLIT direction and never
 	 * descended into either — its children are interpolation fragments, and a `+`
 	 * chain nested inside a `${ … }` block must not fold, since the result would
 	 * nest an interpolated string inside an interpolation block (fragile in the
@@ -1241,14 +1245,11 @@ private enum abstract BoundaryClass(Int) {
 				);
 			}
 			// A literal is never descended into; a chain only when it did not plan as
-			// a whole, so an inner chain still gets its own chance. A conditional
-			// operand run that DID plan keeps its post-directive tail in play — the
-			// plan covers the branch's operands and stops at the directive, so the
-			// tail is still a construct of its own, and it is the only child the fold
-			// did not consume.
-			if (literal || (planned != null && !condRun)) return;
+			// a whole, so an inner chain still gets its own chance. A construct that DID
+			// plan leaves only the parts its plan does not consume (`openParts`).
+			if (literal) return;
 			if (planned != null) {
-				walk(out, ctx, gate, calls, node.children[node.children.length - 1], constantMembers);
+				for (part in openParts(seams, node, verdict.match(Unproven))) walk(out, ctx, gate, calls, part, constantMembers);
 				return;
 			}
 		}
@@ -2135,6 +2136,20 @@ private enum abstract BoundaryClass(Int) {
 			ctx.seams.stringLiteralKinds.contains(operand.kind)
 			|| (!MemberKinds.subtreeContainsAnyKind(operand, ctx.seams.annotationKinds) && !ctx.startsAnnotatedValue(own.from))
 		);
+	}
+
+	/**
+	 * The parts of the planned construct `node` that are still constructs of their own. The post-directive TAIL of a
+	 * conditional operand run always is: its plan covers the branch's operands and stops at the directive. The plan of an
+	 * `unproven` construct changes nothing, so its expression operands are too — the OPERANDS and not the node's children,
+	 * the first of which is a prefix of this same chain.
+	 */
+	private static function openParts(seams: Seams, node: QueryNode, unproven: Bool): Array<QueryNode> {
+		final condRun: Bool = seams.condOperandRunKinds.contains(node.kind);
+		final last: Int = node.children.length - 1;
+		final operands: Array<QueryNode> = condRun ? node.children.slice(0, last) : flatten(node, seams.concatKind);
+		final open: Array<QueryNode> = unproven ? operands.filter(operand -> !seams.stringLiteralKinds.contains(operand.kind)) : [];
+		return condRun ? open.concat([node.children[last]]) : open;
 	}
 
 }

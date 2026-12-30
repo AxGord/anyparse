@@ -177,6 +177,23 @@ typedef ExpectationHost<W, C> = {
 	}
 
 	/**
+	 * The level of the innermost ancestor in `lineage` that is neither a shape `expectedAt` reads through nor an operator of one of
+	 * the kinds `operators`: what `expectedAt` answers there is what the whole operator chain around the value is expected to be.
+	 * 4.3.7 hands it on to every operand of the chain when it is an abstract declaring one overload of the operator, so a
+	 * conditional operand is then typed by it and not by its branches. The root of the tree is no such shape, so it ends the climb.
+	 */
+	public function levelAroundOperators(lineage: Lineage, operators: Array<String>): Int {
+		var level: Int = lineage.nodes.length - 1;
+		while (level > 0) {
+			final holder: QueryNode = lineage.nodes[level];
+			final index: Int = lineage.indices[level];
+			if (!operators.contains(holder.kind) && !passesThrough(holder.kind, index, index == holder.children.length - 1)) break;
+			level--;
+		}
+		return level;
+	}
+
+	/**
 	 * The type a `return` at `lineage[level]` is expected to have: the declared return type of the function or lambda
 	 * enclosing it (`ExpectationHost.returned`), or for one declaring none that is a lambda the return type of the function
 	 * type the lambda is itself expected to be, asked strictly further out.

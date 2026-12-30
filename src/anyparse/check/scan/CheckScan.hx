@@ -897,6 +897,24 @@ typedef LeadingRun = {
 	}
 
 	/**
+	 * Keep a maximal non-overlapping subset of `edits` (earliest span first) so the
+	 * `RefactorSupport.applyEdits` no-overlap contract holds — two conjuncts flagged
+	 * in one chain, or a dead `if` nested in a dead `if`, would otherwise splice
+	 * overlapping deletions. The dropped edits converge on a later `--fix` pass.
+	 */
+	public static function nonOverlappingEdits(edits: Array<{ span: Span, text: String }>): Array<{ span: Span, text: String }> {
+		final sorted: Array<{ span: Span, text: String }> = edits.copy();
+		sorted.sort((a, b) -> a.span.from - b.span.from);
+		final kept: Array<{ span: Span, text: String }> = [];
+		var lastTo: Int = -1;
+		for (e in sorted) if (e.span.from >= lastTo) {
+			kept.push(e);
+			lastTo = e.span.to;
+		}
+		return kept;
+	}
+
+	/**
 	 * The edit for one flagged constant comparison `node`, or null (refuse). Shape (a)
 	 * when `node` is the sole condition of a no-`else` `if`; shape (b) when it is a
 	 * direct operand of the matching homogeneous logical chain (`&&` for always-true,
@@ -1001,24 +1019,6 @@ typedef LeadingRun = {
 			out[c] = node;
 			fillParents(c, out);
 		}
-	}
-
-	/**
-	 * Keep a maximal non-overlapping subset of `edits` (earliest span first) so the
-	 * `RefactorSupport.applyEdits` no-overlap contract holds — two conjuncts flagged
-	 * in one chain, or a dead `if` nested in a dead `if`, would otherwise splice
-	 * overlapping deletions. The dropped edits converge on a later `--fix` pass.
-	 */
-	private static function nonOverlappingEdits(edits: Array<{ span: Span, text: String }>): Array<{ span: Span, text: String }> {
-		final sorted: Array<{ span: Span, text: String }> = edits.copy();
-		sorted.sort((a, b) -> a.span.from - b.span.from);
-		final kept: Array<{ span: Span, text: String }> = [];
-		var lastTo: Int = -1;
-		for (e in sorted) if (e.span.from >= lastTo) {
-			kept.push(e);
-			lastTo = e.span.to;
-		}
-		return kept;
 	}
 
 	private static function collectClassBodies(node: QueryNode, out: Array<QueryNode>): Void {

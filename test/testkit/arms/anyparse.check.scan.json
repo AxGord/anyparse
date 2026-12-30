@@ -2428,6 +2428,70 @@
 			"find": "WriteSites.targets(node, ctx.shape)",
 			"replace": "(ctx.shape.writeParentKinds.contains(node.kind) ? WriteSites.targets(node, ctx.shape) : [])",
 			"note": "a null fact outlives target code that may assign the name"
+		},
+		{
+			"name": "M-OPSEL-CONDITIONAL-UNREAD",
+			"type": "anyparse.check.scan.OperatorSelection",
+			"method": "operandVerdict",
+			"find": "_conditionalKinds.contains(operand.kind)",
+			"replace": "false",
+			"note": "a conditional operand is typed by no branch of it, so every chain holding one is refused"
+		},
+		{
+			"name": "M-OPSEL-CONDITIONAL-ONE-BRANCH",
+			"type": "anyparse.check.scan.OperatorSelection",
+			"method": "conditionalVerdict",
+			"find": "operand.children.slice(1)",
+			"replace": "operand.children.slice(1, 2)",
+			"note": "the first branch alone types the conditional, so an unread or overloading second one is merged over"
+		},
+		{
+			"name": "M-OPSEL-CONDITIONAL-EXPECTATION-UNREAD",
+			"type": "anyparse.check.scan.OperatorSelection",
+			"method": "conditionalVerdict",
+			"find": "branches.concat([expected])",
+			"replace": "branches",
+			"note": "`String` branches vouch for a conditional the compiler types by an overloading type its position expects"
+		},
+		{
+			"name": "M-OPEXP-UNTYPED-LOCAL-UNKNOWN",
+			"type": "anyparse.check.scan.OperandExpectation",
+			"method": "tierUnder",
+			"find": "Free\n\t\telse\n\t\t\tUnknown",
+			"replace": "Unknown\n\t\telse\n\t\t\tUnknown",
+			"note": "the initializer of a local written with no type is taken for one whose expected type is not read"
+		},
+		{
+			"name": "M-OPSEL-TERNARY-KIND-MISSING",
+			"type": "anyparse.check.scan.OperatorSelection",
+			"method": "new",
+			"find": "for (kind in [shape.ternaryKind]) if (kind != null) kind",
+			"replace": "for (kind in [shape.ternaryKind]) if (kind == null) ''",
+			"note": "only an if-expression counts as a conditional operand, so a chain with a ternary in it is refused"
+		},
+		{
+			"name": "M-OPSEL-ANY-OPERAND-CONDITIONAL",
+			"type": "anyparse.check.scan.OperatorSelection",
+			"method": "operandVerdict",
+			"find": "_conditionalKinds.contains(operand.kind) && ",
+			"replace": "",
+			"note": "a call of two arguments is typed by its arguments, so an unread or overloading result is merged over"
+		},
+		{
+			"name": "M-SCAN-EDITS-UNSORTED",
+			"type": "anyparse.check.scan.CheckScan",
+			"method": "nonOverlappingEdits",
+			"find": "a.span.from - b.span.from",
+			"replace": "0",
+			"note": "edits are kept in the order they come, so an inner one given first drops the outer one"
+		},
+		{
+			"name": "M-SCAN-ADJACENT-EDIT-DROPPED",
+			"type": "anyparse.check.scan.CheckScan",
+			"method": "nonOverlappingEdits",
+			"find": "e.span.from >= lastTo",
+			"replace": "e.span.from > lastTo",
+			"note": "an edit starting where the one before it ends is taken for an overlap"
 		}
 	]
 }

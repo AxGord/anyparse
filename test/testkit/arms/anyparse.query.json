@@ -20048,6 +20048,14 @@
 			"find": "annotationKinds.contains(child.kind)",
 			"replace": "(annotationKinds.contains(child.kind) || hasAnnotatedInitializer(child, continuationKinds, annotationKinds))",
 			"note": "an annotation nested in a value (`f(@await g())`), which yields one value there, makes a unit too, so a plain declaration is not split"
+		},
+		{
+			"name": "M-EXPECTED-OPERATOR-STOPS",
+			"type": "anyparse.query.ExpectedTypes",
+			"method": "levelAroundOperators",
+			"find": "!operators.contains(holder.kind) && ",
+			"replace": "",
+			"note": "the operator around an operand hides what the whole chain is expected to be, so no conditional operand is proven"
 		}
 	]
 }

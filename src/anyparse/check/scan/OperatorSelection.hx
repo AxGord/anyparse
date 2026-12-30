@@ -40,6 +40,9 @@ typedef OperandTyping = {
 	/** What an operand's declared type binds to where it is written: the shared walk over its binding host (`OperandBinder`). */
 	final written: (QueryNode) -> Tier;
 
+	/** What the position of an operand under operators of the given kinds expects of it (`OperandExpectation.tierUnder`). */
+	final expected: (QueryNode, Array<String>) -> Tier;
+
 	/** Whether the compiler's facts type an operand with a type no operator overload can be declared on; false outside a `--fix` run. */
 	final proven: (QueryNode) -> Bool;
 
@@ -150,6 +153,9 @@ typedef OperandTyping = {
  */
 @:nullSafety(Strict) final class OperatorSelection {
 
+	/** The children of a conditional that has both branches: the condition and the two. */
+	private static inline final CONDITIONAL_CHILD_COUNT: Int = 3;
+
 	/** Per-file operand typings, built on first demand — see `typingFor`. */
 	private final _typingByFile: Map<String, OperandTyping> = [];
 
@@ -174,6 +180,9 @@ typedef OperandTyping = {
 	/** The parenthesis kind, unwrapped before an operand is classified. */
 	private final _parenKind: Null<String>;
 
+	/** The kinds of a conditional read as a value, its branches after the condition. */
+	private final _conditionalKinds: Array<String>;
+
 	/** Every resolution scope a declaration may come from; null until first demand — see `indexes`. */
 	private var _indexes: Null<Array<SymbolIndex>> = null;
 
@@ -191,6 +200,7 @@ typedef OperandTyping = {
 		_abstractKinds = shape.underlyingThisTypeKinds ?? [];
 		_plainKinds = (shape.classDeclKinds ?? []).concat(shape.interfaceDeclKinds ?? []).concat(shape.runtimeTaggedTypeKinds ?? []);
 		_parenKind = shape.parenKind;
+		_conditionalKinds = (shape.ifExpressionKinds ?? []).concat([ for (kind in [shape.ternaryKind]) if (kind != null) kind ]);
 	}
 
 	/**
@@ -254,7 +264,11 @@ typedef OperandTyping = {
 		if (cached != null) return cached;
 		final index: Null<SymbolIndex> = indexHolding(file);
 		final binder: Null<OperandBinder> = index == null ? null : OperandBinder.forFile(_plugin, file, source, tree, index);
-		final typing: OperandTyping = { written: binder == null ? _ -> Unknown : binder.tierOf, proven: factsProof(file, source) };
+		final typing: OperandTyping = {
+			written: binder == null ? _ -> Unknown : binder.tierOf,
+			expected: binder == null ? (_, _) -> Unknown : OperandExpectation.tierUnder.bind(binder, _, _),
+			proven: factsProof(file, source)
+		};
 		_typingByFile[file] = typing;
 		return typing;
 	}
@@ -286,19 +300,41 @@ typedef OperandTyping = {
 	 * An operand that is ITSELF one of the operators in question is judged RECURSIVELY instead of
 	 * typed. That is what walks the SPINE of a rebuilt boolean expression — `!(a == b && c)` is
 	 * built-in exactly when the `!`, the `&&` and the `==` all are — and it is the only reading
-	 * that can answer at all, since no binding names the type of an operator node. The recursion
-	 * deliberately stops at everything else: an operator buried inside a CALL argument is copied
-	 * verbatim by every rewrite that reaches this class, never re-selected.
+	 * that can answer at all, since no binding names the type of an operator node. A CONDITIONAL is
+	 * judged by its branches (`conditionalVerdict`). The recursion deliberately stops at
+	 * everything else: an operator buried inside a CALL argument is copied verbatim by every
+	 * rewrite that reaches this class, never re-selected.
 	 */
 	private function operandVerdict(operand: QueryNode, kinds: Array<String>, typing: OperandTyping): OperatorVerdict {
 		if (kinds.contains(operand.kind)) return verdictFor(operand, kinds, typing);
 		if (_literalKinds.contains(operand.kind)) return Builtin;
-		final verdict: OperatorVerdict = switch typing.written(operand) {
+		final verdict: OperatorVerdict = _conditionalKinds.contains(operand.kind) && operand.children.length == CONDITIONAL_CHILD_COUNT
+			? conditionalVerdict(operand, kinds, typing)
+			: tierVerdict(typing.written(operand), kinds);
+		return verdict.match(Unproven) && typing.proven(operand) ? Builtin : verdict;
+	}
+
+	/**
+	 * The verdict of the conditional `operand` (`c ? a : b`, `if (c) a else b`): what BOTH branches answer, each judged as an
+	 * operand. Branches that disagree leave it `Unproven`, since the type the two make together is then one of theirs the
+	 * analysis does not pick. `Builtin` branches count only where the position expects no overloading type: the compiler
+	 * types the conditional by that one, `String` branches included (`OperandExpectation.tierUnder`).
+	 */
+	private function conditionalVerdict(operand: QueryNode, kinds: Array<String>, typing: OperandTyping): OperatorVerdict {
+		final branches: Array<OperatorVerdict> = operand.children.slice(1)
+			.map(branch -> operandVerdict(BoolExprShape.unwrapParens(branch, _parenKind), kinds, typing));
+		if (branches.foreach(verdict -> verdict.match(Overloaded(_)))) return branches[0];
+		final expected: OperatorVerdict = tierVerdict(typing.expected(operand, kinds), kinds);
+		return branches.concat([expected]).foreach(verdict -> verdict.match(Builtin)) ? Builtin : Unproven;
+	}
+
+	/** The verdict for a value of the type `tier` binds. */
+	private function tierVerdict(tier: Tier, kinds: Array<String>): OperatorVerdict {
+		return switch tier {
 			case Free: Builtin;
 			case Bound(decls): declsVerdict(decls, kinds);
 			case Unknown: Unproven;
 		};
-		return verdict.match(Unproven) && typing.proven(operand) ? Builtin : verdict;
 	}
 
 	/**

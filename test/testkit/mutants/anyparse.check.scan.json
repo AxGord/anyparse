@@ -42,6 +42,14 @@
 			"site": "Or:0",
 			"hash": "62cc623d9b443bf8468029301d61eb52",
 			"reason": "a tuple no delimiters are spelled for has no subject text, so violationsOf and claims drop the scan this operand refuses earlier"
+		},
+		{
+			"type": "anyparse.check.scan.OperatorSelection",
+			"member": "operandVerdict",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "b4eccc82fd56998717775a3cd3e25f06",
+			"reason": "the facts name only a type no overload can be declared on, which an operand the binding proves overloading never has; a Builtin verdict stays Builtin"
 		}
 	]
 }

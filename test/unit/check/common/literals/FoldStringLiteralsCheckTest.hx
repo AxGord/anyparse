@@ -238,6 +238,8 @@ class FoldStringLiteralsCheckTest extends FoldStringLiteralsCheckTestBase {
 		Assert.equals("'$a/' + b.replace('\\\\', '/')", foldOf(src));
 	}
 
+	@:killer('M-FOLD-INTERPOLATED-CHAIN-WALKED')
+	@:pin('control')
 	public function testConcatInsideInterpolationBlockNotFolded(): Void {
 		// A `+` chain that itself sits INSIDE a `${...}` interpolation block is
 		// never a candidate: the walk stops at string literals, so re-planning
