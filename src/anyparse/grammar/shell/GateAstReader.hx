@@ -386,17 +386,19 @@ typedef GateAstStage = {
 	}
 
 	private function projectParameterParts(parts: Array<ShellParameterPart>): Array<ShellParameterPart> {
-		final projected: Array<ShellParameterPart> = [];
-		for (part in parts) switch part {
-			case Expanded(expansion):
-				final value: Null<ShellExpansion> = projectExpansion(expansion);
-				if (value != null) projected.push(Expanded(value));
-			case Quoted(Double(items)):
-				projected.push(Text(readDouble(items)));
-			case _:
-				projected.push(part);
-		}
-		return projected;
+		return [
+			for (part in parts)
+				switch part {
+					case Expanded(expansion):
+						final value: Null<ShellExpansion> = projectExpansion(expansion);
+						if (value != null)
+							Expanded(value);
+						else
+							continue;
+					case Quoted(Double(items)): Text(readDouble(items));
+					case _: part;
+				}
+		];
 	}
 
 	private function projectDoubleParts(parts: Array<ShellDoublePart>): Array<ShellDoublePart> {
@@ -418,18 +420,20 @@ typedef GateAstStage = {
 		final parts: Array<ShellDoubleParameterPart> = switch parameter.body {
 			case BracedParameter(items): items;
 		};
-		final projected: Array<ShellDoubleParameterPart> = [];
-		for (part in parts) switch part {
-			case Expanded(expansion):
-				final value: Null<ShellExpansion> = projectExpansion(expansion);
-				if (value != null) projected.push(Expanded(value));
-			case DefaultParameter(nested):
-				projected.push(DefaultParameter(projectDoubleParameter(nested)));
-			case Double(items):
-				projected.push(Text(readDouble(items)));
-			case _:
-				projected.push(part);
-		}
+		final projected: Array<ShellDoubleParameterPart> = [
+			for (part in parts)
+				switch part {
+					case Expanded(expansion):
+						final value: Null<ShellExpansion> = projectExpansion(expansion);
+						if (value != null)
+							Expanded(value);
+						else
+							continue;
+					case DefaultParameter(nested): DefaultParameter(projectDoubleParameter(nested));
+					case Double(items): Text(readDouble(items));
+					case _: part;
+				}
+		];
 		return { start: parameter.start, body: BracedParameter(projected) };
 	}
 

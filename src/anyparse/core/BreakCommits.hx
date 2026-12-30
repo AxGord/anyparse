@@ -174,17 +174,19 @@ private typedef ItemBreak = {
 		?wanted: (item: Doc, i: Int, broken: Doc) -> Bool, throughBodies: Bool = false
 	): Doc {
 		final holds: DocIdentityMap<Bool> = new DocIdentityMap();
-		final offers: Array<ItemBreak> = [];
-		for (i => item in items) for (inner in outermostPerToken(nested(item, throughBodies))) switch inner {
-			case BreakCommit(brk, _, token) if (token != null):
-				offers.push({
-					item: i,
-					node: inner,
-					brk: brk,
-					token: token
-				});
-			case _:
-		}
+		final offers: Array<ItemBreak> = [
+			for (i => item in items)
+				for (inner in outermostPerToken(nested(item, throughBodies)))
+					switch inner {
+						case BreakCommit(brk, _, token) if (token != null): {
+							item: i,
+							node: inner,
+							brk: brk,
+							token: token
+						};
+						case _: continue;
+					}
+		];
 		final combined: Bool = offers.length <= COMBINED_OFFERS;
 		final keep: (item: Doc, i: Int, broken: Doc) -> Bool = wanted ?? (_, _, _) -> true;
 		// The alternative for offer `k` holds the offers before it, laid out on top of its own committed break: the

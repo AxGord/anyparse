@@ -5099,6 +5099,39 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "prefer-comprehension-switch-unannotated-arms",
+			"note": "an unannotated array whose first arm pushes an abstract and whose second pushes an Int through its @:from: as a value the arms would have to unify by themselves, so the loop stays",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-comprehension",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "enum E {\n\tA(v:Int);\n\tB;\n\tC;\n}\n\nabstract Wrap(String) {\n\tpublic function new(s:String)\n\t\tthis = s;\n\n\t@:from\n\tstatic function ofInt(i:Int):Wrap\n\t\treturn new Wrap('w$i');\n\n\tpublic function show():String\n\t\treturn this;\n}\n\nclass Main {\n\tstatic function main():Void {\n\t\tfinal xs:Array<E> = [A(1), B, C];\n\t\tfinal out = [];\n\t\tfor (x in xs) switch x {\n\t\t\tcase A(_): out.push(new Wrap('q'));\n\t\t\tcase B: out.push(3);\n\t\t\tcase _:\n\t\t}\n\t\ttrace([for (w in out) w.show()].join(','));\n\t}\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

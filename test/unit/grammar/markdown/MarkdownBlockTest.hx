@@ -158,12 +158,13 @@ import unit.grammar.markdown.MarkdownAssertions.roundTrip;
 	@:killer('M-MARKDOWN-HEADING-LOST')
 	public function testSpanReaderGivesHeadings(): Void {
 		final source: String = 'intro\n## 1.2.0\n- fix\n\n```\n## no\n```\n## 1.1.0 ##\n';
-		final found: Array<String> = [];
-		for (block in MarkdownSpanParser.parse(source).blocks) switch block {
-			case Heading(heading, span):
-				found.push('${heading.marker.level} ${heading.text} ${source.substring(span.from, span.to)}');
-			case _:
-		}
+		final found: Array<String> = [
+			for (block in MarkdownSpanParser.parse(source).blocks)
+				switch block {
+					case Heading(heading, span): '${heading.marker.level} ${heading.text} ${source.substring(span.from, span.to)}';
+					case _: continue;
+				}
+		];
 		Assert.same(['2 1.2.0 ## 1.2.0\n', '2 1.1.0 ## 1.1.0 ##\n'], found);
 	}
 

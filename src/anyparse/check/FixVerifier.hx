@@ -955,12 +955,13 @@ private typedef PendingEntry = {
 	private static function judgePending(
 		pending: Array<PendingEntry>, plugin: GrammarPlugin, write: (String, String) -> Void, rounds: OracleRounds
 	): Array<Null<EntryVerdict>> {
-		final candidates: Array<EntryCandidate> = [];
-		for (p in pending) switch p.prep {
-			case Ready(candidate):
-				candidates.push(candidate);
-			case _:
-		}
+		final candidates: Array<EntryCandidate> = [
+			for (p in pending)
+				switch p.prep {
+					case Ready(candidate): candidate;
+					case _: continue;
+				}
+		];
 		final judged: Array<EntryVerdict> = judgeBatch(candidates, plugin, write, rounds, Batch);
 		judgeCoupled(candidates, judged, plugin, write, rounds);
 		var next: Int = 0;

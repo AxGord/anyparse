@@ -1,6 +1,7 @@
 package anyparse.check.common.loops;
 
 import anyparse.check.common.control.BranchChain;
+import anyparse.check.common.loops.ComprehensionFills.ArmSeams;
 import anyparse.check.scan.NegationScan;
 import anyparse.query.BinderScan;
 import anyparse.query.BooleanLogic.BooleanLogicSupport;
@@ -55,6 +56,9 @@ typedef ComprehensionSeams = {
 
 	/** `GrammarPlugin.typeSyntax` — how an annotation's element type is read. */
 	var typeSyntax: TypeSyntaxReader;
+
+	/** How the arms of a `switch` are read and rewritten, null when the grammar names no such arms or builds no code. */
+	var arms: Null<ArmSeams>;
 
 	var atomKinds: Array<String>;
 	var pureKinds: Array<String>;
@@ -225,6 +229,11 @@ private typedef Use = {
  * negated `if` around the statements after it, and the locals' initializers and the conditions
  * go through the self-reference gate below.
  *
+ * ## A switch as the body
+ *
+ * A body that is a `switch`, or ends in one after kept statements, folds when every arm ends in the push or is empty
+ * (`ComprehensionFills.switchText`): `case A(v): a.push(v); case _:` becomes `case A(v): v; case _: continue;`.
+ *
  * ## Comment hoisting
  *
  * A comment sitting in a GAP of the dissolved body's statement list — before the
@@ -254,7 +263,7 @@ private typedef Use = {
  * - **Empty literal only.** The initializer's source, whitespace-stripped, must be
  *   `[]` — an array with elements, a `new Array()` or anything else is skipped.
  * - **Push-only body.** Every layer is a `for`, a braced block, a single-branch `if`
- *   (no `else`), or the terminal `a.push(e)`; a second statement is admitted only as
+ *   (no `else`), a `switch` as above, or the terminal `a.push(e)`; a second statement is admitted only as
  *   the chain form or the kept-statement form above, and an `else`, a non-push call or an
  *   assignment breaks the match. A `break` and a `continue` other than the bare guard
  *   `if (c) continue;` decline.
@@ -467,6 +476,7 @@ private typedef Use = {
 			support: plugin.booleanLogicSupport(),
 			elementTypeParams: shape.indexedElementTypeParams ?? [],
 			typeSyntax: plugin.typeSyntax,
+			arms: ComprehensionFills.readArmSeams(plugin),
 			atomKinds: readAtomKinds(shape),
 
 			pureKinds: readPureKinds(shape),
@@ -709,6 +719,8 @@ private typedef Use = {
 			return BranchChain.hasElse(node)
 				? null : buildHeaderLayer(node, BranchChain.condOf(node), BranchChain.thenOf(node), name, ctx, acc);
 		if (acc.keyed != null) return ComprehensionFills.keyedPair(node, name, ctx, acc);
+		final arms: Null<ArmSeams> = s.arms;
+		if (arms != null && arms.switchKinds.contains(node.kind)) return ComprehensionFills.switchText(node, name, arms, ctx, acc);
 		final arg: Null<QueryNode> = pushArgument(node, name, ctx, acc);
 		if (arg == null) return null;
 		final argSpan: Null<Span> = arg.span;

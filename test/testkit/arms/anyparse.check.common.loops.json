@@ -1351,6 +1351,198 @@
 			"find": "BranchChain.hasElse(node)",
 			"replace": "false",
 			"note": "an if with an else folds as if the else branch were not there, so its pushes are lost"
+		},
+		{
+			"name": "M-SWBODY-DECLINED",
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"method": "buildInner",
+			"find": "arms.switchKinds.contains(node.kind)",
+			"replace": "false",
+			"note": "a loop whose body is a switch stays as it was"
+		},
+		{
+			"name": "M-SWBODY-AFTER-KEPT-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "keptEndingText",
+			"find": "s.arms?.switchKinds.contains(stmt.kind) == true",
+			"replace": "false",
+			"note": "a switch after a kept local is declined where the bare one folds"
+		},
+		{
+			"name": "M-SWBODY-EDITS-FORWARD",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "switchText",
+			"find": "edits.reverse();",
+			"replace": "",
+			"note": "the arms are replaced first to last, so each replacement moves the offsets of the next"
+		},
+		{
+			"name": "M-SWBODY-BRACED-BLIND",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": "body.length == 1 && body[0].kind == ctx.seams.blockStmtKind ? body[0].children : body",
+			"replace": "body",
+			"note": "an arm written in braces is declined where the bare one folds"
+		},
+		{
+			"name": "M-SWBODY-KEPT-ARM-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": "keptStatementText(stmt, name, ctx, acc.checks) != null",
+			"replace": "false",
+			"note": "an arm with a statement ahead of its push is declined"
+		},
+		{
+			"name": "M-SWBODY-ANY-STATEMENT",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": "keptStatementText(stmt, name, ctx, acc.checks) != null",
+			"replace": "true",
+			"note": "any statement may stand ahead of the push of an arm, a second push included"
+		},
+		{
+			"name": "M-SWBODY-COND-PUSH-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "s.ifKinds.contains(stmt.kind)",
+			"replace": "false",
+			"note": "an arm ending in a conditional push is declined"
+		},
+		{
+			"name": "M-SWBODY-COND-PUSH-BRACED-BLIND",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "CollapsibleIf.unwrapBlock(BranchChain.thenOf(stmt), s.blockStmtKind)",
+			"replace": "BranchChain.thenOf(stmt)",
+			"note": "a conditional push of an arm written in braces is declined where the bare one folds"
+		},
+		{
+			"name": "M-SWBODY-GUARD-AS-BODY",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": "CasePatterns.bodyStart(branch, ctx.shape)",
+			"replace": "CasePatterns.patternRun(branch, ctx.shape).length",
+			"note": "the guard of a case is read as the first statement of its arm"
+		},
+		{
+			"name": "M-SWBODY-NESTED-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "if (arms.switchKinds.contains(stmt.kind)) return switchEdits(stmt, name, arms, ctx, acc);",
+			"replace": "",
+			"note": "an arm ending in another switch is declined"
+		},
+		{
+			"name": "M-SWBODY-NO-CATCH-ALL",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "switchEdits",
+			"find": "if (!branches.exists(b -> AssignmentTreeHoist.isDefaultArm(b, arms.tree))) return null;",
+			"replace": "",
+			"note": "a switch with no catch-all arm becomes a value the compiler may refuse as not exhaustive"
+		},
+		{
+			"name": "M-SWBODY-NEVER-PUSHES",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "switchText",
+			"find": " || !edits.exists(e -> e.isElement)",
+			"replace": "",
+			"note": "a loop that adds nothing to the array becomes a comprehension with no element"
+		},
+		{
+			"name": "M-SWBODY-ELSE-LOST",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "if (conditional && BranchChain.hasElse(stmt)) return null;",
+			"replace": "",
+			"note": "an arm ending in an if with an else folds as if the else were not there, so its push is lost"
+		},
+		{
+			"name": "M-SWBODY-VALUE-UNGATED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "acc.checks.push(pushed);",
+			"replace": "",
+			"note": "an arm value reading the array being built folds"
+		},
+		{
+			"name": "M-SWBODY-COND-UNGATED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "orContinue",
+			"find": "acc.checks.push(cond);",
+			"replace": "",
+			"note": "the condition of an arm reading the array being built folds"
+		},
+		{
+			"name": "M-SWBODY-HEADER-UNGATED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": " || OccurrenceScan.referencedInRange(ctx.source, name, span.from, bodySpan.from, [])",
+			"replace": "",
+			"note": "a case guard may read the array being built, and a pattern may bind its name"
+		},
+		{
+			"name": "M-SWBODY-SUBJECT-UNGATED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "switchEdits",
+			"find": "acc.checks.push(node.children[0]);",
+			"replace": "",
+			"note": "the subject of the switch may read the array being built"
+		},
+		{
+			"name": "M-SWBODY-COMMENT-BEFORE-VALUE",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "if (LexicalRegions.commentIntersects(span.from, valueSpan.from, ctx.regions)) return null;",
+			"replace": "",
+			"note": "a comment between the start of the push and its value is lost by the fold"
+		},
+		{
+			"name": "M-SWBODY-COMMENT-AFTER-VALUE",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "if (LexicalRegions.commentIntersects(valueSpan.to, span.to, ctx.regions)) return null;",
+			"replace": "",
+			"note": "a comment after the value inside the push is lost by the fold"
+		},
+		{
+			"name": "M-SWBODY-EMPTY-BLOCK-COMMENT",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": "LexicalRegions.commentIntersects(bodySpan.from, bodySpan.to, ctx.regions)",
+			"replace": "false",
+			"note": "the comment explaining an empty block arm is lost by the fold"
+		},
+		{
+			"name": "M-SWBODY-BLOCK-VALUE",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEndingEdits",
+			"find": "arms.build.evaluating(value)",
+			"replace": "value",
+			"note": "an empty structure pushed by an arm is left as an empty block"
+		},
+		{
+			"name": "M-SWBODY-DEFAULT-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": " && branch.kind != arms.tree.defaultBranchKind",
+			"replace": "",
+			"note": "a switch whose catch-all is written default is declined"
+		},
+		{
+			"name": "M-SWBODY-ANY-ARM-KIND",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "armEdits",
+			"find": "span == null || (branch.kind != arms.tree.caseBranchKind && branch.kind != arms.tree.defaultBranchKind)",
+			"replace": "span == null",
+			"note": "an empty conditional region standing among the arms is read as an arm that does nothing"
+		},
+		{
+			"name": "M-SWBODY-UNANNOTATED-ARMS",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "switchText",
+			"find": "if (acc.elementType == null && edits.count(e -> e.isElement) > 1) return null;",
+			"replace": "",
+			"note": "an array typed by its first push folds into arms that need not unify, so the fixed file may not compile"
 		}
 	]
 }

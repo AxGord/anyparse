@@ -6,16 +6,26 @@ import anyparse.check.common.loops.PreferComprehension.ComprehensionAcc;
 import anyparse.check.common.loops.PreferComprehension.ComprehensionCtx;
 import anyparse.check.common.loops.PreferComprehension.ComprehensionSeams;
 import anyparse.check.common.loops.PreferComprehension.MapTypes;
+import anyparse.check.scan.AssignmentTreeHoist;
 import anyparse.check.scan.NegationScan;
+import anyparse.query.CasePatterns;
+import anyparse.query.Constructs;
 import anyparse.query.CtorFieldFold;
 import anyparse.query.LexicalRegions;
 import anyparse.query.NodeShape;
+import anyparse.query.OccurrenceScan;
 import anyparse.query.SourceText;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 
 private typedef KeptStep = { var text: String; var terminated: Bool; }
 
 private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
+
+/** A piece of a copied `switch` and what stands in its place; `isElement` when that is a pushed value. */
+private typedef ArmEdit = { final span: Span; final by: Built; final isElement: Bool; }
+
+/** What reading and rewriting the arms of a `switch` body needs of a grammar. */
+typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; final build: Constructs; }
 
 /**
  * The loop shapes `prefer-comprehension` folds beyond a push-only loop, kept beside the rule so
@@ -142,10 +152,10 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 
 	/**
 	 * The produced element of a KEPT-STATEMENT body — locals and `if (c) continue;` guards ahead of a final
-	 * `name.push(e)` or `if (c) name.push(e);` — as a block `{ final y = f(x); if (y != null) y; }`, or null when `kids`
-	 * is anything else. The one answer to "which loop bodies may keep their own statements inside a comprehension": the
-	 * chain form inlines single-use locals first, so this arm sees what the chain refuses (a local read twice, a guard, a
-	 * conditional push).
+	 * `name.push(e)`, `if (c) name.push(e);` or `switch` (`switchText`) — as a block `{ final y = f(x); if (y != null) y; }`,
+	 * or null when `kids` is anything else. The one answer to "which loop bodies may keep their own statements inside a
+	 * comprehension": the chain form inlines single-use locals first, so this arm sees what the chain refuses (a local read
+	 * twice, a guard, a conditional push, a `switch`).
 	 *
 	 * Statements keep their order and their evaluation, so the body is admitted only when every statement ahead of the
 	 * ending is a single-assignment local with one initializer (a `var`, a list, a missing initializer refuse) or a bare
@@ -216,6 +226,43 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 	public static function keyHoles(head: String, acc: ComprehensionAcc): Array<Span> {
 		final from: Int = head.length - acc.pairLength;
 		return acc.pairHoles.map(h -> new Span(from + h.from, from + h.to));
+	}
+
+	/** The seams `switchText` needs, or null when the grammar names no `switch`, no arm kinds, or builds no code. */
+	public static function readArmSeams(plugin: GrammarPlugin): Null<ArmSeams> {
+		final tree: Null<TreeSeams> = AssignmentTreeHoist.readTreeSeams(plugin.refShape());
+		final switchKinds: Null<Array<String>> = tree?.switchKinds;
+		final build: Null<Constructs> = plugin.constructs();
+		return tree == null || switchKinds == null || build == null ? null : { tree: tree, switchKinds: switchKinds, build: build };
+	}
+
+	/**
+	 * The produced element of a body that is the `switch` `node`: the switch itself, copied, with each arm's `name.push(e);` left
+	 * as its value `e;`, each `if (c) name.push(e);` ending given an `else continue`, and each arm that does nothing made a
+	 * `continue`; null when an arm holds anything else. The one answer to "when is a switch over the loop's element an array
+	 * element".
+	 *
+	 * An arm may keep the statements `keptBlock` keeps ahead of its ending, and may end in another `switch` read the same way. Each
+	 * switch needs a catch-all arm: as a value it must be exhaustive, which the statement it replaces need not be. An arm header
+	 * mentioning `name` refuses, whether it reads the array or binds a name that hides it. More than one pushing arm needs the
+	 * array's element type declared.
+	 */
+	public static function switchText(
+		node: QueryNode, name: String, arms: ArmSeams, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<String> {
+		final span: Null<Span> = node.span;
+		final edits: Array<ArmEdit> = switchEdits(node, name, arms, ctx, acc) ?? return null;
+		if (span == null || !edits.exists(e -> e.isElement)) return null;
+		// The first push types an unannotated array and converts the later values to that type; the arms of a value unify unaided.
+		if (acc.elementType == null && edits.count(e -> e.isElement) > 1) return null;
+		var built: Null<Built> = arms.build.copied(ctx.source, span, Statement);
+		// Arms are read in source order, so from the last edit to the first each offset still holds when it is replaced.
+		edits.reverse();
+		for (e in edits) {
+			final part: Span = new Span(e.span.from - span.from, e.span.to - span.from);
+			built = built == null ? null : arms.build.substituted(built.text, new Span(0, built.text.length), part, e.by, Statement);
+		}
+		return built?.text;
 	}
 
 	/**
@@ -321,16 +368,90 @@ private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 
 	/**
 	 * The text a kept-statement body ends in: the element `e` of a final `name.push(e)`, or `if (c) e` of an else-less
-	 * `if (c) name.push(e);`, or null when `stmt` is neither. The condition stays where it ran, so no local ahead of it
+	 * `if (c) name.push(e);`, a `switch` as `switchText` makes it a value, or null when `stmt` is none of them. The condition
+	 * stays where it ran, so no local ahead of it
 	 * crosses the guard; like any kept statement, an `if` with a comment inside refuses.
 	 */
 	private static function keptEndingText(stmt: QueryNode, name: String, ctx: ComprehensionCtx, acc: ComprehensionAcc): Null<String> {
 		final s: ComprehensionSeams = ctx.seams;
+		if (s.arms?.switchKinds.contains(stmt.kind) == true) return PreferComprehension.buildInner(stmt, name, ctx, acc);
 		final conditional: Bool = s.ifKinds.contains(stmt.kind);
 		final span: Null<Span> = stmt.span;
 		if (span == null || (conditional && LexicalRegions.commentIntersects(span.from, span.to, ctx.regions))) return null;
 		final push: QueryNode = conditional ? CollapsibleIf.unwrapBlock(BranchChain.thenOf(stmt), s.blockStmtKind) : stmt;
 		return PreferComprehension.pushCallArgument(push, name, s) == null ? null : PreferComprehension.buildInner(stmt, name, ctx, acc);
+	}
+
+	/** The edits making the statement `switch` `node` a value, in source order, or null when `switchText` refuses it. */
+	private static function switchEdits(
+		node: QueryNode, name: String, arms: ArmSeams, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<Array<ArmEdit>> {
+		final branches: Array<QueryNode> = node.children.slice(1);
+		if (!branches.exists(b -> AssignmentTreeHoist.isDefaultArm(b, arms.tree))) return null;
+		acc.checks.push(node.children[0]);
+		return [ for (branch in branches) for (e in armEdits(branch, name, arms, ctx, acc) ?? return null) e ];
+	}
+
+	/** The edits making one arm of a `switch` a value, or null when it is no arm of the shape `switchText` states. */
+	private static function armEdits(
+		branch: QueryNode, name: String, arms: ArmSeams, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<Array<ArmEdit>> {
+		final span: Null<Span> = branch.span;
+		if (span == null || (branch.kind != arms.tree.caseBranchKind && branch.kind != arms.tree.defaultBranchKind)) return null;
+		final body: Array<QueryNode> = branch.children.slice(CasePatterns.bodyStart(branch, ctx.shape));
+		final bodySpan: Null<Span> = body.length == 0 ? new Span(span.to, span.to) : body[0].span;
+		if (bodySpan == null || OccurrenceScan.referencedInRange(ctx.source, name, span.from, bodySpan.from, [])) return null;
+		final stmts: Array<QueryNode> = body.length == 1 && body[0].kind == ctx.seams.blockStmtKind ? body[0].children : body;
+		if (stmts.length == 0) {
+			final next: Null<Built> = arms.build.continuing();
+			return next == null || LexicalRegions.commentIntersects(bodySpan.from, bodySpan.to, ctx.regions)
+				? null : soleEdit(bodySpan, next, false);
+		}
+		final last: Int = stmts.length - 1;
+		return stmts.slice(0, last).foreach(stmt -> keptStatementText(stmt, name, ctx, acc.checks) != null)
+			? armEndingEdits(stmts[last], name, arms, ctx, acc) : null;
+	}
+
+	/** The edits making the last statement of an arm its value: a push, an else-less `if` around exactly one, or a `switch`. */
+	private static function armEndingEdits(
+		stmt: QueryNode, name: String, arms: ArmSeams, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<Array<ArmEdit>> {
+		final s: ComprehensionSeams = ctx.seams;
+		if (arms.switchKinds.contains(stmt.kind)) return switchEdits(stmt, name, arms, ctx, acc);
+		final conditional: Bool = s.ifKinds.contains(stmt.kind);
+		if (conditional && BranchChain.hasElse(stmt)) return null;
+		final push: QueryNode = conditional ? CollapsibleIf.unwrapBlock(BranchChain.thenOf(stmt), s.blockStmtKind) : stmt;
+		final pushed: Null<QueryNode> = PreferComprehension.pushCallArgument(push, name, s);
+		final span: Null<Span> = stmt.span;
+		final callSpan: Null<Span> = pushed == null ? null : push.children[0].span;
+		final valueSpan: Null<Span> = pushed?.span;
+		if (pushed == null || span == null || callSpan == null || valueSpan == null) return null;
+		// The value keeps the comments inside it; one beside it has no place left to stand.
+		if (LexicalRegions.commentIntersects(span.from, valueSpan.from, ctx.regions)) return null;
+		if (LexicalRegions.commentIntersects(valueSpan.to, span.to, ctx.regions)) return null;
+		acc.checks.push(pushed);
+		final value: Null<Built> = arms.build.copied(ctx.source, valueSpan, Expression);
+		final yielded: Null<Built> = value == null ? null : arms.build.evaluating(value);
+		// Null for a value that reads as something else where a statement stands, as an empty structure reads as an empty block.
+		if (value == null || yielded == null) return null;
+		if (!conditional) return soleEdit(callSpan, value, true);
+		final by: Null<Built> = orContinue(BranchChain.condOf(stmt), yielded, arms, ctx, acc);
+		return by == null ? null : soleEdit(span, by, true);
+	}
+
+	/** The statement running `yielded`, a value's statement, where `cond` holds and going on to the next element where it does not. */
+	private static function orContinue(
+		cond: QueryNode, yielded: Built, arms: ArmSeams, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<Built> {
+		acc.checks.push(cond);
+		final condSpan: Null<Span> = cond.span;
+		final condition: Null<Built> = condSpan == null ? null : arms.build.copied(ctx.source, condSpan, Expression);
+		final next: Null<Built> = arms.build.continuing();
+		return condition == null || next == null ? null : arms.build.alternative(condition, yielded, next);
+	}
+
+	private static function soleEdit(span: Span, by: Built, isElement: Bool): Array<ArmEdit> {
+		return [{ span: span, by: by, isElement: isElement }];
 	}
 
 }

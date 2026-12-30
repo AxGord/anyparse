@@ -132,12 +132,13 @@ using StringTools;
 	 * overflow, so a run landing exactly on the limit stays glued).
 	 */
 	public static function fillOnOverflow(items: Array<Doc>, threshold: Int): Doc {
-		final kept: Array<Doc> = [];
-		for (item in items) switch item {
-			case Empty:
-			case _:
-				kept.push(item);
-		}
+		final kept: Array<Doc> = [
+			for (item in items)
+				switch item {
+					case Empty: continue;
+					case _: item;
+				}
+		];
 		return switch kept.length {
 			case 0: Empty;
 			case 1: kept[0];

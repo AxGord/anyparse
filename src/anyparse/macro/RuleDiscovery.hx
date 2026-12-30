@@ -56,12 +56,14 @@ typedef RuleOrder = { final paths: Array<String>; final problem: Null<String>; }
 	 * call, so the registry is never process-scoped state (invariant 1).
 	 */
 	public static macro function builtins(): Expr {
-		final rows: Array<RuleRow> = [];
-		for (module in ruleModules(Context.getClassPath())) for (type in Context.getModule(module)) switch type {
-			case TInst(ref, _) if (isRule(ref.get())):
-				rows.push(row(module, ref.get()));
-			case _:
-		}
+		final rows: Array<RuleRow> = [
+			for (module in ruleModules(Context.getClassPath()))
+				for (type in Context.getModule(module))
+					switch type {
+						case TInst(ref, _) if (isRule(ref.get())): row(module, ref.get());
+						case _: continue;
+					}
+		];
 		final found: RuleOrder = order(rows);
 		final problem: Null<String> = found.problem;
 		if (problem != null) Context.error(problem, Context.currentPos());

@@ -457,14 +457,15 @@ typedef ConfigNote = {
 	 */
 	public function numberListOption(id: String, key: String): Null<Array<Float>> {
 		final raw: Null<Array<JValue>> = arrayOption(id, key);
-		if (raw == null) return null;
-		final out: Array<Float> = [];
-		for (item in raw) switch item {
-			case JNumber(v):
-				out.push(v);
-			case _:
-		}
-		return out;
+		return raw == null
+			? null
+			: ([
+				for (item in raw)
+					switch item {
+						case JNumber(v): v;
+						case _: continue;
+					}
+			]: Array<Float>);
 	}
 
 	/**
