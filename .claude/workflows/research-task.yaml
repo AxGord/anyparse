@@ -177,7 +177,7 @@ states:
       Before that last message you own no live background shell: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background (a live one keeps your turn from ending, and the driver never hears of your report).
       Your LAST message is exactly `REPORT context report_text`.
 
-      2. context_set `investigator_agent` = the id Agent returned. END your turn on this line with the WAITING line. Its `context_set` of report_text is the delivery: on a `DELIVERY:` line naming report_text, or on its notification, whichever comes first, transition `reported` (the engine fills `tokens_worker` from its transcript; only a notification with no DELIVERY line before it: context_set `tokens_worker` yourself, digits only, the notification's context size).
+      2. context_set `investigator_agent` = the id Agent returned. END your turn on this line with the WAITING line. Its `context_set` of report_text is the delivery: on a `DELIVERY:` line naming report_text, or on its notification, whichever comes first, transition `reported` (the engine fills `tokens_worker` from its transcript; only a notification with no DELIVERY line before it: context_set `tokens_worker` yourself when it names the context size, digits only; never wait for one that does).
       A later visit of this state means the previous investigator is gone (a restart or an agent that left no report): spawn it again the same way.
     transitions:
       reported: check
@@ -321,9 +321,9 @@ states:
       {{context.verify_brief}}
       Run apq as `APQ_BIN={{project_root}}/bin/apq.js apq …`. Write your verify text to {{context.wt}}-logs/verify.md (Write tool, absolute path): the ONLY file you write. You own no live background shell when you send it: wait for a long command in ONE foreground call, and await or stop (TaskStop) any shell the harness moved to the background. Your LAST message is exactly `VERDICT <OK|FIXES> verify={{context.wt}}-logs/verify.md`.
 
-      2. context_set `verifier_agent` = the id Agent returned. END your turn on this line with the WAITING line. On its notification, context_set `tokens_review` (digits only, the notification's context size), then transition `verified` — the engine reads the file.
+      2. context_set `verifier_agent` = the id Agent returned. END your turn on this line with the WAITING line. On its hand-back (its last message or its task-notification, whichever comes first; no second notice is waited for), transition `verified`, with no number — the engine counts the agent and reads the file.
     transitions:
-      verified: verify_end
+      verified: verify_tokens
 
   verify_codex:
     station: false
@@ -356,6 +356,20 @@ states:
     on_success: verify_end
     on_error: codex_failure_policy
 
+  verify_tokens:
+    station: false
+    type: exec
+    # The hand-back alone ends the round: the count is read from the agent's transcript, `-` when it cannot be.
+    command: |-
+      node "$WF_PROJECT_ROOT/.claude/workflows/lib/agent-context.mjs" "$AGENT" || echo -
+    env:
+      AGENT: "{{context.verifier_agent}}"
+    timeout: 30000
+    context_set:
+      tokens_review: "{{stdout_lines.0}}"
+    on_success: verify_end
+    on_error: verify_end
+
   verify_end:
     station: false
     type: exec
@@ -383,7 +397,7 @@ states:
       {{stdout}}
       Context `verifier_agent` empty (a Codex verifier wrote the file), or the verifier is gone (a restart, or it ended without a usable file) → `again` (a new verifier). Still running (no notification yet)? END your turn; on its notification, transition `recheck`.
     transitions:
-      recheck: verify_end
+      recheck: verify_tokens
       again: verify_executor
 
   fix_round:

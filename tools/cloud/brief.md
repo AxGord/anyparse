@@ -6,7 +6,7 @@ Hard rules
 - The ONLY push allowed is the result branch `cloud/{{ID}}-result` of step 5, once. Never push `main`, another branch or a tag, never force, never open a PR or an issue. Every agent you spawn gets this rule in its prompt.
 - Never edit a workflow YAML, the engine (/opt/wf-market), hooks, settings or the trust record to get past a failure. Never fake a result or waive a red gate row on your own.
 - Never run a gate, a battery, a land or the arms by hand: they are steps of the workflow.
-- Wait by events only. An agent or a workflow command in the background wakes you when it ends: end your turn and wait. No sleep loops, no polling. A gate may take hours on this machine: that is expected.
+- Wait by events only. An agent or a workflow command in the background wakes you when it ends: end your turn and wait. An agent's hand-back is its end: act on it at once, never wait for a second notice. No sleep loops, no polling. A gate may take hours on this machine: that is expected.
 
 1. Preparation, in the repository's directory, which `git rev-parse --show-toplevel` prints and which is `<repo>` below (print each result and its wall time):
    - `node -v` must be the `NODE_VERSION` of `tools/cloud/setup.sh`; `node /opt/wf-market/workflow/build/trust-cli.js --list` must name `<repo>`. If either is wrong, go to step 5 and report it.

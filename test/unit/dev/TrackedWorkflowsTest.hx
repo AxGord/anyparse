@@ -137,7 +137,7 @@ using StringTools;
 		for (route in ['go: land', 'fix: owner_tree', 'close: mark_closed'])
 			utest.Assert.isTrue(owner.contains('      $route'), 'owner_look routes $route');
 		utest.Assert.isTrue(
-			stateBlock(pipeline, 'owner_fix').contains('      worker_done: worker_end'), 'an owner fix returns through review'
+			stateBlock(pipeline, 'owner_fix').contains('      worker_done: worker_tokens'), 'an owner fix returns through review'
 		);
 		final routers: Array<String> = [];
 		var state: String = '';

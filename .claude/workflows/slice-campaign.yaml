@@ -62,7 +62,7 @@ states:
 
       Its last message names its session: read `status(<that id>)` (outcome + context; values are cut — the
       gate table is /tmp/hxqb-{{context.slice}}-logs/slice-gate/table.txt). context_set `worker_agent` (agent id,
-      for SendMessage), `worker_session`, `tokens_worker` (from the agent notification).
+      for SendMessage), `worker_session`, `tokens_worker` (from the agent notification; `-` when none names it: never wait for one).
       Outcome complete → `review`; failed (blocked / gate exhausted) → `blocked`.
     transitions:
       review: review
@@ -76,7 +76,7 @@ states:
         mcp__plugin_workflow_wf__start({workflow: "slice-review", parent_session_id: "{{session_id}}", cwd: "/tmp/hxqb-{{context.slice}}"}).
         The worker's report: <paste the worker's last message>.
 
-      Its last message carries the verdict and the full fix list. context_set `verdict`, `tokens_review`.
+      Its last message carries the verdict and the full fix list. context_set `verdict`, `tokens_review` (`-` when no notification names it: never wait for one).
       MERGE → `land`; FIXES → `fixes`; REJECT → `reject`.
     transitions:
       land: land

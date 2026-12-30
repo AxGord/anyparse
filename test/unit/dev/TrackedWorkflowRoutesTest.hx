@@ -54,6 +54,9 @@ using StringTools;
 		+ 'parent; on its failure route triage reaches fixes only through the parent, whose answer names the fix list and clears '
 		+ 'fmt_race_files itself, as before the route existed';
 
+	private static inline final COUNT_KEPT: String = 'the count prints `-` and ends 0 whatever it cannot read, so only a killed step '
+		+ 'leaves the count of the round before: at most a grown agent is asked once more, or a note names an older number';
+
 	private static final ROOT: String = '.claude/workflows';
 	private static final PIPELINE: String = '$ROOT/slice-pipeline.yaml';
 	private static final COMMIT_MODE: String = '--commit';
@@ -81,6 +84,16 @@ using StringTools;
 			+ 'new verdict, before any land',
 		'slice-pipeline.yaml:review_end/verdict/mark_landed' => 'the shared Codex result and fallback states route a review by its stage, '
 			+ 'so the review cannot reach the worker-only fmt-race path to land',
+		'slice-pipeline.yaml:review_tokens/tokens_review/land' => COUNT_KEPT,
+		'slice-pipeline.yaml:review_tokens/tokens_review/mark_landed' => COUNT_KEPT,
+		'slice-pipeline.yaml:review_tokens/tokens_review/mark_landed_by_hand' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/decided' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/fixes' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/gate_fix' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/land' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/mark_landed' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/mark_landed_by_hand' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/owner_fix' => COUNT_KEPT,
 		'slice-pipeline.yaml:worker_end/gate_flags/decided' => FLAGS_ACCUMULATE,
 		'slice-pipeline.yaml:worker_end/gate_flags/fixes' => FLAGS_ACCUMULATE,
 		'slice-pipeline.yaml:worker_end/gate_flags/gate_fix' => FLAGS_ACCUMULATE,

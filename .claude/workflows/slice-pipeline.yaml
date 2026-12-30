@@ -754,11 +754,11 @@ states:
            {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
 
       2. `link_agent({session_id: "{{context.worker_session}}", agent_id: <the id Agent returned>})`; context_set `worker_agent`.
-      Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's task-notification (it comes ~2 s AFTER its hand-back message, which carries no number):
-      ONE `transition` `worker_done` with `set: {tokens_worker: <its `<subagent_tokens>`, digits only, never 0>}` — the engine reads the worker's own
+      Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's hand-back (its last message or its task-notification, whichever comes first; no second notice is waited for):
+      ONE `transition` `worker_done`, with no number — the engine counts the agent, reads the worker's own
       outcome and routes (complete → review, a plan that needs opus → the execute stage, failed → blocked, still running → wait).
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
 
   work_spawn:
     claude_fallback: true
@@ -772,11 +772,11 @@ states:
            {{project_root}}/.claude/batch/queue.yaml. Write your report in English. Scratch files go under {{context.wt}}-logs/ by absolute path, never your start directory (the main checkout); chain a `cd` with `&&`. Under `tools/src/dev/` and `src/anyparse/query/cli/` the lint row of your gate (`hand-source-scanner`, option `patternScope`) refuses a new or changed regex or line-label `startsWith`, and a finding standing in a function you edit marks a hand parser to replace by a node or a grammar, never to extend.
 
       2. `link_agent({session_id: "{{context.worker_session}}", agent_id: <the id Agent returned>})`; context_set `worker_agent`.
-      Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's task-notification (it comes ~2 s AFTER its hand-back message, which carries no number):
-      ONE `transition` `worker_done` with `set: {tokens_worker: <its `<subagent_tokens>`, digits only, never 0>}` — the engine reads the worker's own
+      Then END your turn on this pipeline (other pipelines may move meanwhile). On the worker's hand-back (its last message or its task-notification, whichever comes first; no second notice is waited for):
+      ONE `transition` `worker_done`, with no number — the engine counts the agent, reads the worker's own
       outcome and routes (complete → review, failed → blocked, still running → wait).
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
 
   plan_codex:
     station: false
@@ -1224,10 +1224,10 @@ states:
            {{context.fix_brief}}
 
       2. `link_agent({session_id: "{{context.worker_session}}", agent_id: <the id Agent returned>})`; context_set `worker_agent`.
-      END your turn on this pipeline (`WAITING …`). On the worker's task-notification: ONE `transition` `worker_done` with
-      `set: {tokens_worker: <its `<subagent_tokens>`, digits only, never 0>}` — the engine reads W2's outcome and routes.
+      END your turn on this pipeline (`WAITING …`). On the worker's hand-back (its last message or its task-notification, whichever comes first; no second notice is waited for):
+      ONE `transition` `worker_done`, with no number — the engine counts the agent, reads W2's outcome and routes.
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
 
   review:
     full_on_revisit: true
@@ -1373,12 +1373,12 @@ states:
 
       Then `link_agent({session_id: "{{context.review_session}}", agent_id: <the id Agent returned>})`; context_set
       `reviewer_agent` = that id. END your turn on this pipeline.
-      On its notification: ONE `transition` `reviewed` with `set: {tokens_review: <digits only>}` (the notification's number is
-      that agent's context size: it REPLACES the value, for a fresh agent too). Never a verdict: the engine reads it from the
+      On its hand-back (its last message or its task-notification, whichever comes first; no second notice is waited for):
+      ONE `transition` `reviewed`, with no number (the engine counts the agent itself). Never a verdict: the engine reads it from the
       review session's own record (the fix list: `status({session_id: "{{context.review_session}}", key: "fixes"})`), and
       a reviewer message is no evidence that the session reached its terminal.
     transitions:
-      reviewed: review_end
+      reviewed: review_tokens
 
   review_warm:
     full_on_revisit: true
@@ -1394,13 +1394,27 @@ states:
 
       and `link_agent({session_id: "{{context.review_session}}", agent_id: "{{context.reviewer_agent}}"})`. END your turn on this
       pipeline. `no_verdict` (a fresh spawn) only for a reviewer that no longer answers.
-      On its notification: ONE `transition` `reviewed` with `set: {tokens_review: <digits only>}` (the notification's number is
-      that agent's context size: it REPLACES the value, for a fresh agent too). Never a verdict: the engine reads it from the
+      On its hand-back (its last message or its task-notification, whichever comes first; no second notice is waited for):
+      ONE `transition` `reviewed`, with no number (the engine counts the agent itself). Never a verdict: the engine reads it from the
       review session's own record (the fix list: `status({session_id: "{{context.review_session}}", key: "fixes"})`), and
       a reviewer message is no evidence that the session reached its terminal.
     transitions:
-      reviewed: review_end
+      reviewed: review_tokens
       no_verdict: review_spawn
+
+  review_tokens:
+    station: false
+    type: exec
+    # As in worker_tokens: the hand-back alone ends the round.
+    command: |-
+      node "$WF_PROJECT_ROOT/.claude/workflows/lib/agent-context.mjs" "$AGENT" || echo -
+    env:
+      AGENT: "{{context.reviewer_agent}}"
+    timeout: 30000
+    context_set:
+      tokens_review: "{{stdout_lines.0}}"
+    on_success: review_end
+    on_error: review_end
 
   review_end:
     station: false
@@ -1517,15 +1531,15 @@ states:
       2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
-      3. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty (then no link_agent in 2 either), above 250000, or a worker that no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
+      3. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty (then no link_agent in 2 either), the count is `-` (unknown) or above 250000, or a worker that no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
 
            Owner fix round: the owner's words are in {{context.wt}}-logs/decisions.md — read it whole. Your NEW session is W2 (already
            started — do NOT call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.
 
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
-      report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}`.
+      report: ONE `transition` `worker_done`, at once and with no number.
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
       codex: fix_codex
 
   review_running:
@@ -1536,10 +1550,10 @@ states:
       The review of {{context.slice}} has not reached its terminal, so it has no verdict. If the reviewer agent
       `{{context.reviewer_agent}}` has already answered, SendMessage it once: «Your session {{context.review_session}} is not at its
       terminal: `status({session_id: "{{context.review_session}}"})` and drive it to `finish` (the verdict goes through the
-      `done` transition, not through your message).» Then END your turn (`WAITING …`); on its notification transition
+      `done` transition, not through your message).» Then END your turn (`WAITING …`); on its answer transition
       `recheck` — never `land`, `fixes` or `reject` by hand.
     transitions:
-      recheck: review_end
+      recheck: review_tokens
 
   review_dead:
     prompt: |-
@@ -1575,7 +1589,7 @@ states:
          {gate_flags: "{{context.gate_flags}}"}})` → W2 (its gate runs with the flags this slice already carries,
          a parent waiver included); context_set `worker_session` = W2;
          when `worker_agent` is non-empty and will receive the round in step 2, `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
-      2. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty, above 250000, or a worker no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
+      2. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty, the count is `-` (unknown) or above 250000, or a worker no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
 
            Review fix round: <the fix list for this round's route — after a review verdict: `read {{context.wt}}-logs/review.md whole
            for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage`: the triage's list
@@ -1583,11 +1597,10 @@ states:
            call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.
 
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
-      report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}` (the task-notification's `<subagent_tokens>`, which follows the hand-back, is that agent's context size: it
-      REPLACES the value, for a fresh agent too; the engine reads W2's outcome,
+      report: ONE `transition` `worker_done`, at once and with no number (the engine counts the agent, reads W2's outcome,
       carries its gate_flags, and routes).
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
       codex: fix_codex
       reject: reject
 
@@ -2076,13 +2089,13 @@ states:
       3. SendMessage `{{context.worker_agent}}`: «The parent decided your block: <the call verbatim>. Read
          {{context.wt}}-logs/decisions.md whole. Your NEW session is W2 (already started — do NOT call start()):
          `status({session_id: "W2"})`, drive it to its terminal — a fix round; with no {{context.wt}}-logs/plan.md
-         your plan stage is not over: score in `orient`.» `tokens_worker` {{context.tokens_worker}} above 250000 (then NO SendMessage), or a worker that no longer answers →
+         your plan stage is not over: score in `orient`.» `tokens_worker` {{context.tokens_worker}} is `-` (unknown) or above 250000 (then NO SendMessage), or a worker that no longer answers →
          spawn a fresh one (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with
          the same text, then link_agent it to W2 and context_set `worker_agent`.
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
-      report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}`.
+      report: ONE `transition` `worker_done`, at once and with no number.
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
       codex: fix_codex
 
   mark_closed:
@@ -2228,14 +2241,28 @@ states:
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
       2. SendMessage `{{context.worker_agent}}`: the failed row and its log path, then «Your NEW session is W2 (already
          started — do NOT call start()): `status({session_id: "W2"})`, drive it to its terminal».
-         `tokens_worker` {{context.tokens_worker}} above 250000 (then NO SendMessage), or a worker that no longer answers → spawn a fresh one (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the same text, then link_agent it to W2 and context_set `worker_agent`.
+         `tokens_worker` {{context.tokens_worker}} is `-` (unknown) or above 250000 (then NO SendMessage), or a worker that no longer answers → spawn a fresh one (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the same text, then link_agent it to W2 and context_set `worker_agent`.
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
-      report: ONE `transition` `worker_done` with `set: {tokens_worker: <digits only>}` (the task-notification's `<subagent_tokens>`, which follows the hand-back, is that agent's context size: it
-      REPLACES the value, for a fresh agent too; the engine reads W2's outcome,
+      report: ONE `transition` `worker_done`, at once and with no number (the engine counts the agent, reads W2's outcome,
       carries its gate_flags, and routes).
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
       codex: fix_codex
+
+  worker_tokens:
+    station: false
+    type: exec
+    # The agent's context size, read from its transcript, never asked of an agent: in a cloud session the notice that carries
+    # the number starts no turn, so a round that waited for it never ended. `-` is unknown, and a fix round then takes a fresh agent.
+    command: |-
+      node "$WF_PROJECT_ROOT/.claude/workflows/lib/agent-context.mjs" "$AGENT" || echo -
+    env:
+      AGENT: "{{context.worker_agent}}"
+    timeout: 30000
+    context_set:
+      tokens_worker: "{{stdout_lines.0}}"
+    on_success: worker_end
+    on_error: worker_end
 
   worker_end:
     station: false
@@ -2332,9 +2359,9 @@ states:
          verbatim>. Your NEW session is W2 (already started — do NOT
          call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.»
       END your turn (`WAITING …`) — no transition before W2's own DONE/BLOCKED line; then ONE `transition`
-      `worker_done` with `set: {tokens_worker: <digits only>}`.
+      `worker_done`, at once and with no number.
     transitions:
-      worker_done: worker_end
+      worker_done: worker_tokens
       codex: fix_codex
 
   rescored:
@@ -2355,10 +2382,10 @@ states:
     on_exhausted: worker_end_unknown
     prompt: |-
       {{stdout}}
-      The worker of {{context.slice}} has not reached its terminal: END your turn (`WAITING …`). On its notification,
+      The worker of {{context.slice}} has not reached its terminal: END your turn (`WAITING …`). On its hand-back
       or a relayed DONE/BLOCKED line, transition `recheck` — never `review` or `blocked` by hand.
     transitions:
-      recheck: worker_end
+      recheck: worker_tokens
 
   worker_end_unknown:
     prompt: |-
@@ -2368,7 +2395,7 @@ states:
     transitions:
       review: review
       blocked: blocked
-      recheck: worker_end
+      recheck: worker_tokens
 
   done:
     terminal: true
