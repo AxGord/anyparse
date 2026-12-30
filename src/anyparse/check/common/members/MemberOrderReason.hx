@@ -30,7 +30,7 @@ typedef OrderKeys = {
  * The message this replaces was one frozen string - "type members are not in canonical order
  * (constants, fields, constructor, methods; public before private)" - on every finding of the
  * rule. It named no member, and its four-word summary is not what the check enforces: the rank
- * ladder is eighteen wide, instance methods lead static ones, property accessors have their own
+ * ladder is long, instance methods lead static ones, property accessors have their own
  * rank, and WITHIN one rank the order is decided by `inline` and by whether a declaration carries
  * an initializer - keys no vocabulary of ranks can express. Four campaign workers in a row
  * reverse-engineered that from the source, and two of them read the `inline` sub-order as the
@@ -96,6 +96,7 @@ typedef OrderKeys = {
 			case Accessor: 'property accessor';
 			case PublicMethod: 'public instance method';
 			case PrivateMethod: 'private instance method';
+			case StaticAccessor: 'static property accessor';
 			case StaticPublicMethod: 'public static method';
 			case StaticPrivateMethod: 'private static method';
 		}

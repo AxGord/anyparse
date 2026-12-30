@@ -2260,6 +2260,38 @@
 			"method": "tagsOf",
 			"force": "[]",
 			"note": "an annotation written inside a conditional prefix is not seen, so its field moves as an unlisted one"
+		},
+		{
+			"name": "M-MO-STATIC-ACCESSOR-RANK-OFF",
+			"type": "anyparse.check.common.members.MemberSlots",
+			"method": "rankOf",
+			"find": "(isStatic ? StaticAccessor : Accessor)",
+			"replace": "Accessor",
+			"note": "a static accessor ranks as an instance one again, ahead of the instance methods"
+		},
+		{
+			"name": "M-MO-INSTANCE-ACCESSOR-RANK-OFF",
+			"type": "anyparse.check.common.members.MemberSlots",
+			"method": "rankOf",
+			"find": "(isStatic ? StaticAccessor : Accessor)",
+			"replace": "StaticAccessor",
+			"note": "an instance accessor joins the static side, behind the instance methods"
+		},
+		{
+			"name": "M-MO-STATIC-ACCESSOR-PAIR-OFF",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "compareOrder",
+			"find": " && a.rank != StaticAccessor",
+			"replace": "",
+			"note": "a static accessor takes the within-rank sub-order, so an inline setter passes its getter"
+		},
+		{
+			"name": "M-MO-BLOCK-TAKES-SUB-ORDER",
+			"type": "anyparse.check.common.members.MemberOrder",
+			"method": "compareOrder",
+			"find": "} else if (a.rank != Accessor && a.rank != StaticAccessor) {",
+			"replace": "}\n\tif (a.rank != Accessor && a.rank != StaticAccessor) {",
+			"note": "the members of one ranked block take the inline-leads sub-order, so an inline constant passes a plain one inside its #if"
 		}
 	]
 }

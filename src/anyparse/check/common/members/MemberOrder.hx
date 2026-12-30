@@ -68,9 +68,10 @@ private typedef LayoutScan = SlotScan & {
 
 /**
  * The `member-order` check and its reordering autofix: verifies a types members follow the canonical rank order (constants, properties,
- * fields, constructor, accessors, instance methods, static methods; public before private) with rank groups blank-line separated, and
+ * fields, constructor, instance accessors, instance methods, static accessors,
+ * static methods; public before private) with rank groups blank-line separated, and
  * rewrites them into that order when fixing. Within one rank plain unconditional members carry a sub-order (`subRank`): `inline` members
- * lead, then initialized fields lead init-less ones; the Accessor rank is exempt so a get/set pair keeps its source adjacency.
+ * lead, then initialized fields lead init-less ones; the two accessor ranks are exempt so a get/set pair keeps its source adjacency.
  * The side-effecting constraint pairs the side-effecting initializer only with another INITIALIZED same-phase field - an
  * init-less field runs no code in the init phase, so crossing it is unobservable. The REPORT path skips ONE pair the language itself pins:
  * a member whose initializer READS the sibling immediately above it cannot legally precede that sibling, so `outOfOrder` passes over
@@ -158,11 +159,11 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	public function new() {
 		super(
 			MemberOrderOptions.RULE_ID,
-			'type members not in canonical order (constants, properties, fields, constructor, accessors, instance methods, static '
-			+ 'methods; public before private; within one rank inline members lead, then initialized declarations lead init-less ones; '
-			+ 'conditional members grouped into one #if block per condition and branch shape, sorted at the rank their members share and '
-			+ 'leading it when the block holds only inline fields - or pinned to the end of their section when they span several ranks) '
-			+ 'or rank groups and conditional blocks not separated by blank lines',
+			'type members not in canonical order (constants, properties, fields, constructor, instance accessors, instance methods, '
+			+ 'static accessors, static methods; public before private; within one rank inline members lead, then initialized declarations '
+			+ 'lead init-less ones; conditional members grouped into one #if block per condition and branch shape, sorted at the rank '
+			+ 'their members share and leading it when the block holds only inline fields - or pinned to the end of their section when '
+			+ 'they span several ranks) or rank groups and conditional blocks not separated by blank lines',
 			RuleCategory.Members
 		);
 	}
@@ -315,7 +316,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	 * The within-rank sub-order of a plain unconditional member: `inline` members lead their
 	 * rank; under `separateDocumentedSubgroup` a documented field leads within each inline part; and among fields an initialized
 	 * declaration leads an init-less one. The keys weigh in that order, so they compose lexicographically. The caller
-	 * exempts the Accessor rank: a get/set pair must keep its source adjacency even when
+	 * exempts the two accessor ranks: a get/set pair must keep its source adjacency even when
 	 * only one half is inline.
 	 */
 	private static inline function subRank(m: OrderedMember, plan: SortPlan): Int {
@@ -976,7 +977,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 	 * within a section every PINNED conditional member sinks behind the rest (`comparePinned`
 	 * orders those among themselves); the remaining members sort by their SORT rank, which for a
 	 * member of a content-ranked block is that block's rank; ties break on the within-rank
-	 * sub-order (`subRank` — plain unconditional members only, Accessor rank exempt), then on
+	 * sub-order (`subRank` — plain unconditional members only, the two accessor ranks exempt), then on
 	 * source index.
 	 *
 	 * Within one rank a content-ranked block trails the plain members of that rank (the `ca` / `cb`
@@ -1007,8 +1008,7 @@ final class MemberOrder extends RuleBase implements ConfigAware implements Volat
 			if (oa != ob) return oa - ob;
 			final branch: Int = compareBranch(a, b);
 			if (branch != 0) return branch;
-		}
-		if (oa == null && ob == null && a.rank != Accessor) {
+		} else if (a.rank != Accessor && a.rank != StaticAccessor) {
 			final sub: Int = subRank(a, plan) - subRank(b, plan);
 			if (sub != 0) return sub;
 		}

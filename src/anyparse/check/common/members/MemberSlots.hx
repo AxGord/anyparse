@@ -108,7 +108,7 @@ typedef BranchInfo = { var index: Int; var opens: Array<String>; }
  * The canonical member-order ranks - a smaller rank sorts earlier. Fields precede
  * the constructor precede accessors precede methods; within each group public
  * precedes private; static fields lead (immutable `final` / constant before mutable
- * `var`), static methods trail. Non-static property fields (those with a `(get, set)`-style
+ * `var`), static methods trail, led by the static accessors. Non-static property fields (those with a `(get, set)`-style
  * accessor clause) sub-split ahead of the plain fields: a read-only property (stored read)
  * before a getter property, both before the `final` field, before the plain `var`. A
  * `EnumValue` is outside the ladder: a value of an enum abstract sorts before every other member and keeps its source
@@ -137,8 +137,9 @@ enum abstract MemberRank(Int) {
 	final Accessor = 13;
 	final PublicMethod = 14;
 	final PrivateMethod = 15;
-	final StaticPublicMethod = 16;
-	final StaticPrivateMethod = 17;
+	final StaticAccessor = 16;
+	final StaticPublicMethod = 17;
+	final StaticPrivateMethod = 18;
 
 	@:op(A < B)
 	static function lt(a: MemberRank, b: MemberRank): Bool;
@@ -295,7 +296,7 @@ enum abstract MemberRank(Int) {
 		return if (shape.constructorName != null && name == shape.constructorName)
 			Constructor
 		else if (isAccessor(name, shape))
-			Accessor
+			(isStatic ? StaticAccessor : Accessor)
 		else if (isStatic)
 			(isPublic ? StaticPublicMethod : StaticPrivateMethod)
 		else

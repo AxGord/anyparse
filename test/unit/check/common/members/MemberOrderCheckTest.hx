@@ -22,7 +22,8 @@ typedef FixOutcome = { var reasons: Array<Null<String>>; var edits: Int; };
 
 /**
  * The `member-order` check: a type whose members are not in canonical order
- * (constants, properties, fields, constructor, accessors, instance methods, static methods; public before private) is flagged
+ * (constants, properties, fields, constructor, instance accessors, instance
+ * methods, static accessors, static methods; public before private) is flagged
  * `Info` and `--fix` reorders them. Reordering bails when a field initializer is side-effecting or reads a sibling
  * field in a way the sort would reverse - counting only flips with INITIALIZED fields, since an init-less field runs no
  * code in the init phase. Within one rank `inline` members sort first, then initialized fields before init-less ones.
@@ -1449,6 +1450,15 @@ class MemberOrderCheckTest extends Test {
 		Assert.isTrue(fixed.indexOf('final Y') < fixed.indexOf('final X'), 'the reader stays below the sibling it reads: $fixed');
 		Assert.isTrue(fixed.indexOf('var z') < fixed.indexOf('function m'), 'the unconstrained field still relocates: $fixed');
 		Assert.isTrue(parses(fixed), 'the partial reorder parses: $fixed');
+	}
+
+	/** Inside one ranked `#if` block there is no inline-leads sub-order: its members keep their source order. */
+	@:pin('control')
+	@:killer('M-MO-BLOCK-TAKES-SUB-ORDER')
+	public function testRankedConditionalBlockKeepsItsSourceOrder(): Void {
+		final src: String = 'class C {\n\n\tprivate static final A: Int = 1;\n\n\t#if js\n\tprivate static final B: Int = 2;\n'
+			+ '\tprivate static inline final D: Int = 3;\n\t#end\n\n\tpublic function m(): Void {}\n\n}';
+		Assert.same([], violations(src).map(v -> v.message));
 	}
 
 	/** An `inline` constant and an initialized constant of the same rank, `gap` between their slots. */
