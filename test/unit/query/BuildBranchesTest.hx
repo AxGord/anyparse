@@ -28,7 +28,8 @@ import unit.CheckFixture;
 		+ 'abstract T(String) from String to String {\n\tpublic var LEFT = \'left\';\n}\n#end\n#else\n'
 		+ 'typedef T = flash.text.Other;\n#end\n\n#if js2\nenum abstract U(Int) {\n\tvar A = 1;\n}\n#elseif flash\n'
 		+ 'typedef U = flash.text.Other;\n#end\n\n#if !flash\nabstract V(Int) {}\n#else\nabstract V(Int) {\n'
-		+ '\t@:from static function ofString(s:String):V return null;\n}\n#end\n';
+		+ '\t@:from static function ofString(s:String):V return null;\n}\n#end\n\n'
+		+ '#if !flash\ntypedef W = S;\n#else\ntypedef W = flash.text.Other;\n#end\n';
 
 	/** A build the way a native target's compile reports it: `flash` and `js2` never defined. */
 	private static final NATIVE: ReachConfiguration = {
@@ -113,6 +114,17 @@ import unit.CheckFixture;
 		Assert.equals(Misfits, indexUnder([NATIVE]).typing.unification.casts(Core('String'), v));
 		final open: SymbolIndex = indexUnder(null);
 		Assert.equals(MayFit, open.typing.unification.casts(Core('String'), Declared(declared(open, 'V'))));
+	}
+
+	/** An alias ends where the branches some build compiles end: `W` at `S` under the native build, nowhere with none known. */
+	@:pin('control')
+	@:killer('M-ANCESTORS-BRANCHES-UNFILTERED')
+	@:killer('M-TYPING-BUILDS-UNFILTERED')
+	public function testAnAliasEndsWhereItsCompiledBranchDoes(): Void {
+		final native: SymbolIndex = indexUnder([NATIVE]);
+		Assert.equals('S', native.typing.ancestors.aliasEnd(declared(native, 'W'))?.type.name);
+		final open: SymbolIndex = indexUnder(null);
+		Assert.isNull(open.typing.ancestors.aliasEnd(declared(open, 'W')));
 	}
 
 	/**

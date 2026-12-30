@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.SymbolIndex.DeclBranch;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
@@ -49,15 +50,22 @@ typedef AncestorLink = {
 	 */
 	private final _bareType: Null<String>;
 
+	/** The branches of a declaration under `#if` the run's builds compile (`BuildBranches.of`). */
+	private final _branchesOf: ResolvedType -> Array<DeclBranch>;
+
 	/**
 	 * Built once by the owning `TypingService` over the index's name resolution and the service's cache; `bareType` is the
-	 * grammar's dynamic type name.
+	 * grammar's dynamic type name, `branchesOf` the branches of a declaration under `#if` the run compiles.
 	 */
-	public function new(refs: TypeRefIndex, cache: QueryCache, typeSyntax: TypeSyntaxReader, bareType: Null<String>) {
+	public function new(
+		refs: TypeRefIndex, cache: QueryCache, typeSyntax: TypeSyntaxReader, bareType: Null<String>,
+		branchesOf: ResolvedType -> Array<DeclBranch>
+	) {
 		_refs = refs;
 		_cache = cache;
 		_typeSyntax = typeSyntax;
 		_bareType = bareType;
+		_branchesOf = branchesOf;
 	}
 
 	/**
@@ -70,13 +78,14 @@ typedef AncestorLink = {
 	}
 
 	/**
-	 * The declaration `r`'s written alias target (`typedef A = C`, `aliasTargetRaw`) names, resolved where `r` writes it; null
-	 * for a declaration that re-points at nothing and for a target that resolves to no single declaration.
+	 * The declaration `r`'s written alias target (`typedef A = C`, `aliasTargetRaw`) names, resolved where `r` writes it; for
+	 * an alias written under `#if`, the one declaration every branch a build compiles ends at (`branchMeeting`). Null for a
+	 * declaration that re-points at nothing and for a target that resolves to no single declaration.
 	 */
 	public function aliasTarget(r: ResolvedType): Null<ResolvedType> {
 		return _cache.aliasTargets.answer(DeclarationKey.ofType(r), () -> {
 			final target: Null<String> = r.type.aliasTargetRaw;
-			target == null ? null : _refs.resolveTypeRef(target, r.file, r.type.span.from);
+			target == null ? branchMeeting(r, []) : _refs.resolveTypeRef(target, r.file, r.type.span.from);
 		});
 	}
 
@@ -170,6 +179,14 @@ typedef AncestorLink = {
 	 */
 	public function builtAtOrAbove(r: ResolvedType): Bool {
 		return builtFrom(r, []);
+	}
+
+	/**
+	 * The declaration `r` stands for once its plain `typedef` hops are followed (`aliasTarget`): `r` itself when it is no
+	 * alias; null for a hop that resolves to no single declaration and an alias that re-enters itself.
+	 */
+	public function aliasEnd(r: ResolvedType): Null<ResolvedType> {
+		return endOf(r, []);
 	}
 
 	/**
@@ -316,6 +333,37 @@ typedef AncestorLink = {
 			decl: decl,
 			args: args
 		};
+	}
+
+	/** `aliasEnd`, `seen` the aliases already followed on the way. */
+	private function endOf(r: ResolvedType, seen: Array<String>): Null<ResolvedType> {
+		var at: ResolvedType = r;
+		while (at.type.kind == SymbolIndex.TYPEDEF_DECL_KIND && !at.type.isAnonStruct) {
+			if (at.type.aliasTargetRaw == null) return branchMeeting(at, seen);
+			final next: Null<ResolvedType> = _refs.markSeen(at, seen) ? aliasTarget(at) : null;
+			if (next == null) return null;
+			at = next;
+		}
+		return at;
+	}
+
+	/**
+	 * The one declaration every branch of the alias `r`, written under `#if`, ends at (`endOf`), over the branches some
+	 * build compiles: `typedef Fast = haxe.xml.Access` beside `typedef Fast = haxe.xml.Fast`, itself an alias of `Access`.
+	 * Null when a branch re-points at nothing, two branches end apart, or the end has type parameters, whose arguments each
+	 * branch may pass differently.
+	 */
+	private function branchMeeting(r: ResolvedType, seen: Array<String>): Null<ResolvedType> {
+		if (!_refs.markSeen(r, seen)) return null;
+		var met: Null<ResolvedType> = null;
+		for (branch in _branchesOf(r)) {
+			final target: Null<String> = branch.aliasTargetRaw;
+			final next: Null<ResolvedType> = target == null ? null : _refs.resolveTypeRef(target, r.file, branch.span.from);
+			final end: Null<ResolvedType> = next == null ? null : endOf(next, seen.copy());
+			if (end == null || end.type.typeParamArity > 0 || (met != null && !same(met, end))) return null;
+			met = end;
+		}
+		return met;
 	}
 
 	/** Whether `a` and `b` are one declaration: one file, one offset (`DeclarationKey.ofType`). */

@@ -24,10 +24,15 @@ using anyparse.util.Groups;
  * process CWD rather than the including file's directory.
  */
 typedef HxmlRefs = {
+
 	final classPaths: Array<String>;
 	final libs: Array<String>;
 	final includes: Array<String>;
 	final outputs: Array<String>;
+
+	/** Whether a class path means a directory the text does not tell: `--cwd` moves its base, `%NAME%` is an environment variable. */
+	final unresolved: Bool;
+
 }
 
 /**
@@ -63,6 +68,7 @@ private typedef HxmlChain = {
 	final classPaths: Array<String>;
 	final libs: Array<String>;
 	final outputs: Array<String>;
+	final unresolved: Bool;
 }
 
 /**
@@ -350,6 +356,7 @@ private typedef HxmlChain = {
 		final libs: Array<String> = [];
 		final includes: Array<String> = [];
 		final outputs: Array<String> = [];
+		var moved: Bool = false;
 		final args: Array<String> = hxmlArgs(text);
 		var i: Int = 0;
 		while (i < args.length) {
@@ -361,6 +368,9 @@ private typedef HxmlChain = {
 					i += 2;
 				case '-lib', '-L', '--library':
 					if (value != null) libs.push(libName(value));
+					i += 2;
+				case '-C', '--cwd':
+					moved = true;
 					i += 2;
 				case _ if (OUTPUT_FLAGS.contains(arg)):
 					if (value != null) outputs.push(value);
@@ -374,14 +384,15 @@ private typedef HxmlChain = {
 			classPaths: classPaths,
 			libs: libs,
 			includes: includes,
-			outputs: outputs
+			outputs: outputs,
+			unresolved: moved || classPaths.exists(path -> path.contains('%'))
 		};
 	}
 
 	/**
 	 * The arguments one hxml's text hands the compiler, in order, read the way Haxe 4.3 reads an hxml (verified on
 	 * 4.3.7): each line trimmed and unquoted, an empty line or one whose first character is `#` dropped, a line starting
-	 * with `-` split ONCE, at its first space, into the flag and its trimmed, unquoted value, and any other line one
+	 * with `-` split ONCE, at its first space or `=`, into the flag and its trimmed, unquoted value, and any other line one
 	 * argument. So `-cp a -cp b` is ONE classpath `a -cp b`, `-cp<TAB>src` is one unknown option, a `#` after a value is
 	 * part of it, and a flag's value may stand alone on the next line.
 	 */
@@ -390,13 +401,13 @@ private typedef HxmlChain = {
 		for (rawLine in text.split('\n')) {
 			final line: String = unquote(rawLine.trim());
 			if (line == '' || line.startsWith('#')) continue;
-			final space: Int = line.startsWith('-') ? line.indexOf(' ') : -1;
-			if (space < 0) {
+			final flag: EReg = ~/^(-[^ =]*)[ =](.*)$/;
+			if (!flag.match(line)) {
 				out.push(line);
 				continue;
 			}
-			out.push(unquote(line.substring(0, space)));
-			out.push(unquote(line.substring(space + 1).trim()));
+			out.push(unquote(flag.matched(1)));
+			out.push(unquote(flag.matched(2).trim()));
 		}
 		return out;
 	}
@@ -461,13 +472,14 @@ private typedef HxmlChain = {
 	/**
 	 * The one answer to "which directories does the build `hxml` read a module from besides its compile directory": its explicit `-cp`
 	 * roots (as the hxml spells them) and the compiler's own (the standard library and the libraries it names, absolute). Null when the
-	 * compiler could not be asked, which no caller may read as "none".
+	 * compiler could not be asked or the hxml names a class path its text does not resolve (`HxmlRefs.unresolved`), which no caller
+	 * may read as "none". A class path a macro adds during the compile is not among them.
 	 */
 	public static function classRoots(hxml: String, cwd: Null<String>): Null<Array<String>> {
 		#if (sys || nodejs)
 		final root: String = cwd ?? Sys.getCwd();
 		final chain: Null<HxmlChain> = scanHxmlChain(root, hxml);
-		if (chain == null) return null;
+		if (chain == null || chain.unresolved) return null;
 		final probe: CompilerProbe = compilerProbe(root, chain.libs);
 		return probe.ok ? rootsOf(root, chain, probe) : null;
 		#else
@@ -588,6 +600,7 @@ private typedef HxmlChain = {
 		final classPaths: Array<String> = [];
 		final libs: Array<String> = [];
 		final outputs: Array<String> = [];
+		var unresolved: Bool = false;
 		var i: Int = 0;
 		while (i < queue.length) {
 			// A truncated chain would key on only part of the compile input, which is a stale
@@ -604,13 +617,15 @@ private typedef HxmlChain = {
 			lines.push('hxml ${checkout.relative(path)} ${ContentHash.md5(text)}');
 			final refs: HxmlRefs = hxmlRefs(text);
 			mergeRefs(root, refs, queue, classPaths, libs);
+			unresolved = unresolved || refs.unresolved;
 			outputs.pushAllUnique(refs.outputs.map(output -> absolute(root, output)));
 		}
 		return {
 			lines: lines,
 			classPaths: classPaths,
 			libs: libs,
-			outputs: outputs
+			outputs: outputs,
+			unresolved: unresolved
 		};
 	}
 

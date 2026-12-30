@@ -244,6 +244,8 @@ import anyparse.query.OracleProvider.OracleOutcome;
 		Assert.same(['-cp', 'lib # comment'], OracleCache.hxmlArgs('-cp lib # comment\n'));
 		Assert.same(['-cp', 'src', '-cp', 'my dir'], OracleCache.hxmlArgs('-cp "src"\n"-cp my dir"\n'));
 		Assert.same(['-cp', 'src', '-main', 'Main'], OracleCache.hxmlArgs('  -cp   src  \r\n# -cp gone\n\n-main Main\r\n'));
+		Assert.same(['--class-path', 'lib', '-D', 'a=b'], OracleCache.hxmlArgs('--class-path=lib\n-D a=b\n'));
+		Assert.same(['--macro', 'a("b c")', 'x=y z'], OracleCache.hxmlArgs('--macro=a("b c")\nx=y z\n'));
 		Assert.same(['lib'], OracleCache.hxmlRefs('-cp\nlib\n').classPaths);
 	}
 

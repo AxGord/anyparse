@@ -4,9 +4,10 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.BranchChain;
+import anyparse.check.scan.PostfixReceiver;
 import anyparse.query.BoolExprShape;
 import anyparse.query.Constructs;
-import anyparse.query.MemberKinds;
+import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 
 using anyparse.util.Strings;
@@ -60,9 +61,7 @@ private typedef ParenSlots = {
 	var requiredHost: Array<String>;
 	var opaqueSubtree: Array<String>;
 	var receiverHost: Array<String>;
-	var receiverContent: Array<String>;
-	var receiverLinks: Array<String>;
-	var receiverShortCircuit: Array<String>;
+	var receivers: PostfixReceiver;
 }
 
 /**
@@ -94,8 +93,8 @@ private typedef ParenSite = { var node: QueryNode; var dropsParens: Bool; }
  * `additiveOperands` arm.
  *
  * `Receiver` — the receiver child of a member access (`FieldAccess` and its null-safe / force spellings): a
- * pair around content the grammar says nothing outranks (`MemberKinds.parenFreeRootKinds`, numeric literals
- * aside) drops, and one around anything looser or short-circuiting (`(a?.b.c).d`) keeps it; default-on, no operand arm.
+ * pair around content that stands bare there (`PostfixReceiver`) drops, and one around anything looser or
+ * short-circuiting (`(a?.b.c).d`) keeps it; default-on, no operand arm.
  *
  * `TernaryElse` — a ternary's else-arm child, the RIGHTMOST operand of a right-associative
  * `?:`, where a nested ternary re-parses to the tree it already had; a fail-closed whitelist
@@ -554,16 +553,8 @@ private enum abstract SlotKind(Int) {
 			prefixAnnotation: shape.prefixAnnotationKinds ?? [],
 			requiredHost: armVocabulary(shape.parenRequiredHostKinds, operandArm),
 			opaqueSubtree: shape.parenOpaqueSubtreeKinds ?? [],
-			receiverHost: declared([shape.fieldAccessKind, shape.nullSafeAccessKind, shape.forceFieldAccessKind]),
-			receiverContent: receiverContent(shape),
-			receiverLinks: declared([
-				shape.fieldAccessKind,
-				shape.nullSafeAccessKind,
-				shape.forceFieldAccessKind,
-				shape.callKind,
-				shape.indexAccessKind
-			]),
-			receiverShortCircuit: declared([shape.nullSafeAccessKind, shape.forceFieldAccessKind])
+			receiverHost: ShapeVocab.memberAccessKinds(shape),
+			receivers: new PostfixReceiver(shape)
 		};
 	}
 
@@ -727,7 +718,7 @@ private enum abstract SlotKind(Int) {
 			// A receiver is the head of a postfix `.`: content the grammar says nothing outranks (a call, a
 			// field, an index, an array literal, an identifier) re-parses to the tree it already had.
 			case SlotKind.Receiver:
-				atom || (!opaque && receiverDrops(bare, slots));
+				!opaque && slots.receivers.standsBare(bare);
 			case SlotKind.TernaryElse:
 				atom || (bare.kind == slots.ternaryKind && !spineEndsWith(bare, slots.greedy));
 			case SlotKind.Delimited:
@@ -933,40 +924,6 @@ private enum abstract SlotKind(Int) {
 		final host: Bool = slots.prefixAnnotation.contains(node.kind);
 		for (i => c in node.children)
 			indexParens(c, slots, slotOf(node, i, slots), inner, host || (prefixed && startsTogether(node, c)), out);
-	}
-
-	/**
-	 * The content kinds a parenthesised member-access receiver may shed its pair for: the grammar's paren-free roots
-	 * minus the grouping node (the chain is unwrapped first) and the numeric literals, whose bare form
-	 * lexes the \`.\` into the number (\`1.x\`).
-	 */
-	private static function receiverContent(shape: RefShape): Array<String> {
-		final numeric: Array<String> = shape.numericLiteralKinds ?? [];
-		return MemberKinds.parenFreeRootKinds(shape).filter(kind -> kind != shape.parenKind && !numeric.contains(kind));
-	}
-
-	/**
-	 * Whether the receiver spine of `bare` — child 0 through field accesses, calls and indexes — passes a null-safe or
-	 * force access. That access ends the whole chain when its receiver is null, so a pair after it is meaning, not grouping:
-	 * `a?.b.c.d` is null where `(a?.b.c).d` reads `d` of null.
-	 */
-	private static function shortCircuits(bare: QueryNode, slots: ParenSlots): Bool {
-		var n: QueryNode = bare;
-		while (!slots.receiverShortCircuit.contains(n.kind)) {
-			if (!slots.receiverLinks.contains(n.kind) || n.children.length == 0) return false;
-			n = n.children[0];
-		}
-		return true;
-	}
-
-	/** Whether a receiver of this content sheds its pair: content nothing outranks, whose chain no null-safe access cuts short. */
-	private static function receiverDrops(bare: QueryNode, slots: ParenSlots): Bool {
-		return slots.receiverContent.contains(bare.kind) && !shortCircuits(bare, slots);
-	}
-
-	/** The kinds of `kinds` the grammar declares. */
-	private static function declared(kinds: Array<Null<String>>): Array<String> {
-		return [ for (kind in kinds) if (kind != null) kind ];
 	}
 
 }

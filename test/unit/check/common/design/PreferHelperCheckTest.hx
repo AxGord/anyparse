@@ -463,6 +463,34 @@ class PreferHelperCheckTest extends Test {
 		Assert.equals(rule.messageIdentity(held[0].message), rule.messageIdentity(qualified[0].message));
 	}
 
+	/** A receiver a postfix `.` does not bind to as written is spelled in parentheses, as `prefer-static-extension` spells it. */
+	@:pin('control')
+	@:killer('M-PREFER-HELPER-RECEIVER-BARE')
+	public function testATernaryReceiverIsParenthesised(): Void {
+		final files: Array<SourceEntry> = pouring('q ? a : c');
+		Assert.stringContains('\t\t(q ? a : c).pour(s);\n', fixResultOf(files, EXT));
+		Assert.stringContains('\t\tGroups.pour(q ? a : c, s);\n', fixResultOf(files, CONFIG));
+	}
+
+	/** A `Null<Bag>` parameter is not proven by its declaration, a pair around it or not, so the call stays qualified. */
+	public function testANullableReceiverInParenthesesKeepsTheQualifiedCall(): Void {
+		for (receiver in ['n', '(n)']) Assert.stringContains('\t\tGroups.pour($receiver, s);\n', fixResultOf(pouring(receiver), EXT));
+	}
+
+	/** A user of the helper `Groups.pour`, whose one call hands over `bag`. */
+	private function pouring(bag: String): Array<SourceEntry> {
+		final user: String =
+			'package app;\n\nclass User {\n\tfunction f(q:Bool, a:Bag, c:Bag, n:Null<Bag>, s:Sink):Void {\n\t\ts.put($bag);\n\t}\n}\n';
+		final bags: String = 'package util;\n\nclass Groups {\n\t@:preferHelper\n'
+			+ '\tpublic static function pour(b:Bag, s:Sink):Void {\n\t\ts.put(b);\n\t}\n}\n';
+		return [
+			{ file: 'app/User.hx', source: user },
+			{ file: 'util/Groups.hx', source: bags },
+			{ file: 'Bag.hx', source: 'class Bag {}\n' },
+			{ file: 'Sink.hx', source: 'class Sink {\n\tpublic function put(b:Bag):Void {}\n}\n' }
+		];
+	}
+
 	/** A finder whose body is `body`, with the function and closing-return helpers and a std `Array` its reads resolve to. */
 	private function finder(body: String): Array<SourceEntry> {
 		final source: String = 'package app;\n\nclass Finder {\n\tpublic function new() {}\n\n'

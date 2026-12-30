@@ -624,6 +624,12 @@ typedef DeclBranch = {
 	 */
 	final clauses: Null<CastClauses>;
 
+	/**
+	 * The written path of the type a `typedef` branch aliases (`TypeDeclInfo.aliasTargetRaw`, which a declaration under `#if`
+	 * leaves null); null for a branch of any other kind and for a target that is no plain path.
+	 */
+	final aliasTargetRaw: Null<String>;
+
 }
 
 /**
@@ -755,6 +761,7 @@ typedef ResolvedType = { var file: FileInfo; var type: TypeDeclInfo; };
 @:allow(anyparse.query.Unification)
 @:allow(anyparse.query.StaticExtensions)
 @:allow(anyparse.query.AbstractCasts)
+@:allow(anyparse.query.AncestorTable)
 final class SymbolIndex {
 
 	/** The grammar kind a `class` declaration projects as. */

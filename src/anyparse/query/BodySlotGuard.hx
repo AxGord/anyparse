@@ -2,6 +2,7 @@ package anyparse.query;
 
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.LexicalRegions.LexRegionKind;
+import anyparse.query.ParenGuard.ParenDelimiters;
 import anyparse.runtime.Span;
 import haxe.Exception;
 
@@ -484,7 +485,7 @@ private typedef Reach = {
 	 * a `catch` parameter are bracketed in every grammar that has them, and nothing in the kind
 	 * vocabulary says which child of a construct is which.
 	 */
-	private static function enclosingBrackets(source: String, lead: String, slot: Span): Null<{ open: String, close: String }> {
+	private static function enclosingBrackets(source: String, lead: String, slot: Span): Null<ParenDelimiters> {
 		final head: String = lead.rtrim();
 		if (head == '') return null;
 		final open: Int = head.fastCodeAt(head.length - 1);

@@ -1,5 +1,6 @@
 package unit.query;
 
+import anyparse.check.SourceEntry;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.CallGraph;
 import anyparse.query.CompilerFacts;
@@ -2505,6 +2506,23 @@ class MemberReachTest extends Test {
 			reachOf([src, changing, store], null, true).mayMutateNamed('F0.hx', 'xs', new Span(at, at + 2), regionOf(src)),
 			r -> r.match(Unknown(Aliased(_, _, 'F1.hx', _)))
 		);
+	}
+
+	/** An alias under `#if` has a target per branch; one re-pointed there may lead another file's call elsewhere. */
+	@:pin('control')
+	@:killer('M-REACH-SIGNATURE-BRANCH-ALIAS')
+	public function testMemoIsRebuiltWhenAGuardedAliasIsRepointed(): Void {
+		final files: Array<SourceEntry> = [
+			{ file: 'F0.hx', source: 'class C { var v:V; function f():Void v.m(); }' },
+			{ file: 'B.hx', source: 'class B { public function m():Void {} }' },
+			{ file: 'L.hx', source: 'class L { public function m():Void {} }' },
+			{ file: 'V.hx', source: '#if a typedef V = B; #else typedef V = B; #end' }
+		];
+		final plugin: CachingGrammarPlugin = QueryTestHelpers.projectPlugin(files);
+		final before: MemberReach = MemberReach.forRun(plugin, 'F0.hx', files[0].source);
+		Assert.isTrue(before == MemberReach.forRun(plugin, 'F0.hx', files[0].source), 'nothing changed');
+		files[3].source = '#if a typedef V = L; #else typedef V = L; #end';
+		Assert.isFalse(before == MemberReach.forRun(plugin, 'F0.hx', files[0].source), 'the alias leads elsewhere');
 	}
 
 	/** `ask` under the builds `configurations`. */

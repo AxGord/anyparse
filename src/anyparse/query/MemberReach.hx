@@ -3254,8 +3254,9 @@ private typedef ReflectedNames = {
 		for (t in fi.types) {
 			parts.push(
 				'type ${t.name} ${t.kind} ${t.isExtern} ${t.isPrivate} ${t.typeParamNames} ${t.supertypesWritten} ${t.interfaces} '
-				+ '${t.aliasTargetRaw} ${t.hasBuild} ${t.hasAutoBuild} ${t.hasRtti} ${t.hasKeep} ${t.constructsFromLiteral} '
-				+ '${t.isAnonStruct} ${t.abstractForwardUnderlying} ${t.forwardedMembers} ${t.aliasTargetNominal} ${t.abstractSelfRebind}'
+				+ '${t.aliasTargetRaw} ${t.branches.map(b -> b.aliasTargetRaw)} ${t.hasBuild} ${t.hasAutoBuild} ${t.hasRtti} ${t.hasKeep} '
+				+ '${t.constructsFromLiteral} ${t.isAnonStruct} ${t.abstractForwardUnderlying} ${t.forwardedMembers} '
+				+ '${t.aliasTargetNominal} ${t.abstractSelfRebind}'
 			);
 			for (m in t.members)
 				parts.push(

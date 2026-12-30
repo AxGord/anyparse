@@ -3820,6 +3820,14 @@
 			"find": "IndexScope.project.bind(files, plugin)",
 			"replace": "IndexScope.report.bind(files, plugin)",
 			"note": "supertypes are read in the linted files alone, so linting one file misses what the whole lint reports"
+		},
+		{
+			"name": "M-PREFER-HELPER-RECEIVER-BARE",
+			"type": "anyparse.check.common.design.PreferHelper",
+			"method": "siteOf",
+			"find": "args[0] = pair.open + args[0] + pair.close;",
+			"replace": "",
+			"note": "a receiver looser than a postfix `.` is spelled bare in the extension call, so the helper binds to its last operand"
 		}
 	]
 }

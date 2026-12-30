@@ -5629,8 +5629,8 @@
 			"name": "M-BINDING-STRICT-UNREAD-PASS",
 			"type": "anyparse.query.TypeNameBinding",
 			"method": "packageAnswer",
-			"find": "declaresMain(outsideTypes(module, name), name, module) ?? Unreadable(module)",
-			"replace": "declaresMain(outsideTypes(module, name), name, module) ?? Pass",
+			"find": "Unreadable(module)",
+			"replace": "Pass",
 			"note": "in a guarded statement's other build a module nothing reads is taken as absent — the guess the binding exists to refuse"
 		},
 		{
@@ -20078,6 +20078,140 @@
 			"find": "ImportBindings.groupsOf(fi)",
 			"replace": "[{ file: fi.file, imports: fi.imports }]",
 			"note": "a name an ambient source imports per branch counts as one declaration"
+		},
+		{
+			"name": "M-ALIAS-BRANCHES-OFF",
+			"type": "anyparse.query.AncestorTable",
+			"method": "branchMeeting",
+			"force": "null",
+			"note": "an alias written once per `#if` branch leads nowhere, though every branch ends at one declaration"
+		},
+		{
+			"name": "M-ALIAS-BRANCHES-FIRST",
+			"type": "anyparse.query.AncestorTable",
+			"method": "branchMeeting",
+			"find": " || (met != null && !same(met, end))",
+			"replace": "",
+			"note": "an alias whose `#if` branches end at different declarations is followed to the last one"
+		},
+		{
+			"name": "M-ALIAS-BRANCHES-GENERIC",
+			"type": "anyparse.query.AncestorTable",
+			"method": "branchMeeting",
+			"find": " || end.type.typeParamArity > 0",
+			"replace": "",
+			"note": "branches aliasing one generic type meet, though each may write other arguments"
+		},
+		{
+			"name": "M-BINDING-HELD-WHOLE-OFF",
+			"type": "anyparse.query.TypeNameBinding",
+			"method": "packageAnswer",
+			"find": "scope != '' && packages.exists(scope) && RefactorSupport.moduleIsAbsent(_plugin, module)",
+			"replace": "false",
+			"note": "in a project the run holds whole, a package of it counts as holding modules nothing read"
+		},
+		{
+			"name": "M-BINDING-HELD-TOPLEVEL",
+			"type": "anyparse.query.TypeNameBinding",
+			"method": "packageAnswer",
+			"find": "scope != '' && packages.exists(scope)",
+			"replace": "packages.exists(scope)",
+			"note": "the toplevel package counts as read whole, though the std and every library share it"
+		},
+		{
+			"name": "M-BINDING-HELD-ANY-RUN",
+			"type": "anyparse.query.RefactorSupport",
+			"method": "moduleIsAbsent",
+			"find": " && projectIsComplete(plugin)",
+			"replace": "",
+			"note": "a run over part of a project takes a module it did not read as absent"
+		},
+		{
+			"name": "M-REACH-SIGNATURE-BRANCH-ALIAS",
+			"type": "anyparse.query.MemberReach",
+			"method": "signatureOf",
+			"find": " ${t.branches.map(b -> b.aliasTargetRaw)}",
+			"replace": "",
+			"note": "an alias re-pointed in a `#if` branch is refreshed in place, so what other files read through it is kept"
+		},
+		{
+			"name": "M-ALIAS-GUARDED-FOLLOWED",
+			"type": "anyparse.query.SymbolIndexBuilder",
+			"method": "unguardedAlias",
+			"force": "path",
+			"note": "an alias under `#if` is followed to the first branch the index read, whatever the other branches alias"
+		},
+		{
+			"name": "M-ANCESTORS-BRANCHES-UNFILTERED",
+			"type": "anyparse.query.AncestorTable",
+			"method": "new",
+			"find": "_branchesOf = branchesOf;",
+			"replace": "_branchesOf = r -> r.type.branches;",
+			"note": "an alias is followed through the branches no build compiles too, so one naming a type of another target leads nowhere"
+		},
+		{
+			"name": "M-TYPING-BUILDS-UNFILTERED",
+			"type": "anyparse.query.TypingService",
+			"method": "new",
+			"find": "shape.rawDynamicTypeName, builds.of)",
+			"replace": "shape.rawDynamicTypeName, r -> r.type.branches)",
+			"note": "the ancestor table is handed every written branch, so an alias naming a type of another target in one of them leads nowhere"
+		},
+		{
+			"name": "M-BINDING-HELD-SHARED-PACKAGE",
+			"type": "anyparse.query.RefactorSupport",
+			"method": "moduleIsAbsent",
+			"find": " && host.classPathsLack(module)",
+			"replace": "",
+			"note": "a package of the project counts as holding no module but the ones the project declares, though a library may share it"
+		},
+		{
+			"name": "M-RECEIVER-CAST-UNKNOWN-FIT",
+			"type": "anyparse.query.AbstractCasts",
+			"method": "mayConvertFirst",
+			"find": "converts(given, _toMeta, c -> c.to, []) || ",
+			"replace": "",
+			"note": "a receiver a call converts by a member of its own is rewritten to an extension call that does not compile or takes another value"
+		},
+		{
+			"name": "M-PARAMETER-CAST-UNKNOWN-FIT",
+			"type": "anyparse.query.AbstractCasts",
+			"method": "mayConvertFirst",
+			"find": " || converts(end, _fromMeta, c -> c.from, [])",
+			"replace": "",
+			"note": "a receiver the parameter type converts by a member is rewritten to an extension call that does not compile or takes another value"
+		},
+		{
+			"name": "M-RECEIVER-CAST-UNDECLARED",
+			"type": "anyparse.query.AbstractCasts",
+			"method": "mayConvertFirst",
+			"find": "case Undeclared: converts(given, _toMeta, c -> c.to, []);",
+			"replace": "case Undeclared: false;",
+			"note": "a receiver that converts to a structure or to what a type parameter takes is rewritten to an extension call"
+		},
+		{
+			"name": "M-CONVERSION-CLAUSES-OFF",
+			"type": "anyparse.query.AbstractCasts",
+			"method": "converts",
+			"find": "case Named(end, _): converts(end, meta, side, seen);",
+			"replace": "case Named(_, _): false;",
+			"note": "a conversion the compiler reaches through a from or to clause is not seen, and the site is rewritten"
+		},
+		{
+			"name": "M-CONVERSION-OWN-TYPE",
+			"type": "anyparse.query.AbstractCasts",
+			"method": "mayConvertFirst",
+			"find": "whole && AncestorTable.same(end, given)",
+			"replace": "false",
+			"note": "a receiver of the parameter type itself stays a report wherever that type declares a conversion"
+		},
+		{
+			"name": "M-PARAMETER-TYPE-UNRESOLVED",
+			"type": "anyparse.query.AbstractCasts",
+			"method": "mayConvertFirst",
+			"find": "case Unresolved: true;",
+			"replace": "case Unresolved: false;",
+			"note": "a parameter type the index does not hold counts as one that converts nothing"
 		}
 	]
 }

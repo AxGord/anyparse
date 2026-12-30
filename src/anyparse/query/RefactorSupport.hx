@@ -185,6 +185,16 @@ typedef ModulePath = { final path: String; final pkg: String; final base: String
 	}
 
 	/**
+	 * Whether a module `module` the index does not hold exists in no build: `plugin`'s run indexes the whole project
+	 * (`projectIsComplete`) and no class path of a build it declares has the module, a library's included, as far as the run can
+	 * tell (`SymbolIndexHost.classPathsLack`).
+	 */
+	public static function moduleIsAbsent(plugin: GrammarPlugin, module: String): Bool {
+		final host: Null<SymbolIndexHost> = plugin is SymbolIndexHost ? cast plugin : null;
+		return host != null && projectIsComplete(plugin) && host.classPathsLack(module);
+	}
+
+	/**
 	 * Every source of the project when `plugin`'s run indexes the WHOLE of it (`projectIsComplete`), else null —
 	 * `SymbolIndexHost.completeProjectFiles`, for a proof that must READ every place a project name is spelled.
 	 */

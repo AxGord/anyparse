@@ -509,6 +509,48 @@ class ResolutionScopeCliTest extends Test {
 		#end
 	}
 
+	/**
+	 * The build where `useWidget` is off binds `Widget` to the package's own module, which only the build's class path shows: a
+	 * library no resolution key names may declare one there, with the method an extension call would then run.
+	 */
+	@:pin('control')
+	@:killer('M-CLASS-PATH-LIBRARY-UNSEEN')
+	public function testALibraryOnTheBuildsClassPathLeavesASharedPackageInDoubt(): Void {
+		#if (sys || nodejs)
+		if (StdResolver.stdDir() == null) {
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final hxml: String = '-cp src\n-cp lib\n-main foo.bar.Main\n';
+		Assert.stringContains('w.deco()', decoratedWith([], hxml, ['--no-oracle']), 'no class path has another `foo.bar.Widget`');
+		for (name in ['Widget.hx', 'Widget.js.hx']) Assert.stringContains('Ext.deco(w)', decoratedWith([{
+			name: 'lib/foo/bar/$name',
+			source: 'package foo.bar;\n\nclass Widget {\n\tpublic function new() {}\n\n\tpublic function deco():String return "";\n}\n'
+		}], hxml, ['--no-oracle']), name);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A class path a macro adds shows in what a build reads, so only a run that compiles the builds sees the library on it. */
+	public function testALibraryOnAClassPathAMacroAddsIsSeenByARunWithTheOracle(): Void {
+		#if (sys || nodejs)
+		if (StdResolver.stdDir() == null) {
+			Assert.pass('haxe unavailable — skipped');
+			return;
+		}
+		final hxml: String = "-cp src\n--macro haxe.macro.Compiler.addClassPath('lib')\n-main foo.bar.Main\n";
+		final library: Array<{ name: String, source: String }> = [{
+			name: 'lib/foo/bar/Widget.hx',
+			source: 'package foo.bar;\n\nclass Widget {\n\tpublic function new() {}\n\n\tpublic function deco():String return "";\n}\n'
+		}];
+		Assert.stringContains('Ext.deco(w)', decoratedWith(library, hxml, []));
+		Assert.stringContains('w.deco()', decoratedWith(library, hxml, ['--no-oracle']));
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	private static inline function stripTrailingSlash(p: String): String {
 		return p.endsWith('/') ? p.substring(0, p.length - 1) : p;
 	}
@@ -542,6 +584,29 @@ class ResolutionScopeCliTest extends Test {
 		CliFixture.removeDir(proj);
 		CliFixture.removeDir(lib);
 		return exit;
+	}
+
+	/** The source `prefer-static-extension` leaves of a call on a type imported in one build, with `library` on the class path `lib`. */
+	private static function decoratedWith(library: Array<{ name: String, source: String }>, hxml: String, flags: Array<String>): String {
+		final proj: String = CliFixture.writeTree('resclasspath', [
+			{ name: 'src/Ext.hx', source: 'class Ext {\n\tpublic static function deco(w:Dynamic):String return "";\n}\n' },
+			{ name: 'src/foo/Widget.hx', source: 'package foo;\n\nclass Widget {\n\tpublic function new() {}\n}\n' },
+			{
+				name: 'src/foo/bar/Main.hx',
+				source: 'package foo.bar;\n\n#if useWidget\nimport foo.Widget;\n#end\n\nusing Ext;\n\nclass Main {\n'
+				+ '\tstatic function main():Void {\n\t\tfinal w:Widget = new Widget();\n\t\tExt.deco(w);\n\t}\n}\n'
+			},
+			{ name: 'lib/Other.hx', source: 'class Other {}\n' },
+			{ name: 'b.hxml', source: hxml },
+			{
+				name: 'apq.json',
+				source: '{"compilerOracle":"b.hxml","resolutionRoots":["src"],"rules":{"prefer-static-extension":{"types":["Ext"]}}}'
+			}
+		].concat(library));
+		Assert.equals(0, Cli.run(['lint', '--fix', '--rule', 'prefer-static-extension', '$proj/src'].concat(flags)));
+		final after: String = File.getContent('$proj/src/foo/bar/Main.hx');
+		CliFixture.removeDir(proj);
+		return after;
 	}
 
 	/**

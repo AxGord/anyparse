@@ -193,6 +193,27 @@ using Lambda;
 	}
 
 	/**
+	 * `resolution` carrying which modules the class paths of `oracles` lack (`ResolutionScope.classPathsLack`), under
+	 * `noOracle` too, which reads each build's hxml and the compiler's own class path and compiles nothing.
+	 */
+	public static function withClassPaths(
+		compiler: OracleProvider, resolution: Null<ResolutionScope>, oracles: Array<OracleConfig>, noOracle: Bool
+	): Null<ResolutionScope> {
+		return resolution == null ? null : {
+			declared: resolution.declared,
+			sources: resolution.sources,
+			builds: resolution.builds,
+			facts: resolution.facts,
+			factsEdited: resolution.factsEdited,
+			factsSettled: resolution.factsSettled,
+			buildsHeld: resolution.buildsHeld,
+			buildsAhead: resolution.buildsAhead,
+			buildsSettled: resolution.buildsSettled,
+			classPathsLack: compiler.classPathsLack(oracles, !noOracle)
+		};
+	}
+
+	/**
 	 * `resolution` carrying what the configured compiler oracles typed (`TypedFactsProbe`), compiled once per
 	 * run — from `early` when the caller started the compiles ahead, else on first demand — and read on first
 	 * demand, each configuration that contributed nothing named on stderr. Unlike the builds it needs no complete

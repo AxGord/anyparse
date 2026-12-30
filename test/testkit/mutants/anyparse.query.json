@@ -362,6 +362,14 @@
 			"site": "And:1",
 			"hash": "5b12dc52f739ccf597b25d81a51d8453",
 			"reason": "equivalent: tierOf reads the farther groups too, so an uncertain import in front of them varies either way"
+		},
+		{
+			"type": "anyparse.query.RefactorSupport",
+			"member": "moduleIsAbsent",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "f9c33700b28de68499ef86f2cbaa7528",
+			"reason": "equivalent: a plugin that is no SymbolIndexHost has no complete project, so projectIsComplete answers false before the host is asked; the test only types the receiver"
 		}
 	]
 }

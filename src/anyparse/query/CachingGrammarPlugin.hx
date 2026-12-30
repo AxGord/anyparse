@@ -141,6 +141,10 @@ typedef ResolutionScope = {
 	@:optional
 	final buildsHeld: (String) -> Void;
 
+	/** Whether a module is on no class path of the run's declared builds (`SymbolIndexHost.classPathsLack`); absent with no oracle. */
+	@:optional
+	final classPathsLack: (String) -> Bool;
+
 	/**
 	 * What the run's compiler oracles typed, read on first demand and once per run (`TypedFactsProbe`); absent when the
 	 * run configured no oracle or declined it. Unlike `builds` it needs no complete oracle list: code no configuration
@@ -558,6 +562,12 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		final index: FieldWriteIndex = FieldWriteIndex.build(files, this, indexOver(files));
 		_writeIndexMemo[key] = { sources: files.map(entry -> entry.source), index: index };
 		return index;
+	}
+
+	/** `SymbolIndexHost`: whether no class path of the run's builds holds `module` (`ResolutionScope.classPathsLack`). */
+	public function classPathsLack(module: String): Bool {
+		final lack: Null<(String) -> Bool> = _resolutionScope?.classPathsLack;
+		return lack != null && lack(module);
 	}
 
 	/** `SymbolIndexHost`: the pass's memoised `MemberReach`, or null. */

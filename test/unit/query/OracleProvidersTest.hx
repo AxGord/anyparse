@@ -49,6 +49,7 @@ class OracleProvidersTest extends Test {
 		Assert.equals(OracleProviders.NO_ORACLE, oracle.usableOnce({ probes: [], usable: null }, [CONFIG], []).stop);
 		Assert.same([false], oracle.nameProof().sameDeclarations('A.json', '{}', '{}', [{ before: 0, after: 0 }], []));
 		Assert.isNull(oracle.startDisplay(_ -> null, CONFIG.hxml, null, []));
+		Assert.isFalse(oracle.classPathsLack([CONFIG], false)('p.Absent'), 'no class path is known');
 		Assert.equals(0, oracle.invocations());
 	}
 

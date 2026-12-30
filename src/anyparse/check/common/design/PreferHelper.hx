@@ -8,6 +8,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.RiskyFix;
 import anyparse.check.Check.VolatileMessage;
 import anyparse.check.scan.LoopScan;
+import anyparse.check.scan.PostfixReceiver;
 import anyparse.check.scan.PurityScan;
 import anyparse.check.scan.ReceiverShadow;
 import anyparse.check.scan.UsingScan;
@@ -15,6 +16,7 @@ import anyparse.query.ElementSpan;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
 import anyparse.query.Matcher;
+import anyparse.query.ParenGuard.ParenDelimiters;
 import anyparse.query.ParseGate;
 import anyparse.query.Pattern;
 import anyparse.query.ShapeVocab;
@@ -724,11 +726,17 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 			final after: Null<Array<QueryNode>> = siblingsAfter(ctx.root, run[0], run[run.length - 1]);
 			if (after == null || after.exists(s -> mentions(s, localNames, ctx.seams))) return null;
 		}
+		final recv: Null<QueryNode> = template.params.length == 0 ? null : m.bindings[template.params[0]];
+		final spelling: Spelling = spellingOf(template, recv, span, ctx);
+		if (spelling.extension && recv != null) {
+			final pair: ParenDelimiters = new PostfixReceiver(ctx.seams.shape).pairFor(recv);
+			args[0] = pair.open + args[0] + pair.close;
+		}
 		return {
 			span: span,
 			template: template,
 			args: args,
-			spelling: spellingOf(template, template.params.length == 0 ? null : m.bindings[template.params[0]], span, ctx)
+			spelling: spelling
 		};
 	}
 
@@ -888,7 +896,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		final path: String = template.typePath;
 		final member: String = template.member;
 		if (recv == null || typing == null || !template.extensible) return 'the helper cannot be called on its first argument';
-		final shadow: Null<String> = switch ReceiverShadow.judge(recv, member, typing, span.from).verdict {
+		final shadow: Null<String> = switch ReceiverShadow.judge(recv, path, member, typing, span.from).verdict {
 			case Free: null;
 			case Shadowed: 'the receiver\'s type declares a member `$member`, which a static extension never overrides';
 			case DynamicReceiver: 'a `Dynamic` receiver dispatches no extension';
@@ -903,7 +911,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		return scope == UsingScope.Absent && !ext.addUsing ? 'the file has no `using $path` and addUsing is off' : null;
 	}
 
-	/** `recv.member(rest)` for a site whose first argument is the receiver. */
+	/** `recv.member(rest)` for a site whose first argument is the receiver, spelled as one (`siteOf`). */
 	private static function extensionCall(site: Site): String {
 		return '${site.args[0]}.${site.template.member}(${site.args.slice(1).join(', ')})';
 	}

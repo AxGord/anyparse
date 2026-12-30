@@ -4,6 +4,7 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.haxe.expressions.StaticExtensionFacts.ExtensionFactsVerdict;
 import anyparse.check.haxe.facts.FactsTypeOracle;
+import anyparse.check.scan.PostfixReceiver;
 import anyparse.check.scan.ReceiverShadow;
 import anyparse.check.scan.SpanRender;
 import anyparse.check.scan.UsingScan;
@@ -12,6 +13,7 @@ import anyparse.query.CanonicalEdit;
 import anyparse.query.ElementSpan;
 import anyparse.query.LexicalRegions;
 import anyparse.query.ModuleScan;
+import anyparse.query.ParenGuard.ParenDelimiters;
 import anyparse.query.ParseGate;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
@@ -39,6 +41,7 @@ enum abstract Verdict(Int) {
 
 /** The `RefShape` kinds + type provider this check reads, bundled once so the walkers take one argument. */
 typedef Seams = {
+
 	var shape: RefShape;
 	var typed: TypeInfoProvider;
 	var identKind: String;
@@ -50,6 +53,10 @@ typedef Seams = {
 	var nullableWrappers: Array<String>;
 	var dynamicTypeName: Null<String>;
 	var parenKind: Null<String>;
+
+	/** How a receiver is spelled before the `.` the rewrite writes. */
+	var receivers: PostfixReceiver;
+
 };
 
 /** One file's resolved `apq.json` options: the configured modules (full entry + simple name) and the `using`-insert toggle. */
@@ -57,13 +64,19 @@ private typedef Options = { var modules: Array<String>; var simpleNames: Array<S
 
 /** A static-utility call site that cleared every structural + conflict gate, with its receiver verdict and message. */
 typedef Candidate = {
+
 	var call: QueryNode;
 	var callSpan: Span;
 	var recv: QueryNode;
+
+	/** The parentheses the receiver takes as the extension call's receiver, empty for one that stands bare. */
+	var pair: ParenDelimiters;
+
 	var method: String;
 	var module: String;
 	var verdict: Verdict;
 	var message: String;
+
 };
 
 /** A static call of an extension module's method, as `PreferStaticExtension.extensionSite` reads it. */
@@ -142,21 +155,25 @@ private typedef Channels = {
  * element type parameter; a plain field path cross-file through a `SymbolIndex`, with type-argument
  * substitution along the chain; a METHOD CALL on either through the called method's declared return
  * type, recursively along a chain, or through the `staticMethodReturns` table for a tabled stdlib
- * static), plus `literalTypeNames` for a `stringLiteralKinds` receiver. Everything else stays UNRESOLVED: an
- * operator expression, a ternary, a `?.` chain, a bare `this` outside an abstract body (inside one it
- * resolves to the underlying type the header names — the single host where `this` is not the
- * enclosing instance), a `Null<…>` / `Any` declared type — and a NUMERIC literal, which is a
- * deliberately skipped FIXABLE class rather than an unresolvable one: `255.hex(2)` compiles fine under
- * `using StringTools`, but `5.trim()` types as the float `5.` applied to `trim`, so the safe
- * rewrite depends on the literal's exact spelling. Given a resolved nominal `R` and the method
- * `m`:
+ * static), plus `literalTypeNames` for a `stringLiteralKinds` receiver. Where that reads none, the declaration
+ * `OperandBinder` binds the receiver to answers instead (`ReceiverShadow.declarationsOf`): a field an
+ * `@:op(a.b)` resolver answers, a field of a call's result, a static call, a call of an extension, a `new T()` — and a
+ * TERNARY whose two branches are of one declaration. A field or a call result written `Null<…>` is typed by the wrapped
+ * type; a nullable IDENTIFIER is left to the compiler facts, and an alias ending at `Null` is REPORT-ONLY. A type found this
+ * way that the call may convert by an `@:to` or `@:from` member (`AbstractCasts.mayConvertFirst`), or that no static of the
+ * name takes, is REPORT-ONLY too: an extension access converts nothing. Everything else stays UNRESOLVED: an operator
+ * expression, a `?.` chain, a bare `this` outside an abstract body (inside one it resolves to the
+ * underlying type the header names — the single host where `this` is not the enclosing instance), an
+ * `Any` declared type — and a NUMERIC literal, a deliberately skipped FIXABLE class.
+ * Given a resolved receiver type `R` and the method `m`:
  *
  *  - `R` is the grammar's `rawDynamicTypeName` → DROP. A `Dynamic` receiver dispatches nothing
  *    statically: the rewrite compiles and breaks at RUNTIME, which no oracle sees.
  *  - `R` or a supertype declares `m` → DROP (the shadow gate above).
  *  - `R`'s member closure provably lacks `m` → a FIXABLE finding.
- *  - the closure is unresolvable (a supertype outside the index, an unreadable `typedef` alias,
- *    a `@:forward` abstract), or a type of it carries `@:using` — whose extensions the compiler
+ *  - the closure is unresolvable (a supertype outside the index, an unreadable `typedef` alias or one
+ *    whose `#if` branches end at different declarations, a `@:forward` abstract), or a type of it carries
+ *    `@:using` — whose extensions the compiler
  *    binds before the file's — → a REPORT-ONLY finding whose message asks the reader to verify
  *    that no same-name member exists.
  *  - `R` unresolved, or no index at all → a REPORT-ONLY finding with its own message — unless the
@@ -182,12 +199,9 @@ private typedef Channels = {
  * Two edits per site, which is what lets NESTED candidates compose in one pass without
  * overlapping: `[call.from, recv.from)` is deleted (`Ext.deco(`) and `[recv.to, rest.from)`
  * becomes `.m(` — or `[recv.to, call.to)` becomes `.m()` for a single argument. A comment in
- * either deleted region refuses the edit and leaves the site a report-only finding. Every
- * receiver that reaches the fixable set is an identifier, a plain field path, a method call on
- * one of those, or a string literal — all postfix-safe — so the spliced receiver never needs
- * parentheses. That INVARIANT is enforced in `ReceiverShadow`, by a kind whitelist in front of
- * the resolution walk rather than by a test here: the walk is shared with a gate whose
- * conservative direction is the opposite one, so its own answer cannot be the guarantee.
+ * either deleted region refuses the edit and leaves the site a report-only finding. A receiver a
+ * postfix `.` does not bind to as written — a ternary, an operator expression — is spelled inside
+ * parentheses, in the rewrite and in the message alike: `(c ? a : b).m()` (`PostfixReceiver`).
  *
  * `fix` re-derives every gate against the PLUGIN's resolution index
  * (`IndexScope.resolutionIndexOf`) in preference to the report-scoped index it is handed,
@@ -209,13 +223,9 @@ private typedef Channels = {
  * - A FULLY QUALIFIED call site (`haxe.io.Path.withoutExtension(p)`) is invisible: the callee's
  *   root is a `fieldAccessKind` chain, not a bare `identKind`, so it never matches the shape.
  *   Import the module and the site becomes a candidate.
- * - A receiver that is itself a STATIC call (`Ext.deco(Mk.make(), 1)`) stays report-only unless
- *   `Mk.make` is a `staticMethodReturns` entry: otherwise its nominal would have to come from
- *   reading the single unbound identifier `Mk` as a type name, which the resolution walk refuses to
- *   guess, and a type that declares a static and an instance member of one name would answer for
- *   the wrong one. An EXTENSION call is the same miss from the other end: the method is not a member
- *   of the receiver's type, so it names no return type to read — a chain of them never resolves
- *   however many `--fix` passes run.
+ * - A loop's binder over a container another file writes (`for (s in x.nodes.syn)`) is typed only in a
+ *   run that holds the whole project (`SymbolIndex.denotesStdType`): elsewhere a type of the project
+ *   bearing the container's name may be the one iterated.
  * - An ambient `using` is read off the index (`FileInfo.ambientImports`); a chain the index could
  *   not bound keeps the site report-only.
  * - A call inside a `#if … #end` region IS found: the grammar projects a balanced region as a
@@ -226,8 +236,8 @@ private typedef Channels = {
  *   `using` under a region that does not cover the call bytes leaves the site report-only
  *   (`UsingScan.usingScopeAt`). A `#if`-SPLIT type is a subtler one: the index
  *   keeps the first branch's declaration of a name, so the shadow gate reads that branch's
- *   member list only. The alias arm refuses such a decl outright; a split CLASS could still
- *   hide a member the other branch declares.
+ *   member list only: a split CLASS could still hide a member the other branch declares. A split ALIAS is
+ *   followed when its branches end at one declaration, and is report-only otherwise.
  * - The `using` declaration kind is spelled literally (`UsingScan.USING_DECL_KIND`, shared with
  *   `prefer-find`): the grammar exposes no seam for it, so a grammar naming it differently gets
  *   no `using`-awareness.
@@ -407,7 +417,8 @@ private typedef Channels = {
 			literalTypeNames: shape.literalTypeNames ?? [],
 			nullableWrappers: shape.nullableWrapperTypeNames ?? [],
 			dynamicTypeName: shape.rawDynamicTypeName,
-			parenKind: shape.parenKind
+			parenKind: shape.parenKind,
+			receivers: new PostfixReceiver(shape)
 		};
 	}
 
@@ -472,12 +483,13 @@ private typedef Channels = {
 		final restSpan: Null<Span> = children.length > REST_INDEX ? children[REST_INDEX].span : null;
 		if (children.length > REST_INDEX && restSpan == null) return null;
 		final tailTo: Int = restSpan != null ? restSpan.from : callSpan.to;
-		final tailText: String = restSpan != null ? '.${candidate.method}(' : '.${candidate.method}()';
+		final close: String = candidate.pair.close;
+		final tailText: String = restSpan != null ? '$close.${candidate.method}(' : '$close.${candidate.method}()';
 		return LexicalRegions.commentIntersects(callSpan.from, recvSpan.from, regions)
 			|| LexicalRegions.commentIntersects(recvSpan.to, tailTo, regions)
 			? null
 			: [
-				{ span: new Span(callSpan.from, recvSpan.from), text: '' },
+				{ span: new Span(callSpan.from, recvSpan.from), text: candidate.pair.open },
 				{ span: new Span(recvSpan.to, tailTo), text: tailText }
 			];
 	}
@@ -531,7 +543,7 @@ private typedef Channels = {
 		final conflict: UsingConflict = conflicts[key] ?? UsingScan.usingConflict(channels.usings, module, method, plugin, symbols, file);
 		conflicts[key] = conflict;
 		if (channels.elsewhere || conflict == UsingConflict.Conflict) return null;
-		final receiver: ReceiverJudgement = ReceiverShadow.judge(recv, method, typing, callSpan.from);
+		final receiver: ReceiverJudgement = ReceiverShadow.judge(recv, module, method, typing, callSpan.from);
 		final structural: Null<Verdict> = switch receiver.verdict {
 			// a same-name member wins over the extension; a `Dynamic` receiver dispatches none at RUNTIME while the rewrite compiles
 			case Shadowed, DynamicReceiver: null;
@@ -545,11 +557,13 @@ private typedef Channels = {
 		final settled: Verdict = judged;
 		final proven: Bool = channels.proven && conflict == UsingConflict.Clear;
 		final verdict: Verdict = settled == Verdict.Fixable && !proven ? Verdict.UnprovenChannels : settled;
-		final suggestion: Null<String> = suggestionOf(call, recv, method, source);
+		final pair: ParenDelimiters = s.receivers.pairFor(recv);
+		final suggestion: Null<String> = suggestionOf(call, recv, pair, method, source);
 		return suggestion == null ? null : {
 			call: call,
 			callSpan: callSpan,
 			recv: recv,
+			pair: pair,
 			method: method,
 			module: module,
 			verdict: verdict,
@@ -679,10 +693,12 @@ private typedef Channels = {
 	 * `call` is passed down to `excerpt` as the token map: rendering has to know where a literal's
 	 * content begins, because that content is the one whitespace the message may not touch.
 	 */
-	private static function suggestionOf(call: QueryNode, recv: QueryNode, method: String, source: String): Null<String> {
+	private static function suggestionOf(
+		call: QueryNode, recv: QueryNode, pair: ParenDelimiters, method: String, source: String
+	): Null<String> {
 		final recvSpan: Null<Span> = recv.span;
 		if (recvSpan == null) return null;
-		final receiver: String = excerpt(source, recvSpan.from, recvSpan.to, call);
+		final receiver: String = pair.open + excerpt(source, recvSpan.from, recvSpan.to, call) + pair.close;
 		if (call.children.length <= REST_INDEX) return '$receiver.$method()';
 		final firstRest: Null<Span> = call.children[REST_INDEX].span;
 		final lastRest: Null<Span> = call.children[call.children.length - 1].span;

@@ -230,7 +230,7 @@ typedef TypingHost<T, C> = {
 	) {
 		this.builds = builds;
 		_refs = refs;
-		ancestors = new AncestorTable(refs, cache, typeSyntax, shape.rawDynamicTypeName);
+		ancestors = new AncestorTable(refs, cache, typeSyntax, shape.rawDynamicTypeName, builds.of);
 		casts = new AbstractCasts(refs, ancestors, cache, typeSyntax, shape, builds);
 		unification = new Unification(ancestors, cache, refs, casts, shape);
 		operators = new OperatorOverloads(casts, unification, shape);

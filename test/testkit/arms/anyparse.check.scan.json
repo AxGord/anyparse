@@ -665,9 +665,9 @@
 		},
 		{
 			"name": "M-BINDER-RESOLVE-USING-SHADOW",
-			"type": "anyparse.check.scan.OperandBinder",
-			"method": "resolveTier",
-			"find": "_index.typing.extensions.maySupply(fi, name)",
+			"type": "anyparse.check.scan.FieldResolver",
+			"method": "of",
+			"find": "index.typing.extensions.maySupply(fi, name)",
 			"replace": "false",
 			"note": "the @:op(a.b) resolver is taken although a using in scope declares a static of the field's name, which 4.3.7 binds first"
 		},
@@ -1837,9 +1837,9 @@
 		{
 			"name": "M-PSE-CLOSURE-USING",
 			"type": "anyparse.check.scan.ReceiverShadow",
-			"method": "verdictFor",
-			"find": "\n\t\t\t&& members.closureFreeOfExtensionTypes(receiverType, typing.file, at)",
-			"replace": "",
+			"method": "declarationVerdict",
+			"find": "members.declarationFreeOfExtensionTypes(end)",
+			"replace": "members.declarationLacksMember(end, method)",
 			"note": "the structural path ignores @:using on the receiver's type closure"
 		},
 		{
@@ -1854,8 +1854,8 @@
 			"name": "M-RECEIVER-SHADOW-LACKS",
 			"type": "anyparse.check.scan.ReceiverShadow",
 			"method": "verdictFor",
-			"find": "members.typeProvablyLacksMember(receiverType, method, typing.file, at)\n\t\t\t&& members.closureFreeOfExtensionTypes(receiverType, typing.file, at)",
-			"replace": "true",
+			"find": "if (start == null) return ReceiverVerdict.UnresolvedClosure;",
+			"replace": "if (start == null) return ReceiverVerdict.Free;",
 			"note": "an unproven receiver type counts as one that lacks the member, so an extension call may bind a member of that type"
 		},
 		{
@@ -2102,7 +2102,7 @@
 			"name": "M-LOOP-ANY-CONTAINER",
 			"type": "anyparse.check.scan.OperandLoops",
 			"method": "binderTier",
-			"find": "if (!binder._index.denotesStdType(path, binder._file)) return null;",
+			"find": "if (!binder._index.denotesStdType(path, container.host?.file.file ?? binder._file)) return null;",
 			"replace": "",
 			"note": "a project type bearing a std container name iterates as the std one does"
 		},
@@ -2791,6 +2791,106 @@
 			"find": "_functionKinds = ShapeVocab.functionLikeKinds(_shape).concat(ShapeVocab.methodDeclKinds(_shape));",
 			"replace": "_functionKinds = [];",
 			"note": "a function written with no result type is never typed by what it returns"
+		},
+		{
+			"name": "M-PARENS-RECEIVER-SHORT-CIRCUIT-DROPPED",
+			"type": "anyparse.check.scan.PostfixReceiver",
+			"method": "standsBare",
+			"find": " && !shortCircuits(node)",
+			"replace": "",
+			"note": "a null-safe or force access on the receiver spine no longer keeps the pair, so `(a?.b.c).d` unwraps to `a?.b.c.d` and null short-circuits the whole chain"
+		},
+		{
+			"name": "M-FIELD-RESOLVER-COUNTS-SETTER",
+			"type": "anyparse.check.scan.FieldResolver",
+			"method": "of",
+			"find": " && m.paramTypeSources.length == 1",
+			"replace": "",
+			"note": "the @:op(a.b) member answering a write counts as a second read resolver, so an abstract declaring both types no read"
+		},
+		{
+			"name": "M-LOOP-MEMBER-ITERABLE-OFF",
+			"type": "anyparse.check.scan.OperandLoops",
+			"method": "memberTypeOf",
+			"force": "null",
+			"note": "a loop over a member read or a call types no binder"
+		},
+		{
+			"name": "M-RECEIVER-DECLARATIONS-OFF",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "declarationsOf",
+			"force": "[]",
+			"note": "a receiver whose nominal type is not read stays unresolved: a resolver read, a field of a call's result, a ternary"
+		},
+		{
+			"name": "M-RECEIVER-DECLARATION-IDENT",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "declarationsOf",
+			"find": "if (value.kind == shape.identKind) return [];",
+			"replace": "",
+			"note": "an identifier the nominal walk leaves open, a `Null<T>` one, is typed by its declaration, past what the compiler facts refuse"
+		},
+		{
+			"name": "M-RECEIVER-TERNARY-FIRST-BRANCH",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "declarationsOf",
+			"find": " && TypeNameBinding.sameDecls(then, other)",
+			"replace": "",
+			"note": "a ternary has the type of its first branch, whatever the second is of"
+		},
+		{
+			"name": "M-RECEIVER-TERNARY-GENERIC",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "declarationsOf",
+			"find": " && then[0].type.typeParamArity == 0",
+			"replace": "",
+			"note": "two branches of one generic type count as one type, though their arguments may differ"
+		},
+		{
+			"name": "M-RECEIVER-ALIAS-DYNAMIC",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "declarationVerdict",
+			"find": "end.type.name == shape.rawDynamicTypeName",
+			"replace": "false",
+			"note": "an alias of the dynamic type is read as a type of its own, whose extension call dispatches nothing at run time"
+		},
+		{
+			"name": "M-RECEIVER-ALIAS-NULLABLE",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "declarationVerdict",
+			"find": "(shape.nullableWrapperTypeNames ?? []).contains(end.type.name)",
+			"replace": "false",
+			"note": "an alias of a nullable wrapper is read as a type of its own, so a member of the wrapped type is not seen"
+		},
+		{
+			"name": "M-RECEIVER-DECLS-FIRST",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "agreed",
+			"force": "verdicts[0]",
+			"note": "a receiver of one of several declarations gets the first one's verdict"
+		},
+		{
+			"name": "M-POSTFIX-RECEIVER-NO-PAIR",
+			"type": "anyparse.check.scan.PostfixReceiver",
+			"method": "pairFor",
+			"force": "{ open: '', close: '' }",
+			"note": "a receiver looser than a postfix `.` is spelled bare, so the member binds to its last operand"
+		},
+		{
+			"name": "M-POSTFIX-RECEIVER-CAST-WRAPPED",
+			"type": "anyparse.check.scan.PostfixReceiver",
+			"method": "new",
+			"find": ".concat(shape.typedCastKinds ?? [])",
+			"replace": "",
+			"note": "an expression carrying its own pair, `(e : T)`, is wrapped in a second one"
+		},
+		{
+			"name": "M-RECEIVER-CAST-ONLY",
+			"type": "anyparse.check.scan.ReceiverShadow",
+			"method": "passedOverOrConverted",
+			"find": "index.typing.extensions.offers(module, decl, method) == ArgumentFit.Misfits",
+			"replace": "false",
+			"note": "a receiver every static of the name passes over is rewritten to an extension call that does not compile"
 		}
 	]
 }

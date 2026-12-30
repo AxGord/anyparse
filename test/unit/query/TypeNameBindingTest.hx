@@ -1,8 +1,10 @@
 package unit.query;
 
+import anyparse.check.SourceEntry;
 import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.ImportBindings;
 import anyparse.query.IndexScope;
+import anyparse.query.RefactorSupport;
 import anyparse.query.StdResolver;
 import anyparse.query.StdTypes;
 import anyparse.query.SymbolIndex;
@@ -435,6 +437,35 @@ import unit.CheckFixture;
 		Assert.equals('Mod@p.Mod', at('p.Mod'), 'a main type at its module\'s path');
 		Assert.equals('Sub@p.Mod.Sub', at('p.Mod.Sub'), 'a sub-type at its module\'s path and its own name');
 		Assert.equals('', at('p.Sub'), 'a sub-type is at no package path (4.3.7: `Type not found : p.Sub`)');
+	}
+
+	/**
+	 * A guarded import of what the enclosing package binds anyway: the build without it reads `p.q` first, and a run holding
+	 * the whole project has read every module of `p.q`. The toplevel, which the std and every library share, is never read whole.
+	 */
+	@:pin('control')
+	@:killer('M-BINDING-HELD-WHOLE-OFF')
+	@:killer('M-BINDING-HELD-ANY-RUN')
+	@:killer('M-BINDING-HELD-TOPLEVEL')
+	@:killer('M-BINDING-HELD-SHARED-PACKAGE')
+	public function testAPackageOfAProjectHeldWholeHoldsNoUnreadModule(): Void {
+		final project: Array<SourceEntry> = [
+			{ file: 'p/T.hx', source: 'package p;\n\nclass T {}\n' },
+			{ file: 'p/q/Main.hx', source: 'package p.q;\n\n#if useP\nimport p.T;\n#end\n\nclass Main {}\n' },
+			{ file: 'Main.hx', source: '#if useP\nimport p.T;\n#end\n\nclass Main {}\n' }
+		];
+		final whole: SymbolIndex = IndexScope.report(project, QueryTestHelpers.projectPlugin(project, null, true, true, null, _ -> true));
+		Assert.equals('p/T.hx#T', tierText(whole, 'T', 'p/q/Main.hx'), 'both builds bind `p.T`');
+		Assert.equals('Unknown', tierText(whole, 'T', 'Main.hx'), 'a toplevel `T` nothing here reads is not absent');
+		final shared: SymbolIndex = IndexScope.report(
+			project, QueryTestHelpers.projectPlugin(project, null, true, true, null, module -> module != 'p.q.T')
+		);
+		Assert.equals('Unknown', tierText(shared, 'T', 'p/q/Main.hx'), 'a library declares `p.q.T`');
+		Assert.isFalse(RefactorSupport.moduleIsAbsent(new HaxeQueryPlugin(), 'p.q.T'), 'a plugin of no run knows no build');
+		final unasked: SymbolIndex = IndexScope.report(project, QueryTestHelpers.projectPlugin(project));
+		Assert.equals('Unknown', tierText(unasked, 'T', 'p/q/Main.hx'), 'no build says where a library may sit');
+		final part: SymbolIndex = IndexScope.report(project, QueryTestHelpers.projectPlugin(project, null, false, true, null, _ -> true));
+		Assert.equals('Unknown', tierText(part, 'T', 'p/q/Main.hx'), 'a run over part of the project may miss `p.q.T`');
 	}
 
 	/** The index over `files` (path => source), each path its module's. */

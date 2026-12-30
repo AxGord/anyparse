@@ -716,11 +716,9 @@ typedef MemberReading = {
 		// an unreadable alias and a `@:forward` abstract (every underlying member is exposed under a
 		// name the index cannot enumerate here) are not provable at all.
 		if (t.kind == SymbolIndex.TYPEDEF_DECL_KIND && !t.isAnonStruct) {
-			// The RAW path, not the simple name: `typedef List<T> = haxe.ds.List<T>` written in
+			// Resolved by its RAW path, not the simple name: `typedef List<T> = haxe.ds.List<T>` written in
 			// the root package with no import resolves its own simple name back to ITSELF, so the
 			// hop lands on the alias, hits the cycle test below and proves nothing.
-			final target: Null<String> = t.aliasTargetRaw;
-			if (target == null) return false;
 			final next: Null<ResolvedType> = _ancestors.aliasTarget(cur);
 			// An alias CYCLE proves nothing — unlike a supertype cycle, whose closure is still
 			// fully enumerated, a chain that re-enters itself never reaches a member host at all.
@@ -744,8 +742,7 @@ typedef MemberReading = {
 		final t: TypeDeclInfo = cur.type;
 		if (t.bringsExtensions || t.abstractForwardUnderlying != null) return false;
 		if (t.kind == SymbolIndex.TYPEDEF_DECL_KIND && !t.isAnonStruct) {
-			final target: Null<String> = t.aliasTargetRaw;
-			final next: Null<ResolvedType> = target == null ? null : _ancestors.aliasTarget(cur);
+			final next: Null<ResolvedType> = _ancestors.aliasTarget(cur);
 			return next != null && !seen.contains(_refs.seenKey(next)) && freeOfExtensionTypes(next, seen);
 		}
 		for (link in _ancestors.links(cur)) {
@@ -789,8 +786,6 @@ typedef MemberReading = {
 		final own: Null<MemberInfo> = t.members.find(m -> m.name == member);
 		if (own != null) return { member: own, host: cur };
 		if (t.kind == SymbolIndex.TYPEDEF_DECL_KIND && !t.isAnonStruct) {
-			final target: Null<String> = t.aliasTargetRaw;
-			if (target == null) return null;
 			final next: Null<ResolvedType> = _ancestors.aliasTarget(cur);
 			return next == null || seen.contains(_refs.seenKey(next)) ? null : declaredMemberClosure(next, member, seen);
 		}
@@ -863,8 +858,7 @@ typedef MemberReading = {
 		}
 		if (t.abstractForwardUnderlying != null) return SupertypeProof.Unreachable;
 		if (t.kind != SymbolIndex.TYPEDEF_DECL_KIND) return ancestorsProof(cur, field, seen, built);
-		final target: Null<String> = t.isAnonStruct ? null : t.aliasTargetRaw;
-		final next: Null<ResolvedType> = target == null ? null : _ancestors.aliasTarget(cur);
+		final next: Null<ResolvedType> = _ancestors.aliasTarget(cur);
 		return next == null ? SupertypeProof.Unreachable : hostProof(next, field, seen, built);
 	}
 

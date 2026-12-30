@@ -40,7 +40,7 @@ import anyparse.query.SymbolIndex;
 	 */
 	public static function projectPlugin(
 		project: Array<{ file: String, source: String }>, ?library: Array<{ file: String, source: String }>, allRootsMatched: Bool = true,
-		classpathComplete: Bool = true, ?defines: Array<ReachConfiguration>
+		classpathComplete: Bool = true, ?defines: Array<ReachConfiguration>, ?classPathsLack: (String) -> Bool
 	): CachingGrammarPlugin {
 		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
 		final libraryFiles: Array<{ file: String, source: String }> = library ?? [];
@@ -79,11 +79,12 @@ import anyparse.query.SymbolIndex;
 			rootsMatched: true,
 			rootsAllMatched: allRootsMatched
 		};
-		plugin.setResolutionScope(
-			classpathComplete || defines != null
-				? { declared: true, sources: sources, builds: builds }
-				: { declared: true, sources: sources }
-		);
+		plugin.setResolutionScope(classpathComplete || defines != null ? {
+			declared: true,
+			sources: sources,
+			builds: builds,
+			classPathsLack: classPathsLack
+		} : { declared: true, sources: sources, classPathsLack: classPathsLack });
 		return plugin;
 	}
 

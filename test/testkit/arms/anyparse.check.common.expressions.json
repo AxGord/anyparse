@@ -699,7 +699,7 @@
 			"name": "M-PARENS-RECEIVER-ROOT-KEPT",
 			"type": "anyparse.check.common.expressions.RedundantParens",
 			"method": "dropsParens",
-			"find": "atom || (!opaque && receiverDrops(bare, slots));",
+			"find": "!opaque && slots.receivers.standsBare(bare);",
 			"replace": "false;",
 			"note": "a member-access receiver never drops its pair, so `([1, 2]).length`, `(a).length` and `(f()).x` go unreported"
 		},
@@ -707,7 +707,7 @@
 			"name": "M-PARENS-RECEIVER-LOOSE-DROPPED",
 			"type": "anyparse.check.common.expressions.RedundantParens",
 			"method": "dropsParens",
-			"find": "atom || (!opaque && receiverDrops(bare, slots));",
+			"find": "!opaque && slots.receivers.standsBare(bare);",
 			"replace": "true;",
 			"note": "every receiver drops its pair, so `(a ?? b).y` and `(cast x).y` re-parse onto a different operand"
 		},
@@ -715,17 +715,9 @@
 			"name": "M-PARENS-RECEIVER-QUOTED-DROPPED",
 			"type": "anyparse.check.common.expressions.RedundantParens",
 			"method": "dropsParens",
-			"find": "(!opaque && receiverDrops(bare, slots))",
-			"replace": "receiverDrops(bare, slots)",
+			"find": "!opaque && slots.receivers.standsBare(bare)",
+			"replace": "slots.receivers.standsBare(bare)",
 			"note": "the receiver arm ignores a macro quotation, so a pair that reifies as a node there is reported and dropped"
-		},
-		{
-			"name": "M-PARENS-RECEIVER-SHORT-CIRCUIT-DROPPED",
-			"type": "anyparse.check.common.expressions.RedundantParens",
-			"method": "receiverDrops",
-			"find": "slots.receiverContent.contains(bare.kind) && !shortCircuits(bare, slots)",
-			"replace": "slots.receiverContent.contains(bare.kind)",
-			"note": "a null-safe or force access on the receiver spine no longer keeps the pair, so `(a?.b.c).d` unwraps to `a?.b.c.d` and null short-circuits the whole chain"
 		},
 		{
 			"name": "M-CPT-WRAP-UNBUILT",

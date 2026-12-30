@@ -192,6 +192,19 @@ typedef CompiledArm = {
 		return paths == null ? 0 : paths.length;
 	}
 
+	/** `CompiledSet`: whether the compile read no file of `module` and none outside `dirs`. */
+	public function readsNo(module: String, dirs: Array<String>): Bool {
+		#if (sys || nodejs)
+		final paths: Null<Array<String>> = _compiled;
+		final cwd: String = Sys.getCwd();
+		final prefixes: Array<String> = dirs.map(dir -> directoryPrefix(FileIdentity.canonical(cwd, dir)));
+		final file: String = '/${module.replace('.', '/')}.';
+		return paths != null && paths.foreach(path -> !path.contains(file) && prefixes.exists(prefix -> path.startsWith(prefix)));
+		#else
+		return false;
+		#end
+	}
+
 	/**
 	 * Does the oracle's compile READ `file`? False for a file outside the compiled set AND
 	 * for every file when the set is unknown — the caller must not be able to turn a

@@ -7,6 +7,7 @@ import anyparse.check.LintConfig.OracleDeclared;
 import anyparse.check.config.OracleDeclarationReader;
 import anyparse.check.haxe.facts.FactsTypeOracle;
 import anyparse.check.haxe.facts.TypedFactsRun;
+import anyparse.check.haxe.oracle.BuildModules;
 import anyparse.check.haxe.oracle.CompilerDisplayOracle;
 import anyparse.check.haxe.oracle.CompilerNameProof;
 import anyparse.check.haxe.oracle.CompilerOracle;
@@ -862,6 +863,10 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 
 	public function classRoots(hxml: String, cwd: Null<String>): Null<Array<String>> {
 		return OracleCache.classRoots(hxml, cwd);
+	}
+
+	public function classPathsLack(oracles: Array<OracleConfig>, compiles: Bool): (module: String) -> Bool {
+		return new BuildModules(oracles, compiles).lack;
 	}
 
 	public function prepareBuilds(oracles: Array<OracleConfig>): PreparedOracles {

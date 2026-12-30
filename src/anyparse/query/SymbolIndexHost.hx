@@ -111,6 +111,14 @@ import anyparse.query.UnreadSources.UnreadMention;
 	 */
 	function unreadNaming(names: Array<String>): Null<UnreadMention>;
 
+	/**
+	 * Whether the module `module` (its dotted path) is on no class path of any build the run's compiler oracles declare, the
+	 * libraries the project names in no resolution key included; false when the run declares no build or a build's class
+	 * paths cannot be told. A class path a macro adds shows only in what a build read, so a run that declined the oracle
+	 * does not see it (`OracleProvider.classPathsLack`).
+	 */
+	function classPathsLack(module: String): Bool;
+
 	/** The `MemberReach` memoised for the current pass, or null — dropped whenever the pass's index is. */
 	function memberReach(): Null<MemberReach>;
 

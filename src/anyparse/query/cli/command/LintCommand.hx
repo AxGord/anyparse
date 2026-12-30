@@ -336,13 +336,17 @@ typedef LineWindow = { final from: Int; final to: Int; };
 			paths, resolveConfig, c -> c.reflectiveMethodHolders(), LintOracleRun.REFLECTIVE_METHOD_HOLDERS,
 			'a computed member name may obtain any method'
 		);
-		final resolution: Null<ResolutionScope> = LintOracleRun.withCompilerFacts(
+		final resolution: Null<ResolutionScope> = LintOracleRun.withClassPaths(
 			compiler,
-			LintOracleRun.withReachConfigurations(
-				compiler, unconfigured, oracles, o.noOracle, LintOracleRun.reachComplete(compiler, paths, resolveConfig, ledger), ahead,
-				reflective, holders, paths.exists(path -> resolveConfig(path).reachConfigurationsComplete()), !o.noStoredBuilds
+			LintOracleRun.withCompilerFacts(
+				compiler,
+				LintOracleRun.withReachConfigurations(
+					compiler, unconfigured, oracles, o.noOracle, LintOracleRun.reachComplete(compiler, paths, resolveConfig, ledger), ahead,
+					reflective, holders, paths.exists(path -> resolveConfig(path).reachConfigurationsComplete()), !o.noStoredBuilds
+				),
+				oracles, early, reflective, holders, ahead, o
 			),
-			oracles, early, reflective, holders, ahead, o
+			oracles, o.noOracle
 		);
 
 		if (o.fix) return LintOracleRun.endingCompiles(compiler, early, ahead, oracles, () -> {

@@ -504,24 +504,12 @@ typedef CalleeParams = {
 	}
 
 	/**
-	 * `recv.name` read on a receiver of the one declaration `owner`, whose closure provably declares no `name`: an
-	 * abstract's `@:op(a.b)` member, which 4.3.7 calls for a field the abstract does not declare — unless a static extension
-	 * of that name is in scope, which it binds FIRST (`r.foo` under `using Ext` is the extension even beside a resolver), so
-	 * every `using` this file sees, its own and the ambient chain's, must provably declare no static `name`. `Unknown` for
-	 * every other owner: not an abstract, built by a macro, under a `#if`, declaring several resolvers, or bringing
-	 * extensions of its own or forwarding its underlying type (`MemberLookup.declarationFreeOfExtensionTypes`).
+	 * `recv.name` read on a receiver of the one declaration `owner`, whose closure provably declares no `name`: the written
+	 * return of the resolver the read calls (`FieldResolver`), bound where it is declared.
 	 */
 	private function resolveTier(owner: ResolvedType, name: String): Tier {
-		final t: TypeDeclInfo = owner.type;
-		final fieldKind: Null<String> = _shape.fieldAccessKind;
-		final fi: Null<FileInfo> = _index.fileInfo(_file);
-		final resolvers: Array<MemberInfo> = fieldKind == null ? [] : t.members.filter(m -> m.operatorOverloads.contains(fieldKind));
-		return fi == null || resolvers.length != 1
-			|| !(_shape.underlyingThisTypeKinds ?? []).contains(t.kind)
-			|| t.hasBuild || t.hasAutoBuild || t.guarded
-			|| !_index.typing.members.declarationFreeOfExtensionTypes(owner)
-			|| _index.typing.extensions.maySupply(fi, name)
-			? Unknown : boundMembers(resolvers, owner, true);
+		final resolver: Null<MemberInfo> = FieldResolver.of(owner, name, _file, _shape, _index);
+		return resolver == null ? Unknown : boundMembers([resolver], owner, true);
 	}
 
 	/** What the type `written` binds to where it is written (`Located`): a type parameter the call binds read as what binds it. */

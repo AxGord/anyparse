@@ -19,7 +19,7 @@ using anyparse.util.Arrays;
 typedef GuardedEdit = { span: Span, text: String, holes: Array<Span> };
 
 /** How to spell a grouping pair, as `RefShape.parenDelimiters` declares it. */
-private typedef ParenDelimiters = { open: String, close: String };
+typedef ParenDelimiters = { open: String, close: String };
 
 /** Everything the per-wrap probes need, assembled once. */
 private typedef Probe = {

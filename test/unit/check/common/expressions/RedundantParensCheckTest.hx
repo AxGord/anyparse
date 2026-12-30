@@ -541,8 +541,9 @@ class RedundantParensCheckTest extends Test {
 	/** The receiver of a member access is a slot of its own: a pair around content nothing outranks drops. */
 	@:pin('control')
 	@:killer('M-PARENS-RECEIVER-ROOT-KEPT')
+	@:killer('M-POSTFIX-RECEIVER-CAST-WRAPPED')
 	public function testPrimaryReceiverIsUnwrapped(): Void {
-		for (receiver in ['[1, 2]', 'a', 'f()', 'a.b', 'a[0]', 'new T()', "'s'"]) {
+		for (receiver in ['[1, 2]', 'a', 'f()', 'a.b', 'a[0]', 'new T()', "'s'", '(x : T)', 'cast(x, T)']) {
 			Assert.equals(1, violations(inFn('return ($receiver).length > 0;')).length, receiver);
 			Assert.equals(inFn('return $receiver.length > 0;'), fixed(inFn('return ($receiver).length > 0;')), receiver);
 		}

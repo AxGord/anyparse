@@ -266,6 +266,7 @@ class PreferStaticExtensionFactsTest extends Test {
 	 */
 	@:pin('control')
 	@:killer('M-PSE-FACTS-OVERLOAD')
+	@:killer('M-RECEIVER-DECLARATION-IDENT')
 	public function testAnOverloadIsNotRewritten(): Void {
 		final source: String = 'class Base {\n\tpublic function new() {}\n}\n@:native("Ext") extern class Ext {\n'
 			+ '\toverload static function o(x:Base):String;\n\n\toverload static function o(x:Int):String;\n}\nclass Main {\n'

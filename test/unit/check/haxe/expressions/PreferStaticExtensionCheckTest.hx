@@ -735,16 +735,12 @@ class PreferStaticExtensionCheckTest extends Test {
 		Assert.isTrue(out.indexOf('w.deco(1);') != -1, out);
 	}
 
-	public function testTernaryReceiverReportedOnly(): Void {
-		// Both branches resolve to `Widget`, so the null nominal comes from the TERNARY node itself
-		// — and a ternary is exactly the shape whose spliced text would need parentheses, which the
-		// rewrite never adds. What refuses it TODAY is the resolution walk, not the kind whitelist
-		// in `receiverNominal`: that one is a standing guard for a future widening of the shared
-		// walk, and no fixture can discriminate it while the walk itself answers only postfix-safe
-		// forms.
+	/** Both branches resolve to `Widget`; the fix writes the pair a ternary needs before a `.` (`StaticExtensionReceiverTest`). */
+	@:pin('guard')
+	public function testTernaryReceiverRewrittenInParentheses(): Void {
 		final source: String =
 			'using Ext;\n\nclass C {\n\tfunction f(b:Bool, w:Widget, v:Widget):Void {\n\t\tExt.deco(b ? w : v, 1);\n\t}\n}\n';
-		assertUnresolvedReceiver(fileSet(source));
+		Assert.stringContains('\t\t(b ? w : v).deco(1);\n', fixResultOf(fileSet(source)));
 	}
 
 	public function testAddUsingFalseWithUsingPresentStillFixes(): Void {

@@ -344,7 +344,8 @@ typedef MemberSeams = {
 			final typeDecl: Null<TypeDeclMatch> = typeDeclAt(node);
 			if (typeDecl != null) {
 				final supersRaw: Array<String> = collectSupertypesRaw(node);
-				final aliasPath: Null<String> = aliasTargetPathOf(source, typeDecl, node, gn.guarded, typeSyntax);
+				final branchAlias: Null<String> = aliasTargetPathOf(source, typeDecl, node, typeSyntax);
+				final aliasPath: Null<String> = unguardedAlias(branchAlias, gn.guarded);
 				final isAbstract: Bool = abstractKinds.contains(typeDecl.kind);
 				final paramNames: Array<String> = declTypeParams(maps.typeParamNames, typeDecl);
 				final info: TypeDeclInfo = {
@@ -385,7 +386,8 @@ typedef MemberSeams = {
 					branches: [{
 						kind: typeDecl.kind,
 						span: typeDecl.fullSpan,
-						clauses: isAbstract ? castClausesOf(typeDecl, node, source, pendingMeta, shape) : null
+						clauses: isAbstract ? castClausesOf(typeDecl, node, source, pendingMeta, shape) : null,
+						aliasTargetRaw: branchAlias
 					}],
 					guarded: gn.guarded,
 					forwardedMembers: pendingForwarded
@@ -1029,21 +1031,18 @@ typedef MemberSeams = {
 	 * The target is the declaration's `QueryNode.type` slot, read by the grammar
 	 * (`GrammarPlugin.typeSyntax`) and accepted only as a named type (`Widget`, `pkg.Deep.Thing`,
 	 * `Array<Int>`). Null must be read by every consumer as "the alias is not resolvable", never
-	 * as "it aliases nothing". Five shapes yield it:
+	 * as "it aliases nothing". Four shapes yield it:
 	 *
 	 *  - an anon-struct typedef — its fields ARE its members and the index already models them;
 	 *  - a FUNCTION type (`Holder<Int> -> String`), or a named type holding one — refused whole;
 	 *  - an intersection (`typedef A = B & C;`), which aliases neither half;
-	 *  - anything else that is not a named type;
-	 *  - a `#if`-GUARDED declaration. Every branch projects under one `Conditional` and the
-	 *    index keeps the FIRST decl of a name, so a followed alias would silently commit to
-	 *    whichever branch happened to be indexed and be wrong for the other compilation.
+	 *  - anything else that is not a named type.
 	 */
 	private static function aliasTargetPathOf(
-		source: String, decl: TypeDeclMatch, node: QueryNode, guarded: Bool, typeSyntax: TypeSyntaxReader
+		source: String, decl: TypeDeclMatch, node: QueryNode, typeSyntax: TypeSyntaxReader
 	): Null<String> {
 		final aliased: Null<Span> = node.type?.span;
-		if (guarded || decl.kind != TYPEDEF_DECL_KIND || aliased == null) return null;
+		if (decl.kind != TYPEDEF_DECL_KIND || aliased == null) return null;
 		// An intersection (`typedef A = B & C;`) follows the slot's type; it aliases neither half.
 		final rest: String = source.substring(aliased.to, decl.fullSpan.to).trim();
 		if (rest != '' && rest != ';') return null;
@@ -1228,6 +1227,14 @@ typedef MemberSeams = {
 			if (path != null) out.push(path);
 		}
 		return out;
+	}
+
+	/**
+	 * The one target a declaration re-points at: `path`, or null for one under `#if`, whose other branches may re-point
+	 * elsewhere — each keeps its own (`DeclBranch.aliasTargetRaw`), which `AncestorTable.aliasTarget` compares.
+	 */
+	private static function unguardedAlias(path: Null<String>, guarded: Bool): Null<String> {
+		return guarded ? null : path;
 	}
 
 }

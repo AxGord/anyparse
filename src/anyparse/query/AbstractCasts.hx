@@ -55,6 +55,20 @@ typedef CastGraph = {
 
 }
 
+/** What a written type names (`AbstractCasts.namedBy`). */
+private enum WrittenName {
+
+	/** The declaration, aliases followed; `whole` when it has no type parameter or is applied to type parameters alone. */
+	Named(end: ResolvedType, whole: Bool);
+
+	/** A name that resolves to nothing, an alias that ends nowhere, or a type the reader does not read. */
+	Unresolved;
+
+	/** A type parameter, a core or dynamic type with no declaration in the index, a structure or a function type. */
+	Undeclared;
+
+}
+
 /**
  * The cast graph of the abstracts the index holds (`docs/typing-service.md`, step T4): for each abstract declaration, the
  * types its header's `from` and `to` clauses write, one record per `#if` branch declaring it, and the `@:from` / `@:to`
@@ -130,6 +144,25 @@ typedef CastGraph = {
 		_dynamic = shape.rawDynamicTypeName;
 		_nullable = shape.optionalValueTypeName;
 		_fieldKinds = shape.fieldDeclKinds ?? [];
+	}
+
+	/**
+	 * Whether a call of `m`, a function of `host`, may convert a first argument of the declaration `given` by a member: an
+	 * `@:to` one of `given` or an `@:from` one of the parameter's type, or one of a type their clauses lead to. The compiler tries
+	 * these before the types unify plainly, so an argument that fits may still be converted; an extension access never converts
+	 * its receiver. No member takes part where the parameter is of the type `given` itself; a parameter whose type is not
+	 * written or resolves to nothing may convert.
+	 */
+	public function mayConvertFirst(given: ResolvedType, m: MemberInfo, host: ResolvedType): Bool {
+		final written: Null<String> = m.firstParamTypeSource;
+		if (written == null) return true;
+		return switch namedBy(written, host.file, m.declFrom, m.typeParamNames.concat(host.type.typeParamNames)) {
+			case Unresolved: true;
+			case Named(end, whole) if (whole && AncestorTable.same(end, given)): false;
+			case Named(end, _):
+				converts(given, _toMeta, c -> c.to, []) || converts(end, _fromMeta, c -> c.from, []);
+			case Undeclared: converts(given, _toMeta, c -> c.to, []);
+		};
 	}
 
 	/**
@@ -392,6 +425,41 @@ typedef CastGraph = {
 	private function outwardEnd(m: MemberInfo, r: ResolvedType): TypeEnd {
 		final returned: Null<String> = m.returnSource;
 		return returned == null || m.paramTypeSources.length > 0 ? Open : writtenEnd(returned, r, m.declFrom, m.typeParamNames);
+	}
+
+	/**
+	 * Whether a member of the abstract `r` may carry the annotation `meta` in some build, or one of a type the clauses `side`
+	 * reads lead to; an abstract a macro builds, or a header the index does not read, may hold one unseen.
+	 */
+	private function converts(r: ResolvedType, meta: Null<String>, side: CastClauses -> Array<String>, seen: Array<String>): Bool {
+		if (!_abstractKinds.contains(r.type.kind) || !_refs.markSeen(r, seen)) return false;
+		final clauses: Null<Array<CastClauses>> = clausesOf(r);
+		return clauses == null || r.type.hasBuild
+			|| r.type.members.exists(m -> m.metaNames.contains(meta))
+			|| clauses.exists(c -> side(c).exists(text -> switch namedBy(text, r.file, r.type.span.from, r.type.typeParamNames) {
+				case Unresolved: true;
+				case Named(end, _): converts(end, meta, side, seen);
+				case Undeclared: false;
+			}));
+	}
+
+	/** What the type `text`, written in `file` at `at` under the type parameters `params`, names, its `Null<…>` peeled. */
+	private function namedBy(text: String, file: FileInfo, at: Int, params: Array<String>): WrittenName {
+		final args: Array<String> = NominalTypes.typeArgumentSourcesOf(text, _typeSyntax) ?? [];
+		return switch _typeSyntax(text.trim())?.shape {
+			case Nominal(path, [_]) if (path == _nullable): namedBy(args[0], file, at, params);
+			case Nominal(path, _) if (!params.contains(path)):
+				final decl: Null<ResolvedType> = _refs.resolveTypeRef(path, file, at);
+				final end: Null<ResolvedType> = decl == null ? null : _ancestors.aliasEnd(decl);
+				if (decl != null && end != null) {
+					final bare: Bool = AncestorTable.same(decl, end) && args.foreach(a -> params.contains(a.trim()));
+					Named(end, bare || end.type.typeParamArity == 0);
+				} else {
+					unresolvedEnd(path).match(Open) ? Unresolved : Undeclared;
+				}
+			case null: Unresolved;
+			case _: Undeclared;
+		};
 	}
 
 	/** Whether `a` and `b` are one end: one declaration, one core type, both dynamic. */

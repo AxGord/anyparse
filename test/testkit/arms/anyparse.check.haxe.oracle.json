@@ -623,8 +623,8 @@
 			"name": "M-HXML-SPLIT-LAST-SPACE",
 			"type": "anyparse.check.haxe.oracle.OracleCache",
 			"method": "hxmlArgs",
-			"find": "line.indexOf(' ')",
-			"replace": "line.lastIndexOf(' ')",
+			"find": "(-[^ =]*)",
+			"replace": "(-.*)",
 			"note": "a flag line splits at its LAST space, so `-cp lib -lib heaps` reads as the flag `-cp lib -lib` and the compiler's one classpath is lost"
 		},
 		{
@@ -1852,6 +1852,44 @@
 			"find": "if (last == name) return;",
 			"replace": "if (last != null) return;",
 			"note": "the first answer a checkout had passes for its last one, so back at that text it answers for files that changed since"
+		},
+		{
+			"name": "M-CLASS-PATH-LIBRARY-UNSEEN",
+			"type": "anyparse.check.haxe.oracle.BuildModules",
+			"method": "holds",
+			"force": "false",
+			"note": "a module a library on the build class path declares counts as absent, so a guarded import of its namesake is taken for the only type of the name"
+		},
+		{
+			"name": "M-HXML-DIRECTORY-UNMOVED",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "hxmlRefs",
+			"find": "moved = true",
+			"replace": "moved = false",
+			"note": "the class paths of an hxml that changes its directory are read from the wrong one, so a module they hold counts as absent"
+		},
+		{
+			"name": "M-BUILD-READS-UNASKED",
+			"type": "anyparse.check.haxe.oracle.BuildModules",
+			"method": "readNowhere",
+			"force": "true",
+			"note": "a module a build read from a class path a macro added counts as absent"
+		},
+		{
+			"name": "M-BUILD-COMPILE-REFUSED",
+			"type": "anyparse.check.haxe.oracle.BuildModules",
+			"method": "new",
+			"find": "_compiles = compiles;",
+			"replace": "_compiles = false;",
+			"note": "a run that may compile the builds does not ask what they read, so a module on a class path a macro added counts as absent"
+		},
+		{
+			"name": "M-BUILD-LIST-DROPPED",
+			"type": "anyparse.check.haxe.oracle.BuildModules",
+			"method": "new",
+			"find": "_oracles = oracles;",
+			"replace": "_oracles = [];",
+			"note": "the declared builds are lost, so no module is ever told absent and a guarded import stays in doubt"
 		}
 	]
 }

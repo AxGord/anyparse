@@ -645,12 +645,15 @@ private typedef FileTiers = { final file: FileInfo; final answers: Map<String, T
 		for (scope in chain) {
 			final mains: Array<ResolvedType> = typesIn(packages[scope] ?? [], name, true);
 			if (mains.length > 0) return Decls(mains);
-			// In a guarded statement's other build a module nothing here can read is unknown, never taken as absent; one the
-			// index holds was read above.
+			// In a guarded statement's other build a module nothing here can read is unknown, never taken as absent — but in a
+			// package of the project, when no declared build can read it either: a library may share the package, as the std and
+			// every library share the toplevel. One the index holds was read above.
 			final module: String = scope == '' ? name : '$scope.$name';
 			if (listed && scope != '' && StdTypes.declaresModule(scope, name) == true) return Outside(module);
 			final outside: Null<Answer> = strict && !tables().modules.exists(module)
-				? declaresMain(outsideTypes(module, name), name, module) ?? Unreadable(module)
+				? declaresMain(outsideTypes(module, name), name, module) ?? (
+					scope != '' && packages.exists(scope) && RefactorSupport.moduleIsAbsent(_plugin, module) ? Pass : Unreadable(module)
+				)
 				: null;
 			if (outside != null && !outside.match(Pass)) return outside;
 		}

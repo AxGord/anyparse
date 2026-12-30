@@ -158,6 +158,10 @@ import anyparse.runtime.Span;
 		return null;
 	}
 
+	public function classPathsLack(oracles: Array<OracleConfig>, compiles: Bool): (module: String) -> Bool {
+		return _ -> false;
+	}
+
 	public function prepareBuilds(oracles: Array<OracleConfig>): PreparedOracles {
 		return { oracles: oracles, notes: [] };
 	}

@@ -43,6 +43,13 @@ typedef AheadBuilds = { probe: Null<StartedProbe<ReachBuilds>>, ?facts: () -> Vo
 	 */
 	public function unreached(file: String, modules: Array<String>): Null<String>;
 
+	/**
+	 * Whether what the compile read shows `module` on none of its class paths: no file of the module, and no file outside
+	 * `dirs`, the directories its declaration names, which only a class path added during the compile holds. False when the
+	 * set is unknown.
+	 */
+	public function readsNo(module: String, dirs: Array<String>): Bool;
+
 	/** Why an edit covering `spans` in `file` is not verifiable by this compile — a sentence to quote — or null when it is. */
 	public function uncovered(file: String, source: String, spans: Array<Span>, shape: RefShape, regions: Array<LexRegion>): Null<String>;
 
@@ -295,6 +302,14 @@ typedef PreparedOracles = { var oracles: Array<OracleConfig>; var notes: Array<S
 
 	/** Every class path one build reads, libraries and standard library included, or null when the compiler could not be asked. */
 	public function classRoots(hxml: String, cwd: Null<String>): Null<Array<String>>;
+
+	/**
+	 * One run's question whether a module (its dotted path) is on no class path of `oracles`: false when a declared one holds
+	 * it, when a build's class paths cannot be told, and for no builds. A class path a macro adds is declared nowhere: with
+	 * `compiles` each build is compiled once, on the first question that needs it, and one that read the module, or a file
+	 * outside its declared class paths, or does not typecheck answers false; without it such a path is unseen.
+	 */
+	public function classPathsLack(oracles: Array<OracleConfig>, compiles: Bool): (module: String) -> Bool;
 
 	/** Brings each build's generated inputs up to date and holds them for this run, until `releaseBuilds`. */
 	public function prepareBuilds(oracles: Array<OracleConfig>): PreparedOracles;

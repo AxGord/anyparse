@@ -338,6 +338,14 @@
 			"site": "ReturnStmt:1",
 			"hash": "6b75c0215d1cb3c8c0dc55edb1b81cb6",
 			"reason": "equivalent: with no structure written out the loop over them reports nothing, so the early return only saves parsing the project"
+		},
+		{
+			"type": "anyparse.check.common.design.PreferHelper",
+			"member": "siteOf",
+			"operator": "condition-false",
+			"site": "Ternary:3",
+			"hash": "5d11ed643aabb53f708268d16e56248a",
+			"reason": "equivalent: a template with no parameter reads the binding of an absent name, which is null, the value the true branch gives"
 		}
 	]
 }
