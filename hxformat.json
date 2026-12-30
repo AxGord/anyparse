@@ -131,6 +131,8 @@
 				{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], "type": "fillSimpleRuns", "location": "beforeLast"}
 			]
 		},
+		"opNullCoalChainMaxWeight": 5,
+		"opNullCoalChainLightTailMaxWeight": 1,
 		"callParameter": {
 			"defaultWrap": "fillLineWithLeadingBreak",
 			"rules": [

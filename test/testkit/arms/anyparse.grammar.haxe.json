@@ -247,6 +247,24 @@
 			"find": "Int = 0",
 			"replace": "Int = 1",
 			"note": "a config without the key joins a heavy else branch, so the default is no longer today's layout"
+		},
+		{
+			"name": "M-NULLCOAL-WEIGHT-DEFAULT-ON",
+			"type": "anyparse.grammar.haxe.HxModuleWriteOptions",
+			"method": "opNullCoalChainMaxWeight",
+			"kind": "VarMember",
+			"find": "Int = 0",
+			"replace": "Int = 5",
+			"note": "a config without the key shares a line by weight"
+		},
+		{
+			"name": "M-NULLCOAL-TAIL-WEIGHT-DEFAULT-ON",
+			"type": "anyparse.grammar.haxe.HxModuleWriteOptions",
+			"method": "opNullCoalChainLightTailMaxWeight",
+			"kind": "VarMember",
+			"find": "Int = 0",
+			"replace": "Int = 1",
+			"note": "a config without the key lets a last line ride a closing line"
 		}
 	]
 }

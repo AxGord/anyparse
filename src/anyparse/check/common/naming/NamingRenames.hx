@@ -606,8 +606,7 @@ typedef DeclRename = { final newName: String; final edits: Array<{ span: Span, t
 		final whole: Span = new Span(0, sourceLength);
 		return bodyScoped
 			? BindingScope.selfScopeSpanAt(tree, from, shape)
-				?? BindingScope.enclosingScopeSpan(tree, shape.positionScopedKinds ?? [], from, shape)
-				?? whole
+				?? BindingScope.enclosingScopeSpan(tree, shape.positionScopedKinds ?? [], from, shape) ?? whole
 			: whole;
 	}
 

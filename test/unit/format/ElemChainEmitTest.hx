@@ -227,6 +227,15 @@ using StringTools;
 		assertLabel('"aaa" | "bbb", // four\n\t\t\t\t"ccc"', NARROW, 'case "aaa" | "bbb", // four\n\t\t\t\t"ccc":');
 	}
 
+	/** A label under `fillSimpleRuns`, a mode of operator chains, falls back to one operand per line and keeps its closer. */
+	@:pin('control')
+	@:killer('M-LIST-FILLS-SIMPLE-RUNS')
+	public function testSimpleRunsFallBackToOnePerLineAfterFirst(): Void {
+		final runs: String = '{"wrapping": {"maxLineLength": 60, "casePattern": {"defaultWrap": "noWrap", "rules": [{"conditions": '
+			+ '[{"cond": "exceedsMaxLineLength", "value": 1}], "type": "fillSimpleRuns", "location": "beforeLast"}]}}}';
+		assertLabel('$WIDE_A | $WIDE_B, $WIDE_C', runs, 'case $WIDE_A\n\t\t\t\t| $WIDE_B\n\t\t\t\t, $WIDE_C:');
+	}
+
 	private function assertLabel(label: String, config: String, expected: String): Void {
 		final out: String = rewrite(caseOf(label), config);
 		Assert.stringContains('\t\t\t$expected\n\t\t\t\ta();', out);

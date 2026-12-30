@@ -1,0 +1,23 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.format.wrap. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"member": "breaks",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "83251603b36b7e255ca7fdb4894b16f9",
+			"reason": "flatLength 0 is an operand without a character, which no expression writes, so < 0 and <= 0 answer alike"
+		},
+		{
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"member": "closesLine",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "081871528b95093dae4aace91ec938be",
+			"reason": "a run of width 0 is an operand whose text ends at a line break, which no expression writes, so >= 0 and > 0 answer alike"
+		}
+	]
+}

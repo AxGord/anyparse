@@ -4947,6 +4947,14 @@
 			"find": "if (bodyStart > headStart && starNode.fmtHasFlag('leftCurly')) joinHeadComment(parts, headStart, bodyStart);",
 			"replace": "",
 			"note": "the comment of a switch head is never joined with its case list, so the brace stays below it"
+		},
+		{
+			"name": "M-CHAIN-WEIGHTS-TAIL-UNGATED",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "chainWeightsExpr",
+			"find": "macro $maxSum > 0 || $maxTail > 0",
+			"replace": "macro $maxSum > 0",
+			"note": "the light tail cap acts only beside the shared line cap"
 		}
 	]
 }

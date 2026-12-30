@@ -447,6 +447,33 @@ haxe-formatter layout: an overflowing operand breaks inside its own brackets ins
 `hxformat.json` gives it the `opBoolChain` rules, so an over-long `return a ?? f(…)` keeps `a` on the `return` line
 and continues with `?? f(…)` on the next one.
 
+Two integer keys refine a `??` chain that a `fillSimpleRuns` rule of that cascade breaks. Both read the layout weights of
+the operands (a name or a literal weighs 1, a call more), and both are `0`, off, by default. This repository sets them to
+`5` and `1`.
+
+`"opNullCoalChainMaxWeight"` lets the operands after the first share a continuation line while their summed weight is no
+more than the key and the line fits. The head line takes no operand by weight, and an operand that breaks, by its content
+or by its width, ends its line:
+
+```haxe
+final resolved = IndexScope.resolutionIndexOf(plugin)
+	?? index ?? IndexScope.over([{ file: file, source: source }], plugin);
+```
+
+`"opNullCoalChainLightTailMaxWeight"` lets the chain's last line ride the closing line of the operand before it when that
+operand is multi-line and ends in closers, the last line weighs no more than the key and the closing line fits:
+
+```haxe
+return decisionMapped(body, brk -> {
+	trace(brk);
+	return rebuild(brk);
+}) ?? body;
+```
+
+An operand that fits its line, one that closes deeper than it starts (a method chain broken at its links), one whose closing
+line goes on after the call (`}).field`, `cast(…, T)`), a heavier last line (`?? other(b)`) and a chain with a comment keep
+the break before `??`. `&&` / `||` chains read neither key.
+
 ## A literal argument: `callParameter.containerItemWrap`
 
 When a call's argument list breaks, an array or object literal argument that carries a call takes a line of its own,

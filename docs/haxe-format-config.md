@@ -45,6 +45,12 @@ own cascade; haxe-formatter instead repacks such a chain to the condition's fill
 over-long `return a ?? f(…)` keeps `a` on the `return` line and starts the next line with `?? f(…)`. A string
 interpolation keeps the chain flat whatever the cascade says.
 
+`opNullCoalChainMaxWeight` and `opNullCoalChainLightTailMaxWeight` (anyparse extensions, Int, `0` = off) act where that
+cascade answers `fillSimpleRuns` (`SimpleRunsLayout`), on the operands' additive layout weights (`exprAdditiveWeight`): the
+first caps the summed weight of the operands after the first one that share a continuation line, beside the runs of simple
+operands; the second caps the weight of a last line that rides the closing line of the multi-line operand before it
+(`}) ?? body`). They are read through the NullCoal ctor's `@:fmt(chainWeights)`, so `opBoolChain` has no such cap.
+
 `casePattern` governs the whole label of a `case`: its `,` and its top-level `|` are gaps of one chain, so a fill packs
 across both and the location places both (`defaultLocation: beforeLast` opens a line with `| b` or `, b`). The cascade
 counts every operand. `|` inside delimiters (`Foo(a | b)`, `(a | b)`) belongs to that operand, and a guard wraps on its

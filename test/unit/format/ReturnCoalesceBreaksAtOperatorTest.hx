@@ -44,12 +44,15 @@ using StringTools;
 		Assert.equals(EXPECTED, write(EXPECTED));
 	}
 
-	/** A declaration's initializer breaks before each `??` the way an `&&` chain does under the same cascade. */
+	/**
+	 * A declaration's initializer breaks before a `??` the way an `&&` chain does under the same cascade; the light last
+	 * operand shares the line of the call before it under `wrapping.opNullCoalChainMaxWeight`.
+	 */
 	public function testDeclarationInitBreaksAtEachCoalesce(): Void {
 		final src: String = 'class C {\n\tfunction f() {\n\t\tfinal v: Int = cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY) '
 			+ '?? cfg.intOption(RULE_ID, THRESHOLD_KEY) ?? cfg.intOption(RULE_ID, OTHER_KEY) ?? DEFAULT_THRESHOLD;\n\t}\n}';
 		final expected: String = 'class C {\n\n\tfunction f() {\n\t\tfinal v: Int = cfg.intOption(RULE_ID, SINK_THRESHOLD_KEY)\n\t\t\t?? '
-			+ 'cfg.intOption(RULE_ID, THRESHOLD_KEY)\n\t\t\t?? cfg.intOption(RULE_ID, OTHER_KEY)\n\t\t\t?? DEFAULT_THRESHOLD;\n\t}\n\n}';
+			+ 'cfg.intOption(RULE_ID, THRESHOLD_KEY)\n\t\t\t?? cfg.intOption(RULE_ID, OTHER_KEY) ?? DEFAULT_THRESHOLD;\n\t}\n\n}';
 		Assert.equals(expected, write(src));
 	}
 

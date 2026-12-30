@@ -528,8 +528,11 @@ final class WriterPrattLowering {
 		// Every leaf but the last is followed by a chain operator; `_leafOpen` records which of them
 		// would run on into it bare (see `guardOpenLeft`), for the pass after the gather.
 		final openFn: String = openRightFnName(writeFnName);
+		final weights: { init: Expr, weigh: Expr } = chainWeightsExpr(pc, branch);
+		final weighLeaf: Expr = weights.weigh;
 		final leafCall: Expr = macro {
 			_leafOpen.push($i{openFn}(_e, $v{prec}) <= $v{prec});
+			$weighLeaf;
 			$leafWrite;
 		};
 		// ω-keep-chain (increment 2): in Trivia mode the chain ctors
@@ -607,14 +610,15 @@ final class WriterPrattLowering {
 		};
 		// Thread `_breaks` (sourceBreakBefore) only in Trivia mode.
 		final headLiftExpr: Expr = chainHeadLiftExpr(branch);
+		final weightsInit: Expr = weights.init;
 		final emitCall: Expr = threadBreaks
 			? macro anyparse.format.wrap.BinaryChainEmit.emit(
 				_items, _ops, opt, $chainRulesExpr, _chainNestSuppress, _condWrapForced, _breaks, _hasLeadComment, _afterComments,
-				_restAware, null, false, _ownComments, _aboveComments, null, 0, 0, _headLift
+				_restAware, null, false, _ownComments, _aboveComments, null, 0, 0, _infix
 			)
 			: macro anyparse.format.wrap.BinaryChainEmit.emit(
 				_items, _ops, opt, $chainRulesExpr, _chainNestSuppress, _condWrapForced, null, false, null, _restAware, null, false, null,
-				null, null, 0, 0, _headLift
+				null, null, 0, 0, _infix
 			);
 		return macro {
 			final _items: Array<anyparse.core.Doc> = [];
@@ -661,7 +665,8 @@ final class WriterPrattLowering {
 			// groupless NoWrap shape. Read before the re-bind below clears
 			// `_keepChainInParen`.
 			final _restAware: Bool = !opt._keepChainInParen && !_condWrapForced;
-			final _headLift: Bool = $headLiftExpr;
+			final _operandWeights: Array<Int> = [];
+			final _infix: anyparse.format.wrap.BinaryChainEmit.InfixChainLayout = { headLift: $headLiftExpr, weights: $weightsInit };
 			final opt = $clearOptExpr;
 			final _leafOpen: Array<Bool> = [];
 			function _gather(_e: $argTypeCT): Void $gatherSwitch;
@@ -1321,7 +1326,7 @@ final class WriterPrattLowering {
 			final _inner: anyparse.core.Doc = anyparse.format.wrap.BinaryChainEmit.emit(
 				_items, _ops, opt, $rulesExpr, false, false, _ternaryBreaks, _forceKeep, null,
 				opt._chainModeOverride != anyparse.format.wrap.WrapMode.NoWrap && !opt._keepChainInParen, _ternaryKeepLoc,
-				$inlineBranchExpr, null, null, null, $tailBlockExpr, $tailGlueExpr, false, $blockBranchesExpr, $simpleShapeExpr
+				$inlineBranchExpr, null, null, null, $tailBlockExpr, $tailGlueExpr, null, $blockBranchesExpr, $simpleShapeExpr
 			);
 			if ($v{tPrec} < ctxPrec)
 				_dc([_dt('('), _inner, _dt(')')])
@@ -1621,6 +1626,35 @@ final class WriterPrattLowering {
 				_dc([_dt('('), _inner, _dt(')')])
 			else
 				_inner;
+		};
+	}
+
+	/**
+	 * The infix chain's operand weights (`ChainWeights`), read off `@:fmt(chainWeights('<optIntField>', '<optIntField>',
+	 * '<weight>'))`: the cap of a shared continuation line, the cap of a last line that rides a closing line, and the grammar's
+	 * weight function. `init` is the value the chain hands to its emit, null while both options are off, and `weigh` adds the weight
+	 * of the operand `_e` to `_operandWeights`; a branch with no such flag has none. Any other argument count is a fatal error.
+	 */
+	private static function chainWeightsExpr(pc: PrattLoweringCtx, branch: ShapeNode): { init: Expr, weigh: Expr } {
+		final args: Null<Array<String>> = branch.fmtReadStringArgs('chainWeights');
+		if (args == null) return { init: macro null, weigh: macro {} };
+		if (args.length != 3)
+			Context.fatalError(
+				'WriterLowering: @:fmt(chainWeights) expects 3 string args (optIntField, optIntField, weight), got ${args.length}',
+				Context.currentPos()
+			);
+		final maxSum: Expr = optFieldAccess(args[0]);
+		final maxTail: Expr = optFieldAccess(args[1]);
+		final weight: Expr = AstPredLowering.predFnExpr(pc.shape.root, pc.ctx.trivia, false, args[2]);
+		final weighs: Expr = macro $maxSum > 0 || $maxTail > 0;
+		return {
+			init: macro $weighs ? {
+				operands: _operandWeights,
+				maxSum: $maxSum,
+				maxTail: $maxTail,
+				lineWidth: opt.lineWidth
+			} : null,
+			weigh: macro if ($weighs) _operandWeights.push($weight(_e))
 		};
 	}
 

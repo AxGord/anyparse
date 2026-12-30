@@ -767,8 +767,7 @@ typedef ImplicitMembers = {
 	public function isMethod(owner: String, name: String): Bool {
 		return _table.type(CompilerFacts.baseId(owner))?.fields.exists(f ->
 			f.name == name && f.kinds.exists(k -> FactKinds.METHOD_KINDS.contains(k))
-		)
-			?? false;
+		) ?? false;
 	}
 
 	/** Whether a call of `target` converts its argument to a string (`ExecutionShape.stringConversionCalls`). */

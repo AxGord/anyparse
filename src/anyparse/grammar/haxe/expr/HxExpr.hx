@@ -497,9 +497,12 @@ import anyparse.grammar.haxe.types.HxType;
 
 	// Prec 6, between the bitwise tier and the comparisons, left-associative — where Haxe 4.3
 	// puts `??` (probed on 4.3.7): `a ?? b == c` is `(a ?? b) == c`, `a ?? b | c` is
-	// `a ?? (b | c)`, and `a ?? b ?? c` is `(a ?? b) ?? c`.
+	// `a ?? (b | c)`, and `a ?? b ?? c` is `(a ?? b) ?? c`. `chainWeights`: `wrapping.opNullCoalChainMaxWeight` caps the summed
+	// additive weight of the operands that share a continuation line, `wrapping.opNullCoalChainLightTailMaxWeight` the weight of
+	// a last line that rides the closing line of a multi-line operand (`}) ?? body`).
 	@:infix('??', 6)
-	@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'))
+	@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'),
+		chainWeights('opNullCoalChainMaxWeight', 'opNullCoalChainLightTailMaxWeight', 'exprAdditiveWeight'))
 	@:weightSum(1)
 	NullCoal(left: HxExpr, right: HxExpr);
 

@@ -32,7 +32,6 @@ import anyparse.grammar.haxe.format.HxListsKeepSource;
 		return HaxeModuleTriviaWriter.write(HaxeModuleTriviaParser.parse(src), withoutFinalNewline(config));
 	}
 
-
 	/**
 	 * `src` parsed and re-emitted by the PLAIN writer (no trivia) under `config`, with
 	 * `finalNewline` off for the same reason as `triviaWrite`. The plain writer captures no
@@ -55,6 +54,11 @@ import anyparse.grammar.haxe.format.HxListsKeepSource;
 	/** The options `HaxeModuleTriviaWriter.write` defaults to, under `listsKeepSource`. */
 	public static function listsKeepSourceOptions(): HxModuleWriteOptions {
 		return HxWriteOptionsKit.strictJson(listsKeepSource('{}'));
+	}
+
+	/** The canonical text of a class whose one function holds `stmt`, laid out at two indents. */
+	public static function statementBody(stmt: String): String {
+		return 'class T {\n\tfunction f() {\n\t\t$stmt\n\t}\n}';
 	}
 
 	private static function withoutFinalNewline(options: HxModuleWriteOptions): HxModuleWriteOptions {

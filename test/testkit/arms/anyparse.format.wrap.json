@@ -133,8 +133,8 @@
 			"name": "M-CHAIN-REST-SHAPE-UNTHREADED",
 			"type": "anyparse.format.wrap.BinaryChainEmit",
 			"method": "layout",
-			"find": "return shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, restAware, list);",
-			"replace": "return shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, false, list);",
+			"find": "return fillsSimpleRuns(r.mode, list)\n\t\t\t\t? shapeFillSimpleRuns(items, ops, cols, indentUnit, r.location, restAware, weights)\n\t\t\t\t: shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, restAware, list);",
+			"replace": "return fillsSimpleRuns(r.mode, list)\n\t\t\t\t? shapeFillSimpleRuns(items, ops, cols, indentUnit, r.location, restAware, weights)\n\t\t\t\t: shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, false, list);",
 			"note": "`restAware` never reaches the shapes, so the fill group stays plain and undoes the rest-aware pivot's break"
 		},
 		{
@@ -748,15 +748,15 @@
 		},
 		{
 			"name": "M-FILL-SIMPLE-RUNS-NO-JOIN",
-			"type": "anyparse.format.wrap.BinaryChainEmit",
-			"method": "shapeFillSimpleRuns",
-			"find": "if (i > 0 && joins[i - 1])",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": "if (joined)",
 			"replace": "if (false)",
 			"note": "no gap of a fillSimpleRuns chain joins, so simple operands go one per line again"
 		},
 		{
 			"name": "M-OPERAND-SIMPLE-ALWAYS",
-			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
 			"method": "operandIsSimple",
 			"find": "simple = false;",
 			"replace": "simple = true;",
@@ -764,9 +764,9 @@
 		},
 		{
 			"name": "M-MIXED-BOOL-OR-JOINS",
-			"type": "anyparse.format.wrap.BinaryChainEmit",
-			"method": "shapeFillSimpleRuns",
-			"find": " && !(mixedBool && op == '||')",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": " && !(holdsAnd && op == '||')",
 			"replace": "",
 			"note": "a chain mixing && with || fills across its || gaps, so an || no longer starts a line"
 		},
@@ -974,8 +974,8 @@
 			"name": "M-CHAIN-HEAD-LIFT-NONE",
 			"type": "anyparse.format.wrap.BinaryChainEmit",
 			"method": "layout",
-			"find": "return headLift && isChainOps(ops)",
-			"replace": "return false && isChainOps(ops)",
+			"find": "return liftsHead(infix, ops)",
+			"replace": "return false",
 			"note": "a chain whose last operand opens a multi-line construct keeps breaking at its operator"
 		},
 		{
@@ -1240,6 +1240,190 @@
 			"find": "Text(' && ' | ' || ' | ' ?? ')",
 			"replace": "Text(' && ' | ' || ')",
 			"note": "a glued `??` chain is not a liftable chain, so chainHeadLift keeps the ladder and `blind = blind ?? Ctor(<args wider than a line>)` breaks before `??` and opens the call"
+		},
+		{
+			"name": "M-CHAIN-WEIGHT-RUNS-NONE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": "weights == null ? plain : weighedJoins(items, plain, weights)",
+			"replace": "plain",
+			"note": "no operand joins a continuation line by weight, so a call after a plain operand takes a line of its own"
+		},
+		{
+			"name": "M-CHAIN-RUN-UNFITTED",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedLines",
+			"find": "[ for (run in runs) FillBreakAfterWrap(run, Line(' ')) ]",
+			"replace": "[ for (run in runs) HardFlatten(FillBreakAfterWrap(run, Line(' '))) ]",
+			"note": "a run never breaks at an operator, so a joined line passes the limit"
+		},
+		{
+			"name": "M-CHAIN-WRAPPED-TAIL-HEAVY",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedLines",
+			"find": " || !isLightTail(weights, start + tailAt)",
+			"replace": "",
+			"note": "a tail over its cap rides the closing line of an operand that broke by its width"
+		},
+		{
+			"name": "M-CHAIN-WRAPPED-TAIL-NONE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedLines",
+			"find": "if (tailAt == 0 || !isLightTail(weights, start + tailAt)) return lines;",
+			"replace": "return lines;",
+			"note": "a light last operand that joined by weight breaks below an operand that broke by its width"
+		},
+		{
+			"name": "M-CHAIN-WRAPPED-JOINS",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedLines",
+			"find": "[ for (run in runs) FillBreakAfterWrap(run, Line(' ')) ]",
+			"replace": "[ for (run in runs) Fill(run, Line(' ')) ]",
+			"note": "an operand that joined by weight stands on the closing line of one that broke by its width"
+		},
+		{
+			"name": "M-CHAIN-WEIGHT-HEAD-JOINS",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedJoins",
+			"find": "(continued && flat[i]",
+			"replace": "(flat[i]",
+			"note": "an operand joins the head line of the chain by weight"
+		},
+		{
+			"name": "M-CHAIN-WEIGHT-CAP-EXCLUSIVE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedJoins",
+			"find": "<= weights.maxSum",
+			"replace": "< weights.maxSum",
+			"note": "a line weighing exactly the cap is not shared"
+		},
+		{
+			"name": "M-CHAIN-WEIGHT-SUM-KEPT",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedJoins",
+			"find": "sum = joins ? sum + weight : weight;",
+			"replace": "sum += weight;",
+			"note": "the weight of a full line counts against the lines after it, so the next operands never share one"
+		},
+		{
+			"name": "M-CHAIN-WEIGHT-MULTILINE-JOINS",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedJoins",
+			"find": " && flat[i] && flat[i + 1]",
+			"replace": "",
+			"note": "an operand joins the line of a multi-line one by weight"
+		},
+		{
+			"name": "M-CHAIN-WEIGHT-MULTILINE-COUNTS",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "weighedJoins",
+			"find": " && flat[i] && flat[i + 1]",
+			"replace": " && flat[i + 1]",
+			"note": "the weight of a multi-line operand counts against the line below it"
+		},
+		{
+			"name": "M-CHAIN-TAIL-RIDE-NONE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "lightTailRide",
+			"find": " || !closesLine(host)",
+			"replace": " || true",
+			"note": "a light last line never rides the closing line of the operand before it"
+		},
+		{
+			"name": "M-CHAIN-TAIL-NO-CLOSER",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "lightTailRide",
+			"find": " || !closesLine(host)",
+			"replace": "",
+			"note": "a last line rides an operand whose last line is not closers at its own indent"
+		},
+		{
+			"name": "M-CHAIN-TAIL-WEIGHT-IGNORED",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "lightTailRide",
+			"find": "!isLightTail(weights, hostAt + 1) || ",
+			"replace": "",
+			"note": "a last line of any weight rides the closing line"
+		},
+		{
+			"name": "M-CHAIN-TAIL-SHARED-LINE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": " || runs[last - 1].length > 1",
+			"replace": "",
+			"note": "a last line rides an operand that shares its line and need not break"
+		},
+		{
+			"name": "M-CHAIN-TAIL-MULTILINE-RIDES",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "lightTailRide",
+			"find": " || items.slice(hostAt + 1).exists(breaks)",
+			"replace": "",
+			"note": "a multi-line last operand rides the closing line"
+		},
+		{
+			"name": "M-CHAIN-TAIL-UNPROBED",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "fittingSeam",
+			"find": "IfLineExceeds(weights.lineWidth + 1, Line('\\n'), Text(' '))",
+			"replace": "Text(' ')",
+			"note": "a last line rides a closing line it does not fit"
+		},
+		{
+			"name": "M-CHAIN-TAIL-FLAT-HOST-RIDES",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "lightTailRide",
+			"find": "return breaks(host) ? riding : IfFirstLineExceeds(weights.lineWidth + 1, riding, broken);",
+			"replace": "return riding;",
+			"note": "a last line rides an operand that stays on one line"
+		},
+		{
+			"name": "M-LIST-FILLS-SIMPLE-RUNS",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "fillsSimpleRuns",
+			"find": " && list == null",
+			"replace": "",
+			"note": "a list chain under fillSimpleRuns loses its separator placement and its closer"
+		},
+		{
+			"name": "M-SIMPLE-RUNS-ADD-CO-INDENTED",
+			"type": "anyparse.format.wrap.BinaryChainEmit",
+			"method": "shapeFillSimpleRuns",
+			"find": "location == AfterLast && isAddSubOps(ops) ? indentUnit : cols",
+			"replace": "cols",
+			"note": "a `+` chain with trailing operators lines up with its first operand inside an opened condition"
+		},
+		{
+			"name": "M-SIMPLE-RUNS-HEAD-UNNESTED",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": "runs[0].length == 1 ? lines[0] : Nest(nestCols, lines[0])",
+			"replace": "lines[0]",
+			"note": "a head run past the limit continues at the indent of the statement"
+		},
+		{
+			"name": "M-SIMPLE-RUNS-ALL-RESERVE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": "r == last ? 1 : 0",
+			"replace": "1",
+			"note": "a line followed by a break gives up a column no closer needs"
+		},
+		{
+			"name": "M-SIMPLE-RUNS-NO-RESERVE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "runLines",
+			"find": "r == last ? 1 : 0",
+			"replace": "0",
+			"note": "the last line runs one column past the limit with the closer after it"
+		},
+		{
+			"name": "M-OPERAND-BREAK-IS-SIMPLE",
+			"type": "anyparse.format.wrap.SimpleRunsLayout",
+			"method": "operandIsSimple",
+			"find": "if (breaks(d)) return false;",
+			"replace": "",
+			"note": "a conditional region written over several lines takes the next operand on its closing marker"
 		}
 	]
 }

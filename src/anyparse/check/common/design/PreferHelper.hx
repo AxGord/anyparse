@@ -326,8 +326,7 @@ final class PreferHelper extends RuleBase implements ConfigAware implements File
 		final root: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
 		if (seams == null || marker == null || root == null) return [];
 		final resolved: SymbolIndex = IndexScope.resolutionIndexOf(plugin)
-			?? index
-			?? IndexScope.over([{ file: file, source: source }], plugin);
+			?? index ?? IndexScope.over([{ file: file, source: source }], plugin);
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		final printer: TypeRefPrinter = TypeRefPrinter.forFile(
 			file, source, root, provider == null ? [] : provider.importMap(source, file), plugin, resolved

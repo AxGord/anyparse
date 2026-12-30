@@ -169,8 +169,7 @@ typedef WorkflowState = {
 	public static function nextOf(state: WorkflowState, code: Int): Null<String> {
 		return state.cases['$code']
 			?? (code == 0 ? state.fields['on_success'] : null)
-			?? state.fields['default']
-			?? state.fields['on_error'];
+			?? state.fields['default'] ?? state.fields['on_error'];
 	}
 
 	/** The text of the block scalar `<key>: |-` of `state` with the block's indentation taken off; empty when it has none. */

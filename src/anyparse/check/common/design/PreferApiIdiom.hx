@@ -202,8 +202,7 @@ private typedef Ctx = {
 		final seams: Null<Seams> = readSeams(plugin);
 		if (seams == null) return [];
 		final resolved: SymbolIndex = IndexScope.resolutionIndexOf(plugin)
-			?? index
-			?? IndexScope.over([{ file: file, source: source }], plugin);
+			?? index ?? IndexScope.over([{ file: file, source: source }], plugin);
 		final idioms: Array<Idiom> = validatedFor(specsFor(file), resolved, seams, []);
 		final wanted: Array<String> = RunScan.spanKeys(violations);
 		return ([

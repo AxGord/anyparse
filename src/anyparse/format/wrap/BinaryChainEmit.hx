@@ -8,6 +8,7 @@ import anyparse.core.DocIdentityMap;
 import anyparse.core.DocMeasure;
 import anyparse.core.LeafTag;
 import anyparse.format.IndentChar;
+import anyparse.format.wrap.SimpleRunsLayout.ChainWeights;
 
 using StringTools;
 using Lambda;
@@ -18,6 +19,9 @@ using Lambda;
  * element's chain, `close` the list's closer.
  */
 typedef ChainList = { final sep: String; final tail: Array<Doc>; final close: String; };
+
+/** What an infix chain asks of its layout beside the cascade: `chainHeadLift`, and its operand `weights` (null for none). */
+typedef InfixChainLayout = { final headLift: Bool; final weights: Null<ChainWeights>; };
 
 /**
  * The Keep shape's per-gap comment channels besides the after-operator one, parallel to `ops`: `own` the run of
@@ -134,13 +138,15 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 	 * `joinsBranches` joins `? a : b`, `keepsHead` keeps the head on the line of a multi-line else branch
 	 * (`TernarySimpleLayout`); a verdict holding both joins while the branches render flat and keeps the head once the else
 	 * breaks; `Off` leaves the cascade's shape.
+	 *
+	 * `infix` is what an infix chain's operator asks beside the cascade (`InfixChainLayout`); null for a chain that asks nothing.
 	 */
 	public static function emit(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, rules: WrapRules, nestSuppress: Bool = false,
 		condWrapForced: Bool = false, ?sourceBreakBefore: Array<Bool>, forceKeep: Bool = false, ?afterComments: Array<Null<Doc>>,
 		restAware: Bool = false, ?forceKeepLocation: Null<WrappingLocation>, inlineMultilineBranch: Bool = false,
 		?ownComments: Array<Null<Doc>>, ?aboveComments: Array<Null<Doc>>, ?list: ChainList, tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0,
-		headLift: Bool = false, blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off,
+		?infix: InfixChainLayout, blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off,
 		simpleShape: TernarySimpleShape = TernarySimpleShape.Off
 	): Doc {
 		final items: Array<Doc> = isTernaryOps(ops)
@@ -149,7 +155,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		function laidOut(with: Array<Doc>, _: Int): Doc {
 			return layout(
 				with, ops, opt, rules, nestSuppress, condWrapForced, sourceBreakBefore, forceKeep, afterComments, restAware,
-				forceKeepLocation, inlineMultilineBranch, ownComments, aboveComments, list, tailBlockMaxThen, tailGlueMax, headLift,
+				forceKeepLocation, inlineMultilineBranch, ownComments, aboveComments, list, tailBlockMaxThen, tailGlueMax, infix,
 				blockBranches, simpleShape
 			);
 		}
@@ -174,6 +180,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 				case CollapseAddProbe(inner): CollapseAddProbe(spine(inner));
 				case IfBreak(brk, fl): IfBreak(spine(brk), spine(fl));
 				case IfWidthExceeds(n, brk, fl): IfWidthExceeds(n, spine(brk), spine(fl));
+
 				case IfLineExceeds(n, brk, fl): IfLineExceeds(n, spine(brk), spine(fl));
 				case IfFullLineExceeds(n, brk, fl): IfFullLineExceeds(n, spine(brk), spine(fl));
 				case IfNaturalFirstLineFitsOpenDelim(n, brk, fl): IfNaturalFirstLineFitsOpenDelim(n, spine(brk), spine(fl));
@@ -195,26 +202,6 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		if (!d.match(WrapBoundary(_)) || WrapList.flatLength(d) < 0) return false;
 		final cls: Null<ChainOperatorClass> = WrapList.topLevelOperatorClass(d);
 		return cls == ChainOperatorClass.OpAddSub || cls == ChainOperatorClass.OpBool;
-	}
-
-	/**
-	 * True iff chain operand `d` is SIMPLE: one line of names, field reads and literals with the operators between them.
-	 * Complex is a forced break, a comment, or a leaf opening a paren, a call's arguments, an index, a collection or a lambda
-	 * body; a nested chain is parenthesised, or flattened into the chain's own operands. The one answer to "does this operand
-	 * fill a line with its simple neighbours", read off the leaf tags the writer set (`WrapMode.FillSimpleRuns`).
-	 */
-	public static function operandIsSimple(d: Doc): Bool {
-		if (WrapList.flatLength(d) < 0) return false;
-		var simple: Bool = true;
-		DocMeasure.walkFlatLeaves(d, leaf -> {
-			switch leaf {
-				case Text(_, _, LineComment | BlockComment | Delimiter(Paren | CallArgs | Collection, _) | Delimiter(_, Opens | Arrow)):
-					simple = false;
-				case _:
-			}
-			return !simple;
-		});
-		return simple;
 	}
 
 	/** One indent level in columns, per the configured indent character. */
@@ -303,6 +290,11 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		return op == listSep ? op : ' ${op}';
 	}
 
+	/** Whether the chain lays its broken form out as `SimpleRunsLayout`: a list has its own shapes for the same mode. */
+	private static inline function fillsSimpleRuns(mode: WrapMode, list: Null<ChainList>): Bool {
+		return mode == FillSimpleRuns && list == null;
+	}
+
 	private static function layout(
 		items: Array<Doc>, ops: Array<String>, opt: WriteOptions, rules: WrapRules, nestSuppress: Bool = false,
 		condWrapForced: Bool = false, ?sourceBreakBefore: Array<Bool>, forceKeep: Bool = false, ?afterComments: Array<Null<Doc>>,
@@ -325,7 +317,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		?aboveComments: Array<Null<Doc>>,
 		// The list this chain writes (`ElemChainEmit`). Null for every plain chain.
 		?list: ChainList,
-		tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0, headLift: Bool = false,
+		tailBlockMaxThen: Int = 0, tailGlueMax: Int = 0, ?infix: InfixChainLayout,
 		blockBranches: TernaryBlockBranches = TernaryBlockBranches.Off, simpleShape: TernarySimpleShape = TernarySimpleShape.Off
 	): Doc {
 		switch items.length {
@@ -417,8 +409,11 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 		final cuddleProbeWidth: Int = cuddleProbed ? ops[0].length + 1 + DocMeasure.flatTokenWidth(items[1]) : 0;
 
 
+		final weights: Null<ChainWeights> = infix?.weights;
 		function shapeWith(r: { mode: WrapMode, location: WrappingLocation }, cuddleLast: Bool): Doc {
-			return shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, restAware, list);
+			return fillsSimpleRuns(r.mode, list)
+				? shapeFillSimpleRuns(items, ops, cols, indentUnit, r.location, restAware, weights)
+				: shape(r.mode, r.location, items, ops, cols, indentUnit, cuddleLast, restAware, list);
 		}
 
 		function shapeAt(r: { mode: WrapMode, location: WrappingLocation }): Doc {
@@ -484,7 +479,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 				items, ops, opt, cols, evalAt, shapeAt, extraThresholds.length == 0, tailBlockMaxThen,
 				emitCascadePivot(items, ops, opt, nestSuppress, condWrapForced, restAware, evalAt, shapeAt, shapeNoWrapAt, extraThresholds)
 			);
-		return headLift && isChainOps(ops) ? chainHeadLift(laid, items, opt, cols) : closerTailGlue(laid, items, ops, opt, tailGlueMax);
+		return liftsHead(infix, ops) ? chainHeadLift(laid, items, opt, cols) : closerTailGlue(laid, items, ops, opt, tailGlueMax);
 	}
 
 	/**
@@ -730,7 +725,7 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 			case OnePerLine: shapeOnePerLine(items, ops, cols, location, cuddleLast);
 			case OnePerLineAfterFirst: shapeOnePerLineAfterFirst(items, ops, cols, location, cuddleLast);
 			case FillLine, FillLineWithLeadingBreak: shapeFillLine(items, ops, cols, indentUnit, location, restAware);
-			case FillSimpleRuns: shapeFillSimpleRuns(items, ops, cols, indentUnit, location, restAware);
+
 			// ω-cascade-emits-comments: the writer pre-empts `Ignore` at the
 			// trivia branch. Defensive fallback to shapeNoWrap on engine leakage.
 			case Ignore: shapeNoWrap(items, ops);
@@ -1762,45 +1757,20 @@ private typedef KeepGapComments = { final own: Null<Array<Null<Doc>>>; final abo
 	}
 
 	/**
-	 * `FillSimpleRuns`: each run of consecutive simple operands (`operandIsSimple`) fills its lines as `shapeFillLine` packs
-	 * them, and every other operand takes a line of its own; the first operand stays on the chain's line. A chain that mixes
-	 * `&&` with `||` holds its `&&` operands as nested chains of the `||` one, so every `||` gap breaks too. A chain where
-	 * every gap joins is `shapeFillLine` itself.
+	 * `FillSimpleRuns`: the runs of `SimpleRunsLayout`; a chain where every gap joins is `shapeFillLine` itself.
 	 */
 	private static function shapeFillSimpleRuns(
-		items: Array<Doc>, ops: Array<String>, cols: Int, indentUnit: Int, location: WrappingLocation, restAware: Bool
+		items: Array<Doc>, ops: Array<String>, cols: Int, indentUnit: Int, location: WrappingLocation, restAware: Bool,
+		weights: Null<ChainWeights>
 	): Doc {
-		final simple: Array<Bool> = items.map(operandIsSimple);
-		final mixedBool: Bool = ops.contains('&&') && ops.contains('||');
-		final joins: Array<Bool> = [ for (i => op in ops) simple[i] && simple[i + 1] && !(mixedBool && op == '||') ];
-		if (!joins.contains(false)) return shapeFillLine(items, ops, cols, indentUnit, location, restAware);
-		final runs: Array<Array<Doc>> = [];
-		for (i => doc in carriedOperands(items, ops, location)) {
-			if (i > 0 && joins[i - 1])
-				runs[runs.length - 1].push(doc)
-			else
-				runs.push([doc]);
-		}
-		final lines: Array<Doc> = [];
-		for (r => run in runs) {
-			if (r > 0) lines.push(Line('\n'));
-			// The chain's last operand leaves a column for the closer that follows the chain on its line.
-			lines.push(run.length == 1 ? run[0] : Fill(run, Line(' '), r == runs.length - 1 ? 1 : 0));
-		}
 		final nestCols: Int = location == AfterLast && isAddSubOps(ops) ? indentUnit : cols;
-		final head: Doc = runs[0].length == 1 ? lines[0] : Nest(nestCols, lines[0]);
-		return Concat([head, Nest(nestCols, Concat(lines.slice(1)))]);
+		return SimpleRunsLayout.runLines(items, ops, nestCols, location, weights)
+			?? shapeFillLine(items, ops, cols, indentUnit, location, restAware);
 	}
 
-	/** Each operand with the operator that joins it, on the side `location` puts it. */
-	private static function carriedOperands(items: Array<Doc>, ops: Array<String>, location: WrappingLocation): Array<Doc> {
-		return [
-			for (i => item in items)
-				switch location {
-					case BeforeLast: i == 0 ? item : Concat([Text('${ops[i - 1]} '), item]);
-					case AfterLast: i < ops.length ? Concat([item, Text(trailingOp(ops[i], null))]) : item;
-				}
-		];
+	/** Whether the chain asks for `chainHeadLift`, which only an operator chain can take. */
+	private static function liftsHead(infix: Null<InfixChainLayout>, ops: Array<String>): Bool {
+		return infix != null && infix.headLift && isChainOps(ops);
 	}
 
 }

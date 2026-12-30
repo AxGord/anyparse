@@ -662,6 +662,16 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	// The cascade of a `??` chain, fed by `wrapping.opNullCoalChain`. The default never breaks at the operator, the fork's
 	// layout, where an overflowing operand breaks its own brackets instead.
 	public var opNullCoalChainWrap: WrapRules = { rules: [], defaultMode: WrapMode.NoWrap };
+	// The heaviest continuation line the operands of a `??` chain may share where the cascade answers `fillSimpleRuns`: above
+	// zero, their additive weights (`exprAdditiveWeight`) are summed and an operand joins while the sum is no more than this and
+	// the line fits, beside the runs of simple operands. The first operand is never counted: the head line takes no operand by
+	// weight. `0` (the default) is off. Fed by `wrapping.opNullCoalChainMaxWeight`; read through the NullCoal ctor's
+	// `@:fmt(chainWeights)`.
+	public var opNullCoalChainMaxWeight: Int = 0;
+	// The heaviest last line of such a chain that rides the closing line of the multi-line operand before it (`}) ?? body`)
+	// when that operand ends in closers and the line fits. `0` (the default) is off. Fed by
+	// `wrapping.opNullCoalChainLightTailMaxWeight`; read through the NullCoal ctor's `@:fmt(chainWeights)`.
+	public var opNullCoalChainLightTailMaxWeight: Int = 0;
 	public var conditionWrap: WrapRules = HaxeFormat.defaultConditionWrap();
 	public var ternaryWrap: WrapRules = HaxeFormat.defaultTernaryWrap();
 	// The layout of a ternary whose branch holds a multi-line block (`cond ? macro {…} : …`): `false`

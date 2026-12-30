@@ -231,8 +231,7 @@ private typedef ItemBreak = {
 		return decisionMapped(body, (brk, rebuild) -> {
 			final token: BreakToken = new BreakToken();
 			BreakCommit(committed(brk, BodyGroup(brk)), rebuild(BreakMark(brk, token)), token);
-		})
-			?? body;
+		}) ?? body;
 	}
 
 	/**

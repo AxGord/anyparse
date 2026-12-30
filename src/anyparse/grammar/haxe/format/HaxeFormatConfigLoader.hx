@@ -571,6 +571,9 @@ import anyparse.grammar.haxe.format.HxFormatWhitespacePolicy;
 			opt.ternarySimpleBranchesOneLine = section.ternarySimpleBranches == HxFormatTernarySimplePolicy.OneLine;
 		if (section.ternarySimpleBranchesMaxWeight != null) opt.ternarySimpleBranchesMaxWeight = section.ternarySimpleBranchesMaxWeight;
 		if (section.ternaryLightThenMaxWeight != null) opt.ternaryLightThenMaxWeight = section.ternaryLightThenMaxWeight;
+		if (section.opNullCoalChainMaxWeight != null) opt.opNullCoalChainMaxWeight = section.opNullCoalChainMaxWeight;
+		if (section.opNullCoalChainLightTailMaxWeight != null)
+			opt.opNullCoalChainLightTailMaxWeight = section.opNullCoalChainLightTailMaxWeight;
 		if (section.ternarySimpleHead != null)
 			opt.ternarySimpleHeadOneLine = section.ternarySimpleHead == HxFormatTernarySimplePolicy.OneLine;
 	}

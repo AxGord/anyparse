@@ -134,9 +134,18 @@
 			"type": "anyparse.grammar.haxe.expr.HxExpr",
 			"method": "NullCoal",
 			"kind": "ParamCtor",
-			"find": "@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'))",
-			"replace": "@:fmt(captureChainNewline, relocateTrailingComments)",
+			"find": "@:fmt(captureChainNewline, relocateTrailingComments, chainHeadLift('chainHeadLift'),\n\t\tchainWeights('opNullCoalChainMaxWeight', 'opNullCoalChainLightTailMaxWeight', 'exprAdditiveWeight'))",
+			"replace": "@:fmt(captureChainNewline, relocateTrailingComments,\n\t\tchainWeights('opNullCoalChainMaxWeight', 'opNullCoalChainLightTailMaxWeight', 'exprAdditiveWeight'))",
 			"note": "a `??` chain is not head-lifted under sameLine.chainHeadLift, so `return a ?? f(<args wider than a line>)` breaks before `??` and opens the call on its continuation line instead of keeping `a ?? f(` on the head line"
+		},
+		{
+			"name": "M-BOOL-CHAIN-WEIGHED",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "And",
+			"kind": "ParamCtor",
+			"find": "chainHeadLift('chainHeadLift')",
+			"replace": "chainHeadLift('chainHeadLift'), chainWeights('opNullCoalChainMaxWeight', 'opNullCoalChainLightTailMaxWeight', 'exprAdditiveWeight')",
+			"note": "an `&&` chain reads the weight caps of the `??` chain"
 		}
 	]
 }

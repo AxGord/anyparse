@@ -800,6 +800,22 @@
 			"find": "opt.leftCurlyBeforeHeadComment = section.leftCurlyBeforeHeadComment;",
 			"replace": "{}",
 			"note": "lineEnds.leftCurlyBeforeHeadComment is read and thrown away"
+		},
+		{
+			"name": "M-NULLCOAL-WEIGHT-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrappingScalars",
+			"find": "opt.opNullCoalChainMaxWeight = section.opNullCoalChainMaxWeight",
+			"replace": "opt.opNullCoalChainMaxWeight = 0",
+			"note": "the config key is not read, so no line is shared by weight"
+		},
+		{
+			"name": "M-NULLCOAL-TAIL-WEIGHT-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyWrappingScalars",
+			"find": "opt.opNullCoalChainLightTailMaxWeight = section.opNullCoalChainLightTailMaxWeight",
+			"replace": "opt.opNullCoalChainLightTailMaxWeight = 0",
+			"note": "the config key is not read, so no last line rides a closing line"
 		}
 	]
 }
