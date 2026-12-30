@@ -271,6 +271,10 @@ import anyparse.runtime.Span;
 		return _references ? null : _inner.withParameter(before, open, name, type);
 	}
 
+	public function conditionalOpening(condition: Built): Null<String> {
+		return _statements ? null : _inner.conditionalOpening(condition);
+	}
+
 	public function callFrame(callee: Built): Null<CallFrame> {
 		return _references ? null : _inner.callFrame(callee);
 	}

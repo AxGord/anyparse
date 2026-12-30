@@ -261,6 +261,12 @@ typedef TypeHeader = {
 	public function conditional(condition: Built, body: Built): Null<Built>;
 
 	/**
+	 * What a conditional on `condition`, an expression, opens with, up to its body: the text put ahead of a body left where it
+	 * stands, a statement or an expression, so that it runs, or gives its values, only when `condition` holds.
+	 */
+	public function conditionalOpening(condition: Built): Null<String>;
+
+	/**
 	 * The statement that runs `body`, a statement, when `condition` holds and `otherwise`, a statement, when it does not;
 	 * an `otherwise` that is itself a conditional makes an else-if chain. Null when the else would bind to a conditional with no
 	 * other branch at the tail of `body` (a loop body, a nested branch) instead of to this one.

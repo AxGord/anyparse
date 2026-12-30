@@ -17,10 +17,12 @@ import anyparse.query.SymbolIndex;
 /** The resolved seams `PreferNullGuardedLoop` reads in both `run` and `fix`. */
 private typedef Seams = {
 	final forKind: String;
+	final iterationKinds: Array<String>;
 	final coalesceKind: String;
 	final arrayKind: String;
 	final emptyTypes: Array<String>;
 	final ifKinds: Array<String>;
+	final ifExpressionKinds: Array<String>;
 	final indexKind: Null<String>;
 	final safeAccessKind: Null<String>;
 	final binderKinds: Array<String>;
@@ -34,13 +36,15 @@ private typedef Seams = {
 
 /**
  * A null fallback `value ?? []` a guard may replace: its host (the loop iterating it, or the call handed it), its `??`
- * node, the guarded value, the call's facts (null: a loop), the call's answer over an empty receiver (null: a loop, or
+ * node, the guarded value, the condition the loop's guard joins (null: none), the call's
+ * facts (null: a loop), the call's answer over an empty receiver (null: a loop, or
  * a call whose binding is not proven yet), and why a guard cannot replace it (null: it can).
  */
 private typedef Fallback = {
 	final host: QueryNode;
 	final coalesce: QueryNode;
 	final value: QueryNode;
+	final condition: Null<QueryNode>;
 	final call: Null<FallbackCall>;
 	final answer: Null<EmptyAnswer>;
 	final refusal: Null<String>;
@@ -53,9 +57,24 @@ private typedef Fallback = {
  */
 private typedef FallbackCall = { final method: String; final slot: QueryNode; final module: Null<String>; };
 
+/** Where an expression stands among the clauses of a comprehension. */
+private enum ClausePlace {
+
+	/** No clause of a comprehension: a statement, an operand. */
+	Outside;
+
+	/** An element of an array literal: a value, or the loop a comprehension opens with, which no conditional may stand ahead of. */
+	First;
+
+	/** Past the first loop. `condition` is the one of the else-less conditional the clause stands right under, if any. */
+	Nested(condition: Null<QueryNode>);
+
+}
+
 /**
  * The one answer to "which loop or call takes a null fallback that a null guard replaces": flags
- * `for (x in e ?? []) body` and rewrites it to `if (e != null) for (x in e) body`, and flags a call whose answer over
+ * `for (x in e ?? []) body` and rewrites it to `if (e != null) for (x in e) body`,
+ * a loop nested in a comprehension too, and flags a call whose answer over
  * an empty receiver is fixed (`ExecutionShape.emptyReceiverAnswers`: Haxe `Lambda.exists`, `foreach`, `count`), on
  * the receiver or the module's first argument, rewriting it to a null test joined to the call on `e`:
  * `e != null && e.exists(f)`, `e == null || e.foreach(f)`, `e != null ? e.count(f) : 0`. A call is flagged only where
@@ -77,12 +96,17 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
  * - a comment sits inside the iterable or the call's parenthesized receiver: the rewrite would drop or duplicate it.
  *
  * A fallback other than the empty array literal (`e ?? other`) is a different loop and is not flagged, nor is a call of
- * another method. A loop in a comprehension is an expression node of another kind and is not flagged either.
+ * another method.
+ *
+ * In a comprehension a site is a loop past the first one, right in its body or under an `if` there;
+ * the test joins the condition of an `if` right above it (`if (c && e != null) for (x in e)`). The
+ * first loop of a comprehension is no site: the compiler takes no `if` as its first clause.
  *
  * ## Grammar-agnostic
  *
- * Driven by `forStmtKind`, `nullCoalesceKind`, `arrayLiteralKind` and `emptyLiteralTypes` (any unset → no-op), plus
- * the optional `ifStatementKinds`, `indexAccessKind`, `nullSafeAccessKind` and `iterationValueBinderKinds`; the call
+ * Driven by `forStmtKind`, `nullCoalesceKind`, `arrayLiteralKind` and `emptyLiteralTypes` (any unset →
+ * no-op), plus the optional `iterationBindingKinds` (unset → no loop in a comprehension), `ifStatementKinds`,
+ * `ifExpressionKinds`, `indexAccessKind`, `nullSafeAccessKind` and `iterationValueBinderKinds`; the call
  * arm also reads `callKind`, `fieldAccessKind`, `parenKind` and `ExecutionShape.emptyReceiverAnswers`, and the rewrite
  * is built by the grammar's `Constructs`.
  */
@@ -106,9 +130,6 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 	private static final OTHER_CONTAINER: String = 'the iterable is not a container the empty literal stands for';
 	private static final DANGLING_ELSE: String = 'the else after the loop would bind to the guard';
 	private static final COMMENTED: String = 'a comment sits inside the iterable';
-
-	/** The opening of the guard the fix writes, up to the guarded value. */
-	private static final GUARD_HEAD: String = 'if (';
 
 	public function new() {
 		super(
@@ -138,9 +159,10 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 	}
 
 	/**
-	 * Rewrite each flagged loop a guard can replace to `if (<e> != null) for (<binder> in <e>) body`, and
-	 * each flagged call to a null test of `<e>` joined to the call on `<e>` itself (`callEdit`). Of two nested edits the
-	 * inner one waits for the next pass.
+	 * Rewrite each flagged loop a guard can replace to `if (<e> != null) for (<binder> in <e>) body` (`loopEdit`), and
+	 * each flagged call to a null test of `<e>` joined to the call on `<e>` itself (`callEdit`). Of two overlapping edits
+	 * one is written and the other waits for the next pass: of two nested calls the inner one waits, and a loop whose test
+	 * joins the condition above it is never written in one pass with a call flagged inside that condition.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		final build: Null<Constructs> = plugin.constructs();
@@ -152,28 +174,58 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 				final span: Null<Span> = f.coalesce.span;
 				if (span != null && f.refusal == null) byKey['${span.from}:${span.to}'] = f;
 			}
-			final guarded: Array<GuardedEdit> = [];
+			final calls: Array<GuardedEdit> = [];
+			final loops: Array<GuardedEdit> = [];
 			RunScan.eachMatched(violations, byKey, (f, span) -> {
 				final call: Null<FallbackCall> = f.call;
 				final answer: Null<EmptyAnswer> = f.answer;
-				final loopSpan: Null<Span> = f.host.span;
-				final valueSpan: Null<Span> = f.value.span;
-				if (call != null) {
-					final edit: Null<GuardedEdit> = answer == null || build == null ? null : callEdit(f, call, answer, source, build);
-					if (edit != null) guarded.push(edit);
-					return;
-				}
-				if (loopSpan == null || valueSpan == null) return;
-				final value: String = source.substring(valueSpan.from, valueSpan.to);
-				// The value lands left of `!=`, where an operand that binds looser needs parentheses: a hole for ParenGuard.
-				guarded.push({
-					span: new Span(loopSpan.from, span.to),
-					text: '$GUARD_HEAD$value != null) ${source.substring(loopSpan.from, span.from)}$value',
-					holes: [new Span(GUARD_HEAD.length, GUARD_HEAD.length + value.length)]
-				});
+				final edit: Null<GuardedEdit> = if (build == null)
+					null;
+				else if (call == null)
+					loopEdit(f, span, source, build);
+				else if (answer == null)
+					null;
+				else
+					callEdit(f, call, answer, source, build);
+				if (edit != null) (call == null ? loops : calls).push(edit);
 			});
-			return ParenGuard.guard(source, RunScan.disjoint(guarded), plugin);
+			final kept: Array<GuardedEdit> = RunScan.disjoint(calls.concat(loops));
+			// `ParenGuard` tries a pair around every edit of its set at once: a loop's edit takes none, and beside one no call gets its own
+			return ParenGuard.guard(source, kept.filter(edit -> calls.contains(edit)), plugin)
+				.concat([ for (edit in kept) if (loops.contains(edit)) { span: edit.span, text: edit.text } ]);
 		});
+	}
+
+	/**
+	 * The loop put under a null test of its value and iterating the value itself, `coalesce` the span of the fallback it
+	 * iterates now. The test joins the condition the loop stands right under in a comprehension; under none, or under one the
+	 * grammar does not join it to, it opens a conditional of its own ahead of the loop. The edit ends at the iterable, so a
+	 * loop nested in the body is rewritten in the same pass.
+	 */
+	private static function loopEdit(f: Fallback, coalesce: Span, source: String, build: Constructs): Null<GuardedEdit> {
+		final loopSpan: Null<Span> = f.host.span;
+		final valueSpan: Null<Span> = f.value.span;
+		if (loopSpan == null || valueSpan == null) return null;
+		final value: Null<Built> = build.copied(source, valueSpan, Expression);
+		final test: Null<Built> = value == null ? null : build.nullTest(value, false);
+		if (value == null || test == null) return null;
+		final conditionSpan: Null<Span> = f.condition?.span;
+		final condition: Null<Built> = conditionSpan == null ? null : build.copied(source, conditionSpan, Expression);
+		final joined: Null<Built> = condition == null ? null : build.logical(Conjunction, condition, test);
+		if (conditionSpan != null && joined != null)
+			return {
+				span: new Span(conditionSpan.from, coalesce.to),
+				text: joined.text + source.substring(conditionSpan.to, coalesce.from) + value.text,
+				holes: []
+			};
+		final opening: Null<String> = build.conditionalOpening(test);
+		return opening == null
+			? null
+			: {
+				span: new Span(loopSpan.from, coalesce.to),
+				text: opening + source.substring(loopSpan.from, coalesce.from) + value.text,
+				holes: []
+			};
 	}
 
 	/**
@@ -212,7 +264,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 		tree: QueryNode, source: String, file: String, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>, s: Seams
 	): Array<Fallback> {
 		final collected: Array<Fallback> = [];
-		collect(tree, ElementSpan.lazyRegions(source, plugin), s, [], collected);
+		collect(tree, Outside, ElementSpan.lazyRegions(source, plugin), s, [], collected);
 		final found: Array<Fallback> = collected.exists(f -> f.call != null)
 			? bound(collected, tree, source, file, plugin, index, s) : collected;
 		if (!found.exists(f -> f.refusal == null)) return found;
@@ -231,6 +283,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 				host: f.host,
 				coalesce: f.coalesce,
 				value: f.value,
+				condition: f.condition,
 				call: f.call,
 				answer: f.answer,
 				refusal: refusal
@@ -262,6 +315,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 				host: f.host,
 				coalesce: f.coalesce,
 				value: f.value,
+				condition: null,
 				call: call,
 				answer: answer,
 				refusal: f.refusal
@@ -296,29 +350,63 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 	}
 
 	/**
-	 * Collects the fallback loops and calls under `node`. `elseEnds` holds the end of every enclosing then-branch that an `else`
-	 * follows: a loop ending there has that `else` right after it. A matched loop's iterable is not descended into,
-	 * so no two edits overlap.
+	 * Collects the fallback loops and calls under `node`, which stands at `place`. `elseEnds` holds the end of every enclosing
+	 * then-branch that an `else` follows: a loop ending there has that `else` right after it. A matched loop's iterable is not
+	 * descended into, so no two edits overlap.
 	 */
 	private static function collect(
-		node: QueryNode, regions: () -> Array<LexRegion>, s: Seams, elseEnds: Array<Int>, out: Array<Fallback>
+		node: QueryNode, place: ClausePlace, regions: () -> Array<LexRegion>, s: Seams, elseEnds: Array<Int>, out: Array<Fallback>
 	): Void {
-		final found: Null<Fallback> = if (node.kind == s.forKind)
-			fallbackOf(node, regions, s, elseEnds)
+		final found: Null<Fallback> = if (guardableLoop(node, place, s))
+			fallbackOf(node, conditionAt(place), regions, s, elseEnds)
 		else if (node.kind == s.callKind)
 			callFallbackOf(node, regions, s)
 		else
 			null;
 		if (found != null) out.push(found);
 		var ends: Array<Int> = elseEnds;
-		if (s.ifKinds.contains(node.kind) && BranchChain.hasElse(node)) {
+		if ((s.ifKinds.contains(node.kind) || s.ifExpressionKinds.contains(node.kind)) && BranchChain.hasElse(node)) {
 			final thenSpan: Null<Span> = BranchChain.thenOf(node).span;
 			if (thenSpan != null) ends = elseEnds.concat([thenSpan.to]);
 		}
-		for (c in node.children) if (found == null || c != found.coalesce) collect(c, regions, s, ends, out);
+		final inside: ClausePlace = placeInside(node, place, s);
+		for (c in node.children) if (found == null || c != found.coalesce) collect(c, inside, regions, s, ends, out);
 	}
 
-	private static function fallbackOf(loop: QueryNode, regions: () -> Array<LexRegion>, s: Seams, elseEnds: Array<Int>): Null<Fallback> {
+	/** Whether `node` at `place` is a loop a guard may stand ahead of: a statement, or a loop nested in a comprehension. */
+	private static function guardableLoop(node: QueryNode, place: ClausePlace, s: Seams): Bool {
+		return switch place {
+			case Outside: node.kind == s.forKind;
+			case First: false;
+			case Nested(_): s.iterationKinds.contains(node.kind);
+		}
+	}
+
+	private static function conditionAt(place: ClausePlace): Null<QueryNode> {
+		return switch place {
+			case Nested(condition): condition;
+			case Outside, First: null;
+		}
+	}
+
+	/**
+	 * Where the children of `node` stand, `node` itself standing at `place`;
+	 * an iterable or a condition is no loop, so it may share the body's.
+	 */
+	private static function placeInside(node: QueryNode, place: ClausePlace, s: Seams): ClausePlace {
+		if (node.kind == s.arrayKind) return First;
+		return switch place {
+			case First, Nested(_) if (s.iterationKinds.contains(node.kind)): Nested(null);
+			case Nested(_) if (s.ifExpressionKinds.contains(node.kind)):
+				Nested(BranchChain.hasElse(node) ? null : BranchChain.condOf(node));
+			case _: Outside;
+		}
+	}
+
+	/** The fallback `loop` iterates, `condition` the one it stands right under in a comprehension; null when it iterates none. */
+	private static function fallbackOf(
+		loop: QueryNode, condition: Null<QueryNode>, regions: () -> Array<LexRegion>, s: Seams, elseEnds: Array<Int>
+	): Null<Fallback> {
 		final iterable: Null<QueryNode> = NominalTypes.iterationIterable(loop, s.binderKinds);
 		final value: Null<QueryNode> = iterable == null ? null : guardedValue(iterable, s);
 		final span: Null<Span> = iterable?.span;
@@ -327,6 +415,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 			host: loop,
 			coalesce: iterable,
 			value: value,
+			condition: condition,
 			call: null,
 			answer: null,
 			refusal: elseEnds.contains(loopSpan.to) ? DANGLING_ELSE : valueRefusal(value, span, regions, s)
@@ -365,6 +454,7 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 			host: call,
 			coalesce: coalesce,
 			value: value,
+			condition: null,
 			call: { method: method, slot: slot, module: module },
 			answer: null,
 			refusal: valueRefusal(value, span, regions, s)
@@ -404,10 +494,12 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 		final emptyTypes: Null<Array<String>> = shape.emptyLiteralTypes;
 		return forKind == null || coalesceKind == null || arrayKind == null || emptyTypes == null ? null : {
 			forKind: forKind,
+			iterationKinds: shape.iterationBindingKinds ?? [],
 			coalesceKind: coalesceKind,
 			arrayKind: arrayKind,
 			emptyTypes: emptyTypes,
 			ifKinds: shape.ifStatementKinds ?? [],
+			ifExpressionKinds: shape.ifExpressionKinds ?? [],
 			indexKind: shape.indexAccessKind,
 			safeAccessKind: shape.nullSafeAccessKind,
 			binderKinds: shape.iterationValueBinderKinds ?? [],

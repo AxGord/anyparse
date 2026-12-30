@@ -162,6 +162,16 @@ using Lambda;
 		return node == null ? null : conditionalOf(condition, node);
 	}
 
+	public function conditionalOpening(condition: Built): Null<String> {
+		final hole: Null<Built> = _parseBack.rooted(PROBE_NAME, Expression, HaxeParseBackKinds.NAME);
+		final body: Null<Built> = hole == null ? null : evaluating(hole);
+		final probe: Null<Built> = body == null ? null : conditional(condition, body);
+		if (probe == null) return null;
+		// `conditional` has read the probe back as one conditional, whose children are its condition and its body
+		final whole: Null<QueryNode> = _parseBack.slot(probe.text, Statement)?.shift();
+		return whole == null ? null : piece(probe.text, whole, whole.span?.from, whole.children[1].span?.from);
+	}
+
 	public function alternative(condition: Built, body: Built, otherwise: Built): Null<Built> {
 		final thenNode: Null<HxStatementT> = statementOf(body);
 		final elseNode: Null<HxStatementT> = statementOf(otherwise);

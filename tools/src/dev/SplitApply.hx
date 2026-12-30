@@ -298,7 +298,7 @@ final class SplitApply {
 	/** The new line that takes the parent's duty: the last one no other waits for; null when a line names a duty itself. */
 	private static function carrierOf(lines: Array<SplitLineJson>): Null<String> {
 		if (lines.exists(line -> ownDuty(line) != null)) return null;
-		final waited: Array<String> = [ for (line in lines) for (id in line.after ?? []) id ];
+		final waited: Array<String> = [ for (line in lines) if (line.after != null) for (id in line.after) id ];
 		final free: Array<SplitLineJson> = lines.filter(line -> !waited.contains(line.id));
 		// Lines that wait for each other in a ring leave none free: the queue CLI refuses that list, by its own message.
 		final last: Array<SplitLineJson> = free.length > 0 ? free : lines;
@@ -311,11 +311,13 @@ final class SplitApply {
 			for (line in known) if (line.status == AWAITING || OPEN.contains(line.status)) line.id => named(line.priority)
 		];
 		for (line in lines) priorities[line.id] = named(line.priority);
-		return [ for (line in lines) for (id in line.after ?? []) {
-			final mine: String = named(line.priority);
-			final theirs: String = priorities[id] ?? mine;
-			if (PRIORITIES.indexOf(theirs) > PRIORITIES.indexOf(mine)) '${line.id} ($mine) waits for $id ($theirs)';
-		} ];
+		return [
+			for (line in lines) if (line.after != null) for (id in line.after) {
+				final mine: String = named(line.priority);
+				final theirs: String = priorities[id] ?? mine;
+				if (PRIORITIES.indexOf(theirs) > PRIORITIES.indexOf(mine)) '${line.id} ($mine) waits for $id ($theirs)';
+			}
+		];
 	}
 
 	/** The duty a new line names itself; null when it names none or a blank one, which the queue CLI takes for none. */

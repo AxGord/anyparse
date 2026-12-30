@@ -313,7 +313,9 @@ typedef AutoJob = {
 		final missing: Array<String> = [];
 		for (member => fixtures in pins) {
 			final killed: Array<String> = [
-				for (o in outcomes) if (o.member == member && o.verdict == KILLED) for (fixture in o.failedFixtures ?? []) fixture
+				for (o in outcomes)
+					if (o.member == member && o.verdict == KILLED && o.failedFixtures != null)
+						for (fixture in o.failedFixtures) fixture
 			];
 			for (fixture in fixtures) if (!killed.contains(fixture))
 				missing.push('auto control $fixture: auto:$member killed no runnable non-equivalent mutant');

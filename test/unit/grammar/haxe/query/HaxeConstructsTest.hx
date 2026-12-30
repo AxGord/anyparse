@@ -496,6 +496,16 @@ using anyparse.util.Arrays;
 		Assert.isNull(build.withParameter(3, -1, 'a, b', sure(build.typeRef('Src'))), 'a name that is no identifier');
 	}
 
+	/** A conditional's opening stands ahead of a body left in place, statement or expression; a condition that is no expression fails. */
+	@:pin('control')
+	@:killer('M-CONSTRUCTS-CONDITIONAL-OPENING-CUT')
+	public function testAConditionalOpensUpToItsBody(): Void {
+		final build: Constructs = constructs();
+		Assert.equals('if (c) ', build.conditionalOpening(copied(build, 'c')));
+		Assert.equals('if (a || b.c != null) ', build.conditionalOpening(copied(build, 'a || b.c != null')));
+		Assert.isNull(build.conditionalOpening(sure(build.typeRef('Map<String, Int>'))), 'a type reference is no condition');
+	}
+
 	/** A call frame opens on its callee and separates two arguments; a callee that is no expression fails. */
 	@:pin('control')
 	@:killer('M-CONSTRUCTS-CALL-FRAME-SEPARATOR')

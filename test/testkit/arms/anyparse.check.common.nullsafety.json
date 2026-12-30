@@ -465,6 +465,78 @@
 			"note": "the fix re-proves with no file, so a capture the run accepted is left unrewritten"
 		},
 		{
+			"name": "M-GUARDED-LOOP-NESTED",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "guardableLoop",
+			"find": "case Nested(_): s.iterationKinds.contains(node.kind);",
+			"replace": "case Nested(_): false;",
+			"note": "a loop nested in a comprehension is never flagged"
+		},
+		{
+			"name": "M-GUARDED-LOOP-FIRST-CLAUSE",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "guardableLoop",
+			"find": "case First: false;",
+			"replace": "case First: true;",
+			"note": "the first loop of a comprehension is flagged, and its guard is a clause the compiler refuses there"
+		},
+		{
+			"name": "M-GUARDED-LOOP-JOIN",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "placeInside",
+			"find": "BranchChain.hasElse(node) ? null : BranchChain.condOf(node)",
+			"replace": "null",
+			"note": "the test of a nested loop opens a second conditional under the one right above it instead of joining its condition"
+		},
+		{
+			"name": "M-GUARDED-LOOP-JOIN-ELSE",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "placeInside",
+			"find": "BranchChain.hasElse(node) ? null : BranchChain.condOf(node)",
+			"replace": "BranchChain.condOf(node)",
+			"note": "the test of a loop on the else side joins the condition, so the then side is taken by the wrong test"
+		},
+		{
+			"name": "M-GUARDED-LOOP-CONDITION-PAST-LOOP",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "placeInside",
+			"find": "if (s.iterationKinds.contains(node.kind)): Nested(null);",
+			"replace": "if (s.iterationKinds.contains(node.kind)): Nested(conditionAt(place));",
+			"note": "the test joins a condition another loop stands between"
+		},
+		{
+			"name": "M-GUARDED-LOOP-OWN-CLAUSE",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "loopEdit",
+			"find": "final opening: Null<String> = build.conditionalOpening(test);",
+			"replace": "final opening: Null<String> = null;",
+			"note": "a loop with no condition to join is reported and never rewritten"
+		},
+		{
+			"name": "M-GUARDED-LOOP-NESTED-ELSE",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "collect",
+			"find": " || s.ifExpressionKinds.contains(node.kind)",
+			"replace": "",
+			"note": "the else that followed a nested loop binds to the new guard"
+		},
+		{
+			"name": "M-GUARDED-LOOP-OVERLAP",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "fix",
+			"find": "RunScan.disjoint(calls.concat(loops))",
+			"replace": "calls.concat(loops)",
+			"note": "a loop's edit and the edit of a call inside the condition it joins are written over each other in one pass"
+		},
+		{
+			"name": "M-GUARDED-CALL-BESIDE-LOOP",
+			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
+			"method": "fix",
+			"find": "(call == null ? loops : calls).push(edit)",
+			"replace": "calls.push(edit)",
+			"note": "a loop's edit in the set the parentheses are proven over leaves every call of the pass bare, so an addition takes only the null test"
+		},
+		{
 			"name": "M-PSN-RUN-LAST-ONLY",
 			"type": "anyparse.check.common.nullsafety.PreferSafeNav",
 			"method": "guardRuns",
@@ -561,8 +633,8 @@
 			"name": "M-GUARDED-CALL-HOST-PARENS",
 			"type": "anyparse.check.common.nullsafety.PreferNullGuardedLoop",
 			"method": "fix",
-			"find": "ParenGuard.guard(source, RunScan.disjoint(guarded), plugin)",
-			"replace": "[ for (e in RunScan.disjoint(guarded)) { span: e.span, text: e.text } ]",
+			"find": "ParenGuard.guard(source, kept.filter(edit -> calls.contains(edit)), plugin)",
+			"replace": "[ for (edit in kept) if (calls.contains(edit)) { span: edit.span, text: edit.text } ]",
 			"note": "the rewrite is spliced bare into a host that binds tighter, so a negation or an addition takes only its first operand"
 		},
 		{

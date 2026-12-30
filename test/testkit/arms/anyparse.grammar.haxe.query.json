@@ -792,6 +792,14 @@
 			"note": "the separator is cut from the start of the first argument, so the probe's own argument lands between two real ones"
 		},
 		{
+			"name": "M-CONSTRUCTS-CONDITIONAL-OPENING-CUT",
+			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+			"method": "conditionalOpening",
+			"find": "whole.children[1].span?.from",
+			"replace": "whole.children[0].span?.to",
+			"note": "the opening ends at the condition, so the body is put inside the condition's delimiters"
+		},
+		{
 			"name": "M-CONSTRUCTS-LOGICAL-JUNCTION",
 			"type": "anyparse.grammar.haxe.query.HaxeOperatorNodes",
 			"method": "logicalExpr",
