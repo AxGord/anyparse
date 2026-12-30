@@ -96,7 +96,7 @@ import anyparse.query.cli.command.LintFixVerify;
 	 * names for `v` says which configuration it was warmed and queried under.
 	 */
 	private static final DISPLAY_MAIN: String = 'class Main {\n\n\tstatic function pick() {\n\t\treturn #if flag 1 #else \'a\' #end;\n'
-		+ '\t}\n\n\tpublic static function main() {\n\t\tvar v = pick();\n\t\ttrace(v);\n\t}\n\n}\n';
+		+ '\t}\n\n\tpublic static function main() {\n\t\t#if flag\n\t\tvar v = pick();\n\t\ttrace(v);\n\t\t#end\n\t}\n\n}\n';
 
 	private static final CLI_HXML: String = '-cp .\n-main Main\n';
 

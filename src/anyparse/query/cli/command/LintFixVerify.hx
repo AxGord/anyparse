@@ -17,6 +17,7 @@ import anyparse.query.ExitCode.*;
 import anyparse.query.OracleProvider;
 import anyparse.util.Compare;
 import anyparse.check.OracleRounds;
+import anyparse.check.scan.BranchGatedOracle;
 
 using anyparse.util.Arrays;
 using anyparse.util.Groups;
@@ -687,13 +688,14 @@ private typedef DisplayHandle = {
 	 * (`CompilerFacts.dropped` empty — a configuration missing from the table could type a declaration differently, and
 	 * agreement is what the facts oracle answers on), reading each of `files` as it is now; the display server of `display`
 	 * is started only for a file whose facts cannot be placed in it, or alone when the run has no such facts. Null when
-	 * neither is there.
+	 * neither is there. Either answer is a type of the builds that compiled, so it passes `BranchGatedOracle` first.
 	 */
 	private static function assistedOracle(
 		plugin: GrammarPlugin, display: DisplayHandle, files: Array<{ file: String, source: String }>
 	): Null<TypeOracle> {
 		final facts: Null<TypeOracle> = OracleProviders.of(plugin).factsForFiles(plugin, files, displayOf.bind(display));
-		return facts ?? displayOf(display);
+		final asked: Null<TypeOracle> = facts ?? displayOf(display);
+		return asked == null ? null : new BranchGatedOracle(asked, plugin, files);
 	}
 
 	/** The display server of `handle`, started on the first call (`startDisplay`); null when none would start. */

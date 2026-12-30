@@ -112,6 +112,13 @@ private typedef Frame = {
 	public static function unproven(
 		source: String, shape: RefShape, spans: Array<Span>, defines: Array<String>, regions: Array<LexRegion>
 	): Null<String> {
+		return unprovenUnder(source, shape, spans, { defined: defines, undefined: [] }, regions);
+	}
+
+	/** `unproven` under facts a caller states in both directions: a flag in `facts.undefined` is provably not set. */
+	public static function unprovenUnder(
+		source: String, shape: RefShape, spans: Array<Span>, facts: DefineFacts, regions: Array<LexRegion>
+	): Null<String> {
 		if (spans.length == 0) return null;
 		final directives: Array<CondDirective> = CondDirectives.scan(source, shape, () -> regions);
 		if (directives.length == 0) return null;
@@ -135,7 +142,7 @@ private typedef Frame = {
 			// to whatever branch was open, and the directive is what ends that branch.
 			final before: Null<String> = answerBelow(directive.span.from);
 			if (before != null) return before;
-			apply(frames, source, directive, shape, { defined: defines, undefined: [] });
+			apply(frames, source, directive, shape, facts);
 			// A point landing INSIDE a directive's own span is not code, so nothing about it is
 			// being verified; it is read as the state the directive leaves behind. `probePoints`
 			// never produces one — it takes `directive.span.to`, which is past the directive —
@@ -252,6 +259,35 @@ private typedef Frame = {
 	public static function conditionValueFacts(source: String, directive: CondDirective, shape: RefShape, facts: DefineFacts): Null<Bool> {
 		final span: Null<Span> = directive.condition;
 		return span == null ? null : evaluateFacts(source.substring(span.from, span.to), shape, facts);
+	}
+
+	/**
+	 * The defines every build that compiles the position `at` of `source` agrees on — the one answer to "what does the `#if`
+	 * around this position prove": each enclosing branch's own condition holds and those of the branches before it do not. A
+	 * flag alone, a negation, a conjunction that holds and a disjunction that does not are taken apart; anything else (a
+	 * comparison, a disjunction that holds) proves nothing here.
+	 */
+	public static function provenAt(source: String, shape: RefShape, at: Int, regions: Array<LexRegion>): DefineFacts {
+		final chains: Array<Array<{ condition: Null<Span>, holds: Bool }>> = [];
+		for (directive in CondDirectives.scan(source, shape, () -> regions)) {
+			if (directive.span.from > at) break;
+			if (directive.keyword == shape.conditionalEndKeyword) {
+				chains.pop();
+				continue;
+			}
+			final own: { condition: Null<Span>, holds: Bool } = { condition: directive.condition, holds: true };
+			final chain: Array<{ condition: Null<Span>, holds: Bool }> = directive.keyword == shape.conditionalIfKeyword
+				? [] : (chains.pop() ?? []).map(link -> { condition: link.condition, holds: false });
+			chains.push(chain.concat([own]));
+		}
+		final facts: DefineFacts = { defined: [], undefined: [] };
+		final read: Null<(condition: String) -> Null<CondExpr>> = shape.conditionExpr;
+		if (read != null) for (chain in chains) for (link in chain) {
+			final condition: Null<Span> = link.condition;
+			final tree: Null<CondExpr> = condition == null ? null : read(source.substring(condition.from, condition.to));
+			if (tree != null) prove(tree, link.holds, facts);
+		}
+		return facts;
 	}
 
 	/** Three-valued negation: an unknown operand stays unknown. */
@@ -419,6 +455,23 @@ private typedef Frame = {
 	 */
 	private static function versionOf(content: String): Null<CondValue> {
 		return content.indexOf('\\') >= 0 ? null : CondValues.version(content);
+	}
+
+	/** Add to `facts` the flags that `tree` being true (`holds`) or false decides. */
+	private static function prove(tree: CondExpr, holds: Bool, facts: DefineFacts): Void {
+		switch tree {
+			case Flag(name):
+				(holds ? facts.defined : facts.undefined).push(name);
+			case Not(operand):
+				prove(operand, !holds, facts);
+			case And(left, right) if (holds):
+				prove(left, true, facts);
+				prove(right, true, facts);
+			case Or(left, right) if (!holds):
+				prove(left, false, facts);
+				prove(right, false, facts);
+			case _:
+		}
 	}
 
 }

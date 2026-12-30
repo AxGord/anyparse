@@ -105,9 +105,64 @@ Anything else (`null`, a ternary, a generic call) stays report-only.
 final parts = line.split(',');   // --fix: final parts:Array<String> = line.split(',');
 ```
 
+With a `compilerOracle` configured the oracle-assisted pass writes the type the compiler inferred, unless what it was
+inferred from is written per `#if` branch. The compiler answers for the builds it compiled, so agreement between
+several oracle builds proves nothing about a branch none of them takes. The fix declines, names what it reached, and
+the finding stays when the initializer reaches (the forms not read are listed below):
+
+- a member, a local, a parameter, a local function or a structure field declared in more than one `#if` branch, whose
+  declarations do not all write one type (a missing type counts as unknown);
+- a member inherited from a supertype, or an extension brought in by a `using`, that differs per branch in the same way;
+- a name imported per branch, in the file or in an ambient `import.hx`;
+- a member read through an alias that names another type per branch, also behind a second alias or as a type argument
+  (`Array<Alias>` read by index, by a loop, by a lambda or through a generic result);
+- a value itself written under `#if`.
+
+```haxe
+#if pixijs
+public static function texture(a:String):Texture …
+#else
+public static function texture(a:String):Tile …
+#end
+
+final t = Assets.texture(name);                  // left: `Assets.texture` is declared per `#if` branch …
+final all = [for (n in names) Assets.texture(n)]; // left, for the same reason
+```
+
+The initializer is followed through un-annotated locals, members, parameters and lambdas down to a written type. A
+block, an arm of a `switch` and a `try` count by their last value; an `is` test and a sum with a string literal have a
+type of their own. An alias declared per branch is written by its own name, which every build spells alike. Inside a
+region whose condition admits only one of the branches (`#if pixijs`) the type is written.
+
+Left without a type although every build gives it one:
+
+- a region is read by the flags its condition proves one by one, so in a chain of three branches
+  (`#if heaps … #elseif pixijs … #else`) a local under `#if pixijs` declines: `heaps` may be defined there too;
+- an alias or a supertype with the `#if` inside its own declaration (`typedef A = #if pixijs X #else Y #end;`) counts
+  as different in every region, an alias also when both branches write one target;
+- a local function declared per branch counts by its whole signature, also where only its result is read;
+- a receiver counts by its whole type, its elements and other fields included, even where the member read is typed
+  without them: `[Assets.texture('a')].length`, `{k: Assets.texture('a'), n: 1}.n`,
+  `final arr = [Assets.texture('a')]; arr.length`, `names.map(n -> Assets.texture(n)).length`.
+
+Not read, so the type of the compiled build is still written:
+
+- a call or a member no index of the run resolves, such as one of a library outside the scope;
+- a member per branch (a method, a field or a structure field) whose receiver the rule cannot type, also when its class
+  is in the scope: an element (`xs[0].many()`), a map value (`m[k]?.many()`), a generic result (`g.get().many()`,
+  `g.v.many()`), a field of an anonymous structure (`o.s.many()`), a `??` value, an array a call returned
+  (`xs.filter(f)[0].many()`), or a name a `case` pattern captures. The binder of a `for` over a written container is
+  typed only when the run indexes the whole project (`resolutionRoots`);
+- a type argument written per branch in a supertype (`extends Gen<#if pixijs Int #else String #end>`);
+- a module-level function or variable, declared per branch or typed by something that is;
+- a parameter of an enum constructor declared per branch, bound by a `case` pattern;
+- what an abstract declares per branch for an operator, for `[]` or behind `@:forward`, and an `iterator()` per branch.
+
+`explicit-type` and `avoid-dynamic` pass their compiler-named types through the same question.
+
 ## `explicit-type`
 
-a member field with no `:Type`, a function parameter with no `:Type`, or a function with no return type; `Warning`. `--fix` fills the statically-certain subset: an initializer that is a literal (`String` / `Int` / `Float` / `Bool`), a `new T<…>()` with written type params, or a typed cast / check-type yields its `:T` — enclosing parentheses are peeled first, so `(-1)` pins the same `Int` as `-1`; a block-bodied function whose own scope holds no value-return and no throw (nested functions and lambdas do not count; a throw-only body unifies with any type) gains `: Void` — anything else stays report-only. A missing NON-`Void` return type has no structural evidence at all, so it is the `OracleAssisted` pass: with a `compilerOracle` configured, a warm display server is asked for the method's own type at its name token, the printed `(params) -> Result` is split at its parameter group, its COMPILER-QUALIFIED names are reduced to what a source file can actually spell — shared with `explicit-local-type` and `avoid-dynamic` inside `normalizeWith`, so no oracle consumer can skip it. Three unwritable forms: a CLASS type parameter (`pkg.Box.T`), a METHOD type parameter (`pair.U`), and a PRIVATE module type (`pkg._Holder.Entry`). An upper-case segment anywhere but last marks the class form, since a secondary module type comes out as `pack.Sub`; the method form is stripped only for a function that DECLARES type parameters; a private type is spelled bare when the annotated file IS that module (package path compared, not just the basename) and the whole annotation is REFUSED when it belongs to another module, which nothing can name from here. The result is then normalised / import-shortened exactly as before; any file whose annotations break the build is reverted to report-only. Without the key the pass never runs. A constructor (`new`) is exempt from the return-type rule and enum-abstract values from the field rule; interface members are checked like any other. Stating types everywhere is a documented project rule. The enum-abstract-value exemption follows `checkstyle.json` `Type.ignoreEnumAbstractValues` (default `true`; set `false` to flag untyped enum-abstract values too)
+a member field with no `:Type`, a function parameter with no `:Type`, or a function with no return type; `Warning`. `--fix` fills the statically-certain subset: an initializer that is a literal (`String` / `Int` / `Float` / `Bool`), a `new T<…>()` with written type params, or a typed cast / check-type yields its `:T` — enclosing parentheses are peeled first, so `(-1)` pins the same `Int` as `-1`; a block-bodied function whose own scope holds no value-return and no throw (nested functions and lambdas do not count; a throw-only body unifies with any type) gains `: Void` — anything else stays report-only. A missing NON-`Void` return type has no structural evidence at all, so it is the `OracleAssisted` pass: with a `compilerOracle` configured, a warm display server is asked for the method's own type at its name token, the printed `(params) -> Result` is split at its parameter group, its COMPILER-QUALIFIED names are reduced to what a source file can actually spell — shared with `explicit-local-type` and `avoid-dynamic` inside `normalizeWith`, so no oracle consumer can skip it. Three unwritable forms: a CLASS type parameter (`pkg.Box.T`), a METHOD type parameter (`pair.U`), and a PRIVATE module type (`pkg._Holder.Entry`). An upper-case segment anywhere but last marks the class form, since a secondary module type comes out as `pack.Sub`; the method form is stripped only for a function that DECLARES type parameters; a private type is spelled bare when the annotated file IS that module (package path compared, not just the basename) and the whole annotation is REFUSED when it belongs to another module, which nothing can name from here. The result is then normalised / import-shortened exactly as before; any file whose annotations break the build is reverted to report-only. A type that depends on which `#if` branch the build compiled is declined, as under `explicit-local-type`; a parameter type copied from a supertype method is declined too when the method is declared per branch with different types. Without the key the pass never runs. A constructor (`new`) is exempt from the return-type rule and enum-abstract values from the field rule; interface members are checked like any other. Stating types everywhere is a documented project rule. The enum-abstract-value exemption follows `checkstyle.json` `Type.ignoreEnumAbstractValues` (default `true`; set `false` to flag untyped enum-abstract values too)
 
 ## `hand-rolled-flag-set`
 

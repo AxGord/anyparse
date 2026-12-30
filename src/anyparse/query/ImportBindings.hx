@@ -1,6 +1,7 @@
 package anyparse.query;
 
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.SymbolIndex.AmbientImportGroup;
 import anyparse.query.SymbolIndex.FileInfo;
 import anyparse.query.SymbolIndex.ImportInfo;
 import anyparse.query.SymbolIndex.ResolvedType;
@@ -375,6 +376,11 @@ typedef BindingCollision = { final name: String; final unlisted: Null<String>; }
 		return imp -> !fi.imports.contains(imp) || (
 			live(imp.span) && (!imp.guarded || CondBranchPath.comparable(names.branchPathAt(fi, at), names.branchPathAt(fi, imp.span.from)))
 		);
+	}
+
+	/** The imports that reach `fi`, by the file that writes them: its own first, then each ambient source's, nearest first. */
+	public static function groupsOf(fi: FileInfo): Array<AmbientImportGroup> {
+		return [{ file: fi.file, imports: fi.imports }].concat(fi.ambientImports);
 	}
 
 	/**

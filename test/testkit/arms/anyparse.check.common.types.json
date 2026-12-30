@@ -640,6 +640,14 @@
 			"find": "IndexScope.projectScopeIndex(plugin, index)",
 			"replace": "index",
 			"note": "a set of an enum declared outside the run is reported as a bit set and not rewritten"
+		},
+		{
+			"name": "M-INHERITED-PARAM-FIRST-BRANCH",
+			"type": "anyparse.check.common.types.ExplicitType",
+			"method": "declaredParamType",
+			"find": "stated.foreach(text -> text == stated[0]) ? stated[0] : null",
+			"replace": "stated[0]",
+			"note": "the first branch declaring the supertype method types the parameter for every build"
 		}
 	]
 }

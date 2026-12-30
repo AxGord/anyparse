@@ -22,7 +22,6 @@ import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 
-using anyparse.util.Arrays;
 using anyparse.util.Strings;
 
 /** What one returned value proves about a `macro` function's return type (`ExplicitType.returnProof`). */
@@ -861,9 +860,9 @@ private typedef InheritedSeams = {
 	}
 
 	/**
-	 * The verbatim `:Type` source of the `paramIndex`-th parameter of `method` declared inside
-	 * `typeSpan` of `src`, or null when the method node, the position, the optionality
-	 * (`paramKind`) or the annotation itself is not there.
+	 * The verbatim `:Type` source of the `paramIndex`-th parameter of `method` declared inside `typeSpan` of `src`, or null when
+	 * the method node, the position, the optionality (`paramKind`) or the annotation itself is not there — in any `#if` branch
+	 * declaring the method, since the type one branch states is not the other build's.
 	 */
 	private static function declaredParamType(
 		s: InheritedSeams, src: String, typeSpan: Span, method: String, paramIndex: Int, paramKind: String
@@ -872,24 +871,26 @@ private typedef InheritedSeams = {
 		if (provider == null) return null;
 		final tree: Null<QueryNode> = ParseGate.parseOrNull(s.plugin, src);
 		if (tree == null) return null;
-		final fn: Null<QueryNode> = memberNamed(tree, typeSpan, method, s.functions);
-		if (fn == null) return null;
-		final own: Array<QueryNode> = [ for (c in fn.children) if (s.params.contains(c.kind)) c ];
-		if (paramIndex >= own.length || own[paramIndex].kind != paramKind) return null;
-		final span: Null<Span> = own[paramIndex].span;
-		return span == null ? null : provider.declaredTypeSources(src)[span.from];
+		final written: Map<Int, String> = provider.declaredTypeSources(src);
+		final stated: Array<Null<String>> = membersNamed(tree, typeSpan, method, s.functions).map(fn -> {
+			final param: Null<QueryNode> = fn.children.filter(c -> s.params.contains(c.kind))[paramIndex];
+			final from: Null<Int> = param?.kind == paramKind ? param?.span?.from : null;
+			from == null ? null : written[from];
+		});
+		return stated.foreach(text -> text == stated[0]) ? stated[0] : null;
 	}
 
 	/**
-	 * The function node named `method` inside `typeSpan` — located by span containment rather than
-	 * by a type-declaration kind, so no extra grammar seam is needed. A node that is itself a
-	 * parameter host is the only shape searched, and a local function / lambda never carries a
-	 * member kind, so nesting cannot produce a false hit.
+	 * The function nodes named `method` inside `typeSpan` — several for a method declared per `#if` branch — located by span
+	 * containment rather than by a type-declaration kind, so no extra grammar seam is needed. A node that is itself a parameter
+	 * host is the only shape searched, and a local function / lambda never carries a member kind, so nesting cannot produce a
+	 * false hit.
 	 */
-	private static function memberNamed(node: QueryNode, typeSpan: Span, method: String, functions: Array<String>): Null<QueryNode> {
+	private static function membersNamed(node: QueryNode, typeSpan: Span, method: String, functions: Array<String>): Array<QueryNode> {
 		final span: Null<Span> = node.span;
 		return functions.contains(node.kind) && node.name == method && span != null && span.from >= typeSpan.from && span.to <= typeSpan.to
-			? node : node.children.findMap(c -> memberNamed(c, typeSpan, method, functions));
+			? [node]
+			: node.children.flatMap(c -> membersNamed(c, typeSpan, method, functions));
 	}
 
 	/**

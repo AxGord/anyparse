@@ -338,6 +338,34 @@ using Lambda;
 		return reader == null || writers.foreach(w -> readsAlike(text, w, reader, skip, syntax));
 	}
 
+	/**
+	 * Whether `simple`, read in `fi`, may bind another declaration in another build: an import or `using` binding it sits
+	 * in a branch some builds leave out, and those bind the name to something else — another import, or what `fi` sees without
+	 * it. `compiled` says whether the builds in question compile the import at a span: null when only some of them do.
+	 */
+	public function importVariesByBranch(simple: String, fi: FileInfo, compiled: (file: String, imp: ImportInfo) -> Null<Bool>): Bool {
+		function pathOf(imp: ImportInfo): Null<String> {
+			if (imp.kind != ImportKind.Wild) return SourceText.lastSegment(imp.raw) == simple ? SymbolIndex.pathImportedBy(imp) : null;
+			final pkg: String = ImportBindings.wildcardBase(imp.raw);
+			return declaringFiles(simple).exists(f -> f.pkg == pkg) ? '$pkg.$simple' : null;
+		}
+		final groups: Array<Array<{ imp: ImportInfo, certain: Bool }>> = [
+			for (group in ImportBindings.groupsOf(fi))
+				[
+					for (imp in group.imports)
+						if (pathOf(imp) != null && compiled(group.file, imp) != false)
+							{ imp: imp, certain: compiled(group.file, imp) == true }
+				]
+		];
+		// a group that imports the name itself in every build hides the farther ones
+		final deciding: Int = groups.findIndex(group -> group.exists(i -> i.certain && i.imp.kind != ImportKind.Wild));
+		final live: Array<{ imp: ImportInfo, certain: Bool }> = groups.slice(0, deciding < 0 ? groups.length : deciding + 1).flatten();
+		return live.exists(i ->
+			!i.certain
+			&& (live.exists(other -> pathOf(other.imp) != pathOf(i.imp)) || names.tierOf(simple, fi, null, i.imp).match(Bound(_)))
+		);
+	}
+
 	/** Whether the type name `path` resolves in the file `to` to the declarations it resolves to in `from`. */
 	private function nameReadsAlike(path: String, from: FileInfo, to: FileInfo): Bool {
 		final there: Array<ResolvedType> = resolveTypeRefAll(path, from);
@@ -488,23 +516,6 @@ using Lambda;
 			found = imp.raw;
 		}
 		return found;
-	}
-
-	/**
-	 * Whether `fi` brings `simple` into scope only under a conditional-compilation guard — an `ImportInfo.guarded` import
-	 * or `using` whose last segment it is, an alias binding the name, or any guarded wildcard. The reference index is
-	 * branch-blind, so such an import reads as unconditional.
-	 */
-	public static function bindsUnderGuard(fi: FileInfo, simple: String): Bool {
-		for (imp in fi.imports) if (imp.guarded) switch imp.kind {
-			case ImportKind.Import, ImportKind.Using:
-				if (SourceText.lastSegment(imp.raw) == simple) return true;
-			case ImportKind.Alias:
-				if (imp.alias == simple) return true;
-			case ImportKind.Wild:
-				return true;
-		}
-		return false;
 	}
 
 	/** The paths of the UNGUARDED `using` statements `fi` receives from its ambient chain — those that bind in every build. */

@@ -124,7 +124,6 @@
 		{
 			"members": [
 				"anyparse.query.TypeRefIndex.plainImportPathOf",
-				"anyparse.query.TypeRefIndex.bindsUnderGuard",
 				"anyparse.query.TypeRefIndex.declaringFiles",
 				"anyparse.query.TypeRefIndex.declsNamed",
 				"anyparse.query.TypeRefIndex.resolvedDeclsNamed",

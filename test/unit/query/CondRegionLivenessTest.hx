@@ -3,6 +3,7 @@ package unit.query;
 import anyparse.query.CondExpr;
 import anyparse.query.CondRegionLiveness;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.runtime.Span;
 
 /**
@@ -380,7 +381,7 @@ import anyparse.runtime.Span;
 		// Under a build that defines `nodejs`, the `#else` is dead and the `#if` branch live; a second build defining
 		// nothing it can decide keeps both live, since `nodejs` is unknown there. A build that provably leaves `nodejs`
 		// undefined kills the `#if` branch.
-		final regions: Array<anyparse.query.LexicalRegions.LexRegion> = new HaxeQueryPlugin().lexicalRegions(BRANCHED);
+		final regions: Array<LexRegion> = new HaxeQueryPlugin().lexicalRegions(BRANCHED);
 		final nodejs: DefineFacts = { defined: ['nodejs'], undefined: [] };
 		final dead: Array<Span> = CondRegionLiveness.deadSpans(BRANCHED, SHAPE, [nodejs], regions);
 		final deadText: String = dead.map(d -> BRANCHED.substring(d.from, d.to)).join('|');
@@ -406,6 +407,28 @@ import anyparse.runtime.Span;
 		Assert.isNull(CondRegionLiveness.evaluateFacts('flag == "1\n"', SHAPE, VALUED));
 		Assert.isNull(CondRegionLiveness.evaluateFacts('flag == "1\\', SHAPE, VALUED));
 		Assert.isNull(CondRegionLiveness.evaluateFacts('(semv > version("1.0.0))', SHAPE, VALUED));
+	}
+
+	/** Each enclosing branch proves its own condition and refutes the ones before it, taken apart where that decides a flag. */
+	@:pin('control')
+	@:killer('M-PROVEN-AT-OFF')
+	public function testWhatTheRegionsAroundAPositionProve(): Void {
+		final source: String = '#if (a && !b)\nfirst\n#if e\nnested\n#end\ntail\n#elseif (c || d)\nsecond\n#else\nthird\n#end\noutside';
+		final regions: Array<LexRegion> = new HaxeQueryPlugin().lexicalRegions(source);
+		function proven(needle: String): String {
+			final facts: DefineFacts = CondRegionLiveness.provenAt(source, SHAPE, source.indexOf(needle), regions);
+			return '${facts.defined.join(',')}|${facts.undefined.join(',')}';
+		}
+		Assert.equals('a|b', proven('first'));
+		Assert.equals('|', proven('second'));
+		Assert.equals('a,e|b', proven('nested'));
+		Assert.equals('a|b', proven('tail'));
+		Assert.equals('|c,d', proven('third'));
+		Assert.equals('|', proven('outside'));
+		final undefinedX: Array<Span> = [at('#if X\nx\n#else\ny\n#end', 'y')];
+		final other: String = '#if X\nx\n#else\ny\n#end';
+		Assert.isNull(CondRegionLiveness.unprovenUnder(other, SHAPE, undefinedX, UNDEFINED_X, []));
+		Assert.notNull(CondRegionLiveness.unproven(other, SHAPE, undefinedX, [], []));
 	}
 
 	/** A zero-length span at `needle`'s first occurrence — the shape an insertion has. */

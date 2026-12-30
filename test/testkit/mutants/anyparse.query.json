@@ -346,6 +346,22 @@
 			"site": "Gt:0",
 			"hash": "25e648fcfd9003c62425a1b52ebec834",
 			"reason": "level 0 is the root of the tree, a module: neither an operator nor a shape the expectation passes through, so the loop body breaks there and answers the same level"
+		},
+		{
+			"type": "anyparse.query.CondRegionLiveness",
+			"member": "provenAt",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "0a2448ce261c0e8048bb6fd62ab6688f",
+			"reason": "defensive: a caller asks about the start of a declaration and a directive never starts at that position"
+		},
+		{
+			"type": "anyparse.query.TypeRefIndex",
+			"member": "importVariesByBranch",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "5b12dc52f739ccf597b25d81a51d8453",
+			"reason": "equivalent: tierOf reads the farther groups too, so an uncertain import in front of them varies either way"
 		}
 	]
 }

@@ -2492,6 +2492,305 @@
 			"find": "e.span.from >= lastTo",
 			"replace": "e.span.from > lastTo",
 			"note": "an edit starting where the one before it ends is taken for an overlap"
+		},
+		{
+			"name": "M-BRANCHDEP-AGREE-ALWAYS",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "sameTypes",
+			"force": "true",
+			"note": "the declarations of a member per branch always write one type, so a type right for one build is written into every build"
+		},
+		{
+			"name": "M-BRANCHDEP-AGREE-NEVER",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "sameTypes",
+			"force": "false",
+			"note": "a member declared per branch never has one type, so a local typed alike in every build stays report-only"
+		},
+		{
+			"name": "M-BRANCHDEP-UNWRITTEN-AGREES",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "sameType",
+			"find": "return left != null && right != null && left.spellsAs(right);",
+			"replace": "return a == null || b == null || (left != null && right != null && left.spellsAs(right));",
+			"note": "a declaration written with no type agrees with any other, so branches that infer two types count as one"
+		},
+		{
+			"name": "M-BRANCHDEP-GUARDED-TYPE",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "inBranch",
+			"find": "return member.guarded || host.type.guarded;",
+			"replace": "return member.guarded;",
+			"note": "a member of a type declared per branch is read as an overload, so its second result type is never compared"
+		},
+		{
+			"name": "M-BRANCHDEP-OVERLOADS",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "reached",
+			"find": "live.length > 1 && !live.exists(r -> r.branched) ? [] : live",
+			"replace": "live",
+			"note": "the overloads of one build are compared as branches, so a call of an overloaded function is never typed"
+		},
+		{
+			"name": "M-BRANCHDEP-ENUM-VALUES",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "carriesType",
+			"force": "true",
+			"note": "an enum constructor declared per branch writes no type of its own and reads as unknown"
+		},
+		{
+			"name": "M-BRANCHDEP-DECLARED-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "declared",
+			"force": "null",
+			"note": "a local initialised from another local or a local function is not followed to what that one is typed by"
+		},
+		{
+			"name": "M-BRANCHDEP-INFERRED-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "inferred",
+			"force": "null",
+			"note": "a function written with no return type is taken for one of a fixed type"
+		},
+		{
+			"name": "M-BRANCHDEP-USES-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "usesOf",
+			"force": "null",
+			"note": "an empty array, a null and an unparametrised generic are not followed to the uses that type them"
+		},
+		{
+			"name": "M-BRANCHDEP-BINDERS-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "bindingOf",
+			"find": "LoopBinders.bindingAt(s.tree, from, _shape)?.iterable ?? subjectAround(from, s)",
+			"replace": "null",
+			"note": "a loop binder and a case capture are not followed to the value they are taken from"
+		},
+		{
+			"name": "M-BRANCHDEP-LAMBDA-PARAM-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "expected",
+			"force": "null",
+			"note": "a lambda parameter is not typed by the call that takes the lambda"
+		},
+		{
+			"name": "M-BRANCHDEP-RESULT-NEVER-WRITTEN",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "resultIsWritten",
+			"force": "false",
+			"note": "a call of a written result is judged by its arguments too, so a type every build shares is declined"
+		},
+		{
+			"name": "M-BRANCHDEP-VALUES-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "branched",
+			"force": "null",
+			"note": "a value written per branch in place counts as one type"
+		},
+		{
+			"name": "M-BRANCHNAMES-WRITTEN-REGION",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "spelled",
+			"find": "parts.exists(part -> part.shape.match(Conditional(_)))",
+			"replace": "false",
+			"note": "a written type that is itself under a region counts as one type"
+		},
+		{
+			"name": "M-BRANCHNAMES-ALIAS-OFF",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "aliased",
+			"force": "null",
+			"note": "a member read through an alias whose target is written per branch counts as one type"
+		},
+		{
+			"name": "M-BRANCHNAMES-ALIAS-RESOLVED",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "spelled",
+			"find": "headsOf(written).findMap(head -> imported(head, file))",
+			"replace": "headsOf(written).find(head -> _index.refs.declaringFiles(head).length > 0)",
+			"note": "a written name is judged by what it stands for, so an alias every build spells alike is declined"
+		},
+		{
+			"name": "M-BRANCH-GATE-OFF",
+			"type": "anyparse.check.scan.BranchGatedOracle",
+			"method": "gated",
+			"force": "answer",
+			"note": "the fix writes whatever type the oracle names, the one of the build it compiled"
+		},
+		{
+			"name": "M-BRANCH-GATE-STALE",
+			"type": "anyparse.check.scan.BranchGatedOracle",
+			"method": "gated",
+			"find": "_current(file) ? dependence() : STALE",
+			"replace": "dependence()",
+			"note": "a file the index read from another text is asked by spans of the text it does not hold, and an unfound declaration counts as one type"
+		},
+		{
+			"name": "M-BRANCHDEP-NEW-LOCALS",
+			"type": "anyparse.check.scan.BranchLocals",
+			"method": "new",
+			"find": "_localKinds = ShapeVocab.localOrParamKinds(shape).concat(ShapeVocab.nestedFunctionKinds(shape));",
+			"replace": "_localKinds = [];",
+			"note": "no name is read back to the local or the parameter it is bound to, so what that one is typed by never counts"
+		},
+		{
+			"name": "M-BRANCHNAMES-NEW-FACTS",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "new",
+			"find": "_facts = facts;",
+			"replace": "_facts = { defined: [], undefined: [] };",
+			"note": "what the region around the position proves is dropped, so a branch it excludes still counts"
+		},
+		{
+			"name": "M-BRANCH-GATE-NEW-CURRENT",
+			"type": "anyparse.check.scan.BranchGatedOracle",
+			"method": "new",
+			"find": "_current = file -> files.exists(f -> f.file == file && index.sourceOf(file) == f.source);",
+			"replace": "_current = _ -> true;",
+			"note": "every file counts as read from the text the index holds"
+		},
+		{
+			"name": "M-BRANCHDEP-WRITES-ITS-TYPE-OFF",
+			"type": "anyparse.check.scan.ValueParts",
+			"method": "writesItsType",
+			"force": "false",
+			"note": "a cast, a negation and an interpolated string take their type from their operand"
+		},
+		{
+			"name": "M-BRANCHDEP-OPERANDS-ALL",
+			"type": "anyparse.check.scan.ValueParts",
+			"method": "operands",
+			"force": "node.children",
+			"note": "a condition, an iterable and an index give a value its type"
+		},
+		{
+			"name": "M-BRANCHDEP-RETURNED-ALL",
+			"type": "anyparse.check.scan.ValueParts",
+			"method": "returnedIn",
+			"force": "[{ value: node, guarded: guarded }]",
+			"note": "whatever a body evaluates counts as the value the function returns"
+		},
+		{
+			"name": "M-BRANCHDEP-REACHED-OFF",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "reached",
+			"force": "[]",
+			"note": "no access finds the members its receiver declares, so none of them is compared"
+		},
+		{
+			"name": "M-BRANCHDEP-IMPORTED-BARE",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "importedBare",
+			"find": "OperandBinder.bindsHere(_sites.hitOf(node, s))",
+			"replace": "false",
+			"note": "a name the file declares itself is read as the import it hides"
+		},
+		{
+			"name": "M-BRANCHDEP-CONSTRUCTED-ALL",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "constructed",
+			"find": "bindsNothing(node, s)",
+			"replace": "true",
+			"note": "an argument of a construction counts even where the built type leaves no type parameter open"
+		},
+		{
+			"name": "M-BRANCHDEP-NEW-LAST-VALUES",
+			"type": "anyparse.check.scan.ValueParts",
+			"method": "new",
+			"find": ".concat(plugin.controlFlowSupport()?.blockKinds() ?? [])",
+			"replace": "",
+			"note": "a block takes its type from every statement in it, so a value it only evaluates is declined"
+		},
+		{
+			"name": "M-BRANCHDEP-TEXT-OFF",
+			"type": "anyparse.check.scan.ValueParts",
+			"method": "isText",
+			"force": "false",
+			"note": "a concatenation with a string literal is typed by its other operand, so a type every build shares is declined"
+		},
+		{
+			"name": "M-BRANCHDEP-TAKEN-OUT-OFF",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "takenOut",
+			"force": "null",
+			"note": "an alias per branch written as a type argument is not seen in the element or the result taken out of it"
+		},
+		{
+			"name": "M-BRANCHNAMES-ALIAS-FIRST",
+			"type": "anyparse.check.scan.BranchedNames",
+			"method": "aliased",
+			"find": "target == null ? null : aliased(target, before.concat([decl]))",
+			"replace": "null",
+			"note": "an alias of an alias per branch counts as one type"
+		},
+		{
+			"name": "M-BRANCHLOCALS-ONE",
+			"type": "anyparse.check.scan.BranchLocals",
+			"method": "declarationsOf",
+			"force": "[bound]",
+			"note": "a local, a parameter or a local function declared per branch is read through the one declaration the binder picked"
+		},
+		{
+			"name": "M-BRANCHSITES-NEW-INDEX",
+			"type": "anyparse.check.scan.BranchSites",
+			"method": "new",
+			"find": "_index = index;",
+			"replace": "_index = anyparse.query.IndexScope.report([], plugin);",
+			"note": "no file of the index is read, so no type is ever found to depend on the build"
+		},
+		{
+			"name": "M-BRANCHMEMBERS-NEW-NAMES",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "new",
+			"find": "_names = names;",
+			"replace": "_names = new BranchedNames(plugin, index, { defined: [], undefined: [] });",
+			"note": "a member of a branch no asked build compiles counts beside the live one"
+		},
+		{
+			"name": "M-BRANCHMEMBERS-HEADER-ONE",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "headerBranches",
+			"force": "false",
+			"note": "a member inherited from a supertype per branch is read through the first supertype alone"
+		},
+		{
+			"name": "M-BRANCHMEMBERS-STRUCT-FIELD-OFF",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "carriesType",
+			"find": "r.host.type.isAnonStruct",
+			"replace": "false",
+			"note": "a structure field declared per branch counts as one that writes no type of its own"
+		},
+		{
+			"name": "M-BRANCHMEMBERS-SHORT-FIELD-OFF",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "unlistedField",
+			"force": "null",
+			"note": "a structure field per branch in the short form is not in the index and passes for a single one"
+		},
+		{
+			"name": "M-BRANCHMEMBERS-USING-OFF",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "extensionsOf",
+			"force": "[]",
+			"note": "an extension a using per branch brings in resolves to nothing and passes for one type"
+		},
+		{
+			"name": "M-BRANCHMEMBERS-USING-EVERY",
+			"type": "anyparse.check.scan.BranchedMembers",
+			"method": "extensionsOf",
+			"find": "last < 0 ? offers.length : last + 1",
+			"replace": "offers.length",
+			"note": "a using hidden by a nearer one every build has is compared too, so a type every build shares is declined"
+		},
+		{
+			"name": "M-BRANCHDEP-NEW-FUNCTIONS",
+			"type": "anyparse.check.scan.BranchDependence",
+			"method": "new",
+			"find": "_functionKinds = ShapeVocab.functionLikeKinds(_shape).concat(ShapeVocab.methodDeclKinds(_shape));",
+			"replace": "_functionKinds = [];",
+			"note": "a function written with no result type is never typed by what it returns"
 		}
 	]
 }

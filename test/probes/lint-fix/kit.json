@@ -5132,6 +5132,363 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "ELT-BRANCH-SHAPES",
+			"note": "one has another type per #if branch and stays without a type; a switch, an arm, a block, a try, an is test and a text sum that only evaluate the member have one type and get it",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nU\n",
+				"src/AM.hx": "class AM {\n\t#if pixijs\n\tpublic static function texture(a:String):Array<Int>\n\t\treturn [1];\n\t#else\n\tpublic static function texture(a:String):String\n\t\treturn a;\n\t#end\n}\n",
+				"src/U.hx": "class U {\n\tstatic function main():Void {\n\t\tfinal one = AM.texture('a');\n\t\tfinal sw = switch AM.texture('a') {\n\t\t\tcase null: 1;\n\t\t\tcase _: 2;\n\t\t};\n\t\tfinal arm = switch one.length {\n\t\t\tcase 1:\n\t\t\t\ttrace(AM.texture('a'));\n\t\t\t\t5;\n\t\t\tcase _: 2;\n\t\t};\n\t\tfinal block = {\n\t\t\ttrace(AM.texture('a'));\n\t\t\t5;\n\t\t};\n\t\tfinal branch = if (sw > 1) {\n\t\t\ttrace(AM.texture('a'));\n\t\t\t5;\n\t\t} else 6;\n\t\tfinal tried = try {\n\t\t\ttrace(AM.texture('a'));\n\t\t\t5;\n\t\t} catch (e:haxe.Exception) 6;\n\t\tfinal is = AM.texture('a') is String;\n\t\tfinal text = 'x' + AM.texture('a');\n\t\ttrace(one, sw, arm, block, branch, tried, is, text);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"U",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "4d55fce1b5ce8658",
+				"files": "9dbaf94ac6157dc5",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "ELT-BRANCH-LOCAL",
+			"note": "b reads a local declared with another type per #if branch: it stays without a type, naming r",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nU\n",
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"src/U.hx": "class U {\n\tstatic function main():Void {\n\t\t#if pixijs\n\t\tfinal r:Int = 1;\n\t\t#else\n\t\tfinal r:String = 'b';\n\t\t#end\n\t\tfinal b = r;\n\t\ttrace(b);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"U",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "738a0c43db80300d",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "ELT-BRANCH-SUPERTYPE",
+			"note": "b reads a member inherited from a supertype written per branch: it stays without a type, naming both declarations",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nU\n",
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"src/BaseA.hx": "class BaseA {\n\tpublic var inh:Int = 1;\n\n\tpublic function new() {}\n}\n",
+				"src/BaseB.hx": "class BaseB {\n\tpublic var inh:String = 'a';\n\n\tpublic function new() {}\n}\n",
+				"src/Mid.hx": "#if pixijs\nclass Mid extends BaseA {}\n#else\nclass Mid extends BaseB {}\n#end\n",
+				"src/U.hx": "class U {\n\tstatic function main():Void {\n\t\tfinal m:Mid = new Mid();\n\t\tfinal b = m.inh;\n\t\ttrace(b);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"U",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "4e82609788b0a43a",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "ELT-BRANCH-STRUCT-FIELD",
+			"note": "b reads a structure field declared per branch: it stays without a type, naming Rec.a",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nU\n",
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"src/Rec.hx": "typedef Rec = {\n\t#if pixijs\n\tvar a:Int;\n\t#else\n\tvar a:String;\n\t#end\n}\n",
+				"src/U.hx": "class U {\n\tstatic function main():Void {\n\t\tfinal r:Rec = {a: #if pixijs 1 #else 'a' #end};\n\t\tfinal b = r.a;\n\t\ttrace(b);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"U",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "c223234a57aa87ab",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "ELT-BRANCH-ALIAS-BEHIND",
+			"note": "b and c read a member through an alias per branch, behind another alias and as a type argument: both stay without a type, naming Alias",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nU\n",
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"src/BaseA.hx": "class BaseA {\n\tpublic var inh:Int = 1;\n\n\tpublic function new() {}\n}\n",
+				"src/BaseB.hx": "class BaseB {\n\tpublic var inh:String = 'a';\n\n\tpublic function new() {}\n}\n",
+				"src/Alias.hx": "typedef Alias = #if pixijs BaseA #else BaseB #end;\n",
+				"src/A2.hx": "typedef A2 = Alias;\n",
+				"src/U.hx": "class U {\n\tstatic function main():Void {\n\t\tfinal s:A2 = new Alias();\n\t\tfinal b = s.inh;\n\t\tfinal xs:Array<Alias> = [new Alias()];\n\t\tfinal c = xs[0].inh;\n\t\ttrace(b, c);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"U",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "b72aa25a9249e171",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "ELT-BRANCH-AMBIENT-IMPORT",
+			"note": "v reads a type import.hx imports per branch: it stays without a type, naming Kit",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nq.V\n",
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"src/a/Kit.hx": "package a;\n\nclass Kit {\n\tpublic static final N:Int = 1;\n}\n",
+				"src/b/Kit.hx": "package b;\n\nclass Kit {\n\tpublic static final N:String = 'a';\n}\n",
+				"src/q/import.hx": "#if pixijs\nimport a.Kit;\n#else\nimport b.Kit;\n#end\n",
+				"src/q/V.hx": "package q;\n\nclass V {\n\tstatic function main():Void {\n\t\tfinal v = Kit.N;\n\t\ttrace(v);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"q.V",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "da45f4a532a42f45",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "ELT-BRANCH-USING",
+			"note": "w calls an extension each branch brings in with its own using: it stays without a type, naming both declarations",
+			"argv": [
+				"apq",
+				"lint",
+				"src",
+				"--rule",
+				"explicit-local-type",
+				"--fix"
+			],
+			"files": {
+				"plain.hxml": "-cp src\n--no-output\n-neko o.n\nU\n",
+				"apq.json": "{\"compilerOracle\":\"plain.hxml\"}\n",
+				"hxformat.json": "{}\n",
+				"src/Ea.hx": "class Ea {\n\tpublic static function tell(s:String):Int\n\t\treturn 1;\n}\n",
+				"src/Eb.hx": "class Eb {\n\tpublic static function tell(s:String):String\n\t\treturn s;\n}\n",
+				"src/U.hx": "#if pixijs\nusing Ea;\n#else\nusing Eb;\n#end\n\nclass U {\n\tstatic function main():Void {\n\t\tfinal w = 's'.tell();\n\t\ttrace(w);\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"U",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"pixijs"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "4f798ef70ebf911b",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

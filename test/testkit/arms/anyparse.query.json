@@ -20056,6 +20056,28 @@
 			"find": "!operators.contains(holder.kind) && ",
 			"replace": "",
 			"note": "the operator around an operand hides what the whole chain is expected to be, so no conditional operand is proven"
+		},
+		{
+			"name": "M-IMPORT-BRANCHES-OFF",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "importVariesByBranch",
+			"force": "false",
+			"note": "a name two branches import from two packages counts as one declaration"
+		},
+		{
+			"name": "M-PROVEN-AT-OFF",
+			"type": "anyparse.query.CondRegionLiveness",
+			"method": "provenAt",
+			"force": "{ defined: [], undefined: [] }",
+			"note": "the region around a position proves nothing, so a branch its own condition excludes still counts"
+		},
+		{
+			"name": "M-IMPORT-BRANCHES-OWN-ONLY",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "importVariesByBranch",
+			"find": "ImportBindings.groupsOf(fi)",
+			"replace": "[{ file: fi.file, imports: fi.imports }]",
+			"note": "a name an ambient source imports per branch counts as one declaration"
 		}
 	]
 }

@@ -2191,6 +2191,14 @@
 			"find": "(writes && hit.writes)",
 			"replace": "(writes && hit.kind == RefKind.Write)",
 			"note": "`refs --writes` leaves out a name handed to target code"
+		},
+		{
+			"name": "M-RISKY-INDEX-STALE",
+			"type": "anyparse.query.cli.command.LintFixDriver",
+			"method": "refreshResolutionIndex",
+			"find": "if (sources != null) cached.rebuildResolutionIndex(sources);",
+			"replace": "",
+			"note": "the oracle-assisted phase resolves names over the texts the verified phase before it already rewrote"
 		}
 	]
 }

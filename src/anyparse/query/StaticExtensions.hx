@@ -355,6 +355,13 @@ private enum ExtensionStep {
 		return imp -> usings.contains(imp);
 	}
 
+	/** The `using` statements among `imports`, the last first: the order the compiler tries them in. */
+	public static function reversedUsings(imports: Array<ImportInfo>): Array<ImportInfo> {
+		final out: Array<ImportInfo> = imports.filter(i -> i.kind == ImportKind.Using);
+		out.reverse();
+		return out;
+	}
+
 	/** Whether the link `link` of `t` is an interface: every link of an interface, an `implements` link of a class. */
 	private static inline function implemented(t: TypeDeclInfo, link: AncestorLink): Bool {
 		return t.kind == SymbolIndex.INTERFACE_DECL_KIND || t.interfaces.contains(SourceText.lastSegment(link.raw));
@@ -363,13 +370,6 @@ private enum ExtensionStep {
 	/** Whether `m` is a static a `using` offers as the extension `method` — `@:noUsing` withholds it. */
 	private static inline function extendsAs(m: MemberInfo, method: String): Bool {
 		return m.name == method && m.isStatic && !m.excludedFromExtensions;
-	}
-
-	/** The `using` statements among `imports`, the last first: the order the compiler tries them in. */
-	private static function reversedUsings(imports: Array<ImportInfo>): Array<ImportInfo> {
-		final out: Array<ImportInfo> = imports.filter(i -> i.kind == ImportKind.Using);
-		out.reverse();
-		return out;
 	}
 
 	/** The answer a step that is not `Passed` gives: its binding, or null. */

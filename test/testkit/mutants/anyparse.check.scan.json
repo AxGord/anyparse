@@ -50,6 +50,126 @@
 			"site": "And:1",
 			"hash": "b4eccc82fd56998717775a3cd3e25f06",
 			"reason": "the facts name only a type no overload can be declared on, which an operand the binding proves overloading never has; a Builtin verdict stays Builtin"
+		},
+		{
+			"type": "anyparse.check.scan.BranchedNames",
+			"member": "excludes",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "cc93853c50c26758e154ae6d2d970001",
+			"reason": "equivalent: with no facts proven no span is dead, the test only saves reading the regions of the file"
+		},
+		{
+			"type": "anyparse.check.scan.BranchedNames",
+			"member": "provesNothing",
+			"operator": "return-false",
+			"site": "ReturnStmt:0",
+			"hash": "25f52f2193f7f539c4637e0008b3cce9",
+			"reason": "equivalent: with no facts proven no span is dead, the answer only saves reading the regions of the file"
+		},
+		{
+			"type": "anyparse.check.scan.BranchedNames",
+			"member": "excludes",
+			"operator": "boundary-flip",
+			"site": "LtEq:0",
+			"hash": "b2172d4f991f5e410514140a8523ef8c",
+			"reason": "defensive: a dead span starts at a directive and no caller asks about a position where a directive stands"
+		},
+		{
+			"type": "anyparse.check.scan.BranchedNames",
+			"member": "excludes",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "ecaea572a7190366cf9606e372fd892d",
+			"reason": "defensive: a dead span ends at a directive and no caller asks about a position where a directive stands"
+		},
+		{
+			"type": "anyparse.check.scan.BranchSites",
+			"member": "read",
+			"operator": "drop-left-operand",
+			"site": "Or:2",
+			"hash": "1fa7e1c25e23f1815b6a453b3dc426e4",
+			"reason": "equivalent: the index holds the file info whenever it holds the source, so the source test alone returns null for the same files"
+		},
+		{
+			"type": "anyparse.check.scan.BranchDependence",
+			"member": "held",
+			"operator": "condition-true",
+			"site": "Ternary:2",
+			"hash": "b2d1433e79182d81a9681279db177301",
+			"reason": "equivalent: a declaration read before gave no reason and no initializer reads its own local, the guard only saves the second walk"
+		},
+		{
+			"type": "anyparse.check.scan.BranchDependence",
+			"member": "held",
+			"operator": "condition-false",
+			"site": "Ternary:3",
+			"hash": "5a9fe263fea49467120079684cf718e6",
+			"reason": "equivalent: a type written nowhere spells no name, so nothing in it is an alias either way"
+		},
+		{
+			"type": "anyparse.check.scan.BranchLocals",
+			"member": "declarationsOf",
+			"operator": "return-default",
+			"site": "ReturnStmt:0",
+			"hash": "02f67d42b853be0f8d6cb4c3fec4d53d",
+			"reason": "defensive: the path or the use is null only for a node without a span, and every name the walk reads has one"
+		},
+		{
+			"type": "anyparse.check.scan.BranchLocals",
+			"member": "declarationsOf",
+			"operator": "boundary-flip",
+			"site": "LtEq:0",
+			"hash": "81278c7092ae94617297f172b1ea4186",
+			"reason": "equivalent: no declaration of a name starts at the very offset where a read of it starts"
+		},
+		{
+			"type": "anyparse.check.scan.BranchSites",
+			"member": "hitsOf",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "e6867cf985d43f2b44e1fcb6fd421231",
+			"reason": "equivalent: the map only remembers the hits already found, finding them again gives the same list"
+		},
+		{
+			"type": "anyparse.check.scan.BranchSites",
+			"member": "hitsOf",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "aa7e9d1d86b96587052a906580174b74",
+			"reason": "equivalent: the map only remembers the hits already found, finding them again gives the same list"
+		},
+		{
+			"type": "anyparse.check.scan.BranchSites",
+			"member": "hitsOf",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "dd1409332da3b79d6161176bfa0e891c",
+			"reason": "equivalent: the map only remembers the hits already found, finding them again gives the same list"
+		},
+		{
+			"type": "anyparse.check.scan.BranchedMembers",
+			"member": "spanIn",
+			"operator": "boundary-flip",
+			"site": "LtEq:0",
+			"hash": "a32f1f9377d9524187068517856d3d80",
+			"reason": "equivalent: a declaration starts at its keyword, never at a clause or a field inside it"
+		},
+		{
+			"type": "anyparse.check.scan.BranchedMembers",
+			"member": "spanIn",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "afe8fd06a0faac608d9768ec761a2740",
+			"reason": "equivalent: no clause and no field starts at the offset where the declaration holding it ends"
+		},
+		{
+			"type": "anyparse.check.scan.ValueParts",
+			"member": "literalType",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "c508321eb59eca7f18e3454955309351",
+			"reason": "defensive: only an arm or a block with no statement has no last value, and no declaration is initialised by one"
 		}
 	]
 }

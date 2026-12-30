@@ -224,6 +224,8 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 				)
 		);
 		fixedCount += risky.appliedCount;
+		// The phase below resolves names through the resolution index, which the last safe pass built before these edits.
+		if (risky.appliedCount > 0) refreshResolutionIndex(cached);
 		nameExclusions(named, risky.excluded, oracle);
 		final riskyTail: String = risky.tail;
 
@@ -1659,6 +1661,12 @@ typedef LintPassResult = { final nextActive: Array<{ file: String, source: Strin
 			refusal: null
 		} ];
 		ledgerFileLintEdits(ledger, groups, countDeclines, checks);
+	}
+
+	/** Rebuild the run's resolution index over its sources as they are now; a run with no resolution scope has none. */
+	private static function refreshResolutionIndex(cached: CachingGrammarPlugin): Void {
+		final sources: Null<Array<{ file: String, source: String }>> = cached.resolutionFiles();
+		if (sources != null) cached.rebuildResolutionIndex(sources);
 	}
 
 }
