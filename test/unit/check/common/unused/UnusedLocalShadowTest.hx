@@ -485,9 +485,7 @@ class UnusedLocalShadowTest extends Test {
 	/**
 	 * An INITIALIZER-LESS first declaration is not claimed. It carries no value of its own, so a
 	 * WRITE is what would make it live — and a `@:build` macro that rewrites the whole statement list
-	 * can supply one: Pony's `@:async` methods pre-declare `var err; var _;` ahead of an `@await`, and
-	 * `com.dongxiguo.continuation` turns each bare declaration into a continuation step. Deleting one
-	 * changes the generated CPS chain, and nothing in a source scan can see that.
+	 * can supply one, which nothing in a source scan can see.
 	 */
 	public function testInitializerlessDeclarationNotClaimed(): Void {
 		Assert.equals(0, violations('class C {\n\tfunction f() {\n\t\tvar a:Int;\n\t\tvar a:Int = 2;\n\t\treturn a;\n\t}\n}').length);

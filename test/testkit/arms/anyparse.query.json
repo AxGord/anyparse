@@ -20025,6 +20025,29 @@
 			"method": "bareName",
 			"force": "tag",
 			"note": "the two spellings of one annotation are two names, so listing one leaves the other unheld"
+		},
+		{
+			"name": "M-NAMES-UNIT-ALWAYS",
+			"type": "anyparse.query.SourceText",
+			"method": "bindsNamesTogether",
+			"force": "isMultiDeclarator(decl, continuationKinds)",
+			"note": "every declaration of several names is taken for a unit, so `var x, y = 2;` is never split and its unread names are never reported"
+		},
+		{
+			"name": "M-NAMES-UNIT-LAST-ONLY",
+			"type": "anyparse.query.SourceText",
+			"method": "hasAnnotatedInitializer",
+			"find": "annotationKinds.contains(child.kind)",
+			"replace": "annotationKinds.contains(child.kind) && !isMultiDeclarator(link, continuationKinds)",
+			"note": "only the last declarator's annotated initializer makes a unit, so `var err, remote = @await query(q), tail = 3;` is split away from its call back"
+		},
+		{
+			"name": "M-NAMES-UNIT-ANY-DEPTH",
+			"type": "anyparse.query.SourceText",
+			"method": "hasAnnotatedInitializer",
+			"find": "annotationKinds.contains(child.kind)",
+			"replace": "(annotationKinds.contains(child.kind) || hasAnnotatedInitializer(child, continuationKinds, annotationKinds))",
+			"note": "an annotation nested in a value (`f(@await g())`), which yields one value there, makes a unit too, so a plain declaration is not split"
 		}
 	]
 }

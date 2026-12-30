@@ -5,6 +5,7 @@ import anyparse.query.LexicalRegions;
 import anyparse.query.ModuleScan;
 import anyparse.query.OccurrenceScan;
 import anyparse.query.ParseGate;
+import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeResolver;
@@ -36,6 +37,7 @@ private typedef ScanCtx = {
 	var opaqueKinds: Array<String>;
 	var localDeclKinds: Array<String>;
 	var localDeclContinuationKinds: Array<String>;
+	var annotationKinds: Array<String>;
 	var selfScopeDeclKinds: Array<String>;
 	var valueBinderKinds: Array<String>;
 	var conditionalIfKeyword: Null<String>;
@@ -169,13 +171,14 @@ private typedef ScanCtx = {
 				opaqueKinds: shape.opaqueKinds ?? [],
 				localDeclKinds: shape.localDeclKinds ?? [],
 				localDeclContinuationKinds: shape.localDeclContinuationKinds ?? [],
+				annotationKinds: shape.prefixAnnotationKinds ?? [],
 				selfScopeDeclKinds: shape.selfScopeDeclKinds,
 				valueBinderKinds: shape.iterationValueBinderKinds ?? [],
 				conditionalIfKeyword: shape.conditionalIfKeyword,
 				matchMask: OccurrenceScan.inertMask(entry.source, plugin),
 				lexicalRegions: plugin.lexicalRegions.bind(entry.source)
 			};
-			walk(ctx, tree, null);
+			walk(ctx, tree, null, false);
 		});
 	}
 
@@ -261,12 +264,17 @@ private typedef ScanCtx = {
 	 * scope-introducing node (`scopeKinds`) becomes the enclosing scope of its
 	 * descendants; a local declaration is tested against the scope it was
 	 * passed (its parent scope), never one it might open itself.
+	 *
+	 * No name of a unit an annotated initializer binds (`SourceText.bindsNamesTogether`) is tested: it holds a place in
+	 * the list a build macro counts, so an unread one is not dead. `inUnit` says `node` continues such a declaration.
 	 */
-	private static function walk(ctx: ScanCtx, node: QueryNode, enclosingScope: Null<QueryNode>): Void {
+	private static function walk(ctx: ScanCtx, node: QueryNode, enclosingScope: Null<QueryNode>, inUnit: Bool): Void {
 		if (ctx.opaqueKinds.contains(node.kind)) return;
-		if (ctx.localDeclKinds.contains(node.kind)) checkDecl(ctx, node, enclosingScope);
+		final local: Bool = ctx.localDeclKinds.contains(node.kind);
+		final unit: Bool = inUnit || (local && SourceText.bindsNamesTogether(node, ctx.localDeclContinuationKinds, ctx.annotationKinds));
+		if (local && !unit) checkDecl(ctx, node, enclosingScope);
 		final childScope: Null<QueryNode> = ctx.scopeKinds.contains(node.kind) ? node : enclosingScope;
-		for (c in node.children) walk(ctx, c, childScope);
+		for (c in node.children) walk(ctx, c, childScope, unit && ctx.localDeclContinuationKinds.contains(c.kind));
 	}
 
 	/**
@@ -299,13 +307,9 @@ private typedef ScanCtx = {
 			final shadowed: Array<Span> = shadowedRegions(ctx, enclosingScope, name, declSpan);
 			// An INITIALIZER-LESS declaration carries no value of its own, so "its value is never
 			// read" is not what makes it dead — a WRITE does, and a build macro that rewrites the
-			// whole statement list can supply one. Pony's `@:async` methods pre-declare `var err;
-			// var _;` ahead of an `@await`, and `com.dongxiguo.continuation` turns each bare
-			// declaration into a continuation step: probed on that shape, the compiler reports
-			// `(_ : Unknown<1>) -> Void should be () -> Unknown<0>` AT the bare declaration, so the
-			// macro binds it, and deleting one is a silent CPS change no gate here would catch. The
-			// loop form needs no such guard — its shadowing binding is the language's own `for` /
-			// `catch` binder, which no statement-list rewrite moves.
+			// whole statement list can supply one no source scan sees. The loop form needs no such
+			// guard — its shadowing binding is the language's own `for` / `catch` binder, which no
+			// statement-list rewrite moves.
 			final redecl: Null<QueryNode> = bindsOwnValue(ctx, decl) ? sameScopeRedeclaration(ctx, enclosingScope, name, declSpan) : null;
 			final claimed: Null<QueryNode> = redecl != null && appendRedeclaredRegion(ctx, redecl, name, scopeSpan, shadowed)
 				? redecl : null;

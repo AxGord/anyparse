@@ -15,6 +15,7 @@ private typedef Seams = {
 	var shape: RefShape;
 	var localDeclKinds: Array<String>;
 	var continuationKinds: Array<String>;
+	var annotationKinds: Array<String>;
 	var opaqueKinds: Array<String>;
 	var blockKinds: Array<String>;
 }
@@ -71,6 +72,9 @@ private typedef Match = { var span: Span; var count: Int; var text: String; }
  * is a CHILD of the node for `b`, not a sibling -- so the rebuild walks the nesting to the end
  * and reconstructs EVERY declarator. Reading only the first continuation is the data-loss bug
  * class this projection has already produced once.
+ *
+ * A declaration an ANNOTATED initializer binds (`var err, _, remote = @await query(q);`) is one unit
+ * and is not flagged: see `SourceText.bindsNamesTogether`.
  *
  * ## Autofix
  *
@@ -179,6 +183,7 @@ private typedef Match = { var span: Span; var count: Int; var text: String; }
 			shape: shape,
 			localDeclKinds: localDeclKinds,
 			continuationKinds: continuationKinds,
+			annotationKinds: shape.prefixAnnotationKinds ?? [],
 			opaqueKinds: shape.opaqueKinds ?? [],
 			blockKinds: support.blockKinds()
 		};
@@ -209,14 +214,16 @@ private typedef Match = { var span: Span; var count: Int; var text: String; }
 	}
 
 	/**
-	 * Whether `stmt` is a statement-position local declaration carrying a continuation. A
+	 * Whether `stmt` is a statement-position local declaration carrying a continuation, and not a
+	 * unit an annotated initializer binds (`SourceText.bindsNamesTogether`). A
 	 * continuation node is itself a `localDeclKind`, so it must be excluded explicitly -- it is
 	 * reached as a CHILD of the head, never as a statement of the list.
 	 */
 	private static function isMultiDeclaratorHead(stmt: QueryNode, s: Seams): Bool {
 		return s.localDeclKinds.contains(stmt.kind)
 			&& !s.continuationKinds.contains(stmt.kind)
-			&& SourceText.isMultiDeclarator(stmt, s.continuationKinds);
+			&& SourceText.isMultiDeclarator(stmt, s.continuationKinds)
+			&& !SourceText.bindsNamesTogether(stmt, s.continuationKinds, s.annotationKinds);
 	}
 
 	/**

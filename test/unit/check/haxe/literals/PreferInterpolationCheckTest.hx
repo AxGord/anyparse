@@ -459,6 +459,27 @@ class PreferInterpolationCheckTest extends Test {
 		for (dir in ['$root/c/d', '$root/c', '$root/b', root]) FileSystem.deleteDirectory(dir);
 	}
 
+	/** A build macro that reads an annotation (`@await f()`) does not look inside a string literal, so the value stays out of one. */
+	@:pin('control')
+	@:killer('M-INTERP-ANNOTATED-VALUE')
+	public function testAnnotatedValueNotFlagged(): Void {
+		final src: String =
+			'class C {\n\tfunction id(n: Int): Int return n;\n\tfunction f(n: Int): Void {\n\t\terror(Std.string(id(@await n)));\n\t}\n}';
+		Assert.equals(0, violations(src).length);
+		Assert.equals(1, violations(src.replace('@await ', '')).length);
+	}
+
+	/**
+	 * A name with no written type is typed by its uses, and an interpolation types it as a `String`: `err.stack` beside
+	 * the call would stop compiling.
+	 */
+	@:pin('control')
+	@:killer('M-INTERP-NULLITY-SKIPPED')
+	public function testUntypedCallbackValueNotFlagged(): Void {
+		Assert.equals(0, violations(body('var err, remote = @await query();\n\t\terror(Std.string(err));\n\t\terror(err.stack);')).length);
+		Assert.equals(0, violations(body('query(function(err) error(err == null ? err.stack : Std.string(err)));')).length);
+	}
+
 	private function wrap(expr: String): String {
 		return 'class C {\n\tfunction f():Void {\n\t\tvar x = $expr;\n\t}\n}';
 	}

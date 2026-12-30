@@ -814,6 +814,14 @@
 			"find": "if (h.writes)",
 			"replace": "if (h.writes && !h.handedOver)",
 			"note": "the joined declaration is a final the target code after it assigns"
+		},
+		{
+			"name": "M-SPLIT-VAR-UNIT-SPLIT",
+			"type": "anyparse.check.common.expressions.SplitVarDeclaration",
+			"method": "isMultiDeclaratorHead",
+			"find": "!SourceText.bindsNamesTogether(stmt, s.continuationKinds, s.annotationKinds)",
+			"replace": "true",
+			"note": "the names an annotated initializer binds together are split into statements, and the build macro that counts them rejects the class"
 		}
 	]
 }

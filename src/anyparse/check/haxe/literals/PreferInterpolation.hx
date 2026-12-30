@@ -5,6 +5,7 @@ import anyparse.check.common.literals.MacroGate.CallRef;
 import anyparse.check.common.literals.MacroGate.MacroGate;
 import anyparse.check.common.literals.MacroGate.MacroIndex;
 import anyparse.query.LexicalRegions;
+import anyparse.query.MemberKinds;
 import anyparse.query.ParseGate;
 import anyparse.query.StdResolver;
 import anyparse.query.StringFold.ConcatSegment;
@@ -382,10 +383,13 @@ private typedef ScanMatch = { final span: Span; final replacement: String; final
 	 * accepted wherever a `String` is — a POSITIVE list, decided by the type the argument provably has (`printsPlain`). An
 	 * argument of no proven type is declined: the null-safety checker reads a `Dynamic` operand it saw compared with null
 	 * as nullable in a concatenation, while `Std.string` takes any value. An identifier that is an optional parameter
-	 * (`?p`) or a default-null one (`p: T = null`) holds null whatever its written type, and is declined first.
+	 * (`?p`) or a default-null one (`p: T = null`) holds null whatever its written type, and is declined first. So is an
+	 * argument holding an annotated value (`@await f()`): the build macro that reads the annotation does not look inside
+	 * a string literal.
 	 */
 	private static function isSafeArg(arg: QueryNode, ctx: ScanCtx): Bool {
 		final shape: RefShape = ctx.shape;
+		if (MemberKinds.subtreeContainsAnyKind(arg, shape.prefixAnnotationKinds ?? [])) return false;
 		if (arg.kind == ctx.seams.identKind) {
 			final bindingFrom: Null<Int> = TypeResolver.identBindingFrom(arg, ctx.root, shape);
 			if (bindingFrom == null) return false;

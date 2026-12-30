@@ -288,6 +288,44 @@
 			"find": "IndexScope.projectScopeIndex(plugin, index)",
 			"replace": "index",
 			"note": "a receiver typed by a file outside the run reads as nullable, so a fixable finding gets no edit"
+		},
+		{
+			"name": "M-FOLD-ANNOTATED-VALUE-MERGED",
+			"type": "anyparse.check.common.literals.FoldStringLiterals",
+			"method": "movable",
+			"find": "!MemberKinds.subtreeContainsAnyKind(operand, ctx.seams.annotationKinds)",
+			"replace": "true",
+			"note": "an annotated operand (`@await f()`) moves into a string literal, where the build macro that reads the annotation does not look"
+		},
+		{
+			"name": "M-FOLD-ANNOTATED-LITERAL-REFUSED",
+			"type": "anyparse.check.common.literals.FoldStringLiterals",
+			"method": "movable",
+			"find": "ctx.seams.stringLiteralKinds.contains(operand.kind)\n\t\t\t|| ",
+			"replace": "",
+			"note": "a literal that already interpolates an annotated value is no longer merged with its neighbour"
+		},
+		{
+			"name": "M-FOLD-ANNOTATED-LEFT-EDGE-MERGED",
+			"type": "anyparse.check.common.literals.FoldStringLiterals.PlanContext",
+			"method": "startsAnnotatedValue",
+			"force": "false",
+			"note": "the operand an annotation binds to is merged when another operand follows it: `@await f() + 'y'` becomes `@await '${f()}y'`, where the build macro does not look"
+		},
+		{
+			"name": "M-FOLD-ANNOTATED-LEFT-EDGE-EVERYWHERE",
+			"type": "anyparse.check.common.literals.FoldStringLiterals.PlanContext",
+			"method": "startsAnnotatedValue",
+			"force": "true",
+			"note": "every bare operand is taken for an annotated one, so no chain with an expression in it folds, an argument inside an annotated call included"
+		},
+		{
+			"name": "M-FOLD-ANNOTATED-REGION-BRANCH-MERGED",
+			"type": "anyparse.check.common.literals.FoldStringLiterals.PlanContext",
+			"method": "collectLeftEdge",
+			"find": "ModuleScan.opensConditionalRegion(value, source, seams.conditionalIfKeyword)",
+			"replace": "false",
+			"note": "the first operand of a branch is merged though an annotation in front of the region binds to it: `@await #if x f() + 'y' …`"
 		}
 	]
 }

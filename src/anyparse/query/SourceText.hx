@@ -449,6 +449,20 @@ import anyparse.runtime.Span;
 		return p;
 	}
 
+	/**
+	 * Whether the declaration headed by `decl` binds several names together from an ANNOTATED initializer (`var err, _,
+	 * remote = @await query(q);`) — the one answer to "is this multi-name declaration one unit whose names keep their
+	 * number and order". A build macro reads such a declaration whole and gives the annotated value's several results to the
+	 * names, so splitting it or dropping a name breaks the class. Any annotation counts, since which one a macro reads is
+	 * the macro's choice, and any declarator may hold it; one nested deeper in an initializer yields a single value there
+	 * and does not count.
+	 *
+	 * `continuationKinds` is `RefShape.localDeclContinuationKinds`, `annotationKinds` is `RefShape.prefixAnnotationKinds`.
+	 */
+	public static function bindsNamesTogether(decl: QueryNode, continuationKinds: Array<String>, annotationKinds: Array<String>): Bool {
+		return isMultiDeclarator(decl, continuationKinds) && hasAnnotatedInitializer(decl, continuationKinds, annotationKinds);
+	}
+
 	/** Whether the occurrence of `name` at `at` in `head` stands alone — no identifier character on either side. */
 	private static inline function standaloneIdentAt(head: String, name: String, at: Int): Bool {
 		final after: Int = at + name.length;
@@ -460,6 +474,17 @@ import anyparse.runtime.Span;
 		if (!name.fastCodeAt(at - 1).isUpper()) return true;
 		final next: Int = at + 1 < name.length ? name.fastCodeAt(at + 1) : 0;
 		return next.isLower();
+	}
+
+	/** Whether `link` or a declarator after it in the right-recursive chain has an annotation as its own initializer. */
+	private static function hasAnnotatedInitializer(
+		link: QueryNode, continuationKinds: Array<String>, annotationKinds: Array<String>
+	): Bool {
+		return link.children.exists(child ->
+			continuationKinds.contains(child.kind)
+				? hasAnnotatedInitializer(child, continuationKinds, annotationKinds)
+				: annotationKinds.contains(child.kind)
+		);
 	}
 
 }

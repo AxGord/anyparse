@@ -1,0 +1,23 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.literals. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.literals.FoldStringLiterals.PlanContext",
+			"member": "startsAnnotatedValue",
+			"operator": "initializer-null",
+			"site": "IdentExpr:0",
+			"hash": "4557a0429cf065ed3edc42f437c6640c",
+			"reason": "equivalent: the field only remembers the offsets of one file; read as null, they are collected again from the same source and the answer is the same"
+		},
+		{
+			"type": "anyparse.check.common.literals.FoldStringLiterals.PlanContext",
+			"member": "startsAnnotatedValue",
+			"operator": "delete-statement",
+			"site": "ExprStmt:2",
+			"hash": "2bd9ff075de206641f380e6cbd57cd86",
+			"reason": "equivalent: without the store the offsets are collected again on each question from the same source, and the answer is the same"
+		}
+	]
+}

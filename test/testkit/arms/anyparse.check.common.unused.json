@@ -632,6 +632,30 @@
 			"find": "if (UnseenCode.keepsAddress(n, shape))",
 			"replace": "if (false)",
 			"note": "a store a kept address reads later is dead"
+		},
+		{
+			"name": "M-UNUSED-LOCAL-UNIT-REPORTED",
+			"type": "anyparse.check.common.unused.UnusedLocal",
+			"method": "walk",
+			"find": "if (local && !unit)",
+			"replace": "if (local)",
+			"note": "an unread name of a unit an annotated initializer binds is reported as dead"
+		},
+		{
+			"name": "M-UNUSED-LOCAL-UNIT-TAIL-REPORTED",
+			"type": "anyparse.check.common.unused.UnusedLocal",
+			"method": "walk",
+			"find": "unit && ctx.localDeclContinuationKinds.contains(c.kind)",
+			"replace": "false",
+			"note": "a name written after the annotated initializer is taken for a declaration of its own and reported"
+		},
+		{
+			"name": "M-UNUSED-LOCAL-UNIT-SWALLOWS-VALUE",
+			"type": "anyparse.check.common.unused.UnusedLocal",
+			"method": "walk",
+			"find": "unit && ctx.localDeclContinuationKinds.contains(c.kind)",
+			"replace": "unit",
+			"note": "a dead local inside the function passed to the annotated value is silent, as if it were a name of the unit"
 		}
 	]
 }

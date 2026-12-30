@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.expressions. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.expressions.SplitVarDeclaration",
+			"member": "isMultiDeclaratorHead",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "1f3ee1a5b4a46240916c39c52c8674b7",
+			"reason": "equivalent: a declaration with no continuation reaches matchDeclaration, whose continuationSpans finds no chain and returns null, so nothing is reported either way; the operand only spares the comment and span checks"
+		}
+	]
+}

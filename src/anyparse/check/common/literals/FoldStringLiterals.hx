@@ -10,6 +10,8 @@ import anyparse.check.scan.OperatorSelection;
 import anyparse.macro.CppLiteralGuard;
 import anyparse.query.FormatConfigDiscovery;
 import anyparse.query.LexicalRegions;
+import anyparse.query.MemberKinds;
+import anyparse.query.ModuleScan;
 import anyparse.query.ParseGate;
 import anyparse.query.StringFold.ConcatSegment;
 import anyparse.query.SymbolIndex;
@@ -41,6 +43,10 @@ private typedef Seams = {
 
 	final opaqueKinds: Array<String>;
 	final metaKinds: Array<String>;
+
+	/** The kinds that put an annotation in front of a value (`RefShape.prefixAnnotationKinds`), which may not enter a literal. */
+	final annotationKinds: Array<String>;
+
 	final callKind: Null<String>;
 	final fieldAccessKind: Null<String>;
 	final identKind: String;
@@ -59,6 +65,9 @@ private typedef Seams = {
 
 	/** The conditional-compilation member host, which INHERITS the value region it sits in. */
 	final conditionalKind: Null<String>;
+
+	/** The directive that opens a conditional-compilation region, in whatever position (`ModuleScan.opensConditionalRegion`). */
+	final conditionalIfKeyword: Null<String>;
 
 	/** The `inline` modifier sibling — an inlined field's value is a compile-time constant at every use site. */
 	final inlineKind: Null<String>;
@@ -251,6 +260,7 @@ private typedef MemberScope = {
 	private var _memberSpans: Null<Array<Span>> = null;
 	private var _statementSpans: Null<Array<Span>> = null;
 	private var _regions: Null<Array<LexRegion>> = null; // noqa: scratch-field
+	private var _annotatedStarts: Null<Array<Int>> = null; // noqa: scratch-field
 
 	public function new(
 		plugin: GrammarPlugin, seams: Seams, source: String, optsJson: Null<String>, metrics: LayoutMetrics, operators: Null<OperatorGate>
@@ -323,6 +333,22 @@ private typedef MemberScope = {
 			_regions = regions;
 		}
 		return LexicalRegions.commentOpensIn(from, to, regions);
+	}
+
+	/**
+	 * Whether the value of an annotation (`@await f()`) starts at `at`. The parser hangs everything that follows on the
+	 * annotation (`@await f() + 'y'` is an annotated sum), while the compiler binds it to the operand standing there alone;
+	 * so the operand is found by where it starts, whatever operators stand between it and the annotation in the tree.
+	 */
+	public function startsAnnotatedValue(at: Int): Bool {
+		var starts: Null<Array<Int>> = _annotatedStarts;
+		if (starts == null) {
+			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
+			starts = [];
+			if (tree != null) collectAnnotatedStarts(tree, starts);
+			_annotatedStarts = starts;
+		}
+		return starts.contains(at);
 	}
 
 	/** The first non-blank offset on `pos`'s line when that line opens exactly one indent deep, else -1. */
@@ -488,6 +514,27 @@ private typedef MemberScope = {
 		final answer: Bool = statementLinesIn(statement.baseline, member.baseline);
 		_alone[key] = answer;
 		return answer;
+	}
+
+	/** Append where the value of each annotation under `node` starts: the value is the last child, after the annotation itself. */
+	private function collectAnnotatedStarts(node: QueryNode, out: Array<Int>): Void {
+		if (seams.annotationKinds.contains(node.kind)) collectLeftEdge(node.children[node.children.length - 1], out);
+		for (child in node.children) collectAnnotatedStarts(child, out);
+	}
+
+	/**
+	 * Append where the text of `value` starts. When a conditional-compilation region stands there, each of its branches is
+	 * what the annotation binds to in some build, so where every branch starts is appended too.
+	 */
+	private function collectLeftEdge(value: QueryNode, out: Array<Int>): Void {
+		final span: Null<Span> = value.span;
+		if (span == null) return;
+		out.push(span.from);
+		final first: Null<QueryNode> = value.children[0];
+		if (first != null && first.span?.from == span.from)
+			collectLeftEdge(first, out);
+		else if (ModuleScan.opensConditionalRegion(value, source, seams.conditionalIfKeyword))
+			for (branch in value.children) collectLeftEdge(branch, out);
 	}
 
 	/** `rendersAlone`'s test over the two baselines. */
@@ -1493,7 +1540,7 @@ private enum abstract BoundaryClass(Int) {
 		final spans: Array<Span> = [];
 		for (operand in operands) {
 			final own: Null<Span> = operand.span;
-			if (own == null || ctx.hasCommentIn(own.from, own.to)) return null;
+			if (own == null || !movable(ctx, operand, own)) return null;
 			spans.push(own);
 		}
 		// Against `GROUP_JOIN` on purpose: the render puts exactly that operator back between
@@ -1556,12 +1603,9 @@ private enum abstract BoundaryClass(Int) {
 		if (claimed == null) return null;
 		final operands: Array<QueryNode> = claimed.operands;
 		final firstLitIdx: Int = claimed.firstLiteral;
-		// An operand carrying a comment INSIDE its own span is refused outright: its source
-		// is copied verbatim into a group or a bare operand, so a `//` there would comment
-		// out whatever the render puts after it. Only the GAPS between operands are modelled.
 		for (operand in operands) {
 			final own: Null<Span> = operand.span;
-			if (own == null || ctx.hasCommentIn(own.from, own.to)) return null;
+			if (own == null || !movable(ctx, operand, own)) return null;
 		}
 		final segments: Array<ConcatSegment> = [];
 		final current: Array<Int> = [];
@@ -2025,6 +2069,7 @@ private enum abstract BoundaryClass(Int) {
 			stringInterpIdentKind: shape.stringInterpIdentKind,
 			opaqueKinds: shape.opaqueKinds ?? [],
 			metaKinds: plugin.metaShape().metaKinds,
+			annotationKinds: shape.prefixAnnotationKinds ?? [],
 			callKind: shape.callKind,
 			fieldAccessKind: shape.fieldAccessKind,
 			identKind: shape.identKind,
@@ -2033,6 +2078,7 @@ private enum abstract BoundaryClass(Int) {
 			enumAbstractDeclKind: shape.enumAbstractDeclKind,
 			enumAbstractMetaName: shape.enumAbstractMetaName,
 			conditionalKind: shape.conditionalMemberKind,
+			conditionalIfKeyword: shape.conditionalIfKeyword,
 			inlineKind: shape.inlineModifierKind,
 			modifierKinds: CheckScan.modifierKinds(shape),
 			functionKinds: shape.functionKinds ?? [],
@@ -2075,6 +2121,20 @@ private enum abstract BoundaryClass(Int) {
 			for (line in width.added) if (line.indexOf(joint) != -1) return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the source of `operand`, at `own`, may be copied into a group. Not when it carries a comment inside its own
+	 * span: a `//` there would comment out whatever the render puts after it (only the GAPS between operands are
+	 * modelled). And not when a bare operand holds an annotated value (`@await f()`) or is the one an annotation in
+	 * front of the chain binds to: a build macro that reads the annotation does not look inside a string literal. A
+	 * literal operand already holds its values there.
+	 */
+	private static function movable(ctx: PlanContext, operand: QueryNode, own: Span): Bool {
+		return !ctx.hasCommentIn(own.from, own.to) && (
+			ctx.seams.stringLiteralKinds.contains(operand.kind)
+			|| (!MemberKinds.subtreeContainsAnyKind(operand, ctx.seams.annotationKinds) && !ctx.startsAnnotatedValue(own.from))
+		);
 	}
 
 }

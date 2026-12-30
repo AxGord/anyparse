@@ -5066,6 +5066,39 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "FAS-ANNOTATED-LEFT-EDGE",
+			"note": "the operand an annotation binds to is followed by another one, with no parentheses: it must stay out of a literal, and only the operands before the annotation fold",
+			"argv": [
+				"apq",
+				"lint",
+				"Main.hx",
+				"--lang-default",
+				"haxe",
+				"--rule",
+				"fold-adjacent-string-literals",
+				"--fix",
+				"--no-oracle"
+			],
+			"files": {
+				"Main.hx": "class Main {\n\n\tstatic function id(n:Int):Int {\n\t\treturn n;\n\t}\n\n\tstatic function a(n:Int, name:String):String {\n\t\treturn '<div class=\"' + name + '\">' + @await id(n) + '</div>';\n\t}\n\n\tstatic function b(n:Int, name:String):String {\n\t\treturn 'id ' + name + @await id(n) + name + ' end';\n\t}\n\n\tstatic function c(n:Int):String {\n\t\treturn 'id ' + @await id(n) + ' end' + ' of';\n\t}\n\n\tstatic function d(n:Int):Bool {\n\t\treturn @await id(n) + ' end' == 'x';\n\t}\n\n\tstatic function main() {}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "12a8ecb72f72b315",
+				"files": "9cd72f0546438229",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }
